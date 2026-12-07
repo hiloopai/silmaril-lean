@@ -317,6 +317,142 @@ theorem valid_of_unsat {o : Obligation} {p : Problem} (encoded : encode o = .ok 
     rw [hfalse]
     rfl
 
+/-! ## Countervaluations -/
+
+/-- The converse of `has_of_domain`: a constant with a value of the declared sort satisfies its
+domain hypothesis. -/
+theorem holds_of_domain {t : Term} {p : BindingId × Kind} (h : domain? t = some p)
+    (has : p.2.Has (v.rigid p.1)) : Holds policy v t := by
+  unfold domain? at h
+  split at h
+  · rename_i id set admitted
+    split at h
+    · rename_i found
+      cases h
+      obtain ⟨n, hn⟩ := has
+      have mem : policy.operations.mem (v.rigid id)
+          ((policy.external IntegerSource.operatorAt set 0 admitted).apply []) := by
+        rw [Policy.external_apply policy IntegerSource.operatorAt found admitted,
+          Policy.mem_integers]
+        exact ⟨n, hn.symm⟩
+      change policy.booleans.ofProp _ = Value.boolean true
+      rw [Policy.ofProp_eq]
+      exact (Value.isTrue_ofProp _).mpr mem
+    · cases h
+  · rename_i id
+    cases h
+    obtain ⟨b, hb⟩ := has
+    have mem : policy.operations.mem (v.rigid id)
+        (policy.operations.enum [policy.booleans.trueValue, policy.booleans.falseValue]) := by
+      rw [Policy.mem_enum, hb]
+      cases b <;> simp [Policy.booleans]
+    change policy.booleans.ofProp _ = Value.boolean true
+    rw [Policy.ofProp_eq]
+    exact (Value.isTrue_ofProp _).mpr mem
+  · cases h
+
+/-- The converse of `holds_encodeHypotheses` for the encoded hypotheses: where the model
+satisfies their encodings, each hypothesis that is not a domain hypothesis holds. -/
+theorem holds_of_encodeHypotheses (typed : Typed ctx v) :
+    ∀ (hs : List Term) (i : Nat) (Γ : List Formula), encodeHypotheses ctx hs i = .ok Γ →
+      (∀ φ ∈ Γ, (model ctx v).Holds φ) → ∀ t ∈ hs, domain? t = none → Holds policy v t
+  | [], _, _, _, _ => by simp
+  | t :: hs, i, Γ, h, sat => by
+    intro t' member undeclared
+    unfold encodeHypotheses at h
+    split at h
+    · rename_i declared
+      rcases List.mem_cons.mp member with rfl | member
+      · rw [declared] at undeclared
+        cases undeclared
+      · exact holds_of_encodeHypotheses typed hs (i + 1) Γ h sat t' member undeclared
+    · split at h
+      · rename_i φ hφ
+        cases hrest : encodeHypotheses ctx hs (i + 1) with
+        | error e => rw [hrest] at h; cases h
+        | ok Δ =>
+          rw [hrest] at h
+          cases h
+          rcases List.mem_cons.mp member with rfl | member
+          · exact (holds_iff typed hφ).mpr (sat φ List.mem_cons_self)
+          · exact holds_of_encodeHypotheses typed hs (i + 1) Δ hrest
+              (fun ψ hψ => sat ψ (.tail _ hψ)) t' member undeclared
+      · cases h
+
+/-- A countervaluation: a valuation that gives each declared constant a value of its sort and
+whose model satisfies every assertion of the encoded problem (the encoded hypotheses and the
+negated goal) refutes the source obligation, in every policy. -/
+theorem not_valid_of_model {o : Obligation} {p : Problem} (encoded : encode o = .ok p)
+    (typed : Typed p.context v) (sat : ∀ φ ∈ p.assertions, (model p.context v).Holds φ) :
+    ¬ o.Valid policy := by
+  obtain ⟨premises, goal, hp, hg, rfl⟩ := encode_ok encoded
+  intro valid
+  have holds : ∀ t ∈ o.hypotheses, Holds policy v t := by
+    intro t member
+    cases declared : domain? t with
+    | some q => exact holds_of_domain declared (typed q (List.mem_filterMap.mpr ⟨t, member, declared⟩))
+    | none =>
+      exact holds_of_encodeHypotheses typed _ _ _ hp
+        (fun φ hφ => sat φ (List.mem_append_left _ hφ)) t member declared
+  have goalHolds := (holds_iff typed hg).mp (valid v holds)
+  have negated := sat (mkNot goal) (List.mem_append_right _ (List.mem_singleton_self _))
+  unfold Silmaril.Logic.Smt.Uflia.Model.Holds at goalHolds
+  change (!(model (context o.hypotheses) v).eval goal) = true at negated
+  rw [goalHolds] at negated
+  cases negated
+
+/-- Where no constant is declared at both sorts, the valuation of an assignment is typed. -/
+theorem typed_assignmentValuation {ints : BindingId → Int} {bools : BindingId → Bool}
+    (sorted : ∀ q ∈ ctx, q.2 = .bool → (q.1, Kind.int) ∉ ctx) :
+    Typed ctx (assignmentValuation.{u} ctx ints bools) := by
+  intro q member
+  obtain ⟨id, kind⟩ := q
+  cases kind with
+  | int => exact ⟨ints id, by simp [assignmentValuation, member]⟩
+  | bool => exact ⟨bools id, by simp [assignmentValuation, sorted _ member rfl]⟩
+
+/-- There, its model is the assignment's model. -/
+theorem model_assignmentValuation {ints : BindingId → Int} {bools : BindingId → Bool}
+    (sorted : ∀ q ∈ ctx, q.2 = .bool → (q.1, Kind.int) ∉ ctx) :
+    model ctx (assignmentValuation.{u} ctx ints bools) = assignmentModel ctx ints bools := by
+  unfold model assignmentModel
+  congr
+  funext n inputs output symbol args
+  change Symbol n inputs output at symbol
+  cases symbol with
+  | int i =>
+    cases h : ctx[i]? with
+    | none => simp [h]
+    | some q =>
+      obtain ⟨id, kind⟩ := q
+      have member := List.mem_of_getElem? h
+      cases kind with
+      | int => simp [h, assignmentValuation, member]
+      | bool => simp [h, assignmentValuation, sorted _ member rfl]
+  | bool i =>
+    cases h : ctx[i]? with
+    | none => simp [h]
+    | some q =>
+      obtain ⟨id, kind⟩ := q
+      have member := List.mem_of_getElem? h
+      cases kind with
+      | int =>
+        have none : (Value.integer.{u} (ints id)).asBool = none :=
+          Option.eq_none_iff_forall_ne_some.mpr fun b hb =>
+            Value.integer_ne_boolean _ _ (Value.asBool_eq_some.mp hb).symm
+        simp [h, assignmentValuation, member, none]
+      | bool => simp [h, assignmentValuation, sorted _ member rfl]
+
+/-- A countervaluation given as an assignment whose model satisfies every encoded assertion. -/
+theorem not_valid_of_assignment {o : Obligation} {p : Problem} (encoded : encode o = .ok p)
+    {ints : BindingId → Int} {bools : BindingId → Bool}
+    (sorted : ∀ q ∈ p.context, q.2 = .bool → (q.1, Kind.int) ∉ p.context)
+    (sat : ∀ φ ∈ p.assertions, (assignmentModel p.context ints bools).Holds φ) :
+    ¬ o.Valid policy :=
+  not_valid_of_model (v := assignmentValuation.{u} p.context ints bools) encoded
+    (typed_assignmentValuation sorted)
+    (model_assignmentValuation.{u} sorted ▸ sat)
+
 /-! ## Symbols and leaves -/
 
 theorem key_eq {s : Silmaril.Logic.Smt.Uflia.SortCode Empty}

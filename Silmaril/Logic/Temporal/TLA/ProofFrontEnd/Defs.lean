@@ -50,6 +50,9 @@ inductive FactRef where
   | assumption (unit : Nat)
   | hypothesis (label : Surface.Ident)
   | theoremDecl (unit : Nat)
+  /-- The step `name`: the formula of an assertion step after it. Under
+  `prepareProofWith`, a named `HAVE F` step `name` also denotes its sequent
+  `ASSUME F PROVE G` in its own implicit proof, and `F` after it. -/
   | step (name : StepName)
   /-- The assertion of the unnamed `SUFFICES` step whose formula is projected
   unit `unit`: `\A x \in S : P` for `SUFFICES ASSUME NEW x \in S PROVE P`, `F`
@@ -696,7 +699,8 @@ inductive Diagnostic where
   admitted `PICK` step. -/
   | unsupportedPick (unit : Nat)
   /-- An unnamed `HAVE F` on a current goal written `H => G` is the only
-  admitted `HAVE` step. -/
+  `HAVE` step `prepare` admits; `prepareProofWith` also admits a named one on such a
+  goal. -/
   | unsupportedHave (unit : Nat)
   /-- A named `CASE P` step is the only admitted `CASE` step. -/
   | unsupportedCase (unit : Nat)
@@ -737,6 +741,9 @@ private inductive ProofPlan where
   /-- An unnamed `HAVE F` step with the projected units of the antecedent `H`
   of the current goal `H => G`, of `F` and of `G`, and the rest of the block. -/
   | «have» (antecedent fact reduced : Nat) (rest : ProofPlan)
+  /-- A named `HAVE F` step `name`, with the same projected units as `have`. Only the
+  projection for `prepareProofWith` produces it. -/
+  | namedHave (name : StepName) (antecedent fact reduced : Nat) (rest : ProofPlan)
   /-- A named `CASE P` step with the projected unit of `P`, the step's proof of
   the current goal and the rest of the block. -/
   | caseOf (name : StepName) (condition : Nat) (proof rest : ProofPlan)
@@ -1016,20 +1023,22 @@ mutual
 /-- `wrap` adds the `LET` definitions of the `NEW` and `TAKE` constants in
 scope to each projected expression. -/
 private def projectProof (rewrite : Expr → Except Diagnostic Expr) (wrap : Expr → Expr)
-    (unit : Nat) (goal : Expr) (prefixUnits : Array ModuleUnit) (proof : Option Proof) :
+    (unit : Nat) (namedHave : Bool) (goal : Expr) (prefixUnits : Array ModuleUnit)
+    (proof : Option Proof) :
     Except Diagnostic (Array ModuleUnit × ProofPlan) := do
   let some (.steps steps qedLabel qed) := proof | return (prefixUnits, .leaf proof)
   let some { label := ⟨.explicit level, _⟩, .. } := steps.head?
     | throw (.unsupportedProof unit)
   -- SANY reads proof levels as signed Java integers.
   unless level < 2 ^ 31 do throw (.unsupportedProof unit)
-  projectSteps rewrite wrap unit level qedLabel qed goal [] prefixUnits steps
+  projectSteps rewrite wrap unit namedHave level qedLabel qed goal [] prefixUnits steps
 termination_by sizeOf proof
 
 /-- `goal` is the current goal of the block, after label rewriting and before
 wrapping. -/
 private def projectSteps (rewrite : Expr → Except Diagnostic Expr) (wrap : Expr → Expr)
-    (unit level : Nat) (qedLabel : StepLabel) (qed : Option Proof) (goal : Expr)
+    (unit : Nat) (namedHave : Bool) (level : Nat) (qedLabel : StepLabel) (qed : Option Proof)
+    (goal : Expr)
     (labels : List Ident) (projected : Array ModuleUnit) (steps : List ProofStep) :
     Except Diagnostic (Array ModuleUnit × ProofPlan) := do
   match steps with
@@ -1039,15 +1048,16 @@ private def projectSteps (rewrite : Expr → Except Diagnostic Expr) (wrap : Exp
       throw (.duplicateStepLabel unit level label)
     let index := projected.size
     let asserted ← rewrite asserted
-    let (withProof, plan) ← projectProof rewrite wrap unit asserted
+    let (withProof, plan) ← projectProof rewrite wrap unit namedHave asserted
       (projected.push (expressionUnit index none (wrap asserted))) proof
     let (withRest, tail) ←
-      projectSteps rewrite wrap unit level qedLabel qed goal (label :: labels) withProof rest
+      projectSteps rewrite wrap unit namedHave level qedLabel qed goal (label :: labels)
+        withProof rest
     return (withRest, .step ⟨level, label⟩ index plan tail)
   | ⟨⟨.explicit stepLevel, none⟩, .directive directive⟩ :: rest =>
     unless stepLevel == level do throw (.unsupportedProof unit)
     let (withRest, tail) ←
-      projectSteps rewrite wrap unit level qedLabel qed goal labels projected rest
+      projectSteps rewrite wrap unit namedHave level qedLabel qed goal labels projected rest
     return (withRest, .directive directive tail)
   | ⟨⟨.explicit stepLevel, none⟩, .witness values⟩ :: rest =>
     unless stepLevel == level do throw (.unsupportedProof unit)
@@ -1056,7 +1066,7 @@ private def projectSteps (rewrite : Expr → Except Diagnostic Expr) (wrap : Exp
     let withUnits := (projected.push (expressionUnit index none (wrap membership))).push
       (expressionUnit (index + 1) none (wrap instantiated))
     let (withRest, tail) ←
-      projectSteps rewrite wrap unit level qedLabel qed instantiated labels withUnits rest
+      projectSteps rewrite wrap unit namedHave level qedLabel qed instantiated labels withUnits rest
     return (withRest, .witness index (index + 1) tail)
   | ⟨⟨.explicit stepLevel, none⟩, .suffices (.expr asserted) proof⟩ :: rest =>
     unless stepLevel == level do throw (.unsupportedProof unit)
@@ -1065,10 +1075,10 @@ private def projectSteps (rewrite : Expr → Except Diagnostic Expr) (wrap : Exp
     -- is written.
     let asserted ← rewrite asserted
     let index := projected.size
-    let (withProof, plan) ← projectProof rewrite wrap unit goal
+    let (withProof, plan) ← projectProof rewrite wrap unit namedHave goal
       (projected.push (expressionUnit index none (wrap asserted))) proof
     let (withRest, tail) ←
-      projectSteps rewrite wrap unit level qedLabel qed asserted labels withProof rest
+      projectSteps rewrite wrap unit namedHave level qedLabel qed asserted labels withProof rest
     return (withRest, .sufficesFormula index plan tail)
   | ⟨⟨.explicit stepLevel, none⟩,
       .suffices (.assumeProve .plain [.statement (.expr premise)] .plain conclusion) proof⟩ ::
@@ -1082,9 +1092,9 @@ private def projectSteps (rewrite : Expr → Except Diagnostic Expr) (wrap : Exp
     let index := projected.size
     let withUnits := (projected.push (expressionUnit index none (wrap premise))).push
       (expressionUnit (index + 1) none (wrap conclusion))
-    let (withProof, plan) ← projectProof rewrite wrap unit goal withUnits proof
+    let (withProof, plan) ← projectProof rewrite wrap unit namedHave goal withUnits proof
     let (withRest, tail) ←
-      projectSteps rewrite wrap unit level qedLabel qed conclusion labels withProof rest
+      projectSteps rewrite wrap unit namedHave level qedLabel qed conclusion labels withProof rest
     return (withRest, .sufficesSequent index (index + 1) plan tail)
   | ⟨⟨.explicit stepLevel, none⟩, .suffices statement proof⟩ :: rest =>
     unless stepLevel == level do throw (.unsupportedProof unit)
@@ -1092,9 +1102,10 @@ private def projectSteps (rewrite : Expr → Except Diagnostic Expr) (wrap : Exp
     let (units, reduced, inner) ← sufficesUnits unit index rewrite wrap statement
     -- TLA+2 §7.4.4: the step's proof proves the current goal, outside the
     -- scope of `x`. The rest of the block proves the reduced goal.
-    let (withProof, plan) ← projectProof rewrite wrap unit goal (projected ++ units.toArray) proof
+    let (withProof, plan) ←
+      projectProof rewrite wrap unit namedHave goal (projected ++ units.toArray) proof
     let (withRest, tail) ←
-      projectSteps rewrite inner unit level qedLabel qed reduced labels withProof rest
+      projectSteps rewrite inner unit namedHave level qedLabel qed reduced labels withProof rest
     return (withRest, .suffices (index + 1) (index + 2) (index + 3) plan tail)
   | ⟨⟨.explicit _, some _⟩, .suffices .. ⟩ :: _ => throw (.unsupportedSuffices unit)
   | ⟨⟨.explicit stepLevel, none⟩, .take binders⟩ :: rest =>
@@ -1105,7 +1116,7 @@ private def projectSteps (rewrite : Expr → Except Diagnostic Expr) (wrap : Exp
     -- block proves `P` with `x` declared.
     let (units, current, inner) ← takeUnits unit index rewrite wrap goal binders
     let (withRest, tail) ←
-      projectSteps rewrite inner unit level qedLabel qed current labels
+      projectSteps rewrite inner unit namedHave level qedLabel qed current labels
         (projected ++ units.toArray) rest
     return (withRest, .take (index + 1) (index + 2) tail)
   | ⟨⟨.explicit _, some _⟩, .take ..⟩ :: _ => throw (.unsupportedTake unit)
@@ -1117,9 +1128,9 @@ private def projectSteps (rewrite : Expr → Except Diagnostic Expr) (wrap : Exp
     -- before the step, so `x` is not declared there. The rest of the block
     -- keeps the current goal, with `x` declared.
     let (withProof, plan) ←
-      projectProof rewrite wrap unit existential (projected ++ units.toArray) proof
+      projectProof rewrite wrap unit namedHave existential (projected ++ units.toArray) proof
     let (withRest, tail) ←
-      projectSteps rewrite inner unit level qedLabel qed goal labels withProof rest
+      projectSteps rewrite inner unit namedHave level qedLabel qed goal labels withProof rest
     return (withRest, .pick (index + 1) (index + 2) (index + 3) plan tail)
   | ⟨⟨.explicit _, some _⟩, .pick ..⟩ :: _ => throw (.unsupportedPick unit)
   | ⟨⟨.explicit stepLevel, none⟩, .have fact⟩ :: rest =>
@@ -1135,9 +1146,28 @@ private def projectSteps (rewrite : Expr → Except Diagnostic Expr) (wrap : Exp
       (expressionUnit (index + 1) none (wrap fact))).push
       (expressionUnit (index + 2) none (wrap reduced))
     let (withRest, tail) ←
-      projectSteps rewrite wrap unit level qedLabel qed reduced labels withUnits rest
+      projectSteps rewrite wrap unit namedHave level qedLabel qed reduced labels withUnits rest
     return (withRest, .have index (index + 1) (index + 2) tail)
-  | ⟨⟨.explicit _, some _⟩, .have _⟩ :: _ => throw (.unsupportedHave unit)
+  | ⟨⟨.explicit stepLevel, some label⟩, .have fact⟩ :: rest =>
+    -- Only `prepareProofWith` projects a named `HAVE` (`namedHave`); `prepare` and
+    -- `prepareLeafWith` refuse it here, as before.
+    unless namedHave do throw (.unsupportedHave unit)
+    unless stepLevel == level do throw (.unsupportedProof unit)
+    if labels.contains label then
+      throw (.duplicateStepLabel unit level label)
+    -- TLA+2 §7.5.4 and §7.6.2: as for the unnamed step, the current goal must be
+    -- written `H => G`, and the rest of the block proves `G`. The step is the
+    -- named `SUFFICES ASSUME F PROVE G`, so after it its name denotes `F`.
+    let .infix (.symbol "=>") antecedent reduced := goal | throw (.unsupportedHave unit)
+    let fact ← rewrite fact
+    let index := projected.size
+    let withUnits := ((projected.push (expressionUnit index none (wrap antecedent))).push
+      (expressionUnit (index + 1) none (wrap fact))).push
+      (expressionUnit (index + 2) none (wrap reduced))
+    let (withRest, tail) ←
+      projectSteps rewrite wrap unit namedHave level qedLabel qed reduced (label :: labels)
+        withUnits rest
+    return (withRest, .namedHave ⟨level, label⟩ index (index + 1) (index + 2) tail)
   | ⟨⟨.explicit stepLevel, some label⟩, .caseOf condition proof⟩ :: rest =>
     unless stepLevel == level do throw (.unsupportedProof unit)
     if labels.contains label then
@@ -1147,10 +1177,11 @@ private def projectSteps (rewrite : Expr → Except Diagnostic Expr) (wrap : Exp
     -- resolved where the step is written.
     let condition ← rewrite condition
     let index := projected.size
-    let (withProof, plan) ← projectProof rewrite wrap unit goal
+    let (withProof, plan) ← projectProof rewrite wrap unit namedHave goal
       (projected.push (expressionUnit index none (wrap condition))) proof
     let (withRest, tail) ←
-      projectSteps rewrite wrap unit level qedLabel qed goal (label :: labels) withProof rest
+      projectSteps rewrite wrap unit namedHave level qedLabel qed goal (label :: labels)
+        withProof rest
     return (withRest, .caseOf ⟨level, label⟩ index plan tail)
   | ⟨⟨.explicit _, none⟩, .caseOf ..⟩ :: _ => throw (.unsupportedCase unit)
   | [] =>
@@ -1193,9 +1224,11 @@ rejected, and are not projected. `EXTENDS` may name only modules in `extensible`
 only the theorem named `declaring` may have `NEW c \in S` hypotheses: each becomes
 `CONSTANT c` and the domain formula `c \in S`, at the hypothesis's position. Both are
 empty by default, so the default profile refuses every `EXTENDS` and every theorem-level
-`NEW`. -/
+`NEW`. A named `HAVE` step is projected only with `namedHave` (`ProofPlan.namedHave`), which
+only `prepareProofWith` sets; otherwise it is refused (`unsupportedHave`). -/
 private def project (source : Surface.Module) (instances : Bool := false)
-    (extensible : List Ident := []) (declaring : Option Ident := none) :
+    (extensible : List Ident := []) (declaring : Option Ident := none)
+    (namedHave : Bool := false) :
     Except Diagnostic (Surface.Module × List StatementPlan × List SourceDefinition ×
       List (Nat × Directive) × List InstanceDeclaration) := do
   unless source.extendsModules.all extensible.contains do throw .imports
@@ -1281,7 +1314,7 @@ private def project (source : Surface.Module) (instances : Bool := false)
     let (kind, withSteps) : StatementKind ProofPlan × Array ModuleUnit ← match kind with
       | .assumption => pure (.assumption, projected)
       | .theoremDecl proof => do
-        let (withSteps, plan) ← projectProof rewrite id index goal projected proof
+        let (withSteps, plan) ← projectProof rewrite id index namedHave goal projected proof
         pure (.theoremDecl plan, withSteps)
     projected := withSteps
     let goalIndex := projected.size
@@ -1555,6 +1588,9 @@ private def resolveProof (lowerGoal : Nat → Except Diagnostic Proposition)
     let tail ← resolveProof lowerGoal names views reduced visible
       { scope with facts := scope.facts ++ [(.had fact, fact, [])] } rest
     return .have antecedentFormula factFormula justification reducedGoal fact tail
+  | .namedHave .. =>
+    -- `project` produces a named `HAVE` only for `prepareProofWith`.
+    throw (.unsupportedHave (names visible).unit)
   | .caseOf name condition proof rest => do
     -- TLA+2 §§7.4.1–2 and tlapm (`Proof.Simplify`, `Pcase`): the step is
     -- `ASSUME P PROVE G`. As tlapm does for a named assertion (`Proof.Gen`,
@@ -1764,7 +1800,39 @@ justification proves the current goal with the sequent `ASSUME H PROVE F` as a f
 fact (`FactRef.sufficient unit`), and the rest of the block proves `F` with `H` as a further
 usable fact (`FactRef.assumed unit`). `ONLY` drops both and no citation names either; neither
 reaches the enclosing block. The sequent is not a formula: the front end returns `H` and `F`,
-and a client builds its own reading of the sequent and certifies both parts. -/
+and a client builds its own reading of the sequent and certifies both parts.
+
+A named `CASE P` step `<n>l` (`caseOf`) is scoped as `prepare` scopes it (TLA+2 §7.4.2;
+tlapm `Proof.Simplify` reads it as `ASSUME P PROVE G` for the current goal `G`, and
+`Proof.Gen.prove_assertion`/`use_assertion` hide a named step's assumption and judgment):
+its proof proves `G`, and there `<n>l` cites `P` (`FactRef.caseCondition unit`), which is
+usable only when cited. After the step, `<n>l` cites the judgment `ASSUME P PROVE G`
+(`FactRef.branch unit`), again only when cited, in the rest of the block and in the blocks
+nested in it. The rest of the block keeps the goal `G`. Neither reaches the enclosing block.
+The front end returns `P` and no judgment: a client builds its own reading of the branch and
+certifies the step's proof. Nothing here checks that the cases are exhaustive; in TLA+ that
+is an obligation of the leaf that uses the branches (tlapm sends the branches to the back
+end as facts of the `QED` obligation). An unnamed `CASE` is refused by the projection
+(`Diagnostic.unsupportedCase`).
+
+An unnamed `HAVE F` on a current goal written `H => G` (`have`) is scoped as `prepare` scopes
+it (TLA+2 §7.5.4; tlapm `Proof.Simplify`, `Have`, which generates the unnamed
+`SUFFICES ASSUME F PROVE G` with a `BY ONLY` proof). The step takes no proof in source. Its
+implicit proof is the leaf `prepare` generates: `BY ONLY` the antecedent `H`
+(`FactRef.antecedent unit`), with the domain formulas in scope, proving `F`. The rest of the
+block proves `G` with `F` as a further usable fact (`FactRef.had unit`), which `ONLY` drops
+and no citation names. `H` is not a fact of the rest of the block, and neither reaches the
+enclosing block. A goal not written `H => G` is refused by the projection
+(`Diagnostic.unsupportedHave`).
+
+A named `<n>l. HAVE F` on such a goal (`namedHave`) is the named
+`SUFFICES ASSUME F PROVE G` tlapm generates for it, with the reference's own implicit proof:
+`BY ONLY <n>l`, where `<n>l` cites the step's sequent `ASSUME F PROVE G`
+(`FactRef.step`), with the domain formulas in scope, proving the current goal `H => G`. In
+the rest of the block, which proves `G`, `<n>l` cites `F` (TLA+2 §7.6.2: after a `SUFFICES`
+step its name denotes its assumption), and only a citation of `<n>l` or an active `USE <n>l`
+(which `HIDE <n>l` revokes and `ONLY` ignores) makes `F` usable, as for any labelled step;
+plain `BY` alone does not. `H` is a fact nowhere. `prepare` still refuses a named `HAVE`. -/
 public inductive ProfiledProof (α : Type) where
   | leaf (status : Unresolved) (usable : List FactRef)
   | step (name : StepName) (formula : α) (proof rest : ProfiledProof α)
@@ -1773,6 +1841,20 @@ public inductive ProfiledProof (α : Type) where
   /-- `SUFFICES ASSUME H PROVE F` with one ordinary assumption `H`, `F` projected at `unit`,
   `H` and `F` lowered to `premise` and `conclusion` separately. -/
   | sufficesSequent (unit : Nat) (premise conclusion : α) (justification rest : ProfiledProof α)
+  /-- The named `CASE P` step `name`, `P` projected at `unit` and lowered to `condition`, with
+  its proof of the current goal, then the rest of the block. -/
+  | caseOf (name : StepName) (unit : Nat) (condition : α) (proof rest : ProfiledProof α)
+  /-- The unnamed `HAVE F` step on the current goal `H => G`, `F` projected at `unit`, with `H`,
+  `F` and `G` lowered separately to `antecedent`, `fact` and `conclusion`. `justification` is
+  the step's implicit `BY ONLY` leaf, as `prepare` generates it, and `rest` the rest of the
+  block, which proves `G`. -/
+  | «have» (unit : Nat) (antecedent fact conclusion : α) (justification rest : ProfiledProof α)
+  /-- The named `HAVE F` step `name` on the current goal `H => G`, with `F` projected at `unit`
+  and `H`, `F` and `G` lowered as for `have`. `justification` is the step's implicit
+  `BY ONLY name` leaf, in which `name` cites the step's sequent `ASSUME F PROVE G`, and `rest`
+  the rest of the block, which proves `G` and in which `name` cites `F`. -/
+  | namedHave (name : StepName) (unit : Nat) (antecedent fact conclusion : α)
+      (justification rest : ProfiledProof α)
 
 /-- The theorem `name` with its context (as in `ProfiledLeaf`), its goal and its proof. -/
 public structure ProfiledTheorem (α : Type) where
@@ -1793,9 +1875,9 @@ public inductive ProfileDiagnostic where
   | lowering (unit : Nat) (message : String)
   /-- A proof step that `prepareProofWith` does not resolve: anything but a labelled
   assertion, an unnamed `SUFFICES F` for a formula `F`, an unnamed
-  `SUFFICES ASSUME H PROVE F` with one ordinary assumption `H`, `USE`, `HIDE` and `QED`
-  (`SUFFICES ASSUME NEW`, `CASE`, `HAVE`, `TAKE`, `WITNESS`, `PICK`), in the theorem at this
-  source unit. -/
+  `SUFFICES ASSUME H PROVE F` with one ordinary assumption `H`, a named `CASE P`, a named or
+  unnamed `HAVE F`, `USE`, `HIDE` and `QED` (`SUFFICES ASSUME NEW`, `TAKE`, `WITNESS`,
+  `PICK`), in the theorem at this source unit. -/
   | unsupportedStep (unit : Nat)
   deriving Repr
 
@@ -1817,7 +1899,8 @@ private def prepareTheoremWith {α β : Type} (profile : LoweringProfile α) (so
       throw (.structuredProof target)
   let prefixModule := { parsed with units := parsed.units.take (target + 1) }
   let (projected, plans, definitions, directives, _) ←
-    (project prefixModule false (profile.imports.map (·.1)) (some name)).mapError .frontEnd
+    (project prefixModule false (profile.imports.map (·.1)) (some name) !leafOnly).mapError
+      .frontEnd
   if let some definition := definitions.head? then throw (.definitionInScope definition.unit)
   let registry ← (Resolution.resolveWith profile.resolution
     ((parsed.name, .parsed projected profile.imports) :: profile.inputs)
@@ -1928,16 +2011,59 @@ private def resolveProfiled {α : Type} (lower : Nat → Except ProfileDiagnosti
     let tail ← resolveProfiled lower names visible
       { scope with facts := scope.facts ++ [(.assumed conclusion, premise, [])] } rest
     return .sufficesSequent conclusion premiseFormula conclusionFormula justification tail
+  | .caseOf name condition proof rest => do
+    -- As in `resolveProof`: inside the step's proof the step's name cites `P`, and after the
+    -- step it cites the branch, each only when cited. The rest of the block keeps the goal.
+    let conditionFormula ← lower condition
+    let citing := fun (fact : CitedFact) => { names with cases := (name, fact) :: names.cases }
+    let justification ← resolveProfiled lower (citing (.caseCondition condition, condition, []))
+      visible scope proof
+    let tail ←
+      resolveProfiled lower (citing (.branch condition, condition, [])) visible scope rest
+    return .caseOf name condition conditionFormula justification tail
+  | .have antecedent fact reduced rest => do
+    -- As in `resolveProof`: the implicit proof is `BY ONLY` the antecedent `H`, with the
+    -- domain formulas in scope, proving `F`; the rest of the block proves `G` with `F` usable,
+    -- except under `ONLY`. Neither reaches the enclosing block.
+    let antecedentFormula ← lower antecedent
+    let factFormula ← lower fact
+    let conclusionFormula ← lower reduced
+    let usable := scope.usable true [(.antecedent fact, antecedent, [])]
+    let justification : ProfiledProof α :=
+      .leaf (.byFacts true [.antecedent fact]) (usable.map (·.1))
+    let tail ← resolveProfiled lower names visible
+      { scope with facts := scope.facts ++ [(.had fact, fact, [])] } rest
+    return .have fact antecedentFormula factFormula conclusionFormula justification tail
+  | .namedHave name antecedent fact reduced rest => do
+    -- TLA+2 §§7.5.4, 7.6.2 and tlapm (`Proof.Simplify`, `Have`; `Proof.Gen.prove_assertion`):
+    -- the step is the named `SUFFICES ASSUME F PROVE G`, whose implicit proof is `BY ONLY` the
+    -- step's own sequent, so there the step's name cites that sequent, with the domain
+    -- formulas in scope. In the rest of the block the name cites `F`, which no other rule
+    -- makes usable. Neither `H` nor the sequent is a fact there, and nothing reaches the
+    -- enclosing block.
+    let antecedentFormula ← lower antecedent
+    let factFormula ← lower fact
+    let conclusionFormula ← lower reduced
+    let usable := scope.usable true [(.step name, fact, [])]
+    let justification : ProfiledProof α :=
+      .leaf (.byFacts true [.step name]) (usable.map (·.1))
+    let tail ← resolveProfiled lower names ((name, fact) :: visible) scope rest
+    return .namedHave name fact antecedentFormula factFormula conclusionFormula justification
+      tail
   | _ => throw (.unsupportedStep names.unit)
 
 /-- Resolve the proof of the theorem `name` under `profile`: `prepareLeafWith`, extended to
 a structured proof of labelled assertion steps, unnamed `SUFFICES F` steps for a formula
-`F`, unnamed `SUFFICES ASSUME H PROVE F` steps with one ordinary assumption `H`, `USE` and
-`HIDE` steps and a `QED` leaf, nested to any depth. Projection, the theorem's
-context, `NEW` domains, citations and the `ONLY` rule are those of `prepareLeafWith`; each
-step's formula is lowered by the profile, and step names and `SUFFICES` assertions are scoped
-as in `prepare` (`ProfiledProof`). A named `SUFFICES` is refused by the projection
-(`unsupportedSuffices`). Any other step is refused (`unsupportedStep`). A leaf proof gives a single `ProfiledProof.leaf` with the status and
+`F`, unnamed `SUFFICES ASSUME H PROVE F` steps with one ordinary assumption `H`, named
+`CASE P` steps, named and unnamed `HAVE F` steps, `USE` and `HIDE` steps and a `QED` leaf,
+nested to any depth. Projection, the theorem's context, `NEW` domains, citations and the
+`ONLY` rule are those of `prepareLeafWith`; each step's formula is lowered by the profile,
+and step names, `SUFFICES` assertions, `CASE` conditions and branches and unnamed `HAVE`
+antecedents and formulas are scoped as in `prepare` (`ProfiledProof`). A named `HAVE`, which
+`prepare` refuses, is scoped as tlapm reads it (`ProfiledProof.namedHave`). A named
+`SUFFICES`, an unnamed `CASE` and a `HAVE` on a goal not written `H => G` are refused by the
+projection (`unsupportedSuffices`, `unsupportedCase`, `unsupportedHave`). Any other step is refused
+(`unsupportedStep`). A leaf proof gives a single `ProfiledProof.leaf` with the status and
 usable facts `prepareLeafWith` gives.
 
 As for `prepareLeafWith`, the result is data: it certifies nothing, and a step it names is

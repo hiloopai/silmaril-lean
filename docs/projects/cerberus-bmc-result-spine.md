@@ -27,7 +27,10 @@ key against the actual strong binder, and checks these projected equations:
   Load, its `Ewseq` (right child result), and `Ebound` (body result).
 - The unique equality for the receiver in the supplied BindLet projection has
   that result as its RHS. The receiver reference comes from `sym_expr_table`,
-  and the inline `PEsym` expression reference must be identical to it.
+  and the **lowered** inline operand must be identical to it. The source
+  operand UID 226 is not in `expr_map`: `z3_pe` translates the `PEcall`
+  expansion, not the retained actual node. The native observer takes the
+  operand from the translated inline expression's `LoadedInteger` tester.
 
 `Link.bindMember` and `Link.receiver_value` recover the actual binding pair
 and the converter operand's evaluation in any interpretation that satisfies
@@ -40,18 +43,33 @@ identify that reader with the standalone probe.
 
 ## Scope and controls
 
-The regression uses the actual retained and inline typed probe, plus a symbolic
-projection to test the equation checker under a nonidentity finite permutation.
-A wrong Event with the **same scalar reference** is rejected. So are a wrong
-BindLet RHS and undoing the inline SSA substitution with all reference IDs
-unchanged. No new integer readout or value-agreement fixture is used.
+The standalone Kill probe has the needed roots. The native extension reuses
+its existing occurrence and Common Event join and the original SAT checkpoint.
+It checks AST identity for the Load, weak and bound `expr_map` entries, the
+emitted scalar and Common payload, and the `sym_expr_table` handle and both
+BindLet sides. Common is construction-list slot 248, assertion-list slot 378;
+BindLet is construction-list slot 7, assertion-list slot 100 (zero-based,
+for this replay). Each assertion slot is found by a unique `Expr.equal`
+match in `Solver.get_assertions`, not inferred from construction order.
 
-The certificate does not derive the native maps or authenticate their projection.
-In particular it does not join the projected emitted scalar to installed
-Common `rval`, check queue membership, or link the inline expression's translated
-return to an independently matched installed return root. These are distinct
-attachments from the local spine. Neither `Prepared` nor Raw execution is
-changed. There is no all-model or general source-to-SMT claim.
+The Lean regression feeds these observed reference classes into the same
+checker, then uses `attach` to check the reported roots and referents. Its
+nonidentity finite reindex is on the selected pair only: Load-first local
+order versus increasing emitted AID (Kill 4, Load 5). A wrong Event given
+exactly the same scalar reference is rejected. A private native BindLet with
+its RHS replaced by its LHS evaluates true in the original checkpoint and
+has the same RHS value, but the same identity matcher rejects it. Lean also
+rejects that RHS or installed-root substitution and reverting the inline
+operand to the pre-SSA key. No wrong term is asserted, no new solver check
+or model completion is used, and no integer readout was added.
+
+Lean validates the reported classes, not the syntax or assertion indices.
+Changing only a reported ordinal cannot be detected by `attach`: the Lean
+control substitutes the asserted root ID, not the slot. The native checks
+establish live AST identity and slot membership. This does not authenticate the wire, prove a
+translation invariant for arbitrary Cerberus inputs, or instantiate the
+six-row `ReturnJoin.Core` for the standalone probe. Neither `Prepared` nor
+Raw execution is changed.
 
 ## Reproduce the typed entry
 
@@ -82,3 +100,22 @@ elapsed time) unchanged.
 
 - Patch SHA-256: `af6e4c2a75c66efc7c41496ee7810db871adec23f01b206e90d3f8920c6f3ebc`
 - Inline capture SHA-256: `6f4b17e409e9b515d2a4fd72a7400c364d2e14b1d9ca44d375179a5484097af6`
+
+### Replay the map and slot checks
+
+Use the full [value replay patch stack](cerberus-bmc-lifetime-value.md), then
+apply `lifetime-inline-v1.patch` and `lifetime-spine-maps-v1.patch` and rebuild.
+Run the command above with these additional environment variables; redirect
+stderr to `$OUT/stderr`:
+
+```sh
+export CERBERUS_LIFETIME_V1=1 CERBERUS_LIFETIME_JOIN_V1=1
+export SILMARIL_BMC_LIFETIME_VALUE_V1=1 SILMARIL_BMC_LIFETIME_SPINE_MAPS_V1=1
+grep '^LIFETIME_SPINE ' "$OUT/stderr" > "$OUT/spine.trace"
+cmp "$OUT/spine.trace" tests/cerberus/fixtures/lifetime-load-kill-spine-maps-v1.trace
+```
+
+The extension only runs inside the existing value observer and does not
+observe ordered-candidate extraction. Two enabled runs give the same trace;
+disabling just the spine extension leaves the prior lifetime, join, inline,
+and value traces unchanged.

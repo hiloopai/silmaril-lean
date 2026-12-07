@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Starlark.Lists.Core.Defs
 public import Silmaril.Languages.Starlark.Lists.BinaryConcat.Defs
+public import Silmaril.Languages.Starlark.Lists.BinaryRepeat.Defs
 public import Silmaril.Languages.Starlark.Lists.PercentFormat.Defs
 public import Silmaril.Languages.Starlark.Lists.GoSet.Difference.Defs
 public import Silmaril.Languages.Starlark.Lists.GoSet.Intersection.Defs
@@ -59,6 +60,10 @@ def ScalarOp.apply : ScalarOp → List Value → Meaning Value
   | .binary .bitXor, [.set left, .set right] => GoSet.symmetricDifferenceAt left (.set right)
   | .binary .sub, [.set left, .set right] => GoSet.differenceAt left (.set right)
   | .binary .add, [.bytes left, .bytes right] => BinaryConcat.join left right
+  | .binary .add, [.bytes _, .string _] | .binary .add, [.bytes _, .rawString _] =>
+    throw (.bytesTextAdd .bytesLeft)
+  | .binary .add, [.string _, .bytes _] | .binary .add, [.rawString _, .bytes _] =>
+    throw (.bytesTextAdd .bytesRight)
   | .binary .add, [.string left, .string right] => do
     fromExcept (checkSequenceSize (left.utf8ByteSize + right.utf8ByteSize))
     pure (.string (left ++ right))
@@ -69,6 +74,8 @@ def ScalarOp.apply : ScalarOp → List Value → Meaning Value
     concatenateContainers listElements allocate left right
   | .binary .add, [.tuple left, .tuple right] =>
     concatenateContainers tupleElements allocateTuple left right
+  | .binary .mul, [.bytes payload, .scalar (.int count)]
+  | .binary .mul, [.scalar (.int count), .bytes payload] => BinaryRepeat.copy payload count
   | .binary .mul, [.string text, .scalar (.int count)]
   | .binary .mul, [.scalar (.int count), .string text] => do
     let copies ← fromExcept (checkedRepeatCount text.utf8ByteSize count)

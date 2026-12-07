@@ -115,6 +115,20 @@ private def consumer (body : String) : Loader.ConfiguredEntry :=
     | _ => false
   | _ => false
 
+#guard match Loader.prepareConfigured file #[producer, consumer r#"first = attempt(lambda: b"\x00\xff" + "!")
+out = attempt(lambda: "é"[0] + b"\xff")
+"#] with
+  | .ok graph => match graph.load 1 { runtime := caller } with
+    | .ok p session => restored session.runtime && session.runtime.reports == caller.reports &&
+        p.exports.lookup "first" == some (.string "unknown binary op: bytes + string") &&
+        p.exports.lookup "out" == some (.string "unknown binary op: string + bytes")
+    | _ => false
+  | _ => false
+
+#guard match run "out = catch(lambda: b\"a\" + 1)\n" with
+  | .ok (.error (.runtime (.scalarOperation (.binaryType .add))) state) => restored state
+  | _ => false
+
 #guard match Loader.prepareConfigured file #[producer, consumer "out = catch(lambda: 1)\n"] with
   | .error (.intake 1 (.validation (.expression (.lexical (.undefinedName "catch"))))) => true
   | _ => false

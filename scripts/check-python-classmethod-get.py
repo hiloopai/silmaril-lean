@@ -176,8 +176,8 @@ def assert_exception(row, kind, message):
 
 
 def physical_prefixes(raw, spaces):
-    # The source chain has a computed callee, not a published named method.
-    # Do not rewrite it into the separately checked binding/invocation cases.
+    # Constructor-only model runs reach the first accessor, but cannot read int.
+    # The CPython owner-supplied oracle checks the unchanged computed callee.
     lines = raw.splitlines(keepends=True)
     jobs = []
     for n in range(4, 7):
@@ -199,8 +199,11 @@ def physical_prefixes(raw, spaces):
             assert fault is None and len(entries) == n - 3
             assert all(code is env['a'].__func__.__code__ and frame['x'] is int for code, frame in entries)
     rows = WRAP['model'](jobs)
-    assert all('statementProfile' in row.get('compiler', '') for row in rows.values()), rows
-    print('Physical lines 4–6: CPython reaches 1/2/3 calls with constructor and int; 21 Lean compiler refusals')
+    for row in rows.values():
+        BASE['agree'](row)
+        assert all('nameError "int"' in view for view in (row['seeded'], row['ordinary']['completion'])), row
+        assert not row['ordinary']['entries'] and not row['ordinary']['resumes'] and not row['receipts'], row
+    print('Physical lines 4–6: CPython reaches 1/2/3 calls with constructor and int; constructor only stops at int')
     return rows
 
 

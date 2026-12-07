@@ -13,18 +13,32 @@ fact:
   (`usable_only`);
 * `T!lab` names only a hypothesis labelled `lab` of the theorem `T` being proved
   (`names_hypothesis`), an assumption citation names only that named assumption
-  (`names_assumption`), and `<level>label` names only that step (`names_step`). No citation
+  (`names_assumption`), and `<level>label` names only that step (`names_step`), or, for a
+  named `CASE` step, only its condition inside its proof (`names_condition`) and only its
+  judgment after it (`names_branch`). No citation
   names a `SUFFICES` assertion (`not_names_sufficient`), so `ONLY` always drops it;
 * `usableFacts` is a sublist of the theorem's context (`usableFacts_sublist`), and under
   `ONLY` each kept fact is a domain or is named by a citation (`mem_usableFacts_only`);
 * without `ONLY`, each kept fact is a domain, is named by a citation, is a `SUFFICES`
-  assertion or is the assumption of a `SUFFICES ASSUME … PROVE` step
-  (`mem_usableFacts_plain`): plain `BY` adds no uncited hypothesis, assumption or step. No
-  citation names that assumption either (`not_names_assumed`);
+  assertion, is the assumption of a `SUFFICES ASSUME … PROVE` step or is the formula of an
+  unnamed `HAVE` step (`mem_usableFacts_plain`): plain `BY` adds no uncited hypothesis,
+  assumption or step. No citation names that assumption or that formula either
+  (`not_names_assumed`, `not_names_had`), and the generated citation of a `HAVE` step's
+  implicit proof names only its generated `Origin.antecedent` fact (`names_antecedent`), which
+  source cannot write (`ofName_ne_antecedent`). The formula of a named `HAVE` step, when a
+  client tags it `Origin.namedHad`, is named only by its step's citation (`names_namedHad`);
+* a policy retains a `USE`d fact only if it is the formula of a named `HAVE` step at which the
+  policy reads plain `BY` (`retained_eq_some`), never under `ONLY` (`useCitations_only`), and
+  the four earlier policies retain none (`useCitations_eq_nil`). So the selection of a plain
+  leaf read with those `USE` citations keeps only a domain, a `SUFFICES` assertion or
+  assumption, the formula of an unnamed `HAVE`, a fact the source cites, or a named `HAVE`
+  formula reported `USE`d and named by the policy (`mem_usableFacts_using`);
 * `LeafPolicy.byOnly` reads exactly the `BY ONLY` leaves (`reads_byOnly`),
   `LeafPolicy.sufficient` reads plain `BY` only in a scope with a `SUFFICES` assertion
-  (`reads_sufficient`), and `LeafPolicy.sequent` only in a scope with a `SUFFICES` assertion
-  or a `SUFFICES ASSUME … PROVE` assumption (`reads_sequent`);
+  (`reads_sufficient`), `LeafPolicy.sequent` only in a scope with a `SUFFICES` assertion
+  or a `SUFFICES ASSUME … PROVE` assumption (`reads_sequent`), and `LeafPolicy.had` only in a
+  scope with the formula of an unnamed `HAVE` step (`reads_had`), and `LeafPolicy.namedHad`
+  only in a scope with the formula of a named `HAVE` step (`reads_namedHad`);
 * when `checkCitations` succeeds, every citation names exactly one fact
   (`checkCitations_ok`), so no citation is dropped or resolved by choice;
 * `select` draws only from the citations and the given scope (`mem_select`), and under
@@ -61,12 +75,50 @@ theorem names_step {theoremName : Ident} {level : Nat} {label : Ident} {origin :
     (Citation.step level label).names theoremName origin = true ↔ origin = .step level label :=
   Proofs.Logic.Temporal.TLA.LeafScope.names_step
 
+/-- In the proof of the named `CASE` step `<level>label`, its name cites only its condition. -/
+theorem names_condition {theoremName : Ident} {level : Nat} {label : Ident} {origin : Origin} :
+    (Citation.condition level label).names theoremName origin = true ↔
+      origin = .condition level label :=
+  Proofs.Logic.Temporal.TLA.LeafScope.names_condition
+
+/-- After the named `CASE` step `<level>label`, its name cites only its judgment. -/
+theorem names_branch {theoremName : Ident} {level : Nat} {label : Ident} {origin : Origin} :
+    (Citation.branch level label).names theoremName origin = true ↔
+      origin = .branch level label :=
+  Proofs.Logic.Temporal.TLA.LeafScope.names_branch
+
 theorem not_names_sufficient {theoremName : Ident} (citation : Citation) :
     citation.names theoremName .sufficient = false := by
   cases citation <;> rfl
 
 theorem not_names_assumed {theoremName : Ident} (citation : Citation) :
     citation.names theoremName .assumed = false := by
+  cases citation <;> rfl
+
+/-- After a named `HAVE` step `<level>label`, its name cites only its formula. -/
+theorem names_namedHad {theoremName : Ident} {level : Nat} {label : Ident} {origin : Origin} :
+    (Citation.namedHad level label).names theoremName origin = true ↔
+      origin = .namedHad level label :=
+  Proofs.Logic.Temporal.TLA.LeafScope.names_namedHad
+
+/-- The generated citation of a `HAVE` step's implicit proof names only its generated fact. -/
+theorem names_antecedent {theoremName : Ident} {origin : Origin} :
+    Citation.antecedent.names theoremName origin = true ↔ origin = .antecedent :=
+  Proofs.Logic.Temporal.TLA.LeafScope.names_antecedent
+
+/-- Source cannot write the generated citation: no citation name reads as it. -/
+theorem ofName_ne_antecedent {theorems : List Ident} (name : Name) :
+    Citation.ofName theorems name ≠ .ok .antecedent := by
+  cases name with
+  | ident name =>
+    simp only [Citation.ofName]
+    split <;> simp
+  | qualified owner first rest => cases rest <;> simp [Citation.ofName]
+  | step => simp [Citation.ofName]
+
+/-- No citation names the formula of an unnamed `HAVE` step, so `ONLY` always drops it. -/
+theorem not_names_had {theoremName : Ident} (citation : Citation) :
+    citation.names theoremName .had = false := by
   cases citation <;> rfl
 
 theorem usableFacts_sublist {α : Type} (origin : α → Origin) (only : Bool) (theoremName : Ident)
@@ -85,7 +137,7 @@ theorem mem_usableFacts_plain {α : Type} {origin : α → Origin} {theoremName 
     {citations : List Citation} {facts : List α} {fact : α}
     (h : fact ∈ usableFacts origin false theoremName citations facts) :
     fact ∈ facts ∧ (origin fact = .domain ∨ origin fact = .sufficient ∨
-      origin fact = .assumed ∨
+      origin fact = .assumed ∨ origin fact = .had ∨
       ∃ citation ∈ citations, citation.names theoremName (origin fact) = true) :=
   Proofs.Logic.Temporal.TLA.LeafScope.mem_usableFacts_plain h
 
@@ -111,6 +163,68 @@ theorem reads_sequent {only : Bool} {scope : List Origin} :
     · exact .inl h
     · exact .inr ⟨_, m, .inl rfl⟩
     · exact .inr ⟨_, m, .inr rfl⟩
+
+theorem reads_had {only : Bool} {scope : List Origin} :
+    LeafPolicy.had.reads only scope = true ↔ only = true ∨ .had ∈ scope := by
+  simp [LeafPolicy.reads, LeafPolicy.had]
+
+theorem reads_namedHad {only : Bool} {scope : List Origin} :
+    LeafPolicy.namedHad.reads only scope = true ↔
+      only = true ∨ ∃ level label, .namedHad level label ∈ scope :=
+  Proofs.Logic.Temporal.TLA.LeafScope.reads_namedHad
+
+/-! ### `USE`d facts at a plain leaf -/
+
+/-- A policy retains a `USE`d fact only as the citation of the formula of a named `HAVE` step,
+and only where it reads plain `BY` at that formula. -/
+theorem retained_eq_some {policy : LeafPolicy} {origin : Origin} {citation : Citation}
+    (h : policy.retained origin = some citation) :
+    ∃ level label, origin = .namedHad level label ∧ policy.plainWith origin = true ∧
+      citation = .namedHad level label :=
+  Proofs.Logic.Temporal.TLA.LeafScope.retained_eq_some h
+
+/-- `ONLY` ignores every uncited `USE`d fact. -/
+theorem useCitations_only {α : Type} (policy : LeafPolicy) (origin : α → Origin)
+    (used : List α) : policy.useCitations origin true used = [] := rfl
+
+/-- Each `USE` citation stands for a reported fact whose origin is the formula of a named
+`HAVE` step that the policy names, at a plain leaf. -/
+theorem mem_useCitations {α : Type} {policy : LeafPolicy} {origin : α → Origin} {only : Bool}
+    {used : List α} {citation : Citation}
+    (h : citation ∈ policy.useCitations origin only used) :
+    only = false ∧ ∃ fact ∈ used, ∃ level label, origin fact = .namedHad level label ∧
+      policy.plainWith (origin fact) = true ∧ citation = .namedHad level label :=
+  Proofs.Logic.Temporal.TLA.LeafScope.mem_useCitations h
+
+/-- A policy that does not read plain `BY` at named `HAVE` formulas retains no `USE`d fact. -/
+theorem useCitations_eq_nil {α : Type} {policy : LeafPolicy}
+    (h : ∀ level label, policy.plainWith (.namedHad level label) = false)
+    (origin : α → Origin) (only : Bool) (used : List α) :
+    policy.useCitations origin only used = [] :=
+  Proofs.Logic.Temporal.TLA.LeafScope.useCitations_eq_nil h origin only used
+
+/-- `byOnly`, `sufficient`, `sequent` and `had` retain no `USE`d fact, so reading a leaf under
+them is unchanged. -/
+theorem useCitations_earlier {α : Type} (origin : α → Origin) (only : Bool) (used : List α) :
+    [LeafPolicy.byOnly, .sufficient, .sequent, .had].all
+      (·.useCitations origin only used = []) :=
+  Proofs.Logic.Temporal.TLA.LeafScope.useCitations_earlier origin only used
+
+/-- The selection of a plain leaf read with its `USE` citations: each kept fact is a domain, a
+fact the context makes usable (a `SUFFICES` assertion or assumption, an unnamed `HAVE`
+formula), a fact a source citation names, or the formula of a named `HAVE` step that the
+policy reads plain `BY` at and that a reported `USE`d fact has as origin. No hypothesis,
+assumption or other step is ever kept without a source citation. -/
+theorem mem_usableFacts_using {α : Type} {policy : LeafPolicy} {origin : α → Origin}
+    {theoremName : Ident} {citations : List Citation} {used facts : List α} {fact : α}
+    (h : fact ∈ usableFacts origin false theoremName
+      (citations ++ policy.useCitations origin false used) facts) :
+    fact ∈ facts ∧ (origin fact = .domain ∨ origin fact = .sufficient ∨
+      origin fact = .assumed ∨ origin fact = .had ∨
+      (∃ citation ∈ citations, citation.names theoremName (origin fact) = true) ∨
+      ∃ u ∈ used, origin u = origin fact ∧ (∃ level label, origin fact = .namedHad level label) ∧
+        policy.plainWith (origin fact) = true) :=
+  Proofs.Logic.Temporal.TLA.LeafScope.mem_usableFacts_using h
 
 theorem lookupUnique_found {α : Type} {names : α → Bool} {facts : List α} {fact : α}
     (h : lookupUnique names facts = .found fact) : facts.filter names = [fact] :=

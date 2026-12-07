@@ -1,0 +1,79 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -435,7 +435,7 @@
+   let unique what = function [x] -> x | _ -> fail what in
+   let same what a b = if not (Expr.equal a b) then fail what in
+   if not (enabled () && !joined) then fail "existing occurrence join not complete";
+-  let expr uid = get "expr handle" (Pmap.lookup uid (get "expr map" st.expr_map)) in
++  let expr uid = get (Printf.sprintf "expr handle %d" uid) (Pmap.lookup uid (get "expr map" st.expr_map)) in
+   let expr_of e = expr (get_id_expr e) in
+   let queue_slot what root q =
+     fst (unique what (List.filter (fun (_,r) -> Expr.equal root r) (rows (get what q)))) in
+@@ -455,7 +455,7 @@
+     | _ -> fail "typed/translated Load 5" in
+   same "Load expr_map differs from ILoad receiver" (expr_of load) bmc_load;
+   let event, common, emitted, common_root = get "Common Load 5 construction" !value_common_row in
+-  let _,_,_,terms = unique "lifetime observation" !lifetime_observations in
++  let load_aid,kill_aid,_,terms = unique "lifetime observation" !lifetime_observations in
+   same "Common event not the actual lifetime Load event" event (List.assoc "event.load" terms);
+   same "Common row left" common (fst (args2 common_root));
+   same "Common row event" event (args1 common);
+@@ -527,6 +527,58 @@
+   Printf.eprintf "LIFETIME_VALUE control %d %d %d\n" (ast_id receiver) (ast_id emitted) (ast_id wrong_root);
+   let _, checkpoint_line = read_sample "checkpoint-before-enumeration" solver checkpoint ret in
+   Printf.eprintf "%s\n%!" checkpoint_line;
++  if Sys.getenv_opt "SILMARIL_BMC_LIFETIME_SPINE_MAPS_V1" = Some "1" then begin
++    let weak = match bound with
++      | Expr (_, Ebound ((Expr (_, Ewseq (_, _, child))) as weak)) when get_id_expr child = load_uid -> weak
++      | _ -> fail "spine: weak/bound Load ancestry" in
++    let arg = match inline with
++      | Expr (_, Epure (Pexpr (_, BTy_loaded OTy_integer,
++          PEcall (_, [_; (Pexpr (_, BTy_loaded OTy_integer, PEsym k) as arg)]))))
++          when sym_cmp k receiver_sym = 0 -> arg
++      | _ -> fail "spine: inline converter operand" in
++    let weak_ref = expr_of weak and bound_ref = expr_of bound in
++    let arg_uid = get_id_pexpr arg in
++    (* z3_pe translates the inlined PEcall expansion, not its retained
++       actual node. Recover the operand from the translated converter tester. *)
++    let lowered = Expr.simplify translated_return None in
++    let arg_ref = match Expr.get_args lowered with
++      | [test;_;_] when Boolean.is_ite lowered && Expr.equal test receiver_test -> args1 test
++      | _ -> fail "spine: converter tester in lowered inline expression" in
++    same "spine: weak result" weak_ref bmc_load;
++    same "spine: bound result" bound_ref bmc_load;
++    same "spine: converter operand" arg_ref receiver;
++    let installed what root = unique what (List.filter (fun (_,r) -> Expr.equal r root)
++      (rows (Solver.get_assertions solver))) in
++    let common_installed, common_assertion = installed "spine: installed Common slot" common_root in
++    let bind_installed, bind_assertion = installed "spine: installed BindLet slot" rc_root in
++    let matches root = Boolean.is_eq root && let l,r = args2 root in
++      Expr.equal l receiver && Expr.equal r bound_ref in
++    let wrong = mk_eq receiver receiver in
++    let read x = get "spine: strict checkpoint read" (Model.eval checkpoint x false) in
++    if Expr.equal receiver bound_ref || not (matches rc_root) || matches wrong ||
++       not (Boolean.is_true (read wrong) && Boolean.is_true (read rc_root)) then
++      fail "spine: wrong but true receiver alias control";
++    same "spine: control RHS not equal in checkpoint" (read receiver) (read bound_ref);
++    let kill = at [0;0;1;1;0] body in
++    let kill_uid = get_id_expr kill in
++    (match Pmap.lookup kill_uid (get "action map" st.action_map) with
++    | Some (BmcZ3.IKill (aid,_,_)) when aid = kill_aid -> ()
++    | _ -> fail "spine: Kill occurrence");
++    let kill_event = List.assoc "event.kill" terms in
++    if load_aid = kill_aid || Expr.equal event kill_event then fail "spine: event identity";
++    let w = Printf.eprintf in
++    w "LIFETIME_SPINE v1\n";
++    w "LIFETIME_SPINE events %d %d %d %d %d %d %d\n"
++      load_uid load_aid (ast_id event) kill_uid kill_aid (ast_id kill_event) (ast_id emitted);
++    w "LIFETIME_SPINE common %d %d %d %d %d\n" common_slot common_installed (ast_id common_root)
++      (ast_id common_assertion) (ast_id (args1 (args1 common_rhs)));
++    w "LIFETIME_SPINE forward %d %d %d %d %d\n" (ast_id (expr_of load))
++      (get_id_expr weak) (ast_id weak_ref) (get_id_expr bound) (ast_id bound_ref);
++    w "LIFETIME_SPINE bind %d %d %d %d %d %d %d\n" rc_slot bind_installed (ast_id rc_root)
++      (ast_id bind_assertion) (ast_id receiver) (ast_id (fst (args2 rc_root))) (ast_id rc_rhs);
++    w "LIFETIME_SPINE inline %d %d %d %d\n" (get_id_expr run) (get_id_expr inline) arg_uid (ast_id arg_ref);
++    w "LIFETIME_SPINE control %d same-value-true-rejected\n%!" (ast_id wrong)
++  end;
+   value_enum_audit := Some (fun live_solver model ret_arg ->
+     let result, line = read_sample "enumerator-sat-0-before-block" live_solver model ret_arg in
+     (* Keep the strict value, not the model; extraction can do its own reads. *)

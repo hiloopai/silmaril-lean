@@ -224,6 +224,7 @@ theorem scalarOpAction (op : ScalarOp) (operands : List Value) : FrameAction (op
   | exact setPipeAction _ _
   | exact setAmpAction _ _
   | exact setXorAction _ _
+  | exact actionThrow _
   | exact actionExcept _
   | exact actionBind (actionExcept _) fun _ => actionPure _
   | exact actionBind (actionDict _) fun _ => actionBind (actionDict _) fun _ => actionAllocateDict _

@@ -136,8 +136,7 @@ theorem finishDecoration_failed {scope : Source.Scope} (session : Core.Module.Fu
     (rest : List (Instruction scope)) (stop : DecoratedDefinition.Stop) (reached : DecoratedDefinition.Reached) :
     finishDecoration session name rest (.error stop reached) =
       (reached.events, .finished
-        (Core.Module.Functions.reachedSession session.globals reached.heap session.lists session.classBuilder)
-        (decorationFailure stop)) := rfl
+        (session.reached reached.heap) (decorationFailure stop)) := rfl
 
 theorem advanceFinite_decoration {scope : Source.Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
     (session : Core.Module.Functions.Session) (name : String) (target : Core.Module.Functions.TopFunction)
@@ -156,6 +155,42 @@ theorem finiteDecorationRunner_project (rows : Core.Closure.Finite.Executor.Code
   simp only
   rw [Core.Closure.Finite.Executor.runPrefixWith_project]
   simp only [Core.Closure.Finite.Executor.State.project, SelectedTupleEquality.finiteHeap_project _ bounded]
+
+theorem advanceFinite_returnedAttributeStore {scope : Source.Scope}
+    (rows : Core.Closure.Finite.Executor.CodeRows) (session : Core.Module.Functions.Session)
+    (source receiver : Argument) (field : String) (tail : List (Instruction scope)) :
+    advanceFinite rows (.ready session (.itemMutation (.storeAttribute source receiver field) :: tail)) =
+      ([], startFiniteChain (prepareItemMutation session (.storeAttribute source receiver field)) tail) := rfl
+
+theorem advanceFinite_proxyMembership {scope : Source.Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
+    (session : Core.Module.Functions.Session) (test : ProxyMembership.Test scope) (tail : List (Instruction scope)) :
+    advanceFinite rows (.ready session (.proxyMembership test :: tail)) =
+      advance rows.project (.ready session (.proxyMembership test :: tail)) := rfl
+
+theorem advanceFinite_truthRaise {scope : Source.Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
+    (session : Core.Module.Functions.Session) (plan : TruthRaise.Plan scope) (tail : List (Instruction scope)) :
+    advanceFinite rows (.ready session (.truthRaise plan :: tail)) =
+      advance rows.project (.ready session (.truthRaise plan :: tail)) := rfl
+
+theorem advanceFinite_classMethodChain {scope : Source.Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
+    (session : Core.Module.Functions.Session) (read : Attribute) (arguments : List Argument)
+    (tail : List (Instruction scope)) :
+    ∃ active, advanceFinite rows (.ready session (.classMethodChain read arguments :: tail)) =
+      ([], .callingFinite (prepareClassMethodChain session read arguments) active tail) := ⟨_, rfl⟩
+
+/-- One actual finite executor step agrees with the ordinary step before
+settlement. If it has not finished, retain the finite continuation. -/
+theorem advanceFinite_callingFinite_project {scope : Source.Scope}
+    (rows : Core.Closure.Finite.Executor.CodeRows) (invocation : Core.Module.Functions.Invocation)
+    (active : Core.Closure.Finite.Executor.State) (tail : List (Instruction scope)) :
+    advanceFinite rows (.callingFinite invocation active tail) =
+      let reached := Core.Closure.Finite.Executor.runPrefixWith rows invocation.globals invocation.classBuilder 1 active
+      let ordinary := { invocation with state := active.project }.runPrefix rows.project 1
+      (ordinary.1, settleModuleCall ordinary.2 tail (.callingFinite invocation reached.2 tail)) :=
+  congrArg (fun result => (result.1,
+    settleModuleCall { invocation with state := result.2 } tail (.callingFinite invocation
+      (Core.Closure.Finite.Executor.runPrefixWith rows invocation.globals invocation.classBuilder 1 active).2 tail)))
+    (Core.Closure.Finite.Executor.runPrefixWith_project rows invocation.globals invocation.classBuilder 1 active)
 
 theorem advanceFinite_callFixedKeywordCollector {scope : Source.Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
     (session : Core.Module.Functions.Session) (site : FixedKeywordCollector.CallSite) (tail : List (Instruction scope)) :
@@ -605,7 +640,8 @@ theorem prepareNestedCall_missing {session : Core.Module.Functions.Session}
     let invocation := prepareNestedCall session destination name arguments
     Core.Closure.Executor.advanceIn table invocation.globals invocation.state =
       some (none, .delivering session.heap [] (.error (.nameError name))) := by
-  simp [prepareNestedCall, prepareNestedCallWith, Core.Closure.Executor.advanceIn, Core.Closure.Executor.advanceWith,
+  simp [prepareNestedCall, prepareNestedCallWith, prepareNestedCallThen, Core.Module.Functions.Session.invocation,
+    Core.Closure.Executor.advanceIn, Core.Closure.Executor.advanceWith,
     Core.Closure.Executor.Operand.prepareIn,
     Core.Closure.Executor.Operand.evalWith, Core.Closure.Executor.readHeap,
     Core.Closure.Executor.Preparation.ordinary, Core.Closure.Executor.NameRead.evalIn, Core.Closure.Executor.withHeap, Core.Closure.Executor.fail, missing]

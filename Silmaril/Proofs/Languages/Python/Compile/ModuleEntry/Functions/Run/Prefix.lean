@@ -14,7 +14,8 @@ theorem augAssign_missing_target (session : Core.Module.Functions.Session)
     (trackTuple : Bool) (missing : session.heap.lookupGlobal session.globals name = none) :
     ((prepareAugmentedAssignment session name op right trackTuple).runPrefix table 1).2.state =
       .delivering session.heap [] (.error (.nameError name)) := by
-  simp [prepareAugmentedAssignment, Core.Module.Functions.Invocation.runPrefix, runPrefixWith, advanceWith,
+  simp [prepareAugmentedAssignment, Core.Module.Functions.Session.invocation,
+    Core.Module.Functions.Invocation.runPrefix, runPrefixWith, advanceWith,
     Operand.prepareIn, Operand.evalWith, readHeap, Preparation.ordinary, NameRead.evalIn, withHeap, fail, missing]
 
 theorem prepareStarredCall_live (session : Core.Module.Functions.Session)
@@ -94,7 +95,7 @@ theorem runPrefix_append {scope : Source.Scope} (table : Core.Closure.Executor.C
     cases initial with
     | finished => cases second <;> simp [runPrefix]
     | ready => simp [runPrefix, Nat.succ_add, advanceIH, List.append_assoc]
-    | calling | callingAssertion | trying | afterPublication | selectedTupleCall
+    | calling | callingFinite | callingAssertion | trying | afterPublication | selectedTupleCall
     | afterCallbackPublication | selectedCallback =>
       simp [runPrefix, Nat.succ_add, advanceIH, List.append_assoc]
 

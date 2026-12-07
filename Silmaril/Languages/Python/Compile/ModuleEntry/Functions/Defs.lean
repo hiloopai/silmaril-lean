@@ -29,6 +29,9 @@ public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.TupleIdent
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Unpack.Defs
 public import Silmaril.Languages.Python.Core.Closure.Iterator.Defs
 public import Silmaril.Languages.Python.Core.Closure.ClassMethod.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.TruthRaise.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ProxyMembership.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.FunctionModule.Defs
 
 /-! # Lower module function bindings and positional call sites
 
@@ -478,6 +481,12 @@ def callTargetSite? : (statement : Source.Stmt) →
     let ⟨(callee, arguments), call⟩ ← callTargetExpression? value
     return ⟨(.store name, callee, arguments), .assign binding call⟩
 
+def CallTargetSite.discardNullary? {statement callee} :
+    (target : Placement) → (arguments : List (Source.ArgumentKind × Source.Expr)) →
+    CallTargetSite statement target callee arguments → Option (PLift (CallTargetSite statement .discard callee []))
+  | .discard, [], site => some ⟨site⟩
+  | _, _, _ => none
+
 inductive ClosureReceiverForm where
   | name | call | callWith
   deriving DecidableEq
@@ -597,6 +606,19 @@ def attributeReadIn? (scope : Scope) (receivers : List Name) (explicitClassMetho
 def attributeRead? (scope : Scope) (receivers : List Name) (source : Source.Expr) :
     Option {read : AttributeRead scope // read.source = source} :=
   attributeReadIn? scope receivers false source
+
+def classMethodChainSite? (scope : Scope) {statement : Source.Stmt} {source : Source.Expr}
+    {target : Placement} {outer : List (Source.ArgumentKind × Source.Expr)}
+    (site : CallTargetSite statement target source outer) :
+    Option {parts : AttributeRead scope × List (Source.ArgumentKind × Source.Expr) //
+      CallTargetSite statement .discard source [] ∧ CallTargetExpression source parts.1.source parts.2 ∧
+      parts.1.field = Core.Closure.ClassMethod.getAttribute} := do
+  let checked ← CallTargetSite.discardNullary? target outer site
+  let ⟨(accessor, arguments), call⟩ ← callTargetExpression? source
+  let ⟨read, same⟩ ← attributeReadIn? scope [] true accessor
+  if exact : read.field = Core.Closure.ClassMethod.getAttribute then
+    some ⟨(read, arguments), checked.down, same.symm ▸ call, exact⟩
+  else none
 
 inductive DictionaryInput where
   | global (name : Name)
@@ -1839,6 +1861,7 @@ def textSliceGuard? (scope : Scope) : (statement : Source.Stmt) →
 prepared in Python evaluation order. -/
 inductive ItemMutation (operand : Type) where
   | store (source receiver key : operand)
+  | storeAttribute (source receiver : operand) (field : Name)
   | delete (receiver key : operand)
   | augmentListInt (name : Name) (receiver : operand) (index delta : Int)
 
@@ -1849,6 +1872,10 @@ def ItemMutation.mapM {α β : Type} {m : Type → Type} [Monad m] (prepare : α
     let target ← prepare receiver
     let index ← prepare key
     return .store value target index
+  | .storeAttribute source receiver field => do
+    let value ← prepare source
+    let target ← prepare receiver
+    return .storeAttribute value target field
   | .delete receiver key => do
     let target ← prepare receiver
     let index ← prepare key
@@ -1858,6 +1885,7 @@ def ItemMutation.mapM {α β : Type} {m : Type → Type} [Monad m] (prepare : α
 
 def ItemMutation.native {α : Type} : ItemMutation α → Core.Closure.Class.Mutation α
   | .store source receiver key => .storeItem receiver key source
+  | .storeAttribute source receiver field => .storeAttribute receiver field source
   | .delete receiver key => .deleteItem receiver key
   | .augmentListInt _ receiver index delta => .augmentListInt receiver index delta
 
@@ -1868,8 +1896,25 @@ def listAugmentDelta? (operator : Source.BinaryOperator) (value : Source.Expr) :
   | .sub => some (-delta)
   | _ => none
 
+/-- Only literal values or live module reads cross this narrow call site. -/
+def returnedStoreValue {scope : Scope} : CallValue scope → Bool
+  | .scalar (.read ..) | .scalar (.integer _) | .scalar (.boolean _) | .text _ => true
+  | _ => false
+
+def returnedStoreRhs {scope : Scope} : CallArgument scope → Bool
+  | .value operand => returnedStoreValue operand
+  | .call _ _ [] => true
+  | _ => false
+
 inductive ItemMutationTranslation (scope : Scope) :
     Source.Stmt → ItemMutation (CallArgument scope) → Prop where
+  | storeAttribute {source receiver field value name reference operand actual}
+      (site : CallExpression receiver name [(.positional, actual)])
+      (target : CallValueTranslation scope actual operand) (flat : returnedStoreValue operand = true)
+      (ordinary : Core.Closure.Class.reserved field = false)
+      (rhs : ArgumentTranslation scope source value) (bounded : returnedStoreRhs value = true) :
+      ItemMutationTranslation scope (.assignTargets [.attribute receiver field] source)
+        (.storeAttribute value (.call name reference [operand]) field)
   | store {source receiver key value target index}
       (rhs : ArgumentTranslation scope source value) (object : ArgumentTranslation scope receiver target)
       (subscript : ArgumentTranslation scope key index) :
@@ -1902,6 +1947,26 @@ def lowerItemMutation (scope : Scope) (receivers : ModuleReceivers) : (statement
         return ⟨.augmentListInt name target.val index delta, .augmentListInt target.property subscript rhs bound⟩
       else throw (.scalar .statementProfile)
     | _, _ => throw (.scalar .statementProfile)
+  | _ => none
+
+/-- A separate top-level store profile: reuse the normal mutation transport,
+without changing protected-suite acceptance or arbitrary computed receivers. -/
+def lowerReturnedAttributeStore (scope : Scope) (receivers : ModuleReceivers) : (statement : Source.Stmt) →
+    Option (Except Error {operation // ItemMutationTranslation scope statement operation})
+  | .assignTargets [.attribute receiver field] source => do
+    let ⟨(name, [(.positional, actual)]), site⟩ ← callExpression? receiver | none
+    let reference ← globalReference? scope name
+    if ordinary : Core.Closure.Class.reserved field = false then
+      some do
+        let operand ← lowerCallValue scope actual
+        let value ← lowerCallArgument scope receivers source
+        if flat : returnedStoreValue operand.val = true then
+          if bounded : returnedStoreRhs value.val = true then
+            return ⟨.storeAttribute value.val (.call name reference [operand.val]) field,
+              .storeAttribute site operand.property flat ordinary value.property bounded⟩
+          else throw (.scalar .expressionProfile)
+        else throw (.scalar .expressionProfile)
+    else none
   | _ => none
 
 namespace ExceptionalTry
@@ -2266,6 +2331,9 @@ inductive Action (scope : Scope) where
   | augAssign (name : Name) (reference : GlobalReference scope name)
       (operator : Core.Closure.IntegerAugment) (right : CallArgument scope)
   | exceptionalTry (plan : ExceptionalTry.Plan (ExceptionalTry.Step scope))
+  | truthRaise (plan : TruthRaise.Plan scope)
+  | proxyMembership (test : ProxyMembership.Test scope)
+  | functionModule (plan : FunctionModule.Plan scope)
   | tryCalls (plan : ExceptionalTry.Plan (ExceptionalTry.ProtectedStep scope))
   | assertCall (plan : CallAssertion.Plan (CallArgument scope) (CallValue scope))
   | assertChainedMessage (test : CallAssertion.Plan (CallArgument scope) (CallValue scope)) (message : Name)
@@ -2334,6 +2402,8 @@ inductive Action (scope : Scope) where
   | bindAttribute (name : Name) (reference : GlobalReference scope name) (read : AttributeRead scope)
   | bindClosure (name : Name) (reference : GlobalReference scope name) (receiver : ClosureObservation scope)
   | attributeCall (destination : Destination scope) (read : AttributeRead scope) (arguments : List (CallArgument scope))
+  | classMethodChain (read : AttributeRead scope) (exact : read.field = Core.Closure.ClassMethod.getAttribute)
+      (arguments : List (CallArgument scope))
 
 def Action.conjunct {scope : Scope} : ComparisonConjunction.Check scope → Action scope
   | .scalar operand => .scalar (.assertion operand)
@@ -2434,6 +2504,18 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       (checked : ExceptionalTry.Translation tree.scope statement plan)
       (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (.exceptionalTry plan :: tail)
+  | truthRaise {index statement rest plan tail}
+      (checked : TruthRaise.Translation tree.scope statement plan)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.truthRaise plan :: tail)
+  | functionModule {index statement rest plan tail}
+      (checked : FunctionModule.Translation tree.scope statement plan)
+      (next : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.functionModule plan :: tail)
+  | proxyMembership {index statement rest test tail}
+      (checked : ProxyMembership.Translation tree.scope statement test)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.proxyMembership test :: tail)
   | tryCalls {index statement rest plan tail}
       (checked : ExceptionalTry.CallTranslation tree.scope statement plan)
       (remaining : Translation tree index rest tail) :
@@ -2627,6 +2709,12 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       (site : CallTargetSite statement target read.source arguments) (result : destination.placement = target)
       (order : CallArguments tree.scope arguments values) (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (.attributeCall destination read values :: tail)
+  | classMethodChain {index statement rest callee arguments read values tail}
+      (site : CallTargetSite statement .discard callee [])
+      (getter : CallTargetExpression callee read.source arguments)
+      (exact : read.field = Core.Closure.ClassMethod.getAttribute)
+      (order : CallArguments tree.scope arguments values) (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.classMethodChain read exact values :: tail)
   | defineCollector {index name declaration body rest child reference parameters code tail}
       (found : tree.children[index]? = some child)
       (located : child.scope.context.path = tree.scope.context.path ++ [index])
@@ -3039,6 +3127,13 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
       let after := { receivers with classes := use.aliasName.toList ++ receivers.classes }
       let tail ← lowerPlan tree index rest after
       return ⟨.classBody use.code :: tail.val, .classUse (Option.some_get checked).symm tail.property⟩
+    -- Class attributes already have their own checked profile and take precedence.
+    else if let some checked := FunctionModule.check? tree.scope statement then
+      let after := match checked.val.use with
+        | .bind .. => {}
+        | _ => receivers
+      let tail ← lowerPlan tree index rest after
+      return ⟨.functionModule checked.val :: tail.val, .functionModule checked.property tail.property⟩
     else if let some selected := NormalTry.check tree.scope statement then
       let tail ← lowerPlan tree index rest receivers
       return ⟨selected.val.map .scalar ++ tail.val, .normalTry selected.property tail.property⟩
@@ -3199,6 +3294,16 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
     else if let some checked := sequenceReadStatement? tree.scope statement then
       let tail ← lowerPlan tree index rest receivers
       return ⟨.sequenceRead checked.val.1 checked.val.2 :: tail.val, .sequenceRead checked.property tail.property⟩
+    else if let some checked := lowerReturnedAttributeStore tree.scope receivers statement then
+      let operation ← checked
+      -- Enable checked readback through the named actual. This is only a
+      -- lowering hint; neither the store nor a read assumes it was returned.
+      let after := match operation.val with
+        | .storeAttribute _ (.call _ _ [.scalar (.read name _)]) _ =>
+          { receivers with instances := name :: receivers.instances }
+        | _ => receivers
+      let tail ← lowerPlan tree index rest after
+      return ⟨.itemMutation operation.val :: tail.val, .itemMutation operation.property tail.property⟩
     else if let some checked := lowerItemMutation tree.scope receivers statement then
       let operation ← checked
       let after := match operation.val with
@@ -3260,6 +3365,12 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
         let tail ← lowerPlan tree index rest reached
         return ⟨.chainedCall destination.val factory reference first.val operands.val :: tail.val,
           .chainedCall site destination.property factoryCall first.property operands.property tail.property⟩
+      else if let some chain := classMethodChainSite? tree.scope site then
+        let operands ← lowerCallArguments tree.scope receivers chain.val.2
+        let tail ← lowerPlan tree index rest receivers
+        let exact := chain.property.2.2
+        return ⟨.classMethodChain chain.val.1 exact operands.val :: tail.val,
+          .classMethodChain chain.property.1 chain.property.2.1 exact operands.property tail.property⟩
       else if let some ⟨read, same⟩ := (attributeReadIn? tree.scope receivers.instances true callee).filter
           (fun checked => match checked.val.receiver with
             | .global name _ => checked.val.field != Core.Module.Dictionary.clearAttribute ||
@@ -3297,8 +3408,15 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
         (fun _ => !(lowerStatements tree.scope [statement]).isOk) then
       let tail ← lowerPlan tree index rest receivers
       return ⟨.textAssertion checked.val :: tail.val, .textAssertion checked.property tail.property⟩
-    else
-      let first ← (lowerStatements tree.scope [statement]).mapError .scalar
+    else match lowerStatements tree.scope [statement] with
+    | .error error =>
+      if let some checked := ProxyMembership.check? tree.scope statement then
+        let tail ← lowerPlan tree index rest receivers
+        return ⟨.proxyMembership checked.val :: tail.val, .proxyMembership checked.property tail.property⟩
+      let some checked := TruthRaise.check? tree.scope statement | throw (.scalar error)
+      let tail ← lowerPlan tree index rest receivers
+      return ⟨.truthRaise checked.val :: tail.val, .truthRaise checked.property tail.property⟩
+    | .ok first =>
       let reached := match (binding? statement).map Subtype.val with
         | some (name, .name original) =>
           { instances := if receivers.instances.contains original then name :: receivers.instances else receivers.instances

@@ -74,6 +74,13 @@ def quoteOrigin : Origin → Expr
   | .step level label => mkApp2 (mkConst ``LeafScope.Origin.step) (toExpr level) (toExpr label)
   | .sufficient => mkConst ``LeafScope.Origin.sufficient
   | .assumed => mkConst ``LeafScope.Origin.assumed
+  | .condition level label =>
+    mkApp2 (mkConst ``LeafScope.Origin.condition) (toExpr level) (toExpr label)
+  | .branch level label => mkApp2 (mkConst ``LeafScope.Origin.branch) (toExpr level) (toExpr label)
+  | .antecedent => mkConst ``LeafScope.Origin.antecedent
+  | .had => mkConst ``LeafScope.Origin.had
+  | .namedHad level label =>
+    mkApp2 (mkConst ``LeafScope.Origin.namedHad) (toExpr level) (toExpr label)
 
 def termType : Expr := mkConst ``Smt.Integer.Term
 
@@ -88,6 +95,10 @@ def quoteFactRef : FactRef → Expr
   | .domain unit => mkApp (mkConst ``FactRef.domain) (toExpr unit)
   | .sufficient unit => mkApp (mkConst ``FactRef.sufficient) (toExpr unit)
   | .assumed unit => mkApp (mkConst ``FactRef.assumed) (toExpr unit)
+  | .caseCondition unit => mkApp (mkConst ``FactRef.caseCondition) (toExpr unit)
+  | .branch unit => mkApp (mkConst ``FactRef.branch) (toExpr unit)
+  | .antecedent unit => mkApp (mkConst ``FactRef.antecedent) (toExpr unit)
+  | .had unit => mkApp (mkConst ``FactRef.had) (toExpr unit)
   | fact => panic! s!"unexpected fact {reprStr fact}"
 
 def quoteRef : Option FactRef → Expr
@@ -119,6 +130,17 @@ partial def quoteProof : ProfiledProof Smt.Integer.Term → Elab.Term.TermElabM 
     return mkApp6 (mkConst ``ProfiledProof.sufficesSequent) termType (toExpr unit)
       (← Integer.Examples.quoteTerm premise) (← Integer.Examples.quoteTerm conclusion)
       (← quoteProof justification) (← quoteProof rest)
+  | .caseOf name unit condition proof rest => do
+    return mkApp6 (mkConst ``ProfiledProof.caseOf) termType (quoteStepName name) (toExpr unit)
+      (← Integer.Examples.quoteTerm condition) (← quoteProof proof) (← quoteProof rest)
+  | .have unit antecedent fact conclusion justification rest => do
+    return mkAppN (mkConst ``ProfiledProof.have) #[termType, toExpr unit,
+      ← Integer.Examples.quoteTerm antecedent, ← Integer.Examples.quoteTerm fact,
+      ← Integer.Examples.quoteTerm conclusion, ← quoteProof justification, ← quoteProof rest]
+  | .namedHave name unit antecedent fact conclusion justification rest => do
+    return mkAppN (mkConst ``ProfiledProof.namedHave) #[termType, quoteStepName name, toExpr unit,
+      ← Integer.Examples.quoteTerm antecedent, ← Integer.Examples.quoteTerm fact,
+      ← Integer.Examples.quoteTerm conclusion, ← quoteProof justification, ← quoteProof rest]
 
 /-- A short name for a refusal of the shared front end. -/
 def describe : ProfileDiagnostic → String
@@ -128,6 +150,9 @@ def describe : ProfileDiagnostic → String
   | .structuredProof unit => s!"structuredProof {unit}"
   | .unsupportedStep unit => s!"unsupportedStep {unit}"
   | .frontEnd (.unsupportedSuffices unit) => s!"unsupportedSuffices {unit}"
+  | .frontEnd (.unsupportedCase unit) => s!"unsupportedCase {unit}"
+  | .frontEnd (.unsupportedHave unit) => s!"unsupportedHave {unit}"
+  | .frontEnd (.duplicateStepLabel _ level label) => s!"duplicateStepLabel <{level}>{label}"
   | other => reprStr other
 
 def editAll (text : String) (edits : List (String × String)) : Elab.Term.TermElabM String :=

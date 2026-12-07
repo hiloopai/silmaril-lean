@@ -2104,14 +2104,112 @@ are delivered `TypeError`s. Binding allocates a fresh method retaining
 the original linked function and exact selected owner, without entering
 that function or issuing a linked receipt.
 
-A separate named nullary call on the saved method forwards the owner as
-one positional value to the ordinary linked binder. It uses the same
-caller continuation and return/unwind path as a linked function. The
-physical `testclassmethod.py` lines 4–6 still require a computed-callee
-chain (`wrapper.__get__(...)()`), which is outside this slice. No stock
-binding is added to any namespace and no additional class suites are
-admitted. `check-python-classmethod-get.py` distinguishes the unchanged
-physical prefixes from separately provisioned controls.
+A named nullary call on the saved method forwards the owner as one
+positional value to the ordinary linked binder. A discarded nullary
+chain `wrapper.__get__(...)()` uses the same binder: it first saves the
+accessor, evaluates its positional operands in order, then calls the
+actual returned method from a private caller slot. It does not look up
+`wrapper` again. Ordinary and finite execution use the same return and
+unwind continuations. Seeded keeps reached operand receipts and records
+an outer receipt only for a linked entry that settles. A successful
+binding followed by a rejected binder retains the method allocation
+but has no outer entry or receipt.
+
+`check-python-classmethod-chain.py` runs the unchanged physical
+`testclassmethod.py` prefixes with `classmethod` and `int` supplied;
+all three calls enter the original function with `int` as its sole
+argument. Constructor-only runs stop at `int` on line 4. In the seven
+actual namespaces the file is admitted, but stops at `classmethod`
+before any call. No builtins recipe, class suite, or general
+computed-callee profile is expanded.
+
+### Read the saved module value of a linked function
+
+A module with a checked `name.__module__` observation retains the module
+value at its top-level linked function definitions. The observer supports
+binding the exact value, an identity test against `None`, and equality
+with a text literal when the saved value is text or `None`. Other rich
+comparisons are outside this profile. The observation neither performs
+an ordinary `__name__` lookup nor consults the code row.
+
+At construction the globals-only lookup distinguishes an absent key
+(`None`) from a present value the value model cannot represent (refusal).
+The saved slot identifies the reached function. A mutable value keeps its
+original reference and reflects later mutations; rebinding the module
+name does not change it. The slot travels with function aliases and real
+returns. Decorated definitions take the slot after decorator operands
+and the checked literal-default declaration, before the decorator
+bodies execute. Effectful default expressions and source-level global
+deletion remain outside this profile.
+
+The separate `__code__` membership audit is unchanged. The focused
+`check-python-function-module.py` replay distinguishes the admitted
+prefix of `testfunctions13.py` from the whole pin, which still requires
+`del __name__`.
+
+### Store an ordinary attribute on a returned receiver
+
+The bounded module target `callee(actual).field = source` uses a named
+call with one literal or live-name positional operand, an ordinary field
+name, and a literal, live-name, or named nullary RHS. It first saves the
+actual RHS, then selects the live receiver callee and reads its operand.
+The store uses the exact returned object in the reached heap. In
+particular the argument and returned receiver need not have the same
+identity. The operation uses the existing checked attribute mutation and
+retains earlier linked effects even when preparation, binding, the body,
+or the store fails. It does not introduce a global result slot. Finite
+execution enters the finite frame runner for the prepared mutation.
+Seeded resolves module and captured names before using the same-run
+linked publication, and issues receipts only after actual entered calls
+settle.
+
+`check-python-returned-receiver-store.py` checks all physical prefixes
+of `test-assign-field.py`. In the four captured recipes the write is
+visible even when the next statement fails to find `___assertEqual`.
+The checked field-equality readback resolves its helper before reading
+the attribute and does not consult ambient helpers for absent captured
+names. The profile does not add general computed targets or descriptors.
+
+### Own namespace of the stock class dictionary view type
+
+A message-free assertion of literal text membership or nonmembership in
+`Receiver.__dict__.__class__.__dict__` reads `Receiver` once, from the
+reached module/frame namespace. The receiver must be a live linked class
+with the default metaclass. The stock `__dict__` descriptor produces a
+mapping view with exact type `mappingproxy`; the final membership test
+checks that type's **own** namespace, not the receiver's dictionary or
+inherited descriptors. This projection does not expose the temporary
+mapping views or allocate observable identity. It does not invoke user
+hooks. Unchecked receivers or metaclasses refuse, rather than returning a
+boolean or simulating an attribute error.
+
+The closed own-key set follows CPython 3.13.5
+[`PyDictProxy_Type`](https://github.com/python/cpython/blob/v3.13.5/Objects/descrobject.c).
+`check-python-proxy-membership.py` compares the entire set against that
+interpreter and replays every physical prefix of `testobject1.py`. Four
+actual stock recipes reach the assertion; the other three still stop at
+the missing class builder. Independent controls verify live aliases,
+negative membership, missing names, and the boundary at custom metaclasses.
+
+### Named truth guard with a single raise
+
+`if not name: raise constructor(...)` can check a named module read and
+one raise arm with no `else`. Truth is exact for booleans, integers,
+floats, text, bytes, functions and live linked classes with the default
+metaclass. Instances, custom metaclasses and other unchecked truth tests
+still refuse. This includes `None`, which the ordinary namespace bridge
+also uses for present opaque values. The true path
+never looks up the constructor or its argument. Otherwise the run saves
+the live constructor, evaluates the optional literal or named argument,
+and settles the checked stock raise payload in that order. This action
+itself changes no bindings, allocates nothing and emits no linked entry,
+resumption or receipt. It uses the reached frame's globals and builtins.
+
+`check-python-truth-raise.py` checks `types_truthy2.py` at all six physical
+prefixes. Four actual captured recipes finish the whole file, retaining
+`x` as an instance of the same `C`. The other three still stop at the
+missing builder before either truth test. Separately supplied controls
+exercise an executed raise and verify that earlier linked writes survive.
 
 ### Integer arithmetic on a nullary call actual
 

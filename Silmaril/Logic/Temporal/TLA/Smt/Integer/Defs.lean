@@ -182,6 +182,35 @@ noncomputable def model (ctx : Context) (v : Valuation Value.{u}) : Smt.Uflia.Mo
     | .int i => ((ctx[i]?).bind fun p => (v.rigid p.1).asInt).getD 0
     | .bool i => ((ctx[i]?).bind fun p => (v.rigid p.1).asBool).getD false
 
+/-! ## Assignments
+
+A countervaluation is easiest to give as an assignment of integers and Booleans to the declared
+constants. `assignmentValuation` is the valuation it denotes, and `assignmentModel` the UFLIA
+model it gives, which the kernel evaluates (`Thms`: `not_valid_of_assignment`). -/
+
+/-- The valuation of an assignment: a constant declared `Int` in `ctx` takes `ints id`, every
+other constant `bools id`. -/
+def assignmentValuation (ctx : Context) (ints : BindingId → Int) (bools : BindingId → Bool) :
+    Valuation Value.{u} where
+  rigid id := if (id, Kind.int) ∈ ctx then Value.integer (ints id) else Value.boolean (bools id)
+  flexible _ := Value.boolean false
+
+/-- The UFLIA model of an assignment: context position `i` takes the assigned value of its
+constant at its declared sort, and `0` or `false` at the other sort. -/
+def assignmentModel (ctx : Context) (ints : BindingId → Int) (bools : BindingId → Bool) :
+    Smt.Uflia.Model signature where
+  carriers := Smt.Uflia.Carriers.trivial Empty
+  operation {_ _ _} symbol _ :=
+    match (show Symbol _ _ _ from symbol) with
+    | .int i =>
+      match ctx[i]? with
+      | some (id, .int) => ints id
+      | _ => 0
+    | .bool i =>
+      match ctx[i]? with
+      | some (id, .bool) => bools id
+      | _ => false
+
 inductive Error where
   | unsupportedHypothesis (index : Nat)
   | unsupportedGoal

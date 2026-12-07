@@ -1,0 +1,271 @@
+# Reverse interpretation of the installed ordinary RC11 fragment
+
+`Admission.OrdinaryVerdicts.Reverse` checks an extension in the opposite
+direction from `local_ordinary_of_check`. The input to `build` is the
+independent source candidate, the Event equivalence, and that candidate's RF
+inverse. It has no queue, admission table, model, or readout input. It gives the
+installed CAT symbols interpretations from actual source named bindings and
+source primitives. In particular the `sb_rf` clocks count predecessors in the
+positive closure of the *source* `sb | rf` matrix. `rank_of_build` proves
+strict increase on its live edges given source acyclicity: for an edge `a→b`,
+all predecessors of `a` are predecessors of `b`, and `a` belongs only to the
+latter set. The builder requires empty active SC and fence classifications.
+`psc_of_build` proves the source's guarded PSC empty; the scoped interpretation
+sets all installed PSC helper cells to false and gives the unused SC clock a
+total value. These are new choices, not the forward receipt's values.
+
+`indexed` separately checks the actual rooted CAT shapes and complete unique
+coverage in the enumerator's installed memory index. `proveTemplates` folds
+the matched typed expression trees, including their actual DAG references,
+under this source algebra. It needs no solver invocation, status, secondary
+model, model completion or sidecar readouts. `holds_of_checks` transfers the
+composed values to the actual term references via `evalMatchedWith`;
+`extension_of_checks` packages the resulting source-driven interpretation.
+The checked finite cut comprises all 90 verdict roots and 108 PSC equations.
+`extension_of_checks` requires that separate finite computation. The stronger
+`templates_of_source` discharges it from `OrdinaryChecks`, a successful
+source build, active RF-selector agreement, and syntactic coverage and leaf
+shapes. The build enforces the empty active SC/fence cut and interprets the
+classifier as Load or Store, never RMW. `holds_of_source` then attaches this
+result to the installed queue using the separately checked AST/index match.
+No root truth is a premise of the stronger theorem. The algebra rejects
+wrong result sorts for Boolean operators, constants, and strict comparisons;
+constructors must belong to Event or EventType as appropriate. Equality also
+rejects mixed argument sorts. The typed matcher separately checks the full
+DAG signatures and pins the intended operator names and Event endpoints.
+
+Regression: the pinned candidate's extension satisfies the 198 templates.
+Changing its supplied RF inverse for Event 2 from Event 1 to future Event 3
+leaves the source rank in place but breaks the installed `sb | rf` operand
+bridge and is rejected. The check does not substitute an observed selector or
+clock when matching fails.
+
+## Boundary
+
+`CatSmt.script_sat_iff`, `CatSmt.Staged.extend_binding`/`extend_check`,
+`GuardedSmt.eval_iff_transGen`, and `WitnessSmt.script_sat_iff` justify the
+library's *own* guarded SMT encodings. They do not identify their equations
+with GenericModel's installed queue. In particular GenericModel uses integer
+order implications for acyclicity rather than the staged library's closure
+diagonal. This reverse checker establishes the attached fragment via typed
+syntax and the source algebra instead.
+
+The fragment does **not** include Common guard, type, memory-order, scalar
+RF/value, location, allocation, or coherence-clock constraints (even where the
+interpretation gives some of those symbols a value). It does not check the
+SSA/binding/assume/return/blocker batches. It assigns named values to
+`hb`/`sb`/`eco`/`fr`/`mo` for use in verdicts but does not assert satisfaction
+of their defining families here. In particular `scb`, `fhb` and `hbf` are
+leaves of the matched `psc_base` trees: their **own installed definitions**
+are outside the checked roots, as are `sb_neq_loc`, release-sequence/`rfstar`,
+synchronizes-with, and the separate builtin HB export. No `race` or other
+flag/UB judgement, full SMT model extension, or capture authenticity follows.
+
+The first unproved installed definitions after the ordinary verdict roots
+are `race` and `conflict` (GenericModel slots 414–485); a defining equation
+for `race` is distinct from an ordinary admission check or a UB verdict.
+The release-sequence bindings `rs`, `rs_prime`, `rfstar` (954–1061) and the full export range
+(1098–1133) remain a source audit: they follow from reverse binding order and
+36-row candidate/complement grids bracketed by captured families. Even for the
+HB/ECO operand definitions captured in the forward direction, the ordinary
+reverse theorem does not assert satisfaction of their own equations.
+
+## Captured PSC dependency grids
+
+The `--psc-dependencies` slice captures function 484's CAT and enumerator
+indices together, with no value sidecar. Both families contain 36 typed roots:
+
+| Family | GenericModel slots | Memory slots | Pre-block solver ordinals |
+| --- | --- | --- | --- |
+| `scb` | 594–629 | 596–631 | 772–807 |
+| `sb_neq_loc` | 630–665 | 632–667 | 808–843 |
+
+`PscDependencies.indexed` checks the full two grids and their attached typed
+syntax. `sb_other_loc_of_build` discharges the `sb_neq_loc` family under the
+source-built interpretation, with no root truth premise: it uses the actual
+source binding equation and the same reindexed `sb`, ordered location, and
+endpoint activity operands. Swapping a different Event pair's equation into
+an otherwise unchanged indexed slot is rejected.
+
+`scb_of_build` separately discharges the 36 `scb` roots (previously only
+captured and shape-checked). Its trees use `sb | sb_neq_loc ; hb ; sb_neq_loc
+| (hb & loc) | mo | fr`. The proof reindexes both guarded pivot sums through
+the source Event equivalence and uses the exact `hb`/`mo`/`fr` directions.
+`same_loc!154` is interpreted as the source witness's ordered `loc` cell,
+not as a comparison of free addresses. The test changes one inner pivot's
+guard to a different Event while preserving table validity and queue indices;
+the typed tree checker rejects it.
+
+The own definitions of the HB/MO/FR operands are not discharged by this
+proof. No `race`, `conflict`, or UB equations were added to this slice.
+
+Apply `tools/cerberus-bmc/psc-dependencies-v1.patch` on top of the ordinary
+verdict observer patches and rebuild the pinned executable. Replay with
+`tools/cerberus-bmc/capture-typed-profile.sh --psc-dependencies PATCHED_CHECKOUT NEW_OUTPUT_DIRECTORY`.
+The CAT and enumerator SHA-256 values are
+`0fd5c62ffc47b796392c6c334cd537180663fe5c5454dcc394c6cd6124a8ee34` and
+`787d5e0147572f907878df4712e047fb60249b2e730877f0b89b8b0398fc9233`.
+
+## Separate fence-helper slice
+
+`--psc-fence-dependencies` captures only these additional families, with the
+CAT terms and queue index from the same function/checkpoint, not model values:
+
+| Family | GenericModel slots | Memory slots | Pre-block solver ordinals |
+| --- | --- | --- | --- |
+| `hbf` | 666–701 | 668–703 | 844–879 |
+| `fhb` | 702–737 | 704–739 | 880–915 |
+
+`PscFenceDependencies.indexed` pins all 72 equations to their exact Event
+pair, relation symbol and literal `false` RHS. `holds_of_build` proves their
+indexed evaluation: source `hbf = hb? ; [F & SC]` is empty at the **target**
+and `fhb = [F & SC] ; hb?` at the **source**, by the active-event cut already
+checked by `build`. Inactive endpoints are handled explicitly. No equation for
+`hb` is needed to show either identity side empty. A typed exchange of the
+left-hand symbol at the same Event pair stays queue-attached but fails the
+shape check. Changing a live source Event to SC fails the build cut.
+
+Apply `psc-fence-dependencies-v1.patch` after `psc-dependencies-v1.patch`,
+rebuild, and replay with `capture-typed-profile.sh --psc-fence-dependencies`.
+The CAT and enumerator SHA-256 values are
+`5e8606c2eead3db06380591bbea821ba12c707a62e32e0b6204b982e923a19a1` and
+`6875748fee5f456965a439ce163b599a80aa6272a93a335282617dceda10a325`.
+
+## Reverse FR, using the existing verdict checkpoint
+
+`Fr.indexed` reuses the 36 `fr!175` roots from the paired verdict CAT and
+queue receipts: GenericModel 774–809, memory 776–811, and pre-block solver
+ordinals 952–987. No capture changes are needed. The 12 read-source equations
+have endpoint guards, a guard at every `rf⁻¹ ; mo` pivot, and explicit diagonal
+exclusion. The other 24 equations have a literal false RHS. The checker pins
+the actual RF-map and MO operand identities and checks the static read
+partition against the source-built interpretation.
+
+`Fr.holds_of_build` proves all 36 equations with no root-truth premise. The
+checked selector supplies forward RF for active Events; the installed FR
+sums use that map in reverse (`rf(pivot, read)`), and reindex the pivots by
+Event identity. The source FR binding gates the non-reader complement. A
+wrong RF-map pivot index is rejected even with unchanged installed equation
+roots and queue indices, and a rebuilt source with a changed read
+classification fails the partition check.
+
+## Reverse MO and the clock boundary
+
+The FR proof uses source MO cells; the separate `Mo.holds_of_build` theorem
+now discharges all 36 `mo!176` roots from the existing verdict checkpoint:
+GenericModel 810–845, memory 812–847, and pre-block solver ordinals 988–1023.
+The indexed checker joins the exact ordered CO-map child for the 16
+writer-pair equations and matches literal false for the 20 non-writer
+complement equations. It uses the same static partition check as FR.
+
+`Mo.checkOrdering` has no capture or root input. It checks the source
+Load/Store cut and that the proposed clocks' strict order, writer classes and
+ordered source `loc` give the raw source CO matrix. With that interpretation,
+the source binding equation supplies the guards and writer complement; the
+proof then evaluates the indexed installed equations. The source CO clock
+interpretation is separate from `sb_rf` ranks and is absent unless supplied.
+
+The regression exchanges the source clocks of Events 1 and 3. The altered
+assignment retains the source zero/positive checks, but disagrees with
+source CO and makes the exact installed `mo(1,3)` equality evaluate false.
+The **Common** clock assertions are not consequences of MO ordering. The
+separate `--common-co` capture covers the full contiguous Common window:
+
+| Family | GenericModel slots | Memory slots | Pre-block solver ordinals |
+| --- | --- | --- | --- |
+| `well_formed_co` (`apart`) | 182–197 | 184–199 | 360–375 |
+| `co_init` (`clock`) | 198–203 | 200–205 | 376–381 |
+
+`apart` is the ordered square on Events 0, 1, 3, 4, including diagonals and
+both orientations; there is no separate unconditional `distinct` root in
+this window. The producer builds this square from `writes × writes`, then
+appends `co_init`. The queue checker pins all 22 slots, the function, the
+memory prefix, and the solver placement, rather than inferring missing
+pairs from guard values. `co_init` is unconditional, including inactive
+Event 4. The `apart` antecedent retains both guards, Event inequality, and
+the ordered source location test.
+
+`CommonCo.holds_of_check` proves the indexed equations using the same
+`Mo.withClocks` interpretation and source clocks as MO, without model
+clock values. Changing inactive Event 4's source clock to zero falsifies
+its actual `co_init` root; tying Events 1 and 3 falsifies their live `apart`
+root. Replay by applying `common-co-v1.patch` after the fence-helper patch,
+then using `capture-typed-profile.sh --common-co`. CAT and enumerator
+SHA-256: `e2c22519a3297ec54a43d09b901bfe63a5bf7fff6e062ad5934ab620247f07a3`
+and `6e70b7387f08a5fe61dd900b1075234ec5d0979dcf69a13166e62e4127409dd5`.
+
+## Reverse HB and its installed step grids
+
+`Hb.indexed` reuses the paired verdict CAT and queue receipts, including
+within-capture identity of every recursive operand, each `sb | sw` step,
+and the `sw_prime` child of `sw`. It checks these 36-root families:
+
+| Family | GenericModel slots | Memory slots | Pre-block solver ordinals |
+| --- | --- | --- | --- |
+| `hb!177` | 846–881 | 848–883 | 1024–1059 |
+| `sw!178` | 882–917 | 884–919 | 1060–1095 |
+| `sw_prime!179` | 918–953 | 920–955 | 1096–1131 |
+| `sb!183` | 1062–1097 | 1064–1099 | 1240–1275 |
+
+`Hb.holds_of_build` derives all 144 equations without root truth from the
+resolved source bindings. `checkInputs` checks the exact initializer-edge
+injection and the absence of source release heads (`REL`, `ACQREL`, or `SC`)
+on the full carrier. That cut derives the installed literal-false
+`sw_prime` equations, so the installed release-sequence definitions are not
+premises. `sw` still uses the actual source ASW matrix; `sb` uses source PO.
+This slice does not prove the installed definitions of the primitive PO/ASW
+operands. The source positive closure gives the left-step HB recurrence
+with guarded endpoints and guarded pivots. Independently, `Hb.rank_of_check`
+certifies that every active `sb | sw` edge advances under the pinned Event
+ranking; neither observed clocks nor the `sb | rf` rank are used. A fresh
+release classification is rejected by the input check, and a backward
+source ASW edge is rejected by the rank check.
+
+The release-sequence equations and `hb!145` export remain outside this
+slice.
+
+## Joint satisfaction after filling the CO clocks
+
+`ClockJoint.eval_preserved_of_build` proves that filling previously unset
+CO clocks preserves every *successful* evaluation of the indexed AST. The
+algebra extension preserves each defined application; induction on fuel
+lifts this through every strictly evaluated argument. This does not assert
+that previously failed evaluations remain failed.
+
+`ClockJoint.holds_of_source` uses this transport for the 198 ordinary/PSC
+verdict roots, 144 HB/step roots, 36 FR roots, 72 `sb_neq_loc`/`scb` roots,
+and 72 fence-helper roots. It proves 36 MO and 22 Common clock roots directly
+on that same `Mo.withClocks` interpretation. Each assertion stays in its
+own attributed AST and queue receipt; the conjunction is not a claim of
+one common capture or interchangeable indices. The operational regression
+applies the joint theorem without evaluating roots as a premise.
+
+## Raw Common PO/ASW definitions
+
+The separate `--primitive-order` capture attaches both complete ordered
+primitive grids from `Common.asserts_from_relation`. These are equalities
+against fixed Boolean literals, with **no endpoint guards**:
+
+| Family | GenericModel slots | Memory slots | Pre-block solver ordinals | RHS |
+| --- | --- | --- | --- | --- |
+| `po!152` | 108–143 | 110–145 | 286–321 | 9 true, 27 false |
+| `asw!151` | 144–179 | 146–181 | 322–357 | 36 false |
+
+The checker pins both slot windows and checks the typed relation symbol,
+ordered Events, and literal RHS for every pair. `checkSource` compares
+those literals with the independent raw `po` and `asw` matrices, including
+inactive endpoints. Removing raw source `po(2,4)` or inserting raw source
+`asw(4,5)` falsifies the corresponding indexed equation, even though Event
+4 is inactive. `PrimitiveOrder.joint_of_source` proves the 72 additional
+roots in the same `Mo.withClocks` interpretation as `ClockJoint`, keeping
+all five receipts local to their own tables and queue indices.
+
+Apply `primitive-order-v1.patch` after `common-co-v1.patch`, rebuild, and
+replay with `capture-typed-profile.sh --primitive-order`. CAT and enumerator
+SHA-256: `866082dc4edc2d33c6417a88ca9da10b8bfdac542021e135477a1863ce478b39`
+and `d87403827c67825da2916513014c9a4e87d7fb2cbc949cb227da9d689e098d5b`.
+
+The standalone ECO defining equations, release-sequence equations, HB
+export, and other Common/non-CAT batches remain outside the augmented
+joint result. It establishes neither capture authenticity nor whole-query
+adequacy.

@@ -19,7 +19,7 @@ variable {V : Type u} {signature : ExternalSignature} (I : DataElab.Temporal.Int
 
 theorem certifiesAt_denote {input : Input} {site : Site} {shape : Shape} {term : Term signature}
     (certified : input.certifiesAt site shape term = true) :
-    ∃ meaning, input.denote I.booleans rigid [] site shape = some meaning ∧
+    ∃ meaning, input.denote I.data I.booleans rigid [] site shape = some meaning ∧
       Evaluates I.data I.booleans I.external rigid term meaning := by
   unfold Input.certifiesAt at certified
   split at certified
@@ -30,7 +30,7 @@ theorem certifiesAt_denote {input : Input} {site : Site} {shape : Shape} {term :
 
 theorem certifiesData_denote {input : Input} {site : Site} {shape : Shape}
     {p : DataElab.Temporal.Predicate signature} (certified : input.certifiesData site shape p = true) :
-    ∃ meaning, input.denote I.booleans rigid [] site shape = some meaning ∧
+    ∃ meaning, input.denote I.data I.booleans rigid [] site shape = some meaning ∧
       PredicateEvaluates I rigid p meaning := by
   cases p with
   | data e =>
@@ -38,10 +38,10 @@ theorem certifiesData_denote {input : Input} {site : Site} {shape : Shape}
     exact ⟨meaning, h, fun current next witnesses => ev current next witnesses⟩
   | _ => cases certified
 
-theorem denotePredicate_of_denote {B : Booleans V} {input : Input}
+theorem denotePredicate_of_denote {ops : DataOperations V} {B : Booleans V} {input : Input}
     {expand : BindingId → Option (Meaning V)} {site : Site} {shape : Shape} {meaning : Meaning V}
-    (h : input.denote B rigid [] site shape = some meaning) :
-    input.denotePredicate B rigid expand site shape = some meaning := by
+    (h : input.denote ops B rigid [] site shape = some meaning) :
+    input.denotePredicate ops B rigid expand site shape = some meaning := by
   cases shape <;> simp [Input.denotePredicate, h]
 
 theorem checkPredicate_denote (input : Input)
@@ -52,11 +52,11 @@ theorem checkPredicate_denote (input : Input)
     (shape : Shape) :
     ∀ {site : Site} {p : DataElab.Temporal.Predicate signature},
       input.checkPredicate expand site shape p = true →
-      ∃ meaning, input.denotePredicate I.booleans rigid meanings site shape = some meaning ∧
+      ∃ meaning, input.denotePredicate I.data I.booleans rigid meanings site shape = some meaning ∧
         PredicateEvaluates I rigid p meaning := by
   have data : ∀ {site shape} {p : DataElab.Temporal.Predicate signature},
       input.certifiesData site shape p = true →
-      ∃ meaning, input.denotePredicate I.booleans rigid meanings site shape = some meaning ∧
+      ∃ meaning, input.denotePredicate I.data I.booleans rigid meanings site shape = some meaning ∧
         PredicateEvaluates I rigid p meaning := fun h =>
     let ⟨meaning, hd, ev⟩ := certifiesData_denote I rigid h
     ⟨meaning, denotePredicate_of_denote rigid hd, ev⟩
@@ -83,7 +83,7 @@ theorem checkPredicate_denote (input : Input)
         obtain ⟨inner, hinner, ev⟩ := ih checked
         refine ⟨fun current next => Booleans.negate I.booleans (inner current next), ?_, ?_⟩
         · simp only [Input.denotePredicate, op, hinner, Option.map_some]
-          cases hd : input.denote I.booleans rigid [] site (.prefix operand) with
+          cases hd : input.denote I.data I.booleans rigid [] site (.prefix operand) with
           | none => rfl
           | some whole =>
             simp only [Input.denote, op, Option.map_eq_some_iff] at hd
@@ -109,7 +109,7 @@ theorem checkPredicate_denote (input : Input)
         refine ⟨fun current next => op.eval I.booleans (ml current next) (mr current next), ?_, ?_⟩
         · simp only [Input.denotePredicate, hop, hml, hmr, Option.bind_eq_bind, Option.bind_some,
             Option.pure_def]
-          cases hd : input.denote I.booleans rigid [] site (.infix left right) with
+          cases hd : input.denote I.data I.booleans rigid [] site (.infix left right) with
           | none => rfl
           | some whole =>
             simp only [Input.denote, hop, Option.bind_eq_bind, Option.bind_eq_some_iff] at hd
@@ -122,6 +122,9 @@ theorem checkPredicate_denote (input : Input)
           simp only [DataElab.Temporal.Predicate.evalIn]
           rw [evl current next witnesses, evr current next witnesses]
       · cases checked
+  | numeral value =>
+    intro site p checked
+    exact data (by simpa [Input.checkPredicate] using checked)
   | «postfix» operand _ =>
     intro site p checked
     exact data (by simpa [Input.checkPredicate] using checked)
@@ -132,7 +135,7 @@ theorem checkPredicate_denote (input : Input)
 theorem checkDefinition_denote (input : SpecInput) :
     ∀ (fuel : Nat) (id : BindingId) (p : DataElab.Temporal.Predicate signature),
       input.checkDefinition fuel id p = true →
-      ∃ meaning, input.denoteDefinition I.booleans rigid fuel id = some meaning ∧
+      ∃ meaning, input.denoteDefinition I.data I.booleans rigid fuel id = some meaning ∧
         PredicateEvaluates I rigid p meaning
   | 0, _, _, checked => by simp [SpecInput.checkDefinition] at checked
   | fuel + 1, id, p, checked => by
@@ -151,7 +154,7 @@ theorem checkDefinition_denote (input : SpecInput) :
 theorem checkObservation_denote (input : Input) :
     ∀ (subscript : List (Site × Shape)) (observation : DataElab.Temporal.Observation signature),
       input.checkObservation subscript observation = true →
-      ∃ meanings, input.denoteObservation I.booleans rigid subscript = some meanings ∧
+      ∃ meanings, input.denoteObservation I.data I.booleans rigid subscript = some meanings ∧
         ∀ witnesses s, observation.map (fun e => e.eval I rigid witnesses s s) =
           meanings.map fun meaning => meaning s s
   | [], [], _ => ⟨[], rfl, fun _ _ => rfl⟩
@@ -166,7 +169,7 @@ theorem checkObservation_denote (input : Input) :
 
 theorem certifies_toFormula {input : SpecInput} {form : DataElab.Temporal.Form signature}
     (certified : input.certifies form = true) :
-    ∃ init next observation, input.denoteParts I.booleans rigid = some (init, next, observation) ∧
+    ∃ init next observation, input.denoteParts I.data I.booleans rigid = some (init, next, observation) ∧
       form.toFormula I rigid = safety I.booleans init next observation := by
   unfold SpecInput.certifies at certified
   split at certified
@@ -188,12 +191,20 @@ theorem certifies_toFormula {input : SpecInput} {form : DataElab.Temporal.Form s
 
 theorem toFormula_eq {registry : CheckedRegistry} {id : BindingId}
     (certified : CertifiedSpec registry signature id) :
-    ∃ init next observation, certified.input.denoteParts I.booleans rigid = some (init, next, observation) ∧
-      denoteSpec I.booleans rigid registry id = some (safety I.booleans init next observation) ∧
+    ∃ init next observation, certified.input.denoteParts I.data I.booleans rigid = some (init, next, observation) ∧
+      denoteSpec I.data I.booleans rigid registry id = some (safety I.booleans init next observation) ∧
       certified.formula.toFormula I rigid = safety I.booleans init next observation := by
   obtain ⟨init, next, observation, hparts, heq⟩ := certifies_toFormula I rigid certified.certified
   refine ⟨init, next, observation, hparts, ?_, heq⟩
   simp [denoteSpec, certified.selected, SpecInput.denote, hparts]
+
+theorem eval_ofProp (B : Booleans V) (op : Logic) (p q : Prop) :
+    op.eval B (B.ofProp p) (B.ofProp q) = B.ofProp (op.holds p q) := by
+  classical
+  have distinct : B.trueValue ≠ B.falseValue := fun h => B.not_holds_false (h ▸ B.holds_true)
+  cases op <;> by_cases hp : p <;> by_cases hq : q <;>
+    simp [Logic.eval, Logic.holds, Booleans.ofProp, Booleans.IsBoolean, hp, hq, B.holds_true,
+      B.not_holds_false, distinct, distinct.symm]
 
 theorem safety_sat_iff (B : Booleans V) (init next : Meaning V) (observation : List (Meaning V))
     (σ : Behavior (BindingId → V)) :

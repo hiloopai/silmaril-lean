@@ -122,6 +122,18 @@ theorem Scoped.obligation_of_admit {a : Admitted} (h : leaf.admit = .ok a) :
     leaf.obligation = .ok a.obligation :=
   Proofs.Logic.Temporal.TLA.Smt.Integer.Leaf.scoped_obligation_of_admit h
 
+/-- A countervaluation of an admitted leaf, as an assignment
+(`Integer.not_valid_of_assignment`), refutes the leaf judgment: no evidence can prove it. -/
+theorem Scoped.not_valid_of_assignment {a : Admitted} (h : leaf.admit = .ok a)
+    {ints : BindingId → Int} {bools : BindingId → Bool}
+    (sorted : ∀ q ∈ a.problem.context, q.2 = .bool → (q.1, Kind.int) ∉ a.problem.context)
+    (sat : ∀ φ ∈ a.problem.assertions, (assignmentModel a.problem.context ints bools).Holds φ) :
+    ¬ leaf.Valid policy := fun valid => by
+  refine Integer.not_valid_of_assignment (policy := policy) a.encoded sorted sat
+    fun w holds => ?_
+  rw [Scoped.obligation_eq (Scoped.obligation_of_admit h)] at holds ⊢
+  exact valid w fun f member => holds _ (List.mem_map_of_mem member)
+
 /-- Supplied certificates bound to one leaf: integer lemmas over the direct encoding of an
 admitted obligation that is exactly the leaf's obligation. -/
 structure Scoped.Certificate (leaf : Scoped) where

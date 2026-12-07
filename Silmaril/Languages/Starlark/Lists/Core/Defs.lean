@@ -494,6 +494,11 @@ inductive RegexInvalid where
   | utf8 | trailingBackslash | escape | missingRepeat | nestedRepeat
   deriving Repr, DecidableEq
 
+/-- Which evaluated operand was bytes in a rejected bytes/string addition. -/
+inductive BytesTextOrder where
+  | bytesLeft | bytesRight
+  deriving Repr, DecidableEq
+
 inductive Error where
   | moduleMemberLimit (count : Nat)
   | freezeKeywords
@@ -612,6 +617,7 @@ inductive Error where
   | augmentedType (op : AugmentedOp) (left right : Value)
   | augmentedArithmetic (error : Starlark.RuntimeError)
   | scalarOperation (error : Starlark.RuntimeError)
+  | bytesTextAdd (order : BytesTextOrder)
   | repeatCountOutOfRange (count : Int)
   | sequenceSizeLimit (size : Nat)
   | appendTarget

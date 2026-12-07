@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.Algebra.BigOperators.Finprod
+public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Defs
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Union.Defs
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.FiniteSets.Defs
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Functions.Defs
@@ -122,8 +123,141 @@ noncomputable def bagUnion (s : SetData.{u}) : Graph.{u} :=
 
 end SetData
 
+/-! ### `BagOfAll`
+
+The pinned body is
+`[e \in {F(d) : d \in BagToSet(B)} |-> Sum([d \in BagToSet(B) |-> IF F(d) = e THEN B[d] ELSE 0])]`.
+`F` is an operator argument, so the mathematical denotation takes it as a
+function on values. `Sum` ranges over all of `BagToSet(B)`, so its value is
+fixed exactly when the bag's domain is finite, even when every fiber of `F`
+is finite. -/
+
+namespace Graph
+
+/-- `[d \in BagToSet(B) |-> IF F(d) = e THEN B[d] ELSE 0]`, the argument of
+`Sum` at the key `e` in the pinned `BagOfAll` body. -/
+noncomputable def fiberCopies (F : Value.{u} → Value.{u}) (g : Graph.{u}) (e : Value.{u}) : Graph.{u} :=
+  open Classical in
+  ofFn g.domain fun d => if F d = e then g.copies d else .integer 0
+
+/-- `BagOfAll(F, B)` on a graph: each value `F(d)` of a key counts the copies
+summed over the keys with that value, `(g.fiberCopies F e).partialCount g.domain`.
+The value is the reference one on a bag with a finite domain, where
+`bagOfAll_reference` ties it to the `Sum` recursion. -/
+noncomputable def bagOfAll (F : Value.{u} → Value.{u}) (g : Graph.{u}) : Graph.{u} :=
+  ofFn (g.domain.image F) fun e => .integer ((g.fiberCopies F e).partialCount g.domain)
+
+end Graph
+
+/-! ### `SubBag`
+
+The pinned body is the one TLC evaluates (TLC has no override for it):
+
+```
+SubBag(B) ==
+  LET RemoveFromDom(x, f) == [y \in (DOMAIN f) \ {x} |-> f[y]]
+      Combine(x, BagSet) ==
+         BagSet \cup
+          {[y \in (DOMAIN f) \cup {x} |-> IF y = x THEN i ELSE f[y]] :
+                f \in BagSet, i \in 1..B[x]}
+      Biggest == LET Range == {B[x] : x \in DOMAIN B}
+                 IN  IF Range = {} THEN 0
+                                   ELSE CHOOSE r \in Range :
+                                           \A s \in Range : r \geq s
+      RSB[BB \in UNION {[S -> 1..Biggest] : S \in SUBSET DOMAIN B}] ==
+        IF BB = << >> THEN {<< >>}
+                      ELSE LET x == CHOOSE x \in DOMAIN BB : TRUE
+                           IN  Combine(x, RSB[RemoveFromDom(x, BB)])
+  IN RSB[B]
+```
+
+`Combine` reads the outer `B[x]`, so `RSB[BB]` depends on `BB` only through
+its domain. The book's definition, kept in the module as a comment, is the set
+of bags `SB` with `BagToSet(SB) \subseteq BagToSet(B)` and `SB[e] \leq B[e]`.
+`Graph.subBags` states that set for every graph. -/
+
+namespace Graph
+
+/-- The bags below `g` whose keys lie in `t`: bags `h` with `DOMAIN h ⊆ t` and
+`h.count x ≤ g.count x` at every `x`. The carrier
+`UNION {[S -> Nat] : S \in SUBSET t}` only bounds the separation. -/
+noncomputable def subBagsOn (g : Graph.{u}) (t : SetData.{u}) : SetData.{u} :=
+  ((t.powerset.image fun s => .set ((s.asSet.getD .empty).functionSet .naturals)).sUnion).sep
+    fun v => ∃ h : Graph.{u}, v = .function h ∧ h.IsBag ∧ h.domain.subset t ∧ ∀ x, h.count x ≤ g.count x
+
+/-- The set of all subbags of `g`, the book's `SubBag(B)`: the bags whose
+counts are bounded by `g`'s. `mem_subBags` holds for every graph. -/
+noncomputable def subBags (g : Graph.{u}) : SetData.{u} := g.subBagsOn g.domain
+
+/-- `RemoveFromDom(x, f) == [y \in (DOMAIN f) \ {x} |-> f[y]]`. -/
+noncomputable def removeFromDom (x : Value.{u}) (f : Graph.{u}) : Graph.{u} :=
+  ofFn (f.domain.diff (SetData.enum [x])) f.copies
+
+/-- `[y \in (DOMAIN f) \cup {x} |-> IF y = x THEN i ELSE f[y]]`, the element of
+`Combine` for one `f` and one `i`. -/
+noncomputable def extendAt (x i : Value.{u}) (f : Graph.{u}) : Graph.{u} :=
+  open Classical in
+  ofFn (f.domain.union (SetData.enum [x])) fun y => if y = x then i else f.copies y
+
+/-- `Combine(x, BagSet)` for the outer bag `g`:
+`BagSet \cup {extendAt x i f : f \in BagSet, i \in 1..B[x]}`. On a bag,
+`B[x]` is the integer `g.count x`. The comprehension ranges over the function
+members of `BagSet`; every `RSB` value in a solution of the recursion is a set
+of functions (`subBag_reference_unique_at`), so other members never arise. -/
+noncomputable def combine (g : Graph.{u}) (x : Value.{u}) (bagSet : SetData.{u}) : SetData.{u} :=
+  bagSet.union (((bagSet.sep fun f => f.asFunction.isSome).image fun f =>
+    .set ((SetData.intRange 1 (g.count x)).image fun i =>
+      .function (extendAt x i ((f.asFunction).getD (setToBag .empty))))).sUnion)
+
+/-- `UNION {[S -> 1..biggest] : S \in SUBSET DOMAIN B}`, the domain of `RSB`. -/
+noncomputable def rsbDomain (g : Graph.{u}) (biggest : Int) : SetData.{u} :=
+  (g.domain.powerset.image fun s => .set ((s.asSet.getD .empty).functionSet (SetData.intRange 1 biggest))).sUnion
+
+/-- `Biggest`: `0` when `Range == {B[x] : x \in DOMAIN B}` is empty, and
+otherwise `CHOOSE r \in Range : \A s \in Range : r \geq s`, with `r \geq s`
+read as `s \leq r`. `numeric` decides `\leq` on non-integer outputs. -/
+noncomputable def biggest (numeric : Unspecified.{u}) (choice : Data.ChoicePolicy Value.{u})
+    (g : Graph.{u}) : Value.{u} :=
+  open Classical in
+  if g.domain.image g.copies = SetData.empty then .integer 0
+  else choice.choose fun r => (g.domain.image g.copies).mem r ∧
+    ∀ s, (g.domain.image g.copies).mem s → (Value.le numeric s r).isTrue
+
+/-- `rsb` solves the pinned `RSB` equation at every `BB` in
+`UNION {[S -> 1..biggest] : S \in SUBSET DOMAIN B}`, with
+`x == CHOOSE x \in DOMAIN BB : TRUE` taken from `choice`. A recursive function
+definition denotes `CHOOSE RSB : RSB = [BB \in D |-> ...]`, so its value at `B`
+is determined exactly when every solution agrees there. -/
+def SolvesSubBagRecursion (g : Graph.{u}) (choice : Data.ChoicePolicy Value.{u}) (biggest : Int)
+    (rsb : Graph.{u} → SetData.{u}) : Prop :=
+  open Classical in
+  ∀ bb : Graph.{u}, (g.rsbDomain biggest).mem (.function bb) →
+    rsb bb = if Value.function bb = Value.tuple [] then SetData.enum [Value.tuple []]
+      else g.combine (choice.choose bb.domain.mem) (rsb (removeFromDom (choice.choose bb.domain.mem) bb))
+
+/-- A count-bounded enumeration of the subbags of `g` with keys in a list, in
+the shape of `Combine`: the subbags without the head key, then each of them
+extended by `1..g.count x` copies of it. -/
+noncomputable def subBagList (g : Graph.{u}) : List Value.{u} → List Graph.{u}
+  | [] => [setToBag .empty]
+  | x :: xs =>
+    let rest := g.subBagList xs
+    rest ++ rest.flatMap fun f =>
+      (List.range (g.count x)).map fun (i : Nat) => extendAt x (.integer ((i : Int) + 1)) f
+
+end Graph
+
+/-- `BagOfAll(F, B)` on its guarded domain, a bag with a finite domain, and
+`none` otherwise. The operator argument `F` is not a value, so no fixed value
+policy is applied outside the domain: a checked source call reports `none`. -/
+noncomputable def Value.bagOfAll (F : Value.{u} → Value.{u}) (v : Value.{u}) : Option Value.{u} :=
+  open Classical in
+  match v.asFunction with
+  | some g => if g.IsBag ∧ g.domain.Finite then some (function (g.bagOfAll F)) else none
+  | none => none
+
 inductive BagOp where
-  | bagCardinality | bagUnion
+  | bagCardinality | bagUnion | subBag
   deriving DecidableEq, Repr
 
 /-- Fix one policy across valuations. `BagCardinality` uses it on non-functions,
@@ -144,5 +278,16 @@ noncomputable def Value.bagUnion (invalid : BagPolicy.{u}) (v : Value.{u}) : Val
   match v.asSet with
   | some s => if s.IsFiniteBagFamily then function s.bagUnion else invalid .bagUnion v
   | none => invalid .bagUnion v
+
+/-- `SubBag(B)` on its guarded domain, a bag with a finite domain, and the
+fixed policy on the original operand otherwise. On an infinite bag the pinned
+`RSB` recursion never reaches `<< >>` and has several solutions
+(`subBag_reference_not_unique`), and on a function with a zero multiplicity
+`B` is outside the domain of `RSB`. -/
+noncomputable def Value.subBag (invalid : BagPolicy.{u}) (v : Value.{u}) : Value.{u} :=
+  open Classical in
+  match v.asFunction with
+  | some g => if g.IsBag ∧ g.domain.Finite then set g.subBags else invalid .subBag v
+  | none => invalid .subBag v
 
 end Silmaril.Logic.Temporal.TLA.Data.Tagged

@@ -45,7 +45,7 @@ public theorem apply_inner_failure (operations : Operations (EStateM Stop Reache
 
 public theorem construct_resolve_failure (table : CodeTable) (target : TopFunction) (reached : Reached)
     (fault : Core.Closure.Dispatch.Failure) (unresolved : Core.Closure.Dispatch.resolve table target.ref = .error fault) :
-    construct table target reached = .error (.construction fault) reached := by
+    construct table target none reached = .error (.construction fault) reached := by
   simp [construct, unresolved]
 
 public theorem invoke_integer_failure (runner : Runner) (session : Session) (fuel : Nat) (name : String)

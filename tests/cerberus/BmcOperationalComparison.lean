@@ -1,5 +1,14 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Fr.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Complete.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Transport.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.RankedCut.Replay.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Execution.Thms
@@ -26,6 +35,7 @@ meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.PrimitiveAgreement.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.CohProjection.Transport.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.RC11.Defs
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePayload.Semantics.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Reindex.Defs
@@ -492,6 +502,7 @@ private meta def checkPrefixed {c : TypedBranch.Capture} {file : Core.Dynamics.P
   unless (TypedBranch.Prefixed.check wrong).isNone do
     throw (IO.userError "prefixed test: accepted wrong prefix pointer operand")
 
+set_option maxRecDepth 2048 in
 private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
     {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} (prepared : Prepared c file seed base)
     (u : Upstream) (es : List Emission) (m : Projected.Capture) : IO Unit := do
@@ -722,16 +733,17 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       rw [ranks.2.2.1, ranks.2.2.2]
       exact ranked.2) rfl
   else throw (IO.userError "admitted RF ranked endpoints")
-  -- Use the expanded ECO checkpoint, but keep the already reconstructed
-  -- source candidate. Its selectors and clocks are the canonical local choices.
-  let some eco := CatSource.decode (← fixture "eco-rows") | throw (IO.userError "ECO source")
-  let some ea := Admission.decode (← fixture "eco-admission") >>= (·.slices.head?) |
-    throw (IO.userError "ECO admission")
-  let some ee := Enumerator.decode (← fixture "eco-enumerator") | throw (IO.userError "ECO queue")
+  -- Co-captured verdict checkpoint; restrict only the older CAT indices.
+  let some full := CatSource.decode (← fixture "verdict-cat-source") | throw (IO.userError "verdict CAT")
+  let some allEnum := Enumerator.decode (← fixture "verdict-enumerator") | throw (IO.userError "verdict queue")
+  let eco := Admission.OrdinaryVerdicts.catView full
+  let ee := Admission.OrdinaryVerdicts.enumeratorView allEnum
   let some ei := ee.iterations.head? | throw (IO.userError "ECO iteration")
-  let some eg := Projected.decode (← fixture "eco-projected") >>= (·.executions.head?) |
+  let some ea := Admission.decode (← fixture "verdict-admission") >>= (·.slices.head?) |
+    throw (IO.userError "ECO admission")
+  let some eg := Projected.decode (← fixture "verdict-projected") >>= (·.executions.head?) |
     throw (IO.userError "ECO projection")
-  let some er := ReturnJoin.decode (← fixture "eco-return") >>= (·.slices.head?) |
+  let some er := ReturnJoin.decode (← fixture "verdict-return") >>= (·.slices.head?) |
     throw (IO.userError "ECO return")
   let eiData : Admission.Inputs := {inputs with ret := er, graph := eg}
   let some et := Admission.check ea ee ei eiData | throw (IO.userError "ECO admitted table")
@@ -744,6 +756,179 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   unless w.clock (emb 5) != observedReadClock do
     throw (IO.userError "expected a different canonical local read clock")
   let η := g.candidateEnv w false
+  -- The reverse interpretation has no model-readout input, even for the clocks.
+  let sourceInv := (g.candidate w).witness.rfInv
+  let some ⟨ex, builtEx⟩ := (Admission.OrdinaryVerdicts.Reverse.build η emb sourceInv).attach |
+    throw (IO.userError "source-driven ordinary extension")
+  unless (Cat.vertices Branch.Rows).map ex.noThinAirClock == [0,1,2,3,0,4] do
+    throw (IO.userError "unexpected source predecessor clocks")
+  let atom := ExactRf.Semantics.evalTreeWith (Admission.OrdinaryVerdicts.Reverse.algebra ex) full.rf.ast 56
+  let l := CatSource.clock "sb_rf!184" 0
+  let r := CatSource.clock "sb_rf!184" 1
+  unless atom (CatSource.lt l r) == some (.bool true) &&
+      (atom (ExactRf.app .int "lt" "<" [l,r])).isNone &&
+      (atom (ExactRf.ctor .int "Load")).isNone && (atom (ExactRf.app .int "true" "true" [])).isNone &&
+      (atom (ExactRf.eq (CatSource.bool true) l)).isNone do
+    throw (IO.userError "reverse algebra accepted a mistyped live operand")
+  let some dep := CatSource.decode (← fixture "psc-dependencies-cat-source") |
+    throw (IO.userError "PSC dependency terms")
+  let some depQueue := Enumerator.decode (← fixture "psc-dependencies-enumerator") |
+    throw (IO.userError "PSC dependency queue")
+  if hd : Admission.OrdinaryVerdicts.Reverse.PscDependencies.indexed dep depQueue = true then
+    have _sbOther := Admission.OrdinaryVerdicts.Reverse.PscDependencies.sb_other_loc_of_build builtEx dep depQueue hd
+    have _scb := Admission.OrdinaryVerdicts.Reverse.PscDependencies.scb_of_build builtEx dep depQueue hd
+    pure ()
+  else throw (IO.userError "PSC dependency grid or equation shape")
+  let some otherTerm := dep.find "sb_neq_loc" 1 2 | throw (IO.userError "PSC support control row")
+  let wrongDep := {dep with entries := dep.entries.map fun r =>
+    if r.ends == ("sb_neq_loc",0,0) then {r with term := otherTerm.term} else r}
+  unless !Admission.OrdinaryVerdicts.Reverse.PscDependencies.indexed wrongDep depQueue do
+    throw (IO.userError "PSC dependency accepted wrong Event-pair equation")
+  let some scbRow := dep.find "scb" 1 5 | throw (IO.userError "SCB pivot control row")
+  let child (t i : Nat) : Option Nat := do
+    let .app _ args ← dep.rf.ast.terms[t]? | none
+    args[i]?
+  let some inner := [1,0,1,0,0,2].foldlM child scbRow.term |
+    throw (IO.userError "SCB nested composition")
+  let some pivot := child inner 0 | throw (IO.userError "SCB first pivot")
+  let some replacement := (child inner 1).bind (fun t => child t 0) |
+    throw (IO.userError "SCB second guard")
+  let some (.app decl (guard :: rest)) := dep.rf.ast.terms[pivot]? |
+    throw (IO.userError "SCB first guard")
+  let wrongPivot := {dep with rf := {dep.rf with ast := {dep.rf.ast with
+    terms := dep.rf.ast.terms.set! pivot (.app decl (replacement :: rest))}}}
+  unless guard != replacement &&
+      MemoryAssertions.tablesOk wrongPivot.rf.ast && Enumerator.agreesCat depQueue wrongPivot &&
+      !Admission.OrdinaryVerdicts.Reverse.PscDependencies.indexed wrongPivot depQueue do
+    throw (IO.userError "SCB accepted the wrong guard on a nested pivot")
+  let some fence := CatSource.decode (← fixture "psc-fence-dependencies-cat-source") |
+    throw (IO.userError "PSC fence helper terms")
+  let some fenceQueue := Enumerator.decode (← fixture "psc-fence-dependencies-enumerator") |
+    throw (IO.userError "PSC fence helper queue")
+  if hf : Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.indexed fence fenceQueue = true then
+    have _fences := Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.holds_of_build builtEx fence fenceQueue hf
+    pure ()
+  else throw (IO.userError "PSC fence helper grid or equation shape")
+  let some hbf := fence.find "hbf" 0 0 | throw (IO.userError "hbf control equation")
+  let some fhb := fence.find "fhb" 0 0 | throw (IO.userError "fhb control equation")
+  let some (.app op [_, rhs]) := fence.rf.ast.terms[hbf.term]? |
+    throw (IO.userError "hbf equality operands")
+  let some (.app _ [foreign, _]) := fence.rf.ast.terms[fhb.term]? |
+    throw (IO.userError "fhb equality operands")
+  let wrongFence := {fence with rf := {fence.rf with ast := {fence.rf.ast with
+    terms := fence.rf.ast.terms.set! hbf.term (.app op [foreign,rhs])}}}
+  unless MemoryAssertions.tablesOk wrongFence.rf.ast && Enumerator.agreesCat fenceQueue wrongFence &&
+      !Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.indexed wrongFence fenceQueue do
+    throw (IO.userError "hbf accepted the fhb relation at the same Event pair")
+  let scClass := {η with set := fun s i => (s == .sc && i == emb 1) || η.set s i}
+  unless η.active (emb 1) && (Admission.OrdinaryVerdicts.Reverse.build scClass emb sourceInv).isNone do
+    throw (IO.userError "fence helper source cut accepted an active SC event")
+  if hf : Admission.OrdinaryVerdicts.Reverse.Fr.indexed full allEnum = true then
+    if hc : Admission.OrdinaryVerdicts.Reverse.Fr.checkReads full ex = true then
+      if hs : Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv = true then
+        have _fr := Admission.OrdinaryVerdicts.Reverse.Fr.holds_of_build builtEx hs full allEnum hf hc
+        pure ()
+      else throw (IO.userError "reverse FR source selector")
+    else throw (IO.userError "reverse FR read partition")
+  else throw (IO.userError "reverse FR grid, root shape or operand identities")
+  let some wrongRf := full.find "rf-map" 3 2 | throw (IO.userError "FR wrong-pivot map operand")
+  let wrongFr := {full with entries := full.entries.map fun r =>
+    if r.ends == ("rf-map",1,2) then {r with term := wrongRf.term} else r}
+  unless Enumerator.agreesCat allEnum wrongFr &&
+      !Admission.OrdinaryVerdicts.Reverse.Fr.indexed wrongFr allEnum do
+    throw (IO.userError "FR accepted a wrong RF pivot map without changing the installed roots")
+  let differentRead := {η with set := fun s j =>
+    (s == .r && j == emb 1) || (η.set s j && !(s == .w && j == emb 1))}
+  let some wrongRead := Admission.OrdinaryVerdicts.Reverse.build differentRead emb sourceInv |
+    throw (IO.userError "FR control source build")
+  unless !Admission.OrdinaryVerdicts.Reverse.Fr.checkReads full wrongRead do
+    throw (IO.userError "FR accepted a change to the non-reader complement")
+  if hm : Admission.OrdinaryVerdicts.Reverse.Mo.indexed full allEnum = true then
+    if hr : Admission.OrdinaryVerdicts.Reverse.Fr.checkReads full ex = true then
+      if hc : Admission.OrdinaryVerdicts.Reverse.Mo.checkOrdering η w.clock = true then
+        have _mo := Admission.OrdinaryVerdicts.Reverse.Mo.holds_of_build builtEx w.clock hc full allEnum hm hr
+        pure ()
+      else throw (IO.userError "MO source CO-map ordering")
+    else throw (IO.userError "MO static writer partition")
+  else throw (IO.userError "MO grid, root shape or CO-map identities")
+  let some common := CatSource.decode (← fixture "common-co-cat-source") | throw (IO.userError "Common CO terms")
+  let some commonQueue := Enumerator.decode (← fixture "common-co-enumerator") | throw (IO.userError "Common CO queue")
+  if hi : Admission.OrdinaryVerdicts.Reverse.CommonCo.indexed common commonQueue = true then
+    if hc : Admission.OrdinaryVerdicts.Reverse.CommonCo.checkClocks ex (w.clock ∘ emb) = true then
+      have _co := Admission.OrdinaryVerdicts.Reverse.CommonCo.holds_of_check ex (w.clock ∘ emb) hc common commonQueue hi
+      pure ()
+    else throw (IO.userError "source Common CO clock batch")
+  else throw (IO.userError "indexed Common CO clock window")
+  let evalCommon clock term := ExactRf.Semantics.evalWith
+    (Admission.OrdinaryVerdicts.Reverse.algebra (Admission.OrdinaryVerdicts.Reverse.Mo.withClocks ex clock))
+    common.rf.ast 56 term
+  let some clock4 := common.find "clock" 4 4 | throw (IO.userError "inactive Common clock")
+  let some apart13 := common.find "apart" 1 3 | throw (IO.userError "Common distinctness pair")
+  let badSign j := if j.val == 4 then 0 else w.clock (emb j)
+  let tied j := if j.val == 3 then w.clock (emb 1) else w.clock (emb j)
+  unless !(ex.active (emb.symm (emb 4))) &&
+      evalCommon badSign clock4.term == some (.bool false) &&
+      evalCommon tied apart13.term == some (.bool false) do
+    throw (IO.userError "Common clocks accepted inactive zero or a live same-location tie")
+  let badClock := w.clock ∘ Equiv.swap (emb 1) (emb 3)
+  let badClockWitness := {(g.candidate w).witness with clock := badClock}
+  let initial j := ((g.candidate w).event j).thread == .initial
+  unless (Cat.vertices Branch.Rows).all (fun j => badClockWitness.checkClock initial (emb j)) do
+    throw (IO.userError "MO clock-order control should preserve the source clock signs")
+  let some mo13 := full.find "mo" 1 3 | throw (IO.userError "MO clock-order control row")
+  let evalMo clock := ExactRf.Semantics.evalWith
+    (Admission.OrdinaryVerdicts.Reverse.algebra (Admission.OrdinaryVerdicts.Reverse.Mo.withClocks ex (clock ∘ emb)))
+    full.rf.ast 56 mo13.term
+  unless !Admission.OrdinaryVerdicts.Reverse.Mo.checkOrdering η badClock &&
+      evalMo w.clock == some (.bool true) && evalMo badClock == some (.bool false) do
+    throw (IO.userError "reversed source clocks did not falsify the installed MO(1,3) equation")
+  if hg : Admission.OrdinaryVerdicts.Reverse.Hb.indexed full allEnum = true then
+    if hi : Admission.OrdinaryVerdicts.Reverse.Hb.checkInputs η emb = true then
+      if hr : Admission.OrdinaryVerdicts.Reverse.Hb.checkRank η emb = true then
+        have _hb := Admission.OrdinaryVerdicts.Reverse.Hb.holds_of_build builtEx hi full allEnum hg
+        have _rank := Admission.OrdinaryVerdicts.Reverse.Hb.rank_of_check hr
+        pure ()
+      else throw (IO.userError "reverse HB steps do not advance the source rank")
+    else throw (IO.userError "reverse HB source release/initial partition")
+  else throw (IO.userError "reverse HB grid, shape or operand attachment")
+  let releaseHead := {η with set := fun s i => (s == .rel && i == emb 1) || η.set s i}
+  unless !Admission.OrdinaryVerdicts.Reverse.Hb.checkInputs releaseHead emb do
+    throw (IO.userError "reverse HB accepted a new release-sequence head")
+  let backwardAsw := {η with rel := fun r i j =>
+    (r == .asw && i == emb 5 && j == emb 1) || η.rel r i j}
+  unless Admission.OrdinaryVerdicts.Reverse.Hb.checkInputs backwardAsw emb &&
+      !Admission.OrdinaryVerdicts.Reverse.Hb.checkRank backwardAsw emb do
+    throw (IO.userError "reverse HB rank ignored a live ASW back edge")
+  let some order := CatSource.decode (← fixture "primitive-order-cat-source") | throw (IO.userError "primitive order terms")
+  let some orderQueue := Enumerator.decode (← fixture "primitive-order-enumerator") | throw (IO.userError "primitive order queue")
+  let primitive : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slice := ⟨order,orderQueue⟩
+  let lostInactivePo := {η with rel := fun r i j => η.rel r i j && !(r == .po && i == emb 2 && j == emb 4)}
+  let addedInactiveAsw := {η with rel := fun r i j => η.rel r i j || (r == .asw && i == emb 4 && j == emb 5)}
+  let some wrongPo := Admission.OrdinaryVerdicts.Reverse.build lostInactivePo emb sourceInv |
+    throw (IO.userError "inactive PO control build")
+  let some wrongAsw := Admission.OrdinaryVerdicts.Reverse.build addedInactiveAsw emb sourceInv |
+    throw (IO.userError "inactive ASW control build")
+  let some po24 := order.find "po" 2 4 | throw (IO.userError "raw PO root into inactive Event 4")
+  let some asw45 := order.find "asw" 4 5 | throw (IO.userError "raw ASW root out of inactive Event 4")
+  let evalOrder x root := ExactRf.Semantics.evalWith
+    (Admission.OrdinaryVerdicts.Reverse.algebra (Admission.OrdinaryVerdicts.Reverse.Mo.withClocks x (w.clock ∘ emb)))
+    order.rf.ast 56 root
+  unless !η.active (emb 4) &&
+      !Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.checkSource order wrongPo &&
+      !Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.checkSource order wrongAsw &&
+      evalOrder wrongPo po24.term == some (.bool false) && evalOrder wrongAsw asw45.term == some (.bool false) do
+    throw (IO.userError "primitive order masked a change at an inactive endpoint")
+  let slices : Admission.OrdinaryVerdicts.Reverse.ClockJoint.Slices :=
+    ⟨⟨full,allEnum⟩,⟨dep,depQueue⟩,⟨fence,fenceQueue⟩,⟨common,commonQueue⟩⟩
+  let badInv j := if j == emb 2 then emb 3 else sourceInv j
+  let some badEx := Admission.OrdinaryVerdicts.Reverse.build η emb badInv |
+    throw (IO.userError "unexpected failure before checking reverse RF control")
+  unless !Admission.OrdinaryVerdicts.Reverse.checkSelector η badInv &&
+      !Admission.OrdinaryVerdicts.Reverse.proveTemplates full badEx do
+    throw (IO.userError "future source RF accepted by reverse ordinary templates")
+  let rmwClass := {η with set := fun s i => (s == .w && i == emb 2) || η.set s i}
+  unless !Admission.OrdinaryVerdicts.Reverse.checkSelector rmwClass sourceInv do
+    throw (IO.userError "RMW classification accepted on the reverse load/store cut")
   let agree := Admission.PrimitiveAgreement.check links.exactLink eco ee ei ea eiData et
   if ok : agree emb η = true then
     have _primitives := Admission.PrimitiveAgreement.agreement_of_check
@@ -779,6 +964,83 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     | .co => (i == emb 3 && j == emb 0) || η.rel .co i j | r => η.rel r i j}
   unless !compare emb reversed && !compare emb foreign do
     throw (IO.userError "reversed RF or foreign CO cell accepted")
+  -- The coherence theorem uses the same expanded checkpoint, and the local
+  -- environment remains the canonical source candidate, not a receipt copy.
+  let hbText ← IO.FS.readFile "tests/cerberus/fixtures/global-reader-branch-verdict-hb-v1.txt"
+  let some hr := Admission.HbProjection.decode hbText | throw (IO.userError "ECO HB readouts")
+  let some ⟨cq, built⟩ := (Admission.CohProjection.prepare eco eg et hr).attach |
+    throw (IO.userError "ECO coherence environment")
+  let verdictText ← IO.FS.readFile "tests/cerberus/fixtures/global-reader-branch-verdict-readouts-v1.txt"
+  let some vr := Admission.OrdinaryVerdicts.decode verdictText | throw (IO.userError "ordinary readouts")
+  let some ⟨ops, read⟩ := (Admission.OrdinaryVerdicts.operands eco et).attach |
+    throw (IO.userError "ordinary installed operands")
+  let lostPo := {cq.env with rel := fun r a b => if r == .po && a == 1 && b == 2 then false else cq.env.rel r a b}
+  unless !Admission.OrdinaryVerdicts.bindingCheck ops hr lostPo do
+    throw (IO.userError "source sb accepted after breaking po(1,2)")
+  if hv : Admission.OrdinaryVerdicts.check links.exactLink full allEnum ei ea eiData et hr vr = true then
+    if hbind : Admission.OrdinaryVerdicts.bindingCheck ops hr cq.env = true then
+      if hs : Cat.RC11.CoherenceSupport.check emb cq.env η = true then
+        if hsc : Admission.OrdinaryVerdicts.emptyScFence η = true then
+          have ordinary := Admission.OrdinaryVerdicts.local_ordinary_of_check links.exactLink full allEnum ei ea
+            eiData et hr vr cq built hv ops read hbind emb η (Cat.RC11.CoherenceSupport.of_check hs) hsc
+          if hrev : Admission.OrdinaryVerdicts.Reverse.ClockJoint.check η emb sourceInv ex w.clock slices = true then
+            if hp : Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.indexed order orderQueue = true then
+              if hsrc : Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.checkSource order ex = true then
+                have _joint := Admission.OrdinaryVerdicts.Reverse.PrimitiveOrder.joint_of_source builtEx ordinary
+                  w.clock slices primitive hrev hp hsrc
+                pure ()
+              else throw (IO.userError "raw source and installed primitive order cells differ")
+            else throw (IO.userError "primitive order grid or queue attachment")
+          else throw (IO.userError "joint reverse CAT and Common clock checks")
+        else throw (IO.userError "local SC/fence classification")
+      else throw (IO.userError "ordinary reindex support")
+    else throw (IO.userError "ordinary source binding cells")
+  else throw (IO.userError "ordinary verdict receipt")
+  let diag (r : Admission.OrdinaryVerdicts.Row) := r.ends == ("atomic2",0,0)
+  let live (r : Admission.OrdinaryVerdicts.Row) := r.ends == ("sb_rf",0,1)
+  let drop := {vr with rows := vr.rows.filter fun r => !diag r}
+  let wrong := {vr with rows := vr.rows.map fun r => if diag r then {r with ordinal := r.ordinal + 1} else r}
+  let wrongTerm := {vr with rows := vr.rows.map fun r => if diag r then {r with rootTerm := r.rootTerm + 1} else r}
+  let noClock := {vr with rows := vr.rows.map fun r => if live r then {r with leftClock := none} else r}
+  unless !Admission.OrdinaryVerdicts.checkRows full allEnum ei drop &&
+      !Admission.OrdinaryVerdicts.checkRows full allEnum ei wrong &&
+      !Admission.OrdinaryVerdicts.checkRows full allEnum ei wrongTerm &&
+      !Admission.OrdinaryVerdicts.checkValues eco et hr cq noClock do
+    throw (IO.userError "ordinary verdict negative controls")
+  let wrongFence := {η with set := fun s v => (s == .f && v == emb 1) || η.set s v}
+  unless Admission.OrdinaryVerdicts.emptyScFence η && !Admission.OrdinaryVerdicts.emptyScFence wrongFence do
+    throw (IO.userError "ordinary verdict local SC/fence control")
+  let sourceOk := Admission.CohProjection.check links.exactLink eco ee ei ea eiData et hr
+  let supports := Cat.RC11.CoherenceSupport.check emb cq.env η
+  if hs : supports = true then
+    if hc : sourceOk = true then
+      have _localCoh := Admission.CohProjection.local_coherence_of_check links.exactLink eco ee ei ea
+        eiData et hr cq built hc emb η (Cat.RC11.CoherenceSupport.of_check hs)
+      pure ()
+    else throw (IO.userError "ECO coherence from installed roots")
+  else
+    for i in Cat.vertices Branch.Rows do
+      unless cq.env.active i == η.active (emb i) do
+        throw (IO.userError s!"local activity differs at Event {i.val}")
+      if cq.env.active i then
+        for s in Cat.RC11.coherenceSets do
+          unless cq.env.set s i == η.set s (emb i) do
+            throw (IO.userError s!"local coherence set {repr s} differs at Event {i.val}")
+        for j in Cat.vertices Branch.Rows do
+          if cq.env.active j then
+            for r in Cat.RC11.coherenceRelations do
+              unless cq.env.rel r i j == η.rel r (emb i) (emb j) do
+                throw (IO.userError s!"local coherence relation {repr r} differs at ({i.val},{j.val})")
+    throw (IO.userError "local coherence dependency support")
+  let onlyInactiveOrVisible := {η' with visible := (fun v => !η'.visible v), rel :=
+    (fun r i j => if i == renumber (emb 4) then !η'.rel r i j else η'.rel r i j)}
+  unless Cat.RC11.CoherenceSupport.check (emb.trans renumber) cq.env onlyInactiveOrVisible do
+    throw (IO.userError "inactive edges or visibility spuriously constrained coherence support")
+  let changedPo := {η with rel := fun r i j => match r with
+    | .po => if i == emb 1 && j == emb 2 then !η.rel .po i j else η.rel .po i j
+    | _ => η.rel r i j}
+  if Cat.RC11.CoherenceSupport.check emb cq.env changedPo then
+    throw (IO.userError "changed active po cell passed coherence support")
   -- Synthetic negative control only: flip the captured application bit while
   -- preserving the endpoint terms and the installed equation receipt.
   let flipped := {e with relations := e.relations.map fun rel =>

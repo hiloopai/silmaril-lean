@@ -61,15 +61,12 @@ def pinned(raw, spaces):
         row = rows[key]
         env, fault, traced = observe(text, spaces[mask])
         assert type(fault) is NameError and fault.name == 'classmethod' and not traced and 'a' not in env
-        if int(key.split(':')[0]) >= 4:
-            assert 'compiler' in row, row
-        else:
-            BASE['agree'](row)
-            assert all('nameError "classmethod"' in view for view in (row['seeded'], row['ordinary']['completion'])), row
-            assert row['globals']['a'] is None and not row['receipts'], row
-            assert not row['ordinary']['entries'] and not row['ordinary']['resumes'], row
-            assert len(row['heap']) == int(mask.startswith('stock')), row
-    print('Exact actual pin: +14 admissions at lines 2–3, all missing-decorator faults; 21 later compiler refusals, no whole gain')
+        BASE['agree'](row)
+        assert all('nameError "classmethod"' in view for view in (row['seeded'], row['ordinary']['completion'])), row
+        assert row['globals']['a'] is None and not row['receipts'], row
+        assert not row['ordinary']['entries'] and not row['ordinary']['resumes'], row
+        assert len(row['heap']) == int(mask.startswith('stock')), row
+    print('Exact actual pin: lines 2–6 admitted; all 35 runs stop at the missing decorator, no whole normal')
     return {'hashes': hashes, 'observations': rows}
 
 

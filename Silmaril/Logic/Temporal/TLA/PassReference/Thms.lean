@@ -41,7 +41,7 @@ theorem Input.lower_denote (input : Input) (shape : Shape)
     {env : List (BindingId × Term signature)} {senv : List (BindingId × Meaning V)} {site : Site}
     {term : Term signature} (agree : Agrees ops B external rigid env senv)
     (lowered : input.lower env site shape = some term) :
-    ∃ meaning, input.denote B rigid senv site shape = some meaning ∧
+    ∃ meaning, input.denote ops B rigid senv site shape = some meaning ∧
       Evaluates ops B external rigid term meaning :=
   Proofs.Logic.Temporal.TLA.PassReference.lower_denote ops B external rigid input shape agree lowered
 
@@ -54,12 +54,12 @@ theorem Input.certifies_lowerBody {input : Input} {term : Term signature}
 
 theorem Input.certifies_denote {input : Input} {term : Term signature}
     (certified : input.certifies term = true) :
-    ∃ meaning, input.denoteBody B rigid = some meaning ∧ Evaluates ops B external rigid term meaning :=
+    ∃ meaning, input.denoteBody ops B rigid = some meaning ∧ Evaluates ops B external rigid term meaning :=
   Proofs.Logic.Temporal.TLA.PassReference.certifies_denote ops B external rigid certified
 
 theorem CertifiedAction.eval_denote {registry : CheckedRegistry} {id : BindingId}
     (certified : CertifiedAction registry signature id) (endpoints : Endpoints.EndpointValuation V) :
-    ∃ meaning, denoteDefinition B endpoints.rigid registry id = some meaning ∧
+    ∃ meaning, denoteDefinition ops B endpoints.rigid registry id = some meaning ∧
       certified.action.eval ops B external endpoints = meaning endpoints.source endpoints.target :=
   Proofs.Logic.Temporal.TLA.PassReference.eval_denote ops B external certified endpoints
 

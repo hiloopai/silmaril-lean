@@ -38,23 +38,23 @@ def tlc(jar, work, module, invariants):
     )
 
 
-def tlc_extension(jar, work, name, definition):
+def tlc_extension(jar, work, name, definition, base="BagsSource"):
     """Check one definition in a module extending the fixture."""
     (work / f"{name}.tla").write_text(
-        f"---- MODULE {name} ----\nEXTENDS BagsSource\nCheck == {definition}\n====\n", encoding="utf-8")
+        f"---- MODULE {name} ----\nEXTENDS {base}\nCheck == {definition}\n====\n", encoding="utf-8")
     return tlc(jar, work, name, ("Check",))
 
 
 def check_reference(staging, work):
     classes = staging["build_sany"](work)
-    for name in (*STANDARD, "BagsSource"):
+    for name in (*STANDARD, "BagsSource", "BagOfAllSource", "SubBagSource"):
         result = subprocess.run(
             ["java", "-cp", classes, "tla2sany.SANY", "-error-codes", f"{name}.tla"],
             cwd=work, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
         )
         if result.returncode != 0 or f"Semantic processing of module {name}" not in result.stdout:
             raise RuntimeError(f"Unexpected SANY result for {name}:\n{result.stdout}")
-    print("Pinned SANY accepted both standards and BagsSource", flush=True)
+    print("Pinned SANY accepted both standards, BagsSource, BagOfAllSource and SubBagSource", flush=True)
     upstream = Path(classes).parent
     # Ant's distribution includes an optional test class tree.
     (upstream / "test-class").mkdir(exist_ok=True)
@@ -100,6 +100,8 @@ def check_reference(staging, work):
         raise RuntimeError(f"TLC checked an infinite subbag operand:\n{result.stdout}")
     print("Pinned TLC rejected SetToBag(Nat) in SetToBag({1}) \\sqsubseteq SetToBag(Nat)", flush=True)
     check_bag_union(jar, work)
+    check_bag_of_all(jar, work)
+    check_sub_bag(jar, work)
 
 
 def check_bag_union(jar, work):
@@ -137,6 +139,120 @@ def check_bag_union(jar, work):
     print("Pinned TLC rejected SetToBag(Nat) in InfiniteMemberUnion", flush=True)
 
 
+# The facts the Lean module proves about each checked BagOfAll call in
+# BagOfAllSource.tla, stated as TLA+ assertions. They extend the fixture, since
+# the Lean profile only admits a BagOfAll call as a definition's result.
+BAG_OF_ALL_ASSERTIONS = (
+    ("IdentityOk", "Identity = B"),
+    ("MergeTrue", "CopiesIn(TRUE, Merge) = 1"),
+    ("MergeFalse", "CopiesIn(FALSE, Merge) = 5"),
+    ("MergeTotal", "BagCardinality(Merge) = 6"),
+    ("MergeBag", "IsABag(Merge)"),
+    ("ShiftCounts", "CopiesIn(11, Shift) = 1 /\\ CopiesIn(12, Shift) = 2 /\\ CopiesIn(13, Shift) = 3"),
+    ("ShiftAbsent", "~BagIn(1, Shift)"),
+    ("ShiftTotal", "BagCardinality(Shift) = 6"),
+    ("NamedCounts", "CopiesIn(<<2, 2>>, Named) = 2 /\\ CopiesIn(<<3, 3>>, Named) = 3"),
+    ("NamedAbsent", "~BagIn(<<1, 2>>, Named)"),
+    ("CaptureCount", "CopiesIn(<<3, 0, 7>>, Capture) = 3"),
+    ("CaptureAbsent", "~BagIn(<<3, 3, 7>>, Capture)"),
+    ("ConstantOk", "Constant = [v \\in {7} |-> 6]"),
+    ("LetBoundOk", "LetBound = [v \\in {5} |-> 6]"),
+    ("StateMapOk", "StateMap = [v \\in {x} |-> 6]"),
+    ("EmptyMapOk", "EmptyMap = EmptyBag"),
+)
+
+
+def check_bag_of_all(jar, work):
+    """Check the BagOfAll calls and record where TLC's override leaves the Lean domain.
+
+    The Lean interpretation is defined on bags with a finite domain and gives no
+    value elsewhere. None of the TLC results outside that domain is modeled.
+    """
+    (work / "BagOfAllChecks.tla").write_text(
+        "---- MODULE BagOfAllChecks ----\nEXTENDS BagOfAllSource\n"
+        + "".join(f"{name} == {definition}\n" for name, definition in BAG_OF_ALL_ASSERTIONS)
+        + "====\n", encoding="utf-8")
+    names = tuple(name for name, _ in BAG_OF_ALL_ASSERTIONS)
+    result = tlc(jar, work, "BagOfAllChecks", names)
+    if result.returncode != 0 or "Model checking completed. No error has been found." not in result.stdout:
+        raise RuntimeError(f"Unexpected TLC result for BagOfAll:\n{result.stdout}")
+    print("Pinned TLC checked " + ", ".join(names), flush=True)
+    # TLC adds a zero multiplicity like any count, as the pinned body does. The
+    # operand is not a bag, so the Lean call gives no value.
+    result = tlc_extension(jar, work, "BagOfAllZero", "ZeroMember = [n \\in {1} |-> 0]", "BagOfAllSource")
+    if result.returncode != 0 or "Model checking completed. No error has been found." not in result.stdout:
+        raise RuntimeError(f"Unexpected TLC result for a zero-multiplicity operand:\n{result.stdout}")
+    print("Pinned TLC evaluated BagOfAll(LAMBDA n : n, [n \\in {1} |-> 0]) to [n \\in {1} |-> 0]", flush=True)
+    # TLC compares values of different kinds only for equality with an error.
+    # The Lean proof gives CopiesIn(1, Merge) = 0, since 1 is not a key.
+    result = tlc_extension(jar, work, "BagOfAllMixedKey", "~BagIn(1, Merge)", "BagOfAllSource")
+    if result.returncode == 0 or "Attempted to check equality of integer 1 with non-integer" not in result.stdout:
+        raise RuntimeError(f"TLC compared 1 with Boolean keys:\n{result.stdout}")
+    print("Pinned TLC rejected BagIn(1, Merge) over Boolean keys", flush=True)
+    for name, definition, message in (
+            ("BagOfAllNonFunction", "NonFunction = EmptyBag", "function with a finite domain"),
+            ("BagOfAllInfinite", "InfiniteBag = EmptyBag", "not a function with a finite domain")):
+        result = tlc_extension(jar, work, name, definition, "BagOfAllSource")
+        if result.returncode == 0 or message not in result.stdout:
+            raise RuntimeError(f"TLC accepted {definition}:\n{result.stdout}")
+        print(f"Pinned TLC rejected {definition.split(' = ')[0]}", flush=True)
+
+
+# The facts the Lean module proves about the SubBag uses in SubBagSource.tla,
+# stated as TLA+ assertions. TLC has no Java override for SubBag, so it
+# evaluates the pinned RSB recursion. SubsBook states the Lean membership law
+# on B as the book's definition, bounded by Biggest = 3.
+SUB_BAG_ASSERTIONS = (
+    ("SubsCount", "Cardinality(Subs) = 24"),
+    ("SubsBook", "Subs = {S \\in UNION {[D -> 1..3] : D \\in SUBSET DOMAIN B} :"
+                 " \\A k \\in DOMAIN S : S[k] <= B[k]}"),
+    ("SubsBelow", "\\A S \\in Subs : IsABag(S) /\\ S \\sqsubseteq B"),
+    ("EmptySubsOk", "EmptySubs = {EmptyBag}"),
+    ("SingleSubsOk", "SingleSubs = {EmptyBag, [n \\in {5} |-> 1], [n \\in {5} |-> 2]}"),
+    ("HasEmptyOk", "HasEmpty"),
+    ("HasSelfOk", "HasSelf"),
+    ("HasPartOk", "HasPart"),
+    ("TooManyOk", "~TooMany"),
+    ("AbsentKeyOk", "~AbsentKey"),
+    ("ZeroMemberOk", "~ZeroMember"),
+)
+
+# Operands outside the Lean guarded domain, where the Lean interpretation
+# applies the fixed BagPolicy. TLC evaluates the pinned body and stops:
+# DOMAIN of a Boolean; RSB[B] for a zero multiplicity, since B is outside
+# UNION {[S -> 1..0] : S \in SUBSET DOMAIN B} = {<< >>}; its SetToBag override
+# on Nat; and r \geq s on Boolean multiplicities in Biggest.
+SUB_BAG_DIFFERENCES = (
+    ("SubBagNonFunction", "NonFunction = {}", "Attempted to apply the operator DOMAIN to a non-function"),
+    ("SubBagZero", "ZeroBag = {}", "which is not in its domain"),
+    ("SubBagInfinite", "InfiniteBag = {}", "not a function with a finite domain"),
+    ("SubBagBoolean", "BooleanBag = {}", "The first argument of >= should be an integer"),
+)
+
+
+def check_sub_bag(jar, work):
+    """Check the SubBag uses and record where TLC leaves the Lean guarded domain.
+
+    The Lean interpretation is defined on bags with a finite domain and applies
+    the fixed BagPolicy elsewhere. None of the TLC results outside that domain
+    is modeled.
+    """
+    (work / "SubBagChecks.tla").write_text(
+        "---- MODULE SubBagChecks ----\nEXTENDS SubBagSource, FiniteSets\n"
+        + "".join(f"{name} == {definition}\n" for name, definition in SUB_BAG_ASSERTIONS)
+        + "====\n", encoding="utf-8")
+    names = tuple(name for name, _ in SUB_BAG_ASSERTIONS)
+    result = tlc(jar, work, "SubBagChecks", names)
+    if result.returncode != 0 or "Model checking completed. No error has been found." not in result.stdout:
+        raise RuntimeError(f"Unexpected TLC result for SubBag:\n{result.stdout}")
+    print("Pinned TLC checked " + ", ".join(names), flush=True)
+    for name, definition, message in SUB_BAG_DIFFERENCES:
+        result = tlc_extension(jar, work, name, definition, "SubBagSource")
+        if result.returncode == 0 or message not in result.stdout:
+            raise RuntimeError(f"TLC accepted {definition}:\n{result.stdout}")
+        print(f"Pinned TLC rejected {definition.split(' = ')[0]}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", action="store_true", help="also run pinned SANY and TLC")
@@ -150,7 +266,9 @@ def main():
         staging["verify"](FIXTURES / "standard" / f"{name}.tla", digest)
     if not args.no_build:
         subprocess.run(
-            [lake, "build", "--wfail", "+Silmaril.Logic.Temporal.TLA.DataElab.Bags.Tests"],
+            [lake, "build", "--wfail", "+Silmaril.Logic.Temporal.TLA.DataElab.Bags.Tests",
+             "+Silmaril.Logic.Temporal.TLA.DataElab.Bags.BagOfAllTests",
+             "+Silmaril.Logic.Temporal.TLA.DataElab.Bags.SubBagTests"],
             cwd=ROOT, check=True,
         )
     if args.reference:
@@ -158,7 +276,8 @@ def main():
             work = Path(directory)
             for name in STANDARD:
                 shutil.copyfile(FIXTURES / "standard" / f"{name}.tla", work / f"{name}.tla")
-            shutil.copyfile(FIXTURES / "BagsSource.tla", work / "BagsSource.tla")
+            for fixture in ("BagsSource", "BagOfAllSource", "SubBagSource"):
+                shutil.copyfile(FIXTURES / f"{fixture}.tla", work / f"{fixture}.tla")
             check_reference(staging, work)
 
 

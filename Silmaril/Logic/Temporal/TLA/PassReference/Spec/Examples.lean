@@ -5,6 +5,8 @@ public import Silmaril.Logic.Temporal.TLA.PassReference.Spec.Thms
 import all Silmaril.Logic.Temporal.TLA.Resolution.Names
 import Silmaril.Logic.Temporal.TLA.Thms
 meta import Silmaril.Logic.Temporal.TLA.PassReference.Spec.Defs
+import Silmaril.Logic.Temporal.TLA.PassReference.Spec.Quote
+meta import Silmaril.Logic.Temporal.TLA.PassReference.Spec.Quote
 meta import Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs
 public import Lean
 public meta import Lean
@@ -55,106 +57,13 @@ namespace Silmaril.Logic.Temporal.TLA.PassReference.SpecExamples
 
 open Resolution
 open DataElab hiding Diagnostic DiagnosticKind Unsupported
-
-private def noPrimitives : ExternalSignature := fun _ => none
+open Quote
 
 /-! ## Compiled reading -/
 
 meta section
 
 open Lean Elab Term
-
-deriving instance ToExpr for Resolution.Fixity
-deriving instance ToExpr for Resolution.Name
-deriving instance ToExpr for Resolution.Step
-deriving instance ToExpr for Resolution.Site
-deriving instance ToExpr for Resolution.BindingId
-deriving instance ToExpr for Resolution.BindingKind
-deriving instance ToExpr for Resolution.Slot
-deriving instance ToExpr for Resolution.Binding
-deriving instance ToExpr for Resolution.ReferenceRole
-deriving instance ToExpr for Resolution.Reference
-deriving instance ToExpr for DataElab.Logic
-deriving instance ToExpr for PassReference.Shape
-
-private def surface (name : Lean.Name) (args : Array Lean.Expr) : Lean.Expr :=
-  mkAppN (mkConst (`Silmaril.Logic.Temporal.TLA.Surface ++ name)) args
-
-private def emptyList (type : Lean.Name) : Lean.Expr :=
-  mkApp (mkConst ``List.nil [0]) (mkConst (`Silmaril.Logic.Temporal.TLA.Surface ++ type))
-
-/-- Quote a parsed expression of the fixture. Any other form is an error. -/
-private partial def quoteSurface : Surface.Expr → TermElabM Lean.Expr
-  | .ref (.operator (.ident spelling)) [] [] =>
-    return surface `Expr.ref #[surface `RefHead.operator #[surface `OperatorName.ident #[toExpr spelling]],
-      emptyList `OpArg, emptyList `Selector]
-  | .postfix .prime operand =>
-    return surface `Expr.postfix #[surface `PostfixOp.prime #[], ← quoteSurface operand]
-  | .prefix .negation operand =>
-    return surface `Expr.prefix #[surface `PrefixOp.negation #[], ← quoteSurface operand]
-  | .prefix .always operand =>
-    return surface `Expr.prefix #[surface `PrefixOp.always #[], ← quoteSurface operand]
-  | .infix (.symbol spelling) left right =>
-    return surface `Expr.infix #[surface `InfixOp.symbol #[toExpr spelling], ← quoteSurface left,
-      ← quoteSurface right]
-  | .action .square body subscript =>
-    return surface `Expr.action #[surface `ActionBracket.square #[], ← quoteSurface body,
-      ← quoteSurface subscript]
-  | .tuple items => do
-    let items ← items.mapM quoteSurface
-    return surface `Expr.tuple #[← Meta.mkListLit (mkConst ``Surface.Expr) items]
-  | expr => throwError "parsed expression outside the fixture: {reprStr expr}"
-
-private def quoteInput (input : Input) : TermElabM Lean.Expr := do
-  return mkAppN (mkConst ``Input.mk) #[toExpr input.home, ← quoteSurface input.body,
-    toExpr input.references, toExpr input.bindings]
-
-private def quoteSpecInput (input : SpecInput) : TermElabM Lean.Expr := do
-  let entry := fun ((id, home, body) : BindingId × Site × Surface.Expr) => do
-    let body ← quoteSurface body
-    Meta.mkAppM ``Prod.mk #[toExpr id, ← Meta.mkAppM ``Prod.mk #[toExpr home, body]]
-  let definitions ← input.definitions.mapM entry
-  let type ← Meta.mkAppM ``Prod #[mkConst ``BindingId,
-    ← Meta.mkAppM ``Prod #[mkConst ``Site, mkConst ``Surface.Expr]]
-  return mkAppN (mkConst ``SpecInput.mk) #[← quoteInput input.spec, toExpr input.init, toExpr input.next,
-    toExpr input.subscript, ← Meta.mkListLit type definitions]
-
-private def signature : ExternalSignature := fun _ => none
-
-private def node (ctor : Lean.Name) (args : Array Lean.Expr) : Lean.Expr :=
-  mkAppN (Lean.mkConst ctor) (#[Lean.mkConst ``noPrimitives, Lean.mkConst ``Fragment.core] ++ args)
-
-private partial def quoteTerm : Term signature → TermElabM Lean.Expr
-  | .rigid id => return node ``Term.rigid #[toExpr id]
-  | .flexible id => return node ``Term.flexible #[toExpr id]
-  | .boolean value => return node ``Term.boolean #[toExpr value]
-  | .prime site operand => return node ``Term.prime #[toExpr site, ← quoteTerm operand]
-  | .not operand => return node ``Term.not #[← quoteTerm operand]
-  | .eq negated left right =>
-    return node ``Term.eq #[toExpr negated, ← quoteTerm left, ← quoteTerm right]
-  | .logic op left right => return node ``Term.logic #[toExpr op, ← quoteTerm left, ← quoteTerm right]
-  | term => throwError "unexpected lowered fixture term {reprStr term}"
-
-private def quoteScoped (e : DataElab.Temporal.ScopedExpr signature) : TermElabM Lean.Expr := do
-  return node ``DataElab.Temporal.ScopedExpr.mk #[← quoteTerm e.term, toExpr e.slots,
-    ← Meta.mkEqRefl (toExpr true)]
-
-private partial def quotePredicate : DataElab.Temporal.Predicate signature → TermElabM Lean.Expr
-  | .data e => return node ``DataElab.Temporal.Predicate.data #[← quoteScoped e]
-  | .neg p => return node ``DataElab.Temporal.Predicate.neg #[← quotePredicate p]
-  | .binary op p q =>
-    return node ``DataElab.Temporal.Predicate.binary #[toExpr op, ← quotePredicate p, ← quotePredicate q]
-  | _ => throwError "unexpected lowered fixture predicate"
-
-private def quoteForm : DataElab.Temporal.Form signature → TermElabM Lean.Expr
-  | .binary op (.state p) (.alwaysBracket q observation) => do
-    let observation ← observation.mapM quoteScoped
-    let scopedType := mkApp2 (mkConst ``DataElab.Temporal.ScopedExpr) (mkConst ``noPrimitives)
-      (mkConst ``Fragment.core)
-    return node ``DataElab.Temporal.Form.binary #[toExpr op,
-      node ``DataElab.Temporal.Form.state #[← quotePredicate p],
-      node ``DataElab.Temporal.Form.alwaysBracket #[← quotePredicate q, ← Meta.mkListLit scopedType observation]]
-  | _ => throwError "unexpected lowered fixture form"
 
 private def rollbackSource (subscript : String) (spec : String := "Init /\\ [][Next]_" ++ subscript) :
     String :=
@@ -219,8 +128,6 @@ private def emitMutated (mutation : String) : TermElabM Lean.Expr := do
     | .binary op p q => do
       return node ``DataElab.Temporal.Predicate.binary #[toExpr op, ← firstLeaf p, ← quotePredicate q]
     | _ => throwError "unexpected predicate"
-  let scopedType := mkApp2 (mkConst ``DataElab.Temporal.ScopedExpr) (mkConst ``noPrimitives)
-    (mkConst ``Fragment.core)
   let initForm := node ``DataElab.Temporal.Form.state #[← quotePredicate init]
   let bracket := fun next observation =>
     node ``DataElab.Temporal.Form.alwaysBracket #[next, observation]
@@ -305,17 +212,6 @@ section Meaning
 
 variable {V : Type} (I : DataElab.Temporal.Interpretation V noPrimitives) (ρ : BindingId → V)
 
-private theorem distinct (B : Booleans V) : B.trueValue ≠ B.falseValue :=
-  fun h => B.not_holds_false (h ▸ B.holds_true)
-
-private theorem eval_ofProp (B : Booleans V) (op : Logic) (p q : Prop) :
-    op.eval B (B.ofProp p) (B.ofProp q) = B.ofProp (op.holds p q) := by
-  classical
-  have := distinct B
-  cases op <;> by_cases hp : p <;> by_cases hq : q <;>
-    simp [Logic.eval, Logic.holds, Booleans.ofProp, Booleans.IsBoolean, hp, hq, B.holds_true,
-      B.not_holds_false, this, this.symm]
-
 /-- The reference meanings, as `SpecInput.denoteParts` computes them. -/
 private noncomputable def initMeaning (B : Booleans V) : Meaning V := fun current _ =>
   Logic.and.eval B (B.ofProp (current mode = ρ clean)) (B.ofProp (current cur = current saved))
@@ -340,7 +236,7 @@ private def read (id : BindingId) : Meaning V := fun current _ => current id
 /-- The compiled formula is the reference safety formula, by the general theorem. -/
 private theorem formula_of_certified {input : SpecInput} {form : DataElab.Temporal.Form noPrimitives}
     (certified : input.certifies form = true) {init next : Meaning V} {observation : List (Meaning V)}
-    (parts : input.denoteParts I.booleans ρ = some (init, next, observation)) :
+    (parts : input.denoteParts I.data I.booleans ρ = some (init, next, observation)) :
     form.toFormula I ρ = safety I.booleans init next observation := by
   obtain ⟨init', next', observation', parts', equal⟩ := SpecInput.certifies_toFormula I ρ certified
   rw [parts] at parts'

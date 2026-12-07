@@ -188,6 +188,12 @@ inductive Instruction (scope : Scope) where
   | liveModuleLoop (body : Body ⟨1, 0, 0⟩)
   | augAssign (name : String) (operator : Core.Closure.IntegerAugment) (right : Argument) (trackTuple : Bool := false)
   | exceptionalTry (plan : ExceptionalTry.Plan (ExceptionalTry.Step scope))
+  | truthRaise (plan : TruthRaise.Plan scope)
+  | proxyMembership (test : ProxyMembership.Test scope)
+  | functionModule (plan : FunctionModule.Plan scope)
+  | publishFunctionModule (name : String) (function : TopFunction)
+  | decorateFunctionModule (name : String) (target : TopFunction) (decorators : List DecoratedDefinition.Operand)
+  | callModuleResult (destination callee : String)
   | tryCalls (plan : ExceptionalTry.Plan (TryStep scope))
   | assertCall (plan : CallAssertionPlan)
   | assertChainedMessage (test : CallAssertionPlan) (message : String)
@@ -244,6 +250,7 @@ inductive Instruction (scope : Scope) where
   | bindClosure (destination receiver : String) (call : Bool)
       (projection : Option (Core.Module.Functions.Operand × Bool))
   | attributeCall (destination : Core.Module.Functions.Destination) (read : Attribute) (arguments : List Argument)
+  | classMethodChain (read : Attribute) (arguments : List Argument)
 
 abbrev Instruction.assertSequenceLength {scope : Scope} (test : SequenceLengthTest scope) : Instruction scope :=
   .assertIntegerBuiltin test.toIntegerBuiltin
@@ -564,6 +571,15 @@ def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (ac
   | .exceptionalTry plan :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.exceptionalTry plan :: instructions, blocks)
+  | .truthRaise plan :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.truthRaise plan :: instructions, blocks)
+  | .functionModule plan :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.functionModule plan :: instructions, blocks)
+  | .proxyMembership test :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.proxyMembership test :: instructions, blocks)
   | .tryCalls plan :: rest => do
     let lowered ← plan.mapM (lowerProtectedStep manifest)
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
@@ -759,6 +775,10 @@ def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (ac
     let some arguments := operands.mapM callArgument? | throw .callOperand
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.attributeCall (destination target) (lowerAttribute read) arguments :: instructions, blocks)
+  | .classMethodChain read _ operands :: rest => do
+    let some arguments := operands.mapM callArgument? | throw .callOperand
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.classMethodChain (lowerAttribute read) arguments :: instructions, blocks)
   | .defineGenerator name definition :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.publishGenerator name definition :: instructions, blocks)
@@ -804,6 +824,17 @@ def retainTupleOrigins {scope : Scope} (instructions : List (Instruction scope))
       | instruction => instruction
   else instructions
 
+/-- Only this checked module profile needs identity-bearing function
+metadata. Mark the selected definitions before execution, never at first read. -/
+def retainFunctionModules {scope : Scope} (instructions : List (Instruction scope)) : List (Instruction scope) :=
+  if instructions.any (fun | .functionModule _ => true | _ => false) then
+    instructions.map fun
+      | .publish name target => .publishFunctionModule name target
+      | .decorate name target decorators => .decorateFunctionModule name target decorators
+      | .call (.bindGlobal name) callee [] => .callModuleResult name callee
+      | instruction => instruction
+  else instructions
+
 structure Compiled (source : Source.Module) where
   checked : Functions.Checked source
   instructions : List (Instruction checked.tree.scope)
@@ -828,7 +859,7 @@ def compileWithLocalModules (source : Source.Module) (manifest : Option LocalMod
   let (instructions, blocks) ← lowerInstructions checked.tree 0 checked.actions manifest
   let linked := Compile.Closure.VarNames.attach checked.tree blocks
   let table ← (Compile.Closure.Run.lowerTable linked).mapError .functionBody
-  return ⟨checked, retainTupleOrigins instructions, linked, table.val, table.property⟩
+  return ⟨checked, retainFunctionModules (retainTupleOrigins instructions), linked, table.val, table.property⟩
 
 def compile (source : Source.Module) : Except CompileError (Compiled source) :=
   compileWithLocalModules source none
@@ -839,7 +870,7 @@ def embed : Core.Module.Value → Value
   | .none => .none
 
 def seed (globals : Core.Module.Globals) (heap : Heap := .empty) : Session :=
-  ⟨fun name => (globals.lookup name).map embed, heap, .empty, .missing⟩
+  ⟨fun name => (globals.lookup name).map embed, heap, .empty, .missing, none⟩
 
 def tupleBinding (session : Session) : Option Core.Module.TupleDispatch.TypeBinding :=
   (session.globals "tuple").map fun
@@ -993,7 +1024,7 @@ def Argument.emit {layout : Layout} (destination scratch : Fin layout.locals) (n
 
 def prepareNativeModuleBody (session : Session) (body : Body ⟨1, 0, 0⟩) : Invocation :=
   let frame : Frame ⟨1, 0, 0⟩ := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
-  ⟨session.globals, .discard, .running session.heap frame body [], session.lists, session.classBuilder⟩
+  session.invocation .discard (.running session.heap frame body [])
 
 abbrev prepareLocalImport := prepareNativeModuleBody
 
@@ -1007,8 +1038,7 @@ def prepareIdentityGeneratorBinding (session : Session) (name stop : String) : I
 
 def prepareModuleEvaluation (session : Session) (action : ModuleEvaluation) : Invocation :=
   let frame : Frame ⟨0, 0, 0⟩ := ⟨Fin.elim0, Fin.elim0, Fin.elim0⟩
-  ⟨session.globals, action.destination, .running session.heap frame (.ret action.operand) [],
-    session.lists, session.classBuilder⟩
+  session.invocation action.destination (.running session.heap frame (.ret action.operand) [])
 
 /-- Save the target value before starting the RHS. The result is published
 by the module invocation only after the arithmetic returns. -/
@@ -1024,7 +1054,7 @@ def prepareAugmentedAssignment (session : Session) (name : String) (op : Core.Cl
     | _, _ => right.emit rhs 2 finish
   let body := Body.store left (.readGlobal name) evaluate
   let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
-  ⟨session.globals, .bindGlobal name, .running session.heap frame body [], session.lists, session.classBuilder⟩
+  session.invocation (.bindGlobal name) (.running session.heap frame body [])
 
 def prepareTextAssertion (session : Session) : TextAssertion.Plan → Invocation
   | .discard call => prepareModuleEvaluation session ⟨.discard, call⟩
@@ -1033,7 +1063,7 @@ def prepareTextAssertion (session : Session) : TextAssertion.Plan → Invocation
     let frame : Frame ⟨0, 0, 0⟩ := ⟨Fin.elim0, Fin.elim0, Fin.elim0⟩
     let body := Body.tryExcept ⟨[.assert (TextAssertion.checkedTruth test) (some message)], [], []⟩
       (.ret (.literal .none))
-    ⟨session.globals, .discard, .running session.heap frame body [], session.lists, session.classBuilder⟩
+    session.invocation .discard (.running session.heap frame body [])
 
 def prepareSequenceRead (session : Session) (destination : Core.Module.Functions.Destination)
     (read : SequenceIndex) : Invocation :=
@@ -1044,7 +1074,7 @@ def prepareSetBinding (session : Session) (name : String) (op : SetOperator)
   let layout : Layout := ⟨2, 0, 0⟩
   let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
   let body := emitSetAlgebra (.local ⟨0, by decide⟩) (.local ⟨1, by decide⟩) op left right Body.ret
-  ⟨session.globals, .bindGlobal name, .running session.heap frame body [], session.lists, session.classBuilder⟩
+  session.invocation (.bindGlobal name) (.running session.heap frame body [])
 
 /-- Evaluate the display expressions into private slots before constructing the
 dictionary. The destination is bound only when the invocation returns. -/
@@ -1056,7 +1086,7 @@ def prepareComputedDictionary (session : Session) (name : String) (items : List 
   let result := Body.ret (.computedDictionary (slots.map fun slot => .slot (.local slot)))
   let body := (slots.zip items).foldr (fun (slot, item) next => item.emit slot scratch next) result
   let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
-  ⟨session.globals, .bindGlobal name, .running session.heap frame body [], session.lists, session.classBuilder⟩
+  session.invocation (.bindGlobal name) (.running session.heap frame body [])
 
 /-- Evaluate each operand into a private slot before running the existing
 indexed mutation against the reached heap. -/
@@ -1073,12 +1103,15 @@ def prepareItemMutation (session : Session) (operation : ItemMutation Argument) 
     | .store value target index =>
       let store := finish (.store (read source) (read receiver) (read key))
       value.emit source scratch (target.emit receiver scratch (index.emit key scratch store))
+    | .storeAttribute value target field =>
+      let store := finish (.storeAttribute (read source) (read receiver) field)
+      value.emit source scratch (target.emit receiver scratch store)
     | .delete target index =>
       target.emit receiver scratch (index.emit key scratch (finish (.delete (read receiver) (read key))))
     | .augmentListInt name target index delta =>
       target.emit receiver scratch (finish (.augmentListInt name (read receiver) index delta))
   let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
-  ⟨session.globals, .discard, .running session.heap frame body [], session.lists, session.classBuilder⟩
+  session.invocation .discard (.running session.heap frame body [])
 
 /-- Validate the saved sequence before any destination write. The remaining
 stores only read that exact sequence and update the module namespace. -/
@@ -1092,7 +1125,7 @@ def prepareUnpack (session : Session) (plan : SequenceUnpack Argument) : Invocat
     (.ret (.literal .none))
   let body := plan.source.emit source scratch (.store saved (.checkUnpack (.slot saved) plan.names.length) stores)
   let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
-  ⟨session.globals, .discard, .running session.heap frame body [], session.lists, session.classBuilder⟩
+  session.invocation .discard (.running session.heap frame body [])
 
 /-- Save the left operand before evaluating the right operand in the reached
 heap. The literal conjunction reuses the saved left operand's truth value. -/
@@ -1110,8 +1143,7 @@ def prepareCallAssertion (session : Session) (plan : CallAssertionPlan) : Invoca
     | .andBoolean true => .ret (.read (.local left))
     | .andBoolean false => .ret (.literal (.bool false))
   let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
-  ⟨session.globals, .assert, .running session.heap frame (plan.call.emit left scratch tail) [],
-    session.lists, session.classBuilder⟩
+  session.invocation .assert (.running session.heap frame (plan.call.emit left scratch tail) [])
 
 /-- The caller holds the real return and reads the expected operand only
 on a successful resumption. Neither private slot publishes a name. -/
@@ -1123,7 +1155,7 @@ def prepareImmediateLambdaAssertion (session : Session) (fn : TopFunction)
   let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
   let body := Body.call left (.literal fn.value) (arguments.map Core.Module.Functions.Operand.lower)
     (.store right expected.lower (.ret (.scalarEquality (.slot left) (.slot right))))
-  ⟨session.globals, .assert, .running session.heap frame body [], session.lists, session.classBuilder⟩
+  session.invocation .assert (.running session.heap frame body [])
 
 /-- Return the actual comparison result without settling a false test yet. -/
 def prepareChainedCondition (session : Session) (test : CallAssertionPlan) : Invocation :=
@@ -1135,20 +1167,31 @@ def prepareAssertionMessage (session : Session) (factory : String) : Invocation 
 
 /-- Save the outer callable first and evaluate each argument once in source
 order. The scratch slots are private to this frame and use no shared cells. -/
-def prepareNestedCallWith (session : Session) (destination : Core.Module.Functions.Destination)
+def prepareNestedCallThen (session : Session) (destination : Core.Module.Functions.Destination)
     (arguments : List Argument)
-    (prepare : {layout : Layout} → Slot layout → Body layout → Body layout) : Invocation :=
+    (prepare : {layout : Layout} → Slot layout → Body layout → Body layout)
+    (after : {layout : Layout} → Slot layout → Body layout) : Invocation :=
   let layout : Layout := ⟨arguments.length + 2, 0, 0⟩
   let callee : Slot layout := .local ⟨0, by change 0 < arguments.length + 2; omega⟩
   let scratch : Fin layout.locals := ⟨1, by change 1 < arguments.length + 2; omega⟩
   let result : Slot layout := .local scratch
   let slots : List (Fin layout.locals) := (List.finRange arguments.length).map fun i =>
     ⟨i.val + 2, Nat.add_lt_add_right i.isLt 2⟩
-  let invoke := Body.call result (.read callee) (slots.map fun slot => .read (.local slot)) (.ret (.read result))
+  let invoke := Body.call result (.read callee) (slots.map fun slot => .read (.local slot)) (after result)
   let body := (slots.zip arguments).foldr (fun (slot, argument) next => argument.emit slot scratch next) invoke
   let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
-  ⟨session.globals, destination, .running session.heap frame (prepare callee body) [],
-    session.lists, session.classBuilder⟩
+  session.invocation destination (.running session.heap frame (prepare callee body) [])
+
+def prepareNestedCallWith (session : Session) (destination : Core.Module.Functions.Destination)
+    (arguments : List Argument)
+    (prepare : {layout : Layout} → Slot layout → Body layout → Body layout) : Invocation :=
+  prepareNestedCallThen session destination arguments prepare fun result => .ret (.read result)
+
+/-- The getter's return occupies a private caller slot. The next call reads
+that slot, not the wrapper or either source actual. No temporary global. -/
+def prepareClassMethodChain (session : Session) (read : Attribute) (arguments : List Argument) : Invocation :=
+  prepareNestedCallThen session .discard arguments (fun callee body => .store callee read.lower body)
+    fun result => .call result (.read result) [] (.ret (.read result))
 
 def prepareNestedCall (session : Session) (destination : Core.Module.Functions.Destination)
     (name : String) (arguments : List Argument) : Invocation :=
@@ -1187,8 +1230,7 @@ def prepareClosureBinding (session : Session) (destination receiver : String) (c
       if exactClass then Body.store slot indexed (.ret (.readStockClass (.slot slot))) else .ret indexed
   let body := if call then Body.call slot (.readGlobal receiver) [] read else read
   let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
-  ⟨session.globals, .bindGlobal destination, .running session.heap frame body [], session.lists,
-    session.classBuilder⟩
+  session.invocation (.bindGlobal destination) (.running session.heap frame body [])
 
 /-- The native error and the reached stock-call witness must both agree.
 Other failures keep their original payload and heap. -/
@@ -1285,6 +1327,10 @@ inductive State (scope : Scope) where
   | selectedCallback (session : Session) (selected : SelectedCallback.Selected) (active : SelectedTupleEquality.Active)
       (remaining : List (Instruction scope))
   | calling (invocation : Invocation) (remaining : List (Instruction scope))
+  /-- The invocation records module settlement data; the in-flight heap,
+  stack and frame live in the finite state until settlement. -/
+  | callingFinite (invocation : Invocation) (active : Core.Closure.Finite.Executor.State)
+      (remaining : List (Instruction scope))
   | callingAssertion (invocation : Invocation) (stage : AssertionStage) (remaining : List (Instruction scope))
   | trying (progress : TryState scope) (remaining : List (Instruction scope))
   | finished (session : Session) (completion : Completion)
@@ -1825,7 +1871,15 @@ def afterCallbackPublication {scope : Scope} (session : Session) (name : String)
 
 /-- Publication alone supplies the initial witness. Only an adjacent
 bounded site can consume it. -/
-def afterPublication {scope : Scope} (updated : Session) (name : String) (function : TopFunction)
+def afterPublishedClosure {scope : Scope} (updated : Session) (name : String) (closure : Core.Closure.Function)
+    (rest : List (Instruction scope)) : State scope :=
+  match rest with
+  | next :: tail => match AdjacentTupleSite.check? name next with
+    | some site => .afterPublication updated closure site tail
+    | none => afterCallbackPublication updated name closure rest
+  | [] => .ready updated []
+
+@[inline] def afterPublication {scope : Scope} (updated : Session) (name : String) (function : TopFunction)
     (rest : List (Instruction scope)) : State scope :=
   match rest with
   | next :: tail => match AdjacentTupleSite.check? name next with
@@ -2021,7 +2075,7 @@ def bindFixedKeywordCollector (table : CodeTable) (session : Session) (selected 
     ⟨⟨1, 0, 0⟩, ⟨fun _ => none, Fin.elim0, Fin.elim0⟩,
       some (.store resultSlot, .ret (.read resultSlot))⟩
   let entered ← Core.Closure.Call.enter fn row.parameters arguments reached caller []
-  return ⟨session.globals, .discard, enter ⟨fn.code.layout, row, entered⟩, session.lists, session.classBuilder⟩
+  return session.invocation .discard (enter ⟨fn.code.layout, row, entered⟩)
 
 def fixedKeywordQualifiedName (table : CodeTable) (heap : Heap) (selected : Option Value) : Option String := do
   let some (.function fn) := selected | none
@@ -2074,17 +2128,19 @@ def decorationFailure : DecoratedDefinition.Stop → Completion
 def finishDecoration {scope : Scope} (session : Session) (name : String) (rest : List (Instruction scope)) :
     EStateM.Result DecoratedDefinition.Stop DecoratedDefinition.Reached Value → List Event × State scope
   | .ok value reached =>
-    let residual := Core.Module.Functions.reachedSession session.globals reached.heap session.lists session.classBuilder
+    let residual := session.reached reached.heap
     (reached.events, .ready (residual.bindGlobal name value) rest)
   | .error failure reached =>
-    let residual := Core.Module.Functions.reachedSession session.globals reached.heap session.lists session.classBuilder
+    let residual := session.reached reached.heap
     (reached.events, .finished residual (decorationFailure failure))
 
 def runDecoration {scope : Scope} (table : CodeTable) (runner : DecoratedDefinition.Runner)
     (session : Session) (name : String) (target : TopFunction)
-    (decorators : List DecoratedDefinition.Operand) (rest : List (Instruction scope)) : List Event × State scope :=
+    (decorators : List DecoratedDefinition.Operand) (rest : List (Instruction scope))
+    (retainModule : Bool := false) : List Event × State scope :=
+  let lookup := if retainModule then some fun heap => ({ session with heap }).readModuleName else none
   finishDecoration session name rest (DecoratedDefinition.run table runner session 128 target decorators
-    (fun heap key => (readModuleValue { session with heap } key).map some))
+    (fun heap key => (readModuleValue { session with heap } key).map some) lookup)
 
 /-- The only start state produced by `Session.prepareCall` is a fresh
 private caller and an empty stack. Its invocation uses the finite heap and
@@ -2157,6 +2213,16 @@ def checkMappingTupleIndex {scope : Scope} (session : Session) (site : FixedKeyw
     | .ok _ => .ready { session with heap } rest
     | .error failure => .finished { session with heap } (operandFailure failure)
 
+def settleModuleCall {scope : Scope} (reached : Invocation) (rest : List (Instruction scope))
+    (pending : State scope) : State scope :=
+  match reached.finish? with
+  | none => pending
+  | some observation => match observation.completion with
+    | .returned _ => .ready observation.residual rest
+    | .raised error => .finished observation.residual (.raised error)
+    | .assertionError => .finished observation.residual .assertionError
+    | .fault fault => .finished observation.residual (.executorFault fault)
+
 def advance {scope : Scope} (table : CodeTable) : State scope → List Event × State scope
   | .finished session completion => ([], .finished session completion)
   | .ready session [] => ([], .finished session .normal)
@@ -2188,6 +2254,17 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
         | .ok (some next) => .ready reached (.tupleFor next :: rest)
         | .error error => .finished reached error)
     | .augAssign name op right trackTuple => ([], .calling (prepareAugmentedAssignment session name op right trackTuple) rest)
+    | .truthRaise plan => ([], match TruthRaise.run session.heap (readModuleValue session) plan with
+      | .ok () => .ready session rest
+      | .error failure => .finished session (operandFailure failure))
+    | .functionModule plan => ([], match FunctionModule.run session.heap (readModuleValue session) plan with
+      | .ok none => .ready session rest
+      | .ok (some (name, value)) => .ready (session.bindGlobal name value) rest
+      | .error failure => .finished session (operandFailure failure))
+    | .proxyMembership test => ([], match ProxyMembership.test session.heap (readModuleValue session) test with
+      | .ok true => .ready session rest
+      | .ok false => .finished session .assertionError
+      | .error failure => .finished session (operandFailure failure))
     | .exceptionalTry plan =>
       let outcome := runExceptionalTry session plan
       ([], match outcome.completion with
@@ -2277,9 +2354,21 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
       | .error fault => .finished session (.codeFault fault))
     | .decorate name target decorators =>
       runDecoration table (DecoratedDefinition.ordinaryRunner table) session name target decorators rest
+    | .decorateFunctionModule name target decorators =>
+      runDecoration table (DecoratedDefinition.ordinaryRunner table) session name target decorators rest true
+    | .publishFunctionModule name function => ([],
+      match Core.Closure.Dispatch.resolve table function.ref with
+      | .error fault => .finished session (.codeFault fault)
+      | .ok _ => match session.readModuleName with
+        | .error failure => .finished session (operandFailure failure)
+        | .ok saved =>
+          let (closure, heap) := Core.Closure.FunctionModule.capture session.heap function.closure saved
+          afterPublishedClosure ({ session with heap }.bindGlobal name (.function closure)) name closure rest)
     | .publish name function => ([], match session.publish table name function with
       | .ok updated => afterPublication updated name function rest
       | .error fault => .finished session (.codeFault fault))
+    | .callModuleResult name callee =>
+      ([], .calling (session.prepareCall (.bindGlobal name) (.readGlobal callee) []) rest)
     | .call destination name arguments => ([], .calling (session.prepareCall destination (.readGlobal name) arguments) rest)
     | .callTupleIdentity destination name test =>
       ([], match prepareTupleIdentityCall session destination name test with
@@ -2319,23 +2408,28 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
       let invocation := prepareNestedCallWith session destination arguments fun callee body =>
         .store callee read.lower body
       ([], .calling invocation rest)
+    | .classMethodChain read arguments =>
+      ([], .calling (prepareClassMethodChain session read arguments) rest)
   | .trying progress rest =>
     let (events, reached) := advanceTry table progress
     (events, resumeTry reached rest)
   | .calling invocation rest =>
     let (log, residual) := invocation.runPrefix table 1
-    (log, match residual.finish? with
-      | none => .calling residual rest
-      | some observation => match observation.completion with
-        | .returned _ => .ready observation.residual rest
-        | .raised error => .finished observation.residual (.raised error)
-        | .assertionError => .finished observation.residual .assertionError
-        | .fault fault => .finished observation.residual (.executorFault fault))
+    (log, settleModuleCall residual rest (.calling residual rest))
+  | .callingFinite invocation active rest =>
+    let (log, residual) := { invocation with state := active.project }.runPrefix table 1
+    (log, settleModuleCall residual rest (.calling residual rest))
   | .callingAssertion invocation stage rest =>
     let (log, residual) := invocation.runPrefix table 1
     (log, match residual.finish? with
       | none => .callingAssertion residual stage rest
       | some observation => settleChainedAssertion stage rest observation)
+
+def startFiniteChain {scope : Scope} (invocation : Invocation) (rest : List (Instruction scope)) : State scope :=
+  match invocation.state with
+  | .running heap frame body [] =>
+    .callingFinite invocation (.running ⟨SelectedTupleEquality.finiteHeap heap, frame⟩ body []) rest
+  | _ => .calling invocation rest
 
 /-- The finite presentation uses the same module instructions, state and fuel,
 with association-list executor steps for selected invocations and decorator phases. -/
@@ -2343,6 +2437,17 @@ def advanceFinite {scope : Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
     State scope → List Event × State scope
   | .ready session (.decorate name target decorators :: rest) =>
     runDecoration rows.project (finiteDecorationRunner rows) session name target decorators rest
+  | .ready session (.decorateFunctionModule name target decorators :: rest) =>
+    runDecoration rows.project (finiteDecorationRunner rows) session name target decorators rest true
+  | .ready session (.classMethodChain read arguments :: rest) =>
+    ([], startFiniteChain (prepareClassMethodChain session read arguments) rest)
+  | .ready session (.itemMutation (.storeAttribute source receiver field) :: rest) =>
+    ([], startFiniteChain (prepareItemMutation session (.storeAttribute source receiver field)) rest)
+  | .callingFinite invocation active rest =>
+    let (log, reached) := Core.Closure.Finite.Executor.runPrefixWith rows invocation.globals
+      invocation.classBuilder 1 active
+    let residual := { invocation with state := reached.project }
+    (log, settleModuleCall residual rest (.callingFinite invocation reached rest))
   | .afterPublication session closure candidate rest =>
     ([], activatePublication rows.project (some rows) session closure candidate rest)
   | .afterCallbackPublication session closure site rest =>

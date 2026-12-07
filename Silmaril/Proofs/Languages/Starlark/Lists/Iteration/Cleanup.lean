@@ -178,6 +178,7 @@ private theorem keeps_scalarOp (op : ScalarOp) (values : List Value) : Preserves
   | intro state; unfold GoSet.unionAt; split <;> rfl
   | intro state; unfold GoSet.intersectionAt; split <;> rfl
   | intro state; unfold GoSet.symmetricDifferenceAt; split <;> rfl
+  | exact keeps_throw _
   | exact keeps_except _
   | exact keeps_bind (keeps_except _) fun _ => keeps_pure _
   | exact keeps_bind (keeps_project _ _) fun _ => keeps_bind (keeps_project _ _) fun _ _ => rfl

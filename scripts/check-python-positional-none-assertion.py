@@ -61,8 +61,8 @@ private def collectorPreflight (source : Source.Module) : Bool := Id.run do
   let saved := prepare { context with savedPublished := [fn] } fn values
   let tuple := { fn with closureTuple := some ⟨0⟩ }
   let missing := { fn with code := { fn.code with key := fn.code.key + 4 } }
-  let wrongLayout : Core.Closure.Function := ⟨⟨fn.code.key, ⟨0, 0, 0⟩⟩, #v[], none⟩
-  let captured : Core.Closure.Function := ⟨⟨fn.code.key, ⟨1, 0, 1⟩⟩, #v[⟨0⟩], none⟩
+  let wrongLayout : Core.Closure.Function := { code := ⟨fn.code.key, ⟨0, 0, 0⟩⟩, captures := #v[] }
+  let captured : Core.Closure.Function := { code := ⟨fn.code.key, ⟨1, 0, 1⟩⟩, captures := #v[⟨0⟩] }
   let captureTable : Core.Closure.Executor.CodeTable := fun _ =>
     some ⟨⟨1, 0, 1⟩, { parameters := ⟨[.local 0], by decide⟩, body := .ret (.literal .none), collectPositionals := true }⟩
   let fixedTable : Core.Closure.Executor.CodeTable := fun _ =>

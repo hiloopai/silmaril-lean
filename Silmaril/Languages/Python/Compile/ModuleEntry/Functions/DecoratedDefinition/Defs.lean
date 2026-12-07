@@ -116,13 +116,22 @@ def invoke (runner : Runner) (session : Session) (fuel : Nat) (name : String)
   | _ => .error (.preparation (if callee.scalar?.isSome then .defined .notCallable
       else .unsupportedPreparedCall)) before
 
-def construct (table : CodeTable) (target : TopFunction) : EStateM Stop Reached Value := fun reached =>
+def construct (table : CodeTable) (target : TopFunction)
+    (moduleName : Option (Heap → Except Core.Closure.Failure (Option Value))) :
+    EStateM Stop Reached Value := fun reached =>
   match Core.Closure.Dispatch.resolve table target.ref with
-  | .ok _ => .ok target.value reached
+  | .ok _ => match moduleName with
+    | none => .ok target.value reached
+    | some lookup => match lookup reached.heap with
+      | .error failure => .error (.preparation failure) reached
+      | .ok saved =>
+        let (function, heap) := Core.Closure.FunctionModule.capture reached.heap target.closure saved
+        .ok (.function function) { reached with heap }
   | .error error => .error (.construction error) reached
 
 def run (table : CodeTable) (runner : Runner) (session : Session) (fuel : Nat) (target : TopFunction)
-    (decorators : List Operand) (read : Heap → String → Except Core.Closure.Failure (Option Value)) :
+    (decorators : List Operand) (read : Heap → String → Except Core.Closure.Failure (Option Value))
+    (moduleName : Option (Heap → Except Core.Closure.Failure (Option Value)) := none) :
     EStateM.Result Stop Reached Value :=
   evaluate (M := EStateM Stop Reached) {
     read := fun name reached => match read reached.heap name with
@@ -131,6 +140,6 @@ def run (table : CodeTable) (runner : Runner) (session : Session) (fuel : Nat) (
     call := fun name callee arguments => match callee with
       | some value => invoke runner session fuel name value arguments
       | none => throw (.preparation .unsupportedPreparedCall)
-    make := construct table target } decorators ⟨session.heap, [], []⟩
+    make := construct table target moduleName } decorators ⟨session.heap, [], []⟩
 
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.DecoratedDefinition

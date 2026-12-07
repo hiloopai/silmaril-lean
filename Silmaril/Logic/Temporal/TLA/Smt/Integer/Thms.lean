@@ -12,7 +12,9 @@ import Silmaril.Proofs.Logic.Temporal.TLA.Smt.Integer
 declared constant a value of its sort (`Typed`), the tagged value of the source term is the
 UFLIA value of its encoding in `model`. The domain hypotheses of an obligation establish
 `Typed` (`typed_of_holds`), so `valid_of_unsat` reads an unsatisfiable encoded problem back as
-source validity, for every policy. `reduction` packages this as a `SoundReduction`.
+source validity, for every policy. `reduction` packages this as a `SoundReduction`. Conversely,
+a typed valuation whose model satisfies the encoded problem refutes the source obligation
+(`not_valid_of_model`; `not_valid_of_assignment` for an assignment the kernel evaluates).
 
 `clausifiedReduction` sends an admitted obligation, with integer lemmas proposed over the
 kernel-evaluable direct encoding of its problem, to `Smt.DPLLT.Mixed.Clausified`. Composed with
@@ -60,6 +62,24 @@ theorem typed_of_holds {hs : List Term} (holds : ∀ t ∈ hs, Holds policy v t)
 theorem valid_of_unsat {o : Obligation} {p : Problem} (encoded : encode o = .ok p)
     (refutes : p.assertions.Unsat) (policy : Policy.{u}) : o.Valid policy :=
   Proofs.Logic.Temporal.TLA.Smt.Integer.valid_of_unsat encoded refutes policy
+
+/-- A countervaluation, the converse direction of `valid_of_unsat` for one model: a valuation
+that gives each declared constant a value of its sort and whose model satisfies every encoded
+assertion (the encoded hypotheses and the negated goal) refutes the source obligation. -/
+theorem not_valid_of_model {o : Obligation} {p : Problem} (encoded : encode o = .ok p)
+    (typed : Typed p.context v) (sat : ∀ φ ∈ p.assertions, (model p.context v).Holds φ) :
+    ¬ o.Valid policy :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.not_valid_of_model encoded typed sat
+
+/-- A countervaluation given as an assignment (`assignmentValuation`), where no constant is
+declared at both sorts: if the assignment's model (`assignmentModel`, which the kernel
+evaluates) satisfies every encoded assertion, the source obligation is refuted. -/
+theorem not_valid_of_assignment {o : Obligation} {p : Problem} (encoded : encode o = .ok p)
+    {ints : BindingId → Int} {bools : BindingId → Bool}
+    (sorted : ∀ q ∈ p.context, q.2 = .bool → (q.1, Kind.int) ∉ p.context)
+    (sat : ∀ φ ∈ p.assertions, (assignmentModel p.context ints bools).Holds φ) :
+    ¬ o.Valid policy :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.not_valid_of_assignment encoded sorted sat
 
 /-- Each admitted obligation emits its typed UFLIA problem. -/
 def reduction (policy : Policy.{u}) :

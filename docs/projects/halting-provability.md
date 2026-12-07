@@ -216,13 +216,64 @@ choice.
 `refutationTable_runs` states the same fact as a finite trace property: every blank-start
 run prefix succeeds. That trace predicate is primitive recursive
 (`refutationTable_trace_prim`), and `computation_halts_iff_table` ties the halting-room scan
-to the table. Facts about ZFC provability remain conditional. `standard_haltingSentence_iff`,
-`not_provable_haltingSentence` and `not_provable_nonhaltingSentence` take an
-`Arithmetization` with a standard interpretation, or the Löb rule, as a hypothesis. No
-arithmetization is constructed, so no closed native ZFC sentence is yet known to express
-the table's executions. The halting-room theory, institution and Hets adapters do not cover
-this ZFC scan.
+to the table. The provability facts stated through `Arithmetization` remain conditional.
+`standard_haltingSentence_iff`, `not_provable_haltingSentence` and
+`not_provable_nonhaltingSentence` take an `Arithmetization` with a standard interpretation, or the Löb rule, as a hypothesis. No
+`Arithmetization` is constructed. The halting-room theory, institution and Hets adapters do
+not cover this ZFC scan.
 [Provability facts](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Provability/Thms.lean)
+
+### Native halting sentences for tables
+
+The native halting sentence is a closed sentence of the scoped membership language, built
+in three layers:
+
+- **Bounded traces.** `Trace.reach R F k` unfolds `k` steps of an arbitrary local transition
+  formula `R` and is sound and complete in every membership structure.
+  [Bounded traces](../../Silmaril/Logic/SetTheory/Trace/Thms.lean)
+- **Membership formulas.** Pure membership formulas define `ZFSet.omega` (`isOmegaAt`), the
+  numerals (`isNatAt`), Kuratowski pairs (`isPairAt`) and graph entries (`isEntryAt`)
+  exactly in `ZFSet`. [ω and pairs](../../Silmaril/Logic/SetTheory/Coding/Thms.lean)
+- **Finite trace sentence.** `Trace.Graph.graphTrace I R F` quantifies `k ∈ ω` and a graph
+  indexed by `0, …, k` inside the sentence. `holds_graphTrace` proves that it holds in
+  `ZFSet` exactly when some finite run exists.
+  [Graph traces](../../Silmaril/Logic/SetTheory/Trace/Graph/Thms.lean)
+
+`Native.haltingSentence p` instantiates `graphTrace` for any `TableCode p`.
+
+- **Encoding.** Configurations are nested Kuratowski pairs. Symbols and states are
+  numerals, and each stack is a chain of pairs ending in `∅`.
+- **Step formula.** `stepFormula p` is a finite disjunction with one clause per in-range
+  defined entry. Each clause uses the already reduced written symbol and target state. It
+  either takes apart the stack the head moves onto or finds `∅` there and reads `0`.
+- **Construction.** The formula is a symbolic Lean definition of `p`. No run or rendering of
+  the table is needed.
+- **Exactness.** `eval_stepFormula` relates valid encoded configurations exactly as `p.step`
+  does. Every configuration reached from the blank start is valid (`valid_runFrom`).
+- **Main theorem.** `holds_haltingSentence p` states that the sentence is true in `ZFSet` iff
+  `p.Halts`. [Native halting sentence](../../Silmaril/Computability/BusyBeaver/ZFC/Native/Thms.lean)
+
+For the compiled refutation table, the provability results run in one direction only:
+
+- `halts_of_provable`: a scoped ZFC proof of `haltingSentence p` implies `p.Halts`, by
+  soundness of scoped ZFC in `ZFSet`.
+- `provable_bot_of_provable_haltingSentence_refutationTable`: composing this with the exact
+  search theorem `refutationTable_halts` turns a native proof that `refutationTable` halts
+  into a native refutation `Provable .bot`. The proof is not ex falso from the consistency
+  theorem.
+- `not_provable_haltingSentence_refutationTable`: with `refutationTable_not_halts`, scoped
+  ZFC does not prove the native halting sentence.
+
+Limits of these results:
+
+- **Not Wade.** `refutationTable` is the table compiled from this repository's certificate
+  checker, not a published Wade table, and no equivalence with Wade's machines is claimed.
+- **Non-halting.** Nothing here asserts that scoped ZFC fails to prove
+  `¬ haltingSentence refutationTable`. That would need the Löb rule for a native proof
+  predicate, which is not yet represented.
+- **Standard model only.** The equivalence with halting is a statement about the `ZFSet`
+  model. It is not a ZFC derivation that the formulas represent the table, and it does not
+  instantiate the `Arithmetization` interface above.
 
 The search code has about `7.8 * 10^7` constructor nodes when its tree is expanded. A
 `binConst` that duplicated its halved constant had made the choice constant alone about

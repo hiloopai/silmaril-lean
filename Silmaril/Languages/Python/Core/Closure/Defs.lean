@@ -65,7 +65,21 @@ structure Function where
   /-- Tuple installed at creation. Abstract functions supplied to the call
   interface need not carry an observable tuple. -/
   closureTuple : Option CellId := none
-  deriving DecidableEq, Repr
+  /-- Private identity of the saved module attribute in the checked metadata profile. -/
+  moduleSlot : Option CellId := none
+  deriving DecidableEq
+
+private structure FunctionShape where
+  code : CodeRef
+  captures : Vector CellId code.layout.captures
+  closureTuple : Option CellId
+  deriving Repr
+
+-- Keep the established observations of functions outside the metadata profile.
+@[no_expose] instance : Repr Function where
+  reprPrec fn prec := match fn.moduleSlot with
+    | none => reprPrec (⟨fn.code, fn.captures, fn.closureTuple⟩ : FunctionShape) prec
+    | some slot => reprPrec ((⟨fn.code, fn.captures, fn.closureTuple⟩ : FunctionShape), slot) prec
 
 /-- A freshly allocated descriptor retaining the already constructed
 linked function, including its cells and definition-time code reference. -/
@@ -93,7 +107,7 @@ inductive ClassMethodAccess where
 /-- Import a compiler-produced capture list in its existing order. -/
 def Function.ofCaptureList (code : CodeRef) (captures : List CellId)
     (size : captures.length = code.layout.captures) : Function :=
-  ⟨code, ⟨captures.toArray, by simpa using size⟩, none⟩
+  ⟨code, ⟨captures.toArray, by simpa using size⟩, none, none⟩
 
 inductive HookKind where
   | prepare | allocate | initialize
@@ -1603,7 +1617,7 @@ def Frame.captureCell (frame : Frame layout) : CaptureSlot layout → CellId
 /-- Use the child's index order and retain each selected parent identity. -/
 def Frame.closure (frame : Frame layout) (code : CodeRef)
     (select : Fin code.layout.captures → CaptureSlot layout) : Function :=
-  ⟨code, Vector.ofFn (frame.captureCell ∘ select), none⟩
+  ⟨code, Vector.ofFn (frame.captureCell ∘ select), none, none⟩
 
 def Heap.read (heap : Heap) (identity : CellId) (unbound : RuntimeError) : Except Failure Value :=
   match heap.lookup identity with

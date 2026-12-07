@@ -49,17 +49,17 @@ def supplied_prefixes(raw, spaces):
         env, fault, entries = IDENTITY['observe'](text, spaces[mask], supplied={'classmethod': classmethod})
         assert type(env['a']) is classmethod and not entries, (n, mask, env, fault, entries)
         assert env['a'].__func__.__name__ == 'a'
+        BASE['agree'](row)
+        assert not row['ordinary']['entries'] and not row['ordinary']['resumes'] and not row['receipts'], row
+        captured = int(mask.startswith('stock'))
+        assert len(row['heap']) == captured + 1, row
+        wrapper(row, 'a', captured, 0)
         if n < 4:
-            BASE['agree'](row)
             assert fault is None and row['seeded'] == 'Except.ok ()', row
             assert row['ordinary']['completion'].endswith('.normal'), row
-            assert not row['ordinary']['entries'] and not row['ordinary']['resumes'] and not row['receipts'], row
-            captured = int(mask.startswith('stock'))
-            assert len(row['heap']) == captured + 1, row
-            wrapper(row, 'a', captured, 0)
         else:
             assert type(fault) is NameError and fault.name == 'int', fault
-            assert 'compiler' in row and 'statementProfile' in row['compiler'], row
+            assert all('nameError "int"' in view for view in (row['seeded'], row['ordinary']['completion'])), row
             code = compile(text, PIN, 'exec', dont_inherit=True)
             # No interpretation of bytecode in Lean: the CPython oracle
             # checks the physical lines' attribute/read/call phase ordering.
@@ -76,7 +76,7 @@ def supplied_prefixes(raw, spaces):
             for receiver, owner in ((5, int), (5, None), (None, int))[:n - 3]:
                 bound = descriptor.__get__(receiver, owner)
                 assert bound.__self__ is int and bound.__func__ is descriptor.__func__
-    print('Separate provisioning: 14 normal checked wrapper publications, no body entries; 21 later compiler refusals')
+    print('Constructor only: 14 normal prefixes, then 21 delivered missing-int faults; no linked body entries')
     return rows
 
 

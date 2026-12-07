@@ -70,6 +70,8 @@ In particular, `P ⊆ NP` still requires a fixed TM2 verifier that decodes `Nat.
 
 `Complexity.StackProduct` supplies the common finite product needed for that remaining encoding. `StackProduct n` is a Mathlib `List.Vector (List Nat) n`, so it inherits `Primcodable`. Its lookup and single-stack update functions have computability proofs, with same-stack and other-stack correctness lemmas. This is the model-local route for replacing the dependent Pi of stack lists with a fixed-length common product plus per-stack validity.
 
+`Complexity.NativeProductEval` adds an inductive ordinal-coded statement evaluator over that product. Its halt, load, branch, goto, and push constructors have a total `Computable` evaluator, and stack pushes use the proved computable `stackUpdate`. The evaluator is the common-product transition core. A compiler from arbitrary dependent native `Turing.TM2.Stmt` trees into these constructors, together with validity and agreement on encoded native configurations, remains the next native-simulation obligation.
+
 PSPACE-to-time consequences require a model-specific configuration cardinality theorem and a clock for the exhaustive bounded simulation. EXPTIME and PSPACE comparisons therefore remain open. Alternating pushdown complexity is a planned view-level bridge and does not belong in the automata or grammar modules in this change.
 
 The API deliberately has no arbitrary host-language evaluator or uncharged predicate in its decision definitions. All charged computation enters through the fixed TM2 transition system or the capped transition system.

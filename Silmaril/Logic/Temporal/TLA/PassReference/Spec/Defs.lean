@@ -191,26 +191,27 @@ variable {V : Type u}
 /-- The reference meaning of a predicate node: `Input.denote` where it
 covers the node; otherwise the resolved `\lnot` or binary Boolean operator
 applied to the operands' meanings, or a name's definition through `expand`. -/
-noncomputable def Input.denotePredicate (B : Booleans V) (rigid : BindingId → V) (input : Input)
-    (expand : BindingId → Option (Meaning V)) : Site → Shape → Option (Meaning V)
-  | site, .name => (input.denote B rigid [] site .name).or ((input.target site.path).bind expand)
-  | site, .prefix operand => (input.denote B rigid [] site (.prefix operand)).or
+noncomputable def Input.denotePredicate (ops : DataOperations V) (B : Booleans V) (rigid : BindingId → V)
+    (input : Input) (expand : BindingId → Option (Meaning V)) : Site → Shape → Option (Meaning V)
+  | site, .name => (input.denote ops B rigid [] site .name).or ((input.target site.path).bind expand)
+  | site, .prefix operand => (input.denote ops B rigid [] site (.prefix operand)).or
     (match input.op site.path with
-    | some .not => (input.denotePredicate B rigid expand (site.child (.operand 0)) operand).map
+    | some .not => (input.denotePredicate ops B rigid expand (site.child (.operand 0)) operand).map
         fun meaning current next => Booleans.negate B (meaning current next)
     | _ => none)
-  | site, .infix left right => (input.denote B rigid [] site (.infix left right)).or
+  | site, .infix left right => (input.denote ops B rigid [] site (.infix left right)).or
     (match input.op site.path with
     | some (.logic op) => do
-      let left ← input.denotePredicate B rigid expand (site.child (.operand 0)) left
-      let right ← input.denotePredicate B rigid expand (site.child (.operand 1)) right
+      let left ← input.denotePredicate ops B rigid expand (site.child (.operand 0)) left
+      let right ← input.denotePredicate ops B rigid expand (site.child (.operand 1)) right
       return fun current next => op.eval B (left current next) (right current next)
     | _ => none)
-  | site, shape => input.denote B rigid [] site shape
+  | site, shape => input.denote ops B rigid [] site shape
 
 /-- The reference meaning of a module definition, expanding at most `fuel`
 nested definitions. -/
-noncomputable def SpecInput.denoteDefinition (B : Booleans V) (rigid : BindingId → V) (input : SpecInput) :
+noncomputable def SpecInput.denoteDefinition (ops : DataOperations V) (B : Booleans V) (rigid : BindingId → V)
+    (input : SpecInput) :
     Nat → BindingId → Option (Meaning V)
   | 0, _ => none
   | fuel + 1, id =>
@@ -220,15 +221,16 @@ noncomputable def SpecInput.denoteDefinition (B : Booleans V) (rigid : BindingId
       match Shape.ofSurface body.body with
       | none => none
       | some shape =>
-        body.denotePredicate B rigid (input.denoteDefinition B rigid fuel) (body.home.child .body) shape
+        body.denotePredicate ops B rigid (input.denoteDefinition ops B rigid fuel) (body.home.child .body) shape
 
 /-- The reference meaning of each subscript component. -/
-noncomputable def Input.denoteObservation (B : Booleans V) (rigid : BindingId → V) (input : Input) :
+noncomputable def Input.denoteObservation (ops : DataOperations V) (B : Booleans V) (rigid : BindingId → V)
+    (input : Input) :
     List (Site × Shape) → Option (List (Meaning V))
   | [] => some []
   | (site, shape) :: rest => do
-    let meaning ← input.denote B rigid [] site shape
-    let meanings ← input.denoteObservation B rigid rest
+    let meaning ← input.denote ops B rigid [] site shape
+    let meanings ← input.denoteObservation ops B rigid rest
     return meaning :: meanings
 
 /-- `Init /\ [][Next]_sub` as a Core formula over flexible assignments: `init`
@@ -241,22 +243,23 @@ def safety (B : Booleans V) (init next : Meaning V) (observation : List (Meaning
     (.alwaysBracket (fun s t => B.holds (next s t)) fun s => observation.map fun meaning => meaning s s)
 
 /-- The reference meanings of `Init`, `Next` and the subscript. -/
-noncomputable def SpecInput.denoteParts (B : Booleans V) (rigid : BindingId → V) (input : SpecInput) :
+noncomputable def SpecInput.denoteParts (ops : DataOperations V) (B : Booleans V) (rigid : BindingId → V)
+    (input : SpecInput) :
     Option (Meaning V × Meaning V × List (Meaning V)) := do
-  let init ← input.denoteDefinition B rigid input.fuel input.init
-  let next ← input.denoteDefinition B rigid input.fuel input.next
-  let observation ← input.spec.denoteObservation B rigid input.subscript
+  let init ← input.denoteDefinition ops B rigid input.fuel input.init
+  let next ← input.denoteDefinition ops B rigid input.fuel input.next
+  let observation ← input.spec.denoteObservation ops B rigid input.subscript
   return (init, next, observation)
 
 /-- The reference safety formula of a resolved input. -/
-noncomputable def SpecInput.denote (B : Booleans V) (rigid : BindingId → V) (input : SpecInput) :
-    Option (Formula (BindingId → V)) :=
-  (input.denoteParts B rigid).map fun (init, next, observation) => safety B init next observation
+noncomputable def SpecInput.denote (ops : DataOperations V) (B : Booleans V) (rigid : BindingId → V)
+    (input : SpecInput) : Option (Formula (BindingId → V)) :=
+  (input.denoteParts ops B rigid).map fun (init, next, observation) => safety B init next observation
 
 /-- The reference safety formula of the definition `id` in a resolved registry. -/
-noncomputable def denoteSpec (B : Booleans V) (rigid : BindingId → V) (registry : CheckedRegistry)
-    (id : BindingId) : Option (Formula (BindingId → V)) :=
-  (SpecInput.ofRegistry registry id).bind (SpecInput.denote B rigid)
+noncomputable def denoteSpec (ops : DataOperations V) (B : Booleans V) (rigid : BindingId → V)
+    (registry : CheckedRegistry) (id : BindingId) : Option (Formula (BindingId → V)) :=
+  (SpecInput.ofRegistry registry id).bind (SpecInput.denote ops B rigid)
 
 /-- A compiled predicate takes the value of a meaning at every pair of
 flexible assignments and every witness assignment. -/

@@ -148,7 +148,25 @@ for `SUFFICES F`, the rest of the block's proof of `F`. Under an explicit leaf p
 (`Steps.Proof.valid_of_scopedEvidence`). An unnamed `SUFFICES ASSUME H PROVE F` with one decided assumption
 is read as a further cut (`Steps.Statement.valid_of_sufficesSequent`): its justification uses
 the conditional `H => F`, built in Lean, and the rest of the block proves `F` with `H` as a
-fact, under `LeafScope.LeafPolicy.sequent`.
+fact, under `LeafScope.LeafPolicy.sequent`. A named `CASE P` step is a cut too
+(`Steps.Statement.valid_of_caseOf`): its proof proves the goal `G` from `P`, and later leaves
+use the branch `P => G`, built in Lean, so the leaf that cites the branches establishes
+exhaustiveness. `Steps.Statement.valid_of_cases` states disjunction elimination with a
+separate closing obligation. An unnamed `HAVE F` on the goal `H => G` is a cut as well
+(`Steps.Statement.valid_of_have`): its implicit proof proves `F` from `H`, the rest of the
+block proves `G` with `F` as a fact, under `LeafScope.LeafPolicy.had`, and `H => G` is derived
+in Lean from both. A named `<n>l. HAVE F` is read by the reference's exact obligation instead
+(`Steps.Statement.valid_of_namedHave`): its implicit proof proves `H => G` from the sequent
+`F => G` alone, the rest of the block proves `G` with `F` behind `<n>l`, and the cut is the
+`SUFFICES ASSUME F PROVE G` cut on the same obligations. An unnamed `HAVE F` can opt into the
+same exact obligation (`Steps.Statement.valid_of_exactHave`, `Profile.toProofWith … (exactHave
+:= true)`), with the sequent named only by the generated citation and `F` usable under plain
+`BY`; both are instances of `Steps.Statement.valid_of_haveCut`. Under the opt-in
+`LeafScope.LeafPolicy.namedHad`, plain `BY` is also read in a named `HAVE` continuation, where
+`F` (`Origin.namedHad`) is used only when `<n>l` is cited or actively `USE`d
+(`Steps.Statement.valid_of_namedHad`, `LeafScope.mem_usableFacts_using`).
+`Integer.not_valid_of_assignment` refutes an admitted obligation from a kernel-evaluated
+assignment.
 [Typed encoding](../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Thms.lean)
 · [Parsed example](../../Silmaril/ProofFormats/TLA/Integer/Examples.lean)
 · [TLA+ details](tla-alethe.md#typed-integer-obligations)

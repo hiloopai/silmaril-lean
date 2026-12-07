@@ -336,12 +336,14 @@ example : earlier.leaves.map (fun leaf => leaf.usable.filter (·.origin matches 
 example : (by_elab (leafRefusal Integer.Leaf.Examples.source (withSuffices [])) : String) =
     "structuredProof 4" := rfl
 
-/-- The other `SUFFICES` forms and other steps are still refused. -/
+/-- The other `SUFFICES` forms and other steps are still refused. (A named `CASE` is admitted
+by `Integer.Case.Examples`.) -/
 example : (by_elab (refusedEdits Integer.Leaf.Examples.source
     (withSuffices [("SUFFICES x + 1 <= y \\/ flag", "SUFFICES ASSUME NEW z \\in Int PROVE x + 1 <= y")]))
     : String) = "unsupportedStep 4" := rfl
 example : (by_elab (refusedEdits Integer.Leaf.Examples.source
-    (withProof "<1>1. CASE flag\n  BY ONLY Gap!Lower\n<1> QED BY ONLY <1>1" [])) : String) =
+    (withProof "<1> PICK z \\in Int : z = x\n  BY ONLY Gap!Lower\n<1> QED BY ONLY Gap!Lower" []))
+    : String) =
     "unsupportedStep 4" := rfl
 
 end Silmaril.ProofFormats.TLA.Integer.Suffices.Examples

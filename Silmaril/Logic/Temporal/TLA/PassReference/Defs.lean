@@ -16,13 +16,14 @@ produced it, and a reference meaning for that input.
   where the lowering selects the definition.
 * `Input.lower` restates the lowering, construct by construct, on an admitted
   fragment (`Shape`, read from the parsed tree by `Shape.ofSurface`): names resolved to `TRUE`, `FALSE`, a variable, a constant or a
-  nullary LET binder in the environment; prime; `\lnot`; `=` and `/=`; `\land`,
+  nullary LET binder in the environment; natural-number literals; prime;
+  `\lnot`; `=`, `/=` and the pinned Apalache `:=` (read as `=`); `\land`,
   `\lor`, `=>` and `\equiv`; and nullary `LET` with one definition. Each
   operator is read from the resolver's reference at its site, not from its
   spelling. Anything else is `none`.
 * `Input.denote` is the reference meaning of the same syntax: a value for each
   pair of current and next flexible assignments. Variables read the current
-  assignment, prime moves to the next one, and the operators use the data
+  assignment, prime moves to the next one, a literal is `ops.numeral`, and the operators use the data
   semantics' own Boolean primitives (`Booleans.ofProp`, `Logic.eval` and the
   negation policy). LET binders take their meaning from an explicit
   environment.
@@ -96,7 +97,19 @@ def Input.leaf (input : Input) : BindingId → Option Leaf
     | .constant => some (.constant id)
     | _ => none
 
-/-- The built-in operators of the fragment, by declaration identity. -/
+/-- The pinned Apalache revision whose `:=` the fragment admits. -/
+def apalacheRevision : String := "7954daf7563a69cce9d0b89c8542e40bf46f7c6e"
+
+/-- The reserved module identity for the pinned Apalache standard module. Link
+it only to source attested against `src/tla/Apalache.tla` at
+`apalacheRevision`. -/
+def apalacheId : ModuleId := "apalache/" ++ apalacheRevision ++ "/Apalache"
+
+/-- `__x := __e == __x = __e`, the first unit of the pinned `Apalache` module. -/
+def apalacheAssign : Site := ⟨apalacheId, [.unit 0]⟩
+
+/-- The operators of the fragment, by declaration identity: built-ins, and the
+pinned Apalache `:=`, which the fragment reads as `=`. -/
 inductive Op where
   | prime
   | not
@@ -113,6 +126,7 @@ def Op.ofId : BindingId → Option Op
   | .builtin (.symbol .infix "\\lor") => some (.logic .or)
   | .builtin (.symbol .infix "=>") => some (.logic .implies)
   | .builtin (.symbol .infix "\\equiv") => some (.logic .equiv)
+  | .declared site => if site = apalacheAssign then some (.eq false) else none
   | _ => none
 
 /-- The fragment operator applied at `path`. -/
@@ -126,6 +140,8 @@ a name means, are read from the resolver's reference at the node's site. -/
 inductive Shape where
   /-- A reference `name` with no arguments or selectors. -/
   | name
+  /-- A natural-number literal. -/
+  | numeral (value : Nat)
   | postfix (operand : Shape)
   | prefix (operand : Shape)
   | infix (left right : Shape)
@@ -136,6 +152,7 @@ inductive Shape where
 /-- Read the admitted shape of a parsed expression. Anything else is `none`. -/
 def Shape.ofSurface : Surface.Expr → Option Shape
   | .ref (.operator _) [] [] => some .name
+  | .literal (.natural value) => some (.numeral value)
   | .postfix _ operand => (ofSurface operand).map .postfix
   | .prefix _ operand => (ofSurface operand).map .prefix
   | .infix _ left right => do return .infix (← ofSurface left) (← ofSurface right)
@@ -164,6 +181,7 @@ def Input.lower {signature : ExternalSignature} (input : Input) :
       match env.lookup id with
       | some term => some term
       | none => (input.leaf id).bind (Leaf.lower signature)
+  | _, _, .numeral value => some (.numeral value)
   | env, site, .postfix operand =>
     match input.op site.path with
     | some .prime => (input.lower env (site.child (.operand 0)) operand).map (.prime site)
@@ -204,8 +222,10 @@ def Leaf.denote {V : Type u} (B : Booleans V) (rigid : BindingId → V) : Leaf �
   | .variable id => fun current _ => current id
   | .constant id => fun _ _ => rigid id
 
-/-- The reference meaning of `expr` at `site`, with LET binders read from `env`. -/
-noncomputable def Input.denote {V : Type u} (B : Booleans V) (rigid : BindingId → V) (input : Input) :
+/-- The reference meaning of `expr` at `site`, with LET binders read from `env`.
+A numeral takes the data semantics' value `ops.numeral`. -/
+noncomputable def Input.denote {V : Type u} (ops : DataOperations V) (B : Booleans V) (rigid : BindingId → V)
+    (input : Input) :
     List (BindingId × Meaning V) → Site → Shape → Option (Meaning V)
   | env, site, .name =>
     match input.target site.path with
@@ -214,19 +234,20 @@ noncomputable def Input.denote {V : Type u} (B : Booleans V) (rigid : BindingId 
       match env.lookup id with
       | some meaning => some meaning
       | none => (input.leaf id).map (Leaf.denote B rigid)
+  | _, _, .numeral value => some fun _ _ => ops.numeral value
   | env, site, .postfix operand =>
     match input.op site.path with
-    | some .prime => (input.denote B rigid env (site.child (.operand 0)) operand).map
+    | some .prime => (input.denote ops B rigid env (site.child (.operand 0)) operand).map
         fun meaning _ next => meaning next next
     | _ => none
   | env, site, .prefix operand =>
     match input.op site.path with
-    | some .not => (input.denote B rigid env (site.child (.operand 0)) operand).map
+    | some .not => (input.denote ops B rigid env (site.child (.operand 0)) operand).map
         fun meaning current next => Booleans.negate B (meaning current next)
     | _ => none
   | env, site, .infix left right => do
-    let left ← input.denote B rigid env (site.child (.operand 0)) left
-    let right ← input.denote B rigid env (site.child (.operand 1)) right
+    let left ← input.denote ops B rigid env (site.child (.operand 0)) left
+    let right ← input.denote ops B rigid env (site.child (.operand 1)) right
     match input.op site.path with
     | some (.eq negated) => some (fun current next =>
         B.ofProp (if negated then ¬left current next = right current next
@@ -235,8 +256,8 @@ noncomputable def Input.denote {V : Type u} (B : Booleans V) (rigid : BindingId 
     | _ => none
   | env, site, .letIn definition body => do
     let home := site.child (.letDecl 0)
-    let meaning ← input.denote B rigid env (home.child .body) definition
-    input.denote B rigid ((.declared home, meaning) :: env) (site.child .body) body
+    let meaning ← input.denote ops B rigid env (home.child .body) definition
+    input.denote ops B rigid ((.declared home, meaning) :: env) (site.child .body) body
 
 /-- A lowered term takes the value of a meaning at every rigid-fixed pair of
 current and next assignments and every witness assignment. -/
@@ -256,14 +277,14 @@ inductive Agrees {V : Type u} {signature : ExternalSignature} (ops : DataOperati
       Agrees ops B external rigid ((id, term) :: lowered) ((id, meaning) :: meant)
 
 /-- The reference meaning of the selected definition's body. -/
-noncomputable def Input.denoteBody {V : Type u} (B : Booleans V) (rigid : BindingId → V)
-    (input : Input) : Option (Meaning V) :=
-  (Shape.ofSurface input.body).bind (input.denote B rigid [] (input.home.child .body))
+noncomputable def Input.denoteBody {V : Type u} (ops : DataOperations V) (B : Booleans V)
+    (rigid : BindingId → V) (input : Input) : Option (Meaning V) :=
+  (Shape.ofSurface input.body).bind (input.denote ops B rigid [] (input.home.child .body))
 
 /-- The reference meaning of the definition `id` in a resolved registry. -/
-noncomputable def denoteDefinition {V : Type u} (B : Booleans V) (rigid : BindingId → V)
-    (registry : CheckedRegistry) (id : BindingId) : Option (Meaning V) :=
-  (Input.ofRegistry registry id).bind (Input.denoteBody B rigid)
+noncomputable def denoteDefinition {V : Type u} (ops : DataOperations V) (B : Booleans V)
+    (rigid : BindingId → V) (registry : CheckedRegistry) (id : BindingId) : Option (Meaning V) :=
+  (Input.ofRegistry registry id).bind (Input.denoteBody ops B rigid)
 
 /-! ## The certificate -/
 
@@ -272,6 +293,7 @@ def Term.sameCore {signature : ExternalSignature} : Term signature → Term sign
   | .rigid a, other => match other with | .rigid b => a == b | _ => false
   | .flexible a, other => match other with | .flexible b => a == b | _ => false
   | .boolean a, other => match other with | .boolean b => a == b | _ => false
+  | .numeral a, other => match other with | .numeral b => a == b | _ => false
   | .prime s a, other => match other with
     | .prime t b => s == t && Term.sameCore a b
     | _ => false

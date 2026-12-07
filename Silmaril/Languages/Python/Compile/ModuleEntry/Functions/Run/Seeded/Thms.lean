@@ -25,6 +25,13 @@ open Core.Closure (Function Heap)
 open Core.Module (ListHeap ListObject)
 open Core.Closure.Executor (Fault labelledIn)
 
+/-- A stopped getter retains the reached heap and only argument receipts. -/
+theorem classMethodChain_bindingFailure (space : Namespace) (context : CallContext)
+    (read : Attribute) (arguments : List Argument) (failure : ModuleFailure) (calls : List CallEvent) (heap : Heap)
+    (stopped : observeClassMethodBinding space context read arguments = (.error failure, calls, heap)) :
+    observeClassMethodChain space context read arguments = (⟨.error failure, calls, none⟩, heap) := by
+  simp [observeClassMethodChain, stopped]
+
 theorem immediateLambdaReceipt_terminal (classify : Core.Closure.RuntimeError → Failure)
     (terminal : Core.Closure.Result) : immediateLambdaReceipt classify [.complete terminal] = [] := rfl
 
@@ -1191,9 +1198,11 @@ theorem observeModuleNestedCallIn_missing {space : Namespace} {context : CallCon
     (outside : context.frameBuiltins.filter (fun _ => capturedNestedRoute? space context destination name arguments) = none)
     (notCollector : observeIntegerCollectorEquality? space context destination name arguments = none)
     (notArithmetic : arguments.any Argument.isNullaryInteger = false)
+    (notField : observeCapturedFieldEquality? space context destination name arguments = none)
     (missing : space.lookupGlobal name = none) : observeModuleNestedCallIn space context destination name arguments =
       (⟨.error (.raised (.runtime (.nameError name))), [], none⟩, context.heap) := by
-  simp [observeModuleNestedCallIn, notCollector, notArithmetic, nonTuple, generator, stock, ambient, outside, missing]
+  simp [observeModuleNestedCallIn, notCollector, notArithmetic, nonTuple, generator, stock, ambient, outside,
+    notField, missing]
 
 theorem observeModuleNestedCallIn_other {space : Namespace} {context : CallContext}
     {outer inner : String} {callee : Value} {arguments : List Core.Module.Functions.Operand} {expected : Int}
@@ -1227,7 +1236,7 @@ theorem observeModuleNestedCallIn_other {space : Namespace} {context : CallConte
   rw [noTuple]
   have notLinkedSite : linkedTextEquality? outer [.call inner arguments, .scalar (.literal (.int expected))] = false := by
     by_cases name : outer = "___assertEqual" <;> simp [name, linkedTextEquality?, notLinked]
-  simp [observeNestedCallIn, found, outside, notLinkedSite]
+  simp [observeCapturedFieldEquality?, observeNestedCallIn, found, outside, notLinkedSite]
 
 theorem observeModuleNestedCallIn_savedHelper {space : Namespace} {context : CallContext}
     {outer inner : String} {arguments : List Core.Module.Functions.Operand} {expected : Int}
@@ -1247,7 +1256,8 @@ theorem observeModuleNestedCallIn_savedHelper {space : Namespace} {context : Cal
       | cons second tail => simp [savedHelperInputs] at within
   have notLinkedSite : linkedTextEquality? outer [.call inner arguments, .scalar (.literal (.int expected))] = false := by
     by_cases name : outer = "___assertEqual" <;> simp [name, linkedTextEquality?, notLinked]
-  simp [observeModuleNestedCallIn, Argument.isNullaryInteger, notCollector, found, ambient, within, notLinkedSite]
+  simp [observeModuleNestedCallIn, observeCapturedFieldEquality?, Argument.isNullaryInteger,
+    notCollector, found, ambient, within, notLinkedSite]
 
 /-- The module commits the writes from the actual settled or faulted inner
 heap through its existing observation boundary. -/

@@ -48,7 +48,8 @@ theorem Invocation.run_path (invocation : Invocation) (table : Executor.CodeTabl
 
 theorem Invocation.finish_iff {invocation : Invocation} {observation : Observation} :
     invocation.finish? = some observation ↔
-      Settles invocation.globals invocation.lists invocation.classBuilder invocation.destination invocation.state observation :=
+      Settles invocation.globals invocation.lists invocation.classBuilder invocation.moduleGlobals
+        invocation.destination invocation.state observation :=
   Proofs.Languages.Python.Core.Module.Functions.finish_iff
 
 theorem Invocation.finish_lists {invocation : Invocation} {observation : Observation}

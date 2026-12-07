@@ -14,8 +14,22 @@ the block, which prove `F`, must be valid too (`Statement.valid_of_suffices`). A
 `SUFFICES ASSUME H PROVE F` step's proof uses the conditional `H => F`, and the leaves of the
 rest of the block prove `F` with `H` as a fact (`Statement.valid_of_sufficesSequent`): the cut
 proves the conditional in every valuation of the context from the continuation's judgment,
-because `H` is a Boolean there (`Steps.decides`).
-`Proof.valid_of_evidence` reads the same rule with a `Leaf.Certificate`, accepted
+because `H` is a Boolean there (`Steps.decides`). A named `CASE P` step's proof proves the
+goal `G` with `P` as a fact, and the later leaves use the branch `P => G`
+(`Statement.valid_of_caseOf`): the cut proves the branch in every valuation of the context
+from the step's proof. Exhaustiveness is never assumed: a leaf that proves `G` from the
+branches proves it. An unnamed `HAVE F` on the goal `H => G` has an implicit proof of `F` from
+`H`, and the rest of the block proves `G` with `F` as a fact (`Statement.valid_of_have`): the
+cut proves `H => G` from both, because `H` is a Boolean there. A named `HAVE F` has the
+reference's exact obligations: its implicit proof proves `H => G` with the sequent `F => G` as
+a fact, and the rest of the block proves `G` with `F` as a fact. Up to the facts' origins these
+are the two parts of the `SUFFICES ASSUME F PROVE G` cut (`sequencing_obligation`,
+`naming_obligation`), whose rule proves the step (`Statement.valid_of_namedHave`). An unnamed
+`HAVE F` read exactly has the same two parts with the generated `.antecedent` origin for the
+sequent and the `.had` origin for `F` (`Statement.valid_of_exactHave`); both are instances of
+the origin-parametrised cut (`haveSequent_obligation`, `haveContinuation_obligation`,
+`Statement.valid_of_haveCut`), as is a named `HAVE F` whose `F` a plain-`BY` policy tags
+`.namedHad` (`namedHaving_obligation`, `Statement.valid_of_namedHad`). `Proof.valid_of_evidence` reads the same rule with a `Leaf.Certificate`, accepted
 integer lemmas and an accepted LRAT refutation for each leaf.
 
 `Tree.valid_of_scoped` is the same rule over `Tree.scoped`, whose leaves keep their own
@@ -50,6 +64,131 @@ theorem Statement.valid_of_sufficesSequent {s : Statement} {premise conclusion :
     (continuation : (opening s premise conclusion).obligation.Valid policy) :
     s.obligation.Valid policy :=
   Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.valid_of_sufficesSequent justification continuation
+
+/-- The named `CASE P` cut: `G` under the context and `P`, and `G` under the context and the
+branch `P => G` (where `P` is decided; `branching`), give `G` under the context. The branch is
+discharged here from the step's proof, not taken from source, and no branch says the cases
+are exhaustive. -/
+theorem Statement.valid_of_caseOf {s : Statement} {level : Nat} {label : String}
+    {condition : Term}
+    (proof : (supposing s level label condition).obligation.Valid policy)
+    (rest : (branching s level label condition).obligation.Valid policy) :
+    s.obligation.Valid policy :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.valid_of_caseOf proof rest
+
+/-- The unnamed `HAVE F` cut on the goal `H => G`: `F` under the context and `H`
+(`justifying`), and `G` under the context and `F` (`having`), give `H => G` under the context.
+The implication is derived here, where `H` is decided (`implication`), not taken from source,
+and `F` is a fact of the continuation only. -/
+theorem Statement.valid_of_have {s : Statement} {fact : Term}
+    (justification : (justifying s fact).obligation.Valid policy)
+    (continuation : (having s fact).obligation.Valid policy) :
+    s.obligation.Valid policy :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.valid_of_have justification continuation
+
+/-- The implicit proof of `HAVE F` on the goal `H => G`, read exactly, has the obligation of the
+proof of `SUFFICES ASSUME F PROVE G`, whatever the origin of the sequent. -/
+theorem haveSequent_obligation {s : Statement} {origin : LeafScope.Origin}
+    {fact conclusion : Term} (h : consequent s = some conclusion) :
+    (haveSequent origin s fact).obligation = (assumingSequent s fact conclusion).obligation :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.haveSequent_obligation h
+
+/-- The rest of the block after `HAVE F` on the goal `H => G`, read exactly, has the
+obligation of the rest of the block after `SUFFICES ASSUME F PROVE G`, whatever the origin of
+`F`. -/
+theorem haveContinuation_obligation {s : Statement} {origin : LeafScope.Origin}
+    {fact conclusion : Term} (h : consequent s = some conclusion) :
+    (haveContinuation origin s fact).obligation = (opening s fact conclusion).obligation :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.haveContinuation_obligation h
+
+/-- The exact `HAVE F` cut on the goal `H => G`, for any origins: `H => G` under the context and
+the sequent `F => G` (where `F` is decided; `haveSequent`), and `G` under the context and `F`
+(`haveContinuation`), give `H => G` under the context. This is
+`Statement.valid_of_sufficesSequent` for `SUFFICES ASSUME F PROVE G`; `H` need not be
+decided. -/
+theorem Statement.valid_of_haveCut {s : Statement} {sequent continued : LeafScope.Origin}
+    {fact : Term}
+    (justification : (haveSequent sequent s fact).obligation.Valid policy)
+    (continuation : (haveContinuation continued s fact).obligation.Valid policy) :
+    s.obligation.Valid policy :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.valid_of_haveCut justification continuation
+
+/-- The implicit proof of a named `HAVE F` on the goal `H => G` has the obligation of the proof
+of `SUFFICES ASSUME F PROVE G`; only the sequent's origin differs. -/
+theorem sequencing_obligation {s : Statement} {level : Nat} {label : String}
+    {fact conclusion : Term} (h : consequent s = some conclusion) :
+    (sequencing s level label fact).obligation =
+      (assumingSequent s fact conclusion).obligation :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.sequencing_obligation h
+
+/-- The rest of the block after a named `HAVE F` on the goal `H => G` has the obligation of the
+rest of the block after `SUFFICES ASSUME F PROVE G`; only the origin of `F` differs. -/
+theorem naming_obligation {s : Statement} {level : Nat} {label : String}
+    {fact conclusion : Term} (h : consequent s = some conclusion) :
+    (naming s level label fact).obligation = (opening s fact conclusion).obligation :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.naming_obligation h
+
+/-- The named `HAVE F` cut on the goal `H => G`: `H => G` under the context and the sequent
+`F => G` (where `F` is decided; `sequencing`), and `G` under the context and `F` (`naming`),
+give `H => G` under the context. This is `Statement.valid_of_sufficesSequent` for
+`SUFFICES ASSUME F PROVE G`: the sequent is discharged from the continuation's judgment, not
+taken from source, and `H` need not be decided. -/
+theorem Statement.valid_of_namedHave {s : Statement} {level : Nat} {label : String}
+    {fact : Term}
+    (justification : (sequencing s level label fact).obligation.Valid policy)
+    (continuation : (naming s level label fact).obligation.Valid policy) :
+    s.obligation.Valid policy :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.valid_of_namedHave justification continuation
+
+/-- The rest of the block after a named `HAVE F` whose `F` is tagged `.namedHad` for a
+plain-`BY` policy has the same obligation as with `.step`: the tag changes which policy reads
+the leaves, not what they must prove. -/
+theorem namedHaving_obligation {s : Statement} {level : Nat} {label : String} {fact : Term} :
+    (namedHaving s level label fact).obligation = (naming s level label fact).obligation :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.namedHaving_obligation
+
+/-- The named `HAVE F` cut with `F` tagged `.namedHad` (`namedHaving`): the same rule as
+`Statement.valid_of_namedHave`, an instance of `Statement.valid_of_haveCut`. -/
+theorem Statement.valid_of_namedHad {s : Statement} {level : Nat} {label : String}
+    {fact : Term}
+    (justification : (sequencing s level label fact).obligation.Valid policy)
+    (continuation : (namedHaving s level label fact).obligation.Valid policy) :
+    s.obligation.Valid policy :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.valid_of_namedHad justification continuation
+
+/-- The exact unnamed `HAVE F` cut on the goal `H => G`: `H => G` under the context and the
+sequent `F => G`, named only by the generated citation (where `F` is decided;
+`exactJustifying`), and `G` under the context and `F` as an `.had` fact (`exactHaving`), give
+`H => G` under the context. `H` is a fact of neither part and need not be decided. -/
+theorem Statement.valid_of_exactHave {s : Statement} {fact : Term}
+    (justification : (exactJustifying s fact).obligation.Valid policy)
+    (continuation : (exactHaving s fact).obligation.Valid policy) :
+    s.obligation.Valid policy :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.valid_of_exactHave justification continuation
+
+/-- Where the step is read, the current goal is `H => G` and `H` is decided. -/
+theorem implication_some {s : Statement} {premise conclusion : Term}
+    (h : implication s = some (premise, conclusion)) :
+    s.goal = conditional premise conclusion ∧ decides s premise = true :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.implication_some h
+
+/-- Disjunction elimination over two `CASE` conditions, with separate branch and closing
+obligations: `G` under the context and `P`, `G` under the context and `Q`, and `P \/ Q` under
+the context (the closing obligation, which is where the cases are shown to be exhaustive)
+give `G`. Both conditions must be decided over the context (`decides`): in the tagged
+semantics `P \/ Q` says nothing about `P` and `Q` when they are not Booleans. The parsed
+client reads `CASE` through `valid_of_caseOf` instead, where the closing leaf proves `G` from
+the branches; this rule states the same decomposition with an explicit exhaustiveness
+obligation. -/
+theorem Statement.valid_of_cases {s : Statement} {first second : Term}
+    {firstLevel secondLevel : Nat} {firstLabel secondLabel : String}
+    (decidedFirst : decides s first = true) (decidedSecond : decides s second = true)
+    (firstCase : (supposing s firstLevel firstLabel first).obligation.Valid policy)
+    (secondCase : (supposing s secondLevel secondLabel second).obligation.Valid policy)
+    (exhaustive : (asserting s (.logic .or first second)).obligation.Valid policy) :
+    s.obligation.Valid policy :=
+  Proofs.Logic.Temporal.TLA.Smt.Integer.Steps.valid_of_cases decidedFirst decidedSecond
+    firstCase secondCase exhaustive
 
 /-- Valid leaves prove the statement. -/
 theorem Tree.valid_of_leaves {tree : Tree} {s : Statement}

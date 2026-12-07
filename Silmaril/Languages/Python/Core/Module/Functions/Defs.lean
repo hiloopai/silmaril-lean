@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Python.Core.Closure.Executor.Defs
+public import Silmaril.Languages.Python.Core.Closure.FunctionModule.Defs
 public import Silmaril.Languages.Python.Core.Module.ListObject.Defs
 
 /-! # Module publication and fixed positional calls -/
@@ -13,6 +14,13 @@ open Core.Closure
 open Core.Closure.Executor (CodeTable Event GlobalLookup)
 
 abbrev GlobalName := String
+abbrev ModuleLookup := GlobalName → Except Failure (Option Closure.Value)
+
+def lookupReachedModule (heap : Heap) (base : ModuleLookup) (name : GlobalName) :
+    Except Failure (Option Closure.Value) :=
+  match heap.lookupGlobal (fun _ => none) name with
+  | some value => .ok (some value)
+  | none => base name
 
 /-- A single initialized namespace for scalar values and functions. The
 surrounding module owns its initial lookup and the order of top-level actions. -/
@@ -22,15 +30,27 @@ structure Session where
   heap : Heap
   lists : ListHeap
   classBuilder : Class.Builder := .missing
+  /-- If name lookup has a builtin fallback, retain the globals-only layer. -/
+  moduleGlobals : Option ModuleLookup := none
 
 def Session.mk (globals : GlobalLookup) (heap : Heap) : Session :=
-  ⟨globals, heap, .empty, .missing⟩
+  ⟨globals, heap, .empty, .missing, none⟩
 
 def Session.bindGlobal (session : Session) (name : GlobalName) (value : Closure.Value) : Session :=
-  { session with globals := fun query => if query = name then some value else session.globals query }
+  let bind (lookup : GlobalLookup) : GlobalLookup := fun query => if query = name then some value else lookup query
+  { session with
+    globals := bind session.globals
+    moduleGlobals := session.moduleGlobals.map fun lookup query =>
+      if query = name then .ok (some value) else lookup query }
 
 def Session.unbindGlobal (session : Session) (name : GlobalName) : Session :=
-  { session with globals := fun query => if query = name then none else session.globals query }
+  let unbind (lookup : GlobalLookup) : GlobalLookup := fun query => if query = name then none else lookup query
+  { session with
+    globals := unbind session.globals
+    moduleGlobals := session.moduleGlobals.map fun lookup query => if query = name then .ok none else lookup query }
+
+def Session.readModuleName (session : Session) : Except Failure (Option Closure.Value) :=
+  lookupReachedModule session.heap (session.moduleGlobals.getD (fun name => .ok (session.globals name))) "__name__"
 
 /-- A module-level function uses global names for module bindings. Only
 function-nested definitions create closure cells in this profile. -/
@@ -45,7 +65,7 @@ def TopFunction.value (function : TopFunction) : Closure.Value :=
   .function function.closure
 
 /-- Resolve the layout before publishing the binding. Body execution starts
-only with an invocation. Publication preserves the heap. -/
+only with an invocation. This path projects away unobserved metadata. -/
 def Session.publish (session : Session) (table : CodeTable) (name : GlobalName)
     (function : TopFunction) : Except Dispatch.Failure Session :=
   (Dispatch.resolve table function.ref).map fun _ => session.bindGlobal name function.value
@@ -92,9 +112,13 @@ structure Invocation where
   state : Executor.State
   lists : ListHeap
   classBuilder : Class.Builder := .missing
+  moduleGlobals : Option ModuleLookup := none
 
 def Invocation.mk (globals : GlobalLookup) (destination : Destination) (state : Executor.State) : Invocation :=
-  ⟨globals, destination, state, .empty, .missing⟩
+  ⟨globals, destination, state, .empty, .missing, none⟩
+
+def Session.invocation (session : Session) (destination : Destination) (state : Executor.State) : Invocation :=
+  ⟨session.globals, destination, state, session.lists, session.classBuilder, session.moduleGlobals⟩
 
 /-- Use the executor's existing call, return, and error paths. The internal
 caller holds only a result slot, so it does not allocate any cells. -/
@@ -104,7 +128,8 @@ def Session.prepareCall (session : Session) (destination : Destination) (callee 
   let result : Slot layout := .local ⟨0, by decide⟩
   let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
   ⟨session.globals, destination, .running session.heap frame
-    (.call result callee.lower (arguments.map Operand.lower) (.ret (.read result))) [], session.lists, session.classBuilder⟩
+    (.call result callee.lower (arguments.map Operand.lower) (.ret (.read result))) [], session.lists,
+    session.classBuilder, session.moduleGlobals⟩
 
 def Invocation.runPrefix (invocation : Invocation) (table : CodeTable) (fuel : Nat) : List Event × Invocation :=
   let (log, state) := Executor.runPrefixWith table invocation.globals invocation.classBuilder fuel invocation.state
@@ -122,8 +147,12 @@ structure Observation where
 
 /-- Read back writes from the reached invocation before publishing a
 successful result or delivering a failure to the module. -/
-def reachedSession (globals : GlobalLookup) (heap : Heap) (lists : ListHeap) (builder : Class.Builder) : Session :=
-  ⟨heap.lookupGlobal globals, heap.clearGlobalWrites, lists, builder⟩
+def reachedSession (globals : GlobalLookup) (heap : Heap) (lists : ListHeap) (builder : Class.Builder)
+    (moduleGlobals : Option ModuleLookup := none) : Session :=
+  ⟨heap.lookupGlobal globals, heap.clearGlobalWrites, lists, builder, moduleGlobals.map (lookupReachedModule heap)⟩
+
+def Session.reached (session : Session) (heap : Heap) : Session :=
+  reachedSession session.globals heap session.lists session.classBuilder session.moduleGlobals
 
 def truth (value : Closure.Value) (heap : Heap) : Bool := value.truth heap
 
@@ -132,31 +161,39 @@ destination is published only after terminal success. -/
 def Invocation.finish? (invocation : Invocation) : Option Observation :=
   match invocation.state with
   | .finished heap (.ok value) =>
-    let session : Session := reachedSession invocation.globals heap invocation.lists invocation.classBuilder
+    let session : Session := reachedSession invocation.globals heap invocation.lists invocation.classBuilder invocation.moduleGlobals
     match invocation.destination with
     | .discard => some ⟨.returned value, session⟩
     | .bindGlobal name => some ⟨.returned value, session.bindGlobal name value⟩
     | .assert =>
       if truth value heap then some ⟨.returned value, session⟩ else some ⟨.assertionError, session⟩
-  | .finished heap (.error error) => some ⟨.raised error, reachedSession invocation.globals heap invocation.lists invocation.classBuilder⟩
-  | .faulted heap _ error => some ⟨.fault error, reachedSession invocation.globals heap invocation.lists invocation.classBuilder⟩
+  | .finished heap (.error error) => some ⟨.raised error,
+      reachedSession invocation.globals heap invocation.lists invocation.classBuilder invocation.moduleGlobals⟩
+  | .faulted heap _ error => some ⟨.fault error,
+      reachedSession invocation.globals heap invocation.lists invocation.classBuilder invocation.moduleGlobals⟩
   | _ => none
 
 /-- Relational readback from an executor terminal state. The returned value
 and residual heap are the ones produced by the executor. -/
-inductive Settles (globals : GlobalLookup) (lists : ListHeap) (builder : Class.Builder) : Destination → Executor.State → Observation → Prop where
+inductive Settles (globals : GlobalLookup) (lists : ListHeap) (builder : Class.Builder)
+    (moduleGlobals : Option ModuleLookup) : Destination → Executor.State → Observation → Prop where
   | discarded (heap : Heap) (value : Closure.Value) :
-      Settles globals lists builder .discard (.finished heap (.ok value)) ⟨.returned value, reachedSession globals heap lists builder⟩
+      Settles globals lists builder moduleGlobals .discard (.finished heap (.ok value))
+        ⟨.returned value, reachedSession globals heap lists builder moduleGlobals⟩
   | assigned (heap : Heap) (name : GlobalName) (value : Closure.Value) :
-      Settles globals lists builder (.bindGlobal name) (.finished heap (.ok value))
-        ⟨.returned value, (reachedSession globals heap lists builder).bindGlobal name value⟩
+      Settles globals lists builder moduleGlobals (.bindGlobal name) (.finished heap (.ok value))
+        ⟨.returned value, (reachedSession globals heap lists builder moduleGlobals).bindGlobal name value⟩
   | assertTrue (heap : Heap) (value : Closure.Value) (holds : truth value heap = true) :
-      Settles globals lists builder .assert (.finished heap (.ok value)) ⟨.returned value, reachedSession globals heap lists builder⟩
+      Settles globals lists builder moduleGlobals .assert (.finished heap (.ok value))
+        ⟨.returned value, reachedSession globals heap lists builder moduleGlobals⟩
   | assertFalse (heap : Heap) (value : Closure.Value) (fails : truth value heap = false) :
-      Settles globals lists builder .assert (.finished heap (.ok value)) ⟨.assertionError, reachedSession globals heap lists builder⟩
+      Settles globals lists builder moduleGlobals .assert (.finished heap (.ok value))
+        ⟨.assertionError, reachedSession globals heap lists builder moduleGlobals⟩
   | raised (destination : Destination) (heap : Heap) (error : RuntimeError) :
-      Settles globals lists builder destination (.finished heap (.error error)) ⟨.raised error, reachedSession globals heap lists builder⟩
+      Settles globals lists builder moduleGlobals destination (.finished heap (.error error))
+        ⟨.raised error, reachedSession globals heap lists builder moduleGlobals⟩
   | fault (destination : Destination) (heap : Heap) (stack : Executor.Stack) (error : Executor.Fault) :
-      Settles globals lists builder destination (.faulted heap stack error) ⟨.fault error, reachedSession globals heap lists builder⟩
+      Settles globals lists builder moduleGlobals destination (.faulted heap stack error)
+        ⟨.fault error, reachedSession globals heap lists builder moduleGlobals⟩
 
 end Silmaril.Languages.Python.Core.Module.Functions

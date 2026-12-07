@@ -1,0 +1,82 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -566,6 +566,79 @@
+     | _ -> fail "spine: Kill occurrence");
+     let kill_event = List.assoc "event.kill" terms in
+     if load_aid = kill_aid || Expr.equal event kill_event then fail "spine: event identity";
++    Stdlib.Option.iter (fun path ->
++      let packed f xs = "(" ^ String.concat " " (List.map f xs) ^ ")" in
++      let tack op xs = packed Fun.id (op :: xs) in
++      let hex s = "h" ^ String.concat "" (List.init (String.length s)
++        (fun i -> Printf.sprintf "%02x" (Char.code s.[i]))) in
++      let symbol n = if Z3.Symbol.is_string_symbol n then hex (Z3.Symbol.get_string n)
++        else fail "spine terms: non-string symbol" in
++      let local table key add = match Hashtbl.find_opt table key with
++        | Some id -> id
++        | None ->
++          let id = Hashtbl.length table in
++          if id >= 4096 then fail "table size";
++          Hashtbl.add table key id;
++          add id; id in
++      let sorts = Hashtbl.create 16 and declarations = Hashtbl.create 64 and terms = Hashtbl.create 256 in
++      let sort_defs = ref [] and decl_defs = ref [] and term_defs = ref [] in
++      let record defs id text = defs := (id, tack (string_of_int id) [text]) :: !defs in
++      let rec sort s = local sorts (Sort.get_id s) (fun id ->
++        let repr = match Sort.get_sort_kind s with
++          | Z3enums.BOOL_SORT -> "bool"
++          | Z3enums.INT_SORT -> "int"
++          | Z3enums.DATATYPE_SORT -> tack "datatype" [symbol (Sort.get_name s)]
++          | Z3enums.ARRAY_SORT -> tack "array" [string_of_int (sort (Z3Array.get_domain s));
++                                                string_of_int (sort (Z3Array.get_range s))]
++          | k -> fail (sprintf "sort kind %d" (Z3enums.int_of_sort_kind k)) in
++        record sort_defs id repr) in
++      let rec decl d = local declarations (FuncDecl.get_id d) (fun id ->
++        let k = match FuncDecl.get_decl_kind d with
++          | Z3enums.OP_TRUE -> "true" | Z3enums.OP_FALSE -> "false"
++          | Z3enums.OP_EQ -> "eq" | Z3enums.OP_AND -> "and" | Z3enums.OP_OR -> "or"
++          | Z3enums.OP_NOT -> "not" | Z3enums.OP_IMPLIES -> "implies" | Z3enums.OP_ITE -> "ite"
++          | Z3enums.OP_ADD -> "add" | Z3enums.OP_SUB -> "sub" | Z3enums.OP_MUL -> "mul"
++          | Z3enums.OP_LE -> "le" | Z3enums.OP_LT -> "lt" | Z3enums.OP_GE -> "ge" | Z3enums.OP_GT -> "gt"
++          | Z3enums.OP_MOD -> "mod" | Z3enums.OP_UMINUS -> "neg"
++          | Z3enums.OP_SELECT -> "select" | Z3enums.OP_STORE -> "store" | Z3enums.OP_CONST_ARRAY -> "const-array"
++          | Z3enums.OP_DT_CONSTRUCTOR -> "constructor" | Z3enums.OP_DT_IS -> "is"
++          | Z3enums.OP_DT_ACCESSOR -> "accessor" | Z3enums.OP_UNINTERPRETED -> "uninterpreted"
++          | k -> fail (sprintf "declaration kind %d" (Z3enums.int_of_decl_kind k)) in
++        let domain = packed (fun s -> string_of_int (sort s)) (FuncDecl.get_domain d) in
++        let range = string_of_int (sort (FuncDecl.get_range d)) in
++        let param = function
++          | FuncDecl.Parameter.P_Fdl f -> tack "decl" [string_of_int (decl f)]
++          | FuncDecl.Parameter.P_Srt s -> tack "sort" [string_of_int (sort s)]
++          | FuncDecl.Parameter.P_Int n -> tack "int" [string_of_int n]
++          | FuncDecl.Parameter.P_Sym s -> tack "symbol" [symbol s]
++          | p -> fail (sprintf "%s declaration parameter kind %d" k
++              (Z3enums.int_of_parameter_kind (FuncDecl.Parameter.get_kind p))) in
++        record decl_defs id (tack k [symbol (FuncDecl.get_name d); domain; range;
++          packed param (FuncDecl.get_parameters d)])) in
++      let rec term fuel e =
++        if fuel = 0 then fail "AST depth";
++        local terms (ast_id e) (fun id ->
++          let repr = match AST.get_ast_kind (Expr.ast_of_expr e) with
++            | Z3enums.NUMERAL_AST when Arithmetic.is_int e -> tack "int" [Z.to_string (Arithmetic.Integer.get_big_int e)]
++            | Z3enums.APP_AST ->
++              let d = string_of_int (decl (Expr.get_func_decl e)) in
++              tack "app" (d :: List.map (fun x -> string_of_int (term (fuel - 1) x)) (Expr.get_args e))
++            | _ -> fail "expression AST kind" in
++          record term_defs id repr) in
++      let ref_term e = string_of_int (term 64 e) in
++      let return_installed, _ = installed "spine: installed return slot" ret_root in
++      if not (Boolean.is_true (read ret_root)) then fail "spine terms: return equality not true";
++      let slots = Solver.get_assertions solver |> List.mapi (fun i root ->
++        if List.mem i [common_installed;bind_installed;return_installed] then ref_term root else "hole") in
++      let refs = List.map ref_term [event;emitted;receiver;ret;Expr.simplify translated_return None] in
++      let table name defs = tack name [packed snd (List.sort (fun a b -> Int.compare (fst a) (fst b)) !defs)] in
++      let wire = String.concat "\n" ["(lifetime-spine-assertions-v1";
++        tack "slots" (List.map string_of_int [common_installed;bind_installed;return_installed]);
++        tack "refs" refs; tack "queue" [packed Fun.id slots];
++        table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs; ")\n"] in
++      let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++      Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire))
++      (Sys.getenv_opt "SILMARIL_BMC_LIFETIME_SPINE_ASSERTIONS_V1");
+     let w = Printf.eprintf in
+     w "LIFETIME_SPINE v1\n";
+     w "LIFETIME_SPINE events %d %d %d %d %d %d %d\n"

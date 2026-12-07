@@ -60,6 +60,8 @@ def errorBytes? : Error → Option (Array UInt8)
   | .bytesIndexRange i 0 => some s!"index {i} out of range: empty bytes".toUTF8.data
   | .bytesIndexRange i (last + 1) =>
     some s!"bytes index {i} out of range [{-(Int.ofNat (last + 1))}:{last}]".toUTF8.data
+  | .bytesTextAdd .bytesLeft => some "unknown binary op: bytes + string".toUTF8.data
+  | .bytesTextAdd .bytesRight => some "unknown binary op: string + bytes".toUTF8.data
   | _ => none
 
 /-- Do not catch implementation faults or fabricate their text. For a real

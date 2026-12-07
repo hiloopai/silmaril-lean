@@ -249,7 +249,7 @@ private theorem negate_ofProp (p : Prop) : Booleans.negate B (B.ofProp p) = B.of
 /-- The action's value is its input's reference meaning, from the certificate. -/
 private theorem eval_of_certified {input : Input} {action : Endpoints.CheckedAction noPrimitives}
     (certified : input.certifies action.term = true) {meaning : Meaning V}
-    (denoted : input.denoteBody B e.rigid = some meaning) :
+    (denoted : input.denoteBody ops B e.rigid = some meaning) :
     action.eval ops B external e = meaning e.source e.target := by
   obtain ⟨meaning', denoted', evaluates⟩ := Input.certifies_denote ops B external e.rigid certified
   rw [denoted] at denoted'

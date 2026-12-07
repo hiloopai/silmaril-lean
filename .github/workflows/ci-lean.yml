@@ -99,6 +99,11 @@ env:
     scripts/check-python-class-value-identity.py
     scripts/check-python-classmethod-wrapper.py
     scripts/check-python-classmethod-get.py
+    scripts/check-python-classmethod-chain.py
+    scripts/check-python-truth-raise.py
+    scripts/check-python-proxy-membership.py
+    scripts/check-python-returned-receiver-store.py
+    scripts/check-python-function-module.py
     scripts/check-python-linked-parallel-assignment.py
     scripts/check-python-class-literal-unpack.py
     scripts/check-python-protected-name-augment.py

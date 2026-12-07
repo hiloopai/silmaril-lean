@@ -926,6 +926,10 @@ a subproof's assertion or the goal left by an earlier step, such as `TAKE`.
 - **Limits.** A named `HAVE`, a `HAVE` on a goal that is not written `H => G`
   (including a goal named by a definition and the goal `G` of an earlier
   `HAVE` when `G` is not itself an implication) fail with `unsupportedHave`.
+  Only `prepareProofWith` projects a named `HAVE`, for a lowering profile
+  (`ProfiledProof.namedHave`; see
+  [the integer client](tla-alethe.md#lowering-profiles-of-the-shared-front-end));
+  `prepare` and `prepareLeafWith` still refuse it.
   As in SANY, a proof attached to `HAVE` is a parse error. `F` must be `H` up to
   the usable definitions: the checker has no conjunction elimination or other
   inference, so `HAVE C = 0` on `C = 0 /\ D = 1 => G` stays unresolved. An `H`

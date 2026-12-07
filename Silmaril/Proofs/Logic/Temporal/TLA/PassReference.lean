@@ -46,7 +46,7 @@ theorem lower_denote (input : Input) (shape : Shape) :
     ∀ {env : List (BindingId × Term signature)} {senv : List (BindingId × Meaning V)} {site : Site}
       {term : Term signature}, Agrees ops B external rigid env senv →
       input.lower env site shape = some term →
-      ∃ meaning, input.denote B rigid senv site shape = some meaning ∧
+      ∃ meaning, input.denote ops B rigid senv site shape = some meaning ∧
         Evaluates ops B external rigid term meaning := by
   induction shape with
   | name =>
@@ -66,6 +66,11 @@ theorem lower_denote (input : Input) (shape : Shape) :
           simp only [leaf, Option.bind_some, Option.map_some] at lowered ⊢
           exact ⟨_, rfl, leaf_evaluates ops B external rigid leaf' lowered⟩
       · cases lowered; exact ⟨_, rfl, hl⟩
+  | numeral value =>
+    intro env senv site term agree lowered
+    simp only [Input.lower] at lowered
+    cases lowered
+    exact ⟨_, rfl, fun _ _ _ => rfl⟩
   | «postfix» operand ih =>
     intro env senv site term agree lowered
     simp only [Input.lower] at lowered
@@ -121,7 +126,7 @@ theorem lower_denote (input : Input) (shape : Shape) :
 theorem sameCore_eq : ∀ {a b : Term signature}, Term.sameCore a b = true → a = b
   | a, b, h => by
     cases a with
-    | rigid _ | flexible _ | boolean _ =>
+    | rigid _ | flexible _ | boolean _ | numeral _ =>
       cases b <;> simp [Term.sameCore] at h <;> rw [h]
     | prime _ a =>
       cases b <;> simp only [Term.sameCore, Bool.and_eq_true, beq_iff_eq] at h <;>
@@ -145,7 +150,7 @@ theorem certifies_lowerBody {input : Input} {term : Term signature}
 
 theorem certifies_denote {input : Input} {term : Term signature}
     (certified : input.certifies term = true) :
-    ∃ meaning, input.denoteBody B rigid = some meaning ∧ Evaluates ops B external rigid term meaning := by
+    ∃ meaning, input.denoteBody ops B rigid = some meaning ∧ Evaluates ops B external rigid term meaning := by
   have lowered := certifies_lowerBody certified
   unfold Input.lowerBody at lowered
   unfold Input.denoteBody
@@ -155,7 +160,7 @@ theorem certifies_denote {input : Input} {term : Term signature}
 
 theorem eval_denote {registry : CheckedRegistry} {id : BindingId}
     (certified : CertifiedAction registry signature id) (endpoints : Endpoints.EndpointValuation V) :
-    ∃ meaning, denoteDefinition B endpoints.rigid registry id = some meaning ∧
+    ∃ meaning, denoteDefinition ops B endpoints.rigid registry id = some meaning ∧
       certified.action.eval ops B external endpoints = meaning endpoints.source endpoints.target := by
   obtain ⟨meaning, hmeaning, ev⟩ :=
     certifies_denote ops B external endpoints.rigid certified.certified

@@ -66,6 +66,9 @@ structure Maps (Ref : Type) (n : Nat) where
   read : Fin n → Option (Nat × Ref)
   inlineBody : Nat → Option Body
   expr : Nat → Option Ref
+  /-- Lowered operand keyed by the retained actual's UID. A PEcall may
+  translate its expansion without visiting that actual in `expr_map`. -/
+  operand : Nat → Option Ref
   sym : Digest × Nat → Option Ref
   binds : List (Ref × Ref)
 
@@ -83,7 +86,7 @@ structure Link {Ref : Type} [DecidableEq Ref] {n : Nat} (m : Maps Ref n)
   weakExpr : m.expr s.weakId = some scalar
   boundExpr : m.expr s.boundId = some scalar
   receiverSym : m.sym s.receiver.key = some receiver
-  argumentExpr : m.expr s.argumentId = some receiver
+  argumentExpr : m.operand s.argumentId = some receiver
   immediate : m.binds.filter (fun q => q.1 == receiver) = [(receiver, scalar)]
 
 def link {Ref : Type} [DecidableEq Ref] {n : Nat} (m : Maps Ref n)
@@ -92,7 +95,7 @@ def link {Ref : Type} [DecidableEq Ref] {n : Nat} (m : Maps Ref n)
   let some y := m.sym s.receiver.key | none
   if h : x ≠ y ∧ m.localUid i = some s.loadId ∧ m.read (e i) = some (s.loadId,x) ∧
       m.expr s.loadId = some x ∧ m.expr s.weakId = some x ∧ m.expr s.boundId = some x ∧
-      m.sym s.receiver.key = some y ∧ m.expr s.argumentId = some y ∧
+      m.sym s.receiver.key = some y ∧ m.operand s.argumentId = some y ∧
       m.binds.filter (fun q => q.1 == y) = [(y,x)] then
     let ⟨distinct,site,event,load,weak,bound,symbol,arg,bind⟩ := h
     some ⟨x,y,distinct,site,event,load,weak,bound,symbol,arg,bind⟩
@@ -111,5 +114,41 @@ def check {Ref : Type} [DecidableEq Ref] {n : Nat} (m : Maps Ref n)
   match h : select root path loc marker converter m.inlineBody with
   | none => none
   | some s => (link m s e i).map (⟨s, h, ·⟩)
+
+/-- A root selected from a construction list and independently matched in the
+original solver assertion list. Slots are zero-based in their respective lists. -/
+structure Slots (Ref : Type) where
+  constructionSlot : Nat
+  assertionSlot : Nat
+  construction : Ref
+  asserted : Ref
+
+structure Roots (Ref : Type) where
+  common : Slots Ref
+  binding : Slots Ref
+  commonPayload : Ref
+  bindingLhs : Ref
+  bindingRhs : Ref
+
+/-- Equality of the reported native reference classes. This does not
+reconstruct the assertion lists or authenticate the native report. Changing
+only a slot ordinal cannot affect `attach`; it compares the reported roots,
+not an assertion looked up by that ordinal. -/
+structure Attached {Ref : Type} [DecidableEq Ref] {n : Nat} {m : Maps Ref n}
+    {s : Spine} {e : Fin n ≃ Fin n} {i : Fin n} (l : Link m s e i) (r : Roots Ref) : Prop where
+  commonRoot : r.common.asserted = r.common.construction
+  bindingRoot : r.binding.asserted = r.binding.construction
+  payload : r.commonPayload = l.scalar
+  lhs : r.bindingLhs = l.receiver
+  rhs : r.bindingRhs = l.scalar
+
+def attach {Ref : Type} [DecidableEq Ref] {n : Nat} {m : Maps Ref n}
+    {s : Spine} {e : Fin n ≃ Fin n} {i : Fin n} (l : Link m s e i) (r : Roots Ref) :
+    Option (PLift (Attached l r)) :=
+  if h : r.common.asserted = r.common.construction ∧ r.binding.asserted = r.binding.construction ∧
+      r.commonPayload = l.scalar ∧ r.bindingLhs = l.receiver ∧ r.bindingRhs = l.scalar then
+    let ⟨common, binding, payload, lhs, rhs⟩ := h
+    some ⟨⟨common,binding,payload,lhs,rhs⟩⟩
+  else none
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.ResultSpine

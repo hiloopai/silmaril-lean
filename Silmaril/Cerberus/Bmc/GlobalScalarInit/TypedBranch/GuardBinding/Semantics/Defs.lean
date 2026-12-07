@@ -60,9 +60,11 @@ def Value.asInt : Value → Option Int
   | .int z => some z
   | _ => none
 
-def Valuation.field (v : Valuation) : Loaded → Int
+@[simp] def Loaded.field (off : CType → Int) : Loaded → Int
   | .specified z => z
-  | .unspecified t => v.getUnspecifiedInt t
+  | .unspecified t => off t
+
+def Valuation.field (v : Valuation) : Loaded → Int := Loaded.field v.getUnspecifiedInt
 
 def Loaded.isSpecified : Loaded → Bool
   | .specified _ => true

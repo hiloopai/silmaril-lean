@@ -21,6 +21,16 @@ theorem errorBytes_bytesIndexRange (i : Int) (length : Nat) :
 /-- Shared index faults do not reveal the receiver kind. -/
 theorem errorBytes_indexRange (i : Int) (length : Nat) : errorBytes? (.indexRange i length) = none := rfl
 
+/-- Only the exact bytes/text addition tag contributes these diagnostics. -/
+theorem errorBytes_bytesTextAdd (order : BytesTextOrder) :
+    errorBytes? (.bytesTextAdd order) = some (match order with
+      | .bytesLeft => "unknown binary op: bytes + string".toUTF8.data
+      | .bytesRight => "unknown binary op: string + bytes".toUTF8.data) := by
+  cases order <;> rfl
+
+/-- A scalar operand-type fault does not establish either operand's kind. -/
+theorem errorBytes_binaryType (op : BinaryOp) : errorBytes? (.scalarOperation (.binaryType op)) = none := rfl
+
 theorem finishes_iff (input out : Outcome Lists.Value) : Finishes input out ↔ finish input = out :=
   Proofs.Languages.Starlark.Functions.Builtins.Catch.finishes_iff input out
 

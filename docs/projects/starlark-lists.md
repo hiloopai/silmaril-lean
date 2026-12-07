@@ -218,6 +218,35 @@ rules. [`Comparison.apply_bytesOrder`](../../Silmaril/Languages/Starlark/Lists/C
 keeps the entire reached state. The general expression correspondence and
 lowering proof stage operands left to right, once each, before this test.
 
+## Direct bytes repetition
+
+Ordinary `bytes * int` and `int * bytes` evaluate left, then right, once
+each. The operator accepts an exact integer, not a boolean, float, or text.
+It keeps the octets in order without decoding or allocating a result heap
+cell; NUL and malformed UTF-8 are ordinary payload bytes.
+
+The shared `checkedRepeatCount` first returns zero for an empty payload,
+even if the integer cannot fit in signed 32 bits. For nonempty bytes it
+checks `[-2³¹, 2³¹ − 1]` *before* clamping nonpositive counts to zero.
+Outside that interval it returns `repeatCountOutOfRange` with the original
+integer. The exact product of byte count and nonnegative copies is computed
+in `Nat` and checked against the inclusive **65,536-byte** ceiling before
+any payload copying. The excessive-size error retains the exact product.
+Pinned Go checks native multiplication overflow or a size of **at least
+2³⁰**; Go accepts some larger results Lean rejects. The two typed Lean
+faults are not projected to Go strings by `catch`.
+
+`BinaryRepeat.Copies` describes the exact octet result or first count/size
+fault in the reached state. Native, denotational and staged expression
+execution share this contract: operand faults take precedence, and a
+failed assignment leaves its destination unwritten, retaining the operand
+effects and restoring the caller frame under staging. This does not admit
+mixed or augmented multiplication, byte methods or item assignment.
+
+[Octet and count judgment](../../Silmaril/Languages/Starlark/Lists/BinaryRepeat/Thms.lean) ·
+[Execution and staging](../../Silmaril/Languages/Starlark/Functions/BinaryRepeat/Thms.lean) ·
+[Pinned Go `bytesRepeat` and `stringRepeat`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1172-L1194)
+
 ## Binary bytes membership
 
 For a `bytes` target, the [pinned Go rule](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1794-L1809)

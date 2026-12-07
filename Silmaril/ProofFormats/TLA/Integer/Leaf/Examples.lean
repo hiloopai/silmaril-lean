@@ -77,11 +77,25 @@ def quoteOrigin : Origin → Expr
   | .step level label => mkApp2 (mkConst ``LeafScope.Origin.step) (toExpr level) (toExpr label)
   | .sufficient => mkConst ``LeafScope.Origin.sufficient
   | .assumed => mkConst ``LeafScope.Origin.assumed
+  | .condition level label =>
+    mkApp2 (mkConst ``LeafScope.Origin.condition) (toExpr level) (toExpr label)
+  | .branch level label => mkApp2 (mkConst ``LeafScope.Origin.branch) (toExpr level) (toExpr label)
+  | .antecedent => mkConst ``LeafScope.Origin.antecedent
+  | .had => mkConst ``LeafScope.Origin.had
+  | .namedHad level label =>
+    mkApp2 (mkConst ``LeafScope.Origin.namedHad) (toExpr level) (toExpr label)
 
 def quoteCitation : Citation → Expr
   | .hypothesis owner label => mkApp2 (mkConst ``LeafScope.Citation.hypothesis) (toExpr owner) (toExpr label)
   | .assumption name => mkApp (mkConst ``LeafScope.Citation.assumption) (toExpr name)
   | .step level label => mkApp2 (mkConst ``LeafScope.Citation.step) (toExpr level) (toExpr label)
+  | .condition level label =>
+    mkApp2 (mkConst ``LeafScope.Citation.condition) (toExpr level) (toExpr label)
+  | .branch level label =>
+    mkApp2 (mkConst ``LeafScope.Citation.branch) (toExpr level) (toExpr label)
+  | .antecedent => mkConst ``LeafScope.Citation.antecedent
+  | .namedHad level label =>
+    mkApp2 (mkConst ``LeafScope.Citation.namedHad) (toExpr level) (toExpr label)
 
 /-- Run the compiled leaf front end and quote the leaf it returns. -/
 public def quoteLeaf (text : String) (name : String := "Gap") : Elab.Term.TermElabM Expr := do

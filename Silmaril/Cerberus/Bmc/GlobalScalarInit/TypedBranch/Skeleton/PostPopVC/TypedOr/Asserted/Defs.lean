@@ -18,7 +18,7 @@ open Silmaril.Logic.Smt
 inductive Source where
   | slot (index : Nat)
   | tracker
-  deriving BEq
+  deriving DecidableEq, BEq, ReflBEq, LawfulBEq
 
 structure Leaf where
   ordinal : Nat

@@ -182,8 +182,12 @@ def captured := decode wire
   let wrong : Body := .mk ann (.action (.mk pol (.mk loc () (.kill kind (.mk pa ty (.sym c.global))))))
   return (checkPrefix c wrong).isNone) == some true
 
-/-- Same typed probe, no scalar observations. The map projection here is a
-symbolic unit test, not a decoding of the Cerberus translator maps. -/
+private def spineRow (tag : String) (line : String) : Option (List Nat) := do
+  let "LIFETIME_SPINE" :: t :: ns := line.splitOn " " | none
+  if t != tag then none else ns.mapM String.toNat?
+
+/-- Actual reference classes from a single native checkpoint. Only the
+selected pair is reindexed: Load-first locally, sorted by AID on the wire. -/
 private def spineChecks : Option Bool := do
   let c ← captured
   let path := [0,1,0]
@@ -197,19 +201,35 @@ private def spineChecks : Option Bool := do
   let inl ← body 64 (← project 64 inl)
   let inlined := fun id => if id == run then some inl else none
   let s ← ResultSpine.select c.root path c.loc c.marker conv inlined
+  let text := include_str "fixtures/lifetime-load-kill-spine-maps-v1.trace"
+  let ["LIFETIME_SPINE v1", events, common, forward, bind, inlineRow, control, ""] := text.splitOn "\n" | none
+  let [lu, la, le, ku, ka, ke, emitted] ← spineRow "events" events | none
+  let [cs, ci, cr, ca, payload] ← spineRow "common" common | none
+  let [x, wu, w, bu, b] ← spineRow "forward" forward | none
+  let [bs, bi, br, ba, sym, lhs, rhs] ← spineRow "bind" bind | none
+  let [ru, iu, au, ar] ← spineRow "inline" inlineRow | none
+  let ["LIFETIME_SPINE", "control", wr, "same-value-true-rejected"] := control.splitOn " " | none
+  let wr ← wr.toNat?
+  let .mk killAnn _ ← Bmc.GlobalScalarInit.TypedBranch.Skeleton.atPath [0,0,1,1,0] c.root
+  if ResultSpine.uid killAnn != some ku || lu == ku || le == ke || ka >= la || br == wr ||
+      ru != s.runId || iu != s.inlineId then none else pure ()
   let maps : ResultSpine.Maps Nat 2 :=
-    ⟨fun i => if i == 0 then some 219 else some 209,
-     fun i => if i == 1 then some (219, 10) else some (209, 10),
+    ⟨fun i => if i == 0 then some s.loadId else some ku,
+     fun i => if i == 1 then some (lu, emitted) else none,
      inlined,
-     fun uid => if [215,216,219].contains uid then some 10 else if uid == 226 then some 20 else none,
-     fun key => if key == s.receiver.key then some 20 else some 30,
-     [(20, 10)]⟩
+     fun uid => ([(lu,x),(wu,w),(bu,b)] : List (Nat × Nat)).lookup uid,
+     fun uid => if uid == au then some ar else none,
+     fun key => if key == s.receiver.key then some sym else none,
+     [(lhs,rhs)]⟩
+  let roots : ResultSpine.Roots Nat := ⟨⟨cs,ci,cr,ca⟩,⟨bs,bi,br,ba⟩,payload,lhs,rhs⟩
   let order := Equiv.swap (0 : Fin 2) 1
   let linked ← ResultSpine.check maps c.root path c.loc c.marker conv order 0
-  -- Both the wrong Event's result handle and all other scalar values are
-  -- unchanged. The UID at the reindexed row still has to match.
-  let wrongEvent := ResultSpine.check maps c.root path c.loc c.marker conv (Equiv.refl _) 0
-  let wrongBind := ResultSpine.check { maps with binds := [(20,30)] } c.root path c.loc c.marker conv order 0
+  let _ ← ResultSpine.attach linked.linked roots
+  -- Give the wrong Event the very same scalar; occurrence identity still fails.
+  let wrongRows := { maps with read := fun i => if i == 0 then some (ku,payload) else maps.read i }
+  let wrongEvent := ResultSpine.check wrongRows c.root path c.loc c.marker conv (Equiv.refl _) 0
+  let wrongBind := ResultSpine.attach linked.linked { roots with bindingRhs := sym }
+  let wrongRoot := ResultSpine.attach linked.linked { roots with binding := { roots.binding with asserted := wr } }
   -- Preserve all equation references and annotations, but undo the SSA
   -- substitution at the real inline argument. The retained key must fail.
   let .mk ia (.pure (.mk ca ty (.call callee [ct, .mk aa aty (.sym _)]))) := inl | none
@@ -217,7 +237,7 @@ private def spineChecks : Option Bool := do
   let wrongMaps := { maps with inlineBody := fun id => if id == run then some wrongInline else none }
   return retainedArg.key != s.receiver.key && s.loadId == 219 && s.weakId == 216 && s.boundId == 215 &&
     s.runId == 222 && s.inlineId == 223 && s.argumentId == 226 &&
-    linked.linked.scalar == 10 && linked.linked.receiver == 20 && wrongEvent.isNone && wrongBind.isNone &&
+    wrongEvent.isNone && wrongBind.isNone && wrongRoot.isNone &&
     (ResultSpine.check wrongMaps c.root path c.loc c.marker conv order 0).isNone
 
 #guard spineChecks == some true

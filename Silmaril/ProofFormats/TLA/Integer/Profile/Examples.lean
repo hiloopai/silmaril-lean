@@ -65,6 +65,13 @@ def quoteOrigin : Origin → Expr
   | .step level label => mkApp2 (mkConst ``LeafScope.Origin.step) (toExpr level) (toExpr label)
   | .sufficient => mkConst ``LeafScope.Origin.sufficient
   | .assumed => mkConst ``LeafScope.Origin.assumed
+  | .condition level label =>
+    mkApp2 (mkConst ``LeafScope.Origin.condition) (toExpr level) (toExpr label)
+  | .branch level label => mkApp2 (mkConst ``LeafScope.Origin.branch) (toExpr level) (toExpr label)
+  | .antecedent => mkConst ``LeafScope.Origin.antecedent
+  | .had => mkConst ``LeafScope.Origin.had
+  | .namedHad level label =>
+    mkApp2 (mkConst ``LeafScope.Origin.namedHad) (toExpr level) (toExpr label)
 
 def termType : Expr := mkConst ``Smt.Integer.Term
 

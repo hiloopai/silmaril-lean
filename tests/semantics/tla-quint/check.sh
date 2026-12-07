@@ -38,7 +38,8 @@ tar -xzf "$3" -C "$dist"
 cd "$work"
 
 raw_modules=(BoundedCounter BitPair)
-modules=("${raw_modules[@]}" ServiceCycle)
+sqlite_modules=(SqliteFileCommit SqliteEarlyWrite)
+modules=("${raw_modules[@]}" ServiceCycle "${sqlite_modules[@]}")
 for module in "${modules[@]}"; do
   cp "$fixtures/$module.qnt" .
   # A fresh loopback port avoids Quint's default reuse of an already running server.
@@ -62,6 +63,19 @@ for module in "${raw_modules[@]}"; do
     exit 1
   fi
 done
+
+# SqliteFileCommit: the complete relation from every represented state, and the
+# reachable graphs of the export and of its early-write negative control.
+cp "$fixtures/SqliteRepresented.tla" .
+printf 'INIT Represented\nNEXT q_step\n' > SqliteRepresented.cfg
+for module in SqliteRepresented "${sqlite_modules[@]}"; do
+  [[ $module == SqliteRepresented ]] || printf 'INIT q_init\nNEXT q_step\n' > "$module.cfg"
+  if ! tlc -deadlock -dump dot "$module.dot" "$module.tla" > "$module.tlc.log" 2>&1; then
+    cat "$module.tlc.log" >&2
+    exit 1
+  fi
+done
+node "$fixtures/check-sqlite.cjs" "$work"
 
 cp "$fixtures/ServiceReplay.tla" .
 printf 'SPECIFICATION Good\nPROPERTY safe weak strong\n' > Good.cfg
@@ -96,5 +110,7 @@ if [[ $mode == --check ]]; then
   sha256sum -c SHA256SUMS
 else
   sha256sum BitPair.qnt BitPair.tla BoundedCounter.qnt BoundedCounter.tla oracle.json \
-    ServiceCycle.qnt ServiceCycle.tla ServiceReplay.tla > SHA256SUMS
+    ServiceCycle.qnt ServiceCycle.tla ServiceReplay.tla \
+    SqliteEarlyWrite.qnt SqliteEarlyWrite.tla SqliteFileCommit.json SqliteFileCommit.qnt \
+    SqliteFileCommit.tla SqliteRepresented.tla > SHA256SUMS
 fi

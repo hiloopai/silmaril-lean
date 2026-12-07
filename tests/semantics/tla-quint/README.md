@@ -90,6 +90,22 @@ of enablement uses the explicit successor `3` in the full typed state space.
   and the selected behaviors. General translation correctness remains open.
   [Pinned interpreter dispatch](https://github.com/informalsystems/quint/blob/95141d4691cce7e60104bdfcbc1d1b074f1cb789/quint/src/runtime/impl/builtins.ts#L750-L765)
 
+## SQLite per-file commit
+
+[SqliteFileCommit.qnt](SqliteFileCommit.qnt) is one file of the existing
+`Silmaril.Formats.Sqlite.Commit.FileStep` model. Its three variables encode
+`FState Unit`. [SqliteEarlyWrite.qnt](SqliteEarlyWrite.qnt) is the same module
+without the hot-journal guard on `writeDb`. It is a negative control.
+[SqliteFileCommit.lean](SqliteFileCommit.lean) proves that the imported
+relation equals `FileStep` on all 18 represented states. It also proves that
+the imported formulas never leave those states and carries `file_atomic` to
+the imported reachable states. [SqliteFileCommit.json](SqliteFileCommit.json)
+lists the represented states, the initial state and the 10 raw steps. The
+regression checks it against the `FileStep` lists. The tool check compares it
+with TLC. [SqliteRepresented.tla](SqliteRepresented.tla) is an authored TLC
+driver that starts from every represented state. These files do not modify
+the SQLite model. [Scope and limits](../../../docs/projects/tla-quint-import.md#sqlite-per-file-rollback-commit)
+
 ## Provenance and opt-in checks
 
 The Quint sources and oracle are original Silmaril fixtures under the
@@ -133,6 +149,14 @@ It runs Quint's `compile --target=tlaplus` with explicit module, init, step
 and backend flags. It compares the export bytes and verifies [SHA256SUMS](SHA256SUMS).
 Use `--write` in place of `--check` to refresh the exports and hashes after
 the semantic checks pass. The oracle is maintained as explicit expected values.
+
+For the SQLite fixtures, TLC dumps the `q_step` graph from every represented
+state and from `q_init`. It also dumps the reachable graph of the early-write
+control. [check-sqlite.cjs](check-sqlite.cjs) requires the complete relation
+and the reachable subgraph to match [SqliteFileCommit.json](SqliteFileCommit.json).
+It also requires the control to reach a torn database with no journal. The
+Quint interpreter is not used for these fixtures, because `any` and `oneOf`
+would need draw-driven replay.
 
 The semantic checker evaluates `init` in the pinned Quint TypeScript
 interpreter, then injects each listed source valuation into the interpreter

@@ -1,0 +1,199 @@
+function 484 iteration 0
+atomic1 0 0 402 404 580 444 true false
+atomic1 1 1 403 405 581 447 true false
+atomic1 2 2 404 406 582 450 true false
+atomic1 3 3 405 407 583 453 true false
+atomic1 4 4 406 408 584 456 true false
+atomic1 5 5 407 409 585 459 true false
+atomic2 0 0 396 398 574 462 true false
+atomic2 1 1 397 399 575 483 true false
+atomic2 2 2 398 400 576 504 true false
+atomic2 3 3 399 401 577 525 true false
+atomic2 4 4 400 402 578 546 true false
+atomic2 5 5 401 403 579 567 true false
+coh 0 0 408 410 586 717 true false
+coh 1 1 409 411 587 737 true false
+coh 2 2 410 412 588 757 true false
+coh 3 3 411 413 589 777 true false
+coh 4 4 412 414 590 797 true false
+coh 5 5 413 415 591 817 true false
+psc 0 0 521 523 699 2360 true false false
+psc 0 1 520 522 698 2366 true false false
+psc 0 2 519 521 697 2372 true false false
+psc 0 3 518 520 696 2378 true false false
+psc 0 4 517 519 695 2384 true false false
+psc 0 5 516 518 694 2390 true false false
+psc 1 0 515 517 693 2396 true false false
+psc 1 1 514 516 692 2402 true false false
+psc 1 2 513 515 691 2408 true false false
+psc 1 3 512 514 690 2414 true false false
+psc 1 4 511 513 689 2420 true false false
+psc 1 5 510 512 688 2426 true false false
+psc 2 0 509 511 687 2432 true false false
+psc 2 1 508 510 686 2438 true false false
+psc 2 2 507 509 685 2444 true false false
+psc 2 3 506 508 684 2450 true false false
+psc 2 4 505 507 683 2456 true false false
+psc 2 5 504 506 682 2462 true false false
+psc 3 0 503 505 681 2468 true false false
+psc 3 1 502 504 680 2474 true false false
+psc 3 2 501 503 679 2480 true false false
+psc 3 3 500 502 678 2486 true false false
+psc 3 4 499 501 677 2492 true false false
+psc 3 5 498 500 676 2498 true false false
+psc 4 0 497 499 675 2504 true false false
+psc 4 1 496 498 674 2510 true false false
+psc 4 2 495 497 673 2516 true false false
+psc 4 3 494 496 672 2522 true false false
+psc 4 4 493 495 671 2528 true false false
+psc 4 5 492 494 670 2534 true false false
+psc 5 0 491 493 669 2540 true false false
+psc 5 1 490 492 668 2546 true false false
+psc 5 2 489 491 667 2552 true false false
+psc 5 3 488 490 666 2558 true false false
+psc 5 4 487 489 665 2564 true false false
+psc 5 5 486 488 664 2570 true false false
+psc_base 0 0 593 595 771 2576 true false false
+psc_base 0 1 592 594 770 2687 true false false
+psc_base 0 2 591 593 769 2750 true false false
+psc_base 0 3 590 592 768 2813 true false false
+psc_base 0 4 589 591 767 2876 true false false
+psc_base 0 5 588 590 766 2939 true false false
+psc_base 1 0 587 589 765 3002 true false false
+psc_base 1 1 586 588 764 3023 true false false
+psc_base 1 2 585 587 763 3032 true false false
+psc_base 1 3 584 586 762 3041 true false false
+psc_base 1 4 583 585 761 3050 true false false
+psc_base 1 5 582 584 760 3059 true false false
+psc_base 2 0 581 583 759 3068 true false false
+psc_base 2 1 580 582 758 3089 true false false
+psc_base 2 2 579 581 757 3098 true false false
+psc_base 2 3 578 580 756 3107 true false false
+psc_base 2 4 577 579 755 3116 true false false
+psc_base 2 5 576 578 754 3125 true false false
+psc_base 3 0 575 577 753 3134 true false false
+psc_base 3 1 574 576 752 3155 true false false
+psc_base 3 2 573 575 751 3164 true false false
+psc_base 3 3 572 574 750 3173 true false false
+psc_base 3 4 571 573 749 3182 true false false
+psc_base 3 5 570 572 748 3191 true false false
+psc_base 4 0 569 571 747 3200 true false false
+psc_base 4 1 568 570 746 3221 true false false
+psc_base 4 2 567 569 745 3230 true false false
+psc_base 4 3 566 568 744 3239 true false false
+psc_base 4 4 565 567 743 3248 true false false
+psc_base 4 5 564 566 742 3257 true false false
+psc_base 5 0 563 565 741 3266 true false false
+psc_base 5 1 562 564 740 3287 true false false
+psc_base 5 2 561 563 739 3296 true false false
+psc_base 5 3 560 562 738 3305 true false false
+psc_base 5 4 559 561 737 3314 true false false
+psc_base 5 5 558 560 736 3323 true false false
+psc_f 0 0 557 559 735 3332 true false false
+psc_f 0 1 556 558 734 3333 true false false
+psc_f 0 2 555 557 733 3334 true false false
+psc_f 0 3 554 556 732 3335 true false false
+psc_f 0 4 553 555 731 3336 true false false
+psc_f 0 5 552 554 730 3337 true false false
+psc_f 1 0 551 553 729 3338 true false false
+psc_f 1 1 550 552 728 3339 true false false
+psc_f 1 2 549 551 727 3340 true false false
+psc_f 1 3 548 550 726 3341 true false false
+psc_f 1 4 547 549 725 3342 true false false
+psc_f 1 5 546 548 724 3343 true false false
+psc_f 2 0 545 547 723 3344 true false false
+psc_f 2 1 544 546 722 3345 true false false
+psc_f 2 2 543 545 721 3346 true false false
+psc_f 2 3 542 544 720 3347 true false false
+psc_f 2 4 541 543 719 3348 true false false
+psc_f 2 5 540 542 718 3349 true false false
+psc_f 3 0 539 541 717 3350 true false false
+psc_f 3 1 538 540 716 3351 true false false
+psc_f 3 2 537 539 715 3352 true false false
+psc_f 3 3 536 538 714 3353 true false false
+psc_f 3 4 535 537 713 3354 true false false
+psc_f 3 5 534 536 712 3355 true false false
+psc_f 4 0 533 535 711 3356 true false false
+psc_f 4 1 532 534 710 3357 true false false
+psc_f 4 2 531 533 709 3358 true false false
+psc_f 4 3 530 532 708 3359 true false false
+psc_f 4 4 529 531 707 3360 true false false
+psc_f 4 5 528 530 706 3361 true false false
+psc_f 5 0 527 529 705 3362 true false false
+psc_f 5 1 526 528 704 3363 true false false
+psc_f 5 2 525 527 703 3364 true false false
+psc_f 5 3 524 526 702 3365 true false false
+psc_f 5 4 523 525 701 3366 true false false
+psc_f 5 5 522 524 700 3367 true false false
+sb_rf 0 0 359 361 537 3505 true false (- 4) (- 4)
+sb_rf 0 1 358 360 536 3510 true true (- 4) (- 3)
+sb_rf 0 2 357 359 535 3515 true true (- 4) (- 2)
+sb_rf 0 3 356 358 534 3520 true true (- 4) (- 1)
+sb_rf 0 4 355 357 533 3525 true false (- 4) (- 2)
+sb_rf 0 5 354 356 532 3530 true true (- 4) 0
+sb_rf 1 0 353 355 531 3535 true false (- 3) (- 4)
+sb_rf 1 1 352 354 530 3539 true false (- 3) (- 3)
+sb_rf 1 2 351 353 529 3543 true true (- 3) (- 2)
+sb_rf 1 3 350 352 528 3547 true true (- 3) (- 1)
+sb_rf 1 4 349 351 527 3551 true false (- 3) (- 2)
+sb_rf 1 5 348 350 526 3555 true true (- 3) 0
+sb_rf 2 0 347 349 525 3559 true false (- 2) (- 4)
+sb_rf 2 1 346 348 524 3563 true false (- 2) (- 3)
+sb_rf 2 2 345 347 523 3567 true false (- 2) (- 2)
+sb_rf 2 3 344 346 522 3571 true true (- 2) (- 1)
+sb_rf 2 4 343 345 521 3575 true false (- 2) (- 2)
+sb_rf 2 5 342 344 520 3579 true true (- 2) 0
+sb_rf 3 0 341 343 519 3583 true false (- 1) (- 4)
+sb_rf 3 1 340 342 518 3587 true false (- 1) (- 3)
+sb_rf 3 2 339 341 517 3591 true false (- 1) (- 2)
+sb_rf 3 3 338 340 516 3595 true false (- 1) (- 1)
+sb_rf 3 4 337 339 515 3599 true false (- 1) (- 2)
+sb_rf 3 5 336 338 514 3603 true true (- 1) 0
+sb_rf 4 0 335 337 513 3607 true false (- 2) (- 4)
+sb_rf 4 1 334 336 512 3611 true false (- 2) (- 3)
+sb_rf 4 2 333 335 511 3615 true false (- 2) (- 2)
+sb_rf 4 3 332 334 510 3619 true false (- 2) (- 1)
+sb_rf 4 4 331 333 509 3623 true false (- 2) (- 2)
+sb_rf 4 5 330 332 508 3627 true false (- 2) 0
+sb_rf 5 0 329 331 507 3631 true false 0 (- 4)
+sb_rf 5 1 328 330 506 3635 true false 0 (- 3)
+sb_rf 5 2 327 329 505 3639 true false 0 (- 2)
+sb_rf 5 3 326 328 504 3643 true false 0 (- 1)
+sb_rf 5 4 325 327 503 3647 true false 0 (- 2)
+sb_rf 5 5 324 326 502 3651 true false 0 0
+sc 0 0 395 397 573 3655 true false unassigned unassigned
+sc 0 1 394 396 572 3659 true false unassigned unassigned
+sc 0 2 393 395 571 3663 true false unassigned unassigned
+sc 0 3 392 394 570 3667 true false unassigned unassigned
+sc 0 4 391 393 569 3671 true false unassigned unassigned
+sc 0 5 390 392 568 3675 true false unassigned unassigned
+sc 1 0 389 391 567 3679 true false unassigned unassigned
+sc 1 1 388 390 566 3682 true false unassigned unassigned
+sc 1 2 387 389 565 3685 true false unassigned unassigned
+sc 1 3 386 388 564 3688 true false unassigned unassigned
+sc 1 4 385 387 563 3691 true false unassigned unassigned
+sc 1 5 384 386 562 3694 true false unassigned unassigned
+sc 2 0 383 385 561 3697 true false unassigned unassigned
+sc 2 1 382 384 560 3700 true false unassigned unassigned
+sc 2 2 381 383 559 3703 true false unassigned unassigned
+sc 2 3 380 382 558 3706 true false unassigned unassigned
+sc 2 4 379 381 557 3709 true false unassigned unassigned
+sc 2 5 378 380 556 3712 true false unassigned unassigned
+sc 3 0 377 379 555 3715 true false unassigned unassigned
+sc 3 1 376 378 554 3718 true false unassigned unassigned
+sc 3 2 375 377 553 3721 true false unassigned unassigned
+sc 3 3 374 376 552 3724 true false unassigned unassigned
+sc 3 4 373 375 551 3727 true false unassigned unassigned
+sc 3 5 372 374 550 3730 true false unassigned unassigned
+sc 4 0 371 373 549 3733 true false unassigned unassigned
+sc 4 1 370 372 548 3736 true false unassigned unassigned
+sc 4 2 369 371 547 3739 true false unassigned unassigned
+sc 4 3 368 370 546 3742 true false unassigned unassigned
+sc 4 4 367 369 545 3745 true false unassigned unassigned
+sc 4 5 366 368 544 3748 true false unassigned unassigned
+sc 5 0 365 367 543 3751 true false unassigned unassigned
+sc 5 1 364 366 542 3754 true false unassigned unassigned
+sc 5 2 363 365 541 3757 true false unassigned unassigned
+sc 5 3 362 364 540 3760 true false unassigned unassigned
+sc 5 4 361 363 539 3763 true false unassigned unassigned
+sc 5 5 360 362 538 3766 true false unassigned unassigned
