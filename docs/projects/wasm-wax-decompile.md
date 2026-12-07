@@ -1994,6 +1994,31 @@ production `RoundTrip.pipeline (bMod t e)` returns `bMod t e`. It composes `pipe
 a right operand (`bRight`), a bare-block body (`bBody`), and a nested bare block heading a chain
 (`bRep`). The round trip is structural; there is no semantic or byte claim.
 
+### Rotation-free `BTree` from bytes back to Core (`BTreeBytes`)
+
+**Byte entry, with no hypothesis on the tree.** Production `Convert.decompileBytes` reads bytes
+of `bMod t e` as `bAst t e`:
+
+* `decompileBytes_bMod_of_encodes` covers any bytes in the Core grammar (`Encodes`);
+* `decompileBytes_bMod_of_encoded` covers the production encoder's bytes, whenever
+  `encodeModule?` succeeds.
+
+The decoder's locals limit is discharged, because the module declares no locals.
+
+**From bytes to Core.** `bytes_compileCore_bt` (and `…_of_encoded`) continue through production
+render and `parseString` to `RoundTrip.compileCore`, which returns `bMod t e` itself. The
+premises are `e.NoRot` and the shared bound `e.depth + 2 ≤ Lower.dispatchFuel`. The theorem
+composes `sourcePrefix_noRot`, `lowerBT_of` and `resolveToCore_btLowered`.
+
+`BTreeBytes.Tests` checks the whole chain by `#guard` on `bRight`, `bBody` and `bRep`, as
+executable samples: encode, decompile, render, parse, `compileCore`, and re-encode to the same
+bytes.
+
+**Not proved:** encoder success, and so the exact-bytes fixpoint. The existing encoder seam
+(`XTreeBytes`) covers block-free `XTree` code only. Given encoder success, the fixpoint follows,
+since `compileCore` returns `bMod t e`. That is a separate later slice. There are also no
+arbitrary-byte claims and no semantic claims.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
