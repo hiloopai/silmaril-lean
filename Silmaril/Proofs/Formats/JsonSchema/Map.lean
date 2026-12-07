@@ -207,26 +207,33 @@ theorem plan_map (h : D₁.Embeds D₂ f) (defs : List (String × Schema)) (ks :
       List.map_filterMap, Function.comp_def, h.regex] <;> rfl
 
 omit [DecidableEq A] [DecidableEq B] in
-theorem run_mapInst {r₁ : Schema → Inst A → Option Bool} {r₂ : Schema → Inst B → Option Bool}
-    (hr : ∀ s v, r₂ s (v.map f) = r₁ s v) (p : Plan A) : (p.mapInst f).run r₂ = p.run r₁ := by
-  simp [Plan.run, Plan.mapInst, Function.comp_def, hr]
+theorem run_mapInst (c : Combine) {r₁ : Schema → Inst A → Option Bool}
+    {r₂ : Schema → Inst B → Option Bool} (hr : ∀ s v, r₂ s (v.map f) = r₁ s v) (p : Plan A) :
+    (p.mapInst f).runWith c r₂ = p.runWith c r₁ := by
+  simp [Plan.runWith, Plan.mapInst, Function.comp_def, hr]
 
-theorem step_map (h : D₁.Embeds D₂ f) (doc : Document) {r₁ : Schema → Inst A → Option Bool}
-    {r₂ : Schema → Inst B → Option Bool} (hr : ∀ s v, r₂ s (v.map f) = r₁ s v) (s : Schema)
-    (v : Inst A) : step D₂ doc r₂ s (v.map f) = step D₁ doc r₁ s v := by
+theorem step_map (c : Combine) (h : D₁.Embeds D₂ f) (doc : Document)
+    {r₁ : Schema → Inst A → Option Bool} {r₂ : Schema → Inst B → Option Bool}
+    (hr : ∀ s v, r₂ s (v.map f) = r₁ s v) (s : Schema) (v : Inst A) :
+    stepWith c D₂ doc r₂ s (v.map f) = stepWith c D₁ doc r₁ s v := by
   cases s with
   | bool => rfl
   | obj ks =>
-    simp only [step]
-    congr 2
-    funext k
+    simp only [stepWith]
+    congr 1
+    apply List.map_congr_left
+    intro k _
     rw [plan_map h]
-    cases plan D₁ doc.defs ks k v <;> simp [run_mapInst hr]
+    cases plan D₁ doc.defs ks k v <;> simp [run_mapInst c hr]
 
-theorem eval_map (h : D₁.Embeds D₂ f) (doc : Document) :
-    ∀ n s v, eval D₂ doc n s (v.map f) = eval D₁ doc n s v
+theorem evalWith_map (c : Combine) (h : D₁.Embeds D₂ f) (doc : Document) :
+    ∀ n s v, evalWith c D₂ doc n s (v.map f) = evalWith c D₁ doc n s v
   | 0, _, _ => rfl
-  | n + 1, s, v => step_map h doc (eval_map h doc n) s v
+  | n + 1, s, v => step_map c h doc (evalWith_map c h doc n) s v
+
+theorem eval_map (h : D₁.Embeds D₂ f) (doc : Document) (n : Nat) (s : Schema) (v : Inst A) :
+    eval D₂ doc n s (v.map f) = eval D₁ doc n s v :=
+  evalWith_map Verdict.early h doc n s v
 
 end Plans
 

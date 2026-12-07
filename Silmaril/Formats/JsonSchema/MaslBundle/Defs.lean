@@ -30,9 +30,11 @@ listed under the gaps.
   is open-ended, so it is not an `enum`.
 * Web Tiles "Tile Manifests": the manifest "must have a `name` and a `resources` entry, and
   `resources` must include a `/` entry" (`required` at both levels).
-* Web Tiles "Appendix: Tiles Lexicon": on AT a resource's `src` is a blob: `$type` (`const`
-  `blob`), `ref` (a `cid-link`), `size` (a non-negative integer) and `mimeType` (a string) are
-  required (`atBlob`).
+* Web Tiles "Appendix: Tiles Lexicon": on AT a resource's `src` is a blob. "The `$type` is
+  required" (`const` `blob`), `ref` links the CID (a `cid-link`), and "the `size` is required"
+  (a non-negative integer). `mimeType` is a string when present. The appendix says it "is
+  required by at least some PDS versions", which is a deployment constraint, not a requirement
+  of the specification, so `atBlob` does not require it.
 
 MASL says other resource-entry members "must be ignored" and authors may add namespaced members,
 so no schema here sets `additionalProperties` to `false`.
@@ -42,9 +44,12 @@ so no schema here sets `additionalProperties` to `false`.
 * `imagesResolve`: MASL "App Manifest": each `icons`/`screenshots` `src` "must be a path that
   matches an entry in the `resources` map". JSON Schema cannot compare one value with another
   instance's member names.
-* `unresolvedHeaders`: MASL "HTTP Headers": `sourcemap` and `speculation-rules` "must point to
-  another resource in the resources map"; for `sourcemap` an implementation "must ignore the
-  header otherwise". These are processing results, not validity verdicts.
+* `ignoredSourcemaps`: MASL "HTTP Headers": `sourcemap` "must point to another resource in the
+  resources map. Implementations must verify that this is the case and must ignore the header
+  otherwise". A dangling `sourcemap` is therefore ignored, not an error.
+* `speculationRulesResolve`: `speculation-rules` "must point to another resource in the resources
+  map", with no ignore clause, so a dangling value violates MASL. (Web Tiles then drops the
+  header in execution contexts.)
 * `lexiconLengthsOk`: the Web Tiles lexicon's `maxLength` for `name` (1000) and `description`
   (3000). Lexicon counts UTF-8 bytes, JSON Schema `maxLength` counts code points, so this is a
   separate check on `String.utf8ByteSize`.
@@ -83,7 +88,7 @@ def image (extra : List String) : Schema :=
 
 /-- The AT blob reference that replaces a CID `src` on AT (Web Tiles lexicon appendix). -/
 def atBlob : Schema :=
-  .obj [.type ["object"], .required ["$type", "ref", "size", "mimeType"],
+  .obj [.type ["object"], .required ["$type", "ref", "size"],
     .properties [("$type", .obj [.const (.string "blob")]), ("ref", cidLink),
       ("size", .obj [.type ["integer"], .minimum 0]), ("mimeType", string)]]
 
@@ -151,15 +156,21 @@ def imagesResolve (v : Value Link) : Bool :=
         | _ => true
     | _ => true
 
-/-- `(resource path, header)` pairs whose `sourcemap` or `speculation-rules` value names no
-resource (MASL "HTTP Headers"). Such a header is ignored, not an error. -/
-def unresolvedHeaders (v : Value Link) : List (String × String) :=
+/-- Resource paths whose `header` value is a string naming no *other* resource. -/
+def danglingHeader (header : String) (v : Value Link) : List String :=
   match member? v "resources" with
-  | some (.object ms) => ms.flatMap fun m => ["sourcemap", "speculation-rules"].filterMap fun h =>
-      match member? m.2 h with
-      | some (.string target) => if (ms.map (·.1)).contains target then none else some (m.1, h)
+  | some (.object ms) => ms.filterMap fun m =>
+      match member? m.2 header with
+      | some (.string target) =>
+        if target != m.1 && (ms.map (·.1)).contains target then none else some m.1
       | _ => none
   | _ => []
+
+/-- Resources whose `sourcemap` names no resource; MASL says to ignore that header. -/
+def ignoredSourcemaps (v : Value Link) : List String := danglingHeader "sourcemap" v
+
+/-- Every `speculation-rules` value names a resource (a MASL "must" without an ignore clause). -/
+def speculationRulesResolve (v : Value Link) : Bool := (danglingHeader "speculation-rules" v).isEmpty
 
 /-- The Web Tiles lexicon's `maxLength` limits, in UTF-8 bytes as Lexicon counts them. -/
 def lexiconLengthsOk (v : Value Link) : Bool :=

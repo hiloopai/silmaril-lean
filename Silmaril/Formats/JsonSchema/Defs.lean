@@ -24,11 +24,15 @@ leaf satisfies (none for JSON), and an ECMA-262 regular-expression oracle that m
 `none` for patterns outside the fragment it implements.
 
 **Semantics.** Every keyword compiles to a `Plan`: a list of (subschema, subinstance) queries and
-a pure verdict over their answers. `eval` is the Kleene iteration of one `step` with explicit
+a pure verdict over their answers. `eval` is the Kleene iteration of one `stepWith` with explicit
 fuel: `none` means "not decided within this fuel" (or an unresolved `$ref`, or an unsupported
-pattern), `some b` is the verdict. `Decides` and `Valid` quantify over fuel. Evaluation is eager:
-every query of every keyword is answered, including the branch of `if` not taken. Core §9.4.1
-leaves infinitely recursive schemas undefined; this module leaves them undecided.
+pattern), `some b` is the verdict. `Decides` and `Valid` quantify over fuel. Evaluation
+short-circuits (`Verdict.early`): a keyword is decided once every completion of its unknown
+answers gives the same verdict, so an untaken `else`, an `anyOf` branch after a witness, or a
+conjunct after a failing one is never needed. The eager `evalStrict` answers every query; `eval`
+decides everything it decides, with the same verdict (`Thms.evalStrict_le_eval`), and an early
+verdict is the verdict of every completion (`Thms.early_sound`). Core §9.4.1 leaves infinitely
+recursive schemas undefined; a verdict that depends on one stays undecided.
 
 ## Coverage of the 2020-12 assertion keywords
 
@@ -41,17 +45,19 @@ Implemented (each by `plan`):
 * Core §10.2 `allOf`, `anyOf`, `oneOf`, `not`, `if`/`then`/`else`, `dependentSchemas`;
   §10.3 `prefixItems`, `items`, `contains`, `properties`, `patternProperties`,
   `additionalProperties`, `propertyNames`; boolean schemas (§4.3.2).
-* Core §8.2.3.1 `$ref`, for the form `#/$defs/<name>` resolved against the document's
-  top-level `$defs`.
+* Core §8.2.3.1 `$ref` as a lookup of a named target in `Document.defs`. `Load` names each
+  same-document JSON Pointer reference (`#`, `#/$defs/a`, `#/properties/x/items`, …) by its
+  decoded pointer and stores the loaded target.
 * Every annotation-only keyword (`title`, `description`, `default`, `deprecated`, `readOnly`,
   `writeOnly`, `examples`, `$comment`, `format` under the default format-annotation vocabulary
   (Validation §7.2.1), `contentEncoding`, `contentMediaType`, `contentSchema`) and every unknown
   keyword (Core §4.3.1) is `annotation`, which asserts nothing.
 
 Not implemented: `unevaluatedItems`, `unevaluatedProperties` (they need annotation results),
-`$dynamicRef`/`$dynamicAnchor`, `$id`/`$anchor`, JSON Pointer references other than
-`#/$defs/<name>`, remote references, `$vocabulary` processing, the format-assertion vocabulary,
-and output formats (Core §12). ECMA-262 regular expressions are a parameter, not a model.
+`$dynamicRef`/`$dynamicAnchor`, `$anchor`, embedded resources (`$id` below the root), references
+to other resources, `$vocabulary` processing, the format-assertion vocabulary, and output formats
+(Core §12). ECMA-262 regular expressions are a parameter, not a model. `Load` rejects documents
+that use any of these, instead of treating them as unknown keywords.
 -/
 
 @[expose] public section
@@ -183,16 +189,17 @@ inductive Keyword where
   | patternProperties (schemas : List (String × Schema))
   | additionalProperties (schema : Schema)
   | propertyNames (schema : Schema)
-  /-- `{"$ref": "#/$defs/<name>"}`. -/
+  /-- `$ref` to the target `name` of `Document.defs` (for loaded documents, a decoded JSON
+  Pointer such as `/$defs/a` or `""` for the root). -/
   | ref (name : String)
   /-- Any annotation-only or unknown keyword. -/
   | annotation (name : String) (value : Json)
 end
 
-/-- The schema `{"$ref": "#/$defs/<name>"}`. -/
+/-- The schema that only refers to the target `name`. -/
 def Schema.ref (name : String) : Schema := .obj [.ref name]
 
-/-- A schema resource: its root schema and its top-level `$defs`. -/
+/-- A schema resource: its root schema and the named targets of its references. -/
 structure Document where
   defs : List (String × Schema)
   root : Schema
@@ -205,15 +212,59 @@ structure Dialect (Leaf : Type) where
   `none` marks a pattern outside the implemented fragment. -/
   regex : String → String → Option Bool
 
-/-- A keyword's subschema queries and its verdict over their answers, in query order. -/
+/-- How a keyword's verdict depends on the answers to its queries. -/
+inductive Verdict where
+  /-- Every answer is `true`: `allOf` and the applicators over child instances. -/
+  | all
+  /-- The number of `true` answers lies in `[lo, hi]` (`hi = none`: no upper bound). This is
+  `anyOf` (`[1, ∞)`), `oneOf` (`[1, 1]`), `not` (`[0, 0]`), `contains`
+  (`[minContains, maxContains]`) and a constant (no queries: `[0, ∞)` or `[1, ∞)`). -/
+  | count (lo : Nat) (hi : Option Nat)
+  /-- `if`/`then`/`else` on answers `[c, t, e]`: `t` if `c`, otherwise `e`. -/
+  | cond
+  deriving DecidableEq
+
+/-- The verdict when every query is answered. -/
+def Verdict.total : Verdict → List Bool → Bool
+  | .all, bs => decide (bs.length ≤ bs.count true)
+  | .count lo hi, bs => decide (lo ≤ bs.count true) && hi.all (bs.count true ≤ ·)
+  | .cond, [c, t, e] => if c then t else e
+  | .cond, _ => false
+
+/-- `bs` completes the partial answers `xs`: it agrees with every known answer. -/
+inductive Verdict.Completes : List (Option Bool) → List Bool → Prop
+  | nil : Completes [] []
+  | known {b xs bs} : Completes xs bs → Completes (some b :: xs) (b :: bs)
+  | unknown {b xs bs} : Completes xs bs → Completes (none :: xs) (b :: bs)
+
+/-- Strict reading: undecided unless every answer is known. -/
+def Verdict.strict (v : Verdict) (xs : List (Option Bool)) : Option Bool :=
+  (xs.mapM id).map v.total
+
+/-- A count verdict with `t` known `true` answers and `u` unknown ones: every completion has
+between `t` and `t + u` true answers. -/
+def Verdict.countEarly (lo : Nat) (hi : Option Nat) (t u : Nat) : Option Bool :=
+  if hi.any (· < t) || decide (t + u < lo) then some false
+  else if decide (lo ≤ t) && hi.all (t + u ≤ ·) then some true
+  else none
+
+/-- Short-circuit reading: decide as soon as every completion of the unknown answers gives the
+same verdict. A `cond` needs only its condition and the branch it selects. -/
+def Verdict.early : Verdict → List (Option Bool) → Option Bool
+  | .all, xs => countEarly xs.length none (xs.count (some true)) (xs.count none)
+  | .count lo hi, xs => countEarly lo hi (xs.count (some true)) (xs.count none)
+  | .cond, [c, t, e] => c.bind fun c => if c then t else e
+  | .cond, _ => some false
+
+/-- A keyword's subschema queries and the verdict over their answers, in query order. -/
 structure Plan (Leaf : Type) where
   queries : List (Schema × Inst Leaf)
-  verdict : List Bool → Bool
+  verdict : Verdict
 
 namespace Plan
 variable {L : Type}
-def const (b : Bool) : Plan L := ⟨[], fun _ => b⟩
-def all (queries : List (Schema × Inst L)) : Plan L := ⟨queries, fun bs => bs.all id⟩
+def const (b : Bool) : Plan L := ⟨[], .count (!b).toNat none⟩
+def all (queries : List (Schema × Inst L)) : Plan L := ⟨queries, .all⟩
 end Plan
 
 section Siblings
@@ -297,23 +348,19 @@ def plan (D : Dialect L) (defs : List (String × Schema)) (siblings : List Keywo
   | .dependentRequired deps, .object ms =>
       some (.const (deps.all fun d => !Inst.hasKey ms d.1 || d.2.all fun n => Inst.hasKey ms n))
   | .allOf ss, v => some (.all (ss.map (·, v)))
-  | .anyOf ss, v => some ⟨ss.map (·, v), fun bs => bs.any id⟩
-  | .oneOf ss, v => some ⟨ss.map (·, v), fun bs => (bs.filter id).length == 1⟩
-  | .not s, v => some ⟨[(s, v)], fun bs => !bs.all id⟩
+  | .anyOf ss, v => some ⟨ss.map (·, v), .count 1 none⟩
+  | .oneOf ss, v => some ⟨ss.map (·, v), .count 1 (some 1)⟩
+  | .not s, v => some ⟨[(s, v)], .count 0 (some 0)⟩
   | .ifSchema s, v =>
       if (siblingThen siblings).isNone && (siblingElse siblings).isNone then some (.const true)
       else some ⟨[(s, v), ((siblingThen siblings).getD (.bool true), v),
-          ((siblingElse siblings).getD (.bool true), v)],
-        fun | [c, t, e] => if c then t else e | _ => false⟩
+          ((siblingElse siblings).getD (.bool true), v)], .cond⟩
   | .dependentSchemas deps, .object ms =>
       some (.all ((deps.filter fun d => Inst.hasKey ms d.1).map (·.2, .object ms)))
   | .prefixItems ss, .array xs => some (.all (ss.zip xs))
   | .items s, .array xs => some (.all ((xs.drop (siblingPrefix siblings)).map (s, ·)))
   | .contains s, .array xs =>
-      some ⟨xs.map (s, ·), fun bs =>
-        let count := (bs.filter id).length
-        decide (siblingMinContains siblings ≤ count) &&
-          ((siblingMaxContains siblings).all (count ≤ ·))⟩
+      some ⟨xs.map (s, ·), .count (siblingMinContains siblings) (siblingMaxContains siblings)⟩
   | .properties ps, .object ms =>
       some (.all (ps.filterMap fun p => (Inst.lookup ms p.1).map (p.2, ·)))
   | .patternProperties ps, .object ms => (patternQueries D ps ms).map .all
@@ -323,21 +370,37 @@ def plan (D : Dialect L) (defs : List (String × Schema)) (siblings : List Keywo
   | .ref name, v => (defs.lookup name).map fun s => .all [(s, v)]
   | _, _ => some (.const true)
 
-/-- Answer a plan's queries with `answer`; undecided if any query is. -/
-def Plan.run (answer : Schema → Inst L → Option Bool) (p : Plan L) : Option Bool :=
-  (p.queries.mapM fun q => answer q.1 q.2).map p.verdict
+/-- A reading of verdicts on partially known answers (`Verdict.early` or `Verdict.strict`). -/
+abbrev Combine := Verdict → List (Option Bool) → Option Bool
 
-/-- One unfolding: a schema object is the conjunction of its keywords. -/
-def step (D : Dialect L) (doc : Document) (answer : Schema → Inst L → Option Bool) :
-    Schema → Inst L → Option Bool
+/-- Answer a plan's queries with `answer` and combine the answers. -/
+def Plan.runWith (c : Combine) (answer : Schema → Inst L → Option Bool) (p : Plan L) :
+    Option Bool :=
+  c p.verdict (p.queries.map fun q => answer q.1 q.2)
+
+/-- One unfolding: a schema object is the conjunction of its keywords. A keyword whose plan is
+`none` (unresolved `$ref`, unsupported pattern) is an unknown conjunct. -/
+def stepWith (c : Combine) (D : Dialect L) (doc : Document)
+    (answer : Schema → Inst L → Option Bool) : Schema → Inst L → Option Bool
   | .bool b, _ => some b
-  | .obj ks, v => (ks.mapM fun k => (plan D doc.defs ks k v).bind (Plan.run answer)).map
-      (·.all id)
+  | .obj ks, v =>
+    c .all (ks.map fun k => (plan D doc.defs ks k v).bind (Plan.runWith c answer))
 
-/-- `n` unfoldings of `step`; with no fuel nothing is decided. -/
-def eval (D : Dialect L) (doc : Document) : Nat → Schema → Inst L → Option Bool
+/-- `n` unfoldings of `stepWith c`; with no fuel nothing is decided. -/
+def evalWith (c : Combine) (D : Dialect L) (doc : Document) :
+    Nat → Schema → Inst L → Option Bool
   | 0 => fun _ _ => none
-  | n + 1 => step D doc (eval D doc n)
+  | n + 1 => stepWith c D doc (evalWith c D doc n)
+
+/-- The semantics: short-circuit evaluation. -/
+def eval (D : Dialect L) (doc : Document) : Nat → Schema → Inst L → Option Bool :=
+  evalWith Verdict.early D doc
+
+/-- The eager reference evaluation: every query of every keyword is answered, so for example an
+untaken `else` that recurses forever leaves the verdict undecided. `eval` extends it
+(`Thms.evalStrict_le_eval`). -/
+def evalStrict (D : Dialect L) (doc : Document) : Nat → Schema → Inst L → Option Bool :=
+  evalWith Verdict.strict D doc
 
 /-- Some fuel decides schema `s` on instance `v` with verdict `b`. -/
 def Decides (D : Dialect L) (doc : Document) (s : Schema) (v : Inst L) (b : Bool) : Prop :=

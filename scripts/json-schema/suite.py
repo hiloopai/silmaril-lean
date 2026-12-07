@@ -1,16 +1,27 @@
 #!/usr/bin/env python3
-"""Translate the JSON-Schema-Test-Suite 2020-12 validation tests that lie in the slice of
-`Silmaril.Formats.JsonSchema` into kernel-checked Lean examples.
+"""Turn the JSON-Schema-Test-Suite 2020-12 validation tests into kernel-checked Lean examples
+over real bytes: each schema and instance is emitted as its JSON text, and the example states
+what `Load.validateJsonText` reports for it.
 
 Usage: suite.py SUITE_DIR [--check]
 
-SUITE_DIR is a checkout of https://github.com/json-schema-org/JSON-Schema-Test-Suite at
-the commit pinned below. The output is `Silmaril/Formats/JsonSchema/Suite.lean`; `--check`
-fails if that file differs from a fresh translation. A test case is translated when its
-schema uses only implemented keywords, `$ref` only in the form `#/$defs/<name>` (with `$defs`
-at the root), patterns only in the `prefixRegex` fragment, and instances with no lone
-surrogates. Cases tagged `format-assertion` need a behaviour this slice does not provide (the
-suite's tag rule). Every other compatible test is counted with the reason it was left out.
+SUITE_DIR is a checkout of https://github.com/json-schema-org/JSON-Schema-Test-Suite at the
+commit pinned below. Output: `Silmaril/Formats/JsonSchema/Suite.lean`; `--check` fails if it
+differs from a fresh translation. For every test case compatible with 2020-12 the script
+predicts one of:
+
+* the suite's verdict (`.outcome .valid` / `.outcome .invalid`);
+* `.outcome .undecided`, for the tests listed in `undecided.json` (a pattern outside
+  `prefixRegex` is needed for the verdict);
+* `.instanceMalformed`, for instances with an unpaired surrogate (outside the data model);
+* a schema error of class `unsupported`, when the schema uses a standard keyword or reference
+  form outside the slice (checked once per test case);
+* for `optional/dependencies-compatibility.json`, which asks for draft-07 `dependencies`, the
+  error class `unsupported` under `UnknownPolicy.reject`.
+
+Every prediction is checked by the Lean kernel, so a wrong prediction fails the build. Only test
+cases tagged `format-assertion` are not emitted (the suite's tag rule: this implementation does
+not provide format assertion).
 """
 
 import decimal
@@ -18,152 +29,84 @@ import json
 import pathlib
 import subprocess
 import sys
-from fractions import Fraction
 
 COMMIT = "e2a68a15cd490750fd6b95e604e4054d7d978d1f"
 OUT = pathlib.Path("Silmaril/Formats/JsonSchema/Suite.lean")
 FUEL = 64
 META = "https://json-schema.org/draft/2020-12/schema"
 
-NUM = {"multipleOf", "maximum", "exclusiveMaximum", "minimum", "exclusiveMinimum"}
-NAT = {"maxLength", "minLength", "maxItems", "minItems", "maxContains", "minContains",
-       "maxProperties", "minProperties"}
-ONE = {"not": "not", "if": "ifSchema", "then": "thenSchema", "else": "elseSchema",
-       "items": "items", "contains": "contains", "additionalProperties": "additionalProperties",
-       "propertyNames": "propertyNames"}
-MANY = {"allOf", "anyOf", "oneOf", "prefixItems"}
-NAMED = {"properties", "patternProperties", "dependentSchemas"}
-UNSUPPORTED = {"$id", "$anchor", "$dynamicRef", "$dynamicAnchor", "$recursiveRef",
-               "$recursiveAnchor", "$vocabulary", "unevaluatedItems", "unevaluatedProperties"}
-META_CHARS = set("\\^$.|?*+()[]{}")
+UNSUPPORTED = {"$anchor", "$dynamicRef", "$dynamicAnchor", "$vocabulary", "unevaluatedItems",
+               "unevaluatedProperties"}
+SCHEMA_ONE = {"not", "if", "then", "else", "items", "contains", "additionalProperties",
+              "propertyNames", "contentSchema"}
+SCHEMA_MANY = {"allOf", "anyOf", "oneOf", "prefixItems"}
+SCHEMA_NAMED = {"properties", "patternProperties", "dependentSchemas", "$defs"}
+
+# ("file: case description", test description) of the tests whose verdict needs a pattern
+# outside prefixRegex. Each is checked to be `.outcome .undecided`.
+UNDECIDED = {tuple(k) for k in json.loads(
+    (pathlib.Path(__file__).parent / "undecided.json").read_text(encoding="utf-8"))}
 
 
-class Skip(Exception):
-    pass
-
-
-def lean_string(s):
-    out = []
-    for ch in s:
-        c = ord(ch)
-        if 0xD800 <= c <= 0xDFFF:
-            raise Skip("lone surrogate")
-        if ch == '"':
-            out.append('\\"')
-        elif ch == "\\":
-            out.append("\\\\")
-        elif c < 0x20 or c == 0x7F:
-            out.append("\\u%04X" % c)
-        elif c >= 0x80:
-            out.append("\\u%04X" % c if c < 0x10000 else ch)
-        else:
-            out.append(ch)
-    return '"' + "".join(out) + '"'
-
-
-def lean_rat(x):
-    q = Fraction(x)
-    if q.denominator == 1:
-        return "(%d : Rat)" % q.numerator if q.numerator >= 0 else "(-%d : Rat)" % -q.numerator
-    return "((%d : Rat) / %d)" % (q.numerator, q.denominator)
-
-
-def lean_json(v):
-    if v is None:
-        return ".null"
-    if v is True or v is False:
-        return ".bool %s" % ("true" if v else "false")
-    if isinstance(v, (int, decimal.Decimal)):
-        return ".number %s" % lean_rat(v)
-    if isinstance(v, str):
-        return ".string %s" % lean_string(v)
-    if isinstance(v, list):
-        return ".array [%s]" % ", ".join(lean_json(x) for x in v)
-    if isinstance(v, dict):
-        return ".object [%s]" % ", ".join("(%s, %s)" % (lean_string(k), lean_json(x))
-                                         for k, x in v.items())
-    raise Skip("value")
-
-
-def nat(v):
-    q = Fraction(v)
-    if q.denominator != 1 or q < 0:
-        raise Skip("non-integral count")
-    return str(q.numerator)
-
-
-def pattern(p):
-    if not (p.startswith("^") and not any(c in META_CHARS for c in p[1:])):
-        raise Skip("pattern outside prefixRegex")
-    return lean_string(p)
-
-
-def schema(s, root=False):
-    if s is True or s is False:
-        return ".bool %s" % ("true" if s else "false")
+def unsupported(s, root=True):
+    """The first reason the loader rejects `s` as unsupported, or None."""
     if not isinstance(s, dict):
-        raise Skip("non-schema")
-    kws = []
+        return None
     for k, v in s.items():
-        if k == "$defs" and root:
-            continue
-        if k == "$schema":
-            if v != META:
-                raise Skip("$schema other than 2020-12")
-            continue
-        if k in UNSUPPORTED or k == "$defs":
-            raise Skip(k)
-        if k == "dependencies":
-            # 2020-12 makes this an unknown keyword; the optional suite asks for draft-07 behaviour.
-            raise Skip("dependencies (draft-07 keyword)")
-        if k == "$ref":
-            name = v[len("#/$defs/"):] if v.startswith("#/$defs/") else None
-            if not name or any(c in name for c in "/~%"):
-                raise Skip("$ref other than #/$defs/<name>")
-            kws.append(".ref %s" % lean_string(name))
-        elif k == "type":
-            names = v if isinstance(v, list) else [v]
-            kws.append(".type [%s]" % ", ".join(lean_string(t) for t in names))
-        elif k == "enum":
-            kws.append(".enum [%s]" % ", ".join(lean_json(x) for x in v))
-        elif k == "const":
-            kws.append(".const (%s)" % lean_json(v))
-        elif k in NUM:
-            if isinstance(v, bool) or not isinstance(v, (int, decimal.Decimal)):
-                raise Skip("non-numeric bound")
-            kws.append(".%s %s" % (k, lean_rat(v)))
-        elif k in NAT:
-            kws.append(".%s %s" % (k, nat(v)))
-        elif k == "pattern":
-            kws.append(".pattern %s" % pattern(v))
-        elif k == "uniqueItems":
-            kws.append(".uniqueItems %s" % ("true" if v else "false"))
-        elif k == "required":
-            kws.append(".required [%s]" % ", ".join(lean_string(n) for n in v))
-        elif k == "dependentRequired":
-            kws.append(".dependentRequired [%s]" % ", ".join(
-                "(%s, [%s])" % (lean_string(n), ", ".join(lean_string(r) for r in rs))
-                for n, rs in v.items()))
-        elif k in ONE:
-            kws.append(".%s (%s)" % (ONE[k], schema(v)))
-        elif k in MANY:
-            kws.append(".%s [%s]" % (k, ", ".join(schema(x) for x in v)))
-        elif k in NAMED:
-            if k == "patternProperties":
-                for p in v:
-                    pattern(p)
-            kws.append(".%s [%s]" % (k, ", ".join(
-                "(%s, %s)" % (lean_string(n), schema(x)) for n, x in v.items())))
+        if k in UNSUPPORTED:
+            return k
+        if k == "$id" and not root:
+            return "$id below the root"
+        if k == "$schema" and root and v != META:
+            return "$schema of another dialect"
+        if k == "$ref" and isinstance(v, str) and not (v == "" or v == "#" or v.startswith("#/")):
+            return "$ref to another resource or an anchor"
+        if k in SCHEMA_ONE:
+            r = unsupported(v, False)
+        elif k in SCHEMA_MANY and isinstance(v, list):
+            r = next((x for x in (unsupported(i, False) for i in v) if x), None)
+        elif k in SCHEMA_NAMED and isinstance(v, dict):
+            r = next((x for x in (unsupported(i, False) for i in v.values()) if x), None)
         else:
-            kws.append(".annotation %s (%s)" % (lean_string(k), lean_json(v)))
-    return ".obj [%s]" % ", ".join(kws)
+            r = None
+        if r:
+            return r
+    return None
 
 
-def document(s):
-    defs = []
-    if isinstance(s, dict) and "$defs" in s:
-        defs = ["(%s, %s)" % (lean_string(n), schema(x)) for n, x in s["$defs"].items()]
-    return "⟨[%s], %s⟩" % (", ".join(defs), schema(s, root=True))
+def dump(v):
+    """JSON text with ASCII escapes; numbers keep their decimal spelling."""
+    if v is None:
+        return "null"
+    if v is True or v is False:
+        return "true" if v else "false"
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, decimal.Decimal):
+        return str(v)
+    if isinstance(v, str):
+        return json.dumps(v)
+    if isinstance(v, list):
+        return "[" + ",".join(dump(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ",".join(json.dumps(k) + ":" + dump(x) for k, x in v.items()) + "}"
+    raise TypeError(v)
+
+
+def lean_bytes(v):
+    text = dump(v)
+    assert text.isascii()
+    return '(u "%s")' % text.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def has_lone_surrogate(v):
+    if isinstance(v, str):
+        return any(0xD800 <= ord(c) <= 0xDFFF for c in v)
+    if isinstance(v, list):
+        return any(has_lone_surrogate(x) for x in v)
+    if isinstance(v, dict):
+        return any(has_lone_surrogate(k) or has_lone_surrogate(x) for k, x in v.items())
+    return False
 
 
 def compatible(spec, version=2020):
@@ -179,73 +122,105 @@ def compatible(spec, version=2020):
     return ok
 
 
+def one_line(text):
+    return " ".join(text.split())
+
+
 def translate(root):
     tests = root / "validation" / "tests"
     files = sorted(tests.glob("*.json")) + sorted((tests / "optional").glob("*.json"))
-    lines, summary = [], []
-    total = included = 0
+    body, summary = [], []
+    totals = {"verdict": 0, "undecided": 0, "malformed": 0, "unsupported": 0, "rejected": 0,
+              "skipped": 0}
     for path in files:
         rel = path.relative_to(tests).as_posix()
         data = json.loads(path.read_text(encoding="utf-8"), parse_float=decimal.Decimal)
         cases = [c for c in data["tests"] if compatible(c.get("compatibility"))]
-        n_all = sum(len(c["tests"]) for c in cases)
-        if n_all == 0:
+        if not cases:
             continue
-        n_in, reasons = 0, {}
+        counts = dict.fromkeys(totals, 0)
         for c in cases:
-            try:
-                if "format-assertion" in c.get("tags", []):
-                    raise Skip("format-assertion tag")
-                if "externalSchemas" in c:
-                    raise Skip("externalSchemas")
-                doc = document(c["schema"])
-                body = []
-                for t in c["tests"]:
-                    body.append((t, "%s" % lean_json(t["data"])))
-            except Skip as e:
-                reasons[str(e)] = reasons.get(str(e), 0) + len(c["tests"])
+            n = len(c["tests"])
+            if "format-assertion" in c.get("tags", []):
+                counts["skipped"] += n
                 continue
-            lines.append("")
-            lines.append("-- %s: %s" % (rel, c["description"].replace("\n", " ")))
-            lines.append("private def d%d : Document := %s" % (len(lines), doc))
-            name = "d%d" % (len(lines) - 1)
-            for t, inst in body:
-                lines.append("example : run %s (%s) = some %s := by decide +kernel -- %s" % (
-                    name, inst, "true" if t["valid"] else "false",
-                    t["description"].replace("\n", " ")))
-                n_in += 1
-        total += n_all
-        included += n_in
-        why = "; ".join("%d %s" % (n, r) for r, n in sorted(reasons.items()))
-        left = " (left out: %s)" % why if why else ""
-        summary.append("* `%s`: %d of %d%s" % (rel, n_in, n_all, left))
+            name = "s%d" % len(body)
+            body.append("")
+            body.append("-- %s: %s" % (rel, one_line(c["description"])))
+            body.append("private def %s : Bytes := %s" % (name, lean_bytes(c["schema"])))
+            if rel == "optional/dependencies-compatibility.json":
+                body.append("example : rejectKind %s = some .unsupported := by decide +kernel" % name)
+                counts["rejected"] += n
+                continue
+            why = unsupported(c["schema"])
+            if why:
+                body.append("example : schemaKind %s = some .unsupported := by decide +kernel -- %s"
+                            % (name, why))
+                counts["unsupported"] += n
+                continue
+            for t in c["tests"]:
+                key = ("%s: %s" % (rel, one_line(c["description"])), one_line(t["description"]))
+                if has_lone_surrogate(t["data"]):
+                    expected, kind = '.instanceMalformed "a string with an unpaired surrogate"', "malformed"
+                elif key in UNDECIDED:
+                    expected, kind = ".outcome .undecided", "undecided"
+                else:
+                    expected = ".outcome .%s" % ("valid" if t["valid"] else "invalid")
+                    kind = "verdict"
+                body.append("example : run %s %s = %s := by decide +kernel -- %s" % (
+                    name, lean_bytes(t["data"]), expected, one_line(t["description"])))
+                counts[kind] += 1
+        for k in totals:
+            totals[k] += counts[k]
+        parts = ["%d %s" % (counts[k], k) for k in totals if counts[k]]
+        summary.append("* `%s`: %s" % (rel, ", ".join(parts)))
     head = [
         "module",
         "",
-        "import Silmaril.Formats.JsonSchema.Defs",
+        "import Silmaril.Formats.JsonSchema.Load.Defs",
         "",
         "/-!",
-        "# JSON-Schema-Test-Suite, 2020-12 validation tests in the implemented slice",
+        "# JSON-Schema-Test-Suite 2020-12 validation tests, from bytes",
         "",
         "Generated by `scripts/json-schema/suite.py` from",
-        "https://github.com/json-schema-org/JSON-Schema-Test-Suite at `%s`" % COMMIT,
-        "(`validation/tests`, top level and `optional`, cases compatible with 2020-12). Each",
-        "`example` is the suite's expected verdict, checked by the kernel with fuel %d." % FUEL,
+        "https://github.com/json-schema-org/JSON-Schema-Test-Suite at",
+        "`%s` (`validation/tests` and `validation/tests/optional`, test cases" % COMMIT,
+        "compatible with 2020-12). Schemas and instances are their JSON texts; every example is",
+        "what `Load.validateJsonText` reports, checked by the kernel, with fuel %d." % FUEL,
         "",
-        "Translated tests: %d of %d compatible tests. Per file (translated of compatible):"
-        % (included, total),
+        "Tests by expected report:",
+        "* %d with the suite's verdict (`valid`/`invalid`);" % totals["verdict"],
+        "* %d `undecided` (a pattern outside `prefixRegex` decides them);" % totals["undecided"],
+        "* %d `instanceMalformed` (an unpaired surrogate is outside the data model);"
+        % totals["malformed"],
+        "* %d in test cases whose schema is rejected as `unsupported` (checked once per case);"
+        % totals["unsupported"],
+        "* %d in `optional/dependencies-compatibility.json`, which asks for draft-07 `dependencies`:"
+        % totals["rejected"],
+        "  rejected under `UnknownPolicy.reject` (checked once per case);",
+        "* %d not emitted: test cases tagged `format-assertion`." % totals["skipped"],
+        "",
+        "Per file:",
         "",
     ] + summary + [
         "-/",
         "",
         "namespace Silmaril.Formats.JsonSchema.Suite",
         "",
-        "open Silmaril.Formats.JsonSchema",
+        "open Silmaril.Formats Silmaril.Formats.JsonSchema Silmaril.Formats.JsonSchema.Load",
         "",
-        "private def run (doc : Document) (v : Json) : Option Bool :=",
-        "  validate (Dialect.json prefixRegex) doc %d v" % FUEL,
+        "private def u (text : String) : Bytes := ⟨text.toUTF8⟩",
+        "",
+        "private def run (schema inst : Bytes) : Report :=",
+        "  validateJsonText {} prefixRegex %d schema inst" % FUEL,
+        "",
+        "private def schemaKind (schema : Bytes) : Option ErrorKind :=",
+        "  match loadBytes {} schema with | .error e => some e.kind | .ok _ => none",
+        "",
+        "private def rejectKind (schema : Bytes) : Option ErrorKind :=",
+        "  match loadBytes { unknown := .reject } schema with | .error e => some e.kind | .ok _ => none",
     ]
-    return "\n".join(head + lines + ["", "end Silmaril.Formats.JsonSchema.Suite", ""])
+    return "\n".join(head + body + ["", "end Silmaril.Formats.JsonSchema.Suite", ""])
 
 
 def main():

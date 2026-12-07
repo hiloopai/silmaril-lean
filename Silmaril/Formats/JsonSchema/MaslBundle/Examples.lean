@@ -3,6 +3,8 @@ module
 import Silmaril.Formats.JsonSchema.MaslBundle.Defs
 import Silmaril.Formats.JsonSchema.Dasl.Thms
 meta import Silmaril.Formats.JsonSchema.MaslBundle.Defs
+import Silmaril.Formats.JsonSchema.Load.Defs
+meta import Silmaril.Formats.JsonSchema.Load.Defs
 
 /-! Worked validation examples for the MASL Bundle and Web Tiles schemas. AST and JSON-text
 verdicts are checked by the kernel, DRISL-byte verdicts by `#guard`. Links in the AST examples
@@ -31,7 +33,8 @@ private def myDoc : V := .object [
 
 example : check bundle myDoc = some true := by decide +kernel
 example : check tile myDoc = some true := by decide +kernel
-example : unresolvedHeaders myDoc = [] := by decide +kernel
+example : ignoredSourcemaps myDoc = [] := by decide +kernel
+example : speculationRulesResolve myDoc = true := by decide +kernel
 
 /-- A bundle without `/` is MASL but not a tile. -/
 private def noRoot : V :=
@@ -96,12 +99,30 @@ example : check tile strayIcon = some true := by decide +kernel
 example : imagesResolve strayIcon = false := by decide +kernel
 example : imagesResolve myDoc = true := by decide +kernel
 
-/-- A dangling `sourcemap` is reported for the processor to ignore. -/
+/-- A dangling `sourcemap` is ignored; a dangling `speculation-rules` breaks MASL. -/
 private def danglingMap : V := .object [("name", .string "x"), ("resources", .object [
   ("/", entry 1 "text/html" [("sourcemap", .string "/missing.map")])])]
 
 example : check tile danglingMap = some true := by decide +kernel
-example : unresolvedHeaders danglingMap = [("/", "sourcemap")] := by decide +kernel
+example : ignoredSourcemaps danglingMap = ["/"] := by decide +kernel
+
+private def danglingRules : V := .object [("name", .string "x"), ("resources", .object [
+  ("/", entry 1 "text/html" [("speculation-rules", .string "/rules.json")])])]
+
+example : check tile danglingRules = some true := by decide +kernel
+example : speculationRulesResolve danglingRules = false := by decide +kernel
+/-- "Another resource": a resource cannot name itself. -/
+example : ignoredSourcemaps (.object [("resources", .object [
+    ("/a.js", entry 1 "text/javascript" [("sourcemap", .string "/a.js")])])] : V) = ["/a.js"] := by
+  decide +kernel
+
+/-- `mimeType` is optional on AT; `size` is not. -/
+example : check tileAt (.object [("name", .string "x"), ("resources", .object [("/", .object [
+    ("src", .object [("$type", .string "blob"), ("ref", .leaf (.link 7)), ("size", .number 20)])])])])
+    = some true := by decide +kernel
+example : check tileAt (.object [("name", .string "x"), ("resources", .object [("/", .object [
+    ("src", .object [("$type", .string "blob"), ("ref", .leaf (.link 7))])])])]) = some false := by
+  decide +kernel
 
 example : lexiconLengthsOk myDoc = true := by decide +kernel
 example : lexiconLengthsOk
@@ -146,5 +167,18 @@ private def drislTile : List UInt8 :=
     (drislTile.set 33 0x1E) == none
 #guard validateDrislBytes .bdasl (Dasl.dialect prefixRegex) tile 16
     (drislTile.set 33 0x1E) == some true
+
+-- The core of `tile` written as a JSON schema document, loaded from bytes with the DASL options
+-- and applied to the same DRISL bytes.
+private def tileText : Bytes := utf8 ("{\"$defs\":{\"resource\":{\"type\":\"object\"," ++
+  "\"required\":[\"src\"],\"properties\":{\"src\":{\"type\":\"cid-link\"}," ++
+  "\"content-type\":{\"type\":\"string\"}}},\"resources\":{\"type\":\"object\"," ++
+  "\"propertyNames\":{\"pattern\":\"^/\"},\"additionalProperties\":{\"$ref\":\"#/$defs/resource\"}}}," ++
+  "\"type\":\"object\",\"required\":[\"name\",\"resources\"],\"properties\":{" ++
+  "\"name\":{\"type\":\"string\"},\"resources\":{\"$ref\":\"#/$defs/resources\",\"required\":[\"/\"]}}}")
+
+#guard Load.validateDrisl .dasl prefixRegex 16 tileText drislTile == .outcome .valid
+#guard Load.validateDrisl .dasl prefixRegex 16 tileText
+    ([0xA1, 0x64] ++ "name".toUTF8.toList ++ [0x61, 0x74]) == .outcome .invalid
 
 end Silmaril.Formats.JsonSchema.MaslBundle
