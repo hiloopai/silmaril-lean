@@ -13,6 +13,7 @@ public import Silmaril.Languages.Starlark.Functions.Builtins.Fail.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.FloatConversion.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.FloatEq.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Report.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Print.Native.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Catch.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Matches.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Freeze.Defs
@@ -79,12 +80,12 @@ def minArity : Builtin → Nat
   | .len | .type | .range | .abs | .any | .all | .enumerate | .sorted | .reversed | .listAppend _ | .listExtend _
   | .dictGet _ | .dictPop _ | .dictSetDefault _ | .listRemove _ | .listIndex _ | .stringAffix _ _ | .stringSearch _ _ | .stringPartition _ _
   | .stringRemoveAffix _ _ | .stringJoin _ | .stringRender _ | .extremum _ | .intConvert | .bytesConvert | .hash | .ord | .host .report | .host .freeze | .host .makeModule => 1
-  | .bool | .list | .tuple | .dict | .zip | .set | .fail | .floatConvert | .setUnion _ | .setUpdate _ | .setClear _ | .setPop _ | .listClear _ | .dictClear _ | .dictPopItem _ | .dictSnapshot _ _
+  | .bool | .list | .tuple | .dict | .zip | .set | .fail | .print | .floatConvert | .setUnion _ | .setUpdate _ | .setClear _ | .setPop _ | .listClear _ | .dictClear _ | .dictPopItem _ | .dictSnapshot _ _
   | .listPop _ | .dictUpdate _ | .stringFormat _ | .stringSplit _ _ | .stringSplitLines _ | .stringStrip _ _
   | .stringIsSpace _ | .stringCharacter _ _ | .stringCase _ _ | .stringCaseConversion _ _ | .stringElems _ | .stringElemOrds _ | .stringCodepoints _ _ | .bytesElems _ | .host .catchError | .host .matches => 0
   | .listInsert _ | .stringReplace _ | .host .floatEq => 2
 
-/-- Bounds for fixed-arity checks; variadic `zip`, `min`, `max` and `fail` do not use a maximum. -/
+/-- Bounds for fixed-arity checks; variadic `zip`, `min`, `max`, `fail` and `print` do not use this maximum. -/
 def maxArity : Builtin → Nat
   | .range | .sorted | .listIndex _ | .stringAffix _ _ | .stringSearch _ _ | .stringReplace _ => 3
   | .setClear _ | .setPop _ | .listClear _ | .dictClear _ | .dictPopItem _ | .dictSnapshot _ _
@@ -285,6 +286,7 @@ def unary : Builtin → Lists.Value → Meaning Lists.Value
   | .bytesConvert, value => bytesCall ⟨[value], []⟩
   | .floatConvert, value => floatCall ⟨[value], []⟩
   | .fail, value => failCall ⟨[value], []⟩
+  | .print, value => Print.Native.call ⟨[value], []⟩
   | .host .report, value => Report.call ⟨[value], []⟩
   | .host .catchError, value => Catch.withoutDispatch ⟨[value], []⟩
   | .host .matches, value => Matches.call ⟨[value], []⟩
@@ -330,7 +332,7 @@ def unary : Builtin → Lists.Value → Meaning Lists.Value
   | id@(.stringCodepoints _ _), _ | id@(.host .floatEq), _ => throw (arityError id 1)
 
 /-- Apply a built-in callable to expanded arguments. Dictionary construction
-and update, string format, sorted, extrema, conversions, fail and the reporter
+and update, string format, sorted, extrema, conversions, fail, print and the reporter
 handle their own arguments. Other builtins reject keywords before positional arity. -/
 def invoke (id : Builtin) (actual : Actual) : Meaning Lists.Value :=
   match id, actual.keywords, actual.positional with
@@ -343,6 +345,7 @@ def invoke (id : Builtin) (actual : Actual) : Meaning Lists.Value :=
   | .bytesConvert, _, _ => bytesCall actual
   | .floatConvert, _, _ => floatCall actual
   | .fail, _, _ => failCall actual
+  | .print, _, _ => Print.Native.call actual
   | .host .report, _, _ => Report.call actual
   | .host .catchError, _, _ => Catch.withoutDispatch actual
   | .host .matches, _, _ => Matches.call actual
@@ -362,6 +365,7 @@ def invoke (id : Builtin) (actual : Actual) : Meaning Lists.Value :=
     | .bytesConvert => bytesCall ⟨[], []⟩
     | .floatConvert => floatCall ⟨[], []⟩
     | .fail => failCall ⟨[], []⟩
+    | .print => Print.Native.call ⟨[], []⟩
     | .host .catchError => Catch.withoutDispatch actual
     | .host .matches => Matches.call actual
     | .host .freeze => Freeze.call actual
@@ -404,6 +408,7 @@ def invoke (id : Builtin) (actual : Actual) : Meaning Lists.Value :=
     | .bytesConvert => bytesCall actual
     | .floatConvert => floatCall actual
     | .fail => failCall actual
+    | .print => Print.Native.call actual
     | .host .floatEq =>
       match rest with
       | [] => fromExcept (FloatEq.pair first second)

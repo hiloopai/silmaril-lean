@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.Print.Operational.Defs
-public import Silmaril.Languages.Starlark.Functions.Lowering.Source.Defs
+public import Silmaril.Languages.Starlark.Functions.Lowering.Frame.Defs
 import Silmaril.Proofs.Languages.Starlark.Functions.Builtins.Print
 
 public section

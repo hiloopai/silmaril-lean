@@ -184,6 +184,9 @@ inductive Instruction (scope : Scope) where
   | classCellBody (body : ClassCell.Build)
   | classSuiteInstance (plan : ClassSuiteInstance.Plan)
   | descriptorStore (plan : LinkedDescriptor.Store)
+  | descriptorSet (plan : LinkedDescriptor.Set)
+  | classFieldStore (plan : LinkedDescriptor.ClassFieldStore)
+  | descriptorFieldComparison (plan : LinkedDescriptor.FieldComparison)
   | descriptorAssertRead (plan : LinkedDescriptor.AssertRead)
   | callClassCell (site : ClassCell.Site scope)
   | methodFreevars (test : MethodFreevars.Test scope)
@@ -567,6 +570,15 @@ def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (ac
   | .descriptorStore plan :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.descriptorStore plan :: instructions, blocks)
+  | .descriptorSet plan :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.descriptorSet plan :: instructions, blocks)
+  | .classFieldStore plan :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.classFieldStore plan :: instructions, blocks)
+  | .descriptorFieldComparison plan :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.descriptorFieldComparison plan :: instructions, blocks)
   | .descriptorAssertRead plan :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.descriptorAssertRead plan :: instructions, blocks)
@@ -2451,6 +2463,12 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
     | .classSuiteInstance plan => runClassSuiteInstance (DecoratedDefinition.ordinaryRunner table) session plan rest
     | .descriptorStore plan => finishDescriptor session rest
         (LinkedDescriptor.runStore (DecoratedDefinition.ordinaryRunner table) session 128 plan)
+    | .descriptorSet plan => finishDescriptor session rest
+        (LinkedDescriptor.runSet (DecoratedDefinition.ordinaryRunner table) session 128 plan)
+    | .classFieldStore plan => finishDescriptor session rest
+        (LinkedDescriptor.runClassFieldStore (DecoratedDefinition.ordinaryRunner table) session 128 plan)
+    | .descriptorFieldComparison plan => finishDescriptor session rest
+        (LinkedDescriptor.runFieldComparison (DecoratedDefinition.ordinaryRunner table) session 128 plan)
     | .descriptorAssertRead plan => finishDescriptor session rest
         (LinkedDescriptor.runAssertRead (DecoratedDefinition.ordinaryRunner table) session 128 plan)
     | .classCellBody body =>
@@ -2708,6 +2726,12 @@ def advanceFinite {scope : Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
     State scope → List Event × State scope
   | .ready session (.descriptorStore plan :: rest) => finishDescriptor session rest
     (LinkedDescriptor.runStore (finiteDecorationRunner rows) session 128 plan)
+  | .ready session (.descriptorSet plan :: rest) => finishDescriptor session rest
+    (LinkedDescriptor.runSet (finiteDecorationRunner rows) session 128 plan)
+  | .ready session (.classFieldStore plan :: rest) => finishDescriptor session rest
+    (LinkedDescriptor.runClassFieldStore (finiteDecorationRunner rows) session 128 plan)
+  | .ready session (.descriptorFieldComparison plan :: rest) => finishDescriptor session rest
+    (LinkedDescriptor.runFieldComparison (finiteDecorationRunner rows) session 128 plan)
   | .ready session (.descriptorAssertRead plan :: rest) => finishDescriptor session rest
     (LinkedDescriptor.runAssertRead (finiteDecorationRunner rows) session 128 plan)
   | .ready session (.classSuiteInstance plan :: rest) =>

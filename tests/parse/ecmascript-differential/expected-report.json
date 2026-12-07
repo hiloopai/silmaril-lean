@@ -1,0 +1,561 @@
+{
+ "oracle": {
+  "name": "acorn",
+  "version": "8.19.0",
+  "ecmaVersion": 2026
+ },
+ "generated": {
+  "777": {
+   "count": 60000,
+   "mutated": 20023
+  },
+  "4242": {
+   "count": 20000,
+   "mutated": 6798
+  },
+  "12345": {
+   "count": 40000,
+   "mutated": 13417
+  }
+ },
+ "normalization": {
+  "goldens": 47,
+  "acornSideFailures": [],
+  "leanSideFailures": []
+ },
+ "test262": {
+  "commit": "169bb1606b2fa39589677883e833eb5ebf210cd9",
+  "directories": [
+   "test/language/asi",
+   "test/language/expressions/arrow-function/syntax",
+   "test/language/expressions/assignment",
+   "test/language/expressions/await",
+   "test/language/expressions/coalesce",
+   "test/language/expressions/dynamic-import/syntax",
+   "test/language/expressions/exponentiation",
+   "test/language/expressions/new",
+   "test/language/module-code",
+   "test/language/statements/const/syntax",
+   "test/language/statements/let/syntax",
+   "test/language/statements/try"
+  ],
+  "skipped": {
+   "fixture": 157,
+   "noStrict": 146
+  },
+  "negative": {
+   "total": 733,
+   "leanRejects": 733,
+   "leanAccepts": [],
+   "acornAccepts": []
+  },
+  "positive": {
+   "total": 1324,
+   "leanAccepts": 555,
+   "acornRejects": [
+    "test/language/expressions/dynamic-import/syntax/valid/nested-arrow-assignment-expression-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-arrow-assignment-expression-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-arrow-assignment-expression-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-arrow-assignment-expression-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-arrow-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-arrow-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-arrow-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-arrow-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-arrow-function-await-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-arrow-function-await-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-arrow-function-await-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-arrow-function-await-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-arrow-function-return-await-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-arrow-function-return-await-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-arrow-function-return-await-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-arrow-function-return-await-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-await-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-await-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-await-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-await-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-return-await-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-return-await-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-return-await-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-function-return-await-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-gen-await-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-gen-await-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-gen-await-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-async-gen-await-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-block-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-block-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-block-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-block-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-block-labeled-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-block-labeled-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-block-labeled-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-block-labeled-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-do-while-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-do-while-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-do-while-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-do-while-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-else-braceless-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-else-braceless-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-else-braceless-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-else-braceless-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-else-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-else-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-else-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-else-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-function-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-function-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-function-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-function-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-function-return-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-function-return-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-function-return-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-function-return-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-if-braceless-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-if-braceless-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-if-braceless-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-if-braceless-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-if-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-if-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-if-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-if-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-while-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-while-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-while-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/nested-while-import-source-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/top-level-import-defer-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/top-level-import-defer-script-code-valid.js",
+    "test/language/expressions/dynamic-import/syntax/valid/top-level-import-source-empty-str-is-valid-assign-expr.js",
+    "test/language/expressions/dynamic-import/syntax/valid/top-level-import-source-script-code-valid.js"
+   ]
+  },
+  "byDirectory": {
+   "test/language/asi": {
+    "negative": 35,
+    "negativeLeanRejects": 35,
+    "positive": 67,
+    "positiveLeanAccepts": 44
+   },
+   "test/language/expressions/arrow-function/syntax": {
+    "negative": 25,
+    "negativeLeanRejects": 25,
+    "positive": 14,
+    "positiveLeanAccepts": 9
+   },
+   "test/language/expressions/assignment": {
+    "negative": 89,
+    "negativeLeanRejects": 89,
+    "positive": 316,
+    "positiveLeanAccepts": 35
+   },
+   "test/language/expressions/await": {
+    "negative": 3,
+    "negativeLeanRejects": 3,
+    "positive": 19,
+    "positiveLeanAccepts": 10
+   },
+   "test/language/expressions/coalesce": {
+    "negative": 4,
+    "negativeLeanRejects": 4,
+    "positive": 20,
+    "positiveLeanAccepts": 19
+   },
+   "test/language/expressions/dynamic-import/syntax": {
+    "negative": 340,
+    "negativeLeanRejects": 340,
+    "positive": 174,
+    "positiveLeanAccepts": 81
+   },
+   "test/language/expressions/exponentiation": {
+    "negative": 7,
+    "negativeLeanRejects": 7,
+    "positive": 37,
+    "positiveLeanAccepts": 9
+   },
+   "test/language/expressions/new": {
+    "negative": 0,
+    "negativeLeanRejects": 0,
+    "positive": 59,
+    "positiveLeanAccepts": 18
+   },
+   "test/language/module-code": {
+    "negative": 166,
+    "negativeLeanRejects": 166,
+    "positive": 433,
+    "positiveLeanAccepts": 267
+   },
+   "test/language/statements/const/syntax": {
+    "negative": 18,
+    "negativeLeanRejects": 18,
+    "positive": 7,
+    "positiveLeanAccepts": 1
+   },
+   "test/language/statements/let/syntax": {
+    "negative": 19,
+    "negativeLeanRejects": 19,
+    "positive": 11,
+    "positiveLeanAccepts": 1
+   },
+   "test/language/statements/try": {
+    "negative": 27,
+    "negativeLeanRejects": 27,
+    "positive": 167,
+    "positiveLeanAccepts": 61
+   }
+  }
+ },
+ "suites": {
+  "normalization": {
+   "cases": 47,
+   "sha256": "3655efeefda66cb0f189bba790b00cb0676a50abf36e45f1aab7ed073481b497",
+   "lean": {
+    "accept": 25,
+    "reject": 22
+   },
+   "acorn": {
+    "accept": 44,
+    "reject": 3,
+    "sloppyOnly": 0
+   },
+   "agree": {
+    "sameTree": 25,
+    "reject": 3
+   },
+   "failures": {
+    "leanAcceptsAcornRejects": [],
+    "treeMismatch": [],
+    "leanAcceptsOutsideNormalizer": []
+   },
+   "acornOnly": {
+    "outside": {
+     "FunctionDeclaration.generator=true": 1,
+     "Literal.regex": 1,
+     "Property.computed=true": 1,
+     "Property.kind=\"get\"": 1,
+     "Property.method=true": 1,
+     "expr:ChainExpression": 1,
+     "expr:TemplateLiteral": 1,
+     "hole": 1,
+     "import-attributes": 1,
+     "lone-surrogate": 1,
+     "new.target": 1,
+     "non-ascii-identifier": 1,
+     "pattern:ArrayPattern": 1,
+     "pattern:AssignmentPattern": 1,
+     "property:SpreadElement": 1,
+     "spread": 1,
+     "stmt:ClassDeclaration": 1,
+     "stmt:ForStatement": 1,
+     "stmt:LabeledStatement": 1
+    },
+    "inSlice": {
+     "byLeanError": {},
+     "ids": []
+    }
+   }
+  },
+  "curated": {
+   "cases": 164,
+   "sha256": "e61089e86754ab67a65f731802912f44382faaa5aade8612d9aebeae197ff87e",
+   "lean": {
+    "accept": 72,
+    "reject": 92
+   },
+   "acorn": {
+    "accept": 98,
+    "reject": 66,
+    "sloppyOnly": 17
+   },
+   "agree": {
+    "sameTree": 72,
+    "reject": 66
+   },
+   "failures": {
+    "leanAcceptsAcornRejects": [],
+    "treeMismatch": [],
+    "leanAcceptsOutsideNormalizer": []
+   },
+   "acornOnly": {
+    "outside": {
+     "FunctionDeclaration.generator=true": 1,
+     "Literal.regex": 1,
+     "Property.computed=true": 2,
+     "Property.kind=\"get\"": 1,
+     "Property.method=true": 1,
+     "expr:ChainExpression": 1,
+     "expr:TemplateLiteral": 1,
+     "hole": 1,
+     "import-attributes": 1,
+     "lone-surrogate": 1,
+     "non-ascii-identifier": 1,
+     "pattern:ArrayPattern": 1,
+     "pattern:AssignmentPattern": 1,
+     "spread": 1,
+     "stmt:ClassDeclaration": 1,
+     "stmt:DebuggerStatement": 1,
+     "stmt:DoWhileStatement": 1,
+     "stmt:ForStatement": 1,
+     "stmt:LabeledStatement": 1,
+     "stmt:SwitchStatement": 1
+    },
+    "inSlice": {
+     "byLeanError": {
+      "ECMAScript: 'await' is only valid in async functions and modules": 1,
+      "ECMAScript: HTML-like comment in Script": 2,
+      "ECMAScript: malformed or unsupported numeric literal": 1,
+      "ECMAScript: unsupported character": 1
+     },
+     "ids": [
+      "curated:51",
+      "curated:55",
+      "curated:57",
+      "curated:64",
+      "curated:67"
+     ]
+    }
+   }
+  },
+  "generated:12345": {
+   "cases": 40000,
+   "sha256": "5f0f272bb3171111ba2d7c1b441446a12dd955171442c4aa594fe3a5b5e18305",
+   "lean": {
+    "accept": 10442,
+    "reject": 29558
+   },
+   "acorn": {
+    "accept": 12727,
+    "reject": 27273,
+    "sloppyOnly": 480
+   },
+   "agree": {
+    "sameTree": 10442,
+    "reject": 27273
+   },
+   "failures": {
+    "leanAcceptsAcornRejects": [],
+    "treeMismatch": [],
+    "leanAcceptsOutsideNormalizer": []
+   },
+   "acornOnly": {
+    "outside": {
+     "Literal.regex": 8,
+     "expr:ChainExpression": 569,
+     "expr:TaggedTemplateExpression": 66,
+     "expr:TemplateLiteral": 969,
+     "hole": 2,
+     "stmt:ForStatement": 594,
+     "stmt:LabeledStatement": 1
+    },
+    "inSlice": {
+     "byLeanError": {
+      "ECMAScript: 'await' is only valid in async functions and modules": 62,
+      "ECMAScript: new import.meta is outside this slice": 13,
+      "ECMAScript: unexpected reserved word 'await'": 1
+     },
+     "ids": []
+    }
+   }
+  },
+  "generated:777": {
+   "cases": 60000,
+   "sha256": "58a2364d41af9c3c64c7eee79b47c72f855e8cfce5ab9bbaf24f7ecef050e9e1",
+   "lean": {
+    "accept": 15800,
+    "reject": 44200
+   },
+   "acorn": {
+    "accept": 19092,
+    "reject": 40908,
+    "sloppyOnly": 722
+   },
+   "agree": {
+    "sameTree": 15800,
+    "reject": 40908
+   },
+   "failures": {
+    "leanAcceptsAcornRejects": [],
+    "treeMismatch": [],
+    "leanAcceptsOutsideNormalizer": []
+   },
+   "acornOnly": {
+    "outside": {
+     "Literal.regex": 4,
+     "expr:ChainExpression": 766,
+     "expr:TaggedTemplateExpression": 95,
+     "expr:TemplateLiteral": 1454,
+     "stmt:ForStatement": 872,
+     "stmt:LabeledStatement": 1
+    },
+    "inSlice": {
+     "byLeanError": {
+      "ECMAScript: 'await' is only valid in async functions and modules": 83,
+      "ECMAScript: new import.meta is outside this slice": 15,
+      "ECMAScript: unexpected reserved word 'await'": 2
+     },
+     "ids": []
+    }
+   }
+  },
+  "generated:4242": {
+   "cases": 20000,
+   "sha256": "e227ee8055c4c59a1b87b100fa83251010f031916a27ee0b1e8399be52713f57",
+   "lean": {
+    "accept": 5262,
+    "reject": 14738
+   },
+   "acorn": {
+    "accept": 6411,
+    "reject": 13589,
+    "sloppyOnly": 242
+   },
+   "agree": {
+    "sameTree": 5262,
+    "reject": 13589
+   },
+   "failures": {
+    "leanAcceptsAcornRejects": [],
+    "treeMismatch": [],
+    "leanAcceptsOutsideNormalizer": []
+   },
+   "acornOnly": {
+    "outside": {
+     "Literal.regex": 2,
+     "expr:ChainExpression": 267,
+     "expr:TaggedTemplateExpression": 38,
+     "expr:TemplateLiteral": 492,
+     "hole": 1,
+     "stmt:ForStatement": 317
+    },
+    "inSlice": {
+     "byLeanError": {
+      "ECMAScript: 'await' is only valid in async functions and modules": 21,
+      "ECMAScript: new import.meta is outside this slice": 9,
+      "ECMAScript: unexpected reserved word 'await'": 2
+     },
+     "ids": []
+    }
+   }
+  },
+  "test262": {
+   "cases": 2057,
+   "sha256": "c01ed4f18aa06f75637477286de82016f164d004d82f6f036a48f4b6744abccf",
+   "lean": {
+    "accept": 555,
+    "reject": 1502
+   },
+   "acorn": {
+    "accept": 1248,
+    "reject": 809,
+    "sloppyOnly": 36
+   },
+   "agree": {
+    "sameTree": 555,
+    "reject": 809
+   },
+   "failures": {
+    "leanAcceptsAcornRejects": [],
+    "treeMismatch": [],
+    "leanAcceptsOutsideNormalizer": []
+   },
+   "acornOnly": {
+    "outside": {
+     "FunctionDeclaration.generator=true": 35,
+     "FunctionExpression.generator=true": 25,
+     "Literal.regex": 11,
+     "Property.computed=true": 10,
+     "Property.kind=\"get\"": 15,
+     "Property.kind=\"set\"": 5,
+     "Property.method=true": 16,
+     "class": 18,
+     "destructuring": 179,
+     "expr:ClassExpression": 4,
+     "expr:TaggedTemplateExpression": 1,
+     "expr:TemplateLiteral": 12,
+     "hole": 4,
+     "import-attributes": 8,
+     "pattern:ArrayPattern": 43,
+     "pattern:AssignmentPattern": 1,
+     "pattern:ObjectPattern": 43,
+     "pattern:RestElement": 4,
+     "property:SpreadElement": 15,
+     "spread": 23,
+     "stmt:ClassDeclaration": 27,
+     "stmt:DoWhileStatement": 15,
+     "stmt:ForInStatement": 21,
+     "stmt:ForOfStatement": 27,
+     "stmt:ForStatement": 63,
+     "stmt:LabeledStatement": 10,
+     "stmt:SwitchStatement": 8
+    },
+    "inSlice": {
+     "byLeanError": {
+      "ECMAScript: escaped identifier": 26,
+      "ECMAScript: import attributes are outside this slice": 1,
+      "ECMAScript: reserved word 'await' cannot be bound": 4,
+      "ECMAScript: unexpected reserved word 'with'": 1,
+      "ECMAScript: unsupported character": 18
+     },
+     "ids": [
+      "test/language/expressions/assignment/member-expr-ident-name-break-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-case-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-catch-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-class-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-const-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-continue-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-debugger-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-default-escaped-ext.js",
+      "test/language/expressions/assignment/member-expr-ident-name-default-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-delete-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-do-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-else-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-enum-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-export-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-extends-escaped-ext.js",
+      "test/language/expressions/assignment/member-expr-ident-name-extends-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-finally-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-for-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-function-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-if-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-implements-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-import-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-in-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-instanceof-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-interface-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-let-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-new-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-package-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-private-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-protected-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-public-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-return-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-static-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-super-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-switch-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-this-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-throw-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-try-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-typeof-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-var-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-void-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-while-escaped.js",
+      "test/language/expressions/assignment/member-expr-ident-name-with-escaped.js",
+      "test/language/expressions/await/await-BindingIdentifier-in-global.js",
+      "test/language/expressions/await/await-in-function.js",
+      "test/language/expressions/await/await-in-global.js",
+      "test/language/expressions/await/await-in-nested-function.js",
+      "test/language/module-code/import-attributes/allow-nlt-before-with.js",
+      "test/language/module-code/import-attributes/import-attribute-empty.js",
+      "test/language/module-code/namespace/internals/own-property-keys-sort.js"
+     ]
+    }
+   }
+  }
+ },
+ "totals": {
+  "cases": 122268,
+  "bothAcceptSameTree": 32156,
+  "failures": 0
+ }
+}

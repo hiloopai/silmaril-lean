@@ -183,6 +183,20 @@ def CallSpans.ordered (spans : CallSpans) : List Span :=
     arguments.named.map (fun item => (item.name, ⟨item.nameSpan.start, item.value.span.stop⟩)),
     arguments.star.map LocatedSpread.span, arguments.starStar.map LocatedSpread.span⟩
 
+/-- A plain postfix field-store target, separate from a field read. The dot
+and identifier locations come from their original tokens. -/
+structure FieldStoreTarget where
+  receiver : CallOperand
+  dot : Span
+  field : LocatedString
+
+/-- Recognize only a final selector with its matching lexed name. A call,
+index, slice, or tuple at the root is not a field store. -/
+def FieldStoreTarget.ofSelector? (dot : Span) (field : LocatedString) : CallOperand → Option FieldStoreTarget
+  | .scalarOp _ (.select selector) [receiver] =>
+    if selector.name == field.text then some ⟨receiver, dot, field⟩ else none
+  | _ => none
+
 structure LocatedImport where
   exported : LocatedString
   localName : LocatedString
@@ -199,6 +213,7 @@ inductive FunctionStmt where
   | continueLoop
   | assignTarget (target : TargetPattern) (value : CallOperand)
   | assignMixedTarget (target value : CallOperand)
+  | setField (target : FieldStoreTarget) (value : CallOperand)
   | setIndex (receiver subscript value : CallOperand)
   | augmentIndex (op : AugmentedOp) (receiver subscript value : CallOperand)
   | augmentName (op : AugmentedOp) (name : String) (value : CallOperand)
@@ -217,6 +232,7 @@ inductive FileCommand where
   | load (label : LocatedString) (imports : List LocatedImport)
   | assignTarget (target : TargetPattern) (value : CallOperand)
   | assignMixedTarget (target value : CallOperand)
+  | setField (target : FieldStoreTarget) (value : CallOperand)
   | setIndex (receiver subscript value : CallOperand)
   | augmentIndex (op : AugmentedOp) (receiver subscript value : CallOperand)
 
@@ -242,6 +258,10 @@ private structure Stream where
   allowQuotedDefaults : Bool := false
   allowListDefaults : Bool := false
   allowBareTupleValues : Bool := false
+  /-- Set only when the last consumed postfix is a dot/name pair.
+  Consuming any further token invalidates the pair. -/
+  lastField : Option (Span × LocatedString) := none
+  allowFieldStores : Bool := false
 
 private def Stream.peek (s : Stream) : Token :=
   s.remaining.headD ⟨.eof, ⟨s.lastEnd, s.lastEnd⟩⟩
@@ -250,7 +270,7 @@ private def Stream.pop (s : Stream) : Stream :=
   let stop := match s.peek.kind with
     | .newline | .indent | .outdent | .eof => s.lastEnd
     | _ => s.peek.span.stop
-  { s with remaining := s.remaining.drop 1, lastEnd := stop }
+  { s with remaining := s.remaining.drop 1, lastEnd := stop, lastField := none }
 
 private def failAt {α : Type} (kind : DiagnosticKind) (s : Stream) : Except Diagnostic α :=
   .error ⟨kind, s.peek.span⟩
@@ -919,6 +939,8 @@ private def parsePostfix (exprFuel : Nat) :
           if s.allowUnboundFields then pure (.unbound name)
           else failAt (.unsupported .attribute) s
       let rest := field.pop
+      let rest := if s.allowFieldStores then
+        { rest with lastField := some (s.peek.span, ⟨field.peek.span, name⟩) } else rest
       parsePostfix exprFuel fuel true (.scalarOp ⟨head.span.start, rest.lastEnd⟩ (.select selector) [head]) rest
     | .symbol "[" => do
       let bound := parseSliceBound (parseModuleOperand exprFuel fuel 0)
@@ -1133,14 +1155,21 @@ private def assignmentTarget {α : Type}
 private def parseTargetAssignment {α : Type} (fuel : Nat) (s : Stream)
     (indexed : Option AugmentedOp → CallOperand → CallOperand → CallOperand → α)
     (mixed : CallOperand → CallOperand → α)
-    (named : Option (AugmentedOp → String → CallOperand → α) := none) :
+    (named : Option (AugmentedOp → String → CallOperand → α) := none)
+    (field : Option (FieldStoreTarget → CallOperand → α) := none) :
     Except Diagnostic (Option (α × Stream)) := do
   let parse := parseModuleExpr fuel
   if let .ok (target, marker) := parseAssignmentValue parse fuel s then
-    let emit :=
+    let ordinary :=
       if marker.peek.kind == .symbol "=" && assignmentPatternHasIndex false target == some true then
         some (mixed target)
       else assignmentTarget indexed named marker.peek.kind target
+    let store := if marker.peek.kind == .symbol "=" then (do
+      let emit ← field
+      let (dot, name) ← marker.lastField
+      let target ← FieldStoreTarget.ofSelector? dot name target
+      return emit target) else none
+    let emit := ordinary <|> store
     if let some emit := emit then
       let (value, rest) ← parseAssignmentValue parse fuel marker.pop
       return some (emit value, rest)
@@ -1160,7 +1189,8 @@ private def parseFunctionSmall (exprFuel : Nat) (inFunction : Bool) (s : Stream)
       if let some (target, value, rest) ← parsePatternAssignment exprFuel s then
         return (.assignTarget target value, rest)
       if let some parsed ← parseTargetAssignment exprFuel s
-          (fun op => op.elim FunctionStmt.setIndex FunctionStmt.augmentIndex) .assignMixedTarget (some .augmentName) then
+          (fun op => op.elim FunctionStmt.setIndex FunctionStmt.augmentIndex)
+          .assignMixedTarget (some .augmentName) (some .setField) then
         return parsed
       if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s then
         return (.evalCall value, rest)
@@ -1192,7 +1222,8 @@ private def parseFileSmall (exprFuel : Nat) (s : Stream) : Except Diagnostic (Fi
     if let some (target, value, rest) ← parsePatternAssignment exprFuel s then
       return (.assignTarget target value, rest)
     if let some parsed ← parseTargetAssignment exprFuel s
-        (fun op => op.elim FileCommand.setIndex FileCommand.augmentIndex) .assignMixedTarget then
+        (fun op => op.elim FileCommand.setIndex FileCommand.augmentIndex)
+        .assignMixedTarget none (some .setField) then
       return parsed
     if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s then
       return (.evalCall value, rest)
@@ -1311,6 +1342,27 @@ private def parseProfileTokens (profile : FileProfile) (tokens : List Token) :
 def parseFileUtf8WithProfile (profile : FileProfile) (source : ByteArray) :
     Except Diagnostic (List LocatedFileCommand) := do
   parseProfileTokens profile (← lexUtf8WithIndentation profile.identifiers profile.indentation source)
+
+/-- Admit plain `receiver.field = rhs` at the raw AST boundary only.
+Previously accepted files keep their original trees and spans. The retry
+uses the same tokens and identifier/postfix policy; it does not enable
+field-store execution, augmented or destructuring field targets. -/
+def parseFileUtf8WithFieldStores (profile : FileProfile) (source : ByteArray) :
+    Except Diagnostic (List LocatedFileCommand) := do
+  let tokens ← lexUtf8WithIndentation profile.identifiers profile.indentation source
+  match parseProfileTokens profile tokens with
+  | .ok commands => return commands
+  | .error _ =>
+    let fuel := parserFuel tokens
+    parseFileCommands profile.identifiers fuel fuel true true
+      { remaining := tokens, allowUnboundFields := profile.unboundFields, allowFieldStores := true } []
+
+/-- The opt-in leaves every previously accepted located command unchanged. -/
+theorem parseFileUtf8WithFieldStores_retains {profile : FileProfile} {source : ByteArray}
+    {commands : List LocatedFileCommand} (accepted : parseFileUtf8WithProfile profile source = .ok commands) :
+    parseFileUtf8WithFieldStores profile source = .ok commands := by
+  cases scan : lexUtf8WithIndentation profile.identifiers profile.indentation source <;>
+    simp_all [parseFileUtf8WithProfile, parseFileUtf8WithFieldStores, bind, Except.bind, pure, Except.pure]
 
 private def parseQuotedDefaultTokens (profile : FileProfile) (tokens : List Token) :
     Except Diagnostic (List LocatedFileCommand) :=

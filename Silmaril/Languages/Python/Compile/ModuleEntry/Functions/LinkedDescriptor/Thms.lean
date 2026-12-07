@@ -20,6 +20,31 @@ theorem classify_setter {heap : Heap} {descriptor receiver : LinkedInstance}
   simp only [classify, parts, bind, Except.bind]
   split <;> simp_all [Core.Closure.Class.reserved] <;> rfl
 
+/-- The selected setter and both actual instances are independent of the
+contents of the receiver dictionary, including any own entry at `member`. -/
+theorem selectSetter_own {heap : Heap} {receiver descriptor : LinkedInstance}
+    {owner definition : LinkedClass} {setter : Function} {member : String}
+    {receiverDict descriptorDict : Option Core.Module.Dictionary.Object}
+    {receiverEntries descriptorEntries : List Core.Module.Dictionary.Entry}
+    (receiverParts : Core.Closure.Class.instanceParts heap receiver = .ok (owner, receiverDict, receiverEntries))
+    (descriptorParts : Core.Closure.Class.instanceParts heap descriptor =
+      .ok (definition, descriptorDict, descriptorEntries))
+    (ownerGuard : (Core.Closure.Class.flatStock owner && owner.method.isNone) = true)
+    (slot : owner.suiteNamespace.bind (·.lookup member) = some (.instanceRef descriptor))
+    (descriptorGuard : (Core.Closure.Class.flatStock definition && definition.suiteNamespace.isNone &&
+      definition.attributes.all (fun (name, _) => !Core.Closure.Class.reserved name)) = true)
+    (method : definition.method = some ("__set__", setter)) :
+    selectSetter heap (.linkedInstance receiver) member = .ok (setter, descriptor, receiver) := by
+  simp only [selectSetter, bind, Except.bind, receiverParts, ownerGuard, ↓reduceIte, slot,
+    descriptorParts, descriptorGuard, method]
+  rfl
+
+theorem discardSetterReturn_ok (initial reached : Reached) (value : Value) :
+    discardSetterReturn (fun _ => .ok value reached) initial = .ok () reached := rfl
+
+theorem discardSetterReturn_error (initial reached : Reached) (failure : Stop) :
+    discardSetterReturn (fun _ => .error failure reached) initial = .error failure reached := rfl
+
 theorem preferOwn_some (entry : Core.Module.TupleDispatch.Element) (selected : Selection) :
     preferOwn (some entry) selected = .value (Value.ofTupleElement entry) := rfl
 
@@ -31,6 +56,41 @@ theorem storeAfterRhs_saved (store : Value → Value → EStateM Stop Reached Un
     (saved receiver : Value) (initial afterRhs afterTarget : Reached) :
     storeAfterRhs (fun _ => .ok saved afterRhs) (fun _ => .ok receiver afterTarget) store initial =
       store receiver saved afterTarget := rfl
+
+/-- Only the live class cell is replaced; global aliases keep their class
+identity and no new cell is allocated. -/
+theorem storeFlatField_int {heap : Heap} {handle live : LinkedClass} {field : String} {n : Int}
+    (ordinary : Core.Closure.Class.ownedScalarName field = true)
+    (found : heap.liveClassDefinition handle = some live)
+    {writes : Core.Closure.Class.Fields}
+    (profile : (Core.Closure.Class.flatStock live && live.method.isNone) = true)
+    (overlay : live.flatWrites? = some writes)
+    (bounded : (Core.Closure.Class.bindField (Core.Closure.Class.scalarFields live) field (.scalar (.int n))).length ≤ 32) :
+    Core.Closure.Class.storeFlatField heap (.linkedClass handle) field (.int n) =
+      .ok ⟨live.identity, .linkedClass { live with
+        suiteNamespace := some ((Core.Closure.Class.bindField writes field (.scalar (.int n))).map
+          fun (key, atom) => (key, .ownScalarWrite atom)) }, none⟩ := by
+  simp [Core.Closure.Class.storeFlatField, ordinary, found, profile, overlay, bounded,
+    bind, Except.bind, pure, Except.pure]
+
+theorem compareInOrder_leftFault (right : EStateM Stop Reached Value)
+    (finish : Value → Value → EStateM Stop Reached Unit) (fault : Stop) (initial reached : Reached) :
+    compareInOrder (fun _ => .error fault reached) right finish initial = .error fault reached := rfl
+
+theorem compareInOrder_rightFault (left : Value)
+    (finish : Value → Value → EStateM Stop Reached Unit) (fault : Stop) (initial before after : Reached) :
+    compareInOrder (fun _ => .ok left before) (fun _ => .error fault after) finish initial = .error fault after := rfl
+
+theorem compareInOrder_saved (finish : Value → Value → EStateM Stop Reached Unit)
+    (saved expected : Value) (initial before after : Reached) :
+    compareInOrder (fun _ => .ok saved before) (fun _ => .ok expected after) finish initial =
+      finish saved expected after := rfl
+
+theorem finishComparison_false {left expected : Int} (different : left ≠ expected) :
+    finishComparison .discard (.int left) (.int expected) = .ok () ∧
+      finishComparison .assert_ (.int left) (.int expected) = .error (.defined .assertionError) := by
+  simp [finishComparison, bind, Except.bind, pure, Except.pure, Value.equalInt, different]
+  rfl
 
 theorem assertAfterGet_fault (read : Value → EStateM Stop Reached Value)
     (test : Value → EStateM Stop Reached Unit) (fault : Stop) (initial reached : Reached) :

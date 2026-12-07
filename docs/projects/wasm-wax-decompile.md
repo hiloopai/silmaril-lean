@@ -1923,6 +1923,136 @@ Three representatives are kernel-checked, each with its exact printed statement:
 Not covered: the other `ETree` constructors, multi-function modules, rotations, lowering and
 bytes. A source theorem is not byte recovery.
 
+### Resolve and Core projection of the `BTree` lowered target (`BTreeResolve`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeResolve` gives the explicit lowered target of
+`bMod t e`: `btLowered t e`, with body `btTcode t e`. This is the operator-tree target's type and
+function with no declared locals. A block `do T { b; }` is one unlabelled `block` with value
+block type `T` around `b`'s code.
+
+* `resolveToCore_btLowered`: production `resolveToCore` of the target returns exactly
+  `bMod t e`, for every `BTree`. It has **no premise** and involves no elaboration.
+* `pipeline_bt_of`: production `RoundTrip.pipeline (bMod t e)` returns `bMod t e`. It is
+  conditional on `e.NoRot` and on the **explicit lowering premise** `Task.lowerBT t e`: every
+  module `SameUpToLoc` the decompiled AST lowers to exactly `btLowered t e`. The premise is not
+  proved here. Discharging it needs block elaboration (`Param/BTreeElab`, a separate lane) and
+  typed-tree lowering.
+* `bBody_block_not_flat` is a kernel-checked case: `do i32 { x_0 + x_1; }` resolves to Core
+  `block (result i32) [local.get 0, local.get 1, i32.add]`. That differs from the flat tree's
+  module, so the block is not erased.
+
+These are structural claims about resolve and Core projection. They make no semantic or byte
+claims.
+
+### Production typed-tree lowering of `BTree` bodies (`BTreeLowerBody`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeLowerBody` is the typed-body lowering half of
+`Task.lowerBT`. `BTree.LowTyped T t e ti` is the contract with elaboration:
+* parameters and non-rotation infix operators have `KTree.LowTyped`'s shapes;
+* a block is `.block none ⟨[], [T]⟩ ⟨[j], l⟩` with a `LowTyped` body `j` and empty hints. This
+  is the typed shape of `BlockElab.elabAt_block`.
+
+`lowerAt_bTree` proves that production `lowerAt (lanesWith L) n` on a `LowTyped` body returns
+exactly `btTcode t e`, with the state unchanged, at every `n ≥ e.depth + 2`. It holds from any
+state that binds both parameters to themselves, with no premise on the type remap.
+`lowerWith_bTree` gives the same at `Lower.dispatchFuel`. `lowerAt_bTree_blk` shows that a typed
+block lowers to one `block (result T)` around its body's code, not to the flat body.
+
+The block step goes through the control lane, which is first in `lanesWith`:
+* `blockTypeOf` reads the declared result;
+* `inside none` restores the label scope around the body's `lowerSeq`.
+
+Not covered: elaboration (`Param/BTreeElab`, another lane) and the located driver wrapper that
+discharges `Task.lowerBT` from the two.
+
+### The located lowering driver for `BTree` (`BTreeLowerAt`)
+
+`lowerBT_of (t e) (hr : e.NoRot = true) (hd : e.depth + 2 ≤ Lower.dispatchFuel) :
+Task.lowerBT t e` proves that production `Lower.lowerModule` returns exactly `btLowered t e` on
+every module `SameUpToLoc` the decompiled AST `bAst t e`.
+
+The bound `hd` is shared by both production dispatchers. It gives elaboration's
+`e.depth ≤ 99999` and lowering's `e.depth + 2 ≤ Lower.dispatchFuel`. The bound is real: both
+dispatchers stop at fuel `100000`.
+
+The proof composes:
+
+* the shell and location inversion `sameUpToLoc_boundModuleAst_iff`;
+* production elaboration at the located signature, with `LowTyped` (`elabFuncWith_bTree_lowTyped`,
+  #9459);
+* typed-body lowering from the canonical entry bindings (`lowerWith_bTree`, #9455);
+* the located driver `lowerModule_boundModuleAstAt_of`.
+
+The output is identified with `btLowered` under the identity type-name remap.
+
+### The production pipeline on `BTree` modules (`BTreePipeline`)
+
+`pipeline_bt (t e) (hr : e.NoRot = true) (hd : e.depth + 2 ≤ Lower.dispatchFuel)` proves that
+production `RoundTrip.pipeline (bMod t e)` returns `bMod t e`. It composes `pipeline_bt_of`
+(source prefix, lowering and the exact Core resolver `resolveToCore_btLowered`) with
+`lowerBT_of`. `pipeline_bt_representatives` instantiates it on three representatives: a block as
+a right operand (`bRight`), a bare-block body (`bBody`), and a nested bare block heading a chain
+(`bRep`). The round trip is structural; there is no semantic or byte claim.
+
+### Rotation-free `BTree` from bytes back to Core (`BTreeBytes`)
+
+**Byte entry, with no hypothesis on the tree.** Production `Convert.decompileBytes` reads bytes
+of `bMod t e` as `bAst t e`:
+
+* `decompileBytes_bMod_of_encodes` covers any bytes in the Core grammar (`Encodes`);
+* `decompileBytes_bMod_of_encoded` covers the production encoder's bytes, whenever
+  `encodeModule?` succeeds.
+
+The decoder's locals limit is discharged, because the module declares no locals.
+
+**From bytes to Core.** `bytes_compileCore_bt` (and `…_of_encoded`) continue through production
+render and `parseString` to `RoundTrip.compileCore`, which returns `bMod t e` itself. The
+premises are `e.NoRot` and the shared bound `e.depth + 2 ≤ Lower.dispatchFuel`. The theorem
+composes `sourcePrefix_noRot`, `lowerBT_of` and `resolveToCore_btLowered`.
+
+`BTreeBytes.Tests` checks the whole chain by `#guard` on `bRight`, `bBody` and `bRep`, as
+executable samples: encode, decompile, render, parse, `compileCore`, and re-encode to the same
+bytes.
+
+**Not proved here:** encoder success, and so the exact-bytes fixpoint. Encoder success is
+`BTreeEncode` (below). The fixpoint is a separate slice. There are no arbitrary-byte claims and no
+semantic claims.
+
+### The production encoder on `BTree` modules (`BTreeEncode`)
+
+`bMod_eq_xtreesModL` shows that `bMod t e` is the one-function `XTrees` module of `btFn t e`, with
+body `e.toX t`, where a block becomes `XTree.block`. The merged `XTree` encoder lane already
+handles blocks (`XTreeEncode`: `encBlockType_num`, `encInstrs_xtree_bound`).
+
+`bMod_encodeModule_ok` proves that production `encodeModule?` succeeds whenever
+`e.encBound + 16 < 2 ^ 32`. This is the real code-section bound (`codeBound_btFn`), where
+`e.encBound` is the encoder lane's `xBound` of the embedded tree (`xBound_toX`). The type and
+export bounds are evaluated, and the locals premise follows from the code bound.
+
+`bMod_encode_decompileBytes` adds that production `decompileBytes` reads those bytes as
+`bAst t e`. `bMod_encodeModule_ok_representatives` checks encoder success on `bRight`, `bBody`
+and `bRep` in the kernel.
+
+The exact-bytes fixpoint (re-encoding the recovered module) is a separate slice.
+
+### The rotation-free `BTree` exact-bytes fixpoint (`BTreeBytesFixpoint`)
+
+`bMod_bytes_fixpoint` is a chain of production stages that ends in the same bytes it started
+from:
+
+* the production encoder writes `bs`;
+* `decompileBytes` gives `bAst t e`;
+* render and `parseString` give `p`;
+* `compileCore p` gives a module `m` with `m = bMod t e`;
+* re-encoding `m` gives the same `bs`.
+
+The premises are `e.NoRot`, the shared fuel bound `e.depth + 2 ≤ Lower.dispatchFuel`, and the
+encoder's code-section bound `e.encBound + 16 < 2 ^ 32`. `bMod_bytes_fixpoint_representatives`
+checks it in the kernel on `bRight`, `bBody` and `bRep`.
+
+The fixpoint covers encoder-produced bytes only; it says nothing about other `Encodes` forms. It
+makes no semantic claim.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte

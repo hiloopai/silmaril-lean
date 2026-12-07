@@ -163,7 +163,7 @@ inductive Builtin where
   | extremum (kind : ExtremumKind)
   | intConvert
   | floatConvert
-  | hash | ord | fail | bytesConvert
+  | hash | ord | fail | bytesConvert | print
   | host (id : HostBuiltin)
   | reversed
   | stringRender (kind : StringRender)
@@ -241,6 +241,7 @@ def Builtin.name : Builtin → String
   | .host .makeModule => "module"
   | .bytesConvert => "bytes"
   | .fail => "fail"
+  | .print => "print"
   | .reversed => "reversed"
   | .stringRender kind => kind.name
   | .setAdd _ => "add"
@@ -525,6 +526,12 @@ inductive Error where
   | catchNeedsDispatch
   | reportSinkMissing
   | reportLimit (limit : Nat)
+  | printUnexpectedKeyword (name : String)
+  | printDuplicateSeparator
+  | printSeparatorType (value : Value)
+  | printArgumentLimit (supplied : Nat)
+  | printSinkMissing
+  | printTraceLimit
   | uninitialized (binding : Binding)
   | danglingAddress (address : Address)
   | indexTarget

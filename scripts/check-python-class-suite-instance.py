@@ -22,6 +22,7 @@ LEAN = GETTER['LEAN'].replace('"A", "B", "<lambda>"', '"A", "B", "D", "b", "<lam
   | .scalar (.scalar (.int n)) | .replacedInstance _ (.scalar (.int n)) => toJson n
   | .scalar (.scalar .none) | .replacedInstance _ (.scalar .none) => Json.null
   | .scalar (.scalar (.bool b)) | .replacedInstance _ (.scalar (.bool b)) => toJson b
+  | .ownScalarWrite value => atom value
   | .scalar value | .replacedInstance _ value => toJson (reprStr value)
   | .classRef id => Json.mkObj [("kind", toJson "class"), ("identity", toJson id.address)]
   | .instanceRef instanceValue =>

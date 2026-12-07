@@ -1952,7 +1952,7 @@ string carrier.
 
 [Pinned strip spec][spec-string-strip] · [Pinned lstrip spec][spec-string-lstrip] · [Pinned rstrip spec][spec-string-rstrip] · [Pinned Go strip][go-string-strip]
 
-## Preparing a `print` payload (not yet a source builtin)
+## `print` with an explicit output profile
 
 `Print.prepare` takes an already-expanded call and the reached heap. It binds
 only `sep`, in keyword order, with one ASCII space as the default. `None` and
@@ -1986,13 +1986,52 @@ agree, and the staged relation observes exact output bytes and faults after
 equal operand expansion. Caller and module restoration retain the reached
 trace, and the loader theorem for a cache hit preserves the whole session.
 
+Set `Lowering.Resolve.Profile.print := true` on each source entry that
+should resolve the native `print` name. For linked source, put that profile
+on `Frontend.Module.Loader.ConfiguredEntry.resolve`. Locals, captures and
+module bindings (including imports) shadow the universal. A producer's
+profile does not enable the name in an importer, but a producer can export a
+callable value or a closure that uses it. Such calls use the reached session's
+sink. Supply `State.printTrace := some #[]` explicitly in the caller or
+`Loader.Session.runtime`; selecting the name alone never creates a sink.
+
+`print` dispatch uses ordinary callee and operand evaluation, then argument
+expansion (`**` checked before `*`), and then preparation and delivery. It
+returns `None` on success and preserves prior events if a later step fails.
+Preparation and sink refusals are typed runtime faults, not a projection of
+Go error text. Cold imports run in the same session and append to its trace;
+a cache hit does not replay events. The operational invocation rule uses the
+independent delivery judgment, and the existing expression agreement and
+staging theorems transport the exact trace, ignoring only compiler scratch.
+
 Go invokes its thread callback once, or falls back to stderr without a callback.
-The pure delivery API does not use that fallback or a hidden host. Neither
-preparation nor delivery registers a source name. In pinned `function.star`
-chunk 9, the only `print(x)` fails evaluating its uninitialized operand, before
-invocation; the other two assertions catch independent uninitialized reads.
-Lean still stops at resolution. A later source integration must exercise actual
-output delivery separately from local-error presentation.
+The Lean profile does not use that fallback or a hidden host. In pinned
+`function.star` chunk 9, the only `print(x)` faults while reading its
+uninitialized operand, before invocation; the other two assertions catch
+independent uninitialized reads. The default profile still refuses the name.
+With the output profile, the checked local-read diagnostic below permits this
+chunk to complete without any print events; that is not whole-file completion.
+
+### Uninitialized local reads in `catch`
+
+When a reached read produces `.uninitialized` for a local binding with an
+admitted ASCII source identifier, `catch` returns the bytes of
+`local variable NAME referenced before assignment`, inserting the actual
+binding's unquoted spelling. This covers a direct local, an empty owned cell
+and an empty captured cell; pinned Go uses the same message for `LOCAL`,
+`LOCALCELL` and `FREE`. The fault already carries the binding from the read,
+so the projection neither rereads the slot after frame restoration nor
+changes resolution, evaluation order, assignment, or the uncaught typed fault.
+Global faults, unresolved names, invalid or compiler-internal spellings,
+dangling addresses and wrong cell kinds are not projected by this rule.
+
+The reached state (including the two output traces and iterator guards) is
+preserved by projection. A failed `print` operand still prevents delivery,
+while successful earlier prints survive. With the explicit output profile,
+unchanged `function.star` chunk 9 and `assign.star` chunk 27 can test the
+local message with no callback events. Native print admission is unchanged.
+
+[Pinned Go read instructions](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L631-L669) · [Catch proofs](../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/Thms.lean)
 
 [Delivery proof header](../../Silmaril/Languages/Starlark/Functions/Builtins/Print/Delivery/Thms.lean)
 
@@ -3213,7 +3252,7 @@ Calls can [spread ranges as positional arguments](starlark-functions.md#argument
 Loops can [unpack items into nested name patterns](starlark-functions.md#loop-target-patterns).
 Additional value types include bytes, sets, other iterable views and host values.
 Other pending pinned universal functions are `bytes`, `dir`, `getattr`,
-`hasattr`, and `print`. Sets remain optional. Larger inputs to `sorted` or `reversed`, and more than
+and `hasattr`. Sets and native `print` remain optional. Larger inputs to `sorted` or `reversed`, and more than
 1,024 visits by `min` or `max`, are also open. The coverage guide lists the remaining methods.
 [Lazy range subscript reads](starlark-functions.md#lazy-range-subscript-reads) · [Coverage obligations](starlark.md#coverage-obligations)
 

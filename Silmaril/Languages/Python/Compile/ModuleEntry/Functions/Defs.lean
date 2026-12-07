@@ -1029,12 +1029,22 @@ structure ModuleReceivers where
   keywordOnlyCollectors : List Name := []
   assertionCollectors : List Name := []
   functionAttributes : List Name := []
+  /-- An earlier checked setter publication site admits the bounded source
+  assignment shape. It is not evidence about any reached binding. -/
+  hasLinkedSetter : Bool := false
+  /-- Source receivers of prior checked setter assignments; always reread live. -/
+  setterReceivers : List Name := []
+  /-- Results of checked nullary calls to class candidates, and their aliases.
+  These are lowering hints, not facts about the object returned by a call. -/
+  classInstances : List Name := []
+  hasClassFieldStore : Bool := false
 
 def ModuleReceivers.keep (receivers : ModuleReceivers) (test : Name → Bool) : ModuleReceivers :=
   ⟨receivers.instances.filter test, receivers.dictionaries.filter test, receivers.localModules.filter test,
     receivers.classes.filter test, receivers.indexedLists.filter test, receivers.mappingCollectors.filter test,
     receivers.mappingTuples.filter test, receivers.keywordOnlyCollectors.filter test,
-    receivers.assertionCollectors.filter test, receivers.functionAttributes⟩
+    receivers.assertionCollectors.filter test, receivers.functionAttributes, receivers.hasLinkedSetter,
+    receivers.setterReceivers.filter test, receivers.classInstances.filter test, receivers.hasClassFieldStore⟩
 
 def ModuleReceivers.afterLoop {scope : Scope} (receivers : ModuleReceivers) (code : TupleFor.Code scope) : ModuleReceivers :=
   receivers.keep fun name => !TupleFor.mayWrite name code
@@ -2330,6 +2340,9 @@ inductive Action (scope : Scope) where
   | classBody (body : ModuleClass.Code)
   | classSuiteInstance (plan : ClassSuiteInstance.Plan)
   | descriptorStore (plan : LinkedDescriptor.Store)
+  | descriptorSet (plan : LinkedDescriptor.Set)
+  | classFieldStore (plan : LinkedDescriptor.ClassFieldStore)
+  | descriptorFieldComparison (plan : LinkedDescriptor.FieldComparison)
   | descriptorAssertRead (plan : LinkedDescriptor.AssertRead)
   | methodClassBody (body : ModuleClass.MethodCode)
   | preparedClass (plan : Core.Closure.Executor.ClassStatement.Plan)
@@ -2468,6 +2481,18 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       (checked : LinkedDescriptor.store? tree.scope statement = some plan)
       (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (.descriptorStore plan :: tail)
+  | descriptorSet {index statement plan rest tail}
+      (checked : LinkedDescriptor.set? tree.scope statement = some plan)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.descriptorSet plan :: tail)
+  | classFieldStore {index statement plan rest tail}
+      (checked : LinkedDescriptor.classFieldStore? tree.scope statement = some plan)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.classFieldStore plan :: tail)
+  | descriptorFieldComparison {index statement plan rest tail}
+      (checked : LinkedDescriptor.fieldComparison? tree.scope statement = some plan)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.descriptorFieldComparison plan :: tail)
   | descriptorAssertRead {index statement plan rest tail}
       (checked : LinkedDescriptor.assertRead? tree.scope statement = some plan)
       (remaining : Translation tree index rest tail) :
@@ -2978,7 +3003,10 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
                 return ⟨.classSuiteInstance plan :: tail.val,
                   empty.symm ▸ .classDefSuiteInstance found located suite tail.property⟩
             | some code =>
-              let tail ← lowerPlan tree (index + 1) rest after
+              let hasSetter := match code with
+                | .ordinary (.defineClassMethod _ _ _ "__set__" ..) => true
+                | _ => after.hasLinkedSetter
+              let tail ← lowerPlan tree (index + 1) rest { after with hasLinkedSetter := hasSetter }
               return ⟨.methodClassBody code :: tail.val, empty.symm ▸ .classDefMethod found located method tail.property⟩
           else
             let some reference := globalReference? tree.scope name | throw (.unresolvedGlobal name)
@@ -3203,7 +3231,8 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
         { receivers with mappingCollectors := carry receivers.mappingCollectors,
                          mappingTuples := carry receivers.mappingTuples,
                          keywordOnlyCollectors := carry receivers.keywordOnlyCollectors,
-                         assertionCollectors := carry receivers.assertionCollectors }
+                         assertionCollectors := carry receivers.assertionCollectors,
+                         classInstances := carry receivers.classInstances }
       | none => receivers
     if checked : (KeywordCollector.check? tree index statement).isSome then
       let plan := (KeywordCollector.check? tree index statement).get checked
@@ -3414,6 +3443,22 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
     else if let some checked := LinkedDescriptor.checkStore tree.scope statement then
       let tail ← lowerPlan tree index rest receivers
       return ⟨.descriptorStore checked.val :: tail.val, .descriptorStore checked.property tail.property⟩
+    else if let some checked := (LinkedDescriptor.checkClassFieldStore tree.scope statement).filter
+        (fun plan => receivers.classes.contains plan.val.receiver) then
+      let tail ← lowerPlan tree index rest { receivers with hasClassFieldStore := true }
+      return ⟨.classFieldStore checked.val :: tail.val, .classFieldStore checked.property tail.property⟩
+    else if let some checked := (LinkedDescriptor.checkSet tree.scope statement).filter
+        (fun _ => receivers.hasLinkedSetter) then
+      let tail ← lowerPlan tree index rest { receivers with
+        setterReceivers := checked.val.receiver :: receivers.setterReceivers }
+      return ⟨.descriptorSet checked.val :: tail.val, .descriptorSet checked.property tail.property⟩
+    else if let some checked := (LinkedDescriptor.checkFieldComparison tree.scope statement).filter
+        (fun plan => receivers.setterReceivers.contains plan.val.receiver ||
+          (receivers.hasClassFieldStore && receivers.classInstances.contains plan.val.receiver &&
+            match plan.val.use with | .assert_ => true | .discard => false)) then
+      let tail ← lowerPlan tree index rest receivers
+      return ⟨.descriptorFieldComparison checked.val :: tail.val,
+        .descriptorFieldComparison checked.property tail.property⟩
     else if let some checked := LinkedDescriptor.checkAssertRead tree.scope statement then
       let tail ← lowerPlan tree index rest receivers
       return ⟨.descriptorAssertRead checked.val :: tail.val,
@@ -3460,7 +3505,12 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
           .callListDisplay site destination.property display.property tail.property⟩
       match lowerArguments tree.scope arguments with
       | .ok operands =>
-        let tail ← lowerPlan tree index rest receivers
+        let after := match target, arguments with
+          | .store destination, [] => if receivers.classes.contains name then
+              { receivers with classInstances := destination :: receivers.classInstances }
+            else receivers
+          | _, _ => receivers
+        let tail ← lowerPlan tree index rest after
         -- Scalar floor division already parses here. Use the deferred call
         -- operand when the entire call can be checked by that path.
         if operands.val.any (fun | .binary .floorDiv .. => true | _ => false) then
@@ -3573,7 +3623,11 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
             mappingTuples := receivers.mappingTuples
             keywordOnlyCollectors := receivers.keywordOnlyCollectors
             assertionCollectors := receivers.assertionCollectors
-            functionAttributes := receivers.functionAttributes }
+            functionAttributes := receivers.functionAttributes
+            hasLinkedSetter := receivers.hasLinkedSetter
+            setterReceivers := receivers.setterReceivers
+            classInstances := receivers.classInstances
+            hasClassFieldStore := receivers.hasClassFieldStore }
         | _ => receivers
       let tail ← lowerPlan tree index rest reached
       return ⟨first.val.map .scalar ++ tail.val, .scalar first.property tail.property⟩

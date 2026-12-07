@@ -26,11 +26,13 @@ inductive SourceExpr where
   | negate (operand : SourceExpr)
   | scalarOp (op : Lists.ScalarOp) (operands : List SourceExpr)
 
-/-- Opt-ins for `set` and explicitly supplied closed host operations.
-The default supplies no host operation. -/
+/-- Opt-ins for stock capabilities and explicitly supplied closed host operations.
+The default supplies neither print nor any host operation. -/
 structure Profile where
   set : Bool := false
   host : List Lists.HostBuiltin := []
+  /-- Admit the native name `print`; the reached thread still needs an explicit trace. -/
+  print : Bool := false
   deriving DecidableEq, Repr
 
 /-- Names from the caller's already collected lexical scope. A nearer
@@ -60,7 +62,8 @@ abbrev Tracked := StateT (List Binding) (Except Error)
       match Lists.HostBuiltin.resolve context.profile.host name with
       | some id => .ok (.atom (.builtin (.host id)), none)
       | none =>
-        match (if context.profile.set && name == "set" then some .set else Lists.Builtin.resolve name) with
+        match (if context.profile.set && name == "set" then some .set
+          else if context.profile.print && name == "print" then some .print else Lists.Builtin.resolve name) with
         | some builtin => .ok (.atom (.builtin builtin), none)
         | none => .error (.lexical error)
 

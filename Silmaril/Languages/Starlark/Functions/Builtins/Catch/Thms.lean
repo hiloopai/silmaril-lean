@@ -116,6 +116,26 @@ theorem errorBytes_otherZeroDivisor (op : BinaryOp) (other : op ≠ .floorDiv) :
 /-- A scalar operand-type fault does not establish either operand's kind. -/
 theorem errorBytes_binaryType (op : BinaryOp) : errorBytes? (.scalarOperation (.binaryType op)) = none := rfl
 
+/-- The fault itself supplies the binding name. No reread or lookup in the
+caller's restored frame is needed to produce the diagnostic. -/
+theorem errorBytes_uninitializedLocal (name : String) :
+    errorBytes? (.uninitialized ⟨.local, name⟩) =
+      if Frontend.isAsciiIdentifierWith .pinnedGo name then some (localReadMessage name) else none := rfl
+
+/-- An uninitialized global is not a local-read message. -/
+theorem errorBytes_uninitializedGlobal (name : String) :
+    errorBytes? (.uninitialized ⟨.global, name⟩) = none := rfl
+
+/-- Read failure is observed at the actual binding; rendering retains the exact
+reached state, including both output traces, lexical slots and iterator stack. -/
+theorem finish_uninitializedRead {state : State} {name : String}
+    (fault : state.bindingValue ⟨.local, name⟩ = .error (.uninitialized ⟨.local, name⟩))
+    (sourceName : Frontend.isAsciiIdentifierWith .pinnedGo name = true)
+    (fits : (localReadMessage name).size ≤ sequenceSizeLimit) :
+    finish (state.read (.bound ⟨.local, name⟩)) =
+      .ok (Lists.Value.ofStringBytes (localReadMessage name)) state := by
+  simp [State.read, fault, finish, errorBytes_uninitializedLocal, sourceName, fits]
+
 theorem finishes_iff (input out : Outcome Lists.Value) : Finishes input out ↔ finish input = out :=
   Proofs.Languages.Starlark.Functions.Builtins.Catch.finishes_iff input out
 

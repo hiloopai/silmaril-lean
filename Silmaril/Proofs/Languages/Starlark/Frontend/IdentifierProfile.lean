@@ -28,7 +28,7 @@ private theorem retained_bind {ε α β : Type} {old new : Except ε α}
 
 private theorem keeps_nonreserved (name : String) (h : IdentifierProfile.reserves .legacy name = false) :
     IdentifierProfile.reserves .pinnedGo name = false := by
-  simp only [IdentifierProfile.reserves, IdentifierProfile.extraReservedWords, List.contains_nil, Bool.or_false]
+  simp only [IdentifierProfile.reserves, Bool.or_false]
   exact (Bool.or_eq_false_iff.mp h).1
 
 theorem identifier_admitted (name : String) (h : isAsciiIdentifier name = true) :

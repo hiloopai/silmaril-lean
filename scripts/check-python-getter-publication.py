@@ -56,13 +56,14 @@ def oracle(source, label, initial, inspect=None):
         item = {'event': event, 'name': name, 'counter': env.get('x')}
         if name in ('__get__', '__set__'):
             descriptor = frame.f_locals['self']
-            obj, owner = env['b'], env['B']
+            obj = env['b']
+            owner = type(obj) if name == '__set__' else env['B']
             item.update(descriptor=descriptor is vars(owner)['y' if name == '__get__' else 'x'],
                         instance=frame.f_locals['instance'] is obj, descriptor_type=type(descriptor) is env['A'],
                         owner=frame.f_locals.get('owner') is owner, supplied=frame.f_locals.get('value'),
                         returns_self=event == 'return' and value is descriptor,
                         y=vars(obj).get('y'), z=vars(descriptor).get('z'))
-        if name in ('c', 'f') and event == 'return':
+        if name in ('c', 'f', '__set__') and event == 'return':
             item['value'] = value
         events.append(item)
         return trace

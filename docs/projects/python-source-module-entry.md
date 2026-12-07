@@ -3094,10 +3094,43 @@ message fault takes precedence over the assertion. A base-free stock class
 can now publish one own `__set__` using the same capture-free, three-positional
 ordinary method path as `__get__`. Class publication uses the stock builder
 and retains the actual linked function without running it. A later stock suite
-can retain an instance of that descriptor class; this still does not admit
-assignment through it. Ordinary stores refuse the possibly descriptor-valued
-member, even if the receiver already has that key, and the non-data getter
-path excludes a setter before considering instance fields.
+can retain an instance of that descriptor class. After checked setter
+publication, bounded module assignments `receiver.member = rhs` admit an
+integer literal, name or nullary call as the RHS. They evaluate it first,
+then resolve the current receiver, suite entry and descriptor class. A
+checked own `__set__` takes precedence over any existing own field. The
+executor calls the linked function with the live descriptor, receiver and
+saved RHS, preserving effects and faults and ignoring the return for the
+assignment. Unsupported targets refuse without a fallback store. Ordinary
+stores still refuse possibly descriptor-valued members, and the non-data
+getter path still excludes setters before considering instance fields. This
+does not add inherited or combined descriptor slots or class access.
+
+After a checked setter-assignment site, a separate bounded comparison can
+read an ordinary field on the current binding of that receiver name. Both
+`receiver.field == rhs` as an expression statement and its message-free
+`assert` form save the field before evaluating the right operand, even if
+that operand calls a function that mutates the receiver. The comparison
+uses the reached numeric values (including bool/int equality), not the
+setter argument. The expression statement discards the comparison result;
+the assertion raises a bare `AssertionError` if false. A failed field read
+prevents RHS evaluation in both forms.
+
+A separate assignment profile updates an ordinary own numeric field on a
+live flat stock class. The source hint identifies a class name, not a saved
+class object. An integer literal, live name or nullary RHS call settles before
+resolving that name. The update replaces the class cell in place, retains
+field order, and is visible to aliases and existing instances. This profile
+excludes inherited classes, custom metaclasses, suites with descriptor-valued
+entries, copied namespaces, method-bearing classes and reserved fields. It
+does not make `setattr` available or route writes to a rebound non-class object.
+After a checked class field store, a message-free `assert instance.field == rhs`
+can reuse the same ordered field comparison as the setter readback. Results
+of checked nullary calls to class candidates and their name aliases are
+lowering hints only. At execution the comparison reads the current linked
+instance through the existing checked plain attribute path: an own field
+shadows its class field, otherwise lookup uses the live class. It does not
+call a descriptor, perform an instance store, or supply `setattr`.
 
 The seeded runner can publish a live instance returned by a checked
 straight-line factory. The factory must be a recorded publication with
