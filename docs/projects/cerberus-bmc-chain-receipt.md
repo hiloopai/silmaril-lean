@@ -66,6 +66,22 @@ of those prefixes. Create and explicit initializer Store remain separate
 and do not enter this reader theorem. Pin emission, action-row generation,
 and operand/solver realization are still external.
 
+## One captured RF selector
+
+`Receipt.Sample.readFromSelector` takes a supplied local witness and one read
+vertex. It maps both that vertex and the selected source through the checked
+occurrence map. For an active captured read and active non-read source, it
+checks the `rf_inv` application against the read's Event and compares the
+retained value with the selected source's Event term in the same pre-block
+term table. This compares one witness field, not witness validity or general
+RF agreement.
+
+On the unchanged pinned sample, the lifted local witness selects the explicit
+initializer store (`1`) for the guard load (`2`). Changing only that selector
+to the synthesized Create (`0`) is rejected. The control checks that Create
+still resolves to a distinct active non-read Event, so rejection is not caused
+by a missing endpoint or false guard.
+
 ## One ordered installed location equation
 
 `Receipt.Sample.readWriteCell` starts with the checked occurrence-to-action ID

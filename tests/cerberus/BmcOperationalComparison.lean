@@ -11,6 +11,7 @@ meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Smt.Reflection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Location.Defs
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.ReadFrom.Defs
 meta import Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.Registration.Generated.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.GuardJoin.Control.Thms
@@ -563,6 +564,18 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   let some deps := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
   let sample := fun p => TypedBranch.Prefixed.Chain.Generic.Receipt.checkSample k p en cat deps 0
   let some checked := sample m | throw (IO.userError "captured chain: sample receipt")
+  unless k.upstreamId guard == some 2 && checked.readFromSelector w guard == some 1 do
+    throw (IO.userError "captured guard rf_inv did not match the local initializer-store selector")
+  -- Keep the captured model and all other witness fields. Create is a distinct
+  -- active non-read Event, so the changed selector reaches the value comparison.
+  let create := g.inventory.vertex 0
+  let some created := checked.execution.source 0 | throw (IO.userError "captured Create Event")
+  let some obs := checked.execution.readout 2 "rf-inv" | throw (IO.userError "captured rf_inv")
+  let changed := {w with rf := fun v => if v == guard then create else w.rf v}
+  unless k.upstreamId (changed.rf guard) == some 0 && !created.read &&
+      Projected.truth checked.execution created.guardValue == some true &&
+      obs.value != created.event && (checked.readFromSelector changed guard).isNone do
+    throw (IO.userError "captured guard rf_inv changed-selector control")
   -- The real typed reader starts with a strong sequence, not a Boolean let or if.
   unless (CoreBoolSpine.Effectful.view 128 [] c.reader.source).isNone do
     throw (IO.userError "pinned reader unexpectedly fits the effectful Boolean prefix")
