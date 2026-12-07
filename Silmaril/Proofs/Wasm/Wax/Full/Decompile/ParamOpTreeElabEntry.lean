@@ -81,7 +81,7 @@ theorem seqWith_single (recur : Instr Loc → ElabM TypedInstr) (j : Instr Loc)
   simp only [bind, ReaderT.bind, StateT.bind, Except.bind, get, getThe, MonadStateOf.get,
     StateT.get, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, pure, ReaderT.pure,
     StateT.pure, Except.pure, liftM, monadLift, MonadLift.monadLift, MonadLiftT.monadLift,
-    ReaderT.run, StateT.run, Bool.not_false] <;>
+    ReaderT.run, StateT.run, Bool.not_false, hinl, Bool.false_eq_true, ↓reduceIte] <;>
   simp only [hj, hholes, List.isEmpty_nil, ↓reduceIte, stackAfter, hpoly,
     hinl, Bool.false_or, Bool.not_false, Bool.true_and, Bool.false_and, Bool.false_eq_true,
     hcells, Array.empty_append, ReaderT.bind] <;>
@@ -585,7 +585,7 @@ theorem seqWith_single_err (recur : Instr Loc → ElabM TypedInstr) (j : Instr L
     (trailing : Option (IValType × (IValType → Instr Loc → ElabM TypedInstr)))
     (env : ModuleEnv) (s : State) (err : Diag)
     (hh : (holeEvents j).filter (·.1) = []) (hargs : statementArgs 0 j.desc = 0)
-    (htr : classifyTrailing j.desc = false)
+    (htr : classifyTrailing j.desc = false) (hinl : inlineStatement j.desc = false)
     (hj : ((recur j).run env).run { s with reachable := true, holes := [], blockArgs := #[] } =
       .error err) :
     ((seqWith recur [j] trailing).run env).run s = .error err := by
@@ -607,7 +607,7 @@ theorem seqWith_single_err (recur : Instr Loc → ElabM TypedInstr) (j : Instr L
   simp only [bind, ReaderT.bind, StateT.bind, Except.bind, get, getThe, MonadStateOf.get,
     StateT.get, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, pure, ReaderT.pure,
     StateT.pure, Except.pure, liftM, monadLift, MonadLift.monadLift, MonadLiftT.monadLift,
-    ReaderT.run, StateT.run, Bool.not_false] <;>
+    ReaderT.run, StateT.run, Bool.not_false, hinl, Bool.false_eq_true, ↓reduceIte] <;>
   simp only [hj]
 
 
@@ -625,7 +625,7 @@ theorem elabFuncWithBody_shaped_err (cfg : Config) (env : ModuleEnv) (t : Silmar
   have hseq := seqWith_single_err (elabWith cfg) i
     (some (⟨Convert.numType (.int t), none⟩, elabCheckedWith cfg)) env
     { s with labels := L :: s.labels } err (holeEvents_shaped hsh) (by cases hsh <;> rfl)
-    (by cases hsh <;> rfl) hE
+    (by cases hsh <;> rfl) (by cases hsh <;> rfl) hE
   refine ⟨err, ?_⟩
   simp only [elabFuncWithBody, withLabel, mkHooks, hooksOf]
   simp only [ReaderT.run, StateT.run] at hseq

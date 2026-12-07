@@ -125,6 +125,12 @@ structure State where
   /-- The values a statement-level block with parameters took off the stack, for the
   block to check against its parameter types. -/
   blockArgs : Array Cell := #[]
+  /-- Whether the instruction being elaborated is a statement-level `dispatch` or `match`:
+  `seqWith` sets it on an inline statement (`Elab.inlineStatement`), and the `dispatch` or
+  `match` takes it at once (`Control.inlineBody`). It then continues from the stack its
+  statement took (`blockArgs`), and the values it leaves stay on that stack, as upstream
+  types it in statement position (`toplevel_instruction`). Anywhere else it is false. -/
+  inlineEntry : Bool := false
   /-- The uninitialized locals at the end of the last statement sequence, before
   `seqWith` restores them (a statement-level `#[if]` keeps what every branch
   initialized). -/

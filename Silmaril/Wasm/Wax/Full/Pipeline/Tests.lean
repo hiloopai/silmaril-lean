@@ -1453,4 +1453,77 @@ def disjointSrcs : List String := [
 #guard ["type t = fn();\nfn t() {}\n", "type w = i32;\nconst w: i32 = 1;\n"].all fun src =>
   (compile {} src.toUTF8).toOption.isSome
 
+/-! ### Statement-level `dispatch` and `match` (`toplevel_instruction`)
+
+As a statement, upstream types the lowering of a `dispatch` or `match` as a sequence in the
+current stack: the values the statements before it left are under it, the trailing arm's
+holes may take them, and the values it leaves stay on the stack for what follows, the
+function's result included. As an operand it is checked in isolation, and a value left at
+its end is rejected. Each case was compared with `wax` v0.3.0: the full binary (`name`
+section included), `-f wat --unfold` (`Wat.Mode.wax`), and `--desugar`, which reassembles
+with `wasm-tools` to the same binary (the reference folds it; `Wat.Mode.plain` prints it
+unfolded, as `.wax` here, there being no Wax notation). -/
+
+/-- Accepted: the trailing arm's value as the function's result (`dispatch`, `match`), a
+hole of the trailing arm taking a value from before the `dispatch`, and a value left by
+the `dispatch` taken by a later statement's holes. -/
+def inlineAccepted : List (String × String × String) := [
+  ("#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    dispatch x [ 'a, else 'b ] {\n        'b: { }\n        'a: { 7; }\n    }\n}\n",
+   "0061736d0100000001060160017f017f03020100070501016600000a120110000240024020000e0101000b0b41070b001e046e616d6501040100016602060100010001780309010002000161010162",
+   "(func $f (export \"f\") (param $x i32) (result i32)\n  block $a\n    block $b\n      local.get $x\n      br_table $a $b\n    end\n  end\n  i32.const 7\n)\n"),
+  ("#[export = \"f\"]\nfn f(x: &?any) -> i32 {\n    match x {\n        null => { return 1; }\n        _ => { 2; }\n    }\n}\n",
+   "0061736d0100000001060160016e017f03020100070501016600000a16011400024002402000d5001a0c010b41010f0b41020b0026046e616d6501040100016602060100010001780311010002000764656661756c74010361726d",
+   "(func $f (export \"f\") (param $x anyref) (result i32)\n  block $default\n    block $arm\n      local.get $x\n      br_on_null $arm\n      drop\n      br $default\n    end\n    i32.const 1\n    return\n  end\n  i32.const 2\n)\n"),
+  ("#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    5;\n    dispatch x [ 'a, else 'b ] {\n        'b: { }\n        'a: { _ + 1; }\n    }\n}\n",
+   "0061736d0100000001060160017f017f03020100070501016600000a1501130041050240024020000e0101000b0b41016a0b001e046e616d6501040100016602060100010001780309010002000161010162",
+   "(func $f (export \"f\") (param $x i32) (result i32)\n  i32.const 5\n  block $a\n    block $b\n      local.get $x\n      br_table $a $b\n    end\n  end\n  i32.const 1\n  i32.add\n)\n"),
+  ("#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    5;\n    dispatch x [ 'a, else 'b ] {\n        'b: { }\n        'a: { 6; }\n    }\n    _ * _;\n}\n",
+   "0061736d0100000001060160017f017f03020100070501016600000a1501130041050240024020000e0101000b0b41066c0b001e046e616d6501040100016602060100010001780309010002000161010162",
+   "(func $f (export \"f\") (param $x i32) (result i32)\n  i32.const 5\n  block $a\n    block $b\n      local.get $x\n      br_table $a $b\n    end\n  end\n  i32.const 6\n  i32.mul\n)\n"),
+  -- A non-null local assigned in the trailing arm is initialized after the statement; a
+  -- default-only match (its scrutinee typed, not emitted); a statement in a block with
+  -- parameters, whose trailing arm's hole takes the block's argument.
+  ("type s = { v: i32 };\n#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    let p: &s;\n    dispatch x [ 'a, else 'b ] {\n        'b: { }\n        'a: { p = {s| v: 3}; }\n    }\n    p.v\n}\n",
+   "0061736d01000000010a025f017f0060017f017f03020101070501016600000a20011e010164000240024020000e0101000b0b4103fb000021012001fb0200000b002f046e616d65010401000166020901000200017801017003090100020001610101620404010001730a06010001000176",
+   "(type $s (struct (field $v i32)))\n(func $f (export \"f\") (param $x i32) (result i32)\n  (local $p (ref $s))\n  block $a\n    block $b\n      local.get $x\n      br_table $a $b\n    end\n  end\n  i32.const 3\n  struct.new $s\n  local.set $p\n  local.get $p\n  struct.get $s $v\n)\n"),
+  ("#[export = \"f\"]\nfn f(x: &?any) -> i32 {\n    match x { _ => { 1; } }\n}\n",
+   "0061736d0100000001060160016e017f03020100070501016600000a0601040041010b0013046e616d650104010001660206010001000178",
+   "(func $f (export \"f\") (param $x anyref) (result i32)\n  i32.const 1\n)\n"),
+  ("#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    3;\n    do (i32) -> i32 {\n        dispatch x [ 'a, else 'b ] { 'b: { } 'a: { _ + 1; } }\n    }\n}\n",
+   "0061736d0100000001060160017f017f03020100070501016600000a18011600410302000240024020000e0101000b0b41016a0b0b001e046e616d6501040100016602060100010001780309010002010161020162",
+   "(func $f (export \"f\") (param $x i32) (result i32)\n  i32.const 3\n  block (param i32) (result i32)\n    block $a\n      block $b\n        local.get $x\n        br_table $a $b\n      end\n    end\n    i32.const 1\n    i32.add\n  end\n)\n")]
+#guard inlineAccepted.all fun (src, bin, wat) =>
+  (compile {} src.toUTF8).toOption.map hex == some bin &&
+  (compileWat {} .wax src.toUTF8).toOption == some wat &&
+  (compileWat {} .plain src.toUTF8).toOption == some wat
+
+/-- Rejected by the reference with "This value remains on the stack.": a `dispatch` or
+`match` leaving a value as an operand (a `let` initializer, an operator's operand, a
+`dispatch` index). -/
+def inlineRejected : List String := [
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    let y: i32 = dispatch x [ 'a, else 'b ] { 'b: { } 'a: { 7; } };\n    y\n}\n",
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    let y = dispatch x [ 'a, else 'b ] { 'b: { } 'a: { 7; } };\n    y\n}\n",
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    1 + dispatch x [ 'a, else 'b ] { 'b: { } 'a: { 7; } }\n}\n",
+  "#[export = \"f\"]\nfn f(x: &?any) -> i32 {\n    let y = match x { null => { return 1; } _ => { 2; } };\n    y\n}\n",
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    dispatch (dispatch x [ 'c, else 'd ] { 'd: { } 'c: { 1; } }) [ 'a, else 'b ] {\n        'b: { }\n        'a: { 7; }\n    }\n}\n"]
+#guard inlineRejected.all fun src =>
+  [compile {} src.toUTF8 |>.map (fun _ => ()), compileWat {} .wax src.toUTF8 |>.map (fun _ => ()),
+   compileWat {} .plain src.toUTF8 |>.map (fun _ => ())].all fun
+    | .error (.typing m) => m.endsWith "This value remains on the stack."
+    | _ => false
+
+/-- Rejected by the reference ("An expression is expected here. This instruction returns 0
+values."): a default-only `match` whose scrutinee is a `dispatch` leaving no value, as a
+statement with a trailing value and with a diverging default. Upstream types such a
+scrutinee on its own (`match_recover_scrutinee`); here it is checked before the statement
+takes the stack, so the trailing value does not make it acceptable. -/
+def matchScrutineeRejected : List String := [
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    match (dispatch x [ 'a, else 'b ] { 'b: { } 'a: { } }) { _ => { 1; } }\n}\n",
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    match (dispatch x [ 'a, else 'b ] { 'b: { } 'a: { } }) { _ => { return 1; } }\n}\n"]
+#guard matchScrutineeRejected.all fun src =>
+  [compile {} src.toUTF8 |>.map (fun _ => ()), compileWat {} .wax src.toUTF8 |>.map (fun _ => ()),
+   compileWat {} .plain src.toUTF8 |>.map (fun _ => ())].all fun
+    | .error (.typing _) => true
+    | _ => false
+
 end Silmaril.Wasm.Wax.Full.Pipeline.Tests

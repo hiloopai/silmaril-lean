@@ -170,3 +170,34 @@ expect = "reject"
 covers = ["br-on-null"]
 error = "Expected reference."
 note = "br_on_null on an i32 operand is rejected."
+
+[[case]]
+file = "dispatch_trailing_value.wax"
+expect = "accept"
+covers = ["dispatch", "fall-through", "inline-statement"]
+note = "A statement-level dispatch whose trailing arm leaves the function's result."
+
+[[case]]
+file = "dispatch_stack_entry.wax"
+expect = "accept"
+covers = ["dispatch", "holes", "operand-stack", "inline-statement"]
+note = "A statement-level dispatch continues on the enclosing stack: a hole in its trailing arm takes an earlier value, and later holes take what it leaves."
+
+[[case]]
+file = "match_trailing_value.wax"
+expect = "accept"
+covers = ["match", "fall-through", "inline-statement"]
+note = "A statement-level match whose default arm leaves the function's result."
+
+[[case]]
+file = "reject_dispatch_operand_value.wax"
+expect = "reject"
+error = "This value remains on the stack"
+covers = ["dispatch", "operand-position"]
+note = "A dispatch used as a let initializer is checked in isolation, so its trailing value is an error."
+
+[[case]]
+file = "dispatch_trailing_init.wax"
+expect = "accept"
+covers = ["dispatch", "non-null", "local-init", "inline-statement"]
+note = "A non-null local assigned in the trailing arm of a statement-level dispatch is initialized for the statements after it."

@@ -211,6 +211,30 @@ def freshMatchLabels (used : List String) (n : Nat) : List String := Id.run do
     out := out ++ [name]
   return out ++ [fresh used "default"]
 
+/-- A `dispatch` or `match` (`i`), typed as its lowering (`lower_dispatch`, `lower_match`).
+* **In statement position** (`State.inlineEntry`, set by `seqWith`), upstream types the
+  lowering as a sequence in the current stack (`toplevel_instruction`). It starts from the
+  values the statements before it left, which its statement took (`statementArgs`), so the
+  trailing arm's holes can take them. Whatever is on the stack at its end, those values
+  included, stays there for the statements that follow, as the instruction's values. A
+  divergence in the trailing arm leaves the frame unreachable (`stackAfter`), and the locals
+  it initializes stay initialized.
+* **Anywhere else** (an operand), upstream checks the lowering in isolation, as a void
+  block body: a value left at a reachable end is an error. -/
+def inlineBody (h : Hooks) (i : Instr Loc) (lowered : List (Instr Loc)) :
+    ElabM (Option TypedInstr) := do
+  let st ← get
+  let stmt := st.inlineEntry
+  let entry := if stmt then st.blockArgs else #[]
+  modify fun s => { s with inlineEntry := false, blockArgs := if stmt then #[] else s.blockArgs }
+  let (body', stack, reach) ← h.elabSeqFrom entry none lowered
+  if !stmt && reach && !stack.isEmpty then fail i.info "This value remains on the stack."
+  -- In statement position the trailing arm's statements are statements of the enclosing
+  -- sequence, so the locals they initialize stay initialized after it (`seqUninit`: the
+  -- arms inside the blocks keep theirs to themselves, as WebAssembly's blocks do).
+  modify fun s => { s with reachable := reach, uninit := if stmt then s.seqUninit else s.uninit }
+  return some <| .mk (.sequence body') (annot (if stmt then stack else #[]) i.info) i.hints
+
 /-- The lane; with `expected`, its check mode for blocks with omitted results. -/
 def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
     ElabM (Option TypedInstr) := do
@@ -276,11 +300,8 @@ def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
       if seen.contains a.desc then fail a.loc s!"The dispatch arm '{a.desc}' is defined twice."
       seen := a.desc :: seen
     if countHoles index > 0 then fail index.info "A hole `_` cannot be used as a dispatch index."
-    -- Typed as the equivalent blocks, a void block body, and lowered as them.
-    let (body', stack, reach) ← h.elabSeq (lowerDispatch loc index cases default arms)
-    if reach && !stack.isEmpty then fail loc "This value remains on the stack."
-    modify fun s => { s with reachable := reach }
-    return some <| mk (.sequence body') #[]
+    -- Typed as the equivalent blocks and lowered as them (`inlineBody`).
+    inlineBody h i (lowerDispatch loc index cases default arms)
   | .match_ scrutinee arms default => do
     if countHoles scrutinee > 0 then fail scrutinee.info "A hole `_` cannot be used as a match scrutinee."
     -- Readable labels, fresh against the enclosing labels and those in the arms.
@@ -288,11 +309,20 @@ def elabLane (h : Hooks) (i : Instr Loc) (expected : Option IValType := none) :
     let avoid := labelsOf default.desc ++ arms.flatMap (labelsOf ·.2.desc)
     let names := freshMatchLabels (avoid ++ enclosing) arms.length
     let labels : List Label := names.map (⟨·, loc⟩)
-    -- Typed as the equivalent blocks, a void block body, and lowered as them.
-    let (body', stack, reach) ← h.elabSeq (lowerMatch loc labels scrutinee arms default.desc)
-    if reach && !stack.isEmpty then fail loc "This value remains on the stack."
-    modify fun s => { s with reachable := reach }
-    return some <| mk (.sequence body') #[]
+    -- Without test arms the lowering is the default alone, and the scrutinee is not part
+    -- of it: upstream still types it on its own (`match_recover_scrutinee`) as one
+    -- reference value (`match_scrut_reftype`, "Expected reference."), and drops it. Its
+    -- typing is checked here, before the statement takes the stack.
+    if arms.isEmpty then
+      let st ← get
+      modify fun s => { s with inlineEntry := false, blockArgs := #[] }
+      let c ← one (← h.elabInstr scrutinee)
+      match ← getT c with
+      | .valtype ⟨.ref _, _⟩ | .null | .unknownRef => pure ()
+      | _ => fail scrutinee.info "Expected reference."
+      modify fun s => { s with inlineEntry := st.inlineEntry, blockArgs := st.blockArgs }
+    -- Typed as the equivalent blocks and lowered as them (`inlineBody`).
+    inlineBody h i (lowerMatch loc labels scrutinee arms default.desc)
   | .select c a b => do
     let a' ← h.elabInstr a
     let b' ← h.elabInstr b

@@ -160,6 +160,27 @@
   "names": "ok",
   "roundtrip": "bytes"
  },
+ "control/dispatch_stack_entry.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/dispatch_trailing_init.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/dispatch_trailing_value.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
  "control/if_forms.wax": {
   "custom": "ok",
   "faithful": "bytes",
@@ -168,6 +189,13 @@
   "roundtrip": "bytes"
  },
  "control/loops.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/match_trailing_value.wax": {
   "custom": "ok",
   "faithful": "bytes",
   "fixpoint": "ok",

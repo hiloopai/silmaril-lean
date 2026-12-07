@@ -101,6 +101,57 @@
   "wat_sugar": "ok",
   "wax_fmt": "ok"
  },
+ "dispatch_stack_entry.wax": {
+  "core_bytes": 53,
+  "core_sha256": "b827c587274b0cffb07059afcd10e28f8e19d21ecf0df7ce58cc9690319740de",
+  "custom": [
+   [
+    "name",
+    "85dc70333758a0735f3332d4f379b4cd03fd3c2389ebc3479efdcaef02fcf245"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "dispatch_trailing_init.wax": {
+  "core_bytes": 72,
+  "core_sha256": "e1726f21de3801f86d78f43cede05d2e526d9a278a64a21c634cab73b98cd7ab",
+  "custom": [
+   [
+    "name",
+    "0c269e828becdfad926dcf3b23ed640edd398caa2ee1ce4e5eeaaa8e5386a8df"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "dispatch_trailing_value.wax": {
+  "core_bytes": 74,
+  "core_sha256": "0adea94fd4128e8839ef9cf792ee369b8a5a4443e2dfdcc1df1368fba46b6253",
+  "custom": [
+   [
+    "name",
+    "00be4aaabbc23ef1b8fe0b519d4dc95f649bb16d264b8f8ed214397b99fc36b8"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
  "if_forms.wax": {
   "core_bytes": 117,
   "core_sha256": "b2419b8e5d938099a78a13a38b9f815bbcb1e454c7db904575ef856ae2dd7040",
@@ -125,6 +176,23 @@
    [
     "name",
     "d1c465ed350f84014f835d423cb4ede8c022e71597e5e5aa25ff107b9dd2eb60"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "match_trailing_value.wax": {
+  "core_bytes": 71,
+  "core_sha256": "d675ba826131373703ccf90991442a5410817eb714d2a61d418ccf732e7e9104",
+  "custom": [
+   [
+    "name",
+    "fed7ab0e759c8e085e92902ba09cded239cbfb7df38908858531c7efb7970a5a"
    ]
   ],
   "exit": 0,
@@ -174,6 +242,10 @@
  },
  "reject_dispatch_missing_arm.wax": {
   "diagnostic": "The label 'other' is not bound.",
+  "exit": 128
+ },
+ "reject_dispatch_operand_value.wax": {
+  "diagnostic": "This value remains on the stack.",
   "exit": 128
  },
  "reject_if_branch_mismatch.wax": {
