@@ -7,8 +7,8 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamKTreesBodyElab
 
 /-! # Production elaboration of located `KTree` bodies with direct calls
 
-This is per-body elaboration for `Task.lowerKTrees`, on the plain fragment (`KTree.Plain`:
-parameters, rotation-free infix operators and direct calls). Every statement is about production
+This is per-body elaboration for `Task.lowerKTrees`, on the literal-free fragment (`KTree.Plain`:
+parameters, infix operators, the rotations `a.rotl(b)` / `a.rotr(b)`, and direct calls). Every statement is about production
 `Elab.elabAt` / `elabFuncWith` under `Elab.configWith fr false`, for every `fr`, the driver's
 `funcRefsOf m false` included.
 
@@ -27,9 +27,11 @@ store size on entry. The state changes in its store only, and the new store:
   `kVal t`, so `Store.get` of every new cell is `kVal t` (`find_bounds`);
 * agrees with the old store below `size`.
 
-An infix node merges its operand cells exactly as in #9003. A call node checks both arguments,
-which changes nothing because their cells already hold `kVal t`. It then makes one fresh result
-cell after both arguments' cells (`KTree.cell`).
+An infix node merges its operand cells exactly as in #9003. A rotation is claimed by the numeric
+methods lane (`elabAt_rot`): the control lane declines it, and `Methods.elabMethod` elaborates the
+receiver and the argument and merges their cells with `checkInt`, as an integer infix operator
+does. A call node checks both arguments, which changes nothing because their cells already hold
+`kVal t`. It then makes one fresh result cell after both arguments' cells (`KTree.cell`).
 
 **The function entry** (`KTree.elabFuncWith_shaped`). `Elab.run` of production `elabFuncWith`
 with parameters `x_0, x_1 : T` (identifiers at any locations), result `[T]` and body `[i]` returns
@@ -48,15 +50,15 @@ the body's single instruction `ib` (`L.body = [ib]`). The premises are:
 * for every tree, `Plain` and `elabDepth ≤ 99999`.
 
 Production fuel is `Elab.dispatchFuel = 100000`, and the body is elaborated at that fuel. An infix
-level costs one unit and a call level costs two (`KTree.elabDepth`).
+or rotation level costs one unit and a call level costs two (`KTree.elabDepth`).
 
 **Located bodies.** `KTree.shaped_of_reloc` turns `relocInstr l i = relocInstr l c.wax` into
 `c.Shaped i`. `KTree.relocInstr_dummy_wax` says `c.wax` is fixed by relocation to `Loc.dummy`, so
 `BodiesOk`'s `relocInstrs Loc.dummy L.body = [c.wax]` gives a shaped body. A call's `targets` hint
 is `none` after relocation too, so the calls lane's hint check passes.
 
-**Not covered.** Literal leaves, `rotl`/`rotr` (method calls), lowering of the typed body
-(`lowerFuncWith`, the other half of `KFnLowers`), and whether the fuel bound is necessary. -/
+**Not covered.** Literal leaves, lowering of the typed body (`lowerFuncWith`, the other half of
+`KFnLowers`), and whether the fuel bound is necessary. -/
 
 @[expose] public section
 
@@ -94,7 +96,25 @@ theorem kEnvAt_lookup (fs : List (String × KFn)) (T0 T1 : KTyLocs) (Ls : List K
       (Convert.funcName j) = some (kSig t) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab.kEnvAt_lookup fs T0 T1 Ls hlen j t h
 
-/-- **The dispatcher on a located plain tree.** -/
+/-- **A rotation** `a.rotl(b)` / `a.rotr(b)` on operands settled at an integer `T`: the numeric
+methods lane's node, with the operand cells merged. -/
+theorem elabAt_rot (fr : List (String × String × Bool)) (n : Nat) (ia ib : Instr Loc) (m : Ident)
+    (finfo : Loc) (fhints : Hints) (info : Loc) (hints : Hints) (env : ModuleEnv)
+    (s s1 s2 : State) (a' b' : TypedInstr) (ca cb : Cell) (T : IValType)
+    (hm : m.desc = "rotl" ∨ m.desc = "rotr") (hT : T.typ = .i32 ∨ T.typ = .i64)
+    (ha : ((elabAt (configWith fr false) n ia).run env).run s = .ok (a', s1))
+    (hca : a'.info.cells = #[ca]) (hta1 : s1.store.get ca = .valtype T)
+    (hb : ((elabAt (configWith fr false) n ib).run env).run s1 = .ok (b', s2))
+    (hcb : b'.info.cells = #[cb])
+    (hta : s2.store.get ca = .valtype T) (htb : s2.store.get cb = .valtype T) :
+    ((elabAt (configWith fr false) (n + 1)
+        (.mk (.call (.mk (.structGet ia m) finfo fhints) [ib]) info hints)).run env).run s =
+      .ok (.mk (.call (.mk (.structGet a' m) ⟨#[], finfo⟩ {}) [b']) ⟨#[ca], finfo⟩ {},
+        { s2 with store := s2.store.merge ca cb (.valtype T) }) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab.elabAt_rot fr n ia ib m finfo fhints info
+    hints env s s1 s2 a' b' ca cb T hm hT ha hca hta1 hb hcb hta htb
+
+/-- **The dispatcher on a located literal-free tree.** -/
 theorem KTree.elabAt_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
     (ws : List Silmaril.Wasm.IntType)
     (hsig : ∀ j, ws[j]? = some t → env.functions.lookup (Convert.funcName j) = some (kSig t))
@@ -108,7 +128,7 @@ theorem KTree.elabAt_shaped (fr : List (String × String × Bool)) (env : Module
         ∀ j, j < s.store.nodes.size → st'.nodes[j]? = s.store.nodes[j]? :=
   Proofs.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab.elabAt_shaped fr env ws hsig hsh hc
 
-/-- **The function entry** on a located plain tree. -/
+/-- **The function entry** on a located literal-free tree. -/
 theorem KTree.elabFuncWith_shaped (fr : List (String × String × Bool)) (fenv : ModuleEnv)
     (ws : List Silmaril.Wasm.IntType)
     (hsig : ∀ j, ws[j]? = some t → fenv.functions.lookup (Convert.funcName j) = some (kSig t))

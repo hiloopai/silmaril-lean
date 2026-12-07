@@ -8,7 +8,7 @@ import Silmaril.Wasm.Wax.Full.Relocate.Defs
 A kernel-checked instance of `kfnElabs_all`. Its premises (`BodiesOk`, `callsOk`, `Plain`, the
 fuel bound) hold on a three-function module with these trees:
 * `f_0 : i32`: `f_1(x_0, x_1 + f_0(x_0, x_1))`, a self-call nested under a forward call;
-* `f_1 : i32`: `x_0 * x_1`;
+* `f_1 : i32`: `x_0.rotl(x_1 * x_0)`, a rotation (numeric method call);
 * `f_2 : i64`: `f_2(x_1, x_0) & x_0`, an `i64` self-call under a merging operator.
 
 So the conclusion is not vacuous on these trees. -/
@@ -19,7 +19,7 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile.Param
 
 def sample : List (String × KFn) :=
   [("a", ⟨.i32, .call 1 (.param 0) (.bin .add (.param 1) (.call 0 (.param 0) (.param 1)))⟩),
-   ("b", ⟨.i32, .bin .mul (.param 0) (.param 1)⟩),
+   ("b", ⟨.i32, .bin .rotl (.param 0) (.bin .mul (.param 1) (.param 0))⟩),
    ("c", ⟨.i64, .bin .and (.call 2 (.param 1) (.param 0)) (.param 0)⟩)]
 
 def locsOf (f : KFn) : KFnLocs :=

@@ -12,11 +12,14 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerPrefix.Thms
 
 @[expose] public section
 
-/-! # Proofs: production elaboration of located plain `KTree` bodies
+/-! # Proofs: production elaboration of located literal-free `KTree` bodies
 
 * `elabAt_shaped`: induction on `KTree.Shaped`, following #9003's `elabAt_shaped`.
   - A parameter read uses `elabAt_get_local`.
   - An infix node uses `elabAt_binOp_num` or `elabAt_binOp_int`, with `merge_inv`.
+  - A rotation uses `elabAt_rot`. The control lane declines it (`control_decline_method`), and
+    `Methods.elabMethod` is unfolded: receiver, argument, then `checkInt`'s merge, with
+    `merge_inv`.
   - A call uses `elabAt_call_settled` (`KTreesCallElab`). Fuel `m + 2` covers both arguments at
     fuel `m`, and the arguments' cell types come from `find_bounds`.
   - Store regions compose by `inv_widen`; the call's result cell by `inv_make`.
@@ -53,6 +56,7 @@ theorem shaped_kcallArg {c : KTree t} {i : Instr Loc} (h : c.Shaped i) : KCallAr
   · exact Or.inl ⟨_, rfl⟩
   · exact Or.inr (Or.inl ⟨_, _, _, rfl⟩)
   · exact Or.inr (Or.inr ⟨_, _, rfl⟩)
+  · exact Or.inr (Or.inr ⟨_, _, rfl⟩)
 
 theorem make_agree (st : Store) (v : InferredType) :
     ∀ j, j < st.nodes.size → (st.make v).2.nodes[j]? = st.nodes[j]? := by
@@ -60,7 +64,52 @@ theorem make_agree (st : Store) (v : InferredType) :
   simp only [Store.make]
   rw [Array.getElem?_push_lt hj, Array.getElem?_eq_getElem hj]
 
-/-- **The dispatcher on a shaped plain tree.** -/
+/-- The control lane declines a method call. -/
+theorem control_decline_method (h : Hooks) (ia ib : Instr Loc) (m : Ident) (finfo : Loc)
+    (fhints : Hints) (info : Loc) (hints : Hints) (env : ModuleEnv) (s : State) :
+    ((Control.lane.run h (.mk (.call (.mk (.structGet ia m) finfo fhints) [ib]) info hints)).run
+      env).run s = .ok (none, s) := rfl
+
+theorem elabAt_rot (fr : List (String × String × Bool)) (n : Nat) (ia ib : Instr Loc) (m : Ident)
+    (finfo : Loc) (fhints : Hints) (info : Loc) (hints : Hints) (env : ModuleEnv)
+    (s s1 s2 : State) (a' b' : TypedInstr) (ca cb : Cell) (T : IValType)
+    (hm : m.desc = "rotl" ∨ m.desc = "rotr") (hT : T.typ = .i32 ∨ T.typ = .i64)
+    (ha : ((elabAt (configWith fr false) n ia).run env).run s = .ok (a', s1))
+    (hca : a'.info.cells = #[ca]) (hta1 : s1.store.get ca = .valtype T)
+    (hb : ((elabAt (configWith fr false) n ib).run env).run s1 = .ok (b', s2))
+    (hcb : b'.info.cells = #[cb])
+    (hta : s2.store.get ca = .valtype T) (htb : s2.store.get cb = .valtype T) :
+    ((elabAt (configWith fr false) (n + 1)
+        (.mk (.call (.mk (.structGet ia m) finfo fhints) [ib]) info hints)).run env).run s =
+      .ok (.mk (.call (.mk (.structGet a' m) ⟨#[], finfo⟩ {}) [b']) ⟨#[ca], finfo⟩ {},
+        { s2 with store := s2.store.merge ca cb (.valtype T) }) := by
+  have hcfg : (configWith fr false).lanes = [Control.lane, Methods.lane, Memory.lane, Simd.lane,
+      GC.lane false, Handlers.laneWith (customDescriptors := false), Calls.laneWith fr] := rfl
+  have ha' : (((hooksOf (configWith fr false) (elabAt (configWith fr false) n)
+      (elabCheckedAt (configWith fr false) n)).elabInstr ia).run env).run s = .ok (a', s1) := ha
+  have hb' : (((hooksOf (configWith fr false) (elabAt (configWith fr false) n)
+      (elabCheckedAt (configWith fr false) n)).elabInstr ib).run env).run s1 = .ok (b', s2) := hb
+  generalize hh : hooksOf (configWith fr false) (elabAt (configWith fr false) n)
+    (elabCheckedAt (configWith fr false) n) = h at ha' hb'
+  have h1 := control_decline_method h ia ib m finfo fhints info hints env s
+  simp only [ReaderT.run, StateT.run] at h1 ha' hb'
+  rcases T with ⟨tt, tal⟩
+  simp only at hT
+  have hone : ∀ (x : TypedInstr) (c : Cell) (σ : State), x.info.cells = #[c] →
+      one x env σ = .ok (c, σ) := by
+    intro x c σ hx; simp only [one, hx]; rfl
+  simp only [elabAt, elabDescWith, Instr.desc, hcfg, hh, List.forIn_cons, bind, ReaderT.bind,
+    StateT.bind, Except.bind, ReaderT.run, StateT.run, h1, pure, ReaderT.pure, StateT.pure,
+    Except.pure]
+  simp only [Methods.lane, Methods.elabLane, Methods.elabMethod, Instr.desc]
+  rcases hm with hm | hm <;> rcases hT with rfl | rfl <;>
+  simp [hm, ha', hb', hone _ _ _ hca, hone _ _ _ hcb, getT, hta1, hta, htb, Methods.isRefT,
+    checkInt, mergeT, bind, ReaderT.bind, StateT.bind, Except.bind, get, getThe,
+    MonadStateOf.get, StateT.get, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet,
+    pure, ReaderT.pure, StateT.pure, Except.pure, InferredType.isAbstract, isI32, isI64,
+    List.mapM_cons, List.mapM_nil, liftM, monadLift, MonadLift.monadLift, MonadLiftT.monadLift]
+
+/-- **The dispatcher on a shaped literal-free tree.** -/
 theorem elabAt_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
     (ws : List Silmaril.Wasm.IntType)
     (hsig : ∀ j, ws[j]? = some t → env.functions.lookup (Convert.funcName j) = some (kSig t))
@@ -123,6 +172,41 @@ theorem elabAt_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
          · rw [← hop]; trivial
          · rw [hmi.2.1]; omega)
       | exact ⟨st2, num (by simp [← hop]), by omega, hi12, hagree⟩
+  | rot o a b mth finfo fhints ia ib info hints hrot hm ha hb iha ihb =>
+    intro n hn s hs hd hnl
+    simp only [KTree.callsOk, Bool.and_eq_true] at hc
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp only [KTree.elabDepth] at hn; omega⟩
+    simp only [KTree.elabDepth] at hn
+    obtain ⟨st1, hA, hs1z, hi1, hag1⟩ := iha hc.1 m (by omega) s hs hd hnl
+    have hs1 := LocalsTyped.transfer hs hd st1 (by omega) hag1
+    obtain ⟨st2, hB, hs2z, hi2, hag2⟩ := ihb hc.2 m (by omega) { s with store := st1 } hs1 hi1.1
+      hnl
+    simp only at hB hs2z hi2 hag2
+    rw [hs1z] at hB hs2z hi2 hag2
+    have hi12 := inv_widen st1 st2 _ _ _ (by omega) hi1 hi2 hag2
+    have hra := cell_range a s.store.nodes.size
+    have hrb := cell_range b (s.store.nodes.size + a.cellCount)
+    have hta1 := (find_bounds st1 _ _ hi1 (a.cell s.store.nodes.size) hra.1 (by omega)).2.2
+    have ⟨_, hfa, hta⟩ := find_bounds st2 _ _ hi12 (a.cell s.store.nodes.size) hra.1 (by omega)
+    have ⟨hfb, _, htb⟩ := find_bounds st2 _ _ hi2 (b.cell (s.store.nodes.size + a.cellCount))
+      hrb.1 (by omega)
+    have hagree : ∀ j, j < s.store.nodes.size → st2.nodes[j]? = s.store.nodes[j]? :=
+      fun j hj => (hag2 j (by omega)).trans (hag1 j hj)
+    have hlt : st2.find (a.cell s.store.nodes.size) <
+        st2.find (b.cell (s.store.nodes.size + a.cellCount)) :=
+      Nat.lt_of_le_of_lt hfa (Nat.lt_of_lt_of_le hra.2 hfb)
+    have hmi := merge_inv st2 s.store.nodes.size _ hi12 (a.cell s.store.nodes.size)
+      (b.cell (s.store.nodes.size + a.cellCount)) hra.1
+      (Nat.le_trans (Nat.le_add_right _ _) hrb.1)
+      (Nat.lt_of_lt_of_le hra.2 (by omega)) (Nat.lt_of_lt_of_le hrb.2 (by omega)) hlt
+    have hm' : mth.desc = "rotl" ∨ mth.desc = "rotr" := by
+      rcases hrot with rfl | rfl <;> simp [hm]
+    have hrun := elabAt_rot fr (m + 1) ia ib mth finfo fhints info hints env s
+      { s with store := st1 } { s with store := st2 } _ _ _ _ (kVal t) hm' hT hA
+      (typedAt_cells ha _) hta1 hB (typedAt_cells hb _) hta htb
+    refine ⟨_, ?_, ?_, hmi.1, fun j hj => (hmi.2.2 j hj).trans (hagree j hj)⟩
+    · rw [hrun]; rfl
+    · simp only [KTree.cellCount]; rw [hmi.2.1]; omega
   | call j a b f cinfo chints ia ib info hints hf htg ha hb iha ihb =>
     intro n hn s hs hd hnl
     simp only [KTree.callsOk, Bool.and_eq_true, beq_iff_eq] at hc
@@ -166,6 +250,13 @@ theorem holeEvents_shaped {c : KTree t} {i : Instr Loc} (hsh : c.Shaped i) :
   | bin o a b op ia ib info hints hop ha hb iha ihb =>
     rw [holeEvents_eq]
     simp [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children, List.filter_append,
+      iha, ihb]
+  | rot o a b mth finfo fhints ia ib info hints hrot hm ha hb iha ihb =>
+    have hf' : holeEvents (.mk (.structGet ia mth) finfo fhints) =
+        holeEvents ia ++ [(false, finfo)] := by
+      rw [holeEvents_eq]; simp [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children]
+    rw [holeEvents_eq]
+    simp [hf', Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children, List.filter_append,
       iha, ihb]
   | call j a b f cinfo chints ia ib info hints hf htg ha hb iha ihb =>
     have hf' : holeEvents (.mk (.get f) cinfo chints) = [(false, cinfo)] := by
@@ -345,8 +436,26 @@ theorem shaped_of_reloc (l : Loc) (c : KTree t) (hp : c.Plain) (i : Instr Loc)
       (by simpa [relocIdent, Convert.ident, Convert.L, Located.noLoc] using h.1)
   | lit b => exact absurd hp id
   | bin o a b iha ihb =>
-    obtain ⟨h1, h2, ha, hb⟩ := hp
+    obtain ⟨ha, hb⟩ := hp
     obtain ⟨d, info, hints⟩ := i
+    by_cases hr : o = .rotl ∨ o = .rotr
+    · have hbody : (KTree.bin o a b).wax =
+          Convert.method (if o == .rotl then "rotl" else "rotr") a.wax [b.wax] := by
+        rcases hr with rfl | rfl <;> rfl
+      rw [hbody] at h
+      cases d <;> simp [relocInstr, relocDesc, Convert.method, Convert.mk, Instr.noLoc,
+        Instr.ofDesc] at h
+      rename_i callee args
+      obtain ⟨⟨hcal, hargs⟩, hh⟩ := h
+      obtain ⟨cd, finfo, fhints⟩ := callee
+      cases cd <;> simp [relocInstr, relocDesc] at hcal
+      rename_i recv m
+      rcases args with _ | ⟨ib, _ | ⟨_, _⟩⟩ <;> simp [relocInstrs] at hargs
+      exact .rot o a b m finfo fhints recv ib info hints hr
+        (by simpa [relocIdent, Convert.ident, Convert.L, Located.noLoc] using hcal.1.2)
+        (iha ha recv hcal.1.1) (ihb hb ib hargs)
+    have h1 : o ≠ .rotl := fun e => hr (Or.inl e)
+    have h2 : o ≠ .rotr := fun e => hr (Or.inr e)
     cases o <;> (try exact absurd rfl h1) <;> (try exact absurd rfl h2) <;>
       (cases d <;> simp [relocInstr, relocDesc, KTree.wax, binBody, Convert.intBinOp, Convert.mk,
         Instr.noLoc, Instr.ofDesc] at h) <;>
@@ -382,10 +491,11 @@ theorem relocInstr_dummy_wax (c : KTree t) (hp : c.Plain) :
       Convert.ident, Convert.L, Located.noLoc]
   | lit b => exact absurd hp id
   | bin o a b iha ihb =>
-    obtain ⟨h1, h2, ha, hb⟩ := hp
-    cases o <;> (try exact absurd rfl h1) <;> (try exact absurd rfl h2) <;>
+    obtain ⟨ha, hb⟩ := hp
+    cases o <;>
       simp [relocInstr, relocDesc, KTree.wax, binBody, Convert.intBinOp, Convert.mk, Instr.noLoc,
-        Instr.ofDesc, hh, relocLocated, Convert.L, Located.noLoc, iha ha, ihb hb]
+        Instr.ofDesc, hh, relocLocated, Convert.L, Located.noLoc, iha ha, ihb hb, Convert.method,
+        relocInstrs, relocIdent, Convert.ident]
   | call j a b iha ihb =>
     obtain ⟨ha, hb⟩ := hp
     simp [relocInstr, relocDesc, KTree.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, hh, relocIdent,
