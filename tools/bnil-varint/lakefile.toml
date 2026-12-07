@@ -1,0 +1,19 @@
+name = "bnil-varint"
+defaultTargets = ["bnil-varint"]
+
+[leanOptions]
+autoImplicit = false
+
+[[lean_lib]]
+name = "BNIL"
+srcDir = "../.."
+roots = ["Silmaril.Machine.BNIL"]
+globs = ["Silmaril.Machine.BNIL.+"]
+
+[[lean_exe]]
+name = "bnil-varint"
+root = "Main"
+
+[[lean_lib]]
+name = "BNILTools"
+roots = ["Import"]
