@@ -47,7 +47,7 @@ def wiring (p : LinkedPacket) (wire : ByteArray) : Bool := Id.run do
 structure Linked (r : Result) (wire sidecar : ByteArray) where
   earlier : Event46.Linked r wire
   nativeShape : sidecar.data = sidecarText.toUTF8.data
-  distinctLanes : ([52,53,54,311,346].all fun i => (r.table.lookup i).isNone) = true
+  distinctLanes : ([52,53,54,346].all fun i => (r.table.lookup i).isNone) = true
   exactPaths : paths r = true
   exactWiring : wiring r.packet wire = true
   leaf0 : r.table.lookup 56 = some ⟨7603,[],[]⟩
@@ -68,7 +68,7 @@ structure Linked (r : Result) (wire sidecar : ByteArray) where
 def link (r : Result) (wire sidecar : ByteArray) : Option (Linked r wire sidecar) := do
   let earlier ← Event46.link r wire
   if h : sidecar.data = sidecarText.toUTF8.data ∧
-      ([52,53,54,311,346].all fun i => (r.table.lookup i).isNone) = true ∧
+      ([52,53,54,346].all fun i => (r.table.lookup i).isNone) = true ∧
       paths r = true ∧ wiring r.packet wire = true ∧
       r.table.lookup 56 = some ⟨7603,[],[]⟩ ∧ r.table.lookup 313 = some ⟨7606,[],[]⟩ ∧
       r.table.lookup 348 = some ⟨7609,[],[]⟩ ∧

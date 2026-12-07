@@ -151,6 +151,15 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
       have same := (loaded_eq m x y).mp (at_parent prior inputs e (by simp [Scoped.Checked.parents]) local_ hp)
       refine ⟨_, hr, (bool_eq m _ _).mpr ?_⟩
       rw [recognize, recognize, same]
+  | clockLtNotLe a b hr =>
+      refine ⟨_,hr,(bool_eq m _ _).mpr ?_⟩
+      change m.sbRfClock (eventDenote m a) < m.sbRfClock (eventDenote m b) ↔
+        ¬ m.sbRfClock (eventDenote m b) ≤ m.sbRfClock (eventDenote m a)
+      omega
+  | clockLeRefl a hr =>
+      refine ⟨_,hr,(bool_eq m _ _).mpr ?_⟩
+      change m.sbRfClock (eventDenote m a) ≤ m.sbRfClock (eventDenote m a) ↔ True
+      simp
   | getIntReduce z hr =>
       refine ⟨_, hr, (int_eq m _ _).mpr ?_⟩
       rw [get_int]

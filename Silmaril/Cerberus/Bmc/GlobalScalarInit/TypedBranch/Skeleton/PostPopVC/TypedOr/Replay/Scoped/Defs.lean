@@ -54,6 +54,8 @@ inductive Rule where
   | hypothesis
   | recognizerCongr (premise : Nat)
   | getIntReduce
+  | clockLtNotLe
+  | clockLeRefl
   | getIntCongr (premise : Nat)
   | specifiedConflict (hypothesis equality : Nat)
   | dischargeOne (premise : Nat)
@@ -88,6 +90,8 @@ def rule : SE → Option Rule
   | .list [.atom "loaded-coverage", a,b] => return .loadedCoverage (← TypedOr.nat a) (← TypedOr.nat b)
   | .list [.atom "discharge-negated", p] => .dischargeNegated <$> TypedOr.nat p
   | .list [.atom "get-int-reduce"] => some .getIntReduce
+  | .list [.atom "clock-lt-not-le"] => some .clockLtNotLe
+  | .list [.atom "clock-le-refl"] => some .clockLeRefl
   | .list [.atom "get-int-congr", p] => .getIntCongr <$> TypedOr.nat p
   | .list [.atom "recognizer-congr", p] => .recognizerCongr <$> TypedOr.nat p
   | .list [.atom "specified-conflict", h, e] => return .specifiedConflict (← TypedOr.nat h) (← TypedOr.nat e)
@@ -142,6 +146,15 @@ def extend (pnvi : Bool) (base ns : Array Node) : SE → Option (Array Node)
       guard (source.ty == intSort && source.key == getIntKey && n.ty == loadedSort &&
         n.key == specifiedCtor && n.weight < 65536)
       return ns.push ⟨intSort,getIntKey,[i],n.weight + 1,getIntTerm n.expanded⟩
+  | .list [.atom "clock-le", k, a, b] => do
+      guard ((← TypedOr.nat k) == ns.size)
+      let x ← TypedOr.nat a
+      let y ← TypedOr.nat b
+      let l ← base[x]?
+      let r ← base[y]?
+      guard (l.ty == intSort && r.ty == intSort && l.key == clockKey && r.key == clockKey &&
+        l.weight + r.weight < 65536)
+      return ns.push ⟨boolSort,clockCmpKey "le",[x,y],l.weight+r.weight+1,clockCmp "le" l.expanded r.expanded⟩
   | .list [.atom "event-test", k, i, r] => do
       guard ((← TypedOr.nat k) == ns.size)
       let ordinal ← TypedOr.nat i
@@ -258,6 +271,12 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
       (premise : meaning ns e.entry.ref = some (eqTerm loadedSort x y))
       (result : meaning ns out = some (eqTerm boolSort (recognized x) (recognized y))) :
       Checked p ns prev out e.entry.context
+  | clockLtNotLe (a b : SE)
+      (result : meaning ns out = some (eqTerm boolSort (clockCmp "lt" (clockTerm a) (clockTerm b))
+        (notTerm (clockCmp "le" (clockTerm b) (clockTerm a))))) : Checked p ns prev out []
+  | clockLeRefl (a : SE)
+      (result : meaning ns out = some (eqTerm boolSort (clockCmp "le" (clockTerm a) (clockTerm a)) trueTerm)) :
+      Checked p ns prev out []
   | getIntReduce (z : SE)
       (result : meaning ns out = some (eqTerm intSort z (getIntTerm (specifiedTerm z)))) :
       Checked p ns prev out []
@@ -325,7 +344,8 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
 
 def Checked.parents {p ns prev out ctx} : Checked p ns prev out ctx → List Nat
   | .core e => e.parents
-  | .hyp .. | .rewriteTrue .. | .getIntReduce .. | .eventTesterReflect .. => []
+  | .hyp .. | .rewriteTrue .. | .getIntReduce .. | .eventTesterReflect ..
+  | .clockLtNotLe .. | .clockLeRefl .. => []
   | .getIntCongr e .. | .congr e .. | .discharge e .. | .iffTrue e ..
   | .pnviDisjoint e .. | .dischargeNot e .. | .dischargeNegated e .. | .dischargeTwo e .. => [e.ordinal]
   | .pnviTransThree a b c .. => [a.ordinal,b.ordinal,c.ordinal]
@@ -448,6 +468,34 @@ def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev
       if h : e.entry.context = [(n,ref)] ∧ meaning ns ref = some x ∧
           meaning ns e.entry.ref = some falseTerm ∧ meaning ns r.conclusion = some (notTerm x) then
         some ⟨[], .dischargeNot e x n ref h.1 h.2.1 h.2.2.1 h.2.2.2⟩
+      else none
+  | .clockLtNotLe => do
+      let eqn ← ns[out]?
+      let [l,n] := eqn.kids | none
+      let lt ← ns[l]?
+      let [x,y] := lt.kids | none
+      let neg ← ns[n]?
+      let [k] := neg.kids | none
+      let le ← ns[k]?
+      let p0 ← p.nodes[x]?
+      let p1 ← p.nodes[y]?
+      let a ← clockOperand p0.expanded
+      let b ← clockOperand p1.expanded
+      guard (le.kids == [y,x])
+      if h : meaning ns out = some (eqTerm boolSort (clockCmp "lt" (clockTerm a) (clockTerm b))
+          (notTerm (clockCmp "le" (clockTerm b) (clockTerm a)))) then
+        return ⟨[], .clockLtNotLe a b h⟩
+      else none
+  | .clockLeRefl => do
+      let eqn ← ns[out]?
+      let [l,_] := eqn.kids | none
+      let le ← ns[l]?
+      let [x,y] := le.kids | none
+      guard (x == y)
+      let operand ← p.nodes[x]?
+      let a ← clockOperand operand.expanded
+      if h : meaning ns out = some (eqTerm boolSort (clockCmp "le" (clockTerm a) (clockTerm a)) trueTerm) then
+        return ⟨[], .clockLeRefl a h⟩
       else none
   | .getIntReduce => do
       let q ← equality ns r.conclusion

@@ -54,6 +54,17 @@ def eventTester (i : String) (x : SE) : SE :=
   .list [boolSort, .list [.atom "is", eventKey, .atom i], .list [x]]
 def eventGuardKey : SE := .list [.atom "uf", .atom "x677561726421313632", .list [eventSort], boolSort]
 def eventGuardTerm (x : SE) : SE := .list [boolSort,eventGuardKey,.list [x]]
+def clockKey : SE := .list [.atom "uf", .atom "x73625f726621313834", .list [eventSort], intSort]
+def clockTerm (x : SE) : SE := .list [intSort,clockKey,.list [x]]
+/-- Recognize only the actual `sb_rf : Event → Int` head and profile.
+Other comparisons keep their pre-existing interpretation. -/
+def clockOperand : SE → Option SE
+  | .list [.atom "int", .list [.atom "uf", .atom "x73625f726621313834",
+      .list [.list [.atom "dt", .atom "x4576656e74"]], .atom "int"], .list [x]] => some x
+  | _ => none
+
+def clockCmpKey (op : String) : SE := .list [.atom "op", .atom op, .list [intSort,intSort],boolSort]
+def clockCmp (op : String) (x y : SE) : SE := .list [boolSort,clockCmpKey op,.list [x,y]]
 
 structure Model where
   carrier : SE → Type
@@ -67,6 +78,7 @@ structure Model where
   event : SE → Nat := fun _ => 0
   rfInv : Nat → Nat := fun _ => 0
   eventGuard : Nat → Prop := fun _ => False
+  sbRfClock : Nat → Int := fun _ => 0
 
 /-- One value per event term. Constructor and tester ordinals share the
 same interpretation, and the exact RF inverse is a function on that carrier. -/
@@ -86,7 +98,9 @@ by the model, not supplied independently at each reference. -/
 def intDenote (m : Model) : SE → Int
   | t@(.list [.atom "int", .list [.atom "int-lit", .atom z], .list []]) => z.toInt?.getD (m.integer t)
   | t@(.list [ty,key,.list [x]]) =>
-      if ty = intSort ∧ key = getIntKey then (loadedDenote m x).field m.getUnspecifiedInt else m.integer t
+      if ty = intSort ∧ key = getIntKey then (loadedDenote m x).field m.getUnspecifiedInt
+      else if ty = intSort ∧ key = clockKey then m.sbRfClock (eventDenote m x)
+      else m.integer t
   | t => m.integer t
 
 def loadedDenote (m : Model) : SE → Loaded
@@ -143,6 +157,14 @@ def eval (m : Model) : SE → Prop
   | .list [.atom "bool", .list [.atom "uf", .atom "x677561726421313632",
       .list [.list [.atom "dt", .atom "x4576656e74"]], .atom "bool"], .list [x]] =>
       m.eventGuard (eventDenote m x)
+  | t@(.list [.atom "bool", .list [.atom "op", .atom "lt", .list [.atom "int",.atom "int"], .atom "bool"], .list [x,y]]) =>
+      match clockOperand x, clockOperand y with
+      | some a, some b => m.sbRfClock (eventDenote m a) < m.sbRfClock (eventDenote m b)
+      | _, _ => m.atom t
+  | t@(.list [.atom "bool", .list [.atom "op", .atom "le", .list [.atom "int",.atom "int"], .atom "bool"], .list [x,y]]) =>
+      match clockOperand x, clockOperand y with
+      | some a, some b => m.sbRfClock (eventDenote m a) ≤ m.sbRfClock (eventDenote m b)
+      | _, _ => m.atom t
   | .list [.atom "bool", .list [.atom "op", .atom "eq", .list [s,_], .atom "bool"], .list [x,y]] =>
       if s = boolSort then (eval m x ↔ eval m y) else equalObjects m s x y
   | t => m.atom t
