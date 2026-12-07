@@ -22,6 +22,14 @@ locations are arbitrary.
 * `parseString_ktreesText` and `parseString_render_ktreesAst`: the public endpoints. Production
   `Render.render` prints `ktreesAst fs` (#9136), and production `parseString` (UTF-8 `lex`, #9144,
   then `parseTokens`) reads that text back as `ktreesAst fs`, `SameUpToLoc`.
+* `parseBytes_ktreesText`: the same at the byte entry point, production `parseBytes` of the
+  text's UTF-8 bytes. `parseString s` is `parseBytes s.toUTF8` by definition, so this is the same
+  path, stated on bytes.
+* `decompile_render_parse_ktreesMod`: production `Convert.decompile` of the Wasm module
+  `ktreesMod fs` gives an AST `a`, production `Render.render a` gives WAX text `txt`, and
+  production `parseBytes txt.toUTF8` reads it back as `a`, `SameUpToLoc`. The hypotheses are
+  exactly `decompile_ktreesMod`'s: fewer than `2 ^ 32` functions, distinct export names, and
+  `callsOk`. This is the representation endpoint only: decompile, render and parse.
 
 **Export names are exact bytes.** The parser keeps an export value as the string literal's
 bytes, and `ktreesAst` holds `Convert.stringAttr`'s `name.toUTF8.toList`. The read-back compares
@@ -33,15 +41,16 @@ header reuses `BoundBodyParse`'s two-parameter field and `OpTreeModuleParse`'s t
 `funDecl`. Those lemmas now take the export bytes, function name and type name as parameters,
 and their earlier `run` / `f_0` / `t_0` statements are instances.
 
-**Not covered.** Lowering, name resolution and Wasm binary APIs. No production parser, lexer or
-renderer is changed. `KTrees.Defs` is used read-only.
+**Not covered.** Lowering or elaboration of the parsed module back to Wasm, name resolution,
+validation of the result, and Wasm binary APIs. No production parser, lexer or renderer is
+changed. `KTrees.Defs` is used read-only.
 -/
 
 @[expose] public section
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
-open Silmaril.Wasm.Wax.Full
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile
 
 /-- **One function field**, at any index, width, tree and export name. -/
 theorem moduleField_kfieldKinds {ts : Array LToken} {i k j : Nat} {name : String}
@@ -74,5 +83,18 @@ theorem parseString_render_ktreesAst (fs : List (String × KFn)) :
     ∃ txt p, Render.render (ktreesAst fs) = .ok txt ∧ parseString txt = .ok p ∧
       SameUpToLoc p (ktreesAst fs) :=
   ⟨_, _, render_ktreesAst fs, (parseString_ktreesText fs).choose_spec⟩
+
+/-- **The byte entry point**: production `parseBytes` of the text's UTF-8 bytes. -/
+theorem parseBytes_ktreesText (fs : List (String × KFn)) :
+    ∃ p, parseBytes (ktreesText fs).toUTF8 = .ok p ∧ SameUpToLoc p (ktreesAst fs) :=
+  parseString_ktreesText fs
+
+/-- **Decompile, render, then parse the bytes**, under `decompile_ktreesMod`'s hypotheses. -/
+theorem decompile_render_parse_ktreesMod (fs : List (String × KFn)) (hlen : fs.length < 2 ^ 32)
+    (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true) :
+    ∃ a txt p, Convert.decompile (ktreesMod fs) = .ok a ∧ Render.render a = .ok txt ∧
+      parseBytes txt.toUTF8 = .ok p ∧ SameUpToLoc p a :=
+  ⟨_, _, _, decompile_ktreesMod fs hlen hnd hcalls, render_ktreesAst fs,
+    (parseBytes_ktreesText fs).choose_spec⟩
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
