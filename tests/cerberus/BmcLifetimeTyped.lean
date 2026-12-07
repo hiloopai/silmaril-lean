@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedProfile.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedProfile.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedProfile.Defs
 
@@ -14,7 +14,7 @@ open Codec (nat str option)
 open Bmc.GlobalScalarInit.TypedProfile
 open Bmc.GlobalScalarInit.BodyRead
 
-def project : Nat → Wire → Option Wire
+public def project : Nat → Wire → Option Wire
   | 0, _ => none
   | fuel + 1, w@(.tag tag _ cs) =>
     if tag.startsWith "$typed_loc_" then Codec.encodeLoc <$> wireLocation w
@@ -23,7 +23,7 @@ def project : Nat → Wire → Option Wire
     else node tag <$> (List.ofFn cs).mapM (project fuel)
   | _ + 1, w@(.atom _) => some w
 
-def body : Nat → Wire → Option Body
+public def body : Nat → Wire → Option Body
   | 0, _ => none
   | fuel + 1, w => do
     let [a, n] ← fields "Expr" w | none
