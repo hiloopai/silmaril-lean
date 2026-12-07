@@ -1,7 +1,8 @@
-# Wax wasmoo runtime differential lane
+# Wax wasmoo compiler differential lane
 
-`tests/wax-full/wasmoo-differential.py` is an opt-in regression runner for the
-46 upstream `test/wasmoo/wax/*.wax` runtime inputs. It downloads the source
+`tests/wax-full/wasmoo-differential.py` is an opt-in compiler differential runner
+for the 46 upstream `test/wasmoo/wax/*.wax` runtime inputs. It compares compiler
+outputs and does not execute the generated runtime modules. It downloads the source
 archive into the local `SIL_TOOLS` cache and never copies the corpus into this
 repository. The source is from ocsigen/wax commit
 [`a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047`](https://github.com/ocsigen/wax/commit/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047),
@@ -15,6 +16,7 @@ The runner is not part of `make check` or a workflow. Run it after building
 tools/wasm-tools/tests/fetch-pins.sh wasm-tools
 python3 -I tests/wax-full/harness.py fetch
 python3 -I tests/wax-full/wasmoo-differential.py fetch
+python3 -I tests/wax-full/wasmoo-differential.py selftest
 lake build wax-full-lean
 python3 -I tests/wax-full/wasmoo-differential.py run \
   --compiler .lake/build/bin/wax-full-lean
@@ -38,7 +40,9 @@ corpus builder.
 For accepted binaries the runner validates the reference and candidate with
 wasm-tools, compares all non-custom WebAssembly sections, and emits each
 compiler's `-f wat --desugar` output. The WAT is parsed, reassembled, and
-validated with wasm-tools. Custom sections are excluded from binary equality.
+validated with wasm-tools for validation only. Reassembled WAT bytes are not
+compared with the original binaries. Custom sections are excluded from binary
+equality.
 
 The pinned baseline has these expected candidate rejections. Each entry is
 guarded by mode and becomes a failure if it starts accepting. Any new
@@ -60,8 +64,19 @@ is a hard failure.
 The eight dispatch/match gaps from the pre-#9280 baseline are gone. The two
 remaining runtime gaps are the `while` body-local scope cases listed above.
 
-The runner does not execute the generated modules. Runtime execution needs the
-wasmoo host and its external OCaml runtime support, which are outside the
-compiler differential contract. The two mode-specific source conditionals
-are still resolved during compilation, and every source file is included in
-both runs.
+WAT parser skips are explicit by mode and compiler side. The reference side
+skips `domain`, `effect-native`, `effect`, `fs`, `io`, `stdlib`, `sys`, `unix`,
+`wasi_errors`, and `wasi_memory` in `wasi=false`, and `domain`, `effect-native`,
+`effect`, `graphics`, `jslib_js_of_ocaml`, `jsstring`, `promise`, `stdlib`, and
+`toplevel` in `wasi=true`. The candidate side skips
+`effect-native`, `wasi_errors`, and `wasi_memory` in `wasi=false`, and
+`effect-native`, `graphics`, `jslib_js_of_ocaml`, `jsstring`, `promise`, and
+`toplevel` in `wasi=true`. A listed side that starts parsing is stale. Any
+unlisted side failure is an error.
+
+The two mode-specific source conditionals are still resolved during compilation,
+and every source file is included in both runs. The rebased #9287 head was also
+probed in the pinned development container. It produces 36 matching cases and
+no expected differences for `wasi=false`, and 37 matching cases and no expected
+differences for `wasi=true`. Its WAT parser skip counts are 10 and 9. Clear the
+expected-difference table after #9287 merges and refresh the recorded result.

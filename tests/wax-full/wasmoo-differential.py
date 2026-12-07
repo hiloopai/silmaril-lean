@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Differentially check Lean Wax against upstream's wasmoo runtime corpus.
+"""Differentially check compilers against upstream's wasmoo runtime corpus.
 
 The corpus is fetched into the local tool cache from the pinned upstream commit.
 It is deliberately not stored in this repository because upstream marks it
@@ -14,6 +14,7 @@ import argparse
 import hashlib
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -37,6 +38,55 @@ jslib_js_of_ocaml jsstring lexing marshal md5 nat obj parsing printexc prng prom
 runtime_events stdlib str string sync sys toplevel unix wasi_errors wasi_memory weak zstd
 """.split()))
 
+EXPECTED_CASE_DIGESTS = dict(line.split() for line in """
+array ec2412a5ac918e18f7be982954219c599fcc0f03928fc30d721c437bfb5c73d7
+backtrace bb7b2ad0ebbc7b11e73186313949b0066bac192ddeb80c9a2756653578e6e08a
+bigarray e9dfb7e628885dea4dda6e768467323aced52c2065bc0ed0fa749a7b5cbb9bd7
+bigstring 1c263c2efe211bb8e00bb7091944a2e4980ddaeb6a91baff03e934abf4495411
+blake2 2303c4ec0ec5095872fc4084e8018a98ef8bfbfc5bcf6a764e391c909af30c7f
+compare b8ef0343fab00f6ef094cebb1553a40941513804deb9016677d208a0ec16e1a5
+custom b22f6e77f943c167a286159d5b282ae331e39544536ff727829abf6fc1eecfa3
+domain 47c6f1d60cbc7e2bbb9827525bd354cb5841a09664f95fbeb720f19415f1fc62
+dynlink c6b13f45d82f3b2aa73bb09ac318c14c456d8aa9bc65d430be4128335e014483
+effect-native 17522bc72560c645cab3e5b7d821c1dfc331030514b7d17982caf1289cd70408
+effect e96a2688dc1f6e8da44ad7821df12808b1b7ce745177521a08b00fa544ff9aa1
+fail 7e95ad038b14b8709fca85ffebf68aa63fe38d50c72e095b0e44e34174128b9a
+float 121f9a84843f2bc9c1440e059ac0d2e25d28b10336064fc03b56a91ea52a8c11
+float32 2d375cdfd495174939b655e50f0ecfa80e22dcc77098bd5ec49ac5a99f30590d
+fs 3be4fe9ece2c07717c53837202854af869190481e6b53b51e08e074876b9bb34
+gc d1f956e7a42403560dc17c0456c1fcccfdb1e33e2b2f5ad81d402c46f8823707
+graphics 281915435d719afd54e42941e039c0dbd04515a0f6a3c1f182129d7a360bfcfa
+hash 69d2afa61cda00e1fc4c4e500071fc5b98233f23517b4ab38a4b5953e0a4af7c
+int32 d76d17dc937b91db98f5db108c5b1add5f81c8c38ff33ba8d889ddbe4d6a8d4d
+int64 b8c01d20650a04a212ddf7e363d192f0ae1d5f79afad0ebf9db7ee6ad3ec02f9
+ints 4ef59c1d27e5763c1b7cd52f7347bd2f0fed6c8c9a7704ac319421ce1c11a848
+io ad0dd7705cbdcb65e00871c96fb6a28102a9b821de606ef2222d48fe487e0194
+jslib dfa55c6d3437da2a7070be980e05757d1e748df0eff6c1df69c8b231533c225b
+jslib_js_of_ocaml 47e95ca06be957d39c4eff35d69819d2320fae1e99d79ad150c66df55ee29002
+jsstring fc670e8558970b78276c9b5dc9cf0f8cb0365d03c7f8908586ed9f6b99a31590
+lexing 46d567450aaf416e806055b808cf32f77528dce6cba2b9040c1d62fe69556701
+marshal 0ab16fe73b7220694e65dfd60228fa0c27976a4b76568b9adf30d61f4bc2e90f
+md5 13ab2f9a0d3d56628dd78dfe3af5b14c31bdd691df932ed9b77b39f9da26cca2
+nat d1290975f2937819448f20f3b8ce83a771cb36dbc8fe8febab3616a02aec419c
+obj 632fac7d5132a72befcdf2a4acf59a91d57f0ded0d3f646d56e24fcb856d4eca
+parsing ab208e38d5102dd3a4cc799461905f8c6f9e0a7cd76a908df7a30c1c49aa5272
+printexc 504181711a4ea20acccb4ac3d10b02db01ce6030650733abca8857ddf5b7bc09
+prng 71256b6dd53fdc378cce533ab32798346270ae1fae6b86cbe1aada6b116711e4
+promise 4bd82d178ce0764c7d3b2a6e0b59feef0940769478a8424b4f3bbac9633dacd3
+runtime_events 71b4c5759a2516085b733065ad701a4ae83f768ee5c513ca6b9883e90342298e
+stdlib 5d7b9b93f15476870c4c9e5460dff04bff95a0cb2897fd05a48c8587cd5c24f5
+str b379bd6cb4cad3bf6ff68070afa56b84e8672dde7be01ea94747e07af11ccfce
+string bf8c17cb1586178fb60dc452b7adb14403dc89c35099ec499b558444e998ff0e
+sync cf32089873248af073b42e615731e89a04dc615ac0f8b1de63d238e3fc1e4c1e
+sys f487cf88f7cca0db2b80e965cac7c1e4c510f613633018de470152c9a550620e
+toplevel 3e4e5ba05d390479614f9679b40a38963de381b42edbd40b37ad5a5664db7485
+unix b493d8a7cdaef7f00930163a3ec32ccacd4b8423ab203b1e866908ce53a53f50
+wasi_errors 6114b2610f83b9761885369f78af69e54a5b5b784446706b5ab9aaa577ac1398
+wasi_memory 51cc8d93f5c144b07505d2034bd28ce0adc2c1a1fc7d264e6917024e30fd91d0
+weak 0fd3b164e35808c8dabe985819d1cfef8ad83937a87c8c0c005eda916dc8419d
+zstd 04590d6cfb49634dedc5fd559efb7f9d66f81bab4131bec66744a6cee44cd67c
+""".splitlines() if line.strip())
+
 COMMON_DEFINES = (
     "-D", "ocaml_version=5.2.0",
     "-D", "effects=cps",
@@ -47,12 +97,24 @@ COMMON_DEFINES = (
 )
 
 # These are the only expected Lean-versus-reference verdict differences on the
-# baseline compiler. Every listed entry must still differ, and every unlisted
-# difference fails the run. The mode-specific entries record the actual result
-# of the pinned baseline. `jslib` is accepted in the wasi=true configuration.
+# current main baseline. Every listed entry must still differ, and every
+# unlisted difference fails the run. The while-scope lane in #9287 removes both
+# entries after it lands, which requires a deliberate expectation refresh.
 EXPECTED_DIFFERENCES = {
-    "io": ("while body-local scope in the step", "false", "true"),
-    "unix": ("while body-local scope in the step", "false", "true"),
+    "io": {
+        "reason": "while body-local scope in the step",
+        "diagnostic": {
+            "false": "error: 20379-20381: operand types do not match the operator",
+            "true": "error: 20379-20381: operand types do not match the operator",
+        },
+    },
+    "unix": {
+        "reason": "while body-local scope in the step",
+        "diagnostic": {
+            "false": "error: 55224-55225: unbound variable `n`",
+            "true": "error: 50473-50474: unbound variable `n`",
+        },
+    },
 }
 
 # wasm-tools 1.262.0 cannot read these valid reference WAT outputs. The
@@ -60,12 +122,12 @@ EXPECTED_DIFFERENCES = {
 # remains a hard error. A listed case that starts parsing is stale and fails.
 WAT_PARSE_SKIPS = {
     "false": {
-        "domain", "effect-native", "effect", "fs", "stdlib", "sys",
-        "wasi_errors", "wasi_memory",
+        "reference": {"domain", "effect-native", "effect", "fs", "io", "stdlib", "sys", "unix", "wasi_errors", "wasi_memory"},
+        "candidate": {"effect-native", "wasi_errors", "wasi_memory"},
     },
     "true": {
-        "domain", "effect-native", "effect", "graphics", "jslib_js_of_ocaml", "jsstring",
-        "promise", "stdlib", "toplevel",
+        "reference": {"domain", "effect-native", "effect", "graphics", "jslib_js_of_ocaml", "jsstring", "promise", "stdlib", "toplevel"},
+        "candidate": {"effect-native", "graphics", "jslib_js_of_ocaml", "jsstring", "promise", "toplevel"},
     },
 }
 
@@ -97,15 +159,25 @@ def verify_cases(directory):
         missing = sorted(set(EXPECTED_CASES) - set(got))
         extra = sorted(set(got) - set(EXPECTED_CASES))
         raise Failure(f"wasmoo case set changed, missing={missing}, extra={extra}")
-    return [directory / f"{name}.wax" for name in EXPECTED_CASES]
+    cases = [directory / f"{name}.wax" for name in EXPECTED_CASES]
+    mismatched = [f"{path.name}: {sha256(path)}" for path in cases if sha256(path) != EXPECTED_CASE_DIGESTS[path.stem]]
+    if mismatched:
+        raise Failure(f"wasmoo source digest mismatch ({', '.join(mismatched)})")
+    return cases
+
+
+def verify_default_cache():
+    if not WAX_SOURCE_MARKER.is_file() or WAX_SOURCE_MARKER.read_text().strip() != WAX_SOURCE_SHA256:
+        raise Failure(f"unverified source cache {WASMOO_DIR}, run fetch again")
+    if not WAX_SOURCE_ARCHIVE.is_file() or sha256(WAX_SOURCE_ARCHIVE) != WAX_SOURCE_SHA256:
+        raise Failure(f"unverified source archive {WAX_SOURCE_ARCHIVE}, run fetch again")
+    return verify_cases(WASMOO_DIR)
 
 
 def fetch_source():
     SIL_TOOLS.mkdir(parents=True, exist_ok=True)
     if WASMOO_DIR.exists():
-        if not WAX_SOURCE_MARKER.is_file() or WAX_SOURCE_MARKER.read_text().strip() != WAX_SOURCE_SHA256:
-            raise Failure(f"unverified source cache {WASMOO_DIR}, remove it and run fetch again")
-        verify_cases(WASMOO_DIR)
+        verify_default_cache()
         print(f"ok {WASMOO_DIR} ({len(EXPECTED_CASES)} cases)")
         return
     with tempfile.TemporaryDirectory(prefix="wax-wasmoo-") as temp:
@@ -187,6 +259,7 @@ def core_sections(data):
 
 
 def compile_one(compiler, source, output, mode, fmt=None, reference=False):
+    pathlib.Path(output).unlink(missing_ok=True)
     command = [compiler, str(source), "-o", str(output)]
     if reference:
         command += ["--color=never"]
@@ -209,29 +282,54 @@ def assemble_wat(wasm_tools, wat, output):
     return result.returncode == 0, first_line(result.stderr)
 
 
+def require_expected_rejection(name, mode, candidate_result):
+    expected = EXPECTED_DIFFERENCES.get(name)
+    if expected is None or mode not in expected["diagnostic"]:
+        if candidate_result.returncode < 0:
+            detail = f"signal {-candidate_result.returncode}"
+        else:
+            detail = f"exit {candidate_result.returncode}: {first_line(candidate_result.stderr)}"
+        raise Failure(f"{name} wasi={mode}: unexpected candidate rejection ({detail})")
+    if candidate_result.returncode != 1:
+        raise Failure(f"{name} wasi={mode}: expected a diagnostic rejection, got signal/crash ({candidate_result.returncode})")
+    if candidate_result.stdout:
+        raise Failure(f"{name} wasi={mode}: expected rejection wrote to stdout")
+    want = expected["diagnostic"][mode]
+    got = candidate_result.stderr.decode("utf-8", "replace").strip()
+    if got != want:
+        raise Failure(f"{name} wasi={mode}: expected diagnostic {want!r}, got {got!r}")
+
+
 def check_case(reference, candidate, wasm_tools, source, mode, work):
     name = source.stem
+    work = work / name
+    work.mkdir()
     ref_wasm = work / f"{name}.reference.wasm"
     cand_wasm = work / f"{name}.candidate.wasm"
     ref = compile_one(reference, source, ref_wasm, mode, reference=True)
     cand = compile_one(candidate, source, cand_wasm, mode)
     if ref.returncode != 0:
+        if ref.returncode < 0:
+            raise Failure(f"{name} wasi={mode}: reference terminated by signal {-ref.returncode}")
         raise Failure(f"{name} wasi={mode}: reference rejected ({ref.returncode}): {first_line(ref.stderr)}")
+    if not ref_wasm.is_file():
+        raise Failure(f"{name} wasi={mode}: reference reported success without a binary")
     ok, detail = validate(wasm_tools, ref_wasm)
     if not ok:
         raise Failure(f"{name} wasi={mode}: wasm-tools rejected reference binary: {detail}")
-    expected = name in EXPECTED_DIFFERENCES and mode in EXPECTED_DIFFERENCES[name][1:]
+    expected = name in EXPECTED_DIFFERENCES and mode in EXPECTED_DIFFERENCES[name]["diagnostic"]
     if cand.returncode != 0:
-        if not expected:
-            raise Failure(f"{name} wasi={mode}: unexpected candidate rejection ({cand.returncode}): {first_line(cand.stderr)}")
+        require_expected_rejection(name, mode, cand)
         return "expected-difference"
+    if not cand_wasm.is_file():
+        raise Failure(f"{name} wasi={mode}: candidate reported success without a binary")
     if expected:
         raise Failure(f"{name} wasi={mode}: expected difference is stale, candidate accepted")
     reference_data = ref_wasm.read_bytes()
     candidate_data = cand_wasm.read_bytes()
     if core_sections(reference_data) != core_sections(candidate_data):
         raise Failure(f"{name} wasi={mode}: non-custom sections differ")
-    reference_wat_skipped = False
+    wat_skipped = set()
     for label, wasm in (("reference", ref_wasm), ("candidate", cand_wasm)):
         ok, detail = validate(wasm_tools, wasm)
         if not ok:
@@ -240,33 +338,36 @@ def check_case(reference, candidate, wasm_tools, source, mode, work):
         compiled = compile_one(reference if label == "reference" else candidate, source, wat, mode, fmt="wat", reference=label == "reference")
         if compiled.returncode != 0:
             raise Failure(f"{name} wasi={mode}: {label} WAT failed: {first_line(compiled.stderr)}")
+        if not wat.is_file():
+            raise Failure(f"{name} wasi={mode}: {label} reported WAT success without output")
         roundtrip = work / f"{name}.{label}.roundtrip.wasm"
         ok, detail = assemble_wat(wasm_tools, wat, roundtrip)
         if not ok:
-            if label == "reference" and name in WAT_PARSE_SKIPS[mode]:
-                reference_wat_skipped = True
-                continue
-            if label == "candidate" and reference_wat_skipped:
+            if name in WAT_PARSE_SKIPS[mode][label]:
+                wat_skipped.add(label)
                 continue
             raise Failure(f"{name} wasi={mode}: {label} WAT failed to reassemble: {detail}")
         ok, detail = validate(wasm_tools, roundtrip)
         if not ok:
             raise Failure(f"{name} wasi={mode}: wasm-tools rejected {label} WAT reassembly: {detail}")
-    if name in WAT_PARSE_SKIPS[mode] and not reference_wat_skipped:
-        raise Failure(f"{name} wasi={mode}: WAT skip is stale, reference WAT now reassembles")
-    return "wat-skip" if reference_wat_skipped else "ok"
+    for label in ("reference", "candidate"):
+        if name in WAT_PARSE_SKIPS[mode][label] and label not in wat_skipped:
+            raise Failure(f"{name} wasi={mode}: {label} WAT skip is stale")
+    return "wat-skip" if wat_skipped else "ok"
 
 
 def run_suite(args):
-    cases = verify_cases(args.source_dir or WASMOO_DIR)
+    cases = verify_default_cache() if args.source_dir is None else verify_cases(args.source_dir)
     reference = require_executable(pathlib.Path(args.reference), "reference compiler")
     candidate = require_executable(pathlib.Path(args.compiler), "candidate compiler")
     wasm_tools = require_executable(pathlib.Path(args.wasm_tools), "wasm-tools")
     total = 0
     expected = 0
     with tempfile.TemporaryDirectory(prefix="wax-wasmoo-run-") as temp:
-        work = pathlib.Path(temp)
+        root = pathlib.Path(temp)
         for mode in ("false", "true"):
+            work = root / f"wasi-{mode}"
+            work.mkdir()
             mode_ok = 0
             mode_expected = 0
             mode_skipped = 0
@@ -284,10 +385,44 @@ def run_suite(args):
     print(f"pass: {total} observations, {expected} expected differences")
 
 
+def selftest():
+    with tempfile.TemporaryDirectory(prefix="wax-wasmoo-selftest-") as temp:
+        copied = pathlib.Path(temp) / "wasmoo"
+        shutil.copytree(WASMOO_DIR, copied)
+        tampered = copied / "io.wax"
+        tampered.write_bytes(tampered.read_bytes() + b"\n")
+        try:
+            verify_cases(copied)
+        except Failure:
+            pass
+        else:
+            raise Failure("selftest: source digest tampering was not detected")
+    wrong_signal = subprocess.CompletedProcess([], -6, b"", b"")
+    try:
+        require_expected_rejection("unix", "false", wrong_signal)
+    except Failure:
+        pass
+    else:
+        raise Failure("selftest: signal was accepted as an expected rejection")
+    wrong_diagnostic = subprocess.CompletedProcess([], 1, b"", b"error: unrelated\n")
+    try:
+        require_expected_rejection("unix", "true", wrong_diagnostic)
+    except Failure:
+        pass
+    else:
+        raise Failure("selftest: unrelated diagnostic was accepted")
+    if "domain" in WAT_PARSE_SKIPS["false"]["candidate"]:
+        raise Failure("selftest: candidate WAT skip masks an unlisted parser failure")
+    if "effect" not in WAT_PARSE_SKIPS["false"]["reference"]:
+        raise Failure("selftest: reference WAT skip disappeared")
+    print("selftest ok: source digests, signal/diagnostic guards, and side-specific WAT skips")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch")
+    commands.add_parser("selftest")
     run = commands.add_parser("run")
     run.add_argument("--compiler", required=True, help="candidate compiler executable")
     run.add_argument("--reference", default=str(SIL_TOOLS / "wax-0.3.0/wax"))
@@ -297,6 +432,9 @@ def main():
     try:
         if args.command == "fetch":
             fetch_source()
+        elif args.command == "selftest":
+            verify_default_cache()
+            selftest()
         else:
             run_suite(args)
     except Failure as error:
