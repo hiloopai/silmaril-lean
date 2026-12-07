@@ -51,7 +51,10 @@ theorem storeOwnedAttribute_spec {heap after : Heap} {receiver : LinkedClass} {f
         simp only [resolved, copyEq, sourceEq] at prepared <;> try contradiction
       split at prepared <;> try contradiction
       cases prepared
-      exact ⟨_, idEq, rfl, rfl, by simpa [LinkedClass.withoutOwnedWrites, copyEq] using stable⟩
+      exact ⟨_, idEq, rfl, rfl, by
+        rw [← stable]
+        simp [LinkedClass.withoutOwnedWrites, LinkedClass.flatWrites?, copyEq]
+        rfl⟩
   obtain ⟨live, cell, appended, value, stable⟩ := shape
   obtain ⟨next, observed, other⟩ := Heap.write_spec written
   refine ⟨cell, appended, next, ⟨live, ?_, value⟩, ?_⟩

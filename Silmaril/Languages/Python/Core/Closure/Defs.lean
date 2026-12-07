@@ -336,6 +336,9 @@ inductive SuiteField where
   | instanceRef (value : LinkedInstance)
   /-- A checked live class write retains its original slot as the alias witness. -/
   | replacedInstance (original : LinkedInstance) (value : Core.Module.TupleDispatch.Element)
+  /-- A post-publication write on a class with no instance-valued suite.
+  Its stable creation fields remain in `LinkedClass.attributes`. -/
+  | ownScalarWrite (value : Core.Module.TupleDispatch.Element)
   deriving DecidableEq, Repr
 
 /-- Class references carry stable creation metadata. Checked namespace
@@ -368,13 +371,25 @@ def LinkedClass.blocksSuiteField (cls : LinkedClass) (key : Core.Text) : Bool :=
   | some (_, .classRef _) | some (_, .instanceRef _) | some (_, .replacedInstance ..) => true
   | _ => false
 
+/-- A genuine suite and an overlay of post-publication scalar writes are
+separate profiles. In particular, a scalar in a real suite is not an overlay. -/
+def LinkedClass.flatWrites? (cls : LinkedClass) :
+    Option (List (String × Core.Module.TupleDispatch.Element)) :=
+  match cls.suiteNamespace with
+  | none => some []
+  | some [] => none
+  | some entries => entries.mapM fun
+    | (name, .ownScalarWrite value) => some (name, value)
+    | _ => none
+
 /-- The stable part of the class witness, compared with every saved alias. -/
 def LinkedClass.withoutOwnedWrites (cls : LinkedClass) : LinkedClass :=
   { cls with
     copiedNamespace := cls.copiedNamespace.map fun copy => { copy with ownedWrites := [] }
-    suiteNamespace := cls.suiteNamespace.map (List.map fun
-      | (name, .replacedInstance original _) => (name, .instanceRef original)
-      | entry => entry) }
+    suiteNamespace := if cls.flatWrites?.isSome then none else
+      cls.suiteNamespace.map (List.map fun
+        | (name, .replacedInstance original _) => (name, .instanceRef original)
+        | entry => entry) }
 
 /-- Observe the ordered surviving keys of the class-owned copy. This is not
 an exposed mapping or a full stock type dictionary. -/

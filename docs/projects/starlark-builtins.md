@@ -2009,8 +2009,29 @@ The Lean profile does not use that fallback or a hidden host. In pinned
 `function.star` chunk 9, the only `print(x)` faults while reading its
 uninitialized operand, before invocation; the other two assertions catch
 independent uninitialized reads. The default profile still refuses the name.
-The output profile reaches the operand fault but does not project the local
-error string for `catch`; this is neither chunk nor whole-file completion.
+With the output profile, the checked local-read diagnostic below permits this
+chunk to complete without any print events; that is not whole-file completion.
+
+### Uninitialized local reads in `catch`
+
+When a reached read produces `.uninitialized` for a local binding with an
+admitted ASCII source identifier, `catch` returns the bytes of
+`local variable NAME referenced before assignment`, inserting the actual
+binding's unquoted spelling. This covers a direct local, an empty owned cell
+and an empty captured cell; pinned Go uses the same message for `LOCAL`,
+`LOCALCELL` and `FREE`. The fault already carries the binding from the read,
+so the projection neither rereads the slot after frame restoration nor
+changes resolution, evaluation order, assignment, or the uncaught typed fault.
+Global faults, unresolved names, invalid or compiler-internal spellings,
+dangling addresses and wrong cell kinds are not projected by this rule.
+
+The reached state (including the two output traces and iterator guards) is
+preserved by projection. A failed `print` operand still prevents delivery,
+while successful earlier prints survive. With the explicit output profile,
+unchanged `function.star` chunk 9 and `assign.star` chunk 27 can test the
+local message with no callback events. Native print admission is unchanged.
+
+[Pinned Go read instructions](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L631-L669) · [Catch proofs](../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/Thms.lean)
 
 [Delivery proof header](../../Silmaril/Languages/Starlark/Functions/Builtins/Print/Delivery/Thms.lean)
 

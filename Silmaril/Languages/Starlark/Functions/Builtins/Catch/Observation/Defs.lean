@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Extremum.Keyword.Defs
+public import Silmaril.Languages.Starlark.Frontend.Identifier.Defs
 
 @[expose] public section
 
@@ -21,11 +22,19 @@ def suggestsFn (name : String) : Bool :=
     ((a == 'f' && b == 'n') || (a == 'f' && c == 'n') || (b == 'f' && c == 'n'))
   | _ => false
 
+/-- The pinned Go `LOCAL`, `LOCALCELL`, and `FREE` reads all use the
+binding's source spelling, without quoting. Internal slot names are not
+source identifiers; global and unsupported name spellings stay unprojected. -/
+def localReadMessage (name : String) : Array UInt8 :=
+  s!"local variable {name} referenced before assignment".toUTF8.data
+
 /-- A deliberately partial `EvalError.Error()` projection. Constructors that
 lose the source value kind (e.g. generic index-range faults), implementation
 limits, and rejected or unsupported operations must not become messages. -/
 def errorBytes? : Error → Option (Array UInt8)
   | .explicitFail bytes => some bytes
+  | .uninitialized ⟨.local, name⟩ =>
+    if Frontend.isAsciiIdentifierWith .pinnedGo name then some (localReadMessage name) else none
   | .scalarOperation (.zeroDivisor .floorDiv) => some "floored division by zero".toUTF8.data
   | .stringSplitLinesKeepEndsType value =>
     some s!"splitlines: for parameter 1: got {typeName value}, want bool".toUTF8.data

@@ -1,5 +1,7 @@
 module
 
+public import Silmaril.Languages.Starlark.Frontend.Identifier.Defs
+public meta import Silmaril.Languages.Starlark.Frontend.Identifier.Defs
 public meta import Silmaril.Languages.Starlark.Frontend.Lexer.Quoted.Bytes.Defs
 public meta import Silmaril.Languages.Starlark.Frontend.Lexer.Indentation.Defs
 public import Silmaril.Languages.Starlark.Frontend.Lexer.Quoted.Bytes.Defs
@@ -129,48 +131,13 @@ private def containsPrefix (s : Cursor) (p : String) : Bool := p.toList.isPrefix
 private def failAt {α : Type} (kind : DiagnosticKind) (start stop : Position) :
     Except Diagnostic α := .error ⟨kind, ⟨start, stop⟩⟩
 
-/-- Identifier policy only. `pinnedGo` admits the pinned Go scanner's
-ordinary ASCII names without enabling additional syntax or host facilities. -/
-inductive IdentifierProfile where
-  | legacy
-  | pinnedGo
-  deriving DecidableEq, Repr
-
-private def commonReservedWords : List String :=
-  ["as", "async", "await", "class", "del", "except", "finally", "from", "global",
-   "import", "is", "nonlocal", "raise", "try", "while", "with", "yield"]
-
-private def IdentifierProfile.extraReservedWords : IdentifierProfile → List String
-  | .legacy => ["assert"]
-  | .pinnedGo => []
-
-private def IdentifierProfile.reserves (profile : IdentifierProfile) (name : String) : Bool :=
-  commonReservedWords.contains name || profile.extraReservedWords.contains name
-
-private def keywords : List String :=
-  ["and", "break", "continue", "def", "elif", "else", "for", "if", "in", "lambda",
-   "load", "not", "or", "pass", "return"]
-
-private def asciiNameStart (c : Char) : Bool := c.isAlpha || c == '_'
-
-/-- Check ASCII identifier spellings, including a load's quoted export name. -/
-def isAsciiIdentifierWith (profile : IdentifierProfile) (name : String) : Bool :=
-  match name.toList with
-  | [] => false
-  | first :: rest =>
-    asciiNameStart first && rest.all (fun c => asciiNameStart c || c.isDigit) &&
-      !profile.reserves name && !keywords.contains name
-
-/-- The legacy ASCII identifier policy. -/
-def isAsciiIdentifier (name : String) : Bool := isAsciiIdentifierWith .legacy name
-
 private def nameStart (c : Char) : Bool := asciiNameStart c || c.toNat ≥ 128
 
 private def word (profile : IdentifierProfile) (s : Cursor) : Except Diagnostic (TokenKind × Cursor) := do
   let (name, next) := s.take (fun c => nameStart c || c.isDigit)
   if profile.reserves name then
     failAt (.reservedWord name) s.pos next.pos
-  else if keywords.contains name then
+  else if identifierKeywords.contains name then
     return (.keyword name, next)
   else if name.toList.any (fun c => c.toNat ≥ 128) then
     return (.outside .nonAsciiName, next)

@@ -1985,6 +1985,74 @@ The proof composes:
 
 The output is identified with `btLowered` under the identity type-name remap.
 
+### The production pipeline on `BTree` modules (`BTreePipeline`)
+
+`pipeline_bt (t e) (hr : e.NoRot = true) (hd : e.depth + 2 ≤ Lower.dispatchFuel)` proves that
+production `RoundTrip.pipeline (bMod t e)` returns `bMod t e`. It composes `pipeline_bt_of`
+(source prefix, lowering and the exact Core resolver `resolveToCore_btLowered`) with
+`lowerBT_of`. `pipeline_bt_representatives` instantiates it on three representatives: a block as
+a right operand (`bRight`), a bare-block body (`bBody`), and a nested bare block heading a chain
+(`bRep`). The round trip is structural; there is no semantic or byte claim.
+
+### Rotation-free `BTree` from bytes back to Core (`BTreeBytes`)
+
+**Byte entry, with no hypothesis on the tree.** Production `Convert.decompileBytes` reads bytes
+of `bMod t e` as `bAst t e`:
+
+* `decompileBytes_bMod_of_encodes` covers any bytes in the Core grammar (`Encodes`);
+* `decompileBytes_bMod_of_encoded` covers the production encoder's bytes, whenever
+  `encodeModule?` succeeds.
+
+The decoder's locals limit is discharged, because the module declares no locals.
+
+**From bytes to Core.** `bytes_compileCore_bt` (and `…_of_encoded`) continue through production
+render and `parseString` to `RoundTrip.compileCore`, which returns `bMod t e` itself. The
+premises are `e.NoRot` and the shared bound `e.depth + 2 ≤ Lower.dispatchFuel`. The theorem
+composes `sourcePrefix_noRot`, `lowerBT_of` and `resolveToCore_btLowered`.
+
+`BTreeBytes.Tests` checks the whole chain by `#guard` on `bRight`, `bBody` and `bRep`, as
+executable samples: encode, decompile, render, parse, `compileCore`, and re-encode to the same
+bytes.
+
+**Not proved here:** encoder success, and so the exact-bytes fixpoint. Encoder success is
+`BTreeEncode` (below). The fixpoint is a separate slice. There are no arbitrary-byte claims and no
+semantic claims.
+
+### The production encoder on `BTree` modules (`BTreeEncode`)
+
+`bMod_eq_xtreesModL` shows that `bMod t e` is the one-function `XTrees` module of `btFn t e`, with
+body `e.toX t`, where a block becomes `XTree.block`. The merged `XTree` encoder lane already
+handles blocks (`XTreeEncode`: `encBlockType_num`, `encInstrs_xtree_bound`).
+
+`bMod_encodeModule_ok` proves that production `encodeModule?` succeeds whenever
+`e.encBound + 16 < 2 ^ 32`. This is the real code-section bound (`codeBound_btFn`), where
+`e.encBound` is the encoder lane's `xBound` of the embedded tree (`xBound_toX`). The type and
+export bounds are evaluated, and the locals premise follows from the code bound.
+
+`bMod_encode_decompileBytes` adds that production `decompileBytes` reads those bytes as
+`bAst t e`. `bMod_encodeModule_ok_representatives` checks encoder success on `bRight`, `bBody`
+and `bRep` in the kernel.
+
+The exact-bytes fixpoint (re-encoding the recovered module) is a separate slice.
+
+### The rotation-free `BTree` exact-bytes fixpoint (`BTreeBytesFixpoint`)
+
+`bMod_bytes_fixpoint` is a chain of production stages that ends in the same bytes it started
+from:
+
+* the production encoder writes `bs`;
+* `decompileBytes` gives `bAst t e`;
+* render and `parseString` give `p`;
+* `compileCore p` gives a module `m` with `m = bMod t e`;
+* re-encoding `m` gives the same `bs`.
+
+The premises are `e.NoRot`, the shared fuel bound `e.depth + 2 ≤ Lower.dispatchFuel`, and the
+encoder's code-section bound `e.encBound + 16 < 2 ^ 32`. `bMod_bytes_fixpoint_representatives`
+checks it in the kernel on `bRight`, `bBody` and `bRep`.
+
+The fixpoint covers encoder-produced bytes only; it says nothing about other `Encodes` forms. It
+makes no semantic claim.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte

@@ -2337,6 +2337,7 @@ inductive Action (scope : Scope) where
   | classSuiteInstance (plan : ClassSuiteInstance.Plan)
   | descriptorStore (plan : LinkedDescriptor.Store)
   | descriptorSet (plan : LinkedDescriptor.Set)
+  | classFieldStore (plan : LinkedDescriptor.ClassFieldStore)
   | descriptorFieldComparison (plan : LinkedDescriptor.FieldComparison)
   | descriptorAssertRead (plan : LinkedDescriptor.AssertRead)
   | methodClassBody (body : ModuleClass.MethodCode)
@@ -2480,6 +2481,10 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       (checked : LinkedDescriptor.set? tree.scope statement = some plan)
       (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (.descriptorSet plan :: tail)
+  | classFieldStore {index statement plan rest tail}
+      (checked : LinkedDescriptor.classFieldStore? tree.scope statement = some plan)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.classFieldStore plan :: tail)
   | descriptorFieldComparison {index statement plan rest tail}
       (checked : LinkedDescriptor.fieldComparison? tree.scope statement = some plan)
       (remaining : Translation tree index rest tail) :
@@ -3433,6 +3438,10 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
     else if let some checked := LinkedDescriptor.checkStore tree.scope statement then
       let tail ← lowerPlan tree index rest receivers
       return ⟨.descriptorStore checked.val :: tail.val, .descriptorStore checked.property tail.property⟩
+    else if let some checked := (LinkedDescriptor.checkClassFieldStore tree.scope statement).filter
+        (fun plan => receivers.classes.contains plan.val.receiver) then
+      let tail ← lowerPlan tree index rest receivers
+      return ⟨.classFieldStore checked.val :: tail.val, .classFieldStore checked.property tail.property⟩
     else if let some checked := (LinkedDescriptor.checkSet tree.scope statement).filter
         (fun _ => receivers.hasLinkedSetter) then
       let tail ← lowerPlan tree index rest { receivers with

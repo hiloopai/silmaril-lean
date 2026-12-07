@@ -1,0 +1,118 @@
+# XML and SVG documents
+
+`Silmaril.Formats.Xml` reads bytes into namespace-well-formed XML 1.0 documents.
+`Silmaril.Formats.Svg` reads those documents into an SVG document tree. Both are
+syntax layers. Nothing is retrieved over the network, no entity is expanded,
+and SVG is not given any rendering or DOM semantics.
+
+## Authorities
+
+| Key | Document | Pin |
+| --- | --- | --- |
+| `w3c-xml-10-5e-20081126` | Extensible Markup Language (XML) 1.0 (Fifth Edition), W3C Recommendation 26 November 2008, <https://www.w3.org/TR/2008/REC-xml-20081126/> | SHA-256 `f58a4b9e1e5b8bac13fb55c4e5c7c8c5e2c176aa45ee68e2f1ab2498511927ec` |
+| `w3c-xml-names-10-3e-20091208` | Namespaces in XML 1.0 (Third Edition), W3C Recommendation 8 December 2009, <https://www.w3.org/TR/2009/REC-xml-names-20091208/> | SHA-256 `b4a649e5fdab9852d68eca21442481599164949bcdee5549f2ec7e38fb3cd3a8` |
+| `w3c-svg-2-20261006` | Scalable Vector Graphics (SVG) 2, W3C Candidate Recommendation 6 October 2026, <https://www.w3.org/TR/2026/CR-SVG2-20261006/> | SHA-256 `14b38cf7…` (index), `0d8ecc8a…` (`eltindex.html`, Appendix F), `66fbee96…` (`struct.html`); full digests in [references.bib](../../references.bib) |
+
+All three were retrieved on 2026-12-07. Production numbers `[n]` in the Lean
+sources refer to XML 1.0. `SVG elementNames` is Appendix F of the SVG 2 snapshot
+(63 elements).
+
+## Modules
+
+| Module | Contents |
+| --- | --- |
+| `Silmaril.Formats.Xml.Syntax.Defs` | `Document`, `Element`, `Node`, `Attribute`, `QName`, `ExpandedName`, `NamespaceDecl`, `Doctype`, `XmlDecl`; `ErrorKind`; `Limits` |
+| `Silmaril.Formats.Xml.Parser.Defs` | Character classes `[2]`–`[13]`, the raw parser (well-formedness), namespace processing, `parseChars` |
+| `Silmaril.Formats.Xml.Defs` | Decoding, `parseWithError`, `parse? : Bytes → Option Document` |
+| `Silmaril.Formats.Svg.Syntax.Defs` | `Svg.Document`, `Element`, `Node` (SVG element / foreign XML subtree / text), `Attribute` classified by namespace, `elementNames` |
+| `Silmaril.Formats.Svg.Defs` | `ofXml`, `parseWithError`, `parse? : Bytes → Option Svg.Document` |
+| `…Thms`, `…Tests` | Proved facts and kernel-checked examples; executable tests |
+
+Each `parse?` is meant to enter a generic bytes-to-AST parser interface as the
+graph relation `fun bytes ast => parse? bytes = some ast`. That interface is not
+defined here.
+
+## XML: what is implemented
+
+| XML 1.0 / Namespaces | Status |
+| --- | --- |
+| §2.2 characters `[2]`, §2.3 names `[4]`–`[5]` | Checked on every character of content, attribute values, comments, PIs and CDATA |
+| §2.4 character data, `]]>` excluded | Yes |
+| §2.5 comments (no `--`, no trailing `-`) | Yes, kept as nodes |
+| §2.6 processing instructions, target `xml` reserved | Yes, kept as nodes |
+| §2.7 CDATA sections | Yes, kept as `cdata` nodes |
+| §2.8 XML declaration `[23]`–`[26]`, `[32]`, `[80]`–`[81]` | Yes |
+| §2.8 document type declaration `[28]` with external identifier `[75]` | Recorded only, with `[11]`/`[12]` literals checked against `[2]` Char and `[13]` PubidChar. The external subset is never read |
+| §2.11 end-of-line handling | Yes |
+| §3.1 start/end/empty-element tags, WFC Element Type Match, Unique Att Spec, No `<` in Attribute Values | Yes |
+| §3.3.3 attribute-value normalization | As CDATA (no DTD declares other types) |
+| §4.1 character references, WFC Legal Character | Yes (any number of leading zeros) |
+| §4.1 entity references | The five predefined entities (§4.6) only |
+| §4.3.3 encodings | UTF-8 (strict), ISO-8859-1, US-ASCII; see below |
+| Namespaces §3–§6: QNames, declarations, scoping, default namespace, `xml`/`xmlns` reservations, prefix declared, unique expanded attribute names, no colons in PI targets | Yes |
+
+## XML: the boundary
+
+* **Internal DTD subset.** `<!DOCTYPE a [ … ]>` is rejected with
+  `unsupportedInternalSubset`. Because of that, no entity can be declared, so
+  every entity reference other than the predefined five is rejected with
+  `undeclaredEntity`. This includes documents that rely on entities from an
+  external DTD, such as `&nbsp;` from XHTML. No entity is ever expanded, so
+  entity-expansion attacks cannot occur.
+* **No external retrieval.** External identifiers are recorded as strings.
+* **Encodings.** UTF-16 is rejected, whether it is signalled by a byte order
+  mark or by a declaration, and so is every encoding name other than those in
+  `Xml.encodingOf?`. XML 1.0 §4.3.3 requires conforming processors to read
+  UTF-16, so the decoder is a deliberate subset. A UTF-8 byte order mark
+  together with a non-UTF-8 declaration is rejected.
+* **Validity** (VCs, attribute defaults, `ID`/`IDREF`, notations) is not
+  checked. `version="1.x"` is parsed with XML 1.0 rules, as §2.8 directs a 1.0
+  processor to do. XML 1.1 character classes and line ends are not implemented.
+* **Prolog whitespace** is not kept. Adjacent text and references form one
+  `text` node.
+* **Bounds.** Element depth is limited by `Limits.maxDepth` (default 256).
+  Loops are bounded by fuel derived from the input length. The bound is argued
+  in the module documentation and exercised by tests, but not proved. Fuel is
+  taken from the input length computed once, so parsing stays linear in the
+  number of tags rather than recomputing remaining lengths.
+* **Error offsets** count code points. A namespace error reports the start of
+  its element, and a UTF-8 decoding error reports offset 0.
+
+## SVG: what is implemented
+
+* The root element must be `svg` in the SVG namespace
+  (`http://www.w3.org/2000/svg`). Any other root gives `notSvgRoot`. Prefixed
+  SVG elements are accepted.
+* An element in the SVG namespace becomes `Svg.Element` with its local name.
+  `isKnown` tells whether the name is in the SVG 2 element index. Unknown names
+  are kept, not rejected.
+* An element in any other namespace, or in none, is kept as a `foreign` XML
+  subtree. Examples are XHTML in `foreignObject` and RDF in `metadata`.
+* Attributes are classified as `plain` (no namespace), `xlink`, `xml`, or
+  `foreign ns`. Values stay strings.
+* Text and CDATA become `text`, one node per XML text or CDATA node. Adjacent
+  nodes are not merged, so `a<![CDATA[b]]>` gives two nodes. Comments and
+  processing instructions are dropped.
+* A foreign subtree stays XML throughout, including SVG-namespace elements
+  nested inside it (for example SVG inside XHTML inside `foreignObject`).
+
+Not implemented: attribute microsyntaxes (path data, transforms, lengths,
+colours, `viewBox`), CSS in `style` elements and attributes, content models and
+other SVG validity rules, `xml:base`/IRI resolution, conditional processing,
+scripting, animation, the DOM and rendering.
+
+## Checks
+
+```sh
+lake build --wfail +Silmaril.Formats.Xml.Thms +Silmaril.Formats.Xml.Tests \
+  +Silmaril.Formats.Svg.Thms +Silmaril.Formats.Svg.Tests
+```
+
+The tests cover each production above, with accepted and rejected documents.
+They include namespace scoping and every namespace constraint, references and
+illegal characters, malformed comments, PIs and declarations, the internal
+subset and undeclared entities, each supported encoding and rejected encodings,
+ill-formed UTF-8, the depth limit at its boundary, and long flat documents. On
+the SVG side they cover attribute classification, foreign subtrees, prefixed SVG
+elements, known and unknown elements, the recorded doctype, and every rejection
+path.

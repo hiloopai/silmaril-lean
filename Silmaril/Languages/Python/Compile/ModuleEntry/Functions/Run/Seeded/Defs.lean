@@ -4393,6 +4393,8 @@ def effect {scope : Scope} (space : Namespace) (context : CallContext) (instruct
     LinkedDescriptor.runStore runner session fuel plan
   | .descriptorSet plan => observeDescriptor space context fun runner session fuel =>
     LinkedDescriptor.runSet runner session fuel plan
+  | .classFieldStore plan => observeDescriptor space context fun runner session fuel =>
+    LinkedDescriptor.runClassFieldStore runner session fuel plan
   | .descriptorFieldComparison plan => observeDescriptor space context fun runner session fuel =>
     LinkedDescriptor.runFieldComparison runner session fuel plan
   | .descriptorAssertRead plan => observeDescriptor space context fun runner session fuel =>

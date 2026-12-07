@@ -117,6 +117,7 @@ env:
     scripts/check-python-linked-descriptor-readback.py
     scripts/check-python-setter-body-identity.py
     scripts/check-python-setter-publication.py
+    scripts/check-python-stock-class-field-store.py
     scripts/check-python-returned-receiver-store.py
     scripts/check-python-function-module.py
     scripts/check-python-delete-module-name.py
