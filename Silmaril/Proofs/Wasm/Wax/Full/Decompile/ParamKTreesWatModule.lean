@@ -14,11 +14,15 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeWaxModule
 
 * Contexts: `append_implicit_nil`, `concat_fnCtx`, `concat_kCtx`, `distinct_kFuncNames`,
   `kCtx_ok`, `kCtx_locals_ok`.
-* Fields: `moduleFields_ktreesDoc`, `rawTypeNames_kType`, `rawTypeNames_kFn`, `hint_kType`,
-  `field_kType`, `functionType_kCtx`, `fields_kCtx` (with `mapCertified_cons`,
-  `mapCertified_map`), `hints_k`, `provisional_k`, `refined_k`.
+* Field families: `fieldsOf`, `docOf`, `FieldFamily` (what the module step needs of a family
+  of function fields), `family_kFnTree`.
+* Fields: `moduleFields_gen`, `moduleFields_ktreesDoc`, `rawTypeNames_kType`,
+  `rawTypeNames_kFn`, `hint_kType`, `field_kType`, `functionType_kCtx`, `fields_gen`,
+  `fields_kCtx` (with `mapCertified_cons`, `mapCertified_map`), `hints_gen`, `hints_k`,
+  `provisional_gen`, `provisional_k`, `refined_k`.
 * Declarations: `decls_k`, `ordered_k`, `startCount_k`, `resolveAux_k`, `resolve_k`, `build_k`.
-* Composition: `module_k`, `parseCanonical_k`, `parseSupported_k`, `textCore_k`.
+* Composition: `module_gen`, `module_k`, `parseCanonical_gen`, `parseCanonical_k`,
+  `parseSupported_gen`, `parseSupported_k`, `textCore_k`.
 -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.KTreesWatModule
@@ -97,14 +101,36 @@ theorem kCtx_locals_ok (n : Nat) : (kCtx n ++ { locals := [some "x_0", some "x_1
     | exact distinct_kFuncNames n
     | simp [Distinct]
 
-/-! ## The fields -/
+/-! ## The fields, for any function-field family -/
+
+/-- The function fields a family `G` gives, in index order. -/
+def fieldsOf (G : Nat → KFn → String → SExp) (fs : List (String × KFn)) : List SExp :=
+  fs.zipIdx.map fun (p, i) => G i p.2 p.1
+
+/-- The document of a family `G`: both type fields, then `G`'s function fields. -/
+def docOf (G : Nat → KFn → String → SExp) (fs : List (String × KFn)) : SExp :=
+  doc (kTypeTree .i32 :: kTypeTree .i64 :: fieldsOf G fs)
+
+/-- What the module step needs of a function-field family: the hint pass names function `i`
+and adds no implicit types, and `field?` reads the field in `kCtx n` as its declarations,
+under `n ≤ 2 ^ 32` and calls below `n`. -/
+structure FieldFamily (G : Nat → KFn → String → SExp) : Prop where
+  hint : ∀ (R : IdCtx) (i : Nat) (f : KFn) (name : String),
+    Source.fieldHintAt R (G i f name) = (kFnCtx i, [])
+  field : ∀ (n i : Nat) (f : KFn) (name : String), n ≤ 2 ^ 32 → f.2.callsBelow n = true →
+    (Source.field? (kCtx n) (G i f name)).map Subtype.val = some (kFnDecls f name, kFnCtx i, [])
+
+theorem moduleFields_gen (G : Nat → KFn → String → SExp) (fs : List (String × KFn)) :
+    (Source.moduleFields? (docOf G fs)).map Subtype.val =
+      some (kTypeTree .i32 :: kTypeTree .i64 :: fieldsOf G fs) := by
+  simp only [Source.moduleFields?, docOf, fieldsOf, doc, toList?_listOf,
+    Option.bind_eq_bind, Option.bind_some]
+  simp
 
 theorem moduleFields_ktreesDoc (fs : List (String × KFn)) :
     (Source.moduleFields? (ktreesDoc fs)).map Subtype.val =
-      some (kTypeTree .i32 :: kTypeTree .i64 :: kFnFields fs) := by
-  simp only [Source.moduleFields?, ktreesDoc, kFnFields, doc, toList?_listOf,
-    Option.bind_eq_bind, Option.bind_some]
-  simp
+      some (kTypeTree .i32 :: kTypeTree .i64 :: kFnFields fs) :=
+  moduleFields_gen kFnTree fs
 
 theorem rawTypeNames_kType (t : IntType) :
     Source.rawTypeNames (kTypeTree t) = [some (Convert.typeName (tyNum t))] := by
@@ -162,29 +188,47 @@ theorem mapCertified_map {α β γ : Type} {R : α → β → Prop} (f : (a : α
   | y :: ys, h => mapCertified_cons f _ _ _ _ (h y List.mem_cons_self)
       (mapCertified_map f F G ys fun z hz => h z (List.mem_cons_of_mem _ hz))
 
-/-- **Both `field?` passes** in `kCtx n`, under the source guards `n ≤ 2 ^ 32` and calls below
-`n`. -/
-theorem fields_kCtx (fs : List (String × KFn)) (hn : fs.length ≤ 2 ^ 32)
+/-- **Both `field?` passes** in `kCtx n`, for any field family, under the source guards
+`n ≤ 2 ^ 32` and calls below `n`. -/
+theorem fields_gen (G : Nat → KFn → String → SExp) (hG : FieldFamily G)
+    (fs : List (String × KFn)) (hn : fs.length ≤ 2 ^ 32)
     (hc : ∀ p ∈ fs, p.2.2.callsBelow fs.length = true) :
     (Source.mapCertified (Source.field? (kCtx fs.length))
-      (kTypeTree .i32 :: kTypeTree .i64 :: kFnFields fs)).map Subtype.val = some (kOuts fs) := by
+      (kTypeTree .i32 :: kTypeTree .i64 :: fieldsOf G fs)).map Subtype.val = some (kOuts fs) := by
   refine mapCertified_cons _ _ _ _ _ (field_kType _ .i32)
     (mapCertified_cons _ _ _ _ _ (field_kType _ .i64) ?_)
   apply mapCertified_map
   rintro ⟨p, i⟩ hpi
-  exact field_kFnTree (kCtx fs.length) [] fs.length i p.2 p.1 rfl
-    (functionType_kCtx _ _) rfl rfl hn (hc p (List.fst_mem_of_mem_zipIdx hpi))
-    (kCtx_locals_ok _)
+  exact hG.field fs.length i p.2 p.1 hn (hc p (List.fst_mem_of_mem_zipIdx hpi))
+
+theorem hints_gen (G : Nat → KFn → String → SExp) (hG : FieldFamily G) (R : IdCtx)
+    (fs : List (String × KFn)) :
+    (kTypeTree .i32 :: kTypeTree .i64 :: fieldsOf G fs).map (Source.fieldHintAt R) =
+      (kTypeCtx .i32, []) :: (kTypeCtx .i64, []) ::
+        fs.zipIdx.map fun (_, i) => (kFnCtx i, ([] : List Wasm.FuncType)) := by
+  rw [List.map_cons, List.map_cons, hint_kType, hint_kType, fieldsOf, List.map_map]
+  congr 2
+  apply List.map_congr_left
+  rintro ⟨p, i⟩ _
+  exact hG.hint R i p.2 p.1
+
+/-- The flat field `kFnTree` is a field family. -/
+theorem family_kFnTree : FieldFamily kFnTree :=
+  ⟨fun R i f name => hint_kFnTree R i f name, fun n i f name hn hc =>
+    field_kFnTree (kCtx n) [] n i f name rfl (functionType_kCtx _ _) rfl rfl hn hc
+      (kCtx_locals_ok _)⟩
+
+theorem fields_kCtx (fs : List (String × KFn)) (hn : fs.length ≤ 2 ^ 32)
+    (hc : ∀ p ∈ fs, p.2.2.callsBelow fs.length = true) :
+    (Source.mapCertified (Source.field? (kCtx fs.length))
+      (kTypeTree .i32 :: kTypeTree .i64 :: kFnFields fs)).map Subtype.val = some (kOuts fs) :=
+  fields_gen kFnTree family_kFnTree fs hn hc
 
 theorem hints_k (R : IdCtx) (fs : List (String × KFn)) :
     (kTypeTree .i32 :: kTypeTree .i64 :: kFnFields fs).map (Source.fieldHintAt R) =
       (kTypeCtx .i32, []) :: (kTypeCtx .i64, []) ::
-        fs.zipIdx.map fun (_, i) => (kFnCtx i, ([] : List Wasm.FuncType)) := by
-  rw [List.map_cons, List.map_cons, hint_kType, hint_kType, kFnFields, List.map_map]
-  congr 2
-  apply List.map_congr_left
-  rintro ⟨p, i⟩ _
-  exact hint_kFnTree R i p.2 p.1
+        fs.zipIdx.map fun (_, i) => (kFnCtx i, ([] : List Wasm.FuncType)) :=
+  hints_gen kFnTree family_kFnTree R fs
 
 theorem ctxs_k (fs : List (String × KFn)) :
     ((kTypeCtx .i32, ([] : List Wasm.FuncType)) :: (kTypeCtx .i64, []) ::
@@ -213,15 +257,25 @@ theorem outUses_k (fs : List (String × KFn)) : (kOuts fs).flatMap (·.2.2) = []
   rfl
 
 /-- **Provisional context**: the hint pass assembles `kCtx n`, with no implicit types. -/
+theorem provisional_gen (G : Nat → KFn → String → SExp) (hG : FieldFamily G)
+    (fs : List (String × KFn)) (R : IdCtx) :
+    IdCtx.concat (((kTypeTree .i32 :: kTypeTree .i64 :: fieldsOf G fs).map
+        (Source.fieldHintAt R)).map Prod.fst) ++
+      implicitCtx (implicitTypes (IdCtx.concat (((kTypeTree .i32 :: kTypeTree .i64 ::
+        fieldsOf G fs).map (Source.fieldHintAt R)).map Prod.fst)).typedefs
+        (((kTypeTree .i32 :: kTypeTree .i64 :: fieldsOf G fs).map
+          (Source.fieldHintAt R)).flatMap Prod.snd)) = kCtx fs.length := by
+  rw [hints_gen G hG, ctxs_k, uses_k, concat_kCtx]
+  exact append_implicit_nil _
+
 theorem provisional_k (fs : List (String × KFn)) (R : IdCtx) :
     IdCtx.concat (((kTypeTree .i32 :: kTypeTree .i64 :: kFnFields fs).map
         (Source.fieldHintAt R)).map Prod.fst) ++
       implicitCtx (implicitTypes (IdCtx.concat (((kTypeTree .i32 :: kTypeTree .i64 ::
         kFnFields fs).map (Source.fieldHintAt R)).map Prod.fst)).typedefs
         (((kTypeTree .i32 :: kTypeTree .i64 :: kFnFields fs).map
-          (Source.fieldHintAt R)).flatMap Prod.snd)) = kCtx fs.length := by
-  rw [hints_k, ctxs_k, uses_k, concat_kCtx]
-  exact append_implicit_nil _
+          (Source.fieldHintAt R)).flatMap Prod.snd)) = kCtx fs.length :=
+  provisional_gen kFnTree family_kFnTree fs R
 
 /-- **Refined context**: the first pass's results assemble `kCtx n` again. -/
 theorem refined_k (fs : List (String × KFn)) :
@@ -364,24 +418,27 @@ theorem build_k (fs : List (String × KFn)) :
 /-! ## `module?`, `parseSupported?` and `textCore` -/
 
 open OpTreeWaxModule in
-theorem fields_of_eq (fs : List (String × KFn)) (hn : fs.length ≤ 2 ^ 32)
+theorem fields_of_eq (G : Nat → KFn → String → SExp) (hG : FieldFamily G)
+    (fs : List (String × KFn)) (hn : fs.length ≤ 2 ^ 32)
     (hc : ∀ p ∈ fs, p.2.2.callsBelow fs.length = true) (I : IdCtx) (xs : List SExp)
-    (hI : I = kCtx fs.length) (hxs : xs = kTypeTree .i32 :: kTypeTree .i64 :: kFnFields fs) :
+    (hI : I = kCtx fs.length) (hxs : xs = kTypeTree .i32 :: kTypeTree .i64 :: fieldsOf G fs) :
     (Source.mapCertified (Source.field? I) xs).map Subtype.val = some (kOuts fs) := by
   subst hI hxs
-  exact fields_kCtx fs hn hc
+  exact fields_gen G hG fs hn hc
 
 open OpTreeWaxModule in
-theorem module_k (fs : List (String × KFn)) (hn : fs.length ≤ 2 ^ 32)
+/-- **`module?` on the document of any field family** reads it as exactly `ktreesMod fs`. -/
+theorem module_gen (G : Nat → KFn → String → SExp) (hG : FieldFamily G)
+    (fs : List (String × KFn)) (hn : fs.length ≤ 2 ^ 32)
     (hc : ∀ p ∈ fs, p.2.2.callsBelow fs.length = true) :
-    (Source.module? (ktreesDoc fs)).map Subtype.val = some (ktreesMod fs) := by
-  obtain ⟨⟨_, hf⟩, hm, hv⟩ := Option.map_eq_some_iff.mp (moduleFields_ktreesDoc fs)
+    (Source.module? (docOf G fs)).map Subtype.val = some (ktreesMod fs) := by
+  obtain ⟨⟨_, hf⟩, hm, hv⟩ := Option.map_eq_some_iff.mp (moduleFields_gen G fs)
   cases hv
   simp only [Source.module?, hm, Option.bind_eq_bind, Option.bind_some]
-  rw [bind_of_val (fields_of_eq fs hn hc _ _ ?h1 ?f1)]
-  case h1 => exact provisional_k fs _
+  rw [bind_of_val (fields_of_eq G hG fs hn hc _ _ ?h1 ?f1)]
+  case h1 => exact provisional_gen G hG fs _
   case f1 => rfl
-  rw [bind_of_val (fields_of_eq fs hn hc _ _ ?h2 ?f2)]
+  rw [bind_of_val (fields_of_eq G hG fs hn hc _ _ ?h2 ?f2)]
   case h2 => exact refined_k fs
   case f2 => rfl
   split
@@ -395,19 +452,35 @@ theorem module_k (fs : List (String × KFn)) (hn : fs.length ≤ 2 ^ 32)
     · exact absurd (refined_k fs ▸ kCtx_ok fs.length) ‹_›
   · exact absurd rfl ‹_›
 
-/-- The canonical parser rejects the document: it needs exactly one top-level `(module …)`. -/
-theorem parseCanonical_k (p : CanonicalPolicy) (fs : List (String × KFn)) :
-    parseCanonicalWith? p (ktreesDoc fs) = none := by
+theorem module_k (fs : List (String × KFn)) (hn : fs.length ≤ 2 ^ 32)
+    (hc : ∀ p ∈ fs, p.2.2.callsBelow fs.length = true) :
+    (Source.module? (ktreesDoc fs)).map Subtype.val = some (ktreesMod fs) :=
+  module_gen kFnTree family_kFnTree fs hn hc
+
+/-- The canonical parser rejects any such document: it needs exactly one top-level
+`(module …)`. -/
+theorem parseCanonical_gen (p : CanonicalPolicy) (G : Nat → KFn → String → SExp)
+    (fs : List (String × KFn)) : parseCanonicalWith? p (docOf G fs) = none := by
   unfold parseCanonicalWith? parseModule?
-  rw [ktreesDoc, doc, toList?_listOf]
+  rw [docOf, doc, toList?_listOf]
   rfl
+
+theorem parseCanonical_k (p : CanonicalPolicy) (fs : List (String × KFn)) :
+    parseCanonicalWith? p (ktreesDoc fs) = none :=
+  parseCanonical_gen p kFnTree fs
+
+theorem parseSupported_gen (G : Nat → KFn → String → SExp) (hG : FieldFamily G)
+    (fs : List (String × KFn)) (hn : fs.length ≤ 2 ^ 32)
+    (hc : ∀ p ∈ fs, p.2.2.callsBelow fs.length = true) :
+    parseSupported? (docOf G fs) = some (ktreesMod fs) := by
+  unfold parseSupported?
+  rw [parseCanonical_gen]
+  exact module_gen G hG fs hn hc
 
 theorem parseSupported_k (fs : List (String × KFn)) (hn : fs.length ≤ 2 ^ 32)
     (hc : ∀ p ∈ fs, p.2.2.callsBelow fs.length = true) :
-    parseSupported? (ktreesDoc fs) = some (ktreesMod fs) := by
-  unfold parseSupported?
-  rw [parseCanonical_k]
-  exact module_k fs hn hc
+    parseSupported? (ktreesDoc fs) = some (ktreesMod fs) :=
+  parseSupported_gen kFnTree family_kFnTree fs hn hc
 
 theorem callsBelow_fs (fs : List (String × KFn)) (h : callsOk fs = true) :
     ∀ p ∈ fs, p.2.2.callsBelow fs.length = true := by
