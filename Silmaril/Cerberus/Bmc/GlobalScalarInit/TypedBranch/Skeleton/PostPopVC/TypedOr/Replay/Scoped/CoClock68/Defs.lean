@@ -7,9 +7,7 @@ namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.
 
 open Silmaril.Logic.Smt (SE)
 
-def compareTerm (a b : SE) : SE := clockCmp "le"
-  (intBinTerm "add" (coClockTerm a) (intBinTerm "mul" (intLitTerm "-1") (coClockTerm b)))
-  (intLitTerm "0")
+def compareTerm (a b : SE) : SE := coClockDiffLE a b
 
 def paths (r : Result) : Bool :=
   [(1186,[667]),(1195,[670]),(7999,[272,1195]),(8000,[1186,7999]),(8001,[8000,17]),

@@ -35,8 +35,10 @@ after 68, 71 and 70 have been selected on the same live wire:
   leaves are 132 (unannotated `arith`) and 137 (`triangle-eq`); 133 uses
   the exact `>`/negated-`≤` rewrite 135. The original assertions at
   134/slot 377 and 139/slot 376 are on this branch, not inputs to 70.
-* **140** can be serialized in isolation, but its Lean row check fails
-  first at premise-free rewrite **146/ref 8018**. It replaces installed
+* **140** was serialized in the baseline diagnostic, where its Lean
+  row check first failed at premise-free rewrite **146/ref 8018**. The
+  [140 cut](cerberus-bmc-parent-3-co-clock-140.md) adds the typed bridge
+  below and closes that branch without closing 67. It replaces installed
   strict comparison 5808 (`co_clk!153(#E_0) < co_clk!153(#E_1)`, children
   `[1195,1186]`) in assertion 145/ref 5811 with `¬8001`, inside the
   modification-order equation. The current checker has no typed bridge

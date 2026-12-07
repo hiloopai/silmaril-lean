@@ -29,12 +29,12 @@ structure Linked (r : Result) (wire sidecar : ByteArray) where
   exactPaths : paths r = true
   exactWiring : wiring r.packet wire = true
   clause : r.table.lookup 70 = some ⟨8014,[],support⟩
-  residual : ([69,81,131,140,162].all fun i => (r.table.lookup i).isNone) = true
+  residual : ([69,81,131,162].all fun i => (r.table.lookup i).isNone) = true
 
 def link (r : Result) (wire sidecar : ByteArray) : Option (Linked r wire sidecar) := do
   let earlier ← CoClock68.link r wire sidecar
   if h : paths r = true ∧ wiring r.packet wire = true ∧ r.table.lookup 70 = some ⟨8014,[],support⟩ ∧
-      ([69,81,131,140,162].all fun i => (r.table.lookup i).isNone) = true then
+      ([69,81,131,162].all fun i => (r.table.lookup i).isNone) = true then
     let ⟨p,w,c,o⟩ := h
     some ⟨earlier,p,w,c,o⟩
   else none

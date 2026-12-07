@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay.Defs
+import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.CoClock
 
 /-! # Bounded Boolean reification of shared typed terms -/
 
@@ -136,6 +137,13 @@ private def neg {x} (q : Quote x) : Quote (negTerm x) := ⟨.neg q.form, fun m =
   change (!q.form.eval (bits m)) = true ↔ ¬ Replay.eval m x
   rw [← q.sound m]
   cases q.form.eval (bits m) <;> decide⟩
+/-- Quote only the exact strict co-clock profile using the negated
+normalized difference with the minuend and subtrahend in native order. -/
+private def coStrict (a b : SE) : Quote (clockCmp "lt" (coClockTerm a) (coClockTerm b)) :=
+  let q := neg (atom (coClockDiffLE b a))
+  ⟨q.form, fun m => by
+    rw [Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.CoClock.strict_iff m a b]
+    simpa only [negTerm, boolSort, Replay.eval] using q.sound m⟩
 private def eq {x y} (a : Quote x) (b : Quote y) : Quote (eqTerm boolSort x y) := ⟨.iff a.form b.form, fun m => by
   change (a.form.eval (bits m) == b.form.eval (bits m)) = true ↔
     (if boolSort = boolSort then Replay.eval m x ↔ Replay.eval m y else _)
@@ -183,6 +191,12 @@ def quote : (fuel : Nat) → (t : SE) → Quote t
     conj (quoteList f xs)
   | f+1, .list [.atom "bool", .list [.atom "op", .atom "or", .list [.atom "bool", .atom "bool"], .atom "bool"], .list xs] =>
     disj (quoteList f xs)
+  | _+1, .list [.atom "bool", .list [.atom "op", .atom "lt", .list [.atom "int",.atom "int"], .atom "bool"],
+      .list [
+        .list [.atom "int", .list [.atom "uf", .atom "x636f5f636c6b21313533",
+          .list [.list [.atom "dt",.atom "x4576656e74"]], .atom "int"], .list [a]],
+        .list [.atom "int", .list [.atom "uf", .atom "x636f5f636c6b21313533",
+          .list [.list [.atom "dt",.atom "x4576656e74"]], .atom "int"], .list [b]]]] => coStrict a b
   | _+1, t => atom t
 termination_by f _ => (f, 0)
 

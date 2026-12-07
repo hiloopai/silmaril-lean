@@ -72,6 +72,11 @@ def intLitTerm (z : String) : SE := .list [intSort,.list [.atom "int-lit",.atom 
 def intBinKey (op : String) : SE := .list [.atom "op",.atom op,.list [intSort,intSort],intSort]
 def intBinTerm (op : String) (x y : SE) : SE := .list [intSort,intBinKey op,.list [x,y]]
 
+/-- Native normalized syntax for `coClock(a) - coClock(b) ≤ 0`. -/
+def coClockDiffLE (a b : SE) : SE := clockCmp "le"
+  (intBinTerm "add" (coClockTerm a) (intBinTerm "mul" (intLitTerm "-1") (coClockTerm b)))
+  (intLitTerm "0")
+
 def coClockOperand : SE → Option SE
   | .list [ty,k,.list [e]] => if ty == intSort && k == coClockKey then some e else none
   | _ => none
@@ -191,7 +196,9 @@ def eval (m : Model) : SE → Prop
   | t@(.list [.atom "bool", .list [.atom "op", .atom "lt", .list [.atom "int",.atom "int"], .atom "bool"], .list [x,y]]) =>
       match clockOperand x, clockOperand y with
       | some a, some b => m.sbRfClock (eventDenote m a) < m.sbRfClock (eventDenote m b)
-      | _, _ => m.atom t
+      | _, _ => match coClockOperand x, coClockOperand y with
+        | some a, some b => m.coClock (eventDenote m a) < m.coClock (eventDenote m b)
+        | _, _ => m.atom t
   | t@(.list [.atom "bool", .list [.atom "op", .atom "le", .list [.atom "int",.atom "int"], .atom "bool"], .list [x,y]]) =>
       match clockOperand x, clockOperand y with
       | some a, some b => m.sbRfClock (eventDenote m a) ≤ m.sbRfClock (eventDenote m b)
