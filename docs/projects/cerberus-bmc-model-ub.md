@@ -18,6 +18,12 @@ This is per-candidate, not a theorem about the completeness of the [enumeration 
 
 This is a Lean SMT-model theorem under the Preexec metadata partition check, not an identification of Lean's compiled terms with the upstream Z3 declarations or a revalidation of the upstream captured model. The upstream agreement premise still applies at that boundary; the later negated-VC query remains separate.
 
+## One blocked successor
+
+[`InitializedBlocking.extract_survivor_race`](../../Silmaril/Cerberus/Bmc/InitializedBlocking/Race/Thms.lean) composes the checked insertion of one positive blocker with the race readout, on the initialized scalar profile. A model holding the appended script loses at least one old positive observation on the original blocking footprint, and its own report's `race` list and `raceFree` bit are determined by evaluating its guard and named race terms. Both conclusions use the same location, valuation and decoded successor choices. In particular, initial endpoints are not removed from the blocker merely because the race report hides them. The inserted assertion neither tests race freedom nor checks the earlier model's satisfiability (its selector range is supplied).
+
+The scoped regression uses an initializer-RF model and a second choice selecting the ordinary store: the blocker term rejects the first model and accepts the second, and the second model yields a race-free report on this atomic fixture. A separate empty-footprint control checks insertion into the script and rejection of the original model. This is one step in the Lean script, not a correspondence for the installed upstream receipt, an exhaustive enumerator theorem, or a result about the later VC query.
+
 [pin]: https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a
 [cat]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/runtime/bmc/rc11.cat#L19-L40
 [setup]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L2459-L2502

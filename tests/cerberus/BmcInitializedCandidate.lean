@@ -12,7 +12,8 @@ import Silmaril.Cerberus.Bmc.InitializedFile.Entry.Thms
 import Silmaril.Cerberus.Bmc.CoreStoreValue.Defs
 import Silmaril.Cerberus.Bmc.InitializedThreads.Thms
 import Silmaril.Cerberus.Bmc.InitializedReport.Thms
-import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Thms
+import Silmaril.Cerberus.Bmc.InitializedBlocking.Race.Thms
+import Silmaril.Cerberus.Bmc.GenericExtraction.Cached.Defs
 import Silmaril.Cerberus.Bmc.ScalarRfScript.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 import Silmaril.Cerberus.Bmc.CoreVariadic.Thms
@@ -32,6 +33,7 @@ meta import Silmaril.Cerberus.Bmc.InitializedReport.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedBlocking.Script.Defs
 meta import Silmaril.Cerberus.Bmc.ScalarRfScript.Defs
 meta import Silmaril.Cerberus.Bmc.GenericExtraction.Defs
+meta import Silmaril.Cerberus.Bmc.GenericExtraction.Cached.Defs
 meta import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Defs
 meta import Silmaril.Cerberus.Codec.Mem.Defs
 
@@ -251,16 +253,21 @@ private def blockingRegression : Bool := Id.run do
   let model := ScalarRfScript.encode initChoice (values (-7))
   let some term := InitializedBlocking.decodeClause c flags () model (encodedRange initChoice (values (-7))) false
     | return false
+  let next := ScalarRfScript.encode other (values (-7))
   let x := p.fixed () obs loc
+  let m := p.decodedMetadata () obs loc (ScalarRfScript.decodeValues _ next)
+  let cNext := m.candidate (WitnessSmt.decode next (encodedRange other (values (-7))))
+  let .ok (.execution view) := GenericExtraction.Cached.extract p.metadata.preexec () cNext false | return false
   let fp := GenericExtraction.footprint p.metadata.preexec () (InitializedBlocking.candidate x initChoice) false
   let Γ := ScalarRfScript.declarations (ids p.metadata.preexec).length
   return fp.rfTrue == [(0, 2)] && fp.coTrue == [(0, 5)] &&
+    view.ub == [("race", [])] && view.raceFree &&
     checkBounded p obs loc initChoice (values (-7)) && checkBounded p obs loc other (values (-7)) &&
     checkBounded p obs loc shifted (values (-8)) &&
     InitializedBlocking.blockerSort Γ term == some .bool &&
     (InitializedBlocking.blockerSort [] term).isNone &&
     term.eval Γ model == some (.bool false) &&
-    term.eval Γ (ScalarRfScript.encode other (values (-7))) == some (.bool true) &&
+    term.eval Γ next == some (.bool true) &&
     -- Not a valid witness: tie the clocks to isolate loss of the old co pair.
     term.eval Γ (ScalarRfScript.encode { initChoice with clock := fun _ => 0 } (values (-7))) == some (.bool true) &&
     (InitializedBlocking.clause c flags () loc other false).eval Γ
