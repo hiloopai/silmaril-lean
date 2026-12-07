@@ -12,8 +12,9 @@ public import Silmaril.Wasm.Binaryen.Toolkit.WatSyntaxTotal.LocalBody.Thms
 * one function of type 0 with no locals and body `body`;
 * the export `"run"`.
 
-The code of any tree is `local.get k` leaves and integer binary operators, all
-`LocalStraightInstr`, so every `treeMod t (e.code t)` is in `LocalFunctionsExports`.
+`treeMod_member_of`: any body of `LocalStraightInstr` instructions puts `treeMod t body` in
+`LocalFunctionsExports`. The code of any tree is `local.get k` leaves and integer binary
+operators, all `LocalStraightInstr`, so every `treeMod t (e.code t)` is in it (`treeMod_member`).
 -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param
@@ -48,8 +49,10 @@ theorem intVal (t : IntType) : NumVal (.num (.int t)) := by
   · exact .i32
   · exact .i64
 
-theorem treeMod_member (t : IntType) (e : OpTree) :
-    LocalFunctionsExports (treeMod t (e.code t)) := by
+/-- Any body made of `LocalStraightInstr` instructions puts `treeMod t body` in
+`LocalFunctionsExports`. -/
+theorem treeMod_member_of (t : IntType) (body : List Instr)
+    (hb : ∀ i ∈ body, LocalStraightInstr i) : LocalFunctionsExports (treeMod t body) := by
   rw [treeMod_shape]
   refine ⟨_, _, _, _, _, _, ?_, by simp, by simp, by simp, ?_, ?_, rfl⟩
   · intro d hd
@@ -66,11 +69,15 @@ theorem treeMod_member (t : IntType) (e : OpTree) :
   · intro f hf
     rw [List.mem_singleton] at hf
     subst hf
-    exact ⟨by simp, by simp, code_localStraight t e, _, _, rfl⟩
+    exact ⟨by simp, by simp, hb, _, _, rfl⟩
   · intro x hx
     rw [List.mem_singleton] at hx
     subst hx
     exact ⟨by decide, trivial⟩
+
+theorem treeMod_member (t : IntType) (e : OpTree) :
+    LocalFunctionsExports (treeMod t (e.code t)) :=
+  treeMod_member_of t (e.code t) (code_localStraight t e)
 
 theorem treeMod_canonicalReadback (t : IntType) (e : OpTree) :
     canonicalReadback? (treeMod t (e.code t)) = some (treeMod t (e.code t)) :=
