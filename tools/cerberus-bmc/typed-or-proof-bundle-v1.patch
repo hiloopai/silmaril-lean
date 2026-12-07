@@ -1,0 +1,141 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 09dd6adf..5b17e276 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -294,13 +294,26 @@ module TypedOrCapture = struct
+     | Z3enums.STRING_SYMBOL -> hex (Z3.Symbol.get_string s)
+     | _ -> fail "non-string symbol"
+
+-  let capture path solver queue tracker =
++  let same expected actual tracker actual_tracker =
++    List.length expected = List.length actual && List.for_all2 Expr.equal expected actual &&
++    Expr.equal tracker actual_tracker
++
++  let tracker_operand queue = match List.rev queue with
++    | wrapper :: _ when FuncDecl.get_decl_kind (Expr.get_func_decl wrapper) = Z3enums.OP_IMPLIES ->
++        (match Expr.get_args wrapper with [t;_] -> t | _ -> fail "malformed tracking implication")
++    | _ -> fail "missing tracking implication"
++
++  let write path f =
++    let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++    Fun.protect ~finally:(fun () -> close_out out) (fun () -> f out)
++
++  let render solver queue tracker =
+     let mode = match Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_DAG_PROOF" with
+       | Some ("0" | "1" as mode) -> mode
+       | _ -> fail "set the explicit proof mode to 0 or 1" in
+     let live = Solver.get_assertions solver in
+-    require (List.length queue = 1316 && List.length live = 1316 && List.for_all2 Expr.equal queue live)
+-      "queue changed before later check";
++    require (List.length queue = 1316 && same queue live tracker (tracker_operand live))
++      "ordered queue or tracker changed";
+     require (Boolean.is_bool tracker && Expr.is_const tracker &&
+       FuncDecl.get_decl_kind (Expr.get_func_decl tracker) = Z3enums.OP_UNINTERPRETED) "tracker not constant";
+     let datatype = Hashtbl.create 16 and manifests = Hashtbl.create 16 in
+@@ -398,12 +411,66 @@ module TypedOrCapture = struct
+         Hashtbl.add refs id (n,x); n in
+     let assertions = List.map (fun x -> require (Boolean.is_bool x) "non-bool assertion"; visit x) queue in
+     let track = visit tracker in
+-    let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
+-    Fun.protect ~finally:(fun () -> close_out out) (fun () ->
+-      fprintf out "(typed-or-dag-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n(proof-mode %s)\n" mode;
+-      fprintf out "(datatypes\n%s)\n" (String.concat "\n" (List.sort compare (List.of_seq (Hashtbl.to_seq_values manifests))));
+-      fprintf out "(nodes\n%s)\n" (String.concat "\n" (List.rev !rows));
+-      fprintf out "(assertions %s)\n(tracker %d))\n" (String.concat " " (List.map numeral assertions)) track)
++    sprintf "(typed-or-dag-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n(proof-mode %s)\n(datatypes\n%s)\n(nodes\n%s)\n(assertions %s)\n(tracker %d))\n"
++      mode (String.concat "\n" (List.sort compare (List.of_seq (Hashtbl.to_seq_values manifests))))
++      (String.concat "\n" (List.rev !rows)) (String.concat " " (List.map numeral assertions)) track
++
++  let capture path solver queue tracker =
++    let dag = render solver queue tracker in
++    write path (fun out -> output_string out dag)
++
++  type pending = { path : string; queue : Expr.expr list; tracker : Expr.expr }
++
++  let retain path solver queue tracker =
++    let live = Solver.get_assertions solver in
++    require (List.length queue = 1316 && same queue live tracker (tracker_operand live)) "pre-check identity";
++    {path; queue; tracker}
++
++  let complete p solver proof =
++    let live = Solver.get_assertions solver in
++    require (same p.queue live p.tracker (tracker_operand live)) "post-check identity";
++    (* Internal fault controls. Neither touches the original solver. *)
++    let wrong = Expr.mk_fresh_const g_ctx "dag_wrong_tracker_control" boolean_sort in
++    require (not (same p.queue live p.tracker wrong)) "wrong tracker control accepted";
++    let swapped = match live with
++      | a :: bs -> (match List.find_opt (fun b -> not (Expr.equal a b)) bs with
++          | Some b -> List.map (fun x -> if Expr.equal x a then b else if Expr.equal x b then a else x) live
++          | None -> fail "missing distinct queue roots for control")
++      | [] -> fail "missing queue roots for control" in
++    require (not (same p.queue swapped p.tracker p.tracker)) "changed queue control accepted";
++    require (match List.rev (Expr.get_args proof) with q::_ -> Boolean.is_false q | _ -> false)
++      "the returned proof does not conclude false";
++    let wrapper = List.hd (List.rev live) in
++    let seen = Hashtbl.create 2048 in
++    let tracker_found = ref false and wrapper_found = ref false in
++    let rec walk e =
++      let ast = Expr.ast_of_expr e in
++      let id = AST.get_id ast in
++      if not (Hashtbl.mem seen id) then begin
++        Hashtbl.add seen id ();
++        match AST.get_ast_kind ast with
++        | Z3enums.APP_AST ->
++            let children = Expr.get_args e in
++            (match FuncDecl.get_decl_kind (Expr.get_func_decl e), children with
++             | Z3enums.OP_PR_ASSERTED, [x] ->
++                 if Expr.equal x p.tracker then tracker_found := true
++                 else begin
++                   require (List.exists (Expr.equal x) live) "unmatched asserted proof leaf";
++                   if Expr.equal x wrapper then wrapper_found := true
++                 end
++             | Z3enums.OP_PR_ASSERTED, _ -> fail "malformed asserted proof leaf"
++             | _ -> ());
++            List.iter walk children
++        | Z3enums.QUANTIFIER_AST -> walk (Quantifier.get_body (Quantifier.quantifier_of_expr e))
++        | _ -> ()
++      end in
++    walk proof;
++    require (!tracker_found && !wrapper_found) "proof does not cite both live tracking roots";
++    let dag = render solver p.queue p.tracker in
++    let proof = Expr.to_string proof ^ "\n" in
++    write (p.path ^ ".bundle") (fun out ->
++      fprintf out "typed-or-proof-bundle-v1 %d %d\n" (String.length dag) (String.length proof);
++      output_string out dag; output_string out proof)
+ end
+
+ let bmc_file (file              : unit typed_file)
+@@ -544,6 +611,11 @@ let bmc_file (file              : unit typed_file)
+       | Some _ -> typed_wire
+       | None -> Sys.getenv_opt "SILMARIL_BMC_RESTORED_MODEL_V1" in
+     let dag_wire = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_DAG" in
++    let bundle = match Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_CO_CAPTURE" with
++      | None -> false
++      | Some "1" when is_some dag_wire && Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_DAG_PROOF" = Some "1" -> true
++      | Some _ -> failwith "typed proof co-capture requires typed DAG mode 1" in
++    let pending = ref None in
+     let checked_wire = match dag_wire, restored_wire with
+       | Some path, None when Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" = None &&
+                              Sys.getenv_opt "SILMARIL_BMC_BODY_VC1_V1" = None &&
+@@ -632,7 +704,8 @@ let bmc_file (file              : unit typed_file)
+           Stdlib.Option.iter (fun path ->
+             assert_or_fail (constraints = [] && bool_constants = [] && wrapper = "tracking-implication")
+               "typed DAG requires a single effective tracker";
+-            TypedOrCapture.capture path g_solver after tracker) dag_wire;
++            if bundle then pending := Some (TypedOrCapture.retain path g_solver after tracker)
++            else TypedOrCapture.capture path g_solver after tracker) dag_wire;
+           let id x = AST.get_id (Expr.ast_of_expr x) in
+           let with_out write =
+             let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
+@@ -954,6 +1027,11 @@ let bmc_file (file              : unit typed_file)
+         `Satisfiable (output, dots)
+         end
+       | UNSATISFIABLE ->
++          Stdlib.Option.iter (fun p ->
++            (* First solver API call after this very check. No retry or solver translation. *)
++            let proof = match Solver.get_proof g_solver with
++              | Some proof -> proof | None -> failwith "no proof from the original later check" in
++            TypedOrCapture.complete p g_solver proof) !pending;
+           print_endline "No errors found. :)";
+           assert (is_some ret_value);
+           (* TODO: there could be multiple return values ... *)
