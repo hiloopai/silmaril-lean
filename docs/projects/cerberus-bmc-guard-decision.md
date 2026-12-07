@@ -26,6 +26,35 @@ The other clauses are retained and required by `Holds` but are not needed to der
 
 `Decision.Bounds` explicitly relates the captured `ivmin`/`ivmax` constants to the range in the checked shape; the range must also include `0` and `1`. These are not inferred from the desired decision or from a model. In the pinned source, the `Civmin`/`Civmax` cases in `backend/bmc/bmc_incremental.ml:1300–1324` select the signed type's map entries. `backend/bmc/bmc_common.ml:405–526` constructs `ImplFunctions.ivmin_map` and `ivmax_map`, asserts their values from the target integer implementation, and includes those assertions in `ImplFunctions.all_asserts`. `backend/bmc/bmc.ml:279` adds that list separately from `BindLet`. The captured BindLet queue does **not** contain those global assertions. The decision theorem exposes the corresponding bound facts as assumptions. The separate [installed target setup capture](cerberus-bmc-target-bounds.md) now discharges those assumptions for the pinned signed-int target under satisfaction of its two exact setup equations.
 
+## Three installed roots in the shared return valuation
+
+`Admission.DecisionBinds.joint_of_selected` uses the rooted
+`GuardBinding.Linked` certificate and the actual queued guard receipt for
+function 484, iteration 0. It matches the typed Admission terms via the
+existing `guardForm` recognizer and checks the absolute solver ordinal,
+BindLet-local slot and Enumerator's pre-block queue occurrence:
+
+| Solver ordinal | BindLet slot | Queued term |
+| --- | --- | --- |
+| 132 | 39 | Guarded sequence-choice support |
+| 134 | 41 | Specified-value destructor |
+| 135 | 42 | Decision equality with the specified/sequence `ite` |
+
+These three roots, the 18 store producers and the twelve return-prefix
+roots hold together in the **unchanged** `ReturnJoin.Prefix.extend`
+valuation; the original return evaluates to `specified_Int 23`. The new
+checker supplies satisfaction of the three installed terms, unlike the
+conditional decision-value theorem above. No new assignments, readout
+premises, or capture mode are introduced.
+
+Changing the tested integer to `1` falsifies root 135 while leaving the
+return at `23`. A second control also updates the corresponding loaded
+tested value to `specified_Int 1`: roots 132 and 134 stay true, and 135
+alone fails in this three-root slice. Neither control is a claim about a
+second solution of the full query. Slot 133 and the other comparison
+conversions are not covered here; the PNVI allocation/base roots 170–172
+remain separate.
+
 ## Both decisions and remaining scope
 
 `tests/cerberus/BmcGuardDecision.lean` checks the full queued slice against independently constructed valuations with primitive read `17` (true) and `18` (false), plus the signed-32 endpoints. Flipping only the decision in either valuation is rejected. These are satisfiability checks of the *captured slice*, not claims that both reads are possible in the full memory model for the same initializer.

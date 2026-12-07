@@ -1,7 +1,7 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.StoreBinds.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.DecisionBinds.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ReturnJoin.Prefix.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.BlockFootprint.Defs
@@ -10,7 +10,7 @@ open Silmaril.Cerberus.Bmc.GlobalScalarInit
 open TypedBranch TypedBranch.Skeleton
 open GuardBinding.Semantics.Decision (wireName)
 open ExactRf.Semantics (Read checkTerm readEvent valueClause evalTerm guardClause readValueName)
-open GuardBinding.Semantics.Decision (lv Bounds)
+open GuardBinding.Semantics.Decision (lv Bounds testedValue tested)
 
 private meta def fixture (suffix : String) := IO.FS.readFile
   s!"tests/cerberus/fixtures/global-reader-branch-{suffix}-v1.sexp"
@@ -156,7 +156,35 @@ private meta def fixture (suffix : String) := IO.FS.readFile
       let w := ReturnJoin.Prefix.extend base 23 a
       if hs : Admission.StoreBinds.check w s e it write = true then
         let some source := WritePayload.link linked.pointer write | throw (IO.userError "store source attachment")
-        have _joint := Admission.StoreBinds.joint_of_selected source base s receipt e it g a chosen checked hs
+        if hd : Admission.DecisionBinds.check w s e it guard = true then
+          have _joint := Admission.DecisionBinds.joint_of_selected joint.link source
+            base s receipt e it g a chosen checked hs hd
+          let some support := Admission.atSlot s 132 | throw (IO.userError "installed sequence support")
+          let swappedDecision := {s with slots := s.slots.map fun q =>
+            if q.index == 135 then {q with term := support.term} else q}
+          unless Admission.StoreBinds.eval w s support.term == some (.bool true) &&
+              !Admission.DecisionBinds.check w swappedDecision e it guard do
+            throw (IO.userError "decision attachment accepted a different true root")
+          let g0 := base.rf.guard
+          let changedInt (k : String) := if k == wireName testedValue then 1 else g0.int k
+          let changedLoaded (k : String) := if k == wireName tested then .specified 1 else g0.loaded k
+          let withGuard (gv : GuardBinding.Semantics.Valuation) :=
+            {base with rf := {base.rf with write := {base.rf.write with pnvi := {base.rf.pnvi with guard := gv}}}}
+          let changed := withGuard {g0 with int := changedInt}
+          let coherent := withGuard {g0 with int := changedInt, loaded := changedLoaded}
+          let coherentW := ReturnJoin.Prefix.extend coherent 23 a
+          let intOnlyW := ReturnJoin.Prefix.extend changed 23 a
+          let atRoot (v : ReturnJoin.Valuation) (i : Nat) :=
+            (Admission.atSlot s i).bind fun q => Admission.StoreBinds.eval v s q.term
+          unless atRoot intOnlyW 135 == some (.bool false) &&
+              ReturnJoin.eval intOnlyW receipt receipt.original == some (.loadedInt (.specified 23)) &&
+              atRoot coherentW 132 == some (.bool true) && atRoot coherentW 134 == some (.bool true) &&
+              atRoot coherentW 135 == some (.bool false) &&
+              ReturnJoin.Prefix.check coherent receipt e it g 23 a &&
+              ReturnJoin.eval coherentW receipt receipt.original == some (.loadedInt (.specified 23)) &&
+              !Admission.DecisionBinds.check coherentW s e it guard do
+            throw (IO.userError "changed tested integer did not falsify the installed decision")
+        else throw (IO.userError "decision producer roots in the return-prefix valuation")
         let some yes := Admission.atSlot s 130 | throw (IO.userError "installed yes producer")
         let some no := Admission.atSlot s 115 | throw (IO.userError "installed no producer")
         let pnvi := base.rf.pnvi
