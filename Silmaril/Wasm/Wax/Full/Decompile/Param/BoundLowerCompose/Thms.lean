@@ -25,7 +25,12 @@ target `pwLowered`.
   (no body totality).
 * The conclusions concern `lowerModule` on the AST itself. There is no `SameUpToLoc` relocation
   and no `lowerModuleAll` provenance.
-* The shapes of `hel` and `hcode` are provisional pending comparison with the typed-body lane. -/
+* `hel` and `hcode` are production `FuncOwner.funcStep`'s own elaboration and body-lowering
+  runs on `boundField t ws`, with no conversion. The context, configuration, lanes, `TypeInfo`
+  (with `sideRemap` cleared), location and initial `Fragment.lowerEntry` state agree
+  definitionally. The signature is production `funcSigOf`'s result (`funcSigOf_bound`). Neither
+  premise is discharged here. The final code `cs` and state `st`, including the allocated locals,
+  stay arbitrary. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 

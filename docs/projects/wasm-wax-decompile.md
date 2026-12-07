@@ -1570,7 +1570,11 @@ explicit target `pwLowered`, given `hel` and `hcode` and the postconditions that
 **Boundary.**
 * `hel` and `hcode` are premises: no body totality.
 * The conclusions are about `lowerModule` on the AST itself: no relocation and no provenance.
-* The premise shapes are provisional pending the typed-body lane comparison.
+* `hel` and `hcode` are exactly production `funcStep`'s elaboration and body-lowering runs. The
+  context, lanes, `TypeInfo`, location and initial state agree definitionally, and the signature
+  is `funcSigOf`'s result. The typed-body lane's handoff (#8887) confirms this full-state shape,
+  with arbitrary final code and allocation. It does not supply the elaboration result, the store
+  or a body-lowering witness for any profile. Both premises stay open.
 
 ### Constant-tree modules with direct calls
 
