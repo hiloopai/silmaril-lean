@@ -40,3 +40,13 @@ private def wrongCtor := ((nodes.set! 1 ⟨ctype, .atom "ctype-value", [], 1, .a
 private def pWrongCtor := { p with nodes := wrongCtor }
 #guard (Scoped.run pWrongCtor a wrongCtor [] (rows.take 2)).isSome
 #guard !(Scoped.run pWrongCtor a wrongCtor [] rows).isSome
+
+-- A Boolean entailment may reuse the opaque term from ref 5, but its local
+-- context propagates even when the conclusion has exactly the same syntax.
+private def viaBoolean := Scoped.run p a nodes [] (rows ++ [⟨14,5,.propositional [11]⟩])
+#guard (viaBoolean.bind fun t => t.lookup 14).map Entry.context == some [(11,5)]
+#guard !(viaBoolean.bind fun t => selectGoal p nodes t 14).isSome
+#guard !(Scoped.run p a nodes [] (rows ++ [⟨14,5,.propositional []⟩])).isSome
+#guard !(Scoped.run p a nodes [] (rows ++ [⟨14,4,.propositional [11]⟩])).isSome
+-- Non-Bool terms cannot be quoted as independent Boolean atoms.
+#guard !(Scoped.run p a nodes [] (rows ++ [⟨14,0,.propositional [10]⟩])).isSome

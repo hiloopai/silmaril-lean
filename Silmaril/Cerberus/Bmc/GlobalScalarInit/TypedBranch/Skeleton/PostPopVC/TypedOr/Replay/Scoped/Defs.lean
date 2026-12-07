@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay.Boolean.Defs
 
 /-! # Local contexts in the typed dependency table
 
@@ -54,6 +54,7 @@ inductive Rule where
   | iffTrue (premise : Nat)
   | rewriteEqTrue
   | mp (fact relation : Nat)
+  | propositional (parents : List Nat)
 
 structure Row where
   ordinal : Nat
@@ -68,6 +69,7 @@ def rule : SE → Option Rule
   | .list [.atom "iff-true", p] => .iffTrue <$> TypedOr.nat p
   | .list [.atom "rewrite-eq-true"] => some .rewriteEqTrue
   | .list [.atom "mp", p, q] => return .mp (← TypedOr.nat p) (← TypedOr.nat q)
+  | .list (.atom "propositional" :: ps) => .propositional <$> ps.mapM TypedOr.nat
   | t => .core <$> Replay.rule t
 
 def row : SE → Option Row
@@ -80,6 +82,18 @@ def trueTerm : SE := .list [boolSort, .list [.atom "op", .atom "true", .list [],
 def falseTerm : SE := .list [boolSort, .list [.atom "op", .atom "false", .list [], boolSort], .list []]
 def ctorTerm (x : SE) : SE := .list [loadedSort, specifiedCtor, .list [x]]
 
+def extendConnective (ns : Array Node) (op : String) (k : SE) (refs : List SE) :
+    Option (Array Node) := do
+  guard ((← TypedOr.nat k) == ns.size && 2 ≤ refs.length)
+  guard (op != "implies" || refs.length == 2)
+  let ids ← refs.mapM TypedOr.nat
+  let args ← ids.mapM fun i => ns[i]?
+  guard (args.all fun a => a.ty == boolSort)
+  let key := SE.list [.atom "op", .atom op, .list [boolSort,boolSort], boolSort]
+  let weight : Nat := args.foldl (fun n t => n + t.weight) 1
+  guard (weight ≤ 65536)
+  return ns.push ⟨boolSort,key,ids,weight,.list [boolSort,key,.list (args.map Node.expanded)]⟩
+
 /-- Extension operands are earlier typed references, including earlier Boolean
 extensions. No declarations, recognizers, constructors or atoms are minted. -/
 def extend (ns : Array Node) : SE → Option (Array Node)
@@ -90,6 +104,9 @@ def extend (ns : Array Node) : SE → Option (Array Node)
       let n ← ns[i]?
       guard (decide (n.ty = boolSort))
       return ns.push ⟨boolSort, notKey, [i], n.weight + 1, notTerm n.expanded⟩
+  | .list (.atom "and" :: k :: refs) => extendConnective ns "and" k refs
+  | .list (.atom "or" :: k :: refs) => extendConnective ns "or" k refs
+  | .list (.atom "implies" :: k :: refs) => extendConnective ns "implies" k refs
   | _ => none
 
 def decode (base : Array Node) (bytes : ByteArray) : Option (Array Node × List Row × Nat) := do
@@ -114,6 +131,13 @@ def coreContext (prev : Table) : Replay.Rule → Option Context
   | .asserted => some []
   | .andElim p _ | .symm p => return (← prev.lookup p).context
   | .transTwo p q => return (← prev.lookup p).context ++ (← prev.lookup q).context
+
+structure QuotedParent (ns : Array Node) (prev : Table) where
+  parent : Parent prev
+  quoted : Boolean.Reified ns parent.entry.ref
+
+def QuotedParent.locals {ns : Array Node} {prev : Table} (p : QuotedParent ns prev) : Context :=
+  p.parent.entry.context
 
 /-- A witness for the exact rule, with context computed from its checked
 parents. The only context removal is `discharge`: one exact negated premise. -/
@@ -141,6 +165,9 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
   | mp (f e : Parent prev) (x y : SE) (fact : meaning ns f.entry.ref = some x)
       (relation : meaning ns e.entry.ref = some (eqTerm boolSort x y)) (result : meaning ns out = some y) :
       Checked p ns prev out (f.entry.context ++ e.entry.context)
+  | propositional (premises : List (QuotedParent ns prev)) (conclusion : Boolean.Reified ns out)
+      (checked : Boolean.check (premises.map fun r => r.quoted.quoted.form) conclusion.quoted.form = true) :
+      Checked p ns prev out (premises.flatMap QuotedParent.locals)
 
 def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev : Table)
     (r : Row) : Option ((ctx : Context) × Checked p ns prev r.conclusion ctx) := do
@@ -219,6 +246,14 @@ def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev
       if h : meaning ns f.entry.ref = some eq.left ∧
           meaning ns e.entry.ref = some (eqTerm boolSort eq.left eq.right) ∧ meaning ns out = some eq.right then
         return ⟨_, .mp f e eq.left eq.right h.1 h.2.1 h.2.2⟩
+      else none
+  | .propositional premises =>
+      let ps : List (QuotedParent ns prev) ← premises.mapM fun i => do
+        let e ← parent prev i
+        return ⟨e, ← Boolean.reify ns e.entry.ref⟩
+      let q ← Boolean.reify ns out
+      if h : Boolean.check (ps.map fun r => r.quoted.quoted.form) q.quoted.form = true then
+        return ⟨_, .propositional ps q h⟩
       else none
 
 def run (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev : Table) :

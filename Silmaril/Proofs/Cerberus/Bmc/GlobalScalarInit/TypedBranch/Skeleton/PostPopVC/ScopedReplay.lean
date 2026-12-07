@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay.Scoped.Defs
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.Replay
+import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.BooleanReplay
 
 public section
 
@@ -114,6 +115,15 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
   | mp f e x y hf he hr =>
       exact ⟨_,hr,((bool_eq m _ _).mp (at_parent prior e (right_ctx local_) he)).mp
         (at_parent prior f (left_ctx local_) hf)⟩
+  | propositional ps result accepted =>
+      apply (BooleanReplay.reify_sound result m).mp
+      apply BooleanReplay.check_sound accepted
+      intro f member
+      obtain ⟨e, mem, rfl⟩ := List.mem_map.mp member
+      apply (BooleanReplay.reify_sound e.quoted m).mpr
+      apply prior e.parent.ordinal e.parent.entry (lookup_mem e.parent.found)
+      intro assumption h
+      exact local_ assumption (List.mem_flatMap.mpr ⟨e,mem,h⟩)
 
 private theorem run_sound {p : LinkedPacket} {a : Asserted.Projection} {ns : Array Node} {m : Model}
     {prev result : Table} {rows : List Scoped.Row} (h : Scoped.run p a ns prev rows = some result)
