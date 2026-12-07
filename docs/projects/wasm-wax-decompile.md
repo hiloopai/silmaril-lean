@@ -1985,6 +1985,15 @@ The proof composes:
 
 The output is identified with `btLowered` under the identity type-name remap.
 
+### The production pipeline on `BTree` modules (`BTreePipeline`)
+
+`pipeline_bt (t e) (hr : e.NoRot = true) (hd : e.depth + 2 ≤ Lower.dispatchFuel)` proves that
+production `RoundTrip.pipeline (bMod t e)` returns `bMod t e`. It composes `pipeline_bt_of`
+(source prefix, lowering and the exact Core resolver `resolveToCore_btLowered`) with
+`lowerBT_of`. `pipeline_bt_representatives` instantiates it on three representatives: a block as
+a right operand (`bRight`), a bare-block body (`bBody`), and a nested bare block heading a chain
+(`bRep`). The round trip is structural; there is no semantic or byte claim.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
