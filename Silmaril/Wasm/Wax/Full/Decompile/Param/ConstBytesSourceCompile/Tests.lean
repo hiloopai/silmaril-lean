@@ -19,4 +19,13 @@ example (b : BitVec 32)
       RoundTrip.compileCore p = .ok (constI32 b) :=
   constI32_bytes_source_compile_of_lowering b hL
 
+example (b : BitVec 32) :
+    ∃ bs p, Binaryen.Exe.encodeModule? (constI32 b) = .ok bs ∧
+      Convert.decompileBytes ⟨bs.toArray⟩ = .ok (constAst b) ∧
+      Render.render (constAst b) = .ok (constText b) ∧
+      parseString (constText b) = .ok p ∧
+      SameUpToLoc p (constAst b) ∧
+      RoundTrip.compileCore p = .ok (constI32 b) :=
+  constI32_bytes_source_compile b
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.ConstBytesSourceCompileTests
