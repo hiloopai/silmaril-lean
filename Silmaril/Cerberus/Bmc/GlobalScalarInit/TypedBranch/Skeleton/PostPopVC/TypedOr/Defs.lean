@@ -196,7 +196,15 @@ def wireBytes (bytes : ByteArray) : Bool := Id.run do
       return false
   return depth == 0
 
-def decodeForm (enabled : Bool) (form : SE) : Option Packet := do
+/-- The validated packet and its original packet-local root and node references.
+These references are meaningful only within this one decoded typed DAG. -/
+structure LinkedPacket where
+  packet : Packet
+  nodes : Array Node
+  roots : List Nat
+  tracker : Nat
+
+def decodeLinkedForm (enabled : Bool) (form : SE) : Option LinkedPacket := do
   let .list [.atom "typed-or-dag-v1", .list [.atom "pin", .atom "b3e11ea334e95359907d4abf9194f0e7fedc6c6a"],
     .list [.atom "proof-mode", .atom mode], .list (.atom "datatypes" :: dts),
     .list (.atom "nodes" :: ts), .list (.atom "assertions" :: roots), .list [.atom "tracker", tr]] := form
@@ -215,12 +223,18 @@ def decodeForm (enabled : Bool) (form : SE) : Option Packet := do
   guard (decide (t.ty = boolSort ∧ last.key = impliesKey) && last.kids.head? == some tracker)
   guard (reachable ns (tracker :: roots))
   let assertions ← input.zipIdx |>.mapM fun (n,i) => row i n
-  return ⟨dts, assertions, t.expanded⟩
+  return ⟨⟨dts, assertions, t.expanded⟩, ns, roots, tracker⟩
 
-def decode (enabled : Bool) (bytes : ByteArray) : Option Packet := do
+def decodeForm (enabled : Bool) (form : SE) : Option Packet :=
+  (decodeLinkedForm enabled form).map LinkedPacket.packet
+
+def decodeLinked (enabled : Bool) (bytes : ByteArray) : Option LinkedPacket := do
   guard (bytes.size ≤ 2_000_000 && wireBytes bytes)
   let some [form] := readForms bytes.data.toList | none
-  decodeForm enabled form
+  decodeLinkedForm enabled form
+
+def decode (enabled : Bool) (bytes : ByteArray) : Option Packet :=
+  (decodeLinked enabled bytes).map LinkedPacket.packet
 
 def validate (disabled enabled : ByteArray) : Bool :=
   match decode false disabled, decode true enabled with

@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
-"""Extract the exact packet and native proof bytes; this is not authentication."""
+"""Extract the exact packet, native proof and optional asserted projection bytes."""
 
 from pathlib import Path
 import re
 import sys
 
-if len(sys.argv) != 4:
-    sys.exit('usage: split-typed-or-proof-bundle.py BUNDLE DAG_OUT PROOF_OUT')
-bundle, dag, proof = map(Path, sys.argv[1:])
+if len(sys.argv) not in (4, 5):
+    sys.exit('usage: split-typed-or-proof-bundle.py BUNDLE DAG_OUT PROOF_OUT [ASSERTED_OUT]')
+bundle, *paths = map(Path, sys.argv[1:])
 with bundle.open('rb') as f:
-    size = re.fullmatch(rb'typed-or-proof-bundle-v1 ([1-9][0-9]{0,6}) ([1-9][0-9]{0,7})\n', f.readline(80))
+    size = re.fullmatch(rb'typed-or-proof-bundle-v([12]) ([1-9][0-9]{0,6}) ([1-9][0-9]{0,7})(?: ([1-9][0-9]{0,4}))?\n',
+                        f.readline(80))
     if size is None:
         sys.exit('invalid bundle header')
-    nd, np = map(int, size.groups())
-    if nd > 2_000_000 or np > 16_000_000:
+    version, *fields = size.groups()
+    lengths = [int(n) for n in fields if n is not None]
+    limits = [2_000_000, 16_000_000] if version == b'1' else [2_000_000, 16_000_000, 16_384]
+    if len(lengths) != len(limits) or len(paths) != len(limits):
+        sys.exit('wrong number of bundle components')
+    if any(n > limit for n, limit in zip(lengths, limits)):
         sys.exit('oversized bundle')
-    d, p = f.read(nd), f.read(np)
-    if len(d) != nd or len(p) != np or f.read(1):
+    parts = [f.read(n) for n in lengths]
+    if [len(part) for part in parts] != lengths or f.read(1):
         sys.exit('invalid bundle framing')
-with dag.open('xb') as f:
-    f.write(d)
-with proof.open('xb') as f:
-    f.write(p)
+for path, part in zip(paths, parts):
+    with path.open('xb') as f:
+        f.write(part)
