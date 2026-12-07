@@ -95,6 +95,29 @@ def coClockDiffOperands : SE → Option (SE × SE)
       return (← coClockOperand x, ← coClockNegOperand y)
   | _ => none
 
+def pnviIndexKey : SE := .list [.atom "access",pnviAddrKey,.atom "0",.atom "0"]
+def pnviIndexTerm (a : SE) : SE := .list [intSort,pnviIndexKey,.list [a]]
+def pnviIndexLE (a b : SE) : SE := clockCmp "le" (pnviIndexTerm a) (pnviIndexTerm b)
+def pnviIndexBound (op : String) (a b : SE) : SE := clockCmp op
+  (intBinTerm "add" (pnviIndexTerm a) (intBinTerm "mul" (intLitTerm "-1") (pnviIndexTerm b)))
+  (intLitTerm "0")
+
+def pnviIndexOperand : SE → Option SE
+  | .list [ty,k,.list [a]] => if ty == intSort && k == pnviIndexKey then some a else none
+  | _ => none
+
+def pnviIndexNegOperand : SE → Option SE
+  | .list [ty,k,.list [z,x]] => do
+      guard (ty == intSort && k == intBinKey "mul" && z == intLitTerm "-1")
+      pnviIndexOperand x
+  | _ => none
+
+def pnviIndexDiffOperands : SE → Option (SE × SE)
+  | .list [ty,k,.list [x,y]] => do
+      guard (ty == intSort && k == intBinKey "add")
+      return (← pnviIndexOperand x, ← pnviIndexNegOperand y)
+  | _ => none
+
 structure Model where
   carrier : SE → Type
   denote : (s : SE) → SE → carrier s
@@ -131,12 +154,14 @@ def intDenote (m : Model) : SE → Int
       if ty = intSort ∧ key = getIntKey then (loadedDenote m x).field m.getUnspecifiedInt
       else if ty = intSort ∧ key = clockKey then m.sbRfClock (eventDenote m x)
       else if ty = intSort ∧ key = coClockKey then m.coClock (eventDenote m x)
+      else if ty = intSort ∧ key = pnviIndexKey then pnviAddrDenote m x
       else m.integer t
-  | t@(.list [.atom "int", .list [.atom "op", _, _, _], .list [_,_]]) => match coClockDiffOperands t with
+  | t@(.list [.atom "int", .list [.atom "op", _, _, _], .list [x,y]]) => match coClockDiffOperands t with
     | some (a,b) => m.coClock (eventDenote m a) - m.coClock (eventDenote m b)
     | none => match coClockNegOperand t with
       | some e => -(m.coClock (eventDenote m e))
-      | none => m.integer t
+      | none => if (pnviIndexDiffOperands t).isSome then intDenote m x + intDenote m y
+        else if (pnviIndexNegOperand t).isSome then -intDenote m y else m.integer t
   | t => m.integer t
 
 def loadedDenote (m : Model) : SE → Loaded
@@ -144,12 +169,12 @@ def loadedDenote (m : Model) : SE → Loaded
       if ty = loadedSort ∧ k = specifiedCtor then .specified (intDenote m x) else m.loaded t
   | t => m.loaded t
 
-end
-
 def pnviAddrDenote (m : Model) : SE → Int
   | t@(.list [s,k,.list [x]]) =>
     if s = pnviAddrSort ∧ k = pnviAddrCtor then intDenote m x else m.pnviAddress t
   | t => m.pnviAddress t
+
+end
 
 def pnviDenote (m : Model) : SE → Body1.Pointer Int
   | t@(.list [s,k,.list [p,a]]) =>
@@ -204,11 +229,15 @@ def eval (m : Model) : SE → Prop
       | some a, some b => m.sbRfClock (eventDenote m a) ≤ m.sbRfClock (eventDenote m b)
       | _, _ => if y == intLitTerm "0" && (coClockDiffOperands x).isSome then
           intDenote m x ≤ 0
+        else if (pnviIndexOperand x).isSome && (pnviIndexOperand y).isSome then intDenote m x ≤ intDenote m y
+        else if y == intLitTerm "0" && (pnviIndexDiffOperands x).isSome then intDenote m x ≤ 0
         else if y == intLitTerm "0" then
           match coClockOperand x with
           | some a => m.coClock (eventDenote m a) ≤ 0
           | none => m.atom t
         else m.atom t
+  | t@(.list [.atom "bool", .list [.atom "op", .atom "ge", .list [.atom "int",.atom "int"], .atom "bool"], .list [x,y]]) =>
+      if y == intLitTerm "0" && (pnviIndexDiffOperands x).isSome then 0 ≤ intDenote m x else m.atom t
   | t@(.list [.atom "bool", .list [.atom "op", .atom "gt", .list [.atom "int",.atom "int"], .atom "bool"], .list [x,y]]) =>
       if y == intLitTerm "0" then
         match coClockOperand x with

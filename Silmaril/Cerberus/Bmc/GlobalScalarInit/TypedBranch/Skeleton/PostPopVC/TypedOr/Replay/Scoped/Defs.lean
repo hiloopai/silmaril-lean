@@ -164,6 +164,28 @@ def extendCoClock (base ns : Array Node) (mode : String) (k a b : SE) : Option (
   let (ty,key) := result
   return ns.push ⟨ty,key,[x,y],l.weight+r.weight+1,.list [ty,key,.list [l.expanded,r.expanded]]⟩
 
+def extendPnviIndex (base ns : Array Node) (mode : String) (k a b : SE) : Option (Array Node) := do
+  guard ((← TypedOr.nat k) == ns.size)
+  let x ← TypedOr.nat a
+  let y ← TypedOr.nat b
+  let l ← ns[x]?
+  let r ← ns[y]?
+  guard (l.ty == intSort && r.ty == intSort && l.weight + r.weight < 65536)
+  let installed (i : Nat) (n : Node) := i < base.size && (pnviIndexOperand n.expanded).isSome
+  let result ← match mode with
+    | "mul" => do
+      guard (x < base.size && l.expanded == intLitTerm "-1" && installed y r)
+      pure (intSort, intBinKey mode)
+    | "add" => do
+      guard (installed x l && (pnviIndexNegOperand r.expanded).isSome)
+      pure (intSort, intBinKey mode)
+    | "le" | "ge" => do
+      guard (y < base.size && r.expanded == intLitTerm "0" && (pnviIndexDiffOperands l.expanded).isSome)
+      pure (boolSort, clockCmpKey mode)
+    | _ => none
+  let (ty,key) := result
+  return ns.push ⟨ty,key,[x,y],l.weight+r.weight+1,.list [ty,key,.list [l.expanded,r.expanded]]⟩
+
 /-- Extension operands are earlier typed references, including earlier Boolean
 extensions. The accessor extension borrows a head from an installed
 application; the only constructor extension is the exact nullary PNVI null
@@ -191,6 +213,10 @@ def extend (pnvi : Bool) (base ns : Array Node) : SE → Option (Array Node)
   | .list [.atom "co-clock-add", k, a, b] => extendCoClock base ns "add" k a b
   | .list [.atom "co-clock-le", k, a, b] => extendCoClock base ns "le" k a b
   | .list [.atom "co-clock-le-zero", k, a, b] => extendCoClock base ns "le-zero" k a b
+  | .list [.atom "pnvi-index-mul", k, a, b] => extendPnviIndex base ns "mul" k a b
+  | .list [.atom "pnvi-index-add", k, a, b] => extendPnviIndex base ns "add" k a b
+  | .list [.atom "pnvi-index-le", k, a, b] => extendPnviIndex base ns "le" k a b
+  | .list [.atom "pnvi-index-ge", k, a, b] => extendPnviIndex base ns "ge" k a b
   | .list [.atom "event-test", k, i, r] => do
       guard ((← TypedOr.nat k) == ns.size)
       let ordinal ← TypedOr.nat i
