@@ -1630,14 +1630,15 @@ The remaining premises are elaboration-side.
   and `hd`. The second adds resolution and Core projection: `RoundTrip.compileCore` returns
   `treeMod t (e.code t)`.
 
-**Unconditional.** `lowerModule_treeAst` and `compileCore_treeAst` remove `hel`, `hty` and `hd`
-for every rotation-free tree of depth at most `99999`. They use the elaboration lane's
+**Within the rotation-free, depth-bounded profile at the canonical AST's locations.**
+`lowerModule_treeAst` and `compileCore_treeAst` remove `hel`, `hty` and `hd` for every
+rotation-free tree of depth at most `99999`, for `treeAst t e` itself. They are not
+location-uniform (that is `BoundLowerAt.lowerTree_of`) and not text or byte theorems. They use the elaboration lane's
 `elabFuncWith_shaped_typedInt` (#9003) for elaboration and typing, and `mapM_typedAt_entry_code`
 for body lowering.
 
 `TreeLowerCompose.Tests` checks on samples that production elaboration returns exactly
-`[e.typedAt e.wax 3]`. That is evidence for the shape of `hel`, not a proof of it. There is no
-`SameUpToLoc` quantifier, so `Task.lowerTree` is not discharged.
+`[e.typedAt e.wax 3]`. That is evidence for the shape of `hel`, not a proof of it.
 
 ### Relocation of the two-parameter `run` module (`BoundModuleReloc`)
 

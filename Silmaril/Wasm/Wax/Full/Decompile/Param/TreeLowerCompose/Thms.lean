@@ -33,8 +33,9 @@ At the decompiler's own tree `i = e.wax`, the source premises hold for trees wit
 production resolution and Core projection (`resolveToCore_treeLowered`): `RoundTrip.compileCore`
 of the tree's AST returns `treeMod t (e.code t)`.
 
-**Unconditional at the decompiler's tree.** `lowerModule_treeAst` and `compileCore_treeAst`
-discharge `hel`, `hty` and `hd` for every rotation-free tree of depth at most `99999`. They use the
+**Within the rotation-free, depth-bounded profile at the canonical AST's locations.**
+`lowerModule_treeAst` and `compileCore_treeAst` discharge `hel`, `hty` and `hd` for every
+rotation-free tree of depth at most `99999`, for the canonical AST `treeAst t e` itself. They use the
 elaboration lane's `elabFuncWith_shaped_typedInt` (`OpTreeElabTypedEntry`) at `funcStep`'s
 exact configuration, environment, location, parameter names and `TypeInfo` (with `sideRemap`
 cleared), with `c = 3`. Its lowering half is `mapM_typedAt_entry_code` (`OpTreeCode`), through
@@ -43,8 +44,9 @@ cleared), with `c = 3`. Its lowering half is `mapM_typedAt_entry_code` (`OpTreeC
 **Boundary.**
 * In the `_of` forms, `hel`, `hty` and `hd` are premises. The unconditional forms take them from
   the elaboration lane's theorems, which are reused and not restated.
-* The conclusions are about the AST itself. There is no `SameUpToLoc` quantifier, so
-  `Task.lowerTree` is not discharged.
+* The conclusions are about the canonical AST at its own locations. There is no `SameUpToLoc`
+  quantifier, so they are not location-uniform, and they are not text or byte theorems. The
+  location-uniform `Task.lowerTree` is `BoundLowerAt.lowerTree_of`.
 * Trees with `rotl`/`rotr` are excluded from the `e.wax` forms, which use `OpTree.NoRot`. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
@@ -96,15 +98,15 @@ theorem compileCore_treeAst_of (t : Silmaril.Wasm.IntType) (e : OpTree) (c : Nat
   Proofs.Wasm.Wax.Full.Decompile.Param.TreeLowerComposeP.compileCore_treeAst_of
     t e c store hr hel hd hty
 
-/-- **Production lowering of the decompiler's tree AST**, with no premises beyond the profile:
-rotation-free and of depth at most `99999`. -/
+/-- **Production lowering of the canonical tree AST**, within the rotation-free, depth-bounded
+profile at the canonical AST's locations. -/
 theorem lowerModule_treeAst (t : Silmaril.Wasm.IntType) (e : OpTree) (hr : e.NoRot)
     (hd : e.depth ≤ 99999) :
     Lower.lowerModule (treeAst t e) = .ok (treeLowered t e) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.TreeLowerComposeP.lowerModule_treeAst t e hr hd
 
-/-- **Lower, resolve and project** the decompiler's tree AST, with no premises beyond the profile.
--/
+/-- **Lower, resolve and project** the canonical tree AST, within the rotation-free,
+depth-bounded profile at the canonical AST's locations. -/
 theorem compileCore_treeAst (t : Silmaril.Wasm.IntType) (e : OpTree) (hr : e.NoRot)
     (hd : e.depth ≤ 99999) :
     RoundTrip.compileCore (treeAst t e) = .ok (treeMod t (e.code t)) :=
