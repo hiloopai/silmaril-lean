@@ -36,11 +36,17 @@ It never silently becomes a raw resource. The HTML adapter uses the bounded HTML
 `Document` AST and `text/html` classification. Other AST families can be added through the same
 typed parser structure.
 
+The HTML adapter lives in the `Markup` leaf region, because the bounded HTML parser is in `Parse`
+and `Formats` does not import `Parse` (see [markup.md](markup.md)). Migration:
+`Silmaril.Formats.WebTiles.htmlResourceParser` → `Silmaril.Markup.WebTiles.htmlResourceParser`,
+`Silmaril.Formats.WebTiles.htmlParserObj` → `Silmaril.Markup.Html.htmlParserObj`,
+`Silmaril.Formats.WebTiles.html_parser_functional` → `Silmaril.Markup.Html.htmlParserObj_functional`.
+
 ## Byte fixtures and checks
 
 `Adapters.Examples` renders a MASL value to bytes, parses those bytes through the raw tile adapter,
-loads a declared HTML resource through a caller lookup, checks typed HTML adaptation, and checks
-that malformed HTML fails in typed mode. The examples use a syntactically accepted fixture CID and
+and loads a declared HTML resource through a caller lookup. `Silmaril.Markup.WebTiles.Examples`
+checks typed HTML adaptation of that resource and that malformed HTML fails in typed mode. The examples use a syntactically accepted fixture CID and
 make no content-addressing claim.
 
 The targeted command in the pinned container is:

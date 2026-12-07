@@ -1,8 +1,9 @@
 module
 
-public import Silmaril.Parse.MarkupCompare.Defs
+public import Silmaril.Markup.Compare.Defs
 public import Silmaril.Formats.Parser.Thms
-import Silmaril.Proofs.Parse.MarkupCompare
+public import Silmaril.Markup.Html.Thms
+import Silmaril.Proofs.Markup.Compare
 
 /-! # Facts about the XML/HTML comparison
 
@@ -14,38 +15,32 @@ behaviour it records. -/
 
 public section
 
-namespace Silmaril.Parse.MarkupCompare
+namespace Silmaril.Markup.Compare
 
 open Silmaril.Formats.Parser
 open Silmaril.Formats.Xml.Adapter
 
-theorem htmlRel_iff (bytes : Html.Bytes) (h : Html.Document) :
-    htmlRel bytes h ↔ Html.parse? bytes = some h := Iff.rfl
-
-theorem htmlRel_functional : Functional htmlRel :=
-  Proofs.Parse.MarkupCompare.htmlRel_functional
-
 theorem agree_iff_agree? (bytes : Silmaril.Formats.Xml.Bytes) : Agree bytes ↔ agree? bytes = true :=
-  Proofs.Parse.MarkupCompare.agree_iff_agree? bytes
+  Proofs.Markup.Compare.agree_iff_agree? bytes
 
 theorem outcome_agree_iff (bytes : Silmaril.Formats.Xml.Bytes) : outcome bytes = .agree ↔ Agree bytes :=
-  Proofs.Parse.MarkupCompare.outcome_agree_iff bytes
+  Proofs.Markup.Compare.outcome_agree_iff bytes
 
 theorem diverges_of_outcome {bytes : Silmaril.Formats.Xml.Bytes}
     (h : outcome bytes = .different ∨ outcome bytes = .xmlOnly ∨ outcome bytes = .htmlOnly) :
     Diverges bytes :=
-  Proofs.Parse.MarkupCompare.diverges_of_outcome h
+  Proofs.Markup.Compare.diverges_of_outcome h
 
 /-- Agreement and divergence are exclusive (both parsers are functional). -/
 theorem agree_not_diverges {bytes : Silmaril.Formats.Xml.Bytes} (h : Agree bytes) : ¬ Diverges bytes :=
-  Proofs.Parse.MarkupCompare.agree_not_diverges h
+  Proofs.Markup.Compare.agree_not_diverges h
 
 theorem accepts_agreeRel_of_agree {bytes : Silmaril.Formats.Xml.Bytes} (h : Agree bytes) :
     accepts agreeRel bytes :=
-  Proofs.Parse.MarkupCompare.accepts_agreeRel_of_agree h
+  Proofs.Markup.Compare.accepts_agreeRel_of_agree h
 
 theorem agreeRel_functional : Functional agreeRel :=
-  Proofs.Parse.MarkupCompare.agreeRel_functional
+  Proofs.Markup.Compare.agreeRel_functional
 
 /-- `agreeRel` is included in the projected XML parser. -/
 def agreeToXml : agreeRel ⟶ xmlCommon := fixed_hom_of_le fun _ _ h => h.1
@@ -137,4 +132,4 @@ theorem cdata_xmlOnly : Diverges "<a><![CDATA[x]]></a>".toUTF8.toList :=
 /-- Both reject an unquoted attribute value. -/
 theorem unquoted_attribute_neither : outcome "<img src=x/>".toUTF8.toList = .neither := by decide +kernel
 
-end Silmaril.Parse.MarkupCompare
+end Silmaril.Markup.Compare

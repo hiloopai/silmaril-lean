@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Formats.Xml.Adapter.Defs
-public import Silmaril.Parse.Html.Defs
+public import Silmaril.Markup.Html.Defs
 
 /-! # Comparing the bounded XML and HTML parsers
 
@@ -9,7 +9,8 @@ A bridge between two existing parsers. Neither is changed and no parser is
 added:
 
 * XML: `Silmaril.Formats.Xml.Adapter.xmlRel` (XML 1.0 + Namespaces, #9490);
-* HTML: `Silmaril.Parse.Html.parse?`, the bounded HTML fragment grammar (#9456).
+* HTML: `Silmaril.Markup.Html.htmlRel`, the graph of `Silmaril.Parse.Html.parse?`,
+  the bounded HTML fragment grammar (#9456).
   It has no tree builder, no character references, no comments and no
   declarations, and it compares tag names case-sensitively.
 
@@ -32,28 +33,28 @@ are identical. Even inside the fragment, text is compared after XML has decoded
 references and HTML has kept them literally, so `&amp;` diverges. `Thms` has
 kernel-checked witnesses for both agreement and divergence.
 
-`htmlRel` is `Parser.ofPartial Html.parse?`, the graph relation of the existing
-HTML parser. It is local to this bridge. Once a shared HTML parser object is
-merged in `Silmaril.Parse.Html`, `htmlRel` should become an abbreviation of it.
+`htmlRel` is `Silmaril.Markup.Html.htmlRel`, the relation of the single bounded
+HTML parser object `htmlParserObj`.
+
+Migration: this module was `Silmaril.Parse.MarkupCompare`; its names are now
+under `Silmaril.Markup.Compare`.
 -/
 
 @[expose] public section
 
-namespace Silmaril.Parse.MarkupCompare
+namespace Silmaril.Markup.Compare
 
 open Silmaril.Formats.Parser
 open Silmaril.Formats.Xml.Adapter
-
-/-- The existing bounded HTML parser as a relation (graph of `Html.parse?`). -/
-def htmlRel : ParseRel Html.Document := ofPartial Html.parse?
+open Silmaril.Markup.Html
 
 mutual
 /-- Read a bounded-HTML node as a plain tree. Nothing is forgotten. -/
-def ofHtml : Html.Node → Plain
+def ofHtml : Silmaril.Parse.Html.Node → Plain
   | .text v => .text v
   | .element n as cs => .element n as (ofHtmlList cs)
 
-def ofHtmlList : List Html.Node → List Plain
+def ofHtmlList : List Silmaril.Parse.Html.Node → List Plain
   | [] => []
   | c :: cs => ofHtml c :: ofHtmlList cs
 end
@@ -62,7 +63,7 @@ end
 def xmlProj (d : Silmaril.Formats.Xml.Document) : List Plain := [plainOf d.root]
 
 /-- The shared projection of an HTML fragment: its top-level nodes. -/
-def htmlProj (h : Html.Document) : List Plain := ofHtmlList h.children
+def htmlProj (h : Silmaril.Parse.Html.Document) : List Plain := ofHtmlList h.children
 
 /-- XML parses projected to the shared plain trees. -/
 def xmlCommon : FixedObj (List Plain) := Silmaril.Formats.Parser.map xmlProj xmlRel
@@ -71,7 +72,7 @@ def xmlCommon : FixedObj (List Plain) := Silmaril.Formats.Parser.map xmlProj xml
 def htmlCommon : FixedObj (List Plain) := Silmaril.Formats.Parser.map htmlProj htmlRel
 
 /-- The XML side lies in the bounded common fragment and both projections agree. -/
-def Corresponds (x : Silmaril.Formats.Xml.Document) (h : Html.Document) : Prop :=
+def Corresponds (x : Silmaril.Formats.Xml.Document) (h : Silmaril.Parse.Html.Document) : Prop :=
   DocumentInFragment x = true ∧ htmlProj h = xmlProj x
 
 /-- Agreement on bytes: both parsers accept and the parses correspond. -/
@@ -85,13 +86,13 @@ def agreeRel : FixedObj (List Plain) := xmlCommon ⊓ htmlCommon
 inductive Diverges (bytes : Silmaril.Formats.Xml.Bytes) : Prop where
   | xmlOnly (hx : accepts xmlRel bytes) (hh : ¬ accepts htmlRel bytes)
   | htmlOnly (hx : ¬ accepts xmlRel bytes) (hh : accepts htmlRel bytes)
-  | different (x : Silmaril.Formats.Xml.Document) (h : Html.Document)
+  | different (x : Silmaril.Formats.Xml.Document) (h : Silmaril.Parse.Html.Document)
       (hx : xmlRel bytes x) (hh : htmlRel bytes h) (hne : htmlProj h ≠ xmlProj x)
 
 /-- Executable check of agreement: both parse, the XML side is in the fragment,
     and the projections are equal. -/
 def agree? (bytes : Silmaril.Formats.Xml.Bytes) : Bool :=
-  match Silmaril.Formats.Xml.parse? bytes, Html.parse? bytes with
+  match Silmaril.Formats.Xml.parse? bytes, Silmaril.Parse.Html.parse? bytes with
   | some x, some h => DocumentInFragment x && decide (htmlProj h = xmlProj x)
   | _, _ => false
 
@@ -106,7 +107,7 @@ inductive Outcome where
   deriving Repr, DecidableEq
 
 def outcome (bytes : Silmaril.Formats.Xml.Bytes) : Outcome :=
-  match Silmaril.Formats.Xml.parse? bytes, Html.parse? bytes with
+  match Silmaril.Formats.Xml.parse? bytes, Silmaril.Parse.Html.parse? bytes with
   | some x, some h =>
       if htmlProj h = xmlProj x then
         if DocumentInFragment x then .agree else .sameShapeOutsideFragment
@@ -115,4 +116,4 @@ def outcome (bytes : Silmaril.Formats.Xml.Bytes) : Outcome :=
   | none, some _ => .htmlOnly
   | none, none => .neither
 
-end Silmaril.Parse.MarkupCompare
+end Silmaril.Markup.Compare

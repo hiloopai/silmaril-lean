@@ -1,19 +1,19 @@
 module
 
-public import Silmaril.Parse.MarkupCompare.Defs
+public import Silmaril.Markup.Compare.Defs
 import Silmaril.Formats.Xml.Adapter.Thms
+import Silmaril.Markup.Html.Thms
 
 /-! # Proofs about the XML/HTML comparison -/
 
 public section
 
-namespace Silmaril.Proofs.Parse.MarkupCompare
+namespace Silmaril.Proofs.Markup.Compare
 
 open Silmaril.Formats.Parser
 open Silmaril.Formats.Xml.Adapter
-open Silmaril.Parse.MarkupCompare
-
-theorem htmlRel_functional : Functional htmlRel := partial_functional _
+open Silmaril.Markup.Compare
+open Silmaril.Markup.Html
 
 theorem agree_iff_agree? (bytes : Silmaril.Formats.Xml.Bytes) : Agree bytes ↔ agree? bytes = true := by
   unfold Agree agree? Corresponds
@@ -84,4 +84,4 @@ theorem agreeRel_functional : Functional agreeRel := by
   rintro bytes p q ⟨⟨x, hx, rfl⟩, _⟩ ⟨⟨x', hx', rfl⟩, _⟩
   rw [xmlRel_functional hx hx']
 
-end Silmaril.Proofs.Parse.MarkupCompare
+end Silmaril.Proofs.Markup.Compare

@@ -21,10 +21,6 @@ theorem raw_parser_functional (lookup : ResourceLookup) :
     Functional (rawParserObj lookup).parse :=
   Silmaril.Proofs.Formats.WebTiles.raw_parser_functional lookup
 
-theorem html_parser_functional :
-    Functional htmlParserObj.parse :=
-  Silmaril.Proofs.Formats.WebTiles.html_parser_functional
-
 theorem typed_failure_is_rejection {Ast : Type u}
     (parser : TypedResourceParser Ast) (resource : RawResource)
     (hmedia : resource.mediaType = some parser.mediaType)
