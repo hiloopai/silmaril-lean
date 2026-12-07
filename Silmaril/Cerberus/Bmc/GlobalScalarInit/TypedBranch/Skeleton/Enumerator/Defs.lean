@@ -75,6 +75,14 @@ inductive Status where
   | unsat | unknown
   deriving BEq
 
+structure Pnvi where
+  allocation : Nat
+  size : Nat
+  alignment : Nat
+  limit : Nat
+  base : Referent
+  roots : List Referent
+
 structure Capture where
   slots : List Slot
   inputs : List (String × List Nat)
@@ -89,6 +97,7 @@ structure Capture where
   implementation : List Referent := []
   commonRest : List Referent := []
   bindTail : List Referent := []
+  pnvi : Option Pnvi := none
 
 def referentOf : SE → Option Referent
   | .list [i,t] => do return ⟨← natural i,← natural t⟩
@@ -138,6 +147,15 @@ def decode (input : String) : Option Capture := do
       ← linked.mapM catSlotOf⟩
     let ret : ReturnSource := ⟨← referentOf expr,← raw.mapM referentOf,← installed.mapM referentOf⟩
     let extra := forms.drop 14
+    let (pnviForm, extra) := match extra.reverse with
+      | .list (.atom "pnvi-typed" :: ps) :: rest => (some ps, rest.reverse)
+      | _ => (none, extra)
+    let pnvi ← match pnviForm with
+      | none => some none
+      | some [id,sz,align,limit,base,.list xs] =>
+          some <$> (do return (⟨← natural id,← natural sz,← natural align,← natural limit,
+            ← referentOf base,← xs.mapM referentOf⟩ : Pnvi))
+      | _ => none
     let (tail, extra) := match extra.reverse with
       | .list [.atom "bind-tail-typed", .list xs] :: rest => (xs, rest.reverse)
       | _ => ([], extra)
@@ -154,7 +172,7 @@ def decode (input : String) : Option Capture := do
       | _ => none
     return ⟨← slots.mapM slotOf,← inputs.mapM inputOf,← tracked.mapM trackedOf,mem,ret,
       ← its.mapM iterOf,status,a,← binary.mapM referentOf,← deps.mapM referentOf,← impl.mapM referentOf,
-      ← common.mapM referentOf,← tail.mapM referentOf⟩
+      ← common.mapM referentOf,← tail.mapM referentOf,pnvi⟩
 
 def roles : List String := ["initial","impl","binary","bind-let","return","memory","tracked"]
 def Capture.ids (c : Capture) := c.slots.map Slot.root
@@ -190,7 +208,8 @@ def typedResult (a : MemoryAssertions.Capture) (r : Referent) (z : Int) : Bool :
 def Capture.typedRefs (c : Capture) : List Referent :=
   [c.ret.expression] ++ c.ret.constructed ++ c.ret.simplified ++
   c.tracked.flatMap (fun t => [t.payload,t.tracker,t.installed]) ++
-  c.iterations.flatMap (fun it => [it.source,it.evaluated,it.extracted,it.blockInput,it.blocker]) ++ c.binary ++ c.dependencies ++ c.implementation ++ c.commonRest ++ c.bindTail
+  c.iterations.flatMap (fun it => [it.source,it.evaluated,it.extracted,it.blockInput,it.blocker]) ++ c.binary ++ c.dependencies ++ c.implementation ++ c.commonRest ++ c.bindTail ++
+  (c.pnvi.map (fun p => p.base :: p.roots)).getD []
 
 def referencesOk (c : Capture) : Bool :=
   let refs := c.typedRefs.eraseDups
