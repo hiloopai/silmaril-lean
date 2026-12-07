@@ -16,6 +16,7 @@ structure Extension where
   active : V → Bool
   read : V → Bool
   inverse : V → V
+  loc : Matrix Branch.Rows
   ordinary : String → Option (Matrix Branch.Rows)
   noThinAirClock : V → Int
 
@@ -31,12 +32,13 @@ def build {n : Nat} (η : Env n) (e : V ≃ Fin n) (inverse : Fin n → Fin n) :
     active := fun a => η.active (e a)
     read := fun a => η.set .r (e a)
     inverse := fun a => e.symm (inverse (e a))
+    loc := fun a b => η.rel .loc (e a) (e b)
     ordinary := fun key => (bs.lookup (.ordinary key)).map (fun m a b => m (e a) (e b))
     noThinAirClock := fun a => rank (e a) }
 
 def bindingNames : List (String × String) :=
   [("hb!177","hb"), ("eco!174","eco"), ("sb!183","sb"), ("fr!175","fr"), ("mo!176","mo"),
-    ("fhb!173","fhb"), ("hbf!172","hbf"), ("scb!170","scb")]
+    ("fhb!173","fhb"), ("hbf!172","hbf"), ("scb!170","scb"), ("sb_neq_loc!171","sb_neq_loc")]
 
 def eventOf (i : Nat) : Option V := if h : i < Branch.Rows then some ⟨i,h⟩ else none
 
@@ -64,10 +66,11 @@ def algebra (x : Extension) : PointerSupport.Semantics.Algebra Value := fun op n
     let a ← eventOf i
     let b ← eventOf j
     if ["psc!167","psc_base!169","psc_f!168"].any (fun k => wireName k == nm) then return .bool false
-    else
-      let (_,key) ← bindingNames.find? (fun (symbol,_) => wireName symbol == nm)
-      let m ← x.ordinary key
-      return .bool (m a b)
+    else match bindingNames.find? (fun (symbol,_) => wireName symbol == nm) with
+      | some (_,key) =>
+        let m ← x.ordinary key
+        return .bool (m a b)
+      | none => if nm == wireName "same_loc!154" then return .bool (x.loc a b) else none
   | "uninterpreted", _ => none
   | "constructor", [] =>
     if sortIs s ExactRf.event then .event <$> PointerSupport.Semantics.eventId nm

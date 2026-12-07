@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Complete.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Transport.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Comparison.Thms
@@ -762,6 +763,19 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
       (atom (ExactRf.ctor .int "Load")).isNone && (atom (ExactRf.app .int "true" "true" [])).isNone &&
       (atom (ExactRf.eq (CatSource.bool true) l)).isNone do
     throw (IO.userError "reverse algebra accepted a mistyped live operand")
+  let some dep := CatSource.decode (← fixture "psc-dependencies-cat-source") |
+    throw (IO.userError "PSC dependency terms")
+  let some depQueue := Enumerator.decode (← fixture "psc-dependencies-enumerator") |
+    throw (IO.userError "PSC dependency queue")
+  if hd : Admission.OrdinaryVerdicts.Reverse.PscDependencies.indexed dep depQueue = true then
+    have _sbOther := Admission.OrdinaryVerdicts.Reverse.PscDependencies.sb_other_loc_of_build builtEx dep depQueue hd
+    pure ()
+  else throw (IO.userError "PSC dependency grid or equation shape")
+  let some otherTerm := dep.find "sb_neq_loc" 1 2 | throw (IO.userError "PSC support control row")
+  let wrongDep := {dep with entries := dep.entries.map fun r =>
+    if r.ends == ("sb_neq_loc",0,0) then {r with term := otherTerm.term} else r}
+  unless !Admission.OrdinaryVerdicts.Reverse.PscDependencies.indexed wrongDep depQueue do
+    throw (IO.userError "PSC dependency accepted wrong Event-pair equation")
   let reverse := Admission.OrdinaryVerdicts.Reverse.indexed full allEnum &&
     Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv &&
     Admission.OrdinaryVerdicts.Reverse.checkSbRfLeaves full &&

@@ -64,14 +64,41 @@ flag/UB judgement, full SMT model extension, or capture authenticity follows.
 The first unproved installed definitions after the ordinary verdict roots
 are `race` and `conflict` (GenericModel slots 414–485); a defining equation
 for `race` is distinct from an ordinary admission check or a UB verdict.
-The first missing dependency definition for the PSC cone is `scb` (594–629),
-followed by `sb_neq_loc` (630–665), `hbf` (666–701) and `fhb` (702–737).
-The release-sequence gap is `rs`, `rs_prime`, `rfstar` (954–1061). These
-ranges follow from the pinned loader's reverse binding order and
-GenericModel's candidate/complement grids of 36 rows, bracketed by the
-adjacent captured families; they are a source audit, not a checked capture
-of those roots. The separate export occupies 1098–1133. Even for the
-HB/ECO operand definitions already captured in the forward direction, this
-reverse theorem does not yet assert satisfaction of their own equations.
-Completing the full query would require those auxiliary equations and the
-non-CAT batches, not just more source verdicts.
+The inferred `hbf` (666–701) and `fhb` (702–737) ranges, the release-sequence
+bindings `rs`, `rs_prime`, `rfstar` (954–1061), and the full export range
+(1098–1133) remain a source audit: they follow from reverse binding order and
+36-row candidate/complement grids bracketed by captured families. Even for the
+HB/ECO operand definitions captured in the forward direction, the ordinary
+reverse theorem does not assert satisfaction of their own equations.
+
+## Captured PSC dependency grids
+
+The `--psc-dependencies` slice captures function 484's CAT and enumerator
+indices together, with no value sidecar. Both families contain 36 typed roots:
+
+| Family | GenericModel slots | Memory slots | Pre-block solver ordinals |
+| --- | --- | --- | --- |
+| `scb` | 594–629 | 596–631 | 772–807 |
+| `sb_neq_loc` | 630–665 | 632–667 | 808–843 |
+
+`PscDependencies.indexed` checks the full two grids and their attached typed
+syntax. `sb_other_loc_of_build` discharges the `sb_neq_loc` family under the
+source-built interpretation, with no root truth premise: it uses the actual
+source binding equation and the same reindexed `sb`, ordered location, and
+endpoint activity operands. Swapping a different Event pair's equation into
+an otherwise unchanged indexed slot is rejected.
+
+The next unsupported equation family is **`scb`**. Its captured trees use
+`sb | sb_neq_loc ; hb ; sb_neq_loc | (hb & loc) | mo | fr`, with two nested
+guarded pivot sums and exact `hb`/`mo`/`fr` direction. A reverse proof must
+compose these trees with the actual source `scb` binding. `hbf` and `fhb` own
+definitions are still not covered. Completing the full query requires those
+auxiliary equations and the non-CAT batches, not just more verdicts. No
+`race`, `conflict`, or UB equations were added to this slice.
+
+Apply `tools/cerberus-bmc/psc-dependencies-v1.patch` on top of the ordinary
+verdict observer patches and rebuild the pinned executable. Replay with
+`tools/cerberus-bmc/capture-typed-profile.sh --psc-dependencies PATCHED_CHECKOUT NEW_OUTPUT_DIRECTORY`.
+The CAT and enumerator SHA-256 values are
+`0fd5c62ffc47b796392c6c334cd537180663fe5c5454dcc394c6cd6124a8ee34` and
+`787d5e0147572f907878df4712e047fb60249b2e730877f0b89b8b0398fc9233`.

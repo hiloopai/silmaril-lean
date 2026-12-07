@@ -29,6 +29,9 @@ theorem CoherenceSupport.atomic2_eq (h : CoherenceSupport e x y) (a b : Fin n) :
 theorem CoherenceSupport.sbRf_eq (h : CoherenceSupport e x y) (a b : Fin n) :
     sbRf x a b = sbRf y (e a) (e b) := sbRfReindex h a b
 
+theorem sb_other_loc_cell (η : Env n) (a b : Fin n) : matrix η "sb_neq_loc" a b =
+    (η.active a && η.active b && (matrix η "sb" a b && !η.rel .loc a b)) := sbOtherCell η a b
+
 theorem fhb_eq_false (η : Env n) (a b : Fin n) (noSC : η.set .sc a = false) :
     matrix η "fhb" a b = false := fhbEmpty η a b noSC
 

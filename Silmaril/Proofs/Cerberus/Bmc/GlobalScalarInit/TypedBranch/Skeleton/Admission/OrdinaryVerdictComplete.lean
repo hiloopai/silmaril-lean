@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Complete.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
@@ -19,7 +20,8 @@ private theorem activeBuild {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin 
     (h : build η e inv = some x) :
     (∀ a, x.active a = η.active (e a)) ∧ (∀ a, x.read a = η.set .r (e a)) ∧
     (∀ a, x.inverse a = e.symm (inv (e a))) ∧
-    x.ordinary "sb" = some (fun a b => RC11.matrix η "sb" (e a) (e b)) ∧ emptyScFence η = true := by
+    x.ordinary "sb" = some (fun a b => RC11.matrix η "sb" (e a) (e b)) ∧ emptyScFence η = true ∧
+    (∀ a b, x.loc a b = η.rel .loc (e a) (e b)) := by
   unfold build at h
   rw [Cached.evalBindings_eq] at h
   cases hbs : RC11.program.evalBindings η with
@@ -397,7 +399,7 @@ theorem pscBaseTemplate {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n �
     cases hx : x.active a
     · simp
     · have hact : η.active (e a) = true := (active a).symm.trans hx
-      have hbits := List.all_eq_true.mp (activeBuild built).2.2.2.2 (e a) (mem_vertices (e a))
+      have hbits := List.all_eq_true.mp (activeBuild built).2.2.2.2.1 (e a) (mem_vertices (e a))
       have noSc : η.set .sc (e a) = false := by
         have h : (!η.set .sc (e a) && !η.set .f (e a)) = true := by simpa [hact] using hbits
         simpa using (Bool.and_eq_true_iff.mp h).1
@@ -453,5 +455,51 @@ theorem templatesSource {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n �
     · exact pscFenceTemplate c x u v
     · exact scTemplate c x u v (leaves.psc u v)
     · exact sbRfSource built source selector c sb u v
+
+private theorem locEval (x : Extension) (c : MemoryAssertions.Capture) (a b : V) (k : Nat) :
+    evalTreeWith (algebra x) c (k+2) (CatSource.loc a.val b.val) = some (.bool (x.loc a b)) := by
+  simp only [CatSource.loc, CatSource.rel, ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+    eventEval, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  unfold algebra
+  change (do
+    let i ← eventOf a.val
+    let j ← eventOf b.val
+    some (Value.bool (x.loc i j))) = _
+  rw [eventOf_val, eventOf_val]
+  rfl
+
+private theorem sbOtherValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra x) c 56 (PscDependencies.sbOtherTree a b) = some (.bool true) := by
+  have sb := sbEval x c a b 51 _ (activeBuild built).2.2.2.1
+  have loc := locEval x c a b 50
+  have notLoc : evalTreeWith (algebra x) c 53 (CatSource.notT (CatSource.loc a.val b.val)) =
+      some (.bool (!x.loc a b)) := by
+    simp [CatSource.notT, app, evalTreeWith, loc, algebra]
+  have sub : evalTreeWith (algebra x) c 54 (andT [CatSource.sb a.val b.val,CatSource.notT (CatSource.loc a.val b.val)]) =
+      some (.bool (RC11.matrix η "sb" (e a) (e b) && !x.loc a b)) := by
+    simp [andT, ExactRf.b, app, evalTreeWith, sb, notLoc, algebra, Value.asBool]
+  have rhs := andEval3 x c 54 _ _ _ _ _ _ sub (guardEval x c a 52) (guardEval x c b 52)
+  have lhs := namedEval x c a b 53 "sb_neq_loc!171" "sb_neq_loc" _
+    (builtNamed built "sb_neq_loc" (by rfl)) (by decide) (by decide)
+  have agree := activeBuild built
+  have valueEq : ((RC11.matrix η "sb" (e a) (e b) && !x.loc a b) && x.active a && x.active b) =
+      RC11.matrix η "sb_neq_loc" (e a) (e b) := by
+    rw [RC11.sb_other_loc_cell, agree.1, agree.1, agree.2.2.2.2.2]
+    simp only [Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+  simp only [PscDependencies.sbOtherTree, ExactRf.eq, ExactRf.b, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+    lhs, CatSource.gated, rhs, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  simp [algebra, valueEq]
+
+theorem sbOtherRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (c : CatSource.Capture) (en : Enumerator.Capture)
+    (indexed : PscDependencies.indexed c en = true) : PscDependencies.Holds c x := by
+  intro r hr key
+  have one := List.all_eq_true.mp (Bool.and_eq_true_iff.mp indexed).2 r hr
+  simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
+  obtain ⟨a, _, b, _, both⟩ := one
+  have shape : matchesTree c.rf.ast 56 r.term (PscDependencies.sbOtherTree a b) = true := by
+    simpa [PscDependencies.tree, key] using (Bool.and_eq_true_iff.mp both).2
+  exact (evalMatchedWith _ _ _ _ _ shape).trans (sbOtherValue built c.rf.ast a b)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse
