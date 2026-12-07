@@ -28,7 +28,11 @@ source build, active RF-selector agreement, and syntactic coverage and leaf
 shapes. The build enforces the empty active SC/fence cut and interprets the
 classifier as Load or Store, never RMW. `holds_of_source` then attaches this
 result to the installed queue using the separately checked AST/index match.
-No root truth is a premise of the stronger theorem.
+No root truth is a premise of the stronger theorem. The algebra rejects
+wrong result sorts for Boolean operators, constants, and strict comparisons;
+constructors must belong to Event or EventType as appropriate. Equality also
+rejects mixed argument sorts. The typed matcher separately checks the full
+DAG signatures and pins the intended operator names and Event endpoints.
 
 Regression: the pinned candidate's extension satisfies the 198 templates.
 Changing its supplied RF inverse for Event 2 from Event 1 to future Event 3

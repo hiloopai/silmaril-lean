@@ -71,18 +71,23 @@ def algebra (x : Extension) : PointerSupport.Semantics.Algebra Value := fun op n
   | "uninterpreted", _ => none
   | "constructor", [] =>
     if sortIs s ExactRf.event then .event <$> PointerSupport.Semantics.eventId nm
+    else if !sortIs s ExactRf.eventType then none
     else if nm == wireName "Load" then some (.eventType .load)
     else if nm == wireName "Store" then some (.eventType .store)
     else if nm == wireName "RMW" then some (.eventType .rmw)
     else none
-  | "false", [] => some (.bool false)
-  | "true", [] => some (.bool true)
-  | "lt", [.int a,.int b] => some (.bool (decide (a < b)))
-  | "not", [.bool a] => some (.bool !a)
-  | "implies", [.bool a,.bool b] => some (.bool (!a || b))
-  | "eq", [a,b] => some (.bool (decide (a = b)))
-  | "and", xs => (fun bs => Value.bool (bs.all id)) <$> xs.mapM Value.asBool
-  | "or", xs => (fun bs => Value.bool (bs.any id)) <$> xs.mapM Value.asBool
+  | "false", [] => if sortIs s .bool then some (.bool false) else none
+  | "true", [] => if sortIs s .bool then some (.bool true) else none
+  | "lt", [.int a,.int b] => if sortIs s .bool then some (.bool (decide (a < b))) else none
+  | "not", [.bool a] => if sortIs s .bool then some (.bool !a) else none
+  | "implies", [.bool a,.bool b] => if sortIs s .bool then some (.bool (!a || b)) else none
+  | "eq", [a,b] =>
+    match a,b with
+    | .bool _,.bool _ | .int _,.int _ | .event _,.event _ | .eventType _,.eventType _ =>
+      if sortIs s .bool then some (.bool (decide (a = b))) else none
+    | _,_ => none
+  | "and", xs => if sortIs s .bool then (fun bs => Value.bool (bs.all id)) <$> xs.mapM Value.asBool else none
+  | "or", xs => if sortIs s .bool then (fun bs => Value.bool (bs.any id)) <$> xs.mapM Value.asBool else none
   | _,_ => none
 
 abbrev Root := CatSource.Entry

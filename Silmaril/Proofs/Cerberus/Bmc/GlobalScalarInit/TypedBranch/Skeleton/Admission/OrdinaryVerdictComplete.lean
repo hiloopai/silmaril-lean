@@ -13,6 +13,8 @@ namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.
 open Cat ExactRf ExactRf.Semantics
 open GuardBinding.Semantics.Decision (wireName)
 
+@[local simp] private theorem boolSort : sortIs .bool .bool = true := rfl
+
 private theorem activeBuild {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
     (h : build η e inv = some x) :
     (∀ a, x.active a = η.active (e a)) ∧ (∀ a, x.read a = η.set .r (e a)) ∧
@@ -146,7 +148,7 @@ private theorem sbTemplate (c : CatSource.Capture) (x : Extension) (a b : V)
   have hright := clockEval x c.rf.ast b 52
   simp only [template, CatSource.implies, CatSource.lt, CatSource.union, andT, orT, ExactRf.b, app, Option.any,
     evalTreeWith, List.mapM_cons, List.mapM_nil, hs, hr, ha, hb, hl, hright, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
-  simp only [algebra, Value.asBool, List.mapM_cons, List.mapM_nil, Option.pure_def, Option.bind_eq_bind,
+  simp only [algebra, boolSort, ite_true, Value.asBool, List.mapM_cons, List.mapM_nil, Option.pure_def, Option.bind_eq_bind,
     Option.bind_some, Option.map_eq_map, Option.map_some, List.any_cons, List.any_nil, List.all_cons,
     List.all_nil, id_eq, Bool.or_false, Bool.and_true, ← Bool.and_assoc, beq_iff_eq, Option.some.injEq,
     Value.bool.injEq]
@@ -407,7 +409,7 @@ theorem pscBaseTemplate {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n �
     (fun tree => evalTreeWith (algebra x) c.rf.ast 56 tree == some (.bool true)) = true
   simp only [base, eq, CatSource.gated, andT, ExactRf.b, app, Option.any, evalTreeWith, List.mapM_cons,
     List.mapM_nil, hL, hA, hB, val, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
-  simp only [algebra, Value.asBool, List.mapM_cons, List.mapM_nil, Option.pure_def, Option.bind_eq_bind,
+  simp only [algebra, boolSort, ite_true, Value.asBool, List.mapM_cons, List.mapM_nil, Option.pure_def, Option.bind_eq_bind,
     Option.bind_some, Option.map_eq_map, Option.map_some, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     ← Bool.and_assoc, no]
   rfl

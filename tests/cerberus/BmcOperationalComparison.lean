@@ -754,6 +754,14 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "source-driven ordinary extension")
   unless (Cat.vertices Branch.Rows).map ex.noThinAirClock == [0,1,2,3,0,4] do
     throw (IO.userError "unexpected source predecessor clocks")
+  let atom := ExactRf.Semantics.evalTreeWith (Admission.OrdinaryVerdicts.Reverse.algebra ex) full.rf.ast 56
+  let l := CatSource.clock "sb_rf!184" 0
+  let r := CatSource.clock "sb_rf!184" 1
+  unless atom (CatSource.lt l r) == some (.bool true) &&
+      (atom (ExactRf.app .int "lt" "<" [l,r])).isNone &&
+      (atom (ExactRf.ctor .int "Load")).isNone && (atom (ExactRf.app .int "true" "true" [])).isNone &&
+      (atom (ExactRf.eq (CatSource.bool true) l)).isNone do
+    throw (IO.userError "reverse algebra accepted a mistyped live operand")
   let reverse := Admission.OrdinaryVerdicts.Reverse.indexed full allEnum &&
     Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv &&
     Admission.OrdinaryVerdicts.Reverse.checkSbRfLeaves full &&
