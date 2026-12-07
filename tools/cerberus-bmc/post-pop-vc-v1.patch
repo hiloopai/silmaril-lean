@@ -1,14 +1,17 @@
 diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
-index 18934c19..afce1860 100644
+index 18934c19..2378dce8 100644
 --- a/backend/bmc/bmc.ml
 +++ b/backend/bmc/bmc.ml
-@@ -413,8 +413,22 @@ let bmc_file (file              : unit typed_file)
+@@ -413,8 +413,25 @@ let bmc_file (file              : unit typed_file)
          print_endline (Model.to_string model)
        end);
      let ret_value = Model.eval model (Option.get final_state.ret_expr) false in
 +    (* Snapshot only the real concurrent, all-executions caller. The callee
 +       owns push/pop; this observer neither checks nor mutates the solver. *)
-+    let restored_wire = Sys.getenv_opt "SILMARIL_BMC_RESTORED_MODEL_V1" in
++    let typed_wire = Sys.getenv_opt "SILMARIL_BMC_RESTORED_TYPED_V1" in
++    let restored_wire = match typed_wire with
++      | Some _ -> typed_wire
++      | None -> Sys.getenv_opt "SILMARIL_BMC_RESTORED_MODEL_V1" in
 +    let checked_wire = match restored_wire with
 +      | Some _ -> restored_wire
 +      | None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" in
@@ -26,7 +29,7 @@ index 18934c19..afce1860 100644
        (if !!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
            (is_some final_state.extract_executions) then begin
 
-@@ -431,6 +445,10 @@ let bmc_file (file              : unit typed_file)
+@@ -431,6 +448,10 @@ let bmc_file (file              : unit typed_file)
         else
          ("",[], true))
      in
@@ -37,7 +40,7 @@ index 18934c19..afce1860 100644
      (*
      print_endline "====SOLVER";
      print_endline (Solver.to_string g_solver);
-@@ -438,6 +456,7 @@ let bmc_file (file              : unit typed_file)
+@@ -438,6 +459,7 @@ let bmc_file (file              : unit typed_file)
      (* Check for races *)
      if not race_free then
        begin
@@ -45,7 +48,7 @@ index 18934c19..afce1860 100644
        (* We can skip the VC check; races are UB *)
        (* TODO: give more informative output *)
        print_endline "Error(s) found:";
-@@ -447,12 +466,252 @@ let bmc_file (file              : unit typed_file)
+@@ -447,12 +469,331 @@ let bmc_file (file              : unit typed_file)
        end
      else begin
        (* Actually check for VCS *)
@@ -161,7 +164,54 @@ index 18934c19..afce1860 100644
 +                  sprintf "(restored-model-v1\n(stage first-enumerator-sat-revalidated-after-pop)\n(queue (%s))\n(body (%s))\n(memory (%s))\n(aggregate %s %s %s))\n"
 +                    (cells post_refs prefix) (cells body_refs body) (cells mem_refs memory)
 +                    (cell con c) (cell neg n) (cell pay p) in
-+              let body3 = match Sys.getenv_opt "SILMARIL_BMC_BODY_VC3_V1" with
++              let typed_rows = ref [] in
++              (* Walk the actual typed global initializer, not the debug dump
++                 or a pre-block receipt's numeric identifiers. *)
++              let producers = Option.map (fun _ ->
++                let fail where = failwith ("restored typed producers: " ^ where) in
++                let action e = match e with Expr (_, Eaction (Paction (_, Action (_, _, a)))) -> a
++                  | _ -> fail "expected initializer action" in
++                let create, pointer, bound, literal, store =
++                  match final_state.file.globs with
++                  | [_, GlobalDef (_, Expr (_, Esseq (Pattern (_, CaseBase (Some pointer, _)), create,
++                      Expr (_, Esseq (Pattern (_, CaseBase (Some literal, _)), bound,
++                        Expr (_, Esseq (_, store, _)))))))] -> create, pointer, bound, literal, store
++                  | _ -> fail "initializer paths 0, 1.0, 1.1.0" in
++                (match action create, action store, bound with
++                 | Create _, Store0 (false, _, Pexpr (_, _, PEsym p), _, Cmm_csem.NA),
++                   Expr (_, Ebound (Expr (_, Epure (Pexpr (_, _, PEval (Vloaded (LVspecified (OVinteger _))))))))
++                     when p = pointer -> ()
++                 | _ -> fail "initializer create, literal, or Store0 operand shape");
++                let lookup key table label = match Pmap.lookup key (Option.get table) with
++                  | Some x -> x | None -> fail label in
++                let p = match lookup (get_id_expr store) final_state.action_map "Store0 action_map UID" with
++                  | BmcZ3.IStore (_, _, _, p, _, Cmm_csem.NA) -> p
++                  | _ -> fail "Store0 IStore translation" in
++                let allocation = lookup (get_id_expr create) final_state.expr_map "Create expr_map UID" in
++                let value = lookup (get_id_expr bound) final_state.expr_map "bound expr_map UID" in
++                let symbol = lookup literal final_state.sym_expr_table "literal SSA symbol" in
++                (p,allocation),(symbol,value)) typed_wire in
++              let check_producer local absolute q lhs rhs (left,right) =
++                let at xs i = List.nth_opt xs i in
++                let is_root = function Some e -> Expr.equal e q | None -> false in
++                let same_operands l r = Expr.equal l lhs && Expr.equal r rhs in
++                assert_or_fail (is_root (at (Option.get final_state.bindings) local) &&
++                                is_root (at post absolute)) "typed producer binding root/slot";
++                assert_or_fail (same_operands left right) "typed producer operand AST identity";
++                (* The wrong producer is the other side of the equality. The
++                   caller additionally checks that both sides read identically. *)
++                assert_or_fail (not (same_operands left left) && not (is_root (at post (absolute+1))))
++                  "typed producer wrong-operand/slot control" in
++              let eval_ground sort decode e =
++                let sample = Option.get retained in
++                assert_or_fail (Sort.equal (Expr.get_sort e) sort) "typed producer input sort";
++                match Model.eval sample.model e false with
++                | Some value when Sort.equal (Expr.get_sort value) sort -> decode value
++                | _ -> failwith "typed producer: missing read or wrong result sort" in
++              let ground_int e =
++                assert_or_fail (Arithmetic.is_int_numeral e) "typed producer non-ground integer";
++                Z.to_string (Arithmetic.Integer.get_big_int e) in
++              let body3 = match (if is_some producers then typed_wire else Sys.getenv_opt "SILMARIL_BMC_BODY_VC3_V1") with
 +              | None -> ""
 +              | Some _ ->
 +                  let require b m = assert_or_fail b ("body VC 3: " ^ m) in
@@ -213,10 +263,20 @@ index 18934c19..afce1860 100644
 +                  let sx = refer x in
 +                  let sy = refer y in
 +                  let lx = refer lhs in
++                  Stdlib.Option.iter (fun (_, producer) ->
++                    check_producer 76 169 q lhs rhs producer;
++                    let decode e =
++                      assert_or_fail (FuncDecl.equal (decl e) ctor) "typed producer LoadedInt constructor";
++                      ground_int (unary e "ground LoadedInt constructor arity") in
++                    let left = eval_ground sort decode lhs in
++                    let right = eval_ground sort decode rhs in
++                    assert_or_fail (left = right) "typed producer LoadedInt sides disagree";
++                    typed_rows := sprintf "(loaded (path 1 0) (slot 76 169 %d) (reads (lhs %d %s) (rhs %s)))"
++                      (intern q) lx left right :: !typed_rows) producers;
 +                  sprintf "(body-vc3-v1\n(vc 3 %d (or (specified %d) (and (not (specified %d)) (unspecified %d))))\n(binding 169 %d (eq (loaded-int %d) (specified-int %s))))\n"
 +                    (intern v) sx (refer (unary ns "negated recognizer arity")) sy (intern q) lx
 +                    (Z.to_string (Arithmetic.Integer.get_big_int n)) in
-+              let body1 = match Sys.getenv_opt "SILMARIL_BMC_BODY_VC1_V1" with
++              let body1 = match (if is_some producers then typed_wire else Sys.getenv_opt "SILMARIL_BMC_BODY_VC1_V1") with
 +              | None -> ""
 +              | Some _ ->
 +                  let require b m = assert_or_fail b ("body VC 1: " ^ m) in
@@ -275,8 +335,29 @@ index 18934c19..afce1860 100644
 +                    | Some i -> i
 +                    | None -> let i = Hashtbl.length ids in Hashtbl.add ids k i; i in
 +                  let xx = refer x in let yy = refer y in let ll = refer lhs in let aa = refer addr in
++                  Stdlib.Option.iter (fun (producer, _) ->
++                    check_producer 79 172 q lhs rhs producer;
++                    let ac = match Datatype.get_constructors addr_sort with
++                      | [c] -> c | _ -> fail "Addr_PNVI constructor declaration" in
++                    let decode e =
++                      require (FuncDecl.equal (decl e) ctor) "ground allocated PNVI constructor";
++                      match Expr.get_args e with
++                      | [p;a] when Sort.equal (Expr.get_sort a) addr_sort && FuncDecl.equal (decl a) ac ->
++                          ground_int p, ground_int (unary a "Addr_PNVI index field")
++                      | _ -> fail "ground PNVI provenance/address fields" in
++                    let lp,la = eval_ground sort decode lhs in
++                    let rp,ra = eval_ground sort decode rhs in
++                    require (lp = rp && la = ra) "typed producer PNVI sides disagree";
++                    typed_rows := sprintf "(pointer (create 0) (store 1 1 0) (slot 79 172 %d) (reads (lhs %d %s %s) (rhs %d %s %s)))"
++                      (intern q) ll lp la aa rp ra :: !typed_rows) producers;
 +                  sprintf "(body-vc1-v1\n(vc 1 %d (and (not (is-null %d)) (not (le (provenance %d) %s))))\n(binding 172 %d (eq (pnvi %d) (allocated %s (address %d)))))\n"
 +                    (intern v) xx yy (Z.to_string (num bound)) (intern q) ll (Z.to_string (num field)) aa in
++              let typed = match producers with
++              | None -> ""
++              | Some _ ->
++                  let sample = Option.get retained in
++                  assert_or_fail (Model.to_string sample.model = sample.snapshot) "model changed during typed replay";
++                  sprintf "(restored-typed-v1\n%s)\n" (String.concat "\n" !typed_rows) in
 +              with_out (fun out ->
 +                fprintf out "(post-pop-vc-slice-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n";
 +                fprintf out "(base (%s))\n(post-pop (%s))\n(post-track (%s))\n"
@@ -286,7 +367,8 @@ index 18934c19..afce1860 100644
 +                  (List.length post) con neg pay tr root (String.concat "\n" terms);
 +                output_string out body3;
 +                output_string out body1;
-+                output_string out restored)
++                output_string out restored;
++                output_string out typed)
 +          | None ->
 +          let show_ids xs = String.concat " " (List.map (fun x -> string_of_int (id x)) xs) in
 +          let term out role x = fprintf out "(%s %d %S)\n" role (id x) (Expr.to_string x) in
