@@ -17,8 +17,8 @@ not proofs. The modules are compared by their `repr`.
 * **Wrong locals lists are rejected:** with the declared locals dropped, resolution fails on the
   unbound `x_3`. With `x_3` declared twice, the unique lookup of `x_3` fails.
 * **The whole pipeline, on samples:** production `RoundTrip.pipeline` (including
-  `Lower.lowerModule`) returns `dMod f`. This is consistent with lowering producing `dLowered f` on
-  these samples, but it neither proves that nor compares the lowered module with `dLowered f`
+  `Lower.lowerModule`) returns `dMod f`. This is consistent with `Task.lowerD` on these samples,
+  but it neither proves the premise nor compares the lowered module with `dLowered f`
   exactly: `Target.Text.Module` has no equality or `Repr` instance to compare with. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.DResolveTests

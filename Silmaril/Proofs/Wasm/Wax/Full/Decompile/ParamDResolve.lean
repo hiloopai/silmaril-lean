@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.DResolve.Defs
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamPwResolve
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Names.Alloc
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.DFn.Thms
 
 @[expose] public section
 
@@ -29,7 +30,8 @@ The proof follows `ParamPwResolve.resolveToCore_pwLowered` and reuses its lemmas
   Core index exists and equals `Convert.idx` (`idx_of_lt`, `toCore_local`).
 
 No elaboration or typed lowering is involved: the statement starts from the explicit lowered
-module `dLowered`.
+module `dLowered`. `pipeline_d_of` composes it with the declared-local source prefix, conditional
+on `Task.lowerD`.
 -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.DResolveP
@@ -372,5 +374,14 @@ theorem resolveToCore_dLowered (f : DFn) : resolveToCore (dLowered f) = .ok (dMo
     have hp : o.payload = dPayload f := by simpa [Except.map] using hm
     simp only [bind, Except.bind, hp, hb]
     rfl
+
+theorem pipeline_d_of (f : DFn) (hL : Task.lowerD f) :
+    RoundTrip.pipeline (dMod f) = .ok (dMod f) := by
+  obtain ⟨p, hp, hsame⟩ := roundTrip_sourcePrefix_d f
+  unfold RoundTrip.pipeline
+  rw [hp]
+  show RoundTrip.compileCore p = _
+  rw [compileCore_eq, hL p hsame]
+  exact resolveToCore_dLowered f
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.DResolveP

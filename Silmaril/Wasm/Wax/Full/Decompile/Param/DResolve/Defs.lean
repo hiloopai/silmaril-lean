@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.DFn.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeResolve.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.PwResolve.Defs
 
 @[expose] public section
 
@@ -18,8 +19,10 @@ Its shape is that of the parameter-write target `pwLowered`:
 locals by its parameter names followed by its declared locals' names. For `dLowered f` that is
 `dSpace (2 + nl)` (`DResolve.Thms`).
 
-Nothing here states that production lowering produces `dLowered f`. That would be a lowering fact,
-and it is not proved. -/
+`Task.lowerD f` is the **lowering premise**. Production `Lower.lowerModule` must lower every
+module equal to the decompiled AST up to locations to exactly `dLowered f`. It is stated here, not
+proved. It is the declared-local counterpart of `Task.lowerPw`, and with no declared locals it is
+`Task.lowerPw` itself (`lowerD_ofPw_iff`). -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -55,6 +58,10 @@ def dLowered (f : DFn) : Target.Text.Module :=
           (dTcode f)
           ["run"]
           none ] }
+
+/-- **The lowering premise** of the declared-local subprofile (not proved here). -/
+def Task.lowerD (f : DFn) : Prop :=
+  ∀ p, SameUpToLoc p (xtreesAstL [("run", f.toX)]) → Lower.lowerModule p = .ok (dLowered f)
 
 /-- The resolved (binary-spelling) value type of an integer type. -/
 def bval : Silmaril.Wasm.IntType → Target.BValType

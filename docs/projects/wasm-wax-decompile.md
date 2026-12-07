@@ -1555,9 +1555,14 @@ read-only. Tree resolution is restated for any local space in which `x_0` and `x
 the two parameters. The module payload is computed with the locals list, its name space and the
 body abstracted, so the number of declared locals stays symbolic.
 
-**Not claimed.** Nothing states that production lowering produces `dLowered f`, and there is no
-conditional pipeline theorem here. `DResolve.Tests` checks resolution, its failure on missing or
-duplicated locals, and the whole pipeline, on samples.
+**The conditional pipeline.** `pipeline_d_of` proves that production `RoundTrip.pipeline` returns
+`dMod f`. It is strictly conditional on `Task.lowerD f`, which is not proved: production
+`Lower.lowerModule` must give `dLowered f` on every module equal to the decompiled AST up to
+locations. With no declared locals, `Task.lowerD` is `Task.lowerPw` (`lowerD_ofPw_iff`).
+
+**Not claimed.** Nothing states that production lowering produces `dLowered f`. `DResolve.Tests`
+checks resolution, its failure on missing or duplicated locals, and the whole pipeline, on
+samples.
 
 ### Body-independent lowering-driver stages (`BoundLowerDriver`)
 

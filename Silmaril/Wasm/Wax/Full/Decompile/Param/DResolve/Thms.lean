@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.DResolve.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.PwResolve.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Compile.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamDResolve
 
 @[expose] public section
@@ -25,8 +26,12 @@ for every `DFn`: every integer type, number of declared locals, list of writes a
 There is **no lowering premise**, and no elaboration or typed lowering is involved. Nothing here
 states that production lowering produces `dLowered f`.
 
-**The zero-local case** is the parameter-write lane's target and module (`dLowered_ofPw`,
-`dMod_ofPw`).
+**The conditional pipeline.** `pipeline_d_of`: production `RoundTrip.pipeline` (decompile, render,
+parse, lower, resolve, Core projection) returns `dMod f` itself. This is **strictly conditional**
+on the lowering premise `Task.lowerD f`, which is not proved here.
+
+**The zero-local case** is the parameter-write lane's target, module and lowering premise
+(`dLowered_ofPw`, `dMod_ofPw`, `lowerD_ofPw_iff`).
 
 These are structural claims about production's resolve and Core projection stages. They make no
 claim about semantic equivalence, and none about modules outside the declared-local subprofile. -/
@@ -72,6 +77,11 @@ theorem valType_dLocals (f : DFn) (env : Resolve.Env) :
 theorem resolveToCore_dLowered (f : DFn) : resolveToCore (dLowered f) = .ok (dMod f) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.DResolveP.resolveToCore_dLowered f
 
+/-- **The production pipeline returns the module**, conditional on the lowering premise. -/
+theorem pipeline_d_of (f : DFn) (hL : Task.lowerD f) :
+    RoundTrip.pipeline (dMod f) = .ok (dMod f) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.DResolveP.pipeline_d_of f hL
+
 /-- With no declared locals, the target is the parameter-write lane's. -/
 theorem dLowered_ofPw (t : Silmaril.Wasm.IntType) (ws : List (Fin 2 × OpTree)) (r : Fin 2) :
     dLowered (DFn.ofPw t ws r) = pwLowered t ws (.param r) := rfl
@@ -79,6 +89,10 @@ theorem dLowered_ofPw (t : Silmaril.Wasm.IntType) (ws : List (Fin 2 × OpTree)) 
 /-- With no declared locals, the module is the parameter-write lane's. -/
 theorem dMod_ofPw (t : Silmaril.Wasm.IntType) (ws : List (Fin 2 × OpTree)) (r : Fin 2) :
     dMod (DFn.ofPw t ws r) = pwMod t ws (.param r) := rfl
+
+/-- With no declared locals, the lowering premise is the parameter-write lane's. -/
+theorem lowerD_ofPw_iff (t : Silmaril.Wasm.IntType) (ws : List (Fin 2 × OpTree)) (r : Fin 2) :
+    Task.lowerD (DFn.ofPw t ws r) ↔ Task.lowerPw t ws (.param r) := Iff.rfl
 
 /-! ## Kernel-checked representative -/
 
@@ -97,7 +111,8 @@ def dResTwo : DFn where
   `local.get 0; local.get 1; i64.mul; local.set 3; local.get 1; local.get 0; i64.sub;
   local.set 2; local.get 0; local.set 1; local.get 3`.
 * Production `resolveToCore` of the explicit lowered target returns the module, with no lowering
-  premise. -/
+  premise.
+* The production pipeline returns the module, given the lowering premise. -/
 theorem dResTwo_representative :
     (dMod dResTwo).funcs.map (fun g => (g.locals, g.body)) =
       [([.num (.int .i64), .num (.int .i64)],
@@ -105,7 +120,8 @@ theorem dResTwo_representative :
           .localSet ⟨⟨3, by decide⟩⟩, .localGet ⟨⟨1, by decide⟩⟩, .localGet ⟨⟨0, by decide⟩⟩,
           .intBinOp .i64 .sub, .localSet ⟨⟨2, by decide⟩⟩, .localGet ⟨⟨0, by decide⟩⟩,
           .localSet ⟨⟨1, by decide⟩⟩, .localGet ⟨⟨3, by decide⟩⟩])] ∧
-    resolveToCore (dLowered dResTwo) = .ok (dMod dResTwo) :=
-  ⟨rfl, resolveToCore_dLowered _⟩
+    resolveToCore (dLowered dResTwo) = .ok (dMod dResTwo) ∧
+    (Task.lowerD dResTwo → RoundTrip.pipeline (dMod dResTwo) = .ok (dMod dResTwo)) :=
+  ⟨rfl, resolveToCore_dLowered _, pipeline_d_of _⟩
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
