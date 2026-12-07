@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.I64OfferFold.Defs
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.I64MemoryDecline.Thms
+import Silmaril.Wasm.Wax.Full.Decompile.Param.I64MemoryDecline.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.GcDeclineI64.Thms
 
 @[expose] public section
