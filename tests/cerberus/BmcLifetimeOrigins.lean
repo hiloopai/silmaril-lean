@@ -4,9 +4,11 @@ meta import tests.cerberus.BmcLifetimeTyped
 meta import Silmaril.Compiler.Core.Verified.GlobalReader.Initializer.Thms
 meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 meta import Silmaril.Cerberus.Core.Run.Thms
+meta import Silmaril.Cerberus.Mem.InitializedInt.Thms
+meta import Silmaril.Compiler.Core.Verified.ConvInt.Thms
 
-/-! Execute the actual lifetime probe's typed-source prefix in Raw, stopping
-at the reader Load operand environment without executing that Load. -/
+/-! Execute the lifetime probe's initialized global and actual reader through
+the defined Raw return. BMC operand origins are compared separately. -/
 
 namespace CerberusLifetimeOrigins
 
@@ -128,6 +130,59 @@ private meta def sourceOperands (body : EE) (global localBinder : Sym) : Option 
   if localRef.key == localBinder.key && g.key == global.key && b.key == ref.key &&
       b.key != global.key && b.key != localBinder.key then some b else none
 
+private meta def checkReturn (f : Program) (labels : Labels) (start : State)
+    (gid ga : Int) : IO Int := do
+  let some loadFuel := (List.range 16).find? (fun n =>
+    match (run f labels n start).finalState.control with
+    | .apply (.memory .load) [_, _] => true
+    | _ => false) | throw (IO.userError "Load arguments were not evaluated")
+  let beforeLoad := run f labels loadFuel start
+  unless Initializer.memoryEvents beforeLoad.actions == [] do throw (IO.userError "pre-Load trace")
+  let .apply (.memory .load) [.ctype (.mk ann (.basic (.integer (.signed .int)))),
+    .object (.pointer (.allocated id addr))] := beforeLoad.finalState.control |
+    throw (IO.userError "resolved Load is not the signed-int read")
+  unless id == gid && addr == ga do throw (IO.userError "resolved Load is not at g")
+  let m := beforeLoad.finalState.memory
+  let some held := Initializer.checkFootprint m id addr 17 |
+    throw (IO.userError "missing footprint at resolved Load")
+  have _loadValue := held.down.load ⟨f.tagDefs, m.enumTypes⟩ ann
+  let .step loaded := step f labels beforeLoad.finalState | throw (IO.userError "Load step")
+  let .memory "Load" := loaded.action | throw (IO.userError "expected Load label")
+  let .value (.loaded (.specified (.integer 17))) := loaded.after.control |
+    throw (IO.userError "Load did not receive the specified footprint value")
+  let isConverter := fun (s : State) => match s.control with
+    | .pureExpr (.mk _ _ (.call (.sym sym) _)) _ => isConvLoadedInt f sym
+    | _ => false
+  let some convFuel := (List.range 80).find? (fun n => isConverter (run f labels n loaded.after).finalState) |
+    throw (IO.userError "reached Load did not enter the checked return converter")
+  let beforeConv := run f labels convFuel loaded.after
+  let s := beforeConv.finalState
+  let .pureExpr (.mk callAnn _ (.call (.sym callee)
+    [.mk tyExprAnn _ (.val (.ctype (.mk tyAnn (.basic (.integer (.signed .int)))))),
+     .mk argAnn _ (.sym arg)])) env := s.control | throw (IO.userError "return converter arguments")
+  if checked : isConvLoadedInt f callee = true then
+    match operand : env.lookup arg with
+    | some (.loaded (.specified (.integer 17))) =>
+      have args : PureEval.Eval f (PureEval.tagsOf f s.memory) env
+          (.inr [.mk tyExprAnn () (.val (.ctype (Silmaril.Compile.Core.Verified.ConvInt.intTy tyAnn))),
+                 .mk argAnn () (.sym arg)])
+          (.inr [.ctype (Silmaril.Compile.Core.Verified.ConvInt.intTy tyAnn),
+            .loaded (.specified (.integer 17))]) :=
+        .cons .val (.cons (.sym operand) .nil)
+      have _converted := Silmaril.Compile.Core.Verified.ConvInt.specifiedInt_reaches
+        (ann := callAnn) (labels := labels) s.stack s.memory checked
+        (Mem.Concrete.InitializedInt.bounds _) (by decide) args
+      let returned := run f labels 160 s
+      match returned.finalState.control with
+      | .halt (.defined (.loaded (.specified (.integer n)))) =>
+          unless n == 17 && Initializer.memoryEvents beforeConv.actions == [] &&
+              Initializer.memoryEvents returned.actions == [] do
+            throw (IO.userError "return differs from the footprint or includes another memory event")
+          return n
+      | _ => throw (IO.userError s!"Raw reader did not return a specified integer: {ending returned.ending}")
+    | _ => throw (IO.userError "return converter did not receive the reached Load value")
+  else throw (IO.userError "unchecked return converter")
+
 private meta def input := include_str "fixtures/lifetime-load-kill-origin-v1.sexp"
 private meta def creates := include_str "fixtures/lifetime-load-kill-origin-v1.creates"
 
@@ -158,7 +213,13 @@ private meta def creates := include_str "fixtures/lifetime-load-kill-origin-v1.c
   let mem := globalRun.finalState.memory
   unless (Initializer.checkFootprint mem gid ga 17).isSome do throw (IO.userError "global footprint")
   let some (.procedure _ _ _ [] readerBody) := f.funs.lookup reader | throw (IO.userError "reader lookup")
-  let localEntry : State := ⟨.effectExpr readerBody env, [], mem⟩
+  -- The library has no main. Enter through the ordinary Raw call rule so the
+  -- actual procedure's saved return label is installed from the start.
+  let call : State := ⟨.apply (.procedure env) [.loaded (.specified (.pointer (.function reader)))], [], mem⟩
+  let .step entered := step f labels call | throw (IO.userError "Raw reader call entry")
+  let .effectExpr _ _ := entered.after.control | throw (IO.userError "Raw reader did not enter its body")
+  let [.procedureReturn _] := entered.after.stack | throw (IO.userError "Raw reader return frame")
+  let localEntry := entered.after
   let some createStep := (List.range 13).find? (fun n =>
     Initializer.memoryEvents (run f labels (n + 1) localEntry).actions == ["Create"]) |
     throw (IO.userError "no local Create step")
@@ -236,6 +297,8 @@ private meta def creates := include_str "fixtures/lifetime-load-kill-origin-v1.c
         have _operandOrigins : (origin li, origin ki) = (some globalAlloc, some localAlloc) := by
           rw [h.2, h.1, globalOrigin, localOrigin]
         IO.println s!"Kill ({ki}, {ka}) → {localAlloc}; Load ({li}, {ia}) → {globalAlloc}"
+        let result ← checkReturn f labels load.finalState gid ga
+        IO.println s!"RAW_LIFETIME_RETURN specified_Int {result}"
       else throw (IO.userError "Raw operand origin map")
     else throw (IO.userError "aliased translated allocations")
   else throw (IO.userError "local allocation is not fresh")

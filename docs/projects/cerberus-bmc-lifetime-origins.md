@@ -1,9 +1,9 @@
 # Core installation and local Create for the lifetime probe
 
 This is the standalone [Load 5 / Kill 4 probe](cerberus-bmc-lifetime-join.md),
-not the writable-global branch fixture. The Raw prefix now stops at the
-reader Load operand environment, without executing that Load or returning.
-Neither `BodyRead.Prepared` nor the post-pop model observer is used.
+not the writable-global branch fixture. The Raw run checks both operand
+environments and continues through the reader's defined return. Neither
+`BodyRead.Prepared` nor the post-pop model observer is used.
 
 An opt-in capture exports the actual typed global definition, `read_g`
 procedure, and loaded-integer converter **before** the BMC transformations.
@@ -40,8 +40,9 @@ solver model or supplied in the Raw initial environment.
   returned pointer. The reached environment binds `g` to that pointer, and
   `Initializer.checkFootprint` certifies a live initialized signed `int` with
   value 17. The Raw origin is `(0, 281474976710648)`.
-- Enter the decoded zero-argument reader explicitly from that initialized
-  environment and memory (the library input has no `main`). After 13 steps,
+- Enter the decoded zero-argument reader by the ordinary Raw procedure-apply
+  rule from that initialized environment and memory (the library input has no
+  `main`). After 13 steps in its body,
   the only memory event is `Create`, and the actual local strong bind has
   received the returned allocated pointer `(1, 281474976710644)`. Check that
   its ID is the pre-Create state's `nextId`, absent from its allocations and
@@ -69,6 +70,64 @@ to the non-atomic reader Load. Check the source weak bind of `pure(g)` at
 environment. It is the installed global pointer, and its slot is still live
 and initialized. Lean applies the two-origin map to the evaluated operands in
 Load/Kill order: `(1, 2)` on the translated side.
+
+## Defined Raw return and extracted BMC witness
+
+The earlier body-only entry with an empty stack reaches the Load but cannot
+finish the reader: its final `Erun` fails to resolve the saved return label.
+The return check instead starts the same body via the normal Raw call rule.
+It installs the procedure's label table from the decoded `Esave` nodes at
+entry, not by patching the state at the Load or supplying a return value.
+The Create, Kill and Load-operand checkpoints above are rechecked on that run.
+
+From the reached Load environment, evaluate the actual arguments and check the
+live signed-`int` footprint at the resulting memory request. `Holds.load`
+gives the specified integer; the actual labelled Load yields that value as
+well. The continuation reaches the checked `conv_loaded_int` call, whose
+actual argument binding is the Load's value. `ConvInt.specifiedInt_reaches`
+justifies the conversion at that key and ABI. Continuing the same Raw run
+through the saved return label reaches `.halt (.defined (specified 17))`,
+with no further memory event.
+
+To compare **results only**, run the [live producer replay](cerberus-bmc-lifetime-producers.md)
+and the Raw test below. The comparison reads both actual outputs, requires
+one extracted execution and a unique specified result, and does not substitute
+an expected numeral for a missing or differently shaped witness.
+
+```sh
+tools/cerberus-bmc/check-lifetime-producers-v1.sh "$CERBERUS_PIN" "$NEW_OUTPUT_DIR"
+lake env lean tests/cerberus/BmcLifetimeOrigins.lean > "$NEW_OUTPUT_DIR/raw.stdout"
+python3 - "$NEW_OUTPUT_DIR" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+out = Path(sys.argv[1])
+raw = (out / 'raw.stdout').read_text().splitlines()
+bmc = (out / 'capture/stdout').read_text().splitlines()
+assert [s for s in bmc if s.startswith('# consistent executions:')] == ['# consistent executions: 1']
+[r] = [s for s in raw if s.startswith('RAW_LIFETIME_RETURN ')]
+[b] = [s for s in bmc if s.startswith('Return values:')]
+r = re.fullmatch(r'RAW_LIFETIME_RETURN specified_Int (-?[0-9]+)', r)
+b = re.fullmatch(r'Return values: \(specified_Int (-?[0-9]+)\)', b)
+assert r and b and int(r[1]) == int(b[1])
+print(f'Raw defined specified_Int {r[1]} = BMC extracted witness specified_Int {b[1]}')
+PY
+```
+
+On this replay both report `17`. Cerberus passes `final_state.ret_expr` to the
+existing enumerator; the printed value is `execution.ret` from evaluating that
+term on the enumerator's SAT witness, not a read from the earlier lifetime
+checkpoint. No all-model value claim follows: the enumeration blocker is over
+guards, reads-from and coherence choices, not equality of return terms.
+
+The first unverified live link on the BMC value side is from Load 5's result
+handle through its emitted Common `rval` constraint to the converter receiver
+and asserted return root. The debug replay prints the Common `rval` constraint,
+the receiver bind, and the return equality, but the existing lifetime join
+compares **pointer** leaves and producer roots, not those value-side handles.
+The result comparison is not a proof of that identity or of a Raw/SMT
+simulation.
 
 ## Relation to the installed lifetime pair
 
