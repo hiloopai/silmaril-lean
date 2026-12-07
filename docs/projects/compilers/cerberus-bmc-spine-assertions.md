@@ -59,8 +59,43 @@ new output file. The existing environment switch deliberately keeps its
 lake build --no-cache --wfail +tests.cerberus.BmcLifetimeSpineAssertions
 ```
 
-The sidecar extends the existing value checkpoint observer only. It does
+The v2 sidecar extends the existing value checkpoint observer only. It does
 not hook the enumerator, extract candidates or blockers, assert a control
 term, do an extra SAT check, or complete the model. Two enabled replays
 match byte-for-byte; a disabled replay emits no structural file and leaves
 the spine and value traces unchanged.
+
+## One checked extraction (wire v3)
+
+Apply `tools/cerberus-bmc/lifetime-spine-sample-v1.patch` after the converter
+patch to extend the **same** sidecar, under the same `_V1` environment switch.
+The v3 sample comes from original enumerator SAT iteration 0, immediately
+before `extract_execution`; it is not the separately acquired
+pre-enumeration solver model. Before reading the sample, the observer checks
+that the full assertion vector still agrees in original order by
+`Expr.equal`. It reads the Common payload, supported free constants and the
+four assertion truths without completion. It identifies `c.ret` with the
+original extractor input term, reads it before extraction, and checks that
+its ground value is the returned execution field. It writes the sidecar
+only after that handoff and before blocking. No comparison to the Raw
+result is performed by the observer.
+
+Lean decodes the typed constants and reevaluates all four roots in one
+valuation. It checks the shared signed-32 target bounds against the sample
+and checks the sampled Common payload against the value obtained by the
+independent Raw Load at the initialized footprint. `Snapshot.certify`
+then produces a proof that the reported extracted result equals that Raw
+operand, using `Converter.return_of_read`. Changing just the extracted
+integer or the independent input makes the checker fail. The four wrap
+locals have no strict ground readings on this in-range path; their entries
+are explicitly `unobserved`. The Lean regression checks two arbitrary
+extensions for those inputs; this is not a universal extension result.
+The extension values are not observations or Z3 model completion. No
+modulo assertion is added or used.
+
+Compare the v3 sidecar with
+`tests/cerberus/fixtures/lifetime-load-kill-spine-assertions-v3.sexp` and build
+`+tests.cerberus.BmcLifetimeOrigins` (which runs the independent Raw probe
+and feeds the resulting Load operand to the certificate). This is a
+checked one-sample consequence conditional on the native transport and the
+independent source run, not an all-path or all-result theorem.
