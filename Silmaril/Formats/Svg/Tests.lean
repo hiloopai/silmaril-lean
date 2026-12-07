@@ -59,3 +59,16 @@ private meta def svgOpen : String :=
 #guard match parseWithError (b "<svg/>") with
   | .error (.notSvgRoot n) => n == ⟨none, "svg"⟩
   | _ => false
+
+-- System literals are checked through the XML layer.
+#guard (parse? (b ("<!DOCTYPE svg SYSTEM \"\x01\">" ++ svgOpen ++ "/>"))).isNone
+-- Adjacent text and CDATA stay separate; SVG inside a foreign subtree stays XML.
+#guard root (svgOpen ++ ">a<![CDATA[b]]></svg>") == some (.mk "svg" [] [.text "a", .text "b"])
+#guard (root (svgOpen ++ "><foreignObject><div xmlns='http://www.w3.org/1999/xhtml'><svg xmlns='http://www.w3.org/2000/svg'/></div>" ++
+    "</foreignObject></svg>")).map (fun e => match e.children with
+      | [.element fo] => match fo.children with
+        | [.foreign div] => match div.children with
+          | [.element inner] => inner.name == ⟨some svgNamespace, "svg"⟩
+          | _ => false
+        | _ => false
+      | _ => false) == some true

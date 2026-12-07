@@ -154,7 +154,7 @@ def reference : P Char := do
     drop 2
     let r ← rest
     let ds := r.takeWhile fun c => (hexDigitValue c).isSome
-    if ds.isEmpty || ds.length > 8 then fail .invalidReference
+    if ds.isEmpty || (ds.dropWhile (· == '0')).length > 8 then fail .invalidReference
     drop ds.length
     expect ";"
     let v := ds.foldl (fun acc d => acc * 16 + (hexDigitValue d).getD 0) 0
@@ -164,7 +164,7 @@ def reference : P Char := do
     drop 1
     let r ← rest
     let ds := r.takeWhile fun c => '0' ≤ c && c ≤ '9'
-    if ds.isEmpty || ds.length > 8 then fail .invalidReference
+    if ds.isEmpty || (ds.dropWhile (· == '0')).length > 8 then fail .invalidReference
     drop ds.length
     expect ";"
     let v := ds.foldl (fun acc d => acc * 10 + (d.toNat - '0'.toNat)) 0
@@ -216,7 +216,7 @@ def attValue : P String := do
   | some q =>
       if q == '"' || q == '\'' then do
         drop 1
-        attValueGo q ((← rest).length + 1) #[]
+        attValueGo q ((← get).total + 1) #[]
       else fail (.expected "attribute value")
   | none => fail .unexpectedEnd
 
@@ -228,7 +228,7 @@ def upTo (terminator : String) : P String := do
     | 0, _ => none
     | _ + 1, [] => none
     | fuel + 1, c :: cs => if t.isPrefixOf (c :: cs) then some [] else (go fuel cs).map (c :: ·)
-  match go (r.length + 1) r with
+  match go ((← get).total + 1) r with
   | none => fail .unexpectedEnd
   | some body =>
       if !body.all isChar then fail .invalidChar
@@ -244,7 +244,7 @@ def comment : P String := do
     | _ + 1, '-' :: '-' :: _ => none
     | fuel + 1, c :: cs => (go fuel cs).map (c :: ·)
     | _ + 1, [] => none
-  match go (r.length + 1) r with
+  match go ((← get).total + 1) r with
   | none => fail .invalidComment
   | some body =>
       if !body.all isChar then fail .invalidChar
@@ -297,13 +297,13 @@ def externalId : P ExternalId := do
   if ← startsWith "SYSTEM" then
     drop 6
     requireS
-    return .system (← quoted (fun _ => true) "system literal")
+    return .system (← quoted isChar "system literal")
   else if ← startsWith "PUBLIC" then
     drop 6
     requireS
     let pub ← quoted isPubidChar "public identifier"
     requireS
-    return .pub pub (← quoted (fun _ => true) "system literal")
+    return .pub pub (← quoted isChar "system literal")
   else fail (.expected "SYSTEM or PUBLIC")
 
 /-- `[28]` doctypedecl, after `<!DOCTYPE`. -/
@@ -367,7 +367,7 @@ def element : Nat → Nat → Limits → P RawNode
     let offset := st.total - st.rest.length
     expect "<"
     let n ← name
-    let (attrs, empty) ← attributes ((← rest).length + 1) #[]
+    let (attrs, empty) ← attributes ((← get).total + 1) #[]
     if empty then return .element offset n attrs []
     let children ← content fuel depth limits #[] #[]
     expect "</"

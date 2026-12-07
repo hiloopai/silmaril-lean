@@ -42,11 +42,11 @@ defined here.
 | §2.6 processing instructions, target `xml` reserved | Yes, kept as nodes |
 | §2.7 CDATA sections | Yes, kept as `cdata` nodes |
 | §2.8 XML declaration `[23]`–`[26]`, `[32]`, `[80]`–`[81]` | Yes |
-| §2.8 document type declaration `[28]` with external identifier `[75]` | Recorded only. The external subset is never read |
+| §2.8 document type declaration `[28]` with external identifier `[75]` | Recorded only, with `[11]`/`[12]` literals checked against `[2]` Char and `[13]` PubidChar. The external subset is never read |
 | §2.11 end-of-line handling | Yes |
 | §3.1 start/end/empty-element tags, WFC Element Type Match, Unique Att Spec, No `<` in Attribute Values | Yes |
 | §3.3.3 attribute-value normalization | As CDATA (no DTD declares other types) |
-| §4.1 character references, WFC Legal Character | Yes |
+| §4.1 character references, WFC Legal Character | Yes (any number of leading zeros) |
 | §4.1 entity references | The five predefined entities (§4.6) only |
 | §4.3.3 encodings | UTF-8 (strict), ISO-8859-1, US-ASCII; see below |
 | Namespaces §3–§6: QNames, declarations, scoping, default namespace, `xml`/`xmlns` reservations, prefix declared, unique expanded attribute names, no colons in PI targets | Yes |
@@ -72,7 +72,9 @@ defined here.
   `text` node.
 * **Bounds.** Element depth is limited by `Limits.maxDepth` (default 256).
   Loops are bounded by fuel derived from the input length. The bound is argued
-  in the module documentation and exercised by tests, but not proved.
+  in the module documentation and exercised by tests, but not proved. Fuel is
+  taken from the input length computed once, so parsing stays linear in the
+  number of tags rather than recomputing remaining lengths.
 * **Error offsets** count code points. A namespace error reports the start of
   its element, and a UTF-8 decoding error reports offset 0.
 
@@ -88,8 +90,11 @@ defined here.
   subtree. Examples are XHTML in `foreignObject` and RDF in `metadata`.
 * Attributes are classified as `plain` (no namespace), `xlink`, `xml`, or
   `foreign ns`. Values stay strings.
-* Text and CDATA become `text`. Comments and processing instructions are
-  dropped.
+* Text and CDATA become `text`, one node per XML text or CDATA node. Adjacent
+  nodes are not merged, so `a<![CDATA[b]]>` gives two nodes. Comments and
+  processing instructions are dropped.
+* A foreign subtree stays XML throughout, including SVG-namespace elements
+  nested inside it (for example SVG inside XHTML inside `foreignObject`).
 
 Not implemented: attribute microsyntaxes (path data, transforms, lengths,
 colours, `viewBox`), CSS in `style` elements and attributes, content models and

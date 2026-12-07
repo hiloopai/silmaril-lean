@@ -120,3 +120,20 @@ private meta def nested (n : Nat) : String :=
 #guard err (nested 257) == some .depthLimit
 #guard (parseWithError (b (nested 1000)) { maxDepth := 1000 }).toOption.isSome
 #guard ok ("<a>" ++ String.join (List.replicate 2000 "<b x='1'>t</b>") ++ "</a>")
+
+/-! ## Review regressions -/
+
+-- `[11]` SystemLiteral characters must satisfy `[2]` Char.
+#guard err "<!DOCTYPE a SYSTEM \"\x01\"><a/>" == some (.expected "system literal")
+#guard err "<!DOCTYPE a SYSTEM \"￾\"><a/>" == some (.expected "system literal")
+#guard err "<!DOCTYPE a PUBLIC 'p' '\x01'><a/>" == some (.expected "system literal")
+-- A declaration longer than 1024 bytes still selects its encoding.
+private meta def longDecl : Bytes :=
+  b ("<?xml version=\"1.0\"" ++ String.ofList (List.replicate 1100 ' ') ++ " encoding=\"ISO-8859-1\"?><a>") ++
+    [0xC3, 0xA9] ++ b "</a>"
+#guard (parse? longDecl).map (·.root) == some (.mk (q "a") (en "a") [] [] [.text "Ã©"])
+#guard (parse? (b ("<?xml version=\"1.0\"" ++ String.ofList (List.replicate 1100 ' ') ++
+    " encoding=\"ISO-8859-1\"?><a>") ++ [0xE9] ++ b "</a>")).isSome
+-- Character references may have any number of leading zeros.
+#guard root "<a>&#x0000000041;&#0000000066;</a>" == some (.mk (q "a") (en "a") [] [] [.text "AB"])
+#guard err "<a>&#x110000000;</a>" == some .invalidReference

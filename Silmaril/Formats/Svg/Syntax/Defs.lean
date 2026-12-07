@@ -13,8 +13,12 @@ namespace. This tree keeps its structure and nothing else:
   XML subtrees;
 * attributes are classified by namespace: no namespace, XLink, the `xml`
   namespace, or another namespace; their values stay strings;
-* character data and CDATA sections become `text`; comments and processing
-  instructions are not kept.
+* character data and CDATA sections become `text` nodes, one per XML text or
+  CDATA node: adjacent ones are not merged, so `a<![CDATA[b]]>` is two nodes;
+  comments and processing instructions are not kept;
+* a foreign subtree is kept as XML throughout, including any SVG-namespace
+  element nested inside it (for example SVG inside XHTML inside
+  `foreignObject`).
 
 Attribute microsyntaxes (path data, transforms, lengths, colours), CSS in
 `style` elements and attributes, content models, the DOM, referencing and

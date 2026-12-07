@@ -13,7 +13,7 @@ Decoding (XML 1.0 §4.3.3 and Appendix F):
 
 * a UTF-8 byte order mark is removed; the document must then be UTF-8;
 * otherwise the encoding is the one named by the XML declaration, read from the
-  ASCII bytes of `<?xml … ?>`, or UTF-8 when there is none;
+  ASCII bytes of `<?xml … ?>` (of any length), or UTF-8 when there is none;
 * UTF-8 (strict: an ill-formed sequence is a fatal error), ISO-8859-1 (each byte
   is the code point of the same value) and US-ASCII (bytes below `0x80`) are
   supported under the names listed in `encodingOf?`;
@@ -49,10 +49,12 @@ def encodingOf? (name : String) : Option Encoding :=
 def latin1Chars (bytes : Bytes) : List Char := bytes.map fun b => Char.ofNat b.toNat
 
 /-- The encoding name of an XML declaration at the start of the bytes, read as
-    ASCII (Appendix F). `none` when there is no well-formed declaration or it
-    has no encoding declaration. -/
+    ASCII (Appendix F). The declaration is read to its `?>` however long it is,
+    so the encoding chosen here is the one the full parse later sees. `none`
+    when there is no well-formed declaration (the full parse then rejects the
+    document) or it has no encoding declaration. -/
 def declaredEncoding? (bytes : Bytes) : Option String :=
-  let head := latin1Chars (bytes.take 1024)
+  let head := latin1Chars bytes
   if "<?xml".toList.isPrefixOf head && (head.drop 5).head?.any isS then
     match (do drop 5; xmlDecl : P XmlDecl).run ⟨head, head.length⟩ with
     | .ok (decl, _) => decl.encoding
