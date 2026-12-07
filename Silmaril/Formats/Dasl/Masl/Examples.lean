@@ -141,6 +141,9 @@ def rootSourcemap : Value :=
 example : validate rootSourcemap = false := by decide +kernel
 example : (effective? rootSourcemap).map (·.headers) = some [] := by decide +kernel
 example : (effective? rootSourcemap).map (·.resources.length) = some 2 := by decide +kernel
+example : validate (obj [("speculation-rules", str "/m"), ("resources", obj [
+    ("/", obj [("src", lnk rawCid)]), ("/m", obj [("src", lnk rawCid)])])]) = false := by
+  decide +kernel
 
 /-- Headers in other casing, `content-encoding`, unlisted fields and root
 headers in Bundle Mode are all ignored. -/
