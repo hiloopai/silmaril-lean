@@ -1,6 +1,7 @@
 module
 
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.StoreBinds.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ReturnJoin.Prefix.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.BlockFootprint.Defs
@@ -152,7 +153,29 @@ private meta def fixture (suffix : String) := IO.FS.readFile
     let receipt := {ret with constants := [], extracted := ret.original, primitiveValue := ret.original}
     let a := ReturnJoin.Prefix.arithmetic base 23
     if checked : ReturnJoin.Prefix.check base receipt e it g 23 a = true then
-      have _certificate := ReturnJoin.Prefix.of_selected base receipt e it g a chosen checked
+      let w := ReturnJoin.Prefix.extend base 23 a
+      if hs : Admission.StoreBinds.check w s e it write = true then
+        let some source := WritePayload.link linked.pointer write | throw (IO.userError "store source attachment")
+        have _joint := Admission.StoreBinds.joint_of_selected source base s receipt e it g a chosen checked hs
+        let some yes := Admission.atSlot s 130 | throw (IO.userError "installed yes producer")
+        let some no := Admission.atSlot s 115 | throw (IO.userError "installed no producer")
+        let pnvi := base.rf.pnvi
+        let movePointer (k : String) :=
+          let ptr := pnvi.pointer k
+          if k == wireName "_502_546!107" then {ptr with index := ptr.index + 1} else ptr
+        let moved := {pnvi with pointer := movePointer}
+        let movedBase := {base with rf := {base.rf with write := {base.rf.write with pnvi := moved}}}
+        let movedW := ReturnJoin.Prefix.extend movedBase 23 a
+        let swapped := {s with slots := s.slots.map fun q =>
+          if q.index == yes.index then {q with term := no.term} else q}
+        unless ReturnJoin.Prefix.check movedBase receipt e it g 23 a &&
+            ReturnJoin.eval movedW receipt receipt.original == some (.loadedInt (.specified 23)) &&
+            Admission.StoreBinds.eval movedW s yes.term == some (.bool false) &&
+            !Admission.StoreBinds.check movedW s e it write &&
+            Admission.StoreBinds.eval w s no.term == some (.bool true) &&
+            !Admission.StoreBinds.check w swapped e it write do
+          throw (IO.userError "store attachment accepted a moved pointer or substituted true root")
+      else throw (IO.userError "store producer roots in the return-prefix valuation")
       let bad := {a with signedRemainder := a.signedRemainder + 1}
       let changed := ReturnJoin.Prefix.extend base 23 bad
       unless ReturnJoin.satisfied changed receipt &&
