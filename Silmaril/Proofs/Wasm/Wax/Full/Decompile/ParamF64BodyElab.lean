@@ -10,10 +10,6 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab
 open Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full.Decompile.Param.F64BodyElab
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedTactic false
-set_option linter.unnecessarySeqFocus false
-
 theorem resolveValType_f64 (env : ModuleEnv) (loc : Loc) (s : State) :
     resolveValType loc .f64 env s = .ok (⟨.f64, none⟩, s) := by
   unfold resolveValType
