@@ -1,4 +1,4 @@
-# Standalone clocked replay for bare-`*` `XADD`
+# Clocked replay for generated `XADD` (standalone, wire, and typed clean `EXEC`)
 
 > **Landing status (merged on `main`):**
 > - **Semantic-only standalone clocked replay:**
@@ -9,17 +9,24 @@
 >   [PR #8008](https://github.com/hiloopai/silmaril-lean/pull/8008)
 >   (main merge commit [`4f0717e5d1259afcf1c8b726eb7ab0eff02fa123`](https://github.com/hiloopai/silmaril-lean/commit/4f0717e5d1259afcf1c8b726eb7ab0eff02fa123),
 >   PR head `0837dc1a422d7ab3f87cc965e2f24b0b7906bb48`).
+> - **Typed clean-`EXEC` shared-snapshot replay (`typed-exec-replay`):**
+>   [PR #8044](https://github.com/hiloopai/silmaril-lean/pull/8044)
+>   (main merge commit [`3065e70a3b3a5c5e1282f7f6070121d142251974`](https://github.com/hiloopai/silmaril-lean/commit/3065e70a3b3a5c5e1282f7f6070121d142251974),
+>   PR head `dc547f78f79139464ed2cfd10c7fa44ad188d4a6`).
 >
-> Neither tranche claims full client scheduling, `MULTI`/`EXEC` batched replay,
-> raw Redis time-trace extraction, or bare-`*` admission in the broader
+> None of these tranches claims full client scheduling, wire transaction
+> (`MULTI`/`EXEC`) admission, `WATCH`, `DISCARD`, key-expiry integration, raw
+> Redis time-trace extraction, or bare-`*` admission in the broader
 > `StreamArgv` / `WireHistory.Streams` / `WireExec.Streams` profiles.
 
 This experimental profile extends the typed generated stream ID model
 ([PR #6791](https://github.com/hiloopai/silmaril-lean/pull/6791),
 [stream-generated-ids.toml](stream-generated-ids.toml)) with an explicit
-clocked-replay layer for standalone `XADD key [NOMKSTREAM] * field value ...`
-and interleaved `<ms>-*` / explicit-ID stream commands against pinned Redis OSS
-**8.12.0 GA** (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`, [reference.json](../reference.json)).
+clocked-replay layer for standalone `XADD key [NOMKSTREAM] * field value ...`,
+interleaved `<ms>-*` / explicit-ID stream commands, a standalone generated-`XADD`
+wire profile, and typed clean-`EXEC` shared-snapshot batches against pinned
+Redis OSS **8.12.0 GA** (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`,
+[reference.json](../reference.json)).
 
 [Evidence TOML (semantic)](stream-clocked-replay.toml) ·
 [Definitions (semantic)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Defs.lean) ·
@@ -33,6 +40,14 @@ and interleaved `<ms>-*` / explicit-ID stream commands against pinned Redis OSS
 [Kernel checks (wire)](../../../../Silmaril/Servers/Redis/StreamArgv/ClockedGenerated/Checks.lean) ·
 [Wire axiom audit](../../../../tests/servers/redis-data/ClockedGeneratedWireAxioms.lean) ·
 [Wire runtime probe](../../../../tests/servers/redis-data/probe_stream_clocked_wire.py) ·
+[Evidence TOML (typed EXEC)](stream-clocked-exec.toml) ·
+[Definitions (typed EXEC)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Defs.lean) ·
+[Theorems (typed EXEC)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Thms.lean) ·
+[Proofs (typed EXEC)](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedExec/Basic.lean) ·
+[Kernel checks (typed EXEC)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Checks.lean) ·
+[Typed EXEC axiom audit](../../../../tests/servers/redis-data/ClockedExecAxioms.lean) ·
+[Typed EXEC runtime probe](../../../../tests/servers/redis-data/probe_stream_clocked_exec.py) ·
+[Typed EXEC profile](typed-exec.md) ·
 [Generated-ID profile](stream-generated-ids.toml) ·
 [Wire stream profile](wire-streams.md)
 
@@ -211,13 +226,15 @@ against the pinned Redis 8.12.0 Docker image
 cd tests/servers/redis-data && python3 -B probe_stream_generated_ids.py
 ```
 
-### 3. `EXEC` time-sharing source audit (source-audit only)
+### 3. `EXEC` time-sharing source audit (recorded in PR #7932; modeled in PR #8044)
 
-PR #7932 records the `EXEC` snapshot-sharing mechanism in pinned Redis 8.12.0
+PR #7932 recorded the `EXEC` snapshot-sharing mechanism in pinned Redis 8.12.0
 (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`) as a **source-audit seam only**
 (`[exec_time_sharing].implemented = false` in
-[stream-clocked-replay.toml](stream-clocked-replay.toml); neither modeled in
-Lean nor runtime-measured by this tranche):
+[stream-clocked-replay.toml](stream-clocked-replay.toml)); PR #8044 subsequently
+modeled this shared-snapshot mechanism for typed clean-`EXEC` batches (see
+[Typed clean-`EXEC` shared-snapshot replay (PR #8044)](#typed-clean-exec-shared-snapshot-replay-pr-8044)
+below):
 
 - `commandTimeSnapshot()` ([`src/server.c` lines 263–277][server-c-snap])
   returns `server.cmd_time_snapshot`.
@@ -347,31 +364,214 @@ lake env lean --run tests/servers/redis-data/ClockedGeneratedWireAxioms.lean
 cd tests/servers/redis-data && python3 -B probe_stream_clocked_wire.py
 ```
 
+## Typed clean-`EXEC` shared-snapshot replay (PR #8044)
+
+[PR #8044](https://github.com/hiloopai/silmaril-lean/pull/8044)
+([`3065e70a3b3a5c5e1282f7f6070121d142251974`](https://github.com/hiloopai/silmaril-lean/commit/3065e70a3b3a5c5e1282f7f6070121d142251974),
+[stream-clocked-exec.toml](stream-clocked-exec.toml)) models typed clean-`EXEC`
+shared-snapshot replay in namespace
+`Silmaril.Servers.Redis.Data.Stream.Generated.ClockedExec`
+([Defs.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Defs.lean),
+[Thms.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Thms.lean),
+[Proofs](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedExec/Basic.lean),
+[Checks.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Checks.lean)).
+Rather than introducing a new replay engine, it composes
+`ClockedReplay.replayTrace` / `ClockedReplay.TraceResult`, `State.Legal`, and
+`Data.TypedExec` (`TypedExec.batchLog`, `TypedExec.atomicWith`).
+
+### Nonempty clean FIFO batch and one explicit outer snapshot
+
+- **Typed generated-`XADD`-only nonempty clean FIFO batch:**
+  `Batch` stores `head : Generated.Command` and `tail : List Generated.Command`,
+  representing an already-admitted clean `MULTI` FIFO of generated-`XADD`
+  commands (bare-`*`, `<ms>-*`, optional `NOMKSTREAM`). `Batch.toList` is
+  always nonempty (`Batch.toList_ne_nil`) and `Batch.length` is always positive
+  (`Batch.length_pos`). Because the tranche is typed-only, queue-time wire
+  admission, `DISCARD`, and `WATCH` are outside this layer.
+- **One explicit outer execution-unit snapshot distinct from queue origins:**
+  A single `now : UInt64` is supplied once for the entire `EXEC` and replicated
+  across every FIFO slot via
+  `sharedTrace now batch := batch.toList.map (now, ·)`
+  (`sharedTrace_length`, `sharedTrace_commands`, `sharedTrace_uniform`).
+  Queued origin (the structural index `0, 1, …` in the client's FIFO) is kept
+  separate from execution time (the shared outer `commandTimeSnapshot()`); no
+  per-slot timestamp is supplied or permitted.
+
+### Exact reply list, final store, and handler-error continuation
+
+- **Executable runner and relational specification:**
+  `execBatch now store batch` runs
+  `ClockedReplay.replayTrace store (sharedTrace now batch)`, threading `store`
+  through FIFO slots where each slot executes
+  `slotStep now store cmd := Generated.step now store cmd` at the same `now`,
+  and projects `(ops.map State.Op.resp, final)` (`execBatchFull` retains the
+  full operation log; `execResponses` projects the reply list).
+  `BatchResult now store₀ batch ops store₁` is defined as
+  `ClockedReplay.TraceResult store₀ (sharedTrace now batch) ops store₁`, and
+  `ExecResult now store₀ batch replies store₁` asserts the existence of `ops`
+  satisfying `BatchResult` with `ops.map State.Op.resp = replies`.
+- **Soundness, exact equivalence, and reply count:**
+  - `execBatch_sound` proves `execBatchFull` satisfies `BatchResult`.
+  - `execBatch_iff` proves
+    `ExecResult now store₀ batch replies store₁ ↔ execResponses now store₀ batch = replies ∧ (execBatch now store₀ batch).2 = store₁`,
+    so fixing `(now, store₀, batch)` uniquely determines both the exact reply
+    list and the final store.
+  - `execResponses_length` proves
+    `(execResponses now store batch).length = batch.length`.
+- **Handler errors continue:**
+  Inner runtime errors (such as `WRONGTYPE` on a string key) and `NOMKSTREAM`
+  missing-key `null` responses are preserved in their corresponding reply slots
+  without aborting the batch; the failing slot leaves that key's store entry
+  unchanged while subsequent slots continue executing against the threaded
+  store.
+
+### Outer atomic `EXEC` bridge (`execResult_iff_atomicWith`) and origin recovery (`originIndex_eq`)
+
+- **Single atomic outer `EXEC` step (`execResult_iff_atomicWith`):**
+  ```lean
+  theorem execResult_iff_atomicWith (now : UInt64) (s : Store) (batch : Batch)
+      (replies : List Response) (s' : Store) :
+      ExecResult now s batch replies s' ↔
+        TypedExec.atomicWith (Silmaril.Servers.State.Atomic.ofFun (slotStep now)) s
+          (.exec batch.toList) (.exec replies) s'
+  ```
+  This bridges `ExecResult` to
+  [`TypedExec.atomicWith`](../../../../Silmaril/Servers/Redis/Data/TypedExec/Defs.lean),
+  proving that the shared-snapshot FIFO executes as a single atomic outer
+  `EXEC` transition (with no intervening commands and matching reply length)
+  rather than merely naming it atomic.
+- **General origin recovery (`originIndex_eq`):**
+  `originIndex ops i := (ops[i]?).map (·.req.2)` projects out the shared
+  snapshot to recover the queued command at slot `i`. `originIndex_eq` proves
+  universally that for any `ops` satisfying
+  `BatchResult now store₀ batch ops store₁` and any `i : Nat`,
+  `originIndex ops i = batch.toList[i]?` (yielding `some cmd` in bounds and
+  `none` past the end of the batch).
+
+### Clock erasure and the disallowed independent-slot-times example
+
+- **Batch clock erasure (`batchClockInsensitive`, `clockInsensitive_batch`):**
+  `batchClockInsensitive batch` (decidable) holds when every command in
+  `batch.toList` satisfies `ClockedReplay.isClockInsensitive cmd = true` (for
+  example, a batch of `<ms>-*` commands). `clockInsensitive_batch` proves that
+  for any such batch and any two shared snapshots `now₁`, `now₂`,
+  `execBatch now₁ store batch = execBatch now₂ store batch`.
+- **Disallowed independent-slot-times counterexample (`independentTrace`):**
+  Replicating one `now` across slots is a genuine semantic constraint, not an
+  implementation detail. `independentTrace timestamps commands := timestamps.zip commands`
+  assigns each slot its own timestamp. In
+  [`ClockedExec/Checks.lean`](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Checks.lean),
+  two bare-`*` `XADD`s to the same empty key under `independentTrace [5, 10]`
+  produce `[(5, 0), (10, 0)]`, whereas under the shared-snapshot model
+  `execResponses 5` produces `[(5, 0), (5, 1)]` and `execResponses 10` produces
+  `[(10, 0), (10, 1)]` (`(5, 1) ≠ (10, 0)` and `(10, 0) ≠ (5, 0)`). Thus
+  independent per-slot times admit a reply pair that no single shared snapshot
+  can produce.
+
+### Typed clean-`EXEC` evidence classes (strictly separated)
+
+1. **Lean guarantees (universal theorems and separate concrete kernel witnesses):**
+   - **Universal theorems**
+     ([Thms.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Thms.lean),
+     proved in
+     [Proofs/Basic.lean](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedExec/Basic.lean),
+     axiom-audited by
+     [ClockedExecAxioms.lean](../../../../tests/servers/redis-data/ClockedExecAxioms.lean)):
+     all six public theorems (`execBatch_sound`, `execBatch_iff`,
+     `execResponses_length`, `clockInsensitive_batch`,
+     `execResult_iff_atomicWith`, `originIndex_eq`) depend only on standard
+     Lean axioms (`propext`, `Classical.choice`, `Quot.sound`), with no `sorry`
+     and no `native_decide`.
+   - **Concrete kernel-checked witnesses**
+     ([Checks.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Checks.lean)):
+     finite `rfl` / `decide` examples—distinct from the universal theorems
+     above—covering sequential bare-`*` on one empty stream, two fresh keys
+     sharing one millisecond directly, `WRONGTYPE` error preservation and store
+     continuation, the `independentTrace [5, 10]` counterexample, `<ms>-*`
+     clock erasure (`0` vs. `999`), nonempty batch and reply-length invariants,
+     in-bounds and out-of-bounds origin indexing, `NOMKSTREAM` missing-key
+     `null` continuation, concrete forward/backward/`iff` instances of
+     `execResult_iff_atomicWith`, and concrete corollaries of `originIndex_eq`.
+2. **Redis 8.12.0 source audit (pinned at `215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`; not C refinement):**
+   Recorded under `[sources.*]` and `[exec_time_sharing]` in
+   [stream-clocked-exec.toml](stream-clocked-exec.toml):
+   - `commandTimeSnapshot()` ([`src/server.c` lines 263–277][server-c-snap])
+     returns `server.cmd_time_snapshot`.
+   - `enterExecutionUnit` ([`src/server.c` lines 1450–1462][server-c-enter])
+     guards snapshot capture on `server.execution_nesting == 0`; in `call()`
+     ([`src/server.c` lines 4222–4290][server-c-call]), the outer `EXEC` call
+     transitions `0 → 1` (taking one snapshot) while each inner queued `call()`
+     transitions `1 → 2` (skipping refresh).
+   - `execCommand` ([`src/multi.c` lines 127–257][multi-c-exec]) iterates
+     `c->mstate.commands[j]` in FIFO submission order (`0 … count - 1`) and
+     records per-handler errors (e.g., `WRONGTYPE`) in the reply array without
+     aborting the batch.
+   - `streamNextID` ([`src/t_stream.c` lines 349–358][t-stream-nextid]) reads
+     `commandTimeSnapshot()` for bare-`*` ID derivation.
+   - **Audit narrowing:** This source audit is specific to the stream `XADD`
+     path; other Redis handlers reading `commandTimeSnapshot()` (such as key
+     expiry) also share the outer snapshot in C but are not modeled here, and
+     the source audit is not a C refinement proof.
+3. **Finite runtime observations (independent of Lean):**
+   [`tests/servers/redis-data/probe_stream_clocked_exec.py`](../../../../tests/servers/redis-data/probe_stream_clocked_exec.py)
+   (recorded under `[runtime_probes]` in
+   [stream-clocked-exec.toml](stream-clocked-exec.toml)) runs six finite
+   scenarios against the pinned Redis 8.12.0 Docker image
+   `docker.io/library/redis@sha256:29f0fcb48d8fe958e80767ca3f92d30aae798f940f257764620be3eec1b2fce5`:
+   `shared_snapshot_bare_auto` (5 bare-`*` `XADD`s to one key bracketed by
+   queued `TIME` commands, asserting one shared millisecond bounded by `TIME`
+   and consecutive sequences `0..4`), `shared_snapshot_two_keys` (two fresh
+   keys both receiving `(now, 0)` at the same millisecond),
+   `inner_error_continues` (`WRONGTYPE` preserved, string key intact,
+   subsequent `XADD` succeeds), `nomkstream_in_exec` (`NOMKSTREAM` on a missing
+   key returns `null`, key remains absent, subsequent `XADD` succeeds),
+   `ms_star_in_exec` (far-future `99999999999999-*` seeds the stream past
+   current time so bare-`*` compensates via successor without wall-clock
+   sleeps), and `deterministic_replay` (3 independent trials showing the same
+   single-millisecond consecutive-sequence pattern). Equal milliseconds are
+   established structurally and bounded by `TIME` rather than via wall-clock
+   sleeps; these finite probes are independent of Lean and do not prove C
+   refinement.
+
+```sh
+lake build --wfail +Silmaril.Servers.Redis.Data.Stream.Generated.ClockedExec.Checks
+lake env lean --run tests/servers/redis-data/ClockedExecAxioms.lean
+cd tests/servers/redis-data && python3 -B probe_stream_clocked_exec.py
+```
+
 ## Exclusions and scope boundaries
 
-Recorded under `[excluded]` in [stream-clocked-replay.toml](stream-clocked-replay.toml)
-and [stream-clocked-wire.toml](stream-clocked-wire.toml), the following remain
-**outside both PR #7932 and PR #8008**:
+Recorded under `[excluded]` in [stream-clocked-replay.toml](stream-clocked-replay.toml),
+[stream-clocked-wire.toml](stream-clocked-wire.toml), and
+[stream-clocked-exec.toml](stream-clocked-exec.toml), the following remain
+**outside PR #7932, PR #8008, and PR #8044**:
 
+- **Wire transaction admission and transaction lifecycle:** `ClockedExec`
+  (PR #8044) is typed-only for already-admitted clean FIFOs; RESP2/inline
+  `MULTI`/`EXEC` transaction wire parsing, queue-time admission errors (arity,
+  ACL), `DISCARD`, and `WATCH`/dirty-queue abort are not covered.
 - **Broader wire profiles and non-admitted forms:** `StreamArgv.ClockedGenerated`
   (PR #8008) is a standalone generated-`XADD`-only serial prefix profile; it
   does not admit explicit IDs, trim options, other option orders, or other
   command families, and the broader `StreamArgv`, `WireHistory.Streams`, and
   `WireExec.Streams` profiles still do not admit bare-`*` (the separately named
   generated-aware profile in [wire-streams.md](wire-streams.md) covers
-  clock-free `<ms>-*` only).
-- **Full client scheduling / concurrent interleaving:** replay consumes a
-  predefined serial order with externally supplied timestamps; multi-client
-  scheduling and reordered schedules are outside this profile (the serial order
-  cut boundary is witnessed in `ClockedGenerated/Checks.lean`).
-- **`EXEC` batched replay** (the nesting-guard time-sharing seam above is
-  source-audited only, not implemented).
-- **Raw Redis time-trace extraction:** timestamps are explicit `List UInt64`
-  inputs supplied to `wireReplay` / `replayTrace`, not extracted from live
-  Redis wire captures or server internals.
-- **`WATCH`**, key-expiry integration, and `ClockedSession.Millis` unification.
-- **Generated trimming** (bare-`*` or `<ms>-*` combined with `MAXLEN`/`MINID`).
-- **`Data.Sequential` routing** of bare-`*`.
+  clock-free `<ms>-*` only). Explicit-ID `XADD` inside `EXEC` is also not
+  modeled in `ClockedExec`.
+- **Full client scheduling / concurrent interleaving:** standalone replay
+  consumes a predefined serial order with externally supplied timestamps, and
+  `ClockedExec` models a single atomic outer `EXEC` batch; concurrent client
+  interleaving across `EXEC` boundaries, multi-client scheduling, reordered
+  schedules, and a general transaction refactor remain outside these tranches
+  (the serial order cut boundary is witnessed in `ClockedGenerated/Checks.lean`).
+- **Raw Redis time-trace extraction:** timestamps are explicit `UInt64` /
+  `List UInt64` inputs supplied to `replayTrace` / `wireReplay` / `execBatch`,
+  not extracted from live Redis wire captures or server internals.
+- **Key-expiry integration:** `ClockedStore.Database` and
+  `ClockedSession.Millis` unification are not covered.
+- **Generated trimming, `Data.Sequential` routing, and scripts:** bare-`*` or
+  `<ms>-*` combined with `MAXLEN`/`MINID`, `Data.Sequential` routing of
+  bare-`*`, and `EVAL`/script atomicity remain outside scope.
 - **Redis C refinement** (unproved).
 
 [server-h-mstime]: https://github.com/redis/redis/blob/215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2/src/server.h#L47
