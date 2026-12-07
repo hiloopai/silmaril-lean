@@ -29,7 +29,10 @@ of `Parse.blockInstr`, with no block type:
 * `exprTail_lbrace`, `blockInstr_if_noelse`, `blockInstr_if_noelse_ident_seq`: the untyped
   `if c { a }` without `else`.
   * The condition is any `expr` result ending at `{`.
-  * The token after `}` must not be `else`; otherwise production reads a two-armed `if`.
+  * The token after `}` must not be `else`; otherwise production reads a two-armed `if`. End of
+    input is covered: production `lex` ends every token array with `.eof`, so there the
+    follower is `u = .eof`. A token array with no token after `}` cannot come from `lex`, and is
+    out of scope.
   * The block type is `{[] → []}` and the `else` branch is `none`.
   * This is a parser fact only. The result-bearing `if` without `else` (`if c => T { a }`) is
     deliberately left out, so nothing here suggests it is valid.

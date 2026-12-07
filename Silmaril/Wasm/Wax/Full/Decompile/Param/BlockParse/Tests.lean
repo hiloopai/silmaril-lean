@@ -50,6 +50,14 @@ def ifNo (c : Instr Loc) (es : List (Instr Loc)) : Instr Loc :=
 -- `if c { a }` without `else`, before `;` and before another statement.
 #guard blockOf "if x_0 { x_1; };" == some (ifNo (get "x_0") [get "x_1"], true)
 #guard (blockOf "if x_0 { x_1; } x_2;").map (·.1) == some (ifNo (get "x_0") [get "x_1"])
+-- At end of input: production `lex` ends every token array with `.eof`, so the follower is `.eof`,
+-- which is not `else`. `blockInstr_if_noelse` covers this case with `u = .eof`.
+#guard match lex "if x_0 { x_1; }".toUTF8 with
+  | .ok ts => match (Parse.blockInstr ts 20).run 0 with
+    | .ok (x, j) => relocInstr Loc.dummy x == ifNo (get "x_0") [get "x_1"] &&
+        (ts[j]?.map (·.tok)) == some .eof
+    | .error _ => false
+  | .error _ => false
 -- With `else` after `}`, production reads a two-armed `if`, hence the follower condition.
 #guard (blockOf "if x_0 { x_1; } else { x_2; };").map (·.1) !=
   some (ifNo (get "x_0") [get "x_1"])
