@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.JointWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonTid.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Thms
@@ -1108,8 +1109,18 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                                       if htnum : Admission.OrdinaryVerdicts.Reverse.CommonTid.checkSource tid ex = true then
                                         have tidRace := Admission.OrdinaryVerdicts.Reverse.CommonTid.joint_of_build
                                           builtEx hpart hmem hi (w.clock ∘ emb) tid races htidx htnum hrace
-                                        have _together := And.intro _joint tidRace
-                                        pure ()
+                                        if inventory : Admission.OrdinaryVerdicts.Reverse.JointWindow.indexed tid races rel = true then
+                                          have window := Admission.OrdinaryVerdicts.Reverse.JointWindow.joint_of_build
+                                            builtEx (w.clock ∘ emb) tid races rel inventory hpart hmem hi htidx htnum hrace hs ht hrel
+                                          have _together := And.intro (And.intro _joint tidRace) window
+                                          let withoutE4 := tid.cat.entries.filter fun r => r.key != "tid" || r.fromAid != 4
+                                          let repeated := tid.cat.entries ++ Admission.OrdinaryVerdicts.Reverse.CommonTid.roots tid.cat
+                                          let missing := {tid with cat := {tid.cat with entries := withoutE4}}
+                                          let duplicate := {tid with cat := {tid.cat with entries := repeated}}
+                                          unless !Admission.OrdinaryVerdicts.Reverse.JointWindow.indexed missing races rel &&
+                                              !Admission.OrdinaryVerdicts.Reverse.JointWindow.indexed duplicate races rel do
+                                            throw (IO.userError "joint ordinal inventory accepted omission or duplicate")
+                                        else throw (IO.userError "joint ordinal inventory")
                                       else throw (IO.userError "Common TID literal or typed endpoint")
                                     else throw (IO.userError "Common TID queue attachment")
                                   else throw (IO.userError "race/conflict inventory or dependency wiring")

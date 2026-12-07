@@ -413,3 +413,20 @@ Apply `common-tid-v1.patch` after `hb-export-v1.patch` and replay with
 
 Other Common/non-CAT batches remain out of scope. This result establishes
 neither capture authenticity nor whole-query adequacy.
+
+## Joint ordinal inventory
+
+`JointWindow.joint_of_build` checks the union of the Common TID,
+race/conflict, and release-sequence definition windows: 186 positions at
+388–393, 592–663, and 1132–1239. The inventory is a permutation of the
+specified duplicate-free ordinals. Each entry uses its checked receipt's
+memory start and local slot, and keeps its own typed AST and reference
+for evaluation. The result evaluates every selected root to `true` in one
+source-built `Mo.withClocks` interpretation. The operational regression
+joins all three existing receipts and checks rejection of omitted inactive
+E4 and duplicate TID entries. No native mode or fixture changes are needed.
+
+These are previously proved roots, now with one ordinal inventory and
+one denotation certificate. This neither establishes capture authenticity
+nor joins the scalar/return interpretation to the CAT interpretation. It
+proves no race verdict, UB result, admission, or whole-query satisfaction.
