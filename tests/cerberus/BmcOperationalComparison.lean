@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.CommonWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.RfWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.OrderWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.Thms
@@ -78,6 +79,41 @@ private meta def declarations (a : MemoryAssertions.Capture) : Nat → Nat → L
         (d.name, d.domain.map (sortKey a 8), sortKey a 8 d.range) :: children
       else children
     | none => []
+
+open Admission.SharedAlgebra in
+private meta def checkCommonControls (scalar : ReturnJoin.Valuation)
+    (extension : Admission.OrdinaryVerdicts.Reverse.Extension) (inputs : Admission.Inputs)
+    (prior : CommonWindow.Prior) (en : Enumerator.Capture) (it : Enumerator.Iteration) : IO Unit := do
+  let admission := prior.scalar
+  let roots := CommonWindow.roots inputs
+  unless roots.all (fun r => (en.slots[r.ordinal]?).any (fun q =>
+      !(en.typedRefs.any (·.identity == q.root)))) do
+    throw (IO.userError "Common capture now has direct typed Enumerator referents")
+  let normal := CommonWindow.location scalar extension
+  let wrongActive := {extension with loc := fun a b => if a == 1 && b == 3 then !(normal a b) else normal a b}
+  let rowOnly := {extension with loc := fun a b => if a == 4 then normal a b else extension.loc a b}
+  let colOnly := {extension with loc := fun a b => if b == 4 then normal a b else extension.loc a b}
+  let locOk := CommonWindow.checkLocation scalar extension
+  unless extension.loc 4 3 && !normal 4 3 && !normal 3 4 &&
+      !locOk (apply scalar wrongActive) && !locOk (apply scalar rowOnly) && !locOk (apply scalar colOnly) do
+    throw (IO.userError "Common location control accepted active-row change or missing E4 direction")
+  let some first := roots.find? (·.ordinal == 435) | throw (IO.userError "missing Common ordinal 435")
+  let before := merge (apply scalar extension) (CommonWindow.addressLeaves scalar)
+  unless ExactRf.Semantics.evalWith before first.ast 56 first.term == some (.bool false) do
+    throw (IO.userError "ordinal 435 no longer witnesses the original location conflict")
+  let some other := Admission.atSlot admission 436 | throw (IO.userError "missing Common attachment control")
+  let changed := {admission with slots := admission.slots.map fun q =>
+    if q.index == 435 then {q with term := other.term} else q}
+  let some slot := en.slots[435]? | throw (IO.userError "missing Common queue occurrence")
+  -- Give the slot an optional but deliberately wrong typed referent. Test
+  -- attachment only, not acceptance of this synthetic Enumerator capture.
+  let wrongRef := {en with ret := {en.ret with expression := {en.ret.expression with identity := slot.root}}}
+  unless !CommonWindow.attached changed en it first && !CommonWindow.attached admission wrongRef it first do
+    throw (IO.userError "Common slot accepted a different typed root")
+  let some nonReturn := prior.ret.slots.head? | throw (IO.userError "missing return control root")
+  let wrongReturn := {prior with ret := {prior.ret with original := nonReturn.installed}}
+  unless !CommonWindow.replays (CommonWindow.apply scalar extension) wrongReturn do
+    throw (IO.userError "Common preservation accepted a different original return")
 
 private meta def checkCut {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
     {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} {u : Upstream} {es : List Emission}
@@ -1193,6 +1229,14 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                                                       unless !Admission.SharedAlgebra.RfWindow.check av wrong exactRf admission en it &&
                                                           !Admission.SharedAlgebra.RfWindow.check av merged exactRf exchanged en it do
                                                         throw (IO.userError "RF atlas accepted a different selector or wrong installed tree")
+                                                      let prior : Admission.SharedAlgebra.CommonWindow.Prior :=
+                                                        ⟨admission, receipt, tid, races, rel, orderSlices, exactRf⟩
+                                                      if commonOk : Admission.SharedAlgebra.CommonWindow.check scalar extension
+                                                          sk.shape mem inputs prior en it = true then
+                                                        have _common := Admission.SharedAlgebra.CommonWindow.joint
+                                                          scalar extension sk.shape mem inputs prior en it commonOk
+                                                        checkCommonControls scalar extension inputs prior en it
+                                                      else throw (IO.userError "Common attachment or prior-root preservation")
                                                     else throw (IO.userError "exact RF attachment or compatibility at 358–359")
                                                     let shifted := {out with queue := {out.queue with memory :=
                                                       {out.queue.memory with start := out.queue.memory.start + 1}}}

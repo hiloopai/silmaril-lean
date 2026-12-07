@@ -483,9 +483,44 @@ transports the older ExactRF proof by per-application agreement with the
 same shared algebra. The regression rejects both a different E2 selector
 and an E5 tree substituted at the unchanged E2 queue position.
 
+### Reconciling the 66 address and Common roots
+
+`SharedAlgebra.CommonWindow.joint` adds exactly 394–417 and 424–465 to
+that 945-root cut. It fills `base_addr_1!138` and `addr_max!158` from the
+pointer valuation; no allocator bound coordinates are supplied. At
+ordinal 435 the raw ordered equation for `same_loc!154(E4,E3)` requires
+false, while the old CAT location matrix gives true. Filling address
+leaves alone therefore makes that root false. The new interpretation
+computes the raw PNVI location RHS on **both** the row and the column
+incident to inactive E4, using checked read/write classifications and the
+base and maximum indices. It leaves every other location coordinate and
+all CAT relation denotations unchanged. It does not reuse the scalar
+`same_loc` readout as the new bit.
+
+The kernel-checked replay rechecks each of the 945 prior roots and the
+original return under this one resulting algebra. It proves truth at the
+roots, not equality of changed intermediate operands. It also checks all
+66 new roots: typed source syntax from ExactRF, PointerSupport,
+WritePayload and SameLocation; whole-tree `SameTerm` against Admission;
+and the role, within-memory slot, and pre-block occurrence from
+Enumerator. The 1,011 ordinals are distinct and in bounds. The original
+return still evaluates to `specified_Int 23`. Controls reject an
+active-row mutation, either one-sided E4 correction, and insertion of a
+different tree at the same Common position.
+
+**Paired-capture boundary.** The committed Enumerator's typed referents
+are for the return, tracked terms, and iteration outputs. None of the
+66 Common slot identities has a typed referent. The check therefore uses
+the typed sidecar-to-Admission join plus Enumerator's occurrence check,
+not a direct typed-tree equality with Enumerator for these slots. If a
+slot has a typed referent, the checker additionally requires a direct
+whole-tree match to it; a synthetic wrong referent is rejected. Numeric
+wire identities are not interpreted as AST indices. This does not prove
+that two files came from the same native invocation.
+
 ### Remaining queue coverage
 
-The original 1,315-row queue leaves 370 positions outside the joint cut.
+The original 1,315-row queue leaves 304 positions outside the joint cut.
 The split below distinguishes known older, separately checked slices from
 positions for which no exact-root truth certificate was identified in
 this inventory. A shape or operand check alone does not count.
@@ -497,26 +532,12 @@ this inventory. A shape or operand check alone does not count.
 | 93–173, excluding its 29 joined BindLets | 52 | 21 guard-support roots (136–143, 145–153, 155, 157–159) and four pointer roots (99, 156, 172, 173) in the earlier checked admission slice |
 | 176–177 | 2 | None; memory setup |
 | 178–285 | 108 | Dependency structure, not the full raw dependency truth grids |
-| 382–501, except 388–393 | 114 | 66 Common roots: 394–417 and 424–465 (guards, types, base/max addresses, `rval`, `wval`, and ordered `same_loc`); 48 aid, memory-order and `crit` roots not accounted for by those checks |
+| 382–387, 418–423, 466–501 | 48 | No exact-root truth for `aid`, memory-order, or `crit` identified in this inventory |
 | 1312–1314 | 3 | None; PNVI trailer |
 
-Thus 91 positions in this inventory have known separate exact-root checks
+Thus 25 positions in this inventory have known separate exact-root checks
 but no joint certificate, and 279 have no exact-root truth certificate
-identified here. A strict replay probe of the 66 distinct Common
-positions succeeded on 27; the first gap is 406, where the nullary
-`base_addr_1!138 : Addr_PNVI` is unrepresented in the shared algebra.
-The `addr_max!158 : Event → Addr_PNVI` applications also need a denotation
-before the base/max and location windows can be transported. The existing
-pointer-support valuation already interprets these typed coordinates.
-An exploratory replay filling just those coordinates reaches the first
-value conflict at 435: `same_loc!154(E4,E3)` is false in the PNVI spans
-but true in the CAT location matrix. All ten conflicting equations then
-involve inactive E4. Choosing its raw PNVI row and column for the
-shared `same_loc` application is a candidate reconciliation. It needs
-a checked proof that the affected prior roots remain satisfied (not a
-pointwise preservation claim on the changed operands), and typed
-attachments for the 66 Common roots. The probe is not such a certificate.
-The pointer check at 172 by itself does not join the named allocator base
+identified here. The pointer check at 172 by itself does not join the named allocator base
 to the bound equations at 170–171. This coverage is not a total SMT
 interpretation or a proof of full-query SAT, capture authenticity, UB
 extraction, or ordinary admission.
