@@ -16,7 +16,9 @@ of 349's computed support, with no tracker or other locals.
 These are the checked dependencies, not a claim of semantic minimality.
 The 346 cone contains 140 distinct native nodes. The wider 54 cone (259
 nodes) still fails closed in the exporter: it includes PNVI datatype
-projection and arithmetic theory steps not added here.
+projection and arithmetic theory steps not added here. See the
+[Event-0 frontier](cerberus-bmc-parent-3-event-54-frontier.md) for the
+first proof-local clock expression that blocks the 67 branch.
 
 ## Bounded Boolean rule
 
