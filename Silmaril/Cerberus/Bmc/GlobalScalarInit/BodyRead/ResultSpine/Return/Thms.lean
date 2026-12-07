@@ -23,7 +23,7 @@ theorem Link.receiver_eq_return {n : Nat} {m : Maps Nat n} {s : Spine} {e : Fin 
     (load : eval v slice c.load.installed = some (.bool true))
     (unpack : eval v slice c.destruct.installed = some (.bool true))
     (ret : eval v slice c.binding.installed = some (.bool true)) :
-    (m.expr s.argumentId).bind (eval v slice) = eval v slice slice.original := by
+    (m.operand s.argumentId).bind (eval v slice) = eval v slice slice.original := by
   rw [l.receiver_value _ satisfied, scalar]
   exact (original_eq_primitive v slice c z read lo hi load unpack ret).symm
 
