@@ -18,9 +18,10 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm Silmaril.Wasm.Text.Core Silmaril.Formats.SExpEncoding
 
-/-- The identifier-form document of a one-function module with body tokens `xs`: the type field
-`t_0` and the function field `f_0` (exported as `run`, parameters `x_0`, `x_1`). For a constant
-tree, `ctreeWaxTree t c` is `oneFuncWaxTree t c.srcToks`. -/
+/-- The fixed identifier-header template with body tokens `xs`: the type field `t_0` and the
+function field `f_0` (exported as `run`, parameters `x_0`, `x_1`). It is one template, not
+arbitrary single-function WAT. For a constant tree, `ctreeWaxTree t c` is
+`oneFuncWaxTree t c.srcToks`. -/
 def oneFuncWaxTree (t : IntType) (xs : List SExp) : SExp :=
   doc [waxTypeTree t, listOf (waxFuncHead t ++ xs)]
 
