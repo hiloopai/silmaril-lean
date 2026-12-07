@@ -149,17 +149,34 @@ wrong RF-map pivot index is rejected even with unchanged installed equation
 roots and queue indices, and a rebuilt source with a changed read
 classification fails the partition check.
 
-## Outstanding reverse defining equations
+## Reverse MO and the clock boundary
 
-| Family | GenericModel slots | Defining operands still to check in reverse |
-| --- | --- | --- |
-| `hb!177` | 846–881 | guarded recurrence over `sb \| sw`, with an advancing rank and the correct HB identity (not the export) |
-| `mo!176` | 810–845 | ordered CO-map leaves and false non-writer complement |
+The FR proof uses source MO cells; the separate `Mo.holds_of_build` theorem
+now discharges all 36 `mo!176` roots from the existing verdict checkpoint:
+GenericModel 810–845, memory 812–847, and pre-block solver ordinals 988–1023.
+The indexed checker joins the exact ordered CO-map child for the 16
+writer-pair equations and matches literal false for the 20 non-writer
+complement equations. It uses the same static partition check as FR.
 
-The FR proof uses source MO cells; it does **not** prove that they satisfy
-those installed MO equations. MO in turn needs its own checked ordered
-CO-map interpretation, including writer classification, same location, and
-strict CO-clock comparison. The separate Common CO-clock roots and clock
-constraints are not established by the FR proof. The release-sequence and
-export gaps remain separate. None of these slices establishes whole-query
-extension.
+`Mo.checkOrdering` has no capture or root input. It checks the source
+Load/Store cut and that the proposed clocks' strict order, writer classes and
+ordered source `loc` give the raw source CO matrix. With that interpretation,
+the source binding equation supplies the guards and writer complement; the
+proof then evaluates the indexed installed equations. The source CO clock
+interpretation is separate from `sb_rf` ranks and is absent unless supplied.
+
+The regression exchanges the source clocks of Events 1 and 3. The altered
+assignment retains the source zero/positive checks, but disagrees with
+source CO and makes the exact installed `mo(1,3)` equality evaluate false.
+The **Common** `co_init` roots (unconditional, including inactive Events) and
+any separate `co` distinctness/`apart` assertions are not established by this
+ordering check or the MO result. Their root attachment and proof remain a
+separate obligation; passing source clock signs is not evidence for that
+installed batch.
+
+## Outstanding reverse HB definition
+
+`hb!177` (GenericModel 846–881) still needs a reverse proof of the guarded
+recurrence over `sb | sw`, with an advancing rank and the correct HB identity
+(not the export). The release-sequence and export gaps remain separate. None
+of these slices establishes whole-query extension.

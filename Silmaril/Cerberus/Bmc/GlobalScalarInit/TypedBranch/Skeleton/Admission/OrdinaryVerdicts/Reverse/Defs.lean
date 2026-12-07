@@ -19,6 +19,8 @@ structure Extension where
   loc : Matrix Branch.Rows
   ordinary : String → Option (Matrix Branch.Rows)
   noThinAirClock : V → Int
+  /-- Supplied separately by a source CO-clock interpretation, never by the readout. -/
+  coClock : V → Option Int := fun _ => none
 
 /-- Neither the term table nor an observed clock/relation cell is an input.
 `inverse` is the source witness's selector, not the installed selector. -/
@@ -60,6 +62,7 @@ def algebra (x : Extension) : PointerSupport.Semantics.Algebra Value := fun op n
     else if nm == wireName "rf_inv!155" && sortIs s ExactRf.event then return .event (x.inverse a).val
     else if nm == wireName "sb_rf!184" && sortIs s .int then return .int (x.noThinAirClock a)
     else if nm == wireName "sc!185" && sortIs s .int then return .int 0
+    else if nm == wireName "co_clk!153" && sortIs s .int then .int <$> x.coClock a
     else none
   | "uninterpreted", [.event i,.event j] => do
     if !sortIs s .bool then none else

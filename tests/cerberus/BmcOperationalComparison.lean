@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Fr.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Thms
@@ -838,6 +839,26 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "FR control source build")
   unless !Admission.OrdinaryVerdicts.Reverse.Fr.checkReads full wrongRead do
     throw (IO.userError "FR accepted a change to the non-reader complement")
+  if hm : Admission.OrdinaryVerdicts.Reverse.Mo.indexed full allEnum = true then
+    if hr : Admission.OrdinaryVerdicts.Reverse.Fr.checkReads full ex = true then
+      if hc : Admission.OrdinaryVerdicts.Reverse.Mo.checkOrdering η w.clock = true then
+        have _mo := Admission.OrdinaryVerdicts.Reverse.Mo.holds_of_build builtEx w.clock hc full allEnum hm hr
+        pure ()
+      else throw (IO.userError "MO source CO-map ordering")
+    else throw (IO.userError "MO static writer partition")
+  else throw (IO.userError "MO grid, root shape or CO-map identities")
+  let badClock := w.clock ∘ Equiv.swap (emb 1) (emb 3)
+  let badClockWitness := {(g.candidate w).witness with clock := badClock}
+  let initial j := ((g.candidate w).event j).thread == .initial
+  unless (Cat.vertices Branch.Rows).all (fun j => badClockWitness.checkClock initial (emb j)) do
+    throw (IO.userError "MO clock-order control should preserve the source clock signs")
+  let some mo13 := full.find "mo" 1 3 | throw (IO.userError "MO clock-order control row")
+  let evalMo clock := ExactRf.Semantics.evalWith
+    (Admission.OrdinaryVerdicts.Reverse.algebra (Admission.OrdinaryVerdicts.Reverse.Mo.withClocks ex (clock ∘ emb)))
+    full.rf.ast 56 mo13.term
+  unless !Admission.OrdinaryVerdicts.Reverse.Mo.checkOrdering η badClock &&
+      evalMo w.clock == some (.bool true) && evalMo badClock == some (.bool false) do
+    throw (IO.userError "reversed source clocks did not falsify the installed MO(1,3) equation")
   let reverse := Admission.OrdinaryVerdicts.Reverse.indexed full allEnum &&
     Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv &&
     Admission.OrdinaryVerdicts.Reverse.checkSbRfLeaves full &&

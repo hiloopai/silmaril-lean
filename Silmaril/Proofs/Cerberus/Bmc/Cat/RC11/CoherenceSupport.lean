@@ -208,6 +208,13 @@ private theorem namedScb (η : Env n) : matrix η "scb" = B η (.simple (scbBody
 
 attribute [local irreducible] matrix
 
+theorem moCell (η : Env n) (a b : Fin n) : matrix η "mo" a b =
+    (η.active a && η.active b && η.set .w a && η.set .w b && η.rel .co a b) := by
+  rw [namedMo η]
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, SimpleExpr.eval, Expr.eval, Matrix.guard, BaseRel.bounds, Env.baseRel,
+    Bool.and_assoc, Bool.and_left_comm]
+
 theorem frCell (η : Env n) (a b : Fin n) : matrix η "fr" a b =
     (η.active a && η.active b && η.set .r a &&
       (((vertices n).any fun j => η.active j && η.rel .rf j a && matrix η "mo" j b) && decide (a ≠ b))) := by

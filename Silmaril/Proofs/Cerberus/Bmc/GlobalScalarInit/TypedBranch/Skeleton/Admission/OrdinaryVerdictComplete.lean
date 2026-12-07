@@ -3,7 +3,7 @@ module
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Complete.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Defs
-public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Fr.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
@@ -689,5 +689,84 @@ theorem frRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n}
   have shape := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp both).1).2
   rw [cls] at shape
   exact (evalMatchedWith _ _ _ _ _ shape).trans (frValue built selector c.rf.ast a b)
+
+private theorem coClockEval (x : Extension) (clock : V → Int) (c : MemoryAssertions.Capture) (a : V) (k : Nat) :
+    evalTreeWith (algebra (Mo.withClocks x clock)) c (k+2) (CatSource.coClk a.val) = some (.int (clock a)) := by
+  simp only [CatSource.coClk, CatSource.clock, ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+    eventEval, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  unfold algebra
+  change (do let i ← eventOf a.val; some (Value.int (clock i))) = _
+  rw [eventOf_val]
+  rfl
+
+private theorem writerEval (x : Extension) (c : MemoryAssertions.Capture) (a : V) (k : Nat) :
+    evalTreeWith (algebra x) c (k+4) (CatSource.memoryKind "Store" a.val) = some (.bool (!x.read a)) := by
+  simp only [CatSource.memoryKind, CatSource.typeTest, orT, eq, ExactRf.b, app, ctor,
+    evalTreeWith, List.mapM_cons, List.mapM_nil, typeEval, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  have store : algebra x "constructor" (wireName "Store") eventType [] = some (.eventType .store) := rfl
+  have rmw : algebra x "constructor" (wireName "RMW") eventType [] = some (.eventType .rmw) := rfl
+  simp only [store, rmw, Option.bind_some]
+  cases x.read a <;> simp [algebra, Value.asBool]
+
+private theorem coOrderEval (x : Extension) (clock : V → Int) (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra (Mo.withClocks x clock)) c 54 (CatSource.coMap a.val b.val) =
+      some (.bool (decide (clock a < clock b) && !x.read a && !x.read b && x.loc a b)) := by
+  let y := Mo.withClocks x clock
+  have ca : evalTreeWith (algebra y) c 52 (CatSource.coClk a.val) = some (.int (clock a)) := coClockEval x clock c a 50
+  have cb : evalTreeWith (algebra y) c 52 (CatSource.coClk b.val) = some (.int (clock b)) := coClockEval x clock c b 50
+  have lt : evalTreeWith (algebra y) c 53 (CatSource.lt (CatSource.coClk a.val) (CatSource.coClk b.val)) =
+      some (.bool (decide (clock a < clock b))) := by
+    simp [CatSource.lt, app, evalTreeWith, ca, cb, algebra]
+  have wa : evalTreeWith (algebra y) c 53 (CatSource.memoryKind "Store" a.val) = some (.bool (!x.read a)) := writerEval y c a 49
+  have wb : evalTreeWith (algebra y) c 53 (CatSource.memoryKind "Store" b.val) = some (.bool (!x.read b)) := writerEval y c b 49
+  have loc : evalTreeWith (algebra y) c 53 (CatSource.loc a.val b.val) = some (.bool (x.loc a b)) := locEval y c a b 51
+  change evalTreeWith (algebra y) c 54 _ = _
+  simp [CatSource.coMap, andT, ExactRf.b, app, evalTreeWith, lt, wa, wb, loc, algebra, Value.asBool, Bool.and_assoc]
+
+private theorem moValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (clock : Fin n → Int) (order : Mo.checkOrdering η clock = true)
+    (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra (Mo.withClocks x (clock ∘ e))) c 56 (Mo.tree (x.read a) (x.read b) a b) =
+      some (.bool true) := by
+  let y := Mo.withClocks x (clock ∘ e)
+  have agree := activeBuild built
+  obtain ⟨cls,grid⟩ := Bool.and_eq_true_iff.mp order
+  have writer (i : V) : η.set .w (e i) = !x.read i := by
+    have h : η.set .r (e i) ≠ η.set .w (e i) := by
+      simpa using List.all_eq_true.mp cls (e i) (mem_vertices (e i))
+    rw [agree.2.1]
+    cases hr : η.set .r (e i) <;> cases hw : η.set .w (e i) <;> simp [hr, hw] at h ⊢
+  have co := beq_iff_eq.mp (List.all_eq_true.mp (List.all_eq_true.mp grid (e a) (mem_vertices (e a))) (e b) (mem_vertices (e b)))
+  have lhs : evalTreeWith (algebra y) c 55 (CatSource.mo a.val b.val) =
+      some (.bool (RC11.matrix η "mo" (e a) (e b))) :=
+    namedEval y c a b 53 "mo!176" "mo" _ (builtNamed built "mo" (by rfl)) (by decide) (by decide)
+  have bit : RC11.matrix η "mo" (e a) (e b) =
+      ((decide (clock (e a) < clock (e b)) && !x.read a && !x.read b && x.loc a b) && x.active a && x.active b) := by
+    rw [RC11.mo_cell, ← co, Mo.ordered, ← agree.1, ← agree.1, ← agree.2.2.2.2.2, writer, writer]
+    cases x.read a <;> cases x.read b <;> simp [Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+  have actA : evalTreeWith (algebra y) c 54 (CatSource.act a.val) = some (.bool (x.active a)) := guardEval y c a 52
+  have actB : evalTreeWith (algebra y) c 54 (CatSource.act b.val) = some (.bool (x.active b)) := guardEval y c b 52
+  have rhs := andEval3 y c 54 _ _ _ _ _ _ (coOrderEval x (clock ∘ e) c a b) actA actB
+  by_cases h : x.read a || x.read b
+  · have zero : RC11.matrix η "mo" (e a) (e b) = false := by
+      rw [bit]
+      cases ha : x.read a <;> cases hb : x.read b <;> simp [ha, hb] at h ⊢
+    have lit : evalTreeWith (algebra y) c 55 (CatSource.bool false) = some (.bool false) := rfl
+    simpa [Mo.tree, h, zero] using eqEval y c 55 _ _ _ _ lhs lit
+  · have live := eqEval y c 55 _ _ _ _ lhs rhs
+    simpa [Mo.tree, h, CatSource.gated, bit, Function.comp_apply] using live
+
+theorem moRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (clock : Fin n → Int) (order : Mo.checkOrdering η clock = true)
+    (c : CatSource.Capture) (en : Enumerator.Capture) (indexed : Mo.indexed c en = true)
+    (reads : Fr.checkReads c x = true) : Mo.Holds c (Mo.withClocks x (clock ∘ e)) := by
+  intro r hr
+  have one := List.all_eq_true.mp (Bool.and_eq_true_iff.mp indexed).2 r hr
+  simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
+  obtain ⟨a, _, b, _, readA, atA, readB, atB, both⟩ := one
+  have source (i : V) : Fr.readAt c i = some (x.read i) := beq_iff_eq.mp (List.all_eq_true.mp reads i (mem_vertices i))
+  have shape := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp both).1).2
+  rw [Option.some.inj (atA.symm.trans (source a)), Option.some.inj (atB.symm.trans (source b))] at shape
+  exact (evalMatchedWith _ _ _ _ _ shape).trans (moValue built clock order c.rf.ast a b)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse

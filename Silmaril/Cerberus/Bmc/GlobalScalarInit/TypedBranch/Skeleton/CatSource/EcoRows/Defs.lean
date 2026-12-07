@@ -60,6 +60,9 @@ private def wired (c : Capture) (e : Entry) : Option Bool := do
 The caller separately checks the typed root tree and the static read partition. -/
 def frWired (c : Capture) (e : Entry) : Bool := e.key == "fr" && wired c e == some true
 
+/-- Check local identity of the CO-map in a non-complement MO row. -/
+def moWired (c : Capture) (e : Entry) : Bool := e.key == "mo" && wired c e == some true
+
 private def cohWired (c : Capture) (a : Nat) : Option Bool := do
   let e ← c.find "coh" a a
   let [gate] ← args c "not" e.term | none
