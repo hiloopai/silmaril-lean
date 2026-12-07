@@ -196,6 +196,17 @@ private theorem bind_match {n : Nat} {Γ ρ ι η} (h : @Interprets n Γ ρ ι �
   · exact .error _
   · exact .ok hr
 
+theorem evalNamed {n : Nat} {Γ ρ ι η} (h : @Interprets n Γ ρ ι η)
+    (p : Program) (k : Name) (a b : Fin n) :
+    (compileNamed p ι k).map (fun ts => (ts a b).eval Γ ρ) =
+      (p.evalBindings η >>= fun bs => bs.require k).map (fun r => some (.bool (r a b))) := by
+  have go {x y} (m : Matched (CellEval Γ ρ) x y) :
+      x.map (fun ts => (ts a b).eval Γ ρ) = y.map (fun r => some (.bool (r a b))) := by
+    cases m with
+    | ok hr => exact congrArg Except.ok (hr a b)
+    | error => rfl
+  exact go ((bind_match h p).bind (fun _ _ hr => lookup_match hr k))
+
 private theorem checks_match {n : Nat} {Γ ρ ι η} (h : @Interprets n Γ ρ ι η) (p : Program) :
     Matched (fun ts bs => ts.map (Term.eval Γ ρ) = bs.map (some ∘ Val.bool))
       (compileChecks p ι) (p.evalChecks η) := by

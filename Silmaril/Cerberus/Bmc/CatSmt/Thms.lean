@@ -33,6 +33,14 @@ theorem eval_checkTerm {n : Nat} {Γ : List (String × Ty)} {ρ : Model} {ts : T
     (hr : ∀ a b, (ts a b).eval Γ ρ = some (.bool (rs a b))) (k : CheckKind) :
     (checkTerm k ts).eval Γ ρ = some (.bool (k.test rs)) := Proofs.evalCheck hr k
 
+/-- Reading a named compiled cell agrees with the CAT binding, including
+resolver errors. This observation does not add any solver assertions. -/
+theorem eval_compileNamed {n : Nat} {Γ : List (String × Ty)} {ρ : Model} {ι : Inputs n} {η : Env n}
+    (h : Interprets Γ ρ ι η) (p : Program) (k : Name) (a b : Fin n) :
+    (compileNamed p ι k).map (fun ts => (ts a b).eval Γ ρ) =
+      (p.evalBindings η >>= fun bs => bs.require k).map (fun r => some (.bool (r a b))) :=
+  Proofs.evalNamed h p k a b
+
 /-- Check results agree in source order. Name and binding errors also agree. -/
 theorem eval_compileChecks {n : Nat} {Γ : List (String × Ty)} {ρ : Model} {ι : Inputs n} {η : Env n}
     (h : Interprets Γ ρ ι η) (p : Program) :

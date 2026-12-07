@@ -86,6 +86,11 @@ def checkTerm {n : Nat} (k : CheckKind) (r : TermMatrix n) : Term :=
 def compileChecks {n : Nat} (p : Program) (ι : Inputs n) : Except Error (List Term) :=
   p.checkWith (bindingTerms ι id) (fun k body => checkTerm k (baseTerms ι.active (simpleTerms ι id body)))
 
+/-- Resolve a named binding for observation, without asserting any of its cells. -/
+def compileNamed {n : Nat} (p : Program) (ι : Inputs n) (name : Name) : Except Error (TermMatrix n) := do
+  let bs ← p.bindWith (bindingTerms ι id)
+  bs.require name
+
 /-- Add only ordinary CAT assertions. Declarations and the interpretation of
 primitive terms are supplied by the caller. -/
 def script (Γ : List (String × Ty)) (checks : List Term) : Script :=

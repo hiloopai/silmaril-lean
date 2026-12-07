@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Cerberus.Bmc.PreexecSmt.Thms
+import Silmaril.Cerberus.Bmc.PreexecSmt.DecodedUB.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
 
 namespace Silmaril.Cerberus.Bmc.PreexecSmt.Tests
@@ -46,5 +47,20 @@ example : ∃ (hr : @WitnessSmt.InRange (ids p).length (WitnessSmt.encode choice
   rw [show WitnessSmt.decode (WitnessSmt.encode choices) hr = choices from WitnessSmt.decode_encode choices] at he
   cases he
   exact ⟨rfl, rfl, rfl⟩
+
+-- Reuse the checked encode/decode example above, now computing the report's
+-- guard and race cells as terms of that model, not manually supplied bits.
+example : GenericExtraction.ModelUB.ubView (GenericExtraction.extract p true (m.candidate choices) false) =
+    some ([("race", [(41, 92), (92, 41)])], false) := by
+  obtain ⟨hr, h⟩ := DecodedUB.extract_of_holds m true rfl false model_holds
+  dsimp only at h
+  rw [show WitnessSmt.decode (WitnessSmt.encode choices) hr = choices from WitnessSmt.decode_encode choices] at h
+  have edges_eq : GenericExtraction.ModelUB.edges p (m.candidate choices) false
+      (DecodedUB.readout (m.fixed true) (WitnessSmt.encode choices)) = [(41, 92), (92, 41)] := by
+    have ha := DecodedUB.agrees m true false (WitnessSmt.encode_represents choices)
+    simp only [GenericExtraction.ModelUB.edges, ha.guard, ha.race]
+    decide
+  rw [edges_eq] at h
+  exact h
 
 end Silmaril.Cerberus.Bmc.PreexecSmt.Tests

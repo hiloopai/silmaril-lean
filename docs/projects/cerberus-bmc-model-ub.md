@@ -12,6 +12,12 @@ This is per-candidate, not a theorem about the completeness of the [enumeration 
 
 [`BmcModelUB.lean`](../../tests/cerberus/BmcModelUB.lean) instantiates the theorem on two unordered same-location stores with a Boolean guard. It also checks that a true raw cell cannot bypass the mask and that a stale guard table cannot supply the agreement premise. An injected CAT self-loop leaves both race pairs present, but consistency failure still precludes a UB execution view.
 
+## Bounded SMT readout (no separate agreement premise)
+
+[`PreexecSmt.DecodedUB.extract_of_holds`](../../Silmaril/Cerberus/Bmc/PreexecSmt/DecodedUB/Thms.lean) discharges `Agrees` for the existing guarded finite witness script. It uses the script's satisfying model to decode RF/clock choices, then evaluates the existing guard terms and the named, compiled `race` binding in that same model. `eval_cells` proves that each evaluation succeeds with the expected Boolean. The named compiler follows the existing CAT resolver and prepared binding translation; it does not add race assertions. The [existing finite SMT example](../../Silmaril/Cerberus/Bmc/PreexecSmt/Tests.lean) now also consumes this term readout for its report.
+
+This is a Lean SMT-model theorem under the Preexec metadata partition check, not an identification of Lean's compiled terms with the upstream Z3 declarations or a revalidation of the upstream captured model. The upstream agreement premise still applies at that boundary; the later negated-VC query remains separate.
+
 [pin]: https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a
 [cat]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/runtime/bmc/rc11.cat#L19-L40
 [setup]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L2459-L2502

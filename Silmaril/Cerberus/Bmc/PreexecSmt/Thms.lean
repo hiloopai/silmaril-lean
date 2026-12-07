@@ -40,6 +40,12 @@ theorem script_sat_iff (m : Metadata p) (v : σ) (hp : m.checkPartition = true) 
     (m.script v).Sat ↔ ∃ w r, ConcreteRC11.run p v (m.candidate w) display = .ok (.checked r) ∧
       r.consistent = true := Proofs.sat_iff m v hp display
 
+/-- Passing choices give a checked consistent report for those same choices. -/
+theorem checked_of_passes (m : Metadata p) (v : σ) (hp : m.checkPartition = true)
+    (w : Choices (ids p).length) (display : Bool) (h : Passes (m.fixed v) w) :
+    ∃ r, ConcreteRC11.run p v (m.candidate w) display = .ok (.checked r) ∧ r.consistent = true :=
+  (Proofs.passes_iff m v hp w display).mp h
+
 /-- The generic extractor accepts an already checked semantic witness on
 matched metadata; UB observations need not be empty. -/
 theorem extract_of_passes (m : Metadata p) (v : σ) (hp : m.checkPartition = true) (display : Bool)
