@@ -57,4 +57,13 @@ theorem not_provable_haltingSentence_refutationTable :
     ¬ Silmaril.Logic.Halting.ZFC.Provable (haltingSentence SchemaCode.refutationTable) :=
   fun h => SchemaCode.refutationTable_not_halts (halts_of_provable h)
 
+/-- A scoped ZFC proof of the refutation table's native halting sentence yields a scoped ZFC
+refutation. The two steps are soundness of the native sentence (`halts_of_provable`) and the
+exact refutation-search theorem `refutationTable_halts`. This does not use ex falso from the
+consistency proof. -/
+theorem provable_bot_of_provable_haltingSentence_refutationTable
+    (h : Silmaril.Logic.Halting.ZFC.Provable (haltingSentence SchemaCode.refutationTable)) :
+    Silmaril.Logic.Halting.ZFC.Provable .bot :=
+  SchemaCode.refutationTable_halts.mp (halts_of_provable h)
+
 end Silmaril.Computability.BusyBeaver.ZFC.Native
