@@ -183,9 +183,10 @@ def Validity.generic : Validity := ⟨fun _ _ => true, fun _ _ => true, fun _ _ 
 /-! ## Diagnostics
 
 Each `This is a parse error` step of §4.3 and §5.5 in the pinned snapshot is
-recorded with the code point offset where it occurs. In that snapshot, EOF
-inside a simple block or function (§5.5.9, §5.5.10) is not a parse error
-(earlier drafts made it one), so it has no kind here. Parse errors never stop parsing: the result is the
+recorded with the code point offset where it occurs. In addition, EOF inside a
+simple block or function is reported (`eofInSimpleBlock`, `eofInFunction`), as
+in the 2021 Candidate Recommendation Draft; the 2026 snapshot dropped those
+two parse errors. Parse errors never stop parsing: the result is the
 one the recovery rules produce. -/
 
 inductive DiagnosticKind where
@@ -211,6 +212,12 @@ inductive DiagnosticKind where
   | closeBraceInQualifiedRule
   /-- §5.5.7: a `}` appeared in a non-nested list of component values. -/
   | closeBraceInValue
+  /-- §5.5.9 (a parse error in the 2021 draft, not in the pinned 2026 text): the
+      input ended inside a simple block. The offset is the opening token's. -/
+  | eofInSimpleBlock
+  /-- §5.5.10 (a parse error in the 2021 draft, not in the pinned 2026 text): the
+      input ended inside a function. The offset is the function token's. -/
+  | eofInFunction
   /-- Not in the specification: the fuel bound of an executable loop ran out.
       The bounds are chosen so this does not happen; tests check its absence. -/
   | fuelExhausted
