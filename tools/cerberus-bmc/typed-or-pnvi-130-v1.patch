@@ -1,0 +1,56 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -577,6 +577,7 @@
+       let pnvi_94 = ref false in
+       let pnvi_upper = ref false in
+       let pnvi_upper_triangles = ref false in
++      let pnvi_offset_ctor = ref false in
+       let pnvi_access_anchors = lazy (match List.nth_opt p.queue 173, List.nth_opt p.queue 407, List.nth_opt p.queue 413 with
+         | Some a, Some b, Some c -> (match eq a, eq b, eq c with
+           | Some (alias,ptr), Some (_,addr), Some (_,ctor) when base_has alias && base_has addr ->
+@@ -597,9 +598,11 @@
+         | Some (alias,addr,idx,ctor) ->
+             let alias_addr a = Stdlib.Option.is_some (accessor_of addr (Expr.equal alias) a) in
+             let alias_idx i = Stdlib.Option.is_some (accessor_of idx alias_addr i) in
++            let offset_idx e = !pnvi_offset_ctor && op e Z3enums.OP_ADD &&
++              (match Expr.get_args e with [z;i] -> numeral_is 3 z && alias_idx i | _ -> false) in
+             let rebuild e = match Expr.get_args e with
+               | [x] when op e Z3enums.OP_DT_CONSTRUCTOR &&
+-                  FuncDecl.equal (Expr.get_func_decl e) (Expr.get_func_decl ctor) && alias_idx x -> Some x
++                  FuncDecl.equal (Expr.get_func_decl e) (Expr.get_func_decl ctor) && (alias_idx x || offset_idx x) -> Some x
+               | _ -> None in
+             (match accessor_of addr (Expr.equal alias) e, rebuild e with
+              | Some p,_ -> Some ("pnvi-pointer-address",addr,p)
+@@ -881,7 +884,7 @@
+                                 | _ -> None)
+                             | _ -> None)
+                        | _ -> None)
+-                  | Z3enums.OP_PR_TH_LEMMA, [] when !pnvi_94 && (ord = 105 || ord = 107) ->
++                  | Z3enums.OP_PR_TH_LEMMA, [] when !pnvi_94 && (ord = 105 || ord = 107 || (!pnvi_offset_ctor && ord = 130)) ->
+                       (match FuncDecl.get_parameters (Expr.get_func_decl e), eq c with
+                        | [FuncDecl.Parameter.P_Sym s], Some (l,r) when Z3.Symbol.to_string s = "datatype" ->
+                            (match pnvi_new_access l, pnvi_new_access r with
+@@ -890,7 +893,9 @@
+                                  | Some ("pnvi-address-index",_,a) when same l a ->
+                                      Some (sprintf "(pnvi-address-eta %d)" (term l))
+                                  | _ -> None)
+-                            | Some ("pnvi-address-index",_,_), Some ("pnvi-address-index",_,a) when ord = 107 ->
++                            | lhs, Some ("pnvi-address-index",_,a)
++                              when (ord = 107 && (match lhs with Some ("pnvi-address-index",_,_) -> true | _ -> false)) ||
++                                   (ord = 130 && (match pnvi_index_args l with Some ("pnvi-index-offset",_,_) -> true | _ -> false)) ->
+                                 (match pnvi_new_access a with
+                                  | Some ("pnvi-address-ctor",_,i) when same l i ->
+                                      Some (sprintf "(pnvi-address-index-ctor %d)" (term l))
+@@ -1181,7 +1186,11 @@
+                              List.iter select [109;117];
+                              if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_121" = Some "1" then begin
+                                pnvi_upper_triangles := true;
+-                               List.iter select [119;121]
++                               List.iter select [119;121];
++                               if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_130" = Some "1" then begin
++                                 pnvi_offset_ctor := true;
++                                 select 129
++                               end
+                              end
+                            end
+                          end

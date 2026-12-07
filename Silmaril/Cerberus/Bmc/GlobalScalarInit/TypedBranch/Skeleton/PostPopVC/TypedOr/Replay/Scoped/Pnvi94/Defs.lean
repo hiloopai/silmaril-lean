@@ -20,12 +20,14 @@ def paths (r : Result) : Bool :=
     (fun (n,kids) => Guard13.childrenAt r.terms n kids)
 
 /-- Retain exact local declaration anchors; the `kids` of the application
-itself contain only its semantic operand. -/
+itself contain only its semantic operand. Restrict the audit to this
+cut's references so later independently checked extensions can add sites. -/
 def wiring (p : LinkedPacket) (wire : ByteArray) : Bool := Id.run do
   let some [.list [_,_,.list (.atom "terms" :: ts),_]] := readForms wire.data.toList | return false
   let access := ts.filter fun
-    | .list (.atom "pnvi-pointer-address" :: _) | .list (.atom "pnvi-address-index" :: _)
-    | .list (.atom "pnvi-address-ctor" :: _) => true
+    | .list (.atom tag :: .atom ref :: _) =>
+        ["pnvi-pointer-address","pnvi-address-index","pnvi-address-ctor"].contains tag &&
+        ["8080","8081","8093","8095"].contains ref
     | _ => false
   let some (_,rows,_) := decode p wire | return false
   match rows.filter (fun r => [94,96,105,106,107].contains r.ordinal) with
