@@ -319,7 +319,7 @@ theorem decfloat_nil_x (h0 : cs[pre.length]? = some '0') (h1 : cs[pre.length + 1
     rw [(num_mem_x h0 h1 y).mp hy]
     exact seq_nil hdot
 
-variable (hs : HexShape H F E sg) (hc : IntStop c)
+variable (hs : HexShape H F E sg) (hc : NumStop c)
   (h : cs.toList = pre ++ hexText H F E sg ++ c :: post)
 include hs hc h
 
@@ -565,8 +565,9 @@ theorem best_hex :
 
 end Hex
 
-theorem step_hex {src : LexSource} {pre H F E post : List Char} {sg c : Char}
-    (hs : HexShape H F E sg) (hc : IntStop c)
+/-- The hex step before any scalar that ends the exponent's digit run (`NumStop`), such as `.`. -/
+theorem step_hex_num {src : LexSource} {pre H F E post : List Char} {sg c : Char}
+    (hs : HexShape H F E sg) (hc : NumStop c)
     (h : src.chars.toList = pre ++ hexText H F E sg ++ c :: post) :
     Lex.step src pre.length =
       .ok (some ⟨.float (String.ofList (hexText H F E sg)),
@@ -578,6 +579,15 @@ theorem step_hex {src : LexSource} {pre H F E post : List Char} {sg c : Char}
     simp; omega
   rw [hl] at hext ⊢
   simp only [Lex.step, hb, LexSource.text, hext]
+
+theorem step_hex {src : LexSource} {pre H F E post : List Char} {sg c : Char}
+    (hs : HexShape H F E sg) (hc : IntStop c)
+    (h : src.chars.toList = pre ++ hexText H F E sg ++ c :: post) :
+    Lex.step src pre.length =
+      .ok (some ⟨.float (String.ofList (hexText H F E sg)),
+        src.loc pre.length (pre.length + (hexText H F E sg).length)⟩,
+        pre.length + (hexText H F E sg).length) :=
+  step_hex_num hs (IntStop.numStop hc) h
 
 /-! ## The magnitudes `Convert.floatMagnitude` emits -/
 

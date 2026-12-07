@@ -60,10 +60,16 @@ theorem numTail_digit {cs : Array Char} {j : Nat} {d : Char} (hj : cs[j]? = some
     simp [Re.opt, Re.alt, Re.eps, lit_underscore_nil hj hu]
   simp [numTail, Re.seq, this, sat_cons hj hd]
 
+/-- A scalar that ends a decimal digit run (`num`): neither a digit nor `_`. `IntStop` implies it.
+-/
+def NumStop (c : Char) : Prop := isDigit c = false ∧ c ≠ '_'
+
+theorem IntStop.numStop {c : Char} (hc : IntStop c) : NumStop c := ⟨hc.1, hc.2.1⟩
+
 theorem numTail_stop {cs : Array Char} {j : Nat} {c : Char} (hj : cs[j]? = some c)
-    (hc : IntStop c) : numTail cs j = [] := by
+    (hc : NumStop c) : numTail cs j = [] := by
   have : Re.opt (Re.lit "_") cs j = [j] := by
-    simp [Re.opt, Re.alt, Re.eps, lit_underscore_nil hj hc.2.1]
+    simp [Re.opt, Re.alt, Re.eps, lit_underscore_nil hj hc.2]
   have hs : Re.sat isDigit cs j = [] :=
     sat_nil (fun c' hc' => by rw [hj] at hc'; cases hc'; exact hc.1)
   simp [numTail, Re.seq, this, hs]
@@ -134,7 +140,7 @@ theorem run_lt (h : cs.toList = pre ++ ds ++ c :: post) : pre.length + ds.length
   simp at this
   omega
 
-theorem star_mem (hds : DecRun ds) (hc : IntStop c) (h : cs.toList = pre ++ ds ++ c :: post)
+theorem star_mem (hds : DecRun ds) (hc : NumStop c) (h : cs.toList = pre ++ ds ++ c :: post)
     (x : Nat) : x ∈ Re.star numTail cs (pre.length + 1) ↔
       pre.length + 1 ≤ x ∧ x ≤ pre.length + ds.length := by
   have hk : 0 < ds.length := List.length_pos_iff.mpr hds.1
@@ -153,7 +159,7 @@ theorem star_mem (hds : DecRun ds) (hc : IntStop c) (h : cs.toList = pre ++ ds +
   simp only [List.mem_singleton]
   omega
 
-theorem num_mem (hds : DecRun ds) (hc : IntStop c) (h : cs.toList = pre ++ ds ++ c :: post)
+theorem num_mem (hds : DecRun ds) (hc : NumStop c) (h : cs.toList = pre ++ ds ++ c :: post)
     (x : Nat) : x ∈ num cs pre.length ↔ pre.length + 1 ≤ x ∧ x ≤ pre.length + ds.length := by
   obtain ⟨d, hd, hdig⟩ := run_digit hds h 0 (List.length_pos_iff.mpr hds.1)
   rw [Nat.add_zero] at hd
@@ -179,7 +185,7 @@ theorem int_mem (hds : DecRun ds) (hc : IntStop c) (h : cs.toList = pre ++ ds ++
   unfold Lex.int
   rw [mem_alt, seq_nil (lit0x_nil' hds hc h)]
   simp only [List.not_mem_nil, or_false]
-  exact num_mem hds hc h x
+  exact num_mem hds (IntStop.numStop hc) h x
 
 /-- The fold of `Re.longest`, bounded above. -/
 theorem longest_fold_le {i k : Nat} : ∀ (L : List Nat) (acc : Option Nat),
@@ -278,7 +284,7 @@ theorem lit_char_nil {y : Nat} {d : Char} {s : String} (hy : cs[y]? = some d)
 theorem decfloat_nil (hds : DecRun ds) (hc : IntStop c) (h : cs.toList = pre ++ ds ++ c :: post) :
     decfloat cs pre.length = [] := by
   have hdot : ∀ y ∈ num cs pre.length, Re.lit "." cs y = [] := fun y hy => by
-    obtain ⟨h1, h2⟩ := (num_mem hds hc h y).mp hy
+    obtain ⟨h1, h2⟩ := (num_mem hds (IntStop.numStop hc) h y).mp hy
     obtain ⟨d, hd, hne, -, -⟩ := at_run hds hc h h1 h2
     exact lit_char_nil hd (by decide) (by simpa using hne)
   unfold decfloat
@@ -288,7 +294,7 @@ theorem decfloat_nil (hds : DecRun ds) (hc : IntStop c) (h : cs.toList = pre ++ 
     apply seq_nil_of
     intro z hz
     rcases mem_opt.mp hz with rfl | hz
-    · obtain ⟨h1, h2⟩ := (num_mem hds hc h z).mp hy
+    · obtain ⟨h1, h2⟩ := (num_mem hds (IntStop.numStop hc) h z).mp hy
       obtain ⟨d, hd, -, he, hE⟩ := at_run hds hc h h1 h2
       exact seq_nil (sat_nil fun c' hc' => by
         rw [hd] at hc'; cases hc'; simp [he, hE])
