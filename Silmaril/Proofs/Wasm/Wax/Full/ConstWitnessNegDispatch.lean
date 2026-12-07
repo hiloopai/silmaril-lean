@@ -7,6 +7,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Literal.Thms
 
 set_option linter.unusedSimpArgs false
 
+@[expose] public section
+
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ConstWitnessNegDispatch
 
 open Silmaril.Wasm.Wax.Full
