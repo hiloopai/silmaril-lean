@@ -22,12 +22,15 @@ def intLitAt (b : BitVec 32) (lo lop li : Loc) : Instr Loc :=
   else .mk (.int (toString b.toInt.toNat)) lo {}
 
 /-- The production elaboration result required by the constant lowering driver. -/
-def Task.constElabWitnessAt (b : BitVec 32) (lf lo lop li : Loc) : Prop :=
+def ConstElabWitnessAt (b : BitVec 32) (lf lo lop li : Loc) : Prop :=
   ∃ (op : Located UnOp) (a ai : Annot) (h hi : Hints) (store : Elab.Store),
     Elab.run constEnv
         (Elab.elabFuncWith (constFieldCtx b).cfg [] [.i32] [intLitAt b lo lop li] lf none) =
       .ok ([typedIntLit b op a ai h hi], store) ∧
     op.desc = .neg ∧ Lower.Hints.isEmpty h = true ∧
     (constTyping b store).valType? (typedIntLeaf b a ai h hi) = some .i32
+
+def Task.constElabWitnessAt (b : BitVec 32) (lf lo lop li : Loc) : Prop :=
+  ConstElabWitnessAt b lf lo lop li
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

@@ -16,8 +16,8 @@ open Silmaril.Wasm.Wax.Full.Elab
 open Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Param
 
-theorem constElabWitnessAt (b : BitVec 32) (lf lo lop li : Loc) :
-    Task.constElabWitnessAt b lf lo lop li := by
+theorem constElabWitnessAt_holds (b : BitVec 32) (lf lo lop li : Loc) :
+    ConstElabWitnessAt b lf lo lop li := by
   by_cases hneg : b.toInt < 0
   · obtain ⟨s2, hseq, hstore, hreach, hlabels⟩ :=
       neg_intLit_seq_single (constFieldCtx b).cfg b lo lop li {} {} constEnv
