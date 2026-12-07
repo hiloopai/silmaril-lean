@@ -1,0 +1,70 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -548,6 +548,27 @@
+         | Some h,[l;r] when base_has l && base_has r &&
+             FuncDecl.equal h (Expr.get_func_decl l) && FuncDecl.equal h (Expr.get_func_decl r) -> Some (l,r)
+         | _ -> None in
++      let co_clock = ref false in
++      let co_head = lazy (match List.nth_opt p.queue 377 with
++        | Some root when op root Z3enums.OP_GT ->
++            (match Expr.get_args root with [x;_] when base_has x -> Some (Expr.get_func_decl x) | _ -> None)
++        | _ -> None) in
++      let numeral_is n e = base_has e && Expr.equal e (Arithmetic.Integer.mk_numeral_i g_ctx n) in
++      let co_operand e = base_has e && (match Lazy.force co_head with
++        | Some head -> FuncDecl.equal head (Expr.get_func_decl e) | None -> false) in
++      let co_args e =
++        let mul x = match Expr.get_args x with
++          | [m;y] when op x Z3enums.OP_MUL && numeral_is (-1) m && co_operand y -> Some (m,y)
++          | _ -> None in
++        let add x = match Expr.get_args x with
++          | [a;b] when op x Z3enums.OP_ADD && co_operand a && Stdlib.Option.is_some (mul b) -> Some (a,b)
++          | _ -> None in
++        if not !co_clock then None else match mul e, add e, Expr.get_args e with
++        | Some (a,b),_,_ -> Some ("co-clock-mul", a,b)
++        | _,Some (a,b),_ -> Some ("co-clock-add", a,b)
++        | _,_,[d;z] when op e Z3enums.OP_LE && numeral_is 0 z && Stdlib.Option.is_some (add d) ->
++            Some ("co-clock-le",d,z)
++        | _ -> None in
+       let bool_congr = ref (Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_BOOL_CONGR" = Some "1") in
+       let structural = ref false in
+       let bool_congr_args c =
+@@ -647,6 +668,7 @@
+         else None in
+       let rec representable e = base_has e || proof_null e || Stdlib.Option.is_some (proof_getter e) ||
+         Stdlib.Option.is_some (event_tester e) || Stdlib.Option.is_some (clock_args Z3enums.OP_LE e) ||
++        Stdlib.Option.is_some (co_args e) ||
+         Boolean.is_bool e && (match eq e with
+         | Some (l,r) -> if !scope then representable l && representable r else base_has l && base_has r
+         | None -> Stdlib.Option.is_some (connective e) && List.for_all representable (Expr.get_args e)) in
+@@ -656,10 +678,11 @@
+           | Some (k,x) when Expr.equal x e -> k
+           | None ->
+               let tag, children = if proof_null e then "pnvi-null", [] else
+-                match event_tester e, clock_args Z3enums.OP_LE e with
+-                | Some (i,x), _ -> "event-test", [i;term x]
+-                | _, Some (l,r) -> let x = term l in let y = term r in "clock-le", [x;y]
+-                | _,_ -> match proof_getter e, eq e with
++                match event_tester e, clock_args Z3enums.OP_LE e, co_args e with
++                | Some (i,x), _, _ -> "event-test", [i;term x]
++                | _, Some (l,r), _ -> let x = term l in let y = term r in "clock-le", [x;y]
++                | _, _, Some (tag,l,r) -> let x = term l in let y = term r in tag, [x;y]
++                | _,_,_ -> match proof_getter e, eq e with
+                 | Some (head,x), _ -> "get-int", [head;term x]
+                 | _, Some (l,r) -> let l = term l in let r = term r in "eq", [l;r]
+                 | _, None -> match connective e with
+@@ -929,8 +952,13 @@
+        | Some ("54" | "346" | "54-frontier" as target) when event_self && event_coverage ->
+            structural := true;
+            bool_congr := true;
+-           if target = "54-frontier" then List.iter select [346;57;59]
+-           else select (int_of_string target)
++           if target = "54-frontier" then begin
++             List.iter select [346;57;59];
++             if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_CO_CLOCK_CUT" = Some "1" then begin
++               co_clock := true;
++               List.iter select [68;71]
++             end
++           end else select (int_of_string target)
+        | Some _ -> fail "expected Event exclusion 54, 346 or 54-frontier on the self-exclusion wire");
+       Some (match List.rev scoped_targets with
+         | [] -> sprintf "(typed-or-replay-table-v1\n(terms\n%s)\n(nodes\n%s))\n"

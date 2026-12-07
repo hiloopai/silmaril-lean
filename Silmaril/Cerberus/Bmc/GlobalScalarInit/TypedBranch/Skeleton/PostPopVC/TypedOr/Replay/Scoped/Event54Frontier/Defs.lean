@@ -30,14 +30,14 @@ structure Linked (r : Result) (wire sidecar : ByteArray) where
   exactWiring : wiring r.packet wire = true
   tester : r.table.lookup 57 = some ⟨7601,[(57,7601)],[]⟩
   clause : r.table.lookup 59 = some ⟨7998,[],support59⟩
-  openRows : ([54,55,58,67,68,71,162].all fun i => (r.table.lookup i).isNone) = true
+  openRows : ([54,55,58,67,162].all fun i => (r.table.lookup i).isNone) = true
 
 def link (r : Result) (wire sidecar : ByteArray) : Option (Linked r wire sidecar) := do
   let earlier ← Event346.link r wire sidecar
   if h : paths r = true ∧ wiring r.packet wire = true ∧
       r.table.lookup 57 = some ⟨7601,[(57,7601)],[]⟩ ∧
       r.table.lookup 59 = some ⟨7998,[],support59⟩ ∧
-      ([54,55,58,67,68,71,162].all fun i => (r.table.lookup i).isNone) = true then
+      ([54,55,58,67,162].all fun i => (r.table.lookup i).isNone) = true then
     let ⟨p,w,t,c,o⟩ := h
     some ⟨earlier,p,w,t,c,o⟩
   else none

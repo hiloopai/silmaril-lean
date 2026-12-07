@@ -19,6 +19,10 @@ assigned to 58, 55 or 54.
 
 ## The nearest typed blocker on the 67 branch
 
+This section describes the baseline frontier capture. The
+[co-clock cut](cerberus-bmc-parent-3-co-clock-68.md) subsequently imports
+this exact expression and checks 68/71 without closing their consumers.
+
 `67 ← [68,69,140]` needs **premise-free node 68**. It is a `def-axiom`
 clause `[A = mo, A, mo]`, where `mo` is installed ref 2129, applied to
 Event refs `[670,667]`. The exporter refuses node 68 before the Boolean

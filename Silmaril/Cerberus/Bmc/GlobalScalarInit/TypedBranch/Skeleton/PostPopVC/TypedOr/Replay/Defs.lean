@@ -66,6 +66,30 @@ def clockOperand : SE → Option SE
 def clockCmpKey (op : String) : SE := .list [.atom "op", .atom op, .list [intSort,intSort],boolSort]
 def clockCmp (op : String) (x y : SE) : SE := .list [boolSort,clockCmpKey op,.list [x,y]]
 
+def coClockKey : SE := .list [.atom "uf", .atom "x636f5f636c6b21313533", .list [eventSort], intSort]
+def coClockTerm (e : SE) : SE := .list [intSort,coClockKey,.list [e]]
+def intLitTerm (z : String) : SE := .list [intSort,.list [.atom "int-lit",.atom z],.list []]
+def intBinKey (op : String) : SE := .list [.atom "op",.atom op,.list [intSort,intSort],intSort]
+def intBinTerm (op : String) (x y : SE) : SE := .list [intSort,intBinKey op,.list [x,y]]
+
+def coClockOperand : SE → Option SE
+  | .list [ty,k,.list [e]] => if ty == intSort && k == coClockKey then some e else none
+  | _ => none
+
+def coClockNegOperand : SE → Option SE
+  | .list [ty,k,.list [literal,x]] => do
+      guard (ty == intSort && k == intBinKey "mul" && literal == intLitTerm "-1")
+      coClockOperand x
+  | _ => none
+
+/-- The observed linear form is `(+ a (* (-1) b))`, not an unordered
+pair of clocks. Return the Event operands in minuend/subtrahend order. -/
+def coClockDiffOperands : SE → Option (SE × SE)
+  | .list [ty,k,.list [x,y]] => do
+      guard (ty == intSort && k == intBinKey "add")
+      return (← coClockOperand x, ← coClockNegOperand y)
+  | _ => none
+
 structure Model where
   carrier : SE → Type
   denote : (s : SE) → SE → carrier s
@@ -79,6 +103,7 @@ structure Model where
   rfInv : Nat → Nat := fun _ => 0
   eventGuard : Nat → Prop := fun _ => False
   sbRfClock : Nat → Int := fun _ => 0
+  coClock : Nat → Int := fun _ => 0
 
 /-- One value per event term. Constructor and tester ordinals share the
 same interpretation, and the exact RF inverse is a function on that carrier. -/
@@ -100,7 +125,13 @@ def intDenote (m : Model) : SE → Int
   | t@(.list [ty,key,.list [x]]) =>
       if ty = intSort ∧ key = getIntKey then (loadedDenote m x).field m.getUnspecifiedInt
       else if ty = intSort ∧ key = clockKey then m.sbRfClock (eventDenote m x)
+      else if ty = intSort ∧ key = coClockKey then m.coClock (eventDenote m x)
       else m.integer t
+  | t@(.list [.atom "int", .list [.atom "op", _, _, _], .list [_,_]]) => match coClockDiffOperands t with
+    | some (a,b) => m.coClock (eventDenote m a) - m.coClock (eventDenote m b)
+    | none => match coClockNegOperand t with
+      | some e => -(m.coClock (eventDenote m e))
+      | none => m.integer t
   | t => m.integer t
 
 def loadedDenote (m : Model) : SE → Loaded
@@ -164,7 +195,9 @@ def eval (m : Model) : SE → Prop
   | t@(.list [.atom "bool", .list [.atom "op", .atom "le", .list [.atom "int",.atom "int"], .atom "bool"], .list [x,y]]) =>
       match clockOperand x, clockOperand y with
       | some a, some b => m.sbRfClock (eventDenote m a) ≤ m.sbRfClock (eventDenote m b)
-      | _, _ => m.atom t
+      | _, _ => if y == intLitTerm "0" && (coClockDiffOperands x).isSome then
+          intDenote m x ≤ 0
+        else m.atom t
   | .list [.atom "bool", .list [.atom "op", .atom "eq", .list [s,_], .atom "bool"], .list [x,y]] =>
       if s = boolSort then (eval m x ↔ eval m y) else equalObjects m s x y
   | t => m.atom t

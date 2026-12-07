@@ -134,6 +134,27 @@ def extendConnective (ns : Array Node) (op : String) (k : SE) (refs : List SE) :
   guard (weight ≤ 65536)
   return ns.push ⟨boolSort,key,ids,weight,.list [boolSort,key,.list (args.map Node.expanded)]⟩
 
+def extendCoClock (base ns : Array Node) (mode : String) (k a b : SE) : Option (Array Node) := do
+  guard ((← TypedOr.nat k) == ns.size)
+  let x ← TypedOr.nat a
+  let y ← TypedOr.nat b
+  let l ← ns[x]?
+  let r ← ns[y]?
+  guard (l.ty == intSort && r.ty == intSort && l.weight + r.weight < 65536)
+  let result ← match mode with
+    | "mul" => do
+      guard (x < base.size && y < base.size && l.expanded == intLitTerm "-1" && r.key == coClockKey)
+      pure (intSort, intBinKey mode)
+    | "add" => do
+      guard (x < base.size && l.key == coClockKey && (coClockNegOperand r.expanded).isSome)
+      pure (intSort, intBinKey mode)
+    | "le" => do
+      guard (y < base.size && r.expanded == intLitTerm "0" && (coClockDiffOperands l.expanded).isSome)
+      pure (boolSort, clockCmpKey mode)
+    | _ => none
+  let (ty,key) := result
+  return ns.push ⟨ty,key,[x,y],l.weight+r.weight+1,.list [ty,key,.list [l.expanded,r.expanded]]⟩
+
 /-- Extension operands are earlier typed references, including earlier Boolean
 extensions. The accessor extension borrows a head from an installed
 application; the only constructor extension is the exact nullary PNVI null
@@ -157,6 +178,9 @@ def extend (pnvi : Bool) (base ns : Array Node) : SE → Option (Array Node)
       guard (l.ty == intSort && r.ty == intSort && l.key == clockKey && r.key == clockKey &&
         l.weight + r.weight < 65536)
       return ns.push ⟨boolSort,clockCmpKey "le",[x,y],l.weight+r.weight+1,clockCmp "le" l.expanded r.expanded⟩
+  | .list [.atom "co-clock-mul", k, a, b] => extendCoClock base ns "mul" k a b
+  | .list [.atom "co-clock-add", k, a, b] => extendCoClock base ns "add" k a b
+  | .list [.atom "co-clock-le", k, a, b] => extendCoClock base ns "le" k a b
   | .list [.atom "event-test", k, i, r] => do
       guard ((← TypedOr.nat k) == ns.size)
       let ordinal ← TypedOr.nat i
