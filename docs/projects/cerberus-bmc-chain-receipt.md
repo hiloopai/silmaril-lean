@@ -91,6 +91,25 @@ active pair in one model;
 it does not authenticate the receipts, cover other calls, or establish payload,
 complete checker or enumeration parity.
 
+`Sample.readWriteCell_sound` turns a successful result into a proposition:
+there exist provenance-derived endpoint IDs and evidence tying the exact
+read/write Event constructors, read and write spans, ordered equation, and
+captured application bit to that local cell. The span test in the conclusion
+is the inclusive test `write.base ≤ read.base ≤ write.max`.
+
+The next witness-dependent check is the **active guard read's RF selector**.
+The projected receipt already retains its `rf-inv` application and Event
+value, as well as the checked builtin `rf` cells. Given one explicit local
+witness, map the selector's local source vertex through the same provenance
+map and compare its Event constructor with that readout for the guard load.
+On the pinned sample the expected source is the explicit initializer store
+(installed `1`), not the synthesized Create (`0`); the just-checked location
+cell is `(2,1)`, whereas the `rf` edge is oriented `(1,2)`. A changed-selector
+control can hold the receipt fixed. This needs neither blocker replay, new
+`rval` production, nor pointer-lifetime lowering. It would check one supplied
+local witness field against one captured model, not identify the entire local
+SMT model with the upstream model.
+
 ## Generation soundness and completeness boundary
 
 The checker gives a **two-sided finite inventory correspondence for the captured invocation** and a **pointwise observation correspondence for the sampled model**. Neither implies that every bounded upstream candidate is covered or that every accepted local candidate is produced upstream. For additional chain inputs the producer must supply emission inventory/provenance at the same scoped leaf calls, raw relation candidates and the `mk_preexec` projection, and the actual action/Event joins and evaluated guard, pointer/span and primitive operands from one pre-block model. A general producer proof must cover UID lookup and continuation/branch guard construction, sequencing and projection for all accepted source spines, and relate evaluated operations and admitted models rather than replaying these six observations. This bridge does not interpret every guard term from emission to extraction, compare RF/co tables or stage all `BindLet`/`mem_bindings` and later VC terms, or prove enumeration/blocker coverage. Those are separate from both this receipt and fixed-input SMT reflection. No upstream execution parity is claimed.
