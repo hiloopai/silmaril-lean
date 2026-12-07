@@ -432,13 +432,21 @@ structure Dialect.Embeds {A B : Type} (D₁ : Dialect A) (D₂ : Dialect B) (f :
 /-- The JSON dialect: no extra atoms, and the given regular-expression oracle. -/
 def Dialect.json (regex : String → String → Option Bool) : Dialect Empty := ⟨Empty.elim, regex⟩
 
-/-- A sound fragment of ECMA-262: `^` followed by literal characters (no metacharacter), which
+/-- ECMA-262 `SyntaxCharacter`s. -/
+def regexSyntax : List Char := "^$\\.*+?()[]{}|".toList
+
+/-- A pattern body of literal characters: any character that is not a `SyntaxCharacter`, or an
+escaped `SyntaxCharacter` or `/` (an `IdentityEscape` in Unicode mode). -/
+def regexLiteral? : List Char → Option (List Char)
+  | [] => some []
+  | '\\' :: c :: cs => if regexSyntax.contains c || c == '/' then (c :: ·) <$> regexLiteral? cs else none
+  | c :: cs => if regexSyntax.contains c then none else (c :: ·) <$> regexLiteral? cs
+
+/-- A sound fragment of ECMA-262: `^` followed by literal characters (`regexLiteral?`), which
 matches exactly the strings with that prefix. Every other pattern is unsupported (`none`). -/
 def prefixRegex (p : String) (s : String) : Option Bool :=
   match p.toList with
-  | '^' :: lit =>
-      if lit.any ("\\^$.|?*+()[]{}".toList.contains ·) then none
-      else some (lit.isPrefixOf s.toList)
+  | '^' :: body => (regexLiteral? body).map (·.isPrefixOf s.toList)
   | _ => none
 
 end Silmaril.Formats.JsonSchema
