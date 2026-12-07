@@ -103,10 +103,12 @@ def generate (ρ : CoreGuard.Bindings Sym σ) (idsOf : Ids) (e : Expr M a BaseTy
     some ⟨p, rows, h⟩
   else none
 
-def Generated.entry (g : Generated σ) (v : Vertex g.preexec) : Entry :=
+def Generated.row (g : Generated σ) (v : Vertex g.preexec) : Path × Entry :=
   have hlen : g.rows.length = (ids g.preexec).length := by
     simpa [ids] using congrArg List.length g.aligned
-  (g.rows[v.val]'(hlen.symm ▸ v.isLt)).2
+  g.rows[v.val]'(hlen.symm ▸ v.isLt)
+
+def Generated.entry (g : Generated σ) (v : Vertex g.preexec) : Entry := (g.row v).2
 
 /-- Reuse the supplied concrete witness data without deriving locations,
 read-from, clocks, values, or thread tags from syntax. -/

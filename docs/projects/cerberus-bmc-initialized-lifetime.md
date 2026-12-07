@@ -16,6 +16,10 @@ The result is `none` when the symbol is absent or does not evaluate to a support
 
 `ConcreteRC11.Form` retains `kill` but collapses Memop subtypes, and `Preexec.Action.label` is not role evidence. The interface therefore requires unique IDs and exact source form/subtype correspondence on the full carrier. The existing [`BodyRead.carrier`](../../Silmaril/Cerberus/Bmc/GlobalScalarInit/BodyRead/Thms.lean) has only create/store/load. A nonempty upstream instance still needs a role-preserving Kill row in `initial_actions ++ actions` and a theorem tying that row's operand and environment to the supplied evaluator inputs. An allocated symbol lookup alone provides neither. The extended test inventory supplies these rows explicitly; it is not a Kill-lowering theorem.
 
+## Generated symbol Kill
+
+[`GeneratedKill.check`](../../Silmaril/Cerberus/Bmc/InitializedLifetime/GeneratedKill/Defs.lean) uses a dedicated scoped Core producer rather than supplied Kill rows. Only this producer opts into symbol-Kill lowering. Default `CoreAdapter.supportedAction` and `CoreActionMetadata.classify` remain load/store/fence-only; the ordinary scoped, direct-scalar, initialized-reader and [effectful](cerberus-bmc-effectful-bool-spine.md) boundaries do not gain Kill support. A typed `Kill(kind, symbol)` contributes an ordinary row with its occurrence ID and polarity; the adapter resolves the operand by that row's path, checks the classification, and reuses the lifetime checker. This follows the pinned [Core-to-IKill][ikill], [Kill emission][emit-kill] and [symbol taint][kill-taint] boundaries. The [typed evaluator theorem](../../Silmaril/Cerberus/Bmc/InitializedLifetime/GeneratedKill/Thms.lean) connects a returned Boolean (including `false`) to the evaluated allocated pointer for that very symbol. The ordinary scoped body and the prepared global reader are separate inputs: the caller aligns the load identity, and supplies the occurrence ID allocation, lexical environment and HB matrix. No execution of Kill, lowering of the entire global reader with Kill, or correspondence to an installed solver model is claimed.
+
 The existing [typed global-load regression](../../tests/cerberus/BmcGlobalScalarInit.lean) exercises differing-address/same-provenance and equal-address/different-provenance pairs, each guard, forward `hb`, equal-ID exclusion and unsupported operand lookups. The carrier regression checks partition asymmetry, Memop subtypes, inactive and self-pairs, and rejection when only reverse `hb` holds. No reader guard, result extraction, or SMT lane is changed.
 
 ```sh
@@ -28,3 +32,6 @@ bash scripts/check-layout.sh
 [vcs]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L1042-L1061
 [deref]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L1018-L1039
 [product]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_utils.ml#L242-L246
+[ikill]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L1518-L1527
+[emit-kill]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L4763-L4769
+[kill-taint]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L5225-L5239

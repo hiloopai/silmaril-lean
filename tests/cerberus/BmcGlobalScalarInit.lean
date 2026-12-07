@@ -4,7 +4,8 @@ public import Silmaril.Logic.Smt.Defs
 
 import Silmaril.Logic.Smt.Exchange.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Thms
-import Silmaril.Cerberus.Bmc.InitializedLifetime.Carrier.Thms
+import Silmaril.Cerberus.Bmc.InitializedLifetime.GeneratedKill.Thms
+meta import Silmaril.Cerberus.Bmc.InitializedLifetime.GeneratedKill.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedLifetime.Carrier.Defs
 meta import Silmaril.Cerberus.Bmc.InitializedLifetime.Defs
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.BodyRead.Wrapper.Thms
@@ -183,6 +184,35 @@ private def ambient : Core.Dynamics.Env := Map.ofList [(readGlobal, wrong), (poi
     check {obs with id := p.id} (killEnv 9 244) k == some true &&
     (check obs ∅ k).isNone &&
     (check obs (Map.ofList [(k, .object (.pointer (.unprovenanced 240)))]) k).isNone
+
+-- Here the Kill row and symbol both come from the scoped Core producer.
+#guard Id.run do
+  let f := readFile readGlobal
+  let some p := BodyRead.prepare f converter readName observed 22 ambient | return false
+  let k := sym 12 "kill operand"
+  let kill := action (.kill (.static ty) (pexpr k))
+  let b := (.mk [] (.sseq (.mk [] (.base (none, .unit))) kill
+    (action (.load ctype (pexpr loadRef) .na))) : Body)
+  let on := fun (g : CoreActionMetadata.Generated Unit) => do
+    let [killVertex, loadVertex] := Cat.vertices (ids g.preexec).length | none
+    if (ids g.preexec) != [23, 22] then none else
+      let env : Core.Dynamics.Env := Map.ofList [(k, .object (.pointer (.allocated 9 244)))]
+      some ((fun _ _ => false), loadVertex, killVertex, env)
+  let idsOf := fun path => if path == [0] then some 23 else if path == [1] then some 22 else none
+  let deps : DependencyCandidates := ⟨[], [], []⟩
+  let facts : CoreAdapter.Facts Codec.wireModel Unit BaseType Sym Unit :=
+    ⟨fun _ _ => some ⟨23, "supplied leaf"⟩, fun _ _ => none⟩
+  let fKill := { f with funs := Map.ofList [(reader, .procedure location none (.loaded .integer) []
+    (.mk [] (.wseq (.mk [] (.base (some loadBinder, .object .pointer)))
+      (.mk [] (.pure (pexpr readGlobal))) kill)))] }
+  let strictRejected := match CoreAdapter.lower facts [] kill with
+    | .error (.unsupportedAction []) => true
+    | _ => false
+  return strictRejected &&
+    (CoreActionMetadata.generate (σ := Unit) (fun _ => none) idsOf b deps).isNone &&
+    (CoreVariadic.generate (σ := Unit) (fun _ => none) b).isNone &&
+    (BodyRead.prepare fKill converter readName observed 22 ambient).isNone &&
+    InitializedLifetime.GeneratedKill.check b (fun _ => none) idsOf deps 4 () on p == some false
 
 -- The admitted body itself has no Kill. Extend its carrier explicitly to
 -- test source pair selection (without claiming lowering of the new rows).

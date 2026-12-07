@@ -44,6 +44,14 @@ def supportedAction : Core.Action M a bty sym → Bool
   | .mk _ _ (.load ..) | .mk _ _ (.store ..) | .mk _ _ (.fence ..) => true
   | _ => false
 
+/-- The scoped lifetime producer explicitly opts into symbol Kills. -/
+def supportedActionWith (allowSymbolKill : Bool) (act : Core.Action M a bty sym) : Bool :=
+  if allowSymbolKill then
+    match act with
+    | .mk _ _ (.kill _ (.mk _ _ (.sym _))) => true
+    | _ => supportedAction act
+  else supportedAction act
+
 /-- The `BmcDropCont.drop_cont_e` equations restricted to the supported shapes.
 The drop fields of an arbitrary `Body` are not inputs to this computation. -/
 def dropCont : Body σ → Guard σ
@@ -53,40 +61,44 @@ def dropCont : Body σ → Guard σ
 
 /-- Declarative conversion rules. They refer to syntax and typed facts, not to
 the executable traversal or to its rejection behavior. -/
-inductive Lowers (f : Facts M a bty sym σ) : Path → Core.Expr M a bty sym → Body σ → Prop where
+inductive LowersWith (f : Facts M a bty sym σ) (kill : Bool) :
+    Path → Core.Expr M a bty sym → Body σ → Prop where
   | pure {p : Path} {ann : List Annot} {pe : Core.Pexpr M bty sym} :
-      Lowers f p (.mk ann (.pure pe)) .pure
+      LowersWith f kill p (.mk ann (.pure pe)) .pure
   | action {p : Path} {ann : List Annot} {act : Core.Action M a bty sym}
-      {pol : Core.Polarity} {leaf : Leaf} : supportedAction act = true → f.leaf p act = some leaf →
-      Lowers f p (.mk ann (.action (.mk pol act))) (.action (leaf.action pol))
+      {pol : Core.Polarity} {leaf : Leaf} : supportedActionWith kill act = true → f.leaf p act = some leaf →
+      LowersWith f kill p (.mk ann (.action (.mk pol act))) (.action (leaf.action pol))
   | branch {p : Path} {ann : List Annot} {pe : Core.Pexpr M bty sym} {g : Guard σ}
       {x y : Core.Expr M a bty sym} {l r : Body σ} :
-      f.condition p pe = some g → Lowers f (child p 0) x l → Lowers f (child p 1) y r →
-      Lowers f p (.mk ann (.if_ pe x y)) (.branch g (fun v => !(g v)) l r)
+      f.condition p pe = some g → LowersWith f kill (child p 0) x l → LowersWith f kill (child p 1) y r →
+      LowersWith f kill p (.mk ann (.if_ pe x y)) (.branch g (fun v => !(g v)) l r)
   | weak {p : Path} {ann : List Annot} {pat : Core.Pattern sym}
       {x y : Core.Expr M a bty sym} {l r : Body σ} :
-      Lowers f (child p 0) x l → Lowers f (child p 1) y r →
-      Lowers f p (.mk ann (.wseq pat x y)) (.seq .weak (dropCont l) l r)
+      LowersWith f kill (child p 0) x l → LowersWith f kill (child p 1) y r →
+      LowersWith f kill p (.mk ann (.wseq pat x y)) (.seq .weak (dropCont l) l r)
   | strong {p : Path} {ann : List Annot} {pat : Core.Pattern sym}
       {x y : Core.Expr M a bty sym} {l r : Body σ} :
-      Lowers f (child p 0) x l → Lowers f (child p 1) y r →
-      Lowers f p (.mk ann (.sseq pat x y)) (.seq .strong (dropCont l) l r)
+      LowersWith f kill (child p 0) x l → LowersWith f kill (child p 1) y r →
+      LowersWith f kill p (.mk ann (.sseq pat x y)) (.seq .strong (dropCont l) l r)
   | par {p : Path} {ann : List Annot} {x y : Core.Expr M a bty sym} {l r : Body σ} :
-      Lowers f (child p 0) x l → Lowers f (child p 1) y r →
-      Lowers f p (.mk ann (.par [x, y])) (.par l r)
+      LowersWith f kill (child p 0) x l → LowersWith f kill (child p 1) y r →
+      LowersWith f kill p (.mk ann (.par [x, y])) (.par l r)
   | let_ {p : Path} {ann : List Annot} {pat : Core.Pattern sym} {pe : Core.Pexpr M bty sym}
       {x : Core.Expr M a bty sym} {b : Body σ} :
-      Lowers f (child p 0) x b → Lowers f p (.mk ann (.let_ pat pe x)) b
+      LowersWith f kill (child p 0) x b → LowersWith f kill p (.mk ann (.let_ pat pe x)) b
   | bound {p : Path} {ann : List Annot} {x : Core.Expr M a bty sym} {b : Body σ} :
-      Lowers f (child p 0) x b → Lowers f p (.mk ann (.bound x)) b
+      LowersWith f kill (child p 0) x b → LowersWith f kill p (.mk ann (.bound x)) b
+
+abbrev Lowers (f : Facts M a bty sym σ) := LowersWith f false
 
 /-- Successful conversions carry an erased derivation in the independent rules. -/
-def certify (f : Facts M a bty sym σ) (p : Path) (e : Core.Expr M a bty sym) :
-    Except Error {b : Body σ // Lowers f p e b} :=
+def certify (f : Facts M a bty sym σ) (p : Path) (e : Core.Expr M a bty sym)
+    (allowSymbolKill : Bool := false) :
+    Except Error {b : Body σ // LowersWith f allowSymbolKill p e b} :=
   match e with
   | .mk _ (.pure _) => .ok ⟨.pure, .pure⟩
   | .mk _ (.action (.mk pol act)) =>
-    if hs : supportedAction act = true then
+    if hs : supportedActionWith allowSymbolKill act = true then
       match h : f.leaf p act with
       | none => .error (.missingLeaf p)
       | some leaf => .ok ⟨.action (leaf.action pol), .action hs h⟩
@@ -95,40 +107,41 @@ def certify (f : Facts M a bty sym σ) (p : Path) (e : Core.Expr M a bty sym) :
     match h : f.condition p pe with
     | none => .error (.missingCondition p)
     | some g => do
-      let l ← certify f (child p 0) x
-      let r ← certify f (child p 1) y
+      let l ← certify f (child p 0) x allowSymbolKill
+      let r ← certify f (child p 1) y allowSymbolKill
       return ⟨.branch g (fun v => !(g v)) l.val r.val, .branch h l.property r.property⟩
   | .mk _ (.wseq _ x y) => do
-    let l ← certify f (child p 0) x
-    let r ← certify f (child p 1) y
+    let l ← certify f (child p 0) x allowSymbolKill
+    let r ← certify f (child p 1) y allowSymbolKill
     return ⟨.seq .weak (dropCont l.val) l.val r.val, .weak l.property r.property⟩
   | .mk _ (.sseq _ x y) => do
-    let l ← certify f (child p 0) x
-    let r ← certify f (child p 1) y
+    let l ← certify f (child p 0) x allowSymbolKill
+    let r ← certify f (child p 1) y allowSymbolKill
     return ⟨.seq .strong (dropCont l.val) l.val r.val, .strong l.property r.property⟩
   | .mk _ (.par [x, y]) => do
-    let l ← certify f (child p 0) x
-    let r ← certify f (child p 1) y
+    let l ← certify f (child p 0) x allowSymbolKill
+    let r ← certify f (child p 1) y allowSymbolKill
     return ⟨.par l.val r.val, .par l.property r.property⟩
   | .mk _ (.let_ _ _ x) => do
-    let b ← certify f (child p 0) x
+    let b ← certify f (child p 0) x allowSymbolKill
     return ⟨b.val, .let_ b.property⟩
   | .mk _ (.bound x) => do
-    let b ← certify f (child p 0) x
+    let b ← certify f (child p 0) x allowSymbolKill
     return ⟨b.val, .bound b.property⟩
   | _ => .error (.unsupportedExpr p)
 termination_by sizeOf e
 
 /-- Check the expression at path `p` and erase the lowering certificate. -/
-def lower (f : Facts M a bty sym σ) (p : Path) (e : Core.Expr M a bty sym) : Except Error (Body σ) :=
-  match certify f p e with
+def lower (f : Facts M a bty sym σ) (p : Path) (e : Core.Expr M a bty sym)
+    (allowSymbolKill : Bool := false) : Except Error (Body σ) :=
+  match certify f p e allowSymbolKill with
   | .error err => .error err
   | .ok b => .ok b.val
 
 /-- Lower a procedure body from the root, then generate its guarded pre-execution. -/
 def lowerPreexec (f : Facts M a bty sym σ) (e : Core.Expr M a bty sym)
-    (deps : DependencyCandidates) : Except Error (Preexecution σ) :=
-  match lower f [] e with
+    (deps : DependencyCandidates) (allowSymbolKill : Bool := false) : Except Error (Preexecution σ) :=
+  match lower f [] e allowSymbolKill with
   | .error err => .error err
   | .ok b => match generate b deps with
     | none => .error .duplicateActionId

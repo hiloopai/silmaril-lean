@@ -22,6 +22,12 @@ private def leaf : CoreAdapter.Path → Core.Action Codec.wireModel Unit BaseTyp
   | [0, 0, 0], _ => some ⟨17, "read"⟩
   | _, _ => none
 
+-- A supplied leaf must not opt the effectful boundary into Kill semantics.
+private def kill : E := .mk [] (.action (.mk .pos (.mk .unknown ()
+  (.kill .dynamic (.mk [] (.object .pointer) (.sym y))))))
+
+example : (arm (σ := Bool) leaf [0, 0, 0] kill).isNone = true := by decide +kernel
+
 private def out := lower [x] 2 leaf expr ⟨[], [], []⟩
 private theorem outSome : out.isSome = true := by decide +kernel
 private def result := out.get outSome
