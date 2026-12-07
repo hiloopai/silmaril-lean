@@ -171,12 +171,13 @@ theorem frun_stmtList_tree {ts : Array LToken} {i n : Nat} {e : OpTree} {r : Lis
 /-- The two named parameters `x_0: T, x_1: T`. -/
 def twoParams (T : SType) : List SParam := [⟨Convert.localName 0, T⟩, ⟨Convert.localName 1, T⟩]
 
-theorem frun_funDecl_named {ts : Array LToken} {i s : Nat} {name : String} {T : SType}
+/-- `name: tn(x_0: T, x_1: T) -> T`, at any type name `tn`. -/
+theorem frun_funDecl_namedT {ts : Array LToken} {i s : Nat} {name tn : String} {T : SType}
     {r : List Token}
-    (h : (KL ts).drop i = .ident name :: .colon :: .ident "t_0" ::
+    (h : (KL ts).drop i = .ident name :: .colon :: .ident tn ::
       (.lparen :: (paramsToks (twoParams T) ++ .rparen :: (resToks (some T) ++ .lbrace :: r)))) :
     ∃ l₁ l₂ ft, frun (funDecl ts s) i =
-        .ok ((⟨name, l₁⟩, some ⟨"t_0", l₂⟩, some ft, false), i + 3 + 11) ∧
+        .ok ((⟨name, l₁⟩, some ⟨tn, l₂⟩, some ft, false), i + 3 + 11) ∧
       ft.params.map pview = (twoParams T).map SParam.view ∧ ft.results = [T.full] := by
   obtain ⟨l₁, hi⟩ := frun_ident h
   have h1 := fdrop_succ h
@@ -196,10 +197,23 @@ theorem frun_funDecl_named {ts : Array LToken} {i s : Nat} {name : String} {T : 
     ↓reduceIte, frun_pure, frun_peek hc3, beq_self_eq_true, frun_map, hft, hsp, Bool.and_false,
     declSign, liftE, Bool.or_false]
 
+theorem frun_funDecl_named {ts : Array LToken} {i s : Nat} {name : String} {T : SType}
+    {r : List Token}
+    (h : (KL ts).drop i = .ident name :: .colon :: .ident "t_0" ::
+      (.lparen :: (paramsToks (twoParams T) ++ .rparen :: (resToks (some T) ++ .lbrace :: r)))) :
+    ∃ l₁ l₂ ft, frun (funDecl ts s) i =
+        .ok ((⟨name, l₁⟩, some ⟨"t_0", l₂⟩, some ft, false), i + 3 + 11) ∧
+      ft.params.map pview = (twoParams T).map SParam.view ∧ ft.results = [T.full] :=
+  frun_funDecl_namedT h
+
 
 /-- After `fn name`: `: t_0(x_0: T, x_1: T) -> T`. -/
 def hdTail (T : SType) : List Token :=
   .colon :: .ident "t_0" :: .lparen :: (paramsToks (twoParams T) ++ .rparen :: resToks (some T))
+
+/-- The same header tail, at any type name `tn`. -/
+def hdTailT (tn : String) (T : SType) : List Token :=
+  .colon :: .ident tn :: .lparen :: (paramsToks (twoParams T) ++ .rparen :: resToks (some T))
 
 theorem hdTail_length (T : SType) : (hdTail T).length = 13 := by
   simp [hdTail, paramsToks, twoParams, SParam.toks, resToks]
@@ -286,12 +300,15 @@ def typeTreeKinds (T : SType) : List Token :=
   [.type_, .ident "t_0", .equal, .fn, .lparen, .ident T.name, .comma, .ident T.name, .rparen,
     .arrow, .ident T.name, .semi]
 
-theorem frun_moduleField_typeTree {ts : Array LToken} {i k : Nat} {T : SType} {r : List Token}
-    (h : (KL ts).drop i = typeTreeKinds T ++ r) :
+/-- The type line `type tn = fn(T, T) -> T;`, at any type name `tn`. -/
+theorem frun_moduleField_typeTreeT {ts : Array LToken} {i k : Nat} {tn : String} {T : SType}
+    {r : List Token}
+    (h : (KL ts).drop i = [.type_, .ident tn, .equal, .fn, .lparen, .ident T.name, .comma,
+      .ident T.name, .rparen, .arrow, .ident T.name, .semi] ++ r) :
     ∃ l₀ l₁ l₂ sp, frun (moduleField ts (k + 1)) i =
-      .ok (.plain ⟨.type_ [⟨(⟨"t_0", l₀⟩, funcSub ⟨[⟨(none, T.full), l₁⟩, ⟨(none, T.full), l₂⟩],
+      .ok (.plain ⟨.type_ [⟨(⟨tn, l₀⟩, funcSub ⟨[⟨(none, T.full), l₁⟩, ⟨(none, T.full), l₂⟩],
         [T.full]⟩), sp⟩], sp⟩, i + 12) := by
-  have h0 : (KL ts).drop i = .type_ :: .ident "t_0" :: .equal :: .fn :: .lparen :: .ident T.name ::
+  have h0 : (KL ts).drop i = .type_ :: .ident tn :: .equal :: .fn :: .lparen :: .ident T.name ::
       .comma :: .ident T.name :: .rparen :: .arrow :: .ident T.name :: .semi :: r := h
   obtain ⟨s, hs⟩ := frun_startPos ts i
   obtain ⟨lt2, hpk2, htok2⟩ := frun_tokAt (k := 2) h0 rfl
@@ -317,6 +334,13 @@ theorem frun_moduleField_typeTree {ts : Array LToken} {i k : Nat} {T : SType} {r
     frun_accept_no (u := .describes) h3 (by simp), frun_accept_no (u := .descriptor) h3 (by simp),
     compType, frun_peek h3, ha3, hft, hsemi, hsp, frun_pure]
   rfl
+
+theorem frun_moduleField_typeTree {ts : Array LToken} {i k : Nat} {T : SType} {r : List Token}
+    (h : (KL ts).drop i = typeTreeKinds T ++ r) :
+    ∃ l₀ l₁ l₂ sp, frun (moduleField ts (k + 1)) i =
+      .ok (.plain ⟨.type_ [⟨(⟨"t_0", l₀⟩, funcSub ⟨[⟨(none, T.full), l₁⟩, ⟨(none, T.full), l₂⟩],
+        [T.full]⟩), sp⟩], sp⟩, i + 12) :=
+  frun_moduleField_typeTreeT h
 
 
 theorem size_le_kinds : ∀ (p : Nat) (e : OpTree), e.size ≤ (e.kinds p).length

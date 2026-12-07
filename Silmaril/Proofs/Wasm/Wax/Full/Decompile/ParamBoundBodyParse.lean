@@ -27,46 +27,59 @@ open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.ManyParse
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OpTreeModuleParse
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.BodyModuleParse
 
+/-- A parsed two-parameter function field `f` of type `tn`, exported as the bytes `bs`, with body
+`es`, located anywhere. -/
+def FnBoundAtT (bs : List UInt8) (f tn : String) (T : SType) (es : List (Instr Loc))
+    (lf : Located (ModuleField Loc)) : Prop :=
+  ∃ l₁ l₂ l₃ l₄ ft sp,
+    lf = ⟨.func ⟨f, l₁⟩ (some ⟨tn, l₂⟩) (some ft) (none, es) [exportAttr bs l₃ l₄], sp⟩ ∧
+    ft.params.map pview = (twoParams T).map SParam.view ∧ ft.results = [T.full]
+
+theorem frun_moduleField_boundT {ts : Array LToken} {i n j : Nat} {bs : List UInt8}
+    {f tn : String} {T : SType} {es : List (Instr Loc)} {r₀ r : List Token}
+    (h : (KL ts).drop i = attrKinds bs ++ .fn :: .ident f :: (hdTailT tn T ++ .lbrace :: r₀))
+    (hs : StmtSeq ts (n + 2) (i + 22) es j) (hr : (KL ts).drop j = .rbrace :: r) :
+    ∃ lf, frun (moduleField ts (n + 5)) i = .ok (.plain lf, j + 1) ∧
+      FnBoundAtT bs f tn T es lf := by
+  have h0 : (KL ts).drop i = .sharp :: .lbracket :: .ident "export" :: (.equal ::
+      .string bs :: .rbracket :: .fn :: (.ident f ::
+      (hdTailT tn T ++ .lbrace :: r₀))) := by rw [h]; rfl
+  obtain ⟨s, hs0⟩ := frun_startPos ts i
+  obtain ⟨lt2, hpk2, htok2⟩ := frun_tokAt (k := 2) h0 rfl
+  obtain ⟨l₃, l₄, hal⟩ := frun_attrList_one (n := n) h
+  have hd : (KL ts).drop (i + 6) = .fn :: .ident f ::
+      (hdTailT tn T ++ .lbrace :: r₀) := by
+    have := fdrop_add (l := attrKinds bs) h
+    simp only [attrKinds, List.length_cons, List.length_nil] at this
+    rw [this]
+  have h1 : (KL ts).drop (i + 6 + 1) = .ident f :: .colon :: .ident tn ::
+      (.lparen :: (paramsToks (twoParams T) ++ .rparen :: (resToks (some T) ++ .lbrace :: r₀))) := by
+    rw [fdrop_succ hd]; simp [hdTailT]
+  obtain ⟨ds, hds⟩ := frun_startPos ts (i + 6)
+  obtain ⟨l₁, l₂, ft, hfd, hp, hrr⟩ := frun_funDecl_namedT (s := ds) h1
+  have hb : (KL ts).drop (i + 6 + 1 + 3 + 11) = .lbrace :: r₀ := by
+    have := fdrop_add (l := .ident f :: hdTailT tn T) (r := .lbrace :: r₀)
+      (by rw [fdrop_succ hd]; simp)
+    rw [← this]; congr 1
+  obtain ⟨sp, hdef⟩ := frun_definition_body (n := n + 2) (s := s)
+    (attrs := [exportAttr bs l₃ l₄]) hd hds hfd hb hs hr
+  refine ⟨_, ?_, l₁, l₂, l₃, l₄, ft, sp, rfl, hp, hrr⟩
+  have hal' : frun (attrList ts (n + 4)) i = _ := hal
+  have hdef' : frun (definition ts (n + 4) s [exportAttr bs l₃ l₄]) (i + 6) = _ := hdef
+  simp only [moduleField, frun_bind, hs0, frun_peek h0, frun_peek2 h0, hpk2, htok2, hal', hdef',
+    frun_pure]
+
 /-- A parsed two-parameter function field with body `es`, located anywhere. -/
 def FnBoundAt (T : SType) (es : List (Instr Loc)) (lf : Located (ModuleField Loc)) : Prop :=
-  ∃ l₁ l₂ l₃ l₄ ft sp, lf = ⟨.func ⟨Convert.funcName 0, l₁⟩ (some ⟨"t_0", l₂⟩) (some ft) (none, es)
-      [exportAttr "run".toUTF8.toList l₃ l₄], sp⟩ ∧
-    ft.params.map pview = (twoParams T).map SParam.view ∧ ft.results = [T.full]
+  FnBoundAtT "run".toUTF8.toList (Convert.funcName 0) "t_0" T es lf
 
 theorem frun_moduleField_bound {ts : Array LToken} {i n j : Nat} {T : SType}
     {es : List (Instr Loc)} {r₀ r : List Token}
     (h : (KL ts).drop i = attrKinds "run".toUTF8.toList ++ .fn :: .ident (Convert.funcName 0) ::
       (hdTail T ++ .lbrace :: r₀))
     (hs : StmtSeq ts (n + 2) (i + 22) es j) (hr : (KL ts).drop j = .rbrace :: r) :
-    ∃ lf, frun (moduleField ts (n + 5)) i = .ok (.plain lf, j + 1) ∧ FnBoundAt T es lf := by
-  have h0 : (KL ts).drop i = .sharp :: .lbracket :: .ident "export" :: (.equal ::
-      .string "run".toUTF8.toList :: .rbracket :: .fn :: (.ident (Convert.funcName 0) ::
-      (hdTail T ++ .lbrace :: r₀))) := by rw [h]; rfl
-  obtain ⟨s, hs0⟩ := frun_startPos ts i
-  obtain ⟨lt2, hpk2, htok2⟩ := frun_tokAt (k := 2) h0 rfl
-  obtain ⟨l₃, l₄, hal⟩ := frun_attrList_one (n := n) h
-  have hd : (KL ts).drop (i + 6) = .fn :: .ident (Convert.funcName 0) ::
-      (hdTail T ++ .lbrace :: r₀) := by
-    have := fdrop_add (l := attrKinds "run".toUTF8.toList) h
-    simp only [attrKinds, List.length_cons, List.length_nil] at this
-    rw [this]
-  have h1 : (KL ts).drop (i + 6 + 1) = .ident (Convert.funcName 0) :: .colon :: .ident "t_0" ::
-      (.lparen :: (paramsToks (twoParams T) ++ .rparen :: (resToks (some T) ++ .lbrace :: r₀))) := by
-    rw [fdrop_succ hd]; simp [hdTail]
-  obtain ⟨ds, hds⟩ := frun_startPos ts (i + 6)
-  obtain ⟨l₁, l₂, ft, hfd, hp, hrr⟩ := frun_funDecl_named (s := ds) h1
-  have hb : (KL ts).drop (i + 6 + 1 + 3 + 11) = .lbrace :: r₀ := by
-    have := fdrop_add (l := .ident (Convert.funcName 0) :: hdTail T) (r := .lbrace :: r₀)
-      (by rw [fdrop_succ hd]; simp)
-    rw [← this]; congr 1
-  obtain ⟨sp, hdef⟩ := frun_definition_body (n := n + 2) (s := s)
-    (attrs := [exportAttr "run".toUTF8.toList l₃ l₄]) hd hds hfd hb hs hr
-  refine ⟨_, ?_, l₁, l₂, l₃, l₄, ft, sp, rfl, hp, hrr⟩
-  have hal' : frun (attrList ts (n + 4)) i = _ := hal
-  have hdef' : frun (definition ts (n + 4) s [exportAttr "run".toUTF8.toList l₃ l₄]) (i + 6) =
-    _ := hdef
-  simp only [moduleField, frun_bind, hs0, frun_peek h0, frun_peek2 h0, hpk2, htok2, hal', hdef',
-    frun_pure]
+    ∃ lf, frun (moduleField ts (n + 5)) i = .ok (.plain lf, j + 1) ∧ FnBoundAt T es lf :=
+  frun_moduleField_boundT h hs hr
 
 theorem boundModKinds_eq (t : Silmaril.Wasm.IntType) (body : List Token) :
     boundModKinds t body = typeTreeKinds (sty t) ++ (attrKinds "run".toUTF8.toList ++
