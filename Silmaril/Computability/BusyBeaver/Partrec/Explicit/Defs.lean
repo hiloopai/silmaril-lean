@@ -77,6 +77,13 @@ def stackRec (step : Code) : Code :=
 /-- Course-of-values recursion: the value at `n` is the step applied to `pair n stack`. -/
 def strongRec (step : Code) : Code := Code.left.comp ((stackRec step).comp .succ)
 
+/-- A constant built from its binary digits, so the code has size logarithmic in `n`. -/
+def binConst (n : Nat) : Code :=
+  if h : n = 0 then .zero else
+    have : n / 2 < n := Nat.div_lt_self (Nat.pos_of_ne_zero h) (by decide)
+    call₂ add (call₂ add (binConst (n / 2)) (binConst (n / 2))) (.const (n % 2))
+termination_by n
+
 /-- Search on argument zero for the first input at which the test returns zero. -/
 def searchZero (test : Code) : Code := .rfind' (test.comp .right)
 

@@ -210,6 +210,19 @@ theorem strongRec_eval {cg : Code} {g f : Nat → Nat} (hg : ∀ x, cg.eval x = 
   rw [strongRec, stackRec, comp_eval left_eval (comp_eval (iterate_eval zero_eval step) succ_eval)]
   simp [table, stackFn]
 
+theorem binConst_eval (n x : Nat) : (binConst n).eval x = Part.some n := by
+  induction n using Nat.strong_induction_on generalizing x with
+  | _ n ih =>
+    rw [binConst]
+    split
+    · subst n; rfl
+    · rename_i h
+      have lt : n / 2 < n := Nat.div_lt_self (Nat.pos_of_ne_zero h) (by decide)
+      rw [call₂_eval add_eval' (call₂_eval add_eval' (fun y => ih _ lt y) (fun y => ih _ lt y))
+        (Code.eval_const _)]
+      simp
+      omega
+
 theorem searchZero_eval {ct : Code} {t : Nat → Nat} (ht : ∀ x, ct.eval x = Part.some (t x)) :
     (searchZero ct).eval 0 = Nat.rfind (fun n => Part.some (decide (t n = 0)) : Nat →. Bool) := by
   have body : ∀ n, (ct.comp Code.right).eval (Nat.pair 0 n) = Part.some (t n) := fun n => by
