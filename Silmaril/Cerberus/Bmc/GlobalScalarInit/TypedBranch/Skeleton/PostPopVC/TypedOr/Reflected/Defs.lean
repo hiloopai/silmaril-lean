@@ -18,7 +18,6 @@ open GuardBinding.Semantics (Valuation Loaded)
 
 structure LQuote (t : SE) where
   value : Valuation → Loaded
-  intermediate : ∀ v m, loadedDenote (scalarModel v m) t = value v
   realized : ∀ v m, loadedDenote (realizeBool v m) t = value v
 
 structure IQuote (t : SE) where
@@ -31,24 +30,24 @@ structure BQuote (t : SE) where
 
 private def lConst (n : String) (h : symbol n = true) : LQuote (scalar loadedSort n) :=
   ⟨fun v => v.loaded (smtName n),
-   fun _ _ => by simp [loadedDenote,scalarModel,fromScalar,scalarName,scalar,h],
-   fun _ _ => by simp [loadedDenote,realizeBool,realize,scalarModel,fromScalar,scalarName,scalar,h]⟩
+   fun _ _ => by simp [loadedDenote,realizeBool,realize,fromScalar,scalarName,scalar,h]⟩
 
 private def lSpecified (z : Int) : LQuote (specified z) :=
   ⟨fun _ => .specified z,
-   fun _ _ => by simp [specified,loadedDenote,intDenote,integerLiteral,intSort],
    fun _ _ => by simp [specified,loadedDenote,intDenote,integerLiteral,intSort]⟩
 
 private def iConst (n : String) (h : symbol n = true) : IQuote (scalar intSort n) :=
   ⟨fun v => v.int (smtName n), fun _ _ => by
-    simp [intDenote,realizeBool,realize,projectInt,scalarModel,fromScalar,scalarName,scalar,h]⟩
+    simp [intDenote,realizeBool,realize,fromScalar,scalarName,scalar,h]⟩
 
 private def iLiteral (z : Int) : IQuote (integerLiteral z) :=
   ⟨fun _ => z, fun _ _ => by simp [intDenote,integerLiteral,intSort]⟩
 
 private def iAccess {t : SE} (x : LQuote t) : IQuote (getInt t) :=
   ⟨fun v => v.field (x.value v), fun v m => by
-    simp [intDenote,realizeBool,realize,projectInt,getInt,intSort,x.intermediate v m]⟩
+    change (loadedDenote (realizeBool v m) t).field v.getUnspecifiedInt = v.field (x.value v)
+    rw [x.realized]
+    rfl⟩
 
 def loaded (t : SE) : Option (LQuote t) := do
   if let some n := scalarName loadedSort t then

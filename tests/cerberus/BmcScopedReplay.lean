@@ -54,3 +54,19 @@ private def viaBoolean := Scoped.run p a nodes [] (rows ++ [⟨14,5,.proposition
 #guard !(Scoped.run p a nodes [] (rows ++ [⟨14,4,.propositional [11]⟩])).isSome
 -- Non-Bool terms cannot be quoted as independent Boolean atoms.
 #guard !(Scoped.run p a nodes [] (rows ++ [⟨14,0,.propositional [10]⟩])).isSome
+
+private def getterNodes := nodes ++ #[
+  ⟨intSort, getIntKey, [0], 2, getIntTerm obj⟩,
+  ⟨intSort, getIntKey, [2], 3, getIntTerm (ctorTerm i)⟩,
+  eqNode intSort 8 7 (getIntTerm (ctorTerm i)) (getIntTerm obj),
+  eqNode intSort 1 8 i (getIntTerm (ctorTerm i))]
+private def getterRows : List Scoped.Row := [⟨14,10,.getIntReduce⟩, ⟨15,9,.getIntCongr 10⟩]
+-- Exercise inheritance with a seeded local parent. The live cut has no local assumptions.
+private def localGetter := Scoped.run p a getterNodes [(10, ⟨3,[(11,5)],[]⟩)] getterRows
+private def globalGetter := Scoped.run p a getterNodes [] (⟨10,3,.core .asserted⟩ :: getterRows)
+#guard (localGetter.bind fun t => t.lookup 15).map Entry.context == some [(11,5)]
+#guard (localGetter.bind fun t => t.lookup 15).map Entry.sources == some []
+#guard !(localGetter.bind fun t => selectGoal p getterNodes t 15).isSome
+#guard (localGetter.bind fun t => selectGoal p getterNodes t 14).isSome
+#guard (globalGetter.bind fun t => t.lookup 15).map Entry.sources == some [.slot 0]
+#guard (globalGetter.bind fun t => selectGoal p getterNodes t 15).isSome

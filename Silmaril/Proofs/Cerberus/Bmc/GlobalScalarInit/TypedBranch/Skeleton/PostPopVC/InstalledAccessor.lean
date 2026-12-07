@@ -14,8 +14,8 @@ open Replay (loadedSort loadedDenote intDenote)
 open GuardBinding.Semantics (Valuation Loaded Value)
 
 private theorem loaded_scalar (v : Valuation) (m : Replay.Model) (n : String) (h : symbol n = true) :
-    loadedDenote (scalarModel v m) (scalar loadedSort n) = v.loaded (smtName n) := by
-  simp [loadedDenote, scalarModel, scalar, fromScalar, scalarName, h]
+    loadedDenote (realize v m) (scalar loadedSort n) = v.loaded (smtName n) := by
+  simp [loadedDenote, realize, scalar, fromScalar, scalarName, h]
 
 private theorem realized_loaded (v : Valuation) (m : Replay.Model) (n : String) (h : symbol n = true) :
     loadedDenote (realize v m) (scalar loadedSort n) = v.loaded (smtName n) :=
@@ -23,15 +23,15 @@ private theorem realized_loaded (v : Valuation) (m : Replay.Model) (n : String) 
 
 private theorem realized_integer (v : Valuation) (m : Replay.Model) (n : String) (h : symbol n = true) :
     intDenote (realize v m) (scalar intSort n) = v.int (smtName n) := by
-  simp [intDenote,realize,projectInt,scalarModel,scalar,fromScalar,scalarName,h]
+  simp [intDenote,realize,scalar,fromScalar,scalarName,h]
 
 private theorem realized_ctor (v : Valuation) (m : Replay.Model) (z : Int) :
     loadedDenote (realize v m) (specified z) = .specified z := by
   simp [specified,loadedDenote,intDenote,integerLiteral,intSort]
 
 private theorem getInt_eval (v : Valuation) (m : Replay.Model) (x : SE) :
-    intDenote (realize v m) (getInt x) = v.field (loadedDenote (scalarModel v m) x) := by
-  simp [intDenote,realize,getInt,projectInt,intSort]
+    intDenote (realize v m) (getInt x) = v.field (loadedDenote (realize v m) x) := by
+  rfl
 
 theorem accessor_agrees (v : Valuation) (m : Replay.Model) (s : Slice)
     (name : symbol s.loaded = true) :

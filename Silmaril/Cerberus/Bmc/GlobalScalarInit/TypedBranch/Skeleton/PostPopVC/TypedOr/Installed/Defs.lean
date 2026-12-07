@@ -30,33 +30,20 @@ def integerLiteral (z : Int) : SE :=
 
 def specified (z : Int) : SE := .list [loadedSort, specifiedCtor, .list [integerLiteral z]]
 
-def getIntKey : SE := .list [.atom "access", loadedKey, .atom "0", .atom "0"]
-def getInt (x : SE) : SE := .list [intSort, getIntKey, .list [x]]
+def getInt (x : SE) : SE := Replay.getIntTerm x
 
 def fromScalar {α : Type} (s : SE) (f : String → α) (fallback : SE → α) (t : SE) : α :=
   (scalarName s t).elim (fallback t) f
 
 def smtName (name : String) : String := String.ofList ('h' :: name.toList.drop 1)
 
-def scalarModel (v : Valuation) (fallback : Model) : Model :=
+/-- Install the same total loaded-field interpretation as the typed SMT
+valuation. Other mixed operations outside the finite bridge remain unreflected. -/
+def realize (v : Valuation) (fallback : Model) : Model :=
   { fallback with
     loaded := fromScalar loadedSort (v.loaded ∘ smtName) fallback.loaded
-    integer := fromScalar intSort (v.int ∘ smtName) fallback.integer }
-
-/-- The registered accessor is total on `Loaded`. On the matching constructor
-it returns the payload; on `.unspecified c` it uses the valuation's same fixed
-`getUnspecifiedInt c` at every occurrence. This finite bridge covers constant
-operands and the literal constructor payload of the installed slice. Arbitrary
-nested mixed terms are not claimed to agree with the existing SMT evaluator. -/
-def projectInt (v : Valuation) (scalars : Model) : SE → Int
-  | t@(.list [ty,key,.list [x]]) =>
-      if ty = intSort ∧ key = getIntKey then v.field (loadedDenote scalars x)
-      else scalars.integer t
-  | t => scalars.integer t
-
-def realize (v : Valuation) (fallback : Model) : Model :=
-  let scalars := scalarModel v fallback
-  { scalars with integer := projectInt v scalars }
+    integer := fromScalar intSort (v.int ∘ smtName) fallback.integer
+    getUnspecifiedInt := v.getUnspecifiedInt }
 
 structure Slice where
   loaded : String

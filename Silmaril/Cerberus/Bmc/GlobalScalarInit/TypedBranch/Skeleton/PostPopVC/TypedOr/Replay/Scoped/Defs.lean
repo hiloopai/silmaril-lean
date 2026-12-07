@@ -53,6 +53,8 @@ inductive Rule where
   | core (r : Replay.Rule)
   | hypothesis
   | recognizerCongr (premise : Nat)
+  | getIntReduce
+  | getIntCongr (premise : Nat)
   | specifiedConflict (hypothesis equality : Nat)
   | dischargeOne (premise : Nat)
   | iffTrue (premise : Nat)
@@ -67,6 +69,8 @@ structure Row where
 
 def rule : SE → Option Rule
   | .list [.atom "hypothesis"] => some .hypothesis
+  | .list [.atom "get-int-reduce"] => some .getIntReduce
+  | .list [.atom "get-int-congr", p] => .getIntCongr <$> TypedOr.nat p
   | .list [.atom "recognizer-congr", p] => .recognizerCongr <$> TypedOr.nat p
   | .list [.atom "specified-conflict", h, e] => return .specifiedConflict (← TypedOr.nat h) (← TypedOr.nat e)
   | .list [.atom "discharge-one", p] => .dischargeOne <$> TypedOr.nat p
@@ -99,9 +103,18 @@ def extendConnective (ns : Array Node) (op : String) (k : SE) (refs : List SE) :
   return ns.push ⟨boolSort,key,ids,weight,.list [boolSort,key,.list (args.map Node.expanded)]⟩
 
 /-- Extension operands are earlier typed references, including earlier Boolean
-extensions. No declarations, recognizers, constructors or atoms are minted. -/
-def extend (ns : Array Node) : SE → Option (Array Node)
+extensions. The one accessor extension borrows a head from an installed
+application. No declarations, recognizers, constructors or atoms are minted. -/
+def extend (base ns : Array Node) : SE → Option (Array Node)
   | t@(.list [.atom "eq", _, _, _]) => Replay.extend ns ns t
+  | .list [.atom "get-int", k, head, arg] => do
+      guard ((← TypedOr.nat k) == ns.size)
+      let source ← base[← TypedOr.nat head]?
+      let i ← TypedOr.nat arg
+      let n ← base[i]?
+      guard (source.ty == intSort && source.key == getIntKey && n.ty == loadedSort &&
+        n.key == specifiedCtor && n.weight < 65536)
+      return ns.push ⟨intSort,getIntKey,[i],n.weight + 1,getIntTerm n.expanded⟩
   | .list [.atom "not", k, r] => do
       guard ((← TypedOr.nat k) == ns.size)
       let i ← TypedOr.nat r
@@ -117,7 +130,11 @@ def decode (base : Array Node) (bytes : ByteArray) : Option (Array Node × List 
   guard (bytes.size ≤ 65536 && wireBytes bytes)
   let some [.list [.atom "typed-or-scoped-replay-v1", .list [.atom "goal", g],
     .list (.atom "terms" :: terms), .list (.atom "nodes" :: nodes)]] := readForms bytes.data.toList | none
-  return (← terms.foldlM extend base, ← nodes.mapM row, ← TypedOr.nat g)
+  let accessorTerms := terms.filter fun
+    | .list (.atom "get-int" :: _) => true
+    | _ => false
+  guard (accessorTerms.length ≤ 1)
+  return (← terms.foldlM (extend base) base, ← nodes.mapM row, ← TypedOr.nat g)
 
 structure Recognizer (ns : Array Node) (ref : Nat) where
   operandRef : Nat
@@ -130,6 +147,13 @@ def recognizer (ns : Array Node) (ref : Nat) : Option (Recognizer ns ref) := do
   let x ← ns[i]?
   guard (decide (n.key = specifiedRecognizer ∧ x.ty = loadedSort))
   if h : meaning ns ref = some (recognized x.expanded) then some ⟨i,x.expanded,h⟩ else none
+
+def getIntOperand (ns : Array Node) (i : Nat) : Option Nat := do
+  let n ← ns[i]?
+  let [x] := n.kids | none
+  let arg ← ns[x]?
+  guard (n.ty == intSort && n.key == getIntKey && arg.ty == loadedSort)
+  return x
 
 def coreContext (prev : Table) : Replay.Rule → Option Context
   | .asserted => some []
@@ -151,6 +175,13 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
   | congr (e : Parent prev) (x y : SE)
       (premise : meaning ns e.entry.ref = some (eqTerm loadedSort x y))
       (result : meaning ns out = some (eqTerm boolSort (recognized x) (recognized y))) :
+      Checked p ns prev out e.entry.context
+  | getIntReduce (z : SE)
+      (result : meaning ns out = some (eqTerm intSort z (getIntTerm (specifiedTerm z)))) :
+      Checked p ns prev out []
+  | getIntCongr (e : Parent prev) (x y : SE)
+      (premise : meaning ns e.entry.ref = some (eqTerm loadedSort x y))
+      (result : meaning ns out = some (eqTerm intSort (getIntTerm x) (getIntTerm y))) :
       Checked p ns prev out e.entry.context
   | conflict (h e : Parent prev) (x z : SE)
       (negative : meaning ns h.entry.ref = some (notTerm (recognized x)))
@@ -175,8 +206,8 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
 
 def Checked.parents {p ns prev out ctx} : Checked p ns prev out ctx → List Nat
   | .core e => e.parents
-  | .hyp .. | .rewriteTrue .. => []
-  | .congr e .. | .discharge e .. | .iffTrue e .. => [e.ordinal]
+  | .hyp .. | .rewriteTrue .. | .getIntReduce .. => []
+  | .getIntCongr e .. | .congr e .. | .discharge e .. | .iffTrue e .. => [e.ordinal]
   | .conflict e f .. | .mp e f .. => [e.ordinal,f.ordinal]
   | .propositional ps .. => ps.map fun e => e.parent.ordinal
 
@@ -195,6 +226,24 @@ def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev
   let out := r.conclusion
   guard (r.ordinal > 0 && r.ordinal < a.proofNodes && (prev.lookup r.ordinal).isNone)
   match r.rule with
+  | .getIntReduce => do
+      let q ← equality ns r.conclusion
+      let x ← getIntOperand ns q.rightRef
+      let a ← ns[x]?
+      guard (a.key == specifiedCtor && a.kids == [q.leftRef])
+      if h : meaning ns r.conclusion = some (eqTerm intSort q.left (getIntTerm (specifiedTerm q.left))) then
+        some ⟨[], .getIntReduce q.left h⟩
+      else none
+  | .getIntCongr n => do
+      let e ← parent prev n
+      let q ← equality ns e.entry.ref
+      let out ← equality ns r.conclusion
+      guard ((← getIntOperand ns out.leftRef) == q.leftRef &&
+        (← getIntOperand ns out.rightRef) == q.rightRef)
+      if h : meaning ns e.entry.ref = some (eqTerm loadedSort q.left q.right) ∧
+          meaning ns r.conclusion = some (eqTerm intSort (getIntTerm q.left) (getIntTerm q.right)) then
+        some ⟨e.entry.context, .getIntCongr e q.left q.right h.1 h.2⟩
+      else none
   | .core rule =>
       let ctx ← coreContext prev rule
       let ev ← Replay.certify p a ns (available ctx prev) ⟨r.ordinal,out,rule⟩

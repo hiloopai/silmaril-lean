@@ -85,6 +85,17 @@ private theorem loaded_eq (m : Model) (x y : SE) :
   have h : loadedSort ≠ boolSort := by decide
   simp [h,equalObjects]
 
+private theorem int_eq (m : Model) (x y : SE) :
+    eval m (eqTerm intSort x y) ↔ intDenote m x = intDenote m y := by
+  change (if intSort = boolSort then _ else equalObjects m intSort x y) ↔ _
+  have hb : intSort ≠ boolSort := by decide
+  have hl : intSort ≠ loadedSort := by decide
+  simp [hb,hl,equalObjects]
+
+private theorem get_int (m : Model) (x : SE) :
+    intDenote m (getIntTerm x) = (loadedDenote m x).field m.getUnspecifiedInt := by
+  simp [getIntTerm,intSort,intDenote]
+
 private theorem recognize (m : Model) (x : SE) : eval m (recognized x) ↔ (loadedDenote m x).isSpecified = true := Iff.rfl
 private theorem negate (m : Model) (x : SE) : eval m (notTerm x) ↔ ¬ eval m x := Iff.rfl
 
@@ -108,6 +119,13 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
       have same := (loaded_eq m x y).mp (at_parent prior inputs e (by simp [Scoped.Checked.parents]) local_ hp)
       refine ⟨_, hr, (bool_eq m _ _).mpr ?_⟩
       rw [recognize, recognize, same]
+  | getIntReduce z hr =>
+      refine ⟨_, hr, (int_eq m _ _).mpr ?_⟩
+      rw [get_int]
+      simp [specifiedTerm,loadedDenote]
+  | getIntCongr e x y hp hr =>
+      have same := (loaded_eq m x y).mp (at_parent prior inputs e (by simp [Scoped.Checked.parents]) local_ hp)
+      exact ⟨_,hr,(int_eq m _ _).mpr (by rw [get_int,get_int,same])⟩
   | conflict h e x z hn he hr =>
       have neg := (negate m _).mp (at_parent prior inputs h (by simp [Scoped.Checked.parents]) (left_ctx local_) hn)
       have eq := (loaded_eq m _ _).mp (at_parent prior inputs e (by simp [Scoped.Checked.parents]) (right_ctx local_) he)

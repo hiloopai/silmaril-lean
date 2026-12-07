@@ -12,13 +12,16 @@ or local hypothesis is a premise. -/
 namespace Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay
 
 open Silmaril.Logic.Smt
-open Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics (Loaded)
+open Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.GuardBinding.Semantics (Loaded CType)
 
 def loadedKey : SE := .atom "x4c6f616465645f496e74"
 def loadedSort : SE := .list [.atom "dt", loadedKey]
 def specifiedCtor : SE := .list [.atom "ctor", loadedKey, .atom "0"]
 def specifiedRecognizer : SE := .list [.atom "is", loadedKey, .atom "0"]
 def recognized (x : SE) : SE := .list [boolSort, specifiedRecognizer, .list [x]]
+def specifiedTerm (x : SE) : SE := .list [loadedSort, specifiedCtor, .list [x]]
+def getIntKey : SE := .list [.atom "access", loadedKey, .atom "0", .atom "0"]
+def getIntTerm (x : SE) : SE := .list [intSort, getIntKey, .list [x]]
 
 structure Model where
   carrier : SE → Type
@@ -26,15 +29,25 @@ structure Model where
   atom : SE → Prop
   loaded : SE → Loaded
   integer : SE → Int
+  getUnspecifiedInt : CType → Int
 
+mutual
+
+/-- The exact `Loaded_Int` accessor is total, sharing the same loaded operand
+denotation as recognizers and equality. The off-constructor function is fixed
+by the model, not supplied independently at each reference. -/
 def intDenote (m : Model) : SE → Int
   | t@(.list [.atom "int", .list [.atom "int-lit", .atom z], .list []]) => z.toInt?.getD (m.integer t)
+  | t@(.list [ty,key,.list [x]]) =>
+      if ty = intSort ∧ key = getIntKey then (loadedDenote m x).field m.getUnspecifiedInt else m.integer t
   | t => m.integer t
 
 def loadedDenote (m : Model) : SE → Loaded
   | t@(.list [ty, k, .list [x]]) =>
       if ty = loadedSort ∧ k = specifiedCtor then .specified (intDenote m x) else m.loaded t
   | t => m.loaded t
+
+end
 
 def equalObjects (m : Model) (s x y : SE) : Prop :=
   if s = loadedSort then loadedDenote m x = loadedDenote m y
