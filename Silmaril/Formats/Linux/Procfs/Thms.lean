@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Formats.Linux.Procfs.Defs
 
+public section
+
 namespace Silmaril.Formats.Linux.Procfs
 
 theorem table11_complete (k : EntryKind) : k ∈ table11 := by
@@ -24,12 +26,27 @@ theorem absent_isNotPresent {α : Type} :
     (Availability.absent : Availability α).isPresent = false := by
   rfl
 
-theorem payload_dispatch (k : EntryKind) (_entry : Entry k) :
-    (fun (k : EntryKind) => Payload k) k = Payload k := by
-  rfl
+theorem table11_nodup : table11.Nodup := by
+  decide
+
+theorem root_lookup_dispatch (k : RootKind) (root : RootCapture k)
+    (key : Silmaril.Formats.Linux.Pagemap.PFN) :
+    RootCapture.lookup k root key =
+      root.layout.map (fun layout =>
+        match k with
+        | .kpageflags => Silmaril.Formats.Linux.Pagemap.ProcFile.kpageflags.lookupWords layout key
+        | .kpagecount => Silmaril.Formats.Linux.Pagemap.ProcFile.kpagecount.lookupWords layout key
+        | .kpagecgroup => Silmaril.Formats.Linux.Pagemap.ProcFile.kpagecgroup.lookupWords layout key) := by
+  cases k <;> rfl
 
 theorem path_dispatch_kind (k : EntryKind) (entry : Entry k) :
     Entry.path k entry = "/proc/" ++ toString entry.pid.value ++ "/" ++ k.name := by
   rfl
+
+theorem typed_path_dispatch (path : TypedProcPath) :
+    path.path = match path with
+      | .rootFile entry _ => ProcPath.name (.rootFile entry)
+      | .processFile pid entry _ => ProcPath.name (.processFile pid entry) := by
+  cases path <;> rfl
 
 end Silmaril.Formats.Linux.Procfs

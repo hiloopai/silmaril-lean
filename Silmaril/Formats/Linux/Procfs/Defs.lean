@@ -47,12 +47,28 @@ structure ExeAst where
   target : ByteText
   deriving DecidableEq, Repr
 
+structure FdChildAst where
+  number : Option Nat
+  raw : ByteText
+  deriving DecidableEq, Repr
+
 structure FdAst where
-  descriptors : List ByteText
+  descriptors : List FdChildAst
+  deriving DecidableEq, Repr
+
+structure MapsRowAst where
+  start : Option Nat
+  stop : Option Nat
+  permissions : ByteText
+  offset : Option Nat
+  device : ByteText
+  inode : Option Nat
+  pathname : Option ByteText
+  rawTail : ByteText
   deriving DecidableEq, Repr
 
 structure MapsAst where
-  records : List ByteText
+  records : List MapsRowAst
   raw : ByteText
   deriving DecidableEq, Repr
 
@@ -71,7 +87,13 @@ structure StatAst where
   deriving DecidableEq, Repr
 
 structure StatmAst where
-  fields : List ByteText
+  sizePages : Option Nat
+  residentPages : Option Nat
+  sharedPages : Option Nat
+  textPages : Option Nat
+  libraryPages : Option Nat
+  dataPages : Option Nat
+  dirtyPages : Option Nat
   raw : ByteText
   deriving DecidableEq, Repr
 
@@ -85,16 +107,28 @@ structure WchanAst where
   raw : ByteText
   deriving DecidableEq, Repr
 
-structure PagemapAst where
-  capture : Silmaril.Formats.Linux.Pagemap.PageTableCapture
-  parsed : Except Silmaril.Formats.Linux.Pagemap.CaptureError
-    Silmaril.Formats.Linux.Pagemap.PageTableState
+inductive PagemapError where
+  | pidMismatch (expected actual : Nat)
+  deriving DecidableEq, Repr
 
-/-- Build the proc entry bridge with the existing pagemap capture parser. -/
-def PagemapAst.ofCapture (capture : Silmaril.Formats.Linux.Pagemap.PageTableCapture) :
-    PagemapAst :=
-  { capture := capture
-    parsed := Silmaril.Formats.Linux.Pagemap.PageTableState.parse capture }
+structure PagemapAst where
+  pid : Pid
+  capture : Silmaril.Formats.Linux.Pagemap.PageTableCapture
+  pid_eq : capture.metadata.pid = pid.value
+
+/-- Build the proc entry bridge and check that `/proc/PID` agrees with capture metadata. -/
+def PagemapAst.ofCapture (pid : Pid)
+    (capture : Silmaril.Formats.Linux.Pagemap.PageTableCapture) :
+    Except PagemapError PagemapAst :=
+  if h : capture.metadata.pid = pid.value then
+    .ok { pid := pid, capture := capture, pid_eq := h }
+  else
+    .error (.pidMismatch pid.value capture.metadata.pid)
+
+def PagemapAst.parsed (ast : PagemapAst) :
+    Except Silmaril.Formats.Linux.Pagemap.CaptureError
+      Silmaril.Formats.Linux.Pagemap.PageTableState :=
+  Silmaril.Formats.Linux.Pagemap.PageTableState.parse ast.capture
 
 structure StackAst where
   lines : List ByteText
@@ -102,7 +136,7 @@ structure StackAst where
   deriving DecidableEq, Repr
 
 structure SmapsAst where
-  records : List ByteText
+  records : List MapsRowAst
   raw : ByteText
   deriving DecidableEq, Repr
 
@@ -210,6 +244,12 @@ structure Entry (k : EntryKind) where
   pid : Pid
   payload : Availability (Payload k)
 
+def Entry.mkPagemap (pid : Pid)
+    (capture : Silmaril.Formats.Linux.Pagemap.PageTableCapture) :
+    Except PagemapError (Entry .pagemap) :=
+  (PagemapAst.ofCapture pid capture).map fun ast =>
+    { pid := pid, payload := .present ast }
+
 abbrev ProcEntry := (k : EntryKind) × Entry k
 
 def Entry.path (k : EntryKind) (entry : Entry k) : String :=
@@ -218,6 +258,68 @@ def Entry.path (k : EntryKind) (entry : Entry k) : String :=
 def kindOf : ProcEntry → EntryKind := fun ⟨k, _⟩ => k
 
 def pathOf : ProcEntry → String := fun ⟨k, entry⟩ => Entry.path k entry
+
+inductive RootKind where
+  | kpageflags | kpagecount | kpagecgroup
+  deriving DecidableEq, Repr
+
+def RootKind.procFile : RootKind → Silmaril.Formats.Linux.Pagemap.ProcFile
+  | .kpageflags => .kpageflags
+  | .kpagecount => .kpagecount
+  | .kpagecgroup => .kpagecgroup
+
+def RootKind.name : RootKind → String
+  | .kpageflags => "kpageflags"
+  | .kpagecount => "kpagecount"
+  | .kpagecgroup => "kpagecgroup"
+
+def RootPayload : RootKind → Type
+  | .kpageflags => Silmaril.Formats.Linux.Pagemap.KPageFlags
+  | .kpagecount => Silmaril.Formats.Linux.Pagemap.KPageCount
+  | .kpagecgroup => Silmaril.Formats.Linux.Pagemap.KPageCgroup
+
+structure RootCapture (k : RootKind) where
+  capture : Silmaril.Formats.Linux.Pagemap.WordCapture
+  layout : Except Silmaril.Formats.Linux.Pagemap.WordError
+    (Silmaril.Formats.Linux.Pagemap.WordLayout)
+
+def RootCapture.ofCapture (k : RootKind) (order : Silmaril.Formats.Linux.Pagemap.ByteOrder)
+    (capture : Silmaril.Formats.Linux.Pagemap.WordCapture) : RootCapture k :=
+  { capture := capture
+    layout := Silmaril.Formats.Linux.Pagemap.WordLayout.ofCapture order capture }
+
+def RootCapture.lookup (k : RootKind) (root : RootCapture k)
+    (key : Silmaril.Formats.Linux.Pagemap.PFN) :
+    Except Silmaril.Formats.Linux.Pagemap.WordError
+      (Silmaril.Prelude.Cell (RootPayload k)) :=
+  match k with
+  | .kpageflags => root.layout.map fun layout =>
+      Silmaril.Formats.Linux.Pagemap.ProcFile.kpageflags.lookupWords layout key
+  | .kpagecount => root.layout.map fun layout =>
+      Silmaril.Formats.Linux.Pagemap.ProcFile.kpagecount.lookupWords layout key
+  | .kpagecgroup => root.layout.map fun layout =>
+      Silmaril.Formats.Linux.Pagemap.ProcFile.kpagecgroup.lookupWords layout key
+
+inductive ProcPath where
+  | root
+  | rootFile (entry : RootKind)
+  | process (pid : Pid)
+  | processFile (pid : Pid) (entry : EntryKind)
+  deriving DecidableEq, Repr
+
+def ProcPath.name : ProcPath → String
+  | .root => "/proc"
+  | .rootFile entry => "/proc/" ++ entry.name
+  | .process pid => "/proc/" ++ toString pid.value
+  | .processFile pid entry => "/proc/" ++ toString pid.value ++ "/" ++ entry.name
+
+inductive TypedProcPath where
+  | rootFile (entry : RootKind) (payload : RootCapture entry)
+  | processFile (pid : Pid) (entry : EntryKind) (payload : Availability (Payload entry))
+
+def TypedProcPath.path : TypedProcPath → String
+  | .rootFile entry _ => ProcPath.name (.rootFile entry)
+  | .processFile pid entry _ => ProcPath.name (.processFile pid entry)
 
 theorem path_dispatch (entry : ProcEntry) :
     pathOf entry = "/proc/" ++ toString entry.2.pid.value ++ "/" ++ (kindOf entry).name := by
