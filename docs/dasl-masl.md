@@ -1,12 +1,122 @@
 # MASL model and Web Tiles boundary
 
-`Silmaril.Formats.Dasl.Masl.Defs` models the stabilising MASL specification dated 2026-11-20 at [dasl.ing/masl](https://dasl.ing/masl.html). It reuses the ordered DRISL model, preserving arbitrary metadata fields and exact field casing. `validate` accepts MASL objects with either single-resource `src`, bundle `resources`, both, or neither, and checks the reserved values `src`, `prev`, `$type`, `version`, `roots`, resource paths, and the cross-resource `sourcemap` and `speculation-rules` targets. `parse?` and `render?` are canonical DRISL CBOR boundaries.
+Specifications covered:
 
-`Silmaril.Formats.Dasl.Masl.Tile` adds the Web Tiles requirement from [dasl.ing/tiles](https://dasl.ing/tiles.html). `tileManifest` requires Bundle Mode, a string `name`, and a `/` resource. `atTileManifest` is a separate AT publication boundary that expects blob-shaped `src` objects containing `$type = "blob"` and a tag-42 `ref`. Ordinary MASL and CAR continue to use the generic CID `src` representation. No browser, URL, resource-fetch, or tile execution semantics are modelled.
+- MASL, stabilising draft dated 2026-11-20: [dasl.ing/masl](https://dasl.ing/masl.html). Earlier
+  source checked: `darobin/dasl.ing` `masl.md`, blob `f5b0fb820b5265c7b22393f4cf629c2ad96e5587`.
+- Web Tiles, stabilising draft dated 2026-11-24: [dasl.ing/tiles](https://dasl.ing/tiles.html).
+- AT Protocol data model, `blob` type and JSON `$link` encoding:
+  [atproto.com/specs/data-model](https://atproto.com/specs/data-model).
 
 ```lean
-import Silmaril.Formats.Dasl.Masl.TileThms
+import Silmaril.Formats.Dasl.Masl.Thms      -- MASL, consumer semantics, CAR context
+import Silmaril.Formats.Dasl.Masl.TileThms  -- Web Tiles, AT blobs, acquisition
 open Silmaril.Formats.Dasl.Masl
 ```
 
-The examples in `Silmaril/Formats/Dasl/Masl/Examples.lean` cover valid single and CAR-compatible objects and invalid non-object and relative-resource inputs. The current slice does not yet validate Web App Manifest field shapes, icon and screenshot path references, `sizing`, AT blob sizes and MIME metadata, CAR block membership, or tile integrity/content hashes.
+## Three layers
+
+`Silmaril.Formats.Dasl.Masl.Defs` keeps documents as the ordered DRISL tree, so unknown and
+namespaced fields are preserved. It keeps three questions apart.
+
+| Layer | Entry points | Question |
+| --- | --- | --- |
+| Strict authoring | `validate` (`authoringValid`), `validateWith`, `model?`, `parse?`, `render?` | Does the author meet every MASL "must" and Lexicon type? |
+| Consumer semantics | `effective?`, `effectiveWith`, `parseEffective?` | What does a conforming consumer act on? |
+| Context obligations | `carHeader?`, `carHeaderValid`, `resourcesIn`; `Tile.lean` | What do CAR, Web Tiles and AT add? |
+
+If a document fails strict authoring, the author got it wrong. The document may still be
+consumable. MASL tells consumers to ignore some fields, and `effective?` does that instead of
+rejecting the document:
+
+- **Top-level `src` in Bundle Mode** ("if both `src` and `resources` are specified, then `src`
+  must be ignored"). `Effective.src` is the effective single-mode resource. It is `none` in
+  Bundle Mode (`effectiveWith_bundle_src`). `Model.rawSrc` keeps the field as written, and
+  `Model.src` is the effective value.
+- **`sourcemap` and `speculation-rules` that do not name another resource.** These include
+  targets that are not strings, targets that are missing, and self-references. The header is
+  dropped from that resource, and the resource and the bundle stay usable. An effective target
+  always names another effective resource (`effectiveWith_target`). In Single Mode there is no
+  `resources` map, so these two headers are never effective.
+- **Other HTTP-header rules.** Root headers are ignored in Bundle Mode. Headers spelled with
+  other casing are ignored, and so is `content-encoding`. Any field that is not a listed header
+  is ignored. Effective headers are exactly the listed lowercase MASL headers with string values
+  (`effectiveHeader_supported`).
+
+Structural failures have no defined fallback, so they still reject. These are: a non-object, a
+`resources` value that is not a map, a key that does not start with `/`, an entry without a
+link `src`, and a single-mode `src` that is not a link.
+
+Strict authoring also requires a top-level `src`, where present, to be a link, even in Bundle
+Mode. That follows the Lexicon type `cid-link`. Consumers ignore the field in Bundle Mode
+anyway. Supported headers, where present, must be strings.
+
+## CAR header context
+
+MASL gives `version` and `roots` no meaning, but a CAR v1 header needs both. `version` must be
+integer `1`, and `roots` must be an array of zero or more tag-42 CIDs and nothing else.
+`carHeader?` checks only those obligations and returns the roots. `carHeaderValid` is
+`validate` plus those obligations. Roots need not appear in `resources`, nor the reverse.
+
+For "Tiles in CAR", `resourcesIn blocks model` states that every resource is in the CAR. The
+caller passes the CAR's block CIDs as a list, so this layer does not depend on any CAR reader.
+
+## Web Tiles and AT
+
+`Silmaril.Formats.Dasl.Masl.Tile` covers the following.
+
+- **`tileManifest`** (strict) and **`tile?`** (consumer) require Bundle Mode, a string `name`
+  and a `/` resource. A consumed tile ignores any top-level `src` (`tileWith_bundle`).
+  `tileHeaders` drops `speculation-rules`, as the execution context does.
+- **AT blob `src`.** On AT, a resource `src` is an AT `blob` object, not a `cid-link`. In that
+  object, `$type` is `"blob"`, `ref` is a link with the `raw` codec, `mimeType` is a non-empty
+  string, and `size` is a non-negative integer. The link has two representations:
+  - DRISL / DAG-CBOR, which is what is signed and hashed: `ref` is the CBOR tag-42 link
+    (`atBlobCbor?`, profile `atCbor`).
+  - AT JSON: `ref` is `{ "$link": "b…" }`, a map holding a base32 CID string (`atBlobJson?`,
+    profile `atJson`, where `prev` and `roots` also use `$link`).
+
+  No value is accepted by both readers (`atBlob_disjoint`). A tag-42 link inside a `$link` map
+  is accepted by neither. The previous `atBlob` / `atTileManifest` accepted that shape, and
+  there is now a regression for it. `AtBlob.strict` requires the `raw` codec. The compatibility
+  names `atBlob`, `cidRef?`, `atResourceEntry` and `atTileManifest` read the DRISL form.
+- **Declared size and verified acquisition.** `size` and `mimeType` are declared to the PDS;
+  they are claims. Web Tiles requires each resource to be checked against its CID before use,
+  failing with 428. `verifiedAcquisition cidOf src bytes` states that check. The caller supplies
+  `cidOf`, the hash and CID construction. `verifiedUpload` adds the publisher's size check from
+  the AT appendix, and `verifiedUpload_sound` shows that it fixes both the CID and the size.
+  `sizeMatches_not_verified` shows that a matching size is never integrity evidence.
+
+## Examples
+
+`Silmaril/Formats/Dasl/Masl/Examples.lean` holds kernel-checked (`decide +kernel`) examples:
+
+- Single Mode, and documents that pass or fail the CAR header obligations.
+- Raw versus effective `src`, including a string `src` beside `resources`.
+- Sourcemaps that dangle, point to themselves or are not strings, and speculation rules that
+  point to themselves. Each is invalid for authoring, consumable, and has its header ignored.
+- Headers with other casing, `content-encoding`, and root headers in Bundle Mode.
+- Canonical DRISL byte strings, decoded through the DRISL round-trip theorem, and their
+  `render?` result.
+- Web Tiles headers.
+- Both AT blob forms, the hybrid regression, negative sizes, empty MIME types and non-`raw`
+  codecs.
+
+## Residual gaps
+
+- Web App Manifest field shapes, `icons` / `screenshots` `src` path references, and the ban on
+  their `type` fields are not validated. `sizing` (Tiles Protocol: Size) is not validated
+  either.
+- The `link` header is not parsed, so Web Tiles' filtering of `link` to in-tile targets is not
+  modelled. Neither are URL resolution, query-string stripping, the opaque origin, the
+  execution-context headers or browser behaviour.
+- `cidOf` is a parameter: no hash is computed here. Whether a `Cid` is a DASL CID (sha-256 or
+  BLAKE3, `raw` or DRISL codec) is left to `CidProfile`. The model uses `.any`.
+- The AT record wrapper (`ing.dasl.masl` `main`: `cid`, `tile`, `createdAt`) and the Lexicon
+  length limits on `name` / `description` are not checked. The legacy AT blob form
+  (`{cid, mimeType}`) is not accepted.
+- The tile Lexicon refers to `ing.dasl.masl#masl`. If an AT tile object carried `$type` with
+  that value, MASL's `$type = "ing.dasl.masl"` rule would reject it. This tension is reported
+  here and not resolved.
+- Reading the CAR itself (framing, block membership, root CIDs) belongs to the CAR slice.
+  This layer only states the obligations.
