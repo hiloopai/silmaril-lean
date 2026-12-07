@@ -131,7 +131,9 @@ structure Roots (Ref : Type) where
   bindingRhs : Ref
 
 /-- Equality of the reported native reference classes. This does not
-reconstruct the assertion lists or authenticate the native report. -/
+reconstruct the assertion lists or authenticate the native report. Changing
+only a slot ordinal cannot affect `attach`; it compares the reported roots,
+not an assertion looked up by that ordinal. -/
 structure Attached {Ref : Type} [DecidableEq Ref] {n : Nat} {m : Maps Ref n}
     {s : Spine} {e : Fin n ≃ Fin n} {i : Fin n} (l : Link m s e i) (r : Roots Ref) : Prop where
   commonRoot : r.common.asserted = r.common.construction

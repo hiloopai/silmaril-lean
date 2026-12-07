@@ -63,8 +63,10 @@ rejects that RHS or installed-root substitution and reverting the inline
 operand to the pre-SSA key. No wrong term is asserted, no new solver check
 or model completion is used, and no integer readout was added.
 
-Lean validates the reported classes; the native checks establish live AST
-identity and slot membership. This does not authenticate the wire, prove a
+Lean validates the reported classes, not the syntax or assertion indices.
+Changing only a reported ordinal cannot be detected by `attach`: the Lean
+control substitutes the asserted root ID, not the slot. The native checks
+establish live AST identity and slot membership. This does not authenticate the wire, prove a
 translation invariant for arbitrary Cerberus inputs, or instantiate the
 six-row `ReturnJoin.Core` for the standalone probe. Neither `Prepared` nor
 Raw execution is changed.

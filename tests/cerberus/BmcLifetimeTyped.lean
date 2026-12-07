@@ -229,7 +229,7 @@ private def spineChecks : Option Bool := do
   let wrongRows := { maps with read := fun i => if i == 0 then some (ku,payload) else maps.read i }
   let wrongEvent := ResultSpine.check wrongRows c.root path c.loc c.marker conv (Equiv.refl _) 0
   let wrongBind := ResultSpine.attach linked.linked { roots with bindingRhs := sym }
-  let wrongSlot := ResultSpine.attach linked.linked { roots with binding := { roots.binding with asserted := wr } }
+  let wrongRoot := ResultSpine.attach linked.linked { roots with binding := { roots.binding with asserted := wr } }
   -- Preserve all equation references and annotations, but undo the SSA
   -- substitution at the real inline argument. The retained key must fail.
   let .mk ia (.pure (.mk ca ty (.call callee [ct, .mk aa aty (.sym _)]))) := inl | none
@@ -237,7 +237,7 @@ private def spineChecks : Option Bool := do
   let wrongMaps := { maps with inlineBody := fun id => if id == run then some wrongInline else none }
   return retainedArg.key != s.receiver.key && s.loadId == 219 && s.weakId == 216 && s.boundId == 215 &&
     s.runId == 222 && s.inlineId == 223 && s.argumentId == 226 &&
-    wrongEvent.isNone && wrongBind.isNone && wrongSlot.isNone &&
+    wrongEvent.isNone && wrongBind.isNone && wrongRoot.isNone &&
     (ResultSpine.check wrongMaps c.root path c.loc c.marker conv order 0).isNone
 
 #guard spineChecks == some true
