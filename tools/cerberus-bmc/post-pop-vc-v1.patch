@@ -1,14 +1,17 @@
 diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
-index 18934c19..44780fb6 100644
+index 18934c19..afce1860 100644
 --- a/backend/bmc/bmc.ml
 +++ b/backend/bmc/bmc.ml
-@@ -413,6 +413,17 @@ let bmc_file (file              : unit typed_file)
+@@ -413,8 +413,22 @@ let bmc_file (file              : unit typed_file)
          print_endline (Model.to_string model)
        end);
      let ret_value = Model.eval model (Option.get final_state.ret_expr) false in
 +    (* Snapshot only the real concurrent, all-executions caller. The callee
 +       owns push/pop; this observer neither checks nor mutates the solver. *)
-+    let checked_wire = Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" in
++    let restored_wire = Sys.getenv_opt "SILMARIL_BMC_RESTORED_MODEL_V1" in
++    let checked_wire = match restored_wire with
++      | Some _ -> restored_wire
++      | None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" in
 +    let observe_vc = match checked_wire with
 +      | Some _ -> checked_wire
 +      | None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_V1" in
@@ -18,9 +21,31 @@ index 18934c19..44780fb6 100644
 +        failwith "post-pop VC observer requires concurrent enumeration";
 +      Solver.get_assertions g_solver) observe_vc in
      (* Extract executions *)
-     let (exec_output_str, dots, race_free) =
+-    let (exec_output_str, dots, race_free) =
++    let extract () =
        (if !!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
-@@ -447,12 +458,219 @@ let bmc_file (file              : unit typed_file)
+           (is_some final_state.extract_executions) then begin
+
+@@ -431,6 +445,10 @@ let bmc_file (file              : unit typed_file)
+        else
+         ("",[], true))
+     in
++    let (exec_output_str, dots, race_free), retained = match restored_wire with
++      | None -> extract (), None
++      | Some _ -> let result, sample = RestoredModelCapture.around g_solver extract in
++                  result, Some sample in
+     (*
+     print_endline "====SOLVER";
+     print_endline (Solver.to_string g_solver);
+@@ -438,6 +456,7 @@ let bmc_file (file              : unit typed_file)
+     (* Check for races *)
+     if not race_free then
+       begin
++      if is_some retained then failwith "restored model: expected race-free branch";
+       (* We can skip the VC check; races are UB *)
+       (* TODO: give more informative output *)
+       print_endline "Error(s) found:";
+@@ -447,12 +466,252 @@ let bmc_file (file              : unit typed_file)
        end
      else begin
        (* Actually check for VCS *)
@@ -104,6 +129,38 @@ index 18934c19..44780fb6 100644
 +                else if Expr.equal e installed then sprintf "(bool implies %d %d)" tr pay
 +                else "(bool opaque)" in
 +              let terms = List.rev_map term !nodes in
++              let restored = match retained with
++              | None -> ""
++              | Some sample ->
++                  let require b m = assert_or_fail b ("restored model: " ^ m) in
++                  require (same sample.queue post) "first SAT queue does not match every restored slot";
++                  let unchanged () = Model.to_string sample.model = sample.snapshot in
++                  require (unchanged ()) "model changed between SAT acquisition and post-pop";
++                  let read label e =
++                    require (Boolean.is_bool e) (label ^ " is not Boolean");
++                    match Model.eval sample.model e false with
++                    | Some r when Boolean.is_true r -> true
++                    | Some r when Boolean.is_false r -> false
++                    | _ -> failwith ("restored model: missing or nonliteral Boolean " ^ label) in
++                  let read_list name xs = List.mapi (fun i e -> read (sprintf "%s[%d]" name i) e) xs in
++                  let prefix = List.mapi (fun i e ->
++                    let label = sprintf "restored[%d]" i in
++                    let ok = read label e in
++                    require ok (label ^ " is false"); ok) post in
++                  let body = read_list "body" (List.map fst body_vcs) in
++                  let memory = read_list "memory" (List.map fst mem_vcs) in
++                  let c = read "conjunction" conjunction in
++                  let n = read "raw negation" negation in
++                  let p = read "simplified payload" payload in
++                  require (c = List.for_all Fun.id (body @ memory) && n = not c) "raw aggregate evaluation";
++                  require (p = n) "simplified payload differs from raw negation in this model";
++                  require (unchanged ()) "model changed during strict replay";
++                  let bit = function true -> "true" | false -> "false" in
++                  let cell i b = sprintf "(%d %s)" i (bit b) in
++                  let cells is bs = String.concat " " (List.map2 cell is bs) in
++                  sprintf "(restored-model-v1\n(stage first-enumerator-sat-revalidated-after-pop)\n(queue (%s))\n(body (%s))\n(memory (%s))\n(aggregate %s %s %s))\n"
++                    (cells post_refs prefix) (cells body_refs body) (cells mem_refs memory)
++                    (cell con c) (cell neg n) (cell pay p) in
 +              let body3 = match Sys.getenv_opt "SILMARIL_BMC_BODY_VC3_V1" with
 +              | None -> ""
 +              | Some _ ->
@@ -228,7 +285,8 @@ index 18934c19..44780fb6 100644
 +                fprintf out "(install %d %d %d %d %d %d)\n(terms (\n%s\n)))\n"
 +                  (List.length post) con neg pay tr root (String.concat "\n" terms);
 +                output_string out body3;
-+                output_string out body1)
++                output_string out body1;
++                output_string out restored)
 +          | None ->
 +          let show_ids xs = String.concat " " (List.map (fun x -> string_of_int (id x)) xs) in
 +          let term out role x = fprintf out "(%s %d %S)\n" role (id x) (Expr.to_string x) in
@@ -246,3 +304,47 @@ index 18934c19..44780fb6 100644
        bmc_debug_print 1 "==== Checking VCS";
        begin match Solver.check g_solver [] with
        | SATISFIABLE ->
+diff --git a/backend/bmc/bmc_conc.ml b/backend/bmc/bmc_conc.ml
+index d8f85e28..169666f3 100644
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -437,6 +437,31 @@ module type MemoryModel = sig
+                            -> string * string list * bool
+ end
+
++(* A bounded callback around this invocation only. Nothing acquires a new
++   model: remember the first object returned by the original SAT branch. *)
++module RestoredModelCapture = struct
++  type sample = { model : Model.model; queue : Expr.expr list; snapshot : string }
++  let active : (Solver.solver * sample option ref) option ref = ref None
++
++  let first solver model =
++    match !active with
++    | None -> ()
++    | Some (owner, cell) ->
++        if owner != solver then failwith "restored model: wrong enumeration solver";
++        if Stdlib.Option.is_none !cell then
++          cell := Some { model; queue = Solver.get_assertions solver;
++                         snapshot = Model.to_string model }
++
++  let around solver run =
++    if Stdlib.Option.is_some !active then failwith "restored model: nested capture";
++    let cell = ref None in
++    active := Some (solver, cell);
++    let result = Fun.protect ~finally:(fun () -> active := None) run in
++    match !cell with
++    | Some sample -> result, sample
++    | None -> failwith "restored model: no enumerator SAT model"
++end
++
+ module MemoryModelCommon = struct
+   let mk_event_sort (actions: bmc_action list) =
+     Enumeration.mk_sort g_ctx
+@@ -1160,6 +1185,7 @@ module MemoryModelCommon = struct
+     let rec aux ret =
+       if Solver.check solver [] = SATISFIABLE then begin
+         let model = Option.get (Solver.get_model solver) in
++        RestoredModelCapture.first solver model;
+         let execution = extract_execution model mem ret_value metadata_opt in
+         Solver.add solver [mk_not execution.z3_asserts];
+         aux (execution :: ret)
