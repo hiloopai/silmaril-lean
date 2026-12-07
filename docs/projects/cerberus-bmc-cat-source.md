@@ -8,6 +8,35 @@ The observer records Common `po`, distinct-clock and clock-initialization roots,
 
 There are 54 selected queued roots and 15 mapping refs. `CatSource` checks their exact ASTs, including n-ary composition over all six guarded intermediate events, endpoint activity, comparison direction, the `fr` identity subtraction, and the full `eco` union. The CAT `hb!177` in `coh` and its recursive equation are distinct from the builtin `hb!145` export. The trace needs only the direct `sb` disjunct of `hb` for the implications below; it does not infer a least fixed point or claim complete CAT parity.
 
+## Complete installed `coh` inventory
+
+A read-only replay using `coh-coverage-v1.patch` adds the three diagonals that
+were installed but omitted by the source-elimination observer. The six
+GenericModel indices are `408`–`413` in Event order; their absolute
+`mem_bindings` slots are `410`–`415`. The new roots for Events `0`, `2`, and `5`
+are at absolute slots `410`, `412`, and `415` (wire terms `480`, `522`, and
+`585`). The observer checks unique membership by live AST identity and
+identical AST identity at the installed slot. The original selected slice
+and all its earlier wire artifacts are unchanged.
+
+`CatSource.checkCohCoverage` requires the earlier typed selection plus
+exactly the six diagonals, with unique slots and each full typed tree. Each
+root negates the endpoint guard conjoined with the disjunction of all six
+guarded `hb!177(i,j) ∧ eco!174(j,i)` pivots. The checker rejects both a
+missing Event `2` root and its replacement by the real Event `5` term with
+unchanged slot metadata. This checks installed coverage only: it neither
+admits the additional roots into the existing model interpretation nor
+identifies the installed recursive `hb` with Lean's finite closure.
+
+After applying `cat-source-v1.patch`, apply
+`tools/cerberus-bmc/coh-coverage-v1.patch`, rebuild on the same pin, and run
+`tools/cerberus-bmc/capture-typed-profile.sh --coh-coverage OVERLAY NEW_OUTPUT_DIRECTORY`.
+Two independent extended replays matched byte for byte, and the unextended
+run of the same binary matched the old selected fixture.
+
+- `global-reader-branch-coh-coverage-v1.sexp` SHA-256: `06433e6678e9ab4d7cf4b158f9db5a90ace072c2c59b0c8744aa15e286ce7665`
+- `coh-coverage-v1.patch` SHA-256: `008186450d33fa3842270b429b03aab99a2dd96f940c4ee7cb480f98629ea7e9`
+
 ## How the selected clauses exclude sources
 
 The following traces describe implication paths in the checked formulas. The Lean consequence theorem composes them with satisfaction in the shared valuation, using the guard decision to specialize result-read elimination to the yes arm for this fixture. The six-event/type/guard restriction comes from the RF theorem. The `co` steps additionally use the actual ordered same-location equations and active PNVI footprints; the RF clause's read/write location bit alone would not justify write/write location.

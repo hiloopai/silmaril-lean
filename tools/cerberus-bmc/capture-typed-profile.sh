@@ -13,6 +13,7 @@ pointer_support=false
 write_payload=false
 exact_rf=false
 cat_source=false
+coh_coverage=false
 cat_probes=false
 enumerator=false
 enum_probes=false
@@ -30,10 +31,11 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --write-payload|--exact-rf|--cat-source|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission)
+  --write-payload|--exact-rf|--cat-source|--coh-coverage|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission)
     [[ $1 == --write-payload ]] || exact_rf=true
     [[ $1 == --write-payload || $1 == --exact-rf ]] || cat_source=true
     [[ $1 != --cat-source-probes ]] || cat_probes=true
+    [[ $1 != --coh-coverage ]] || coh_coverage=true
     case $1 in --enumerator*|--projected*|--return|--admission) enumerator=true ;; esac
     [[ $1 != --enumerator-probes ]] || enum_probes=true
     case $1 in --projected*|--return|--admission) projected=true ;; esac
@@ -43,7 +45,7 @@ case ${1:-} in
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -83,6 +85,10 @@ if $branch; then
     if $enumerator; then
       enum_patch="$root/tools/cerberus-bmc/enumerator-v1.patch"
       (cd "$scratch"; git apply --no-index --reverse "$enum_patch")
+    fi
+    if $coh_coverage; then
+      coh_patch="$root/tools/cerberus-bmc/coh-coverage-v1.patch"
+      (cd "$scratch"; git apply --no-index --reverse "$coh_patch")
     fi
     if $cat_source; then
       cat_patch="$root/tools/cerberus-bmc/cat-source-v1.patch"
@@ -165,6 +171,7 @@ if $pointer_support; then patches+=("$pointer_patch"); fi
 if $write_payload; then patches+=("$payload_patch"); fi
 if $exact_rf; then patches+=("$rf_patch"); fi
 if $cat_source; then patches+=("$cat_patch"); fi
+if $coh_coverage; then patches+=("$coh_patch"); fi
 if $enumerator; then patches+=("$enum_patch"); fi
 if $projected; then patches+=("$projected_patch"); fi
 if $return_join; then patches+=("$return_patch"); fi
@@ -198,8 +205,12 @@ fi
 if $cat_probes; then
   export SILMARIL_BMC_CAT_SOURCE_PROBE=cat-probes.txt
 fi
+unset SILMARIL_BMC_COH_ALL_DIAGONALS
 if $cat_source; then
   export SILMARIL_BMC_CAT_SOURCE_V1=cat-source.sexp
+fi
+if $coh_coverage; then
+  export SILMARIL_BMC_COH_ALL_DIAGONALS=1
 fi
 if $exact_rf; then
   export SILMARIL_BMC_EXACT_RF_V1=rf.sexp
@@ -298,7 +309,9 @@ if $exact_rf; then
 fi
 if $cat_source; then
   sha256sum cat-source.sexp >> outputs.sha256
-  cmp -- cat-source.sexp "$root/tests/cerberus/fixtures/global-reader-branch-cat-source-v1.sexp"
+  cat_fixture=global-reader-branch-cat-source-v1.sexp
+  if $coh_coverage; then cat_fixture=global-reader-branch-coh-coverage-v1.sexp; fi
+  cmp -- cat-source.sexp "$root/tests/cerberus/fixtures/$cat_fixture"
   printf 'CAT source capture matches the checked fixture: %s\n' "$out/cat-source.sexp"
 fi
 if $cat_probes; then

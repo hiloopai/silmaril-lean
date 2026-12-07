@@ -7,8 +7,9 @@ open Silmaril.Cerberus.Bmc.GlobalScalarInit
 open TypedBranch.Skeleton
 
 private def captured := CatSource.decode (include_str "fixtures/global-reader-branch-cat-source-v1.sexp")
+private def coverage := CatSource.decode (include_str "fixtures/global-reader-branch-coh-coverage-v1.sexp")
 
-private def linked : Option Bool := do
+private def linked (cap : Option CatSource.Capture) (fullCoh : Bool := false) : Option Bool := do
   let c ← TypedBranch.decode (include_str "fixtures/global-reader-branch-typed-v1.sexp")
   let u ← (Branch.SkeletonV1.decode (include_str "fixtures/global-reader-branch-skeleton-v1.sexp")).toOption
   let p ← TypedBranch.Skeleton.decode (include_str "fixtures/global-reader-branch-provenance-v1.sexp")
@@ -19,9 +20,11 @@ private def linked : Option Bool := do
   let m ← MemoryAssertions.decode (include_str "fixtures/global-reader-branch-memory-v1.sexp")
   let r ← ExactRf.decode (include_str "fixtures/global-reader-branch-exact-rf-v1.sexp")
   let lr ← ExactRf.link joint m r
-  return (CatSource.link lr (← captured)).isSome
+  let c ← cap
+  return if fullCoh then CatSource.checkCohCoverage lr c else (CatSource.link lr c).isSome
 
-#guard linked == some true
+#guard linked captured == some true
+#guard linked captured true == some false
 
 private def altered (f : CatSource.Capture → CatSource.Capture) : Option Bool :=
   captured.map (CatSource.checkTrees ∘ f)
@@ -29,6 +32,18 @@ private def altered (f : CatSource.Capture → CatSource.Capture) : Option Bool 
 private def delete (key : String) (a b : Nat) (c : CatSource.Capture) : CatSource.Capture :=
   {c with entries := c.entries.filter (fun e => e.ends != (key,a,b))}
 
+#guard linked coverage true == some true
+#guard linked (coverage.map (delete "coh" 2 2)) true == some false
+
+/-- Preserve the complete key and slot inventory, but supply the actual Event
+5 root at the Event 2 slot. Typed diagonal checking must reject the swap. -/
+private def wrongDiagonal (c : CatSource.Capture) : CatSource.Capture :=
+  (do
+    let other ← c.find "coh" 5 5
+    return {c with entries := c.entries.map fun (e : CatSource.Entry) =>
+      if e.ends == ("coh",2,2) then {e with term := other.term} else e}).getD c
+
+#guard linked (coverage.map wrongDiagonal) true == some false
 #guard altered (fun c => {c with entries := c.entries.reverse}) == some true
 #guard altered (delete "coh" 1 1) == some false
 #guard altered (delete "coh" 3 3) == some false
