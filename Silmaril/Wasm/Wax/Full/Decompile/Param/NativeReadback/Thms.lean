@@ -7,14 +7,22 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeWaxField.Thms
 /-! # Production `.plain` WAT read-back of both tree families, from the native renderer
 
 **The renderer** is Wax's native printer `Wat.renderModule .plain`, the production function
-that `Pipeline.compileWat … .plain` prints with. Every theorem here starts from **whatever text
-it returns** for `treeLowered t e` or `ctreeLowered t c`.
+that `Pipeline.compileWat … .plain` prints with. The statements take two forms:
+* **Output-indexed** (`textCore_of_renderModule_*`, `sourceModule_of_renderModule_*`). The only
+  hypothesis is the renderer-return equation
+  `h : Wat.renderModule .plain (treeLowered t e) = .ok txt` (or the same for `ctreeLowered t c`),
+  and the conclusion is about that `txt`.
+* **Paired success and read-back** (`plainReadback_*`). This form has no hypothesis. The renderer
+  returns `.ok` of the exact text `oneFuncText t (flatBodyText body)`, and that text reads back.
+
+Neither form has a hypothesis on the body or the tree. Every operator tree `e`, every constant
+tree `c` and both integer types `t` are covered.
 
 **The read-back** is the production reader `CoreWat.textCore`: `sexpWatFullExec? .core3`, then
 `parseSupported?`. It returns exactly the original Core module, `treeMod t (e.code t)` or
 `treeMod t c.code`. Through `Source.module?` the result is the same.
 
-**How it composes.** There are no premises.
+**How it composes.** No extra hypotheses are introduced along the way.
 1. `OneFuncLex`: the rendered text is read as the family tree, `waxTree t e` or
    `ctreeWaxTree t c`. This goes through the generic path: the pre-layout identity, the module
    layout `oneFuncText`, the flat-line lexing, the header prefix property and bracketing at
@@ -31,8 +39,8 @@ corollary is separate work.
 **auxiliary** texts `waxText t e` and `ctreeWaxText t c`. Those are specification strings built
 from the layout functions and equated to the renderer's output per family
 (`renderModule_treeLowered_eq`). They are not the renderer. The theorems here:
-* hold for every output text of the native renderer (`textCore_of_renderModule_*`), and do not
-  mention `waxText` or `ctreeWaxText`;
+* are indexed by the native renderer's own return value (`textCore_of_renderModule_*`), and do
+  not mention `waxText` or `ctreeWaxText`;
 * name that text exactly as `oneFuncText t (flatBodyText body)` (`plainReadback_*`), the common
   header around the flat body. `OneFuncText.waxText_eq_oneFuncText` relates it to the auxiliary
   texts.
