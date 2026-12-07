@@ -143,7 +143,7 @@ def catTerms {n : Nat} (x : Fixed n) : List Term :=
 /-- The per-input checks, apart from the common selector ranges. -/
 def bodyTerms {n : Nat} (x : Fixed n) : List Term := baseTerms x ++ catTerms x
 
-def assertions {n : Nat} (x : Fixed n) : List Term := ranges n ++ bodyTerms x
+def assertions {n : Nat} (x : Fixed n) : List Term := ranges n ++ baseTerms x ++ catTerms x
 
 def script {n : Nat} (x : Fixed n) : Script := CatSmt.script (declarations n) (assertions x)
 

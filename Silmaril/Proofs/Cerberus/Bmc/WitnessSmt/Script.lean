@@ -88,7 +88,7 @@ theorem holds_iff {n : Nat} {ρ : Model} {w : Choices n} (x : Fixed n)
     (hs : WellTyped n ρ) (hr : Represents ρ w) : (script x).Holds ρ ↔ Passes x w := by
   have hcat := CatSmt.script_holds_iff (interprets hr x) (compiled x)
   rw [holds_terms] at hcat
-  rw [script, holds_terms, assertions, bodyTerms, all_append, all_append, ranges_iff hs, base_iff hr x]
+  rw [script, holds_terms, assertions, all_append, all_append, ranges_iff hs, base_iff hr x]
   have hsort : ((declarations n).all fun d => (ρ d.1).hasSort d.2) = true := hs
   simp only [WellTyped, hsort, true_and] at hcat
   simp only [hs, represents_range hr, true_and, Passes]
@@ -97,7 +97,7 @@ theorem holds_iff {n : Nat} {ρ : Model} {w : Choices n} (x : Fixed n)
 theorem decode_of_holds {n : Nat} {ρ : Model} {x : Fixed n} (h : (script x).Holds ρ) :
     ∃ hr : @InRange n ρ, Represents ρ (decode ρ hr) ∧ Passes x (decode ρ hr) := by
   have hm := (holds_terms (ρ := ρ) (ts := assertions x)).mp h
-  have hr := (ranges_iff hm.1).mp (all_append.mp hm.2).1
+  have hr := (ranges_iff hm.1).mp (all_append.mp (all_append.mp hm.2).1).1
   have hd := decode_represents hm.1 hr
   exact ⟨hr, hd, (holds_iff x hm.1 hd).mp h⟩
 

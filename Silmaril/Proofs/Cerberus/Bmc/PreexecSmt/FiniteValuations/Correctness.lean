@@ -83,7 +83,10 @@ private theorem disj_iff {σ : Type} {p : Preexecution σ} (m : Metadata p) (dom
 
 theorem holds_iff {σ : Type} {p : Preexecution σ} (m : Metadata p) (domain : List σ) (ρ : Model) :
     (script m domain).Holds ρ ↔ ∃ v ∈ domain, (m.script v).Holds ρ := by
-  simp only [script, Metadata.script, WitnessSmt.script, WitnessSmt.assertions,
+  have splitAssertions (v : σ) : WitnessSmt.assertions (m.fixed v) =
+      WitnessSmt.ranges (ids p).length ++ WitnessSmt.bodyTerms (m.fixed v) :=
+    List.append_assoc _ _ _
+  simp only [script, Metadata.script, WitnessSmt.script, splitAssertions,
     WitnessSmt.script_holds_terms, List.forall_mem_append, List.forall_mem_singleton]
   constructor
   · rintro ⟨hs, hr, hd⟩
