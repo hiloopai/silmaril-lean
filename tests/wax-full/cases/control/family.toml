@@ -38,6 +38,32 @@ covers = ["while", "while-step", "continue", "label"]
 note = "Plain while, and a labelled while with a `: (step)` continue-expression and a continue branch."
 
 [[case]]
+file = "while_step_scope.wax"
+expect = "accept"
+covers = ["while-step", "scope", "label", "continue"]
+note = "An unlabelled step sees body locals, while a labelled stepped body restores its scope before the step and after the while."
+
+[[case]]
+file = "while_step_residual.wax"
+expect = "accept"
+covers = ["while-step", "stack"]
+note = "Reachable values from a body or value-producing step are discarded by the synthetic zero-arity back branch, as in the reference lowering."
+
+[[case]]
+file = "reject_while_label_step_scope.wax"
+expect = "reject"
+covers = ["while-step", "scope", "label"]
+error = "variable 'inner' is not bound"
+note = "A labelled stepped while does not expose body locals to its step expression."
+
+[[case]]
+file = "reject_while_label_step_label.wax"
+expect = "reject"
+covers = ["while-step", "scope", "label", "br"]
+error = "The label 'l' is not bound"
+note = "A labelled stepped while does not expose its body label to its step expression."
+
+[[case]]
 file = "br_table.wax"
 expect = "accept"
 covers = ["br-table", "label", "return"]
@@ -170,3 +196,34 @@ expect = "reject"
 covers = ["br-on-null"]
 error = "Expected reference."
 note = "br_on_null on an i32 operand is rejected."
+
+[[case]]
+file = "dispatch_trailing_value.wax"
+expect = "accept"
+covers = ["dispatch", "fall-through", "inline-statement"]
+note = "A statement-level dispatch whose trailing arm leaves the function's result."
+
+[[case]]
+file = "dispatch_stack_entry.wax"
+expect = "accept"
+covers = ["dispatch", "holes", "operand-stack", "inline-statement"]
+note = "A statement-level dispatch continues on the enclosing stack: a hole in its trailing arm takes an earlier value, and later holes take what it leaves."
+
+[[case]]
+file = "match_trailing_value.wax"
+expect = "accept"
+covers = ["match", "fall-through", "inline-statement"]
+note = "A statement-level match whose default arm leaves the function's result."
+
+[[case]]
+file = "reject_dispatch_operand_value.wax"
+expect = "reject"
+error = "This value remains on the stack"
+covers = ["dispatch", "operand-position"]
+note = "A dispatch used as a let initializer is checked in isolation, so its trailing value is an error."
+
+[[case]]
+file = "dispatch_trailing_init.wax"
+expect = "accept"
+covers = ["dispatch", "non-null", "local-init", "inline-statement"]
+note = "A non-null local assigned in the trailing arm of a statement-level dispatch is initialized for the statements after it."

@@ -353,7 +353,7 @@ public def appendFrozenConsumer :=
     #[⟨appendProducer.toUTF8, []⟩, ⟨appendFrozenConsumer.toUTF8, [(appendProducerLabel, 0)]⟩]
   let .ok prepared := Loader.prepare entries | return false
   match prepared.load 1 ⟨caller, []⟩ with
-  | .error (.initialization 1 (.runtime (.frozen target))) final =>
+  | .error (.initialization 1 (.runtime (.frozenListAppend target))) final =>
     let some producer := final.cache.lookup 0 | return false
     let some (.builtin (.listAppend bound)) := producer.exports.lookup "saved" | return false
     return target == bound && final.cache.map Prod.fst == [0] &&

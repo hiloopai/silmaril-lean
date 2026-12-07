@@ -304,7 +304,7 @@ def unary : Builtin → Lists.Value → Meaning Lists.Value
   | .setSuperset address, value => GoSet.supersetAt address value
   | .setSubset address, value => GoSet.subsetAt address value
   | .setUpdate address, value => GoSet.updateAt address (some value)
-  | .listAppend address, value => appendAt address value
+  | .listAppend address, value => appendMethodAt address value
   | .listExtend address, value => extendAt address value
   | .listPop address, value => popListAt address (some value)
   | .listRemove address, value => removeListAt address value

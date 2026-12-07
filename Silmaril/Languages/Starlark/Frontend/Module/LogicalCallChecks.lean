@@ -44,7 +44,7 @@ private def successfulTrace (source : String) : Option (List Int) :=
 
 private def firstErrorRetainsPrefix : Bool :=
   match runUtf8 moduleFailure.toUTF8 with
-  | .ok (.error (.runtime (.missingArguments ["required"])) state) =>
+  | .ok (.error (.runtime (.namedMissingArguments _ ["required"])) state) =>
     listTags state == [1, 2, 3, 1] &&
       !state.heap.any (fun cell =>
         match cell.contents with | .binding (some (.scalar (.int 99))) => true | _ => false)

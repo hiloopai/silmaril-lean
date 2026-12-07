@@ -238,7 +238,7 @@ theorem seqAt_scalar_settled (fr : List (String × String × Bool)) (cd : Bool) 
     have hinl : inlineStatement (embedInstr l e).desc = false := by
       rcases Proofs.Checked.scalar_shape he with ⟨x, rfl⟩ | ⟨o, a, b, rfl⟩ | ⟨o, a, rfl⟩ <;> rfl
     simp only [hc, hb, gt_iff_lt, Nat.lt_irrefl, ite_false, Nat.sub_zero, Array.extract_size,
-      Array.extract_size_left, Array.toList_empty, List.zip_nil_right] at hf
+      Array.extract_size_left, Array.toList_empty, List.zip_nil_right, hinl, Bool.false_eq_true] at hf
     obtain ⟨hEnv, hF0, hreach, hfa, hstk, hp0⟩ := hI
     -- The frame-reachability reset (no stack-polymorphic statement so far) keeps the state.
     replace hf := bind_ok (x := fun _ => StateT.modifyGet fun s =>

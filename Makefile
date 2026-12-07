@@ -526,7 +526,7 @@ check-runtime-tla:
 	$(if $(filter Silmaril +Silmaril.Logic.Temporal.TLA.DataElab.Temporal.% \
 		+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.% \
 		+Silmaril.Logic.Temporal.TLA.DataElab.WriteThroughCache.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tests/semantics/tla-temporal-source/check.py)
-	$(if $(filter Silmaril +Silmaril.Logic.Temporal.TLA.Import.% +Silmaril.Logic.Temporal.TLA.Surface.Parser.% +Silmaril.Logic.Temporal.TLA.Elaborator.% +Silmaril.Logic.Temporal.TLA.Kernel.% +Silmaril.Logic.Temporal.TLA.Encoding.% +Silmaril.Proofs.Logic.Temporal.TLA.Encoding +Silmaril.Logic.Temporal.TLA.PassReference.% +Silmaril.Proofs.Logic.Temporal.TLA.PassReference +Silmaril.Proofs.Logic.Temporal.TLA.PassReference.% +Silmaril.Formats.Sqlite.Commit.%,$(CHECK_TARGETS)),$(MAKE) tla-import-check)
+	$(if $(filter Silmaril +Silmaril.Logic.Temporal.TLA.Import.% +Silmaril.Logic.Temporal.TLA.Surface.Parser.% +Silmaril.Logic.Temporal.TLA.Elaborator.% +Silmaril.Logic.Temporal.TLA.SortConstraints.% +Silmaril.Proofs.Logic.Temporal.TLA.SortConstraints +Silmaril.Logic.Temporal.TLA.SortInference.% +Silmaril.Proofs.Logic.Temporal.TLA.SortInference +Silmaril.Logic.Temporal.TLA.Kernel.% +Silmaril.Logic.Temporal.TLA.Encoding.% +Silmaril.Proofs.Logic.Temporal.TLA.Encoding +Silmaril.Logic.Temporal.TLA.PassReference.% +Silmaril.Proofs.Logic.Temporal.TLA.PassReference +Silmaril.Proofs.Logic.Temporal.TLA.PassReference.% +Silmaril.Formats.Sqlite.Commit.%,$(CHECK_TARGETS)),$(MAKE) tla-import-check)
 
 check-runtime-cerberus:
 	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/cerberus/NullPointerEquality.lean)
@@ -598,19 +598,23 @@ tla-acp-source-check:
 	LAKE="$(LAKE)" $(PYTHON) -I tests/semantics/tla-acp-source-acceptance/check.py
 
 tla-import-check:
-	$(CHECK_GROUP_BUILD) +Silmaril.Logic.Temporal.TLA.Import.Defs +Silmaril.Logic.Temporal.TLA.Kernel.Thms +Silmaril.Logic.Temporal.TLA.Encoding.Thms +Silmaril.Logic.Temporal.TLA.Elaborator.Thms +Silmaril.ProofFormats.TLA.SurfaceSExp.Defs +Silmaril.Formats.Sqlite.Commit.Thms \
+	$(CHECK_GROUP_BUILD) +Silmaril.Logic.Temporal.TLA.Import.Defs +Silmaril.Logic.Temporal.TLA.Kernel.Thms +Silmaril.Logic.Temporal.TLA.Encoding.Thms +Silmaril.Logic.Temporal.TLA.Elaborator.Thms +Silmaril.Logic.Temporal.TLA.Elaborator.Examples +Silmaril.Logic.Temporal.TLA.SortConstraints.Examples +Silmaril.Logic.Temporal.TLA.SortInference.Examples +Silmaril.ProofFormats.TLA.SurfaceSExp.Defs +Silmaril.Formats.Sqlite.Commit.Thms \
 		+Silmaril.Logic.Temporal.TLA.PassReference.Spec.Thms +Silmaril.Logic.Temporal.TLA.PassReference.Spec.Quote +Silmaril.Logic.Temporal.TLA.PassReference.Quint.Defs \
 		+Silmaril.Logic.Temporal.TLA.PassReference.Fairness.Thms +Silmaril.Logic.Temporal.TLA.PassReference.Fairness.Quote \
 		+Silmaril.Logic.Temporal.TLA.PassReference.FairClauses.Thms +Silmaril.Logic.Temporal.TLA.PassReference.FairClauses.Quote \
 		+Silmaril.Logic.Temporal.TLA.PassReference.FairCall.Thms +Silmaril.Logic.Temporal.TLA.PassReference.FairCall.Quote \
 		+Silmaril.Logic.Temporal.TLA.PassReference.FairApply.Thms +Silmaril.Logic.Temporal.TLA.PassReference.FairApply.Quote \
-		+Silmaril.Logic.Temporal.TLA.PassReference.SpecApply.Thms +Silmaril.Logic.Temporal.TLA.PassReference.SpecApply.Quote
-	cd tests/semantics/tla-quint && sha256sum -c SHA256SUMS
+		+Silmaril.Logic.Temporal.TLA.PassReference.SpecApply.Thms +Silmaril.Logic.Temporal.TLA.PassReference.SpecApply.Quote \
+		+Silmaril.Logic.Temporal.TLA.PassReference.SpecCallFair.Thms +Silmaril.Logic.Temporal.TLA.PassReference.SpecCallFair.Quote
+	cd tests/semantics/tla-quint && sha256sum -c SHA256SUMS && sha256sum -c CallFair.sha256
 	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/semantics/tla-quint/Import.lean
 	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/Temporal.lean
 	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/ServiceCycle.lean
 	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/ServiceCycleApply.lean
 	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/ServiceCycleSpecApply.lean
+	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/CallSpec.lean
+	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/CallSpecFair.lean
+	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/CallFair.lean
 	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/SqliteFileCommit.lean
 
 .PHONY: arrow-ipc-metadata-check

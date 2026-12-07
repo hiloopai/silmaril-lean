@@ -339,7 +339,7 @@ private def observes (prepared : Prepared) (expected : LiveSpreadObservation)
     return final.cache.map Prod.fst == [1, 0] && retained start final &&
       cell "out" == some ⟨.binding none, false⟩ && cell "marker" == some ⟨.binding none, false⟩ &&
       (match expected with
-      | .overlap => error == .multipleArgumentValues "other" &&
+      | .overlap => error == .namedDuplicateArgument "take" "other" &&
           residual == ⟨.list [int 88], false⟩ :: collectorCells item ++ [⟨.list [int 71], false⟩]
       | .mappingFirst => error == .invalidStarStar &&
           residual == [⟨.list [int 88], false⟩, ⟨.list [int 71], false⟩]

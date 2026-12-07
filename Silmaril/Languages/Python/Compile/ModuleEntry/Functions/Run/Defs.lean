@@ -183,6 +183,8 @@ inductive Instruction (scope : Scope) where
   | classBody (body : ModuleClass.Code)
   | classCellBody (body : ClassCell.Build)
   | callClassCell (site : ClassCell.Site scope)
+  | methodFreevars (test : MethodFreevars.Test scope)
+  | functionAttributeStore (plan : FunctionAttributeStore.Plan scope)
   | preparedClass (plan : Core.Closure.Executor.ClassStatement.Plan)
   | localImport (body : LocalImportBody)
   | scalar (action : ModuleEntry.Action scope)
@@ -195,7 +197,10 @@ inductive Instruction (scope : Scope) where
   | ownMembership (test : ProxyMembership.OwnTest scope)
   | constructMembership (test : ProxyMembership.OwnTest scope)
   | linkedOrder (plan : LinkedOrder.Plan scope)
+  | linkedIndex (plan : LinkedIndex.Plan scope)
   | functionModule (plan : FunctionModule.Plan scope)
+  | checkDoc (plan : LiteralDoc.Plan)
+  | publishDoc (name : String) (function : TopFunction) (doc : Core.Text)
   | deleteGlobal (name : String)
   | bindLiveName (destination source : String)
   | publishFunctionModule (name : String) (function : TopFunction)
@@ -214,6 +219,7 @@ inductive Instruction (scope : Scope) where
       (inputs : List (String × Core.Module.Dictionary.Argument))
   | assertImmediateLambda (fn : TopFunction) (arguments : List Core.Module.Functions.Operand)
       (expected : Core.Module.Functions.Operand)
+  | readInlineFunctionActual (site : InlineFunctionActual.Site) (fn : TopFunction)
   | callFixedKeywordCollector (site : FixedKeywordCollector.CallSite)
   | checkMappingTupleIndex (site : FixedKeywordCollector.Indexed)
   | bindDictionary (name : String) (display : List Core.Module.Dictionary.Entry)
@@ -239,6 +245,7 @@ inductive Instruction (scope : Scope) where
   | assertCodeMetadata (field : CodeMetadata) (receiver : String) (needle : List UInt32)
   | decorate (name : String) (target : TopFunction) (decorators : List DecoratedDefinition.Operand)
   | publish (name : String) (function : TopFunction)
+  | publishOwnAttributes (name : String) (function : TopFunction)
   | publishGenerator (name : String) (definition : Generator.Program)
   | publishKeywordCollector (name : String) (function : TopFunction)
   | call (destination : Core.Module.Functions.Destination) (name : String) (operands : List Core.Module.Functions.Operand)
@@ -540,20 +547,32 @@ def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (ac
     let method : Core.Closure.Class.Method ClassCell.layout :=
       ⟨source.method, ⟨next, source.methodLayout⟩, fun _ => .owned 0⟩
     let (instructions, blocks) ← lowerInstructions tree (next + 1 + linked.children.length) rest manifest
+    let methodBlock := MethodFreevars.attach tree ((block.withCellVars tree).withCodeNames tree)
     return (.classCellBody ⟨source.name, source.fields, method, source.captures⟩ :: instructions,
-      ((block.withFreeVars tree).withCellVars tree).withCodeNames tree :: (linked.children ++ blocks))
+      methodBlock :: (linked.children ++ blocks))
   | .methodClassBody (.ordinary body) :: rest => do
     let linked := Compile.Closure.Link.linkBody next tree body
     let some lowered := Compile.Closure.Run.lowerCode linked.code
       | throw (.functionBody (.bodyProfile tree.scope.context.path))
     let (instructions, blocks) ← lowerInstructions tree (next + linked.children.length) rest manifest
-    return (.classBody lowered.val :: instructions, linked.children ++ blocks)
+    let children := match body with
+      | .defineClassMethod _ _ _ name .. =>
+        if Core.Closure.Class.ownedScalarName name then linked.children.map (MethodFreevars.attach tree)
+        else linked.children
+      | _ => linked.children
+    return (.classBody lowered.val :: instructions, children ++ blocks)
   | .classBody body :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.classBody body :: instructions, blocks)
   | .callClassCell site :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.callClassCell site :: instructions, blocks)
+  | .methodFreevars test :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.methodFreevars test :: instructions, blocks)
+  | .functionAttributeStore plan :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.functionAttributeStore plan :: instructions, blocks)
   | .preparedClass plan :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.preparedClass plan :: instructions, blocks)
@@ -597,6 +616,12 @@ def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (ac
   | .deleteGlobal name _ :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.deleteGlobal name :: instructions, blocks)
+  | .moduleDoc value :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.bindText "__doc__" value :: instructions, blocks)
+  | .checkDoc plan :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.checkDoc plan :: instructions, blocks)
   | .functionModule plan :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.functionModule plan :: instructions, blocks)
@@ -612,6 +637,9 @@ def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (ac
   | .linkedOrder plan :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.linkedOrder plan :: instructions, blocks)
+  | .linkedIndex plan :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.linkedIndex plan :: instructions, blocks)
   | .tryCalls plan :: rest => do
     let lowered ← plan.mapM (lowerProtectedStep manifest)
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
@@ -668,6 +696,18 @@ def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (ac
       let root : Compile.Closure.Link.Block := ⟨child.scope.context.path, ⟨layout, definition⟩⟩
       let (instructions, blocks) ← lowerInstructions tree (next + 1 + nested.children.length) rest manifest
       return (.assertImmediateLambda ⟨⟨next, layout⟩, captures⟩ arguments expected :: instructions,
+        root :: (nested.children ++ blocks))
+    else throw (.incomingCaptures child.scope.context.path)
+  | .readInlineFunctionActual plan :: rest => do
+    let child := plan.definition.child
+    let layout := frameLayout child.scope
+    if captures : layout.captures = 0 then
+      let nested := Compile.Closure.Link.linkBody (next + 1) tree (.ret plan.definition.result)
+      let definition : Core.Closure.Dispatch.Definition Compile.Closure.Link.Code layout :=
+        { parameters := plan.definition.parameters, body := nested.code }
+      let root : Compile.Closure.Link.Block := ⟨child.scope.context.path, ⟨layout, definition⟩⟩
+      let (instructions, blocks) ← lowerInstructions tree (next + 1 + nested.children.length) rest manifest
+      return (.readInlineFunctionActual plan.site ⟨⟨next, layout⟩, captures⟩ :: instructions,
         root :: (nested.children ++ blocks))
     else throw (.incomingCaptures child.scope.context.path)
   | .bindText name _ value :: rest => do
@@ -826,6 +866,19 @@ def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (ac
       return (.decorate name ⟨⟨next, layout⟩, captures⟩ decorators :: instructions,
         (((root.withFreeVars tree).withCellVars tree).withCodeNames tree) :: (linked.children ++ blocks))
     else throw (.incomingCaptures child.scope.context.path)
+  | .defineDoc name child parameters code doc :: rest => do
+    let layout := frameLayout child.scope
+    if captures : layout.captures = 0 then
+      let linked := Compile.Closure.Link.linkBody (next + 1) tree code
+      let entry : Core.Closure.Dispatch.Definition Compile.Closure.Link.Code layout := {
+        parameters, body := linked.code, exactNullary := parameters.slots.isEmpty }
+      let root : Compile.Closure.Link.Block := ⟨child.scope.context.path, ⟨layout, entry⟩⟩
+      let (instructions, blocks) ← lowerInstructions tree (next + 1 + linked.children.length) rest manifest
+      let target : TopFunction := ⟨⟨next, layout⟩, captures⟩
+      let publish := doc.elim (.publish name target) (.publishDoc name target)
+      return (publish :: instructions,
+        (((root.withFreeVars tree).withCellVars tree).withCodeNames tree) :: (linked.children ++ blocks))
+    else throw (.incomingCaptures child.scope.context.path)
   | .define name _ child parameters code keywordDefault collectPositionals savedPositionals fixedNames :: rest => do
     let layout := frameLayout child.scope
     if captures : layout.captures = 0 then
@@ -867,6 +920,15 @@ def retainFunctionModules {scope : Scope} (instructions : List (Instruction scop
       | instruction => instruction
   else instructions
 
+/-- In checked attribute-writing modules, ordinary definitions acquire
+owned storage at publication. Aliases and invocations never allocate it. -/
+def retainFunctionAttributes {scope : Scope} (instructions : List (Instruction scope)) : List (Instruction scope) :=
+  if instructions.any (fun | .functionAttributeStore _ => true | _ => false) then
+    instructions.map fun
+      | .publish name target => .publishOwnAttributes name target
+      | instruction => instruction
+  else instructions
+
 /-- Direct copies of a name this module can delete must use the live
 module-plus-builtin resolver, not the flat seeded compatibility projection. -/
 def retainDeletedNameReads {scope : Scope} (instructions : List (Instruction scope)) : List (Instruction scope) :=
@@ -900,8 +962,8 @@ def compileWithLocalModules (source : Source.Module) (manifest : Option LocalMod
   let (instructions, blocks) ← lowerInstructions checked.tree 0 checked.actions manifest
   let linked := Compile.Closure.VarNames.attach checked.tree blocks
   let table ← (Compile.Closure.Run.lowerTable linked).mapError .functionBody
-  return ⟨checked, retainDeletedNameReads (retainFunctionModules (retainTupleOrigins instructions)),
-    linked, table.val, table.property⟩
+  return ⟨checked, retainDeletedNameReads (retainFunctionAttributes
+    (retainFunctionModules (retainTupleOrigins instructions))), linked, table.val, table.property⟩
 
 def compile (source : Source.Module) : Except CompileError (Compiled source) :=
   compileWithLocalModules source none
@@ -1199,6 +1261,21 @@ def prepareImmediateLambdaAssertion (session : Session) (fn : TopFunction)
     (.store right expected.lower (.ret (.scalarEquality (.slot left) (.slot right))))
   session.invocation .assert (.running session.heap frame body [])
 
+/-- Save the outer value first. The caller's private slots receive the actual
+linked return and its attribute; the outer call uses the saved value. -/
+def prepareInlineFunctionActual (session : Session) (site : InlineFunctionActual.Site)
+    (fn : TopFunction) : Except Core.Closure.Failure Invocation := do
+  let outer ← session.readLiveName site.outer
+  let (inner, actual, heap) ← InlineFunctionActual.prepare session.heap session.readLiveName site fn.closure
+  let layout : Layout := ⟨2, 0, 0⟩
+  let receiver : Slot layout := .local 0
+  let selected : Slot layout := .local 1
+  let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
+  let body := Body.call receiver (.literal inner) [.literal (.function actual)]
+    (.store selected (.readAttribute (.slot receiver) site.field)
+      (.call receiver (.literal outer) [.read selected, .literal (.int site.expected)] (.ret (.read receiver))))
+  return (session.reached heap).invocation .discard (.running heap frame body [])
+
 /-- Return the actual comparison result without settling a false test yet. -/
 def prepareChainedCondition (session : Session) (test : CallAssertionPlan) : Invocation :=
   { prepareCallAssertion session test with destination := .discard }
@@ -1309,6 +1386,7 @@ inductive AssertionStage where
   | returnedNone
   | instanceMembership (key : Core.Text) (negated : Bool) (message : Option Core.Text)
   | orderingBoolean
+  | indexResult (saved : LinkedIndex.Saved)
 
 inductive SelectedTarget (scope : Scope) where
   | direct
@@ -1817,6 +1895,7 @@ def settleChainedAssertion {scope : Scope} (stage : AssertionStage) (rest : List
     | .orderingBoolean, .bool true => .ready reached rest
     | .orderingBoolean, .bool false => .finished reached .assertionError
     | .orderingBoolean, _ => .finished reached .scalarProfile
+    | .indexResult saved, value => settleMembership reached rest (LinkedIndex.settle reached.heap saved value)
     | .instanceMembership key negated message, value =>
       settleMembership reached rest (ProxyMembership.runInstance reached.heap value key negated message)
     | .message, value =>
@@ -2310,6 +2389,20 @@ def beginLinkedOrder {scope : Scope} (session : Session) (plan : LinkedOrder.Pla
   | .error failure heap => .finished (session.reached heap) (operandFailure failure)
   | .ok (_, invocation) _ => start invocation .orderingBoolean
 
+def prepareLinkedIndex {scope : Scope} (session : Session) (plan : LinkedIndex.Plan scope) :
+    EStateM.Result Core.Closure.Failure Heap (LinkedIndex.Saved × Invocation) :=
+  match LinkedIndex.prepare (fun heap => ({session with heap}).readLiveName) plan session.heap with
+  | .error failure heap => .error failure heap
+  | .ok selected heap =>
+    .ok (selected.saved, ({session with heap}).prepareCall .discard (.literal (.function selected.function))
+      [.literal (.linkedInstance selected.receiver)]) heap
+
+def beginLinkedIndex {scope : Scope} (session : Session) (plan : LinkedIndex.Plan scope)
+    (start : Invocation → AssertionStage → State scope) : State scope :=
+  match prepareLinkedIndex session plan with
+  | .error failure heap => .finished (session.reached heap) (operandFailure failure)
+  | .ok (saved, invocation) _ => start invocation (.indexResult saved)
+
 def beginConstructMembership {scope : Scope} (session : Session) (plan : ProxyMembership.OwnTest scope)
     (rest : List (Instruction scope)) (start : Invocation → AssertionStage → State scope) : State scope :=
   match (session.readLiveName plan.receiver).bind (ProxyMembership.constructor session.heap) with
@@ -2337,6 +2430,16 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
         | .error failure heap => .finished (session.reached heap) (operandFailure failure)
         | .ok cls heap => .ready ((session.reached heap).bindGlobal body.name cls) rest)
     | .callClassCell site => ([], beginClassCellCall session site fun invocation => .calling invocation rest)
+    | .methodFreevars test =>
+      ([], match MethodFreevars.run table session.heap session.readLiveName test with
+        | .ok () => .ready session rest
+        | .error .assertion => .finished session .assertionError
+        | .error (.receiver failure) => .finished session (operandFailure failure)
+        | .error (.metadata failure) => .finished session (.codeMetadataFault failure))
+    | .functionAttributeStore plan =>
+      ([], match FunctionAttributeStore.run session.heap session.readLiveName plan with
+        | .ok heap => .ready (session.reached heap) rest
+        | .error failure => .finished session (operandFailure failure))
     | .localImport body | .classBody body | .liveModuleLoop body =>
       ([], .calling (prepareNativeModuleBody session body) rest)
     | .preparedClass plan =>
@@ -2362,6 +2465,9 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
     | .bindLiveName destination source => ([], match session.readLiveName source with
       | .ok value => .ready (session.bindGlobal destination value) rest
       | .error failure => .finished session (operandFailure failure))
+    | .checkDoc plan => ([], match LiteralDoc.run session.heap session.readLiveName plan with
+      | .ok () => .ready session rest
+      | .error failure => .finished session (operandFailure failure))
     | .functionModule plan => ([], match FunctionModule.run session.heap (readModuleValue session) plan with
       | .ok none => .ready session rest
       | .ok (some (name, value)) => .ready (session.bindGlobal name value) rest
@@ -2370,6 +2476,8 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
       (ProxyMembership.runNamed session.heap session.readLiveName test))
     | .linkedOrder plan => ([], beginLinkedOrder session plan
         fun invocation stage => .callingAssertion invocation stage rest)
+    | .linkedIndex plan => ([], beginLinkedIndex session plan
+        (fun invocation stage => .callingAssertion invocation stage rest))
     | .constructMembership test => ([], beginConstructMembership session test rest
       (fun call stage => .callingAssertion call stage rest))
     | .proxyMembership test => ([], match ProxyMembership.test session.heap (readModuleValue session) test with
@@ -2473,6 +2581,16 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
         | .ok saved =>
           let (closure, heap) := Core.Closure.FunctionModule.capture session.heap function.closure saved
           afterPublishedClosure ({ session with heap }.bindGlobal name (.function closure)) name closure rest)
+    | .publishDoc name function doc => ([], match Core.Closure.Dispatch.resolve table function.ref with
+      | .error error => .finished session (.codeFault error)
+      | .ok _ =>
+        let (fn, heap) := LiteralDoc.capture session.heap function.closure doc
+        afterPublishedClosure ((session.reached heap).bindGlobal name (.function fn)) name fn rest)
+    | .publishOwnAttributes name function => ([], match Core.Closure.Dispatch.resolve table function.ref with
+        | .error error => .finished session (.codeFault error)
+        | .ok _ =>
+          let (fn, heap) := Core.Closure.FunctionAttributes.create session.heap function.closure
+          .ready ((session.reached heap).bindGlobal name (.function fn)) rest)
     | .publish name function => ([], match session.publish table name function with
       | .ok updated => afterPublication updated name function rest
       | .error fault => .finished session (.codeFault fault))
@@ -2493,6 +2611,10 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
     | .assertCall plan => ([], .calling (prepareCallAssertion session plan) rest)
     | .assertImmediateLambda fn arguments expected =>
       ([], .calling (prepareImmediateLambdaAssertion session fn arguments expected) rest)
+    | .readInlineFunctionActual site fn =>
+      ([], match prepareInlineFunctionActual session site fn with
+        | .ok invocation => .calling invocation rest
+        | .error error => .finished session (operandFailure error))
     | .assertChainedMessage test message =>
       ([], .callingAssertion (prepareChainedCondition session test) (.condition message) rest)
     | .assertStarredListNone callee spread =>
@@ -2560,6 +2682,10 @@ def advanceFinite {scope : Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
     runDecoration rows.project (finiteDecorationRunner rows) session name target decorators rest
   | .ready session (.decorateFunctionModule name target decorators :: rest) =>
     runDecoration rows.project (finiteDecorationRunner rows) session name target decorators rest true
+  | .ready session (.readInlineFunctionActual site fn :: rest) =>
+    ([], match prepareInlineFunctionActual session site fn with
+      | .ok invocation => startFiniteChain invocation rest
+      | .error error => .finished session (operandFailure error))
   | .ready session (.classMethodChain read arguments :: rest) =>
     ([], startFiniteChain (prepareClassMethodChain session read arguments) rest)
   | .ready session (.itemMutation (.storeAttribute source receiver field) :: rest) =>
@@ -2568,6 +2694,8 @@ def advanceFinite {scope : Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
     ([], beginClassCellCall session site fun invocation => startFiniteChain invocation rest)
   | .ready session (.linkedOrder plan :: rest) =>
     ([], beginLinkedOrder session plan (startFiniteAssertion rest))
+  | .ready session (.linkedIndex plan :: rest) =>
+    ([], beginLinkedIndex session plan (startFiniteAssertion rest))
   | .ready session (.constructMembership test :: rest) =>
     ([], beginConstructMembership session test rest (startFiniteAssertion rest))
   | .callingAssertionFinite invocation active stage rest =>

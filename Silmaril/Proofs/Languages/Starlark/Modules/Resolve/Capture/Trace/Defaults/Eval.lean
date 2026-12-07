@@ -171,7 +171,7 @@ theorem prepare_saved (program : Program) (available : List DeclarationId) (decl
     (binding : Binds slots values result) :
     prepareExpanded program available ⟨values, []⟩ (.function address) state =
       match result with
-      | .error error => .error error state
+      | .error error => .error (declaration.bindingError error) state
       | .ok assigned =>
         .ok (.closure ⟨id, permitted, declaration.body⟩) (activate state declaration captures assigned) := by
   have bound := binding_exact declaration.signature slots positional unique keywords varargs values binding
@@ -179,8 +179,8 @@ theorem prepare_saved (program : Program) (available : List DeclarationId) (decl
     simp [getClosure, Silmaril.Languages.Starlark.Lists.projectCell, Silmaril.Languages.Starlark.Lists.getCell,
       bind, EStateM.bind, cell]
     rfl
-  cases result <;>
-    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, permitted, dite_true, bound,
+  cases binding <;>
+    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, permitted, dite_true, Declaration.bind, Except.mapError, bound,
       Except.map, Silmaril.Languages.Starlark.Lists.fromExcept] <;>
     simp [packArgs, varargs, kwargs, pure, EStateM.pure] <;> rfl
 

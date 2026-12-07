@@ -4,6 +4,7 @@ public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPo
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.Replay
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.BooleanReplay
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.CoClock
+import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.PnviIndex
 import Std.Data.String.ToInt
 import Std.Data.String.ToNat
 import all Init.Data.Nat.ToString
@@ -189,6 +190,52 @@ private theorem step_sound {p : LinkedPacket} {ns : Array Node} {prev : Table} {
       rw [negate, coClock_zero_le]
       change (0 < m.coClock (eventDenote m a)) ↔ ¬ (m.coClock (eventDenote m a) ≤ 0)
       exact not_le.symm
+  | pnviDifferenceOrder x y p hr =>
+      refine ⟨_,hr,?_⟩
+      change ¬ eval m (pnviIndexBound "ge" x p) ∨ ¬ eval m (pnviIndexBound "le" y p) ∨
+        eval m (pnviIndexBound "ge" x y) ∨ False
+      rw [PnviIndex.normGE, PnviIndex.normLE, PnviIndex.normGE, PnviIndex.direct, PnviIndex.direct, PnviIndex.direct]
+      omega
+  | pnviIndexTriangleLE x y hr =>
+      refine ⟨_,hr,?_⟩
+      change ¬ eval m (eqTerm intSort (pnviIndexTerm x) (pnviIndexTerm y)) ∨
+        eval m (pnviIndexBound "le" x y) ∨ False
+      rw [int_eq, PnviIndex.normLE, PnviIndex.direct]
+      have den (a : SE) : intDenote m (pnviIndexTerm a) = pnviAddrDenote m a := rfl
+      rw [den, den]
+      omega
+  | pnviIndexTriangleGE x y hr =>
+      refine ⟨_,hr,?_⟩
+      change ¬ eval m (eqTerm intSort (pnviIndexTerm x) (pnviIndexTerm y)) ∨
+        eval m (pnviIndexBound "ge" x y) ∨ False
+      rw [int_eq, PnviIndex.normGE, PnviIndex.direct]
+      have den (a : SE) : intDenote m (pnviIndexTerm a) = pnviAddrDenote m a := rfl
+      rw [den, den]
+      omega
+  | pnviOffsetOrder x p u hr =>
+      refine ⟨_,hr,?_⟩
+      change ¬ eval m (pnviIndexBound "le" x p) ∨ ¬ eval m (pnviIndexOffsetGE u p) ∨
+        eval m (pnviIndexBound "le" x u) ∨ False
+      have offset : eval m (pnviIndexOffsetGE u p) ↔
+          0 ≤ pnviAddrDenote m u + -(3 + pnviAddrDenote m p) := Iff.rfl
+      rw [PnviIndex.normLE, PnviIndex.normLE, PnviIndex.direct, PnviIndex.direct, offset]
+      omega
+  | pnviOffsetTriangleGE u p hr =>
+      refine ⟨_,hr,?_⟩
+      change ¬ eval m (eqTerm intSort (pnviIndexTerm u) (pnviIndexOffset p)) ∨
+        eval m (pnviIndexOffsetGE u p) ∨ False
+      rw [int_eq]
+      change ¬ pnviAddrDenote m u = 3 + pnviAddrDenote m p ∨
+        0 ≤ pnviAddrDenote m u + -(3 + pnviAddrDenote m p) ∨ False
+      omega
+  | pnviAddressEta a hr =>
+      refine ⟨_,hr,?_⟩
+      change pnviAddrDenote m a = pnviAddrDenote m a
+      rfl
+  | pnviAddressIndexCtor i hr =>
+      refine ⟨_,hr,(int_eq m _ _).mpr ?_⟩
+      change intDenote m i = intDenote m i
+      rfl
   | clockLeRefl a hr =>
       refine ⟨_,hr,(bool_eq m _ _).mpr ?_⟩
       change m.sbRfClock (eventDenote m a) ≤ m.sbRfClock (eventDenote m a) ↔ True

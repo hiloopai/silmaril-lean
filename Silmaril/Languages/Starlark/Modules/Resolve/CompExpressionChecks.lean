@@ -195,7 +195,7 @@ private def checkPlacementFailure (expression : CompExpr) (error : Lists.Error �
 -- Both expansions succeed before the binder detects the duplicate named key.
 #guard checkPlacementFailure
   (.call markedCallee [] [("k", named)] (some spread) (some (mapping starlark%[mark(5, [("k", 8)])])))
-  (· == .multipleArgumentValues "k") [1, 2, 3, 4, 5, 6, 0, 0]
+  (· == .namedDuplicateArgument "sink" "k") [1, 2, 3, 4, 5, 6, 0, 0]
 
 -- A mapping key error or mapping type error wins over an invalid star value.
 #guard checkPlacementFailure

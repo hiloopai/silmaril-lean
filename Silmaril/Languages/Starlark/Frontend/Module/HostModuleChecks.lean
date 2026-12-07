@@ -40,7 +40,7 @@ private def loadProbe : Bool :=
 private def explicitFreezeProbe : Bool :=
   let src := "items = [1]\nobj = module(\"sample\", z = items)\nobj.z.append(2)\nfreezeAlias = _freeze(obj)\nfreezeAlias.z.append(3)\n"
   match runUtf8WithQuotedDefaults file src.toUTF8 {host := [.makeModule, .freeze]} with
-  | .ok (.error (.runtime (.frozen addr)) state) =>
+  | .ok (.error (.runtime (.frozenListAppend addr)) state) =>
     state.heap[addr]? == some ⟨.list [.scalar (.int 1), .scalar (.int 2)], true⟩
   | _ => false
 

@@ -296,8 +296,11 @@ checksums, so it is not a reproducible pin. Before admitting a new archive,
 compare every verdict of both scripts, and the obligations that
 `tests/semantics/tla-have-scope/check.py`, `tests/semantics/tla-suffices-scope/check.py`,
 `tests/semantics/tla-sequent-scope/check.py`,
-`tests/semantics/tla-sequent-assumptions/check.py` and
-`tests/semantics/tla-sequent-components/check.py` compare, and add a row here. Do not
+`tests/semantics/tla-sequent-assumptions/check.py`,
+`tests/semantics/tla-sequent-components/check.py`,
+`tests/semantics/tla-named-suffices-new/check.py`,
+`tests/semantics/tla-suffices-new-telescope/check.py` and
+`tests/semantics/tla-suffices-new-assumptions/check.py` compare, and add a row here. Do not
 just replace the digest.
 
 - TLAPS proves `ASSUME d # 0 PROVE d # 0 BY I!T`, `d # 0 => d # 0 BY I!T`,

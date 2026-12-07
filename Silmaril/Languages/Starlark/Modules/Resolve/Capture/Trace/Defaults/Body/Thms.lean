@@ -91,7 +91,7 @@ theorem compile_nested_body {globals enclosing : List String} (name : String) (p
     compileBody ⟨⟨enclosing, globals, {}⟩, .local⟩ (.define name parameters.source source) seed =
       .ok (⟨.define (fileSlot name) middle.size,
           defaults.flatMap PlainPositionalDefault.reads ++ free.map FreeName.source⟩,
-        middle.push ⟨parameters.signature (defaults.map PlainPositionalDefault.value), locals.map fileSlot, free, body.code⟩) :=
+        middle.push ⟨parameters.signature (defaults.map PlainPositionalDefault.value), locals.map fileSlot, free, body.code, some name⟩) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Body.compile_nested_body name parameters
     collected binders body selected defaults same tracked seed middle compiled
 

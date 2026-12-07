@@ -383,7 +383,7 @@ theorem invoke_eq_of_invokes {state : State} {id : Builtin} {args : Actual} {out
   | setSuperset ran => exact (GoSet.supersetRuns_iff ..).mp ran
   | setSubset ran => exact (GoSet.subsetRuns_iff ..).mp ran
   | setUpdateZero ran | setUpdateOne ran => exact (GoSet.updates_iff ..).mp ran
-  | listAppend ran => exact (appends_iff_appendAt ..).mp ran
+  | listAppend ran => exact congrArg appendMethodResult ((appends_iff_appendAt ..).mp ran)
   | listExtend ran => exact (extends_iff_extendAt ..).mp ran
   | listPopLast ran | listPopAt ran => exact (listPops_iff_popListAt ..).mp ran
   | listInsert ran => exact (listInserts_iff_insertListAt ..).mp ran

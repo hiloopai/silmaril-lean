@@ -79,7 +79,7 @@ private def observe (source : String) : Option Observation :=
     match session.cache, marker with
     | [(0, _)], some (Lists.Cell.mk (.binding none) _) => some (.missingExport name)
     | _, _ => none
-  | .ok (.error (.initialization 1 (.runtime (.missingArguments [name]))) session) =>
+  | .ok (.error (.initialization 1 (.runtime (.namedMissingArguments _ [name]))) session) =>
     if session.cache.map Prod.fst == [0] && !session.runtime.heap.any (fun cell =>
         match cell.contents with
         | .binding (some (.scalar (.int 99))) => true

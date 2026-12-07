@@ -1317,7 +1317,322 @@ resolver, not by SANY or Apalache.
   compiled lowering run in compiled code and are validated output by output,
   not proved. The Quint exporter is unverified, and the source above is
   authored.
-- **Not admitted.** `Init` or `Next` written as a call in the specification
-  itself (`[][Next(x)]_v`); bulleted `\/` and `/\` lists in bodies; calls
-  inside a callee; operator parameters and higher-order calls; callees from
-  other modules or through INSTANCE; primed actuals.
+- **Not admitted.** Bulleted `\/` and `/\` lists in bodies; calls inside a
+  callee; operator parameters and higher-order calls; callees from other
+  modules or through INSTANCE; primed actuals. `Init` or `Next` written as a
+  call in the specification itself (`[][Next(x)]_v`) is admitted by
+  [`SpecCallInput`](#calls-as-the-specifications-operands).
+
+## Calls as the specification's operands
+
+Import `Silmaril.Logic.Temporal.TLA.PassReference.SpecApply.Thms`. This
+extends [`SpecApply`](#safety-specifications-with-calls) to
+`Spec == Start(t₁, …, tₙ) /\ [][Step(u₁, …, uₘ)]_sub`, where `Init` and
+`Next` are themselves direct calls rather than names of bodies that call.
+Each operand is a name or a call. Calls use the same `CallScope` application
+(exact arity, same-module first-order callees with call-free bodies in the
+action fragment, state-level actuals bound simultaneously), in the scope of
+the selected definition. Named operands are checked and denoted as in
+`SpecApply`, and the reference formula is the unchanged `safety`. The
+`Spec`, `SpecApply` and fairness APIs and the pinned Quint bytes are
+unchanged.
+[Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/SpecApply/Defs.lean) ·
+[Theorems](../../Silmaril/Logic/Temporal/TLA/PassReference/SpecApply/Thms.lean) ·
+[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/SpecApply/Operands.lean) ·
+[Fixture](../../tests/semantics/tla-quint/CallSpec.tla) ·
+[Regression](../../tests/semantics/tla-quint/CallSpec.lean)
+
+### The admitted shape
+
+`SpecCallInput.parts` reads `Init /\ [][Next]_sub` with `/\` and `[]`
+resolved to the built-in operators. Each operand is read by
+`FairApplyInput.actionAt`: a name, or a call `A(t₁, …, tₙ)` with `n ≥ 1`
+expression arguments, each state-level, at `.argument j` of the operand's
+site, with no INSTANCE selector. The subscript is read as in `Spec`. The
+compiled lowering emits `.binary .and (.state p) (.alwaysBracket q obs)`,
+with an operand call lowered as one data term.
+
+- **State-level `Init`.** A call as `Init` is admitted only when the callee's
+  body is a state-level fragment shape (`CallScope.stateCallee`: no prime).
+  The reference meaning of such an operand is defined under the same gate,
+  and `SpecCallInput.denoteOperand_call_state` proves it a state function.
+  The resolver's level check also rejects an action-level left conjunct
+  before lowering. `Next` may be state- or action-level.
+- **Not admitted.** Operands other than a name or a direct call (a
+  disjunction of calls as `Next` is admitted only inside a named body, by
+  `SpecApply`); primed actuals; operator parameters and higher-order calls;
+  INSTANCE-qualified calls and callees from other modules. Outer `WF`/`SF`
+  conjuncts over a call-operand safety part are admitted by
+  [`SpecCallFairInput`](#one-specification-with-call-operands-and-fairness).
+
+### Definitions and theorems
+
+- **Inputs.** `SpecCallInput` (the selected definition, two `FairApplyAction`
+  operands, the subscript, the module's nullary and first-order definitions),
+  `SpecCallInput.ofRegistry`, `scope`, and `bodies` (the input as `SpecApply`
+  reads named bodies). `SpecCallInput.ofApply` maps a `SpecApply` input to
+  named operands.
+- **The check.** `checkOperand` (a name by `SpecApplyInput.checkDefinition`,
+  a call by `CallScope.checkCall`, gated by `stateCallee` for `Init`),
+  `certifies`, `CertifiedSpecCall`, `lowerSpecCallCertified` and
+  `Quint.lowerSpecCallCertified`.
+- **Meaning.** `denoteOperand`, `denoteParts`, `denote`, `denoteSpecCall`,
+  with the unchanged `safety`.
+
+| Theorem | Statement |
+|---|---|
+| `SpecCallInput.checkOperand_denote`, `denoteOperand_call` | A checked operand evaluates to its reference meaning in every interpretation; an operand call means `CallScope.denoteCall` in the selected definition's scope. |
+| `SpecCallInput.denoteOperand_call_state` | A call admitted as `Init` means a state function. |
+| `SpecCallInput.certifies_toFormula`, `CertifiedSpecCall.toFormula_eq`, `sat_iff`, `sat_stutterInvariant`, `lowerSpecCallCertified_fst` | A certified compiled form is `safety` of the reference meanings; the entry point returns the compiled result unchanged. |
+| `SpecCallInput.ofRegistry_of_apply`, `certifies_ofApply`, `denoteParts_ofApply`, `CertifiedSpecApply.toCall`, `CertifiedSpecApply.denoteSpecCall_eq` | Every input `SpecApply` reads is read here with named operands, with the same check and meanings; every `SpecApply` certificate is a certificate here with the same reference formula. |
+
+The axiom audit allows only `propext`, `Classical.choice` and `Quot.sound`.
+
+### What is checked
+
+`CallSpec` in `tests/semantics/tla-quint/CallSpec.lean`
+(`make tla-import-check`), over the **authored standalone fixture**
+`CallSpec.tla` (not Quint output; checked only by the repository's parser and
+resolver, not by SANY or Apalache):
+
+```
+Start(a, b) == x = a /\ y = b                          \* state-level
+Step(u, v)  == x = u /\ x' := v /\ y' := y
+Begin(a)    == x' := a /\ y' := 0                      \* action-level
+spec        == Start(0, 0) /\ [][Step(0, 1)]_<<x, y>>
+swapped     == Start(1, 0) /\ [][Step(1, 0)]_<<x, y>>
+back        == Start(0, 0) /\ [][Step(1, 0)]_<<x, y>>
+narrow      == Start(0, 0) /\ [][Step(0, 1)]_x
+named       == init0 /\ [][next0]_<<x, y>>             \* init0 == Start(0, 0), next0 == Step(0, 1)
+```
+
+- **Source to output.** A `#guard` shows the parser reads the bytes as the
+  authored trees; `source_trees` shows (by `rfl`) that the quoted inputs hold
+  exactly those trees; `operand_parts` re-reads the operands from the quoted
+  body in the kernel (`SpecCallInput.parts`) and decides each call's callee,
+  actuals and sites; the kernel decides `certifies` for all five quoted forms.
+- **Meaning.** `parts_meanings` (by `rfl`) and the formulas from the general
+  theorem. `actuals_change_safety`: `x = 0, 1, 1, …` (with `y = 0`) satisfies
+  `spec` and neither `swapped` nor `back` (only `Next`'s actuals swapped);
+  `x = 1, 0, 0, …` satisfies `swapped` and not `spec`.
+  `subscript_changes_safety`: a step changing only `y` is allowed by `narrow`
+  and not by `spec`. `init_state` instantiates `denoteOperand_call_state`.
+  `apply_api`: `named` read through `SpecApply` is certified here through
+  `ofApply`, and `SpecApply` certificates map with the same formula.
+- **Compiled controls.** Certified: literal, state, Boolean and `LET`
+  actuals; either subscript; an action-level callee as `Next`; `named`. The
+  `SpecApply` entry rejects call operands and certifies `named`. The level
+  check rejects `Begin(0)`, `Step(0, 1)` or `Start(x', 0)` as `Init`; a primed
+  `Next` actual in either position, swapped operands, a disjunction as `Next`,
+  `\/` for `/\` and an operator-parameter callee get no certificate; a wrong
+  arity does not resolve.
+- **Kernel controls (`decide`).** The certificates of `spec`, `swapped`,
+  `back` and `narrow` do not cross; swapped recorded actuals, a reversed or
+  shortened subscript, a dropped or added actual, a recorded arity of 1 or 3,
+  an operand retargeted to another callee, `Step` recorded at another unit or
+  module, a primed actual (at the reader and at the check), an operator
+  argument and an INSTANCE-qualified call are rejected. **Action-level `Init`,
+  discriminated:** with `Step(0, 1)` and its compiled predicate as both
+  operands, every part of the check passes except the `Init` state gate, and
+  the form is rejected.
+- **Mutations.** Dropping the `Init` state gate from `checkOperand` broke the
+  proof and the discriminating control; checking `Next`'s predicate against
+  the `Init` operand broke the proof.
+
+### Outside the theorem
+
+- The parser, the resolver, the level check, `calleeOf`,
+  `SpecCallInput.ofRegistry` and the compiled lowering run in compiled code
+  and are validated output by output. The kernel starts from the quoted
+  resolved input (reference table and parsed trees): it does not re-run the
+  parser or the resolver, so the step from bytes to trees is a compiled
+  `#guard`, and the step from trees to reference table is trusted.
+- Outer fairness: `SpecCallInput.certifies` and `certifies_toFormula` are
+  stated on the safety form alone. [One specification with call operands and
+  fairness](#one-specification-with-call-operands-and-fairness) reuses them as
+  the safety part of a `WF`/`SF` conjunction.
+
+## One specification with call operands and fairness
+
+Import `Silmaril.Logic.Temporal.TLA.PassReference.SpecCallFair.Thms`. This
+certifies one definition that states the whole specification, with call
+operands and fairness clauses:
+
+```
+fair == Start(0, 0) /\ [][Step(0, 1)]_<<x, y>> /\ WF_<<x, y>>(Step(0, 1))
+
+fair ==
+  /\ Start(0, 0)
+  /\ [][Step(0, 1)]_<<x, y>>
+  /\ WF_<<x, y>>(Step(0, 1))
+```
+
+In [`FairApply`](#fairness-of-calls-with-several-arguments), the safety part
+is a name `Safe` for another definition. Here it is written inline, with
+`Init` and `Next` each a name or a direct call, as in
+[`SpecCallInput`](#calls-as-the-specifications-operands). The `Spec`,
+`SpecApply`, `SpecCall` and fairness APIs and the pinned Quint bytes are
+unchanged. `FairApply.Thms` gains two statements,
+`FairApplyInput.certifiesClause_toFormula` and `certifiesItems_toFormula`.
+They expose existing proofs.
+[Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/SpecCallFair/Defs.lean) ·
+[Theorems](../../Silmaril/Logic/Temporal/TLA/PassReference/SpecCallFair/Thms.lean) ·
+[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/SpecCallFair.lean) ·
+[Fixture](../../tests/semantics/tla-quint/CallSpecFair.tla) ·
+[Regression](../../tests/semantics/tla-quint/CallSpecFair.lean)
+
+### The admitted shape
+
+- **Infix.** `/\` is left-associative, so
+  `Init /\ [][Next]_sub /\ F₁ /\ … /\ Fₖ` parses as
+  `((Init /\ [][Next]_sub) /\ F₁) /\ … /\ Fₖ`, with `k ≥ 1`. Every `/\`
+  resolves to the built-in conjunction. `SpecCallFairInput.chain` reads each
+  clause with `FairApplyInput.clauseAt`. It reads the innermost conjunction with
+  `SpecCallInput.partsAt`, the reader of `SpecCallInput.parts` at a site
+  (`SpecCallInput.parts_eq_partsAt`).
+- **Bulleted.** The list is one conjunction list `[Init, [][Next]_sub, F₁, …, Fₖ]`.
+  Its first two items sit at `.operand 0` and `.operand 1` of the list. The
+  infix reader reads `Init` and the box at these same sites, so both layouts
+  read them with `SpecCallInput.operandsAt`. The clauses are items `2, 3, …`,
+  read by `FairApplyInput.bulletClauses`.
+- **Operands and clauses.** `Init`, `Next` and each fairness action are a
+  name or a direct call `A(t₁, …, tₙ)`, read by `FairApplyInput.actionAt`.
+  Calls are same-module, exact-arity and first-order, and their callee bodies
+  are call-free fragment bodies, so they do not recurse. Their actuals are
+  state-level and are bound all at once (`CallScope`). A call as `Init` needs a
+  state-level callee (`CallScope.stateCallee`).
+- **Not admitted.** These lower as before and get no certificate:
+  - right nesting `Init /\ ([][Next]_sub /\ F)`;
+  - no clause (that is the `SpecCall` certificate);
+  - a state conjunct among the clauses, or a clause first;
+  - `Init /\ [][Next]_sub` as one list item, or two clauses in one item;
+  - an inline fairness action;
+  - a named fairness action whose body calls (`FairApply` checks named
+    actions with the `Spec` check);
+  - a primed actual;
+  - higher-order calls.
+
+  Callees from other modules, INSTANCE and fairness under INSTANCE replay are
+  not admitted either. The level check rejects an action-level `Init` before
+  lowering, and a wrong arity does not resolve.
+
+### Definitions and theorems
+
+- **Inputs.** `SpecCallFairInput` is a `SpecCallInput` with clauses. The
+  `SpecCallInput` is the selected definition, with the operands and the box
+  subscript at their sites in it and the module's definitions.
+  `SpecCallFairInput.ofRegistry` and `ofRegistryBullets` read it.
+- **The clause context.** `SpecCallFairInput.fair` is the `FairApplyInput`
+  whose `certifiesClause` and `denoteClauses` check and denote the clauses.
+  Its call scope is the safety part's (`fair_calls`, by `rfl`). Its named
+  actions read the safety part's module definitions (`fair_actions`). No
+  `FairApplyInput` check of a `Safe` name is used.
+- **The check.** `certifiesRev` is `FairApplyInput.certifiesRev` with the
+  unchanged `SpecCallInput.certifies` at the base (`certifiesRev_nil`).
+  `certifiesBullets` admits `.junction .conjunction (init :: box :: items)`.
+  It passes `.binary .and init box` to `SpecCallInput.certifies` and `items`
+  to `FairApplyInput.certifiesItems`. The entry points are
+  `CertifiedSpecCallFair`, `lowerSpecCallFairCertified`, their bulleted
+  counterparts and `Quint.lowerSpecCallFair{,Bullets}Certified`.
+- **Meaning.** `denoteParts` is `SpecCallInput.denoteParts` followed by
+  `FairApplyInput.denoteClauses`.
+  - The infix reference formula is the unchanged `fairClausesSpec`.
+  - The bulleted one is `callBulletsSpec`, the conjunction as the list
+    compiles it: the state conjunct, then `fairBulletsConj` over the box,
+    ending in `TRUE`.
+
+| Theorem | Statement |
+|---|---|
+| `SpecCallFairInput.certifies_toFormula`, `CertifiedSpecCallFair.toFormula_eq` | A certified infix form is `fairClausesSpec` of the reference meanings in every interpretation. It is also `denoteSpecCallFair` of its registry and definition. |
+| `CertifiedSpecCallFair.sat_iff`, `sat_safety` | Satisfaction is the safety part and, for each clause, its premise on its own nonstuttering `ENABLED ⟨Aᵢ⟩_eᵢ` forcing recurrent `⟨Aᵢ⟩_eᵢ` steps. A satisfying behavior satisfies the safety part. |
+| `SpecCallFairInput.certifiesBullets_toFormula`, `CertifiedSpecCallFairBullets.toFormula_eq`, `sat_iff` | The same for the bulleted list, with `callBulletsSpec`. |
+| `callBulletsSpec_sat_iff` | The two layouts of the same parts hold on the same behaviors. |
+| `SpecCallInput.parts_eq_partsAt`, `SpecCallFairInput.fair_calls`, `fair_actions`, `certifiesRev_nil` | The delegated reader, call scope, named-action context and safety check are those of `SpecCall` and `FairApply`. |
+| `sat_stutterInvariant`, `lowerSpecCallFair{,Bullets}Certified_fst` | Stuttering invariance. The compiled result is unchanged. |
+
+The axiom audit allows only `propext`, `Classical.choice` and `Quot.sound`.
+
+### What is checked
+
+`CallSpecFair` in `tests/semantics/tla-quint/CallSpecFair.lean`
+(`make tla-import-check`) runs on the **authored standalone fixture**
+`CallSpecFair.tla`. It is not Quint output. Only the repository's parser and
+resolver have read it; SANY and Apalache have not.
+
+```
+Start(a, b) == x = a /\ y = b                          \* unit 2, state-level
+Step(u, v)  == x = u /\ x' := v /\ y' := y             \* unit 3
+Begin(a)    == x' := a /\ y' := 0                      \* unit 4, action-level
+Reset       == x = 1 /\ x' := 0 /\ y' := y             \* unit 5
+cycle       == Step(0, 1) \/ Reset                     \* unit 6
+fair    == Start(0, 0) /\ [][Step(0, 1)]_<<x, y>> /\ WF_<<x, y>>(Step(0, 1))
+strong  == Start(0, 0) /\ [][Step(0, 1)]_<<x, y>> /\ SF_<<x, y>>(Step(0, 1))
+both    == Start(0, 0) /\ [][cycle]_<<x, y>> /\ WF_<<x, y>>(Step(0, 1)) /\ SF_x(Reset)
+bullets == /\ Start(0, 0) /\ [][Step(0, 1)]_<<x, y>> /\ WF_<<x, y>>(Step(0, 1))   \* one item per line
+```
+
+- **Source to output.**
+  - A `#guard` shows that the parser reads the bytes as the authored trees.
+  - `source_trees` shows by `rfl` that the quoted inputs hold exactly those
+    trees.
+  - `fair_parts`, `other_parts` and `bullets_parts` re-read every part from
+    the quoted bodies in the kernel: the operands and their sites, each
+    clause's kind, action and subscript, `both`'s named `Next` and named
+    `Reset` clause, and the list's items. Each reader rejects the other layout.
+  - The kernel decides the check for all four quoted forms.
+- **Meaning.**
+  - `parts_meanings` and `both_meanings` hold by `rfl`. The formulas follow
+    from the general theorems, and `bullets_iff_fair` is
+    `callBulletsSpec_sat_iff`.
+  - `safety_not_fair` **separates safety from fairness.** Staying at
+    `x = y = 0` satisfies the safety part of `fair` and violates `fair` and the
+    list: `Step(0, 1)` stays enabled and is never taken. `x = 0, 1, 1, …`
+    satisfies both.
+  - `both_needs_reset`: `x = 0, 1, 1, …` satisfies `fair` and the safety part
+    of `both`, but violates `both`, because `SF_x(Reset)` fails.
+  - `strong_implies_fair`.
+- **Compiled controls.**
+  - Certified: `WF`, `SF` and two clauses; state and `LET` actuals; the
+    fairness subscript `x`; a named fairness action; two bulleted clauses.
+  - Each layout's entry point rejects the other layout. `SpecCall` and
+    `FairApply` give `fair` no certificate.
+  - The level check rejects `Step(0, 1)`, `Begin(0)` or `Start(x', 0)` as
+    `Init`, in either layout. A wrong arity does not resolve.
+  - Every shape listed under *Not admitted* gets no certificate.
+- **Kernel controls (`decide`).**
+  - **An altered action:** swapped actuals, the call retargeted to `Start`,
+    or the named `Reset` in its place is rejected.
+  - **The clause kind:** `WF` recorded as `SF` or `SF` as `WF` is rejected,
+    and the `fair` and `strong` certificates do not cross.
+  - **A wrong subscript:** the fairness subscript reversed or shortened, or
+    the box subscript reversed, is rejected.
+  - A dropped or duplicated clause, `both`'s clauses reversed, crossing
+    between `fair` and `both`, and a form of the other layout under each walk
+    are rejected.
+  - Both inputs accept each other's forms under their own walk, because the
+    two layouts compile to the same predicates. The readers keep them apart.
+  - **Action-level `Init`, discriminated:** use `Step(0, 1)` and its compiled
+    predicate as both operands. The check without the `Init` gate accepts the
+    form, clause included. `certifies` rejects it.
+- **Mutations.** Each of these broke the build:
+  - dropping the per-clause check from `certifiesRev` (the proof);
+  - accepting any base form (the proof);
+  - flipping the expected verdict of the kind control (the regression).
+
+**Genuine export.** The same entry point certifies `fair` and `strong` in
+the byte-for-byte Quint export
+[CallFair.tla](../../tests/semantics/tla-quint/CallFair.tla). Its
+parenthesized layout parses to the admitted infix tree.
+[CallFair.lean](../../tests/semantics/tla-quint/CallFair.lean) relates the certified
+formulas to a typed reference system.
+[Details](tla-quint-import.md#a-genuine-export-with-parameterized-actions-and-fairness)
+
+### Outside the theorem
+
+- These are not proved; they are validated output by output: the parser, the
+  resolver, the level check, `calleeOf`, `SpecCallFairInput.ofRegistry` and
+  the compiled lowering. The kernel starts from the quoted resolved input. The
+  step from bytes to trees is a compiled `#guard`, and the reference table is
+  trusted.
+- The Quint exporter is unverified. `CallSpecFair.tla` is authored.
+  `CallFair.tla` is genuine exporter output, checked for that one export.

@@ -129,7 +129,7 @@ theorem checked_wrapper_assignment {seed : Program} {before after : List Command
     (host : Modules.Catalog) :
     ∃ code out, resolved.source.commands[before.length]? = some code ∧
       Modules.Executes resolved.program host state code out ∧
-      ((∃ error, Entry.Binds frame.parameters values (.error error) ∧ out = .error (.runtime error) state) ∨
+      ((∃ error, Entry.Binds frame.parameters values (.error error) ∧ out = .error (.runtime (frame.declaration.bindingError error)) state) ∨
         (∃ assigned selected nextAddress next,
           Entry.Binds frame.parameters values (.ok assigned) ∧
           ReturnsChild seed state child frame childFrame rest captures assigned selected (.ok (.function nextAddress) next) ∧

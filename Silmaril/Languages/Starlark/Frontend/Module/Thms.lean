@@ -212,7 +212,7 @@ theorem moduleDefinitionDefaults_agrees (span : Span) (fn : LocatedFunction Func
     (bodyCode : compileBody layout.block body afterDefaults = .ok (compiled, finalBody))
     (host : Modules.Catalog) (state : Lists.State) (out : Modules.Result Unit) :
     let captures := captureNames (source.parameterNames ++ layout.locals) compiled.reads
-    let final := finalBody.push ⟨signature, layout.locals.map Modules.fileSlot, captures, compiled.code⟩
+    let final := finalBody.push ⟨signature, layout.locals.map Modules.fileSlot, captures, compiled.code, some fn.name⟩
     let command := Modules.Command.exec (.defineWithDefaults fn.name finalBody.size defaults)
     (lowerCommand ⟨span, .define fn⟩).map (Option.map LocatedCommand.command) =
         .ok (some (.define fn.name source body)) ∧

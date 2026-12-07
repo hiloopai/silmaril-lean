@@ -1,0 +1,9 @@
+// As a statement, a match's default arm may leave the function's result; the other arms diverge.
+#[export = "f"]
+fn f(x: &?any) -> i32 {
+    match x {
+        p: &i31 => { return p as i32_s; }
+        null => { return 1; }
+        _ => { 2; }
+    }
+}

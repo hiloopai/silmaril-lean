@@ -1,5 +1,13 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.BinaryPowers.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.BindSupport.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.CommonWindow.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.RfWindow.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.OrderWindow.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.DecisionBinds.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.JointWindow.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.ReleaseSequence.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonTid.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.CommonCo.Thms
@@ -54,6 +62,97 @@ open TypedBranch.Prefixed.Chain.Producer.ReaderFrame
 
 private meta def fixture (suffix : String) := IO.FS.readFile
   s!"tests/cerberus/fixtures/global-reader-branch-{suffix}-v1.sexp"
+
+private meta def sortKey (a : MemoryAssertions.Capture) : Nat → Nat → String
+  | 0, _ => "?"
+  | n+1, i => match a.sorts[i]? with
+    | some .bool => "Bool"
+    | some .int => "Int"
+    | some (.datatype name) => name
+    | some (.array dom ran) => s!"Array({sortKey a n dom},{sortKey a n ran})"
+    | none => "?"
+
+private meta def declarations (a : MemoryAssertions.Capture) : Nat → Nat → List (String × List String × String)
+  | 0, _ => []
+  | n+1, i => match a.app i with
+    | some (d, args) =>
+      let children := args.flatMap (declarations a n)
+      if d.op == "uninterpreted" then
+        (d.name, d.domain.map (sortKey a 8), sortKey a 8 d.range) :: children
+      else children
+    | none => []
+
+open Admission.SharedAlgebra in
+private meta def checkCommonControls (scalar : ReturnJoin.Valuation)
+    (extension : Admission.OrdinaryVerdicts.Reverse.Extension) (inputs : Admission.Inputs)
+    (prior : CommonWindow.Prior) (en : Enumerator.Capture) (it : Enumerator.Iteration) : IO Unit := do
+  let admission := prior.scalar
+  let roots := CommonWindow.roots inputs
+  unless roots.all (fun r => (en.slots[r.ordinal]?).any (fun q =>
+      !(en.typedRefs.any (·.identity == q.root)))) do
+    throw (IO.userError "Common capture now has direct typed Enumerator referents")
+  let normal := CommonWindow.location scalar extension
+  let wrongActive := {extension with loc := fun a b => if a == 1 && b == 3 then !(normal a b) else normal a b}
+  let rowOnly := {extension with loc := fun a b => if a == 4 then normal a b else extension.loc a b}
+  let colOnly := {extension with loc := fun a b => if b == 4 then normal a b else extension.loc a b}
+  let locOk := CommonWindow.checkLocation scalar extension
+  unless extension.loc 4 3 && !normal 4 3 && !normal 3 4 &&
+      !locOk (apply scalar wrongActive) && !locOk (apply scalar rowOnly) && !locOk (apply scalar colOnly) do
+    throw (IO.userError "Common location control accepted active-row change or missing E4 direction")
+  let some first := roots.find? (·.ordinal == 435) | throw (IO.userError "missing Common ordinal 435")
+  let before := merge (apply scalar extension) (CommonWindow.addressLeaves scalar)
+  unless ExactRf.Semantics.evalWith before first.ast 56 first.term == some (.bool false) do
+    throw (IO.userError "ordinal 435 no longer witnesses the original location conflict")
+  let some other := Admission.atSlot admission 436 | throw (IO.userError "missing Common attachment control")
+  let changed := {admission with slots := admission.slots.map fun q =>
+    if q.index == 435 then {q with term := other.term} else q}
+  let some slot := en.slots[435]? | throw (IO.userError "missing Common queue occurrence")
+  -- Give the slot an optional but deliberately wrong typed referent. Test
+  -- attachment only, not acceptance of this synthetic Enumerator capture.
+  let wrongRef := {en with ret := {en.ret with expression := {en.ret.expression with identity := slot.root}}}
+  unless !CommonWindow.attached changed en it first && !CommonWindow.attached admission wrongRef it first do
+    throw (IO.userError "Common slot accepted a different typed root")
+  let some nonReturn := prior.ret.slots.head? | throw (IO.userError "missing return control root")
+  let wrongReturn := {prior with ret := {prior.ret with original := nonReturn.installed}}
+  unless !CommonWindow.replays (CommonWindow.apply scalar extension) wrongReturn do
+    throw (IO.userError "Common preservation accepted a different original return")
+
+open Admission.SharedAlgebra in
+private meta def checkBindSupportControls (a : Algebra) (src : Admission.Inputs)
+    (p : CommonWindow.Prior) (en : Enumerator.Capture) (it : Enumerator.Iteration) : IO Unit := do
+  let s := p.scalar
+  let producers := BindSupport.producers src
+  unless producers.all (fun r => (en.slots[r.ordinal]?).any (fun q =>
+      !(en.typedRefs.any (·.identity == q.root)))) do
+    throw (IO.userError "BindLet support capture now has direct typed Enumerator referents")
+  for (i,j) in [(136,137),(172,173)] do
+    let some r := producers.find? (·.ordinal == i) | throw (IO.userError "missing BindLet producer control")
+    let some q := Admission.atSlot s i | throw (IO.userError "missing BindLet slot control")
+    let some other := Admission.atSlot s j | throw (IO.userError "missing alternate BindLet root")
+    let replacement := {q with term := other.term}
+    unless q.term != other.term && ExactRf.Semantics.evalWith a s.ast 56 other.term == some (.bool true) &&
+        !BindSupport.attached s src en it r replacement do
+      throw (IO.userError s!"BindLet slot {i} accepted a distinct true tree")
+  let some other := p.ret.slots.find? (·.absolute == 100) | throw (IO.userError "missing overlap control")
+  let slots := p.ret.slots.map fun q => if q.absolute == 99 then {q with installed := other.installed} else q
+  unless !BindSupport.indexed src {p with ret := {p.ret with slots}} do
+    throw (IO.userError "duplicated ordinal 99 accepted an unequal prefix tree")
+
+open Admission.SharedAlgebra in
+private meta def checkBinaryPowers (a : Algebra) (src : Admission.Inputs) (p : CommonWindow.Prior)
+    (en : Enumerator.Capture) (it : Enumerator.Iteration) (prior : BindSupport.Holds a src p en it) : IO Unit := do
+  let a' := BinaryPowers.apply a
+  if hi : BinaryPowers.indexed src p en it = true then
+    if hb : BinaryPowers.check a' en it = true then
+      have _joint := BinaryPowers.joint prior hi hb
+      let first :: second :: rest := en.binary | throw (IO.userError "missing binary control roots")
+      let alternate := {first with term := second.term}
+      unless !BinaryPowers.check a en it && !BinaryPowers.check a' {en with binary := second :: rest} it &&
+          ExactRf.Semantics.evalWith a' en.ast 56 alternate.term == some (.bool true) &&
+          !BinaryPowers.attached en it 0 alternate do
+        throw (IO.userError "binary controls: undefined entry, lost slot, or distinct true root")
+    else throw (IO.userError "typed binary roots or denotation")
+  else throw (IO.userError "binary joint ordinal inventory")
 
 private meta def checkCut {c : TypedBranch.Capture} {file : Core.Dynamics.Program}
     {seed : Mem.Concrete.State} {base : Core.Dynamics.Env} {u : Upstream} {es : List Emission}
@@ -578,7 +677,7 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "captured chain: operand lookup, missing registration or registration collision")
   let some k := TypedBranch.Prefixed.Chain.Generic.Receipt.checkStatic g u es |
     throw (IO.userError "captured chain: static receipt")
-  let some en := Enumerator.decode (← fixture "enumerator") | throw (IO.userError "enumerator")
+  let some en := Enumerator.decode (← fixture "binary-enumerator") | throw (IO.userError "binary enumerator")
   let some cat := CatSource.decode (← fixture "cat-source") | throw (IO.userError "CAT source")
   let some deps := Dependencies.decode (← fixture "dependencies") | throw (IO.userError "dependencies")
   let sample := fun p => TypedBranch.Prefixed.Chain.Generic.Receipt.checkSample k p en cat deps 0
@@ -1108,8 +1207,100 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
                                       if htnum : Admission.OrdinaryVerdicts.Reverse.CommonTid.checkSource tid ex = true then
                                         have tidRace := Admission.OrdinaryVerdicts.Reverse.CommonTid.joint_of_build
                                           builtEx hpart hmem hi (w.clock ∘ emb) tid races htidx htnum hrace
-                                        have _together := And.intro _joint tidRace
-                                        pure ()
+                                        if inventory : Admission.OrdinaryVerdicts.Reverse.JointWindow.indexed tid races rel = true then
+                                          have window := Admission.OrdinaryVerdicts.Reverse.JointWindow.joint_of_build
+                                            builtEx (w.clock ∘ emb) tid races rel inventory hpart hmem hi htidx htnum hrace hs ht hrel
+                                          have _together := And.intro (And.intro _joint tidRace) window
+                                          let receipt := {ret with constants := [], extracted := ret.original, primitiveValue := ret.original}
+                                          let arith := ReturnJoin.Prefix.arithmetic table.valuation 23
+                                          let scalar := ReturnJoin.Prefix.extend table.valuation 23 arith
+                                          let extension := Admission.OrdinaryVerdicts.Reverse.Mo.withClocks ex (w.clock ∘ emb)
+                                          let catEval := Admission.OrdinaryVerdicts.Reverse.algebra extension
+                                          let catRoots := Admission.OrdinaryVerdicts.Reverse.JointWindow.roots tid races rel
+                                          let scalarRoots := admission.slots.filter fun q =>
+                                            Admission.StoreBinds.ordinals.contains q.index || Admission.DecisionBinds.ordinals.contains q.index
+                                          let scalarDecls := (scalarRoots.flatMap (fun q => declarations admission.ast 56 q.term) ++
+                                            receipt.slots.flatMap (fun q => declarations receipt.ast 56 q.installed) ++
+                                            declarations receipt.ast 56 receipt.original).eraseDups
+                                          let catDecls := (catRoots.flatMap fun r => declarations r.ast 56 r.term).eraseDups
+                                          unless (scalarDecls.filter catDecls.contains).isEmpty do
+                                            throw (IO.userError "scalar/CAT uninterpreted declaration overlap changed")
+                                          let scalarOrdinals := scalarRoots.map Admission.Slot.index ++ receipt.slots.map ReturnJoin.Slot.absolute
+                                          unless scalarOrdinals.length == 33 && scalarOrdinals == scalarOrdinals.eraseDups do
+                                            throw (IO.userError "shared scalar assertion inventory")
+                                          let some shadow := catRoots.find? (·.ordinal == 621) |
+                                            throw (IO.userError "missing CAT shadow control")
+                                          let scalarFirst := Admission.SharedAlgebra.merge (ReturnJoin.apply scalar) catEval
+                                          unless !Admission.SharedAlgebra.compatible catEval scalarFirst shadow.ast 56 shadow.term do
+                                            throw (IO.userError "scalar defaults silently shadowed the CAT algebra")
+                                          if ct : Admission.SharedAlgebra.checkScalar scalar extension admission receipt = true then
+                                            let some writeSource := WritePayload.link links.pointer payload |
+                                              throw (IO.userError "shared write source attachment")
+                                            if ps : ReturnJoin.Prefix.check table.valuation receipt en it checked.execution 23 arith = true then
+                                              if ss : Admission.StoreBinds.check scalar admission en it payload = true then
+                                                if ds : Admission.DecisionBinds.check scalar admission en it guards = true then
+                                                  have hs := Admission.DecisionBinds.joint_of_selected static.link writeSource
+                                                    table.valuation admission receipt en it checked.execution arith selected ps ss ds
+                                                  have shared := Admission.SharedAlgebra.joint scalar extension admission receipt en it guards payload
+                                                    tid races rel ct hs.2.1 hs.2.2.1 hs.2.2.2.1 hs.2.2.2.2 window.2
+                                                  let orderSlices : Admission.SharedAlgebra.OrderWindow.Slices := ⟨slices, primitive, out, ec⟩
+                                                  let orderRoots := Admission.SharedAlgebra.OrderWindow.roots orderSlices
+                                                  let allOrdinals := scalarOrdinals ++ (catRoots ++ orderRoots).map (·.ordinal) ++
+                                                    Admission.SharedAlgebra.RfWindow.ordinals
+                                                  unless allOrdinals.length == 945 && allOrdinals == allOrdinals.eraseDups &&
+                                                      allOrdinals.all (· < 1315) &&
+                                                      (allOrdinals.filter (fun i => 502 ≤ i && i < 1312)).isPerm (List.range' 502 810) do
+                                                    throw (IO.userError "shared assertion window has missing or repeated ordinals")
+                                                  if indexedOrder : Admission.SharedAlgebra.OrderWindow.indexed orderSlices = true then
+                                                    have orderShared := Admission.SharedAlgebra.OrderWindow.joint scalar extension orderSlices indexedOrder
+                                                      _joint.1.1.1.1 _joint.1.1.1.2 _joint.1.1.2 _joint.1.2
+                                                    let merged := Admission.SharedAlgebra.apply scalar extension
+                                                    if rfOk : Admission.SharedAlgebra.RfWindow.check av merged exactRf admission en it = true then
+                                                      have rfHolds := Admission.SharedAlgebra.RfWindow.joint av merged exactRf admission en it rfOk
+                                                        cert.1.2.2.2.2.2.1
+                                                      have _expanded := And.intro (And.intro shared orderShared.2) rfHolds
+                                                      let badInv := {extension with inverse := fun a => if a == 2 then 3 else extension.inverse a}
+                                                      let wrong := Admission.SharedAlgebra.apply scalar badInv
+                                                      let some otherRf := Admission.atSlot admission 359 |
+                                                        throw (IO.userError "exact RF ordinal 359 missing")
+                                                      let exchanged := {admission with slots := admission.slots.map fun q =>
+                                                        if q.index == 358 then {q with term := otherRf.term} else q}
+                                                      unless !Admission.SharedAlgebra.RfWindow.check av wrong exactRf admission en it &&
+                                                          !Admission.SharedAlgebra.RfWindow.check av merged exactRf exchanged en it do
+                                                        throw (IO.userError "RF atlas accepted a different selector or wrong installed tree")
+                                                      let prior : Admission.SharedAlgebra.CommonWindow.Prior :=
+                                                        ⟨admission, receipt, tid, races, rel, orderSlices, exactRf⟩
+                                                      if commonOk : Admission.SharedAlgebra.CommonWindow.check scalar extension
+                                                          sk.shape mem inputs prior en it = true then
+                                                        have common := Admission.SharedAlgebra.CommonWindow.joint
+                                                          scalar extension sk.shape mem inputs prior en it commonOk
+                                                        checkCommonControls scalar extension inputs prior en it
+                                                        let a := Admission.SharedAlgebra.CommonWindow.apply scalar extension
+                                                        if supportOk : Admission.SharedAlgebra.BindSupport.check sk mem a inputs prior en it = true then
+                                                          have support := Admission.SharedAlgebra.BindSupport.joint
+                                                            sk mem a inputs prior en it common supportOk
+                                                          checkBindSupportControls a inputs prior en it
+                                                          checkBinaryPowers a inputs prior en it support
+                                                        else throw (IO.userError "scoped BindLet support attachment or truth")
+                                                      else throw (IO.userError "Common attachment or prior-root preservation")
+                                                    else throw (IO.userError "exact RF attachment or compatibility at 358–359")
+                                                    let shifted := {out with queue := {out.queue with memory :=
+                                                      {out.queue.memory with start := out.queue.memory.start + 1}}}
+                                                    unless !Admission.SharedAlgebra.OrderWindow.indexed {orderSlices with exportHb := shifted} do
+                                                      throw (IO.userError "shared order inventory accepted shifted HB export")
+                                                  else throw (IO.userError "shared order window inventory")
+                                                else throw (IO.userError "shared decision binds")
+                                              else throw (IO.userError "shared store binds")
+                                            else throw (IO.userError "shared return prefix")
+                                          else throw (IO.userError "shared scalar compatibility")
+                                          let withoutE4 := tid.cat.entries.filter fun r => r.key != "tid" || r.fromAid != 4
+                                          let repeated := tid.cat.entries ++ Admission.OrdinaryVerdicts.Reverse.CommonTid.roots tid.cat
+                                          let missing := {tid with cat := {tid.cat with entries := withoutE4}}
+                                          let duplicate := {tid with cat := {tid.cat with entries := repeated}}
+                                          unless !Admission.OrdinaryVerdicts.Reverse.JointWindow.indexed missing races rel &&
+                                              !Admission.OrdinaryVerdicts.Reverse.JointWindow.indexed duplicate races rel do
+                                            throw (IO.userError "joint ordinal inventory accepted omission or duplicate")
+                                        else throw (IO.userError "joint ordinal inventory")
                                       else throw (IO.userError "Common TID literal or typed endpoint")
                                     else throw (IO.userError "Common TID queue attachment")
                                   else throw (IO.userError "race/conflict inventory or dependency wiring")

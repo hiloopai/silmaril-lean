@@ -53,7 +53,7 @@ two = f(11, "override", 9, need = 4, c = b"", d = 21, tag = 5)
   | _ => false
 
 #guard match runUtf8WithQuotedDefaults withDefaults (binds ++ "out = f()\n").toUTF8 with
-  | .ok (.error (.runtime (.missingArguments ["need"])) _) => true
+  | .ok (.error (.runtime (.namedMissingArguments _ ["need"])) _) => true
   | _ => false
 
 private def diagnose (s : String) : Option DiagnosticKind :=

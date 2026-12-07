@@ -73,7 +73,8 @@ Fixtures:
   * A `HIDE <1>s` in the justification, with or without a `USE` before it, makes the front end
     drop `F` while the kernel's plain selection keeps it, so `Error.selection`. tlapm hides
     `F` after `USE` and rejects a `HIDE` without one.
-  * A named `SUFFICES ASSUME NEW … PROVE` gives `unsupportedSuffices`, and a reused label gives
+  * A named `SUFFICES ASSUME NEW … PROVE`, even with a single bounded `NEW` (which
+    `ProofFrontEnd.prepare` reads), gives `unsupportedSuffices`, and a reused label gives
     `duplicateStepLabel`. A named `SUFFICES ASSUME H PROVE F` is read separately
     (`NamedSequentSuffices.Examples`).
 -/
@@ -296,6 +297,13 @@ label: `NamedSequentSuffices.Examples`.) -/
 example : (by_elab (refusedEdits Integer.Leaf.Examples.source
     (withNamed [("<1>s. SUFFICES x + 1 <= y \\/ flag",
       "<1>s. SUFFICES ASSUME NEW z \\in Int, x < y PROVE x + 1 <= y \\/ flag")])) : String) =
+    "unsupportedSuffices 4" := rfl
+/-- The profile refuses a named step with a single bounded `NEW` and no other assumption too, which
+only the exact checker reads (`ProofFrontEnd.prepare`; `ProofFrontEnd/Examples.lean`): the profile's
+steps declare no constants. -/
+example : (by_elab (refusedEdits Integer.Leaf.Examples.source
+    (withNamed [("<1>s. SUFFICES x + 1 <= y \\/ flag",
+      "<1>s. SUFFICES ASSUME NEW z \\in Int PROVE x + 1 <= y \\/ flag")])) : String) =
     "unsupportedSuffices 4" := rfl
 example : (by_elab (refusedEdits Integer.Leaf.Examples.source
     (withNamed [("<1> QED BY ONLY Gap!Lower",

@@ -1453,4 +1453,147 @@ def disjointSrcs : List String := [
 #guard ["type t = fn();\nfn t() {}\n", "type w = i32;\nconst w: i32 = 1;\n"].all fun src =>
   (compile {} src.toUTF8).toOption.isSome
 
+/-! ### Statement-level `dispatch` and `match` (`toplevel_instruction`)
+
+As a statement, upstream types the lowering of a `dispatch` or `match` as a sequence in the
+current stack: the values the statements before it left are under it, the trailing arm's
+holes may take them, and the values it leaves stay on the stack for what follows, the
+function's result included. As an operand it is checked in isolation, and a value left at
+its end is rejected. Each case was compared with `wax` v0.3.0: the full binary (`name`
+section included), `-f wat --unfold` (`Wat.Mode.wax`), and `--desugar`, which reassembles
+with `wasm-tools` to the same binary (the reference folds it; `Wat.Mode.plain` prints it
+unfolded, as `.wax` here, there being no Wax notation). -/
+
+/-- Accepted: the trailing arm's value as the function's result (`dispatch`, `match`), a
+hole of the trailing arm taking a value from before the `dispatch`, and a value left by
+the `dispatch` taken by a later statement's holes. -/
+def inlineAccepted : List (String × String × String) := [
+  ("#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    dispatch x [ 'a, else 'b ] {\n        'b: { }\n        'a: { 7; }\n    }\n}\n",
+   "0061736d0100000001060160017f017f03020100070501016600000a120110000240024020000e0101000b0b41070b001e046e616d6501040100016602060100010001780309010002000161010162",
+   "(func $f (export \"f\") (param $x i32) (result i32)\n  block $a\n    block $b\n      local.get $x\n      br_table $a $b\n    end\n  end\n  i32.const 7\n)\n"),
+  ("#[export = \"f\"]\nfn f(x: &?any) -> i32 {\n    match x {\n        null => { return 1; }\n        _ => { 2; }\n    }\n}\n",
+   "0061736d0100000001060160016e017f03020100070501016600000a16011400024002402000d5001a0c010b41010f0b41020b0026046e616d6501040100016602060100010001780311010002000764656661756c74010361726d",
+   "(func $f (export \"f\") (param $x anyref) (result i32)\n  block $default\n    block $arm\n      local.get $x\n      br_on_null $arm\n      drop\n      br $default\n    end\n    i32.const 1\n    return\n  end\n  i32.const 2\n)\n"),
+  ("#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    5;\n    dispatch x [ 'a, else 'b ] {\n        'b: { }\n        'a: { _ + 1; }\n    }\n}\n",
+   "0061736d0100000001060160017f017f03020100070501016600000a1501130041050240024020000e0101000b0b41016a0b001e046e616d6501040100016602060100010001780309010002000161010162",
+   "(func $f (export \"f\") (param $x i32) (result i32)\n  i32.const 5\n  block $a\n    block $b\n      local.get $x\n      br_table $a $b\n    end\n  end\n  i32.const 1\n  i32.add\n)\n"),
+  ("#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    5;\n    dispatch x [ 'a, else 'b ] {\n        'b: { }\n        'a: { 6; }\n    }\n    _ * _;\n}\n",
+   "0061736d0100000001060160017f017f03020100070501016600000a1501130041050240024020000e0101000b0b41066c0b001e046e616d6501040100016602060100010001780309010002000161010162",
+   "(func $f (export \"f\") (param $x i32) (result i32)\n  i32.const 5\n  block $a\n    block $b\n      local.get $x\n      br_table $a $b\n    end\n  end\n  i32.const 6\n  i32.mul\n)\n"),
+  -- A non-null local assigned in the trailing arm is initialized after the statement; a
+  -- default-only match (its scrutinee typed, not emitted); a statement in a block with
+  -- parameters, whose trailing arm's hole takes the block's argument.
+  ("type s = { v: i32 };\n#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    let p: &s;\n    dispatch x [ 'a, else 'b ] {\n        'b: { }\n        'a: { p = {s| v: 3}; }\n    }\n    p.v\n}\n",
+   "0061736d01000000010a025f017f0060017f017f03020101070501016600000a20011e010164000240024020000e0101000b0b4103fb000021012001fb0200000b002f046e616d65010401000166020901000200017801017003090100020001610101620404010001730a06010001000176",
+   "(type $s (struct (field $v i32)))\n(func $f (export \"f\") (param $x i32) (result i32)\n  (local $p (ref $s))\n  block $a\n    block $b\n      local.get $x\n      br_table $a $b\n    end\n  end\n  i32.const 3\n  struct.new $s\n  local.set $p\n  local.get $p\n  struct.get $s $v\n)\n"),
+  ("#[export = \"f\"]\nfn f(x: &?any) -> i32 {\n    match x { _ => { 1; } }\n}\n",
+   "0061736d0100000001060160016e017f03020100070501016600000a0601040041010b0013046e616d650104010001660206010001000178",
+   "(func $f (export \"f\") (param $x anyref) (result i32)\n  i32.const 1\n)\n"),
+  ("#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    3;\n    do (i32) -> i32 {\n        dispatch x [ 'a, else 'b ] { 'b: { } 'a: { _ + 1; } }\n    }\n}\n",
+   "0061736d0100000001060160017f017f03020100070501016600000a18011600410302000240024020000e0101000b0b41016a0b0b001e046e616d6501040100016602060100010001780309010002010161020162",
+   "(func $f (export \"f\") (param $x i32) (result i32)\n  i32.const 3\n  block (param i32) (result i32)\n    block $a\n      block $b\n        local.get $x\n        br_table $a $b\n      end\n    end\n    i32.const 1\n    i32.add\n  end\n)\n")]
+#guard inlineAccepted.all fun (src, bin, wat) =>
+  (compile {} src.toUTF8).toOption.map hex == some bin &&
+  (compileWat {} .wax src.toUTF8).toOption == some wat &&
+  (compileWat {} .plain src.toUTF8).toOption == some wat
+
+/-- Rejected by the reference with "This value remains on the stack.": a `dispatch` or
+`match` leaving a value as an operand (a `let` initializer, an operator's operand, a
+`dispatch` index). -/
+def inlineRejected : List String := [
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    let y: i32 = dispatch x [ 'a, else 'b ] { 'b: { } 'a: { 7; } };\n    y\n}\n",
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    let y = dispatch x [ 'a, else 'b ] { 'b: { } 'a: { 7; } };\n    y\n}\n",
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    1 + dispatch x [ 'a, else 'b ] { 'b: { } 'a: { 7; } }\n}\n",
+  "#[export = \"f\"]\nfn f(x: &?any) -> i32 {\n    let y = match x { null => { return 1; } _ => { 2; } };\n    y\n}\n",
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    dispatch (dispatch x [ 'c, else 'd ] { 'd: { } 'c: { 1; } }) [ 'a, else 'b ] {\n        'b: { }\n        'a: { 7; }\n    }\n}\n"]
+#guard inlineRejected.all fun src =>
+  [compile {} src.toUTF8 |>.map (fun _ => ()), compileWat {} .wax src.toUTF8 |>.map (fun _ => ()),
+   compileWat {} .plain src.toUTF8 |>.map (fun _ => ())].all fun
+    | .error (.typing m) => m.endsWith "This value remains on the stack."
+    | _ => false
+
+/-- Rejected by the reference ("An expression is expected here. This instruction returns 0
+values."): a default-only `match` whose scrutinee is a `dispatch` leaving no value, as a
+statement with a trailing value and with a diverging default. Upstream types such a
+scrutinee on its own (`match_recover_scrutinee`); here it is checked before the statement
+takes the stack, so the trailing value does not make it acceptable. -/
+def matchScrutineeRejected : List String := [
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    match (dispatch x [ 'a, else 'b ] { 'b: { } 'a: { } }) { _ => { 1; } }\n}\n",
+  "#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    match (dispatch x [ 'a, else 'b ] { 'b: { } 'a: { } }) { _ => { return 1; } }\n}\n"]
+#guard matchScrutineeRejected.all fun src =>
+  [compile {} src.toUTF8 |>.map (fun _ => ()), compileWat {} .wax src.toUTF8 |>.map (fun _ => ()),
+   compileWat {} .plain src.toUTF8 |>.map (fun _ => ())].all fun
+    | .error (.typing _) => true
+    | _ => false
+
+/-! ### Call operands typed first, emitted last (`type_trailing_operand`)
+
+A `call_ref` callee is typed before the arguments, for its function type, but emitted after
+them. So a callee may read a local an argument initializes (`k((k := g))`), and the
+callee's own writes are not visible to the arguments. Compared with `wax` v0.3.0: the full
+binary (`name` section included) and `-f wat --unfold` (both WAT modes here). -/
+
+/-- Accepted:
+* a callee reading the local its argument initializes;
+* the nested call `k(g)(k := g)`;
+* a callee that calls a function on it, emitted once;
+* the initialization in the second argument;
+* a struct-field callee. -/
+def trailingAccepted : List (String × String × String) := [
+  ("type FT = fn(&FT);\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    k((k := g));\n}\n",
+   "0061736d01000000010601600164000003020100070501016600000a0f010d0101640020002201200114000b001d046e616d65010401000166020901000200016701016b04050100024654",
+   "(type $FT (func (param (ref $FT))))\n(func $f (export \"f\") (param $g (ref $FT))\n  (local $k (ref $FT))\n  local.get $g\n  local.tee $k\n  local.get $k\n  call_ref $FT\n)\n"),
+  ("type FT = fn(&FT) -> &FT;\n#[export = \"f\"]\nfn f(g: &FT) -> &FT {\n    let k: &FT;\n    return k(g)(k := g);\n}\n",
+   "0061736d010000000108016001640001640003020100070501016600000a140112010164002000220120002001140014000f0b001d046e616d65010401000166020901000200016701016b04050100024654",
+   "(type $FT (func (param (ref $FT)) (result (ref $FT))))\n(func $f (export \"f\") (param $g (ref $FT)) (result (ref $FT))\n  (local $k (ref $FT))\n  local.get $g\n  local.tee $k\n  local.get $g\n  local.get $k\n  call_ref $FT\n  call_ref $FT\n  return\n)\n"),
+  ("type FT = fn(&FT) -> &FT;\nfn pick(x: &FT) -> &FT { x }\n#[export = \"f\"]\nfn f(g: &FT) -> &FT {\n    let k: &FT;\n    pick(k)((k := g));\n}\n",
+   "0061736d01000000010801600164000164000303020000070501016600010a1602040020000b0f01016400200022012001100014000b0028046e616d65010a0200047069636b010166020e020001000178010200016701016b04050100024654",
+   "(type $FT (func (param (ref $FT)) (result (ref $FT))))\n(func $pick (param $x (ref $FT)) (result (ref $FT))\n  local.get $x\n)\n(func $f (export \"f\") (param $g (ref $FT)) (result (ref $FT))\n  (local $k (ref $FT))\n  local.get $g\n  local.tee $k\n  local.get $k\n  call $pick\n  call_ref $FT\n)\n"),
+  ("type FT = fn(&FT, &FT);\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    k(g, (k := g));\n}\n",
+   "0061736d01000000010d0260026400640000600164000003020101070501016600000a11010f01016400200020002201200114000b001d046e616d65010401000166020901000200016701016b04050100024654",
+   "(type $FT (func (param (ref $FT) (ref $FT))))\n(func $f (export \"f\") (param $g (ref $FT))\n  (local $k (ref $FT))\n  local.get $g\n  local.get $g\n  local.tee $k\n  local.get $k\n  call_ref $FT\n)\n"),
+  ("type FT = fn(&FT);\ntype clo = { func: &FT };\n#[export = \"f\"]\nfn f(g: &FT) {\n    let c: &clo;\n    c.func((c := {clo| func: g}).func);\n}\n",
+   "0061736d01000000010b0260016400005f0164000003020100070501016600000a1a0118010164012000fb00012201fb0201002001fb02010014000b002d046e616d650104010001660209010002000167010163040a02000246540103636c6f0a09010101000466756e63",
+   "(type $FT (func (param (ref $FT))))\n(type $clo (struct (field $func (ref $FT))))\n(func $f (export \"f\") (param $g (ref $FT))\n  (local $c (ref $clo))\n  local.get $g\n  struct.new $clo\n  local.tee $c\n  struct.get $clo $func\n  local.get $c\n  struct.get $clo $func\n  call_ref $FT\n)\n")]
+#guard trailingAccepted.all fun (src, bin, wat) =>
+  (compile {} src.toUTF8).toOption.map hex == some bin &&
+  (compileWat {} .wax src.toUTF8).toOption == some wat &&
+  (compileWat {} .plain src.toUTF8).toOption == some wat
+
+/-- Rejected by the reference ("The local variable 'k' has not been initialized."):
+* the callee's write seen by an argument (`(k := g)(k)`);
+* the same through a nested call;
+* an argument read before a later argument's write;
+* a read nothing initializes. -/
+def trailingRejected : List String := [
+  "type FT = fn(&FT);\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    (k := g)(k);\n}\n",
+  "type FT = fn(&FT) -> &FT;\nfn pick(x: &FT) -> &FT { x }\n#[export = \"f\"]\nfn f(g: &FT) -> &FT {\n    let k: &FT;\n    pick((k := g))(k);\n}\n",
+  "type FT = fn(&FT, &FT);\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    k(k, (k := g));\n}\n",
+  "type FT = fn(&FT);\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    k(g);\n}\n"]
+#guard trailingRejected.all fun src =>
+  [compile {} src.toUTF8 |>.map (fun _ => ()), compileWat {} .wax src.toUTF8 |>.map (fun _ => ()),
+   compileWat {} .plain src.toUTF8 |>.map (fun _ => ())].all fun
+    | .error (.typing m) => m.endsWith "The local variable 'k' has not been initialized."
+    | _ => false
+
+/-- The `call_indirect` table index is typed first too (for the table access), and emitted
+after the arguments: it may read a local an argument initializes (named and cast form),
+and its own write is not visible to the arguments. -/
+def trailingIndexAccepted : List (String × String × String) := [
+  ("type FT = fn(&FT);\nfn h: FT (x: &FT) {}\ntable t: &?FT [1];\nelem e: &?FT @ t[0] = [h];\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    t[k is &FT]((k := g));\n}\n",
+   "0061736d01000000010601600164000003030200000405016300000107050101660001090c01060041000b630001d2000b0a160202000b1101016400200022012001fb14001100000b0031046e616d65010702000168010166020e020001000178010200016701016b04050100024654050401000174080401000165",
+   "(type $FT (func (param (ref $FT))))\n(func $h (type $FT) (param $x (ref $FT)))\n(table $t 1 (ref null $FT))\n(elem $e (table $t) (i32.const 0) (ref null $FT) (item ref.func $h))\n(func $f (export \"f\") (param $g (ref $FT))\n  (local $k (ref $FT))\n  local.get $g\n  local.tee $k\n  local.get $k\n  ref.test (ref $FT)\n  call_indirect $t (type $FT)\n)\n"),
+  ("type FT = fn(&FT);\nfn h: FT (x: &FT) {}\ntable t: &?FT [1];\nelem e: &?FT @ t[0] = [h];\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    (t[k is &FT] as &FT)((k := g));\n}\n",
+   "0061736d01000000010601600164000003030200000405016300000107050101660001090c01060041000b630001d2000b0a160202000b1101016400200022012001fb14001100000b0031046e616d65010702000168010166020e020001000178010200016701016b04050100024654050401000174080401000165",
+   "(type $FT (func (param (ref $FT))))\n(func $h (type $FT) (param $x (ref $FT)))\n(table $t 1 (ref null $FT))\n(elem $e (table $t) (i32.const 0) (ref null $FT) (item ref.func $h))\n(func $f (export \"f\") (param $g (ref $FT))\n  (local $k (ref $FT))\n  local.get $g\n  local.tee $k\n  local.get $k\n  ref.test (ref $FT)\n  call_indirect $t (type $FT)\n)\n")]
+#guard trailingIndexAccepted.all fun (src, bin, wat) =>
+  (compile {} src.toUTF8).toOption.map hex == some bin &&
+  (compileWat {} .wax src.toUTF8).toOption == some wat &&
+  (compileWat {} .plain src.toUTF8).toOption == some wat
+#guard [compile {} "type FT = fn(&FT);\nfn h: FT (x: &FT) {}\ntable t: &?FT [1];\nelem e: &?FT @ t[0] = [h];\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    t[(k := g) is &FT](k);\n}\n".toUTF8 |>.map (fun _ => ()),
+    compileWat {} .wax "type FT = fn(&FT);\nfn h: FT (x: &FT) {}\ntable t: &?FT [1];\nelem e: &?FT @ t[0] = [h];\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    t[(k := g) is &FT](k);\n}\n".toUTF8 |>.map (fun _ => ()),
+    compileWat {} .plain "type FT = fn(&FT);\nfn h: FT (x: &FT) {}\ntable t: &?FT [1];\nelem e: &?FT @ t[0] = [h];\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    t[(k := g) is &FT](k);\n}\n".toUTF8 |>.map (fun _ => ())].all fun
+  | .error (.typing m) => m.endsWith "The local variable 'k' has not been initialized."
+  | _ => false
+
 end Silmaril.Wasm.Wax.Full.Pipeline.Tests

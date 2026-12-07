@@ -34,9 +34,9 @@ private def assign (binding : Binding) (value : Lowering.Expr) : Body := .assign
 
 private def program : Program := #[
   ⟨{ positional := [⟨marker, none⟩, ⟨result, none⟩] }, [], [⟨events, events⟩],
-    .seq (append events (read marker)) (.returnExpr (.atom (read result)))⟩,
+    .seq (append events (read marker)) (.returnExpr (.atom (read result))), none⟩,
   ⟨{}, [], [⟨events, events⟩, ⟨target, target⟩],
-    .seq (append events (int 3)) (.seq (append target (int 77)) (.returnExpr (integer (-1))))⟩]
+    .seq (append events (int 3)) (.seq (append target (int 77)) (.returnExpr (integer (-1)))), none⟩]
 
 private def note (n : Int) (value : Lowering.Expr) : Lowering.Expr :=
   .callPos (.atom (read (global "note"))) [integer n, value]

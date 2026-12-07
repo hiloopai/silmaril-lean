@@ -17,6 +17,10 @@ public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.FixedKeywo
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Generator.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LocalModules.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ModuleClass.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.MethodFreevars.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.FunctionAttributeStore.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.InlineFunctionActual.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LiteralDoc.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NormalTry.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NumericArgument.Defs
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.PreparedClass.Defs
@@ -1022,12 +1026,13 @@ structure ModuleReceivers where
   mappingTuples : List Name := []
   keywordOnlyCollectors : List Name := []
   assertionCollectors : List Name := []
+  functionAttributes : List Name := []
 
 def ModuleReceivers.keep (receivers : ModuleReceivers) (test : Name → Bool) : ModuleReceivers :=
   ⟨receivers.instances.filter test, receivers.dictionaries.filter test, receivers.localModules.filter test,
     receivers.classes.filter test, receivers.indexedLists.filter test, receivers.mappingCollectors.filter test,
     receivers.mappingTuples.filter test, receivers.keywordOnlyCollectors.filter test,
-    receivers.assertionCollectors.filter test⟩
+    receivers.assertionCollectors.filter test, receivers.functionAttributes⟩
 
 def ModuleReceivers.afterLoop {scope : Scope} (receivers : ModuleReceivers) (code : TupleFor.Code scope) : ModuleReceivers :=
   receivers.keep fun name => !TupleFor.mayWrite name code
@@ -2336,8 +2341,16 @@ inductive Action (scope : Scope) where
   | ownMembership (test : ProxyMembership.OwnTest scope)
   | constructMembership (test : ProxyMembership.OwnTest scope)
   | linkedOrder (plan : LinkedOrder.Plan scope)
+  | linkedIndex (plan : LinkedIndex.Plan scope)
   | callClassCell (site : ClassCell.Site scope)
+  | methodFreevars (test : MethodFreevars.Test scope)
+  | functionAttributeStore (plan : FunctionAttributeStore.Plan scope)
   | functionModule (plan : FunctionModule.Plan scope)
+  | moduleDoc (value : Core.Text)
+  | checkDoc (plan : LiteralDoc.Plan)
+  | defineDoc (name : Name) (child : ScopeTree)
+      (parameters : Core.Closure.Parameters (frameLayout child.scope))
+      (body : Compile.Closure.Body.Code (frameLayout child.scope)) (doc : Option Core.Text)
   | deleteGlobal (name : Name) (reference : GlobalReference scope name)
   | tryCalls (plan : ExceptionalTry.Plan (ExceptionalTry.ProtectedStep scope))
   | assertCall (plan : CallAssertion.Plan (CallArgument scope) (CallValue scope))
@@ -2350,6 +2363,7 @@ inductive Action (scope : Scope) where
   | callIdentityList (plan : Core.Closure.Executor.IdentityList.EqualityCall)
   | callKeywordCollector (plan : KeywordCollector.Plan)
   | assertImmediateLambda (plan : ImmediateLambdaPlan scope)
+  | readInlineFunctionActual (plan : InlineFunctionActual.Plan)
   | defineFixedKeywordCollector (plan : FixedKeywordCollector.Definition)
   | callFixedKeywordCollector (site : FixedKeywordCollector.CallSite)
   | checkMappingTupleIndex (site : FixedKeywordCollector.Indexed)
@@ -2516,6 +2530,20 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
   | deleteGlobal {index name rest tail} (reference : GlobalReference tree.scope name)
       (next : Translation tree index rest tail) :
       Translation tree index (.deleteTargets [.name name] :: rest) (.deleteGlobal name reference :: tail)
+  | moduleDoc {points value rest tail}
+      (literal : Core.Text.ofPoints? points = some value) (remaining : Translation tree 0 rest tail) :
+      Translation tree 0 (.expression (.text points) :: rest) (.moduleDoc value :: tail)
+  | checkDoc {index statement rest plan tail}
+      (checked : LiteralDoc.check? tree.scope statement = some plan)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.checkDoc plan :: tail)
+  | defineDoc {index name declaration first body rest child parameters code doc tail}
+      (checked : LiteralDoc.prefix? first = some doc)
+      (definition : DefinitionTranslation tree index declaration body child parameters code)
+      (_reference : GlobalReference tree.scope name)
+      (remaining : Translation tree (index + 1) rest tail) :
+      Translation tree index (.functionDef name declaration (first :: body) [] none :: rest)
+        (.defineDoc name child parameters code doc :: tail)
   | functionModule {index statement rest plan tail}
       (checked : FunctionModule.Translation tree.scope statement plan)
       (next : Translation tree index rest tail) :
@@ -2536,10 +2564,22 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       (checked : LinkedOrder.Translation tree.scope statement plan)
       (next : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (.linkedOrder plan :: tail)
+  | linkedIndex {index statement rest plan tail}
+      (checked : LinkedIndex.Translation tree.scope statement plan)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.linkedIndex plan :: tail)
   | callClassCell {index statement rest site tail}
       (checked : ClassCell.Translation tree.scope statement site)
       (next : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (.callClassCell site :: tail)
+  | methodFreevars {index statement rest test tail}
+      (checked : MethodFreevars.Translation tree.scope statement test)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.methodFreevars test :: tail)
+  | functionAttributeStore {index statement rest plan tail}
+      (checked : FunctionAttributeStore.Translation tree.scope statement plan)
+      (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.functionAttributeStore plan :: tail)
   | tryCalls {index statement rest plan tail}
       (checked : ExceptionalTry.CallTranslation tree.scope statement plan)
       (remaining : Translation tree index rest tail) :
@@ -2564,6 +2604,10 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       (checked : immediateLambda? tree index statement = some plan)
       (remaining : Translation tree (index + 1) rest tail) :
       Translation tree index (statement :: rest) (.assertImmediateLambda plan :: tail)
+  | readInlineFunctionActual {index statement rest plan tail}
+      (checked : InlineFunctionActual.check? tree index statement = some plan)
+      (remaining : Translation tree (index + 1) rest tail) :
+      Translation tree index (statement :: rest) (.readInlineFunctionActual plan :: tail)
   | defineFixedKeywordCollector {index name declaration body rest child plan tail}
       (located : tree.children[index]? = some child)
       (checked : FixedKeywordCollector.definition? child name declaration body = some plan)
@@ -2969,6 +3013,17 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
           keywordOnlyCollectors := receivers.keywordOnlyCollectors.filter (· != name),
           mappingTuples := receivers.mappingTuples.filter (· != name),
           assertionCollectors := receivers.assertionCollectors.filter (· != name) }
+        match split : body with
+        | first :: suite =>
+          if doc : (LiteralDoc.prefix? first).isSome then
+            let parameters ← (Compile.Closure.Body.checkParameters child.scope declaration).mapError .functionBody
+            let code ← (Compile.Closure.Body.lowerBodyWith child true 0 suite).mapError .functionBody
+            let definition : DefinitionTranslation tree index declaration suite child parameters.val code.val :=
+              ⟨located, scopeMatches.1, scopeMatches.2, parameters.property.1, parameters.property.2, code.property⟩
+            let tail ← lowerPlan tree (index + 1) rest receivers
+            return ⟨.defineDoc name child parameters.val code.val ((LiteralDoc.prefix? first).get doc) :: tail.val,
+              split.symm ▸ .defineDoc (Option.some_get doc).symm definition reference tail.property⟩
+        | [] => pure ()
         if h : (Generator.check child.scope name declaration body).isSome then
           let code := (Generator.check child.scope name declaration body).get h
           have checked : Generator.check child.scope name declaration body = some code :=
@@ -3081,6 +3136,15 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
     let tail ← lowerPlan tree index rest (receivers.keep (· != name))
     return ⟨.deleteGlobal name reference :: tail.val, .deleteGlobal reference tail.property⟩
   | statement :: rest => do
+    if checked : (LiteralDoc.check? tree.scope statement).isSome then
+      let plan := (LiteralDoc.check? tree.scope statement).get checked
+      let tail ← lowerPlan tree index rest receivers
+      return ⟨.checkDoc plan :: tail.val, .checkDoc (Option.some_get checked).symm tail.property⟩
+    if checked : (InlineFunctionActual.check? tree index statement).isSome then
+      let plan := (InlineFunctionActual.check? tree index statement).get checked
+      let tail ← lowerPlan tree (index + 1) rest receivers
+      return ⟨.readInlineFunctionActual plan :: tail.val,
+        .readInlineFunctionActual (Option.some_get checked).symm tail.property⟩
     let collectorCall := FixedKeywordCollector.call? tree.scope receivers.mappingCollectors
       receivers.keywordOnlyCollectors receivers.assertionCollectors statement
     if checked : collectorCall.isSome then
@@ -3339,6 +3403,9 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
         | _ => receivers
       let tail ← lowerPlan tree index rest after
       return ⟨.itemMutation operation.val :: tail.val, .itemMutation operation.property tail.property⟩
+    else if let some checked := FunctionAttributeStore.check? tree.scope receivers.functionAttributes statement then
+      let tail ← lowerPlan tree index rest receivers
+      return ⟨.functionAttributeStore checked.val :: tail.val, .functionAttributeStore checked.property tail.property⟩
     else if let some ⟨(target, name, arguments), site⟩ := callSite? statement then
       -- Checked class probes consume the prepared tuple leaves at the
       -- assertion site. The ordinary flat call cannot represent that tuple.
@@ -3453,6 +3520,12 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
       if let some checked := LinkedOrder.check? tree.scope statement then
         let tail ← lowerPlan tree index rest receivers
         return ⟨.linkedOrder checked.val :: tail.val, .linkedOrder checked.property tail.property⟩
+      if let some checked := LinkedIndex.check? tree.scope statement then
+        let tail ← lowerPlan tree index rest receivers
+        return ⟨.linkedIndex checked.val :: tail.val, .linkedIndex checked.property tail.property⟩
+      if let some checked := MethodFreevars.check? tree.scope statement then
+        let tail ← lowerPlan tree index rest receivers
+        return ⟨.methodFreevars checked.val :: tail.val, .methodFreevars checked.property tail.property⟩
       let some checked := TruthRaise.check? tree.scope statement | throw (.scalar error)
       let tail ← lowerPlan tree index rest receivers
       return ⟨.truthRaise checked.val :: tail.val, .truthRaise checked.property tail.property⟩
@@ -3467,7 +3540,8 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
             mappingCollectors := receivers.mappingCollectors
             mappingTuples := receivers.mappingTuples
             keywordOnlyCollectors := receivers.keywordOnlyCollectors
-            assertionCollectors := receivers.assertionCollectors }
+            assertionCollectors := receivers.assertionCollectors
+            functionAttributes := receivers.functionAttributes }
         | _ => receivers
       let tail ← lowerPlan tree index rest reached
       return ⟨first.val.map .scalar ++ tail.val, .scalar first.property tail.property⟩
@@ -3479,12 +3553,22 @@ structure Checked (source : Source.Module) where
   actions : List (Action tree.scope)
   lowered : Translation tree 0 source.body actions
 
+def lowerModulePlan (tree : ScopeTree) (receivers : ModuleReceivers) : (body : List Source.Stmt) →
+    Except Error {actions // Translation tree 0 body actions}
+  | .expression (.text points) :: rest => do
+    match literal : Core.Text.ofPoints? points with
+    | none => lowerPlan tree 0 (.expression (.text points) :: rest) receivers
+    | some value =>
+      let tail ← lowerPlan tree 0 rest receivers
+      return ⟨.moduleDoc value :: tail.val, .moduleDoc literal tail.property⟩
+  | body => lowerPlan tree 0 body receivers
+
 def check (source : Source.Module) : Except Error (Checked source) :=
   match analyzed : Source.analyze source with
   | .error diagnostic => .error (.scope diagnostic)
   | .ok tree =>
     if kind : tree.scope.context.kind = .module_ then
-      (lowerPlan tree 0 source.body).map fun lower =>
+      (lowerModulePlan tree { functionAttributes := FunctionAttributeStore.candidates source.body } source.body).map fun lower =>
         ⟨tree, analyzed, kind, lower.val, lower.property⟩
     else .error .moduleScope
 

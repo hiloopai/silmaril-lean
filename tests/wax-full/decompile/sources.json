@@ -160,6 +160,27 @@
   "names": "ok",
   "roundtrip": "bytes"
  },
+ "control/dispatch_stack_entry.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/dispatch_trailing_init.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/dispatch_trailing_value.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
  "control/if_forms.wax": {
   "custom": "ok",
   "faithful": "bytes",
@@ -168,6 +189,13 @@
   "roundtrip": "bytes"
  },
  "control/loops.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/match_trailing_value.wax": {
   "custom": "ok",
   "faithful": "bytes",
   "fixpoint": "ok",
@@ -196,6 +224,20 @@
   "roundtrip": "bytes"
  },
  "control/while_loops.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/while_step_residual.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/while_step_scope.wax": {
   "custom": "ok",
   "faithful": "bytes",
   "fixpoint": "ok",
@@ -805,6 +847,20 @@
   "roundtrip": "bytes"
  },
  "locals-globals/assign_tee.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/call_callee_after_args.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/call_indirect_index_after_args.wax": {
   "custom": "ok",
   "faithful": "bytes",
   "fixpoint": "ok",

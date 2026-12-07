@@ -161,6 +161,6 @@ private def fails (mode : Mode) (expected : Lists.Error) (allocated : List Int) 
   | _, _ => false
 
 #guard fails .bodyError .indexTarget [31, 17, 61, 44] 1 2
-#guard fails .bindingError (.multipleArgumentValues "extra") [31, 17, 61, 62] 0 1
+#guard fails .bindingError (.namedDuplicateArgument "worker" "extra") [31, 17, 61, 62] 0 1
 
 end Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Published

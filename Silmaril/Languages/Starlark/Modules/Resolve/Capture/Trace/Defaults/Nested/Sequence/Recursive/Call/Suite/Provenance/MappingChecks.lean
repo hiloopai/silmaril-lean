@@ -245,8 +245,8 @@ private def fails (mode : Mode) (expected : Lists.Error) (lists : List Int)
       (final.slots (globalSlot "factory")).isNone && final.iterators == [123]
   | _, _ => false
 
-#guard fails .duplicate (.multipleArgumentValues "key") [31, 17, 61, 64] [[.string "key", .string "later"]]
-#guard fails .duplicateExtra (.multipleArgumentValues "beta") [31, 17, 61, 64] [[.string "beta", .string "later"]]
+#guard fails .duplicate (.namedDuplicateArgument "child" "key") [31, 17, 61, 64] [[.string "key", .string "later"]]
+#guard fails .duplicateExtra (.namedDuplicateArgument "child" "beta") [31, 17, 61, 64] [[.string "beta", .string "later"]]
 #guard fails .nonString (.keywordMustBeString (.scalar (.int 3))) [31, 17, 61, 63, 64]
   [[.string "key", .scalar (.int 3), .string "later"]]
 #guard fails .earlier (.indexRange 1 1) [31, 17, 0] []

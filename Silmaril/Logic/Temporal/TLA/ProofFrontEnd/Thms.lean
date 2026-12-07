@@ -19,7 +19,12 @@ changes which terms are compared. A `WITNESS` certificate combines certificates
 for the domain formula and the instance with the checked `instantiatesAt` rule.
 A `SUFFICES ASSUME NEW x \in S PROVE P` certificate combines a certificate of
 the goal from `\A x \in S : P` with one of the instance of `P` at a rigid
-constant that `freshIn` shows the context does not mention. A `TAKE x \in S`
+constant that `freshIn` shows the context does not mention. An unnamed
+`SUFFICES ASSUME NEW x₁ \in S₁, …, NEW xₖ \in Sₖ PROVE P` nests that certificate, one per `NEW`
+in source order, on the assertion `\A x₁ \in S₁ : … \A xₖ \in Sₖ : P`. An unnamed
+`SUFFICES ASSUME NEW x \in S, H₁, …, Hₖ PROVE F` builds that certificate on the assertion
+`\A x \in S : H₁ => (… => (Hₖ => F))`, with one `HAVE` certificate per `Hᵢ` whose implicit proof
+is the assumption itself. A `TAKE x \in S`
 step on the goal `\A y \in S : P` builds the same certificate, with the goal
 as the assertion. A `PICK x \in S : P` certificate eliminates a certified
 `\E x \in S : P`: the rest of the block proves the goal with `c \in S` and the

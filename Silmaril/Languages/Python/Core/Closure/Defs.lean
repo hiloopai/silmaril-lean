@@ -67,6 +67,8 @@ structure Function where
   closureTuple : Option CellId := none
   /-- Private identity of the saved module attribute in the checked metadata profile. -/
   moduleSlot : Option CellId := none
+  /-- Owned user attributes, separate from code, closure cells and metadata. -/
+  attributeSlot : Option CellId := none
   deriving DecidableEq
 
 private structure FunctionShape where
@@ -77,9 +79,12 @@ private structure FunctionShape where
 
 -- Keep the established observations of functions outside the metadata profile.
 @[no_expose] instance : Repr Function where
-  reprPrec fn prec := match fn.moduleSlot with
-    | none => reprPrec (⟨fn.code, fn.captures, fn.closureTuple⟩ : FunctionShape) prec
-    | some slot => reprPrec ((⟨fn.code, fn.captures, fn.closureTuple⟩ : FunctionShape), slot) prec
+  reprPrec fn prec :=
+    let shape : FunctionShape := ⟨fn.code, fn.captures, fn.closureTuple⟩
+    match fn.attributeSlot, fn.moduleSlot with
+    | none, none => reprPrec shape prec
+    | none, some slot => reprPrec (shape, slot) prec
+    | some slot, moduleSlot => reprPrec (shape, moduleSlot, slot) prec
 
 /-- A freshly allocated descriptor retaining the already constructed
 linked function, including its cells and definition-time code reference. -/
@@ -107,7 +112,7 @@ inductive ClassMethodAccess where
 /-- Import a compiler-produced capture list in its existing order. -/
 def Function.ofCaptureList (code : CodeRef) (captures : List CellId)
     (size : captures.length = code.layout.captures) : Function :=
-  ⟨code, ⟨captures.toArray, by simpa using size⟩, none, none⟩
+  ⟨code, ⟨captures.toArray, by simpa using size⟩, none, none, none⟩
 
 inductive HookKind where
   | prepare | allocate | initialize
@@ -1617,7 +1622,7 @@ def Frame.captureCell (frame : Frame layout) : CaptureSlot layout → CellId
 /-- Use the child's index order and retain each selected parent identity. -/
 def Frame.closure (frame : Frame layout) (code : CodeRef)
     (select : Fin code.layout.captures → CaptureSlot layout) : Function :=
-  ⟨code, Vector.ofFn (frame.captureCell ∘ select), none, none⟩
+  ⟨code, Vector.ofFn (frame.captureCell ∘ select), none, none, none⟩
 
 def Heap.read (heap : Heap) (identity : CellId) (unbound : RuntimeError) : Except Failure Value :=
   match heap.lookup identity with

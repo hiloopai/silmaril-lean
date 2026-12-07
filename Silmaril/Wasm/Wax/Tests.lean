@@ -212,6 +212,29 @@ diagnostic. -/
 -- Functions and globals are another namespace.
 #guard compiles "type t = fn();\nfn t() {}"
 
+/-! ### Calls through references (`call_ref`) are outside the fragment
+
+A local (here a parameter) of function-reference type used as a callee is reported as
+unsupported, in statement position and as a `let` initializer, instead of exhausting the
+fuel ("too deeply nested"). The reference compiler accepts these (`call_ref`); the fragment's
+subset does not include them. -/
+
+def callRefMsg : String :=
+  "unsupported: calls through references (call_ref) are outside the fragment"
+
+#guard errorOf (compileString
+    "type ft = fn(i32) -> i32;\nfn run(g: &ft, a: i32) -> i32 { g(a) }") == callRefMsg
+#guard errorOf (compileString "type ft = fn() -> i32;\nfn run(g: &ft) -> i32 { g() }") ==
+  callRefMsg
+#guard errorOf (compileString
+    "type ft = fn(i32) -> i32;\nfn run(g: &ft, a: i32) -> i32 { let y = g(a); y + 1 }") ==
+  callRefMsg
+-- An unbound callee is unknown, not "too deeply nested".
+#guard errorOf (compileString "fn run() -> i32 { nosuch(1) }") == "unknown function 'nosuch'"
+-- Controls: direct calls of defined functions, in statement and `let` position.
+#guard compiles "fn inc(x: i32) -> i32 { x + 1 }\nfn run(a: i32) -> i32 { let y = inc(a); inc(y) }"
+#guard compiles "fn inc(x: i32) -> i32 { x + 1 }\nfn run(a: i32) -> i32 { inc(inc(a)) }"
+
 end
 
 end Silmaril.Wasm.Wax.Tests

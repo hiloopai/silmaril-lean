@@ -59,6 +59,13 @@ inductive Rule where
   | coClockSign (a b : Nat)
   | coClockZeroTriangle (a : Nat)
   | coClockGtNotLe (a : Nat)
+  | pnviDifferenceOrder (x y pivot : Nat)
+  | pnviIndexTriangleLE (x y : Nat)
+  | pnviIndexTriangleGE (x y : Nat)
+  | pnviOffsetOrder (x pivot top : Nat)
+  | pnviOffsetTriangleGE (top pivot : Nat)
+  | pnviAddressEta (a : Nat)
+  | pnviAddressIndexCtor (i : Nat)
   | getIntCongr (premise : Nat)
   | specifiedConflict (hypothesis equality : Nat)
   | dischargeOne (premise : Nat)
@@ -99,6 +106,14 @@ def rule : SE → Option Rule
   | .list [.atom "co-clock-sign", a, b] => return .coClockSign (← TypedOr.nat a) (← TypedOr.nat b)
   | .list [.atom "co-clock-zero-triangle", a] => return .coClockZeroTriangle (← TypedOr.nat a)
   | .list [.atom "co-clock-gt-not-le", a] => return .coClockGtNotLe (← TypedOr.nat a)
+  | .list [.atom "pnvi-difference-order", x, y, p] =>
+      return .pnviDifferenceOrder (← TypedOr.nat x) (← TypedOr.nat y) (← TypedOr.nat p)
+  | .list [.atom "pnvi-index-triangle-le", x, y] => return .pnviIndexTriangleLE (← TypedOr.nat x) (← TypedOr.nat y)
+  | .list [.atom "pnvi-index-triangle-ge", x, y] => return .pnviIndexTriangleGE (← TypedOr.nat x) (← TypedOr.nat y)
+  | .list [.atom "pnvi-offset-order", x, p, t] => return .pnviOffsetOrder (← TypedOr.nat x) (← TypedOr.nat p) (← TypedOr.nat t)
+  | .list [.atom "pnvi-offset-triangle-ge", t, p] => return .pnviOffsetTriangleGE (← TypedOr.nat t) (← TypedOr.nat p)
+  | .list [.atom "pnvi-address-eta", a] => return .pnviAddressEta (← TypedOr.nat a)
+  | .list [.atom "pnvi-address-index-ctor", i] => return .pnviAddressIndexCtor (← TypedOr.nat i)
   | .list [.atom "get-int-congr", p] => .getIntCongr <$> TypedOr.nat p
   | .list [.atom "recognizer-congr", p] => .recognizerCongr <$> TypedOr.nat p
   | .list [.atom "specified-conflict", h, e] => return .specifiedConflict (← TypedOr.nat h) (← TypedOr.nat e)
@@ -164,6 +179,51 @@ def extendCoClock (base ns : Array Node) (mode : String) (k a b : SE) : Option (
   let (ty,key) := result
   return ns.push ⟨ty,key,[x,y],l.weight+r.weight+1,.list [ty,key,.list [l.expanded,r.expanded]]⟩
 
+def extendPnviIndex (base ns : Array Node) (mode : String) (k a b : SE) : Option (Array Node) := do
+  guard ((← TypedOr.nat k) == ns.size)
+  let x ← TypedOr.nat a
+  let y ← TypedOr.nat b
+  let l ← ns[x]?
+  let r ← ns[y]?
+  guard (l.ty == intSort && r.ty == intSort && l.weight + r.weight < 65536)
+  let index (n : Node) := (pnviIndexOperand n.expanded).isSome
+  let result ← match mode with
+    | "mul" => do
+      guard (x < base.size && l.expanded == intLitTerm "-1" && index r)
+      pure (intSort, intBinKey mode)
+    | "add" => do
+      guard (index l && (pnviIndexNegOperand r.expanded).isSome)
+      pure (intSort, intBinKey mode)
+    | "le" | "ge" => do
+      guard (y < base.size && r.expanded == intLitTerm "0" && (pnviIndexDiffOperands l.expanded).isSome)
+      pure (boolSort, clockCmpKey mode)
+    | "offset" => do
+      guard (x < base.size && l.expanded == intLitTerm "3" && index r)
+      pure (intSort, intBinKey "add")
+    | "offset-neg" => do
+      guard (x < base.size && l.expanded == intLitTerm "-1" && (pnviOffsetOperand r.expanded).isSome)
+      pure (intSort, intBinKey "mul")
+    | "offset-diff" => do
+      guard (index l && (pnviOffsetNegOperand r.expanded).isSome)
+      pure (intSort, intBinKey "add")
+    | "offset-ge" => do
+      guard (y < base.size && r.expanded == intLitTerm "0" && (pnviOffsetDiffOperands l.expanded).isSome)
+      pure (boolSort, clockCmpKey "ge")
+    | _ => none
+  let (ty,key) := result
+  return ns.push ⟨ty,key,[x,y],l.weight+r.weight+1,.list [ty,key,.list [l.expanded,r.expanded]]⟩
+
+def extendPnviAccess (base ns : Array Node) (result key domain : SE) (k head arg : SE) :
+    Option (Array Node) := do
+  guard ((← TypedOr.nat k) == ns.size)
+  let anchor ← base[← TypedOr.nat head]?
+  let i ← TypedOr.nat arg
+  let n ← ns[i]?
+  let [source] := anchor.kids | none
+  let a ← base[source]?
+  guard (anchor.ty == result && anchor.key == key && a.ty == domain && n.ty == domain && n.weight < 65536)
+  return ns.push ⟨result,key,[i],n.weight+1,.list [result,key,.list [n.expanded]]⟩
+
 /-- Extension operands are earlier typed references, including earlier Boolean
 extensions. The accessor extension borrows a head from an installed
 application; the only constructor extension is the exact nullary PNVI null
@@ -191,6 +251,24 @@ def extend (pnvi : Bool) (base ns : Array Node) : SE → Option (Array Node)
   | .list [.atom "co-clock-add", k, a, b] => extendCoClock base ns "add" k a b
   | .list [.atom "co-clock-le", k, a, b] => extendCoClock base ns "le" k a b
   | .list [.atom "co-clock-le-zero", k, a, b] => extendCoClock base ns "le-zero" k a b
+  | .list [.atom "pnvi-index-mul", k, a, b] => extendPnviIndex base ns "mul" k a b
+  | .list [.atom "pnvi-index-add", k, a, b] => extendPnviIndex base ns "add" k a b
+  | .list [.atom "pnvi-index-le", k, a, b] => extendPnviIndex base ns "le" k a b
+  | .list [.atom "pnvi-index-ge", k, a, b] => extendPnviIndex base ns "ge" k a b
+  | .list [.atom "pnvi-index-offset", k, a, b] => extendPnviIndex base ns "offset" k a b
+  | .list [.atom "pnvi-index-offset-neg", k, a, b] => extendPnviIndex base ns "offset-neg" k a b
+  | .list [.atom "pnvi-index-offset-diff", k, a, b] => extendPnviIndex base ns "offset-diff" k a b
+  | .list [.atom "pnvi-index-offset-ge", k, a, b] => extendPnviIndex base ns "offset-ge" k a b
+  | .list [.atom "pnvi-pointer-address", k, head, arg] => do
+      guard pnvi
+      guard ((← TypedOr.nat arg) < base.size)
+      extendPnviAccess base ns pnviAddrSort pnviGetAddrKey pnviSort k head arg
+  | .list [.atom "pnvi-address-index", k, head, arg] => do
+      guard pnvi
+      extendPnviAccess base ns intSort pnviIndexKey pnviAddrSort k head arg
+  | .list [.atom "pnvi-address-ctor", k, head, arg] => do
+      guard pnvi
+      extendPnviAccess base ns pnviAddrSort pnviAddrCtor intSort k head arg
   | .list [.atom "event-test", k, i, r] => do
       guard ((← TypedOr.nat k) == ns.size)
       let ordinal ← TypedOr.nat i
@@ -312,6 +390,24 @@ def coClockZeroTriangleClause (a : SE) : SE := boolConnective "or"
 def coClockGtNotLeTerm (a : SE) : SE := eqTerm boolSort
   (clockCmp "gt" (coClockTerm a) (intLitTerm "0")) (notTerm (coClockLEZero a))
 
+def pnviDifferenceOrderClause (x y pivot : SE) : SE := boolConnective "or"
+  [notTerm (pnviIndexBound "ge" x pivot), notTerm (pnviIndexBound "le" y pivot), pnviIndexBound "ge" x y]
+
+def pnviIndexTriangleClause (x y : SE) : SE := boolConnective "or"
+  [notTerm (eqTerm intSort (pnviIndexTerm x) (pnviIndexTerm y)), pnviIndexBound "le" x y]
+
+def pnviIndexTriangleGEClause (x y : SE) : SE := boolConnective "or"
+  [notTerm (eqTerm intSort (pnviIndexTerm x) (pnviIndexTerm y)), pnviIndexBound "ge" x y]
+
+def pnviOffsetOrderClause (x pivot top : SE) : SE := boolConnective "or"
+  [notTerm (pnviIndexBound "le" x pivot), notTerm (pnviIndexOffsetGE top pivot), pnviIndexBound "le" x top]
+
+def pnviOffsetTriangleGEClause (top pivot : SE) : SE := boolConnective "or"
+  [notTerm (eqTerm intSort (pnviIndexTerm top) (pnviIndexOffset pivot)), pnviIndexOffsetGE top pivot]
+
+def pnviAddressEtaTerm (a : SE) : SE := eqTerm pnviAddrSort a (pnviAddrTerm (pnviIndexTerm a))
+def pnviAddressIndexCtorTerm (i : SE) : SE := eqTerm intSort i (pnviIndexTerm (pnviAddrTerm i))
+
 inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat) : Context → Type where
   | core {ctx} (edge : Replay.Checked p ns (available ctx prev) out) : Checked p ns prev out ctx
   | hyp (n : Nat) : Checked p ns prev out [(n,out)]
@@ -328,6 +424,18 @@ inductive Checked (p : LinkedPacket) (ns : Array Node) (prev : Table) (out : Nat
       Checked p ns prev out []
   | coClockGtNotLe (a : SE) (result : meaning ns out = some (coClockGtNotLeTerm a)) :
       Checked p ns prev out []
+  | pnviDifferenceOrder (x y pivot : SE) (result : meaning ns out = some (pnviDifferenceOrderClause x y pivot)) :
+      Checked p ns prev out []
+  | pnviIndexTriangleLE (x y : SE) (result : meaning ns out = some (pnviIndexTriangleClause x y)) :
+      Checked p ns prev out []
+  | pnviIndexTriangleGE (x y : SE) (result : meaning ns out = some (pnviIndexTriangleGEClause x y)) :
+      Checked p ns prev out []
+  | pnviOffsetOrder (x pivot top : SE) (result : meaning ns out = some (pnviOffsetOrderClause x pivot top)) :
+      Checked p ns prev out []
+  | pnviOffsetTriangleGE (top pivot : SE)
+      (result : meaning ns out = some (pnviOffsetTriangleGEClause top pivot)) : Checked p ns prev out []
+  | pnviAddressEta (a : SE) (result : meaning ns out = some (pnviAddressEtaTerm a)) : Checked p ns prev out []
+  | pnviAddressIndexCtor (i : SE) (result : meaning ns out = some (pnviAddressIndexCtorTerm i)) : Checked p ns prev out []
   | clockLeRefl (a : SE)
       (result : meaning ns out = some (eqTerm boolSort (clockCmp "le" (clockTerm a) (clockTerm a)) trueTerm)) :
       Checked p ns prev out []
@@ -401,7 +509,9 @@ def Checked.parents {p ns prev out ctx} : Checked p ns prev out ctx → List Nat
   | .core e => e.parents
   | .hyp .. | .rewriteTrue .. | .getIntReduce .. | .eventTesterReflect ..
   | .clockLtNotLe .. | .clockLeRefl .. | .coClockSign ..
-  | .coClockZeroTriangle .. | .coClockGtNotLe .. => []
+  | .coClockZeroTriangle .. | .coClockGtNotLe .. | .pnviDifferenceOrder ..
+  | .pnviIndexTriangleLE .. | .pnviIndexTriangleGE .. | .pnviOffsetOrder ..
+  | .pnviOffsetTriangleGE .. | .pnviAddressEta .. | .pnviAddressIndexCtor .. => []
   | .getIntCongr e .. | .congr e .. | .discharge e .. | .iffTrue e ..
   | .pnviDisjoint e .. | .dischargeNot e .. | .dischargeNegated e .. | .dischargeTwo e .. => [e.ordinal]
   | .pnviTransThree a b c .. => [a.ordinal,b.ordinal,c.ordinal]
@@ -561,6 +671,50 @@ def certify (p : LinkedPacket) (a : Asserted.Projection) (ns : Array Node) (prev
       let a ← coClockOperand l.expanded
       if h : meaning ns r.conclusion = some (coClockGtNotLeTerm a) then
         return ⟨[], .coClockGtNotLe a h⟩
+      else none
+  | .pnviDifferenceOrder i j k => do
+      let x ← pnviIndexOperand (← ns[i]?).expanded
+      let y ← pnviIndexOperand (← ns[j]?).expanded
+      let pivot ← pnviIndexOperand (← ns[k]?).expanded
+      if h : meaning ns r.conclusion = some (pnviDifferenceOrderClause x y pivot) then
+        return ⟨[], .pnviDifferenceOrder x y pivot h⟩
+      else none
+  | .pnviIndexTriangleLE i j => do
+      let x ← pnviIndexOperand (← ns[i]?).expanded
+      let y ← pnviIndexOperand (← ns[j]?).expanded
+      if h : meaning ns r.conclusion = some (pnviIndexTriangleClause x y) then
+        return ⟨[], .pnviIndexTriangleLE x y h⟩
+      else none
+  | .pnviIndexTriangleGE i j => do
+      let x ← pnviIndexOperand (← ns[i]?).expanded
+      let y ← pnviIndexOperand (← ns[j]?).expanded
+      if h : meaning ns r.conclusion = some (pnviIndexTriangleGEClause x y) then
+        return ⟨[], .pnviIndexTriangleGE x y h⟩
+      else none
+  | .pnviOffsetOrder i j k => do
+      let x ← pnviIndexOperand (← ns[i]?).expanded
+      let pivot ← pnviIndexOperand (← ns[j]?).expanded
+      let top ← pnviIndexOperand (← ns[k]?).expanded
+      if h : meaning ns r.conclusion = some (pnviOffsetOrderClause x pivot top) then
+        return ⟨[], .pnviOffsetOrder x pivot top h⟩
+      else none
+  | .pnviOffsetTriangleGE i j => do
+      let top ← pnviIndexOperand (← ns[i]?).expanded
+      let pivot ← pnviIndexOperand (← ns[j]?).expanded
+      if h : meaning ns r.conclusion = some (pnviOffsetTriangleGEClause top pivot) then
+        return ⟨[], .pnviOffsetTriangleGE top pivot h⟩
+      else none
+  | .pnviAddressEta i => do
+      let n ← ns[i]?
+      guard (n.ty == pnviAddrSort && p.packet.datatypes.contains pnviAddrSchema)
+      if h : meaning ns r.conclusion = some (pnviAddressEtaTerm n.expanded) then
+        return ⟨[], .pnviAddressEta n.expanded h⟩
+      else none
+  | .pnviAddressIndexCtor i => do
+      let n ← ns[i]?
+      guard (n.ty == intSort && p.packet.datatypes.contains pnviAddrSchema)
+      if h : meaning ns r.conclusion = some (pnviAddressIndexCtorTerm n.expanded) then
+        return ⟨[], .pnviAddressIndexCtor n.expanded h⟩
       else none
   | .clockLeRefl => do
       let eqn ← ns[out]?

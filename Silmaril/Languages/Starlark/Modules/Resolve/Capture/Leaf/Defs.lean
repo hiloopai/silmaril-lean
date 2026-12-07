@@ -162,7 +162,7 @@ inductive Step (resolved : ResolvedModule) (globals : List String) :
       resolved.program[id]? = some frame.declaration →
       Entry.Binds frame.parameters values binding →
       (match binding with
-       | .error error => out = .error error state
+       | .error error => out = .error (frame.declaration.bindingError error) state
        | .ok assigned => BodyRuns resolved.program state frame captures assigned out) →
       Step resolved globals index state (.assign destination (.call (.scalar (.read name)) positional [] none none))
         (assignResult destination out)

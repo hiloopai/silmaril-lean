@@ -192,7 +192,7 @@ private def fails (mode : Mode) (expected : Lists.Error) (lists : List Int) (car
 #guard fails .invalid .invalidStar [41, 17, 31] false
 #guard fails .namedError (.indexRange 1 1) [41, 17, 0] false
 #guard fails .elementError (.indexRange 1 1) [41, 17, 31, 53, 0] false
-#guard fails .conflict (.multipleArgumentValues "first") [41, 17, 31] true
+#guard fails .conflict (.namedDuplicateArgument "child" "first") [41, 17, 31] true
 
 -- Both display forms feed an ordinary parameter and omit or replace a saved value.
 #guard

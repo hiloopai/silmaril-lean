@@ -584,7 +584,23 @@ These are the known real gaps, not expected failures counted as passes:
 4. **WAT readable only as the reference's is.** In 7 cases the candidate prints WAT that
    `wasm-tools` cannot parse, exactly as the reference does. This is parity with the
    reference, not with the WAT specification.
-5. **Not a proof.** The relation between the pipeline and upstream is tested, not proved.
+5. **Statement-level `dispatch` and `match`: open follow-ups.** A statement-level `dispatch`
+   or `match` runs on the enclosing stack (`Elab.Control.inlineBody`), and locals its
+   trailing arm initializes stay initialized. These differences from `wax` v0.3.0 remain,
+   each its own slice:
+   - **Trailing-arm `let` scope:** upstream keeps a `let` of the trailing arm in scope after
+     the statement. Here the elaborator does not (`seqWith` restores the scope), while the
+     lowering does. So such a name is "unbound" after the statement. When it shadows an outer
+     local of another type, `-f wasm` refuses the module (invalid output) and both WAT modes
+     print invalid text. Same on `main`.
+   - **Trailing operands outside calls:** `Calls.trailingOperand` makes a `call_ref` callee
+     and a `call_indirect` index read locals as upstream's `type_trailing_operand` does: after
+     the arguments, without leaking their own writes back to them. A `resume` receiver
+     (handlers lane) and a `StructDesc` descriptor (gc lane) are typed first by upstream in
+     the same way, and are not covered here.
+   - **`match` with a `null` arm before a cast arm:** the `br_on_cast` source type is written
+     `(ref any)` where upstream writes `anyref`. Same on `main` (GC lane).
+6. **Not a proof.** The relation between the pipeline and upstream is tested, not proved.
    Its stages carry their own theorems: emission checks (`Emit`), the resolver's
    type-use lemmas, and the decoder and validator theorems of T5.
 

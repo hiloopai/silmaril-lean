@@ -317,6 +317,96 @@ also **authored** and not Quint output. It appends
 (`PassReference.Quint.lowerSpecApplyCertified`). `swap_changes_safety` shows
 that swapping the actuals of both branches changes which behavior is safe.
 
+A safety specification whose `Init` and `Next` are themselves direct calls,
+`Start(0, 0) /\ [][Step(0, 1)]_<<x, y>>`, is covered by the **authored
+standalone fixture** [CallSpec.tla](../../tests/semantics/tla-quint/CallSpec.tla),
+which is not Quint output and leaves every pinned export unchanged, and by
+[CallSpec.lean](../../tests/semantics/tla-quint/CallSpec.lean)
+(`PassReference.Quint.lowerSpecCallCertified`, the
+[call-operand certificate](tla-pass-reference.md#calls-as-the-specifications-operands)).
+`actuals_change_safety` shows that the actuals change which behaviors are safe.
+
+A single definition that adds `WF`/`SF` clauses to such call operands,
+`fair == Start(0, 0) /\ [][Step(0, 1)]_<<x, y>> /\ WF_<<x, y>>(Step(0, 1))`, infix or
+bulleted, is covered by the **authored standalone fixture**
+[CallSpecFair.tla](../../tests/semantics/tla-quint/CallSpecFair.tla), which is not Quint
+output, and by [CallSpecFair.lean](../../tests/semantics/tla-quint/CallSpecFair.lean)
+(`PassReference.Quint.lowerSpecCallFair{,Bullets}Certified`, the
+[call-operand fairness certificate](tla-pass-reference.md#one-specification-with-call-operands-and-fairness)).
+`safety_not_fair` shows a behavior that satisfies the safety part and not the
+fairness clause.
+
+## A genuine export with parameterized actions and fairness
+
+The call-operand fixtures above are authored. [CallFair.qnt](../../tests/semantics/tla-quint/CallFair.qnt)
+checks the same certificate on **genuine exporter output**:
+[CallFair.tla](../../tests/semantics/tla-quint/CallFair.tla) is the pinned
+pipeline's byte-for-byte export, reproduced and compared by the
+[tool check](../../tests/semantics/tla-quint/README.md#provenance-and-opt-in-checks),
+with hashes in its own `CallFair.sha256`. No existing fixture or `SHA256SUMS`
+changes.
+
+| Quint source | Exported TLA+ |
+| --- | --- |
+| `def start(a: int, b: int): bool = x == a and y == b` | `start(a_17, b_17) == x = a_17 /\ y = b_17` |
+| `action move(u: int, v: int): bool = all { x == u, x' = v, y' = y }` | `move(u_34, v_34) == x = u_34 /\ x' := v_34 /\ y' := y` |
+| `temporal fair = start(0, 0) and always(move(0, 1).orKeep((x, y))) and weakFair(move(0, 1), (x, y))` | `(start(0, 0) /\ []([move(0, 1)]_(<<x, y>>))) /\ WF_(<<x, y>>)(move(0, 1))` |
+
+`strong` is the same with `strongFair` and `SF_`. Compared with the authored
+`CallSpecFair` layout, the export adds grouping parentheses, writes the box
+as `[]([A]_(e))` and the fairness subscript as `WF_(e)`, and renames the
+parameters. The parser drops grouping parentheses, so a compiled `#guard`
+shows that the bytes parse to exactly the admitted infix tree
+`Init /\ [][Next]_sub /\ F`. The unchanged
+`PassReference.Quint.lowerSpecCallFairCertified` certifies both definitions;
+no adaptation is needed.
+
+[CallFair.lean](../../tests/semantics/tla-quint/CallFair.lean) proves:
+
+- `source_trees`, `fair_certified`, `strong_certified` and `fair_parts`: the
+  quoted inputs are the parsed trees, and the kernel decides the certificate
+  checks and re-reads the call operands, clause kinds and subscripts.
+- `fair_formula` and `strong_formula`, through the general theorem.
+- `fair_map_iff` and `strong_map_iff`: with distinct numerals, the certified
+  formula holds on the encoding of a behavior `τ` over `Nat × Nat` exactly when
+  `τ` satisfies `Start(0, 0) /\ [][Move(0, 1)]_id /\ WF_id(Move(0, 1))`
+  (resp. `SF_id`). Here `Start a b` and `Move u v` are the typed Lean
+  predicates of the Quint definitions. The kernel `ENABLED` ranges over all
+  valuations; the proof shows that it agrees with the typed `ENABLED`.
+- `stuck_safe_not_fair`: staying at `(0, 0)` satisfies the safety part and
+  violates `fair` and `strong`. Taking the step once satisfies both. TLC finds
+  the same stuttering counterexample for `INIT q_init NEXT q_step` against
+  `fair`, and checks that `fair` and `strong` entail each other. The proofs
+  do not use TLC.
+- Kernel controls reject swapped fairness actuals, a call retargeted to
+  `start`, the wrong clause kind and a reversed subscript. Compiled controls
+  on edited copies of the bytes, which are not exporter output, reject an
+  inline fairness action and right nesting.
+
+**Native import.** The native importer (`Import.importTemporal`) reads this
+export. The native elaborator admits same-module, nonrecursive first-order
+definitions and elaborates each exact-arity call with constant or state-level
+actuals; see [first-order definitions](tla-elaborator.md#first-order-definitions).
+A compiled `#guard` imports `fair`, `strong`, `q_init` and `q_step` from the
+bytes, and another shows that the parser reads the whole module as the trees
+`exportTrees`. On those trees the kernel reduces the native elaborator:
+
+- `native_shapes`: `fair` and `strong` are `start(0, 0)`, `[][move(0, 1)]_<<x, y>>`
+  and one `WF` (resp. `SF`) clause, where `start(0, 0)` means `x = 0 /\ y = 0`
+  and both occurrences of `move(0, 1)` mean `x = 0 /\ x' = 1 /\ y' = y`.
+- `native_fair_map_iff` and `native_strong_map_iff`: on a typed behavior read
+  as integer valuations, the native formula holds exactly when the typed
+  reference holds. Native `ENABLED` ranges over every integer valuation.
+- `native_fair_iff_certified` and `native_strong_iff_certified`: with distinct
+  numerals, the native formula on that reading and the certified formula on
+  the encoding hold for exactly the same typed behaviors.
+
+**Limits.** The reference uses natural-number states and one fixed pair of
+actuals per clause. The native correspondence covers behaviors whose states
+are images of `Nat × Nat`. The parser, resolver, compiled lowering and
+exporter are validated on this output only. The result does not cover `Init` written as a
+Quint action, set-valued subscripts or other exporter shapes.
+
 ## SQLite per-file rollback commit
 
 [SqliteFileCommit.qnt](../../tests/semantics/tla-quint/SqliteFileCommit.qnt)

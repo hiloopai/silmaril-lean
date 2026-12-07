@@ -85,7 +85,7 @@ theorem step_sound {commands : List Command} {linked : Program} {resolved : Reso
       result out site callee arguments evaluated binding stored found bound invoked =>
     cases result with
     | error error =>
-      change out = .error error state at invoked
+      change out = .error (frame.declaration.bindingError error) state at invoked
       subst out
       have ran := RootCall.checked_invocation_expr checked callee arguments binding stored found evaluated bound
         (.error error state) (by intro assigned impossible; cases impossible)

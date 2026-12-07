@@ -29,7 +29,7 @@ private def retained (state : State) (reports : Array (Array UInt8)) : Bool :=
 -- The frozen bit wins while the iterator is still active, and unwind
 -- preserves the duplicate outer guards and the reached report.
 #guard match run "victim = [4]\ndef f():\n  for x in victim:\n    error(x)\n    _freeze(victim)\n    victim.append(x)\nf()\n" with
-  | .ok (.error (.runtime (.frozen address)) state) => retained state #[seed, #[52]] &&
+  | .ok (.error (.runtime (.frozenListAppend address)) state) => retained state #[seed, #[52]] &&
       (state.heap[address]?.map fun c => (c.contents, c.frozen)) == some (.list [.scalar (.int 4)], true)
   | _ => false
 
@@ -54,7 +54,7 @@ private def consumer (body : String) : Loader.ConfiguredEntry :=
 
 #guard match Loader.prepareConfigured file #[producer, consumer "x = []\nout = seal(x)\nx.append(1)\n"] with
   | .ok graph => match graph.load 1 { runtime := caller } with
-    | .error (.initialization 1 (.runtime (.frozen _))) session => retained session.runtime #[seed]
+    | .error (.initialization 1 (.runtime (.frozenListAppend _))) session => retained session.runtime #[seed]
     | _ => false
   | _ => false
 

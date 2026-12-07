@@ -105,7 +105,12 @@ env:
     scripts/check-python-class-own-membership.py
     scripts/check-python-initialized-instance-membership.py
     scripts/check-python-linked-ordering.py
+    scripts/check-python-linked-index.py
     scripts/check-python-lexical-class-cell.py
+    scripts/check-python-class-method-freevars.py
+    scripts/check-python-function-attributes.py
+    scripts/check-python-inline-function-actual.py
+    scripts/check-python-literal-docstrings.py
     scripts/check-python-returned-receiver-store.py
     scripts/check-python-function-module.py
     scripts/check-python-delete-module-name.py
@@ -363,14 +368,14 @@ jobs:
           GIT_CONFIG_KEY_0: diff.renames
           GIT_CONFIG_VALUE_0: "false"
         run: |
-          # The full suite runs its check groups four at a time, which splits check-runtime-core
-          # (Makefile CHECK_GROUPS); scoped runs keep two.
-          check_jobs=2
-          if [[ '${{ steps.targets.outputs.full-suite }}' == 'true' ]]; then
-            check_jobs=4
-          fi
+          # Every run on prove, full or scoped, runs its check groups four at a time. Four slots
+          # split check-runtime-core and run check-source beside the groups (Makefile
+          # CHECK_GROUPS); the groups run the same recipe commands and check-prebuild builds the
+          # same targets at two and four slots. With two, a scoped TLA+ run spent 66 s in
+          # check-source and then 149 s in its six TLA+ source checks, one after the other, while
+          # the second slot idled (PR CI 47782110102).
           "$RUNNER_TEMP/prove/bin/python" scripts/ci-targets.py \
-            --prove-check-jobs "$check_jobs" "$CHECK_TARGETS"
+            --prove-check-jobs 4 "$CHECK_TARGETS"
       - name: Retain native check results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

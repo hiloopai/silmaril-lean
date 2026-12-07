@@ -2971,6 +2971,18 @@ or receipt on operand or binding failure. Mixed classes, subtype priority,
 `NotImplemented`, arbitrary method results, and assertion messages are
 outside this profile.
 
+For checked integer list and tuple displays `assert display[C()] == n`,
+construction of the display precedes the live constructor lookup. The
+runner retains that sequence and invokes the own `__index__` method of the
+actual default-constructed instance via the ordinary linked binder. Only
+successful return reaches index normalization, bounds and equality. A
+returning method's writes survive a subsequent index or assertion fault.
+An absent slot on an otherwise supported stock class raises `TypeError`
+without entering a method. Bounds use signed 64-bit `Py_ssize_t` as on the
+pinned CPython host. Inherited or nonordinary slots, custom construction,
+`bool` returns (deprecated in CPython), arbitrary displays, and assertion
+messages are outside this profile.
+
 A separate module class profile links one undecorated ordinary method
 with one fixed receiver formal and a single explicit `__class__` capture
 whose origin is the immediately enclosing class. The checked class suite
@@ -2985,8 +2997,56 @@ the lexical or actual type. Rebinding or deleting the module name does
 not change the capture. A checked nullary constructor-and-method expression uses the
 actual allocated instance, normal attribute binding, and the real linked
 binder; a failed lookup does not enter a method frame. This path does not
-admit implicit `super()`, nonlocal cell writes, custom layout, subclasses,
-or new metadata observations.
+admit implicit `super()`, nonlocal cell writes, custom layout, or subclasses.
+
+A separate assertion checks literal text membership (or non-membership)
+against `C.member.__code__.co_freevars`. It reads the live module binding
+and the own attribute of a checked stock class. An ordinary method read
+on the class returns the unbound function without constructing an instance
+or entering the function. The existing code resolver reads the tuple from
+that function's checked definition, not from an earlier invocation, the
+class namespace, or the contents of any captured cell. The directly linked
+method block checks its analyzed path and layout and publishes the ordered
+lexical freevar names: empty for a noncapturing method, or `('__class__',)`
+for the single checked class capture. A missing root or member, or a
+represented scalar member with no `__code__`, stops before metadata.
+Inherited receiver lookup, arbitrary descriptors, code-object escape and
+metadata mutation are outside the profile.
+
+A checked module can write integer-valued user attributes on plain published
+functions and their aliases. These functions get an owned empty heap slot
+at publication, separate from code, captures, and definition-time metadata.
+Re-evaluating creation at the same code key does not share storage. Reads
+and writes follow the live object; the integer RHS is evaluated before the
+store receiver. The reached ordinary function read reports a missing user
+attribute without looking in globals for that attribute. A checked nullary
+function returning a live named object's user attribute can supply the first
+actual of the existing equality helper under captured builtins: resolve the
+helper first, enter and return from the function, and only then invoke the
+saved helper. General descriptors, reserved attributes, and non-integer
+writes are outside this module profile.
+
+A checked equality-helper actual may also read a plain attribute from the
+return of a named linked call with a single inline nullary, capture-free
+lambda. The runner saves the live outer callee, then reads the inner callee,
+then creates the fresh function and its owned attribute slot. The binder
+passes that object, not its code key; the caller reads from the real return
+in the reached heap, which need not be the argument. Preparing a lambda is
+not invocation. Linked entry, return, and receipt still require the call to
+reach those stages. Arbitrary lambda signatures, capture transport, and
+arbitrary nested argument expressions are outside this profile.
+
+The first literal text in a module binds `__doc__` before the remaining
+statements. Plain fixed-parameter function definitions retain a leading
+literal text in the function's own attribute storage at publication, not
+in the linked code or on first read. A leading bytes literal or an addition
+of two exact text literals is inert in this bounded function profile and
+is not a docstring. A direct stock class with no explicit bases or keywords
+puts its leading literal text in the actual class namespace during its suite.
+Checked text equality and `is None` read the live module binding, reached
+function, or own stock class namespace, with no invocation or metadata
+inheritance. Mutable `__doc__`, arbitrary later expression statements,
+and decorated/derived documented classes are outside this addition.
 
 The seeded runner can publish a live instance returned by a checked
 straight-line factory. The factory must be a recorded publication with

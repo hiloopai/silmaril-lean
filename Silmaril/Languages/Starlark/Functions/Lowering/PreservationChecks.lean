@@ -191,7 +191,7 @@ private def functionInput : State :=
   (marked input [] [closureCell]).write functionName (.function 1)
 
 private def program : Program :=
-  #[⟨{ positional := [⟨⟨.local, "x"⟩, none⟩] }, [], [], .total (.ret (.scalar .none))⟩]
+  #[⟨{ positional := [⟨⟨.local, "x"⟩, none⟩] }, [], [], .total (.ret (.scalar .none)), some "original"⟩]
 
 private def duplicateMapping : Lists.Expr :=
   .dict (.entry .noEntries (.string "x") (mark 2))
@@ -205,7 +205,7 @@ private def duplicateFinal : State :=
 
 -- Binding rejects the duplicate only after both effects and the dict allocation.
 private theorem duplicateName_runs :
-    Evaluates program [0] functionInput duplicateName (.error (.multipleArgumentValues "x") duplicateFinal) := by
+    Evaluates program [0] functionInput duplicateName (.error (.namedDuplicateArgument "original" "x") duplicateFinal) := by
   have readFunction :
       Lists.Eval functionInput (.read (.bound functionName)) (.ok (.function 1) functionInput) :=
     .read (s := functionInput) (ref := .bound functionName)
@@ -222,18 +222,53 @@ private theorem duplicateName_runs :
       (keys := [("x", .scalar .none)]) (values := []) rfl .empty) (.reject rfl)
 
 example :
-    denoteExpr program [0] duplicateName functionInput = .error (.multipleArgumentValues "x") duplicateFinal :=
+    denoteExpr program [0] duplicateName functionInput = .error (.namedDuplicateArgument "original" "x") duplicateFinal :=
   denoteExpr_eq_of_evaluates duplicateName_runs
 
 example : ∃ final,
     denoteBody program [0] (lower duplicateName destination).code functionInput =
-      .error (.multipleArgumentValues "x") final ∧
+      .error (.namedDuplicateArgument "original" "x") final ∧
     final.heap = duplicateFinal.heap ∧ final.bindingValue events = .ok (.list 0) ∧
     final.bindingValue destination = .ok (.scalar (.int 7)) := by
   obtain ⟨final, ran, related⟩ := lower_preserves duplicateName_runs (by intro _; rfl)
     destination (global_visible "out")
   exact ⟨final, ran, related.heap.symm, StateMatch.bindingValue_eq related (global_visible "events"),
     StateMatch.bindingValue_eq related (global_visible "out")⟩
+
+private def missingProgram : Program :=
+  #[⟨{ positional := [⟨⟨.local, "z"⟩, none⟩], keywordOnly := [⟨⟨.local, "m"⟩, none⟩],
+       kwargs := some ⟨.local, "extra"⟩ }, [], [], .total (.ret (.scalar .none)), some "original"⟩]
+
+-- Distinct surplus keys reach binding, but missing required parameters
+-- prevent packing their dictionary and entering the body.
+private def missingCall : Expr :=
+  .call (.atom (.read (.bound functionName))) [] [("extraKey", .atom (mark 1))]
+    none (some (.atom duplicateMapping))
+
+private theorem missingCall_runs :
+    Evaluates missingProgram [0] functionInput missingCall
+      (.error (.namedMissingArguments "original" ["z", "m"]) duplicateFinal) := by
+  have readFunction :
+      Lists.Eval functionInput (.read (.bound functionName)) (.ok (.function 1) functionInput) :=
+    .read (s := functionInput) (ref := .bound functionName)
+  have first := mark_eval functionInput 1 rfl
+  have second := mark_eval (marked functionInput [1] [closureCell]) 2 rfl
+  have mapping : Lists.Eval (marked functionInput [1] [closureCell]) duplicateMapping
+      (.ok (.dict 2) duplicateFinal) := .dict (.entry .noEntries .string second)
+  refine .call (t := duplicateFinal) (values := [.function 1, .scalar .none, .dict 2]) ?_ ?_
+  · exact .cons (.atom (.bound (global_visible "f")) readFunction)
+      (.cons (.atom (mark_safe 1) first)
+        (.cons (.atom (.dict (.entry .noEntries (.string _) (mark_safe 2))) mapping) .empty))
+  · exact .expanded (.success (next := duplicateFinal) (final := duplicateFinal)
+      (keys := [("x", .scalar .none)]) (values := []) rfl .empty) (.reject rfl)
+
+example : ∃ final,
+    denoteBody missingProgram [0] (lower missingCall destination).code functionInput =
+      .error (.namedMissingArguments "original" ["z", "m"]) final ∧
+    StateMatch 0 duplicateFinal final ∧ final.bindingValue destination = .ok (.scalar (.int 7)) := by
+  obtain ⟨final, ran, related⟩ := lower_preserves missingCall_runs (by intro _; rfl)
+    destination (global_visible "out")
+  exact ⟨final, ran, related, StateMatch.bindingValue_eq related (global_visible "out")⟩
 
 private def spanName : Binding := ⟨.global, "span"⟩
 private def span : Lists.RangeValue := ⟨9, 8, -1, by decide⟩

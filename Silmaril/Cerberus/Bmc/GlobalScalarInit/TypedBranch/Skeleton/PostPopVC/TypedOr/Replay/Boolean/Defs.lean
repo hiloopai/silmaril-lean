@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.TypedOr.Replay.Defs
 import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.CoClock
+import Silmaril.Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.PnviIndex
 
 /-! # Bounded Boolean reification of shared typed terms -/
 
@@ -144,6 +145,25 @@ private def coStrict (a b : SE) : Quote (clockCmp "lt" (coClockTerm a) (coClockT
   ⟨q.form, fun m => by
     rw [Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.CoClock.strict_iff m a b]
     exact q.sound m⟩
+private def normIndexLE (a b : SE) : Quote (pnviIndexBound "le" a b) :=
+  let q := atom (pnviIndexLE a b)
+  ⟨q.form, fun m => (q.sound m).trans
+    (Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.PnviIndex.normLE m a b).symm⟩
+
+private def normIndexGE (a b : SE) : Quote (pnviIndexBound "ge" a b) :=
+  let q := atom (pnviIndexLE b a)
+  ⟨q.form, fun m => (q.sound m).trans
+    (Proofs.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.PostPopVC.PnviIndex.normGE m a b).symm⟩
+
+/-- Only the exact normalized PNVI difference profiles quote as direct
+index comparisons. The `ge` case reverses the ordered operands. -/
+private def quoteIndex (t : SE) : Option (Quote t) := do
+  let .list [_,_,.list [x,_]] := t | none
+  let (a,b) ← pnviIndexDiffOperands x
+  if h : t = pnviIndexBound "le" a b then return h.symm ▸ normIndexLE a b
+  else if h : t = pnviIndexBound "ge" a b then return h.symm ▸ normIndexGE a b
+  else none
+
 private def eq {x y} (a : Quote x) (b : Quote y) : Quote (eqTerm boolSort x y) := ⟨.iff a.form b.form, fun m => by
   change (a.form.eval (bits m) == b.form.eval (bits m)) = true ↔
     (if boolSort = boolSort then Replay.eval m x ↔ Replay.eval m y else _)
@@ -197,7 +217,7 @@ def quote : (fuel : Nat) → (t : SE) → Quote t
           .list [.list [.atom "dt",.atom "x4576656e74"]], .atom "int"], .list [a]],
         .list [.atom "int", .list [.atom "uf", .atom "x636f5f636c6b21313533",
           .list [.list [.atom "dt",.atom "x4576656e74"]], .atom "int"], .list [b]]]] => coStrict a b
-  | _+1, t => atom t
+  | _+1, t => (quoteIndex t).getD (atom t)
 termination_by f _ => (f, 0)
 
 def quoteList (f : Nat) : (xs : List SE) → QuoteList xs

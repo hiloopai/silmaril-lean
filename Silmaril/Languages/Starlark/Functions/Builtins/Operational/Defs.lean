@@ -592,6 +592,6 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
   | setRemove {address : Address} {key : Lists.Value} {out : Outcome Lists.Value} :
       GoSet.Removes state address key out → Invokes state (.setRemove address) ⟨[key], []⟩ out
   | listAppend {address : Address} {value : Lists.Value} {out : Outcome Lists.Value} :
-      Appends state address value out → Invokes state (.listAppend address) ⟨[value], []⟩ out
+      Appends state address value out → Invokes state (.listAppend address) ⟨[value], []⟩ (appendMethodResult out)
 
 end Silmaril.Languages.Starlark.Functions.Builtins

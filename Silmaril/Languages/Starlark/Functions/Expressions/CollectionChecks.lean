@@ -23,7 +23,7 @@ private def string (value : String) : Expr := .atom (.string value)
 private def program : Program := #[
   ⟨{ positional := [⟨marker, none⟩, ⟨argument, none⟩] }, [], [⟨events, events⟩],
     .seq (.total (.atomic (.eval (.append (read events) (read marker)))))
-      (.returnExpr (.atom (read argument)))⟩]
+      (.returnExpr (.atom (read argument))), none⟩]
 
 private def note (n : Int) (value : Expr) : Expr :=
   .callPos (.atom (read noteName)) [integer n, value]

@@ -345,6 +345,19 @@ theorem appendAction (address : Address) (value : Value) :
   · intro _
     exact actionPure _
 
+theorem appendMethodAction (address : Address) (value : Value) :
+    FrameAction (appendMethodAt address value) := by
+  obtain ⟨frame, scope⟩ := appendAction address value
+  constructor
+  · intro s bindings
+    unfold appendMethodAt
+    rw [frame s bindings]
+    cases appendAt address value s <;> rfl
+  · intro s
+    unfold appendMethodAt
+    have kept := scope s
+    cases h : appendAt address value s <;> simpa [h, appendMethodResult, Iteration.finishState] using kept
+
 theorem atomScope {α : Type} {code : Code α} (safe : AtomSafe code) :
     KeepsScope (denote code) := by
   induction safe with

@@ -344,11 +344,14 @@ def blockParams : InstrDesc Loc → Nat
   | _ => 0
 
 /-- The values a statement takes off a stack of `height` values: a block's parameters,
-or, for a statement-level `#[if]`, the whole stack. The `#[if]` is transparent to the
-stack: its branches run on what the statements before it left (upstream inlines the
-chosen branch). -/
+or, for a statement-level `#[if]`, `dispatch` or `match`, the whole stack. These are
+transparent to the stack: a `#[if]`'s branches run on what the statements before it left
+(upstream inlines the chosen branch), and a statement-level `dispatch` or `match` is typed
+as its lowering in the current stack (`toplevel_instruction`), so its trailing arm's
+holes can take those values and the values it leaves follow them. -/
 def statementArgs (height : Nat) (d : InstrDesc Loc) : Nat :=
-  if d matches .ifAnnotation .. then height else blockParams d
+  if d matches .ifAnnotation .. || d matches .dispatch .. || d matches .match_ .. then height
+  else blockParams d
 
 /-- `count_holes`. -/
 def countHoles (i : Instr Loc) : Nat := ((holeEvents i).filter (·.1)).length
@@ -657,6 +660,12 @@ def inlineStatement {ι : Type} : InstrDesc ι → Bool
   | .dispatch .. | .match_ .. | .ifAnnotation .. => true
   | _ => false
 
+/-- The inline statements that continue on the enclosing stack (`State.inlineEntry`): a
+statement-level `dispatch` or `match`. -/
+def inlineEntryOf {ι : Type} : InstrDesc ι → Bool
+  | .dispatch .. | .match_ .. => true
+  | _ => false
+
 /-- One statement's effect on its frame's stack (`seqWith`): after a stack-polymorphic
 instruction the values below are dropped and the base becomes polymorphic; any other
 statement pushes its values. A statement that diverges inside a nested construct (a block,
@@ -762,7 +771,11 @@ def seqWith (recur : Instr Loc → ElabM TypedInstr) (body : List (Instr Loc))
         for _ in [0:p - stack.size] do missing := missing.push (← fresh .unknown)
         args := missing ++ stack
         stack := #[]
-    modify fun s => { s with holes := locs.zip taken.toList, blockArgs := args }
+    -- A statement-level `dispatch` or `match` continues on the stack it took (`inlineBody`);
+    -- the flag is left as it is by any other statement (no inline statement is pending).
+    modify fun s => { s with holes := locs.zip taken.toList, blockArgs := args
+                             inlineEntry := if inlineStatement j.desc then inlineEntryOf j.desc
+                               else s.inlineEntry }
     let j' ← match trailing with
       | some (t, checked) => if checkedHere then checked t j else recur j
       | none => recur j

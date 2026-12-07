@@ -626,6 +626,7 @@ inductive Error where
   | sequenceSizeLimit (size : Nat)
   | appendTarget
   | frozen (address : Address)
+  | frozenListAppend (address : Address)
   | activeIteration (address : Address)
   | notIterable
   | unpackTarget (value : Value)
@@ -658,7 +659,9 @@ inductive Error where
   | keywordMustBeString (key : Value)
   | unexpectedKeyword (name : String)
   | multipleArgumentValues (name : String)
+  | namedDuplicateArgument (functionName parameter : String)
   | missingArguments (names : List String)
+  | namedMissingArguments (functionName : String) (parameters : List String)
   | builtinArity (id : Builtin) (minimum maximum supplied : Nat)
   | builtinKeyword (id : Builtin) (name : String)
   | builtinType (id : Builtin) (value : Value)
@@ -1365,6 +1368,17 @@ def writePlainIndex (receiver index value : Value) : Meaning Unit :=
 def appendAt (address : Address) (value : Value) : Meaning Value := do
   updateCell address fun elements => .ok (elements ++ [value])
   return .scalar .none
+
+/-- Retain the operation name for a reached frozen bound-method append.
+The generic list mutation primitive and every other outcome stay unchanged. -/
+def appendMethodResult : Outcome Value → Outcome Value
+  | .error err state => .error (match err with
+    | .frozen address => .frozenListAppend address
+    | other => other) state
+  | .ok value state => .ok value state
+
+def appendMethodAt (address : Address) (value : Value) : Meaning Value :=
+  fun state => appendMethodResult (appendAt address value state)
 
 inductive ComparisonOp where
   | eq | ne | mem | notMem

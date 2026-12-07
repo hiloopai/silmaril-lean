@@ -81,6 +81,7 @@ private def observe (source : String) : Option Observation :=
     match published.exports.lookup "out" with
     | some (.scalar (.int value)) => some (.exportedInt value)
     | _ => none
+  | .ok (.error (.runtime (.namedMissingArguments _ [name])) _)
   | .ok (.error (.runtime (.missingArguments [name])) _) => some (.missingArgument name)
   | .ok (.error (.runtime .invalidStar) _) => some .invalidStar
   | .ok (.error (.runtime .invalidStarStar) _) => some .invalidStarStar
@@ -88,6 +89,7 @@ private def observe (source : String) : Option Observation :=
   | .ok (.error (.runtime (.unpackArity expected supplied)) _) => some (.unpackArity expected supplied)
   | .ok (.error (.runtime (.unpackTarget (.scalar (.int _)))) _) => some .unpackInteger
   | .ok (.error (.runtime (.builtinType .len (.scalar (.int _)))) _) => some .integerHasNoLength
+  | .ok (.error (.runtime (.namedDuplicateArgument _ name)) _)
   | .ok (.error (.runtime (.multipleArgumentValues name)) _) => some (.multipleValues name)
   | .ok (.error (.runtime (.duplicateKey (.string key))) _) => some (.duplicateKey key)
   | .ok (.error (.runtime (.uninitialized ⟨.global, name⟩)) _) => some (.uninitializedGlobal name)

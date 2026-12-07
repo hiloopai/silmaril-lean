@@ -32,6 +32,9 @@ each `Fᵢ` is a `WF` or `SF` clause of a named action or of a call
   functions); `denoteCall_fairEnabled`.
 * The formula: `certifies_toFormula`, `CertifiedFairApply.toFormula_eq` and
   `sat_iff`, and their bulleted counterparts.
+* The shared walks: `certifiesClause_toFormula` (a checked clause is its
+  reference clause) and `certifiesItems_toFormula` (checked list items are the
+  conjunction of their clauses), for bases other than a named `Safe`.
 * The unary API: `FairApplyInput.ofRegistry_of_unary` (every input the unary
   reader accepts is read here as an agreeing input),
   `FairCallsInput.AgreesApply.certifies` and `.denoteParts` (the unary check
@@ -196,6 +199,31 @@ theorem FairApplyInput.denoteCall_fairEnabled {ops : DataOperations V} {B : Bool
           ∃ t, B.holds (body s t) ∧ subscriptValue observation t ≠ subscriptValue observation s := by
   obtain ⟨functions, hv, hc⟩ := FairApplyInput.denoteCall_state rigid h
   exact ⟨functions, hv, meaning, hc, fun _ _ => Iff.rfl⟩
+
+/-! ## One clause, and the bulleted items
+
+The clause checker and the item walk shared by the infix and bulleted forms,
+exposed for other bases than a named `Safe` (`SpecCallFairInput`). -/
+
+/-- A checked clause is the Core clause of its reference meaning. -/
+theorem FairApplyInput.certifiesClause_toFormula {input : FairApplyInput} {clause : FairApplyClause}
+    {kind : Surface.Fairness} {p : DataElab.Temporal.Predicate signature}
+    {observation : DataElab.Temporal.Observation signature}
+    (certified : input.certifiesClause clause kind p observation = true) :
+    ∃ meaning : FairMeaning V,
+      input.denoteClauses I.data I.booleans rigid [clause] = some [meaning] ∧
+      (DataElab.Temporal.Form.fairness kind p observation).toFormula I rigid = meaning.formula I.booleans :=
+  Proofs.Logic.Temporal.TLA.PassReference.FairApply.certifiesClause_toFormula I rigid certified
+
+/-- Checked items are the right-nested conjunction of their clauses' Core
+formulas, ending in `TRUE`. -/
+theorem FairApplyInput.certifiesItems_toFormula (input : FairApplyInput) (clauses : List FairApplyClause)
+    (items : List (DataElab.Temporal.Form signature)) (certified : input.certifiesItems clauses items = true) :
+    ∃ meanings, input.denoteClauses I.data I.booleans rigid clauses = some meanings ∧
+      DataElab.Temporal.Form.junctionFormulaIn .conjunction items I rigid
+          (fun _ => (Operations.base (fragment := .core) I.data).enum []) id =
+        meanings.foldr (fun clause rest => .conj (clause.formula I.booleans) rest) (.state fun _ => True) :=
+  Proofs.Logic.Temporal.TLA.PassReference.FairApply.certifiesItems_toFormula I rigid input clauses items certified
 
 /-! ## The infix chain -/
 

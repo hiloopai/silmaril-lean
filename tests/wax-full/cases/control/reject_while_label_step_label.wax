@@ -1,0 +1,5 @@
+// A labelled stepped while does not expose its body label to the step.
+fn f(n: i32) -> i32 {
+    'l: while n : (br 'l) { }
+    n;
+}
