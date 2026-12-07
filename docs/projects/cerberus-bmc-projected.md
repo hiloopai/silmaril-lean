@@ -38,6 +38,14 @@ the RF range constraint, and each ordinary source has its checked literal.
 The existing exact-RF tests exercise both cases, including the synthetic
 false branch. The remaining boundary is generation of the linked assertions
 and satisfaction in a shared valuation, not construction of another fixture.
+For the installed six-row reader, `Admission.linkReader` runs the existing
+bounds, location, pointer, write, RF, CAT, return, and projected load checks.
+`ReaderLinks.result` combines those attachments with checked projection and
+admission of the same iteration: in its one valuation the guard load is
+`17`, arm 3 is active and arm 4 is inactive, and both the projected result
+load and original return evaluate to `23`. The captures remain inputs. In
+particular, no theorem yet constructs the installed Common `rval` clause
+and its row-to-root attachment from the emitted guard-load occurrence.
 The target
 bounds, shape matches, and satisfaction of the named assertions remain
 explicit. Neither theorem generates the assertions for arbitrary chains

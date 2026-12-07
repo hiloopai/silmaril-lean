@@ -1,6 +1,6 @@
 module
 
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.ProjectedGuard.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.Reader.Thms
 
 open Silmaril.Cerberus.Bmc.GlobalScalarInit
 open TypedBranch TypedBranch.Skeleton
@@ -92,19 +92,13 @@ private meta def fixture (suffix : String) := IO.FS.readFile
   let some k := Skeleton.check tc ⟨20,21,6,⟨104⟩,4,4,lo,hi,some 17⟩ 22 u em |
     throw (IO.userError "typed certificate")
   let some joint := Dependencies.checkStaticActivity k d guard | throw (IO.userError "static activity")
-  let some target := TargetBounds.link joint m bounds | throw (IO.userError "target bounds")
-  let some same := SameLocation.link target location | throw (IO.userError "same location")
-  let some ptr := PointerSupport.Semantics.attach joint same pointer | throw (IO.userError "pointer attachment")
-  let some w := (WritePayload.link ptr write >>= WritePayload.Semantics.attach) |
-    throw (IO.userError "write attachment")
-  let some l := ExactRf.link joint m rf | throw (IO.userError "RF link")
-  let some r := ExactRf.Semantics.attach l | throw (IO.userError "RF attachment")
+  let some linked := Admission.linkReader (i := inp) joint m | throw (IO.userError "reader links")
   if projection : Projected.check p e cat d u = true then
     have pair : (g,it) ∈ p.executions.zip e.iterations := by
       obtain ⟨gs, hgs⟩ := List.head?_eq_some_iff.mp hg
       obtain ⟨its, hits⟩ := List.head?_eq_some_iff.mp hit
       simp [hgs, hits]
-    have _arms := Admission.projectedArms_of_projection r ptr w target b ok projection pair
+    have _reader := linked.result ok projection pair
   else throw (IO.userError "projection of the admitted iteration")
   unless (ReturnJoin.core ret).isSome &&
     ReturnJoin.eval table.valuation ret ret.original == some (.loadedInt (.specified 23)) do
