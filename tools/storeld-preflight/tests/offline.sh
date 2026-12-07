@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Offline checks of storeld-preflight on the proved Phase 3a fixtures. Needs no network,
-# no upstream loader and no write access to /nix/store.
+# Offline checks of storeld-preflight on the proved Phase 3a fixtures and the Phase 4c
+# admission fixtures. Needs no network, no upstream loader and no write access to /nix/store.
 #
 #   lake build storeld-preflight
 #   tools/storeld-preflight/tests/offline.sh .lake/build/bin/storeld-preflight
@@ -131,6 +131,156 @@ grep_err "refusing symlink"
 expect 126 "directory root" "$bin" --check-only --fs-root "$fx/ok" "$(dirname "$root")"
 grep_err "refusing directory"
 expect 127 "missing root" "$bin" --check-only --fs-root "$fx/ok" /nix/store/absent
+
+# Phase 4c admission: the stores and certs of Admission.ExampleDefs (Cli.Example proves each
+# verdict). Accepted cases dispatch exactly wrapperArgs; refused ones name the plane, exit 126
+# and never start the loader.
+adm=$fx/admission
+[ -f "$adm/manifest" ] || fail "--dump-fixtures wrote no admission fixtures"
+for f in kairos.store kairos.cert kairos-coalesced.store kairos-coalesced.cert kairos-retired.store \
+  chronos.store chronos.cert chronos-revoked.store chronos-pruned.store; do
+  [ -s "$adm/$f" ] || fail "missing admission fixture $f"
+done
+fixture_now=$(awk '$1 == "now" { print $2 }' "$adm/manifest")
+# planes KSTORE KCERT CSTORE CCERT: the admission flags, in $planes.
+planes() { planes=(--kairos-store "$1" --kairos-cert "$2" --chronos-store "$3" --chronos-cert "$4"); }
+live() { planes "$adm/kairos.store" "$adm/kairos.cert" "$adm/chronos.store" "$adm/chronos.cert"; }
+# refused NAME CODE REASON ARGS...: check-only and dispatch both refuse, and the loader never runs.
+refused() {
+  local name=$1 code=$2 reason=$3
+  shift 3
+  expect "$code" "$name, check-only" "$bin" --check-only --loader "$sentinel" --root-sha256 "$pin" \
+    --fs-root "$fx/ok" "$@" -- "$root"
+  grep_err "$reason"
+  expect "$code" "$name, dispatch" "$bin" --root-sha256 "$pin" --fs-root "$fx/ok" \
+    --unsafe-fs-root-dispatch --loader "$sentinel" "$@" -- "$root" a b
+  grep_err "$reason"
+  never_ran "$name"
+}
+cases=0
+while read -r _ name ks kc cs cc now code thm reason; do
+  planes "$adm/$ks" "$adm/$kc" "$adm/$cs" "$adm/$cc"
+  if [ "$code" = 0 ]; then
+    expect 0 "admission $name, check-only ($thm)" "$bin" --check-only --loader "$sentinel" \
+      --root-sha256 "$pin" --fs-root "$fx/ok" "${planes[@]}" --now "$now" -- "$root"
+    grep_out "OK 3 store paths, root sha256:$pin, admitted: kairos epoch 3, chronos [1000, 2000) at $now"
+    never_ran "admission $name, check-only"
+    rm -f "$tmp/argv"
+    expect 0 "admission $name, dispatch" "$bin" --root-sha256 "$pin" --fs-root "$fx/ok" \
+      --unsafe-fs-root-dispatch --loader "$recorder" "${planes[@]}" --now "$now" -- "$root" a1 a2
+    printf '%s\n' --verify -- "$root" a1 a2 | cmp -s - "$tmp/argv" || fail "argv $(cat "$tmp/argv")"
+  else
+    refused "admission $name ($thm)" "$code" "REFUSED ($code): $reason" "${planes[@]}" --now "$now"
+  fi
+  cases=$((cases + 1))
+done < <(grep '^case ' "$adm/manifest")
+[ "$cases" = 9 ] || fail "expected 9 admission cases, ran $cases"
+
+# Admission without a pin, and with a loader status passed through.
+live
+expect 0 "admission, unpinned" "$bin" --check-only --fs-root "$fx/ok" "${planes[@]}" \
+  --now "$fixture_now" "$root"
+expect 7 "admission returns loader status 7" env FAKE_STATUS=7 "$bin" --fs-root "$fx/ok" \
+  --unsafe-fs-root-dispatch --loader "$recorder" "${planes[@]}" --now "$fixture_now" -- "$root"
+printf '%s\n' --verify -- "$root" | cmp -s - "$tmp/argv" || fail "argv $(cat "$tmp/argv")"
+
+# Boundaries of the clock: the landmark's issue time and the last second of its age.
+expect 0 "admission at the landmark's issuedAt" "$bin" --check-only --fs-root "$fx/ok" \
+  "${planes[@]}" --now 1100 "$root"
+expect 0 "admission at issuedAt + maxLandmarkAge" "$bin" --check-only --fs-root "$fx/ok" \
+  "${planes[@]}" --now 1700 "$root"
+# Without --now the wall clock decides; the fixture expired at 2000.
+refused "admission at the wall clock" 126 "REFUSED (126): chronos: expired" "${planes[@]}"
+
+# flip FILE OFFSET: copy FILE to $tmp and flip the low bit of the byte at OFFSET.
+flip() {
+  local out=$tmp/$(basename "$1").flipped byte
+  cp "$1" "$out"
+  byte=$(od -An -tu1 -j "$2" -N1 "$out" | tr -d ' ')
+  printf "\\$(printf %03o $((byte ^ 1)))" | dd of="$out" bs=1 seek="$2" conv=notrunc 2>/dev/null
+  cmp -s "$1" "$out" && fail "flip $1 $2 changed nothing"
+  echo "$out"
+}
+# A Kairos cert's sibling hashes start at 112 + 3 * 8, a Chronos cert's at 88 + 3 * 8.
+planes "$adm/kairos.store" "$(flip "$adm/kairos.cert" 140)" "$adm/chronos.store" "$adm/chronos.cert"
+refused "mutated Kairos sibling hash" 126 \
+  "REFUSED (126): kairos: inclusion proof does not reach the landmark" "${planes[@]}" --now 1500
+planes "$adm/kairos.store" "$adm/kairos.cert" "$adm/chronos.store" "$(flip "$adm/chronos.cert" 120)"
+refused "mutated Chronos sibling hash" 126 \
+  "REFUSED (126): chronos: inclusion proof does not reach the landmark" "${planes[@]}" --now 1500
+# A flipped root digest in the leaf: the entry is no longer in the log under the landmark.
+planes "$adm/kairos.store" "$(flip "$adm/kairos.cert" 8)" "$adm/chronos.store" "$adm/chronos.cert"
+refused "mutated Kairos leaf root" 126 "REFUSED (126): kairos: inclusion proof" "${planes[@]}" --now 1500
+# A flipped landmark root in a trust store.
+planes "$adm/kairos.store" "$adm/kairos.cert" "$(flip "$adm/chronos.store" 64)" "$adm/chronos.cert"
+refused "mutated Chronos landmark root" 126 "REFUSED (126): chronos: inclusion proof" \
+  "${planes[@]}" --now 1500
+
+# Cross-plane and cross-kind swaps fail to decode, before the closure is read.
+planes "$adm/kairos.store" "$adm/chronos.cert" "$adm/chronos.store" "$adm/kairos.cert"
+refused "certs swapped across planes" 126 \
+  "REFUSED (126): kairos: $adm/chronos.cert is not a canonical kairos cert (it is a Chronos cert)" \
+  "${planes[@]}" --now 1500
+planes "$adm/kairos.store" "$adm/kairos.cert" "$adm/chronos.store" "$adm/kairos.cert"
+refused "Kairos cert as the Chronos cert" 126 \
+  "REFUSED (126): chronos: $adm/kairos.cert is not a canonical chronos cert (it is a Kairos cert)" \
+  "${planes[@]}" --now 1500
+planes "$adm/chronos.store" "$adm/kairos.cert" "$adm/kairos.store" "$adm/chronos.cert"
+refused "stores swapped across planes" 126 "(it is a Chronos trust store)" "${planes[@]}" --now 1500
+planes "$adm/kairos.cert" "$adm/kairos.store" "$adm/chronos.store" "$adm/chronos.cert"
+refused "Kairos cert and store swapped" 126 "(it is a Kairos cert)" "${planes[@]}" --now 1500
+
+# Strict decoding: a trailing byte, a truncated file, an empty file.
+cp "$adm/chronos.store" "$tmp/trailing.store" && printf '\0' >>"$tmp/trailing.store"
+planes "$adm/kairos.store" "$adm/kairos.cert" "$tmp/trailing.store" "$adm/chronos.cert"
+refused "trailing byte in a store" 126 "is not a canonical chronos trust store" "${planes[@]}" --now 1500
+head -c 150 "$adm/kairos.cert" >"$tmp/short.cert"
+planes "$adm/kairos.store" "$tmp/short.cert" "$adm/chronos.store" "$adm/chronos.cert"
+refused "truncated cert" 126 "is not a canonical kairos cert" "${planes[@]}" --now 1500
+: >"$tmp/empty.store"
+planes "$tmp/empty.store" "$adm/kairos.cert" "$adm/chronos.store" "$adm/chronos.cert"
+refused "empty store" 126 "is not a canonical kairos trust store" "${planes[@]}" --now 1500
+planes "$adm/kairos.store" "$adm/kairos.cert" "$tmp/absent.store" "$adm/chronos.cert"
+refused "unreadable admission file" 126 "REFUSED (126): chronos: cannot read trust store" \
+  "${planes[@]}" --now 1500
+
+# The preflight still runs first, and its refusals keep their exit codes.
+live
+expect 127 "admission, missing dependency" "$bin" --check-only --fs-root "$fx/missing-dep" \
+  "${planes[@]}" --now 1500 "$root"
+grep_err "REFUSED (127): preflight: missing store path /nix/store/"
+expect 126 "admission, tampered dependency" "$bin" --fs-root "$fx/tampered-byte" \
+  --unsafe-fs-root-dispatch --loader "$sentinel" "${planes[@]}" --now 1500 -- "$root"
+grep_err "REFUSED (126): preflight: SHA-256 mismatch"
+never_ran "admission, tampered dependency"
+expect 126 "admission, wrong root pin" "$bin" --root-sha256 "$other" --fs-root "$fx/ok" \
+  --unsafe-fs-root-dispatch --loader "$sentinel" "${planes[@]}" --now 1500 -- "$root"
+grep_err "REFUSED (126): preflight: SHA-256 mismatch for $root"
+never_ran "admission, wrong root pin"
+
+# Partial admission flags are usage errors, before any file is read.
+k=(--kairos-store "$adm/kairos.store" --kairos-cert "$adm/kairos.cert")
+c=(--chronos-store "$adm/chronos.store" --chronos-cert "$adm/chronos.cert")
+for partial in "k" "c" "now" "k3" "c3"; do
+  case $partial in
+    k) args=("${k[@]}") ;;
+    c) args=("${c[@]}" --now 1500) ;;
+    now) args=(--now 1500) ;;
+    k3) args=("${k[@]}" --chronos-store "$adm/chronos.store") ;;
+    c3) args=(--kairos-cert "$adm/kairos.cert" "${c[@]}") ;;
+  esac
+  expect 2 "partial admission flags ($partial)" "$bin" --fs-root "$fx/ok" --unsafe-fs-root-dispatch \
+    --loader "$sentinel" "${args[@]}" -- "$root"
+  never_ran "partial admission flags ($partial)"
+done
+grep_err "admission needs all of --kairos-store, --kairos-cert, --chronos-store and --chronos-cert"
+expect 2 "--now without admission files" "$bin" --check-only --fs-root "$fx/ok" --now 1500 "$root"
+grep_err "--now needs the admission files"
+live
+expect 2 "--now not a number" "$bin" --check-only --fs-root "$fx/ok" "${planes[@]}" --now 15e2 "$root"
+expect 2 "--now beyond uint64" "$bin" --check-only --fs-root "$fx/ok" "${planes[@]}" \
+  --now 18446744073709551616 "$root"
+expect 2 "--kairos-store without a file" "$bin" --check-only --kairos-store
 
 # Usage errors.
 expect 2 "no ROOT" "$bin" --check-only
