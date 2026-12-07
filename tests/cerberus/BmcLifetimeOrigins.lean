@@ -6,7 +6,7 @@ meta import Silmaril.Cerberus.Codec.WellFormed.Defs
 meta import Silmaril.Cerberus.Core.Run.Thms
 
 /-! Execute the actual lifetime probe's typed-source prefix in Raw, stopping
-at the local Create result before the local Store, Kill, Load or return. -/
+at the reader Load operand environment without executing that Load. -/
 
 namespace CerberusLifetimeOrigins
 
@@ -90,6 +90,44 @@ private meta def decodeCreates (text : String) (global reader localBinder : Sym)
   return (← readRow g global [0] [global] 1 1,
     ← readRow l reader [0,0,0] [reader,localBinder] 107 2)
 
+private meta def ending : Option Outcome → String
+  | some (.unsupported s) => "unsupported: " ++ s
+  | some (.error s) => "error: " ++ s
+  | some (.ub _ _) => "undefined behavior"
+  | some (.defined _) => "returned"
+  | some .aborted => "aborted"
+  | none => "out of fuel"
+
+private meta def atPath : List Nat → EE → Option EE
+  | [], e => some e
+  | 0 :: ps, .mk _ (.sseq _ l _) | 0 :: ps, .mk _ (.wseq _ l _) => atPath ps l
+  | 1 :: ps, .mk _ (.sseq _ _ r) | 1 :: ps, .mk _ (.wseq _ _ r) => atPath ps r
+  | 0 :: ps, .mk _ (.bound b) => atPath ps b
+  | _, _ => none
+
+private meta def pointerOperand (wantKill : Bool) (e : EE) : Option PE := do
+  let .mk _ (.action (.mk .pos (.mk _ _ action))) := e | none
+  match wantKill, action with
+  | true, .kill (.static (.mk _ (.basic (.integer (.signed .int))))) ptr => some ptr
+  | false, .load _ ptr .na => some ptr
+  | _, _ => none
+
+private meta def operand (wantKill : Bool) (s : State) : Option (PE × Sym × Env) := do
+  let .effectExpr e env := s.control | none
+  let p@(.mk _ _ (.sym key)) ← pointerOperand wantKill e | none
+  return (p, key, env)
+
+/-- The source-side paths match the nested Kill and weak-bound Load paths in
+`BmcLifetimeTyped`; pre-SSA and post-SSA binder numbers need not be equal. -/
+private meta def sourceOperands (body : EE) (global localBinder : Sym) : Option Sym := do
+  let k ← atPath [0,0,1,1,0] body
+  let .mk _ _ (.sym localRef) ← pointerOperand true k | none
+  let .mk _ (.wseq (.mk _ (.base (some b, .object .pointer)))
+    (.mk _ (.pure (.mk _ _ (.sym g)))) load) ← atPath [0,1,0,0,0] body | none
+  let .mk _ _ (.sym ref) ← pointerOperand false load | none
+  if localRef.key == localBinder.key && g.key == global.key && b.key == ref.key &&
+      b.key != global.key && b.key != localBinder.key then some b else none
+
 private meta def input := include_str "fixtures/lifetime-load-kill-origin-v1.sexp"
 private meta def creates := include_str "fixtures/lifetime-load-kill-origin-v1.creates"
 
@@ -162,7 +200,43 @@ private meta def creates := include_str "fixtures/lifetime-load-kill-origin-v1.c
         · rw [localOrigin, globalOrigin] at same
           exact (separated (Option.some.inj same.symm)).elim
         · rfl
-      IO.println s!"global ({gid}, {ga}) → {globalAlloc}; local ({lid}, {la}) → {localAlloc}"
+      let some loadBinder := sourceOperands readerBody global localBinder |
+        throw (IO.userError "source operand paths or binders")
+      let kill := run f labels 75 localRun.finalState
+      let some (kp, ks, ke) := operand true kill.finalState |
+        throw (IO.userError s!"Kill operand environment: {ending kill.ending}")
+      let .ok (.object (.pointer (.allocated ki ka))) := evalUpdate ∅ 2 f kp ke |
+        throw (IO.userError "Kill operand evaluation")
+      unless ks.key == localBinder.key && ka == la &&
+          Initializer.memoryEvents kill.actions == ["Store"] do
+        throw (IO.userError "Kill operand is not the local Create result")
+      let pre := run f labels 3 kill.finalState
+      unless Initializer.memoryEvents pre.actions == [] do throw (IO.userError "pre-Kill trace")
+      let .step killed := step f labels pre.finalState | throw (IO.userError "Kill step")
+      let .memory "Kill" := killed.action | throw (IO.userError "expected Kill label")
+      let some before := Initializer.checkFootprint pre.finalState.memory gid ga 17 |
+        throw (IO.userError "global footprint immediately before Kill")
+      let some after := Initializer.checkFootprint killed.after.memory gid ga 17 |
+        throw (IO.userError "global footprint immediately after Kill")
+      have _frame : Mem.Concrete.InitializedInt.Preserved pre.finalState.memory killed.after.memory gid ga :=
+        ⟨after.down.live, after.down.bytes.trans before.down.bytes.symm,
+          fun i hi => (after.down.plain i hi).trans (before.down.plain i hi).symm⟩
+      unless (pre.finalState.memory.allocations.lookup lid).isSome &&
+          (killed.after.memory.allocations.lookup lid).isNone do
+        throw (IO.userError "Kill did not remove the local allocation")
+      let load := run f labels 14 killed.after
+      let some (lp, ls, le) := operand false load.finalState |
+        throw (IO.userError s!"Load operand environment: {ending load.ending}")
+      let .ok (.object (.pointer (.allocated li ia))) := evalUpdate ∅ 2 f lp le |
+        throw (IO.userError "Load operand evaluation")
+      unless ls.key == loadBinder.key && ia == ga && Initializer.memoryEvents load.actions == [] &&
+          (Initializer.checkFootprint load.finalState.memory gid ga 17).isSome do
+        throw (IO.userError "Load operand is not the installed global Create result")
+      if h : ki = lid ∧ li = gid then
+        have _operandOrigins : (origin li, origin ki) = (some globalAlloc, some localAlloc) := by
+          rw [h.2, h.1, globalOrigin, localOrigin]
+        IO.println s!"Kill ({ki}, {ka}) → {localAlloc}; Load ({li}, {ia}) → {globalAlloc}"
+      else throw (IO.userError "Raw operand origin map")
     else throw (IO.userError "aliased translated allocations")
   else throw (IO.userError "local allocation is not fresh")
 

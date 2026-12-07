@@ -1,9 +1,9 @@
 # Core installation and local Create for the lifetime probe
 
 This is the standalone [Load 5 / Kill 4 probe](cerberus-bmc-lifetime-join.md),
-not the writable-global branch fixture. It stops before the local Store, Kill,
-reader Load, and return. Neither `BodyRead.Prepared` nor the post-pop model
-observer is used.
+not the writable-global branch fixture. The Raw prefix now stops at the
+reader Load operand environment, without executing that Load or returning.
+Neither `BodyRead.Prepared` nor the post-pop model observer is used.
 
 An opt-in capture exports the actual typed global definition, `read_g`
 procedure, and loaded-integer converter **before** the BMC transformations.
@@ -52,11 +52,44 @@ solver model or supplied in the Raw initial environment.
   injective on those origins. It makes **no** Raw/SMT address equality, and
   it does not identify Raw IDs, translated allocations, and action IDs.
 
-These checks execute a proof-producing bounded Raw run in the regression.
-The execution trace and finite injectivity proof use Lean; the pinned exporter
-and its same-invocation map checks remain the trust basis for the source and
-translated artifacts. This does not certify the global slot through local
-cleanup or claim that the later operand environments have been reached.
+## Kill and reader Load operand environments
+
+From the previously reached local strong bind, take 75 steps (only a Store
+memory label) to the static Kill. Evaluate its actual pointer expression in
+the reached environment; it names the local Create result. Advance three
+administrative steps and take the checked `Kill` transition. The local
+allocation disappears. `Initializer.checkFootprint` certifies the global slot
+at the installed pointer immediately before and after the transition, with
+value 17 on both sides. Lean derives `InitializedInt.Preserved` for this
+transition, including unchanged bytes and pointer-copy metadata.
+
+From the Kill successor, take 14 steps, with no intervening memory event,
+to the non-atomic reader Load. Check the source weak bind of `pure(g)` at
+`[0,1,0,0,0]` and evaluate the Load's actual pointer expression in the reached
+environment. It is the installed global pointer, and its slot is still live
+and initialized. Lean applies the two-origin map to the evaluated operands in
+Load/Kill order: `(1, 2)` on the translated side.
+
+## Relation to the installed lifetime pair
+
+A debug-7 replay with the existing `lifetime-vc-v1` and `lifetime-join-v1`
+overlays applied after `lifetime-origin-v1` reproduces all five checked-in
+artifacts in one invocation (source, Creates, SSA, identity, and VC).
+Use the command below with `--bmc_debug=7` and also set
+`SILMARIL_BMC_LIFETIME_TYPED`, `CERBERUS_LIFETIME_V1=1`, and
+`CERBERUS_LIFETIME_JOIN_V1=1`. The existing join checks Load UID 219 / Event 5
+and Kill UID 209 / Event 4. The printed SAT-checkpoint binding slice gives the
+four `Translated.Producers` equations; the computed operand provenances are
+1 and 2, matching those Events' pointer leaves. The comparison uses origins
+only, not the printed SMT address indices.
+
+The live `Expr.equal` chain stops at the existing endpoint pointer leaves and,
+separately, the Create metadata bases. There is no live equality check tying
+those two Create expression handles to the two RHS handles in the asserted
+producer roots (or tying the intermediate alias handles across those roots).
+The producer equations above are checked at the printed-model boundary, not
+by a live producer-to-endpoint identity check or a Lean replay decoder. No
+new observer or conditional API is used to conceal that gap.
 
 ## Reproduce
 
