@@ -507,9 +507,11 @@ def castRef (G : GCEnv) (recur : Recur) (i v : Instr Loc) (t : ValType) : ElabM 
 
 /-- The forms `construct?` claims: the allocations. This is a total syntactic dispatch, listing
 exactly the arms of `construct?` that return `some`; its fallback `_ => none` covers the rest.
-Check mode (`elabChecked?`) and `claim?` test it before entering the partial mutual block, so
-proofs can see that both decline every other form without evaluating `construct?`. `Compile/Lower/GC/Tests.lean` compares it with `construct?` on
-every recognized form and on non-construction forms. -/
+Check mode (`elabChecked?`) and `claim?` test it before entering the partial mutual block: on
+every other form, check mode declines and `claim?` skips the allocation probe (its remaining
+arms still claim the other gc forms), so proofs need not evaluate `construct?` there.
+`Compile/Lower/GC/Tests.lean` compares it with `construct?` on every recognized form and on
+non-construction forms. -/
 def constructForm : InstrDesc Loc → Bool
   | .struct .. | .structDefault .. | .structDesc .. | .structDefaultDesc .. | .string ..
   | .arraySegment .. | .array .. | .arrayDefault .. | .arrayFixed .. => true
