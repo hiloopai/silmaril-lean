@@ -106,12 +106,19 @@ EXPECTED_DIFFERENCES = {}
 # remains a hard error. A listed case that starts parsing is stale and fails.
 WAT_PARSE_SKIPS = {
     "false": {
-        "reference": {"domain", "effect-native", "effect", "fs", "io", "stdlib", "sys", "unix", "wasi_errors", "wasi_memory"},
-        "candidate": {"effect-native", "wasi_errors", "wasi_memory"},
+        "reference": {
+            **dict.fromkeys(("domain", "effect", "fs", "io", "stdlib", "sys", "unix"), "error: unknown operator or unexpected token"),
+            **dict.fromkeys(("effect-native", "wasi_errors", "wasi_memory"), "error: expected at least one module field"),
+        },
+        "candidate": dict.fromkeys(("effect-native", "wasi_errors", "wasi_memory"), "error: expected at least one module field"),
     },
     "true": {
-        "reference": {"domain", "effect-native", "effect", "graphics", "jslib_js_of_ocaml", "jsstring", "promise", "stdlib", "toplevel"},
-        "candidate": {"effect-native", "graphics", "jslib_js_of_ocaml", "jsstring", "promise", "toplevel"},
+        "reference": {
+            **dict.fromkeys(("domain", "effect"), "error: unknown operator or unexpected token"),
+            **dict.fromkeys(("effect-native", "graphics", "jslib_js_of_ocaml", "jsstring", "promise", "toplevel"), "error: expected at least one module field"),
+            "stdlib": "error: unknown operator or unexpected token",
+        },
+        "candidate": dict.fromkeys(("effect-native", "graphics", "jslib_js_of_ocaml", "jsstring", "promise", "toplevel"), "error: expected at least one module field"),
     },
 }
 
@@ -265,7 +272,22 @@ def validate(wasm_tools, path):
 
 def assemble_wat(wasm_tools, wat, output):
     result = run_command([wasm_tools, "parse", str(wat), "-o", str(output)])
-    return result.returncode == 0, first_line(result.stderr)
+    return result.returncode == 0, first_line(result.stderr), result.returncode
+
+
+def require_wat_skip(name, mode, label, returncode, detail):
+    expected = WAT_PARSE_SKIPS[mode][label].get(name)
+    if returncode == 0:
+        if expected is not None:
+            raise Failure(f"{name} wasi={mode}: {label} WAT skip is stale")
+        return False
+    if expected is None:
+        raise Failure(f"{name} wasi={mode}: {label} WAT failed to reassemble: {detail}")
+    if returncode < 0:
+        raise Failure(f"{name} wasi={mode}: {label} WAT parser terminated by signal {-returncode}")
+    if detail != expected:
+        raise Failure(f"{name} wasi={mode}: {label} WAT parser diagnostic {detail!r}, want {expected!r}")
+    return True
 
 
 def require_expected_rejection(name, mode, candidate_result):
@@ -327,12 +349,11 @@ def check_case(reference, candidate, wasm_tools, source, mode, work):
         if not wat.is_file():
             raise Failure(f"{name} wasi={mode}: {label} reported WAT success without output")
         roundtrip = work / f"{name}.{label}.roundtrip.wasm"
-        ok, detail = assemble_wat(wasm_tools, wat, roundtrip)
+        ok, detail, returncode = assemble_wat(wasm_tools, wat, roundtrip)
         if not ok:
-            if name in WAT_PARSE_SKIPS[mode][label]:
+            if require_wat_skip(name, mode, label, returncode, detail):
                 wat_skipped.add(label)
                 continue
-            raise Failure(f"{name} wasi={mode}: {label} WAT failed to reassemble: {detail}")
         ok, detail = validate(wasm_tools, roundtrip)
         if not ok:
             raise Failure(f"{name} wasi={mode}: wasm-tools rejected {label} WAT reassembly: {detail}")
@@ -397,11 +418,16 @@ def selftest():
         pass
     else:
         raise Failure("selftest: unrelated diagnostic was accepted")
-    if "domain" in WAT_PARSE_SKIPS["false"]["candidate"]:
-        raise Failure("selftest: candidate WAT skip masks an unlisted parser failure")
+    for injected in (("domain", "false", "reference", -6, ""), ("domain", "false", "reference", 1, "error: unrelated")):
+        try:
+            require_wat_skip(*injected)
+        except Failure:
+            pass
+        else:
+            raise Failure("selftest: invalid WAT parser result was accepted")
     if "effect" not in WAT_PARSE_SKIPS["false"]["reference"]:
         raise Failure("selftest: reference WAT skip disappeared")
-    print("selftest ok: source digests, signal/diagnostic guards, and side-specific WAT skips")
+    print("selftest ok: source digests, signal/diagnostic guards, and side-specific WAT parser decisions")
 
 
 def main():

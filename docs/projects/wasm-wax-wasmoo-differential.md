@@ -67,7 +67,11 @@ skips `domain`, `effect-native`, `effect`, `fs`, `io`, `stdlib`, `sys`, `unix`,
 `effect-native`, `wasi_errors`, and `wasi_memory` in `wasi=false`, and
 `effect-native`, `graphics`, `jslib_js_of_ocaml`, `jsstring`, `promise`, and
 `toplevel` in `wasi=true`. A listed side that starts parsing is stale. Any
-unlisted side failure is an error.
+unlisted side failure is an error. Every listed skip also pins the parser
+diagnostic. The expected diagnostics are `error: unknown operator or unexpected
+token` for the legacy `do` cases, and `error: expected at least one module field`
+for empty conditional-only modules. A signal, crash, or unrelated diagnostic
+cannot activate a skip.
 
 The two mode-specific source conditionals are still resolved during compilation,
 and every source file is included in both runs.
