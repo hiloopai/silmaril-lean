@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstEncodeDecompileThms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Render.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.ParseString.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Compile.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerDriverConst.Thms
 
 @[expose] public section
 
@@ -33,5 +34,14 @@ theorem constI32_bytes_source_compile_of_lowering (b : BitVec 32)
   refine ⟨bs, p, henc, hbytes, render_constAst b, hp, hsame, ?_⟩
   rw [hc, hlowp]
   exact hr
+
+theorem constI32_bytes_source_compile (b : BitVec 32) :
+    ∃ bs p, encodeModule? (constI32 b) = .ok bs ∧
+      Convert.decompileBytes ⟨bs.toArray⟩ = .ok (constAst b) ∧
+      Render.render (constAst b) = .ok (constText b) ∧
+      parseString (constText b) = .ok p ∧
+      SameUpToLoc p (constAst b) ∧
+      RoundTrip.compileCore p = .ok (constI32 b) :=
+  constI32_bytes_source_compile_of_lowering b (lowerModule_of_sameUpToLoc b)
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param
