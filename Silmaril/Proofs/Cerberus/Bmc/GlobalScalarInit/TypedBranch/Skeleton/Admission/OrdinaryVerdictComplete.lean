@@ -491,15 +491,78 @@ private theorem sbOtherValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin
     lhs, CatSource.gated, rhs, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
   simp [algebra, valueEq]
 
-theorem sbOtherRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
-    (built : build η e inv = some x) (c : CatSource.Capture) (en : Enumerator.Capture)
-    (indexed : PscDependencies.indexed c en = true) : PscDependencies.Holds c x := by
-  intro r hr key
+private theorem compSource {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (c : MemoryAssertions.Capture) (k : Nat) (a b : V)
+    (l r : Nat → Nat → Tree) (L R : Matrix n)
+    (hl : ∀ j : V, evalTreeWith (algebra x) c (k+2) (l a.val j.val) = some (.bool (L (e a) (e j))))
+    (hr : ∀ j : V, evalTreeWith (algebra x) c (k+2) (r j.val b.val) = some (.bool (R (e j) (e b)))) :
+    evalTreeWith (algebra x) c (k+4) (CatSource.compose l r a.val b.val) =
+      some (.bool ((SimpleExpr.seq (.ref L) (.ref R)).eval η id (e a) (e b))) := by
+  rw [composeEval x c k a b l r (fun i j => L (e i) (e j)) (fun i j => R (e i) (e j)) hl hr]
+  simp only [SimpleExpr.eval, (activeBuild built).1]
+  rw [pivotReindex e (fun j => η.active j && L (e a) j && R j (e b))]
+  rfl
+
+private theorem scbValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (c : MemoryAssertions.Capture) (a b : V) :
+    evalTreeWith (algebra x) c 56 (PscDependencies.scbTree a b) = some (.bool true) := by
+  let O := RC11.matrix η "sb_neq_loc"
+  let H := RC11.matrix η "hb"
+  let tail := (SimpleExpr.seq (.ref H) (.ref O)).eval η id
+  have other (u v : V) (k : Nat) := namedEval x c u v k "sb_neq_loc!171" "sb_neq_loc" _
+    (builtNamed built "sb_neq_loc" (by rfl)) (by decide) (by decide)
+  have hb (u v : V) (k : Nat) := namedEval x c u v k "hb!177" "hb" _
+    (builtNamed built "hb" (by rfl)) (by decide) (by decide)
+  have inner (u : V) := compSource built c 46 u b CatSource.hb PscDependencies.sbOther H O
+    (hb u · 46) (other · b 46)
+  have seq := compSource built c 48 a b PscDependencies.sbOther
+    (CatSource.compose CatSource.hb PscDependencies.sbOther) O tail (other a · 48) inner
+  have sb := sbEval x c a b 51 _ (activeBuild built).2.2.2.1
+  have loc := locEval x c a b 48
+  have mo := namedEval x c a b 48 "mo!176" "mo" _ (builtNamed built "mo" (by rfl)) (by decide) (by decide)
+  have fr := namedEval x c a b 48 "fr!175" "fr" _ (builtNamed built "fr" (by rfl)) (by decide) (by decide)
+  have lhs := namedEval x c a b 53 "scb!170" "scb" _ (builtNamed built "scb" (by rfl)) (by decide) (by decide)
+  have agree := activeBuild built
+  have sub : evalTreeWith (algebra x) c 54 (CatSource.union (CatSource.sb a.val b.val) (CatSource.union
+      (CatSource.compose PscDependencies.sbOther (CatSource.compose CatSource.hb PscDependencies.sbOther) a.val b.val)
+      (CatSource.union (andT [CatSource.hb a.val b.val, CatSource.loc a.val b.val])
+        (CatSource.union (CatSource.mo a.val b.val) (CatSource.fr a.val b.val))))) =
+      some (.bool (((RC11.scbBody η).eval η id) (e a) (e b))) := by
+    have hbCell : evalTreeWith (algebra x) c 50 (CatSource.hb a.val b.val) = some (.bool (H (e a) (e b))) := hb a b 48
+    have moCell : evalTreeWith (algebra x) c 50 (CatSource.mo a.val b.val) = _ := mo
+    have frCell : evalTreeWith (algebra x) c 50 (CatSource.fr a.val b.val) = _ := fr
+    simp only [CatSource.union, orT, andT, ExactRf.b, app, evalTreeWith, List.mapM_cons,
+      List.mapM_nil, sb, seq, hbCell, loc, moCell, frCell, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+    simp [algebra, Value.asBool, RC11.scbBody, SimpleExpr.eval, Env.baseRel, H, O, tail, agree.2.2.2.2.2]
+  have rhs := andEval3 x c 54 _ _ _ _ _ _ sub (guardEval x c a 52) (guardEval x c b 52)
+  have valueEq : (((RC11.scbBody η).eval η id (e a) (e b)) && x.active a && x.active b) =
+      RC11.matrix η "scb" (e a) (e b) := by
+    rw [RC11.scb_cell, agree.1, agree.1]
+    simp only [Matrix.guard, Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+  simp only [PscDependencies.scbTree, ExactRf.eq, ExactRf.b, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+    lhs, CatSource.gated, rhs, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+  simp [algebra, valueEq]
+
+private theorem dependencyRoots (c : CatSource.Capture) (en : Enumerator.Capture) (x : Extension) (key : String)
+    (indexed : PscDependencies.indexed c en = true)
+    (value : ∀ a b, evalTreeWith (algebra x) c.rf.ast 56 (PscDependencies.tree key a b) = some (.bool true)) :
+    PscDependencies.HoldsFamily c x key := by
+  intro r hr hkey
   have one := List.all_eq_true.mp (Bool.and_eq_true_iff.mp indexed).2 r hr
   simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
   obtain ⟨a, _, b, _, both⟩ := one
-  have shape : matchesTree c.rf.ast 56 r.term (PscDependencies.sbOtherTree a b) = true := by
-    simpa [PscDependencies.tree, key] using (Bool.and_eq_true_iff.mp both).2
-  exact (evalMatchedWith _ _ _ _ _ shape).trans (sbOtherValue built c.rf.ast a b)
+  have shape : matchesTree c.rf.ast 56 r.term (PscDependencies.tree key a b) = true := by
+    simpa [hkey] using (Bool.and_eq_true_iff.mp both).2
+  exact (evalMatchedWith _ _ _ _ _ shape).trans (value a b)
+
+theorem sbOtherRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (c : CatSource.Capture) (en : Enumerator.Capture)
+    (indexed : PscDependencies.indexed c en = true) : PscDependencies.HoldsFamily c x "sb_neq_loc" :=
+  dependencyRoots c en x "sb_neq_loc" indexed (sbOtherValue built c.rf.ast)
+
+theorem scbRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (c : CatSource.Capture) (en : Enumerator.Capture)
+    (indexed : PscDependencies.indexed c en = true) : PscDependencies.HoldsFamily c x "scb" :=
+  dependencyRoots c en x "scb" indexed (scbValue built c.rf.ast)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse

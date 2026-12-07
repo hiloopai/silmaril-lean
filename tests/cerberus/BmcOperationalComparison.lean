@@ -769,6 +769,7 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     throw (IO.userError "PSC dependency queue")
   if hd : Admission.OrdinaryVerdicts.Reverse.PscDependencies.indexed dep depQueue = true then
     have _sbOther := Admission.OrdinaryVerdicts.Reverse.PscDependencies.sb_other_loc_of_build builtEx dep depQueue hd
+    have _scb := Admission.OrdinaryVerdicts.Reverse.PscDependencies.scb_of_build builtEx dep depQueue hd
     pure ()
   else throw (IO.userError "PSC dependency grid or equation shape")
   let some otherTerm := dep.find "sb_neq_loc" 1 2 | throw (IO.userError "PSC support control row")
@@ -776,6 +777,23 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
     if r.ends == ("sb_neq_loc",0,0) then {r with term := otherTerm.term} else r}
   unless !Admission.OrdinaryVerdicts.Reverse.PscDependencies.indexed wrongDep depQueue do
     throw (IO.userError "PSC dependency accepted wrong Event-pair equation")
+  let some scbRow := dep.find "scb" 1 5 | throw (IO.userError "SCB pivot control row")
+  let child (t i : Nat) : Option Nat := do
+    let .app _ args ← dep.rf.ast.terms[t]? | none
+    args[i]?
+  let some inner := [1,0,1,0,0,2].foldlM child scbRow.term |
+    throw (IO.userError "SCB nested composition")
+  let some pivot := child inner 0 | throw (IO.userError "SCB first pivot")
+  let some replacement := (child inner 1).bind (fun t => child t 0) |
+    throw (IO.userError "SCB second guard")
+  let some (.app decl (guard :: rest)) := dep.rf.ast.terms[pivot]? |
+    throw (IO.userError "SCB first guard")
+  let wrongPivot := {dep with rf := {dep.rf with ast := {dep.rf.ast with
+    terms := dep.rf.ast.terms.set! pivot (.app decl (replacement :: rest))}}}
+  unless guard != replacement &&
+      MemoryAssertions.tablesOk wrongPivot.rf.ast && Enumerator.agreesCat depQueue wrongPivot &&
+      !Admission.OrdinaryVerdicts.Reverse.PscDependencies.indexed wrongPivot depQueue do
+    throw (IO.userError "SCB accepted the wrong guard on a nested pivot")
   let reverse := Admission.OrdinaryVerdicts.Reverse.indexed full allEnum &&
     Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv &&
     Admission.OrdinaryVerdicts.Reverse.checkSbRfLeaves full &&

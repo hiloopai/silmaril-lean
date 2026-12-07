@@ -202,7 +202,15 @@ private theorem namedPsc (η : Env n) : matrix η "psc" =
 private theorem namedSbOther (η : Env n) : matrix η "sb_neq_loc" =
     B η (.simple (.diff (named η "sb") (P .loc))) := rfl
 
+private theorem namedScb (η : Env n) : matrix η "scb" = B η (.simple (scbBody η)) := rfl
+
 attribute [local irreducible] matrix
+
+theorem scbCell (η : Env n) (a b : Fin n) : matrix η "scb" a b =
+    ((scbBody η).eval η id).guard η.active a b := by
+  rw [namedScb η]
+  simp [Expr.evalBinding, Expr.prepare, scbBody, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, allEvents, Expr.eval, BaseRel.bounds]
 
 theorem sbOtherCell (η : Env n) (a b : Fin n) : matrix η "sb_neq_loc" a b =
     (η.active a && η.active b && (matrix η "sb" a b && !η.rel .loc a b)) := by

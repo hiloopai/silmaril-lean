@@ -9,6 +9,13 @@ open SimpleExpr in
 def atomicityTwo {n : Nat} (η : Env n) : Matrix n :=
   ((seq (.ref (matrix η "fr")) (.ref (matrix η "mo"))).eval η id).guard η.active
 
+/-- The resolved source body of `scb`, before the endpoint guard. Sequence
+pivots are filtered by the ordinary source expression semantics. -/
+def scbBody {n : Nat} (η : Env n) : SimpleExpr (Matrix n) :=
+  let binding := fun k => SimpleExpr.ref (matrix η k)
+  .union (binding "sb") (.union (.seq (binding "sb_neq_loc") (.seq (binding "hb") (binding "sb_neq_loc")))
+    (.union (.inter (binding "hb") (.prim .loc)) (.union (binding "mo") (binding "fr"))))
+
 /-- The three irreflexivity and two acyclicity judgements of the pinned
 program's ordinary constraints, with source-active endpoints and pivots.
 This excludes the separate `race` flag. -/

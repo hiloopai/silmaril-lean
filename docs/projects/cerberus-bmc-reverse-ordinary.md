@@ -88,13 +88,20 @@ source binding equation and the same reindexed `sb`, ordered location, and
 endpoint activity operands. Swapping a different Event pair's equation into
 an otherwise unchanged indexed slot is rejected.
 
-The next unsupported equation family is **`scb`**. Its captured trees use
-`sb | sb_neq_loc ; hb ; sb_neq_loc | (hb & loc) | mo | fr`, with two nested
-guarded pivot sums and exact `hb`/`mo`/`fr` direction. A reverse proof must
-compose these trees with the actual source `scb` binding. `hbf` and `fhb` own
-definitions are still not covered. Completing the full query requires those
-auxiliary equations and the non-CAT batches, not just more verdicts. No
-`race`, `conflict`, or UB equations were added to this slice.
+`scb_of_build` separately discharges the 36 `scb` roots (previously only
+captured and shape-checked). Its trees use `sb | sb_neq_loc ; hb ; sb_neq_loc
+| (hb & loc) | mo | fr`. The proof reindexes both guarded pivot sums through
+the source Event equivalence and uses the exact `hb`/`mo`/`fr` directions.
+`same_loc!154` is interpreted as the source witness's ordered `loc` cell,
+not as a comparison of free addresses. The test changes one inner pivot's
+guard to a different Event while preserving table validity and queue indices;
+the typed tree checker rejects it.
+
+The next uncaptured PSC-specific equation families are `hbf` and `fhb`.
+The own definitions of the HB/MO/FR operands are not discharged by this
+proof. Completing the full query requires auxiliary equations and non-CAT
+batches, not just more verdicts. No `race`, `conflict`, or UB equations were
+added to this slice.
 
 Apply `tools/cerberus-bmc/psc-dependencies-v1.patch` on top of the ordinary
 verdict observer patches and rebuild the pinned executable. Replay with

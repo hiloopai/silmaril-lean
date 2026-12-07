@@ -40,10 +40,10 @@ def indexed (c : CatSource.Capture) (en : Enumerator.Capture) : Bool :=
       let b ← eventOf r.toAid
       return r.slots.isSome && ExactRf.matchesTree c.rf.ast 56 r.term (tree r.key a b)) : Option Bool) == some true
 
-/-- Satisfaction of the installed `sb_neq_loc` definitions only. `scb` is
-captured and structurally checked here, but its equations are not discharged. -/
-def Holds (c : CatSource.Capture) (x : Extension) : Prop :=
-  ∀ r ∈ roots c, r.key = "sb_neq_loc" →
+/-- Satisfaction of one of the two indexed dependency families, not of the
+whole installed queue. -/
+def HoldsFamily (c : CatSource.Capture) (x : Extension) (key : String) : Prop :=
+  ∀ r ∈ roots c, r.key = key →
     ExactRf.Semantics.evalWith (algebra x) c.rf.ast 56 r.term = some (.bool true)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies
