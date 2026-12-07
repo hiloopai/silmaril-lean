@@ -70,4 +70,26 @@ def combine : Code :=
 /-- Substitution on `pair code (encList images)`. -/
 def subst : Code := treeRec expand combine
 
+/-- Weakening on `pair scope code`. -/
+def weaken : Code := subst.comp (Code.right.pair (succRange.comp .left))
+
+/-- Instantiation on `pair scope (pair index body)`. -/
+def instantiate : Code :=
+  ifZero (call₂ sub .left (Code.left.comp .right)) .zero
+    (subst.comp ((Code.right.comp .right).pair
+      (cons (Code.left.comp .right) (range.comp .left))))
+
+/-- Fold step on `pair code (pair scope acc)`, where `acc` encodes an optional stack. -/
+def weakenContextStep : Code :=
+  let scope := Code.left.comp .right
+  let acc := Code.right.comp .right
+  let w := weaken.comp (scope.pair .left)
+  ifZero acc .right
+    (scope.pair (ifZero w .zero (Code.succ.comp (cons (pred.comp w) (pred.comp acc)))))
+
+/-- Weaken every hypothesis on `pair scope (encList context)`, giving an optional stack. -/
+def weakenContext : Code :=
+  Code.right.comp ((listFold weakenContextStep).comp
+    ((listReverse.comp .right).pair (Code.left.pair (.const 1))))
+
 end Silmaril.Computability.BusyBeaver.ZFC.SubstCode

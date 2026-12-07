@@ -136,6 +136,100 @@ theorem listMapSucc_eval (l : List Nat) :
     listMapSucc.eval (encList l) = Part.some (encList (l.map Nat.succ)) := by
   rw [listMapSucc_eval', decList_encList]
 
+theorem length_le_encList (l : List Nat) : l.length ≤ encList l := by
+  induction l with
+  | nil => simp [encList]
+  | cons a l ih =>
+    simp only [List.length_cons, encList]
+    have := Nat.right_le_pair a (encList l)
+    omega
+
+theorem listFold_eval {cs : Code} {g : Nat → Nat} (hg : ∀ x, cs.eval x = Part.some (g x))
+    (l : List Nat) (acc : Nat) :
+    (listFold cs).eval (Nat.pair (encList l) acc) =
+      Part.some (l.foldl (fun a e => g (Nat.pair e a)) acc) := by
+  have step : ∀ x, (listFoldStep cs).eval x = Part.some
+      (if x.unpair.2.unpair.2.unpair.1 = 0 then x.unpair.2.unpair.2 else
+        Nat.pair (x.unpair.2.unpair.2.unpair.1 - 1).unpair.2
+          (g (Nat.pair (x.unpair.2.unpair.2.unpair.1 - 1).unpair.1 x.unpair.2.unpair.2.unpair.2))) :=
+    fun x => ifZero_eval (comp_eval left_eval recValue_eval) recValue_eval
+      (pair_eval (comp_eval tail_eval (comp_eval left_eval recValue_eval))
+        (comp_eval hg (pair_eval (comp_eval head_eval (comp_eval left_eval recValue_eval))
+          (comp_eval right_eval recValue_eval)))) x
+  have rounds : ∀ k, precFn (fun x => x) (fun x => if x.unpair.2.unpair.2.unpair.1 = 0 then x.unpair.2.unpair.2
+      else Nat.pair (x.unpair.2.unpair.2.unpair.1 - 1).unpair.2
+        (g (Nat.pair (x.unpair.2.unpair.2.unpair.1 - 1).unpair.1 x.unpair.2.unpair.2.unpair.2)))
+      (Nat.pair (encList l) acc) k =
+      Nat.pair (encList (l.drop k)) ((l.take k).foldl (fun a e => g (Nat.pair e a)) acc) := by
+    intro k
+    induction k with
+    | zero => rw [precFn_zero]; simp
+    | succ k ih =>
+      rw [precFn_succ, ih]
+      simp only [Nat.unpair_pair]
+      rcases h : l.drop k with _ | ⟨e, rest⟩
+      · have len : l.length ≤ k := by
+          have := congrArg List.length h
+          simp at this
+          omega
+        simp [encList, List.take_of_length_le len, List.take_of_length_le (by omega : l.length ≤ k + 1),
+          List.drop_eq_nil_of_le (by omega : l.length ≤ k + 1)]
+      · have get : l[k]? = some e := by rw [← List.head?_drop, h]; rfl
+        have drop : l.drop (k + 1) = rest := by
+          rw [← List.drop_drop, h]; rfl
+        simp [encList, drop, List.take_add_one, get, List.foldl_append]
+  rw [listFold, comp_eval right_eval (comp_eval (g := fun x => Nat.pair x x.unpair.1)
+    (fun y => by conv_lhs => rw [← Nat.pair_unpair y]; exact prec_eval Code.eval_id step _ _)
+    (pair_eval Code.eval_id left_eval))]
+  simp only [Nat.unpair_pair, rounds]
+  simp [List.take_of_length_le (length_le_encList l)]
+
+theorem listReverse_eval (l : List Nat) : listReverse.eval (encList l) = Part.some (encList l.reverse) := by
+  rw [listReverse, comp_eval (g := fun x => Nat.pair x 0)
+    (fun y => by
+      conv_lhs => rw [← Nat.pair_unpair y, ← encList_decList y.unpair.1]
+      exact listFold_eval (cons_eval left_eval right_eval) _ _)
+    (pair_eval Code.eval_id zero_eval)]
+  simp only [Nat.unpair_pair, decList_encList]
+  congr 1
+  suffices h : ∀ (l acc : List Nat), l.foldl (fun a e => Nat.pair (Nat.pair e a).unpair.1
+      (Nat.pair e a).unpair.2 + 1) (encList acc) = encList (l.reverse ++ acc) by
+    simpa [encList] using h l []
+  intro l
+  induction l with
+  | nil => simp
+  | cons e l ih => intro acc; simpa [encList] using ih (e :: acc)
+
+theorem revSuccRange_eval (n : Nat) :
+    revSuccRange.eval n = Part.some (encList ((List.range n).map Nat.succ).reverse) := by
+  rw [revSuccRange, iterate_eval zero_eval (cons_eval (comp_eval succ_eval recIndex_eval)
+    recValue_eval)]
+  congr 1
+  induction n with
+  | zero => rw [precFn_zero]; rfl
+  | succ n ih => rw [precFn_succ, ih]; simp [encList, List.range_succ]
+
+theorem listReverse_eval' (y : Nat) :
+    listReverse.eval y = Part.some (encList (decList y).reverse) := by
+  conv_lhs => rw [← encList_decList y]
+  exact listReverse_eval _
+
+theorem succRange_eval (n : Nat) :
+    succRange.eval n = Part.some (encList ((List.range n).map Nat.succ)) := by
+  rw [succRange, comp_eval listReverse_eval' revSuccRange_eval]
+  simp [decList_encList]
+
+theorem revRange_eval (n : Nat) : revRange.eval n = Part.some (encList (List.range n).reverse) := by
+  rw [revRange, iterate_eval zero_eval (cons_eval recIndex_eval recValue_eval)]
+  congr 1
+  induction n with
+  | zero => rw [precFn_zero]; rfl
+  | succ n ih => rw [precFn_succ, ih]; simp [encList, List.range_succ]
+
+theorem range_eval (n : Nat) : range.eval n = Part.some (encList (List.range n)) := by
+  rw [range, comp_eval listReverse_eval' revRange_eval]
+  simp [decList_encList]
+
 /-- Encode a machine configuration. -/
 def encConfig (c : List Nat × List Nat) : Nat := Nat.pair (encList c.1) (encList c.2)
 

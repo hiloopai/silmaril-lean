@@ -227,4 +227,77 @@ theorem subst_eval (code : Nat) (images : List Nat) :
     treeRec_eval (m := fun q => q.unpair.1) F_eq kids_lt expand_eval combine_eval, F_pair]
   rfl
 
+private theorem subst_any (y : Nat) : Silmaril.Computability.BusyBeaver.ZFC.SubstCode.subst.eval y =
+    Part.some (Encodable.encode (substCode (decList y.unpair.2) y.unpair.1)) := by
+  conv_lhs => rw [← Nat.pair_unpair y, ← encList_decList y.unpair.2]
+  exact subst_eval _ _
+
+theorem weaken_eval (scope code : Nat) :
+    Silmaril.Computability.BusyBeaver.ZFC.SubstCode.weaken.eval (Nat.pair scope code) =
+      Part.some (Encodable.encode (weakenCode scope code)) := by
+  rw [Silmaril.Computability.BusyBeaver.ZFC.SubstCode.weaken,
+    comp_eval subst_any (pair_eval right_eval (comp_eval succRange_eval left_eval))]
+  simp [weakenCode]
+
+private theorem weaken_any (y : Nat) : Silmaril.Computability.BusyBeaver.ZFC.SubstCode.weaken.eval y =
+    Part.some (Encodable.encode (weakenCode y.unpair.1 y.unpair.2)) := by
+  conv_lhs => rw [← Nat.pair_unpair y]
+  exact weaken_eval _ _
+
+theorem instantiate_eval (scope index body : Nat) :
+    Silmaril.Computability.BusyBeaver.ZFC.SubstCode.instantiate.eval
+      (Nat.pair scope (Nat.pair index body)) =
+      Part.some (Encodable.encode (instantiateCode scope index body)) := by
+  rw [Silmaril.Computability.BusyBeaver.ZFC.SubstCode.instantiate,
+    ifZero_eval (call₂_eval sub_eval' left_eval (comp_eval left_eval right_eval)) zero_eval
+      (comp_eval subst_any (pair_eval (comp_eval right_eval right_eval)
+        (cons_eval (comp_eval left_eval right_eval) (comp_eval range_eval left_eval))))]
+  simp only [Nat.unpair_pair, instantiateCode]
+  by_cases h : index < scope
+  · have h' : scope - index ≠ 0 := by omega
+    simp only [h, h', ite_true, ite_false]
+    rw [show Nat.pair index (encList (List.range scope)) + 1 = encList (index :: List.range scope)
+      from rfl, decList_encList]
+  · have h' : scope - index = 0 := by omega
+    simp [h, h']
+
+theorem weakenContext_eval (scope : Nat) (context : List Nat) :
+    Silmaril.Computability.BusyBeaver.ZFC.SubstCode.weakenContext.eval
+      (Nat.pair scope (encList context)) =
+      Part.some (encOptList (weakenContext scope context)) := by
+  have w := comp_eval weaken_any (pair_eval (comp_eval left_eval right_eval) left_eval)
+  have step := fun y => ifZero_eval (comp_eval right_eval right_eval) right_eval
+    (pair_eval (comp_eval left_eval right_eval) (ifZero_eval w zero_eval
+      (comp_eval succ_eval (cons_eval (comp_eval pred_eval w)
+        (comp_eval pred_eval (comp_eval right_eval right_eval)))))) y
+  rw [Silmaril.Computability.BusyBeaver.ZFC.SubstCode.weakenContext, weakenContextStep,
+    comp_eval right_eval (comp_eval (g := fun y => Nat.pair (encList (decList y.unpair.2).reverse)
+      (Nat.pair y.unpair.1 1)) (fun y => by
+        conv_lhs => rw [← Nat.pair_unpair y, ← encList_decList y.unpair.1]
+        exact listFold_eval step _ _)
+      (pair_eval (comp_eval listReverse_eval' right_eval)
+        (pair_eval left_eval (Code.eval_const 1))))]
+  simp only [Nat.unpair_pair, decList_encList, List.foldl_reverse]
+  congr 1
+  suffices h : ∀ ctx : List Nat, List.foldr (fun e a => (if a.unpair.2 = 0 then a else
+      Nat.pair a.unpair.1 (if Encodable.encode (weakenCode a.unpair.1 e) = 0 then 0 else
+        Nat.pair (Encodable.encode (weakenCode a.unpair.1 e) - 1) (a.unpair.2 - 1) + 1 + 1)))
+      (Nat.pair scope 1) ctx = Nat.pair scope (encOptList (weakenContext scope ctx)) by
+    rw [h context]
+    simp
+  intro ctx
+  induction ctx with
+  | nil => rfl
+  | cons e ctx ih =>
+    rw [List.foldr_cons, ih]
+    simp only [Nat.unpair_pair]
+    have unfold : Silmaril.Logic.Halting.ZFC.Certificates.Godel.weakenContext scope (e :: ctx) =
+        (weakenCode scope e).bind fun r => (Silmaril.Logic.Halting.ZFC.Certificates.Godel.weakenContext scope ctx).map (List.cons r) := rfl
+    rw [unfold]
+    rcases Silmaril.Logic.Halting.ZFC.Certificates.Godel.weakenContext scope ctx with _ | l
+    · simp [encOptList]
+    · rcases hw : weakenCode scope e with _ | r
+      · simp [encOptList]
+      · simp [encOptList, encList]
+
 end Silmaril.Proofs.Computability.BusyBeaver.ZFC.SubstCode

@@ -40,6 +40,24 @@ theorem listMapSucc_eval (l : List Nat) :
     listMapSucc.eval (encList l) = Part.some (encList (l.map Nat.succ)) :=
   Proofs.Computability.BusyBeaver.PartrecCode.listMapSucc_eval l
 
+/-- Left fold with a total step code over an encoded stack. -/
+theorem listFold_eval {cs : Code} {g : Nat → Nat} (hg : ∀ x, cs.eval x = Part.some (g x))
+    (l : List Nat) (acc : Nat) :
+    (listFold cs).eval (Nat.pair (encList l) acc) =
+      Part.some (l.foldl (fun a e => g (Nat.pair e a)) acc) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.listFold_eval hg l acc
+
+theorem listReverse_eval' (y : Nat) :
+    listReverse.eval y = Part.some (encList (decList y).reverse) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.listReverse_eval' y
+
+theorem succRange_eval (n : Nat) :
+    succRange.eval n = Part.some (encList ((List.range n).map Nat.succ)) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.succRange_eval n
+
+theorem range_eval (n : Nat) : range.eval n = Part.some (encList (List.range n)) :=
+  Proofs.Computability.BusyBeaver.PartrecCode.range_eval n
+
 /-- If `f q = comb q ((kids q).map f)`, every child has a smaller measure, and the supplied
 codes implement the push and pop operations on encoded stacks, then `treeRec` computes `f`.
 The arguments of the children are arbitrary numbers, so every parameter may change. -/

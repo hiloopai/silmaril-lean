@@ -29,6 +29,11 @@ def decList (n : Nat) : List Nat :=
     (n - 1).unpair.1 :: decList (n - 1).unpair.2
 termination_by n
 
+/-- Encode an optional stack: zero for `none`, one more than the stack code otherwise. -/
+def encOptList : Option (List Nat) → Nat
+  | none => 0
+  | some l => encList l + 1
+
 /-- Push a value on an encoded stack. -/
 def cons (a l : Code) : Code := Code.succ.comp (a.pair l)
 
@@ -49,6 +54,33 @@ def listGet : Code :=
 def listMapSucc : Code :=
   strongRec (ifZero .left .zero (cons (Code.succ.comp (head.comp .left))
     (stackGet.comp (Code.right.pair (Code.left.pair (tail.comp .left))))))
+
+/-- One fold step on `pair rest acc`: stop on the empty stack, otherwise apply the step code
+to `pair entry acc`. The input of the `prec` step is `pair x (pair i state)`. -/
+def listFoldStep (step : Code) : Code :=
+  ifZero (Code.left.comp recValue) recValue
+    ((tail.comp (Code.left.comp recValue)).pair
+      (step.comp ((head.comp (Code.left.comp recValue)).pair (Code.right.comp recValue))))
+
+/-- Left fold over an encoded stack, on input `pair (encList l) acc`. The step code reads
+`pair entry acc`. The stack code bounds the number of rounds. -/
+def listFold (step : Code) : Code :=
+  Code.right.comp ((Code.prec .id (listFoldStep step)).comp (Code.id.pair .left))
+
+/-- Reverse an encoded stack. -/
+def listReverse : Code := (listFold (cons .left .right)).comp (Code.id.pair .zero)
+
+/-- The stack `[n, n - 1, ..., 1]`. -/
+def revSuccRange : Code := iterate .zero (cons (Code.succ.comp recIndex) recValue)
+
+/-- The stack `[1, ..., n]`. -/
+def succRange : Code := listReverse.comp revSuccRange
+
+/-- The stack `[n - 1, ..., 0]`. -/
+def revRange : Code := iterate .zero (cons recIndex recValue)
+
+/-- The stack `[0, ..., n - 1]`. -/
+def range : Code := listReverse.comp revRange
 
 /-- One machine step on pending items and finished values. An empty work stack is final. -/
 def treeStep (expand combine : Nat → List Nat → List Nat) : List Nat × List Nat → List Nat × List Nat
