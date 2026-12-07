@@ -4,6 +4,7 @@ public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admiss
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscDependencies.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Defs
+public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Defs
 public import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Thms
 import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Thms
 import Silmaril.Cerberus.Bmc.Cat.Program.Cached.Thms
@@ -23,7 +24,8 @@ private theorem activeBuild {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin 
     (∀ a, x.active a = η.active (e a)) ∧ (∀ a, x.read a = η.set .r (e a)) ∧
     (∀ a, x.inverse a = e.symm (inv (e a))) ∧
     x.ordinary "sb" = some (fun a b => RC11.matrix η "sb" (e a) (e b)) ∧ emptyScFence η = true ∧
-    (∀ a b, x.loc a b = η.rel .loc (e a) (e b)) := by
+    (∀ a b, x.loc a b = η.rel .loc (e a) (e b)) ∧
+    (∀ a b, x.po a b = η.rel .po (e a) (e b)) ∧ (∀ a b, x.asw a b = η.rel .asw (e a) (e b)) := by
   unfold build at h
   rw [Cached.evalBindings_eq] at h
   cases hbs : RC11.program.evalBindings η with
@@ -487,7 +489,7 @@ private theorem sbOtherValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin
   have agree := activeBuild built
   have valueEq : ((RC11.matrix η "sb" (e a) (e b) && !x.loc a b) && x.active a && x.active b) =
       RC11.matrix η "sb_neq_loc" (e a) (e b) := by
-    rw [RC11.sb_other_loc_cell, agree.1, agree.1, agree.2.2.2.2.2]
+    rw [RC11.sb_other_loc_cell, agree.1, agree.1, agree.2.2.2.2.2.1]
     simp only [Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
   simp only [PscDependencies.sbOtherTree, ExactRf.eq, ExactRf.b, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
     lhs, CatSource.gated, rhs, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
@@ -535,7 +537,7 @@ private theorem scbValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n �
     have frCell : evalTreeWith (algebra x) c 50 (CatSource.fr a.val b.val) = _ := fr
     simp only [CatSource.union, orT, andT, ExactRf.b, app, evalTreeWith, List.mapM_cons,
       List.mapM_nil, sb, seq, hbCell, loc, moCell, frCell, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
-    simp [algebra, Value.asBool, RC11.scbBody, SimpleExpr.eval, Env.baseRel, H, O, tail, agree.2.2.2.2.2]
+    simp [algebra, Value.asBool, RC11.scbBody, SimpleExpr.eval, Env.baseRel, H, O, tail, agree.2.2.2.2.2.1]
   have rhs := andEval3 x c 54 _ _ _ _ _ _ sub (guardEval x c a 52) (guardEval x c b 52)
   have valueEq : (((RC11.scbBody η).eval η id (e a) (e b)) && x.active a && x.active b) =
       RC11.matrix η "scb" (e a) (e b) := by
@@ -742,7 +744,7 @@ private theorem moValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n �
     namedEval y c a b 53 "mo!176" "mo" _ (builtNamed built "mo" (by rfl)) (by decide) (by decide)
   have bit : RC11.matrix η "mo" (e a) (e b) =
       ((decide (clock (e a) < clock (e b)) && !x.read a && !x.read b && x.loc a b) && x.active a && x.active b) := by
-    rw [RC11.mo_cell, ← co, Mo.ordered, ← agree.1, ← agree.1, ← agree.2.2.2.2.2, writer, writer]
+    rw [RC11.mo_cell, ← co, Mo.ordered, ← agree.1, ← agree.1, ← agree.2.2.2.2.2.1, writer, writer]
     cases x.read a <;> cases x.read b <;> simp [Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
   have actA : evalTreeWith (algebra y) c 54 (CatSource.act a.val) = some (.bool (x.active a)) := guardEval y c a 52
   have actB : evalTreeWith (algebra y) c 54 (CatSource.act b.val) = some (.bool (x.active b)) := guardEval y c b 52
@@ -768,5 +770,148 @@ theorem moRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n}
   have shape := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp both).1).2
   rw [Option.some.inj (atA.symm.trans (source a)), Option.some.inj (atB.symm.trans (source b))] at shape
   exact (evalMatchedWith _ _ _ _ _ shape).trans (moValue built clock order c.rf.ast a b)
+
+private theorem hbRecurrence {n : Nat} (η : Env n) (a b : Fin n) :
+    RC11.matrix η "hb" a b =
+      ((Hb.step η a b || ((vertices n).any fun j => η.active j && Hb.step η a j && RC11.matrix η "hb" j b)) &&
+        η.active a && η.active b) := by
+  let G := (Hb.step η).guard η.active
+  have hb : RC11.matrix η "hb" = G.plus := RC11.hb_plus η
+  have edge (i j : Fin n) : G.Holds i j ↔ η.active i = true ∧ η.active j = true ∧ Hb.step η i j = true := by
+    simp [G, Matrix.Holds, Matrix.guard, Bool.and_assoc]
+  have ends {i j : Fin n} (p : Relation.TransGen G.Holds i j) : η.active i = true ∧ η.active j = true := by
+    induction p with
+    | single h => exact ⟨(edge _ _).mp h |>.1, (edge _ _).mp h |>.2.1⟩
+    | tail _ h ih => exact ⟨ih.1, (edge _ _).mp h |>.2.1⟩
+  have unfoldPath (i j : Fin n) : G.plus.Holds i j ↔ Relation.TransGen G.Holds i j := Matrix.plus_iff G i j
+  rw [hb]
+  apply Bool.eq_iff_iff.mpr
+  change G.plus.Holds a b ↔ _
+  rw [unfoldPath]
+  simp only [Bool.and_eq_true, Bool.or_eq_true_iff, List.any_eq_true, mem_vertices, true_and]
+  constructor
+  · intro path
+    obtain ⟨aa,bb⟩ := ends path
+    refine ⟨⟨?_, aa⟩,bb⟩
+    induction path using Relation.TransGen.head_induction_on with
+    | single h => exact Or.inl ((edge _ _).mp h).2.2
+    | head h tail _ => exact Or.inr ⟨_, ⟨((edge _ _).mp h).2.1, ((edge _ _).mp h).2.2⟩, (unfoldPath _ _).mpr tail⟩
+  · rintro ⟨⟨h | ⟨j, ⟨aj, p⟩, rest⟩, aa⟩, bb⟩
+    · exact .single ((edge _ _).mpr ⟨aa,bb,h⟩)
+    · exact Relation.TransGen.head ((edge _ _).mpr ⟨aa,aj,p⟩) ((unfoldPath _ _).mp rest)
+
+private theorem hbStepEval {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (c : MemoryAssertions.Capture) (k : Nat) (a b : V) :
+    evalTreeWith (algebra x) c (k+3) (CatSource.union (CatSource.sb a.val b.val) (CatSource.sw a.val b.val)) =
+    some (.bool (Hb.step η (e a) (e b))) := by
+  have sb : evalTreeWith (algebra x) c (k+2) (CatSource.sb a.val b.val) = _ := sbEval x c a b k _ (activeBuild built).2.2.2.1
+  have sw : evalTreeWith (algebra x) c (k+2) (CatSource.sw a.val b.val) = _ :=
+    namedEval x c a b k "sw!178" "sw" _ (builtNamed built "sw" (by rfl)) (by decide) (by decide)
+  simp [CatSource.union, orT, ExactRf.b, app, evalTreeWith, sb, sw, algebra, Value.asBool, Hb.step]
+
+private theorem hbValue {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (capture : CatSource.Capture) (a b : V) :
+    ∀ t, Hb.tree capture "hb" a b = some t → evalTreeWith (algebra x) capture.rf.ast 56 t = some (.bool true) := by
+  intro t ht
+  let c := capture.rf.ast
+  let step := fun i j => CatSource.union (CatSource.sb i j) (CatSource.sw i j)
+  simp [Hb.tree, CatSource.template] at ht
+  subst t
+  change evalTreeWith (algebra x) c 56 _ = _
+  have H (i j : V) (k : Nat) : evalTreeWith (algebra x) c (k+2) (CatSource.hb i.val j.val) = _ :=
+    namedEval x c i j k "hb!177" "hb" _ (builtNamed built "hb" (by rfl)) (by decide) (by decide)
+  have comp : evalTreeWith (algebra x) c 53 (CatSource.compose step CatSource.hb a.val b.val) =
+      some (.bool ((vertices n).any fun j => η.active j && Hb.step η (e a) j && RC11.matrix η "hb" j (e b))) := by
+    rw [show evalTreeWith (algebra x) c 53 (CatSource.compose step CatSource.hb a.val b.val) = _ from
+      composeEval x c 49 a b step CatSource.hb (fun i j => Hb.step η (e i) (e j))
+        (fun i j => RC11.matrix η "hb" (e i) (e j)) (fun j => hbStepEval built c 48 a j) (fun j => H j b 49)]
+    simp only [(activeBuild built).1]
+    rw [pivotReindex e (fun j => η.active j && Hb.step η (e a) j && RC11.matrix η "hb" j (e b))]
+  have base : evalTreeWith (algebra x) c 53 (step a.val b.val) = _ := hbStepEval built c 50 a b
+  have body : evalTreeWith (algebra x) c 54 (CatSource.union (step a.val b.val)
+        (CatSource.compose step CatSource.hb a.val b.val)) = some (.bool (Hb.step η (e a) (e b) ||
+          ((vertices n).any fun j => η.active j && Hb.step η (e a) j && RC11.matrix η "hb" j (e b)))) := by
+    simp [CatSource.union, orT, ExactRf.b, app, evalTreeWith, base, comp, algebra, Value.asBool]
+  have rhs := andEval3 x c 54 _ _ _ _ _ _ body (guardEval x c a 52) (guardEval x c b 52)
+  have done := eqEval x c 55 _ _ _ _ (H a b 53) rhs
+  simpa only [CatSource.gated, step, (activeBuild built).1, hbRecurrence η (e a) (e b), decide_true] using done
+
+private theorem unionEval (x : Extension) (c : MemoryAssertions.Capture) (k : Nat) (p q : Tree) (a b : Bool)
+    (l : evalTreeWith (algebra x) c k p = some (.bool a)) (r : evalTreeWith (algebra x) c k q = some (.bool b)) :
+    evalTreeWith (algebra x) c (k+1) (CatSource.union p q) = some (.bool (a || b)) := by
+  simp [CatSource.union, orT, ExactRf.b, app, evalTreeWith, l, r, algebra, Value.asBool]
+
+private theorem gatedEq (x : Extension) (c : MemoryAssertions.Capture) (a b : V) (p q : Tree) (l r : Bool)
+    (left : evalTreeWith (algebra x) c 55 p = some (.bool l))
+    (right : evalTreeWith (algebra x) c 54 q = some (.bool r)) (equal : l = (r && x.active a && x.active b)) :
+    evalTreeWith (algebra x) c 56 (eq p (CatSource.gated a.val b.val q)) = some (.bool true) := by
+  have rhs := andEval3 x c 54 _ _ _ _ _ _ right (guardEval x c a 52) (guardEval x c b 52)
+  change evalTreeWith (algebra x) c 56 (eq p (andT [q,CatSource.act a.val,CatSource.act b.val])) = _
+  simpa only [equal, decide_true] using eqEval x c 55 _ _ _ _ left rhs
+
+private theorem hbTemplate {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (inputs : Hb.checkInputs η e = true)
+    (capture : CatSource.Capture) (key : String) (a b : V) (t : Tree) (shape : Hb.tree capture key a b = some t) :
+    evalTreeWith (algebra x) capture.rf.ast 56 t = some (.bool true) := by
+  by_cases h : key = "hb"
+  · exact hbValue built capture a b t (h ▸ shape)
+  let c := capture.rf.ast
+  let prime := CatSource.rel "sw_prime!179" a.val b.val
+  have agree := activeBuild built
+  have prim := agree.2.2.2.2.2.2
+  obtain ⟨noRelease, init⟩ := Bool.and_eq_true_iff.mp inputs
+  have primeZero : RC11.matrix η "sw_prime" (e a) (e b) = false := by
+    apply RC11.sw_prime_eq_false
+    simpa using List.all_eq_true.mp noRelease (e a) (mem_vertices (e a))
+  have primeEval (k : Nat) : evalTreeWith (algebra x) c (k+2) prime = some (.bool false) := by
+    simpa only [prime, primeZero] using namedEval x c a b k "sw_prime!179" "sw_prime" _
+      (builtNamed built "sw_prime" (by rfl)) (by decide) (by decide)
+  by_cases sb : key = "sb"
+  · simp [Hb.tree, sb, CatSource.HbRows.stepTemplate] at shape
+    subst t
+    have po : evalTreeWith (algebra x) c 53 (CatSource.po a.val b.val) = some (.bool (η.rel .po (e a) (e b))) := by
+      simp only [CatSource.po, CatSource.rel, ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil,
+        eventEval, Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+      unfold algebra
+      change (do let i ← eventOf a.val; let j ← eventOf b.val; some (Value.bool (x.po i j))) = _
+      rw [eventOf_val, eventOf_val]
+      exact congrArg (some ∘ Value.bool) (prim.1 a b)
+    have k : evalTreeWith (algebra x) c 53 (CatSource.bool (a.val == 0 && b.val != 0)) =
+        some (.bool (a.val == 0 && b.val != 0)) := by cases a.val == 0 && b.val != 0 <;> rfl
+    have left : evalTreeWith (algebra x) c 55 (CatSource.sb a.val b.val) = _ := sbEval x c a b 53 _ agree.2.2.2.1
+    apply gatedEq x c a b _ _ _ _ left (unionEval x c 53 _ _ _ _ po k)
+    have initial := beq_iff_eq.mp (List.all_eq_true.mp (List.all_eq_true.mp init a (mem_vertices a)) b (mem_vertices b))
+    rw [RC11.sb_cell, agree.1, agree.1, ← initial]
+    simp [Hb.initialEdge, Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+  by_cases sw : key = "sw"
+  · simp [Hb.tree, sw, CatSource.HbRows.stepTemplate] at shape
+    subst t
+    have asw : evalTreeWith (algebra x) c 53 (CatSource.rel "asw!151" a.val b.val) = some (.bool (η.rel .asw (e a) (e b))) := by
+      simp only [CatSource.rel, ua, app, evalTreeWith, List.mapM_cons, List.mapM_nil, eventEval,
+        Option.bind_eq_bind, Option.pure_def, Option.bind_some]
+      unfold algebra
+      change (do let i ← eventOf a.val; let j ← eventOf b.val; some (Value.bool (x.asw i j))) = _
+      rw [eventOf_val, eventOf_val]
+      exact congrArg (some ∘ Value.bool) (prim.2 a b)
+    have left : evalTreeWith (algebra x) c 55 (CatSource.sw a.val b.val) = _ :=
+      namedEval x c a b 53 "sw!178" "sw" _ (builtNamed built "sw" (by rfl)) (by decide) (by decide)
+    apply gatedEq x c a b _ _ _ _ left (unionEval x c 53 _ _ _ _ (primeEval 51) asw)
+    rw [RC11.sw_cell, primeZero, agree.1, agree.1]
+    simp [Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
+  by_cases sp : key = "sw_prime"
+  · simp [Hb.tree, sp, CatSource.HbRows.stepTemplate] at shape
+    subst t
+    have lit : evalTreeWith (algebra x) c 55 (CatSource.bool false) = some (.bool false) := rfl
+    exact eqEval x c 55 _ _ _ _ (primeEval 53) lit
+  · simp [Hb.tree, h, CatSource.HbRows.stepTemplate] at shape
+
+theorem hbRoots {n : Nat} {η : Env n} {e : V ≃ Fin n} {inv : Fin n → Fin n} {x : Extension}
+    (built : build η e inv = some x) (inputs : Hb.checkInputs η e = true)
+    (c : CatSource.Capture) (en : Enumerator.Capture) (indexed : Hb.indexed c en = true) : Hb.Holds c x := by
+  intro r hr
+  have one := List.all_eq_true.mp (Bool.and_eq_true_iff.mp indexed).2 r hr
+  simp only [beq_iff_eq, bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at one
+  obtain ⟨a, _, b, _, term, ht, typed⟩ := one
+  exact (evalMatchedWith _ _ _ _ _ typed).trans (hbTemplate built inputs c r.key a b term ht)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse

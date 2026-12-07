@@ -39,7 +39,7 @@ private def cohWired (c : Capture) (a : Nat) : Option Bool := do
     let [_, h, _] ← args c "and" (← pivots[k]?) | none
     return h == (← lhs c "hb" a k)) == some true
 
-private def stepTemplate (key : String) (a b : Nat) : Option Tree :=
+@[expose] def stepTemplate (key : String) (a b : Nat) : Option Tree :=
   let prime := rel "sw_prime!179" a b
   match key with
   | "sb" => some (eq (sb a b) (gated a b (union (po a b) (bool (a == 0 && b != 0)))))
@@ -61,6 +61,13 @@ private def rowOK (c : Capture) (key : String) (base a b : Nat) : Bool :=
      else (stepTemplate key a b).any (ExactRf.matchesTree c.rf.ast 40 e.term) &&
        (key != "sw" || primeWired c e == some true))
 
+def gridFamilies : List (String × Nat) := [("hb",846), ("sw",882), ("sw_prime",918), ("sb",1062)]
+
+/-- Full typed step and recurrence inventory, independent of any readout. -/
+def checkGrid (c : Capture) : Bool := gridFamilies.all fun (key,base) =>
+  (c.entries.filter (·.key == key)).length == 36 &&
+    (List.range 6).all fun a => (List.range 6).all (rowOK c key base a)
+
 variable {t : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstream} {es : List Emission}
   {k : Certificate t o first u es} {d : Dependencies.Capture} {g : GuardBinding.Capture}
   {s : Dependencies.StaticActivity k d g} {m : MemoryAssertions.Capture} {r : ExactRf.Capture}
@@ -69,7 +76,6 @@ variable {t : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstrea
 Check the exact typed trees, queue slots and within-capture operand IDs.
 No rank or model values are inputs to this structural check. -/
 def check (l : ExactRf.Linked s m r) (c : Capture) : Bool :=
-  let family := [("hb",846), ("sw",882), ("sw_prime",918), ("sb",1062)]
   let selected (e : Entry) := match e.key with
     | "hb" => hbPairs.contains (e.fromAid,e.toAid)
     | "sb" => seqPairs.contains (e.fromAid,e.toAid)
@@ -78,8 +84,7 @@ def check (l : ExactRf.Linked s m r) (c : Capture) : Bool :=
   let slots := c.entries.filterMap (fun e => e.slots.map Prod.fst)
   checkCohCoverage l {c with entries := c.entries.filter selected} &&
   slots == slots.eraseDups &&
-  family.all (fun (key,base) => (c.entries.filter (·.key == key)).length == 36 &&
-    (List.range 6).all fun a => (List.range 6).all (rowOK c key base a)) &&
+  checkGrid c &&
   (List.range 6).all (fun a => cohWired c a == some true)
 
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.HbRows

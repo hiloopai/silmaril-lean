@@ -18,6 +18,8 @@ structure Extension where
   inverse : V → V
   loc : Matrix Branch.Rows
   ordinary : String → Option (Matrix Branch.Rows)
+  po : Matrix Branch.Rows
+  asw : Matrix Branch.Rows
   noThinAirClock : V → Int
   /-- Supplied separately by a source CO-clock interpretation, never by the readout. -/
   coClock : V → Option Int := fun _ => none
@@ -36,11 +38,14 @@ def build {n : Nat} (η : Env n) (e : V ≃ Fin n) (inverse : Fin n → Fin n) :
     inverse := fun a => e.symm (inverse (e a))
     loc := fun a b => η.rel .loc (e a) (e b)
     ordinary := fun key => (bs.lookup (.ordinary key)).map (fun m a b => m (e a) (e b))
+    po := fun a b => η.rel .po (e a) (e b)
+    asw := fun a b => η.rel .asw (e a) (e b)
     noThinAirClock := fun a => rank (e a) }
 
 def bindingNames : List (String × String) :=
   [("hb!177","hb"), ("eco!174","eco"), ("sb!183","sb"), ("fr!175","fr"), ("mo!176","mo"),
-    ("fhb!173","fhb"), ("hbf!172","hbf"), ("scb!170","scb"), ("sb_neq_loc!171","sb_neq_loc")]
+    ("fhb!173","fhb"), ("hbf!172","hbf"), ("scb!170","scb"), ("sb_neq_loc!171","sb_neq_loc"),
+    ("sw!178","sw"), ("sw_prime!179","sw_prime")]
 
 def eventOf (i : Nat) : Option V := if h : i < Branch.Rows then some ⟨i,h⟩ else none
 
@@ -73,7 +78,11 @@ def algebra (x : Extension) : PointerSupport.Semantics.Algebra Value := fun op n
       | some (_,key) =>
         let m ← x.ordinary key
         return .bool (m a b)
-      | none => if nm == wireName "same_loc!154" then return .bool (x.loc a b) else none
+      | none =>
+        if nm == wireName "same_loc!154" then return .bool (x.loc a b)
+        else if nm == wireName "po!152" then return .bool (x.po a b)
+        else if nm == wireName "asw!151" then return .bool (x.asw a b)
+        else none
   | "uninterpreted", _ => none
   | "constructor", [] =>
     if sortIs s ExactRf.event then .event <$> PointerSupport.Semantics.eventId nm

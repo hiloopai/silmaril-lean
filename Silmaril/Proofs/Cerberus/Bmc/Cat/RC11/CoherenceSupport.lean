@@ -208,6 +208,33 @@ private theorem namedScb (η : Env n) : matrix η "scb" = B η (.simple (scbBody
 
 attribute [local irreducible] matrix
 
+theorem hbPlus (η : Env n) : matrix η "hb" =
+    (Matrix.guard (fun a b => matrix η "sb" a b || matrix η "sw" a b) η.active).plus := by
+  rw [namedHb η]
+  funext a b
+  simp [Expr.evalBinding, Expr.prepare, tabulate, SetExpr.eval, Env.baseSet, allEvents, Expr.eval, SimpleExpr.eval]
+
+theorem swCell (η : Env n) (a b : Fin n) : matrix η "sw" a b =
+    (η.active a && η.active b && (matrix η "sw_prime" a b || η.rel .asw a b)) := by
+  rw [namedSw η]
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, allEvents, SimpleExpr.eval, Expr.eval, Matrix.guard, BaseRel.bounds, Env.baseRel]
+
+theorem sbCell (η : Env n) (a b : Fin n) : matrix η "sb" a b =
+    (η.active a && η.active b && (η.rel .po a b || (η.set .i a && η.baseSet .m b && !η.set .i b))) := by
+  rw [namedSb η]
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SimpleExpr.stripHead, SimpleExpr.stripTail,
+    tabulate, SetExpr.eval, Env.baseSet, allEvents, SimpleExpr.eval, Expr.eval, Matrix.guard, BaseRel.bounds,
+    Env.baseRel, Bool.and_assoc]
+
+theorem swPrimeEmpty (η : Env n) (a b : Fin n) (no : (η.set .rel a || η.set .acqRel a || η.set .sc a) = false) :
+    matrix η "sw_prime" a b = false := by
+  rw [namedSwPrime η]
+  have split : η.set .rel a = false ∧ η.set .acqRel a = false ∧ η.set .sc a = false := by
+    simpa [and_assoc] using no
+  obtain ⟨rel, acqRel, sc⟩ := split
+  simp [Expr.evalBinding, Expr.prepare, SimpleExpr.bounds, SetExpr.eval, Env.baseSet, tabulate, rel, acqRel, sc]
+
 theorem moCell (η : Env n) (a b : Fin n) : matrix η "mo" a b =
     (η.active a && η.active b && η.set .w a && η.set .w b && η.rel .co a b) := by
   rw [namedMo η]

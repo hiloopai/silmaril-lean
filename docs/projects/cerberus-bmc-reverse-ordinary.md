@@ -174,9 +174,35 @@ ordering check or the MO result. Their root attachment and proof remain a
 separate obligation; passing source clock signs is not evidence for that
 installed batch.
 
-## Outstanding reverse HB definition
+## Reverse HB and its installed step grids
 
-`hb!177` (GenericModel 846–881) still needs a reverse proof of the guarded
-recurrence over `sb | sw`, with an advancing rank and the correct HB identity
-(not the export). The release-sequence and export gaps remain separate. None
-of these slices establishes whole-query extension.
+`Hb.indexed` reuses the paired verdict CAT and queue receipts, including
+within-capture identity of every recursive operand, each `sb | sw` step,
+and the `sw_prime` child of `sw`. It checks these 36-root families:
+
+| Family | GenericModel slots | Memory slots | Pre-block solver ordinals |
+| --- | --- | --- | --- |
+| `hb!177` | 846–881 | 848–883 | 1024–1059 |
+| `sw!178` | 882–917 | 884–919 | 1060–1095 |
+| `sw_prime!179` | 918–953 | 920–955 | 1096–1131 |
+| `sb!183` | 1062–1097 | 1064–1099 | 1240–1275 |
+
+`Hb.holds_of_build` derives all 144 equations without root truth from the
+resolved source bindings. `checkInputs` checks the exact initializer-edge
+injection and the absence of source release heads (`REL`, `ACQREL`, or `SC`)
+on the full carrier. That cut derives the installed literal-false
+`sw_prime` equations, so the installed release-sequence definitions are not
+premises. `sw` still uses the actual source ASW matrix; `sb` uses source PO.
+This slice does not prove the installed definitions of the primitive PO/ASW
+operands. The source positive closure gives the left-step HB recurrence
+with guarded endpoints and guarded pivots. Independently, `Hb.rank_of_check`
+certifies that every active `sb | sw` edge advances under the pinned Event
+ranking; neither observed clocks nor the `sb | rf` rank are used. A fresh
+release classification is rejected by the input check, and a backward
+source ASW edge is rejected by the rank check.
+
+The release-sequence equations and `hb!145` export are still outside the
+slice. This result does not add to the Common CO-clock proof or combine
+clock-extended MO with earlier results: those results have not been
+transported to one clock-extended interpretation here. No whole-query
+extension is claimed.

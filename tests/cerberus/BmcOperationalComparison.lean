@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Hb.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Mo.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Fr.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.PscFenceDependencies.Thms
@@ -859,6 +860,23 @@ private meta def checkCapturedChain {c : TypedBranch.Capture} {file : Core.Dynam
   unless !Admission.OrdinaryVerdicts.Reverse.Mo.checkOrdering η badClock &&
       evalMo w.clock == some (.bool true) && evalMo badClock == some (.bool false) do
     throw (IO.userError "reversed source clocks did not falsify the installed MO(1,3) equation")
+  if hg : Admission.OrdinaryVerdicts.Reverse.Hb.indexed full allEnum = true then
+    if hi : Admission.OrdinaryVerdicts.Reverse.Hb.checkInputs η emb = true then
+      if hr : Admission.OrdinaryVerdicts.Reverse.Hb.checkRank η emb = true then
+        have _hb := Admission.OrdinaryVerdicts.Reverse.Hb.holds_of_build builtEx hi full allEnum hg
+        have _rank := Admission.OrdinaryVerdicts.Reverse.Hb.rank_of_check hr
+        pure ()
+      else throw (IO.userError "reverse HB steps do not advance the source rank")
+    else throw (IO.userError "reverse HB source release/initial partition")
+  else throw (IO.userError "reverse HB grid, shape or operand attachment")
+  let releaseHead := {η with set := fun s i => (s == .rel && i == emb 1) || η.set s i}
+  unless !Admission.OrdinaryVerdicts.Reverse.Hb.checkInputs releaseHead emb do
+    throw (IO.userError "reverse HB accepted a new release-sequence head")
+  let backwardAsw := {η with rel := fun r i j =>
+    (r == .asw && i == emb 5 && j == emb 1) || η.rel r i j}
+  unless Admission.OrdinaryVerdicts.Reverse.Hb.checkInputs backwardAsw emb &&
+      !Admission.OrdinaryVerdicts.Reverse.Hb.checkRank backwardAsw emb do
+    throw (IO.userError "reverse HB rank ignored a live ASW back edge")
   let reverse := Admission.OrdinaryVerdicts.Reverse.indexed full allEnum &&
     Admission.OrdinaryVerdicts.Reverse.checkSelector η sourceInv &&
     Admission.OrdinaryVerdicts.Reverse.checkSbRfLeaves full &&

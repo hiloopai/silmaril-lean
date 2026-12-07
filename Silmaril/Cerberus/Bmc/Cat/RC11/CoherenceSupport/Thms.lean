@@ -29,6 +29,18 @@ theorem CoherenceSupport.atomic2_eq (h : CoherenceSupport e x y) (a b : Fin n) :
 theorem CoherenceSupport.sbRf_eq (h : CoherenceSupport e x y) (a b : Fin n) :
     sbRf x a b = sbRf y (e a) (e b) := sbRfReindex h a b
 
+theorem hb_plus (η : Env n) : matrix η "hb" =
+    (Matrix.guard (fun a b => matrix η "sb" a b || matrix η "sw" a b) η.active).plus := hbPlus η
+
+theorem sw_cell (η : Env n) (a b : Fin n) : matrix η "sw" a b =
+    (η.active a && η.active b && (matrix η "sw_prime" a b || η.rel .asw a b)) := swCell η a b
+
+theorem sb_cell (η : Env n) (a b : Fin n) : matrix η "sb" a b =
+    (η.active a && η.active b && (η.rel .po a b || (η.set .i a && η.baseSet .m b && !η.set .i b))) := sbCell η a b
+
+theorem sw_prime_eq_false (η : Env n) (a b : Fin n) (no : (η.set .rel a || η.set .acqRel a || η.set .sc a) = false) :
+    matrix η "sw_prime" a b = false := swPrimeEmpty η a b no
+
 theorem mo_cell (η : Env n) (a b : Fin n) : matrix η "mo" a b =
     (η.active a && η.active b && η.set .w a && η.set .w b && η.rel .co a b) := moCell η a b
 
