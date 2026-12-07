@@ -20,4 +20,18 @@ theorem lowerAt_get_local (lanes : List Lower.LowerLane) (n : Nat) (T : Typing) 
       .ok ([.localGet (.id w)], st) :=
   Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeHCode.lowerAt_get_local lanes n T st k w hl
 
+theorem lowerAt_get_local_ann (lanes : List Lower.LowerLane) (n : Nat) (T : Typing) (st : LState)
+    (x : Ident) (a : Annot) (w : String)
+    (hl : st.locals.lookup x.desc = some w) :
+    ((Lower.lowerAt lanes (n + 1) (.mk (.get x) a {})).run T).run st =
+      .ok ([.localGet (.id w)], st) :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeHCode.lowerAt_get_local_ann lanes n T st x a w hl
+
+theorem lowerWith_get_local_ann (lanes : List Lower.LowerLane) (T : Typing) (st : LState)
+    (x : Ident) (a : Annot) (w : String)
+    (hl : st.locals.lookup x.desc = some w) :
+    ((Lower.lowerWith lanes (.mk (.get x) a {})).run T).run st =
+      .ok ([.localGet (.id w)], st) :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeHCode.lowerWith_get_local_ann lanes T st x a w hl
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param
