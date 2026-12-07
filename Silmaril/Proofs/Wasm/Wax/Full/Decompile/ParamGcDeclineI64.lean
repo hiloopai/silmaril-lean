@@ -35,4 +35,13 @@ theorem gcLane_decline_i64Lit (h : Hooks) (env : ModuleEnv) (st : State) (b : Bi
     MonadReaderOf.read, ReaderT.read, pure, ReaderT.pure, StateT.pure, Except.pure, Except.bind, hr,
     hclaim]
 
+theorem claim_i64Lit (G : GC.GCEnv) (recur : GC.Recur) (b : BitVec 64) (lo lop li lc : Loc) :
+    GC.claim? G recur (i64LitAt b lo lop li lc) = none := by
+  simp [GC.claim?, i64LitAt, GC.constructForm, Instr.desc]
+
+theorem gcLane_decline_i64Lit_uncond (h : Hooks) (env : ModuleEnv) (st : State) (b : BitVec 64)
+    (lo lop li lc : Loc) :
+    (((GC.lane false).run h (i64LitAt b lo lop li lc)).run env).run st = .ok (none, st) :=
+  gcLane_decline_i64Lit h env st b lo lop li lc (claim_i64Lit _ _ b lo lop li lc)
+
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.GcDeclineI64
