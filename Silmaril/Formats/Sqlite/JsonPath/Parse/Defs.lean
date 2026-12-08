@@ -272,6 +272,22 @@ def concatStrings : List String → String
   | [] => ""
   | s :: ss => s ++ concatStrings ss
 
+/-- Decimal digit character for `d < 10`. -/
+def digitChar (d : Nat) : Char :=
+  Char.ofNat ('0'.toNat + d)
+
+/-- Render a natural number in base 10 (exposed for kernel reduction). -/
+def natToDecimalAux : Nat → Nat → List Char → List Char
+  | 0, _, acc => acc
+  | fuel + 1, n, acc =>
+    let d := digitChar (n % 10)
+    if n < 10 then d :: acc
+    else natToDecimalAux fuel (n / 10) (d :: acc)
+
+/-- Render a natural number in base 10. -/
+def natToDecimal (n : Nat) : String :=
+  String.ofList (natToDecimalAux (n + 1) n [])
+
 /-- Escape a member name for `."..."` syntax. -/
 def escapeQuotedLabel (name : String) : String :=
   concatStrings (name.toList.map escapeQuotedChar)
@@ -283,8 +299,8 @@ def renderStep : Step → String
     if validBareLabel name then "." ++ name
     else ".\"" ++ escapeQuotedLabel name ++ "\""
   | .quotedLabel name => ".\"" ++ escapeQuotedLabel name ++ "\""
-  | .index i => "[" ++ toString i ++ "]"
-  | .fromEnd n => "[#-" ++ toString n ++ "]"
+  | .index i => "[" ++ natToDecimal i ++ "]"
+  | .fromEnd n => "[#-" ++ natToDecimal n ++ "]"
   | .append => "[#]"
 
 /-- Render a full SQLite JSON path starting with `$`. -/
