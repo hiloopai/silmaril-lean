@@ -248,26 +248,20 @@ global morphism. -/
 def boundedTextToJsonbHom : boundedRfcTextFormat ⟶ strictJsonbFormat where
   onBytes := boundedTextToJsonb
   onVariant := 𝟙 wireReadPathVariant
-  decode_onBytes b := by
-    rw [Option.map_id']
-    exact decodeStrictJsonb_boundedTextToJsonb b
+  decode_onBytes b := (decodeStrictJsonb_boundedTextToJsonb b).trans Option.map_id'.symm
 
 /-- Unconditional format morphism from strict SQLite 3.54.1 JSONB to RFC 8259 JSON text
 (via `JsonWire.encode` and `JsonWire.parse_encode`). -/
 def jsonbToRfcTextHom : strictJsonbFormat ⟶ rfcTextFormat where
   onBytes := jsonbToRfcText
   onVariant := 𝟙 wireReadPathVariant
-  decode_onBytes b := by
-    rw [Option.map_id']
-    exact decodeRfcText_jsonbToRfcText b
+  decode_onBytes b := (decodeRfcText_jsonbToRfcText b).trans Option.map_id'.symm
 
 /-- Unconditional canonical JSONB header-normalization endomorphism on `strictJsonbFormat`. -/
 def reencodeStrictJsonbHom : strictJsonbFormat ⟶ strictJsonbFormat where
   onBytes := reencodeStrictJsonb
   onVariant := 𝟙 wireReadPathVariant
-  decode_onBytes b := by
-    rw [Option.map_id']
-    exact decodeStrictJsonb_reencodeStrictJsonb b
+  decode_onBytes b := (decodeStrictJsonb_reencodeStrictJsonb b).trans Option.map_id'.symm
 
 /-- Generic relational-graph characterization for any `JsonFormat Q O`. -/
 theorem formatGraph_iff {Q O : Type} (F : JsonFormat Q O) (b : F.Bytes) (q : Q) (o : O) :
