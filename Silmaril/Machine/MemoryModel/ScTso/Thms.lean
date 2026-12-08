@@ -47,9 +47,8 @@ variable {Tid Addr Val : Type u} [DecidableEq Tid] [DecidableEq Addr]
 Every SC-reachable event list is TSO-reachable from the same heap embedded
 with empty buffers.  Refinement direction: `scBehSet ≤ tsoBehSet`. -/
 theorem sc_refines_tso :
-    -- Name Tid Addr Val explicitly so the variable-block DecidableEq instances
-    -- are in scope; without @-form Lean cannot unify the Tid metavariable.
-    BehSet.Refines (@scBehSet Tid Addr Val) (@tsoBehSet Tid Addr Val) := by
+    -- Named-arg form names Tid without suppressing [DecidableEq Addr] synthesis.
+    BehSet.Refines (scBehSet (Tid := Tid)) (tsoBehSet (Tid := Tid)) := by
   intro es ⟨h, h', hsc⟩
   exact ⟨embed h, embed h', of_sc_execution hsc⟩
 
@@ -57,9 +56,9 @@ theorem sc_refines_tso :
 Every step of a `ScInfRuns` maps to a `TsoInfRuns` step via `of_sc_step`.
 The event stream `events` is preserved index-by-index. -/
 def sc_inf_to_tso {h : SC.Heap Addr Val}
-    -- @-form makes Tid explicit so [DecidableEq Tid] is synthesizable.
-    (run : @ScInfRuns Tid Addr Val h) :
-    @TsoInfRuns Tid Addr Val (embed h) :=
+    -- Named-arg form makes Tid explicit while instances remain synthesizable.
+    (run : ScInfRuns (Tid := Tid) h) :
+    TsoInfRuns (Tid := Tid) (embed h) :=
   run.map embed id fun _h _evs _h' ⟨e, hevs, hstep⟩ =>
     ⟨e, hevs, of_sc_step hstep⟩
 
@@ -67,10 +66,12 @@ def sc_inf_to_tso {h : SC.Heap Addr Val}
 An infinite SC path (forgetting event labels) lifts to an infinite TSO path
 under `embed`. -/
 theorem sc_diverge_to_tso {h : SC.Heap Addr Val}
-    (hd : Silmaril.InfiniteTrace (fun h h' => ∃ e, SC.Step h e h') h) :
-    -- Annotate s's type to name Tid, enabling DecidableEq synthesis.
+    -- Rename lambda vars to avoid shadowing outer {h}; annotate e's type to
+    -- name Tid syntactically before the conclusion is processed.
+    (hd : Silmaril.InfiniteTrace
+        (fun s s' => ∃ (e : Memory.Event Tid Addr Val), SC.Step s e s') h) :
     Silmaril.InfiniteTrace
-      (fun (s : TSO.State Tid Addr Val) s' => ∃ e, TSO.WeakStep s e s') (embed h) :=
+        (fun (s : TSO.State Tid Addr Val) s' => ∃ e, TSO.WeakStep s e s') (embed h) :=
   InfiniteTrace.map embed (fun _s _s' ⟨e, hs⟩ => ⟨e, of_sc_step hs⟩) hd
 
 /-- **Store-buffering: a TSO-only execution.**
