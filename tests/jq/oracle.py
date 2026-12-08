@@ -61,7 +61,7 @@ PROFILES: dict[str, str] = {
         "(identityBackend + -n inputs / -n -R inputs)."
     ),
     "lean-query-core": (
-        "Pure query-suite cases claimed by Silmaril.Formats.Jq (#9676, #9736, #9744, limited scoped def #9757, paths/updates #9836, bounded recursive descent #9848, interpolation/formats #9865)."
+        "Pure query-suite cases claimed by Silmaril.Formats.Jq (#9676, #9736, #9744, limited scoped def #9757, paths/updates #9836, bounded recursive descent #9848, interpolation/formats #9865, div/mod/split #9879)."
     ),
     "lean-e2e-apps-jq": (
         "End-to-end cases runnable via Silmaril.Apps.Jq (#9690: Cli.Jq + JsonCodec + Formats.Jq; "
@@ -69,7 +69,7 @@ PROFILES: dict[str, str] = {
     ),
     "upstream-divergent": (
         "Cases where Lean intentionally diverges from upstream jq 1.8.1 "
-        "(bounded def/recurse call fuel := 64, .. container depth := 256, exact decimal, non-streaming sorted keys / duplicate keys, strict UTF-8 in -R/@base64d)."
+        "(bounded def/recurse call fuel := 64, .. container depth := 256, exact decimal / 16-digit div truncation / arbitrary-precision mod, non-streaming sorted keys / duplicate keys, strict UTF-8 in -R/@base64d)."
     ),
     "upstream-unsupported": (
         "Cases exercising upstream jq 1.8.1 features explicitly deferred/unsupported/parameterized in Lean."
@@ -313,7 +313,7 @@ def render_coverage_matrix(query_recs: list[dict[str, Any]], cli_recs: list[dict
         "> Oracle fixtures provide differential evidence against pinned `jq-1.8.1` cases",
         "> only—not a formal proof of full CLI or language conformance. Formal laws live",
         "> in `Silmaril.Cli.Jq` (#9649, #9660, #9667, #9673, #9679), `Silmaril.Formats.Jq`",
-        "> (#9676, #9736, #9744, #9757, #9836, #9848, #9865), and `Silmaril.Apps.Jq` (#9690).",
+        "> (#9676, #9736, #9744, #9757, #9836, #9848, #9865, #9879), and `Silmaril.Apps.Jq` (#9690).",
         "",
         "## Selection Profile Totals",
         "",

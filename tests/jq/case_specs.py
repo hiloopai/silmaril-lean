@@ -198,6 +198,13 @@ QUERY_CASES: list[CaseSpec] = [
     qcase("q.arith.sub_array", "arithmetic", "Array subtraction removes matching elements", "[1,2,3,2,1] - [2]", "null"),
     qcase("q.arith.mul_string", "arithmetic", "String repetition and negative multiplier yields null", '["ab" * 3, "ab" * 0, "ab" * -1]', "null"),
     qcase("q.arith.mul_object", "arithmetic", "Recursive object merge with *", '{"a":{"x":1},"b":2} * {"a":{"y":3}}', "null"),
+    qcase("q.arith.div_exact", "arithmetic", "Exact terminating decimal division (#9879)", "10 / 4", "null"),
+    qcase("q.arith.div_exact_frac", "arithmetic", "Terminating decimal division with negatives and integers (#9879)", "[1 / 8, 10 / 2, -9 / 4]", "null"),
+    qcase("q.arith.mod_pos", "arithmetic", "Positive integer modulo (#9879)", "10 % 3", "null"),
+    qcase("q.arith.mod_sign_trunc", "arithmetic", "Modulo dividend sign and truncation toward zero (#9879)", "[-10 % 3, 10 % -3, -10 % -3, 5.9 % 2.1]", "null"),
+    qcase("q.arith.div_zero_err", "arithmetic", "Division by zero raises runtime error (#9879)", "1 / 0", "null"),
+    qcase("q.arith.mod_zero_err", "arithmetic", "Modulo by zero raises runtime error (#9879)", "1 % 0", "null"),
+    qcase("q.arith.str_split", "arithmetic", "String splitting via / (#9879)", '["a,b,c" / ",", "abc" / "", "" / ","]', "null"),
 
     # --- builtins_core ---
     qcase("q.builtin.type", "builtins_core", "type on all 6 JSON types", "[null, false, 1, \"s\", [], {}] | map(type)", "null"),
@@ -256,6 +263,24 @@ QUERY_CASES: list[CaseSpec] = [
         cli_jsoncodec="diverges",
         divergence_reason="jq 1.8.1 binary64 yields 0.30000000000000004; Formats.Jq exact decimal yields 0.3.",
     ),
+    qcase(
+        "q.num.div_nonterm_precision_diverge",
+        "numbers_ieee754",
+        "Non-terminating 1 / 7: Lean 16-digit decimal truncation vs jq 1.8.1 binary64 (#9879)",
+        "1 / 7",
+        "null",
+        query_core="diverges",
+        divergence_reason="Formats.Jq Num.div? truncates non-terminating decimals at defaultDivPrecision := 16 (0.1428571428571428) instead of jq 1.8.1 binary64 rounding (0.14285714285714285).",
+    ),
+    qcase(
+        "q.num.mod_bigint_diverge",
+        "numbers_ieee754",
+        "Modulo above int64 range: Lean arbitrary-precision vs jq 1.8.1 int64 clamp (#9879)",
+        "99999999999999999999 % 7",
+        "null",
+        query_core="diverges",
+        divergence_reason="Formats.Jq Num.mod? uses arbitrary-precision Int (10^20 - 1 mod 7 = 1) instead of jq 1.8.1 int64 saturation (INT64_MAX mod 7 = 0).",
+    ),
 
     # --- key_order_dup (explicitly divergent on Lean.Json carrier) ---
     qcase(
@@ -307,6 +332,7 @@ QUERY_CASES: list[CaseSpec] = [
     qcase("q.upd.pipe_empty_delete", "paths_updates", "|= empty deletes filtered array elements in reverse index order (#9836)", "[1,2,3,4] | .[] |= (if . == 2 or . == 4 then empty else . * 10 end)", "null"),
     qcase("q.upd.set_root_rhs", "paths_updates", "Plain = evaluates RHS against original root input (#9836)", ".a = .b", '{"a":1,"b":2}'),
     qcase("q.upd.compound_ops", "paths_updates", "Compound assignment +=, -=, *=, //= (#9836)", "(.a += 2) | (.b -= 1) | (.c *= 3) | (.d //= 9)", '{"a":1,"b":5,"c":2,"d":null}'),
+    qcase("q.upd.div_mod_assign", "paths_updates", "Division and modulo assignment /= and %= (#9879)", "(.a /= 2) | (.b %= 3)", '{"a":10,"b":10}'),
     qcase("q.upd.non_path_err", "paths_updates", "Non-path expression in path(...) raises runtime error (#9836)", "path(. + 1)", "1"),
 
     # --- recursive_descent (#9848; bounded by defaultValueDepth := 256 and defaultCallFuel := 64) ---
@@ -423,33 +449,6 @@ QUERY_CASES: list[CaseSpec] = [
         "[0,1,2,3]",
         query_core="unsupported",
         divergence_reason="Slice path assignment is deferred in Formats.Jq (#9836).",
-    ),
-    qcase(
-        "q.unsup.div_assign",
-        "unsupported_query",
-        "Division assignment operator /=",
-        ".a /= 2",
-        '{"a":10}',
-        query_core="unsupported",
-        divergence_reason="/= and %= remain explicitly rejected with ParseError.unsupported (#9836).",
-    ),
-    qcase(
-        "q.unsup.div",
-        "unsupported_query",
-        "Division operator /",
-        "10 / 4",
-        "null",
-        query_core="unsupported",
-        divergence_reason="Division (/) is deferred in Formats.Jq core slice.",
-    ),
-    qcase(
-        "q.unsup.mod",
-        "unsupported_query",
-        "Modulo operator %",
-        "10 % 3",
-        "null",
-        query_core="unsupported",
-        divergence_reason="Modulo (%) is deferred in Formats.Jq core slice.",
     ),
 ]
 
