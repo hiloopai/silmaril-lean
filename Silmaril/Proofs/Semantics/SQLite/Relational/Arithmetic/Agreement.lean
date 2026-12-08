@@ -24,11 +24,11 @@ with the auto-generated equation lemmas works, and `rfl` works after `cases` spl
 The recursive functions `Expr.evalChecked`, `Expr.evalSqlite`, and `Expr.noOverflow`
 use WF-recursion, so their fixpoints are not definitionally equal to their bodies.
 We use `simp only [Expr.evalChecked, Expr.evalSqlite]` to unfold via the auto-generated
-equation lemmas. For `Expr.noOverflow`, the auto-generated equation lemma produces
-Classical.choice artifacts that are unusable, so we decompose noOverflow hypotheses
-using `have ⟨...⟩ := h` which works via `whnf` (it only needs to find the `And` head
-constructor, without checking that component types are definitionally equal to any
-particular form). -/
+equation lemmas. For `Expr.noOverflow`, we use `unfold Expr.noOverflow at h` which
+applies the equation lemma and WHNF-normalizes (including iota-reduction on the
+constructor argument), giving the per-constructor `And` form. Then `obtain ⟨...⟩ := h`
+destructures it. Direct `have ⟨...⟩ := h` without `unfold` fails because the WFR
+fixpoint type is not recognized as an inductive type. -/
 
 namespace Silmaril.SQLite.Relational.Arithmetic.Proofs.Arithmetic
 
@@ -157,8 +157,10 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
     expr.evalChecked ops env = expr.evalSqlite ops env
   | .lit _, _ => rfl
   | .binop op lhs rhs, h => by
-    -- Decompose noOverflow via whnf (have ⟨...⟩ works; change does not)
-    have ⟨h_lhs, h_rhs, h_op⟩ := h
+    -- Decompose noOverflow: unfold applies the equation lemma + WHNF iota-reduces
+    -- on the .binop constructor, giving the And form; then obtain destructures it
+    unfold Expr.noOverflow at h
+    obtain ⟨h_lhs, h_rhs, h_op⟩ := h
     -- Unfold evalChecked/evalSqlite via auto-generated equation lemmas
     simp only [Expr.evalChecked, Expr.evalSqlite]
     rw [eval_agree_of_noOverflow ops env lhs h_lhs,
@@ -177,8 +179,9 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
     · rfl
     · rfl
   | .neg operand, h => by
-    -- Decompose noOverflow via whnf
-    have ⟨h_op, h_neg⟩ := h
+    -- Decompose noOverflow via unfold + obtain
+    unfold Expr.noOverflow at h
+    obtain ⟨h_op, h_neg⟩ := h
     -- Unfold evalChecked/evalSqlite via auto-generated equation lemmas
     simp only [Expr.evalChecked, Expr.evalSqlite]
     rw [eval_agree_of_noOverflow ops env operand h_op]
@@ -191,8 +194,9 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
       exact h_neg v hv_checked e
     · rfl
   | .call _name args, h => by
-    -- Decompose noOverflow via whnf
-    have ⟨h_args, _⟩ := h
+    -- Decompose noOverflow via unfold + obtain
+    unfold Expr.noOverflow at h
+    obtain ⟨h_args, _⟩ := h
     -- Unfold evalChecked/evalSqlite via auto-generated equation lemmas
     simp only [Expr.evalChecked, Expr.evalSqlite]
     have hmaps : args.map (Expr.evalChecked ops env) = args.map (Expr.evalSqlite ops env) := by
@@ -245,9 +249,9 @@ theorem eval_unknown_function (ops : RealOps) (env : FunEnv) (name : String) (ar
     (h : env.lookup name args.length = none)
     (hargs : ∀ arg, arg ∈ args → ∃ v, arg.evalChecked ops env = .value v) :
     ∃ n, (Expr.call name args).evalChecked ops env = .error (.unknownFunction name n) := by
-  refine ⟨args.length, ?_⟩
   simp only [Expr.evalChecked]
   obtain ⟨hno_err, hlen⟩ := map_all_values ops env args hargs
   simp only [hno_err, hlen, h]
+  exact ⟨args.length, rfl⟩
 
 end Silmaril.SQLite.Relational.Arithmetic.Proofs.Arithmetic
