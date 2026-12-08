@@ -256,4 +256,195 @@ theorem PredicateComp.eraseToFilter_ofFilter_temporal (f : F) (v : Temporal) :
     some (.temporal f v) := by
   simp [ofFilter, eraseToFilter?, Predicate.toFilter?]
 
+/-! ## Field and datum conditional forms (VL v5.21.0)
+
+VL v5 supports three conditional encoding forms:
+
+| Outer encoding | Condition branch | Array? | Example |
+|---|---|---|---|
+| field/datum def | **value** conditions | yes | `{field: "Origin", condition: [{param: "sel", value: "red"}]}` |
+| value only | **field** condition | no (single) | `{value: "grey", condition: {param: "sel", field: "Origin", type: "nominal"}}` |
+| value only | **datum** condition | no (single) | `{value: 0, condition: {test: "datum.x > 50", datum: 100}}` |
+
+The existing `ConditionalValue` / `RichChannelDef` model the first form
+(value conditions on a field base).  The types below model the second and
+third forms, and `FullChannelDef` captures all three with channel-aware
+validation by construction: invalid combinations (e.g. field base + field
+condition) are unrepresentable. -/
+
+/-- A field conditional encoding: pairs a condition guard with a field-based
+channel encoding.  VL v5 JSON: `{test/param: ..., field: ..., type: ...}`.
+
+Only valid on channels where the outer encoding is a **value**.
+Single only (no array form). -/
+structure FieldConditionalValue (F : Type) (Temporal : Type) where
+  /-- The condition guard. -/
+  condition : ConditionTest F Temporal
+  /-- The field encoding that applies when the condition is true.
+  The `value` field of `ChannelDef` should be `none` for well-formed
+  field conditionals. -/
+  encoding : ChannelDef F Temporal
+  deriving Repr
+
+/-- A datum conditional encoding: pairs a condition guard with a datum
+literal value.  VL v5 JSON: `{test/param: ..., datum: ...}`.
+
+Only valid on channels where the outer encoding is a **value**.
+Single only (no array form).  The datum goes through the channel's
+scale transform (unlike `value` which is in visual space). -/
+structure DatumConditionalValue (F : Type) (Temporal : Type) where
+  /-- The condition guard. -/
+  condition : ConditionTest F Temporal
+  /-- The datum value (in data space, will be scaled). -/
+  datum : Json.Scalar Json.Decimal
+  deriving Repr
+
+/-! ## Full channel definition with channel-aware validation
+
+`FullChannelDef` captures all three conditional forms.  Invalid
+combinations are unrepresentable by construction:
+
+- `.fieldBase` only takes value conditions (no field/datum condition
+  on a field base)
+- `.valueWithField` / `.valueWithDatum` take a single field/datum
+  condition (no array, no value condition on a value base)
+
+This is the type-level encoding of VL v5.21.0's conditional encoding
+rules. -/
+
+/-- A full channel definition covering all VL v5.21.0 conditional forms.
+
+The constructors enforce channel-aware validation:
+- Field/datum base → value condition branches (array)
+- Value base → single field or datum condition
+- Invalid combinations cannot be constructed -/
+inductive FullChannelDef (F : Type) (Temporal : Type) where
+  /-- Outer field/datum encoding with value condition branches.
+  Array allowed; first-match-wins in evaluation order.
+  This matches the existing `RichChannelDef` form. -/
+  | fieldBase
+      (base : ChannelDef F Temporal)
+      (conditions : List (ConditionalValue F Temporal) := [])
+  /-- Outer value encoding with a single field condition branch.
+  When the condition is true, the field encoding overrides the value. -/
+  | valueWithField
+      (value : Json.Scalar Json.Decimal)
+      (condition : FieldConditionalValue F Temporal)
+  /-- Outer value encoding with a single datum condition branch.
+  When the condition is true, the datum (in data space) overrides the value. -/
+  | valueWithDatum
+      (value : Json.Scalar Json.Decimal)
+      (condition : DatumConditionalValue F Temporal)
+  /-- Plain value encoding with no condition. -/
+  | valuePlain
+      (value : Json.Scalar Json.Decimal)
+  deriving Repr
+
+/-! ### Embedding and projection -/
+
+variable {F Temporal : Type} in
+/-- Embed a `RichChannelDef` into the unified `FullChannelDef`.
+Always succeeds: the existing form maps to `.fieldBase`. -/
+def FullChannelDef.ofRich (rch : RichChannelDef F Temporal) : FullChannelDef F Temporal :=
+  .fieldBase rch.base (rch.condition.getD [])
+
+variable {F Temporal : Type} in
+/-- Project a `FullChannelDef` back to a `RichChannelDef`.
+Succeeds for `.fieldBase` and `.valuePlain`; returns `none` for
+field/datum conditional forms (which `RichChannelDef` cannot represent). -/
+def FullChannelDef.toRich? : FullChannelDef F Temporal → Option (RichChannelDef F Temporal)
+  | .fieldBase base conds =>
+    some { base := base, condition := if conds.isEmpty then none else some conds }
+  | .valuePlain value =>
+    some { base := { value := value }, condition := none }
+  | .valueWithField _ _ => none
+  | .valueWithDatum _ _ => none
+
+variable {F Temporal : Type} in
+/-- The `RichChannelDef` round-trip: embed then project back recovers
+the original (modulo `none` ↔ `some []` normalization). -/
+theorem FullChannelDef.toRich_ofRich_fieldBase
+    (base : ChannelDef F Temporal) (conds : List (ConditionalValue F Temporal))
+    (h : conds ≠ []) :
+    (FullChannelDef.ofRich { base := base, condition := some conds }).toRich? =
+    some { base := base, condition := some conds } := by
+  simp [ofRich, toRich?, h]
+
+/-! ### Explicit rejection of invalid forms
+
+The following function provides dynamic validation for cases where
+the outer encoding and condition shape are not statically known.
+It explicitly rejects invalid combinations rather than silently
+dropping the condition. -/
+
+/-- Channel encoding context: does the outer definition use a field-based
+encoding or a value-only encoding? -/
+inductive OuterKind where
+  /-- Outer encoding references a data field (has `field` or `type`). -/
+  | fieldBased
+  /-- Outer encoding is a constant value (only `value` is set). -/
+  | valueBased
+  deriving DecidableEq, Repr
+
+variable {F Temporal : Type} in
+/-- Classify a `ChannelDef` as field-based or value-based.
+Field-based: has `field` or `type` set.
+Value-based: only `value` is set (no field, no type). -/
+def classifyOuter (ch : ChannelDef F Temporal) : OuterKind :=
+  if ch.field.isSome || ch.type.isSome then .fieldBased
+  else .valueBased
+
+/-- The kind of a conditional branch (what it provides when true). -/
+inductive BranchKind where
+  | value | fieldDef | datumDef
+  deriving DecidableEq, Repr
+
+/-- A conditional branch: what the condition provides when true.
+VL v5.21.0 supports three branch kinds on encoding channels. -/
+inductive ConditionalBranch (F : Type) (Temporal : Type) where
+  /-- Value conditional: provides a constant value. -/
+  | value (cv : ConditionalValue F Temporal)
+  /-- Field conditional: provides a field encoding. -/
+  | fieldDef (fcv : FieldConditionalValue F Temporal)
+  /-- Datum conditional: provides a datum literal. -/
+  | datumDef (dcv : DatumConditionalValue F Temporal)
+  deriving Repr
+
+/-- Wire validation result for a conditional encoding. -/
+inductive ValidationResult (F : Type) (Temporal : Type) where
+  /-- Valid channel definition. -/
+  | ok (ch : FullChannelDef F Temporal)
+  /-- Invalid combination with a reason. -/
+  | invalid (reason : String)
+  deriving Repr
+
+variable {F Temporal : Type} in
+/-- Validate a conditional encoding from its parts.
+
+**Explicitly rejects** (returns `.invalid` with reason):
+- Field base + field condition (`"field base cannot have field condition"`)
+- Field base + datum condition (`"field base cannot have datum condition"`)
+- Value base + value condition list (`"value base cannot have value conditions; use field base"`)
+
+**Accepts:**
+- Field base + value conditions → `.fieldBase`
+- Value base + field condition → `.valueWithField`
+- Value base + datum condition → `.valueWithDatum` -/
+def validateConditional
+    (base : ChannelDef F Temporal)
+    (branch : ConditionalBranch F Temporal) : ValidationResult F Temporal :=
+  match classifyOuter base, branch with
+  | .fieldBased, .value cv =>
+    .ok (.fieldBase base [cv])
+  | .valueBased, .fieldDef fcv =>
+    .ok (.valueWithField (base.value.getD none) fcv)
+  | .valueBased, .datumDef dcv =>
+    .ok (.valueWithDatum (base.value.getD none) dcv)
+  | .fieldBased, .fieldDef _ =>
+    .invalid "field base cannot have field condition"
+  | .fieldBased, .datumDef _ =>
+    .invalid "field base cannot have datum condition"
+  | .valueBased, .value _ =>
+    .invalid "value base cannot have value conditions; use field base"
+
 end Silmaril.Formats.VegaLite.Condition
