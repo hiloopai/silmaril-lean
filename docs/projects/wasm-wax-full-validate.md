@@ -313,8 +313,27 @@ There is no fuel and no size or depth bound. `CompleteDead/Tests` derives the ve
 module with the bodies `unreachable; select; ref.is_null` and
 `local.get 0; return; drop; local.get 0`.
 
-**Not proved yet:** `br_table`, `return_call*`, `br_on_*`, `ref.get_desc`,
-`ref.cast_desc_eq`, the extern/any conversions and legacy `try`.
+### `br_table` and tail calls (`CompletePoly`)
+
+`fragPL` is `fragDL` plus `br_table`, `return_call`, `return_call_ref` and
+`return_call_indirect`, anywhere, dead code included. The proof abstracts `CompleteDead`'s
+induction over its flat steps: for any predicate `p` whose instructions preserve the state
+relation, the closure `fragC p` under `block`, `loop`, `if` and `try_table` is complete
+(`checkBody_completeC`, proofs). `br_table` is accepted when its operands match every
+label; for its `InstrT` rule, the operands match the shared label type `L` and so, by
+subtyping, every target label. The tail calls are accepted when the operands match the
+callee's parameters.
+- `checkBody_completeP`: a `BodyB`-typed `fragPL` body is accepted under `Ctx.SubLaws` and
+  `Ctx.RefUp`.
+- `checkModule_ok_iff_bodyP`: the module-level equivalence on `fragPL`, with soundness via
+  `fragF3L_of_fragPL`. `fragPL_of_fragDL` gives the inclusion of the previous fragment.
+
+As before, `checkTypes` and `checkDecls` stay executable checks; these results are about
+body acceptance only. `CompletePoly/Tests` derives the verdict of a module with the bodies
+`local.get 0; local.get 0; br_table 0` and `unreachable; return_call 0`.
+
+**Not proved yet:** `br_on_*`, `ref.get_desc`, `ref.cast_desc_eq`, the extern/any
+conversions and legacy `try`.
 
 ## Metadata, separate from validity
 
