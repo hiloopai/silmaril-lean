@@ -125,11 +125,18 @@ may-observation sets for this same family, with separate actual-head/store D
 adequacy and unchanged next-callee-only lookup. It does not infer global facts
 from these finite/local terminal lemmas.
 
-**Still open in THIS two-import family:** native SOS execution/necessity, both
-adapter contracts and transport/reflection, native divergence and native/Core
-public observation equality. Finite success/exclusion and local terminal facts
+The [native scheduled finite successor](wasm-v1-native-schedule.md) now adds
+actual native compositional executions/instantiation, store-sensitive mixed
+return/trap witnesses, BOTH-adapter finite transport and conditional erased
+finite reflection with separate same-already-chosen-endpoint/head/token
+ReplyLift. The concrete callback family discharges both adapter contracts and
+WF/frontier obligations separately from local lookup. Native raw-frame traces
+are direct execution; their all-finite-instantiation exclusion is portable.
+
+**Still open in THIS two-import family:** unconditional native raw-state
+necessity, native divergence and native/Core public observation equality. Finite success/exclusion and local terminal facts
 alone do not assert global termination or absence of divergence. Arbitrary
 carriers, aliasing/reordered supplied addresses, other original stores/bodies/
 profiles and foreign Core reference/throw replies are not covered. Unrestricted
-W2 remains open. Existing stronger adapter hypotheses, when used in a future
-slice, must be stated separately from the weaker next-callee-only lookup here.
+W2 remains open. The finite successor states its stronger adapter hypotheses
+separately from the weaker next-callee-only lookup here.

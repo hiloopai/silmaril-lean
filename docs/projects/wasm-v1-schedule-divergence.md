@@ -135,9 +135,12 @@ No sorry/new axiom/native_decide, runtime/host/semantics/adapter/default-root/
 region/dependency-lock change. Only propext/Classical.choice/Quot.sound allowed.
 
 Global divergence and complete Core observations are NOW proved on this fixed
-scheduled domain, not still deferred. Native execution, both adapters and their
-stronger contracts, native divergence/reflection and native/Core public equality
-for this two-import family remain open. Arbitrary bodies/carriers/input stores/
+scheduled domain, not still deferred. The [native finite scheduled successor](wasm-v1-native-schedule.md)
+now provides real native execution/instantiation, both finite adapters and a
+concrete discharge of their stronger contracts, plus conditional erased finite
+reflection with same-chosen-endpoint/head/token ReplyLift. Native divergence,
+unconditional raw-state necessity and native/Core public equality for this
+two-import family remain open. Arbitrary bodies/carriers/input stores/
 profiles, aliased or reordered supplied import addresses, foreign Core replies
 and unrestricted W2 remain open. Local next-callee lookup does not assert
 adapter compatibility of identity replacement/deletion, nor does forward
