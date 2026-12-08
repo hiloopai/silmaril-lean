@@ -2239,6 +2239,40 @@ mutable, untyped or exported globals, `f32`/`f64` globals, and initializers othe
 literal. The instance lives in `GlobalConstI64RoundTrip`, not `Param.PipelineBytes`; the two
 modules can be imported together.
 
+### The `i32` constant global with an optional export (`GlobalConstExp*`)
+
+`gConstI32Exp b exp` is `gConstI32 b`, with the export list replaced by
+`(exp.map (· ↦ global 0)).toList ++ ["run" ↦ func 0]`. For `exp = none` it is `gConstI32 b`
+(`gConstI32Exp_none`, by `rfl`). For every `b : BitVec 32` and every `exp`:
+* `gConstI32Exp_pipeline (hexp : exp ≠ some "run")`: production
+  `RoundTrip.pipeline (gConstI32Exp b exp) = .ok (gConstI32Exp b exp)`. The `none` case is
+  the merged `gConstI32_pipeline`;
+* `bytesClosed_gConstI32Exp` (`bytesClosed_of_pipeline` on that fixed point) and
+  `gConstI32Exp_bytesClosed_encoded`, in the shape of `gConstI32_bytesClosed_encoded`. The
+  latter also takes `hsz : ∀ n, exp = some n → n.utf8ByteSize + 14 < 2 ^ 32`.
+
+The fixed point is through `RoundTrip.compileCore`, via `RoundTrip.pipeline`. It is not a
+statement about `Pipeline.compile`. The caller supplies **no fuel hypothesis**: the proof
+unfolds the lowering dispatcher's internal cap. The premises are genuine production
+requirements:
+* `n ≠ "run"`: validation inside decompile requires distinct export names, and lowering's
+  module check rejects a duplicate export;
+* `L + 14 < 2 ^ 32`, for the name's UTF-8 size `L`, is needed only for encoder success. The
+  encoder writes `L` and the export section's byte length `L + |encU L| + 9` as `u32`s.
+
+**Domain restriction.** The global's export comes first. Production decompile rejects the
+order `["run" ↦ func 0, n ↦ global 0]`, and that order is not covered.
+
+The name is symbolic throughout. It is rendered by `Render.stringLit` on its UTF-8 bytes, as
+`#[export = "…"]` on the `const g_0` field, and lexed as a single `STRING` token of any length.
+The stages are:
+* `Param/GlobalConstExp/Thms`: decompile, encoder success, render, parse and the located
+  source prefix;
+* `LexInt/GConstExp/Thms`: production `lex` of the rendered text;
+* `Param/GlobalConstExpLower/Thms`: `lowerModule`, `resolveToCore` and `compileCore`;
+* `Param/GlobalConstExpRoundTrip/Thms`: the compositions above. `Tests` checks the statements,
+  the `none` case, and the name `"g\"é"` (a quote and a non-ASCII character).
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
