@@ -34,4 +34,23 @@ theorem raw_mode_preserves_bytes {Ast : Type u}
     adaptResource (.preserveRaw : ResourceMode Ast) resource = .ok (.raw resource.bytes) :=
   Silmaril.Proofs.Formats.WebTiles.raw_mode_preserves_bytes resource
 
+/-- The generic input keeps the tile name and each declaration's path, CID (as resolver key) and
+    declared media type, in order. Only string-valued metadata entries are projected; the complete
+    metadata stays in `MaslDeclaration.metadata`. -/
+theorem maslInputOf_projection (name : String) (declarations : List MaslDeclaration) :
+    (maslInputOf name declarations).name = name ∧
+    (maslInputOf name declarations).declared.map (·.path) = declarations.map (·.path) ∧
+    (maslInputOf name declarations).declared.map (·.ref) = declarations.map (·.cid) ∧
+    (maslInputOf name declarations).declared.map (·.mediaType) =
+      declarations.map (·.mediaType) :=
+  Silmaril.Proofs.Formats.WebTiles.maslInputOf_projection name declarations
+
+/-- A produced `MaslTile` retains the input bytes, one declaration per validated MASL resource,
+    and an `input` that is exactly the projection of those declarations. No resource is acquired. -/
+theorem parseMasl_retains {bytes : Bytes} {tile : MaslTile} (h : parseMasl bytes = .ok tile) :
+    tile.manifestBytes = bytes ∧
+    tile.declarations = tile.manifest.val.resources.map maslDeclarationOf ∧
+    tile.input = maslInputOf tile.input.name tile.declarations :=
+  Silmaril.Proofs.Formats.WebTiles.parseMasl_retains h
+
 end Silmaril.Formats.WebTiles
