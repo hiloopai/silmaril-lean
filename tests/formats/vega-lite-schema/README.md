@@ -12,17 +12,22 @@ total `Silmaril.Formats.Json.render`, and prints NDJSON to stdout.
 
 `validate.mjs` reads that NDJSON, wraps each encoding in a minimal VL
 spec, and validates it against the schema shipped in the `vega-lite`
-npm package (pinned at `5.21.0` in `package.json`).
+npm package (pinned at `5.21.0` in `package.json`).  The validator fails
+closed: it rejects malformed records, missing or duplicate case IDs,
+unexpected channels or validity flags, and wrong total counts.
 
 ## Running
 
+From the repo root (requires built VegaLite modules):
+
 ```sh
 # One-time: install validator deps (node_modules is gitignored)
-cd tests/formats/vega-lite-schema && npm ci && cd ../../..
+( cd tests/formats/vega-lite-schema && npm ci )
 
-# Run (from repo root; requires built VegaLite modules)
+# Emit fixtures, then validate (preserves Lean exit status)
 lake env lean --run tests/formats/vega-lite-schema/EmitFixtures.lean \
-  | node tests/formats/vega-lite-schema/validate.mjs
+  > /tmp/vl-fixtures.ndjson \
+  && node tests/formats/vega-lite-schema/validate.mjs < /tmp/vl-fixtures.ndjson
 ```
 
 ## Schema provenance
