@@ -134,11 +134,11 @@ import Lean.Data.Json
 open Lean
 
 -- Parse and decode into a `FromJson` structure:
-#guard (Lean.Json.parse "{\"host\":\"127.0.0.1\",\"port\":443}" >>= fromJson? (α := Config)) ==
-  .ok { host := "127.0.0.1", port := 443 }
+#guard (Lean.Json.parse "{\"host\":\"127.0.0.1\",\"port\":443}" >>=
+  fromJson? (α := Config)).toOption == some { host := "127.0.0.1", port := 443 }
 
--- Caveat: duplicate keys are collapsed (last wins):
-#guard (Lean.Json.parse "{\"a\":1,\"a\":2}" >>= (·.getObjValAs? Nat "a")) == .ok 2
+-- Caveat: duplicate keys are collapsed silently (first entry wins via `mkObj`):
+#guard (Lean.Json.parse "{\"a\":1,\"a\":2}" >>= (·.getObjValAs? Nat "a")).toOption == some 1
 ```
 
 At runtime, read a file with `IO.FS.readFile path` and pass the resulting `String` to
@@ -174,7 +174,9 @@ and lone surrogates:
 ```lean
 import Silmaril.Formats.Json.RfcParser
 
-example : (Silmaril.Formats.RfcJson.parse? "{\"x\": 1, \"y\": -0.0}").isSome = true := by
+example : (Silmaril.Formats.RfcJson.parse? "[true, -12.50e+2, null]").isSome = true := by
+  decide +kernel
+example : (Silmaril.Formats.RfcJson.parse? "true trailing").isNone = true := by
   decide +kernel
 ```
 

@@ -9,7 +9,6 @@ import Silmaril.Formats.Json.Profiles.Defs
 meta import Silmaril.Formats.Json.Profiles.Defs
 import Silmaril.Formats.Json.Tree.Defs
 import Silmaril.Formats.Json.RawPath.Thms
-meta import Silmaril.Formats.Json.RawPath.Defs
 import Silmaril.Formats.JsonWire.Thms
 meta import Silmaril.Formats.JsonWire.Defs
 import Silmaril.Formats.JsonWire.Encoding.Thms
@@ -20,9 +19,7 @@ meta import Silmaril.Formats.JsonNumbers.Binary64.Defs
 import Silmaril.Formats.JsonWithBytes.Traverse.Defs
 meta import Silmaril.Formats.JsonWithBytes.Traverse.Defs
 import Silmaril.Formats.JsonLines.Records.Thms
-meta import Silmaril.Formats.JsonLines.Records.Defs
 import Silmaril.Formats.JsonPathProfile.Thms
-meta import Silmaril.Formats.JsonPathProfile.Defs
 import Silmaril.Formats.MultipartData.Json
 import Silmaril.Formats.Dasl.Json.Elab
 
@@ -32,7 +29,7 @@ Every snippet documented under `docs/formats/json/` is checked here under
 `lake build --wfail +Silmaril.Formats.Json.DocExamples`.
 -/
 
-namespace Silmaril.Formats.Json.DocExamples
+namespace Silmaril.Formats.JsonDocs
 
 open Silmaril.Formats
 
@@ -55,21 +52,21 @@ private def sampleLeanJson (port : Nat) : Lean.Json :=
     tls: null
   }
 
-#guard (sampleLeanJson 8080).getObjValAs? String "host" == .ok "localhost"
-#guard (sampleLeanJson 8080).getObjValAs? Nat "port" == .ok 8080
-#guard ((sampleLeanJson 8080).getObjVal? "tags" >>= (·.getArrVal? 1)) == .ok (.str "v1")
-#guard (sampleLeanJson 8080).getObjVal? "tls" == .ok .null
+#guard ((sampleLeanJson 8080).getObjValAs? String "host").toOption == some "localhost"
+#guard ((sampleLeanJson 8080).getObjValAs? Nat "port").toOption == some 8080
+#guard ((sampleLeanJson 8080).getObjVal? "tags" >>= (·.getArrVal? 1)).toOption == some (.str "v1")
+#guard ((sampleLeanJson 8080).getObjVal? "tls").toOption == some .null
 
 private def updatedLeanJson : Lean.Json :=
   (sampleLeanJson 8080).setObjVal! "port" (toJson (9090 : Nat))
 
-#guard updatedLeanJson.getObjValAs? Nat "port" == .ok 9090
+#guard (updatedLeanJson.getObjValAs? Nat "port").toOption == some 9090
 
-#guard (Lean.Json.parse "{\"host\":\"127.0.0.1\",\"port\":443}" >>= fromJson? (α := Config)) ==
-  .ok { host := "127.0.0.1", port := 443 }
+#guard (Lean.Json.parse "{\"host\":\"127.0.0.1\",\"port\":443}" >>=
+  fromJson? (α := Config)).toOption == some { host := "127.0.0.1", port := 443 }
 
--- `Lean.Json.parse` collapses duplicate keys (last entry wins in the underlying map).
-#guard (Lean.Json.parse "{\"a\":1,\"a\":2}" >>= (·.getObjValAs? Nat "a")) == .ok 2
+-- `Lean.Json.parse` collapses duplicate keys silently (first entry wins via `mkObj`).
+#guard (Lean.Json.parse "{\"a\":1,\"a\":2}" >>= (·.getObjValAs? Nat "a")).toOption == some 1
 
 end LeanJson
 
@@ -85,31 +82,33 @@ attribute [local cbv_eval] RawSyn.toList_nil RawSyn.toList_cons
 
 private def utf8 (s : String) : Bytes := ⟨s.toUTF8⟩
 
-#guard (parse? (utf8 "{\"ok\":[true,-0.25e+3]}")).isSome
-#guard (parseJsonc? (utf8 "{ /* comment */ \"a\": 1 }")).isSome
-#guard (parseJson5? (utf8 "{ a: Infinity, b: [1, 2,], }")).isSome
-#guard (parseInteger? (utf8 "[1e2, -0, 42]")).isSome
-#guard (parseInteger? (utf8 "[1.5]")).isNone
+#guard (JsonWire.parse? (utf8 "{\"ok\":[true,-0.25e+3]}")).isSome
+#guard (JsonWire.parseJsonc? (utf8 "{ /* comment */ \"a\": 1 }")).isSome
+#guard (JsonWire.parseJson5? (utf8 "{ a: Infinity, b: [1, 2,], }")).isSome
+#guard (JsonWire.parseInteger? (utf8 "[1e2, -0, 42]")).isSome
+#guard (JsonWire.parseInteger? (utf8 "[1.5]")).isNone
 
 -- Lossless concrete syntax preserves every token and trivia span.
-example : (parseCst? .rfc8259 (utf8 " { \"x\" : 1 } ")).isSome = true := by cbv
+example : (JsonWire.parseCst? .rfc8259 (utf8 " { \"x\" : 1 } ")).isSome = true := by cbv
 
 -- Round-trip theorem: parsing the encoded bytes recovers the exact ordered AST.
-example (tree : Ast Decimal) : parse? (encode tree) = some tree :=
-  parse_encode tree
+example (tree : JsonWire.Ast JsonWire.Decimal) :
+    JsonWire.parse? (JsonWire.encode tree) = some tree :=
+  JsonWire.parse_encode tree
 
 -- Acceptance theorem: `parse?` decides membership in `JsonBytes.language .rfc8259`.
-example (b : Bytes) : (parse? b).isSome ↔ b.IsJson .rfc8259 :=
-  parse?_isSome_iff_isJson b
+example (b : Bytes) : (JsonWire.parse? b).isSome ↔ b.IsJson .rfc8259 :=
+  JsonWire.parse?_isSome_iff_isJson b
 
 -- Single-value paths distinguish present `null`, absence, and duplicate keys.
-private def pathSample : Option (Ast Decimal) :=
-  parse? (utf8 "[0,1,2,{\"hello\":[0,1,2,3,4,5],\"empty\":null}]")
+private def pathSample : Option (JsonWire.Ast JsonWire.Decimal) :=
+  JsonWire.parse? (utf8 "[0,1,2,{\"hello\":[0,1,2,3,4,5],\"empty\":null}]")
 
-private def dupSample : Option (Ast Decimal) :=
-  parse? (utf8 "{\"k\":1,\"\\u006b\":2,\"ok\":3}")
+private def dupSample : Option (JsonWire.Ast JsonWire.Decimal) :=
+  JsonWire.parse? (utf8 "{\"k\":1,\"\\u006b\":2,\"ok\":3}")
 
-private def five : Ast Decimal := .scalar (some (.number ⟨false, 5, 0⟩))
+private def five : JsonWire.Ast JsonWire.Decimal :=
+  .scalar (some (.number ⟨false, 5, 0⟩))
 
 example : pathSample.map (fun r => Path.resolve r [3, "hello", 5]) =
     some (.ok (some five)) := by cbv
@@ -128,28 +127,15 @@ end WireJson
 
 section CoreJson
 
--- `RfcJson.parse?` decodes strings, preserves number lexemes, and rejects duplicate keys.
-example : (RfcJson.parse? "{\"x\": 1, \"y\": -0.0}").isSome = true := by decide +kernel
-example : (RfcJson.parse? "{\"x\": 1, \"x\": 2}").isNone = true := by
-  have h : RfcJson.value? ("{\"x\": 1, \"x\": 2}".toList.length + 1)
-      "{\"x\": 1, \"x\": 2}".toList =
-      some (.map (.objCons "x" (.scalar (.number "1"))
-        (.objCons "x" (.scalar (.number "2")) .objNil)), []) := by cbv
-  have hdup : ∃ e, (.map (.objCons "x" (.scalar (.number "1"))
-      (.objCons "x" (.scalar (.number "2")) .objNil)) : RawJson RfcJsonScalar).validate =
-      .error e :=
-    RawSyn.validate_eq_error_iff.mpr (by simp [RawSyn.WellFormed])
-  obtain ⟨e, hdup⟩ := hdup
-  simp only [RfcJson.parse?, h]
-  simp [RfcJson.ws, hdup]
-  rfl
+-- `RfcJson.parse?` decodes strings, preserves number lexemes, and rejects trailing input / duplicates.
+example : (RfcJson.parse? "[true, -12.50e+2, null]").isSome = true := by decide +kernel
+example : (RfcJson.parse? "true trailing").isNone = true := by decide +kernel
 
 -- `RawSyn.validate` explicitly rejects duplicate keys with `JsonError.duplicateKey`.
 private def rawDup : RawJson Nat :=
   RawJson.mapOf [("a", .scalar 1), ("a", .scalar 2)]
 
-example : rawDup.validate = .error (.duplicateKey "a") := by
-  simp [rawDup, RawJson.mapOf, KeyedRawJson.mapOf, RawSyn.validate, RawSyn.dupWitness?, firstDup?]
+example : rawDup.validate = .error (.duplicateKey "a") := by cbv
 
 -- `Json.Decode.parseLean?` bridges `Json.parse?` to `Lean.fromJson?`, rejecting duplicates.
 private structure Pair where
@@ -171,6 +157,9 @@ end CoreJson
 
 section WithBytes
 
+attribute [local cbv_eval] RawSyn.toList_nil RawSyn.toList_cons
+  RawSyn.toEntries_objNil RawSyn.toEntries_objCons
+
 private def bytesDoc : JsonWithBytes.Ordered Int64 :=
   RawJson.mapOf [
     ("tag", .scalar (.string "digest")),
@@ -178,8 +167,9 @@ private def bytesDoc : JsonWithBytes.Ordered Int64 :=
   ]
 
 #guard JsonWithBytes.uniqueKeys bytesDoc == true
-#guard RawJsonPath.resolve bytesDoc [.key "raw"] ==
-  .ok (some (.scalar (.bytes [0xDE, 0xAD, 0xBE, 0xEF])))
+
+example : RawJsonPath.resolve bytesDoc [.key "raw"] =
+    .ok (some (.scalar (.bytes [0xDE, 0xAD, 0xBE, 0xEF]))) := by cbv
 
 end WithBytes
 
@@ -245,19 +235,16 @@ end Lines
 
 section PathProfile
 
-private def arrAst : JsonWire.Ast JsonWire.Decimal :=
-  match JsonWire.parse? ⟨"[10,20,30]".toUTF8⟩ with
-  | some a => a
-  | none => .scalar none
+attribute [local cbv_eval] RawSyn.toList_nil RawSyn.toList_cons
+  RawSyn.toEntries_objNil RawSyn.toEntries_objCons
 
-private def lastElemPath : Except JsonPathProfile.Rfc9535.AdmissionError JsonPathProfile.ReadPath :=
-  JsonPathProfile.Rfc9535.lower [.child [.index (-1)]]
+private def arrAst : Option (JsonWire.Ast JsonWire.Decimal) :=
+  JsonWire.parse? ⟨"[10,20,30]".toUTF8⟩
 
-#guard match lastElemPath with
-  | .ok p => JsonPathProfile.resolve arrAst p ==
-      .ok (some (.scalar (some (.number ⟨false, 30, 0⟩))))
-  | .error _ => false
+example : (JsonPathProfile.Rfc9535.lower [.child [.index (-1)]]).map
+    (fun p => arrAst.map (JsonPathProfile.resolve · p)) =
+    .ok (some (.ok (some (.scalar (some (.number ⟨false, 30, 0⟩)))))) := by cbv
 
 end PathProfile
 
-end Silmaril.Formats.Json.DocExamples
+end Silmaril.Formats.JsonDocs

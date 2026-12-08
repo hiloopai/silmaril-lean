@@ -35,7 +35,7 @@ Nothing in this directory documents unmerged Pointer, jq, or CLI APIs as existin
 
 | Goal | Recommended flavor | Entry point | Key tradeoff |
 | --- | --- | --- | --- |
-| Everyday Lean tooling, CLI config, `FromJson`/`ToJson` | `Lean.Json` (Lean core) | `Lean.Data.Json` (`json%`, `Json.parse`) | Ergonomic and fast; no Silmaril byte-language proof; `Json.parse` collapses duplicate keys (last wins) |
+| Everyday Lean tooling, CLI config, `FromJson`/`ToJson` | `Lean.Json` (Lean core) | `Lean.Data.Json` (`json%`, `Json.parse`) | Ergonomic and fast; no Silmaril byte-language proof; `Json.parse` collapses duplicate keys silently (first wins) |
 | Verified RFC 8259 / JSONC / JSON5 byte parsing, CST, or printing | `Silmaril.Formats.JsonWire` | `Silmaril.Formats.JsonWire.Thms` (`parse?`, `parseCst?`, `encode`) | Proved exact acceptance of `JsonBytes.language .rfc8259` (`parse?_isSome_iff`) and round-trip (`parse_encode`); keeps order, duplicates, UTF-16 surrogates, and exact `Decimal`s |
 | Extensional mathematical JSON trees (order-independent, no duplicates) | `Silmaril.Formats.Json` / `RfcJson` | `Silmaril.Formats.Json.Extensional`, `Json.RfcParser` | Objects are `Finset`-indexed families; duplicate keys are unrepresentable (`RawSyn.validate` rejects them) |
 | Canonical sorted raw representative of an extensional tree | `Silmaril.Formats.OrderedJson` | `Silmaril.Formats.Json.Ordered` | Unique sorted-key raw tree (`SortedKeys` proof); data-level canonicalization, not JCS byte canonicalization |

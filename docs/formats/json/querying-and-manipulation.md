@@ -21,10 +21,10 @@ currently on `main`. All snippets are verified in
 ```lean
 import Lean.Data.Json
 
-#guard (sampleLeanJson 8080).getObjValAs? String "host" == .ok "localhost"
-#guard (sampleLeanJson 8080).getObjValAs? Nat "port" == .ok 8080
-#guard ((sampleLeanJson 8080).getObjVal? "tags" >>= (·.getArrVal? 1)) == .ok (.str "v1")
-#guard (sampleLeanJson 8080).getObjVal? "tls" == .ok .null
+#guard ((sampleLeanJson 8080).getObjValAs? String "host").toOption == some "localhost"
+#guard ((sampleLeanJson 8080).getObjValAs? Nat "port").toOption == some 8080
+#guard ((sampleLeanJson 8080).getObjVal? "tags" >>= (·.getArrVal? 1)).toOption == some (.str "v1")
+#guard ((sampleLeanJson 8080).getObjVal? "tls").toOption == some .null
 ```
 
 ### 1.2 `JsonWire.Path` (checked single-value paths with mixed literals)
@@ -77,8 +77,9 @@ private def bytesDoc : JsonWithBytes.Ordered Int64 :=
   ]
 
 #guard JsonWithBytes.uniqueKeys bytesDoc == true
-#guard RawJsonPath.resolve bytesDoc [.key "raw"] ==
-  .ok (some (.scalar (.bytes [0xDE, 0xAD, 0xBE, 0xEF])))
+
+example : RawJsonPath.resolve bytesDoc [.key "raw"] =
+    .ok (some (.scalar (.bytes [0xDE, 0xAD, 0xBE, 0xEF]))) := by cbv
 ```
 
 When a tree is `RawSyn.WellFormed`, `RawJsonPath.resolve_eq_ok_get?_of_wellFormed` proves that
@@ -94,19 +95,12 @@ and resolves it against `JsonWire.Ast`:
 import Silmaril.Formats.JsonPathProfile.Thms
 import Silmaril.Formats.JsonWire.Defs
 
-private def arrAst : JsonWire.Ast JsonWire.Decimal :=
-  match JsonWire.parse? ⟨"[10,20,30]".toUTF8⟩ with
-  | some a => a
-  | none => .scalar none
+private def arrAst : Option (JsonWire.Ast JsonWire.Decimal) :=
+  JsonWire.parse? ⟨"[10,20,30]".toUTF8⟩
 
-private def lastElemPath :
-    Except JsonPathProfile.Rfc9535.AdmissionError JsonPathProfile.ReadPath :=
-  JsonPathProfile.Rfc9535.lower [.child [.index (-1)]]
-
-#guard match lastElemPath with
-  | .ok p => JsonPathProfile.resolve arrAst p ==
-      .ok (some (.scalar (some (.number ⟨false, 30, 0⟩))))
-  | .error _ => false
+example : (JsonPathProfile.Rfc9535.lower [.child [.index (-1)]]).map
+    (fun p => arrAst.map (JsonPathProfile.resolve · p)) =
+    .ok (some (.ok (some (.scalar (some (.number ⟨false, 30, 0⟩)))))) := by cbv
 ```
 
 Multi-selector, wildcard, slice, filter, and descendant segments are rejected at admission with
@@ -127,8 +121,7 @@ import Silmaril.Formats.Json.Validate
 private def rawDup : RawJson Nat :=
   RawJson.mapOf [("a", .scalar 1), ("a", .scalar 2)]
 
-example : rawDup.validate = .error (.duplicateKey "a") := by
-  simp [rawDup, RawJson.mapOf, KeyedRawJson.mapOf, RawSyn.validate, RawSyn.dupWitness?, firstDup?]
+example : rawDup.validate = .error (.duplicateKey "a") := by cbv
 ```
 
 Once in `Json Scalar Key`, `Json.toRaw` produces the canonical strictly sorted raw tree (which
@@ -180,7 +173,7 @@ open Lean
 def updatedLeanJson : Lean.Json :=
   (sampleLeanJson 8080).setObjVal! "port" (toJson (9090 : Nat))
 
-#guard updatedLeanJson.getObjValAs? Nat "port" == .ok 9090
+#guard (updatedLeanJson.getObjValAs? Nat "port").toOption == some 9090
 ```
 
 ### 3.2 Transformations on Silmaril trees (`RawSyn`, `Json`, `JsonWire.Ast`, `JsonWithBytes`)
