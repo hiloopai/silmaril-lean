@@ -493,4 +493,26 @@ public theorem analyze_rangeYield (stop : Int) :
         [.expression (.yield_ (some (.name "i")))] []] [] none] } = .ok rangeYieldScope := by
   rfl
 
+/-- Scope result for the unchanged range generator driver. The generator child
+is exactly the one already certified for the definition-only family. -/
+@[expose] public def rangeYieldDriverScope : ScopeTree :=
+  .block
+    { context := { path := [], kind := .module_, assigned := ["x", "it", "gen"], read := ["it", "next", "gen"] }
+      accesses := [("gen", .moduleName), ("it", .moduleName), ("x", .moduleName), ("next", .moduleName)],
+      cells := [], captures := []
+      occurrences := [⟨⟨"gen", .definition⟩, .moduleName, rfl⟩,
+        ⟨⟨"gen", .read⟩, .moduleName, rfl⟩, ⟨⟨"it", .assign⟩, .moduleName, rfl⟩,
+        ⟨⟨"next", .read⟩, .moduleName, rfl⟩, ⟨⟨"it", .read⟩, .moduleName, rfl⟩,
+        ⟨⟨"x", .assign⟩, .moduleName, rfl⟩] }
+    rangeYieldScope.children
+
+/-- Actual analyzer success at its definition site; no private-body exposure. -/
+public theorem analyze_rangeYieldDriver (stop : Int) :
+    analyze { body := [.functionDef "gen" []
+      [.for_ (.name "i") (.callWith (.name "range") [(.positional, .integer stop)])
+        [.expression (.yield_ (some (.name "i")))] []] [] none,
+      .assignTargets [.name "it"] (.callWith (.name "gen") []),
+      .assignTargets [.name "x"] (.callWith (.name "next") [(.positional, .name "it")])] } =
+      .ok rangeYieldDriverScope := by rfl
+
 end Silmaril.Languages.Python.Source

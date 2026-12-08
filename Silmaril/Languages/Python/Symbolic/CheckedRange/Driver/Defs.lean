@@ -26,4 +26,39 @@ def observe (stop : Nat) : Option Compile.ModuleEntry.Functions.Run.Seeded.Obser
   | .error _ => none
   | .ok compiled => some (Compile.ModuleEntry.Functions.Run.Seeded.run stockSpace compiled)
 
+/-- Exact reached source prefix after definition publication and nullary call;
+no range cells exist yet and the returned iterator is the saved checked frame. -/
+def created (stop : Nat) : Compile.ModuleEntry.Functions.Run.Seeded.Observation :=
+  { residual := (stockSpace.bindGlobal "gen" (.generatorFunction (expected stop))).bindGlobal
+      "it" (.liveIterator ⟨0⟩)
+    completion := .ok ()
+    calls := [⟨"gen", ⟨.ok (.liveIterator ⟨0⟩), none⟩⟩]
+    heap := entryHeap stop
+    lists := .empty }
+
+/-- The existing seeded runner's actual global lookup at the source prefix,
+including its module bindings and explicit builtin fallback. -/
+def reachedGlobals (stop : Nat) (table : Core.Closure.Executor.CodeTable) : Core.Closure.Executor.GlobalLookup :=
+  Compile.ModuleEntry.Functions.Run.Seeded.generatorGlobals (created stop).residual
+    { table, heap := (created stop).heap, fuel := 1000 }
+
+/-- Exact successful driver observation, including both reached native calls. -/
+def yielded : Compile.ModuleEntry.Functions.Run.Seeded.Observation :=
+  { residual := ((stockSpace.bindGlobal "gen" (.generatorFunction (expected 1))).bindGlobal
+      "it" (.liveIterator ⟨0⟩)).bindGlobal "x" (.int 0)
+    completion := .ok ()
+    calls := [⟨"gen", ⟨.ok (.liveIterator ⟨0⟩), none⟩⟩, ⟨"next", ⟨.ok (.int 0), none⟩⟩]
+    heap := yieldedHeap 1
+    lists := .empty }
+
+/-- Exhaustion is delivered by next, after handle/range allocation, with no x binding. -/
+def exhausted : Compile.ModuleEntry.Functions.Run.Seeded.Observation :=
+  { residual := (stockSpace.bindGlobal "gen" (.generatorFunction (expected 0))).bindGlobal
+      "it" (.liveIterator ⟨0⟩)
+    completion := .error (.raised (.runtime (.raisedInstance (.empty .stopIteration))))
+    calls := [⟨"gen", ⟨.ok (.liveIterator ⟨0⟩), none⟩⟩,
+      ⟨"next", ⟨.error (.raised (.runtime (.raisedInstance (.empty .stopIteration)))), none⟩⟩]
+    heap := closedHeap (rangeHeap 0)
+    lists := .empty }
+
 end Silmaril.Languages.Python.Symbolic.CheckedRange.Driver
