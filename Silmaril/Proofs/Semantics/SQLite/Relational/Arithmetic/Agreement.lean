@@ -50,15 +50,15 @@ open Silmaril.SQLite.Relational.Arithmetic
 
 /-! ## Equation lemmas for `Expr.evalChecked` and `Expr.evalSqlite`
 
-For `.lit`: `unfold` at the top level + `rw [WellFounded.fix_eq]` closes the goal.
+For `.lit`: `unfold` at the top level + `rw [WellFounded.fix_eq]` closes the goal
+(the kernel auto-verifies `body (.lit v) selfRef ≡ .value (NumericValue.ofSql v)`).
 
-For `.binop`, `.neg`, `.call`: use `conv_lhs => unfold` to restrict delta-reduction
-to the LHS (the RHS contains recursive `Expr.evalChecked`/`Expr.evalSqlite` references
-that must stay folded). Then `rw [WellFounded.fix_eq]` at the top level (not inside
-conv — the conv focus strips the final argument that `fix_eq` needs to match).
-`dsimp only` performs iota/beta reduction on the body (selecting the constructor branch
-and applying the self-reference). `rfl` closes by delta-equating
-`WellFounded.fix proof body x ≡ Expr.f ops env x` on the residual terms. -/
+For `.binop`, `.neg`, `.call`: `unfold` + `rw [WellFounded.fix_eq]` leaves an unsolved
+goal because the body applied to a constructor is not auto-reduced. `dsimp only` performs
+iota/beta/zeta reduction: selects the constructor branch, applies the self-reference, and
+beta-reduces `selfRef x h` to `WellFounded.fix proof body x`. Then `rfl` closes because
+both sides have identical `fix proof body` applications. (`conv_lhs` is not available:
+the import chain goes through Init only.) -/
 
 -- .lit: no recursive calls, so unfold + fix_eq closes the goal immediately
 private theorem evalChecked_lit {ops : RealOps} {env : FunEnv} {v : SqlValue} :
@@ -71,7 +71,7 @@ private theorem evalSqlite_lit {ops : RealOps} {env : FunEnv} {v : SqlValue} :
   unfold Expr.evalSqlite
   rw [WellFounded.fix_eq]
 
--- .binop: `conv_lhs => unfold` restricts delta-reduction to the LHS (preserving the
+-- .binop: `conv => lhs; unfold` restricts delta-reduction to the LHS (preserving the
 -- RHS references to `Expr.evalChecked`/`Expr.evalSqlite`). `rw [fix_eq]` at top level
 -- unrolls the LHS fixpoint. `dsimp only` performs iota/beta reduction on the body
 -- (selecting the `.binop` branch and applying the self-reference). `rfl` closes by
@@ -84,7 +84,7 @@ private theorem evalChecked_binop {ops : RealOps} {env : FunEnv}
     | .value lv, .value rv => evalBinopChecked ops op lv rv
     | .error e, _ => .error e
     | .value _, .error e => .error e) := by
-  conv_lhs => unfold Expr.evalChecked
+  conv => lhs; unfold Expr.evalChecked
   rw [WellFounded.fix_eq]
   dsimp only
   rfl
@@ -96,7 +96,7 @@ private theorem evalSqlite_binop {ops : RealOps} {env : FunEnv}
     | .value lv, .value rv => evalBinopSqlite ops op lv rv
     | .error e, _ => .error e
     | .value _, .error e => .error e) := by
-  conv_lhs => unfold Expr.evalSqlite
+  conv => lhs; unfold Expr.evalSqlite
   rw [WellFounded.fix_eq]
   dsimp only
   rfl
@@ -107,7 +107,7 @@ private theorem evalChecked_neg {ops : RealOps} {env : FunEnv} {operand : Expr} 
     (match operand.evalChecked ops env with
     | .value v => evalNegChecked ops v
     | .error e => .error e) := by
-  conv_lhs => unfold Expr.evalChecked
+  conv => lhs; unfold Expr.evalChecked
   rw [WellFounded.fix_eq]
   dsimp only
   rfl
@@ -117,7 +117,7 @@ private theorem evalSqlite_neg {ops : RealOps} {env : FunEnv} {operand : Expr} :
     (match operand.evalSqlite ops env with
     | .value v => evalNegSqlite ops v
     | .error e => .error e) := by
-  conv_lhs => unfold Expr.evalSqlite
+  conv => lhs; unfold Expr.evalSqlite
   rw [WellFounded.fix_eq]
   dsimp only
   rfl
@@ -138,7 +138,7 @@ private theorem evalChecked_call {ops : RealOps} {env : FunEnv}
       match env.lookup name values.length with
       | some impl => impl.eval values
       | none => EvalResult.error (ArithError.unknownFunction name values.length)) := by
-  conv_lhs => unfold Expr.evalChecked
+  conv => lhs; unfold Expr.evalChecked
   rw [WellFounded.fix_eq]
   dsimp only
   rfl
@@ -155,7 +155,7 @@ private theorem evalSqlite_call {ops : RealOps} {env : FunEnv}
       match env.lookup name values.length with
       | some impl => impl.eval values
       | none => EvalResult.error (ArithError.unknownFunction name values.length)) := by
-  conv_lhs => unfold Expr.evalSqlite
+  conv => lhs; unfold Expr.evalSqlite
   rw [WellFounded.fix_eq]
   dsimp only
   rfl
