@@ -17,6 +17,25 @@ open Silmaril.Wasm.V1.Execution
   · rename_i ha
     simp_all
 
+ theorem failure_iff {H : Type} {s : Store H} {m : Module} :
+    prepare s m = .preparationFailure ↔ admitted m ∧ prepare? s m [] = none := by
+  unfold prepare admitted
+  split
+  · rename_i ha
+    have ha' : m.imports = [] ∧ m.start = none := by simpa using ha
+    cases hp : prepare? s m [] <;> simp_all
+  · rename_i ha
+    simp_all
+
+ theorem failure_no_instantiation {H : Type} (host : HostSemantics H)
+    {s after : Store H} {m : Module} {module : ModuleInst} {outcome : Result}
+    (hf : prepare s m = .preparationFailure) :
+    ¬ Instantiation host s m [] after module outcome := by
+  intro h
+  obtain ⟨p, hp, _⟩ := h.prepared
+  rw [(failure_iff.mp hf).2] at hp
+  cases hp
+
  theorem start_empty {H : Type} {s : Store H} {m : Module} {p : Prepared H}
     (hm : m.start = none) (hp : prepare? s m [] = some p) : p.start = [] := by
   unfold prepare? at hp
