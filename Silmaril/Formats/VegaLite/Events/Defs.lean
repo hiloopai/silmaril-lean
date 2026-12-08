@@ -761,7 +761,14 @@ def EventStream.parse (input : String) : SelectorParseResult := do
   let endPos := SelectorParser.skipWs s endPos
   if endPos < s.utf8ByteSize then
     throw (SelectorParseError.unexpectedChar (SelectorParser.charAt s endPos) endPos)
-  return .selector sel
+  -- Build pipeline: selector → throttle/debounce (Vega v5.30.0 stream.js order).
+  -- Throttle/debounce are separated into .throttleStream so evalStream applies
+  -- them as pipeline stages, not inside the selector.
+  if sel.throttleParams.isActive then
+    let baseSel : EventSelector String := { sel with throttleParams := {} }
+    return .throttleStream (.selector baseSel) sel.throttleParams
+  else
+    return .selector sel
 
 /-! ## Upstream feature exclusions
 
