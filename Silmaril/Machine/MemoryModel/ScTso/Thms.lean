@@ -47,7 +47,9 @@ variable {Tid Addr Val : Type u} [DecidableEq Tid] [DecidableEq Addr]
 Every SC-reachable event list is TSO-reachable from the same heap embedded
 with empty buffers.  Refinement direction: `scBehSet ≤ tsoBehSet`. -/
 theorem sc_refines_tso :
-    BehSet.Refines scBehSet tsoBehSet := by
+    -- Name Tid Addr Val explicitly so the variable-block DecidableEq instances
+    -- are in scope; without @-form Lean cannot unify the Tid metavariable.
+    BehSet.Refines (@scBehSet Tid Addr Val) (@tsoBehSet Tid Addr Val) := by
   intro es ⟨h, h', hsc⟩
   exact ⟨embed h, embed h', of_sc_execution hsc⟩
 
@@ -55,8 +57,9 @@ theorem sc_refines_tso :
 Every step of a `ScInfRuns` maps to a `TsoInfRuns` step via `of_sc_step`.
 The event stream `events` is preserved index-by-index. -/
 def sc_inf_to_tso {h : SC.Heap Addr Val}
-    (run : ScInfRuns h) :
-    TsoInfRuns (embed h) :=
+    -- @-form makes Tid explicit so [DecidableEq Tid] is synthesizable.
+    (run : @ScInfRuns Tid Addr Val h) :
+    @TsoInfRuns Tid Addr Val (embed h) :=
   run.map embed id fun _h _evs _h' ⟨e, hevs, hstep⟩ =>
     ⟨e, hevs, of_sc_step hstep⟩
 
@@ -65,10 +68,10 @@ An infinite SC path (forgetting event labels) lifts to an infinite TSO path
 under `embed`. -/
 theorem sc_diverge_to_tso {h : SC.Heap Addr Val}
     (hd : Silmaril.InfiniteTrace (fun h h' => ∃ e, SC.Step h e h') h) :
-    Silmaril.InfiniteTrace (fun s s' => ∃ e, TSO.WeakStep s e s') (embed h) :=
-  -- Annotate the lambda's first argument so Lean can resolve Tid for DecidableEq.
-  InfiniteTrace.map embed
-    (fun (_ : TSO.State Tid Addr Val) _s' ⟨e, hs⟩ => ⟨e, of_sc_step hs⟩) hd
+    -- Annotate s's type to name Tid, enabling DecidableEq synthesis.
+    Silmaril.InfiniteTrace
+      (fun (s : TSO.State Tid Addr Val) s' => ∃ e, TSO.WeakStep s e s') (embed h) :=
+  InfiniteTrace.map embed (fun _s _s' ⟨e, hs⟩ => ⟨e, of_sc_step hs⟩) hd
 
 /-- **Store-buffering: a TSO-only execution.**
 The store-buffering litmus execution is TSO-reachable from the standard
