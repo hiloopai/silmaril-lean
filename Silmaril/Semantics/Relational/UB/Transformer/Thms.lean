@@ -42,7 +42,7 @@ result and returned state.
 
 ## Native error vs lifted UB (iii)
 
-`Except.throwError e` is a *defined* (non-UB) result.  `Except.lift ⊤ = ⊤` is
+`Except.raiseError e` is a *defined* (non-UB) result.  `Except.lift ⊤ = ⊤` is
 catastrophic.  `wp` distinguishes them: the lifted UB always fails, while the
 error passes `wp` for a suitable postcondition.
 
@@ -229,8 +229,8 @@ theorem State.wp_lift_iff (x : Catastrophic α) (Q : α → σ → Prop) (s : σ
 /-! ### Except: native error vs lifted UB (iii) -/
 
 /-- A native error is a **defined** result — strictly below ⊤. -/
-theorem Except.throwError_ne_top (e : ε) :
-    (Except.throwError e : Catastrophic (_root_.Except ε α)) ≠ ⊤ :=
+theorem Except.raiseError_ne_top (e : ε) :
+    (Except.raiseError e : Catastrophic (_root_.Except ε α)) ≠ ⊤ :=
   Catastrophic.pure_ne_top _
 
 /-- The lifted base UB is catastrophic: `lift ⊤ = ⊤`. -/
@@ -244,10 +244,10 @@ theorem Except.lift_bot :
   simp only [Except.lift, Catastrophic.map, Catastrophic.bind_bot]
 
 /-- A native error is strictly below the lifted base UB. -/
-theorem Except.throwError_lt_lift_top (e : ε) :
-    (Except.throwError e : Catastrophic (_root_.Except ε α)) <
+theorem Except.raiseError_lt_lift_top (e : ε) :
+    (Except.raiseError e : Catastrophic (_root_.Except ε α)) <
     Except.lift (⊤ : Catastrophic α) :=
-  Except.lift_top ▸ lt_top_iff_ne_top.mpr (Except.throwError_ne_top e)
+  Except.lift_top ▸ lt_top_iff_ne_top.mpr (Except.raiseError_ne_top e)
 
 /-- `lift` is monotone. -/
 theorem Except.lift_mono {x y : Catastrophic α} (h : x ≤ y) :
@@ -308,10 +308,10 @@ theorem Except.wp_pure_iff (a : α) (Q : _root_.Except ε α → Prop) :
     Catastrophic.wp Q (Except.pure a) ↔ Q (.ok a) := by
   simp only [Except.pure, Catastrophic.wp_pure]
 
-/-- WP for `throwError e`: holds iff `Q (.error e)`. -/
-theorem Except.wp_throwError_iff (e : ε) (Q : _root_.Except ε α → Prop) :
-    Catastrophic.wp Q (Except.throwError e) ↔ Q (.error e) := by
-  simp only [Except.throwError, Catastrophic.wp_pure]
+/-- WP for `raiseError e`: holds iff `Q (.error e)`. -/
+theorem Except.wp_raiseError_iff (e : ε) (Q : _root_.Except ε α → Prop) :
+    Catastrophic.wp Q (Except.raiseError e) ↔ Q (.error e) := by
+  simp only [Except.raiseError, Catastrophic.wp_pure]
 
 /-- WP for `lift x`: reduces to the base WP with postcondition lifted to `.ok`. -/
 theorem Except.wp_lift_iff (x : Catastrophic α) (Q : _root_.Except ε α → Prop) :
@@ -347,10 +347,10 @@ theorem Except.wp_lift_top_false (Q : _root_.Except ε α → Prop) :
   rw [Except.lift_top]; exact Catastrophic.wp_top
 
 /-- A native error passes `wp` for a postcondition that accepts errors. -/
-theorem Except.wp_throwError_error_true (e : ε) :
+theorem Except.wp_raiseError_error_true (e : ε) :
     Catastrophic.wp
       (fun e' : _root_.Except ε Unit => match e' with | .error _ => True | .ok _ => False)
-      (Except.throwError e) := by
-  simp only [Except.throwError, Catastrophic.wp_pure]
+      (Except.raiseError e) := by
+  simp only [Except.raiseError, Catastrophic.wp_pure]
 
 end Silmaril.Relational.UB

@@ -20,7 +20,7 @@ and base lift (`lift`).
 The order on `Reader` and `State` shapes is pointwise (`Pi.instLE`).  Theorems
 about these shapes are in `Transformer/Thms.lean`.
 
-The critical **Except** distinction: a native `throwError e` is a *defined*
+The critical **Except** distinction: a native `raiseError e` is a *defined*
 result `Catastrophic.pure (.error e)`, strictly below ⊤.  The lifted base UB
 `lift ⊤ = ⊤` is catastrophic.  See `Thms.lean` for the formal separation.
 -/
@@ -39,7 +39,7 @@ namespace Reader
 def pure (a : α) : ρ → Catastrophic α := fun _ => Catastrophic.pure a
 
 /-- The bind of the Reader shape: thread the environment `r` to both stages. -/
-def bind (x : ρ → Catastrophic α) (k : α → ρ → Catastrophic β) : ρ → Catastrophic β :=
+noncomputable def bind (x : ρ → Catastrophic α) (k : α → ρ → Catastrophic β) : ρ → Catastrophic β :=
   fun r => Catastrophic.bind (x r) (fun a => k a r)
 
 /-- Lift a base Catastrophic computation to a constant reader. -/
@@ -57,14 +57,14 @@ def pure (a : α) : σ → Catastrophic (α × σ) := fun s => Catastrophic.pure
 /-- The bind of the State shape: the intermediate state `s'` is threaded from
 the first stage into the continuation.  The postcondition must quantify over
 both the result *and* the returned state; see `Thms.lean`. -/
-def bind (x : σ → Catastrophic (α × σ)) (k : α → σ → Catastrophic (β × σ)) :
+noncomputable def bind (x : σ → Catastrophic (α × σ)) (k : α → σ → Catastrophic (β × σ)) :
     σ → Catastrophic (β × σ) :=
   fun s => Catastrophic.bind (x s) (fun (a, s') => k a s')
 
 /-- Lift a base Catastrophic computation into the State shape.  The current
 state is threaded as the returned state.  `map (·, s)` propagates UB exactly:
 `lift ⊤ s = ⊤`. -/
-def lift (x : Catastrophic α) : σ → Catastrophic (α × σ) :=
+noncomputable def lift (x : Catastrophic α) : σ → Catastrophic (α × σ) :=
   fun s => Catastrophic.map (fun a => (a, s)) x
 
 end State
@@ -79,7 +79,7 @@ def pure (a : α) : Catastrophic (_root_.Except ε α) := Catastrophic.pure (.ok
 /-- The bind of the Except shape: `.ok` results route to the continuation;
 `.error` results are re-wrapped as defined (non-UB) outcomes.  Catastrophic UB
 in the first stage propagates as `⊤`. -/
-def bind (x : Catastrophic (_root_.Except ε α))
+noncomputable def bind (x : Catastrophic (_root_.Except ε α))
     (k : α → Catastrophic (_root_.Except ε β)) : Catastrophic (_root_.Except ε β) :=
   Catastrophic.bind x fun e => match e with
     | .ok a    => k a
@@ -88,12 +88,14 @@ def bind (x : Catastrophic (_root_.Except ε α))
 /-- Lift a base Catastrophic computation into the Except shape.  The lifted
 computation can only produce `.ok` results; it cannot produce a native error.
 `lift ⊤ = ⊤` (UB propagates). -/
-def lift (x : Catastrophic α) : Catastrophic (_root_.Except ε α) :=
+noncomputable def lift (x : Catastrophic α) : Catastrophic (_root_.Except ε α) :=
   Catastrophic.map .ok x
 
 /-- A *native* error: a **defined** (non-UB) outcome.  Distinct from lifted UB:
-`throwError e ≠ ⊤`. -/
-def throwError (e : ε) : Catastrophic (_root_.Except ε α) := Catastrophic.pure (.error e)
+`raiseError e ≠ ⊤`.
+
+Note: `throwError` is a Lean 4 reserved identifier; we use `raiseError` here. -/
+def raiseError (e : ε) : Catastrophic (_root_.Except ε α) := Catastrophic.pure (.error e)
 
 end Except
 

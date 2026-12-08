@@ -145,11 +145,11 @@ theorem Except.bind_def (x : Catastrophic (_root_.Except ε α))
         | .ok a    => k a
         | .error e => Catastrophic.pure (.error e) := rfl
 
-/-- `Except.throwError e` is `Catastrophic.pure (.error e)`: a **defined**
+/-- `Except.raiseError e` is `Catastrophic.pure (.error e)`: a **defined**
 result, not catastrophic UB.  This equals `ExceptT.mk (pure (.error e))` at
 `Catastrophic.monadCore`. -/
-theorem Except.throwError_def (e : ε) :
-    (Except.throwError e : Catastrophic (_root_.Except ε α)) =
+theorem Except.raiseError_def (e : ε) :
+    (Except.raiseError e : Catastrophic (_root_.Except ε α)) =
       (ExceptT.mk (Catastrophic.pure (.error e)) : ExceptT ε Catastrophic α) := rfl
 
 /-- `Except.lift x` is `Catastrophic.map .ok x`, which equals `(.ok) <$> x`
