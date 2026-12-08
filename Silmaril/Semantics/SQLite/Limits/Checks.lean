@@ -3,6 +3,7 @@ module
 import Silmaril.Semantics.SQLite.Limits.Thms
 import Silmaril.Semantics.SQLite.Limits.Adapter.Compile.Thms
 import Silmaril.Semantics.SQLite.Limits.Adapter.HostParam.Defs
+import Silmaril.Semantics.SQLite.Limits.Config.Defs
 
 /-!
 # Build checks for the SQLite Limits module
@@ -116,3 +117,49 @@ example (n : Nat) (p : LimitProfile) :
   maxSlotWithinLimits_iff n p
 
 end HostParamAdapterChecks
+
+section ConfigChecks
+
+open Silmaril.SQLite.Limits
+
+-- LE instance exists and is decidable
+#check (inferInstance : LE LimitProfile)
+#check (inferInstance : Decidable (LimitProfile.default ≤ LimitProfile.default))
+
+-- Reflexivity
+example (p : LimitProfile) : p ≤ p := LimitProfile.le_refl p
+
+-- Default is source-admissible
+example : LimitProfile.default.SourceAdmissible .sqlite3461 :=
+  LimitProfile.default_sourceAdmissible
+
+-- BoundedConfig.default exists
+#check BoundedConfig.default
+
+-- Meet and join preserve source-admissibility
+example (a b : BoundedConfig .sqlite3461) : BoundedConfig .sqlite3461 :=
+  a.meet b
+example (a b : BoundedConfig .sqlite3461) : BoundedConfig .sqlite3461 :=
+  a.join b
+
+-- Meet/join lattice properties
+example (a b : LimitProfile) : min a b ≤ a := LimitProfile.meet_le_left a b
+example (a b : LimitProfile) : min a b ≤ b := LimitProfile.meet_le_right a b
+example (a b : LimitProfile) : a ≤ max a b := LimitProfile.le_max_left a b
+example (a b : LimitProfile) : b ≤ max a b := LimitProfile.le_max_right a b
+
+-- Zero-policy classification
+example : LimitId.exprDepth.zeroPolicy = .zeroDisables := rfl
+example : LimitId.column.zeroPolicy = .zeroIsLiteral := rfl
+
+-- Effective bound: 0-disabled → none
+example : effectiveBound .zeroDisables 0 = none := rfl
+example : effectiveBound .zeroDisables 1000 = some 1000 := rfl
+example : effectiveBound .zeroIsLiteral 0 = some 0 := rfl
+
+-- Column bound 32767 admissible, 32768 not
+example : ({ column := 32767 } : LimitProfile).SourceAdmissible .sqlite3461 := by decide
+example : ¬ ({ column := 32768 } : LimitProfile).SourceAdmissible .sqlite3461 := by
+  intro h; obtain ⟨_, h2, _⟩ := h; simp [SourceBounds.sqlite3461] at h2
+
+end ConfigChecks
