@@ -128,7 +128,7 @@ theorem liftErrorToUB_safe_of_no_errors {inject : Error → Reason}
     (noErr : ∀ e, Except.error e ∉ sem.results) :
     (liftErrorToUB inject sem).Safe := by
   have hempty : {e : Error | Except.error e ∈ sem.results} = ∅ :=
-    Set.eq_empty_of_forall_not_mem noErr
+    Set.eq_empty_of_forall_notMem noErr
   simp only [liftErrorToUB, Explicit.Safe, Explicit.reasons, hsafe,
     hempty, Set.image_empty, Set.empty_union]
 
@@ -198,6 +198,7 @@ theorem collapseUBToError_not_monotone :
   have hcb : collapseUBToError true b = ({Except.error true} : Set _) :=
     collapseUBToError_of_not_safe hb_unsafe
   have hmono := h hab
+  dsimp only at hmono
   rw [hca, hcb] at hmono
   have : Except.ok 0 ∈ ({Except.error true} : Set (Except Bool Nat)) :=
     hmono (Set.mem_singleton _)
@@ -314,8 +315,7 @@ theorem bind_not_safety_monotone :
   have hbad : () ∈ (Explicit.bind b k).reasons := by
     show () ∈ (∅ : Set Unit) ∪ ⋃ x ∈ ({Except.ok 0, Except.ok 1} : Set _), (k x).reasons
     apply Set.mem_union_right
-    exact Set.mem_biUnion (Set.mem_union_right _ (Set.mem_singleton _))
-      (Set.mem_singleton ())
+    exact Set.mem_biUnion (Set.mem_insert_iff.mpr (Or.inr rfl)) (Set.mem_singleton ())
   have hgood : () ∉ (Explicit.bind a k).reasons := by
     show () ∉ (∅ : Set Unit) ∪ ⋃ x ∈ ({Except.ok 0} : Set _), (k x).reasons
     intro hm
@@ -414,13 +414,13 @@ variable {α β : Type*}
 
 /-- `mapTotal id = id`. -/
 theorem mapTotal_id (sem : UBOutcome α Reason) :
-    mapTotal id sem = sem := by
-  simp only [mapTotal, Set.image_id, Prod.mk.eta]
+    mapTotal id sem = sem :=
+  Prod.ext (Set.image_id _) rfl
 
 /-- `mapTotal g ∘ mapTotal f = mapTotal (g ∘ f)`. -/
 theorem mapTotal_comp {γ : Type*} (f : α → β) (g : β → γ) (sem : UBOutcome α Reason) :
-    mapTotal g (mapTotal f sem) = mapTotal (g ∘ f) sem := by
-  simp only [mapTotal, Set.image_image, Function.comp_def]
+    mapTotal g (mapTotal f sem) = mapTotal (g ∘ f) sem :=
+  Prod.ext (Set.image_image _ _ _) rfl
 
 /-- `mapTotal` is monotone in the standard `Explicit` order. -/
 theorem mapTotal_monotone (f : α → β) :
@@ -438,7 +438,7 @@ theorem mapUBPartial_ok (sem : UBOutcome α Reason) :
     simp only [Set.mem_ofPred_eq]
     exact ⟨fun ⟨a, ha, hinj⟩ => Except.ok.inj hinj ▸ ha,
            fun hb => ⟨b, hb, rfl⟩⟩)
-    (by simp only [Set.eq_empty_iff_forall_notMem]; intro _ ⟨_, _, habs⟩; cases habs)
+    (by rw [Set.union_eq_left]; rintro _ ⟨_, _, habs⟩; cases habs)
 
 /-- `mapUBPartial` is monotone in the standard `Explicit` order when the
 function is fixed. -/
