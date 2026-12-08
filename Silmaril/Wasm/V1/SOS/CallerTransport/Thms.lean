@@ -132,4 +132,7 @@ theorem label_result_exit {r : NativeResult} {out : List Admin}
 theorem frame_result_exit {s : Store Unit} {f : Frame} {r : NativeResult} {out : List Admin}
     (h : FrameExit s f 0 r.toCore.toAdmin out) : out = r.toCore.toAdmin ∧ CallerStart.VoidResult r :=
   Proofs.frame_result_exit h
+theorem frame_result_exit_generic {H : Type} {s : Store H} {f : Frame} {r : NativeResult} {out : List Admin}
+    (h : FrameExit s f 0 r.toCore.toAdmin out) : out = r.toCore.toAdmin ∧ CallerStart.VoidResult r :=
+  Proofs.frame_result_exit_generic h
 end Silmaril.Wasm.V1.SOS.CallerTransport

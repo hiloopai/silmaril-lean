@@ -49,7 +49,7 @@ open HostTransport (NativeResult)
       fnv_vals] at hf
     simp_all [Admin.IsReturnCallRef]
 
- theorem frame_result_exit {s : Store Unit} {f : Frame} {r : NativeResult} {out : List Admin}
+ theorem frame_result_exit_generic {H : Type} {s : Store H} {f : Frame} {r : NativeResult} {out : List Admin}
     (h : FrameExit s f 0 r.toCore.toAdmin out) : out = r.toCore.toAdmin ∧ CallerStart.VoidResult r := by
   generalize he : r.toCore.toAdmin = code at h
   cases h with
@@ -91,4 +91,7 @@ open HostTransport (NativeResult)
     have hh := congrArg fnv he
     simp only [fnv_vals_append, fnv_ref_cons, fnv_cons_of_none (IsReturnCallRef.val_none hc)] at hh
     cases r <;> simp [Silmaril.Wasm.Execution.Runtime.Result.toCore, Result.toAdmin, fnv_vals] at hh
+theorem frame_result_exit {s : Store Unit} {f : Frame} {r : NativeResult} {out : List Admin}
+    (h : FrameExit s f 0 r.toCore.toAdmin out) : out = r.toCore.toAdmin ∧ CallerStart.VoidResult r :=
+  frame_result_exit_generic h
 end Silmaril.Wasm.V1.SOS.CallerTransport.Proofs

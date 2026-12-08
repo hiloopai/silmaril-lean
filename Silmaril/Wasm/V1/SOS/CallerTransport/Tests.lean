@@ -102,4 +102,5 @@ example {c : Config Unit} (h : Instantiate .spec (coreHost replies True) HostTra
 #print axioms HostTransport.result_admin_inj
 #print axioms HostTransport.runtime_result_inj
 #print axioms Termination.frame_label_inv
+#print axioms frame_result_exit_generic
 end Silmaril.Wasm.V1.SOS.CallerTransport
