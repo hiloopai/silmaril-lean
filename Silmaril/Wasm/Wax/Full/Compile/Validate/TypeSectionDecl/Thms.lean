@@ -8,19 +8,26 @@ public section
 
 /-! # The type section, with no Boolean subtyping: the checker decides it
 
-* `typeSectionOkC_iff_decl`: in an environment where every type descends (`Descends`, from
-  `SubtypeDecl`), each judgement of `TypeSectionCore` is equivalent to its form here;
-  value matching by `SubtypeDecl.valSub_iff`, defined-type matching by
+* `groupsOkC_iff_decl`: in an environment where every type descends (`Descends`, from
+  `SubtypeDecl`), `TypeSectionCore`'s `GroupsOkC` is equivalent to `GroupsOkD` here; value
+  matching by `SubtypeDecl.valSub_iff`, defined-type matching by
   `SubtypeDecl.defSub_iff_of_descends`.
 * `superLt_of_typeSectionOkD`: `TypeSectionOkD gs` alone makes every declared supertype in
   `TypeEnv.ofGroups gs` come earlier (from its `superBefore` fields), so every type descends
-  (`descends_of_superLt`).
+  (`SubtypeDecl.descends_of_superLt`).
+* `typeSectionOkC_iff_decl`: `TypeSectionOkC gs ↔ TypeSectionOkD gs` for every type section,
+  with no premise (both sides are equivalent to `checkTypes gs = .ok ()`).
 * `checkTypes_ok_iff_decl`: `checkTypes gs = .ok () ↔ TypeSectionOkD gs`, for every type
   section, with no premise and no fuel. The forward direction gets `Descends` from
   `descends_of_checkTypes`, the backward one from `superLt_of_typeSectionOkD`.
 
-Only public headers of `TypeSectionCore` and `SubtypeDecl` are used; neither topic changes.
-Proofs in `Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.TypeSectionDecl`.
+`E.eqv` inside `DefSubD` is still the production canonical-class test, as the checker writes
+it; there is no independent specification of recursive type equivalence here. These are
+statements about type-section acceptance (`checkTypes`) only, not about full module
+validation. Only public headers of `TypeSectionCore` and `SubtypeDecl` are used. No existing
+judgement or statement changes; `SubtypeDecl.Thms` gains one restatement
+(`descends_of_superLt`) of a proof already in its proof module. Proofs in
+`Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.TypeSectionDecl`.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Validate

@@ -308,7 +308,9 @@ subtypings replaced: `ValSub` for `E.valSub` (in `FieldSubOkD`, `CoreSuperOkD`),
 for every type section, with no premise and no fuel: the forward direction gets `Descends`
 from `descends_of_checkTypes`; the backward one from `superLt_of_typeSectionOkD`, which reads
 it off the judgement's own `superBefore` fields (`descends_of_superLt`). `E.eqv`, the checker's
-canonical-class test, is kept as written. `TypeSectionDecl/Tests` accepts an immutable
+canonical-class test, is kept as written: this is not an independent specification of
+recursive type equivalence, and it covers type-section acceptance only, not full module
+validation. `TypeSectionDecl/Tests` accepts an immutable
 covariant field and rejects the same field mutable, and accepts a continuation subtype over a
 function subtype (reading its `cont` rule as `DefSubD`) and rejects it over an unrelated one.
 
