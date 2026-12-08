@@ -180,11 +180,20 @@ not payload times.
 
 ### Stream evaluation
 
-`evalStream : EventStream -> EventTrace -> (evalFilter) -> StreamOutput`
+**Base evaluator:** `evalStream : EventStream -> EventTrace -> (evalFilter) -> StreamOutput`
 
 Returns a `StreamOutput` containing:
 - `deliveries : List (TimedEvent P)` -- events with delivery times
 - `consumeEffects : List (ConsumeEffect P)` -- host-side effects
+
+**Extended evaluator:** `evalStreamWith : EvalConfig P -> EventStream -> EventTrace -> (evalFilter) -> StreamOutput`
+
+Extends `evalStream` with:
+- **Timer evaluation:** When `config.timerPayload` is provided, `.timerStream n`
+  generates events using `generateTimerEvents` (deterministic from trace span).
+- **Consume guard:** Only DOM-sourced events (`RawEvent.isDOMSourced`) produce
+  `ConsumeEffect`.  Timer events are synthetic `{timestamp, elapsed}` plain
+  objects in Vega v5.30.0 — `preventDefault`/`stopPropagation` is undefined.
 
 ### Clock projection (ThrottleClock)
 
@@ -349,8 +358,11 @@ duplicated here.  This module provides the event delivery pipeline only.
 | 27 | Clock projection: ms/ns divergence | 1 | 1000ms vs 1001.000001ms, pause=1ms: ms suppresses, ns passes |
 | 28 | Consume scope: gated only | 2 | Events outside gate produce zero consume effects |
 | 29 | Existing throttle: ms-aligned | 1 | ms and ns clocks agree on ms-aligned timestamps |
+| 30 | Timer stream evaluation (`evalStreamWith`) | 4 | 100ms→6 events, 200ms→3 events, eventType=.timer, `evalStream` returns empty |
+| 31 | Consume guard (`isDOMSourced`) | 3 | Timer→0 effects, guard off→all effects, mixed merge→DOM only |
+| 32 | `isDOMSourced` predicate | 4 | Kernel-verified: timer=false, click/keydown/wheel=true |
 
-Total: 100+ assertions, all checked by `example` (kernel reduction) or
+Total: 110+ assertions, all checked by `example` (kernel reduction) or
 `#guard` (interpreter evaluation).
 
 ---
@@ -370,7 +382,8 @@ Total: 100+ assertions, all checked by `example` (kernel reduction) or
 | **Merge** (`[s1, s2]`) | **Current** | Stable merge-sort; no dedup (Vega v5.30.0) |
 | **Between/gate** (`[start, end] > stream`) | **Current** | Handler-registration order, tie-breaking |
 | **Consume** (`consume: true`) | **Current** | Explicit `ConsumeEffect` (preventDefault + stopPropagation) |
-| **Timer** (`type: timer`) | **Current** | `generateTimerEvents` with interval |
+| **Timer** (`type: timer`) | **Current** | `generateTimerEvents`; `evalStreamWith` evaluates timer streams deterministically from trace span |
+| **Consume guard** (timer ≠ DOM) | **Current** | `isDOMSourced` predicate; `evalStreamWith` skips `ConsumeEffect` for synthetic timer events |
 | **Signal streams** (`signal: name`) | **Current** (structural) | Returns empty in pure trace; documented |
 | **Scale references** | **Current** (structural) | `ScaleRef` type |
 | **Selection conditions** | **Current** | param, not, and, or, paramWithEmpty |
@@ -408,8 +421,10 @@ The Events subtree exposes:
 - `Silmaril.Formats.VegaLite.Events.Defs`: core types, selectors, **string parser**
 - `Silmaril.Formats.VegaLite.Events.Thms`: structural properties
 - `Silmaril.Formats.VegaLite.Events.Trace.Defs`: trace evaluation with
-  **timed events**, **stream output**, **consume effects**
-- `Silmaril.Formats.VegaLite.Events.Trace.Thms`: trace properties
+  **timed events**, **stream output**, **consume effects**, **`evalStreamWith`**
+  (extended evaluator with timer evaluation and consume guard)
+- `Silmaril.Formats.VegaLite.Events.Trace.Thms`: trace properties,
+  **`isDOMSourced_timer`**, **`isDOMSourced_nonTimer`** (consume guard theorems)
 - `Silmaril.Formats.VegaLite.Events.Tests`: executable tests
 
 ### Downstream consumers
@@ -417,8 +432,8 @@ The Events subtree exposes:
 - **Selection semantics worker:** Can import `Events.Trace.Defs` for
   normalized event/trace types without depending on this module's
   selection state machine (which was removed to avoid duplication).
-  The `RawEvent`, `TimedEvent`, `EventTrace`, `StreamOutput`, and
-  `evalStream` types are stable interfaces.
+  The `RawEvent`, `TimedEvent`, `EventTrace`, `StreamOutput`,
+  `evalStream`, and `evalStreamWith` types are stable interfaces.
 
 - **JSON encoding:** A future `Events.Json` module can encode
   `EventSelector` and `EventStream` to JSON AST using the patterns

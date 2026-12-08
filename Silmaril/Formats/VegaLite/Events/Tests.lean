@@ -1094,4 +1094,138 @@ Events at 100ms, 150ms, 200ms, 350ms with pause=100ms:
     let nsResult := applyThrottle events (100 * 1000000) .nanosecond
     msResult.length == 2 && nsResult.length == 2
 
+/-! ## 30. Timer stream evaluation with evalStreamWith
+
+Vega v5.30.0 timer streams generate synthetic `{timestamp, elapsed}`
+events at regular intervals within the trace span.  `evalStreamWith`
+integrates `generateTimerEvents` into the stream evaluator when a
+timer payload factory is provided.
+
+Pinned upstream: `vega-dataflow/src/EventStream.js` timer constructor
+uses `setInterval(cb, ms)` where `cb` pushes `{timestamp: Date.now(), elapsed}`.
+Our model is deterministic from the trace span: events at `start`,
+`start + interval`, `start + 2*interval`, etc. -/
+
+/-- Timer payload: just the timestamp (ms-resolution for readability). -/
+def timerPayload : Nanoseconds → Unit := fun _ => ()
+
+/-- Config with timer support. -/
+def timerConfig : EvalConfig Unit :=
+  { timerPayload := some timerPayload }
+
+-- Timer stream with 100ms interval over a 500ms trace span.
+-- Events at t=0, 100, 200, 300, 400, 500 → 6 events.
+-- (Fuel: (500e6 - 0) / 100e6 + 1 = 6.)
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkEvent (.pointer .click) .view 0,
+      mkEvent (.pointer .click) .view 500
+    ]⟩
+    let stream := EventStream.timerStream (Expr := String) 100
+    let out := evalStreamWith timerConfig stream trace trivialFilter
+    out.length == 6
+
+-- Timer stream with 200ms interval over 500ms → 3 events (0, 200, 400).
+-- (Fuel: 500e6 / 200e6 + 1 = 3.)
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkEvent (.pointer .click) .view 0,
+      mkEvent (.pointer .click) .view 500
+    ]⟩
+    let stream := EventStream.timerStream (Expr := String) 200
+    let out := evalStreamWith timerConfig stream trace trivialFilter
+    out.length == 3
+
+-- Timer events have eventType = .timer.
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkEvent (.pointer .click) .view 0,
+      mkEvent (.pointer .click) .view 100
+    ]⟩
+    let stream := EventStream.timerStream (Expr := String) 50
+    let out := evalStreamWith timerConfig stream trace trivialFilter
+    out.deliveries.all (fun te => decide (te.event.eventType = .timer))
+
+-- evalStream (without config) returns empty for timer streams.
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkEvent (.pointer .click) .view 0,
+      mkEvent (.pointer .click) .view 500
+    ]⟩
+    let stream := EventStream.timerStream (Expr := String) 100
+    let out := evalStream stream trace trivialFilter
+    out.length == 0
+
+/-! ## 31. Consume guard: timer events produce no ConsumeEffect
+
+Vega v5.30.0: timer events are synthetic `{timestamp, elapsed}` plain
+objects — `event.preventDefault()` / `event.stopPropagation()` is
+undefined on them.  `evalStreamWith` with `consumeGuard = true`
+(the default) skips ConsumeEffect generation for timer events. -/
+
+-- Consume on timer stream → zero consume effects (guard active).
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkEvent (.pointer .click) .view 0,
+      mkEvent (.pointer .click) .view 500
+    ]⟩
+    -- consumeStream wrapping timerStream: guard filters out timer events.
+    let stream := EventStream.consumeStream
+      (EventStream.timerStream (Expr := String) 100)
+    let out := evalStreamWith timerConfig stream trace trivialFilter
+    -- Timer events are delivered...
+    out.length == 6 &&
+    -- ...but no consume effects (timer events are not DOM-sourced).
+    out.consumeEffects.length == 0
+
+-- Consume guard disabled → all events get consume effects (legacy).
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkEvent (.pointer .click) .view 0,
+      mkEvent (.pointer .click) .view 500
+    ]⟩
+    let stream := EventStream.consumeStream
+      (EventStream.timerStream (Expr := String) 100)
+    let legacyConfig : EvalConfig Unit :=
+      { timerPayload := some timerPayload, consumeGuard := false }
+    let out := evalStreamWith legacyConfig stream trace trivialFilter
+    -- With guard off, all 6 timer events get consume effects.
+    out.length == 6 &&
+    out.consumeEffects.length == 6
+
+-- Mixed: consume on merge of timer + DOM stream.
+-- Only DOM events produce consume effects.
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkEvent (.pointer .click) .view 0,
+      mkEvent (.pointer .click) .view 500
+    ]⟩
+    let timerS := EventStream.timerStream (Expr := String) 200
+    let domS : EventStream String := .selector { eventType := .pointer .click }
+    let merged := EventStream.merge [timerS, domS]
+    let stream := EventStream.consumeStream merged
+    let out := evalStreamWith timerConfig stream trace trivialFilter
+    -- Timer: 3 events (0, 200, 400). DOM: 2 clicks (0, 500). Total: 5.
+    out.length == 5 &&
+    -- Only DOM clicks (2) produce consume effects, not timer events.
+    out.consumeEffects.length == 2
+
+/-! ## 32. isDOMSourced predicate (kernel-verified) -/
+
+-- Timer events are not DOM-sourced.
+example : (RawEvent.isDOMSourced
+    { timestamp := ⟨0⟩, eventType := .timer, source := .view, payload := () }) = false := rfl
+
+-- Click events are DOM-sourced.
+example : (RawEvent.isDOMSourced
+    { timestamp := ⟨0⟩, eventType := .pointer .click, source := .view, payload := () }) = true := rfl
+
+-- Keyboard events are DOM-sourced.
+example : (RawEvent.isDOMSourced
+    { timestamp := ⟨0⟩, eventType := .keyboard .keydown, source := .window, payload := () }) = true := rfl
+
+-- Wheel events are DOM-sourced.
+example : (RawEvent.isDOMSourced
+    { timestamp := ⟨0⟩, eventType := .wheel, source := .view, payload := () }) = true := rfl
+
 end Silmaril.Formats.VegaLite.Events.Tests
