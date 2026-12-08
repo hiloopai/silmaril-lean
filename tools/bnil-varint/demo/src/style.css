@@ -1,0 +1,138 @@
+:root {
+  color-scheme: dark;
+  --bg: #090f19; --line: #293847; --ink: #f6f2e7; --dim: #a6b7c8;
+  --mint: #6de5cf; --gold: #ffcd80; --rose: #ff928c;
+  --serif: Georgia, "Times New Roman", serif;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: radial-gradient(ellipse at 50% 48%, #111f30 0%, transparent 66%), var(--bg);
+  color: var(--ink); font: 16px/1.5 var(--sans) }
+.lesson { width: min(100% - 9vw, 1390px); margin: auto; min-height: 100svh;
+  display: flex; flex-direction: column; justify-content: space-between }
+button, select { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation }
+button { background: none; border: 1px solid transparent; border-radius: 99px; min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 14px }
+button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linejoin: round; stroke-linecap: round }
+button:hover:enabled { background: #bce5ff0e; color: var(--ink) }
+button:disabled { opacity: .35; cursor: default }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+header, nav, .brand, .controls, .bar, .edit, #actions { display: flex; align-items: center }
+header { justify-content: space-between; padding: clamp(14px,2.8vh,34px) 0; gap: 8px }
+.brand { gap: 13px; font: 24px var(--serif); letter-spacing: -.5px }
+.brand svg, em, #actions button, summary { color: var(--mint) }
+small { padding-left: 20px; margin-left: 7px; border-left: 1px solid var(--line); letter-spacing: 0; font: 13px var(--mono); color: var(--dim) }
+nav { gap: 12px; font-size: 14px }
+#notes { color: var(--dim) }
+#explore { border-color: #405263; padding-inline: 20px }
+#explore span { margin-left: -5px }
+main { text-align: center; margin: auto 0; padding-block: 1vh; position: relative }
+#label { color: var(--gold); font: 12px var(--mono); text-transform: uppercase; letter-spacing: .17em; margin-bottom: 1.9vh }
+h1 { font: 400 clamp(36px, min(4.25vw,6.45vh),76px)/1.08 var(--serif); letter-spacing: -.033em;
+  margin: 0 auto; text-wrap: balance }
+em { font-weight: 400 }
+.figure { position: relative; width: min(100%, 1260px, 127vh); margin: 1.2vh auto; isolation: isolate }
+.figure::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(#96cbef2b .8px,transparent 1px) center / 24px 24px;
+  mask-image: radial-gradient(ellipse closest-side,#000,transparent); z-index: -1 }
+#stage { display: block; width: 100%; font-family: var(--mono); overflow: visible; aspect-ratio: 1000/330 }
+.serif { font-family: var(--serif) }
+.sans { font-family: var(--sans) }
+.words { margin: 0 auto; min-height: 76px; max-width: 760px; padding: 0 8px }
+#story { font-size: clamp(17px,1.44vw,23px); line-height: 1.48; text-wrap: balance; margin: 0; color: #c3cfdc }
+#story b { color: var(--ink); font-weight: 500 }
+#actions { gap: 12px; justify-content: center; margin-top: 10px; flex-wrap: wrap }
+#actions button { border-color: #386961; font-size: 15px; padding-inline: 20px }
+#actions:empty { display: none }
+footer { margin: 1vh auto 0; width: min(100%,1160px); padding: 0 0 clamp(12px,3vh,40px) }
+#chapters { display: flex; justify-content: space-between }
+#chapters button { color: var(--dim); font-size: 14px; padding: 0 4px; min-height: 36px }
+#chapters button::before { content: attr(data-index); color: #8396ab; font: 12px var(--mono) }
+#chapters button[aria-current], #chapters button[aria-current]::before { color: var(--mint) }
+.rail { display: flex; align-items: center; height: 30px; position: relative }
+#time { width: 100%; padding: 0; height: 30px; appearance: none; background: transparent; margin: 0; cursor: pointer;
+  --track: linear-gradient(to right, var(--mint) var(--p), #304356 var(--p)) }
+#time::-webkit-slider-runnable-track { background: var(--track); height: 3px; border-radius: 5px }
+#time::-moz-range-track { background: var(--track); height: 3px; border-radius: 5px }
+#time::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; background: var(--mint);
+  border-radius: 50%; margin-top: -5px; box-shadow: 0 0 0 5px #6de5cf19 }
+#time::-moz-range-thumb { background: var(--mint); width: 13px; height: 13px; border: none; border-radius: 50% }
+.controls { gap: 4px; margin-top: 9px }
+#play { background: var(--mint); color: var(--bg); padding: 0 23px; margin-right: 12px;
+  font-weight: 600; font-size: 15px; min-width: 112px; min-height: 48px }
+#play:hover { background: #91f0dd }
+#prev, #next { width: 44px; padding: 0 }
+#clock, #speed { font: 14px var(--mono); color: var(--dim) }
+#clock { margin-left: 15px; margin-right: auto }
+#speed { border: 1px solid var(--line); min-width: 66px }
+.shortcuts { font-size: 13px; color: var(--dim); margin-right: 18px }
+kbd { display: inline-block; font: 12px var(--mono); border: 1px solid #35455b; padding: 2px 6px; border-radius: 4px; margin-right: 4px }
+kbd:nth-child(2) { margin-left: 14px }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden }
+dialog { background: #101c2a; color: var(--ink); border: 1px solid #374958; padding: 0; border-radius: 20px;
+  width: min(760px,94vw); max-height: 90svh; overflow: auto; overscroll-behavior: contain }
+dialog::backdrop { background: #030812ce }
+body:has(dialog[open]) { overflow: hidden }
+.bar { justify-content: space-between; border-bottom: 1px solid var(--line); background: #101c2a; padding: 10px 4%; position: sticky; top: 0 }
+.bar button { font: 28px var(--sans); padding: 0; width: 44px }
+h2, h3 { font: 32px var(--serif); margin: 0; letter-spacing: -.02em }
+h3 { font-size: 25px; margin: 1.5em 0 .4em; color: var(--mint) }
+article { padding: 1px 5% 30px; overflow-wrap: anywhere; color: #ced8e2; line-height: 1.62 }
+code, pre, td, select { font: .94em/1.5 var(--mono); color: var(--ink) }
+pre { white-space: pre-wrap; background: var(--bg); padding: 12px }
+summary { cursor: pointer; padding: 10px 0 }
+select { display: block; padding: 10px; background: var(--bg); border-radius: 6px; border: 1px solid #43596f; width: 100% }
+.edit { gap: 6px; cursor: pointer; min-height: 44px }
+.edit input { width: 18px; height: 18px; accent-color: var(--rose); flex-shrink: 0 }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 15px }
+td, th { text-align: left; border-bottom: 1px solid var(--line); padding: 7px 3px }
+th { color: var(--dim) }
+th:first-child { width: 3em }
+.mismatch, .mismatch td, .alert { color: var(--rose); background: #ff928c0d }
+@media (max-height: 760px) and (min-width: 701px) {
+  header { padding: 10px 0 }
+  .figure { width: min(100%,114vh) }
+  .words { min-height: 56px }
+  footer { padding-bottom: 10px }
+}
+@media (max-width: 900px) {
+  small, .shortcuts { display: none }
+  .lesson { width: 94% }
+  #chapters button { font-size: 13px; gap: 4px }
+}
+@media (max-width: 700px) {
+  .brand { font-size: 19px; gap: 6px }
+  .brand svg { width: 27px }
+  nav { gap: 0; font-size: 13px }
+  #explore { padding: 0 10px }
+  #explore span, #explore svg, #notes svg { display: none }
+  #notes { padding: 0 10px }
+  header { padding: 9px 0 }
+  main { padding: 4px 0 }
+  #label { font-size: 11px; margin-bottom: 12px }
+  h1 { font-size: clamp(29px,7.9vw,42px); line-height: 1.11 }
+  h1 br { display: none }
+  .figure { width: min(100%,50svh); margin: 1vh auto }
+  #stage { aspect-ratio: 360/290 }
+  #story { font-size: 16px }
+  .words { min-height: 73px }
+  #chapters button { flex: 1; min-width: 0; padding: 0; line-height: 1.2; font-size: 12px }
+  #chapters button::before { display: none }
+  #play { padding: 0 13px; min-width: 90px; margin: 0; min-height: 44px }
+  #prev, #next { width: 39px }
+  #clock, #speed { font-size: 12px; margin-left: 0 }
+  #speed { min-width: 43px; padding: 0 7px }
+  .controls { justify-content: space-between; gap: 0; margin-top: 2px }
+  #clock { margin-right: 0 }
+  footer { padding-bottom: 12px }
+  article { font-size: 15px; padding-inline: 4% }
+  table { font-size: 13px }
+  th:first-child { width: 2em }
+}
+@media (max-width: 370px) {
+  .brand svg { display: none }
+  .brand { font-size: 17px }
+  #play { font-size: 14px; min-width: 73px; padding: 0 8px; gap: 5px }
+  #prev, #next { width: 35px }
+}

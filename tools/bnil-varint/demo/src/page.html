@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>The memory trace · BNIL, Sail and VeIR</title>
+<style>
+@@style@@
+</style>
+</head>
+<body>
+<div class="lesson">
+<header>
+  <div class="brand"><svg width="40" height="30" viewBox="0 0 40 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+    <path d="M1 15 Q8 15 13 7 T26 7 T39 15 M1 15 Q8 15 13 23 T26 23 T39 15"/>
+    <circle cx="20" cy="15" r="3.5" fill="var(--gold)" stroke="none"/></svg>
+    The memory trace <small>BNIL → Sail &amp; VeIR</small></div>
+  <nav aria-label="Lesson resources">
+    <button id="notes"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>Read along</button>
+    <button id="explore"><svg viewBox="0 0 24 24"><path d="M2 6H22M2 12H22M2 18H22"/><path fill="currentColor" d="M5 4H9V8H5ZM14 10H18V14H14ZM8 16H12V20H8Z"/></svg>Explore<span> traces</span></button>
+  </nav>
+</header>
+<main>
+  <div id="label"></div>
+  <h1 id="title"></h1>
+  <div class="figure">
+    <svg id="stage" role="img" aria-labelledby="title" aria-describedby="description"></svg>
+    <p id="description" class="sr"></p>
+  </div>
+  <section class="words" aria-live="polite" aria-atomic="true">
+    <p id="story"></p>
+    <div id="actions"></div>
+  </section>
+</main>
+<footer aria-label="Player">
+  <div id="chapters" role="group" aria-label="Chapters"></div>
+  <div class="rail"><input aria-label="Lesson time" id="time" type="range" min="0" value="0" step="0.01"></div>
+  <div class="controls">
+    <button id="play" aria-keyshortcuts="Space"></button>
+    <button id="prev" title="Previous step (←)" aria-label="Previous step" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24"><path d="M6 5V19M19 5L9 12L19 19Z"/></svg></button>
+    <button id="next" title="Next step (→)" aria-label="Next step" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24"><path d="M18 5V19M5 5L15 12L5 19Z"/></svg></button>
+    <div id="clock"></div>
+    <div class="shortcuts"><kbd>Space</kbd> play / pause <kbd>←</kbd><kbd>→</kbd> step</div>
+    <button id="speed" title="Playback speed" aria-label="Playback speed">1×</button>
+  </div>
+</footer>
+</div>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="bar"><h2 id="guideTitle">Read along</h2><form method="dialog"><button aria-label="Close">×</button></form></div>
+  <article>
+@@transcript@@
+  </article>
+</dialog>
+<dialog id="lab" aria-labelledby="labTitle">
+  <div class="bar"><h2 id="labTitle">Explore the traces</h2><form method="dialog"><button aria-label="Close">×</button></form></div>
+  <article>
+    <p id="provenance"></p>
+    <label for="sample">Input and encoder entry</label>
+    <select id="sample"></select>
+    <div id="result"></div>
+    <label class="edit"><input type="checkbox" id="alter">Counterfactual · omit one scratch read</label>
+    <p id="analysis" role="status"></p>
+    <table><thead id="cols"></thead><tbody id="record"></tbody></table>
+    <p>Addresses and values are hexadecimal. Width counts bytes. Scratch is temporary storage. The length routine makes no memory accesses.</p>
+    <details><summary>Inside the emitted programs</summary><div id="source"></div></details>
+  </article>
+</dialog>
+<noscript><style>.lesson{display:none}#guide{display:block;position:static;max-height:none}form{display:none}</style></noscript>
+<script type="application/json" id="evidence">@@evidence@@</script>
+<script>
+'use strict';
+@@script@@
+</script>
+</body>
+</html>

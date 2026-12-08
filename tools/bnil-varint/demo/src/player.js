@@ -1,0 +1,111 @@
+const total = beats.at(-1).end;
+const phone = matchMedia('(max-width: 700px)');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+let position = 0, current, running = false, speed = 1, last, frame;
+const chapters = new Map();
+for (const beat of beats) {
+  if (chapters.has(beat.chapter)) continue;
+  const button = document.createElement('button');
+  button.dataset.index = String(chapters.size + 1).padStart(2, '0');
+  button.textContent = beat.chapter;
+  button.onclick = () => seek(beat.start, true);
+  $('chapters').append(button);
+  chapters.set(beat.chapter, button);
+}
+
+function playLabel() {
+  const [text, shape] = running ? ['Pause', 'M6 4h4v16H6zM14 4h4v16h-4z'] :
+    position >= total ? ['Replay', 'M5 5v6h6M5 11a8 8 0 1 1 2 7'] : ['Play', 'M6 4l13 8-13 8Z'];
+  $('play').innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${shape}"
+    fill="${text === 'Replay' ? 'none' : 'currentColor'}"/></svg>${text}`;
+}
+function render(force = false) {
+  const beat = beats.find(b => position < b.end) || beats.at(-1);
+  const changed = beat !== current;
+  if (changed) {
+    current = beat;
+    $('stage').dataset.beat = beat.id;
+    $('label').textContent = chapters.get(beat.chapter).dataset.index + '  /  ' + beat.chapter;
+    $('title').innerHTML = beat.title;
+    $('story').innerHTML = beat.line;
+    $('description').textContent = beat.description;
+    $('actions').replaceChildren();
+    if (beat.actions) beat.actions();
+    for (const [name, button] of chapters) button.toggleAttribute('aria-current', name === beat.chapter);
+    $('prev').disabled = beat === beats[0];
+    $('next').disabled = beat === beats.at(-1);
+  }
+  if (changed || force || !reduce.matches) {
+    const t = reduce.matches ? 1 : (position - beat.start) / beat.seconds;
+    $('stage').setAttribute('viewBox', phone.matches ? '0 0 360 290' : '0 0 1000 330');
+    $('stage').innerHTML = beat.draw(beat.id, t, phone.matches);
+  }
+  $('time').value = position;
+  $('time').style.setProperty('--p', position / total * 100 + '%');
+  $('time').setAttribute('aria-valuetext', beat.chapter + ', ' + clock(position) + ' of ' + clock(total));
+  $('clock').textContent = clock(position) + ' / ' + clock(total);
+}
+function pause() {
+  cancelAnimationFrame(frame);
+  running = false;
+  playLabel();
+}
+function tick(now) {
+  position = Math.min(total, position + Math.max(0, now - last) * speed / 1000);
+  last = now;
+  render();
+  if (position >= total) pause();
+  else frame = requestAnimationFrame(tick);
+}
+function toggle() {
+  if (running) return pause();
+  if (position >= total) position = 0;
+  running = true;
+  playLabel();
+  last = performance.now();
+  frame = requestAnimationFrame(tick);
+}
+// Stepping pauses on a legible keyframe. The scrubber can inspect every in-between.
+function seek(time, hold = false) {
+  const beat = beats.find(b => time < b.end);
+  position = hold && beat && beat !== beats[0] ? time + beat.seconds * .8 : time;
+  pause();
+  render(true);
+}
+function step(delta) {
+  const beat = beats[beats.indexOf(current) + delta];
+  if (beat) seek(beat.start, true);
+}
+$('time').max = total;
+$('time').oninput = e => seek(e.target.valueAsNumber);
+$('play').onclick = toggle;
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('speed').onclick = () => {
+  const rates = [1, 1.5, 2, .75];
+  speed = rates[(rates.indexOf(speed) + 1) % rates.length];
+  $('speed').textContent = speed + '×';
+};
+function openDialog(id) {
+  pause();
+  $(id).showModal();
+  $(id).scrollTop = 0;
+}
+$('notes').onclick = () => openDialog('guide');
+document.addEventListener('keydown', event => {
+  if (document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return;
+  const range = event.target === $('time');
+  const key = event.key;
+  if (key === ' ' && event.target.tagName !== 'BUTTON') toggle();
+  else if (range) return;
+  else if (key === 'ArrowRight') step(1);
+  else if (key === 'ArrowLeft') step(-1);
+  else if (key === 'Home' || key === 'End') seek(key === 'Home' ? 0 : total);
+  else return;
+  event.preventDefault();
+});
+for (const query of [phone, reduce]) query.addEventListener('change', () => render(true));
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
+render();
+playLabel();
