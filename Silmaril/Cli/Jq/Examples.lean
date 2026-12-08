@@ -20,9 +20,9 @@ open Silmaril.Cli.Institution (Level Model)
 
 /-! ## Option parsing and normalization tests -/
 
-/-- Short-option clustering and attached `-L` directory. -/
+/-- Short-option clustering (`-nrcS`) and separate `-L` directory. -/
 example :
-    normalize TtyCtx.pipes none (parseArgs ["-nrcSL/d", "."]) =
+    normalize TtyCtx.pipes none (parseArgs ["-nrcS", "-L", "/d", "."]) =
       .run {
         filter := .inline "."
         inputMode := .nullInput false false false
@@ -268,7 +268,7 @@ def dotConv : PathConv := fun p => some ⟨".", [p]⟩
 example :
     exec toyBackend TtyCtx.pipes dotConv { args := ["-V"] } =
       { stdout := utf8 "jq-1.8.1\n", stderr := [], exit := 0 } := by
-  simp [exec, normalize, parseArgs, jqVersion]
+  simp [exec, normalize, parseArgs_version_early, jqVersion]
 
 /-- `-e` with truthy output exits `0`, falsy exits `1`, empty output exits `4`. -/
 example :
