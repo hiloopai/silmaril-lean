@@ -108,7 +108,12 @@ actual cardinal-parametric exhaustive proof needs coordinated carrier/frame/
 control factoring. This change does not copy a Bool rank or infer global
 termination from successful traces.
 
-Deferred: exhaustive finite necessity, arbitrary native raw-state inversion,
+The [all-cardinality Core finite successor](wasm-v1-import-family-finite.md)
+now supplies exhaustive **Core** finite necessity and exact-store finite iff
+from every admitted entry by inversion of arbitrary actual steps. It retains
+this history/Outcome interface and constructive sufficiency.
+
+Still deferred: arbitrary native raw-state/finite necessity,
 independent global divergence/no-divergence, consistent reverse reply/D lifts,
 adapter reflection and existing public-observer agreement for this new family.
 The installed two-import results remain unchanged; they do not automatically
