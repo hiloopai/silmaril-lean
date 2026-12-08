@@ -73,6 +73,11 @@ theorem parked_step_iff {R : Replies} {n : Nat} (ha : Adequate host R n) (hl : L
       (∃ t, R s .trap t ∧ d = trapped (coreValues p) (calls k) t) ∨
       (host () s [] .diverged ∧ d = parked k p s) := Proofs.parked_step_iff ha hl k p s hp d
 
+theorem trapped_descent (w : List Val) (tail : List Admin) (t : Store Unit) {d : Config Unit}
+    (h : Step .spec host (trapped w tail t) d) :
+    (∃ u rest, u.length + rest.length < w.length + tail.length ∧ d = trapped u rest t) ∨
+      (w = [] ∧ tail = [] ∧ d = resultFrame t .trap) := Proofs.trapped_descent w tail t h
+
 theorem trapped_inv (w : List Val) (tail : List Admin) (t : Store Unit) {d : Config Unit}
     (h : Step .spec host (trapped w tail t) d) :
     (∃ u rest, d = trapped u rest t) ∨ (w = [] ∧ tail = [] ∧ d = resultFrame t .trap) := Proofs.trapped_inv w tail t h

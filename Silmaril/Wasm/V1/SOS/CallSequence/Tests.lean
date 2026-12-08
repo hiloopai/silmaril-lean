@@ -176,6 +176,7 @@ example : Step .spec (fun _ _ _ out => out = .diverged)
 #print axioms history_reached
 #print axioms body_call_inv
 #print axioms parked_step_iff
+#print axioms trapped_descent
 #print axioms trapped_inv
 #print axioms trapped_cleanup
 #print axioms next
