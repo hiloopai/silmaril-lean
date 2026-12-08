@@ -3,6 +3,10 @@
 Opt-in API: `Silmaril.Wasm.V1.SOS.HostMutation.Thms`.
 Builds on [CallerTransport](wasm-v1-caller-transport.md) (#10056), using the
 actual [CallerStart](wasm-v1-caller-start.md) (#9979) changed-global control.
+The subsequent opt-in [exact-policy target classification](wasm-v1-mutation-classification.md)
+closes this development's missing all-target finite-state/projection and divergence
+classification. The bounded results and limitations below describe this original
+HostMutation API, not a limitation of that later exact-policy theorem.
 
 ## Exact mutation, not a preservation assumption
 

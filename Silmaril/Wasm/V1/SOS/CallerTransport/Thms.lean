@@ -108,4 +108,28 @@ theorem terminal_cases (R : NativeResult → Prop) (D : Prop) {c : Config Unit}
     (c = config .host ∧ (∀ r, ¬ R r) ∧ ¬ D) ∨
     (∃ r, R r ∧ ¬ CallerStart.VoidResult r ∧ c = config (.frame r)) ∨
     (∃ r, R r ∧ CallerStart.VoidResult r ∧ c = config (.done r)) := Proofs.terminal_cases R D hr ht
+/-- Pre-reply resolution is independent of the future host policy. -/
+theorem start_successor {host : HostSemantics Unit} {d : Config Unit}
+    (h : Step .spec host entry d) : d = config .invoke := Proofs.start_successor h
+
+theorem invoke_successor {host : HostSemantics Unit} {d : Config Unit}
+    (h : Step .spec host (config .invoke) d) : d = config .call := Proofs.invoke_successor h
+
+theorem call_successor {host : HostSemantics Unit} {d : Config Unit}
+    (h : Step .spec host (config .call) d) : d = config .host := Proofs.call_successor h
+
+/-- Invert the actual caller contexts without constraining a returned store. -/
+theorem host_context_inv {host : HostSemantics Unit} {d : Config Unit}
+    (h : Step .spec host (config .host) d) :
+    ∃ s' f' code, Step .spec host (HostTransport.callout store frame) ⟨s', f', code⟩ ∧
+      d = ⟨s', frame, [.frame 0 f' [.label 0 [] code]]⟩ := Proofs.running_inv true h
+
+/-- Result LABEL exit inversion is independent of store and host. -/
+theorem label_result_exit {r : NativeResult} {out : List Admin}
+    (h : LabelExit 0 [] r.toCore.toAdmin out) : out = r.toCore.toAdmin := Proofs.label_result_exit h
+
+/-- Result FRAME exit inversion holds at arbitrary actual stores/frames. -/
+theorem frame_result_exit {s : Store Unit} {f : Frame} {r : NativeResult} {out : List Admin}
+    (h : FrameExit s f 0 r.toCore.toAdmin out) : out = r.toCore.toAdmin ∧ CallerStart.VoidResult r :=
+  Proofs.frame_result_exit h
 end Silmaril.Wasm.V1.SOS.CallerTransport
