@@ -49,26 +49,23 @@ VERIFIED_ATTESTATION = {
     "source_tarball_sha256": RELEASE_SHA256SUMS["jq-1.8.1.tar.gz"],
 }
 
-CLAIM_VERIFICATION_STATUS = "unverified_until_lean_diff"
+CLAIM_VERIFICATION_STATUS = "verified_against_lean_diff"
 
 PROFILES: dict[str, str] = {
     "lean-cli-codec-identity": (
         "Codec-only CLI cases runnable on Silmaril.Cli.Jq.JsonCodec.identityBackend alone "
-        "(filter '.' or early-exit flags; includes --seq #9673 and --stream/--stream-errors #9679; "
-        "UNVERIFIED until Lean diff)."
+        "(filter '.' or early-exit flags; includes --seq #9673 and --stream/--stream-errors #9679)."
     ),
     "lean-cli-codec-stream-identity": (
         "Codec-only CLI cases runnable on Silmaril.Cli.Jq.JsonCodec.identityStreamBackend alone "
-        "(identityBackend + -n inputs / -n -R inputs; UNVERIFIED until Lean diff)."
+        "(identityBackend + -n inputs / -n -R inputs)."
     ),
     "lean-query-core": (
-        "Pure query-suite cases claimed by Silmaril.Formats.Jq core (draft #9676; "
-        "UNVERIFIED until Lean diff)."
+        "Pure query-suite cases claimed by Silmaril.Formats.Jq (#9676, #9736, #9744)."
     ),
     "lean-e2e-apps-jq": (
-        "End-to-end cases requiring Silmaril.Apps.Jq (PR #9690 stacked on #9676: "
-        "Cli.Jq + JsonCodec + Formats.Jq; excludes input/inputs, halt, custom validateJqColors, "
-        "divergences, and unsupported features; UNVERIFIED until Lean diff)."
+        "End-to-end cases runnable via Silmaril.Apps.Jq (#9690: Cli.Jq + JsonCodec + Formats.Jq; "
+        "excludes input/inputs, halt, custom validateJqColors, divergences, and unsupported features)."
     ),
     "upstream-divergent": (
         "Cases where Lean intentionally diverges from upstream jq 1.8.1 "
@@ -300,7 +297,7 @@ def render_coverage_matrix(query_recs: list[dict[str, Any]], cli_recs: list[dict
                     if r["lean_claims"]["divergence_reason"]
                 }
             )
-            note = "; ".join(reasons) if reasons else "Claimed (unverified until Lean diff)."
+            note = "; ".join(reasons) if reasons else "Verified via Lean diff (DiffDriver.lean)."
             rows.append((fam, total, codec_id, codec_stream, e2e, div, unsup, note))
         return rows
 
@@ -311,14 +308,14 @@ def render_coverage_matrix(query_recs: list[dict[str, Any]], cli_recs: list[dict
         "(pinned to official `jqlang/jq` tag `jq-1.8.1`).",
         "",
         f"> **Verification status: `{CLAIM_VERIFICATION_STATUS}`.**",
-        "> All Lean claim counts below are **unverified target classifications** until an",
-        "> actual Lean runner executes `tests/jq/oracle.py diff` against these fixtures.",
-        "> Even after passing Lean diff, oracle fixtures provide differential evidence",
-        "> against pinned `jq-1.8.1` cases only—not a formal proof of full CLI or language",
-        "> conformance. Formal laws live in `Silmaril.Cli.Jq` (#9649, #9660, #9667, #9673,",
-        "> #9679), `Silmaril.Formats.Jq` (draft #9676), and `Silmaril.Apps.Jq` (draft #9690).",
+        "> Claimed profiles below are verified in CI via `tests/jq/DiffDriver.lean`",
+        "> (`jq 1.8.1 oracle differential checks` / `oracle.py diff --stderr-mode class`).",
+        "> Oracle fixtures provide differential evidence against pinned `jq-1.8.1` cases",
+        "> only—not a formal proof of full CLI or language conformance. Formal laws live",
+        "> in `Silmaril.Cli.Jq` (#9649, #9660, #9667, #9673, #9679), `Silmaril.Formats.Jq`",
+        "> (#9676, #9736, #9744), and `Silmaril.Apps.Jq` (#9690).",
         "",
-        "## Selection Profile Totals (Unverified Until Lean Diff)",
+        "## Selection Profile Totals",
         "",
         "| Profile | Count | Status | Meaning |",
         "| --- | ---: | --- | --- |",
@@ -326,14 +323,14 @@ def render_coverage_matrix(query_recs: list[dict[str, Any]], cli_recs: list[dict
     all_recs = query_recs + cli_recs
     for prof, desc in PROFILES.items():
         cnt = sum(1 for r in all_recs if matches_profile(r, prof))
-        status = "pinned-oracle" if prof == "all" else "unverified"
+        status = "pinned-oracle" if prof == "all" else ("verified-lean-diff" if prof.startswith("lean-") else "tracked-gap")
         lines.append(f"| `{prof}` | {cnt} | `{status}` | {desc} |")
 
     lines += [
         "",
         "## Query Suite (`fixtures/query.jsonl`)",
         "",
-        "| Family | Cases | Codec-only (`id`) | Codec-only (`stream-id`) | E2E (`Apps.Jq`, unverified) | Diverges | Unsupported / Param | Notes / Gaps |",
+        "| Family | Cases | Codec-only (`id`) | Codec-only (`stream-id`) | E2E (`Apps.Jq`) | Diverges | Unsupported / Param | Notes / Gaps |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
     ]
     for fam, total, cid, cst, e2e, div, unsup, note in summarize(query_recs):
@@ -343,7 +340,7 @@ def render_coverage_matrix(query_recs: list[dict[str, Any]], cli_recs: list[dict
         "",
         "## CLI Suite (`fixtures/cli.jsonl`)",
         "",
-        "| Family | Cases | Codec-only (`id`) | Codec-only (`stream-id`) | E2E (`Apps.Jq`, unverified) | Diverges | Unsupported / Param | Notes / Gaps |",
+        "| Family | Cases | Codec-only (`id`) | Codec-only (`stream-id`) | E2E (`Apps.Jq`) | Diverges | Unsupported / Param | Notes / Gaps |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
     ]
     for fam, total, cid, cst, e2e, div, unsup, note in summarize(cli_recs):
@@ -614,12 +611,17 @@ def cmd_diff(args: argparse.Namespace) -> int:
     if not selected:
         raise SystemExit("No cases selected.")
 
+    runner = list(args.runner)
+    if runner and runner[0] == "--":
+        runner = runner[1:]
+    if not runner:
+        raise SystemExit("--runner requires a command.")
     req_lines = [
         json.dumps(to_bridge_request(r), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         for r in selected
     ]
     proc = subprocess.run(
-        args.runner,
+        runner,
         input=("\n".join(req_lines) + "\n").encode("utf-8"),
         capture_output=True,
         check=False,
@@ -635,16 +637,20 @@ def cmd_diff(args: argparse.Namespace) -> int:
             f"Runner protocol error: sent {len(selected)} requests, got {len(res_lines)} responses."
         )
 
-    passed = 0
-    unsupported = 0
+    passed_ids: list[str] = []
+    passed_by_family: dict[str, int] = defaultdict(int)
+    unsupported_ids: list[str] = []
+    mismatches: list[dict[str, Any]] = []
     failed: list[str] = []
     for rec, raw in zip(selected, res_lines):
         res = json.loads(raw)
         if res.get("id") != rec["id"]:
-            failed.append(f"{rec['id']}: response id mismatch ({res.get('id')!r})")
+            msg = f"response id mismatch ({res.get('id')!r})"
+            failed.append(f"{rec['id']}: {msg}")
+            mismatches.append({"id": rec["id"], "suite": rec["suite"], "family": rec["family"], "errors": [msg]})
             continue
         if res.get("status") == "unsupported":
-            unsupported += 1
+            unsupported_ids.append(rec["id"])
             continue
 
         obs = rec["observable"]
@@ -681,12 +687,45 @@ def cmd_diff(args: argparse.Namespace) -> int:
 
         if errs:
             failed.append(f"{rec['id']}: " + "; ".join(errs))
+            mismatches.append(
+                {
+                    "id": rec["id"],
+                    "suite": rec["suite"],
+                    "family": rec["family"],
+                    "exec_tier": rec["lean_claims"]["exec_tier"],
+                    "errors": errs,
+                }
+            )
         else:
-            passed += 1
+            passed_ids.append(rec["id"])
+            passed_by_family[rec["family"]] += 1
+
+    report = {
+        "schema": "silmaril.jq.diff.report.v1",
+        "profile": args.profile,
+        "stderr_mode": args.stderr_mode,
+        "runner": args.runner,
+        "total": len(selected),
+        "passed_count": len(passed_ids),
+        "unsupported_count": len(unsupported_ids),
+        "mismatch_count": len(mismatches),
+        "passed_by_family": dict(sorted(passed_by_family.items())),
+        "passed_ids": passed_ids,
+        "unsupported_ids": unsupported_ids,
+        "mismatches": mismatches,
+        "conformance_disclaimer": (
+            "Oracle differential pass counts are evidence against pinned jq-1.8.1 fixtures "
+            "only, not a proof of full CLI or language conformance."
+        ),
+    }
+    if args.report_json:
+        Path(args.report_json).write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
 
     print(
         f"Differential report (profile={args.profile}, stderr_mode={args.stderr_mode}): "
-        f"passed={passed} unsupported={unsupported} failed={len(failed)} total={len(selected)}"
+        f"passed={len(passed_ids)} unsupported={len(unsupported_ids)} failed={len(failed)} total={len(selected)}"
     )
     print(
         "Note: Oracle differential pass counts are evidence against pinned jq-1.8.1 fixtures "
@@ -727,7 +766,13 @@ def main(argv: list[str] | None = None) -> int:
     p_diff.add_argument("--suite", choices=["query", "cli"], default=None)
     p_diff.add_argument("--family", default=None)
     p_diff.add_argument("--stderr-mode", choices=["class", "exact", "ignore"], default="class")
-    p_diff.add_argument("--runner", nargs="+", required=True, help="Runner command speaking silmaril.jq.diff.req.v1 JSONL.")
+    p_diff.add_argument("--report-json", default=None, help="Optional path to write structured JSON diff report.")
+    p_diff.add_argument(
+        "--runner",
+        nargs=argparse.REMAINDER,
+        required=True,
+        help="Runner command (must be last option) speaking silmaril.jq.diff.req.v1 JSONL.",
+    )
     p_diff.set_defaults(func=cmd_diff)
 
     args = parser.parse_args(argv)
