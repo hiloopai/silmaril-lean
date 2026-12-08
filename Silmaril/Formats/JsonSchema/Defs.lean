@@ -54,8 +54,11 @@ Implemented (each by `plan`):
   (Validation §7.2.1), `contentEncoding`, `contentMediaType`, `contentSchema`) and every unknown
   keyword (Core §4.3.1) is `annotation`, which asserts nothing.
 
-Not implemented: `unevaluatedItems`, `unevaluatedProperties` (they need annotation results),
-`$dynamicRef` (dynamic scope), retrieval of resources not given to `Load`, `$vocabulary`
+`unevaluatedItems` and `unevaluatedProperties` (Core §11) need annotation results. `eval` leaves
+them undecided wherever they apply, so it never gives a wrong verdict for them. The annotated
+evaluator `Annotation.evalA` decides them and extends `eval` (`Annotation.Thms.eval_le_evalA`).
+
+Not implemented: `$dynamicRef` (dynamic scope), retrieval of resources not given to `Load`, `$vocabulary`
 processing, the format-assertion vocabulary, and output formats (Core §12). ECMA-262 regular
 expressions are a parameter, not a model. `Load` rejects documents that use any of these,
 instead of treating them as unknown keywords.
@@ -190,6 +193,10 @@ inductive Keyword where
   | patternProperties (schemas : List (String × Schema))
   | additionalProperties (schema : Schema)
   | propertyNames (schema : Schema)
+  /-- Core §11.2; it needs annotation results, which only `Annotation.evalA` computes. -/
+  | unevaluatedItems (schema : Schema)
+  /-- Core §11.3; it needs annotation results, which only `Annotation.evalA` computes. -/
+  | unevaluatedProperties (schema : Schema)
   /-- `$ref` to the target `name` of `Document.defs` (for loaded documents, a decoded JSON
   Pointer such as `/$defs/a` or `""` for the root). -/
   | ref (name : String)
@@ -369,6 +376,9 @@ def plan (D : Dialect L) (defs : List (String × Schema)) (siblings : List Keywo
       (additionalQueries D (siblingProperties siblings) (siblingPatterns siblings) s ms).map .all
   | .propertyNames s, .object ms => some (.all (ms.map fun m => (s, .string m.1)))
   | .ref name, v => (defs.lookup name).map fun s => .all [(s, v)]
+  -- Without annotation results these keywords are undecided where they apply (`Annotation`).
+  | .unevaluatedItems _, .array _ => none
+  | .unevaluatedProperties _, .object _ => none
   | _, _ => some (.const true)
 
 /-- A reading of verdicts on partially known answers (`Verdict.early` or `Verdict.strict`). -/

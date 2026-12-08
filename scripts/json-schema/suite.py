@@ -36,9 +36,9 @@ OUT = pathlib.Path("Silmaril/Formats/JsonSchema/Suite.lean")
 FUEL = 64
 META = "https://json-schema.org/draft/2020-12/schema"
 
-UNSUPPORTED = {"$dynamicRef", "$vocabulary", "unevaluatedItems", "unevaluatedProperties"}
+UNSUPPORTED = {"$dynamicRef", "$vocabulary"}
 SCHEMA_ONE = {"not", "if", "then", "else", "items", "contains", "additionalProperties",
-              "propertyNames", "contentSchema"}
+              "propertyNames", "contentSchema", "unevaluatedItems", "unevaluatedProperties"}
 SCHEMA_MANY = {"allOf", "anyOf", "oneOf", "prefixItems"}
 SCHEMA_NAMED = {"properties", "patternProperties", "dependentSchemas", "$defs"}
 

@@ -71,8 +71,9 @@ A reference to a resource that is neither in the document nor among the given ex
 unsupported (`unresolvedResource`): nothing is retrieved. A reference into a known resource that
 names nothing is invalid (`badReference`). -/
 
-example : err "{\"unevaluatedProperties\":false}" =
-    some (.unsupported "/unevaluatedProperties" "unevaluatedProperties") := by decide +kernel
+example : err "{\"unevaluatedProperties\":3}" =
+    some (.invalid "/unevaluatedProperties" "" "a schema is an object or a boolean") := by
+  decide +kernel
 example : kind "{\"$dynamicRef\":\"#meta\"}" = some .unsupported := by decide +kernel
 example : kind "{\"$vocabulary\":{}}" = some .unsupported := by decide +kernel
 example : err "{\"$ref\":\"other.json#/a\"}" =
@@ -156,6 +157,36 @@ example : err "{\"$defs\":{\"a\":{\"$id\":\"x.json\"},\"b\":{\"$id\":\"x.json\"}
     some (.duplicateIdentifier "https://silmaril.invalid/x.json") := by decide +kernel
 example : err "{\"$ref\":\"#anchor\"}" =
     some (.badReference "https://silmaril.invalid/root.json#anchor") := by decide +kernel
+
+/-! ## Annotations: `unevaluatedItems` and `unevaluatedProperties` -/
+
+example : run "{\"properties\":{\"a\":true},\"unevaluatedProperties\":false}" "{\"a\":1,\"b\":2}" =
+    .outcome .invalid := by decide +kernel
+/-- Annotations of successful in-place subschemas count. -/
+example : run ("{\"allOf\":[{\"properties\":{\"b\":true}}],\"properties\":{\"a\":true}," ++
+    "\"unevaluatedProperties\":false}") "{\"a\":1,\"b\":2}" = .outcome .valid := by decide +kernel
+/-- Annotations of a failing `anyOf` branch are dropped. -/
+example : run ("{\"anyOf\":[{\"properties\":{\"b\":{\"type\":\"string\"}},\"required\":[\"b\"]}," ++
+    "{\"properties\":{\"c\":true}}],\"unevaluatedProperties\":false}") "{\"b\":2,\"c\":1}" =
+    .outcome .invalid := by decide +kernel
+/-- `not` contributes no annotations, even when its subschema has some. -/
+example : run "{\"not\":{\"not\":{\"properties\":{\"a\":true}}},\"unevaluatedProperties\":false}"
+    "{\"a\":1}" = .outcome .invalid := by decide +kernel
+/-- An `if` without `then`/`else` contributes its annotations when it succeeds. -/
+example : run "{\"if\":{\"properties\":{\"a\":{\"const\":1}}},\"unevaluatedProperties\":false}"
+    "{\"a\":1}" = .outcome .valid := by decide +kernel
+/-- Annotations flow through `$ref`. -/
+example : run ("{\"$ref\":\"#/$defs/a\",\"$defs\":{\"a\":{\"properties\":{\"a\":true}}}," ++
+    "\"unevaluatedProperties\":false}") "{\"a\":1}" = .outcome .valid := by decide +kernel
+/-- `prefixItems` and `contains` evaluate indices. -/
+example : run "{\"prefixItems\":[true],\"contains\":{\"type\":\"string\"},\"unevaluatedItems\":false}"
+    "[1,\"x\",\"y\"]" = .outcome .valid := by decide +kernel
+example : run "{\"prefixItems\":[true],\"contains\":{\"type\":\"string\"},\"unevaluatedItems\":false}"
+    "[1,\"x\",2]" = .outcome .invalid := by decide +kernel
+/-- Annotations stay at their instance location: `items` of a nested array does not evaluate the
+outer array. -/
+example : run "{\"prefixItems\":[{\"items\":true}],\"unevaluatedItems\":false}" "[[1],2]" =
+    .outcome .invalid := by decide +kernel
 
 /-! ## Short-circuit evaluation -/
 

@@ -502,5 +502,45 @@
  [
   "propertyNames.json: propertyNames validation with pattern",
   "non-matching property name is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: Evaluated properties collection needs to consider instance location with patternProperties",
+  "with only the nested evaluated property"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + a is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + b is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + c is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + d is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + foo is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + foox is valid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx is valid"
+ ],
+ [
+  "unevaluatedProperties.json: unevaluatedProperties can see annotations from if without then and else",
+  "invalid in case if is evaluated"
+ ],
+ [
+  "unevaluatedProperties.json: unevaluatedProperties can see annotations from if without then and else",
+  "valid in case if is evaluated"
  ]
 ]

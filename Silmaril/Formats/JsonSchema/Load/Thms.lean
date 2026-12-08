@@ -10,8 +10,8 @@ import Silmaril.Proofs.Formats.JsonSchema.Load
 * `loadWith_closed`, `loadJson_closed`: every reference of a loaded document resolves (`Document.closed`), so an
   `undecided` outcome comes only from fuel or from the regex oracle.
 * `validateJsonText_valid` and `validateJsonText_invalid`: a `valid` (`invalid`) report means the
-  schema bytes load to a document and the instance bytes read to a JSON value that is `Valid`
-  (`Invalid`) for it.
+  schema bytes load to a document and the instance bytes read to a JSON value that is `ValidA`
+  (`InvalidA`) for it.
 -/
 
 @[expose] public section
@@ -31,13 +31,13 @@ theorem loadJson_closed {o : Options} {v : Json} {doc : Document} (h : loadJson 
 
 theorem validateJsonText_valid {o : Options} {regex : String → String → Option Bool} {fuel : Nat}
     {s i : Bytes} (h : validateJsonText o regex fuel s i = .outcome .valid) :
-    ∃ doc v, loadBytes o s = .ok doc ∧ readJson i = .ok v ∧ Valid (Dialect.json regex) doc v :=
+    ∃ doc v, loadBytes o s = .ok doc ∧ readJson i = .ok v ∧ Annotation.ValidA (Dialect.json regex) doc v :=
   Proofs.Formats.JsonSchema.Load.validateJsonText_valid h
 
 theorem validateJsonText_invalid {o : Options} {regex : String → String → Option Bool}
     {fuel : Nat} {s i : Bytes} (h : validateJsonText o regex fuel s i = .outcome .invalid) :
     ∃ doc v, loadBytes o s = .ok doc ∧ readJson i = .ok v ∧
-      Invalid (Dialect.json regex) doc v :=
+      Annotation.InvalidA (Dialect.json regex) doc v :=
   Proofs.Formats.JsonSchema.Load.validateJsonText_invalid h
 
 end Silmaril.Formats.JsonSchema.Load

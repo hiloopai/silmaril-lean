@@ -28,7 +28,7 @@ theorem loadJson_closed {o : Options} {v : Json} {doc : Document} (h : loadJson 
 theorem validateJsonText_sound {o : Options} {regex : String → String → Option Bool} {fuel : Nat}
     {s i : Bytes} {r : Outcome} (h : validateJsonText o regex fuel s i = .outcome r) :
     ∃ doc v, loadBytes o s = .ok doc ∧ readJson i = .ok v ∧
-      Outcome.ofOption (validate (Dialect.json regex) doc fuel v) = r := by
+      Outcome.ofOption (Annotation.validateA (Dialect.json regex) doc fuel v) = r := by
   unfold validateJsonText at h
   split at h
   · cases h
@@ -43,22 +43,22 @@ theorem validateJsonText_sound {o : Options} {regex : String → String → Opti
 
 theorem validateJsonText_valid {o : Options} {regex : String → String → Option Bool} {fuel : Nat}
     {s i : Bytes} (h : validateJsonText o regex fuel s i = .outcome .valid) :
-    ∃ doc v, loadBytes o s = .ok doc ∧ readJson i = .ok v ∧ Valid (Dialect.json regex) doc v := by
+    ∃ doc v, loadBytes o s = .ok doc ∧ readJson i = .ok v ∧ Annotation.ValidA (Dialect.json regex) doc v := by
   obtain ⟨doc, v, hd, hv, hr⟩ := validateJsonText_sound h
   refine ⟨doc, v, hd, hv, fuel, ?_⟩
-  unfold validate at hr
-  revert hr; cases eval (Dialect.json regex) doc fuel doc.root v with
+  unfold Annotation.validateA at hr
+  revert hr; cases (Annotation.evalA (Dialect.json regex) doc fuel doc.root v).1 with
   | none => intro hr; cases hr
   | some b => cases b <;> intro hr <;> first | rfl | cases hr
 
 theorem validateJsonText_invalid {o : Options} {regex : String → String → Option Bool}
     {fuel : Nat} {s i : Bytes} (h : validateJsonText o regex fuel s i = .outcome .invalid) :
     ∃ doc v, loadBytes o s = .ok doc ∧ readJson i = .ok v ∧
-      Invalid (Dialect.json regex) doc v := by
+      Annotation.InvalidA (Dialect.json regex) doc v := by
   obtain ⟨doc, v, hd, hv, hr⟩ := validateJsonText_sound h
   refine ⟨doc, v, hd, hv, fuel, ?_⟩
-  unfold validate at hr
-  revert hr; cases eval (Dialect.json regex) doc fuel doc.root v with
+  unfold Annotation.validateA at hr
+  revert hr; cases (Annotation.evalA (Dialect.json regex) doc fuel doc.root v).1 with
   | none => intro hr; cases hr
   | some b => cases b <;> intro hr <;> first | rfl | cases hr
 

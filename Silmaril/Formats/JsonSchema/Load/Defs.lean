@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.JsonSchema.Dasl.Defs
 public import Silmaril.Formats.JsonSchema.Uri.Defs
+public import Silmaril.Formats.JsonSchema.Annotation.Defs
 
 /-!
 # Loading 2020-12 schema documents from JSON bytes
@@ -20,7 +21,7 @@ an `Error` in one of three classes (`Error.kind`):
   non-empty fragment, an `$anchor` that is not a plain name), `$schema` appears below a resource
   root, two locations claim one URI or anchor, or a `$ref` into a known resource names nothing;
 * **unsupported**: the document uses a standard 2020-12 keyword or form outside this slice:
-  `$dynamicRef`, `$vocabulary`, `unevaluatedItems`, `unevaluatedProperties`, a `$schema` naming
+  `$dynamicRef`, `$vocabulary`, a `$schema` naming
   another dialect, or a `$ref` to a resource that is neither in the document nor among the given
   external documents (`unresolvedResource`; nothing is retrieved). These are rejected, never
   treated as unknown keywords: ignoring them would accept instances the specification rejects.
@@ -107,12 +108,12 @@ def boolAnnotations : List String := ["deprecated", "readOnly", "writeOnly"]
 
 /-- Standard 2020-12 keywords outside the slice. -/
 def unsupportedKeywords : List String :=
-  ["$dynamicRef", "$vocabulary", "unevaluatedItems", "unevaluatedProperties"]
+  ["$dynamicRef", "$vocabulary"]
 
 /-- Keywords whose value is a subschema, an array of subschemas, or an object of subschemas. -/
 def schemaKeywords : List String :=
   ["not", "if", "then", "else", "items", "contains", "additionalProperties", "propertyNames",
-    "contentSchema"]
+    "contentSchema", "unevaluatedItems", "unevaluatedProperties"]
 def arrayKeywords : List String := ["allOf", "anyOf", "oneOf", "prefixItems"]
 def mapKeywords : List String := ["properties", "patternProperties", "dependentSchemas", "$defs"]
 
@@ -455,6 +456,9 @@ def keyword (base path : String) (root : Bool) : String × Json → Except Error
     else if k == "additionalProperties" then
       (fun s => [.additionalProperties s]) <$> schema base here false v
     else if k == "propertyNames" then (fun s => [.propertyNames s]) <$> schema base here false v
+    else if k == "unevaluatedItems" then (fun s => [.unevaluatedItems s]) <$> schema base here false v
+    else if k == "unevaluatedProperties" then
+      (fun s => [.unevaluatedProperties s]) <$> schema base here false v
     else if k == "contentSchema" then do let _ ← schema base here false v; pure [.annotation k v]
     else if k == "properties" || k == "patternProperties" || k == "dependentSchemas" then
       match v with
@@ -708,10 +712,11 @@ inductive Report where
   | outcome (result : Outcome)
   deriving DecidableEq, Repr
 
-/-- Validate an instance against a loaded document. -/
+/-- Validate an instance against a loaded document, in the annotated semantics
+(`Annotation.validateA`), which also decides `unevaluatedItems` and `unevaluatedProperties`. -/
 def check {L : Type} [DecidableEq L] (D : Dialect L) (doc : Document) (fuel : Nat)
     (v : Inst L) : Outcome :=
-  .ofOption (validate D doc fuel v)
+  .ofOption (Annotation.validateA D doc fuel v)
 
 /-- Validate a JSON instance; repeated member names make it malformed. -/
 def checkJson (D : Dialect Empty) (doc : Document) (fuel : Nat) (v : Json) : Report :=
