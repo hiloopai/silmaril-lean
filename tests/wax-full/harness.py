@@ -189,18 +189,38 @@ def may_use_data_index(code):
     return False
 
 
+def strict_sections(data):
+    """(id, start, end, payload_start) of every section, with each size read as a Wasm u32
+    (`u32_at`: at most 5 bytes, value below 2^32) and every section inside the module; None when
+    the magic, version, any size or any boundary is malformed. Stricter than `sections`, whose
+    `leb` bounds neither the length of a size nor its value."""
+    if data[:8] != b"\x00asm\x01\x00\x00\x00":
+        return None
+    out, pos = [], 8
+    while pos < len(data):
+        r = u32_at(data, pos + 1, len(data))
+        if r is None:
+            return None
+        size, body = r
+        if body + size > len(data):
+            return None
+        out.append((data[pos], pos, body + size, body))
+        pos = body + size
+    return out
+
+
 def datacount_observation(cand, back, validates):
     """'holds', or 'no: <reason>'. It holds only when all of these hold:
-    - both modules are well formed at the section level;
+    - both modules have strict section framing (`strict_sections`): magic and version, every
+      section size a u32 of at most 5 bytes, every section inside the module;
     - the candidate has exactly one DataCount section (id 12), whose payload is exactly one u32
       equal to the count of its single data section (id 11), and the reassembled module has none;
     - every other non-custom section is byte-identical, in the same order;
     - no code section may use a data index (`may_use_data_index`);
     - the candidate without its DataCount section validates (`validates(bytes)`)."""
-    try:
-        cs, bs = sections(cand), sections(back)
-    except (ValueError, IndexError) as e:
-        return f"no: malformed module ({e})"
+    cs, bs = strict_sections(cand), strict_sections(back)
+    if cs is None or bs is None:
+        return f"no: malformed section framing in the {'candidate' if cs is None else 'reassembled module'}"
     if any(sid == 12 for sid, *_ in bs):
         return "no: the reassembled module has a DataCount section"
     dcs = [x for x in cs if x[0] == 12]
@@ -659,7 +679,8 @@ NA = "n/a"  # no reference output to compare with (a recorded reference crash)
 UNSUPPORTED = "unsupported"  # the candidate declined the input as outside its profile
 
 
-def candidate_checks(exe, wt, d, case, rec, tmp, want_wat, wat_args, strict_metadata, unsupported=None):
+def candidate_checks(exe, wt, d, case, rec, tmp, want_wat, wat_args, strict_metadata, unsupported=None,
+                     observe_datacount=False):
     """{check: None (pass) | message (fail)} for one case, or {UNSUPPORTED: message} when the
     candidate declines the input as outside its profile (see --unsupported)."""
     src = d / case["file"]
@@ -718,7 +739,7 @@ def candidate_checks(exe, wt, d, case, rec, tmp, want_wat, wat_args, strict_meta
             else:
                 back_bytes = back.read_bytes()
                 res["wat"] = None if split_custom(back_bytes)[0] == core else "WAT reassembles to other sections"
-                if res["wat"] is not None:  # recorded apart; not a check, never a pass
+                if observe_datacount and res["wat"] is not None:  # recorded apart; not a check, never a pass
                     def validates(b):
                         stripped = tmp / "cand.nodatacount.wasm"
                         stripped.write_bytes(b)
@@ -748,7 +769,7 @@ def cmd_candidate(args):
             for case in meta["case"]:
                 tag = f"{d.name}/{case['file']}"
                 res = candidate_checks(exe, wt, d, case, rec[case["file"]], tmp, args.wat, args.wat_arg or [],
-                                       args.strict_metadata, unsupported)
+                                       args.strict_metadata, unsupported, args.observe_datacount)
                 checks = CANDIDATE_CHECKS if args.wat else tuple(c for c in CANDIDATE_CHECKS if c != "wat")
                 row["cases"] += 1
                 if UNSUPPORTED in res:
@@ -801,7 +822,7 @@ def cmd_candidate(args):
 # Self test: the comparisons must notice wrong records and wrong expectations.
 
 
-def cmd_selftest(_args):
+def cmd_selftest(args):
     fams = load_families()
     checked = 0
     for d, meta in fams:
@@ -868,58 +889,70 @@ def cmd_selftest(_args):
     n_obs = selftest_datacount()
     if n_obs is None:
         return 1
-    print(f"selftest ok: {checked} cases, 8 classification cases, {n_obs} DataCount controls")
+    msg = f"selftest ok: {checked} cases, 8 classification cases, {n_obs} DataCount controls"
+    if args.with_wasm_tools:
+        n_wt = selftest_datacount_wasm_tools()
+        if n_wt is None:
+            return 1
+        msg += f", {n_wt} DataCount controls with the pinned wasm-tools"
+    print(msg)
     return 0
 
 
+def dc_sec(sid, payload, size=None):
+    """A section; its size is `payload`'s length unless `size` (raw LEB128 bytes) is given."""
+    return bytes([sid]) + (size if size is not None else bytes([len(payload)])) + payload
+
+
+def dc_module(code=b"", datacount=(1,), types=b"\x01\x60\x00\x00", type_size=None):
+    """A () -> () function with body `code`, one memory, one passive data segment "a", and one
+    DataCount section per entry of `datacount` (a count, or a raw payload as bytes). Written byte
+    by byte; every payload here is under 128 bytes."""
+    body = b"\x00" + code + b"\x0b"
+    dcs = b"".join(dc_sec(12, d if isinstance(d, bytes) else bytes([d])) for d in datacount)
+    return (b"\x00asm\x01\x00\x00\x00" + dc_sec(1, types, type_size) + dc_sec(3, b"\x01\x00")
+            + dc_sec(5, b"\x01\x00\x01") + dcs + dc_sec(10, b"\x01" + bytes([len(body)]) + body)
+            + dc_sec(11, b"\x01\x01\x01a"))
+
+
 def selftest_datacount():
-    """Positive and negative controls for `datacount_observation`, on modules written byte by
-    byte. Validation uses the pinned wasm-tools (required, never skipped). The number of controls,
-    or None after printing the first failure."""
-    _, wt_sha, wt = wasm_tools_pin()
-    wt = require_tool(wt, wt_sha, "tools/wasm-tools/tests/fetch-pins.sh wasm-tools")
-
-    def sec(sid, payload):
-        return bytes([sid, len(payload)]) + payload  # every payload here is under 128 bytes
-
-    def module(code=b"", datacount=(1,), types=b"\x01\x60\x00\x00"):
-        """() -> () function with body `code`, one memory, one passive data segment "a", and a
-        DataCount section per entry of `datacount` (raw payloads as bytes, or counts)."""
-        body = b"\x00" + code + b"\x0b"
-        dcs = b"".join(sec(12, d if isinstance(d, bytes) else bytes([d])) for d in datacount)
-        return (b"\x00asm\x01\x00\x00\x00" + sec(1, types) + sec(3, b"\x01\x00")
-                + sec(5, b"\x01\x00\x01") + dcs + sec(10, b"\x01" + bytes([len(body)]) + body)
-                + sec(11, b"\x01\x01\x01a"))
-
-    def validates(b):
-        with tempfile.TemporaryDirectory() as t:
-            f = pathlib.Path(t) / "m.wasm"
-            f.write_bytes(b)
-            return wt_validate(wt, f, None) == "ok"
-
-    plain, drop = module(), module(b"\xfc\x09\x00")
+    """Positive and negative controls for `datacount_observation`, without any tool: the
+    validator is a stub, so these test the structural conditions only. The number of controls, or
+    None after printing the first failure."""
+    yes, no = (lambda b: True), (lambda b: False)
+    plain, stripped = dc_module(), dc_module(datacount=())
+    drop = b"\xfc\x09\x00"
     controls = [
         # (name, candidate, reassembled, validator, expected outcome prefix)
-        ("positive: only an unneeded DataCount differs", plain, module(datacount=()), validates, "holds"),
-        ("data.drop", drop, module(b"\xfc\x09\x00", datacount=()), lambda b: True, "no: a code section may use"),
-        ("data.drop, sub-opcode in 3 bytes", module(b"\xfc\x89\x80\x00\x00"),
-         module(b"\xfc\x89\x80\x00\x00", datacount=()), lambda b: True, "no: a code section may use"),
-        ("memory.init", module(b"\x41\x00\x41\x00\x41\x00\xfc\x08\x00\x00"),
-         module(b"\x41\x00\x41\x00\x41\x00\xfc\x08\x00\x00", datacount=()), lambda b: True,
-         "no: a code section may use"),
-        ("two DataCount sections", module(datacount=(1, 1)), module(datacount=()), validates, "no: 2 DataCount"),
-        ("DataCount payload with a trailing byte", module(datacount=(b"\x01\x00",)), module(datacount=()),
-         validates, "no: malformed DataCount payload"),
-        ("DataCount payload overlong", module(datacount=(b"\x81\x80\x80\x80\x80\x00",)), module(datacount=()),
-         validates, "no: malformed DataCount payload"),
-        ("DataCount not equal to the data count", module(datacount=(2,)), module(datacount=()), validates,
-         "no: DataCount differs"),
-        ("another section differs", plain, module(datacount=(), types=b"\x01\x60\x00\x01\x7f"), validates,
+        ("positive: only an unneeded DataCount differs", plain, stripped, yes, "holds"),
+        ("positive: a type section size padded to 5 bytes (a valid u32)",
+         dc_module(type_size=b"\x84\x80\x80\x80\x00"), dc_module(datacount=(), type_size=b"\x84\x80\x80\x80\x00"),
+         yes, "holds"),
+        ("candidate section size in 6 bytes (overlong u32)", dc_module(type_size=b"\x84\x80\x80\x80\x80\x00"),
+         stripped, yes, "no: malformed section framing in the candidate"),
+        ("reassembled section size in 6 bytes (overlong u32)", plain,
+         dc_module(datacount=(), type_size=b"\x84\x80\x80\x80\x80\x00"), yes,
+         "no: malformed section framing in the reassembled module"),
+        ("candidate section size past the end", dc_module(type_size=b"\x7f"), stripped, yes,
+         "no: malformed section framing in the candidate"),
+        ("truncated candidate", plain[:-1], stripped, yes, "no: malformed section framing in the candidate"),
+        ("bad magic", b"\x00asn" + plain[4:], stripped, yes, "no: malformed section framing in the candidate"),
+        ("data.drop", dc_module(drop), dc_module(drop, datacount=()), yes, "no: a code section may use"),
+        ("data.drop, sub-opcode in 3 bytes", dc_module(b"\xfc\x89\x80\x00\x00"),
+         dc_module(b"\xfc\x89\x80\x00\x00", datacount=()), yes, "no: a code section may use"),
+        ("memory.init", dc_module(b"\x41\x00\x41\x00\x41\x00\xfc\x08\x00\x00"),
+         dc_module(b"\x41\x00\x41\x00\x41\x00\xfc\x08\x00\x00", datacount=()), yes, "no: a code section may use"),
+        ("two DataCount sections", dc_module(datacount=(1, 1)), stripped, yes, "no: 2 DataCount"),
+        ("DataCount payload with a trailing byte", dc_module(datacount=(b"\x01\x00",)), stripped, yes,
+         "no: malformed DataCount payload"),
+        ("DataCount payload overlong", dc_module(datacount=(b"\x81\x80\x80\x80\x80\x00",)), stripped, yes,
+         "no: malformed DataCount payload"),
+        ("DataCount not equal to the data count", dc_module(datacount=(2,)), stripped, yes, "no: DataCount differs"),
+        ("another section differs", plain, dc_module(datacount=(), types=b"\x01\x60\x00\x01\x7f"), yes,
          "no: other sections differ"),
-        ("reassembled module keeps a DataCount", plain, plain, validates, "no: the reassembled module has"),
-        ("candidate without a DataCount", module(datacount=()), module(datacount=()), validates, "no: 0 DataCount"),
-        ("truncated candidate", plain[:-1], module(datacount=()), validates, "no: malformed module"),
-        ("validator refuses the stripped module", plain, module(datacount=()), lambda b: False,
+        ("reassembled module keeps a DataCount", plain, plain, yes, "no: the reassembled module has"),
+        ("candidate without a DataCount", stripped, stripped, yes, "no: 0 DataCount"),
+        ("validator refuses the stripped module", plain, stripped, no,
          "no: the module without its DataCount section does not validate"),
     ]
     for name, cand, back, val, want in controls:
@@ -927,15 +960,37 @@ def selftest_datacount():
         if not got.startswith(want):
             print(f"FAIL selftest: DataCount control '{name}': {got!r}, expected {want!r}")
             return None
-    # The validator side condition is real, independently of the scan: the pinned wasm-tools
-    # accepts the positive control without its DataCount section and refuses data.drop without it.
-    if not validates(plain) or not validates(module(datacount=())) or not validates(drop):
-        print("FAIL selftest: DataCount controls: a well-formed control module does not validate")
-        return None
-    if validates(module(b"\xfc\x09\x00", datacount=())):
-        print("FAIL selftest: DataCount controls: data.drop without DataCount validates")
-        return None
-    return len(controls) + 2
+    return len(controls)
+
+
+def selftest_datacount_wasm_tools():
+    """The controls that need the pinned wasm-tools (`selftest --with-wasm-tools`; required there,
+    never skipped): the validator side condition is real. The number of controls, or None after
+    printing the first failure."""
+    _, wt_sha, wt = wasm_tools_pin()
+    wt = require_tool(wt, wt_sha, "tools/wasm-tools/tests/fetch-pins.sh wasm-tools")
+
+    def validates(b):
+        with tempfile.TemporaryDirectory() as t:
+            f = pathlib.Path(t) / "m.wasm"
+            f.write_bytes(b)
+            return wt_validate(wt, f, None) == "ok"
+
+    drop = b"\xfc\x09\x00"
+    controls = [
+        ("the positive control holds with the real validator",
+         datacount_observation(dc_module(), dc_module(datacount=()), validates) == "holds"),
+        ("the positive module validates with its DataCount", validates(dc_module())),
+        ("data.drop validates with its DataCount", validates(dc_module(drop))),
+        ("data.drop without DataCount is refused", not validates(dc_module(drop, datacount=()))),
+        ("memory.init without DataCount is refused",
+         not validates(dc_module(b"\x41\x00\x41\x00\x41\x00\xfc\x08\x00\x00", datacount=()))),
+    ]
+    for name, ok in controls:
+        if not ok:
+            print(f"FAIL selftest: DataCount control with wasm-tools: {name}")
+            return None
+    return len(controls)
 
 
 DOC = REPO / "docs/projects/wasm-wax-conformance.md"
@@ -993,7 +1048,9 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("fetch")
     sub.add_parser("lint")
-    sub.add_parser("selftest")
+    st = sub.add_parser("selftest")
+    st.add_argument("--with-wasm-tools", action="store_true",
+                    help="also run the DataCount controls that need the pinned wasm-tools validator")
     rp = sub.add_parser("report")
     rp.add_argument("--check", action="store_true", help="fail when the doc's generated block is stale")
     rp.add_argument("--write", action="store_true", help="rewrite the doc's generated block")
@@ -1011,6 +1068,10 @@ def main():
                    help="a candidate that exits non-zero with a stderr line matching REGEX declines the case "
                         "as outside its profile: counted as unsupported, never as a pass or an agreeing rejection")
     c.add_argument("--profile-out", metavar="FILE", help="write each case's outcome (unsupported or per check) as JSON")
+    c.add_argument("--observe-datacount", action="store_true",
+                   help=f"with --wat, also print the separate {DATACOUNT_OBS} observation for each case whose "
+                        "WAT reassembles to other sections; it is not a check and changes no count, profile "
+                        "or exit status")
     args = ap.parse_args()
     try:
         if args.cmd == "report" and args.write:

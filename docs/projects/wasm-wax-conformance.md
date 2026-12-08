@@ -119,7 +119,8 @@ Each check is kept separate, so that a disagreement says which property failed.
 tools/wasm-tools/tests/fetch-pins.sh wasm-tools
 python3 -I tests/wax-full/harness.py fetch
 python3 -I tests/wax-full/harness.py lint
-python3 -I tests/wax-full/harness.py selftest      # the comparisons notice altered records
+python3 -I tests/wax-full/harness.py selftest      # the comparisons notice altered records (no tool)
+python3 -I tests/wax-full/harness.py selftest --with-wasm-tools  # plus the DataCount validator controls
 python3 -I tests/wax-full/harness.py baseline      # the reference against the committed record
 python3 -I tests/wax-full/harness.py report --check
 ```
@@ -178,23 +179,30 @@ that matches no case. The summary line counts `pass`, `xfail`, `fail`, `xpass` a
   tests/wax-full/xfail/wax-0.3.0.txt`. Its 22 expected failures are exactly the declared `wat`
   limits plus the one crash on a valid module. This exercises the candidate path end to end in CI.
 
-#### A separate observation: `wat_datacount_normalized`
+#### A separate, opt-in observation: `wat_datacount_normalized`
 
-**What it records.** When a case's exact `wat` check fails because the WAT reassembles to other
-sections, the run also prints `observation wat_datacount_normalized CASE: holds` or
-`… : no: <reason>`. It holds only when the one difference is a DataCount section that
-`wasm-tools` does not write. `wasm-tools` writes DataCount only when an instruction needs it,
-and WAT has no syntax to ask for one.
+**Enabling it.** `candidate --wat --observe-datacount` turns it on. Without the flag, nothing
+runs and nothing is printed: the output and the work done are exactly those of a run without
+the observation.
 
-**What it changes:** nothing in the checks.
+**What it records.** With the flag, each case whose exact `wat` check fails because the WAT
+reassembles to other sections also gets a line `observation wat_datacount_normalized CASE:
+holds`, or `… : no: <reason>`, followed by a summary line. It holds only when the one
+difference is a DataCount section that `wasm-tools` does not write. `wasm-tools` writes
+DataCount only when an instruction needs it, and WAT has no syntax to ask for one.
+
+**What it changes:** nothing in the checks, with the flag or without it.
 - It is not a check, and it is never a `wat` pass.
 - The exact `wat` comparison, the expected-failure lists, the agreement counts, `--profile-out`
-  and the exit status are unchanged.
+  and the exit status are the same either way.
 - The compiler's bytes are not touched.
 
 **When it holds** (`datacount_observation` in `harness.py`):
 
-1. Both modules are well formed at the section level.
+1. Both modules have strict section framing (`strict_sections`): the magic and version are
+   right, every section size is a Wasm u32 of at most 5 bytes, and every section lies inside the
+   module. This check is local to the observation. The harness's general `sections` reader is
+   looser, and nothing else here relies on it for this property.
 2. The candidate has exactly one DataCount section, and the reassembled module has none.
 3. The DataCount payload is exactly one u32 (at most 5 bytes), equal to the count of the
    candidate's single data section.
@@ -205,19 +213,28 @@ and WAT has no syntax to ask for one.
    immediate only makes the observation not hold.
 6. The candidate's binary without its DataCount section validates with the pinned `wasm-tools`.
 
-**Controls.** `harness.py selftest` runs 15 controls on modules written byte by byte, using the
-pinned `wasm-tools`:
-- **positive:** only an unneeded DataCount differs;
-- **negative:** `data.drop`, `data.drop` with a 3-byte sub-opcode, `memory.init`, two DataCount
-  sections, a payload with a trailing byte, an overlong payload, a count mismatch, another
-  differing section, a DataCount kept in the reassembled module, no DataCount at all, a
-  truncated module, and a stripped module the validator refuses;
-- **the validator itself:** `wasm-tools` refuses `data.drop` without DataCount, and accepts the
-  positive control without it.
+**Controls.** The controls run on modules written byte by byte, in two parts.
 
-**Results** at `main` `d6a9aeed`, with `--wat --wat-arg=--desugar`. It holds on exactly
-`memory-data/declarations.wax` and `simd/data_v128.wax`, for both `wax-full-lean` and the
-reference. Both stay expected failures of the exact `wat` check.
+`selftest` needs no tool. It runs 18 structural controls, with a stub validator:
+- **positive:** only an unneeded DataCount differs, and the same with a type section size padded
+  to 5 bytes, which is a valid u32;
+- **framing:** a section size in 6 bytes (overlong), in the candidate and in the reassembled
+  module; a size past the end; a truncated module; bad magic;
+- **data-index instructions:** `data.drop`, `data.drop` with a 3-byte sub-opcode, `memory.init`;
+- **DataCount itself:** two sections, a trailing byte, an overlong payload, a count mismatch;
+- **the rest:** another differing section, a DataCount kept in the reassembled module, no
+  DataCount at all, and a stripped module the validator refuses.
+
+`selftest --with-wasm-tools` also runs 5 controls with the pinned `wasm-tools`. It is required
+there and never skipped, and CI runs it after fetching the tools. These show that the validator
+side condition is real:
+- the positive control holds with the real validator;
+- the control modules validate with their DataCount;
+- `data.drop` and `memory.init` without DataCount are refused.
+
+**Results** at `main` `d6a9aeed`, with `--wat --wat-arg=--desugar --observe-datacount`. It holds
+on exactly `memory-data/declarations.wax` and `simd/data_v128.wax`, for both `wax-full-lean`
+and the reference. Both stay expected failures of the exact `wat` check.
 
 ### Profiles: tested overlap apart from unsupported syntax
 
