@@ -16,27 +16,31 @@ and no attributes.
 * **Lex** (`textSeg_mem`): that line is a context-free lexer segment. Its tokens are
   `memory`, `x`, `:`, the address type, then `[`, `INT lo`, optionally `,` and `INT hi`, then
   `]` and `;`.
-* **Parse** (`fieldCursor_mem`): production `moduleField` reads those tokens back to the field,
-  up to locations, at every fuel of at least `2` and whatever follows.
+* **Parse, one field** (`fieldCursor_mem`): production `moduleField` reads those tokens back to
+  the field, up to locations, at every fuel of at least `2` and whatever follows. This is an
+  internal cursor lemma about `moduleField`'s own fuel argument, not a premise of any result
+  below.
 * **The literal reader** (`u64OfIntLiteral_toString`): the parser's `u64OfIntLiteral?` reads
   the decimal spelling of every `u64` back exactly. This has no range premise: the limits are
   `UInt64` by type.
 * **The module** (`parseString_render_mem`): for a module consisting of this one field,
-  production `Render.render` then production `parseString` give the module back, up to locations.
+  production `Render.render` then production `parseString` give the module back, up to
+  locations. `parseString` supplies its own fuel internally; the statement has no fuel argument
+  or premise for the caller.
 
 **Production link.** `memField_memPlainMod`: production `Convert.memField` writes the memory of
 `memPlainMod mt` (one defined memory, nothing else) as `memPlainTarget mt`, the field above for
 `m_0` and `mt`'s limits. So `parseString_render_memPlain` covers that field for every Core memory
 type `mt`.
 
-**Not covered here.** Each of the following is a later slice, and none is claimed:
+**Not covered here.** Each of the following stays open; none is claimed:
 * `Convert.decompile (memPlainMod mt)`, which first validates the input;
 * lowering, resolution and the Core bridge;
 * the composed `RoundTrip.pipeline` fixed point and `BytesClosed`;
 * exported memories.
 
-The only premise is `IdentOk x ':'` for the memory's name, which `m_0` satisfies. There is no fuel
-premise. -/
+The only premise is `IdentOk x ':'` for the memory's name, which `m_0` satisfies. No result here
+has a caller fuel premise. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.MemPlain
 

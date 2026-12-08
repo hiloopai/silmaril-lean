@@ -10,9 +10,14 @@ meta import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Defs
 * The headline statements at symbolic names, address types and limits.
 * Their instances at the boundary memory types `i32 [65536, 65536]` and `i64 [0, 2^48]`, and
   at `u64` limits `[2^64 - 1]` (accepted by the parser, though not valid Core input).
-* Evaluated checks (`#guard`): the production text agrees with `memText`, and production
-  `Convert.decompile` yields `[memPlainTarget mt]` on valid samples. The decompile equation is
-  not proved here. -/
+* Evaluated checks (`#guard`):
+  - the production text agrees with `memText`;
+  - on valid samples, production `Convert.decompile (memPlainMod mt)` returns a field list equal
+    to `[memPlainTarget mt]` under the derived structural `BEq` of `Located (ModuleField Loc)`.
+    That comparison checks every constructor argument, locations included.
+
+  These are evaluated comparisons, not proofs of `=`. The decompile equation, which runs input
+  validation, is not proved here. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.MemPlainTests
 
@@ -57,11 +62,12 @@ meta def renderText (fs : Module Loc) : String :=
 #guard renderText [memPlainTarget i64Max] == "memory m_0: i64 [0, 281474976710656];\n"
 #guard renderText [memTarget "m_0" .i32 3 none] == "memory m_0: i32 [3];\n"
 
-/-- Production `Convert.decompile` writes exactly `[memPlainTarget mt]` (evaluated). -/
+/-- Production `Convert.decompile (memPlainMod mt)` returns a field list structurally equal
+(derived `BEq`, every constructor argument and location) to `[memPlainTarget mt]`. -/
 meta def decompilesTo (mt : Silmaril.Wasm.MemoryType) : Bool :=
   match Convert.decompile (memPlainMod mt) with
-  | .ok [f] => renderText [f] == renderText [memPlainTarget mt]
-  | _ => false
+  | .ok fs => fs == [memPlainTarget mt]
+  | .error _ => false
 
 #guard decompilesTo i32Max
 #guard decompilesTo i64Max

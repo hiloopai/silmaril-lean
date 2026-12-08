@@ -469,15 +469,18 @@ kernel-checked. No parametric round-trip theorem covers memories yet, and none i
 every name `x` with `IdentOk x ':'`, either address type and all `u64` limits:
 - production `Render.field` prints the line `memory x: at [lo(, hi)];` (`render_mem`);
 - the line is a context-free lexer segment (`textSeg_mem`);
-- production `moduleField` reads it back at any fuel `≥ 2` (`fieldCursor_mem`);
+- production `moduleField` reads it back at any fuel `≥ 2` (`fieldCursor_mem`, an internal cursor
+  lemma about `moduleField`'s own fuel argument);
 - the parser's `u64OfIntLiteral?` reads every decimal `u64` back exactly
   (`u64OfIntLiteral_toString`).
 
 `parseString_render_mem` composes these for the one-field module: production `Render.render`,
 then `parseString`, gives it back up to locations. `memField_memPlainMod` ties it to production
 `Convert.memField` on `memPlainMod mt` (one defined memory, nothing else), and
-`parseString_render_memPlain` states the result for every Core memory type. There is no fuel
-premise.
+`parseString_render_memPlain` states the result for every Core memory type. `parseString` supplies
+its own fuel, so these module results have no caller fuel premise. The tests compare production
+`Convert.decompile (memPlainMod mt)` with `[memPlainTarget mt]` by derived structural `BEq` on
+samples; that is evaluated, not proved.
 
 Still open:
 - the decompile equation, which runs input validation;
