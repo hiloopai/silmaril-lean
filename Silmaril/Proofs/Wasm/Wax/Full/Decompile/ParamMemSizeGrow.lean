@@ -18,6 +18,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.Thms
 public import Silmaril.Wasm.Binaryen.Exe.EncodeInstrsAppendThms
 public import Silmaril.Wasm.Binary.Core.Canonical.Thms
 import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Thms
+import Silmaril.Wasm.Wax.Full.Decompile.Param.MemPlainFunc.Thms
 
 @[expose] public section
 
@@ -191,7 +192,7 @@ private theorem expr (e : Chain) (p : Nat) (hp : p ≤ Render.pPostfix) :
       Nat.not_lt.mpr hp, bind, Except.bind, pure, Except.pure]
     apply String.ext; simp [show ∀ z : String, toString z = z from fun _ => rfl]
 
-private theorem stmts (e : Chain) :
+theorem stmts (e : Chain) :
     Render.stmts 1 [e.wax] = .ok ("    " ++ e.text ++ ";\n") := by
   have h : Render.startsWithBlock e.wax = false := by cases e <;> rfl
   simp [Render.stmts, expr e Render.pStmt (by decide), h, bind, Except.bind, pure, Except.pure]
@@ -305,7 +306,7 @@ private theorem toCoreAppend (xs ys : List Target.BInstr) :
     simp only [List.cons_append, Bridge.toCoreInstrs, ih]
     cases Bridge.toCoreInstr x <;> cases Bridge.toCoreInstrs xs <;> cases Bridge.toCoreInstrs ys <;> rfl
 
-private theorem bridge (e : Chain) : Bridge.toCoreInstrs (resolved e) = .ok e.code := by
+theorem bridge (e : Chain) : Bridge.toCoreInstrs (resolved e) = .ok e.code := by
   have idx (x : Wasm.MemIdx) : Bridge.toCoreIdx "memory index" x.toNat = .ok x := by
     simp [Bridge.toCoreIdx, Wasm.Idx.toNat, x.value.isLt]
   induction e with
@@ -314,21 +315,10 @@ private theorem bridge (e : Chain) : Bridge.toCoreInstrs (resolved e) = .ok e.co
     rw [resolved, toCoreAppend, ih]
     simp only [Bridge.toCoreInstrs, Bridge.toCoreInstr, idx]; rfl
 
-private theorem memProjection (ms : List Wasm.MemoryType) :
-    Bridge.mapRes Bridge.toCoreMem (ms.map Bridge.toTargetMem) = .ok ms := by
-  induction ms with
-  | nil => rfl
-  | cons t ts ih =>
-    have h : Bridge.toCoreMem (Bridge.toTargetMem t) = .ok t := by
-      unfold Bridge.toCoreMem Bridge.toTargetMem
-      rw [Bridge.toCoreLimits_eq_ok.mpr rfl]; rfl
-    rw [List.map_cons, Bridge.mapRes, h, ih]; rfl
-
 theorem project (ms : List Wasm.MemoryType) (a : Wasm.AddrType) (e : Chain) :
     Bridge.toCoreModule (payload ms a (resolved e)) =
-      .ok (core ms a e, Bridge.Layout.plain (core ms a e)) := by
-  simp only [Bridge.toCoreModule, payload, Bridge.toCoreFuncs, bridge, memProjection]
-  cases a <;> with_unfolding_all rfl
+      .ok (core ms a e, Bridge.Layout.plain (core ms a e)) :=
+  MemPlainFunc.project ms a (resolved e) e.code (bridge e)
 
 end
 

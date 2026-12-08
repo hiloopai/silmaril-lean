@@ -32,6 +32,12 @@ open Silmaril.Wasm.Wax.Full
 
 variable (ms : List Wasm.MemoryType) (a : Wasm.AddrType) (e : Chain)
 
+theorem render_body : Render.stmts 1 [e.wax] = .ok ("    " ++ e.text ++ ";\n") :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.MemSizeGrow.stmts e
+
+theorem render_source : Render.render (ast ms a e) = .ok (source ms a e) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.MemSizeGrow.render ms a e
+
 /-- Validation, exact module fields and exact rendered source. -/
 theorem module_output (hv : ∀ mt ∈ ms, mt.Valid) (ht : e.Typed ms a) :
     Wasm.Validation.validate? (core ms a e) = some ⟨[], []⟩ ∧
@@ -76,6 +82,10 @@ theorem project_resolved :
     Bridge.toTarget (core ms a e) = .ok (payload ms a (resolved e)) :=
   let h := Proofs.Wasm.Wax.Full.Decompile.Param.MemSizeGrow.project ms a e
   ⟨h, Bridge.toTargetModule_toCoreModule h⟩
+
+/-- The body projects to the original Core instructions. -/
+theorem project_body : Bridge.toCoreInstrs (resolved e) = .ok e.code :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.MemSizeGrow.bridge e
 
 /-- Both writers emit the same opcodes, unsigned LEB128 indices and final end opcode. -/
 theorem expression_bytes :
