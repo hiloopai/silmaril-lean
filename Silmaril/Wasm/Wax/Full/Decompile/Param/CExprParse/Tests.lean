@@ -42,7 +42,7 @@ def e3 : CExpr :=
 #guard match Render.expr 1 1 e3.wax with
   | .ok s => match lex (s ++ ";").toUTF8 with
     | .ok ts => ts.toList.map (·.tok) == e3.kinds 0 ++ [.semi, .eof] &&
-      (match (Parse.expr ts 400 0 false).run 0 with
+      (match (Parse.expr ts (64 * e3.size) 0 false).run 0 with
         | .ok ((x, _), j) => relocInstr Loc.dummy x == e3.wax && j == (e3.kinds 0).length
         | .error _ => false)
     | .error _ => false

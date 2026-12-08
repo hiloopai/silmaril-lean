@@ -52,7 +52,11 @@ def CExpr.tailText : List CExpr → List Char
 end
 
 /-- Whether `e.text p` ends in the digits of an unparenthesized literal. Such a text may not be
-followed by `.`, since `5.` would lex as a float. -/
+followed by `.`, since `5.` would lex as a float.
+
+This describes `e.text p` only for `p ≤ 13`, the levels `CExprText.seg_c` assumes. At the receiver
+level `14`, a literal's text is `recvText` (always parenthesized), which this function does not
+consult. -/
 def CExpr.endsLit : Nat → CExpr → Bool
   | p, .lit t b => !LexInt.leafParen t p b
   | p, .bin o _ b => if binLvl o < p then false else if isRot o then false
