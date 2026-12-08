@@ -7,7 +7,7 @@ meta import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesRender.Defs
 
 /-! # `KTree` modules through the `CExpr` source family
 
-* A kernel-checked instance of `parseBytes_lower_resolve_validate_c` on two mutually recursive
+* Kernel-checked instances of `parseBytes_lower_resolve_validate_c` and `parseBytes_toOutput_c` on two mutually recursive
   `i32` functions with a literal, an operator and calls; every premise is discharged by `decide`.
 * Executable evidence (`#guard`, interpreter only): the `CExpr` field texts are exactly the
   profile's own `ktreesText`; and `toC` sends a two-argument call to a one-element tail. -/
@@ -26,6 +26,10 @@ example : ∃ s p o, Render.render (ktreesAst good) = .ok s ∧ parseBytes s.toU
     relocModule Loc.dummy p = ktreesAst good ∧ Lower.lowerModule p = .ok (ktreesLowered good) ∧
     Resolve.module_ {} (ktreesLowered good) = .ok o ∧ ∀ cd, Pipeline.validate cd o = .ok () :=
   parseBytes_lower_resolve_validate_c good (by decide) (by decide) (by decide)
+
+example : ∃ s p o, Render.render (ktreesAst good) = .ok s ∧ parseBytes s.toUTF8 = .ok p ∧
+    Pipeline.toOutput {} p = .ok o ∧ Resolve.module_ {} (ktreesLowered good) = .ok o :=
+  parseBytes_toOutput_c good (by decide) (by decide) (by decide)
 
 #guard String.join ((ktreesRts good).map (·.2)) == ktreesText good
 

@@ -253,11 +253,76 @@ group satisfies `RecGroupDescriptorsOk`. Two leaves are stated as `Bool`s:
 - `TypeEnv.defSub`, the subtyping of defined types itself.
 
 The run-time `checkWf` drops out by `checkTypes_eq_checkTypeDefs`. The layers have their own statements
-(`checkTypeDef_ok_iff`, `checkMembers_ok_iff`, `checkGroups_ok_iff`). `checkDecls` is not
-characterized: it stays an executable check, and the module statements are unchanged.
+(`checkTypeDef_ok_iff`, `checkMembers_ok_iff`, `checkGroups_ok_iff`). `checkDecls` is
+characterized separately (`DeclSection`, below). The module statements are unchanged.
 `TypeSection/Tests` derives the judgement from the checker on a descriptor group, the
 checker from a hand-proved judgement, and rejects a later supertype and a non-reciprocal
 descriptor clause.
+
+### The type section with declarative supertype matching (`TypeSectionCore`)
+
+`TypeSectionCore` restates `TypeDefOk`, `GroupsOk` and `TypeSectionOk` as `TypeDefOkC`,
+`GroupsOkC` and `TypeSectionOkC`. The only difference is `superMatch`, which uses the
+declarative `CoreSuperOk` (#9905) in place of `coreSuperOk … = true`. The value and
+defined-type subtypings `E.valSub` and `E.defSub` stay Boolean. `typeDefOk_iff_core`,
+`groupsOk_iff_core` and `typeSectionOk_iff_core` prove the two versions equivalent, and
+`checkTypes_ok_iff_core` gives `checkTypes gs = .ok () ↔ TypeSectionOkC gs`, with no fuel and
+no side condition. `TypeSectionCore/Tests` derives `TypeSectionOkC` for a descriptor group and
+for a struct subtype that adds a field (reading its supertype match as `CoreSuperOk`), and
+refutes it for a dropped field and for an unrelated field type.
+
+### Declarations, declaratively (`DeclSection`)
+
+`DeclSection.Defs` gives judgements for the declaration check `checkDecls`, and
+`DeclSection.Thms` proves that the checker decides them:
+
+* `ConstOk C rs e`: every instruction of `e` is a constant instruction (`constInstr`), every
+  `global.get x` in `e` names a global of `C` that is immutable, and `e` is
+  `BodyB`-typed with no locals and result type `rs`. `checkConst_ok_iff`: in a context
+  satisfying `SubLaws`, `RefUp`, `NullLaws` and `DescLaws`, `checkConst C rs e = .ok ()`
+  exactly when `ConstOk C rs e`. Constant instructions are in `fragF3`
+  (`fragF3L_of_const`), so `CompleteTry`'s `checkBody_ok_iff_bodyB` applies.
+* `ImportOk C d`, with `checkImport_ok_iff`.
+* `TableOk`, `GlobalOk`, `ElemOk` and `DataOk` for one definition each, and `DeclsOk m C`
+  with one field per loop of `checkDecls`: imports, function types, the code count,
+  tables (initializer `ConstOk`, or nullable without one), memories, tags, globals (each
+  initializer sees the imported globals and the defined globals before it), element
+  segments, data segments, exports in range, distinct export names and the start
+  function's signature.
+* `checkDecls_ok_iff_of_laws`: in a lawful context, `checkDecls m C = .ok ()` exactly when
+  `DeclsOk m C`. Restricting a context's globals keeps the laws (`subLaws_globals` and
+  siblings). `checkDecls_ok_iff`: for a module context, the laws follow from
+  `checkTypes m.types = .ok ()`, the only hypothesis.
+
+The limits leaves are the judgements `TableLimitsOk` and `MemLimitsOk`. These leaves are
+stated as Boolean functions of the context, as their definitions give them, with no
+propositional counterpart in this module: `constInstr` (a syntactic class of instructions),
+`C.valOk` and `C.heapOk` (type indices in range), `(C.funcType? t).isSome` (`t` defines a
+function type) and `C.sub` (subtyping). The type section (`checkTypes`) is characterized
+separately (`TypeSection`, above). The module theorems are unchanged: they still state
+`checkTypes` and `checkDecls` as executable conditions. `DeclSection/Tests` derives
+`DeclsOk` for a module with an imported global, a table with an initializer, a memory, a
+global whose initializer reads the import, active element and data segments, exports and
+a start function. It proves two `ConstOk` facts by hand, with their `BodyB` derivations, and
+obtains the checker's acceptance from them. Two negative controls are not `DeclsOk`: a
+global initializer that reads a mutable import, and duplicate export names.
+
+### The module verdict over the declarative sections (`ModuleDecl`)
+
+`checkModule_ok_iff_decl_noHint` restates `CompleteTry`'s module equivalence with the two
+executable conjuncts replaced by their judgements: `checkModule m cd = .ok` holds exactly
+when the proposal gate passes, `TypeSectionOk m.types`, `DeclsOk m (moduleCtx m cd)`, and
+every body is `CodeTypedB`. Its one hypothesis is that the bodies are hint-free. The same
+holds for detached bodies (`checkModule_ok_iff_decl_detached`), for the metadata-erased
+payload of any module with no hypothesis (`checkModule_eraseMetadata_ok_iff_decl`), and
+for the payload of an output that `checkMetadata` accepts
+(`checkModule_ok_iff_decl_of_checkMetadata`), and for the payload of any text-resolver
+output (`checkModule_ok_iff_decl_of_resolve`, from `ProducerDetached`'s
+`resolve_payload_detached`) or binary-decoder output (`checkModule_ok_iff_decl_of_decode`, in the sibling header
+`ModuleDeclDecode`, from `DecodedDetached`'s `decodeModule_payload_detached`). There is no further fragment
+condition, no fuel and no size bound. The producer forms rest only on the producers'
+detached bodies: they claim nothing about metadata acceptance or decoding completeness. `ModuleDecl/Tests` reads `TypeSectionOk` and `DeclsOk` off the verdict of a
+small module, and refutes the declarative side for duplicate export names.
 
 ### Module completeness on reachable structured code (`Complete`)
 
@@ -434,10 +499,38 @@ body" as its hypothesis, and `checkModule_eraseMetadata_ok_iff` holds for the
 metadata-erased payload of any module, with no hypothesis. For checked outputs,
 `checkModule_ok_iff_bodyB_of_checkMetadata` needs only `checkMetadata o = .ok ()`, which
 rejects hinted payload bodies (`payload_noHint_of_checkMetadata`). `checkTypes` and
-`checkDecls` stay executable conditions. **Not proved yet:** that the resolver's and decoder's outputs
-satisfy the detached-body hypothesis. `HintFree/Tests` validates the erased view of a
+`checkDecls` stay executable conditions. The detached-body hypothesis is
+discharged for the text resolver in `ProducerDetached` and for the binary decoder in
+`DecodedDetached` (both below). `HintFree/Tests` validates the erased view of a
 module with a branch hint, and the same payload as a checked output with the hint in its
 metadata, from a `BodyB` derivation.
+
+### Resolved payloads (`ProducerDetached`)
+
+`resolve_payload_detached` shows that for every options value and every input that
+`Resolve.module_` accepts, each payload body is `(detachHints b).1`: the resolver's code
+loop is the only writer of `code`, and the proof carries that invariant through the loop
+(`forIn`) and the binds after it. `checkModule_ok_iff_bodyB_of_resolve` is then the module
+equivalence for a resolved payload, with no hypothesis beyond the resolver's success. The
+resolver is unchanged, and there is no fuel or size bound. `checkTypes` and `checkDecls`
+stay executable conditions on its right. The binary decoder is covered separately, in
+`DecodedDetached`.
+`ProducerDetached/Tests` runs a source with `#[unlikely]` on an `if` through the
+production parser, lowering and resolver. The hint is in the code metadata, the payload
+body is hint-free, and the payload validates.
+
+### Decoded payloads (`DecodedDetached`)
+
+`decodeModule_payload_detached` shows that for every byte string that
+`Binary.Decode.decodeModule` accepts, each payload body is `(detachHints b).1`.
+`decodeBodies` is the only writer of the payload's `code`, and `decodeBodies_detached`
+carries that invariant through its loop (`forIn`). `checkModule_ok_iff_bodyB_of_decode` is
+then the module equivalence for a decoded payload, with no hypothesis beyond the decoder's
+success. The decoder is unchanged, and there is no fuel or size bound. `checkTypes` and
+`checkDecls` stay executable conditions on its right. `DecodedDetached/Tests` compiles a
+source with `#[unlikely]` on an `if` to bytes through the production pipeline and decodes
+them. The hint is in the decoded code metadata, the payload body is hint-free, and the
+payload validates.
 
 ## Metadata, separate from validity
 
@@ -573,7 +666,7 @@ yet; → delegated.
 | Operand stack, labels, unreachable code, local initialization | ✓ | Algorithmic; no declarative soundness theorem yet. |
 | Legacy `try`/`catch`/`catch_all` | ✓ | `rethrow` and `delegate` are not in the target syntax. |
 | Constant expressions | ✓ | Extended constants, GC allocation, conversions, immutable earlier globals. |
-| Module structure: imports, tables, globals, segments, exports, start | ✓ | |
+| Module structure: imports, tables, globals, segments, exports, start | ✓ | Decided `DeclsOk` (`DeclSection`). |
 | Declarative typing of sequences, with soundness and completeness of `checkSeq` | ◐ | Structured code, including `try_table`: sound and principal-complete. With unreachable code and the bottom types, including `br_table`: sound, linked to `checkModule`. Module verdict characterized by `BodyT` on `fragF2` (`checkModule_ok_iff_bodyT`) and by `BodyB` on `fragF2T`, which allows a final terminator (`checkModule_ok_iff_bodyB`). Completeness on unreachable code and legacy `try` are next. |
 | Agreement with `Validation.Check.validate?` on the common profile | ◐ | Checked differential (`CoreDiff`), with 0 disagreements on 140 modules; no theorem. |
 | `metadata.code.*` hints (placement, `call_targets` ≤ 100 %, ordinals) | ✓ | `checkMetadata`, kept separate from validity. |

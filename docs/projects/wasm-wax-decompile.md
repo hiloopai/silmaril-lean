@@ -2276,6 +2276,50 @@ The stages are:
 * `Param/GlobalConstExpRoundTrip/Thms`: the compositions above. `Tests` checks the statements,
   the `none` case, and the name `"g\"é"` (a quote and a non-ASCII character).
 
+### The `i64` constant global with an optional export (`GlobalConstI64Exp*`)
+
+`gConstI64Exp b exp` is `gConstI64 b`, with the export list replaced by
+`(exp.map (· ↦ global 0)).toList ++ ["run" ↦ func 0]`. For `exp = none` it is `gConstI64 b`
+(`gConstI64Exp_none`, by `rfl`). For every `b : BitVec 64` (both signs, `-2⁶³` and `2⁶³ - 1`
+included) and every `exp`:
+* `gConstI64Exp_pipeline (hexp : exp ≠ some "run")`: production
+  `RoundTrip.pipeline (gConstI64Exp b exp) = .ok (gConstI64Exp b exp)`. The `none` case is
+  the merged `gConstI64_pipeline`;
+* `bytesClosed_gConstI64Exp` (`bytesClosed_of_pipeline` on that fixed point) and
+  `gConstI64Exp_bytesClosed_encoded`, in the shape of `gConstI32Exp_bytesClosed_encoded`. The
+  latter also takes the **exact** encoder condition
+  `hsz : ∀ n, exp = some n → n.utf8ByteSize < 2 ^ 32 ∧ n.utf8ByteSize + (encU n.utf8ByteSize).length + 9 < 2 ^ 32`;
+* `gConstI64Exp_encode_ok_iff`: the production encoder succeeds **iff** that condition holds.
+
+The fixed point is through `RoundTrip.compileCore`, via `RoundTrip.pipeline`. It is not a
+statement about `Pipeline.compile`. The caller supplies **no fuel hypothesis**: the proofs
+unfold the elaboration and lowering dispatchers' internal caps. The premises are genuine
+production requirements:
+* `n ≠ "run"`: validation inside decompile requires distinct export names, and lowering's
+  module check rejects a duplicate export. The pipeline and `BytesClosed` need nothing else;
+* `L < 2 ^ 32 ∧ L + |encU L| + 9 < 2 ^ 32`, for the name's UTF-8 size `L`, is **exact** for
+  encoder success and used only there: the export vector has `L + |encU L| + 9` bytes
+  (`gConstI64Exp_exportVecBytes_length`), and the encoder writes `L` and that length as `u32`s.
+  Sufficiency feeds the merged `EncodeExportsThms` lemmas (`encVec_encExport_eq_ok`,
+  `encSection_eq_ok`) to the global-section envelope; necessity is
+  `exports_of_encodeModuleWith`. Unlike the `i32` lane's sufficient `L + 14 < 2 ^ 32`, nothing
+  is lost.
+
+**Domain restriction.** The global's export comes first. Production decompile rejects the
+order `["run" ↦ func 0, n ↦ global 0]`, and that order is not covered.
+
+The delta from the `i32` lane is the `i64` literal: a magnitude above `0xFFFFFFFF` is a
+`.largeInt` literal, and the `i64` lane's elaboration, `Check.constant` and lowering lemmas are
+reused unchanged. The delta from the unexported `i64` lane is the export attribute, handled by
+the `i32` lane's attribute lemmas. The stages are:
+* `Param/GlobalConstI64Exp/Thms`: decompile, the exact encoder condition, render, parse and the
+  located source prefix;
+* `LexInt/GConstI64Exp/Thms`: production `lex` of the rendered text;
+* `Param/GlobalConstI64ExpLower/Thms`: `lowerModule`, `resolveToCore` and `compileCore`;
+* `Param/GlobalConstI64ExpRoundTrip/Thms`: the compositions above. `Tests` checks the
+  statements, the `none` case, the name `"g\"é"` (a quote and a non-ASCII character), and the
+  fixed point and `BytesClosed` at `-2⁶³` and `2⁶³ - 1`.
+
 ### Export order and the production export-section encoder (`ExportOrder`, `EncodeExports`)
 
 **What `decompile` accepts (`Decompile/ExportOrder`).** Production `Convert.decompile` writes each

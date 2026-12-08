@@ -385,3 +385,19 @@ starting with one shape: flat REQUIRED V2 PLAIN INT32.
   - `values_length` and `required_unique`.
 - **Not covered.** Optional columns, which need definition levels from
   `Hybrid.Wire`, are not covered yet.
+
+#### Over a codec collection
+
+[`FlatColumn/Expanded/Collection`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Collection/Defs.lean)
+composes the codec framing (`PageBody.HoldsWith t`) with the expanded page
+meaning (`RequiredV2Int32`).
+
+- **Relation.** `RequiredV2PageWith t` contains no reader.
+- **Readable form.** `readRequiredV2 C` runs `bodyWith C` and then the exact
+  checker. `readRequiredV2_sound` proves its successes satisfy the relation.
+- **Extents.** `extents`: the stored body has the declared compressed size, the
+  declared uncompressed size is `4 · numValues`, and there are `numValues`
+  slots.
+- **Completeness.** Not claimed, because `Checked` has none.
+- **Example.** `Collection/Examples` reads a GZIP (fixed-Huffman) page through
+  the default `payload` in the kernel.

@@ -614,6 +614,12 @@ private def streamVals (xs : List Int) : InputStream Lean.Json :=
       StreamOutcome.ok [jArr [jNum 1, jNum 2], jArr [jNum 3, jNum 4]] []
   | .error _ => false
 
+-- Conservative static `mayPullStream` check (plain filters `false`; untaken branches / pulling `def`s `true`):
+#guard (compile "1 + 2").map (fun c => mayPullStream c.expr) == .ok false
+#guard (compile "def f: . + 1; f").map (fun c => mayPullStream c.expr) == .ok false
+#guard (compile "def f: input; f").map (fun c => mayPullStream c.expr) == .ok true
+#guard (compile "if false then input else 1 end").map (fun c => mayPullStream c.expr) == .ok true
+
 end SharedCursorStream
 
 end Silmaril.Formats.Jq.DocExamples

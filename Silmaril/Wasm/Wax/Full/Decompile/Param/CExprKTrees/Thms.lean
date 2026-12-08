@@ -5,6 +5,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.SourceModule.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesPipeline.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesValid.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.SourceKTrees.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCExprKTrees
 
 /-! # The `KTree` profile through the `CExpr` source round trip, then lowering, resolution and
@@ -31,6 +32,14 @@ to an output that production `Pipeline.validate` accepts for either custom-descr
 (`KTreesValid.validate_ktrees_iff`). The premises are exactly those theorems' own: distinct export
 names, `callsOk fs` (typed calls), and the depth bounds `elabDepth ≤ 99999`,
 `depth + 2 ≤ Lower.dispatchFuel`. No caller fuel, and no success of any stage is assumed.
+
+**The production pipeline** (`parseBytes_toOutput_c`, `parseString_toOutput_c`). The same
+parse, then production `Pipeline.toOutput {}`, gives exactly `Resolve.module_ {} (ktreesLowered fs)`.
+This applies the merged `SourceKTrees.toOutput_of_same` to the parse above. The premises are
+`toOutput_of_same`'s: distinct export names, `callsOk fs`, and the existing structural depth caps
+`elabDepth ≤ 99999` (elaborator) and `depth + 2 ≤ Lower.dispatchFuel` (production dispatcher).
+These caps bound tree depth; they are not bounds on the size of the source text, and there is no
+caller-selected fuel.
 
 **Remaining gap.** `CExpr` also has `f()` (`nil`), calls with other arities and bare function
 names (`fn`); `KTree` has only two-argument calls, so these have a source round trip but no
@@ -97,5 +106,24 @@ theorem parseBytes_lower_resolve_validate_c (fs : List (String × KFn))
       relocModule Loc.dummy p = ktreesAst fs ∧ Lower.lowerModule p = .ok (ktreesLowered fs) ∧
       Resolve.module_ {} (ktreesLowered fs) = .ok o ∧ ∀ cd, Pipeline.validate cd o = .ok () :=
   parseString_lower_resolve_validate_c fs hnd hcalls hd
+
+/-- **Source bytes through production `Pipeline.toOutput {}`**, via the `CExpr` family parse. -/
+theorem parseBytes_toOutput_c (fs : List (String × KFn))
+    (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
+    (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99999 ∧ p.2.2.depth + 2 ≤ Lower.dispatchFuel) :
+    ∃ s p o, Render.render (ktreesAst fs) = .ok s ∧ parseBytes s.toUTF8 = .ok p ∧
+      Pipeline.toOutput {} p = .ok o ∧ Resolve.module_ {} (ktreesLowered fs) = .ok o :=
+  let ⟨s, p, hr, hp, hl⟩ := parseBytes_render_ktreesAst_c fs
+  let ⟨o, ho, hres⟩ := SourceKTrees.toOutput_of_same hnd hcalls hd
+    (Proofs.Wasm.Wax.Full.Decompile.Param.CExprKTrees.same_of_reloc hl)
+  ⟨s, p, o, hr, hp, ho, hres⟩
+
+/-- **Source string through production `Pipeline.toOutput {}`**, via the `CExpr` family parse. -/
+theorem parseString_toOutput_c (fs : List (String × KFn))
+    (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
+    (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99999 ∧ p.2.2.depth + 2 ≤ Lower.dispatchFuel) :
+    ∃ s p o, Render.render (ktreesAst fs) = .ok s ∧ parseString s = .ok p ∧
+      Pipeline.toOutput {} p = .ok o ∧ Resolve.module_ {} (ktreesLowered fs) = .ok o :=
+  parseBytes_toOutput_c fs hnd hcalls hd
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.CExprKTrees

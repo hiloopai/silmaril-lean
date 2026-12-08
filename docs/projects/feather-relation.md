@@ -731,8 +731,44 @@ caps on the consumed bytes and on the regenerated size. The proof rests on:
 * `FourStream.split_complete` and `decodeTable_complete`;
 * the header and envelope readers.
 
-The sequence-section readers are not yet complete, so
-`Task.CompressedBlockComplete` stays open.
+Sequence-table resolution is complete too
+(`SequenceTables.Repeat.resolve_complete`). Every section of the relation
+whose bytes fit the block's input capacity and whose count fits the command
+cap is resolved, with exactly the successor table state. That covers
+predefined, RLE, transmitted (FSE-compressed) and repeat descriptions. The
+proof rests on:
+
+* `LiteralBlock.readSequenceCount_complete`;
+* `FseTable.build_complete` and `selectPredefined_complete`;
+* `FseTable.NCount.read_complete` and `readTable_complete`, under the
+  normalized-count byte, accuracy-log and symbol caps (`Prefix.Valid`).
+
+The payload stage is complete with no cap beyond the relation
+(`SequenceDecode.readResolved_complete`, so `CompressedBlock.payloadComplete`
+proves `Task.PayloadComplete`). The relation fixes the end marker, the initial
+states, every row, extra-bit and transition field, and the terminal
+consumption, and the section fixes the count. The proof reuses
+`ReverseBits.start_complete` and `read_complete`.
+
+Bounded execution is complete too (`Sequence.execute_complete`, so
+`CompressedBlock.executeComplete` proves `Task.ExecuteComplete`).
+`Sequence.execute` accepts every `Runs` whose prior history fits the window,
+whose repeat offsets are valid and whose output fits the execution capacity,
+with exactly its bytes and offsets. The proof covers overlapping match
+copies: the copied bytes are the relation's match bytes, by `copy_sound` and
+`match_unique`. The three premises suffice: the relation excludes every
+step-level rejection, and the output premise covers the per-step and final
+budget checks. So `CompressedBlock.compressedBlockCompleteBounded` holds
+outright.
+
+Those three execution bounds are reader-specific: the block relation does not
+carry them, so they are explicit premises of
+`Task.CompressedBlockCompleteBounded`. The frame relation bounds each block's
+output by the remaining budget. The history and offset bounds still have to
+be shown invariant along the frame's block chain before the bounded task can
+replace `Task.CompressedBlockComplete` in `decode_complete_of`. The unbounded
+task quantifies over every prior state and output size, so it stays open, and
+it is stronger than these reductions establish.
 
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
 `Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The
@@ -825,8 +861,10 @@ to `Lz4.readFile` is not proved yet.
 | V2 BUFFER/ZSTD | [Message.fbs][msgfbs] | Proof (soundness, fixture checker run and `Rel` with the exact table, metadata, block header, checker rejections) | `Zstd.readFile_sound`, `Zstd.Examples.feather_read`, `feather_rel`, `corruptSequence_rejected`, `corruptMagic_rejected` |
 | V2 `-1` passthrough buffer | [Message.fbs][msgfbs] | Proof (admitted by the relations; arrow-rs fixture in `Lz4.Rel`, branch per descriptor), Test (PyArrow reopen and buffer comparison) | `Lz4.Passthrough.Examples.feather_rel`, `every_witness`; `passthrough.py` |
 | V2 per-record codec choice | [Message.fbs][msgfbs] | Proof | `Mixed.join_le`, `join_lt`, `denying_uncompressed_excludes` |
-| V2 BUFFER codec entries (first collection seam, buffer level only) | [Message.fbs][msgfbs] | Proof (entry soundness; checked expansion under any sound entry realizes the entry relation with the shared length-word and framing checks; the existing LZ4_FRAME and ZSTD buffer relations and expanders equal those of the concrete entries; ids other than 0 and 1 have no entry) | `CodecEntry`, `EntryBufferWire`, `expandWith_sound`, `lz4_bufferWire_iff`, `zstd_bufferWire_iff`, `lz4_expand_iff`, `zstd_expand_iff`, `lookup_unsupported`; `Mixed.RelWith` still uses the fixed allowlist |
+| V2 BUFFER codec entries (first collection seam, buffer level only) | [Message.fbs][msgfbs] | Proof (entry soundness; checked expansion under any sound entry realizes the entry relation with the shared length-word and framing checks; the existing LZ4_FRAME and ZSTD buffer relations and expanders equal those of the concrete entries; ids other than 0 and 1 have no entry) | `CodecEntry`, `EntryBufferWire`, `expandWith_sound`, `lz4_bufferWire_iff`, `zstd_bufferWire_iff`, `lz4_expand_iff`, `zstd_expand_iff`, `lookup_unsupported`; `Mixed.RelWith` keeps its allowlist (see the collection row below) |
 | V2 RecordBatch body under a codec collection (descriptor lists per entry, dispatch on the `compression` slot, plain branch as exact slices) | [Message.fbs][msgfbs] | Proof (soundness for collections of sound entries; a named codec id with no entry is rejected by the reader and has no witness; under `standardCodecs`, codec 0 equals the existing LZ4 body relation and reader after `readLz4Metadata`; the existing ZSTD descriptor relation and expander equal the `zstdEntry` ones buffer by buffer, below the ZSTD reader's own budgets and frame-work preflight) | `RecordBodyWire`, `readRecordBody_sound`, `readRecordBody_unsupported`, `RecordBodyWire.unsupported`, `lz4_recordBodyWire_iff`, `lz4_readRecordBody_iff`, `zstd_buffersWire_iff`, `zstd_expandBuffers_toEntry`, `zstd_expandBuffers_ofEntry`; typed columns and the Feather V2 whole file are not dispatched here |
+| V2 mixed files over a record-codec collection (declarative; LZ4_FRAME composed from `lz4Entry`, ZSTD kept as its own record witness with its own budgets) | [Message.fbs][msgfbs] | Proof (`Mixed.WholeWire`, `Rel` and `RelWith allowed` equal the collection relations over the default collection restricted to the allowed codecs; over named record codecs a record naming an id with no record codec has no witness; fixture: LZ4-only collection admits, ZSTD-only and plain-denied collections exclude) | `WholeWireWith`, `RelCollection`, `wholeWire_iff`, `relWith_iff`, `rel_iff`, `wholeWireWith_unsupported`, `Collection.Examples`; no new types |
+| V2 mixed files, checked reading over a record-codec collection (dispatch on each record's own codec slot; each codec's existing reader and preflight unchanged, including the ZSTD `readBatch` budgets and frame-work limits) | [Message.fbs][msgfbs] | Proof (soundness for collections of sound checked codecs; on the default collection the dispatcher and `Mixed.readFile` succeed together with the same table and corresponding codecs; fixture read through the dispatcher) | `readFileWith`, `readFileWith_sound`, `standardChecked_sound`, `readFileWith_standard_iff`, `Checked.Examples.mixed_readFileWith`; no new types |
 | V2 schema features, dictionaries, nested types, big-endian | [Schema.fbs][schemafbs] | Unsupported | not admitted by any point |
 | V2 multi-block or linked LZ4 frames, Zstd dictionaries | [Message.fbs][msgfbs] | Unsupported | outside `Lz4Frame.Wire` and `Huffman.FrameWire` |
 

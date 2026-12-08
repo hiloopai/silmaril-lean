@@ -892,4 +892,496 @@ theorem expr_coreM {F : Silmaril.Wasm.Binary.Core.Forms} (hF : MemForms F) {l : 
   obtain ⟨b, he, hg⟩ := list_coreM hF l hf h
   exact ⟨b ++ [0x0B], by unfold Binary.expr; exact emits_bind he (emits_byte 0x0B), .mk hg⟩
 
+/-! ## Per-body facts for writer frames -/
+
+mutual
+
+theorem frag_attach : ∀ (i : BInstr), Frag.instr i = true → ∀ (n : Nat),
+    Target.attachInstr [] i n = (i, (Target.attachInstr [] i n).2)
+  | .block l bt b, hf, n => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    have := frag_attachList b hf.2 (n + 1)
+    simp only [Target.attachInstr, Target.hintAt, List.find?_nil, Option.map_none]
+    rw [this]
+  | .loop l bt b, hf, n => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    have := frag_attachList b hf.2 (n + 1)
+    simp only [Target.attachInstr, Target.hintAt, List.find?_nil, Option.map_none]
+    rw [this]
+  | .if l bt t e, hf, n => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    have h1 := frag_attachList t hf.1.2 (n + 1)
+    have h2 := frag_attachList e hf.2 (Target.attachList [] t (n + 1)).2
+    simp only [Target.attachInstr, Target.hintAt, List.find?_nil, Option.map_none]
+    rw [h1, h2]
+  | .unreachable, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .nop, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .br _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .brIf _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .brTable _ _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .«return», _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .call _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .returnCall _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .drop, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .select _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .localGet _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .localSet _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .localTee _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .globalGet _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .globalSet _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .load _ _ _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .loadS _ _ _ _ _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .store _ _ _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .storeS _ _ _ _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .memorySize _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .memoryGrow _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .const _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .binOp _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .unOp _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .i32WrapI64, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .i64ExtendI32 _, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .f32DemoteF64, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .f64PromoteF32, _, k => by simp [Target.attachInstr, Target.hintAt]
+  | .tryTable _ _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .«try» _ _ _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .throw _, hf, _ => by simp [Frag.instr] at hf
+  | .throwRef, hf, _ => by simp [Frag.instr] at hf
+  | .contNew _, hf, _ => by simp [Frag.instr] at hf
+  | .contBind _ _, hf, _ => by simp [Frag.instr] at hf
+  | .suspend _, hf, _ => by simp [Frag.instr] at hf
+  | .resume _ _, hf, _ => by simp [Frag.instr] at hf
+  | .resumeThrow _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .resumeThrowRef _ _, hf, _ => by simp [Frag.instr] at hf
+  | .switch _ _, hf, _ => by simp [Frag.instr] at hf
+  | .brOnNull _, hf, _ => by simp [Frag.instr] at hf
+  | .brOnNonNull _, hf, _ => by simp [Frag.instr] at hf
+  | .brOnCast _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .brOnCastFail _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .brOnCastDescEq _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .brOnCastDescEqFail _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .callRef _, hf, _ => by simp [Frag.instr] at hf
+  | .callIndirect _ _, hf, _ => by simp [Frag.instr] at hf
+  | .returnCallRef _, hf, _ => by simp [Frag.instr] at hf
+  | .returnCallIndirect _ _, hf, _ => by simp [Frag.instr] at hf
+  | .atomic _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .atomicFence, hf, _ => by simp [Frag.instr] at hf
+  | .memoryFill _, hf, _ => by simp [Frag.instr] at hf
+  | .memoryCopy _ _, hf, _ => by simp [Frag.instr] at hf
+  | .memoryInit _ _, hf, _ => by simp [Frag.instr] at hf
+  | .dataDrop _, hf, _ => by simp [Frag.instr] at hf
+  | .tableGet _, hf, _ => by simp [Frag.instr] at hf
+  | .tableSet _, hf, _ => by simp [Frag.instr] at hf
+  | .tableSize _, hf, _ => by simp [Frag.instr] at hf
+  | .tableGrow _, hf, _ => by simp [Frag.instr] at hf
+  | .tableFill _, hf, _ => by simp [Frag.instr] at hf
+  | .tableCopy _ _, hf, _ => by simp [Frag.instr] at hf
+  | .tableInit _ _, hf, _ => by simp [Frag.instr] at hf
+  | .elemDrop _, hf, _ => by simp [Frag.instr] at hf
+  | .refNull _, hf, _ => by simp [Frag.instr] at hf
+  | .refFunc _, hf, _ => by simp [Frag.instr] at hf
+  | .refIsNull, hf, _ => by simp [Frag.instr] at hf
+  | .refAsNonNull, hf, _ => by simp [Frag.instr] at hf
+  | .refEq, hf, _ => by simp [Frag.instr] at hf
+  | .refTest _, hf, _ => by simp [Frag.instr] at hf
+  | .refCast _, hf, _ => by simp [Frag.instr] at hf
+  | .refCastDescEq _, hf, _ => by simp [Frag.instr] at hf
+  | .refGetDesc _, hf, _ => by simp [Frag.instr] at hf
+  | .structNew _, hf, _ => by simp [Frag.instr] at hf
+  | .structNewDefault _, hf, _ => by simp [Frag.instr] at hf
+  | .structNewDesc _, hf, _ => by simp [Frag.instr] at hf
+  | .structNewDefaultDesc _, hf, _ => by simp [Frag.instr] at hf
+  | .structGet _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .structSet _ _, hf, _ => by simp [Frag.instr] at hf
+  | .arrayNew _, hf, _ => by simp [Frag.instr] at hf
+  | .arrayNewDefault _, hf, _ => by simp [Frag.instr] at hf
+  | .arrayNewFixed _ _, hf, _ => by simp [Frag.instr] at hf
+  | .arrayNewData _ _, hf, _ => by simp [Frag.instr] at hf
+  | .arrayNewElem _ _, hf, _ => by simp [Frag.instr] at hf
+  | .arrayGet _ _, hf, _ => by simp [Frag.instr] at hf
+  | .arraySet _, hf, _ => by simp [Frag.instr] at hf
+  | .arrayLen, hf, _ => by simp [Frag.instr] at hf
+  | .arrayFill _, hf, _ => by simp [Frag.instr] at hf
+  | .arrayCopy _ _, hf, _ => by simp [Frag.instr] at hf
+  | .arrayInitData _ _, hf, _ => by simp [Frag.instr] at hf
+  | .arrayInitElem _ _, hf, _ => by simp [Frag.instr] at hf
+  | .refI31, hf, _ => by simp [Frag.instr] at hf
+  | .i31Get _, hf, _ => by simp [Frag.instr] at hf
+  | .add128, hf, _ => by simp [Frag.instr] at hf
+  | .sub128, hf, _ => by simp [Frag.instr] at hf
+  | .mulWide _, hf, _ => by simp [Frag.instr] at hf
+  | .vecConst _, hf, _ => by simp [Frag.instr] at hf
+  | .vecUnOp _, hf, _ => by simp [Frag.instr] at hf
+  | .vecBinOp _, hf, _ => by simp [Frag.instr] at hf
+  | .vecTest _, hf, _ => by simp [Frag.instr] at hf
+  | .vecShift _, hf, _ => by simp [Frag.instr] at hf
+  | .vecBitmask _, hf, _ => by simp [Frag.instr] at hf
+  | .vecTernOp _, hf, _ => by simp [Frag.instr] at hf
+  | .vecBitselect, hf, _ => by simp [Frag.instr] at hf
+  | .vecLoad _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .vecStore _ _, hf, _ => by simp [Frag.instr] at hf
+  | .vecLoadLane _ _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .vecStoreLane _ _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .vecLoadSplat _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .vecExtract _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .vecReplace _ _, hf, _ => by simp [Frag.instr] at hf
+  | .vecSplat _, hf, _ => by simp [Frag.instr] at hf
+  | .vecShuffle _, hf, _ => by simp [Frag.instr] at hf
+  | .externConvertAny, hf, _ => by simp [Frag.instr] at hf
+  | .anyConvertExtern, hf, _ => by simp [Frag.instr] at hf
+  | .hinted _ _, hf, _ => by simp [Frag.instr] at hf
+  | .ifAnnotation _ _ _, hf, _ => by simp [Frag.instr] at hf
+  | .sugar _ _ _, hf, _ => by simp [Frag.instr] at hf
+
+theorem frag_attachList : ∀ (l : List BInstr), Frag.list l = true → ∀ (n : Nat),
+    Target.attachList [] l n = (l, (Target.attachList [] l n).2)
+  | [], _, n => rfl
+  | i :: l, hf, n => by
+    simp only [Frag.list, Bool.and_eq_true] at hf
+    have h1 := frag_attach i hf.1 n
+    have h2 := frag_attachList l hf.2 (Target.attachInstr [] i n).2
+    simp only [Target.attachList]
+    rw [h1, h2]
+
+end
+
+mutual
+
+theorem frag_preorder : ∀ (i : BInstr), Frag.instr i = true →
+    (Target.Instr.preorder i).any (fun | .hinted .. => true | _ => false) = false
+  | .block l bt b, hf => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    simp [Target.Instr.preorder, frag_preorderList b hf.2]
+  | .loop l bt b, hf => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    simp [Target.Instr.preorder, frag_preorderList b hf.2]
+  | .if l bt t e, hf => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    simp [Target.Instr.preorder, frag_preorderList t hf.1.2, frag_preorderList e hf.2]
+  | .unreachable, _ => by simp [Target.Instr.preorder]
+  | .nop, _ => by simp [Target.Instr.preorder]
+  | .br _, _ => by simp [Target.Instr.preorder]
+  | .brIf _, _ => by simp [Target.Instr.preorder]
+  | .brTable _ _, _ => by simp [Target.Instr.preorder]
+  | .«return», _ => by simp [Target.Instr.preorder]
+  | .call _, _ => by simp [Target.Instr.preorder]
+  | .returnCall _, _ => by simp [Target.Instr.preorder]
+  | .drop, _ => by simp [Target.Instr.preorder]
+  | .select _, _ => by simp [Target.Instr.preorder]
+  | .localGet _, _ => by simp [Target.Instr.preorder]
+  | .localSet _, _ => by simp [Target.Instr.preorder]
+  | .localTee _, _ => by simp [Target.Instr.preorder]
+  | .globalGet _, _ => by simp [Target.Instr.preorder]
+  | .globalSet _, _ => by simp [Target.Instr.preorder]
+  | .load _ _ _, _ => by simp [Target.Instr.preorder]
+  | .loadS _ _ _ _ _, _ => by simp [Target.Instr.preorder]
+  | .store _ _ _, _ => by simp [Target.Instr.preorder]
+  | .storeS _ _ _ _, _ => by simp [Target.Instr.preorder]
+  | .memorySize _, _ => by simp [Target.Instr.preorder]
+  | .memoryGrow _, _ => by simp [Target.Instr.preorder]
+  | .const _, _ => by simp [Target.Instr.preorder]
+  | .binOp _, _ => by simp [Target.Instr.preorder]
+  | .unOp _, _ => by simp [Target.Instr.preorder]
+  | .i32WrapI64, _ => by simp [Target.Instr.preorder]
+  | .i64ExtendI32 _, _ => by simp [Target.Instr.preorder]
+  | .f32DemoteF64, _ => by simp [Target.Instr.preorder]
+  | .f64PromoteF32, _ => by simp [Target.Instr.preorder]
+  | .tryTable _ _ _ _, hf => by simp [Frag.instr] at hf
+  | .«try» _ _ _ _ _, hf => by simp [Frag.instr] at hf
+  | .throw _, hf => by simp [Frag.instr] at hf
+  | .throwRef, hf => by simp [Frag.instr] at hf
+  | .contNew _, hf => by simp [Frag.instr] at hf
+  | .contBind _ _, hf => by simp [Frag.instr] at hf
+  | .suspend _, hf => by simp [Frag.instr] at hf
+  | .resume _ _, hf => by simp [Frag.instr] at hf
+  | .resumeThrow _ _ _, hf => by simp [Frag.instr] at hf
+  | .resumeThrowRef _ _, hf => by simp [Frag.instr] at hf
+  | .switch _ _, hf => by simp [Frag.instr] at hf
+  | .brOnNull _, hf => by simp [Frag.instr] at hf
+  | .brOnNonNull _, hf => by simp [Frag.instr] at hf
+  | .brOnCast _ _ _, hf => by simp [Frag.instr] at hf
+  | .brOnCastFail _ _ _, hf => by simp [Frag.instr] at hf
+  | .brOnCastDescEq _ _ _, hf => by simp [Frag.instr] at hf
+  | .brOnCastDescEqFail _ _ _, hf => by simp [Frag.instr] at hf
+  | .callRef _, hf => by simp [Frag.instr] at hf
+  | .callIndirect _ _, hf => by simp [Frag.instr] at hf
+  | .returnCallRef _, hf => by simp [Frag.instr] at hf
+  | .returnCallIndirect _ _, hf => by simp [Frag.instr] at hf
+  | .atomic _ _ _, hf => by simp [Frag.instr] at hf
+  | .atomicFence, hf => by simp [Frag.instr] at hf
+  | .memoryFill _, hf => by simp [Frag.instr] at hf
+  | .memoryCopy _ _, hf => by simp [Frag.instr] at hf
+  | .memoryInit _ _, hf => by simp [Frag.instr] at hf
+  | .dataDrop _, hf => by simp [Frag.instr] at hf
+  | .tableGet _, hf => by simp [Frag.instr] at hf
+  | .tableSet _, hf => by simp [Frag.instr] at hf
+  | .tableSize _, hf => by simp [Frag.instr] at hf
+  | .tableGrow _, hf => by simp [Frag.instr] at hf
+  | .tableFill _, hf => by simp [Frag.instr] at hf
+  | .tableCopy _ _, hf => by simp [Frag.instr] at hf
+  | .tableInit _ _, hf => by simp [Frag.instr] at hf
+  | .elemDrop _, hf => by simp [Frag.instr] at hf
+  | .refNull _, hf => by simp [Frag.instr] at hf
+  | .refFunc _, hf => by simp [Frag.instr] at hf
+  | .refIsNull, hf => by simp [Frag.instr] at hf
+  | .refAsNonNull, hf => by simp [Frag.instr] at hf
+  | .refEq, hf => by simp [Frag.instr] at hf
+  | .refTest _, hf => by simp [Frag.instr] at hf
+  | .refCast _, hf => by simp [Frag.instr] at hf
+  | .refCastDescEq _, hf => by simp [Frag.instr] at hf
+  | .refGetDesc _, hf => by simp [Frag.instr] at hf
+  | .structNew _, hf => by simp [Frag.instr] at hf
+  | .structNewDefault _, hf => by simp [Frag.instr] at hf
+  | .structNewDesc _, hf => by simp [Frag.instr] at hf
+  | .structNewDefaultDesc _, hf => by simp [Frag.instr] at hf
+  | .structGet _ _ _, hf => by simp [Frag.instr] at hf
+  | .structSet _ _, hf => by simp [Frag.instr] at hf
+  | .arrayNew _, hf => by simp [Frag.instr] at hf
+  | .arrayNewDefault _, hf => by simp [Frag.instr] at hf
+  | .arrayNewFixed _ _, hf => by simp [Frag.instr] at hf
+  | .arrayNewData _ _, hf => by simp [Frag.instr] at hf
+  | .arrayNewElem _ _, hf => by simp [Frag.instr] at hf
+  | .arrayGet _ _, hf => by simp [Frag.instr] at hf
+  | .arraySet _, hf => by simp [Frag.instr] at hf
+  | .arrayLen, hf => by simp [Frag.instr] at hf
+  | .arrayFill _, hf => by simp [Frag.instr] at hf
+  | .arrayCopy _ _, hf => by simp [Frag.instr] at hf
+  | .arrayInitData _ _, hf => by simp [Frag.instr] at hf
+  | .arrayInitElem _ _, hf => by simp [Frag.instr] at hf
+  | .refI31, hf => by simp [Frag.instr] at hf
+  | .i31Get _, hf => by simp [Frag.instr] at hf
+  | .add128, hf => by simp [Frag.instr] at hf
+  | .sub128, hf => by simp [Frag.instr] at hf
+  | .mulWide _, hf => by simp [Frag.instr] at hf
+  | .vecConst _, hf => by simp [Frag.instr] at hf
+  | .vecUnOp _, hf => by simp [Frag.instr] at hf
+  | .vecBinOp _, hf => by simp [Frag.instr] at hf
+  | .vecTest _, hf => by simp [Frag.instr] at hf
+  | .vecShift _, hf => by simp [Frag.instr] at hf
+  | .vecBitmask _, hf => by simp [Frag.instr] at hf
+  | .vecTernOp _, hf => by simp [Frag.instr] at hf
+  | .vecBitselect, hf => by simp [Frag.instr] at hf
+  | .vecLoad _ _ _, hf => by simp [Frag.instr] at hf
+  | .vecStore _ _, hf => by simp [Frag.instr] at hf
+  | .vecLoadLane _ _ _ _, hf => by simp [Frag.instr] at hf
+  | .vecStoreLane _ _ _ _, hf => by simp [Frag.instr] at hf
+  | .vecLoadSplat _ _ _, hf => by simp [Frag.instr] at hf
+  | .vecExtract _ _ _, hf => by simp [Frag.instr] at hf
+  | .vecReplace _ _, hf => by simp [Frag.instr] at hf
+  | .vecSplat _, hf => by simp [Frag.instr] at hf
+  | .vecShuffle _, hf => by simp [Frag.instr] at hf
+  | .externConvertAny, hf => by simp [Frag.instr] at hf
+  | .anyConvertExtern, hf => by simp [Frag.instr] at hf
+  | .hinted _ _, hf => by simp [Frag.instr] at hf
+  | .ifAnnotation _ _ _, hf => by simp [Frag.instr] at hf
+  | .sugar _ _ _, hf => by simp [Frag.instr] at hf
+
+theorem frag_preorderList : ∀ (l : List BInstr), Frag.list l = true →
+    (Target.preorderList l).any (fun | .hinted .. => true | _ => false) = false
+  | [], _ => rfl
+  | i :: l, hf => by
+    simp only [Frag.list, Bool.and_eq_true] at hf
+    simp only [Target.preorderList, List.any_append, frag_preorder i hf.1,
+      frag_preorderList l hf.2, Bool.false_or]
+
+end
+
+theorem frag_hintFree {l : List BInstr} (hf : Frag.list l = true) :
+    Binary.hasHints l = false ∧ Target.attachHints [] l = .ok l := by
+  refine ⟨frag_preorderList l hf, ?_⟩
+  unfold Target.attachHints
+  have := frag_attachList l hf 0
+  rcases h : Target.attachList [] l 0 with ⟨b, k⟩
+  rw [h] at this
+  simp at this
+  subst this
+  simp
+
+mutual
+
+theorem frag_dataIdxs : ∀ (i : BInstr), Frag.instr i = true →
+    ∀ {ci : Silmaril.Wasm.Instr}, Bridge.toCoreInstr i = .ok ci →
+      Silmaril.Wasm.Binary.Core.Instr.dataIdxs ci = []
+  | .block () bt body, hf, ci, h => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    simp only [Bridge.toCoreInstr] at h
+    obtain ⟨t, is, -, hb, rfl⟩ := bind_ok2 h
+    have := frag_dataIdxsList body hf.2 hb
+    simp only [Silmaril.Wasm.Binary.Core.Expr.dataIdxs, List.flatMap_eq_nil_iff] at this
+    simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+    exact this
+  | .loop () bt body, hf, ci, h => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    simp only [Bridge.toCoreInstr] at h
+    obtain ⟨t, is, -, hb, rfl⟩ := bind_ok2 h
+    have := frag_dataIdxsList body hf.2 hb
+    simp only [Silmaril.Wasm.Binary.Core.Expr.dataIdxs, List.flatMap_eq_nil_iff] at this
+    simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+    exact this
+  | .if () bt th el, hf, ci, h => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    simp only [Bridge.toCoreInstr] at h
+    obtain ⟨t, is₁, is₂, -, h1, h2, rfl⟩ := bind_ok3 h
+    have a1 := frag_dataIdxsList th hf.1.2 h1
+    have a2 := frag_dataIdxsList el hf.2 h2
+    simp only [Silmaril.Wasm.Binary.Core.Expr.dataIdxs, List.flatMap_eq_nil_iff] at a1 a2
+    simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+    exact ⟨a1, a2⟩
+  | .unreachable, _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .nop, _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .br _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .brIf _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .brTable _ _, _, ci, h => by obtain ⟨y, z, -, -, rfl⟩ := bind_ok2 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .«return», _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .call _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .returnCall _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .drop, _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .select _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .localGet _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .localSet _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .localTee _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .globalGet _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .globalSet _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .load _ _ _, _, ci, h => by obtain ⟨y, z, -, -, rfl⟩ := bind_ok2 h; split <;> simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .loadS _ _ _ _ _, _, ci, h => by obtain ⟨y, z, w, -, -, -, rfl⟩ := bind_ok3 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .store _ _ _, _, ci, h => by obtain ⟨y, z, -, -, rfl⟩ := bind_ok2 h; split <;> simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .storeS _ _ _ _, _, ci, h => by obtain ⟨y, z, w, -, -, -, rfl⟩ := bind_ok3 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .memorySize _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .memoryGrow _, _, ci, h => by obtain ⟨y, -, rfl⟩ := bind_ok1 h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .const (.i32 _), _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .const (.i64 _), _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .const (.f32 _), _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .const (.f64 _), _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .binOp op, _, ci, h => by
+    cases h
+    rcases op with o | o | o | o <;> cases o <;>
+      simp [Bridge.toCoreBinOp, Bridge.toCoreIntBin, Bridge.toCoreFloatBin, Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .unOp op, hf, ci, h => by
+    clear hf
+    simp only [Bridge.toCoreInstr] at h
+    rcases op with o | o | o | o <;> cases o <;> (try (rename_i w; cases w)) <;>
+      simp only [Bridge.toCoreUnOp, Bridge.toCoreIntUn, Bridge.toCoreFloatUn] at h <;>
+      cases h <;> simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .i32WrapI64, _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .i64ExtendI32 _, _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .f32DemoteF64, _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .f64PromoteF32, _, ci, h => by cases h; simp [Silmaril.Wasm.Binary.Core.Instr.dataIdxs]
+  | .tryTable _ _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .«try» _ _ _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .throw _, hf, _, _ => by simp [Frag.instr] at hf
+  | .throwRef, hf, _, _ => by simp [Frag.instr] at hf
+  | .contNew _, hf, _, _ => by simp [Frag.instr] at hf
+  | .contBind _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .suspend _, hf, _, _ => by simp [Frag.instr] at hf
+  | .resume _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .resumeThrow _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .resumeThrowRef _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .switch _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .brOnNull _, hf, _, _ => by simp [Frag.instr] at hf
+  | .brOnNonNull _, hf, _, _ => by simp [Frag.instr] at hf
+  | .brOnCast _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .brOnCastFail _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .brOnCastDescEq _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .brOnCastDescEqFail _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .callRef _, hf, _, _ => by simp [Frag.instr] at hf
+  | .callIndirect _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .returnCallRef _, hf, _, _ => by simp [Frag.instr] at hf
+  | .returnCallIndirect _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .atomic _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .atomicFence, hf, _, _ => by simp [Frag.instr] at hf
+  | .memoryFill _, hf, _, _ => by simp [Frag.instr] at hf
+  | .memoryCopy _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .memoryInit _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .dataDrop _, hf, _, _ => by simp [Frag.instr] at hf
+  | .tableGet _, hf, _, _ => by simp [Frag.instr] at hf
+  | .tableSet _, hf, _, _ => by simp [Frag.instr] at hf
+  | .tableSize _, hf, _, _ => by simp [Frag.instr] at hf
+  | .tableGrow _, hf, _, _ => by simp [Frag.instr] at hf
+  | .tableFill _, hf, _, _ => by simp [Frag.instr] at hf
+  | .tableCopy _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .tableInit _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .elemDrop _, hf, _, _ => by simp [Frag.instr] at hf
+  | .refNull _, hf, _, _ => by simp [Frag.instr] at hf
+  | .refFunc _, hf, _, _ => by simp [Frag.instr] at hf
+  | .refIsNull, hf, _, _ => by simp [Frag.instr] at hf
+  | .refAsNonNull, hf, _, _ => by simp [Frag.instr] at hf
+  | .refEq, hf, _, _ => by simp [Frag.instr] at hf
+  | .refTest _, hf, _, _ => by simp [Frag.instr] at hf
+  | .refCast _, hf, _, _ => by simp [Frag.instr] at hf
+  | .refCastDescEq _, hf, _, _ => by simp [Frag.instr] at hf
+  | .refGetDesc _, hf, _, _ => by simp [Frag.instr] at hf
+  | .structNew _, hf, _, _ => by simp [Frag.instr] at hf
+  | .structNewDefault _, hf, _, _ => by simp [Frag.instr] at hf
+  | .structNewDesc _, hf, _, _ => by simp [Frag.instr] at hf
+  | .structNewDefaultDesc _, hf, _, _ => by simp [Frag.instr] at hf
+  | .structGet _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .structSet _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .arrayNew _, hf, _, _ => by simp [Frag.instr] at hf
+  | .arrayNewDefault _, hf, _, _ => by simp [Frag.instr] at hf
+  | .arrayNewFixed _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .arrayNewData _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .arrayNewElem _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .arrayGet _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .arraySet _, hf, _, _ => by simp [Frag.instr] at hf
+  | .arrayLen, hf, _, _ => by simp [Frag.instr] at hf
+  | .arrayFill _, hf, _, _ => by simp [Frag.instr] at hf
+  | .arrayCopy _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .arrayInitData _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .arrayInitElem _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .refI31, hf, _, _ => by simp [Frag.instr] at hf
+  | .i31Get _, hf, _, _ => by simp [Frag.instr] at hf
+  | .add128, hf, _, _ => by simp [Frag.instr] at hf
+  | .sub128, hf, _, _ => by simp [Frag.instr] at hf
+  | .mulWide _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecConst _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecUnOp _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecBinOp _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecTest _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecShift _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecBitmask _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecTernOp _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecBitselect, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecLoad _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecStore _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecLoadLane _ _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecStoreLane _ _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecLoadSplat _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecExtract _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecReplace _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecSplat _, hf, _, _ => by simp [Frag.instr] at hf
+  | .vecShuffle _, hf, _, _ => by simp [Frag.instr] at hf
+  | .externConvertAny, hf, _, _ => by simp [Frag.instr] at hf
+  | .anyConvertExtern, hf, _, _ => by simp [Frag.instr] at hf
+  | .hinted _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .ifAnnotation _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+  | .sugar _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+
+theorem frag_dataIdxsList : ∀ (l : List BInstr), Frag.list l = true →
+    ∀ {is : List Silmaril.Wasm.Instr}, Bridge.toCoreInstrs l = .ok is →
+      Silmaril.Wasm.Binary.Core.Expr.dataIdxs is = []
+  | [], _, is, h => by cases h; rfl
+  | i :: l, hf, is, h => by
+    simp only [Frag.list, Bool.and_eq_true] at hf
+    simp only [Bridge.toCoreInstrs] at h
+    obtain ⟨ci, cs, hi, hl, rfl⟩ := bind_ok2 h
+    have := frag_dataIdxsList l hf.2 hl
+    simp only [Silmaril.Wasm.Binary.Core.Expr.dataIdxs] at this ⊢
+    simp [frag_dataIdxs i hf.1 hi, this]
+
+end
+
+theorem frame_bodies {F : Silmaril.Wasm.Binary.Core.Forms} : ∀ {codes : List Target.Code},
+    (∀ c ∈ codes, Frag.list c.body = true ∧ ∃ e, Bridge.toCoreInstrs c.body = .ok e) →
+      ∃ bbs, List.Forall₂ (fun c bb => Emits (Binary.expr c.body) bb) codes bbs ∧
+        List.Forall₂ (fun c bb => ∀ e, Bridge.toCoreInstrs c.body = .ok e →
+          Silmaril.Wasm.Binary.Core.Expr F bb e) codes bbs
+  | [], _ => ⟨[], .nil, .nil⟩
+  | c :: cs, h => by
+    obtain ⟨hf, e0, he0⟩ := h c (by simp)
+    obtain ⟨b, heb, hgb⟩ := expr_core (F := F) hf he0
+    obtain ⟨bbs, h1, h2⟩ := frame_bodies (codes := cs) (fun c' hc' => h c' (by simp [hc']))
+    refine ⟨b :: bbs, .cons heb h1, .cons (fun e he => ?_) h2⟩
+    rw [he0] at he
+    cases he
+    exact hgb
+
 end Silmaril.Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar

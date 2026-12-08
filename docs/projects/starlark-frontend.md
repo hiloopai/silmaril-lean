@@ -1405,7 +1405,7 @@ already reached payload unchanged. A binding fault retires the failed frame
 and keeps the payload from binding. `leave` retires the top admitted frame
 on return or fault without reevaluating the caller. The typed overflow
 carries the attempted depth and has the pinned Go diagnostic bytes. That
-projection belongs only to this accounting protocol: the Starlark evaluator
+projection belongs only to this accounting protocol: the ordinary evaluator
 and `assert.star` do not consume it, and no activation or fuel limit is
 renamed to overflow.
 
@@ -1428,6 +1428,41 @@ and `recursion.star.01` still stops at that profile's distinct limit after
 
 [Accounting and binding-boundary theorems](../../Silmaril/Languages/Starlark/Functions/CallDepth/Thms.lean) ·
 [Executable boundary checks](../../Silmaril/Languages/Starlark/Functions/CallDepth/Checks.lean)
+
+### Opt-in explicit linked call assignment
+
+`Module.Continuation.runUtf8` parses, links and validates a single host-free
+source with the ordinary frontend. It admits top-level atomic assignments,
+function definitions without evaluated defaults, and `name = callee(...)`
+with an atomic callee and zero or one atomic positional operand. The reached
+user declaration must return an atomic expression, optionally after an atomic
+local assignment. These are resolved IR shapes, not source names or test
+patterns. There is no fallback for loads, builtins, keywords, spreads, nested
+calls, loops, or other unsupported shapes.
+
+After operands and expansion, the driver reads the genuine linked closure
+and uses `CallDepth.beginCall` with the module frame already present. It
+uses the ordinary binder, argument packing, captured slots, and fresh-local
+allocation. On admission it records the caller frame and assignment as a
+suspended continuation; it has not entered the body or stored the result.
+The leaf executor uses the existing call-free denotation. On return or fault,
+`CallDepth.leave` retires the user frame, the caller's bindings are restored,
+and the reached heap survives. The result is stored only on return. Binder
+faults and body faults use the ordinary module outcome; normal publication
+uses the ordinary freeze and restore path. `runUtf8_sound` proves equality
+with the ordinary byte frontend for every language outcome of this slice,
+including the exact residual state.
+
+The command driver is structurally finite and uses no evaluator fuel. Its
+unsupported and accounting outcomes are distinct from language faults.
+Only two call frames are reachable in this source slice; overflow and re-entry
+are not claimed as reached. This does not replace the bounded recursive
+profile, extend the supported stock profile, or implement Go's runaway or
+catch behavior. The next driver increment needs a continuation for a call
+inside a user body, without calling the ordinary recursive evaluator there.
+
+[Byte-entry agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Continuation/Thms.lean) ·
+[Source and suspension checks](../../Silmaril/Languages/Starlark/Frontend/Module/Continuation/Checks.lean)
 
 ### Opt-in bound string-search identity
 

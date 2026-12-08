@@ -55,7 +55,7 @@ class TestJqOracleSuite(unittest.TestCase):
         e2e_recs = oracle.load_selected_records("lean-e2e-apps-jq", None, None)
         self.assertGreater(len(e2e_recs), 120)
         for r in e2e_recs:
-            self.assertIn(r["lean_claims"]["exec_tier"], ("codec_identity", "e2e_apps_jq"))
+            self.assertIn(r["lean_claims"]["exec_tier"], ("codec_identity", "codec_stream_identity", "e2e_apps_jq"))
             self.assertNotEqual(r["lean_claims"]["query_core"], "diverges")
             self.assertNotEqual(r["lean_claims"]["query_core"], "unsupported")
             self.assertNotEqual(r["lean_claims"]["cli_jsoncodec"], "diverges")

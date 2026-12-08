@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Compression.Zstd.SequenceTables.Repeat.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.SequenceTables.Repeat.Contracts
 import Silmaril.Proofs.Formats.Compression.Zstd.SequenceTables.Repeat.Unique
+import Silmaril.Proofs.Formats.Compression.Zstd.SequenceTables.Repeat.Complete
 
 public section
 
@@ -69,5 +70,22 @@ theorem StateUpdate.unique {prior next next' : State} {result : Section}
     (update : StateUpdate prior result next) (update' : StateUpdate prior result next') :
     next = next' :=
   Proofs.Formats.Compression.Zstd.SequenceTables.Repeat.Unique.stateUpdate_unique update update'
+
+/-- A fresh description or a reuse of the prior table is resolved exactly. -/
+theorem resolveTable_complete {prior : State} {alphabet : FseTable.Alphabet} {mode : Nat}
+    {used rest : List UInt8} {table : Table}
+    (wire : SelectionWire prior alphabet mode used rest table) :
+    resolveTable prior alphabet mode (used ++ rest) = .ok (table, rest) :=
+  Proofs.Formats.Compression.Zstd.SequenceTables.Repeat.Complete.resolveTable_complete wire
+
+/-- The stateful resolver accepts every section of the relation within the
+byte and count caps, and proposes exactly the successor of `StateUpdate`. -/
+theorem resolve_complete {limits : Limits} {prior next : State} {input : List UInt8}
+    {result : Section} (wire : SectionWire prior input result)
+    (update : StateUpdate prior result next) (inputFits : input.length ≤ limits.inputBytes)
+    (countFits : result.count ≤ limits.sequences) :
+    resolve limits prior input = .ok (result, next) :=
+  Proofs.Formats.Compression.Zstd.SequenceTables.Repeat.Complete.resolve_complete wire update
+    inputFits countFits
 
 end Silmaril.Formats.Compression.Zstd.SequenceTables.Repeat

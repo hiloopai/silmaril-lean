@@ -718,6 +718,67 @@ where
       let r := runCompiledStream c v rem env
       r.append (go fuel)
 
+/-! ## Conservative static check for `input`/`inputs` pulls (`mayPullStream`) -/
+
+mutual
+  /-- Conservatively returns `true` iff `e` syntactically contains any `input` or `inputs`
+  0-arity call anywhere in its AST (including inside `def` bodies, untaken branches, and
+  filter arguments). When `false`, evaluating `e` never touches the `InputStream` cursor. -/
+  def mayPullStream : Expr → Bool
+    | .identity | .lit _ | .empty | .var _ | .breakLabel _ => false
+    | .builtin name [] => name == "input" || name == "inputs"
+    | .builtin _ args => mayPullStreamList args
+    | .pipe a b | .comma a b | .definedOr a b | .binOp _ a b | .update _ a b =>
+      mayPullStream a || mayPullStream b
+    | .field t _ _ | .iter t _ | .optional t | .neg t | .select t | .label _ t =>
+      mayPullStream t
+    | .index t i _ => mayPullStream t || mayPullStream i
+    | .slice t s? e? _ =>
+      mayPullStream t || mayPullStreamOpt s? || mayPullStreamOpt e?
+    | .tryCatch b h? => mayPullStream b || mayPullStreamOpt h?
+    | .array e? => mayPullStreamOpt e?
+    | .object es => mayPullStreamObjEntries es
+    | .cond p t e => mayPullStream p || mayPullStream t || mayPullStream e
+    | .bind v ps b => mayPullStream v || mayPullStreamPats ps || mayPullStream b
+    | .reduce s ps i u =>
+      mayPullStream s || mayPullStreamPats ps || mayPullStream i || mayPullStream u
+    | .foreach s ps i u e? =>
+      mayPullStream s || mayPullStreamPats ps || mayPullStream i ||
+      mayPullStream u || mayPullStreamOpt e?
+    | .defFunc _ _ b r => mayPullStream b || mayPullStream r
+
+  def mayPullStreamOpt : Option Expr → Bool
+    | none => false
+    | some e => mayPullStream e
+
+  def mayPullStreamList : List Expr → Bool
+    | [] => false
+    | e :: es => mayPullStream e || mayPullStreamList es
+
+  def mayPullStreamObjEntries : List (ObjEntry Expr) → Bool
+    | [] => false
+    | ⟨.lit _, v⟩ :: rest => mayPullStream v || mayPullStreamObjEntries rest
+    | ⟨.expr k, v⟩ :: rest =>
+      mayPullStream k || mayPullStream v || mayPullStreamObjEntries rest
+
+  def mayPullStreamPat : Pattern Expr → Bool
+    | .var _ => false
+    | .array ps => mayPullStreamPats ps
+    | .object es => mayPullStreamPatObjEntries es
+
+  def mayPullStreamPats : List (Pattern Expr) → Bool
+    | [] => false
+    | p :: ps => mayPullStreamPat p || mayPullStreamPats ps
+
+  def mayPullStreamPatObjEntries : List (PatObjEntry Expr (Pattern Expr)) → Bool
+    | [] => false
+    | .field (.lit _) p :: rest => mayPullStreamPat p || mayPullStreamPatObjEntries rest
+    | .field (.expr k) p :: rest =>
+      mayPullStream k || mayPullStreamPat p || mayPullStreamPatObjEntries rest
+    | .bindVar _ none :: rest => mayPullStreamPatObjEntries rest
+    | .bindVar _ (some p) :: rest => mayPullStreamPat p || mayPullStreamPatObjEntries rest
+end
+
 /-! ## Core cursor-threading theorems -/
 
 section StreamLaws
