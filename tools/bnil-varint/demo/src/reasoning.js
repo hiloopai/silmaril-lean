@@ -27,7 +27,8 @@ function contractScene(_, t, n) {
 
 function proofScene(beat, t, n) {
   const sample = pick(128), e = sample.events[1];
-  const general = span(t, .49, .68);
+  // Retire all concrete values together before generalizing the equation.
+  const concrete = 1 - span(t, .49, .55), general = span(t, .56, .64);
   const mid = n ? 180 : 500, y = n ? 128 : 152;
   const s = n ? 43 : 95, dx = n ? 142 : 345;
   const address = '0x' + hex(e.addr);
@@ -37,7 +38,7 @@ function proofScene(beat, t, n) {
     art += path(`M${x - s/2} ${y - s/2}h${s}v${s}h-${s}Z`, i ? C.line : C.mint, i ? 1 : 2);
     if (i) art += txt(x, y + 6, '···', n ? 15 : 22, C.dim);
   }
-  const glyph = (x, py) => opacity(txt(x, py, hex(e.value), n ? 25 : 40, C.mint), 1 - general) +
+  const glyph = (x, py) => opacity(txt(x, py, hex(e.value), n ? 25 : 40, C.mint), concrete) +
       opacity(txt(x, py, 'b', n ? 32 : 52, C.mint, 'class="serif" font-style="italic"'), general);
   const store = span(t, .06, .22), read = span(t, .26, .45);
   const y0 = y - s / 2 - (n ? 21 : 29), y1 = y + (n ? 9 : 14);
@@ -48,11 +49,12 @@ function proofScene(beat, t, n) {
   art += txt(mid - dx, y0, 'write', n ? 17 : 25, C.dim, sans) +
     txt(mid + dx, y0, 'read', n ? 17 : 25, C.dim, sans);
   art += glyph(mid - dx, y1) + opacity(glyph(mid, y1), store);
-  art += opacity(txt(mid, y + s / 2 + (n ? 27 : 35), address, n ? 18 : 24, C.dim), 1 - general) +
+  art += opacity(txt(mid, y + s / 2 + (n ? 27 : 35), address, n ? 18 : 24, C.dim), concrete) +
     opacity(txt(mid, y + s / 2 + (n ? 27 : 35), 'any address a', n ? 17 : 23, C.dim, sans), general);
   art += opacity(glyph(mid + dx, y1), read);
-  const eq = general > .5 ? 'read₁(write₁(m, a, b), a) = b' : 'write 81   →   read 81';
-  return art + opacity(txt(mid, n ? 253 : 305, eq, n ? 18 : 32, C.ink, serif), span(t, .4, .48));
+  const equation = text => txt(mid, n ? 253 : 305, text, n ? 18 : 32, C.ink, serif);
+  return art + opacity(equation('write 81   →   read 81'), span(t, .36, .43) * concrete) +
+    opacity(equation('read₁(write₁(m, a, b), a) = b'), general);
 }
 
 // Each column is one checked case. Its height shows its event count.

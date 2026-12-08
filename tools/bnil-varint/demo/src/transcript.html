@@ -10,7 +10,9 @@ bits remain. Together they can hold 64 + 32 + 16 + 8 + 4 + 2 + 1 = 127.</p>
 <p>Add one. Seven ones roll over to zero. The carry skips the reserved bit
 and starts a group one place left, worth 128. The groups mean 1 × 128 + 0.
 Add flags, 1 for “more” and 0 for “stop”, to get <code>10000001 00000000</code>.
-Write each four bits as one hexadecimal digit and you get <code>81 00</code>.</p>
+Write each four bits as one hexadecimal digit and you get <code>81 00</code>.
+As a raw byte, <code>0x81</code> is 128 + 1 = 129, but the varint uses the
+high bit as a flag and only the remaining 1 as data.</p>
 
 <h3>Which byte arrives first?</h3>
 <p>The recording follows A. Write <code>00</code> at <code>0x1001</code>,

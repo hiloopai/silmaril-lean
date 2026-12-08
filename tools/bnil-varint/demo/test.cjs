@@ -111,13 +111,42 @@ async function rehearse(browser, url, phone) {
   console.log(`Offline ${viewport.width}px: ${seen.size} beats, 37 cases, scratch mismatch and reset passed`);
 }
 
+// Cross the automatic reveal time with an answer focused. Only Enter should
+// advance the lesson, even on a small screen with the controls below the art.
+async function predict(browser, url) {
+  const page = await browser.newPage({ viewport: {width: 320, height: 568}, offline: true });
+  await page.clock.install();
+  await page.goto(url);
+  const el = id => page.locator('#' + id);
+  assert.ok(await el('play').evaluate(b => b.getBoundingClientRect().bottom <= innerHeight));
+  await page.getByText('Order', {exact: true}).click();
+  assert.equal(await el('stage').getAttribute('data-beat'), 'predict');
+  await el('play').click();
+  await el('explore').focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await el('play').textContent(), 'Play');
+  await page.clock.fastForward(8000);
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), '81 first');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'title');
+  assert.equal(await el('stage').getAttribute('data-beat'), 'writes');
+  assert.match(await el('story').textContent(), /You got it/);
+  await page.clock.fastForward(8000);
+  assert.equal(await el('play').textContent(), 'Play');
+  await page.close();
+  console.log('Keyboard prediction, focus and reveal passed');
+}
+
 async function main() {
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chromium' });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bnil-'));
   try {
     const file = path.join(dir, 'index.html');
     fs.copyFileSync(path.join(__dirname, 'index.html'), file);
-    for (const phone of [false, true]) await rehearse(browser, pathToFileURL(file).href, phone);
+    const url = pathToFileURL(file).href;
+    for (const phone of [false, true]) await rehearse(browser, url, phone);
+    await predict(browser, url);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
     await browser.close();

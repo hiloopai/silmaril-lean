@@ -30,6 +30,8 @@ function render(force = false) {
     $('title').innerHTML = beat.title;
     $('story').innerHTML = beat.line;
     $('description').textContent = $('title').textContent + ' ' + beat.description;
+    // A keyboard user should land on the answer, never on the document body.
+    if ($('actions').contains(document.activeElement)) $('title').focus({preventScroll: true});
     $('actions').replaceChildren();
     if (beat.actions) beat.actions();
     for (const [name, button] of chapters) button.setAttribute('aria-current', name === beat.chapter ? 'step' : 'false');
@@ -103,6 +105,10 @@ function openDialog(id) {
   $(id).scrollTop = 0;
 }
 $('notes').onclick = () => openDialog('guide');
+// Leave a prediction on screen for as long as its answers have focus.
+$('actions').addEventListener('focusin', () => {
+  if (running && current.id === 'predict') pause();
+});
 document.addEventListener('keydown', event => {
   if (document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return;
   const range = event.target === $('time');
