@@ -72,8 +72,8 @@ namespace MonadImpl
 variable {I : Interface}
 
 /-- Extract a `MonadInterface` typeclass instance from a bundled `MonadImpl`. -/
-@[reducible] def toInstance (A : MonadImpl I) : @MonadInterface I A.Monad A.instMonad := by
-  letI := A.instMonad; exact ⟨A.perform⟩
+@[reducible] def toInstance (A : MonadImpl I) : @MonadInterface I A.Monad A.instMonad :=
+  @MonadInterface.mk I A.Monad A.instMonad A.perform
 
 end MonadImpl
 
@@ -89,6 +89,28 @@ structure IsMonadMorphism {M N : Type → Type}
   /-- Preservation of `bind`. -/
   bind_comm  : ∀ {R S} (ma : M R) (f : R → M S),
                  ε S (bind ma f) = bind (ε R ma) (fun a => ε S (f a))
+
+/-! ## Monad morphism helpers -/
+
+/-- The identity natural transformation is a monad morphism. -/
+protected theorem IsMonadMorphism.id
+    {M : Type → Type} [instM : _root_.Monad M] :
+    @IsMonadMorphism M M instM instM (fun _ a => a) :=
+  ⟨fun _ => rfl, fun _ _ => rfl⟩
+
+/-- Composition of monad morphisms is a monad morphism. -/
+protected theorem IsMonadMorphism.comp
+    {M N P : Type → Type}
+    [instM : _root_.Monad M] [instN : _root_.Monad N] [instP : _root_.Monad P]
+    {f : ∀ R, M R → N R} {g : ∀ R, N R → P R}
+    (hf : @IsMonadMorphism M N instM instN f)
+    (hg : @IsMonadMorphism N P instN instP g) :
+    @IsMonadMorphism M P instM instP (fun R a => g R (f R a)) :=
+  ⟨fun {R} a =>
+      Eq.trans (congrArg (g R) (hf.pure_comm a)) (hg.pure_comm a),
+   fun {R S} ma mf =>
+      Eq.trans (congrArg (g S) (hf.bind_comm ma mf))
+        (hg.bind_comm (f R ma) (fun a => f S (mf a)))⟩
 
 /-! ## Morphisms -/
 
@@ -132,20 +154,14 @@ instance instCategory (I : Interface) : Category.{1, 2} (MonadImpl I) where
   Hom A B := ImplHom A B
   id A :=
     { map              := fun _ a => a
-      isMonadMorphism  := by letI := A.instMonad; exact ⟨fun _ => rfl, fun _ _ => rfl⟩
+      isMonadMorphism  := IsMonadMorphism.id (instM := A.instMonad)
       perform_comm     := fun _ => rfl }
   comp {A B C} f g :=
     { map             := fun R a => g.map R (f.map R a)
-      isMonadMorphism := by
-        letI := A.instMonad; letI := B.instMonad; letI := C.instMonad
-        refine { pure_comm := ?_, bind_comm := ?_ }
-        · intro R a
-          rw [f.isMonadMorphism.pure_comm, g.isMonadMorphism.pure_comm]
-        · intro R S ma mf
-          rw [f.isMonadMorphism.bind_comm, g.isMonadMorphism.bind_comm]
-      perform_comm := by
-        intro c
-        rw [f.perform_comm, g.perform_comm] }
+      isMonadMorphism := IsMonadMorphism.comp (instM := A.instMonad) (instN := B.instMonad)
+          (instP := C.instMonad) f.isMonadMorphism g.isMonadMorphism
+      perform_comm    := fun c =>
+          Eq.trans (congrArg (g.map _) (f.perform_comm c)) (g.perform_comm c) }
   id_comp _ := ImplHom.ext (fun _ => rfl)
   comp_id _ := ImplHom.ext (fun _ => rfl)
   assoc _ _ _ := ImplHom.ext (fun _ => rfl)
