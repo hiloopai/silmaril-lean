@@ -301,4 +301,53 @@ example :
 
 end PathsAndUpdates
 
+/-! ## 10. Recursive descent (`..`, `recurse`, `recurse(f)`, `recurse(f; cond)`), path tracking, and bounds -/
+
+section RecursiveDescent
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+-- Pre-order DFS descent (`..`) and path tracking (`path(..)`, `|=`, `del`):
+#guard match run "[.. | select(type == \"number\")]"
+    (jObj [("a", jArr [jNum 1, jObj [("b", jNum 2)]])]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 2]]
+  | .error _ => false
+
+#guard match run "[path(..)]" (jObj [("a", jArr [jNum 1, jNum 2])]) with
+  | .ok out => out == Outcome.ok [jArr [jArr [], jArr [.str "a"], jArr [.str "a", jNum 0], jArr [.str "a", jNum 1]]]
+  | .error _ => false
+
+#guard match run "(.. | select(type == \"number\")) |= . * 10"
+    (jObj [("a", jArr [jNum 1, jObj [("b", jNum 2)]])]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jArr [jNum 10, jObj [("b", jNum 20)]])]]
+  | .error _ => false
+
+#guard match run "del(.. | select(. == null))"
+    (jObj [("a", jNum 1), ("b", .null), ("c", jObj [("d", .null), ("e", jNum 2)])]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jNum 1), ("c", jObj [("e", jNum 2)])]]
+  | .error _ => false
+
+-- `recurse(f; cond)` within `defaultCallFuel` (64), and explicit `callDepthExceeded` on non-termination:
+#guard match run "[recurse(. + 1; . <= 4)]" (jNum 1) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 2, jNum 3, jNum 4]]
+  | .error _ => false
+
+#guard match run "recurse(. + 1)" (jNum 0) with
+  | .ok { outputs := _, error? := some (.callDepthExceeded "recurse" 1) } => true
+  | _ => false
+
+-- Kernel-checked `[path(..)]` via `jq_eval`:
+example :
+    eval Env.empty jq"[path(..)]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkArray (V := Lean.Json) [],
+        JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 0)],
+        JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 1)] ]) := by
+  jq_eval
+
+end RecursiveDescent
+
 end Silmaril.Formats.Jq.DocExamples

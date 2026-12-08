@@ -170,8 +170,9 @@ Division (`/`) and modulo (`%`) are deferred and rejected at parse time.
 | Stateful stream folds | Supported | `reduce E as P (init; update)` and `foreach E as P (init; update [; extract])` with full destructuring, multi-output updates/extracts, and `empty`-update `null` reset |
 | Scoped user-defined filters (`def`) | Diverges | `def f: ...; ...` and `def f(a; $b): ...; ...`: supports arity overloading, lexical closures, shadowing, call-by-name filter params (`f`), call-by-value params (`$x`), and bounded recursion with explicit call-depth fuel (`defaultCallFuel := 64`; **not** unbounded recursion — exceeding fuel returns `EvalError.callDepthExceeded`) |
 | Path tracking & updates (`JqPath`, `path`, `getpath`, `setpath`, `delpaths`, `del`, `\|=`, `=`, `+=`, `-=`, `*=`, `//=`) | Diverges | Typed `JqPath := List PathSeg` (`PathSeg.field` / `PathSeg.index`), `getPath` / `setPath` / `delPath` / `delPaths`, auto-vivification, null-padding, reverse-index multi-deletion, `\|= empty` deletion, and original-root RHS for `=`/`+=`/`-=`/`*=`/`//=`. **Limits:** slice path segments (`{"start","end"}`) and `/=`, `%=` are deferred (`ParseError.unsupported` for `/=`, `%=`) |
+| Recursive descent (`..`, `recurse`, `recurse(f)`, `recurse(f; cond)`) with path tracking | Diverges | Pre-order DFS over containers integrated with `path(..)`, `.. \|= ...`, and `del(.. \| ...)`. Explicitly bounded by `defaultValueDepth` (`256`) for `..`/`recurse` (`recursePaths`/`recurseValues`) and `defaultCallFuel` (`64`) for `recurse(f)`/`recurse(f; cond)` (exceeding fuel returns `EvalError.callDepthExceeded`) |
 | Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
-| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `label`/`break`, division/modulo assignment (`/=`, `%=`), recursive descent `..`, format strings (`@text`/`@json`/…), string interpolation `\(...)`, `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
+| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `label`/`break`, division/modulo assignment (`/=`, `%=`), format strings (`@text`/`@json`/…), string interpolation `\(...)`, `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
 
 ### Typed `JqPath` API, path builtins, and update/assignment operators
 
@@ -227,6 +228,63 @@ operators:
 #guard match parse ".a /= 2" with
   | .error (.unsupported "update/assignment operator (/=)") => true
   | _ => false
+```
+
+### Recursive descent (`..`, `recurse`, `recurse(f)`, `recurse(f; cond)`) and explicit bounds
+
+- **Container descent (`..` / `recurse`)**: `..` parses to `.builtin "recurse" []` and performs
+  pre-order DFS over arrays and objects (`recurseValues` / `recursePaths`), integrated with
+  path tracking (`path(..)`, `(.. | select(...)) |= ...`, `del(.. | select(...))`).
+- **Explicit depth bound (`defaultValueDepth := 256`)**: `..` and `recurse` descend up to
+  `defaultValueDepth` (`256`) container levels (stopping recursion at depth 0 while still emitting
+  the node itself).
+- **Custom step recursion (`recurse(f)`, `recurse(f; cond)`)**: pre-order recursion applying `f`
+  (and optional predicate `cond`, emitting the initial input first and recursing only on step
+  outputs where `cond` is truthy), bounded by **`defaultCallFuel := 64`** (`runRecurse1` /
+  `runRecurse2`). Exceeding fuel stops and returns `EvalError.callDepthExceeded "recurse" 1` (or `2`),
+  preserving any outputs emitted prior to exhaustion.
+
+```lean
+-- Recursive descent (`..` / `recurse`) + path tracking (`path(..)`, `|=`, `del`):
+#guard match run "[.. | select(type == \"number\")]"
+    (jObj [("a", jArr [jNum 1, jObj [("b", jNum 2)]])]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 2]]
+  | .error _ => false
+
+#guard match run "[path(..)]" (jObj [("a", jArr [jNum 1, jNum 2])]) with
+  | .ok out => out == Outcome.ok [jArr [jArr [], jArr [.str "a"], jArr [.str "a", jNum 0], jArr [.str "a", jNum 1]]]
+  | .error _ => false
+
+#guard match run "(.. | select(type == \"number\")) |= . * 10"
+    (jObj [("a", jArr [jNum 1, jObj [("b", jNum 2)]])]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jArr [jNum 10, jObj [("b", jNum 20)]])]]
+  | .error _ => false
+
+#guard match run "del(.. | select(. == null))"
+    (jObj [("a", jNum 1), ("b", .null), ("c", jObj [("d", .null), ("e", jNum 2)])]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jNum 1), ("c", jObj [("e", jNum 2)])]]
+  | .error _ => false
+
+-- `recurse(f; cond)` within `defaultCallFuel` (64), and explicit `callDepthExceeded` on non-termination:
+#guard match run "[recurse(. + 1; . <= 4)]" (jNum 1) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 2, jNum 3, jNum 4]]
+  | .error _ => false
+
+#guard match run "recurse(. + 1)" (jNum 0) with
+  | .ok { outputs := _, error? := some (.callDepthExceeded "recurse" 1) } => true
+  | _ => false
+
+-- Kernel-checked `[path(..)]` via `jq_eval`:
+example :
+    eval Env.empty jq"[path(..)]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkArray (V := Lean.Json) [],
+        JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 0)],
+        JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 1)] ]) := by
+  jq_eval
 ```
 
 ```lean
