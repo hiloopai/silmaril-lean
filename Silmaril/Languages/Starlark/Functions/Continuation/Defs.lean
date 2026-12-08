@@ -46,8 +46,8 @@ def bindFrame (declaration : Declaration) (closure : Closure) (actual : Actual) 
 
 /-- After operand evaluation and lookup, use the call-depth boundary for the
 actual linked user entry. This profile uses unmarked code, as in the oracle. -/
-def suspend (program : Program) (destination : Binding) (caller : State) (callee : Lists.Value)
-    (actual : Actual) : Progress (Except (Error × State) Suspended) :=
+def suspendAt (program : Program) (stack : CallDepth.Stack) (destination : Binding) (caller : State)
+    (callee : Lists.Value) (actual : Actual) : Progress (Except (Error × State) Suspended) :=
   match callee with
   | .builtin _ => .unsupported caller
   | .function address =>
@@ -58,11 +58,15 @@ def suspend (program : Program) (destination : Binding) (caller : State) (callee
       | none => .done (.error (.unknownDeclaration closure.declaration, reached))
       | some declaration =>
         match CallDepth.beginCall (.user (.function closure.declaration) false)
-            (fun _ => bindFrame declaration closure actual) (rootStack, reached) with
+            (fun _ => bindFrame declaration closure actual) (stack, reached) with
         | .error (.inl fault) (_, after) => .entryFault fault after
         | .error (.inr fault) (_, after) => .done (.error (fault, after))
         | .ok () (stack, active) => .done (.ok ⟨destination, caller, stack, declaration.body, active⟩)
   | _ => .done (.error (.notCallable, caller))
+
+def suspend (program : Program) (destination : Binding) (caller : State) (callee : Lists.Value)
+    (actual : Actual) : Progress (Except (Error × State) Suspended) :=
+  suspendAt program rootStack destination caller callee actual
 
 /-- Resume with the caller's bindings, keeping the reached heap. A fault from
 inside the user body never writes the suspended assignment destination. -/

@@ -67,10 +67,10 @@ private theorem dispatch_eq (program : Program) (target : Binding) (callee : Lis
     Outcome.resume (Lowering.denoteDispatchWith program (available program) (oracleBody program) callee actual state)
       (finishValue target) = out := by
   cases callee <;> try {
-    simp only [dispatch, suspend, Progress.done.injEq] at ran
+    simp only [dispatch, suspend, suspendAt, Progress.done.injEq] at ran
     first | contradiction | exact ran }
   case function address =>
-    simp only [dispatch, suspend] at ran
+    simp only [dispatch, suspend, suspendAt] at ran
     simp only [Lowering.denoteDispatchWith, Lowering.denoteDispatchUsing, prepareExpanded, bind, EStateM.bind]
     cases cell : getClosure address state with
     | error fault reached => simpa only [cell, Progress.done.injEq, Outcome.resume] using ran
