@@ -427,3 +427,11 @@ Check: `lake build --wfail Silmaril.Wasm.Wax.Full.Relocate.Thms`.
 `lake build --wfail Silmaril.Wasm.Wax.Full.Syntax.Defs Silmaril.Wasm.Wax.Full.Token.Defs
 Silmaril.Wasm.Wax.Full.Options.Defs Silmaril.Wasm.Wax.Full.Identifier.Defs
 Silmaril.Wasm.Wax.Full.Preprocess.Tests`
+
+## Quoting a module in Lean
+
+`wax_module% "…"` elaborates Wax source text to an explicit `Silmaril.Wasm.Module` term by
+running `Pipeline.compile` at elaboration time and reading its bytes with the Core 3.0
+decoder. It is opt-in, adds nothing to the layers above, and separates an ordinary Wax
+rejection from a lane that does not lower a construct yet and from the Core-versus-extended
+target limit. See [Wax quotation](wasm-wax-quotation.md).
