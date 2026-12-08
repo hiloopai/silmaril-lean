@@ -270,13 +270,15 @@ theorem decompile_tree (t : IntType) (e : OpTree) :
   have htypes : (treeMod t (e.code t)).types.zipIdx.mapM (fun (r, i) => Convert.typeField i r) =
       .ok ((treeAst t e).take 1) := by
     cases t <;> with_unfolding_all rfl
-  have hempty : ((treeMod t (e.code t)).memories.isEmpty && (treeMod t (e.code t)).tables.isEmpty &&
+  have hmem : (treeMod t (e.code t)).memories = [] := rfl
+  have hempty : ((treeMod t (e.code t)).tables.isEmpty &&
       (treeMod t (e.code t)).data.isEmpty && (treeMod t (e.code t)).elems.isEmpty &&
       (treeMod t (e.code t)).tags.isEmpty) = true := rfl
   unfold Convert.decompile
   simp only [hv, foldModule_tree, hnfi, himp, hglob, hstart, List.length_nil, List.filter_nil,
-    hlow, beq_self_eq_true, htypes, hempty]
-  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.zipIdx_nil, List.mapM_nil]
+    hlow, beq_self_eq_true, htypes, hempty,
+    hmem, List.zipIdx_nil, List.map_nil, List.append_nil]
+  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.mapM_nil]
   rw [funcs_tree]
   rfl
 

@@ -106,8 +106,22 @@ theorem loweredExports_of {α : Type} (fs : List (String × α)) (m : Module)
     Silmaril.Wasm.Wax.Full.Decompile.Convert.loweredExports m 0 0 = m.exports := by
   unfold Silmaril.Wasm.Wax.Full.Decompile.Convert.loweredExports
   simp only [himp, hglob, List.foldl_nil, List.length_nil, List.range_zero, List.map_nil,
-    List.nil_append, hfl]
-  rw [hex, ← index_expOf]
+    List.nil_append, List.append_nil, hfl]
+  rw [hex, List.flatMap_append]
+  -- Every export targets a function, so the defined-memory block contributes nothing.
+  have hz : ((List.range m.memories.length).map fun i =>
+      ExternIdx.memory ⟨Silmaril.Wasm.Wax.Full.Decompile.Convert.idx i⟩).flatMap
+        (fun x => (expOf fs).filter fun e => e.index == x) = [] := by
+    rw [List.flatMap_eq_nil_iff]
+    intro x hx
+    rw [List.filter_eq_nil_iff]
+    intro e he
+    obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
+    have hi : e.index ∈ (expOf fs).map (·.index) := List.mem_map_of_mem he
+    rw [index_expOf] at hi
+    obtain ⟨j, -, hj⟩ := List.mem_map.mp hi
+    simp [← hj]
+  rw [hz, List.nil_append, ← index_expOf]
   exact flatMap_filter_self _ (index_nodup_expOf fs hlen)
 
 open Silmaril.Wasm.Wax.Full.Decompile in

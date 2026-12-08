@@ -67,11 +67,12 @@ def g (x : Fin (2 ^ 32)) : Wasm.Instr := .localGet ⟨x⟩
 #guard floatMagnitude 11 52 0x3FF8000000000000 == "0x1.8000000000000p+0"
 #guard floatMagnitude 11 52 0x7FEFFFFFFFFFFFFF == "0x1.fffffffffffffp+1023"
 
--- Out of domain: a typed `select`, and a memory.
+-- Out of domain: a typed `select`, and a data segment.
 #guard text (oneFunc [i32] [i32] [g 0, g 0, g 0, .select (some [i32])]) ==
   "out of domain: typed select"
-#guard text { oneFunc [] [] [] with memories := [⟨.i32, ⟨0, none⟩⟩] } ==
-  "out of domain: memories, tables, data, element segments or tags"
+#guard text { oneFunc [] [] [] with
+    memories := [⟨.i32, ⟨1, none⟩⟩], data := [⟨"hi".toUTF8, .passive⟩] } ==
+  "out of domain: tables, data, element segments or tags"
 
 -- Invalid input is rejected before conversion.
 #guard text (oneFunc [] [i32] [.intBinOp .i32 .add]) == "invalid"

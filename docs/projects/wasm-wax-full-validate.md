@@ -264,12 +264,55 @@ descriptor clause.
 `TypeSectionCore` restates `TypeDefOk`, `GroupsOk` and `TypeSectionOk` as `TypeDefOkC`,
 `GroupsOkC` and `TypeSectionOkC`. The only difference is `superMatch`, which uses the
 declarative `CoreSuperOk` (#9905) in place of `coreSuperOk … = true`. The value and
-defined-type subtypings `E.valSub` and `E.defSub` stay Boolean. `typeDefOk_iff_core`,
+defined-type subtypings `E.valSub` and `E.defSub` stay Boolean here (`TypeSectionDecl`
+replaces them). `typeDefOk_iff_core`,
 `groupsOk_iff_core` and `typeSectionOk_iff_core` prove the two versions equivalent, and
 `checkTypes_ok_iff_core` gives `checkTypes gs = .ok () ↔ TypeSectionOkC gs`, with no fuel and
 no side condition. `TypeSectionCore/Tests` derives `TypeSectionOkC` for a descriptor group and
 for a struct subtype that adds a field (reading its supertype match as `CoreSuperOk`), and
 refutes it for a dropped field and for an unrelated field type.
+
+### Heap, value and defined-type subtyping, declaratively (`SubtypeDecl`)
+
+`absSub_iff` proves that the abstract heap-type table `absSub` decides `AbsSub`: the
+specification's direct edges, closed under reflexivity and transitivity. It holds for all heap
+types, with no premise. For defined types, `defSub_iff_of_descends` gives
+`E.defSub x y = true ↔ ∃ z, Up E x z ∧ E.eqv z y = true`, the declared-supertype traversal
+(`SubLaws`' `Up`: reflexivity and declared-edge extension, no explicit transitivity
+constructor, no intermediate equivalence substitution) to a type the checker's `eqv` relates
+to `y`. Its premise `Descends E x` is
+scoped to the chain from `x`: every declared parent is smaller. It is sufficient.
+`descends_of_checkTypes` shows a passing `checkTypes gs` gives it for every type of
+`TypeEnv.ofGroups gs`. It cannot be dropped in general: `SubtypeDecl/Tests` takes a type
+section with an increasing chain, which `checkTypes` rejects, and shows in its environment
+that the path exists while `defSub` is `false` (kernel-checked). This does not show the
+premise is necessary for every `x` and `y`.
+
+`HeapSub E a b` has one constructor per arm of `heapSub`: abstract types by `AbsSub`;
+`type x`/`exact x` to `type y` by the path above; `exact x` to `exact y` by `eqv`; a declared
+defined type to an abstract type its kind (`compHeap`) is below; an abstract type to a
+declared `type y`/`exact y` whose hierarchy's bottom (`compBottom`) it is. `type x` never
+matches `exact y`. `RefSub` adds nullability, and `ValSub` relates each numeric or vector
+type to itself and references by `RefSub`. `heapSub_sound` needs no premise; `heapSub_iff`,
+`refSub_iff` and `valSub_iff` need `Descends` only for a defined type on the left
+(`HeapDescends`, `ValDescends`), and `heapSub_iff_of_checkTypes`/`valSub_iff_of_checkTypes`
+discharge it for a passing type section. Transitivity stays `SubLaws`'.
+
+### The type section, with no Boolean subtyping (`TypeSectionDecl`)
+
+`TypeSectionDecl` restates `TypeSectionCore`'s judgements with both remaining Boolean
+subtypings replaced: `ValSub` for `E.valSub` (in `FieldSubOkD`, `CoreSuperOkD`), and
+`DefSubD E x y := ∃ z, Up E x z ∧ E.eqv z y = true` for `E.defSub` (in `ClauseSubD`,
+`SuperExtOkD`). `TypeDefOkD`, `GroupsOkD` and `TypeSectionOkD` are otherwise field for field
+`TypeSectionOkC`'s. `checkTypes_ok_iff_decl` gives `checkTypes gs = .ok () ↔ TypeSectionOkD gs`
+for every type section, with no premise and no fuel: the forward direction gets `Descends`
+from `descends_of_checkTypes`; the backward one from `superLt_of_typeSectionOkD`, which reads
+it off the judgement's own `superBefore` fields (`descends_of_superLt`). `E.eqv`, the checker's
+canonical-class test, is kept as written: this is not an independent specification of
+recursive type equivalence, and it covers type-section acceptance only, not full module
+validation. `TypeSectionDecl/Tests` accepts an immutable
+covariant field and rejects the same field mutable, and accepts a continuation subtype over a
+function subtype (reading its `cont` rule as `DefSubD`) and rejects it over an unrelated one.
 
 ### Declarations, declaratively (`DeclSection`)
 

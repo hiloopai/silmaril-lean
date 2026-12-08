@@ -8,6 +8,7 @@ public import Silmaril.Prelude.UB.Defs
   `UB.uniqueUB`.
 * **Join.** `UB.flatten` is unital and associative, and natural in `map`:
   `flatten_ok`, `flatten_map_ok`, `flatten_flatten`, `flatten_map`; `map_id`, `map_comp`.
+  `map` is a lawful `Functor UB` (`fmap_eq_map`, `instLawfulFunctor`).
 * **Fold.** `UB.fold_ok` (unit), `UB.fold_flatten` (`fold ∘ flatten = fold ∘ map fold`), and
   `UB.fold_eq_flatten` on `UB (UB β)`. `fold` preserves recognition exactly:
   `UB.isUB_fold_iff`.
@@ -68,6 +69,13 @@ theorem map_id : map (id : α → α) = id := funext map_id'
     (x.map f).map g = x.map (g ∘ f) := by cases x <;> rfl
 theorem map_comp (g : β → γ) (f : α → β) : map (g ∘ f) = map g ∘ map f :=
   funext fun x => (map_map g f x).symm
+
+@[simp] theorem fmap_eq_map {α β : Type u} (f : α → β) (x : UB α) : f <$> x = x.map f := rfl
+
+instance instLawfulFunctor : LawfulFunctor UB where
+  map_const := rfl
+  id_map x := map_id' x
+  comp_map g h x := (map_map h g x).symm
 
 @[simp] theorem equivOption_ok (a : α) : equivOption (ok a) = some a := rfl
 @[simp] theorem equivOption_ub : equivOption (ub : UB α) = none := rfl

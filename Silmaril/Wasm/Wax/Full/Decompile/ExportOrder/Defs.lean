@@ -7,8 +7,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Convert.Defs
 /-! # Export order: what `Convert.decompile` can reproduce
 
 Production `Convert.decompile` writes each export as an attribute of the field it targets, so
-recompiling its output lists the exports field by field: imports, then defined globals, then
-defined functions (`Convert.loweredExports`). It therefore accepts a module only when the
+recompiling its output lists the exports field by field: imports, then defined memories, then
+defined globals, then defined functions (`Convert.loweredExports`). It therefore accepts a module only when the
 module's export section already has that order, and rejects any other order with
 `unsupported "export order not reproducible by field order"`.
 
@@ -43,9 +43,20 @@ def importTargets (m : Wasm.Module) : List ExternIdx :=
     | .global _ => (xs ++ [.global ⟨Convert.idx ng⟩], nf, ng + 1)
     | _ => (xs, nf, ng)) ([], 0, 0)).1
 
-/-- The export targets in field order: imports, defined globals, defined functions. -/
+/-- One memory target per defined memory, numbered from `0` (`Convert.loweredExports` numbers
+them the same way). This models the supported domain, where `decompile` rejects memory imports.
+It is not the memory index space of an arbitrary module: with `k` memory imports, the `i`-th
+defined memory has index `k + i`, and this list does not apply the `k` offset. Outside the
+no-memory-import domain, membership in this list need not identify an actual defined memory:
+`memory 0`, for example, is in the list whenever there is a defined memory, even if index `0`
+is an imported memory. -/
+def memTargets (m : Wasm.Module) : List ExternIdx :=
+  (List.range m.memories.length).map fun i => ExternIdx.memory ⟨Convert.idx i⟩
+
+/-- The export targets in field order: imports, defined memories, defined globals, defined
+functions. -/
 def fieldTargets (m : Wasm.Module) : List ExternIdx :=
-  importTargets m ++
+  importTargets m ++ memTargets m ++
     (List.range m.globals.length).map (fun i => ExternIdx.global ⟨Convert.idx (ngi m + i)⟩) ++
     (List.range m.funcs.length).map (fun i => ExternIdx.func ⟨Convert.idx (nfi m + i)⟩)
 

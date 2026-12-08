@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Formats.Arrow.Metadata.Defs
 import Silmaril.Proofs.Formats.Arrow.Metadata.CodecDisjoint
+import Silmaril.Proofs.Formats.Arrow.Metadata.Size
+import Silmaril.Proofs.Formats.Arrow.Metadata.SchemaNames
 
 /-! Normalization of reader-only Arrow Schema type payloads. -/
 
@@ -87,5 +89,27 @@ theorem readBodyCodec_of_plain {limits : Limits} {bytes : KBytes} {batch : Recor
     {bodyLength : Nat} (ok : readMessage limits bytes = .ok ⟨.recordBatch batch, bodyLength⟩) :
     readBodyCodec limits bytes = .ok none :=
   Proofs.Formats.Arrow.Metadata.CodecDisjoint.readBodyCodec_of_plain ok
+
+/-- A successful compressed-profile Schema read had its input within the
+metadata byte cap. -/
+theorem readSchema_len {limits : Limits} {bytes : KBytes} {fields : List Field}
+    (ok : readSchema limits bytes = .ok fields) : bytes.len ≤ limits.metadataBytes :=
+  Proofs.Formats.Arrow.Metadata.Size.readSchema_len ok
+
+/-- A successful BUFFER/ZSTD RecordBatch metadata read had its input within the
+metadata byte cap. -/
+theorem readMetadata_len {limits : Limits} {fields : List Field} {bytes : KBytes}
+    {metadata : Metadata} (ok : readMetadata limits fields bytes = .ok metadata) :
+    bytes.len ≤ limits.metadataBytes :=
+  Proofs.Formats.Arrow.Metadata.Size.readMetadata_len ok
+
+/-- The schema-name charge of a parsed compressed-profile Schema is the sum
+of the UTF-8 byte sizes of its field names. An unnamed field is `""` and is
+charged nothing. A name span shared by several fields is charged once per
+field. -/
+theorem schemaNameBytes_of_readSchema {limits : Limits} {bytes : KBytes} {fields : List Field}
+    (ok : readSchema limits bytes = .ok fields) :
+    schemaNameBytes limits bytes = .ok (fields.map (·.name.utf8ByteSize)).sum :=
+  Proofs.Formats.Arrow.Metadata.SchemaNames.schemaNameBytes_of_readSchema ok
 
 end Silmaril.Formats.Arrow.BodyCompression

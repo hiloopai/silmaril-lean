@@ -5,6 +5,7 @@ import Silmaril.Formats.Compression.Zstd.SequenceTables.Repeat.Thms
 import Silmaril.Formats.Compression.Zstd.FseTable.NCount.Thms
 import Silmaril.Formats.Compression.Zstd.FseTable.Thms
 import Silmaril.Formats.Compression.Zstd.Sequence.Thms
+import Silmaril.Formats.Compression.Zstd.CheckedFrame.Huffman.Thms
 
 #print axioms Silmaril.Formats.Compression.Zstd.FseTable.build_complete
 #print axioms Silmaril.Formats.Compression.Zstd.FseTable.NCount.read_complete
@@ -18,3 +19,4 @@ open Silmaril.Formats.Compression.Zstd.CompressedBlock in
 #print axioms Silmaril.Formats.Compression.Zstd.CompressedBlock.executeComplete
 open Silmaril.Formats.Compression.Zstd.CompressedBlock in
 #print axioms compressedBlockCompleteBounded
+#print axioms Silmaril.Formats.Compression.Zstd.CheckedFrame.Huffman.decode_complete

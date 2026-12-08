@@ -318,13 +318,15 @@ theorem decompile_bfns (fs : List (String × BFn)) (hlen : fs.length < 2 ^ 32)
   have hstart : (bfnMod fs).start = none := rfl
   have hfl : (bfnMod fs).funcs.length = fs.length := by simp [bfnMod]
   have hlow := loweredExports_of fs (bfnMod fs) himp hglob hfl rfl hlen
-  have hempty : ((bfnMod fs).memories.isEmpty && (bfnMod fs).tables.isEmpty &&
+  have hmem : (bfnMod fs).memories = [] := rfl
+  have hempty : ((bfnMod fs).tables.isEmpty &&
       (bfnMod fs).data.isEmpty && (bfnMod fs).elems.isEmpty &&
       (bfnMod fs).tags.isEmpty) = true := rfl
   unfold Convert.decompile
   simp only [hv, foldModule_bfns fs hlen hbody, hnfi, himp, hglob, hstart, List.length_nil,
-    List.filter_nil, hlow, beq_self_eq_true, types_fields, hempty]
-  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.zipIdx_nil, List.mapM_nil]
+    List.filter_nil, hlow, beq_self_eq_true, types_fields, hempty,
+    hmem, List.zipIdx_nil, List.map_nil, List.append_nil]
+  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.mapM_nil]
   rw [funcs_fields fs hlen hbody]
   simp only [↓reduceIte, List.append_nil, bfnAst]
 

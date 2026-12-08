@@ -701,11 +701,12 @@ witnesses are arbitrary. The proof has three steps:
   empty, `-1` passthrough and announced-size cases are disjoint, and a Zstd
   payload is one dictionary-free Huffman frame under `zstdLimits`.
 
-The Zstd point has no completeness theorem yet. At the frame level,
-`CheckedFrame.Huffman.decode_complete_of` reduces reader completeness to one
-open obligation, `Task.CompressedBlockComplete`: the compressed-block reader
-accepts every block of the relation that fits its input capacity. It needs
-two reader bounds that `FrameWire` does not mention:
+The Zstd point has no whole-file completeness theorem yet; its frame reader
+does (see below). `CheckedFrame.Huffman.decode_complete_of` first reduced
+frame-reader completeness to `Task.CompressedBlockComplete`: the
+compressed-block reader accepts every block of the relation that fits its
+input capacity. Both it and the unconditional `decode_complete` need two
+reader bounds that `FrameWire` does not mention:
 
 * the frame input limit;
 * the window limit.
@@ -763,12 +764,128 @@ outright.
 
 Those three execution bounds are reader-specific: the block relation does not
 carry them, so they are explicit premises of
-`Task.CompressedBlockCompleteBounded`. The frame relation bounds each block's
-output by the remaining budget. The history and offset bounds still have to
-be shown invariant along the frame's block chain before the bounded task can
-replace `Task.CompressedBlockComplete` in `decode_complete_of`. The unbounded
-task quantifies over every prior state and output size, so it stays open, and
-it is stronger than these reductions establish.
+`Task.CompressedBlockCompleteBounded`. At the frame level all three hold:
+
+* `BlockWire` bounds each compressed block's output by the remaining frame
+  budget and the block maximum, which is the block's execution capacity;
+* along the block chain, every prior state has history within the frame
+  window and valid repeat offsets. That invariant starts at the
+  dictionary-free initial state and is preserved by raw, RLE and compressed
+  blocks: `History.advance` keeps the window suffix, and `Runs` keeps the
+  offsets valid.
+
+So `CheckedFrame.Huffman.decode_complete` holds with no compressed-block
+hypothesis. Every frame of the relation is read to its output, under the frame
+input limit and the window limit, which `FrameWire` does not mention. The
+unbounded `Task.CompressedBlockComplete` quantifies over every prior state and
+output size. It is no longer used, is stronger than the reader needs, and
+stays open.
+
+At the Arrow BUFFER level, descriptor planning and per-buffer ZSTD expansion
+are complete (`BodyCompression.Internal.planBuffers_complete`,
+`expandBuffer_complete`, `expandBuffers_complete`). The empty, `-1`
+passthrough and announced-size branches are each read with the same plan and
+logical bytes. The expanded trees are well formed but may differ from the
+witness's.
+
+The witness discharges these guards:
+
+* the frame reader's input guard, since the frame input is the payload;
+* its window guard, since `BufferWire` bounds the window;
+* the frame's per-block budgets;
+* the declared-length check;
+* the aggregate expansion budget, from `BuffersWire.expandedBound`
+  (`checkExpansion_of_buffersWire`).
+
+The remaining preflight budgets are reader caps the relation does not
+mention. They must stay explicit for the body and batch lift:
+
+* the per-buffer charge (compressed wire payload plus expanded length) within
+  `bufferBytes`, and the total compressed wire payload within
+  `compressedBytes`. These are characterized declaratively by
+  `measureBufferBytes_complete`;
+* the frame-work budgets of `measureFrameWork`: block count, history work and
+  entropy work. They are not yet characterized;
+* the caller-level checks of `readBuffers`: the body-size and
+  descriptor-count caps, the declared body length and alignment, and the
+  `compactSource 32` rope guard.
+
+The descriptor-list reader is complete over `BuffersWire`
+(`BodyCompression.readBuffers_complete`), with the exact logical buffer
+outputs. `BuffersWire` supplies the body well-formedness, the descriptor
+layout, every buffer's length word and bytes, and the aggregate expansion
+budget. The other admission premises are explicit, as listed above. The
+buffer-byte and compressed-byte budgets are stated declaratively. The
+frame-work preflight is the only computational premise: the result of
+`Internal.measureFrameWork` on the witness's plans. Its scanner charges block
+count, history work and entropy work from the raw block headers, before any
+block is decoded, and a declarative characterization of that charge is still
+missing. The relation itself does not depend on reader success.
+
+The record reader is complete over `BatchWire` too
+(`BodyCompression.readBatch_complete`). It returns the witness's fields,
+metadata and typed columns exactly, and buffers with the same plans and
+logical bytes. The columns are carried across equal byte contents, because the
+reader decodes them from its own expanded trees.
+
+The witness also discharges the schema and record metadata size caps, since
+the metadata reads check them. The record-level admission premises beyond the
+descriptor list are:
+
+* the `compactSource 32` guard on the schema and record bytes;
+* the schema-name budget, a computational premise: the charge that
+  `schemaNameBytes` computes;
+* the buffer-byte and compressed-byte budgets and the frame-work premise,
+  as above.
+
+The Feather V2 Zstd file reader is complete for its relation
+(`Zstd.readFile_complete`). Every `Zstd.WholeWire` witness is read with
+exactly its table. The witness discharges:
+
+* the index, footer and record framing;
+* every record-level check that `BatchWire` covers.
+
+The remaining premises are the reader guards the relation does not
+mention, collected in `Zstd/Complete/Defs.lean`:
+
+* file level (`SchemaAdmitted`): the rope guard on the Schema message at
+  offset 16, and its schema-name charge. For any record,
+  `BodyCompression.schemaNameBytes_of_readSchema` shows that the charge on a
+  parsed schema is the sum of the UTF-8 byte sizes of the field names. An
+  unnamed field is `""` and is charged nothing, and a shared name span is
+  charged once per field. So `SchemaFits` states the guard declaratively
+  (`schemaAdmitted_iff`). `readFile_complete_of_fits`,
+  `BodyCompression.readBatch_complete_of_names` and
+  `Mixed.readFileWith_standard_complete_of_fits` (through `zstdFitted`) use
+  it;
+* per record witness (`RecordAdmitted`):
+  * the rope guards on the record metadata and body;
+  * the declarative buffer-byte and compressed-byte budgets;
+  * the frame-work preflight result, which is computational.
+
+The relation does not mention reader success.
+
+The mixed collection reader is complete too (`Mixed.readFileWith_complete`).
+For a caller-supplied collection, `readFileWith` reads every `WholeWireWith`
+witness with exactly its table and slots, given three things:
+
+* each entry is complete on a codec-local admission predicate
+  (`CheckedRecordCodec.CompleteOn`), for well-formed input and blocks inside
+  it. The file layout supplies both;
+* each entry is `Named`. The reader dispatches on the slot the record's own
+  `compression` field names, and naming makes that the witness's slot;
+* every record of the file is admitted by the entry its slot selects.
+
+Decoder selection needs no extra contract: the reader and the relation both
+take the first entry for an id. Soundness is not used.
+
+The built-in entries are complete and named:
+
+* LZ4_FRAME is complete on its body rope guard (`lz4Admitted`);
+* ZSTD is complete on the guards of `Zstd.Complete.Defs` (`zstdAdmitted`).
+
+So `readFileWith_standard_complete` covers the default collection.
+Uncompressed records need no admission.
 
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
 `Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The

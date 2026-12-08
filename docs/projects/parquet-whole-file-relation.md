@@ -401,3 +401,65 @@ meaning (`RequiredV2Int32`).
 - **Completeness.** Not claimed, because `Checked` has none.
 - **Example.** `Collection/Examples` reads a GZIP (fixed-Huffman) page through
   the default `payload` in the kernel.
+
+### Expanded optional PLAIN INT32 pages
+
+[`FlatColumn/Expanded/Optional`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Optional/Defs.lean)
+covers the flat OPTIONAL V2 shape. `OptionalV2Int32` relates the expanded page
+to its slots, with no reader.
+
+- **Level counts.** No repetition bytes, `rows = numValues`, and
+  `numValues < 2^31`.
+- **Definition levels.** A definition section of exactly `definitionBytes`
+  bytes forms a `Hybrid.Wire 1 numValues` stream of levels at most 1.
+- **Nulls and values.** `nulls` is the number of level-0 slots. The PLAIN
+  region holds one value per level-1 slot and is consumed exactly.
+- **Assembly.** `Assemble` fills the slots.
+- **Laws.**
+  - `checkOptional_iff`: the checker `checkOptionalV2Int32` is exact.
+  - `optional_counts`: `numValues` slots, `nulls` absent slots, and
+    `4 · (numValues − nulls)` PLAIN bytes.
+  - `optional_unique`.
+- **Fixture.** A kernel-checked mixed-null page, plus rejections of a wrong null
+  count and of a trailing PLAIN byte.
+- **Not covered.** Repetition and nesting, and chunk or file lifts.
+
+#### Optional pages over a codec collection
+
+[`FlatColumn/Expanded/Optional/Collection`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Optional/Collection/Defs.lean)
+composes the codec framing (`PageBody.HoldsWith t`) with `OptionalV2Int32`.
+
+- **Relation.** `OptionalV2PageWith t` contains no reader. The level prefix
+  stays raw, and only the value suffix is a codec slice of `t`.
+- **Readable form.** `readOptionalV2 C` runs `bodyWith C` and then the exact
+  optional checker. `readOptionalV2_sound` proves its successes satisfy the
+  relation.
+- **Extents.** `optional_extents`: a raw prefix of `definitionBytes` bytes, a
+  suffix of `compressed − definitionBytes` bytes,
+  `uncompressed = definitionBytes + 4 · (numValues − nulls)`, `numValues` slots
+  and `nulls` absent ones.
+- **Example.** `Optional/Collection/Examples` reads, in the kernel, a GZIP page
+  with mixed nulls through the default `payload`, and rejects a wrong declared
+  expanded size.
+
+#### Completeness of the optional page reader
+
+[`PageBody/Collection/Complete`](../../Silmaril/Formats/Parquet/PageBody/Collection/Complete/Defs.lean)
+states completeness as a separate caller contract.
+
+- **Contract.** `Checked.CompleteOn C admit`: every admitted `SliceWith t` pair
+  is accepted.
+- **Admission.** `BodyAdmits` names the one slice `bodyWith` decodes. For V2
+  that is the suffix after the raw prefix, under `v2Codec`, which is
+  UNCOMPRESSED when `is_compressed` is false.
+- **Body completeness.** `bodyWith_complete` holds with no premise of reader
+  success.
+- **Default decoder.** `payload_completeOn`: `payload` is complete for
+  UNCOMPRESSED and LZ4_RAW within its byte caps.
+- **Optional page.** [`Optional/Collection/Complete`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Optional/Collection/Complete/Thms.lean)
+  gives `readOptionalV2_complete` and the exact `readOptionalV2_iff`, plus
+  `readOptionalV2_payload_iff` for pages within their limits with a codec-0 or
+  codec-7 suffix. Its example derives the default reader's result for an
+  `is_compressed = false` page in a GZIP column from the relation alone.
+- **Not claimed.** Completeness for compressed GZIP, Snappy, ZSTD and legacy
+  LZ4 suffixes.
