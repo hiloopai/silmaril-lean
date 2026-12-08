@@ -40,6 +40,7 @@ MULTIPART_JSONL_TARGETS := MultipartJsonlPages MultipartJsonlConcordance \
 CHECK_TARGETS += $(MULTIPART_JSONL_TARGETS)
 # Redis typed choice-trace proofs and executable fixture.
 CHECK_TARGETS += +Silmaril.Servers.Redis.Trace.Typed.Thms
+CHECK_TARGETS += +Silmaril.Formats.Car.Thms +Silmaril.Formats.Dasl.Car.Thms
 CHECK_TARGETS += +Silmaril.Formats.Email.Eml.Audits
 CHECK_TARGETS += sqlite-result-csv-regression +Silmaril.Formats.Sqlite.ResultInterop.Csv.Checks
 CHECK_TARGETS += sqlite-result-parquet-regression +Silmaril.Formats.Sqlite.ResultInterop.Parquet.Checks
@@ -494,6 +495,7 @@ check-runtime-core:
 	$(if $(filter Silmaril +Silmaril.Formats.Blake3Cas.Thms +Silmaril.Containers.Cas.Blake3Wire.Thms +Silmaril.Formats.Iroh.Vectors,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Containers.Cas.Blake3Wire.Thms +Silmaril.Formats.Iroh.Vectors && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/formats/Blake3Cas.lean)
 	$(if $(filter Silmaril +Silmaril.Formats.TZif.Database.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Data.IncludeBytes && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/formats/tzif/database/Regression.lean)
 	$(if $(filter Silmaril,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/formats/DrislDebug.lean)
+	$(if $(filter Silmaril +Silmaril.Formats.Car.Thms +Silmaril.Formats.Dasl.Car.Thms +Silmaril.Formats.Cbor.Drisl.Model.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/formats/Car.lean)
 	$(if $(filter Silmaril,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run examples/containers/Stage2.lean)
 	$(if $(filter Silmaril +Silmaril.ProofFormats.DaslSyntax.Database.Examples.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/formats/DaslDatabase.lean)
 	$(if $(filter Silmaril +Silmaril.Formats.Dasl.IndexSequence.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/formats/DaslIndexSequence.lean)

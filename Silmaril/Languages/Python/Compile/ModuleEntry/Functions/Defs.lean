@@ -1032,7 +1032,7 @@ structure ModuleReceivers where
   /-- An earlier checked setter publication site admits the bounded source
   assignment shape. It is not evidence about any reached binding. -/
   hasLinkedSetter : Bool := false
-  /-- Source receivers of prior checked setter assignments; always reread live. -/
+  /-- Source receivers of prior checked instance assignments; always reread live. -/
   setterReceivers : List Name := []
   /-- Results of checked nullary calls to class candidates, and their aliases.
   These are lowering hints, not facts about the object returned by a call. -/
@@ -2340,7 +2340,7 @@ inductive Action (scope : Scope) where
   | classBody (body : ModuleClass.Code)
   | classSuiteInstance (plan : ClassSuiteInstance.Plan)
   | descriptorStore (plan : LinkedDescriptor.Store)
-  | descriptorSet (plan : LinkedDescriptor.Set)
+  | descriptorSet (plan : LinkedDescriptor.Set) (allowPlain : Bool)
   | classFieldStore (plan : LinkedDescriptor.ClassFieldStore)
   | descriptorFieldComparison (plan : LinkedDescriptor.FieldComparison)
   | descriptorAssertRead (plan : LinkedDescriptor.AssertRead)
@@ -2481,10 +2481,10 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       (checked : LinkedDescriptor.store? tree.scope statement = some plan)
       (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (.descriptorStore plan :: tail)
-  | descriptorSet {index statement plan rest tail}
+  | descriptorSet {index statement plan allowPlain rest tail}
       (checked : LinkedDescriptor.set? tree.scope statement = some plan)
       (remaining : Translation tree index rest tail) :
-      Translation tree index (statement :: rest) (.descriptorSet plan :: tail)
+      Translation tree index (statement :: rest) (.descriptorSet plan allowPlain :: tail)
   | classFieldStore {index statement plan rest tail}
       (checked : LinkedDescriptor.classFieldStore? tree.scope statement = some plan)
       (remaining : Translation tree index rest tail) :
@@ -3448,10 +3448,11 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
       let tail ← lowerPlan tree index rest { receivers with hasClassFieldStore := true }
       return ⟨.classFieldStore checked.val :: tail.val, .classFieldStore checked.property tail.property⟩
     else if let some checked := (LinkedDescriptor.checkSet tree.scope statement).filter
-        (fun _ => receivers.hasLinkedSetter) then
+        (fun plan => receivers.hasLinkedSetter || receivers.classInstances.contains plan.val.receiver) then
+      let allowPlain := receivers.classInstances.contains checked.val.receiver
       let tail ← lowerPlan tree index rest { receivers with
         setterReceivers := checked.val.receiver :: receivers.setterReceivers }
-      return ⟨.descriptorSet checked.val :: tail.val, .descriptorSet checked.property tail.property⟩
+      return ⟨.descriptorSet checked.val allowPlain :: tail.val, .descriptorSet checked.property tail.property⟩
     else if let some checked := (LinkedDescriptor.checkFieldComparison tree.scope statement).filter
         (fun plan => receivers.setterReceivers.contains plan.val.receiver ||
           (receivers.hasClassFieldStore && receivers.classInstances.contains plan.val.receiver &&

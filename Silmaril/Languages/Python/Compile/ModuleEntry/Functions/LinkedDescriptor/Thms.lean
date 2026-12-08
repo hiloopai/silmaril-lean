@@ -39,6 +39,19 @@ theorem selectSetter_own {heap : Heap} {receiver descriptor : LinkedInstance}
     descriptorParts, descriptorGuard, method]
   rfl
 
+/-- An unclassified owner cannot take the ordinary branch, even if the
+receiver already has an own field at the target name. -/
+theorem plainModuleStore_guard {heap : Heap} {actual : LinkedInstance} {owner : LinkedClass}
+    {field : String} {saved : Value} {dictionary : Option Core.Module.Dictionary.Object}
+    {entries : List Core.Module.Dictionary.Entry}
+    (ordinary : Core.Closure.Class.ownedScalarName field = true)
+    (parts : Core.Closure.Class.instanceParts heap actual = .ok (owner, dictionary, entries))
+    (guard : (Core.Closure.Class.flatStock owner && owner.method.isNone && owner.flatWrites?.isSome &&
+      (Core.Closure.Class.scalarFields owner).all (fun (name, _) => !Core.Closure.Class.reserved name)) = false) :
+    plainModuleStore heap (.linkedInstance actual) field saved = .error .unsupportedClass := by
+  simp [plainModuleStore, ordinary, parts, guard, bind, Except.bind]
+  rfl
+
 theorem discardSetterReturn_ok (initial reached : Reached) (value : Value) :
     discardSetterReturn (fun _ => .ok value reached) initial = .ok () reached := rfl
 

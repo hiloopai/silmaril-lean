@@ -44,11 +44,8 @@ def inspect(env):
 def check(key, row, actual):
     label, mask = key.rsplit('/', 1)
     stock = mask.startswith('stock')
-    if label == 'suffix-10':
-        assert 'statementProfile' in row['compiler'], (key, row)
-        if stock:
-            assert actual['fault'] is None and actual['own']['a'] == [['x', 7]], (key, actual)
-        return
+    if label == 'suffix-10' and stock:
+        assert actual['fault'] is None and actual['own']['a'] == [['x', 7]], (key, actual)
     STOCK['verify'](key, row, actual, label, NAMES)
     if not stock:
         assert actual['deliveries'] == [1] and actual['fault']['text'] == '__build_class__ not found', (key, actual)

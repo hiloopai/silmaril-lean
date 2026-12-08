@@ -3132,6 +3132,17 @@ instance through the existing checked plain attribute path: an own field
 shadows its class field, otherwise lookup uses the live class. It does not
 call a descriptor, perform an instance store, or supply `setattr`.
 
+A checked nullary class-call destination or its alias can also admit
+`instance.field = rhs` at module scope. The existing assignment transport
+saves the RHS before looking up the live receiver and first attempts the
+checked `__set__` dispatch. Its errors never fall through to an ordinary
+store. Without a selected setter, a separate guard must establish a live
+flat stock instance whose class has only ordinary scalar fields, no methods
+and no genuine class suite. The bounded ordinary branch accepts integer and
+boolean values and updates the actual instance dictionary in place, without
+changing its class or instance identity. Inherited slots, unclassified
+suite members, and potential overrides refuse; no builtin is supplied.
+
 The seeded runner can publish a live instance returned by a checked
 straight-line factory. The factory must be a recorded publication with
 the existing integer factory operands. Its linked body tracks local class

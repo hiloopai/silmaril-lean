@@ -42,7 +42,7 @@ CONTROLS = {
 }
 
 
-def oracle(source, label, recipe, inspect=None, names=NAMES):
+def oracle(source, label, recipe, inspect=None, names=NAMES, *, read_inherited=True):
     code = compile(source, label, 'exec', dont_inherit=True)
     env = dict(recipe, __builtins__=dict(recipe['__builtins__']))
     deliveries, callbacks = [], []
@@ -68,7 +68,8 @@ def oracle(source, label, recipe, inspect=None, names=NAMES):
         if not field.startswith('__') and type(value) in (int, bool)])
         for name in names if type(obj := env.get(name)) is type}
     return dict(classes=classes, counter=env.get('x'), receiver=env.get('A') if type(env.get('A')) is int else None,
-                inherited=getattr(env.get('a'), 'x', None), callbacks=callbacks, fault=fault, deliveries=deliveries,
+                inherited=getattr(env.get('a'), 'x', None) if read_inherited else None,
+                callbacks=callbacks, fault=fault, deliveries=deliveries,
                 **({} if inspect is None else inspect(env)))
 
 
@@ -136,6 +137,7 @@ def main():
     floor = parser.add_mutually_exclusive_group()
     floor.add_argument('--baseline', action='store_true', help='before class field stores')
     floor.add_argument('--store-floor', action='store_true', help='before class field instance readback')
+    floor.add_argument('--readback-floor', action='store_true', help='before module instance field stores')
     args = parser.parse_args()
     raw = (args.corpus / 'tests/python/programs' / PIN).read_bytes()
     assert sha256(raw).hexdigest() == DIGEST
@@ -154,7 +156,8 @@ def main():
     for key, row in rows.items():
         label, mask = key.rsplit('/', 1)
         cutoff, diagnostic = (3, 'statementProfile') if args.baseline else (
-            (9, 'expressionProfile') if args.store_floor else (10, 'statementProfile'))
+            (9, 'expressionProfile') if args.store_floor else (
+                (10, 'statementProfile') if args.readback_floor else (len(lines) + 1, '')))
         if label.isdigit() and int(label) >= cutoff:
             assert diagnostic in row['compiler'], (key, row)
         elif label.endswith('-cutoff'):

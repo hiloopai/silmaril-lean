@@ -4,7 +4,7 @@ public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.DecoratedD
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Defs
 
 /-! Checked non-data reads and data-descriptor writes in a stock class suite.
-The separate stock class field store updates only a checked own namespace.
+Stock class and ordinary instance field stores update checked own namespaces.
 None of these paths replaces general attribute dispatch. -/
 
 public section
@@ -322,14 +322,44 @@ errors, with no fall-through to an ordinary instance store. -/
     | .ok _ after => .ok () after
     | .error failure after => .error failure after
 
-def runSet (runner : Runner) (session : Session) (fuel : Nat) (plan : Set) :
+/-- A failure to select a supported setter is not proof that the receiver
+uses the stock store. Require an exact flat class with scalar namespace and
+no method or reserved entries before allowing any own-field mutation. -/
+@[expose] def plainModuleStore (heap : Heap) (receiver : Value) (field : String)
+    (saved : Value) : Except Failure Class.HeapUpdate := do
+  unless Class.ownedScalarName field do throw .unsupportedClass
+  let .linkedInstance actual := receiver | throw .unsupportedClass
+  let (owner, _, _) ← Class.instanceParts heap actual
+  unless Class.flatStock owner && owner.method.isNone && owner.flatWrites?.isSome &&
+      (Class.scalarFields owner).all (fun (name, _) => !Class.reserved name) do
+    throw .unsupportedClass
+  match saved with
+  | .int _ | .bool _ => Class.storeAttribute heap receiver field saved
+  | _ => throw .unsupportedClass
+
+private def storePlainModuleField (receiver : Value) (field : String) (saved : Value) :
+    EStateM Stop Reached Unit := fun state =>
+  match plainModuleStore state.heap receiver field saved with
+  | .error failure => .error (.preparation failure) state
+  | .ok mutation =>
+    match applyHeapUpdateWith Preparation.ordinary state.heap mutation with
+    | .ok _ heap => .ok () { state with heap }
+    | .error failure heap => .error (.preparation failure) { state with heap }
+
+/-- The ordinary alternative is only considered at selection, never after
+an invocation fails. The reached RHS and receiver are each saved once. -/
+def runSet (runner : Runner) (session : Session) (fuel : Nat) (plan : Set) (allowPlain : Bool) :
     EStateM.Result Stop Reached Unit :=
   if fuel == 0 then .error .fuel { heap := session.heap } else
     storeAfterRhs (evalOperand runner session fuel plan.rhs) (live session plan.receiver)
-      (fun receiver saved => do
-        let (setter, descriptor, actual) ← reachedResult fun heap => selectSetter heap receiver plan.member
-        discardSetterReturn (invokeLinked runner session fuel "__set__" (.function setter)
-          [.linkedInstance descriptor, .linkedInstance actual, saved])) { heap := session.heap }
+      (fun receiver saved => fun state =>
+        match selectSetter state.heap receiver plan.member with
+        | .ok (setter, descriptor, actual) =>
+          discardSetterReturn (invokeLinked runner session fuel "__set__" (.function setter)
+            [.linkedInstance descriptor, .linkedInstance actual, saved]) state
+        | .error failure =>
+          if allowPlain then storePlainModuleField receiver plan.member saved state
+          else .error (.preparation failure) state) { heap := session.heap }
 
 /-- The RHS may write or rebind the target name. Only after it succeeds
 is the live class resolved, and its own slot is updated in place. -/
