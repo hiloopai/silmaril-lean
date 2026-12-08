@@ -18,6 +18,7 @@ public import Silmaril.Languages.Starlark.Functions.Builtins.Catch.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Matches.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Freeze.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.ModuleObject.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.HostObject.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Reversed.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.ListSearch.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringAffix.Defs
@@ -56,6 +57,8 @@ namespace Silmaril.Languages.Starlark.Functions.Builtins
 open Lists
 open Lists.Iteration (Cursor RuneCursor acquireIterator extendList isIterable iterationSource truth)
 
+/-- Carrier-only type labels for the existing diagnostics. Use `typeNameIn`
+when the live type of an attribute object is available. -/
 def typeName : Lists.Value → String
   | .scalar .none => "NoneType"
   | .scalar (.bool _) => "bool"
@@ -75,6 +78,19 @@ def typeName : Lists.Value → String
   | .moduleObj _ => "module"
   | .builtin _ => "builtin_function_or_method"
 
+/-- A live host tag overrides the historical object-carrier label. Preserve
+`type`'s ordinary label even on a dangling or wrong-kind module reference. -/
+def typeNameIn (heap : Heap) (value : Lists.Value) : String :=
+  match value with
+  | .moduleObj address =>
+    match heap.objectData address with
+    | .ok (.host kind, _) => kind.name
+    | _ => typeName value
+  | value => typeName value
+
+def typeAt (value : Lists.Value) : Meaning Lists.Value := fun state =>
+  .ok (.string (typeNameIn state.heap value)) state
+
 def minArity : Builtin → Nat
   | .setAdd _ | .setDiscard _ | .setRemove _ | .setIntersection _ | .setDifference _ | .setSymmetricDifference _ | .setSuperset _ | .setSubset _
   | .len | .type | .range | .abs | .any | .all | .enumerate | .sorted | .reversed | .listAppend _ | .listExtend _
@@ -83,6 +99,7 @@ def minArity : Builtin → Nat
   | .bool | .list | .tuple | .dict | .zip | .set | .fail | .print | .floatConvert | .setUnion _ | .setUpdate _ | .setClear _ | .setPop _ | .listClear _ | .dictClear _ | .dictPopItem _ | .dictSnapshot _ _
   | .listPop _ | .dictUpdate _ | .stringFormat _ | .stringSplit _ _ | .stringSplitLines _ | .stringStrip _ _
   | .stringIsSpace _ | .stringCharacter _ _ | .stringCase _ _ | .stringCaseConversion _ _ | .stringElems _ | .stringElemOrds _ | .stringCodepoints _ _ | .bytesElems _ | .host .catchError | .host .matches => 0
+  | .host (.makeObject _) => 0
   | .listInsert _ | .stringReplace _ | .host .floatEq => 2
 
 /-- Bounds for fixed-arity checks; variadic `zip`, `min`, `max`, `fail` and `print` do not use this maximum. -/
@@ -92,6 +109,7 @@ def maxArity : Builtin → Nat
   | .stringIsSpace _ | .stringCharacter _ _ | .stringCase _ _ | .stringCaseConversion _ _ | .stringElems _ | .stringElemOrds _ | .stringCodepoints _ _ | .bytesElems _ => 0
   | .enumerate | .intConvert | .dictGet _ | .dictPop _ | .dictSetDefault _ | .listInsert _ | .stringSplit _ _
   | .host .floatEq | .host .matches => 2
+  | .host (.makeObject _) => 0
   | _ => 1
 
 def arityError (id : Builtin) (supplied : Nat) : Error :=
@@ -269,7 +287,7 @@ def unary : Builtin → Lists.Value → Meaning Lists.Value
   | .len, .stringElems bytes | .len, .stringElemOrds bytes => pure (countValue bytes.size)
   | .len, .range span => pure (countValue span.length)
   | .len, value => (countValue ∘ List.length) <$> items .len value
-  | .type, value => pure (.string (typeName value))
+  | .type, value => typeAt value
   | .list, value => items .list value >>= allocate
   | .tuple, value => items .tuple value >>= allocateTuple
   | .set, value => GoSet.Runtime.allocate (some value)
@@ -329,7 +347,8 @@ def unary : Builtin → Lists.Value → Meaning Lists.Value
   | id@(.stringIsSpace _), _ | id@(.stringCharacter _ _), _
   | id@(.stringCase _ _), _ | id@(.stringCaseConversion _ _), _
   | id@(.stringElems _), _ | id@(.stringElemOrds _), _ | id@(.bytesElems _), _
-  | id@(.stringCodepoints _ _), _ | id@(.host .floatEq), _ => throw (arityError id 1)
+  | id@(.stringCodepoints _ _), _ | id@(.host .floatEq), _
+  | id@(.host (.makeObject _)), _ => throw (arityError id 1)
 
 /-- Apply a built-in callable to expanded arguments. Dictionary construction
 and update, string format, sorted, extrema, conversions, fail, print and the reporter
@@ -370,6 +389,7 @@ def invoke (id : Builtin) (actual : Actual) : Meaning Lists.Value :=
     | .host .matches => Matches.call actual
     | .host .freeze => Freeze.call actual
     | .host .makeModule => ModuleObject.call actual
+    | .host (.makeObject kind) => HostObject.allocateEmpty kind
     | .set => GoSet.Runtime.allocate none
     | .listClear address => clearAt address
     | .listPop address => popListAt address none

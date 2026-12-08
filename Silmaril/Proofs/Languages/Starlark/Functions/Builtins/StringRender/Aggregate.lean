@@ -57,7 +57,7 @@ private theorem step_eq {heap kind task rest out} (ran : RenderSteps heap kind t
         | cons => rfl
     simp [renderTask, Heap.tupleFields, found, close]
   | setMissing found | setMembers found => simp [renderTask, found]
-  | moduleMissing found | moduleName found => simp [renderTask, found, bind, Except.bind]
+  | objectMissing found | moduleName found | hostLabel found => simp [renderTask, found, bind, Except.bind]
   | setKind found wrong =>
     rename_i cell
     rcases cell with ⟨contents, frozen⟩
@@ -151,9 +151,13 @@ private theorem step_run (heap : Heap) (kind : StringRender) (task : RenderTask)
           | set => exact ⟨_, .setMembers found⟩
           | _ => exact ⟨_, .setKind found (by simp)⟩
     | moduleObj address =>
-      cases found : heap.moduleData address with
-      | error => exact ⟨_, .moduleMissing found⟩
-      | ok pair => cases pair; exact ⟨_, .moduleName found⟩
+      cases found : heap.objectData address with
+      | error => exact ⟨_, .objectMissing found⟩
+      | ok pair =>
+        obtain ⟨tag, members⟩ := pair
+        cases tag with
+        | module => exact ⟨_, .moduleName found⟩
+        | host => exact ⟨_, .hostLabel found⟩
     | stringElemOrds => exact ⟨_, .byteOrdinals⟩
     | stringCodepoints => exact ⟨_, .codepoints⟩
     | _ => exact leaf rfl

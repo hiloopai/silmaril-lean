@@ -134,7 +134,7 @@ theorem keyOf_freeze (state : State) (roots : List Value) (value : Value) :
         | list elements => simp [State.keyOf, found, stillPresent]
         | tuple elements code => cases code <;> simp [State.keyOf, found, stillPresent]
         | dict entries => simp [State.keyOf, found, stillPresent]
-        | set | binding | function | moduleObj => simp [State.keyOf, found, stillPresent]
+        | set | binding | function | moduleObj | hostObject => simp [State.keyOf, found, stillPresent]
 
 theorem editCell_frozen (state : State) (address : Address)
     (edit : Contents → Except Error Contents) {cell : Cell}

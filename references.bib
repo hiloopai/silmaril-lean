@@ -1190,6 +1190,47 @@
   sha256       = {23f6df40bcb6630c45d3f29343a913c61c035d2aaf210666173a6b54a075171b}
 }
 
+@misc{dasl-star,
+  author       = {fig},
+  title        = {{STAR} -- STreaming ARchives},
+  howpublished = {DASL specification, maturity Hot New Stuff ("Not stable yet!")},
+  note         = {Source star.html at dasl.ing/dasl.ing commit
+                  c0f107f53b23570e1d99261472fabae1dbc06148 (2026-12-01), git blob
+                  4dad09f2de0c9a0e0d9014542bd8e27408d67536; retrieved 2026-12-08 from the Tangled
+                  raw URL and checked against a git fetch of that commit. Its [[varint]] reference
+                  resolves to multiformats unsigned-varint and [[drisl]] to DRISL, whose
+                  normative text at that commit is unchanged since 2026-10-22},
+  url          = {https://tangled.org/dasl.ing/dasl.ing/raw/c0f107f53b23570e1d99261472fabae1dbc06148/star.html},
+  sha256       = {1dc8fe49f7eaa2c4775f7a5d5623e8bb8dea7b6e0bb833673bbf30c9c124c32f}
+}
+
+@misc{cobalt-star,
+  author       = {Newbold, Bryan},
+  title        = {cobalt/star: STAR interop test vectors},
+  howpublished = {Go package tangled.org/bnewbold.net/cobalt/star, directory star/testdata at commit
+                  47e1bbde88e401417e329d4e922e5f9963c50cf4 (2026-12-06)},
+  note         = {Retrieved 2026-12-08. SHA-256 of valid-star-fixtures.json
+                  0672337216c8dabc9a25bcbdd5541d8598e436851249db4827f6e22395dc35e2,
+                  invalid-star-fixtures.json
+                  2dfc3ca2f4b6cf576117d0325eb2f7ee01ea8cfa9552d1d1f7416822d800e130,
+                  invalid-star-fixtures-varint.json
+                  ecd025ec6aec43fa3fb09844ef0de4ba01b4d4ea57c27b4656d5f43a68200eaf},
+  url          = {https://tangled.org/bnewbold.net/cobalt/tree/47e1bbde88e401417e329d4e922e5f9963c50cf4/star/testdata}
+}
+
+@misc{star-interop-v0,
+  title        = {STAR interop test vectors (pre-control-byte framing)},
+  howpublished = {microcosm.blue/star, directory interop at commit
+                  3c761110b5868cde64b4e04ce8a122cf93226bed (branch interop, 2026-10-21), linked
+                  from the STAR specification},
+  note         = {Retrieved 2026-12-08. SHA-256 of valid-star-fixtures.json
+                  76e6f470a8770bd7c45d92430dc9f30ded60127ebad58305931b207ea78b6b13 and
+                  invalid-star-fixtures.json
+                  934ce182bcb6bcab07a9500502baa02a63c4b6c5c529cde876a598f198b0418b. These
+                  vectors have no control bytes and do not follow the pinned specification},
+  url          = {https://tangled.org/microcosm.blue/star/tree/3c761110b5868cde64b4e04ce8a122cf93226bed/interop}
+}
+
 @misc{szs-2007,
   author       = {Sutcliffe, Geoff},
   title        = {The {SZS} Ontology},
@@ -1555,4 +1596,23 @@
   year    = {2026},
   url     = {https://www.w3.org/TR/2026/CR-SVG2-20261006/},
   sha256  = {14b38cf71a2e49bbb9e5671580e42ffe36ba1602c2737b7ad5b1c95825d0d225}
+}
+
+@misc{whatwg-html-64e7a72,
+  author       = {{WHATWG}},
+  title        = {{HTML} Standard},
+  howpublished = {Living Standard, commit snapshot},
+  note         = {Committed 2026-12-07; retrieved 2026-12-08. Parsing HTML documents is section 13.2},
+  url          = {https://html.spec.whatwg.org/commit-snapshots/64e7a7220b68a4eb36b7506272b67b737f7b4de0/},
+  commit       = {64e7a7220b68a4eb36b7506272b67b737f7b4de0},
+  sha256       = {e8126e850dcdda7bb1f3559b7d1394db2a9f441433cbbc2c99ce606d0ee014d5}
+}
+
+@misc{wpt-html5lib-tree-construction-82a2575,
+  author       = {{web-platform-tests contributors}},
+  title        = {html5lib tree-construction tests ({web-platform-tests} \texttt{html/syntax/parsing/resources})},
+  howpublished = {Git repository},
+  note         = {Retrieved 2026-12-08; formerly html5lib-tests \texttt{tree-construction/}},
+  url          = {https://github.com/web-platform-tests/wpt/tree/82a2575035700f90c46bdb9cbea4db20a53ac150/html/syntax/parsing/resources},
+  commit       = {82a2575035700f90c46bdb9cbea4db20a53ac150}
 }

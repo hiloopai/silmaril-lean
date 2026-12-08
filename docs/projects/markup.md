@@ -1,9 +1,31 @@
-# Comparing the bounded XML and HTML parsers
+# The Markup region: HTML as a parser object, and XML/HTML comparison
 
-`Silmaril.Parse.MarkupCompare` relates two existing parsers and changes neither:
+`Markup` is a leaf integration region with deps `Formats` and `Parse`. It holds what needs both:
+
+| Module | Contents |
+| --- | --- |
+| `Silmaril.Markup.Html` | `htmlRel`, `htmlParserObj`: the single `ParserObj` for the bounded HTML parser `Silmaril.Parse.Html.parse?` |
+| `Silmaril.Markup.WebTiles` | `htmlResourceParser`: the HTML instance of the generic Web Tiles typed-resource API in `Formats` |
+| `Silmaril.Markup.Compare` | The XML/HTML comparison below |
+
+Neither `Formats` nor `Parse` imports the other, and no region imports `Markup`.
+
+Migration from earlier names:
+
+| Before | Now |
+| --- | --- |
+| `Silmaril.Parse.MarkupCompare.*` | `Silmaril.Markup.Compare.*` |
+| `Silmaril.Parse.MarkupCompare.htmlRel` | `Silmaril.Markup.Html.htmlRel` |
+| `Silmaril.Formats.WebTiles.htmlParserObj` | `Silmaril.Markup.Html.htmlParserObj` |
+| `Silmaril.Formats.WebTiles.html_parser_functional` | `Silmaril.Markup.Html.htmlParserObj_functional` |
+| `Silmaril.Formats.WebTiles.htmlResourceParser` | `Silmaril.Markup.WebTiles.htmlResourceParser` |
+
+## Comparing the bounded XML and HTML parsers
+
+`Silmaril.Markup.Compare` relates two existing parsers and changes neither:
 the XML 1.0 + Namespaces parser object `Silmaril.Formats.Xml.Adapter.xmlRel`
 (see [xml-svg.md](xml-svg.md)) and the bounded HTML fragment parser
-`Silmaril.Parse.Html.parse?`. It is a leaf. Nothing in the library imports it.
+`Silmaril.Markup.Html.htmlRel` (the graph of `Silmaril.Parse.Html.parse?`). It is a leaf. Nothing in the library imports it.
 
 ## What is related
 
@@ -55,11 +77,4 @@ Agreement is not proved for a syntactic class of byte strings. It is decided
 per input (`agree?`) and witnessed on the inputs above. Neither parser is a
 conforming HTML parser: there is no tree builder, no insertion modes, no
 character references, and no foreign-content (SVG/MathML) integration in HTML.
-SVG is read only as XML (`Xml.Adapter.svgRel_eq_relMap`). `htmlRel` is local to
-this bridge. When a shared HTML parser object is merged in `Silmaril.Parse.Html`,
-it should replace `htmlRel`.
-
-## Region
-
-The module sits in `Parse` and imports `Formats` directly. `regions.toml` lists
-`Formats` in Parse's `deps` for this. Formats was already reachable through Wasm.
+SVG is read only as XML (`Xml.Adapter.svgRel_eq_relMap`).

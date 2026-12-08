@@ -92,8 +92,11 @@ def renderTask (heap : Heap) (kind : StringRender) (task : RenderTask) (rest : L
           some (.bytes #[115, 101, 116, 40, 91]))
       | some _ => .error (.wrongCellKind address)
   | .visit _ _ (.moduleObj address) => do
-    let (name, _) ← heap.moduleData address
-    .ok (.emit (.quoted name) :: .emit (.byte 62) :: rest, some (.bytes "<module ".toUTF8.data))
+    let (tag, _) ← heap.objectData address
+    match tag with
+    | .module name =>
+      .ok (.emit (.quoted name) :: .emit (.byte 62) :: rest, some (.bytes "<module ".toUTF8.data))
+    | .host kind => .ok (rest, some (.bytes kind.name.toUTF8.data))
   | .visit _ _ (.stringElemOrds bytes) =>
     .ok (.emit (.bytes ".elem_ords()".toUTF8.data) :: rest, some (.quoted bytes))
   | .visit _ _ (.stringCodepoints ordinal bytes) =>

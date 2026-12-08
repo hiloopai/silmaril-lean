@@ -15,6 +15,19 @@ import Silmaril.Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.Prefix
 public section
 namespace Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run
 
+theorem prepareLivePair_calleeError {session : Core.Module.Functions.Session}
+    {destination : Core.Module.Functions.Destination} {name left right : String} {failure : Core.Closure.Failure}
+    (missing : session.readLiveName name = .error failure) :
+    prepareLivePair session destination name left right = .error failure := by
+  simp [prepareLivePair, missing, bind, Except.bind]
+
+theorem prepareLivePair_leftError {session : Core.Module.Functions.Session}
+    {destination : Core.Module.Functions.Destination} {name left right : String}
+    {callee : Core.Closure.Value} {failure : Core.Closure.Failure}
+    (found : session.readLiveName name = .ok callee) (missing : session.readLiveName left = .error failure) :
+    prepareLivePair session destination name left right = .error failure := by
+  simp [prepareLivePair, found, missing, bind, Except.bind]
+
 /-- The saved lambda wrapper preserves the exact operand order through
 linking and selects the existing fresh tuple executor operand. -/
 theorem lower_retainedLambdaTuple {layout : Core.Closure.Layout} (tree : Source.ScopeTree) (next : Nat)

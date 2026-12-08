@@ -312,6 +312,12 @@ check:
 ecmascript-differential:
 	LAKE="$(LAKE)" tests/parse/ecmascript-differential/run.sh
 
+# Opt-in: Silmaril.Parse.Html.Browser against the pinned WPT html5lib
+# tree-construction fixtures (needs git and network on first use). Not part of `check`.
+.PHONY: html-browser-conformance
+html-browser-conformance:
+	LAKE="$(LAKE)" tests/parse/html-browser-conformance/run.sh
+
 .PHONY: check-source
 check-source:
 	scripts/check-layout.sh

@@ -40,6 +40,7 @@ theorem resolveRead_noReporter (context : Context)
     | some id =>
       have name := Lists.HostBuiltin.resolve_name found
       cases id with
+      | makeObject kind => cases kind <;> simp [Lists.HostBuiltin.sourceName, Lists.HostObjectKind.name] at name
       | floatEq | catchError | «matches» | freeze | makeModule => simp [Lists.HostBuiltin.sourceName] at name
       | report => exact (absent (hostLookup_mem found)).elim
   have regular : Lists.Builtin.resolve "error" = none := rfl
@@ -57,6 +58,7 @@ theorem resolveRead_noMatches (context : Context)
     | some id =>
       have name := Lists.HostBuiltin.resolve_name found
       cases id with
+      | makeObject kind => cases kind <;> simp [Lists.HostBuiltin.sourceName, Lists.HostObjectKind.name] at name
       | floatEq | report | catchError | freeze | makeModule => simp [Lists.HostBuiltin.sourceName] at name
       | «matches» => exact (absent (hostLookup_mem found)).elim
   have regular : Lists.Builtin.resolve "matches" = none := rfl
@@ -75,6 +77,7 @@ theorem resolveRead_noFreeze (context : Context)
       have name := Lists.HostBuiltin.resolve_name found
       cases id with
       | freeze => exact (absent (hostLookup_mem found)).elim
+      | makeObject kind => cases kind <;> simp [Lists.HostBuiltin.sourceName, Lists.HostObjectKind.name] at name
       | _ => simp [Lists.HostBuiltin.sourceName] at name
   have regular : Lists.Builtin.resolve "_freeze" = none := rfl
   have notSet : ("_freeze" == "set") = false := rfl

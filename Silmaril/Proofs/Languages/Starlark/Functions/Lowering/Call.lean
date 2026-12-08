@@ -483,6 +483,12 @@ private theorem moduleCallAction (actual : Actual) : FrameAction (Builtins.Modul
     | error => simp [Builtins.ModuleObject.call, h, finishState, SameScope]
     | ok pair => cases pair; simp [Builtins.ModuleObject.call, Builtins.ModuleObject.allocate, h, finishState, SameScope]
 
+private theorem hostObjectAction (kind : HostObjectKind) : FrameAction (Builtins.HostObject.allocateEmpty kind) := by
+  exact ⟨fun _ _ => rfl, fun _ => by simp [Builtins.HostObject.allocateEmpty, finishState, SameScope]⟩
+
+private theorem typeAction (value : Value) : FrameAction (Builtins.typeAt value) := by
+  exact ⟨fun _ _ => rfl, fun _ => by simp [Builtins.typeAt, finishState, SameScope]⟩
+
 private theorem freezeCallAction (actual : Actual) : FrameAction (Builtins.Freeze.call actual) := by
   constructor
   · intro s f
@@ -812,6 +818,7 @@ private theorem builtinAction (id : Builtin) (actual : Actual) :
       | print => exact printCallAction ⟨[], []⟩
       | host host => cases host <;> first
           | exact actionThrow _ | exact matchesCallAction _ | exact freezeCallAction _ | exact moduleCallAction _
+          | exact hostObjectAction _
       | set => exact setAllocateAction none
       | setClear => exact setClearAction _
       | setPop => exact setPopAction _
@@ -885,7 +892,7 @@ private theorem builtinAction (id : Builtin) (actual : Actual) :
         | bool => exact actionMap _ (truthAction value)
         | len =>
           cases value <;> first | exact actionPure _ | exact actionMap _ (itemsAction _ _)
-        | type => exact actionPure _
+        | type => exact typeAction value
         | hash | ord => exact actionExcept _
         | list => exact actionBind (itemsAction _ _) actionAllocate
         | tuple => exact actionBind (itemsAction _ _) actionAllocateTuple

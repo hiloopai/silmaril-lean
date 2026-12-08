@@ -18,6 +18,7 @@ public import Silmaril.Languages.Starlark.Functions.Builtins.Print.Delivery.Oper
 public import Silmaril.Languages.Starlark.Functions.Builtins.Matches.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Freeze.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.ModuleObject.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.HostObject.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.FloatConversion.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Reversed.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.ListSearch.Operational.Defs
@@ -382,6 +383,8 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
       Freeze.Calls actual state out → Invokes state (.host .freeze) actual out
   | makeModule {actual : Actual} {out : Outcome Lists.Value} :
       ModuleObject.Calls actual state out → Invokes state (.host .makeModule) actual out
+  | makeObject {kind : HostObjectKind} {out : Outcome Lists.Value} :
+      HostObject.Allocates kind state out → Invokes state (.host (.makeObject kind)) ⟨[], []⟩ out
   | print {actual : Actual} {out : Print.Delivery.Result} :
       Print.Delivery.Delivers actual state out → Invokes state .print actual (Print.Native.asOutcome out)
   | report {actual : Actual} {out : Outcome Lists.Value} :
@@ -404,7 +407,7 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
   | bool {value : Lists.Value} :
       Invokes state .bool ⟨[value], []⟩ (Outcome.resume (truth value state) fun flag =>
         pure (boolValue flag))
-  | type {value : Lists.Value} : Invokes state .type ⟨[value], []⟩ (.ok (.string (typeName value)) state)
+  | type {value : Lists.Value} : Invokes state .type ⟨[value], []⟩ (.ok (.string (typeNameIn state.heap value)) state)
   | hash {value : Lists.Value} {out : Outcome Lists.Value} :
       Hashes state value out → Invokes state .hash ⟨[value], []⟩ out
   | ord {value : Lists.Value} {out : Outcome Lists.Value} :

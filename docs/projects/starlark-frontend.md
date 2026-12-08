@@ -136,12 +136,42 @@ Lean's AST option.
 
 On the unchanged first separator-aware `function.star` chunk, the opt-in
 path parses and places all 50 commands, including command 36 `hf.x = [len]`.
-The resolver checks 34 preceding commands, then fails on the unbound
-`hasfields` in command 35 at line 84, before reaching the store. Zero commands
-execute. The default path still stops at `85:6`. Go completes the chunk with
-its test harness and rejects the unbound `hasfields` name at `84:6` without
-that provider. The eighth chunk's Go recursion option is independent and is
-not implemented here.
+Without the host capability, the resolver checks 34 preceding commands,
+then fails on unbound `hasfields` in command 35 at line 84. With the separate
+`HostBuiltin.makeObject .hasFields` opt-in, it checks 35 and stops with
+`unsupportedFieldStore` at command 36 (`85:1`, bytes `[2647,2659)`; dot
+`[2649,2650)`). The standalone resolver and finite graph preparation both
+reject before execution or dependency loading. There is no cold or warmed
+runtime result for this chunk. The default intake still stops at `85:6`.
+Go completes the chunk with its test harness and rejects the unbound
+`hasfields` name at `84:6` without that provider. The eighth chunk's Go
+recursion option is independent and is not implemented here.
+
+### Opt-in host-object constructor and reads
+
+The pinned Go provider is [`newHasFields` in `starlark/eval_test.go`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval_test.go#L236-L297).
+It accepts no expanded positional or keyword arguments and creates a fresh,
+truthy, unfrozen identity with an empty field map. Both its type and its
+representation are `hasfields`. Reads return stored values unchanged;
+absent fields return no value to the generic attribute dispatcher, which can
+suggest an existing name. `AttrNames` is sorted. Writes check frozen state
+first, reject names beginning with `no`, and otherwise insert or replace a
+field on that same object. Freezing is idempotent and recursively freezes
+stored values. Go also hashes the object to `42` and supplies a test-only
+binary `+` implementation involving lists.
+
+Lean admits the constructor through a per-entry resolution profile, after
+lexical bindings; it is neither a default builtin nor a capability granted
+by a load label. Successful construction appends one tagged heap cell;
+aliases keep the same address. Reads, `type`, and checked representation
+use the live tag or field. Missing reads from a fresh object and rejected
+arguments have typed faults with the pinned Go message. The existing
+publication walk freezes these objects and follows their field references.
+The historical `moduleObj` value constructor is shared as a reference;
+modules keep their own cell tag and behavior. This slice does not expose
+field stores, hashing/key use, binary `+`, nonempty-host name suggestions,
+or live host type labels in unrelated carrier-only diagnostic projections.
+See the [allocation and read theorems](../../Silmaril/Languages/Starlark/Functions/Builtins/HostObject/Thms.lean).
 
 ## Opt-in pinned Go indentation
 

@@ -34,7 +34,7 @@ def fieldCount : Contents → Nat
   | .list values | .tuple values _ | .set values => values.length
   | .dict entries => 2 * entries.length
   | .binding _ => 1
-  | .moduleObj _ members => members.length
+  | .moduleObj _ members | .hostObject _ members => members.length
   | .function fn => fn.captures.length + fn.defaults.length
 
 def admit (heap : Heap) (root : Address) : Except Error Unit := do

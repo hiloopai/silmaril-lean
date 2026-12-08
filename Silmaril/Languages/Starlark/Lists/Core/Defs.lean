@@ -127,6 +127,14 @@ def ExtremumKind.order : ExtremumKind → OrderOp
   | .minimum => .lt
   | .maximum => .gt
 
+/-- Tags for admitted host-object protocols, distinct from a module display name. -/
+inductive HostObjectKind where
+  | hasFields
+  deriving DecidableEq, BEq, ReflBEq, LawfulBEq, Repr
+
+def HostObjectKind.name : HostObjectKind → String
+  | .hasFields => "hasfields"
+
 /-- Closed host operations that can be explicitly installed for a source
 module. None is a universal name, and no entry carries an external callback. -/
 inductive HostBuiltin where
@@ -136,6 +144,7 @@ inductive HostBuiltin where
   | matches
   | freeze
   | makeModule
+  | makeObject (kind : HostObjectKind)
   deriving DecidableEq, BEq, ReflBEq, LawfulBEq, Repr
 
 def HostBuiltin.sourceName : HostBuiltin → String
@@ -145,6 +154,7 @@ def HostBuiltin.sourceName : HostBuiltin → String
   | .matches => "matches"
   | .freeze => "_freeze"
   | .makeModule => "module"
+  | .makeObject kind => kind.name
 
 /-- Find an explicitly supplied capability by its canonical source name. -/
 def HostBuiltin.resolve (supplied : List HostBuiltin) (name : String) : Option HostBuiltin :=
@@ -239,6 +249,7 @@ def Builtin.name : Builtin → String
   | .host .matches => "matches"
   | .host .freeze => "freeze"
   | .host .makeModule => "module"
+  | .host (.makeObject kind) => kind.name
   | .bytesConvert => "bytes"
   | .fail => "fail"
   | .print => "print"
@@ -334,7 +345,8 @@ inductive Value where
   | dict (address : Address)
   | set (address : Address)
   | function (address : Address)
-  /-- A named, identity-bearing field object, not an export table or a mapping. -/
+  /-- An attribute object reference, not an export table or a mapping. Its historical constructor name is
+  retained; its live cell distinguishes a module from a host object. -/
   | moduleObj (address : Address)
   | builtin (id : Builtin)
   | string (text : String)
@@ -448,13 +460,14 @@ inductive Contents where
   | binding (value : Option Value)
   | function (closure : Closure)
   | moduleObj (name : Array UInt8) (members : List (String × Value))
+  | hostObject (kind : HostObjectKind) (members : List (String × Value))
   deriving DecidableEq, Repr
 
 def Contents.children : Contents → List Address
   | .list elements | .tuple elements _ | .set elements => elements.filterMap Value.address?
   | .dict entries => (entries.flatMap fun entry => [entry.key, entry.value]).filterMap Value.address?
   | .binding value => value.toList.filterMap Value.address?
-  | .moduleObj _ members => members.filterMap (fun field => field.2.address?)
+  | .moduleObj _ members | .hostObject _ members => members.filterMap (fun field => field.2.address?)
   | .function closure =>
     (closure.captures.filterMap fun capture =>
       if capture.localCell then some capture.address else none) ++
@@ -508,6 +521,7 @@ inductive BytesTextOrder where
 
 inductive Error where
   | moduleMemberLimit (count : Nat)
+  | missingEmptyHostField (kind : HostObjectKind) (name : String)
   | freezeKeywords
   | freezeHeapLimit (size : Nat)
   | freezeFieldLimit (size : Nat)
@@ -1071,11 +1085,33 @@ def Heap.moduleAttr (heap : Heap) (address : Address) (name : String) : Except E
     throw (.missingAttribute (.moduleObj address) name)
   return field.2
 
-/-- A module reads its actual named member. On other carriers, selection
-binds the known method without reading its receiver's heap cell. -/
+inductive ObjectTag where
+  | module (displayName : Array UInt8)
+  | host (kind : HostObjectKind)
+  deriving DecidableEq, Repr
+
+/-- Read one live attribute object. `moduleData` remains restricted to modules. -/
+def Heap.objectData (heap : Heap) (address : Address) : Except Error (ObjectTag × List (String × Value)) :=
+  match heap[address]? with
+  | none => .error (.danglingAddress address)
+  | some ⟨.moduleObj name members, _⟩ => .ok (.module name, members)
+  | some ⟨.hostObject kind members, _⟩ => .ok (.host kind, members)
+  | some _ => .error (.wrongCellKind address)
+
+/-- A hit returns the live field reference. A missing field on an empty host
+object has no candidate for a spelling suggestion. -/
+def Heap.objectAttr (heap : Heap) (address : Address) (name : String) : Except Error Value := do
+  let (tag, members) ← heap.objectData address
+  match members.find? (fun field => field.1 == name), tag, members with
+  | some field, _, _ => return field.2
+  | none, .host kind, [] => throw (.missingEmptyHostField kind name)
+  | none, _, _ => throw (.missingAttribute (.moduleObj address) name)
+
+/-- An attribute object reads its actual named member. On other carriers,
+selection binds a known method without reading a heap cell. -/
 def Attribute.selectOne (selector : Attribute) (heap : Heap) (receiver : Value) : Except Error Value :=
   match receiver.moduleAddress? with
-  | some address => heap.moduleAttr address selector.name
+  | some address => heap.objectAttr address selector.name
   | none =>
     match selector.bind receiver with
     | some method => .ok (.builtin method)

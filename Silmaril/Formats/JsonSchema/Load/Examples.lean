@@ -54,30 +54,33 @@ example : err "{\"required\":[\"a\",\"a\"]}" =
 example : err "{\"properties\":{\"a\":3}}" =
     some (.invalid "/properties/a" "" "a schema is an object or a boolean") := by decide +kernel
 example : err "{\"items\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\"}}" =
-    some (.invalid "/items/$schema" "$schema" "$schema below the document root") := by
+    some (.invalid "/items/$schema" "$schema" "$schema below a resource root") := by
   decide +kernel
 example : err "{\"$id\":\"https://example.com/s#x\"}" =
     some (.invalid "/$id" "$id" "a non-empty fragment") := by decide +kernel
-example : err "{\"$ref\":\"#/$defs/missing\"}" = some (.badReference "/$defs/missing") := by
+example : err "{\"$ref\":\"#/$defs/missing\"}" =
+    some (.badReference "https://silmaril.invalid/root.json#/$defs/missing") := by
   decide +kernel
-example : err "{\"required\":[\"a\"],\"$ref\":\"#/required\"}" = some (.badReference "/required") := by
+example : err "{\"required\":[\"a\"],\"$ref\":\"#/required\"}" =
+    some (.invalid "/required" "" "a schema is an object or a boolean") := by
   decide +kernel
 
-/-! ## Unsupported standard keywords and forms: rejected, never ignored -/
+/-! ## Unsupported standard keywords and forms: rejected, never ignored
 
-example : err "{\"properties\":{\"a\":{\"$anchor\":\"x\"}}}" =
-    some (.unsupported "/properties/a/$anchor" "$anchor") := by decide +kernel
+A reference to a resource that is neither in the document nor among the given external documents is
+unsupported (`unresolvedResource`): nothing is retrieved. A reference into a known resource that
+names nothing is invalid (`badReference`). -/
+
 example : err "{\"unevaluatedProperties\":false}" =
     some (.unsupported "/unevaluatedProperties" "unevaluatedProperties") := by decide +kernel
 example : kind "{\"$dynamicRef\":\"#meta\"}" = some .unsupported := by decide +kernel
 example : kind "{\"$vocabulary\":{}}" = some .unsupported := by decide +kernel
-example : err "{\"items\":{\"$id\":\"item.json\"}}" = some (.unsupported "/items/$id" "$id") := by
-  decide +kernel
+example : err "{\"$ref\":\"other.json#/a\"}" =
+    some (.unresolvedResource "https://silmaril.invalid/other.json") := by decide +kernel
 example : err "{\"$schema\":\"http://json-schema.org/draft-07/schema#\"}" =
     some (.unsupported "/$schema" "$schema") := by decide +kernel
-example : err "{\"$ref\":\"other.json#/a\"}" = some (.unsupported "/$ref" "$ref") := by
-  decide +kernel
-example : err "{\"$ref\":\"#anchor\"}" = some (.unsupported "/$ref" "$ref") := by decide +kernel
+example : err "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$defs\":{\"a\":{\"$id\":\"a.json\",\"$schema\":\"http://json-schema.org/draft-07/schema#\"}}}" =
+    some (.unsupported "/$defs/a/$schema" "$schema") := by decide +kernel
 
 /-! ## Unknown keywords: annotations by default, rejected on request -/
 
@@ -115,6 +118,44 @@ example : run "{\"properties\":{\"p\":{\"$defs\":{\"n\":{\"type\":\"null\"}}}},\
     "[null,0]" = .outcome .invalid := by decide +kernel
 example : run "{\"$id\":\"https://example.com/s.json\",\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"}"
     "\"s\"" = .outcome .valid := by decide +kernel
+
+/-! ## Resources, anchors and external documents -/
+
+private def runWith (schema inst : String) (ext : List (String × String)) : Report :=
+  validateJsonTextWith {} prefixRegex 32 defaultBase (ext.map fun e => (e.1, u e.2)) (u schema)
+    (u inst)
+
+example : run "{\"$ref\":\"#foo\",\"$defs\":{\"A\":{\"$anchor\":\"foo\",\"type\":\"integer\"}}}"
+    "\"a\"" = .outcome .invalid := by decide +kernel
+/-- An embedded resource, addressed by its absolute URI and an anchor inside it. -/
+example : run ("{\"$id\":\"http://localhost:1234/root\",\"allOf\":[{\"$ref\":" ++
+    "\"http://localhost:1234/nested.json#foo\"}],\"$defs\":{\"A\":{\"$id\":\"nested.json\"," ++
+    "\"$defs\":{\"B\":{\"$anchor\":\"foo\",\"type\":\"integer\"}}}}}") "1" = .outcome .valid := by
+  decide +kernel
+/-- A relative `$ref` resolves against the nearest `$id`, and `$id` against its parent's base. -/
+example : run ("{\"$id\":\"http://x/a/b.json\",\"items\":{\"$id\":\"c/\",\"$ref\":\"d.json\"}," ++
+    "\"$defs\":{\"d\":{\"$id\":\"http://x/a/c/d.json\",\"type\":\"string\"}}}") "[1]" =
+    .outcome .invalid := by decide +kernel
+/-- `$dynamicAnchor` names a plain anchor for `$ref`; only `$dynamicRef` is unsupported. -/
+example : run "{\"$ref\":\"#d\",\"$defs\":{\"x\":{\"$dynamicAnchor\":\"d\",\"minimum\":2}}}" "1" =
+    .outcome .invalid := by decide +kernel
+/-- External documents, given as bytes with their retrieval URIs. -/
+example : runWith "{\"$ref\":\"http://localhost:1234/integer.json\"}" "1"
+    [("http://localhost:1234/integer.json", "{\"type\":\"integer\"}")] = .outcome .valid := by
+  decide +kernel
+example : runWith "{\"$ref\":\"http://localhost:1234/tree.json#/$defs/n\"}" "\"s\""
+    [("http://localhost:1234/tree.json", "{\"$defs\":{\"n\":{\"type\":\"number\"}}}")] =
+    .outcome .invalid := by decide +kernel
+/-- `$id` in an `enum` value or an unknown keyword is not an identifier. -/
+example : err "{\"enum\":[{\"$id\":\"x.json\"}],\"x-k\":{\"$id\":\"x.json\"},\"$ref\":\"x.json\"}" =
+    some (.unresolvedResource "https://silmaril.invalid/x.json") := by decide +kernel
+
+example : err "{\"properties\":{\"a\":{\"$anchor\":\"1x\"}}}" =
+    some (.invalid "/properties/a/$anchor" "$anchor" "not a plain-name anchor") := by decide +kernel
+example : err "{\"$defs\":{\"a\":{\"$id\":\"x.json\"},\"b\":{\"$id\":\"x.json\"}}}" =
+    some (.duplicateIdentifier "https://silmaril.invalid/x.json") := by decide +kernel
+example : err "{\"$ref\":\"#anchor\"}" =
+    some (.badReference "https://silmaril.invalid/root.json#anchor") := by decide +kernel
 
 /-! ## Short-circuit evaluation -/
 

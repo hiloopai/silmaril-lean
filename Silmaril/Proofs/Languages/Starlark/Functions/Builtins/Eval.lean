@@ -321,14 +321,14 @@ theorem invoke_eq_of_invokes {state : State} {id : Builtin} {args : Actual} {out
       cases host with
       | floatEq => cases rest <;> simp_all [invoke, maxArity] <;> rfl
       | «matches» => cases rest <;> simp_all [invoke, maxArity] <;> rfl
-      | report | catchError | freeze | makeModule => rfl
+      | report | catchError | freeze | makeModule | makeObject => rfl
     | dictGet address | dictPop address | dictSetDefault address | listInsert address | stringSplit _ address =>
       cases rest <;> simp_all [invoke, maxArity]
       rfl
     | _ => simp_all [invoke] <;> rfl
   | unaryExtra arity =>
     cases id with
-    | host host => cases host <;> simp [maxArity] at arity
+    | host host => cases host <;> simp [maxArity] at arity <;> rfl
     | _ => simp_all [maxArity] <;> rfl
   | bool => exact runMap _ _ _
   | @lenCollection value out noString noRawString noStringElems noStringElemOrds noRange noBytes reads =>
@@ -370,6 +370,7 @@ theorem invoke_eq_of_invokes {state : State} {id : Builtin} {args : Actual} {out
   | «matches» called => exact (Matches.call_iff ..).mp called
   | freeze called => exact (Freeze.call_iff ..).mp called
   | makeModule called => exact (ModuleObject.call_iff ..).mp called
+  | makeObject allocated => exact (HostObject.allocates_iff ..).mp allocated
   | dict ran => exact (constructsDict_iff ..).mp ran
   | @zip values out ran =>
     have agreed := (zips_iff state values out).mp ran
@@ -512,6 +513,7 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
       | host host => cases host <;> first
           | exact .missing (by simp [minArity]) | exact (noReport rfl).elim | exact (noCatch rfl).elim
           | exact (noMatches rfl).elim | exact (noFreeze rfl).elim | exact (noModule rfl).elim
+          | exact .makeObject .fresh
       | dict => exact (noDict rfl).elim
       | set => exact .setEmpty ((GoSet.Runtime.allocates_iff ..).mpr rfl)
       | setClear => exact .setClear ((GoSet.clears_iff ..).mpr rfl)
@@ -566,6 +568,7 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
           | «matches» => exact (noMatches rfl).elim
           | freeze => exact (noFreeze rfl).elim
           | makeModule => exact (noModule rfl).elim
+          | makeObject => exact .extra (by simp) (by simp [maxArity]) noFormat noExtremum noFail
           | floatEq =>
             cases rest with
             | nil => exact .hostFloatEq ((FloatEq.pair_iff ..).mpr rfl)
@@ -653,7 +656,8 @@ theorem invokes_invoke (state : State) (id : Builtin) (args : Actual) :
         | hash => exact .hash ((hashes_iff ..).mpr rfl)
         | ord => exact .ord ((ordinals_iff ..).mpr rfl)
         | host host => cases host <;> first
-            | exact .unaryMissing (by decide) | exact (noReport rfl).elim | exact (noCatch rfl).elim
+            | exact .unaryMissing (by decide) | exact .unaryExtra (by simp [maxArity])
+            | exact (noReport rfl).elim | exact (noCatch rfl).elim
             | exact (noMatches rfl).elim | exact (noFreeze rfl).elim | exact (noModule rfl).elim
         | list =>
           change Invokes state .list ⟨[value], []⟩ ((items .list value >>= allocate) state)

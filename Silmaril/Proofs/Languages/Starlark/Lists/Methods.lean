@@ -25,8 +25,8 @@ theorem select_eq_of_selects {state : State} {selector : Attribute} {values : Li
     change fromExcept (selector.selectOne state.heap value) state = _
     rw [Attribute.selectOne, ordinary, selected]
     rfl
-  | @moduleField address result selected =>
-    change fromExcept (state.heap.moduleAttr address selector.name) state = _
+  | @objectField address result selected =>
+    change fromExcept (state.heap.objectAttr address selector.name) state = _
     rw [selected]
   | malformed noSingle =>
     rcases values with _ | ⟨value, _ | ⟨_, _⟩⟩
@@ -48,7 +48,7 @@ theorem selects_select (selector : Attribute) (state : State) (values : List Val
     | some address =>
       have eq : value = .moduleObj address := by cases value <;> simp_all [Value.moduleAddress?]
       subst value
-      exact .moduleField rfl
+      exact .objectField rfl
   · exact .malformed (by intro _ h; cases h)
 
 private theorem apply_eq_of_percentOperands {op : Silmaril.Languages.Starlark.BinaryOp}

@@ -120,6 +120,7 @@ env:
     scripts/check-python-stock-class-field-store.py
     scripts/check-python-class-field-instance-readback.py
     scripts/check-python-module-instance-store.py
+    scripts/check-python-instance-alias-helper.py
     scripts/check-python-returned-receiver-store.py
     scripts/check-python-function-module.py
     scripts/check-python-delete-module-name.py

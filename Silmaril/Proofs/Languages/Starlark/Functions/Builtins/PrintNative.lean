@@ -17,7 +17,11 @@ theorem resolve_print (context : Context) : resolveReadValue context "print" =
   have absent : HostBuiltin.resolve context.profile.host "print" = none := by
     cases found : HostBuiltin.resolve context.profile.host "print" with
     | none => rfl
-    | some id => have named := HostBuiltin.resolve_name found; cases id <;> contradiction
+    | some id =>
+      have named := HostBuiltin.resolve_name found
+      cases id <;> simp [HostBuiltin.sourceName] at named
+      rename_i kind
+      cases kind <;> simp [HostObjectKind.name] at named
   have notDefault : Builtin.resolve "print" = none := rfl
   by_cases localName : "print" ∈ context.locals <;> by_cases globalName : "print" ∈ context.globals <;>
     cases hp : context.profile.print <;>

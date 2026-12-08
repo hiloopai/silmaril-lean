@@ -3143,6 +3143,16 @@ boolean values and updates the actual instance dictionary in place, without
 changing its class or instance identity. Inherited slots, unclassified
 suite members, and potential overrides refuse; no builtin is supplied.
 
+A two-positional-name call involving a constructor-destination candidate
+may use checked live module lookup for the callee and both actuals. It saves
+them in that order, then uses the ordinary binder, including for rebound
+user functions. A missing captured builtin does not fall through to the
+Seeded ambient table. If the reached callee is the equality helper, the
+successful same-instance case is supported only after checking the live
+instance and an exact flat, method-free owner with no possible equality
+override. This is default equality, not a generic identity shortcut.
+Distinct instances and custom equality remain outside this profile.
+
 The seeded runner can publish a live instance returned by a checked
 straight-line factory. The factory must be a recorded publication with
 the existing integer factory operands. Its linked body tracks local class

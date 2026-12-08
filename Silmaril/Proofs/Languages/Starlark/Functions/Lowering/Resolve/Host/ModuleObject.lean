@@ -20,6 +20,7 @@ theorem resolveRead_noModuleObject (context : Context)
       have name := Lists.HostBuiltin.resolve_name found
       cases id with
       | makeModule => exact (absent (List.mem_of_find?_eq_some found)).elim
+      | makeObject kind => cases kind <;> simp [Lists.HostBuiltin.sourceName, Lists.HostObjectKind.name] at name
       | _ => simp [Lists.HostBuiltin.sourceName] at name
   have regular : Lists.Builtin.resolve "module" = none := rfl
   have notSet : ("module" == "set") = false := rfl

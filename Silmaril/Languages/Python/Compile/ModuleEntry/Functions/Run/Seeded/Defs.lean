@@ -4567,6 +4567,24 @@ def effect {scope : Scope} (space : Namespace) (context : CallContext) (instruct
       | none => observeModuleFlatCallIn space context (.bindGlobal target) callee [])
   | .call destination name arguments =>
     finishGlobalWrites space (observeModuleFlatCallIn space context destination name arguments)
+  | .callLivePair destination name left right =>
+    match prepareLivePair (moduleSession space context) destination name left right with
+    | .error failure => (⟨.error (membershipFailure failure), [], none⟩, context.heap)
+    | .ok invocation =>
+      let (events, reached) := invocation.runPrefix context.table context.fuel
+      let (observed, heap) := match context.frameBuiltins with
+        | none => observeDirectCall space reached.state
+        | some object => observeDirectCallWith (capturedCallbackError space object) reached.state
+      finishGlobalWrites space <| match observed with
+      | .ok answer =>
+        -- A delivered binder error is terminal, but it did not enter a frame.
+        let effect := acceptObservation destination name answer heap
+        let entered := events.any fun | .enter _ => true | _ => false
+        let invoked := entered || answer.result.isOk || (match answer.result with
+          | .error (.raised (.assertionError _)) => true
+          | _ => false)
+        (if invoked then effect else { effect with calls := [] }, heap)
+      | .error error => (⟨.error error, [], none⟩, heap)
   | .callTupleIdentity destination name test =>
     finishGlobalWrites space (observeTupleIdentityCall space context destination name test context.frameBuiltins.isNone)
   | .callTupleFromListDisplay destination contents outer =>

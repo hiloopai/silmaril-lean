@@ -1046,6 +1046,16 @@ def ModuleReceivers.keep (receivers : ModuleReceivers) (test : Name → Bool) : 
     receivers.assertionCollectors.filter test, receivers.functionAttributes, receivers.hasLinkedSetter,
     receivers.setterReceivers.filter test, receivers.classInstances.filter test, receivers.hasClassFieldStore⟩
 
+/-- The pair is a source recognition hint only; neither an equality helper
+nor the reached types can be inferred from these names. -/
+def ModuleReceivers.liveNamePair? (receivers : ModuleReceivers) :
+    (inputs : List (Source.ArgumentKind × Source.Expr)) →
+    Option {names : Name × Name // inputs = [(.positional, .name names.1), (.positional, .name names.2)]}
+  | [(.positional, .name left), (.positional, .name right)] =>
+    if receivers.classInstances.contains left || receivers.classInstances.contains right then
+      some ⟨(left, right), rfl⟩ else none
+  | _ => none
+
 def ModuleReceivers.afterLoop {scope : Scope} (receivers : ModuleReceivers) (code : TupleFor.Code scope) : ModuleReceivers :=
   receivers.keep fun name => !TupleFor.mayWrite name code
 
@@ -2423,6 +2433,8 @@ inductive Action (scope : Scope) where
       (fixedNames : Option (List Name) := none)
   | call (destination : Destination scope) (name : Name) (reference : GlobalReference scope name)
       (arguments : List (Operand scope))
+  | callLivePair (destination : Destination scope) (name : Name) (reference : GlobalReference scope name)
+      (left right : Name) (leftRef : GlobalReference scope left) (rightRef : GlobalReference scope right)
   | callTupleIdentity (destination : Destination scope) (name : Name) (reference : GlobalReference scope name)
       (test : TupleIdentity.Test)
   | callTupleFromListDisplay (destination : Destination scope) (name : Name) (reference : GlobalReference scope name)
@@ -2782,6 +2794,10 @@ inductive Translation (tree : ScopeTree) : Nat → List Source.Stmt → List (Ac
       (site : CallSite statement target name arguments) (result : destination.placement = target)
       (operandOrder : Positional tree.scope arguments values) (remaining : Translation tree index rest tail) :
       Translation tree index (statement :: rest) (.call destination name reference values :: tail)
+  | callLivePair {index statement rest target name destination reference left right lhs rhs tail}
+      (site : CallSite statement target name [(.positional, .name left), (.positional, .name right)])
+      (result : destination.placement = target) (remaining : Translation tree index rest tail) :
+      Translation tree index (statement :: rest) (.callLivePair destination name reference left right lhs rhs :: tail)
   | callTupleIdentity {index statement rest target name arguments destination reference test tail}
       (site : CallSite statement target name arguments) (result : destination.placement = target)
       (operand : TupleIdentity.Argument tree.scope arguments test) (remaining : Translation tree index rest tail) :
@@ -3504,6 +3520,12 @@ def lowerPlan (tree : ScopeTree) (index : Nat) (source : List Source.Stmt) (rece
         let tail ← lowerPlan tree index rest receivers
         return ⟨.callListDisplay destination.val name reference display.val :: tail.val,
           .callListDisplay site destination.property display.property tail.property⟩
+      if let some ⟨(left, right), exact⟩ := receivers.liveNamePair? arguments then
+        let some lhs := globalReference? tree.scope left | throw (.unresolvedGlobal left)
+        let some rhs := globalReference? tree.scope right | throw (.unresolvedGlobal right)
+        let tail ← lowerPlan tree index rest receivers
+        return ⟨.callLivePair destination.val name reference left right lhs rhs :: tail.val,
+          .callLivePair (exact ▸ site) destination.property tail.property⟩
       match lowerArguments tree.scope arguments with
       | .ok operands =>
         let after := match target, arguments with

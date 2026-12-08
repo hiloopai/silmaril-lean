@@ -1800,6 +1800,7 @@ def invokeImmediate {H : Type} (ops : Preparation H) (heap : H) (arguments : Lis
   | .boundDictionary method object => invokeBoundDictionary ops heap some method object arguments
   | .classMethodAccess (.getter wrapper) => invokeClassMethodGet ops heap wrapper arguments
   | .assertRaises onReturn => expectNativeException ops heap onReturn arguments globals table
+  | .assertEqual => withHeap heap (Class.invokeAssertEqual (ops.project heap) arguments)
   | native => withHeap heap (native.invokePure (ops.project heap) arguments)
 
 def invokePrepared {H : Type} (ops : Preparation H) (heap : H) (callee : Value)

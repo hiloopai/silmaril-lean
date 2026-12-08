@@ -32,4 +32,26 @@ theorem storeAttribute_suiteBlocked {heap : Heap} {instanceValue : LinkedInstanc
     bind, Except.bind]
   rfl
 
+theorem assertEqualInstanceAlias_of_plain {heap : Heap} {handle : LinkedInstance}
+    {owner : LinkedClass} {dict : Option Core.Module.Dictionary.Object}
+    {entries : List Core.Module.Dictionary.Entry} {writes : Fields}
+    (parts : instanceParts heap handle = .ok (owner, dict, entries)) (overlay : owner.flatWrites? = some writes)
+    (stock : (flatStock owner && owner.method.isNone &&
+      (owner.attributes ++ writes).all (fun field => !reserved field.1)) = true) :
+    assertEqualInstanceAlias heap handle handle = .ok .none := by
+  simp [assertEqualInstanceAlias, parts, overlay, bind, Except.bind, Except.mapError]
+  rw [stock]
+  rfl
+
+theorem assertEqualInstanceAlias_guard {heap : Heap} {handle : LinkedInstance}
+    {owner : LinkedClass} {dict : Option Core.Module.Dictionary.Object}
+    {entries : List Core.Module.Dictionary.Entry} {writes : Fields}
+    (parts : instanceParts heap handle = .ok (owner, dict, entries)) (overlay : owner.flatWrites? = some writes)
+    (noStock : (flatStock owner && owner.method.isNone &&
+      (owner.attributes ++ writes).all (fun field => !reserved field.1)) = false) :
+    assertEqualInstanceAlias heap handle handle = .error .unsupportedEqualityOperands := by
+  simp [assertEqualInstanceAlias, parts, overlay, bind, Except.bind, Except.mapError]
+  rw [noStock]
+  rfl
+
 end Silmaril.Languages.Python.Core.Closure.Class

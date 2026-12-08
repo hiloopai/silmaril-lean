@@ -255,6 +255,7 @@ inductive Instruction (scope : Scope) where
   | publishGenerator (name : String) (definition : Generator.Program)
   | publishKeywordCollector (name : String) (function : TopFunction)
   | call (destination : Core.Module.Functions.Destination) (name : String) (operands : List Core.Module.Functions.Operand)
+  | callLivePair (destination : Core.Module.Functions.Destination) (name left right : String)
   | callTupleIdentity (destination : Core.Module.Functions.Destination) (name : String) (test : TupleIdentity.Test)
   | callTupleFromListDisplay (destination : Core.Module.Functions.Destination) (contents : List Core.Module.Value)
       (outer : Option (String × List Argument))
@@ -829,6 +830,9 @@ def lowerInstructions {scope : Scope} (tree : Source.ScopeTree) (next : Nat) (ac
     let some arguments := lowered | throw .callOperand
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.call (destination target) name arguments :: instructions, blocks)
+  | .callLivePair target name _ left right _ _ :: rest => do
+    let (instructions, blocks) ← lowerInstructions tree next rest manifest
+    return (.callLivePair (destination target) name left right :: instructions, blocks)
   | .callTupleIdentity target name _ test :: rest => do
     let (instructions, blocks) ← lowerInstructions tree next rest manifest
     return (.callTupleIdentity (destination target) name test :: instructions, blocks)
@@ -2438,6 +2442,15 @@ def beginLinkedIndex {scope : Scope} (session : Session) (plan : LinkedIndex.Pla
   | .error failure heap => .finished (session.reached heap) (operandFailure failure)
   | .ok (saved, invocation) _ => start invocation (.indexResult saved)
 
+/-- Prepare a pair of named actuals without changing the ordinary binder.
+Resolve the callee first, then save each live argument in source order. -/
+def prepareLivePair (session : Session) (destination : Core.Module.Functions.Destination)
+    (name left right : String) : Except Core.Closure.Failure Invocation := do
+  let callee ← session.readLiveName name
+  let lhs ← session.readLiveName left
+  let rhs ← session.readLiveName right
+  return session.prepareCall destination (.literal callee) [.literal lhs, .literal rhs]
+
 def beginConstructMembership {scope : Scope} (session : Session) (plan : ProxyMembership.OwnTest scope)
     (rest : List (Instruction scope)) (start : Invocation → AssertionStage → State scope) : State scope :=
   match (session.readLiveName plan.receiver).bind (ProxyMembership.constructor session.heap) with
@@ -2643,6 +2656,10 @@ def advance {scope : Scope} (table : CodeTable) : State scope → List Event × 
     | .callModuleResult name callee =>
       ([], .calling (session.prepareCall (.bindGlobal name) (.readGlobal callee) []) rest)
     | .call destination name arguments => ([], .calling (session.prepareCall destination (.readGlobal name) arguments) rest)
+    | .callLivePair destination name left right =>
+      ([], match prepareLivePair session destination name left right with
+        | .ok invocation => .calling invocation rest
+        | .error failure => .finished session (operandFailure failure))
     | .callTupleIdentity destination name test =>
       ([], match prepareTupleIdentityCall session destination name test with
         | .ok invocation => .calling invocation rest
@@ -2748,6 +2765,10 @@ def advanceFinite {scope : Scope} (rows : Core.Closure.Finite.Executor.CodeRows)
     ([], startFiniteChain (prepareClassMethodChain session read arguments) rest)
   | .ready session (.itemMutation (.storeAttribute source receiver field) :: rest) =>
     ([], startFiniteChain (prepareItemMutation session (.storeAttribute source receiver field)) rest)
+  | .ready session (.callLivePair destination name left right :: rest) =>
+    ([], match prepareLivePair session destination name left right with
+      | .ok invocation => startFiniteChain invocation rest
+      | .error failure => .finished session (operandFailure failure))
   | .ready session (.callClassCell site :: rest) =>
     ([], beginClassCellCall session site fun invocation => startFiniteChain invocation rest)
   | .ready session (.linkedOrder plan :: rest) =>

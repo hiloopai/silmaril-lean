@@ -202,6 +202,26 @@ def flatStock (definition : LinkedClass) : Bool :=
   definition.base.isNone && definition.hierarchy.isNone && definition.metaclass.isNone &&
     definition.prepareKeywords.isNone && definition.hooks.isEmpty && definition.copiedNamespace.isNone
 
+/-- The successful alias case of default Python instance equality. A
+same-handle test alone is insufficient: a user equality override may return
+false or raise even for the same object. Distinct instances remain outside
+this helper profile, which does not build their assertion payload. -/
+def assertEqualInstanceAlias (heap : Heap) (left right : LinkedInstance) : Except Failure Value := do
+  unless left == right do throw .unsupportedEqualityOperands
+  let (owner, _, _) ← (instanceParts heap left).mapError fun _ => .unsupportedEqualityOperands
+  let some writes := owner.flatWrites? | throw .unsupportedEqualityOperands
+  unless flatStock owner && owner.method.isNone &&
+      (owner.attributes ++ writes).all (fun field => !reserved field.1) do
+    throw .unsupportedEqualityOperands
+  return .none
+
+/-- Native equality dispatch for the checked linked-instance alias case;
+all other operands keep the existing typed helper semantics. -/
+def invokeAssertEqual (heap : Heap) (arguments : List Value) : Except Failure Value :=
+  match arguments with
+  | [.linkedInstance left, .linkedInstance right] => assertEqualInstanceAlias heap left right
+  | _ => Core.Closure.invokeAssertEqual heap arguments
+
 def checkedParent (heap : Heap) (definition : LinkedClass) (base : CellId) : Except Failure LinkedClass := do
   let some (some (.linkedClass parent)) := heap.lookup base | throw .unsupportedClass
   unless parent.identity = base && base.address < definition.identity.address do
