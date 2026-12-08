@@ -2060,6 +2060,28 @@ checks it in the kernel on `bRight`, `bBody` and `bRep`.
 The fixpoint covers encoder-produced bytes only; it says nothing about other `Encodes` forms. It
 makes no semantic claim.
 
+### I4: the located lowering driver for the all-`i32` `if` model (`IteLowerAt`)
+
+`lowerIT_of_typed (c a b) (hr : iNoRot c a b = true) (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)
+(hI3 : IteLowTyped c a b) : Task.lowerIT c a b` proves that production `Lower.lowerModule` returns
+exactly `itLowered c a b` on every module `SameUpToLoc` `iAst c a b`.
+
+The premise `IteLowTyped` is the I3 typed-lowering contract. It states that production
+`lowerWith` lowers I2's typed `if` node (`IteElabFunc.iteTyped`) to `iteTopTcode .i32 c a b`. It
+is about typed-body lowering, not a `lowerModule` equality.
+
+The shared bound covers I2's elaboration (`iDepth ≤ 99998`) and the subtree lowering
+(`depth + 2 ≤ 99999`).
+
+The proof composes:
+
+* #9534's `located_of_sameUpToLoc` and `elabFuncWith_ite_of_reloc`;
+* the subtrees' shapes and absence of hints from relocation;
+* the located driver `lowerModule_boundModuleAstAt_of` (#9470);
+* an output identification with `oneFuncLowered`.
+
+The unconditional `lowerIT_of` follows once I3 lands.
+
 ### Byte entry for the operator-tree family
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeBytes.Thms` lifts `decompile_treeMod` to the byte
