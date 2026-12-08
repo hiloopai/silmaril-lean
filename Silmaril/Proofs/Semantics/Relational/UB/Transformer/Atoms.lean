@@ -20,6 +20,7 @@ public section
 namespace Silmaril.Proofs.Relational.UB.Transformer
 
 open Silmaril.Relational.UB
+open Classical
 
 variable {α ρ σ ε : Type*}
 
@@ -59,7 +60,6 @@ theorem reader_pure_not_isAtom [Nontrivial ρ] (a : α) :
     ¬ IsAtom (Reader.pure a : ρ → Catastrophic α) := by
   obtain ⟨r₁, r₂, hne⟩ := @exists_pair_ne ρ _
   rintro ⟨_, hatom⟩
-  letI : DecidableEq ρ := Classical.decEq ρ
   -- Build the witness: pure a at r₁, ⊥ elsewhere
   let f : ρ → Catastrophic α := fun r => if r = r₁ then Catastrophic.pure a else ⊥
   -- f ≠ ⊥
@@ -93,7 +93,6 @@ theorem state_pure_not_isAtom [Nontrivial σ] (a : α) :
     ¬ IsAtom (State.pure a : σ → Catastrophic (α × σ)) := by
   obtain ⟨s₁, s₂, hne⟩ := @exists_pair_ne σ _
   rintro ⟨_, hatom⟩
-  letI : DecidableEq σ := Classical.decEq σ
   let f : σ → Catastrophic (α × σ) := fun s => if s = s₁ then Catastrophic.pure (a, s) else ⊥
   have hf_ne_bot : f ≠ ⊥ := by
     intro h
