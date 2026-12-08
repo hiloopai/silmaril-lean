@@ -179,4 +179,50 @@ theorem trap_simulates :
   obtain ⟨⟨m, lowered⟩, source⟩ := trapping_admitted
   exact ⟨m, lowered, VeIR.runInvocations_trap lowered source (by decide) (by decide) (Nat.le_refl _)⟩
 
+/-- A one-byte region can end exactly at the end of the address space. -/
+def last : UInt64 := 0xffffffffffffffff
+
+def boundary : Config :=
+  ⟨⟨#[⟨[], 0, #[⟨0, [], [.store 1 .little (.literal 64 last) (.literal 8 42)],
+      .ret (.literal 64 7)⟩]⟩]⟩, ⟨[⟨last, 1⟩]⟩, [⟨last, 0, []⟩], 1⟩
+
+def written : State :=
+  ⟨storeBytes {} last 1 .little 42, #[⟨last, .store, last, 1, 42⟩]⟩
+
+theorem boundary_source :
+    runInvocations boundary.p boundary.layout boundary.calls {} 2 = .ok ⟨#[7], written⟩ := by
+  change runInvocations boundary.p boundary.layout [⟨last, 0, []⟩] {} 2 = _
+  rw [runInvocations_cons _ _ _ _ _ _ rfl, run_eq _ _ _ _ _ _ _ rfl]
+  rfl
+
+/-- The exact one-event bound suffices although the program takes two steps. -/
+theorem boundary_simulates :
+    ∃ m, VeIR.lower boundary.p boundary.layout boundary.calls 1 = .ok m ∧
+      (VeIRCore.exec m (VeIR.fuelBound m boundary.calls 2) >>=
+        VeIRCore.decodeWire boundary.layout boundary.calls 1) =
+        .ok (false, #[7], [some 42], written.trace) := by
+  obtain ⟨m, lowered⟩ := VeIR.lower_of_checks (c := boundary) rfl (by decide) (by decide)
+    rfl rfl (by decide)
+  have snapshot : VeIRCore.expectedSnapshot boundary.layout written.memory = [some 42] := by
+    change [(({} : Memory).insert last 42)[last]?] = _
+    simp
+  refine ⟨m, lowered, ?_⟩
+  rw [← snapshot]
+  exact VeIR.runInvocations_ok lowered boundary_source (by change 1 ≤ 1; decide) (Nat.le_refl _)
+
+def deadCycle : Config :=
+  single #[⟨0, [], [], .ret (.literal 64 7)⟩, ⟨1, [], [], .tailCall 0 []⟩]
+
+/-- Validation and a concrete source return do not imply call-site admission. -/
+theorem deadCycle_rejected :
+    deadCycle.p.validate = .ok () ∧
+    runInvocations deadCycle.p deadCycle.layout deadCycle.calls {} 1 = .ok ⟨#[7], {}⟩ ∧
+    checkSites deadCycle = false ∧
+    VeIR.lower deadCycle.p deadCycle.layout deadCycle.calls deadCycle.capacity =
+      .error "invalid VeIR call, cycle or frame layout" := by
+  refine ⟨rfl, ?_, rfl, rfl⟩
+  change runInvocations deadCycle.p deadCycle.layout [⟨0, 0, []⟩] {} 1 = _
+  rw [runInvocations_cons _ _ _ _ _ _ rfl, run_eq _ _ _ _ _ _ _ rfl]
+  rfl
+
 end Silmaril.Proofs.Machine.BNIL.Simulation.Examples

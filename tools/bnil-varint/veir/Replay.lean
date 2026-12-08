@@ -20,17 +20,23 @@ def rejectMutations (c : VeIR.Plan.Config) (wire : List UInt64) : IO Unit := do
     let .error _ := VeIRCore.decodeWire c.layout c.calls c.capacity bad
       | throw (IO.userError "decoder accepted a malformed wire")
 
+def writeTrial (dir : System.FilePath) (name : String) (m : VeIRCore.VeIRModule)
+    (wire : List UInt64) : IO Unit := do
+  IO.FS.writeFile (dir / s!"{name}.mlir") (VeIR.print m)
+  IO.FS.writeFile (dir / s!"{name}.wire") (String.intercalate " " (wire.map toString))
+
 /-- Check the source against the decoded typed execution before handing the
     very same CFG and its complete raw wire to the external interpreter. -/
 def trial (dir : System.FilePath) (name : String) (p : Program)
     (inv : List Invocation := calls) (layout : MemoryLayout := memory) (cap : Nat := 4)
-    (returns : Option (List UInt64) := none) (trap : Option String := none) : IO Unit := do
+    (returns : Option (List UInt64) := none) (trap : Option String := none)
+    (fuel : Nat := 100000) : IO Unit := do
   let c : VeIR.Plan.Config := ⟨p, layout, inv, cap⟩
   IO.ofExcept p.validate
   unless layout.valid && VeIR.Plan.checkSites c do throw (IO.userError s!"{name} invalid input")
   let m ← IO.ofExcept (VeIR.lower p layout inv cap)
   -- Choose a source budget covered by the static trace bound on trapping probes.
-  let sourceFuel := if trap.isSome then cap / inv.length else 100000
+  let sourceFuel := if trap.isSome then cap / inv.length else fuel
   let wire ← IO.ofExcept (VeIRCore.exec m (VeIR.fuelBound m inv sourceFuel))
   let (flag, results, bytes, trace) ← IO.ofExcept (VeIRCore.decodeWire layout inv cap wire)
   match runInvocations p layout inv {} sourceFuel, trap with
@@ -46,8 +52,7 @@ def trial (dir : System.FilePath) (name : String) (p : Program)
       throw (IO.userError s!"{name} source error {msg}, target trap flag {flag}")
   | .error msg, none => throw (IO.userError s!"{name} unexpected source error {msg}")
   | .ok _, some _ => throw (IO.userError s!"{name} expected a source trap")
-  IO.FS.writeFile (dir / s!"{name}.mlir") (VeIR.print m)
-  IO.FS.writeFile (dir / s!"{name}.wire") (String.intercalate " " (wire.map toString))
+  writeTrial dir name m wire
 
 def tiny (body : List Stmt) (term : Term) : Function :=
   ⟨[], 2, #[⟨0, [], body, term⟩]⟩
@@ -95,14 +100,36 @@ def smoke (dir : System.FilePath) : IO Unit := do
   trial dir "undefPhi" undefPhi (trap := some "read of undefined local")
   let reused : Program := ⟨#[tiny [.assign 0 (lit 7)] (.ret (.var 64 0)), tiny [] (.ret (.var 64 0))]⟩
   trial dir "freshLocals" reused (calls ++ [⟨2, 1, []⟩]) (trap := some "read of undefined local")
-  -- A full trace is outside the replay precondition. Here the source completes
-  -- normally but the target capacity guard must prevent an out-of-range write.
-  let src ← IO.ofExcept (runInvocations p memory calls)
-  unless src.state.trace.size == 1 do throw (IO.userError "expected exactly one event")
-  let limited ← IO.ofExcept (VeIR.lower p memory calls 0)
-  let wire ← IO.ofExcept (VeIRCore.exec limited 50000)
-  let .ok (true, _, _, _) := VeIRCore.decodeWire memory calls 0 wire
+  -- The final address is legal for a one-byte access. One trace record
+  -- suffices even though source fuel is two. With zero slots the source
+  -- still succeeds, but the target takes the trace-capacity guard.
+  let last : UInt64 := 0xffffffffffffffff
+  let edge : MemoryLayout := ⟨[⟨last, 1⟩]⟩
+  let storeLast := single [.store 1 .little (lit last) (.literal 8 42)] (.ret (lit 7))
+  let src ← IO.ofExcept (runInvocations storeLast edge calls {} 2)
+  unless src.returns == #[7] && VeIRCore.expectedSnapshot edge src.state.memory == [some 42] &&
+      src.state.trace == #[⟨last, .store, last, 1, 42⟩] do
+    throw (IO.userError "unexpected maximum-address source result")
+  trial dir "maxTight" storeLast calls edge 1 (some [7]) (fuel := 2)
+  let limited ← IO.ofExcept (VeIR.lower storeLast edge calls 0)
+  let wire ← IO.ofExcept (VeIRCore.exec limited (VeIR.fuelBound limited calls 2))
+  let .ok (true, _, _, _) := VeIRCore.decodeWire edge calls 0 wire
     | throw (IO.userError "trace capacity guard failed")
+  writeTrial dir "maxUndersized" limited wire
+  -- The source can run with arbitrary state, but lowering starts fresh.
+  let layout : MemoryLayout := ⟨[⟨0, 1⟩]⟩
+  let seeded : State := ⟨({} : Memory).insert 0 42, #[⟨7, .store, 0, 1, 42⟩]⟩
+  let kept ← IO.ofExcept (runInvocations ⟨#[]⟩ layout [] seeded 0)
+  unless kept.state.memory[(0 : UInt64)]? == some 42 && kept.state.trace == seeded.trace do
+    throw (IO.userError "empty source calls failed to preserve the supplied initial state")
+  trial dir "emptyFresh" ⟨#[]⟩ [] layout 0 (some []) (fuel := 0)
+  -- The checker expands every syntactic call site, even in a dead block.
+  let dead : Program := ⟨#[⟨[], 0, #[⟨0, [], [], .ret (lit 7)⟩, ⟨1, [], [], .tailCall 0 []⟩]⟩]⟩
+  IO.ofExcept dead.validate
+  let finished ← IO.ofExcept (runInvocations dead memory calls {} 1)
+  unless finished.returns == #[7] && !VeIR.Plan.checkSites ⟨dead, memory, calls, 4⟩ do
+    throw (IO.userError "unexpected dead-recursion validation result")
+  reject "recursive tail call in a dead block" dead
   let forever := single [] (.br 0)
   let .error "instruction budget exhausted" := runInvocations forever memory calls {} 10
     | throw (IO.userError "source fuel error conflated")
