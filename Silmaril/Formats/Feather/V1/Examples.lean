@@ -67,6 +67,10 @@ example : Nonempty (LegacyFraming tiny) := by
       table.columns.map (·.values.type) = [.int32, .int32])
   | .error _ => false
 
+#guard fixture.read 44 4 = 12
+#guard fixture.read 38 2 = 12
+#guard fixture.read 56 8 = 2
+
 private def corrupt : KBytes :=
   fixture.slice 0 24 ++ .leaf 1 0xff ++ fixture.slice 25 (fixture.len - 25)
 
