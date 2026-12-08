@@ -496,11 +496,11 @@ private def arr4 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30, jNum 40]
 
 -- Error cases matching `jq` 1.8.1: string slice updates/deletes and non-array slice assignment.
 #guard
-  match run ".[1:3] = \"XY\"" (.str "abcdef") with
+  match run ".[1:3] = \"XY\"" (Lean.Json.str "abcdef") with
   | .ok { outputs := [], error? := some (.typeError "Cannot update string slices") } => true
   | _ => false
 #guard
-  match run "del(.[1:3])" (.str "abcdef") with
+  match run "del(.[1:3])" (Lean.Json.str "abcdef") with
   | .ok { outputs := [], error? := some (.typeError "Cannot delete fields from string") } => true
   | _ => false
 #guard
