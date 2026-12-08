@@ -502,13 +502,22 @@ evaluate that production rejects invalid limits; that converse is not proved.
 There is no fuel premise. The tests evaluate that decompile rejects invalid limits; that converse is
 not proved.
 
-Still open (byte side):
-- production `encodeModule?` succeeds on `memPlainMod mt` (LEB128 facts on the limits and the
-  section length);
-- a decoder-accepted byte string for `memPlainMod mt`. `BytesClosed` is proved, but no such
-  string is exhibited to instantiate it, so the positive encode → decode → pipeline → encode round
-  trip is not yet stated. `BytesClosed`'s encoder agreement holds even when the encoder fails: both
-  sides are then the same error.
+**Bytes (`Param/MemPlainBytes`, `Param/MemPlainBytesRoundTrip`).** Under `mt.Valid`, three
+separate claims, each named by its kind:
+- **encoder success, exact bytes:** production `encodeModule?` writes exactly
+  `header ++ memSec mt` (`encodeModule_memPlain`);
+- **a decoder-accepted witness:** production `decodeModule` reads those bytes as `memPlainMod mt`
+  (`decode_memPlain`);
+- **same-witness agreement:** the encoder's own output is that witness (`encode_decode_memPlain`).
+
+Composed with `bytesClosed_memPlain` through `bytesClosed_encoded`:
+- every accepted encoding goes through production decompile, render, parse and compile back to
+  `memPlainMod mt` and re-encodes to `header ++ memSec mt`, its canonical form
+  (`bytesClosed_encoded_memPlain`);
+- on the encoder's own bytes, the whole cycle returns exactly those bytes
+  (`bytes_roundTrip_memPlain`).
+
+No fuel premise. The converse (rejection of invalid memories) is not claimed.
 
 ### Evidence
 
