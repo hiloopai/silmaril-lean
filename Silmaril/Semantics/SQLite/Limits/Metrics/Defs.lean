@@ -140,20 +140,7 @@ def withinLimits (m : FragmentMetrics) (p : LimitProfile) : Bool :=
 /-- Forward: `withinLimits` true implies `WithinLimits`. -/
 theorem withinLimits_true {m : FragmentMetrics} {p : LimitProfile}
     (h : withinLimits m p = true) : WithinLimits m p := by
-  unfold withinLimits at h
-  -- `&&` is left-associative, so we peel from the right
-  have band {a b : Bool} (hab : (a && b) = true) : a = true ∧ b = true := by
-    cases a <;> simp_all
-  have ⟨r, h10⟩ := band h
-  have ⟨r, h9⟩  := band r
-  have ⟨r, h8⟩  := band r
-  have ⟨r, h7⟩  := band r
-  have ⟨r, h6⟩  := band r
-  have ⟨r, h5⟩  := band r
-  have ⟨r, h4⟩  := band r
-  have ⟨r, h3⟩  := band r
-  have ⟨h1, h2⟩ := band r
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩
+  simpa only [withinLimits, Bool.and_eq_true, and_assoc, WithinLimits] using h
 
 /-- Reverse: `WithinLimits` implies `withinLimits` true. -/
 theorem of_withinLimits {m : FragmentMetrics} {p : LimitProfile}

@@ -196,14 +196,8 @@ structure LimitProfile.Relaxes (wider stricter : LimitProfile) : Prop where
 /-- Look up the limit bound for any `LimitId` from a `Relaxes` proof. -/
 theorem LimitProfile.Relaxes.forId {wider stricter : LimitProfile}
     (rel : wider.Relaxes stricter) (id : LimitId) :
-    stricter.get id ≤ wider.get id :=
-  match id with
-  | .length => rel.length | .sqlLength => rel.sqlLength | .column => rel.column
-  | .exprDepth => rel.exprDepth | .compoundSelect => rel.compoundSelect
-  | .vdbeOp => rel.vdbeOp | .functionArg => rel.functionArg
-  | .attached => rel.attached | .likePatternLength => rel.likePatternLength
-  | .variableNumber => rel.variableNumber | .triggerDepth => rel.triggerDepth
-  | .workerThreads => rel.workerThreads
+    stricter.get id ≤ wider.get id := by
+  cases rel; cases id <;> assumption
 
 /-- `Relaxes` is reflexive. -/
 theorem LimitProfile.Relaxes.refl (p : LimitProfile) : p.Relaxes p :=
@@ -213,20 +207,9 @@ theorem LimitProfile.Relaxes.refl (p : LimitProfile) : p.Relaxes p :=
 
 /-- `Relaxes` is transitive. -/
 theorem LimitProfile.Relaxes.trans {a b c : LimitProfile}
-    (hab : a.Relaxes b) (hbc : b.Relaxes c) : a.Relaxes c :=
-  ⟨Nat.le_trans hbc.length hab.length,
-   Nat.le_trans hbc.sqlLength hab.sqlLength,
-   Nat.le_trans hbc.column hab.column,
-   Nat.le_trans hbc.exprDepth hab.exprDepth,
-   Nat.le_trans hbc.compoundSelect hab.compoundSelect,
-   Nat.le_trans hbc.vdbeOp hab.vdbeOp,
-   Nat.le_trans hbc.functionArg hab.functionArg,
-   Nat.le_trans hbc.attached hab.attached,
-   Nat.le_trans hbc.likePatternLength hab.likePatternLength,
-   Nat.le_trans hbc.variableNumber hab.variableNumber,
-   Nat.le_trans hbc.triggerDepth hab.triggerDepth,
-   Nat.le_trans hbc.workerThreads hab.workerThreads,
-   Nat.le_trans hbc.joinTableCap hab.joinTableCap⟩
+    (hab : a.Relaxes b) (hbc : b.Relaxes c) : a.Relaxes c := by
+  cases hab; cases hbc
+  constructor <;> omega
 
 /-- `get` after `set` on the same id returns the new value. -/
 theorem LimitProfile.get_set_same (p : LimitProfile) (id : LimitId) (val : Nat) :

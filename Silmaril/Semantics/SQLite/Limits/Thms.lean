@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Semantics.SQLite.Limits.Metrics.Defs
+import Silmaril.Proofs.Semantics.SQLite.Limits.Metrics
 
 /-!
 # Limit Profile Theorems
@@ -13,29 +14,13 @@ under embeddings, and decidability/reflection properties.
 
 namespace Silmaril.SQLite.Limits
 
-private theorem checkMetric_mono {m : Option Nat} {a b : Nat}
-    (hab : a ≤ b) (h : checkMetric m a = true) : checkMetric m b = true := by
-  cases m with
-  | none => simp [checkMetric]
-  | some n => simp [checkMetric] at h ⊢; exact Nat.le_trans h hab
-
 /-- **Monotonicity**: if metrics are within a stricter profile and
     the wider profile relaxes it, the metrics are within the wider
     profile. This is the key property for limit subsumption. -/
 theorem WithinLimits.mono {m : FragmentMetrics} {stricter wider : LimitProfile}
     (h : WithinLimits m stricter) (rel : wider.Relaxes stricter) :
-    WithinLimits m wider := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
-  exact ⟨checkMetric_mono rel.exprDepth h1,
-         checkMetric_mono rel.compoundSelect h2,
-         checkMetric_mono rel.functionArg h3,
-         checkMetric_mono rel.joinTableCap h4,
-         checkMetric_mono rel.variableNumber h5,
-         checkMetric_mono rel.column h6,
-         checkMetric_mono rel.column h7,
-         checkMetric_mono rel.column h8,
-         checkMetric_mono rel.column h9,
-         checkMetric_mono rel.column h10⟩
+    WithinLimits m wider :=
+  Proofs.WithinLimits.mono h rel
 
 /-- Coercion: a bounded fragment under a stricter profile lifts to
     any wider profile. -/
@@ -48,26 +33,8 @@ def BoundedFragment.relax {stricter wider : LimitProfile}
     their merge is too. -/
 theorem WithinLimits.merge {a b : FragmentMetrics} {p : LimitProfile}
     (ha : WithinLimits a p) (hb : WithinLimits b p) :
-    WithinLimits (a.merge b) p := by
-  obtain ⟨ha1, ha2, ha3, ha4, ha5, ha6, ha7, ha8, ha9, ha10⟩ := ha
-  obtain ⟨hb1, hb2, hb3, hb4, hb5, hb6, hb7, hb8, hb9, hb10⟩ := hb
-  exact ⟨mergeOpt_within ha1 hb1, mergeOpt_within ha2 hb2,
-         mergeOpt_within ha3 hb3, mergeOpt_within ha4 hb4,
-         mergeOpt_within ha5 hb5, mergeOpt_within ha6 hb6,
-         mergeOpt_within ha7 hb7, mergeOpt_within ha8 hb8,
-         mergeOpt_within ha9 hb9, mergeOpt_within ha10 hb10⟩
-where
-  mergeOpt_within {a b : Option Nat} {bound : Nat}
-      (ha : checkMetric a bound = true) (hb : checkMetric b bound = true) :
-      checkMetric (FragmentMetrics.merge.mergeOpt a b) bound = true := by
-    cases a with
-    | none => exact hb
-    | some na =>
-      cases b with
-      | none => exact ha
-      | some nb =>
-        simp [FragmentMetrics.merge.mergeOpt, checkMetric] at ha hb ⊢
-        exact Nat.max_le.mpr ⟨ha, hb⟩
+    WithinLimits (a.merge b) p :=
+  Proofs.WithinLimits.merge ha hb
 
 /-- `WithinLimits` is decidable. -/
 instance (m : FragmentMetrics) (p : LimitProfile) : Decidable (WithinLimits m p) :=
@@ -87,24 +54,8 @@ theorem WithinLimits.of_le_metrics {m₁ m₂ : FragmentMetrics} {p : LimitProfi
     (h_order : ∀ (n : Nat), m₁.orderByCount = some n → ∃ (k : Nat), m₂.orderByCount = some k ∧ n ≤ k)
     (h_ins : ∀ (n : Nat), m₁.insertValueCount = some n → ∃ (k : Nat), m₂.insertValueCount = some k ∧ n ≤ k)
     (h_upd : ∀ (n : Nat), m₁.updateSetCount = some n → ∃ (k : Nat), m₂.updateSetCount = some k ∧ n ≤ k) :
-    WithinLimits m₁ p := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
-  exact ⟨le_of_bound h1 h_expr, le_of_bound h2 h_comp,
-         le_of_bound h3 h_arity, le_of_bound h4 h_join,
-         le_of_bound h5 h_param, le_of_bound h6 h_proj,
-         le_of_bound h7 h_group, le_of_bound h8 h_order,
-         le_of_bound h9 h_ins, le_of_bound h10 h_upd⟩
-where
-  le_of_bound {m₁ m₂ : Option Nat} {bound : Nat}
-      (h : checkMetric m₂ bound = true)
-      (hle : ∀ (n : Nat), m₁ = some n → ∃ (k : Nat), m₂ = some k ∧ n ≤ k) :
-      checkMetric m₁ bound = true := by
-    cases hm : m₁ with
-    | none => simp [checkMetric]
-    | some n =>
-      obtain ⟨k, hk, hnk⟩ := hle n hm
-      rw [hk] at h
-      simp [checkMetric] at h ⊢
-      exact Nat.le_trans hnk h
+    WithinLimits m₁ p :=
+  Proofs.WithinLimits.of_le_metrics h h_expr h_comp h_arity h_join h_param
+    h_proj h_group h_order h_ins h_upd
 
 end Silmaril.SQLite.Limits

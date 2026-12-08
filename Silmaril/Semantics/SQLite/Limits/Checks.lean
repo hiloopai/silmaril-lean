@@ -1,15 +1,14 @@
 module
 
 import Silmaril.Semantics.SQLite.Limits.Thms
-import Silmaril.Semantics.SQLite.Limits.Adapter.Compile.Thms
 import Silmaril.Semantics.SQLite.Limits.Adapter.HostParam.Defs
 import Silmaril.Semantics.SQLite.Limits.Config.Thms
 
 /-!
 # Build checks for the SQLite Limits module
 
-Imports all definition and theorem files to verify they compile
-together without sorry or new axioms.
+The machine adapter has its own checks in
+`Silmaril.Machine.SQLite.Limits.Adapter.Compile.Checks`.
 -/
 
 section LimitProfileChecks
@@ -40,40 +39,6 @@ example (m : FragmentMetrics) (p : LimitProfile) :
   withinLimits_iff m p
 
 end LimitProfileChecks
-
-section CompileAdapterChecks
-
-open Silmaril.SQLite.Limits
-open Silmaril.SQLite.Limits.Adapter.Compile
-open Silmaril.Machine.SQLite.VirtualMachine.Writable.Compile
-
--- Stmt is Measurable
-#check (inferInstance : Measurable Stmt)
-
--- A simple scan is within default limits (join ≤ 64, width ≤ 2000)
-example : WithinLimits (measureStmt (Stmt.scan ⟨⟨0⟩, ⟨0⟩⟩ 5)) LimitProfile.default :=
-  scan_within (by decide) (by decide)
-
--- A simple insert is within default limits
-example : WithinLimits (measureStmt (Stmt.insert ⟨⟨0⟩, ⟨0⟩⟩ [.null, .null])) LimitProfile.default :=
-  insert_within (by decide) (by decide)
-
--- A scan with width 2001 exceeds the default column limit
-example : ¬ WithinLimits (measureStmt (Stmt.scan ⟨⟨0⟩, ⟨0⟩⟩ 2001)) LimitProfile.default := by
-  intro h
-  have := h.2.2.2.2.2.1
-  simp [checkMetric, measureStmt, LimitProfile.default] at this
-
--- A profile with column limit 3000 accepts width 2001
-example : WithinLimits (measureStmt (Stmt.scan ⟨⟨0⟩, ⟨0⟩⟩ 2001))
-    { (LimitProfile.default) with column := 3000 } :=
-  scan_within (by decide) (by decide)
-
--- Script check: empty script is within any profile
-example (p : LimitProfile) : WithinLimits (measureScript []) p :=
-  WithinLimits.empty p
-
-end CompileAdapterChecks
 
 section HostParamAdapterChecks
 
@@ -470,3 +435,171 @@ example : compileDecode (⊤ : WithTop ℕ) = 0 := rfl
 -- but the return value would be the PRIOR raw value (not modeled here)
 
 end ConfigChecks
+
+namespace Silmaril.SQLite.Limits
+
+section SemanticExamples
+
+/-- `x ⊓ ⊤ = x` for depth: meet with "no limit" = the original limit. -/
+example (x : WithTop ℕ) : x ⊓ ⊤ = x := by simp
+example (x : WithTop ℕ) : ⊤ ⊓ x = x := by simp
+
+/-- `x ⊔ ⊤ = ⊤` for depth: join with "no limit" = "no limit". -/
+example (x : WithTop ℕ) : x ⊔ ⊤ = ⊤ := by simp
+example (x : WithTop ℕ) : ⊤ ⊔ x = ⊤ := by simp
+
+/-- ↑n ≤ ⊤: every finite limit is below "no limit". -/
+example (n : ℕ) : (↑n : WithTop ℕ) ≤ ⊤ := le_top
+
+/-- ⊥ of SemanticProfile has finite-zero depth, not ⊤. -/
+example : SemanticProfile.bottom.exprDepth = ↑(0 : ℕ) := rfl
+example : SemanticProfile.bottom.exprDepth ≠ (⊤ : WithTop ℕ) := by
+  simp [SemanticProfile.bottom]
+
+/-- Meet on SemanticProfile is below each argument. -/
+example (a b : SemanticProfile) : a.Relaxes (a.meet b) :=
+  ⟨min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left ..⟩
+
+/-- Join on SemanticProfile is above each argument. -/
+example (a b : SemanticProfile) : (a.join b).Relaxes a :=
+  ⟨le_max_left .., le_max_left .., le_max_left ..,
+   le_max_left .., le_max_left .., le_max_left ..,
+   le_max_left .., le_max_left .., le_max_left ..,
+   le_max_left .., le_max_left .., le_max_left ..,
+   le_max_left ..⟩
+
+/-- Bot of SemanticProfile is below everything. -/
+example (a : SemanticProfile) : a.Relaxes SemanticProfile.bottom :=
+  ⟨Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
+   SemanticProfile.coe_zero_le _, SemanticProfile.coe_zero_le _,
+   Nat.zero_le _,
+   Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
+   Nat.zero_le _, Nat.zero_le _,
+   Nat.zero_le _, Nat.zero_le _⟩
+
+/-- Default profile has finite depth (exprDepth = 1000). -/
+example : LimitProfile.default.toSemantic.exprDepth = ↑(1000 : ℕ) := by
+  simp [LimitProfile.toSemantic, compileEncode, LimitProfile.default]
+
+/-- A compile-time-disabled profile has ⊤ depth. -/
+example : ({ exprDepth := 0 } : LimitProfile).toSemantic.exprDepth = ⊤ := by
+  simp [LimitProfile.toSemantic, compileEncode]
+
+/-- Finite depth in the semantic profile stays finite after roundtrip. -/
+example (n : ℕ) (hn : 0 < n) :
+    ({ exprDepth := n } : LimitProfile).toSemantic.exprDepth = ↑n := by
+  simp [LimitProfile.toSemantic, compileEncode]
+  omega
+
+end SemanticExamples
+
+end Silmaril.SQLite.Limits
+
+namespace Silmaril.SQLite.Limits
+
+section Examples
+
+-- ---- Source-admissibility boundaries ----
+
+/-- Column bound 32767 is source-admissible (at the `#if` cap). -/
+example : ({ column := 32767 } : LimitProfile).SourceAdmissible .sqlite3461 := by decide
+
+/-- Column bound 32768 is NOT source-admissible (exceeds the `#if` cap). -/
+example : ¬ ({ column := 32768 } : LimitProfile).SourceAdmissible .sqlite3461 := by
+  intro ⟨_, _, h, _⟩; simp [SourceBounds.sqlite3461] at h
+
+/-- Function-arg bound 127 is admissible for 3.46.1 (at the `#if` cap). -/
+example : ({ functionArg := 127 } : LimitProfile).SourceAdmissible .sqlite3461 := by decide
+
+/-- Function-arg bound 128 is NOT admissible for 3.46.1. -/
+example : ¬ ({ functionArg := 128 } : LimitProfile).SourceAdmissible .sqlite3461 := by
+  intro ⟨_, _, _, _, _, h, _⟩; simp [SourceBounds.sqlite3461] at h
+
+/-- Function-arg bound 128 IS admissible for 3.51.0 (cap widened to 32767). -/
+example : ({ functionArg := 128 } : LimitProfile).SourceAdmissible .sqlite3510 := by decide
+
+/-- Function-arg bound 32767 is admissible for 3.51.0. -/
+example : ({ functionArg := 32767 } : LimitProfile).SourceAdmissible .sqlite3510 := by decide
+
+/-- Function-arg bound 32768 is NOT admissible for 3.51.0. -/
+example : ¬ ({ functionArg := 32768 } : LimitProfile).SourceAdmissible .sqlite3510 := by
+  intro ⟨_, _, _, _, _, h, _⟩; simp [SourceBounds.sqlite3510] at h
+
+/-- Attached bound 125 is admissible (at the `#if` cap). -/
+example : ({ attached := 125 } : LimitProfile).SourceAdmissible .sqlite3461 := by decide
+
+/-- Attached bound 126 is NOT admissible. -/
+example : ¬ ({ attached := 126 } : LimitProfile).SourceAdmissible .sqlite3461 := by
+  intro ⟨_, _, _, _, _, _, h, _⟩; simp [SourceBounds.sqlite3461] at h
+
+/-- Worker threads bound 50 is admissible. -/
+example : ({ workerThreads := 50 } : LimitProfile).SourceAdmissible .sqlite3461 := by decide
+
+/-- Worker threads bound 51 is NOT admissible. -/
+example : ¬ ({ workerThreads := 51 } : LimitProfile).SourceAdmissible .sqlite3461 := by
+  intro ⟨_, _, _, _, _, _, _, _, _, _, h, _⟩; simp [SourceBounds.sqlite3461] at h
+
+/-- Cross-field constraint: sqlLength > length is rejected. -/
+example : ¬ ({ length := 500, sqlLength := 600 } : LimitProfile).SourceAdmissible .sqlite3461 := by
+  intro ⟨_, _, _, _, _, _, _, _, _, _, _, h⟩; simp at h
+
+-- ---- Zero-disabled semantics ----
+
+example : effectiveBound .zeroDisables 0 = none := rfl
+example : effectiveBound .zeroDisables 1000 = some 1000 := rfl
+example : effectiveBound .zeroIsLiteral 0 = some 0 := rfl
+example : checkEffective (some 999999) none = true := rfl
+
+-- ---- Security profile projections ----
+
+/-- The security profile sets column to 100 (from default 2000). -/
+example : LimitProfile.security3461.column = 100 := rfl
+
+/-- The security profile sets exprDepth to 10 (from default 1000). -/
+example : LimitProfile.security3461.exprDepth = 10 := rfl
+
+/-- The security profile disables ATTACH (attached = 0). -/
+example : LimitProfile.security3461.attached = 0 := rfl
+
+/-- workerThreads is not overridden → inherits default (0). -/
+example : LimitProfile.security3461.workerThreads = 0 := rfl
+
+/-- joinTableCap is hard, not adjustable → inherits (64). -/
+example : LimitProfile.security3461.hard.joinTableCap = 64 := rfl
+
+-- ---- Raw meet/join examples ----
+
+/-- Raw meet is a lower bound. -/
+example (a b : LimitProfile) : a.meet b ≤ a := LimitProfile.meet_le_left a b
+
+/-- Raw join is an upper bound. -/
+example (a b : LimitProfile) : a ≤ a.join b := LimitProfile.le_max_left a b
+
+/-- LE and Relaxes correspond. -/
+example (a b : LimitProfile) (h : a ≤ b) : b.Relaxes a := h
+example (a b : LimitProfile) (h : b.Relaxes a) : a ≤ b := h
+
+/-- Fieldwise simp: meet projections reduce to Nat.min. -/
+example (a b : LimitProfile) (h : a.column ≤ 100) : (a.meet b).column ≤ 100 := by simp; omega
+
+/-- Security meet default = security (security is rawly below default). -/
+example : (LimitProfile.security3461.meet .default) = .security3461 := by
+  have h := LimitProfile.security_le_default
+  apply LimitProfile.le_antisymm (LimitProfile.meet_le_left ..)
+  exact LimitProfile.le_meet (le_refl _) h
+
+/-- BoundedConfig meet preserves the tighter profile. -/
+example : (BoundedConfig.meet .security3461 .default).config
+    = LimitProfile.security3461 := by
+  simp only [BoundedConfig.meet]
+  have h := LimitProfile.security_le_default
+  apply LimitProfile.le_antisymm (LimitProfile.meet_le_left ..)
+  exact LimitProfile.le_meet (le_refl _) h
+
+end Examples
+
+end Silmaril.SQLite.Limits

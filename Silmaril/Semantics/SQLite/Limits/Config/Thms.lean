@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Semantics.SQLite.Limits.Config.Defs
 public import Silmaril.Semantics.SQLite.Limits.Thms
+import Silmaril.Proofs.Semantics.SQLite.Limits.Config.Bounds
 
 /-!
 # Effective Semantics and WithinLimits Connection
@@ -47,83 +48,15 @@ profiles, it is equivalent to `EffectiveWithinLimits` via `toSemantic`.
 
 namespace Silmaril.SQLite.Limits
 
--- ============================================================
--- § 1  Effective WithinLimits
--- ============================================================
-
-/-- `EffectiveWithinLimits m p` holds when every applicable metric in `m`
-    is within the **effective** limit of profile `p`, accounting for
-    0-disabled fields.
-
-    For `exprDepth` and `compoundSelect` (the two AST-checked fields with
-    `zeroPolicy = .zeroDisables`), a raw value of 0 means "no limit"
-    (the check is skipped). For all other AST-checked fields, the
-    effective and raw bounds are identical. -/
-def EffectiveWithinLimits (m : FragmentMetrics) (p : LimitProfile) : Prop :=
-  checkEffective m.exprHeight (effectiveBound .zeroDisables p.exprDepth) = true ∧
-  checkEffective m.compoundSelectTerms (effectiveBound .zeroDisables p.compoundSelect) = true ∧
-  checkMetric m.maxFunctionArity p.functionArg = true ∧
-  checkMetric m.joinSources p.hard.joinTableCap = true ∧
-  checkMetric m.maxHostParamIndex p.variableNumber = true ∧
-  checkMetric m.projectionWidth p.column = true ∧
-  checkMetric m.groupByCount p.column = true ∧
-  checkMetric m.orderByCount p.column = true ∧
-  checkMetric m.insertValueCount p.column = true ∧
-  checkMetric m.updateSetCount p.column = true
-
-instance (m : FragmentMetrics) (p : LimitProfile) : Decidable (EffectiveWithinLimits m p) :=
-  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
-
--- ============================================================
--- § 2  Raw → Effective (conservative direction)
--- ============================================================
-
-/-- A raw `checkMetric` pass implies `checkEffective` pass for the
-    same field under any zero policy. -/
-private theorem checkMetric_to_checkEffective {m : Option Nat} {bound : Nat}
-    {pol : ZeroPolicy}
-    (h : checkMetric m bound = true) :
-    checkEffective m (effectiveBound pol bound) = true := by
-  cases m with
-  | none =>
-    cases pol <;> cases bound <;> simp [checkEffective, effectiveBound]
-  | some n =>
-    simp [checkMetric] at h
-    cases pol with
-    | zeroIsLiteral => simp [effectiveBound, checkEffective]; exact h
-    | zeroDisables =>
-      cases bound with
-      | zero => simp [effectiveBound, checkEffective]
-      | succ k => simp [effectiveBound, checkEffective]; exact h
+/-! ## Raw → Effective (conservative direction) -/
 
 /-- Raw `WithinLimits` implies `EffectiveWithinLimits`: the raw predicate
     is strictly more conservative (rejects more queries). -/
 theorem WithinLimits.toEffective {m : FragmentMetrics} {p : LimitProfile}
-    (h : WithinLimits m p) : EffectiveWithinLimits m p := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
-  exact ⟨checkMetric_to_checkEffective h1,
-         checkMetric_to_checkEffective h2,
-         h3, h4, h5, h6, h7, h8, h9, h10⟩
+    (h : WithinLimits m p) : EffectiveWithinLimits m p :=
+  Proofs.WithinLimits.toEffective h
 
--- ============================================================
--- § 3  Effective → Raw (when bounds are positive)
--- ============================================================
-
-/-- When `bound > 0`, `checkEffective m (effectiveBound .zeroDisables bound)`
-    reduces to `checkMetric m bound`. -/
-private theorem checkEffective_to_checkMetric {m : Option Nat} {bound : Nat}
-    (hpos : 0 < bound)
-    (h : checkEffective m (effectiveBound .zeroDisables bound) = true) :
-    checkMetric m bound = true := by
-  cases m with
-  | none => simp [checkMetric]
-  | some n =>
-    cases bound with
-    | zero => omega
-    | succ k =>
-      simp [effectiveBound, checkEffective] at h
-      simp [checkMetric]
-      exact h
+/-! ## Effective → Raw (when bounds are positive) -/
 
 /-- When all 0-disabled AST-checked bounds are positive, `EffectiveWithinLimits`
     and `WithinLimits` are equivalent.
@@ -133,65 +66,10 @@ private theorem checkEffective_to_checkMetric {m : Option Nat} {bound : Nat}
     predicates coincide. -/
 theorem effectiveWithinLimits_iff_of_pos {m : FragmentMetrics} {p : LimitProfile}
     (h_expr : 0 < p.exprDepth) (h_comp : 0 < p.compoundSelect) :
-    EffectiveWithinLimits m p ↔ WithinLimits m p := by
-  constructor
-  · intro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩
-    exact ⟨checkEffective_to_checkMetric h_expr h1,
-           checkEffective_to_checkMetric h_comp h2,
-           h3, h4, h5, h6, h7, h8, h9, h10⟩
-  · exact WithinLimits.toEffective
+    EffectiveWithinLimits m p ↔ WithinLimits m p :=
+  Proofs.effectiveWithinLimits_iff_of_pos h_expr h_comp
 
--- ============================================================
--- § 4  Effective Monotonicity
--- ============================================================
-
-/-- Per-field effective relaxation for a 0-disabled bound.
-    `0` is top (most permissive), so "wider relaxes stricter" means:
-    * if stricter is unlimited (0), wider must also be unlimited (0)
-    * if stricter has a bound (> 0), wider is either unlimited (0) or ≥ -/
-def effectiveFieldRelaxes (wider_val stricter_val : Nat) : Prop :=
-  (stricter_val = 0 → wider_val = 0) ∧
-  (0 < stricter_val → stricter_val ≤ wider_val ∨ wider_val = 0)
-
-instance (w s : Nat) : Decidable (effectiveFieldRelaxes w s) :=
-  inferInstanceAs (Decidable (_ ∧ _))
-
-/-- Monotonicity for a single metric against an effectively-relaxed
-    0-disabled bound. -/
-private theorem effectiveField_checkEffective_mono
-    {m : Option Nat} {wider_val stricter_val : Nat}
-    (hrel : effectiveFieldRelaxes wider_val stricter_val)
-    (h : checkEffective m (effectiveBound .zeroDisables stricter_val) = true) :
-    checkEffective m (effectiveBound .zeroDisables wider_val) = true := by
-  obtain ⟨h_zero, h_pos⟩ := hrel
-  cases m with
-  | none =>
-    cases wider_val <;> simp [effectiveBound, checkEffective]
-  | some n =>
-    cases stricter_val with
-    | zero =>
-      -- stricter = 0 (unlimited) → wider must be 0 (unlimited)
-      have := h_zero rfl; subst this
-      simp [effectiveBound, checkEffective]
-    | succ k =>
-      -- stricter > 0
-      simp [effectiveBound, checkEffective] at h
-      have hp := h_pos (by omega)
-      cases hp with
-      | inl hle =>
-        cases wider_val with
-        | zero => simp [effectiveBound, checkEffective]
-        | succ j =>
-          simp [effectiveBound, checkEffective]; omega
-      | inr hw0 =>
-        subst hw0; simp [effectiveBound, checkEffective]
-
-/-- Monotonicity for `checkMetric` under plain `≤`. -/
-private theorem checkMetric_mono' {m : Option Nat} {a b : Nat}
-    (hab : a ≤ b) (h : checkMetric m a = true) : checkMetric m b = true := by
-  cases m with
-  | none => simp [checkMetric]
-  | some n => simp [checkMetric] at h ⊢; exact Nat.le_trans h hab
+/-! ## Effective Monotonicity -/
 
 /-- `EffectiveWithinLimits` is monotone under effective relaxation:
     if metrics satisfy the stricter profile and the wider profile
@@ -207,22 +85,10 @@ theorem EffectiveWithinLimits.mono {m : FragmentMetrics}
     (h_join : stricter.hard.joinTableCap ≤ wider.hard.joinTableCap)
     (h_var : stricter.variableNumber ≤ wider.variableNumber)
     (h_col : stricter.column ≤ wider.column) :
-    EffectiveWithinLimits m wider := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
-  exact ⟨effectiveField_checkEffective_mono h_expr h1,
-         effectiveField_checkEffective_mono h_comp h2,
-         checkMetric_mono' h_func h3,
-         checkMetric_mono' h_join h4,
-         checkMetric_mono' h_var h5,
-         checkMetric_mono' h_col h6,
-         checkMetric_mono' h_col h7,
-         checkMetric_mono' h_col h8,
-         checkMetric_mono' h_col h9,
-         checkMetric_mono' h_col h10⟩
+    EffectiveWithinLimits m wider :=
+  Proofs.EffectiveWithinLimits.mono h h_expr h_comp h_func h_join h_var h_col
 
--- ============================================================
--- § 5  Relaxes implies Effective Relaxes (when both positive)
--- ============================================================
+/-! ## Relaxes implies Effective Relaxes (when both positive) -/
 
 /-- Raw `≤` implies effective field relaxation when the stricter bound
     is positive: if `0 < s` and `s ≤ w`, then `w` effectively relaxes `s`. -/
@@ -245,9 +111,7 @@ theorem EffectiveWithinLimits.mono_of_relaxes_pos {m : FragmentMetrics}
     (effectiveFieldRelaxes_of_le_pos rel.compoundSelect h_comp)
     rel.functionArg rel.joinTableCap rel.variableNumber rel.column
 
--- ============================================================
--- § 6  Empty fragment
--- ============================================================
+/-! ## Empty fragment -/
 
 /-- The empty fragment satisfies `EffectiveWithinLimits` for any profile. -/
 theorem EffectiveWithinLimits.empty (p : LimitProfile) :
@@ -256,9 +120,7 @@ theorem EffectiveWithinLimits.empty (p : LimitProfile) :
     checkMetric, checkEffective, effectiveBound]
   cases p.exprDepth <;> cases p.compoundSelect <;> simp
 
--- ============================================================
--- § 7  Default profile connection
--- ============================================================
+/-! ## Default profile connection -/
 
 /-- The default profile has positive 0-disabled AST bounds, so raw and
     effective predicates agree. -/
@@ -272,74 +134,7 @@ theorem effectiveWithinLimits_iff_default (m : FragmentMetrics) :
     EffectiveWithinLimits m .default ↔ WithinLimits m .default :=
   effectiveWithinLimits_iff_of_pos default_pos_exprDepth default_pos_compoundSelect
 
--- ============================================================
--- § 8  Semantic WithinLimits
--- ============================================================
-
-/-- `SemanticWithinLimits m s` holds when every applicable metric in `m`
-    is within the semantic limit of profile `s`.
-
-    For the two AST-checked zero-disabled fields (`exprDepth`,
-    `compoundSelect`), the bound is `WithTop ℕ`:
-    * `⊤` → passes everything (unlimited)
-    * `↑b` → metric must be `≤ b` (including `↑0` = rejects positive measurements)
-
-    For all other AST-checked fields, the bound is plain `ℕ`, checked
-    with `checkMetric` as in `WithinLimits`.
-
-    **This is the primary acceptance predicate** for semantic profiles.
-    It is monotone in the semantic order (`SemanticProfile.Relaxes`)
-    without qualifications — unlike `EffectiveWithinLimits`, which
-    requires `effectiveFieldRelaxes` for the zero-disabled fields.
-
-    For compile-time profiles, use `LimitProfile.toSemantic` to convert
-    and then apply this predicate. For runtime-modified profiles (after
-    `sqlite3_limit()`), work directly in `SemanticProfile`. -/
-def SemanticWithinLimits (m : FragmentMetrics) (s : SemanticProfile) : Prop :=
-  checkSemanticBound m.exprHeight s.exprDepth = true ∧
-  checkSemanticBound m.compoundSelectTerms s.compoundSelect = true ∧
-  checkMetric m.maxFunctionArity s.functionArg = true ∧
-  checkMetric m.joinSources s.hard.joinTableCap = true ∧
-  checkMetric m.maxHostParamIndex s.variableNumber = true ∧
-  checkMetric m.projectionWidth s.column = true ∧
-  checkMetric m.groupByCount s.column = true ∧
-  checkMetric m.orderByCount s.column = true ∧
-  checkMetric m.insertValueCount s.column = true ∧
-  checkMetric m.updateSetCount s.column = true
-
-instance (m : FragmentMetrics) (s : SemanticProfile) :
-    Decidable (SemanticWithinLimits m s) :=
-  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
-
--- ============================================================
--- § 9  Semantic WithinLimits: Monotonicity
--- ============================================================
-
-/-- `checkSemanticBound` is monotone in the bound: larger bound → passes
-    more metrics. -/
-private theorem checkSemanticBound_mono {m : Option Nat} {a b : WithTop ℕ}
-    (hab : a ≤ b) (h : checkSemanticBound m a = true) :
-    checkSemanticBound m b = true := by
-  cases m with
-  | none =>
-    -- none metric always passes regardless of bound
-    cases b with
-    | top => rfl
-    | coe _ => rfl
-  | some n =>
-    cases b with
-    | top =>
-      -- ⊤ bound always passes
-      rfl
-    | coe b' =>
-      cases a with
-      | top =>
-        -- ⊤ ≤ ↑b' is impossible
-        exact absurd hab (not_le.mpr (WithTop.coe_lt_top b'))
-      | coe a' =>
-        simp only [checkSemanticBound, decide_eq_true_eq] at h ⊢
-        have hab' : a' ≤ b' := by exact_mod_cast hab
-        exact le_trans h hab'
+/-! ## Semantic WithinLimits: Monotonicity -/
 
 /-- `SemanticWithinLimits` is monotone in the semantic order: if
     `s` relaxes `t` and metrics satisfy `t`, they satisfy `s`.
@@ -349,22 +144,10 @@ private theorem checkSemanticBound_mono {m : Option Nat} {a b : WithTop ℕ}
     needed for `EffectiveWithinLimits`. -/
 theorem SemanticWithinLimits.mono {m : FragmentMetrics} {t s : SemanticProfile}
     (h : SemanticWithinLimits m t) (rel : s.Relaxes t) :
-    SemanticWithinLimits m s := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
-  exact ⟨checkSemanticBound_mono rel.exprDepth h1,
-         checkSemanticBound_mono rel.compoundSelect h2,
-         checkMetric_mono' rel.functionArg h3,
-         checkMetric_mono' rel.joinTableCap h4,
-         checkMetric_mono' rel.variableNumber h5,
-         checkMetric_mono' rel.column h6,
-         checkMetric_mono' rel.column h7,
-         checkMetric_mono' rel.column h8,
-         checkMetric_mono' rel.column h9,
-         checkMetric_mono' rel.column h10⟩
+    SemanticWithinLimits m s :=
+  Proofs.SemanticWithinLimits.mono h rel
 
--- ============================================================
--- § 10  Semantic WithinLimits: Empty Fragment
--- ============================================================
+/-! ## Semantic WithinLimits: Empty Fragment -/
 
 /-- The empty fragment satisfies `SemanticWithinLimits` for any profile. -/
 theorem SemanticWithinLimits.empty (s : SemanticProfile) :
@@ -373,29 +156,7 @@ theorem SemanticWithinLimits.empty (s : SemanticProfile) :
     checkMetric, checkSemanticBound]
   cases s.exprDepth <;> cases s.compoundSelect <;> simp
 
--- ============================================================
--- § 11  Equivalence with EffectiveWithinLimits on Compile Profiles
--- ============================================================
-
-/-- `checkSemanticBound` on a compile-encoded value equals `checkEffective`
-    with `effectiveBound .zeroDisables`. This is the per-field equivalence
-    between semantic and effective checking for compile-time profiles. -/
-private theorem checkSemanticBound_compileEncode (metric : Option Nat) (n : ℕ) :
-    checkSemanticBound metric (compileEncode n)
-    = checkEffective metric (effectiveBound .zeroDisables n) := by
-  cases n with
-  | zero =>
-    -- compileEncode 0 = ⊤ = none, effectiveBound .zeroDisables 0 = none
-    simp only [compileEncode, effectiveBound, ite_true]
-    cases metric with
-    | none => rfl
-    | some _ => rfl
-  | succ k =>
-    -- compileEncode (k+1) = some (k+1), effectiveBound (k+1) = some (k+1)
-    simp only [compileEncode, effectiveBound, Nat.succ_ne_zero, ite_false]
-    cases metric with
-    | none => rfl
-    | some _ => rfl
+/-! ## Equivalence with EffectiveWithinLimits on Compile Profiles -/
 
 /-- For compile-time profiles, `SemanticWithinLimits` on the semantic
     representation is equivalent to `EffectiveWithinLimits` on the raw
@@ -412,20 +173,46 @@ private theorem checkSemanticBound_compileEncode (metric : Option Nat) (n : ℕ)
     with raw 0 would incorrectly treat it as disabled. -/
 theorem semanticWithinLimits_iff_effective (m : FragmentMetrics)
     (p : LimitProfile) :
-    SemanticWithinLimits m p.toSemantic ↔ EffectiveWithinLimits m p := by
-  unfold SemanticWithinLimits EffectiveWithinLimits
-  dsimp only [LimitProfile.toSemantic]
-  simp only [checkSemanticBound_compileEncode]
+    SemanticWithinLimits m p.toSemantic ↔ EffectiveWithinLimits m p :=
+  Proofs.semanticWithinLimits_iff_effective m p
 
 /-- Repeated queries and updates preserve the bound for the same build. -/
 theorem exprDepthLimitRequest_valid {compileMax : ℕ} {s : SemanticProfile}
     (h : ExprDepthValid compileMax s) (req : Option ℕ) :
-    ExprDepthValid compileMax (exprDepthLimitRequest compileMax s req) := by
-  cases compileMax with
-  | zero => exact h
-  | succ n =>
-    cases req with
-    | none => exact h
-    | some v => exact exprDepthLimitRequest_le_compileMax (Nat.succ_pos n) s
+    ExprDepthValid compileMax (exprDepthLimitRequest compileMax s req) :=
+  Proofs.exprDepthLimitRequest_valid h req
+
+/-- `encode ∘ decode = id` exactly on the compile-time image. -/
+theorem compileEncode_decode_eq_iff (v : WithTop ℕ) :
+    compileEncode (compileDecode v) = v ↔ IsCompileImage v :=
+  Proofs.compileEncode_decode_eq_iff v
+
+/-- Source-admissibility is preserved by meet (componentwise min).
+
+    Proof sketch per constraint type:
+    * Upper bounds: `min(a.f, b.f) ≤ a.f ≤ max`, by transitivity.
+    * Lower bounds: `min ≤ a.f` and `min ≤ b.f`, so `min ≤ min(a.f, b.f)`.
+    * Cross-field (`sqlLength ≤ length`): `a.sql ≤ a.len` and
+      `b.sql ≤ b.len` imply `min(a.sql, b.sql) ≤ min(a.len, b.len)`. -/
+theorem SourceAdmissible_meet {sb : SourceBounds} {a b : LimitProfile}
+    (ha : a.SourceAdmissible sb) (hb : b.SourceAdmissible sb) :
+    (min a b).SourceAdmissible sb :=
+  Proofs.SourceAdmissible_meet ha hb
+
+/-- Source-admissibility is preserved by join (componentwise max). -/
+theorem SourceAdmissible_join {sb : SourceBounds} {a b : LimitProfile}
+    (ha : a.SourceAdmissible sb) (hb : b.SourceAdmissible sb) :
+    (max a b).SourceAdmissible sb :=
+  Proofs.SourceAdmissible_join ha hb
+
+/-- Meet of two bounded configs. -/
+def BoundedConfig.meet {sb : SourceBounds}
+    (a b : BoundedConfig sb) : BoundedConfig sb :=
+  ⟨min a.config b.config, SourceAdmissible_meet a.admissible b.admissible⟩
+
+/-- Join of two bounded configs. -/
+def BoundedConfig.join {sb : SourceBounds}
+    (a b : BoundedConfig sb) : BoundedConfig sb :=
+  ⟨max a.config b.config, SourceAdmissible_join a.admissible b.admissible⟩
 
 end Silmaril.SQLite.Limits

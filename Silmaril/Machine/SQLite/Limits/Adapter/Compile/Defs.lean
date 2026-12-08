@@ -9,8 +9,10 @@ public import Silmaril.Machine.SQLite.VirtualMachine.Writable.Compile.Defs
 Measures the `Stmt` type from `Machine.SQLite.VirtualMachine.Writable.Compile`
 against `LimitProfile`. This AST is intentionally minimal — it models four
 statement forms (`scan`, `insert`, `deleteRowid`, `copy`) with no expressions,
-no compound SELECT, no function calls, no host parameters and no joins beyond
-two tables.
+no compound SELECT, no function calls, no host parameters and no multi-table joins.
+The adapter conservatively counts all table references. In `copy`
+the destination contributes to that count even though the SELECT
+has just one source.
 
 ## Metric mapping
 
