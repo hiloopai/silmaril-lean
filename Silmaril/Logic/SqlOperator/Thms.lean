@@ -31,14 +31,17 @@ proving all institution laws.
   EQ convention.
 * Collation comparisons (binary, same sort) as sentence atoms.
 * Aggregate symbols (input + output sort; folding semantics in the interpretation).
-* Fallible evaluation (`Option` for NULL/error), with the three-valued-logic
-  convention documented on `Atomic.holds`.
+* Fallible evaluation (`Option` for partial definedness: cast errors, division
+  by zero, type mismatches), documented on `Atomic.holds`.  SQL NULL semantics
+  require a three-valued carrier (follow-up).
 * Full satisfaction condition proved for the scalar+collation expression fragment.
 
 **Not covered (follow-up).**
 * Wire to `RelationalQuery.institution` (compose operator + schema signatures).
 * Wire to the SQLite-specific `CatalogObjects` (collation/function decls as a
   concrete `SqlOpSig Affinity`).
+* SQL NULL as a carrier value with three-valued propagation (`NOT NULL = NULL`,
+  `NULL AND FALSE = FALSE`), requiring an explicit `UNKNOWN` truth value.
 * Subtyping / coercion-based sort morphisms (order-sorted SQL).
 * Window functions (require a richer aggregate model with OVER clauses).
 * Wire to the AST PR (d3260f81) when its API is ready, providing canonical

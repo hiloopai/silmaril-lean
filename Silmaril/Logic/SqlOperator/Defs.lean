@@ -59,8 +59,11 @@ translated expression with evaluation in the reduct.
 
 **Overloaded and fallible symbols.**  Overload resolution produces distinct resolved
 symbols.  Fallibility is modelled by `Option` in the interpretation: `evalScalar` may
-return `none` for NULL propagation, cast errors, division by zero, etc.  A morphism
-maps to a symbol of the same sort profile, ensuring error propagation is preserved.
+return `none` for cast errors, division by zero, type mismatches, etc.  This is a
+*partial definedness* model: `none` means the expression does not evaluate, not that
+it evaluates to SQL NULL.  SQL NULL is a carrier value with its own propagation rules;
+modelling it requires an explicit three-valued carrier (follow-up).  A morphism maps
+to a symbol of the same sort profile, ensuring error propagation is preserved.
 
 **Why not all renames are morphisms.**
   * *Arbitrary renames*: a morphism preserves the sort contract.  Renaming `abs`
@@ -328,9 +331,14 @@ For equations: both sides must evaluate to `some` and yield equal values.
 For comparisons: both sides must evaluate to `some` and the collation must
 yield the specified ordering.
 
-Failed evaluation (NULL, error) falsifies the atom without satisfying its
-negation's atom — this captures SQL three-valued logic at the institutional
-level. -/
+**Partial definedness, not three-valued logic.**  Failed evaluation (cast
+error, division by zero, type mismatch) falsifies the atom: an expression
+that does not produce a value cannot satisfy any observation.  This is a
+*partial definedness* model, not SQL NULL semantics.  SQL NULL is a carrier
+value with its own propagation rules (`NOT NULL = NULL`, `NULL AND FALSE =
+FALSE`); modelling those requires a three-valued carrier and an explicit
+`UNKNOWN` truth value at the sentence level, which this institution does
+not include (follow-up). -/
 def holds (M : Interp S) (ρ : Env M Ctx) : Atomic S Ctx → Prop
   | .eq l r => ∃ v, l.eval M ρ = some v ∧ r.eval M ρ = some v
   | .cmpOrd c l r ord =>

@@ -53,9 +53,14 @@ and a `Body S Ctx`.  Bodies are Boolean closures of atomic observations:
 
 `Atomic.holds M ρ` is the satisfaction relation.  For equations, both sides must
 evaluate to `some v`; for comparisons, both must evaluate and the collation must
-yield the specified ordering.  Failure (NULL, error) falsifies the atom without
-satisfying its negation — this captures SQL three-valued logic at the institutional
-level.
+yield the specified ordering.
+
+**Partial definedness, not three-valued logic.**  Failed evaluation (cast error,
+division by zero, type mismatch) falsifies the atom: `none` means the expression
+does not produce a value.  This is a *partial definedness* model.  SQL NULL is a
+carrier value with its own propagation rules (`NOT NULL = NULL`, `NULL AND FALSE
+= FALSE`); modelling those requires an explicit three-valued carrier and an
+`UNKNOWN` truth value at the sentence level (follow-up).
 
 `Sentence.valid M φ` universally quantifies over all environments.  The
 institution's satisfaction condition is
@@ -111,9 +116,10 @@ packaged as `inst BaseSorts : Inst`.
 ## Overloaded and fallible symbols
 
 Overload resolution produces distinct resolved symbols.  Fallibility is modelled
-by `Option` in the interpretation: `evalScalar` returns `none` for NULL
-propagation, cast failure, division by zero, etc.  A morphism maps to a symbol of
-the same sort profile, so error propagation is preserved.
+by `Option` in the interpretation: `evalScalar` returns `none` for cast failure,
+division by zero, type mismatches, etc.  `none` means the expression does not
+evaluate (partial definedness), not that it evaluates to SQL NULL.  A morphism
+maps to a symbol of the same sort profile, so error propagation is preserved.
 
 ## Why arbitrary renames, scope elimination and grouping/collation changes are not automatic
 
@@ -128,6 +134,8 @@ the same sort profile, so error propagation is preserved.
 * Wire to `RelationalQuery.institution` (compose operator + schema signatures).
 * Wire to the SQLite-specific `CatalogObjects` for a concrete `SqlOpSig`.
 * Wire to the AST PR (d3260f81) when its API is ready.
+* SQL NULL as a carrier value with three-valued propagation (`NOT NULL = NULL`,
+  `NULL AND FALSE = FALSE`), requiring an explicit `UNKNOWN` truth value.
 * Subtyping / coercion-based sort morphisms (order-sorted SQL).
 * Window functions (require OVER clauses in the aggregate model).
 * Non-trivial model morphisms (algebra homomorphisms that commute with evaluation).
