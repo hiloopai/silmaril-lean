@@ -12,7 +12,8 @@ public import Silmaril.Wasm.Wax.Full.LexInt.OpTree.Defs
 * an operator as `a op b`, its operands at the operator's levels;
 * a rotation as `a.rotl(b)`;
 * parentheses exactly when the operator binds looser than `p`;
-* a call as `f_j(a₁, a₂, …)`, its arguments at level `2` (`pAssign`) joined by `", "`.
+* a call as `f_j(a₁, a₂, …)`, its arguments at level `2` (`pAssign`) joined by `", "`;
+* an empty call as `f_j()`.
 
 `eStmt e` is the expression as a `FnBodyRoundTrip.BodyStmt`:
 * its text is `e.text 1` (`pStmt`);
@@ -39,6 +40,7 @@ def CExpr.text : Nat → CExpr → List Char
     if binLvl o < p then '(' :: (body ++ [')']) else body
   | _, .call j a as =>
     (Convert.funcName j).toList ++ '(' :: (a.text 2 ++ CExpr.tailText as ++ [')'])
+  | _, .nil j => (Convert.funcName j).toList ++ ['(', ')']
 
 /-- The text of further arguments, each `", "` then the argument at level `2`. -/
 def CExpr.tailText : List CExpr → List Char

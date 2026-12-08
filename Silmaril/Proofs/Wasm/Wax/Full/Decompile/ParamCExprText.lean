@@ -24,6 +24,7 @@ theorem isIntLit_wax : ∀ e : CExpr, Render.isIntLit e.wax = false
   | .var _ => by simp [CExpr.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Render.isIntLit]
   | .fn _ => by simp [CExpr.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Render.isIntLit]
   | .call _ _ _ => by simp [CExpr.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Render.isIntLit]
+  | .nil _ => by simp [CExpr.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Render.isIntLit]
   | .bin o a b => by
     cases o <;> simp [CExpr.wax, binBody, Convert.intBinOp, Convert.mk, Instr.noLoc,
       Instr.ofDesc, Render.isIntLit, Convert.method]
@@ -54,6 +55,13 @@ theorem render_c : ∀ (e : CExpr) (n p : Nat), p ≤ 13 →
       Convert.L, Render.expr, Render.desc, Render.exprs, Render.pAssign, ha, hs, bind,
       Except.bind, pure, Except.pure, Render.paren, hnp]
     rw [intercalate_tail]
+    apply String.ext
+    simp [CExpr.text, String.toList_append]
+  | .nil j, n, p, hp => by
+    have hnp : ¬ p > Render.pPostfix := by simp [Render.pPostfix]; omega
+    simp [CExpr.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Convert.ident, Located.noLoc,
+      Convert.L, Render.expr, Render.desc, Render.exprs, bind, Except.bind, pure, Except.pure,
+      Render.paren, hnp]
     apply String.ext
     simp [CExpr.text, String.toList_append]
   | .bin o a b, n, p, hp => by
@@ -95,6 +103,8 @@ theorem text_head : ∀ (p : Nat) (e : CExpr), ∃ d r, e.text p = d :: r ∧ CH
       rw [CExpr.text, Proofs.Wasm.Wax.Full.LexInt.Call.funcName_toList], .inr (.inl rfl)⟩
   | _, .call j a as => ⟨'f', _, by
       rw [CExpr.text, Proofs.Wasm.Wax.Full.LexInt.Call.funcName_toList]; rfl, .inr (.inl rfl)⟩
+  | _, .nil j => ⟨'f', _, by
+      rw [CExpr.text, Proofs.Wasm.Wax.Full.LexInt.Call.funcName_toList]; rfl, .inr (.inl rfl)⟩
   | p, .bin o a b => by
     simp only [CExpr.text]
     split
@@ -117,6 +127,11 @@ theorem seg_lpar {d : Char} (h : src.chars.toList = pre ++ ['('] ++ d :: post)
     (hd : CHead d) : RunSeg src pre.length (pre.length + 1) 1 [.lparen] := by
   rcases hd with rfl | rfl | rfl <;>
   exact seg_fixed (s := "(") (c0 := '(') (rest := []) (by decide) (by decide) h (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+
+theorem seg_lparR (h : src.chars.toList = pre ++ ['('] ++ ')' :: post) :
+    RunSeg src pre.length (pre.length + 1) 1 [.lparen] :=
+  seg_fixed (s := "(") (c0 := '(') (rest := []) (by decide) (by decide) h (by decide)
     (by decide) (by decide) (by decide) (by decide)
 
 theorem seg_rpar {c : Char} (h : src.chars.toList = pre ++ [')'] ++ c :: post)
@@ -152,6 +167,17 @@ theorem seg_c : ∀ (p : Nat) (e : CExpr) {src : LexSource} {pre post : List Cha
   | _, .fn j, src, pre, post, c, h, hc => by
     simp only [CExpr.text, CExpr.kinds] at h ⊢
     exact ⟨1, seg_nm (Proofs.Wasm.Wax.Full.LexInt.Call.funcName_toList j) (.inl rfl) (.inr hc) h⟩
+  | _, .nil j, src, pre, post, c, h, hc => by
+    simp only [CExpr.text, CExpr.kinds] at h ⊢
+    have s1 := seg_nm (src := src) (pre := pre)
+      (Proofs.Wasm.Wax.Full.LexInt.Call.funcName_toList j) (.inl rfl) (.inl rfl)
+      (post := ')' :: c :: post) (by rw [h]; simp)
+    have s2 := seg_lparR (src := src) (pre := pre ++ (Convert.funcName j).toList)
+      (post := c :: post) (by rw [h]; simp)
+    have s3 := seg_rpar (src := src) (pre := pre ++ (Convert.funcName j).toList ++ ['('])
+      (post := post) (c := c) (by rw [h]; simp) hc
+    exact ⟨_, (RunSeg.seq (RunSeg.seq s1 s2 (by simp)) s3 (by simp; omega)).congr rfl
+      (by simp; omega) rfl (by simp)⟩
   | _, .call j a as, src, pre, post, c, h, hc => by
     simp only [CExpr.text, CExpr.kinds] at h ⊢
     have s1 := seg_nm (src := src) (pre := pre)
@@ -295,6 +321,7 @@ mutual
 theorem size_le_kinds : ∀ (p : Nat) (e : CExpr), e.size ≤ (e.kinds p).length
   | _, .var _ => by simp [CExpr.size, CExpr.kinds]
   | _, .fn _ => by simp [CExpr.size, CExpr.kinds]
+  | _, .nil _ => by simp [CExpr.size, CExpr.kinds]
   | _, .call _ a as => by
     have ha := size_le_kinds 2 a
     have hs := size_le_tail as
@@ -323,6 +350,11 @@ mutual
 theorem kinds_safe : ∀ (p : Nat) (e : CExpr), (e.kinds p).all stmtSafe = true
   | _, .var _ => rfl
   | _, .fn _ => rfl
+  | _, .nil _ => by
+    have hid : ∀ x, stmtSafe (.ident x) = true := fun _ => rfl
+    simp only [CExpr.kinds]
+    simp [hid]
+    decide
   | _, .call _ a as => by
     have ha := kinds_safe 2 a
     have hs := tail_safe as
@@ -363,6 +395,13 @@ theorem text_ascii : ∀ (p : Nat) (e : CExpr),
     simp only [CExpr.text, List.all_eq_true, decide_eq_true_eq]
     intro x hx
     exact this x (by simp [GenCall.text, hx])
+  | _, .nil j => by
+    have := Silmaril.Proofs.Wasm.Wax.Full.LexInt.CallModule.text_ascii (.call j [])
+    simp only [CExpr.text, List.all_append, List.all_cons, List.all_nil, Bool.and_true]
+    refine Bool.and_eq_true_iff.mpr ⟨?_, by decide⟩
+    simp only [List.all_eq_true, decide_eq_true_eq]
+    intro x hx
+    exact this x (by simp [GenCall.text, hx])
   | _, .call j a as => by
     have hf := Silmaril.Proofs.Wasm.Wax.Full.LexInt.CallModule.text_ascii (.call j [])
     have ha := text_ascii 2 a
@@ -401,6 +440,9 @@ theorem block_wax : ∀ e : CExpr,
     simp [CExpr.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Render.isBlockLike,
       Render.startsWithBlock]
   | .call _ _ _ => by
+    simp [CExpr.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Render.isBlockLike,
+      Render.startsWithBlock]
+  | .nil _ => by
     simp [CExpr.wax, Convert.mk, Instr.noLoc, Instr.ofDesc, Render.isBlockLike,
       Render.startsWithBlock]
   | .bin o a b => by

@@ -9,7 +9,8 @@ directions, nested arbitrarily:
 * a name `x_k` (`var k`);
 * a function name `f_j` (`fn j`);
 * any integer binary operator, rotations included, printed as the method `a.rotl(b)` (`bin`);
-* a call `f_j(a₁, …, aₖ)` with at least one argument, each argument any `CExpr` (`call j a as`).
+* a call `f_j(a₁, …, aₖ)` with at least one argument, each argument any `CExpr` (`call j a as`);
+* an empty call `f_j()` (`nil j`).
 
 `kinds p e` is its token kinds printed at precedence level `p`, parenthesized as production
 `Render` prints it. A call is postfix and never needs parentheses; its arguments are printed at
@@ -29,6 +30,7 @@ inductive CExpr where
   | fn (j : Nat)
   | bin (o : IntBinOp) (a b : CExpr)
   | call (j : Nat) (a : CExpr) (as : List CExpr)
+  | nil (j : Nat)
 
 mutual
 /-- The number of nodes. -/
@@ -37,6 +39,7 @@ def CExpr.size : CExpr → Nat
   | .fn _ => 1
   | .bin _ a b => a.size + b.size + 1
   | .call _ a as => a.size + CExpr.listSize as + 2
+  | .nil _ => 1
 
 /-- The number of nodes of a list of expressions. -/
 def CExpr.listSize : List CExpr → Nat
@@ -56,6 +59,7 @@ def CExpr.kinds : Nat → CExpr → List Token
     if binLvl o < p then .lparen :: (body ++ [.rparen]) else body
   | _, .call j a as =>
     .ident (Convert.funcName j) :: .lparen :: (a.kinds 2 ++ CExpr.tailKinds as ++ [.rparen])
+  | _, .nil j => [.ident (Convert.funcName j), .lparen, .rparen]
 
 /-- The kinds of further arguments, each `,` then the argument at level `2`. -/
 def CExpr.tailKinds : List CExpr → List Token
@@ -71,6 +75,7 @@ def CExpr.wax : CExpr → Instr Loc
   | .bin o a b => binBody o a.wax b.wax
   | .call j a as => Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j))))
       (a.wax :: CExpr.waxs as))
+  | .nil j => Convert.mk (.call (Convert.mk (.get (Convert.ident (Convert.funcName j)))) [])
 
 /-- The arguments' instructions. -/
 def CExpr.waxs : List CExpr → List (Instr Loc)

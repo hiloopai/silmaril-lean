@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CExprParse.Defs
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamEBlockParse
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamExprTailNil
 -- Scoped to this proof module: the parser's range loops unfold only with the bodies of
 -- `Init.Data.Range.Basic` visible (as in #8446).
 import all Init.Data.Range.Basic
@@ -12,10 +13,12 @@ import all Init.Data.Range.Basic
 
 An expression printed at level `p` splits into a primary and operator items (`split`), as in
 `EBlockParse`. The primary is a name `x_k`, a callee name `f_j`, or a parenthesized operator
-node. A call `f_j(a, …)` is the primary `f_j` followed by one `Item.callL` item whose arguments
-are expressions. The operator loop `ExprTailKind.frun_exprTail_items_any` reads the items, with
-the claim itself for every operand and argument. `frun_c` proves the claim by strong induction
-on size, with explicit fuel.
+node, or an empty call `f_j()`. A call `f_j(a, …)` is the primary `f_j` followed by one
+`Item.callL` item whose arguments are expressions. An empty-call primary is read as the name
+`f_j` and the loop's first step over `( )` (`ExprTailNil.frun_exprTail_nil_items`). The
+operator loop `ExprTailKind.frun_exprTail_items_any` reads the items, with the claim itself
+for every operand and argument. `frun_c` proves the claim by strong induction on size, with
+explicit fuel.
 -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CExprParse
@@ -38,6 +41,7 @@ theorem size_pos : ∀ e : CExpr, 1 ≤ e.size
   | .fn _ => by simp [CExpr.size]
   | .bin _ _ _ => by simp [CExpr.size]
   | .call _ _ _ => by simp [CExpr.size]
+  | .nil _ => by simp [CExpr.size]
 
 theorem mem_size_lt : ∀ (as : List CExpr), ∀ b ∈ as, b.size ≤ CExpr.listSize as
   | [], _, hb => by simp at hb
@@ -65,6 +69,7 @@ theorem kinds_low : ∀ (e : CExpr) (p : Nat), p ≤ 5 → e.kinds p = e.kinds 0
   | .var _, _, _ => rfl
   | .fn _, _, _ => rfl
   | .call _ _ _, _, _ => rfl
+  | .nil _, _, _ => rfl
   | .bin o a b, p, hp => by
     have h1 : ¬ binLvl o < p := by have := binLvl_ge o; omega
     have h0 : ¬ binLvl o < 0 := by omega
@@ -80,6 +85,7 @@ def split : Nat → CExpr → CExpr × Nat × List (Item CExpr)
   | p, .var k => (.var k, p, [])
   | p, .fn j => (.fn j, p, [])
   | p, .call j a as => (.fn j, p, [.callL a as])
+  | p, .nil j => (.nil j, p, [])
   | p, .bin o a b =>
     if binLvl o < p then (.bin o a b, p, []) else
     let r := split (binLvl o) a
@@ -89,6 +95,7 @@ theorem kinds_split : ∀ (p : Nat) (e : CExpr),
     e.kinds p = (split p e).1.kinds (split p e).2.1 ++ (split p e).2.2.flatMap (Item.kinds K)
   | p, .var k => by simp [split]
   | p, .fn j => by simp [split]
+  | p, .nil j => by simp [split]
   | p, .call j a as => by
     simp [split, CExpr.kinds, Item.kinds, argsKinds_eq]
   | p, .bin o a b => by
@@ -104,6 +111,7 @@ theorem wax_split : ∀ (p : Nat) (e : CExpr),
     e.wax = (split p e).2.2.foldl (Item.apply CExpr.wax) ((split p e).1.wax)
   | p, .var k => rfl
   | p, .fn j => rfl
+  | p, .nil j => rfl
   | p, .call j a as => by
     simp [split, CExpr.wax, Item.apply, waxs_eq]
   | p, .bin o a b => by
@@ -117,6 +125,7 @@ theorem wax_split : ∀ (p : Nat) (e : CExpr),
 theorem split_size : ∀ (p : Nat) (e : CExpr), (split p e).1.size ≤ e.size
   | p, .var k => le_refl _
   | p, .fn j => le_refl _
+  | p, .nil j => le_refl _
   | p, .call j a as => by simp [split, CExpr.size]
   | p, .bin o a b => by
     unfold split
@@ -140,6 +149,7 @@ theorem split_items : ∀ (p : Nat) (e : CExpr), ∀ it ∈ (split p e).2.2,
     ∀ b ∈ it.trees, b.size < e.size
   | p, .var k => by simp [split]
   | p, .fn j => by simp [split]
+  | p, .nil j => by simp [split]
   | p, .call j a as => by
     simp only [split, List.mem_cons, List.not_mem_nil, or_false]
     rintro it rfl c hc
@@ -162,14 +172,16 @@ theorem split_items : ∀ (p : Nat) (e : CExpr), ∀ it ∈ (split p e).2.2,
 
 theorem split_prim : ∀ (p : Nat) (e : CExpr),
     (∃ k, (split p e).1 = .var k) ∨ (∃ j, (split p e).1 = .fn j) ∨
-      (∃ o a b, (split p e).1 = .bin o a b ∧ binLvl o < (split p e).2.1)
+      (∃ o a b, (split p e).1 = .bin o a b ∧ binLvl o < (split p e).2.1) ∨
+      (∃ j, (split p e).1 = .nil j)
   | p, .var k => Or.inl ⟨k, rfl⟩
   | p, .fn j => Or.inr (Or.inl ⟨j, rfl⟩)
   | p, .call j _ _ => Or.inr (Or.inl ⟨j, rfl⟩)
+  | p, .nil j => Or.inr (Or.inr (Or.inr ⟨j, rfl⟩))
   | p, .bin o a b => by
     unfold split
     by_cases h : binLvl o < p
-    · simp only [h, ite_true]; exact Or.inr (Or.inr ⟨o, a, b, rfl, h⟩)
+    · simp only [h, ite_true]; exact Or.inr (Or.inr (Or.inl ⟨o, a, b, rfl, h⟩))
     · simp only [h, ite_false]; exact split_prim _ a
 
 /-! ## Token facts -/
@@ -178,6 +190,7 @@ mutual
 theorem colon_not_mem : ∀ (p : Nat) (b : CExpr), Token.colon ∉ b.kinds p
   | _, .var _ => by simp [CExpr.kinds]
   | _, .fn _ => by simp [CExpr.kinds]
+  | _, .nil _ => by simp [CExpr.kinds]
   | _, .call _ a as => by
     have ha := colon_not_mem 2 a
     have hs := colon_not_mem_tail as
@@ -206,6 +219,7 @@ theorem kinds_head : ∀ (p : Nat) (b : CExpr), ∃ u r, b.kinds p = u :: r ∧
   | _, .var k => ⟨_, _, rfl, Or.inr ⟨_, rfl⟩⟩
   | _, .fn j => ⟨_, _, rfl, Or.inr ⟨_, rfl⟩⟩
   | _, .call j _ _ => ⟨_, _, rfl, Or.inr ⟨_, rfl⟩⟩
+  | _, .nil j => ⟨_, _, rfl, Or.inr ⟨_, rfl⟩⟩
   | p, .bin o a b => by
     simp only [CExpr.kinds]
     split
@@ -268,6 +282,7 @@ theorem chain_split : ∀ (p : Nat) (e : CExpr) (u : Token), StopsAbove p u →
     ChainOk K p u (split p e).2.2
   | p, .var k, u, _ => trivial
   | p, .fn j, u, _ => trivial
+  | p, .nil j, u, _ => trivial
   | p, .call j a as, u, _ => ⟨fun c _ => plainHead c, trivial⟩
   | p, .bin o a b, u, hu => by
     unfold split
@@ -332,11 +347,28 @@ theorem cclaim_step {ts : Array LToken} (m : Nat) (IA : CClaim ts m) : CClaim ts
       obtain ⟨x, k, hx, hxw, -⟩ := IA b hb (n' + 37 + c) p'' v rest j hj hv
       refine ⟨x, k, ?_, hxw⟩
       rwa [show n' + 37 + c + 64 * m = n' + 64 * m + 37 + c by omega] at hx
+    -- an empty-call primary: the name, then the loop's first step over `( )`
+    by_cases hnil : ∃ jj, (split p' e).1 = .nil jj
+    · obtain ⟨jj, hpk⟩ := hnil
+      rw [hpk] at hd
+      have hd3 : (KL ts).drop i' = .ident (Convert.funcName jj) :: .lparen :: .rparen ::
+          ((split p' e).2.2.flatMap (Item.kinds K) ++ u' :: r') := by rw [hd]; rfl
+      obtain ⟨l, hl⟩ := frun_operand_param (n := n' + 64 * m + 38) hd3 (by simp [IdentEnd])
+      obtain ⟨x, k', hx, hxw, hk'⟩ := ExprTailNil.frun_exprTail_nil_items K CExpr.wax
+        kinds_two (fun hd he => argList_one hd he) (Right m) (n' + 64 * m + 37)
+        (fun b hb c p'' v rest j hp hj hv => hIH b hb c p'' v rest j hp hj hv)
+        p' s0 (mkI (.get ⟨Convert.funcName jj, l⟩) l) .plain (split p' e).2.2 u' r' (i' + 1)
+        (fdrop_succ hd3) hch hu' hG
+      refine ⟨x, k', ?_, by rw [hxw, hw, hpk]; rfl, hk'⟩
+      rw [show n' + 64 * m + 40 = (n' + 64 * m + 39) + 1 by omega, frun_expr_unfold]
+      simp only [frun_bind, hs0, hl]
+      rw [show n' + 64 * m + 39 = n' + 64 * m + 37 + 1 + 1 by omega, hx, hk, hpk]
+      simp [CExpr.kinds]; omega
     -- the primary
     obtain ⟨lhs, hop, hlw⟩ : ∃ lhs, frun (operand ts (n' + 64 * m + 39)) i' =
         .ok ((lhs, .plain), i' + ((split p' e).1.kinds (split p' e).2.1).length) ∧
         relocInstr Loc.dummy lhs = (split p' e).1.wax := by
-      rcases split_prim p' e with ⟨kk, hpk⟩ | ⟨jj, hpk⟩ | ⟨o, a, b, hpk, hlt⟩
+      rcases split_prim p' e with ⟨kk, hpk⟩ | ⟨jj, hpk⟩ | ⟨o, a, b, hpk, hlt⟩ | ⟨jj, hpk⟩
       · rw [hpk] at hd ⊢
         have hd' : (KL ts).drop i' = .ident (Convert.localName kk) ::
             headTok K u' (split p' e).2.2 ::
@@ -384,6 +416,7 @@ theorem cclaim_step {ts : Array LToken} (m : Nat) (IA : CClaim ts m) : CClaim ts
           rw [hd]; simp
         rw [CTreeLeafParse.operand_paren_any hd' hx hj]
         simp; omega
+      · exact absurd ⟨jj, hpk⟩ hnil
     -- the operator loop
     obtain ⟨x, k', hx, hxw, hk'⟩ := ExprTailKind.frun_exprTail_items_any K CExpr.wax
       kinds_two (fun hd he => argList_one hd he) (Right m) (n' + 64 * m + 37)

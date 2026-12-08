@@ -34,8 +34,8 @@ UTF-8), up to `relocModule Loc.dummy`. Their bodies are any non-empty mix of `CE
 `GenCall`, `BTree` and `if` statements.
 
 **Bounds.**
-* Calls take at least one argument.
-* No literals or blocks in this family.
+* Calls take any number of arguments, `f_j()` included.
+* No literals or blocks in this family (`CTreeStmt` and `BTree` cover those).
 * A source round trip, not name resolution: callees and names are spelled and re-read, never
   checked for declaration, arity or type.
 

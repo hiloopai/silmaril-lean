@@ -34,10 +34,17 @@ def e1 : CExpr :=
   .ok "f_1(x_0 + x_1 * f_2(x_1), x_0.rotl(f_3(x_0))) - f_4((x_1 - x_0) * x_1)"
 #guard Render.expr 1 1 e1.wax == .ok (String.ofList (e1.text 1))
 
+/-- Empty calls as leaves: `f_5() + f_6(f_7(), x_0).rotl(f_8()) * f_9()`. -/
+def e2 : CExpr :=
+  .bin .add (.nil 5) (.bin .mul (.bin .rotl (.call 6 (.nil 7) [x0]) (.nil 8)) (.nil 9))
+
+#guard Render.expr 1 1 e2.wax == .ok "f_5() + f_6(f_7(), x_0).rotl(f_8()) * f_9()"
+#guard Render.expr 1 1 e2.wax == .ok (String.ofList (e2.text 1))
+
 def mods : Module Loc :=
   [(fnSeg (some "run") "f_0" "t_0" .i32 (eStmt e1)
-     [eStmt (.bin .mul (.bin .add x0 x1) (.call 5 x0 [x1, .fn 2])),
-      gStmt .i32 (.retName 0)]).target,
+     [eStmt (.bin .mul (.bin .add x0 x1) (.call 5 x0 [x1, .fn 2])), eStmt e2, eStmt (.nil 3),
+      eStmt (.bin .sub (.nil 4) (.bin .rotl (.nil 1) x0)), gStmt .i32 (.retName 0)]).target,
    (fnSeg none "f_1" "t_0" .i64 (eStmt (.call 0 (.bin .rotr x1 x0) [])) []).target]
 
 #guard match Render.render mods with
