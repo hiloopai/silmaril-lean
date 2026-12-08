@@ -19,8 +19,10 @@ For a MASL tree `v` and its DASL instance `inst v`:
   (`ManifestValid`). No other side condition: `validate` already implies unique names, and its
   integer check implies the schema's.
 * `bundle_authoring_iff`: the two layers' strict authoring verdicts agree exactly, with every
-  difference named: the schema layer's `authoring` (schema validity and `authoringChecks`) is
+  difference named: schema validity (`Valid`, at some fuel) with `authoringChecks` is
   the processor's `validate` in Bundle Mode plus `ManifestValid` plus `imagesResolve`.
+* `tile_authoring_iff`: the same for the Web Tiles schema `MaslBundle.tile` and the processor's
+  `Masl.tileManifest`.
 * `validate_of_authoring`: the executable form, from a `MaslBundle.authoring` verdict at any fuel.
 
 Each side condition is necessary: `Examples` decides a counterexample for each one.
