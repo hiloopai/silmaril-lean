@@ -2206,6 +2206,11 @@ The open work is to get those fixed points:
   reference/GC instructions and SIMD have no decompile round trip.
 * **Outside the decoder and AST.** Names and other custom sections, threads, stack switching, and
   the other features listed under *What the target decoder and AST do not cover*.
+* **Exact export order.** Production `decompile` rejects every module whose exports are not in
+  field order. `ExportNormalize` covers such modules only through explicit normalization, so the
+  output's export order can differ observably from the input's. A round trip that preserves the
+  original order (for example a module-level export list in Wax) remains open; no `Convert`
+  change is planned or claimed.
 
 ### One immutable `i64` constant global (`GlobalConstI64*`)
 
@@ -2408,6 +2413,48 @@ proofs) are left unchanged. `EncodeExportsTests` re-derives `gConstI32`'s one-ex
 `[n ↦ global 0, "run" ↦ func 0]` for a symbolic name: it succeeds iff `L + |encU L| + 9 < 2^32`,
 with an `L + |encU L| + 9`-byte vector. `Binaryen` does not import `Wax`, so these examples
 restate the exports instead of importing the Wax modules.
+
+### Explicit export-order normalization (`ExportNormalize`, `GlobalConstExpNormalize`)
+
+**What it is.** A proof-only topic on top of `ExportOrder`. It does not change production
+`Convert`, and nothing reorders exports silently: production `RoundTrip.pipeline` still fails on
+every module not in field order (`pipeline_ne_ok_of_not_inFieldOrder`, via
+`exportsInFieldOrder_of_pipeline`). Normalization is the caller's explicit choice to run the
+pipeline on `withFieldOrderExports m`. `NormalizedRoundTrip m` says the pipeline (decompile,
+render, parse, `RoundTrip.compileCore`; not `Pipeline.compile`) maps that representative to
+itself.
+
+**Scope, stated precisely.**
+* **Non-export fields** are preserved with no premise: `SameExceptExports (withFieldOrderExports m)
+  m` holds by `rfl`, and `eq_iff_sameExceptExports` says two modules are equal iff they agree
+  there and on their export lists.
+* **Exports** are a permutation of `m`'s (`withFieldOrderExports_perm_of_bounds`), and for each
+  target the exports of that target keep their order (`withFieldOrderExports_filter`): only
+  exports of different targets are reordered, and names are never sorted. Normalization is
+  idempotent.
+* **Bounds.** Permutation and stability take `nfi m + m.funcs.length ≤ 2^32`,
+  `ngi m + m.globals.length ≤ 2^32` (exactly `(fieldTargets m).Nodup`) and every export targeting
+  an imported or defined function or global. The bounds are representational and not derived from
+  validation. No fuel premise appears.
+* `NormalizedRoundTrip.spec` packages the output: in field order, equal to `m` except for the
+  export section, which is a permutation of `m`'s, and `BytesClosed`.
+* Every existing pipeline fixed point is a normalized round trip with identity normalization
+  (`normalizedRoundTrip_of_pipeline`); on field-order modules the two notions coincide.
+
+**Not equivalence.** Export order is observable (JS API), and when `m` is not in field order the
+output differs from `m` (`normalized_ne_of_not_inFieldOrder`). No semantic or observational
+equivalence is claimed.
+
+**Instances (`Param/GlobalConstExpNormalize`).** `gConstI32ExpRev b n` and `gConstI64ExpRev b n`
+are the exported constant-global modules with the previously rejected order
+`["run" ↦ func 0, n ↦ global 0]`. For every `b` and `n`, production rejects them, and they
+normalize to `gConstI32Exp b (some n)` / `gConstI64Exp b (some n)` by `rfl`. For `n ≠ "run"`,
+`normalizedRoundTrip_gConstI32ExpRev` / `…I64ExpRev` hold: success comes from the landed fixed
+points `gConstI32Exp_pipeline` / `gConstI64Exp_pipeline`, not from an assumed pipeline result.
+The `_normalized_spec` corollaries add the swap permutation, the non-export fields and
+`BytesClosed`. The tests give positive bytes for the normalized `i32` module at `b = 7`,
+`n = "g"` from `gConstI32Exp_bytesClosed_encoded`, the `i64` instance with the name `"g\"é"`,
+and (`ExportNormalize.Tests`) stability on three exports, two of them of one global.
 
 ## Input stage
 
