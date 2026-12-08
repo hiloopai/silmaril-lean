@@ -14,7 +14,9 @@ cross-checked test suite lives in
 lake build --wfail +Silmaril.Formats.Jq.DocExamples +Silmaril.Formats.Jq.Examples +Silmaril.Formats.Jq.Thms
 ```
 
-*(Note: `jq` surface macros and tactics are planned follow-ups and are not yet on `main`.)*
+*(Note: `jq` surface macros and tactics are planned follow-ups and are not yet on `main`. To
+run `Silmaril.Formats.Jq` filters end-to-end through the `jq` 1.8.1 CLI and `Lean.Json` codec,
+see [`Silmaril.Apps.Jq` in `jq-cli.md`](jq-cli.md#5-end-to-end-concrete-bridge-silmarilappsjq).)*
 
 ---
 
