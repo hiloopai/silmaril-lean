@@ -118,6 +118,63 @@ theorem resolve_decode {fs : List (String × KFn)} (hcalls : callsOk fs = true)
   refine ⟨_, b, ?_, hb, by rw [hd, mod_eq hcalls hlen]⟩
   rw [ktreesLowered_eq_multi]; exact hr
 
+theorem decode_parseBytes_total (fs : List (String × KFn))
+    (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
+    (hlen : fs.length < 2 ^ 32)
+    (hfun : (funcContent (ktreesPayload fs)).length < 2 ^ 32)
+    (hexp : (exportContent (ktreesPayload fs)).length < 2 ^ 32)
+    (hcode : ∀ bbs, List.Forall₂ (fun c bb => Emits (Binary.expr c.body) bb)
+      (ktreesPayload fs).code bbs →
+        (Binary.MultiFnFrame.codeContent (ktreesPayload fs) bbs).length < 2 ^ 32)
+    (hname : (nameContentBytes (multiNames (kfs fs)) true).length + 5 < 2 ^ 32) :
+    ∃ p o b, parseBytes (ktreesText fs).toUTF8 = .ok p ∧ Pipeline.toOutput {} p = .ok o ∧
+      Binary.outputBytes o = .ok b ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod fs) := by
+  obtain ⟨p, o, hp, ho, hr⟩ := SourceKTrees.toOutput_parseBytes_ktreesText_total fs hnd hcalls
+  obtain ⟨o', b, hr', hb, hdec⟩ := resolve_decode hcalls hlen hfun hexp hcode hname
+  have : o = o' := by rw [hr] at hr'; exact Except.ok.inj hr'
+  subst this
+  exact ⟨p, o, b, hp, ho, hb, hdec⟩
+
+theorem decode_render_total (fs : List (String × KFn))
+    (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
+    (hlen : fs.length < 2 ^ 32)
+    (hfun : (funcContent (ktreesPayload fs)).length < 2 ^ 32)
+    (hexp : (exportContent (ktreesPayload fs)).length < 2 ^ 32)
+    (hcode : ∀ bbs, List.Forall₂ (fun c bb => Emits (Binary.expr c.body) bb)
+      (ktreesPayload fs).code bbs →
+        (Binary.MultiFnFrame.codeContent (ktreesPayload fs) bbs).length < 2 ^ 32)
+    (hname : (nameContentBytes (multiNames (kfs fs)) true).length + 5 < 2 ^ 32) :
+    ∃ txt p o b, Render.render (ktreesAst fs) = .ok txt ∧ parseBytes txt.toUTF8 = .ok p ∧
+      Pipeline.toOutput {} p = .ok o ∧ Binary.outputBytes o = .ok b ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod fs) :=
+  let ⟨p, o, b, hp, ho, hb, hdec⟩ :=
+    decode_parseBytes_total fs hnd hcalls hlen hfun hexp hcode hname
+  ⟨_, p, o, b, render_ktreesAst fs, hp, ho, hb, hdec⟩
+
+theorem decompileBytes_parseBytes_total (fs : List (String × KFn))
+    (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
+    (hlen : fs.length < 2 ^ 32)
+    (hfun : (funcContent (ktreesPayload fs)).length < 2 ^ 32)
+    (hexp : (exportContent (ktreesPayload fs)).length < 2 ^ 32)
+    (hcode : ∀ bbs, List.Forall₂ (fun c bb => Emits (Binary.expr c.body) bb)
+      (ktreesPayload fs).code bbs →
+        (Binary.MultiFnFrame.codeContent (ktreesPayload fs) bbs).length < 2 ^ 32)
+    (hname : (nameContentBytes (multiNames (kfs fs)) true).length + 5 < 2 ^ 32) :
+    ∃ p o b, parseBytes (ktreesText fs).toUTF8 = .ok p ∧ SameUpToLoc p (ktreesAst fs) ∧
+      Pipeline.toOutput {} p = .ok o ∧ Binary.outputBytes o = .ok b ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod fs) ∧
+      Convert.decompileBytes b = .ok (ktreesAst fs) := by
+  obtain ⟨p, o, b, hp, ho, hb, hdec⟩ :=
+    decode_parseBytes_total fs hnd hcalls hlen hfun hexp hcode hname
+  obtain ⟨p', hp', hs⟩ := parseBytes_ktreesText fs
+  have : p' = p := by rw [hp] at hp'; exact (Except.ok.inj hp').symm
+  subst this
+  exact ⟨p', o, b, hp, hs, ho, hb, hdec,
+    decompileBytes_ktreesMod_of_decode fs hlen hnd hcalls hdec⟩
+
+/-! ## Compatibility with the bounded statements -/
+
 theorem decode_parseBytes (fs : List (String × KFn))
     (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
     (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99999 ∧ p.2.2.depth + 2 ≤ Lower.dispatchFuel)
@@ -130,12 +187,9 @@ theorem decode_parseBytes (fs : List (String × KFn))
     (hname : (nameContentBytes (multiNames (kfs fs)) true).length + 5 < 2 ^ 32) :
     ∃ p o b, parseBytes (ktreesText fs).toUTF8 = .ok p ∧ Pipeline.toOutput {} p = .ok o ∧
       Binary.outputBytes o = .ok b ∧
-      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod fs) := by
-  obtain ⟨p, o, hp, ho, hr⟩ := SourceKTrees.toOutput_parseBytes_ktreesText fs hnd hcalls hd
-  obtain ⟨o', b, hr', hb, hdec⟩ := resolve_decode hcalls hlen hfun hexp hcode hname
-  have : o = o' := by rw [hr] at hr'; exact Except.ok.inj hr'
-  subst this
-  exact ⟨p, o, b, hp, ho, hb, hdec⟩
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod fs) :=
+  let _ := hd
+  decode_parseBytes_total fs hnd hcalls hlen hfun hexp hcode hname
 
 theorem decode_render (fs : List (String × KFn))
     (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
@@ -149,12 +203,9 @@ theorem decode_render (fs : List (String × KFn))
     (hname : (nameContentBytes (multiNames (kfs fs)) true).length + 5 < 2 ^ 32) :
     ∃ txt p o b, Render.render (ktreesAst fs) = .ok txt ∧ parseBytes txt.toUTF8 = .ok p ∧
       Pipeline.toOutput {} p = .ok o ∧ Binary.outputBytes o = .ok b ∧
-      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod fs) := by
-  obtain ⟨txt, p, o, ht, hp, ho, hr⟩ := SourceKTrees.toOutput_render_ktreesAst fs hnd hcalls hd
-  obtain ⟨o', b, hr', hb, hdec⟩ := resolve_decode hcalls hlen hfun hexp hcode hname
-  have : o = o' := by rw [hr] at hr'; exact Except.ok.inj hr'
-  subst this
-  exact ⟨txt, p, o, b, ht, hp, ho, hb, hdec⟩
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod fs) :=
+  let _ := hd
+  decode_render_total fs hnd hcalls hlen hfun hexp hcode hname
 
 theorem decompileBytes_parseBytes (fs : List (String × KFn))
     (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
@@ -169,13 +220,8 @@ theorem decompileBytes_parseBytes (fs : List (String × KFn))
     ∃ p o b, parseBytes (ktreesText fs).toUTF8 = .ok p ∧ SameUpToLoc p (ktreesAst fs) ∧
       Pipeline.toOutput {} p = .ok o ∧ Binary.outputBytes o = .ok b ∧
       Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod fs) ∧
-      Convert.decompileBytes b = .ok (ktreesAst fs) := by
-  obtain ⟨p, o, b, hp, ho, hb, hdec⟩ :=
-    decode_parseBytes fs hnd hcalls hd hlen hfun hexp hcode hname
-  obtain ⟨p', hp', hs⟩ := parseBytes_ktreesText fs
-  have : p' = p := by rw [hp] at hp'; exact (Except.ok.inj hp').symm
-  subst this
-  exact ⟨p', o, b, hp, hs, ho, hb, hdec,
-    decompileBytes_ktreesMod_of_decode fs hlen hnd hcalls hdec⟩
+      Convert.decompileBytes b = .ok (ktreesAst fs) :=
+  let _ := hd
+  decompileBytes_parseBytes_total fs hnd hcalls hlen hfun hexp hcode hname
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.SourceKTreesBytes
