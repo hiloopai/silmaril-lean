@@ -499,4 +499,75 @@ example :
 
 end LabelBreak
 
+/-! ## 14. Typed slice paths (`PathSeg.slice`), array splice/delete, nested paths, and string errors -/
+
+section SlicePaths
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+private def sliceArr4 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30, jNum 40]
+
+-- Slice path representation (`{"start": ..., "end": ...}` with omitted bounds as `null`):
+#guard match run "path(.[1:])" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jObj [("start", jNum 1), ("end", .null)]]]
+  | .error _ => false
+
+#guard match run "path(.[:2])" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jObj [("start", .null), ("end", jNum 2)]]]
+  | .error _ => false
+
+-- Array slice splice updates, `|= empty` deletion, multi-slice `del`, and nested slice-then-index:
+#guard match run ".[1:3] |= reverse" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 30, jNum 20, jNum 40]]
+  | .error _ => false
+
+#guard match run ".[1:3] |= empty" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 40]]
+  | .error _ => false
+
+#guard match run "del(.[0:1], .[2:4])" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jNum 20]]
+  | .error _ => false
+
+#guard match run ".[1:3][0] = 99" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 99, jNum 30, jNum 40]]
+  | .error _ => false
+
+#guard match run "del(.[1:3][0])" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 30, jNum 40]]
+  | .error _ => false
+
+-- String slice read vs. update/delete errors and non-array assignment error:
+#guard match run "getpath([{\"start\":1,\"end\":4}])" (Lean.Json.str "abcdef") with
+  | .ok out => out == Outcome.ok [.str "bcd"]
+  | .error _ => false
+
+#guard match run ".[1:3] = \"XY\"" (Lean.Json.str "abcdef") with
+  | .ok { outputs := [], error? := some (.typeError "Cannot update string slices") } => true
+  | _ => false
+
+#guard match run "del(.[1:3])" (Lean.Json.str "abcdef") with
+  | .ok { outputs := [], error? := some (.typeError "Cannot delete fields from string") } => true
+  | _ => false
+
+#guard match run ".[1:3] = 99" sliceArr4 with
+  | .ok { outputs := [], error? := some (.typeError "A slice of an array can only be assigned another array") } => true
+  | _ => false
+
+-- Kernel-checked `.[1:3] = [99]` via `jq_eval`:
+example :
+    eval Env.empty jq".[1:3] = [99]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 10),
+          JsonCarrier.mkNumber (Num.ofNat 20),
+          JsonCarrier.mkNumber (Num.ofNat 30),
+          JsonCarrier.mkNumber (Num.ofNat 40) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 10),
+        JsonCarrier.mkNumber (Num.ofNat 99),
+        JsonCarrier.mkNumber (Num.ofNat 40) ]) := by
+  jq_eval
+
+end SlicePaths
+
 end Silmaril.Formats.Jq.DocExamples
