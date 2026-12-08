@@ -259,6 +259,41 @@ characterized: it stays an executable check, and the module statements are uncha
 checker from a hand-proved judgement, and rejects a later supertype and a non-reciprocal
 descriptor clause.
 
+### Declarations, declaratively (`DeclSection`)
+
+`DeclSection.Defs` gives judgements for the declaration check `checkDecls`, and
+`DeclSection.Thms` proves that the checker decides them:
+
+* `ConstOk C rs e`: every instruction of `e` is a constant instruction (`constInstr`), every
+  `global.get x` in `e` names a global of `C` that is immutable, and `e` is
+  `BodyB`-typed with no locals and result type `rs`. `checkConst_ok_iff`: in a context
+  satisfying `SubLaws`, `RefUp`, `NullLaws` and `DescLaws`, `checkConst C rs e = .ok ()`
+  exactly when `ConstOk C rs e`. Constant instructions are in `fragF3`
+  (`fragF3L_of_const`), so `CompleteTry`'s `checkBody_ok_iff_bodyB` applies.
+* `ImportOk C d`, with `checkImport_ok_iff`.
+* `TableOk`, `GlobalOk`, `ElemOk` and `DataOk` for one definition each, and `DeclsOk m C`
+  with one field per loop of `checkDecls`: imports, function types, the code count,
+  tables (initializer `ConstOk`, or nullable without one), memories, tags, globals (each
+  initializer sees the imported globals and the defined globals before it), element
+  segments, data segments, exports in range, distinct export names and the start
+  function's signature.
+* `checkDecls_ok_iff_of_laws`: in a lawful context, `checkDecls m C = .ok ()` exactly when
+  `DeclsOk m C`. Restricting a context's globals keeps the laws (`subLaws_globals` and
+  siblings). `checkDecls_ok_iff`: for a module context, the laws follow from
+  `checkTypes m.types = .ok ()`, the only hypothesis.
+
+The limits leaves are the judgements `TableLimitsOk` and `MemLimitsOk`. These leaves stay
+Boolean functions of the context, because they have no Prop counterpart: `constInstr`
+(a syntactic class of instructions), `C.valOk` and `C.heapOk` (type indices in range),
+`(C.funcType? t).isSome` (`t` defines a function type) and `C.sub` (subtyping). The type
+section (`checkTypes`) is not characterized here, and the module theorems are unchanged:
+they still state `checkDecls` as an executable condition. `DeclSection/Tests` derives
+`DeclsOk` for a module with an imported global, a table with an initializer, a memory, a
+global whose initializer reads the import, active element and data segments, exports and
+a start function. It proves two `ConstOk` facts by hand, with their `BodyB` derivations, and
+obtains the checker's acceptance from them. Two negative controls are not `DeclsOk`: a
+global initializer that reads a mutable import, and duplicate export names.
+
 ### Module completeness on reachable structured code (`Complete`)
 
 On `fragF2`, the module verdict is characterized by the declarative judgement `BodyT`, which
@@ -570,7 +605,7 @@ yet; → delegated.
 | Operand stack, labels, unreachable code, local initialization | ✓ | Algorithmic; no declarative soundness theorem yet. |
 | Legacy `try`/`catch`/`catch_all` | ✓ | `rethrow` and `delegate` are not in the target syntax. |
 | Constant expressions | ✓ | Extended constants, GC allocation, conversions, immutable earlier globals. |
-| Module structure: imports, tables, globals, segments, exports, start | ✓ | |
+| Module structure: imports, tables, globals, segments, exports, start | ✓ | Decided `DeclsOk` (`DeclSection`). |
 | Declarative typing of sequences, with soundness and completeness of `checkSeq` | ◐ | Structured code, including `try_table`: sound and principal-complete. With unreachable code and the bottom types, including `br_table`: sound, linked to `checkModule`. Module verdict characterized by `BodyT` on `fragF2` (`checkModule_ok_iff_bodyT`) and by `BodyB` on `fragF2T`, which allows a final terminator (`checkModule_ok_iff_bodyB`). Completeness on unreachable code and legacy `try` are next. |
 | Agreement with `Validation.Check.validate?` on the common profile | ◐ | Checked differential (`CoreDiff`), with 0 disagreements on 140 modules; no theorem. |
 | `metadata.code.*` hints (placement, `call_targets` ≤ 100 %, ordinals) | ✓ | `checkMetadata`, kept separate from validity. |
