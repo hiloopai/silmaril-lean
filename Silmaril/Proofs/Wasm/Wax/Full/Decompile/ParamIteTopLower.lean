@@ -48,6 +48,8 @@ theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
   have hbLoop : ((List.mapM.loop (lowerAt (lanesWith L) n) [bi] []).run T).run st =
       .ok ([btTcode .i32 b], st) :=
     mapM_loop_one_run _ _ _ _ _ (btTcode .i32 b) hb'
+  have hseqA := ha'
+  have hseqB := hb'
   let I : TypedInstr := .mk (.if_ none ⟨[], [Convert.numType (.int .i32)]⟩
     ci ⟨[ai], la⟩ (some ⟨[bi], lb⟩)) info {}
   have hm (h : LowerHooks) : ((Methods.lane.run h I).run T).run st = .ok (none, st) := by
@@ -65,19 +67,24 @@ theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
   have howns : Control.owns I.desc = true := by
     rfl
   have hpush : (pushLabel none).run T st = .ok ((), st) := by
-    simp [pushLabel, hret]
+    cases st with
+    | mk ns locals allocated retLabel labels =>
+      simp only at hret
+      subst retLabel
+      rfl
+  generalize hR : lowerAt (lanesWith L) n = R at haLoop hbLoop ⊢
   change ((lowerAt (lanesWith L) (n + 1) I).run T).run st = _
   simp only [lowerAt, lowerDescWith, Instr.desc, Instr.info, Instr.hints]
   simp only [I, howns, ↓reduceIte]
-  simp [I, Instr.mk, Instr.desc, InstrDesc.if_, lanesWith, Control.lane, Control.owns, Control.lowerOwned, blockTypeOf,
+  simp [I, Instr.mk, Instr.desc, InstrDesc.if_, Control.lane, Control.owns, Control.lowerOwned, blockTypeOf,
     Lower.blockType, inside, pushLabel, lowerHooksOf, ReaderT.run, StateT.run,
     read, MonadReader.read, MonadReaderOf.read, ReaderT.read, readThe, liftE,
     pure, ReaderT.pure, StateT.pure, Except.pure, Except.bind, bind, ReaderT.bind,
     StateT.bind, get, getThe, MonadStateOf.get, modify, modifyGet,
     MonadStateOf.modifyGet, StateT.modifyGet, hc', ha', hb', btTcode, tval,
-    Convert.numType, attachHintsLast, hret, forIn, ForIn.forIn, List.forIn_cons,
+    Convert.numType, attachHintsLast, hret, hR, lanesWith, forIn, ForIn.forIn, List.forIn_cons,
     List.forIn_nil, List.mapM, List.mapM_cons, List.mapM_nil, Option.map, mapM_loop_one,
-    mapM_loop_one_run, haLoop, hbLoop, howns, hpush, hm, hmem, hsimd, hgc, hh,
+    mapM_loop_one_run, haLoop, hbLoop, hseqA, hseqB, howns, hpush, hm, hmem, hsimd, hgc, hh,
     hcalls]
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.IteTopLower
