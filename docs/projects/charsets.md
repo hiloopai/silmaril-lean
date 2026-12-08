@@ -49,12 +49,18 @@ column of `JIS0208.TXT` and its single bytes are JIS X 0201; `CP932.TXT` and WHA
 | `Charsets.Windows1252` | `microsoft` (five bytes undefined) and `whatwg` (total) profiles. |
 | `Charsets.Ebcdic` | `CodePage` (037, 273, 277, 278, 280, 284, 285, 297, 500, 871, 1047, 1140–1149), `CorePage`, `toLatin1`, `ofLatin1`, `transcodeByte`; `latin1Perm` in `Thms`. |
 | `Charsets.UtfEbcdic` | UTF-8-Mod `i8Encode`, Tables 2/3 (`ofI8`, `toI8`), strict `decoder`, `encode`, `shadowFlag`. |
+| `Charsets.TextDecoder` | Adapters to `Silmaril.Formats.TextDecoder` and their laws (see below). |
 | `Charsets.ShiftJis` | `Profile` (`jisX0208`, `windows31j`, `whatwg`), `pointer?`, strict `decoder p`, `decode`, `codeword`. |
 
-The whole-text decoders all have the type `List UInt8 → Option String`, the planned
-`Silmaril.Formats.TextDecoder.ByteTextDecoder`; `SingleByte.decode` and
-`CodewordDecoder.decode` are the bridge points once that foundation lands. This catalog does not
-import or define it.
+`Charsets.TextDecoder` connects the catalog to the decoder foundation
+([text-decoders](../formats/text-decoders.md)): `SingleByte.toPCharDecoder` and
+`CodewordDecoder.toPCharDecoder` (`PCharDecoder`), `toByteTextDecoder` (`ByteTextDecoder`) and
+`byteTextDecoders` (every charset and profile by name). Its `Thms` prove that ISO/IEC 8859-1 is
+`latin1Dec`; that every 8859 part, both windows-1252 profiles and the Windows-31J and WHATWG
+Shift_JIS decoders extend `asciiDec` while the JIS X 0208 profile and IBM037 do not; `InjOnDom`
+for every injective table; maximality of total tables; NUL and `U+0000..U+00FF` coverage of the
+EBCDIC pages; and `Ebcdic.latin1Iso`, the byte renaming as an isomorphism in `PCharDecoder`.
+The other modules do not import the foundation.
 
 ## Verified coverage
 
