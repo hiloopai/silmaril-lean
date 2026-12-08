@@ -33,6 +33,7 @@ JSON to the simple encoder.  This is stated as
 
 namespace Silmaril.Formats.VegaLite.Json.Rich
 
+open Silmaril.Formats.Json
 open Silmaril.Formats.VegaLite
 open Silmaril.Formats.VegaLite.Event
 open Silmaril.Formats.VegaLite.Selection
