@@ -2,6 +2,7 @@ module
 
 import Import
 import Silmaril.Machine.BNIL.VeIR
+import Silmaril.Machine.BNIL.VeIRFuel
 
 open Silmaril.Machine.BNIL
 
@@ -28,9 +29,11 @@ def trial (dir : System.FilePath) (name : String) (p : Program)
   IO.ofExcept p.validate
   unless layout.valid && VeIR.Plan.checkSites c do throw (IO.userError s!"{name} invalid input")
   let m ← IO.ofExcept (VeIR.lower p layout inv cap)
-  let wire ← IO.ofExcept (VeIRCore.exec m 5000000)
+  -- Choose a source budget covered by the static trace bound on trapping probes.
+  let sourceFuel := if trap.isSome then cap / inv.length else 100000
+  let wire ← IO.ofExcept (VeIRCore.exec m (VeIR.fuelBound m inv sourceFuel))
   let (flag, results, bytes, trace) ← IO.ofExcept (VeIRCore.decodeWire layout inv cap wire)
-  match runInvocations p layout inv, trap with
+  match runInvocations p layout inv {} sourceFuel, trap with
   | .ok src, none =>
     unless !flag && results == src.returns && returns.all (· == results.toList) &&
         bytes == VeIRCore.expectedSnapshot layout src.state.memory &&
@@ -38,7 +41,8 @@ def trial (dir : System.FilePath) (name : String) (p : Program)
       throw (IO.userError s!"{name} source and target mismatch")
     unless bytes.isEmpty || trace.isEmpty do rejectMutations c wire
   | .error msg, some reason =>
-    unless flag && msg.startsWith reason && msg != "instruction budget exhausted" do
+    unless flag && msg.startsWith reason && msg != "instruction budget exhausted" &&
+        inv.length * sourceFuel ≤ cap do
       throw (IO.userError s!"{name} source error {msg}, target trap flag {flag}")
   | .error msg, none => throw (IO.userError s!"{name} unexpected source error {msg}")
   | .ok _, some _ => throw (IO.userError s!"{name} expected a source trap")
