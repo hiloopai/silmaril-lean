@@ -86,12 +86,14 @@ private def Table.checkKey (t : Table) (name : String) : Except String Unit := d
   unless same name "rowid" || t.columns.any (fun c => c.primary && same c.name name) do
     throw "expected rowid or INTEGER PRIMARY KEY"
 
+private def checkNotNull (t : Table) (c : Column) (v : Value) : Except String Unit := do
+  if c.notNull && v == .null then throw s!"NOT NULL constraint failed: {t.name}.{c.name}"
+
 /-- Conservative admission. Numeric strings and other affinity conversions
 are outside the shell profile. Non-STRICT BLOB has no affinity. -/
-private def admit (t : Table) (c : Column) (v : Value) : Except String Value :=
+private def admitType (t : Table) (c : Column) (v : Value) : Except String Value :=
   match c.kind, v with
-  | _, .null =>
-    if c.notNull then .error s!"NOT NULL constraint failed: {t.name}.{c.name}" else .ok v
+  | _, .null => .ok v
   | .real, .integer i => .ok (.real i.toInt.toFloat.toBits)
   | .integer, .integer _ | .real, .real _ | .text, .text _ | .blob, .blob _ | .any, _ => .ok v
   | .blob, _ => if t.strict then .error s!"expected BLOB: {c.name}" else .ok v
@@ -119,13 +121,17 @@ private def insertRow (t : Table) (id : TableId) (indices : List Nat)
     | some .null | none => pure rows.nextRowid
     | _ => throw "expected integer primary key"
   if key ≥ 2^63 then throw "random rowid allocation is unsupported"
-  if (rows.lookup key).isSome then
-    let col := ((t.columns.find? (·.primary)).map (·.name)).getD "rowid"
-    throw s!"UNIQUE constraint failed: {t.name}.{col}"
   let row := match primary with
     | none => row
     | some i => row.set i (.integer (Int64.ofInt key))
-  let row ← (t.columns.zip row).mapM fun (c, v) => admit t c v
+  -- SQLite 3.54.1 checks NOT NULL in declaration order after resolving the
+  -- rowid, then checks key uniqueness before STRICT type admission.
+  let fields := t.columns.zip row
+  for (c, v) in fields do checkNotNull t c v
+  if (rows.lookup key).isSome then
+    let col := ((t.columns.find? (·.primary)).map (·.name)).getD "rowid"
+    throw s!"UNIQUE constraint failed: {t.name}.{col}"
+  let row ← fields.mapM fun (c, v) => admitType t c v
   applyWrite store (storeInsert id key row)
 
 private def selectRows (t : Table) (rows : Rows) (columns : Option (List String))
@@ -193,7 +199,8 @@ def execute (db : Database) : Statement → Except String (Database × Result)
     if c.primary then throw "changing the rowid is unsupported"
     let key := test.key.toInt
     let some row := (← readAll db.store id).lookup key | return (db, .changed 0)
-    let value ← admit t c value
+    checkNotNull t c value
+    let value ← admitType t c value
     let store ← applyWrite db.store (storeInsert id key (row.set i value))
     return (db.publish store, .changed 1)
   | .delete name test => do
