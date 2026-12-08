@@ -102,13 +102,25 @@ structure ConditionalValue (F : Type) (Temporal : Type) where
   deriving Repr
 
 /-- A rich channel definition extending `ChannelDef` with conditional
-encoding.  The `condition` field is `none` for channels without
-conditional behavior. -/
+encoding.  Vega-Lite v5 supports an **array** of conditional values
+(evaluated in order, first-match-wins) on channels with an outer
+field/datum encoding.  `none` means no conditional behavior; an
+empty list is semantically equivalent.
+
+Evaluation order (VL v5 `conditional.ts`):
+1. Conditions in array order — first `true` wins, its value applies
+2. If all conditions are `false` — base encoding applies
+3. If an earlier condition is unresolvable — evaluation stops (`unknown`)
+
+See `Selection.Runtime.Defs.evalOrderedConditions` for the runtime
+evaluator and `Selection.Runtime.Defs.firstGuardMatch` for the
+early-stop semantics. -/
 structure RichChannelDef (F : Type) (Temporal : Type) where
   /-- The base channel definition. -/
   base : ChannelDef F Temporal
-  /-- Optional conditional value encoding. -/
-  condition : Option (ConditionalValue F Temporal) := none
+  /-- Ordered conditional value encodings (first-match-wins).
+  `none` means no conditions; `some []` is equivalent to `none`. -/
+  condition : Option (List (ConditionalValue F Temporal)) := none
   deriving Repr
 
 /-! ## Morphisms between predicate algebras
@@ -199,6 +211,14 @@ variable {F Temporal : Type} in
 /-- Lift a simple channel def to a rich one with no condition. -/
 def RichChannelDef.lift (ch : ChannelDef F Temporal) : RichChannelDef F Temporal :=
   { base := ch }
+
+variable {F Temporal : Type} in
+/-- Convenience: construct a `RichChannelDef` with a single condition.
+Wraps the condition in a singleton list. -/
+def RichChannelDef.withSingleCondition
+    (base : ChannelDef F Temporal)
+    (cv : ConditionalValue F Temporal) : RichChannelDef F Temporal :=
+  { base := base, condition := some [cv] }
 
 variable {F Temporal : Type} in
 /-- Restrict after lift is the identity. -/

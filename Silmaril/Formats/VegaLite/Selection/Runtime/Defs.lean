@@ -55,11 +55,11 @@ coordination.
      (where the channel allows) or a value list
    - Evaluation order: conditions in array order, then invalid-value
      rule (if applicable), then base encoding
-   Our `RichChannelDef` from `Condition.Defs` supports only a single
-   condition (`Option (ConditionalValue ...)`), not arrays.
-   **Requires** changing `Condition.Defs.RichChannelDef.condition` to
-   `Option (List (ConditionalValue ...))` with first-match-wins,
-   and distinguishing value/field/datum conditional forms.
+   `RichChannelDef` from `Condition.Defs` now supports an ordered list
+   of conditions (`Option (List (ConditionalValue ...))`).
+   `evalOrderedConditions` evaluates them with first-match-wins and
+   early-unknown blocking via `firstGuardMatch`.
+   **Remaining:** distinguishing value/field/datum conditional forms.
 
 2. **Wire types depend on channel.**
    VL v5 conditional values are typed per channel (color → string,
@@ -745,12 +745,13 @@ def evalConditionalValue [BEq F] [BEq (CellValue Temporal)]
 
 variable {F : Type} {Temporal : Type} in
 /-- Evaluate a `RichChannelDef` from `Condition.Defs` against
-selection state.
+selection state.  Evaluates conditions in array order (first-match-wins)
+using `firstGuardMatch` semantics.
 
-- No condition → base channel def
-- Condition true → conditional value
-- Condition false → base channel def
-- Condition opaque → `unknown` -/
+- No condition / empty list → base channel def
+- First condition true → its value
+- All conditions false → base channel def
+- Earlier condition opaque → `unknown` -/
 def evalRichChannelDef [BEq F] [BEq (CellValue Temporal)]
     [CellValueOrd Temporal]
     (store : SelectionStore F Temporal)
@@ -758,10 +759,10 @@ def evalRichChannelDef [BEq F] [BEq (CellValue Temporal)]
     (rch : RichChannelDef F Temporal) : ChannelResult F Temporal :=
   match rch.condition with
   | none => .channel rch.base
-  | some cv =>
-    match evalConditionalValue store datum cv with
-    | some true => .value cv.value
-    | some false => .channel rch.base
+  | some cvs =>
+    match firstGuardMatch (fun cv => evalConditionalValue store datum cv) cvs with
+    | some (some cv) => .value cv.value
+    | some none => .channel rch.base
     | none => .unknown
 
 /-! ## Pluggable predicate evaluation
@@ -869,7 +870,8 @@ def evalConditionalValueWith [BEq F] [BEq (CellValue Temporal)]
   evalConditionTestWith env store datum cv.condition
 
 variable {F : Type} {Temporal : Type} in
-/-- Evaluate a `RichChannelDef` with a pluggable environment. -/
+/-- Evaluate a `RichChannelDef` with a pluggable environment.
+Evaluates conditions in array order (first-match-wins). -/
 def evalRichChannelDefWith [BEq F] [BEq (CellValue Temporal)]
     [CellValueOrd Temporal]
     (env : PredicateEnv F Temporal)
@@ -878,10 +880,11 @@ def evalRichChannelDefWith [BEq F] [BEq (CellValue Temporal)]
     (rch : RichChannelDef F Temporal) : ChannelResult F Temporal :=
   match rch.condition with
   | none => .channel rch.base
-  | some cv =>
-    match evalConditionalValueWith env store datum cv with
-    | some true => .value cv.value
-    | some false => .channel rch.base
+  | some cvs =>
+    match firstGuardMatch
+      (fun cv => evalConditionalValueWith env store datum cv) cvs with
+    | some (some cv) => .value cv.value
+    | some none => .channel rch.base
     | none => .unknown
 
 /-! ## Explicit parameter lookup
@@ -949,11 +952,10 @@ respects unknown (unresolved) guards: if an earlier guard returns
 taking a later branch when an earlier guard contains an opaque
 expression or unresolved selection.
 
-**Current** `RichChannelDef.condition` from `Condition.Defs` supports
-only a single condition (`Option (ConditionalValue ...)`).  The array
-form (`List (ConditionalValue ...)`) requires changing `Condition.Defs`
-in coordination with the integrator.  `firstGuardMatch` is reusable
-and forward-compatible with that change. -/
+`RichChannelDef.condition` from `Condition.Defs` is now
+`Option (List (ConditionalValue ...))` — the array form with
+first-match-wins semantics.  `firstGuardMatch` implements the
+early-unknown-blocking fold used by `evalOrderedConditions`. -/
 
 variable {α : Type} in
 /-- Earliest-success fold over an ordered guard list.
@@ -1183,9 +1185,9 @@ Returns:
 - `.channel ch` — all conditions were `false`, use base
 - `.unknown` — an earlier condition was unresolved
 
-**Coordinate with integrator:** the current `RichChannelDef.condition`
-supports only a single condition.  This function is forward-compatible
-with the planned `List (ConditionalValue ...)` change. -/
+The `RichChannelDef.condition` field is now
+`Option (List (ConditionalValue ...))`, and `evalRichChannelDef` /
+`evalRichChannelDefWith` delegate to `firstGuardMatch` over the list. -/
 def evalOrderedConditions [BEq F] [BEq (CellValue Temporal)]
     [CellValueOrd Temporal]
     (env : PredicateEnv F Temporal)

@@ -28,9 +28,10 @@ The checked examples verify specific concrete scenarios.  They do NOT
 constitute full case coverage.  Untested paths include:
 - `evalPredicateCompWith` with non-opaque env on compound predicates
 - `resolveMatch` with interval states across >2 views
-- `evalRichChannelDefWith` with custom env
+- `evalRichChannelDefWith` with custom env on multi-condition arrays
 - Mixed variable/selection param stores with partial unknowns
 - Interaction of `PredicateEnv` with Kleene short-circuit semantics
+- Multi-condition `RichChannelDef` with mixed evaluable/opaque guards
 
 ## Direct elaboration
 
@@ -425,8 +426,8 @@ theorem example_conditional_fallback :
     let rch : RichChannelDef String Unit :=
       { base := { field := some "Origin", type := some .nominal }
         condition := some
-          { condition := .param "sel1" true
-            value := some (.string (Json.stringUnits "red")) } }
+          [{ condition := .param "sel1" true
+             value := some (.string (Json.stringUnits "red")) }] }
     evalRichChannelDef store datum rch =
       .channel { field := some "Origin", type := some .nominal } := by rfl
 
