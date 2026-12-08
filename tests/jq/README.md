@@ -3,11 +3,16 @@
 Repo-owned, reproducible differential oracle fixtures pinned to the official
 [`jqlang/jq` `jq-1.8.1`](https://github.com/jqlang/jq/releases/tag/jq-1.8.1) release.
 
-> **Important scope & conformance boundary:** Passing cases in this suite is
-> differential oracle evidence against pinned `jq-1.8.1` fixtures only. It does
-> **not** by itself claim or prove full `jq` CLI or query-language conformance.
-> Formal CLI and codec laws live in `Silmaril.Cli.Jq` (#9649, #9660, #9667,
-> #9673) and `Silmaril.Formats.Jq` (draft #9676).
+> **Important scope & conformance boundary:**
+> - **Claims are unverified until Lean diff:** All Lean profile and matrix counts
+>   carry `"verification_status": "unverified_until_lean_diff"` until an actual
+>   Lean runner executes `oracle.py diff` against these fixtures.
+> - **Not a conformance proof:** Even after passing Lean diff, passing cases in
+>   this suite is differential oracle evidence against pinned `jq-1.8.1` fixtures
+>   only. It does **not** by itself claim or prove full `jq` CLI or query-language
+>   conformance. Formal CLI, codec, and bridge laws live in `Silmaril.Cli.Jq`
+>   (#9649, #9660, #9667, #9673, #9679), `Silmaril.Formats.Jq` (draft #9676), and
+>   `Silmaril.Apps.Jq` (draft #9690).
 
 ## Pinned Upstream Provenance
 
@@ -44,22 +49,27 @@ python3 tests/jq/oracle.py verify-fixtures
 python3 -m unittest discover -s tests/jq -v
 ```
 
-## Selecting Cases Claimed by Lean
+## Selecting Cases by Execution Tier (Unverified Until Lean Diff)
 
-Use `oracle.py select` to filter fixtures by Lean claim profile, suite, or family:
+Use `oracle.py select` to separate **codec-only** CLI cases (runnable today on
+`JsonCodec` alone) from **pure query-core** and **full end-to-end (`Apps.Jq`)**
+cases:
 
 ```sh
-# Cases claimed by Silmaril.Formats.Jq core (draft #9676)
-python3 tests/jq/oracle.py select --profile lean-query-core --format summary
+# Codec-only CLI cases runnable on Silmaril.Cli.Jq.JsonCodec.identityBackend alone
+# (filter '.' or early-exit flags; includes --seq #9673 and --stream/--stream-errors #9679)
+python3 tests/jq/oracle.py select --profile lean-cli-codec-identity --format summary
+
+# Codec-only CLI cases runnable on JsonCodec.identityStreamBackend (+ -n inputs / -n -R inputs)
+python3 tests/jq/oracle.py select --profile lean-cli-codec-stream-identity --format ids
+
+# Pure query-suite cases claimed by Silmaril.Formats.Jq core (draft #9676)
 python3 tests/jq/oracle.py select --profile lean-query-core --format bridge
 
-# CLI cases claimed by Silmaril.Cli.Jq + JsonCodec (#9649, #9660, #9667, #9673)
-python3 tests/jq/oracle.py select --profile lean-cli-jsoncodec --format ids
+# Full end-to-end cases runnable via Silmaril.Apps.Jq (PR #9690 stacked on #9676)
+python3 tests/jq/oracle.py select --profile lean-e2e-apps-jq --format summary
 
-# Combined claimed surface (CLI + query core)
-python3 tests/jq/oracle.py select --profile lean-cli-and-query-core --format summary
-
-# Intentional divergences and explicitly deferred upstream features
+# Intentional divergences and explicitly deferred/unsupported/parameterized upstream features
 python3 tests/jq/oracle.py select --profile upstream-divergent --format ids
 python3 tests/jq/oracle.py select --profile upstream-unsupported --format ids
 ```
@@ -85,18 +95,24 @@ python3 tests/jq/oracle.py generate \
   --write
 ```
 
-## Lean Differential Execution Bridge Contract
+## Thin Lean CLI / Query Runner Protocol (`silmaril.jq.diff.{req,res}.v1`)
 
-`oracle.py diff` defines a simple, language-agnostic JSONL bridge so a future
-Lean executable driver (for `Silmaril.Formats.Jq`, `Silmaril.Cli.Jq`, or both)
-can be differentially tested against the pinned `jq-1.8.1` fixtures without
-modifying this harness:
+`oracle.py diff` defines a thin, line-delimited JSONL bridge over stdin/stdout
+coordinated with `Silmaril.Apps.Jq` (PR #9690, stacked on #9676) and
+`Silmaril.Cli.Jq.JsonCodec` (#9667, #9673, #9679):
 
 ```sh
+# End-to-end bridged runner (Silmaril.Apps.Jq.exec)
 python3 tests/jq/oracle.py diff \
-  --profile lean-query-core \
+  --profile lean-e2e-apps-jq \
   --stderr-mode class \
   --runner lake exe jq-diff-driver
+
+# Codec-only runner (Silmaril.Cli.Jq.JsonCodec.identityBackend)
+python3 tests/jq/oracle.py diff \
+  --profile lean-cli-codec-identity \
+  --stderr-mode class \
+  --runner lake exe jq-codec-diff-driver
 ```
 
 ### Request Envelope (`silmaril.jq.diff.req.v1`, one JSON object per line on runner `stdin`)
@@ -118,10 +134,16 @@ python3 tests/jq/oracle.py diff \
 }
 ```
 
-- Query-only Lean drivers (`Silmaril.Formats.Jq`) can read `query.filter`,
-  `query.input_json`, and `query.env` directly.
-- Full CLI Lean drivers (`Silmaril.Cli.Jq.exec` + `JsonCodec.mkBackend`) read
-  `argv`, `stdin_b64`, `env`, and the virtual file map `files_b64`.
+- **CLI / E2E Lean runners (`Silmaril.Apps.Jq.exec` or `Silmaril.Cli.Jq.exec identityBackend`)**:
+  - `argv` → `Input.args : List String`
+  - `stdin_b64` → `Input.stdin : Bytes` (base64 decoded)
+  - `env` → `Input.env : List (String × String)`
+  - `files_b64` → virtual `Input.fs : Fs` with a root `PathConv` mapping each relative path key
+  - Run under `TtyCtx.pipes` (non-interactive pipes).
+  - Return `Outcome.exit`, `Outcome.stdout` (`stdout_b64`), and `Outcome.stderr` (`stderr_b64`).
+- **Query-only Lean runners (`Silmaril.Formats.Jq.run`)**:
+  - Read `query.filter`, `query.input_json`, and `query.env` directly (present for `query` suite cases, `null` for `cli` suite cases).
+  - Map `ParseError` → `exit_code = 3`, `EvalError` → `exit_code = 5`, `none` → `exit_code = 0`, and emit compact JSON lines on `stdout_b64`.
 
 ### Response Envelope (`silmaril.jq.diff.res.v1`, one JSON object per line on runner `stdout`)
 
@@ -140,9 +162,12 @@ python3 tests/jq/oracle.py diff \
 - `stdout_utf8` / `stderr_utf8` may be emitted instead of `stdout_b64` / `stderr_b64`.
 - `status`: `"ok"` (compare against oracle) or `"unsupported"` (counted separately).
 - `--stderr-mode`:
-  - `class` (default): checks exact `exit_code`, exact `stdout` bytes, `stderr_nonempty`,
-    and optional `stderr_class` (`none`, `warning`, `usage_error`, `io_error`,
-    `compile_error`, `parse_error`, `runtime_error`), avoiding coupling to upstream C
-    diagnostic phrasing.
-  - `exact`: requires exact byte-for-byte `stderr` match (after `<WORKDIR>` normalization).
+  - `class` (default): checks exact `exit_code`, exact `stdout` bytes (except
+    `--stream-errors` cases tagged `stdout_compare: "stream_errors_shape"`, where
+    normal events must match JSON-exactly and `[errMsg, path]` error events must
+    match exact `path` with a non-empty string `errMsg`), `stderr_nonempty`, and
+    optional `stderr_class` (`none`, `warning`, `usage_error`, `io_error`,
+    `compile_error`, `parse_error`, `runtime_error`), avoiding coupling to
+    upstream C diagnostic phrasing.
+  - `exact`: requires exact byte-for-byte `stdout` and `stderr` match (after `<WORKDIR>` normalization).
   - `ignore`: ignores `stderr`.

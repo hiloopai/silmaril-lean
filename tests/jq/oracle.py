@@ -49,12 +49,34 @@ VERIFIED_ATTESTATION = {
     "source_tarball_sha256": RELEASE_SHA256SUMS["jq-1.8.1.tar.gz"],
 }
 
+CLAIM_VERIFICATION_STATUS = "unverified_until_lean_diff"
+
 PROFILES: dict[str, str] = {
-    "lean-query-core": "Cases claimed by Silmaril.Formats.Jq core query language (PR #9676).",
-    "lean-cli-jsoncodec": "CLI cases claimed by Silmaril.Cli.Jq + JsonCodec (#9649, #9660, #9667, #9673).",
-    "lean-cli-and-query-core": "All cases claimed by both CLI/JsonCodec and Formats.Jq core.",
-    "upstream-divergent": "Cases where Lean intentionally diverges from upstream jq 1.8.1 (exact decimal, sorted keys, strict UTF-8, duplicate keys).",
-    "upstream-unsupported": "Cases exercising upstream jq 1.8.1 features explicitly deferred/unsupported in Lean.",
+    "lean-cli-codec-identity": (
+        "Codec-only CLI cases runnable on Silmaril.Cli.Jq.JsonCodec.identityBackend alone "
+        "(filter '.' or early-exit flags; includes --seq #9673 and --stream/--stream-errors #9679; "
+        "UNVERIFIED until Lean diff)."
+    ),
+    "lean-cli-codec-stream-identity": (
+        "Codec-only CLI cases runnable on Silmaril.Cli.Jq.JsonCodec.identityStreamBackend alone "
+        "(identityBackend + -n inputs / -n -R inputs; UNVERIFIED until Lean diff)."
+    ),
+    "lean-query-core": (
+        "Pure query-suite cases claimed by Silmaril.Formats.Jq core (draft #9676; "
+        "UNVERIFIED until Lean diff)."
+    ),
+    "lean-e2e-apps-jq": (
+        "End-to-end cases requiring Silmaril.Apps.Jq (PR #9690 stacked on #9676: "
+        "Cli.Jq + JsonCodec + Formats.Jq; excludes input/inputs, halt, custom validateJqColors, "
+        "divergences, and unsupported features; UNVERIFIED until Lean diff)."
+    ),
+    "upstream-divergent": (
+        "Cases where Lean intentionally diverges from upstream jq 1.8.1 "
+        "(exact decimal, non-streaming sorted keys / duplicate keys, strict UTF-8 in -R)."
+    ),
+    "upstream-unsupported": (
+        "Cases exercising upstream jq 1.8.1 features explicitly deferred/unsupported/parameterized in Lean."
+    ),
     "all": "All query and CLI fixture cases.",
 }
 
@@ -195,6 +217,9 @@ def build_fixture_record(spec: case_specs.CaseSpec, observable: dict[str, Any]) 
             "query_core": spec.query_core,
             "cli_spec": spec.cli_spec,
             "cli_jsoncodec": spec.cli_jsoncodec,
+            "exec_tier": spec.exec_tier,
+            "stdout_compare": spec.stdout_compare,
+            "verification_status": CLAIM_VERIFICATION_STATUS,
             "divergence_reason": spec.divergence_reason,
         },
         "observable": observable,
@@ -226,27 +251,26 @@ def matches_profile(rec: dict[str, Any], profile: str) -> bool:
     qc = claims["query_core"]
     cs = claims["cli_spec"]
     cj = claims["cli_jsoncodec"]
+    tier = claims["exec_tier"]
     if profile == "all":
         return True
+    if profile == "lean-cli-codec-identity":
+        return rec["suite"] == "cli" and tier == "codec_identity"
+    if profile == "lean-cli-codec-stream-identity":
+        return rec["suite"] == "cli" and tier in ("codec_identity", "codec_stream_identity")
     if profile == "lean-query-core":
         return rec["suite"] == "query" and qc == "claimed"
-    if profile == "lean-cli-jsoncodec":
-        return rec["suite"] == "cli" and cs in ("claimed", "parameterized") and cj == "claimed"
-    if profile == "lean-cli-and-query-core":
-        return (
-            qc in ("claimed", "n/a")
-            and cs in ("claimed", "parameterized")
-            and cj == "claimed"
-        )
+    if profile == "lean-e2e-apps-jq":
+        return tier in ("codec_identity", "e2e_apps_jq")
     if profile == "upstream-divergent":
         return "diverges" in (qc, cj)
     if profile == "upstream-unsupported":
-        return "unsupported" in (qc, cj) or cs == "not_modeled"
+        return "unsupported" in (qc, cj) or cs == "not_modeled" or cj == "parameterized"
     raise SystemExit(f"Unknown profile: {profile}")
 
 
 def render_coverage_matrix(query_recs: list[dict[str, Any]], cli_recs: list[dict[str, Any]]) -> str:
-    def summarize(records: list[dict[str, Any]]) -> list[tuple[str, int, int, int, int, int, str]]:
+    def summarize(records: list[dict[str, Any]]) -> list[tuple[str, int, int, int, int, int, int, str]]:
         by_fam: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for r in records:
             by_fam[r["family"]].append(r)
@@ -254,8 +278,9 @@ def render_coverage_matrix(query_recs: list[dict[str, Any]], cli_recs: list[dict
         for fam in sorted(by_fam):
             rs = by_fam[fam]
             total = len(rs)
-            qc = sum(1 for r in rs if r["lean_claims"]["query_core"] == "claimed")
-            cj = sum(1 for r in rs if r["lean_claims"]["cli_jsoncodec"] == "claimed")
+            codec_id = sum(1 for r in rs if r["lean_claims"]["exec_tier"] == "codec_identity")
+            codec_stream = sum(1 for r in rs if r["lean_claims"]["exec_tier"] == "codec_stream_identity")
+            e2e = sum(1 for r in rs if r["lean_claims"]["exec_tier"] in ("codec_identity", "e2e_apps_jq"))
             div = sum(
                 1
                 for r in rs
@@ -266,6 +291,7 @@ def render_coverage_matrix(query_recs: list[dict[str, Any]], cli_recs: list[dict
                 for r in rs
                 if "unsupported" in (r["lean_claims"]["query_core"], r["lean_claims"]["cli_jsoncodec"])
                 or r["lean_claims"]["cli_spec"] == "not_modeled"
+                or r["lean_claims"]["cli_jsoncodec"] == "parameterized"
             )
             reasons = sorted(
                 {
@@ -274,8 +300,8 @@ def render_coverage_matrix(query_recs: list[dict[str, Any]], cli_recs: list[dict
                     if r["lean_claims"]["divergence_reason"]
                 }
             )
-            note = "; ".join(reasons) if reasons else "Aligned with Lean claim surface."
-            rows.append((fam, total, qc, cj, div, unsup, note))
+            note = "; ".join(reasons) if reasons else "Claimed (unverified until Lean diff)."
+            rows.append((fam, total, codec_id, codec_stream, e2e, div, unsup, note))
         return rows
 
     lines = [
@@ -284,40 +310,44 @@ def render_coverage_matrix(query_recs: list[dict[str, Any]], cli_recs: list[dict
         "Generated from `tests/jq/fixtures/query.jsonl` and `tests/jq/fixtures/cli.jsonl`",
         "(pinned to official `jqlang/jq` tag `jq-1.8.1`).",
         "",
-        "> **Scope & conformance note:** Passing cases in this matrix provides differential",
-        "> oracle evidence against pinned `jq-1.8.1` fixtures only. It does **not** by itself",
-        "> establish full `jq` CLI or language conformance; formal laws live in",
-        "> `Silmaril.Cli.Jq` (#9649, #9660, #9667, #9673) and `Silmaril.Formats.Jq` (draft #9676).",
+        f"> **Verification status: `{CLAIM_VERIFICATION_STATUS}`.**",
+        "> All Lean claim counts below are **unverified target classifications** until an",
+        "> actual Lean runner executes `tests/jq/oracle.py diff` against these fixtures.",
+        "> Even after passing Lean diff, oracle fixtures provide differential evidence",
+        "> against pinned `jq-1.8.1` cases only—not a formal proof of full CLI or language",
+        "> conformance. Formal laws live in `Silmaril.Cli.Jq` (#9649, #9660, #9667, #9673,",
+        "> #9679), `Silmaril.Formats.Jq` (draft #9676), and `Silmaril.Apps.Jq` (draft #9690).",
         "",
-        "## Selection Profile Totals",
+        "## Selection Profile Totals (Unverified Until Lean Diff)",
         "",
-        "| Profile | Count | Meaning |",
-        "| --- | ---: | --- |",
+        "| Profile | Count | Status | Meaning |",
+        "| --- | ---: | --- | --- |",
     ]
     all_recs = query_recs + cli_recs
     for prof, desc in PROFILES.items():
         cnt = sum(1 for r in all_recs if matches_profile(r, prof))
-        lines.append(f"| `{prof}` | {cnt} | {desc} |")
+        status = "pinned-oracle" if prof == "all" else "unverified"
+        lines.append(f"| `{prof}` | {cnt} | `{status}` | {desc} |")
 
     lines += [
         "",
         "## Query Suite (`fixtures/query.jsonl`)",
         "",
-        "| Family | Cases | `query_core` claimed | `cli_jsoncodec` claimed | Diverges | Unsupported | Notes / Gaps |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | --- |",
+        "| Family | Cases | Codec-only (`id`) | Codec-only (`stream-id`) | E2E (`Apps.Jq`, unverified) | Diverges | Unsupported / Param | Notes / Gaps |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
     ]
-    for fam, total, qc, cj, div, unsup, note in summarize(query_recs):
-        lines.append(f"| `{fam}` | {total} | {qc} | {cj} | {div} | {unsup} | {note} |")
+    for fam, total, cid, cst, e2e, div, unsup, note in summarize(query_recs):
+        lines.append(f"| `{fam}` | {total} | {cid} | {cst} | {e2e} | {div} | {unsup} | {note} |")
 
     lines += [
         "",
         "## CLI Suite (`fixtures/cli.jsonl`)",
         "",
-        "| Family | Cases | `query_core` claimed | `cli_jsoncodec` claimed | Diverges | Unsupported | Notes / Gaps |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | --- |",
+        "| Family | Cases | Codec-only (`id`) | Codec-only (`stream-id`) | E2E (`Apps.Jq`, unverified) | Diverges | Unsupported / Param | Notes / Gaps |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
     ]
-    for fam, total, qc, cj, div, unsup, note in summarize(cli_recs):
-        lines.append(f"| `{fam}` | {total} | {qc} | {cj} | {div} | {unsup} | {note} |")
+    for fam, total, cid, cst, e2e, div, unsup, note in summarize(cli_recs):
+        lines.append(f"| `{fam}` | {total} | {cid} | {cst} | {e2e} | {div} | {unsup} | {note} |")
 
     lines.append("")
     return "\n".join(lines)
@@ -327,6 +357,7 @@ def build_manifest(query_bytes: bytes, cli_bytes: bytes, query_recs: list[dict[s
     all_recs = query_recs + cli_recs
     return {
         "schema": "silmaril.jq.manifest.v1",
+        "claim_verification_status": CLAIM_VERIFICATION_STATUS,
         "upstream_repo": PINNED_UPSTREAM_REPO,
         "upstream_tag": PINNED_UPSTREAM_TAG,
         "jq_version_output": PINNED_VERSION_STR,
@@ -528,6 +559,7 @@ def cmd_select(args: argparse.Namespace) -> int:
         print(
             json.dumps(
                 {
+                    "claim_verification_status": CLAIM_VERIFICATION_STATUS,
                     "profile": args.profile,
                     "total": len(selected),
                     "by_suite": dict(sorted(by_suite.items())),
@@ -538,6 +570,35 @@ def cmd_select(args: argparse.Namespace) -> int:
             )
         )
     return 0
+
+
+def compare_stream_errors_stdout(exp_out: bytes, act_out: bytes) -> str | None:
+    """Compare --stream-errors JSONL stdout: exact JSON on value events, exact path + non-empty string on [errMsg, path]."""
+    try:
+        exp_lines = [json.loads(ln) for ln in exp_out.decode("utf-8").splitlines() if ln.strip()]
+        act_lines = [json.loads(ln) for ln in act_out.decode("utf-8").splitlines() if ln.strip()]
+    except Exception as exc:
+        return f"stdout invalid JSON/UTF-8 under stream_errors_shape: {exc}"
+    if len(exp_lines) != len(act_lines):
+        return f"stdout event count expected={len(exp_lines)} actual={len(act_lines)}"
+    for idx, (ev_exp, ev_act) in enumerate(zip(exp_lines, act_lines)):
+        if (
+            isinstance(ev_exp, list)
+            and len(ev_exp) == 2
+            and isinstance(ev_exp[0], str)
+            and isinstance(ev_exp[1], list)
+        ):
+            if not (
+                isinstance(ev_act, list)
+                and len(ev_act) == 2
+                and isinstance(ev_act[0], str)
+                and len(ev_act[0]) > 0
+                and ev_act[1] == ev_exp[1]
+            ):
+                return f"stdout event[{idx}] stream-error shape mismatch expected=[<msg>, {ev_exp[1]!r}] actual={ev_act!r}"
+        elif ev_act != ev_exp:
+            return f"stdout event[{idx}] expected={ev_exp!r} actual={ev_act!r}"
+    return None
 
 
 def decode_runner_bytes(res: dict[str, Any], b64_key: str, utf8_key: str) -> bytes:
@@ -598,7 +659,12 @@ def cmd_diff(args: argparse.Namespace) -> int:
         errs: list[str] = []
         if act_exit != exp_exit:
             errs.append(f"exit_code expected={exp_exit} actual={act_exit}")
-        if act_out != exp_out:
+        stdout_mode = rec["lean_claims"].get("stdout_compare", "exact")
+        if stdout_mode == "stream_errors_shape" and args.stderr_mode == "class":
+            shape_err = compare_stream_errors_stdout(exp_out, act_out)
+            if shape_err is not None:
+                errs.append(shape_err)
+        elif act_out != exp_out:
             errs.append(f"stdout expected={exp_out!r} actual={act_out!r}")
         if args.stderr_mode == "exact":
             if act_err != exp_err:

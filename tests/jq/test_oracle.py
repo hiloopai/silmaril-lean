@@ -29,31 +29,50 @@ class TestJqOracleSuite(unittest.TestCase):
         self.assertIn("OK: verified", proc.stdout)
 
     def test_select_profiles_respect_claim_boundaries(self) -> None:
+        codec_id = oracle.load_selected_records("lean-cli-codec-identity", None, None)
+        self.assertGreater(len(codec_id), 45)
+        codec_id_ids = {r["id"] for r in codec_id}
+        self.assertIn("cli.stream.json_stream", codec_id_ids)
+        self.assertIn("cli.stream.stream_errors", codec_id_ids)
+        self.assertNotIn("cli.stream.n_inputs", codec_id_ids)
+        self.assertNotIn("cli.color.invalid_jq_colors", codec_id_ids)
+        for r in codec_id:
+            self.assertEqual(r["suite"], "cli")
+            self.assertEqual(r["lean_claims"]["exec_tier"], "codec_identity")
+            self.assertEqual(r["lean_claims"]["verification_status"], "unverified_until_lean_diff")
+
+        codec_stream = oracle.load_selected_records("lean-cli-codec-stream-identity", None, None)
+        self.assertEqual(len(codec_stream), len(codec_id) + 2)
+        self.assertIn("cli.stream.n_inputs", {r["id"] for r in codec_stream})
+
         q_recs = oracle.load_selected_records("lean-query-core", None, None)
         self.assertGreater(len(q_recs), 50)
         for r in q_recs:
             self.assertEqual(r["suite"], "query")
             self.assertEqual(r["lean_claims"]["query_core"], "claimed")
+            self.assertEqual(r["lean_claims"]["verification_status"], "unverified_until_lean_diff")
 
-        c_recs = oracle.load_selected_records("lean-cli-jsoncodec", None, None)
-        self.assertGreater(len(c_recs), 50)
-        for r in c_recs:
-            self.assertEqual(r["suite"], "cli")
-            self.assertEqual(r["lean_claims"]["cli_jsoncodec"], "claimed")
-            self.assertIn(r["lean_claims"]["cli_spec"], ("claimed", "parameterized"))
-
-        both_recs = oracle.load_selected_records("lean-cli-and-query-core", None, None)
-        self.assertGreater(len(both_recs), 100)
-        for r in both_recs:
+        e2e_recs = oracle.load_selected_records("lean-e2e-apps-jq", None, None)
+        self.assertGreater(len(e2e_recs), 120)
+        for r in e2e_recs:
+            self.assertIn(r["lean_claims"]["exec_tier"], ("codec_identity", "e2e_apps_jq"))
             self.assertNotEqual(r["lean_claims"]["query_core"], "diverges")
             self.assertNotEqual(r["lean_claims"]["query_core"], "unsupported")
             self.assertNotEqual(r["lean_claims"]["cli_jsoncodec"], "diverges")
             self.assertNotEqual(r["lean_claims"]["cli_jsoncodec"], "unsupported")
+            self.assertNotEqual(r["lean_claims"]["cli_jsoncodec"], "parameterized")
 
         div_recs = oracle.load_selected_records("upstream-divergent", None, None)
         unsup_recs = oracle.load_selected_records("upstream-unsupported", None, None)
         self.assertGreater(len(div_recs), 0)
         self.assertGreater(len(unsup_recs), 0)
+
+    def test_stream_errors_shape_comparison(self) -> None:
+        exp = b'[[0],1]\n["Invalid literal at line 1, column 7",[1]]\n'
+        act_ok = b'[[0],1]\n["lean parse error",[1]]\n'
+        act_bad_path = b'[[0],1]\n["lean parse error",[2]]\n'
+        self.assertIsNone(oracle.compare_stream_errors_stdout(exp, act_ok))
+        self.assertIsNotNone(oracle.compare_stream_errors_stdout(exp, act_bad_path))
 
     def test_diff_bridge_protocol_pass_and_fail(self) -> None:
         """Verify the silmaril.jq.diff.req.v1 / res.v1 JSONL bridge end-to-end."""

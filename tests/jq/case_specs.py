@@ -26,13 +26,20 @@ class CaseSpec:
     query_filter: str | None = None
     query_input_json: str | None = None
     query_env: dict[str, Any] = field(default_factory=dict)
-    # Lean implementation claim metadata:
+    # Lean implementation claim metadata (UNVERIFIED until Lean diff passes):
     #   query_core:    "claimed" | "diverges" | "unsupported" | "n/a"
     #   cli_spec:      "claimed" | "parameterized" | "not_modeled" | "n/a"
-    #   cli_jsoncodec: "claimed" | "diverges" | "unsupported" | "n/a"
+    #   cli_jsoncodec: "claimed" | "parameterized" | "diverges" | "unsupported" | "n/a"
+    #   exec_tier:
+    #     "codec_identity"        -> runnable on JsonCodec.identityBackend alone (filter '.' or early-exit)
+    #     "codec_stream_identity" -> runnable on JsonCodec.identityStreamBackend alone ('inputs' pull)
+    #     "e2e_apps_jq"           -> requires Silmaril.Apps.Jq (Cli.Jq + JsonCodec + Formats.Jq, PR #9690/#9676)
+    #     "e2e_requires_future"   -> requires unimplemented or divergent behavior
     query_core: str = "n/a"
     cli_spec: str = "n/a"
     cli_jsoncodec: str = "n/a"
+    exec_tier: str = "e2e_apps_jq"
+    stdout_compare: str = "exact"  # "exact" | "stream_errors_shape"
     divergence_reason: str | None = None
 
 
@@ -51,6 +58,11 @@ def qcase(
 ) -> CaseSpec:
     """Helper for query-suite cases (compact JSON output, single JSON input)."""
     argv = ["-c"] + (extra_argv or []) + [flt]
+    tier = (
+        "e2e_apps_jq"
+        if query_core == "claimed" and cli_jsoncodec == "claimed"
+        else "e2e_requires_future"
+    )
     return CaseSpec(
         id=id,
         suite="query",
@@ -64,6 +76,7 @@ def qcase(
         query_core=query_core,
         cli_spec="claimed",
         cli_jsoncodec=cli_jsoncodec,
+        exec_tier=tier,
         divergence_reason=divergence_reason,
     )
 
@@ -80,6 +93,8 @@ def ccase(
     query_core: str = "claimed",
     cli_spec: str = "claimed",
     cli_jsoncodec: str = "claimed",
+    exec_tier: str = "codec_identity",
+    stdout_compare: str = "exact",
     divergence_reason: str | None = None,
 ) -> CaseSpec:
     """Helper for CLI-suite cases."""
@@ -99,6 +114,8 @@ def ccase(
         query_core=query_core,
         cli_spec=cli_spec,
         cli_jsoncodec=cli_jsoncodec,
+        exec_tier=exec_tier,
+        stdout_compare=stdout_compare,
         divergence_reason=divergence_reason,
     )
 
@@ -346,7 +363,7 @@ CLI_CASES: list[CaseSpec] = [
     ccase("cli.opt.unknown_flag", "cli_argv_options", "Unknown long flag exits 2 with usage stderr", ["--not-a-real-flag", "."], "1\n", query_core="n/a"),
     ccase("cli.opt.double_dash", "cli_argv_options", "-- terminates option scanning", ["-c", "--", "."], "42\n"),
     ccase("cli.opt.dash_stdin_file", "cli_argv_options", "'-' input file reads stdin", ["-c", ".", "-"], "42\n"),
-    ccase("cli.opt.short_cluster", "cli_argv_options", "Short option cluster -nc", ["-nc", "null"], ""),
+    ccase("cli.opt.short_cluster", "cli_argv_options", "Short option cluster -nc", ["-nc", "null"], "", exec_tier="e2e_apps_jq"),
     ccase("cli.opt.indent_invalid", "cli_argv_options", "--indent 8 is out of range and exits 2", ["--indent", "8", "."], "1\n", query_core="n/a"),
     ccase("cli.opt.default_filter_pipes", "cli_argv_options", "Omitted filter on non-TTY pipes defaults to '.'", ["-c"], "123\n"),
 
@@ -368,6 +385,7 @@ CLI_CASES: list[CaseSpec] = [
         ["-R", "-c", "."],
         b"\xff\n",
         cli_jsoncodec="diverges",
+        exec_tier="e2e_requires_future",
         divergence_reason="JsonCodec uses strict String.fromUTF8? and fails instead of U+FFFD replacement.",
     ),
 
@@ -386,6 +404,7 @@ CLI_CASES: list[CaseSpec] = [
         ["-c", "."],
         '{"b":1,"a":2}\n',
         cli_jsoncodec="diverges",
+        exec_tier="e2e_requires_future",
         divergence_reason="Lean.Json.obj stores keys in sorted Ord String order regardless of -S.",
     ),
     ccase("cli.out.raw_string", "cli_output_modes", "-r emits unquoted string", ["-r", "."], '"hello\\nworld"\n'),
@@ -402,21 +421,21 @@ CLI_CASES: list[CaseSpec] = [
     ccase("cli.exit.e_null", "cli_exit_status", "-e exits 1 on null output", ["-e", "-c", "."], "null\n"),
     ccase("cli.exit.e_zero", "cli_exit_status", "-e exits 0 on 0 (truthy in jq)", ["-e", "-c", "."], "0\n"),
     ccase("cli.exit.e_empty_input", "cli_exit_status", "-e exits 4 on no output (empty stdin)", ["-e", "-c", "."], ""),
-    ccase("cli.exit.e_empty_filter", "cli_exit_status", "-e exits 4 on empty filter", ["-e", "-c", "empty"], "true\n"),
+    ccase("cli.exit.e_empty_filter", "cli_exit_status", "-e exits 4 on empty filter", ["-e", "-c", "empty"], "true\n", exec_tier="e2e_apps_jq"),
     ccase("cli.exit.e_multi_last_false", "cli_exit_status", "-e tracks last output across multiple inputs (true then false -> 1)", ["-e", "-c", "."], "true\nfalse\n"),
-    ccase("cli.exit.e_multi_preserve_truth", "cli_exit_status", "-e preserves prior truthiness when later input yields empty", ["-e", "-c", "select(. > 0)"], "1\n0\n"),
-    ccase("cli.exit.compile_error", "cli_exit_status", "Compile error exits 3 even with -e", ["-e", ". +"], "1\n"),
-    ccase("cli.exit.halt", "cli_exit_status", "halt exits 0 immediately", ["-n", "halt"], "", query_core="unsupported", divergence_reason="halt/halt_error builtins are deferred in Formats.Jq core slice."),
-    ccase("cli.exit.halt_error_7", "cli_exit_status", "halt_error(7) exits 7", ["-n", '"stop" | halt_error(7)'], "", query_core="unsupported", divergence_reason="halt/halt_error builtins are deferred in Formats.Jq core slice."),
+    ccase("cli.exit.e_multi_preserve_truth", "cli_exit_status", "-e preserves prior truthiness when later input yields empty", ["-e", "-c", "select(. > 0)"], "1\n0\n", exec_tier="e2e_apps_jq"),
+    ccase("cli.exit.compile_error", "cli_exit_status", "Compile error exits 3 even with -e", ["-e", ". +"], "1\n", exec_tier="e2e_apps_jq"),
+    ccase("cli.exit.halt", "cli_exit_status", "halt exits 0 immediately", ["-n", "halt"], "", query_core="unsupported", exec_tier="e2e_requires_future", divergence_reason="halt/halt_error builtins are deferred in Formats.Jq core slice."),
+    ccase("cli.exit.halt_error_7", "cli_exit_status", "halt_error(7) exits 7", ["-n", '"stop" | halt_error(7)'], "", query_core="unsupported", exec_tier="e2e_requires_future", divergence_reason="halt/halt_error builtins are deferred in Formats.Jq core slice."),
 
     # --- cli_bindings_files ---
-    ccase("cli.bind.arg_first_wins", "cli_bindings_files", "Duplicate --arg uses first-wins binding", ["-n", "-c", "--arg", "k", "first", "--arg", "k", "second", "$k"], ""),
-    ccase("cli.bind.argjson_invalid", "cli_bindings_files", "Invalid --argjson exits 2", ["-n", "--argjson", "x", "{bad", "$x"], ""),
-    ccase("cli.bind.rawfile", "cli_bindings_files", "--rawfile binds file contents as string", ["-n", "-c", "--rawfile", "txt", "note.txt", "$txt"], "", files={"note.txt": "line1\nline2\n"}),
-    ccase("cli.bind.slurpfile", "cli_bindings_files", "--slurpfile binds array of JSON values from file", ["-n", "-c", "--slurpfile", "xs", "nums.json", "$xs"], "", files={"nums.json": "1\n2\n3\n"}),
-    ccase("cli.bind.args_positional", "cli_bindings_files", "--args populates $ARGS.positional with strings", ["-n", "-c", "$ARGS.positional", "--args", "a", "b"], ""),
-    ccase("cli.bind.jsonargs_positional", "cli_bindings_files", "--jsonargs populates $ARGS.positional with JSON values", ["-n", "-c", "$ARGS.positional", "--jsonargs", "1", "true"], ""),
-    ccase("cli.file.from_file", "cli_bindings_files", "-f loads filter from file", ["-c", "-f", "prog.jq"], "41\n", files={"prog.jq": ". + 1\n"}),
+    ccase("cli.bind.arg_first_wins", "cli_bindings_files", "Duplicate --arg uses first-wins binding", ["-n", "-c", "--arg", "k", "first", "--arg", "k", "second", "$k"], "", exec_tier="e2e_apps_jq"),
+    ccase("cli.bind.argjson_invalid", "cli_bindings_files", "Invalid --argjson exits 2", ["-n", "--argjson", "x", "{bad", "$x"], "", exec_tier="e2e_apps_jq"),
+    ccase("cli.bind.rawfile", "cli_bindings_files", "--rawfile binds file contents as string", ["-n", "-c", "--rawfile", "txt", "note.txt", "$txt"], "", files={"note.txt": "line1\nline2\n"}, exec_tier="e2e_apps_jq"),
+    ccase("cli.bind.slurpfile", "cli_bindings_files", "--slurpfile binds array of JSON values from file", ["-n", "-c", "--slurpfile", "xs", "nums.json", "$xs"], "", files={"nums.json": "1\n2\n3\n"}, exec_tier="e2e_apps_jq"),
+    ccase("cli.bind.args_positional", "cli_bindings_files", "--args populates $ARGS.positional with strings", ["-n", "-c", "$ARGS.positional", "--args", "a", "b"], "", exec_tier="e2e_apps_jq"),
+    ccase("cli.bind.jsonargs_positional", "cli_bindings_files", "--jsonargs populates $ARGS.positional with JSON values", ["-n", "-c", "$ARGS.positional", "--jsonargs", "1", "true"], "", exec_tier="e2e_apps_jq"),
+    ccase("cli.file.from_file", "cli_bindings_files", "-f loads filter from file", ["-c", "-f", "prog.jq"], "41\n", files={"prog.jq": ". + 1\n"}, exec_tier="e2e_apps_jq"),
     ccase("cli.file.multi_input", "cli_bindings_files", "Multiple input files read in order", ["-c", ".", "a.json", "b.json"], "", files={"a.json": "1\n", "b.json": "2\n"}),
     ccase("cli.file.missing", "cli_bindings_files", "Missing input file exits 2", ["-c", ".", "does-not-exist.json"], ""),
 
@@ -435,7 +454,8 @@ CLI_CASES: list[CaseSpec] = [
         ["-n", "-c", "inputs"],
         "1 2 3\n",
         query_core="unsupported",
-        divergence_reason="inputs builtin is deferred in Formats.Jq core slice (supported in JsonCodec.identityStreamEngine).",
+        exec_tier="codec_stream_identity",
+        divergence_reason="inputs builtin is deferred in Formats.Jq / Apps.Jq (supported in JsonCodec.identityStreamBackend).",
     ),
     ccase(
         "cli.stream.n_raw_inputs",
@@ -444,7 +464,8 @@ CLI_CASES: list[CaseSpec] = [
         ["-n", "-R", "-c", "inputs"],
         "x\ny\n",
         query_core="unsupported",
-        divergence_reason="inputs builtin is deferred in Formats.Jq core slice (supported in JsonCodec.identityStreamEngine).",
+        exec_tier="codec_stream_identity",
+        divergence_reason="inputs builtin is deferred in Formats.Jq / Apps.Jq (supported in JsonCodec.identityStreamBackend).",
     ),
     ccase(
         "cli.stream.n_input_eof",
@@ -453,25 +474,57 @@ CLI_CASES: list[CaseSpec] = [
         ["-n", "-c", "input"],
         "",
         query_core="unsupported",
-        divergence_reason="input builtin is deferred in Formats.Jq core slice.",
+        exec_tier="e2e_requires_future",
+        divergence_reason="input builtin is deferred in Formats.Jq and not in identityStreamEngine.",
     ),
     ccase(
         "cli.stream.json_stream",
         "cli_stream_pull",
-        "--stream emits [path, leaf] and [path] events",
+        "--stream emits [path, leaf] and [path] events (JsonCodec #9679)",
         ["--stream", "-c", "."],
         '{"a":[1,2]}\n',
-        cli_jsoncodec="unsupported",
-        divergence_reason="--stream is explicitly rejected by JsonCodec.readJsonInputs.",
+        exec_tier="codec_identity",
+    ),
+    ccase(
+        "cli.stream.source_order_and_dups",
+        "cli_stream_pull",
+        "--stream preserves source key order and duplicate keys (JsonCodec #9679)",
+        ["--stream", "-c", "."],
+        '{"b":1,"a":2,"a":3}\n',
+        exec_tier="codec_identity",
+    ),
+    ccase(
+        "cli.stream.partial_before_err",
+        "cli_stream_pull",
+        "--stream emits partial prefix events before parse error exit 5 (JsonCodec #9679)",
+        ["--stream", "-c", "."],
+        "[1,bad]\n",
+        exec_tier="codec_identity",
     ),
     ccase(
         "cli.stream.stream_errors",
         "cli_stream_pull",
-        "--stream-errors emits error events for malformed JSON",
+        "--stream-errors emits [errMsg, path] events and exits 0 (JsonCodec #9679)",
         ["--stream-errors", "-c", "."],
-        "[1,]\n",
-        cli_jsoncodec="unsupported",
-        divergence_reason="--stream-errors is explicitly rejected by JsonCodec.readJsonInputs.",
+        "[1,bad]\n",
+        exec_tier="codec_identity",
+        stdout_compare="stream_errors_shape",
+    ),
+    ccase(
+        "cli.stream.slurp",
+        "cli_stream_pull",
+        "--stream -s slurps streaming events into one array (JsonCodec #9679)",
+        ["--stream", "-s", "-c", "."],
+        "[1,2]\n",
+        exec_tier="codec_identity",
+    ),
+    ccase(
+        "cli.stream.seq",
+        "cli_stream_pull",
+        "--stream --seq resynchronizes streaming events across RS records (JsonCodec #9679)",
+        ["--stream", "--seq", "-c", "."],
+        b"\x1e[1,2]\n",
+        exec_tier="codec_identity",
     ),
     ccase(
         "cli.stream.raw_overrides_stream",
@@ -479,6 +532,7 @@ CLI_CASES: list[CaseSpec] = [
         "-R overrides --stream in jq 1.8.1",
         ["-R", "--stream", "-c", "."],
         "hello\n",
+        exec_tier="codec_identity",
     ),
 
     # --- cli_color_env ---
@@ -490,6 +544,7 @@ CLI_CASES: list[CaseSpec] = [
         ["-C", "-c", "."],
         '{"a":1}\n',
         cli_jsoncodec="unsupported",
+        exec_tier="e2e_requires_future",
         divergence_reason="ANSI color escapes are not emitted by JsonCodec.",
     ),
     ccase("cli.color.m_overrides_c", "cli_color_env", "-M overrides -C", ["-C", "-M", "-c", "."], '{"a":1}\n'),
@@ -501,6 +556,7 @@ CLI_CASES: list[CaseSpec] = [
         '{"a":1}\n',
         env={"NO_COLOR": "1"},
         cli_jsoncodec="unsupported",
+        exec_tier="e2e_requires_future",
         divergence_reason="ANSI color escapes are not emitted by JsonCodec.",
     ),
     ccase(
@@ -511,6 +567,9 @@ CLI_CASES: list[CaseSpec] = [
         "1\n",
         env={"JQ_COLORS": "bad"},
         cli_spec="parameterized",
+        cli_jsoncodec="parameterized",
+        exec_tier="e2e_requires_future",
+        divergence_reason="QueryEngine.validateJqColors defaults to fun _ => true; custom validator needed for stderr warning.",
     ),
 ]
 
