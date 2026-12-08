@@ -194,6 +194,12 @@ theorem delPath_nil (v : V) : delPath v [] = Outcome.pure JsonCarrier.mkNull := 
 
 theorem delPaths_nil (v : V) : delPaths v [] = Outcome.pure v := rfl
 
+theorem eval_label_break_self (env : Env V) (name : String) (v : V) :
+    eval env (.label name (.breakLabel name)) v = Outcome.empty := by
+  change (if (name == name) = true then Outcome.ok [] else Outcome.fail (.breakLabel name)) =
+    Outcome.empty
+  simp [Outcome.ok, Outcome.empty]
+
 end EvalLaws
 
 /-! ## Concrete `JsonCarrier` laws -/
@@ -259,8 +265,11 @@ theorem parse_def_params :
             (.binOp .add .identity (.var "n"))
             (.builtin "addn" [.lit (.number (Num.ofNat 3))])) := rfl
 
-theorem parse_unsupported_label :
-    parse "label $x | break $x" = .error (.unsupported "label/break") := rfl
+theorem parse_label_break :
+    parse "label $out | (1, break $out, 2)" =
+      .ok (.label "out"
+            (.comma (.comma (.lit (.number (Num.ofNat 1))) (.breakLabel "out"))
+              (.lit (.number (Num.ofNat 2))))) := rfl
 
 theorem parse_as_binding :
     parse ". as $x | $x + 1" =

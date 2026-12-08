@@ -79,8 +79,8 @@ private def rfcDoc : Silmaril.Formats.Json.Tree.Rfc :=
   | .error _ => false
 
 -- Unsupported `jq` 1.8.1 constructs fail explicitly with `ParseError.unsupported`.
-#guard match parse "label $x | break $x" with
-  | .error (.unsupported "label/break") => true
+#guard match parse "include \"m\"; ." with
+  | .error (.unsupported "include directive") => true
   | _ => false
 #guard match parse "$__loc__" with
   | .error (.unsupported "$__loc__") => true

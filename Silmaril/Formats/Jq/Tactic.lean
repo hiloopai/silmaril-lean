@@ -297,6 +297,17 @@ variable {V : Type} [JsonCarrier V]
     eval env (.defFunc name params body rest) v =
       eval (env.bindFunc name params body) rest v := rfl
 
+@[jq_eval] theorem eval_breakLabel_step (env : Env V) (name : String) (v : V) :
+    eval env (.breakLabel name) v = Outcome.fail (.breakLabel name) := rfl
+
+@[jq_eval] theorem eval_label_step (env : Env V) (name : String) (body : Expr) (v : V) :
+    eval env (.label name body) v =
+      let res := eval env body v
+      match res.error? with
+      | some (.breakLabel bname) =>
+        if bname == name then Outcome.ok res.outputs else res
+      | _ => res := rfl
+
 theorem eval_builtin_0_eq (env : Env V) (name : String) (v : V) :
     eval env (.builtin name []) v =
       match env.lookupFunc? name 0 with

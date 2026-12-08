@@ -307,4 +307,15 @@ theorem eval_mod_exact_lean :
     Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 1)) := by
   jq_eval
 
+/-! ## 13. Kernel-checked `label`/`break` with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `[label $out | (1, 2, break $out, 3)]` (pinned `jq-1.8.1`: `[1, 2]`). -/
+theorem eval_label_break_lean :
+    eval Env.empty jq"[label $out | (1, 2, break $out, 3)]"
+      (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 1),
+        JsonCarrier.mkNumber (Num.ofNat 2) ]) := by
+  jq_eval
+
 end Silmaril.Formats.Jq.SyntaxExamples

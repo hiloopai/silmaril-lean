@@ -109,6 +109,8 @@ def featureChecklist : List FeatureEntry :=
     ⟨"String interpolation (\"...\\(expr)...\", @fmt \"...\\(expr)...\") and @format filters",
       .diverges,
       "Supports @text, @json, @base64, @base64d, @uri, @urid, @html, @csv, @tsv, @sh and arbitrarily nested string interpolation. @base64d/@urid use strict UTF-8 (String.fromUTF8?); @json renders Num exact decimals."⟩,
+    ⟨"Non-local labeled break (label $x | body, break $x)", .diverges,
+      "Matches jq 1.8.1 stream truncation, nested labels, foreach/reduce break, and try/catch/? interaction. Unbound break $missing is reported as a runtime EvalError.breakLabel rather than a compile-time error."⟩,
     ⟨"Numeric representation", .diverges,
       "Uses exact arbitrary-precision finite decimals (Num); no IEEE-754 float64 truncation, NaN, or Infinity. Division (/) uses exact terminating decimal long division up to defaultDivPrecision (16) fractional digits (truncating non-terminating quotients); modulo (%) truncates both operands toward zero without int64 overflow."⟩,
     ⟨"Lean.Json carrier object key order", .diverges,
@@ -116,8 +118,6 @@ def featureChecklist : List FeatureEntry :=
     ⟨"Json.Tree.Rfc unpaired UTF-16 surrogates", .diverges,
       "Unpaired surrogates in UTF-16 Units are mapped to U+FFFD when viewed as String; scalar Unicode strings round-trip exactly."⟩,
     ⟨"Modules (module/import/include)", .unsupported,
-      "Explicitly rejected by parser with ParseError.unsupported."⟩,
-    ⟨"Non-local control flow (label/break)", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
     ⟨"$__loc__ source location object", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
@@ -617,6 +617,8 @@ inductive Expr where
       (extract : Option Expr)
   | defFunc (name : String) (params : List Param) (body rest : Expr)
   | update (op : AssignOp) (lhs rhs : Expr)
+  | label (name : String) (body : Expr)
+  | breakLabel (name : String)
   | builtin (name : String) (args : List Expr)
 deriving BEq, Repr
 
@@ -919,10 +921,14 @@ mutual
     | fuel + 1, toks =>
       match toks with
       | .kw "def" :: rest => parseFuncDef fuel rest
+      | .kw "label" :: .var name :: .pipe :: rest =>
+        match parseQuery fuel rest with
+        | .error e => .error e
+        | .ok (body, rest') => .ok (.label name body, rest')
+      | .kw "label" :: _ => .error (.syntaxError "expected '$name |' after 'label'")
       | .kw "module" :: _ => .error (.unsupported "module directive")
       | .kw "import" :: _ => .error (.unsupported "import directive")
       | .kw "include" :: _ => .error (.unsupported "include directive")
-      | .kw "label" :: _ => .error (.unsupported "label/break")
       | _ =>
         match parseComma fuel toks with
         | .error e => .error e
@@ -1364,7 +1370,8 @@ mutual
         | .ok (body, rest') => .ok (.tryCatch body none, rest')
       | .kw "reduce" :: rest => parseReduce fuel rest
       | .kw "foreach" :: rest => parseForeach fuel rest
-      | .kw "break" :: _ => .error (.unsupported "label/break")
+      | .kw "break" :: .var name :: rest => .ok (.breakLabel name, rest)
+      | .kw "break" :: _ => .error (.syntaxError "break requires a label to break to")
       | .ident "null" :: rest => .ok (.lit .null, rest)
       | .ident "true" :: rest => .ok (.lit (.bool true), rest)
       | .ident "false" :: rest => .ok (.lit (.bool false), rest)
@@ -1572,6 +1579,7 @@ inductive EvalError where
   | unboundVar (name : String)
   | unknownBuiltin (name : String) (arity : Nat)
   | callDepthExceeded (name : String) (arity : Nat)
+  | breakLabel (name : String)
   | userError (msg : String)
 deriving DecidableEq, Repr, Inhabited
 
@@ -1581,6 +1589,7 @@ def EvalError.render : EvalError → String
   | .unboundVar v => s!"${v} is not defined"
   | .unknownBuiltin n k => s!"{n}/{k} is not defined"
   | .callDepthExceeded n k => s!"{n}/{k}: call depth limit exceeded"
+  | .breakLabel n => s!"$*label-{n} is not defined"
   | .userError m => m
 
 /-- Ordered stream of outputs produced by evaluating a `jq` filter, together with an
@@ -2617,6 +2626,14 @@ mutual
             (fun env' acc' => evalWithCall invokeFn env' extract acc') srcRes.outputs acc0
     | .defFunc name params body rest, v =>
       evalWithCall invokeFn (env.bindFunc name params body) rest v
+    | .breakLabel name, _ =>
+      Outcome.fail (.breakLabel name)
+    | .label name body, v =>
+      let res := evalWithCall invokeFn env body v
+      match res.error? with
+      | some (.breakLabel bname) =>
+        if bname == name then Outcome.ok res.outputs else res
+      | _ => res
     | .update op lhs rhs, v =>
       let pathRes := evalPathsWith invokeFn env lhs v
       match pathRes.error? with

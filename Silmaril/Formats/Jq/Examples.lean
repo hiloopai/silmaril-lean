@@ -415,6 +415,30 @@ private def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
 #guard runOkLean ".a /= \",\"" (jObj [("a", .str "x,y")]) ==
   some [jObj [("a", jArr [.str "x", .str "y"])]]
 
+/-! ## Non-local labeled break (`label $x | body`, `break $x`) -/
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean "[label $out | (1, 2, break $out, 3)]" .null == some [jArr [jNum 1, jNum 2]]
+#guard runOkLean
+  "[label $out | foreach [1,2,3,4][] as $x (0; . + $x; if . > 4 then break $out else . end)]"
+  .null == some [jArr [jNum 1, jNum 3]]
+#guard runOkLean "[label $a | label $b | (1, (2, break $b, 3), 4, break $a, 5)]" .null ==
+  some [jArr [jNum 1, jNum 2]]
+#guard runOkLean "[label $a | (1, (label $b | (2, break $a, 3)), 4)]" .null ==
+  some [jArr [jNum 1, jNum 2]]
+#guard runOkLean "[label $out | try (1, break $out, 2) catch \"caught\"]" .null ==
+  some [jArr [jNum 1, .str "caught"]]
+#guard runOkLean "[label $out | (1, break $out, 2)?]" .null == some [jArr [jNum 1]]
+#guard runOkLean
+  "label $out | reduce [1,2,3,4][] as $x (0; if $x == 3 then break $out else . + $x end)"
+  .null == some []
+
+-- Unbound `break $missing` outside a matching `label` yields `EvalError.breakLabel` (runtime divergence from jq compile error).
+#guard
+  match run "break $missing" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.breakLabel "missing") } => true
+  | _ => false
+
 /-! ## Carrier agreement and key-order fidelity on `Silmaril.Formats.Json.Tree.Rfc` -/
 
 private def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=
