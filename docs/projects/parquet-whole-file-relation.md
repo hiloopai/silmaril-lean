@@ -510,9 +510,17 @@ header reader, `Page.readChunk` or parser success.
   actual bytes, including an empty `statistics` struct. It is related by
   construction, read back through the theorem and cross-checked by kernel
   evaluation.
-- **Not claimed.** The converse (every accepted V2 header is in the relation)
-  and V1, dictionary or index headers. Binding the required and optional chunk
-  relations to source header bytes is the next step.
+- **Converse** ([`Converse/Thms`](../../Silmaril/Formats/Parquet/Page/Header/Wire/Converse/Thms.lean)).
+  - `readHeaderPrefix_converse`: when the reader returns a V2 header, and the
+    window reaches no unsupported Compact field type
+    (`ThriftCompact.Wire.ReachesUnsupported`), the consumed prefix is in
+    `HeaderV2Wire` with that header.
+  - `readHeaderPrefix_supported_iff`: on accepted V2 headers, the condition is
+    also necessary.
+  - The example shows a header with an `i8` field inside `statistics`. The
+    reader accepts it, but it reaches an unsupported type, so it is not covered.
+- **Not claimed.** Accepted headers that reach unsupported field types, and
+  V1, dictionary or index headers.
 
 #### Byte-bound V2 frame chains
 

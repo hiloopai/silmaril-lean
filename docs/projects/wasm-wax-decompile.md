@@ -493,9 +493,31 @@ to `memPlainMod mt`. `render_parse_compile_memPlain` composes render, `parseStri
 `compileCore`. There is no fuel premise, and no instruction dispatcher is involved. The tests
 evaluate that production rejects invalid limits; that converse is not proved.
 
-Still open:
-- the decompile equation, which runs input validation;
-- the composed `pipeline`/`BytesClosed` theorem and the byte round trip.
+**Round trip (`Param/MemPlainRoundTrip`).** Under `mt.Valid`:
+- production `Validation.validate?` accepts `memPlainMod mt` (`validate_memPlain`);
+- production `Convert.decompile` returns exactly `[memPlainTarget mt]` (`decompile_memPlain`);
+- production `RoundTrip.pipeline` returns `memPlainMod mt` (`pipeline_memPlain`), so every
+  decoder-accepted encoding closes (`bytesClosed_memPlain`).
+
+There is no fuel premise. The tests evaluate that decompile rejects invalid limits; that converse is
+not proved.
+
+**Bytes (`Param/MemPlainBytes`, `Param/MemPlainBytesRoundTrip`).** Under `mt.Valid`, three
+separate claims, each named by its kind:
+- **encoder success, exact bytes:** production `encodeModule?` writes exactly
+  `header ++ memSec mt` (`encodeModule_memPlain`);
+- **a decoder-accepted witness:** production `decodeModule` reads those bytes as `memPlainMod mt`
+  (`decode_memPlain`);
+- **same-witness agreement:** the encoder's own output is that witness (`encode_decode_memPlain`).
+
+Composed with `bytesClosed_memPlain` through `bytesClosed_encoded`:
+- every accepted encoding goes through production decompile, render, parse and compile back to
+  `memPlainMod mt` and re-encodes to `header ++ memSec mt`, its canonical form
+  (`bytesClosed_encoded_memPlain`);
+- on the encoder's own bytes, the whole cycle returns exactly those bytes
+  (`bytes_roundTrip_memPlain`).
+
+No fuel premise. The converse (rejection of invalid memories) is not claimed.
 
 ### Evidence
 
@@ -2050,8 +2072,11 @@ Task.lowerBT t e` proves that production `Lower.lowerModule` returns exactly `bt
 every module `SameUpToLoc` the decompiled AST `bAst t e`.
 
 The bound `hd` is shared by both production dispatchers. It gives elaboration's
-`e.depth ≤ 99999` and lowering's `e.depth + 2 ≤ Lower.dispatchFuel`. The bound is real: both
-dispatchers stop at fuel `100000`.
+`e.depth ≤ 99999` and lowering's `e.depth + 2 ≤ Lower.dispatchFuel`. Elaboration's half is real:
+`Elab.elabAt` stops at fuel `100000`. Lowering's half is no longer needed. `lowerAt` falls back to
+an input-derived budget when its fuel runs out, and `Lower.Total.lowerAt_lanesWith` says
+`lowerAt (lanesWith L) n i = lowerWith (lanesWith L) i` at every fuel `n`. A lowering lemma at
+fuel `e.depth + 2` therefore holds for `lowerWith` with no bound.
 
 The proof composes:
 

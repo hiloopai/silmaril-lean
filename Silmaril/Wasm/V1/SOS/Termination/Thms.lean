@@ -8,9 +8,9 @@ namespace Silmaril.Wasm.V1.SOS.Termination
 open Silmaril.Wasm.Execution.Core
 
 /-- Local context inversion reusable by the complementary successful family. -/
-theorem frame_label_inv {H : Type} {s : Store H} {f : Frame} {body : List Admin} {d : Config H}
-    (h : Step .spec Reflection.targetHost ⟨s, f, [.frame 0 f [.label 0 [] body]]⟩ d) :
-    ∃ s' f' code, Step .spec Reflection.targetHost ⟨s, f, [.label 0 [] body]⟩ ⟨s', f', code⟩ ∧
+theorem frame_label_inv {H : Type} {host : HostSemantics H} {s : Store H} {f : Frame} {body : List Admin} {d : Config H}
+    (h : Step .spec host ⟨s, f, [.frame 0 f [.label 0 [] body]]⟩ d) :
+    ∃ s' f' code, Step .spec host ⟨s, f, [.label 0 [] body]⟩ ⟨s', f', code⟩ ∧
       d = ⟨s', f, [.frame 0 f' code]⟩ := Proofs.frame_label_inv h
 
 /-- Exhaustive nop-prefix inversion, independent of the residual continuation. -/

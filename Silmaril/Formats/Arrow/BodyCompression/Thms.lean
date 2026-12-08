@@ -362,4 +362,12 @@ theorem readBatch_complete_of_charge {limits : Limits} {schema record body : KBy
     compressed ((Proofs.Formats.Arrow.BodyCompression.MeasureFrameWork.frameWork_iff
       wire.buffersWire).2 charge)
 
+/-- The plans of a descriptor list of the relation are the ones the planner
+computes from its descriptors. -/
+theorem BuffersWire.plans_of_planBuffers {limits : Limits} {body : KBytes} {wires : List Buffer}
+    {buffers : List ExpandedBuffer} (wire : BuffersWire limits body wires buffers)
+    {plans : List BufferPlan} (planned : Internal.planBuffers body 0 wires = .ok plans) :
+    buffers.map (·.plan) = plans :=
+  Proofs.Formats.Arrow.BodyCompression.BufferComplete.plans_of_planBuffers wire planned
+
 end Silmaril.Formats.Arrow.BodyCompression

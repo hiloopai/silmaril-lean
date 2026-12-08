@@ -25,23 +25,14 @@ registered lanes turns any `LowTyped` body of a tree `c` into exactly `c.tcode`.
 lowering state and the remap is the identity, a `LowTyped` body of `c` lowers to `c.tcode` at
 every fuel `n ≥ c.depth + 2`, and the state is unchanged, so no local is allocated.
 
-**The fuel premise is explicit and sufficient.** Production `lowerWith` runs at
-`Lower.dispatchFuel = 100000`, so the traversal applies when `c.depth + 2 ≤ Lower.dispatchFuel`.
-That is a sufficient bound from the checked recursion, not the exact maximum. Production fuel
-does bound the depth: the deep chain on #8720 already fails in elaboration, whose dispatcher
-fuel is the same `100000`. So the premise cannot be dropped.
+**Production lowering** (`lowerWith_lowTyped_total`). For the registered lanes,
+`Lower.Total.lowerAt_lanesWith` identifies `lowerAt` at any fuel with `lowerWith`.
+Taking `n = c.depth + 2` proves the same code and state equation at every tree depth.
 
-**Composition.**
-* `kFnLowers_of_lowTyped` and `kFnLowers_of_elabsTo`: the driver's per-function premise
-  `KFnLowers` follows from the elaboration-side premise `KFnElabsTo` and the fuel bound.
-* `lowerKTrees_of_elabsTo`: `Task.lowerKTrees fs` follows from:
-  * distinct export names;
-  * the fuel bound for every function;
-  * `KFnElabsTo` for every function at every location assignment with `BodiesOk`.
-
-**Not covered.** Body elaboration, which is the body-elaboration lane's: `KFnElabsTo` stays a
-premise, and nothing here shows the production elaborator meets it. The tests check it on
-samples only. No production code is changed.
+The per-function lemmas lift this equation to `KFnLowers`. With distinct export names
+and `KFnElabsTo` at every location assignment satisfying `BodiesOk`,
+`lowerKTrees_of_elabsTo_total` gives `Task.lowerKTrees fs`. The earlier statements
+retain their depth arguments for compatibility.
 -/
 
 @[expose] public section
@@ -97,16 +88,57 @@ theorem lowerAt_lowTyped (L : GC.LEnv) (T : Typing) (st : LState)
   Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.lowerAt_lowTyped L T st hloc hremap hty
     n hn
 
-/-- The same at production fuel, through `lowerWith`. -/
+/-- Production lowering emits the tree's code and preserves the state at any depth. -/
+theorem lowerWith_lowTyped_total (L : GC.LEnv) (T : Typing) (st : LState)
+    (hloc : ∀ k : Fin 2,
+      st.locals.lookup (Convert.localName k.val) = some (Convert.localName k.val))
+    (hremap : ∀ x, T.info.remap x = x) {t : Silmaril.Wasm.IntType} {c : KTree t}
+    {ti : TypedInstr} (hty : KTree.LowTyped T t c ti) :
+    ((lowerWith (lanesWith L) ti).run T).run st = .ok (c.tcode, st) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.lowerWith_lowTyped_total L T st hloc hremap
+    hty
+
+/-- An elaborated `LowTyped` body suffices for `KFnLowers`. -/
+theorem kFnLowers_of_lowTyped_total (C : Lower.FieldCtx) (E : Elab.ModuleEnv) (i : Nat)
+    (t : Silmaril.Wasm.IntType) (c : KTree t) (name : String) (L : KFnLocs) (L' : GC.LEnv)
+    (hl : C.lanes = lanesWith L') (hremap : ∀ n, C.info.remap n = n) (ti : TypedInstr)
+    (store : Elab.Store)
+    (hel : Elab.run { E with globals := [] }
+      (Elab.elabFuncWith C.cfg
+        [(some ⟨Convert.localName 0, L.x0⟩, Convert.numType (.int t)),
+         (some ⟨Convert.localName 1, L.x1⟩, Convert.numType (.int t))]
+        [Convert.numType (.int t)] L.body L.field none) = .ok ([ti], store))
+    (hty : KTree.LowTyped ⟨store, { C.info with sideRemap := fun _ _ => none }⟩ t c ti) :
+    KFnLowers C E i ⟨t, c⟩ name L :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.kFnLowers_of_lowTyped_total C E i t c name
+    L L' hl hremap ti store hel hty
+
+/-- The per-function elaboration premise implies `KFnLowers`. -/
+theorem kFnLowers_of_elabsTo_total (C : Lower.FieldCtx) (E : Elab.ModuleEnv) (i : Nat) (f : KFn)
+    (name : String) (L : KFnLocs) (L' : GC.LEnv) (hl : C.lanes = lanesWith L')
+    (hremap : ∀ n, C.info.remap n = n) (hE : KFnElabsTo C E f L) : KFnLowers C E i f name L :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.kFnLowers_of_elabsTo_total C E i f name L
+    L' hl hremap hE
+
+/-- Distinct export names and elaboration at every parser location suffice for lowering. -/
+theorem lowerKTrees_of_elabsTo_total (fs : List (String × KFn)) (hnd : (fs.map Prod.fst).Nodup)
+    (hE : ∀ T0 T1 Ls, Ls.length = fs.length → BodiesOk fs Ls →
+      ∀ y ∈ fs.zipIdx.zip Ls,
+        KFnElabsTo (kFieldCtxAt fs T0 T1 Ls) (kEnvAt fs T0 T1 Ls) y.1.1.2 y.2) :
+    Task.lowerKTrees fs :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.lowerKTrees_of_elabsTo_total fs hnd hE
+
+/-! ## Compatibility with the bounded statements -/
+
 theorem lowerWith_lowTyped (L : GC.LEnv) (T : Typing) (st : LState)
     (hloc : ∀ k : Fin 2,
       st.locals.lookup (Convert.localName k.val) = some (Convert.localName k.val))
     (hremap : ∀ x, T.info.remap x = x) {t : Silmaril.Wasm.IntType} {c : KTree t}
     {ti : TypedInstr} (hty : KTree.LowTyped T t c ti) (hd : c.depth + 2 ≤ Lower.dispatchFuel) :
     ((lowerWith (lanesWith L) ti).run T).run st = .ok (c.tcode, st) :=
-  lowerAt_lowTyped L T st hloc hremap hty _ hd
+  let _ := hd
+  lowerWith_lowTyped_total L T st hloc hremap hty
 
-/-- **`KFnLowers` from an elaborated `LowTyped` body** and the fuel bound. -/
 theorem kFnLowers_of_lowTyped (C : Lower.FieldCtx) (E : Elab.ModuleEnv) (i : Nat)
     (t : Silmaril.Wasm.IntType) (c : KTree t) (name : String) (L : KFnLocs) (L' : GC.LEnv)
     (hl : C.lanes = lanesWith L') (hremap : ∀ n, C.info.remap n = n) (ti : TypedInstr)
@@ -119,25 +151,23 @@ theorem kFnLowers_of_lowTyped (C : Lower.FieldCtx) (E : Elab.ModuleEnv) (i : Nat
     (hty : KTree.LowTyped ⟨store, { C.info with sideRemap := fun _ _ => none }⟩ t c ti)
     (hd : c.depth + 2 ≤ Lower.dispatchFuel) :
     KFnLowers C E i ⟨t, c⟩ name L :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.kFnLowers_of_lowTyped C E i t c name L L'
-    hl hremap ti store hel hty hd
+  let _ := hd
+  kFnLowers_of_lowTyped_total C E i t c name L L' hl hremap ti store hel hty
 
-/-- `KFnLowers` from the elaboration-side premise `KFnElabsTo` and the fuel bound. -/
 theorem kFnLowers_of_elabsTo (C : Lower.FieldCtx) (E : Elab.ModuleEnv) (i : Nat) (f : KFn)
     (name : String) (L : KFnLocs) (L' : GC.LEnv) (hl : C.lanes = lanesWith L')
     (hremap : ∀ n, C.info.remap n = n) (hE : KFnElabsTo C E f L)
     (hd : f.2.depth + 2 ≤ Lower.dispatchFuel) : KFnLowers C E i f name L :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.kFnLowers_of_elabsTo C E i f name L L' hl
-    hremap hE hd
+  let _ := hd
+  kFnLowers_of_elabsTo_total C E i f name L L' hl hremap hE
 
-/-- **`Task.lowerKTrees fs` from elaboration**: distinct names, the fuel bound for every
-function, and `KFnElabsTo` for every function at every location assignment. -/
 theorem lowerKTrees_of_elabsTo (fs : List (String × KFn)) (hnd : (fs.map Prod.fst).Nodup)
     (hd : ∀ p ∈ fs, p.2.2.depth + 2 ≤ Lower.dispatchFuel)
     (hE : ∀ T0 T1 Ls, Ls.length = fs.length → BodiesOk fs Ls →
       ∀ y ∈ fs.zipIdx.zip Ls,
         KFnElabsTo (kFieldCtxAt fs T0 T1 Ls) (kEnvAt fs T0 T1 Ls) y.1.1.2 y.2) :
     Task.lowerKTrees fs :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.lowerKTrees_of_elabsTo fs hnd hd hE
+  let _ := hd
+  lowerKTrees_of_elabsTo_total fs hnd hE
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

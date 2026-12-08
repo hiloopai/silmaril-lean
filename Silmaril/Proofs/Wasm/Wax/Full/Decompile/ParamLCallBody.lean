@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Wasm.Wax.Full.Compile.Lower.Total.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBody.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallLower.Thms
@@ -25,10 +26,9 @@ set_option linter.unusedSimpArgs false
   itself in place of the parameter leaf.
 * `lowTyped_typedAt`: elaboration's typed tree is `LowTyped` (`ParamKTreesLowerBridge`).
 * `shaped_of_reloc`, `noHints_of_reloc`, `setLocal_of_reloc`, `body_of_reloc`: located bodies.
-* `lowerAt_typedSet`, `mapM_tail`, `mapM_code`: the writes and the value, from the production
+* `lowerWith_typedSet`, `mapM_tail`, `mapM_code`: the writes and the value, from the production
   entry state after the declarations (`mapM_dDecls_entry`).
-* `lcFnBody_of`, `lcFnBodies_of`: the per-function obligation, from `callsOk` and the depth
-  bound. -/
+* `lcFnBody_of` and `lcFnBodies_total` discharge the body obligation from `callsOk`. -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallBody
 
@@ -156,13 +156,6 @@ theorem lowTyped_typedAt (T : Typing) (base : Nat) (hi : StoreInv T.store base (
     subst hf
     exact .call j a b fl _ _ chints hints _ _ rfl hh
       (iha hha k hbase (by omega)) (ihb hhb (k + a.cellCount) (by omega) (by omega))
-
-theorem depth_le_elabDepth (c : LCTree t n0) : c.depth ≤ c.elabDepth := by
-  induction c with
-  | «local» _ => simp [LCTree.depth, LCTree.elabDepth]
-  | lit _ => simp [LCTree.depth, LCTree.elabDepth]
-  | bin _ a b iha ihb => simp only [LCTree.depth, LCTree.elabDepth]; omega
-  | call _ a b iha ihb => simp only [LCTree.depth, LCTree.elabDepth]; omega
 
 /-! ## Located bodies -/
 
@@ -295,28 +288,34 @@ theorem body_of_reloc (l : Loc) (f : LCFn) (bs : List (Instr Loc))
 
 /-! ## Lowering the writes and the value -/
 
-theorem lowerAt_typedSet (L : Lower.GC.LEnv) (T : Typing) (st : Lower.LState)
+/-- The registered lanes give the production result at any traversal budget.
+Choose the one justified by the shape of this particular tree. -/
+private theorem lowerWith_lowTyped (L : Lower.GC.LEnv) (T : Typing) (st : Lower.LState)
     (hloc : ∀ k : Fin n0,
       st.locals.lookup (Convert.localName k.val) = some (Convert.localName k.val))
-    (hremap : ∀ x, T.info.remap x = x) (n : Nat) {k : Nat} (e : LCTree t n0) (x : Ident)
+    (hremap : ∀ x, T.info.remap x = x) {e : LCTree t n0}
+    {ti : TypedInstr} (hty : LCTree.LowTyped T t e ti) :
+    ((Lower.lowerWith (Lower.lanesWith L) ti).run T).run st = .ok (e.tcode, st) := by
+  rw [← Lower.Total.lowerAt_lanesWith L (e.depth + 2)]
+  exact lowerAt_lowTyped L T st hloc hremap hty _ (le_refl _)
+
+theorem lowerWith_typedSet (L : Lower.GC.LEnv) (T : Typing) (st : Lower.LState)
+    (hloc : ∀ k : Fin n0,
+      st.locals.lookup (Convert.localName k.val) = some (Convert.localName k.val))
+    (hremap : ∀ x, T.info.remap x = x) {k : Nat} (e : LCTree t n0) (x : Ident)
     (v : Instr Loc) (info : Loc) (hints : Hints) (hx : x.desc = Convert.localName k) (w : String)
     (hw : st.locals.lookup (Convert.localName k) = some w)
     (hhs : Lower.Hints.isEmpty hints = true) (c : Nat)
-    (hty : LCTree.LowTyped T t e (e.typedAt v c)) (hd : e.depth + 2 ≤ n) :
-    ((Lower.lowerAt (Lower.lanesWith L) (n + 1)
+    (hty : LCTree.LowTyped T t e (e.typedAt v c)) :
+    ((Lower.lowerWith (Lower.lanesWith L)
         (e.typedSetAt (.mk (.set x none v) info hints) c)).run T).run st =
       .ok (e.tcode ++ [.localSet (.id w)], st) := by
-  have hrv := lowerAt_lowTyped L T st hloc hremap hty n hd
+  have hrv := lowerWith_lowTyped L T st hloc hremap hty
   simp only [ReaderT.run, StateT.run] at hrv ⊢
-  rw [show Lower.lowerAt (Lower.lanesWith L) (n + 1)
-      (e.typedSetAt (.mk (.set x none v) info hints) c) =
-      (do
-        let code ← Lower.lowerDescWith (Lower.lanesWith L) (Lower.lowerAt (Lower.lanesWith L) n)
-          (e.typedSetAt (.mk (.set x none v) info hints) c)
-        Lower.liftE (Lower.attachHintsLast (← read).info.remap hints code)) from rfl]
+  rw [Lower.Total.lowerWith_lanesWith_unfold]
   unfold Lower.lowerDescWith
-  simp only [LCTree.typedSetAt, Instr.desc, bind, ReaderT.bind, StateT.bind, Except.bind, read,
-    readThe, MonadReaderOf.read, ReaderT.read, get, getThe, MonadStateOf.get, StateT.get, pure,
+  simp only [LCTree.typedSetAt, Instr.desc, Instr.hints, bind, ReaderT.bind, StateT.bind, Except.bind,
+    read, readThe, MonadReaderOf.read, ReaderT.read, get, getThe, MonadStateOf.get, StateT.get, pure,
     ReaderT.pure, StateT.pure, Except.pure, liftM, monadLift, MonadLift.monadLift, hrv, hx, hw]
   simp [Lower.liftE, Lower.attachHintsLast, hhs, ReaderT.bind, StateT.bind, Except.bind, bind,
     pure, ReaderT.pure, StateT.pure, Except.pure, monadLift, MonadLift.monadLift, liftM]
@@ -330,32 +329,32 @@ theorem mapM_tail (L : Lower.GC.LEnv) (S : Store) (info : TypeInfo)
     (hremap : ∀ x, info.remap x = x) (st : Lower.LState) (base : Nat)
     (hlk : ∀ k, k < n0 → st.locals.lookup (Convert.localName k) = some (Convert.localName k))
     (hinv : StoreInv S base (kVal t)) (e : LCTree t n0) (i : Instr Loc) (hsh : e.Shaped i)
-    (hnh : e.NoHints i) (hd : e.depth + 2 ≤ Lower.dispatchFuel) :
+    (hnh : e.NoHints i) :
     ∀ (ws : List (Fin n0 × LCTree t n0)) (js : List (Instr Loc)) (c : Nat),
       List.Forall₂ (fun w j => w.2.SetLocal w.1.val j) ws js →
-      (∀ w ∈ ws, w.2.depth + 2 ≤ 99999) → base ≤ c →
+      base ≤ c →
       c + lcCells ws + e.cellCount ≤ S.nodes.size →
       (((lcTypedSets ws js c ++ [e.typedAt i (c + lcCells ws)]).mapM
           (Lower.lowerWith (Lower.lanesWith L))).run ⟨S, info⟩).run st =
         .ok (ws.map (fun w => w.2.tcode ++
             [(.localSet (.id (Convert.localName w.1.val)) : Target.TInstr)]) ++ [e.tcode], st)
-  | [], [], c, .nil, _, hbc, hsize => by
+  | [], [], c, .nil, hbc, hsize => by
     simp only [lcTypedSets, List.nil_append, List.map_nil, lcCells, List.sum_nil,
       Nat.add_zero] at hsize ⊢
     exact mapM_singleton _ _ _ _ _
-      (lowerAt_lowTyped L ⟨S, info⟩ st (fun k => hlk k.val k.isLt) hremap
-        (lowTyped_typedAt ⟨S, info⟩ base hinv hsh hnh c hbc hsize) _ hd)
-  | w :: ws, j :: js, c, .cons hwj hrest, hw, hbc, hsize => by
+      (lowerWith_lowTyped L ⟨S, info⟩ st (fun k => hlk k.val k.isLt) hremap
+        (lowTyped_typedAt ⟨S, info⟩ base hinv hsh hnh c hbc hsize))
+  | w :: ws, j :: js, c, .cons hwj hrest, hbc, hsize => by
     obtain ⟨x, v, inf, hints, rfl, hx, hv, hhs, hvh⟩ := hwj
     rw [lcCells_cons] at hsize
     simp only [lcTypedSets, List.cons_append, List.map_cons]
     refine mapM_cons_ok _ _ _ _ _ _ _ ?_ ?_
-    · exact lowerAt_typedSet L ⟨S, info⟩ st (fun k => hlk k.val k.isLt) hremap 99999 w.2 x v inf
+    · exact lowerWith_typedSet L ⟨S, info⟩ st (fun k => hlk k.val k.isLt) hremap w.2 x v inf
         hints hx _ (hlk w.1.val w.1.isLt) hhs c
         (lowTyped_typedAt ⟨S, info⟩ base hinv hv hvh c hbc
-          (show c + w.2.cellCount ≤ S.nodes.size by omega)) (hw w (by simp))
-    · have h := mapM_tail L S info hremap st base hlk hinv e i hsh hnh hd ws js
-        (c + w.2.cellCount) hrest (fun w' hw' => hw w' (by simp [hw'])) (by omega) (by omega)
+          (show c + w.2.cellCount ≤ S.nodes.size by omega))
+    · have h := mapM_tail L S info hremap st base hlk hinv e i hsh hnh ws js
+        (c + w.2.cellCount) hrest (by omega) (by omega)
       rwa [show c + w.2.cellCount + lcCells ws = c + (w.2.cellCount + lcCells ws) by omega]
         at h
 
@@ -365,8 +364,7 @@ theorem mapM_code (L : Lower.GC.LEnv) (S : Store) (info : TypeInfo)
     (e : LCTree t (2 + nl)) (ds js : List (Instr Loc)) (i : Instr Loc)
     (hds : List.Forall₂ (DeclShaped t) (dDeclIdx nl) ds)
     (hjs : List.Forall₂ (fun w j => w.2.SetLocal w.1.val j) ws js)
-    (hw : ∀ w ∈ ws, w.2.depth + 2 ≤ 99999) (hsh : e.Shaped i) (hnh : e.NoHints i)
-    (hd : e.depth + 2 ≤ Lower.dispatchFuel)
+    (hsh : e.Shaped i) (hnh : e.NoHints i)
     (hinv : StoreInv S 3 (kVal t)) (hsize : 3 + nl + lcCells ws + e.cellCount ≤ S.nodes.size) :
     (((ds.map typedDeclAt ++ lcTypedSets ws js (3 + nl) ++
         [e.typedAt i (3 + nl + lcCells ws)]).mapM
@@ -378,28 +376,9 @@ theorem mapM_code (L : Lower.GC.LEnv) (S : Store) (info : TypeInfo)
   obtain ⟨hd1, -, hlk⟩ := mapM_dDecls_entry (Lower.lanesWith L) ⟨S, info⟩ t nl ds hds
   rw [List.append_assoc]
   exact mapM_append_ok _ _ _ _ _ _ _ _ _ hd1
-    (mapM_tail L S info hremap _ 3 hlk hinv e i hsh hnh hd ws js (3 + nl) hjs hw (by omega)
-      hsize)
+    (mapM_tail L S info hremap _ 3 hlk hinv e i hsh hnh ws js (3 + nl) hjs (by omega) hsize)
 
 /-! ## The per-function obligation -/
-
-theorem le_foldr_max (l : List Nat) (b : Nat) : b ≤ l.foldr max b ∧ ∀ x ∈ l, x ≤ l.foldr max b := by
-  induction l with
-  | nil => simp
-  | cons y l ih =>
-    simp only [List.foldr_cons, List.mem_cons, forall_eq_or_imp]
-    exact ⟨le_trans ih.1 (Nat.le_max_right _ _), Nat.le_max_left _ _,
-      fun x hx => le_trans (ih.2 x hx) (Nat.le_max_right _ _)⟩
-
-theorem elabDepth_le_lcDepth (fs : List (String × LCFn)) (p : String × LCFn) (hp : p ∈ fs) :
-    p.2.elabDepth ≤ lcDepth fs :=
-  (le_foldr_max _ 0).2 _ (List.mem_map_of_mem hp)
-
-theorem e_le_elabDepth (f : LCFn) : f.e.elabDepth ≤ f.elabDepth := (le_foldr_max _ _).1
-
-theorem w_le_elabDepth (f : LCFn) (w : Fin (2 + f.nl) × LCTree f.t (2 + f.nl)) (hw : w ∈ f.ws) :
-    w.2.elabDepth ≤ f.elabDepth :=
-  (le_foldr_max _ _).2 _ (List.mem_map_of_mem hw)
 
 theorem flatten_code (f : LCFn) (ds : List (Instr Loc)) :
     (ds.map (fun _ => ([] : List Target.TInstr)) ++ (f.ws.map (fun w => w.2.tcode ++
@@ -411,14 +390,13 @@ theorem mK_widths (fs : List (String × LCFn)) :
     (mK (lcFns fs)).map (·.2.1) = fs.map (·.2.t) := by
   simp [mK, lcFns, LCFn.toM, Function.comp_def]
 
-/-- **One function's body obligation**, from its calls' widths and the depth bound. -/
+/-- One function's body obligation from the signatures of its call targets. -/
 theorem lcFnBody_of (fs : List (String × LCFn)) (T0 T1 : KTyLocs) (Ls : List KFnLocs)
     (hlen : Ls.length = fs.length) (f : LCFn) (L : KFnLocs)
-    (hc : f.callsOk (fs.map (·.2.t)) = true) (hd : f.elabDepth + 3 ≤ Elab.dispatchFuel)
+    (hc : f.callsOk (fs.map (·.2.t)) = true)
     (hB : relocInstrs Loc.dummy L.body = relocInstrs Loc.dummy (lcWax f)) :
     LCFnBody (kFieldCtxAt (mK (lcFns fs)) T0 T1 Ls) (kEnvAt (mK (lcFns fs)) T0 T1 Ls) f L := by
   obtain ⟨ds, js, i, hbody, hds, hjs, hsh, hnh⟩ := body_of_reloc Loc.dummy f L.body hB
-  have hd' : f.elabDepth ≤ 99997 := by unfold Elab.dispatchFuel at hd; omega
   simp only [LCFn.callsOk, Bool.and_eq_true, List.all_eq_true] at hc
   have hlen' : Ls.length = (mK (lcFns fs)).length := by simp [mK, lcFns, hlen]
   have hsig : ∀ j, (fs.map (·.2.t))[j]? = some f.t →
@@ -427,21 +405,17 @@ theorem lcFnBody_of (fs : List (String × LCFn)) (T0 T1 : KTyLocs) (Ls : List KF
     intro j hj
     rw [← mK_widths] at hj
     exact kEnvAt_lookup _ T0 T1 Ls hlen' j f.t hj
-  have he := e_le_elabDepth f
-  obtain ⟨st, hrun, hsz, hinv⟩ := elabFuncWith_lc
+  obtain ⟨st, hrun, hsz, hinv⟩ := elabFuncWith_lc_total
     (Lower.funcRefsOf (ktreesAstAt (mK (lcFns fs)) T0 T1 Ls) false)
     { kEnvAt (mK (lcFns fs)) T0 T1 Ls with globals := [] } (fs.map (·.2.t)) hsig f.nl f.ws f.e
-    ds js i hds hjs (fun w hw => ⟨hc.1 w hw, by have := w_le_elabDepth f w hw; omega⟩) hsh hc.2
-    (by omega) L.field ⟨Convert.localName 0, L.x0⟩ ⟨Convert.localName 1, L.x1⟩ rfl rfl
+    ds js i hds hjs hc.1 hsh hc.2 L.field
+    ⟨Convert.localName 0, L.x0⟩ ⟨Convert.localName 1, L.x1⟩ rfl rfl
   obtain ⟨L', hL'⟩ : ∃ L', (kFieldCtxAt (mK (lcFns fs)) T0 T1 Ls).lanes = Lower.lanesWith L' :=
     ⟨_, rfl⟩
   have hcode := mapM_code L' st
     { (kFieldCtxAt (mK (lcFns fs)) T0 T1 Ls).info with sideRemap := fun _ _ => none }
     (remap_kFieldCtxAt _ T0 T1 Ls) f.nl f.ws f.e ds js i hds hjs
-    (fun w hw => by
-      have := depth_le_elabDepth w.2; have := w_le_elabDepth f w hw; omega)
-    hsh hnh (by have := depth_le_elabDepth f.e; unfold Lower.dispatchFuel; omega) hinv
-    (by omega)
+    hsh hnh hinv (by omega)
   have halloc := (mapM_dDecls_entry (Lower.lanesWith L')
     ⟨st, { (kFieldCtxAt (mK (lcFns fs)) T0 T1 Ls).info with sideRemap := fun _ _ => none }⟩
     f.t f.nl ds hds).2.1
@@ -451,13 +425,12 @@ theorem lcFnBody_of (fs : List (String × LCFn)) (T0 T1 : KTyLocs) (Ls : List KF
   · rw [hbody]; exact hrun
   · rw [halloc]; rfl
 
-/-- **`Task.lcFnBodies`** from well-typed calls and the depth bound. -/
-theorem lcFnBodies_of (fs : List (String × LCFn)) (hc : lcCallsOk fs = true)
-    (hd : lcDepth fs + 3 ≤ Elab.dispatchFuel) : Task.lcFnBodies fs := by
+/-- **`Task.lcFnBodies`** from well-typed calls. -/
+theorem lcFnBodies_total (fs : List (String × LCFn)) (hc : lcCallsOk fs = true) :
+    Task.lcFnBodies fs := by
   intro T0 T1 Ls hlen hB x hx
   have hmem : x.1 ∈ fs := (List.of_mem_zip hx).1
   simp only [lcCallsOk, List.all_eq_true] at hc
-  exact lcFnBody_of fs T0 T1 Ls hlen x.1.2 x.2 (hc _ hmem)
-    (by have := elabDepth_le_lcDepth fs x.1 hmem; omega) (hB x hx)
+  exact lcFnBody_of fs T0 T1 Ls hlen x.1.2 x.2 (hc _ hmem) (hB x hx)
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallBody

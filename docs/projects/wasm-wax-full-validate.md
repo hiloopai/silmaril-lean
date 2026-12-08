@@ -368,6 +368,41 @@ condition, no fuel and no size bound. The producer forms rest only on the produc
 detached bodies: they claim nothing about metadata acceptance or decoding completeness. `ModuleDecl/Tests` reads `TypeSectionOkD` and `DeclsOk` off the verdict of a
 small module, and refutes the declarative side for duplicate export names.
 
+### Iso-recursive type equality, declaratively (`CanonDecl`)
+
+`E.eqv` decides type equivalence by comparing the canonical classes that `canonTable`
+assigns. `CanonDecl` gives it a specification that does not mention `canonTable`, `eqv`
+or canonical keys. `TypeEq gs x y` (`CanonDecl.Defs`) holds when `x` and `y` sit at the same
+position of two recursion groups of `gs` with the same size, and the groups' members are
+pairwise structurally equal (`SubRel`). Inside that comparison, a reference to an earlier
+group must be `TypeEq` to the matching reference, and a reference into the group itself
+must be at the same relative position. The definition is well-founded on `x`, with no fuel.
+
+- `eqv_iff_typeEq`: `(TypeEnv.ofGroups gs).eqv x y = true ↔ TypeEq gs x y` for every `x`
+  and `y`, given `RefsInScope gs`: every reference points before the end of its own group.
+  Out of range, both sides are false.
+- `refsInScope_of_checkTypes` discharges that premise for any section `checkTypes`
+  accepts, and `eqv_iff_typeEq_of_checkTypes` combines the two.
+
+The proof reads `canonTable`'s invariant through the restated header `Canon.Thms`
+(`canonTable_size`, `canonTable_group`, `canonTable_locate`). Those facts only associate each
+group with some stored key. Completeness also needs stored keys to be distinct, which does
+not follow from them; `CanonDecl` proves it separately from `canonStep`.
+
+`CanonDecl/Tests` covers:
+- equal groups under different names;
+- groups that differ in a field;
+- unequal positions;
+- unequal group sizes;
+- references to equivalent and to inequivalent earlier groups;
+- a self-reference;
+- two size-2 mutually recursive groups (equal at matching positions), and a size-2 group
+  whose members refer to themselves instead (not equal);
+- an index past the end of the section (not equal, even to itself).
+
+This specifies `E.eqv`; the type-section and module judgements above still state
+equivalence through `E.eqv`, and no statement there changes.
+
 ### Module completeness on reachable structured code (`Complete`)
 
 On `fragF2`, the module verdict is characterized by the declarative judgement `BodyT`, which
@@ -705,7 +740,7 @@ yet; → delegated.
 | Stack switching: `cont` definitions, all instructions, `on` handlers | ✓ | |
 | Custom descriptors: clauses, supertype agreement, exact heap types, `struct.new_desc*`, `ref.get_desc`, `ref.cast_desc_eq`, `br_on_cast_desc_eq*`, exact allocation and `ref.func` | ✓ | |
 | `br_on_cast` relaxation under custom descriptors (same hierarchy) | ✓ | `Ctx.castOk` |
-| Iso-recursive type equivalence and subtyping | ✓ | `canonTable` relies on `typeRefsOk`, which `checkTypes` checks first. |
+| Iso-recursive type equivalence and subtyping | ✓ | `canonTable` relies on `typeRefsOk`, which `checkTypes` checks first. `eqv` equals the declarative `TypeEq` (`CanonDecl`). |
 | Ordinary 3.0 instructions inside extended bodies | ✓ | `Plain` and `Body`; not proved equal to the Core validator (→ T7). |
 | Operand stack, labels, unreachable code, local initialization | ✓ | Algorithmic; no declarative soundness theorem yet. |
 | Legacy `try`/`catch`/`catch_all` | ✓ | `rethrow` and `delegate` are not in the target syntax. |

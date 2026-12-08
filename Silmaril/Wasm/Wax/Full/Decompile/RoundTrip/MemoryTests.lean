@@ -7,6 +7,7 @@ import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Defs
 meta import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Defs
 meta import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Defs
 meta import Silmaril.Wasm.Wax.Full.Decompile.ExportOrder.Defs
+meta import Silmaril.Wasm.Wax.Full.Pipeline.Defs
 
 /-! # Defined plain memories: decompile, render and round trip
 
@@ -34,8 +35,10 @@ memories after imports and before globals and functions. These samples check tha
 * **Size guards.** Limits beyond `2^16` pages (`i32`) or `2^48` pages (`i64`), or with
   `min > max`, are rejected as invalid input, before conversion; the compiler would reject the
   same text.
-* **Unsupported controls.** Memory imports, data segments and memory instructions are still
-  rejected (`outOfDomain`). Memory-free modules keep their earlier output (`Convert.Tests`).
+* **Instructions.** `memory.size` and `memory.grow` are checked through rendered source and
+  the Wax writer's plain-layout bytes, including a nested call and a stack hole.
+* **Unsupported controls.** Memory imports, data segments and `memory.fill` are rejected
+  (`outOfDomain`).
 
 The Core memory type has only an address width and limits: there is no shared flag or custom page
 size to render. Nothing here claims full memory support. -/
@@ -139,6 +142,73 @@ def runE : Wasm.Export := ⟨"run", .func ⟨⟨1, by decide⟩⟩⟩
 #guard fixed (importMix [impE, mem "m2" 0, mem "m1" 0, runE])
 #guard rejected (importMix [mem "m1" 0, impE, runE]) "export order not reproducible by field order"
 
+/-! ## Memory size and growth (evaluated) -/
+
+def m0 : Wasm.MemIdx := ⟨0⟩
+def m1 : Wasm.MemIdx := ⟨1⟩
+
+def calls : Wasm.Module :=
+  { types := [⟨[⟨true, [], .func ⟨[], [.num (.int .i64)]⟩⟩]⟩]
+    memories := twoMems.memories
+    funcs := [⟨⟨0⟩, [], [
+      .memorySize m0, .drop, .intConst .i32 3, .memoryGrow m0, .drop,
+      .memorySize m1, .memoryGrow m1, .drop, .intConst .i64 4294967297, .nop, .memoryGrow m1]⟩] }
+
+#guard (text calls).toOption == some (
+  "type t_0 = fn() -> i64;\nmemory m_0: i32 [0];\nmemory m_1: i64 [2, 3];\n" ++
+  "fn f_0: t_0() -> i64 {\n" ++
+  "    _ = m_0.size();\n    _ = m_0.grow(3);\n    _ = m_1.grow(m_1.size());\n" ++
+  "    (4294967297 : i64);\n    nop;\n    m_1.grow(_);\n}\n")
+
+/-- Decode the full binary compiler's output and compare the whole Core module.
+Re-encode with the input's plain layout since the compiler can add custom sections. -/
+meta def byteCycle (m : Wasm.Module) : Bool := (do
+  let bytes ← (Bridge.encodeCore m).toOption
+  let ast ← (Convert.decompileBytes bytes).toOption
+  let src ← (Wax.Full.Render.render ast).toOption
+  let compiled ← (Wax.Full.Pipeline.compile {} src.toUTF8).toOption
+  let w ← Wasm.Binary.Core.decode? compiled
+  let out ← (Bridge.encodeCore w).toOption
+  return Bridge.moduleEq w m && out == bytes : Option Bool).getD false
+
+#guard fixed calls
+#guard byteCycle calls
+
+-- Distinguish the two indices even when their address widths agree.
+def crossMemory : Wasm.Module :=
+  { types := [⟨[⟨true, [], .func ⟨[], [i32]⟩⟩]⟩]
+    memories := [⟨.i32, ⟨1, none⟩⟩, ⟨.i32, ⟨1, none⟩⟩]
+    funcs := [⟨⟨0⟩, [], [.memorySize m0, .memoryGrow m1]⟩] }
+
+#guard fixed crossMemory
+#guard byteCycle crossMemory
+
+-- Bad indices, stack underflow and a delta of the wrong width fail validation.
+#guard invalid (withMems memRun.memories [] [[.memorySize m1, .drop]])
+#guard invalid (withMems memRun.memories [] [[.intConst .i32 1, .memoryGrow m1, .drop]])
+#guard invalid (withMems memRun.memories [] [[.memoryGrow m0, .drop]])
+
+def wrongWidth : Wasm.Module :=
+  withMems twoMems.memories [] [[.memorySize m0, .memoryGrow m1, .drop]]
+
+#guard invalid wrongWidth
+#guard (Bridge.encodeCore wrongWidth).toOption.any fun b =>
+  match Convert.decompileBytes b with
+  | .error (.input .invalid) => true
+  | _ => false
+
+-- One memory and a body computing and dropping its size. Change only the last byte
+-- of the five-byte LEB128 index from padded zero to 2^32, which must never wrap to zero.
+def sizeIndexBytes (last : UInt8) : ByteArray :=
+  ⟨#[0, 0x61, 0x73, 0x6d, 1, 0, 0, 0,
+     1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 5, 3, 1, 0, 0,
+     10, 11, 1, 9, 0, 0x3f, 0x80, 0x80, 0x80, 0x80, last, 0x1a, 0x0b]⟩
+
+#guard (Convert.decompileBytes (sizeIndexBytes 0)).toOption.isSome
+#guard match Convert.decompileBytes (sizeIndexBytes 0x10) with
+  | .error (.input (.undecodable _)) => true
+  | _ => false
+
 /-! ## Unsupported controls -/
 
 -- A memory import, unexported: rejected as an import. Exported, it has no field to carry the
@@ -149,9 +219,10 @@ def runE : Wasm.Export := ⟨"run", .func ⟨⟨1, by decide⟩⟩⟩
   "export order not reproducible by field order"
 #guard rejected { memRun with data := [⟨"hi".toUTF8, .passive⟩] }
   "tables, data, element segments or tags"
-#guard (match Convert.decompile (withMems [⟨.i32, ⟨1, none⟩⟩] [run]
-    [[.memorySize ⟨⟨0, by decide⟩⟩, .drop]]) with
-  | .error (.outOfDomain _) => true
-  | _ => false)
+#guard rejected (withMems memRun.memories [] [[.memorySize m0, .memoryGrow m1, .drop]]
+    [⟨"e", "m", .memory ⟨.i32, ⟨1, none⟩⟩⟩]) "imports other than functions and globals"
+#guard rejected (withMems memRun.memories []
+    [[.intConst .i32 0, .intConst .i32 0, .intConst .i32 1, .memoryFill m0]])
+  "instruction outside slice 1"
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.MemoryTests

@@ -1,13 +1,12 @@
 module
 
-import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.Defs
+import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.Thms
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody.Defs
 
-/-! # Executable regression tests: production elaboration meets `KFnElabsTo` on samples
+/-! # Production lowering at any depth and elaboration on samples
 
-These `#guard`s run in the interpreter. They are executable evidence on samples only, not proofs.
-`KFnElabsTo` is the premise body elaboration owns. Nothing proves that the production elaborator
-meets it.
+The example checks the code and state equation for any `LowTyped` body. The `#guard`s
+below run production elaboration on samples in the interpreter.
 
 `lowTypedB` is a Boolean mirror of `KTree.LowTyped`, constructor by constructor. For each
 function of each sample, at `Loc.dummy` with body `[f.2.wax]`, production elaboration in the
@@ -17,9 +16,17 @@ both literal widths with their signed extremes, infix operators, both rotations 
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBodyTests
 
-meta section
-
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile Silmaril.Wasm.Wax.Full.Decompile.Param
+
+example (L : Lower.GC.LEnv) (T : Typing) (st : Lower.LState)
+    (hloc : ∀ k : Fin 2,
+      st.locals.lookup (Convert.localName k.val) = some (Convert.localName k.val))
+    (hremap : ∀ x, T.info.remap x = x) {t : Silmaril.Wasm.IntType} {c : KTree t}
+    {ti : TypedInstr} (hty : KTree.LowTyped T t c ti) :
+    ((Lower.lowerWith (Lower.lanesWith L) ti).run T).run st = .ok (c.tcode, st) :=
+  lowerWith_lowTyped_total L T st hloc hremap hty
+
+meta section
 
 /-- The literal leaf: the spelling `s`, typed `v`. -/
 def leafB (T : Typing) (v : ValType) (s : String) : TypedInstr → Bool

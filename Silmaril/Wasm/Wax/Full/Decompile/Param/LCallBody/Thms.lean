@@ -18,28 +18,17 @@ lowers to `e.tcode` at every fuel `≥ e.depth + 2`, and the state is unchanged.
 hint-free source is `LowTyped` under a store satisfying `StoreInv … base (kVal t)` that holds the
 tree's cells, numbered from `k ≥ base`.
 
-**The per-function obligation** (`lcFnBodies_of`). `Task.lcFnBodies fs` (`LCallLower.Defs`)
-holds given:
-* `lcCallsOk fs`: every call target exists and has the caller's width. This is the source-level
-  typing condition: elaboration checks each call against the callee's signature `(t, t) → t`;
-* `lcDepth fs + 3 ≤ Elab.dispatchFuel`, a structural depth bound. This is **the remaining
-  production dispatch-fuel bound, to drop when a fuel-free production dispatcher entry
-  lands**: production runs both its elaboration and lowering dispatchers at the fixed
-  `100000`, one unit per operator level, two per call level, `litDepth` per literal, and three
-  for a write's statement, check and value levels. Lowering needs
-  `depth + 2 ≤ Lower.dispatchFuel`, implied as `depth ≤ elabDepth`. There is no caller fuel
-  parameter and no cap of our own.
+**The per-function obligation** (`lcFnBodies_total`). `lcCallsOk fs` requires that every
+target exists and has the caller's width. Production elaboration (`elabFuncWith_lc_total`)
+returns the typed declarations, writes and value at arbitrary depth. Lowering allocates
+exactly `locLocals f.t f.nl` and emits `lcTcode f`. For the registered lanes,
+`Lower.Total.lowerAt_lanesWith` transports the traversal at the tree's own depth plus
+two to production `lowerWith`.
 
-Per function, the located body (relocating to `lcWax f`) splits into `let` declarations, writes
-and the value. Production `elabFuncWith` gives the typed declarations, writes and value
-(`elabFuncWith_lc`). Production `lowerWith` from the entry state gives no code for the
-declarations and allocates the declared locals (`mapM_dDecls_entry`), then each write's value
-code and `local.set`, then the value's code: exactly `lcTcode f`, with exactly
-`locLocals f.t f.nl` allocated.
-
-**The module** (`lowerModule_lcAst`). Production `Lower.lowerModule` returns exactly
-`multiLowered (lcFns fs)` on every module equal to `lcAst fs` up to locations, given distinct
-export names, `lcCallsOk fs` and the depth bound. No production code is changed. -/
+**The module** (`lowerModule_lcAst_total`). Distinct export names and `lcCallsOk fs`
+suffice for every module equal to `lcAst fs` up to locations. `LCFn.bounded` retains the
+local-count condition `2 + nl < 2 ^ 32`. It does not bound expression nesting.
+The earlier statements with `hd` remain available for existing callers. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -63,19 +52,28 @@ theorem LCTree.lowTyped_typedAt {t : Silmaril.Wasm.IntType} {m : Nat} (T : Typin
     LCTree.LowTyped T t e (e.typedAt i k) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.LCallBody.lowTyped_typedAt T base hi hs hh k hbase hsize
 
-/-- **`Task.lcFnBodies`**, from well-typed calls and the structural depth bound. `hd` is the
-remaining production dispatch-fuel bound, to drop when a fuel-free production dispatcher entry
-lands. -/
-theorem lcFnBodies_of (fs : List (String × LCFn)) (hc : lcCallsOk fs = true)
-    (hd : lcDepth fs + 3 ≤ Elab.dispatchFuel) : Task.lcFnBodies fs :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.LCallBody.lcFnBodies_of fs hc hd
+/-- Well-typed direct calls suffice for the production body obligation at every depth. -/
+theorem lcFnBodies_total (fs : List (String × LCFn)) (hc : lcCallsOk fs = true) :
+    Task.lcFnBodies fs :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.LCallBody.lcFnBodies_total fs hc
 
-/-- **Production lowering of `lcAst fs`**, at every location, from distinct export names,
-well-typed calls and the structural depth bound. `hd` is the remaining production
-dispatch-fuel bound, to drop when a fuel-free production dispatcher entry lands. -/
+/-- Production lowering of `lcAst fs` at arbitrary locations and expression depths. -/
+theorem lowerModule_lcAst_total (fs : List (String × LCFn)) (hnd : (fs.map Prod.fst).Nodup)
+    (hc : lcCallsOk fs = true) :
+    ∀ p, SameUpToLoc p (lcAst fs) → Lower.lowerModule p = .ok (multiLowered (lcFns fs)) :=
+  lowerModule_lcAst_of_task fs hnd (lcFnBodies_total fs hc)
+
+/-- Compatibility with the earlier depth-bounded body statement. -/
+theorem lcFnBodies_of (fs : List (String × LCFn)) (hc : lcCallsOk fs = true)
+    (hd : lcDepth fs + 3 ≤ Elab.dispatchFuel) : Task.lcFnBodies fs := by
+  have _ := hd
+  exact lcFnBodies_total fs hc
+
+/-- Compatibility with the earlier depth-bounded module statement. -/
 theorem lowerModule_lcAst (fs : List (String × LCFn)) (hnd : (fs.map Prod.fst).Nodup)
     (hc : lcCallsOk fs = true) (hd : lcDepth fs + 3 ≤ Elab.dispatchFuel) :
-    ∀ p, SameUpToLoc p (lcAst fs) → Lower.lowerModule p = .ok (multiLowered (lcFns fs)) :=
-  lowerModule_lcAst_of_task fs hnd (lcFnBodies_of fs hc hd)
+    ∀ p, SameUpToLoc p (lcAst fs) → Lower.lowerModule p = .ok (multiLowered (lcFns fs)) := by
+  have _ := hd
+  exact lowerModule_lcAst_total fs hnd hc
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

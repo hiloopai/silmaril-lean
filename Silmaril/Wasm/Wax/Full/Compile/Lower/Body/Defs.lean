@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Compile.Lower.Lane.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Lower.Attributes.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Lower.Depth.Defs
 
 @[expose] public section
 
@@ -31,6 +32,11 @@ The dispatcher is a total function of explicit fuel (`lowerAt`, `dispatchFuel`):
 (`lowerDescWith`) takes the recursion as a parameter, and the numeric tables (`castInstr`,
 `negCode`, `notCode`, with `binop` and `const` in `Lower.Lane`) are separate definitions, so
 properties of the lowering can be proved by induction on the fuel.
+
+The fuel is not a cap on the input. When `lowerAt` runs out of fuel on an instruction `i`, it
+continues with the budget `lowerDepth i` computed from `i` itself (`lowerFuel`). For the
+registered lanes that budget always suffices, so the result does not depend on the fuel at
+all: `Lower.Total.lowerAt_eq_lowerWith`.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Lower
@@ -54,9 +60,11 @@ def attachHintsLast (remap : String → String) (h : Hints) (code : List TInstr)
     | last :: rest => .ok ((Instr.hinted (lowerHints remap h) last :: rest).reverse)
     | [] => .error "a hint on an instruction that lowers to nothing"
 
-/-- The fuel of the dispatchers: a bound on instruction nesting depth. The dispatchers are
-total functions of their fuel (`lowerAt`, `Elab.elabAt`), so that they can be reasoned about;
-the bound is far beyond any nesting the stack allows. -/
+/-- The initial fuel of the dispatchers. The dispatchers are total functions of their fuel
+(`lowerAt`, `Elab.elabAt`), so that they can be reasoned about. For the lowering this is not a
+bound on nesting depth: `lowerAt` falls back to an input-derived budget when it runs out
+(`lowerFuel`, `lowerDepth`), and with the registered lanes its result is the same at every
+fuel (`Lower.Total.lowerAt_eq_lowerWith`). -/
 def dispatchFuel : Nat := 100000
 
 /-- The hooks a lane receives, from the dispatcher's recursion `rec`. -/
@@ -231,15 +239,27 @@ def lowerDescWith (lanes : List LowerLane) (rec : TypedInstr → LowerM (List TI
       if let some r ← l.run hooks i then return r
     throw "not lowered yet: no registered lane owns this instruction"
 
-/-- The dispatcher with explicit fuel: lower `i`, then attach its hints (`attachHintsLast`).
-Lanes return their code without the instruction's own hints; the dispatcher places them once. -/
-def lowerAt (lanes : List LowerLane) : Nat → TypedInstr → LowerM (List TInstr)
+/-- The dispatcher with a fuel bound on nesting: lower `i`, then attach its hints
+(`attachHintsLast`). It fails when nesting exceeds the fuel. `lowerAt` runs it with the budget
+`lowerDepth i`, which the registered lanes never exceed (`Lower.Total.lowerFuel_stable`). -/
+def lowerFuel (lanes : List LowerLane) : Nat → TypedInstr → LowerM (List TInstr)
   | 0, _ => throw "lowering: instructions nested too deeply"
+  | n + 1, i => do
+    let code ← lowerDescWith lanes (lowerFuel lanes n) i
+    liftE (attachHintsLast (← read).info.remap i.hints code)
+
+/-- The dispatcher with explicit fuel: lower `i`, then attach its hints (`attachHintsLast`).
+Lanes return their code without the instruction's own hints; the dispatcher places them once.
+When the fuel runs out, the rest of the instruction is lowered with the budget computed from
+it (`lowerFuel` at `lowerDepth i`) rather than failing, so the fuel never caps the input. -/
+def lowerAt (lanes : List LowerLane) : Nat → TypedInstr → LowerM (List TInstr)
+  | 0, i => lowerFuel lanes (lowerDepth i) i
   | n + 1, i => do
     let code ← lowerDescWith lanes (lowerAt lanes n) i
     liftE (attachHintsLast (← read).info.remap i.hints code)
 
-/-- Lower one instruction (`lowerAt` with `dispatchFuel`). -/
+/-- Lower one instruction (`lowerAt` with `dispatchFuel`). With the registered lanes this is
+`lowerAt` at every fuel (`Lower.Total.lowerAt_eq_lowerWith`): `dispatchFuel` is not a cap. -/
 def lowerWith (lanes : List LowerLane) (i : TypedInstr) : LowerM (List TInstr) :=
   lowerAt lanes dispatchFuel i
 
