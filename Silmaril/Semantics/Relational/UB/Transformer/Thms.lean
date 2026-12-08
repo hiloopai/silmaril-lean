@@ -326,7 +326,12 @@ theorem Except.wp_bind_iff (x : Catastrophic (_root_.Except ε α))
       Catastrophic.wp (fun e => match e with
         | .ok a    => Catastrophic.wp Q (k a)
         | .error e => Q (.error e)) x := by
-  simp only [Except.bind, Catastrophic.wp_bind, Catastrophic.wp_pure]
+  simp only [Except.bind, Catastrophic.wp_bind]
+  apply Iff.of_eq; congr 1
+  funext e
+  cases e with
+  | ok a    => rfl
+  | error e => simp only [Catastrophic.wp_pure]
 
 /-! ### Except: WP separates native errors from lifted UB (iii) -/
 
