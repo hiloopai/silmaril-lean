@@ -86,7 +86,7 @@ variable {Event : Type v}
 `obs` tagged as `ObsTrace.finite`. This shows the embedding `toObsBehSet` is
 order-reflecting on the finite sub-lattice. -/
 theorem faithfulInObs (fin : FinBehSet Event) (obs : ObsBehSet Event) :
-    fin.toObsBehSet ⊆ obs ↔ ∀ es ∈ fin, ObsTrace.finite es ∈ obs := by
+    toObsBehSet fin ⊆ obs ↔ ∀ es ∈ fin, ObsTrace.finite es ∈ obs := by
   constructor
   · intro h es hes
     exact h ⟨es, hes, rfl⟩
@@ -127,13 +127,14 @@ theorem PrefixClosed.sup {A B : FinBehSet Event}
 theorem PrefixClosed.iInf {ι : Type*} {f : ι → FinBehSet Event}
     (h : ∀ i, PrefixClosed (f i)) : PrefixClosed (⨅ i, f i) := by
   intro ts ts' hmem i
-  exact h i ts ts' (hmem i)
+  exact h i ts ts' (Set.mem_iInter.mp hmem i)
 
 /-- Indexed union preserves prefix closure. -/
 theorem PrefixClosed.iSup {ι : Type*} {f : ι → FinBehSet Event}
     (h : ∀ i, PrefixClosed (f i)) : PrefixClosed (⨆ i, f i) := by
-  intro ts ts' ⟨i, hmem⟩
-  exact ⟨i, h i ts ts' hmem⟩
+  intro ts ts' hmem
+  obtain ⟨i, hmem⟩ := Set.mem_iUnion.mp hmem
+  exact Set.mem_iUnion.mpr ⟨i, h i ts ts' hmem⟩
 
 end PrefixClosedLattice
 

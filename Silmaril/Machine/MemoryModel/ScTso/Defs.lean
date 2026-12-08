@@ -81,13 +81,13 @@ def tsoStep : TSO.State Tid Addr Val → List (Memory.Event Tid Addr Val) →
 `scBehSet` is ordered by refinement: `scBehSet ≤ tsoBehSet` says SC is a
 valid implementation of TSO. -/
 def scBehSet : BehSet.FinBehSet (Memory.Event Tid Addr Val) :=
-  {es | ∃ (h : SC.Heap Addr Val) h', Execution SC.Step h es h'}
+  {es | ∃ (h h' : SC.Heap Addr Val), Execution SC.Step h es h'}
 
 /-- Observable event-list traces reachable in some word-granular TSO
 (`WeakStep`) execution. Covers SC runs (via `embed`) and genuine
 store-buffer executions. -/
 def tsoBehSet : BehSet.FinBehSet (Memory.Event Tid Addr Val) :=
-  {es | ∃ (s : TSO.State Tid Addr Val) s', Execution TSO.WeakStep s es s'}
+  {es | ∃ (s s' : TSO.State Tid Addr Val), Execution TSO.WeakStep s es s'}
 
 /-! ## SC/TSO infinite execution types -/
 
