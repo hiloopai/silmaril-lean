@@ -13,7 +13,8 @@ The source grammar is independent of the memory lookups. Production decompilatio
 also needs valid memory declarations and width-compatible indices. No theorem assumes
 that the generated text tokenizes or parses. Relocation erases source locations.
 
-Lowering and resolving the parsed module in `RoundTrip.compileCore` remain open. -/
+`MemSizeGrowCompile` proves that `RoundTrip.compileCore` recovers the Core module
+from this located parse. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.MemSizeGrowParse
 

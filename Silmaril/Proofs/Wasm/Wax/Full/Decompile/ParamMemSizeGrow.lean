@@ -13,9 +13,11 @@ public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Instr.Thms
 public import Silmaril.Wasm.Wax.Full.Compile.Lower.Total.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.DResolve.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElab.Thms
+public import Silmaril.Wasm.Wax.Full.Relocate.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Thms
 public import Silmaril.Wasm.Binaryen.Exe.EncodeInstrsAppendThms
 public import Silmaril.Wasm.Binary.Core.Canonical.Thms
+import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Thms
 
 @[expose] public section
 
@@ -278,7 +280,7 @@ private theorem resolveAppend (env : Resolve.Env) (ls : Resolve.Labels) (xs ys :
   | nil => simp [Resolve.instrs]
   | cons x xs ih => simp only [List.cons_append, Resolve.instrs, ih, bind_assoc, pure_bind]
 
-private theorem resolve (ms : List Wasm.MemoryType) (a : Wasm.AddrType) (e : Chain)
+theorem resolve (ms : List Wasm.MemoryType) (a : Wasm.AddrType) (e : Chain)
     (ht : e.Typed ms a) (env : Resolve.Env) (hs : env.memories = space ms) (ls : Resolve.Labels) :
     Resolve.instrs env ls (symbolic e) = pure (resolved e) := by
   induction e with
@@ -334,38 +336,97 @@ end
 
 section
 
-private def fieldGet (x : Wasm.MemIdx) (m : String) :=
-  Convert.mk (.structGet (Convert.mk (.get (Convert.ident (Convert.memName x.toNat)))) (Convert.ident m))
+/-- The receiver name, its read, method name, field access and application may
+each carry a different source span. -/
+private structure Site where
+  name : Loc := Loc.dummy
+  recv : Loc := Loc.dummy
+  meth : Loc := Loc.dummy
+  get : Loc := Loc.dummy
+  app : Loc := Loc.dummy
 
-private def app (x : Wasm.MemIdx) (m : String) (args : List (Instr Loc)) :=
-  Convert.mk (.call (fieldGet x m) args)
+private def receiver (l : Site) (x : Wasm.MemIdx) : Instr Loc :=
+  .mk (.get ⟨Convert.memName x.toNat, l.name⟩) l.recv {}
 
-private def call (x : Wasm.MemIdx) (meth : String) (args : List TypedInstr) (ann : Annot) : TypedInstr :=
-  let name := Convert.ident (Convert.memName x.toNat)
-  let f := Elab.Memory.callee .memory (fieldGet x meth) name (Convert.ident meth)
+private def fieldGet (l : Site) (x : Wasm.MemIdx) (m : String) : Instr Loc :=
+  .mk (.structGet (receiver l x) ⟨m, l.meth⟩) l.get {}
+
+private def app (l : Site) (x : Wasm.MemIdx) (m : String) (args : List (Instr Loc)) : Instr Loc :=
+  .mk (.call (fieldGet l x m) args) l.app {}
+
+private def call (l : Site) (x : Wasm.MemIdx) (m : String) (args : List TypedInstr) (ann : Annot) : TypedInstr :=
+  let f := Elab.Memory.callee .memory (fieldGet l x m) ⟨Convert.memName x.toNat, l.name⟩ ⟨m, l.meth⟩
   .mk (.call f args) ann {}
+
+private inductive Shaped : Chain → Instr Loc → Prop
+  | size (l) (x) : Shaped (.size x) (app l x "size" [])
+  | grow (l) (x) {d i} : Shaped d i → Shaped (.grow x d) (app l x "grow" [i])
+
+private theorem shapedWax (e : Chain) : Shaped e e.wax := by
+  induction e with
+  | size x => exact .size {} x
+  | grow x d ih => exact .grow {} x ih
+
+private theorem emptyHints {h : Hints} (hh : relocHints Loc.dummy h = {}) : h = {} := by
+  cases h; simpa [relocHints, Option.map_eq_none_iff] using hh
+
+private theorem siteOf {x : Wasm.MemIdx} {meth : String} {args : List (Instr Loc)}
+    {z : Instr Loc} (h : relocInstr Loc.dummy z = app {} x meth args) :
+    ∃ l ys, z = app l x meth ys ∧ relocInstrs Loc.dummy ys = args := by
+  obtain ⟨desc, loc, hints⟩ := z
+  cases desc <;> simp [relocInstr, relocDesc, app] at h
+  rename_i callee ys
+  obtain ⟨⟨hcal, hargs⟩, hh⟩ := h
+  obtain ⟨desc, gloc, gh⟩ := callee
+  cases desc <;> simp [relocInstr, relocDesc, fieldGet] at hcal
+  rename_i recv m
+  obtain ⟨⟨hr, hm⟩, hgh⟩ := hcal
+  obtain ⟨desc, rloc, rh⟩ := recv
+  cases desc <;> simp [relocInstr, relocDesc, receiver] at hr
+  rename_i name
+  obtain ⟨hn, hrh⟩ := hr
+  obtain ⟨_, ml⟩ := m
+  obtain ⟨_, nl⟩ := name
+  simp [relocIdent] at hm hn
+  refine ⟨⟨nl, rloc, ml, gloc, loc⟩, ys, ?_, hargs⟩
+  rw [hm, hn, emptyHints hh, emptyHints hgh,
+    emptyHints hrh]
+  rfl
+
+private theorem shaped {e : Chain} {i : Instr Loc} (h : relocInstr Loc.dummy i = e.wax) :
+    Shaped e i := by
+  induction e generalizing i with
+  | size x =>
+    obtain ⟨l, ys, rfl, hs⟩ := siteOf (x := x) (meth := "size") (args := []) h
+    cases ys <;> simp [relocInstrs] at hs
+    exact .size l x
+  | grow x d ih =>
+    obtain ⟨l, ys, rfl, hs⟩ := siteOf (x := x) (meth := "grow") (args := [d.wax]) h
+    rcases ys with _ | ⟨i, _ | ⟨_, _⟩⟩ <;> simp [relocInstrs] at hs
+    exact .grow l x (ih hs)
+
 
 section
 open Lower
 
-private theorem lowerSize (L : GC.LEnv) (x : Wasm.MemIdx) (ann : Annot) :
-    lowerWith (lanesWith L) (call x "size" [] ann) = pure (symbolic (.size x)) := by
+private theorem lowerSize (l : Site) (L : GC.LEnv) (x : Wasm.MemIdx) (ann : Annot) :
+    lowerWith (lanesWith L) (call l x "size" [] ann) = pure (symbolic (.size x)) := by
   rw [Total.lowerWith_lanesWith_unfold]
   funext t s
   with_unfolding_all rfl
 
-private theorem lowerGrow (L : GC.LEnv) (x : Wasm.MemIdx) (ann : Annot)
+private theorem lowerGrow (l : Site) (L : GC.LEnv) (x : Wasm.MemIdx) (ann : Annot)
     (d : Chain) (i : TypedInstr) (ih : lowerWith (lanesWith L) i = pure (symbolic d)) :
-    lowerWith (lanesWith L) (call x "grow" [i] ann) = pure (symbolic (.grow x d)) := by
+    lowerWith (lanesWith L) (call l x "grow" [i] ann) = pure (symbolic (.grow x d)) := by
   rw [Total.lowerWith_lanesWith_unfold]
   funext t s
   have hg (r : TypedInstr → LowerM (List Target.TInstr)) (arg : TypedInstr) (c : Annot)
       (code : List Target.TInstr) (hr : r arg = pure code) :
-      lowerDescWith (lanesWith L) r (call x "grow" [arg] c) t s =
+      lowerDescWith (lanesWith L) r (call l x "grow" [arg] c) t s =
         .ok (code ++ [.memoryGrow (.id (Convert.memName x.toNat))], s) := by
     have hrec : Memory.lowerAll r [arg] = pure code := by
       simp [Memory.lowerAll, hr]
-    have hl : Memory.lane.run (lowerHooksOf r) (call x "grow" [arg] c) =
+    have hl : Memory.lane.run (lowerHooksOf r) (call l x "grow" [arg] c) =
         pure (some (code ++ [.memoryGrow (.id (Convert.memName x.toNat))])) := by
       simp only [Memory.lane, Memory.lower?, Memory.lower?.lowerForm, call, Elab.Memory.callee,
         Instr.desc, Elab.Memory.static?, Elab.Memory.static, Memory.lowerMemoryCall, lowerHooksOf, hrec]
@@ -381,36 +442,36 @@ end
 open Elab
 open Elab.Memory
 
-private theorem offer (fr : List (String × String × Bool)) (cd : Bool)
+private theorem offer (l : Site) (fr : List (String × String × Bool)) (cd : Bool)
     (x : Wasm.MemIdx) (m : String) (args : List (Instr Loc)) (hm : m = "size" ∨ m = "grow")
     (r : Instr Loc → ElabM TypedInstr) (c : IValType → Instr Loc → ElabM TypedInstr)
     (env : ModuleEnv) (s s' : State) (out : TypedInstr)
-    (h : Memory.lane.run (hooksOf (configWith fr cd) r c) (app x m args) env s = .ok (some out, s')) :
-    elabDescWith (configWith fr cd) r c (app x m args) env s = .ok (out, s') := by
+    (h : Memory.lane.run (hooksOf (configWith fr cd) r c) (app l x m args) env s = .ok (some out, s')) :
+    elabDescWith (configWith fr cd) r c (app l x m args) env s = .ok (out, s') := by
   let hooks := hooksOf (configWith fr cd) r c
-  have h1 : Control.lane.run hooks (app x m args) env s = .ok (none, s) := by with_unfolding_all rfl
-  have h2 : Methods.lane.run hooks (app x m args) env s = .ok (none, s) := by
+  have h1 : Control.lane.run hooks (app l x m args) env s = .ok (none, s) := by with_unfolding_all rfl
+  have h2 : Methods.lane.run hooks (app l x m args) env s = .ok (none, s) := by
     rcases hm with rfl | rfl <;> with_unfolding_all rfl
   have lanes : (configWith fr cd).lanes =
       [Control.lane, Methods.lane, Memory.lane] ++ (configWith fr cd).lanes.drop 3 := rfl
   unfold elabDescWith
   rw [lanes]
   simp only [hooks] at h1 h2
-  simp only [show (app x m args).desc = .call (fieldGet x m) args from rfl,
+  simp only [show (app l x m args).desc = .call (fieldGet l x m) args from rfl,
     List.cons_append, List.nil_append, List.forIn_cons, bind, ReaderT.bind, StateT.bind,
     Except.bind, h1, h2, h, pure, ReaderT.pure, StateT.pure, Except.pure]
 
-private theorem memoryOffer (hooks : Hooks) (x : Wasm.MemIdx)
+private theorem memoryOffer (l : Site) (hooks : Hooks) (x : Wasm.MemIdx)
     (m : String) (args : List (Instr Loc)) (hm : m = "size" ∨ m = "grow")
     (env : ModuleEnv) (s s' : State) (out : TypedInstr) (a : AddrType)
     (hl : s.locals = []) (ha : (Memory.Env.ofModule env).memories.lookup (Convert.memName x.toNat) = some a)
     (hr : elabMemMgmt {Memory.Env.ofModule env with refs := hooks.refs} hooks.elabInstr
-      (app x m args) (fieldGet x m) (Convert.ident (Convert.memName x.toNat)) (Convert.ident m)
+      (app l x m args) (fieldGet l x m) (⟨Convert.memName x.toNat, l.name⟩ : Ident) (⟨m, l.meth⟩ : Ident)
       a args env s = .ok (out, s')) :
-    Memory.lane.run hooks (app x m args) env s = .ok (some out, s') := by
+    Memory.lane.run hooks (app l x m args) env s = .ok (some out, s') := by
   have hx : memory? {Memory.Env.ofModule env with refs := hooks.refs}
-      (Convert.ident (Convert.memName x.toNat)) env s = .ok (some a, s) := by
-    have h : shadowed (Convert.ident (Convert.memName x.toNat)) env s = .ok (false, s) := by
+      (⟨Convert.memName x.toNat, l.name⟩ : Ident) env s = .ok (some a, s) := by
+    have h : shadowed (⟨Convert.memName x.toNat, l.name⟩ : Ident) env s = .ok (false, s) := by
       change Except.ok ((s.locals.lookup _).isSome, s) = _; rw [hl]; rfl
     simp only [memory?, bind, ReaderT.bind, StateT.bind, Except.bind, h]
     change Except.ok (((Memory.Env.ofModule env).memories.lookup (Convert.memName x.toNat)), s) = _
@@ -418,20 +479,24 @@ private theorem memoryOffer (hooks : Hooks) (x : Wasm.MemIdx)
   have ht : Family.ofMethodName? m = none ∧ Scalar.ofName? m = none ∧
       SimdKind.ofName? m = none ∧ isMgmt m = true := by
     rcases hm with rfl | rfl <;> exact ⟨rfl, rfl, rfl, rfl⟩
-  let recv := Convert.mk (.get (Convert.ident (Convert.memName x.toNat)))
+  let recv := receiver l x
   simp only [Memory.lane, Memory.elab?,
-    show (app x m args).desc = .call (fieldGet x m) args from rfl,
-    show (fieldGet x m).desc = .structGet recv (Convert.ident m) from rfl,
-    show receiver? recv = some (Convert.ident (Convert.memName x.toNat)) from rfl,
-    show (Convert.ident m).desc = m from rfl, ht.1, ht.2.1, ht.2.2.1, ht.2.2.2,
+    show (app l x m args).desc = .call (fieldGet l x m) args from rfl,
+    show (fieldGet l x m).desc = .structGet recv (⟨m, l.meth⟩ : Ident) from rfl,
+    show receiver? recv = some (⟨Convert.memName x.toNat, l.name⟩ : Ident) from rfl,
+    ht.1, ht.2.1, ht.2.2.1, ht.2.2.2,
     ↓reduceIte, bind, ReaderT.bind, StateT.bind, Except.bind,
     show (read : ElabM ModuleEnv) env s = .ok (env, s) from rfl,
     pure, ReaderT.pure, StateT.pure, Except.pure, hx, hr]
 
+/-- A call changes only the store and preserves every existing value-typed cell.
+In particular, this preserves the return cell allocated before the body. -/
 private def Done (env : ModuleEnv) (s : State) (a : AddrType) (e : Chain)
     (E : ElabM TypedInstr) : Prop :=
   ∃ i t k, E env s = .ok (i, t) ∧ i.info.cells = #[k] ∧
     t.store.get k = .valtype (addrType a) ∧
+    t = {s with store := t.store} ∧
+    (∀ j T, s.store.get j = .valtype T → t.store.get j = .valtype T) ∧
     ∀ L, Lower.lowerWith (Lower.lanesWith L) i = pure (symbolic e)
 
 private theorem checkValue (env : ModuleEnv) (s : State) (a : AddrType) (i : TypedInstr)
@@ -447,27 +512,28 @@ variable (fr : List (String × String × Bool)) (cd : Bool)
 variable (r : Instr Loc → ElabM TypedInstr) (c : IValType → Instr Loc → ElabM TypedInstr)
 variable (env : ModuleEnv) (s : State) (a : AddrType) (x : Wasm.MemIdx)
 
-private theorem elabSize (hl : s.locals = [])
+private theorem elabSize (l : Site) (hl : s.locals = [])
     (ha : (Memory.Env.ofModule env).memories.lookup (Convert.memName x.toNat) = some a) :
-    Done env s a (.size x) (elabDescWith (configWith fr cd) r c (Chain.size x).wax) := by
+    Done env s a (.size x) (elabDescWith (configWith fr cd) r c (app l x "size" [])) := by
   let v := s.store.make (.valtype (addrType a))
-  refine ⟨call x "size" [] ⟨#[v.1], Loc.dummy⟩, {s with store := v.2}, v.1,
-    ?_, rfl, get_make_new _ _, fun L => lowerSize L x _⟩
-  apply offer fr cd x "size" [] (.inl rfl)
-  apply memoryOffer _ _ _ _ (.inl rfl) _ _ _ _ _ hl ha
+  refine ⟨call l x "size" [] ⟨#[v.1], l.app⟩, {s with store := v.2}, v.1,
+    ?_, rfl, get_make_new _ _, rfl, get_make_old _ _, fun L => lowerSize l L x _⟩
+  apply offer l fr cd x "size" [] (.inl rfl)
+  apply memoryOffer l _ _ _ _ (.inl rfl) _ _ _ _ _ hl ha
   with_unfolding_all rfl
 
-private theorem elabGrow (d : Chain) (hl : s.locals = [])
+private theorem elabGrow (l : Site) (d : Chain) (arg : Instr Loc) (hl : s.locals = [])
     (ha : (Memory.Env.ofModule env).memories.lookup (Convert.memName x.toNat) = some a)
-    (hd : Done env s a d (r d.wax)) :
-    Done env s a (.grow x d) (elabDescWith (configWith fr cd) r c (Chain.grow x d).wax) := by
-  obtain ⟨i, t, k, hi, hc, hv, low⟩ := hd
+    (hd : Done env s a d (r arg)) :
+    Done env s a (.grow x d) (elabDescWith (configWith fr cd) r c (app l x "grow" [arg])) := by
+  obtain ⟨i, t, k, hi, hc, hv, ht, old, low⟩ := hd
   let v := t.store.make (.valtype (addrType a))
-  refine ⟨call x "grow" [i] ⟨#[v.1], Loc.dummy⟩, {t with store := v.2}, v.1,
-    ?_, rfl, get_make_new _ _, fun L => lowerGrow L x _ d i (low L)⟩
-  apply offer fr cd x "grow" [d.wax] (.inr rfl)
-  apply memoryOffer _ _ _ _ (.inr rfl) _ _ _ _ _ hl ha
-  simp only [elabMemMgmt, show (Convert.ident "grow").desc = "grow" from rfl,
+  refine ⟨call l x "grow" [i] ⟨#[v.1], l.app⟩, {t with store := v.2}, v.1,
+    ?_, rfl, get_make_new _ _, by rw [ht],
+    fun j T h => get_make_old _ _ _ _ (old j T h), fun L => lowerGrow l L x _ d i (low L)⟩
+  apply offer l fr cd x "grow" [arg] (.inr rfl)
+  apply memoryOffer l _ _ _ _ (.inr rfl) _ _ _ _ _ hl ha
+  simp only [elabMemMgmt,
     show (hooksOf (configWith fr cd) r c).elabInstr = r from rfl,
     bind, ReaderT.bind, StateT.bind, Except.bind, hi, checkValue env t a i k hc hv]
   with_unfolding_all rfl
@@ -486,48 +552,122 @@ private theorem bindAt (ms : List Wasm.MemoryType) (k i : Nat) :
       simp only [List.zipIdx_cons, List.map_cons, List.lookup_cons, beq_eq_false_iff_ne.mpr ne]
       rw [show k + (i + 1) = (k + 1) + i by omega, ih]; rfl
 
-private theorem depth (e : Chain) : e.code.length ≤ nestDepth e.wax := by
-  induction e with
-  | size x => simp [Chain.code, Chain.wax, Convert.method, Convert.mk, Instr.noLoc,
-      Instr.ofDesc, nestDepth, descDepth, listDepth]
-  | grow x d ih =>
-    simp only [Chain.code, Chain.wax, Convert.method, Convert.mk, Instr.noLoc, Instr.ofDesc,
-      nestDepth, descDepth, listDepth, List.length_append, List.length_singleton]
+private theorem depth {e : Chain} {i : Instr Loc} (sh : Shaped e i) : e.code.length ≤ nestDepth i := by
+  induction sh with
+  | size l x => simp [Chain.code, app, nestDepth, descDepth, listDepth]
+  | grow l x _ ih =>
+    simp only [Chain.code, app, nestDepth, descDepth, listDepth, List.length_append, List.length_singleton]
     omega
 
 private theorem elaborate (ms : List Wasm.MemoryType) (w : Wasm.AddrType)
-    (e : Chain) (ht : e.Typed ms w) (hl : s.locals = [])
+    (e : Chain) (i : Instr Loc) (sh : Shaped e i) (ht : e.Typed ms w) (hl : s.locals = [])
     (hb : (Memory.Env.ofModule env).memories = bindings ms) :
-    Done env s (MemPlain.waxAddr w) e (elabWith (configWith fr cd) e.wax) := by
+    Done env s (MemPlain.waxAddr w) e (elabWith (configWith fr cd) i) := by
   have hit (j : Wasm.MemIdx) (h : ms[j.toNat]?.map (·.address) = some w) :
       (Memory.Env.ofModule env).memories.lookup (Convert.memName j.toNat) = some (MemPlain.waxAddr w) := by
     rw [hb, bindings, show j.toNat = 0 + j.toNat by omega, bindAt]
     simpa [Function.comp_def] using congrArg (Option.map MemPlain.waxAddr) h
-  -- At exhaustion the dispatcher switches to elabFuel at elabBudget. Each grow
-  -- consumes one step. The chain's instruction count is bounded by the AST depth.
   let cfg := configWith fr cd
-  have fuel (d : Chain) (h : d.Typed ms w) (n : Nat) (hn : d.code.length ≤ n) :
-      Done env s (MemPlain.waxAddr w) d (elabFuel cfg n d.wax) := by
-    induction d generalizing n with
-    | size j =>
+  have fuel (d : Chain) (arg : Instr Loc) (hd : Shaped d arg) (h : d.Typed ms w)
+      (n : Nat) (hn : d.code.length ≤ n) :
+      Done env s (MemPlain.waxAddr w) d (elabFuel cfg n arg) := by
+    induction hd generalizing n with
+    | size l j =>
       cases n with
       | zero => simp [Chain.code] at hn
-      | succ n => exact elabSize fr cd _ _ env s _ j hl (hit j h)
-    | grow j d ih =>
+      | succ n => exact elabSize fr cd _ _ env s _ j l hl (hit j h)
+    | grow l j _ ih =>
       cases n with
       | zero => simp [Chain.code] at hn
       | succ n =>
-        exact elabGrow fr cd _ _ env s _ j d hl (hit j h.1)
+        exact elabGrow fr cd _ _ env s _ j l _ _ hl (hit j h.1)
           (ih h.2 n (by simpa [Chain.code] using hn))
-  have atBudget (n : Nat) (d : Chain) (h : d.Typed ms w) :
-      Done env s (MemPlain.waxAddr w) d (elabAt cfg n d.wax) := by
-    induction n generalizing d with
-    | zero => exact fuel d h (elabBudget d.wax) (by have := depth d; unfold elabBudget; omega)
+  have atBudget (n : Nat) (d : Chain) (arg : Instr Loc) (hd : Shaped d arg) (h : d.Typed ms w) :
+      Done env s (MemPlain.waxAddr w) d (elabAt cfg n arg) := by
+    induction n generalizing d arg with
+    | zero => exact fuel d arg hd h (elabBudget arg) (by have := depth hd; unfold elabBudget; omega)
     | succ n ih =>
-      cases d with
-      | size j => exact elabSize fr cd _ _ env s _ j hl (hit j h)
-      | grow j d => exact elabGrow fr cd _ _ env s _ j d hl (hit j h.1) (ih d h.2)
-  exact atBudget _ e ht
+      cases hd with
+      | size l j => exact elabSize fr cd _ _ env s _ j l hl (hit j h)
+      | grow l j h' => exact elabGrow fr cd _ _ env s _ j l _ _ hl (hit j h.1) (ih _ _ h' h.2)
+  exact atBudget _ e i sh ht
+
+private theorem holes {e : Chain} {i : Instr Loc} (sh : Shaped e i) :
+    (holeEvents i).filter (·.1) = [] := by
+  have hr (l : Site) (x : Wasm.MemIdx) : holeEvents (receiver l x) = [(false, l.recv)] := by
+    rw [holeEvents_eq]; simp [receiver, Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children]
+  have hg (l : Site) (x : Wasm.MemIdx) (m : String) :
+      holeEvents (fieldGet l x m) = [(false, l.recv), (false, l.get)] := by
+    rw [holeEvents_eq]; simp [fieldGet, Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children, hr]
+  induction sh <;> rw [holeEvents_eq] <;>
+    simp_all [app, Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children, List.filter_append]
+
+private theorem returns (hooks : Hooks) (loc : Loc) (v r : Cell) (w : AddrType) (env : ModuleEnv) (s : State)
+    (hr : s.store.get r = .valtype (addrType w)) (hv : s.store.get v = .valtype (addrType w)) :
+    checkValues hooks loc #[v] #[r] env s = .ok ((), s) := by
+  cases w <;> simp [checkValues, checkWith, check, getT, hr, hv, forIn, ForIn.forIn, addrType,
+    bind, ReaderT.bind, StateT.bind, Except.bind, get, getThe, MonadStateOf.get, StateT.get,
+    pure, ReaderT.pure, StateT.pure, Except.pure, liftM, monadLift, MonadLift.monadLift,
+    MonadLiftT.monadLift, ValType.same, Elab.i32, Elab.i64]
+
+private theorem body (cfg : Config) (w : Wasm.AddrType) (e : Chain) (i : Instr Loc)
+    (sh : Shaped e i) (loc : Loc) (r : Cell)
+    (run : ∀ v : State, v.locals = s.locals →
+      Done env v (MemPlain.waxAddr w) e (elabWith cfg i))
+    (hr : s.store.get r = .valtype (addrType (MemPlain.waxAddr w))) :
+    ∃ y t, elabFuncWithBody cfg (signature w).results [i] loc none #[r] env s = .ok ([y], t) ∧
+      ∀ L, Lower.lowerWith (Lower.lanesWith L) y = pure (symbolic e) := by
+  let T := addrType (MemPlain.waxAddr w)
+  let lab : LabelInfo := ⟨none, some #[r], [], false⟩
+  let u := { s with labels := lab :: s.labels }
+  let v := { u with reachable := true, holes := [], blockArgs := #[] }
+  obtain ⟨y, t, k, he, hc, hv, hstate, old, low⟩ := run v rfl
+  let st := t.store
+  have hseq := seqWith_single (elabWith cfg) i (some (T, elabCheckedWith cfg)) env u t y k
+    (holes sh) (by cases sh <;> rfl) (by cases sh <;> rfl) (by cases sh <;> rfl)
+    (by cases sh <;> rfl) he hc (by rw [hstate]) (by rw [hstate])
+  let σ := { s with
+    store := st, reachable := true, blockArgs := #[], seqUninit := s.uninit,
+    uninit := s.uninit ++ s.uninit.filter (· ∉ s.uninit)}
+  have hlabel : withLabel none (some #[r]) ((mkHooks cfg).elabSeqAt (some T) [i]) env s =
+      .ok ((([y], #[k], true), lab), σ) := by
+    rw [hstate] at hseq
+    simp only [ReaderT.run, StateT.run, u, v, lab] at hseq
+    simp only [withLabel, mkHooks, hooksOf, Option.map_some, bind, ReaderT.bind, StateT.bind,
+      Except.bind, get, getThe, MonadStateOf.get, StateT.get, modify, modifyGet,
+      MonadStateOf.modifyGet, StateT.modifyGet, liftM, monadLift, MonadLift.monadLift,
+      MonadLiftT.monadLift, pure, Except.pure, hseq]
+    rfl
+  have hres : resolveValType loc (Convert.numType (.int w.intType)) env s = .ok (T, s) := by
+    cases w <;> with_unfolding_all rfl
+  have hret : retagLastBlock [y] #[k] true #[r] = false := by simp [retagLastBlock]
+  have hcv := returns (mkHooks cfg) loc k r (MemPlain.waxAddr w) env σ (old r _ hr) hv
+  refine ⟨y, σ, ?_, low⟩
+  simp only [elabFuncWithBody, signature, bind, ReaderT.bind, StateT.bind, Except.bind, Functor.map,
+    StateT.map, hres, Option.map_none, hlabel, pure, Except.pure,
+    show (get : ElabM State) env σ = .ok (σ, σ) from rfl, show σ.reachable = true from rfl,
+    hret, Bool.false_eq_true, ↓reduceIte, Array.size_singleton, List.length_singleton, beq_self_eq_true, hcv]
+  rfl
+
+theorem located_function (ms : List Wasm.MemoryType) (w : Wasm.AddrType) (e : Chain)
+    (ht : e.Typed ms w) (i : Instr Loc) (hi : relocInstr Loc.dummy i = e.wax)
+    (fr : List (String × String × Bool)) (cd : Bool) (env : ModuleEnv)
+    (hb : (Memory.Env.ofModule env).memories = bindings ms) (loc : Loc) :
+    ∃ y store, Elab.run env (elabFuncWith (configWith fr cd) [] (signature w).results [i] loc) =
+      .ok ([y], store) ∧ ∀ L, Lower.lowerWith (Lower.lanesWith L) y = pure (symbolic e) := by
+  let v := ({} : Store).make (.valtype (addrType (MemPlain.waxAddr w)))
+  let s : State := { store := v.2, returns := #[v.1] }
+  obtain ⟨y, t, hy, low⟩ := body env s (configWith fr cd) w e i (shaped hi) loc v.1
+    (fun t hl => elaborate fr cd env t ms w e i (shaped hi) ht hl hb) (get_make_new _ _)
+  refine ⟨y, t.store, ?_, low⟩
+  have go : elabFuncWith (configWith fr cd) [] (signature w).results [i] loc none env {} =
+      .ok ([y], { t with locals := [] }) := by
+    have eq : elabFuncWith (configWith fr cd) [] (signature w).results [i] loc none env {} =
+        (elabFuncWithBody (configWith fr cd) (signature w).results [i] loc none #[v.1] env s >>= fun (b, u) =>
+          Except.ok (b, { u with locals := [] })) := by cases w <;> with_unfolding_all rfl
+    rw [eq, hy]; rfl
+  change Except.map _ (elabFuncWith _ _ _ _ _ _ env {}) = _
+  rw [go]; rfl
 
 theorem expression_roundTrip (ms : List Wasm.MemoryType) (w : Wasm.AddrType)
     (e : Chain) (ht : e.Typed ms w) (fr : List (String × String × Bool)) (cd : Bool)
@@ -539,7 +679,8 @@ theorem expression_roundTrip (ms : List Wasm.MemoryType) (w : Wasm.AddrType)
       (∀ L, Lower.lowerWith (Lower.lanesWith L) i = pure (symbolic e)) ∧
       Resolve.instrs renv ls (symbolic e) = pure (resolved e) ∧
       Bridge.toCoreInstrs (resolved e) = .ok e.code := by
-  obtain ⟨i, t, k, hi, hc, hv, hlow⟩ := elaborate fr cd env s ms w e ht hl hb
+  obtain ⟨i, t, k, hi, hc, hv, _, _, hlow⟩ :=
+    elaborate fr cd env s ms w e e.wax (shapedWax e) ht hl hb
   exact ⟨i, t, k, hi, hc, hv, hlow, resolve ms w e ht renv hs ls, bridge e⟩
 
 end

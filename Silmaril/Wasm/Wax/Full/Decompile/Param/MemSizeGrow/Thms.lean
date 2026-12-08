@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.MemSizeGrow.Defs
 public import Silmaril.Wasm.Wax.Full.Render.Defs
+public import Silmaril.Wasm.Wax.Full.Relocate.Defs
 public import Silmaril.Wasm.Binary.Core.Canonical.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Binary.Decode.Readback.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Defs
@@ -20,11 +21,10 @@ defined memories. The Core encoder additionally needs the count and section size
 registered elaborator and lowerer, then instruction resolution and Core projection.
 `project_resolved` places that code in the stated plain module layout.
 
-The missing source leg is a proof that `parseString` reads the rendered module up to
-locations, and that the function and module drivers in `RoundTrip.compileCore` establish
-these environments and produce this payload. The byte theorem uses the plain layout
-without metadata. The custom sections from `Pipeline.compile` and runtime semantics
-are outside these theorems. -/
+`MemSizeGrowParse` reads the rendered module up to locations. `MemSizeGrowCompile`
+uses `located_function` with the environments established by the production module
+drivers to prove the source round trip. The byte theorems below use the plain layout.
+Custom sections from `Pipeline.compile` and runtime semantics are outside their scope. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.MemSizeGrow
 
@@ -54,6 +54,20 @@ theorem expression_roundTrip (ht : e.Typed ms a) (fr : List (String × String ×
       Resolve.instrs renv ls (symbolic e) = pure (resolved e) ∧
       Bridge.toCoreInstrs (resolved e) = .ok e.code :=
   Proofs.Wasm.Wax.Full.Decompile.Param.MemSizeGrow.expression_roundTrip ms a e ht fr cd env s hl hb renv hs ls
+
+/-- The zero-parameter function at its actual source locations. The result check
+succeeds, and lowering the typed statement leaves the local allocator unchanged. -/
+theorem located_function (ht : e.Typed ms a) (i : Instr Loc) (hi : relocInstr Loc.dummy i = e.wax)
+    (fr : List (String × String × Bool)) (cd : Bool) (env : Elab.ModuleEnv)
+    (hb : (Elab.Memory.Env.ofModule env).memories = bindings ms) (loc : Loc) :
+    ∃ y store, Elab.run env (Elab.elabFuncWith (Elab.configWith fr cd) [] (signature a).results [i] loc) =
+      .ok ([y], store) ∧ ∀ L, Lower.lowerWith (Lower.lanesWith L) y = pure (symbolic e) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.MemSizeGrow.located_function ms a e ht i hi fr cd env hb loc
+
+/-- Ordered bindings suffice to recover the indexed instructions in any resolver state. -/
+theorem resolve_body (ht : e.Typed ms a) (env : Resolve.Env) (hs : env.memories = space ms)
+    (ls : Resolve.Labels) : Resolve.instrs env ls (symbolic e) = pure (resolved e) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.MemSizeGrow.resolve ms a e ht env hs ls
 
 /-- Projection and embedding agree on the entire explicit payload in the plain layout. -/
 theorem project_resolved :
