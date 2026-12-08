@@ -16,10 +16,10 @@ SELECT rowid, price, bytes FROM covers;
 SQL
 ```
 
-One process starts with an empty `main` database and reads UTF-8 stdin through
-EOF. All session state is discarded on exit. The only accepted database
-argument is the literal `:memory:`. Other arguments fail before the driver
-reads stdin or opens a path. SQLite is used only as a test oracle.
+The literal `:memory:` starts an empty `main` database and reads UTF-8 stdin
+through EOF. All session state is discarded on exit. A path selects the
+[packed file session](#packed-file-sessions). Both run natively in Lean.
+SQLite is used only as a test oracle.
 
 ### Accepted SQL
 
@@ -61,7 +61,7 @@ literal. Input with NUL or invalid UTF-8 is rejected before execution.
   allocates 1 for an empty table or the largest rowid plus 1. Duplicate
   keys, allocation past the signed maximum, rowid changes and columns that
   shadow rowid names are refused. Scans default to ascending rowid.
-- Indexes, joins, expressions, schema queries, file reopen, ATTACH/DETACH,
+- Indexes, joins, expressions, schema queries, ATTACH/DETACH,
   WAL, locking and VFS selection are outside this profile.
 
 ### Transactions and savepoints
@@ -123,6 +123,105 @@ INSERT discards the entire insert and preserves earlier work and savepoints
 in the enclosing transaction. The driver continues after errors, reports
 a summary on stderr and exits 1. An unsupported CREATE TRIGGER stops the
 batch to avoid executing fragments of the trigger body.
+
+## Packed file sessions
+
+Use `session DATABASE` on Linux only with exclusive access to the database
+and a stable, trusted local directory. Close all other connections first.
+This example creates a fresh fixture, commits two tables, then reads both
+in another process.
+
+```sh
+(
+set -eu
+shell=.lake/build/bin/sqlite_lean
+d=$(mktemp -d)
+trap 'rm -rf -- "$d"' EXIT
+"$shell" session "$d/books.db" <<'SQL'
+BEGIN;
+CREATE TABLE books(id INTEGER PRIMARY KEY, title TEXT NOT NULL) STRICT;
+CREATE TABLE covers(bytes BLOB) STRICT;
+INSERT INTO books VALUES (1, 'First');
+INSERT INTO covers VALUES (X'00FF');
+SAVEPOINT draft;
+UPDATE books SET title='Second' WHERE id=1;
+ROLLBACK TO draft;
+COMMIT;
+SQL
+echo 'SELECT * FROM books; SELECT * FROM covers;' | "$shell" session "$d/books.db"
+)
+```
+
+The second process returns the title `First` and the blob `{"blob":"00FF"}`.
+The session grammar, result lines and error status above apply. File mode
+adds the following restrictions.
+
+- An absent path starts with no tables. Only a committed edit creates the
+  file. A zero-byte file or an unsupported image fails before stdin is read,
+  with exit 1, a diagnostic on stderr and no JSON.
+- The [checked catalog](../../Silmaril/Formats/Sqlite/File/LeafCatalog/README.md)
+  admits a packed 512-byte schema leaf and one packed 512-byte leaf per
+  STRICT table. The session requires finite REALs and forbids rowid shadowing.
+  Identifiers must match `[A-Za-z_][A-Za-z0-9_]*` even when quoted. The
+  stored CREATE text must match the codec's quoted dialect or the exact
+  unquoted sample below. Indexes, other schema objects, freeblocks, freelists,
+  interior pages, overflow, auto-vacuum and WAL are unsupported.
+- Every edit must fit immediately, even inside BEGIN or a savepoint.
+  The [driver](../../tools/sqlite-lean/SqliteSession.lean) stages the entire
+  checked encoding alongside the logical snapshot. An oversize or otherwise
+  invalid statement leaves the previous rows, schema and marks intact.
+- The [snapshot adapter](../../tools/sqlite-lean/SqliteSession/LeafSnapshot.lean)
+  preserves imported SQL by logical root, including `INT`. New and recreated
+  tables get quoted SQL. Rollback never lowers the allocation floor. On disk
+  the roots and schema rowids are dense in surviving creation order. Reopening
+  starts a new allocator. The schema cookie advances once per surviving DDL
+  statement. The change counter and its validity word advance once per
+  publication. Both counters use 32-bit arithmetic and start at zero for an
+  absent file. User version, application ID and SQLite writer version are
+  carried through, with zero defaults for new databases.
+
+### Publication and failure
+
+An autocommit write, dirty COMMIT/END or dirty outermost RELEASE publishes
+before the driver installs its new committed state or emits success for that
+frame. Inside a transaction, statement results describe pending work.
+Failed publication emits an error and preserves the entire previous state,
+including any open transaction and marks. A later statement can retry or
+roll back. Any error still makes the batch exit 1. EOF or a trigger stop
+discards pending work and keeps earlier commits. Reads, empty transactions,
+rollbacks, zero-row edits and failed statements do not rewrite the database.
+
+The [file boundary](../../tools/sqlite-lean/SqliteSession/SnapshotFile.lean)
+rejects symlinks in the path, nonregular or multiply linked files, missing
+parents, `..`, colons (including URI spellings), and reserved sidecar or
+staging suffixes. It checks for `-journal`, `-wal` and `-shm` entries,
+including dangling links. It creates `DATABASE.sqlite-lean-stage`
+exclusively, sets mode `0600`, writes, flushes and compares a bounded readback
+with the checked bytes. An occupied staging name blocks publication and is
+left alone.
+
+Before rename, the driver checks the path and sidecars again. For an existing
+file it checks effective read/write access without truncation and compares
+the bytes and modification time with the last snapshot. The
+[pinned Lean runtime](https://github.com/leanprover/lean4/blob/67dafde474fbaf278d6d7f822068549bf6e532fa/src/runtime/io.cpp#L1226-L1288)
+uses `rename` to replace the file or `renameat2(RENAME_NOREPLACE)` to
+create it. An unsupported syscall fails the statement. The resulting file
+is a new inode with mode `0600`. Previous ownership, access permissions,
+ACLs and extended attributes are not preserved.
+
+These checks do not lock the database or compare inode identity. Path
+inspection and replacement can race. Concurrent SQLite, other writers and
+untrusted directories are unsupported. There is no journal, recovery,
+`fsync` or crash-durability guarantee. An interruption or cleanup failure
+can leave a staging file. The driver never recovers from it automatically.
+
+### Profile selection
+
+The fixed `create`, `query` and `schema` commands retain their own profile.
+The generic session can edit an admitted sample and preserve its CREATE
+text. It never synthesizes a sample on a new path or falls back to the
+fixed SELECT parser (including LIMIT/OFFSET). Recreating a table named
+`sample` produces quoted SQL, which the fixed reader does not accept.
 
 ## Fixed sample files
 
@@ -199,12 +298,18 @@ the C VDBE, or SQLite's storage implementation.
 ```sh
 make check CHECK_TARGETS=sqlite_lean
 python3 -I tests/formats/sqlite-shell/check_transactions.py
+python3 -I tests/formats/sqlite-shell/check_file.py
+tests/formats/sqlite-session-snapshot/run.sh
 ```
 
 The [session tests](../../tests/formats/sqlite-shell/check_memory.py) exercise
-typed rows, table isolation, statement errors and file refusal. The standalone
+typed rows, table isolation, statement errors and invalid arguments. The standalone
 [transaction test](../../tests/formats/sqlite-shell/check_transactions.py)
-compares the native session's output against the pinned SQLite library. The file
+compares the native session's output against the pinned SQLite library.
+The [file session test](../../tests/formats/sqlite-shell/check_file.py)
+uses fresh fixtures, separate processes and the hash-checked SQLite shell on
+Linux x86-64. Add `--trace` with `strace` installed to check rename/output
+ordering, inject rename failures and retry COMMIT. The fixed file
 regression compares native-created and Lean-created images with the
 actual Lean shell and pinned SQLite 3.54.1. It checks typed rows, page
 metadata and `integrity_check`, including an exact-fit mixed-width leaf.

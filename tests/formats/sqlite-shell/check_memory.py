@@ -99,9 +99,9 @@ def check_entry(directory):
         assert result.returncode == 1 and not result.stdout and result.stderr, result
     old = directory / "existing.sqlite"
     old.write_bytes(b"untouched")
-    for path in ("new.sqlite", old.name, "./:memory:", "file::memory:"):
+    for path in (old.name, "./:memory:", "file::memory:"):
         result = run(directory, path, script=b"CREATE TABLE t(v INTEGER);")
-        assert result.returncode == 1 and b"file sessions are unsupported" in result.stderr, result
+        assert result.returncode == 1 and result.stderr, result
         assert not result.stdout
     assert old.read_bytes() == b"untouched"
     assert list(directory.iterdir()) == [old]
