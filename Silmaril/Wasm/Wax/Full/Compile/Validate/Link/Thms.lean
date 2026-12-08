@@ -13,8 +13,8 @@ public section
 What `checkModule m cd = .ok` gives:
 
 * `checkModule_wf`: the module's type environment is well formed (`TypeEnv.Wf`). The
-  type-section check includes `checkWf`, so this holds by construction. That `checkWf`
-  never fails once the type definitions pass is not proved; it holds on every fixture.
+  type-section check includes `checkWf`, so this holds by construction. `checkWf` never
+  fails once the type definitions pass (`checkTypes_eq_checkTypeDefs`, `Obligations`).
 * `checkModule_subLaws`: the module context satisfies the subtyping laws, so the
   principal-completeness theorems of `Decl` apply to it.
 * `checkModule_bodies`: every function body in the fragment `fragF3` (`DeclBot`) is
@@ -25,6 +25,8 @@ What `checkModule m cd = .ok` gives:
 Also restated from `DeclBot`:
 
 * `checkBody_sound`: a body the checker accepts is typed (`BodyB`).
+
+The converse, on reachable structured code (`fragF2`), is in `Complete`.
 * `checkSeq_finish_sound`: block-level soundness, including unreachable code.
 * `botSelect`: `unreachable; select; ref.is_null` is accepted, has no `SeqT` typing,
   and is typed with the bottom types (`botSelect_seqB`).
