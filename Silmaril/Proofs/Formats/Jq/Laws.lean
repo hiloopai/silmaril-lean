@@ -105,7 +105,7 @@ theorem bind_assoc {U V W : Type} (a : Outcome U)
   cases a with
   | mk oa ea =>
     have h := flatMapList_bind oa f g
-    dsimp only [Outcome.bind]
+    conv_rhs => unfold Outcome.bind
     rw [← h]
     dsimp only [Outcome.bind]
     cases Outcome.flatMapList f oa with
