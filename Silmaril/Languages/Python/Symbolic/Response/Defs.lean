@@ -49,8 +49,13 @@ def Valid (service : Service) (before : Memory) (candidate : Candidate) : Prop :
     .ok candidate.residual
 
 instance : DecidableEq (Except Fault Frame) := fun left right => by
-  cases left <;> cases right <;> simp only [Except.error.injEq, Except.ok.injEq,
-    reduceCtorEq] <;> infer_instance
+  cases left with
+  | error a => cases right with
+    | error b => exact decidable_of_iff (a = b) ⟨congrArg Except.error, Except.error.inj⟩
+    | ok _ => exact isFalse (fun h => nomatch h)
+  | ok a => cases right with
+    | error _ => exact isFalse (fun h => nomatch h)
+    | ok b => exact decidable_of_iff (a = b) ⟨congrArg Except.ok, Except.ok.inj⟩
 
 instance (service : Service) (before : Memory) (candidate : Candidate) :
     Decidable (Valid service before candidate) := by unfold Valid; infer_instance
