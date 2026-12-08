@@ -19,7 +19,8 @@ public import Silmaril.Wasm.Wax.Full.LexInt.OpTree.Defs
 whose body is `e`.
 
 **Text.** `BTree.text t n p e` is the text production prints for `e` at precedence `p` and
-indentation `n`. A block prints its body as an indented statement on its own line, and
+indentation `n`. A rotation prints as the method call `a.rotl(b)` / `a.rotr(b)`, with its receiver
+at the postfix level and its argument at the assignment level, as `LTree`'s text does. A block prints its body as an indented statement on its own line, and
 `BTree.stmtText` parenthesizes a statement that starts with a block, as `Render.stmts` does.
 `BTree.kinds t p e` is the token kinds of that text. Kinds do not depend on the indentation.
 
@@ -107,8 +108,9 @@ statement, on its own line at indentation `n + 1`. -/
 def BTree.text (t : Silmaril.Wasm.IntType) (n : Nat) : Nat → BTree → List Char
   | _, .local k => (Convert.localName k.val).toList
   | p, .bin o a b =>
-    let body := a.text t n (binLvl o) ++ ' ' :: (binSpell o).toList ++ ' ' ::
-      b.text t n (binLvl o + 1)
+    let body := if isRot o then
+        a.text t n 13 ++ '.' :: (rotName o).toList ++ '(' :: b.text t n 2 ++ [')']
+      else a.text t n (binLvl o) ++ ' ' :: (binSpell o).toList ++ ' ' :: b.text t n (binLvl o + 1)
     if binLvl o < p then '(' :: (body ++ [')']) else body
   | _, .blk e =>
     "do ".toList ++ (tyName t).toList ++ " {\n".toList ++ bIndent (n + 1) ++
@@ -123,7 +125,9 @@ def BTree.stmtText (t : Silmaril.Wasm.IntType) (n : Nat) (e : BTree) : List Char
 def BTree.kinds (t : Silmaril.Wasm.IntType) : Nat → BTree → List Token
   | _, .local k => [.ident (Convert.localName k.val)]
   | p, .bin o a b =>
-    let body := a.kinds t (binLvl o) ++ binTok o :: b.kinds t (binLvl o + 1)
+    let body := if isRot o then
+        a.kinds t 13 ++ [.dot, .ident (rotName o), .lparen] ++ b.kinds t 2 ++ [.rparen]
+      else a.kinds t (binLvl o) ++ binTok o :: b.kinds t (binLvl o + 1)
     if binLvl o < p then .lparen :: (body ++ [.rparen]) else body
   | _, .blk e =>
     [.do_, .ident (tyName t), .lbrace] ++

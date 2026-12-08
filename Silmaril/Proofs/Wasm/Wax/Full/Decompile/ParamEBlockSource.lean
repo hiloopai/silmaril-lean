@@ -31,12 +31,12 @@ open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.EBlockParse
 
 /-! ## Render -/
 
-theorem render_bModule (t : IntType) (e : BTree) (hok : e.NoRot = true) :
+theorem render_bModule (t : IntType) (e : BTree) :
     Render.render (boundModuleAst t [e.wax t]) =
       .ok (String.ofList ((modPrefix t).toList ++ e.stmtText t 1 ++ ";\n}\n".toList)) := by
   have hs : Render.stmts 1 [e.wax t] =
       .ok ("    " ++ String.ofList (e.stmtText t 1 ++ [';', '\n'])) := by
-    simp only [Render.stmts, render_b t e hok 1 Render.pStmt, startsWithBlock_wax t e hok, bind,
+    simp only [Render.stmts, render_b t e 1 Render.pStmt, startsWithBlock_wax t e, bind,
       Except.bind, pure, Except.pure, Except.ok.injEq]
     rw [← String.toList_inj]
     unfold BTree.stmtText
@@ -57,8 +57,11 @@ theorem text_all (t : IntType) : ∀ (e : BTree) (n p : Nat),
   | .bin o a b, n, p => by
     have hs : (binSpell o).toList.all (fun c => decide (c.toNat < 128)) = true := by
       cases o <;> (try (rename_i s; cases s)) <;> decide
+    have hrot : (rotName o).toList.all (fun c => decide (c.toNat < 128)) = true := by
+      obtain ⟨x, hx, hxv⟩ := Proofs.Wasm.Wax.Full.LexInt.OpTree.rotName_toList (o := o)
+      rw [hx]; rcases hxv with rfl | rfl <;> decide
     simp only [BTree.text]
-    split <;> simp [List.all_append, List.all_cons, text_all t a, text_all t b, hs]
+    split <;> split <;> simp [List.all_append, List.all_cons, text_all t a, text_all t b, hs, hrot]
   | .blk e, n, p => by
     have hty : (tyName t).toList.all (fun c => decide (c.toNat < 128)) = true := by
       cases t <;> decide
@@ -81,15 +84,15 @@ theorem stmtText_ascii (t : IntType) (e : BTree) (n : Nat) :
 /-- The body statement as a `StmtRun` statement. -/
 def blex (t : IntType) (e : BTree) : LexStmt := ⟨e.stmtText t 1, e.stmtKinds t⟩
 
-theorem stmtLex_b (t : IntType) (e : BTree) (hok : e.NoRot = true) : StmtLex (blex t e) := by
+theorem stmtLex_b (t : IntType) (e : BTree) : StmtLex (blex t e) := by
   obtain ⟨d, r, hd, hh⟩ := stmtText_head t 1 e
   exact ⟨⟨d, r, hd, (bhead_ne hh).1, (bhead_ne hh).2⟩, stmtText_ascii t e 1,
-    fun _ _ _ h => seg_stmt t e hok 1 (le_refl _) h⟩
+    fun _ _ _ h => seg_stmt t e 1 (le_refl _) h⟩
 
-theorem lex_bModule (t : IntType) (e : BTree) (hok : e.NoRot = true) :
+theorem lex_bModule (t : IntType) (e : BTree) :
     ∃ ts, lex (String.ofList ((modPrefix t).toList ++ e.stmtText t 1 ++ ";\n}\n".toList)).toUTF8 =
         .ok ts ∧ ts.toList.map (·.tok) = boundModKinds t (e.stmtKinds t ++ [.semi]) := by
-  obtain ⟨ts, hl, hk⟩ := lex_boundStmtModule t (blex t e) [] (stmtLex_b t e hok) (by simp)
+  obtain ⟨ts, hl, hk⟩ := lex_boundStmtModule t (blex t e) [] (stmtLex_b t e) (by simp)
   exact ⟨ts, by simpa [stmtsLit, blex] using hl, by simpa [stmtsKinds, blex] using hk⟩
 
 /-! ## Parse -/
@@ -97,10 +100,12 @@ theorem lex_bModule (t : IntType) (e : BTree) (hok : e.NoRot = true) :
 theorem size_le_kinds (t : IntType) : ∀ (p : Nat) (e : BTree), e.size ≤ (e.kinds t p).length
   | _, .local _ => by simp [BTree.size, BTree.kinds]
   | p, .bin o a b => by
-    have ha := size_le_kinds t (binLvl o) a
-    have hb := size_le_kinds t (binLvl o + 1) b
+    have ha := size_le_kinds t 13 a
+    have ha' := size_le_kinds t (binLvl o) a
+    have hb := size_le_kinds t 2 b
+    have hb' := size_le_kinds t (binLvl o + 1) b
     simp only [BTree.kinds, BTree.size]
-    split <;> simp <;> omega
+    split <;> split <;> simp <;> omega
   | _, .blk e => by
     have he := size_le_kinds t 0 e
     simp only [BTree.kinds, BTree.size]
@@ -111,7 +116,7 @@ theorem size_le_stmtKinds (t : IntType) (e : BTree) : e.size ≤ (e.stmtKinds t)
   unfold BTree.stmtKinds
   split <;> simp <;> omega
 
-theorem parseTokens_b {ts : Array LToken} (t : IntType) (e : BTree) (hok : e.NoRot = true)
+theorem parseTokens_b {ts : Array LToken} (t : IntType) (e : BTree)
     (h : ts.toList.map (·.tok) = boundModKinds t (e.stmtKinds t ++ [.semi])) :
     ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = boundModuleAst t [e.wax t] := by
   have hb := size_le_stmtKinds t e
@@ -132,7 +137,7 @@ theorem parseTokens_b {ts : Array LToken} (t : IntType) (e : BTree) (hok : e.NoR
       | _ => simp [BTree.isBlk] at hb'
     have hsk : (BTree.blk c).stmtKinds t = (BTree.blk c).kinds t 0 := rfl
     rw [hsk] at h34
-    obtain ⟨x, hx, hxw⟩ := (frun_b t (ts := ts) c.size).2 c hok (le_refl _)
+    obtain ⟨x, hx, hxw⟩ := (frun_b t (ts := ts) c.size).2 c (le_refl _)
       (n - 64 * c.size - 16) 34 _ h34
     have hdo : (KL ts).drop 34 = .do_ :: (([Token.ident (tyName t), .lbrace] ++
         c.stmtKinds t ++ [.semi, .rbrace]) ++ .semi :: [.rbrace, .eof]) := by
@@ -148,7 +153,7 @@ theorem parseTokens_b {ts : Array LToken} (t : IntType) (e : BTree) (hok : e.NoR
       (StmtBlockParse.BlkSeq.nil _)
   · have hnb : e.isBlk = false := by simpa using hb'
     obtain ⟨x, hst, hxw⟩ := stmt_seq t (N := n - 4) hnb h34 (fun c u r' j hj hu => by
-      obtain ⟨x, k, hx, hxw, hxk⟩ := (frun_b t (ts := ts) e.size).1 e hok (le_refl _)
+      obtain ⟨x, k, hx, hxw, hxk⟩ := (frun_b t (ts := ts) e.size).1 e (le_refl _)
         (n - 4 - 64 * e.size + c) 0 u r' j hj hu
       exact ⟨x, k, by rwa [show n - 4 - 64 * e.size + c + 64 * e.size = n - 4 + c by omega] at hx,
         hxw, hxk⟩)
@@ -162,22 +167,22 @@ theorem parseTokens_b {ts : Array LToken} (t : IntType) (e : BTree) (hok : e.NoR
 
 /-! ## The source prefix -/
 
-theorem sourcePrefix_b (t : IntType) (e : BTree) (hok : e.NoRot = true) :
+theorem sourcePrefix_b (t : IntType) (e : BTree) :
     ∃ str p, Convert.decompile (bMod t e) = .ok (bAst t e) ∧
       Render.render (bAst t e) = .ok str ∧
       parseString str = .ok p ∧ SameUpToLoc p (bAst t e) := by
-  obtain ⟨ts, hl, hk⟩ := lex_bModule t e hok
-  obtain ⟨p, hp, hrel⟩ := parseTokens_b t e hok hk
+  obtain ⟨ts, hl, hk⟩ := lex_bModule t e
+  obtain ⟨p, hp, hrel⟩ := parseTokens_b t e hk
   refine ⟨String.ofList ((modPrefix t).toList ++ e.stmtText t 1 ++ ";\n}\n".toList), p,
     decompile_b t e, ?_, by simp only [parseString, parseBytes, hl, hp], ?_⟩
-  · rw [ast_b]; exact render_bModule t e hok
+  · rw [ast_b]; exact render_bModule t e
   · rw [ast_b]
     unfold SameUpToLoc
     rw [← relocModule_relocModule ⟨0, 0⟩ Loc.dummy p, hrel]
 
-theorem roundTrip_sourcePrefix_b (t : IntType) (e : BTree) (hok : e.NoRot = true) :
+theorem roundTrip_sourcePrefix_b (t : IntType) (e : BTree) :
     ∃ p, RoundTrip.sourcePrefix (bMod t e) = .ok p ∧ SameUpToLoc p (bAst t e) := by
-  obtain ⟨str, p, hd, hr, hp, hsame⟩ := sourcePrefix_b t e hok
+  obtain ⟨str, p, hd, hr, hp, hsame⟩ := sourcePrefix_b t e
   refine ⟨p, ?_, hsame⟩
   simp only [RoundTrip.sourcePrefix, hd, hr, hp, Except.mapError, bind, Except.bind]
 

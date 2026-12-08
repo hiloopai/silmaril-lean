@@ -1,0 +1,31 @@
+{
+  "oracle": { "name": "acorn", "version": "8.19.0", "ecmaVersion": 2026 },
+  "generated": [
+    { "seed": 12345, "count": 40000 },
+    { "seed": 777, "count": 60000 },
+    { "seed": 4242, "count": 20000 },
+    { "seed": 9483, "count": 40000, "grammar": 2 }
+  ],
+  "test262": {
+    "repository": "https://github.com/tc39/test262.git",
+    "commit": "169bb1606b2fa39589677883e833eb5ebf210cd9",
+    "directories": [
+      "test/language/asi",
+      "test/language/expressions/array",
+      "test/language/expressions/arrow-function/syntax",
+      "test/language/expressions/assignment",
+      "test/language/expressions/await",
+      "test/language/expressions/call",
+      "test/language/expressions/coalesce",
+      "test/language/expressions/dynamic-import/syntax",
+      "test/language/expressions/exponentiation",
+      "test/language/expressions/new",
+      "test/language/expressions/object",
+      "test/language/expressions/optional-chaining",
+      "test/language/module-code",
+      "test/language/statements/const/syntax",
+      "test/language/statements/let/syntax",
+      "test/language/statements/try"
+    ]
+  }
+}

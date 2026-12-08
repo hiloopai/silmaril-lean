@@ -52,7 +52,7 @@ def split : Nat → BTree → BTree × Nat × List (Item BTree)
   | p, .bin o a b =>
     if binLvl o < p then (.bin o a b, p, []) else
     let r := split (binLvl o) a
-    (r.1, r.2.1, r.2.2 ++ [.binI o b])
+    (r.1, r.2.1, r.2.2 ++ (if isRot o then [.getI (rotName o), .callI b] else [.binI o b]))
 
 theorem kinds_split : ∀ (p : Nat) (e : BTree),
     e.kinds t p = (split p e).1.kinds t (split p e).2.1 ++
@@ -66,7 +66,7 @@ theorem kinds_split : ∀ (p : Nat) (e : BTree),
     · simp only [h, ite_false]
       rw [BTree.kinds]
       have ih := kinds_split (binLvl o) a
-      simp [h, ih, Item.kinds]
+      cases o <;> simp_all [isRot, binLvl, Item.kinds]
 
 theorem wax_split : ∀ (p : Nat) (e : BTree),
     e.wax t = (split p e).2.2.foldl (Item.apply (BTree.wax t)) ((split p e).1.wax t)
@@ -78,7 +78,7 @@ theorem wax_split : ∀ (p : Nat) (e : BTree),
     · simp [h]
     · simp only [h, ite_false, List.foldl_append]
       rw [← wax_split (binLvl o) a]
-      rfl
+      cases o <;> rfl
 
 def StopsAbove (p : Nat) (u : Token) : Prop := ∀ l, p ≤ l → l ≤ 10 → Stops (l + 1) u
 
@@ -94,25 +94,29 @@ theorem stopsAbove_of (p : Nat) (u : Token) (h : Stops p u) : StopsAbove p u := 
   · exact Or.inl h
   · exact Or.inr ⟨q, b, hq, by omega⟩
 
-theorem ok_bin {o : IntBinOp} {a b : BTree} (h : (BTree.bin o a b).NoRot = true) :
-    isRot o = false ∧ a.NoRot = true ∧ b.NoRot = true := by
-  simp only [BTree.NoRot, Bool.and_eq_true, Bool.not_eq_true'] at h
-  exact ⟨h.1.1, h.1.2, h.2⟩
-
-theorem chain_split : ∀ (p : Nat) (e : BTree), e.NoRot = true → ∀ (u : Token), StopsAbove p u →
+theorem chain_split : ∀ (p : Nat) (e : BTree) (u : Token), StopsAbove p u →
     ChainOk (BTree.kinds t) p u (split p e).2.2
-  | p, .local k, _, u, _ => trivial
-  | p, .blk _, _, u, _ => trivial
-  | p, .bin o a b, hok, u, hu => by
-    obtain ⟨hr, ha, -⟩ := ok_bin hok
+  | p, .local k, u, _ => trivial
+  | p, .blk _, u, _ => trivial
+  | p, .bin o a b, u, hu => by
     unfold split
     by_cases h : binLvl o < p
     · simp [h, ChainOk]
     · simp only [h, ite_false]
-      refine chainOk_append (BTree.kinds t) p u _ _ ?_ ?_
-      · exact chainOk_mono (BTree.kinds t) (by omega) _ _
-          (chain_split (binLvl o) a ha _ (stopsAbove_binTok o hr))
-      · exact ⟨by omega, hr, hu (binLvl o) (by omega) (binLvl_le o hr), trivial⟩
+      cases hr : isRot o with
+      | false =>
+        simp only [Bool.false_eq_true, ite_false]
+        refine chainOk_append (BTree.kinds t) p u _ _ ?_ ?_
+        · exact chainOk_mono (BTree.kinds t) (by omega) _ _
+            (chain_split (binLvl o) a _ (stopsAbove_binTok o hr))
+        · exact ⟨by omega, hr, hu (binLvl o) (by omega) (binLvl_le o hr), trivial⟩
+      | true =>
+        simp only [ite_true]
+        refine chainOk_append (BTree.kinds t) p u _ _ ?_ ⟨⟨b, [], rfl⟩, trivial⟩
+        have h13 : binLvl o = 13 := by cases o <;> simp_all [isRot, binLvl]
+        rw [h13]
+        exact chainOk_mono (BTree.kinds t) (by omega) _ _
+          (chain_split 13 a _ (fun l hl hl' => by omega))
 
 theorem split_size : ∀ (p : Nat) (e : BTree), (split p e).1.size ≤ e.size
   | p, .local k => le_refl _
@@ -133,14 +137,13 @@ theorem split_size_lt (p : Nat) (o : IntBinOp) (a b : BTree) (h : ¬ binLvl o < 
   simp [BTree.size]; omega
 
 /-- What the operator loop needs of each right operand. -/
-def Right (m : Nat) (b : BTree) : Prop := b.NoRot = true ∧ b.size ≤ m
+def Right (m : Nat) (b : BTree) : Prop := b.size ≤ m
 
-theorem split_items : ∀ (p : Nat) (e : BTree), e.NoRot = true → ∀ it ∈ (split p e).2.2,
-    ∀ b ∈ it.trees, b.NoRot = true ∧ b.size < e.size
-  | p, .local k, _ => by simp [split]
-  | p, .blk _, _ => by simp [split]
-  | p, .bin o a b, hok => by
-    obtain ⟨-, ha, hb⟩ := ok_bin hok
+theorem split_items : ∀ (p : Nat) (e : BTree), ∀ it ∈ (split p e).2.2,
+    ∀ b ∈ it.trees, b.size < e.size
+  | p, .local k => by simp [split]
+  | p, .blk _ => by simp [split]
+  | p, .bin o a b => by
     unfold split
     by_cases h : binLvl o < p
     · simp [h]
@@ -148,11 +151,10 @@ theorem split_items : ∀ (p : Nat) (e : BTree), e.NoRot = true → ∀ it ∈ (
       intro it hit c hc
       rw [List.mem_append] at hit
       rcases hit with hit | hit
-      · obtain ⟨h1, h2⟩ := split_items _ a ha it hit c hc
-        exact ⟨h1, by simp [BTree.size]; omega⟩
-      · simp at hit; subst hit
-        simp [Item.trees] at hc; subst hc
-        exact ⟨hb, by simp [BTree.size]; omega⟩
+      · have := split_items _ a it hit c hc
+        simp [BTree.size]; omega
+      · split at hit <;> simp at hit <;> rcases hit with rfl | rfl <;>
+          simp_all [Item.trees, BTree.size] <;> omega
 
 theorem split_prim : ∀ (p : Nat) (e : BTree),
     (∃ k, (split p e).1 = .local k) ∨ (∃ c, (split p e).1 = .blk c) ∨
@@ -164,15 +166,6 @@ theorem split_prim : ∀ (p : Nat) (e : BTree),
     by_cases h : binLvl o < p
     · simp only [h, ite_true]; exact Or.inr (Or.inr ⟨o, a, b, rfl, h⟩)
     · simp only [h, ite_false]; exact split_prim _ a
-
-theorem split_ok : ∀ (p : Nat) (e : BTree), e.NoRot = true → (split p e).1.NoRot = true
-  | p, .local k, h => h
-  | p, .blk _, h => h
-  | p, .bin o a b, h => by
-    unfold split
-    by_cases hp : binLvl o < p
-    · simp only [hp, ite_true]; exact h
-    · simp only [hp, ite_false]; exact split_ok _ a (ok_bin h).2.1
 
 /-- A block primary means the leftmost atom is a block. -/
 theorem split_blk_lead : ∀ (p : Nat) (e : BTree) (c : BTree), (split p e).1 = .blk c →
@@ -195,11 +188,13 @@ theorem colon_not_mem : ∀ (p : Nat) (b : BTree), Token.colon ∉ b.kinds t p
     simp only [BTree.kinds]
     split <;> simp_all
   | p, .bin o a b => by
-    have ha := colon_not_mem (binLvl o) a
-    have hb := colon_not_mem (binLvl o + 1) b
+    have ha := colon_not_mem 13 a
+    have ha' := colon_not_mem (binLvl o) a
+    have hb := colon_not_mem 2 b
+    have hb' := colon_not_mem (binLvl o + 1) b
     have ht : Token.colon ≠ binTok o := by cases o <;> (try rename_i s; cases s) <;> simp [binTok]
     simp only [BTree.kinds]
-    split <;> simp_all
+    split <;> split <;> simp_all
 
 theorem kinds_head : ∀ (p : Nat) (b : BTree), ∃ u r, b.kinds t p = u :: r ∧
     (u = .lparen ∨ u = .do_ ∨ ∃ k, u = .ident (Convert.localName k))
@@ -209,8 +204,11 @@ theorem kinds_head : ∀ (p : Nat) (b : BTree), ∃ u r, b.kinds t p = u :: r �
     simp only [BTree.kinds]
     split
     · exact ⟨_, _, rfl, Or.inl rfl⟩
-    · obtain ⟨u, r, h, hu⟩ := kinds_head (binLvl o) a
-      exact ⟨u, _, by rw [h]; rfl, hu⟩
+    · split
+      · obtain ⟨u, r, h, hu⟩ := kinds_head 13 a
+        exact ⟨u, _, by rw [h]; rfl, hu⟩
+      · obtain ⟨u, r, h, hu⟩ := kinds_head (binLvl o) a
+        exact ⟨u, _, by rw [h]; rfl, hu⟩
 
 /-- A tree whose leftmost atom is not a block starts with `(` or an identifier. -/
 theorem kinds_head_plain : ∀ (p : Nat) (b : BTree), b.lead = false → ∃ u r, b.kinds t p = u :: r ∧
@@ -221,8 +219,11 @@ theorem kinds_head_plain : ∀ (p : Nat) (b : BTree), b.lead = false → ∃ u r
     simp only [BTree.kinds]
     split
     · exact ⟨_, _, rfl, Or.inl rfl⟩
-    · obtain ⟨u, r, hk, hu⟩ := kinds_head_plain (binLvl o) a h
-      exact ⟨u, _, by rw [hk]; rfl, hu⟩
+    · split
+      · obtain ⟨u, r, hk, hu⟩ := kinds_head_plain 13 a h
+        exact ⟨u, _, by rw [hk]; rfl, hu⟩
+      · obtain ⟨u, r, hk, hu⟩ := kinds_head_plain (binLvl o) a h
+        exact ⟨u, _, by rw [hk]; rfl, hu⟩
 
 theorem kinds_two (b : BTree) : b.kinds t 2 = b.kinds t 0 :=
   Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.EBlockLex.kinds_low t b 2 (by omega)
@@ -266,12 +267,15 @@ theorem kinds_safe : ∀ (p : Nat) (b : BTree), (b.kinds t p).all stmtSafe = tru
     simp only [BTree.kinds]
     split <;> simp_all [List.all_append] <;> (cases t <;> decide)
   | p, .bin o a b => by
-    have ha := kinds_safe (binLvl o) a
-    have hb := kinds_safe (binLvl o + 1) b
+    have ha := kinds_safe 13 a
+    have ha' := kinds_safe (binLvl o) a
+    have hb := kinds_safe 2 b
+    have hb' := kinds_safe (binLvl o + 1) b
     have ht : stmtSafe (binTok o) = true := by
       cases o <;> (try rename_i s; cases s) <;> rfl
+    have hid : ∀ x, stmtSafe (.ident x) = true := fun _ => rfl
     simp only [BTree.kinds]
-    split <;> simp [List.all_append, ha, hb, ht]; decide
+    split <;> split <;> simp [List.all_append, ha, ha', hb, hb', ht, hid] <;> decide
 
 theorem identEnd_head (p : Nat) (u : Token) (hu : Stops p u) :
     ∀ items : List (Item BTree), IdentEnd (headTok (BTree.kinds t) u items)
@@ -378,14 +382,14 @@ theorem stmt_seq {ts : Array LToken} {N i : Nat} {e : BTree} {r : List Token}
 
 /-- The expression claim at size bound `m`. -/
 def ExprClaim (ts : Array LToken) (m : Nat) : Prop :=
-  ∀ e : BTree, e.NoRot = true → e.size ≤ m → ∀ (n p : Nat) (u : Token) (r : List Token) (i : Nat),
+  ∀ e : BTree, e.size ≤ m → ∀ (n p : Nat) (u : Token) (r : List Token) (i : Nat),
     (KL ts).drop i = e.kinds t p ++ u :: r → Stops p u →
     ∃ x k, frun (expr ts (n + 64 * m) p false) i = .ok ((x, k), i + (e.kinds t p).length) ∧
       relocInstr Loc.dummy x = e.wax t ∧ (e.lead = false → k = .plain ∨ k = .call)
 
 /-- The block claim for bodies of size at most `m`. -/
 def BlockClaim (ts : Array LToken) (m : Nat) : Prop :=
-  ∀ b : BTree, b.NoRot = true → b.size ≤ m → ∀ (n i : Nat) (r : List Token),
+  ∀ b : BTree, b.size ≤ m → ∀ (n i : Nat) (r : List Token),
     (KL ts).drop i = (BTree.blk b).kinds t 0 ++ r →
     ∃ x, frun (blockInstr ts (n + 64 * m + 16)) i =
         .ok (x, i + ((BTree.blk b).kinds t 0).length) ∧
@@ -393,7 +397,7 @@ def BlockClaim (ts : Array LToken) (m : Nat) : Prop :=
 
 theorem exprClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts m)
     (IB : BlockClaim t ts m) : ExprClaim t ts (m + 1) := by
-  intro e hok hs n p u r i h hu
+  intro e hs n p u r i h hu
   -- the unparenthesized case, at any level where `e` needs no parentheses
   have U : ∀ n' p' u' r' i', (KL ts).drop i' = e.kinds t p' ++ u' :: r' → Stops p' u' →
       (∀ o a b, e = .bin o a b → ¬ binLvl o < p') →
@@ -403,11 +407,12 @@ theorem exprClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts m)
     intro n' p' u' r' i' h' hu' hnp
     have hk := kinds_split t p' e
     have hw := wax_split t p' e
-    have hch := chain_split t p' e hok u' (stopsAbove_of p' u' hu')
+    have hch := chain_split t p' e u' (stopsAbove_of p' u' hu')
     have hG : ∀ it ∈ (split p' e).2.2, ∀ b ∈ it.trees, Right m b := by
       intro it hit b hb
-      obtain ⟨h1, h2⟩ := split_items p' e hok it hit b hb
-      exact ⟨h1, by omega⟩
+      have := split_items p' e it hit b hb
+      show b.size ≤ m
+      omega
     have hd : (KL ts).drop i' = (split p' e).1.kinds t (split p' e).2.1 ++
         ((split p' e).2.2.flatMap (Item.kinds (BTree.kinds t)) ++ u' :: r') := by
       rw [h', hk]; simp
@@ -417,10 +422,9 @@ theorem exprClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts m)
         ∃ x k, frun (expr ts (n' + 64 * m + 37 + c) p'' false) j =
           .ok ((x, k), j + (b.kinds t p'').length) ∧ relocInstr Loc.dummy x = b.wax t := by
       intro b hb c p'' v rest j _ hj hv
-      obtain ⟨x, k, hx, hxw, -⟩ := IA b hb.1 hb.2 (n' + 37 + c) p'' v rest j hj hv
+      obtain ⟨x, k, hx, hxw, -⟩ := IA b hb (n' + 37 + c) p'' v rest j hj hv
       refine ⟨x, k, ?_, hxw⟩
       rwa [show n' + 37 + c + 64 * m = n' + 64 * m + 37 + c by omega] at hx
-    have hpo := split_ok p' e hok
     -- the primary
     obtain ⟨lhs, kl, hop, hlw, hkl⟩ : ∃ lhs kl, frun (operand ts (n' + 64 * m + 39)) i' =
         .ok ((lhs, kl), i' + ((split p' e).1.kinds t (split p' e).2.1).length) ∧
@@ -440,10 +444,10 @@ theorem exprClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts m)
         obtain ⟨l, hl⟩ := frun_operand_param (n := n' + 64 * m + 38) hd'
           (identEnd_head t p' u' hu' _)
         exact ⟨_, _, hl, rfl, Or.inl rfl⟩
-      · rw [hpk] at hd hpo ⊢
+      · rw [hpk] at hd ⊢
         have hcs : c.size ≤ m := by
           have := split_size p' e; rw [hpk] at this; simp [BTree.size] at this; omega
-        obtain ⟨x, hx, hxw⟩ := IB c hpo hcs (n' + 22) i'
+        obtain ⟨x, hx, hxw⟩ := IB c hcs (n' + 22) i'
           ((split p' e).2.2.flatMap (Item.kinds (BTree.kinds t)) ++ u' :: r') (by rw [hd]; rfl)
         have hdo : (KL ts).drop i' = .do_ :: (([Token.ident (tyName t), .lbrace] ++
             c.stmtKinds t ++ [.semi, .rbrace]) ++
@@ -452,7 +456,7 @@ theorem exprClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts m)
         have hob := BlockOperandParse.operand_block hdo rfl
           (by rwa [show n' + 22 + 64 * m + 16 = n' + 64 * m + 38 by omega] at hx)
         exact ⟨x, .block, hob, hxw, Or.inr ⟨rfl, split_blk_lead p' e c hpk⟩⟩
-      · rw [hpk] at hd hpo ⊢
+      · rw [hpk] at hd ⊢
         rw [kinds_paren t o a b _ hlt] at hd ⊢
         have hsz : (BTree.bin o a b).size ≤ m := by
           have hlt' : (split p' e).1.size < e.size := by
@@ -464,7 +468,7 @@ theorem exprClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts m)
         have hin : (KL ts).drop (i' + 1) = (BTree.bin o a b).kinds t 0 ++ .rparen ::
             ((split p' e).2.2.flatMap (Item.kinds (BTree.kinds t)) ++ u' :: r') := by
           rw [fdrop_succ hd]; simp
-        obtain ⟨x, kx, hx, hxw, _⟩ := IA _ hpo hsz (n' + 38) 0 .rparen _ (i' + 1) hin
+        obtain ⟨x, kx, hx, hxw, _⟩ := IA _ hsz (n' + 38) 0 .rparen _ (i' + 1) hin
           (Or.inl (by simp))
         rw [show n' + 38 + 64 * m = n' + 64 * m + 38 by omega] at hx
         refine ⟨x, .plain, ?_, hxw, Or.inl rfl⟩
@@ -519,7 +523,7 @@ theorem exprClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts m)
 
 theorem blockClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts (m + 1))
     (IB : BlockClaim t ts m) : BlockClaim t ts (m + 1) := by
-  intro b hok hs n i r h
+  intro b hs n i r h
   have hk : (BTree.blk b).kinds t 0 =
       [.do_, .ident (sty t).name, .lbrace] ++ b.stmtKinds t ++ [.semi, .rbrace] := by
     rw [sty_name]; rfl
@@ -539,7 +543,7 @@ theorem blockClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts (m + 
       have hcs : c.size ≤ m := by simp [BTree.size] at hs; omega
       have hsk : (BTree.blk c).stmtKinds t = (BTree.blk c).kinds t 0 := rfl
       rw [hsk] at h3 ⊢
-      obtain ⟨x, hx, hxw⟩ := IB c hok hcs (n + 61) (i + 3) _ h3
+      obtain ⟨x, hx, hxw⟩ := IB c hcs (n + 61) (i + 3) _ h3
       have hdo : (KL ts).drop (i + 3) = .do_ :: (([Token.ident (tyName t), .lbrace] ++
           c.stmtKinds t ++ [.semi, .rbrace]) ++ .semi :: .rbrace :: r) := by
         rw [h3]; simp [BTree.kinds, BTree.stmtKinds]
@@ -552,7 +556,7 @@ theorem blockClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts (m + 
     · have hnb : b.isBlk = false := by simpa using hb
       obtain ⟨x, hst, hxw⟩ := stmt_seq t (N := n + 64 * m + 73) hnb h3
         (fun c u r' j hj hu => by
-          obtain ⟨x, k, hx, hxw, hxk⟩ := IA b hok hs (n + 9 + c) 0 u r' j hj hu
+          obtain ⟨x, k, hx, hxw, hxk⟩ := IA b hs (n + 9 + c) 0 u r' j hj hu
           exact ⟨x, k, by rwa [show n + 9 + c + 64 * (m + 1) = n + 64 * m + 73 + c by omega]
             at hx, hxw, hxk⟩)
       obtain ⟨t0, r0, q, hd0, hh, hiq, hstq, ⟨r', hq⟩, hnil⟩ := hst
@@ -570,8 +574,8 @@ theorem blockClaim_step {ts : Array LToken} (m : Nat) (IA : ExprClaim t ts (m + 
 
 /-- **Both claims at every size**, by strong induction. -/
 theorem frun_b {ts : Array LToken} : ∀ m, ExprClaim t ts m ∧ BlockClaim t ts m
-  | 0 => ⟨fun e _ hs => absurd hs (by have := size_pos e; omega),
-      fun b _ hs => absurd hs (by have := size_pos b; omega)⟩
+  | 0 => ⟨fun e hs => absurd hs (by have := size_pos e; omega),
+      fun b hs => absurd hs (by have := size_pos b; omega)⟩
   | m + 1 =>
     have IH := frun_b (ts := ts) m
     have hA := exprClaim_step t m IH.1 IH.2

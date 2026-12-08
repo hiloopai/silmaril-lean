@@ -1879,11 +1879,17 @@ one-function `ETree` module `run : (t, t) → t` with body `e`.
 
 * `decompile_b`: production decompile returns `bAst t e`, with no hypotheses. `ast_b` identifies
   it as the two-parameter `run` module whose body is the single statement `e`.
-* `sourcePrefix_noRot` and `roundTrip_sourcePrefix_noRot`: production render and `parseString`
-  read the text back `SameUpToLoc` that AST.
+* `sourcePrefix_bt` and `roundTrip_sourcePrefix_bt`: production render and `parseString` read
+  the text back `SameUpToLoc` that AST, for **every** `BTree`, rotations included.
 
-**Remaining bound:** no rotations (`BTree.NoRot`, decidable). Rotations print as method calls,
-and `BTree.text` does not cover that form. Blocks may otherwise appear anywhere:
+**Rotations** print as the method call `a.rotl(b)`. A block receiver is printed bare,
+`do T { … }.rotl(b)`, and a statement starting with one is parenthesized. The parse uses the
+shared loop's `.name` and call items, which `exprTail_kind` moves to a `.block` operand. No new
+parser cursor is needed; fa018288 confirmed this on #8720. `bRot_sourcePrefix` is a
+kernel-checked representative with a block receiver.
+
+**No source-side bound remains.** The earlier `NoRot` and `Ok` statements stay as corollaries.
+Blocks may appear anywhere:
 
 * as either operand of an operator. A right operand may be a bare block, as in
   `x_0 - do i64 { … }`, or be headed by one;
@@ -1948,7 +1954,8 @@ claims.
 
 `Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeLowerBody` is the typed-body lowering half of
 `Task.lowerBT`. `BTree.LowTyped T t e ti` is the contract with elaboration:
-* parameters and non-rotation infix operators have `KTree.LowTyped`'s shapes;
+* parameters, non-rotation infix operators and rotations (`a.rotl(b)`) have `KTree.LowTyped`'s
+  shapes; the rotation step is the existing `KTreesLowerBody.lowerAt_rot`;
 * a block is `.block none ⟨[], [T]⟩ ⟨[j], l⟩` with a `LowTyped` body `j` and empty hints. This
   is the typed shape of `BlockElab.elabAt_block`.
 
@@ -2014,10 +2021,44 @@ composes `sourcePrefix_noRot`, `lowerBT_of` and `resolveToCore_btLowered`.
 executable samples: encode, decompile, render, parse, `compileCore`, and re-encode to the same
 bytes.
 
-**Not proved:** encoder success, and so the exact-bytes fixpoint. The existing encoder seam
-(`XTreeBytes`) covers block-free `XTree` code only. Given encoder success, the fixpoint follows,
-since `compileCore` returns `bMod t e`. That is a separate later slice. There are also no
-arbitrary-byte claims and no semantic claims.
+**Not proved here:** encoder success, and so the exact-bytes fixpoint. Encoder success is
+`BTreeEncode` (below). The fixpoint is a separate slice. There are no arbitrary-byte claims and no
+semantic claims.
+
+### The production encoder on `BTree` modules (`BTreeEncode`)
+
+`bMod_eq_xtreesModL` shows that `bMod t e` is the one-function `XTrees` module of `btFn t e`, with
+body `e.toX t`, where a block becomes `XTree.block`. The merged `XTree` encoder lane already
+handles blocks (`XTreeEncode`: `encBlockType_num`, `encInstrs_xtree_bound`).
+
+`bMod_encodeModule_ok` proves that production `encodeModule?` succeeds whenever
+`e.encBound + 16 < 2 ^ 32`. This is the real code-section bound (`codeBound_btFn`), where
+`e.encBound` is the encoder lane's `xBound` of the embedded tree (`xBound_toX`). The type and
+export bounds are evaluated, and the locals premise follows from the code bound.
+
+`bMod_encode_decompileBytes` adds that production `decompileBytes` reads those bytes as
+`bAst t e`. `bMod_encodeModule_ok_representatives` checks encoder success on `bRight`, `bBody`
+and `bRep` in the kernel.
+
+The exact-bytes fixpoint (re-encoding the recovered module) is a separate slice.
+
+### The rotation-free `BTree` exact-bytes fixpoint (`BTreeBytesFixpoint`)
+
+`bMod_bytes_fixpoint` is a chain of production stages that ends in the same bytes it started
+from:
+
+* the production encoder writes `bs`;
+* `decompileBytes` gives `bAst t e`;
+* render and `parseString` give `p`;
+* `compileCore p` gives a module `m` with `m = bMod t e`;
+* re-encoding `m` gives the same `bs`.
+
+The premises are `e.NoRot`, the shared fuel bound `e.depth + 2 ≤ Lower.dispatchFuel`, and the
+encoder's code-section bound `e.encBound + 16 < 2 ^ 32`. `bMod_bytes_fixpoint_representatives`
+checks it in the kernel on `bRight`, `bBody` and `bRep`.
+
+The fixpoint covers encoder-produced bytes only; it says nothing about other `Encodes` forms. It
+makes no semantic claim.
 
 ### Byte entry for the operator-tree family
 

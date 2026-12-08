@@ -117,8 +117,14 @@ abbrev Heap.liveClassDefinition := Closure.Heap.liveClassDefinition
 def Heap.liveClass (heap : Heap) (definition : LinkedClass) : Bool :=
   (Heap.liveClassDefinition heap definition).isSome
 
+/-- Keep original field order, appending post-publication keys only on
+first insertion. The stable creation fields are not overwritten. -/
+def scalarFields (live : LinkedClass) : Fields :=
+  (live.flatWrites?.getD []).foldl (fun fields (name, value) => bindField fields name value) live.attributes
+
 def ownedField (live : LinkedClass) (field : String) : Option Core.Module.TupleDispatch.Element :=
-  ((live.copiedNamespace.bind fun copy => copy.ownedWrites.lookup field).orElse fun _ => live.attributes.lookup field)
+  ((live.copiedNamespace.bind fun copy => copy.ownedWrites.lookup field).orElse fun _ =>
+    (scalarFields live).lookup field)
 
 def typeError (message : String) : RuntimeError :=
   .raisedInstance (.message .typeError (Core.Text.ofString message))
@@ -771,7 +777,7 @@ def observeScalarField (heap : Heap) (definition : LinkedClass) (field : String)
   let definition ← if definition.copiedNamespace.isSome then do
     let some live := Heap.liveClassDefinition heap definition | throw .unsupportedClass
     pure live
-  else pure definition
+  else pure ((Heap.liveClassDefinition heap definition).getD definition)
   match field with
   | "__name__" => .ok (.text (Core.Text.ofString definition.name))
   | "__module__" => .ok (.text definition.moduleName)
@@ -781,7 +787,7 @@ def observeScalarField (heap : Heap) (definition : LinkedClass) (field : String)
     let select (entry : LinkedClass) : Option (Except Failure Core.Module.TupleDispatch.Element) :=
       if entry.method.any (·.1 == field) || entry.blocksSuiteField (Core.Text.ofString field) then
         some (.error .unsupportedClass)
-      else (entry.attributes.lookup field).map Except.ok
+      else ((scalarFields entry).lookup field).map Except.ok
     let value ← match definition.hierarchy with
       | none => lookupMember heap select heap.next definition
       | some hierarchy =>
@@ -955,7 +961,7 @@ def lookupAttribute (heap : Heap) (receiver : LinkedInstance) (field : Core.Text
     (definition : LinkedClass) : Except Failure (Option Value) := do
   if definition.blocksSuiteField field then throw .unsupportedClass
   lookupMember heap (fun cls =>
-    match cls.attributes.find? (fun (name, _) => Core.Text.ofString name == field) with
+    match (scalarFields cls).find? (fun (name, _) => Core.Text.ofString name == field) with
     | some (_, value) => some (Value.ofTupleElement value)
     | none => (cls.method.filter (fun entry => Core.Text.ofString entry.1 == field)).map fun (_, fn) =>
         .boundMethod ⟨receiver, fn⟩)
@@ -1175,6 +1181,24 @@ def materializeDictionary (heap : Heap) (instanceValue : LinkedInstance)
   let object : Core.Module.Dictionary.Object := ⟨heap.next⟩
   (object, ⟨instanceValue.identity, .linkedInstanceData instanceValue (some object),
     some (.dictionaryData entries)⟩)
+
+/-- Update one own numeric field of an exact stock class without replacing
+its identity. This does not handle class suites, copied namespaces, inherited
+fields, reserved fields, or custom metaclass dispatch. -/
+def storeFlatField (heap : Heap) (receiver : Value) (field : String)
+    (source : Value) : Except Failure HeapUpdate := do
+  unless ownedScalarName field do throw .unsupportedClass
+  let .linkedClass handle := receiver | throw .unsupportedClass
+  let some live := heap.liveClassDefinition handle | throw .unsupportedClass
+  unless flatStock live && live.method.isNone do throw .unsupportedClass
+  let some writes := live.flatWrites? | throw .unsupportedClass
+  let value ← match source with
+    | .int n => pure (.scalar (.int n))
+    | .bool b => pure (.scalar (.bool b))
+    | _ => throw .unsupportedClass
+  unless (bindField (scalarFields live) field value).length ≤ 32 do throw .unsupportedClass
+  let updated := (bindField writes field value).map fun (key, atom) => (key, SuiteField.ownScalarWrite atom)
+  return ⟨live.identity, .linkedClass { live with suiteNamespace := some updated }, none⟩
 
 def storeOwnedAttribute (heap : Heap) (receiver : LinkedClass) (field : String)
     (source : Value) : Except Failure HeapUpdate :=

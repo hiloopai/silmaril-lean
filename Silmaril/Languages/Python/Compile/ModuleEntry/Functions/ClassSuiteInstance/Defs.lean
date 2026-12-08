@@ -61,7 +61,7 @@ namespace store, not attribute assignment on a class or instance. -/
   else fields ++ [(key, value)]
 
 @[expose] def project (heap : Heap) : SuiteField → Except Failure Value
-  | .scalar value | .replacedInstance _ value => .ok (Value.ofTupleElement value)
+  | .scalar value | .replacedInstance _ value | .ownScalarWrite value => .ok (Value.ofTupleElement value)
   | .instanceRef instanceValue => .ok (.linkedInstance instanceValue)
   | .classRef identity => do
     let some (some (.linkedClass cls)) := heap.lookup identity | throw .unsupportedClass

@@ -3116,6 +3116,22 @@ setter argument. The expression statement discards the comparison result;
 the assertion raises a bare `AssertionError` if false. A failed field read
 prevents RHS evaluation in both forms.
 
+A separate assignment profile updates an ordinary own numeric field on a
+live flat stock class. The source hint identifies a class name, not a saved
+class object. An integer literal, live name or nullary RHS call settles before
+resolving that name. The update replaces the class cell in place, retains
+field order, and is visible to aliases and existing instances. This profile
+excludes inherited classes, custom metaclasses, suites with descriptor-valued
+entries, copied namespaces, method-bearing classes and reserved fields. It
+does not make `setattr` available or route writes to a rebound non-class object.
+After a checked class field store, a message-free `assert instance.field == rhs`
+can reuse the same ordered field comparison as the setter readback. Results
+of checked nullary calls to class candidates and their name aliases are
+lowering hints only. At execution the comparison reads the current linked
+instance through the existing checked plain attribute path: an own field
+shadows its class field, otherwise lookup uses the live class. It does not
+call a descriptor, perform an instance store, or supply `setattr`.
+
 The seeded runner can publish a live instance returned by a checked
 straight-line factory. The factory must be a recorded publication with
 the existing integer factory operands. Its linked body tracks local class

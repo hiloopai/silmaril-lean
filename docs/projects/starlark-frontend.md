@@ -102,6 +102,37 @@ With the identifier and postfix opt-ins, the original `bytes.star` parses
 (97 commands), resolves, and reaches the line-3 load without running a field
 call. The prefix through line 9 reaches the same load.
 
+## Plain field stores: opt-in AST only
+
+`parseFileUtf8WithFieldStores` admits `receiver.field = rhs` at module level
+and in function suites, under the supplied lexical and postfix profile. Use
+`unboundFields := true` for names outside the stock selector table. Already
+accepted files keep the exact same located AST. The new node retains the
+receiver and RHS once each and the original dot and name token spans; the
+final selector is not a field read. Field augmentation, grouped whole targets,
+and field targets inside destructuring are not admitted by this option.
+
+`Frontend.Module.parseUtf8WithFieldStores` exposes the placement boundary:
+normalization refuses a field-store node at its dot, without lowering either
+operand. This is not lexical resolution or a runtime fault. No default parser
+or loader selects this option, and it supplies neither a writable object
+protocol nor the Go test harness's `hasfields` binding.
+
+Pinned Go evaluates the RHS before the receiver for a plain field store. It
+then dispatches `HasSetField` on the resulting value; unlike a field read,
+this does not use the ordinary attribute lookup. A receiver fault or refusal
+retains earlier RHS effects. A successful `hasfields` write is visible through
+aliases; a list receiver is not settable and the test provider can reject a
+name even on a settable receiver. These are Go observations, not behavior of
+Lean's AST option.
+
+The unchanged first separator-aware `function.star` chunk now has a 50-command
+raw tree on this opt-in path. Command 36 is `hf.x = [len]`; placement refuses
+at its dot (`85:3`). No command executes on this path. The default path still
+stops at `85:6`. Go completes the chunk with its test harness and rejects the
+unbound `hasfields` name without it. The eighth chunk's Go recursion option
+is independent and is not implemented here.
+
 ## Opt-in pinned Go indentation
 
 `lexWithIndentation` and `lexUtf8WithIndentation` take an independent

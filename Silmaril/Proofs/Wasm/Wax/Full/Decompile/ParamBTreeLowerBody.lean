@@ -61,6 +61,12 @@ theorem lowerAt_bTree (L : GC.LEnv) (T : Typing)
     simp_all [ReaderT.run, StateT.run, read, MonadReader.read, MonadReaderOf.read, ReaderT.read,
       readThe, liftE, pure, ReaderT.pure, StateT.pure, Except.pure, Except.bind, bind,
       ReaderT.bind, StateT.bind, operandType, btTcode, ival]
+  | rot o a b m ta tb am an hm h hop hmn hh hT _ _ iha ihb =>
+    intro n hn st hloc
+    simp only [BTree.depth] at hn
+    obtain ⟨n, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+    exact lowerAt_rot L n o hop ta tb m am an hm h hmn t hh T st hT _ _
+      (iha n (by omega) st hloc) (ihb n (by omega) st hloc)
   | blk e j l a h hh _ ih =>
     intro n hn st hloc
     simp only [BTree.depth] at hn

@@ -146,7 +146,10 @@ deps = ["Prelude", "Semantics", "Logic", "Project", "Machine"]
 [[region]]
 name = "Parse"
 scope = "Byte-level parsing: a combinator core for binary formats, with its laws, shared by the Wasm binary codecs and other formats."
-deps = ["Wasm"]
+deps = ["Wasm", "Formats"]
+# Formats added for Silmaril.Parse.MarkupCompare, which relates the bounded HTML
+# parser (Parse.Html) to the XML parser object (Formats.Xml.Adapter). Formats was
+# already reachable through Wasm; this records the direct edge.
 
 [[region]]
 name = "Cerberus"

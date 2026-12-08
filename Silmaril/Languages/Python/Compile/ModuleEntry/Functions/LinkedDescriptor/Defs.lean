@@ -4,7 +4,8 @@ public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.DecoratedD
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Defs
 
 /-! Checked non-data reads and data-descriptor writes in a stock class suite.
-These separate paths neither implement class access nor replace ordinary attribute dispatch. -/
+The separate stock class field store updates only a checked own namespace.
+None of these paths replaces general attribute dispatch. -/
 
 public section
 
@@ -33,6 +34,11 @@ inductive Operand where
 structure Set where
   receiver : String
   member : String
+  rhs : Operand
+
+structure ClassFieldStore where
+  receiver : String
+  field : String
   rhs : Operand
 
 inductive ComparisonUse where
@@ -94,6 +100,22 @@ def operand? (scope : Scope) : Expr → Option Operand
 theorem checkSet_if (scope : Scope) (guard : Expr) (yes no : List Stmt) :
     checkSet scope (.if_ guard yes no) = none := rfl
 
+@[expose] def classFieldStore? (scope : Scope) : Stmt → Option ClassFieldStore
+  | .assignTargets [.attribute (.name receiver) field] source => do
+    let _ ← globalReference? scope receiver
+    guard (Class.ownedScalarName field)
+    return ⟨receiver, field, ← operand? scope source⟩
+  | _ => none
+
+@[expose] def checkClassFieldStore (scope : Scope) (stmt : Stmt) :
+    Option {plan // classFieldStore? scope stmt = some plan} :=
+  match classFieldStore? scope stmt with
+  | none => none
+  | some plan => some ⟨plan, rfl⟩
+
+theorem checkClassFieldStore_if (scope : Scope) (guard : Expr) (yes no : List Stmt) :
+    checkClassFieldStore scope (.if_ guard yes no) = none := rfl
+
 def fieldComparisonOf? (scope : Scope) (use : ComparisonUse) : Expr → Option FieldComparison
   | .comparison (.attribute (.name receiver) field) [(.eq, right)] => do
     let _ ← globalReference? scope receiver
@@ -138,7 +160,7 @@ inductive Selection where
 A class-ref member and arbitrary special slots are not classified here. -/
 @[expose] def classify (heap : Heap) (receiver : LinkedInstance) (owner : LinkedClass) :
     Core.Closure.SuiteField → Except Failure Selection
-  | .scalar atom | .replacedInstance _ atom => .ok (.value (Value.ofTupleElement atom))
+  | .scalar atom | .replacedInstance _ atom | .ownScalarWrite atom => .ok (.value (Value.ofTupleElement atom))
   | .classRef _ => .error .unsupportedClass
   | .instanceRef descriptor => do
     let (definition, _, _) ← Class.instanceParts heap descriptor
@@ -308,6 +330,20 @@ def runSet (runner : Runner) (session : Session) (fuel : Nat) (plan : Set) :
         let (setter, descriptor, actual) ← reachedResult fun heap => selectSetter heap receiver plan.member
         discardSetterReturn (invokeLinked runner session fuel "__set__" (.function setter)
           [.linkedInstance descriptor, .linkedInstance actual, saved])) { heap := session.heap }
+
+/-- The RHS may write or rebind the target name. Only after it succeeds
+is the live class resolved, and its own slot is updated in place. -/
+def runClassFieldStore (runner : Runner) (session : Session) (fuel : Nat)
+    (plan : ClassFieldStore) : EStateM.Result Stop Reached Unit :=
+  if fuel == 0 then .error .fuel { heap := session.heap } else
+    storeAfterRhs (evalOperand runner session fuel plan.rhs) (live session plan.receiver)
+      (fun receiver saved => fun state =>
+        match Class.storeFlatField state.heap receiver plan.field saved with
+        | .error failure => .error (.preparation failure) state
+        | .ok mutation =>
+          match applyHeapUpdateWith Preparation.ordinary state.heap mutation with
+          | .ok _ heap => .ok () { state with heap }
+          | .error failure heap => .error (.preparation failure) { state with heap }) { heap := session.heap }
 
 /-- The bounded equality is numeric, including Python's bool/int equality.
 Discarding the result does not suppress either operand or any reached fault. -/

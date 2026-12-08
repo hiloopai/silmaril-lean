@@ -36,7 +36,7 @@ inductive Feature where
   | inlineSuite | parameters | functionFile
   | augmentedAssignment | spreadKey
   | tuple | collection | lambda | call | callArguments | subscript | attribute | operator
-  | comprehensionPosition
+  | comprehensionPosition | fieldStore
   deriving DecidableEq, Repr
 
 inductive CallOrderError where
