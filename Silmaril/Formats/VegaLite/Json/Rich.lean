@@ -58,6 +58,7 @@ def encodeMarkTypeFilter : MarkTypeFilter → Ast
   | .rect => jsonString "rect" | .rule => jsonString "rule"
   | .shape => jsonString "shape" | .symbol => jsonString "symbol"
   | .text => jsonString "text" | .trail => jsonString "trail"
+  | .any => jsonString "*"
 
 mutual
 /-- Encode a Vega event stream to JSON.  The `between` modifier
@@ -132,12 +133,14 @@ def encodeBoolOrString : Sum Bool String → Ast
 def encodeBrushConfig (bc : BrushConfig) : Ast :=
   jsonObject [
     ("fill", bc.fill.map jsonString),
-    ("fillOpacity", bc.fillOpacity.map fun n => jsonNumber n),
+    ("fillOpacity", bc.fillOpacity.map fun d =>
+      .scalar (some (.number d))),
     ("stroke", bc.stroke.map jsonString),
     ("strokeWidth", bc.strokeWidth.map fun n => jsonNumber n),
     ("strokeDash", bc.strokeDash.map fun ds => jsonArray (ds.map fun d => jsonNumber d)),
     ("strokeDashOffset", bc.strokeDashOffset.map fun n => jsonNumber n),
-    ("strokeOpacity", bc.strokeOpacity.map fun n => jsonNumber n),
+    ("strokeOpacity", bc.strokeOpacity.map fun d =>
+      .scalar (some (.number d))),
     ("cursor", bc.cursor.map jsonString)
   ]
 

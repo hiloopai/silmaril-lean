@@ -119,7 +119,8 @@ A scatter plot with drag-to-select interval and conditional opacity.
 def brushParam : Selection.Parameter String :=
   { name := "brush"
     select := .interval {
-      mark := some { fill := some "#333", fillOpacity := some 25,
+      mark := some { fill := some "#333",
+                     fillOpacity := some ⟨false, 25, -2⟩,  -- 0.25
                      stroke := some "white" }
       encodings := some [.x, .y]
     } }

@@ -85,12 +85,15 @@ inductive BindingSpec (F : Type) where
 /-- Brush mark configuration for interval selections. -/
 structure BrushConfig where
   fill : Option String := none
-  fillOpacity : Option Nat := none  -- 0..100
+  /-- Fill opacity as a decimal in [0, 1]. VL v5.21.0 specifies a JSON
+  number 0..1 (e.g. 0.25), NOT a percentage integer. -/
+  fillOpacity : Option Silmaril.Formats.Json.Decimal := none
   stroke : Option String := none
   strokeWidth : Option Nat := none
   strokeDash : Option (List Nat) := none
   strokeDashOffset : Option Nat := none
-  strokeOpacity : Option Nat := none  -- 0..100
+  /-- Stroke opacity as a decimal in [0, 1]. -/
+  strokeOpacity : Option Silmaril.Formats.Json.Decimal := none
   cursor : Option String := none
   deriving DecidableEq, Repr
 
