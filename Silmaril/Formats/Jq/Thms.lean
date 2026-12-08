@@ -1,0 +1,195 @@
+module
+
+public import Silmaril.Formats.Jq.Defs
+import Silmaril.Proofs.Formats.Jq.Laws
+
+/-!
+# Theorems for `Silmaril.Formats.Jq`
+
+Public algebraic, semantic, carrier, and parser-precedence laws for the `jq` 1.8.1
+query-language core.
+
+A Silmaril addition.
+-/
+
+@[expose] public section
+
+namespace Silmaril.Formats.Jq
+
+/-! ## `Outcome` monoid and bind laws -/
+
+theorem Outcome.append_empty_left {V : Type} (a : Outcome V) :
+    Outcome.empty.append a = a :=
+  Silmaril.Proofs.Formats.Jq.append_empty_left a
+
+theorem Outcome.append_empty_right {V : Type} (a : Outcome V) :
+    a.append Outcome.empty = a :=
+  Silmaril.Proofs.Formats.Jq.append_empty_right a
+
+theorem Outcome.append_assoc {V : Type} (a b c : Outcome V) :
+    (a.append b).append c = a.append (b.append c) :=
+  Silmaril.Proofs.Formats.Jq.append_assoc a b c
+
+theorem Outcome.bind_pure_left {V W : Type} (x : V) (f : V → Outcome W) :
+    (Outcome.pure x).bind f = f x :=
+  Silmaril.Proofs.Formats.Jq.bind_pure_left x f
+
+theorem Outcome.bind_pure_right {V : Type} (a : Outcome V) :
+    a.bind Outcome.pure = a :=
+  Silmaril.Proofs.Formats.Jq.bind_pure_right a
+
+theorem Outcome.bind_append {V W : Type} (a b : Outcome V) (f : V → Outcome W) :
+    (a.append b).bind f = (a.bind f).append (b.bind f) :=
+  Silmaril.Proofs.Formats.Jq.bind_append a b f
+
+theorem Outcome.bind_assoc {U V W : Type} (a : Outcome U)
+    (f : U → Outcome V) (g : V → Outcome W) :
+    (a.bind f).bind g = a.bind (fun x => (f x).bind g) :=
+  Silmaril.Proofs.Formats.Jq.bind_assoc a f g
+
+/-! ## Carrier-generic `jq` semantic laws -/
+
+section EvalLaws
+
+variable {V : Type} [JsonCarrier V]
+
+theorem eval_identity (env : Env V) (v : V) :
+    eval env .identity v = Outcome.pure v := rfl
+
+theorem eval_empty (env : Env V) (v : V) :
+    eval env .empty v = Outcome.empty := rfl
+
+theorem eval_pipe_identity_left (env : Env V) (q : Expr) (v : V) :
+    eval env (.pipe .identity q) v = eval env q v := by
+  simpa [eval] using Outcome.bind_pure_left v (eval env q)
+
+theorem eval_pipe_identity_right (env : Env V) (p : Expr) (v : V) :
+    eval env (.pipe p .identity) v = eval env p v := by
+  simpa [eval] using Outcome.bind_pure_right (eval env p v)
+
+theorem eval_pipe_assoc (env : Env V) (p q r : Expr) (v : V) :
+    eval env (.pipe (.pipe p q) r) v = eval env (.pipe p (.pipe q r)) v := by
+  simpa [eval] using Outcome.bind_assoc (eval env p v) (eval env q) (eval env r)
+
+theorem eval_pipe_empty_left (env : Env V) (q : Expr) (v : V) :
+    eval env (.pipe .empty q) v = Outcome.empty := rfl
+
+theorem eval_comma_assoc (env : Env V) (p q r : Expr) (v : V) :
+    eval env (.comma (.comma p q) r) v = eval env (.comma p (.comma q r)) v :=
+  Outcome.append_assoc (eval env p v) (eval env q v) (eval env r v)
+
+theorem eval_pipe_comma_left (env : Env V) (p q r : Expr) (v : V) :
+    eval env (.pipe (.comma p q) r) v =
+      (eval env (.pipe p r) v).append (eval env (.pipe q r) v) :=
+  Outcome.bind_append (eval env p v) (eval env q v) (eval env r)
+
+theorem eval_optional_error_none (env : Env V) (e : Expr) (v : V) :
+    (eval env (.optional e) v).error? = none := rfl
+
+theorem eval_optional_outputs (env : Env V) (e : Expr) (v : V) :
+    (eval env (.optional e) v).outputs = (eval env e v).outputs := rfl
+
+theorem eval_array_empty (env : Env V) (v : V) :
+    eval env (.array none) v = Outcome.pure (JsonCarrier.mkArray []) := rfl
+
+theorem eval_array_ok (env : Env V) (e : Expr) (v : V) (xs : List V)
+    (h : eval env e v = Outcome.ok xs) :
+    eval env (.array (some e)) v = Outcome.pure (JsonCarrier.mkArray xs) := by
+  simp [eval, h, Outcome.ok]
+
+theorem eval_field_null [LawfulJsonCarrier V] (env : Env V) (k : String) (opt : Bool) :
+    eval env (.field .identity k opt) JsonCarrier.mkNull =
+      Outcome.pure JsonCarrier.mkNull := by
+  simp [eval, Outcome.bind_pure_left, LawfulJsonCarrier.view_mkNull]
+  rfl
+
+theorem eval_select_true [LawfulJsonCarrier V] (env : Env V) (v : V) :
+    eval env (.select (.lit (.bool true))) v = Outcome.pure v := by
+  simp [eval, Outcome.bind_pure_left, isFalsy, LawfulJsonCarrier.view_mkBool]
+
+theorem eval_select_false [LawfulJsonCarrier V] (env : Env V) (v : V) :
+    eval env (.select (.lit (.bool false))) v = Outcome.empty := by
+  simp [eval, Outcome.bind_pure_left, isFalsy, LawfulJsonCarrier.view_mkBool]
+
+theorem eval_select_null [LawfulJsonCarrier V] (env : Env V) (v : V) :
+    eval env (.select (.lit .null)) v = Outcome.empty := by
+  simp [eval, Outcome.bind_pure_left, isFalsy, LawfulJsonCarrier.view_mkNull]
+
+end EvalLaws
+
+/-! ## Concrete `JsonCarrier` laws -/
+
+instance instLawfulJsonCarrierLeanJson : LawfulJsonCarrier Lean.Json where
+  view_mkNull := rfl
+  view_mkBool _ := rfl
+  view_mkString _ := rfl
+  view_mkArray xs := by simp [JsonCarrier.view, JsonCarrier.mkArray]
+
+theorem treeRfc_view_mkNull :
+    JsonCarrier.view (JsonCarrier.mkNull (V := Silmaril.Formats.Json.Tree.Rfc)) = .null := rfl
+
+theorem treeRfc_view_mkBool (b : Bool) :
+    JsonCarrier.view (JsonCarrier.mkBool (V := Silmaril.Formats.Json.Tree.Rfc) b) = .bool b := rfl
+
+theorem treeRfc_view_mkArray (xs : List Silmaril.Formats.Json.Tree.Rfc) :
+    JsonCarrier.view (JsonCarrier.mkArray (V := Silmaril.Formats.Json.Tree.Rfc) xs) =
+      .array xs := rfl
+
+/-! ## Parser precedence and explicit unsupported-construct theorems -/
+
+/-- Comma binds tighter than pipe: `.a, .b | .c` parses as `(.a, .b) | .c`. -/
+theorem parse_comma_tighter_than_pipe :
+    parse ".a, .b | .c" =
+      .ok (.pipe (.comma (.field .identity "a" false) (.field .identity "b" false))
+                 (.field .identity "c" false)) := rfl
+
+/-- Pipe is right-associative: `.a | .b | .c` parses as `.a | (.b | .c)`. -/
+theorem parse_pipe_right_assoc :
+    parse ".a | .b | .c" =
+      .ok (.pipe (.field .identity "a" false)
+                 (.pipe (.field .identity "b" false) (.field .identity "c" false))) := rfl
+
+/-- Comma is left-associative: `.a, .b, .c` parses as `(.a, .b), .c`. -/
+theorem parse_comma_left_assoc :
+    parse ".a, .b, .c" =
+      .ok (.comma (.comma (.field .identity "a" false) (.field .identity "b" false))
+                  (.field .identity "c" false)) := rfl
+
+/-- Multiplication binds tighter than addition: `1 + 2 * 3` parses as `1 + (2 * 3)`. -/
+theorem parse_mul_tighter_than_add :
+    parse "1 + 2 * 3" =
+      .ok (.binOp .add (.lit (.number (Num.ofNat 1)))
+            (.binOp .mul (.lit (.number (Num.ofNat 2))) (.lit (.number (Num.ofNat 3))))) := rfl
+
+/-- Object values (`DictExpr`) allow `|` while `,` separates entries. -/
+theorem parse_object_dictExpr_pipe :
+    parse "{a: .x | .y, b: .z}" =
+      .ok (.object [ ⟨.lit "a", .pipe (.field .identity "x" false) (.field .identity "y" false)⟩,
+                     ⟨.lit "b", .field .identity "z" false⟩ ]) := rfl
+
+/-- Unsupported `jq` 1.8.1 constructs are explicitly rejected with `ParseError.unsupported`. -/
+theorem parse_unsupported_def :
+    parse "def f: .; f" = .error (.unsupported "function definition (def)") := rfl
+
+theorem parse_unsupported_as :
+    parse ". as $x | $x" = .error (.unsupported "variable binding / destructuring (as)") := rfl
+
+theorem parse_unsupported_reduce :
+    parse "reduce .[] as $x (0; . + $x)" = .error (.unsupported "reduce") := rfl
+
+theorem parse_unsupported_foreach :
+    parse "foreach .[] as $x (0; . + $x)" = .error (.unsupported "foreach") := rfl
+
+theorem parse_unsupported_update :
+    parse ".a |= . + 1" = .error (.unsupported "update/assignment operator (|=)") := rfl
+
+theorem parse_unsupported_rec :
+    parse ".." = .error (.unsupported "recursive descent (..)") := rfl
+
+theorem parse_unsupported_format :
+    parse "@json" = .error (.unsupported "format string (@json)") := rfl
+
+theorem parse_unsupported_interp :
+    parse "\"hello \\(.name)\"" = .error (.unsupported "string interpolation \\(...)") := rfl
+
+end Silmaril.Formats.Jq
