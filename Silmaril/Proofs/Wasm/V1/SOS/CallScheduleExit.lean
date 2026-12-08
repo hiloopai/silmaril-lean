@@ -36,18 +36,36 @@ theorem body_nil_inv (p : Values) (s : Store Bool) {d : Config Bool}
     exact hd
 
 /-- Trap cleanup may remove a prefix or pending tail in pieces. No atomic-cleanup assumption. -/
-theorem trap_code_inv {s : Store Bool} {f : Frame} (w : List Val) (tail : List Admin) {d : Config Bool}
+theorem trap_code_descent {s : Store Bool} {f : Frame} (w : List Val) (tail : List Admin) {d : Config Bool}
     (h : Step .spec host ⟨s, f, vals w ++ .trap :: tail⟩ d) :
-    ∃ u rest, d = ⟨s, f, vals u ++ .trap :: rest⟩ := by
+    ∃ u rest, u.length + rest.length < w.length + tail.length ∧ d = ⟨s, f, vals u ++ .trap :: rest⟩ := by
   obtain ⟨sd, fd, code⟩ := d
   rcases Sim.Step.split_head (vs := w) (a := .trap) (es := tail) rfl h with
     ⟨ws, us, is, hv, hi, he⟩ | ⟨_, rfl, rfl, ws, us, r, r', hv, hr, hn, he⟩ | ⟨he, _⟩
-  · obtain ⟨u, hu, _⟩ := Step.trap_vals_inv hi
+  · obtain ⟨u, hu, hn⟩ := Step.trap_vals_inv hi
     cases hu
-    exact ⟨ws ++ u, tail, by simpa [vals, List.map_append, List.append_assoc] using he⟩
+    refine ⟨ws ++ u, tail, ?_, ?_⟩
+    · have hw := congrArg List.length hv
+      simp only [List.length_append] at hw ⊢
+      omega
+    · simpa [vals, List.map_append, List.append_assoc] using he
   · cases he
-    exact ⟨ws, r', by simp only [List.append_assoc, List.singleton_append]⟩
+    refine ⟨ws, r', ?_, by simp only [List.append_assoc, List.singleton_append]⟩
+    have hw := congrArg List.length hv
+    have ht := congrArg List.length hr
+    simp only [List.length_append] at hw ht
+    rcases hn with hn | hn
+    · have hh : us.length ≠ 0 := fun h0 => hn (List.length_eq_zero_iff.mp h0)
+      omega
+    · have hh : r.length ≠ 0 := fun h0 => hn (List.length_eq_zero_iff.mp h0)
+      omega
   · cases he
+
+theorem trap_code_inv {s : Store Bool} {f : Frame} (w : List Val) (tail : List Admin) {d : Config Bool}
+    (h : Step .spec host ⟨s, f, vals w ++ .trap :: tail⟩ d) :
+    ∃ u rest, d = ⟨s, f, vals u ++ .trap :: rest⟩ := by
+  obtain ⟨u, rest, _, he⟩ := trap_code_descent w tail h
+  exact ⟨u, rest, he⟩
 
 theorem trap_exit (w : List Val) (tail : List Admin) {out : List Admin}
     (h : LabelExit 0 [] (vals w ++ .trap :: tail) out) : out = [.trap] := by
@@ -66,18 +84,25 @@ theorem trap_exit (w : List Val) (tail : List Admin) {out : List Admin}
     have hf := congrArg fnv he
     simp [fnv_vals_append, fnv_vals, fnv, Admin.val?] at hf
 
-theorem trapped_inv (w : List Val) (tail : List Admin) (s : Store Bool) {d : Config Bool}
+theorem trapped_descent (w : List Val) (tail : List Admin) (s : Store Bool) {d : Config Bool}
     (h : Step .spec host (trapped w tail s) d) :
-    (∃ u rest, d = trapped u rest s) ∨ d = resultFrame s .trap := by
+    (∃ u rest, u.length + rest.length < w.length + tail.length ∧ d = trapped u rest s) ∨ d = resultFrame s .trap := by
   obtain ⟨s', f', code, hi, hd⟩ := Termination.frame_label_inv h
   rcases hi.label_inv with ⟨_, _, _, hs, he⟩ | ⟨out, hx, he⟩
-  · obtain ⟨u, rest, hu⟩ := trap_code_inv w tail hs
+  · obtain ⟨u, rest, hn, hu⟩ := trap_code_descent w tail hs
     cases hu
     cases he
-    exact .inl ⟨u, rest, hd⟩
+    exact .inl ⟨u, rest, hn, hd⟩
   · rw [trap_exit w tail hx] at he
     cases he
     exact .inr hd
+
+theorem trapped_inv (w : List Val) (tail : List Admin) (s : Store Bool) {d : Config Bool}
+    (h : Step .spec host (trapped w tail s) d) :
+    (∃ u rest, d = trapped u rest s) ∨ d = resultFrame s .trap := by
+  rcases trapped_descent w tail s h with ⟨u, rest, _, he⟩ | he
+  · exact .inl ⟨u, rest, he⟩
+  · exact .inr he
 
 theorem trapped_to_frame (w : List Val) (tail : List Admin) (s : Store Bool) :
     Steps .spec host (trapped w tail s) (resultFrame s .trap) := by

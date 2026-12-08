@@ -259,4 +259,12 @@ theorem switched_next_not_all :
     (switchStore false (switchStore true (switchStore false (store mixed)))).funcs = [] :=
   Proofs.switched_next_not_all
 
+theorem body_nil_inv (p : Values) (s : Store Bool) {d : Config Bool}
+    (h : Step .spec host (body [] p s) d) : d = resultFrame s (.values p) :=
+  Proofs.body_nil_inv p s h
+
+theorem trapped_descent (w : List Val) (tail : List Admin) (s : Store Bool) {d : Config Bool}
+    (h : Step .spec host (trapped w tail s) d) :
+    (∃ u rest, u.length + rest.length < w.length + tail.length ∧ d = trapped u rest s) ∨ d = resultFrame s .trap :=
+  Proofs.trapped_descent w tail s h
 end Silmaril.Wasm.V1.SOS.CallSchedule

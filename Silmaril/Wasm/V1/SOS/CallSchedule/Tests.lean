@@ -116,4 +116,6 @@ example : (switchStore true (switchStore false (store mixed))).funcs[1]? = none 
 #print axioms parked_terminal_iff
 #print axioms switched_mixed_finish
 #print axioms switched_next_not_all
+#print axioms body_nil_inv
+#print axioms trapped_descent
 end Silmaril.Wasm.V1.SOS.CallSchedule
