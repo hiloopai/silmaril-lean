@@ -26,7 +26,7 @@ private def selectConstants : Select0 Nat where
 /-- Always-equal comparison for the constant case. -/
 private def eqNat : Nat → Nat → Option Bool := fun a b => some (a == b)
 
-example : evalSelect0 id eqNat selectConstants = [1, 2] := rfl
+example : evalSelect0 id eqNat selectConstants = [[1, 2]] := rfl
 
 /-- `SELECT 1 WHERE FALSE` produces an empty result. -/
 private def selectConstantsFalse : Select0 Nat where

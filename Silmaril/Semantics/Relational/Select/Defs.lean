@@ -149,11 +149,19 @@ def lift1N {width : Nat} (q : Select1 width Lit) : SelectN Lit where
   projection := q.projection.map (Expr.mapCol fun col => ⟨⟨0, Nat.zero_lt_one⟩, col⟩)
   predicate := q.predicate.mapCol fun col => ⟨⟨0, Nat.zero_lt_one⟩, col⟩
 
-/-- Embed a no-FROM query into the one-table case. The single table is
-ignored: predicates use only literals, and the original empty-row semantics
-is recovered by the precondition that the table has at least one row (or
-equivalently, by evaluating against a single-row table). This lift makes the
-singleton precondition explicit rather than arbitrary. -/
+/-- Embed a no-FROM query into the one-table case.
+
+The resulting `Select1` ignores all columns: its expressions and predicates
+use only literals (every column reference is vacuously eliminated from
+`Empty`). Consequently the predicate evaluates identically on every input
+row. If the predicate keeps, **every row of the input table produces one
+output row** with the same constant projection; if the predicate discards,
+the output is empty regardless of the table contents.
+
+This makes the singleton precondition explicit: to recover the original
+`Select0` semantics (zero or one output row), the caller must supply
+exactly one input row. The type does not enforce this; see
+`lift01_rows` in `Thms` for the per-row characterisation. -/
 def lift01 {width : Nat} (q : Select0 Lit) : Select1 width Lit where
   projection := q.projection.map (Expr.mapCol Empty.elim)
   predicate := q.predicate.mapCol Empty.elim
@@ -208,15 +216,15 @@ section Select0Eval
 
 variable {Lit V : Type*}
 
-/-- Evaluate a Select0 query. The input is a single empty row. If the
-predicate is `some true`, the output is a one-row table of projected
-literals; otherwise the output is empty. -/
+/-- Evaluate a Select0 query. The input is one empty row (zero columns).
+Returns zero rows (predicate not `some true`) or one row of projected
+literal values. The return type `List (List V)` preserves the row-level
+structure so that cross-arity evaluator agreement can be stated. -/
 def evalSelect0 (interpLit : Lit → V) (compare : V → V → Option Bool)
-    (q : Select0 Lit) : List V :=
-  let predResult := q.predicate.eval (Col := Empty) Empty.elim interpLit compare
-  if predResult = some true then
-    q.projection.map fun e => e.eval Empty.elim interpLit
-  else []
+    (q : Select0 Lit) : List (List V) :=
+  let row := q.projection.map fun e => e.eval Empty.elim interpLit
+  if q.predicate.eval (Col := Empty) Empty.elim interpLit compare == some true
+  then [row] else []
 
 end Select0Eval
 
@@ -246,6 +254,22 @@ def evalSelect1 {schema : Scan.Schema Id Kind}
   filtered.map fun row =>
     q.projection.map fun e => e.eval (lookupCol1 row evalCell) interpLit
 
+/-- Evaluate a Select1 query on a flat `List (List V)` table representation.
+Each inner `List V` is one row; column lookup uses `List.getD` with `default`.
+This evaluator parallels `evalSelectN` on singleton FROM lists and exists so
+that the 1→N evaluator agreement can be stated at the same type level.
+
+**Malformed input**: if a row is shorter than the declared `width`, columns
+beyond its length read `default`. The caller is responsible for providing rows
+of the declared width; well-formed inputs never reach the fallback. -/
+def evalSelect1Flat [Inhabited V] {width : Nat} (interpLit : Lit → V)
+    (compare : V → V → Option Bool) (q : Select1 width Lit)
+    (table : List (List V)) : List (List V) :=
+  let filtered := table.filter fun row =>
+    q.predicate.eval (fun col => row.getD col.val default) interpLit compare == some true
+  filtered.map fun row =>
+    q.projection.map fun e => e.eval (fun col => row.getD col.val default) interpLit
+
 end Select1Eval
 
 section SelectNEval
@@ -264,8 +288,14 @@ def cartesian {α : Type*} : List (List α) → List (List α)
 /-- Look up a column in a product row for the multi-table case. The product
 row is `List (List V)` — a list of chosen rows (one per FROM table).
 The qualified reference indexes first into the table, then into the column.
-Returns `default` if indices are out of bounds (which the type system prevents
-for well-formed queries). -/
+
+**Malformed shape fallback**: returns `default` when the product row has
+fewer tables than `schemas.length` or when a table row is shorter than its
+declared width. Well-typed `QualifiedRef` indices guarantee the bounds
+are in range; the `Inhabited` default is unreachable for inputs where
+`productRow.length = schemas.length` and each row's length matches the
+corresponding schema width. See `lookupColN_eq_getD` in `Thms` for the
+concrete characterisation. -/
 def lookupColN [Inhabited V] (productRow : List (List V)) (schemas : List Nat)
     (ref : QualifiedRef schemas) : V :=
   match productRow[ref.tableIndex.val]? with
@@ -289,6 +319,40 @@ def evalSelectN [Inhabited V] (interpLit : Lit → V) (compare : V → V → Opt
     q.projection.map fun e => e.eval (lookupColN productRow q.schemas) interpLit
 
 end SelectNEval
+
+/-! ### Emptiness of `QualifiedRef []` -/
+
+/-- `QualifiedRef []` is empty: the FROM list has no tables, so there are
+no valid column references. -/
+instance : IsEmpty (QualifiedRef []) :=
+  ⟨fun ref => Fin.elim0 ref.tableIndex⟩
+
+/-! ### Lookup agreement helpers -/
+
+section LookupHelpers
+
+variable {Lit V : Type*}
+
+/-- Any two functions from an empty type agree. -/
+theorem funext_empty {α : Sort*} (f g : Empty → α) : f = g :=
+  funext fun e => Empty.elim e
+
+/-- Any two functions from `QualifiedRef []` agree (the type is empty). -/
+theorem funext_qualifiedRef_nil {α : Sort*} (f g : QualifiedRef [] → α) : f = g :=
+  funext fun ref => (IsEmpty.false ref).elim
+
+/-- `lookupColN` on a singleton product row `[row]` with schemas `[w]`
+agrees with `List.getD` on that row. -/
+theorem lookupColN_singleton [Inhabited V] (row : List V) (w : Nat)
+    (ref : QualifiedRef [w]) :
+    lookupColN [row] [w] ref = row.getD ref.columnIndex.val default := by
+  obtain ⟨⟨ti, hti⟩, ⟨ci, hci⟩⟩ := ref
+  simp only [List.length_cons, List.length_nil] at hti
+  have : ti = 0 := by omega
+  subst this
+  rfl
+
+end LookupHelpers
 
 /-! ### Commutativity of evaluation with lifts -/
 
