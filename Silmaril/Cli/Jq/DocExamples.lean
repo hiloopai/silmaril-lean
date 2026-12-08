@@ -7,6 +7,8 @@ public import Silmaril.Cli.Jq.Thms
 Checked under `lake build --wfail +Silmaril.Cli.Jq.DocExamples`.
 -/
 
+@[expose] public section
+
 namespace Silmaril.Cli.Jq.DocExamples
 
 open Silmaril.Cli
