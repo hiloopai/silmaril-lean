@@ -87,15 +87,24 @@ theorem fixture_wire : ∃ table columns, Wire fixtureFraming table kinds column
 def timestampTagged : KBytes :=
   fixture.slice 0 143 ++ .leaf 1 2 ++ fixture.slice 144 (fixture.len - 144)
 
-def rejectsTag : Except ProfileError (Table × List Kind × V2.FlatTable) → Bool
-  | .error (.metadata (.unsupportedUnion 2)) => true
+def rejectsWith (error : Error) :
+    Except ProfileError (Table × List Kind × V2.FlatTable) → Bool
+  | .error (.metadata found) => decide (found = error)
   | _ => false
 
-/-- The checker rejects union tag 2 with a typed error. This is a theorem about
-the checker; `UnionWire` itself has no case for tags other than `NONE` and
-`CategoryMetadata`. -/
+/-- With tag 2 the union value is read as `TimestampMetadata`. The stored
+table is a `CategoryMetadata`, whose slot 0 holds the `levels` offset rather
+than a `TimeUnit` byte up to 3, so the metadata reader rejects it. -/
 theorem timestampTag_rejected :
-    rejectsTag (readFile (frame timestampTagged (by decide))) = true := by
+    rejectsWith .malformed (readFile (frame timestampTagged (by decide))) = true := by
+  decide +kernel
+
+/-- Tag 5 is outside the `TypeMetadata` union. This is a theorem about the
+checker; `UnionWire` itself has no case for that tag. -/
+theorem unknownTag_rejected :
+    rejectsWith (.unsupportedUnion 5)
+      (readFile (frame (fixture.slice 0 143 ++ .leaf 1 5 ++
+        fixture.slice 144 (fixture.len - 144)) (by decide))) = true := by
   decide +kernel
 
 end Silmaril.Formats.Feather.V1.Category.Examples

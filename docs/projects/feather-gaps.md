@@ -43,7 +43,7 @@ does.
 | `LARGE_UTF8`, `LARGE_BINARY` | Same physical layer at offset width 8 (`is_large_binary_like`): signed 64-bit offsets read at full width; `LARGE_UTF8` slots must be UTF-8, `LARGE_BINARY` slots are raw bytes. Metadata stays 32-bit-framed (`uint32` length trailer, 32-bit FlatBuffers `uoffset`s) | carrier cells; no fixture past 4 GiB (mutations exercise wide and negative offsets) |
 | `CATEGORY` (`CategoryMetadata`) with `utf8` levels | Proof (`V1.Category`), signed index widths in #9621; physical indices, levels and metadata next to fixed-width and variable-width columns (`V1.Physical`) | — |
 | CATEGORY with null levels or non-`utf8` levels | Not admitted | carrier cells for other level types |
-| `TIMESTAMP` / `DATE` / `TIME` metadata | Not admitted (no `UnionWire` case) | temporal carrier |
+| `TIMESTAMP` / `DATE` / `TIME` metadata | Metadata (`Kind.temporal`) and raw stored integers in `V1.Physical`, writer's stored types (`INT64`, `INT32`, `INT32`) and `time32` units; no logical conversion | temporal carrier for logical values |
 | `Encoding.DICTIONARY` on a PrimitiveArray | Not admitted by any profile | no pinned writer emits it; layout to be confirmed from `feather.cc` |
 | Explicit `NONE` union tag | Admitted by the CATEGORY-capable relation (#9630) and the mixed physical layer (`V1.Physical`); not by the PLAIN and INT32 subprofiles or the single-kind `V1.Fixed` and `V1.Binary` layers | — |
 

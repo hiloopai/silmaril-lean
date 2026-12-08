@@ -156,5 +156,19 @@
       "blob:large_binary (one null)"
     ],
     "rows": 4
+  },
+  "temporal": {
+    "file": "temporal.feather",
+    "bytes": 720,
+    "sha256": "e8070990d0a9b88dd0311fbf599d28560dff4fe80addc23b139b4096da999173",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "at:timestamp[ns, tz=UTC] (one null)",
+      "naive:timestamp[s] (one null)",
+      "day:date32 (one null)",
+      "clock:time32[ms] (one null)",
+      "note:large_utf8 (one null)"
+    ],
+    "rows": 3
   }
 }

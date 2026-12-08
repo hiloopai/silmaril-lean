@@ -53,6 +53,16 @@ theorem checkColumn_sound {input : KBytes} {numRows index cursor : Nat}
       cases checked
       exact ⟨.category (Category.checkCategoryColumn_sound read), rfl⟩
     · cases checked
+  | temporal metadata =>
+    simp only [Physical.checkColumn] at checked
+    split at checked
+    · rename_i written
+      split at checked
+      · rename_i fixedCells read
+        cases checked
+        exact ⟨.temporal written.1 written.2 (Fixed.checkColumn_sound read), rfl⟩
+      · cases checked
+    · cases checked
 
 theorem checkColumns_sound {input : KBytes} {limit numRows : Nat} :
     ∀ {index cursor : Nat} {columns : List Silmaril.Formats.Feather.V1.Column}
@@ -168,6 +178,7 @@ theorem columns_of_category {input : KBytes} {numRows : Nat} :
       cases kind with
       | plain => exact column_of_plain first
       | category metadata => exact ⟨_, .category first, rfl⟩
+      | temporal metadata => exact first.elim
     refine ⟨head :: cells, .cons headWire ?_, by simp [headKind, kinds]⟩
     rw [headKind]; exact wire
 

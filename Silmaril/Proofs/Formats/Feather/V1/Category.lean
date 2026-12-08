@@ -39,6 +39,45 @@ theorem readCategory_sound {bytes : KBytes} {position : Nat} {metadata : Levels}
       (Metadata.readPrimitiveArray_ok_iff _ _ _).mp hLevels⟩,
     ⟨code, (scalar_ok_iff _ _ _ _ _ hStop).mp hCode, hLe, rfl⟩⟩
 
+theorem readTimeUnit_sound {bytes : KBytes} {table : FBTable} {unit : Nat}
+    (wire : TableAt bytes table) (read : readTimeUnit bytes table = .ok unit) :
+    ScalarField bytes table 0 1 unit ∧ unit ≤ 3 := by
+  simp only [readTimeUnit, bind_ok, checkCode_ok, decide_eq_true_eq, pure_ok] at read
+  obtain ⟨unit', hUnit, u, hLe, rfl⟩ := read
+  exact ⟨(scalar_ok_iff _ _ _ _ _ wire.objectBounds.2).mp hUnit, hLe⟩
+
+theorem readTemporalTable_sound {bytes : KBytes} {table : FBTable} {tag : Nat}
+    {metadata : Temporal} (wire : TableAt bytes table)
+    (read : readTemporalTable bytes table tag = .ok metadata) :
+    metadata.tag = tag ∧ TemporalTable bytes table metadata := by
+  unfold readTemporalTable at read
+  split at read
+  · simp only [bind_ok, pure_ok] at read
+    obtain ⟨u, hShape, unit, hUnit, timezone, hTimezone, rfl⟩ := read
+    obtain ⟨field, bound⟩ := readTimeUnit_sound wire hUnit
+    exact ⟨rfl, Proofs.Formats.Feather.V1.Metadata.tableShape_ok_iff.mp hShape, field, bound,
+      (optionalString_ok_iff _ _ _ _).mp hTimezone⟩
+  · simp only [bind_ok, pure_ok] at read
+    obtain ⟨u, hShape, rfl⟩ := read
+    exact ⟨rfl, Proofs.Formats.Feather.V1.Metadata.tableShape_ok_iff.mp hShape⟩
+  · simp only [bind_ok, pure_ok] at read
+    obtain ⟨u, hShape, unit, hUnit, rfl⟩ := read
+    obtain ⟨field, bound⟩ := readTimeUnit_sound wire hUnit
+    exact ⟨rfl, Proofs.Formats.Feather.V1.Metadata.tableShape_ok_iff.mp hShape, field, bound⟩
+  · cases read
+
+theorem readTemporalUnion_sound {bytes : KBytes} {table : FBTable} {tag : Nat} {kind : Kind}
+    (field : ScalarField bytes table 2 1 tag)
+    (read : readTemporalUnion bytes table tag = .ok kind) :
+    UnionWire bytes table kind := by
+  simp only [readTemporalUnion, bind_ok, checkCode_ok, decide_eq_true_eq, requireSome_ok,
+    pure_ok] at read
+  obtain ⟨u, _, ref, hRef, position, rfl, member, hMember, metadata, hMetadata, rfl⟩ := read
+  obtain ⟨rfl, memberWire⟩ := (readFBTable_ok_iff _ _ _).mp hMember
+  obtain ⟨tagEq, fields⟩ := readTemporalTable_sound memberWire hMetadata
+  exact ⟨tagEq ▸ field, member.start, (reference_ok_iff _ _ _ _).mp hRef, member, rfl,
+    memberWire, fields⟩
+
 theorem readUnion_sound {bytes : KBytes} {table : FBTable} {kind : Kind}
     (wire : TableAt bytes table) (read : readUnion bytes table = .ok kind) :
     UnionWire bytes table kind := by
@@ -67,12 +106,14 @@ theorem readUnion_sound {bytes : KBytes} {table : FBTable} {kind : Kind}
         simp only [h, Except.map, Except.ok.injEq] at read
         subst read
         exact ⟨field, (absent_ok_iff _ _ _).mp (by cases u; exact h)⟩
-    · simp only [readCategoryUnion, bind_ok, checkCode_ok, decide_eq_true_eq, requireSome_ok,
-        pure_ok] at read
-      obtain ⟨tag', hTag', u, rfl, ref, hRef, position, rfl, metadata, hMetadata, rfl⟩ := read
-      obtain ⟨category, start, categoryWire, fields⟩ := readCategory_sound hMetadata
-      exact ⟨(scalar_ok_iff _ _ _ _ _ hStop).mp hTag', position,
-        (reference_ok_iff _ _ _ _).mp hRef, category, start, categoryWire, fields⟩
+    · split at read
+      · simp only [readCategoryUnion, bind_ok, checkCode_ok, decide_eq_true_eq, requireSome_ok,
+          pure_ok] at read
+        obtain ⟨tag', hTag', u, rfl, ref, hRef, position, rfl, metadata, hMetadata, rfl⟩ := read
+        obtain ⟨category, start, categoryWire, fields⟩ := readCategory_sound hMetadata
+        exact ⟨(scalar_ok_iff _ _ _ _ _ hStop).mp hTag', position,
+          (reference_ok_iff _ _ _ _).mp hRef, category, start, categoryWire, fields⟩
+      · exact readTemporalUnion_sound field read
 
 theorem readColumnKind_sound {bytes : KBytes} {position : Nat}
     {column : Silmaril.Formats.Feather.V1.Column} {kind : Kind}
@@ -185,6 +226,7 @@ theorem checkColumnKind_sound {input : KBytes} {numRows index cursor : Nat}
   | plain =>
     exact Proofs.Formats.Feather.V1.Plain.checkColumn_sound (mapError_ok.mp checked)
   | category metadata => exact checkCategoryColumn_sound checked
+  | temporal metadata => cases checked
 
 theorem checkColumns_sound {input : KBytes} {limit numRows : Nat} :
     ∀ {index cursor : Nat} {columns : List Silmaril.Formats.Feather.V1.Column}
@@ -273,7 +315,7 @@ theorem plain_no_value {bytes : KBytes} {table : FBTable}
   | present slot _ => cases slotAt_unique wire.2 slot
 
 /-- A stored or elided `NONE` tag together with a present union value has no
-kind at all: neither the `plain` nor the `category` case applies. -/
+kind at all: no `UnionWire` case applies. -/
 theorem none_tag_with_value {bytes : KBytes} {table : FBTable}
     (tag : ScalarField bytes table 2 1 0) {position : Nat}
     (value : RefField bytes table 3 (some position)) (kind : Kind) :
@@ -284,6 +326,10 @@ theorem none_tag_with_value {bytes : KBytes} {table : FBTable}
     intro wire
     have := scalarField_unique tag wire.1
     omega
+  | temporal metadata =>
+    intro wire
+    have := scalarField_unique tag wire.1
+    cases metadata <;> simp [Temporal.tag] at this
 
 /-- A `CategoryMetadata` tag without a union value has no kind. -/
 theorem category_tag_without_value {bytes : KBytes} {table : FBTable}
@@ -295,6 +341,13 @@ theorem category_tag_without_value {bytes : KBytes} {table : FBTable}
     have := scalarField_unique tag wire.1
     omega
   | category metadata =>
+    intro wire
+    obtain ⟨_, position, ref, _⟩ := wire
+    cases missing with
+    | absent slot =>
+      cases ref with
+      | present slot' _ => cases slotAt_unique slot slot'
+  | temporal metadata =>
     intro wire
     obtain ⟨_, position, ref, _⟩ := wire
     cases missing with

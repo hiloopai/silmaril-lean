@@ -360,8 +360,12 @@ directly after them.
 [`category-utf8.feather`](../../tests/formats/feather-v1/category-utf8.feather)
 has a kernel-checked witness with exactly
 `kinds = [category ⟨utf8 levels at 40, length 3, 32 bytes⟩, ordered = false]`
-and the projected table. The checker rejects union tag 2 with a typed error;
-that is a statement about the checker.
+and the projected table. The metadata relation also reads the temporal union
+members (tags 2–4, `Kind.temporal`), but the profile's column relation admits
+no temporal column (`V1.Physical` does). A tag-2 mutation of this fixture,
+whose union value is still a `CategoryMetadata` table, is rejected as
+malformed metadata. Tag 5 is rejected with a typed error, and `UnionWire` has
+no case for it. Both are statements about the checker.
 
 A second fixture,
 [`category-widths.feather`](../../tests/formats/feather-v1/category-widths.feather),
@@ -374,7 +378,7 @@ no cells for the other widths.
 
 Not admitted: unsigned index types (`UINT8`–`UINT64`, which the IDL defines),
 level types other than `utf8`, null levels, other placements, and timestamp,
-date and time metadata.
+date and time columns. Their metadata is read, and `V1.Physical` relates them.
 
 The explicit `NONE` case has its own fixture,
 [`explicit-none.feather`](../../tests/formats/feather-v1/explicit-none.feather).
@@ -538,9 +542,29 @@ The kernel proves two PyArrow 26.0.1 fixtures:
   ([`Physical/CategoryExamples.lean`](../../Silmaril/Formats/Feather/V1/Physical/CategoryExamples.lean)).
   The CATEGORY, fixed-width and variable-width checkers each reject it.
 
+The layer also admits columns with temporal metadata. The metadata relation
+reads `TimestampMetadata` (`unit`, optional `timezone`, read as `""` when
+absent), `DateMetadata` and `TimeMetadata` (`unit`), with `TimeUnit` codes
+0–3. A temporal column is a `Fixed.ColumnWire` tagged with that metadata. Its
+stored type must be the one the pinned writer uses (`ToFlatbufferType`):
+`INT64` for timestamps, and `INT32` for `date32` and `time32`. The time unit
+must be `SECOND` or `MILLISECOND`, because the writer emits `TimeMetadata`
+only for `time32` (its `time64` visitor returns `NotImplemented`). The cells
+are the raw stored integers. No conversion to instants, dates or times of day
+is claimed, and the unit and timezone are only recorded.
+
+The PyArrow 26.0.1 fixture
+[`temporal.feather`](../../tests/formats/feather-v1/temporal.feather) has
+`timestamp[ns, tz=UTC]`, `timestamp[s]`, `date32`, `time32[ms]` and
+`large_utf8` columns, each with a null. The kernel proves its exact columns
+([`Physical/TemporalExamples.lean`](../../Silmaril/Formats/Feather/V1/Physical/TemporalExamples.lean)).
+They include the stored timezone `"UTC"` and the empty one, and the CATEGORY
+checker rejects this file at its first temporal column. PyArrow refuses
+`date64`, `time64` and `duration` in V1.
+
 Not covered here:
 
-* temporal metadata;
+* logical temporal values;
 * padding bytes;
 * the version lattice. The shared carrier and the lattice are unchanged.
 
@@ -579,8 +603,9 @@ to `Lz4.readFile` is not proved yet.
 | V1 `FEA1` framing: magic, metadata length trailer, bounds | [feather.cc][v1cc] | Proof | `V1.LegacyFraming`; fixture framing by `decide` |
 | V1 `CTable`/`Column`/`PrimitiveArray` from the metadata bytes; vector order | [feather.fbs][v1fbs] | Proof | `Metadata.MetadataAt`, `readTableMetadata_ok_iff`, fixture `fixture_metadata` |
 | V1 signed scalars are non-negative | [feather.fbs][v1fbs] | Proof | `NonnegativeField`; negative `num_rows` mutation has no `MetadataAt` |
-| V1 CATEGORY columns: union tag 1, `CategoryMetadata` (levels, `ordered`), signed `INT8`/`INT16`/`INT32`/`INT64` indices, nullable, `utf8` levels after the indices | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, metadata and checker soundness, fixture with physical kinds), checker rejection of tag 2 | `V1.Category.Wire`, `readMetadata_sound`, `readFile_sound`, `Category.Examples.fixture_wire`, `timestampTag_rejected` |
-| V1 timestamp, date and time union metadata; CATEGORY with unsigned indices, non-`utf8` levels, null levels or other placements; explicit `NONE` in the PLAIN and INT32 subprofiles | [feather.fbs][v1fbs] | Unsupported | no `UnionWire` case; the `Category` profile restrictions |
+| V1 CATEGORY columns: union tag 1, `CategoryMetadata` (levels, `ordered`), signed `INT8`/`INT16`/`INT32`/`INT64` indices, nullable, `utf8` levels after the indices | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, metadata and checker soundness, fixture with physical kinds), checker rejection of a malformed tag-2 value and of tag 5 | `V1.Category.Wire`, `readMetadata_sound`, `readFile_sound`, `Category.Examples.fixture_wire`, `timestampTag_rejected`, `unknownTag_rejected` |
+| V1 timestamp, date and time union metadata (`unit`, `timezone`) with raw stored `INT64`/`INT32` cells, writer's stored types, `time32` units only | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (metadata and checker soundness, fixture with UTC and naive timestamps, date and time); no logical conversion | `Category.TemporalTable`, `Physical.ColumnWire.temporal`, `Physical.TemporalExamples.fixture_wire` |
+| V1 CATEGORY with unsigned indices, non-`utf8` levels, null levels or other placements; explicit `NONE` in the PLAIN and INT32 subprofiles; temporal columns in the CATEGORY profile | [feather.fbs][v1fbs] | Unsupported | the `Category` profile restrictions |
 | V1 null-free PLAIN `int32` buffers, canonical writer layout | [feather.cc][v1cc] | Proof | `Int32.Wire`, `readPlainInt32_eq_ok_iff`, `fixture_wire_explicit` |
 | V1 fixed-width PLAIN `INT8`–`INT64`, `UINT8`–`UINT64`, `FLOAT`, `DOUBLE`, bit-packed `BOOL`, nullable, to physical scalars (float bits kept) | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture with extremes) | `V1.Fixed.Wire`, `Fixed.readFile_sound`, `Fixed.Examples.fixture_wire`; no table carrier yet |
 | V1 nullable PLAIN `int32` and `utf8` (validity bitmap, offsets, UTF-8 data), canonical writer layout | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture) | `V1.Plain.Wire`, `readPlain_sound`, `V1.Plain.Examples.fixture_wire` |

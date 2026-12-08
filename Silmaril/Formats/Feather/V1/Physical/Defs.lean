@@ -21,7 +21,13 @@ of its kind, tagged with that kind:
   not the projected labels: they are the signed index scalars (read by
   `Fixed.cellAt`) and the `utf8` levels as byte cells (read by
   `Binary.cellAt` from the separate levels buffer), together with the
-  `CategoryMetadata` (`levels` array and `ordered`).
+  `CategoryMetadata` (`levels` array and `ordered`);
+* `Fixed.ColumnWire` again for columns with `TimestampMetadata`,
+  `DateMetadata` or `TimeMetadata`, tagged with that metadata. The stored type
+  must be the one the writer uses (`INT64` for timestamps, `INT32` for dates
+  and `time32`), and a time unit must be `SECOND` or `MILLISECOND`. The cells
+  are the raw stored integers. This layer does not convert them to dates,
+  times or instants, and does not interpret the unit or the timezone.
 
 The metadata walk is the CATEGORY profile's: `Category.MetadataAt` /
 `Category.readMetadata`, with each column's `Category.Kind` given by its
@@ -33,8 +39,7 @@ at the metadata. The physical columns keep that order.
 
 `Fixed.Wire`, `Binary.Wire` and `Category.Wire` all embed into `Wire`
 (`of_fixed`, `of_binary`, `of_category` in `Physical.Thms`). Like those
-layers, this one uses no table carrier. Timestamp, date and time metadata are
-not admitted. -/
+layers, this one uses no table carrier. -/
 
 namespace Silmaril.Formats.Feather.V1.Physical
 
@@ -49,11 +54,15 @@ inductive Cells where
   levels, in their own order. -/
   | category (metadata : Category.Levels) (indices : List (Option Fixed.Scalar))
       (levels : List (Option ByteArray))
+  /-- A column with temporal metadata: the metadata and the raw stored
+  integers. No logical date or time value is derived from them. -/
+  | temporal (metadata : Category.Temporal) (cells : List (Option Fixed.Scalar))
   deriving DecidableEq
 
 /-- The union kind the cells stand for. -/
 def Cells.kind : Cells → Category.Kind
   | .category metadata _ _ => .category metadata
+  | .temporal metadata _ => .temporal metadata
   | _ => .plain
 
 /-- The index cells of a CATEGORY column, as fixed-width scalars. -/
@@ -80,6 +89,10 @@ inductive ColumnWire (input : KBytes) (numRows start : Nat) (column : Column) : 
       ColumnWire input numRows start column
         (.category metadata (indexCells input numRows start column)
           (levelCells input start column metadata))
+  | temporal {metadata : Category.Temporal} {cells : List (Option Fixed.Scalar)} :
+      column.values.type = metadata.valuesType → metadata.written = true →
+      Fixed.ColumnWire input numRows start column cells →
+      ColumnWire input numRows start column (.temporal metadata cells)
 
 inductive ColumnsWire (input : KBytes) (numRows : Nat) :
     Nat → List Column → List Cells → Nat → Prop
@@ -124,6 +137,7 @@ inductive ProfileError where
   | fixed (error : Fixed.ProfileError)
   | variable (error : Binary.ProfileError)
   | category (error : Category.ProfileError)
+  | temporal (index : Nat)
   | unsupportedType (index : Nat)
   | trailingBytes (cursor : Nat)
   deriving DecidableEq, Repr
@@ -152,6 +166,12 @@ def checkColumn (input : KBytes) (numRows index cursor : Nat) (column : Column) 
     | .ok _ => .ok (.category metadata (indexCells input numRows cursor column)
         (levelCells input cursor column metadata))
     | .error error => .error (.category error)
+  | .temporal metadata =>
+    if column.values.type = metadata.valuesType ∧ metadata.written = true then
+      match Fixed.checkColumn input numRows index cursor column with
+      | .ok cells => .ok (.temporal metadata cells)
+      | .error error => .error (.fixed error)
+    else .error (.temporal index)
 
 def checkColumns (input : KBytes) (limit numRows : Nat) :
     Nat → Nat → List Column → List Category.Kind → Except ProfileError (List Cells)
