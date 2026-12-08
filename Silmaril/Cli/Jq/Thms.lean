@@ -56,14 +56,19 @@ theorem addBinding_first_wins (bs : List VarBinding) (b : VarBinding)
   simp [addBinding, h]
 
 theorem parseArgs_help_early (rest : List String) : parseArgs ("-h" :: rest) = .help := rfl
-theorem parseArgs_help_long_early (rest : List String) : parseArgs ("--help" :: rest) = .help := rfl
+theorem parseArgs_help_long_early (rest : List String) :
+    parseArgs ("--help" :: rest) = .help := by
+  simp [parseArgs, parseLoop, isOptish]
 theorem parseArgs_version_early (rest : List String) : parseArgs ("-V" :: rest) = .version := rfl
 theorem parseArgs_version_long_early (rest : List String) :
-    parseArgs ("--version" :: rest) = .version := rfl
+    parseArgs ("--version" :: rest) = .version := by
+  simp [parseArgs, parseLoop, isOptish]
 theorem parseArgs_buildConfig_early (rest : List String) :
-    parseArgs ("--build-configuration" :: rest) = .buildConfiguration := rfl
+    parseArgs ("--build-configuration" :: rest) = .buildConfiguration := by
+  simp [parseArgs, parseLoop, isOptish]
 theorem parseArgs_runTests_early (rest : List String) :
-    parseArgs ("--run-tests" :: rest) = .runTests rest := rfl
+    parseArgs ("--run-tests" :: rest) = .runTests rest := by
+  simp [parseArgs, parseLoop, isOptish]
 
 theorem parseArgs_double_dash_stops_options :
     parseArgs ["--", "-h"] = .parsed { program := some "-h" } := rfl

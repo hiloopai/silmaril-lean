@@ -398,91 +398,89 @@ def parseLoop (raw : RawFlags) (argsDone : Bool) (posMode : PosArgMode) :
             argsDone posMode rest
         | .files =>
           parseLoop { raw with files := raw.files ++ [tok] } argsDone posMode rest
-    else if tok == "--" then
-      parseLoop raw true posMode rest
     else
       match tok.toList with
+      | ['-', '-'] => parseLoop raw true posMode rest
       | '-' :: '-' :: longChars =>
-        let name := String.ofList longChars
-        match name with
-        | "slurp" => parseLoop { raw with slurp := true } argsDone posMode rest
-        | "raw-output" => parseLoop { raw with rawOutput := true } argsDone posMode rest
-        | "raw-output0" =>
+        match tok with
+        | "--slurp" => parseLoop { raw with slurp := true } argsDone posMode rest
+        | "--raw-output" => parseLoop { raw with rawOutput := true } argsDone posMode rest
+        | "--raw-output0" =>
           parseLoop { raw with rawOutput := true, rawNoLf := true, rawOutput0 := true }
             argsDone posMode rest
-        | "join-output" =>
+        | "--join-output" =>
           parseLoop { raw with rawOutput := true, rawNoLf := true } argsDone posMode rest
-        | "compact-output" =>
+        | "--compact-output" =>
           parseLoop { raw with indent := .compact } argsDone posMode rest
-        | "color-output" => parseLoop { raw with colorOutput := true } argsDone posMode rest
-        | "monochrome-output" =>
+        | "--color-output" => parseLoop { raw with colorOutput := true } argsDone posMode rest
+        | "--monochrome-output" =>
           parseLoop { raw with noColorOutput := true } argsDone posMode rest
-        | "ascii-output" => parseLoop { raw with asciiOutput := true } argsDone posMode rest
-        | "unbuffered" => parseLoop { raw with unbuffered := true } argsDone posMode rest
-        | "sort-keys" => parseLoop { raw with sortKeys := true } argsDone posMode rest
-        | "raw-input" => parseLoop { raw with rawInput := true } argsDone posMode rest
-        | "null-input" => parseLoop { raw with nullInput := true } argsDone posMode rest
-        | "from-file" => parseLoop { raw with fromFile := true } argsDone posMode rest
-        | "binary" =>
+        | "--ascii-output" => parseLoop { raw with asciiOutput := true } argsDone posMode rest
+        | "--unbuffered" => parseLoop { raw with unbuffered := true } argsDone posMode rest
+        | "--sort-keys" => parseLoop { raw with sortKeys := true } argsDone posMode rest
+        | "--raw-input" => parseLoop { raw with rawInput := true } argsDone posMode rest
+        | "--null-input" => parseLoop { raw with nullInput := true } argsDone posMode rest
+        | "--from-file" => parseLoop { raw with fromFile := true } argsDone posMode rest
+        | "--binary" =>
           parseLoop { raw with debug := { raw.debug with binaryMode := true } }
             argsDone posMode rest
-        | "tab" => parseLoop { raw with indent := .tab } argsDone posMode rest
-        | "seq" => parseLoop { raw with seq := true } argsDone posMode rest
-        | "stream" => parseLoop { raw with stream := true } argsDone posMode rest
-        | "stream-errors" =>
+        | "--tab" => parseLoop { raw with indent := .tab } argsDone posMode rest
+        | "--seq" => parseLoop { raw with seq := true } argsDone posMode rest
+        | "--stream" => parseLoop { raw with stream := true } argsDone posMode rest
+        | "--stream-errors" =>
           parseLoop { raw with stream := true, streamErrors := true } argsDone posMode rest
-        | "exit-status" => parseLoop { raw with exitStatus := true } argsDone posMode rest
-        | "args" => parseLoop raw argsDone .strings rest
-        | "jsonargs" => parseLoop raw argsDone .json rest
-        | "debug-dump-disasm" =>
+        | "--exit-status" => parseLoop { raw with exitStatus := true } argsDone posMode rest
+        | "--args" => parseLoop raw argsDone .strings rest
+        | "--jsonargs" => parseLoop raw argsDone .json rest
+        | "--debug-dump-disasm" =>
           parseLoop { raw with debug := { raw.debug with dumpDisasm := true } }
             argsDone posMode rest
-        | "debug-trace=all" =>
+        | "--debug-trace=all" =>
           parseLoop { raw with debug := { raw.debug with traceAll := true } }
             argsDone posMode rest
-        | "debug-trace" =>
+        | "--debug-trace" =>
           parseLoop { raw with debug := { raw.debug with trace := true } }
             argsDone posMode rest
-        | "help" => .help
-        | "version" => .version
-        | "build-configuration" => .buildConfiguration
-        | "run-tests" => .runTests rest
-        | "library-path" =>
+        | "--help" => .help
+        | "--version" => .version
+        | "--build-configuration" => .buildConfiguration
+        | "--run-tests" => .runTests rest
+        | "--library-path" =>
           match rest with
           | dir :: rest' => parseLoop (addLibPath raw dir) argsDone posMode rest'
           | [] => .error (.missingArg "--library-path")
-        | "indent" =>
+        | "--indent" =>
           match rest with
           | val :: rest' =>
             match parseIndent val with
             | some ind => parseLoop { raw with indent := ind } argsDone posMode rest'
             | none => .error (.invalidIndent val)
           | [] => .error (.missingArg "--indent")
-        | "arg" =>
+        | "--arg" =>
           match rest with
           | varName :: val :: rest' =>
             parseLoop { raw with bindings := addBinding raw.bindings (.arg varName val) }
               argsDone posMode rest'
           | _ => .error (.missingArg "--arg")
-        | "argjson" =>
+        | "--argjson" =>
           match rest with
           | varName :: val :: rest' =>
             parseLoop { raw with bindings := addBinding raw.bindings (.argJson varName val) }
               argsDone posMode rest'
           | _ => .error (.missingArg "--argjson")
-        | "rawfile" =>
+        | "--rawfile" =>
           match rest with
           | varName :: path :: rest' =>
             parseLoop { raw with bindings := addBinding raw.bindings (.rawFile varName path) }
               argsDone posMode rest'
           | _ => .error (.missingArg "--rawfile")
-        | "slurpfile" =>
+        | "--slurpfile" =>
           match rest with
           | varName :: path :: rest' =>
             parseLoop { raw with bindings := addBinding raw.bindings (.slurpFile varName path) }
               argsDone posMode rest'
           | _ => .error (.missingArg "--slurpfile")
-        | other => .error (.unknownLong other)
+        | _ => .error (.unknownLong (String.ofList longChars))
       | '-' :: shortChars =>
         match parseShortCluster raw shortChars with
         | .done raw' => parseLoop raw' argsDone posMode rest

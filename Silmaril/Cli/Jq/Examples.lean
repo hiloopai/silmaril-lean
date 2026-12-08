@@ -42,119 +42,119 @@ example :
         inputSources := .stdin
         libPaths := ["/opt/jq"]
         debug := {}
-      } := rfl
+      } := by decide
 
 /-- Separate `-L dir` and multiple `-L` paths preserve order. -/
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["-L", "/a", "-L/b", "."]) with
     | .run p => p.libPaths
-    | _ => []) = ["/a", "/b"] := rfl
+    | _ => []) = ["/a", "/b"] := by decide
 
 /-- `--` stops option parsing; `"-"` is a non-option filename. -/
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["--", ".", "-"]) with
     | .run p => (p.filter, p.inputSources)
-    | _ => (.defaultIdentity, .stdin)) = (.inline ".", .files ["-"]) := rfl
+    | _ => (.defaultIdentity, .stdin)) = (.inline ".", .files ["-"]) := by decide
 
 /-- Indentation last-wins across `-c`, `--indent`, and `--tab`. -/
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["-c", "--indent", "4", "."]) with
     | .run p => p.outputMode.indent
-    | _ => .compact) = .spaces ⟨4, by decide⟩ := rfl
+    | _ => .compact) = .spaces ⟨4, by decide⟩ := by decide
 
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["--indent", "4", "-c", "."]) with
     | .run p => p.outputMode.indent
-    | _ => .tab) = .compact := rfl
+    | _ => .tab) = .compact := by decide
 
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["--indent", "-1", "."]) with
     | .run p => p.outputMode.indent
-    | _ => .compact) = .tab := rfl
+    | _ => .compact) = .tab := by decide
 
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["--indent", "0", "."]) with
     | .run p => p.outputMode.indent
-    | _ => .compact) = .spaces ⟨0, by decide⟩ := rfl
+    | _ => .compact) = .spaces ⟨0, by decide⟩ := by decide
 
 example :
-    parseArgs ["--indent", "8", "."] = .error (.invalidIndent "8") := rfl
+    parseArgs ["--indent", "8", "."] = .error (.invalidIndent "8") := by decide
 
 /-- Color precedence: `-M` beats `-C` in both orders; `NO_COLOR` non-empty disables TTY color. -/
 example :
     (match normalize TtyCtx.interactive none (parseArgs ["-C", "-M", "."]) with
     | .run p => p.outputMode.colorOutput
-    | _ => true) = false := rfl
+    | _ => true) = false := by decide
 
 example :
     (match normalize TtyCtx.interactive none (parseArgs ["-M", "-C", "."]) with
     | .run p => p.outputMode.colorOutput
-    | _ => true) = false := rfl
+    | _ => true) = false := by decide
 
 example :
     (match normalize TtyCtx.interactive (some "1") (parseArgs ["."]) with
     | .run p => p.outputMode.colorOutput
-    | _ => true) = false := rfl
+    | _ => true) = false := by decide
 
 example :
     (match normalize TtyCtx.interactive (some "") (parseArgs ["."]) with
     | .run p => p.outputMode.colorOutput
-    | _ => false) = true := rfl
+    | _ => false) = true := by decide
 
 example :
     (match normalize TtyCtx.interactive (some "1") (parseArgs ["-C", "."]) with
     | .run p => p.outputMode.colorOutput
-    | _ => false) = true := rfl
+    | _ => false) = true := by decide
 
 /-- Output string/separator interactions: `-r -a`, `-j`, `--raw-output0`. -/
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["-ra", "."]) with
     | .run p => (p.outputMode.stringMode, p.outputMode.separator)
-    | _ => (.json, .nul)) = (.rawAscii, .newline) := rfl
+    | _ => (.json, .nul)) = (.rawAscii, .newline) := by decide
 
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["-j", "."]) with
     | .run p => (p.outputMode.stringMode, p.outputMode.separator)
-    | _ => (.json, .nul)) = (.raw, .none) := rfl
+    | _ => (.json, .nul)) = (.raw, .none) := by decide
 
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["--raw-output0", "."]) with
     | .run p => (p.outputMode.stringMode, p.outputMode.separator)
-    | _ => (.json, .newline)) = (.raw, .nul) := rfl
+    | _ => (.json, .newline)) = (.raw, .nul) := by decide
 
 /-- Input mode interactions: `-R` overrides `--stream`; `--stream-errors` implies `--stream`. -/
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["-R", "--stream", "."]) with
     | .run p => p.inputMode
-    | _ => .rawSlurp) = .rawLines := rfl
+    | _ => .rawSlurp) = .rawLines := by decide
 
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["-s", "--stream-errors", "--seq", "."]) with
     | .run p => p.inputMode
-    | _ => .rawLines) = .jsonStreamSlurp true true := rfl
+    | _ => .rawLines) = .jsonStreamSlurp true true := by decide
 
 /-- Named bindings are first-wins; `--args` and `--jsonargs` can be switched mid-command. -/
 example :
     (match normalize TtyCtx.pipes none
       (parseArgs ["--arg", "x", "first", "--argjson", "x", "{bad", "--args", ".", "a", "--jsonargs", "1"]) with
     | .run p => (p.bindings, p.positionals)
-    | _ => ([], [])) = ([.arg "x" "first"], [.string "a", .json "1"]) := rfl
+    | _ => ([], [])) = ([.arg "x" "first"], [.string "a", .json "1"]) := by decide
 
 /-- Early-exit info options win even with trailing unknown flags. -/
 example :
-    parseArgs ["-V", "--does-not-exist"] = .version := rfl
+    parseArgs ["-V", "--does-not-exist"] = .version := by decide
 
 example :
-    parseArgs ["-nh", "--does-not-exist"] = .help := rfl
+    parseArgs ["-nh", "--does-not-exist"] = .help := by decide
 
 /-- Interactive TTY without a filter is a usage error; non-TTY defaults to `.`. -/
 example :
-    normalize TtyCtx.interactive none (parseArgs []) = .usageError .missingFilter := rfl
+    normalize TtyCtx.interactive none (parseArgs []) = .usageError .missingFilter := by decide
 
 example :
     (match normalize TtyCtx.pipes none (parseArgs []) with
     | .run p => p.filter
-    | _ => .inline "") = .defaultIdentity := rfl
+    | _ => .inline "") = .defaultIdentity := by decide
 
 /-! ## Minimal toy backend demonstrating the integration API -/
 
@@ -260,58 +260,58 @@ def dotConv : PathConv := fun p => some ⟨".", [p]⟩
 /-- `-V` prints `jq-1.8.1\n` and exits `0`. -/
 example :
     exec toyBackend TtyCtx.pipes dotConv { args := ["-V"] } =
-      { stdout := utf8 "jq-1.8.1\n", stderr := [], exit := 0 } := rfl
+      { stdout := utf8 "jq-1.8.1\n", stderr := [], exit := 0 } := by decide
 
 /-- `-e` with truthy output exits `0`, falsy exits `1`, empty output exits `4`. -/
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "."], stdin := utf8 "true" }).exit = 0 := rfl
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "."], stdin := utf8 "true" }).exit = 0 := by decide
 
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "."], stdin := utf8 "false" }).exit = 1 := rfl
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "."], stdin := utf8 "false" }).exit = 1 := by decide
 
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "empty"], stdin := utf8 "true" }).exit = 4 := rfl
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "empty"], stdin := utf8 "true" }).exit = 4 := by decide
 
 /-- Multi-input `-e`: second input emits nothing, so `lastResult` from first (`true`) yields exit `0`. -/
 example :
     (exec toyBackend TtyCtx.pipes dotConv
-      { args := ["-e", "select(.)"], stdin := utf8 "true false" }).exit = 0 := rfl
+      { args := ["-e", "select(.)"], stdin := utf8 "true false" }).exit = 0 := by decide
 
 /-- Compile error exits `3`, runtime error exits `5`, `halt_error(7)` exits `7`. -/
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["???"], stdin := utf8 "true" }).exit = 3 := rfl
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["???"], stdin := utf8 "true" }).exit = 3 := by decide
 
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["error"], stdin := utf8 "true" }).exit = 5 := rfl
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["error"], stdin := utf8 "true" }).exit = 5 := by decide
 
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["halt7"], stdin := utf8 "true" }).exit = 7 := rfl
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["halt7"], stdin := utf8 "true" }).exit = 7 := by decide
 
 /-- Missing `-f` filter file exits `2`; present `-f` file runs the filter. -/
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["-f", "missing.jq"] }).exit = 2 := rfl
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["-f", "missing.jq"] }).exit = 2 := by decide
 
 example :
     let fs := Fs.ofList [(⟨".", ["f.jq"]⟩, utf8 "false")]
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["-ef", "f.jq"], stdin := utf8 "true", fs := fs }).exit = 1 := rfl
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["-ef", "f.jq"], stdin := utf8 "true", fs := fs }).exit = 1 := by decide
 
 /-- Parse error is fatal (exit `5`) normally, but non-fatal under `--seq` (continues to `true`, exit `0`). -/
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["."], stdin := utf8 "bad true" }).exit = 5 := rfl
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["."], stdin := utf8 "bad true" }).exit = 5 := by decide
 
 example :
     let r := exec toyBackend TtyCtx.pipes dotConv { args := ["--seq", "."], stdin := utf8 "bad true" }
-    (r.stdout, r.exit) = (utf8 "true\n", 0) := rfl
+    (r.stdout, r.exit) = (utf8 "true\n", 0) := by decide
 
 /-- First-wins `--arg` prevents invalid duplicate `--argjson` from causing a usage error. -/
 example :
     (exec toyBackend TtyCtx.pipes dotConv
-      { args := ["--arg", "x", "ok", "--argjson", "x", "invalid", "-n", "."] }).exit = 0 := rfl
+      { args := ["--arg", "x", "ok", "--argjson", "x", "invalid", "-n", "."] }).exit = 0 := by decide
 
 /-- `--raw-output0` rejects strings containing NUL with exit `5`. -/
 example :
     (exec toyBackend TtyCtx.pipes dotConv
-      { args := ["-R", "--raw-output0", "."], stdin := [97, 0, 98] }).exit = 5 := rfl
+      { args := ["-R", "--raw-output0", "."], stdin := [97, 0, 98] }).exit = 5 := by decide
 
 /-! ## Institution satisfaction transfer (`L3 → L2` and `L3 → L1`) -/
 
