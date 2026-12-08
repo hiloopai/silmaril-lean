@@ -82,6 +82,7 @@ def freeInterpHom (A : MonadImpl I) : ImplHom (freeMonadImpl I) A where
     letI : MonadInterface I A.Monad := ⟨A.perform⟩
     FreeI.interp m
   isMonadMorphism :=
+    letI : _root_.Monad (freeMonadImpl I).Monad := (freeMonadImpl I).instMonad
     letI : _root_.Monad A.Monad := A.instMonad
     letI : @LawfulMonad A.Monad A.instMonad := A.instLawful
     letI : MonadInterface I A.Monad := ⟨A.perform⟩
@@ -97,13 +98,15 @@ def freeInterpHom (A : MonadImpl I) : ImplHom (freeMonadImpl I) A where
 theorem freeInterpHom_unique {A : MonadImpl I} (f : ImplHom (freeMonadImpl I) A) :
     f = freeInterpHom A := by
   apply ImplHom.ext; intro R; funext m
-  letI : _root_.Monad A.Monad := A.instMonad
-  letI : @LawfulMonad A.Monad A.instMonad := A.instLawful
-  letI : MonadInterface I A.Monad := ⟨A.perform⟩
-  exact interp_unique_monad
+  show f.map R m = @FreeI.interp I A.Monad A.instMonad A.instLawful ⟨A.perform⟩ R m
+  exact @interp_unique_monad I A.Monad A.instMonad A.instLawful ⟨A.perform⟩
     (η := fun R m => f.map R m)
-    (h_pure := fun a => f.isMonadMorphism.pure_comm a)
-    (h_bind := fun m g => f.isMonadMorphism.bind_comm m g)
+    (h_pure := fun a =>
+        @IsMonadMorphism.pure_comm (freeMonadImpl I).Monad A.Monad
+          (freeMonadImpl I).instMonad A.instMonad f.map f.isMonadMorphism a)
+    (h_bind := fun m g =>
+        @IsMonadMorphism.bind_comm (freeMonadImpl I).Monad A.Monad
+          (freeMonadImpl I).instMonad A.instMonad f.map f.isMonadMorphism m g)
     (h_perform := fun c => by
         have := f.perform_comm c
         simp only [freeMonadImpl] at this
