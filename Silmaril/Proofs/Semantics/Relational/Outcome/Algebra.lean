@@ -129,8 +129,8 @@ theorem liftErrorToUB_safe_of_no_errors {inject : Error → Reason}
     (liftErrorToUB inject sem).Safe := by
   have hempty : {e : Error | Except.error e ∈ sem.results} = ∅ :=
     Set.eq_empty_of_forall_notMem noErr
-  simp only [liftErrorToUB, Explicit.Safe, Explicit.reasons, hsafe,
-    hempty, Set.image_empty, Set.empty_union]
+  change (sem.reasons ∪ inject '' {e | Except.error e ∈ sem.results}) = ∅
+  rw [hempty, Set.image_empty, Set.union_empty, hsafe]
 
 /-- `liftErrorToUB inject` is monotone in the standard `Explicit` order. -/
 theorem liftErrorToUB_monotone {inject : Error → Reason} :
@@ -431,14 +431,11 @@ theorem mapTotal_monotone (f : α → β) :
 
 /-- `mapUBPartial Except.ok = id` (the pure injection does not introduce UB). -/
 theorem mapUBPartial_ok (sem : UBOutcome α Reason) :
-    mapUBPartial Except.ok sem = sem := by
-  simp only [mapUBPartial]
-  exact Prod.ext (by
-    ext b
-    simp only [Set.mem_ofPred_eq]
-    exact ⟨fun ⟨a, ha, hinj⟩ => Except.ok.inj hinj ▸ ha,
-           fun hb => ⟨b, hb, rfl⟩⟩)
-    (by rw [Set.union_eq_left]; rintro _ ⟨_, _, habs⟩; cases habs)
+    mapUBPartial Except.ok sem = sem :=
+  Prod.ext
+    (Set.ext fun b => ⟨fun ⟨a, ha, hinj⟩ => Except.ok.inj hinj ▸ ha,
+                       fun hb => ⟨b, hb, rfl⟩⟩)
+    (Set.union_eq_left.mpr fun _ ⟨_, _, habs⟩ => nomatch habs)
 
 /-- `mapUBPartial` is monotone in the standard `Explicit` order when the
 function is fixed. -/
