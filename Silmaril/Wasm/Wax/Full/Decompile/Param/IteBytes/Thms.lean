@@ -13,20 +13,27 @@ distinct from the Wax UTF-8 source parse (`IteSourcePrefix`). Everything below h
 tree triple of the shared all-`i32` `if` model, **rotations included**. Three things are stated
 separately:
 
-* **Module and AST exactness, for any bytes in the grammar** (`decompileBytes_iMod_of_encodes`).
-  Any bytes that `Encodes` the Core module `iMod c a b` (the binary grammar of `BytesGrammar`)
-  decompile to exactly `iAst c a b`. The ingredients are `decompile_i` and the locals limit
-  (`iMod_withinLocalsLimit`; the model declares no locals). Names are not in the binary: the
-  decompiler generates `t_0`, `f_0`, `x_k` from indices. The one type, one function and one
-  export need no renumbering.
+* **AST exactness, for any bytes in the grammar** (`decompileBytes_iMod_of_encodes`). Any bytes
+  that `Encodes` the Core module `iMod c a b` (the binary grammar of `BytesGrammar`) decompile to
+  exactly the AST `iAst c a b`. Two steps compose:
+  * exact **Core** decoding, which is internal to the reused seam
+    `BytesGrammar.decompileBytes_of_encodes_decompile` (with the locals limit
+    `iMod_withinLocalsLimit`; the model declares no locals);
+  * production `Convert.decompile` on that Core module (`decompile_i`).
+
+  This file proves no new decoder equality. The Core model carries no source identifiers or
+  name metadata; its export name `"run"` is part of the module and is encoded. `decompile_i`
+  fixes the canonical identifiers `t_0`, `f_0`, `x_k` that the decompiler chooses from indices.
+  The one type, one function and one export need no renumbering.
 * **Encoder-produced bytes** (`decompileBytes_iMod_of_encoded`). When production
   `encodeModule? (iMod c a b) = .ok bs`, the bytes `bs` decompile to `iAst c a b`.
 * **Encoder success under the byte bound** (`iMod_encodeModule_ok`,
-  `iMod_encode_decompileBytes`). Production `encodeModule?` succeeds on `iMod c a b` when the
-  code-section size bound `iEncBound c a b < 2 ^ 32` holds (a u32 length). The type and export
-  section sizes are constants. The proof embeds the model as the `XTrees` function `iFnX c a b`
-  (`iMod_eq_xtreesModL`). The merged encoder lane (`XTreeModuleEncode`, `XTreeEncode`), with
-  `BTreeEncode`'s embedding, is used read-only.
+  `iMod_encode_decompileBytes`). Production `encodeModule?` succeeds on `iMod c a b` when
+  `iEncBound c a b < 2 ^ 32`. `iEncBound` is a sufficient upper bound on the code-section size,
+  not necessarily the actual size, so this condition guarantees the u32 length fits. The type and
+  export section bounds are constants. The proof embeds the model as the `XTrees` function
+  `iFnX c a b` (`iMod_eq_xtreesModL`). The merged encoder lane (`XTreeModuleEncode`,
+  `XTreeEncode`), with `BTreeEncode`'s embedding, is used read-only.
 
 Not claimed: a bytes fixpoint (that re-encoding gives the original bytes), bytes outside the
 grammar of `iMod c a b`, full binary coverage, lowering from source to binary, or semantics.
@@ -43,7 +50,8 @@ theorem iMod_withinLocalsLimit (c a b : BTree) :
     Silmaril.Wasm.Binary.Core.WithinLocalsLimit (iMod c a b) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.IteBytes.iMod_withinLocalsLimit c a b
 
-/-- **Exactness for any bytes in the grammar**: they decompile to `iAst c a b`. -/
+/-- **AST exactness for any bytes in the grammar**: they decompile to `iAst c a b`. The Core
+decoding is the reused `BytesGrammar` seam. -/
 theorem decompileBytes_iMod_of_encodes {c a b : BTree} {bytes : ByteArray}
     (he : Silmaril.Wasm.Binary.Core.Encodes bytes.data.toList (iMod c a b)) :
     Convert.decompileBytes bytes = .ok (iAst c a b) :=
@@ -59,12 +67,12 @@ theorem decompileBytes_iMod_of_encoded {c a b : BTree} {bs : List UInt8}
 theorem iMod_eq_xtreesModL (c a b : BTree) : iMod c a b = xtreesModL [("run", iFnX c a b)] :=
   Proofs.Wasm.Wax.Full.Decompile.Param.IteBytes.iMod_eq_x c a b
 
-/-- The `XTrees` code-section bound of the model is `iEncBound c a b`. -/
+/-- The encoder lane's code-section bound for the model is `iEncBound c a b`. -/
 theorem codeBound_iFnX (c a b : BTree) :
     xModCodeBound [("run", iFnX c a b)] = iEncBound c a b :=
   Proofs.Wasm.Wax.Full.Decompile.Param.IteBytes.codeBound_i c a b
 
-/-- **Encoder success**: production `encodeModule?` succeeds, under the code-section bound. -/
+/-- **Encoder success**: production `encodeModule?` succeeds under the sufficient bound. -/
 theorem iMod_encodeModule_ok (c a b : BTree) (hb : iEncBound c a b < 2 ^ 32) :
     ∃ bs, Silmaril.Wasm.Binaryen.Exe.encodeModule? (iMod c a b) = .ok bs :=
   Proofs.Wasm.Wax.Full.Decompile.Param.IteBytes.encodeModule_i c a b hb
