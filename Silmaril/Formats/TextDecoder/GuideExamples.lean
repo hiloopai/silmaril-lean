@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.TextDecoder.Bytes.Thms
 public import Silmaril.Formats.TextDecoder.Instances.Thms
+public import Silmaril.Formats.Unicode.TextDecoder.Thms
 public import Silmaril.Formats.Alphabets.Latin.Thms
 public import Silmaril.Formats.Alphabets.Semitic.Thms
 public import Silmaril.Formats.Charsets.TextDecoder.Thms
@@ -10,7 +11,7 @@ public import Silmaril.Formats.Charsets.TextDecoder.Thms
 # Text-encoding guide examples
 
 The Lean snippets of `docs/formats/text/encoding.md`, so that CI checks them. Keep the two in
-sync. The Unicode adapter snippets join once `Silmaril.Formats.Unicode.TextDecoder` is on `main`.
+sync.
 -/
 
 namespace Silmaril.Formats.TextDecoder.GuideExamples
@@ -33,6 +34,12 @@ example : ¬ ∃ u : ByteTextOrder, PDec.of utf8Dec ≤ u ∧ PDec.of latin1Dec 
   no_common_extension_utf8_latin1
 example : ¬ (graph utf8Dec ⊔ graph latin1Dec).Functional :=
   not_functional_sup_utf8_latin1
+
+-- Unicode: the foundation's UTF-8 decoder is strict UTF-8; lossy WTF-8 extends it.
+open Silmaril.Formats.Unicode in
+example : utf8Dec = Decoders.utf8StrictDec := Decoders.utf8Dec_eq_utf8StrictDec
+open Silmaril.Formats.Unicode in
+example : PDec.of utf8Dec ≤ PDec.of Decoders.wtf8LossyDec := Decoders.utf8Dec_le_wtf8LossyDec
 
 -- Alphabets are character decoders with coverage witnesses.
 open Silmaril.Formats.Alphabets in

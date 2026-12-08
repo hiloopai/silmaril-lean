@@ -12,13 +12,13 @@ sources:
 | [Alphabet catalog](../alphabets.md) | ordered and graphemic alphabets: Latin, radix digits, CLDR exemplars, kana, abjads, IPA | `Silmaril.Formats.Alphabets` |
 | [Legacy charsets](../../projects/charsets.md) | ISO/IEC 8859, windows-1252, EBCDIC, UTF-EBCDIC, Shift_JIS | `Silmaril.Formats.Charsets` |
 
-> **Status.** The foundation ([#9723](https://github.com/hiloopai/silmaril-lean/pull/9723)) is on
-> `main`, as are Unicode ([#9743](https://github.com/hiloopai/silmaril-lean/pull/9743)), the
-> alphabet catalog ([#9762](https://github.com/hiloopai/silmaril-lean/pull/9762)) and the legacy
-> charsets with their decoder bridges ([#9764](https://github.com/hiloopai/silmaril-lean/pull/9764)).
-> The Unicode decoder adapters (`Silmaril.Formats.Unicode.TextDecoder`,
-> [#9793](https://github.com/hiloopai/silmaril-lean/pull/9793)) are still an open pull request; the
-> statements marked #9793 are not on `main` until it merges.
+> **Status.** Everything described here is on `main`: the foundation
+> ([#9723](https://github.com/hiloopai/silmaril-lean/pull/9723)), Unicode
+> ([#9743](https://github.com/hiloopai/silmaril-lean/pull/9743)) and its decoder adapters
+> ([#9793](https://github.com/hiloopai/silmaril-lean/pull/9793)), the alphabet catalog
+> ([#9762](https://github.com/hiloopai/silmaril-lean/pull/9762)) and the legacy charsets with their
+> decoder bridges ([#9764](https://github.com/hiloopai/silmaril-lean/pull/9764)). PR numbers below
+> say where a result came from.
 
 ## Contents
 
@@ -80,10 +80,10 @@ example : ¬ (graph utf8Dec ⊔ graph latin1Dec).Functional :=
   not_functional_sup_utf8_latin1
 ```
 
-The families in open pull requests use the same shapes:
+The other families use the same shapes:
 
 ```lean
-public import Silmaril.Formats.Unicode.TextDecoder.Thms     -- #9793
+public import Silmaril.Formats.Unicode.TextDecoder.Thms     -- #9743, #9793
 public import Silmaril.Formats.Alphabets.Latin.Thms         -- #9762
 public import Silmaril.Formats.Alphabets.Semitic.Thms       -- #9762
 public import Silmaril.Formats.Charsets.TextDecoder.Thms    -- #9764
@@ -171,6 +171,15 @@ category on `UInt8` (`SingleByte.latin1RenamingFixedIso`). At the other end, eve
 character decoder renames strictly into `natCharDec` (`toNatChar`): a decoded symbol goes to its
 code point, a rejected one to `0x110000`, which `natChar` rejects. `UtfEbcdic.toNatChar` and
 `ShiftJis.toNatChar` are instances.
+
+The Unicode adapters (#9793) add renamings in both directions between `natCharDec` and the
+codeword decoders (`utf8CodewordToNat`, `natToUtf8Codeword`, `natToUtf16Codeword`,
+`natToUInt32`). To stay strict, they send rejected inputs to rejected inputs, for example an
+encoded surrogate or the sentinel `0x110000`. Restricting a partial decoder to the inputs it
+accepts gives a total decoder (`domDec`), and this is functorial (`domFunctor : PCharDecoder ⥤
+CharDecoder`). WTF-16 and WTF-8 give a clean strict/lax example: `wtf16ToWtf8` is a strict
+renaming, but the reverse exists only laxly (`wtf8ToWtf16Lax`), because `wtf16Dec` is total and
+`wtf8Dec` rejects `[0xFF]` (`isEmpty_wtf8Dec_hom_wtf16Dec`).
 
 ### Strict and lax renamings for partial decoders
 
@@ -316,7 +325,7 @@ places that decoder in the extension order.
 | ASCII | `asciiDec` | no | yes | — | `< utf8Dec`, `≤ latin1Dec` | #9723 |
 | Latin-1 | `latin1Dec` | **yes** | yes | — | maximal | #9723 |
 | UTF-8 (strict) | `utf8Dec` = `Decoders.utf8StrictDec` | no | yes | rejected | equal | #9723, #9793 |
-| UTF-8 (one codeword) | `utf8Codeword` = `Decoders.utf8Codeword` | no | yes | rejected | equal | #9723, #9793 |
+| UTF-8 (one codeword) | `utf8Codeword` = `Decoders.utf8Codeword` | no | yes (`injOnDom_utf8Codeword`) | rejected | equal | #9723, #9793 |
 | generalized UTF-8 | `UTF8.decode` to `CodePoint`s | no | yes | kept | — (not `String`-valued) | #9743 |
 | UTF-16BE/LE, no BOM | `utf16Dec be` = `Decoders.utf16BytesDec e` | no | exact inverse (`decodeBytes_eq_some_iff`) | rejected | equal; `FF FE` reads as `U+FEFF` | #9723, #9793 |
 | UTF-16 scheme (BOM) | `Decoders.utf16SchemeDec` | no | **no** | rejected | — | #9793 |
@@ -424,14 +433,11 @@ pages are not included.
 
 The Lean snippets in this guide are compiled by CI in
 [`Silmaril.Formats.TextDecoder.GuideExamples`](../../../Silmaril/Formats/TextDecoder/GuideExamples.lean);
-keep the two in sync. The exception is the Unicode adapter snippets (#9793), which join that
-module once #9793 merges. Until then they were compiled with `lake env lean -DwarningAsError=true`
-against a local merge of `main` (`e74a5f02c5`) with #9793 (`424f4bdd5e`).
+keep the two in sync.
 
 ```sh
 lake build --wfail Silmaril.Formats.TextDecoder.GuideExamples Silmaril.Formats.TextDecoder.Examples
-lake build --wfail Silmaril.Formats.Alphabets.Examples
+lake build --wfail Silmaril.Formats.Unicode.Tests Silmaril.Formats.Alphabets.Examples
 lake build --wfail Silmaril.Formats.Charsets.TextDecoder.Tests Silmaril.Formats.Charsets.ShiftJis.Tests
-lake build --wfail Silmaril.Formats.Unicode.Tests
 scripts/check-layout.sh
 ```
