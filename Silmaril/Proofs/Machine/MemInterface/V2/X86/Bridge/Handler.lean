@@ -34,7 +34,8 @@ theorem readResult_roundtrip (n : Nat) (r : V2.ReadResult n 0) :
   obtain ⟨bytes, tags⟩ := r
   congr 1
   · funext i
-    simp only [List.get_ofFn, byteToUInt8_uInt8ToByte]
+    rw [List.get_eq_getElem, List.getElem_ofFn]
+    rfl
   · funext i; exact i.elim0
 
 /-! ## x86-TSO read-view on the embedded state -/
@@ -63,7 +64,8 @@ theorem xembed_store_flush {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a
     simp [enqueue]
   · -- buffer: fun _ => [] = Function.update (Function.update (fun _ => []) t [(a,bs)]) t []
     funext x
-    by_cases hx : x = t <;> simp [Function.update, hx]
+    simp only [enqueue, List.nil_append]
+    by_cases hx : x = t <;> simp [Function.update_apply, hx]
 
 /-- A TSO store from `xembed m` reaches `xembed (writeMem m a bs)` via `XWeakStep`. -/
 theorem xWeakStep_store_xembed {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a : Nat)
