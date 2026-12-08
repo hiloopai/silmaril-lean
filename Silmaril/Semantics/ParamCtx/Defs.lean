@@ -58,6 +58,37 @@ generalizes by replacing `Var Γ` and `Expr Γ` with families
 `Var Γ : Sort → Type` and `Expr Γ : Sort → Type`, and substitutions become
 dependent maps `∀ s, Var Γ s → Expr Δ s`.
 
+## Concrete instantiation paths
+
+The generic structures here are designed as plug-in targets.  Concrete
+siblings provide types that instantiate or will instantiate them:
+
+- **`RenamingSystem`** ← `Silmaril.SQLite.Relational.Substitution.Expr.rename`
+  (#9840, merged): `rename_id` and `rename_comp` are exactly the two
+  functoriality laws.  `Ctx` is the parameter type, `Var` is identity,
+  `Expr` is `Substitution.Expr`.  The `close_rename` law
+  (`(e.rename f).close env = e.close (env ∘ f)`) witnesses contravariant
+  environment reindexing (`EnvContra`).
+- **`RenamingSystem`** ← planned `Expr.mapParam` on
+  `Silmaril.SQLite.SQL.Syntax.Expr` (#9815 `Param` dimension): the
+  independently parametric `| param (p : Param)` constructor admits a
+  functorial `mapParam : (P → Q) → Expr … P → Expr … Q` once the AST
+  traversal lands.
+- **`IndexedFamily`** ← `Fin n` parameter slots with
+  `SlotInfo` / `TotalBinding n Value` from
+  `Silmaril.SQLite.Relational.Parameter` (#9858):
+  `Idx := Fin n`, `Family := fun _ => Value` or per-slot metadata.
+- **`EnvContra.fnEnv`** ← `TotalBinding n Value = Fin n → Value` (#9858)
+  reindexed by renaming slot indices.
+- **`SubstSystem`** ← future expression-level substitution
+  (`(P → Expr Q) → Expr P → Expr Q`) with relative-monad laws.  Current
+  siblings model parameter *binding* (Lit-map, parameters → scalar values),
+  not symbolic expression substitution; the upgrade path is documented in
+  `RenamingSystem`.
+
+No import dependencies on sibling modules exist: this module is generic and
+the instantiations above are future follow-ups.
+
 ## Instance
 
 `simpleSubstSystem` gives a checked non-trivial instance: simple arithmetic
@@ -412,7 +443,13 @@ Given a renaming `ρ : Var Γ → Var Δ` (sending old names to new), `reindex �
 pulls an environment from `Δ` back to `Γ` by composing with `ρ`.
 The laws express that this is a contravariant functor:
 - `reindex id = id` (the identity renaming fixes environments),
-- `reindex ρ ∘ reindex ρ' = reindex (ρ' ∘ ρ)` (composition reverses). -/
+- `reindex ρ ∘ reindex ρ' = reindex (ρ' ∘ ρ)` (composition reverses).
+
+Concrete witness: the `close_rename` law from #9840
+(`(e.rename f).close env = e.close (env ∘ f)`) shows that `Env P = P → SqlValue`
+reindexes contravariantly along parameter renamings.  Similarly,
+`TotalBinding n Value = Fin n → Value` from #9858 reindexes by composing
+with slot renamings. -/
 structure EnvContra (S : SubstSystem.{u, v, w}) where
   /-- The environment family, indexed by contexts. -/
   Env : S.Ctx → Type (max v w)
