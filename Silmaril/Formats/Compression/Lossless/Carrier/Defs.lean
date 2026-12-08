@@ -5,7 +5,14 @@ public import Mathlib.CategoryTheory.Category.Preorder
 public import Mathlib.CategoryTheory.Types.Basic
 public import Mathlib.Order.Interval.Set.Defs
 
-/-! # The carrier-varying category of lossless relations
+/-! # The raw carrier-varying category of relations
+
+**Raw layer.** Objects carry an arbitrary relation `Rel α`, which may be
+ambiguous (not lawful). The category of lawful bundled codes is
+`LawfulCoded` (`Lossless/Parser`), with objects `⟨α, Lossless α⟩`. It is the
+full subcategory of `Coded` on lawful objects: `LawfulCoded.toCoded` is full
+and faithful, and `toCoded_lawful_iff` identifies its image. `TotalCoded`
+(`Lossless/Total`) further restricts to total codes.
 
 Distinct from `NamedFamily`, which fixes byte plaintexts and varies names.
 
@@ -32,7 +39,7 @@ open CategoryTheory
 
 universe u
 
-/-- A plaintext type with a lossless relation on it. -/
+/-- Raw: a plaintext type with a relation on it, possibly ambiguous. Lawful codes are `LawfulCoded`. -/
 structure Coded where
   Carrier : Type u
   rel : Rel Carrier

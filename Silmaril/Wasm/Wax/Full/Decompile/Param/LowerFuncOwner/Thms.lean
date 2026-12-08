@@ -9,7 +9,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerItems.Thms
 /-! # Owner scopes on the decompiler witnesses' function fields
 
 The second-pass `lowerLocatedRec` on the function field of `treeAst t e` (`treeField t e`, every
-tree and width) and of `constAst b` (`constFuncField b`, every literal), with owner scopes, is
+tree and width) and of `constAst b` (`constAstFuncField b`, every literal), with owner scopes, is
 `Lower.FuncOwner.funcStep`: one symbolic `Elab.run` of the body, with no owner replay. These
 follow from `Lower.FuncOwner.lowerField_func_owner` and the `LowerItems` facts. They differ
 from non-owner lowering only in the elaboration globals and the provenance piece. For the
@@ -36,17 +36,17 @@ theorem lowerLocatedRec_treeField_owner (t : Silmaril.Wasm.IntType) (e : OpTree)
   rw [treeField_eq, lowerLocatedRec]
   exact lowerField_func_owner _ _ _ _ _ _ _ _ st C os hown hg (treeField_body_instrItems e)
 
-theorem constAst_getElem_one (b : BitVec 32) : (constAst b)[1]? = some (constFuncField b) := rfl
+theorem constAst_getElem_one (b : BitVec 32) : (constAst b)[1]? = some (constAstFuncField b) := rfl
 
-theorem lowerLocatedRec_constFuncField_owner (b : BitVec 32)
+theorem lowerLocatedRec_constAstFuncField_owner (b : BitVec 32)
     (st : FieldState) (C : FieldCtx) (os : OwnerScopes)
     (hown : C.opts.owners = some os) (hg : C.globalsOnly = false) :
-    lowerLocatedRec (constFuncField b) st C =
-      funcStep (constFuncField b) (Convert.ident (Convert.funcName 0))
+    lowerLocatedRec (constAstFuncField b) st C =
+      funcStep (constAstFuncField b) (Convert.ident (Convert.funcName 0))
         (some (Convert.ident (Convert.typeName 0))) (some ⟨[], [.i32]⟩) none
         [Convert.intLit .i32 b] [Convert.stringAttr "export" "run"] st C
         (rollingGlobals C.scopeImports C.selection C.allDefined) os.ownerRun := by
-  rw [constFuncField, lowerLocatedRec]
+  rw [constAstFuncField, lowerLocatedRec]
   exact lowerField_func_owner _ _ _ _ _ _ _ _ st C os hown hg (constAst_body_instrItems b)
 
 /-- On the operator-tree field, owner and non-owner lowering agree once `prov` is cleared,
