@@ -107,20 +107,20 @@ mutual
 /-- Common stream modifiers shared by the `event`, `derived`, and
 `merge` constructors of `EventStream`.
 
-Defined in a `mutual` block with `EventStream` to allow the `between`
-field (which references `EventStream`) without triggering Lean 4's
-nested inductive compilation.  Lean 4's kernel cannot apply `optParam`
-(default values) to fields whose type involves the enclosing inductive
-through nested containers like `Option (List T)`, so the modifier
-fields are grouped here with their own defaults. -/
+Defined in a `mutual` block with `EventStream` because the `between`
+field references `EventStream`.  Default values are omitted from the
+mutual constructors — Lean 4's kernel cannot apply `optParam` to
+fields whose type involves the enclosing inductive through nested
+containers like `Option (List T)`.  Use `EventStreamModifiers.empty`
+and the convenience constructors below instead. -/
 inductive EventStreamModifiers where
-  | mk (between : Option (List EventStream) := none)
-       (consume : Option Bool := none)
-       (debounce : Option Nat := none)
-       (throttle : Option Nat := none)
-       (filter : List String := [])
-       (markname : Option String := none)
-       (marktype : Option MarkTypeFilter := none)
+  | mk (between : Option (List EventStream))
+       (consume : Option Bool)
+       (debounce : Option Nat)
+       (throttle : Option Nat)
+       (filter : List String)
+       (markname : Option String)
+       (marktype : Option MarkTypeFilter)
 
 /-- A Vega event stream.  Three forms following the v5 schema:
 - `event`: a base DOM/Vega event with a type and optional source
@@ -132,22 +132,44 @@ inductive EventStreamModifiers where
 The shorthand form preserves string event-stream expressions used in
 VL selection `on`/`clear` properties.  Parsing shorthands into
 structured `event`/`derived`/`merge` forms is a separate concern (the
-Vega runtime does it; this formalization does not claim to). -/
+Vega runtime does it; this formalization does not claim to).
+
+Default values are omitted from the mutual constructors to avoid a
+Lean 4 kernel limitation with `optParam` and nested container types.
+Use `EventStream.ofType` and other convenience constructors below. -/
 inductive EventStream where
   | event (type : EventType)
-          (source : Option EventSource := none)
-          (modifiers : EventStreamModifiers := .mk)
+          (source : Option EventSource)
+          (modifiers : EventStreamModifiers)
   | derived (inner : EventStream)
-            (modifiers : EventStreamModifiers := .mk)
+            (modifiers : EventStreamModifiers)
   | merge (streams : List EventStream)
-          (modifiers : EventStreamModifiers := .mk)
+          (modifiers : EventStreamModifiers)
   | shorthand (expr : String)
 end
+
+/-- Default modifiers: no between bracket, no consume/debounce/throttle,
+no filters, no mark name or type filter. -/
+def EventStreamModifiers.empty : EventStreamModifiers :=
+  .mk none none none none [] none none
+
+/-- Construct an event stream from just an event type, with optional
+source and default (empty) modifiers. -/
+def EventStream.ofType (type : EventType) (source : Option EventSource := none) : EventStream :=
+  .event type source .empty
+
+/-- Construct a derived stream with default modifiers. -/
+def EventStream.ofDerived (inner : EventStream) : EventStream :=
+  .derived inner .empty
+
+/-- Construct a merged stream with default modifiers. -/
+def EventStream.ofMerge (streams : List EventStream) : EventStream :=
+  .merge streams .empty
 
 /-- Shorthand event stream from a string expression. -/
 def EventStream.ofString (s : String) : EventStream :=
   match EventType.ofWireString? s with
-  | some ty => .event ty
+  | some ty => .ofType ty
   | none => .shorthand s
 
 /-- An event stream reference: either a structured stream or `false`
@@ -163,15 +185,15 @@ def EventStreamOrDisabled.ofBool : Bool → EventStreamOrDisabled
   | true => .disabled  -- `true` is non-standard; treat as disabled
 
 /-- The default click event stream. -/
-def defaultClick : EventStream := .event .click
+def defaultClick : EventStream := .ofType .click
 
 /-- The default dblclick event stream (used for `clear`). -/
-def defaultDblClick : EventStream := .event .dblclick
+def defaultDblClick : EventStream := .ofType .dblclick
 
 /-- The default mouseover event stream (used for point `on`). -/
-def defaultMouseover : EventStream := .event .mouseover
+def defaultMouseover : EventStream := .ofType .mouseover
 
 /-- The default pointer event for interval selections (mousedown). -/
-def defaultMousedown : EventStream := .event .mousedown
+def defaultMousedown : EventStream := .ofType .mousedown
 
 end Silmaril.Formats.VegaLite.Event

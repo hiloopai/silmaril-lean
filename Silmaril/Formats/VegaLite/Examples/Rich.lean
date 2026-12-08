@@ -46,7 +46,7 @@ colors the selected point red, others gray.
 /-- A point selection parameter named "pt_select" with click trigger. -/
 def ptSelectParam : Selection.Parameter String :=
   { name := "pt_select"
-    select := .point { on := some (.stream (.event .click)) } }
+    select := .point { on := some (.stream (.ofType .click)) } }
 
 /-- The point selection, restricted to the simple model. -/
 def ptSelectSimple : SelectionDef String := ptSelectParam.restrict
