@@ -41,10 +41,19 @@ def e2 : CExpr :=
 #guard Render.expr 1 1 e2.wax == .ok "f_5() + f_6(f_7(), x_0).rotl(f_8()) * f_9()"
 #guard Render.expr 1 1 e2.wax == .ok (String.ofList (e2.text 1))
 
+/-- Literals as operands, arguments and receivers. -/
+def e3 : CExpr :=
+  .bin .sub (.bin .rotl (.lit .i32 5) (.call 1 (.lit .i32 (-3)) [.lit .i64 7]))
+    (.bin .mul x0 (.lit .i32 (-2)))
+
+#guard Render.expr 1 1 e3.wax == .ok (String.ofList (e3.text 1))
+
 def mods : Module Loc :=
   [(fnSeg (some "run") "f_0" "t_0" .i32 (eStmt e1)
      [eStmt (.bin .mul (.bin .add x0 x1) (.call 5 x0 [x1, .fn 2])), eStmt e2, eStmt (.nil 3),
-      eStmt (.bin .sub (.nil 4) (.bin .rotl (.nil 1) x0)), gStmt .i32 (.retName 0)]).target,
+      eStmt (.bin .sub (.nil 4) (.bin .rotl (.nil 1) x0)), eStmt e3, eStmt (.lit .i32 0x80000000),
+      eStmt (.bin .add (.lit .i64 (-1)) (.call 2 (.lit .i32 7) [])),
+      gStmt .i32 (.retName 0)]).target,
    (fnSeg none "f_1" "t_0" .i64 (eStmt (.call 0 (.bin .rotr x1 x0) [])) []).target]
 
 #guard match Render.render mods with
