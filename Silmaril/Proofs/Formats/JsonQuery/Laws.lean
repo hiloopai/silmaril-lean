@@ -264,22 +264,8 @@ private theorem unitsToStringLossy_go_charUnits_append (c : Char) (rest : JsonWi
     have unit : (UInt16.ofNat c.toNat).toNat = c.toNat := UInt16.toNat_ofNat_of_lt' bmp
     have hhi : ¬ (0xD800 ≤ c.toNat ∧ c.toNat ≤ 0xDBFF) := by omega
     have hlo : ¬ (0xDC00 ≤ c.toNat ∧ c.toNat ≤ 0xDFFF) := by omega
-    simp only [List.singleton_append]
-    have hhiB : (decide (0xD800 ≤ (UInt16.ofNat c.toNat).toNat) &&
-        decide ((UInt16.ofNat c.toNat).toNat ≤ 0xDBFF)) = false := by
-      rw [unit, Bool.and_eq_false_iff, decide_eq_false_iff_not, decide_eq_false_iff_not]
-      omega
-    have hloB : (decide (0xDC00 ≤ (UInt16.ofNat c.toNat).toNat) &&
-        decide ((UInt16.ofNat c.toNat).toNat ≤ 0xDFFF)) = false := by
-      rw [unit, Bool.and_eq_false_iff, decide_eq_false_iff_not, decide_eq_false_iff_not]
-      omega
-    cases rest with
-    | nil =>
-      rw [Jq.unitsToStringLossy.go.eq_def]
-      simp only [hhiB, hloB, Bool.false_eq_true, ↓reduceIte, unit, Char.ofNat_toNat]
-    | cons v tail =>
-      rw [Jq.unitsToStringLossy.go.eq_2]
-      simp only [hhiB, hloB, Bool.false_eq_true, ↓reduceIte, unit, Char.ofNat_toNat]
+    cases rest <;>
+      simp [Jq.unitsToStringLossy.go, unit, hhi, hlo]
   · rename_i supp
     let offset := c.toNat - 0x10000
     have offsetBound : offset < 0x100000 := by dsimp [offset]; omega
