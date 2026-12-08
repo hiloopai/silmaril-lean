@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Semantics.Relational.FormatRelation.Defs
-public import Silmaril.Formats.Compression.Lossless.Core
+public import Silmaril.Formats.Compression.Lossless
 
 /-! # Fixed-byte bridges for lawful table encodings
 
