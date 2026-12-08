@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.STree.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWax.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeElab.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabInt.Defs
 
@@ -13,9 +13,7 @@ at any depth. These definitions describe the Wax expression the decompiler gives
 the production elaborator builds for it. They generalize `BTreeElab` (EBlock `BTree`) and the
 top-level `if` of `IteElabFunc`.
 
-* `STree.wax e`: the Wax expression. Leaves, operators (rotations as method calls, `binBody`) and
-  blocks are `BTree.wax`'s at `.i32`. An `if` is `iWax`'s node:
-  `if c => i32 { a } else { b }`, with no label, no parameters and the one result `i32`.
+* `STree.wax e` (`STreeWax.Defs`): the Wax expression these shapes describe.
 * `STree.Shaped e i`: `i` has the shape of `e.wax`, at any locations and hints.
 * `STree.typedAt e i c`: the typed tree, with fresh cells numbered from `c` in elaboration
   order. Leaves, operators and blocks number as `BTree.typedAt`. An `if` numbers its condition
@@ -34,20 +32,6 @@ top-level `if` of `IteElabFunc`.
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab
-
-/-- The decompiled Wax expression of an `STree`. -/
-def STree.wax : STree → Instr Loc
-  | .local k => Convert.mk (.get (Convert.ident (Convert.localName k.val)))
-  | .bin o a b => binBody o a.wax b.wax
-  | .blk e => Convert.mk (.block none ⟨[], [Convert.numType (.int .i32)]⟩ (Convert.L [e.wax]))
-  | .ite c a b => Convert.mk (.if_ none ⟨[], [Convert.numType (.int .i32)]⟩ c.wax
-      (Convert.L [a.wax]) (some (Convert.L [b.wax])))
-
-/-- The `STree` of an EBlock `BTree` (no `if`). -/
-def BTree.toS : BTree → STree
-  | .local k => .local k
-  | .bin o a b => .bin o a.toS b.toS
-  | .blk e => .blk e.toS
 
 /-- `i` has the shape of `e.wax`, at any locations and hints. -/
 inductive STree.Shaped : STree → Instr Loc → Prop
