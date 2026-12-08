@@ -106,7 +106,8 @@ example : compiledPipe.source = ".a, .b | .x" := rfl
 -- `jq_cert"..."` bundles `Compiled` with a kernel-checked `rfl` parse certificate (`ParsedQuery`).
 private def certMapAdd : ParsedQuery := jq_cert"map(. + 10)"
 
-example : parse "map(. + 10)" = .ok certMapAdd.compiled.expr := certMapAdd.parse_eq
+private theorem certMapAdd_parse : parse "map(. + 10)" = .ok certMapAdd.compiled.expr :=
+  certMapAdd.parse_eq
 
 -- Kernel-checked evaluation via `jq_eval` (standard axioms only).
 private theorem eval_map_add :
@@ -121,7 +122,7 @@ private theorem eval_map_add :
         JsonCarrier.mkNumber (Num.ofNat 13) ]) := by
   jq_eval
 
--- Parse-cache reuse: `ParsedQuery.run_eq` turns `run "map(. + 10)"` into `eval` without re-parsing.
+-- Parse-cache reuse: `run_of_parse certMapAdd_parse` turns `run "map(. + 10)"` into `eval` without re-parsing.
 example :
     run "map(. + 10)"
       (JsonCarrier.mkArray (V := Lean.Json)
@@ -132,7 +133,7 @@ example :
       [ JsonCarrier.mkNumber (Num.ofNat 11),
         JsonCarrier.mkNumber (Num.ofNat 12),
         JsonCarrier.mkNumber (Num.ofNat 13) ])) := by
-  rw [certMapAdd.run_eq]
+  rw [run_of_parse certMapAdd_parse]
   exact congrArg Except.ok eval_map_add
 
 -- Sub-filter eval-cache reuse via `eval_pipe_cached` + `jq_eval`.

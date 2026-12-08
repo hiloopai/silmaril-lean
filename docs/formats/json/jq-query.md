@@ -225,7 +225,8 @@ private def compiledPipe : Compiled := jq".a, .b | .x"
 private def certMapAdd : ParsedQuery := jq_cert"map(. + 10)"
 
 example : compiledPipe.source = ".a, .b | .x" := rfl
-example : parse "map(. + 10)" = .ok certMapAdd.compiled.expr := certMapAdd.parse_eq
+private theorem certMapAdd_parse : parse "map(. + 10)" = .ok certMapAdd.compiled.expr :=
+  certMapAdd.parse_eq
 
 -- Kernel-checked evaluation via `jq_eval`:
 private theorem eval_map_add :
@@ -240,7 +241,7 @@ private theorem eval_map_add :
         JsonCarrier.mkNumber (Num.ofNat 13) ]) := by
   jq_eval
 
--- Parse-cache reuse (`ParsedQuery.run_eq`) avoids re-parsing in `run`:
+-- Parse-cache reuse (`run_of_parse certMapAdd_parse`) avoids re-parsing in `run`:
 example :
     run "map(. + 10)"
       (JsonCarrier.mkArray (V := Lean.Json)
@@ -251,7 +252,7 @@ example :
       [ JsonCarrier.mkNumber (Num.ofNat 11),
         JsonCarrier.mkNumber (Num.ofNat 12),
         JsonCarrier.mkNumber (Num.ofNat 13) ])) := by
-  rw [certMapAdd.run_eq]
+  rw [run_of_parse certMapAdd_parse]
   exact congrArg Except.ok eval_map_add
 
 -- Sub-filter eval-cache reuse (`eval_pipe_cached` + `jq_eval`):
