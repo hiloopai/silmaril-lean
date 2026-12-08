@@ -1,0 +1,56 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.Encode.Defs
+
+@[expose] public section
+
+/-! # A structured instruction fragment for the writer's Core grammar theorem
+
+`Frag.instr` and `Frag.list` pick out the instructions for which `CoreGrammar.Thms` proves that the
+Wax writer's bytes are in the Core binary grammar at the instruction's bridge projection:
+* local and global variable access;
+* `br`, `br_if` and `call`;
+* `nop`, `unreachable`, `drop` and `return`;
+* every numeric binary operator, and every unary operator the writer has an opcode for;
+* `block`, `loop` and `if` with no block type or a numeric value type, nested arbitrarily.
+
+The predicate is syntactic and decidable. Index bounds are not part of it: they come from the
+bridge projection's success. -/
+
+namespace Silmaril.Wasm.Wax.Full.Binary.CoreGrammar
+
+open Silmaril.Wasm.Wax.Full.Target
+
+/-- A numeric value type. -/
+def Frag.valType : BValType → Bool
+  | .i32 | .i64 | .f32 | .f64 => true
+  | _ => false
+
+/-- No block type, or a numeric value type. -/
+def Frag.blockType : Option (BlockType Spelling.binary) → Bool
+  | none => true
+  | some (.valType v) => Frag.valType v
+  | some (.typeUse _) => false
+
+mutual
+
+/-- An instruction of the fragment. -/
+def Frag.instr : BInstr → Bool
+  | .block _ bt b => Frag.blockType bt && Frag.list b
+  | .loop _ bt b => Frag.blockType bt && Frag.list b
+  | .if _ bt t e => Frag.blockType bt && Frag.list t && Frag.list e
+  | .localGet _ | .localSet _ | .localTee _ | .globalGet _ | .globalSet _ => true
+  | .br _ | .brIf _ | .call _ => true
+  | .nop | .unreachable | .drop | .return => true
+  | .binOp _ => true
+  | .unOp op => (unOpCode op).isSome
+  | _ => false
+
+/-- A sequence of fragment instructions. -/
+def Frag.list : List BInstr → Bool
+  | [] => true
+  | i :: is => Frag.instr i && Frag.list is
+
+end
+
+end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar

@@ -1,0 +1,65 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.CoreGrammar.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.Decode.Readback.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Encodes.Thms
+import Silmaril.Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar
+
+/-! # The Wax writer's bytes are in the Core binary grammar, for a structured fragment
+
+For every instruction sequence `l` in the fragment `Frag.list` whose bridge projection succeeds
+(`Bridge.toCoreInstrs l = .ok is`), the Wax writer emits some bytes `bs` from any state
+(`Emits (Binary.instrs l) bs`), and those bytes are in the Core grammar at exactly `is`
+(`Binary.Core.Instrs F bs is`), for every set of encoding forms `F`. The same holds for an
+expression and its `end` (`expr_core`).
+
+* **Fragment** (`Frag`):
+  * `local.get/set/tee` and `global.get/set`;
+  * `br`, `br_if` and `call`;
+  * `nop`, `unreachable`, `drop` and `return`;
+  * every numeric binary operator, and every unary operator the writer has an opcode for;
+  * `block`, `loop` and `if`, with no block type or a numeric value type, nested arbitrarily.
+    `if` is covered both with and without an else branch.
+* **Premises.** There is no fuel and no size premise. Index bounds come from the projection's
+  success (`toCoreIdx`). The proof is structural recursion on the nested instruction lists.
+* **Reuse.** The operator opcodes come from the bridge's merged stage-1 lemmas `binOp_encodes`
+  and `unOp_encodes`, through `instrBytes_of_emits`.
+
+**Consequence.** Since what a writer emits is determined, a model's grammar obligation for its
+body bytes reduces to `Frag.list` and the bridge projection of its body. This replaces per-model
+grammar inductions such as `itBodyBytes_grammar` and `stBody_grammar`.
+
+**Not covered:** constants, memory instructions, `select` with types, `br_table`, `try_table`,
+references, SIMD, and type-index block types.
+-/
+
+@[expose] public section
+
+namespace Silmaril.Wasm.Wax.Full.Binary.CoreGrammar
+
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Target
+
+/-- What an instruction emits from any state is what `instrBytes` returns. -/
+theorem instrBytes_of_emits {i : BInstr} {b : List UInt8} (h : Decode.Emits (Binary.instr i) b) :
+    Binary.instrBytes i = .ok b :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.instrBytes_of_emits h
+
+/-- **An instruction of the fragment.** -/
+theorem instr_core {F : Silmaril.Wasm.Binary.Core.Forms} {i : BInstr} (hf : Frag.instr i = true)
+    {ci : Silmaril.Wasm.Instr} (h : Bridge.toCoreInstr i = .ok ci) :
+    ∃ b, Decode.Emits (Binary.instr i) b ∧ Silmaril.Wasm.Binary.Core.Instr F b ci :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.instr_core i hf h
+
+/-- **A sequence of fragment instructions.** -/
+theorem instrs_core {F : Silmaril.Wasm.Binary.Core.Forms} {l : List BInstr}
+    (hf : Frag.list l = true) {is : List Silmaril.Wasm.Instr} (h : Bridge.toCoreInstrs l = .ok is) :
+    ∃ b, Decode.Emits (Binary.instrs l) b ∧ Silmaril.Wasm.Binary.Core.Instrs F b is :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.list_core l hf h
+
+/-- **An expression of fragment instructions.** -/
+theorem expr_core {F : Silmaril.Wasm.Binary.Core.Forms} {l : List BInstr}
+    (hf : Frag.list l = true) {is : List Silmaril.Wasm.Instr} (h : Bridge.toCoreInstrs l = .ok is) :
+    ∃ b, Decode.Emits (Binary.expr l) b ∧ Silmaril.Wasm.Binary.Core.Expr F b is :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.expr_core hf h
+
+end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar

@@ -1,0 +1,344 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.CoreGrammar.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.Decode.Readback.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Encodes.Thms
+
+@[expose] public section
+
+/-! # Proofs: the writer's bytes for fragment instructions are in the Core grammar
+
+Structural recursion on the nested instruction lists. Each case builds the writer's `Emits` and
+the Core grammar derivation together. -/
+
+namespace Silmaril.Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar
+
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Target
+open Silmaril.Wasm.Wax.Full.Binary.CoreGrammar
+open Silmaril.Wasm.Wax.Full.Binary.Decode (Emits)
+open Silmaril.Wasm.Wax.Full.Binary (uleb)
+
+theorem emits_bytes (l : List UInt8) : Emits (Binary.bytes l) l := fun _ => rfl
+
+theorem emits_byte (n : Nat) : Emits (Binary.byte n) [n.toUInt8] := fun _ => rfl
+
+theorem emits_bind {e₁ e₂ : Binary.Enc Unit} {b₁ b₂ : List UInt8} (h₁ : Emits e₁ b₁)
+    (h₂ : Emits e₂ b₂) : Emits (do e₁; e₂) (b₁ ++ b₂) := by
+  intro s
+  rw [StateT.run_bind, h₁ s]
+  simp only [bind, Except.bind]
+  rw [h₂]
+  simp
+
+theorem emits_pure : Emits (pure () : Binary.Enc Unit) [] := fun s => by simp; rfl
+
+theorem emits_u32 {n : Nat} (w : String) (h : n < 2 ^ 32) : Emits (Binary.u32 n w) (uleb n) := by
+  intro s
+  have h' : n < 4294967296 := h
+  simp only [Binary.u32, Binary.u32?, h', ↓reduceIte]
+  rfl
+
+/-- What an instruction emits from any state is what `instrBytes` returns. -/
+theorem instrBytes_of_emits {i : BInstr} {b : List UInt8} (h : Emits (Binary.instr i) b) :
+    Binary.instrBytes i = .ok b := by
+  unfold Binary.instrBytes Binary.run
+  rw [h {}]
+  simp [Except.map]
+
+/-- A successful index projection: the writer's `u32` and the Core index production. -/
+theorem idx_case {k : Silmaril.Wasm.IndexKind} {w w' : String} {x : Nat}
+    {y : Silmaril.Wasm.Idx k} (h : Bridge.toCoreIdx w x = .ok y) :
+    Emits (Binary.u32 x w') (uleb x) ∧ Silmaril.Wasm.Binary.Index (uleb x) y := by
+  unfold Bridge.toCoreIdx at h
+  split at h
+  · rename_i hx
+    cases h
+    exact ⟨emits_u32 w' hx, Bridge.uleb_U32 hx⟩
+  · cases h
+
+theorem bind_ok1 {ε α β : Type} {r : Except ε α} {f : α → β} {c : β}
+    (h : (r >>= fun y => Except.ok (f y)) = .ok c) : ∃ y, r = .ok y ∧ f y = c := by
+  cases r with
+  | error e => cases h
+  | ok y => exact ⟨y, rfl, Except.ok.inj h⟩
+
+theorem bind_ok2 {ε α β γ : Type} {r : Except ε α} {s : Except ε β} {f : α → β → γ} {c : γ}
+    (h : (r >>= fun y => s >>= fun z => Except.ok (f y z)) = .ok c) :
+    ∃ y z, r = .ok y ∧ s = .ok z ∧ f y z = c := by
+  cases r with
+  | error e => cases h
+  | ok y =>
+    cases s with
+    | error e => cases h
+    | ok z => exact ⟨y, z, rfl, rfl, Except.ok.inj h⟩
+
+theorem bind_ok3 {ε α β γ δ : Type} {r : Except ε α} {s : Except ε β} {u : Except ε γ}
+    {f : α → β → γ → δ} {c : δ}
+    (h : (r >>= fun y => s >>= fun z => u >>= fun w => Except.ok (f y z w)) = .ok c) :
+    ∃ y z w, r = .ok y ∧ s = .ok z ∧ u = .ok w ∧ f y z w = c := by
+  cases r with
+  | error e => cases h
+  | ok y =>
+    cases s with
+    | error e => cases h
+    | ok z =>
+      cases u with
+      | error e => cases h
+      | ok w => exact ⟨y, z, w, rfl, rfl, rfl, Except.ok.inj h⟩
+
+open Silmaril.Wasm.Binary.Core in
+theorem bt_case {F : Forms} {bt : Option (BlockType Spelling.binary)} {t : Silmaril.Wasm.BlockType}
+    (hf : Frag.blockType bt = true) (h : Bridge.toCoreBlockType bt = .ok t) :
+    ∃ b, Emits (Binary.blockType bt) b ∧ Silmaril.Wasm.Binary.Core.BlockType F b t := by
+  match bt, hf with
+  | none, _ =>
+    cases h
+    exact ⟨[0x40], emits_byte 0x40, .empty⟩
+  | some (.valType v), hf =>
+    simp only [Frag.blockType] at hf
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    cases v <;> simp [Frag.valType] at hf <;> cases hy
+    · exact ⟨[0x7F], emits_byte 0x7F, .value (.num .i32)⟩
+    · exact ⟨[0x7E], emits_byte 0x7E, .value (.num .i64)⟩
+    · exact ⟨[0x7D], emits_byte 0x7D, .value (.num .f32)⟩
+    · exact ⟨[0x7C], emits_byte 0x7C, .value (.num .f64)⟩
+
+open Silmaril.Wasm.Binary.Core in
+/-- An index instruction: an opcode byte and a `u32`. -/
+theorem idx_instr {F : Forms} {k : Silmaril.Wasm.IndexKind} {op : Nat} {w w' : String} {x : Nat}
+    {y : Silmaril.Wasm.Idx k} {ci : Silmaril.Wasm.Instr} (h : Bridge.toCoreIdx w x = .ok y)
+    (hg : ∀ {b}, Silmaril.Wasm.Binary.Index b y → Silmaril.Wasm.Binary.Core.Instr F ([op.toUInt8] ++ b) ci) :
+    ∃ b, Emits (do Binary.byte op; Binary.u32 x w') b ∧ Silmaril.Wasm.Binary.Core.Instr F b ci := by
+  obtain ⟨he, hi⟩ := idx_case (w' := w') h
+  exact ⟨_, emits_bind (emits_byte op) he, hg hi⟩
+
+open Silmaril.Wasm.Binary.Core in
+mutual
+
+theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
+    ∀ {ci : Silmaril.Wasm.Instr}, Bridge.toCoreInstr i = .ok ci →
+      ∃ b, Emits (Binary.instr i) b ∧ Silmaril.Wasm.Binary.Core.Instr F b ci
+  | .block () bt body, hf, ci, h => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    simp only [Bridge.toCoreInstr] at h
+    obtain ⟨t, is, ht, hb, rfl⟩ := bind_ok2 h
+    obtain ⟨bt', het, hgt⟩ := bt_case (F := F) hf.1 ht
+    obtain ⟨bb, heb, hgb⟩ := list_core body hf.2 hb
+    refine ⟨[0x02] ++ bt' ++ bb ++ [0x0B], ?_, .block hgt hgb⟩
+    simp only [Binary.instr]
+    simpa [List.append_assoc] using
+      emits_bind (emits_byte 0x02) (emits_bind het (emits_bind heb (emits_byte 0x0B)))
+  | .loop () bt body, hf, ci, h => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    simp only [Bridge.toCoreInstr] at h
+    obtain ⟨t, is, ht, hb, rfl⟩ := bind_ok2 h
+    obtain ⟨bt', het, hgt⟩ := bt_case (F := F) hf.1 ht
+    obtain ⟨bb, heb, hgb⟩ := list_core body hf.2 hb
+    refine ⟨[0x03] ++ bt' ++ bb ++ [0x0B], ?_, .loop hgt hgb⟩
+    simp only [Binary.instr]
+    simpa [List.append_assoc] using
+      emits_bind (emits_byte 0x03) (emits_bind het (emits_bind heb (emits_byte 0x0B)))
+  | .if () bt th el, hf, ci, h => by
+    simp only [Frag.instr, Bool.and_eq_true] at hf
+    simp only [Bridge.toCoreInstr] at h
+    obtain ⟨t, is₁, is₂, ht, h1, h2, rfl⟩ := bind_ok3 h
+    obtain ⟨bt', het, hgt⟩ := bt_case (F := F) hf.1.1 ht
+    obtain ⟨b₁, he₁, hg₁⟩ := list_core th hf.1.2 h1
+    obtain ⟨b₂, he₂, hg₂⟩ := list_core el hf.2 h2
+    cases el with
+    | nil =>
+      simp only [Bridge.toCoreInstrs] at h2
+      cases h2
+      have hb₂ : b₂ = [] := by
+        have := he₂ {}
+        simp only [Binary.instrs] at this
+        have h0 := emits_pure {}
+        rw [this] at h0
+        simpa using (Except.ok.inj h0)
+      refine ⟨[0x04] ++ bt' ++ b₁ ++ [0x0B], ?_, .if_ hgt hg₁⟩
+      simp only [Binary.instr, List.isEmpty_nil, ↓reduceIte]
+      simpa [List.append_assoc] using
+        emits_bind (emits_byte 0x04) (emits_bind het (emits_bind he₁
+          (emits_bind emits_pure (emits_byte 0x0B))))
+    | cons j js =>
+      refine ⟨[0x04] ++ bt' ++ b₁ ++ [0x05] ++ b₂ ++ [0x0B], ?_, .ifElse hgt hg₁ hg₂⟩
+      simp only [Binary.instr, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte]
+      simpa [List.append_assoc] using
+        emits_bind (emits_byte 0x04) (emits_bind het (emits_bind he₁
+          (emits_bind (emits_bind (emits_byte 0x05) he₂) (emits_byte 0x0B))))
+  | .localGet x, _, ci, h => by
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    simp only [Binary.instr]; exact idx_instr hy .localGet
+  | .localSet x, _, ci, h => by
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    simp only [Binary.instr]; exact idx_instr hy .localSet
+  | .localTee x, _, ci, h => by
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    simp only [Binary.instr]; exact idx_instr hy .localTee
+  | .globalGet x, _, ci, h => by
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    simp only [Binary.instr]; exact idx_instr hy .globalGet
+  | .globalSet x, _, ci, h => by
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    simp only [Binary.instr]; exact idx_instr hy .globalSet
+  | .br x, _, ci, h => by
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    simp only [Binary.instr]; exact idx_instr hy .br
+  | .brIf x, _, ci, h => by
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    simp only [Binary.instr]; exact idx_instr hy .brIf
+  | .call x, _, ci, h => by
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    simp only [Binary.instr]; exact idx_instr hy .call
+  | .nop, _, ci, h => by
+    cases h; exact ⟨[0x01], emits_byte 0x01, .plain .rx01⟩
+  | .unreachable, _, ci, h => by
+    cases h; exact ⟨[0x00], emits_byte 0x00, .plain .rx00⟩
+  | .drop, _, ci, h => by
+    cases h; exact ⟨[0x1A], emits_byte 0x1A, .plain .rx1A⟩
+  | .return, _, ci, h => by
+    cases h; exact ⟨[0x0F], emits_byte 0x0F, .plain .rx0F⟩
+  | .binOp op, _, ci, h => by
+    cases h
+    have he : Emits (Binary.instr (.binOp op)) [(Binary.binOpCode op).toUInt8] := by
+      simp only [Binary.instr]; exact emits_byte _
+    exact ⟨_, he, Bridge.binOp_encodes (instrBytes_of_emits he)⟩
+  | .unOp op, hf, ci, h => by
+    have he : ∃ b, Emits (Binary.instr (.unOp op)) b := by
+      simp only [Binary.instr]
+      cases hc : Binary.unOpCode op with
+      | none =>
+        simp [Frag.instr, hc] at hf
+      | some c =>
+        cases c with
+        | inl c => exact ⟨_, emits_byte c⟩
+        | inr c => exact ⟨_, emits_bind (emits_byte 0xFC) (emits_byte c)⟩
+    obtain ⟨b, he⟩ := he
+    exact ⟨b, he, Bridge.unOp_encodes (instrBytes_of_emits he) h⟩
+  | .tryTable _ _ _ _, hf, _, _
+  | .«try» _ _ _ _ _, hf, _, _
+  | .throw _, hf, _, _
+  | .throwRef, hf, _, _
+  | .contNew _, hf, _, _
+  | .contBind _ _, hf, _, _
+  | .suspend _, hf, _, _
+  | .resume _ _, hf, _, _
+  | .resumeThrow _ _ _, hf, _, _
+  | .resumeThrowRef _ _, hf, _, _
+  | .switch _ _, hf, _, _
+  | .brTable _ _, hf, _, _
+  | .brOnNull _, hf, _, _
+  | .brOnNonNull _, hf, _, _
+  | .brOnCast _ _ _, hf, _, _
+  | .brOnCastFail _ _ _, hf, _, _
+  | .brOnCastDescEq _ _ _, hf, _, _
+  | .brOnCastDescEqFail _ _ _, hf, _, _
+  | .callRef _, hf, _, _
+  | .callIndirect _ _, hf, _, _
+  | .returnCall _, hf, _, _
+  | .returnCallRef _, hf, _, _
+  | .returnCallIndirect _ _, hf, _, _
+  | .select _, hf, _, _
+  | .load _ _ _, hf, _, _
+  | .loadS _ _ _ _ _, hf, _, _
+  | .store _ _ _, hf, _, _
+  | .storeS _ _ _ _, hf, _, _
+  | .atomic _ _ _, hf, _, _
+  | .atomicFence, hf, _, _
+  | .memorySize _, hf, _, _
+  | .memoryGrow _, hf, _, _
+  | .memoryFill _, hf, _, _
+  | .memoryCopy _ _, hf, _, _
+  | .memoryInit _ _, hf, _, _
+  | .dataDrop _, hf, _, _
+  | .tableGet _, hf, _, _
+  | .tableSet _, hf, _, _
+  | .tableSize _, hf, _, _
+  | .tableGrow _, hf, _, _
+  | .tableFill _, hf, _, _
+  | .tableCopy _ _, hf, _, _
+  | .tableInit _ _, hf, _, _
+  | .elemDrop _, hf, _, _
+  | .refNull _, hf, _, _
+  | .refFunc _, hf, _, _
+  | .refIsNull, hf, _, _
+  | .refAsNonNull, hf, _, _
+  | .refEq, hf, _, _
+  | .refTest _, hf, _, _
+  | .refCast _, hf, _, _
+  | .refCastDescEq _, hf, _, _
+  | .refGetDesc _, hf, _, _
+  | .structNew _, hf, _, _
+  | .structNewDefault _, hf, _, _
+  | .structNewDesc _, hf, _, _
+  | .structNewDefaultDesc _, hf, _, _
+  | .structGet _ _ _, hf, _, _
+  | .structSet _ _, hf, _, _
+  | .arrayNew _, hf, _, _
+  | .arrayNewDefault _, hf, _, _
+  | .arrayNewFixed _ _, hf, _, _
+  | .arrayNewData _ _, hf, _, _
+  | .arrayNewElem _ _, hf, _, _
+  | .arrayGet _ _, hf, _, _
+  | .arraySet _, hf, _, _
+  | .arrayLen, hf, _, _
+  | .arrayFill _, hf, _, _
+  | .arrayCopy _ _, hf, _, _
+  | .arrayInitData _ _, hf, _, _
+  | .arrayInitElem _ _, hf, _, _
+  | .refI31, hf, _, _
+  | .i31Get _, hf, _, _
+  | .const _, hf, _, _
+  | .add128, hf, _, _
+  | .sub128, hf, _, _
+  | .mulWide _, hf, _, _
+  | .vecConst _, hf, _, _
+  | .vecUnOp _, hf, _, _
+  | .vecBinOp _, hf, _, _
+  | .vecTest _, hf, _, _
+  | .vecShift _, hf, _, _
+  | .vecBitmask _, hf, _, _
+  | .vecTernOp _, hf, _, _
+  | .vecBitselect, hf, _, _
+  | .vecLoad _ _ _, hf, _, _
+  | .vecStore _ _, hf, _, _
+  | .vecLoadLane _ _ _ _, hf, _, _
+  | .vecStoreLane _ _ _ _, hf, _, _
+  | .vecLoadSplat _ _ _, hf, _, _
+  | .vecExtract _ _ _, hf, _, _
+  | .vecReplace _ _, hf, _, _
+  | .vecSplat _, hf, _, _
+  | .vecShuffle _, hf, _, _
+  | .i32WrapI64, hf, _, _
+  | .i64ExtendI32 _, hf, _, _
+  | .f32DemoteF64, hf, _, _
+  | .f64PromoteF32, hf, _, _
+  | .externConvertAny, hf, _, _
+  | .anyConvertExtern, hf, _, _
+  | .hinted _ _, hf, _, _
+  | .ifAnnotation _ _ _, hf, _, _
+  | .sugar _ _ _, hf, _, _ => by simp [Frag.instr] at hf
+
+theorem list_core {F : Forms} : ∀ (l : List BInstr), Frag.list l = true →
+    ∀ {is : List Silmaril.Wasm.Instr}, Bridge.toCoreInstrs l = .ok is →
+      ∃ b, Emits (Binary.instrs l) b ∧ Silmaril.Wasm.Binary.Core.Instrs F b is
+  | [], _, is, h => by
+    cases h
+    exact ⟨[], by simp only [Binary.instrs]; exact emits_pure, .nil⟩
+  | i :: l, hf, is, h => by
+    simp only [Frag.list, Bool.and_eq_true] at hf
+    simp only [Bridge.toCoreInstrs] at h
+    obtain ⟨ci, cs, hi, hl, rfl⟩ := bind_ok2 h
+    obtain ⟨b₁, he₁, hg₁⟩ := instr_core i hf.1 hi
+    obtain ⟨b₂, he₂, hg₂⟩ := list_core l hf.2 hl
+    exact ⟨b₁ ++ b₂, by simp only [Binary.instrs]; exact emits_bind he₁ he₂, .cons hg₁ hg₂⟩
+
+end
+
+theorem expr_core {F : Silmaril.Wasm.Binary.Core.Forms} {l : List BInstr} (hf : Frag.list l = true)
+    {is : List Silmaril.Wasm.Instr} (h : Bridge.toCoreInstrs l = .ok is) :
+    ∃ b, Emits (Binary.expr l) b ∧ Silmaril.Wasm.Binary.Core.Expr F b is := by
+  obtain ⟨b, he, hg⟩ := list_core (F := F) l hf h
+  exact ⟨b ++ [0x0B], by unfold Binary.expr; exact emits_bind he (emits_byte 0x0B), .mk hg⟩
+
+end Silmaril.Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar

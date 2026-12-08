@@ -1,0 +1,39 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.CoreGrammar.Thms
+
+@[expose] public section
+
+/-! # One nested body through the fragment theorem
+
+`body1` is a `loop` with no block type, around a value `block` and a `br_if`. The `block` holds
+an `if` with an else branch, `local.tee`, `global.get`, `call`, an `i64` operator and `drop`, then
+an `if` with no else branch. `Frag.list body1` is decided; the bridge projection is computed;
+`expr_core` then gives writer bytes in the Core grammar. This is a grammar check, not a
+typing one: the body is not claimed to validate. -/
+
+namespace Silmaril.Wasm.Wax.Full.Binary.CoreGrammar.Tests
+
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Target
+
+def body1 : List BInstr :=
+  [.loop () none
+    [.block () (some (.valType .i32))
+      [.localGet 0,
+       .if () (some (.valType .i32)) [.localGet 1, .localTee 2] [.globalGet 0, .call 3],
+       .localGet 3, .localGet 3, .binOp (.i64 .add), .drop],
+     .localGet 0,
+     .if () none [.nop] [],
+     .brIf 0]]
+
+theorem frag_body1 : Frag.list body1 = true := by decide
+
+theorem core_body1 : ∃ is, Bridge.toCoreInstrs body1 = .ok is := ⟨_, rfl⟩
+
+theorem grammar_body1 : ∃ is b, Decode.Emits (Binary.expr body1) b ∧
+    Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all b is := by
+  obtain ⟨is, h⟩ := core_body1
+  obtain ⟨b, he, hg⟩ := expr_core frag_body1 h
+  exact ⟨is, b, he, hg⟩
+
+end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar.Tests
