@@ -35,10 +35,10 @@ memories after imports and before globals and functions. These samples check tha
 * **Size guards.** Limits beyond `2^16` pages (`i32`) or `2^48` pages (`i64`), or with
   `min > max`, are rejected as invalid input, before conversion; the compiler would reject the
   same text.
-* **Instructions.** `memory.size` and `memory.grow` are checked through rendered source and
-  the Wax writer's plain-layout bytes, including a nested call and a stack hole.
-* **Unsupported controls.** Memory imports, data segments and `memory.fill` are rejected
-  (`outOfDomain`).
+* **Instructions.** Size, growth, fill and copy are checked through rendered source and
+  the Wax writer's plain-layout bytes, including mixed widths and stack holes.
+* **Unsupported controls.** Memory imports, data segments, loads and cross-memory copies
+  with a hole after the source name are rejected (`outOfDomain`).
 
 The Core memory type has only an address width and limits: there is no shared flag or custom page
 size to render. Nothing here claims full memory support. -/
@@ -209,6 +209,64 @@ def sizeIndexBytes (last : UInt8) : ByteArray :=
   | .error (.input (.undecodable _)) => true
   | _ => false
 
+/-! ## Fill and copy (evaluated) -/
+
+def m2 : Wasm.MemIdx := ⟨2⟩
+
+def bulkModule (body : Wasm.Expr) : Wasm.Module :=
+  { types := [⟨[⟨true, [], .func ⟨[i32, .num (.int .i64)], []⟩⟩]⟩]
+    memories := [⟨.i32, ⟨1, none⟩⟩, ⟨.i64, ⟨1, none⟩⟩, ⟨.i64, ⟨2, none⟩⟩]
+    funcs := [⟨⟨0⟩, [], body⟩] }
+
+def p32 : Wasm.Instr := .localGet ⟨0⟩
+def p64 : Wasm.Instr := .localGet ⟨1⟩
+
+def bulk : Wasm.Module := bulkModule [
+  p32, .intConst .i32 300, .intConst .i32 7, .memoryFill m0,
+  p64, .intConst .i32 301, .intConst .i64 4294967297, .memoryFill m1,
+  p32, .intConst .i32 2, .intConst .i32 3, .memoryCopy m0 m0,
+  p64, .intConst .i64 2, .intConst .i64 3, .memoryCopy m1 m2,
+  p64, p32, .intConst .i32 4, .memoryCopy m1 m0,
+  p32, p64, .intConst .i32 5, .memoryCopy m0 m1,
+  p64, .nop, p32, .intConst .i64 6, .memoryFill m2,
+  .unreachable, .memoryFill m1, .memoryCopy m2 m2,
+  .intConst .i32 9, .memoryCopy m0 m0, .intConst .i32 303, .intConst .i64 10, .memoryFill m2]
+
+#guard (text bulk).toOption == some (
+  "type t_0 = fn(i32, i64);\nmemory m_0: i32 [1];\nmemory m_1: i64 [1];\n" ++
+  "memory m_2: i64 [2];\nfn f_0: t_0(x_0: i32, x_1: i64) {\n" ++
+  "    m_0.fill(x_0, 300, 7);\n    m_1.fill(x_1, 301, (4294967297 : i64));\n" ++
+  "    m_0.copy(x_0, 2, 3);\n    m_1.copy(m_2, x_1, (2 : i64), (3 : i64));\n" ++
+  "    m_1.copy(m_0, x_1, x_0, 4);\n    m_0.copy(m_1, x_0, x_1, 5);\n" ++
+  "    x_1;\n    nop;\n    m_2.fill(_, x_0, (6 : i64));\n" ++
+  "    unreachable;\n    m_1.fill(_, _, _);\n    m_2.copy(_, _, _);\n" ++
+  "    m_0.copy(_, _, 9);\n    m_2.fill(_, 303, (10 : i64));\n}\n")
+
+#guard fixed bulk
+#guard byteCycle bulk
+
+-- The fill value is i32. Copy takes each memory's address width and the narrower length.
+#guard invalid (bulkModule [p64, p64, p64, .memoryFill m1])
+#guard invalid (bulkModule [p64, p32, p32, .memoryFill m1])
+#guard invalid (bulkModule [p64, p32, p64, .memoryCopy m1 m0])
+#guard invalid (bulkModule [p32, p64, p32, .memoryCopy m1 m0])
+#guard invalid (bulkModule [.memoryFill m1])
+#guard invalid (bulkModule [.memoryCopy m1 m0])
+#guard invalid (bulkModule [.unreachable, .memoryFill ⟨3⟩])
+#guard invalid (bulkModule [.unreachable, .memoryCopy m1 ⟨3⟩])
+#guard invalid (bulkModule [.unreachable, .memoryCopy ⟨3⟩ m1])
+
+-- The source name would precede a hole, even one nested in a reachable address expression.
+def copyHoles : Wasm.Module := bulkModule [.unreachable, .memoryCopy m2 m0]
+
+#guard rejected copyHoles "cross-memory copy with a stack hole"
+#guard (Bridge.encodeCore copyHoles).toOption.any fun b =>
+  match Convert.decompileBytes b with
+  | .error (.outOfDomain "cross-memory copy with a stack hole") => true
+  | _ => false
+#guard rejected (bulkModule [p64, .nop, .intConst .i64 1, .intBinOp .i64 .add,
+    p32, .intConst .i32 4, .memoryCopy m1 m0]) "cross-memory copy with a stack hole"
+
 /-! ## Unsupported controls -/
 
 -- A memory import, unexported: rejected as an import. Exported, it has no field to carry the
@@ -222,7 +280,7 @@ def sizeIndexBytes (last : UInt8) : ByteArray :=
 #guard rejected (withMems memRun.memories [] [[.memorySize m0, .memoryGrow m1, .drop]]
     [⟨"e", "m", .memory ⟨.i32, ⟨1, none⟩⟩⟩]) "imports other than functions and globals"
 #guard rejected (withMems memRun.memories []
-    [[.intConst .i32 0, .intConst .i32 0, .intConst .i32 1, .memoryFill m0]])
+    [[.intConst .i32 0, .intLoad .i32 none m0 ⟨2, 0⟩, .drop]])
   "instruction outside slice 1"
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.MemoryTests

@@ -4,7 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Convert.Defs
 
 @[expose] public section
 
-/-! # Conversion of memory size and growth
+/-! # Conversion of memory size, growth, fill and copy
 
 These equations describe production conversion of nodes and recovered trees. Memory index and
 address type validation belong to the module input stage. -/
@@ -54,5 +54,61 @@ theorem term_memoryGrow (tys : List Wasm.SubType) (d : Nat) (x : Wasm.MemIdx)
   change assemble tys d (.memoryGrow x) 0 [(pre, delta, used)] [] = _
   cases pre <;> cases hp : hasParams delta <;>
     simp [assemble, capacity, needsUnfoldable, hp, node_memoryGrow]
+
+/-! ## Three-operand memory instructions -/
+
+theorem node_memoryFill (tys : List Wasm.SubType) (d : Nat) (x : Wasm.MemIdx)
+    (dst value len : Instr Loc) :
+    node tys d (.memoryFill x) [dst, value, len] [] =
+      .ok (method "fill" (mk (.get (ident (memName x.toNat)))) [dst, value, len], []) := rfl
+
+theorem node_memoryCopy_same (tys : List Wasm.SubType) (d : Nat) (x : Wasm.MemIdx)
+    (dst src len : Instr Loc) :
+    node tys d (.memoryCopy x x) [dst, src, len] [] =
+      .ok (method "copy" (mk (.get (ident (memName x.toNat)))) [dst, src, len], []) := by
+  simp only [node, ↓reduceIte]
+  rfl
+
+/-- The distinct source is a static name ahead of the three operands. The same hole-order
+check as in the elaborator determines whether conversion can use this spelling. -/
+theorem node_memoryCopy_distinct (tys : List Wasm.SubType) (d : Nat) (x y : Wasm.MemIdx)
+    (h : x ≠ y) (dst src len : Instr Loc) :
+    let call := method "copy" (mk (.get (ident (memName x.toNat))))
+      [mk (.get (ident (memName y.toNat))), dst, src, len]
+    node tys d (.memoryCopy x y) [dst, src, len] [] =
+      if (Elab.beforeHole call).isSome then
+        .error (.outOfDomain "cross-memory copy with a stack hole")
+      else .ok (call, []) := by
+  simp only [node, ite_eq_right h]
+  rfl
+
+theorem node_memoryFill_malformed (tys : List Wasm.SubType) (d : Nat) (x : Wasm.MemIdx)
+    (ops : List (Instr Loc)) (bs : List (List (Instr Loc) × List Nat))
+    (h : ops.length ≠ 3 ∨ bs ≠ []) :
+    node tys d (.memoryFill x) ops bs = .error (.outOfDomain "malformed memory.fill node") := by
+  rcases ops with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | rest⟩⟩⟩ <;> cases bs <;> first | rfl | simp at h
+
+theorem node_memoryCopy_malformed (tys : List Wasm.SubType) (d : Nat) (x y : Wasm.MemIdx)
+    (ops : List (Instr Loc)) (bs : List (List (Instr Loc) × List Nat))
+    (h : ops.length ≠ 3 ∨ bs ≠ []) :
+    node tys d (.memoryCopy x y) ops bs = .error (.outOfDomain "malformed memory.copy node") := by
+  rcases ops with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | rest⟩⟩⟩ <;> cases bs <;> first | rfl | simp at h
+
+theorem term_memoryFill_holes (tys : List Wasm.SubType) (d : Nat) (x : Wasm.MemIdx) :
+    term tys d (.node (.memoryFill x) 3 [] []) =
+      .ok ([], method "fill" (mk (.get (ident (memName x.toNat)))) [hole, hole, hole], []) := rfl
+
+theorem term_memoryCopy_same_holes (tys : List Wasm.SubType) (d : Nat) (x : Wasm.MemIdx) :
+    term tys d (.node (.memoryCopy x x) 3 [] []) =
+      .ok ([], method "copy" (mk (.get (ident (memName x.toNat)))) [hole, hole, hole], []) := by
+  simp [term, terms, forests, assemble, node_memoryCopy_same]
+
+theorem term_memoryCopy_distinct_holes (tys : List Wasm.SubType) (d : Nat) (x y : Wasm.MemIdx)
+    (h : x ≠ y) :
+    term tys d (.node (.memoryCopy x y) 3 [] []) =
+      .error (.outOfDomain "cross-memory copy with a stack hole") := by
+  simp [term, terms, forests, assemble, node_memoryCopy_distinct _ _ _ _ h]
+  cbv
+  simp
 
 end Silmaril.Wasm.Wax.Full.Decompile.Convert

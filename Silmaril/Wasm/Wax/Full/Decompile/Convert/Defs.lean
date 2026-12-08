@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Syntax.Defs
+public import Silmaril.Wasm.Wax.Full.Elab.Lane.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Input.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Stack.Defs
 
@@ -67,7 +68,8 @@ The following are converted:
 - Instructions:
   - numeric scalar instructions;
   - locals and globals;
-  - `memory.size` and `memory.grow` on defined memories;
+  - `memory.size`, `memory.grow`, `memory.fill` and `memory.copy` on defined memories
+    (cross-memory copy requires operands that pass the elaborator's hole-order check);
   - `drop`, `nop`, `unreachable`, and untyped `select`;
   - `block`, `loop` and `if`, with an empty or single-value block type;
   - `br`, `br_if`, `br_table` and `return`, carrying at most one value;
@@ -323,6 +325,22 @@ def node (tys : List Wasm.SubType) (d : Nat) (h : Wasm.Instr) (ops : List (Instr
     match ops, bs with
     | [delta], [] => pure (method "grow" (mk (.get (ident (memName x.toNat)))) [delta], [])
     | _, _ => unsupported "malformed memory.grow node"
+  | .memoryFill x =>
+    match ops, bs with
+    | [_, _, _], [] => pure (method "fill" (mk (.get (ident (memName x.toNat)))) ops, [])
+    | _, _ => unsupported "malformed memory.fill node"
+  | .memoryCopy dst src =>
+    match ops, bs with
+    | [_, _, _], [] =>
+      let recv := mk (.get (ident (memName dst.toNat)))
+      if dst = src then pure (method "copy" recv ops, [])
+      else
+        -- The source name precedes the three stack operands. The elaborator counts it
+        -- as an emission in its hole-order check, even for a hole nested in an operand.
+        let call := method "copy" recv (mk (.get (ident (memName src.toNat))) :: ops)
+        if (Elab.beforeHole call).isSome then unsupported "cross-memory copy with a stack hole"
+        else pure (call, [])
+    | _, _ => unsupported "malformed memory.copy node"
   | .call f => pure (mk (.call (mk (.get (ident (funcName f.toNat)))) ops), [])
   | .intConst t b => pure (intLit t b, [])
   | .floatConst t b => pure (floatLit t b, [])
