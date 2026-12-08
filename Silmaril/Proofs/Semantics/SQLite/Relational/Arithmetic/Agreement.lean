@@ -12,15 +12,88 @@ disagree on those cases too.
 Both `evalBinopChecked` and `evalBinopSqlite` share `evalBinopRealReal` for real-real
 and mixed-type promotion cases, so agreement on those branches is definitional.
 
-**Note on proof strategy:** `Expr.noOverflow` is an inductive predicate, so proofs
-can be destructured by pattern matching or `cases`. The recursive evaluation functions
-`Expr.evalChecked` and `Expr.evalSqlite` use well-founded recursion; we unfold them
-via `simp only [Expr.evalChecked, Expr.evalSqlite]` which applies their auto-generated
-equation lemmas. -/
+**Note on proof strategy:**
+
+* `Expr.noOverflow` is an inductive predicate, so proofs are destructured by
+  pattern matching on the constructor.
+
+* `Expr.evalChecked` and `Expr.evalSqlite` use well-founded recursion. The
+  auto-generated equation lemma is a single fixpoint unfolding; `simp only`
+  replaces the function call with the fixpoint body, leaving recursive calls in
+  fixpoint form (not the function name). To get per-constructor equation lemmas
+  with recursive calls expressed as the function name, we prove them manually
+  with `unfold` (which applies the equation lemma and WHNF-normalizes, iota-
+  reducing on constructor arguments). The main theorem then rewrites with these
+  lemmas via `rw`, preserving recursive calls as function applications. -/
 
 namespace Silmaril.SQLite.Relational.Arithmetic.Proofs.Arithmetic
 
 open Silmaril.SQLite.Relational.Arithmetic
+
+/-! ## Equation lemmas for recursive evaluation functions
+
+These are proved using the `unfold` tactic, which applies the auto-generated equation
+lemma and then WHNF-normalizes. For constructor arguments (e.g. `.binop op lhs rhs`),
+the outer match iota-reduces to the specific branch. The resulting goal has recursive
+calls expressed using the function name (not the fixpoint), matching the RHS exactly. -/
+
+private theorem evalChecked_binop {ops : RealOps} {env : FunEnv}
+    {op : BinOp} {lhs rhs : Expr} :
+    Expr.evalChecked ops env (.binop op lhs rhs) =
+    match lhs.evalChecked ops env, rhs.evalChecked ops env with
+    | .value lv, .value rv => evalBinopChecked ops op lv rv
+    | .error e, _ => .error e
+    | .value _, .error e => .error e := by
+  unfold Expr.evalChecked
+
+private theorem evalSqlite_binop {ops : RealOps} {env : FunEnv}
+    {op : BinOp} {lhs rhs : Expr} :
+    Expr.evalSqlite ops env (.binop op lhs rhs) =
+    match lhs.evalSqlite ops env, rhs.evalSqlite ops env with
+    | .value lv, .value rv => evalBinopSqlite ops op lv rv
+    | .error e, _ => .error e
+    | .value _, .error e => .error e := by
+  unfold Expr.evalSqlite
+
+private theorem evalChecked_neg {ops : RealOps} {env : FunEnv} {operand : Expr} :
+    Expr.evalChecked ops env (.neg operand) =
+    match operand.evalChecked ops env with
+    | .value v => evalNegChecked ops v
+    | .error e => .error e := by
+  unfold Expr.evalChecked
+
+private theorem evalSqlite_neg {ops : RealOps} {env : FunEnv} {operand : Expr} :
+    Expr.evalSqlite ops env (.neg operand) =
+    match operand.evalSqlite ops env with
+    | .value v => evalNegSqlite ops v
+    | .error e => .error e := by
+  unfold Expr.evalSqlite
+
+private theorem evalChecked_call {ops : RealOps} {env : FunEnv}
+    {name : String} {args : List Expr} :
+    Expr.evalChecked ops env (.call name args) =
+    let results := args.map (Expr.evalChecked ops env)
+    match results.find? (fun r => match r with | .error _ => true | _ => false) with
+    | some (.error e) => .error e
+    | _ =>
+      let values := results.filterMap (fun r => match r with | .value v => some v | _ => none)
+      match env.lookup name values.length with
+      | some impl => impl.eval values
+      | none => .error (.unknownFunction name values.length) := by
+  unfold Expr.evalChecked
+
+private theorem evalSqlite_call {ops : RealOps} {env : FunEnv}
+    {name : String} {args : List Expr} :
+    Expr.evalSqlite ops env (.call name args) =
+    let results := args.map (Expr.evalSqlite ops env)
+    match results.find? (fun r => match r with | .error _ => true | _ => false) with
+    | some (.error e) => .error e
+    | _ =>
+      let values := results.filterMap (fun r => match r with | .value v => some v | _ => none)
+      match env.lookup name values.length with
+      | some impl => impl.eval values
+      | none => .error (.unknownFunction name values.length) := by
+  unfold Expr.evalSqlite
 
 /-! ## Helpers for integer-integer binary operations -/
 
@@ -61,17 +134,14 @@ private theorem int_int_div_agree (ops : RealOps) (a b : Int64)
     (h : ∀ e, evalBinopChecked ops .div (.integer a) (.integer b) ≠ .error e) :
     evalBinopChecked ops .div (.integer a) (.integer b) =
     evalBinopSqlite ops .div (.integer a) (.integer b) := by
-  -- Step 1: b ≠ 0 (otherwise checked mode gives .error .divisionByZero)
   have hb : (b == 0) = false := by
     cases h' : (b == 0) with
     | false => rfl
     | true => exact absurd (by simp [evalBinopChecked, checkedDiv, h']) (h .divisionByZero)
-  -- Step 2: fitsInt64 (otherwise checked mode gives .error .overflow)
   have hf : fitsInt64 (a.toInt.tdiv b.toInt) = true := by
     cases h' : fitsInt64 (a.toInt.tdiv b.toInt) with
     | true => rfl
     | false => exact absurd (by simp [evalBinopChecked, checkedDiv, hb, h']) (h .overflow)
-  -- Step 3: not minValue/-1 (contradicts fitsInt64)
   cases hm : a == Int64.minValue && b == Int64.ofInt (-1) with
   | false =>
     simp [evalBinopChecked, evalBinopSqlite, checkedDiv, hb, hf]
@@ -97,7 +167,6 @@ private theorem int_int_rem_agree (ops : RealOps) (a b : Int64)
 
 /-! ## Main agreement theorems -/
 
-/-- Binary operation agreement. -/
 theorem evalBinop_agree_of_no_overflow (ops : RealOps) (op : BinOp)
     (lhs rhs : NumericValue)
     (h : ∀ e, evalBinopChecked ops op lhs rhs ≠ .error e) :
@@ -131,21 +200,17 @@ theorem evalNeg_agree_of_no_overflow (ops : RealOps) (v : NumericValue)
       exact h .overflow (by simp only [evalNegChecked]; simp [hc])
   | .real _ => rfl
 
-/-- Full expression mode agreement. `noOverflow` is an inductive predicate, so we
-case-split on the proof to extract sub-expression hypotheses. -/
+/-- Full expression mode agreement. -/
 theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
     (expr : Expr) → expr.noOverflow ops env →
     expr.evalChecked ops env = expr.evalSqlite ops env
   | .lit _, .lit _ => rfl
   | .binop op lhs rhs, .binop _ _ _ h_lhs h_rhs h_op => by
-    -- Unfold evalChecked/evalSqlite via auto-generated equation lemmas
-    simp only [Expr.evalChecked, Expr.evalSqlite]
-    rw [eval_agree_of_noOverflow ops env lhs h_lhs,
+    rw [evalChecked_binop, evalSqlite_binop,
+        eval_agree_of_noOverflow ops env lhs h_lhs,
         eval_agree_of_noOverflow ops env rhs h_rhs]
-    -- Case-split on the intermediate results
     split
-    · -- both values
-      next lv rv hlv hrv =>
+    · next lv rv hlv hrv =>
       apply evalBinop_agree_of_no_overflow
       intro e
       have hlv_checked : lhs.evalChecked ops env = .value lv := by
@@ -156,9 +221,8 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
     · rfl
     · rfl
   | .neg operand, .neg _ h_op h_neg => by
-    -- Unfold evalChecked/evalSqlite via auto-generated equation lemmas
-    simp only [Expr.evalChecked, Expr.evalSqlite]
-    rw [eval_agree_of_noOverflow ops env operand h_op]
+    rw [evalChecked_neg, evalSqlite_neg,
+        eval_agree_of_noOverflow ops env operand h_op]
     split
     · next v hv =>
       apply evalNeg_agree_of_no_overflow
@@ -168,8 +232,7 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
       exact h_neg v hv_checked e
     · rfl
   | .call _name args, .call _ _ h_args => by
-    -- Unfold evalChecked/evalSqlite via auto-generated equation lemmas
-    simp only [Expr.evalChecked, Expr.evalSqlite]
+    rw [evalChecked_call, evalSqlite_call]
     have hmaps : args.map (Expr.evalChecked ops env) = args.map (Expr.evalSqlite ops env) := by
       apply List.map_congr_left
       intro a ha
@@ -182,15 +245,12 @@ theorem evalBinop_div_by_zero_checked (ops : RealOps) (a : Int64) :
     evalBinopChecked ops .div (.integer a) (.integer 0) = .error .divisionByZero := by
   simp [evalBinopChecked, checkedDiv]
 
-/-- In SQLite mode, integer division by zero returns NULL (not an error). -/
 theorem evalBinop_div_by_zero_sqlite (ops : RealOps) (a : Int64) :
     evalBinopSqlite ops .div (.integer a) (.integer 0) = .value .null := by
   simp [evalBinopSqlite]
 
 /-! ## Unknown functions -/
 
-/-- Helper: when all expressions evaluate to values, the mapped result list has
-no errors and its filtered values have the same length as the input. -/
 private theorem map_all_values (ops : RealOps) (env : FunEnv) (args : List Expr)
     (hargs : ∀ arg, arg ∈ args → ∃ v, arg.evalChecked ops env = .value v) :
     (args.map (Expr.evalChecked ops env)).find?
@@ -212,13 +272,11 @@ private theorem map_all_values (ops : RealOps) (env : FunEnv) (args : List Expr)
     · simp only [List.map_cons, List.filterMap_cons, hv, List.length_cons]
       congr 1
 
-/-- When all arguments evaluate to values and the function is not in the environment,
-the call returns an unknownFunction error. -/
 theorem eval_unknown_function (ops : RealOps) (env : FunEnv) (name : String) (args : List Expr)
     (h : env.lookup name args.length = none)
     (hargs : ∀ arg, arg ∈ args → ∃ v, arg.evalChecked ops env = .value v) :
     ∃ n, (Expr.call name args).evalChecked ops env = .error (.unknownFunction name n) := by
-  simp only [Expr.evalChecked]
+  rw [evalChecked_call]
   obtain ⟨hno_err, hlen⟩ := map_all_values ops env args hargs
   simp only [hno_err, hlen, h]
   exact ⟨args.length, rfl⟩
