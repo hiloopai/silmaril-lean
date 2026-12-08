@@ -33,7 +33,7 @@ directly on the rich AST types from the integration branch (`Selection.Defs`,
 | Explicit unknown/variable outcomes | `Runtime/Defs` | `ParamLookupResult`, `ParamStore.lookupExplicit`, `evalParamConditionExplicit` |
 | Earliest-success fold | `Runtime/Defs` | `firstGuardMatch`: reusable ordered-condition evaluator with Kleene unknown blocking |
 | Unified runtime evaluation | `Runtime/Defs` | `RuntimeParam`/`RuntimeStore` → `resolvePointViews`/`resolveIntervalViews` → `evalRuntimePredicate` → `evalConditionTestFull` |
-| Ordered conditions | `Runtime/Defs` | `evalOrderedConditions`: first-match-wins with early-unknown blocking, forward-compatible with `List (ConditionalValue ...)` |
+| Ordered conditions | `Runtime/Defs` | `evalOrderedConditions`: first-match-wins with early-unknown blocking, using `List (ConditionalValue ...)` |
 | Legacy store embedding | `Runtime/Defs` | `RuntimeStore.ofSelectionStore`: embed `SelectionStore` into `RuntimeStore` for backward compatibility |
 | Store/state lemmas | `Runtime/Thms` | emptiness, lookup, update |
 | Evaluation determinacy | `Runtime/Thms` | `.param` and `.selection` always return `some` |
@@ -83,9 +83,9 @@ directly on the rich AST types from the integration branch (`Selection.Defs`,
    - Outer field/datum encoding → accepts array of value conditionals
    - Outer value encoding → single field/datum condition (channel-dependent) or value list
    - Evaluation: conditions in array order, invalid-value rule if applicable, then base
-   Our `RichChannelDef` from `Condition.Defs` supports only a single
-   condition. **Requires** `List (ConditionalValue ...)` with first-match-wins,
-   and distinguishing value/field/datum conditional forms.
+   `RichChannelDef.condition` is now `Option (List (ConditionalValue ...))` —
+   the array form with first-match-wins semantics via `firstGuardMatch`.
+   **Remaining:** distinguishing value/field/datum conditional forms.
 
 2. **Wire types depend on channel.**
    VL v5 conditional values are typed per channel (color → string,
@@ -174,8 +174,9 @@ Silmaril/Formats/VegaLite/
     for ordered guard evaluation with Kleene unknown semantics.  An unresolved
     earlier guard blocks all later branches (not silently skipped).  This
     models VL v5's first-match-wins conditional array evaluation.
-    `evalOrderedConditions` uses it; the function is forward-compatible with
-    the planned `List (ConditionalValue ...)` change in `Condition.Defs`.
+    `evalOrderedConditions` and `evalRichChannelDef`/`evalRichChannelDefWith`
+    use it.  `RichChannelDef.condition` is now `Option (List (ConditionalValue ...))`,
+    so this is the standard evaluation path for all channel conditions.
 
 ## Commits
 
