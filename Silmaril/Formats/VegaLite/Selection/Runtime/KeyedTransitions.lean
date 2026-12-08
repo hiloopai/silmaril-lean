@@ -21,24 +21,27 @@ producing a `RuntimeStore` consumable by `evalRuntimePredicate`.
 
 `keyedStep` handles:
 - **indicate** — replace point tuples (global: replace ALL views)
-- **toggle** — toggle a rich tuple (global: across flattened store)
+- **toggle** — per-unit toggle (same logic for all resolve strategies;
+  unit key removed when last tuple deleted)
 - **brush** — replace interval bounds (global: replace ALL views)
-- **clearUnit** — clear a specific unit's state (preserving the unit
-  as empty for correct intersect semantics; manual operation)
-- **clearAll** — clear all units for a selection (shared clear;
-  the standard clear for `.global` selections)
+- **clearUnit** — remove a specific unit's view entirely (explicit
+  keyed API, not the compiled clear)
+- **clearAll** — remove all views for a selection (compiled global
+  clear, `modify(store, _, true)`)
 
 ## Global semantics
 
-Vega-Lite v5.21.0 `assemble.ts` compiles `.global` selections to
-`modify(store, tuple, true)` — the `true` removes ALL entries before
-adding the new one.  Scoped selections use `remove` with a unit
-predicate.  Vega 5.30.0 `modify.js` toggles by matching the tuple
-predicate in the whole store, not per-view.
+Vega-Lite v5.21.0 `assemble.ts` compiles `.global` indicate/brush
+to `modify(store, tuple, true)` — the `true` removes ALL entries
+before adding the new one.  Scoped selections use `remove` with a
+unit predicate.
 
-This means `.global` indicate/brush must replace ALL stored views
-(not front-place the active view retaining stale data), and `.global`
-toggle must flatten the store and toggle in the flat list.
+**Toggle is per-unit for all resolve strategies.**  Vega 5.30.0
+`modify.js` `removePredicate(props)` returns `equalObject(props, _)`,
+iterating every key in `props` including the compiled `_vgsid_`/unit
+tag.  So `toggle(tpl_A)` removes only the matching A entry, even when
+B has the same field values.  The keyed model preserves this by keeping
+per-unit views and toggling only within the specified unit.
 
 ## Projection (`toRuntimeStore`)
 
@@ -49,17 +52,24 @@ the predicate sees all tuples in the flattened store.  For scoped
 resolve (`.union`, `.intersect`), views are projected in order.
 
 After `.global` indicate/brush (which replace all views), there is
-at most one view, so flattening is a no-op.  The flatten is a safety
-projection: it ensures correct predicate evaluation even if the view
-list has unexpected structure.
+typically one view.  After `.global` toggle, there may be multiple
+views (one per unit that has been toggled into).  The flatten in
+`toRuntimeParam` merges them for predicate evaluation.
+
+## Empty unit removal
+
+When toggle removes the last tuple from a unit, or clearUnit /
+clearAll fires, the unit key is removed from the view list (not
+preserved as empty).  Empty units should not participate in resolve
+evaluation: an empty view in intersect would pass vacuously,
+incorrectly weakening the predicate.
 
 ## Structural invariant
 
-`.global` transitions produce at most one view entry per selection
-parameter (indicate/brush replace all; toggle flattens to one).
-Duplicate unit keys do not arise from `keyedStep`.  The flatten in
-`toRuntimeParam` is defensive, not load-bearing for well-formed
-stores produced by `keyedStep`.
+Duplicate unit keys do not arise from `keyedStep`.  Empty views
+(units with no tuples) do not persist: toggle removes the key when
+the last tuple is deleted, clearUnit removes the key, and clearAll
+clears the entire view list.
 
 ## Agreement
 
@@ -83,9 +93,12 @@ This module does not:
 
 ## Upstream reference
 
-Vega-Lite v5.21.0 `assemble.ts` global: `modify(store, tuple, true)`.
+Vega-Lite v5.21.0 `assemble.ts`: global indicate/brush emit
+`modify(store, tuple, true)` (replace all); scoped emit `remove {unit}`.
 Vega-Lite v5.21.0 `toggle.ts`: null removal + unit-tagged tuple.
-Vega 5.30.0 `modify.js`: toggle matches tuple predicate in whole store.
+Vega 5.30.0 `modify.js`: `removePredicate(props)` returns
+`equalObject(props, _)` iterating every key including the unit tag;
+toggle on A removes only A's entry.
 Vega `selectionResolve.js`: per-view boolean resolution for predicate
 tests is distinct from the aggregate signal for brush/mark rendering.
 -/
@@ -294,11 +307,11 @@ inductive KeyedInput (F : Type) (Temporal : Type) where
   /-- Interval brush on a specific unit (replaces bounds). -/
   | brush (selName : String) (unit : UnitId)
       (bounds : List (IntervalBound F Temporal))
-  /-- Clear a specific unit's state.  The unit is preserved as empty
-  for correct intersect semantics (empty views pass vacuously). -/
+  /-- Clear a specific unit's view entirely (removes the unit key).
+  Explicit keyed API; not the compiled global clear. -/
   | clearUnit (selName : String) (unit : UnitId)
-  /-- Clear all units for a selection (shared clear).  All units are
-  preserved as empty. -/
+  /-- Clear all units for a selection (compiled global clear).
+  Removes all view entries; the view list becomes empty. -/
   | clearAll (selName : String)
 
 /-! ## Transition function -/
@@ -324,16 +337,24 @@ keyed store.  Projects through `toRuntimeStore` to feed
 Point inputs (indicate, toggle) on interval params and brush inputs on
 point params are no-ops: the existing param is preserved unchanged.
 
-### Global semantics (all views replaced)
+### Global semantics
 
 For `.global` resolve, indicate/brush replace ALL views with a single
 new entry — matching VL v5.21.0 `assemble.ts` `modify(store, tuple, true)`.
 Stale data from other units is discarded, not hidden.
 
-For `.global` toggle, the store is flattened across all views, the
-tuple is toggled in the flat list, and the result is stored as a single
-view under the specified unit — matching Vega 5.30.0 `modify.js` which
-toggles by matching the tuple predicate in the whole store.
+**Toggle is per-unit for all resolve strategies**, including `.global`.
+Vega 5.30.0 `modify.js` `removePredicate(props)` matches all keys
+including the unit tag, so `toggle(tpl_A)` removes only A's entry,
+even when B has the same values.  `toRuntimeParam` flattens all views
+for `.global` predicate evaluation.
+
+### Empty unit removal
+
+When toggle removes the last tuple from a unit, the unit key is
+removed from the view list (not preserved as empty).  `clearUnit`
+removes the unit key entirely.  `clearAll` clears the view list.
+Empty views do not persist in well-formed keyed stores.
 
 ### New param creation
 
@@ -358,27 +379,21 @@ def keyedStep
   | .toggle selName unit tuple =>
     match store.lookup selName with
     | some (.point p) =>
-      match p.resolve with
-      | .global =>
-        -- Global toggle: flatten all views, toggle in flat store.
-        -- Vega 5.30.0 modify.js matches tuple predicate in the
-        -- whole store, not per-view.
-        let allTuples := p.views.flatMap (·.2)
-        let newTuples :=
-          if hasRichTuple allTuples tuple
-          then removeRichTuple allTuples tuple
-          else allTuples ++ [tuple]
-        store.update selName
-          (.point { p with views := [(unit, newTuples)] })
-      | _ =>
-        -- Scoped toggle: per-unit
-        let currentTuples := (viewLookup p.views unit).getD []
-        let newTuples :=
-          if hasRichTuple currentTuples tuple
-          then removeRichTuple currentTuples tuple
-          else currentTuples ++ [tuple]
-        let newViews := viewUpdate p.views unit newTuples
-        store.update selName (.point { p with views := newViews })
+      -- Per-unit toggle for ALL resolve strategies (including .global).
+      -- Compiled removePredicate matches all keys including the unit
+      -- tag, so toggle on A removes only A's entry even when B has
+      -- the same values.  toRuntimeParam flattens for .global eval.
+      let currentTuples := (viewLookup p.views unit).getD []
+      let newTuples :=
+        if hasRichTuple currentTuples tuple
+        then removeRichTuple currentTuples tuple
+        else currentTuples ++ [tuple]
+      -- Remove unit key when last tuple deleted; empty views
+      -- should not persist in well-formed keyed stores.
+      let newViews :=
+        if newTuples.isEmpty then viewRemove p.views unit
+        else viewUpdate p.views unit newTuples
+      store.update selName (.point { p with views := newViews })
     | none =>
       store.update selName (.point { views := [(unit, [tuple])] })
     | _ => store
@@ -393,20 +408,21 @@ def keyedStep
   | .clearUnit selName unit =>
     match store.lookup selName with
     | some (.point p) =>
+      -- Remove unit key entirely; empty views do not persist.
       store.update selName
-        (.point { p with views := viewUpdate p.views unit [] })
+        (.point { p with views := viewRemove p.views unit })
     | some (.interval p) =>
       store.update selName
-        (.interval { p with views := viewUpdate p.views unit [] })
+        (.interval { p with views := viewRemove p.views unit })
     | _ => store
   | .clearAll selName =>
+    -- Compiled global clear: modify(store, _, true) removes all.
+    -- Clear entire view list; empty views do not persist.
     match store.lookup selName with
     | some (.point p) =>
-      store.update selName
-        (.point { p with views := p.views.map fun (id, _) => (id, []) })
+      store.update selName (.point { p with views := [] })
     | some (.interval p) =>
-      store.update selName
-        (.interval { p with views := p.views.map fun (id, _) => (id, []) })
+      store.update selName (.interval { p with views := [] })
     | _ => store
 
 /-! ## Trace execution -/

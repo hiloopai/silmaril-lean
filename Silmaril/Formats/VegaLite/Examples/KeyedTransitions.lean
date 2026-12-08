@@ -325,44 +325,80 @@ theorem ex_shared_clear :
       { param := "sel1", empty := false } = some false := by
   exact ⟨rfl, rfl⟩
 
-/-! ## 9b. Global toggle from two units
+/-! ## 9b. Global toggle — per-unit with unit-tagged removal
 
-Global toggle flattens the store across all views and toggles in the
-flat list.  This matches Vega 5.30.0 `modify.js` which toggles by
-matching the tuple predicate in the whole store, not per-view.
+Toggle is per-unit for all resolve strategies including `.global`.
+Vega 5.30.0 `modify.js` `removePredicate(props)` matches all keys
+including the unit tag: `toggle(tpl_A)` removes only A's entry,
+even when B has the same field values.
 
-Scenario: global toggle on unit A adds x=1, then global toggle on
-unit B adds x=2 (both visible in flattened store), then global toggle
-on unit A removes x=1 (from the flat store, regardless of which unit
-originally added it). -/
+`toRuntimeParam` flattens all views for `.global` predicate evaluation,
+so tuples from both units are visible in the membership test. -/
 
+/-- Global toggle from two units with distinct values:
+both visible after toggle-on, per-unit removal. -/
 theorem ex_global_toggle_two_units :
     let kstore₀ : KeyedRuntimeStore String Unit :=
       [("sel1", .point { resolve := .global, views := [] })]
     -- Toggle x=1 from unit A
     let kstore₁ := keyedStep kstore₀
       (.toggle "sel1" "unitA" [("x", rn 1)])
-    -- Toggle x=2 from unit B (flattens A's tuples + adds)
+    -- Toggle x=2 from unit B (per-unit: B gets its own view)
     let kstore₂ := keyedStep kstore₁
       (.toggle "sel1" "unitB" [("x", rn 2)])
-    -- Both x=1 and x=2 are accessible (flattened store)
+    -- Both x=1 and x=2 are accessible (toRuntimeParam flattens)
     evalKeyedPredicate kstore₂ [("x", nv 1)]
       { param := "sel1", empty := true } = some true
     ∧
     evalKeyedPredicate kstore₂ [("x", nv 2)]
       { param := "sel1", empty := true } = some true
     ∧
-    -- Now toggle x=1 from unit A: removes from flat store
+    -- Toggle x=1 from unit A: removes from A only
     (let kstore₃ := keyedStep kstore₂
       (.toggle "sel1" "unitA" [("x", rn 1)])
-    -- x=1 removed
+    -- x=1 removed (A's view deleted, unit key removed)
     evalKeyedPredicate kstore₃ [("x", nv 1)]
       { param := "sel1", empty := true } = some false
     ∧
-    -- x=2 still present
+    -- x=2 still present (B's view intact)
     evalKeyedPredicate kstore₃ [("x", nv 2)]
       { param := "sel1", empty := true } = some true) := by
   exact ⟨rfl, rfl, rfl, rfl⟩
+
+/-- **Unit-tagged removal**: A and B both hold x=1 (same value,
+different unit tags).  Toggle on A removes only A's entry;
+B's x=1 persists.  Then toggle on B removes B's entry; no match.
+
+This exercises the core correctness property: `removePredicate`
+in Vega 5.30.0 `modify.js` matches ALL keys including the unit
+tag, so identical field values in different units are distinct
+store entries. -/
+theorem ex_global_toggle_unit_tagged :
+    let kstore₀ : KeyedRuntimeStore String Unit :=
+      [("sel1", .point { resolve := .global, views := [] })]
+    -- A adds x=1
+    let kstore₁ := keyedStep kstore₀
+      (.toggle "sel1" "unitA" [("x", rn 1)])
+    -- B adds x=1 (same value, different unit)
+    let kstore₂ := keyedStep kstore₁
+      (.toggle "sel1" "unitB" [("x", rn 1)])
+    -- x=1 matches (via both A and B)
+    evalKeyedPredicate kstore₂ [("x", nv 1)]
+      { param := "sel1", empty := true } = some true
+    ∧
+    -- Toggle A:x=1 — removes from A only, B still has it
+    (let kstore₃ := keyedStep kstore₂
+      (.toggle "sel1" "unitA" [("x", rn 1)])
+    evalKeyedPredicate kstore₃ [("x", nv 1)]
+      { param := "sel1", empty := true } = some true
+    ∧
+    -- Toggle B:x=1 — removes from B, store now empty
+    (let kstore₄ := keyedStep kstore₃
+      (.toggle "sel1" "unitB" [("x", rn 1)])
+    -- No match (empty=false → fails)
+    evalKeyedPredicate kstore₄ [("x", nv 1)]
+      { param := "sel1", empty := false } = some false)) := by
+  exact ⟨rfl, rfl, rfl⟩
 
 /-- Global toggle from same unit: standard toggle semantics. -/
 theorem ex_global_toggle_same_unit :
@@ -409,10 +445,8 @@ theorem ex_clear_unit_preserves_other :
     evalKeyedPredicate kstore₂ [("x", nv 2)]
       { param := "sel1", empty := true } = some true
     ∧
-    -- Unit A was cleared: datum 1 no longer matches
-    -- (but empty=true means the empty unit passes vacuously in union)
-    -- Under union: empty view + non-empty view → datum 2 matches,
-    -- datum 1 does not match the non-empty view B
+    -- Unit A was removed: datum 1 no longer matches
+    -- Under union: only B's view remains, datum 1 does not match B
     evalKeyedPredicate kstore₂ [("x", nv 1)]
       { param := "sel1", empty := true } = some false := by
   exact ⟨rfl, rfl⟩
@@ -686,9 +720,13 @@ theorem ex_adapter_agreement_clear :
 
 /-! ## 16. Intersect with empty view (vacuous pass)
 
-Under intersect, an empty view passes vacuously (consistent with
-VL v5's default `empty: true` policy).  After clearing one unit
-in an intersect store, that unit no longer constrains the datum. -/
+**Hand-constructed edge case**: demonstrates that an empty view in
+the downstream `resolvePointViews .intersect` evaluation passes
+vacuously.  Well-formed keyed stores produced by `keyedStep` do not
+retain empty views (the unit key is removed when the last tuple is
+deleted), so this case would not arise from normal transitions.
+
+This is retained to document the downstream evaluation behavior. -/
 
 theorem ex_intersect_vacuous_empty :
     let kstore : KeyedRuntimeStore String Unit :=
@@ -696,10 +734,10 @@ theorem ex_intersect_vacuous_empty :
         resolve := .intersect
         views := [
           ("unitA", [[("x", rn 1)]]),
-          ("unitB", [])  -- empty view: passes vacuously
+          ("unitB", [])  -- hand-constructed empty view
         ]
       })]
-    -- Datum 1 matches: unit A matches, unit B passes (empty)
+    -- Datum 1 matches: unit A matches, unit B passes vacuously
     evalKeyedPredicate kstore [("x", nv 1)]
       { param := "sel1", empty := true } = some true
     ∧
@@ -707,6 +745,37 @@ theorem ex_intersect_vacuous_empty :
     evalKeyedPredicate kstore [("x", nv 2)]
       { param := "sel1", empty := true } = some false := by
   exact ⟨rfl, rfl⟩
+
+/-- **Toggle removes empty unit from intersect**: after toggling off
+the last tuple in unit B, the unit key is removed.  The resulting
+intersect store has only unit A, so the predicate is just A's match.
+
+This verifies that empty views do not persist and do not weaken the
+intersect predicate. -/
+theorem ex_toggle_removes_empty_intersect :
+    let kstore₀ : KeyedRuntimeStore String Unit :=
+      [("sel1", .point {
+        resolve := .intersect
+        views := [
+          ("unitA", [[("x", rn 1)]]),
+          ("unitB", [[("x", rn 2)]])
+        ]
+      })]
+    -- Before toggle: intersect requires both units to match
+    evalKeyedPredicate kstore₀ [("x", nv 1)]
+      { param := "sel1", empty := true } = some false  -- A matches, B doesn't
+    ∧
+    -- Toggle B:x=2 off → B's last tuple removed, unit key deleted
+    (let kstore₁ := keyedStep kstore₀
+      (.toggle "sel1" "unitB" [("x", rn 2)])
+    -- Now only A remains; datum 1 matches A → true
+    evalKeyedPredicate kstore₁ [("x", nv 1)]
+      { param := "sel1", empty := true } = some true
+    ∧
+    -- Datum 2 still doesn't match (A has only x=1)
+    evalKeyedPredicate kstore₁ [("x", nv 2)]
+      { param := "sel1", empty := true } = some false) := by
+  exact ⟨rfl, rfl, rfl⟩
 
 /-! ## 17. Condition test through keyed store
 
