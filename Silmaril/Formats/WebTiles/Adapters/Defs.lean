@@ -1,125 +1,101 @@
 module
 
-public import Silmaril.Formats.Parser.Defs
 public import Silmaril.Formats.Dasl.Masl.Tile
-public import Silmaril.Semantics.WebTiles.Defs
+public import Silmaril.Formats.Parser.Tile.Defs
 
 /-!
-# Web Tiles parser adapters
+# MASL Web Tiles producer
 
-This module composes the relational parser interface with the MASL Bundle Mode. Resource
-acquisition is an explicit caller-supplied CID lookup. No CAR, AT, or CID integrity
-implementation is hidden behind this boundary.
-
-The HTML instance (`htmlResourceParser`, `htmlParserObj`) is in the `Markup` leaf region
-(`Silmaril.Markup.WebTiles`, `Silmaril.Markup.Html`): the bounded HTML parser is in `Parse`,
-which `Formats` does not import.
+This module is the format-specific producer for the generic Web Tiles assembly seam. It parses
+MASL bytes, retains the original bytes and the validated manifest, and exposes declaration metadata
+through a `TileInput Cid`. Resource bytes are acquired later through the shared `Tile.Resolver`
+interface. No typed resource parser, raw fallback policy, CAR reader, AT verifier, or transport
+claim is defined here.
 -/
 
 @[expose] public section
 
 namespace Silmaril.Formats.WebTiles
 
-universe u
-
-open Silmaril.Formats.Parser
 open Silmaril.Formats.Dasl.Masl
+open Silmaril.Formats.Parser
+open Silmaril.Formats.Parser.Tile
 
 abbrev Bytes := List UInt8
 abbrev Cid := Silmaril.Formats.Dasl.Masl.Cid
+abbrev Resolver := Tile.Resolver Cid
 
-/-- Resource lookup is the acquisition boundary. The caller decides where bytes come from. -/
-abbrev ResourceLookup := Cid → Option Bytes
-
-/-- Metadata and source identity declared by MASL are retained beside acquired bytes. -/
-structure RawResource where
-  declaration : Resource
-  bytes : Bytes
-  mediaType : Option String
-
-/-- A raw tile retains the original manifest bytes, the validated MASL model, and every declared
-    resource with its path, CID, metadata, media type, and acquired bytes. -/
-structure RawTile where
-  manifestBytes : Bytes
-  manifest : {model : Model // tileManifest model.value = true}
-  resources : List RawResource
-
-inductive TileParseError where
-  | invalidManifest
-  | missingResource (path : String)
-  deriving DecidableEq, Repr
-
+/-- The declared media type, when MASL metadata has a string `content-type` member. -/
 def declaredMediaType (resource : Resource) : Option String := do
   let fields ← objectEntries resource.metadata
   let value ← member fields "content-type"
   string? value
 
-def loadResource (lookup : ResourceLookup) (resource : Resource) : Except TileParseError RawResource :=
-  match lookup resource.src with
-  | none => .error (.missingResource resource.path)
-  | some bytes => .ok
-      { declaration := resource
-        bytes := bytes
-        mediaType := declaredMediaType resource }
+/-- String-valued declaration metadata copied into the shared input. The complete MASL metadata
+    value remains in `MaslDeclaration.metadata`. -/
+def stringMetadata (value : Value) : List (String × String) :=
+  match objectEntries value with
+  | none => []
+  | some entries => entries.filterMap fun entry =>
+      (string? entry.2).map fun text => (entry.1, text)
 
-def loadResources (lookup : ResourceLookup) : List Resource → Except TileParseError (List RawResource)
-  | [] => .ok []
-  | resource :: rest => do
-      let loaded ← loadResource lookup resource
-      let tail ← loadResources lookup rest
-      pure (loaded :: tail)
+/-- One MASL resource declaration with its path, CID, complete metadata and media type retained. -/
+structure MaslDeclaration where
+  path : String
+  cid : Cid
+  metadata : Value
+  mediaType : Option String
 
-/-- Parse MASL bytes, require the Web Tiles Bundle Mode boundary, then acquire each declared
-    resource through the caller's lookup. A lookup miss is an explicit failure. -/
-def parseRawTile (lookup : ResourceLookup) (bytes : Bytes) : Except TileParseError RawTile :=
+/-- The format-specific result handed to generic tile assembly. The subtype carries the validated
+    Web Tiles root invariant, while `input` is the shared `TileInput Cid` boundary. -/
+structure MaslTile where
+  manifestBytes : Bytes
+  manifest : {model : Model // tileManifest model.value = true}
+  declarations : List MaslDeclaration
+  input : TileInput Cid
+
+inductive MaslParseError where
+  | invalidManifest
+  deriving DecidableEq, Repr
+
+def declarationOf (resource : Resource) : MaslDeclaration :=
+  { path := resource.path
+    cid := resource.src
+    metadata := resource.metadata
+    mediaType := declaredMediaType resource }
+
+def inputDeclarationOf (declaration : MaslDeclaration) : Declared Cid :=
+  { path := declaration.path
+    ref := declaration.cid
+    mediaType := declaration.mediaType
+    metadata := stringMetadata declaration.metadata }
+
+def inputOf (name : String) (declarations : List MaslDeclaration) : TileInput Cid :=
+  { name := name
+    declared := declarations.map inputDeclarationOf }
+
+/-- Parse a MASL Web Tiles manifest and produce the generic bytes-side input. -/
+def parseMasl (bytes : Bytes) : Except MaslParseError MaslTile :=
   match Silmaril.Formats.Dasl.Masl.parse? bytes with
   | none => .error .invalidManifest
-  | some manifest =>
-      if h : Silmaril.Formats.Dasl.Masl.tileManifest manifest.value then
-        let validated := ⟨manifest, h⟩
-        match loadResources lookup validated.val.resources with
-        | .error error => .error error
-        | .ok resources => .ok
-            { manifestBytes := bytes
-              manifest := validated
-              resources := resources }
+  | some model =>
+      if h : tileManifest model.value then
+        let manifest := ⟨model, h⟩
+        match objectEntries model.value with
+        | none => .error .invalidManifest
+        | some entries =>
+            match (member entries "name").bind string? with
+            | none => .error .invalidManifest
+            | some name =>
+                let declarations := model.resources.map declarationOf
+                .ok
+                  { manifestBytes := bytes
+                    manifest := manifest
+                    declarations := declarations
+                    input := inputOf name declarations }
       else .error .invalidManifest
 
-/-- The raw parser object preserves a parse failure as rejection. -/
-def rawParserObj (lookup : ResourceLookup) : ParserObj where
-  AST := RawTile
-  parse := ofPartial fun bytes => (parseRawTile lookup bytes).toOption
-
-inductive ResourceBody (Ast : Type u) where
-  | raw (bytes : Bytes)
-  | typed (ast : Ast)
-  deriving Repr
-
-structure TypedResourceParser (Ast : Type u) where
-  mediaType : String
-  parse : Bytes → Option Ast
-
-inductive TypedResourceError where
-  | mediaTypeMismatch (path : String) (expected actual : Option String)
-  | parseFailed (path : String) (mediaType : String)
-  deriving Repr
-
-inductive ResourceMode (Ast : Type u) where
-  | preserveRaw
-  | parseTyped (parser : TypedResourceParser Ast)
-
-/-- Typed parsing is selected explicitly. A selected parser failure is returned as an error and
-    never silently converted to raw bytes. -/
-def adaptResource {Ast : Type u} (mode : ResourceMode Ast) (resource : RawResource) :
-    Except TypedResourceError (ResourceBody Ast) :=
-  match mode with
-  | .preserveRaw => .ok (.raw resource.bytes)
-  | .parseTyped parser =>
-      if resource.mediaType == some parser.mediaType then
-        match parser.parse resource.bytes with
-        | some ast => .ok (.typed ast)
-        | none => .error (.parseFailed resource.declaration.path parser.mediaType)
-      else .error (.mediaTypeMismatch resource.declaration.path (some parser.mediaType)
-        resource.mediaType)
+/-- The producer's output uses the shared resolver boundary. -/
+def resolve (lookup : Cid → Option Bytes) : Resolver := lookup
 
 end Silmaril.Formats.WebTiles
