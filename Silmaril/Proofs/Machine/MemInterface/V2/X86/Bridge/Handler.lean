@@ -64,10 +64,10 @@ theorem xembed_store_flush {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a
     simp [enqueue]
   · -- buffer: fun _ => [] = Function.update (Function.update (fun _ => []) t [(a,bs)]) t []
     funext x
-    simp only [enqueue, List.nil_append]
+    simp only [enqueue, List.nil_append, Function.update_idem]
     by_cases hx : x = t
-    · simp [hx]
-    · simp [Function.update_apply, hx]
+    · subst hx; simp
+    · simp [Function.update_of_ne hx]
 
 /-- A TSO store from `xembed m` reaches `xembed (writeMem m a bs)` via `XWeakStep`. -/
 theorem xWeakStep_store_xembed {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a : Nat)
