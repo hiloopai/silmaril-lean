@@ -11,6 +11,11 @@ import Silmaril.Wasm.Wax.Full.Compile.Validate.CompleteConv.Thms
 import Silmaril.Wasm.Wax.Full.Compile.Validate.CompleteDesc.Thms
 import Silmaril.Wasm.Wax.Full.Compile.Validate.SubLaws.Thms
 import Silmaril.Wasm.Wax.Full.Compile.Validate.Limits.Thms
+import Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.CompleteDead
+import Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.CompleteTail
+import Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.CompleteConv
+import Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.CompleteDesc
+import Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.Link
 
 public section
 
@@ -120,19 +125,6 @@ theorem fragF3L_of_const {e : List BInstr} (h : e.all constInstr = true) : fragF
     simp only [List.all_cons, Bool.and_eq_true] at h
     simp [fragF3L, constInstr_fragF3 h.1, ih h.2]
 
-theorem subLaws_expr {C : Ctx} (L : C.SubLaws) (ls : Array BValType) (rs : List BValType) :
-    ({ C with locals := ls, returns := rs } : Ctx).SubLaws := ⟨L.1, L.2, L.3, L.4, L.5⟩
-
-theorem refUp_expr {C : Ctx} (R : C.RefUp) (ls : Array BValType) (rs : List BValType) :
-    ({ C with locals := ls, returns := rs } : Ctx).RefUp := fun r t h => R r t h
-
-theorem nullLaws_expr {C : Ctx} (N : C.NullLaws) (ls : Array BValType) (rs : List BValType) :
-    ({ C with locals := ls, returns := rs } : Ctx).NullLaws :=
-  ⟨N.mono, N.widenExtern, N.widenAny⟩
-
-theorem descLaws_expr {C : Ctx} (D : C.DescLaws) (ls : Array BValType) (rs : List BValType) :
-    ({ C with locals := ls, returns := rs } : Ctx).DescLaws := ⟨D.exactSub, D.descRange⟩
-
 theorem subLaws_globals {C : Ctx} (L : C.SubLaws) (gs : Array BGlobalType) :
     ({ C with globals := gs } : Ctx).SubLaws := ⟨L.1, L.2, L.3, L.4, L.5⟩
 
@@ -159,12 +151,12 @@ theorem checkConst_ok_iff {C : Ctx} (L : C.SubLaws) (R : C.RefUp) (N : C.NullLaw
   rw [checkConst_ok_iff_exec, globalReads_iff, List.all_eq_true]
   constructor
   · rintro ⟨hc, hg, hb⟩
-    exact ⟨hc, hg, (checkBody_ok_iff_bodyB (subLaws_expr L _ _) (refUp_expr R _ _)
-      (nullLaws_expr N _ _) (descLaws_expr D _ _)
+    exact ⟨hc, hg, (checkBody_ok_iff_bodyB (subLaws_body L _ _) (refUp_body R _ _)
+      (nullLaws_body N _ _) (descLaws_body D _ _)
       (fragF3L_of_const (List.all_eq_true.2 hc))).1 hb⟩
   · rintro ⟨hc, hg, hb⟩
-    exact ⟨hc, hg, (checkBody_ok_iff_bodyB (subLaws_expr L _ _) (refUp_expr R _ _)
-      (nullLaws_expr N _ _) (descLaws_expr D _ _)
+    exact ⟨hc, hg, (checkBody_ok_iff_bodyB (subLaws_body L _ _) (refUp_body R _ _)
+      (nullLaws_body N _ _) (descLaws_body D _ _)
       (fragF3L_of_const (List.all_eq_true.2 hc))).2 hb⟩
 
 /-! ## Declarations -/
@@ -295,17 +287,9 @@ theorem checkDecls_ok_iff_of_laws {m : Module} {C : Ctx} (L : C.SubLaws) (R : C.
 
 /-! ## Module contexts -/
 
-theorem DeclSection.checkTypes_wf' {gs : List BRecType} (h : checkTypes gs = .ok ()) :
-    (TypeEnv.ofGroups gs).Wf := by
-  by_cases hw : (TypeEnv.ofGroups gs).checkWf = true
-  · exact (TypeEnv.checkWf_iff _).mp hw
-  · simp only [checkTypes] at h
-    cases hc : checkTypeDefs (gs.map eraseRec) <;>
-      simp [hc, hw, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at h
-
 theorem checkDecls_ok_iff {m : Module} {cd : Bool} (ht : checkTypes m.types = .ok ()) :
     checkDecls m (moduleCtx m cd) = .ok () ↔ DeclsOk m (moduleCtx m cd) :=
-  checkDecls_ok_iff_of_laws (moduleCtx_subLaws (DeclSection.checkTypes_wf' ht))
+  checkDecls_ok_iff_of_laws (moduleCtx_subLaws (checkTypes_wf ht))
     (moduleCtx_refUp m cd) (moduleCtx_nullLaws m cd) (moduleCtx_descLaws ht)
 
 end Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate
