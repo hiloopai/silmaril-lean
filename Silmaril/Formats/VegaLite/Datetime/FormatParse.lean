@@ -49,9 +49,12 @@ of exact equivalence with the JavaScript runtime:
    via the existing `projectText` path. The JS runtime uses
    `Date.parse(string)`, which accepts a broader range of date formats
    (e.g. `"Jan 15, 2025"`). Inputs outside the RFC 3339 subset produce
-   typed `textParseError` errors. Both `.date` and `.utc` modes
-   delegate identically to `projectText` in this formalization; the JS
-   runtime distinguishes them when Date.parse returns a local Date.
+   typed `textParseError` errors.  Both `.date` and `.utc` modes
+   delegate identically to `projectText` in this formalization.
+   Note: bare `"utc"` is not valid VL wire syntax (the loader throws);
+   the internal `.utc` mode without a pattern is a programmatic
+   convenience, not `Date.UTC` parity — it does not model the JS
+   `Date.UTC` constructor or Vega's UTC interpretation of local dates.
 
 2. **Date-only ISO strings**: both `Date.parse` (ES2015+) and our
    `projectText` treat date-only ISO strings (e.g. `"2025-01-15"`) as
@@ -59,10 +62,15 @@ of exact equivalence with the JavaScript runtime:
    are runtime-local in JS but treated as RFC 3339 input in our model.
    This is a known modeling gap.
 
-3. **Number cells**: the VL `toDate(number)` constructs `new Date(n)`
-   from epoch milliseconds. This module rejects non-string cells with
-   `notAString`. Number-to-Date coercion is outside the current scope.
-   See: `packages/vega-util/src/toDate.js`.
+3. **Number cells**: the Vega `defaultParser` for the `"date"` type
+   returns numbers unchanged (they pass through as-is, not through
+   `new Date(n)`).  The `toDate` utility does construct `new Date(n)`
+   for number inputs, but that path is used by signal/expression code,
+   not by `data.format.parse` column parsing.  This module rejects
+   non-string cells with `notAString`.  Number-to-Date coercion is
+   outside the current scope.
+   See: `packages/vega-loader/src/read.js` (`typeParsers.date`),
+   `packages/vega-util/src/toDate.js`.
 
 4. **D3 parse capability**: patterned D3 parsing uses the `D3FormatCap`
    from `TemporalCap.d3Format`, not a hardcoded implementation. If the
@@ -83,8 +91,12 @@ of exact equivalence with the JavaScript runtime:
    `fieldBoundsError` errors, not silently normalized via modulo.
 
 7. **Null and empty**: null cells and empty strings are preserved as
-   `none` in the output, matching VL `toDate` behavior (`toDate(null)`
-   and `toDate("")` both return `null`). This is a modeling match.
+   `none` in the output.  For patternless mode this matches `toDate`
+   behavior (`toDate(null)` and `toDate("")` both return `null`).
+   For patterned mode, the Vega loader passes input directly to D3
+   `timeParse`/`utcParse` (bypassing `toDate`); D3 returns `null` for
+   empty strings.  Null/empty preservation is a modeling policy applied
+   uniformly across both modes.
 
 ## Scope and boundaries
 
@@ -95,6 +107,16 @@ this subset, parsing is fully executable and projectable.
 Locale-dependent directives (`%B %b %p %I %A %a`) require a
 `D3Locale` input that this module does not assume — they produce typed
 `D3ParseError.localeDirective` errors identifying the missing input.
+
+**D3 fields are wall components only.** The `D3Fields` structure
+returned by `D3FormatCap.parse` represents calendar wall-clock
+components (year, month, day, hours, minutes, seconds, milliseconds).
+There are no timezone offset (`%Z`, `%z`) or instant directives in the
+supported subset.  Timezone interpretation is deferred to the
+`TemporalCap` projection stage (`projectComponentsWithCap`), which
+applies the cap's timezone model.  This separation holds unless the
+`D3FormatCap` capability contract evolves to include offset-aware
+directives.
 
 ## Pinned Vega loader references
 

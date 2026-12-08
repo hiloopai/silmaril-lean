@@ -518,21 +518,29 @@ where
       go (next :: rest) acc
 
 variable {P : Type} in
-/-- Generate deterministic timer events within the time span of a trace.
+/-- Generate deterministic timer events within the time span of a trace,
+with both timestamp and elapsed time passed to the payload constructor.
 
 This is a **named test helper** for constructing timer event lists
 from a trace span and interval.  The evaluator does NOT call this
 internally; it uses `EvalConfig.timerEvents` (explicit host-provided
 deliveries).  Callers compose this helper into their config:
 
-    { timerEvents := fun interval => generateTimerEvents trace interval mk }
+    { timerEvents := fun interval => generateTimerEventsWithElapsed trace interval mk }
 
 The callback receives `(timestamp, elapsed)` matching Vega v5.30.0's
 timer callback signature `{timestamp: Date.now(), elapsed: now - start}`.
 
+**Assumptions:**
+- **Interval identity:** `intervalMs > 0` produces events at exact multiples
+  of the interval from the trace start.  Actual host timers may drift.
+- **Nondecreasing host timestamps:** generated timestamps are monotonically
+  nondecreasing (since `intervalNanos > 0`).  Real `Date.now()` is assumed
+  nondecreasing but host clock adjustments are not modeled.
+
 Uses a fuel bound to ensure termination; the fuel is set to the
 maximum number of timer events that can fit in the trace span. -/
-def generateTimerEvents (trace : EventTrace P)
+def generateTimerEventsWithElapsed (trace : EventTrace P)
     (intervalMs : Nat) (mkPayload : Nanoseconds → Nanoseconds → P) : List (RawEvent P) :=
   if intervalMs == 0 then []
   else match trace.events.head?, trace.events.getLast? with
@@ -557,17 +565,28 @@ where
     }
     go fuel interval start (current + interval) mkPayload (evt :: acc)
 
+variable {P : Type} in
+/-- Legacy-compatible unary timer event generator: wraps
+`generateTimerEventsWithElapsed` with a callback that ignores elapsed time.
+Preserves the original `Nanoseconds → P` signature. -/
+def generateTimerEvents (trace : EventTrace P)
+    (intervalMs : Nat) (mkPayload : Nanoseconds → P) : List (RawEvent P) :=
+  generateTimerEventsWithElapsed trace intervalMs (fun ts _ => mkPayload ts)
+
 /-! ## Stream evaluator configuration
 
 The evaluator is parameterized by `EvalConfig`, which provides:
 1. **Timer event source:** explicit host-provided timer deliveries keyed
    by interval.  Default: no events (structural only).
-   `generateTimerEvents` is a **named test helper** for constructing
-   timer events from a trace span — NOT the default schedule.
+   `generateTimerEventsWithElapsed` is a **named test helper** for
+   constructing timer events from a trace span — NOT the default schedule.
+   `generateTimerEvents` wraps it with a unary callback (legacy API).
 2. **Consume policy:** an explicit host predicate that classifies each
-   event's consume capability.  Default: all events `.supported` (Vega
-   parity — `EventStream.receive` calls `evt.preventDefault()` without
-   guard on ALL events, including synthetic ones where it TypeErrors).
+   event's consume capability.  Default: all events `.supported`
+   (assumes DOM-sourced events where `preventDefault()` is available).
+   The opt-in `vegaConsumePolicy` distinguishes timer events (synthetic,
+   `preventDefault` undefined) from DOM events; it does not replay host
+   errors or guarantee execution order.
 
 `evalStream` is a specialization of `evalStreamWith` with the legacy
 configuration (no timer events, all-supported consume).  There is one
@@ -580,22 +599,24 @@ definitionally (see `Thms.evalStreamWith_eq_evalStream`). -/
 
 **Timer events:** `timerEvents intervalMs` returns the host-provided
 timer event list for a given interval.  The evaluator does not generate
-events itself — that is a host/test concern.  Use `generateTimerEvents`
-as a named helper to construct events from a trace span.
+events itself — that is a host/test concern.  Use
+`generateTimerEventsWithElapsed` (or the unary `generateTimerEvents`)
+as named helpers to construct events from a trace span.
 
 **Consume policy:** `consumePolicy evt` classifies whether an event
 supports DOM consume operations.  The evaluator always produces
-`ConsumeEffect` for consumed events (matching Vega v5.30.0's
-`EventStream.receive` which calls without guard); the `capability`
-field on each effect carries the classification. -/
+`ConsumeEffect` for consumed events; the `capability` field on each
+effect carries the classification.  The default policy (all `.supported`)
+assumes DOM-sourced events.  For mixed traces with synthetic events
+(timers), use `vegaConsumePolicy` or a custom predicate. -/
 structure EvalConfig (P : Type) where
   /-- Host-provided timer event source, keyed by interval in ms.
   Default: no events (structural only). -/
   timerEvents : Nat → List (RawEvent P) := fun _ => []
   /-- Consume capability policy.  Classifies each event for the
   `ConsumeEffect.capability` field.  Default: all `.supported`
-  (Vega parity — consume always attempted, host handles TypeError
-  on synthetic events). -/
+  (assumes DOM-sourced events where `preventDefault` is available;
+  use `vegaConsumePolicy` for traces with synthetic timer events). -/
   consumePolicy : RawEvent P → ConsumeCapability := fun _ => .supported
 
 /-- Legacy configuration: no timer events, all-supported consume.
@@ -789,7 +810,7 @@ structure HostEffect (Payload M : Type) where
 | --- | --- | --- |
 | Signal-driven stream evaluation | Structural only | Requires runtime dataflow graph; both evaluators return empty for `.signal` |
 | Timer events in `evalStream` | Structural only | Legacy config: `timerEvents` returns `[]`.  Use `evalStreamWith` with explicit host deliveries |
-| Timer events in `evalStreamWith` | **Host-provided** | Explicit `timerEvents` keyed by interval; `generateTimerEvents` as named test helper |
+| Timer events in `evalStreamWith` | **Host-provided** | Explicit `timerEvents` keyed by interval; `generateTimerEventsWithElapsed`/`generateTimerEvents` as named test helpers |
 | Consume on synthetic events | **Typed** | `ConsumeEffect.capability` classifies supported vs unsupported; `vegaConsumePolicy` opt-in |
 | Vega expression evaluation in filters | Opaque | Filter expressions are `String`; no expression parser |
 | Data-aware selection membership | Not in this module | Requires the data layer (`VegaLite.Data`) |

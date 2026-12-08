@@ -184,12 +184,15 @@ not payload times.
 
 One evaluator body, parameterized by `EvalConfig`:
 - **Timer events:** `config.timerEvents intervalMs` returns host-provided
-  timer event list.  `generateTimerEvents` is a named test helper for
-  constructing events from a trace span — NOT the default schedule.
-- **Consume capability:** ALL consumed events produce `ConsumeEffect`
-  (Vega parity: `EventStream.receive` calls `evt.preventDefault()`
-  without guard).  `ConsumeEffect.capability` classifies supported vs
-  unsupported.  `config.consumePolicy` is an explicit host predicate.
+  timer event list.  `generateTimerEventsWithElapsed` is a named test
+  helper (binary: timestamp + elapsed); `generateTimerEvents` wraps it
+  with a unary callback (legacy API).  Neither is the default schedule.
+- **Consume capability:** ALL consumed events produce `ConsumeEffect`.
+  `ConsumeEffect.capability` classifies supported vs unsupported.
+  `config.consumePolicy` is an explicit host predicate; the default
+  (all `.supported`) assumes DOM-sourced events.  The opt-in
+  `vegaConsumePolicy` distinguishes timer (synthetic) vs DOM events
+  but does not replay host errors or guarantee execution order.
 
 **Legacy specialization:** `evalStream : EventStream -> EventTrace -> (evalFilter) -> StreamOutput`
 
@@ -286,8 +289,11 @@ objects) this is a TypeError — the method is undefined.  The host
 
 The classification comes from `EvalConfig.consumePolicy` (explicit host
 predicate).  `vegaConsumePolicy` is a named opt-in policy that returns
-`.unsupported` for timer events.  The default policy (all `.supported`)
-matches Vega parity — consume always attempted.
+`.unsupported` for timer events (synthetic, `preventDefault` undefined).
+The default policy (all `.supported`) assumes DOM-sourced events where
+`preventDefault` is available.  The opt-in policy distinguishes timer
+vs assumed-DOM events but does not replay host errors or guarantee
+execution order.
 
 **Scope.**  For between selectors (e.g., `[pointerdown, window:pointerup] >
 window:pointermove!`), consume wraps the **between** combinator, not the inner
@@ -403,7 +409,7 @@ Total: 120+ assertions, all checked by `example` (kernel reduction) or
 | **Merge** (`[s1, s2]`) | **Current** | Stable merge-sort; no dedup (Vega v5.30.0) |
 | **Between/gate** (`[start, end] > stream`) | **Current** | Handler-registration order, tie-breaking |
 | **Consume** (`consume: true`) | **Current** | Explicit `ConsumeEffect` (preventDefault + stopPropagation) |
-| **Timer** (`type: timer`) | **Current** | Explicit host deliveries via `EvalConfig.timerEvents`; `generateTimerEvents` as test helper |
+| **Timer** (`type: timer`) | **Current** | Explicit host deliveries via `EvalConfig.timerEvents`; `generateTimerEventsWithElapsed`/`generateTimerEvents` as test helpers |
 | **Consume capability** (typed effects) | **Current** | `ConsumeEffect.capability` classifies supported/unsupported; `vegaConsumePolicy` opt-in |
 | **Signal streams** (`signal: name`) | **Current** (structural) | Returns empty in pure trace; documented |
 | **Scale references** | **Current** (structural) | `ScaleRef` type |
@@ -418,6 +424,14 @@ Total: 120+ assertions, all checked by `example` (kernel reduction) or
 | **Vega expression evaluation** | **Deferred** | No expression parser |
 | **Nested view scope resolution** | **Deferred** | Requires composition tree |
 | **Data-aware selection membership** | **Deferred** | Requires data layer |
+
+### Modeling assumptions
+
+| Assumption | Scope | Rationale |
+| --- | --- | --- |
+| **Interval identity** | `generateTimerEventsWithElapsed` | Events are placed at exact multiples of the interval from trace start. Real host timers (`setInterval`) may drift due to scheduling jitter and event loop delays. |
+| **Nondecreasing host timestamps** | Timer events, `ThrottleClock` | Generated timestamps are monotonically nondecreasing. Real `Date.now()` is assumed nondecreasing but host clock adjustments (NTP step, manual set) are not modeled. |
+| **FIFO trace/input order** | `evalStream`, `evalStreamWith` | Events in the trace are processed in list order. The model does not reorder events by timestamp or handle out-of-order delivery. |
 
 ---
 

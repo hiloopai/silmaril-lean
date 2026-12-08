@@ -28,7 +28,7 @@ Tests that involve only inductive matching and structure field access
 use `example ... := rfl` (kernel-verified).  Tests that involve:
 - `evalStream` (well-founded recursion, not kernel-reducible)
 - `EventSelector.print` with numeric `toString` (`Nat.repr` is `@[extern]`)
-- `generateTimerEvents` (fuel-based iteration)
+- `generateTimerEventsWithElapsed`/`generateTimerEvents` (fuel-based iteration)
 - `EventStream.parse` (string processing)
 
 use `#guard` (interpreter-verified at elaboration time).
@@ -371,25 +371,26 @@ example :
 
 /-! ## 9. Timer event generation
 
-`generateTimerEvents` is a named test helper: callback takes
-(timestamp, elapsed) matching Vega's timer `{timestamp, elapsed}`. -/
+`generateTimerEventsWithElapsed` is the binary test helper: callback takes
+(timestamp, elapsed) matching Vega's timer `{timestamp, elapsed}`.
+`generateTimerEvents` wraps it with a unary callback (legacy API). -/
 
 -- Timer generates events at the specified interval within the trace span.
 #guard
     let trace : EventTrace Unit := ⟨[mkClick 0, mkClick 1000]⟩
-    let timerEvents := generateTimerEvents trace 500 (fun _ _ => ())
+    let timerEvents := generateTimerEventsWithElapsed trace 500 (fun _ _ => ())
     timerEvents.length == 3
 
 -- Timer with zero interval generates no events.
 #guard
     let trace : EventTrace Unit := ⟨[mkClick 0, mkClick 1000]⟩
-    let timerEvents := generateTimerEvents trace 0 (fun _ _ => ())
+    let timerEvents := generateTimerEventsWithElapsed trace 0 (fun _ _ => ())
     timerEvents.length == 0
 
 -- Timer over empty trace generates no events.
 #guard
     let trace : EventTrace Unit := EventTrace.empty Unit
-    let timerEvents := generateTimerEvents trace 100 (fun _ _ => ())
+    let timerEvents := generateTimerEventsWithElapsed trace 100 (fun _ _ => ())
     timerEvents.length == 0
 
 /-! ## 10. Embedding/projection round-trips -/
@@ -1100,14 +1101,14 @@ Events at 100ms, 150ms, 200ms, 350ms with pause=100ms:
 /-! ## 30. Timer stream with explicit host deliveries
 
 Timer events are **host-provided** via `EvalConfig.timerEvents`, keyed
-by interval in ms.  `generateTimerEvents` is a **named test helper**
-for constructing timer events from a trace span — the evaluator does
-not call it internally.
+by interval in ms.  `generateTimerEventsWithElapsed` is a **named test
+helper** for constructing timer events from a trace span — the evaluator
+does not call it internally.
 
 Pinned upstream: `vega-dataflow/src/EventStream.js` timer constructor
 uses `setInterval(cb, ms)` where `cb` pushes `{timestamp: Date.now(), elapsed}`.
-The `generateTimerEvents` helper matches this by passing `(timestamp, elapsed)`
-to the payload callback. -/
+The `generateTimerEventsWithElapsed` helper matches this by passing
+`(timestamp, elapsed)` to the payload callback. -/
 
 /-- Timer payload callback: receives (timestamp, elapsed), returns Unit. -/
 def timerPayload : Nanoseconds → Nanoseconds → Unit := fun _ _ => ()
@@ -1122,10 +1123,10 @@ def testTrace500 : EventTrace Unit := ⟨[
 ]⟩
 
 /-- Config with explicit host timer deliveries from trace span.
-Uses `generateTimerEvents` as the named test helper (not default schedule).
+Uses `generateTimerEventsWithElapsed` as the named test helper (not default schedule).
 Uses `vegaConsumePolicy` as the consume policy (opt-in, not default). -/
 def timerConfig : EvalConfig Unit :=
-  { timerEvents := fun interval => generateTimerEvents testTrace500 interval timerPayload
+  { timerEvents := fun interval => generateTimerEventsWithElapsed testTrace500 interval timerPayload
   , consumePolicy := vegaConsumePolicy }
 
 -- Timer stream with 100ms interval: host provides 6 events (0,100,200,300,400,500).
@@ -1147,7 +1148,7 @@ def timerConfig : EvalConfig Unit :=
       mkEvent (.pointer .click) .view 1100
     ]⟩
     let config : EvalConfig Unit :=
-      { timerEvents := fun interval => generateTimerEvents trace interval timerPayload }
+      { timerEvents := fun interval => generateTimerEventsWithElapsed trace interval timerPayload }
     let stream := EventStream.timerStream (Expr := String) 50
     let out := evalStreamWith config stream trace trivialFilter
     out.deliveries.all (fun te => decide (te.event.eventType = .timer))
@@ -1167,9 +1168,11 @@ a **TypeError** — `preventDefault` is undefined.  The host (browser
 error handler) catches/logs this separately.
 
 The model represents this faithfully:
-- Consume on ANY event produces `ConsumeEffect` (Vega parity)
+- Consume on ANY event produces `ConsumeEffect` (evaluator always produces effects)
 - `ConsumeEffect.capability` classifies supported vs unsupported
-- `vegaConsumePolicy` is an **opt-in named policy** (not default) -/
+- `vegaConsumePolicy` is an **opt-in named policy** (not default);
+  the opt-in distinguishes timer (synthetic) vs assumed-DOM events
+  but does not replay host errors or guarantee execution order -/
 
 -- Direct concrete EventStream.receive with plain object:
 -- Timer event through consumeStream → ConsumeEffect IS produced (not skipped)
@@ -1188,7 +1191,7 @@ The model represents this faithfully:
 -- Legacy config (default consume policy): all effects are .supported.
 #guard
     let legacyConfig : EvalConfig Unit :=
-      { timerEvents := fun interval => generateTimerEvents testTrace500 interval timerPayload }
+      { timerEvents := fun interval => generateTimerEventsWithElapsed testTrace500 interval timerPayload }
     let stream := EventStream.consumeStream
       (EventStream.timerStream (Expr := String) 100)
     let out := evalStreamWith legacyConfig stream testTrace500 trivialFilter
@@ -1207,7 +1210,7 @@ The model represents this faithfully:
     let out := evalStreamWith timerConfig stream testTrace500 trivialFilter
     -- Timer: 3 events (0, 200, 400). DOM: 2 clicks (0, 500). Total: 5.
     out.length == 5 &&
-    -- ALL 5 produce ConsumeEffect (Vega parity)...
+    -- ALL 5 produce ConsumeEffect (evaluator always produces effects)...
     out.consumeEffects.length == 5 &&
     -- ...2 supported (DOM clicks), 3 unsupported (timer).
     (out.consumeEffects.filter (fun ce => ce.capability.isSupported)).length == 2 &&
