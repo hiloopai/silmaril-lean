@@ -374,10 +374,10 @@ object (`{"type": "point"}`).  VL v5 accepts both; they are not
 JSON-equal but are semantically equivalent in the VL schema.  The
 agreement is at the VL level, not at the JSON AST level. -/
 
-/-! ## Field and datum conditional encoding (VL v5.21.0)
+/-! ## Field, datum, and value conditional encoding (VL v5.21.0)
 
-These encoders produce valid VL v5.21.0 JSON for the field and datum
-conditional forms, complementing `encodeConditionalValue` (value form). -/
+These encoders produce valid VL v5.21.0 JSON for the field, datum,
+and value conditional forms, complementing `encodeConditionalValue`. -/
 
 /-- Helper: encode a `Json.Scalar Json.Decimal` as a JSON AST value. -/
 def encodeScalarValue : Silmaril.Formats.Json.Scalar Silmaril.Formats.Json.Decimal → Ast
@@ -385,6 +385,12 @@ def encodeScalarValue : Silmaril.Formats.Json.Scalar Silmaril.Formats.Json.Decim
   | some (.bool b) => jsonBool b
   | some (.string us) => .scalar (some (.string us))
   | some (.number d) => .scalar (some (.number d))
+
+/-- Encode an optional scalar value as a JSON entry value.
+`none` → absent (no key in JSON), `some v` → present. -/
+def encodeOptionalValue (v : Option (Silmaril.Formats.Json.Scalar Silmaril.Formats.Json.Decimal))
+    : Option Ast :=
+  v.map encodeScalarValue
 
 variable {Temporal : Type} in
 /-- Encode a field conditional value.
@@ -418,11 +424,17 @@ def encodeDatumConditionalValue (_encodeTemporal : Temporal → Ast)
 variable {Temporal : Type} in
 /-- Encode a `FullChannelDef` to VL v5.21.0 JSON.
 
-Covers all three conditional forms:
-- `.fieldBase` → `{field: ..., condition: ...}` (delegates to `encodeRichChannelDef`)
-- `.valueWithField` → `{value: ..., condition: {param/test: ..., field: ..., type: ...}}`
-- `.valueWithDatum` → `{value: ..., condition: {param/test: ..., datum: ...}}`
-- `.valuePlain` → `{value: ...}` -/
+| Constructor | JSON shape |
+|---|---|
+| `.fieldBase` | `{field: ..., type: ..., condition: ...}` via `encodeRichChannelDef` |
+| `.valueWithField` | `{value?: ..., condition: {param/test: ..., field: ..., type: ...}}` |
+| `.valueWithDatum` | `{value?: ..., condition: {param/test: ..., datum: ...}}` |
+| `.valueWithValues` | `{value?: ..., condition: {...}/[...]}` (single or array) |
+| `.valuePlain` | `{value: ...}` |
+
+For `.valueWithField`/`.valueWithDatum`/`.valueWithValues`, the outer
+`value` key is absent when the value is `none`, and present (including
+explicit `null`) when `some`. -/
 def encodeFullChannelDef (encodeTemporal : Temporal → Ast)
     (fch : FullChannelDef String Temporal) : Ast :=
   match fch with
@@ -431,13 +443,21 @@ def encodeFullChannelDef (encodeTemporal : Temporal → Ast)
       { base := base, condition := if conds.isEmpty then none else some conds }
   | .valueWithField value condition =>
     jsonObject [
-      ("value", some (encodeScalarValue value)),
+      ("value", encodeOptionalValue value),
       ("condition", some (encodeFieldConditionalValue encodeTemporal condition))
     ]
   | .valueWithDatum value condition =>
     jsonObject [
-      ("value", some (encodeScalarValue value)),
+      ("value", encodeOptionalValue value),
       ("condition", some (encodeDatumConditionalValue encodeTemporal condition))
+    ]
+  | .valueWithValues value conds =>
+    let condAst := match conds with
+      | [cv] => encodeConditionalValue encodeTemporal cv
+      | _ => jsonArray (conds.map (encodeConditionalValue encodeTemporal))
+    jsonObject [
+      ("value", encodeOptionalValue value),
+      ("condition", some condAst)
     ]
   | .valuePlain value =>
     jsonObject [("value", some (encodeScalarValue value))]
