@@ -46,15 +46,25 @@ theorem fragC_flat {p : BInstr → Bool} {i : BInstr} (hn : nested i = false) :
     fragC p i = p i := by
   cases i <;> simp_all [nested, fragC]
 
+/-- A context invariant kept when the labels change. -/
+@[expose] def LabelClosed (P : Ctx → Prop) : Prop :=
+  ∀ (C : Ctx) (ls : List (List BValType)), P C → P { C with labels := ls }
+
+/-- The flat steps of `p` preserve `Rel` in every lawful context satisfying `P`. -/
+@[expose] def FlatOkOn (P : Ctx → Prop) (p : BInstr → Bool) : Prop :=
+  ∀ {C : Ctx}, C.SubLaws → C.RefUp → P C → ∀ {i : BInstr}, nested i = false → p i = true →
+    StepRel C i
+
 mutual
 
-theorem instrC_complete {p : BInstr → Bool} (hp : FlatOk p) (i : BInstr)
-    (hf : fragC p i = true) {C : Ctx} (L : C.SubLaws) (R : C.RefUp) {ι ι' : Init}
+theorem instrCP_complete {P : Ctx → Prop} (hP : LabelClosed P) {p : BInstr → Bool}
+    (hp : FlatOkOn P p) (i : BInstr) (hf : fragC p i = true) {C : Ctx} (L : C.SubLaws)
+    (R : C.RefUp) (HP : P C) {ι ι' : Init}
     {a b : List Opd} (h : InstrB C ι i a b ι') {pre : List Opd} {s : St}
     (hr : Rel C s ι (pre ++ a)) :
     ∃ s', checkInstr C s i = .ok s' ∧ Rel C s' ι' (pre ++ b) := by
   cases hn : nested i
-  · exact hp L R hn (by rwa [fragC_flat hn] at hf) h hr
+  · exact hp L R HP hn (by rwa [fragC_flat hn] at hf) h hr
   generalize hI : i = I at h hf hn
   cases h with
   | lift _ _ hs => subst hI; cases i <;> simp_all [nested, structured]
@@ -63,8 +73,8 @@ theorem instrC_complete {p : BInstr → Bool} (hp : FlatOk p) (i : BInstr)
     cases hS with
     | intro hB hrs =>
       obtain ⟨s₁, h₁, hr₁⟩ := popTs_rel L R hr hm
-      obtain ⟨s₂, h₂, hr₂⟩ := seqC_complete hp body (by simpa [fragC] using hf)
-        (subLaws_withLabel L rs) (refUp_withLabel R rs) hB (stOf_rel ps ι)
+      obtain ⟨s₂, h₂, hr₂⟩ := seqCP_complete hP hp body (by simpa [fragC] using hf)
+        (subLaws_withLabel L rs) (refUp_withLabel R rs) (hP _ _ HP) hB (stOf_rel ps ι)
       have hfin : C.finish rs s₂ = .ok () :=
         finish_rel (subLaws_withLabel L rs) (refUp_withLabel R rs) hr₂ hrs
       have hst : ({ stk := ps.reverse.map .val, init := s₁.init } : St) = stOf ps ι := by
@@ -76,8 +86,8 @@ theorem instrC_complete {p : BInstr → Bool} (hp : FlatOk p) (i : BInstr)
     cases hS with
     | intro hB hrs =>
       obtain ⟨s₁, h₁, hr₁⟩ := popTs_rel L R hr hm
-      obtain ⟨s₂, h₂, hr₂⟩ := seqC_complete hp body (by simpa [fragC] using hf)
-        (subLaws_withLabel L ps) (refUp_withLabel R ps) hB (stOf_rel ps ι)
+      obtain ⟨s₂, h₂, hr₂⟩ := seqCP_complete hP hp body (by simpa [fragC] using hf)
+        (subLaws_withLabel L ps) (refUp_withLabel R ps) (hP _ _ HP) hB (stOf_rel ps ι)
       have hfin : C.finish rs s₂ = .ok () :=
         finish_rel (subLaws_withLabel L ps) (refUp_withLabel R ps) hr₂ hrs
       have hst : ({ stk := ps.reverse.map .val, init := s₁.init } : St) = stOf ps ι := by
@@ -89,8 +99,8 @@ theorem instrC_complete {p : BInstr → Bool} (hp : FlatOk p) (i : BInstr)
     cases hS with
     | intro hB hrs =>
       obtain ⟨s₁, h₁, hr₁⟩ := popTs_rel L R hr hm
-      obtain ⟨s₂, h₂, hr₂⟩ := seqC_complete hp body (by simpa [fragC] using hf)
-        (subLaws_withLabel L rs) (refUp_withLabel R rs) hB (stOf_rel ps ι)
+      obtain ⟨s₂, h₂, hr₂⟩ := seqCP_complete hP hp body (by simpa [fragC] using hf)
+        (subLaws_withLabel L rs) (refUp_withLabel R rs) (hP _ _ HP) hB (stOf_rel ps ι)
       have hfin : C.finish rs s₂ = .ok () :=
         finish_rel (subLaws_withLabel L rs) (refUp_withLabel R rs) hr₂ hrs
       have hst : ({ stk := ps.reverse.map .val, init := s₁.init } : St) = stOf ps ι := by
@@ -110,10 +120,10 @@ theorem instrC_complete {p : BInstr → Bool} (hp : FlatOk p) (i : BInstr)
     | intro hB₁ hrs₁ =>
     cases hE with
     | intro hB₂ hrs₂ =>
-      obtain ⟨st, ht, hrt⟩ := seqC_complete hp t hf.1 (subLaws_withLabel L rs)
-        (refUp_withLabel R rs) hB₁ (stOf_rel ps ι)
-      obtain ⟨se, he, hre⟩ := seqC_complete hp e hf.2 (subLaws_withLabel L rs)
-        (refUp_withLabel R rs) hB₂ (stOf_rel ps ι)
+      obtain ⟨st, ht, hrt⟩ := seqCP_complete hP hp t hf.1
+        (subLaws_withLabel L rs) (refUp_withLabel R rs) (hP _ _ HP) hB₁ (stOf_rel ps ι)
+      obtain ⟨se, he, hre⟩ := seqCP_complete hP hp e hf.2
+        (subLaws_withLabel L rs) (refUp_withLabel R rs) (hP _ _ HP) hB₂ (stOf_rel ps ι)
       have hft : C.finish rs st = .ok () :=
         finish_rel (subLaws_withLabel L rs) (refUp_withLabel R rs) hrt hrs₁
       have hfe : C.finish rs se = .ok () :=
@@ -132,8 +142,9 @@ theorem instrC_complete {p : BInstr → Bool} (hp : FlatOk p) (i : BInstr)
 termination_by sizeOf i
 decreasing_by all_goals (simp_wf; subst hI; simp; omega)
 
-theorem seqC_complete {p : BInstr → Bool} (hp : FlatOk p) (l : List BInstr)
-    (hf : fragCL p l = true) {C : Ctx} (L : C.SubLaws) (R : C.RefUp) {ι ι' : Init}
+theorem seqCP_complete {P : Ctx → Prop} (hP : LabelClosed P) {p : BInstr → Bool}
+    (hp : FlatOkOn P p) (l : List BInstr) (hf : fragCL p l = true) {C : Ctx} (L : C.SubLaws)
+    (R : C.RefUp) (HP : P C) {ι ι' : Init}
     {a c : List Opd} (h : SeqB C ι l a c ι') {s : St} (hr : Rel C s ι a) :
     ∃ s', checkSeq C s l = .ok s' ∧ Rel C s' ι' c := by
   generalize hI : l = I at h hf
@@ -141,13 +152,28 @@ theorem seqC_complete {p : BInstr → Bool} (hp : FlatOk p) (l : List BInstr)
   | nil => exact ⟨s, by rw [checkSeq]; rfl, hr⟩
   | @cons _ _ _ _ i is pre a₁ b _ hi hr' =>
     simp only [fragCL, Bool.and_eq_true] at hf
-    obtain ⟨s₁, h₁, hr₁⟩ := instrC_complete hp i hf.1 L R hi hr
-    obtain ⟨s₂, h₂, hr₂⟩ := seqC_complete hp is hf.2 L R hr' hr₁
+    obtain ⟨s₁, h₁, hr₁⟩ := instrCP_complete hP hp i hf.1 L R HP hi hr
+    obtain ⟨s₂, h₂, hr₂⟩ := seqCP_complete hP hp is hf.2 L R HP hr' hr₁
     exact ⟨s₂, by rw [checkSeq_cons, h₁]; exact h₂, hr₂⟩
 termination_by sizeOf l
 decreasing_by all_goals (simp_wf; subst hI; simp; omega)
 
 end
+
+theorem instrC_complete {p : BInstr → Bool} (hp : FlatOk p) (i : BInstr)
+    (hf : fragC p i = true) {C : Ctx} (L : C.SubLaws) (R : C.RefUp) {ι ι' : Init}
+    {a b : List Opd} (h : InstrB C ι i a b ι') {pre : List Opd} {s : St}
+    (hr : Rel C s ι (pre ++ a)) :
+    ∃ s', checkInstr C s i = .ok s' ∧ Rel C s' ι' (pre ++ b) :=
+  instrCP_complete (P := fun _ => True) (fun _ _ _ => trivial) (fun L R _ => hp L R) i hf L R
+    trivial h hr
+
+theorem seqC_complete {p : BInstr → Bool} (hp : FlatOk p) (l : List BInstr)
+    (hf : fragCL p l = true) {C : Ctx} (L : C.SubLaws) (R : C.RefUp) {ι ι' : Init}
+    {a c : List Opd} (h : SeqB C ι l a c ι') {s : St} (hr : Rel C s ι a) :
+    ∃ s', checkSeq C s l = .ok s' ∧ Rel C s' ι' c :=
+  seqCP_complete (P := fun _ => True) (fun _ _ _ => trivial) (fun L R _ => hp L R) l hf L R
+    trivial h hr
 
 /-! ## Flat steps -/
 
@@ -302,6 +328,23 @@ theorem checkBody_completeC {p : BInstr → Bool} (hp : FlatOk p) {C : Ctx} (L :
   cases hs with
   | intro hS hm =>
     obtain ⟨s, hc, hr⟩ := seqC_complete hp body hf L' R' hS
+      (s := { init := Array.ofFn (n := C.locals.size) (·.1 < n) }) (stOf_rel [] _)
+    have hfin : ({ C with labels := [C.returns] } : Ctx).finish C.returns s = .ok () :=
+      finish_rel L' R' hr hm
+    simp only [checkBody, uncovered?_eq_none]
+    simp only [bind, Except.bind, hc, hfin]
+
+/-- `checkBody_completeC` under a context invariant `P` kept when the labels change. -/
+theorem checkBody_completeCP {P : Ctx → Prop} (hP : LabelClosed P) {p : BInstr → Bool}
+    (hp : FlatOkOn P p) {C : Ctx} (L : C.SubLaws) (R : C.RefUp) (HP : P C) {n : Nat}
+    {body : List BInstr} (hf : fragCL p body = true) (h : BodyB C n body) :
+    checkBody C n body = .ok () := by
+  obtain ⟨ι', hs⟩ := h
+  have L' : ({ C with labels := [C.returns] } : Ctx).SubLaws := ⟨L.1, L.2, L.3, L.4, L.5⟩
+  have R' : ({ C with labels := [C.returns] } : Ctx).RefUp := fun r t h => R r t h
+  cases hs with
+  | intro hS hm =>
+    obtain ⟨s, hc, hr⟩ := seqCP_complete hP hp body hf L' R' (hP _ _ HP) hS
       (s := { init := Array.ofFn (n := C.locals.size) (·.1 < n) }) (stOf_rel [] _)
     have hfin : ({ C with labels := [C.returns] } : Ctx).finish C.returns s = .ok () :=
       finish_rel L' R' hr hm

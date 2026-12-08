@@ -346,8 +346,21 @@ acceptance only; `checkTypes` and `checkDecls` stay executable checks.
 `CompleteBrNull/Tests` derives the verdict of a module with the bodies
 `unreachable; br_on_null 0; drop` and `unreachable; br_on_non_null 0; unreachable`.
 
+### The extern/any conversions (`CompleteConv`)
+
+`fragVL` is `fragBL` plus `extern.convert_any` and `any.convert_extern`, anywhere, dead
+code included. The conversions keep their operand's nullability, so the proof also uses
+`Ctx.NullLaws` (a nullable reference type is only below nullable ones; the non-null
+`extern` and `any` references are below their nullable versions), proved for module
+contexts (`moduleCtx_nullLaws`). `CompletePoly`'s closure now carries a context invariant
+kept when the labels change (`checkBody_completeCP`); the earlier statements are its
+instances. `checkBody_completeVL` and `checkModule_ok_iff_bodyVL` are the body and module
+statements. As before, this is body acceptance only; `checkTypes` and `checkDecls` stay
+executable checks. `CompleteConv/Tests` derives the verdict of a module with both
+conversions (`InstrT` and bottom rules) and a reachable `br_on_null` by its `InstrT` rule.
+
 **Not proved yet:** `br_on_cast*`, `ref.get_desc`, `ref.cast_desc_eq`,
-`br_on_cast_desc_eq*`, the extern/any conversions and legacy `try`.
+`br_on_cast_desc_eq*` and legacy `try`.
 
 ## Metadata, separate from validity
 
