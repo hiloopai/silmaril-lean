@@ -12,7 +12,8 @@ public section
 
 In a well-formed environment (`TypeEnv.Wf`, decided by `checkWf`), defined-type matching
 `defSub` is following declared supertypes (`Up`) to an equivalent type (`defSub_iff`,
-with `eqv_iff` for equivalence), and heap-type and value matching are transitive. A module context's subtyping (the reflexive closure of
+with `eqv_iff` for equivalence); the sound direction holds for `defSubN` in any
+environment (`defSubN_sound`), and heap-type and value matching are transitive. A module context's subtyping (the reflexive closure of
 `valSub`) then satisfies every law `Decl` needs (`moduleCtx_subLaws`). So the checker
 returns principal results on module contexts (`checkSeq_principal_module`).
 -/
@@ -27,6 +28,13 @@ namespace TypeEnv
 theorem eqv_iff {E : TypeEnv} {x y : Nat} :
     E.eqv x y = true ↔ x < E.canon.size ∧ y < E.canon.size ∧ E.canon[x]! = E.canon[y]! :=
   Proofs.Wasm.Wax.Full.Compile.Validate.TypeEnv.eqv_iff
+
+/-- **Soundness of bounded defined-type matching**, with no well-formedness premise: if
+`defSubN n x y` holds, following declared supertypes from `x` reaches a type equivalent to
+`y`. -/
+theorem defSubN_sound {E : TypeEnv} {n x y : Nat} (h : E.defSubN n x y = true) :
+    ∃ z, Up E x z ∧ E.eqv z y = true :=
+  Proofs.Wasm.Wax.Full.Compile.Validate.TypeEnv.defSubN_sound h
 
 /-- **Defined-type subtyping, declaratively**: in a well-formed environment, `x` matches `y`
 exactly when following declared supertypes from `x` reaches a type equivalent to `y`. -/
