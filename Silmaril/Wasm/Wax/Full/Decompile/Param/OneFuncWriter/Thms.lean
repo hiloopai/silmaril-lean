@@ -7,6 +7,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteBytes.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteResolve.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteTargetValid.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteLowerAt.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteSourcePrefix.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteCompileWat.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOneFuncWriter
 
 /-! # The production writer's bytes are in the Core grammar, custom `name` section included
@@ -45,8 +47,9 @@ For the one-function output `oneFuncOut body`, and expression bytes `bb` that th
   * `hasHints_itBcode`: the body is hint-free;
   * `attachHints_itBcode`: empty hint attachment leaves it unchanged;
   * `fits_itBcode`: it is within the writer's bounds;
-* `emits_itBcode`: the writer emits exactly `itBodyBytes c a b` from any state. This is the
-  merged `rb_expr`, so **writer success is proved**;
+* `emits_itBcode`: the writer emits exactly `itBodyBytes c a b` from any state. These are
+  explicit bytes on the model (`wbytes32`), so **writer success is proved**, and
+  `itBodyBytes_length` gives their length `wlen32 c + wlen32 a + wlen32 b + 5`;
 * `itOutput_writer_of`: the writer's bytes for `itOutput c a b` are
   `frameBytes (itBodyBytes c a b)`. `encodeChecked` succeeds on them; this is derived. They
   `Encodes` and decode to exactly `iMod c a b`, and `decompileBytes` gives `iAst c a b`;
@@ -54,13 +57,31 @@ For the one-function output `oneFuncOut body`, and expression bytes `bb` that th
 * `toOutput_writer_ite`: the lowering premise discharged by I4's `lowerIT_of` (#9536) for any
   module equal to `iAst c a b` up to locations, under `iNoRot` and the fuel bound.
 
-**What remains.** There are two explicit hypotheses, neither of which assumes writer success:
-* `Task.iteGrammar c a b`: the body's expression bytes are in `Core.Expr` at `iteTopCode .i32 c a
-  b`. This is stages 2–3 of the bridge's unconditional writer theorem
+**The production compile entry point.** `Pipeline.compile {} src` (Wax bytes → Wasm binary):
+* `compile_ite_of_parse`: for any source bytes `src` that `parseBytes` reads to a module equal to
+  `iAst c a b` up to locations;
+* `compile_iModText`: for the model's own source `(iModText c a b).toUTF8`. The parse is
+  discharged by `parse_iModText`;
+* `compile_roundTrip_ite`: from any Wasm bytes `bytes₀` that `Encodes` `iMod c a b`, the
+  following hold:
+  * `decompileBytes` gives `iAst c a b`;
+  * `Render.render` gives a string `str`;
+  * `Pipeline.compile {} str.toUTF8` gives `frameBytes (itBodyBytes c a b)`;
+  * those bytes decode as `bytes₀` does (`decodeModule` agrees on both).
+
+  This is Core-level agreement, not byte equality: `bytes₀` need not equal the output.
+
+**Hypotheses that remain.** None assumes writer, `encodeChecked` or parse success.
+* `iNoRot c a b` and `iDepth c a b + 2 ≤ Lower.dispatchFuel`: I4's lowering bounds;
+* the section-size bound. `(codeContent (itBodyBytes c a b)).length < 2 ^ 32` is the exact
+  condition that the writer's `u32` code-section size fits. On the compile theorems it is stated
+  on the model as `(itBodyBytes c a b).length + 7 < 2 ^ 32`, which is sufficient for it
+  (`codeContent_length_lt`);
+* `Task.iteGrammar c a b`: the body's expression bytes are in `Core.Expr` at
+  `iteTopCode .i32 c a b`. This is stages 2–3 of the bridge's unconditional writer theorem
   (`docs/projects/wasm-wax-full-bridge.md`), restricted to `local.get`, the `i32` binary
-  operators, `block` and `if`. It is not duplicated here;
-* the byte-size bound `(codeContent (itBodyBytes c a b)).length < 2 ^ 32`: the code section's
-  size must fit the `u32` that the writer writes.
+  operators, `block` and `if`. It is not duplicated here, and it is kept only until the bridge
+  proves it.
 -/
 
 @[expose] public section
@@ -183,5 +204,52 @@ theorem toOutput_writer_ite {c a b : BTree} (hr : iNoRot c a b = true)
         .ok (iMod c a b) ∧
       Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.toOutput_writer_ite hr hd hp hg hsz
+
+/-- The length of the body's expression bytes, on the model. -/
+theorem itBodyBytes_length (c a b : BTree) :
+    (itBodyBytes c a b).length = wlen32 c + wlen32 a + wlen32 b + 5 :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.itBodyBytes_length c a b
+
+/-- The code section fits a `u32` when the body's bytes plus seven do. -/
+theorem codeContent_length_lt {bb : List UInt8} (h : bb.length + 7 < 2 ^ 32) :
+    (codeContent bb).length < 2 ^ 32 :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.codeContent_length_lt h
+
+/-- **Production `Pipeline.compile`**, from any source bytes that parse to the model up to
+locations. -/
+theorem compile_ite_of_parse {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) {src : ByteArray} {p : Module Loc}
+    (hp : parseBytes src = .ok p) (hs : SameUpToLoc p (iAst c a b))
+    (hg : Task.iteGrammar c a b) (hsz : (itBodyBytes c a b).length + 7 < 2 ^ 32) :
+    Pipeline.compile {} src = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.compile_ite_of_parse hr hd hp hs hg hsz
+
+/-- **Production `Pipeline.compile` on the model's own source**, with the parse discharged
+(`parse_iModText`). -/
+theorem compile_iModText {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)
+    (hg : Task.iteGrammar c a b) (hsz : (itBodyBytes c a b).length + 7 < 2 ^ 32) :
+    Pipeline.compile {} (iModText c a b).toUTF8 = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.compile_iModText hr hd hg hsz
+
+/-- **Wasm bytes → Wax source → Wasm bytes, through production.** Any bytes in the grammar of
+`iMod c a b` decompile and render to a source, whose production compilation decodes exactly as
+the input does. This is Core-level agreement, not byte equality. -/
+theorem compile_roundTrip_ite {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)
+    (hg : Task.iteGrammar c a b) (hsz : (itBodyBytes c a b).length + 7 < 2 ^ 32)
+    {bytes₀ : ByteArray}
+    (he : Silmaril.Wasm.Binary.Core.Encodes bytes₀.data.toList (iMod c a b)) :
+    ∃ str, Convert.decompileBytes bytes₀ = .ok (iAst c a b) ∧ Render.render (iAst c a b) = .ok str ∧
+      Pipeline.compile {} str.toUTF8 = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        Silmaril.Wasm.Binary.Core.Decode.decodeModule bytes₀ :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.compile_roundTrip_ite hr hd hg hsz he
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter

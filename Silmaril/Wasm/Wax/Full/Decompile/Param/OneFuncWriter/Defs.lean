@@ -78,15 +78,32 @@ def nameSecBytes : List UInt8 := [0, 36, 4, 110, 97, 109, 101] ++ nameMapBytes
 def frameBytes (bb : List UInt8) : List UInt8 :=
   headBytes ++ ([10] ++ uleb (codeContent bb).length ++ codeContent bb) ++ nameSecBytes
 
-/-- The expression bytes the production writer emits for R's resolved body `itBcode c a b`. They
-are computed by running the writer. `OneFuncWriter.Thms` shows that the writer emits exactly these
-bytes from any state (`emits_itBcode`). -/
+/-- The bytes the production writer emits for the resolved code `BTree.bcode32 e` of an `i32`
+tree:
+* `local.get k` is `0x20 k`;
+* an operator is its operands' bytes, then its one-byte `i32` opcode;
+* a block is `0x02 0x7F`, the body, then `end`. -/
+def wbytes32 : BTree → List UInt8
+  | .local k => [0x20, k.val.toUInt8]
+  | .bin o a b => wbytes32 a ++ wbytes32 b ++ [(Binary.binOpCode (tnum .i32 o)).toUInt8]
+  | .blk e => [0x02, 0x7F] ++ wbytes32 e ++ [0x0B]
+
+/-- The expression bytes the production writer emits for R's resolved body `itBcode c a b`: the
+condition, `if (result i32)`, the then branch, `else`, the else branch, `end`, then the
+expression's `end`. `OneFuncWriter.Thms` proves that the writer emits exactly these bytes
+(`emits_itBcode`). -/
 def itBodyBytes (c a b : BTree) : List UInt8 :=
-  ((Binary.run (Binary.expr (itBcode c a b))).map (·.bytes.toList)).toOption.getD []
+  wbytes32 c ++ [0x04, 0x7F] ++ wbytes32 a ++ [0x05] ++ wbytes32 b ++ [0x0B, 0x0B]
+
+/-- The byte length of `wbytes32 e`. -/
+def wlen32 : BTree → Nat
+  | .local _ => 2
+  | .bin _ a b => wlen32 a + wlen32 b + 1
+  | .blk e => wlen32 e + 3
 
 /-- **The remaining obligation** of the `if` model (stated, not proved here): the writer's
-expression bytes for the resolved body are in the Core expression grammar at the body's Core
-projection `iteTopCode .i32 c a b`. For general bodies this is stages 2–3 of the bridge's
+expression bytes for the resolved body, `itBodyBytes c a b`, are in the Core expression grammar
+at the body's Core projection `iteTopCode .i32 c a b`. For general bodies this is stages 2–3 of the bridge's
 unconditional writer theorem; this model needs `local.get`, the `i32` binary operators,
 `block (result i32)` and `if (result i32) … else … end`. -/
 def Task.iteGrammar (c a b : BTree) : Prop :=

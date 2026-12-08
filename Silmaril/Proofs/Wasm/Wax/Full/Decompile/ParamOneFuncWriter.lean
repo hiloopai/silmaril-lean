@@ -12,7 +12,10 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteBytes.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteResolve.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteTargetValid.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteLowerAt.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteSourcePrefix.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteCompileWat.Thms
 import Mathlib.Tactic.Convert
+import Mathlib.Tactic.NormNum
 
 @[expose] public section
 
@@ -444,16 +447,113 @@ theorem fits_itBcode (c a b : BTree) : Binary.Decode.Fits.instrs (itBcode c a b)
     (by simp [Binary.Decode.Fits.instrs, Binary.Decode.Fits.instr, Binary.Decode.Fits.blockType,
       Binary.Decode.Fits.valType, fits_bcode32 a, fits_bcode32 b])
 
-/-- The writer emits exactly `itBodyBytes c a b` for the resolved body, from any state. The
-merged readback law `rb_expr` gives some emitted bytes; the run from the empty state names them. -/
+theorem emits_byte (n : Nat) : Binary.Decode.Emits (Binary.byte n) [n.toUInt8] := fun _ => rfl
+
+theorem emits_pure : Binary.Decode.Emits (pure () : Binary.Enc Unit) [] := fun s => by simp; rfl
+
+theorem emits_instrs_nil : Binary.Decode.Emits (Binary.instrs []) [] := by
+  rw [Binary.instrs]; exact emits_pure
+
+theorem emits_instrs_cons {i : BInstr} {l : List BInstr} {b₁ b₂ : List UInt8}
+    (h₁ : Binary.Decode.Emits (Binary.instr i) b₁) (h₂ : Binary.Decode.Emits (Binary.instrs l) b₂) :
+    Binary.Decode.Emits (Binary.instrs (i :: l)) (b₁ ++ b₂) := by
+  rw [Binary.instrs]; exact emits_bind h₁ h₂
+
+theorem emits_det {e : Binary.Enc Unit} {b₁ b₂ : List UInt8} (h₁ : Binary.Decode.Emits e b₁)
+    (h₂ : Binary.Decode.Emits e b₂) : b₁ = b₂ := by
+  have := (h₁ {}).symm.trans (h₂ {})
+  simpa using this
+
+theorem emits_localGet (k : Fin 2) :
+    Binary.Decode.Emits (Binary.instr (.localGet k.val)) [0x20, k.val.toUInt8] := by
+  have hk : k.val < 128 := by omega
+  have hu : Binary.uleb k.val = [k.val.toUInt8] := by rw [Binary.uleb]; simp [hk]
+  have hu32 := emits_u32 (n := k.val)
+    "local index" (by omega)
+  rw [hu] at hu32
+  simp only [Binary.instr]
+  exact emits_bind (emits_byte 0x20) hu32
+
+theorem emits_binOp (o : Silmaril.Wasm.IntBinOp) :
+    Binary.Decode.Emits (Binary.instr (.binOp (tnum .i32 o)))
+      [(Binary.binOpCode (tnum .i32 o)).toUInt8] := by
+  simp only [Binary.instr]; exact emits_bytes _
+
+theorem emits_block {body : List BInstr} {bb : List UInt8}
+    (h : Binary.Decode.Emits (Binary.instrs body) bb) :
+    Binary.Decode.Emits (Binary.instr (.block () (some (.valType .i32)) body))
+      ([0x02, 0x7F] ++ bb ++ [0x0B]) := by
+  simp only [Binary.instr, Binary.blockType, Binary.valType]
+  have := emits_bind (emits_byte 0x02) (emits_bind (emits_byte 0x7F)
+    (emits_bind h (emits_byte 0x0B)))
+  simpa using this
+
+theorem emits_bcode32_app : ∀ (e : BTree) {l : List BInstr} {bl : List UInt8},
+    Binary.Decode.Emits (Binary.instrs l) bl →
+    Binary.Decode.Emits (Binary.instrs (e.bcode32 ++ l)) (wbytes32 e ++ bl)
+  | .local k, l, bl, h => by
+    simp only [BTree.bcode32, wbytes32, List.cons_append, List.nil_append]
+    simpa using emits_instrs_cons (emits_localGet k) h
+  | .bin o a b, l, bl, h => by
+    simp only [BTree.bcode32, wbytes32, List.append_assoc]
+    have h1 := emits_instrs_cons (emits_binOp o) h
+    have h2 := emits_bcode32_app b h1
+    have h3 := emits_bcode32_app a h2
+    simpa [List.append_assoc] using h3
+  | .blk e, l, bl, h => by
+    simp only [BTree.bcode32, wbytes32, List.cons_append, List.nil_append]
+    have hb := emits_bcode32_app e emits_instrs_nil
+    simp only [List.append_nil] at hb
+    simpa [List.append_assoc] using emits_instrs_cons (emits_block hb) h
+
+theorem bcode32_ne : ∀ e : BTree, e.bcode32.isEmpty = false
+  | .local _ => rfl
+  | .bin o a b => by simp [BTree.bcode32]
+  | .blk _ => rfl
+
+theorem emits_if {t e : List BInstr} {bt be : List UInt8}
+    (ht : Binary.Decode.Emits (Binary.instrs t) bt) (he : Binary.Decode.Emits (Binary.instrs e) be)
+    (hne : e.isEmpty = false) :
+    Binary.Decode.Emits (Binary.instr (.if () (some (.valType .i32)) t e))
+      ([0x04, 0x7F] ++ bt ++ [0x05] ++ be ++ [0x0B]) := by
+  simp only [Binary.instr, Binary.blockType, Binary.valType, hne]
+  have := emits_bind (emits_byte 0x04) (emits_bind (emits_byte 0x7F) (emits_bind ht
+    (emits_bind (emits_bind (emits_byte 0x05) he) (emits_byte 0x0B))))
+  simpa using this
+
 theorem emits_itBcode (c a b : BTree) :
     Binary.Decode.Emits (Binary.expr (itBcode c a b)) (itBodyBytes c a b) := by
-  obtain ⟨bs, he, -⟩ := Binary.Decode.rb_expr _ (fits_itBcode c a b)
-  have hrun : Binary.run (Binary.expr (itBcode c a b)) = .ok { bytes := #[] ++ bs.toArray } := by
-    unfold Binary.run; rw [he {}]; rfl
-  have : itBodyBytes c a b = bs := by
-    simp [itBodyBytes, hrun, Except.map, Except.toOption]
-  exact this ▸ he
+  have ha := emits_bcode32_app a emits_instrs_nil
+  have hb := emits_bcode32_app b emits_instrs_nil
+  simp only [List.append_nil] at ha hb
+  have hi := emits_instrs_cons (emits_if ha hb (bcode32_ne b)) emits_instrs_nil
+  have hc := emits_bcode32_app c hi
+  have := emits_bind hc (emits_byte 0x0B)
+  unfold Binary.expr itBcode
+  simpa [itBodyBytes, List.append_assoc] using this
+
+theorem wbytes32_length : ∀ e : BTree, (wbytes32 e).length = wlen32 e
+  | .local _ => rfl
+  | .bin o a b => by simp [wbytes32, wlen32, wbytes32_length a, wbytes32_length b]; omega
+  | .blk e => by simp [wbytes32, wlen32, wbytes32_length e]
+
+theorem itBodyBytes_length (c a b : BTree) :
+    (itBodyBytes c a b).length = wlen32 c + wlen32 a + wlen32 b + 5 := by
+  simp [itBodyBytes, wbytes32_length]; omega
+
+theorem uleb_length_le : ∀ (k n : Nat), n < 128 ^ (k + 1) → (Binary.uleb n).length ≤ k + 1
+  | 0, n, h => by rw [Binary.uleb]; simp at h; simp [h]
+  | k + 1, n, h => by
+    rw [Binary.uleb]
+    split
+    · simp
+    · have := uleb_length_le k (n / 128) (by rw [Nat.div_lt_iff_lt_mul (by decide)]; rw [pow_succ] at h; exact h)
+      simp; omega
+
+theorem codeContent_length_lt {bb : List UInt8} (h : bb.length + 7 < 2 ^ 32) :
+    (codeContent bb).length < 2 ^ 32 := by
+  have := uleb_length_le 4 (bb.length + 1) (by norm_num at h ⊢; omega)
+  simp [codeContent]; omega
 
 end ItBody
 
@@ -535,6 +635,48 @@ theorem toOutput_writer_ite {c a b : BTree} (hr : iNoRot c a b = true)
         .ok (iMod c a b) ∧
       Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
   toOutput_writer_of {} (lowerIT_of c a b hr hd p hp) hg hsz
+
+theorem compile_of_parse {src : ByteArray} {p : Module Loc} (hp : parseBytes src = .ok p)
+    (hc : Pipeline.openConds p = []) :
+    Pipeline.compile {} src =
+      (Pipeline.toOutput {} p >>= fun out => (Binary.outputBytes out).mapError .encode) := by
+  unfold Pipeline.compile
+  simp only [frontEnd, hp, specialize, Except.mapError, bind, Except.bind, hc,
+    List.isEmpty_nil, ↓reduceIte]
+
+theorem compile_ite_of_parse {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) {src : ByteArray} {p : Module Loc}
+    (hp : parseBytes src = .ok p) (hs : SameUpToLoc p (iAst c a b))
+    (hg : Task.iteGrammar c a b) (hsz : (itBodyBytes c a b).length + 7 < 2 ^ 32) :
+    Pipeline.compile {} src = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) := by
+  obtain ⟨ht, hw, hD, hdc⟩ := toOutput_writer_ite hr hd hs hg (codeContent_length_lt hsz)
+  refine ⟨?_, hD, hdc⟩
+  rw [compile_of_parse hp (openConds_ite hs), ht]
+  simp [bind, Except.bind, hw, Except.mapError]
+
+theorem compile_iModText {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)
+    (hg : Task.iteGrammar c a b) (hsz : (itBodyBytes c a b).length + 7 < 2 ^ 32) :
+    Pipeline.compile {} (iModText c a b).toUTF8 = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) := by
+  obtain ⟨p, hp, -, hs⟩ := parse_iModText c a b
+  exact compile_ite_of_parse hr hd hp hs hg hsz
+
+theorem compile_roundTrip_ite {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)
+    (hg : Task.iteGrammar c a b) (hsz : (itBodyBytes c a b).length + 7 < 2 ^ 32)
+    {bytes₀ : ByteArray} (he : Binary.Core.Encodes bytes₀.data.toList (iMod c a b)) :
+    ∃ str, Convert.decompileBytes bytes₀ = .ok (iAst c a b) ∧ Render.render (iAst c a b) = .ok str ∧
+      Pipeline.compile {} str.toUTF8 = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        Binary.Core.Decode.decodeModule bytes₀ := by
+  obtain ⟨str, p, -, hR, hp, -, hs⟩ := sourcePrefix_ite c a b
+  obtain ⟨hC, hD, -⟩ := compile_ite_of_parse hr hd hp hs hg hsz
+  refine ⟨str, decompileBytes_iMod_of_encodes he, hR, hC, ?_⟩
+  rw [hD, Binary.Core.Decode.decodeModule_complete he (iMod_withinLocalsLimit c a b)]
 
 end Compose
 
