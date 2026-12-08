@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Feather.V1.Physical.Defs
 import Silmaril.Proofs.Formats.Feather.V1.Physical
+import Silmaril.Formats.Feather.V1.Category.Thms
 
 public section
 
@@ -59,5 +60,21 @@ theorem Wire.unique {input : KBytes} {framing : LegacyFraming input} {table tabl
     (wire' : Wire framing table' cells' observation') :
     table = table' ∧ cells = cells' ∧ observation = observation' :=
   Proofs.Formats.Feather.V1.Physical.wire_unique wire wire'
+
+/-- The input bytes alone determine the table, the tagged cells and the
+physical columns: the two witnesses may use different framings of the same
+input. -/
+theorem Wire.unique_input {input : KBytes} {framing framing' : LegacyFraming input}
+    {table table' : Table} {cells cells' : List Cells}
+    {observation observation' : List PhysicalColumn}
+    (wire : Wire framing table cells observation)
+    (wire' : Wire framing' table' cells' observation') :
+    table = table' ∧ cells = cells' ∧ observation = observation' := by
+  obtain ⟨tables, kinds⟩ := Category.MetadataAt.unique_input wire.metadata wire'.metadata
+  subst tables
+  have same := Proofs.Formats.Feather.V1.Physical.columnsWire_unique wire.layout wire'.layout
+    kinds
+  subst same
+  exact ⟨rfl, rfl, wire.observed.trans wire'.observed.symm⟩
 
 end Silmaril.Formats.Feather.V1.Physical

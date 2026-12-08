@@ -4,6 +4,7 @@ public import Silmaril.Formats.Feather.V1.Category.Defs
 import Silmaril.Proofs.Formats.Feather.V1.Category
 import Silmaril.Proofs.Formats.Feather.V1.CategoryOfPlain
 import Silmaril.Proofs.Formats.Feather.V1.CategoryComplete
+import Silmaril.Proofs.Formats.Feather.V1.CategoryCongr
 
 public section
 
@@ -78,6 +79,23 @@ theorem MetadataAt.unique {input : KBytes} {framing : LegacyFraming input}
     (rel : MetadataAt framing table kinds) (rel' : MetadataAt framing table' kinds') :
     table = table' ∧ kinds = kinds' := by
   have h := (readMetadata_complete rel).symm.trans (readMetadata_complete rel')
+  simp only [Except.ok.injEq, Prod.mk.injEq] at h
+  exact h
+
+/-- The metadata reader depends on the framing only through the input bytes:
+two framings of the same input give the same result. -/
+theorem readMetadata_framing {input : KBytes} (framing framing' : LegacyFraming input) :
+    readMetadata framing = readMetadata framing' :=
+  Proofs.Formats.Feather.V1.CategoryCongr.readMetadata_framing framing framing'
+
+/-- The input bytes determine the table and the per-column kinds, for any two
+framings of that input. -/
+theorem MetadataAt.unique_input {input : KBytes} {framing framing' : LegacyFraming input}
+    {table table' : Table} {kinds kinds' : List Kind}
+    (rel : MetadataAt framing table kinds) (rel' : MetadataAt framing' table' kinds') :
+    table = table' ∧ kinds = kinds' := by
+  have h := (readMetadata_complete rel).symm.trans
+    ((readMetadata_framing framing framing').trans (readMetadata_complete rel'))
   simp only [Except.ok.injEq, Prod.mk.injEq] at h
   exact h
 

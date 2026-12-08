@@ -360,8 +360,15 @@ directly after them.
 complete (`readMetadata_complete`, `readMetadata_ok_iff`). So for a fixed
 framing, `MetadataAt` determines the table and the per-column kinds
 (`MetadataAt.unique`). Two framings of the same bytes agree on the metadata
-position, length and contents (`Metadata.LegacyFraming.layout_unique`). The
-relations are stated for one fixed framing.
+position, length and contents (`Metadata.LegacyFraming.layout_unique`).
+The FlatBuffers and metadata readers depend only on the contents of
+well-formed `KBytes` (`FlatBuffersCongr`, `CategoryCongr`, built on
+`KBytes.readLE_congr`, `len_eq_of_equiv` and `slice_congr`). So two framings
+of the same input give the same reading (`Category.readMetadata_framing`), and
+the input bytes alone determine the table and kinds
+(`Category.MetadataAt.unique_input`, and `Metadata.MetadataAt.unique_input` for
+the elided-tag relation). This is uniqueness of the outputs. Two framings
+need not be equal as trees.
 
 The PyArrow 26.0.1 fixture
 [`category-utf8.feather`](../../tests/formats/feather-v1/category-utf8.feather)
@@ -536,7 +543,8 @@ The checker sends each column to the existing checker of its kind, and
 the relation is functional (`Physical.Wire.unique`): the bytes determine the
 table, the tagged cells and the physical columns. The proof uses
 `Category.MetadataAt.unique` and the fact that each per-column relation fixes
-its cells. Every
+its cells. `Physical.Wire.unique_input` drops the fixed framing: witnesses over
+any two framings of the same input agree. Every
 `Fixed.Wire`, `Binary.Wire` and `Category.Wire` is a mixed `Wire`, with the
 same columns in the same order (`of_fixed`, `of_binary`, `of_category`).
 `of_category` sends the CATEGORY profile's PLAIN `int32` and `utf8` columns to
@@ -620,7 +628,8 @@ Results:
 The distinction also holds for the relation. Every canonical witness passes
 `paddingChecked` (`paddingChecked_of_wire`), because the CATEGORY metadata
 reader is complete. So both mutations have no canonical witness for their
-framing (`bitmapPad_excluded`, `dataPad_excluded`). The older `V1.Int32` profile already requires zero value padding for its
+framing, and by `excluded_input` for any framing of their bytes
+(`bitmapPad_excluded`, `dataPad_excluded`). The older `V1.Int32` profile already requires zero value padding for its
 null-free `int32` columns.
 
 ## Coverage
