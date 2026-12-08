@@ -1,13 +1,13 @@
 module
 
-public import Silmaril.Prelude.BinTree.Defs
+public import Init
 
-/-! # Logical sparse storage for a SQLite B-tree state model
+/-! # Logical sparse-map state for a SQLite key–value model
 
 A `SparseState K V` is a partial function `K → Option V` with intended finite support,
-modelling the logical content of a B-tree-indexed key–value store without prescribing
-physical layout (pages, cells, overflow, freelist). This is the carrier for a later
-SQLite storage / VDBE model.
+modelling the logical content of a key–value store without prescribing physical layout
+(pages, cells, overflow, freelist). This is the carrier for a later SQLite storage / VDBE
+model.
 
 ## Key design
 
@@ -17,8 +17,16 @@ SQLite storage / VDBE model.
 * **Generic keys.** `SparseState` is parametric in the key type `K` (with `DecidableEq`
   for mutation). `NatState` and `UInt64State` are abbreviations; there is no
   `UInt64 → Nat` wrapper—each key type carries its own `DecidableEq`.
-* **Parameterized values.** The value type `V` is fully polymorphic. For the B-tree
-  use case, instantiate with `Silmaril.BinTree α` from `Silmaril.Prelude.BinTree`.
+* **Parameterized values.** The value type `V` is fully polymorphic. For the semantic
+  B-tree use case, instantiate with `Silmaril.Semantics.BTree.Tree Key Value` from
+  `Silmaril.Semantics.BTree`; that instantiation is left to the consumer so this module
+  carries no semantic-layer dependency.
+
+## State monad
+
+`StoreM K V` is `StateM (SparseState K V)`, a lawful state monad inheriting the standard
+library's `LawfulMonad` instance. `readM`, `writeM` and `deleteM` are the monadic
+operations; they compose naturally with `do` notation.
 
 ## Ordering and lattice
 
@@ -40,7 +48,7 @@ this module provides the canonical pure-function instance.
 
 @[expose] public section
 
-namespace Silmaril.Machine.SqliteStorage
+namespace Silmaril.Machine.SQLite.Storage.SparseMap
 
 universe u v
 
@@ -85,9 +93,9 @@ def Frame {K : Type u} {V : Type v} (s₁ s₂ : SparseState K V) (M : K → Pro
 def AgreeOn {K : Type u} {V : Type v} (s₁ s₂ : SparseState K V) (S : K → Prop) : Prop :=
   ∀ k, S k → s₁ k = s₂ k
 
-/-- A typed store operation: the operations a VDBE-like engine issues on a logical B-tree
-store. Physical details (page splits, cell formats, overflow chains) are absent; this is
-the logical seam. -/
+/-- A typed store operation: the operations a VDBE-like engine issues on a logical
+key–value store. Physical details (page splits, cell formats, overflow chains) are
+absent; this is the logical seam. -/
 inductive StoreOp (K : Type u) (V : Type v) where
   | read (key : K)
   | write (key : K) (value : V)
@@ -113,7 +121,7 @@ end StoreOp
 /-- A storage seam: the operations on a sparse store together with their frame and hit
 contracts. The canonical instance (`canonicalSeam`) uses `SparseState.write`/`delete`
 directly. A later SQLite model backed by physical pages implements the same interface,
-keeping logical B-trees distinct from layout. -/
+keeping logical key–value stores distinct from layout. -/
 structure StorageSeam (K : Type u) (V : Type v) [DecidableEq K] where
   /-- Read a value by key. -/
   rd : K → SparseState K V → Option V
@@ -151,10 +159,30 @@ abbrev NatState (V : Type v) := SparseState Nat V
 /-- Sparse state with `UInt64` keys. -/
 abbrev UInt64State (V : Type v) := SparseState UInt64 V
 
-/-- A `Nat`-keyed store of binary trees (a logical B-tree content store). -/
-abbrev NatBTreeState (α : Type) := NatState (BinTree α)
+/-! ## State monad
 
-/-- A `UInt64`-keyed store of binary trees. -/
-abbrev UInt64BTreeState (α : Type) := UInt64State (BinTree α)
+`StoreM K V` is `StateM (SparseState K V)`: a lawful state monad whose state is the
+sparse map. The standard library's `LawfulMonad (StateM σ)` instance applies. -/
 
-end Silmaril.Machine.SqliteStorage
+/-- The state monad over a sparse store. Inherits `LawfulMonad` from `StateM`. -/
+abbrev StoreM (K : Type u) (V : Type v) := StateM (SparseState K V)
+
+section MonadicOps
+
+variable {K : Type u} {V : Type v} [DecidableEq K]
+
+/-- Read the value at key `k` from the sparse state. -/
+def readM (k : K) : StoreM K V (Option V) :=
+  fun s => (s k, s)
+
+/-- Write value `v` at key `k` in the sparse state. -/
+def writeM (k : K) (v : V) : StoreM K V Unit :=
+  fun s => ((), s.write k v)
+
+/-- Delete key `k` from the sparse state. -/
+def deleteM (k : K) : StoreM K V Unit :=
+  fun s => ((), s.delete k)
+
+end MonadicOps
+
+end Silmaril.Machine.SQLite.Storage.SparseMap

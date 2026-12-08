@@ -1,17 +1,18 @@
 module
 
-import Silmaril.Machine.SqliteStorage.Defs
+import Silmaril.Machine.SQLite.Storage.SparseMap.Defs
 
-/-! # Logical sparse storage: theorems
+/-! # Logical sparse-map state: theorems
 
 Transport under injective key renaming (lookup and update commute on the image, with an
 explicit off-image frame premise), read/write/delete laws, frame preservation, finite
-support, and pointwise handler monotonicity (simulation).
+support, pointwise handler monotonicity (simulation), and `UInt64.toNat` injectivity
+connecting `UInt64State` and `NatState` via transport.
 -/
 
 @[expose] public section
 
-namespace Silmaril.Machine.SqliteStorage
+namespace Silmaril.Machine.SQLite.Storage.SparseMap
 
 universe u v
 
@@ -128,6 +129,38 @@ theorem pullback_delete_off_image [DecidableEq K₂]
 
 end Transport
 
+/-! ## `UInt64.toNat` injectivity and transport instance
+
+`UInt64.toNat` is injective. This connects `UInt64State V` and `NatState V` via
+`SparseState.pullback UInt64.toNat : NatState V → UInt64State V`: writing at
+`k.toNat` in the `Nat`-keyed state, then pulling back, equals pulling back first
+and writing at `k` in the `UInt64`-keyed view. -/
+
+section UInt64Transport
+
+variable {V : Type v}
+
+/-- `UInt64.toNat` is injective: distinct `UInt64` values have distinct natural-number
+representations. This is the injectivity witness for the transport between `UInt64State`
+and `NatState`. -/
+theorem uint64_toNat_injective : Function.Injective UInt64.toNat := by
+  intro a b h
+  exact Fin.val_injective h
+
+/-- Write transport for `UInt64.toNat`: writing at `k.toNat` in a `NatState`, then
+pulling back along `UInt64.toNat`, equals pulling back first and writing at `k` in the
+resulting `UInt64State`. This is the concrete transport connecting the two carriers. -/
+theorem uint64_write_pullback (s : NatState V) (k : UInt64) (v : V) :
+    (s.write k.toNat v).pullback UInt64.toNat = (s.pullback UInt64.toNat).write k v :=
+  write_pullback uint64_toNat_injective s k v
+
+/-- Delete transport for `UInt64.toNat`. -/
+theorem uint64_delete_pullback (s : NatState V) (k : UInt64) :
+    (s.delete k.toNat).pullback UInt64.toNat = (s.pullback UInt64.toNat).delete k :=
+  delete_pullback uint64_toNat_injective s k
+
+end UInt64Transport
+
 /-! ## Finite support -/
 
 section FiniteSupportThms
@@ -195,25 +228,41 @@ theorem eval_pointwise_monotone (op : StoreOp K V) (s₁ s₂ : SparseState K V)
 
 end Monotonicity
 
-/-! ## Checked read/write examples -/
+/-! ## Checked examples -/
 
 section Examples
 
 /-- Write to key 42, then read it back: the written value is returned. -/
-example : (SparseState.empty.write 42 (BinTree.leaf "hello") :
-    NatBTreeState String) 42 = some (.leaf "hello") := by
+example : (SparseState.empty.write 42 "hello" : SparseState Nat String) 42 = some "hello" := by
   simp [SparseState.empty, SparseState.write]
 
 /-- Write to key 42, read a different key 7: the original `none` is preserved. -/
-example : (SparseState.empty.write 42 (BinTree.leaf "hello") :
-    NatBTreeState String) 7 = none := by
+example : (SparseState.empty.write 42 "hello" : SparseState Nat String) 7 = none := by
   simp [SparseState.empty, SparseState.write]
 
 /-- Write then delete: the key reads as `none`. -/
-example : ((SparseState.empty.write 42 (BinTree.leaf "hello")).delete 42 :
-    NatBTreeState String) 42 = none := by
+example : ((SparseState.empty.write 42 "hello").delete 42 :
+    SparseState Nat String) 42 = none := by
   simp [SparseState.empty, SparseState.write, SparseState.delete]
+
+/-- **Composed monadic write/read**: write "hello" at key 42, then read it back via the
+`StoreM` state monad. The result is `some "hello"` and the final state retains the
+write. This demonstrates `StoreM` as a usable monadic interface. -/
+example :
+    (do writeM 42 "hello"; readM 42 : StoreM Nat String (Option String))
+      SparseState.empty =
+    (some "hello", SparseState.empty.write 42 "hello") := by
+  simp [writeM, readM, bind, StateT.bind, SparseState.empty, SparseState.write]
+
+/-- **UInt64 transport**: write at `Nat` key 100, pull back along `UInt64.toNat` to get
+a `UInt64`-keyed state, read at `(100 : UInt64)`—the value round-trips through the
+injective transport connecting `NatState` and `UInt64State`. -/
+example :
+    ((SparseState.empty : NatState String).write 100 "world").pullback UInt64.toNat
+      (100 : UInt64) =
+    some "world" := by
+  simp [SparseState.pullback, SparseState.write, SparseState.empty]
 
 end Examples
 
-end Silmaril.Machine.SqliteStorage
+end Silmaril.Machine.SQLite.Storage.SparseMap
