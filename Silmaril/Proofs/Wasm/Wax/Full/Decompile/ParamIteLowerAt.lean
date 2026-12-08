@@ -140,34 +140,30 @@ theorem iteLowTyped_of_lowAt (c a b : BTree) (hd : iDepth c a b + 2 ≤ Lower.di
   exact h L ⟨st, info⟩ _ _ _ tl el _ lst Lower.dispatchFuel hc ha hb hloc hret
     (fuel_iDepth c a b hd)
 
-/-- **The driver adapter**: `Task.lowerIT` from the I3 typed-lowering contract, under `iNoRot` and the
-shared bound. -/
-theorem lowerIT_of_typed (c a b : BTree) (hr : iNoRot c a b = true)
-    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) (hI3 : IteLowTyped c a b) :
-    Task.lowerIT c a b := by
+/-- **The driver adapter for every tree triple**, rotations included: the subtrees' shapes come
+from `BTree.shaped_of_reloc_all` (#9533), and elaboration is #9534's located
+`IteElabFunc.elabFuncWith_ite`, which takes shaped subtrees with no `iNoRot`. -/
+theorem lowerIT_of_typed_all (c a b : BTree) (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)
+    (hI3 : IteLowTyped c a b) : Task.lowerIT c a b := by
   have hd' : iDepth c a b ≤ 99998 := by unfold Lower.dispatchFuel at hd; omega
-  have hrc : c.NoRot = true ∧ a.NoRot = true ∧ b.NoRot = true := by
-    simp only [iNoRot, Bool.and_eq_true] at hr; exact ⟨hr.1.1, hr.1.2, hr.2⟩
   intro p hp
   rw [ast_i] at hp
   obtain ⟨ls, i, rfl, hi⟩ := IteElabFunc.located_of_sameUpToLoc c a b p hp
-  obtain ⟨ic, ia, ib, tl, el, info, hints, st, rfl, hrun, hsz, hinv, -⟩ :=
-    IteElabFunc.elabFuncWith_ite_of_reloc (Lower.funcRefsOf (boundModuleAstAt .i32 ls [i]) false)
-      false { boundEnvAt .i32 ls with globals := [] } c a b hr hd' ls.fnField ⟨0, 0⟩ i hi
-      ⟨Convert.localName 0, ls.x0⟩ ⟨Convert.localName 1, ls.x1⟩ rfl rfl
-  obtain ⟨ic', ia', ib', tl', el', info', hints', heq, hc, ha, hb⟩ :=
+  obtain ⟨ic, ia, ib, tl, el, info, hints, rfl, hc, ha, hb⟩ :=
     IteElabFunc.iteNode_of_reloc ⟨0, 0⟩ c a b _ hi
-  simp only [IteElabFunc.iteNode, Instr.mk.injEq, InstrDesc.if_.injEq, Located.mk.injEq,
-    Option.some.injEq, List.cons.injEq, and_true, true_and] at heq
-  obtain ⟨⟨rfl, ⟨rfl, rfl⟩, rfl, rfl⟩, rfl, rfl⟩ := heq
   have hh : hints = {} := by
     have := congrArg Instr.hints hi
     simp only [relocInstr, iWax, Convert.mk, Instr.noLoc, Instr.ofDesc, Instr.hints] at this
     exact hints_of_reloc ⟨0, 0⟩ hints this
   subst hh
-  have hsc := BTree.shaped_of_reloc ⟨0, 0⟩ .i32 c hrc.1 ic hc
-  have hsa := BTree.shaped_of_reloc ⟨0, 0⟩ .i32 a hrc.2.1 ia ha
-  have hsb := BTree.shaped_of_reloc ⟨0, 0⟩ .i32 b hrc.2.2 ib hb
+  have hsc := BTree.shaped_of_reloc_all ⟨0, 0⟩ .i32 c ic hc
+  have hsa := BTree.shaped_of_reloc_all ⟨0, 0⟩ .i32 a ia ha
+  have hsb := BTree.shaped_of_reloc_all ⟨0, 0⟩ .i32 b ib hb
+  obtain ⟨st, hrun, hsz, hinv, -⟩ :=
+    IteElabFunc.elabFuncWith_ite (Lower.funcRefsOf (boundModuleAstAt .i32 ls
+      [IteElabFunc.iteNode ic ia ib tl el info {}]) false) false
+      { boundEnvAt .i32 ls with globals := [] } hsc hsa hsb tl el info {} hd' ls.fnField
+      ⟨Convert.localName 0, ls.x0⟩ ⟨Convert.localName 1, ls.x1⟩ rfl rfl
   have hlow := hI3 (boundL .i32)
     { (boundFieldCtxAt .i32 ls [IteElabFunc.iteNode ic ia ib tl el info {}]).info with
       sideRemap := fun _ _ => none }
@@ -189,5 +185,11 @@ theorem lowerIT_of_typed (c a b : BTree) (hr : iNoRot c a b = true)
     (by simpa using hrefs_it c a b) (by rw [ha0]; simp) (by simpa using hfun_it c a b)
   rw [h, remap_boundFieldCtxAt .i32 ls _ [iWax c a b], ha0]
   simpa [itLowered] using out_one [iWax c a b] (iteTopTcode .i32 c a b)
+
+/-- The earlier statement under `iNoRot`; a corollary of `lowerIT_of_typed_all`. -/
+theorem lowerIT_of_typed (c a b : BTree) (_hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) (hI3 : IteLowTyped c a b) :
+    Task.lowerIT c a b :=
+  lowerIT_of_typed_all c a b hd hI3
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.IteLowerAtP
