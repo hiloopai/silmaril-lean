@@ -156,16 +156,19 @@ structure Parameter (F : Type) where
 
 /-! ## Simple ↔ Rich morphisms -/
 
+variable {F : Type} in
 /-- Extract the selection type from a rich config. -/
 def SelectionConfig.toSimpleType : SelectionConfig F → SelectionType
   | .point _ => .point
   | .interval _ => .interval
 
+variable {F : Type} in
 /-- Extract the projected fields from a rich config. -/
 def SelectionConfig.simpleFields : SelectionConfig F → Option (List F)
   | .point c => c.fields
   | .interval c => c.fields
 
+variable {F : Type} in
 /-- **Restrict** the rich model to the simple model, retaining only
 the name, selection type, and projected fields.  This is a
 forgetful functor: `restrict ∘ lift = id` on `SelectionDef`. -/
@@ -174,6 +177,7 @@ def Parameter.restrict (p : Parameter F) : SelectionDef F :=
     select := p.select.toSimpleType
     fields := p.select.simpleFields }
 
+variable {F : Type} in
 /-- **Lift** the simple model to the rich model with default
 configuration (no event bindings, no resolve, no input bindings).
 `lift` is a right inverse of `restrict`:
@@ -195,25 +199,26 @@ variable {F : Type} in
 /-- Lifting a simple def and restricting it back is the identity. -/
 theorem restrict_lift (s : SelectionDef F) :
     (lift s).restrict = s := by
-  simp [lift, Parameter.restrict, SelectionConfig.toSimpleType, SelectionConfig.simpleFields]
-  cases s.select <;> simp
+  obtain ⟨name, select, fields⟩ := s
+  cases select <;> simp [lift, Parameter.restrict, SelectionConfig.toSimpleType,
+    SelectionConfig.simpleFields]
 
 variable {F : Type} in
 /-- The name is preserved by restrict. -/
 theorem Parameter.restrict_name (p : Parameter F) :
     p.restrict.name = p.name := by
-  simp [restrict]
+  simp [Parameter.restrict]
 
 variable {F : Type} in
 /-- The selection type is preserved by restrict. -/
 theorem Parameter.restrict_selectType (p : Parameter F) :
     p.restrict.select = p.select.toSimpleType := by
-  simp [restrict]
+  simp [Parameter.restrict]
 
 variable {F : Type} in
 /-- The fields are preserved by restrict. -/
 theorem Parameter.restrict_fields (p : Parameter F) :
     p.restrict.fields = p.select.simpleFields := by
-  simp [restrict]
+  simp [Parameter.restrict]
 
 end Silmaril.Formats.VegaLite.Selection

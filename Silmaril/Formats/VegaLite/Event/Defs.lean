@@ -144,18 +144,28 @@ Vega runtime does it; this formalization does not claim to). -/
 inductive Stream where
   | event (type : EventType)
           (source : Option EventSource := none)
-          (modifiers : StreamModifiers Stream := {})
+          (modifiers : StreamModifiers Stream)
   | derived (inner : Stream)
-            (modifiers : StreamModifiers Stream := {})
+            (modifiers : StreamModifiers Stream)
   | merge (streams : List Stream)
-          (modifiers : StreamModifiers Stream := {})
+          (modifiers : StreamModifiers Stream)
   | shorthand (expr : String)
   deriving Repr
+
+/-- Default (empty) stream modifiers.  Defined after `Stream` to avoid
+the Lean 4 nested-inductive default-value kernel limitation. -/
+def Stream.noMods : StreamModifiers Stream :=
+  { between := none, consume := none, debounce := none, throttle := none,
+    filter := [], markname := none, marktype := none }
+
+/-- Convenience: simple event stream with no modifiers. -/
+def Stream.simple (type : EventType) (source : Option EventSource := none) : Stream :=
+  .event type source Stream.noMods
 
 /-- Shorthand event stream from a string expression. -/
 def Stream.ofString (s : String) : Stream :=
   match EventType.ofWireString? s with
-  | some ty => .event ty
+  | some ty => .simple ty
   | none => .shorthand s
 
 /-- An event stream reference: either a structured stream or `false`
@@ -172,15 +182,15 @@ def StreamOrDisabled.ofBool : Bool → StreamOrDisabled
   | true => .disabled  -- `true` is non-standard; treat as disabled
 
 /-- The default click event stream. -/
-def defaultClick : Stream := .event .click
+def defaultClick : Stream := .simple .click
 
 /-- The default dblclick event stream (used for `clear`). -/
-def defaultDblClick : Stream := .event .dblclick
+def defaultDblClick : Stream := .simple .dblclick
 
 /-- The default mouseover event stream (used for point `on`). -/
-def defaultMouseover : Stream := .event .mouseover
+def defaultMouseover : Stream := .simple .mouseover
 
 /-- The default pointer event for interval selections (mousedown). -/
-def defaultMousedown : Stream := .event .mousedown
+def defaultMousedown : Stream := .simple .mousedown
 
 end Silmaril.Formats.VegaLite.Event
