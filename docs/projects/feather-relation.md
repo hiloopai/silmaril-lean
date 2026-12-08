@@ -687,10 +687,27 @@ body. Everything else is proved unconditionally:
 * raw and RLE blocks (`plainBlock_unique`);
 * the output concatenation and the trailer.
 
-The obligation needs determinacy of the literal section (`LiteralState.Wire`;
-its Huffman-tree and FSE-weight steps already have `tree_unique` and
-`emits_unique`) and of the sequence section and its execution
-(`CompressedBlock.Huffman.Internal.SequenceWire`). Neither is proved yet. On the
+The obligation needs determinacy of the literal section (`LiteralState.Wire`)
+and of the sequence section and its execution
+(`CompressedBlock.Huffman.Internal.SequenceWire`).
+
+`LiteralState.Wire.unique_of` reduces the literal section to a narrower
+obligation, `LiteralState.Task.CheckedTablesDeterminate`: every Huffman table
+that `TreeDescription.readTable` can produce decodes each stream chunk in at
+most one way. Everything else in the literal section is proved:
+
+* raw and RLE prefixes (`plain_unique`);
+* compressed and treeless envelopes (`envelope_unique`);
+* the tree description, since `readTable` is a function;
+* the one- and four-stream layout (`streams_unique`);
+* the successor state.
+
+The remaining step needs two facts:
+
+* the canonical code built by `SingleStream.TableWire` is prefix-free;
+* the reverse-bit start marker `ReverseBits.StartWire` is determinate.
+
+The sequence section is not yet addressed. On the
 LZ4 path, two codec levels are complete:
 
 * the raw block decoder: `Lz4Raw.decode_eq_ok_iff` characterizes
