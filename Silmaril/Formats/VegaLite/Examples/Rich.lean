@@ -103,7 +103,7 @@ def brushFilterPredicate : PredicateComp String VLDatetime :=
 
 /-- This predicate has no simple counterpart (eraseToFilter? = none). -/
 example : brushFilterPredicate.eraseToFilter? = (none : Option (FilterPredicate String VLDatetime)) := by
-  simp only [brushFilterPredicate, PredicateComp.eraseToFilter?, Predicate.toFilter?]
+  decide
 
 /-- A combined predicate: selection AND field range. -/
 def combinedPredicate : PredicateComp String VLDatetime :=
@@ -115,7 +115,7 @@ example :
     (.leaf (.fieldGt (Temporal := VLDatetime) "value"
       (some (.number ⟨false, 10, 0⟩))) : PredicateComp String VLDatetime).eraseToFilter? =
     some (.fieldGt "value" (some (.number ⟨false, 10, 0⟩))) := by
-  simp only [PredicateComp.eraseToFilter?, Predicate.toFilter?]
+  decide
 
 /-! ## 18. Input binding (range slider)
 
