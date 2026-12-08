@@ -66,4 +66,26 @@ theorem lz4_not_zstd {limits : Limits} {fields fields' : List Field} {bytes : KB
     (zstd : readMetadata limits fields' bytes = .ok metadata') : False :=
   Proofs.Formats.Arrow.Metadata.CodecDisjoint.lz4_not_zstd lz4 zstd
 
+/-- Codec 0 is the BUFFER/LZ4_FRAME metadata reader. -/
+theorem readMetadataWith_lz4 : readMetadataWith 0 = readLz4Metadata :=
+  Proofs.Formats.Arrow.Metadata.CodecDisjoint.readMetadataWith_lz4
+
+/-- Codec 1 is the BUFFER/ZSTD metadata reader. -/
+theorem readMetadataWith_zstd : readMetadataWith 1 = readMetadata :=
+  Proofs.Formats.Arrow.Metadata.CodecDisjoint.readMetadataWith_zstd
+
+/-- A record read under codec `codec` names exactly that codec in its
+`compression` slot. -/
+theorem readBodyCodec_of_metadata {codec : Nat} {limits : Limits} {fields : List Field}
+    {bytes : KBytes} {metadata : Metadata}
+    (ok : readMetadataWith codec limits fields bytes = .ok metadata) :
+    readBodyCodec limits bytes = .ok (some codec) :=
+  Proofs.Formats.Arrow.Metadata.CodecDisjoint.readBodyCodec_of_metadata ok
+
+/-- An uncompressed record batch names no codec. -/
+theorem readBodyCodec_of_plain {limits : Limits} {bytes : KBytes} {batch : RecordBatch}
+    {bodyLength : Nat} (ok : readMessage limits bytes = .ok ⟨.recordBatch batch, bodyLength⟩) :
+    readBodyCodec limits bytes = .ok none :=
+  Proofs.Formats.Arrow.Metadata.CodecDisjoint.readBodyCodec_of_plain ok
+
 end Silmaril.Formats.Arrow.BodyCompression

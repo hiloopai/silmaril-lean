@@ -21,8 +21,9 @@ outputs of the relation; it is a separate obligation, proved per entry.
 A collection is a list of entries, looked up by codec id. An id with no entry
 is unsupported. The existing LZ4_FRAME (id 0) and ZSTD (id 1) buffer
 relations and expanders are instances (`CodecEntry.Thms`). Body-level
-descriptor lists, the RecordBatch codec field and the Feather V2 whole-file
-relations are not yet parameterized by a collection. -/
+descriptor lists and the RecordBatch codec field are lifted in
+`CodecEntry.Body`. The Feather V2 whole-file relations are not yet
+parameterized by a collection. -/
 
 @[expose] public section
 

@@ -195,4 +195,110 @@ theorem lz4_not_zstd {limits : Limits} {fields fields' : List Field} {bytes : KB
   have := compressed_codec lz4 zstd
   cases this
 
+/-! ## The codec id of a record -/
+
+private theorem compressed_of_parts {limits : Limits} {bytes : KBytes} {parts : Nat × Table × Nat}
+    (ok : messageParts limits bytes = .ok parts) :
+    BodyCompression.compressedMessageParts limits bytes = .ok parts := by
+  unfold BodyCompression.compressedMessageParts
+  by_cases large : bytes.len > limits.metadataBytes
+  · exfalso
+    unfold messageParts at ok
+    cases wf : bytes.wf <;>
+      simp [wf, large, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at ok
+  · simpa [large, bind, Except.bind] using ok
+
+private theorem checkCompression_parts {codec : Nat} {bytes : KBytes} {value : Table} {u : Unit}
+    (ok : BodyCompression.checkCompression codec bytes value = .ok u) :
+    ∃ compression, bodyCompression bytes value = .ok (some compression) ∧
+      scalar bytes compression 0 1 = .ok codec ∧ scalar bytes compression 1 1 = .ok 0 := by
+  unfold BodyCompression.checkCompression at ok
+  cases hb : bodyCompression bytes value with
+  | error e => simp [hb, Except.mapError, bind, Except.bind] at ok
+  | ok slot =>
+    cases slot with
+    | none =>
+      simp [hb, Except.mapError, bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at ok
+    | some compression =>
+      refine ⟨compression, rfl, ?_⟩
+      simp only [hb, Except.mapError, bind, Except.bind] at ok
+      cases h0 : scalar bytes compression 0 1 with
+      | error e => simp [h0] at ok
+      | ok found =>
+        simp only [h0] at ok
+        by_cases differ : found ≠ codec
+        · simp [differ, throw, throwThe, MonadExceptOf.throw] at ok
+        · simp only [differ, ite_false] at ok
+          refine ⟨by simpa using differ, ?_⟩
+          cases h1 : scalar bytes compression 1 1 with
+          | error e => simp [h1] at ok
+          | ok method =>
+            simp only [h1] at ok
+            by_cases nonzero : method ≠ 0
+            · simp [nonzero, throw, throwThe, MonadExceptOf.throw] at ok
+            · simpa using nonzero
+
+theorem readMetadataWith_lz4 :
+    BodyCompression.readMetadataWith 0 = BodyCompression.readLz4Metadata := by
+  funext limits fields bytes
+  unfold BodyCompression.readMetadataWith BodyCompression.readLz4Metadata
+  rfl
+
+theorem readMetadataWith_zstd :
+    BodyCompression.readMetadataWith 1 = BodyCompression.readMetadata := by
+  funext limits fields bytes
+  unfold BodyCompression.readMetadataWith BodyCompression.readMetadata
+  rfl
+
+/-- A record read under codec `codec` names exactly that codec. -/
+theorem readBodyCodec_of_metadata {codec : Nat} {limits : Limits} {fields : List Field}
+    {bytes : KBytes} {metadata : BodyCompression.Metadata}
+    (ok : BodyCompression.readMetadataWith codec limits fields bytes = .ok metadata) :
+    BodyCompression.readBodyCodec limits bytes = .ok (some codec) := by
+  unfold BodyCompression.readMetadataWith BodyCompression.readMetadataFor at ok
+  simp only [bindOk] at ok
+  obtain ⟨⟨tag, payload, n⟩, hParts, ok⟩ := ok
+  have parts : BodyCompression.compressedMessageParts limits bytes = .ok (tag, payload, n) := by
+    cases h : BodyCompression.compressedMessageParts limits bytes with
+    | error e => rw [h] at hParts; exact absurd hParts (by simp [Except.mapError])
+    | ok r => rw [h] at hParts; simpa [Except.mapError] using hParts
+  by_cases h1 : tag ≠ 3
+  · simp [h1, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at ok
+  simp only [h1, ite_false, bindOk] at ok
+  obtain ⟨vectors, _, ok⟩ := ok
+  split at ok
+  · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at ok
+  split at ok
+  · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at ok
+  simp only [bindOk] at ok
+  obtain ⟨u, check, -⟩ := ok
+  obtain ⟨compression, hb, h0, h1'⟩ := checkCompression_parts check
+  have tag3 : tag = 3 := by simpa using h1
+  subst tag3
+  simp [BodyCompression.readBodyCodec, parts, hb, h0, h1', Except.mapError, bind, Except.bind,
+    pure, Except.pure]
+
+/-- An uncompressed record batch names no codec. -/
+theorem readBodyCodec_of_plain {limits : Limits} {bytes : KBytes} {record : RecordBatch}
+    {bodyLength : Nat} (ok : readMessage limits bytes = .ok ⟨.recordBatch record, bodyLength⟩) :
+    BodyCompression.readBodyCodec limits bytes = .ok none := by
+  unfold readMessage at ok
+  simp only [bindOk] at ok
+  obtain ⟨⟨tag, payload, length⟩, parts, rest⟩ := ok
+  split at rest
+  · cases h : schema limits bytes payload <;>
+      simp [h, Functor.map, Except.map, bind, Except.bind, pure, Except.pure] at rest
+  · rename_i tag3
+    simp only at tag3
+    cases h : batch limits bytes payload with
+    | error e => simp [h, Functor.map, Except.map, bind, Except.bind] at rest
+    | ok rb =>
+      have none3 := batch_none h
+      have hb : bodyCompression bytes payload = .ok none := by
+        simp [bodyCompression, none3, Option.mapM, bind, Except.bind, pure, Except.pure]
+      subst tag3
+      simp [BodyCompression.readBodyCodec, compressed_of_parts parts, hb, Except.mapError, bind,
+        Except.bind, pure, Except.pure]
+  · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at rest
+
 end Silmaril.Proofs.Formats.Arrow.Metadata.CodecDisjoint
