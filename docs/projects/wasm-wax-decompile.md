@@ -2089,10 +2089,27 @@ The typed-body step is discharged by I3's `lowerAt_i32_if` (`IteTopLower`), whos
 
 The proof composes:
 
-* #9534's `located_of_sameUpToLoc` and `elabFuncWith_ite_of_reloc`;
-* the subtrees' shapes and absence of hints from relocation;
+* #9534's `located_of_sameUpToLoc` and located `elabFuncWith_ite`;
+* the subtrees' shapes (`BTree.shaped_of_reloc_all`) and absence of hints from relocation;
 * the located driver `lowerModule_boundModuleAstAt_of` (#9470);
 * an output identification with `oneFuncLowered`.
+
+### Production compile and byte round trip, rotations included (`IteWriterAll`)
+
+`Param.IteWriterAll.Thms` re-composes the writer theorems of `Param.OneFuncWriter` (#9563) with
+`lowerIT_of_all` in place of `lowerIT_of`, so none of them needs `iNoRot`:
+
+* `toOutput_writer_ite_all`: production `toOutput`, the writer and decoding on every located
+  module of `iAst c a b`;
+* `compile_ite_of_parse_all` and `compile_iModText_all`: production `Pipeline.compile` gives the
+  framed bytes, which decode to `iMod c a b` and decompile to `iAst c a b`;
+* `compile_roundTrip_ite_all`: any bytes encoding `iMod c a b` decompile and render to `str`, and
+  `compile` maps `str` to bytes that decode to the same Core module.
+
+Each keeps the writer's real size bound on the code section. It also keeps the **remaining fuel
+bound** `iDepth c a b + 2 ≤ Lower.dispatchFuel`, a bound on production dispatch fuel that is to be
+dropped once the production fuel work lands. The writer files are reused read-only; their
+internal `compile_of_parse` is restated in the proof module.
 
 ### Byte entry for the operator-tree family
 
