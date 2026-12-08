@@ -24,7 +24,7 @@ This module provides:
 
 namespace Silmaril.Machine.SQLite.Storage.SparseMap
 
-open Silmaril.Semantics.BTree in
+open Silmaril.Semantics.BTree
 
 /-! ## B-tree store aliases -/
 
@@ -55,8 +55,6 @@ end BTreeAliases
 
 section BTreeTransport
 
-open Silmaril.Semantics.BTree in
-
 variable {BK BV : Type}
 
 /-- Write transport specialized to B-tree values: writing a tree at `k.toNat` in a
@@ -79,8 +77,6 @@ end BTreeTransport
 /-! ## Checked examples with valid trees -/
 
 section BTreeExamples
-
-open Silmaril.Semantics.BTree
 
 /-- A single-entry leaf tree: legal by construction. -/
 private def singleLeaf : Tree Nat String := ⟨0, [(5, "five")]⟩
