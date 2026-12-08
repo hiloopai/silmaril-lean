@@ -18,7 +18,7 @@ def treeSign (t : Silmaril.Wasm.IntType) : FuncType :=
    [Convert.numType (.int t)]⟩
 
 /-- The function field of `constAst b`. -/
-def constFuncField (b : BitVec 32) : Located (ModuleField Loc) :=
+def constAstFuncField (b : BitVec 32) : Located (ModuleField Loc) :=
   Convert.L (.func (Convert.ident (Convert.funcName 0)) (some (Convert.ident (Convert.typeName 0)))
     (some ⟨[], [.i32]⟩) (none, [Convert.intLit .i32 b]) [Convert.stringAttr "export" "run"])
 
