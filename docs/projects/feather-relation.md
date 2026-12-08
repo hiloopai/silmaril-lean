@@ -720,6 +720,20 @@ unconditionally:
 * raw and RLE blocks (`plainBlock_complete`);
 * the output, content size and checksum trailer.
 
+Below the frame, the literal-section reader is complete
+(`Huffman.LiteralState.read_complete`). Raw, RLE, new-tree and treeless
+sections of the relation are read with the same result, under the reader's
+caps on the consumed bytes and on the regenerated size. The proof rests on:
+
+* `ReverseBits.start_complete` and `read_complete`;
+* `SingleStream.readStream_complete`. The first matching entry of a canonical
+  table is the wire's entry, by prefix-freeness;
+* `FourStream.split_complete` and `decodeTable_complete`;
+* the header and envelope readers.
+
+The sequence-section readers are not yet complete, so
+`Task.CompressedBlockComplete` stays open.
+
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
 `Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The
 table and the per-record codecs are determined, under any codec policy. One

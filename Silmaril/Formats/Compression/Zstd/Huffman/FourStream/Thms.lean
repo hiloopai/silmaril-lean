@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Compression.Zstd.Huffman.FourStream.Defs
+import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.FourStream.Complete
 import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.FourStream.Contracts
 
 public section
@@ -43,5 +44,27 @@ theorem decode_sound {limits : Limits} {treeLimits : DirectWeights.Limits} {tree
         CountsWire regenerated parts ∧ SingleStream.TableWire tree table ∧
         ChunksWire table parts.chunks output ∧ out = output.flatten :=
   Proofs.Formats.Compression.Zstd.Huffman.FourStream.decode_sound success
+
+/-- The splitter accepts the jump table and extents of the relation, under the
+caller's input and output caps (reader bounds the relation does not
+mention). -/
+theorem split_complete {limits : Limits} {declared regenerated : Nat} {input : List UInt8}
+    {parts : Split} (extents : ExtentsWire declared input parts)
+    (counts : CountsWire regenerated parts) (inputCap : declared ≤ limits.inputBytes)
+    (outputCap : regenerated ≤ limits.outputSymbols) :
+    split limits declared regenerated input = .ok parts :=
+  Proofs.Formats.Compression.Zstd.Huffman.FourStream.Complete.split_complete extents counts
+    inputCap outputCap
+
+/-- A four-stream payload of the relation, over a table laid out by
+`TableWire`, is decoded with its exact output, under the caller's caps. -/
+theorem decodeTable_complete {limits : Limits} {tree : Weights.Tree}
+    {table : SingleStream.Table} (layout : SingleStream.TableWire tree table)
+    {declared regenerated : Nat} {input out : List UInt8}
+    (wire : DecodedWire table declared regenerated input out)
+    (inputCap : declared ≤ limits.inputBytes) (outputCap : regenerated ≤ limits.outputSymbols) :
+    decodeTable limits table declared regenerated input = .ok out :=
+  Proofs.Formats.Compression.Zstd.Huffman.FourStream.Complete.decodeTable_complete layout wire
+    inputCap outputCap
 
 end Silmaril.Formats.Compression.Zstd.Huffman.FourStream
