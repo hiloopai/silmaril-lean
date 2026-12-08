@@ -100,6 +100,9 @@ def featureChecklist : List FeatureEntry :=
       "Supports reduce E as P (init; update) and foreach E as P (init; update [; extract]) with full destructuring, multi-output updates/extracts, and jq 1.8.1 empty-update null reset."⟩,
     ⟨"Scoped user-defined filters (def f: ...; ... and def f(a; $b): ...; ...)", .diverges,
       "Supports arity overloading, lexical closures, shadowing, call-by-name filter params (f), call-by-value params ($x), and bounded recursion with explicit call-depth fuel (defaultCallFuel := 64; NOT unbounded recursion — exceeding fuel returns EvalError.callDepthExceeded)."⟩,
+    ⟨"Path tracking and update/assignment (path, getpath, setpath, delpaths, del, |=, =, +=, -=, *=, //=)",
+      .diverges,
+      "Typed JqPath (field/index segments), auto-vivification, null-padding, reverse-index multi-deletion, |= empty deletion, and original-root RHS for =/+=/-=/*=//=. Slice path segments ({\"start\",\"end\"}) and /=, %= are deferred."⟩,
     ⟨"Numeric representation", .diverges,
       "Uses exact arbitrary-precision finite decimals (Num); no IEEE-754 float64 truncation, NaN, or Infinity. Division (/) and modulo (%) are deferred."⟩,
     ⟨"Lean.Json carrier object key order", .diverges,
@@ -110,7 +113,7 @@ def featureChecklist : List FeatureEntry :=
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
     ⟨"Non-local control flow (label/break)", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
-    ⟨"Update/assignment operators (=, |=, +=, -=, *=, /=, %=, //=)", .unsupported,
+    ⟨"Division/modulo assignment (/=, %=)", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
     ⟨"Recursive descent (..), format strings (@text/@json/...), string interpolation (\\(...)), $__loc__",
       .unsupported,
@@ -522,6 +525,16 @@ mutual
     | .bindVar name (some p) :: rest => name :: p.boundVars ++ boundVarsObjEntries rest
 end
 
+/-- Update/assignment operators supported in `Expr.update`. -/
+inductive AssignOp where
+  | pipe
+  | set
+  | add
+  | sub
+  | mul
+  | definedOr
+deriving DecidableEq, BEq, Repr, Inhabited
+
 /-- Formal parameter of a user-defined filter `def f(p1; p2): body; rest`. -/
 inductive Param where
   /-- Call-by-name filter parameter `f` (bound as a 0-arity closure capturing caller scope). -/
@@ -556,6 +569,7 @@ inductive Expr where
   | foreach (source : Expr) (pats : List (Pattern Expr)) (init update : Expr)
       (extract : Option Expr)
   | defFunc (name : String) (params : List Param) (body rest : Expr)
+  | update (op : AssignOp) (lhs rhs : Expr)
   | builtin (name : String) (args : List Expr)
 deriving BEq, Repr
 
@@ -1007,16 +1021,49 @@ mutual
         | .ok (rhs, rest') => .ok (.pipe lhs rhs, rest')
       | .ok (lhs, rest) => .ok (lhs, rest)
 
-  /-- Right-associative `//` (defined-or); also rejects unsupported assignment operators. -/
+  /-- Right-associative `//` (defined-or, lower precedence than assignment operators). -/
   def parseDefinedOr : Nat → List Token → PRes Expr
     | 0, _ => .error (.syntaxError "parser recursion limit exceeded")
     | fuel + 1, toks =>
-      match parseOr fuel toks with
+      match parseAssign fuel toks with
       | .error e => .error e
       | .ok (lhs, .definedOr :: rest) =>
         match parseDefinedOr fuel rest with
         | .error e => .error e
         | .ok (rhs, rest') => .ok (.definedOr lhs rhs, rest')
+      | .ok (lhs, rest) => .ok (lhs, rest)
+
+  /-- Non-associative update/assignment operators (`|=`, `=`, `+=`, `-=`, `*=`, `//=`).
+  `/=` and `%=` remain explicitly unsupported. -/
+  def parseAssign : Nat → List Token → PRes Expr
+    | 0, _ => .error (.syntaxError "parser recursion limit exceeded")
+    | fuel + 1, toks =>
+      match parseOr fuel toks with
+      | .error e => .error e
+      | .ok (lhs, .assignOp "|=" :: rest) =>
+        match parseOr fuel rest with
+        | .error e => .error e
+        | .ok (rhs, rest') => .ok (.update .pipe lhs rhs, rest')
+      | .ok (lhs, .assignOp "=" :: rest) =>
+        match parseOr fuel rest with
+        | .error e => .error e
+        | .ok (rhs, rest') => .ok (.update .set lhs rhs, rest')
+      | .ok (lhs, .assignOp "+=" :: rest) =>
+        match parseOr fuel rest with
+        | .error e => .error e
+        | .ok (rhs, rest') => .ok (.update .add lhs rhs, rest')
+      | .ok (lhs, .assignOp "-=" :: rest) =>
+        match parseOr fuel rest with
+        | .error e => .error e
+        | .ok (rhs, rest') => .ok (.update .sub lhs rhs, rest')
+      | .ok (lhs, .assignOp "*=" :: rest) =>
+        match parseOr fuel rest with
+        | .error e => .error e
+        | .ok (rhs, rest') => .ok (.update .mul lhs rhs, rest')
+      | .ok (lhs, .assignOp "//=" :: rest) =>
+        match parseOr fuel rest with
+        | .error e => .error e
+        | .ok (rhs, rest') => .ok (.update .definedOr lhs rhs, rest')
       | .ok (_, .assignOp op :: _) => .error (.unsupported s!"update/assignment operator ({op})")
       | .ok (lhs, rest) => .ok (lhs, rest)
 
@@ -1754,6 +1801,233 @@ def runForeachLoop {V : Type} [JsonCarrier V]
       let (stepOut, acc') := runForeachEnvs runUpdate runExtract pRes.outputs acc
       stepOut.append (runForeachLoop matchPat runUpdate runExtract rest acc')
 
+/-! ### Typed path model (`PathSeg`, `JqPath`, `getPath`, `setPath`, `delPath`, `delPaths`) -/
+
+/-- One typed segment of a `jq` path (`["a", 0]` -> `[.field "a", .index 0]`).
+Slice segments (`{"start": ..., "end": ...}`) are deferred to a follow-up slice. -/
+inductive PathSeg where
+  | field (key : String)
+  | index (idx : Int)
+deriving DecidableEq, BEq, Repr, Inhabited
+
+/-- A typed `jq` path. -/
+abbrev JqPath := List PathSeg
+
+namespace PathSeg
+
+/-- Encode a `PathSeg` as a JSON string (field) or number (index). -/
+def toJson {V : Type} [JsonCarrier V] : PathSeg → V
+  | .field k => JsonCarrier.mkString k
+  | .index i => JsonCarrier.mkNumber (Num.ofInt i)
+
+/-- Decode a `PathSeg` from a JSON string or number. -/
+def ofJson? {V : Type} [JsonCarrier V] (v : V) : Option PathSeg :=
+  match JsonCarrier.view v with
+  | .string k => some (.field k)
+  | .number n => some (.index (Num.truncInt n))
+  | _ => none
+
+/-- Compare two path segments (indices ordered ascending, fields lexicographically). -/
+def cmp : PathSeg → PathSeg → Ordering
+  | .index a, .index b => compare a b
+  | .field a, .field b => compare a b
+  | .index _, .field _ => .lt
+  | .field _, .index _ => .gt
+
+end PathSeg
+
+/-- Encode a typed `JqPath` as a JSON array of path segments. -/
+def jqPathToJson {V : Type} [JsonCarrier V] (p : JqPath) : V :=
+  JsonCarrier.mkArray (p.map PathSeg.toJson)
+
+/-- Decode a JSON array into a typed `JqPath`. -/
+def jqPathOfJson? {V : Type} [JsonCarrier V] (v : V) : Option JqPath :=
+  match JsonCarrier.view v with
+  | .array xs => xs.mapM PathSeg.ofJson?
+  | _ => none
+
+/-- Compare two `JqPath`s lexicographically (for reverse-order deletion). -/
+def cmpJqPath : JqPath → JqPath → Ordering
+  | [], [] => .eq
+  | [], _ :: _ => .lt
+  | _ :: _, [] => .gt
+  | x :: xs, y :: ys =>
+    match PathSeg.cmp x y with
+    | .eq => cmpJqPath xs ys
+    | ord => ord
+
+/-- Insert a `JqPath` into a descending-sorted list, dropping exact duplicates. -/
+def insertPathDesc (p : JqPath) : List JqPath → List JqPath
+  | [] => [p]
+  | q :: qs =>
+    match cmpJqPath p q with
+    | .gt => p :: q :: qs
+    | .eq => q :: qs
+    | .lt => q :: insertPathDesc p qs
+
+/-- Sort paths descending and deduplicate (so higher array indices are deleted first). -/
+def sortPathsDesc : List JqPath → List JqPath
+  | [] => []
+  | p :: ps => insertPathDesc p (sortPathsDesc ps)
+
+/-- Replace element at `idx` in `elems`, null-padding if `idx ≥ elems.length`. -/
+def setListAt {V : Type} [JsonCarrier V] (elems : List V) (idx : Nat) (val : V) : List V :=
+  if idx < elems.length then
+    elems.set idx val
+  else
+    elems ++ List.replicate (idx - elems.length) JsonCarrier.mkNull ++ [val]
+
+/-- Remove element at `idx` from `elems` (no-op if out of bounds). -/
+def removeListAt {V : Type} : List V → Nat → List V
+  | [], _ => []
+  | _ :: xs, 0 => xs
+  | x :: xs, n + 1 => x :: removeListAt xs n
+
+/-- Remove all entries matching `k` from an association list. -/
+def removeAssoc {V : Type} (kvs : List (String × V)) (k : String) : List (String × V) :=
+  kvs.filter fun (k', _) => k' != k
+
+/-- Read the value at a typed `JqPath` (`getpath`). -/
+def getPath {V : Type} [JsonCarrier V] (v : V) : JqPath → Outcome V
+  | [] => Outcome.pure v
+  | .field k :: rest =>
+    (indexField v k false).bind fun child => getPath child rest
+  | .index i :: rest =>
+    match JsonCarrier.view v with
+    | .null => getPath JsonCarrier.mkNull rest
+    | .array elems => getPath (indexInt elems i) rest
+    | _ => Outcome.fail (.typeError s!"Cannot index {typeName v} with number")
+
+/-- Set the value at a typed `JqPath` (`setpath`), auto-vivifying `null` and null-padding arrays. -/
+def setPath {V : Type} [JsonCarrier V] (v : V) : JqPath → V → Outcome V
+  | [], newVal => Outcome.pure newVal
+  | .field k :: rest, newVal =>
+    match JsonCarrier.view v with
+    | .null =>
+      (setPath JsonCarrier.mkNull rest newVal).bind fun child =>
+        Outcome.pure (JsonCarrier.mkObject [(k, child)])
+    | .object kvs =>
+      let norm := normalizeEntries kvs
+      let cur := (lookupAssoc norm k).getD JsonCarrier.mkNull
+      (setPath cur rest newVal).bind fun child =>
+        Outcome.pure (JsonCarrier.mkObject (setAssoc norm k child))
+    | _ => Outcome.fail (.typeError s!"Cannot index {typeName v} with string \"{k}\"")
+  | .index i :: rest, newVal =>
+    match JsonCarrier.view v with
+    | .null =>
+      if i < 0 then Outcome.fail (.typeError "Out of bounds negative array index")
+      else
+        (setPath JsonCarrier.mkNull rest newVal).bind fun child =>
+          Outcome.pure (JsonCarrier.mkArray (setListAt [] i.toNat child))
+    | .array elems =>
+      let norm : Int := if i < 0 then Int.ofNat elems.length + i else i
+      if norm < 0 then Outcome.fail (.typeError "Out of bounds negative array index")
+      else
+        let idx := norm.toNat
+        let cur := (elems[idx]?).getD JsonCarrier.mkNull
+        (setPath cur rest newVal).bind fun child =>
+          Outcome.pure (JsonCarrier.mkArray (setListAt elems idx child))
+    | _ => Outcome.fail (.typeError s!"Cannot index {typeName v} with number")
+
+/-- Delete one typed `JqPath` from `v`. -/
+def delPath {V : Type} [JsonCarrier V] (v : V) : JqPath → Outcome V
+  | [] => Outcome.pure JsonCarrier.mkNull
+  | [.field k] =>
+    match JsonCarrier.view v with
+    | .object kvs => Outcome.pure (JsonCarrier.mkObject (removeAssoc (normalizeEntries kvs) k))
+    | .null => Outcome.pure JsonCarrier.mkNull
+    | _ => Outcome.fail (.typeError s!"Cannot delete string key from {typeName v}")
+  | [.index i] =>
+    match JsonCarrier.view v with
+    | .array elems =>
+      let norm : Int := if i < 0 then Int.ofNat elems.length + i else i
+      if norm < 0 || norm ≥ Int.ofNat elems.length then Outcome.pure v
+      else Outcome.pure (JsonCarrier.mkArray (removeListAt elems norm.toNat))
+    | .null => Outcome.pure JsonCarrier.mkNull
+    | _ => Outcome.fail (.typeError s!"Cannot delete number index from {typeName v}")
+  | .field k :: rest =>
+    match JsonCarrier.view v with
+    | .object kvs =>
+      let norm := normalizeEntries kvs
+      match lookupAssoc norm k with
+      | none => Outcome.pure v
+      | some cur =>
+        (delPath cur rest).bind fun child =>
+          Outcome.pure (JsonCarrier.mkObject (setAssoc norm k child))
+    | .null => Outcome.pure JsonCarrier.mkNull
+    | _ => Outcome.fail (.typeError s!"Cannot index {typeName v} with string \"{k}\"")
+  | .index i :: rest =>
+    match JsonCarrier.view v with
+    | .array elems =>
+      let norm : Int := if i < 0 then Int.ofNat elems.length + i else i
+      if norm < 0 || norm ≥ Int.ofNat elems.length then Outcome.pure v
+      else
+        let idx := norm.toNat
+        match elems[idx]? with
+        | none => Outcome.pure v
+        | some cur =>
+          (delPath cur rest).bind fun child =>
+            Outcome.pure (JsonCarrier.mkArray (setListAt elems idx child))
+    | .null => Outcome.pure JsonCarrier.mkNull
+    | _ => Outcome.fail (.typeError s!"Cannot index {typeName v} with number")
+
+/-- Delete a list of paths in descending order so earlier array deletions do not shift later
+indices (matching `jq` 1.8.1 `delpaths`). -/
+def delPaths {V : Type} [JsonCarrier V] (v : V) (ps : List JqPath) : Outcome V :=
+  go v (sortPathsDesc ps)
+where
+  go : V → List JqPath → Outcome V
+    | doc, [] => Outcome.pure doc
+    | doc, p :: rest => (delPath doc p).bind fun doc' => go doc' rest
+
+/-- Apply `lhs |= rhs` over extracted paths, recording paths where `rhs` produces `empty`
+for reverse-order deletion after updates. -/
+def applyPipeUpdates {V : Type} [JsonCarrier V] (runRhs : V → Outcome V) :
+    V → List JqPath → List JqPath → Outcome V
+  | doc, [], toDelete => delPaths doc toDelete
+  | doc, p :: rest, toDelete =>
+    (getPath doc p).bind fun cur =>
+      let rhsRes := runRhs cur
+      match rhsRes.error? with
+      | some e => Outcome.fail e
+      | none =>
+        match rhsRes.outputs with
+        | [] => applyPipeUpdates runRhs doc rest (p :: toDelete)
+        | newVal :: _ =>
+          (setPath doc p newVal).bind fun doc' =>
+            applyPipeUpdates runRhs doc' rest toDelete
+
+/-- Apply `lhs = newVal` over all extracted paths. -/
+def applySetPaths {V : Type} [JsonCarrier V] : V → List JqPath → V → Outcome V
+  | doc, [], _ => Outcome.pure doc
+  | doc, p :: rest, newVal =>
+    (setPath doc p newVal).bind fun doc' => applySetPaths doc' rest newVal
+
+/-- Apply `lhs op= rhsVal` (`+=`, `-=`, `*=`) over all extracted paths. -/
+def applyBinUpdatePaths {V : Type} [JsonCarrier V] (op : BinOp) :
+    V → List JqPath → V → Outcome V
+  | doc, [], _ => Outcome.pure doc
+  | doc, p :: rest, rv =>
+    (getPath doc p).bind fun cur =>
+      (evalBinOpVal op cur rv).bind fun updated =>
+        (setPath doc p updated).bind fun doc' =>
+          applyBinUpdatePaths op doc' rest rv
+
+/-- Apply `lhs //= rhsVal` over all extracted paths. -/
+def applyDefinedOrPaths {V : Type} [JsonCarrier V] : V → List JqPath → V → Outcome V
+  | doc, [], _ => Outcome.pure doc
+  | doc, p :: rest, rv =>
+    (getPath doc p).bind fun cur =>
+      if isFalsy cur then
+        (setPath doc p rv).bind fun doc' => applyDefinedOrPaths doc' rest rv
+      else
+        applyDefinedOrPaths doc rest rv
+
+/-- Helper to enumerate `(path, val)` pairs for array elements `0, 1, ...`. -/
+def iterArrayPaths {V : Type} (base : JqPath) : Nat → List V → List (JqPath × V)
+  | _, [] => []
+  | i, x :: xs => (base ++ [.index (Int.ofNat i)], x) :: iterArrayPaths base (i + 1) xs
+
 /-- Default call-depth fuel for user-defined `def` filter invocations.
 Explicitly bounded (NOT unbounded recursion); exceeding this limit returns
 `EvalError.callDepthExceeded`. -/
@@ -1844,6 +2118,30 @@ mutual
             (fun env' acc' => evalWithCall invokeFn env' extract acc') srcRes.outputs acc0
     | .defFunc name params body rest, v =>
       evalWithCall invokeFn (env.bindFunc name params body) rest v
+    | .update op lhs rhs, v =>
+      let pathRes := evalPathsWith invokeFn env lhs v
+      match pathRes.error? with
+      | some e => Outcome.fail e
+      | none =>
+        let paths := pathRes.outputs.map Prod.fst
+        match op with
+        | .pipe =>
+          applyPipeUpdates (fun cur => evalWithCall invokeFn env rhs cur) v paths []
+        | .set =>
+          (evalWithCall invokeFn env rhs v).bind fun newVal =>
+            applySetPaths v paths newVal
+        | .add =>
+          (evalWithCall invokeFn env rhs v).bind fun rv =>
+            applyBinUpdatePaths .add v paths rv
+        | .sub =>
+          (evalWithCall invokeFn env rhs v).bind fun rv =>
+            applyBinUpdatePaths .sub v paths rv
+        | .mul =>
+          (evalWithCall invokeFn env rhs v).bind fun rv =>
+            applyBinUpdatePaths .mul v paths rv
+        | .definedOr =>
+          (evalWithCall invokeFn env rhs v).bind fun rv =>
+            applyDefinedOrPaths v paths rv
     | .pipe lhs rhs, v =>
       (evalWithCall invokeFn env lhs v).bind (evalWithCall invokeFn env rhs)
     | .comma lhs rhs, v =>
@@ -1979,7 +2277,44 @@ mutual
             match JsonCarrier.view msgVal with
             | .string s => Outcome.fail (.userError s)
             | _ => Outcome.fail (.userError (typeName msgVal))
+        | "path" =>
+          let res := evalPathsWith invokeFn env arg v
+          match res.error? with
+          | some e => { outputs := res.outputs.map (fun (p, _) => jqPathToJson p), error? := some e }
+          | none => Outcome.ok (res.outputs.map (fun (p, _) => jqPathToJson p))
+        | "del" =>
+          let res := evalPathsWith invokeFn env arg v
+          match res.error? with
+          | some e => Outcome.fail e
+          | none => delPaths v (res.outputs.map Prod.fst)
+        | "getpath" =>
+          (evalWithCall invokeFn env arg v).bind fun pVal =>
+            match jqPathOfJson? pVal with
+            | some p => getPath v p
+            | none => Outcome.fail (.typeError "Path must be specified as an array")
+        | "delpaths" =>
+          (evalWithCall invokeFn env arg v).bind fun psVal =>
+            match JsonCarrier.view psVal with
+            | .array items =>
+              match items.mapM jqPathOfJson? with
+              | some ps => delPaths v ps
+              | none => Outcome.fail (.typeError "Paths must be specified as an array of arrays")
+            | _ => Outcome.fail (.typeError "Paths must be specified as an array")
         | _ => Outcome.fail (.unknownBuiltin name 1)
+    | .builtin "setpath" [pExpr, vExpr], v =>
+      match env.lookupFunc? "setpath" 2 with
+      | some (.mk fnName params body capVars capFuncs) =>
+        let selfClosure := FuncClosure.mk fnName params body capVars capFuncs
+        let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
+        (bindFuncArgsWith invokeFn env params [pExpr, vExpr] calleeBase v).bind fun calleeEnv =>
+          invokeFn "setpath" 2 calleeEnv body v
+      | none =>
+        (evalWithCall invokeFn env pExpr v).bind fun pVal =>
+          match jqPathOfJson? pVal with
+          | none => Outcome.fail (.typeError "Path must be specified as an array")
+          | some p =>
+            (evalWithCall invokeFn env vExpr v).bind fun newVal =>
+              setPath v p newVal
     | .builtin name args, v =>
       match env.lookupFunc? name args.length with
       | some (.mk fnName params body capVars capFuncs) =>
@@ -2107,6 +2442,67 @@ mutual
               (evalObjPatsWith invokeFn env origInput rest u).bind fun bs2 =>
                 Outcome.pure (bs2 ++ bs1)
         | _ => Outcome.fail (.typeError s!"Cannot index {typeName u} with {typeName kv}")
+
+  /-- Track `(JqPath, currentValue)` pairs selected by a path expression `e` on `v`. -/
+  def evalPathsWith {V : Type} [JsonCarrier V]
+      (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+      (env : Env V) : Expr → V → Outcome (JqPath × V)
+    | .identity, v => Outcome.pure ([], v)
+    | .empty, _ => Outcome.empty
+    | .pipe lhs rhs, v =>
+      (evalPathsWith invokeFn env lhs v).bind fun (p1, v1) =>
+        (evalPathsWith invokeFn env rhs v1).bind fun (p2, v2) =>
+          Outcome.pure (p1 ++ p2, v2)
+    | .comma lhs rhs, v =>
+      (evalPathsWith invokeFn env lhs v).append (evalPathsWith invokeFn env rhs v)
+    | .field target name opt, v =>
+      (evalPathsWith invokeFn env target v).bind fun (p, t) =>
+        (indexField t name opt).bind fun child =>
+          Outcome.pure (p ++ [.field name], child)
+    | .index target idx opt, v =>
+      (evalPathsWith invokeFn env target v).bind fun (p, t) =>
+        (evalWithCall invokeFn env idx v).bind fun iVal =>
+          match JsonCarrier.view iVal with
+          | .string k =>
+            (indexField t k opt).bind fun child =>
+              Outcome.pure (p ++ [.field k], child)
+          | .number n =>
+            let i := Num.truncInt n
+            (indexByValue t iVal opt).bind fun child =>
+              Outcome.pure (p ++ [.index i], child)
+          | _ =>
+            if opt then Outcome.empty
+            else Outcome.fail (.typeError s!"Cannot index {typeName t} with {typeName iVal}")
+    | .iter target opt, v =>
+      (evalPathsWith invokeFn env target v).bind fun (p, t) =>
+        match JsonCarrier.view t with
+        | .array elems => Outcome.ok (iterArrayPaths p 0 elems)
+        | .object kvs =>
+          Outcome.ok ((normalizeEntries kvs).map fun (k, val) => (p ++ [.field k], val))
+        | _ =>
+          if opt then Outcome.empty
+          else Outcome.fail (.typeError s!"Cannot iterate over {typeName t}")
+    | .optional inner, v =>
+      (evalPathsWith invokeFn env inner v).suppressError
+    | .select pred, v =>
+      (evalWithCall invokeFn env pred v).bind fun b =>
+        if isFalsy b then Outcome.empty else Outcome.pure ([], v)
+    | .cond pred thenB elseB, v =>
+      (evalWithCall invokeFn env pred v).bind fun b =>
+        if isFalsy b then evalPathsWith invokeFn env elseB v
+        else evalPathsWith invokeFn env thenB v
+    | .bind valExpr [.var name] body, v =>
+      (evalWithCall invokeFn env valExpr v).bind fun u =>
+        evalPathsWith invokeFn (env.bind name u) body v
+    | .bind valExpr pats body, v =>
+      (evalWithCall invokeFn env valExpr v).bind fun u =>
+        let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
+        (evalAltPatternsWith invokeFn env v pats u).bind fun bs =>
+          evalPathsWith invokeFn ((env.extend nullDefaults).extend bs) body v
+    | .defFunc name params body rest, v =>
+      evalPathsWith invokeFn (env.bindFunc name params body) rest v
+    | _, _ =>
+      Outcome.fail (.typeError "Invalid path expression")
 end
 
 /-- Evaluate a `jq` `Expr` with explicit bounded call-depth `fuel` for user-defined `def`

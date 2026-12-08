@@ -414,6 +414,29 @@ theorem eval_builtin_1_eq (env : Env V) (name : String) (arg : Expr) (v : V) :
             match JsonCarrier.view msgVal with
             | .string s => Outcome.fail (.userError s)
             | _ => Outcome.fail (.userError (typeName msgVal))
+        | "path" =>
+          let res := evalPathsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val) env arg v
+          match res.error? with
+          | some e => { outputs := res.outputs.map (fun (p, _) => jqPathToJson p), error? := some e }
+          | none => Outcome.ok (res.outputs.map (fun (p, _) => jqPathToJson p))
+        | "del" =>
+          let res := evalPathsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val) env arg v
+          match res.error? with
+          | some e => Outcome.fail e
+          | none => delPaths v (res.outputs.map Prod.fst)
+        | "getpath" =>
+          (eval env arg v).bind fun pVal =>
+            match jqPathOfJson? pVal with
+            | some p => getPath v p
+            | none => Outcome.fail (.typeError "Path must be specified as an array")
+        | "delpaths" =>
+          (eval env arg v).bind fun psVal =>
+            match JsonCarrier.view psVal with
+            | .array items =>
+              match items.mapM jqPathOfJson? with
+              | some ps => delPaths v ps
+              | none => Outcome.fail (.typeError "Paths must be specified as an array of arrays")
+            | _ => Outcome.fail (.typeError "Paths must be specified as an array")
         | _ => Outcome.fail (.unknownBuiltin name 1) := rfl
 
 @[jq_eval] theorem eval_userFunc_val1_step (env : Env V) (name fnName vname : String)
@@ -435,6 +458,63 @@ theorem eval_builtin_1_eq (env : Env V) (name : String) (arg : Expr) (v : V) :
           pname argExpr env)
         body v := by
   rw [eval_builtin_1_eq, h]
+
+@[jq_eval] theorem eval_update_pipe_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.update .pipe lhs rhs) v =
+      let pathRes :=
+        evalPathsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val) env lhs v
+      match pathRes.error? with
+      | some e => Outcome.fail e
+      | none =>
+        applyPipeUpdates (fun cur => eval env rhs cur) v (pathRes.outputs.map Prod.fst) [] := rfl
+
+@[jq_eval] theorem eval_update_set_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.update .set lhs rhs) v =
+      let pathRes :=
+        evalPathsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val) env lhs v
+      match pathRes.error? with
+      | some e => Outcome.fail e
+      | none =>
+        (eval env rhs v).bind fun newVal =>
+          applySetPaths v (pathRes.outputs.map Prod.fst) newVal := rfl
+
+@[jq_eval] theorem evalPathsWith_identity_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (env : Env V) (v : V) :
+    evalPathsWith invokeFn env .identity v = Outcome.pure ([], v) := rfl
+
+@[jq_eval] theorem evalPathsWith_field_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+    (env : Env V) (target : Expr) (name : String) (opt : Bool) (v : V) :
+    evalPathsWith invokeFn env (.field target name opt) v =
+      (evalPathsWith invokeFn env target v).bind (fun (p, t) =>
+        (indexField t name opt).bind (fun child => Outcome.pure (p ++ [.field name], child))) := rfl
+
+@[jq_eval] theorem evalPathsWith_iter_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+    (env : Env V) (target : Expr) (opt : Bool) (v : V) :
+    evalPathsWith invokeFn env (.iter target opt) v =
+      (evalPathsWith invokeFn env target v).bind (fun (p, t) =>
+        match JsonCarrier.view t with
+        | .array elems => Outcome.ok (iterArrayPaths p 0 elems)
+        | .object kvs =>
+          Outcome.ok ((normalizeEntries kvs).map fun (k, val) => (p ++ [.field k], val))
+        | _ =>
+          if opt then Outcome.empty
+          else Outcome.fail (.typeError s!"Cannot iterate over {typeName t}")) := rfl
+
+@[jq_eval] theorem eval_builtin_path_step (env : Env V) (arg : Expr) (v : V)
+    (h : env.funcs = []) :
+    eval env (.builtin "path" [arg]) v =
+      let res :=
+        evalPathsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val) env arg v
+      match res.error? with
+      | some e => { outputs := res.outputs.map (fun (p, _) => jqPathToJson p), error? := some e }
+      | none => Outcome.ok (res.outputs.map (fun (p, _) => jqPathToJson p)) := by
+  cases env with
+  | mk bs fs =>
+    simp only at h
+    subst h
+    rfl
 
 @[jq_eval] theorem evalFuel_identity_step (fuel : Nat) (env : Env V) (v : V) :
     evalFuel fuel env .identity v = Outcome.pure v := by
@@ -522,6 +602,10 @@ attribute [jq_eval]
   Outcome.append Outcome.flatMapList Outcome.bind Outcome.suppressError
   Env.empty Env.lookup? Env.bind Env.extend Env.bindFunc Env.bindFilterParam Env.lookupFunc?
   runReduceEnvs runReduceLoop runForeachEnvs runForeachLoop
+  PathSeg.toJson PathSeg.ofJson? PathSeg.cmp jqPathToJson jqPathOfJson?
+  cmpJqPath insertPathDesc sortPathsDesc setListAt removeListAt removeAssoc
+  getPath setPath delPath delPaths delPaths.go
+  applyPipeUpdates applySetPaths applyBinUpdatePaths applyDefinedOrPaths iterArrayPaths
   Option.getD
   evalLiteral isFalsy typeName typeRank
   indexField indexInt indexByValue evalIterVal evalSliceVals evalBinOpVal evalNullaryBuiltin

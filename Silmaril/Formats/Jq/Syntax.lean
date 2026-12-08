@@ -82,6 +82,14 @@ private meta def quoteParam : Param → Lean.Expr
   | .filter name => Lean.mkApp (Lean.mkConst ``Param.filter) (Lean.toExpr name)
   | .val name => Lean.mkApp (Lean.mkConst ``Param.val) (Lean.toExpr name)
 
+private meta def quoteAssignOp : AssignOp → Lean.Expr
+  | .pipe => Lean.mkConst ``AssignOp.pipe
+  | .set => Lean.mkConst ``AssignOp.set
+  | .add => Lean.mkConst ``AssignOp.add
+  | .sub => Lean.mkConst ``AssignOp.sub
+  | .mul => Lean.mkConst ``AssignOp.mul
+  | .definedOr => Lean.mkConst ``AssignOp.definedOr
+
 private meta partial def quoteExpr : Silmaril.Formats.Jq.Expr → Lean.Expr
   | .identity => Lean.mkConst ``Silmaril.Formats.Jq.Expr.identity
   | .lit l => Lean.mkApp (Lean.mkConst ``Silmaril.Formats.Jq.Expr.lit) (quoteLiteral l)
@@ -142,6 +150,9 @@ private meta partial def quoteExpr : Silmaril.Formats.Jq.Expr → Lean.Expr
   | .defFunc name params body rest =>
     Lean.mkApp4 (Lean.mkConst ``Silmaril.Formats.Jq.Expr.defFunc)
       (Lean.toExpr name) (quoteList jqParamTy quoteParam params) (quoteExpr body) (quoteExpr rest)
+  | .update op lhs rhs =>
+    Lean.mkApp3 (Lean.mkConst ``Silmaril.Formats.Jq.Expr.update)
+      (quoteAssignOp op) (quoteExpr lhs) (quoteExpr rhs)
   | .builtin name args =>
     Lean.mkApp2 (Lean.mkConst ``Silmaril.Formats.Jq.Expr.builtin)
       (Lean.toExpr name) (quoteList jqExprTy quoteExpr args)

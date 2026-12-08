@@ -186,6 +186,14 @@ theorem eval_foreach_empty_source (env : Env V) (name : String)
   rw [eval_foreach_var_none_eq, eval_empty]
   rfl
 
+theorem getPath_nil (v : V) : getPath v [] = Outcome.pure v := rfl
+
+theorem setPath_nil (v newVal : V) : setPath v [] newVal = Outcome.pure newVal := rfl
+
+theorem delPath_nil (v : V) : delPath v [] = Outcome.pure JsonCarrier.mkNull := rfl
+
+theorem delPaths_nil (v : V) : delPaths v [] = Outcome.pure v := rfl
+
 end EvalLaws
 
 /-! ## Concrete `JsonCarrier` laws -/
@@ -279,8 +287,17 @@ theorem parse_foreach :
             (.binOp .add .identity (.var "x"))
             (some (.array (some (.comma .identity (.var "x")))))) := rfl
 
-theorem parse_unsupported_update :
-    parse ".a |= . + 1" = .error (.unsupported "update/assignment operator (|=)") := rfl
+theorem parse_update_pipe :
+    parse ".a |= . + 1" =
+      .ok (.update .pipe (.field .identity "a" false)
+            (.binOp .add .identity (.lit (.number (Num.ofNat 1))))) := rfl
+
+theorem parse_update_set :
+    parse ".a = .b" =
+      .ok (.update .set (.field .identity "a" false) (.field .identity "b" false)) := rfl
+
+theorem parse_unsupported_div_assign :
+    parse ".a /= 2" = .error (.unsupported "update/assignment operator (/=)") := rfl
 
 theorem parse_unsupported_rec :
     parse ".." = .error (.unsupported "recursive descent (..)") := rfl

@@ -225,4 +225,30 @@ theorem eval_def_addn_lean :
     Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 8)) := by
   jq_eval
 
+/-! ## 9. Kernel-checked path tracking and `|=` update with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `path(.[] )` on `[10, 20]` (pinned `jq-1.8.1`: `[0]`, `[1]`). -/
+theorem eval_path_iter_lean :
+    eval Env.empty jq"path(.[])"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 10),
+          JsonCarrier.mkNumber (Num.ofNat 20) ]) =
+    Outcome.ok
+      [ JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 0)],
+        JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 1)] ] := by
+  jq_eval
+
+/-- Kernel-checked `.[] |= . + 1` on `[1, 2, 3]` (pinned `jq-1.8.1`: `[2, 3, 4]`). -/
+theorem eval_update_iter_lean :
+    eval Env.empty jq".[] |= . + 1"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 2),
+        JsonCarrier.mkNumber (Num.ofNat 3),
+        JsonCarrier.mkNumber (Num.ofNat 4) ]) := by
+  jq_eval
+
 end Silmaril.Formats.Jq.SyntaxExamples

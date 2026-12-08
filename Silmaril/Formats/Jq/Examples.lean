@@ -243,6 +243,63 @@ private def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
   | .ok { outputs := [], error? := some (.callDepthExceeded "loop" 0) } => true
   | _ => false
 
+/-! ## Path tracking and update/assignment (`path`, `getpath`, `setpath`, `del`, `|=`, `=`, ...) -/
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean "path(.a.b[1])" (jObj [("a", jObj [("b", jArr [jNum 10, jNum 20])])]) ==
+  some [jArr [.str "a", .str "b", jNum 1]]
+#guard runOkLean "path(.[-1])" (jArr [jNum 10, jNum 20, jNum 30]) == some [jArr [jNum (-1)]]
+#guard runOkLean "[path(.[] | select(. > 1))]" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jArr [jNum 1], jArr [jNum 2]]]
+#guard runOkLean "getpath([\"a\", 1])" (jObj [("a", jArr [jNum 10, jNum 20])]) == some [jNum 20]
+#guard runOkLean "getpath([-1])" (jArr [jNum 10, jNum 20, jNum 30]) == some [jNum 30]
+
+-- `setpath` auto-vivification, null-padding, and negative index update.
+#guard runOkLean "setpath([\"a\", \"b\"]; 42)" (jObj []) ==
+  some [jObj [("a", jObj [("b", jNum 42)])]]
+#guard runOkLean "setpath([\"a\", 0]; 7)" .null == some [jObj [("a", jArr [jNum 7])]]
+#guard runOkLean "setpath([2]; 9)" (jArr []) == some [jArr [.null, .null, jNum 9]]
+#guard runOkLean "setpath([-1]; 99)" (jArr [jNum 10, jNum 20, jNum 30]) ==
+  some [jArr [jNum 10, jNum 20, jNum 99]]
+
+-- `del` and `delpaths` (including reverse-order multi-index deletion).
+#guard runOkLean "del(.a)" (jObj [("a", jNum 1), ("b", jNum 2)]) == some [jObj [("b", jNum 2)]]
+#guard runOkLean "del(.[0], .[2])" (jArr [jNum 10, jNum 20, jNum 30]) == some [jArr [jNum 20]]
+#guard runOkLean "del(.[-1])" (jArr [jNum 10, jNum 20, jNum 30]) == some [jArr [jNum 10, jNum 20]]
+#guard runOkLean "delpaths([[\"a\", 0]])" (jObj [("a", jArr [jNum 1, jNum 2])]) ==
+  some [jObj [("a", jArr [jNum 2])]]
+
+-- Update operator `|=` (including `|= empty` deletion and filtered paths).
+#guard runOkLean ".a |= . + 1" (jObj [("a", jNum 1)]) == some [jObj [("a", jNum 2)]]
+#guard runOkLean "(.a, .b) |= . + 10" (jObj [("a", jNum 1), ("b", jNum 2)]) ==
+  some [jObj [("a", jNum 11), ("b", jNum 12)]]
+#guard runOkLean "(.[] | select(. > 1)) |= . * 10" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jNum 1, jNum 20, jNum 30]]
+#guard runOkLean ".[-1] |= . + 1" (jArr [jNum 10, jNum 20, jNum 30]) ==
+  some [jArr [jNum 10, jNum 20, jNum 31]]
+#guard runOkLean ".a |= empty" (jObj [("a", jNum 1), ("b", jNum 2)]) == some [jObj [("b", jNum 2)]]
+#guard runOkLean ".[1] |= empty" (jArr [jNum 10, jNum 20, jNum 30]) == some [jArr [jNum 10, jNum 30]]
+#guard runOkLean ".[] |= (if . == 2 then empty else . * 10 end)" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jNum 10, jNum 30]]
+
+-- Plain assignment `=` and compound updates `+=`, `-=`, `*=`, `//=` (RHS evaluated on original root).
+#guard runOkLean ".a = .b" (jObj [("a", jNum 1), ("b", jNum 2)]) ==
+  some [jObj [("a", jNum 2), ("b", jNum 2)]]
+#guard runOkLean "[.a = (1, 2)]" (jObj [("a", jNum 0)]) ==
+  some [jArr [jObj [("a", jNum 1)], jObj [("a", jNum 2)]]]
+#guard runOkLean ".a += .b" (jObj [("a", jNum 1), ("b", jNum 10)]) ==
+  some [jObj [("a", jNum 11), ("b", jNum 10)]]
+#guard runOkLean ".a //= .b" (jObj [("a", .null), ("b", jNum 5)]) ==
+  some [jObj [("a", jNum 5), ("b", jNum 5)]]
+#guard runOkLean ".a //= .b" (jObj [("a", jNum 1), ("b", jNum 5)]) ==
+  some [jObj [("a", jNum 1), ("b", jNum 5)]]
+
+-- Invalid path expression returns a runtime type error.
+#guard
+  match run "path(1)" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+
 /-! ## Carrier agreement and key-order fidelity on `Silmaril.Formats.Json.Tree.Rfc` -/
 
 private def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=
