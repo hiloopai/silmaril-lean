@@ -53,10 +53,10 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) (expr : Expr)
     expr.evalChecked ops env = expr.evalSqlite ops env :=
   Proofs.Arithmetic.eval_agree_of_noOverflow ops env expr h
 
-/-- The non-overflow predicate is decidable for literals. -/
+/-- The non-overflow predicate holds trivially for literals. -/
 theorem noOverflow_lit (ops : RealOps) (env : FunEnv) (v : SqlValue) :
     (Expr.lit v).noOverflow ops env :=
-  trivial
+  .lit v
 
 /-- NULL propagation: both modes agree on expressions whose operands are all NULL. -/
 theorem evalBinop_null_left (ops : RealOps) (op : BinOp) (rhs : NumericValue) :

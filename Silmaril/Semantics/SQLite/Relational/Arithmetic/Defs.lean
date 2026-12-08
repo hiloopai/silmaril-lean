@@ -444,22 +444,28 @@ def Expr.evalSqlite (ops : RealOps) (env : FunEnv) : Expr → EvalResult
 operation on any evaluated path produces an error in checked mode. This covers
 overflow, division by zero, and other arithmetic errors — all cases where checked
 and SQLite modes may disagree. Function-implementation errors are opaque and not
-tracked by this predicate. -/
-def Expr.noOverflow (ops : RealOps) (env : FunEnv) : Expr → Prop
-  | .lit _ => True
-  | .binop op lhs rhs =>
-    lhs.noOverflow ops env ∧ rhs.noOverflow ops env ∧
-    (∀ lv rv, lhs.evalChecked ops env = .value lv →
-              rhs.evalChecked ops env = .value rv →
-              ∀ e, evalBinopChecked ops op lv rv ≠ .error e)
-  | .neg operand =>
-    operand.noOverflow ops env ∧
-    (∀ v, operand.evalChecked ops env = .value v →
-          ∀ e, evalNegChecked ops v ≠ .error e)
-  | .call _name args =>
-    (∀ arg, arg ∈ args → arg.noOverflow ops env) ∧
-    -- Function calls themselves don't produce overflow in this model;
-    -- the function implementation's errors are opaque.
-    True
+tracked by this predicate.
+
+Defined as an inductive predicate rather than a recursive `Prop`-valued function
+so that the kernel can case-split on proofs without encountering the
+`Classical.choice` artifacts that the equation compiler generates for
+well-founded-recursive `Prop`-valued functions. -/
+inductive Expr.noOverflow (ops : RealOps) (env : FunEnv) : Expr → Prop where
+  | lit : ∀ (v : SqlValue), noOverflow ops env (.lit v)
+  | binop : ∀ (op : BinOp) (lhs rhs : Expr),
+      noOverflow ops env lhs →
+      noOverflow ops env rhs →
+      (∀ lv rv, lhs.evalChecked ops env = .value lv →
+                rhs.evalChecked ops env = .value rv →
+                ∀ e, evalBinopChecked ops op lv rv ≠ .error e) →
+      noOverflow ops env (.binop op lhs rhs)
+  | neg : ∀ (operand : Expr),
+      noOverflow ops env operand →
+      (∀ v, operand.evalChecked ops env = .value v →
+            ∀ e, evalNegChecked ops v ≠ .error e) →
+      noOverflow ops env (.neg operand)
+  | call : ∀ (name : String) (args : List Expr),
+      (∀ arg, arg ∈ args → noOverflow ops env arg) →
+      noOverflow ops env (.call name args)
 
 end Silmaril.SQLite.Relational.Arithmetic
