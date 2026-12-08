@@ -126,20 +126,26 @@ theorem PrefixClosed.sup {A B : FinBehSet Event}
 /-- Indexed intersection preserves prefix closure. -/
 theorem PrefixClosed.iInf {ι : Type*} {f : ι → FinBehSet Event}
     (h : ∀ i, PrefixClosed (f i)) : PrefixClosed (⨅ i, f i) := by
-  -- ⨅ i, f i = sInf (Set.range f), so membership unfolds to ∀ s ∈ Set.range f, x ∈ s
-  intro ts ts' hmem
-  intro s hs
+  -- ⨅ i, f i = sInf (Set.range f).  Membership is definitionally
+  -- ∀ r ∈ Set.range f, x ∈ r.  We state this explicitly so Lean can
+  -- apply the ∀ as a function without having to unfold ⊆.
+  intro ts ts' hmem s hs
   obtain ⟨i, rfl⟩ := Set.mem_range.mp hs
-  exact h i ts ts' (iInf_le f i hmem)
+  have hmem' : ∀ r ∈ Set.range f, ts ++ ts' ∈ r := hmem
+  exact h i ts ts' (hmem' (f i) (Set.mem_range.mpr ⟨i, rfl⟩))
 
 /-- Indexed union preserves prefix closure. -/
 theorem PrefixClosed.iSup {ι : Type*} {f : ι → FinBehSet Event}
     (h : ∀ i, PrefixClosed (f i)) : PrefixClosed (⨆ i, f i) := by
-  -- ⨆ i, f i = sSup (Set.range f), so membership unfolds to ∃ s ∈ Set.range f, x ∈ s
+  -- ⨆ i, f i = sSup (Set.range f).  Membership is definitionally
+  -- ∃ r ∈ Set.range f, x ∈ r.  We state this explicitly so Lean can
+  -- destructure hmem without having to unfold ⊆.
   intro ts ts' hmem
-  obtain ⟨t, ht, hts⟩ := hmem
-  obtain ⟨i, rfl⟩ := Set.mem_range.mp ht
-  exact le_iSup f i (h i ts ts' hts)
+  have hmem' : ∃ r ∈ Set.range f, ts ++ ts' ∈ r := hmem
+  obtain ⟨r, hr, hts⟩ := hmem'
+  obtain ⟨i, rfl⟩ := Set.mem_range.mp hr
+  exact (show ∃ r ∈ Set.range f, ts ∈ r from
+    ⟨f i, Set.mem_range.mpr ⟨i, rfl⟩, h i ts ts' hts⟩)
 
 end PrefixClosedLattice
 
