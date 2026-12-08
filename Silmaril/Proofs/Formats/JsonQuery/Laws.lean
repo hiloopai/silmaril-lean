@@ -265,7 +265,6 @@ private theorem unitsToStringLossy_go_charUnits_append (c : Char) (rest : JsonWi
     have hhi : ¬ (0xD800 ≤ c.toNat ∧ c.toNat ≤ 0xDBFF) := by omega
     have hlo : ¬ (0xDC00 ≤ c.toNat ∧ c.toNat ≤ 0xDFFF) := by omega
     simp only [List.singleton_append]
-    rw [Jq.unitsToStringLossy.go.eq_2]
     have hhiB : (decide (0xD800 ≤ (UInt16.ofNat c.toNat).toNat) &&
         decide ((UInt16.ofNat c.toNat).toNat ≤ 0xDBFF)) = false := by
       rw [unit, Bool.and_eq_false_iff, decide_eq_false_iff_not, decide_eq_false_iff_not]
@@ -274,7 +273,13 @@ private theorem unitsToStringLossy_go_charUnits_append (c : Char) (rest : JsonWi
         decide ((UInt16.ofNat c.toNat).toNat ≤ 0xDFFF)) = false := by
       rw [unit, Bool.and_eq_false_iff, decide_eq_false_iff_not, decide_eq_false_iff_not]
       omega
-    simp only [hhiB, hloB, Bool.false_eq_true, ↓reduceIte, unit, Char.ofNat_toNat]
+    cases rest with
+    | nil =>
+      rw [Jq.unitsToStringLossy.go.eq_def]
+      simp only [hhiB, hloB, Bool.false_eq_true, ↓reduceIte, unit, Char.ofNat_toNat]
+    | cons v tail =>
+      rw [Jq.unitsToStringLossy.go.eq_2]
+      simp only [hhiB, hloB, Bool.false_eq_true, ↓reduceIte, unit, Char.ofNat_toNat]
   · rename_i supp
     let offset := c.toNat - 0x10000
     have offsetBound : offset < 0x100000 := by dsimp [offset]; omega
@@ -815,8 +820,9 @@ theorem readStep_resolve_implies_jq
           (Jq.eval env (.lit (.number (.ofInt (-Int.ofNat d.val)))) (.list elems)).bind (fun idxVal =>
             Jq.indexByValue t idxVal false)) = Jq.Outcome.pure child
         rw [Jq.eval_identity, Jq.Outcome.bind_pure_left, Jq.eval_lit, Jq.Outcome.bind_pure_left]
-        simp only [Jq.evalLiteral, Jq.indexByValue, Jq.JsonCarrier.view, hnum, Jq.indexInt,
-          htrunc, hneg, ↓reduceIte, hnormNonneg, htoNat, hget]
+        simp only [Jq.evalLiteral, Jq.indexByValue, hnum]
+        simp only [Jq.JsonCarrier.view, Jq.indexInt, htrunc, hneg, ↓reduceIte, hnormNonneg,
+          htoNat, hget]
       · simp at hres
 
 private theorem eval_jsonStepToJqExpr_bind {V : Type} [Jq.JsonCarrier V]
@@ -870,7 +876,7 @@ private theorem eval_foldl_jsonStep {V : Type} [Jq.JsonCarrier V]
     funext u
     unfold jsonPathToJqExpr
     simp only [List.foldl_cons]
-    rw [ih (jsonStepToJqExpr .identity step) u]
+    exact (ih (jsonStepToJqExpr .identity step) u).symm
 
 private theorem eval_foldl_readStep {V : Type} [Jq.JsonCarrier V]
     (env : Jq.Env V) (path : JsonPathProfile.ReadPath) (base : Jq.Expr) (v : V) :
@@ -886,7 +892,7 @@ private theorem eval_foldl_readStep {V : Type} [Jq.JsonCarrier V]
     funext u
     unfold readPathToJqExpr
     simp only [List.foldl_cons]
-    rw [ih (readStepToJqExpr .identity rstep) u]
+    exact (ih (readStepToJqExpr .identity rstep) u).symm
 
 theorem three_way_of_wirePath_reaches
     {root target : JsonWire.Ast JsonWire.Decimal} {path : JsonPath}
