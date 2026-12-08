@@ -248,9 +248,12 @@ file.
 and V2 points on one ordered table carrier, `V2.FlatTable`. That carrier is the
 existing V2 default row view; no rival carrier is introduced. The points are:
 
-* `V1Point`: the V1 INT32 profile, carried to the table by `v1Table`. Each
-  column becomes an Arrow `int32` field with `nullable := true`, and each value
-  a present cell;
+* `V1Point`: the V1 nullable PLAIN `int32`/`utf8` profile;
+* `V1Int32Point`: the earlier V1 INT32 profile, carried to the table by
+  `v1Table`. Each column becomes an Arrow `int32` field with
+  `nullable := true`, and each value a present cell. Every INT32 witness is a
+  nullable PLAIN witness for the same metadata and the adapted table
+  (`int32_le_v1`), so this point is a subprofile of `V1Point`;
 * `V2Point`: the per-record codec policy, with record cuts forgotten. It
   contains the uncompressed, LZ4_FRAME and ZSTD points;
 * `V2HomogeneousPoint`: the union of the three single-codec points;
@@ -273,8 +276,10 @@ mutual exclusion of the two version points, and
 
 Kernel examples in
 [`Lattice/Examples.lean`](../../Silmaril/Formats/Feather/Lattice/Examples.lean)
-use both injections: the PyArrow V1 INT32 fixture and the PyArrow V2 LZ4
-fixture enter the union, and `Shared.lean` places the uncompressed V2 fixture
+use both injections. The PyArrow V1 INT32 fixture, through the subprofile, the
+V1 nullable fixture and the PyArrow V2 LZ4 fixture all enter the union. The V1
+nullable fixture and the V2 LZ4 fixture relate to the same ordered table, a
+fact about those two files only, and `Shared.lean` places the uncompressed V2 fixture
 in `v2Relation`. The mixed fixture is in `V2Point`, but for every table it is
 outside `V2HomogeneousPoint`.
 

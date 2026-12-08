@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Feather.Lattice.Defs
 import Silmaril.Formats.Feather.V2.Mixed.Thms
+import Silmaril.Proofs.Formats.Feather.V1.PlainOfInt32
 import Silmaril.Formats.Arrow.FileReader.Thms
 import Silmaril.Prelude.Bytes.Thms
 import Init.Omega
@@ -26,7 +27,8 @@ theorem framing_magic {input : KBytes} (framing : V1.LegacyFraming input) : V1Ma
   rw [this]
   decide
 
-theorem readFooterSpan_magic {limits : Silmaril.Formats.Arrow.Limits} {input : KBytes} {span : FooterSpan input}
+theorem readFooterSpan_magic {limits : Silmaril.Formats.Arrow.Limits} {input : KBytes}
+    {span : FooterSpan input}
     (read : readFooterSpan limits input = .ok span) :
     input.wf = true ∧ 18 ≤ input.len ∧ input.read 0 6 = magic := by
   unfold readFooterSpan at read
@@ -42,7 +44,8 @@ theorem readFooterSpan_magic {limits : Silmaril.Formats.Arrow.Limits} {input : K
   simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, Decidable.not_not] at magics
   exact ⟨Decidable.not_not.mp source, by omega, magics.1⟩
 
-theorem footerSpan_magic {limits : Silmaril.Formats.Arrow.Limits} {input : KBytes} {span : FooterSpan input}
+theorem footerSpan_magic {limits : Silmaril.Formats.Arrow.Limits} {input : KBytes}
+    {span : FooterSpan input}
     (read : readFooterSpan limits input = .ok span) : V2Magic input := by
   obtain ⟨source, long, header⟩ := readFooterSpan_magic read
   have := take_of_read source (by omega) header
@@ -94,5 +97,10 @@ theorem homogeneous_le {limits : V2.Mixed.Limits} {input : KBytes} {table : Tabl
     (point : V2HomogeneousPoint limits input table) : V2Point limits input table := by
   obtain ⟨batches, join, flat⟩ := point
   exact ⟨batches, V2.Mixed.join_le join, flat⟩
+
+theorem int32_le_v1 {input : KBytes} {table : Table} (point : V1Int32Point input table) :
+    V1Point input table := by
+  obtain ⟨framing, metadata, columns, observation, wire, rfl⟩ := point
+  exact ⟨framing, metadata, _, Proofs.Formats.Feather.V1.PlainOfInt32.wire_of_int32 wire⟩
 
 end Silmaril.Proofs.Formats.Feather.Lattice

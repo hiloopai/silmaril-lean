@@ -32,6 +32,8 @@ def onOctets {T : Type} (point : KBytes → T → Prop) : FormatRelation T :=
 
 def v1Relation : FormatRelation Table := onOctets V1Point
 
+def v1Int32Relation : FormatRelation Table := onOctets V1Int32Point
+
 def v2Relation (limits : V2.Mixed.Limits) : FormatRelation Table := onOctets (V2Point limits)
 
 def v2HomogeneousRelation (limits : V2.Mixed.Limits) : FormatRelation Table :=
@@ -109,6 +111,10 @@ theorem either_inf_v2 {limits : V2.Mixed.Limits} :
     · exact valid
   · intro valid
     exact ⟨Or.inr valid, v2Relation_magic valid⟩
+
+/-- The V1 INT32 subprofile is inside the V1 point. -/
+theorem v1Int32_le_v1 : v1Int32Relation ≤ v1Relation :=
+  FormatRelation.le_iff.mpr fun _ _ ⟨input, octets, point⟩ => ⟨input, octets, int32_le_v1 point⟩
 
 theorem homogeneous_le_v2 {limits : V2.Mixed.Limits} :
     v2HomogeneousRelation limits ≤ v2Relation limits :=

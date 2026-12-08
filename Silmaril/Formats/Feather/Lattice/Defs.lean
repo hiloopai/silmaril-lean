@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Feather.V1.Int32.Defs
+public import Silmaril.Formats.Feather.V1.Plain.Defs
 public import Silmaril.Formats.Feather.V2.Mixed.Defs
 
 /-! # Feather version lattice over one ordered table carrier
@@ -12,10 +13,13 @@ introduced.
 
 Current profiles. These are not full Feather coverage:
 
-* `V1Point`: the V1 null-free PLAIN INT32 profile (`V1.Int32.Wire`), carried
-  to the table by `v1Table`. That adapter gives each column an Arrow `int32`
-  field with `nullable := true`, matching how Arrow readers expose V1 columns,
-  and makes each signed value a present `int32` cell;
+* `V1Point`: the V1 nullable PLAIN `int32`/`utf8` profile (`V1.Plain.Wire`),
+  whose observation is already a table on this carrier;
+* `V1Int32Point`: the narrower V1 null-free INT32 profile (`V1.Int32.Wire`),
+  carried to the table by `v1Table`. That adapter gives each column an Arrow
+  `int32` field with `nullable := true`, matching how Arrow readers expose V1
+  columns, and makes each signed value a present `int32` cell. `Lattice/Thms.lean`
+  proves `V1Int32Point ≤ V1Point` for every witness;
 * `V2Point`: the V2 per-record codec policy (`V2.Mixed.WholeWire`), with record
   cuts forgotten. It contains the uncompressed, LZ4_FRAME and ZSTD points.
   Any record may use any of these codecs;
@@ -41,10 +45,14 @@ def v1Table (observation : V1.Int32.Observation) : Table where
   fields := observation.fields.map fun name => ⟨name, true, .int32⟩
   rows := observation.rows.map fun row => row.map fun value => some (.int32 (Int32.ofInt value))
 
-def V1Point (input : KBytes) (table : Table) : Prop :=
+def V1Int32Point (input : KBytes) (table : Table) : Prop :=
   ∃ (framing : V1.LegacyFraming input) (metadata : V1.Table) (columns : List (List Int))
     (observation : V1.Int32.Observation),
     V1.Int32.Wire framing metadata columns observation ∧ v1Table observation = table
+
+def V1Point (input : KBytes) (table : Table) : Prop :=
+  ∃ (framing : V1.LegacyFraming input) (metadata : V1.Table)
+    (columns : List (List (Option Value))), V1.Plain.Wire framing metadata columns table
 
 def V2Point (limits : V2.Mixed.Limits) (input : KBytes) (table : Table) : Prop :=
   ∃ batches : V2.AbstractTable, V2.Mixed.Rel limits input batches ∧ batches.flatten = table

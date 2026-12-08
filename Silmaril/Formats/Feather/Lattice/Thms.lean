@@ -40,6 +40,12 @@ theorem either_v2_iff {limits : V2.Mixed.Limits} {input : KBytes} {table : Table
     EitherPoint limits input table ∧ V2Magic input ↔ V2Point limits input table :=
   Proofs.Formats.Feather.Lattice.either_v2_iff
 
+/-- Every V1 INT32 witness is a V1 nullable PLAIN witness for the same
+metadata and the adapted table. -/
+theorem int32_le_v1 {input : KBytes} {table : Table} (point : V1Int32Point input table) :
+    V1Point input table :=
+  Proofs.Formats.Feather.Lattice.int32_le_v1 point
+
 /-- The union of the homogeneous V2 codec points is inside the per-record V2
 point. -/
 theorem homogeneous_le {limits : V2.Mixed.Limits} {input : KBytes} {table : Table}
