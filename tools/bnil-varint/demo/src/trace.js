@@ -68,45 +68,95 @@ function altered(sample) {
   return {at, copy, mismatch};
 }
 
+// Widen the interval around the last scratch read, keeping all 35 events in view.
+// The byte string and three reported returns remain fixed while the copy changes.
 function scratchScene(beat, t, n) {
   const row = pick(2n ** 49n), events = row.events;
   const {at, mismatch, copy} = altered(row);
-  const drop = beat === 'drop';
-  const cut = drop ? span(t, .07, .29) : 0;
-  const close = drop ? span(t, .31, .52) : 0;
-  const focus = drop ? span(t, .53, .66) : span(t, .31, .61);
-  const mid = n ? 180 : 500;
-  const pitch = n ? 9.6 : 25;
-  const x = i => mid + (i - (events.length - 1) / 2) * pitch;
-  const top = n ? 77 : 87, bottom = n ? 162 : 188;
-  const mark = (e, px, y, color) => e.op === 'store' ?
-    dot(px, y, pitch * .30, color) : ring(px, y, pitch * .30, color);
-  let art = txt(mid, n ? 20 : 24, '2⁴⁹  →  ' + row.bytes.map(b => hex(b)).join(' '), n ? 15 : 22, C.ink);
+  const drop = beat === 'drop', intro = drop ? 1 : t;
+  const cut = drop ? span(t, .06, .22) : 0;
+  const close = drop ? span(t, .36, .53) : 0;
+  const gap = cut * (1 - close);
+  const zoom = span(intro, .50, .69);
+  const mid = n ? 180 : 500, top = n ? 77 : 87, bottom = n ? 162 : 188;
+
+  // Separate the familiar 81 and 00 to make room for the six middle bytes.
+  const grow = span(intro, .045, .24), lift = span(intro, .22, .34);
+  const places = mix(1, row.bytes.length - 1, grow);
+  const stride = n ? 27 : mix(64, 42, lift);
+  const size = stride * .6;
+  const byteY = mix(n ? 142 : 170, n ? 24 : 30, lift);
+  const end = mid + (places + 2.7) * stride / 2;
+  const left = end - places * stride;
+  let art = opacity(txt(left - stride * 2.1, byteY, '128 →', size, C.dim), 1 - span(intro, .03, .08)) +
+    opacity(txt(left - stride * 2.1, byteY, '2⁴⁹ →', size, C.ink), span(intro, .21, .26));
+  row.bytes.forEach((byte, i) => {
+    const offset = row.bytes.length - i - 1;
+    const x = i ? end - stride * offset : left;
+    const a = i && offset ? span(places - offset, .82, 1) : 1;
+    art += opacity(txt(x, byteY, hex(byte), size, offset ? C.ink : C.mint), a);
+  });
+
+  const edge = n ? 16 : 75, center = mid + (n ? 25 : 0);
+  const spacing = n ? 31 : 62, last = events.length - 1;
+  // Stretch just the two intervals around the selected event. Both rows use
+  // the same lens so the newly aligned events are compared at one ordinal.
+  function x(i) {
+    const px = i < at ? mix(edge, center - spacing, i / (at - 1)) :
+      i === at ? center : mix(center + spacing, 2 * mid - edge, (i - at - 1) / (last - at - 1));
+    return mix(mix(edge, 2 * mid - edge, i / last), px, zoom);
+  }
+  const j = x(mismatch), radius = n ? 13 : 20;
+  const failed = close === 1, color = failed ? C.rose : C.gold;
   for (const [index, y] of [top, bottom].entries()) {
     const edited = index && drop;
     const label = index ? edited ? 'Counterfactual copy' : 'Identical copy' : 'Recorded trace';
-    art += txt(x(0), y - (n ? 17 : 22), label, n ? 15 : 21, edited ? C.rose : C.dim,
+    const labelArt = txt(edge, y - (n ? 17 : 22), label, n ? 15 : 21, edited ? C.rose : C.dim,
       sans + ' style="text-anchor:start"');
-    art += path(`M${x(0)} ${y}H${x(events.length - 1)}`);
+    const lineEnd = x(last) - (index ? close * (x(last) - x(last - 1)) : 0);
+    art += opacity(labelArt + path(`M${edge} ${y}H${lineEnd}`), span(intro, .34, .41));
+
+    // Break the thread only in the counterfactual. Hold the torn edges apart
+    // for a moment before the write and all following events slide left.
+    if (index && gap > 0) {
+      const r = radius * gap;
+      const tear = path(`M${j-r} ${y}h${2*r}`, C.bg, 5) +
+        [-1, 1].map(dir => path(`M${j + dir*r} ${y - 7}l${-dir*4} 5 ${dir*5} 4 ${-dir*4} 5`, C.rose, 2)).join('');
+      art += group(tear, `data-gap="" opacity="${gap}"`);
+    }
     events.forEach((e, i) => {
       const gone = index && i === at ? cut : 0;
       const shift = index && i > at ? close : 0;
-      const col = index && i === mismatch + 1 && close === 1 ? C.rose : scratch(e) ? C.gold : C.mint;
-      const p = drop ? 1 : span(t, i * .009, i * .009 + .09);
-      art += opacity(mark(e, x(i - shift), y - gone * 18, col), (1 - gone) * p);
+      const px = mix(x(i), x(i - 1), shift), py = y - gone * radius * 1.6;
+      const next = i === at + 1 && index;
+      const expand = i === at ? zoom : next ? span(close, .15, .85) : 0;
+      const r = mix(n ? 2.35 : 6, radius, expand);
+      const col = next && failed ? C.rose : scratch(e) ? C.gold : C.mint;
+      const store = e.op === 'store';
+      const bead = store ? dot(px, py, r, col) : ring(px, py, r, col);
+      const value = txt(px, py + (n ? 4.5 : 6.5), hex(e.value), n ? 13 : 19, store ? C.bg : col);
+      const appear = .34 + i * .005;
+      art += opacity(bead + opacity(value, span(expand, .7, 1)), (1 - gone) * span(intro, appear, appear + .07));
     });
   }
-  const j = x(mismatch);
-  const color = drop && close === 1 ? C.rose : C.gold;
-  art += opacity(path(`M${j} ${top - 15}V${top + 13}M${j} ${top + (n ? 39 : 49)}V${bottom + 14}`, color, 1.5, 'stroke-dasharray="3 4"') +
-    txt(j, top - 23, '#' + (mismatch + 1), n ? 14 : 19, color), drop ? 1 : focus);
+  art += opacity(txt(j, top - radius - 8, '#' + (mismatch + 1), n ? 14 : 19, color) +
+    path(`M${j} ${top + (n ? 43 : 55)}V${bottom - radius - 4}`, color, 1.5, 'stroke-dasharray="3 4"'), zoom);
+
+  // The two zeroes settle first. Then expose the operation and address.
   for (const [i, y] of [top, bottom].entries()) {
-    const current = i && close === 1 ? copy[mismatch] : events[mismatch];
-    const word = current.op === 'store' ? 'write' : 'read';
-    const line = word + ' ' + hex(current.value) + ' · 0x' + hex(current.addr);
-    art += opacity(txt(mid, y + (n ? 31 : 39), line, n ? 17 : 25, i ? color : C.gold),
-      i && drop ? 1 - cut + focus : drop ? 1 : focus);
+    const event = i && failed ? copy[mismatch] : events[mismatch];
+    const word = event.op === 'store' ? 'write' : 'read';
+    const detail = word + ' ' + hex(event.value);
+    const baseline = y + (n ? 34 : 46);
+    const address = drop ? span(t, .64, .73) : 0;
+    const slide = drop ? span(t, .56, .64) : 0;
+    const show = i && drop ? 1 - span(cut, 0, .87) + span(t, .53, .61) : zoom;
+    const font = n ? 16 : 23;
+    art += opacity(txt(mid - slide * 2.7 * font, baseline, detail, font, i ? color : C.gold), show);
+    art += opacity(txt(mid + 2.7 * font, baseline, '· 0x' + hex(event.addr), font, i ? color : C.gold), address);
+    if (i) art += opacity(txt(mid, baseline, 'missing read', font, C.rose), span(gap, .89, 1));
   }
-  art += txt(mid, n ? 248 : 285, `Returns   ${row.put} / ${row.get} / ${row.len}   ·   both reports`, n ? 16 : 22, C.ink, sans);
-  return art + txt(mid, n ? 277 : 319, '● write     ○ read     gold = scratch', n ? 13 : 18, C.dim);
+  const counts = `Returns   ${row.put} / ${row.get} / ${row.len}   ·   both reports`;
+  return art + opacity(txt(mid, n ? 248 : 285, counts, n ? 16 : 22, C.ink, sans) +
+    txt(mid, n ? 277 : 319, '● write     ○ read     gold = scratch', n ? 13 : 18, C.dim), span(intro, .27, .37));
 }

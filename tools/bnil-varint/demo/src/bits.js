@@ -2,7 +2,7 @@
 function bitScene(beat, t, narrow) {
   const carry = beat === 'seven' ? 0 : beat === 'carry' ? t : 1;
   const flags = beat === 'flags' ? t : 0;
-  const split = span(carry, .35, .49);
+  const split = span(carry, .35, .45);
   const label = span(flags, .07, .24);
   const hex = span(flags, .37, .47), join = span(flags, .55, .69);
   const mid = narrow ? 180 : 500, y = narrow ? 140 : 162;
@@ -18,11 +18,11 @@ function bitScene(beat, t, narrow) {
 
   // Show the decimal calculation separately from the marks on the tape.
   const plus = span(carry, 0, .08) - span(carry, .46, .54);
-  const resolved = span(carry, .48, .56);
+  const resolved = span(carry, .52, .58);
   const size = mix(narrow ? 38 : 56, narrow ? 26 : 43, label);
   const line = narrow ? 49 : 59;
   const x = mid - (plus * 1.5 + label * 7) * size * .6;
-  svg += fade(txt(x, line, '127', size), 1 - resolved);
+  svg += fade(txt(x, line, '127', size), 1 - span(carry, .46, .52));
   svg += fade(txt(mid + (1.25 + .45 * (1 - plus)) * size, line, '+1', size, C.mint), plus);
   svg += fade(txt(x, line, '128', size), resolved);
   svg += fade(txt(mid + 1.2 * size, line, '= 1 × 128 + 0', size), span(flags, .24, .34));
@@ -60,13 +60,13 @@ function bitScene(beat, t, narrow) {
   brace(right - 2.9 * w, right + 3.9 * w, C.mint, '7 data bits', initial);
 
   // The final hop is wider. Its destination is the lowest place of the new byte.
-  const landing = span(carry, .365, .54);
+  const landing = span(carry, .442, .54);
   if (carry > .04 && carry < .56) {
     const step = Math.max(0, Math.min(6, (carry - .096) / .044));
     const u = step % 1;
-    const px = mix(mid + (3.5 - step) * single, left + 3.5 * paired, landing);
+    const px = mix(right + (3.5 - step) * w, left + 3.5 * paired, landing);
     const arc = 4 * (u * (1 - u) + 2 * landing * (1 - landing));
-    const py = mix(bottom + (narrow ? 24 : 36) + arc * (narrow ? 15 : 24), y, span(carry, .467, .54));
+    const py = mix(bottom + (narrow ? 24 : 36) + arc * (narrow ? 15 : 24), y, span(carry, .49, .54));
     const r = mix(narrow ? 15 : 22, font, landing);
     svg += fade(`<circle cx="${px}" cy="${py}" r="${r * (1 - .33 * landing)}" fill="${C.mint}" fill-opacity=".15"/>` +
       txt(px, py + .35 * r, '1', r, C.mint), span(carry, .04, .08) * (1 - span(carry, .51, .56)));

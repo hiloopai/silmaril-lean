@@ -257,11 +257,14 @@ An optimization judged only by its final result might be allowed to reorder
 writes. This test would notice.</p>
 
 <h3>Erase one read</h3>
-<p>At 2⁴⁹ the encoder uses temporary storage called scratch. In a
-<strong>counterfactual copy</strong>, erase the last scratch read. The reported
+<p>Now jump from 128 to 2⁴⁹ (562,949,953,421,312). The encoding grows
+from <code>81 00</code> to <code>81 80 80 80 80 80 80 00</code>.
+Follow the final <code>00</code>. For this input the encoder uses scratch,
+a temporary workbench. All three routes agree on the recorded trace.</p>
+<p>In a <strong>counterfactual copy</strong>, erase the last scratch read. The reported
 returns stay 8, 8, 8. The final bytes stay put. But at event 25, a read of
 <code>00</code> at <code>0x3FF6</code> now lines up with a write of
-<code>00</code> at <code>0x1007</code>. Even the byte agrees. The actions differ.</p>
+<code>00</code> at <code>0x1007</code>. Even the byte agrees. One is a read. The other is a write. Restore the read and the traces line up again.</p>
 
 <h3>Where did the tenth byte go?</h3>
 <p>At 2⁶³ − 1 all three routines return 9. At 2⁶³ they return 9, 9, 10.
@@ -412,7 +415,7 @@ function puzzle(t, narrow) {
 function bitScene(beat, t, narrow) {
   const carry = beat === 'seven' ? 0 : beat === 'carry' ? t : 1;
   const flags = beat === 'flags' ? t : 0;
-  const split = span(carry, .35, .49);
+  const split = span(carry, .35, .45);
   const label = span(flags, .07, .24);
   const hex = span(flags, .37, .47), join = span(flags, .55, .69);
   const mid = narrow ? 180 : 500, y = narrow ? 140 : 162;
@@ -428,11 +431,11 @@ function bitScene(beat, t, narrow) {
 
   // Show the decimal calculation separately from the marks on the tape.
   const plus = span(carry, 0, .08) - span(carry, .46, .54);
-  const resolved = span(carry, .48, .56);
+  const resolved = span(carry, .52, .58);
   const size = mix(narrow ? 38 : 56, narrow ? 26 : 43, label);
   const line = narrow ? 49 : 59;
   const x = mid - (plus * 1.5 + label * 7) * size * .6;
-  svg += fade(txt(x, line, '127', size), 1 - resolved);
+  svg += fade(txt(x, line, '127', size), 1 - span(carry, .46, .52));
   svg += fade(txt(mid + (1.25 + .45 * (1 - plus)) * size, line, '+1', size, C.mint), plus);
   svg += fade(txt(x, line, '128', size), resolved);
   svg += fade(txt(mid + 1.2 * size, line, '= 1 × 128 + 0', size), span(flags, .24, .34));
@@ -470,13 +473,13 @@ function bitScene(beat, t, narrow) {
   brace(right - 2.9 * w, right + 3.9 * w, C.mint, '7 data bits', initial);
 
   // The final hop is wider. Its destination is the lowest place of the new byte.
-  const landing = span(carry, .365, .54);
+  const landing = span(carry, .442, .54);
   if (carry > .04 && carry < .56) {
     const step = Math.max(0, Math.min(6, (carry - .096) / .044));
     const u = step % 1;
-    const px = mix(mid + (3.5 - step) * single, left + 3.5 * paired, landing);
+    const px = mix(right + (3.5 - step) * w, left + 3.5 * paired, landing);
     const arc = 4 * (u * (1 - u) + 2 * landing * (1 - landing));
-    const py = mix(bottom + (narrow ? 24 : 36) + arc * (narrow ? 15 : 24), y, span(carry, .467, .54));
+    const py = mix(bottom + (narrow ? 24 : 36) + arc * (narrow ? 15 : 24), y, span(carry, .49, .54));
     const r = mix(narrow ? 15 : 22, font, landing);
     svg += fade(`<circle cx="${px}" cy="${py}" r="${r * (1 - .33 * landing)}" fill="${C.mint}" fill-opacity=".15"/>` +
       txt(px, py + .35 * r, '1', r, C.mint), span(carry, .04, .08) * (1 - span(carry, .51, .56)));
@@ -581,47 +584,97 @@ function altered(sample) {
   return {at, copy, mismatch};
 }
 
+// Widen the interval around the last scratch read, keeping all 35 events in view.
+// The byte string and three reported returns remain fixed while the copy changes.
 function scratchScene(beat, t, n) {
   const row = pick(2n ** 49n), events = row.events;
   const {at, mismatch, copy} = altered(row);
-  const drop = beat === 'drop';
-  const cut = drop ? span(t, .07, .29) : 0;
-  const close = drop ? span(t, .31, .52) : 0;
-  const focus = drop ? span(t, .53, .66) : span(t, .31, .61);
-  const mid = n ? 180 : 500;
-  const pitch = n ? 9.6 : 25;
-  const x = i => mid + (i - (events.length - 1) / 2) * pitch;
-  const top = n ? 77 : 87, bottom = n ? 162 : 188;
-  const mark = (e, px, y, color) => e.op === 'store' ?
-    dot(px, y, pitch * .30, color) : ring(px, y, pitch * .30, color);
-  let art = txt(mid, n ? 20 : 24, '2⁴⁹  →  ' + row.bytes.map(b => hex(b)).join(' '), n ? 15 : 22, C.ink);
+  const drop = beat === 'drop', intro = drop ? 1 : t;
+  const cut = drop ? span(t, .06, .22) : 0;
+  const close = drop ? span(t, .36, .53) : 0;
+  const gap = cut * (1 - close);
+  const zoom = span(intro, .50, .69);
+  const mid = n ? 180 : 500, top = n ? 77 : 87, bottom = n ? 162 : 188;
+
+  // Separate the familiar 81 and 00 to make room for the six middle bytes.
+  const grow = span(intro, .045, .24), lift = span(intro, .22, .34);
+  const places = mix(1, row.bytes.length - 1, grow);
+  const stride = n ? 27 : mix(64, 42, lift);
+  const size = stride * .6;
+  const byteY = mix(n ? 142 : 170, n ? 24 : 30, lift);
+  const end = mid + (places + 2.7) * stride / 2;
+  const left = end - places * stride;
+  let art = opacity(txt(left - stride * 2.1, byteY, '128 →', size, C.dim), 1 - span(intro, .03, .08)) +
+    opacity(txt(left - stride * 2.1, byteY, '2⁴⁹ →', size, C.ink), span(intro, .21, .26));
+  row.bytes.forEach((byte, i) => {
+    const offset = row.bytes.length - i - 1;
+    const x = i ? end - stride * offset : left;
+    const a = i && offset ? span(places - offset, .82, 1) : 1;
+    art += opacity(txt(x, byteY, hex(byte), size, offset ? C.ink : C.mint), a);
+  });
+
+  const edge = n ? 16 : 75, center = mid + (n ? 25 : 0);
+  const spacing = n ? 31 : 62, last = events.length - 1;
+  // Stretch just the two intervals around the selected event. Both rows use
+  // the same lens so the newly aligned events are compared at one ordinal.
+  function x(i) {
+    const px = i < at ? mix(edge, center - spacing, i / (at - 1)) :
+      i === at ? center : mix(center + spacing, 2 * mid - edge, (i - at - 1) / (last - at - 1));
+    return mix(mix(edge, 2 * mid - edge, i / last), px, zoom);
+  }
+  const j = x(mismatch), radius = n ? 13 : 20;
+  const failed = close === 1, color = failed ? C.rose : C.gold;
   for (const [index, y] of [top, bottom].entries()) {
     const edited = index && drop;
     const label = index ? edited ? 'Counterfactual copy' : 'Identical copy' : 'Recorded trace';
-    art += txt(x(0), y - (n ? 17 : 22), label, n ? 15 : 21, edited ? C.rose : C.dim,
+    const labelArt = txt(edge, y - (n ? 17 : 22), label, n ? 15 : 21, edited ? C.rose : C.dim,
       sans + ' style="text-anchor:start"');
-    art += path(`M${x(0)} ${y}H${x(events.length - 1)}`);
+    const lineEnd = x(last) - (index ? close * (x(last) - x(last - 1)) : 0);
+    art += opacity(labelArt + path(`M${edge} ${y}H${lineEnd}`), span(intro, .34, .41));
+
+    // Break the thread only in the counterfactual. Hold the torn edges apart
+    // for a moment before the write and all following events slide left.
+    if (index && gap > 0) {
+      const r = radius * gap;
+      const tear = path(`M${j-r} ${y}h${2*r}`, C.bg, 5) +
+        [-1, 1].map(dir => path(`M${j + dir*r} ${y - 7}l${-dir*4} 5 ${dir*5} 4 ${-dir*4} 5`, C.rose, 2)).join('');
+      art += group(tear, `data-gap="" opacity="${gap}"`);
+    }
     events.forEach((e, i) => {
       const gone = index && i === at ? cut : 0;
       const shift = index && i > at ? close : 0;
-      const col = index && i === mismatch + 1 && close === 1 ? C.rose : scratch(e) ? C.gold : C.mint;
-      const p = drop ? 1 : span(t, i * .009, i * .009 + .09);
-      art += opacity(mark(e, x(i - shift), y - gone * 18, col), (1 - gone) * p);
+      const px = mix(x(i), x(i - 1), shift), py = y - gone * radius * 1.6;
+      const next = i === at + 1 && index;
+      const expand = i === at ? zoom : next ? span(close, .15, .85) : 0;
+      const r = mix(n ? 2.35 : 6, radius, expand);
+      const col = next && failed ? C.rose : scratch(e) ? C.gold : C.mint;
+      const store = e.op === 'store';
+      const bead = store ? dot(px, py, r, col) : ring(px, py, r, col);
+      const value = txt(px, py + (n ? 4.5 : 6.5), hex(e.value), n ? 13 : 19, store ? C.bg : col);
+      const appear = .34 + i * .005;
+      art += opacity(bead + opacity(value, span(expand, .7, 1)), (1 - gone) * span(intro, appear, appear + .07));
     });
   }
-  const j = x(mismatch);
-  const color = drop && close === 1 ? C.rose : C.gold;
-  art += opacity(path(`M${j} ${top - 15}V${top + 13}M${j} ${top + (n ? 39 : 49)}V${bottom + 14}`, color, 1.5, 'stroke-dasharray="3 4"') +
-    txt(j, top - 23, '#' + (mismatch + 1), n ? 14 : 19, color), drop ? 1 : focus);
+  art += opacity(txt(j, top - radius - 8, '#' + (mismatch + 1), n ? 14 : 19, color) +
+    path(`M${j} ${top + (n ? 43 : 55)}V${bottom - radius - 4}`, color, 1.5, 'stroke-dasharray="3 4"'), zoom);
+
+  // The two zeroes settle first. Then expose the operation and address.
   for (const [i, y] of [top, bottom].entries()) {
-    const current = i && close === 1 ? copy[mismatch] : events[mismatch];
-    const word = current.op === 'store' ? 'write' : 'read';
-    const line = word + ' ' + hex(current.value) + ' · 0x' + hex(current.addr);
-    art += opacity(txt(mid, y + (n ? 31 : 39), line, n ? 17 : 25, i ? color : C.gold),
-      i && drop ? 1 - cut + focus : drop ? 1 : focus);
+    const event = i && failed ? copy[mismatch] : events[mismatch];
+    const word = event.op === 'store' ? 'write' : 'read';
+    const detail = word + ' ' + hex(event.value);
+    const baseline = y + (n ? 34 : 46);
+    const address = drop ? span(t, .64, .73) : 0;
+    const slide = drop ? span(t, .56, .64) : 0;
+    const show = i && drop ? 1 - span(cut, 0, .87) + span(t, .53, .61) : zoom;
+    const font = n ? 16 : 23;
+    art += opacity(txt(mid - slide * 2.7 * font, baseline, detail, font, i ? color : C.gold), show);
+    art += opacity(txt(mid + 2.7 * font, baseline, '· 0x' + hex(event.addr), font, i ? color : C.gold), address);
+    if (i) art += opacity(txt(mid, baseline, 'missing read', font, C.rose), span(gap, .89, 1));
   }
-  art += txt(mid, n ? 248 : 285, `Returns   ${row.put} / ${row.get} / ${row.len}   ·   both reports`, n ? 16 : 22, C.ink, sans);
-  return art + txt(mid, n ? 277 : 319, '● write     ○ read     gold = scratch', n ? 13 : 18, C.dim);
+  const counts = `Returns   ${row.put} / ${row.get} / ${row.len}   ·   both reports`;
+  return art + opacity(txt(mid, n ? 248 : 285, counts, n ? 16 : 22, C.ink, sans) +
+    txt(mid, n ? 277 : 319, '● write     ○ read     gold = scratch', n ? 13 : 18, C.dim), span(intro, .27, .37));
 }
 
 // Follow the middle import into a new fork. On a phone the score runs downward.
@@ -872,9 +925,9 @@ function duplicateScene(_, t, n) {
 
 // Beat durations in seconds. The story is also readable without JavaScript.
 const beats = [];
-function add(id, seconds, chapter, title, line, description, draw, actions) {
+function add(id, seconds, chapter, title, line, description, draw, actions, prompt) {
   const start = beats.length ? beats.at(-1).end : 0;
-  beats.push({id, seconds, chapter, title, line, description, draw, actions, start, end: start + seconds});
+  beats.push({id, seconds, chapter, title, line, description, draw, actions, prompt, start, end: start + seconds});
 }
 add('puzzle', 7, 'Question',
   'If two programs return the same number, <br>did they really do the <em>same thing?</em>',
@@ -883,15 +936,15 @@ add('puzzle', 7, 'Question',
   (_, t, n) => puzzle(t, n));
 add('seven', 9, 'Bits',
   'How much fits in <em>one byte?</em>',
-  'SQLite packs small numbers into fewer bytes. In this variable-length integer, or <b>varint</b>, one bit tells us when to stop.',
+  'SQLite’s <b>varints</b> give small numbers fewer bytes. Seven bits count. The gold bit says whether to keep reading.',
   'Seven data bits of weights 64, 32, 16, 8, 4, 2 and 1 add up to 127. A leading zero means stop.', bitScene);
 add('carry', 8, 'Bits',
   'Now add <em>one.</em>',
-  'Seven ones make 127. The carry skips the reserved bit and starts a new group on the left.',
+  'Seven ones make 127. Add one and they all roll to zero. The carry jumps past the gold bit into a new byte.',
   'The low seven bits roll over to zero. The carry becomes a one in the next group. Its leading bit is 1, meaning more follows.', bitScene);
 add('flags', 9, 'Bits',
   'Two bytes, <em>one number.</em>',
-  'Gold means <b>more</b> or <b>stop</b>. Each group to the left is worth 128 times as much. Four bits make one hexadecimal digit.',
+  'The flags say <b>more</b>, then <b>stop</b>. The data says <b>1 × 128 + 0</b>. Four bits make one hexadecimal digit.',
   'Ignoring the gold flags leaves 1 times 128 plus 0. The bytes 10000001 and 00000000 are written 81 and 00 in hex.', bitScene);
 add('predict', 7, 'Order',
   'Which byte was <em>written first?</em>',
@@ -926,17 +979,22 @@ add('contract', 11, 'Routes',
   'Our test rejects traps. It compares returns, decoded number, bytes, write bounds and <b>every event in order</b>. Other contracts might allow reordering.',
   'All routes must return normally. For 128, encode, decode and measure each return 2. Event 2 is an encoder store at 0x1000 of width one and value 81 hex. Measure touches no memory.', contractScene);
 add('scratch', 10, 'Test',
-  'What if one read <em>vanished?</em>',
-  'For this eight-byte number, the encoder builds bytes backwards in temporary memory called <b>scratch</b>. Watch event 25 in the recording and its copy.',
-  'At 2 to the power 49, the trace has 35 events. Number 25 reads a zero byte from temporary storage. The three routines return 8, 8 and 8.', scratchScene,
+  'From 128 to <em>2⁴⁹.</em>',
+  'Eight bytes now, still ending in <b>00</b>. The encoder builds them backwards in <b>scratch</b>, its temporary workbench. What if we erase one read?',
+  'Move from 128 to 2 to the power 49. Both encodings end in zero. Of 35 events in the larger case, number 25 reads zero from the scratch area. The three routines return 8, 8 and 8.', scratchScene,
   () => action('Erase one read', () => reveal('drop')));
 add('drop', 11, 'Test',
   'Even the <em>byte</em> agrees.',
-  'Erase the last scratch read from the copy. The next event slides left. Both say <b>00</b>, but one is a read and one is a write. The comparison fails.',
+  'One is a read. The other is a write. The final bytes and returns still match, but the copy fails the test at <b>event 25</b>.',
   'Counterfactual copy only. At event 25, a read from 0x3FF6 now faces a write to 0x1007. Reported returns and final bytes still match.', scratchScene,
   () => {
     action('Restore read', () => step(-1));
     action('Compare rows', () => explore(2n ** 49n, true));
+  }, {
+    until: .53,
+    title: 'Erase <em>one read.</em>',
+    line: 'Keep the answer fixed. Remove the last scratch read from the <b>copy</b> and let the next event slide into the gap.',
+    description: 'In a counterfactual copy, remove event 25. The recorded trace stays intact. What will the comparison find?'
   });
 add('nine', 8, 'Boundary',
   'What if we add <em>one?</em>',
@@ -966,7 +1024,7 @@ const total = beats.at(-1).end;
 const phone = matchMedia('(max-width: 700px)');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-let position = 0, current, running = false, speed = 1, last, frame, stopAt = total;
+let position = 0, current, caption, running = false, speed = 1, last, frame, stopAt = total;
 const chapters = new Map();
 for (const beat of beats) {
   if (chapters.has(beat.chapter)) continue;
@@ -987,13 +1045,19 @@ function playLabel() {
 function render(force = false) {
   const beat = beats.find(b => position < b.end) || beats.at(-1);
   const changed = beat !== current;
+  const t = reduce.matches ? 1 : (position - beat.start) / beat.seconds;
+  // Withhold the answer until the next event has slid into the gap.
+  const text = beat.prompt && t < beat.prompt.until ? beat.prompt : beat;
+  if (text !== caption) {
+    caption = text;
+    $('title').innerHTML = text.title;
+    $('story').innerHTML = text.line;
+    $('description').textContent = $('title').textContent + ' ' + text.description;
+  }
   if (changed) {
     current = beat;
     $('stage').dataset.beat = beat.id;
     $('label').textContent = chapters.get(beat.chapter).dataset.index + '  /  ' + beat.chapter;
-    $('title').innerHTML = beat.title;
-    $('story').innerHTML = beat.line;
-    $('description').textContent = $('title').textContent + ' ' + beat.description;
     // A keyboard user should land on the answer, never on the document body.
     if ($('actions').contains(document.activeElement)) $('title').focus({preventScroll: true});
     $('actions').replaceChildren();
@@ -1003,7 +1067,6 @@ function render(force = false) {
     $('next').disabled = beat === beats.at(-1);
   }
   if (changed || force || !reduce.matches) {
-    const t = reduce.matches ? 1 : (position - beat.start) / beat.seconds;
     $('stage').setAttribute('viewBox', phone.matches ? '0 0 360 290' : '0 0 1000 330');
     $('stage').innerHTML = beat.draw(beat.id, t, phone.matches);
   }

@@ -14,8 +14,11 @@ timeline, use the step buttons, or jump to a chapter.
   explanation. **Home / End** seek to the start or finish. Focused controls
   retain their native keyboard actions. **Escape** closes a dialog.
 - In **Order**, predict which byte arrives first. In **Test**, erase and
-  restore the last scratch read in a *copy* of the trace. Compare the two
-  rows at event 25. The recording stays intact.
+  restore the last scratch read in a *copy* of the trace. This reproduces
+  [the replay’s dropped-event test](../replay.py#L149-L170) on its first
+  eight-byte case, 2⁴⁹. The display counts from 1, so event **#25** is
+  index 24 in the log. The next event, index 25, writes the same byte to
+  a different address. The recording stays intact.
 - **Explore traces** includes all 34 public inputs and three direct helper
   calls. Select a case to see its returns, encoded bytes and ordered events.
   Expand **Inside the emitted programs** for the two real store excerpts.

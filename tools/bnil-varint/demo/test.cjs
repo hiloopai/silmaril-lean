@@ -17,6 +17,7 @@ async function rehearse(browser, url, phone) {
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
   page.on('request', req => { if (req.url() !== url) errors.push(req.url()); });
   page.setDefaultTimeout(5000);
+  if (!phone) await page.clock.install();
   await page.goto(url);
 
   const el = selector => page.locator(selector);
@@ -37,10 +38,6 @@ async function rehearse(browser, url, phone) {
     assert.ok(id && !seen.has(id), `Next did not advance: ${id}`);
     seen.add(id);
     await fits(id);
-    if (id === 'drop') {
-      const scene = await el('#stage').textContent();
-      assert.match(scene, /Counterfactual.*#25.*read 00.*0x3FF6.*write 00.*0x1007/is);
-    }
     if (id === 'limit') break;
     await press('#next');
   }
@@ -58,6 +55,34 @@ async function rehearse(browser, url, phone) {
   await time.press('Home');
   assert.equal(await time.inputValue(), '0');
 
+  // Use the lesson action itself. Only normal motion passes through the open gap.
+  await press('#chapters button:text-is("Test")');
+  const stage = el('#stage');
+  const gap = el('#stage [data-gap]');
+  assert.equal(await beat(), 'scratch');
+  const original = await stage.innerHTML();
+  const scratch = await stage.textContent();
+  assert.match(scratch, /2⁴⁹.*00/s);
+  assert.match(scratch, /8 \/ 8 \/ 8/);
+  await press('#actions button:text-is("Erase one read")');
+  assert.equal(await beat(), 'drop');
+  if (!phone) {
+    await page.clock.fastForward(3300); // 30% of the 11-second reveal
+    assert.ok(await gap.count(), 'The omitted event leaves a gap before the copy shifts');
+    assert.match(await el('#title').textContent(), /Erase one read/);
+    assert.doesNotMatch(await stage.textContent(), /0x1007/i);
+    await page.clock.fastForward(6000);
+  }
+  assert.equal(await gap.count(), 0);
+  assert.match(await el('#title').textContent(), /Even the byte agrees/);
+  const reveal = await stage.textContent();
+  for (const mark of [/Counterfactual copy/, /#25/, /read 00.*0x3FF6/i, /write 00.*0x1007/i, /8 \/ 8 \/ 8/]) {
+    assert.match(reveal, mark);
+  }
+  await press('#actions button:text-is("Restore read")');
+  assert.equal(await beat(), 'scratch');
+  assert.equal(await stage.innerHTML(), original, 'Restore the two identical traces');
+
   await press('#notes');
   await el('#guide').waitFor();
   const guide = await el('#guide').textContent();
@@ -69,6 +94,8 @@ async function rehearse(browser, url, phone) {
   const data = JSON.parse(await el('#evidence').textContent());
   assert.deepEqual(data, JSON.parse(fs.readFileSync(path.join(__dirname, 'evidence.json'), 'utf8')));
   assert.equal(data.cases.length, 37);
+  // replay.negative_test selects the first eight-byte case.
+  assert.equal(data.cases.find(c => c.put === 8).input, String(2n ** 49n));
   assert.equal(data.cases.filter(c => c.direct).length, 3);
   assert.equal(await el('#sample option').count(), 37);
   let checkedDrop = false, checkedMax = false;

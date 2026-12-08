@@ -2,7 +2,7 @@ const total = beats.at(-1).end;
 const phone = matchMedia('(max-width: 700px)');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-let position = 0, current, running = false, speed = 1, last, frame, stopAt = total;
+let position = 0, current, caption, running = false, speed = 1, last, frame, stopAt = total;
 const chapters = new Map();
 for (const beat of beats) {
   if (chapters.has(beat.chapter)) continue;
@@ -23,13 +23,19 @@ function playLabel() {
 function render(force = false) {
   const beat = beats.find(b => position < b.end) || beats.at(-1);
   const changed = beat !== current;
+  const t = reduce.matches ? 1 : (position - beat.start) / beat.seconds;
+  // Withhold the answer until the next event has slid into the gap.
+  const text = beat.prompt && t < beat.prompt.until ? beat.prompt : beat;
+  if (text !== caption) {
+    caption = text;
+    $('title').innerHTML = text.title;
+    $('story').innerHTML = text.line;
+    $('description').textContent = $('title').textContent + ' ' + text.description;
+  }
   if (changed) {
     current = beat;
     $('stage').dataset.beat = beat.id;
     $('label').textContent = chapters.get(beat.chapter).dataset.index + '  /  ' + beat.chapter;
-    $('title').innerHTML = beat.title;
-    $('story').innerHTML = beat.line;
-    $('description').textContent = $('title').textContent + ' ' + beat.description;
     // A keyboard user should land on the answer, never on the document body.
     if ($('actions').contains(document.activeElement)) $('title').focus({preventScroll: true});
     $('actions').replaceChildren();
@@ -39,7 +45,6 @@ function render(force = false) {
     $('next').disabled = beat === beats.at(-1);
   }
   if (changed || force || !reduce.matches) {
-    const t = reduce.matches ? 1 : (position - beat.start) / beat.seconds;
     $('stage').setAttribute('viewBox', phone.matches ? '0 0 360 290' : '0 0 1000 330');
     $('stage').innerHTML = beat.draw(beat.id, t, phone.matches);
   }
