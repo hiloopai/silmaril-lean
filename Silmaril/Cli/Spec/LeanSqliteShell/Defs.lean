@@ -9,7 +9,7 @@ namespace Silmaril.Cli.Spec.LeanSqliteShell
 
 def command : Command := Command.withHelp {
   name := "sqlite_lean"
-  about := "Read an immutable SQLite sample database or create a fresh one."
+  about := "Read or create a fixed SQLite sample file, or run a multi-table in-memory session."
   exits := [(0, "success"), (1, "SQL, database or I/O error"), (2, "usage error")]
   subs := [
     {
@@ -26,7 +26,11 @@ def command : Command := Command.withHelp {
       about := "Exclusively create a fresh STRICT sample database."
       pos := [arg "output" .path .one "New database path",
         { arg "values" .str .many "Signed ROWID AMOUNT pairs (use -- before negative values)"
-          with metavar := "VALUE" }] }]
+          with metavar := "VALUE" }] },
+    {
+      name := "session"
+      about := "Execute a SQL script from UTF-8 stdin through EOF. Emit JSON per statement."
+      pos := [arg "database" .str .one ":memory: only. File sessions are unsupported."] }]
 }
 
 /-- Existing spellings keep their original argument roles, including signed
@@ -40,6 +44,7 @@ inductive Request where
   | query (database : String) (sql : Option String)
   | schema (database : String)
   | create (output : String) (values : List String)
+  | session (database : String)
 
 /-- Interpret the derived matches while keeping filesystem and SQL actions
 out of the front end. A missing query argument denotes stdin. -/
@@ -48,6 +53,7 @@ def Request.ofMatches (matched : Matches) : Option Request :=
   | ["query"] => (matched.str? "database").map fun database => .query database (matched.str? "sql")
   | ["schema"] => (matched.str? "database").map .schema
   | ["create"] => (matched.str? "output").map fun output => .create output (matched.strs "values")
+  | ["session"] => (matched.str? "database").map .session
   | _ => none
 
 end Silmaril.Cli.Spec.LeanSqliteShell
