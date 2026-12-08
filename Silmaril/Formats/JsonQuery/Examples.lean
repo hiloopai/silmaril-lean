@@ -67,8 +67,8 @@ example : queryJqOnWireBytes ".z" badJsonBytes =
 example : queryPointerStrOnWireBytes sampleBytes "z" =
     .error (.query (.plain (.missingLeadingSlash 'z'))) := by cbv
 
-example : queryJqOnWireBytes "1 / 2" sampleBytes =
-    .error (.query (.unsupported "division operator (/)")) := by cbv
+example : queryJqOnWireBytes "module {}; ." sampleBytes =
+    .error (.query (.unsupported "module directive")) := by cbv
 
 -- `jq` runtime errors remain inside `.ok outcome`, preserving outputs emitted
 -- before the error.
