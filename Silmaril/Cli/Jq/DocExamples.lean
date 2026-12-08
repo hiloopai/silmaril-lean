@@ -24,6 +24,7 @@ deriving DecidableEq, Repr
 inductive MiniProg where
   | id
   | emitEmpty
+  | pullOne
   | halt (code : Int)
 deriving DecidableEq, Repr
 
@@ -59,12 +60,13 @@ def miniBackend : Backend where
     match src with
     | "." => .ok .id
     | "empty" => .ok .emitEmpty
+    | "input" => .ok .pullOne
     | "halt7" => .ok (.halt 7)
     | _ => .error "unknown filter"
   runFilter prog v :=
     match prog with
     | .id => { outputs := [v] }
-    | .emitEmpty => { outputs := [] }
+    | .emitEmpty | .pullOne => { outputs := [] }
     | .halt c => { term := .halt (some c) none }
   formatValue outMode v :=
     let sep : Bytes :=
@@ -83,6 +85,17 @@ def miniBackend : Backend where
         .ok (bs ++ sep)
 
 def rootConv : PathConv := fun p => some ⟨".", [p]⟩
+
+/-- Opt into the stream-aware pull seam (`runFilterStream`) to support `input`/`inputs`. -/
+def streamMiniBackend : Backend :=
+  { miniBackend with
+    runFilterStream := some fun prog v rest =>
+      match prog with
+      | .pullOne =>
+        match rest with
+        | .value next :: tail => ({ outputs := [next] }, tail)
+        | _ => ({ term := .runtimeError "break" }, [])
+      | other => (miniBackend.runFilter other v, rest) }
 
 /-! ## 2. Option parsing, normalization, and `exec` -/
 
@@ -119,6 +132,11 @@ example :
 
 example :
     let r := exec miniBackend TtyCtx.pipes rootConv { args := ["--seq", "."], stdin := [98, 116] }
+    (r.stdout, r.exit) = ([116, 114, 117, 101, 10], 0) := by decide -- "true\n"
+
+-- With `runFilterStream` supplied, `-n input` pulls from stdin using `InputMode.pullMode`.
+example :
+    let r := exec streamMiniBackend TtyCtx.pipes rootConv { args := ["-n", "input"], stdin := [116] }
     (r.stdout, r.exit) = ([116, 114, 117, 101, 10], 0) := by decide -- "true\n"
 
 /-! ## 3. Institution levels (`L3` → `L2` and `L1`) -/

@@ -20,26 +20,24 @@ lake build --wfail +Silmaril.Cli.Jq.DocExamples +Silmaril.Cli.Jq.Examples +Silma
 | Layer | Status | Owned by | What it covers |
 | --- | --- | --- | --- |
 | **Lexical `argv` scanning** (`parseArgs`, `isOptish`) | Implemented | `Silmaril.Cli.Jq.Defs` / `Thms` | `jq` 1.8.1 `main.c` scan: `"-"` and `"-1"` are non-options, `"--"` ends options, short-option clusters (`-nc`, `-rS`), attached/separate `-L`, first-wins `--arg`/`--argjson`/`--rawfile`/`--slurpfile`, `--args`/`--jsonargs` mode switching, early-exit `-h`/`-V`/`--build-configuration`/`--run-tests` |
-| **Option normalization & precedence** (`normalize`, `RunPlan`) | Implemented | `Silmaril.Cli.Jq.Defs` / `Thms` | Color precedence (`-M` > `-C` > non-empty `NO_COLOR` > TTY; empty `NO_COLOR=""` preserves TTY color), last-wins indentation (`-c`, `--tab`, `--indent -1..7`), `-r`/`-j`/`--raw-output0`/`-a` (`-r -a` → `.rawAscii`), `-R` overriding `--stream`/`--stream-errors`, implicit `.` on non-TTY vs. usage error on interactive TTY |
-| **CLI control flow & exit status** (`exec`, `execRunPlanWith`, `computeExitCode`, `runEventLoop`) | Implemented | `Silmaril.Cli.Jq.Defs` / `Thms` | File lookup via `PathConv` (`"-"` reads stdin), binding/positional resolution order, `--seq` non-fatal parse errors, exit codes `0`..`5` plus `halt`/`halt_error`, multi-input `-e` `LastResult` tracking (empty output preserves prior truthiness), read-only filesystem (`o.fs = i.fs`) |
-| **JSON codecs, filter compilation/eval & formatting** | **Injected (`Backend`)** | Caller | Value carrier (`Val`), JSON/raw/slurp/stream/seq input parsing, filter compilation, per-value filter execution, output formatting (including `--raw-output0` NUL rejection and `--seq` RS prefix), `$JQ_COLORS` check, `-f` filter decoding |
-| **Out-of-scope CLI features** (`modelingMatrix`) | Not modeled | — | `--run-tests` execution (parsed into `Action.runTests`, exits `2` in `exec`), `--debug-dump-disasm`/`--debug-trace` output format, Windows `-b`/`wmain`, `--unbuffered` flush timing, stdout write/close refusal (handled via `Spec.orRefused`), OS/runtime hardening |
+| **Option normalization & precedence** (`normalize`, `RunPlan`, `InputMode.pullMode`) | Implemented (flags only) | `Silmaril.Cli.Jq.Defs` / `Thms` | Classifies flags only (does not implement JSON/`--stream`/`--seq`/ANSI codecs): color precedence (`-M` > `-C` > non-empty `NO_COLOR` > TTY; empty `NO_COLOR=""` preserves TTY color), last-wins indentation (`-c`, `--tab`, `--indent -1..7`), `-r`/`-j`/`--raw-output0`/`-a` (`-r -a` → `.rawAscii`), `-R` overriding `--stream`/`--stream-errors`, `InputMode.pullMode` for `-n`, implicit `.` on non-TTY vs. usage error on interactive TTY |
+| **CLI control flow & exit status** (`exec`, `execRunPlanWith`, `computeExitCode`, `runEventLoop`) | Implemented | `Silmaril.Cli.Jq.Defs` / `Thms` | File lookup via `PathConv` (`"-"` reads stdin), binding/positional resolution order, `--seq` non-fatal parse errors, exit codes `0`..`5` plus `halt`/`halt_error` (including `-1` / `-4`), multi-input `-e` `LastResult` tracking (empty output preserves prior truthiness), optional stream-event threading (`runFilterStream`), read-only filesystem (`o.fs = i.fs`) |
+| **JSON codecs, filter compilation/eval & formatting** | **Injected (`Backend`)** | Caller | Value carrier (`Val`), JSON/raw/slurp/stream/seq input parsing, filter compilation, per-value (`runFilter`) or stream-aware (`runFilterStream`) filter execution, output formatting (including `--raw-output0` NUL rejection and `--seq` RS prefix), `$JQ_COLORS` check, `-f` filter decoding |
+| **Out-of-scope CLI features** (`modelingMatrix`) | Not modeled | — | Cross-input mutable state or side effects beyond `input`/`inputs` and `stderr`, `--run-tests` execution (parsed into `Action.runTests`, exits `2` in `exec`), `--debug-dump-disasm`/`--debug-trace` output format, Windows `-b`/`wmain`, `--unbuffered` flush timing, stdout write/close refusal (handled via `Spec.orRefused`), OS/runtime hardening |
 
-### Current limitation: per-value `runFilter` (no `input`/`inputs` stream consumption)
+### Per-value `runFilter` vs. optional stream-aware `runFilterStream`
 
-On current `main`, `Backend.runFilter` has type:
+`Backend` exposes two filter-execution seams:
 
-```lean
-runFilter : Compiled → Val → FilterOutcome Val
-```
-
-`runEventLoop` invokes `runFilter` once for each parsed input value (or once on `B.nullVal` under
-`-n` / `--null-input`) and does **not** pass the remaining input stream to the filter. As a
-result, `jq` filters that call `input` or `inputs` to pull subsequent CLI inputs — including `-n`
-scripts that read from stdin/files via `inputs` — cannot consume later inputs through the current
-`Backend` interface. (`InputMode.nullInput` records `--stream`/`--stream-errors`/`--seq` flags in
-the normalized `RunPlan`, but `execRunPlanWith` does not open or thread a live input stream into
-`runFilter`.)
+- **`runFilter : Compiled → Val → FilterOutcome Val`** (required, default when `runFilterStream = none`):
+  runs once per parsed input value (or once on `B.nullVal` under `-n`) without access to later
+  inputs. Backends that only implement `runFilter` therefore exclude `jq`'s `input`/`inputs`
+  pull builtins.
+- **`runFilterStream : Option (Compiled → Val → List (InputEvent Val) → FilterOutcome Val × List (InputEvent Val)) := none`** (optional):
+  when `some f`, `runEventLoop` threads the remaining `InputEvent` stream through `f`, and under
+  `-n` (`InputMode.nullInput`), `execRunPlanWith` opens `plan.inputSources` using
+  `plan.inputMode.pullMode` and passes the resulting events to `f`. This lets a `jq` evaluator
+  implement `input`/`inputs` purely without adding cross-input mutable state.
 
 ---
 
@@ -56,7 +54,8 @@ To instantiate the `jq` CLI specification for a JSON representation and evaluato
 | `parseJson`, `loadSlurpFile` | JSON parsing for `--argjson`/`--jsonargs` and `--slurpfile` |
 | `readInputs : InputMode → List (String × Bytes) → Except String (List (InputEvent Val))` | Decode all input sources into `.value v` / `.parseError msg` events under `InputMode` |
 | `compile : String → EnvBindings Val → List String → Except String Compiled` | Compile filter source with resolved named/positional `$ARGS` and `-L` library paths |
-| `runFilter : Compiled → Val → FilterOutcome Val` | Evaluate compiled filter on one input value; returns `outputs`, `stderr`, and `term` (`.done`, `.runtimeError`, or `.halt`) |
+| `runFilter : Compiled → Val → FilterOutcome Val` | Evaluate compiled filter on one input value (pure per-value seam; excludes `input`/`inputs`) |
+| `runFilterStream : Option (Compiled → Val → List (InputEvent Val) → FilterOutcome Val × List (InputEvent Val))` | Optional stream-aware seam (`none` by default) threading remaining `InputEvent`s for `input`/`inputs`, including under `-n` via `InputMode.pullMode` |
 | `formatValue : OutputMode → Val → Except String Bytes` | Serialize one output value under `OutputMode` (indentation, raw/ASCII strings, `--raw-output0` NUL check, separator) |
 | `buildConfig`, `validateJqColors`, `decodeFilter` | Optional defaults for `--build-configuration`, `$JQ_COLORS` warning, and `-f` UTF-8 decoding |
 
@@ -79,6 +78,7 @@ deriving DecidableEq, Repr
 inductive MiniProg where
   | id
   | emitEmpty
+  | pullOne
   | halt (code : Int)
 deriving DecidableEq, Repr
 
@@ -114,12 +114,13 @@ def miniBackend : Backend where
     match src with
     | "." => .ok .id
     | "empty" => .ok .emitEmpty
+    | "input" => .ok .pullOne
     | "halt7" => .ok (.halt 7)
     | _ => .error "unknown filter"
   runFilter prog v :=
     match prog with
     | .id => { outputs := [v] }
-    | .emitEmpty => { outputs := [] }
+    | .emitEmpty | .pullOne => { outputs := [] }
     | .halt c => { term := .halt (some c) none }
   formatValue outMode v :=
     let sep : Bytes :=
@@ -138,6 +139,17 @@ def miniBackend : Backend where
         .ok (bs ++ sep)
 
 def rootConv : PathConv := fun p => some ⟨".", [p]⟩
+
+-- Opt into `runFilterStream` to pull subsequent `InputEvent`s (e.g. `-n input`):
+def streamMiniBackend : Backend :=
+  { miniBackend with
+    runFilterStream := some fun prog v rest =>
+      match prog with
+      | .pullOne =>
+        match rest with
+        | .value next :: tail => ({ outputs := [next] }, tail)
+        | _ => ({ term := .runtimeError "break" }, [])
+      | other => (miniBackend.runFilter other v, rest) }
 ```
 
 With `miniBackend` in place, option normalization, exit codes (`0`, `1`, `2`, `3`, `4`, `5`,
@@ -173,6 +185,11 @@ example :
   decide
 example :
     let r := exec miniBackend TtyCtx.pipes rootConv { args := ["--seq", "."], stdin := [98, 116] }
+    (r.stdout, r.exit) = ([116, 114, 117, 101, 10], 0) := by decide -- "true\n"
+
+-- With `runFilterStream` supplied, `-n input` pulls from stdin using `InputMode.pullMode`.
+example :
+    let r := exec streamMiniBackend TtyCtx.pipes rootConv { args := ["-n", "input"], stdin := [116] }
     (r.stdout, r.exit) = ([116, 114, 117, 101, 10], 0) := by decide -- "true\n"
 ```
 

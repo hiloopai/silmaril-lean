@@ -20,7 +20,7 @@ lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Cli.Jq.DocExampl
 | [Flavors, tradeoffs, and public API inventory](flavors-and-tradeoffs.md) | Duplicate keys, member order, UTF-16 surrogates, number & byte models, proof status, and module inventory |
 | [Loading JSON and using macros](loading-and-macros.md) | `json%`, `json_data`, `dasl_json`, runtime/pure parsing from `String`/`Bytes`/`KLBytes`, and printing |
 | [Querying, path lookup, and manipulation](querying-and-manipulation.md) | Single-value paths (`Lean.Json`, `JsonWire.Path`, `RawJsonPath`, `JsonPathProfile`, `dasl_path%`), validation/profiles, tree transforms, and current gaps |
-| [`jq` 1.8.1 CLI institution specification](jq-cli.md) | `Silmaril.Cli.Jq`: option parsing/normalization, exit codes, pure `Backend` integration seam, `L1`/`L2`/`L3` levels, and current `runFilter` limits |
+| [`jq` 1.8.1 CLI institution specification](jq-cli.md) | `Silmaril.Cli.Jq`: option parsing/normalization, exit codes, pure `Backend` (`runFilter` & optional `runFilterStream`), and `L1`/`L2`/`L3` levels |
 
 ### Planned sibling pages (not yet on `main`)
 
