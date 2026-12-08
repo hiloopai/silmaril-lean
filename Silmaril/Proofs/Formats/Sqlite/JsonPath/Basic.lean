@@ -48,7 +48,7 @@ theorem resolveBy_ofJsonPath_eq_get? (encodeKey : String → Key)
       | list elems =>
         simp only [Path.ofJsonPath, List.map_cons, Step.ofJsonStep, resolveBy, resolveStepBy,
           RawJsonPath.mapStep, RawSyn.get?]
-        cases h : elems.toList[i]? with
+        cases elems.toList[i]? with
         | none => rfl
         | some child => exact ih child
       | scalar _ | map _ => rfl
@@ -57,7 +57,7 @@ theorem resolveBy_ofJsonPath_eq_get? (encodeKey : String → Key)
       | map entries =>
         simp only [Path.ofJsonPath, List.map_cons, Step.ofJsonStep, resolveBy, resolveStepBy,
           RawJsonPath.mapStep, RawSyn.get?]
-        cases h : entries.toEntries.find? (fun e => e.1 == encodeKey name) with
+        cases entries.toEntries.find? (fun e => e.1 == encodeKey name) with
         | none => rfl
         | some entry => exact ih entry.2
       | scalar _ | list _ => rfl
@@ -83,7 +83,7 @@ section Update
 variable {Key : Type v} {Scalar : Type u} [BEq Key]
 
 private theorem editObjEntries_find_some (target : Key)
-    (f : KeyedRawJson Key Scalar → _) (removeLeaf : Bool) :
+    (f : KeyedRawJson Key Scalar → StepEditResult Key Scalar) (removeLeaf : Bool) :
     ∀ (items : List (Key × KeyedRawJson Key Scalar)) (found : Key × KeyedRawJson Key Scalar),
       items.find? (fun e => e.1 == target) = some found →
       ∃ res, editObjEntries target f removeLeaf items = some res
@@ -92,8 +92,7 @@ private theorem editObjEntries_find_some (target : Key)
     simp only [List.find?] at h
     simp only [editObjEntries]
     split
-    · rename_i hk
-      cases removeLeaf
+    · cases removeLeaf
       · cases f v <;> exact ⟨_, rfl⟩
       · exact ⟨_, rfl⟩
     · rename_i hk
@@ -103,7 +102,7 @@ private theorem editObjEntries_find_some (target : Key)
       cases res <;> exact ⟨_, rfl⟩
 
 private theorem editObjEntries_find_none (target : Key)
-    (f : KeyedRawJson Key Scalar → _) (removeLeaf : Bool) :
+    (f : KeyedRawJson Key Scalar → StepEditResult Key Scalar) (removeLeaf : Bool) :
     ∀ items : List (Key × KeyedRawJson Key Scalar),
       items.find? (fun e => e.1 == target) = none →
       editObjEntries target f removeLeaf items = none
@@ -117,7 +116,7 @@ private theorem editObjEntries_find_none (target : Key)
     · simp [hk] at h
 
 private theorem editObjEntries_find_some_eq (target : Key)
-    (f g : KeyedRawJson Key Scalar → _) (removeLeaf : Bool) :
+    (f g : KeyedRawJson Key Scalar → StepEditResult Key Scalar) (removeLeaf : Bool) :
     ∀ (items : List (Key × KeyedRawJson Key Scalar)) (found : Key × KeyedRawJson Key Scalar),
       items.find? (fun e => e.1 == target) = some found →
       f found.2 = g found.2 →
@@ -134,7 +133,8 @@ private theorem editObjEntries_find_some_eq (target : Key)
       simp only [editObjEntries, hk, ↓reduceIte]
       cases removeLeaf <;> simp [hfg]
 
-private theorem editArrList_at_eq (f g : KeyedRawJson Key Scalar → _)
+omit [BEq Key] in
+private theorem editArrList_at_eq (f g : KeyedRawJson Key Scalar → StepEditResult Key Scalar)
     (removeLeaf : Bool) (ins : Option (KeyedRawJson Key Scalar)) :
     ∀ (idx : Nat) (items : List (KeyedRawJson Key Scalar)) (elem : KeyedRawJson Key Scalar),
       items[idx]? = some elem →
@@ -150,7 +150,8 @@ private theorem editArrList_at_eq (f g : KeyedRawJson Key Scalar → _)
     simp only [List.getElem?_cons_succ] at h
     simp only [editArrList, editArrList_at_eq f g removeLeaf ins n tail elem h hfg]
 
-private theorem editArrList_at_unchanged (f : KeyedRawJson Key Scalar → _) :
+omit [BEq Key] in
+private theorem editArrList_at_unchanged (f : KeyedRawJson Key Scalar → StepEditResult Key Scalar) :
     ∀ (idx : Nat) (items : List (KeyedRawJson Key Scalar)) (elem : KeyedRawJson Key Scalar),
       items[idx]? = some elem →
       (f elem = .updated elem ∨ f elem = .notFound) →
@@ -166,7 +167,7 @@ private theorem editArrList_at_unchanged (f : KeyedRawJson Key Scalar → _) :
     simp only [editArrList, editArrList_at_unchanged f n tail elem h hunch]
 
 private theorem editObjEntries_at_unchanged (target : Key)
-    (f : KeyedRawJson Key Scalar → _) :
+    (f : KeyedRawJson Key Scalar → StepEditResult Key Scalar) :
     ∀ (items : List (Key × KeyedRawJson Key Scalar)) (found : Key × KeyedRawJson Key Scalar),
       items.find? (fun e => e.1 == target) = some found →
       (f found.2 = .updated found.2 ∨ f found.2 = .notFound) →
@@ -184,19 +185,20 @@ private theorem editObjEntries_at_unchanged (target : Key)
       rcases hunch with h1 | h1 <;> simp [h1]
 
 private theorem editNonRootBy_insert_existing (encodeKey : String → Key)
-    (val : KeyedRawJson Key Scalar) (prevIsArray : Bool) :
-    ∀ (path : Path) (node : KeyedRawJson Key Scalar),
+    (val : KeyedRawJson Key Scalar) (path : Path) :
+    ∀ (prevIsArray : Bool) (node : KeyedRawJson Key Scalar),
       (resolveBy encodeKey node path).isSome →
       editNonRootBy encodeKey .insert (some val) prevIsArray node path = .updated node ∨
-      editNonRootBy encodeKey .insert (some val) prevIsArray node path = .notFound
-  | [], node, _ => Or.inl rfl
-  | step :: rest, node, hres => by
+      editNonRootBy encodeKey .insert (some val) prevIsArray node path = .notFound := by
+  induction path with
+  | nil => intro _ node _; exact Or.inl rfl
+  | cons step rest ih =>
+    intro prevIsArray node hres
     simp only [resolveBy] at hres
     cases hstep : resolveStepBy encodeKey node step with
     | none => simp [hstep] at hres
     | some child =>
       rw [hstep] at hres
-      have ih := editNonRootBy_insert_existing encodeKey val
       cases step with
       | bareLabel name | quotedLabel name =>
         cases node with
@@ -207,13 +209,12 @@ private theorem editNonRootBy_insert_existing (encodeKey : String → Key)
           | some found =>
             simp only [hfind, Option.map_some, Option.some.injEq] at hstep
             subst hstep
-            have hchild := ih false rest found.2 hres
+            have hchild := ih false found.2 hres
             have hed := editObjEntries_at_unchanged (encodeKey name)
               (fun c => editNonRootBy encodeKey .insert (some val) false c rest)
               entries.toEntries found hfind hchild
             left
-            simp only [editNonRootBy, Bool.false_and, hed, KeyedRawJson.mapOf,
-              RawSyn.ofEntries_toEntries]
+            simp [editNonRootBy, hed, KeyedRawJson.mapOf]
         | scalar _ | list _ => simp [resolveStepBy] at hstep
       | index i =>
         cases node with
@@ -224,13 +225,12 @@ private theorem editNonRootBy_insert_existing (encodeKey : String → Key)
             have : elems.toList[i]? = none := List.getElem?_eq_none (Nat.le_of_not_lt hge)
             rw [this] at hstep; cases hstep
           have hle : i ≤ elems.toList.length := Nat.le_of_lt hlt
-          have hchild := ih true rest child hres
+          have hchild := ih true child hres
           have hed := editArrList_at_unchanged
             (fun c => editNonRootBy encodeKey .insert (some val) true c rest)
             i elems.toList child hstep hchild
           left
-          simp only [editNonRootBy, resolveArrayEditIndex, hle, ↓reduceIte, hlt,
-            Bool.false_and, hed, KeyedRawJson.listOf, RawSyn.ofList_toList]
+          simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed, KeyedRawJson.listOf]
         | scalar _ | map _ => simp [resolveStepBy] at hstep
       | fromEnd n =>
         cases n with
@@ -242,13 +242,12 @@ private theorem editNonRootBy_insert_existing (encodeKey : String → Key)
             split at hstep
             · rename_i hle
               have hlt : elems.toList.length - (k + 1) < elems.toList.length := by omega
-              have hchild := ih true rest child hres
+              have hchild := ih true child hres
               have hed := editArrList_at_unchanged
                 (fun c => editNonRootBy encodeKey .insert (some val) true c rest)
                 (elems.toList.length - (k + 1)) elems.toList child hstep hchild
               left
-              simp only [editNonRootBy, resolveArrayEditIndex, hle, ↓reduceIte, hlt,
-                Bool.false_and, hed, KeyedRawJson.listOf, RawSyn.ofList_toList]
+              simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed, KeyedRawJson.listOf]
             · cases hstep
           | scalar _ | map _ => simp [resolveStepBy] at hstep
       | append => simp [resolveStepBy] at hstep
@@ -260,18 +259,20 @@ theorem jsonInsert_eq_self_of_resolve_some {root : RawJson Scalar} {path : Path}
   | nil => rfl
   | cons step rest =>
     have hsome : (resolveBy id root (step :: rest)).isSome := by simp [resolve] at h; simp [h]
-    rcases editNonRootBy_insert_existing id val false (step :: rest) root hsome with hed | hed <;>
+    rcases editNonRootBy_insert_existing id val (step :: rest) false root hsome with hed | hed <;>
       simp [jsonInsert, update, updateBy, hed]
 
 private theorem editNonRootBy_noCreate_missing (encodeKey : String → Key)
     (mode : EditMode) (hnc : mode.createsMissing = false)
-    (val : Option (KeyedRawJson Key Scalar)) (prevIsArray : Bool) :
-    ∀ (path : Path) (node : KeyedRawJson Key Scalar),
+    (val : Option (KeyedRawJson Key Scalar)) (path : Path) :
+    ∀ (prevIsArray : Bool) (node : KeyedRawJson Key Scalar),
       resolveBy encodeKey node path = none →
       editNonRootBy encodeKey mode val prevIsArray node path = .updated node ∨
-      editNonRootBy encodeKey mode val prevIsArray node path = .notFound
-  | [], node, h => by simp [resolveBy] at h
-  | step :: rest, node, hres => by
+      editNonRootBy encodeKey mode val prevIsArray node path = .notFound := by
+  induction path with
+  | nil => intro _ node h; simp [resolveBy] at h
+  | cons step rest ih =>
+    intro prevIsArray node hres
     simp only [resolveBy] at hres
     cases hstep : resolveStepBy encodeKey node step with
     | none =>
@@ -286,7 +287,7 @@ private theorem editNonRootBy_noCreate_missing (encodeKey : String → Key)
               (fun c => editNonRootBy encodeKey mode val false c rest)
               (mode == .remove && rest.isEmpty) entries.toEntries hfind
             right
-            simp only [editNonRootBy, hed, hnc, Bool.false_eq_true, ↓reduceIte]
+            simp [editNonRootBy, hed, hnc]
           | some _ => simp [hfind] at hstep
         | scalar _ | list _ => right; rfl
       | index i =>
@@ -300,8 +301,7 @@ private theorem editNonRootBy_noCreate_missing (encodeKey : String → Key)
           right
           simp only [editNonRootBy, resolveArrayEditIndex]
           split
-          · rename_i hle
-            have hnotlt : ¬ i < elems.toList.length := by omega
+          · have hnotlt : ¬ i < elems.toList.length := by omega
             simp [hnotlt, hnc]
           · rfl
         | scalar _ | map _ => right; rfl
@@ -311,8 +311,7 @@ private theorem editNonRootBy_noCreate_missing (encodeKey : String → Key)
           cases n with
           | zero =>
             right
-            simp only [editNonRootBy, resolveArrayEditIndex, Nat.zero_le, ↓reduceIte,
-              Nat.sub_zero, Nat.lt_irrefl, hnc, Bool.false_eq_true]
+            simp [editNonRootBy, resolveArrayEditIndex, hnc]
           | succ k =>
             simp only [resolveStepBy] at hstep
             split at hstep
@@ -321,14 +320,13 @@ private theorem editNonRootBy_noCreate_missing (encodeKey : String → Key)
               simp [List.getElem?_eq_getElem hlt] at hstep
             · rename_i hgt
               right
-              simp only [editNonRootBy, resolveArrayEditIndex, hgt, ↓reduceIte]
+              simp [editNonRootBy, resolveArrayEditIndex, hgt]
         | scalar _ | map _ => right; rfl
       | append =>
         cases node with
         | list elems =>
           right
-          simp only [editNonRootBy, resolveArrayEditIndex, Nat.lt_irrefl, ↓reduceIte,
-            hnc, Bool.false_eq_true]
+          simp [editNonRootBy, resolveArrayEditIndex, hnc]
         | scalar _ | map _ => right; rfl
     | some child =>
       rw [hstep] at hres
@@ -340,7 +338,6 @@ private theorem editNonRootBy_noCreate_missing (encodeKey : String → Key)
         | cons _ _ => rfl
       have hrem : (mode == .remove && rest.isEmpty) = false := by simp [hrestEmpty]
       have hains : (mode == .arrayInsert && rest.isEmpty) = false := by simp [hrestEmpty]
-      have ih := editNonRootBy_noCreate_missing encodeKey mode hnc val
       cases step with
       | bareLabel name | quotedLabel name =>
         cases node with
@@ -351,12 +348,12 @@ private theorem editNonRootBy_noCreate_missing (encodeKey : String → Key)
           | some found =>
             simp only [hfind, Option.map_some, Option.some.injEq] at hstep
             subst hstep
-            have hchild := ih false rest found.2 hres
+            have hchild := ih false found.2 hres
             have hed := editObjEntries_at_unchanged (encodeKey name)
               (fun c => editNonRootBy encodeKey mode val false c rest)
               entries.toEntries found hfind hchild
             left
-            simp only [editNonRootBy, hrem, hed, KeyedRawJson.mapOf, RawSyn.ofEntries_toEntries]
+            simp [editNonRootBy, hrem, hed, KeyedRawJson.mapOf]
         | scalar _ | list _ => simp [resolveStepBy] at hstep
       | index i =>
         cases node with
@@ -367,13 +364,13 @@ private theorem editNonRootBy_noCreate_missing (encodeKey : String → Key)
             have : elems.toList[i]? = none := List.getElem?_eq_none (Nat.le_of_not_lt hge)
             rw [this] at hstep; cases hstep
           have hle : i ≤ elems.toList.length := Nat.le_of_lt hlt
-          have hchild := ih true rest child hres
+          have hchild := ih true child hres
           have hed := editArrList_at_unchanged
             (fun c => editNonRootBy encodeKey mode val true c rest)
             i elems.toList child hstep hchild
           left
-          simp only [editNonRootBy, resolveArrayEditIndex, hle, ↓reduceIte, hlt,
-            hrem, hains, Bool.false_eq_true, hed, KeyedRawJson.listOf, RawSyn.ofList_toList]
+          simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hrem, hains, hed,
+            KeyedRawJson.listOf]
         | scalar _ | map _ => simp [resolveStepBy] at hstep
       | fromEnd n =>
         cases n with
@@ -385,13 +382,13 @@ private theorem editNonRootBy_noCreate_missing (encodeKey : String → Key)
             split at hstep
             · rename_i hle
               have hlt : elems.toList.length - (k + 1) < elems.toList.length := by omega
-              have hchild := ih true rest child hres
+              have hchild := ih true child hres
               have hed := editArrList_at_unchanged
                 (fun c => editNonRootBy encodeKey mode val true c rest)
                 (elems.toList.length - (k + 1)) elems.toList child hstep hchild
               left
-              simp only [editNonRootBy, resolveArrayEditIndex, hle, ↓reduceIte, hlt,
-                hrem, hains, Bool.false_eq_true, hed, KeyedRawJson.listOf, RawSyn.ofList_toList]
+              simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hrem, hains, hed,
+                KeyedRawJson.listOf]
             · cases hstep
           | scalar _ | map _ => simp [resolveStepBy] at hstep
       | append => simp [resolveStepBy] at hstep
@@ -402,7 +399,7 @@ theorem jsonReplace_eq_self_of_resolve_none {root : RawJson Scalar} {path : Path
   cases path with
   | nil => simp [resolve, resolveBy] at h
   | cons step rest =>
-    rcases editNonRootBy_noCreate_missing id .replace rfl (some val) false (step :: rest) root h
+    rcases editNonRootBy_noCreate_missing id .replace rfl (some val) (step :: rest) false root h
       with hed | hed <;> simp [jsonReplace, update, updateBy, hed]
 
 theorem jsonRemove_eq_some_self_of_resolve_none {root : RawJson Scalar} {path : Path}
@@ -411,23 +408,24 @@ theorem jsonRemove_eq_some_self_of_resolve_none {root : RawJson Scalar} {path : 
   cases path with
   | nil => simp [resolve, resolveBy] at h
   | cons step rest =>
-    rcases editNonRootBy_noCreate_missing id .remove rfl none false (step :: rest) root h
+    rcases editNonRootBy_noCreate_missing id .remove rfl none (step :: rest) false root h
       with hed | hed <;> simp [jsonRemove, update, updateBy, hed]
 
 private theorem editNonRootBy_set_eq_replace_of_some (encodeKey : String → Key)
-    (val : KeyedRawJson Key Scalar) (prevIsArray : Bool) :
-    ∀ (path : Path) (node : KeyedRawJson Key Scalar),
+    (val : KeyedRawJson Key Scalar) (path : Path) :
+    ∀ (prevIsArray : Bool) (node : KeyedRawJson Key Scalar),
       (resolveBy encodeKey node path).isSome →
       editNonRootBy encodeKey .set (some val) prevIsArray node path =
-        editNonRootBy encodeKey .replace (some val) prevIsArray node path
-  | [], _, _ => rfl
-  | step :: rest, node, hres => by
+        editNonRootBy encodeKey .replace (some val) prevIsArray node path := by
+  induction path with
+  | nil => intro _ _ _; rfl
+  | cons step rest ih =>
+    intro prevIsArray node hres
     simp only [resolveBy] at hres
     cases hstep : resolveStepBy encodeKey node step with
     | none => simp [hstep] at hres
     | some child =>
       rw [hstep] at hres
-      have ih := editNonRootBy_set_eq_replace_of_some encodeKey val
       cases step with
       | bareLabel name | quotedLabel name =>
         cases node with
@@ -438,7 +436,7 @@ private theorem editNonRootBy_set_eq_replace_of_some (encodeKey : String → Key
           | some found =>
             simp only [hfind, Option.map_some, Option.some.injEq] at hstep
             subst hstep
-            have hchild := ih false rest found.2 hres
+            have hchild := ih false found.2 hres
             have hed := editObjEntries_find_some_eq (encodeKey name)
               (fun c => editNonRootBy encodeKey .set (some val) false c rest)
               (fun c => editNonRootBy encodeKey .replace (some val) false c rest)
@@ -446,7 +444,7 @@ private theorem editNonRootBy_set_eq_replace_of_some (encodeKey : String → Key
             obtain ⟨res, hres'⟩ := editObjEntries_find_some (encodeKey name)
               (fun c => editNonRootBy encodeKey .replace (some val) false c rest)
               false entries.toEntries found hfind
-            simp only [editNonRootBy, Bool.false_and, hed, hres']
+            simp [editNonRootBy, hed, hres']
         | scalar _ | list _ => simp [resolveStepBy] at hstep
       | index i =>
         cases node with
@@ -457,13 +455,12 @@ private theorem editNonRootBy_set_eq_replace_of_some (encodeKey : String → Key
             have : elems.toList[i]? = none := List.getElem?_eq_none (Nat.le_of_not_lt hge)
             rw [this] at hstep; cases hstep
           have hle : i ≤ elems.toList.length := Nat.le_of_lt hlt
-          have hchild := ih true rest child hres
+          have hchild := ih true child hres
           have hed := editArrList_at_eq
             (fun c => editNonRootBy encodeKey .set (some val) true c rest)
             (fun c => editNonRootBy encodeKey .replace (some val) true c rest)
             false none i elems.toList child hstep hchild
-          simp only [editNonRootBy, resolveArrayEditIndex, hle, ↓reduceIte, hlt,
-            Bool.false_and, hed]
+          simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed]
         | scalar _ | map _ => simp [resolveStepBy] at hstep
       | fromEnd n =>
         cases n with
@@ -475,13 +472,12 @@ private theorem editNonRootBy_set_eq_replace_of_some (encodeKey : String → Key
             split at hstep
             · rename_i hle
               have hlt : elems.toList.length - (k + 1) < elems.toList.length := by omega
-              have hchild := ih true rest child hres
+              have hchild := ih true child hres
               have hed := editArrList_at_eq
                 (fun c => editNonRootBy encodeKey .set (some val) true c rest)
                 (fun c => editNonRootBy encodeKey .replace (some val) true c rest)
                 false none (elems.toList.length - (k + 1)) elems.toList child hstep hchild
-              simp only [editNonRootBy, resolveArrayEditIndex, hle, ↓reduceIte, hlt,
-                Bool.false_and, hed]
+              simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed]
             · cases hstep
           | scalar _ | map _ => simp [resolveStepBy] at hstep
       | append => simp [resolveStepBy] at hstep
@@ -493,9 +489,10 @@ theorem jsonSet_eq_jsonReplace_of_resolve_some {root : RawJson Scalar} {path : P
   | nil => rfl
   | cons step rest =>
     have hsome : (resolveBy id root (step :: rest)).isSome := by simp [resolve] at h; simp [h]
-    have hed := editNonRootBy_set_eq_replace_of_some id val false (step :: rest) root hsome
+    have hed := editNonRootBy_set_eq_replace_of_some id val (step :: rest) false root hsome
     simp [jsonSet, jsonReplace, update, updateBy, hed]
 
+omit [BEq Key] in
 private theorem createSubstructureBy_set_eq_insert (encodeKey : String → Key)
     (val : KeyedRawJson Key Scalar) :
     ∀ path : Path,
@@ -518,13 +515,15 @@ private theorem createSubstructureBy_set_eq_insert (encodeKey : String → Key)
       simp [createSubstructureBy, createSubstructureBy_set_eq_insert encodeKey val rest]
 
 private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
-    (val : KeyedRawJson Key Scalar) (prevIsArray : Bool) :
-    ∀ (path : Path) (node : KeyedRawJson Key Scalar),
+    (val : KeyedRawJson Key Scalar) (path : Path) :
+    ∀ (prevIsArray : Bool) (node : KeyedRawJson Key Scalar),
       resolveBy encodeKey node path = none →
       editNonRootBy encodeKey .set (some val) prevIsArray node path =
-        editNonRootBy encodeKey .insert (some val) prevIsArray node path
-  | [], _, h => by simp [resolveBy] at h
-  | step :: rest, node, hres => by
+        editNonRootBy encodeKey .insert (some val) prevIsArray node path := by
+  induction path with
+  | nil => intro _ _ h; simp [resolveBy] at h
+  | cons step rest ih =>
+    intro prevIsArray node hres
     simp only [resolveBy] at hres
     cases hstep : resolveStepBy encodeKey node step with
     | none =>
@@ -541,8 +540,8 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
             have h2 := editObjEntries_find_none (encodeKey name)
               (fun c => editNonRootBy encodeKey .insert (some val) false c rest)
               false entries.toEntries hfind
-            simp only [editNonRootBy, Bool.false_and, h1, h2, EditMode.createsMissing,
-              ↓reduceIte, Bool.false_eq_true, createSubstructureBy_set_eq_insert]
+            simp [editNonRootBy, h1, h2, EditMode.createsMissing,
+              createSubstructureBy_set_eq_insert]
           | some _ => simp [hfind] at hstep
         | scalar _ | list _ => rfl
       | index i =>
@@ -555,8 +554,7 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
             simp [List.getElem?_eq_getElem hlt'] at hstep
           simp only [editNonRootBy, resolveArrayEditIndex]
           split
-          · rename_i hle
-            have hnotlt : ¬ i < elems.toList.length := by omega
+          · have hnotlt : ¬ i < elems.toList.length := by omega
             simp [hnotlt, EditMode.createsMissing, createSubstructureBy_set_eq_insert]
           · rfl
         | scalar _ | map _ => rfl
@@ -565,8 +563,7 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
         | list elems =>
           cases n with
           | zero =>
-            simp only [editNonRootBy, resolveArrayEditIndex, Nat.zero_le, ↓reduceIte,
-              Nat.sub_zero, Nat.lt_irrefl, EditMode.createsMissing,
+            simp [editNonRootBy, resolveArrayEditIndex, EditMode.createsMissing,
               createSubstructureBy_set_eq_insert]
           | succ k =>
             simp only [resolveStepBy] at hstep
@@ -575,17 +572,16 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
               have hlt : elems.toList.length - (k + 1) < elems.toList.length := by omega
               simp [List.getElem?_eq_getElem hlt] at hstep
             · rename_i hgt
-              simp only [editNonRootBy, resolveArrayEditIndex, hgt, ↓reduceIte]
+              simp [editNonRootBy, resolveArrayEditIndex, hgt]
         | scalar _ | map _ => rfl
       | append =>
         cases node with
         | list elems =>
-          simp only [editNonRootBy, resolveArrayEditIndex, Nat.lt_irrefl, ↓reduceIte,
-            EditMode.createsMissing, createSubstructureBy_set_eq_insert]
+          simp [editNonRootBy, resolveArrayEditIndex, EditMode.createsMissing,
+            createSubstructureBy_set_eq_insert]
         | scalar _ | map _ => rfl
     | some child =>
       rw [hstep] at hres
-      have ih := editNonRootBy_set_eq_insert_of_none encodeKey val
       cases step with
       | bareLabel name | quotedLabel name =>
         cases node with
@@ -596,7 +592,7 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
           | some found =>
             simp only [hfind, Option.map_some, Option.some.injEq] at hstep
             subst hstep
-            have hchild := ih false rest found.2 hres
+            have hchild := ih false found.2 hres
             have hed := editObjEntries_find_some_eq (encodeKey name)
               (fun c => editNonRootBy encodeKey .set (some val) false c rest)
               (fun c => editNonRootBy encodeKey .insert (some val) false c rest)
@@ -604,7 +600,7 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
             obtain ⟨res, hres'⟩ := editObjEntries_find_some (encodeKey name)
               (fun c => editNonRootBy encodeKey .insert (some val) false c rest)
               false entries.toEntries found hfind
-            simp only [editNonRootBy, Bool.false_and, hed, hres']
+            simp [editNonRootBy, hed, hres']
         | scalar _ | list _ => simp [resolveStepBy] at hstep
       | index i =>
         cases node with
@@ -615,13 +611,12 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
             have : elems.toList[i]? = none := List.getElem?_eq_none (Nat.le_of_not_lt hge)
             rw [this] at hstep; cases hstep
           have hle : i ≤ elems.toList.length := Nat.le_of_lt hlt
-          have hchild := ih true rest child hres
+          have hchild := ih true child hres
           have hed := editArrList_at_eq
             (fun c => editNonRootBy encodeKey .set (some val) true c rest)
             (fun c => editNonRootBy encodeKey .insert (some val) true c rest)
             false none i elems.toList child hstep hchild
-          simp only [editNonRootBy, resolveArrayEditIndex, hle, ↓reduceIte, hlt,
-            Bool.false_and, hed]
+          simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed]
         | scalar _ | map _ => simp [resolveStepBy] at hstep
       | fromEnd n =>
         cases n with
@@ -633,13 +628,12 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
             split at hstep
             · rename_i hle
               have hlt : elems.toList.length - (k + 1) < elems.toList.length := by omega
-              have hchild := ih true rest child hres
+              have hchild := ih true child hres
               have hed := editArrList_at_eq
                 (fun c => editNonRootBy encodeKey .set (some val) true c rest)
                 (fun c => editNonRootBy encodeKey .insert (some val) true c rest)
                 false none (elems.toList.length - (k + 1)) elems.toList child hstep hchild
-              simp only [editNonRootBy, resolveArrayEditIndex, hle, ↓reduceIte, hlt,
-                Bool.false_and, hed]
+              simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed]
             · cases hstep
           | scalar _ | map _ => simp [resolveStepBy] at hstep
       | append => simp [resolveStepBy] at hstep
@@ -650,7 +644,7 @@ theorem jsonSet_eq_jsonInsert_of_resolve_none {root : RawJson Scalar} {path : Pa
   cases path with
   | nil => simp [resolve, resolveBy] at h
   | cons step rest =>
-    have hed := editNonRootBy_set_eq_insert_of_none id val false (step :: rest) root h
+    have hed := editNonRootBy_set_eq_insert_of_none id val (step :: rest) false root h
     simp [jsonSet, jsonInsert, update, updateBy, hed]
 
 theorem updateBy_fromEnd_zero_eq_append (encodeKey : String → Key) (mode : EditMode)
