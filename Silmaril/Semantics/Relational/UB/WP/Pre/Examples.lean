@@ -35,11 +35,11 @@ example (f : Nat → Catastrophic Bool) (g : Bool → Catastrophic Nat) (Q : Cat
 -- A `⊤` input always satisfies notBottom, fails notTop.
 example (f : Nat → Catastrophic Nat) : notTop f ⊤ ↔ False := by simp
 example (f : Nat → Catastrophic Nat) : notBottom f ⊤ ↔ True := by
-  simp [notBottom_iff, bind_top]
+  simp [notBottom_iff]
 
 -- ⊥ passes notTop vacuously (empty bind), fails notBottom.
 example (f : Nat → Catastrophic Nat) : notTop f ⊥ ↔ True := by simp [bind_bot]
-example (f : Nat → Catastrophic Nat) : notBottom f ⊥ ↔ False := by simp [notBottom_iff, bind_bot]
+example (f : Nat → Catastrophic Nat) : notBottom f ⊥ ↔ False := by simp [notBottom_iff]
 
 -- leTarget and geTarget on pure: check threshold comparison.
 example (f : Nat → Catastrophic Nat) (t : Catastrophic Nat) (n : Nat) :
@@ -52,7 +52,8 @@ example (f : Nat → Catastrophic Nat) (t : Catastrophic Nat) (n : Nat) :
 -- leTarget is down-closed: a smaller input still achieves the postcondition.
 example (f : Nat → Catastrophic Nat) (t : Catastrophic Nat) :
     leTarget f t (defined ∅) := by
-  simp [leTarget_iff, bind_bot]
+  simp only [leTarget_iff, show (defined (∅ : Set Nat) : Catastrophic Nat) = ⊥ from rfl,
+             bind_bot, bot_le]
 
 -- geTarget is up-closed: a larger input still satisfies the lower bound.
 example (f : Nat → Catastrophic Nat) (t : Catastrophic Nat)
@@ -96,16 +97,15 @@ private noncomputable def ubAtFalse : Bool → Catastrophic Bool
   | false => ⊤
 
 example (s : Set Bool) : notTop ubAtFalse (defined s) ↔ false ∉ s := by
-  simp [notTop_iff, ubAtFalse, bind_eq_top_iff, bind_defined_of_ne_top]
+  simp only [notTop_iff]
   constructor
-  · intro h
-    by_contra hf
-    exact h (Or.inr ⟨false, hf, rfl⟩)
-  · intro h heq
-    rcases heq with rfl | ⟨a, ha, he⟩
-    · exact (WithTop.coe_ne_top rfl).elim
+  · intro h hs
+    exact h ((bind_eq_top_iff (defined s) ubAtFalse).mpr (Or.inr ⟨false, hs, rfl⟩))
+  · intro h hbind
+    rcases (bind_eq_top_iff (defined s) ubAtFalse).mp hbind with hS | ⟨a, ha, hfa⟩
+    · exact absurd hS WithTop.coe_ne_top
     · cases a with
-      | true => simp [ubAtFalse] at he
+      | true => simp [ubAtFalse] at hfa
       | false => exact h ha
 
 /-- `leTarget` with `⊤` as threshold is `notTop`. -/
