@@ -647,7 +647,7 @@ produce schema-valid JSON; example 5 is a raw construction.
 | **Simple ↔ Rich** | `Selection.restrict`/`lift`/`erase` morphisms with `restrict_lift` identity proof; `PredicateComp.ofFilter`/`eraseToFilter?` with round-trip theorems; `RichChannelDef.restrict`/`lift` with `restrict_lift` proof | — | — |
 | **Datetime bridge** | text, components, epochMillis → Nanoseconds; resolve with provenance; projectMillis; PartialDatetime; WireMonth/Quarter/DayOfWeek; extractTimeUnit; DataFormatParseConfig; pre-epoch boundary check; `TemporalConfig` parametric backend (`utcOnly`/`fixedOffset`/`ofStrategy`), `projectT`/`projectMillisT`/`projectComponentsT` parametric projection, UTC/epoch agreement theorems | — | locale-aware formatting |
 | **Temporal capability** | `TemporalCap` (UTC/fixedOffset/namedZone with IANA `NamedZone`), `applyTimezoneModel` (typed `DatetimeError` for gaps, explicit fold policy), `projectWithCap`, `D3FormatCap.standard` (strict numeric subset: `%Y %m %d %H %M %S %L %f`), `legacyLocalToUtc?` (excludes named zones), JS Date boundaries, 30+ `#guard` fixtures | — | locale-dependent D3 directives, `data.format.parse` runtime integration |
-| **JSON encoding** | complete structural encoder; **NEW:** rich encoder (`Json.Rich`) for events, selections, conditions, predicates — `encodeEventStream`, `encodeRichParameter`, `encodePredicateComp`, `encodeConditionTest`, `encodeConditionalValue`, `encodeRichChannelDef`, `encodeInputBinding`, `encodeBindingSpec`, `encodeBrushConfig` | — | schema validation, expression parsing |
+| **JSON encoding** | complete structural encoder; **NEW:** rich encoder (`Json.Rich`) for events, selections, conditions, predicates — `encodeEventStream`, `encodeRichParameter`, `encodePredicateComp`, `encodeConditionTest`, `encodeConditionalValue`, `encodeRichChannelDef`, `encodeInputBinding`, `encodeBindingSpec`, `encodeBrushConfig`; opt-in [VL v5.21.0 schema regression](../tests/formats/vega-lite-schema/README.md) (13 cases via Ajv) | — | expression parsing |
 
 ### Exact current symbols (from core PR #9654 + rich events/selection/conditions)
 
@@ -704,7 +704,7 @@ produce schema-valid JSON; example 5 is a raw construction.
 
 - [ ] **Renderer / evaluation semantics:** compiling specs to visual output
 - [ ] **Data loading:** HTTP fetch, CSV/TSV parsing to rows, TopoJSON → GeoJSON conversion
-- [ ] **Full VL JSON schema validation:** independent exact-schema validation in progress
+- [x] **Full VL JSON schema validation:** opt-in pinned VL v5.21.0 schema regression via [`tests/formats/vega-lite-schema/`](../tests/formats/vega-lite-schema/README.md) — 13 cases (12 valid + 1 channel-specific rejection), `encodeFullChannelDef` through total `Json.render`, validated by Ajv against npm `vega-lite@5.21.0` schema
 - [ ] **Expression language evaluation:** Vega expression interpreter (pluggable via `PredicateEnv`)
 - [ ] **Geographic projections:** coordinate transformation library
 - [ ] **Layout engine:** autosize, resize, responsive layout
