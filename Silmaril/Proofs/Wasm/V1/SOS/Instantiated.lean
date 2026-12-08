@@ -50,4 +50,62 @@ open Silmaril.Wasm.Execution.Core
     exact Option.some.inj (hf.symm.trans (by rfl))
   subst fi
   exact hd
+
+ theorem not_result (H : Type) (n : Nat) (r : Result) : (entry H n).code ≠ r.toAdmin := by
+  cases r with
+  | values vs =>
+    intro h
+    change [Admin.plain (.call ⟨0⟩)] = vals vs at h
+    have hm : Admin.plain (.call ⟨0⟩) ∈ vals vs := by rw [← h]; exact List.mem_cons_self
+    exact Silmaril.Wasm.SingleThreaded.Det.mem_vals hm rfl
+  | trap => simp [entry, Result.toAdmin]
+  | throw a => simp [entry, Result.toAdmin]
+
+ theorem finishes_iff (H : Type) (n : Nat) (d : Config H) (r : Result) :
+    Entry.Finishes .spec Reflection.targetHost (entry H n) d r ↔
+      Entry.Finishes .spec Reflection.targetHost (Reflection.entry H n) d r := by
+  constructor
+  · rintro ⟨hs, hc⟩
+    rcases hs.cases_head with rfl | ⟨e, he, hd⟩
+    · exact False.elim (not_result H n r hc)
+    · rw [successor he] at hd
+      exact ⟨hd, hc⟩
+  · rintro ⟨hs, hc⟩
+    exact ⟨(Relation.ReflTransGen.single (entry_step H n)).trans hs, hc⟩
+
+ theorem no_divergence (H : Type) (n : Nat) :
+    ¬ Diverges .spec Reflection.targetHost (entry H n) := by
+  intro h
+  obtain ⟨d, hs, hd⟩ := h.unfold
+  rw [successor hs] at hd
+  exact Termination.entry_no_divergence H n hd
+
+ theorem behaviour_iff (H : Type) (n : Nat) (b : Behaviour Val) :
+    b ∈ behavioursOf .spec Reflection.targetHost (entry H n) ↔ b = .traps := by
+  constructor
+  · rintro (⟨d, r, hs, hc, hb⟩ | ⟨_, hd⟩)
+    · exact (Reflection.finite_observation_iff H n b).mp
+        ⟨d, r, (finishes_iff H n d r).mp ⟨hs, hc⟩, hb⟩
+    · exact False.elim (no_divergence H n hd)
+  · intro hb
+    obtain ⟨d, r, hf, he⟩ := (Reflection.finite_observation_iff H n b).mpr hb
+    have hf' := (finishes_iff H n d r).mpr hf
+    exact .inl ⟨d, r, hf'.1, hf'.2, he⟩
+
+ theorem behaviours_eq (H : Type) (n : Nat) :
+    behavioursOf .spec Reflection.targetHost (entry H n) = {Behaviour.traps} := by
+  ext b
+  exact behaviour_iff H n b
+
+ theorem instantiated_behaviours {H : Type} {n : Nat} {c : Config H}
+    (h : Instantiate .spec Reflection.targetHost {} (source n) [] c) :
+    behavioursOf .spec Reflection.targetHost c = {Behaviour.traps} := by
+  rw [instantiate_inv h]
+  exact behaviours_eq H n
+
+ theorem instantiated_no_divergence {H : Type} {n : Nat} {c : Config H}
+    (h : Instantiate .spec Reflection.targetHost {} (source n) [] c) :
+    ¬ Diverges .spec Reflection.targetHost c := by
+  rw [instantiate_inv h]
+  exact no_divergence H n
 end Silmaril.Wasm.V1.SOS.Instantiated.Proofs
