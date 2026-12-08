@@ -4,10 +4,20 @@ public import Silmaril.Semantics.Relational.UB.WP.Pre.Defs
 public import Silmaril.Semantics.Relational.UB.WP.Thms
 public import Silmaril.Semantics.Relational.UB.Bind.Thms
 public import Mathlib.Order.GaloisConnection.Basic
+import Silmaril.Semantics.Monadic.WP.Pre.Thms
 import Silmaril.Proofs.Semantics.Relational.UB.WP.Pre
 
 /-!
-# Laws for input preimage weakest preconditions
+# Laws for input preimage weakest preconditions (Catastrophic specialization)
+
+This module is the **Catastrophic specialization** of the generic input-preimage WP API.
+The generic API lives in `Silmaril.Semantics.Monadic.WP.Pre.Thms` and applies to any
+`[Bind m]` monad. Because `Catastrophic · = WithTop (Set ·)` carries no `Bind` instance
+(to avoid conflicts with the `WithTop` Monad instance), the Catastrophic specialization
+uses the named `Catastrophic.bind` function throughout.
+
+The laws below are parallel to — and in many cases follow directly from the same algebraic
+facts as — the generic laws. Cross-references are given in comments.
 
 ## Core laws (order-free)
 
@@ -254,20 +264,16 @@ theorem leTarget_join_preservation_holds (f : α → Catastrophic β) :
     ∀ (S : Set (Catastrophic α)), bind (sSup S) f = sSup (S.image (bind · f)) :=
   fun S => bind_first_sSup S f
 
-/-- **Emptiness**: if no input achieves `leTarget f t`, then
-`leTargetGreatest f t = ⊥` and `bind ⊥ f = ⊥` (the empty first stage). -/
-theorem leTargetGreatest_eq_bot_of_empty {f : α → Catastrophic β} {t : Catastrophic β}
-    (h : ∀ x, ¬ leTarget f t x) : leTargetGreatest f t = ⊥ := by
-  apply le_antisymm _ bot_le
-  apply sSup_le
-  exact fun x hx => absurd hx (h x)
+/-! ### Note on emptiness
 
-/-- **Emptiness**: if no input achieves `geTarget f t`, then
-`geTargetCandidate f t = ⊤` (the full first stage). -/
-theorem geTargetCandidate_eq_top_of_empty {f : α → Catastrophic β} {t : Catastrophic β}
-    (h : ∀ x, ¬ geTarget f t x) : geTargetCandidate f t = ⊤ := by
-  apply le_antisymm le_top
-  apply le_sInf
-  exact fun x hx => absurd hx (h x)
+The satisfying sets for `leTarget f t` and `geTarget f t` on `Catastrophic` are **never
+empty**: the absorption laws `bind ⊥ f = ⊥ ≤ t` and `bind ⊤ f = ⊤ ≥ t` guarantee that
+`⊥ ∈ {x | bind x f ≤ t}` and `⊤ ∈ {x | t ≤ bind x f}` for all `f` and `t`.
+Consequently, the emptiness lemmas of the generic API
+(`Silmaril.Semantics.Monadic.WP.Pre.Thms.leTargetGreatest_eq_bot_of_empty` and
+`geTargetCandidate_eq_top_of_empty`) are vacuously true here and are not restated.
+
+For the generic API and for monads where the satisfying sets can be empty, see
+`Silmaril.Semantics.Monadic.WP.Pre.Thms`. -/
 
 end Silmaril.Relational.UB.Catastrophic
