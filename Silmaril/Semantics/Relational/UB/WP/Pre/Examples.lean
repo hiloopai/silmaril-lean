@@ -35,11 +35,14 @@ example (f : Nat → Catastrophic Bool) (g : Bool → Catastrophic Nat) (Q : Cat
 -- A `⊤` input always satisfies notBottom, fails notTop.
 example (f : Nat → Catastrophic Nat) : notTop f ⊤ ↔ False := by simp
 example (f : Nat → Catastrophic Nat) : notBottom f ⊤ ↔ True := by
-  simp [notBottom_iff]
+  simp only [notBottom_iff, bind_top]
+  exact ⟨fun _ => trivial, fun _ h => absurd h.symm WithTop.coe_ne_top⟩
 
 -- ⊥ passes notTop vacuously (empty bind), fails notBottom.
 example (f : Nat → Catastrophic Nat) : notTop f ⊥ ↔ True := by simp [bind_bot]
-example (f : Nat → Catastrophic Nat) : notBottom f ⊥ ↔ False := by simp [notBottom_iff]
+example (f : Nat → Catastrophic Nat) : notBottom f ⊥ ↔ False := by
+  simp only [notBottom_iff, bind_bot]
+  exact ⟨fun h => h rfl, False.elim⟩
 
 -- leTarget and geTarget on pure: check threshold comparison.
 example (f : Nat → Catastrophic Nat) (t : Catastrophic Nat) (n : Nat) :
@@ -105,7 +108,7 @@ example (s : Set Bool) : notTop ubAtFalse (defined s) ↔ false ∉ s := by
     rcases (bind_eq_top_iff (defined s) ubAtFalse).mp hbind with hS | ⟨a, ha, hfa⟩
     · exact absurd hS WithTop.coe_ne_top
     · cases a with
-      | true => simp [ubAtFalse] at hfa
+      | true => exact absurd hfa (show ubAtFalse true ≠ ⊤ from WithTop.coe_ne_top)
       | false => exact h ha
 
 /-- `leTarget` with `⊤` as threshold is `notTop`. -/
