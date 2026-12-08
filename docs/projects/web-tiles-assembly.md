@@ -90,6 +90,35 @@ The `Markup` leaf region (deps `Formats`, `Parse`) instantiates the seam end to 
 
 No CID is checked against its bytes; the lookup stays the caller's acquisition boundary.
 
+## HTML and SVG profile (`Silmaril.Markup.Tile.Svg`)
+
+`markupExec` adds an SVG kind next to HTML. It composes `Markup.Html.htmlParserObj` with
+`Formats.Xml.Adapter.svgParserObj` (`markupExec_obj_html` and `markupExec_obj_svg`, by `rfl`).
+`loadWith? E` is the producer-to-assembly pipeline for any profile. `load?` is unchanged and equals
+`loadWith? htmlExec` (`load?_eq_loadWith?`).
+
+| declared media type | kind |
+| --- | --- |
+| `text/html` | `html`, as in `htmlExec` |
+| `image/svg+xml` | `svg`, by `Formats.Svg.parse?` |
+| anything else, including `application/xml`, `text/xml` and none | unclassified, raw |
+
+* An `image/svg+xml` resource that the SVG parser rejects (not namespace-well-formed XML, a root
+  other than SVG-namespace `svg`, UTF-16, or anything else outside the XML parser's limits) is
+  `parseFailed` in strict mode. It stays raw only under `Mode.rawFallback`. The theorems are
+  `entry_svg_strict_reject` and `entry_svg_rawFallback_reject`.
+* For every resource not declared `image/svg+xml`, `markupExec` assembles exactly what `htmlExec`
+  does (`entry_eq_html`).
+* Typed SVG bytes are well-formed XML (`svg_typed_wellFormed`).
+* `Markup.Tile.Svg.Examples` runs the byte pipeline on a manifest with HTML, SVG,
+  `application/xml` and PNG resources. The checks cover:
+  * typed HTML and SVG, with raw XML and PNG;
+  * the unchanged `load?` result;
+  * strict SVG rejection and explicit raw fallback;
+  * a producer-reported missing resource;
+  * metadata.
+* Generic XML typing, CSS and ECMAScript kinds, and any SVG semantics are not included.
+
 ## Limits and follow-ups
 
 * The seam itself includes no manifest reader. The MASL producer (`parseRawTile`, strict
@@ -97,8 +126,8 @@ No CID is checked against its bytes; the lookup stays the caller's acquisition b
   acquisition and the consumer reading `Masl.tileWith?` are not connected yet. Resolver
   integrity (for example `Masl.verifiedAcquisition`) is the caller's obligation and isn't
   asserted here.
-* HTML is the only concrete resource kind (`Markup.Tile`). ECMAScript, XML/SVG and CSS profiles
-  are follow-ups: each adds a kind and a `ParserObj`. Profiles that combine parsers from `Parse`
+* HTML (`Markup.Tile`) and SVG (`Markup.Tile.Svg`) are the concrete resource kinds. ECMAScript,
+  CSS and generic XML kinds are follow-ups: each adds a kind and a `ParserObj`. Profiles that combine parsers from `Parse`
   and `Formats` belong in the `Markup` leaf region.
 * There are no script, document, style or rendering semantics.
 * The executable assembly needs a partial-function parser per kind. Ambiguous relational parsers
