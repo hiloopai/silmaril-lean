@@ -11,15 +11,16 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallBytes
 `lcOutput fs`. The production writer `Binary.outputBytes` on that output, `name` section included,
 returns bytes `b`, and the certified Core decoder reads `b` back as exactly `lcMod fs`.
 
-**`decode_render_lcAst`**, the WAX input corollary. Production `Render.render (lcAst fs)` succeeds.
-Production `parseBytes` reads its UTF-8. `Pipeline.toOutput {}` returns `lcOutput fs`
-(`LCallPipeline.toOutput_parseBytes_render_lcAst`, #10041). The writer and decoder then give
-`lcMod fs` as above.
+**`decode_render_lcAst`**, the WAX input corollary. Production `Render.render (lcAst fs)` succeeds,
+and production `parseBytes` parses the rendered WAX text's UTF-8 to a module `p`.
+`Pipeline.toOutput {} p` returns `lcOutput fs` (`LCallPipeline`'s
+`toOutput_parseBytes_render_lcAst`). The production writer emits Wasm bytes for that output, and
+the Core decoder decodes them into the Core module `lcMod fs`.
 
 **Composition, no new body or resolver lemmas.**
-* The writer and decoder are `multiOutput_decode` (#9970). Its body premises come from:
+* The writer and decoder are `MultiFnWriter`'s `multiOutput_decode`. Its body premises come from:
   * `resolvesBodyC_toM` and `toCore_lcBcode` (`LCallResolve`);
-  * `frag_lcBcode` (`LCallFrag`, #9997);
+  * `frag_lcBcode` (`LCallFrag`);
   * `Frag.hintFree` and `Frag.dataIdxs` (`CoreGrammar`).
 * `multiPayload_lcFns` identifies the payload with `lcPayload fs`.
 * The resolved-body choice is made inside the proof and agrees with `lcBcode` by
@@ -78,9 +79,9 @@ theorem resolve_decode_lcFns {fs : List (String × LCFn)}
   Proofs.Wasm.Wax.Full.Decompile.Param.LCallBytesP.resolve_decode hc hlen hnl hfun hexp hcode
     hname
 
-/-- **From WAX input to decoded bytes.** The rendered `lcAst fs`, parsed by production
-`parseBytes`, compiles to `lcOutput fs`. The production writer and the Core decoder then return
-`lcMod fs`. `ht`, `hnd` and `hd` are inherited verbatim from `toOutput_parseBytes_render_lcAst`.
+/-- **From WAX input to a decoded Core module.** The rendered WAX text of `lcAst fs`, parsed
+from its UTF-8 by production `parseBytes`, compiles to `lcOutput fs`. The production writer emits
+Wasm bytes for it, and the Core decoder decodes those bytes into the Core module `lcMod fs`. `ht`, `hnd` and `hd` are inherited verbatim from `toOutput_parseBytes_render_lcAst`.
 `hd` is `LCallBody`'s depth condition against production's fixed dispatch caps, not caller
 fuel. -/
 theorem decode_render_lcAst (fs : List (String × LCFn)) (ht : LCTyped fs)

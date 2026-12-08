@@ -3,6 +3,8 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBytes.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallValid.Tests
 public import Silmaril.Wasm.Verify.Kernel.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Defs
+meta import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Defs
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallValid.Tests
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBytes.Thms
 
@@ -18,7 +20,8 @@ and distinct names. Every premise of `decode_render_lcAst` is discharged here:
   `SourceKTreesBytes/Tests`.
 
 `#guard` (interpreter only) also runs the writer and decoder on `lcOutput good` and compares the
-result with `lcMod good`. -/
+decoded Core module with `lcMod good` by `Bridge.moduleEq`, which is structural equality of Core
+modules (`Bridge.moduleEq_iff` in `Compile/Bridge/Codec`). -/
 
 @[expose] public section
 
@@ -85,7 +88,7 @@ theorem resolve_decode_good : Resolve.module_ {} (multiLowered (lcFns good)) = .
     (by rw [multiNames_good, show (nameContentBytes namesGood true).length = 58 by kernel_rfl]
         decide)
 
-/-- **From WAX input to decoded bytes** at this instance, every premise discharged, including the
+/-- **From WAX input to a decoded Core module** at this instance, every premise discharged, including the
 inherited `hd`. -/
 theorem decode_render_good : ∃ s p b, Render.render (lcAst good) = .ok s ∧
     parseBytes s.toUTF8 = .ok p ∧ Pipeline.toOutput {} p = .ok (lcOutput good) ∧
@@ -103,6 +106,6 @@ def decoded (fs : List (String × LCFn)) : Option Silmaril.Wasm.Module :=
   | .error _ => none
   | .ok b => (Silmaril.Wasm.Binary.Core.Decode.decodeModule b).toOption
 
-#guard (decoded good).map (fun m => reprStr m) == some (reprStr (lcMod good))
+#guard (decoded good).any (Bridge.moduleEq (lcMod good))
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBytesTests
