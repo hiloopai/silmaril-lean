@@ -148,6 +148,6 @@ def sumInterp : Interp sumSig where
     | SumAggregate.sum, vals => some (vals.foldl (· + ·) 0)
 
 /-- Check: SUM([1, 2, 3]) = 6. -/
-example : sumInterp.evalAggregate SumAggregate.sum [(1 : Int), 2, 3] = some (6 : Int) := rfl
+example : sumInterp.evalAggregate SumAggregate.sum ([1, 2, 3] : List Int) = some (6 : Int) := rfl
 
 end Silmaril.Logic.SqlOperator.Checks
