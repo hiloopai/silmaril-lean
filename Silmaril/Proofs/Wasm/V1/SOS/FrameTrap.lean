@@ -90,6 +90,18 @@ open Silmaril.Wasm.V1.Execution
   · exact .base (EmptyFrame.step_iff_rule.mp
       ((EmptyFrame.step_iff_native host ha).mpr h))
 
+ theorem trapped_iff {H : Type} (c : Config H) :
+    step c = .trapped ↔ c.code = [.trap] := by
+  unfold step
+  split
+  · simp_all
+  · rename_i n inner hc
+    constructor
+    · intro h; cases h
+    · intro h; rw [hc] at h; cases h
+  · rename_i ht hf
+    cases EmptyFrame.step c <;> simp_all
+
  theorem run_sound {H : Type} (host : HostSemantics H) (fuel : Nat) (c : Config H) :
     Steps host c (run fuel c).1 := by
   induction fuel generalizing c with

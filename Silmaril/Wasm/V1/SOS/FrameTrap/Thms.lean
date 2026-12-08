@@ -19,6 +19,10 @@ theorem step_iff_native {H : Type} (host : HostSemantics H) {c d : Config H}
   ⟨fun h => Proofs.rule_native host (step_iff_rule.mp h),
    fun h => step_iff_rule.mpr (Proofs.native_rule ha h)⟩
 
+/-- A positive-attempt trap observation is exactly a top-level singleton trap. -/
+theorem trapped_iff {H : Type} (c : Config H) :
+    step c = .trapped ↔ c.code = [.trap] := Proofs.trapped_iff c
+
 /-- Finite native trace to exact residual, also on out-of-slice or fuel stops. -/
 theorem run_sound {H : Type} (host : HostSemantics H) (fuel : Nat) (c : Config H) :
     Steps host c (run fuel c).1 := Proofs.run_sound host fuel c

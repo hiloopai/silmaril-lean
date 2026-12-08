@@ -33,4 +33,5 @@ example {H : Type} (s : Store H) (f g : Frame) :
 #print axioms trap_no_step
 #print axioms trap_trace
 #print axioms trap_steps
+#print axioms trapped_iff
 end Silmaril.Wasm.V1.SOS.FrameTrap
