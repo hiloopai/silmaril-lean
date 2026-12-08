@@ -82,13 +82,13 @@ example : collapseUBToError (Reason := Bool) "ub!"
 
 -- liftErrorToUB retracts UBOutcome.toMixed (no errors to lift)
 example : liftErrorToUB (Error := String) id
-    (UBOutcome.toMixed (UB.Explicit.defined {42} : UBOutcome Nat Bool)) =
+    (UBOutcome.toMixed (UB.Explicit.defined {42} : UBOutcome Nat String)) =
     UB.Explicit.defined {42} :=
   liftErrorToUB_toMixed _
 
 -- eraseError is below liftErrorToUB (lifting preserves more)
-example : eraseError (UB.Explicit.defined {Except.ok 42} : MixedOutcome Bool Nat Unit) ≤
-    liftErrorToUB id (UB.Explicit.defined {Except.ok 42} : MixedOutcome Bool Nat Unit) :=
+example : eraseError (UB.Explicit.defined {Except.ok 42} : MixedOutcome Unit Nat Unit) ≤
+    liftErrorToUB id (UB.Explicit.defined {Except.ok 42} : MixedOutcome Unit Nat Unit) :=
   eraseError_le_liftErrorToUB _
 
 /-! ## Deterministic non-closure -/
@@ -118,7 +118,7 @@ example : fewerResults ≤ moreResults :=
 example : ¬ (fewerResults.val ≤ moreResults.val) := by
   intro ⟨_, hr⟩
   have : true ∈ (∅ : Set Bool) := hr (Set.mem_singleton _)
-  exact Set.not_mem_empty _ this
+  exact this
 
 /-! ## Read-only vs writable evaluators -/
 
