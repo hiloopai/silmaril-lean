@@ -673,8 +673,24 @@ are arbitrary. The proof has three steps:
   `Lz4Frame.decode_eq_ok_iff` under the frame bounds from the announced size.
   The columns then follow from `Body.readColumn_iff`.
 
-It needs no reader completeness. The Zstd and mixed points have no
-completeness or uniqueness theorem. On the
+It needs no reader completeness.
+
+The Zstd and mixed points have no completeness or uniqueness theorem. The
+Zstd point's buffers use the dictionary-free Huffman frame relation
+`CheckedFrame.Huffman.FrameWire`. `FrameWire.unique_of` reduces its
+determinacy to one open obligation, `Task.CompressedBlockDeterminate`: a
+single compressed block's result is determined by its limits, prior state and
+body. Everything else is proved unconditionally:
+
+* the magic and the header parse;
+* the block chain, with its rolling state and residual output budget;
+* raw and RLE blocks (`plainBlock_unique`);
+* the output concatenation and the trailer.
+
+The obligation needs determinacy of the literal section (`LiteralState.Wire`;
+its Huffman-tree and FSE-weight steps already have `tree_unique` and
+`emits_unique`) and of the sequence section and its execution
+(`CompressedBlock.Huffman.Internal.SequenceWire`). Neither is proved yet. On the
 LZ4 path, two codec levels are complete:
 
 * the raw block decoder: `Lz4Raw.decode_eq_ok_iff` characterizes
