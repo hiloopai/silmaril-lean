@@ -442,18 +442,24 @@ only an address width and limits, so there is no shared flag or custom page size
 - **Still out of domain:** memory imports, data segments, and every memory instruction (loads,
   stores, `memory.size`, `memory.grow`, bulk memory). Tables, element segments and tags remain
   out of domain too.
-- **Export order.** Recompilation lists exports field by field, so a module is accepted only when
-  its memory exports come before its global and function exports. The usual LLVM order (the
-  memory export first) is accepted. The order is not preserved in general:
+- **Export order.** Recompilation lists exports field by field: exports of imported functions
+  and globals first, then memory exports, then exports of *defined* globals and functions. A
+  module is accepted only when its export section already has that order. Several exports of one
+  memory keep their input order. The usual LLVM order (the memory export first, with no imported
+  field exported) is accepted. The order is not preserved in general:
   `ExportNormalize` can move exports into field order explicitly.
 - **Memory-free modules** decompile exactly as before (the memory list is empty).
 
 Evidence is in `RoundTrip/MemoryTests.lean`.
-- Production `RoundTrip.pipeline` maps the samples back to themselves.
+- Production `RoundTrip.pipeline` maps each sample back to a module equal to it in every field
+  (`Bridge.moduleEq`, which `moduleEq_iff` proves equivalent to `=`).
 - Exact rendered text is checked for a memory-plus-function module and for a two-memory module.
 - The largest valid limits are `i32 [65536, 65536]` and `i64 [0, 2^48]`; one page above them is
   rejected.
 - `[run, mem]` is rejected, and its normal form is `[mem, run]`.
+- A module with an imported function and a memory exports, in order, the import, the memory
+  twice (both name orders) and a defined function, and round-trips. A memory export before the
+  import export is rejected.
 - Memory imports, data segments and `memory.size` are rejected.
 
 These are evaluated checks (`#guard`); the export-order rejection and the normal form are also
@@ -2395,7 +2401,9 @@ The proved statements are:
   `ngi m + m.globals.length ≤ 2^32` and `m.memories.length ≤ 2^32`. Up to reordering,
   `fieldTargets m` is the function targets `idx 0, …, idx (nfi m + m.funcs.length - 1)`, the
   global targets `idx 0, …, idx (ngi m + m.globals.length - 1)` and the memory targets
-  `idx 0, …, idx (m.memories.length - 1)` (`fieldTargets_perm`). `nfi` and `ngi` count
+  `idx 0, …, idx (m.memories.length - 1)` (`fieldTargets_perm`). The memory block is numbered
+  from `0` because `decompile` rejects memory imports. It models that supported domain, not the
+  memory index space of a module with memory imports. `nfi` and `ngi` count
   exactly the imports the fold numbers as functions and globals, and `Convert.idx` reduces modulo
   `2^32`, so a larger index space repeats a target. The corollaries
   `exportsInFieldOrder_iff_sorted_of_bounds`, `loweredExports_perm_iff_of_bounds`,

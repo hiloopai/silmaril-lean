@@ -3,6 +3,8 @@ module
 import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Defs
 import Silmaril.Wasm.Wax.Full.Decompile.ExportOrder.Defs
 import Silmaril.Wasm.Verify.Kernel.Defs
+import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Defs
+meta import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Defs
 meta import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.Defs
 meta import Silmaril.Wasm.Wax.Full.Decompile.ExportOrder.Defs
 
@@ -16,12 +18,17 @@ memories after imports and before globals and functions. These samples check tha
   memory, with exports in memory order), production `decompile` then `render` gives the exact
   text shown (`#guard`).
 * **Round trip, evaluated.** Production `RoundTrip.pipeline` (decompile, render, parse,
-  `compileCore`) maps each accepted sample back to itself, checked by `#guard` (compiled
-  evaluation, not a kernel proof: the parser and lowering do not reduce in the kernel). This
+  `compileCore`) maps each accepted sample `m` to a module `w` with `Bridge.moduleEq w m`, which
+  compares every field, including function types, locals and bodies, and the start function
+  (`Bridge.moduleEq_iff`: it holds iff `w = m`). Checked by `#guard` (compiled evaluation, not a
+  kernel proof: the parser and lowering do not reduce in the kernel). This
   covers no maximum, both address widths, and the largest valid limits (`i32 [65536, 65536]`,
   `i64 [0, 2^48]`).
-* **Export order.** Recompilation lists exports field by field, memories before functions, so
-  `[mem, run]` is accepted and `[run, mem]` is rejected by the existing export-order check;
+* **Export order.** Recompilation lists exports field by field: imported functions and globals,
+  then memories, then defined globals and functions. So `[mem, run]` is accepted and
+  `[run, mem]` is rejected by the existing export-order check. `importMix` exports an imported
+  function, then one memory twice, then a defined function, and round-trips in both name orders
+  for the memory; a memory export before the import export is rejected;
   normalization (`withFieldOrderExports`) moves the memory export first, giving `memRun`, which
   round-trips. The rejection and the normal form are kernel-checked (`kernel_rfl`). No exact-order preservation is claimed.
 * **Size guards.** Limits beyond `2^16` pages (`i32`) or `2^48` pages (`i64`), or with
@@ -73,10 +80,10 @@ def text (m : Wasm.Module) : Except Convert.DecompileError String := do
 
 /-! ## Round trip (evaluated) -/
 
+/-- The production round trip returns a module equal to `m` in every field. -/
 meta def fixed (m : Wasm.Module) : Bool :=
   match RoundTrip.pipeline m with
-  | .ok w => w.memories == m.memories && w.exports == m.exports && w.funcs.length == m.funcs.length
-      && w.types == m.types && w.imports.isEmpty && w.globals.isEmpty && w.data.isEmpty
+  | .ok w => Bridge.moduleEq w m
   | .error _ => false
 
 meta def rejected (m : Wasm.Module) (msg : String) : Bool :=
@@ -115,6 +122,22 @@ theorem runFirst_rejected : text runFirst =
 theorem runFirst_normalized :
     ExportOrder.withFieldOrderExports runFirst = memRun := by
   kernel_rfl
+
+/-! ## Imported fields, then memories, then defined fields -/
+
+def imp : Wasm.Import := ⟨"env", "f", .func ⟨⟨0, by decide⟩⟩⟩
+
+/-- An imported function (index 0), one memory and a defined function (index 1, body
+`call 0`), with the given exports. -/
+def importMix (exports : List Wasm.Export) : Wasm.Module :=
+  withMems [⟨.i32, ⟨1, some 4⟩⟩] exports [[.call ⟨⟨0, by decide⟩⟩]] [imp]
+
+def impE : Wasm.Export := ⟨"imp", .func ⟨⟨0, by decide⟩⟩⟩
+def runE : Wasm.Export := ⟨"run", .func ⟨⟨1, by decide⟩⟩⟩
+
+#guard fixed (importMix [impE, mem "m1" 0, mem "m2" 0, runE])
+#guard fixed (importMix [impE, mem "m2" 0, mem "m1" 0, runE])
+#guard rejected (importMix [mem "m1" 0, impE, runE]) "export order not reproducible by field order"
 
 /-! ## Unsupported controls -/
 

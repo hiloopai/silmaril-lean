@@ -30,7 +30,9 @@ module that is not already in field order (`pipeline_ne_ok_of_not_inFieldOrder`)
 `(fieldTargets m).Nodup`, `fieldTargets_nodup_iff`), and every export must target an imported or
 defined function or global, or a defined memory (`∀ e ∈ m.exports, e.index ∈ fieldTargets m`).
 Exports of tables and tags, or of out-of-range indices, are dropped by `loweredExports`, so such
-modules are excluded. These are not derived from validation. No fuel premise appears anywhere.
+modules are excluded. The memory block of `fieldTargets` is numbered from `0`: it models the
+supported domain without memory imports, not memory index semantics of arbitrary modules (an
+export of an imported memory is not a field target). These are not derived from validation. No fuel premise appears anywhere.
 
 **The round trip** (`NormalizedRoundTrip.spec`): if the production pipeline maps
 `withFieldOrderExports m` to itself, its output `w` is in field order, agrees with `m` on every

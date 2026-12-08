@@ -43,8 +43,10 @@ def importTargets (m : Wasm.Module) : List ExternIdx :=
     | .global _ => (xs ++ [.global ⟨Convert.idx ng⟩], nf, ng + 1)
     | _ => (xs, nf, ng)) ([], 0, 0)).1
 
-/-- The defined memory targets, in order. `decompile` rejects memory imports, so defined memories
-are numbered from `0`. -/
+/-- The defined memory targets, in order, numbered from `0`. This models the supported domain,
+where `decompile` rejects memory imports (`Convert.loweredExports` numbers them the same way).
+It is not the memory index space of an arbitrary module: with `k` memory imports, the `i`-th
+defined memory has index `k + i`, which this list does not contain. -/
 def memTargets (m : Wasm.Module) : List ExternIdx :=
   (List.range m.memories.length).map fun i => ExternIdx.memory ⟨Convert.idx i⟩
 
