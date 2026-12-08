@@ -734,4 +734,137 @@ theorem sail_invocations_trap_sound {p : Program} {l : MemoryLayout} {calls : Li
   | ok val => rw [hd] at h; exact False.elim h
   | error message => rw [hd] at h; exact congrArg Except.error (Eq.symm h)
 
+/-- The complete source snapshot in declaration order, then increasing
+    address within each region, with `none` for every unwritten byte. -/
+@[expose] def expectedSnapshot (l : MemoryLayout) (m : Memory) : List (Option UInt8) :=
+  l.regions.flatMap fun r => (List.range r.size).map fun i => m[r.base + i.toUInt64]?
+
+theorem expectedSnapshot_length (l : MemoryLayout) (m : Memory) :
+    (expectedSnapshot l m).length = l.totalSize := by
+  obtain ⟨rs⟩ := l
+  induction rs with
+  | nil => rfl
+  | cons r rs ih =>
+    rw [Proofs.totalSize_cons, ← ih]
+    simp [expectedSnapshot]
+
+theorem expectedSnapshot_get (m : Memory) {a : UInt64} {rs : List MemRegion} {i : Nat}
+    (h : Proofs.FlatIndex a 1 rs i) : (expectedSnapshot ⟨rs⟩ m)[i]? = some (m[a]?) := by
+  induction h with
+  | here r rs hr =>
+    have hb := Proofs.contains_iff.mp hr
+    have hi : a.toNat - r.base.toNat < r.size := by omega
+    simp [expectedSnapshot, List.getElem?_append, hi]
+    congr 2
+    apply UInt64.toNat_inj.mp
+    rw [Proofs.offset_toNat (by have := a.toNat_lt; omega)]
+    omega
+  | later r h ih =>
+    simpa [expectedSnapshot, List.getElem?_append] using ih
+
+theorem snapshot_eq {l : MemoryLayout} {m : Memory} {s : SailIR.SailState}
+    (hl : l.valid = true) (h : MemRel l m s) :
+    s.snapshot.toList = expectedSnapshot l m := by
+  obtain ⟨hlen, hget⟩ := snapshot_sound hl h
+  apply List.ext_getElem?
+  intro i
+  by_cases hi : i < l.totalSize
+  · obtain ⟨a, ha, hs⟩ := hget i hi
+    rw [Array.getElem?_toList, hs, expectedSnapshot_get m (memoryIndex_flatIndex ha)]
+  · rw [List.getElem?_eq_none (by simp [hlen, Nat.le_of_not_gt hi]),
+        List.getElem?_eq_none (by simp [expectedSnapshot_length, Nat.le_of_not_gt hi])]
+
+/-- Source observations depend only on BNIL and the declared region order. -/
+@[expose] def observe (l : MemoryLayout) (r : RunResult) : SailIR.TrialObservation :=
+  ⟨r.returns, r.state.trace, expectedSnapshot l r.state.memory⟩
+
+/-- From reset, both interpreters produce the same complete observation or
+    the same error string. Even malformed external calls agree in Lean. -/
+theorem sail_trial_equiv (p : Program) (l : MemoryLayout) (calls : List Invocation) (fuel : Nat) :
+    (SailIR.execInvocations (Sail.compile p) l calls (.empty l) fuel).map SailIR.SailRunResult.observe =
+      (BNIL.runInvocations p l calls {} fuel).map (observe l) := by
+  by_cases hl : l.valid = true
+  · have h := sail_invocations_equiv (p := p) (calls := calls) (fuel := fuel) hl (empty_state_sound l)
+    generalize BNIL.runInvocations p l calls {} fuel = src at h ⊢
+    generalize SailIR.execInvocations (Sail.compile p) l calls (.empty l) fuel = dst at h ⊢
+    cases src <;> cases dst <;> simp only [ResultRel, InvocationsRel, StateRel, Except.map] at h ⊢
+    · exact congrArg Except.error h.symm
+    · obtain ⟨hr, hm, ht⟩ := h
+      simp only [observe, SailIR.SailRunResult.observe, hr, ht, snapshot_eq hl hm]
+  · simp only [BNIL.runInvocations, SailIR.execInvocations, hl]
+    rfl
+
+/-- A successful source run determines every target observation, including
+    the initialization status and value at every address in layout order. -/
+theorem sail_trial_success {p : Program} {l : MemoryLayout} {calls : List Invocation}
+    {fuel : Nat} {r : RunResult} (hr : BNIL.runInvocations p l calls {} fuel = .ok r) :
+    ∃ t, SailIR.execInvocations (Sail.compile p) l calls (.empty l) fuel = .ok t ∧
+      t.returns = r.returns ∧ t.state.trace = r.state.trace ∧
+      t.state.snapshot.toList = expectedSnapshot l r.state.memory := by
+  have h := sail_trial_equiv p l calls fuel
+  rw [hr] at h
+  cases ht : SailIR.execInvocations (Sail.compile p) l calls (.empty l) fuel with
+  | error e => rw [ht] at h; contradiction
+  | ok t =>
+    rw [ht] at h
+    exact ⟨t, rfl, by simpa [Except.map, SailIR.SailRunResult.observe, observe] using h⟩
+
+theorem sail_trial_trap_iff (p : Program) (l : MemoryLayout) (calls : List Invocation)
+    (fuel : Nat) (e : String) :
+    SailIR.execInvocations (Sail.compile p) l calls (.empty l) fuel = .error e ↔
+      BNIL.runInvocations p l calls {} fuel = .error e := by
+  have h := sail_trial_equiv p l calls fuel
+  generalize BNIL.runInvocations p l calls {} fuel = src at h ⊢
+  generalize SailIR.execInvocations (Sail.compile p) l calls (.empty l) fuel = dst at h ⊢
+  cases src <;> cases dst <;> simp_all [Except.map]
+
+/-- The harness resets between trials and stops on the first failure. -/
+theorem sail_trials_equiv (p : Program) (l : MemoryLayout) (trials : List (List Invocation))
+    (fuel : Nat) :
+    SailIR.execTrials (Sail.compile p) l trials fuel =
+      trials.mapM (fun calls => (BNIL.runInvocations p l calls {} fuel).map (observe l)) := by
+  simp only [SailIR.execTrials, sail_trial_equiv]
+
+private theorem acceptsCall_iff (p : Program) (c : Invocation) :
+    Sail.acceptsCall p c = true ↔ ∃ f, (Sail.compile p).functions[c.target]? = some f ∧
+      f.params.length = c.args.length := by
+  cases h : p.functions[c.target]? <;> simp [Sail.acceptsCall, Sail.compile, h, Sail.compileFn]
+
+/-- Necessary and sufficient conditions for emission through the C replay
+    entry point. The call signatures are those of the compiled functions. -/
+theorem emitChecked_iff (p : Program) (l : MemoryLayout) (trials : List (List Invocation))
+    (fuel : Nat) (text : String) :
+    Sail.emitChecked p l trials fuel = .ok text ↔
+      p.validate = .ok () ∧ l.valid = true ∧ l.totalSize < 2^31 ∧
+      (∀ calls ∈ trials, ∀ c ∈ calls, ∃ f, (Sail.compile p).functions[c.target]? = some f ∧
+        f.params.length = c.args.length) ∧ text = Sail.emit p l trials fuel := by
+  have guard {α : Type} (b : Prop) [Decidable b] (x : Except String α) (e : String) (y : α) :
+      (if b then x else .error e) = .ok y ↔ b ∧ x = .ok y := by
+    split <;> simp [*]
+  unfold Sail.emitChecked
+  cases p.validate <;>
+    simp [Bind.bind, Except.bind, Pure.pure, Except.pure, throw, throwThe,
+      MonadExceptOf.throw, guard, List.all_eq_true, acceptsCall_iff, eq_comm (a := text)]
+
+/-- Both the renderer and the executable single-trial harness default to a
+    budget of 100000 steps per top-level invocation. -/
+theorem sail_default_trial (p : Program) (l : MemoryLayout) (calls : List Invocation) :
+    Sail.emit p l [calls] = Sail.renderProgram (Sail.compile p) l 100000 ++ Sail.harness l [calls] ∧
+    SailIR.execTrials (Sail.compile p) l [calls] =
+      (BNIL.runInvocations p l calls {} 100000).map (fun r => [observe l r]) := by
+  refine ⟨rfl, ?_⟩
+  rw [sail_trials_equiv, List.mapM_cons, List.mapM_nil]
+  cases BNIL.runInvocations p l calls {} 100000 <;> rfl
+
+/-- The text contains the rendering of the very AST whose execution agrees
+    with BNIL. Parsing, compiling and running that text are external. -/
+theorem sail_emit_sound {p : Program} {l : MemoryLayout} {trials : List (List Invocation)}
+    {fuel : Nat} {text : String} (h : Sail.emitChecked p l trials fuel = .ok text) :
+    Sail.emitProgram p l fuel = Sail.renderProgram (Sail.compile p) l fuel ∧
+    text = Sail.emitProgram p l fuel ++ Sail.harness l trials ∧
+    SailIR.execTrials (Sail.compile p) l trials fuel =
+      trials.mapM (fun calls => (BNIL.runInvocations p l calls {} fuel).map (observe l)) := by
+  obtain ⟨_, _, _, _, he⟩ := (emitChecked_iff p l trials fuel text).mp h
+  exact ⟨rfl, he, sail_trials_equiv p l trials fuel⟩
+
 end Silmaril.Machine.BNIL.SailSound

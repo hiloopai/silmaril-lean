@@ -40,6 +40,70 @@ inputs, and observation rules. The replay comparator reconstructs the codec
 observations from the generic backend output, checks that the encoded bytes
 and decoded word are initialized, and derives write footprints from the trace.
 
+## Sail proof and replay
+
+[The proof](../../Silmaril/Proofs/Machine/BNIL/SailSound.lean) relates
+`runInvocations` to [executable SailIR](../../Silmaril/Machine/BNIL/SailIR.lean)
+on the output of [`Sail.compile`](../../Silmaril/Machine/BNIL/Sail.lean).
+In `Silmaril.Machine.BNIL.SailSound` the main results are
+
+- `snapshot_eq` proves `s.snapshot.toList = expectedSnapshot l m` for a valid
+  layout and related memory. The reference is defined solely in terms of BNIL
+  as `l.regions.flatMap fun r => (List.range r.size).map fun i => m[r.base + i.toUInt64]?`.
+  This preserves region order, written zeros and every unwritten byte.
+- `sail_trial_equiv` uses `empty_state_sound` to start with an empty map, two
+  fresh flat arrays and empty traces. For every program, layout, invocation
+  list and fuel, mapping both results to observations gives equal `Except`
+  values. `sail_trial_success` gives a target run with identical returns,
+  chronological events and exact snapshot. `sail_trial_trap_iff` gives both
+  directions for every error string, including fuel exhaustion.
+- `sail_trials_equiv` lifts this equality to `SailIR.execTrials`, which resets
+  between trials and stops on the first failure. `sail_default_trial` connects
+  the default single-trial rendering and execution to the 100000-step budget.
+  Each top-level call gets that budget afresh. Its callees share it. Statements
+  and terminators cost one tick each, and phi copies are free.
+- `emitChecked_iff` characterizes successful checked emission. The program
+  must validate, the layout must be valid with fewer than 2^31 flat slots,
+  and every harness call must match an existing compiled function's arity.
+  `sail_emit_sound` identifies the emitted program prefix as
+  `Sail.renderProgram (Sail.compile p) layout fuel`, followed by the harness
+  for those trials, and gives the execution equality for that same AST.
+
+The replay driver uses `Sail.emitChecked`. The lower-level `Sail.emit` and
+`Sail.emitProgram` assume their inputs have been checked. Sail 0.20's generated
+C uses signed 32-bit vector indices and initialization counters. The checked
+size bound covers total storage, independently of the base addresses.
+The Lean equalities have no such bound. Sail streams events without a fixed
+event count limit. Actual execution needs enough memory and stack. Direct
+self-tail calls restart the CFG loop after capturing arguments and resetting
+locals. Other calls, including mutual tail calls, can consume native stack.
+
+Lean proves the AST results and the choice of AST supplied to the renderer.
+The text encoding, Sail parser, compiler, C runtime and native execution are
+tested externally. On failure the Lean results carry only an error string.
+Native assertions report a category and exit with status 1. Already printed
+events can precede an assertion, with no completed row for the failed trial.
+
+From the repository root, check the proof and audit its public declarations
+with the pinned Lean toolchain.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Machine.BNIL.SailIR +Silmaril.Machine.BNIL.Sail +Silmaril.Proofs.Machine.BNIL.SailSound'
+{
+  printf 'module\nimport Silmaril.Proofs.Machine.BNIL.SailSound\nopen Silmaril.Machine.BNIL\n'
+  sed -nE 's/^theorem ([^ ]+) .*/#print axioms Proofs.\1/p' Silmaril/Proofs/Machine/BNIL/Core.lean
+  sed -nE 's/^theorem ([^ ]+) .*/#print axioms SailSound.\1/p' Silmaril/Proofs/Machine/BNIL/SailSound.lean
+} | lake env lean -DautoImplicit=false -DwarningAsError=true --stdin
+```
+
+Run `./tools/bnil-varint/replay-sail.sh` with Sail 0.20.0, Z3, GCC, GMP,
+zlib and GNU coreutils available. This Sail-only check accepts `SAIL_BIN`,
+`CC` and `BNIL_ARTIFACT_DIR`. It compares BNIL and SailIR, then compiles
+the emitted Sail and checks stdout, stderr and exit status. It covers all
+three lift tiers, empty layouts and trials, calls and simultaneous phis,
+widths 1 through 8 at the top of the address space, reset after 65 events,
+exact and insufficient budgets, and trapping paths.
+
 ## Executed profile
 
 The BNIL program contains sized scalar expressions and instructions, byte

@@ -287,4 +287,22 @@ def execInvocations (p : SailProgram) (layout : MemoryLayout) (calls : List Invo
     state := next
   return ⟨returns, state⟩
 
+/-- Successful trial observations reported by the CSV harness.
+    An unwritten byte is distinct from a written zero. -/
+structure TrialObservation where
+  returns : Array UInt64
+  trace : Array MemEvent
+  snapshot : List (Option UInt8)
+  deriving Inhabited, Repr, BEq
+
+def SailRunResult.observe (r : SailRunResult) : TrialObservation :=
+  ⟨r.returns, r.state.trace, r.state.snapshot.toList⟩
+
+/-- Each trial gets a fresh memory and trace. Stop at the first error, as in
+    the harness. The error result carries no partial output. -/
+def execTrials (p : SailProgram) (layout : MemoryLayout) (trials : List (List Invocation))
+    (fuel : Nat := 100000) : Except String (List TrialObservation) :=
+  trials.mapM fun calls =>
+    (execInvocations p layout calls (.empty layout) fuel).map SailRunResult.observe
+
 end Silmaril.Machine.BNIL.SailIR

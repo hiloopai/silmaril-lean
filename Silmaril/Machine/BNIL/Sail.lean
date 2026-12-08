@@ -162,7 +162,7 @@ def phiExpression (phi : SailPhi) (render : Nat → String) (fallback : String) 
   "match prev { " ++ String.intercalate ", " (arms ++ ["_ => { assert(false, \"bad phi edge\"); " ++
     fallback ++ " }"]) ++ " }"
 
-def block (b : SailBlock) : String :=
+def block (b : SailBlock) (renderTerm : SailTerm → String := terminator) : String :=
   -- Like Lean's phi, an edge moves the optional value. An undefined incoming
   -- slot stays undefined until an expression actually reads it.
   let read := b.phis.flatMap fun phi =>
@@ -171,7 +171,7 @@ def block (b : SailBlock) : String :=
   let save := b.phis.map fun phi =>
     s!"{localName phi.dst} = phi{phi.dst}; {localInit phi.dst} = phi_init{phi.dst};"
   let lines := read ++ save ++ b.body.map (fun stmt => "tick(); " ++ statement stmt) ++
-    ["tick();", s!"prev = {b.label};", terminator b.term]
+    ["tick();", s!"prev = {b.label};", renderTerm b.term]
   s!"    {b.label} => " ++ "{\n      " ++ String.intercalate "\n      " lines ++ "\n    }"
 
 def signature (id : Nat) (f : SailFn) (internal : Bool) : String :=
@@ -180,9 +180,32 @@ def signature (id : Nat) (f : SailFn) (internal : Bool) : String :=
   let name := if internal then s!"bnil_impl_{id}" else s!"bnil_{id}"
   s!"val {name} : ({args}) -> bits(64)\n"
 
+/-- Reuse the dispatch loop for a tail call to the current function. Capture
+    arguments in parameter order before replacing any slots. As in `entry`,
+    non-parameters start undefined. Memory, tag and remaining fuel survive. -/
+def restart (f : SailFn) (args : List SailExpr) : String :=
+  let capture := (f.params.zip args).map fun (i, arg) =>
+    s!"let next_arg{i} : bits(64) = {expr arg};"
+  let reset := (List.range f.locals).map fun i =>
+    if f.params.contains i then assignLocal i s!"next_arg{i}"
+    else s!"{localName i} = {hex 0}; {localInit i} = false;"
+  String.intercalate "\n      " (capture ++ reset ++ ["prev = -1;", s!"pc = {f.blocks[0]!.label}"])
+
 def function (id : Nat) (f : SailFn) : String :=
   let params := f.params.map fun loc => s!"arg{loc}"
   let args := String.intercalate ", " params
+  let selfArgs (t : SailTerm) := match t with
+    | .tailCall target argv => if target == id then some argv else none
+    | _ => none
+  let loops := f.blocks.any fun b => (selfArgs b.term).isSome
+  let renderTerm (t : SailTerm) := match selfArgs t with
+    | some argv => restart f argv
+    | none => terminator t
+  let returns := f.blocks.any fun b => match b.term with
+    | .ret _ => true
+    | .tailCall target _ => target != id
+    | _ => false
+  let retDecl := if returns then "var" else "let"
   let vars := (List.range f.locals).flatMap fun i =>
     let parameter := f.params.contains i
     let initial := if parameter then s!"arg{i}" else hex 0
@@ -190,14 +213,14 @@ def function (id : Nat) (f : SailFn) : String :=
       block.phis.any (·.dst == i) || block.body.any fun
         | .assignLocal slot _ | .memLoad slot _ _ _ | .call slot _ _ => slot == i
         | .memStore _ _ _ _ => false
-    let decl := if assigned then "var" else "let"
+    let decl := if loops || assigned then "var" else "let"
     [s!"  {decl} {localName i} : bits(64) = {initial};",
      s!"  {decl} {localInit i} : bool = {if parameter then "true" else "false"};"]
   s!"function bnil_impl_{id}({args}) = " ++ "{\n" ++ String.intercalate "\n" vars ++ "\n" ++
     s!"  var pc : int = {f.blocks[0]!.label};\n" ++
-    "  var prev : int = -1;\n  var ret_value : bits(64) = 0x0000000000000000;\n" ++
+    s!"  var prev : int = -1;\n  {retDecl} ret_value : bits(64) = 0x0000000000000000;\n" ++
     "  while pc != -1 do {\n    match pc {\n" ++
-    String.intercalate ",\n" ((f.blocks.toList.map block) ++
+    String.intercalate ",\n" ((f.blocks.toList.map fun b => block b renderTerm) ++
       ["    _ => { assert(false, \"unknown BNIL block\"); pc = -1 }"]) ++
     "\n    };\n  };\n  ret_value\n}\n"
 
@@ -299,31 +322,34 @@ function mem_store_at(i, addr, width, little, value) = {
   let code := code ++ "\nval reset_memory : unit -> unit\nfunction reset_memory() = " ++ reset ++ "\n"
   return code.replace "TOTAL_SIZE" (toString layout.totalSize) |>.replace "REGION_CHECKS" checks
 
-def renderEntry (id : Nat) (f : SailFn) : String :=
+def renderEntry (id : Nat) (f : SailFn) (fuel : Nat := 100000) : String :=
   let args := f.params.map fun loc => s!"arg{loc}"
   signature id f false ++ s!"function bnil_{id}({String.intercalate ", " args}) = " ++
-    "{ fuel = 100000; " ++ call id args ++ " }\n"
+    "{ fuel = " ++ toString fuel ++ "; " ++ call id args ++ " }\n"
 
-def renderProgram (p : SailProgram) (layout : MemoryLayout) : String :=
+def renderProgram (p : SailProgram) (layout : MemoryLayout) (fuel : Nat := 100000) : String :=
   let functions := p.functions.toList.zipIdx
   runtime layout ++ String.join (functions.map fun (f, i) => signature i f true) ++
     String.join (functions.map fun (f, i) => function i f) ++
-    String.join (functions.map fun (f, i) => renderEntry i f)
+    String.join (functions.map fun (f, i) => renderEntry i f fuel)
 
-def render (p : SailProgram) (layout : MemoryLayout) : String := renderProgram p layout
+def render (p : SailProgram) (layout : MemoryLayout) (fuel : Nat := 100000) : String :=
+  renderProgram p layout fuel
 
 /-- Emit the runtime and every function of a validated program for a valid layout.
-    A caller may append its own entry point. -/
-def emitProgram (p : Program) (layout : MemoryLayout) : String :=
-  renderProgram (compile p) layout
+    A custom entry point must reset memory, set the event tag and call the
+    public wrappers, which reset the budget once per invocation. -/
+def emitProgram (p : Program) (layout : MemoryLayout) (fuel : Nat := 100000) : String :=
+  renderProgram (compile p) layout fuel
 
 def trial (calls : List Invocation) (index : Nat) : String :=
   let name := s!"trial_{index}"
+  let decl := if calls.isEmpty then "let" else "var"
   let steps := calls.flatMap fun invocation =>
     [s!"  tag = {invocation.tag};",
      s!"  row = csv_field(row, dec_str(unsigned({call invocation.target (invocation.args.map hex) false})));"]
   s!"val {name} : unit -> unit\nfunction {name}() = " ++ "{\n  reset_memory();\n" ++
-    s!"  var row : string = \"trial,{index}\";\n" ++
+    s!"  {decl} row : string = \"trial,{index}\";\n" ++
     String.join (steps.map (· ++ "\n")) ++
     s!"  emit_trace(row);\n  snapshot({index})\n" ++ "}\n"
 
@@ -331,7 +357,7 @@ def harness (layout : MemoryLayout) (trials : List (List Invocation)) : String :
   let snapshot := r#"
 val snapshot : int -> unit
 function snapshot(index) = {
-  var row : string = csv_field("mem", dec_str(index));
+  ROW_DECL row : string = csv_field("mem", dec_str(index));
   SNAPSHOT_LOOP
   emit_trace(row)
 }
@@ -340,14 +366,32 @@ function snapshot(index) = {
   let loop := if bytes == 0 then "" else
     s!"foreach (i from 0 to {bytes - 1}) " ++ "{\n" ++
     "    row = csv_field(row, if read_init(i) then bits_str(read_byte(i)) else \"-\");\n  };"
-  snapshot.replace "SNAPSHOT_LOOP" loop ++
+  let decl := if bytes == 0 then "let" else "var"
+  (snapshot.replace "ROW_DECL" decl).replace "SNAPSHOT_LOOP" loop ++
     String.join (trials.zipIdx.map fun (calls, i) => trial calls i) ++
     "\nval main : unit -> unit\nfunction main() = {\n" ++
     String.join (trials.zipIdx.map fun (_, i) => s!"  trial_{i}();\n") ++ "  ()\n}\n"
 
-/-- Execute each trial with fresh memory and emit its event stream, return
-    values, and byte snapshot. Bytes are ordered by region, then address. -/
-def emit (p : Program) (layout : MemoryLayout) (trials : List (List Invocation)) : String :=
-  emitProgram p layout ++ harness layout trials
+/-- Render the program and trials, assuming validated inputs and well-typed
+    harness calls. Use `emitChecked` for the Sail 0.20 C replay path. -/
+def emit (p : Program) (layout : MemoryLayout) (trials : List (List Invocation))
+    (fuel : Nat := 100000) : String :=
+  emitProgram p layout fuel ++ harness layout trials
+
+/-- The source validator checks internal calls. Every *external* call must also
+    name a declared function with the right arity, even after a trapping call. -/
+def acceptsCall (p : Program) (c : Invocation) : Bool :=
+  (p.functions[c.target]?.map fun f => f.params.length) == some c.args.length
+
+/-- Check the inputs before rendering for Sail 0.20's C backend. Its generated
+    vector initialization loops and indices use signed 32-bit `int`. This bound
+    applies to the flat allocation, never to individual 64-bit addresses. -/
+def emitChecked (p : Program) (layout : MemoryLayout) (trials : List (List Invocation))
+    (fuel : Nat := 100000) : Except String String := do
+  p.validate
+  unless layout.valid do throw "invalid memory layout"
+  unless layout.totalSize < 2^31 do throw "memory exceeds Sail C vector limit"
+  unless trials.all (·.all (acceptsCall p)) do throw "unknown target or wrong argument count"
+  return emit p layout trials fuel
 
 end Silmaril.Machine.BNIL.Sail
