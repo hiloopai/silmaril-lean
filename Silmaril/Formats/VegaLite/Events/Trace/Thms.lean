@@ -140,19 +140,29 @@ theorem evalStream_empty_of (h : Task.evalStream_empty) {P : Type}
     (evalStream stream (EventTrace.empty (P := P)) evalFilter).deliveries = [] :=
   h P stream evalFilter
 
-/-! ## Consume guard: timer events are not DOM-sourced -/
+/-! ## isDOMSourced classification
 
-/-- Timer events are not DOM-sourced: they are synthetic objects with no
-`preventDefault` / `stopPropagation` interface.
+These are **factual observations** about Vega v5.30.0 event types.
+They are NOT the evaluator's consume mechanism — the evaluator uses
+`EvalConfig.consumePolicy` (an explicit host predicate).  These
+theorems justify the named policy `vegaConsumePolicy`. -/
 
-This is the structural reason why `evalStreamWith` with `consumeGuard = true`
-skips `ConsumeEffect` generation for timer-sourced events. -/
+/-- Timer events are not DOM-sourced: they are synthetic
+`{timestamp, elapsed}` objects with no `preventDefault` /
+`stopPropagation` interface (Vega v5.30.0).
+
+This justifies `vegaConsumePolicy` returning `.unsupported` for
+timer events. -/
 theorem isDOMSourced_timer {P : Type} (evt : RawEvent P)
     (h : evt.eventType = .timer) :
     evt.isDOMSourced = false := by
   simp [RawEvent.isDOMSourced, h]
 
-/-- All non-timer event types are DOM-sourced. -/
+/-- Non-timer event types are DOM-sourced under the Vega v5.30.0 model.
+
+Note: this is a **convenience classification** for Vega v5.30.0, not a
+universal truth.  Custom host environments with other synthetic event
+types should provide their own `consumePolicy`. -/
 theorem isDOMSourced_nonTimer {P : Type} (evt : RawEvent P)
     (h : evt.eventType ≠ .timer) :
     evt.isDOMSourced = true := by
@@ -160,5 +170,37 @@ theorem isDOMSourced_nonTimer {P : Type} (evt : RawEvent P)
   split
   · exact absurd ‹_› h
   · rfl
+
+/-! ## Evaluator agreement
+
+`evalStream` is defined as `evalStreamWith (.legacy P)`.
+The agreement is **definitional** — no proof obligations. -/
+
+/-- `evalStream` agrees with `evalStreamWith` under legacy configuration.
+
+This is definitional: `evalStream` is defined as
+`evalStreamWith (.legacy P)`.  Stated explicitly so downstream code
+can cite it. -/
+theorem evalStreamWith_eq_evalStream {P : Type}
+    (stream : EventStream String)
+    (trace : EventTrace P)
+    (evalFilter : String → RawEvent P → Bool) :
+    evalStreamWith (.legacy P) stream trace evalFilter =
+    evalStream stream trace evalFilter := rfl
+
+/-! ## Consume capability under vegaConsumePolicy -/
+
+/-- `vegaConsumePolicy` classifies timer events as unsupported. -/
+theorem vegaConsumePolicy_timer {P : Type} (evt : RawEvent P)
+    (h : evt.eventType = .timer) :
+    (vegaConsumePolicy evt).isSupported = false := by
+  simp [vegaConsumePolicy, RawEvent.isDOMSourced, h, ConsumeCapability.isSupported]
+
+/-- `vegaConsumePolicy` classifies non-timer events as supported. -/
+theorem vegaConsumePolicy_nonTimer {P : Type} (evt : RawEvent P)
+    (h : evt.eventType ≠ .timer) :
+    (vegaConsumePolicy evt).isSupported = true := by
+  have hdom := isDOMSourced_nonTimer evt h
+  simp [vegaConsumePolicy, hdom, ConsumeCapability.isSupported]
 
 end Silmaril.Formats.VegaLite.Events.Trace
