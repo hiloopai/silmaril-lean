@@ -32,7 +32,7 @@ main { text-align: center; margin: auto 0; padding-block: 1vh; position: relativ
 h1 { font: 400 clamp(36px, min(4.25vw,6.45vh),76px)/1.08 var(--serif); letter-spacing: -.033em;
   margin: 0 auto; text-wrap: balance }
 em { font-weight: 400 }
-.figure { position: relative; width: min(100%, 1260px, 127vh); margin: 1.2vh auto; isolation: isolate }
+.figure { position: relative; width: min(100%, 1260px, 124vh); margin: 1.2vh auto; isolation: isolate }
 .figure::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(#96cbef2b .8px,transparent 1px) center / 24px 24px;
   mask-image: radial-gradient(ellipse closest-side,#000,transparent); z-index: -1 }
@@ -49,7 +49,7 @@ footer { margin: 1vh auto 0; width: min(100%,1160px); padding: 0 0 clamp(12px,3v
 #chapters { display: flex; justify-content: space-between }
 #chapters button { color: var(--dim); font-size: 14px; padding: 0 4px; min-height: 36px }
 #chapters button::before { content: attr(data-index); color: #8396ab; font: 12px var(--mono) }
-#chapters button[aria-current], #chapters button[aria-current]::before { color: var(--mint) }
+#chapters button[aria-current="step"], #chapters button[aria-current="step"]::before { color: var(--mint) }
 .rail { display: flex; align-items: center; height: 30px; position: relative }
 #time { width: 100%; padding: 0; height: 30px; appearance: none; background: transparent; margin: 0; cursor: pointer;
   --track: linear-gradient(to right, var(--mint) var(--p), #304356 var(--p)) }
@@ -116,8 +116,10 @@ th:first-child { width: 3em }
   .figure { width: min(100%,50svh); margin: 1vh auto }
   #stage { aspect-ratio: 360/290 }
   #story { font-size: 16px }
+  #actions { gap: 6px }
+  #actions button { padding-inline: 12px; font-size: 14px }
   .words { min-height: 73px }
-  #chapters button { flex: 1; min-width: 0; padding: 0; line-height: 1.2; font-size: 12px }
+  #chapters button { flex: 0 1 auto; min-width: 0; padding: 0; line-height: 1.2; font-size: 12px }
   #chapters button::before { display: none }
   #play { padding: 0 13px; min-width: 90px; margin: 0; min-height: 44px }
   #prev, #next { width: 39px }
@@ -135,4 +137,35 @@ th:first-child { width: 3em }
   .brand { font-size: 17px }
   #play { font-size: 14px; min-width: 73px; padding: 0 8px; gap: 5px }
   #prev, #next { width: 35px }
+}
+#programs { margin-bottom: 15px; scroll-margin-top: 72px }
+#cols { position: sticky; top: 65px; background: #101c2a }
+#lab .bar { z-index: 1; height: 65px }
+@media (min-width: 601px) { #events:not(.paired) th:last-child { width: 26% } }
+#record td:last-child { font-variant-numeric: tabular-nums }
+@media (max-width: 600px) {
+  .bar h2 { font-size: 24px }
+  #events:not(.paired) tr { display: grid; grid-template-columns: 8% 23% 18% 23% 12% 16% }
+  #events:not(.paired) th { width: auto; align-content: center }
+  #events:not(.paired) td:last-child { text-align: right }
+  #events:not(.paired) #record tr:last-child td:last-child { grid-column: 2 / -1; border: 0 }
+  #events td, #events th { padding-inline: 1px }
+  #events { font-size: clamp(12px,3.5vw,15px) }
+  .words { padding-inline: 2px }
+}
+@media (max-height: 710px) and (max-width: 700px) {
+  header, footer, main { margin-block: 0; padding-block: 3px }
+  .figure { width: min(100%,46svh); margin-block: 4px }
+  #story { font-size: 15px; line-height: 1.35 }
+  h1 { font-size: clamp(24px,7.4vw,34px) }
+  #label { margin-bottom: 7px }
+  .words { min-height: 60px }
+  #chapters button { min-height: 30px }
+}
+#events.paired :is(td,th):last-child { border-left: 1px solid var(--line); padding-left: 2% }
+#events.paired td { white-space: pre-line }
+@media (max-width: 600px) {
+  #events:not(.paired) :is(thead,tbody) { display: block }
+  #events:not(.paired) { display: block }
+  #events:not(.paired) th:last-child { text-align: right }
 }

@@ -25,10 +25,10 @@
   <div id="label"></div>
   <h1 id="title"></h1>
   <div class="figure">
-    <svg id="stage" role="img" aria-labelledby="title" aria-describedby="description"></svg>
-    <p id="description" class="sr"></p>
+    <svg id="stage" aria-hidden="true"></svg>
   </div>
-  <section class="words" aria-live="polite" aria-atomic="true">
+  <section class="words">
+    <p id="description" class="sr" role="status" aria-live="polite" aria-atomic="true"></p>
     <p id="story"></p>
     <div id="actions"></div>
   </section>
@@ -56,14 +56,15 @@
   <div class="bar"><h2 id="labTitle">Explore the traces</h2><form method="dialog"><button aria-label="Close">×</button></form></div>
   <article>
     <p id="provenance"></p>
+    <details id="programs"><summary>Inside the emitted programs</summary><div id="source"></div></details>
     <label for="sample">Input and encoder entry</label>
     <select id="sample"></select>
     <div id="result"></div>
     <label class="edit"><input type="checkbox" id="alter">Counterfactual · omit one scratch read</label>
     <p id="analysis" role="status"></p>
-    <table><thead id="cols"></thead><tbody id="record"></tbody></table>
+    <table id="events"><thead id="cols"></thead><tbody id="record"></tbody></table>
     <p>Addresses and values are hexadecimal. Width counts bytes. Scratch is temporary storage. The length routine makes no memory accesses.</p>
-    <details><summary>Inside the emitted programs</summary><div id="source"></div></details>
+
   </article>
 </dialog>
 <noscript><style>.lesson{display:none}#guide{display:block;position:static;max-height:none}form{display:none}</style></noscript>

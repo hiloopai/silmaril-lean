@@ -40,7 +40,7 @@ main { text-align: center; margin: auto 0; padding-block: 1vh; position: relativ
 h1 { font: 400 clamp(36px, min(4.25vw,6.45vh),76px)/1.08 var(--serif); letter-spacing: -.033em;
   margin: 0 auto; text-wrap: balance }
 em { font-weight: 400 }
-.figure { position: relative; width: min(100%, 1260px, 127vh); margin: 1.2vh auto; isolation: isolate }
+.figure { position: relative; width: min(100%, 1260px, 124vh); margin: 1.2vh auto; isolation: isolate }
 .figure::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(#96cbef2b .8px,transparent 1px) center / 24px 24px;
   mask-image: radial-gradient(ellipse closest-side,#000,transparent); z-index: -1 }
@@ -57,7 +57,7 @@ footer { margin: 1vh auto 0; width: min(100%,1160px); padding: 0 0 clamp(12px,3v
 #chapters { display: flex; justify-content: space-between }
 #chapters button { color: var(--dim); font-size: 14px; padding: 0 4px; min-height: 36px }
 #chapters button::before { content: attr(data-index); color: #8396ab; font: 12px var(--mono) }
-#chapters button[aria-current], #chapters button[aria-current]::before { color: var(--mint) }
+#chapters button[aria-current="step"], #chapters button[aria-current="step"]::before { color: var(--mint) }
 .rail { display: flex; align-items: center; height: 30px; position: relative }
 #time { width: 100%; padding: 0; height: 30px; appearance: none; background: transparent; margin: 0; cursor: pointer;
   --track: linear-gradient(to right, var(--mint) var(--p), #304356 var(--p)) }
@@ -124,8 +124,10 @@ th:first-child { width: 3em }
   .figure { width: min(100%,50svh); margin: 1vh auto }
   #stage { aspect-ratio: 360/290 }
   #story { font-size: 16px }
+  #actions { gap: 6px }
+  #actions button { padding-inline: 12px; font-size: 14px }
   .words { min-height: 73px }
-  #chapters button { flex: 1; min-width: 0; padding: 0; line-height: 1.2; font-size: 12px }
+  #chapters button { flex: 0 1 auto; min-width: 0; padding: 0; line-height: 1.2; font-size: 12px }
   #chapters button::before { display: none }
   #play { padding: 0 13px; min-width: 90px; margin: 0; min-height: 44px }
   #prev, #next { width: 39px }
@@ -143,6 +145,37 @@ th:first-child { width: 3em }
   .brand { font-size: 17px }
   #play { font-size: 14px; min-width: 73px; padding: 0 8px; gap: 5px }
   #prev, #next { width: 35px }
+}
+#programs { margin-bottom: 15px; scroll-margin-top: 72px }
+#cols { position: sticky; top: 65px; background: #101c2a }
+#lab .bar { z-index: 1; height: 65px }
+@media (min-width: 601px) { #events:not(.paired) th:last-child { width: 26% } }
+#record td:last-child { font-variant-numeric: tabular-nums }
+@media (max-width: 600px) {
+  .bar h2 { font-size: 24px }
+  #events:not(.paired) tr { display: grid; grid-template-columns: 8% 23% 18% 23% 12% 16% }
+  #events:not(.paired) th { width: auto; align-content: center }
+  #events:not(.paired) td:last-child { text-align: right }
+  #events:not(.paired) #record tr:last-child td:last-child { grid-column: 2 / -1; border: 0 }
+  #events td, #events th { padding-inline: 1px }
+  #events { font-size: clamp(12px,3.5vw,15px) }
+  .words { padding-inline: 2px }
+}
+@media (max-height: 710px) and (max-width: 700px) {
+  header, footer, main { margin-block: 0; padding-block: 3px }
+  .figure { width: min(100%,46svh); margin-block: 4px }
+  #story { font-size: 15px; line-height: 1.35 }
+  h1 { font-size: clamp(24px,7.4vw,34px) }
+  #label { margin-bottom: 7px }
+  .words { min-height: 60px }
+  #chapters button { min-height: 30px }
+}
+#events.paired :is(td,th):last-child { border-left: 1px solid var(--line); padding-left: 2% }
+#events.paired td { white-space: pre-line }
+@media (max-width: 600px) {
+  #events:not(.paired) :is(thead,tbody) { display: block }
+  #events:not(.paired) { display: block }
+  #events:not(.paired) th:last-child { text-align: right }
 }
 
 </style>
@@ -163,10 +196,10 @@ th:first-child { width: 3em }
   <div id="label"></div>
   <h1 id="title"></h1>
   <div class="figure">
-    <svg id="stage" role="img" aria-labelledby="title" aria-describedby="description"></svg>
-    <p id="description" class="sr"></p>
+    <svg id="stage" aria-hidden="true"></svg>
   </div>
-  <section class="words" aria-live="polite" aria-atomic="true">
+  <section class="words">
+    <p id="description" class="sr" role="status" aria-live="polite" aria-atomic="true"></p>
     <p id="story"></p>
     <div id="actions"></div>
   </section>
@@ -215,7 +248,11 @@ Lean interprets the program directly. Two translators produce Sail source
 that compiles to a native program and LLVM operations that VeIR interprets.</p>
 <p>All three routes must finish normally. A trap fails the test. We compare
 returns, output bytes, decoded value, write bounds and the ordered trace.
-Each event gives the phase, read or write, address, width and value.</p>
+Each event gives the phase, read or write, address, width and value.
+This contract includes explicit codec accesses, even those to temporary memory.
+It excludes instruction fetch and the implicit return-address pop.
+An optimization judged only by its final result might be allowed to reorder
+writes. This test would notice.</p>
 
 <h3>Erase one read</h3>
 <p>At 2⁴⁹ the encoder uses temporary storage called scratch. In a
@@ -238,7 +275,7 @@ the same address succeeds and gives back its value. A single byte has only
 one position in either order. Looking up the address retrieves the entry
 just inserted.</p>
 <p>A separate one-byte BNIL program starts with fresh memory at <code>0x1000</code>. Write <code>81</code> twice or once, then read it. Both runs leave <code>81</code> in memory and return 129. Their traces differ by one write. With no write, the read traps. Lean proves all three outcomes for every byte in <code>oneMoreWrite</code>.</p>
-<p>The theorem covers Lean’s memory functions. The replay found agreement
+<p>The two theorems concern Lean’s memory functions and interpreter. The replay found agreement
 across 37 cases at three levels, or 111 trials and 2,199 events. We show
 one recorded trace per case. This leaves general translation correctness
 and the accuracy of the original machine-code analysis unproved.</p>
@@ -249,14 +286,15 @@ and the accuracy of the original machine-code analysis unproved.</p>
   <div class="bar"><h2 id="labTitle">Explore the traces</h2><form method="dialog"><button aria-label="Close">×</button></form></div>
   <article>
     <p id="provenance"></p>
+    <details id="programs"><summary>Inside the emitted programs</summary><div id="source"></div></details>
     <label for="sample">Input and encoder entry</label>
     <select id="sample"></select>
     <div id="result"></div>
     <label class="edit"><input type="checkbox" id="alter">Counterfactual · omit one scratch read</label>
     <p id="analysis" role="status"></p>
-    <table><thead id="cols"></thead><tbody id="record"></tbody></table>
+    <table id="events"><thead id="cols"></thead><tbody id="record"></tbody></table>
     <p>Addresses and values are hexadecimal. Width counts bytes. Scratch is temporary storage. The length routine makes no memory accesses.</p>
-    <details><summary>Inside the emitted programs</summary><div id="source"></div></details>
+
   </article>
 </dialog>
 <noscript><style>.lesson{display:none}#guide{display:block;position:static;max-height:none}form{display:none}</style></noscript>
@@ -452,7 +490,7 @@ function bitScene(beat, t, narrow) {
     const fx = cx - 3.5 * w;
     svg += fade(`<path d="M${fx} ${top - 6} v-12" stroke="${C.gold}"/>` +
       txt(fx, top - 25, flag, narrow ? 15 : 21, C.gold, sans), more);
-    brace(cx - 2.9 * w, cx + 3.9 * w, C.mint, payload, label * (1 - hex));
+    brace(cx - 2.9 * w, cx + 3.9 * w, C.mint, payload, label * (1 - span(flags, .29, .36)));
 
     // Four bits give one hex digit. Slide the two digits together under each byte.
     const digitSize = narrow ? 32 : 44;
@@ -486,8 +524,8 @@ function traceScene(beat, t, n) {
   if (rise < 1) art += opacity(bitScene('flags', 1, n), 1 - span(t, 0, .08));
   row.bytes.forEach((byte, i) => {
     const x = addrX(0x1000 + i);
-    art += opacity(ring(x, y, r + 7, C.mint) +
-      txt(x, y + r + (n ? 32 : 39), '0x' + (1000 + i), n ? 15 : 21, C.dim), rise);
+    art += opacity(ring(x, y, r + 7, C.mint), rise) + opacity(
+      txt(x, y + r + (n ? 32 : 39), '0x' + (1000 + i), n ? 15 : 21, C.dim), ask ? span(t, .28, .39) : 1);
     art += opacity(txt(x, mix(n ? 256 : 300, y + (n ? 10 : 15), rise), hex(byte),
       n ? 32 : 44, C.mint), ask ? span(t, 0, .075) : 1);
   });
@@ -571,7 +609,7 @@ function scratchScene(beat, t, n) {
   }
   const j = x(mismatch);
   const color = drop && close === 1 ? C.rose : C.gold;
-  art += opacity(path(`M${j} ${top - 15}V${bottom + 14}`, color, 1.5, 'stroke-dasharray="3 4"') +
+  art += opacity(path(`M${j} ${top - 15}V${top + 13}M${j} ${top + (n ? 39 : 49)}V${bottom + 14}`, color, 1.5, 'stroke-dasharray="3 4"') +
     txt(j, top - 23, '#' + (mismatch + 1), n ? 14 : 19, color), drop ? 1 : focus);
   for (const [i, y] of [top, bottom].entries()) {
     const current = i && close === 1 ? copy[mismatch] : events[mismatch];
@@ -613,10 +651,10 @@ function projectionScene(beat, t, narrow) {
 
   const forms = [['LLIL', 'Low level'], ['MLIL SSA', 'Medium level'], ['HLIL SSA', 'High level']];
   const routes = [['Lean', 'Interpret'], ['Sail', 'Compile & run'], ['LLVM IR', 'Run in VeIR']];
-  const move = emit ? span(t, .07, .23) : 0;
+  const move = emit ? span(t, .115, .26) : 0;
   const time = emit ? 1 : t;
   let lift = label(at(start), 'SQLite', 'x86-64');
-  let run = label(at(start), '', 'MLIL SSA');
+  let run = '';
   for (let i = 0; i < 3; i++) {
     const k = i - 1;
     const delay = .025 * i;
@@ -635,9 +673,10 @@ function projectionScene(beat, t, narrow) {
     }
   }
   const pos = at(mix(end, start, move));
-  const bn = label(pos, 'BNIL', '', C.mint);
-  return fade(lift, emit ? 1 - span(t, .01, .12) : 1) +
-    fade(bn, span(time, .555, .685)) + (emit ? fade(run, span(t, .23, .27)) +
+  const bn = label(pos, 'BNIL', '', C.mint) +
+    (emit ? fade(label(pos, '', 'MLIL SSA'), span(t, .09, .115)) : '');
+  return fade(lift, emit ? 1 - span(t, .01, .09) : 1) +
+    fade(bn, span(time, .555, .685)) + (emit ? fade(run, span(t, .26, .30)) +
       fade(label(at(end), 'Compare', 'observations', C.gold), span(t, .60, .72)) : '');
 }
 
@@ -754,7 +793,7 @@ function proofScene(beat, t, n) {
   const sample = pick(128), e = sample.events[1];
   const general = span(t, .49, .68);
   const mid = n ? 180 : 500, y = n ? 128 : 152;
-  const s = n ? 56 : 95, dx = n ? 121 : 312;
+  const s = n ? 43 : 95, dx = n ? 142 : 345;
   const address = '0x' + hex(e.addr);
   let art = txt(mid, n ? 27 : 35, 'load_store_byte', n ? 19 : 28, C.gold);
   for (let i = -2; i <= 2; i++) {
@@ -772,7 +811,7 @@ function proofScene(beat, t, n) {
   art += trail(mid - dx, mid, store, y0, y1) + trail(mid, mid + dx, read, y1, y0);
   art += txt(mid - dx, y0, 'write', n ? 17 : 25, C.dim, sans) +
     txt(mid + dx, y0, 'read', n ? 17 : 25, C.dim, sans);
-  art += opacity(glyph(mid, y1), store);
+  art += glyph(mid - dx, y1) + opacity(glyph(mid, y1), store);
   art += opacity(txt(mid, y + s / 2 + (n ? 27 : 35), address, n ? 18 : 24, C.dim), 1 - general) +
     opacity(txt(mid, y + s / 2 + (n ? 27 : 35), 'any address a', n ? 17 : 23, C.dim, sans), general);
   art += opacity(glyph(mid + dx, y1), read);
@@ -785,8 +824,9 @@ function limitScene(_, t, n) {
   const {cases, verification: v} = data;
   const mid = n ? 180 : 500, left = n ? 69 : 180, right = n ? 348 : 932;
   let art = txt(mid, n ? 27 : 35, '37 cases × 3 lifts = ' + v.trials + ' trials', n ? 21 : 33, C.ink, serif);
+  art += txt(mid, n ? 51 : 62, 'Events per case   ·   gold = direct helper calls', n ? 14 : 19, C.dim, sans);
   v.tiers.forEach((tier, j) => {
-    const y = (n ? 98 : 119) + j * (n ? 58 : 64);
+    const y = (n ? 101 : 121) + j * (n ? 58 : 64);
     art += txt(left - (n ? 9 : 22), y, tier.split('_')[0].toUpperCase(), n ? 15 : 22, C.dim, 'style="text-anchor:end"');
     art += path(`M${left - 3} ${y}H${right + 4}`);
     cases.forEach((sample, i) => {
@@ -834,7 +874,7 @@ function add(id, seconds, chapter, title, line, description, draw, actions) {
 }
 add('puzzle', 7, 'Question',
   'If two programs return the same number, <br>did they really do the <em>same thing?</em>',
-  'Imagine two encoders. Both leave <b>81 00</b> in memory. Both report <b>2</b> bytes. Follow the writes from left to right.',
+  'Imagine two encoders. Both leave <b>81&nbsp;00</b> in memory. Both report <b>2</b> bytes. Follow the writes from left to right.',
   'Two possible encoders write bytes in opposite orders, 00 then 81 or 81 then 00. Both return 2.',
   (_, t, n) => puzzle(t, n));
 add('seven', 9, 'Bits',
@@ -855,16 +895,14 @@ add('predict', 7, 'Order',
   'At address 0x1000 is 81. At the next address, 0x1001, is 00. Which came first in time?', traceScene,
   () => {
     for (const byte of pick(128).bytes) action(hex(byte) + ' first', () => {
-      const playing = running;
       const correct = BigInt(pick(128).events[0].value) === BigInt(byte);
-      seek(beats.find(b => b.id === 'writes').start, !playing);
+      reveal('writes');
       $('story').innerHTML = (correct ? 'You got it. ' : 'A twist! ') + current.line;
-      if (playing) toggle();
     });
   });
 add('writes', 8, 'Order',
   'The right byte <em>arrives first.</em>',
-  'The encoder writes <b>00</b> at the higher address, then <b>81</b> at the lower one. The final bytes hide that reversal.',
+  'It’s A from our puzzle. The encoder writes <b>00</b> at the higher address, then <b>81</b> at the lower one.',
   'Two crossed paths connect address order, 81 then 00, to time order, 00 then 81. Each store writes one byte.', traceScene);
 add('reads', 10, 'Order',
   'Now read it <em>back.</em>',
@@ -877,41 +915,46 @@ add('lift', 10, 'Routes',
 add('emit', 11, 'Routes',
   'One program, <em>three routes.</em>',
   'Lean interprets the program directly. Two translators project it into Sail source we can compile, and LLVM operations that VeIR can interpret.',
-  'Each of the three imports takes all three routes. We compare what each execution returns and does to memory.', projectionScene);
+  'Follow the middle import, MLIL SSA. Each of the three imports takes all three routes. We compare what each execution returns and does to memory.', projectionScene,
+  () => action('Compare the emitted stores', showSource));
 add('contract', 11, 'Routes',
   'What must <em>agree?</em>',
-  'All routes must return normally. A trap fails the test. We compare the three counts, decoded number, bytes, write bounds and <b>every event in order.</b>',
-  'For 128, encode, decode and measure each return 2. Event 2 is an encoder store at 0x1000 of width one and value 81 hex. Measure touches no memory.', contractScene);
+  'Our test rejects traps. It compares returns, decoded number, bytes, write bounds and <b>every event in order</b>. Other contracts might allow reordering.',
+  'All routes must return normally. For 128, encode, decode and measure each return 2. Event 2 is an encoder store at 0x1000 of width one and value 81 hex. Measure touches no memory.', contractScene);
 add('scratch', 10, 'Test',
   'What if one read <em>vanished?</em>',
-  'A larger number needs scratch space, a temporary work area. Here is the recorded trace and an identical copy. Watch event <b>25</b>.',
-  'At 2 to the power 49, the trace has 35 events. Number 25 reads a zero byte from temporary storage. The three routines return 8, 8 and 8.', scratchScene);
+  'For this eight-byte number, the encoder builds bytes backwards in temporary memory called <b>scratch</b>. Watch event 25 in the recording and its copy.',
+  'At 2 to the power 49, the trace has 35 events. Number 25 reads a zero byte from temporary storage. The three routines return 8, 8 and 8.', scratchScene,
+  () => action('Erase one read', () => reveal('drop')));
 add('drop', 11, 'Test',
   'Even the <em>byte</em> agrees.',
   'Erase the last scratch read from the copy. The next event slides left. Both say <b>00</b>, but one is a read and one is a write. The comparison fails.',
   'Counterfactual copy only. At event 25, a read from 0x3FF6 now faces a write to 0x1007. Reported returns and final bytes still match.', scratchScene,
-  () => action('Inspect the difference', () => explore(2n ** 49n, true)));
+  () => {
+    action('Restore read', () => step(-1));
+    action('Compare rows', () => explore(2n ** 49n, true));
+  });
 add('nine', 8, 'Boundary',
-  'What happens at <em>one more?</em>',
+  'What if we add <em>one?</em>',
   'At 2⁶³ − 1, encode, decode and measure all return <b>9</b>. The next number needs a 64th bit. Which count will change?',
   'Sixty-three significant bits fill nine groups of seven. The ninth SQLite byte has one more place available.',
   (id, t, n) => wideScene(id, t, n, pick(2n ** 63n - 1n)));
 add('ten', 11, 'Boundary',
   'Nine, nine… <em>ten?</em>',
-  'SQLite spends all eight bits of byte nine on data. That makes <b>8 × 7 + 8 = 64</b>. The separate length routine keeps counting groups of seven.',
+  'All three routes agree. Byte nine holds eight data bits, so <b>8 × 7 + 8 = 64</b>. The length routine still counts groups of seven.',
   'At 2 to the power 63, encode and decode still return 9, while measure returns 10. All three execution routes reproduce this split.',
   (id, t, n) => wideScene(id, t, n, pick(2n ** 63n)));
 add('proof', 12, 'Proof',
-  'One byte we can <em>prove.</em>',
-  'Return to <b>81</b>. With one byte, either byte order has just one position. Look up the address just written and you get that byte back.',
+  'Why does the <em>read</em> work?',
+  'Lean proves this for <b>any byte</b>. Read the address just written and you get that byte back. Either byte order has only one position.',
   'Lean proves load_store_byte for any memory, address and byte, in either byte order. An immediate one-byte read at the same address succeeds with that value.', proofScene);
 add('duplicate', 12, 'Proof',
   'Can we erase a <em>write?</em>',
-  'In a separate one-byte BNIL program, writing twice or once gives the same answer. Only the trace remembers. With no write, the read traps.',
+  'A separate BNIL program writes <b>81 hex</b> (129) twice or once. Only the trace changes. Skip both writes and the uninitialized read traps.',
   'Lean proves these outcomes for every byte in this program. The example shows hex 81, or 129. Both successful runs return 129 and leave 81 in memory.', duplicateScene);
 add('limit', 12, 'Proof',
-  'How far does the <em>evidence</em> reach?',
-  'All three routes agree on these cases. A shared mistake in the lift could survive every check. General projection soundness remains open.',
+  'How far can we <em>generalize?</em>',
+  'The routes agree here. All could share an error in the lift from machine code. Proving that translation preserves behavior in general is still open.',
   'Each bar counts events in one case. At each lift level we checked 34 public inputs and 3 direct helper calls in gold. These finite comparisons do not prove every translation correct.', limitScene,
   () => action('Explore all 37 cases', () => explore(128)));
 
@@ -919,7 +962,7 @@ const total = beats.at(-1).end;
 const phone = matchMedia('(max-width: 700px)');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-let position = 0, current, running = false, speed = 1, last, frame;
+let position = 0, current, running = false, speed = 1, last, frame, stopAt = total;
 const chapters = new Map();
 for (const beat of beats) {
   if (chapters.has(beat.chapter)) continue;
@@ -946,10 +989,10 @@ function render(force = false) {
     $('label').textContent = chapters.get(beat.chapter).dataset.index + '  /  ' + beat.chapter;
     $('title').innerHTML = beat.title;
     $('story').innerHTML = beat.line;
-    $('description').textContent = beat.description;
+    $('description').textContent = $('title').textContent + ' ' + beat.description;
     $('actions').replaceChildren();
     if (beat.actions) beat.actions();
-    for (const [name, button] of chapters) button.toggleAttribute('aria-current', name === beat.chapter);
+    for (const [name, button] of chapters) button.setAttribute('aria-current', name === beat.chapter ? 'step' : 'false');
     $('prev').disabled = beat === beats[0];
     $('next').disabled = beat === beats.at(-1);
   }
@@ -969,15 +1012,16 @@ function pause() {
   playLabel();
 }
 function tick(now) {
-  position = Math.min(total, position + Math.max(0, now - last) * speed / 1000);
+  position = Math.min(stopAt, position + Math.max(0, now - last) * speed / 1000);
   last = now;
   render();
-  if (position >= total) pause();
+  if (position >= stopAt) pause();
   else frame = requestAnimationFrame(tick);
 }
 function toggle() {
   if (running) return pause();
   if (position >= total) position = 0;
+  stopAt = total;
   running = true;
   playLabel();
   last = performance.now();
@@ -989,6 +1033,15 @@ function seek(time, hold = false) {
   position = hold && beat && beat !== beats[0] ? time + beat.seconds * .8 : time;
   pause();
   render(true);
+}
+// Answering a prediction while paused plays just its reveal.
+function reveal(id) {
+  const beat = beats.find(b => b.id === id);
+  const resume = running;
+  seek(beat.start, !resume && reduce.matches);
+  if (!resume && reduce.matches) return;
+  toggle();
+  if (!resume) stopAt = beat.start + beat.seconds * .8;
 }
 function step(delta) {
   const beat = beats[beats.indexOf(current) + delta];
@@ -1061,23 +1114,38 @@ function showRecord() {
     `First mismatch at event #${mismatch + 1}. The copy omits the final scratch read. All reported results and final bytes stay fixed.` :
     `${sample.events.length} events in time order. ` + (at < 0 ? 'This case uses no scratch memory.' : 'The original record stays intact.');
   $('analysis').classList.toggle('alert', editing);
-  const headings = editing ? ['#', 'Recorded', 'Counterfactual'] : ['#', 'Phase', 'Operation', 'Address', 'Width', 'Value'];
+  const headings = editing ? ['#', 'Recorded', 'Counterfactual'] : ['#', 'Phase', 'Op', 'Addr', 'Size', 'Value'];
+  $('events').classList.toggle('paired', editing);
   $('cols').innerHTML = '<tr>' + headings.map(h => `<th scope="col">${h}</th>`).join('') + '</tr>';
   const format = e => [e.phase, e.op === 'store' ? 'write' : 'read', '0x' + hex(e.addr),
     e.width + ' B', hex(e.value, e.width * 2)];
   $('record').innerHTML = sample.events.map((e, i) => {
-    const paired = editing ? [format(e).join(' '), copy[i] ? format(copy[i]).join(' ') : 'End of copy'] : format(e);
+    const summary = event => {
+      const [phase, op, addr, size, value] = format(event);
+      return [phase + ' ' + op, addr + ' ' + size, value].join(phone.matches ? '\n' : ' ');
+    };
+    const paired = editing ? [summary(e), copy[i] ? summary(copy[i]) : 'End of copy'] : format(e);
     return `<tr class="${editing && i === mismatch ? 'mismatch' : ''}"><th scope="row">${i + 1}</th>` +
       paired.map(col => `<td>${esc(col)}</td>`).join('') + '</tr>';
   }).join('');
 }
 order.onchange = () => { $('alter').checked = false; showRecord(); };
-$('alter').onchange = showRecord;
+$('alter').onchange = () => {
+  showRecord();
+  if ($('alter').checked) document.querySelector('.mismatch').scrollIntoView({block: 'center'});
+};
+function showSource() {
+  explore(128);
+  $('programs').open = true;
+  $('programs').scrollIntoView();
+}
 function explore(input, edit = false) {
   order.value = data.cases.indexOf(pick(input));
   $('alter').checked = edit;
+  $('programs').open = false;
   showRecord();
   openDialog('lab');
+  if (edit) document.querySelector('.mismatch').scrollIntoView({block: 'center'});
 }
 $('explore').onclick = () => {
   const id = current.id;

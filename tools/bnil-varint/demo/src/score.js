@@ -6,7 +6,7 @@ function add(id, seconds, chapter, title, line, description, draw, actions) {
 }
 add('puzzle', 7, 'Question',
   'If two programs return the same number, <br>did they really do the <em>same thing?</em>',
-  'Imagine two encoders. Both leave <b>81 00</b> in memory. Both report <b>2</b> bytes. Follow the writes from left to right.',
+  'Imagine two encoders. Both leave <b>81&nbsp;00</b> in memory. Both report <b>2</b> bytes. Follow the writes from left to right.',
   'Two possible encoders write bytes in opposite orders, 00 then 81 or 81 then 00. Both return 2.',
   (_, t, n) => puzzle(t, n));
 add('seven', 9, 'Bits',
@@ -27,16 +27,14 @@ add('predict', 7, 'Order',
   'At address 0x1000 is 81. At the next address, 0x1001, is 00. Which came first in time?', traceScene,
   () => {
     for (const byte of pick(128).bytes) action(hex(byte) + ' first', () => {
-      const playing = running;
       const correct = BigInt(pick(128).events[0].value) === BigInt(byte);
-      seek(beats.find(b => b.id === 'writes').start, !playing);
+      reveal('writes');
       $('story').innerHTML = (correct ? 'You got it. ' : 'A twist! ') + current.line;
-      if (playing) toggle();
     });
   });
 add('writes', 8, 'Order',
   'The right byte <em>arrives first.</em>',
-  'The encoder writes <b>00</b> at the higher address, then <b>81</b> at the lower one. The final bytes hide that reversal.',
+  'It’s A from our puzzle. The encoder writes <b>00</b> at the higher address, then <b>81</b> at the lower one.',
   'Two crossed paths connect address order, 81 then 00, to time order, 00 then 81. Each store writes one byte.', traceScene);
 add('reads', 10, 'Order',
   'Now read it <em>back.</em>',
@@ -49,40 +47,45 @@ add('lift', 10, 'Routes',
 add('emit', 11, 'Routes',
   'One program, <em>three routes.</em>',
   'Lean interprets the program directly. Two translators project it into Sail source we can compile, and LLVM operations that VeIR can interpret.',
-  'Each of the three imports takes all three routes. We compare what each execution returns and does to memory.', projectionScene);
+  'Follow the middle import, MLIL SSA. Each of the three imports takes all three routes. We compare what each execution returns and does to memory.', projectionScene,
+  () => action('Compare the emitted stores', showSource));
 add('contract', 11, 'Routes',
   'What must <em>agree?</em>',
-  'All routes must return normally. A trap fails the test. We compare the three counts, decoded number, bytes, write bounds and <b>every event in order.</b>',
-  'For 128, encode, decode and measure each return 2. Event 2 is an encoder store at 0x1000 of width one and value 81 hex. Measure touches no memory.', contractScene);
+  'Our test rejects traps. It compares returns, decoded number, bytes, write bounds and <b>every event in order</b>. Other contracts might allow reordering.',
+  'All routes must return normally. For 128, encode, decode and measure each return 2. Event 2 is an encoder store at 0x1000 of width one and value 81 hex. Measure touches no memory.', contractScene);
 add('scratch', 10, 'Test',
   'What if one read <em>vanished?</em>',
-  'A larger number needs scratch space, a temporary work area. Here is the recorded trace and an identical copy. Watch event <b>25</b>.',
-  'At 2 to the power 49, the trace has 35 events. Number 25 reads a zero byte from temporary storage. The three routines return 8, 8 and 8.', scratchScene);
+  'For this eight-byte number, the encoder builds bytes backwards in temporary memory called <b>scratch</b>. Watch event 25 in the recording and its copy.',
+  'At 2 to the power 49, the trace has 35 events. Number 25 reads a zero byte from temporary storage. The three routines return 8, 8 and 8.', scratchScene,
+  () => action('Erase one read', () => reveal('drop')));
 add('drop', 11, 'Test',
   'Even the <em>byte</em> agrees.',
   'Erase the last scratch read from the copy. The next event slides left. Both say <b>00</b>, but one is a read and one is a write. The comparison fails.',
   'Counterfactual copy only. At event 25, a read from 0x3FF6 now faces a write to 0x1007. Reported returns and final bytes still match.', scratchScene,
-  () => action('Inspect the difference', () => explore(2n ** 49n, true)));
+  () => {
+    action('Restore read', () => step(-1));
+    action('Compare rows', () => explore(2n ** 49n, true));
+  });
 add('nine', 8, 'Boundary',
-  'What happens at <em>one more?</em>',
+  'What if we add <em>one?</em>',
   'At 2⁶³ − 1, encode, decode and measure all return <b>9</b>. The next number needs a 64th bit. Which count will change?',
   'Sixty-three significant bits fill nine groups of seven. The ninth SQLite byte has one more place available.',
   (id, t, n) => wideScene(id, t, n, pick(2n ** 63n - 1n)));
 add('ten', 11, 'Boundary',
   'Nine, nine… <em>ten?</em>',
-  'SQLite spends all eight bits of byte nine on data. That makes <b>8 × 7 + 8 = 64</b>. The separate length routine keeps counting groups of seven.',
+  'All three routes agree. Byte nine holds eight data bits, so <b>8 × 7 + 8 = 64</b>. The length routine still counts groups of seven.',
   'At 2 to the power 63, encode and decode still return 9, while measure returns 10. All three execution routes reproduce this split.',
   (id, t, n) => wideScene(id, t, n, pick(2n ** 63n)));
 add('proof', 12, 'Proof',
-  'One byte we can <em>prove.</em>',
-  'Return to <b>81</b>. With one byte, either byte order has just one position. Look up the address just written and you get that byte back.',
+  'Why does the <em>read</em> work?',
+  'Lean proves this for <b>any byte</b>. Read the address just written and you get that byte back. Either byte order has only one position.',
   'Lean proves load_store_byte for any memory, address and byte, in either byte order. An immediate one-byte read at the same address succeeds with that value.', proofScene);
 add('duplicate', 12, 'Proof',
   'Can we erase a <em>write?</em>',
-  'In a separate one-byte BNIL program, writing twice or once gives the same answer. Only the trace remembers. With no write, the read traps.',
+  'A separate BNIL program writes <b>81 hex</b> (129) twice or once. Only the trace changes. Skip both writes and the uninitialized read traps.',
   'Lean proves these outcomes for every byte in this program. The example shows hex 81, or 129. Both successful runs return 129 and leave 81 in memory.', duplicateScene);
 add('limit', 12, 'Proof',
-  'How far does the <em>evidence</em> reach?',
-  'All three routes agree on these cases. A shared mistake in the lift could survive every check. General projection soundness remains open.',
+  'How far can we <em>generalize?</em>',
+  'The routes agree here. All could share an error in the lift from machine code. Proving that translation preserves behavior in general is still open.',
   'Each bar counts events in one case. At each lift level we checked 34 public inputs and 3 direct helper calls in gold. These finite comparisons do not prove every translation correct.', limitScene,
   () => action('Explore all 37 cases', () => explore(128)));

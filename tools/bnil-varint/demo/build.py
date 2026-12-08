@@ -16,7 +16,9 @@ def assemble():
     events = sum(len(row["events"]) for row in data["cases"])
     if (len(data["cases"]), len(v["tiers"]), v["trials"], v["events"], events) != (37, 3, 111, 2199, 733):
         raise ValueError("The lesson needs the complete replay corpus")
-    read = lambda name: (SRC / name).read_text(encoding="utf-8")
+    def read(name):
+        return (SRC / name).read_text(encoding="utf-8")
+
     page = read("page.html")
     parts = {
         "style": read("style.css"),

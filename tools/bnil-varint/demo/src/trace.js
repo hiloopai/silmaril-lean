@@ -13,8 +13,8 @@ function traceScene(beat, t, n) {
   if (rise < 1) art += opacity(bitScene('flags', 1, n), 1 - span(t, 0, .08));
   row.bytes.forEach((byte, i) => {
     const x = addrX(0x1000 + i);
-    art += opacity(ring(x, y, r + 7, C.mint) +
-      txt(x, y + r + (n ? 32 : 39), '0x' + (1000 + i), n ? 15 : 21, C.dim), rise);
+    art += opacity(ring(x, y, r + 7, C.mint), rise) + opacity(
+      txt(x, y + r + (n ? 32 : 39), '0x' + (1000 + i), n ? 15 : 21, C.dim), ask ? span(t, .28, .39) : 1);
     art += opacity(txt(x, mix(n ? 256 : 300, y + (n ? 10 : 15), rise), hex(byte),
       n ? 32 : 44, C.mint), ask ? span(t, 0, .075) : 1);
   });
@@ -98,7 +98,7 @@ function scratchScene(beat, t, n) {
   }
   const j = x(mismatch);
   const color = drop && close === 1 ? C.rose : C.gold;
-  art += opacity(path(`M${j} ${top - 15}V${bottom + 14}`, color, 1.5, 'stroke-dasharray="3 4"') +
+  art += opacity(path(`M${j} ${top - 15}V${top + 13}M${j} ${top + (n ? 39 : 49)}V${bottom + 14}`, color, 1.5, 'stroke-dasharray="3 4"') +
     txt(j, top - 23, '#' + (mismatch + 1), n ? 14 : 19, color), drop ? 1 : focus);
   for (const [i, y] of [top, bottom].entries()) {
     const current = i && close === 1 ? copy[mismatch] : events[mismatch];

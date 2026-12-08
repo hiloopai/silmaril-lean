@@ -29,7 +29,7 @@ function proofScene(beat, t, n) {
   const sample = pick(128), e = sample.events[1];
   const general = span(t, .49, .68);
   const mid = n ? 180 : 500, y = n ? 128 : 152;
-  const s = n ? 56 : 95, dx = n ? 121 : 312;
+  const s = n ? 43 : 95, dx = n ? 142 : 345;
   const address = '0x' + hex(e.addr);
   let art = txt(mid, n ? 27 : 35, 'load_store_byte', n ? 19 : 28, C.gold);
   for (let i = -2; i <= 2; i++) {
@@ -47,7 +47,7 @@ function proofScene(beat, t, n) {
   art += trail(mid - dx, mid, store, y0, y1) + trail(mid, mid + dx, read, y1, y0);
   art += txt(mid - dx, y0, 'write', n ? 17 : 25, C.dim, sans) +
     txt(mid + dx, y0, 'read', n ? 17 : 25, C.dim, sans);
-  art += opacity(glyph(mid, y1), store);
+  art += glyph(mid - dx, y1) + opacity(glyph(mid, y1), store);
   art += opacity(txt(mid, y + s / 2 + (n ? 27 : 35), address, n ? 18 : 24, C.dim), 1 - general) +
     opacity(txt(mid, y + s / 2 + (n ? 27 : 35), 'any address a', n ? 17 : 23, C.dim, sans), general);
   art += opacity(glyph(mid + dx, y1), read);
@@ -60,8 +60,9 @@ function limitScene(_, t, n) {
   const {cases, verification: v} = data;
   const mid = n ? 180 : 500, left = n ? 69 : 180, right = n ? 348 : 932;
   let art = txt(mid, n ? 27 : 35, '37 cases × 3 lifts = ' + v.trials + ' trials', n ? 21 : 33, C.ink, serif);
+  art += txt(mid, n ? 51 : 62, 'Events per case   ·   gold = direct helper calls', n ? 14 : 19, C.dim, sans);
   v.tiers.forEach((tier, j) => {
-    const y = (n ? 98 : 119) + j * (n ? 58 : 64);
+    const y = (n ? 101 : 121) + j * (n ? 58 : 64);
     art += txt(left - (n ? 9 : 22), y, tier.split('_')[0].toUpperCase(), n ? 15 : 22, C.dim, 'style="text-anchor:end"');
     art += path(`M${left - 3} ${y}H${right + 4}`);
     cases.forEach((sample, i) => {

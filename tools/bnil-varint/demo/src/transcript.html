@@ -26,7 +26,11 @@ Lean interprets the program directly. Two translators produce Sail source
 that compiles to a native program and LLVM operations that VeIR interprets.</p>
 <p>All three routes must finish normally. A trap fails the test. We compare
 returns, output bytes, decoded value, write bounds and the ordered trace.
-Each event gives the phase, read or write, address, width and value.</p>
+Each event gives the phase, read or write, address, width and value.
+This contract includes explicit codec accesses, even those to temporary memory.
+It excludes instruction fetch and the implicit return-address pop.
+An optimization judged only by its final result might be allowed to reorder
+writes. This test would notice.</p>
 
 <h3>Erase one read</h3>
 <p>At 2⁴⁹ the encoder uses temporary storage called scratch. In a
@@ -49,7 +53,7 @@ the same address succeeds and gives back its value. A single byte has only
 one position in either order. Looking up the address retrieves the entry
 just inserted.</p>
 <p>A separate one-byte BNIL program starts with fresh memory at <code>0x1000</code>. Write <code>81</code> twice or once, then read it. Both runs leave <code>81</code> in memory and return 129. Their traces differ by one write. With no write, the read traps. Lean proves all three outcomes for every byte in <code>oneMoreWrite</code>.</p>
-<p>The theorem covers Lean’s memory functions. The replay found agreement
+<p>The two theorems concern Lean’s memory functions and interpreter. The replay found agreement
 across 37 cases at three levels, or 111 trials and 2,199 events. We show
 one recorded trace per case. This leaves general translation correctness
 and the accuracy of the original machine-code analysis unproved.</p>

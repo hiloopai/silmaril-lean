@@ -2,7 +2,7 @@ const total = beats.at(-1).end;
 const phone = matchMedia('(max-width: 700px)');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-let position = 0, current, running = false, speed = 1, last, frame;
+let position = 0, current, running = false, speed = 1, last, frame, stopAt = total;
 const chapters = new Map();
 for (const beat of beats) {
   if (chapters.has(beat.chapter)) continue;
@@ -29,10 +29,10 @@ function render(force = false) {
     $('label').textContent = chapters.get(beat.chapter).dataset.index + '  /  ' + beat.chapter;
     $('title').innerHTML = beat.title;
     $('story').innerHTML = beat.line;
-    $('description').textContent = beat.description;
+    $('description').textContent = $('title').textContent + ' ' + beat.description;
     $('actions').replaceChildren();
     if (beat.actions) beat.actions();
-    for (const [name, button] of chapters) button.toggleAttribute('aria-current', name === beat.chapter);
+    for (const [name, button] of chapters) button.setAttribute('aria-current', name === beat.chapter ? 'step' : 'false');
     $('prev').disabled = beat === beats[0];
     $('next').disabled = beat === beats.at(-1);
   }
@@ -52,15 +52,16 @@ function pause() {
   playLabel();
 }
 function tick(now) {
-  position = Math.min(total, position + Math.max(0, now - last) * speed / 1000);
+  position = Math.min(stopAt, position + Math.max(0, now - last) * speed / 1000);
   last = now;
   render();
-  if (position >= total) pause();
+  if (position >= stopAt) pause();
   else frame = requestAnimationFrame(tick);
 }
 function toggle() {
   if (running) return pause();
   if (position >= total) position = 0;
+  stopAt = total;
   running = true;
   playLabel();
   last = performance.now();
@@ -72,6 +73,15 @@ function seek(time, hold = false) {
   position = hold && beat && beat !== beats[0] ? time + beat.seconds * .8 : time;
   pause();
   render(true);
+}
+// Answering a prediction while paused plays just its reveal.
+function reveal(id) {
+  const beat = beats.find(b => b.id === id);
+  const resume = running;
+  seek(beat.start, !resume && reduce.matches);
+  if (!resume && reduce.matches) return;
+  toggle();
+  if (!resume) stopAt = beat.start + beat.seconds * .8;
 }
 function step(delta) {
   const beat = beats[beats.indexOf(current) + delta];

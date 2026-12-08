@@ -27,10 +27,10 @@ function projectionScene(beat, t, narrow) {
 
   const forms = [['LLIL', 'Low level'], ['MLIL SSA', 'Medium level'], ['HLIL SSA', 'High level']];
   const routes = [['Lean', 'Interpret'], ['Sail', 'Compile & run'], ['LLVM IR', 'Run in VeIR']];
-  const move = emit ? span(t, .07, .23) : 0;
+  const move = emit ? span(t, .115, .26) : 0;
   const time = emit ? 1 : t;
   let lift = label(at(start), 'SQLite', 'x86-64');
-  let run = label(at(start), '', 'MLIL SSA');
+  let run = '';
   for (let i = 0; i < 3; i++) {
     const k = i - 1;
     const delay = .025 * i;
@@ -49,8 +49,9 @@ function projectionScene(beat, t, narrow) {
     }
   }
   const pos = at(mix(end, start, move));
-  const bn = label(pos, 'BNIL', '', C.mint);
-  return fade(lift, emit ? 1 - span(t, .01, .12) : 1) +
-    fade(bn, span(time, .555, .685)) + (emit ? fade(run, span(t, .23, .27)) +
+  const bn = label(pos, 'BNIL', '', C.mint) +
+    (emit ? fade(label(pos, '', 'MLIL SSA'), span(t, .09, .115)) : '');
+  return fade(lift, emit ? 1 - span(t, .01, .09) : 1) +
+    fade(bn, span(time, .555, .685)) + (emit ? fade(run, span(t, .26, .30)) +
       fade(label(at(end), 'Compare', 'observations', C.gold), span(t, .60, .72)) : '');
 }

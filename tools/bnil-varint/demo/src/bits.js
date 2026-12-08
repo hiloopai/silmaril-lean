@@ -82,7 +82,7 @@ function bitScene(beat, t, narrow) {
     const fx = cx - 3.5 * w;
     svg += fade(`<path d="M${fx} ${top - 6} v-12" stroke="${C.gold}"/>` +
       txt(fx, top - 25, flag, narrow ? 15 : 21, C.gold, sans), more);
-    brace(cx - 2.9 * w, cx + 3.9 * w, C.mint, payload, label * (1 - hex));
+    brace(cx - 2.9 * w, cx + 3.9 * w, C.mint, payload, label * (1 - span(flags, .29, .36)));
 
     // Four bits give one hex digit. Slide the two digits together under each byte.
     const digitSize = narrow ? 32 : 44;

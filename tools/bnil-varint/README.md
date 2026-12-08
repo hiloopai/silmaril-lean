@@ -1,5 +1,9 @@
 # BNIL SQLite varint replay
 
+[**The memory trace**](demo/README.md) is an interactive introduction to what the
+replay checks. Download [index.html](demo/index.html) and double-click it to
+watch the lesson or explore all 37 recorded cases offline.
+
 From the repository root, run:
 
 ```sh
