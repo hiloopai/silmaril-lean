@@ -5,6 +5,7 @@ import Silmaril.Proofs.Formats.Arrow.BodyCompression.Readback
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Unique
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Complete
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.BufferComplete
+import Silmaril.Proofs.Formats.Arrow.BodyCompression.BatchComplete
 
 public section
 
@@ -235,5 +236,49 @@ theorem readBuffers_complete {limits : Limits} {declared : Nat} {body : KBytes}
       ∀ buffer ∈ out, buffer.bytes.wf = true :=
   Proofs.Formats.Arrow.BodyCompression.BufferComplete.readBuffers_complete wire bodyBound
     countBound extent aligned compact perBuffer compressed frameWork
+
+/-- Completeness of the BUFFER/ZSTD record reader over `BatchWire`. The
+reader returns the witness's fields, metadata and typed columns exactly, and
+buffers with the same plans and logical bytes. The buffer byte trees are well
+formed but may differ from the witness's; the columns are carried across
+equal byte contents.
+
+The witness discharges these guards:
+
+* the schema and record metadata size caps, since the schema and metadata
+  reads check them (`readSchema_len`, `readMetadata_len`);
+* the body cap, the declared length and alignment, and body well-formedness;
+* the batch layout and the observation budget;
+* descriptor planning, the aggregate expansion budget and every expansion.
+
+The remaining admission premises are guards that `BatchWire` does not
+mention:
+
+* the `compactSource 32` rope guard on the schema, record and body bytes;
+* the schema-name budget, a computational premise: the name charge that
+  `schemaNameBytes` computes, within `limits.schemaNameBytes`;
+* the per-buffer and compressed-byte budgets, stated declaratively;
+* the frame-work preflight `Internal.measureFrameWork` on the witness's
+  plans, a computational premise. -/
+theorem readBatch_complete {limits : Limits} {schema record body : KBytes}
+    {observed : Observed} (wire : BatchWire limits schema record body observed)
+    (compactSchema : Internal.compactSource 32 schema = true)
+    (compactRecord : Internal.compactSource 32 record = true)
+    (compactBody : Internal.compactSource 32 body = true)
+    (names : ∃ charged, schemaNameBytes limits.observation.ipc schema = .ok charged ∧
+      charged ≤ limits.schemaNameBytes)
+    (perBuffer : ∀ buffer ∈ observed.buffers,
+      Internal.wireCharge buffer.plan + buffer.bytes.len ≤ limits.bufferBytes)
+    (compressed : (observed.buffers.map (Internal.wireCharge ·.plan)).sum ≤
+      limits.compressedBytes)
+    (frameWork : ∃ work,
+      Internal.measureFrameWork limits body (observed.buffers.map (·.plan)) = .ok work) :
+    ∃ out, readBatch limits schema record body = .ok out ∧ out.fields = observed.fields ∧
+      out.metadata = observed.metadata ∧
+      out.buffers.map (·.plan) = observed.buffers.map (·.plan) ∧
+      out.buffers.map (·.bytes.toList) = observed.buffers.map (·.bytes.toList) ∧
+      out.columns = observed.columns :=
+  Proofs.Formats.Arrow.BodyCompression.BatchComplete.readBatch_complete wire compactSchema
+    compactRecord compactBody names perBuffer compressed frameWork
 
 end Silmaril.Formats.Arrow.BodyCompression

@@ -12,3 +12,5 @@ open Silmaril.Formats.Arrow.BodyCompression in
 #print axioms Internal.checkExpansion_of_buffersWire
 open Silmaril.Formats.Arrow.BodyCompression in
 #print axioms readBuffers_complete
+open Silmaril.Formats.Arrow.BodyCompression in
+#print axioms readBatch_complete

@@ -822,8 +822,23 @@ count, history work and entropy work from the raw block headers, before any
 block is decoded, and a declarative characterization of that charge is still
 missing. The relation itself does not depend on reader success.
 
-Record and Feather V2 file completeness for the Zstd point are not yet
-proved.
+The record reader is complete over `BatchWire` too
+(`BodyCompression.readBatch_complete`). It returns the witness's fields,
+metadata and typed columns exactly, and buffers with the same plans and
+logical bytes. The columns are carried across equal byte contents, because the
+reader decodes them from its own expanded trees.
+
+The witness also discharges the schema and record metadata size caps, since
+the metadata reads check them. The record-level admission premises beyond the
+descriptor list are:
+
+* the `compactSource 32` guard on the schema and record bytes;
+* the schema-name budget, a computational premise: the charge that
+  `schemaNameBytes` computes;
+* the buffer-byte and compressed-byte budgets and the frame-work premise,
+  as above.
+
+Feather V2 file completeness for the Zstd point is not yet proved.
 
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
 `Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The
