@@ -28,9 +28,9 @@ The unit at a span `X` is the map `ParseCST.toOfRel` into the canonical span of 
 support, with identity endpoint maps.  The counit at a relation `R` is the identity
 square from the support of `ofRel R`, which is `R` (`ParseCST.support_ofRel`); it
 is an isomorphism.  Hence each canonical-span functor is fully faithful
-(`canonicalFullyFaithful`) and `Reflective`: relational parsers are the reflective
-subcategory of witness-carrying parsers with at most one witness per parse, and
-erasure is the reflector.
+(`canonicalFullyFaithful`) and `Reflective`: through canonical spans (which have one
+witness per related pair), relational parsers form a reflective subcategory of
+witness-carrying parsers, and erasure is the reflector.
 
 ## Compatibility
 
