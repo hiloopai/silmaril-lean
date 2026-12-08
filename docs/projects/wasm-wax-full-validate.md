@@ -371,8 +371,21 @@ executable checks. `CompleteCast/Tests` derives the verdict of a module with rea
 `br_on_cast` and `br_on_cast_fail` and a dead `br_on_cast`; the descriptor variants are
 proved but not tested on a concrete module.
 
-**Not proved yet:** `ref.get_desc` (the exactness of its result follows the operand) and
-legacy `try`.
+### `ref.get_desc` (`CompleteDesc`)
+
+`fragGL` is `fragKL` plus `ref.get_desc`, anywhere, dead code included. The checker infers
+the descriptor's exactness from the operand, so it may push `(ref (exact d))` where a
+derivation chose `(ref d)`. The proof therefore uses `Ctx.DescLaws`: an exact type is below
+the inexact one, and descriptor indices are type indices. `moduleCtx_descLaws` proves both
+for module contexts once `checkTypes` passes: the first by reflexivity of the canonical
+classes, the second from the descriptor clauses. `checkBody_completeGL` and
+`checkModule_ok_iff_bodyGL` are the body and module statements. At module level the context
+laws are discharged; the fragment hypothesis and the proposal gate, `checkTypes` and
+`checkDecls` remain. As before, this is body acceptance only. `CompleteDesc/Tests` is a
+descriptor fixture: a module with a described struct and its descriptor, and
+`ref.get_desc` on an inexact operand, an exact operand and a `bot` operand.
+
+**Not proved yet:** legacy `try`.
 
 ## Metadata, separate from validity
 
