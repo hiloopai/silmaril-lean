@@ -210,7 +210,7 @@ inductive Expr where
   | neg (operand : Expr)
   /-- A scalar function call. -/
   | call (name : String) (args : List Expr)
-  deriving BEq, Repr
+  deriving Repr
 
 /-! ## Evaluation: checked mode -/
 
