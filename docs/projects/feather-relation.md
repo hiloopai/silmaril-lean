@@ -743,14 +743,17 @@ proof rests on:
 * `FseTable.NCount.read_complete` and `readTable_complete`, under the
   normalized-count byte, accuracy-log and symbol caps (`Prefix.Valid`).
 
-`CompressedBlock.compressedBlockCompleteBounded_of` reduces the rest of the
-compressed-block reader to two open tasks:
+The payload stage is complete with no cap beyond the relation
+(`SequenceDecode.readResolved_complete`, so `CompressedBlock.payloadComplete`
+proves `Task.PayloadComplete`). The relation fixes the end marker, the initial
+states, every row, extra-bit and transition field, and the terminal
+consumption, and the section fixes the count. The proof reuses
+`ReverseBits.start_complete` and `read_complete`.
 
-* `Task.PayloadComplete`: `SequenceDecode.readResolved` accepts every
-  payload of `PayloadWire`;
-* `Task.ExecuteComplete`: `Sequence.execute` accepts every `Runs` whose
-  prior history fits the window, whose repeat offsets are valid and whose
-  output fits the execution capacity.
+`CompressedBlock.compressedBlockCompleteBounded_of_execute` reduces the rest
+of the compressed-block reader to one open task, `Task.ExecuteComplete`:
+`Sequence.execute` accepts every `Runs` whose prior history fits the window,
+whose repeat offsets are valid and whose output fits the execution capacity.
 
 Those three execution bounds are reader-specific: the block relation does not
 carry them, so they are explicit premises of

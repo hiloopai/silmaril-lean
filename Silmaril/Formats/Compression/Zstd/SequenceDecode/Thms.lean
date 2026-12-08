@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Compression.Zstd.SequenceDecode.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.SequenceDecode.Unique
 import Silmaril.Proofs.Formats.Compression.Zstd.SequenceDecode.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.SequenceDecode.Complete
 
 public section
 
@@ -42,5 +43,15 @@ theorem PayloadWire.unique {resolved : SequenceTables.Section}
     (wire : PayloadWire resolved commands) (wire' : PayloadWire resolved commands') :
     commands = commands' :=
   Proofs.Formats.Compression.Zstd.SequenceDecode.Unique.payload_unique wire wire'
+
+/-- Completeness of the resolved reader: every payload of the relation is
+read, to exactly its commands. No reader cap is needed beyond the relation:
+the section fixes the count, and the relation fixes the end marker, the
+initial states, every row, extra-bit and transition field, and the terminal
+consumption. -/
+theorem readResolved_complete {resolved : SequenceTables.Section}
+    {commands : List Sequence.Command} (wire : PayloadWire resolved commands) :
+    readResolved resolved = .ok commands :=
+  Proofs.Formats.Compression.Zstd.SequenceDecode.Complete.readResolved_complete wire
 
 end Silmaril.Formats.Compression.Zstd.SequenceDecode

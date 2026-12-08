@@ -10,8 +10,9 @@ reverse-bitstream payload (`SequenceDecode.readResolved`) and bounded
 execution (`Sequence.execute`). Completeness of the literal section
 (`LiteralState.read_complete`) and of table resolution
 (`SequenceTables.Repeat.resolve_complete`) is proved. The two remaining
-stages are stated here as open tasks. They are not assumed anywhere except as
-explicit hypotheses.
+stages are stated here as tasks, assumed only as explicit hypotheses.
+`Task.PayloadComplete` is proved (`Complete.Thms.payloadComplete`);
+`Task.ExecuteComplete` is open.
 
 The execution stage checks three bounds the block relation does not carry:
 the prior history fits the window, the prior repeat offsets are valid, and
@@ -26,7 +27,8 @@ reductions establish. -/
 
 namespace Silmaril.Formats.Compression.Zstd.CompressedBlock
 
-/-- Open: the payload reader accepts every payload of the relation. -/
+/-- The payload reader accepts every payload of the relation. Proved as
+`payloadComplete`. -/
 def Task.PayloadComplete : Prop :=
   ∀ (resolved : SequenceTables.Section) (commands : List Sequence.Command),
     SequenceDecode.PayloadWire resolved commands →
