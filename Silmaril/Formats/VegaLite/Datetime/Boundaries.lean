@@ -3,6 +3,12 @@ module
 import Silmaril.Formats.VegaLite.Datetime.Temporal
 import Silmaril.Formats.VegaLite.Data.Defs
 import Silmaril.Formats.VegaLite.Json.Defs
+import Silmaril.Numeric.TimeZone.Named.Iana2025b.Defs
+meta import Silmaril.Formats.VegaLite.Datetime.Temporal
+meta import Silmaril.Numeric.TimeZone.Named.Iana2025b.Defs
+meta import Silmaril.Numeric.TimeZone.Named.Defs
+meta import Silmaril.Numeric.TimeZone.Defs
+meta import Silmaril.Numeric.Timestamp.Defs
 
 /-! # Datetime boundary regression tests with parametric API
 
@@ -184,9 +190,9 @@ example : applyTimezoneModel 42 false .unknownLocal =
     .error .unknownLocalOffset := by
   simp [applyTimezoneModel]
 
-/-- IANA zone: returns typed error (not instantiated). -/
-example : (applyTimezoneModel 42 false (.ianaZone "America/New_York")).isOk = false := by
-  simp [applyTimezoneModel, Except.isOk, Except.toBool]
+/- Named zone: tested in section 10 below using executable assertions.
+   Wall times outside the zone's support, in gaps, and in folds are exercised
+   with the IANA 2025b New York fixture. -/
 
 /-- UTC flag overrides all timezone models. -/
 theorem applyTimezoneModel_utc (utcNanos : Int) (model : TimezoneModel) :
@@ -364,21 +370,19 @@ example : (TemporalCap.ofStrategy { defaultUtc := true }).toStrategy? =
     some { defaultUtc := true, maxPrecision := .millisecond } := by
   simp [TemporalCap.ofStrategy, TemporalCap.toStrategy?]
 
-/-- `toStrategy?` for IANA zone: returns `none`. -/
-example : ({ timezoneModel := .ianaZone "Europe/London", maxPrecision := .millisecond,
-             preEpoch := .allow, d3Parse := .opaque : TemporalCap}).toStrategy? =
+/-- `toStrategy?` for named zone: returns `none`. -/
+example : (TemporalCap.ofNamedZone Silmaril.Numeric.TimeZone.Iana2025b.newYork2025 .earliest).toStrategy? =
     none := by
-  simp [TemporalCap.toStrategy?]
+  simp [TemporalCap.ofNamedZone, TemporalCap.toStrategy?]
 
 /-- `canResolveAll` for UTC: true. -/
 example : TemporalCap.utcMillis.canResolveAll = true := by
   simp [TemporalCap.canResolveAll, TemporalCap.utcMillis]
 
-/-- `canResolveAll` for IANA zone: false. -/
-example : ({ timezoneModel := .ianaZone "US/Eastern", maxPrecision := .millisecond,
-             preEpoch := .allow, d3Parse := .opaque : TemporalCap}).canResolveAll =
+/-- `canResolveAll` for named zone: false (zone has support boundary). -/
+example : (TemporalCap.ofNamedZone Silmaril.Numeric.TimeZone.Iana2025b.newYork2025 .earliest).canResolveAll =
     false := by
-  simp [TemporalCap.canResolveAll]
+  simp [TemporalCap.ofNamedZone, TemporalCap.canResolveAll]
 
 /-- `canResolveAll` for unknown local: false (can't resolve component datetimes). -/
 example : ({ timezoneModel := .unknownLocal, maxPrecision := .millisecond,
@@ -394,3 +398,148 @@ example : (TemporalCap.fixedOffsetMillis 60).defaultsToUtc = false := by
   simp [TemporalCap.defaultsToUtc, TemporalCap.fixedOffsetMillis]
 
 end Silmaril.Formats.VegaLite.Datetime.Boundaries
+
+/-! ## 10. Named-zone temporal resolution (executable assertions)
+
+Exercise the parametric temporal capability with the IANA 2025b
+`America/New_York` fixture. The named-zone model resolves wall times
+through the zone's real transition table with an explicit gap/overlap
+policy. These are executable assertions (`#guard`): the Lean compiler
+evaluates the expression at elaboration time and checks the result.
+
+The zone table is *input* (not a bundled database): callers supply it
+from an IANA extract such as `Silmaril.Numeric.TimeZone.Iana2025b`.
+This section demonstrates the distinction. -/
+
+open Silmaril.Formats.VegaLite.Datetime
+open Silmaril.Numeric.TimeZone
+open Silmaril.Numeric.TimeZone.Iana2025b
+
+/- Helper: construct a named-zone capability for New York 2025. -/
+private def nyEarliest : TemporalCap :=
+  TemporalCap.ofNamedZone newYork2025 .earliest
+
+private def nyLatest : TemporalCap :=
+  TemporalCap.ofNamedZone newYork2025 .latest
+
+/- Helper: wall-time nanoseconds from seconds since epoch. -/
+private def wallNs (seconds : Int) : Int := seconds * 1000000000
+
+/- ## 10a. Outside zone support: resolution fails
+
+The zone covers `[2025-01-01, 2026-01-01)` UTC. Wall times outside
+this range have no preimage in the zone's transition table. -/
+
+-- Wall time at epoch (1970-01-01): outside zone support
+#guard (applyTimezoneModel (wallNs 0) false
+    (.namedZone newYork2025 .earliest)).isOk = false
+
+-- Wall time far in the future: outside zone support
+#guard (applyTimezoneModel (wallNs 2000000000) false
+    (.namedZone newYork2025 .earliest)).isOk = false
+
+/- ## 10b. Normal resolution: unique preimage
+
+Mid-January 2025: EST (UTC-5), no ambiguity. The wall time
+2025-01-15 12:00:00 EST = 2025-01-15 17:00:00 UTC.
+UTC seconds for 2025-01-15 17:00:00: 1736960400
+Wall seconds for 2025-01-15 12:00:00 EST: 1736960400 - 18000 = 1736942400
+Wait — the wall nanoseconds are the local reading, not UTC.
+Actually for this test: wall 12:00 EST → resolve → UTC 17:00.
+Wall ns = (epochDay * 86400 + 12*3600) * 1e9 for local 2025-01-15.
+But it's simpler to work in terms of seconds since epoch on the local clock.
+
+EST offset: -18000s. So wall = utc + offset_ns.
+For utc=1736960400 (2025-01-15 17:00:00 UTC):
+  wall = 1736960400 * 1e9 + (-18000 * 1e9) = (1736960400 - 18000) * 1e9
+  wall = 1736942400 * 1e9
+
+The zone resolves this wall time to utc=1736960400. -/
+#guard (applyTimezoneModel (wallNs 1736942400) false
+    (.namedZone newYork2025 .earliest)) =
+  .ok ⟨wallNs 1736960400⟩
+
+/- ## 10c. Spring-forward gap: resolution fails (noSolution)
+
+March 9, 2025, 02:00-03:00 local: the gap from EST→EDT.
+Transition at UTC 1741503600 (2025-03-09 07:00:00 UTC).
+EST offset: -18000, EDT offset: -14400.
+Wall 02:30 EST = UTC 1741503600 + 1800 - 18000 ... actually this is complex.
+
+The wall clock skips from 02:00 to 03:00 local.
+Wall 02:00 EST = 1741503600 * 1e9 + (-18000 * 1e9) = (1741503600 - 18000) * 1e9
+  = 1741485600 * 1e9
+Wall 03:00 EDT = 1741503600 * 1e9 + (-14400 * 1e9) = (1741503600 - 14400) * 1e9
+  = 1741489200 * 1e9
+
+A wall time in the gap, e.g. 02:30 local = 1741485600 + 1800 = 1741487400:
+This wall time has no preimage. -/
+#guard (applyTimezoneModel (wallNs 1741487400) false
+    (.namedZone newYork2025 .earliest)).isOk = false
+
+/- ## 10d. Fall-back fold: ambiguous resolution with policy
+
+November 2, 2025, 01:00-02:00 local: the fold from EDT→EST.
+Transition at UTC 1762063200 (2025-11-02 06:00:00 UTC).
+EDT offset: -14400, EST offset: -18000.
+
+Wall 01:00 EDT = 1762063200 - 14400 = 1762048800 (but as local seconds this is
+1762063200 * 1e9 + (-14400 * 1e9) → actually the wall reading is on the local
+axis, so wall = utc + offset.
+
+Let me compute properly.
+Before transition (EDT, offset -14400):
+  segment covers [1741503600, 1762063200) UTC
+  wall range: [1741503600 - 14400, 1762063200 - 14400) = [1741489200, 1762048800)
+
+After transition (EST, offset -18000):
+  segment covers [1762063200, 1767225600) UTC
+  wall range: [1762063200 - 18000, 1767225600 - 18000) = [1762045200, 1767207600)
+
+The fold is wall [1762045200, 1762048800) — these wall seconds have two preimages.
+Wall 1762045200 (= 2025-11-02 01:00:00 local):
+  EDT preimage: 1762045200 + 14400 = 1762059600 UTC
+  EST preimage: 1762045200 + 18000 = 1762063200 UTC
+
+Earliest picks 1762059600, latest picks 1762063200. -/
+#guard (applyTimezoneModel (wallNs 1762045200) false
+    (.namedZone newYork2025 .earliest)) =
+  .ok ⟨wallNs 1762059600⟩
+
+#guard (applyTimezoneModel (wallNs 1762045200) false
+    (.namedZone newYork2025 .latest)) =
+  .ok ⟨wallNs 1762063200⟩
+
+/- ## 10e. Total bridge: localToUtcTotal
+
+The total bridge function provides the TemporalConfig-compatible
+`Int → Int` interface. Identity fallback for gaps/out-of-range. -/
+
+-- Normal: same as failable path
+#guard nyEarliest.localToUtcTotal (wallNs 1736942400) = wallNs 1736960400
+
+-- Gap: identity fallback (wall nanoseconds returned as-is)
+#guard nyEarliest.localToUtcTotal (wallNs 1741487400) = wallNs 1741487400
+
+-- Fold: earliest policy picks the EDT preimage
+#guard nyEarliest.localToUtcTotal (wallNs 1762045200) = wallNs 1762059600
+
+-- Fold: latest policy picks the EST preimage
+#guard nyLatest.localToUtcTotal (wallNs 1762045200) = wallNs 1762063200
+
+-- Outside support: identity fallback
+#guard nyEarliest.localToUtcTotal (wallNs 0) = wallNs 0
+
+/- ## 10f. UTC flag overrides named zone
+
+Component datetimes with `utc = true` bypass the zone entirely. -/
+#guard (applyTimezoneModel (wallNs 42) true (.namedZone newYork2025 .earliest)) =
+  .ok ⟨wallNs 42⟩
+
+/- ## 10g. Zone queries -/
+#guard nyEarliest.zoneName? = some "America/New_York"
+#guard nyEarliest.namedZone?.isSome = true
+#guard nyEarliest.resolvePolicy?.isSome = true
+#guard nyLatest.resolvePolicy?.isSome = true
+#guard TemporalCap.utcMillis.zoneName? = none
+#guard TemporalCap.utcMillis.namedZone? = none

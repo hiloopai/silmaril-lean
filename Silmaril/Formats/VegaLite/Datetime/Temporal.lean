@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.VegaLite.Datetime.Defs
+public import Silmaril.Numeric.TimeZone.Named.Defs
 
 /-! # Parametric temporal capabilities for Vega-Lite
 
@@ -16,29 +17,46 @@ the simplest temporal runtime model and covers many use cases.
 
 This module introduces `TemporalCap` (temporal capability), which
 abstracts over what the datetime runtime environment can do:
-- What timezone information is available (UTC only, fixed offset, IANA zone)
+- What timezone information is available (UTC only, fixed offset, named zone)
 - What precision is supported (second through nanosecond)
 - How pre-epoch timestamps are handled
-- Whether D3 time-format parsing can be executed
+- Whether D3 time-format parsing directives can be validated
 
 The existing `DatetimeStrategy` is a specialization: `TemporalCap.ofStrategy`
 embeds it, and `projectWithCap … (.ofStrategy s) = project … s` is proved
 for all three `VLDatetime` constructors.
 
-## Explicit non-claims
+## Timezone resolution
 
-This module models IANA timezone entries as *opaque zone names* without
-claiming to execute timezone database lookups, DST transition resolution,
-or locale-dependent formatting. Those capabilities are typed as
-`TimezoneModel.ianaZone` to allow callers to assert their existence;
-projection with an IANA zone model for a non-UTC component datetime
-produces a typed error indicating the host input is explicitly modeled
-but not instantiated.
+The `namedZone` model carries a `Silmaril.Numeric.TimeZone.NamedZone`
+(a named zone table with strictly ordered whole-second transitions on
+a half-open support interval) and a `TimeZone.ResolvePolicy` for
+ambiguous local times (folds during fall-back transitions). The zone
+table is *input*: callers supply it, typically from an IANA tzdata
+extract (e.g. `Silmaril.Numeric.TimeZone.Iana2025b.newYork2025`).
+This formalization does not bundle a full IANA database; each named
+zone is an explicitly declared, ordering-checked transition table.
 
-The D3 time-format execution model (`D3ParseSupport.execute`) similarly
-declares the existence of a d3-time-format runtime without claiming to
-provide one. This allows spec construction to distinguish "pattern not
-validated" from "pattern validated and executable."
+Resolution uses `NamedZone.resolveLocal` → `LocalResolution`, which
+classifies wall times as:
+- **unique**: exactly one UTC preimage (normal case)
+- **ambiguous**: multiple preimages (fold during fall-back); the
+  `ResolvePolicy` selects `.earliest` or `.latest`
+- **noSolution**: the wall time falls in a gap (spring-forward) or
+  outside the zone's support interval
+
+The failable path (`applyTimezoneModel`) returns a `DatetimeError` for
+gaps and out-of-range inputs. The total bridge (`localToUtcTotal`) uses
+an identity fallback for the TemporalConfig interface.
+
+## D3 parse support
+
+The `D3ParseSupport` enum has two levels: `.opaque` (patterns passed
+through) and `.validateOnly` (the existing `validatePattern` function
+checks that all `%`-directives map to supported Gregorian calendar
+fields). The repo does not contain a D3 time-format parse executor,
+so no `.execute` level is offered; callers that need actual parsing
+supply it externally.
 -/
 
 @[expose] public section
@@ -47,6 +65,7 @@ namespace Silmaril.Formats.VegaLite.Datetime
 
 open Silmaril.Formats.DatetimeInterop (Nanoseconds Projection)
 open Silmaril.Numeric.Timestamp (Ticks)
+open Silmaril.Numeric.TimeZone (NamedZone LocalResolution ResolvePolicy)
 
 /-! ## Timezone model
 
@@ -63,15 +82,15 @@ capability for resolving local-time component datetimes. -/
 - `unknownLocal`: the platform has local time but the offset is
   not known to the formalization. This matches
   `DatetimeStrategy.localOffset = none` with `defaultUtc = false`.
-- `ianaZone`: an IANA timezone database entry is available.
-  Modeled as an opaque zone name; resolution requires DST rules
-  that this formalization does not execute. -/
+- `namedZone`: a supplied transition table for a named timezone,
+  with an explicit policy for ambiguous local times (folds). The
+  zone table is an ordered list of whole-second transitions on a
+  half-open UTC support interval; it is input, not bundled. -/
 inductive TimezoneModel where
   | utcOnly
   | fixedOffset (minutes : Int)
   | unknownLocal
-  | ianaZone (zoneName : String)
-  deriving DecidableEq, Repr
+  | namedZone (zone : NamedZone) (policy : ResolvePolicy)
 
 /-! ## Pre-epoch policy -/
 
@@ -96,7 +115,12 @@ inductive PreEpochPolicy where
 
 Vega-Lite's `format.parse` directive on temporal fields accepts D3
 time-format pattern strings. This enum declares what the runtime can
-do with those patterns. -/
+do with those patterns.
+
+The repo provides `validatePattern`, which checks that all `%`-directives
+in a pattern map to supported Gregorian calendar fields (`%Y %m %d %H %M
+%S %L %Z %f`). Actual D3 parse execution is not formalized; callers
+that need it supply an external parser. -/
 inductive D3ParseSupport where
   /-- No D3 parsing: patterns are opaque strings passed through. -/
   | opaque
@@ -104,10 +128,6 @@ inductive D3ParseSupport where
   Checks that all `%`-directives map to Gregorian calendar fields
   without executing the parse. -/
   | validateOnly
-  /-- Full D3 format execution (models a d3-time-format runtime).
-  Explicitly not instantiated in this formalization; allows callers
-  to assert the capability exists. -/
-  | execute
   deriving DecidableEq, Repr
 
 /-! ## Temporal capability -/
@@ -115,8 +135,8 @@ inductive D3ParseSupport where
 /-- A temporal capability packages what the datetime runtime can do.
 
 This is the parametric interface. The existing `DatetimeStrategy` is a
-specialization (`TemporalCap.ofStrategy`), and richer models (IANA
-timezone database, D3 format parsing, locale-aware formatting) extend it.
+specialization (`TemporalCap.ofStrategy`), and richer models (named
+timezone tables, D3 format validation, locale-aware formatting) extend it.
 
 The capability structure is a *declaration* of what the runtime supports,
 not an *implementation* of those operations. Projection functions consume
@@ -132,7 +152,6 @@ structure TemporalCap where
   d3Parse : D3ParseSupport
   /-- Whether locale-aware formatting (month names, AM/PM) is available. -/
   localeFormat : Bool := false
-  deriving DecidableEq, Repr
 
 /-! ## Capability constructors -/
 
@@ -163,14 +182,14 @@ def TemporalCap.ofStrategy (s : DatetimeStrategy) : TemporalCap :=
 /-- Convert a `TemporalCap` back to a `DatetimeStrategy`, when possible.
 
 Returns `none` for capabilities that cannot be represented in the
-fixed-offset model (IANA timezone zones). -/
+fixed-offset model (named zones). -/
 def TemporalCap.toStrategy? (cap : TemporalCap) : Option DatetimeStrategy :=
   match cap.timezoneModel with
   | .utcOnly => some { defaultUtc := true, maxPrecision := cap.maxPrecision }
   | .fixedOffset m => some { defaultUtc := false, localOffset := some m,
                               maxPrecision := cap.maxPrecision }
   | .unknownLocal => some { defaultUtc := false, maxPrecision := cap.maxPrecision }
-  | .ianaZone _ => none
+  | .namedZone _ _ => none
 
 /-- The simplest capability: UTC only, millisecond precision,
 pre-epoch allowed, validate-only D3 support. This matches a
@@ -206,33 +225,66 @@ def TemporalCap.fixedOffsetMillis (offsetMinutes : Int) : TemporalCap :=
     preEpoch := .warnBoundary
     d3Parse := .validateOnly }
 
+/-- A named-zone capability from a supplied transition table.
+
+The zone table is input: callers supply it from an IANA extract or
+a synthetic schedule. The policy governs ambiguous local times. -/
+def TemporalCap.ofNamedZone (zone : NamedZone) (policy : ResolvePolicy)
+    (precision : DatetimePrecision := .millisecond)
+    (preEpoch : PreEpochPolicy := .warnBoundary) : TemporalCap :=
+  { timezoneModel := .namedZone zone policy
+    maxPrecision := precision
+    preEpoch := preEpoch
+    d3Parse := .validateOnly }
+
 /-! ## Timezone offset application
 
 The core difference between `TemporalCap` and `DatetimeStrategy` is how
 the UTC/local-time branch is resolved for component datetimes. These
-helpers factor out that branch for clean specialization proofs. -/
+helpers factor out that branch for clean specialization proofs.
 
-/-- Apply a timezone model to raw UTC nanoseconds for a component datetime.
+For the `namedZone` model, the wall-time nanoseconds (computed from
+local datetime components) are resolved against the zone's transition
+table. Resolution can fail when:
+- The wall time falls in a gap (spring-forward DST transition)
+- The wall time is outside the zone's support interval
+- The policy is `.unique` and the wall time is ambiguous (fold) -/
+
+/-- Apply a timezone model to wall-time nanoseconds for a component datetime.
 When the datetime itself is marked UTC (`dtUtc = true`), the model is
-not consulted: the ticks are already UTC. -/
-def applyTimezoneModel (utcNanos : Int) (dtUtc : Bool) (model : TimezoneModel) :
+not consulted: the ticks are already UTC.
+
+For `namedZone`, the nanoseconds represent local wall time and are
+resolved to UTC through the zone's transition table. -/
+def applyTimezoneModel (wallNanos : Int) (dtUtc : Bool) (model : TimezoneModel) :
     Except DatetimeError Nanoseconds :=
-  if dtUtc then .ok ⟨utcNanos⟩
+  if dtUtc then .ok ⟨wallNanos⟩
   else match model with
-    | .utcOnly => .ok ⟨utcNanos⟩
-    | .fixedOffset offset => .ok ⟨utcNanos - offset * 60000000000⟩
+    | .utcOnly => .ok ⟨wallNanos⟩
+    | .fixedOffset offset => .ok ⟨wallNanos - offset * 60000000000⟩
     | .unknownLocal => .error .unknownLocalOffset
-    | .ianaZone _ => .error (.insufficientFields ⟨.year, false⟩
-        "IANA timezone requires DST transition rules")
+    | .namedZone zone policy =>
+      match zone.resolveLocal (⟨wallNanos⟩ : Silmaril.Numeric.TimeZone.WallTime) with
+      | .unique instant => .ok ⟨instant.ticks⟩
+      | .ambiguous first second rest =>
+        match policy with
+        | .earliest => .ok ⟨first.ticks⟩
+        | .latest =>
+          -- The latest candidate: last of (first :: second :: rest)
+          .ok ⟨(second :: rest).getLast?.getD second |>.ticks⟩
+        | .unique => .error (.insufficientFields ⟨.year, false⟩
+            s!"named zone {zone.name}: ambiguous local time (fold)")
+      | .noSolution => .error (.insufficientFields ⟨.year, false⟩
+          s!"named zone {zone.name}: wall time in gap or outside support")
 
 /-- Apply the existing `DatetimeStrategy`'s timezone logic.
 This is a restatement of the branch in `projectComponents` for
 comparison purposes. -/
-def applyTimezoneStrategy (utcNanos : Int) (dtUtc : Bool) (s : DatetimeStrategy) :
+def applyTimezoneStrategy (wallNanos : Int) (dtUtc : Bool) (s : DatetimeStrategy) :
     Except DatetimeError Nanoseconds :=
-  if dtUtc || s.defaultUtc then .ok ⟨utcNanos⟩
+  if dtUtc || s.defaultUtc then .ok ⟨wallNanos⟩
   else match s.localOffset with
-    | some offset => .ok ⟨utcNanos - offset * 60000000000⟩
+    | some offset => .ok ⟨wallNanos - offset * 60000000000⟩
     | none => .error .unknownLocalOffset
 
 /-! ## Specialization: timezone model agrees with strategy -/
@@ -243,9 +295,9 @@ existing strategy's timezone logic for all inputs.
 This is the core specialization theorem: it proves that the parametric
 timezone model, when instantiated with a fixed-offset strategy, produces
 the same result as the existing inline branch in `projectComponents`. -/
-theorem applyTimezoneModel_ofStrategy (utcNanos : Int) (dtUtc : Bool) (s : DatetimeStrategy) :
-    applyTimezoneModel utcNanos dtUtc (TemporalCap.ofStrategy s).timezoneModel =
-    applyTimezoneStrategy utcNanos dtUtc s := by
+theorem applyTimezoneModel_ofStrategy (wallNanos : Int) (dtUtc : Bool) (s : DatetimeStrategy) :
+    applyTimezoneModel wallNanos dtUtc (TemporalCap.ofStrategy s).timezoneModel =
+    applyTimezoneStrategy wallNanos dtUtc s := by
   simp only [applyTimezoneModel, applyTimezoneStrategy, TemporalCap.ofStrategy]
   cases dtUtc with
   | false =>
@@ -279,8 +331,8 @@ def projectComponentsWithCap (dt : DatetimeComponents) (cap : TemporalCap) :
     let nanos := dt.milliseconds.val * 1000000
     let seconds : Int := epochDay * 86400 +
       (dt.hours.val : Int) * 3600 + (dt.minutes.val : Int) * 60 + dt.seconds.val
-    let utcNanos := seconds * 1000000000 + nanos
-    applyTimezoneModel utcNanos dt.utc cap.timezoneModel
+    let wallNanos := seconds * 1000000000 + nanos
+    applyTimezoneModel wallNanos dt.utc cap.timezoneModel
 
 /-- Project any VLDatetime to nanosecond ticks using a capability.
 
@@ -368,13 +420,13 @@ UTC nanoseconds regardless of the timezone model or strategy.
 This covers examples 5 and 13 in the catalog (UTC-flagged component
 datetimes). The proof factors through the `applyTimezoneModel` helper:
 when `dtUtc = true`, both branches reduce to `.ok ⟨utcNanos⟩`. -/
-theorem applyTimezoneModel_utc (utcNanos : Int) (model : TimezoneModel) :
-    applyTimezoneModel utcNanos true model = .ok ⟨utcNanos⟩ := by
+theorem applyTimezoneModel_utc (wallNanos : Int) (model : TimezoneModel) :
+    applyTimezoneModel wallNanos true model = .ok ⟨wallNanos⟩ := by
   simp [applyTimezoneModel]
 
 /-- The existing strategy's timezone logic also returns `.ok` for UTC datetimes. -/
-theorem applyTimezoneStrategy_utc (utcNanos : Int) (s : DatetimeStrategy) :
-    applyTimezoneStrategy utcNanos true s = .ok ⟨utcNanos⟩ := by
+theorem applyTimezoneStrategy_utc (wallNanos : Int) (s : DatetimeStrategy) :
+    applyTimezoneStrategy wallNanos true s = .ok ⟨wallNanos⟩ := by
   simp [applyTimezoneStrategy]
 
 /-- utcMillis is a specialization of `ofStrategy` for the UTC millisecond case. -/
@@ -383,7 +435,7 @@ theorem utcMillis_eq_ofStrategy :
   simp [TemporalCap.utcMillis, TemporalCap.ofStrategy]
 
 /-- Round-trip: `toStrategy? ∘ ofStrategy` recovers a strategy equivalent to
-the input for all representable strategies (those without IANA zones). -/
+the input for all representable strategies (those without named zones). -/
 theorem toStrategy_ofStrategy_timezoneModel (s : DatetimeStrategy) :
     (TemporalCap.ofStrategy s).toStrategy?.isSome = true := by
   simp [TemporalCap.ofStrategy, TemporalCap.toStrategy?]
@@ -427,7 +479,7 @@ def TemporalCap.canResolveAll (cap : TemporalCap) : Bool :=
   | .utcOnly => true
   | .fixedOffset _ => true
   | .unknownLocal => false
-  | .ianaZone _ => false
+  | .namedZone _ _ => false  -- zone has a support boundary
 
 /-- UTC capabilities can always resolve epoch millis. -/
 theorem projectWithCap_epochMillis_ok (ms : Int) (cap : TemporalCap) :
@@ -457,45 +509,58 @@ theorem fitsWithinPrecision_nanosecond (ticks : Nanoseconds) :
     (TemporalCap.utcNanos).fitsWithinPrecision ticks = true := by
   simp [TemporalCap.fitsWithinPrecision, TemporalCap.utcNanos]
 
-/-! ## Compatibility bridge to function-based temporal backend
+/-! ## Total bridge to function-based temporal backend
 
 PR #9769 introduces `TemporalConfig` with `localToUtc : Int → Int`.
 The enumerated `TemporalCap` supersedes it: each `TimezoneModel`
-constructor determines a concrete `localToUtc` function. These
-definitions extract the function for callers that need it, and
-provide the compatibility interface.
+constructor determines a concrete `localToUtc` function.
+
+The failable path (`applyTimezoneModel`) is preferred for correctness:
+it distinguishes gaps, folds, and out-of-range inputs. The total path
+below is the compatibility bridge for callers that need `Int → Int`.
+
+For named zones, resolution failure (gap or out-of-range) falls back
+to the identity function (treating local nanoseconds as UTC). This
+matches the TemporalConfig convention where `localToUtc` is total.
 
 See `Datetime/CONSOLIDATION.md` for the full consolidation plan. -/
 
-/-- Extract the UTC conversion function from a capability.
-Unlike the opaque `TemporalConfig.localToUtc`, this function is
-determined by the `TimezoneModel` constructor and can be unfolded
-by `simp`. -/
-def TemporalCap.localToUtc (cap : TemporalCap) (ticks : Int) :
-    Except DatetimeError Int :=
+/-- Total local-to-UTC conversion from a capability.
+
+Unlike the failable `applyTimezoneModel`, this always returns a value:
+- `utcOnly` → identity
+- `fixedOffset m` → subtract offset (minutes × 60 × 10⁹ nanoseconds)
+- `unknownLocal` → identity (UTC fallback, same as PR's convention)
+- `namedZone zone policy` → resolve via zone, identity fallback for
+  gaps and out-of-range inputs
+
+This extracts to `TemporalConfig.localToUtc` in the integration bridge. -/
+def TemporalCap.localToUtcTotal (cap : TemporalCap) (wallNanos : Int) : Int :=
   match cap.timezoneModel with
-  | .utcOnly => .ok ticks
-  | .fixedOffset m => .ok (ticks - m * 60000000000)
-  | .unknownLocal => .error .unknownLocalOffset
-  | .ianaZone name => .error (.insufficientFields ⟨.year, false⟩
-      s!"IANA zone {name}: DST transition rules not instantiated")
+  | .utcOnly => wallNanos
+  | .fixedOffset m => wallNanos - m * 60000000000
+  | .unknownLocal => wallNanos
+  | .namedZone zone policy =>
+    match zone.rules.resolve? ⟨wallNanos⟩ policy with
+    | some instant => instant.ticks
+    | none => wallNanos  -- gap or out-of-range: identity fallback
 
-/-- `localToUtc` for UTC-only is the identity. -/
-theorem TemporalCap.localToUtc_utcOnly (ticks : Int) :
-    (TemporalCap.utcMillis).localToUtc ticks = .ok ticks := by
-  simp [TemporalCap.localToUtc, TemporalCap.utcMillis]
+/-- `localToUtcTotal` for UTC-only is the identity. -/
+theorem TemporalCap.localToUtcTotal_utcOnly (ticks : Int) :
+    (TemporalCap.utcMillis).localToUtcTotal ticks = ticks := by
+  simp [TemporalCap.localToUtcTotal, TemporalCap.utcMillis]
 
-/-- `localToUtc` for fixed offset subtracts the offset in nanoseconds. -/
-theorem TemporalCap.localToUtc_fixedOffset (m ticks : Int) :
-    (TemporalCap.fixedOffsetMillis m).localToUtc ticks =
-    .ok (ticks - m * 60000000000) := by
-  simp [TemporalCap.localToUtc, TemporalCap.fixedOffsetMillis]
+/-- `localToUtcTotal` for fixed offset subtracts the offset in nanoseconds. -/
+theorem TemporalCap.localToUtcTotal_fixedOffset (m ticks : Int) :
+    (TemporalCap.fixedOffsetMillis m).localToUtcTotal ticks =
+    ticks - m * 60000000000 := by
+  simp [TemporalCap.localToUtcTotal, TemporalCap.fixedOffsetMillis]
 
-/-- `localToUtc` for zero offset agrees with UTC-only. -/
-theorem TemporalCap.localToUtc_zeroOffset (ticks : Int) :
-    (TemporalCap.fixedOffsetMillis 0).localToUtc ticks =
-    (TemporalCap.utcMillis).localToUtc ticks := by
-  simp [TemporalCap.localToUtc, TemporalCap.fixedOffsetMillis, TemporalCap.utcMillis]
+/-- `localToUtcTotal` for zero offset agrees with UTC-only. -/
+theorem TemporalCap.localToUtcTotal_zeroOffset (ticks : Int) :
+    (TemporalCap.fixedOffsetMillis 0).localToUtcTotal ticks =
+    (TemporalCap.utcMillis).localToUtcTotal ticks := by
+  simp [TemporalCap.localToUtcTotal, TemporalCap.fixedOffsetMillis, TemporalCap.utcMillis]
 
 /-- Whether the capability has `defaultUtc` semantics.
 Maps to `TemporalConfig.defaultUtc` in the integration bridge. -/
@@ -525,5 +590,25 @@ pre-epoch timestamps). -/
 theorem TemporalCap.isStrictPreEpoch_ofStrategy (s : DatetimeStrategy) :
     (TemporalCap.ofStrategy s).isStrictPreEpoch = false := by
   simp [TemporalCap.isStrictPreEpoch, TemporalCap.ofStrategy]
+
+/-! ## Named zone queries -/
+
+/-- Extract the zone name from a named-zone capability, if available. -/
+def TemporalCap.zoneName? (cap : TemporalCap) : Option String :=
+  match cap.timezoneModel with
+  | .namedZone zone _ => some zone.name
+  | _ => none
+
+/-- Extract the named zone from a capability, if available. -/
+def TemporalCap.namedZone? (cap : TemporalCap) : Option NamedZone :=
+  match cap.timezoneModel with
+  | .namedZone zone _ => some zone
+  | _ => none
+
+/-- Extract the resolve policy from a named-zone capability. -/
+def TemporalCap.resolvePolicy? (cap : TemporalCap) : Option ResolvePolicy :=
+  match cap.timezoneModel with
+  | .namedZone _ policy => some policy
+  | _ => none
 
 end Silmaril.Formats.VegaLite.Datetime

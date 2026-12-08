@@ -28,10 +28,10 @@ structure TemporalConfig where
 ### This branch's `TemporalCap`
 ```lean
 structure TemporalCap where
-  timezoneModel : TimezoneModel       -- utcOnly | fixedOffset Int | unknownLocal | ianaZone String
+  timezoneModel : TimezoneModel       -- utcOnly | fixedOffset Int | unknownLocal | namedZone NamedZone ResolvePolicy
   maxPrecision  : DatetimePrecision
   preEpoch      : PreEpochPolicy      -- reject | warnBoundary | allow
-  d3Parse       : D3ParseSupport      -- opaque | validateOnly | execute
+  d3Parse       : D3ParseSupport      -- opaque | validateOnly
   localeFormat  : Bool := false
 ```
 
@@ -52,46 +52,46 @@ structure TemporalCap where
    `localOffset := none` because an arbitrary `Int → Int` function cannot
    recover the offset.
 
-3. **Typed errors.** `TimezoneModel.ianaZone zoneName` and
-   `TimezoneModel.unknownLocal` produce distinct `DatetimeError` constructors
-   rather than silently treating local time as UTC.
+3. **Typed errors.** `TimezoneModel.namedZone zone policy` resolves
+   wall times through the zone's transition table with explicit gap/overlap
+   handling, producing distinct `DatetimeError` constructors for gaps,
+   out-of-range, and ambiguous times with `.unique` policy.
 
 4. **Richer pre-epoch policy.** Three levels (reject/warnBoundary/allow) vs
    the PR's boolean `strictPreEpoch`.
 
-5. **D3 parse dimension.** Models whether the host can execute D3 time-format
-   parsing (opaque/validateOnly/execute), which the PR does not capture.
+5. **D3 parse dimension.** Models whether the host can validate D3 time-format
+   patterns (opaque/validateOnly), which the PR does not capture.
 
-6. **Future IANA zone bridging.** The `ianaZone` constructor carries
-   the zone name as data, allowing callers to bridge to
-   `Silmaril.Numeric.TimeZone.Named.NamedZone` when that module is wired in.
-   The function-based model would need a separate out-of-band mechanism.
+6. **Named zone bridging.** The `namedZone` constructor carries a
+   `Silmaril.Numeric.TimeZone.NamedZone` (ordered transition table) and
+   a `ResolvePolicy`, resolving wall times through the zone's real
+   transition table. Zone tables are input (from IANA extracts or synthetic
+   schedules), not a bundled database.
 
 ## Compatibility layer
 
 To preserve the PR's simple `TemporalConfig` interface, provide:
 
 ```lean
-/-- Extract the resolution function from an enumerated model. -/
-def TemporalCap.toLocalToUtc (cap : TemporalCap) : Int → Except DatetimeError Int :=
-  fun ticks => match cap.timezoneModel with
-  | .utcOnly => .ok ticks
-  | .fixedOffset m => .ok (ticks - m * 60000000000)
-  | .unknownLocal => .error .unknownLocalOffset
-  | .ianaZone name => .error (.insufficientFields ⟨.year⟩ s!"IANA zone {name} not instantiated")
+/-- Total local-to-UTC conversion from a capability.
+Identity fallback for gaps/out-of-range/unknownLocal. -/
+def TemporalCap.localToUtcTotal (cap : TemporalCap) (wallNanos : Int) : Int :=
+  match cap.timezoneModel with
+  | .utcOnly => wallNanos
+  | .fixedOffset m => wallNanos - m * 60000000000
+  | .unknownLocal => wallNanos
+  | .namedZone zone policy =>
+    match zone.rules.resolve? ⟨wallNanos⟩ policy with
+    | some instant => instant.ticks
+    | none => wallNanos
 
-/-- Wrap TemporalCap as a TemporalConfig for legacy callers.
-Lossy: ianaZone and unknownLocal map to id (matches UTC fallback). -/
+/-- Wrap TemporalCap as a TemporalConfig for legacy callers. -/
 def TemporalCap.toTemporalConfig (cap : TemporalCap) : TemporalConfig :=
-  { localToUtc := fun ticks =>
-      match cap.timezoneModel with
-      | .utcOnly => ticks
-      | .fixedOffset m => ticks - m * 60000000000
-      | .unknownLocal => ticks  -- fallback to UTC
-      | .ianaZone _ => ticks    -- fallback to UTC
-    defaultUtc := cap.timezoneModel matches .utcOnly
+  { localToUtc := cap.localToUtcTotal
+    defaultUtc := cap.isDefaultUtc
     maxPrecision := cap.maxPrecision
-    strictPreEpoch := cap.preEpoch matches .reject }
+    strictPreEpoch := cap.isStrictPreEpoch }
 ```
 
 ## Agreement theorem transfer
@@ -136,8 +136,9 @@ The PR's Thms.lean theorems (`epochMillis_configIndependent`, `zeroOffset_eq_utc
 5. **Keep the PR's `Temporal/Thms.lean`** structure but update theorems
    to use `TemporalCap`. The existing agreement theorems transfer directly.
 
-6. **Wire `Silmaril.Numeric.TimeZone` later.** The `ianaZone` constructor
-   is an explicit future-bridging point. No imports needed now.
+6. **`Silmaril.Numeric.TimeZone` is wired.** The `namedZone` constructor
+   carries a `NamedZone` and `ResolvePolicy`, resolving through the zone's
+   transition table. Zone tables are supplied as input (e.g. `Iana2025b.newYork2025`).
 
 ## What must NOT change
 
