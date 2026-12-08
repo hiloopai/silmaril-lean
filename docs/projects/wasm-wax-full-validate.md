@@ -304,9 +304,10 @@ every body is `CodeTypedB`. Its one hypothesis is that the bodies are hint-free.
 holds for detached bodies (`checkModule_ok_iff_decl_detached`), for the metadata-erased
 payload of any module with no hypothesis (`checkModule_eraseMetadata_ok_iff_decl`), and
 for the payload of an output that `checkMetadata` accepts
-(`checkModule_ok_iff_decl_of_checkMetadata`). There is no further fragment condition, no
-fuel and no size bound. Not covered: that the resolver's and decoder's outputs have
-detached bodies. `ModuleDecl/Tests` reads `TypeSectionOk` and `DeclsOk` off the verdict of a
+(`checkModule_ok_iff_decl_of_checkMetadata`), and for the payload of any text-resolver
+output (`checkModule_ok_iff_decl_of_resolve`, from `ProducerDetached`'s
+`resolve_payload_detached`). There is no further fragment condition, no fuel and no size
+bound. Not covered: the binary decoder's output. `ModuleDecl/Tests` reads `TypeSectionOk` and `DeclsOk` off the verdict of a
 small module, and refutes the declarative side for duplicate export names.
 
 ### Module completeness on reachable structured code (`Complete`)

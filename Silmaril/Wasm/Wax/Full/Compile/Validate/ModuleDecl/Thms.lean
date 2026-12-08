@@ -5,6 +5,7 @@ public import Silmaril.Wasm.Wax.Full.Compile.Validate.DeclSection.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.CompleteTail.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.Metadata.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Target.Normalize.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Validate.ProducerDetached.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.ModuleDecl
 
 public section
@@ -26,13 +27,15 @@ The hypothesis on the payload's bodies is explicit, one form per statement:
 | `checkModule_ok_iff_decl_detached` | every body is a detached body (`(detachHints b).1`) |
 | `checkModule_eraseMetadata_ok_iff_decl` | none: the payload is `m.eraseMetadata` |
 | `checkModule_ok_iff_decl_of_checkMetadata` | `checkMetadata o = .ok ()`, for the payload of `o` |
+| `checkModule_ok_iff_decl_of_resolve` | `Resolve.module_ opts m0 = .ok o`, for the payload of `o` |
 
 Each is the corresponding `CompleteTry`/`HintFree` statement with the two sections rewritten,
 and holds for every module under its hypothesis; there is no further fragment condition, no
 fuel and no size bound. The remaining leaves are those of the judgements themselves
 (`TypeSection.Defs`, `DeclSection.Defs`), and `CodeTypedB` is unchanged.
 
-Not covered: that production producers (the resolver, the decoder) emit detached bodies.
+The resolver form takes `ProducerDetached.resolve_payload_detached` (the text resolver's
+payload bodies are detached) as given. Not covered: the binary decoder's output.
 Proofs in `Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.ModuleDecl`.
 -/
 
@@ -75,5 +78,15 @@ theorem checkModule_ok_iff_decl_of_checkMetadata {o : Output} {cd : Bool}
       TypeSectionOk o.payload.types ∧ DeclsOk o.payload (moduleCtx o.payload cd) ∧
       ∀ p ∈ o.payload.code.zipIdx, CodeTypedB o.payload cd p :=
   Proofs.Wasm.Wax.Full.Compile.Validate.ModuleDecl.checkModule_ok_iff_decl_of_checkMetadata hm
+
+/-- The same, for the payload of any output of the text resolver (`Resolve.module_`), whose
+bodies are detached (`resolve_payload_detached`). -/
+theorem checkModule_ok_iff_decl_of_resolve {opts : Resolve.Options} {m0 : Target.Text.Module}
+    {o : Output} {cd : Bool} (h : Resolve.module_ opts m0 = .ok o) :
+    checkModule o.payload cd = .ok ↔
+      (cd = true ∨ Proposal.customDescriptors ∉ o.payload.proposals) ∧
+      TypeSectionOk o.payload.types ∧ DeclsOk o.payload (moduleCtx o.payload cd) ∧
+      ∀ p ∈ o.payload.code.zipIdx, CodeTypedB o.payload cd p :=
+  checkModule_ok_iff_decl_detached (resolve_payload_detached h)
 
 end Silmaril.Wasm.Wax.Full.Validate
