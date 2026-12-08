@@ -124,6 +124,14 @@ private meta partial def quoteExpr : Silmaril.Formats.Jq.Expr → Lean.Expr
   | .bind val pats body =>
     Lean.mkApp3 (Lean.mkConst ``Silmaril.Formats.Jq.Expr.bind)
       (quoteExpr val) (quoteList jqPatternTy quotePattern pats) (quoteExpr body)
+  | .reduce source pats init update =>
+    Lean.mkApp4 (Lean.mkConst ``Silmaril.Formats.Jq.Expr.reduce)
+      (quoteExpr source) (quoteList jqPatternTy quotePattern pats)
+      (quoteExpr init) (quoteExpr update)
+  | .foreach source pats init update extract =>
+    Lean.mkApp5 (Lean.mkConst ``Silmaril.Formats.Jq.Expr.foreach)
+      (quoteExpr source) (quoteList jqPatternTy quotePattern pats)
+      (quoteExpr init) (quoteExpr update) (quoteOption jqExprTy quoteExpr extract)
   | .builtin name args =>
     Lean.mkApp2 (Lean.mkConst ``Silmaril.Formats.Jq.Expr.builtin)
       (Lean.toExpr name) (quoteList jqExprTy quoteExpr args)

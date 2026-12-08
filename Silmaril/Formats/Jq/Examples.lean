@@ -183,6 +183,38 @@ private def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
 #guard runOkLean ". as [$a, $b] | [$a, $b]" .null == some [jArr [.null, .null]]
 #guard runOkLean ". as {a: $x} | $x" .null == some [.null]
 
+/-! ## Stateful stream folds (`reduce` and `foreach`) -/
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean "reduce .[] as $x (0; . + $x)" (jArr [jNum 1, jNum 2, jNum 3, jNum 4]) ==
+  some [jNum 10]
+#guard runOkLean "reduce .[] as $x (0; . + $x)" (jArr []) == some [jNum 0]
+#guard runOkLean "reduce .[] as [$a, $b] (0; . + $a * $b)"
+  (jArr [jArr [jNum 1, jNum 2], jArr [jNum 3, jNum 4]]) == some [jNum 14]
+#guard runOkLean "reduce .xs[] as $x (.k; . + $x)"
+  (jObj [("k", jNum 10), ("xs", jArr [jNum 1, jNum 2])]) == some [jNum 13]
+
+-- Multi-output update in `reduce` keeps the last output; `empty` update resets accumulator to `null`.
+#guard runOkLean "reduce .[] as $x (0; ., . + $x)" (jArr [jNum 1, jNum 2]) == some [jNum 3]
+#guard runOkLean "reduce .[] as $x (0; empty)" (jArr [jNum 1, jNum 2]) == some [.null]
+#guard runOkLean "reduce .[] as $x (10; if $x == 2 then empty else . + $x end)"
+  (jArr [jNum 1, jNum 2, jNum 3]) == some [jNum 3]
+
+-- `foreach` 2-arg (default extract `.`) and 3-arg (explicit extract with `$x` in scope).
+#guard runOkLean "[foreach .[] as $x (0; . + $x)]" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jNum 1, jNum 3, jNum 6]]
+#guard runOkLean "[foreach .[] as $x (0; . + $x; [., $x])]" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jArr [jNum 1, jNum 1], jArr [jNum 3, jNum 2], jArr [jNum 6, jNum 3]]]
+#guard runOkLean "[foreach .[] as $x (0; . + $x; .)]" (jArr []) == some [jArr []]
+
+-- Multi-output update/extract and `empty` update reset in `foreach`.
+#guard runOkLean "[foreach .[] as $x (0; ., . + $x; .)]" (jArr [jNum 1, jNum 2]) ==
+  some [jArr [jNum 0, jNum 1, jNum 1, jNum 3]]
+#guard runOkLean "[foreach .[] as $x (0; . + $x; ., . * 10)]" (jArr [jNum 1, jNum 2]) ==
+  some [jArr [jNum 1, jNum 10, jNum 3, jNum 30]]
+#guard runOkLean "[foreach .[] as $x (10; if $x == 2 then empty else . + $x end; .)]"
+  (jArr [jNum 1, jNum 2, jNum 3]) == some [jArr [jNum 11, jNum 3]]
+
 /-! ## Carrier agreement and key-order fidelity on `Silmaril.Formats.Json.Tree.Rfc` -/
 
 private def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=

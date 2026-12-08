@@ -121,6 +121,41 @@ variable {V : Type} [JsonCarrier V]
     eval env (.bind valExpr [.var name] body) v =
       (eval env valExpr v).bind (fun u => eval (env.bind name u) body v) := rfl
 
+@[jq_eval] theorem eval_reduce_var_step (env : Env V) (source : Expr) (name : String)
+    (init update : Expr) (v : V) :
+    eval env (.reduce source [.var name] init update) v =
+      (eval env init v).bind (fun acc0 =>
+        let srcRes := eval env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          runReduceLoop (fun u => Outcome.pure (env.bind name u))
+            (fun env' acc => eval env' update acc) srcRes.outputs acc0) := rfl
+
+@[jq_eval] theorem eval_foreach_var_none_step (env : Env V) (source : Expr) (name : String)
+    (init update : Expr) (v : V) :
+    eval env (.foreach source [.var name] init update none) v =
+      (eval env init v).bind (fun acc0 =>
+        let srcRes := eval env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          runForeachLoop (fun u => Outcome.pure (env.bind name u))
+            (fun env' acc => eval env' update acc)
+            (fun _ acc' => Outcome.pure acc') srcRes.outputs acc0) := rfl
+
+@[jq_eval] theorem eval_foreach_var_some_step (env : Env V) (source : Expr) (name : String)
+    (init update extract : Expr) (v : V) :
+    eval env (.foreach source [.var name] init update (some extract)) v =
+      (eval env init v).bind (fun acc0 =>
+        let srcRes := eval env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          runForeachLoop (fun u => Outcome.pure (env.bind name u))
+            (fun env' acc => eval env' update acc)
+            (fun env' acc' => eval env' extract acc') srcRes.outputs acc0) := rfl
+
 @[jq_eval] theorem eval_pipe_step (env : Env V) (lhs rhs : Expr) (v : V) :
     eval env (.pipe lhs rhs) v = (eval env lhs v).bind (eval env rhs) := rfl
 
@@ -320,6 +355,8 @@ attribute [jq_eval]
   Outcome.ok Outcome.pure Outcome.empty Outcome.fail
   Outcome.append Outcome.flatMapList Outcome.bind Outcome.suppressError
   Env.empty Env.lookup? Env.bind Env.extend
+  runReduceEnvs runReduceLoop runForeachEnvs runForeachLoop
+  Option.getD
   evalLiteral isFalsy typeName typeRank
   indexField indexInt indexByValue evalIterVal evalSliceVals evalBinOpVal evalNullaryBuiltin
   clampSliceBound sliceList repeatString

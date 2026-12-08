@@ -96,6 +96,8 @@ def featureChecklist : List FeatureEntry :=
     ⟨"External variable lookup ($name) and lexical binding / destructuring (as, [...], {...}, ?//)",
       .supported,
       "Supports Env lookup (CLI --arg/--argjson/$ARGS), E as $x | B, array/object destructuring (including {$a}, {$a: pat}, {(k): pat}), alternative destructuring (?//) with null defaults, and lexical shadowing."⟩,
+    ⟨"Stateful stream folds (reduce, foreach)", .supported,
+      "Supports reduce E as P (init; update) and foreach E as P (init; update [; extract]) with full destructuring, multi-output updates/extracts, and jq 1.8.1 empty-update null reset."⟩,
     ⟨"Numeric representation", .diverges,
       "Uses exact arbitrary-precision finite decimals (Num); no IEEE-754 float64 truncation, NaN, or Infinity. Division (/) and modulo (%) are deferred."⟩,
     ⟨"Lean.Json carrier object key order", .diverges,
@@ -104,7 +106,7 @@ def featureChecklist : List FeatureEntry :=
       "Unpaired surrogates in UTF-16 Units are mapped to U+FFFD when viewed as String; scalar Unicode strings round-trip exactly."⟩,
     ⟨"User definitions (def), modules (module/import/include)", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
-    ⟨"Reduction & control flow (reduce, foreach, label/break)", .unsupported,
+    ⟨"Non-local control flow (label/break)", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
     ⟨"Update/assignment operators (=, |=, +=, -=, *=, /=, %=, //=)", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
@@ -540,6 +542,9 @@ inductive Expr where
   | select (pred : Expr)
   | var (name : String)
   | bind (val : Expr) (pats : List (Pattern Expr)) (body : Expr)
+  | reduce (source : Expr) (pats : List (Pattern Expr)) (init update : Expr)
+  | foreach (source : Expr) (pats : List (Pattern Expr)) (init update : Expr)
+      (extract : Option Expr)
   | builtin (name : String) (args : List Expr)
 deriving BEq, Repr
 
@@ -1163,8 +1168,8 @@ mutual
           | .error e => .error e
           | .ok (handler, rest'') => .ok (.tryCatch body (some handler), rest'')
         | .ok (body, rest') => .ok (.tryCatch body none, rest')
-      | .kw "reduce" :: _ => .error (.unsupported "reduce")
-      | .kw "foreach" :: _ => .error (.unsupported "foreach")
+      | .kw "reduce" :: rest => parseReduce fuel rest
+      | .kw "foreach" :: rest => parseForeach fuel rest
       | .kw "break" :: _ => .error (.unsupported "label/break")
       | .ident "null" :: rest => .ok (.lit .null, rest)
       | .ident "true" :: rest => .ok (.lit (.bool true), rest)
@@ -1183,6 +1188,53 @@ mutual
         | .ok (_, _) => .error (.syntaxError "expected ')' after arguments")
       | .ident name :: rest => .ok (.builtin name [], rest)
       | tok :: _ => .error (.syntaxError s!"unexpected token {repr tok}")
+
+  /-- Parse `reduce Expr as Patterns ( Query ; Query )`. -/
+  def parseReduce : Nat → List Token → PRes Expr
+    | 0, _ => .error (.syntaxError "parser recursion limit exceeded")
+    | fuel + 1, toks =>
+      match parseDefinedOr fuel toks with
+      | .error e => .error e
+      | .ok (src, .kw "as" :: rest1) =>
+        match parsePatterns fuel rest1 with
+        | .error e => .error e
+        | .ok (pats, .lParen :: rest2) =>
+          match parseQuery fuel rest2 with
+          | .error e => .error e
+          | .ok (init, .semicolon :: rest3) =>
+            match parseQuery fuel rest3 with
+            | .error e => .error e
+            | .ok (upd, .rParen :: rest4) => .ok (.reduce src pats init upd, rest4)
+            | .ok (_, _) => .error (.syntaxError "expected ')' after reduce update expression")
+          | .ok (_, _) => .error (.syntaxError "expected ';' after reduce init expression")
+        | .ok (_, _) => .error (.syntaxError "expected '(' after reduce pattern")
+      | .ok (_, _) => .error (.syntaxError "expected 'as' in reduce expression")
+
+  /-- Parse `foreach Expr as Patterns ( Query ; Query [; Query] )`. -/
+  def parseForeach : Nat → List Token → PRes Expr
+    | 0, _ => .error (.syntaxError "parser recursion limit exceeded")
+    | fuel + 1, toks =>
+      match parseDefinedOr fuel toks with
+      | .error e => .error e
+      | .ok (src, .kw "as" :: rest1) =>
+        match parsePatterns fuel rest1 with
+        | .error e => .error e
+        | .ok (pats, .lParen :: rest2) =>
+          match parseQuery fuel rest2 with
+          | .error e => .error e
+          | .ok (init, .semicolon :: rest3) =>
+            match parseQuery fuel rest3 with
+            | .error e => .error e
+            | .ok (upd, .rParen :: rest4) => .ok (.foreach src pats init upd none, rest4)
+            | .ok (upd, .semicolon :: rest4) =>
+              match parseQuery fuel rest4 with
+              | .error e => .error e
+              | .ok (ext, .rParen :: rest5) => .ok (.foreach src pats init upd (some ext), rest5)
+              | .ok (_, _) => .error (.syntaxError "expected ')' after foreach extract expression")
+            | .ok (_, _) => .error (.syntaxError "expected ';' or ')' after foreach update expression")
+          | .ok (_, _) => .error (.syntaxError "expected ';' after foreach init expression")
+        | .ok (_, _) => .error (.syntaxError "expected '(' after foreach pattern")
+      | .ok (_, _) => .error (.syntaxError "expected 'as' in foreach expression")
 
   /-- Parse semicolon-separated function call arguments `f(a; b)`. -/
   def parseCallArgs : Nat → List Token → PRes (List Expr)
@@ -1565,6 +1617,65 @@ def evalNullaryBuiltin {V : Type} [JsonCarrier V] (name : String) (v : V) : Outc
 
 /-! ### Main total evaluator (`eval`) -/
 
+/-- Inner environment-list step for `reduce`. -/
+def runReduceEnvs {V : Type} [JsonCarrier V]
+    (runUpdate : Env V → V → Outcome V) : List (Env V) → V → Outcome V
+  | [], acc => Outcome.pure acc
+  | env' :: envs, acc =>
+    let uRes := runUpdate env' acc
+    match uRes.error? with
+    | some e => Outcome.fail e
+    | none =>
+      let acc' := uRes.outputs.getLast?.getD JsonCarrier.mkNull
+      runReduceEnvs runUpdate envs acc'
+
+/-- Step loop for `reduce`: folds `items` left-to-right starting at accumulator `acc`,
+updating `acc` to the last output of `runUpdate` (or `null` if `runUpdate` yields `empty`). -/
+def runReduceLoop {V : Type} [JsonCarrier V]
+    (matchPat : V → Outcome (Env V))
+    (runUpdate : Env V → V → Outcome V) : List V → V → Outcome V
+  | [], acc => Outcome.pure acc
+  | u :: rest, acc =>
+    let pRes := matchPat u
+    match pRes.error? with
+    | some e => Outcome.fail e
+    | none =>
+      (runReduceEnvs runUpdate pRes.outputs acc).bind (runReduceLoop matchPat runUpdate rest)
+
+/-- Inner environment-list step for `foreach`, returning `(emitted, nextAcc)`. -/
+def runForeachEnvs {V : Type} [JsonCarrier V]
+    (runUpdate : Env V → V → Outcome V)
+    (runExtract : Env V → V → Outcome V) : List (Env V) → V → Outcome V × V
+  | [], acc => (Outcome.empty, acc)
+  | env' :: envs, acc =>
+    let uRes := runUpdate env' acc
+    let emitted := Outcome.flatMapList (runExtract env') uRes.outputs
+    match emitted.error? with
+    | some e => ({ outputs := emitted.outputs, error? := some e }, acc)
+    | none =>
+      match uRes.error? with
+      | some e => ({ outputs := emitted.outputs, error? := some e }, acc)
+      | none =>
+        let acc' := uRes.outputs.getLast?.getD JsonCarrier.mkNull
+        let (more, accFinal) := runForeachEnvs runUpdate runExtract envs acc'
+        (emitted.append more, accFinal)
+
+/-- Step loop for `foreach`: folds `items` left-to-right starting at accumulator `acc`,
+emitting `runExtract env' acc'` for each output `acc'` of `runUpdate` and advancing `acc`
+to the last output of `runUpdate` (or `null` if `runUpdate` yields `empty`). -/
+def runForeachLoop {V : Type} [JsonCarrier V]
+    (matchPat : V → Outcome (Env V))
+    (runUpdate : Env V → V → Outcome V)
+    (runExtract : Env V → V → Outcome V) : List V → V → Outcome V
+  | [], _ => Outcome.empty
+  | u :: rest, acc =>
+    let pRes := matchPat u
+    match pRes.error? with
+    | some e => Outcome.fail e
+    | none =>
+      let (stepOut, acc') := runForeachEnvs runUpdate runExtract pRes.outputs acc
+      stepOut.append (runForeachLoop matchPat runUpdate runExtract rest acc')
+
 mutual
   /-- Evaluate a `jq` `Expr` on one JSON value `v` under environment `env`.
   Total and structurally recursive on `Expr`. -/
@@ -1584,6 +1695,50 @@ mutual
           let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
           (evalAltPatterns env v pats u).bind fun bs =>
             eval ((env.extend nullDefaults).extend bs) body v
+    | .reduce source pats init update, v =>
+      (eval env init v).bind fun acc0 =>
+        let srcRes := eval env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          let matchPat := fun u =>
+            match pats with
+            | [.var name] => Outcome.pure (env.bind name u)
+            | _ =>
+              let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
+              (evalAltPatterns env v pats u).bind fun bs =>
+                Outcome.pure ((env.extend nullDefaults).extend bs)
+          runReduceLoop matchPat (fun env' acc => eval env' update acc) srcRes.outputs acc0
+    | .foreach source pats init update none, v =>
+      (eval env init v).bind fun acc0 =>
+        let srcRes := eval env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          let matchPat := fun u =>
+            match pats with
+            | [.var name] => Outcome.pure (env.bind name u)
+            | _ =>
+              let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
+              (evalAltPatterns env v pats u).bind fun bs =>
+                Outcome.pure ((env.extend nullDefaults).extend bs)
+          runForeachLoop matchPat (fun env' acc => eval env' update acc)
+            (fun _ acc' => Outcome.pure acc') srcRes.outputs acc0
+    | .foreach source pats init update (some extract), v =>
+      (eval env init v).bind fun acc0 =>
+        let srcRes := eval env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          let matchPat := fun u =>
+            match pats with
+            | [.var name] => Outcome.pure (env.bind name u)
+            | _ =>
+              let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
+              (evalAltPatterns env v pats u).bind fun bs =>
+                Outcome.pure ((env.extend nullDefaults).extend bs)
+          runForeachLoop matchPat (fun env' acc => eval env' update acc)
+            (fun env' acc' => eval env' extract acc') srcRes.outputs acc0
     | .pipe lhs rhs, v =>
       (eval env lhs v).bind (eval env rhs)
     | .comma lhs rhs, v =>
