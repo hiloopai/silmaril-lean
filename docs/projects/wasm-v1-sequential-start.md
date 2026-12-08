@@ -180,8 +180,10 @@ proves it. No shared semantics or adapter contract was changed.
 `raw_first_continues` is a genuine Core trace for this admitted two-call module:
 raw `[i32 7]` remains below the second ref/callRefType code. This countercontrol
 explains why the reusable theorem explicitly restricts first replies. Unsupported
-**second** raw replies really do block at FRAME 0. General unrestricted raw-first
-stack threading remains open rather than being silently misclassified.
+**second** raw replies really do block at FRAME 0. The successor [raw-first sequential theorem](wasm-v1-sequential-raw.md) now handles
+arbitrary numeric first prefixes with concatenated second values, partial trap
+cleanup and exact classification/reflection. This older theorem retains its
+explicit first-reply restriction rather than silently changing its statement.
 
 **Destructive stores.** Empty returned stores permit local result-only cleanup,
 but the existing adapter frontier forbids deleting the allocated functions.

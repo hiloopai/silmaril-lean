@@ -83,4 +83,40 @@ def residue : Phase → Nat
 
 def Divergent (F : Values → Store Unit → Prop) (D₀ : Prop) (D₁ : Store Unit → Prop) : Prop :=
   D₀ ∨ ∃ p s, F p s ∧ D₁ s
+/-- Consistent actual native call outcomes and erased stores, not assumed native executions. -/
+structure ReplySound (src : V1.Execution.HostSemantics Unit) (F : Values → Store Unit → Prop) (T : Store Unit → Prop)
+    (G : Store Unit → NativeResult → Store Unit → Prop) (D₀ : Prop) (D₁ : Store Unit → Prop) : Prop where
+  trap : ∀ t, T t → ∃ n, src () prepared.store [] (.returned n .trap) ∧ CallerPolicy.StoreRel n t
+  firstSuccess : ∀ p s, F p s → ∃ n,
+    src () prepared.store [] (.returned n (.values p)) ∧ n.funcs[0]? = some (.host ⟨[], []⟩ ()) ∧ CallerPolicy.StoreRel n s
+  success : ∀ p s t q, F p s → G s q t → ∃ n m,
+    src () prepared.store [] (.returned n (.values p)) ∧ n.funcs[0]? = some (.host ⟨[], []⟩ ()) ∧
+    src () n [] (.returned m q) ∧ CallerPolicy.StoreRel n s ∧ CallerPolicy.StoreRel m t
+  firstDiv : D₀ → src () prepared.store [] .diverged
+  secondDiv : ∀ p s, F p s → D₁ s → ∃ n,
+    src () prepared.store [] (.returned n (.values p)) ∧ n.funcs[0]? = some (.host ⟨[], []⟩ ()) ∧
+    src () n [] .diverged ∧ CallerPolicy.StoreRel n s
+
+/-- Concrete host: first reply adds a global, second branches on the changed store. -/
+def runtimeHost {Code : Type} (p : Values) (A B : Prop) (E : Bool) (q : NativeResult) (D₀ D₁ : Prop) :
+    Silmaril.Wasm.Execution.Runtime.HostSemantics Code Unit := fun _ s args out => args = [] ∧ match out with
+  | .returned t r => if s.globals.isEmpty then
+      t = HostMutation.change s ∧ r = (if E then .trap else .values p) ∧ A
+    else t = s ∧ r = q ∧ B
+  | .diverged => if s.globals.isEmpty then D₀ else D₁
+
+def coreHost (p : Values) (A B : Prop) (E : Bool) (q : NativeResult) (D₀ D₁ : Prop) : HostSemantics Unit :=
+  fun _ s args out => args = [] ∧ match out with
+  | .returned t r => if s.globals.isEmpty then
+      t = HostMutation.coreChange s ∧ r = (if E then .trap else .values (coreValues p)) ∧ A
+    else t = s ∧ r = q.toCore ∧ B
+  | .diverged => if s.globals.isEmpty then D₀ else D₁
+
+abbrev changed := SequentialStart.changed
+abbrev nativeChanged := SequentialStart.nativeChanged
+
+def firstSuccess (p : Values) (A : Prop) (E : Bool) (v : Values) (s : Store Unit) : Prop :=
+  A ∧ E = false ∧ v = p ∧ s = changed
+abbrev firstTrap := SequentialStart.firstTrap
+abbrev secondReply := SequentialStart.secondReply
 end Silmaril.Wasm.V1.SOS.SequentialRaw
