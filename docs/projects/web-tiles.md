@@ -45,6 +45,11 @@ endpoints, and that explicit CSP directives win independently of directive order
 the standard profile's manifest, object, base, and script-attribute denials. These are properties
 of the abstract model.
 
+## Data passing protocol
+
+The data protocol served at `/.well-known/web-tiles/data.js` is modelled in
+`Silmaril.Semantics.WebTiles.Data`; see [web-tiles-data.md](web-tiles-data.md).
+
 ## Parser and AST integration plan
 
 The format-agnostic parser category is a parallel effort and is intentionally not duplicated here.
