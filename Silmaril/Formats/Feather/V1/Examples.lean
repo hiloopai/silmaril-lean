@@ -91,7 +91,7 @@ private def corruptFraming : LegacyFraming corrupt := {
   | _ => false
 
 private def negativeCount : KBytes :=
-  fixture.slice 0 52 ++ .leaf 8 0xffffffffffffffff ++ fixture.slice 60 (fixture.len - 60)
+  fixture.slice 0 63 ++ .leaf 1 0x80 ++ fixture.slice 64 (fixture.len - 64)
 
 private def negativeCountFraming : LegacyFraming negativeCount := {
   metadataStart := 24
