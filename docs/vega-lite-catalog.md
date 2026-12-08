@@ -549,31 +549,50 @@ produce schema-valid JSON; example 5 is a raw construction.
 | **Time units** (24) | all 24 granularities + utc flag | — | — |
 | **Transforms** (11/19) | filter, calculate, aggregate, bin, timeUnit, fold, flatten, sample, window, joinaggregate, stack | — | density, extent, impute, loess, lookup, pivot, quantile, regression |
 | **Composition** (6/7) | unit, layer, hconcat, vconcat, facetWrap, repeat | — | general concat |
-| **Selections** | point, interval (structural) | — | event streams, conditions, resolve application |
-| **Datetime bridge** | text, components, epochMillis → Nanoseconds; resolve with provenance; projectMillis; PartialDatetime; WireMonth/Quarter/DayOfWeek; extractTimeUnit; DataFormatParseConfig; pre-epoch boundary check | — | timezone database, locale-aware formatting, D3 parsing execution |
-| **JSON encoding** | complete structural encoder | — | schema validation, expression parsing |
+| **Selections** | point, interval (structural); **NEW:** rich `Selection.Parameter` with `PointConfig`/`IntervalConfig`, event stream bindings (`on`/`clear`), `toggle`/`nearest`/`translate`/`zoom`, `SelectionResolve` (global/union/intersect), `SelectionChannel` projection, `InputBinding` (checkbox/radio/select/range/text/direct), `BindingSpec` (scales/legend/input/fields), `BrushConfig` | — | selection store/state machine, evaluation against data tuples |
+| **Events** | **NEW:** `Event.EventType` (24 DOM/Vega events), `Event.Stream` (event/derived/merge/shorthand), `Event.StreamModifiers` (between/filter/debounce/throttle/consume/markname/marktype), `Event.EventSource` (view/scope), `Event.MarkTypeFilter` (12 mark types), `Event.StreamOrDisabled` | — | event dispatch semantics, browser propagation, Vega signal evaluation |
+| **Conditions** | **NEW:** `Condition.Predicate` (11 constructors: 7 field + selection + expr + gte/lte + temporal), `Condition.PredicateComp` (leaf/not/and/or), `Condition.ConditionTest` (test/param), `Condition.ConditionalValue`, `Condition.RichChannelDef` with `condition` field, `Condition.ParameterPredicate` | — | condition evaluation, expression language |
+| **Simple ↔ Rich** | **NEW:** `Selection.restrict`/`lift`/`erase` morphisms with `restrict_lift` identity proof; `PredicateComp.ofFilter`/`eraseToFilter?` with round-trip theorems; `RichChannelDef.restrict`/`lift` with `restrict_lift` proof | — | — |
+| **Datetime bridge** | text, components, epochMillis → Nanoseconds; resolve with provenance; projectMillis; PartialDatetime; WireMonth/Quarter/DayOfWeek; extractTimeUnit; DataFormatParseConfig; pre-epoch boundary check; **NEW:** `TemporalConfig` parametric backend (`utcOnly`/`fixedOffset`/`ofStrategy`), `projectT`/`projectMillisT`/`projectComponentsT` parametric projection, UTC/epoch agreement theorems | — | timezone database (IANA zone-aware `TemporalConfig` instance), locale-aware formatting, D3 parsing execution |
+| **JSON encoding** | complete structural encoder; **NEW:** rich encoder (`Json.Rich`) for events, selections, conditions, predicates — `encodeStream`, `encodeRichParameter`, `encodePredicateComp`, `encodeConditionTest`, `encodeConditionalValue`, `encodeRichChannelDef`, `encodeInputBinding`, `encodeBindingSpec`, `encodeBrushConfig` | — | schema validation, expression parsing |
 
-### Exact current symbols (from core PR #9654)
+### Exact current symbols (from core PR #9654 + rich events/selection/conditions)
 
 | Namespace | Key types / defs |
 | --- | --- |
 | `VegaLite` | `Mark`, `MType`, `AggregateOp`, `TimeUnitGranularity`, `TimeUnit`, `SortOrder`, `ScaleType`, `BinParams`, `StackOffset`, `ChannelDef`, `Encoding`, `FilterPredicate`, `Transform`, `MarkDef`, `SelectionType`, `SelectionDef`, `RepeatMapping`, `ResolveMode`, `Spec` |
 | `VegaLite.Data` | `CellValue`, `InlineRow`, `InlineData`, `DataFormat`, `UrlData`, `NamedData`, `DataSource`, `ConcreteSpec`, `VLColumnKind`, `VLSchemaDecl`, `TabularError`, `convertInlineData`, `fromScanTable`, `fromObservation`, `stringCellCodec`, `boolCellCodec` |
 | `VegaLite.Datetime` | `WireMonth`, `WireQuarter`, `DayOfWeek`, `DatetimeComponents`, `PartialDatetime`, `VLDatetime`, `DatetimePrecision`, `DatetimeStrategy`, `DatetimeError`, `InstantProvenance`, `ResolvedInstant`, `TimeUnitToken`, `TemporalParseMode`, `DataFormatParseConfig`, `ParseConfigError`, `TimeUnitComponents`, `project`, `resolve`, `resolvePartial`, `projectMillis`, `projectText`, `projectComponents`, `projectPartial`, `projectEpochMillis`, `encodePayload`, `projectAndEncode`, `utcEpochDay`, `ticksToComponents`, `extractTimeUnit`, `checkPreEpoch`, `validatePattern` |
+| `VegaLite.Event` | `EventType` (24), `EventSource`, `MarkTypeFilter` (12), `StreamModifiers`, `Stream` (event/derived/merge/shorthand), `StreamOrDisabled`, `defaultClick`, `defaultDblClick`, `defaultMouseover`, `defaultMousedown` |
+| `VegaLite.Selection` | `SelectionResolve`, `SelectionChannel`, `InputBinding`, `BindingSpec`, `BrushConfig`, `PointConfig`, `IntervalConfig`, `SelectionConfig`, `Parameter`, `restrict`, `lift`, `erase`, `restrict_lift` |
+| `VegaLite.Condition` | `ParameterPredicate`, `Predicate` (11 constructors), `PredicateComp`, `ConditionTest`, `ConditionalValue`, `RichChannelDef`, `PredicateComp.ofFilter`, `eraseToFilter?`, `Predicate.toFilter?`, `RichChannelDef.restrict`/`lift` |
+| `VegaLite.Temporal` | `TemporalConfig`, `utcOnly`, `fixedOffset`, `ofStrategy`, `toStrategy`, `projectComponentsT`, `projectT`, `projectMillisT` |
 | `VegaLite.Json` | `encodeSpec`, `encodeSpecBody`, `encodeConcreteSpec`, `encodeVLDatetime`, `encodeMarkDef`, `encodeEncoding`, `encodeChannelDef`, `encodeTransform`, `encodeDataSource`, `encodeCellValue` |
+| `VegaLite.Json.Rich` | `encodeStream`, `encodeStreamOrDisabled`, `encodeRichParameter`, `encodePointConfig`, `encodeIntervalConfig`, `encodeInputBinding`, `encodeBindingSpec`, `encodeBrushConfig`, `encodeSelectionChannel`, `encodeSelectionResolve`, `encodePredicate`, `encodePredicateComp`, `encodeConditionTest`, `encodeConditionalValue`, `encodeRichChannelDef` |
 
 ---
 
 ## Remaining work
 
+### Closed by this PR (follow-up to #9654)
+
+- [x] **Conditional encoding:** `condition` on channel defs (selection-driven and test predicates) — `Condition.ConditionalValue`, `RichChannelDef`
+- [x] **Event stream grammar:** full 3-form Vega event stream AST — `Event.Stream` (event/derived/merge/shorthand) with 24 event types, source/mark filters, modifiers
+- [x] **Rich selection parameters:** full VL v5 `PointConfig`/`IntervalConfig` with event bindings, toggle/nearest/translate/zoom, resolve, brush mark — `Selection.Parameter`
+- [x] **Input bindings:** checkbox, radio, select, range, text, direct — `Selection.InputBinding`, `BindingSpec`
+- [x] **Predicate composition:** VL v5 algebra with parameter predicates, expressions, lte/gte — `Condition.PredicateComp`
+- [x] **Simple ↔ Rich morphisms:** `restrict`/`lift`/`erase` with identity proof; `ofFilter`/`eraseToFilter?` with round-trip theorems
+- [x] **Temporal parametrization:** `TemporalConfig` with `utcOnly`/`fixedOffset`/`ofStrategy`, agreement theorems between legacy and parametric paths
+- [x] **Rich JSON encoder:** full encoding for events, selections, conditions, predicates, bindings
+
 ### Near-term (extends current AST)
 
-- [ ] **Conditional encoding:** `condition` on channel defs (selection-driven and test predicates)
 - [ ] **Axis / legend configuration:** properties on channel definitions
 - [ ] **Expression language:** parsing VL/Vega expression strings (currently opaque)
 - [ ] **Additional mark properties:** `clip`, `cursor`, `href`, `strokeCap`, `strokeJoin`
 - [ ] **Position offset channels:** `xOffset`, `yOffset` for grouped bars / jittering
 - [ ] **Polar channels:** `theta`, `theta2`, `radius`, `radius2` for arc marks
+- [ ] **Wire `Spec` with rich selections:** currently `Spec.unit` accepts `List (SelectionDef F)`; a future `RichSpec` variant would accept `List (Selection.Parameter F)` natively
 
 ### Medium-term (new modules)
 
@@ -581,10 +600,11 @@ produce schema-valid JSON; example 5 is a raw construction.
 - [ ] **Data generators:** sequence, graticule, sphere
 - [ ] **Top-level `datasets`:** named reusable inline data
 - [ ] **General concat:** `concat` with `columns` parameter
-- [ ] **Selection event streams:** Vega event grammar parsing
-- [ ] **Resolve application:** scale/axis/legend resolution across composed views
+- [ ] **Resolve application:** scale/axis/legend resolution across composed views (the `SelectionResolve` enum is defined; application to multi-view specs is not)
 - [ ] **GeoJSON measurement type** and geographic channels
 - [ ] **Parse directive:** per-field type coercion (`"number"`, `"boolean"`, `"date"`, custom date formats)
+- [ ] **IANA zone-aware `TemporalConfig`:** instantiate `TemporalConfig` over `Silmaril.Numeric.TimeZone.NamedZone` for DST-aware resolution
+- [ ] **Selection state machine:** model the runtime selection store and state transitions (how events update the selection, how selections evaluate against data tuples)
 
 ### Long-term (semantic layers, explicitly out of current scope)
 
