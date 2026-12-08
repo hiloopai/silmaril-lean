@@ -5,7 +5,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.NestWatModule.Thms
 
 @[expose] public section
 
-/-! # Production source-module parsing for nested `STree` bodies -/
+/-! # WAT identifier-form parsing for nested `STree` bodies -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.STreeSource
 
@@ -30,14 +30,14 @@ private theorem stToks_head_exists (e : STree) :
   obtain ⟨s, tl, h⟩ := stToks_head e
   exact ⟨.sym s, tl, h⟩
 
-/-- The identifier-form source reader consumes every nested `STree` body as its Core code. -/
+/-- The WAT identifier-form parser consumes an already constructed S-expression for every nested `STree` body. -/
 theorem module_st (e : STree) :
     (Source.module? (oneFuncWaxTree .i32 (stToks e))).map Subtype.val =
       some (treeMod .i32 (stCode e)) := by
   exact module_oneFuncWaxTree_of_hints .i32 _ _ (stToks_head_exists e) (fun R => syntaxTypeHints_st e R)
     (fun J h => expr_st e J h)
 
-/-- The supported production parser has the same exact nested `STree` result. -/
+/-- The supported WAT identifier-form parser has the same exact nested `STree` result. -/
 theorem parseSupported_st (e : STree) :
     parseSupported? (oneFuncWaxTree .i32 (stToks e)) = some (treeMod .i32 (stCode e)) := by
   exact parseSupported_oneFuncWaxTree_of_hints .i32 _ _ (stToks_head_exists e) (fun R => syntaxTypeHints_st e R) (fun J h => expr_st e J h)
