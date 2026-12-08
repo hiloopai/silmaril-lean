@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Formats.Xml.Adapter.Defs
+public import Silmaril.Formats.Xhtml.Defs
 public import Silmaril.Markup.Html.Defs
+public import Silmaril.Parse.Html.Browser.Defs
 
 /-! # Comparing the bounded XML and HTML parsers
 
@@ -65,11 +67,137 @@ def xmlProj (d : Silmaril.Formats.Xml.Document) : List Plain := [plainOf d.root]
 /-- The shared projection of an HTML fragment: its top-level nodes. -/
 def htmlProj (h : Silmaril.Parse.Html.Document) : List Plain := ofHtmlList h.children
 
+/-! ## Browser-normalized projections -/
+
+def browserAttribute (a : String × String) : Bool :=
+  a.1 != "xmlns" && !"xmlns:".toList.isPrefixOf a.1.toList
+
+mutual
+/-- Project the browser tree to the namespace-free common tree.
+
+Browser element names are already ASCII lowercase. Namespace declaration
+attributes are omitted because XML namespace processing removes them from the
+XML attribute list. Comments and doctypes are omitted at this comparison
+endpoint. -/
+def ofBrowser : Silmaril.Parse.Html.Browser.Node → Plain
+  | .text v => .text v
+  | .comment _ => .text ""
+  | .doctype _ _ _ => .text ""
+  | .element n as cs =>
+      .element n (as.filter (fun a => browserAttribute a)) (ofBrowserList cs)
+
+def ofBrowserList : List Silmaril.Parse.Html.Browser.Node → List Plain
+  | [] => []
+  | .comment _ :: rest => ofBrowserList rest
+  | .doctype _ _ _ :: rest => ofBrowserList rest
+  | node :: rest => ofBrowser node :: ofBrowserList rest
+end
+
+def browserProj (d : Silmaril.Parse.Html.Browser.NormalizedDocument) : List Plain :=
+  ofBrowserList d.children
+
+def browserOutcomeRel (context : Silmaril.Parse.Html.Browser.InputContext) :
+    ParseRel (Silmaril.Parse.Html.Browser.Outcome
+      Silmaril.Parse.Html.Browser.NormalizedDocument) :=
+  fun bytes outcome => Silmaril.Parse.Html.Browser.parseBytes context bytes.toByteArray = outcome
+
+def browserRel (context : Silmaril.Parse.Html.Browser.InputContext) :
+    ParseRel Silmaril.Parse.Html.Browser.NormalizedDocument :=
+  fun bytes document =>
+    Silmaril.Parse.Html.Browser.parseBytes context bytes.toByteArray = .parsed document
+
+def browserDocumentRel : ParseRel Silmaril.Parse.Html.Browser.NormalizedDocument :=
+  browserRel .document
+
+def browserFragmentRel (context : String) :
+    ParseRel Silmaril.Parse.Html.Browser.NormalizedDocument :=
+  browserRel (.fragment context)
+
 /-- XML parses projected to the shared plain trees. -/
 def xmlCommon : FixedObj (List Plain) := Silmaril.Formats.Parser.map xmlProj xmlRel
 
 /-- HTML parses projected to the shared plain trees. -/
 def htmlCommon : FixedObj (List Plain) := Silmaril.Formats.Parser.map htmlProj htmlRel
+
+def xhtmlRel : ParseRel Silmaril.Formats.Xml.Document := Silmaril.Formats.Xhtml.bytesRelation
+
+def xhtmlCommon : FixedObj (List Plain) := Silmaril.Formats.Parser.map xmlProj xhtmlRel
+
+def browserDocumentCommon : FixedObj (List Plain) :=
+  Silmaril.Formats.Parser.map browserProj browserDocumentRel
+
+def browserFragmentCommon (context : String) : FixedObj (List Plain) :=
+  Silmaril.Formats.Parser.map browserProj (browserFragmentRel context)
+
+def documentMeet : FixedObj (List Plain) :=
+  xmlCommon ⊓ (xhtmlCommon ⊓ browserDocumentCommon)
+
+def fragmentMeet (context : String) : FixedObj (List Plain) :=
+  htmlCommon ⊓ browserFragmentCommon context
+
+def sameResultAt (left right : FixedObj (List Plain)) (bytes : Silmaril.Formats.Xml.Bytes) : Prop :=
+  ∃ result, left bytes result ∧ right bytes result
+
+def equalResultsAt (left right : FixedObj (List Plain))
+    (bytes : Silmaril.Formats.Xml.Bytes) : Prop :=
+  ∀ result, left bytes result ↔ right bytes result
+
+def supportsAt (relation : FixedObj (List Plain))
+    (bytes : Silmaril.Formats.Xml.Bytes) : Prop := accepts relation bytes
+
+def deterministicAt (relation : FixedObj (List Plain))
+    (bytes : Silmaril.Formats.Xml.Bytes) : Prop :=
+  ∀ result result', relation bytes result → relation bytes result' → result = result'
+
+theorem sameResultAt_iff_meet_accepts (left right : FixedObj (List Plain))
+    (bytes : Silmaril.Formats.Xml.Bytes) :
+    sameResultAt left right bytes ↔ accepts (left ⊓ right) bytes := Iff.rfl
+
+inductive BrowserComparison where
+  | agree
+  | different
+  | leftOnly
+  | rightOnly
+  | browserUnsupported (reason : Silmaril.Parse.Html.Browser.Unsupported)
+  | browserRejected (reason : Silmaril.Parse.Html.Browser.Rejection)
+  | neither
+  deriving DecidableEq, Repr
+
+def browserComparison (context : Silmaril.Parse.Html.Browser.InputContext)
+    (bytes : Silmaril.Formats.Xml.Bytes) : BrowserComparison :=
+  match Silmaril.Formats.Xml.parse? bytes,
+    Silmaril.Parse.Html.Browser.parseBytes context bytes.toByteArray with
+  | some x, .parsed b =>
+      if xmlProj x = browserProj b then .agree else .different
+  | some _, .unsupported r => .browserUnsupported r
+  | some _, .rejected r => .browserRejected r
+  | none, .parsed _ => .rightOnly
+  | none, .unsupported r => .browserUnsupported r
+  | none, .rejected r => .browserRejected r
+
+def htmlBrowserComparison (context : Silmaril.Parse.Html.Browser.InputContext)
+    (bytes : Silmaril.Formats.Xml.Bytes) : BrowserComparison :=
+  match Silmaril.Parse.Html.parse? bytes,
+    Silmaril.Parse.Html.Browser.parseBytes context bytes.toByteArray with
+  | some h, .parsed b =>
+      if htmlProj h = browserProj b then .agree else .different
+  | some _, .unsupported r => .browserUnsupported r
+  | some _, .rejected r => .browserRejected r
+  | none, .parsed _ => .rightOnly
+  | none, .unsupported r => .browserUnsupported r
+  | none, .rejected r => .browserRejected r
+
+def browserAgree? (context : Silmaril.Parse.Html.Browser.InputContext)
+    (bytes : Silmaril.Formats.Xml.Bytes) : Bool :=
+  browserComparison context bytes == .agree
+
+theorem documentMeet_supports_iff (bytes : Silmaril.Formats.Xml.Bytes) :
+    supportsAt documentMeet bytes ↔ ∃ result,
+      xmlCommon bytes result ∧ xhtmlCommon bytes result ∧ browserDocumentCommon bytes result := Iff.rfl
+
+theorem fragmentMeet_supports_iff (context : String) (bytes : Silmaril.Formats.Xml.Bytes) :
+    supportsAt (fragmentMeet context) bytes ↔ ∃ result,
+      htmlCommon bytes result ∧ browserFragmentCommon context bytes result := Iff.rfl
 
 /-- The XML side lies in the bounded common fragment and both projections agree. -/
 def Corresponds (x : Silmaril.Formats.Xml.Document) (h : Silmaril.Parse.Html.Document) : Prop :=

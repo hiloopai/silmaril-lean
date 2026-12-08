@@ -44,6 +44,38 @@ fixed-AST lattice on `List Plain`, with morphisms `agreeToXml` and `agreeToHtml`
 `Diverges` lists the three ways the parsers can differ: XML only, HTML only, and
 both accepting with different projections.
 
+## Cross-format comparison endpoints
+
+The leaf also exposes normalized relations for the XHTML and browser endpoints.
+`xhtmlRel` validates the existing XML document AST through the XML-based XHTML
+profile. `browserDocumentRel` uses `Browser.parseBytes .document`. A fragment
+profile is explicit through `browserFragmentRel context`, and the meet
+relations are `documentMeet` and `fragmentMeet context`.
+
+`sameResultAt` expresses an existential common result at a fixed byte input.
+`equalResultsAt` expresses equality of the complete result relations.
+`deterministicAt` records the all-results uniqueness condition separately.
+`sameResultAt_iff_meet_accepts` connects the existential condition to the fixed
+AST meet. Adding a consumer therefore narrows support through the meet.
+
+`browserComparison` compares XML normalization with browser normalization.
+`htmlBrowserComparison` compares the bounded HTML fragment parser with browser
+normalization. Both retain `browserUnsupported` and `browserRejected` outcomes,
+so unsupported raw-text, foreign-content, table, and fragment-context cases do
+not become parser agreement.
+
+The common `Plain` projection keeps XML names as written and drops namespace
+declarations, comments, processing instructions, and doctypes. Browser names
+are already ASCII lowercase, adjacent text is already merged, and browser
+namespace-declaration attributes are omitted from the common tree. The
+document endpoint includes browser-implied `html`, `head`, and `body` nodes.
+The fragment endpoint compares children under an explicit context element.
+
+Kernel-checked examples cover an XHTML document agreeing with browser output,
+implicit browser nodes diverging from XML, bounded HTML agreeing in a `body`
+fragment, and unsupported table, raw-text, foreign-content, and fragment
+contexts.
+
 ## Proved
 
 * `agree_iff_agree?`: an executable check decides agreement.

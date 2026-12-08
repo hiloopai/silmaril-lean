@@ -20,6 +20,30 @@ namespace Silmaril.Markup.Compare
 open Silmaril.Formats.Parser
 open Silmaril.Formats.Xml.Adapter
 
+theorem xhtmlRel_functional : Functional xhtmlRel := by
+  intro bytes x y hx hy
+  obtain ⟨d, hp, hd, _⟩ := hx
+  obtain ⟨d', hp', hd', _⟩ := hy
+  have hdd : d = d' := Option.some.inj (hp.symm.trans hp')
+  subst x
+  subst y
+  exact hdd
+
+theorem browserOutcomeRel_functional (context :
+    Silmaril.Parse.Html.Browser.InputContext) :
+    Functional (browserOutcomeRel context) := by
+  intro bytes a b ha hb
+  exact ha.symm.trans hb
+
+theorem browserRel_functional (context :
+    Silmaril.Parse.Html.Browser.InputContext) :
+    Functional (browserRel context) := by
+  intro bytes a b ha hb
+  have h : Silmaril.Parse.Html.Browser.Outcome.parsed a =
+      Silmaril.Parse.Html.Browser.Outcome.parsed b := ha.symm.trans hb
+  cases h
+  rfl
+
 theorem agree_iff_agree? (bytes : Silmaril.Formats.Xml.Bytes) : Agree bytes ↔ agree? bytes = true :=
   Proofs.Markup.Compare.agree_iff_agree? bytes
 
@@ -41,6 +65,33 @@ theorem accepts_agreeRel_of_agree {bytes : Silmaril.Formats.Xml.Bytes} (h : Agre
 
 theorem agreeRel_functional : Functional agreeRel :=
   Proofs.Markup.Compare.agreeRel_functional
+
+theorem xhtml_browser_agree :
+    browserComparison .document
+      "<html xmlns='http://www.w3.org/1999/xhtml'><head></head><body><p>x</p></body></html>".toUTF8.toList =
+      .agree := by decide +kernel
+
+theorem xml_browser_implicit_nodes_differ :
+    browserComparison .document "<a/>".toUTF8.toList = .different := by decide +kernel
+
+theorem html_browser_fragment_agree :
+    htmlBrowserComparison (.fragment "body") "<p>x</p>".toUTF8.toList = .agree := by decide +kernel
+
+theorem browser_unsupported_table :
+    browserComparison .document "<table>".toUTF8.toList =
+      .browserUnsupported .table := by decide +kernel
+
+theorem browser_unsupported_raw_text :
+    browserComparison .document "<script>x</script>".toUTF8.toList =
+      .browserUnsupported (.rawText "script") := by decide +kernel
+
+theorem browser_unsupported_foreign_content :
+    browserComparison .document "<svg/>".toUTF8.toList =
+      .browserUnsupported (.foreignContent "svg") := by decide +kernel
+
+theorem browser_fragment_context_is_explicit :
+    htmlBrowserComparison (.fragment "td") "<p>x</p>".toUTF8.toList =
+      .browserUnsupported (.fragmentContext "td") := by decide +kernel
 
 /-- `agreeRel` is included in the projected XML parser. -/
 def agreeToXml : agreeRel ⟶ xmlCommon := fixed_hom_of_le fun _ _ h => h.1
