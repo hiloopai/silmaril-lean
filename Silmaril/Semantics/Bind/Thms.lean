@@ -70,7 +70,7 @@ theorem bindMono {m : Type u → Type v} [Bind m] [∀ α, Preorder (m α)]
   le_trans (BindMonoComp.bind_mono_comp hxy f) (BindMonoCont.bind_mono_cont y hfg)
 
 -- ============================================================
--- § 2. Sup preservation implies monotonicity
+-- § 2. Sup preservation implies monotonicity; bundled BindMono
 -- ============================================================
 
 /-- `BindSupComp` implies `BindMonoComp`: distributing over sup in the left argument
@@ -91,6 +91,24 @@ theorem bindMonoCont_of_bindSupCont {m : Type u → Type v} [Bind m]
       _ = x >>= fun a => f a ⊔ g a := (BindSupCont.bind_sup_cont x f g).symm
       _ = x >>= g := by rw [show (fun a => f a ⊔ g a) = g from funext fun a =>
             sup_eq_right.mpr (hfg a)]
+
+/-- `BindSupComp` implies `BindMonoComp` as an instance. -/
+instance (priority := 100) instBindMonoCompOfSupComp {m : Type u → Type v} [Bind m]
+    [∀ α : Type u, SemilatticeSup (m α)] [BindSupComp m] : BindMonoComp m :=
+  bindMonoComp_of_bindSupComp
+
+/-- `BindSupCont` implies `BindMonoCont` as an instance. -/
+instance (priority := 100) instBindMonoContOfSupCont {m : Type u → Type v} [Bind m]
+    [∀ α : Type u, SemilatticeSup (m α)] [BindSupCont m] : BindMonoCont m :=
+  bindMonoCont_of_bindSupCont
+
+/-- Derive `BindMono` from the two halves at lower priority.
+No loop: `extends` projections have default priority (1000); this instance is priority 100.
+Chain: `[BindSupComp][BindSupCont]` → `[BindMonoComp][BindMonoCont]` → `[BindMono]`. -/
+instance (priority := 100) instBindMonoOfHalves {m : Type u → Type v} [Bind m]
+    [∀ α : Type u, Preorder (m α)] [BindMonoComp m] [BindMonoCont m] : BindMono m where
+  bind_mono_comp := BindMonoComp.bind_mono_comp
+  bind_mono_cont := BindMonoCont.bind_mono_cont
 
 -- ============================================================
 -- § 3. NSet instances
@@ -129,6 +147,45 @@ instance : PureMinimalFiber NSet where
 /-- Named restatement: `NSet.singleton a` is minimal. -/
 theorem nset_singleton_minimal (a : α) (x : NSet α) : ¬ (x < NSet.singleton a) :=
   PureMinimalFiber.pure_minimal a x
+
+/-- `NSet` does NOT satisfy `PureMaximalFiber` on carriers with ≥ 2 elements:
+`NSet.univ` is strictly above every singleton (it contains all elements, while a
+singleton contains only one). -/
+theorem nset_pure_not_maximal [Nontrivial α] :
+    ¬ PureMaximalFiber NSet := by
+  intro ⟨h⟩
+  obtain ⟨a, b, hab⟩ := exists_pair_ne α
+  haveI : Nonempty α := ⟨a⟩
+  apply h a NSet.univ
+  refine lt_of_le_of_ne le_top ?_
+  intro heq
+  -- heq : NSet.singleton a = ⊤
+  -- Every element is in ⊤; b ∈ ⊤, so b ∈ NSet.singleton a, so b = a — contradiction.
+  have hmem : b ∈ NSet.singleton a := by
+    have : b ∈ (⊤ : NSet α) := by simp
+    rwa [← heq] at this
+  simp [Set.mem_singleton_iff] at hmem
+  exact hab hmem.symm
+
+/-- `NSet` does NOT satisfy `PureCoatomicFiber`: on `ℕ` the chain
+`{0} < {0, 1} < NSet.univ` witnesses that `{0}` is not a coatom. -/
+theorem nset_pure_not_coatom :
+    ¬ PureCoatomicFiber NSet := by
+  intro ⟨h⟩
+  -- {0,1} is strictly above {0} in NSet ℕ
+  have hlt : NSet.singleton (0 : ℕ) < NSet.singleton 0 ⊔ NSet.singleton 1 := by
+    refine lt_of_le_of_ne le_sup_left ?_
+    intro heq
+    have hmem : (1 : ℕ) ∈ (NSet.singleton 0 ⊔ NSet.singleton 1 : NSet ℕ) := by simp
+    rw [← heq] at hmem
+    simp at hmem
+  -- {0,1} ≠ ⊤ = NSet.univ because 2 ∉ {0,1}
+  have hne : NSet.singleton (0 : ℕ) ⊔ NSet.singleton 1 ≠ ⊤ := by
+    intro heq
+    have hmem : (2 : ℕ) ∈ (⊤ : NSet ℕ) := by simp
+    rw [← heq] at hmem
+    simp at hmem
+  exact hne ((h 0).2 _ hlt)
 
 /-- NSet has no general binary inf: `NSet.no_inf` shows no `SemilatticeInf NSet` exists
 on a carrier with two distinct elements, hence `BindInfComp` and `BindInfCont` have no
