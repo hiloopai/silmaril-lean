@@ -84,8 +84,8 @@ theorem resolve_bad :
 /-- The validator's verdict is not `ok`. -/
 def accepted (v : ModVerdict) : Bool := match v with | .ok => true | _ => false
 
-/-- **`bad` is rejected**: the validator does not accept its resolved payload, with or
-without custom descriptors. -/
+/-- **`bad` is rejected**: the validator does not accept its resolved payload, for either value
+of the custom descriptors flag `cd`. -/
 theorem reject_bad (cd : Bool) :
     accepted (checkModule (multiPayload (bad.map fun p => (p.1, kmfn p.2)) R) cd) = false := by
   cases cd <;> decide +kernel

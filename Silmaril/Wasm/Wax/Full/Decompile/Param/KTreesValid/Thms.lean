@@ -33,7 +33,8 @@ Production `Resolve.module_ {}` resolves that module (#9867/#9886). Function `i`
 * `resolve_ktreesLowered_typed`: typed trees resolve. Calls below the function count suffice
   for that.
 * `checkModule_ktrees_iff`: **for typed trees, the verdict on the resolved payload is `ok`
-  exactly when the export names are distinct**, with or without custom descriptors.
+  exactly when the export names are distinct**, for either value of the custom descriptors
+  flag `cd`. The payload has no proposals, so no custom descriptors occur.
 * `validate_ktrees_iff`: the same for production `Pipeline.validate`.
 * `resolve_validate_ktrees`: typed trees with distinct export names resolve and validate.
 * `checkDecls_multiPayload` and `checkTypes_multiPayload`: the family's declarations and type
@@ -44,8 +45,8 @@ Production `Resolve.module_ {}` resolves that module (#9867/#9886). Function `i`
 declarative judgement with bottom types (`BodyB`), since every body is in `fragF2T`. The proof
 module types each tree's resolved code in `SeqB` by structural induction on the tree.
 
-**Scoped subset.** The converse for call typing, that acceptance implies `KTreeTyped`, is
-shown only on the kernel-checked instance in `Tests`, not for every tree. **Not here:** the
+**Scoped subset.** No general converse is proved; the `bad` instance in `Tests` demonstrates
+a bounded cross-width call resolves but fails validation. **Not here:** the
 general `checkDecls`/module composition (the validator lane), the writer frame and `name`
 section, and declared locals or structured bodies. -/
 
