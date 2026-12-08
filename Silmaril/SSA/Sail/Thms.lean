@@ -36,20 +36,20 @@ theorem Block.toLambdaSSA_eval_iff (block : Block Γ w) (env : Env Γ)
 /-! ### Concrete 64-bit examples (Tiny x86 width) -/
 
 /-- The add-then-xor block computes `(x + y) ⊕ z` for 64-bit inputs. -/
-theorem ex_add_xor_denote (x y z : BitVec 64) :
+theorem ex_add_xor_denote (x y z : BitVec w64.val) :
     ex_add_xor.denote (Env.cons x (Env.cons y (Env.cons z .nil))) =
       (x + y) ^^^ z := rfl
 
 /-- The LambdaSSA lowering of `ex_add_xor` exits at label 0 with
     the add-then-xor result for every 64-bit input. -/
-theorem ex_add_xor_toLambdaSSA_eval (x y z : BitVec 64) :
+theorem ex_add_xor_toLambdaSSA_eval (x y z : BitVec w64.val) :
     Semantics.Region.Eval instr
       (Env.cons x (Env.cons y (Env.cons z .nil))).toLambdaSSA
       ex_add_xor.toLambdaSSA () 0 (word (w := w64) ((x + y) ^^^ z)) () :=
   (toLambdaSSA_eval_iff ex_add_xor _ 0 _).mpr ⟨rfl, rfl⟩
 
 /-- The concat block packs two 32-bit halves into a 64-bit word. -/
-theorem ex_concat_denote (hi lo : BitVec 32) :
+theorem ex_concat_denote (hi lo : BitVec w32.val) :
     ex_concat.denote (Env.cons hi (Env.cons lo .nil)) =
       BitVec.append hi lo := rfl
 
