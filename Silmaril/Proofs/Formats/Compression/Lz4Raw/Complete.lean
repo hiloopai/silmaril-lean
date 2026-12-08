@@ -138,8 +138,8 @@ theorem decode_complete {bounds : Bounds} {input out : List UInt8} {block : Bloc
     simp at this; omega
   obtain ⟨out', hExpand, hList⟩ := expand_complete denotes #[] rfl
   simp only [decode, decodeWith, parseWith, bind, Except.bind]
-  rw [ite_eq_right (by omega), ite_eq_right (by omega), ← compressed, hasLength_self, ite_eq_left rfl,
-    compressed, ← size, readBlock_complete wire _ [] (by omega)]
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ← compressed, hasLength_self,
+    ite_eq_left rfl, compressed, ← size, readBlock_complete wire _ [] (by omega)]
   simp only [prependReversed, List.foldl_nil, hExpand, pure, Except.pure, hList]
 
 end Silmaril.Proofs.Formats.Compression.Lz4Raw.Complete
