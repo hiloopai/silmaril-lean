@@ -20,6 +20,27 @@ This is weaker than extracting the valuation or the race report from declared ce
 
 The [regression](../../Silmaril/Cerberus/Bmc/PreexecSmt/FiniteValuations/Readout/Tests.lean) gives one model that satisfies both listed valuations of a guarded read, with race view `[(41, 92), (92, 41)]` at one and `[]` at the other. Determining the valuation and report from the model alone would need declared valuation cells constrained per branch, and a theorem that the branch holding is exactly the decoded valuation.
 
+## Model-selected Boolean valuation
+
+[`FiniteValuations.Selected.script`](../../Silmaril/Cerberus/Bmc/PreexecSmt/FiniteValuations/Selected/Defs.lean) is a separate script for `Preexecution (Fin k → Bool)`; `FiniteValuations.script` is unchanged. It keeps the selector/clock declarations, ranges and complete per-valuation bodies over `Logic.boolDomain k`. It appends one Boolean tag cell per key, named `b0`, `b1`, …, and prefixes each disjunct with literal tests of its own assignment.
+
+The [theorems](../../Silmaril/Cerberus/Bmc/PreexecSmt/FiniteValuations/Selected/Thms.lean):
+
+- `tagName_ne_name` and `declarations_nodup`: tags never collide with the `w…` witness names, and every name has one typed binding.
+- `holds_iff`: a model satisfies the tagged script exactly when its tag cells are Boolean and it satisfies the unchanged fixed script at the valuation `decodeTags k ρ` those cells record.
+- `extend`: overwriting only the tag cells (`encodeTags ρ v`) turns a model of the fixed script at `v` into a model of the tagged script that decodes to `v`, with every selector/clock cell unchanged.
+- `restrict`: a tagged model, unchanged, satisfies the untagged union.
+- `sat_iff`: the tagged script and the untagged union are equisatisfiable.
+- `extract_of_holds`: composes these with `DecodedUB`, giving the consistent checked report and race projection at the decoded valuation.
+
+The guard readout is still the literal activity of that valuation, and the race readout is still term evaluation at it. Neither is a declared output, and nothing here derives guard values or read payloads from Core or claims native correspondence.
+
+The [regression](../../Silmaril/Cerberus/Bmc/PreexecSmt/FiniteValuations/Selected/Tests.lean) uses the guarded-read fixture with one key:
+
+- One model satisfies the untagged union through both valuations.
+- Two tag bindings of the same witness cells satisfy the tagged script and decode to different valuations.
+- Their race views are `[(41, 92), (92, 41)]` and `[]` respectively.
+
 The compiler takes `Preexecution σ` at the existing interface, with supplied metadata. It neither imports nor changes the Core composer; only the integration regression imports it. Boolean coverage does not select a carrier from Core or SSA, establish source realizability, or imply parity with an installed enumerator or solver. The valuation choice is a semantic branch, not an additional variable in the model. Term size accumulates across valuations; this does not share CAT stages.
 
 ```sh
