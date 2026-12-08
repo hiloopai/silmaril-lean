@@ -119,10 +119,16 @@ generic frame-exit export audited separately with retained predecessor tests.
 No sorry, new axiom, native_decide, runtime/semantics/adapter/lock/region/default
 root change. Only propext/Classical.choice/Quot.sound are allowed.
 
-**Open in THIS two-import family:** native SOS execution/necessity, both adapter
-contracts and transport/reflection, actual infinite-trace/descent divergence and
-complete public observation equality. Finite success/exclusion and local terminal
-facts do not assert global termination or absence of divergence. Arbitrary
+The [scheduled Core divergence successor](wasm-v1-schedule-divergence.md) now
+closes actual infinite-trace/descent divergence and complete Core public
+may-observation sets for this same family, with separate actual-head/store D
+adequacy and unchanged next-callee-only lookup. It does not infer global facts
+from these finite/local terminal lemmas.
+
+**Still open in THIS two-import family:** native SOS execution/necessity, both
+adapter contracts and transport/reflection, native divergence and native/Core
+public observation equality. Finite success/exclusion and local terminal facts
+alone do not assert global termination or absence of divergence. Arbitrary
 carriers, aliasing/reordered supplied addresses, other original stores/bodies/
 profiles and foreign Core reference/throw replies are not covered. Unrestricted
 W2 remains open. Existing stronger adapter hypotheses, when used in a future

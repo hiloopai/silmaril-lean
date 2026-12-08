@@ -25,4 +25,8 @@ def updatingDHost (reply : Bool → Store Bool → NativeResult) (D : Bool → S
   fun b s args out => match out with
   | .returned t r => args = [] ∧ t = bump b s ∧ r = (reply b s).toCore
   | .diverged => args = [] ∧ D b s
+def rightAtOne (b : Bool) (s : Store Bool) : Prop := b = true ∧ s.globals.length = 1
+def leftAtOne (b : Bool) (s : Store Bool) : Prop := b = false ∧ s.globals.length = 1
+def finalOnly (_ : Bool) (s : Store Bool) : Prop := s.globals.length = 3
+def postTrapOnly (_ : Bool) (s : Store Bool) : Prop := s.globals.length = 2
 end Silmaril.Wasm.V1.SOS.ScheduleDivergence
