@@ -2,17 +2,17 @@ module
 
 public import Silmaril.Formats.Compression.Zstd.CompressedBlock.Huffman.Defs
 
-/-! # Open obligations for compressed-block reader completeness
+/-! # Stage obligations for compressed-block reader completeness
 
 The compressed-block reader runs, in order: the extent check, the literal
 section, sequence-table resolution (`SequenceTables.Repeat.resolve`), the
 reverse-bitstream payload (`SequenceDecode.readResolved`) and bounded
 execution (`Sequence.execute`). Completeness of the literal section
 (`LiteralState.read_complete`) and of table resolution
-(`SequenceTables.Repeat.resolve_complete`) is proved. The two remaining
-stages are stated here as tasks, assumed only as explicit hypotheses.
-`Task.PayloadComplete` is proved (`Complete.Thms.payloadComplete`);
-`Task.ExecuteComplete` is open.
+(`SequenceTables.Repeat.resolve_complete`) is proved. The payload and
+execution stages are stated here as tasks. Both are proved in
+`Complete.Thms` (`payloadComplete`, `executeComplete`), so
+`Task.CompressedBlockCompleteBounded` holds (`compressedBlockCompleteBounded`).
 
 The execution stage checks three bounds the block relation does not carry:
 the prior history fits the window, the prior repeat offsets are valid, and
@@ -34,9 +34,9 @@ def Task.PayloadComplete : Prop :=
     SequenceDecode.PayloadWire resolved commands →
     SequenceDecode.readResolved resolved = .ok commands
 
-/-- Open: bounded execution accepts every run of the relation whose history
+/-- Bounded execution accepts every run of the relation whose history
 fits the window, whose repeat offsets are valid and whose output fits the
-capacity. -/
+capacity. Proved as `executeComplete`. -/
 def Task.ExecuteComplete : Prop :=
   ∀ (limits : Sequence.Limits) (history : Array UInt8) (literals : List UInt8)
     (offsets : Sequence.RepeatOffsets) (commands : List Sequence.Command)
@@ -46,8 +46,8 @@ def Task.ExecuteComplete : Prop :=
     (emitted ++ suffix).length ≤ limits.capacity →
     Sequence.execute limits history literals offsets commands = .ok ⟨emitted ++ suffix, next⟩
 
-/-- Compressed-block completeness with the execution bounds explicit. It
-follows from the two tasks above (`Complete.Thms`). -/
+/-- Compressed-block completeness with the execution bounds explicit. Proved
+as `compressedBlockCompleteBounded`. -/
 def Task.CompressedBlockCompleteBounded (profile : Huffman.TreeDescription.Limits) : Prop :=
   ∀ (limits : Limits) (prior : Huffman.State profile) (body : List UInt8)
     (result : Huffman.Result profile),

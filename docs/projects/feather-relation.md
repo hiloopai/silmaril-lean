@@ -750,10 +750,16 @@ states, every row, extra-bit and transition field, and the terminal
 consumption, and the section fixes the count. The proof reuses
 `ReverseBits.start_complete` and `read_complete`.
 
-`CompressedBlock.compressedBlockCompleteBounded_of_execute` reduces the rest
-of the compressed-block reader to one open task, `Task.ExecuteComplete`:
+Bounded execution is complete too (`Sequence.execute_complete`, so
+`CompressedBlock.executeComplete` proves `Task.ExecuteComplete`).
 `Sequence.execute` accepts every `Runs` whose prior history fits the window,
-whose repeat offsets are valid and whose output fits the execution capacity.
+whose repeat offsets are valid and whose output fits the execution capacity,
+with exactly its bytes and offsets. The proof covers overlapping match
+copies: the copied bytes are the relation's match bytes, by `copy_sound` and
+`match_unique`. The three premises suffice: the relation excludes every
+step-level rejection, and the output premise covers the per-step and final
+budget checks. So `CompressedBlock.compressedBlockCompleteBounded` holds
+outright.
 
 Those three execution bounds are reader-specific: the block relation does not
 carry them, so they are explicit premises of
