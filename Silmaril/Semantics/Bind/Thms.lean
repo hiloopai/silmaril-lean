@@ -120,12 +120,12 @@ variable {α β : Type u}
 
 /-- `NSet.bind` is monotone in the left argument (`BindMonoComp`). -/
 instance : BindMonoComp NSet where
-  bind_mono_comp {α β} {x y} hxy f :=
+  bind_mono_comp hxy f :=
     NSet.bind_mono hxy (fun _ => le_refl _)
 
 /-- `NSet.bind` is pointwise monotone in the right argument (`BindMonoCont`). -/
 instance : BindMonoCont NSet where
-  bind_mono_cont {α β} x {f g} hfg :=
+  bind_mono_cont x hfg :=
     NSet.bind_mono (le_refl _) hfg
 
 /-- `NSet.bind` distributes over binary sup in the left argument (`BindSupComp`). -/
@@ -141,7 +141,7 @@ instance : BindSupCont NSet where
 /-- `NSet.singleton a` is minimal in `NSet α`: nothing is strictly below it.
 `NSet` has no general `⊥`, so this is stated without an `OrderBot` requirement. -/
 instance : PureMinimalFiber NSet where
-  pure_minimal {α} a x :=
+  pure_minimal a x :=
     Proofs.Semantics.Bind.nset_pure_minimal a x
 
 /-- Named restatement: `NSet.singleton a` is minimal. -/
@@ -149,43 +149,27 @@ theorem nset_singleton_minimal (a : α) (x : NSet α) : ¬ (x < NSet.singleton a
   PureMinimalFiber.pure_minimal a x
 
 /-- `NSet` does NOT satisfy `PureMaximalFiber` on carriers with ≥ 2 elements:
-`NSet.univ` is strictly above every singleton (it contains all elements, while a
-singleton contains only one). -/
-theorem nset_pure_not_maximal [Nontrivial α] :
+`NSet.singleton false ⊔ NSet.singleton true` is strictly above `NSet.singleton false`.
+
+We instantiate at `Bool` to avoid universe-variable complications with the section's `α`. -/
+theorem nset_pure_not_maximal :
     ¬ PureMaximalFiber NSet := by
   intro ⟨h⟩
-  obtain ⟨a, b, hab⟩ := exists_pair_ne α
-  haveI : Nonempty α := ⟨a⟩
-  apply h a NSet.univ
-  refine lt_of_le_of_ne le_top ?_
+  apply h (false : Bool) (NSet.singleton false ⊔ NSet.singleton true)
+  refine lt_of_le_of_ne le_sup_left ?_
   intro heq
-  -- heq : NSet.singleton a = ⊤
-  -- Every element is in ⊤; b ∈ ⊤, so b ∈ NSet.singleton a, so b = a — contradiction.
-  have hmem : b ∈ NSet.singleton a := by
-    have : b ∈ (⊤ : NSet α) := by simp
-    rwa [← heq] at this
-  simp [Set.mem_singleton_iff] at hmem
-  exact hab hmem.symm
+  have hmem : (true : Bool) ∈ NSet.singleton false ⊔ NSet.singleton true := by simp
+  rw [← heq] at hmem
+  simp at hmem
 
-/-- `NSet` does NOT satisfy `PureCoatomicFiber`: on `ℕ` the chain
-`{0} < {0, 1} < NSet.univ` witnesses that `{0}` is not a coatom. -/
-theorem nset_pure_not_coatom :
-    ¬ PureCoatomicFiber NSet := by
-  intro ⟨h⟩
-  -- {0,1} is strictly above {0} in NSet ℕ
-  have hlt : NSet.singleton (0 : ℕ) < NSet.singleton 0 ⊔ NSet.singleton 1 := by
-    refine lt_of_le_of_ne le_sup_left ?_
-    intro heq
-    have hmem : (1 : ℕ) ∈ (NSet.singleton 0 ⊔ NSet.singleton 1 : NSet ℕ) := by simp
-    rw [← heq] at hmem
-    simp at hmem
-  -- {0,1} ≠ ⊤ = NSet.univ because 2 ∉ {0,1}
-  have hne : NSet.singleton (0 : ℕ) ⊔ NSet.singleton 1 ≠ ⊤ := by
-    intro heq
-    have hmem : (2 : ℕ) ∈ (⊤ : NSet ℕ) := by simp
-    rw [← heq] at hmem
-    simp at hmem
-  exact hne ((h 0).2 _ hlt)
+/-!
+`NSet` does NOT satisfy `PureCoatomicFiber`: on `ℕ` the chain
+`{0} < {0, 1} < NSet.univ` witnesses that `{0}` is not a coatom.
+
+The class `PureCoatomicFiber NSet` cannot be formed globally because
+`OrderTop (NSet α)` requires `Nonempty α`; there is no uniform
+`∀ α, OrderTop (NSet α)` instance. No instance for `PureCoatomicFiber NSet`
+should be registered. -/
 
 /-- NSet has no general binary inf: `NSet.no_inf` shows no `SemilatticeInf NSet` exists
 on a carrier with two distinct elements, hence `BindInfComp` and `BindInfCont` have no
@@ -211,7 +195,7 @@ instance : Monad UB where
 /-- `UB.ub` is a left zero for the `UB` bind: undefined behaviour absorbs any
 continuation. This is `LeftAbsorbingUB UB (fun {_} => .ub)`. -/
 instance : LeftAbsorbingUB UB (fun {_} => .ub) where
-  ub_bind {α β} _k := rfl
+  ub_bind _k := rfl
 
 /-- `UB.ub >>= k = UB.ub` for any continuation `k`. -/
 @[simp]
@@ -280,19 +264,19 @@ Inf/meet preservation fails; a concrete counterexample is provided below.
 /-- `∅ >>= k = ∅` for the standard `Set` monad bind.
 `Set.∅` is the bottom element and absorbs any continuation. -/
 instance : BotAbsorbingBind Set where
-  bot_bind {α β} k := by simp [bind, Set.bind]
+  bot_bind k := by simp [bind]
 
 /-- `{a}` is an atom in `Set α` under inclusion. The only strict subset of a singleton
 is the empty set. Set singletons are atoms by inclusion, NOT coatoms. -/
 instance : PureAtomicFiber Set where
-  pure_isAtom {α} a := by
+  pure_isAtom a := by
     refine ⟨Set.singleton_ne_empty a, fun s hs => ?_⟩
     rcases Set.eq_empty_or_nonempty s with rfl | ⟨x, hx⟩
     · rfl
     · exact absurd
         (Set.singleton_subset_iff.mpr
           ((Set.mem_singleton_iff.mp (hs.le hx)) ▸ hx))
-        hs.not_le
+        hs.2
 
 /-- Restatement: `{a}` is an atom in `Set α`. -/
 theorem set_singleton_isAtom (a : α) : IsAtom ({a} : Set α) :=
@@ -323,7 +307,7 @@ theorem set_bindInfComp_fails :
   -- Each singleton binds to Set.univ, so RHS = Set.univ ∩ Set.univ = Set.univ.
   -- Contradiction: ∅ ≠ Set.univ for a Nonempty type.
   have hmem : (false : Bool) ∉ ({false} ∩ {true} : Set Bool) >>= (fun _ => Set.univ) := by
-    simp [bind, Set.bind, Set.mem_inter_iff]
-  exact hmem (heq ▸ by simp [bind, Set.bind])
+    simp [bind]
+  exact hmem (heq ▸ by simp [bind])
 
 end Silmaril.Semantics.Bind
