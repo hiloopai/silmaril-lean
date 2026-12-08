@@ -21,14 +21,15 @@ conditions are `LCFn`'s own fields (`2 + nl < 2 ^ 32`, local indices in range by
 
 **Lowering seam** (`lowerModule_of_task`). Given `Task.lowerLC fs`, the parsed module lowers to
 `multiLowered (lcFns fs)`, the model that `LCallResolve`/`LCallValid` and `LCallWat` start from.
-`Task.lowerLC` is stated here, not proved; its proof is the lowering lane's claimed
+`Task.lowerLC` is stated here, not proved; its proof belongs to the lowering lane's
 `Param/LCallLower` (2e134656, see #8720), which states its theorem against the same `lcAst`.
 
 **Not claimed.** The lowering itself. **This is not a `Convert.decompile` theorem**: nothing here
 says the decompiler returns `lcAst fs` (there is no `LCall` decompile theorem; the shape follows
-`LFn`'s `lStmts`/`LStmt.wax` and `ktreesAst`'s fields); name resolution beyond the re-read spellings; `f()` and other arities inside `LCTree` (the
-`CExpr` statements accept them, the family does not have them). This is a source round trip up to
-locations, not full grammar coverage.
+`LFn`'s `lStmts`/`LStmt.wax` and `ktreesAst`'s fields). Also not claimed: name resolution beyond
+the re-read spellings, and `f()` or other arities inside `LCTree` (the `CExpr` statements accept
+them; the family does not have them). This is a source round trip up to locations, not full
+grammar coverage.
 -/
 
 @[expose] public section
@@ -64,12 +65,19 @@ theorem parseBytes_render_lcAst (fs : List (String × LCFn)) :
       relocModule Loc.dummy p = lcAst fs :=
   parseString_render_lcAst fs
 
+/-- The same, in the `SameUpToLoc` form that lowering-side theorems take as their premise. -/
+theorem parseBytes_render_lcAst_same (fs : List (String × LCFn)) :
+    ∃ s p, Render.render (lcAst fs) = .ok s ∧ parseBytes s.toUTF8 = .ok p ∧
+      SameUpToLoc p (lcAst fs) :=
+  let ⟨s, p, hr, hp, hl⟩ := parseBytes_render_lcAst fs
+  ⟨s, p, hr, hp, (sameUpToLoc_iff Loc.dummy).2 (by rw [hl, ← hl, relocModule_relocModule])⟩
+
 /-- **Through the lowering seam**: given `Task.lowerLC fs`, the parsed source lowers to the
 family's lowered model. -/
 theorem lowerModule_of_task {fs : List (String × LCFn)} (hL : Task.lowerLC fs) :
     ∃ s p, Render.render (lcAst fs) = .ok s ∧ parseBytes s.toUTF8 = .ok p ∧
       Lower.lowerModule p = .ok (multiLowered (lcFns fs)) :=
-  let ⟨s, p, hr, hp, hl⟩ := parseBytes_render_lcAst fs
-  ⟨s, p, hr, hp, hL p ((sameUpToLoc_iff Loc.dummy).2 (by rw [hl, ← hl, relocModule_relocModule]))⟩
+  let ⟨s, p, hr, hp, hl⟩ := parseBytes_render_lcAst_same fs
+  ⟨s, p, hr, hp, hL p hl⟩
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.CExprLCall

@@ -40,4 +40,8 @@ example : ∃ s p, Render.render (lcAst two) = .ok s ∧ parseBytes s.toUTF8 = .
     relocModule Loc.dummy p = lcAst two :=
   parseBytes_render_lcAst two
 
+example : ∃ s p, Render.render (lcAst two) = .ok s ∧ parseBytes s.toUTF8 = .ok p ∧
+    SameUpToLoc p (lcAst two) :=
+  parseBytes_render_lcAst_same two
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.CExprLCallTests

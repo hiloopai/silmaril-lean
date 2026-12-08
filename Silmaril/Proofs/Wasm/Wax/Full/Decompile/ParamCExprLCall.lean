@@ -4,10 +4,9 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.CExprLCall.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CExprText.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CExprParse.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.StmtListParse.Thms
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCExprParse
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCExprText
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamDFn
-public import Silmaril.Proofs.Wasm.Wax.Full.LexInt.OpTree
-public import Silmaril.Proofs.Wasm.Wax.Full.LexInt.Call
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCExprKTrees
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CExprKTrees.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.FnBodyRoundTrip.Thms
