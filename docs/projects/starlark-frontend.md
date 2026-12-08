@@ -1464,6 +1464,32 @@ inside a user body, without calling the ordinary recursive evaluator there.
 [Byte-entry agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Continuation/Thms.lean) ·
 [Source and suspension checks](../../Silmaril/Languages/Starlark/Frontend/Module/Continuation/Checks.lean)
 
+### Opt-in nested linked call assignments
+
+`Module.Continuation.Nested.runUtf8 budget` keeps the same single-source,
+host-free linking and root forms. In addition to the call-free leaf bodies,
+a reached user body may be `slot = callee(atom?); return atom`: the callee is
+an atom and takes zero or one atomic positional argument. Each linked entry
+uses the same `CallDepth.beginCall` and binder as the single-call slice. The
+caller, destination and return atom are data on a LIFO stack. The driver
+makes a tail transition to the next request without invoking the ordinary
+recursive evaluator for the nested call. On success it retires the frame,
+restores the caller, writes the destination, and evaluates the return atom.
+On a binder or body fault it unwinds with the reached heap, without writing
+an uncompleted target or evaluating that caller's return atom.
+
+The explicit budget resets at each root command and counts call requests,
+including the root call assignment. Exhaustion is checked before starting
+the next request's operands. Unsupported shape, budget exhaustion, unmarked
+code re-entry, and language outcomes are distinct. This slice never marks
+callees recursive, does not deliver catch-visible Go overflow, and does not
+add load or builtin callback support. Every `.done` outcome at any supplied
+budget agrees with the ordinary byte frontend, including all residual state;
+the agreement theorem does not equate any stop with a language outcome.
+
+[Byte-entry agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Continuation/Nested/Thms.lean) ·
+[Source and unwind checks](../../Silmaril/Languages/Starlark/Frontend/Module/Continuation/Nested/Checks.lean)
+
 ### Opt-in bound string-search identity
 
 Seed `Lists.State.boundSearchIdentity := true` for standalone execution or
