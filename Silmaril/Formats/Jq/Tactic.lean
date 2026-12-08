@@ -358,40 +358,48 @@ variable {V : Type} [JsonCarrier V]
   rfl
 
 @[jq_eval] theorem evalFuel_identity_step (fuel : Nat) (env : Env V) (v : V) :
-    evalFuel fuel env .identity v = Outcome.pure v := rfl
+    evalFuel fuel env .identity v = Outcome.pure v := by
+  cases fuel <;> rfl
 
 @[jq_eval] theorem evalFuel_lit_step (fuel : Nat) (env : Env V) (l : Literal) (v : V) :
-    evalFuel fuel env (.lit l) v = Outcome.pure (evalLiteral l) := rfl
+    evalFuel fuel env (.lit l) v = Outcome.pure (evalLiteral l) := by
+  cases fuel <;> rfl
 
 @[jq_eval] theorem evalFuel_var_step (fuel : Nat) (env : Env V) (name : String) (v : V) :
     evalFuel fuel env (.var name) v =
       match env.lookup? name with
       | some val => Outcome.pure val
-      | none => Outcome.fail (.unboundVar name) := rfl
+      | none => Outcome.fail (.unboundVar name) := by
+  cases fuel <;> rfl
 
 @[jq_eval] theorem evalFuel_pipe_step (fuel : Nat) (env : Env V) (lhs rhs : Expr) (v : V) :
     evalFuel fuel env (.pipe lhs rhs) v =
-      (evalFuel fuel env lhs v).bind (evalFuel fuel env rhs) := rfl
+      (evalFuel fuel env lhs v).bind (evalFuel fuel env rhs) := by
+  cases fuel <;> rfl
 
 @[jq_eval] theorem evalFuel_binOp_add_step (fuel : Nat) (env : Env V) (lhs rhs : Expr) (v : V) :
     evalFuel fuel env (.binOp .add lhs rhs) v =
       (evalFuel fuel env lhs v).bind (fun a =>
-        (evalFuel fuel env rhs v).bind (fun b => evalBinOpVal .add a b)) := rfl
+        (evalFuel fuel env rhs v).bind (fun b => evalBinOpVal .add a b)) := by
+  cases fuel <;> rfl
 
 @[jq_eval] theorem bindFuncArgsFuel_nil_step (fuel : Nat) (callerEnv calleeEnv : Env V) (v : V) :
-    bindFuncArgsFuel fuel callerEnv [] [] calleeEnv v = Outcome.pure calleeEnv := rfl
+    bindFuncArgsFuel fuel callerEnv [] [] calleeEnv v = Outcome.pure calleeEnv := by
+  cases fuel <;> rfl
 
 @[jq_eval] theorem bindFuncArgsFuel_val_step (fuel : Nat) (callerEnv calleeEnv : Env V)
     (vname : String) (ps : List Param) (argExpr : Expr) (rest : List Expr) (v : V) :
     bindFuncArgsFuel fuel callerEnv (.val vname :: ps) (argExpr :: rest) calleeEnv v =
       (evalFuel fuel callerEnv argExpr v).bind (fun u =>
-        bindFuncArgsFuel fuel callerEnv ps rest (calleeEnv.bind vname u) v) := rfl
+        bindFuncArgsFuel fuel callerEnv ps rest (calleeEnv.bind vname u) v) := by
+  cases fuel <;> rfl
 
 @[jq_eval] theorem bindFuncArgsFuel_filter_step (fuel : Nat) (callerEnv calleeEnv : Env V)
     (pname : String) (ps : List Param) (argExpr : Expr) (rest : List Expr) (v : V) :
     bindFuncArgsFuel fuel callerEnv (.filter pname :: ps) (argExpr :: rest) calleeEnv v =
       bindFuncArgsFuel fuel callerEnv ps rest
-        (calleeEnv.bindFilterParam pname argExpr callerEnv) v := rfl
+        (calleeEnv.bindFilterParam pname argExpr callerEnv) v := by
+  cases fuel <;> rfl
 
 @[jq_eval] theorem evalObjEntries_nil_step (env : Env V) (v : V)
     (partials : List (List (String × V))) :

@@ -1760,9 +1760,11 @@ Explicitly bounded (NOT unbounded recursion); exceeding this limit returns
 def defaultCallFuel : Nat := 64
 
 mutual
-  /-- Evaluate a `jq` `Expr` on one JSON value `v` under environment `env` with explicit
-  call-depth `fuel` for user-defined `def` invocations. Total via `(fuel, sizeOf expr)`. -/
-  def evalFuel {V : Type} [JsonCarrier V] (fuel : Nat) (env : Env V) : Expr → V → Outcome V
+  /-- Evaluate a `jq` `Expr` on one JSON value `v` under environment `env`, delegating
+  user-defined `def` filter invocations to `invokeFn`. Structurally recursive on `Expr`. -/
+  def evalWithCall {V : Type} [JsonCarrier V]
+      (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+      (env : Env V) : Expr → V → Outcome V
     | .identity, v => Outcome.pure v
     | .lit l, _ => Outcome.pure (evalLiteral l)
     | .empty, _ => Outcome.empty
@@ -1771,16 +1773,16 @@ mutual
       | some val => Outcome.pure val
       | none => Outcome.fail (.unboundVar name)
     | .bind valExpr pats body, v =>
-      (evalFuel fuel env valExpr v).bind fun u =>
+      (evalWithCall invokeFn env valExpr v).bind fun u =>
         match pats with
-        | [.var name] => evalFuel fuel (env.bind name u) body v
+        | [.var name] => evalWithCall invokeFn (env.bind name u) body v
         | ps =>
           let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
-          (evalAltPatternsFuel fuel env v ps u).bind fun bs =>
-            evalFuel fuel ((env.extend nullDefaults).extend bs) body v
+          (evalAltPatternsWith invokeFn env v ps u).bind fun bs =>
+            evalWithCall invokeFn ((env.extend nullDefaults).extend bs) body v
     | .reduce source pats init update, v =>
-      (evalFuel fuel env init v).bind fun acc0 =>
-        let srcRes := evalFuel fuel env source v
+      (evalWithCall invokeFn env init v).bind fun acc0 =>
+        let srcRes := evalWithCall invokeFn env source v
         match srcRes.error? with
         | some e => Outcome.fail e
         | none =>
@@ -1789,12 +1791,13 @@ mutual
             | [.var name] => Outcome.pure (env.bind name u)
             | ps =>
               let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
-              (evalAltPatternsFuel fuel env v ps u).bind fun bs =>
+              (evalAltPatternsWith invokeFn env v ps u).bind fun bs =>
                 Outcome.pure ((env.extend nullDefaults).extend bs)
-          runReduceLoop matchPat (fun env' acc => evalFuel fuel env' update acc) srcRes.outputs acc0
+          runReduceLoop matchPat (fun env' acc => evalWithCall invokeFn env' update acc)
+            srcRes.outputs acc0
     | .foreach source pats init update none, v =>
-      (evalFuel fuel env init v).bind fun acc0 =>
-        let srcRes := evalFuel fuel env source v
+      (evalWithCall invokeFn env init v).bind fun acc0 =>
+        let srcRes := evalWithCall invokeFn env source v
         match srcRes.error? with
         | some e => Outcome.fail e
         | none =>
@@ -1803,13 +1806,13 @@ mutual
             | [.var name] => Outcome.pure (env.bind name u)
             | ps =>
               let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
-              (evalAltPatternsFuel fuel env v ps u).bind fun bs =>
+              (evalAltPatternsWith invokeFn env v ps u).bind fun bs =>
                 Outcome.pure ((env.extend nullDefaults).extend bs)
-          runForeachLoop matchPat (fun env' acc => evalFuel fuel env' update acc)
+          runForeachLoop matchPat (fun env' acc => evalWithCall invokeFn env' update acc)
             (fun _ acc' => Outcome.pure acc') srcRes.outputs acc0
     | .foreach source pats init update (some extract), v =>
-      (evalFuel fuel env init v).bind fun acc0 =>
-        let srcRes := evalFuel fuel env source v
+      (evalWithCall invokeFn env init v).bind fun acc0 =>
+        let srcRes := evalWithCall invokeFn env source v
         match srcRes.error? with
         | some e => Outcome.fail e
         | none =>
@@ -1818,36 +1821,38 @@ mutual
             | [.var name] => Outcome.pure (env.bind name u)
             | ps =>
               let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
-              (evalAltPatternsFuel fuel env v ps u).bind fun bs =>
+              (evalAltPatternsWith invokeFn env v ps u).bind fun bs =>
                 Outcome.pure ((env.extend nullDefaults).extend bs)
-          runForeachLoop matchPat (fun env' acc => evalFuel fuel env' update acc)
-            (fun env' acc' => evalFuel fuel env' extract acc') srcRes.outputs acc0
+          runForeachLoop matchPat (fun env' acc => evalWithCall invokeFn env' update acc)
+            (fun env' acc' => evalWithCall invokeFn env' extract acc') srcRes.outputs acc0
     | .defFunc name params body rest, v =>
-      evalFuel fuel (env.bindFunc name params body) rest v
+      evalWithCall invokeFn (env.bindFunc name params body) rest v
     | .pipe lhs rhs, v =>
-      (evalFuel fuel env lhs v).bind (evalFuel fuel env rhs)
+      (evalWithCall invokeFn env lhs v).bind (evalWithCall invokeFn env rhs)
     | .comma lhs rhs, v =>
-      (evalFuel fuel env lhs v).append (evalFuel fuel env rhs v)
+      (evalWithCall invokeFn env lhs v).append (evalWithCall invokeFn env rhs v)
     | .field target name opt, v =>
-      (evalFuel fuel env target v).bind fun t => indexField t name opt
+      (evalWithCall invokeFn env target v).bind fun t => indexField t name opt
     | .index target idx opt, v =>
-      (evalFuel fuel env target v).bind fun t =>
-        (evalFuel fuel env idx v).bind fun i => indexByValue t i opt
+      (evalWithCall invokeFn env target v).bind fun t =>
+        (evalWithCall invokeFn env idx v).bind fun i => indexByValue t i opt
     | .slice target start? stop? opt, v =>
-      (evalFuel fuel env target v).bind fun t =>
+      (evalWithCall invokeFn env target v).bind fun t =>
         match start?, stop? with
         | none, none => evalSliceVals t none none opt
-        | some s, none => (evalFuel fuel env s v).bind fun sv => evalSliceVals t (some sv) none opt
-        | none, some e => (evalFuel fuel env e v).bind fun ev => evalSliceVals t none (some ev) opt
+        | some s, none =>
+          (evalWithCall invokeFn env s v).bind fun sv => evalSliceVals t (some sv) none opt
+        | none, some e =>
+          (evalWithCall invokeFn env e v).bind fun ev => evalSliceVals t none (some ev) opt
         | some s, some e =>
-          (evalFuel fuel env s v).bind fun sv =>
-            (evalFuel fuel env e v).bind fun ev => evalSliceVals t (some sv) (some ev) opt
+          (evalWithCall invokeFn env s v).bind fun sv =>
+            (evalWithCall invokeFn env e v).bind fun ev => evalSliceVals t (some sv) (some ev) opt
     | .iter target opt, v =>
-      (evalFuel fuel env target v).bind fun t => evalIterVal t opt
+      (evalWithCall invokeFn env target v).bind fun t => evalIterVal t opt
     | .optional inner, v =>
-      (evalFuel fuel env inner v).suppressError
+      (evalWithCall invokeFn env inner v).suppressError
     | .tryCatch body handler?, v =>
-      let res := evalFuel fuel env body v
+      let res := evalWithCall invokeFn env body v
       match res.error? with
       | none => res
       | some err =>
@@ -1855,63 +1860,62 @@ mutual
         | none => Outcome.ok res.outputs
         | some h =>
           let errVal := JsonCarrier.mkString err.render
-          (Outcome.ok res.outputs).append (evalFuel fuel env h errVal)
+          (Outcome.ok res.outputs).append (evalWithCall invokeFn env h errVal)
     | .array none, _ =>
       Outcome.pure (JsonCarrier.mkArray [])
     | .array (some elem), v =>
-      let res := evalFuel fuel env elem v
+      let res := evalWithCall invokeFn env elem v
       match res.error? with
       | some e => Outcome.fail e
       | none => Outcome.pure (JsonCarrier.mkArray res.outputs)
     | .object entries, v =>
-      evalObjEntriesFuel fuel env entries v [[]]
+      evalObjEntriesWith invokeFn env entries v [[]]
     | .cond pred thenB elseB, v =>
-      (evalFuel fuel env pred v).bind fun b =>
-        if isFalsy b then evalFuel fuel env elseB v else evalFuel fuel env thenB v
+      (evalWithCall invokeFn env pred v).bind fun b =>
+        if isFalsy b then evalWithCall invokeFn env elseB v else evalWithCall invokeFn env thenB v
     | .definedOr lhs rhs, v =>
-      let res := evalFuel fuel env lhs v
+      let res := evalWithCall invokeFn env lhs v
       let truthy := res.outputs.filter fun x => !isFalsy x
       match res.error? with
       | some e => { outputs := truthy, error? := some e }
       | none =>
-        if truthy.isEmpty then evalFuel fuel env rhs v
+        if truthy.isEmpty then evalWithCall invokeFn env rhs v
         else Outcome.ok truthy
     | .binOp .and lhs rhs, v =>
-      (evalFuel fuel env lhs v).bind fun a =>
+      (evalWithCall invokeFn env lhs v).bind fun a =>
         if isFalsy a then Outcome.pure (JsonCarrier.mkBool false)
-        else (evalFuel fuel env rhs v).bind fun b => Outcome.pure (JsonCarrier.mkBool (!isFalsy b))
+        else (evalWithCall invokeFn env rhs v).bind fun b =>
+          Outcome.pure (JsonCarrier.mkBool (!isFalsy b))
     | .binOp .or lhs rhs, v =>
-      (evalFuel fuel env lhs v).bind fun a =>
+      (evalWithCall invokeFn env lhs v).bind fun a =>
         if !isFalsy a then Outcome.pure (JsonCarrier.mkBool true)
-        else (evalFuel fuel env rhs v).bind fun b => Outcome.pure (JsonCarrier.mkBool (!isFalsy b))
+        else (evalWithCall invokeFn env rhs v).bind fun b =>
+          Outcome.pure (JsonCarrier.mkBool (!isFalsy b))
     | .binOp op lhs rhs, v =>
-      (evalFuel fuel env lhs v).bind fun a =>
-        (evalFuel fuel env rhs v).bind fun b => evalBinOpVal op a b
+      (evalWithCall invokeFn env lhs v).bind fun a =>
+        (evalWithCall invokeFn env rhs v).bind fun b => evalBinOpVal op a b
     | .neg inner, v =>
-      (evalFuel fuel env inner v).bind fun x =>
+      (evalWithCall invokeFn env inner v).bind fun x =>
         match JsonCarrier.view x with
         | .number n => Outcome.pure (JsonCarrier.mkNumber (Num.neg n))
         | _ => Outcome.fail (.typeError s!"{typeName x} cannot be negated")
     | .select pred, v =>
-      (evalFuel fuel env pred v).bind fun b =>
+      (evalWithCall invokeFn env pred v).bind fun b =>
         if isFalsy b then Outcome.empty else Outcome.pure v
     | .builtin name args, v =>
       match env.lookupFunc? name args.length with
       | some (.mk fnName params body capVars capFuncs) =>
-        match fuel with
-        | 0 => Outcome.fail (.callDepthExceeded name args.length)
-        | fuel' + 1 =>
-          let selfClosure := FuncClosure.mk fnName params body capVars capFuncs
-          let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
-          (bindFuncArgsFuel (fuel' + 1) env params args calleeBase v).bind fun calleeEnv =>
-            evalFuel fuel' calleeEnv body v
+        let selfClosure := FuncClosure.mk fnName params body capVars capFuncs
+        let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
+        (bindFuncArgsWith invokeFn env params args calleeBase v).bind fun calleeEnv =>
+          invokeFn name args.length calleeEnv body v
       | none =>
         match args with
         | [] => evalNullaryBuiltin name v
         | [arg] =>
           match name with
           | "has" =>
-            (evalFuel fuel env arg v).bind fun k =>
+            (evalWithCall invokeFn env arg v).bind fun k =>
               match JsonCarrier.view v, JsonCarrier.view k with
               | .object kvs, .string s => Outcome.pure (JsonCarrier.mkBool (hasAssoc kvs s))
               | .array xs, .number n =>
@@ -1925,12 +1929,12 @@ mutual
             match elems.error? with
             | some e => Outcome.fail e
             | none =>
-              let mapped := Outcome.flatMapList (evalFuel fuel env arg) elems.outputs
+              let mapped := Outcome.flatMapList (evalWithCall invokeFn env arg) elems.outputs
               match mapped.error? with
               | some e => Outcome.fail e
               | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs)
           | "first" =>
-            let res := evalFuel fuel env arg v
+            let res := evalWithCall invokeFn env arg v
             match res.outputs with
             | x :: _ => Outcome.pure x
             | [] =>
@@ -1938,7 +1942,7 @@ mutual
               | some e => Outcome.fail e
               | none => Outcome.empty
           | "last" =>
-            let res := evalFuel fuel env arg v
+            let res := evalWithCall invokeFn env arg v
             match res.error? with
             | some e => Outcome.fail e
             | none =>
@@ -1946,31 +1950,31 @@ mutual
               | some x => Outcome.pure x
               | none => Outcome.empty
           | "error" =>
-            (evalFuel fuel env arg v).bind fun msgVal =>
+            (evalWithCall invokeFn env arg v).bind fun msgVal =>
               match JsonCarrier.view msgVal with
               | .string s => Outcome.fail (.userError s)
               | _ => Outcome.fail (.userError (typeName msgVal))
           | _ => Outcome.fail (.unknownBuiltin name 1)
         | _ => Outcome.fail (.unknownBuiltin name args.length)
-  termination_by e _ => (fuel, sizeOf e)
 
   /-- Bind formal parameters (`Param.filter` call-by-name, `Param.val` call-by-value)
   for a user-defined function invocation. -/
-  def bindFuncArgsFuel {V : Type} [JsonCarrier V] (fuel : Nat) (callerEnv : Env V) :
+  def bindFuncArgsWith {V : Type} [JsonCarrier V]
+      (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (callerEnv : Env V) :
       List Param → List Expr → Env V → V → Outcome (Env V)
     | [], [], calleeEnv, _ => Outcome.pure calleeEnv
     | .filter pname :: ps, argExpr :: rest, calleeEnv, v =>
-      bindFuncArgsFuel fuel callerEnv ps rest
+      bindFuncArgsWith invokeFn callerEnv ps rest
         (calleeEnv.bindFilterParam pname argExpr callerEnv) v
     | .val vname :: ps, argExpr :: rest, calleeEnv, v =>
-      (evalFuel fuel callerEnv argExpr v).bind fun u =>
-        bindFuncArgsFuel fuel callerEnv ps rest (calleeEnv.bind vname u) v
+      (evalWithCall invokeFn callerEnv argExpr v).bind fun u =>
+        bindFuncArgsWith invokeFn callerEnv ps rest (calleeEnv.bind vname u) v
     | _, _, _, _ => Outcome.fail (.typeError "function arity mismatch")
-  termination_by _ args _ _ => (fuel, sizeOf args)
 
   /-- Evaluate object constructor entries left-to-right, producing the Cartesian product
   of objects (rightmost entry varies fastest, matching `jq` 1.8.1). -/
-  def evalObjEntriesFuel {V : Type} [JsonCarrier V] (fuel : Nat) (env : Env V) :
+  def evalObjEntriesWith {V : Type} [JsonCarrier V]
+      (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (env : Env V) :
       List (ObjEntry Expr) → V → List (List (String × V)) → Outcome V
     | [], _, partials =>
       Outcome.ok (partials.map fun kvs => JsonCarrier.mkObject kvs)
@@ -1979,7 +1983,7 @@ mutual
         match k with
         | .lit name => Outcome.pure name
         | .expr kExpr =>
-          let kr := evalFuel fuel env kExpr v
+          let kr := evalWithCall invokeFn env kExpr v
           let mapped := Outcome.flatMapList (fun kv =>
             match JsonCarrier.view kv with
             | .string s => Outcome.pure s
@@ -1987,7 +1991,7 @@ mutual
           match mapped.error? with
           | some e => { outputs := mapped.outputs, error? := some e }
           | none => { outputs := mapped.outputs, error? := kr.error? }
-      let valRes := evalFuel fuel env valExpr v
+      let valRes := evalWithCall invokeFn env valExpr v
       match keyRes.error? with
       | some e => Outcome.fail e
       | none =>
@@ -1999,76 +2003,97 @@ mutual
               keyRes.outputs.flatMap fun kn =>
                 valRes.outputs.map fun vv =>
                   setAssoc p kn vv
-          evalObjEntriesFuel fuel env rest v nextPartials
-  termination_by entries _ _ => (fuel, sizeOf entries)
+          evalObjEntriesWith invokeFn env rest v nextPartials
 
   /-- Evaluate `?//`-separated alternative destructuring patterns, returning the bindings
   of the first succeeding branch (or the last branch's error if all fail). -/
-  def evalAltPatternsFuel {V : Type} [JsonCarrier V] (fuel : Nat) (env : Env V) (origInput : V) :
+  def evalAltPatternsWith {V : Type} [JsonCarrier V]
+      (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+      (env : Env V) (origInput : V) :
       List (Pattern Expr) → V → Outcome (List (String × V))
     | [], _ => Outcome.fail (.typeError "empty destructuring pattern")
-    | [p], u => evalPatternFuel fuel env origInput p u
+    | [p], u => evalPatternWith invokeFn env origInput p u
     | p :: rest, u =>
-      let res := evalPatternFuel fuel env origInput p u
+      let res := evalPatternWith invokeFn env origInput p u
       match res.error? with
       | none => res
-      | some _ => evalAltPatternsFuel fuel env origInput rest u
-  termination_by pats _ => (fuel, sizeOf pats)
+      | some _ => evalAltPatternsWith invokeFn env origInput rest u
 
   /-- Match one destructuring pattern against value `u`, returning the produced variable
   bindings (newest-first for lexical shadowing). -/
-  def evalPatternFuel {V : Type} [JsonCarrier V] (fuel : Nat) (env : Env V) (origInput : V) :
+  def evalPatternWith {V : Type} [JsonCarrier V]
+      (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+      (env : Env V) (origInput : V) :
       Pattern Expr → V → Outcome (List (String × V))
     | .var name, u => Outcome.pure [(name, u)]
     | .array ps, u =>
       match JsonCarrier.view u with
-      | .array elems => evalArrayPatsFuel fuel env origInput ps elems 0
-      | .null => evalArrayPatsFuel fuel env origInput ps [] 0
+      | .array elems => evalArrayPatsWith invokeFn env origInput ps elems 0
+      | .null => evalArrayPatsWith invokeFn env origInput ps [] 0
       | _ => Outcome.fail (.typeError s!"Cannot index {typeName u} with number")
     | .object entries, u =>
       match JsonCarrier.view u with
-      | .object _ | .null => evalObjPatsFuel fuel env origInput entries u
+      | .object _ | .null => evalObjPatsWith invokeFn env origInput entries u
       | _ => Outcome.fail (.typeError s!"Cannot index {typeName u} with string")
-  termination_by pat _ => (fuel, sizeOf pat)
 
-  def evalArrayPatsFuel {V : Type} [JsonCarrier V] (fuel : Nat) (env : Env V) (origInput : V) :
+  def evalArrayPatsWith {V : Type} [JsonCarrier V]
+      (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+      (env : Env V) (origInput : V) :
       List (Pattern Expr) → List V → Nat → Outcome (List (String × V))
     | [], _, _ => Outcome.pure []
     | p :: rest, elems, idx =>
       let elem := match elems[idx]? with | some x => x | none => JsonCarrier.mkNull
-      (evalPatternFuel fuel env origInput p elem).bind fun bs1 =>
-        (evalArrayPatsFuel fuel env origInput rest elems (idx + 1)).bind fun bs2 =>
+      (evalPatternWith invokeFn env origInput p elem).bind fun bs1 =>
+        (evalArrayPatsWith invokeFn env origInput rest elems (idx + 1)).bind fun bs2 =>
           Outcome.pure (bs2 ++ bs1)
-  termination_by pats _ _ => (fuel, sizeOf pats)
 
-  def evalObjPatsFuel {V : Type} [JsonCarrier V] (fuel : Nat) (env : Env V) (origInput : V) :
+  def evalObjPatsWith {V : Type} [JsonCarrier V]
+      (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+      (env : Env V) (origInput : V) :
       List (PatObjEntry Expr (Pattern Expr)) → V → Outcome (List (String × V))
     | [], _ => Outcome.pure []
     | .bindVar name none :: rest, u =>
       (indexField u name false).bind fun fv =>
-        (evalObjPatsFuel fuel env origInput rest u).bind fun bs2 =>
+        (evalObjPatsWith invokeFn env origInput rest u).bind fun bs2 =>
           Outcome.pure (bs2 ++ [(name, fv)])
     | .bindVar name (some p) :: rest, u =>
       (indexField u name false).bind fun fv =>
-        (evalPatternFuel fuel env origInput p fv).bind fun bs1 =>
-          (evalObjPatsFuel fuel env origInput rest u).bind fun bs2 =>
+        (evalPatternWith invokeFn env origInput p fv).bind fun bs1 =>
+          (evalObjPatsWith invokeFn env origInput rest u).bind fun bs2 =>
             Outcome.pure (bs2 ++ bs1 ++ [(name, fv)])
     | .field (.lit name) p :: rest, u =>
       (indexField u name false).bind fun fv =>
-        (evalPatternFuel fuel env origInput p fv).bind fun bs1 =>
-          (evalObjPatsFuel fuel env origInput rest u).bind fun bs2 =>
+        (evalPatternWith invokeFn env origInput p fv).bind fun bs1 =>
+          (evalObjPatsWith invokeFn env origInput rest u).bind fun bs2 =>
             Outcome.pure (bs2 ++ bs1)
     | .field (.expr kExpr) p :: rest, u =>
-      (evalFuel fuel env kExpr origInput).bind fun kv =>
+      (evalWithCall invokeFn env kExpr origInput).bind fun kv =>
         match JsonCarrier.view kv with
         | .string kName =>
           (indexField u kName false).bind fun fv =>
-            (evalPatternFuel fuel env origInput p fv).bind fun bs1 =>
-              (evalObjPatsFuel fuel env origInput rest u).bind fun bs2 =>
+            (evalPatternWith invokeFn env origInput p fv).bind fun bs1 =>
+              (evalObjPatsWith invokeFn env origInput rest u).bind fun bs2 =>
                 Outcome.pure (bs2 ++ bs1)
         | _ => Outcome.fail (.typeError s!"Cannot index {typeName u} with {typeName kv}")
-  termination_by entries _ => (fuel, sizeOf entries)
 end
+
+/-- Evaluate a `jq` `Expr` with explicit bounded call-depth `fuel` for user-defined `def`
+invocations (structurally recursive on `fuel`). -/
+def evalFuel {V : Type} [JsonCarrier V] : Nat → Env V → Expr → V → Outcome V
+  | 0, env, e, v =>
+    evalWithCall (fun name arity _ _ _ => Outcome.fail (.callDepthExceeded name arity)) env e v
+  | fuel + 1, env, e, v =>
+    evalWithCall (fun _ _ calleeEnv body val => evalFuel fuel calleeEnv body val) env e v
+
+/-- Bind formal parameters under explicit call-depth `fuel`. -/
+def bindFuncArgsFuel {V : Type} [JsonCarrier V] :
+    Nat → Env V → List Param → List Expr → Env V → V → Outcome (Env V)
+  | 0, callerEnv, params, args, calleeEnv, v =>
+    bindFuncArgsWith (fun name arity _ _ _ => Outcome.fail (.callDepthExceeded name arity))
+      callerEnv params args calleeEnv v
+  | fuel + 1, callerEnv, params, args, calleeEnv, v =>
+    bindFuncArgsWith (fun _ _ cEnv body val => evalFuel fuel cEnv body val)
+      callerEnv params args calleeEnv v
 
 /-- Evaluate a `jq` `Expr` on one JSON value `v` under environment `env` using `defaultCallFuel`. -/
 def eval {V : Type} [JsonCarrier V] (env : Env V) (e : Expr) (v : V) : Outcome V :=
@@ -2077,7 +2102,8 @@ def eval {V : Type} [JsonCarrier V] (env : Env V) (e : Expr) (v : V) : Outcome V
 /-- Evaluate object constructor entries using `defaultCallFuel`. -/
 def evalObjEntries {V : Type} [JsonCarrier V] (env : Env V)
     (entries : List (ObjEntry Expr)) (v : V) (partials : List (List (String × V))) : Outcome V :=
-  evalObjEntriesFuel defaultCallFuel env entries v partials
+  evalObjEntriesWith (fun _ _ cEnv body val => evalFuel (defaultCallFuel - 1) cEnv body val)
+    env entries v partials
 
 /-! ## Small compilation & execution API (CLI-bridge friendly) -/
 
