@@ -16,4 +16,4 @@ root = "Main"
 
 [[lean_lib]]
 name = "BNILTools"
-roots = ["Import"]
+roots = ["Import", "Varint"]

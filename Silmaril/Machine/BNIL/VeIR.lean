@@ -11,10 +11,9 @@ operations. This projection expands the acyclic call graph into one function.
 Each expanded activation has its own scalar slots. All activations share only
 the declared byte regions and the observation buffer. -/
 
-def traceCapacity : Nat := 48
-
 structure Output where
   nextName : Nat := 0
+  firstLocalSlot : Nat := 0
   nextSlot : Nat := 0
   blocks : Array (String × Array String) := #[]
   point : Nat := 0
@@ -97,17 +96,10 @@ def condBranch (cond yes no : String) : Emit Unit :=
     "<{operandSegmentSizes = array<i32: 1, 0, 0>}> : (i1) -> ()")
 
 def trapSlot : Nat := 0
-def phaseSlot : Nat := 1
-def putSlot : Nat := 2
-def getSlot : Nat := 3
-def lenSlot : Nat := 4
-def writeCountSlot : Nat := 5
-def writeMinSlot : Nat := 6
-def writeMaxSlot : Nat := 7
-def traceLenSlot : Nat := 8
-def badWriteSlot : Nat := 9
-def memoryResultSlot : Nat := 10
-def firstLocalSlot : Nat := memoryResultSlot + 1
+def invocationSlot : Nat := 1
+def traceCountSlot : Nat := 2
+def memoryResultSlot : Nat := 3
+def firstReturnSlot : Nat := memoryResultSlot + 1
 
 def requireInitialized (ptr : String) : Emit Unit := do
   let initialized ← cmp 0 (← load ptr 8) (← constant 1 8) 8
@@ -117,7 +109,7 @@ def requireInitialized (ptr : String) : Emit Unit := do
 
 def readLocal (slot : Nat) : Emit String := do
   if let some value := (← get).localValues[slot]? then return value
-  if slot >= firstLocalSlot then
+  if slot >= (← get).firstLocalSlot then
     let cached := (← get).localValues
     requireInitialized s!"%slot_init{slot}"
     -- The success continuation has a single predecessor.
@@ -128,7 +120,7 @@ def readLocal (slot : Nat) : Emit String := do
 
 def writeLocal (slot : Nat) (value : String) : Emit Unit := do
   store value s!"%slot{slot}"
-  if slot >= firstLocalSlot then
+  if slot >= (← get).firstLocalSlot then
     store (← constant 1 8) s!"%slot_init{slot}" 8
   modify fun s => {s with localValues := s.localValues.insert slot value}
 
@@ -297,7 +289,7 @@ partial def lowerFunction (p : Program) (id result : Nat) (ret : String)
       enter callee (← args.mapM (word base))
   return ⟨blockName site first.label, fn.params.map (base + ·), base, fn.locals⟩
 
-def regionDispatch (region : MemRegion) (index initOffset : Nat) : Emit Unit := do
+def regionDispatch (region : MemRegion) (index initOffset : Nat) (next : String) : Emit Unit := do
   let name := s!"region{index}"
   begin name
   let base ← constant region.base
@@ -308,17 +300,15 @@ def regionDispatch (region : MemRegion) (index initOffset : Nat) : Emit Unit := 
   let limit ← bin "sub" capacity "%width"
   let offsetFits ← cmp 7 off limit
   let ok ← bin "and" present (← bin "and" widthFits offsetFits 1) 1
-  let next := if index == 2 then "badAccess" else s!"region{index + 1}"
   condBranch ok s!"{name}ok" next
   begin s!"{name}ok"
   let ptr ← gepDyn s!"%r{index}" "i8" off
   let initIndex ← if initOffset == 0 then pure off else bin "add" off (← lit initOffset)
   let initPtr ← gepDyn "%byte_init" "i8" initIndex
-  let isBuffer ← constant (if index == 0 then 1 else 0) 1
-  branch "accessStart" [(ptr, "!llvm.ptr"), (initPtr, "!llvm.ptr"), (isBuffer, "i1")]
+  branch "accessStart" [(ptr, "!llvm.ptr"), (initPtr, "!llvm.ptr")]
 
 def memoryLoop : Emit Unit := do
-  begin "accessStart" ["%resolved : !llvm.ptr", "%resolvedInit : !llvm.ptr", "%isBuffer : i1"]
+  begin "accessStart" ["%resolved : !llvm.ptr", "%resolvedInit : !llvm.ptr"]
   let zero ← lit 0
   branch "byteLoop" [(zero, "i64"), (zero, "i64")]
   begin "byteLoop" ["%index : i64", "%accum : i64"]
@@ -343,34 +333,22 @@ def memoryLoop : Emit Unit := do
   let accum ← bin "or" "%accum" bits
   branch "byteLoop" [(next, "i64"), (accum, "i64")]
 
-def emitEvent (layout : MemoryLayout) : Emit Unit := do
+def emitEvent (traceCapacity : Nat) : Emit Unit := do
   begin "event"
-  let count ← readLocal traceLenSlot
+  let count ← readLocal traceCountSlot
   condBranch (← cmp 6 count (← lit traceCapacity)) "writeTrace" "trap"
   begin "writeTrace"
   let isWrite ← isNonzero "%op"
   let payload ← select isWrite "%data" "%accum"
   writeLocal memoryResultSlot payload
-  let phase ← readLocal phaseSlot
-  let header ← bin "or" (← bin "shl" phase (← lit 9))
+  let invocation ← readLocal invocationSlot
+  let header ← bin "or" (← bin "shl" invocation (← lit 9))
     (← bin "or" (← bin "shl" "%op" (← lit 8)) "%width")
   let index ← bin "mul" count (← lit 3)
   for (value, i) in [header, "%address", payload].zipIdx do
     let index ← if i == 0 then pure index else bin "add" index (← lit i)
     store value (← gepDyn "%trace" "i64" index)
-  writeLocal traceLenSlot (← bin "add" count (← lit 1))
-  let track ← bin "and" "%isBuffer" (← bin "and" isWrite (← cmp 0 phase (← lit 0)) 1) 1
-  condBranch track "bounds" "dispatch"
-  begin "bounds"
-  let oldCount ← readLocal writeCountSlot
-  let min ← readLocal writeMinSlot
-  let max ← readLocal writeMaxSlot
-  let minAddr ← bin "sub" "%address" (← constant layout.buffer.base)
-  let maxAddr ← bin "add" minAddr (← bin "sub" "%width" (← lit 1))
-  let lower ← bin "or" (← cmp 0 oldCount (← lit 0)) (← cmp 6 minAddr min) 1
-  writeLocal writeMinSlot (← select lower minAddr min)
-  writeLocal writeMaxSlot (← select (← cmp 8 maxAddr max) maxAddr max)
-  writeLocal writeCountSlot (← bin "add" oldCount "%width")
+  writeLocal traceCountSlot (← bin "add" count (← lit 1))
   branch "dispatch"
 
 partial def dispatchTree (label : String) (resumes : Array String) (low high : Nat) : Emit Unit := do
@@ -385,77 +363,56 @@ partial def dispatchTree (label : String) (resumes : Array String) (low high : N
     dispatchTree left resumes low mid
     dispatchTree right resumes mid high
 
-def memoryRuntime (layout : MemoryLayout) : Emit Unit := do
+def memoryRuntime (layout : MemoryLayout) (traceCapacity : Nat) : Emit Unit := do
   begin "access" ["%address : i64", "%data : i64", "%width : i64", "%little : i64",
     "%op : i64", "%resume : i64"]
-  branch "region0"
-  let mut initOffset := 0
-  for (region, i) in layout.regions.zipIdx do
-    regionDispatch region i initOffset
-    initOffset := initOffset + region.size
-  begin "badAccess"
-  let isEncode ← cmp 0 (← readLocal phaseSlot) (← lit 0)
-  let isWrite ← isNonzero "%op"
-  writeLocal badWriteSlot (← select (← bin "and" isEncode isWrite 1) "%width" (← lit 0))
-  branch "trap"
-  memoryLoop
-  emitEvent layout
-  let resumes := (← get).resumes
-  dispatchTree "dispatch" resumes 0 resumes.size
+  if layout.regions.isEmpty then
+    branch "trap"
+  else
+    branch "region0"
+    let mut initOffset := 0
+    for (region, i) in layout.regions.zipIdx do
+      let next := if i + 1 < layout.regions.length then s!"region{i + 1}" else "trap"
+      regionDispatch region i initOffset next
+      initOffset := initOffset + region.size
+    memoryLoop
+    emitEvent traceCapacity
+    let resumes := (← get).resumes
+    dispatchTree "dispatch" resumes 0 resumes.size
 
-def resultWire (layout : MemoryLayout) : Emit (List String) := do
-  let flags ← readLocal trapSlot
-  let put ← readLocal putSlot
-  let got ← readLocal getSlot
-  let len ← readLocal lenSlot
-  let decoded ← load "%r1"
-  let stats ← [writeCountSlot, writeMinSlot, writeMaxSlot, badWriteSlot].mapM readLocal
-  let bytes ← (List.range layout.buffer.size).mapM fun i => do
-    let ptr ← gep "%r0" "i8" i
-    convert (← load ptr 8) 8 64
-  let n ← readLocal traceLenSlot
+def resultWire (layout : MemoryLayout) (callCount traceCapacity : Nat) : Emit (List String) := do
+  let trap ← readLocal trapSlot
+  let returns ← (List.range callCount).mapM fun i => readLocal (firstReturnSlot + i)
+  let mut bytes := #[]
+  for (region, index) in layout.regions.zipIdx do
+    for i in [:region.size] do
+      let value ← load (← gep s!"%r{index}" "i8" i) 8
+      let initialized ← load (← gep "%byte_init" "i8" bytes.size) 8
+      let present ← cmp 0 initialized (← constant 1 8) 8
+      bytes := bytes.push (← select present (← convert value 8 64) (← lit 256))
+  let traceLen ← readLocal traceCountSlot
   let trace ← (List.range (traceCapacity * 3)).mapM fun i => do load (← gep "%trace" "i64" i)
-  return [flags, put, got, decoded, len] ++ stats ++ bytes ++ [n] ++ trace
+  return [trap] ++ returns ++ bytes.toList ++ [traceLen] ++ trace
 
-/-- Validate the bytes consumed by the varint observation on normal exit.
-The trap path can still serialize the diagnostic wire. -/
-def checkResult (layout : MemoryLayout) : Emit Unit := do
-  begin "checkResult"
-  let count ← readLocal putSlot
-  condBranch (← cmp 7 count (← lit layout.buffer.size)) "resultBytes" "trap"
-  begin "resultBytes"
-  for i in [:8] do
-    requireInitialized (← gep "%byte_init" "i8" (layout.buffer.size + i))
-  branch "checkEncoded" [(← lit 0, "i64")]
-  begin "checkEncoded" ["%checkedIndex : i64"]
-  condBranch (← cmp 6 "%checkedIndex" count) "encodedByte" "finish"
-  begin "encodedByte"
-  requireInitialized (← gepDyn "%byte_init" "i8" "%checkedIndex")
-  branch "checkEncoded" [(← bin "add" "%checkedIndex" (← lit 1), "i64")]
-
-def runtime (p : Program) (layout : MemoryLayout) (abi : VarintABI) (word : UInt64)
-    (direct : Bool) : Emit (List String) := do
-  let mut i := 0
-  for (phase, target, argv) in invocations abi layout word direct do
-    let result := match phase with | .encode => putSlot | .decode => getSlot | .measure => lenSlot
-    let after := if i == 2 then "checkResult" else s!"phase{i + 1}"
-    let activation ← lowerFunction p target result after []
-    begin s!"phase{i}"
-    writeLocal phaseSlot (← constant phase.code)
-    enter activation (← argv.mapM (constant ·))
-    i := i + 1
+def runtime (p : Program) (layout : MemoryLayout) (calls : List Invocation)
+    (traceCapacity : Nat) : Emit (List String) := do
+  for (invocation, i) in calls.zipIdx do
+    let after := if i + 1 < calls.length then s!"invoke{i + 1}" else "finish"
+    let activation ← lowerFunction p invocation.target (firstReturnSlot + i) after []
+    begin s!"invoke{i}"
+    writeLocal invocationSlot (← lit i)
+    enter activation (← invocation.args.mapM (constant ·))
   begin "trap"
   writeLocal trapSlot (← lit 1)
   branch "finish"
-  checkResult layout
-  memoryRuntime layout
+  unless (← get).resumes.isEmpty do memoryRuntime layout traceCapacity
   begin "finish"
-  let results ← resultWire layout
+  let results ← resultWire layout calls.length traceCapacity
   let types := String.intercalate ", " (results.map (fun _ => "i64"))
   line s!"\"func.return\"({String.intercalate ", " results}) : ({types}) -> ()"
   return results
 
-def header (layout : MemoryLayout) (slots : Nat) : Emit Unit := do
+def header (layout : MemoryLayout) (slots traceCapacity : Nat) (start : String) : Emit Unit := do
   begin "entry"
   let arenaSize ← lit slots
   line ("%arena = \"llvm.alloca\"(" ++ arenaSize ++ ") <{elem_type = i64}> : (i64) -> !llvm.ptr")
@@ -463,14 +420,14 @@ def header (layout : MemoryLayout) (slots : Nat) : Emit Unit := do
     line (s!"%slot{slot} = \"llvm.getelementptr\"(%arena) " ++
       "<{elem_type = i64, rawConstantIndices = array<i32: " ++ toString slot ++ ">}> : (!llvm.ptr) -> !llvm.ptr")
   line ("%local_init = \"llvm.alloca\"(" ++ arenaSize ++ ") <{elem_type = i8}> : (i64) -> !llvm.ptr")
-  for slot in [firstLocalSlot:slots] do
+  for slot in [(← get).firstLocalSlot:slots] do
     line (s!"%slot_init{slot} = \"llvm.getelementptr\"(%local_init) " ++
       "<{elem_type = i8, rawConstantIndices = array<i32: " ++ toString slot ++ ">}> : (!llvm.ptr) -> !llvm.ptr")
   let traceSize ← lit (traceCapacity * 3)
-  line ("%trace = \"llvm.alloca\"(" ++ traceSize ++ ") <{elem_type = i64}> : (i64) -> !llvm.ptr")
+  line ("%trace = \"llvm.alloca\"(" ++ (← lit (max 1 (traceCapacity * 3))) ++ ") <{elem_type = i64}> : (i64) -> !llvm.ptr")
   let zero ← lit 0
   let byte ← constant 0 8
-  let totalBytes ← lit (layout.regions.foldl (fun n region => n + region.size) 0)
+  let totalBytes ← lit (max 1 layout.totalSize)
   line ("%byte_init = \"llvm.alloca\"(" ++ totalBytes ++ ") <{elem_type = i8}> : (i64) -> !llvm.ptr")
   let mut initOffset := 0
   for (region, index) in layout.regions.zipIdx do
@@ -485,17 +442,27 @@ def header (layout : MemoryLayout) (slots : Nat) : Emit Unit := do
     store zero s!"%slot{slot}"
   branch "clear" [(zero, "i64")]
   begin "clear" ["%clearIndex : i64"]
-  condBranch (← cmp 6 "%clearIndex" traceSize) "clearStep" "phase0"
+  condBranch (← cmp 6 "%clearIndex" traceSize) "clearStep" start
   begin "clearStep"
   store zero (← gepDyn "%trace" "i64" "%clearIndex")
   let index ← bin "add" "%clearIndex" (← lit 1)
   branch "clear" [(index, "i64")]
 
-def emit (p : Program) (layout : MemoryLayout) (abi : VarintABI) (word : UInt64)
-    (direct : Bool := false) : Except String String := do
-  unless layout.valid && layout.result.size >= 8 do throw "invalid VeIR varint layout"
-  let (result, body) ← (runtime p layout abi word direct).run {nextSlot := firstLocalSlot}
-  let (_, setup) ← (header layout body.nextSlot).run {body with blocks := #[], localValues := {}}
+/-- Emit one trial for the default interpreter. The i64 return values are the
+    trap flag, invocation returns, byte snapshot (256 denotes an uninitialized
+    byte), trace length, and `traceCapacity` triples of header, address, value.
+    A header encodes `(invocation index << 9) | (op << 8) | width`. Look up the
+    invocation's tag in `calls` to recover all 64 bits of the event tag. -/
+def emit (p : Program) (layout : MemoryLayout) (calls : List Invocation)
+    (traceCapacity : Nat := 48) : Except String String := do
+  unless layout.valid do throw "invalid VeIR memory layout"
+  p.validate
+  let firstLocalSlot := firstReturnSlot + calls.length
+  let (result, body) ← (runtime p layout calls traceCapacity).run
+    {firstLocalSlot, nextSlot := firstLocalSlot}
+  let start := if calls.isEmpty then "finish" else "invoke0"
+  let (_, setup) ← (header layout body.nextSlot traceCapacity start).run
+    {body with blocks := #[], localValues := {}}
   let types := String.intercalate ", " (result.map (fun _ => "i64"))
   let entry := setup.blocks[0]!.2
   let layoutBlocks := (setup.blocks.toList.drop 1 ++ body.blocks.toList).flatMap (·.2.toList)

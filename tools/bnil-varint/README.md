@@ -25,6 +25,21 @@ tools from the pins below. Set `BNIL_JOBS` to adjust VeIR parallelism or
 `BNIL_ARTIFACT_DIR` to an existing directory to retain the generated sources,
 reference JSON and raw results. [Fixture and tool pins](fixtures/PROVENANCE.md)
 
+## Library and replay harness
+
+`Silmaril/Machine/BNIL/` provides the IR, interpreter, and emitters for any
+program in the executable profile. `MemoryLayout` declares an ordered list of
+disjoint regions. `runInvocations` threads memory through a list of scalar
+calls and records a caller-supplied 64-bit tag with each memory event.
+`Sail.emitProgram` emits the runtime and translated functions for reuse in a
+custom entry point. `Sail.emit` and `VeIR.emit` run invocation lists and report
+returns, initialized-byte snapshots, and ordered memory events.
+
+`tools/bnil-varint/Varint.lean` supplies the fixture's regions, ABI, test
+inputs, and observation rules. The replay comparator reconstructs the codec
+observations from the generic backend output, checks that the encoded bytes
+and decoded word are initialized, and derives write footprints from the trace.
+
 ## Executed profile
 
 The BNIL program contains sized scalar expressions and instructions, byte
@@ -74,18 +89,24 @@ events for the selected cases.
 
 Sail emits a function per imported function, with a CFG loop and simultaneous
 edge phis. The native binary writes CSV records via the C runtime
-`print_endline` binding. An out-of-bounds or undefined read fails a Sail
-assertion.
+`print_endline` binding. Each trial starts with fresh memory and emits
+`event,<tag>,<op>,<addr>,<width>,<value>` rows, followed by
+`trial,<index>,<return>...` and `mem,<index>,<byte>...` rows. An uninitialized
+byte appears as `-` in the snapshot. An out-of-bounds access or undefined read
+fails a Sail assertion.
 
 VeIR uses allocation-backed LLVM pointers for the buffers and logs the
 synthetic address separately. Its shared memory loop checks the entire access
 against each region, uses alignment 1, and assembles and scatters bytes in the
-stated byte order. It checks the initialized-byte flags on each load and
-returns a trap flag, counts, decoded word, write bounds,
-encoded bytes, and 48 trace slots. Each trace slot holds a header, full
-64-bit address and full 64-bit payload. The comparator requires the exact
-`Program output: #[...]` format with i64 values and rejects undefined
-behavior even when the CLI reports exit status zero.
+stated byte order. It returns a trap flag, one return value per invocation,
+a byte snapshot, the trace length, and a fixed-capacity trace (48 events by
+default). Both backends order snapshot bytes by declared region, then by
+increasing address. In the VeIR snapshot, `256` denotes an uninitialized byte.
+Each trace event holds a header, a full 64-bit address and a full 64-bit
+payload. The header packs the invocation index, operation, and width. The
+index resolves to the invocation's original 64-bit tag. The comparator
+requires the exact `Program output: #[...]` format with i64 values and
+rejects undefined behavior even when the CLI reports exit status zero.
 
 The pinned default VeIR interpreter executes the LLVM CFG and memory
 operations and lacks execution support for both `llvm.call` and

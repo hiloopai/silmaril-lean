@@ -168,13 +168,14 @@ def MemRegion.contains (r : MemRegion) (addr : UInt64) (width : Nat) : Bool :=
   addr >= r.base && (addr - r.base).toNat + width <= r.size
 
 structure MemoryLayout where
-  buffer : MemRegion
-  result : MemRegion
-  scratch : MemRegion
+  regions : List MemRegion
   deriving BEq, Repr, Inhabited
 
-def MemoryLayout.regions (l : MemoryLayout) : List MemRegion :=
-  [l.buffer, l.result, l.scratch]
+def MemoryLayout.totalSize (l : MemoryLayout) : Nat :=
+  l.regions.foldl (fun size region => size + region.size) 0
+
+def MemoryLayout.contains (l : MemoryLayout) (addr : UInt64) (width : Nat) : Bool :=
+  l.regions.any (·.contains addr width)
 
 def MemoryLayout.valid (l : MemoryLayout) : Bool :=
   l.regions.all (fun r => r.size > 0 && r.base.toNat + r.size <= 2^64) &&
@@ -186,53 +187,22 @@ inductive MemOp where
   | load | store
   deriving BEq, Repr, Inhabited
 
-inductive Phase where
-  | encode | decode | measure
-  deriving BEq, Repr, Inhabited
-
-def Phase.code : Phase → UInt64
-  | .encode => 0 | .decode => 1 | .measure => 2
-
 def MemOp.code : MemOp → UInt64
   | .load => 0 | .store => 1
 
 structure MemEvent where
-  phase : Phase
+  tag : UInt64 := 0
   op : MemOp
   addr : UInt64
   width : Nat
   value : UInt64
   deriving BEq, Repr, Inhabited
 
-structure Observation where
-  bufWriteCount : Nat
-  bufWriteMinOffset : Nat
-  bufWriteMaxOffset : Nat
-  bufWriteOobCount : Nat
-  exactCoverage : Bool
-  scratchInBounds : Bool
+structure Invocation where
+  tag : UInt64 := 0
+  target : Nat
+  args : List UInt64
   deriving BEq, Repr, Inhabited
-
-structure VarintRunResult where
-  trapped : Bool := false
-  putRet : UInt64 := 0
-  getRet : UInt64 := 0
-  lenRet : UInt64 := 0
-  decoded : UInt64 := 0
-  encoded : Array UInt8 := #[]
-  trace : Array MemEvent := #[]
-  observation : Observation := ⟨0, 0, 0, 0, false, false⟩
-  deriving BEq, Repr, Inhabited
-
-/-- An invocation adapter binds function IDs and the incoming frame address.
-The interpreter and emitters treat all parameters as ordinary scalar slots. -/
-structure VarintABI where
-  put : Nat
-  helper : Nat
-  get : Nat
-  length : Nat
-  frame : UInt64
-  deriving Inhabited, Repr
 
 def mask (width : Nat) (word : UInt64) : UInt64 :=
   word &&& (2^width - 1).toUInt64
@@ -312,7 +282,7 @@ structure State where
 
 def checkAccess (layout : MemoryLayout) (addr : UInt64) (width : Nat) :
     Except String Unit := do
-  unless width > 0 && width <= 8 && layout.regions.any (·.contains addr width) do
+  unless width > 0 && width <= 8 && layout.contains addr width do
     throw s!"out-of-bounds access at {addr} width {width}"
 
 structure Frame where
@@ -342,8 +312,8 @@ def phiValues (frame : Frame) (block : Block) :
 
 /-- Execute an invocation with an explicit instruction budget. Calls start with
 fresh local slots. A tail call retains the caller's return continuation. -/
-def run (p : Program) (layout : MemoryLayout) (phase : Phase) (id : Nat)
-    (args : List UInt64) (initial : State := {}) (fuel : Nat := 4096) :
+def run (p : Program) (layout : MemoryLayout) (tag : UInt64) (id : Nat)
+    (args : List UInt64) (initial : State := {}) (fuel : Nat := 100000) :
     Except String (UInt64 × State) := do
   unless layout.valid do throw "invalid memory layout"
   let mut frame ← entry p id args
@@ -363,14 +333,14 @@ def run (p : Program) (layout : MemoryLayout) (phase : Phase) (id : Nat)
         let addr ← value expr
         checkAccess layout addr width
         let word ← loadBytes state.memory addr width endian
-        state := {state with trace := state.trace.push ⟨phase, .load, addr, width, word⟩}
+        state := {state with trace := state.trace.push ⟨tag, .load, addr, width, word⟩}
         frame := {frame with vars := frame.vars.set! dst (some word)}
       | .store width endian address expr =>
         let addr ← value address
         checkAccess layout addr width
         let word := mask (8 * width) (← value expr)
         state := ⟨storeBytes state.memory addr width endian word,
-          state.trace.push ⟨phase, .store, addr, width, word⟩⟩
+          state.trace.push ⟨tag, .store, addr, width, word⟩⟩
       | .call dst target argv =>
         stack := (frame, dst) :: stack
         frame ← entry p target (← argv.mapM value)
@@ -390,47 +360,22 @@ def run (p : Program) (layout : MemoryLayout) (phase : Phase) (id : Nat)
           frame := {caller with vars := caller.vars.set! slot (some word)}
   throw "instruction budget exhausted"
 
-def observe (layout : MemoryLayout) (count : Nat) (trace : Array MemEvent) : Observation := Id.run do
-  let mut addresses : Array Nat := #[]
-  let mut oob := 0
-  let mut scratch := true
-  for event in trace do
-    if event.phase == .encode && event.op == .store then
-      if layout.buffer.contains event.addr event.width then
-        for i in [:event.width] do
-          addresses := addresses.push ((event.addr - layout.buffer.base).toNat + i)
-      else if !layout.scratch.contains event.addr event.width then
-        oob := oob + event.width
-    if event.phase == .encode && (event.op == .load || !layout.buffer.contains event.addr event.width) then
-      scratch := scratch && layout.scratch.contains event.addr event.width
-  let min := addresses.foldl Nat.min (addresses[0]?.getD 0)
-  let max := addresses.foldl Nat.max 0
-  return ⟨addresses.size, min, max, oob,
-    addresses.size == count && (List.range count).all (addresses.contains ·), scratch⟩
+structure RunResult where
+  returns : Array UInt64
+  state : State
+  deriving Inhabited
 
-def invocations (abi : VarintABI) (layout : MemoryLayout) (word : UInt64) (direct : Bool) :
-    List (Phase × Nat × List UInt64) :=
-  [(.encode, if direct then abi.helper else abi.put, [layout.buffer.base, word, abi.frame]),
-   (.decode, abi.get, [layout.buffer.base, layout.result.base, abi.frame]),
-   (.measure, abi.length, [word, abi.frame])]
-
-def runVarint (p : Program) (layout : MemoryLayout) (abi : VarintABI) (word : UInt64)
-    (direct : Bool := false) : Except String VarintRunResult := do
-  let mut state : State := {}
-  let mut results := #[]
-  for (phase, id, args) in invocations abi layout word direct do
-    let (value, next) ← run p layout phase id args state
-    results := results.push value
+/-- Execute invocations in order, threading the same memory and trace through
+    them. Each invocation receives a fresh instruction budget. -/
+def runInvocations (p : Program) (layout : MemoryLayout) (calls : List Invocation)
+    (initial : State := {}) (fuel : Nat := 100000) : Except String RunResult := do
+  unless layout.valid do throw "invalid memory layout"
+  let mut state := initial
+  let mut returns := #[]
+  for invocation in calls do
+    let (value, next) ← run p layout invocation.tag invocation.target invocation.args state fuel
+    returns := returns.push value
     state := next
-  let count := results[0]!
-  unless count.toNat <= layout.buffer.size do throw "result exceeds buffer"
-  let encoded ← (List.range count.toNat).toArray.mapM fun i =>
-    match state.memory[layout.buffer.base + i.toUInt64]? with
-    | some byte => pure byte
-    | none => throw "encoder left an unwritten output byte"
-  let decoded ← loadBytes state.memory layout.result.base 8 .little
-  return {
-    putRet := count, getRet := results[1]!, lenRet := results[2]!, decoded, encoded,
-    trace := state.trace, observation := observe layout count.toNat state.trace }
+  return ⟨returns, state⟩
 
 end Silmaril.Machine.BNIL

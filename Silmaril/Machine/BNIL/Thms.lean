@@ -24,10 +24,10 @@ theorem load_store_byte (memory : Memory) (address : UInt64) (value : UInt8) (en
   cases endian <;>
     simp [loadBytes, storeBytes, byteAt, byteShift, Std.HashMap.getElem?_insert] <;> rfl
 
-theorem run_deterministic {p : Program} {layout : MemoryLayout} {phase : Phase}
+theorem run_deterministic {p : Program} {layout : MemoryLayout} {tag : UInt64}
     {id : Nat} {args : List UInt64} {initial : State} {fuel : Nat} {a b : UInt64 × State}
-    (ha : run p layout phase id args initial fuel = .ok a)
-    (hb : run p layout phase id args initial fuel = .ok b) : a = b :=
+    (ha : run p layout tag id args initial fuel = .ok a)
+    (hb : run p layout tag id args initial fuel = .ok b) : a = b :=
   Except.ok.inj (ha.symm.trans hb)
 
 end Silmaril.Machine.BNIL

@@ -57,11 +57,12 @@ def expr : Expr → String
     | .shl | .lshr | .ashr =>
       let fn := if op == .shl then "sail_shiftleft" else if op == .lshr then
         "sail_shiftright" else "sail_arith_shiftright"
-      let word := if op == .ashr then sext width a else a
+      let word := if op == .ashr then sext width "shift_arg" else "shift_arg"
       let zero := if op == .ashr then
         s!"(if signed({word}) < 0 then {hex (mask width (~~~0))} else {hex 0})" else hex 0
-      s!"(if unsigned({b}) >= {width} then {zero} else " ++
-        maskWith width s!"{fn}({word}, unsigned({b}))" ++ ")"
+      s!"(let shift_arg = {a} in let shift_count = unsigned({b}) in " ++
+        s!"if shift_count >= {width} then {zero} else " ++
+        maskWith width s!"{fn}({word}, shift_count)" ++ ")"
 
 def call (id : Nat) (args : List String) : String :=
   s!"bnil_{id}(" ++ String.intercalate ", " args ++ ")"
@@ -122,18 +123,16 @@ def function (id : Nat) (f : Function) : String :=
   s!"function bnil_{id}({args}) = " ++ "{\n" ++ String.intercalate "\n" vars ++ "\n" ++
     s!"  var pc : int = {f.blocks[0]!.label};\n" ++
     "  var prev : int = -1;\n  var ret_value : bits(64) = 0x0000000000000000;\n" ++
-    "  var fuel : int = 4096;\n  while pc != -1 do {\n" ++
+    "  var fuel : int = 100000;\n  while pc != -1 do {\n" ++
     "    assert(fuel > 0, \"BNIL instruction budget exhausted\");\n    fuel = fuel - 1;\n    match pc {\n" ++
     String.intercalate ",\n" ((f.blocks.toList.map block) ++
       ["    _ => { assert(false, \"unknown BNIL block\"); pc = -1 }"]) ++
     "\n    };\n  };\n  ret_value\n}\n"
 
 def runtime (layout : MemoryLayout) : String := Id.run do
-  let regions := layout.regions
-  let total := regions.foldl (fun s r => s + r.size) 0
   let mut base := 0
   let mut checks := ""
-  for r in regions do
+  for r in layout.regions do
     let start := r.base.toNat
     checks := checks ++ s!"  if a >= {start} & a + width <= {start + r.size} then a - {start} + {base} else\n"
     base := base + r.size
@@ -144,10 +143,7 @@ $include <prelude.sail>
 val emit_trace = impure "print_endline" : string -> unit
 register memory : vector(TOTAL_SIZE, bits(8))
 register byte_init : vector(TOTAL_SIZE, bool)
-register phase : int
-register count_write : int
-register min_write : int
-register max_write : int
+register tag : int
 
 val read_local : (bits(64), bool) -> bits(64)
 function read_local(value, initialized) = {
@@ -157,6 +153,7 @@ function read_local(value, initialized) = {
 
 val memory_index : (bits(64), int) -> int
 function memory_index(addr, width) = {
+  assert(width > 0 & width <= 8, "BNIL invalid access width");
   let a = unsigned(addr);
 REGION_CHECKS
   { assert(false, "BNIL address outside its memory region"); 0 }
@@ -183,7 +180,7 @@ function csv_field(s, value) = concat_str(s, concat_str(",", value))
 
 val event : (int, bits(64), int, bits(64)) -> unit
 function event(op, addr, width, value) = {
-  let s = csv_field("event", dec_str(phase));
+  let s = csv_field("event", dec_str(tag));
   let s = csv_field(s, dec_str(op));
   let s = csv_field(s, bits_str(addr));
   let s = csv_field(s, dec_str(width));
@@ -216,69 +213,51 @@ function mem_store(addr, width, little, value) = {
     let shift = (if little then offset else width - 1 - offset) * 8;
     set_byte(i + offset, truncate(sail_shiftright(value, shift), 8), true);
   };
-  if phase == 0 & i < BUFFER_SIZE then {
-    if count_write == 0 | i < min_write then min_write = i;
-    if i + width - 1 > max_write then max_write = i + width - 1;
-    count_write = count_write + width;
-  };
   event(1, addr, width, value)
 }
 "#
-  let code := code.replace "TOTAL_SIZE" (toString total) |>.replace "BUFFER_SIZE" (toString layout.buffer.size)
-  return code.replace "REGION_CHECKS" checks
+  let reset := if layout.totalSize == 0 then "()" else
+    s!"foreach (i from 0 to {layout.totalSize - 1}) " ++ "{ set_byte(i, 0x00, false) }"
+  let code := code ++ "\nval reset_memory : unit -> unit\nfunction reset_memory() = " ++ reset ++ "\n"
+  return code.replace "TOTAL_SIZE" (toString layout.totalSize) |>.replace "REGION_CHECKS" checks
 
-def harness (layout : MemoryLayout) (abi : VarintABI) (cases : List (UInt64 × Bool)) : String :=
-  let userCases := cases.map fun (word, direct) => s!"  trial({hex word}, {if direct then "true" else "false"});"
-  let args := [hex layout.buffer.base, "word", hex abi.frame]
-  let getArgs := [hex layout.buffer.base, hex layout.result.base, hex abi.frame]
-  let code := r#"
-val trial : (bits(64), bool) -> unit
-function trial(word, direct) = {
-  foreach (i from 0 to LAST_BYTE) { set_byte(i, 0x00, false) };
-  count_write = 0;
-  min_write = 0;
-  max_write = 0;
-  let flag : int = if direct then 1 else 0;
-  emit_trace(concat_str("case,", concat_str(bits_str(word), concat_str(",", dec_str(flag)))));
-  phase = 0;
-  let put = if direct then CALL_HELPER else CALL_PUT;
-  phase = 1;
-  let got = CALL_GET;
-  phase = 2;
-  let len = CALL_LEN;
-  let decoded = raw_load(RESULT_INDEX, 8, true);
-  let s = csv_field("result", dec_str(unsigned(put)));
-  let s = csv_field(s, dec_str(unsigned(got)));
-  let s = csv_field(s, bits_str(decoded));
-  let s = csv_field(s, dec_str(unsigned(len)));
-  let s = csv_field(s, dec_str(count_write));
-  let s = csv_field(s, dec_str(min_write));
-  emit_trace(csv_field(s, dec_str(max_write)));
-  assert(unsigned(put) <= BUFFER_SIZE, "invalid encoded length");
-  foreach (i from 0 to (unsigned(put) - 1)) {
-    emit_trace(concat_str("byte,", bits_str(read_byte(i))));
-  };
-  emit_trace("end")
-}
+/-- Emit the runtime and every function of a validated program for a valid layout.
+    A caller may append its own entry point. -/
+def emitProgram (p : Program) (layout : MemoryLayout) : String :=
+  runtime layout ++ String.join (p.functions.toList.zipIdx.map fun (f, i) => signature i f) ++
+    String.join (p.functions.toList.zipIdx.map fun (f, i) => function i f)
 
-val main : unit -> unit
-function main() = {
-CASES
-  ()
+def trial (calls : List Invocation) (index : Nat) : String :=
+  let name := s!"trial_{index}"
+  let steps := calls.flatMap fun invocation =>
+    [s!"  tag = {invocation.tag};",
+     s!"  row = csv_field(row, dec_str(unsigned({call invocation.target (invocation.args.map hex)})));"]
+  s!"val {name} : unit -> unit\nfunction {name}() = " ++ "{\n  reset_memory();\n" ++
+    s!"  var row : string = \"trial,{index}\";\n" ++
+    String.join (steps.map (· ++ "\n")) ++
+    s!"  emit_trace(row);\n  snapshot({index})\n" ++ "}\n"
+
+def harness (layout : MemoryLayout) (trials : List (List Invocation)) : String :=
+  let snapshot := r#"
+val snapshot : int -> unit
+function snapshot(index) = {
+  var row : string = csv_field("mem", dec_str(index));
+  SNAPSHOT_LOOP
+  emit_trace(row)
 }
 "#
-  code.replace "LAST_BYTE" (toString (layout.buffer.size + layout.result.size + layout.scratch.size - 1))
-    |>.replace "BUFFER_SIZE" (toString layout.buffer.size)
-    |>.replace "RESULT_INDEX" (toString layout.buffer.size)
-    |>.replace "CALL_HELPER" (call abi.helper args)
-    |>.replace "CALL_PUT" (call abi.put args)
-    |>.replace "CALL_GET" (call abi.get getArgs)
-    |>.replace "CALL_LEN" (call abi.length ["word", hex abi.frame])
-    |>.replace "CASES" (String.intercalate "\n" userCases)
+  let bytes := layout.totalSize
+  let loop := if bytes == 0 then "" else
+    s!"foreach (i from 0 to {bytes - 1}) " ++ "{\n" ++
+    "    row = csv_field(row, if read_init(i) then bits_str(read_byte(i)) else \"-\");\n  };"
+  snapshot.replace "SNAPSHOT_LOOP" loop ++
+    String.join (trials.zipIdx.map fun (calls, i) => trial calls i) ++
+    "\nval main : unit -> unit\nfunction main() = {\n" ++
+    String.join (trials.zipIdx.map fun (_, i) => s!"  trial_{i}();\n") ++ "  ()\n}\n"
 
-def emit (p : Program) (layout : MemoryLayout) (abi : VarintABI)
-    (cases : List (UInt64 × Bool)) : String :=
-  runtime layout ++ String.join (p.functions.toList.zipIdx.map fun (f, i) => signature i f) ++
-    String.join (p.functions.toList.zipIdx.map fun (f, i) => function i f) ++ harness layout abi cases
+/-- Execute each trial with fresh memory and emit its event stream, return
+    values, and byte snapshot. Bytes are ordered by region, then address. -/
+def emit (p : Program) (layout : MemoryLayout) (trials : List (List Invocation)) : String :=
+  emitProgram p layout ++ harness layout trials
 
 end Silmaril.Machine.BNIL.Sail

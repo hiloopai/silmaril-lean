@@ -14,7 +14,12 @@ from time import perf_counter
 BUFFER = 0x1000
 RESULT = 0x2000
 SCRATCH = 0x3FF6
+BUFFER_SIZE = 9
+RESULT_SIZE = 8
+SCRATCH_SIZE = 10
+SNAPSHOT_SIZE = BUFFER_SIZE + RESULT_SIZE + SCRATCH_SIZE
 CAPACITY = 48
+PHASE_TAGS = (0, 1, 2)
 TIERS = ("llil", "mlil_ssa", "hlil_ssa")
 
 
@@ -32,8 +37,8 @@ def analyze_trace(trace, put):
         if not 0 <= payload < 1 << (8 * width):
             raise ValueError(f"payload exceeds access width: {width, payload}")
         if phase == 0:
-            buf = in_range(addr, width, BUFFER, 9)
-            scratch = in_range(addr, width, SCRATCH, 10)
+            buf = in_range(addr, width, BUFFER, BUFFER_SIZE)
+            scratch = in_range(addr, width, SCRATCH, SCRATCH_SIZE)
             if op == 1 and buf:
                 offsets.extend(range(addr - BUFFER, addr - BUFFER + width))
             else:
@@ -50,66 +55,79 @@ def analyze_trace(trace, put):
     )
 
 
-def observation(word, direct, trap, put, got, decoded, reported, stats, encoded, trace):
-    expected_stats = analyze_trace(trace, put) if 0 <= put <= 9 else None
-    if expected_stats is None:
+def observation(word, direct, trap, returns, memory, trace):
+    if trap:
+        raise ValueError(f"backend trapped on {word:#018x}, direct={direct}")
+    put, got, reported = returns
+    if not 0 <= put <= BUFFER_SIZE:
         raise ValueError(f"invalid encoder count: {put}")
-    if list(expected_stats.values())[:4] != stats:
-        raise ValueError(f"returned write bounds {stats} disagree with the trace: {expected_stats}")
+    encoded = memory[:put]
+    result_bytes = memory[BUFFER_SIZE:BUFFER_SIZE + RESULT_SIZE]
+    if 256 in encoded or 256 in result_bytes:
+        raise ValueError(f"uninitialized output bytes for {word:#018x}, direct={direct}")
+    decoded = int.from_bytes(bytes(result_bytes), "little")
     return dict(
-        input=word, direct=direct, trapped=bool(trap), put=put, get=got, decoded=decoded,
-        len=reported, encoded=encoded, trace=trace, **expected_stats,
+        input=word, direct=direct, trapped=False, put=put, get=got, decoded=decoded,
+        len=reported, encoded=encoded, trace=trace, **analyze_trace(trace, put),
     )
 
 
-def read_sail(text):
-    current = None
-    summary = None
-    trace, encoded = [], []
+def read_sail(text, memory_size, return_count):
+    returns = None
+    trace = []
     outputs = []
     for line in text.splitlines():
         match line.split(","):
-            case ["case", word, direct] if current is None and direct in ("0", "1"):
-                current = (int(word, 16), direct == "1")
-                summary = None
-                trace, encoded = [], []
-            case ["event", phase, op, addr, width, value] if current and summary is None:
-                trace.append([int(phase), int(op), int(addr, 16), int(width), int(value, 16)])
-            case ["result", put, got, decoded, reported, count, low, high] if current and summary is None:
-                summary = (int(put), int(got), int(decoded, 16), int(reported),
-                           [int(count), int(low), int(high), 0])
-            case ["byte", byte] if current and summary:
-                encoded.append(int(byte, 16))
-            case ["end"] if current and summary:
-                outputs.append(observation(*current, 0, *summary, encoded, trace))
-                current = None
+            case ["event", tag, op, addr, width, value] if returns is None:
+                trace.append([int(tag), int(op), int(addr, 16), int(width), int(value, 16)])
+            case ["trial", index, *values] if returns is None and int(index) == len(outputs):
+                returns = [int(value) for value in values]
+                if len(returns) != return_count or any(not 0 <= n < 1 << 64 for n in returns):
+                    raise ValueError(f"bad Sail trial record: {line!r}")
+            case ["mem", index, *values] if returns is not None and int(index) == len(outputs):
+                memory = [256 if value == "-" else int(value, 16) for value in values]
+                if len(memory) != memory_size or any(
+                    value != "-" and not 0 <= byte <= 255 for value, byte in zip(values, memory)
+                ):
+                    raise ValueError(f"bad Sail memory snapshot: {line!r}")
+                outputs.append((0, returns, memory, trace))
+                returns = None
+                trace = []
             case _:
                 raise ValueError(f"unexpected Sail output: {line!r}")
-    if current is not None:
+    if returns is not None or trace:
         raise ValueError("truncated Sail output")
     return outputs
 
 
-def read_veir(text, word, direct):
+def read_veir(text, tags, memory_size, capacity=CAPACITY):
     # VeIR returns exit zero for UB. The entire result must match the i64 wire format.
     marker = re.fullmatch(r"Program output: #\[([^\n]*)\]\n?", text)
     if marker is None:
         raise ValueError(f"expected a VeIR result, got {text[:500]!r}")
     items = marker[1].split(", ")
-    if len(items) != 19 + CAPACITY * 3 or any(
+    mem_start = 1 + len(tags)
+    trace_len_slot = mem_start + memory_size
+    if len(items) != trace_len_slot + 1 + capacity * 3 or any(
         re.fullmatch(r"0x[0-9a-fA-F]{16}#64", item) is None for item in items
     ):
         raise ValueError("bad VeIR result shape or width")
     wire = [int(item[2:-3], 16) for item in items]
-    trap, put, got, decoded, reported = wire[:5]
-    if trap > 1 or not 0 <= put <= 9 or wire[18] > CAPACITY:
-        raise ValueError("invalid VeIR result header")
+    trap = wire[0]
+    returns = wire[1:mem_start]
+    memory = wire[mem_start:trace_len_slot]
+    trace_len = wire[trace_len_slot]
+    if trap > 1 or trace_len > capacity or any(byte > 256 for byte in memory):
+        raise ValueError("invalid VeIR result header or memory snapshot")
     trace = []
-    for i in range(wire[18]):
-        header, addr, payload = wire[19 + i * 3 : 22 + i * 3]
-        trace.append([header >> 9, (header >> 8) & 1, addr, header & 255, payload])
-    return observation(word, direct, trap, put, got, decoded, reported, wire[5:9],
-                       wire[9:9 + put], trace)
+    for i in range(trace_len):
+        start = trace_len_slot + 1 + i * 3
+        header, addr, payload = wire[start:start + 3]
+        invocation = header >> 9
+        if invocation >= len(tags):
+            raise ValueError(f"invalid VeIR event invocation: {invocation}")
+        trace.append([tags[invocation], (header >> 8) & 1, addr, header & 255, payload])
+    return trap, returns, memory, trace
 
 
 def compare(expected, actual, where):
@@ -199,7 +217,7 @@ def replay_sail(dir_path, sail, cc, library):
                             "-o", "sail-model", "-lgmp", "-lz"], dir_path,
                            dir_path / "gcc.log", timeout=120)
     stdout, run_time = execute(["./sail-model"], dir_path, dir_path / "sail.stdout")
-    return read_sail(stdout), (emit_time, link_time, run_time)
+    return read_sail(stdout, SNAPSHOT_SIZE, len(PHASE_TAGS)), (emit_time, link_time, run_time)
 
 
 def main():
@@ -231,7 +249,8 @@ def main():
         path = root / tier
         stdout, elapsed = execute([options.veir, f"{i}.mlir"], path, path / f"{i}.veir.stdout")
         where = f"{tier}/VeIR case {i} input={ref['input']:#018x} direct={ref['direct']}"
-        compare(ref, read_veir(stdout, ref["input"], ref["direct"]), where)
+        wire = read_veir(stdout, PHASE_TAGS, SNAPSHOT_SIZE)
+        compare(ref, observation(ref["input"], ref["direct"], *wire), where)
         return tier, i, elapsed
 
     start = perf_counter()
@@ -245,17 +264,20 @@ def main():
             if len(rows) != len(baseline):
                 raise ValueError(f"{tier}/Sail returned {len(rows)} cases")
             for i, (expected, result) in enumerate(zip(oracle[tier], rows)):
-                compare(expected, result, f"{tier}/Sail case {i} input={expected['input']:#018x}")
+                observed = observation(expected["input"], expected["direct"], *result)
+                compare(expected, observed, f"{tier}/Sail case {i} input={expected['input']:#018x}")
             laps = sorted(elapsed for label, _, elapsed in veir_tasks if label == tier)
             print(f"{tier}: Lean/Sail {len(rows)}/{len(rows)}, Lean/VeIR {len(laps)}/{len(rows)}, "
                   f"Sail generate/link/run {timing[0]:.3f}/{timing[1]:.3f}/{timing[2]:.3f}s, "
                   f"VeIR median/max wall {laps[len(laps)//2]:.3f}/{laps[-1]:.3f}s")
 
     lengths = sorted({r["put"] for r in baseline if not r["direct"]})
-    scratch = [e for r in baseline for e in r["trace"] if in_range(e[2], e[3], SCRATCH, 10)]
+    scratch = [e for r in baseline for e in r["trace"] if in_range(e[2], e[3], SCRATCH, SCRATCH_SIZE)]
     max_events = max(len(r["trace"]) for r in baseline)
     print(f"Domain: 34 unsigned inputs across lengths {lengths}, plus 3 direct-helper trials per tier")
-    print("Cross-tier agreement: all 37 cases, including ordered memory events")
+    events = sum(len(row["trace"]) for row in baseline)
+    print(f"Cross-tier agreement: {len(baseline) * len(TIERS)} trials and "
+          f"{events * len(TIERS):,} ordered memory events ({events} per tier)")
     print("Output bounds: exactly [0, putRet) in every trial, zero out-of-bounds writes")
     print(f"Scratch per tier: {len(scratch)} ordered accesses, all in [0x3ff6, 0x4000), "
           f"max {max_events} total events in one trial")

@@ -1,7 +1,7 @@
 module
 
 public import Lean.Data.Json
-public import Silmaril.Machine.BNIL.Defs
+public import Varint
 
 @[expose] public section
 
@@ -21,10 +21,6 @@ def Tier.name : Tier → String
 def tiers : List Tier := [.llil, .mlilSSA, .hlilSSA]
 
 def names : Array String := #["sqlite3PutVarint", "putVarint64", "sqlite3GetVarint", "sqlite3VarintLen"]
-
-def fixtureABI : VarintABI := ⟨0, 1, 2, 3, 0x4000⟩
-
-def fixtureLayout : MemoryLayout := ⟨⟨0x1000, 9⟩, ⟨0x2000, 8⟩, ⟨0x3ff6, 10⟩⟩
 
 def arity (id : Nat) : Nat := if id == fixtureABI.length then 1 else 2
 
