@@ -222,6 +222,14 @@ theorem codeContent_length_lt {bb : List UInt8} (h : bb.length + 7 < 2 ^ 32) :
     (codeContent bb).length < 2 ^ 32 :=
   Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.codeContent_length_lt h
 
+/-- **The compile seam.** With default options, on source bytes that parse to a module with no open
+conditions, production `Pipeline.compile` is `toOutput` followed by the writer. -/
+theorem compile_of_parse {src : ByteArray} {p : Module Loc} (hp : parseBytes src = .ok p)
+    (hc : Pipeline.openConds p = []) :
+    Pipeline.compile {} src =
+      (Pipeline.toOutput {} p >>= fun out => (Binary.outputBytes out).mapError .encode) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.compile_of_parse hp hc
+
 /-- **Production `Pipeline.compile`**, from any source bytes that parse to the model up to
 locations. -/
 theorem compile_ite_of_parse {c a b : BTree} (hr : iNoRot c a b = true)
