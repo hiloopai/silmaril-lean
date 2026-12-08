@@ -285,6 +285,9 @@ SQLITE_SEAM_CHECK_TARGETS := \
 	+Silmaril.Machine.SQLite.Session.WriteAdapter.Checks \
 	+Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.Checks \
 	+Silmaril.Machine.SQLite.Spec.Vfs.Trace.ProgramModels.Thms \
+	+Silmaril.Machine.SQLite.Spec.Vfs.Trace.Examples \
+	+Silmaril.Machine.SQLite.Spec.Vfs.Trace.Program.Checks \
+	+Silmaril.Machine.SQLite.Spec.Vfs.Trace.Integration.Examples \
 	+Silmaril.Elf.BindEq.Thms
 CHECK_TARGETS += $(SQLITE_SEAM_CHECK_TARGETS)
 
