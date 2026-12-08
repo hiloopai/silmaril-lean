@@ -267,4 +267,13 @@ theorem trapped_descent (w : List Val) (tail : List Admin) (s : Store Bool) {d :
     (h : Step .spec host (trapped w tail s) d) :
     (∃ u rest, u.length + rest.length < w.length + tail.length ∧ d = trapped u rest s) ∨ d = resultFrame s .trap :=
   Proofs.trapped_descent w tail s h
+theorem trap_code_descent_generic {H : Type} {host : HostSemantics H} {s : Store H} {f : Frame}
+    (w : List Val) (tail : List Admin) {d : Config H}
+    (h : Step .spec host ⟨s, f, vals w ++ .trap :: tail⟩ d) :
+    ∃ u rest, u.length + rest.length < w.length + tail.length ∧ d = ⟨s, f, vals u ++ .trap :: rest⟩ :=
+  Proofs.trap_code_descent_generic w tail h
+
+theorem trap_exit (w : List Val) (tail : List Admin) {out : List Admin}
+    (h : LabelExit 0 [] (vals w ++ .trap :: tail) out) : out = [.trap] :=
+  Proofs.trap_exit w tail h
 end Silmaril.Wasm.V1.SOS.CallSchedule

@@ -36,7 +36,8 @@ theorem body_nil_inv (p : Values) (s : Store Bool) {d : Config Bool}
     exact hd
 
 /-- Trap cleanup may remove a prefix or pending tail in pieces. No atomic-cleanup assumption. -/
-theorem trap_code_descent {s : Store Bool} {f : Frame} (w : List Val) (tail : List Admin) {d : Config Bool}
+theorem trap_code_descent_generic {H : Type} {host : HostSemantics H} {s : Store H} {f : Frame}
+    (w : List Val) (tail : List Admin) {d : Config H}
     (h : Step .spec host ⟨s, f, vals w ++ .trap :: tail⟩ d) :
     ∃ u rest, u.length + rest.length < w.length + tail.length ∧ d = ⟨s, f, vals u ++ .trap :: rest⟩ := by
   obtain ⟨sd, fd, code⟩ := d
@@ -60,6 +61,11 @@ theorem trap_code_descent {s : Store Bool} {f : Frame} (w : List Val) (tail : Li
     · have hh : r.length ≠ 0 := fun h0 => hn (List.length_eq_zero_iff.mp h0)
       omega
   · cases he
+
+theorem trap_code_descent {s : Store Bool} {f : Frame} (w : List Val) (tail : List Admin) {d : Config Bool}
+    (h : Step .spec host ⟨s, f, vals w ++ .trap :: tail⟩ d) :
+    ∃ u rest, u.length + rest.length < w.length + tail.length ∧ d = ⟨s, f, vals u ++ .trap :: rest⟩ :=
+  trap_code_descent_generic w tail h
 
 theorem trap_code_inv {s : Store Bool} {f : Frame} (w : List Val) (tail : List Admin) {d : Config Bool}
     (h : Step .spec host ⟨s, f, vals w ++ .trap :: tail⟩ d) :
