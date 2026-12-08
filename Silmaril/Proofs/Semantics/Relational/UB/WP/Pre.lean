@@ -34,10 +34,10 @@ theorem sSup_forget_eq_biUnion {S : Set (Catastrophic α)} (hS : ⊤ ∉ S) :
       cases x using WithTop.recTopCoe with
       | top => exact absurd hx hS
       | coe s =>
-        exact WithTop.coe_le_coe.mpr (Set.subset_biUnion_of_mem hx)
+        exact WithTop.coe_le_coe.mpr (Set.subset_iUnion₂ _ hx)
     exact (Catastrophic.le_iff.mp h).1
   · -- ⋃ x ∈ S, x.forget ⊆ (sSup S).forget
-    apply Set.biUnion_subset
+    apply Set.iUnion₂_subset
     intro x hx
     exact forget_monotone (le_sSup hx)
 
@@ -55,7 +55,7 @@ theorem bind_first_sSup (S : Set (Catastrophic α)) (f : α → Catastrophic β)
       exact le_top.trans_eq (le_antisymm le_top (le_sSup htop_img)).symm
     · -- All bind x f ≠ ⊤ for x ∈ S
       have hall : ∀ x ∈ S, bind x f ≠ ⊤ := fun x hx h =>
-        htop_img (Set.mem_image.mpr ⟨x, hx, h⟩)
+        htop_img (h ▸ Set.mem_image_of_mem (bind · f) hx)
       -- Also ⊤ ∉ S since bind ⊤ f = ⊤
       have hS_ne_top : ⊤ ∉ S := fun h => hall ⊤ h (bind_top f)
       -- bind (sSup S) f ≠ ⊤
@@ -129,7 +129,7 @@ the satisfying set for `geTarget _ (defined {0})` is precisely `{x | x ≠ ⊥}`
 private theorem constZero_sat_set :
     {x : Catastrophic ℕ | defined {0} ≤ bind x constZero} = {x | x ≠ ⊥} := by
   ext x
-  simp only [Set.mem_setOf_eq]
+  simp only [Set.mem_ofPred_eq]
   cases x using WithTop.recTopCoe with
   | top => simp [bind_top, le_top]
   | coe s =>
@@ -138,11 +138,12 @@ private theorem constZero_sat_set :
       intro h hbot
       -- hbot: ↑s = ⊥ = ↑∅, so s = ∅
       have hs : s = ∅ := WithTop.coe_injective (hbot.trans rfl)
-      rw [hs, bind_empty] at h
+      simp [hs] at h
       exact Set.not_mem_empty 0 (defined_le_defined.mp h (Set.mem_singleton_iff.mpr rfl))
     · -- ↑s ≠ ⊥ → (defined {0} ≤ bind ↑s constZero)
       intro hne
       have hs : s ≠ ∅ := fun he => hne (he ▸ rfl)
+      show defined {0} ≤ bind (defined s) constZero
       rw [bind_defined_of_ne_top (fun a _ => show constZero a ≠ ⊤ from WithTop.coe_ne_top)]
       simp only [defined_le_defined, constZero, Catastrophic.forget_defined]
       -- Goal: {0} ⊆ ⋃ a ∈ s, {0}
@@ -163,7 +164,7 @@ private theorem sInf_ne_bot_eq_bot :
   -- sInf S ≤ defined {0} ⊓ defined {1} = ↑({0} ∩ {1}) = ↑∅ = ⊥
   calc sInf {x : Catastrophic ℕ | x ≠ ⊥}
       ≤ defined {0} ⊓ defined {1} := le_inf (h_le 0) (h_le 1)
-    _ = Catastrophic.defined ({0} ∩ {1}) := by rw [← WithTop.coe_inf]; rfl
+    _ = Catastrophic.defined ({0} ∩ {1}) := by simp only [Catastrophic.defined, ← WithTop.coe_inf]
     _ = ⊥ := by
         congr 1
         exact disjoint_iff.mp (Set.disjoint_singleton.mpr (by norm_num : (0 : ℕ) ≠ 1))

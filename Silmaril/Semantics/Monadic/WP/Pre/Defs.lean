@@ -33,11 +33,13 @@ Order-theoretic closure and lattice precondition results appear in `Thms`.
 structural laws hold there; see the `Catastrophic` theorems for the concrete API.
 -/
 
+universe u
+
 @[expose] public section
 
 namespace Silmaril.Semantics.Monadic.WP
 
-variable {m : Type* → Type*} [Bind m] {α β : Type*}
+variable {m : Type u → Type u} [Bind m] {α β : Type u}
 
 /-- The **generic input preimage WP**: `x` satisfies postcondition `Q : m β → Prop` via
 continuation `f : α → m β` iff the composed computation `x >>= f` satisfies `Q`.

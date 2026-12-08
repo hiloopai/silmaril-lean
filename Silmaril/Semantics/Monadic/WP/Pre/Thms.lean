@@ -60,11 +60,13 @@ These are non-vacuous at the generic level. For `Catastrophic`, the absorption l
 empty, so these lemmas are omitted from the Catastrophic specialization.
 -/
 
+universe u
+
 public section
 
 namespace Silmaril.Semantics.Monadic.WP
 
-variable {m : Type* → Type*} [Bind m] {α β γ : Type*}
+variable {m : Type u → Type u} [Bind m] {α β γ : Type u}
 
 /-! ### Core laws (order-free) -/
 
