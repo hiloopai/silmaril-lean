@@ -55,9 +55,11 @@ def restrictHom {I J : Interface} (φ : I ⟶ J)
     restrict φ M ⟶ restrict φ N where
   fn   := f.fn
   comm := fun s c => by
-    simp only [restrict, f.comm]
+    show (match N.step (f.fn s) (φ.cmdMap c) with | (r, s') => (φ.replyMap c r, s')) =
+      Prod.map id f.fn (match M.step s (φ.cmdMap c) with | (r, s') => (φ.replyMap c r, s'))
+    rw [f.comm s (φ.cmdMap c)]
     cases M.step s (φ.cmdMap c)
-    exact rfl
+    rfl
 
 /-- The restriction functor `StepCat J ⥤ StepCat I` induced by `φ : I ⟶ J`. -/
 def restrictFunctor {I J : Interface} (φ : I ⟶ J) : StepModel J ⥤ StepModel I where
@@ -82,7 +84,7 @@ def restrict {I J : Interface} (φ : I ⟶ J) (A : MonadImpl J) : MonadImpl I wh
   instMonad  := A.instMonad
   instLawful := A.instLawful
   perform    := fun c =>
-    letI := A.instMonad
+    let _ := A.instMonad
     A.perform (φ.cmdMap c) >>= (fun r => pure (φ.replyMap c r))
 
 /-- An implementation morphism `f : A ⟶ B` in `MonadImplCat J` induces a
@@ -93,8 +95,14 @@ def restrictHom {I J : Interface} (φ : I ⟶ J)
   map             := f.map
   isMonadMorphism := f.isMonadMorphism
   perform_comm    := fun c => by
-    simp only [restrict, f.isMonadMorphism.bind_comm, f.isMonadMorphism.pure_comm,
-               f.perform_comm]
+    let _ := A.instMonad
+    let _ := B.instMonad
+    show f.map _ (A.perform (φ.cmdMap c) >>= fun r => pure (φ.replyMap c r)) =
+      (B.perform (φ.cmdMap c) >>= fun r => pure (φ.replyMap c r))
+    rw [f.isMonadMorphism.bind_comm, f.perform_comm]
+    congr 1
+    funext r
+    exact f.isMonadMorphism.pure_comm _
 
 /-- The restriction functor `MonadImplCat J ⥤ MonadImplCat I` induced by
 `φ : I ⟶ J`. -/
@@ -116,7 +124,7 @@ open MonadImpl
 /-- Restrict a `MonadInterface J M` to a `MonadInterface I M` along `φ : I ⟶ J`.
 
 For direct use without bundling. -/
-def restrict {I J : Interface} {M : Type → Type} [_root_.Monad M]
+@[instance_reducible] def restrict {I J : Interface} {M : Type → Type} [_root_.Monad M]
     (φ : I ⟶ J) [MonadInterface J M] :
     MonadInterface I M where
   perform c :=
