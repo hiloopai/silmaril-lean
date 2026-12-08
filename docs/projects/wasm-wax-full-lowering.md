@@ -585,11 +585,11 @@ These are the known real gaps, not expected failures counted as passes:
    `wasm-tools` cannot parse, exactly as the reference does. This is parity with the
    reference, not with the WAT specification.
 5. **Control and operand follow-ups.** These differences from `wax` v0.3.0 remain.
-   - **Trailing operands outside calls:** `Calls.trailingOperand` makes a `call_ref` callee
-     and a `call_indirect` index read locals as upstream's `type_trailing_operand` does: after
-     the arguments, without leaking their own writes back to them. A `resume` receiver
-     (handlers lane) and a `StructDesc` descriptor (gc lane) are typed first by upstream in
-     the same way, and are not covered here.
+   - **Trailing operands.** The [source continuation of `T::bind`](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L6384-L6426)
+     and the `StructDesc` descriptor (GC lane) still lack the initialization check in
+     emission order. For an uninitialized non-null `k`, upstream accepts
+     `T::bind(k := g, k)` and rejects `T::bind(k, k := g)` when the types agree.
+     Lean rejects the first and emits invalid WAT for the second.
    - **`match` with a `null` arm before a cast arm:** the `br_on_cast` source type is written
      `(ref any)` where upstream writes `anyref`. Same on `main` (GC lane).
 6. **Not a proof.** The relation between the pipeline and upstream is tested, not proved.
@@ -597,6 +597,13 @@ These are the known real gaps, not expected failures counted as passes:
    type-use lemmas, and the decoder and validator theorems of T5.
 
 Earlier runs exposed disagreements that are now fixed:
+- The receiver of `resume`, `resume_throw`, `resume_throw_ref` or `switch` supplies
+  the continuation type for checking the arguments. As in
+  [upstream's method typing](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L6318-L6359),
+  its local reads and writes follow the value arguments. `Elab.Handlers.elabContMethod`
+  uses `Calls.trailingOperand`, which already handles `call_ref` callees and
+  `call_indirect` indices. See `Pipeline.Tests` and the
+  [stack-switching cases](../../tests/wax-full/cases/stack-switching/family.toml).
 - Statement-level `dispatch` and `match` share the enclosing stack and local scope.
   As in [upstream's statement typing](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L10768-L10812),
   `Elab.Control.inlineBody` runs the lowered sequence with `seqWith` in the current scope.

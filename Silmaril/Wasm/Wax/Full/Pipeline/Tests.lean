@@ -1556,12 +1556,16 @@ callee's own writes are not visible to the arguments. Compared with `wax` v0.3.0
 binary (`name` section included) and `-f wat --unfold` (both WAT modes here). -/
 
 /-- Accepted:
+* a continuation receiver reading the local its argument initializes;
 * a callee reading the local its argument initializes;
 * the nested call `k(g)(k := g)`;
 * a callee that calls a function on it, emitted once;
 * the initialization in the second argument;
 * a struct-field callee. -/
 def trailingAccepted : List (String × String × String) := [
+  ("type ft = fn(&cont);\ntype ct = cont ft;\nfn f(g: &ct) { let k: &ct; k.resume(k := g); }\n",
+   "0061736d01000000010d0360016468005d006001640100030201020a10010e01016401200022012001e301000b0021046e616d65010401000166020901000200016701016b0409020002667401026374",
+   "(type $ft (func (param (ref cont))))\n(type $ct (cont $ft))\n(func $f (param $g (ref $ct))\n  (local $k (ref $ct))\n  local.get $g\n  local.tee $k\n  local.get $k\n  resume $ct\n)\n"),
   ("type FT = fn(&FT);\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    k((k := g));\n}\n",
    "0061736d01000000010601600164000003020100070501016600000a0f010d0101640020002201200114000b001d046e616d65010401000166020901000200016701016b04050100024654",
    "(type $FT (func (param (ref $FT))))\n(func $f (export \"f\") (param $g (ref $FT))\n  (local $k (ref $FT))\n  local.get $g\n  local.tee $k\n  local.get $k\n  call_ref $FT\n)\n"),
@@ -1583,11 +1587,16 @@ def trailingAccepted : List (String × String × String) := [
   (compileWat {} .plain src.toUTF8).toOption == some wat
 
 /-- Rejected by the reference ("The local variable 'k' has not been initialized."):
+* an argument that would need a write from the continuation receiver;
 * the callee's write seen by an argument (`(k := g)(k)`);
 * the same through a nested call;
 * an argument read before a later argument's write;
 * a read nothing initializes. -/
 def trailingRejected : List String := [
+  "type ft = fn(&cont);\ntype ct = cont ft;\nfn f(g: &ct) { let k: &ct; (k := g).resume(k); }\n",
+  "type ft = fn(&cont);\ntype ct = cont ft;\ntag err(&cont);\ntag hop();\nfn f(g: &ct) { let k: &ct; (k := g).resume_throw(err(k)) on [hop -> switch]; }\n",
+  "type ft = fn(&cont);\ntype ct = cont ft;\nfn ex(v: &cont) -> &?exn { null }\nfn f(g: &ct) { let k: &ct; (k := g).resume_throw_ref(ex(k)); }\n",
+  "type back_ft = fn();\ntype back_ct = cont back_ft;\ntype ft = fn(&cont, &?back_ct);\ntype ct = cont ft;\ntag hop();\nfn f(g: &ct) { let k: &ct; (k := g).switch(k, tag: hop); }\n",
   "type FT = fn(&FT);\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    (k := g)(k);\n}\n",
   "type FT = fn(&FT) -> &FT;\nfn pick(x: &FT) -> &FT { x }\n#[export = \"f\"]\nfn f(g: &FT) -> &FT {\n    let k: &FT;\n    pick((k := g))(k);\n}\n",
   "type FT = fn(&FT, &FT);\n#[export = \"f\"]\nfn f(g: &FT) {\n    let k: &FT;\n    k(k, (k := g));\n}\n",

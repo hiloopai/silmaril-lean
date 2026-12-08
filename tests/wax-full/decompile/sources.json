@@ -1273,6 +1273,13 @@
   "names": "ok",
   "roundtrip": "bytes"
  },
+ "stack-switching/receiver_init.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
  "stack-switching/resume_handler.wax": {
   "custom": "ok",
   "faithful": "bytes",

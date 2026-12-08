@@ -67,6 +67,23 @@
   "wat_sugar": "ok",
   "wax_fmt": "ok"
  },
+ "receiver_init.wax": {
+  "core_bytes": 165,
+  "core_sha256": "f8aae61bac8519d65241e4d04633bf0ded83446a580368d51c14528739889c87",
+  "custom": [
+   [
+    "name",
+    "735f9bb46e44a4936d92abf41b33735d5a96a218a5c07af7c5e678c2b7ab558d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
  "reject_abstract_receiver.wax": {
   "diagnostic": "The continuation type cannot be resolved from this expression. Give the value a declared continuation type where it is introduced (a parameter, local or block-result annotation): a continuation reference cannot be narrowed by a cast.",
   "exit": 128
@@ -89,6 +106,10 @@
  },
  "reject_handler_label.wax": {
   "diagnostic": "Type mismatch in this stack switching instruction: this handler must take the tag's parameters followed by a continuation of the remaining result type.",
+  "exit": 128
+ },
+ "reject_receiver_init.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
   "exit": 128
  },
  "reject_resume_arg_type.wax": {

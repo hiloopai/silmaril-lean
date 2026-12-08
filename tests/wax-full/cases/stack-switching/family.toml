@@ -142,3 +142,17 @@ expect = "reject"
 error = "A 'switch' names its enabling tag as a labelled immediate"
 covers = ["switch"]
 note = "A switch without its tag: immediate is rejected."
+
+[[case]]
+file = "receiver_init.wax"
+expect = "accept"
+features = "stack-switching"
+covers = ["resume", "resume-throw", "resume-throw-ref", "resume-on-switch", "switch", "definite-init"]
+note = "A value argument initializes the continuation receiver. A write by the receiver also initializes the local for the next statement."
+
+[[case]]
+file = "reject_receiver_init.wax"
+expect = "reject"
+error = "The local variable 'k' has not been initialized."
+covers = ["resume", "definite-init"]
+note = "A write in the receiver is too late to initialize a local read by a resume argument."
