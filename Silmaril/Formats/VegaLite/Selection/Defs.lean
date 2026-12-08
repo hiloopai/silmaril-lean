@@ -151,6 +151,8 @@ structure Parameter (F : Type) where
 
 /-! ## Simple ↔ Rich morphisms -/
 
+variable {F : Type}
+
 /-- Extract the selection type from a rich config. -/
 def SelectionConfig.toSimpleType : SelectionConfig F → SelectionType
   | .point _ => .point
@@ -186,26 +188,22 @@ abbrev Parameter.erase := @Parameter.restrict
 
 /-! ## Agreement on the common fragment -/
 
-variable {F : Type} in
 /-- Lifting a simple def and restricting it back is the identity. -/
 theorem restrict_lift (s : SelectionDef F) :
     (lift s).restrict = s := by
   simp [lift, Parameter.restrict, SelectionConfig.toSimpleType, SelectionConfig.simpleFields]
   cases s.select <;> simp
 
-variable {F : Type} in
 /-- The name is preserved by restrict. -/
 theorem Parameter.restrict_name (p : Parameter F) :
     p.restrict.name = p.name := by
   simp [restrict]
 
-variable {F : Type} in
 /-- The selection type is preserved by restrict. -/
 theorem Parameter.restrict_selectType (p : Parameter F) :
     p.restrict.select = p.select.toSimpleType := by
   simp [restrict]
 
-variable {F : Type} in
 /-- The fields are preserved by restrict. -/
 theorem Parameter.restrict_fields (p : Parameter F) :
     p.restrict.fields = p.select.simpleFields := by
