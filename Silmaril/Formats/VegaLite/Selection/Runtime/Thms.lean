@@ -1108,33 +1108,110 @@ theorem example_full_expr_with_env :
   · simp [evalConditionTestFull, evalPredicateCompFull,
           evalPredicateLeafFull, PredicateEnv.opaque]
 
+/-! ## Legacy specialization: proved single-condition / one-view cases
+
+The full evaluator (`evalConditionTestFull .opaque`) and the legacy
+evaluator (`evalConditionTest`) agree for `.param` condition tests
+**when the name is present in the store**.  For unknown names they
+intentionally diverge:
+- Legacy: defaults to `some pp.empty` (treats unknown as empty store)
+- Full: returns `none` (explicit unknown — name not declared)
+
+This divergence is by design: the full evaluator distinguishes "not
+declared" from "declared but empty".  The agreement theorems below
+cover the known-name case. -/
+
+/-- Single-condition agreement: known name, one view, point match. -/
+theorem legacy_specialization_known_match :
+    let legacyStore : SelectionStore String Unit :=
+      [("s", .points [[("f", nv 1), ("g", nv 2)]])]
+    let rstore := RuntimeStore.ofSelectionStore legacyStore
+    let datum := [("f", nv 1), ("g", nv 2)]
+    evalConditionTestFull .opaque rstore datum (.param "s" true) =
+    evalConditionTest legacyStore datum (.param "s" true) := by rfl
+
+/-- Single-condition agreement: known name, one view, point miss. -/
+theorem legacy_specialization_known_miss :
+    let legacyStore : SelectionStore String Unit :=
+      [("s", .points [[("f", nv 1)]])]
+    let rstore := RuntimeStore.ofSelectionStore legacyStore
+    let datum := [("f", nv 99)]
+    evalConditionTestFull .opaque rstore datum (.param "s" true) =
+    evalConditionTest legacyStore datum (.param "s" true) := by rfl
+
+/-- Single-condition agreement: known name, empty selection. -/
+theorem legacy_specialization_known_empty :
+    let legacyStore : SelectionStore String Unit :=
+      [("s", .points [])]
+    let rstore := RuntimeStore.ofSelectionStore legacyStore
+    let datum := [("f", nv 1)]
+    -- Both return `some true` (empty flag = true)
+    evalConditionTestFull .opaque rstore datum (.param "s" true) =
+    evalConditionTest legacyStore datum (.param "s" true) := by rfl
+
+/-- Divergence witness: unknown name.  Legacy returns `some true`
+(defaulting to empty); full returns `none` (explicit unknown).
+This is intentional: the full evaluator distinguishes "not declared"
+from "declared but empty". -/
+theorem legacy_divergence_unknown_name :
+    let legacyStore : SelectionStore String Unit :=
+      [("s", .points [[("f", nv 1)]])]
+    let rstore := RuntimeStore.ofSelectionStore legacyStore
+    let datum := [("f", nv 1)]
+    evalConditionTest legacyStore datum (.param "absent" true) = some true
+    ∧
+    evalConditionTestFull .opaque rstore datum (.param "absent" true) = none := by
+  exact ⟨rfl, rfl⟩
+
 /-! ## Task-namespaced open goals (unified path)
 
 These are forward-looking goals for the unified runtime path.
 Per branch policy, open goals use `sorry` in a `Task` namespace
-so they can be proved or converted before merging. -/
+so they can be proved or converted before merging.
 
-/-- **Task:** General legacy specialization.  For any `SelectionStore`
-containing only `.points` entries, the full evaluator with opaque env
-on the embedded store agrees with the legacy evaluator.
+### Precise remaining boundaries
 
-This generalizes the concrete `example_legacy_agreement` above. -/
-def Task.legacySpecialization : Prop :=
+1. **General legacy specialization** requires an additional hypothesis
+   that `pp.param` is a key in the store.  Without it, legacy defaults
+   unknown names to `pp.empty` while full returns `none`.  With the
+   hypothesis, the proof further requires that `richTupleMatches`
+   agrees with `tupleMatches` for exact entries — true when datum
+   field names are unique (the VL invariant), because `List.find?`
+   finds the same entry that `List.any` would match.
+
+2. **resolvePointViews agreement** reduces to showing
+   `matchesAnyRichTuple datum (tuples.map exactify) = matchesAnyTuple datum tuples`
+   which further reduces to `richTupleMatches datum (t.map exactify) = tupleMatches datum t`
+   per tuple.  This holds when datum has no duplicate field names
+   (`richTupleMatches` uses `List.find?` on the first matching field,
+   while `tupleMatches` uses `List.any` over all pairs). -/
+
+/-- **Task:** General legacy specialization (refined statement).
+Requires the name to be present in the store.  The original
+`Task.legacySpecialization` is false for unknown names (see
+`legacy_divergence_unknown_name`). -/
+def Task.legacySpecializationRefined : Prop :=
   ∀ (store : SelectionStore String Unit)
     (datum : SelectionTuple String Unit)
     (pp : ParameterPredicate),
-    -- Restrict to stores with only point states
+    -- Name must be in the store
+    store.any (fun (k, _) => k == pp.param) →
+    -- Only point states
     store.all (fun (_, s) => match s with | .points _ => true | _ => false) →
+    -- Datum has unique field names
+    datum.Nodup →
     evalConditionTestFull .opaque
       (RuntimeStore.ofSelectionStore store) datum (.param pp.param pp.empty) =
     evalConditionTest store datum (.param pp.param pp.empty)
 
 /-- **Task:** `resolvePointViews` agrees with `resolveMatch` for
-single-view states with exact scalar entries. -/
+single-view states with exact scalar entries.  Requires unique datum
+field names. -/
 def Task.resolvePointViewsAgreement : Prop :=
   ∀ (resolve : SelectionResolve)
     (tuples : List (SelectionTuple String Unit))
     (datum : SelectionTuple String Unit),
+    datum.Nodup →
     let richTuples := tuples.map fun t =>
       t.map fun (f, v) => (f, TupleEntry.exact v)
     resolvePointViews resolve [richTuples] datum =
