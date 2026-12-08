@@ -31,12 +31,16 @@ directly on the rich AST types from the integration branch (`Selection.Defs`,
 | Conditional encoding evaluation | `Runtime/Defs` | `evalRichChannelDef`, `evalConditionalValue` |
 | Pluggable predicate evaluator | `Runtime/Defs` | `PredicateEnv`, `evalPredicateLeafWith`, `evalPredicateCompWith`, `evalConditionTestWith`, `evalConditionalValueWith`, `evalRichChannelDefWith` |
 | Explicit unknown/variable outcomes | `Runtime/Defs` | `ParamLookupResult`, `ParamStore.lookupExplicit`, `evalParamConditionExplicit` |
+| Earliest-success fold | `Runtime/Defs` | `firstGuardMatch`: reusable ordered-condition evaluator with Kleene unknown blocking |
+| Unified runtime evaluation | `Runtime/Defs` | `RuntimeParam`/`RuntimeStore` → `resolvePointViews`/`resolveIntervalViews` → `evalRuntimePredicate` → `evalConditionTestFull` |
+| Ordered conditions | `Runtime/Defs` | `evalOrderedConditions`: first-match-wins with early-unknown blocking, forward-compatible with `List (ConditionalValue ...)` |
+| Legacy store embedding | `Runtime/Defs` | `RuntimeStore.ofSelectionStore`: embed `SelectionStore` into `RuntimeStore` for backward compatibility |
 | Store/state lemmas | `Runtime/Thms` | emptiness, lookup, update |
 | Evaluation determinacy | `Runtime/Thms` | `.param` and `.selection` always return `some` |
 | Empty-policy interaction | `Runtime/Thms` | `empty=true` passes, `empty=false` fails on empty store |
 | Double negation | `Runtime/Thms` | `not (not sel)` = `sel` for selection predicates |
 | Opaque specialization | `Runtime/Thms` | `evalPredicateLeafWith_opaque`: `.opaque` env = base evaluator |
-| 39 checked examples | `Runtime/Thms` | 30 prior + 2 custom env + 3 explicit lookup + 4 explicit eval (incl. unknown/variable/selection comparison) |
+| 54 checked examples | `Runtime/Thms` | 39 prior + 11 unit A/B intersect + disjoint ranges union + empty/unknown + variable truthiness + global active view + legacy agreement + firstGuardMatch + ordered conditions + expr env |
 
 ### Upstream audit findings (cross-checked with Vega v5.30.0 / VL 5.21.0)
 
@@ -64,12 +68,12 @@ directly on the rich AST types from the integration branch (`Selection.Defs`,
 
 ### Untested paths (do not claim coverage)
 
-- `evalPredicateCompWith` with non-opaque env on compound predicates
-- `resolveMatch` with interval states across >2 views
+- `evalPredicateCompFull` with non-opaque env on compound predicates
+- `resolveIntervalViews` with interval states across >2 views
 - `evalRichChannelDefWith` with custom env
-- Mixed variable/selection param stores with partial unknowns
-- Interaction of custom `PredicateEnv` with Kleene short-circuit semantics
-- Task-namespaced open goals (step function properties, comp-level specialization)
+- Mixed variable/selection RuntimeStore with partial unknowns in compound predicates
+- Interaction of custom `PredicateEnv` with Kleene short-circuit in `evalPredicateCompFull`
+- Task-namespaced open goals (step function properties, legacy specialization, resolvePointViews agreement)
 
 ### Requires integrator coordination
 
@@ -155,6 +159,23 @@ Silmaril/Formats/VegaLite/
    selection," returning `none` instead of silently applying the empty policy.
    The original `ParamStore.lookup` and `evalParamCondition` are retained
    for backward compatibility.
+
+10. **Unified runtime evaluation.** `RuntimeParam` / `RuntimeStore` provide
+    unit-keyed stores of `RichTuple` entries with per-view resolution.
+    `evalConditionTestFull` connects all existing pieces: `PredicateEnv`
+    for pluggable expression/field evaluation, `resolvePointViews`/
+    `resolveIntervalViews` for per-view boolean combination, `isTruthy`
+    for variable params, and explicit unknown handling for missing params.
+    The legacy evaluator (`evalConditionTest`) is retained; the full evaluator
+    extends it. `RuntimeStore.ofSelectionStore` embeds legacy stores for
+    backward compatibility testing.
+
+11. **Earliest-success fold.** `firstGuardMatch` is a reusable generic fold
+    for ordered guard evaluation with Kleene unknown semantics.  An unresolved
+    earlier guard blocks all later branches (not silently skipped).  This
+    models VL v5's first-match-wins conditional array evaluation.
+    `evalOrderedConditions` uses it; the function is forward-compatible with
+    the planned `List (ConditionalValue ...)` change in `Condition.Defs`.
 
 ## Commits
 

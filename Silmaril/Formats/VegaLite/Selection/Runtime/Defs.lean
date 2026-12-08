@@ -940,4 +940,287 @@ def evalParamConditionExplicit [BEq F] [BEq (CellValue Temporal)]
   | .selection state =>
     some (if state.isEmpty then pp.empty else matchesState datum state)
 
+/-! ## Earliest-success fold for ordered conditions
+
+VL v5's conditional encoding evaluates conditions in array order
+(first match wins).  `firstGuardMatch` is a reusable fold that
+respects unknown (unresolved) guards: if an earlier guard returns
+`none`, later branches are NOT examined.  This prevents silently
+taking a later branch when an earlier guard contains an opaque
+expression or unresolved selection.
+
+**Current** `RichChannelDef.condition` from `Condition.Defs` supports
+only a single condition (`Option (ConditionalValue ...)`).  The array
+form (`List (ConditionalValue ...)`) requires changing `Condition.Defs`
+in coordination with the integrator.  `firstGuardMatch` is reusable
+and forward-compatible with that change. -/
+
+variable {α : Type} in
+/-- Earliest-success fold over an ordered guard list.
+
+Evaluates guards in order and returns the first element whose guard
+evaluates to `some true`, or signals that all guards evaluated to
+`some false` (fall through) or that an earlier guard was unresolved.
+
+- `some (some a)` — first guard returned `some true`
+- `some none` — all guards returned `some false` (fall through)
+- `none` — an earlier guard returned `none` (unresolved); later
+  elements are NOT examined
+
+**Key invariant:** an unresolved guard stops evaluation.  This
+prevents silently taking a later branch when an earlier guard cannot
+be evaluated. -/
+def firstGuardMatch (eval : α → Option Bool) : List α → Option (Option α)
+  | [] => some none
+  | a :: rest =>
+    match eval a with
+    | some true => some (some a)
+    | some false => firstGuardMatch eval rest
+    | none => none
+
+/-! ## Unified runtime evaluation
+
+Connects the existing pieces into a single runtime path:
+- `RuntimeParam` / `RuntimeStore` for unit-keyed rich tuple stores
+  with per-view resolution
+- `resolvePointViews` / `resolveIntervalViews` for per-view boolean
+  resolution (OR within view, AND/OR across views)
+- Explicit unknown handling (unknown params → `none`)
+- Variable truthiness via `isTruthy`
+- Pluggable expression/field evaluation via `PredicateEnv`
+
+The legacy evaluator (`evalPredicateLeaf`, `evalConditionTest`) is
+retained unchanged.  The full evaluator (`evalPredicateLeafFull`,
+`evalConditionTestFull`) extends it with per-view rich tuple matching
+and explicit unknowns.
+
+The wire AST types (`ConditionTest`, `ConditionalValue`, etc.) come
+from `Condition.Defs` on the integration branch.  This module does
+not fork the wire grammar; it adds runtime evaluation over those
+types. -/
+
+/-- Runtime parameter: variable binding or selection with per-view
+rich tuple entries.  This is the unified parameter type that connects:
+- Variable params → JS-style truthiness
+- Point selections → per-view resolution with rich tuple matching
+- Interval selections → per-view resolution with bound checking
+
+Each element of the `views` list holds the entries for one view.
+Multi-view resolution combines per-view boolean results. -/
+inductive RuntimeParam (F : Type) (Temporal : Type) where
+  /-- Variable parameter: evaluated by truthiness. -/
+  | variable (value : Json.Scalar Json.Decimal)
+  /-- Point selection with per-view rich tuples (supporting exact,
+  member, and range entry types from `selectionTest.js`). -/
+  | pointSelection
+      (resolve : SelectionResolve := .union)
+      (views : List (List (RichTuple F Temporal)) := [])
+  /-- Interval selection with per-view bounds. -/
+  | intervalSelection
+      (resolve : SelectionResolve := .union)
+      (views : List (List (IntervalBound F Temporal)) := [])
+  deriving Repr
+
+/-- Runtime parameter store: maps param names to unified
+`RuntimeParam` values. -/
+abbrev RuntimeStore (F : Type) (Temporal : Type) :=
+  List (String × RuntimeParam F Temporal)
+
+variable {F : Type} {Temporal : Type} in
+/-- Look up a parameter.  Returns `none` for unknown names
+(explicit unknown, not defaulted to empty). -/
+def RuntimeStore.lookup :
+    RuntimeStore F Temporal → String → Option (RuntimeParam F Temporal)
+  | [], _ => none
+  | (k, v) :: rest, name =>
+    if k == name then some v else RuntimeStore.lookup rest name
+
+/-! ### Per-view resolution -/
+
+variable {F : Type} {Temporal : Type} in
+/-- Multi-view resolution for point selections with rich tuple entries.
+
+Per view: datum matches ANY rich tuple (OR entries per unit).
+Across views: combine per-view booleans per resolve strategy.
+- `.global` — first view only
+- `.union` — OR across views
+- `.intersect` — AND across views (empty views pass) -/
+def resolvePointViews [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (resolve : SelectionResolve)
+    (views : List (List (RichTuple F Temporal)))
+    (datum : SelectionTuple F Temporal) : Bool :=
+  match resolve, views with
+  | _, [] => false
+  | .global, v :: _ => matchesAnyRichTuple datum v
+  | .union, vs => vs.any (matchesAnyRichTuple datum)
+  | .intersect, vs => vs.all fun v =>
+      v.isEmpty || matchesAnyRichTuple datum v
+
+variable {F : Type} {Temporal : Type} in
+/-- Multi-view resolution for interval selections with per-view bounds.
+
+Per view: datum must be in ALL bounds for that view.
+Across views: combine per-view booleans per resolve strategy.
+
+This is the correct resolution for interval selections.  Unlike
+`resolveMultiView` (which concatenates bound lists), this correctly
+handles disjoint ranges under union: a datum in either view's range
+matches; a datum in the gap does not. -/
+def resolveIntervalViews [BEq F] [CellValueOrd Temporal]
+    (resolve : SelectionResolve)
+    (views : List (List (IntervalBound F Temporal)))
+    (datum : SelectionTuple F Temporal) : Bool :=
+  match resolve, views with
+  | _, [] => false
+  | .global, v :: _ => inAllBounds datum v
+  | .union, vs => vs.any (inAllBounds datum)
+  | .intersect, vs => vs.all fun v =>
+      v.isEmpty || inAllBounds datum v
+
+/-! ### Unified evaluation path -/
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate a parameter predicate through the unified runtime path.
+
+Connects: explicit unknown handling, variable truthiness, per-view
+resolution with rich tuple entries, and declared empty policy.
+
+- Unknown param → `none`
+- Variable param → `some (isTruthy value)`
+- Selection param (all views empty) → `some pp.empty`
+- Selection param (non-empty) → `some (resolvePointViews/IntervalViews ...)`
+
+The global active-view/replacement semantics are captured by
+`.global` resolve: only the first view's state is examined,
+modeling a single shared store that is replaced on each interaction. -/
+def evalRuntimePredicate [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (rstore : RuntimeStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    (pp : ParameterPredicate) : Option Bool :=
+  match RuntimeStore.lookup rstore pp.param with
+  | none => none
+  | some (.variable value) => some (isTruthy value)
+  | some (.pointSelection resolve views) =>
+    if views.all List.isEmpty then some pp.empty
+    else some (resolvePointViews resolve views datum)
+  | some (.intervalSelection resolve views) =>
+    if views.all List.isEmpty then some pp.empty
+    else some (resolveIntervalViews resolve views datum)
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate a `Predicate` leaf through the full runtime path.
+- `.selection pp` — `evalRuntimePredicate` (explicit unknowns, per-view)
+- `.expr s` — delegated to `env.evalExpr`
+- field/temporal — delegated to `env.evalFieldPred`
+
+**Legacy specialization:** with `PredicateEnv.opaque`, non-selection
+predicates return `none` (identical to `evalPredicateLeaf`).
+Selection predicates use `evalRuntimePredicate` instead of
+`evalParameterPredicate`, adding explicit unknown handling and
+per-view rich tuple resolution. -/
+def evalPredicateLeafFull [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (env : PredicateEnv F Temporal)
+    (rstore : RuntimeStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    : Predicate F Temporal → Option Bool
+  | .selection pp => evalRuntimePredicate rstore datum pp
+  | .expr s => env.evalExpr s
+  | .fieldEqual f v => env.evalFieldPred (.fieldEqual f v) datum
+  | .fieldOneOf f vs => env.evalFieldPred (.fieldOneOf f vs) datum
+  | .fieldRange f mn mx => env.evalFieldPred (.fieldRange f mn mx) datum
+  | .fieldGt f v => env.evalFieldPred (.fieldGt f v) datum
+  | .fieldLt f v => env.evalFieldPred (.fieldLt f v) datum
+  | .fieldGte f v => env.evalFieldPred (.fieldGte f v) datum
+  | .fieldLte f v => env.evalFieldPred (.fieldLte f v) datum
+  | .fieldValid f => env.evalFieldPred (.fieldValid f) datum
+  | .temporal f v => env.evalFieldPred (.temporal f v) datum
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate a `PredicateComp` through the full runtime path, using
+Kleene three-valued logic.  Structural recursion via `where` helper. -/
+def evalPredicateCompFull [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (env : PredicateEnv F Temporal)
+    (rstore : RuntimeStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    : PredicateComp F Temporal → Option Bool
+  | .leaf p => evalPredicateLeafFull env rstore datum p
+  | .not inner => (evalPredicateCompFull env rstore datum inner).map (!·)
+  | .and children => kleeneAnd (go children)
+  | .or children => kleeneOr (go children)
+where
+  go : List (PredicateComp F Temporal) → List (Option Bool)
+    | [] => []
+    | c :: cs => evalPredicateCompFull env rstore datum c :: go cs
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate a `ConditionTest` through the full runtime path.
+
+For `.param`: delegates to `evalRuntimePredicate` (explicit unknowns).
+For `.test`: delegates to `evalPredicateCompFull`. -/
+def evalConditionTestFull [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (env : PredicateEnv F Temporal)
+    (rstore : RuntimeStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    : ConditionTest F Temporal → Option Bool
+  | .test predicate => evalPredicateCompFull env rstore datum predicate
+  | .param name empty =>
+    evalRuntimePredicate rstore datum { param := name, empty := empty }
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate an ordered list of conditional values, returning the
+first matching value or falling through to the base channel.
+
+Uses `firstGuardMatch` to enforce that an unresolved earlier condition
+prevents taking a later branch.
+
+Returns:
+- `.value v` — first condition was `true`, use its value
+- `.channel ch` — all conditions were `false`, use base
+- `.unknown` — an earlier condition was unresolved
+
+**Coordinate with integrator:** the current `RichChannelDef.condition`
+supports only a single condition.  This function is forward-compatible
+with the planned `List (ConditionalValue ...)` change. -/
+def evalOrderedConditions [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (env : PredicateEnv F Temporal)
+    (rstore : RuntimeStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    (conditions : List (ConditionalValue F Temporal))
+    (base : ChannelDef F Temporal) : ChannelResult F Temporal :=
+  match firstGuardMatch
+    (fun cv => evalConditionTestFull env rstore datum cv.condition)
+    conditions with
+  | some (some cv) => .value cv.value
+  | some none => .channel base
+  | none => .unknown
+
+/-! ### Legacy store embedding -/
+
+variable {F : Type} {Temporal : Type} in
+/-- Embed a legacy `SelectionStore` into a `RuntimeStore`.
+Each `.points` state becomes a single-view point selection with exact
+entries.  `.intervals` states become single-view interval selections.
+`.empty` becomes a point selection with no views.
+
+This embedding allows testing the full evaluator against legacy stores
+to verify backward compatibility. -/
+def RuntimeStore.ofSelectionStore :
+    SelectionStore F Temporal → RuntimeStore F Temporal
+  | [] => []
+  | (name, state) :: rest =>
+    let param := match state with
+      | .empty => RuntimeParam.pointSelection .union []
+      | .points tuples =>
+        RuntimeParam.pointSelection .union [tuples.map fun t =>
+          t.map fun (f, v) => (f, TupleEntry.exact v)]
+      | .intervals bounds =>
+        RuntimeParam.intervalSelection .union [bounds]
+    (name, param) :: RuntimeStore.ofSelectionStore rest
+
 end Silmaril.Formats.VegaLite.Selection.Runtime

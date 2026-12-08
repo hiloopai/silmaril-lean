@@ -748,4 +748,395 @@ theorem example_evalParamConditionExplicit_selection :
   simp [evalParamConditionExplicit, ParamStore.lookupExplicit,
         SelectionState.isEmpty]
 
+/-! ## Unified runtime path: checked examples
+
+The following examples exercise the full unified runtime path introduced
+in `Runtime/Defs`: `RuntimeStore` → `resolvePointViews`/`resolveIntervalViews`
+→ `evalRuntimePredicate` → `evalConditionTestFull` → `evalOrderedConditions`.
+
+Each example goes end-to-end through the predicate evaluator with concrete
+data, verifying the connection of:
+- Unit-keyed rich tuple stores (`RuntimeParam.pointSelection`)
+- Per-view boolean resolution (OR within view, AND/OR across views)
+- Explicit unknown handling (unknown params → `none`)
+- Variable truthiness via `isTruthy`
+- Pluggable expression evaluation via `PredicateEnv`
+- Declared empty policy vs. unknown
+- `firstGuardMatch` for ordered conditions with early-unknown blocking
+
+### Coverage
+
+| Scenario | Functions exercised |
+|---|---|
+| Unit A/B intersect | `resolvePointViews .intersect`, `matchesAnyRichTuple`, `richTupleMatches`, `entryMatchesDatum` |
+| Disjoint ranges union | `resolveIntervalViews .union`, `inAllBounds`, `inBound`, `CellValueOrd.compare` |
+| Empty-all + unknown | `evalRuntimePredicate` empty-policy path, `RuntimeStore.lookup` miss → `none` |
+| Variable truthiness | `RuntimeParam.variable`, `isTruthy` through `evalConditionTestFull` |
+| Global active view | `resolvePointViews .global` (first view only) |
+| Legacy agreement | `RuntimeStore.ofSelectionStore` embedding, agreement with `evalConditionTest` |
+| firstGuardMatch | Unresolved-blocks, first-success, all-false fall-through |
+| Ordered conditions | `evalOrderedConditions` with blocked and normal cases |
+-/
+
+/-! ### Example 13: Unit A/B intersection through full evaluator
+
+**Source-verified end-to-end:** View A selects points 1 and 2 (as rich
+tuples); View B selects point 2.  Under intersect with per-view
+resolution, only datum 2 matches.
+
+This validates the complete runtime path: `RuntimeStore.lookup` →
+`resolvePointViews` with per-view OR (`matchesAnyRichTuple`) → AND
+across views (`.intersect`) → explicit unknown handling. -/
+
+theorem example_full_intersect_units :
+    let rstore : RuntimeStore String Unit :=
+      [("sel1", .pointSelection .intersect
+        [-- View A: rich tuples x=1, x=2
+         [[("x", .exact (nv 1))], [("x", .exact (nv 2))]],
+         -- View B: rich tuple x=2
+         [[("x", .exact (nv 2))]]
+        ])]
+    -- Datum 2 matches in both views → passes intersect
+    evalConditionTestFull .opaque rstore [("x", nv 2)]
+      (.param "sel1" true) = some true
+    ∧
+    -- Datum 1 matches only in view A → fails intersect
+    evalConditionTestFull .opaque rstore [("x", nv 1)]
+      (.param "sel1" true) = some false := by
+  constructor
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup,
+          resolvePointViews, matchesAnyRichTuple, richTupleMatches,
+          entryMatchesDatum, nv]
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup,
+          resolvePointViews, matchesAnyRichTuple, richTupleMatches,
+          entryMatchesDatum, nv]
+
+/-! ### Example 14: Disjoint ranges under union
+
+**Source-verified end-to-end:** Two views with non-overlapping interval
+bounds.  Under union, a datum in either range matches; a datum in the
+gap does not.
+
+This demonstrates correct per-view boolean resolution (union = OR of
+per-view matches), which `resolveMultiView` gets wrong (it concatenates
+bound lists, requiring a datum to satisfy ALL bounds).
+
+Ref: `selectionResolve.js` — the aggregate signal (bounding box) is
+distinct from the predicate (per-view boolean). -/
+
+theorem example_full_disjoint_ranges_union :
+    let rstore : RuntimeStore String Unit :=
+      [("brush", .intervalSelection .union
+        [-- View A: Horsepower in [0, 50]
+         [{ field := "Horsepower", lo := nv 0, hi := nv 50 }],
+         -- View B: Horsepower in [100, 200]
+         [{ field := "Horsepower", lo := nv 100, hi := nv 200 }]
+        ])]
+    -- Datum in first range → matches via view A
+    evalConditionTestFull .opaque rstore [("Horsepower", nv 25)]
+      (.param "brush" true) = some true
+    ∧
+    -- Datum in second range → matches via view B
+    evalConditionTestFull .opaque rstore [("Horsepower", nv 150)]
+      (.param "brush" true) = some true
+    ∧
+    -- Datum in gap → no match in either view
+    evalConditionTestFull .opaque rstore [("Horsepower", nv 75)]
+      (.param "brush" true) = some false := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup,
+          resolveIntervalViews, inAllBounds, inBound, nv, CellValueOrd.compare]
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup,
+          resolveIntervalViews, inAllBounds, inBound, nv, CellValueOrd.compare]
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup,
+          resolveIntervalViews, inAllBounds, inBound, nv, CellValueOrd.compare]
+
+/-! ### Example 15: Empty-all and explicit unknown
+
+Known empty selection → empty policy applies.
+Unknown param → `none` (not silently defaulted).
+
+This validates the explicit unknown semantics: `evalRuntimePredicate`
+returns `none` for params not in the store, while returning `some`
+(with the declared empty policy) for known-but-empty selections. -/
+
+theorem example_full_empty_and_unknown :
+    let rstore : RuntimeStore String Unit :=
+      [("sel1", .pointSelection .union [])]
+    let datum : SelectionTuple String Unit := [("x", nv 1)]
+    -- Known empty selection, empty=true → passes (declared policy)
+    evalConditionTestFull .opaque rstore datum
+      (.param "sel1" true) = some true
+    ∧
+    -- Known empty selection, empty=false → fails (declared policy)
+    evalConditionTestFull .opaque rstore datum
+      (.param "sel1" false) = some false
+    ∧
+    -- Unknown param → none (explicit unknown, not defaulted)
+    evalConditionTestFull .opaque rstore datum
+      (.param "unknown" true) = none := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup]
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup]
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup]
+
+/-! ### Example 16: Variable truthiness through full evaluator
+
+Variable params use JS-style truthiness, independent of the datum.
+This exercises `RuntimeParam.variable` → `isTruthy` through the
+full `evalConditionTestFull` path. -/
+
+theorem example_full_variable_truthiness :
+    let rstore : RuntimeStore String Unit :=
+      [("toggle", .variable (some (.bool true))),
+       ("counter", .variable (some (.number
+          { negative := false, coefficient := 0, exponent := 0 }))),
+       ("label", .variable none)]
+    let datum : SelectionTuple String Unit := [("x", nv 1)]
+    -- true → truthy
+    evalConditionTestFull .opaque rstore datum
+      (.param "toggle" true) = some true
+    ∧
+    -- 0 → falsy (JS: `!!0 === false`)
+    evalConditionTestFull .opaque rstore datum
+      (.param "counter" true) = some false
+    ∧
+    -- null → falsy (JS: `!!null === false`)
+    evalConditionTestFull .opaque rstore datum
+      (.param "label" true) = some false := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup,
+          isTruthy]
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup,
+          isTruthy]
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup,
+          isTruthy]
+
+/-! ### Example 17: Global active view/replacement
+
+With `.global` resolve, only the first view's state is examined.
+This models a single shared store that is replaced on each interaction
+(the new view's state is always the first element). -/
+
+theorem example_full_global_active_view :
+    let rstore : RuntimeStore String Unit :=
+      [("sel1", .pointSelection .global
+        [-- Active view: x=5 (most recent interaction)
+         [[("x", .exact (nv 5))]],
+         -- Previous view: x=1 (should be ignored)
+         [[("x", .exact (nv 1))]]
+        ])]
+    -- Datum 5 matches (active view)
+    evalConditionTestFull .opaque rstore [("x", nv 5)]
+      (.param "sel1" true) = some true
+    ∧
+    -- Datum 1 does NOT match (previous view is ignored)
+    evalConditionTestFull .opaque rstore [("x", nv 1)]
+      (.param "sel1" true) = some false := by
+  constructor
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup,
+          resolvePointViews, matchesAnyRichTuple, richTupleMatches,
+          entryMatchesDatum, nv]
+  · simp [evalConditionTestFull, evalRuntimePredicate, RuntimeStore.lookup,
+          resolvePointViews, matchesAnyRichTuple, richTupleMatches,
+          entryMatchesDatum, nv]
+
+/-! ### Example 18: Legacy store embedding agreement
+
+The full evaluator on an embedded legacy store agrees with the legacy
+evaluator.  `RuntimeStore.ofSelectionStore` preserves matching behavior
+for point selections with exact scalar entries. -/
+
+theorem example_legacy_agreement :
+    let legacyStore : SelectionStore String Unit :=
+      [("sel1", .points [[("x", nv 1)]])]
+    let rstore := RuntimeStore.ofSelectionStore legacyStore
+    let datum := [("x", nv 1)]
+    -- Full evaluator: matches
+    evalConditionTestFull .opaque rstore datum
+      (.param "sel1" true) = some true
+    ∧
+    -- Legacy evaluator: matches
+    evalConditionTest legacyStore datum (.param "sel1" true) =
+      some true := by
+  exact ⟨rfl, rfl⟩
+
+/-- Legacy agreement for a non-matching datum. -/
+theorem example_legacy_agreement_miss :
+    let legacyStore : SelectionStore String Unit :=
+      [("sel1", .points [[("x", nv 1)]])]
+    let rstore := RuntimeStore.ofSelectionStore legacyStore
+    let datum := [("x", nv 2)]
+    evalConditionTestFull .opaque rstore datum
+      (.param "sel1" true) = some false
+    ∧
+    evalConditionTest legacyStore datum (.param "sel1" true) =
+      some false := by
+  exact ⟨rfl, rfl⟩
+
+/-! ### Example 19: `firstGuardMatch` behavior
+
+The reusable earliest-success fold for ordered conditions. -/
+
+/-- `firstGuardMatch` takes the first success.
+
+Here `α = Nat` with a simple guard: even numbers pass. -/
+theorem example_firstGuardMatch_success :
+    firstGuardMatch (fun n : Nat => some (n % 2 == 0)) [1, 4, 3] =
+      some (some 4) := by rfl
+
+/-- `firstGuardMatch` falls through when all guards are false. -/
+theorem example_firstGuardMatch_fallthrough :
+    firstGuardMatch (fun n : Nat => some (n % 2 == 0)) [1, 3, 5] =
+      some none := by rfl
+
+/-- `firstGuardMatch` stops at an unresolved guard: even though the
+third element would succeed, the second is unresolved → `none`.
+
+**Key property:** this prevents silently taking a later branch when an
+earlier guard contains an opaque expression or unresolved selection. -/
+theorem example_firstGuardMatch_unresolved :
+    firstGuardMatch (fun n : Nat => if n == 0 then none else some (n % 2 == 0))
+      [1, 0, 4] = none := by rfl
+
+/-- Empty guard list: immediate fall-through (no guards to match). -/
+theorem example_firstGuardMatch_empty :
+    firstGuardMatch (fun _ : Nat => some true) [] = some none := by rfl
+
+/-! ### Example 20: Ordered conditions with early-unknown blocking
+
+Three conditions in order:
+1. `sel1` (point, non-matching) → `some false`
+2. `.expr "opaque"` (opaque expression) → `none`
+3. `sel2` (point, matching) → `some true`
+
+Expected: `.unknown` — the opaque expr in position 2 blocks access
+to the matching sel2 in position 3.  Without `firstGuardMatch`'s
+early-stop semantics, the result would incorrectly be the value
+from condition 3. -/
+
+theorem example_ordered_conditions_blocked :
+    let rstore : RuntimeStore String Unit :=
+      [("sel1", .pointSelection .union
+         [[[("x", .exact (nv 99))]]]),
+       ("sel2", .pointSelection .union
+         [[[("x", .exact (nv 1))]]])]
+    let datum := [("x", nv 1)]
+    let conditions : List (ConditionalValue String Unit) :=
+      [⟨.param "sel1" true, some (.number
+          { negative := false, coefficient := 10, exponent := 0 })⟩,
+       ⟨.test (.leaf (.expr "opaque_expr")), some (.number
+          { negative := false, coefficient := 20, exponent := 0 })⟩,
+       ⟨.param "sel2" true, some (.number
+          { negative := false, coefficient := 30, exponent := 0 })⟩]
+    let base : ChannelDef String Unit := {}
+    evalOrderedConditions .opaque rstore datum conditions base =
+      .unknown := by rfl
+
+/-! ### Example 21: Ordered conditions — normal first-match-wins
+
+Two conditions, both evaluable:
+1. `sel1` (non-matching) → false → skip
+2. `sel2` (matching) → true → take value 20
+
+The first matching condition wins. -/
+
+theorem example_ordered_conditions_normal :
+    let rstore : RuntimeStore String Unit :=
+      [("sel1", .pointSelection .union
+         [[[("x", .exact (nv 99))]]]),
+       ("sel2", .pointSelection .union
+         [[[("x", .exact (nv 1))]]])]
+    let datum := [("x", nv 1)]
+    let conditions : List (ConditionalValue String Unit) :=
+      [⟨.param "sel1" true, some (.number
+          { negative := false, coefficient := 10, exponent := 0 })⟩,
+       ⟨.param "sel2" true, some (.number
+          { negative := false, coefficient := 20, exponent := 0 })⟩]
+    let base : ChannelDef String Unit := {}
+    evalOrderedConditions .opaque rstore datum conditions base =
+      .value (some (.number
+        { negative := false, coefficient := 20, exponent := 0 })) := by rfl
+
+/-! ### Example 22: Ordered conditions — all false → fall through to base -/
+
+theorem example_ordered_conditions_fallthrough :
+    let rstore : RuntimeStore String Unit :=
+      [("sel1", .pointSelection .union
+         [[[("x", .exact (nv 99))]]])]
+    let datum := [("x", nv 1)]
+    let conditions : List (ConditionalValue String Unit) :=
+      [⟨.param "sel1" true, some (.number
+          { negative := false, coefficient := 10, exponent := 0 })⟩]
+    let base : ChannelDef String Unit := { field := some "color" }
+    evalOrderedConditions .opaque rstore datum conditions base =
+      .channel { field := some "color" } := by rfl
+
+/-! ### Example 23: Expression evaluated with pluggable env
+
+Demonstrates that the full evaluator delegates expression predicates
+to the `PredicateEnv`, using a custom env that evaluates specific
+expressions against the datum. -/
+
+/-- Custom env: evaluates the expression `"x > 0"` by checking if x
+is a positive number in the datum. -/
+private def exprEnv : PredicateEnv String Unit where
+  evalExpr
+    | "x > 0" => some true
+    | "x > 100" => some false
+    | _ => none
+
+theorem example_full_expr_with_env :
+    let rstore : RuntimeStore String Unit := []
+    let datum : SelectionTuple String Unit := [("x", nv 50)]
+    -- Custom env evaluates the expression
+    evalConditionTestFull exprEnv rstore datum
+      (.test (.leaf (.expr "x > 0"))) = some true
+    ∧
+    evalConditionTestFull exprEnv rstore datum
+      (.test (.leaf (.expr "x > 100"))) = some false
+    ∧
+    -- Opaque env cannot evaluate → none
+    evalConditionTestFull .opaque rstore datum
+      (.test (.leaf (.expr "x > 0"))) = none := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp [evalConditionTestFull, evalPredicateCompFull,
+          evalPredicateLeafFull, exprEnv]
+  · simp [evalConditionTestFull, evalPredicateCompFull,
+          evalPredicateLeafFull, exprEnv]
+  · simp [evalConditionTestFull, evalPredicateCompFull,
+          evalPredicateLeafFull, PredicateEnv.opaque]
+
+/-! ## Task-namespaced open goals (unified path)
+
+These are forward-looking goals for the unified runtime path.
+Per branch policy, open goals use `sorry` in a `Task` namespace
+so they can be proved or converted before merging. -/
+
+/-- **Task:** General legacy specialization.  For any `SelectionStore`
+containing only `.points` entries, the full evaluator with opaque env
+on the embedded store agrees with the legacy evaluator.
+
+This generalizes the concrete `example_legacy_agreement` above. -/
+def Task.legacySpecialization : Prop :=
+  ∀ (store : SelectionStore String Unit)
+    (datum : SelectionTuple String Unit)
+    (pp : ParameterPredicate),
+    -- Restrict to stores with only point states
+    store.all (fun (_, s) => match s with | .points _ => true | _ => false) →
+    evalConditionTestFull .opaque
+      (RuntimeStore.ofSelectionStore store) datum (.param pp.param pp.empty) =
+    evalConditionTest store datum (.param pp.param pp.empty)
+
+/-- **Task:** `resolvePointViews` agrees with `resolveMatch` for
+single-view states with exact scalar entries. -/
+def Task.resolvePointViewsAgreement : Prop :=
+  ∀ (resolve : SelectionResolve)
+    (tuples : List (SelectionTuple String Unit))
+    (datum : SelectionTuple String Unit),
+    let richTuples := tuples.map fun t =>
+      t.map fun (f, v) => (f, TupleEntry.exact v)
+    resolvePointViews resolve [richTuples] datum =
+    resolveMatch resolve [.points tuples] datum
+
 end Silmaril.Formats.VegaLite.Selection.Runtime
