@@ -21,23 +21,30 @@ tactic does not support.
 For non-recursive functions (`evalBinopChecked`, `evalBinopSqlite`, etc.), `simp only`
 with the auto-generated equation lemmas works, and `rfl` works after `cases` splits.
 
-For recursive functions (`Expr.evalChecked`, `Expr.evalSqlite`, `Expr.noOverflow`),
-the equation lemma compiler generates only the WF-fixpoint unfolding, which `simp only`
-cannot reduce further. The **kernel** can fully reduce these on constructor-headed
-arguments, so `rfl` closes simple goals. For structured proofs, we define manual
-per-constructor equation lemmas (proved by `rfl` / `Iff.rfl` via the kernel), then
-use `rw` with those lemmas. For `noOverflow` decomposition, we use `change` to convert
-the hypothesis to its reduced `And`-form through the kernel. -/
+The recursive functions `Expr.evalChecked`, `Expr.evalSqlite`, and `Expr.noOverflow`
+use WF-recursion, so the equation lemma compiler only generates the fixpoint unfolding.
+With default (`semireducible`) reducibility, the kernel doesn't unfold the function name
+inside recursive-call subterms, breaking `rfl` / `change` for branches with recursive
+calls (the `.lit` branch works because its result has no recursive references).
+We mark these three functions `local reducible` so the kernel fully unfolds them during
+definitional equality checks. This enables `rfl` for per-constructor equation lemmas
+and `change` for `noOverflow` decomposition, while keeping the increased reducibility
+scoped to this proof file. -/
 
 namespace Silmaril.SQLite.Relational.Arithmetic.Proofs.Arithmetic
 
 open Silmaril.SQLite.Relational.Arithmetic
 
+-- Make WF-recursive functions fully reducible within this proof file,
+-- so the kernel can establish definitional equalities involving recursive calls.
+attribute [local reducible] Expr.evalChecked Expr.evalSqlite Expr.noOverflow
+
 /-! ## Equation lemmas for recursive functions
 
-The WF-recursive `Expr.evalChecked`, `Expr.evalSqlite`, and `Expr.noOverflow` don't get
-per-constructor equation lemmas from the equation lemma compiler. We define them manually;
-`rfl` / `Iff.rfl` works because the kernel fully reduces these on constructor arguments. -/
+These are proved by `rfl` / `Iff.rfl` via the kernel, now that the functions are
+`local reducible`. The auto-generated equation lemmas only give the WF-fixpoint
+unfolding, which `simp` cannot reduce; these per-constructor versions are what
+the structured proofs need. -/
 
 private theorem evalChecked_binop {ops : RealOps} {env : FunEnv}
     {op : BinOp} {lhs rhs : Expr} :
@@ -214,7 +221,7 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
     expr.evalChecked ops env = expr.evalSqlite ops env
   | .lit _, _ => rfl
   | .binop op lhs rhs, h => by
-    -- Decompose noOverflow via kernel reduction
+    -- Decompose noOverflow via kernel reduction (works with local reducible)
     change lhs.noOverflow ops env ∧ rhs.noOverflow ops env ∧
       (∀ lv rv, lhs.evalChecked ops env = .value lv →
                 rhs.evalChecked ops env = .value rv →
