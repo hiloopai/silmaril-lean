@@ -374,7 +374,7 @@ open scoped Silmaril.Formats.Jq.Syntax
   | .error _ => false
 
 -- Representative `@format` filters:
-#guard match run "@base64 | @base64d" (.str "hi") with
+#guard match run "@base64 | @base64d" (.str "hi" : Lean.Json) with
   | .ok out => out == Outcome.ok [.str "hi"]
   | .error _ => false
 

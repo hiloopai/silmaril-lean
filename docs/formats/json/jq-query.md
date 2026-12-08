@@ -322,7 +322,7 @@ example :
   | .error _ => false
 
 -- Representative `@format` filters (`@json`, `@base64`/`@base64d`, `@html`, `@csv`, `@tsv`, `@sh`):
-#guard match run "@base64 | @base64d" (.str "hi") with
+#guard match run "@base64 | @base64d" (.str "hi" : Lean.Json) with
   | .ok out => out == Outcome.ok [.str "hi"]
   | .error _ => false
 #guard match run "@csv" (jArr [jNum 1, .str "a,b", .str "c\"d", .null, .bool true]) with
