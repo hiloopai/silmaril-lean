@@ -6,7 +6,7 @@ announced in [Wax: A User-Friendly Syntax for WebAssembly](https://tarides.com/b
 commit `a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047`. The corpus is in `tests/wax-full/`. This page
 covers the evidence (conformance cases C1/C2) and does not depend on any Lean compiler:
 
-- **Corpus:** 410 small Wax sources in 18 feature families. Each source either compiles or is
+- **Corpus:** 471 small Wax sources in 18 feature families. Each source either compiles or is
   rejected, and each records why.
 - **Baseline:** what the pinned reference compiler and the pinned `wasm-tools` do with every case,
   committed and re-checked in CI.
@@ -158,10 +158,14 @@ that matches no case. The summary line counts `pass`, `xfail`, `fail`, `xpass` a
   `unchecked`, never as passed.
 - **The full Lean compiler** (`wax-full-lean`, `docs/projects/wasm-wax-full-lowering.md`, "The
   full pipeline"): run `candidate --compiler .lake/build/bin/wax-full-lean --wat --wat-arg=--desugar
-  --unsupported '^unsupported' --xfail tests/wax-full/xfail/wax-full-lean.txt`.
-- **The fragment compiler of draft PR #7679** (`wax-lean INPUT -o OUT [-f wat]`): it takes the same
-  command line. It rejects the families outside its fragment, so its xfail list would name those
-  cases. That list belongs with that work, not here.
+  --unsupported '^unsupported' --xfail tests/wax-full/xfail/wax-full-lean.txt`. At `main`
+  `6d2348838dae` (2026-12-08), it declines no case. Of the 471 cases, 450 agree on every check.
+  The run counts 1343 passing checks, 21 expected failures (all of them declared `wat` limits),
+  no failures and 3 `unchecked` checks for the recorded reference crashes.
+- **The fragment compiler** (`wax-lean INPUT -o OUT [-f wat]`, from #7679): it takes the same
+  command line apart from `-D`/`-X`. It declines what is outside its fragment as `unsupported`,
+  and its own expected-failure list is `tests/wax/wax-full.xfail.txt`. See
+  [the profile below](#wax-core-fragment-wax-lean).
 - **The reference as its own candidate:** CI runs it with `--wat --wat-arg=--desugar --xfail
   tests/wax-full/xfail/wax-0.3.0.txt`. Its 22 expected failures are exactly the declared `wat`
   limits plus the one crash on a valid module. This exercises the candidate path end to end in CI.
@@ -179,49 +183,52 @@ with a matching stderr line is then counted as `unsupported`:
 The run prints, per family, the cases, the unsupported cases, the tested cases and the cases that
 agree on every check. `--profile-out FILE` writes the outcome of every case as JSON.
 
-#### Wax Core Fragment (draft PR #7679, commit `adcd3539`)
+#### Wax Core Fragment (`wax-lean`)
 
-The fragment's `wax-lean` driver takes the reference command line except `-D`/`-X`. It was run on
-2026-12-05 with:
+Run at `main` `6d2348838dae` (2026-12-08):
 
 ```sh
-lake build wax-lean     # on the PR branch
+lake build wax-lean
 python3 -I tests/wax-full/harness.py candidate --compiler .lake/build/bin/wax-lean --wat \
-  --unsupported 'unsupported|^usage: wax-lean'
+  --unsupported 'unsupported|^usage: wax-lean' --xfail tests/wax/wax-full.xfail.txt
 ```
 
-Its result over the 410 cases is in two separate parts:
+The 471 cases split into two parts:
 
-- **Unsupported (209 cases), not conformance evidence:**
-  - 171 cases where the driver declines a construct as `unsupported: …`: memories, tables, data,
-    tags, SIMD, continuations, exceptions, hints, conditionals, module attributes, `match`,
-    `dispatch`, descriptors, block parameters, `call_ref` and array methods;
-  - 38 cases that need `-D`/`-X`, which the driver does not take.
+- **Unsupported (285 cases), not conformance evidence.** Every case of the conditional,
+  custom-descriptors, exceptions, memory-data, simd, stack-switching and threads-wide families
+  is unsupported, and so are parts of the others.
+- **Tested overlap (186 cases).** 181 cases agree on every check. The other 5 are the entries of
+  `tests/wax/wax-full.xfail.txt`:
+  - four out-of-range float literals, which the reference accepts (see the
+    [findings](#findings-about-the-reference)) and the fragment rejects;
+  - non-ASCII identifiers, a documented divergence.
 
-  Families that are entirely unsupported: conditional, custom-descriptors, exceptions,
-  memory-data, simd, stack-switching, threads-wide.
-- **Tested overlap (201 cases):** 152 cases agree on every check:
-  - acceptance;
-  - semantics-shaping sections byte-identical to the reference;
-  - hint sections;
-  - wasm-tools validation;
-  - WAT reassembly by wasm-tools.
+  The run counts 449 passing checks, 5 expected failures, no failures and no XPASS.
 
-  The other 49 cases (50 failing checks) fall into these groups:
+| family | cases | unsupported | tested | agree on every check |
+|---|---|---|---|---|
+| control | 35 | 13 | 22 | 22 |
+| functions | 33 | 18 | 15 | 15 |
+| gc | 27 | 3 | 24 | 24 |
+| hints-metadata | 20 | 19 | 1 | 1 |
+| lexical | 21 | 5 | 16 | 16 |
+| literals | 31 | 1 | 30 | 26 |
+| locals-globals | 34 | 12 | 22 | 22 |
+| operators | 26 | 2 | 24 | 24 |
+| strings | 24 | 16 | 8 | 8 |
+| tables-elem | 26 | 25 | 1 | 1 |
+| utf8 | 25 | 2 | 23 | 22 |
+| the seven fully unsupported families | 169 | 169 | 0 | 0 |
 
-  | group | cases | what happens |
-  |---|---|---|
-  | invalid programs accepted | 18 | 17 of these are type errors in control, functions, gc and locals-globals. The driver writes a module that `wasm-tools validate` rejects; this is the documented gap "not a complete type checker". The 18th is `type i32 = i64;`, which 0.3.0 rejects and the driver accepts. |
-  | wrong lowering | 1 | `x as &extern` on an `anyref` lowers to `ref.cast externref` instead of `extern.convert_any`. Wasm-tools rejects the output. |
-  | valid programs rejected | 7 | (1) `loop { return e; }` in tail position, (2) flexible literals in a multi-value body, (3) an unprefixed struct literal, (4–6) a function name used as a value (`unknown variable`), (7) a value-carrying `br_table`. |
-  | misreported parse limit | 15 | A string literal or a hole `_` in an expression, which the fragment's documentation says are parsed. Both fail with "expression/statement too deeply nested", even in a two-line program. |
-  | documented divergence | 1 | Non-ASCII identifiers are rejected. |
-  | reference defect | 4 | Out-of-range f64 literals: the driver rejects them, while the reference silently encodes `inf` (see the findings below). |
-  | same behaviour, different bytes | 3 | Local allocation order (2 cases), and constant folding of a negated literal past the minimum (1 case). |
+**History.** The first run, on 2026-12-05 at the draft's commit `adcd3539`, had 410 cases, 201
+in the tested overlap and 49 disagreeing cases. Its groups were shared with the fragment owner
+on #7679. In the run above, every other case from that run either agrees or is now declined as
+unsupported. No case is counted as passing because it is unsupported.
 
-The expected-failure profile and any fix belong to the fragment's own work. A draft profile, with
-these 50 entries and their groups, was shared with the fragment owner on #7679. This corpus does
-not commit it.
+**`-D`/`-X`.** The harness counts a command-line refusal (`^usage: wax-lean`, for
+`-D`/`-X`) as unsupported, like a declined construct. That keeps the conditional family out of
+the overlap altogether.
 
 ## CI
 
@@ -410,6 +417,25 @@ These were left out of the corpus because they do not fit a case:
 - **Invalid `-D` names:** `-D` with a name that is not an identifier exits 124, as a command-line
   error. It is a CLI property, not a language case.
 - **Misleading diagnostics:** an unknown memory method reports "The variable 'm' is not bound".
+
+## Tests and proofs, per family
+
+The corpus is test evidence only. Separately, some constructs have Lean theorems about the
+production pipeline. These cover closed models under stated hypotheses, never a whole family.
+The table points at them, so that agreement on the corpus is not read as a proof, and a theorem
+is not read as covering a family.
+
+| family | corpus (`wax-full-lean`) | proved, with the hypotheses in the linked section |
+|---|---|---|
+| lexical, utf8, strings | tested | Lexical only: `Text.Escape` (`stringLit_quoteBytes`, `runAtom3_idSpelling`), `Wat.Image.imageOf_sound` ([text](wasm-wax-full-text.md)). No theorem about the whole-module parser. |
+| literals, operators, locals-globals | tested | Closed `Decompile/Param` models: constants, operator trees without rotations, declared locals, `local.set`/`tee`, constant globals ([decompile](wasm-wax-decompile.md)). They assume the fuel bound `depth + 2 ≤ Lower.dispatchFuel` and size bounds below `2^32`. |
+| control | tested | Value-typed `block` and one all-`i32` `if` (`lowerIT_of`, #9536; `compile_ite_of_parse` and `compile_roundTrip_ite`, #9563). The round trip is equality at the Core level, not of bytes. No loop, `br`, `br_table`, `dispatch`, `match` or `return`. |
+| functions | tested | Direct calls in closed `Param` models (`KTrees`, the reified-operand calls), only. |
+| conditional | tested | `Conditions.Thms` and `DashD.Thms` (`compile_full`): exploring configurations, and `-D` specialization up to the lowering ([lowering](wasm-wax-full-lowering.md#unresolved-conditionals)). No theorem composes them with a proved lowering model. |
+| hints-metadata | tested | The `name` section in the one-function writer (#9563), and empty hint lists. |
+| gc, memory-data, tables-elem, exceptions, stack-switching, simd, threads-wide, custom-descriptors | tested | None, apart from the SIMD binary-operator encoding law `vecBinOp_encodes` ([bridge](wasm-wax-full-bridge.md)). `Validate.checkModule` checks these rules algorithmically. The [gap table](wasm-wax-full-validate.md#gap-table) lists which parts have soundness theorems. |
+
+No family has a theorem about execution.
 
 ## Limits of this evidence
 
