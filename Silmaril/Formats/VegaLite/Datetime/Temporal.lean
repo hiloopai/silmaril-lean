@@ -457,4 +457,73 @@ theorem fitsWithinPrecision_nanosecond (ticks : Nanoseconds) :
     (TemporalCap.utcNanos).fitsWithinPrecision ticks = true := by
   simp [TemporalCap.fitsWithinPrecision, TemporalCap.utcNanos]
 
+/-! ## Compatibility bridge to function-based temporal backend
+
+PR #9769 introduces `TemporalConfig` with `localToUtc : Int → Int`.
+The enumerated `TemporalCap` supersedes it: each `TimezoneModel`
+constructor determines a concrete `localToUtc` function. These
+definitions extract the function for callers that need it, and
+provide the compatibility interface.
+
+See `Datetime/CONSOLIDATION.md` for the full consolidation plan. -/
+
+/-- Extract the UTC conversion function from a capability.
+Unlike the opaque `TemporalConfig.localToUtc`, this function is
+determined by the `TimezoneModel` constructor and can be unfolded
+by `simp`. -/
+def TemporalCap.localToUtc (cap : TemporalCap) (ticks : Int) :
+    Except DatetimeError Int :=
+  match cap.timezoneModel with
+  | .utcOnly => .ok ticks
+  | .fixedOffset m => .ok (ticks - m * 60000000000)
+  | .unknownLocal => .error .unknownLocalOffset
+  | .ianaZone name => .error (.insufficientFields ⟨.year, false⟩
+      s!"IANA zone {name}: DST transition rules not instantiated")
+
+/-- `localToUtc` for UTC-only is the identity. -/
+theorem TemporalCap.localToUtc_utcOnly (ticks : Int) :
+    (TemporalCap.utcMillis).localToUtc ticks = .ok ticks := by
+  simp [TemporalCap.localToUtc, TemporalCap.utcMillis]
+
+/-- `localToUtc` for fixed offset subtracts the offset in nanoseconds. -/
+theorem TemporalCap.localToUtc_fixedOffset (m ticks : Int) :
+    (TemporalCap.fixedOffsetMillis m).localToUtc ticks =
+    .ok (ticks - m * 60000000000) := by
+  simp [TemporalCap.localToUtc, TemporalCap.fixedOffsetMillis]
+
+/-- `localToUtc` for zero offset agrees with UTC-only. -/
+theorem TemporalCap.localToUtc_zeroOffset (ticks : Int) :
+    (TemporalCap.fixedOffsetMillis 0).localToUtc ticks =
+    (TemporalCap.utcMillis).localToUtc ticks := by
+  simp [TemporalCap.localToUtc, TemporalCap.fixedOffsetMillis, TemporalCap.utcMillis]
+
+/-- Whether the capability has `defaultUtc` semantics.
+Maps to `TemporalConfig.defaultUtc` in the integration bridge. -/
+def TemporalCap.isDefaultUtc (cap : TemporalCap) : Bool :=
+  match cap.timezoneModel with
+  | .utcOnly => true
+  | _ => false
+
+/-- Whether the capability rejects pre-epoch timestamps.
+Maps to `TemporalConfig.strictPreEpoch` in the integration bridge. -/
+def TemporalCap.isStrictPreEpoch (cap : TemporalCap) : Bool :=
+  match cap.preEpoch with
+  | .reject => true
+  | _ => false
+
+/-- `ofStrategy` produces `isDefaultUtc = true` iff the strategy has
+`defaultUtc = true`. This confirms the bridge field agrees with the
+PR's `TemporalConfig.ofStrategy` construction. -/
+theorem TemporalCap.isDefaultUtc_ofStrategy (s : DatetimeStrategy) :
+    (TemporalCap.ofStrategy s).isDefaultUtc = s.defaultUtc := by
+  simp [TemporalCap.isDefaultUtc, TemporalCap.ofStrategy]
+  cases s.defaultUtc <;> simp; cases s.localOffset <;> simp
+
+/-- `ofStrategy` always produces `isStrictPreEpoch = false`, matching
+the legacy behavior (the existing DatetimeStrategy does not reject
+pre-epoch timestamps). -/
+theorem TemporalCap.isStrictPreEpoch_ofStrategy (s : DatetimeStrategy) :
+    (TemporalCap.ofStrategy s).isStrictPreEpoch = false := by
+  simp [TemporalCap.isStrictPreEpoch, TemporalCap.ofStrategy]
+
 end Silmaril.Formats.VegaLite.Datetime
