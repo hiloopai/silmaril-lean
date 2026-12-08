@@ -11,9 +11,11 @@ types compose correctly and that the structural scope constraints are enforced
 (table scope cannot construct table-qualified column references, etc.).
 
 Symbol parameters (`Fn`, `Agg`, `Collation`) are set to `String` via the
-`*Str` abbreviations, matching unresolved syntactic names. Section 7 shows
-examples using the typed `SQLiteScalarFn`, `SQLiteAggregateFn` and
-`SQLiteCollation` types with built-in/user-defined separation.
+`*Str` abbreviations, matching unresolved syntactic names. The parameter
+dimension is set to `Nat` (SQLite's `?N` slots) in the `*Str` abbreviations;
+section 8 demonstrates `Param = Empty` for parameter-free (closed) statements.
+Section 7 shows examples using the typed `SQLiteScalarFn`, `SQLiteAggregateFn`
+and `SQLiteCollation` types with built-in/user-defined separation.
 
 Each example is annotated with the SQL it represents. -/
 
@@ -256,38 +258,68 @@ example : Scope.narrowRefDbToTable (TableQual.qual "t" "name" : TableQual String
 -- ============================================================
 
 /-- `SELECT abs(x) FROM t` using `SQLiteScalarFn` to tag `abs` as built-in. -/
-example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation :=
+example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation Nat :=
   .query .all
     [.expr (.call (.builtin .abs) [.ref "x"]) none]
     (some (.table "t" none))
     none [] none
 
 /-- `SELECT COUNT(*) FROM t` using `SQLiteAggregateFn` for a typed aggregate. -/
-example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation :=
+example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation Nat :=
   .query .all
     [.expr (.agg (.builtin .countAll) [] .all) none]
     (some (.table "t" none))
     none [] none
 
 /-- `SELECT name COLLATE NOCASE FROM t` using `SQLiteCollation`. -/
-example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation :=
+example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation Nat :=
   .query .all
     [.expr (.collate (.ref "name") (.builtin .nocase)) none]
     (some (.table "t" none))
     none [] none
 
 /-- User-defined function call: `my_func(x, y)`. -/
-example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation :=
+example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation Nat :=
   .query .all
     [.expr (.call (.user "my_func") [.ref "x", .ref "y"]) none]
     (some (.table "t" none))
     none [] none
 
 /-- User-defined aggregate: `my_agg(DISTINCT x)`. -/
-example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation :=
+example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation Nat :=
   .query .all
     [.expr (.agg (.user "my_agg") [.ref "x"] .distinct) none]
     (some (.table "t" none))
     none [] none
+
+-- ============================================================
+-- § 8. Closed (parameter-free) expressions (Param = Empty)
+-- ============================================================
+
+/-- `SELECT name FROM users WHERE active`
+A parameter-free query: `Param = Empty` structurally prevents `param`
+constructors. This is the same `Empty`-specialization pattern used by
+`Substitution.ClosedExpr` and `Select.Select0`. -/
+example : ClosedSelectTableStr :=
+  .query .all
+    [.expr (.ref "name") none]
+    (some (.table "users" none))
+    (some (.ref "active"))
+    [] none
+
+/-- `SELECT 1` — a closed literal-only query. -/
+example : ClosedSelectTableStr :=
+  .query .all
+    [.expr (.literal (.integer 1)) none]
+    none none [] none
+
+/-- A closed statement embedding: `DELETE FROM sessions WHERE expired`. -/
+example : ClosedStatementTableStr :=
+  .delete "sessions" (some (.ref "expired"))
+
+/-- The `param` constructor is unreachable when `Param = Empty`.
+This is a type-level guarantee, not a runtime check:
+`fun (e : Empty) => Expr.param e` is total but can never be called. -/
+example : Empty → ClosedExprTableStr := Expr.param
 
 end Silmaril.SQLite.SQL.Checks

@@ -26,7 +26,7 @@ is out of scope. This module contains no executable code.
 - Aggregate function calls (`Agg`-parameterized, with DISTINCT/ALL mode)
 - COLLATE (`Collation`-parameterized)
 - Scalar subqueries
-- Bound parameters (?N)
+- Bound parameters (`Param`-parameterized: `Nat` for `?N`, `Empty` for closed)
 
 ### Queries (`Select`)
 - SELECT with DISTINCT/ALL
@@ -78,6 +78,30 @@ is out of scope. This module contains no executable code.
 - Accessor/predicate functions: `toBuiltin?`, `toUser?`, `isBuiltin`
 - Transport syntax: `Callable.map`, `mapBuiltin`, `mapUser` for renaming
 
+### Bound parameter dimension (`Param`)
+- Independent type parameter on `Expr.param`: `| param (p : Param)`
+- `Param = Nat`: SQLite's positional `?N` slots (the `*Str` abbreviations)
+- `Param = Empty`: parameter-free (closed) expressions — the `param` constructor
+  is structurally unreachable. `Closed*Str` abbreviations provided.
+- Follows the `Empty`-specialization pattern established by
+  `Substitution.ClosedExpr` (c33eb46a) and `Select.Select0` (96a2a474)
+- **Seam with substitution (c33eb46a):**
+  `Silmaril.SQLite.Relational.Substitution` owns evaluation, `close`, `inject`,
+  `rename`, `substPartial` and their laws (`eval_close_eq_evalParameterized`,
+  `Expr.rename_id`, `Expr.rename_comp`, `close_inject`, `close_rename`).
+  This module owns only the syntactic leaf — the `Param` position in the AST.
+  The substitution module's `Expr P` is a small fragment; a bridge from our
+  full `Expr ... Param` to their fragment's `Substitution.Expr P` is a
+  follow-up coordinated with both tasks.
+- **Seam with select-where fragment (96a2a474):**
+  `Silmaril.Relational.Select` uses `Col = Empty` to close column references
+  in `Select0`. Our `Param = Empty` follows the same pattern, independently
+  of their column-reference dimension. Neither module duplicates the other's
+  slot allocation or semantic substitution.
+- Orthogonal to scope level and symbol identity: the same `Param` applies at
+  table, database and multi-database scope, and varying `Param` does not
+  affect `Fn`, `Agg`, `Collation`, `Ref` or `TableRef`.
+
 ### Symbol-resolution restrictions
 
 The AST is intentionally *pre-resolution*: function and collation names are
@@ -98,11 +122,12 @@ syntactic tokens, not resolved references. Resolution is a semantic pass:
    overridden by the schema); `COLLATE` in an expression overrides it for that
    comparison. Collation names are case-insensitive in SQLite.
 
-4. **Scope independence**: symbol resolution is orthogonal to scope level.
+4. **Scope independence**: symbol and parameter resolution is orthogonal to scope level.
    The same function/aggregate/collation name resolves identically at table,
    database and multi-database scope. The scope parameters (`Ref`, `TableRef`)
    govern name qualification; the symbol parameters (`Fn`, `Agg`, `Collation`)
-   govern callable/collation identity.
+   govern callable/collation identity; the parameter dimension (`Param`) governs
+   how bound variables appear on expression leaves.
 
 5. **Transport**: when the catalog is extended (new functions registered),
    an AST at the old catalog can be transported to the new catalog by mapping
@@ -116,8 +141,17 @@ syntactic tokens, not resolved references. Resolution is a semantic pass:
   applying name-level maps to every position in the AST
 - Symbol-level maps: `Expr.mapFn`, `Expr.mapAgg`, `Expr.mapCollation`
   for independently renaming each symbol dimension
+- Parameter-level map: `Expr.mapParam` for renaming bound parameters
 - Functor laws for AST maps (composition, identity)
 - AST-level widening/narrowing using map traversals
+
+### Parameter bridge (coordinated with c33eb46a and 96a2a474)
+- Bridge from `Expr Ref TableRef Fn Agg Collation Param` to
+  `Substitution.Expr P` for the semantic substitution/evaluation fragment
+- `Expr.close` / `Expr.inject` on the full AST (not just the small fragment)
+- Formal proof that `Param = Empty` expressions are closed: no `param`
+  leaves survive in the syntax tree
+- Parameterized `Prepared` model generalized beyond one-slot `Int64` binding
 
 ### Additional expression forms
 - Window functions: `OVER (PARTITION BY ... ORDER BY ...)`
@@ -145,6 +179,9 @@ syntactic tokens, not resolved references. Resolution is a semantic pass:
 ### Integration
 - Bridge to existing `Silmaril.SQLite.Relational.Compiler.ParserSig` (AST parameter)
 - Bridge to `Silmaril.SQLite.Relational.Compiler.CompilerSig` (catalog interaction)
+- Bridge to `Silmaril.SQLite.Relational.Substitution` for semantic
+  substitution/evaluation (parameter dimension coordination)
+- Bridge to `Silmaril.Relational.Select` for FROM-scoped column references
 - Connection to relational `QueryRel` for soundness proofs
 - Connection to `Machine.SQLite.Parser.Statement` for the point-read profile
 - Institution/signature formalization for symbol resolution
