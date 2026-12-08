@@ -143,25 +143,25 @@ theorem notBottom_eq_notUB_bot (f : α → Catastrophic β) :
 Proof: `x ≤ y` gives `bind x f ≤ bind y f` by `bind_mono`, then transitivity with `bind y f ≤ t`. -/
 theorem leTarget_of_le {f : α → Catastrophic β} {t : Catastrophic β}
     {x y : Catastrophic α} (hxy : x ≤ y) (hy : leTarget f t y) : leTarget f t x :=
-  (bind_mono hxy le_rfl).trans hy
+  (bind_mono hxy (fun _ => le_rfl)).trans hy
 
 /-- `notTop` is **down-closed**: an input below a safe one is safe.
 Proof: `x ≤ y` and `bind y f ≠ ⊤` imply `bind x f ≤ bind y f < ⊤`, so `bind x f ≠ ⊤`. -/
 theorem notTop_of_le {f : α → Catastrophic β} {x y : Catastrophic α}
     (hxy : x ≤ y) (hy : notTop f y) : notTop f x :=
-  fun h => hy (top_unique (h ▸ bind_mono hxy le_rfl))
+  fun h => hy (top_unique (h ▸ bind_mono hxy (fun _ => le_rfl)))
 
 /-- `notBottom` is **up-closed**: an input above a non-empty one remains non-empty.
 Proof: `x ≤ y` and `bind x f ≠ ⊥` give `⊥ < bind x f ≤ bind y f`, so `bind y f ≠ ⊥`. -/
 theorem notBottom_of_le {f : α → Catastrophic β} {x y : Catastrophic α}
     (hxy : x ≤ y) (hx : notBottom f x) : notBottom f y :=
-  fun h => hx (le_antisymm (h ▸ bind_mono hxy le_rfl) bot_le)
+  fun h => hx (le_antisymm (h ▸ bind_mono hxy (fun _ => le_rfl)) bot_le)
 
 /-- `geTarget` is **up-closed**: an input above a threshold-satisfying one still satisfies it.
 Proof: `t ≤ bind x f ≤ bind y f`. -/
 theorem geTarget_of_le {f : α → Catastrophic β} {t : Catastrophic β} {x y : Catastrophic α}
     (hxy : x ≤ y) (hx : geTarget f t x) : geTarget f t y :=
-  hx.trans (bind_mono hxy le_rfl)
+  hx.trans (bind_mono hxy (fun _ => le_rfl))
 
 /-- `notUB u` is down-closed when `u = ⊤`. Equivalent to `notTop_of_le`. -/
 theorem notUB_top_of_le {f : α → Catastrophic β} {x y : Catastrophic α}
@@ -195,7 +195,7 @@ theorem bind_first_sSup (S : Set (Catastrophic α)) (f : α → Catastrophic β)
 /-- The **candidate greatest precondition** for `leTarget f t` is `sSup {x | bind x f ≤ t}`.
 Under join-preservation (which holds unconditionally for `Catastrophic`), this candidate
 **satisfies** `leTarget f t`, making it the greatest precondition. -/
-def leTargetGreatest (f : α → Catastrophic β) (t : Catastrophic β) : Catastrophic α :=
+noncomputable def leTargetGreatest (f : α → Catastrophic β) (t : Catastrophic β) : Catastrophic α :=
   sSup {x | bind x f ≤ t}
 
 /-- The candidate greatest precondition satisfies the postcondition. -/
@@ -237,7 +237,7 @@ theorem geTarget_sInf_satisfies_of_meetPreserving
     {f : α → Catastrophic β}
     (hf : ∀ (S : Set (Catastrophic α)), bind (sInf S) f = sInf (S.image (bind · f)))
     (t : Catastrophic β) : geTarget f t (geTargetCandidate f t) :=
-  Proofs.Relational.UB.Catastrophic.Pre.geTarget_sInf_of_meetPreserving hf t
+  Proofs.Relational.UB.Catastrophic.Pre.geTarget_sInf_of_meetPreserving f hf t
 
 /-- Under meet-preservation, the least precondition / adjointhood: `t ≤ bind x f` iff
 `geTargetCandidate f t ≤ x`. -/
@@ -249,7 +249,7 @@ theorem geTarget_least_iff_of_meetPreserving
   constructor
   · exact fun h => sInf_le h
   · intro hle
-    exact (geTarget_sInf_satisfies_of_meetPreserving hf t).trans (bind_mono hle le_rfl)
+    exact (geTarget_sInf_satisfies_of_meetPreserving hf t).trans (bind_mono hle (fun _ => le_rfl))
 
 /-- **Justification for join-preservation**: `bind · f` always preserves sSup for `Catastrophic`.
 This is why the greatest precondition always exists for `leTarget`. By contrast, meet-preservation
