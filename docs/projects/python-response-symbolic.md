@@ -50,6 +50,36 @@ current finite generator representation, **not** a verbatim port of the legacy
 106+4 schemas or general legacy machine/interpreter correspondence. It excludes
 exhaustion, exceptions, other requests, effectful dispatch and source codecs.
 
+## Constructive enumeration increment
+
+`Silmaril.Languages.Python.Symbolic.Response.Enumeration.Thms` is a separate,
+opt-in header. Given a constructive `Encodable Code` and a value presentation
+`Code → Local`, `through` visits every natural code below a supplied bound.
+Each decoded value reconstructs the active loop and exact residual using the
+existing partial frame write, then runs the complete candidate checker. Invalid
+decodes, undefined writes and rejected responses do not stop later codes.
+
+`through_sound` establishes candidate validity; the prior `valid_iff_derivation`
+then provides an actual SOS derivation. `through_complete` proves that any valid
+complete candidate whose value is represented by `code` occurs at every bound
+strictly greater than `Encodable.encode code`. `through_mono` preserves earlier
+answers as the bound grows. `step_coverage` specializes this to actual machine
+steps, retaining the incoming value and exact residual heap/frame. It assumes
+only value encodability, not a fair schedule or an encoding of residual frames.
+
+The example uses natural codes for nonnegative integer values, with a reply at
+code 7. It proves that rejected earlier codes do not block that exact answer at
+bound 8, that a constant-code probe starves it at every bound, and that undefined
+writes never produce an answer in the checked example prefix. This is a genuine
+finite-prefix enumerator, not a general unifier or solver, and it supplies no
+default codec covering all `Local` values. Such coverage must be supplied via
+the explicit code presentation. Duplicate presentations may emit duplicates;
+there is no claim about search complexity or effectful services.
+
+```sh
+lake build --wfail +Silmaril.Languages.Python.Symbolic.Response.Enumeration.Examples
+```
+
 ## Public references
 
 - [Legacy source-machine completeness at cc9b669](https://github.com/hiloopai/silmaril/blob/cc9b669ac91832336c04eac000dbc9cf34913bd9/Silmaril/Python/Symbolic/SourceMachineCompleteness.lean): response quantification and residual-witness contract.
