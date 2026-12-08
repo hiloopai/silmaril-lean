@@ -2,7 +2,7 @@ module
 
 import Silmaril.Machine.SQLite.Compiler.Adapter.Thms
 
-/-! Consumer checks for the concrete shell-pipeline adapter. -/
+/-! Consumer checks for the concrete shell-pipeline adapter (read-only SELECT). -/
 
 namespace Silmaril.Machine.SQLite.Compiler.Adapter.Checks
 
@@ -14,15 +14,22 @@ namespace Silmaril.Machine.SQLite.Compiler.Adapter.Checks
 #check shellNarrowParser
 #check scanOnlyParser
 
--- Pipeline decomposition
-#check shellPipeline_parse_error
-#check shellPipeline_parse_ok_interp_ok
-#check shellPipeline_parse_ok_interp_error
+-- AST-level pipeline decomposition
+#check shellPipelineFromAST_interp_ok
+#check shellPipelineFromAST_interp_error
 
 -- Compiler totality
 #check shellCompiler_total
 
--- Coverage (conditional on parse)
+-- AST-level coverage
+#check shellPipelineFromAST_coverage_of
+
+-- Text-level pipeline decomposition
+#check shellPipeline_parse_error
+#check shellPipeline_parse_ok_interp_ok
+#check shellPipeline_parse_ok_interp_error
+
+-- Text-level coverage (conditional on parse)
 #check shellPipeline_coverage_of
 
 -- Narrow parser refinement

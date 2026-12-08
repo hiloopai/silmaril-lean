@@ -4,21 +4,21 @@ public import Silmaril.Semantics.SQLite.Relational.Compiler.Defs
 public import Silmaril.Formats.Sqlite.Shell.Defs
 
 /-!
-# Concrete pure adapter: Shell parse → VDBE compile → VDBE interpret
+# Concrete pure adapter: Shell SELECT queries on a fixed sample table
 
 The existing `Silmaril.Formats.Sqlite.Shell` module provides a fixed-table
-read-only profile (`sample(id INTEGER PRIMARY KEY, amount INTEGER NOT NULL)
-STRICT`) with a parser (`Shell.parse?`), a compiler (query → VDBE program),
-and an interpreter (`Vdbe.run`).
+read-only SELECT profile over `sample(id INTEGER PRIMARY KEY, amount INTEGER
+NOT NULL) STRICT`. This adapter wraps the shell parser (`Shell.parse?`),
+compiler (query → VDBE scan/seek program), and interpreter (`Vdbe.run`) as
+pure `ParserSig`, `CompilerSig`, and `InterpreterSig` instances.
 
-This adapter wraps those concrete pieces as instances of the parametric
-`Compiler.ParserSig`, `Compiler.CompilerSig`, and `Compiler.InterpreterSig`.
-All three are pure and stateless. The pipeline composes them under the
-generic skeleton.
+All three components are pure and stateless—no state-mutating writes, no
+multi-table joins. The session task will lift these into effect-polymorphic
+composition with VM/storage/session lifecycle.
 
-The adapter also defines the relational specification against which
-compilation soundness will be stated, and provides a concrete example
-demonstrating non-vacuous accepted-form coverage.
+The adapter also defines an independent relational evaluation for soundness
+specification, and narrow-parser instances demonstrating the error-vs-UB
+distinction.
 -/
 
 @[expose] public section
