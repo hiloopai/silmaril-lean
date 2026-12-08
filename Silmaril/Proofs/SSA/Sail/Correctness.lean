@@ -70,20 +70,20 @@ private theorem rhs_eval (rhs : Rhs Γ w) (env : Env Γ) (tail : Semantics.Env A
   | binary op x y =>
       exact .op (.pair (.var_of_eq (env_lookup x env tail))
                        (.var_of_eq (env_lookup y env tail)))
-        (by simp [instr, Prim.run, readWord, word, Rhs.denote, readWord_word])
+        (by simp [instr, Prim.run, readWord, word, Rhs.denote])
   | concat m n x y =>
       exact .op (.pair (.var_of_eq (env_lookup x env tail))
                        (.var_of_eq (env_lookup y env tail)))
-        (by simp [instr, Prim.run, readWord, word, Rhs.denote, readWord_word])
+        (by simp [instr, Prim.run, readWord, word, Rhs.denote])
   | zext n h src =>
       exact .op (.var_of_eq (env_lookup src env tail))
-        (by simp [instr, Prim.run, readWord, word, Rhs.denote, readWord_word])
+        (by simp [instr, Prim.run, readWord, word, Rhs.denote])
   | sext n hpos h src =>
       exact .op (.var_of_eq (env_lookup src env tail))
-        (by simp [instr, Prim.run, readWord, word, Rhs.denote, readWord_word])
+        (by simp [instr, Prim.run, readWord, word, Rhs.denote])
   | extractLsb hi lo hlo hhi src =>
       exact .op (.var_of_eq (env_lookup src env tail))
-        (by simp [instr, Prim.run, readWord, word, Rhs.denote, readWord_word])
+        (by simp [instr, Prim.run, readWord, word, Rhs.denote])
 
 /-- Every block evaluates to its direct denotation. -/
 private theorem term_eval (block : Block Γ w) (env : Env Γ) (tail : Semantics.Env Atom) :
@@ -103,8 +103,7 @@ theorem toLambdaSSA_eval_iff (block : Block Γ w) (env : Env Γ)
     (label : Nat) (out : Value Atom) :
     Semantics.Region.Eval instr env.toLambdaSSA block.toLambdaSSA () label out () ↔
       label = 0 ∧ out = word (block.denote env) := by
-  have expected :=
-    Semantics.Region.Eval.br (term_eval block env (fun _ => .unit))
+  have expected := Semantics.Region.Eval.br (label := 0) (term_eval block env (fun _ => .unit))
   constructor
   · intro run
     obtain ⟨sameLabel, sameOut, _⟩ := run.deterministic instr_deterministic expected
