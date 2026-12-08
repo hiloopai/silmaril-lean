@@ -2,10 +2,10 @@
   "claim_verification_status": "verified_against_lean_diff",
   "jq_version_output": "jq-1.8.1",
   "profile_counts": {
-    "all": 241,
+    "all": 242,
     "lean-cli-codec-identity": 53,
     "lean-cli-codec-stream-identity": 55,
-    "lean-e2e-apps-jq": 216,
+    "lean-e2e-apps-jq": 217,
     "lean-query-core": 138,
     "upstream-divergent": 18,
     "upstream-unsupported": 7
@@ -20,9 +20,9 @@
   "schema": "silmaril.jq.manifest.v1",
   "suites": {
     "cli": {
-      "count": 87,
+      "count": 88,
       "path": "fixtures/cli.jsonl",
-      "sha256": "b5d609a5b86a7e7b34fd36690b91139b0d8fbbd9da63a8c8466c4bffb69bab3a"
+      "sha256": "8afd38314b2e192b689c675d8428f9716cdbf6489b845c6a64dd7f7fbef7ac7d"
     },
     "query": {
       "count": 154,

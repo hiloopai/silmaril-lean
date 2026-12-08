@@ -9,7 +9,7 @@ Generated from `tests/jq/fixtures/query.jsonl` and `tests/jq/fixtures/cli.jsonl`
 > Oracle fixtures provide differential evidence against pinned `jq-1.8.1` cases
 > only—not a formal proof of full CLI or language conformance. Formal laws live
 > in `Silmaril.Cli.Jq` (#9649, #9660, #9667, #9673, #9679), `Silmaril.Formats.Jq`
-> (#9676, #9736, #9744, #9757, #9836, #9848, #9865, #9879, #9885, #9909, #9930), and `Silmaril.Apps.Jq` (#9690, #9944).
+> (#9676, #9736, #9744, #9757, #9836, #9848, #9865, #9879, #9885, #9909, #9930), and `Silmaril.Apps.Jq` (#9690, #9944, #9968).
 
 ## Selection Profile Totals
 
@@ -18,10 +18,10 @@ Generated from `tests/jq/fixtures/query.jsonl` and `tests/jq/fixtures/cli.jsonl`
 | `lean-cli-codec-identity` | 53 | `verified-lean-diff` | Codec-only CLI cases runnable on Silmaril.Cli.Jq.JsonCodec.identityBackend alone (filter '.' or early-exit flags; includes --seq #9673 and --stream/--stream-errors #9679). |
 | `lean-cli-codec-stream-identity` | 55 | `verified-lean-diff` | Codec-only CLI cases runnable on Silmaril.Cli.Jq.JsonCodec.identityStreamBackend alone (identityBackend + -n inputs / -n -R inputs). |
 | `lean-query-core` | 138 | `verified-lean-diff` | Pure query-suite cases claimed by Silmaril.Formats.Jq (#9676, #9736, #9744, limited scoped def #9757, paths/updates #9836, bounded recursive descent #9848, interpolation/formats #9865, div/mod/split #9879, label/break #9885, slice paths #9909). |
-| `lean-e2e-apps-jq` | 216 | `verified-lean-diff` | End-to-end cases runnable via Silmaril.Apps.Jq (#9690, stream wiring #9944: Cli.Jq + JsonCodec + Formats.Jq + Formats.Jq.Stream #9930; excludes halt, custom validateJqColors, bounded-fuel/depth/strict-UTF8/unbound-break/eager-stream/numeric/key divergences, and unsupported features). |
-| `upstream-divergent` | 18 | `tracked-gap` | Cases where Lean intentionally diverges from upstream jq 1.8.1 (bounded def/recurse call fuel := 64, .. container depth := 256, unbound break runtime vs compile error, eager -n file open & non-piped inputs pull, exact decimal / 16-digit div truncation / arbitrary-precision mod, non-streaming sorted keys / duplicate keys, strict UTF-8 in -R/@base64d). |
+| `lean-e2e-apps-jq` | 217 | `verified-lean-diff` | End-to-end cases runnable via Silmaril.Apps.Jq (#9690, stream wiring #9944, -n mayPullStream gate #9968: Cli.Jq + JsonCodec + Formats.Jq + Formats.Jq.Stream #9930; excludes halt, custom validateJqColors, bounded-fuel/depth/strict-UTF8/unbound-break/conservative-mayPullStream/numeric/key divergences, and unsupported features). |
+| `upstream-divergent` | 18 | `tracked-gap` | Cases where Lean intentionally diverges from upstream jq 1.8.1 (bounded def/recurse call fuel := 64, .. container depth := 256, unbound break runtime vs compile error, conservative -n mayPullStream & non-piped inputs tracking, exact decimal / 16-digit div truncation / arbitrary-precision mod, non-streaming sorted keys / duplicate keys, strict UTF-8 in -R/@base64d). |
 | `upstream-unsupported` | 7 | `tracked-gap` | Cases exercising upstream jq 1.8.1 features explicitly deferred/unsupported/parameterized in Lean. |
-| `all` | 241 | `pinned-oracle` | All query and CLI fixture cases. |
+| `all` | 242 | `pinned-oracle` | All query and CLI fixture cases. |
 
 ## Query Suite (`fixtures/query.jsonl`)
 
@@ -56,4 +56,4 @@ Generated from `tests/jq/fixtures/query.jsonl` and `tests/jq/fixtures/cli.jsonl`
 | `cli_input_modes` | 11 | 10 | 0 | 10 | 1 | 0 | JsonCodec uses strict String.fromUTF8? and fails instead of U+FFFD replacement. |
 | `cli_output_modes` | 15 | 14 | 0 | 14 | 1 | 0 | Lean.Json.obj stores keys in sorted Ord String order regardless of -S. |
 | `cli_seq_rfc7464` | 5 | 5 | 0 | 5 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
-| `cli_stream_pull` | 23 | 7 | 2 | 21 | 2 | 0 | Cli.Jq.exec with runFilterStream = some eagerly opens input files under -n (exit 2) even when input/inputs is never called.; Formats.Jq.Stream pulls inputs eagerly inside non-piped subexpressions like first(inputs), hitting the subsequent parse error instead of stopping after the first item. |
+| `cli_stream_pull` | 24 | 7 | 2 | 22 | 2 | 0 | Apps.Jq mayPullStream is conservatively syntactic, so a dead-branch input/inputs mention under -n still eagerly opens input files (exit 2).; Formats.Jq.Stream pulls inputs eagerly inside non-piped subexpressions like first(inputs), hitting the subsequent parse error instead of stopping after the first item. |
