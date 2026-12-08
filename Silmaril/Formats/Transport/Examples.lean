@@ -1,5 +1,6 @@
 module
 public import Silmaril.Formats.Transport.Utf8.Thms
+public import Silmaril.Formats.Transport.Arrow.Thms
 
 /-!
 # Checked examples of transport along codecs
@@ -166,5 +167,23 @@ example : ¬ supportedBy skipOne.decode ⟨Bool, ambiguous⟩ := by
   intro h
   obtain ⟨s, hs⟩ := h 1 true (.inr (.inl rfl))
   cases s <;> simp [skipOne] at hs
+
+/-! ## 6. Carrier arrows -/
+
+/-- Every text format fits UTF-8's decoder arrow and its encoder coarrow. -/
+example {α : Type} (E : EncRel String α) : Parser.ParseAST.Fits utf8.toArrow E :=
+  utf8.fits_toArrow_of_covers (X := ⟨α, E⟩) (utf8.covers_of_encodesOn fun _ _ => utf8_total trivial)
+
+example {α : Type} (E : EncRel String α) : Parser.ParseAST.Fits utf8.toCoArrow E :=
+  (utf8.fits_toCoArrow_iff ⟨α, E⟩).mpr fun _ _ => utf8_total trivial
+
+/-- Strict UTF-8 is canonical, so reading bytes forward and backward agree. -/
+def utf8ArrowIso := utf8.reindexCoArrowIso utf8_canonical
+
+/-- `ambiguous` does not fit `skipOne`'s decoder arrow (`1` is never read). -/
+example : ¬ Parser.ParseAST.Fits skipOne.toArrow ambiguous := fun h =>
+  (show ¬ supportedBy skipOne.decode ⟨Bool, ambiguous⟩ from fun k => by
+    obtain ⟨s, hs⟩ := k 1 true (.inr (.inl rfl))
+    cases s <;> simp [skipOne] at hs) ((skipOne.fits_toArrow_iff ⟨Bool, ambiguous⟩).mp h)
 
 end Silmaril.Formats.Transport.Examples
