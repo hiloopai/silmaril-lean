@@ -8,8 +8,9 @@ as a follow-up.
 **Reference version:** SQLite 3.46.1 (corpus default build). The file format
 is stable across releases; the only relevant 3.51.0 addition is `SQLITE_INDEX_SCAN`
 in `sqlite3_index_info`, which affects the virtual-table planner interface only.
-All storage and PRAGMA metadata below apply to 3.46.1+ identically. Deviations
-are noted where they occur.
+Storage layout and PRAGMA metadata are validated against the 3.46.1 corpus
+build only. Claims about other versions require separate validation.
+Deviations are noted where they occur.
 
 **Official sources:**
 - [File format](https://www.sqlite.org/fileformat2.html) (btree page layout,
@@ -241,7 +242,7 @@ the default build.
 - DESC and collation as column-level properties
 - Virtual-table family registry with shadow-table schemas
 - Covering index as an access-path annotation
-- Differential fixtures exercising all variants
+- Reference fixtures exercising all variants
 
 ### Follow-up (requires cross-track coordination)
 

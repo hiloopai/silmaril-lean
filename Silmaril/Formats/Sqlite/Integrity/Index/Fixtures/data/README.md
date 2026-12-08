@@ -166,7 +166,7 @@ ok
 index-taxonomy.db  241664  sha256:0ee43899cc03cddeb11f5f0b2343ea3a34a4a7a9f1af2fc876ec335df05ddbb9
 ```
 
-**Differential PRAGMA reference** (from the generated database):
+**PRAGMA metadata reference** (from the generated database):
 
 `PRAGMA index_list` origin values:
 - `c` = explicit `CREATE INDEX`
