@@ -264,7 +264,8 @@ descriptor clause.
 `TypeSectionCore` restates `TypeDefOk`, `GroupsOk` and `TypeSectionOk` as `TypeDefOkC`,
 `GroupsOkC` and `TypeSectionOkC`. The only difference is `superMatch`, which uses the
 declarative `CoreSuperOk` (#9905) in place of `coreSuperOk … = true`. The value and
-defined-type subtypings `E.valSub` and `E.defSub` stay Boolean. `typeDefOk_iff_core`,
+defined-type subtypings `E.valSub` and `E.defSub` stay Boolean here (`TypeSectionDecl`
+replaces them). `typeDefOk_iff_core`,
 `groupsOk_iff_core` and `typeSectionOk_iff_core` prove the two versions equivalent, and
 `checkTypes_ok_iff_core` gives `checkTypes gs = .ok () ↔ TypeSectionOkC gs`, with no fuel and
 no side condition. `TypeSectionCore/Tests` derives `TypeSectionOkC` for a descriptor group and
@@ -296,6 +297,20 @@ type to itself and references by `RefSub`. `heapSub_sound` needs no premise; `he
 `refSub_iff` and `valSub_iff` need `Descends` only for a defined type on the left
 (`HeapDescends`, `ValDescends`), and `heapSub_iff_of_checkTypes`/`valSub_iff_of_checkTypes`
 discharge it for a passing type section. Transitivity stays `SubLaws`'.
+
+### The type section, with no Boolean subtyping (`TypeSectionDecl`)
+
+`TypeSectionDecl` restates `TypeSectionCore`'s judgements with both remaining Boolean
+subtypings replaced: `ValSub` for `E.valSub` (in `FieldSubOkD`, `CoreSuperOkD`), and
+`DefSubD E x y := ∃ z, Up E x z ∧ E.eqv z y = true` for `E.defSub` (in `ClauseSubD`,
+`SuperExtOkD`). `TypeDefOkD`, `GroupsOkD` and `TypeSectionOkD` are otherwise field for field
+`TypeSectionOkC`'s. `checkTypes_ok_iff_decl` gives `checkTypes gs = .ok () ↔ TypeSectionOkD gs`
+for every type section, with no premise and no fuel: the forward direction gets `Descends`
+from `descends_of_checkTypes`; the backward one from `superLt_of_typeSectionOkD`, which reads
+it off the judgement's own `superBefore` fields (`descends_of_superLt`). `E.eqv`, the checker's
+canonical-class test, is kept as written. `TypeSectionDecl/Tests` accepts an immutable
+covariant field and rejects the same field mutable, and accepts a continuation subtype over a
+function subtype (reading its `cont` rule as `DefSubD`) and rejects it over an unrelated one.
 
 ### Declarations, declaratively (`DeclSection`)
 

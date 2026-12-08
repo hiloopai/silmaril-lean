@@ -48,6 +48,12 @@ theorem defSub_iff_of_descends {E : TypeEnv} {x y : Nat} (hd : Descends E x) :
     E.defSub x y = true ↔ ∃ z, TypeEnv.Up E x z ∧ E.eqv z y = true :=
   Proofs.Wasm.Wax.Full.Compile.Validate.SubtypeDecl.defSub_iff_of_descends hd
 
+/-- An environment whose declared supertypes all come earlier gives `Descends` for every
+type. -/
+theorem descends_of_superLt {E : TypeEnv} (hlt : ∀ x s, E.sup? x = some s → s < x) (x : Nat) :
+    Descends E x :=
+  Proofs.Wasm.Wax.Full.Compile.Validate.SubtypeDecl.descends_of_superLt hlt x
+
 /-- A passing type section gives `Descends` for every type of its own environment. -/
 theorem descends_of_checkTypes {gs : List BRecType} (h : checkTypes gs = .ok ()) (x : Nat) :
     Descends (TypeEnv.ofGroups gs) x :=
