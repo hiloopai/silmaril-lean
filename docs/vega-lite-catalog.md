@@ -47,8 +47,18 @@ progression (data, marks, encodings, aggregation, composition) and the
 | Temporal config | [`VegaLite.Temporal.Defs`](../Silmaril/Formats/VegaLite/Temporal/Defs.lean) | `TemporalConfig` (utcOnly/fixedOffset/ofStrategy), agreement theorems |
 | Temporal theorems | [`VegaLite.Temporal.Thms`](../Silmaril/Formats/VegaLite/Temporal/Thms.lean) | Config construction, agreement proofs |
 | Rich JSON encoding | [`VegaLite.Json.Rich`](../Silmaril/Formats/VegaLite/Json/Rich.lean) | Encoder for events, selections, conditions (single/array form) |
+| Semantic events | [`VegaLite.Events.Defs`](../Silmaril/Formats/VegaLite/Events/Defs.lean) | Typed event grammar, hierarchical event types, stream combinators, selector parser |
+| Event trace semantics | [`VegaLite.Events.Trace.Defs`](../Silmaril/Formats/VegaLite/Events/Trace/Defs.lean) | Pure trace evaluation: delivery times, throttle, debounce, between/gate, consume |
+| Event trace theorems | [`VegaLite.Events.Trace.Thms`](../Silmaril/Formats/VegaLite/Events/Trace/Thms.lean) | Throttle/debounce identity, embedding-projection agreement |
+| Event stream theorems | [`VegaLite.Events.Thms`](../Silmaril/Formats/VegaLite/Events/Thms.lean) | ThrottleParams Option Nat, structural properties |
+| Event elaboration | [`VegaLite.Event.Elab`](../Silmaril/Formats/VegaLite/Event/Elab.lean) | Wire→semantic elaboration with typed `ElabError` failures |
+| Elab tests | [`VegaLite.Event.Elab.Tests`](../Silmaril/Formats/VegaLite/Event/Elab/Tests.lean) | 30+ checked tests: type mapping, source, shorthand, interval brush, pipeline |
+| Temporal capability | [`VegaLite.Datetime.Temporal`](../Silmaril/Formats/VegaLite/Datetime/Temporal.lean) | `TemporalCap`: UTC/fixed-offset/named-zone, DST gap/fold resolution |
+| D3 format | [`VegaLite.Datetime.D3Format`](../Silmaril/Formats/VegaLite/Datetime/D3Format.lean) | D3 format pattern classification, parse, format |
+| Datetime boundaries | [`VegaLite.Datetime.Boundaries`](../Silmaril/Formats/VegaLite/Datetime/Boundaries.lean) | JS Date range, pre-epoch, precision, timezone model boundaries |
+| Temporal runtime examples | [`VegaLite.Examples.TemporalRuntime`](../Silmaril/Formats/VegaLite/Examples/TemporalRuntime.lean) | DST gap/fold, D3 parse→project, legacy bridge exclusion |
 | Worked examples | [`VegaLite.Examples`](../Silmaril/Formats/VegaLite/Examples.lean) | 13 tutorial-aligned specs with compiled JSON evidence |
-| Rich examples | [`VegaLite.Examples.Rich`](../Silmaril/Formats/VegaLite/Examples/Rich.lean) | 8 interactive examples: selections, conditions, temporal, runtime evaluation |
+| Rich examples | [`VegaLite.Examples.Rich`](../Silmaril/Formats/VegaLite/Examples/Rich.lean) | 10 interactive examples: selections, conditions, temporal, runtime evaluation, event integration, DST |
 
 All modules are in the `Formats` region
 ([`regions.toml`](../regions.toml): deps `Prelude`, `Semantics`, `Numeric`,
@@ -604,10 +614,14 @@ produce schema-valid JSON; example 5 is a raw construction.
 | **Transforms** (11/19) | filter, calculate, aggregate, bin, timeUnit, fold, flatten, sample, window, joinaggregate, stack | — | density, extent, impute, loess, lookup, pivot, quantile, regression |
 | **Composition** (6/7) | unit, layer, hconcat, vconcat, facetWrap, repeat | — | general concat |
 | **Selections** | point, interval (structural); **NEW:** rich `Selection.Parameter` with `PointConfig`/`IntervalConfig`, event stream bindings (`on`/`clear`), `toggle`/`nearest`/`translate`/`zoom`, `SelectionResolve` (global/union/intersect), `SelectionChannel` projection, `InputBinding` (checkbox/radio/select/range/text/direct), `BindingSpec` (scales/legend/input/fields), `BrushConfig` | — | selection store/state machine, evaluation against data tuples |
-| **Events** | **NEW:** `Event.EventType` (24 DOM/Vega events), `Event.EventStream` (event/derived/merge/shorthand), `Event.EventStreamModifiers` (between/filter/debounce/throttle/consume/markname/marktype), `Event.EventSource` (view/scope), `Event.MarkTypeFilter` (12 mark types), `Event.EventStreamOrDisabled` | — | event dispatch semantics, browser propagation, Vega signal evaluation |
-| **Conditions** | **NEW:** `Condition.Predicate` (11 constructors: 7 field + selection + expr + gte/lte + temporal), `Condition.PredicateComp` (leaf/not/and/or), `Condition.ConditionTest` (test/param), `Condition.ConditionalValue`, `Condition.RichChannelDef` with `condition` field, `Condition.ParameterPredicate` | — | condition evaluation, expression language |
-| **Simple ↔ Rich** | **NEW:** `Selection.restrict`/`lift`/`erase` morphisms with `restrict_lift` identity proof; `PredicateComp.ofFilter`/`eraseToFilter?` with round-trip theorems; `RichChannelDef.restrict`/`lift` with `restrict_lift` proof | — | — |
-| **Datetime bridge** | text, components, epochMillis → Nanoseconds; resolve with provenance; projectMillis; PartialDatetime; WireMonth/Quarter/DayOfWeek; extractTimeUnit; DataFormatParseConfig; pre-epoch boundary check; **NEW:** `TemporalConfig` parametric backend (`utcOnly`/`fixedOffset`/`ofStrategy`), `projectT`/`projectMillisT`/`projectComponentsT` parametric projection, UTC/epoch agreement theorems | — | timezone database (IANA zone-aware `TemporalConfig` instance), locale-aware formatting, D3 parsing execution |
+| **Events (wire)** | `Event.EventType` (24 DOM/Vega events), `Event.EventStream` (event/derived/merge/shorthand), `Event.EventStreamModifiers` (between/filter/debounce/throttle/consume/markname/marktype), `Event.EventSource` (view/scope), `Event.MarkTypeFilter` (12 mark types), `Event.EventStreamOrDisabled` | — | — |
+| **Events (semantic)** | **NEW:** `Events.EventType` (hierarchical: pointer/keyboard/touch/drag/wheel/timer), `Events.EventStream` (selector/merge/between/filter/throttle/consume/signal/timer), `Events.EventSelector` with checked string parser, `Events.ThrottleParams` (Option Nat throttle/debounce) | — | Vega expression evaluation |
+| **Event trace** | **NEW:** `Events.Trace.RawEvent`, `Events.Trace.TimedEvent` (delivery vs payload time), `Events.Trace.EventTrace`, `evalStream` (pure trace evaluation), `applyThrottle` (strict `>`, init −1, ms/ns clock), `applyDebounce` (scheduler model, flushAll/noFlush), `between` (gate with registration-order tie-breaking), `ConsumeEffect`, `HostEffect` interface | — | signal-driven streams, timer scheduling |
+| **Event elaboration** | **NEW:** `Event.Elab.elaborateStream` (wire→semantic total mapping), `ElabError` (5 typed failure modes, no silent coercion), `elaborateVLIntervalDefault`, event-type wire-string agreement theorem | — | — |
+| **Conditions** | `Condition.Predicate` (11 constructors: 7 field + selection + expr + gte/lte + temporal), `Condition.PredicateComp` (leaf/not/and/or), `Condition.ConditionTest` (test/param), `Condition.ConditionalValue`, `Condition.RichChannelDef` with `condition` field, `Condition.ParameterPredicate` | — | condition evaluation, expression language |
+| **Simple ↔ Rich** | `Selection.restrict`/`lift`/`erase` morphisms with `restrict_lift` identity proof; `PredicateComp.ofFilter`/`eraseToFilter?` with round-trip theorems; `RichChannelDef.restrict`/`lift` with `restrict_lift` proof | — | — |
+| **Datetime bridge** | text, components, epochMillis → Nanoseconds; resolve with provenance; projectMillis; PartialDatetime; WireMonth/Quarter/DayOfWeek; extractTimeUnit; DataFormatParseConfig; pre-epoch boundary check; `TemporalConfig` parametric backend (`utcOnly`/`fixedOffset`/`ofStrategy`), `projectT`/`projectMillisT`/`projectComponentsT` parametric projection, UTC/epoch agreement theorems | — | locale-aware formatting |
+| **Temporal capability** | **NEW:** `TemporalCap` (UTC/fixedOffset/namedZone), `applyTimezoneModel` (typed `DatetimeError` for gaps, explicit policy for folds), `projectWithCap`, `D3FormatCap` (parse/format with numeric subset), legacy bridge (`ofCap?`/`legacyLocalToUtc?`), JS Date boundaries | — | locale-dependent D3 directives |
 | **JSON encoding** | complete structural encoder; **NEW:** rich encoder (`Json.Rich`) for events, selections, conditions, predicates — `encodeEventStream`, `encodeRichParameter`, `encodePredicateComp`, `encodeConditionTest`, `encodeConditionalValue`, `encodeRichChannelDef`, `encodeInputBinding`, `encodeBindingSpec`, `encodeBrushConfig` | — | schema validation, expression parsing |
 
 ### Exact current symbols (from core PR #9654 + rich events/selection/conditions)
@@ -657,7 +671,7 @@ produce schema-valid JSON; example 5 is a raw construction.
 - [ ] **Resolve application:** scale/axis/legend resolution across composed views (the `SelectionResolve` enum is defined; application to multi-view specs is not)
 - [ ] **GeoJSON measurement type** and geographic channels
 - [ ] **Parse directive:** per-field type coercion (`"number"`, `"boolean"`, `"date"`, custom date formats)
-- [ ] **IANA zone-aware `TemporalConfig`:** instantiate `TemporalConfig` over `Silmaril.Numeric.TimeZone.NamedZone` for DST-aware resolution
+- [x] **IANA zone-aware temporal capability:** `TemporalCap` with `ofNamedZone` (Datetime/Temporal.lean): named-zone resolution via `NamedZone.resolveLocal`, typed `DatetimeError` for gaps, explicit `.earliest`/`.latest` policy for folds.  Exercised in `Examples/TemporalRuntime` and `Examples/Rich` §24.
 - [ ] **Selection state machine:** model the runtime selection store and state transitions (how events update the selection, how selections evaluate against data tuples)
 
 ### Long-term (semantic layers, explicitly out of current scope)

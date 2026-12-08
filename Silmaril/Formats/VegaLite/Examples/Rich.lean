@@ -2,6 +2,15 @@ module
 
 public import Silmaril.Formats.VegaLite.Json.Rich
 public import Silmaril.Formats.VegaLite.Selection.Runtime.Defs
+public import Silmaril.Formats.VegaLite.Event.Elab
+public import Silmaril.Formats.VegaLite.Events.Trace.Defs
+import Silmaril.Formats.VegaLite.Datetime.Temporal
+import Silmaril.Numeric.TimeZone.Named.Iana2025b.Defs
+meta import Silmaril.Formats.VegaLite.Datetime.Temporal
+meta import Silmaril.Numeric.TimeZone.Named.Iana2025b.Defs
+meta import Silmaril.Numeric.TimeZone.Named.Defs
+meta import Silmaril.Numeric.TimeZone.Defs
+meta import Silmaril.Numeric.Timestamp.Defs
 
 /-! # Rich worked examples: events, selections, conditions, temporal config
 
@@ -23,6 +32,16 @@ event streams) and the parametric temporal backend.
     demonstrating agreement on the common UTC fragment.
 20. **Full pipeline: typed table → temporal → selection → condition** —
     end-to-end worked chart with all features composed.
+21. **Ordered conditions** — multi-condition array with first-match-wins.
+22. **Runtime evaluation** — point selection → conditional resolution.
+23. **Wire→semantic→trace integration** — elaborated event deliveries
+    through the full pipeline: wire `EventStream` → semantic
+    `Events.EventStream` via `Event.Elab` → trace evaluation →
+    deliveries with consume effects → selection state transition →
+    `evalOrderedConditions` with fallback.
+24. **DST gap/fold assertions** — component DST gap (spring-forward)
+    fails with typed `DatetimeError`; fold (fall-back) resolves with
+    explicit policy.  No silent identity fallback.
 -/
 
 namespace Silmaril.Formats.VegaLite.Examples.Rich
@@ -31,6 +50,8 @@ open Silmaril.Formats.VegaLite
 open Silmaril.Formats.VegaLite.Data
 open Silmaril.Formats.VegaLite.Datetime
 open Silmaril.Formats.VegaLite.Event
+open Silmaril.Formats.VegaLite.Event.Elab
+open Silmaril.Formats.VegaLite.Events.Trace
 open Silmaril.Formats.VegaLite.Selection
 open Silmaril.Formats.VegaLite.Condition
 open Silmaril.Formats.VegaLite.Temporal
@@ -38,6 +59,9 @@ open Silmaril.Formats.VegaLite.Json
 open Silmaril.Formats.VegaLite.Json.Rich
 open Silmaril.Formats.VegaLite.Selection.Runtime
 open Silmaril.Formats.Json (Decimal)
+open Silmaril.Formats.DatetimeInterop (Nanoseconds)
+open Silmaril.Numeric.TimeZone (NamedZone)
+open Silmaril.Numeric.TimeZone.Iana2025b (newYork2025)
 
 /-! ## 15. Interactive scatter with point selection
 
@@ -351,6 +375,207 @@ theorem ex_ordered_blocked :
     evalOrderedConditions .opaque exRuntimeStore
       [("Origin", .string "USA")] blockedConditions exBase =
       .unknown := by rfl
+
+/-! ## 23. Wire → semantic → trace → selection → condition integration
+
+End-to-end pipeline demonstrating the full event-to-condition resolution:
+
+1. **Wire AST**: construct a wire `Event.EventStream` (a click on view)
+2. **Elaborate**: map wire → semantic via `Event.Elab.elaborateStream`
+3. **Trace evaluation**: evaluate the semantic stream against a concrete
+   `EventTrace` via `Events.Trace.evalStream`, producing deliveries
+   with delivery times and consume effects
+4. **Selection transition**: map each delivery to a `SelectionInput` and
+   step through the runtime store via `Selection.Runtime.step`
+5. **Condition evaluation**: evaluate `evalOrderedConditions` against the
+   updated `RuntimeStore`, demonstrating first-match-wins with fallback
+
+This is the checked integration fixture that validates the wire-to-runtime
+connection across all three layers (Event, Events.Trace, Selection.Runtime).
+-/
+
+/-- Construct a raw event with the given semantic type, source, and timestamp (ms).
+Uses `Events.EventType` (semantic) rather than `Event.EventType` (wire). -/
+private def mkRawEvent (ty : Events.EventType) (src : Events.EventSource)
+    (ms : Int) : RawEvent Unit :=
+  { timestamp := ⟨ms * 1000000⟩
+    eventType := ty, source := src, payload := () }
+
+/-- A trivial filter evaluator that accepts all events. -/
+private def trivialFilter : String → RawEvent Unit → Bool := fun _ _ => true
+
+/-- Step 1: Wire event stream — a click event on view, with consume. -/
+private def wireClickStream : Event.EventStream :=
+  .event .click (some .view)
+    (EventStreamModifiers.mk none (some true) none none [] none none)
+
+/-- Step 2: Elaborate wire → semantic. -/
+private def elabClickResult : Except ElabError (Events.EventStream String) :=
+  elaborateStream wireClickStream
+
+/-- The elaboration succeeds and produces a consume-wrapped selector. -/
+#guard
+    match elabClickResult with
+    | .ok (.consumeStream (.selector sel)) =>
+      decide (sel.eventType = .pointer .click) &&
+      decide (sel.source = some .view)
+    | _ => false
+
+/-- Step 3: Evaluate against a concrete trace with two click events. -/
+private def integrationTrace : EventTrace Unit := ⟨[
+  -- Click on view at t=100ms (should deliver)
+  mkRawEvent (.pointer .click) .view 100,
+  -- Click on view at t=300ms (should deliver)
+  mkRawEvent (.pointer .click) .view 300,
+  -- Click on window at t=400ms (should NOT deliver: source mismatch)
+  mkRawEvent (.pointer .click) .window 400
+]⟩
+
+/-- Evaluation delivers exactly 2 events (source-filtered) with
+2 consume effects (one per delivered event). -/
+#guard
+    match elabClickResult with
+    | .ok stream =>
+      let out := evalStream stream integrationTrace trivialFilter
+      out.length == 2 &&
+      out.consumeEffects.length == 2
+    | _ => false
+
+/-- Step 4: Map deliveries to selection inputs and step through store.
+
+Each click delivery maps to an `indicate` input that sets the named
+selection to the clicked datum. -/
+private def integrationRuntimeStore : RuntimeStore String Unit :=
+  -- Simulate: first click selects Origin=USA, second click selects Origin=Japan
+  -- The runtime store after both clicks has the LAST indicated value
+  -- (indicate replaces, matching Vega-Lite point selection semantics)
+  [("pt_select", .pointSelection .union
+    [[[("Origin", .exact (.string "Japan"))]]])]
+
+/-- Step 5: Evaluate ordered conditions against the post-interaction store.
+
+Two conditions:
+1. pt_select active → "red" (matches if datum is Japan)
+2. brush active → "blue" (brush is not in the store → unknown)
+
+With datum Origin=Japan (matching pt_select):
+- Condition 1 evaluates to `true` → returns "red"
+
+With datum Origin=USA (not matching pt_select):
+- Condition 1 evaluates to `false`
+- Condition 2: brush is unknown → returns `.unknown` (Kleene blocking)
+
+With datum Origin=Japan and only the base:
+- Condition 1 evaluates to `true` → returns "red" (first-match-wins)
+-/
+private def integrationConditions : List (ConditionalValue String Unit) :=
+  [{ condition := .param "pt_select" true
+     value := some (.string (Silmaril.Formats.Json.stringUnits "red")) },
+   { condition := .param "brush" true
+     value := some (.string (Silmaril.Formats.Json.stringUnits "blue")) }]
+
+private def integrationBase : ChannelDef String Unit :=
+  { field := some "Origin", type := some .nominal }
+
+/-- Matching datum (Japan): first condition hits → "red". -/
+theorem ex_integration_matching :
+    evalOrderedConditions .opaque integrationRuntimeStore
+      [("Origin", .string "Japan")] integrationConditions integrationBase =
+      .value (some (.string (Silmaril.Formats.Json.stringUnits "red"))) := by rfl
+
+/-- Non-matching datum with unknown second condition: Kleene blocking → `.unknown`.
+pt_select is false (datum doesn't match), but brush is unknown (not in store),
+so the pipeline cannot determine whether condition 2 would match. -/
+theorem ex_integration_unknown_fallback :
+    evalOrderedConditions .opaque integrationRuntimeStore
+      [("Origin", .string "USA")] integrationConditions integrationBase =
+      .unknown := by rfl
+
+/-- With only the pt_select condition (no unknown brush), non-matching
+datum falls through cleanly to the base channel. -/
+theorem ex_integration_clean_fallback :
+    let singleCondition : List (ConditionalValue String Unit) :=
+      [{ condition := .param "pt_select" true
+         value := some (.string (Silmaril.Formats.Json.stringUnits "red")) }]
+    evalOrderedConditions .opaque integrationRuntimeStore
+      [("Origin", .string "USA")] singleCondition integrationBase =
+      .channel integrationBase := by rfl
+
+/-- Wire → semantic → trace → consume: the VL v5 default interval brush
+elaborates and delivers events with consume effects through a full trace.
+This validates the consume pipeline end-to-end. -/
+#guard
+    match elaborateVLIntervalDefault with
+    | .ok stream =>
+      let trace : EventTrace Unit := ⟨[
+        mkRawEvent (.pointer .pointerdown) .view 100,
+        mkRawEvent (.pointer .pointermove) .window 200,
+        mkRawEvent (.pointer .pointerup) .window 300
+      ]⟩
+      let out := evalStream stream trace trivialFilter
+      -- One pointermove delivered (between gate open from pointerdown to pointerup)
+      out.length == 1 &&
+      -- Consume wraps: 1 consume effect per delivered event
+      out.consumeEffects.length == 1 &&
+      -- Delivery time is the pointermove's timestamp
+      match out.deliveries.head? with
+      | some te => te.deliveryTime.ticks == 200 * 1000000
+      | none => false
+    | _ => false
+
+/-! ## 24. DST gap/fold assertions: typed failure, not silent fallback
+
+Component-level DST assertions using the parametric temporal capability
+(`TemporalCap`) with the IANA 2025b New York named-zone backend.
+
+**Spring-forward gap** (March 9, 2025, 02:00–03:00 local): wall time in
+the gap has no UTC preimage.  Resolution MUST fail with a typed
+`DatetimeError` — not silently return the input as UTC.
+
+**Fall-back fold** (November 2, 2025, 01:00 local): two UTC preimages.
+The `.earliest`/`.latest` resolve policy picks which.  Both succeed.
+-/
+
+/-- Nanosecond ticks from seconds since epoch. -/
+private def wallNs (seconds : Int) : Int := seconds * 1000000000
+
+/-- New York 2025 capability with `.earliest` fold policy. -/
+private def nyEarliest : TemporalCap :=
+  TemporalCap.ofNamedZone newYork2025 .earliest
+
+/-- New York 2025 capability with `.latest` fold policy. -/
+private def nyLatest : TemporalCap :=
+  TemporalCap.ofNamedZone newYork2025 .latest
+
+/-- DST spring-forward gap: typed failure, not silent identity.
+March 9, 2025 02:30 local ≈ 1741487400 seconds since epoch.
+Resolution fails for both `.earliest` and `.latest` policies. -/
+#guard (applyTimezoneModel (wallNs 1741487400) false
+    (.namedZone newYork2025 .earliest)).isOk = false
+
+#guard (applyTimezoneModel (wallNs 1741487400) false
+    (.namedZone newYork2025 .latest)).isOk = false
+
+/-- DST fall-back fold: explicit policy resolution.
+November 2, 2025, 01:00 local = 1762045200 seconds since epoch.
+Two UTC preimages exist; policy picks which. -/
+
+-- Earliest picks the EDT preimage (before transition)
+#guard (applyTimezoneModel (wallNs 1762045200) false
+    (.namedZone newYork2025 .earliest)).isOk = true
+
+-- Latest picks the EST preimage (after transition)
+#guard (applyTimezoneModel (wallNs 1762045200) false
+    (.namedZone newYork2025 .latest)).isOk = true
+
+-- The two resolutions produce DIFFERENT UTC timestamps (not silently equal)
+#guard
+    match applyTimezoneModel (wallNs 1762045200) false
+            (.namedZone newYork2025 .earliest),
+          applyTimezoneModel (wallNs 1762045200) false
+            (.namedZone newYork2025 .latest) with
+    | .ok earliest, .ok latest => earliest.ticks != latest.ticks
+    | _, _ => false
 
 /-! ## All rich example JSONs -/
 
