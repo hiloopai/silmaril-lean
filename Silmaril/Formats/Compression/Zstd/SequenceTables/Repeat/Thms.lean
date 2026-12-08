@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Compression.Zstd.SequenceTables.Repeat.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.SequenceTables.Repeat.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.SequenceTables.Repeat.Unique
 
 public section
 
@@ -52,5 +53,21 @@ theorem suffix_exact {prior : State} {input : List UInt8} {result : Section}
     (wire : SectionWire prior input result) :
     input.drop (input.length - result.bitstream.length) = result.bitstream :=
   Proofs.Formats.Compression.Zstd.SequenceTables.Repeat.suffix_exact wire
+
+/-- The sequence-section prefix with Repeat mode is determined by the prior
+state and the section bytes: the empty section, or the count, mode byte,
+each alphabet's table (predefined, RLE, transmitted, or the prior table for
+mode 3) and the reverse bitstream. -/
+theorem SectionWire.unique {prior : State} {input : List UInt8} {result result' : Section}
+    (wire : SectionWire prior input result) (wire' : SectionWire prior input result') :
+    result = result' :=
+  Proofs.Formats.Compression.Zstd.SequenceTables.Repeat.Unique.section_unique wire wire'
+
+/-- The proposed next state is determined by the prior state and the
+section. -/
+theorem StateUpdate.unique {prior next next' : State} {result : Section}
+    (update : StateUpdate prior result next) (update' : StateUpdate prior result next') :
+    next = next' :=
+  Proofs.Formats.Compression.Zstd.SequenceTables.Repeat.Unique.stateUpdate_unique update update'
 
 end Silmaril.Formats.Compression.Zstd.SequenceTables.Repeat

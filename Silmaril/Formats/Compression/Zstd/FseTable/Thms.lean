@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Compression.Zstd.FseTable.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.FseTable.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.FseTable.Unique
 
 /-! # Exact normalized distributions and safe FSE transitions -/
 
@@ -45,5 +46,11 @@ theorem selectPredefined_sound {limits : Limits} {alphabet : Alphabet} {mode : U
     mode = 0 ∧ rest = input ∧ (predefined alphabet).Valid limits ∧
       TableWire (predefined alphabet) table ∧ table.WellFormed (predefined alphabet) :=
   Proofs.Formats.Compression.Zstd.FseTable.selectPredefined_sound success
+
+/-- A distribution determines its decoding table: the spread lists states in
+order, and each state has exactly one placement. -/
+theorem TableWire.unique {dist : Distribution} {table table' : Table} (wire : TableWire dist table)
+    (wire' : TableWire dist table') : table = table' :=
+  Proofs.Formats.Compression.Zstd.FseTable.Unique.tableWire_unique wire wire'
 
 end Silmaril.Formats.Compression.Zstd.FseTable

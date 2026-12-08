@@ -703,7 +703,15 @@ The proof covers:
   code intervals are disjoint, so the code is prefix-free;
 * the reverse-bit start (`ReverseBits.StartWire.unique`).
 
-The sequence section is not yet addressed. On the
+The sequence section is determinate up to its payload. Its prefix is
+determined by the prior state and its bytes
+(`SequenceTables.Repeat.SectionWire.unique`): the count
+(`SequenceCountWire.unique`), the mode byte, and each alphabet's table. The
+table may be predefined, RLE, transmitted or repeated, and is fixed by
+`SequenceTables.TableWire.unique`, `FseTable.NCount.Prefix.Valid.unique` and
+`FseTable.TableWire.unique`. The next table state is determined too
+(`StateUpdate.unique`). Still open are the FSE payload decode
+(`SequenceDecode.PayloadWire`) and execution (`Sequence.Runs`). On the
 LZ4 path, two codec levels are complete:
 
 * the raw block decoder: `Lz4Raw.decode_eq_ok_iff` characterizes
