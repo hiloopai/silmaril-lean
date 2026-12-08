@@ -143,4 +143,25 @@ example : queryPointerStrOnJsonbBytes arrJsonbBytes "0" =
     | _, _, _, _ => false
   | none => false
 
+/-! ## 6. Staged `Json.Tree.Rfc` JSONB projection: decode vs. projection vs. query vs. miss vs. null -/
+
+/-- Wire decode failure (`reservedTag 13`) is distinct from `toJsonTree?` projection failure. -/
+example : querySqlitePathStrOnJsonbBytesRfc (Bytes.ofList [0x0d]) "$" =
+    .error (.doc (.decode (.reservedTag 13 0))) := by cbv
+
+/-- JSON5 `JSONB_INT5` (`0x1a`) decodes as JSONB wire but fails `toJsonTree?` projection. -/
+example : querySqlitePathStrOnJsonbBytesRfc (Bytes.ofList [0x44, 0x30, 0x78, 0x31, 0x61]) "$" =
+    .error (.doc .projectionFailed) := by cbv
+
+/-- Malformed SQLite path fails at query stage on valid JSONB. -/
+example : querySqlitePathStrOnJsonbBytesRfc arrJsonbBytes "$[bad]" =
+    .error (.query (.invalidArrayIndex 2)) := by cbv
+
+/-- Miss (`none`) vs. present JSON `null` (`some (.scalar none)`) stay distinct. -/
+example : querySqlitePathStrOnJsonbBytesRfc (Bytes.ofList [0x00]) "$" =
+    .ok (some (.scalar none)) := by cbv
+
+example : querySqlitePathStrOnJsonbBytesRfc arrJsonbBytes "$[9]" =
+    .ok none := by cbv
+
 end Silmaril.Formats.JsonQuery.Jsonb.Examples

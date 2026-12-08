@@ -309,14 +309,89 @@ def queryJqOnJsonbBytes (filterSrc : String) (bytes : Bytes)
 
 /-! ## Faithful `Json.Tree.Rfc` ↔ SQLite JSONB encode/decode/query seam -/
 
+/-- Staged document errors when projecting SQLite 3.54.1 JSONB bytes into `Json.Tree.Rfc`
+via `Sqlite.Jsonb.decode` + `Sqlite.Jsonb.Json.toJsonTree?`.
+Keeps malformed JSONB wire decoding (`decode`) strictly distinct from projection failure
+(`projectionFailed`, e.g., JSON5 tags `int5`/`float5`/`text5` where `toJsonTree?` returns `none`). -/
+inductive JsonbRfcDocError where
+  | decode (error : Sqlite.Jsonb.DecodeError)
+  | projectionFailed
+  deriving DecidableEq, Repr
+
+/-- Staged errors for RFC 6901 queries on JSONB via `Json.Tree.Rfc`. -/
+inductive JsonbRfcPointerError where
+  | doc (error : JsonbRfcDocError)
+  | query (error : PointerQueryError)
+  | resolve (error : JsonPointer.ResolveError)
+  deriving DecidableEq, Repr
+
+/-- Staged errors for string SQLite JSON path queries on JSONB via `Json.Tree.Rfc`. -/
+inductive JsonbRfcSqlitePathError where
+  | doc (error : JsonbRfcDocError)
+  | query (error : Sqlite.JsonPath.PathError)
+  deriving DecidableEq, Repr
+
+/-- Pre-evaluation staged errors for `jq` 1.8.1 queries on JSONB via `Json.Tree.Rfc`.
+Runtime `Jq.EvalError` values remain inside `Jq.Outcome.error?` with prior outputs preserved. -/
+inductive JsonbRfcJqError where
+  | doc (error : JsonbRfcDocError)
+  | query (error : Jq.ParseError)
+  deriving DecidableEq, Repr
+
 /-- Encode a `Json.Tree.Rfc` to canonical SQLite 3.54.1 JSONB bytes via
 `Sqlite.Jsonb.Json.ofJsonTree`. -/
 def encodeRfcTreeToJsonb (t : Json.Tree.Rfc) : Bytes :=
   Sqlite.Jsonb.encode (Sqlite.Jsonb.Json.ofJsonTree t)
 
-/-- Strictly decode SQLite 3.54.1 JSONB bytes into `Json.Tree.Rfc` via
-`Sqlite.Jsonb.Json.toJsonTree?`. Returns `none` if the blob is malformed JSONB or
-contains non-RFC JSON5/invalid payloads. -/
+/-- Strictly decode SQLite 3.54.1 JSONB bytes and project to `Json.Tree.Rfc`,
+keeping JSONB wire decode failures distinct from `toJsonTree?` projection failures. -/
+def decodeJsonbToRfcTree (bytes : Bytes) : Except JsonbRfcDocError Json.Tree.Rfc := do
+  let node ← (Sqlite.Jsonb.decode bytes).mapError JsonbRfcDocError.decode
+  match Sqlite.Jsonb.Json.toJsonTree? node with
+  | some t => .ok t
+  | none => .error .projectionFailed
+
+/-- Decode SQLite 3.54.1 JSONB bytes into `Json.Tree.Rfc` and evaluate an RFC 6901 pointer,
+preserving decode failure, projection failure, and `JsonPointer.ResolveError` separately. -/
+def queryPointerOnJsonbBytesRfc (bytes : Bytes) (ptr : JsonPointer.JsonPointer) :
+    Except JsonbRfcPointerError Json.Tree.Rfc := do
+  let t ← (decodeJsonbToRfcTree bytes).mapError JsonbRfcPointerError.doc
+  (queryPointer t ptr).mapError JsonbRfcPointerError.resolve
+
+/-- Decode SQLite 3.54.1 JSONB bytes into `Json.Tree.Rfc`, parse a plain RFC 6901 §3
+pointer string, and evaluate it. -/
+def queryPointerStrOnJsonbBytesRfc (bytes : Bytes) (ptrStr : String) :
+    Except JsonbRfcPointerError Json.Tree.Rfc := do
+  let t ← (decodeJsonbToRfcTree bytes).mapError JsonbRfcPointerError.doc
+  let ptr ← (JsonPointer.parse ptrStr).mapError (fun e => JsonbRfcPointerError.query (.plain e))
+  (queryPointer t ptr).mapError JsonbRfcPointerError.resolve
+
+/-- Decode SQLite 3.54.1 JSONB bytes into `Json.Tree.Rfc` and evaluate a parsed
+SQLite 3.54.1 JSON path (`none` = miss, `some (.scalar none)` = present JSON `null`). -/
+def querySqlitePathOnJsonbBytesRfc (bytes : Bytes) (path : Sqlite.JsonPath.Path) :
+    Except JsonbRfcDocError (Option Json.Tree.Rfc) := do
+  let t ← decodeJsonbToRfcTree bytes
+  .ok (SqlitePath.queryOnRfcTree t path)
+
+/-- Decode SQLite 3.54.1 JSONB bytes into `Json.Tree.Rfc`, strictly parse a SQLite 3.54.1
+JSON path string, and evaluate it. -/
+def querySqlitePathStrOnJsonbBytesRfc (bytes : Bytes) (pathText : String) :
+    Except JsonbRfcSqlitePathError (Option Json.Tree.Rfc) := do
+  let t ← (decodeJsonbToRfcTree bytes).mapError JsonbRfcSqlitePathError.doc
+  let path ← (Sqlite.JsonPath.Parse.parsePath pathText).mapError JsonbRfcSqlitePathError.query
+  .ok (SqlitePath.queryOnRfcTree t path)
+
+/-- Decode SQLite 3.54.1 JSONB bytes into `Json.Tree.Rfc`, compile a `jq` 1.8.1 filter,
+and evaluate it. -/
+def queryJqOnJsonbBytesRfc (filterSrc : String) (bytes : Bytes)
+    (env : Jq.Env Json.Tree.Rfc := Jq.Env.empty) :
+    Except JsonbRfcJqError (Jq.Outcome Json.Tree.Rfc) := do
+  let t ← (decodeJsonbToRfcTree bytes).mapError JsonbRfcJqError.doc
+  let compiled ← (Jq.compile filterSrc).mapError JsonbRfcJqError.query
+  .ok (Jq.runCompiled compiled t env)
+
+/-- Convenience `Option`-returning projection (use `decodeJsonbToRfcTree` when wire
+decode errors must stay distinct from projection failures). -/
 def decodeJsonbToRfcTree? (bytes : Bytes) : Option Json.Tree.Rfc :=
   (Sqlite.Jsonb.decode? bytes).bind Sqlite.Jsonb.Json.toJsonTree?
 

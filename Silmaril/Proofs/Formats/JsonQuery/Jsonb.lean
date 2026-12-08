@@ -166,6 +166,42 @@ theorem four_way_on_jsonbBytes {jbBytes : Bytes}
 
 /-! ## 5. End-to-end `Json.Tree.Rfc` → JSONB encode → decode → query correspondence -/
 
+theorem decodeJsonbToRfcTree_encodeRfcTreeToJsonb {t : Json.Tree.Rfc}
+    (hd : (Sqlite.Jsonb.Json.ofJsonTree t).depth ≤ Sqlite.Jsonb.maxDepth)
+    (hsz : (Sqlite.Jsonb.Json.ofJsonTree t).encodeList.length < 2 ^ 32) :
+    decodeJsonbToRfcTree (encodeRfcTreeToJsonb t) = .ok t := by
+  have hdec := (Sqlite.Jsonb.Json.decode_encode_ofJsonTree hd hsz).1
+  simp [decodeJsonbToRfcTree, encodeRfcTreeToJsonb, hdec, Sqlite.Jsonb.Json.toJsonTree?_ofJsonTree,
+    bind, Except.bind, Except.mapError]
+
+theorem queryPointerOnJsonbBytesRfc_encodeRfcTreeToJsonb {t : Json.Tree.Rfc}
+    (hd : (Sqlite.Jsonb.Json.ofJsonTree t).depth ≤ Sqlite.Jsonb.maxDepth)
+    (hsz : (Sqlite.Jsonb.Json.ofJsonTree t).encodeList.length < 2 ^ 32)
+    (ptr : JsonPointer.JsonPointer) :
+    queryPointerOnJsonbBytesRfc (encodeRfcTreeToJsonb t) ptr =
+      (queryPointer t ptr).mapError JsonbRfcPointerError.resolve := by
+  simp [queryPointerOnJsonbBytesRfc, decodeJsonbToRfcTree_encodeRfcTreeToJsonb hd hsz,
+    bind, Except.bind, Except.mapError]
+
+theorem querySqlitePathOnJsonbBytesRfc_encodeRfcTreeToJsonb {t : Json.Tree.Rfc}
+    (hd : (Sqlite.Jsonb.Json.ofJsonTree t).depth ≤ Sqlite.Jsonb.maxDepth)
+    (hsz : (Sqlite.Jsonb.Json.ofJsonTree t).encodeList.length < 2 ^ 32)
+    (path : Sqlite.JsonPath.Path) :
+    querySqlitePathOnJsonbBytesRfc (encodeRfcTreeToJsonb t) path =
+      .ok (SqlitePath.queryOnRfcTree t path) := by
+  simp [querySqlitePathOnJsonbBytesRfc, decodeJsonbToRfcTree_encodeRfcTreeToJsonb hd hsz,
+    bind, Except.bind]
+
+theorem queryJqOnJsonbBytesRfc_encodeRfcTreeToJsonb (filterSrc : String) {t : Json.Tree.Rfc}
+    (hd : (Sqlite.Jsonb.Json.ofJsonTree t).depth ≤ Sqlite.Jsonb.maxDepth)
+    (hsz : (Sqlite.Jsonb.Json.ofJsonTree t).encodeList.length < 2 ^ 32)
+    (env : Jq.Env Json.Tree.Rfc) :
+    queryJqOnJsonbBytesRfc filterSrc (encodeRfcTreeToJsonb t) env =
+      (queryJqStr filterSrc t env).mapError JsonbRfcJqError.query := by
+  simp only [queryJqOnJsonbBytesRfc, queryJqStr, Jq.run,
+    decodeJsonbToRfcTree_encodeRfcTreeToJsonb hd hsz, bind, Except.bind, Except.mapError]
+  cases Jq.compile filterSrc <;> rfl
+
 theorem decodeJsonbToRfcTree?_encodeRfcTreeToJsonb {t : Json.Tree.Rfc}
     (hd : (Sqlite.Jsonb.Json.ofJsonTree t).depth ≤ Sqlite.Jsonb.maxDepth)
     (hsz : (Sqlite.Jsonb.Json.ofJsonTree t).encodeList.length < 2 ^ 32) :
