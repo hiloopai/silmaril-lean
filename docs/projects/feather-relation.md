@@ -822,6 +822,32 @@ count, history work and entropy work from the raw block headers, before any
 block is decoded, and a declarative characterization of that charge is still
 missing. The relation itself does not depend on reader success.
 
+For one frame, the frame-work charge is now declarative
+(`BodyCompression.FrameWork`). `chargeChain` computes it from the list of
+block headers of a framed chain (`HeaderChain`). It keeps the scanner's
+retained-history heuristic exactly. These charges bound preflight work by a
+formula of the block headers. They do not measure the decoder's actual
+history, table or command work. Every frame of the ZSTD frame relation has
+such a chain after its header (`frameWire_headerChain`), with raw, RLE and
+compressed blocks up to the last block. On the chain, the scanner succeeds
+exactly when `chargeChain` fits, and then returns it (`scan_iff`).
+
+Over a buffer's plans this is lifted to `measureFrameWork`. For a ZSTD
+buffer of the relation, the bounded `framePrefix` is the magic number and
+exactly the frame-header bytes. A successful `parseHeader` reads exactly its
+header bytes, and `openFrame` on that prefix recovers the frame's own header
+with an empty suffix. So the scan starts at the first block, over exactly the
+block bytes. Empty and passthrough plans add nothing.
+
+`PlansCharge` accumulates the frame charges in plan order, declaratively.
+Every `BuffersWire` has one (`plansCharge_exists`), and `measureFrameWork`
+succeeds exactly when it fits, returning it (`measureFrameWork_iff`,
+`frameWork_iff`). `readBuffers_complete_of_charge` and
+`readBatch_complete_of_charge` replace the computational frame-work premise
+by that fit, and their name budget is declarative too. The Feather file and
+collection theorems still state the computational premise. Lifting them is
+separate.
+
 The record reader is complete over `BatchWire` too
 (`BodyCompression.readBatch_complete`). It returns the witness's fields,
 metadata and typed columns exactly, and buffers with the same plans and
@@ -849,7 +875,15 @@ The remaining premises are the reader guards the relation does not
 mention, collected in `Zstd/Complete/Defs.lean`:
 
 * file level (`SchemaAdmitted`): the rope guard on the Schema message at
-  offset 16, and its schema-name charge, which is computational;
+  offset 16, and its schema-name charge. For any record,
+  `BodyCompression.schemaNameBytes_of_readSchema` shows that the charge on a
+  parsed schema is the sum of the UTF-8 byte sizes of the field names. An
+  unnamed field is `""` and is charged nothing, and a shared name span is
+  charged once per field. So `SchemaFits` states the guard declaratively
+  (`schemaAdmitted_iff`). `readFile_complete_of_fits`,
+  `BodyCompression.readBatch_complete_of_names` and
+  `Mixed.readFileWith_standard_complete_of_fits` (through `zstdFitted`) use
+  it;
 * per record witness (`RecordAdmitted`):
   * the rope guards on the record metadata and body;
   * the declarative buffer-byte and compressed-byte budgets;

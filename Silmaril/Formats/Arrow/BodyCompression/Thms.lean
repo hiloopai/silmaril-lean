@@ -1,11 +1,13 @@
 module
 
 public import Silmaril.Formats.Arrow.BodyCompression.Defs
+public import Silmaril.Formats.Arrow.BodyCompression.FrameWork.Defs
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Readback
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Unique
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Complete
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.BufferComplete
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.BatchComplete
+import Silmaril.Proofs.Formats.Arrow.BodyCompression.MeasureFrameWork
 
 public section
 
@@ -280,5 +282,84 @@ theorem readBatch_complete {limits : Limits} {schema record body : KBytes}
       out.columns = observed.columns :=
   Proofs.Formats.Arrow.BodyCompression.BatchComplete.readBatch_complete wire compactSchema
     compactRecord compactBody names perBuffer compressed frameWork
+
+/-- For a record of the relation, the computed schema-name admission is the
+declarative bound on the total UTF-8 size of the field names. -/
+theorem BatchWire.names_iff {limits : Limits} {schema record body : KBytes}
+    {observed : Observed} (wire : BatchWire limits schema record body observed) :
+    (∃ charged, schemaNameBytes limits.observation.ipc schema = .ok charged ∧
+        charged ≤ limits.schemaNameBytes) ↔
+      (observed.fields.map (·.name.utf8ByteSize)).sum ≤ limits.schemaNameBytes :=
+  Proofs.Formats.Arrow.BodyCompression.BatchComplete.names_iff wire
+
+/-- `readBatch_complete` with the declarative schema-name bound. -/
+theorem readBatch_complete_of_names {limits : Limits} {schema record body : KBytes}
+    {observed : Observed} (wire : BatchWire limits schema record body observed)
+    (compactSchema : Internal.compactSource 32 schema = true)
+    (compactRecord : Internal.compactSource 32 record = true)
+    (compactBody : Internal.compactSource 32 body = true)
+    (names : (observed.fields.map (·.name.utf8ByteSize)).sum ≤ limits.schemaNameBytes)
+    (perBuffer : ∀ buffer ∈ observed.buffers,
+      Internal.wireCharge buffer.plan + buffer.bytes.len ≤ limits.bufferBytes)
+    (compressed : (observed.buffers.map (Internal.wireCharge ·.plan)).sum ≤
+      limits.compressedBytes)
+    (frameWork : ∃ work,
+      Internal.measureFrameWork limits body (observed.buffers.map (·.plan)) = .ok work) :
+    ∃ out, readBatch limits schema record body = .ok out ∧ out.fields = observed.fields ∧
+      out.metadata = observed.metadata ∧
+      out.buffers.map (·.plan) = observed.buffers.map (·.plan) ∧
+      out.buffers.map (·.bytes.toList) = observed.buffers.map (·.bytes.toList) ∧
+      out.columns = observed.columns :=
+  readBatch_complete wire compactSchema compactRecord compactBody (wire.names_iff.2 names)
+    perBuffer compressed frameWork
+
+/-- A record of the relation carries its descriptor-list relation. -/
+theorem BatchWire.buffersWire {limits : Limits} {schema record body : KBytes}
+    {observed : Observed} (wire : BatchWire limits schema record body observed) :
+    BuffersWire limits body observed.metadata.batch.buffers observed.buffers :=
+  ⟨wire.bodySource, wire.layout.2.2.2, wire.descriptorsExact, wire.exact, wire.expandedBound⟩
+
+/-- `readBuffers_complete` with the declarative frame-work admission: every
+frame-work charge of the plans fits. -/
+theorem readBuffers_complete_of_charge {limits : Limits} {declared : Nat} {body : KBytes}
+    {wires : List Buffer} {buffers : List ExpandedBuffer}
+    (wire : BuffersWire limits body wires buffers)
+    (bodyBound : body.len ≤ limits.observation.ipc.bodyBytes)
+    (countBound : wires.length ≤ descriptorCap limits)
+    (extent : declared = body.len) (aligned : body.len % 8 = 0)
+    (compact : Internal.compactSource 32 body = true)
+    (perBuffer : ∀ buffer ∈ buffers,
+      Internal.wireCharge buffer.plan + buffer.bytes.len ≤ limits.bufferBytes)
+    (compressed : (buffers.map (Internal.wireCharge ·.plan)).sum ≤ limits.compressedBytes)
+    (charge : ∀ work, PlansCharge limits body (buffers.map (·.plan)) {} work →
+      work.Fits limits) :
+    ∃ out, readBuffers limits declared body wires = .ok out ∧
+      out.map (·.plan) = buffers.map (·.plan) ∧
+      out.map (·.bytes.toList) = buffers.map (·.bytes.toList) ∧
+      ∀ buffer ∈ out, buffer.bytes.wf = true :=
+  readBuffers_complete wire bodyBound countBound extent aligned compact perBuffer compressed
+    ((Proofs.Formats.Arrow.BodyCompression.MeasureFrameWork.frameWork_iff wire).2 charge)
+
+/-- `readBatch_complete_of_names` with the declarative frame-work admission. -/
+theorem readBatch_complete_of_charge {limits : Limits} {schema record body : KBytes}
+    {observed : Observed} (wire : BatchWire limits schema record body observed)
+    (compactSchema : Internal.compactSource 32 schema = true)
+    (compactRecord : Internal.compactSource 32 record = true)
+    (compactBody : Internal.compactSource 32 body = true)
+    (names : (observed.fields.map (·.name.utf8ByteSize)).sum ≤ limits.schemaNameBytes)
+    (perBuffer : ∀ buffer ∈ observed.buffers,
+      Internal.wireCharge buffer.plan + buffer.bytes.len ≤ limits.bufferBytes)
+    (compressed : (observed.buffers.map (Internal.wireCharge ·.plan)).sum ≤
+      limits.compressedBytes)
+    (charge : ∀ work, PlansCharge limits body (observed.buffers.map (·.plan)) {} work →
+      work.Fits limits) :
+    ∃ out, readBatch limits schema record body = .ok out ∧ out.fields = observed.fields ∧
+      out.metadata = observed.metadata ∧
+      out.buffers.map (·.plan) = observed.buffers.map (·.plan) ∧
+      out.buffers.map (·.bytes.toList) = observed.buffers.map (·.bytes.toList) ∧
+      out.columns = observed.columns :=
+  readBatch_complete_of_names wire compactSchema compactRecord compactBody names perBuffer
+    compressed ((Proofs.Formats.Arrow.BodyCompression.MeasureFrameWork.frameWork_iff
+      wire.buffersWire).2 charge)
 
 end Silmaril.Formats.Arrow.BodyCompression

@@ -193,4 +193,38 @@ theorem readFileWith_standard_complete {limits : Mixed.Limits} {input : KBytes}
     simp only [standardAdmitted, one]
     exact zstd block member rows
 
+/-! ## The declarative schema-name bound -/
+
+theorem zstdAdmitted_iff (limits : Mixed.Limits) (input : KBytes) (schemaSize : Nat)
+    (fields : List Field) (block : FileBlock) (rows : List Row) :
+    zstdAdmitted limits input schemaSize fields block rows ↔
+      zstdFitted limits input schemaSize fields block rows := by
+  constructor
+  · intro admitted record
+    obtain ⟨schema, recordAdmitted⟩ := admitted record
+    exact ⟨(Zstd.schemaAdmitted_iff record).1 schema, recordAdmitted⟩
+  · intro fitted record
+    obtain ⟨schema, recordAdmitted⟩ := fitted record
+    exact ⟨(Zstd.schemaAdmitted_iff record).2 schema, recordAdmitted⟩
+
+theorem zstdChecked_complete_of_fits (limits : Mixed.Limits) :
+    (zstdChecked limits).CompleteOn (zstdFitted limits) :=
+  fun input schemaSize fields block rows source extent wire fitted =>
+    zstdChecked_complete limits input schemaSize fields block rows source extent wire
+      ((zstdAdmitted_iff limits input schemaSize fields block rows).2 fitted)
+
+/-- `readFileWith_standard_complete` with the declarative schema-name bound
+for the ZSTD records. -/
+theorem readFileWith_standard_complete_of_fits {limits : Mixed.Limits} {input : KBytes}
+    {table : AbstractTable} {slots : List (Option Nat)}
+    (wire : WholeWireWith (standardRecordCodecs limits) limits.observation input table slots)
+    (lz4 : ∀ block ∈ wire.footer.blocks, ∀ rows,
+      (lz4Record limits).Wire input wire.schema.size wire.footer.fields block rows →
+      lz4Admitted input wire.schema.size wire.footer.fields block rows)
+    (zstd : ∀ block ∈ wire.footer.blocks, ∀ rows,
+      zstdFitted limits input wire.schema.size wire.footer.fields block rows) :
+    readFileWith (standardChecked limits) limits.observation input = .ok (table, slots) :=
+  readFileWith_standard_complete wire lz4 fun block member rows =>
+    (zstdAdmitted_iff limits input _ _ block rows).2 (zstd block member rows)
+
 end Silmaril.Proofs.Formats.Feather.V2.MixedCollectionComplete

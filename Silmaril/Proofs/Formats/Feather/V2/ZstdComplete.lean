@@ -93,4 +93,60 @@ theorem readFile_complete {limits : BodyCompression.Limits} {input : KBytes} {ta
     records, pure, Except.pure]
   rw [← wire.fieldsExact]
 
+/-! ## The declarative schema-name bound -/
+
+/-- For any record witness, the computed schema admission is the declarative
+one over the file's fields. -/
+theorem schemaAdmitted_iff {limits : BodyCompression.Limits} {input : KBytes} {schemaSize : Nat}
+    {fields : List Field} {block : FileBlock} {rows : List Row}
+    (record : RecordWire limits input schemaSize fields block rows) :
+    SchemaAdmitted limits input schemaSize ↔ SchemaFits limits input schemaSize fields := by
+  have names := BodyCompression.BatchWire.names_iff record.batch
+  rw [record.fieldsExact] at names
+  constructor
+  · rintro ⟨compact, charged⟩
+    exact ⟨compact, names.1 charged⟩
+  · rintro ⟨compact, fits⟩
+    exact ⟨compact, names.2 fits⟩
+
+private theorem records_mem {limits : BodyCompression.Limits} {input : KBytes} {schemaSize : Nat}
+    {fields : List Field} :
+    ∀ {blocks : List FileBlock} {batches : List (List Row)},
+      RecordsWire limits input schemaSize fields blocks batches →
+      ∀ {block : FileBlock}, block ∈ blocks →
+        ∃ rows, Nonempty (RecordWire limits input schemaSize fields block rows)
+  | _, _, .nil, _, member => by cases member
+  | _, _, .cons head rest, _, member => by
+    rcases List.mem_cons.mp member with rfl | member
+    · exact ⟨_, head⟩
+    · exact records_mem rest member
+
+private theorem records_nil {limits : BodyCompression.Limits} {input : KBytes} {schemaSize : Nat}
+    {fields : List Field} {batches : List (List Row)}
+    (wire : RecordsWire limits input schemaSize fields [] batches) : batches = [] := by
+  cases wire; rfl
+
+/-- `readFile_complete` with the declarative schema guards. A file with no
+records needs no schema guard: its reader never reads the Schema bytes. -/
+theorem readFile_complete_of_fits {limits : BodyCompression.Limits} {input : KBytes}
+    {table : AbstractTable} (wire : WholeWire limits input table)
+    (schema : SchemaFits limits input wire.schema.size wire.footer.fields)
+    (admitted : ∀ block ∈ wire.footer.blocks, ∀ rows
+      (record : RecordWire limits input wire.schema.size wire.footer.fields block rows),
+      RecordAdmitted limits input block record.metadataSize record.observed) :
+    readFile limits input = .ok table := by
+  cases blocks : wire.footer.blocks with
+  | cons block rest =>
+    obtain ⟨rows, ⟨record⟩⟩ := records_mem wire.records (block := block)
+      (by rw [blocks]; exact List.mem_cons_self)
+    exact readFile_complete wire ((schemaAdmitted_iff record).2 schema) admitted
+  | nil =>
+    obtain ⟨index, hIndex, hFooter, _⟩ := readIndex_of_wire wire
+    have records := wire.records
+    rw [blocks] at records
+    have batches := records_nil records
+    simp only [readFile, hIndex, Except.mapError, bind, Except.bind, hFooter, blocks, readRecords,
+      pure, Except.pure]
+    rw [← wire.fieldsExact, ← batches]
+
 end Silmaril.Proofs.Formats.Feather.V2.ZstdComplete

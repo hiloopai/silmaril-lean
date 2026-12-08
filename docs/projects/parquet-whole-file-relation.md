@@ -441,3 +441,75 @@ composes the codec framing (`PageBody.HoldsWith t`) with `OptionalV2Int32`.
 - **Example.** `Optional/Collection/Examples` reads, in the kernel, a GZIP page
   with mixed nulls through the default `payload`, and rejects a wrong declared
   expanded size.
+
+#### Completeness of the optional page reader
+
+[`PageBody/Collection/Complete`](../../Silmaril/Formats/Parquet/PageBody/Collection/Complete/Defs.lean)
+states completeness as a separate caller contract.
+
+- **Contract.** `Checked.CompleteOn C admit`: every admitted `SliceWith t` pair
+  is accepted.
+- **Admission.** `BodyAdmits` names the one slice `bodyWith` decodes. For V2
+  that is the suffix after the raw prefix, under `v2Codec`, which is
+  UNCOMPRESSED when `is_compressed` is false.
+- **Body completeness.** `bodyWith_complete` holds with no premise of reader
+  success.
+- **Default decoder.** `payload_completeOn`: `payload` is complete for
+  UNCOMPRESSED and LZ4_RAW within its byte caps.
+- **Optional page.** [`Optional/Collection/Complete`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Optional/Collection/Complete/Thms.lean)
+  gives `readOptionalV2_complete` and the exact `readOptionalV2_iff`, plus
+  `readOptionalV2_payload_iff` for pages within their limits with a codec-0 or
+  codec-7 suffix. Its example derives the default reader's result for an
+  `is_compressed = false` page in a GZIP column from the relation alone.
+- **Not claimed.** Completeness for compressed GZIP, Snappy, ZSTD and legacy
+  LZ4 suffixes.
+
+#### Optional column chunks
+
+[`Optional/Chunk`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Optional/Chunk/Defs.lean)
+lifts `OptionalV2PageWith` to one column chunk.
+
+- **Relation.** `ChunkPages t … frames …` is stated for given frames, because
+  the page layer has no declarative header-bytes relation. It requires
+  `Page.Chain` framing in the source, pages related in order through their
+  projected V2 PLAIN metadata, and the concatenated nullable slots numbering the
+  admitted rows.
+- **Laws.**
+  - `read_sound` ties the relation to the frames `Page.readChunk` produced.
+  - `read_complete`: given that framing outcome, a slice-decoder completeness
+    contract and page admissions, every related chunk is read.
+  - `chunk_counts`: rows = Σ values, absent slots = Σ nulls.
+- **Example.** A kernel-only two-page example at the relation level.
+
+#### Declarative V2 page header bytes
+
+[`Page/Header/Wire`](../../Silmaril/Formats/Parquet/Page/Header/Wire/Defs.lean)
+relates serialized header bytes to a typed `Page.Header`. It does not use the
+header reader, `Page.readChunk` or parser success.
+
+- **Relation.** `HeaderV2Wire limits bytes header` holds when `bytes` is one
+  Compact `PageHeader` struct (`FieldsWire`) within the traversal limits.
+  Its fields must project to a data page V2 header under the checked
+  projection's rules:
+  - type code 3;
+  - nonnegative `i32` sizes and counts;
+  - optional `crc`;
+  - only detail field 8 present;
+  - `num_nulls, num_rows ≤ num_values`;
+  - level bytes within both sizes;
+  - equal sizes when uncompressed;
+  - `is_compressed` defaulting to true.
+
+  Unknown field IDs, such as `statistics`, are ignored as the reader skips them.
+  Duplicated or mistyped fields are outside the relation.
+- **Laws.**
+  - `readHeaderPrefix_wire`: on `bytes ++ rest`, the checked reader returns
+    `header` and consumes exactly `bytes`.
+  - `HeaderV2Wire.unique`: a window starts with at most one related header.
+- **Example.** The first page header of the required V2 GZIP fixture: 24
+  actual bytes, including an empty `statistics` struct. It is related by
+  construction, read back through the theorem and cross-checked by kernel
+  evaluation.
+- **Not claimed.** The converse (every accepted V2 header is in the relation)
+  and V1, dictionary or index headers. Binding the required and optional chunk
+  relations to source header bytes is the next step.

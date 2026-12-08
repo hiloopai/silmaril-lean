@@ -40,4 +40,25 @@ theorem readFile_complete {limits : Limits} {input : KBytes} {table : AbstractTa
     readFile limits input = .ok table :=
   Proofs.Formats.Feather.V2.ZstdComplete.readFile_complete wire schema admitted
 
+/-- For any record witness, the computed schema admission is the declarative
+bound over the file's fields. -/
+theorem schemaAdmitted_iff {limits : Limits} {input : KBytes} {schemaSize : Nat}
+    {fields : List Field} {block : FileBlock} {rows : List Row}
+    (record : RecordWire limits input schemaSize fields block rows) :
+    SchemaAdmitted limits input schemaSize ↔ SchemaFits limits input schemaSize fields :=
+  Proofs.Formats.Feather.V2.ZstdComplete.schemaAdmitted_iff record
+
+/-- `readFile_complete` with the declarative schema guards over the footer
+fields. A file without records needs no schema guard, since its reader never
+reads the Schema bytes. Taking `SchemaFits` anyway keeps the statement
+uniform. -/
+theorem readFile_complete_of_fits {limits : Limits} {input : KBytes} {table : AbstractTable}
+    (wire : WholeWire limits input table)
+    (schema : SchemaFits limits input wire.schema.size wire.footer.fields)
+    (admitted : ∀ block ∈ wire.footer.blocks, ∀ rows
+      (record : RecordWire limits input wire.schema.size wire.footer.fields block rows),
+      RecordAdmitted limits input block record.metadataSize record.observed) :
+    readFile limits input = .ok table :=
+  Proofs.Formats.Feather.V2.ZstdComplete.readFile_complete_of_fits wire schema admitted
+
 end Silmaril.Formats.Feather.V2.Zstd
