@@ -5,14 +5,14 @@ public import Silmaril.Semantics.SQLite.Relational.Access.Symbol.Defs
 /-!
 # Theorems for symbol footprints
 
-## Transport laws
+## Transport laws (occurrence list)
 
 * `SymbolUse.transport_id`: identity map preserves each use.
 * `SymbolFootprint.transport_id`: identity map preserves the footprint.
 * `SymbolFootprint.transport_comp`: transport composes.
 * `SymbolFootprint.transport_union`: transport distributes over union.
 
-## Algebraic laws
+## Algebraic laws (occurrence list)
 
 * `SymbolFootprint.union_empty_left`, `union_empty_right`: empty is a unit.
 * `SymbolFootprint.mem_union_left`, `mem_union_right`: membership in unions.
@@ -21,6 +21,24 @@ public import Silmaril.Semantics.SQLite.Relational.Access.Symbol.Defs
 
 * `ofKind_subset`: filtered footprint is a subset.
 * `explicits_subset`: explicit-only footprint is a subset.
+
+## Set-view laws (hasSym on SymbolId)
+
+These project away occurrence order, multiplicity and resolution,
+giving the user's actual set view—"which symbols does the statement
+depend on?"
+
+* `SymbolFootprint.symbols_union`: projected symbols of a union are
+  the append of the projected symbols.
+* `SymbolFootprint.symbols_transport`: projected symbols of a
+  transported footprint are the image under the rename map.
+* `SymbolFootprint.not_hasSym_empty`: the empty footprint has no symbols.
+* `SymbolFootprint.hasSym_union`: set union at the `SymbolId` level.
+* `SymbolFootprint.hasSym_transport`: transport commutes with the set
+  view—`s` is in the transported footprint iff it is the image of some
+  symbol in the original.
+* `SymbolFootprint.mem_symbolIds_iff`: `symbolIds` is the finite
+  support of `hasSym`.
 -/
 
 @[expose] public section
@@ -132,5 +150,51 @@ theorem SymbolUse.transport_kind_of_preserves
     {m : SignatureMap} (hm : m.PreservesKind) (u : SymbolUse) :
     (u.transport m).symbol.kind = u.symbol.kind :=
   hm u.symbol
+
+-- ============================================================
+-- § 5. Set-view laws (hasSym on SymbolId)
+--
+-- These project away occurrence order, multiplicity and resolution
+-- and state the laws on `SymbolId` membership — the caller's
+-- primary set view.
+-- ============================================================
+
+/-- Projected symbols of a union are the append of the parts. -/
+theorem SymbolFootprint.symbols_union (f₁ f₂ : SymbolFootprint) :
+    (f₁ ++ f₂).symbols = f₁.symbols ++ f₂.symbols := by
+  cases f₁ with | mk uses₁ =>
+  cases f₂ with | mk uses₂ =>
+  simp only [symbols, Append.append, SymbolFootprint.union, List.map_append]
+
+/-- Projected symbols of a transported footprint are the image under
+    the signature map's rename. -/
+theorem SymbolFootprint.symbols_transport (f : SymbolFootprint) (m : SignatureMap) :
+    (f.transport m).symbols = f.symbols.map m.rename := by
+  cases f with | mk uses =>
+  simp only [symbols, transport, List.map_map]
+  rfl
+
+/-- The empty footprint has no symbols. -/
+theorem SymbolFootprint.not_hasSym_empty (s : SymbolId) :
+    ¬ SymbolFootprint.empty.hasSym s :=
+  List.not_mem_nil s
+
+/-- Union at the `SymbolId` level is set union: `s` is in the combined
+    footprint iff it is in either part. -/
+theorem SymbolFootprint.hasSym_union (f₁ f₂ : SymbolFootprint) (s : SymbolId) :
+    (f₁ ++ f₂).hasSym s ↔ f₁.hasSym s ∨ f₂.hasSym s := by
+  simp only [hasSym, symbols_union, List.mem_append]
+
+/-- Transport commutes with the set view: `s` is in the transported
+    footprint iff it is the image of some symbol in the original. -/
+theorem SymbolFootprint.hasSym_transport (f : SymbolFootprint) (m : SignatureMap)
+    (s : SymbolId) :
+    (f.transport m).hasSym s ↔ ∃ s', f.hasSym s' ∧ m.rename s' = s := by
+  simp only [hasSym, symbols_transport, List.mem_map]
+
+/-- `symbolIds` is the finite support of `hasSym`. -/
+theorem SymbolFootprint.mem_symbolIds_iff (f : SymbolFootprint) (s : SymbolId) :
+    s ∈ f.symbolIds ↔ f.hasSym s := by
+  simp only [symbolIds, hasSym, List.mem_dedup]
 
 end Silmaril.SQLite.Relational.Symbol

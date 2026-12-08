@@ -12,9 +12,11 @@ public import Silmaril.Semantics.SQLite.Relational.Access.Symbol.Thms
 § 5. Binary operator: `SELECT a + b FROM t`
 § 6. Implicit collation: `SELECT * FROM t ORDER BY name`
 § 7. Transport under signature map (rename UDF)
-§ 8. Cross-clause traversal: projection, WHERE, GROUP BY, HAVING, ORDER BY
+§ 8. Cross-clause combinators: projection, WHERE, GROUP BY, HAVING, ORDER BY
 § 9. INSERT with function in value expression
 § 10. UPDATE with operator in SET and predicate
+§ 11. Transport identity round-trip and union distribution
+§ 12. Set view (`hasSym`): membership, negation, union, transport
 -/
 
 @[expose] public section
@@ -160,7 +162,7 @@ example : renamedSumOfF.uses.length = sumOfF.uses.length := rfl
 example : (renamedSumOfF.uses.map (·.resolution)) = (sumOfF.uses.map (·.resolution)) := rfl
 
 -- ============================================================
--- § 8. Cross-clause traversal
+-- § 8. Cross-clause combinators
 --
 -- SELECT count(x), avg(y)
 -- FROM t
@@ -225,5 +227,46 @@ example : sumFWithCollation.transport .id = sumFWithCollation :=
 example : (sumOfF ++ orderByCollation).transport renameF =
     sumOfF.transport renameF ++ orderByCollation.transport renameF :=
   SymbolFootprint.transport_union _ _ _
+
+-- ============================================================
+-- § 12. Set view (hasSym): membership, negation, union, transport
+--
+-- The set view projects away occurrence order, multiplicity and
+-- resolution provenance, giving the caller's primary query:
+-- "does the statement depend on this symbol?"
+-- ============================================================
+
+/-- `sum` is in the footprint (set-level, independent of resolution). -/
+example : sumFWithCollation.hasSym ⟨"sum", .aggregate, .fixed 1⟩ := by decide
+
+/-- `f` is in the footprint. -/
+example : sumFWithCollation.hasSym ⟨"f", .scalar, .fixed 1⟩ := by decide
+
+/-- `NOCASE` collation is in the footprint. -/
+example : sumFWithCollation.hasSym ⟨"NOCASE", .collation, .unresolved⟩ := by decide
+
+/-- `+` operator is NOT in the footprint. -/
+example : ¬ sumFWithCollation.hasSym ⟨"+", .operator, .fixed 2⟩ := by decide
+
+/-- Set-level union: `sum` is in the left part. -/
+example : (sumOfF ++ orderByCollation).hasSym ⟨"sum", .aggregate, .fixed 1⟩ :=
+  (SymbolFootprint.hasSym_union ..).mpr (Or.inl (by decide))
+
+/-- Set-level union: `NOCASE` is in the right part. -/
+example : (sumOfF ++ orderByCollation).hasSym ⟨"NOCASE", .collation, .unresolved⟩ :=
+  (SymbolFootprint.hasSym_union ..).mpr (Or.inr (by decide))
+
+/-- After transport, the renamed symbol `g` is in the set. -/
+example : renamedSumOfF.hasSym ⟨"g", .scalar, .fixed 1⟩ := by decide
+
+/-- After transport, the original name `f` is gone from the set. -/
+example : ¬ renamedSumOfF.hasSym ⟨"f", .scalar, .fixed 1⟩ := by decide
+
+/-- `symbolIds` has 3 entries (one per distinct symbol). -/
+example : sumFWithCollation.symbolIds.length = 3 := rfl
+
+/-- `symbolIds` faithfully represents `hasSym`. -/
+example : (⟨"sum", .aggregate, .fixed 1⟩ : SymbolId) ∈ sumFWithCollation.symbolIds :=
+  (SymbolFootprint.mem_symbolIds_iff ..).mpr (by decide)
 
 end Silmaril.SQLite.Relational.Symbol.Examples

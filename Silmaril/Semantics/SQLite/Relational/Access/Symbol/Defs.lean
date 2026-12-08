@@ -5,46 +5,46 @@ public import Silmaril.Semantics.SQLite.Relational.Catalog.Defs
 /-!
 # Symbol footprints: resolved function, operator and collation dependencies
 
-The set of resolved symbols (scalar functions, aggregate functions, window
-functions, operators, collations) that a SQL statement **directly** uses.
-Direct use means a symbol that appears in the statement's own resolved AST,
-not the transitive effect of evaluating a UDF, expanding a view, or firing
-a trigger—those are separate concerns of the semantic evaluator.
+Syntax-independent algebra for the resolved symbols (scalar functions,
+aggregate functions, window functions, operators, collations) that a SQL
+statement **directly** uses.  Direct use means a symbol that appears in the
+statement's own resolved form, not the transitive effect of evaluating a
+UDF, expanding a view, or firing a trigger—those are separate concerns of
+the semantic evaluator.
 
-## Symbol identity
+## What is here
 
-A `SymbolId` bundles a name with its `SymbolKind` (scalar, aggregate,
-window, operator, collation) and, where available, an arity or overload
-tag.  Operators are recorded by their resolved name (e.g. `+` for
-`sqlite3_create_function("+", …)`).
+1. **Core types** (§ 1–2): `SymbolKind`, `SymbolId`, `Arity`, `Resolution`,
+   `SymbolUse`.
+2. **Occurrence list** (§ 3): `SymbolFootprint` stores a `List SymbolUse`
+   preserving occurrence order and resolution provenance.  Concatenation
+   (`++`) is order-sensitive; callers who need list-level properties
+   (e.g., statement position) work here.
+3. **Set view** (§ 3b): `SymbolFootprint.hasSym : … → SymbolId → Prop`
+   is the caller's primary query: "does the statement depend on `s`?"
+   It projects away occurrence order, multiplicity and resolution.
+   `symbolIds` is the finite enumeration.  Union and transport laws are
+   stated and proved on this view in `Thms.lean`.
+4. **Signature maps and transport** (§ 4): `SignatureMap` renames symbol
+   identities; `SymbolFootprint.transport` sends a footprint along a map.
+5. **Builder combinators** (§ 5): one-symbol builders (`scalarCall`,
+   `binaryOp`, `explicitCollation`, etc.) that construct footprints from
+   **pre-resolved inputs**.  The caller is trusted.
+6. **Clause-level combinators** (§ 6): `functionWithArgs`, `selectFootprint`,
+   etc. combine sub-footprints.  These are compositors, **not** an AST
+   walker; a complete extraction adapter walking the canonical scoped AST
+   (PR #9815 / task d3260f81) is a separate future module.
 
-## Explicit vs. implicit resolution
+## What is not here
 
-`Resolution` distinguishes:
-* `explicit`: the symbol name appears literally in the SQL text.
-* `implicit reason`: resolved by the engine—e.g., the default `BINARY`
-  collation, the implicit `=` operator in a natural join, the implicit
-  `typeof()` in `TYPEOF(x)`.  `reason` names the resolution rule.
-* `default`: a registered or built-in default applied when no symbol
-  is spelled out.
-
-The footprint records resolved dependencies when available and does not
-silently claim they are absent when only raw syntax is present.
-
-## Traversal
-
-The extraction adapter (not in this module) walks:
-* `SELECT` projections and `WHERE`/`HAVING` predicates
-* `GROUP BY`, `ORDER BY`, window `OVER` clauses
-* Aggregate and window function calls with nested arguments
-* `INSERT`/`UPDATE` value expressions and `DEFAULT` values
-* `CHECK` constraints and generated-column expressions (DDL context)
-* Nested sub-expressions (function arguments, `CASE`, `CAST`, etc.)
-
-## Transport
-
-A `SignatureMap` renames symbol identities (e.g., renaming a UDF).
-`SymbolFootprint.transport` sends a footprint along an injective map.
+- **No syntax traversal:** this module does not inspect or walk a SQL AST.
+  An extraction adapter consuming the scoped AST from `Silmaril.Semantics.
+  SQLite.SQL` (PR #9815) would produce a `SymbolFootprint`; it belongs in
+  a separate module.
+- **No physical access maps:** table/column read/write tracking is in the
+  sibling `Access/Defs.lean` (PR #9795), independently mergeable.
+- **No transitive effects:** a UDF's body, a view's expansion, a trigger's
+  action are not unfolded.  Only the directly referenced symbol is recorded.
 
 ## Coordination
 
@@ -52,8 +52,8 @@ This module imports only `Silmaril.Semantics.SQLite.Relational.Catalog.Defs`
 (for `FunctionKind`, `FunctionArity`).  It does **not** import the physical
 `AccessMap` from the sibling `Access/Defs.lean` (PR #9795) so the two can
 land independently.  A combined `StatementFootprint` bundling both is
-planned once both merge.  Coordinates with canonical scoped AST (d3260f81)
-and SQL signatures/institutions (a31e7283).
+planned once both merge.  Coordinates with canonical scoped AST (PR #9815 /
+d3260f81) and SQL signatures/institutions (a31e7283).
 -/
 
 @[expose] public section
@@ -231,6 +231,35 @@ def hasKind (f : SymbolFootprint) (k : SymbolKind) : Bool :=
 def symbolNames (f : SymbolFootprint) : List String :=
   (f.uses.map (·.symbol.name)).dedup
 
+-- ============================================================
+-- § 3b. Set view (independent of occurrence order and resolution)
+--
+-- The occurrence list (`uses`) preserves order and multiplicity, but
+-- the user's primary question is usually "does this statement depend
+-- on symbol `s`?", answered by `hasSym` on `SymbolId` — which
+-- projects away resolution, ordering and duplicates.
+-- ============================================================
+
+/-- Set-level membership: a symbol identity is used by the footprint,
+    independent of occurrence order, multiplicity and resolution
+    provenance.
+
+    Defined as `s ∈ f.symbols`, i.e., membership in the projected
+    list of `SymbolId`s.  Laws (`hasSym_union`, `hasSym_transport`)
+    are in `Thms.lean`. -/
+def hasSym (f : SymbolFootprint) (s : SymbolId) : Prop :=
+  s ∈ f.symbols
+
+instance instDecidableHasSym (f : SymbolFootprint) (s : SymbolId) :
+    Decidable (f.hasSym s) :=
+  inferInstanceAs (Decidable (s ∈ f.symbols))
+
+/-- The deduplicated list of symbol identities — the finite support
+    of `hasSym`.  List order is an artifact of the underlying
+    occurrence list; callers should not depend on it. -/
+def symbolIds (f : SymbolFootprint) : List SymbolId :=
+  f.symbols.dedup
+
 end SymbolFootprint
 
 -- ============================================================
@@ -268,7 +297,11 @@ def SymbolFootprint.transport (f : SymbolFootprint) (m : SignatureMap) : SymbolF
   ⟨f.uses.map (SymbolUse.transport m)⟩
 
 -- ============================================================
--- § 5. Builder combinators
+-- § 5. Builder combinators (inputs trusted)
+--
+-- These build single-symbol footprints from pre-resolved inputs.
+-- The caller is trusted to supply the correct resolved name, kind
+-- and arity; the builders do not inspect any AST.
 -- ============================================================
 
 /-- A scalar function call with known arity. -/
@@ -309,7 +342,13 @@ def defaultCollation (name : String := "BINARY") : SymbolFootprint :=
   .ofDefault ⟨name, .collation⟩
 
 -- ============================================================
--- § 6. Collecting symbols from expression structures
+-- § 6. Clause-level combinators (inputs trusted)
+--
+-- These combine sub-footprints from pre-extracted parts of a SQL
+-- statement.  They are compositors, NOT a syntax walker.  A complete
+-- extraction adapter walking the canonical scoped AST (PR #9815 /
+-- task d3260f81) would call these builders; it belongs in a separate
+-- module.
 -- ============================================================
 
 /-- Collect the symbol footprint from a list of sub-footprints (e.g.,
