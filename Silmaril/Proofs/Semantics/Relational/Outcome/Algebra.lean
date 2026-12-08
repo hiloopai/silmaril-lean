@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Semantics.Relational.Outcome.Defs
+public import Silmaril.Semantics.Relational.UB.Bind.Defs
 public import Mathlib.Order.GaloisConnection.Basic
 
 /-!
@@ -32,7 +33,7 @@ theorem eraseError_monotone :
 theorem toMixed_monotone :
     Monotone (UBOutcome.toMixed (Error := Error) (Value := Value) (Reason := Reason)) :=
   fun _ _ ⟨hr, hq⟩ =>
-    ⟨Set.image_subset _ hr, hq⟩
+    ⟨Set.image_mono hr, hq⟩
 
 /-- `eraseError ∘ toMixed = id`: erasing errors from an error-free mixed outcome
 recovers the original UB outcome. -/
@@ -41,7 +42,7 @@ theorem eraseError_toMixed (sem : UBOutcome Value Reason) :
   simp only [eraseError, UBOutcome.toMixed, Explicit.results, Explicit.reasons]
   exact Prod.ext (by
     ext v
-    simp only [Set.mem_preimage, Set.mem_image]
+    simp only [Set.mem_image]
     exact ⟨fun ⟨_, hv, hinj⟩ => Except.ok.inj hinj ▸ hv,
            fun hv => ⟨v, hv, rfl⟩⟩) rfl
 
@@ -50,8 +51,7 @@ results (errors are dropped). -/
 theorem toMixed_eraseError_results_subset (sem : MixedOutcome Error Value Reason) :
     (UBOutcome.toMixed (eraseError sem)).results ⊆ sem.results := by
   intro x hx
-  simp only [UBOutcome.toMixed, eraseError, Explicit.results, Set.mem_image,
-    Set.mem_preimage] at hx
+  simp only [UBOutcome.toMixed, eraseError, Explicit.results, Set.mem_image] at hx
   obtain ⟨v, hv, rfl⟩ := hx
   exact hv
 
@@ -114,31 +114,30 @@ theorem collapseUBToError_of_safe {ubError : Error}
   simp [collapseUBToError, safe]
 
 /-- collapseUBToError of an unsafe model returns the singleton error. -/
-theorem collapseUBToError_of_unsafe {ubError : Error}
-    {sem : MixedOutcome Error Value Reason} (unsafe : ¬ sem.Safe) :
+theorem collapseUBToError_of_not_safe {ubError : Error}
+    {sem : MixedOutcome Error Value Reason} (hunsafe : ¬ sem.Safe) :
     collapseUBToError ubError sem = {Except.error ubError} := by
   classical
-  simp [collapseUBToError, unsafe]
+  simp [collapseUBToError, hunsafe]
 
 /-! ## liftErrorToUB properties -/
 
 /-- liftErrorToUB on a safe model with no errors gives a safe result. -/
 theorem liftErrorToUB_safe_of_no_errors {inject : Error → Reason}
-    {sem : MixedOutcome Error Value Reason} (safe : sem.Safe)
+    {sem : MixedOutcome Error Value Reason} (hsafe : sem.Safe)
     (noErr : ∀ e, Except.error e ∉ sem.results) :
     (liftErrorToUB inject sem).Safe := by
-  simp only [liftErrorToUB, Explicit.Safe, Explicit.reasons]
-  rw [safe]
-  simp only [Set.empty_union]
-  rw [Set.image_eq_empty]
-  exact Set.eq_empty_of_forall_not_mem noErr
+  have hempty : {e : Error | Except.error e ∈ sem.results} = ∅ :=
+    Set.eq_empty_of_forall_not_mem noErr
+  simp only [liftErrorToUB, Explicit.Safe, Explicit.reasons, hsafe,
+    hempty, Set.image_empty, Set.empty_union]
 
 /-- `liftErrorToUB inject` is monotone in the standard `Explicit` order. -/
 theorem liftErrorToUB_monotone {inject : Error → Reason} :
     Monotone (liftErrorToUB inject (Error := Error) (Value := Value) (Reason := Reason)) :=
   fun _ _ ⟨hr, hq⟩ =>
     ⟨fun _ hv => hr hv,
-     Set.union_subset_union hq (Set.image_subset _ (fun _ he => hr he))⟩
+     Set.union_subset_union hq (Set.image_mono (fun _ he => hr he))⟩
 
 /-- `liftErrorToUB inject` retracts `UBOutcome.toMixed`: when there are no
 error results to lift, the round trip is the identity. -/
@@ -150,7 +149,7 @@ theorem liftErrorToUB_toMixed {inject : Error → Reason} (sem : UBOutcome Value
     ext v
     constructor
     · intro hv
-      simp only [Set.mem_setOf_eq, Set.mem_image] at hv
+      simp only [Set.mem_ofPred_eq, Set.mem_image] at hv
       obtain ⟨w, hw, hinj⟩ := hv
       exact Except.ok.inj hinj ▸ hw
     · intro hv
@@ -160,9 +159,9 @@ theorem liftErrorToUB_toMixed {inject : Error → Reason} (sem : UBOutcome Value
     rw [Set.union_eq_left]
     rintro _ ⟨e, he, rfl⟩
     exfalso
-    simp only [Set.mem_setOf_eq, Set.mem_image] at he
+    simp only [Set.mem_ofPred_eq, Set.mem_image] at he
     obtain ⟨_, _, habs⟩ := he
-    exact Except.noConfusion habs
+    cases habs
 
 /-- `eraseError sem ≤ liftErrorToUB inject sem`: erasing errors discards the
 error-derived UB reasons that lifting preserves. The results component is
@@ -193,11 +192,11 @@ theorem collapseUBToError_not_monotone :
   have hb_unsafe : ¬ b.Safe := by
     intro h
     have : () ∈ (∅ : Set Unit) := h ▸ Set.mem_singleton ()
-    exact Set.not_mem_empty _ this
+    contradiction
   have hca : collapseUBToError true a = ({Except.ok 0} : Set _) :=
     collapseUBToError_of_safe ha_safe
   have hcb : collapseUBToError true b = ({Except.error true} : Set _) :=
-    collapseUBToError_of_unsafe hb_unsafe
+    collapseUBToError_of_not_safe hb_unsafe
   have hmono := h hab
   rw [hca, hcb] at hmono
   have : Except.ok 0 ∈ ({Except.error true} : Set (Except Bool Nat)) :=
@@ -257,7 +256,7 @@ theorem safety_ne_explicit_order :
   · -- Explicit: a.reasons ⊆ b.reasons fails
     intro ⟨_, hr⟩
     have : true ∈ (∅ : Set Bool) := hr (Set.mem_singleton _)
-    exact Set.not_mem_empty _ this
+    contradiction
 
 /-- The safety order differs from catastrophic refinement.
 Catastrophic refinement has `impl.results ⊆ spec.results` (same direction
@@ -270,7 +269,7 @@ theorem safety_ne_catastrophic_refinement :
   · exact ⟨Set.subset_union_left, Set.empty_subset _⟩
   · intro ⟨_, hr⟩
     have : true ∈ (∅ : Set Bool) := hr (Set.mem_singleton _)
-    exact Set.not_mem_empty _ this
+    contradiction
 
 /-! ## Bind monotonicity counterexample -/
 
@@ -295,7 +294,7 @@ theorem bind_not_safety_monotone :
         (k : Except Empty Nat → MixedOutcome Empty Bool Unit),
       (SafetyOrd.mk a ≤ SafetyOrd.mk b) →
       (∀ x, SafetyOrd.mk (k x) ≤ SafetyOrd.mk (k x)) →
-      (SafetyOrd.mk (a.bind k) ≤ SafetyOrd.mk (b.bind k)) := by
+      (SafetyOrd.mk (Explicit.bind a k) ≤ SafetyOrd.mk (Explicit.bind b k)) := by
   intro h
   let a : MixedOutcome Empty Nat Unit := ({Except.ok 0}, ∅)
   let b : MixedOutcome Empty Nat Unit := ({Except.ok 0, Except.ok 1}, ∅)
@@ -312,22 +311,22 @@ theorem bind_not_safety_monotone :
   -- safety order: bind a k ≤ bind b k means (bind b k).reasons ⊆ (bind a k).reasons
   -- bind b k has reason () because .ok 1 ∈ b.results and k (.ok 1) has {()}
   -- bind a k has no reason () because .ok 1 ∉ a.results
-  have hbad : () ∈ (b.bind k).reasons := by
+  have hbad : () ∈ (Explicit.bind b k).reasons := by
     show () ∈ (∅ : Set Unit) ∪ ⋃ x ∈ ({Except.ok 0, Except.ok 1} : Set _), (k x).reasons
     apply Set.mem_union_right
     exact Set.mem_biUnion (Set.mem_union_right _ (Set.mem_singleton _))
       (Set.mem_singleton ())
-  have hgood : () ∉ (a.bind k).reasons := by
+  have hgood : () ∉ (Explicit.bind a k).reasons := by
     show () ∉ (∅ : Set Unit) ∪ ⋃ x ∈ ({Except.ok 0} : Set _), (k x).reasons
     intro hm
     rcases hm with hm | hm
-    · exact Set.not_mem_empty _ hm
+    · exact absurd hm id
     · simp only [Set.mem_iUnion] at hm
       obtain ⟨x, hx, hxm⟩ := hm
       rw [Set.mem_singleton_iff] at hx
       subst hx
       -- k (.ok 0) = ({.ok true}, ∅), so reasons = ∅
-      exact Set.not_mem_empty _ hxm
+      exact absurd hxm id
   exact hgood (hmono.2 hbad)
 
 /-! ## Deterministic embedding preserves safety order -/
@@ -365,7 +364,7 @@ theorem eval_safety_bot {Stmt State : Type*} :
 
 /-- `unitStateEquiv` is an order isomorphism: stateless `f ≤ g` iff
 `liftUnit f ≤ liftUnit g` pointwise. -/
-theorem unitStateEquiv_orderIso {Stmt : Type*} [PartialOrder Outcome]
+theorem unitStateEquiv_orderIso {Stmt Outcome : Type*} [PartialOrder Outcome]
     (f g : StatelessEval Stmt Outcome) :
     (∀ s, f s ≤ g s) ↔ (∀ s (u : Unit), unitStateEquiv f s u ≤ unitStateEquiv g s u) := by
   constructor
@@ -375,7 +374,7 @@ theorem unitStateEquiv_orderIso {Stmt : Type*} [PartialOrder Outcome]
     exact h s ()
 
 /-- The inverse direction: projecting preserves order. -/
-theorem projectUnit_le_iff {Stmt : Type*} [PartialOrder Outcome]
+theorem projectUnit_le_iff {Stmt Outcome : Type*} [PartialOrder Outcome]
     (f g : Eval Stmt Unit Outcome) :
     (∀ s, Eval.projectUnit f s ≤ Eval.projectUnit g s) ↔
     (∀ s (u : Unit), f s u ≤ g s u) := by
@@ -386,13 +385,13 @@ theorem projectUnit_le_iff {Stmt : Type*} [PartialOrder Outcome]
     exact h s ()
 
 /-- Round trip: `projectUnit ∘ liftUnit = id`. -/
-theorem projectUnit_liftUnit {Stmt : Type*} (f : StatelessEval Stmt Outcome) :
+theorem projectUnit_liftUnit {Stmt Outcome : Type*} (f : StatelessEval Stmt Outcome) :
     Eval.projectUnit (StatelessEval.liftUnit f) = f := rfl
 
 /-- Round trip: `liftUnit ∘ projectUnit = id`. -/
-theorem liftUnit_projectUnit {Stmt : Type*} (f : Eval Stmt Unit Outcome) :
+theorem liftUnit_projectUnit {Stmt Outcome : Type*} (f : Eval Stmt Unit Outcome) :
     StatelessEval.liftUnit (Eval.projectUnit f) = f :=
-  funext fun s => funext fun () => rfl
+  funext fun _ => funext fun () => rfl
 
 /-! ## PureOutcome embedding -/
 
@@ -411,20 +410,22 @@ theorem pureOutcome_toMixed_safe (s : PureOutcome Value) :
 
 /-! ## mapTotal laws -/
 
+variable {α β : Type*}
+
 /-- `mapTotal id = id`. -/
 theorem mapTotal_id (sem : UBOutcome α Reason) :
     mapTotal id sem = sem := by
-  simp [mapTotal, Set.image_id]
+  simp only [mapTotal, Set.image_id, Prod.mk.eta]
 
 /-- `mapTotal g ∘ mapTotal f = mapTotal (g ∘ f)`. -/
 theorem mapTotal_comp {γ : Type*} (f : α → β) (g : β → γ) (sem : UBOutcome α Reason) :
     mapTotal g (mapTotal f sem) = mapTotal (g ∘ f) sem := by
-  simp [mapTotal, Set.image_image]
+  simp only [mapTotal, Set.image_image, Function.comp_def]
 
 /-- `mapTotal` is monotone in the standard `Explicit` order. -/
 theorem mapTotal_monotone (f : α → β) :
     Monotone (mapTotal f (Reason := Reason)) :=
-  fun _ _ ⟨hr, hq⟩ => ⟨Set.image_subset _ hr, hq⟩
+  fun _ _ ⟨hr, hq⟩ => ⟨Set.image_mono hr, hq⟩
 
 /-! ## mapUBPartial laws -/
 
@@ -434,10 +435,10 @@ theorem mapUBPartial_ok (sem : UBOutcome α Reason) :
   simp only [mapUBPartial]
   exact Prod.ext (by
     ext b
-    simp only [Set.mem_setOf_eq]
+    simp only [Set.mem_ofPred_eq]
     exact ⟨fun ⟨a, ha, hinj⟩ => Except.ok.inj hinj ▸ ha,
            fun hb => ⟨b, hb, rfl⟩⟩)
-    (by simp [Set.eq_empty_iff_forall_notMem])
+    (by simp only [Set.eq_empty_iff_forall_notMem]; intro _ ⟨_, _, habs⟩; cases habs)
 
 /-- `mapUBPartial` is monotone in the standard `Explicit` order when the
 function is fixed. -/

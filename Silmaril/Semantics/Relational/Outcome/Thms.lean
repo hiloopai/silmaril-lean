@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Semantics.Relational.Outcome.Defs
+public import Silmaril.Semantics.Relational.UB.Bind.Defs
 public import Mathlib.Order.GaloisConnection.Basic
 import Silmaril.Proofs.Semantics.Relational.Outcome.Algebra
 
@@ -157,10 +158,10 @@ theorem collapseUBToError_of_safe {ubError : Error}
     collapseUBToError ubError sem = sem.results :=
   Proofs.Relational.Outcome.collapseUBToError_of_safe safe
 
-theorem collapseUBToError_of_unsafe {ubError : Error}
-    {sem : MixedOutcome Error Value Reason} (unsafe : ¬ sem.Safe) :
+theorem collapseUBToError_of_not_safe {ubError : Error}
+    {sem : MixedOutcome Error Value Reason} (hunsafe : ¬ sem.Safe) :
     collapseUBToError ubError sem = {Except.error ubError} :=
-  Proofs.Relational.Outcome.collapseUBToError_of_unsafe unsafe
+  Proofs.Relational.Outcome.collapseUBToError_of_not_safe hunsafe
 
 /-- `collapseUBToError` is **not** monotone. -/
 theorem collapseUBToError_not_monotone :
@@ -225,7 +226,7 @@ theorem bind_not_safety_monotone :
         (k : Except Empty Nat → MixedOutcome Empty Bool Unit),
       (SafetyOrd.mk a ≤ SafetyOrd.mk b) →
       (∀ x, SafetyOrd.mk (k x) ≤ SafetyOrd.mk (k x)) →
-      (SafetyOrd.mk (a.bind k) ≤ SafetyOrd.mk (b.bind k)) :=
+      (SafetyOrd.mk (Explicit.bind a k) ≤ SafetyOrd.mk (Explicit.bind b k)) :=
   Proofs.Relational.Outcome.bind_not_safety_monotone
 
 /-! ## Deterministic embedding -/
@@ -261,25 +262,25 @@ theorem stateless_safety_bot {Stmt : Type*} :
 /-! ## Unit-state isomorphism -/
 
 /-- `unitStateEquiv` preserves order: `f ≤ g ↔ liftUnit f ≤ liftUnit g`. -/
-theorem unitStateEquiv_orderIso {Stmt : Type*} [PartialOrder Outcome]
+theorem unitStateEquiv_orderIso {Stmt Outcome : Type*} [PartialOrder Outcome]
     (f g : StatelessEval Stmt Outcome) :
     (∀ s, f s ≤ g s) ↔ (∀ s (u : Unit), unitStateEquiv f s u ≤ unitStateEquiv g s u) :=
   Proofs.Relational.Outcome.unitStateEquiv_orderIso f g
 
 /-- Projecting a `Unit`-state evaluator preserves order. -/
-theorem projectUnit_le_iff {Stmt : Type*} [PartialOrder Outcome]
+theorem projectUnit_le_iff {Stmt Outcome : Type*} [PartialOrder Outcome]
     (f g : Eval Stmt Unit Outcome) :
     (∀ s, Eval.projectUnit f s ≤ Eval.projectUnit g s) ↔
     (∀ s (u : Unit), f s u ≤ g s u) :=
   Proofs.Relational.Outcome.projectUnit_le_iff f g
 
 /-- `projectUnit ∘ liftUnit = id`. -/
-theorem projectUnit_liftUnit {Stmt : Type*} (f : StatelessEval Stmt Outcome) :
+theorem projectUnit_liftUnit {Stmt Outcome : Type*} (f : StatelessEval Stmt Outcome) :
     Eval.projectUnit (StatelessEval.liftUnit f) = f :=
   Proofs.Relational.Outcome.projectUnit_liftUnit f
 
 /-- `liftUnit ∘ projectUnit = id`. -/
-theorem liftUnit_projectUnit {Stmt : Type*} (f : Eval Stmt Unit Outcome) :
+theorem liftUnit_projectUnit {Stmt Outcome : Type*} (f : Eval Stmt Unit Outcome) :
     StatelessEval.liftUnit (Eval.projectUnit f) = f :=
   Proofs.Relational.Outcome.liftUnit_projectUnit f
 

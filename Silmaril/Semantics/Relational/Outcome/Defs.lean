@@ -359,7 +359,7 @@ def unitStateEquiv : StatelessEval Stmt Outcome ≃ Eval Stmt Unit Outcome where
   toFun := StatelessEval.liftUnit
   invFun := Eval.projectUnit
   left_inv _ := rfl
-  right_inv f := funext fun s => funext fun () => rfl
+  right_inv _ := funext fun _ => funext fun () => rfl
 
 end UnitState
 
