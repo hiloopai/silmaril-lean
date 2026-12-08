@@ -52,6 +52,8 @@ def typeOfCode : Nat → Option ValueType
   | 10 => some .float64
   | 11 => some .utf8
   | 12 => some .binary
+  | 17 => some .largeUtf8
+  | 18 => some .largeBinary
   | _ => none
 
 /-- The legacy `Encoding` codes this profile admits. -/

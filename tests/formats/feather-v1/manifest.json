@@ -98,5 +98,37 @@
       "61 00 62",
       "c3 a9"
     ]
+  },
+  "largeUtf8": {
+    "file": "large-utf8.feather",
+    "bytes": 216,
+    "sha256": "75d864f28a14808539a9a73ec07ef5760d9452e03af28e301cb2d4eb8b13c23e",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "text:large_utf8 (one null)"
+    ],
+    "values": [
+      "",
+      null,
+      "a\u0000b",
+      "é",
+      "xyz"
+    ]
+  },
+  "largeBinary": {
+    "file": "large-binary.feather",
+    "bytes": 216,
+    "sha256": "3f44da2088cc6a03eb8f63ac7b6691e722fa69034f40edcc7e8d0a52c68fbbba",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "blob:large_binary (one null)"
+    ],
+    "values": [
+      "ff fe",
+      "",
+      null,
+      "61 00 62",
+      "c3 a9"
+    ]
   }
 }

@@ -58,7 +58,7 @@ def frame (input : KBytes) (framed : Framed input) : LegacyFraming input :=
 def fixtureFraming : LegacyFraming fixture := frame fixture (by decide)
 
 def expected : List PhysicalColumn := [
-  ⟨"blob", [some ⟨#[0xff, 0xfe]⟩, some ⟨#[]⟩, none, some ⟨#[0x61, 0x00, 0x62]⟩,
+  ⟨"blob", .binary, [some ⟨#[0xff, 0xfe]⟩, some ⟨#[]⟩, none, some ⟨#[0x61, 0x00, 0x62]⟩,
     some ⟨#[0xc3, 0xa9]⟩]⟩]
 
 def readAsExpected : Except ProfileError (List PhysicalColumn) → Bool

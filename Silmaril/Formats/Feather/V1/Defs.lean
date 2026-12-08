@@ -22,8 +22,8 @@ public structure AbstractTable where
 /-- The legacy `Type` values this dialect models: `BOOL` (0), the signed
 integers `INT8` (1), `INT16` (2), `INT32` (3) and `INT64` (4), the unsigned
 integers `UINT8` (5), `UINT16` (6), `UINT32` (7) and `UINT64` (8), `FLOAT` (9),
-`DOUBLE` (10), `UTF8` (11) and `BINARY` (12). The other IDL types are not
-modelled. -/
+`DOUBLE` (10), `UTF8` (11), `BINARY` (12), `LARGE_UTF8` (17) and
+`LARGE_BINARY` (18). The other IDL types are not modelled. -/
 public inductive ValueType where
   | int32
   | utf8
@@ -38,6 +38,8 @@ public inductive ValueType where
   | float32
   | float64
   | binary
+  | largeUtf8
+  | largeBinary
   deriving DecidableEq, Repr
 
 public inductive Encoding where
@@ -229,6 +231,8 @@ def decodeType : Nat → Except Error ValueType
   | 10 => pure .float64
   | 11 => pure .utf8
   | 12 => pure .binary
+  | 17 => pure .largeUtf8
+  | 18 => pure .largeBinary
   | value => throw (.unsupportedType value)
 
 def decodeEncoding : Nat → Except Error Encoding
