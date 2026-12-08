@@ -1,0 +1,73 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.Thms
+import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamSTreeWriter
+
+/-! # The production writer's bytes for nested structured bodies, read back exactly in Core
+
+For every `STree` `e`, with nested value blocks and value `if`s at any depth, these theorems hold:
+* **Writer success** (`emits_stBody`): the expression writer emits exactly `stBodyBytes e` from
+  any state. The body is hint-free (`hasHints_stBcode`) and fixed by empty hint attachment
+  (`attachHints_stBcode`).
+* **Body grammar** (`stBody_grammar`): `stBodyBytes e` is in the Core expression grammar at
+  `stCode e`. The proof is an induction on the tree over the Core grammar's `local.get`, `block`
+  and `if … else …` rules and sequences. The `i32` opcodes come from the bridge's merged
+  `binOp_encodes`, through `OneFuncWriter`.
+* **Exact Core read-back** (`stOut_writer`): production `Binary.outputBytes (stOut e)` is
+  `frameBytes (stBodyBytes e)`, with the `name` custom section. Those bytes are in `Encodes` at
+  `treeMod .i32 (stCode e)`, and `decodeModule` and `decode?` return exactly that module. This is
+  read-back at the Core level, not byte identity.
+
+**The only hypothesis** is the size bound `stLen e + 8 < 2 ^ 32`, which is the code section's
+`u32` size. `stBytes_length` gives `stLen` in closed form. There is no fuel, no nesting bound and
+no rotation restriction.
+
+**Not claimed here.** Resolve producing `stOut e` from the lowered text `oneFuncLowered .i32
+(stTcode e)` is the R lane. Lowering a source to that text is the lowering lane. Neither is
+assumed; they compose with these theorems once proved.
+-/
+
+@[expose] public section
+
+namespace Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter
+
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile.Param
+open Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
+
+theorem hasHints_stBcode (e : STree) : Binary.hasHints (stBcode e) = false :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.STreeWriter.hasHints_stBcode e
+
+theorem attachHints_stBcode (e : STree) : Target.attachHints [] (stBcode e) = .ok (stBcode e) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.STreeWriter.attachHints_stBcode e
+
+/-- **Writer success on the body.** -/
+theorem emits_stBody (e : STree) :
+    Binary.Decode.Emits (Binary.expr (stBcode e)) (stBodyBytes e) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.STreeWriter.emits_stBody e
+
+/-- **The body's bytes are in the Core grammar.** -/
+theorem stBody_grammar (e : STree) :
+    Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all (stBodyBytes e)
+      (stCode e) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.STreeWriter.stBody_grammar e
+
+theorem dataIdxs_stCode (e : STree) :
+    Silmaril.Wasm.Binary.Core.Expr.dataIdxs (stCode e) = [] :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.STreeWriter.dataIdxs_stCode e
+
+theorem stBytes_length (e : STree) : (stBytes e).length = stLen e :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.STreeWriter.stBytes_length e
+
+/-- **Production writer and exact Core read-back** for any nested structured body, under the
+code section's size bound only. -/
+theorem stOut_writer {e : STree} (hsz : stLen e + 8 < 2 ^ 32) :
+    Binary.outputBytes (stOut e) = .ok ⟨(frameBytes (stBodyBytes e)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Encodes (frameBytes (stBodyBytes e)) (treeMod .i32 (stCode e)) ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (stBodyBytes e)).toArray⟩ =
+        .ok (treeMod .i32 (stCode e)) ∧
+      Silmaril.Wasm.Binary.Core.decode? ⟨(frameBytes (stBodyBytes e)).toArray⟩ =
+        some (treeMod .i32 (stCode e)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.STreeWriter.stOut_writer hsz
+
+end Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter
