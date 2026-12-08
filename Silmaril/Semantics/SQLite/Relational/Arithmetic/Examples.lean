@@ -9,7 +9,14 @@ meta import Silmaril.Semantics.SQLite.Relational.Arithmetic.Defs
 ## Executable SQLite tests
 
 Each `#guard` or `example` is a kernel-checked computation verifying the evaluator against
-documented SQLite behavior. Where SQLite output is cited, it was checked against SQLite 3.45.
+documented SQLite behavior. All cited SQLite outputs were verified against SQLite 3.46.1.
+
+## Semantic scope
+
+This model covers integer and real arithmetic with NULL propagation. Text/blob operands
+yield NULL (not the numeric parsing that real SQLite performs: `'abc' + 1 → 1`). The `%`
+operator on real or mixed operands returns NULL (real SQLite casts to int and computes `%`).
+See the Limitations section in `Defs.lean`.
 
 ## Divergent overflow example
 
@@ -93,7 +100,9 @@ SQLite: `SELECT NULL + 1;` → NULL -/
 #guard (Expr.binop .add (.lit .null) (.lit (.integer 1))).evalSqlite testOps emptyEnv ==
   .value .null
 
--- Text/blob operands → NULL (not a numeric type for arithmetic)
+-- Text/blob operands → NULL in our model (scope: we do not model text→numeric parsing)
+-- Note: real SQLite parses text as numeric: SELECT 'abc' + 1 → 1 (since 'abc' parses as 0).
+-- Our model deliberately maps text/blob to NULL; see NumericValue.ofSql.
 #guard (Expr.binop .add (.lit (.text (.utf8 "abc"))) (.lit (.integer 1))).evalChecked testOps emptyEnv ==
   .value .null
 
@@ -103,19 +112,27 @@ SQLite: `SELECT NULL + 1;` → NULL -/
 
 /-! ### Division by zero
 
-SQLite: `SELECT 1 / 0;` → NULL, but we model it as an explicit error to distinguish it
-from NULL propagation. Both modes agree. -/
+SQLite: `SELECT 1 / 0;` → NULL.
+Ref: vdbe.c OP_Divide, `goto arithmetic_result_is_null`.
 
+Checked mode returns `.error .divisionByZero`; SQLite mode returns `.value .null`.
+This is a genuine divergence: the `noOverflow` predicate excludes division by zero. -/
+
+-- Checked mode: division by zero is an explicit error
 #guard (Expr.binop .div (.lit (.integer 1)) (.lit (.integer 0))).evalChecked testOps emptyEnv ==
   .error .divisionByZero
-#guard (Expr.binop .div (.lit (.integer 1)) (.lit (.integer 0))).evalSqlite testOps emptyEnv ==
-  .error .divisionByZero
 
--- Remainder by zero
+-- SQLite mode: division by zero returns NULL
+-- Verified: SELECT 1/0 → NULL, SELECT typeof(1/0) → null
+#guard (Expr.binop .div (.lit (.integer 1)) (.lit (.integer 0))).evalSqlite testOps emptyEnv ==
+  .value .null
+
+-- Remainder by zero: same divergence
+-- Verified: SELECT 10%0 → NULL
 #guard (Expr.binop .rem (.lit (.integer 10)) (.lit (.integer 0))).evalChecked testOps emptyEnv ==
   .error .divisionByZero
 #guard (Expr.binop .rem (.lit (.integer 10)) (.lit (.integer 0))).evalSqlite testOps emptyEnv ==
-  .error .divisionByZero
+  .value .null
 
 /-! ### Unknown functions -/
 
@@ -180,31 +197,44 @@ The result is not an error. -/
 /-! ### Negation overflow: `-(Int64.minValue)`
 
 * Checked mode: overflow (since `-(-2^63)` does not fit in signed 64 bits).
-* SQLite mode: wraps to `Int64.minValue` (SQLite: `SELECT -(-9223372036854775808);` → `-9223372036854775808`). -/
+* SQLite mode: promotes to REAL. SQLite compiles unary negation as `OP_Subtract(0, x)`,
+  so minValue negation goes through the overflow-to-REAL promotion path.
+  Verified: `SELECT -(-9223372036854775808);` → `9.22337203685478e+18` (typeof=real).
+  Verified via EXPLAIN: uses OP_Subtract, not OP_Negate. -/
 
 #guard (Expr.neg (.lit (.integer Int64.minValue))).evalChecked testOps emptyEnv ==
   .error .overflow
-#guard (Expr.neg (.lit (.integer Int64.minValue))).evalSqlite testOps emptyEnv ==
-  .value (.integer Int64.minValue)
+
+-- SQLite promotes minValue negation to REAL (not wrapping!)
+#guard match (Expr.neg (.lit (.integer Int64.minValue))).evalSqlite testOps emptyEnv with
+  | .value (.real _) => true
+  | _ => false
+
+-- The two modes genuinely disagree on minValue negation
+#guard (Expr.neg (.lit (.integer Int64.minValue))).evalChecked testOps emptyEnv ≠
+  (Expr.neg (.lit (.integer Int64.minValue))).evalSqlite testOps emptyEnv
 
 /-! ### Division overflow: `minValue / -1`
 
 * Checked mode: overflow (since `2^63` does not fit in signed 64 bits).
-* SQLite mode: wraps silently to `Int64.minValue`.
-  `SELECT (-9223372036854775808) / (-1);` in SQLite returns `-9223372036854775808`.
-  This is a known SQLite quirk; the statement bridge should NOT rely on this wrapping
-  to produce a correct signed integer result. -/
+* SQLite mode: promotes to REAL (`goto fp_math` in vdbe.c OP_Divide).
+  Verified: `SELECT (-9223372036854775808) / (-1);` → `9.22337203685478e+18` (typeof=real).
+  Ref: vdbe.c OP_Divide, `if( iA==-1 && iB==SMALLEST_INT64 ) goto fp_math`. -/
 
 #guard (Expr.binop .div (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalChecked testOps emptyEnv ==
   .error .overflow
-#guard (Expr.binop .div (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalSqlite testOps emptyEnv ==
-  .value (.integer Int64.minValue)
 
--- The two modes disagree on minValue / -1
+-- SQLite promotes minValue / -1 to REAL (not wrapping to minValue!)
+#guard match (Expr.binop .div (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalSqlite testOps emptyEnv with
+  | .value (.real _) => true
+  | _ => false
+
+-- The two modes genuinely disagree on minValue / -1
 #guard (Expr.binop .div (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalChecked testOps emptyEnv ≠
   (Expr.binop .div (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalSqlite testOps emptyEnv
 
 -- Remainder: minValue % -1 = 0 in both modes (no overflow for remainder)
+-- Verified: SELECT (-9223372036854775808) % (-1) → 0 (typeof=integer)
 #guard (Expr.binop .rem (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalChecked testOps emptyEnv ==
   .value (.integer 0)
 #guard (Expr.binop .rem (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalSqlite testOps emptyEnv ==
@@ -265,7 +295,7 @@ private def absEnv : FunEnv where
 #guard (Expr.neg (Expr.binop .add (.lit (.integer 3)) (.lit (.integer 4)))).evalChecked testOps emptyEnv ==
   .value (.integer (-7))
 
--- Error propagation: (1/0) + 2 = divisionByZero
+-- Error propagation: (1/0) + 2 = divisionByZero (checked mode)
 #guard (Expr.binop .add
   (Expr.binop .div (.lit (.integer 1)) (.lit (.integer 0)))
   (.lit (.integer 2))).evalChecked testOps emptyEnv ==

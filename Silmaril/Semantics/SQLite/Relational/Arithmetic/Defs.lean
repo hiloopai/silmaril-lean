@@ -11,8 +11,10 @@ A tiny expression language over SQLite values with two evaluation modes:
   Every intermediate must fit in `Int64`; overflow on any path is flagged.
 * **SQLite mode** follows SQLite's numeric semantics: overflowing integer `+`, `-`, `*`
   promotes both operands to `REAL` (IEEE 754 binary64) and retries the operation in
-  floating point. Integer division and remainder that would divide by zero are distinct
-  errors; NULL propagates.
+  floating point. Division by zero (integer or real) returns NULL. Integer
+  `minValue / -1` promotes to REAL. Unary negation of minValue promotes to REAL
+  (SQLite compiles `-x` as `OP_Subtract(0, x)`). The `%` operator on real operands
+  is not modeled in this core (returns NULL). NULL propagates.
 
 The function environment is parameterized: callers declare available functions by name,
 arity and sort, with outcomes. `sin`/`cos` are optional interpreted examples; SQLite math
@@ -29,9 +31,12 @@ mapping NULL to NULL and text/blob to NULL (the operand-conversion rule for arit
 
 ## Limitations
 
-* No text or blob arithmetic (concatenation, LIKE, etc.).
+* No text or blob arithmetic (concatenation, LIKE, etc.). Text operands yield NULL
+  in this model; real SQLite parses text as numeric (e.g., `'abc'` → `0`).
 * Binary64 operations are parameterized (`RealOps`), not axiomatized to full IEEE 754.
   A concrete lawful instance can be supplied separately.
+* The `%` (remainder) operator on real or mixed operands is not modeled: both modes
+  return NULL. Real SQLite casts operands to `i64`, computes `%`, and returns REAL.
 * No aggregate or window functions in this core; only scalar functions.
 -/
 
@@ -49,9 +54,10 @@ inductive NumericValue where
   | real (value : Real)
   deriving DecidableEq, Repr
 
-/-- Extract the numeric content of a SQL value. Text and blob yield NULL for arithmetic
-(SQLite returns NULL for `SELECT 'abc' + 1` when the text is not numeric). This models
-the operand-conversion rule, not the full CAST or affinity system. -/
+/-- Extract the numeric content of a SQL value. Text and blob yield NULL for arithmetic.
+Note: real SQLite parses text as numeric (`'abc'` → `0`, so `SELECT 'abc' + 1` → `1`);
+this model maps text/blob to NULL instead, a deliberate scope restriction. We model the
+numeric operand-conversion rule, not the full CAST or text-to-numeric affinity system. -/
 def NumericValue.ofSql : SqlValue → NumericValue
   | .null => .null
   | .integer i => .integer i
@@ -244,7 +250,7 @@ def evalBinopChecked (ops : RealOps) (op : BinOp) (lhs rhs : NumericValue) : Eva
     | .div => match ops.div a b with
       | some r => .value (.real r)
       | none => .value .null  -- real div by 0.0 → NULL in SQLite
-    | .rem => .error .typeError  -- real % real is not defined in SQLite
+    | .rem => .value .null  -- real % real: not modeled (SQLite casts to int; see Limitations)
   | .integer a, .real b =>
     match ops.ofInt64 a with
     | some ra => evalBinopChecked ops op (.real ra) (.real b)
@@ -326,13 +332,26 @@ def evalBinopSqlite (ops : RealOps) (op : BinOp) (lhs rhs : NumericValue) : Eval
           | none => .value .null
         | _, _ => .value .null
     | .div =>
-      if b == 0 then .error .divisionByZero
+      -- SQLite: SELECT 1/0 → NULL.
+      -- Ref: vdbe.c OP_Divide, `if( iA==0 ) goto arithmetic_result_is_null`.
+      if b == 0 then .value .null
+      -- SQLite: minValue / -1 promotes to REAL (`goto fp_math`).
+      -- Ref: vdbe.c OP_Divide, `if( iA==-1 && iB==SMALLEST_INT64 ) goto fp_math`.
+      -- Verified: SELECT (-9223372036854775808)/(-1) → 9.22e+18 (typeof=real).
+      else if a == Int64.minValue && b == Int64.ofInt (-1) then
+        match ops.ofInt64 a, ops.ofInt64 b with
+        | some ra, some rb =>
+          match ops.div ra rb with
+          | some r => .value (.real r)
+          | none => .value .null
+        | _, _ => .value .null
       else
-        -- SQLite integer division: truncate toward zero (C99), no overflow promotion
-        -- minValue / -1 = minValue in SQLite (wraps silently)
+        -- Normal integer division: truncate toward zero (C99 convention).
         .value (.integer (Int64.ofInt (a.toInt.tdiv b.toInt)))
     | .rem =>
-      if b == 0 then .error .divisionByZero
+      -- SQLite: SELECT 1%0 → NULL. Ref: vdbe.c OP_Remainder.
+      -- minValue % -1 = 0 (normal INTEGER path, no promotion needed).
+      if b == 0 then .value .null
       else .value (.integer (Int64.ofInt (a.toInt.tmod b.toInt)))
   | .real a, .real b =>
     match op with
@@ -348,7 +367,7 @@ def evalBinopSqlite (ops : RealOps) (op : BinOp) (lhs rhs : NumericValue) : Eval
     | .div => match ops.div a b with
       | some r => .value (.real r)
       | none => .value .null
-    | .rem => .error .typeError
+    | .rem => .value .null  -- real % real: not modeled (SQLite casts to int; see Limitations)
   | .integer a, .real b =>
     match ops.ofInt64 a with
     | some ra => evalBinopSqlite ops op (.real ra) (.real b)
@@ -358,14 +377,24 @@ def evalBinopSqlite (ops : RealOps) (op : BinOp) (lhs rhs : NumericValue) : Eval
     | some rb => evalBinopSqlite ops op (.real a) (.real rb)
     | none => .value .null
 
-/-- Evaluate a unary negation in SQLite mode. SQLite wraps minValue negation:
-`SELECT -(-9223372036854775808)` returns `-9223372036854775808`. -/
+/-- Evaluate a unary negation in SQLite mode. SQLite compiles unary negation as
+`OP_Subtract(0, x)`, so minValue negation goes through the overflow-to-REAL promotion
+path. Verified: `SELECT -(-9223372036854775808)` → `9.22e+18` (typeof=real).
+Ref: EXPLAIN confirms OP_Subtract, not OP_Negate. -/
 def evalNegSqlite (ops : RealOps) (v : NumericValue) : EvalResult :=
   match v with
   | .null => .value .null
   | .integer a =>
-    -- SQLite wraps: -(minValue) = minValue
-    .value (.integer (Int64.ofInt (-a.toInt)))
+    match checkedNeg a with
+    | some r => .value (.integer r)
+    | none =>
+      -- minValue negation overflow: promote to REAL (OP_Subtract(0, x) semantics).
+      match ops.ofInt64 a with
+      | some ra =>
+        match ops.neg ra with
+        | some r => .value (.real r)
+        | none => .value .null
+      | none => .value .null
   | .real a => match ops.neg a with
     | some r => .value (.real r)
     | none => .value .null
@@ -393,20 +422,22 @@ def Expr.evalSqlite (ops : RealOps) (env : FunEnv) : Expr → EvalResult
 
 /-! ## Non-overflow predicate -/
 
-/-- A structural/evaluation-based predicate asserting that no intermediate integer
-computation on any evaluated path overflows signed 64-bit bounds. This tracks
-*intermediates*, not just the representability of the final result. -/
+/-- A structural/evaluation-based predicate asserting that no intermediate arithmetic
+operation on any evaluated path produces an error in checked mode. This covers
+overflow, division by zero, and other arithmetic errors — all cases where checked
+and SQLite modes may disagree. Function-implementation errors are opaque and not
+tracked by this predicate. -/
 def Expr.noOverflow (ops : RealOps) (env : FunEnv) : Expr → Prop
   | .lit _ => True
   | .binop op lhs rhs =>
     lhs.noOverflow ops env ∧ rhs.noOverflow ops env ∧
     (∀ lv rv, lhs.evalChecked ops env = .value lv →
               rhs.evalChecked ops env = .value rv →
-              ∀ e, evalBinopChecked ops op lv rv ≠ .error e ∨ e ≠ .overflow)
+              ∀ e, evalBinopChecked ops op lv rv ≠ .error e)
   | .neg operand =>
     operand.noOverflow ops env ∧
     (∀ v, operand.evalChecked ops env = .value v →
-          ∀ e, evalNegChecked ops v ≠ .error e ∨ e ≠ .overflow)
+          ∀ e, evalNegChecked ops v ≠ .error e)
   | .call name args =>
     (∀ arg, arg ∈ args → arg.noOverflow ops env) ∧
     -- Function calls themselves don't produce overflow in this model;
