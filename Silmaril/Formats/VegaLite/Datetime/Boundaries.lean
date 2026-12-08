@@ -1,10 +1,12 @@
 module
 
 import Silmaril.Formats.VegaLite.Datetime.Temporal
+import Silmaril.Formats.VegaLite.Datetime.D3Format
 import Silmaril.Formats.VegaLite.Data.Defs
 import Silmaril.Formats.VegaLite.Json.Defs
 import Silmaril.Numeric.TimeZone.Named.Iana2025b.Defs
 meta import Silmaril.Formats.VegaLite.Datetime.Temporal
+meta import Silmaril.Formats.VegaLite.Datetime.D3Format
 meta import Silmaril.Numeric.TimeZone.Named.Iana2025b.Defs
 meta import Silmaril.Numeric.TimeZone.Named.Defs
 meta import Silmaril.Numeric.TimeZone.Defs
@@ -107,7 +109,7 @@ example : projectWithCap (.epochMillis (-1000)) .utcMillis = .ok ⟨-1000000000�
 /-- Pre-epoch with reject policy: `checkPreEpochPolicy` rejects. -/
 example : checkPreEpochPolicy ⟨-1⟩
     { timezoneModel := .utcOnly, maxPrecision := .millisecond,
-      preEpoch := .reject, d3Parse := .opaque } =
+      preEpoch := .reject } =
     .error (.preEpochBoundary (-1)) := by
   simp [checkPreEpochPolicy]
 
@@ -386,7 +388,7 @@ example : (TemporalCap.ofNamedZone Silmaril.Numeric.TimeZone.Iana2025b.newYork20
 
 /-- `canResolveAll` for unknown local: false (can't resolve component datetimes). -/
 example : ({ timezoneModel := .unknownLocal, maxPrecision := .millisecond,
-             preEpoch := .allow, d3Parse := .opaque : TemporalCap}).canResolveAll = false := by
+             preEpoch := .allow : TemporalCap}).canResolveAll = false := by
   simp [TemporalCap.canResolveAll]
 
 /-- `defaultsToUtc` for UTC: true. -/
@@ -510,25 +512,22 @@ Earliest picks 1762059600, latest picks 1762063200. -/
     (.namedZone newYork2025 .latest)) =
   .ok ⟨wallNs 1762063200⟩
 
-/- ## 10e. Total bridge: localToUtcTotal
+/- ## 10e. Legacy bridge: legacyLocalToUtc?
 
-The total bridge function provides the TemporalConfig-compatible
-`Int → Int` interface. Identity fallback for gaps/out-of-range. -/
+The legacy bridge returns `Option (Int → Int)`: `some` for simple
+timezone models, `none` for named zones (which require the failable
+`applyTimezoneModel` path). This replaces `localToUtcTotal`, which
+silently fell back to the identity for named-zone errors. -/
 
--- Normal: same as failable path
-#guard nyEarliest.localToUtcTotal (wallNs 1736942400) = wallNs 1736960400
+-- Named zone: legacy bridge returns none (no silent identity fallback)
+#guard nyEarliest.legacyLocalToUtc?.isNone = true
+#guard nyLatest.legacyLocalToUtc?.isNone = true
 
--- Gap: identity fallback (wall nanoseconds returned as-is)
-#guard nyEarliest.localToUtcTotal (wallNs 1741487400) = wallNs 1741487400
+-- UTC: legacy bridge returns some (identity)
+#guard TemporalCap.utcMillis.legacyLocalToUtc?.isSome = true
 
--- Fold: earliest policy picks the EDT preimage
-#guard nyEarliest.localToUtcTotal (wallNs 1762045200) = wallNs 1762059600
-
--- Fold: latest policy picks the EST preimage
-#guard nyLatest.localToUtcTotal (wallNs 1762045200) = wallNs 1762063200
-
--- Outside support: identity fallback
-#guard nyEarliest.localToUtcTotal (wallNs 0) = wallNs 0
+-- Fixed offset: legacy bridge returns some
+#guard (TemporalCap.fixedOffsetMillis 330).legacyLocalToUtc?.isSome = true
 
 /- ## 10f. UTC flag overrides named zone
 
@@ -543,3 +542,58 @@ Component datetimes with `utc = true` bypass the zone entirely. -/
 #guard nyLatest.resolvePolicy?.isSome = true
 #guard TemporalCap.utcMillis.zoneName? = none
 #guard TemporalCap.utcMillis.namedZone? = none
+
+/- ## 11. D3 format capability integration
+
+The D3 format capability is wired into TemporalCap as
+`d3Format : Option D3FormatCap`. These assertions verify the
+integration between the parametric temporal model and the D3
+pattern classification/format/parse infrastructure. -/
+
+open Silmaril.Formats.VegaLite.Datetime.D3Format
+
+/- 11a. TemporalCap d3Format field -/
+
+-- Standard capabilities carry D3 format
+#guard TemporalCap.utcMillis.d3Format.isSome = true
+#guard (TemporalCap.ofStrategy { defaultUtc := true }).d3Format.isSome = true
+#guard (TemporalCap.ofNamedZone newYork2025 .earliest).d3Format.isSome = true
+
+-- jsDate has no D3 format (opaque patterns)
+#guard TemporalCap.jsDate.d3Format.isNone = true
+
+/- 11b. D3 pattern classification through capability -/
+
+-- Classify via the standard capability
+#guard (D3FormatCap.standard.classifyPattern "%Y-%m-%d").isNumericOnly = true
+#guard (D3FormatCap.standard.classifyPattern "%B %d, %Y").isNumericOnly = false
+#guard (D3FormatCap.standard.classifyPattern "%H:%M:%S.%f").isNumericOnly = true
+
+/- 11c. D3 format/parse through capability -/
+
+-- Format through standard capability
+#guard D3FormatCap.standard.format
+    (D3FormatCap.standard.classifyPattern "%Y-%m-%d")
+    { year := 2025, month := 3, day := 9 } none none =
+  .ok "2025-03-09"
+
+-- Parse through standard capability
+#guard D3FormatCap.standard.parse
+    (D3FormatCap.standard.classifyPattern "%Y-%m-%d")
+    "2025-03-09" =
+  .ok { year := 2025, month := 3, day := 9 }
+
+/- 11d. Locale-dependent directives produce typed errors -/
+
+-- %B without locale → localeRequired error with specific requirement
+#guard (D3FormatCap.standard.format
+    (D3FormatCap.standard.classifyPattern "%B %d, %Y")
+    { year := 2025, month := 3, day := 9 } none none).isOk = false
+
+-- %Z without offset string → localeRequired error
+#guard (D3FormatCap.standard.format
+    (D3FormatCap.standard.classifyPattern "%Z")
+    {} none none).isOk = false
+
+-- Unsupported directives are enumerable
+#guard (D3FormatCap.standard.classifyPattern "%B %p %Z").unsupportedDirectives.length = 3

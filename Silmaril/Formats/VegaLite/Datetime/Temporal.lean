@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.VegaLite.Datetime.Defs
+public import Silmaril.Formats.VegaLite.Datetime.D3Format
 public import Silmaril.Numeric.TimeZone.Named.Defs
 
 /-! # Parametric temporal capabilities for Vega-Lite
@@ -49,14 +50,18 @@ The failable path (`applyTimezoneModel`) returns a `DatetimeError` for
 gaps and out-of-range inputs. The total bridge (`localToUtcTotal`) uses
 an identity fallback for the TemporalConfig interface.
 
-## D3 parse support
+## D3 format capability
 
-The `D3ParseSupport` enum has two levels: `.opaque` (patterns passed
-through) and `.validateOnly` (the existing `validatePattern` function
-checks that all `%`-directives map to supported Gregorian calendar
-fields). The repo does not contain a D3 time-format parse executor,
-so no `.execute` level is offered; callers that need actual parsing
-supply it externally.
+The `D3FormatCap` structure (from `Datetime.D3Format`) is a real
+capability interface carrying concrete pattern classification, format,
+and parse functions — not a flags enum. The standard implementation
+(`D3FormatCap.standard`) covers the numeric directive subset
+(`%Y %m %d %H %M %S %L %f`); callers that need locale-dependent
+directives supply a `D3Locale` or an alternative implementation.
+
+`TemporalCap.d3Format` is `Option D3FormatCap`: `none` means
+patterns are opaque (passed through without validation or execution);
+`some cap` provides concrete format/parse capability.
 -/
 
 @[expose] public section
@@ -109,26 +114,19 @@ inductive PreEpochPolicy where
   | allow
   deriving DecidableEq, Repr
 
-/-! ## D3 parse support -/
+/-! ## D3 format capability (re-exported from D3Format)
 
-/-- What D3 time-format parsing capability is available.
+The `D3FormatCap` and `D3FormatCap.standard` are defined in
+`Silmaril.Formats.VegaLite.Datetime.D3Format` and re-exported
+through the `public import` above. See that module for the full
+directive classification, pattern parser, numeric formatter/parser,
+locale contract, and typed error types.
 
-Vega-Lite's `format.parse` directive on temporal fields accepts D3
-time-format pattern strings. This enum declares what the runtime can
-do with those patterns.
-
-The repo provides `validatePattern`, which checks that all `%`-directives
-in a pattern map to supported Gregorian calendar fields (`%Y %m %d %H %M
-%S %L %Z %f`). Actual D3 parse execution is not formalized; callers
-that need it supply an external parser. -/
-inductive D3ParseSupport where
-  /-- No D3 parsing: patterns are opaque strings passed through. -/
-  | opaque
-  /-- Directive validation only (current level, via `validatePattern`).
-  Checks that all `%`-directives map to Gregorian calendar fields
-  without executing the parse. -/
-  | validateOnly
-  deriving DecidableEq, Repr
+`TemporalCap.d3Format` below is `Option D3FormatCap`:
+- `none`: patterns are opaque (no validation or execution)
+- `some .standard`: numeric directives format/parse; locale-dependent
+  directives produce typed errors identifying the missing input
+- `some custom`: caller-supplied capability (e.g. wrapping d3-time-format) -/
 
 /-! ## Temporal capability -/
 
@@ -148,8 +146,10 @@ structure TemporalCap where
   maxPrecision : DatetimePrecision
   /-- Pre-epoch timestamp handling policy. -/
   preEpoch : PreEpochPolicy
-  /-- D3 time-format pattern support level. -/
-  d3Parse : D3ParseSupport
+  /-- D3 time-format capability, or `none` for opaque patterns.
+  Use `D3FormatCap.standard` for the numeric directive subset;
+  supply a custom capability for locale-dependent formatting. -/
+  d3Format : Option D3Format.D3FormatCap := none
   /-- Whether locale-aware formatting (month names, AM/PM) is available. -/
   localeFormat : Bool := false
 
@@ -177,7 +177,7 @@ def TemporalCap.ofStrategy (s : DatetimeStrategy) : TemporalCap :=
                        | none => .unknownLocal
     maxPrecision := s.maxPrecision
     preEpoch := .warnBoundary
-    d3Parse := .validateOnly }
+    d3Format := some .standard }
 
 /-- Convert a `TemporalCap` back to a `DatetimeStrategy`, when possible.
 
@@ -198,7 +198,7 @@ def TemporalCap.utcMillis : TemporalCap :=
   { timezoneModel := .utcOnly
     maxPrecision := .millisecond
     preEpoch := .allow
-    d3Parse := .validateOnly }
+    d3Format := some .standard }
 
 /-- A JavaScript `Date`-compatible capability: UTC only, millisecond
 precision, pre-epoch warnings (JS Date has platform-dependent behavior
@@ -207,7 +207,7 @@ def TemporalCap.jsDate : TemporalCap :=
   { timezoneModel := .utcOnly
     maxPrecision := .millisecond
     preEpoch := .warnBoundary
-    d3Parse := .opaque }
+    d3Format := none }
 
 /-- Full-precision UTC capability: nanosecond precision, pre-epoch
 allowed, validate-only D3. Matches the internal `DatetimeInterop`
@@ -216,14 +216,14 @@ def TemporalCap.utcNanos : TemporalCap :=
   { timezoneModel := .utcOnly
     maxPrecision := .nanosecond
     preEpoch := .allow
-    d3Parse := .validateOnly }
+    d3Format := some .standard }
 
 /-- A fixed-offset capability with millisecond precision. -/
 def TemporalCap.fixedOffsetMillis (offsetMinutes : Int) : TemporalCap :=
   { timezoneModel := .fixedOffset offsetMinutes
     maxPrecision := .millisecond
     preEpoch := .warnBoundary
-    d3Parse := .validateOnly }
+    d3Format := some .standard }
 
 /-- A named-zone capability from a supplied transition table.
 
@@ -235,7 +235,7 @@ def TemporalCap.ofNamedZone (zone : NamedZone) (policy : ResolvePolicy)
   { timezoneModel := .namedZone zone policy
     maxPrecision := precision
     preEpoch := preEpoch
-    d3Parse := .validateOnly }
+    d3Format := some .standard }
 
 /-! ## Timezone offset application
 
@@ -509,58 +509,65 @@ theorem fitsWithinPrecision_nanosecond (ticks : Nanoseconds) :
     (TemporalCap.utcNanos).fitsWithinPrecision ticks = true := by
   simp [TemporalCap.fitsWithinPrecision, TemporalCap.utcNanos]
 
-/-! ## Total bridge to function-based temporal backend
+/-! ## Legacy bridge to function-based temporal backend
 
 PR #9769 introduces `TemporalConfig` with `localToUtc : Int → Int`.
 The enumerated `TemporalCap` supersedes it: each `TimezoneModel`
-constructor determines a concrete `localToUtc` function.
+constructor determines a concrete `localToUtc` function for the
+legacy specialization.
 
-The failable path (`applyTimezoneModel`) is preferred for correctness:
-it distinguishes gaps, folds, and out-of-range inputs. The total path
-below is the compatibility bridge for callers that need `Int → Int`.
+**Named zones are excluded.** The previous `localToUtcTotal` function
+provided a total `Int → Int` bridge that silently fell back to the
+identity function for named-zone gaps and out-of-range inputs. This
+was confusing: callers could not distinguish "UTC" from "resolution
+failed" in the output. For named zones, use the failable
+`applyTimezoneModel` path which produces typed errors.
 
-For named zones, resolution failure (gap or out-of-range) falls back
-to the identity function (treating local nanoseconds as UTC). This
-matches the TemporalConfig convention where `localToUtc` is total.
+`legacyLocalToUtc?` returns `some f` only for timezone models where
+a total `Int → Int` conversion is well-defined (utcOnly, fixedOffset,
+unknownLocal). For namedZone it returns `none`, forcing callers to
+use the failable path.
 
 See `Datetime/CONSOLIDATION.md` for the full consolidation plan. -/
 
-/-- Total local-to-UTC conversion from a capability.
+/-- Legacy local-to-UTC conversion, when well-defined.
 
-Unlike the failable `applyTimezoneModel`, this always returns a value:
+Returns `some f` where `f : Int → Int` for timezone models with
+a simple, total conversion:
 - `utcOnly` → identity
 - `fixedOffset m` → subtract offset (minutes × 60 × 10⁹ nanoseconds)
 - `unknownLocal` → identity (UTC fallback, same as PR's convention)
-- `namedZone zone policy` → resolve via zone, identity fallback for
-  gaps and out-of-range inputs
 
-This extracts to `TemporalConfig.localToUtc` in the integration bridge. -/
-def TemporalCap.localToUtcTotal (cap : TemporalCap) (wallNanos : Int) : Int :=
+Returns `none` for `namedZone`: the total identity fallback on
+resolution failure was confusing (silent data corruption).
+Callers with named zones must use `applyTimezoneModel` instead. -/
+def TemporalCap.legacyLocalToUtc? (cap : TemporalCap) : Option (Int → Int) :=
   match cap.timezoneModel with
-  | .utcOnly => wallNanos
-  | .fixedOffset m => wallNanos - m * 60000000000
-  | .unknownLocal => wallNanos
-  | .namedZone zone policy =>
-    match zone.rules.resolve? ⟨wallNanos⟩ policy with
-    | some instant => instant.ticks
-    | none => wallNanos  -- gap or out-of-range: identity fallback
+  | .utcOnly => some id
+  | .fixedOffset m => some (· - m * 60000000000)
+  | .unknownLocal => some id
+  | .namedZone _ _ => none
 
-/-- `localToUtcTotal` for UTC-only is the identity. -/
-theorem TemporalCap.localToUtcTotal_utcOnly (ticks : Int) :
-    (TemporalCap.utcMillis).localToUtcTotal ticks = ticks := by
-  simp [TemporalCap.localToUtcTotal, TemporalCap.utcMillis]
+/-- `legacyLocalToUtc?` for UTC-only returns the identity. -/
+theorem TemporalCap.legacyLocalToUtc?_utcMillis :
+    (TemporalCap.utcMillis).legacyLocalToUtc? = some id := by
+  simp [TemporalCap.legacyLocalToUtc?, TemporalCap.utcMillis]
 
-/-- `localToUtcTotal` for fixed offset subtracts the offset in nanoseconds. -/
-theorem TemporalCap.localToUtcTotal_fixedOffset (m ticks : Int) :
-    (TemporalCap.fixedOffsetMillis m).localToUtcTotal ticks =
-    ticks - m * 60000000000 := by
-  simp [TemporalCap.localToUtcTotal, TemporalCap.fixedOffsetMillis]
+/-- `legacyLocalToUtc?` for fixed offset returns `some`. -/
+theorem TemporalCap.legacyLocalToUtc?_fixedOffset_isSome (m : Int) :
+    (TemporalCap.fixedOffsetMillis m).legacyLocalToUtc?.isSome = true := by
+  simp [TemporalCap.legacyLocalToUtc?, TemporalCap.fixedOffsetMillis]
 
-/-- `localToUtcTotal` for zero offset agrees with UTC-only. -/
-theorem TemporalCap.localToUtcTotal_zeroOffset (ticks : Int) :
-    (TemporalCap.fixedOffsetMillis 0).localToUtcTotal ticks =
-    (TemporalCap.utcMillis).localToUtcTotal ticks := by
-  simp [TemporalCap.localToUtcTotal, TemporalCap.fixedOffsetMillis, TemporalCap.utcMillis]
+/-- `legacyLocalToUtc?` for named zone returns `none`. -/
+theorem TemporalCap.legacyLocalToUtc?_namedZone (zone : NamedZone) (policy : ResolvePolicy) :
+    (TemporalCap.ofNamedZone zone policy).legacyLocalToUtc? = none := by
+  simp [TemporalCap.legacyLocalToUtc?, TemporalCap.ofNamedZone]
+
+/-- `legacyLocalToUtc?` for unknownLocal returns the identity. -/
+theorem TemporalCap.legacyLocalToUtc?_unknownLocal :
+    ({ timezoneModel := .unknownLocal, maxPrecision := .millisecond,
+       preEpoch := .allow } : TemporalCap).legacyLocalToUtc? = some id := by
+  simp [TemporalCap.legacyLocalToUtc?]
 
 /-- Whether the capability has `defaultUtc` semantics.
 Maps to `TemporalConfig.defaultUtc` in the integration bridge. -/

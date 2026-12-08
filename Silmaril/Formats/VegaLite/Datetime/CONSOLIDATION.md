@@ -60,8 +60,11 @@ structure TemporalCap where
 4. **Richer pre-epoch policy.** Three levels (reject/warnBoundary/allow) vs
    the PR's boolean `strictPreEpoch`.
 
-5. **D3 parse dimension.** Models whether the host can validate D3 time-format
-   patterns (opaque/validateOnly), which the PR does not capture.
+5. **D3 format capability.** `d3Format : Option D3FormatCap` carries a real
+   capability interface (pattern classification, numeric format/parse, typed
+   unsupported-directive errors, explicit locale inputs) — not a flags enum.
+   `D3FormatCap.standard` covers the numeric directive subset; locale-dependent
+   directives produce typed errors identifying the specific missing input.
 
 6. **Named zone bridging.** The `namedZone` constructor carries a
    `Silmaril.Numeric.TimeZone.NamedZone` (ordered transition table) and
@@ -71,28 +74,25 @@ structure TemporalCap where
 
 ## Compatibility layer
 
-To preserve the PR's simple `TemporalConfig` interface, provide:
+To preserve the PR's simple `TemporalConfig` interface for non-named-zone
+models, provide `legacyLocalToUtc?`:
 
 ```lean
-/-- Total local-to-UTC conversion from a capability.
-Identity fallback for gaps/out-of-range/unknownLocal. -/
-def TemporalCap.localToUtcTotal (cap : TemporalCap) (wallNanos : Int) : Int :=
+/-- Legacy local-to-UTC conversion, when well-defined.
+Returns `some f` for utcOnly/fixedOffset/unknownLocal, `none` for namedZone.
+The previous `localToUtcTotal` was removed: its silent identity fallback
+for named-zone errors was confusing (callers could not distinguish
+"UTC" from "resolution failed"). -/
+def TemporalCap.legacyLocalToUtc? (cap : TemporalCap) : Option (Int → Int) :=
   match cap.timezoneModel with
-  | .utcOnly => wallNanos
-  | .fixedOffset m => wallNanos - m * 60000000000
-  | .unknownLocal => wallNanos
-  | .namedZone zone policy =>
-    match zone.rules.resolve? ⟨wallNanos⟩ policy with
-    | some instant => instant.ticks
-    | none => wallNanos
-
-/-- Wrap TemporalCap as a TemporalConfig for legacy callers. -/
-def TemporalCap.toTemporalConfig (cap : TemporalCap) : TemporalConfig :=
-  { localToUtc := cap.localToUtcTotal
-    defaultUtc := cap.isDefaultUtc
-    maxPrecision := cap.maxPrecision
-    strictPreEpoch := cap.isStrictPreEpoch }
+  | .utcOnly => some id
+  | .fixedOffset m => some (· - m * 60000000000)
+  | .unknownLocal => some id
+  | .namedZone _ _ => none
 ```
+
+Named zones must use the failable `applyTimezoneModel` path, which
+produces typed errors for gaps, folds, and out-of-range inputs.
 
 ## Agreement theorem transfer
 
@@ -120,11 +120,15 @@ The PR's Thms.lean theorems (`epochMillis_configIndependent`, `zeroOffset_eq_utc
 
 1. **Rename and move** `Datetime/Temporal.lean` → `Temporal/Defs.lean`,
    replacing the PR's preliminary `TemporalConfig` with `TemporalCap` and
-   its `TimezoneModel`, `PreEpochPolicy`, `D3ParseSupport` types.
+   its `TimezoneModel`, `PreEpochPolicy` types. The `D3ParseSupport` flags
+   enum has been replaced by `D3FormatCap` (from `Datetime/D3Format.lean`),
+   a real capability interface with pattern classification, numeric
+   format/parse, typed errors, and explicit locale inputs.
 
-2. **Add the compatibility layer** (`toTemporalConfig`, `toLocalToUtc`) to
-   `Temporal/Defs.lean` so the PR's `projectT`/`projectMillisT` can be
-   expressed in terms of `TemporalCap`.
+2. **Add the compatibility layer** (`legacyLocalToUtc?`, `isDefaultUtc`,
+   `isStrictPreEpoch`) to `Temporal/Defs.lean` so the PR's
+   `projectT`/`projectMillisT` can be expressed in terms of `TemporalCap`.
+   Named zones must use `applyTimezoneModel` (failable path with typed errors).
 
 3. **Retire `Datetime/Events.lean`** — its types are subsumed by the PR's
    `Event/Defs.lean`, `Selection/Defs.lean`, `Condition/Defs.lean`.
