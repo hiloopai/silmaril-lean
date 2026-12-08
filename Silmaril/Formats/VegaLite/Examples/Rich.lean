@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.VegaLite.Json.Rich
+import Silmaril.Formats.VegaLite.Selection.Runtime.Defs
 import Silmaril.Formats.VegaLite.Selection.Runtime.Thms
 
 /-! # Rich worked examples: events, selections, conditions, temporal config
