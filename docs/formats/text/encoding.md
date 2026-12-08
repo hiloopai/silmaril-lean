@@ -13,8 +13,8 @@ sources:
 | [Legacy charsets](../../projects/charsets.md) | ISO/IEC 8859, windows-1252, EBCDIC, UTF-EBCDIC, Shift_JIS | `Silmaril.Formats.Charsets` |
 
 > **Status.** The foundation ([#9723](https://github.com/hiloopai/silmaril-lean/pull/9723)) is on
-> `main`. Unicode ([#9743](https://github.com/hiloopai/silmaril-lean/pull/9743)) and its decoder
-> adapters ([#9755](https://github.com/hiloopai/silmaril-lean/pull/9755)), the alphabet catalog
+> `main`. Unicode ([#9743](https://github.com/hiloopai/silmaril-lean/pull/9743)) is on `main` too. Its decoder
+> adapters ([#9793](https://github.com/hiloopai/silmaril-lean/pull/9793)), the alphabet catalog
 > ([#9762](https://github.com/hiloopai/silmaril-lean/pull/9762)) and the legacy charsets
 > ([#9764](https://github.com/hiloopai/silmaril-lean/pull/9764)) are open pull requests. Until
 > they merge, the links to their pages and modules do not resolve on `main`, and names may still
@@ -47,7 +47,7 @@ Import the `Thms` header of each topic you use. The `Defs` header has the defini
 | `ByteTextDecoder`, `asciiDec`, `utf8Dec`, `utf16Dec`, `latin1Dec` | `Silmaril.Formats.TextDecoder.Bytes.Thms` | #9723 |
 | the whole foundation, with regressions | `Silmaril.Formats.TextDecoder.Examples` | #9723 |
 | `CodePoint`, `UTF8`, `UTF16`, `UTF32`, `WTF8`, `CompactString` | `Silmaril.Formats.Unicode.<Topic>.Thms` | #9743 |
-| `Decoders.utf8StrictDec`, `utf16SchemeDec`, `wtf8LossyDec`, … | `Silmaril.Formats.Unicode.TextDecoder.Thms` | #9755 |
+| `Decoders.utf8StrictDec`, `utf16SchemeDec`, `wtf8LossyDec`, … | `Silmaril.Formats.Unicode.TextDecoder.Thms` | #9793 |
 | `Ordered`, `Graphemic` and the tables | `Silmaril.Formats.Alphabets.<Topic>.Thms` | #9762 |
 | `Iso8859`, `Windows1252`, `Ebcdic`, `UtfEbcdic`, `ShiftJis` | `Silmaril.Formats.Charsets.<Topic>.Thms` | #9764 |
 
@@ -82,7 +82,7 @@ example : ¬ (graph utf8Dec ⊔ graph latin1Dec).Functional :=
 The families in open pull requests use the same shapes:
 
 ```lean
-public import Silmaril.Formats.Unicode.TextDecoder.Thms     -- #9743, #9755
+public import Silmaril.Formats.Unicode.TextDecoder.Thms     -- #9793
 public import Silmaril.Formats.Alphabets.Latin.Thms         -- #9762
 public import Silmaril.Formats.Alphabets.Semitic.Thms       -- #9762
 public import Silmaril.Formats.Charsets.Iso8859.Thms        -- #9764
@@ -208,7 +208,7 @@ The worked byte-to-string example:
   (`no_common_extension_utf8_latin1`). Their join as relations exists, but it is not functional
   (`not_functional_sup_utf8_latin1`): it relates `C3 A9` to both texts.
 - `latin1Dec` is total, hence maximal. `utf8Dec` is not total (`not_isTotal_utf8Dec`).
-- With #9755: `utf8Dec ≤ wtf8LossyDec`, `wtf8StrictDec = utf8StrictDec = utf8Dec`.
+- With #9793: `utf8Dec ≤ wtf8LossyDec`, `wtf8StrictDec = utf8StrictDec = utf8Dec`.
 
 **Deterministic and uniquely representing are different.** *Deterministic* (`EncRel.Functional`)
 means one input has at most one value, and every `σ → Option α` has it. *Uniquely representing*
@@ -245,7 +245,7 @@ encodings here are not of that form, and the guide does not claim that they are:
 | Case | Why it is not plain `concat` | Where it is handled |
 | --- | --- | --- |
 | UTF-8, UTF-16, Shift_JIS, UTF-EBCDIC byte decoders | variable-length codewords must be *segmented* first. The codes are prefix codes, so segmentation is deterministic | `UTF8.decodeOne`, `UTF16.decodeOne` (#9743); `CodewordDecoder.next` (#9764). `utf8Codeword` and `Decoders.utf16Codeword` decode exactly one codeword |
-| UTF-16 and UTF-32 BOM schemes | an initial byte-order mark sets the byte order for the rest of the input (state). Several byte strings decode to the same text | `Decoders.utf16SchemeDec`, `utf32SchemeDec` (#9755): `FE FF 00 41`, `FF FE 41 00` and `00 41` all decode to `"A"` |
+| UTF-16 and UTF-32 BOM schemes | an initial byte-order mark sets the byte order for the rest of the input (state). Several byte strings decode to the same text | `Decoders.utf16SchemeDec`, `utf32SchemeDec` (#9793): `FE FF 00 41`, `FF FE 41 00` and `00 41` all decode to `"A"` |
 | WTF-8 | joining WTF-8 byte strings is not byte `++` when a high surrogate meets a low one | `WTF8.concat`, `toWTF16?_concat`, `concat_eq_append` (#9743) |
 | WTF-16 to code points | `UTF16.encode` is not injective: `[D800, DC00]` and `[10000]` collide | inverse only on `PairFree` lists, `toCodePoints_encode_iff` (#9743) |
 | `latin1+utf16` compact strings | the same text has a Latin-1 and a UTF-16 form; only one is `Canonical` | `CompactString.encode`, `eq_encode` (#9743) |
@@ -293,15 +293,15 @@ has the decoder *type* but no theorem places it in the extension order.
 | --- | --- | --- | --- | --- | --- | --- |
 | ASCII | `asciiDec` | no | yes | — | `< utf8Dec`, `≤ latin1Dec` | #9723 |
 | Latin-1 | `latin1Dec` | **yes** | yes | — | maximal | #9723 |
-| UTF-8 (strict) | `utf8Dec` = `Decoders.utf8StrictDec` | no | yes | rejected | equal | #9723, #9755 |
-| UTF-8 (one codeword) | `utf8Codeword` = `Decoders.utf8Codeword` | no | yes | rejected | equal | #9723, #9755 |
+| UTF-8 (strict) | `utf8Dec` = `Decoders.utf8StrictDec` | no | yes | rejected | equal | #9723, #9793 |
+| UTF-8 (one codeword) | `utf8Codeword` = `Decoders.utf8Codeword` | no | yes | rejected | equal | #9723, #9793 |
 | generalized UTF-8 | `UTF8.decode` to `CodePoint`s | no | yes | kept | — (not `String`-valued) | #9743 |
-| UTF-16BE/LE, no BOM | `utf16Dec be` = `Decoders.utf16BytesDec e` | no | exact inverse (`decodeBytes_eq_some_iff`) | rejected | equal; `FF FE` reads as `U+FEFF` | #9723, #9755 |
-| UTF-16 scheme (BOM) | `Decoders.utf16SchemeDec` | no | **no** | rejected | — | #9755 |
-| UTF-32BE/LE | `Decoders.utf32BytesDec e`; unit: `uint32Char` = `UTF32.decodeUnit?` | no | exact inverse | rejected | unit decoder equal | #9755 |
-| UTF-32 scheme (BOM) | `Decoders.utf32SchemeDec` | no | **no** | rejected | — | #9755 |
-| WTF-8, exact scalars | `Decoders.wtf8StrictDec` | no | yes | rejected | `= utf8StrictDec` | #9755 |
-| WTF-8, lossy scalars | `Decoders.wtf8LossyDec` | no | **no** | `U+FFFD` | `utf8Dec ≤ wtf8LossyDec` | #9755 |
+| UTF-16BE/LE, no BOM | `utf16Dec be` = `Decoders.utf16BytesDec e` | no | exact inverse (`decodeBytes_eq_some_iff`) | rejected | equal; `FF FE` reads as `U+FEFF` | #9723, #9793 |
+| UTF-16 scheme (BOM) | `Decoders.utf16SchemeDec` | no | **no** | rejected | — | #9793 |
+| UTF-32BE/LE | `Decoders.utf32BytesDec e`; unit: `uint32Char` = `UTF32.decodeUnit?` | no | exact inverse | rejected | unit decoder equal | #9793 |
+| UTF-32 scheme (BOM) | `Decoders.utf32SchemeDec` | no | **no** | rejected | — | #9793 |
+| WTF-8, exact scalars | `Decoders.wtf8StrictDec` | no | yes | rejected | `= utf8StrictDec` | #9793 |
+| WTF-8, lossy scalars | `Decoders.wtf8LossyDec` | no | **no** | `U+FFFD` | `utf8Dec ≤ wtf8LossyDec` | #9793 |
 | WTF-8 ↔ WTF-16 | `WTF8.ofWTF16`, `toWTF16?` | on all `List UInt16` | bijective | kept | — (code points) | #9743 |
 | `latin1+utf16` | `CompactString.decode?` | no | one `Canonical` form per text | rejected (Canonical ABI traps) | — | #9743 |
 | Punycode | `Unicode.Punycode` on `CodePoint` lists | no | `encode` injective | accepted | string transformation, not a character decoder | #9743 |
@@ -375,7 +375,7 @@ Foundation (#9723): `Decoder τ` is not yet proved equivalent to Mathlib's `Over
 not yet proved to be the meet of `utf8Dec` and `latin1Dec`; closure of `HasSrc α` and
 `IsWidthImage` under isomorphism is not claimed.
 
-Unicode (#9743, #9755): no CESU-8, Modified UTF-8, UTF-7 or GB 18030; no IDNA (UTS #46); the
+Unicode (#9743, #9793): no CESU-8, Modified UTF-8, UTF-7 or GB 18030; no IDNA (UTS #46); the
 WTF-8 §6.1 encoder equation is stated in a comment, not proved; in the Canonical ABI bridge the
 bytes written by the in-place inflate and deflate store loops are not proved equal to
 `CompactString.payload`; the definitions are list-based specifications, not fast
@@ -396,13 +396,13 @@ pages are not included.
 ## Checking
 
 Every snippet in this guide was compiled with `lake env lean -DwarningAsError=true` against a
-local merge of `main` (`6495382d56`) with #9755 (`796fd15f8c`, which contains #9743), #9762
+local merge of `main` (`6495382d56`) with the closed #9755 (`796fd15f8c`, which contained #9743 and the adapters now in #9793), #9762
 (`824be3659d`) and #9764 (`2bc85708e2`). The snippets are not yet part of a module that CI
 builds; recompile them after the prerequisite pull requests merge.
 
 ```sh
 lake build --wfail Silmaril.Formats.TextDecoder.Examples
-lake build --wfail Silmaril.Formats.Unicode.Tests            # after #9743 and #9755
+lake build --wfail Silmaril.Formats.Unicode.Tests            # after #9793
 lake build --wfail Silmaril.Formats.Alphabets.Examples       # after #9762
 lake build --wfail Silmaril.Formats.Charsets.ShiftJis.Tests  # after #9764
 scripts/check-layout.sh
