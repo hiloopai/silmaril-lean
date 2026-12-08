@@ -307,3 +307,55 @@ theorem pullComparison_isIso (g : σ → Option τ) (X : EncCat τ)
     | _ x => rfl
 
 end Silmaril.Formats.Transport
+
+/-! ## Faithfulness, and fullness on supported formats -/
+namespace Silmaril.Formats.Transport
+open CategoryTheory
+variable {σ τ Outer Inner : Type}
+
+/-- Reindexing keeps the map on abstract syntax, so it is faithful. -/
+instance (g : σ → Option τ) : (pullPartialFunctor g).Faithful where
+  map_injective {X Y} _ _ h := EncCat.hom_ext
+    (congrArg (fun f : (pullPartialFunctor g).obj X ⟶ (pullPartialFunctor g).obj Y => f.fn) h)
+
+instance (g : τ → Option σ) : (pushPartialFunctor g).Faithful where
+  map_injective {X Y} _ _ h := EncCat.hom_ext
+    (congrArg (fun f : (pushPartialFunctor g).obj X ⟶ (pushPartialFunctor g).obj Y => f.fn) h)
+
+/-- Formats all of whose spellings lie in the image of `g`. -/
+def supportedBy (g : σ → Option τ) : ObjectProperty (EncCat τ) :=
+  fun X => ∀ t a, X.rel t a → InRange g t
+
+/-- A map of reindexed formats out of a supported format is already a map of
+the original formats: no spelling is lost by reindexing. -/
+def preimageOfSupported (g : σ → Option τ) {X Y : EncCat τ} (hX : supportedBy g X)
+    (f : (pullPartialFunctor g).obj X ⟶ (pullPartialFunctor g).obj Y) : X ⟶ Y :=
+  ⟨f.fn, fun t a k => by
+    obtain ⟨s, hs⟩ := hX t a k
+    obtain ⟨t', ht', k'⟩ := f.preserves s a ⟨t, hs, k⟩
+    rw [hs] at ht'; cases ht'; exact k'⟩
+
+/-- On supported formats, reindexing is fully faithful. -/
+def supportedFullyFaithful (g : σ → Option τ) :
+    ((supportedBy g).ι ⋙ pullPartialFunctor g).FullyFaithful where
+  preimage {X _} f := ObjectProperty.homMk (preimageOfSupported g X.property f)
+  map_preimage _ := rfl
+  preimage_map _ := rfl
+
+instance (g : σ → Option τ) : ((supportedBy g).ι ⋙ pullPartialFunctor g).Full :=
+  (supportedFullyFaithful g).full
+
+/-- For a codec, encoding every spelling of a format makes it supported. -/
+theorem Codec.supportedBy_of_encodesOn (c : Codec Outer Inner) {X : EncCat Inner}
+    (h : c.EncodesOn X.rel.Encodable) : supportedBy c.decode X := fun _ a k =>
+  let ⟨s, hs⟩ := h ⟨a, k⟩; ⟨s, c.decode_encode hs⟩
+
+/-- A total codec supports every format, so `pullFormat` is fully faithful. -/
+def Codec.pullFormatFullyFaithful (c : Codec Outer Inner) (h : c.Total) :
+    c.pullFormat.FullyFaithful where
+  preimage f := preimageOfSupported c.decode
+    (c.supportedBy_of_encodesOn fun _ _ => h trivial) f
+  map_preimage _ := rfl
+  preimage_map _ := rfl
+
+end Silmaril.Formats.Transport

@@ -108,4 +108,32 @@ example : ¬ skipOne.EncodesOn ambiguous.Encodable := by
   obtain ⟨s, hs⟩ := h (a := 1) ⟨true, .inr (.inl rfl)⟩
   simp [skipOne] at hs
 
+/-! ## 4. Fullness needs supported formats -/
+
+/-- `ambiguous` without its spellings at `1`. -/
+def unambiguous : EncRel (Fin 3) Bool := fun t b => (t = 0 ∧ b = false) ∨ (t = 2 ∧ b = true)
+
+/-- After reindexing along `skipOne`, the identity is a map from `ambiguous` to
+`unambiguous`… -/
+def reindexedId : skipOne.pullFormat.obj ⟨Bool, ambiguous⟩ ⟶ skipOne.pullFormat.obj ⟨Bool, unambiguous⟩ :=
+  ⟨id, by
+    rintro s a ⟨t, ht, k⟩
+    refine ⟨t, ht, ?_⟩
+    cases s <;> simp [skipOne] at ht <;> subst ht <;> simpa [ambiguous, unambiguous] using k⟩
+
+/-- …but it is not the image of any map of the original formats, because
+`ambiguous` has spellings (at `1`) outside the decoder's image. -/
+example : ¬ ∃ f : (⟨Bool, ambiguous⟩ : EncCat (Fin 3)) ⟶ ⟨Bool, unambiguous⟩,
+    skipOne.pullFormat.map f = reindexedId := by
+  rintro ⟨f, hf⟩
+  have hfn : f.fn = id := congrArg (fun h : skipOne.pullFormat.obj _ ⟶ skipOne.pullFormat.obj _ => h.fn) hf
+  have := f.preserves 1 true (.inr (.inl rfl))
+  rw [hfn] at this
+  simp [unambiguous] at this
+
+example : ¬ supportedBy skipOne.decode ⟨Bool, ambiguous⟩ := by
+  intro h
+  obtain ⟨s, hs⟩ := h 1 true (.inr (.inl rfl))
+  cases s <;> simp [skipOne] at hs
+
 end Silmaril.Formats.Transport.Examples
