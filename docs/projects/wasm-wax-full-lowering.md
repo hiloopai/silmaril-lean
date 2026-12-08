@@ -546,6 +546,13 @@ reassembly check. In every one the candidate's binary agrees with the reference'
 | `lexical/comment-only` | does not parse | an empty module | the candidate prints nothing; the reference prints only comments |
 | `lexical/module-name-empty` | does not parse | the identifier `$""` | same tokens; the reference keeps a comment and breaks a line |
 
+**Later (2026-12-08):** the opt-in portable WAT profile (`-f wat --desugar --portable`,
+`docs/projects/wasm-wax-full-text.md`, "Portable WAT profile") prints the type section in
+binary index order (F1), and the 10 cases of the first two rows pass its exact WAT check.
+Its own expected-failure file, `tests/wax-full/xfail/wax-full-lean-portable.txt`, lists
+the other 11. The run above, its upstream `--desugar` output and `wax-full-lean.txt` are
+unchanged.
+
 The 3 unchecked results are the `core`, `metadata` and `wat` checks of
 `memory-data/crash_drop_block_segment`. The reference fails an assertion on it
 (`to_wasm.ml` line 223, exit 125), so there is no reference output. Its intended outcome
