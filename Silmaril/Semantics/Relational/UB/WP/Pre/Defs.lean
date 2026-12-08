@@ -66,7 +66,7 @@ def geTarget (f : α → Catastrophic β) (t : Catastrophic β) (x : Catastrophi
 the greatest lower bound of all inputs that satisfy the lower-bound postcondition.
 This is a *candidate* because it need not itself satisfy `geTarget f t` without
 further hypotheses on `f` (see `Thms.geTarget_candidate_not_satisfies`). -/
-def geTargetCandidate (f : α → Catastrophic β) (t : Catastrophic β) : Catastrophic α :=
+noncomputable def geTargetCandidate (f : α → Catastrophic β) (t : Catastrophic β) : Catastrophic α :=
   sInf {x | t ≤ bind x f}
 
 end Silmaril.Relational.UB.Catastrophic

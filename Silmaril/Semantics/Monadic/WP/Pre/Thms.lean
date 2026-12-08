@@ -123,40 +123,40 @@ theorem notBottom_eq_notUB_bot [Bot (m β)] (f : α → m β) :
 
 /-- `leTarget` is **down-closed**: a smaller input achieves the same upper-bound postcondition.
 Requires monotonicity of `(· >>= f)` and a preorder on `m β`. -/
-theorem leTarget_of_le [Preorder (m β)] {f : α → m β}
+theorem leTarget_of_le [Preorder (m α)] [Preorder (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {t : m β} {x y : m α} (hxy : x ≤ y) (hy : leTarget f t y) : leTarget f t x :=
   (hbind x y hxy).trans hy
 
 /-- `notTop` is **down-closed**: an input below a safe one is safe.
 Requires monotonicity of `(· >>= f)` and an `OrderTop` on `m β`. -/
-theorem notTop_of_le [OrderTop (m β)] {f : α → m β}
+theorem notTop_of_le [Preorder (m α)] [Preorder (m β)] [OrderTop (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {x y : m α} (hxy : x ≤ y) (hy : notTop f y) : notTop f x :=
   fun h => hy (top_unique (h ▸ hbind x y hxy))
 
 /-- `notBottom` is **up-closed**: an input above a non-trivial one remains non-trivial.
 Requires monotonicity of `(· >>= f)` and an `OrderBot` on `m β`. -/
-theorem notBottom_of_le [OrderBot (m β)] {f : α → m β}
+theorem notBottom_of_le [Preorder (m α)] [Preorder (m β)] [OrderBot (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {x y : m α} (hxy : x ≤ y) (hx : notBottom f x) : notBottom f y :=
   fun h => hx (le_antisymm (h ▸ hbind x y hxy) bot_le)
 
 /-- `geTarget` is **up-closed**: an input above a threshold-satisfying one still satisfies it.
 Requires monotonicity of `(· >>= f)` and a preorder on `m β`. -/
-theorem geTarget_of_le [Preorder (m β)] {f : α → m β}
+theorem geTarget_of_le [Preorder (m α)] [Preorder (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {t : m β} {x y : m α} (hxy : x ≤ y) (hx : geTarget f t x) : geTarget f t y :=
   hx.trans (hbind x y hxy)
 
 /-- `notUB ub` is down-closed when `ub = ⊤`. Equivalent to `notTop_of_le`. -/
-theorem notUB_top_of_le [OrderTop (m β)] {f : α → m β}
+theorem notUB_top_of_le [Preorder (m α)] [Preorder (m β)] [OrderTop (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {x y : m α} (hxy : x ≤ y) (hy : notUB ⊤ f y) : notUB ⊤ f x :=
   notTop_of_le hbind hxy hy
 
 /-- `notUB ub` is up-closed when `ub = ⊥`. Equivalent to `notBottom_of_le`. -/
-theorem notUB_bot_of_le [OrderBot (m β)] {f : α → m β}
+theorem notUB_bot_of_le [Preorder (m α)] [Preorder (m β)] [OrderBot (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {x y : m α} (hxy : x ≤ y) (hx : notUB ⊥ f x) : notUB ⊥ f y :=
   notBottom_of_le hbind hxy hx
@@ -177,13 +177,13 @@ theorem geTarget_antitone_threshold [Preorder (m β)] {f : α → m β} {t t' : 
 
 /-- The **candidate greatest precondition** for `leTarget f t`:
 the supremum of all inputs that achieve the postcondition. -/
-def leTargetGreatest [SupSet (m α)]
+def leTargetGreatest [SupSet (m α)] [LE (m β)]
     (f : α → m β) (t : m β) : m α :=
   sSup {x | x >>= f ≤ t}
 
 /-- Under **join-preservation** (a hypothesis on `f`), the candidate greatest precondition
 satisfies `leTarget f t`. -/
-theorem leTargetGreatest_satisfies [CompleteLattice (m α)] [Preorder (m β)]
+theorem leTargetGreatest_satisfies [CompleteLattice (m α)] [CompleteLattice (m β)]
     {f : α → m β}
     (hsSup : ∀ S : Set (m α), sSup S >>= f = sSup (S.image (· >>= f)))
     (t : m β) : leTarget f t (leTargetGreatest f t) :=
@@ -193,7 +193,7 @@ theorem leTargetGreatest_satisfies [CompleteLattice (m α)] [Preorder (m β)]
 
 /-- Under join-preservation, **adjointhood**: `x` satisfies `leTarget f t` iff
 `x ≤ leTargetGreatest f t`. -/
-theorem leTarget_greatest_iff [CompleteLattice (m α)] [Preorder (m β)]
+theorem leTarget_greatest_iff [CompleteLattice (m α)] [CompleteLattice (m β)]
     {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     (hsSup : ∀ S : Set (m α), sSup S >>= f = sSup (S.image (· >>= f)))
@@ -207,7 +207,7 @@ theorem leTarget_greatest_iff [CompleteLattice (m α)] [Preorder (m β)]
       _ ≤ t := leTargetGreatest_satisfies hsSup t
 
 /-- Under join-preservation, the **GaloisConnection** `(· >>= f) ⊣ leTargetGreatest f`. -/
-theorem leTarget_gc [CompleteLattice (m α)] [Preorder (m β)]
+theorem leTarget_gc [CompleteLattice (m α)] [CompleteLattice (m β)]
     {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     (hsSup : ∀ S : Set (m α), sSup S >>= f = sSup (S.image (· >>= f))) :
@@ -226,12 +226,12 @@ theorem leTargetGreatest_eq_bot_of_empty [CompleteLattice (m α)] [Preorder (m �
 
 /-- The **candidate least precondition** for `geTarget f t`:
 the infimum of all inputs that satisfy the lower-bound postcondition. -/
-def geTargetCandidate [InfSet (m α)]
+def geTargetCandidate [InfSet (m α)] [LE (m β)]
     (f : α → m β) (t : m β) : m α :=
   sInf {x | t ≤ x >>= f}
 
 /-- Under **meet-preservation** (a hypothesis on `f`), the candidate satisfies `geTarget f t`. -/
-theorem geTargetCandidate_satisfies_of_meetPreserving [CompleteLattice (m α)] [Preorder (m β)]
+theorem geTargetCandidate_satisfies_of_meetPreserving [CompleteLattice (m α)] [CompleteLattice (m β)]
     {f : α → m β}
     (hsInf : ∀ S : Set (m α), sInf S >>= f = sInf (S.image (· >>= f)))
     (t : m β) : geTarget f t (geTargetCandidate f t) :=
@@ -241,7 +241,7 @@ theorem geTargetCandidate_satisfies_of_meetPreserving [CompleteLattice (m α)] [
     _ = sInf {x | t ≤ x >>= f} >>= f := (hsInf _).symm
 
 /-- Under meet-preservation, **adjointhood**: `t ≤ x >>= f` iff `geTargetCandidate f t ≤ x`. -/
-theorem geTarget_least_iff_of_meetPreserving [CompleteLattice (m α)] [Preorder (m β)]
+theorem geTarget_least_iff_of_meetPreserving [CompleteLattice (m α)] [CompleteLattice (m β)]
     {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     (hsInf : ∀ S : Set (m α), sInf S >>= f = sInf (S.image (· >>= f)))
