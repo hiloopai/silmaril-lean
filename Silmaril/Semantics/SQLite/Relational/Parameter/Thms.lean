@@ -33,7 +33,7 @@ theorem resolve_nextIndex_le (state : ResolutionState) (token : SurfaceToken) :
     state.nextIndex ≤ (state.resolve token).1.nextIndex := by
   cases token with
   | anonymous => exact Nat.le_add_right _ _
-  | numbered n => exact Nat.le_max_left _ _
+  | numbered n raw => exact Nat.le_max_left _ _
   | named p sfx =>
     simp only [ResolutionState.resolve]
     match state.nameMap.lookup (p.char.toString ++ sfx) with
