@@ -2,7 +2,6 @@ module
 
 public import Silmaril.Formats.VegaLite.Json.Rich
 public import Silmaril.Formats.VegaLite.Selection.Runtime.Defs
-public import Silmaril.Formats.VegaLite.Selection.Runtime.Thms
 
 /-! # Rich worked examples: events, selections, conditions, temporal config
 
@@ -264,6 +263,34 @@ Demonstrates the full runtime pipeline from `Selection.Runtime`:
 Uses `String` fields and `Unit` as trivial `Temporal` (matching the
 specialist's checked example pattern from `Runtime/Thms.lean`).
 -/
+
+/-- `CellValueOrd` for `Unit` temporal (no temporal values used).
+Provides ordering for numeric, string, and boolean cell values.
+Cross-type comparisons are `.incomparable`. -/
+private instance : CellValueOrd Unit where
+  compare a b :=
+    match a, b with
+    | .number d1, .number d2 =>
+      if d1.negative == d2.negative && d1.coefficient == d2.coefficient &&
+         d1.exponent == d2.exponent
+      then .eq
+      else if d1.negative && !d2.negative then .lt
+      else if !d1.negative && d2.negative then .gt
+      else if d1.negative == d2.negative && d1.exponent == d2.exponent then
+        if !d1.negative then
+          if d1.coefficient < d2.coefficient then .lt else .gt
+        else
+          if d1.coefficient < d2.coefficient then .gt else .lt
+      else .incomparable
+    | .string s1, .string s2 =>
+      if s1 == s2 then .eq
+      else if s1 < s2 then .lt
+      else .gt
+    | .bool b1, .bool b2 =>
+      if b1 == b2 then .eq
+      else if !b1 && b2 then .lt
+      else .gt
+    | _, _ => .incomparable
 
 /-- A runtime store with an active point selection. -/
 private def exRuntimeStore : RuntimeStore String Unit :=
