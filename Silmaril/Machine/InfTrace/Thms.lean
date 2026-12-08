@@ -40,12 +40,13 @@ theorem conservativity (run : InfRuns step s) (n : Nat) :
 
 /-- Splice a finite `Runs` to a point `t` with an infinite execution from `t`:
 the result is an `InfRuns` from the original starting state `s`. -/
-def inf_of_runs_diverge {t : State} {evs : List Event}
+noncomputable def inf_of_runs_diverge {t : State} {evs : List Event}
     (prefix_run : Machine.Trace.Runs step s evs t)
     (tail : InfRuns step t) : InfRuns step s :=
-  match prefix_run with
-  | .refl _ => tail
-  | .cons hstep rest => cons hstep (inf_of_runs_diverge rest tail)
+  Classical.choice (by
+    induction prefix_run with
+    | refl => exact ⟨tail⟩
+    | cons hstep _ ih => exact ⟨cons hstep (Classical.choice ih)⟩)
 
 /-- An unlabeled `InfiniteTrace` over a labeled step lifts to an `InfRuns`.
 Events are chosen by `Classical.choice`. -/

@@ -127,14 +127,14 @@ theorem PrefixClosed.sup {A B : FinBehSet Event}
 theorem PrefixClosed.iInf {ι : Type*} {f : ι → FinBehSet Event}
     (h : ∀ i, PrefixClosed (f i)) : PrefixClosed (⨅ i, f i) := by
   intro ts ts' hmem i
-  exact h i ts ts' (Set.mem_iInter.mp hmem i)
+  exact h i ts ts' (iInf_le f i hmem)
 
 /-- Indexed union preserves prefix closure. -/
 theorem PrefixClosed.iSup {ι : Type*} {f : ι → FinBehSet Event}
     (h : ∀ i, PrefixClosed (f i)) : PrefixClosed (⨆ i, f i) := by
   intro ts ts' hmem
-  obtain ⟨i, hmem⟩ := Set.mem_iUnion.mp hmem
-  exact Set.mem_iUnion.mpr ⟨i, h i ts ts' hmem⟩
+  have ⟨i, hi⟩ : ∃ i, ts ++ ts' ∈ f i := by simpa only [Set.mem_iUnion] using hmem
+  simpa only [Set.mem_iUnion] using ⟨i, h i ts ts' hi⟩
 
 end PrefixClosedLattice
 
