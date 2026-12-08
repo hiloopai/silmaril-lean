@@ -15,8 +15,8 @@ This composes `MemPlainRoundTrip.bytesClosed_memPlain` (the pipeline closure) wi
   exactly `header ++ memSec mt`. Every byte string `b` the decoder accepts as `memPlainMod mt`
   then goes through production `decompileBytes`, render, `parseString` and `compileCore` back to
   `memPlainMod mt`. Re-encoding gives exactly `header ++ memSec mt`, and
-  `canonical? b = some (header ++ memSec mt)`. Non-canonical encodings are accepted but not
-  reproduced byte for byte; the claim is equality with the canonical form.
+  `canonical? b = some (header ++ memSec mt)`. If the decoder accepts a non-canonical encoding,
+  it is normalized to the canonical form instead of reproduced byte for byte.
 * **The encoder's own bytes** (`bytes_roundTrip_memPlain`): the same, at the witness
   `b = header ++ memSec mt`. Decoding, decompiling, rendering, parsing, compiling and re-encoding
   gives back exactly those bytes.
