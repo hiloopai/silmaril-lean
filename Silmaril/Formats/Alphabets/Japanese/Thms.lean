@@ -8,6 +8,8 @@ public import Silmaril.Formats.Alphabets.Core.Thms
 
 * The block inventories are exact code ranges (`CoversCodeRange` witnesses). The
   unassigned U+3097 is outside them.
+* Halfwidth katakana: the block U+FF65–U+FF9F, its `<narrow>` decompositions, which
+  cover the 46 basic katakana, and the voiced-mark widening `ｶﾞ` ↦ `カ` U+3099.
 * Gojūon is a subset of the hiragana letters, and its katakana image is a subset of the
   katakana letters.
 * *Iroha* plus `ん` lists the same 48 kana as historical gojūon, in a different order.
@@ -51,5 +53,29 @@ theorem toKatakana_letters :
 different string. -/
 theorem voiced_ga : 'が'.toNat = 'か'.toNat + 1 ∧ "が" ≠ "か\u3099" ∧
     hiraganaMarks.mem '\u3099' := by decide +kernel
+
+/-! ## Halfwidth katakana -/
+
+theorem halfwidth_sizes : halfwidthKatakana.size = 59 ∧ halfwidthWide.size = 59 := by
+  decide +kernel
+
+/-- The block is exactly U+FF65–U+FF9F. -/
+theorem halfwidth_coversCodeRange :
+    CoversCodeRange halfwidthKatakana.toPChar.dec 0xFF65 0xFF9F :=
+  halfwidthKatakana.coversCodeRange_of_coversRange (by decide +kernel)
+
+/-- Every decomposition is a katakana letter or mark, or one of the two combining sound
+marks. -/
+theorem halfwidthWide_targets : ∀ c ∈ halfwidthWide.symbols,
+    (katakanaLetters.mem c || katakanaMarks.mem c || c == '\u3099' || c == '\u309A') = true := by
+  decide +kernel
+
+/-- All 46 basic katakana have a halfwidth form. -/
+theorem gojuonKatakana_sub_halfwidthWide : gojuonKatakana.Sub halfwidthWide := by
+  decide +kernel
+
+/-- There is no precomposed halfwidth `ガ`; `ｶﾞ` widens to `カ` with the combining mark. -/
+theorem widen_voiced : "ｶﾞ".toList.map widen = ['カ', '\u3099'] ∧ !halfwidthWide.mem 'ガ' := by
+  decide +kernel
 
 end Silmaril.Formats.Alphabets.Japanese

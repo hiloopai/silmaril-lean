@@ -4,6 +4,7 @@ public import Silmaril.Formats.Alphabets.Core.Defs
 public import Silmaril.Formats.TextDecoder.Char.Thms
 public import Silmaril.Formats.TextDecoder.Coverage.Thms
 public import Silmaril.Formats.TextDecoder.Pipeline.Thms
+public import Silmaril.Formats.TextDecoder.String.Thms
 import Silmaril.Proofs.Formats.Alphabets.Core
 import Silmaril.Proofs.Formats.Alphabets.Decoders
 
@@ -21,7 +22,11 @@ import Silmaril.Proofs.Formats.Alphabets.Decoders
 * `charsToText` applied to an alphabet decoder spells positions as `Ordered.encode`
   does (`Ordered.charsToText_dec`).
 * Greedy segmentation is sound: the items it returns spell the input
-  (`Graphemic.spell_of_segment?`).
+  (`Graphemic.spell_of_segment?`). As decoder objects, `Graphemic.textDec` is
+  `concatHomFunctor` applied to the item decoder, and the partial decoder
+  `Graphemic.segmentDec` (text to item lists) is a section of it
+  (`Graphemic.textDec_segmentDec`). The same holds for `Ordered.decodeDec` and
+  `charsToText`.
 -/
 
 @[expose] public section
@@ -113,6 +118,16 @@ theorem charsToText_decode? {s : String} {l : List (Fin A.size)} (h : A.decode? 
     (charsToText.obj A.toCharDecoder).obj.dec l = s :=
   (A.charsToText_dec l).trans ((A.decode?_eq_some_iff).mp h)
 
+/-- Decoding as a partial decoder from text to position lists. -/
+def decodeDec : Decoder (Option (List (Fin A.size))) := ⟨String, A.decode?⟩
+
+/-- `decodeDec` is a section of `charsToText`, and it rejects exactly the texts that
+`charsToText` does not produce. -/
+theorem charsToText_decodeDec {s : String} {l : List (Fin A.size)} :
+    A.decodeDec.dec s = some l ↔ (charsToText.obj A.toCharDecoder).obj.dec l = s := by
+  rw [A.charsToText_dec]
+  exact A.decode?_eq_some_iff
+
 /-! ### Renamings -/
 
 /-- An inclusion of inventories renames each position to the position of the same symbol. -/
@@ -173,6 +188,20 @@ theorem spell_of_segment? {s : String} {l : List (Fin A.size)} (h : A.segment? s
     A.spell l = s := by
   rw [Graphemic.spell, Silmaril.Proofs.Formats.Alphabets.Core.Graphemic.segmentAux_sound A _ _ _ h,
     String.ofList_toList]
+
+/-- Item lists as a homomorphic text decoder: concatenate the items. -/
+def textDec : ListHomDecoder String := (concatHomFunctor String).obj A.toStrDecoder
+
+theorem textDec_dec (l : List (Fin A.size)) : A.textDec.obj.dec l = A.spell l :=
+  Silmaril.Proofs.Formats.Alphabets.Decoders.Graphemic.concat_get_eq_spell A l
+
+/-- Greedy segmentation as a partial decoder from text to item lists. -/
+def segmentDec : Decoder (Option (List (Fin A.size))) := ⟨String, A.segment?⟩
+
+/-- Segmentation is a section of the text decoder: the segments decode to the input. -/
+theorem textDec_segmentDec {s : String} {l : List (Fin A.size)}
+    (h : A.segmentDec.dec s = some l) : A.textDec.obj.dec l = s :=
+  (A.textDec_dec l).trans (A.spell_of_segment? h)
 
 /-- The graphemic alphabet as an injective string decoder. -/
 def toInj : InjDecoder String := ⟨A.toStrDecoder, A.get_injective⟩

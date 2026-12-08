@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Alphabets.Core.Defs
 public import Silmaril.Formats.TextDecoder.Char.Thms
 public import Silmaril.Formats.TextDecoder.Coverage.Thms
+public import Silmaril.Formats.TextDecoder.String.Thms
 public import Silmaril.Proofs.Formats.Alphabets.Core
 
 /-! Proofs of the decoder-category laws in `Silmaril.Formats.Alphabets.Core.Thms`. -/
@@ -54,5 +55,21 @@ theorem nonempty_hom_iff :
     exact (Core.Ordered.mem_symbols_iff B).mp (h _ ((Core.Ordered.mem_symbols_iff A).mpr ⟨i, rfl⟩))
 
 end Ordered
+
+namespace Graphemic
+
+variable (A : Graphemic)
+
+/-- Concatenating the items of a list is spelling it. -/
+theorem concat_get_eq_spell (l : List (Fin A.size)) : concat A.get l = A.spell l := by
+  apply String.toList_inj.mp
+  rw [Graphemic.spell, String.toList_ofList]
+  induction l with
+  | nil => exact toList_one
+  | cons i l ih =>
+    rw [show i :: l = [i] ++ l from rfl, concat_append, toList_mul, concat_singleton, ih,
+      List.flatMap_append, List.flatMap_singleton]
+
+end Graphemic
 
 end Silmaril.Proofs.Formats.Alphabets.Decoders

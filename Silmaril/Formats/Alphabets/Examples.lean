@@ -65,4 +65,17 @@ example : (charsToText.obj Latin.upper.toCharDecoder).obj.dec [⟨0, by decide�
     "AZ" :=
   (Latin.upper.charsToText_dec _).trans (by decide +kernel)
 
+
+/-- The segmentation decoder of a CLDR set, then the text decoder, round-trips. -/
+example : (Cldr.cy.main.segmentDec.dec "ffordd").map (·.map Cldr.cy.main.get) =
+    some ["ff", "o", "r", "dd"] := by decide +kernel
+example : ∀ l, Cldr.cy.main.segmentDec.dec "ffordd" = some l →
+    Cldr.cy.main.textDec.obj.dec l = "ffordd" :=
+  fun _ h => Cldr.cy.main.textDec_segmentDec h
+example : Latin.hexUpper.decodeDec.dec "C0" = some [⟨12, by decide⟩, ⟨0, by decide⟩] := by
+  decide +kernel
+example : Phonetic.extIpaNotation.segmentDec.dec "(m)" = none := by decide +kernel
+example : Japanese.halfwidthKatakana.covers "ｻｸﾗ" = true ∧
+    ("ｻｸﾗ".toList.map Japanese.widen) = "サクラ".toList := by decide +kernel
+
 end Silmaril.Formats.Alphabets.Examples

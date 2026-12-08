@@ -36,22 +36,55 @@ Ambiguities that the encodings settle:
 * Affricates and double articulations are sequences with a tie bar, such as `t͡s`.
   They are not single symbols.
 
-## extIPA (representative, version-pinned)
+## extIPA (the ICPLA 2025 chart, complete for its closed inventories)
 
-Source for the diacritics: ICPLA, *extIPA Symbols for Disordered Speech* (revised to
-2015), `extIPA_2016.pdf`, SHA-256
-`6efdcc9230cf9ec7f367f8e39c4626beaab460b81379ab35b85bdf29f3ce1a64`. The 2015 chart
-draws several letters with private-use glyphs. Unicode 14.0 encoded them later. The
-letter encodings are those given in the Letters table of the English Wikipedia article
-*Extensions to the International Phonetic Alphabet*, revision 1387317329. That is a
-secondary source, so each code point is only checked against its UCD name.
+Source: International Clinical Phonetics and Linguistics Association, *ExtIPA Symbols
+for Disordered Speech*, ICPLA 2025, CC BY-SA, `extIPAChart2025KM4.pdf` from
+<https://www.icpla.org.uk/resources>, SHA-256
+`6ee2e6433d2520e4c546a8af3b0d81fd25fd27385e4d5ab08aee23e11f84688f`. The chart's text
+layer is Unicode, and every item below was matched against it mechanically. The chart
+layout is not reproduced: items are listed in reading order with their meaning.
 
-`extIpaLetters` and `extIpaDiacritics` are **representative**, not the full chart.
-They hold the single-code-point letters and diacritics. Composite symbols are left out:
-the dentolabial, linguolabial and interdental cells written as a base letter plus a
-diacritic, the connected-speech notation (`(.)`, `{f … f}`), and the circled
-indeterminate symbols. The 2024 revision, for example the nasal escape
-`U+034B` → `U+033E`, is not encoded.
+* `extIpaLetters` (16): the single-code-point letters the chart adds to the IPA.
+* `extIpaDiacritics` (29): the diacritics and modifier marks the chart adds to the IPA.
+  This includes the consonant-table marks, the diacritics and voicing sections, the
+  release modifiers and the indeterminacy circle `U+20DD`.
+* `extIpaConsonants` (66): every cell of the consonant table.
+* `extIpaExamples` (30): the worked examples of the diacritics and voicing sections.
+* `extIpaOtherSounds` (18): the "other sounds" section.
+* `extIpaNotation` (24): pauses, partially indeterminate classes such as `C⃝` and `σ⃝`,
+  and the span delimiters `( ) ⸨ ⸩ 🤇 ⨵ { }`.
+* `extIpaSpeechLabels` (8): the loudness and tempo labels the chart names.
+
+Sequences are stored in NFC. The text layer writes some marks in non-canonical order,
+for example `r` `U+0346 U+032A` beside `t` `U+032A U+0346`, and `t` `U+0361 U+033C`
+in `t̼͡θ̼`. These are canonically equivalent to the stored forms. Text-layer artifacts
+that are not chart content were dropped: a `!` after `𝼆̬` and `𝼄̬`, `U+001F 0` after
+the nasal fricatives, `x` inside `d̼͡ð̼`, and `U+F12F` (private use) in the cartouche
+example. The alveolar click with sublaminal release is ASCII `!¡` in the text layer
+and is stored with the IPA click `ǃ` (U+01C3).
+
+Out of scope, because it is open-ended or not a fixed string:
+* timed pauses such as `(1.3 sec)`, where the number varies;
+* labels beyond the eight named ones (the chart: "*etc.* may also be used");
+* partially indeterminate classes beyond the thirteen shown ("*etc.*"), and the
+  contents of `⸨…⸩` and `🤇…⨵` spans, which are free text or transcriptions;
+* the dotted circle `◌` (U+25CC), which only marks where a diacritic attaches.
+
+Changes from the 2015 chart (`extIPA_2016.pdf`, SHA-256
+`6efdcc9230cf9ec7f367f8e39c4626beaab460b81379ab35b85bdf29f3ce1a64`):
+* Fricative nasal escape moved from `U+034B` to `U+033E`.
+* Velopharyngeal friction moved from `U+034C` to the modifier letter `𐞐` (U+10790).
+* Denasal became "partially denasal" (`U+034A` in both versions).
+* Post-creak, the partial (de)voicing parentheses, long aspiration and the release
+  modifiers are new.
+
+`extIpa2015Diacritics` records the 2015 single-code-point marks. The 2015 text layer
+spells `U+0346 U+0347 U+034A U+034C U+034D U+0362 ˬ ˭ ↓ \` directly. It draws the other
+marks with private-use glyphs, so `U+0348 U+0349 U+034B U+034E` follow the "IPA:"
+annotations of UCD 17.0.0 `NamesList.txt` (SHA-256
+`0dcedcb47ab03d71bdd6864dd6224508c5722c9556786b1c65c8d7296cad3af4`). `U+0354` and
+`U+0355` (offset) follow the 2025 text layer.
 
 ## VoQS (the 2016 chart, complete as transcribed)
 
@@ -67,6 +100,18 @@ are graphemic: a capital letter (V, F, W, C, L, J) with diacritics, `!` or `‼`
 are kept in the transcription's code points and are not normalized. The transcription
 uses `ˁ` (U+02C1) for pharyngealized voice but `ˤ` (U+02E4) in laryngo-pharyngealized
 voice. `Thms` records this inconsistency rather than correcting it.
+
+ICPLA hosts the chart itself as `VOQSchart_2016_X199.pdf` on
+<https://www.icpla.org.uk/resources>. It is maintained by ICPLA, and Ball, Esling &
+Dickson hold the copyright. Its SHA-256 is
+`0fe0a33343910058f3aa9165f0353b77302ebcff8f9bf3541cca02d271370979`. Most of its text
+layer is private-use codes of the legacy IPAPhon font, so it cannot replace the
+transcription mechanically. The characters it sets in a Unicode font agree with
+`voqs`: the marks of `V̰̣`, `V̰̣!` and `F̰̣` (U+0330 then U+0323), of `V͉`, `V͈` and `V̻`,
+of `J̞` and `J̝`, and the symbols `ꟿ` and `ↀ`. Two
+superscripts are drawn with raised base letters there: `Ꜳ` (U+A732) for aryepiglottic
+and `Ħ` (U+0126) for faucalized. `voqs` keeps the modifier letters `𐞀` (U+10780) and
+`ꟸ` (U+A7F8), which Unicode encodes for superscript use.
 -/
 
 @[expose] public section
@@ -328,29 +373,222 @@ def ipaLetters : Ordered :=
 def ipaMarks : Ordered :=
   (((ties.append diacritics).append suprasegmentals).append toneDiacritics).append toneLetters
 
-/-! ## extIPA -/
+/-! ## extIPA (ICPLA 2025 chart) -/
 
-/-- extIPA letters with one code point (representative; see the module documentation). -/
+/-- The single-code-point letters of the 2025 chart that are not IPA letters, in chart
+reading order: the consonant table row by row, then the other sounds. -/
 def extIpaLetters : Ordered := Ordered.ofList [
-  'ʪ', -- U+02AA LATIN SMALL LETTER LS DIGRAPH
-  'ʫ', -- U+02AB LATIN SMALL LETTER LZ DIGRAPH
-  'ꞎ', -- U+A78E LATIN SMALL LETTER L WITH RETROFLEX HOOK AND BELT
-  '𝼅', -- U+1DF05 LATIN SMALL LETTER LEZH WITH RETROFLEX HOOK
-  '𝼆', -- U+1DF06 LATIN SMALL LETTER TURNED Y WITH BELT
-  '𝼄', -- U+1DF04 LATIN LETTER SMALL CAPITAL L WITH BELT
-  'ʩ', -- U+02A9 LATIN SMALL LETTER FENG DIGRAPH
-  '𝼀', -- U+1DF00 LATIN SMALL LETTER FENG DIGRAPH WITH TRILL
-  '𝼃', -- U+1DF03 LATIN SMALL LETTER REVERSED K
-  '𝼁', -- U+1DF01 LATIN SMALL LETTER REVERSED SCRIPT G
-  '𝼇', -- U+1DF07 LATIN SMALL LETTER REVERSED ENG
-  'ꞯ', -- U+A7AF LATIN LETTER SMALL CAPITAL Q
-  '𝼂', -- U+1DF02 LATIN LETTER SMALL CAPITAL TURNED G
-  'ʬ', -- U+02AC LATIN LETTER BILABIAL PERCUSSIVE
-  'ʭ', -- U+02AD LATIN LETTER BIDENTAL PERCUSSIVE
-  '¡'] -- U+00A1 INVERTED EXCLAMATION MARK
+  'ꞯ', -- U+A7AF LATIN LETTER SMALL CAPITAL Q (velopharyngeal plosive, voiceless)
+  '𝼂', -- U+1DF02 LATIN LETTER SMALL CAPITAL TURNED G (velopharyngeal plosive, voiced)
+  '𝼀', -- U+1DF00 LATIN SMALL LETTER FENG DIGRAPH WITH TRILL (velopharyngeal trill)
+  'ʩ', -- U+02A9 LATIN SMALL LETTER FENG DIGRAPH (velopharyngeal fricative)
+  'ꞎ', -- U+A78E LATIN SMALL LETTER L WITH RETROFLEX HOOK AND BELT (retroflex lateral fricative, voiceless)
+  '𝼅', -- U+1DF05 LATIN SMALL LETTER LEZH WITH RETROFLEX HOOK (retroflex lateral fricative, voiced)
+  '𝼆', -- U+1DF06 LATIN SMALL LETTER TURNED Y WITH BELT (palatal lateral fricative)
+  '𝼄', -- U+1DF04 LATIN LETTER SMALL CAPITAL L WITH BELT (velar lateral fricative)
+  'ʪ', -- U+02AA LATIN SMALL LETTER LS DIGRAPH (lateral + median fricative, voiceless)
+  'ʫ', -- U+02AB LATIN SMALL LETTER LZ DIGRAPH (lateral + median fricative, voiced)
+  'ʬ', -- U+02AC LATIN LETTER BILABIAL PERCUSSIVE (bilabial percussive)
+  'ʭ', -- U+02AD LATIN LETTER BIDENTAL PERCUSSIVE (bidental percussive)
+  '𝼃', -- U+1DF03 LATIN SMALL LETTER REVERSED K (velodorsal plosive, voiceless)
+  '𝼁', -- U+1DF01 LATIN SMALL LETTER REVERSED SCRIPT G (velodorsal plosive, voiced)
+  '𝼇', -- U+1DF07 LATIN SMALL LETTER REVERSED ENG (velodorsal nasal)
+  '¡'] -- U+00A1 INVERTED EXCLAMATION MARK (sublaminal lower-alveolar percussive)
 
-/-- extIPA diacritics and marks of the 2015 chart with one code point (representative). -/
+/-- The diacritics and modifier marks the 2025 chart adds to the IPA: those of the
+consonant table, the diacritics section, the voicing section, the release modifiers
+of the other sounds and the indeterminacy circle. -/
 def extIpaDiacritics : Ordered := Ordered.ofList [
+  '\u0346', -- U+0346 COMBINING BRIDGE ABOVE (dentolabial, bidental and interdental: bridge above)
+  '\u0347', -- U+0347 COMBINING EQUALS SIGN BELOW (labioalveolar: equals below)
+  '\u034D', -- U+034D COMBINING LEFT RIGHT ARROW BELOW (labial spreading)
+  '\u034A', -- U+034A COMBINING NOT TILDE ABOVE (partially denasal)
+  '\u0354', -- U+0354 COMBINING LEFT ARROWHEAD BELOW (main gesture offset right)
+  '\u0348', -- U+0348 COMBINING DOUBLE VERTICAL LINE BELOW (strong articulation)
+  '\u033E', -- U+033E COMBINING VERTICAL TILDE (fricative nasal escape)
+  '\u0355', -- U+0355 COMBINING RIGHT ARROWHEAD BELOW (main gesture offset left)
+  '\u0349', -- U+0349 COMBINING LEFT ANGLE BELOW (weak articulation)
+  '𐞐', -- U+10790 MODIFIER LETTER SMALL FENG DIGRAPH (velopharyngeal friction)
+  '\u034E', -- U+034E COMBINING UPWARDS ARROW BELOW (whistled articulation)
+  '\u005C', -- U+005C REVERSE SOLIDUS (reiteration)
+  '↓', -- U+2193 DOWNWARDS ARROW (ingressive airflow)
+  '\u0362', -- U+0362 COMBINING DOUBLE RIGHTWARDS ARROW BELOW (sliding articulation)
+  'ˬ', -- U+02EC MODIFIER LETTER VOICING (pre- or post-voicing)
+  '˷', -- U+02F7 MODIFIER LETTER LOW TILDE (post-creak)
+  '\u1ABD', -- U+1ABD COMBINING PARENTHESES BELOW (partial voicing or devoicing)
+  '\u1AC3', -- U+1AC3 COMBINING LEFT PARENTHESIS BELOW LEFT (initial partial voicing or devoicing)
+  '\u1AC4', -- U+1AC4 COMBINING RIGHT PARENTHESIS BELOW RIGHT (final partial voicing or devoicing)
+  '\u1ABB', -- U+1ABB COMBINING PARENTHESES ABOVE (partial devoicing, above)
+  '\u1AC1', -- U+1AC1 COMBINING LEFT PARENTHESIS ABOVE LEFT (initial partial devoicing, above)
+  '\u1AC2', -- U+1AC2 COMBINING RIGHT PARENTHESIS ABOVE RIGHT (final partial devoicing, above)
+  '˭', -- U+02ED MODIFIER LETTER UNASPIRATED (unaspirated)
+  '𐞁', -- U+10781 MODIFIER LETTER SUPERSCRIPT TRIANGULAR COLON (long aspiration)
+  '𐞞', -- U+1079E MODIFIER LETTER SMALL LEZH (lateral fricated release)
+  '𐞜', -- U+1079C MODIFIER LETTER SMALL CAPITAL L WITH BELT (lateral fricated release)
+  '𐞙', -- U+10799 MODIFIER LETTER SMALL LS DIGRAPH (lateral and median release)
+  '𐞚', -- U+1079A MODIFIER LETTER SMALL LZ DIGRAPH (lateral and median release)
+  '\u20DD'] -- U+20DD COMBINING ENCLOSING CIRCLE (indeterminate sound)
+
+/-- Every cell of the 2025 consonant table, row by row (NFC). -/
+def extIpaConsonants : Graphemic := Graphemic.ofList [
+  "p̪", -- U+0070 U+032A LATIN SMALL LETTER P + COMBINING BRIDGE BELOW
+  "b̪", -- U+0062 U+032A LATIN SMALL LETTER B + COMBINING BRIDGE BELOW
+  "p͇", -- U+0070 U+0347 LATIN SMALL LETTER P + COMBINING EQUALS SIGN BELOW
+  "b͇", -- U+0062 U+0347 LATIN SMALL LETTER B + COMBINING EQUALS SIGN BELOW
+  "p͆", -- U+0070 U+0346 LATIN SMALL LETTER P + COMBINING BRIDGE ABOVE
+  "b͆", -- U+0062 U+0346 LATIN SMALL LETTER B + COMBINING BRIDGE ABOVE
+  "t̼", -- U+0074 U+033C LATIN SMALL LETTER T + COMBINING SEAGULL BELOW
+  "d̼", -- U+0064 U+033C LATIN SMALL LETTER D + COMBINING SEAGULL BELOW
+  "t̪͆", -- U+0074 U+032A U+0346 LATIN SMALL LETTER T + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE
+  "d̪͆", -- U+0064 U+032A U+0346 LATIN SMALL LETTER D + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE
+  "ꞯ", -- U+A7AF LATIN LETTER SMALL CAPITAL Q
+  "𝼂", -- U+1DF02 LATIN LETTER SMALL CAPITAL TURNED G
+  "m͇̊", -- U+006D U+0347 U+030A LATIN SMALL LETTER M + COMBINING EQUALS SIGN BELOW + COMBINING RING ABOVE
+  "m͇", -- U+006D U+0347 LATIN SMALL LETTER M + COMBINING EQUALS SIGN BELOW
+  "m̥͆", -- U+006D U+0325 U+0346 LATIN SMALL LETTER M + COMBINING RING BELOW + COMBINING BRIDGE ABOVE
+  "m͆", -- U+006D U+0346 LATIN SMALL LETTER M + COMBINING BRIDGE ABOVE
+  "n̼̊", -- U+006E U+033C U+030A LATIN SMALL LETTER N + COMBINING SEAGULL BELOW + COMBINING RING ABOVE
+  "n̼", -- U+006E U+033C LATIN SMALL LETTER N + COMBINING SEAGULL BELOW
+  "n̪̥͆", -- U+006E U+032A U+0325 U+0346 LATIN SMALL LETTER N + COMBINING BRIDGE BELOW + COMBINING RING BELOW + COMBINING BRIDGE ABOVE
+  "n̪͆", -- U+006E U+032A U+0346 LATIN SMALL LETTER N + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE
+  "r̼", -- U+0072 U+033C LATIN SMALL LETTER R + COMBINING SEAGULL BELOW
+  "r̪͆", -- U+0072 U+032A U+0346 LATIN SMALL LETTER R + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE
+  "𝼀", -- U+1DF00 LATIN SMALL LETTER FENG DIGRAPH WITH TRILL
+  "𝼀̬", -- U+1DF00 U+032C LATIN SMALL LETTER FENG DIGRAPH WITH TRILL + COMBINING CARON BELOW
+  "f͇", -- U+0066 U+0347 LATIN SMALL LETTER F + COMBINING EQUALS SIGN BELOW
+  "v͇", -- U+0076 U+0347 LATIN SMALL LETTER V + COMBINING EQUALS SIGN BELOW
+  "f͆", -- U+0066 U+0346 LATIN SMALL LETTER F + COMBINING BRIDGE ABOVE
+  "v͆", -- U+0076 U+0346 LATIN SMALL LETTER V + COMBINING BRIDGE ABOVE
+  "h̪͆", -- U+0068 U+032A U+0346 LATIN SMALL LETTER H + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE
+  "ɦ̪͆", -- U+0266 U+032A U+0346 LATIN SMALL LETTER H WITH HOOK + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE
+  "θ̼", -- U+03B8 U+033C GREEK SMALL LETTER THETA + COMBINING SEAGULL BELOW
+  "ð̼", -- U+00F0 U+033C LATIN SMALL LETTER ETH + COMBINING SEAGULL BELOW
+  "θ̪͆", -- U+03B8 U+032A U+0346 GREEK SMALL LETTER THETA + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE
+  "ð̪͆", -- U+00F0 U+032A U+0346 LATIN SMALL LETTER ETH + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE
+  "θ͇", -- U+03B8 U+0347 GREEK SMALL LETTER THETA + COMBINING EQUALS SIGN BELOW
+  "ð͇", -- U+00F0 U+0347 LATIN SMALL LETTER ETH + COMBINING EQUALS SIGN BELOW
+  "ʩ", -- U+02A9 LATIN SMALL LETTER FENG DIGRAPH
+  "ʩ̬", -- U+02A9 U+032C LATIN SMALL LETTER FENG DIGRAPH + COMBINING CARON BELOW
+  "ɬ̼", -- U+026C U+033C LATIN SMALL LETTER L WITH BELT + COMBINING SEAGULL BELOW
+  "ɮ̼", -- U+026E U+033C LATIN SMALL LETTER LEZH + COMBINING SEAGULL BELOW
+  "ɬ̪͆", -- U+026C U+032A U+0346 LATIN SMALL LETTER L WITH BELT + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE
+  "ɮ̪͆", -- U+026E U+032A U+0346 LATIN SMALL LETTER LEZH + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE
+  "ꞎ", -- U+A78E LATIN SMALL LETTER L WITH RETROFLEX HOOK AND BELT
+  "𝼅", -- U+1DF05 LATIN SMALL LETTER LEZH WITH RETROFLEX HOOK
+  "𝼆", -- U+1DF06 LATIN SMALL LETTER TURNED Y WITH BELT
+  "𝼆̬", -- U+1DF06 U+032C LATIN SMALL LETTER TURNED Y WITH BELT + COMBINING CARON BELOW
+  "𝼄", -- U+1DF04 LATIN LETTER SMALL CAPITAL L WITH BELT
+  "𝼄̬", -- U+1DF04 U+032C LATIN LETTER SMALL CAPITAL L WITH BELT + COMBINING CARON BELOW
+  "ʪ", -- U+02AA LATIN SMALL LETTER LS DIGRAPH
+  "ʫ", -- U+02AB LATIN SMALL LETTER LZ DIGRAPH
+  "m̥̾", -- U+006D U+0325 U+033E LATIN SMALL LETTER M + COMBINING RING BELOW + COMBINING VERTICAL TILDE
+  "m̾", -- U+006D U+033E LATIN SMALL LETTER M + COMBINING VERTICAL TILDE
+  "ɱ̥̾", -- U+0271 U+0325 U+033E LATIN SMALL LETTER M WITH HOOK + COMBINING RING BELOW + COMBINING VERTICAL TILDE
+  "ɱ̾", -- U+0271 U+033E LATIN SMALL LETTER M WITH HOOK + COMBINING VERTICAL TILDE
+  "n̥̾", -- U+006E U+0325 U+033E LATIN SMALL LETTER N + COMBINING RING BELOW + COMBINING VERTICAL TILDE
+  "n̾", -- U+006E U+033E LATIN SMALL LETTER N + COMBINING VERTICAL TILDE
+  "ɳ̥̾", -- U+0273 U+0325 U+033E LATIN SMALL LETTER N WITH RETROFLEX HOOK + COMBINING RING BELOW + COMBINING VERTICAL TILDE
+  "ɳ̾", -- U+0273 U+033E LATIN SMALL LETTER N WITH RETROFLEX HOOK + COMBINING VERTICAL TILDE
+  "ɲ̥̾", -- U+0272 U+0325 U+033E LATIN SMALL LETTER N WITH LEFT HOOK + COMBINING RING BELOW + COMBINING VERTICAL TILDE
+  "ɲ̾", -- U+0272 U+033E LATIN SMALL LETTER N WITH LEFT HOOK + COMBINING VERTICAL TILDE
+  "ŋ̥̾", -- U+014B U+0325 U+033E LATIN SMALL LETTER ENG + COMBINING RING BELOW + COMBINING VERTICAL TILDE
+  "ŋ̾", -- U+014B U+033E LATIN SMALL LETTER ENG + COMBINING VERTICAL TILDE
+  "l̼", -- U+006C U+033C LATIN SMALL LETTER L + COMBINING SEAGULL BELOW
+  "l̪͆", -- U+006C U+032A U+0346 LATIN SMALL LETTER L + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE
+  "ʬ", -- U+02AC LATIN LETTER BILABIAL PERCUSSIVE
+  "ʭ"] -- U+02AD LATIN LETTER BIDENTAL PERCUSSIVE
+
+/-- The worked examples of the diacritics and voicing sections (NFC). -/
+def extIpaExamples : Graphemic := Graphemic.ofList [
+  "s͍", -- U+0073 U+034D LATIN SMALL LETTER S + COMBINING LEFT RIGHT ARROW BELOW
+  "u͍", -- U+0075 U+034D LATIN SMALL LETTER U + COMBINING LEFT RIGHT ARROW BELOW
+  "m͊", -- U+006D U+034A LATIN SMALL LETTER M + COMBINING NOT TILDE ABOVE
+  "s͔", -- U+0073 U+0354 LATIN SMALL LETTER S + COMBINING LEFT ARROWHEAD BELOW
+  "f͈", -- U+0066 U+0348 LATIN SMALL LETTER F + COMBINING DOUBLE VERTICAL LINE BELOW
+  "v̾", -- U+0076 U+033E LATIN SMALL LETTER V + COMBINING VERTICAL TILDE
+  "s͕", -- U+0073 U+0355 LATIN SMALL LETTER S + COMBINING RIGHT ARROWHEAD BELOW
+  "v͉", -- U+0076 U+0349 LATIN SMALL LETTER V + COMBINING LEFT ANGLE BELOW
+  "s𐞐", -- U+0073 U+10790 LATIN SMALL LETTER S + MODIFIER LETTER SMALL FENG DIGRAPH
+  "ʒ𐞐", -- U+0292 U+10790 LATIN SMALL LETTER EZH + MODIFIER LETTER SMALL FENG DIGRAPH
+  "s͎", -- U+0073 U+034E LATIN SMALL LETTER S + COMBINING UPWARDS ARROW BELOW
+  "p\\p\\p", -- U+0070 U+005C U+0070 U+005C U+0070 LATIN SMALL LETTER P + REVERSE SOLIDUS + LATIN SMALL LETTER P + REVERSE SOLIDUS + LATIN SMALL LETTER P
+  "p↓", -- U+0070 U+2193 LATIN SMALL LETTER P + DOWNWARDS ARROW
+  "θ͢s", -- U+03B8 U+0362 U+0073 GREEK SMALL LETTER THETA + COMBINING DOUBLE RIGHTWARDS ARROW BELOW + LATIN SMALL LETTER S
+  "ˬz", -- U+02EC U+007A MODIFIER LETTER VOICING + LATIN SMALL LETTER Z
+  "zˬ", -- U+007A U+02EC LATIN SMALL LETTER Z + MODIFIER LETTER VOICING
+  "a˷", -- U+0061 U+02F7 LATIN SMALL LETTER A + MODIFIER LETTER LOW TILDE
+  "z̥᪽", -- U+007A U+0325 U+1ABD LATIN SMALL LETTER Z + COMBINING RING BELOW + COMBINING PARENTHESES BELOW
+  "ʒ̊᪻", -- U+0292 U+030A U+1ABB LATIN SMALL LETTER EZH + COMBINING RING ABOVE + COMBINING PARENTHESES ABOVE
+  "z̥᫃", -- U+007A U+0325 U+1AC3 LATIN SMALL LETTER Z + COMBINING RING BELOW + COMBINING LEFT PARENTHESIS BELOW LEFT
+  "ʒ̊᫁", -- U+0292 U+030A U+1AC1 LATIN SMALL LETTER EZH + COMBINING RING ABOVE + COMBINING LEFT PARENTHESIS ABOVE LEFT
+  "z̥᫄", -- U+007A U+0325 U+1AC4 LATIN SMALL LETTER Z + COMBINING RING BELOW + COMBINING RIGHT PARENTHESIS BELOW RIGHT
+  "ʒ̊᫂", -- U+0292 U+030A U+1AC2 LATIN SMALL LETTER EZH + COMBINING RING ABOVE + COMBINING RIGHT PARENTHESIS ABOVE RIGHT
+  "s̬᪽", -- U+0073 U+032C U+1ABD LATIN SMALL LETTER S + COMBINING CARON BELOW + COMBINING PARENTHESES BELOW
+  "s̬᫃", -- U+0073 U+032C U+1AC3 LATIN SMALL LETTER S + COMBINING CARON BELOW + COMBINING LEFT PARENTHESIS BELOW LEFT
+  "s̬᫄", -- U+0073 U+032C U+1AC4 LATIN SMALL LETTER S + COMBINING CARON BELOW + COMBINING RIGHT PARENTHESIS BELOW RIGHT
+  "ʰp", -- U+02B0 U+0070 MODIFIER LETTER SMALL H + LATIN SMALL LETTER P
+  "p˭", -- U+0070 U+02ED LATIN SMALL LETTER P + MODIFIER LETTER UNASPIRATED
+  "tʰʰ", -- U+0074 U+02B0 U+02B0 LATIN SMALL LETTER T + MODIFIER LETTER SMALL H + MODIFIER LETTER SMALL H
+  "tʰ𐞁"] -- U+0074 U+02B0 U+10781 LATIN SMALL LETTER T + MODIFIER LETTER SMALL H + MODIFIER LETTER SUPERSCRIPT TRIANGULAR COLON
+
+/-- The "other sounds" of the 2025 chart (NFC). -/
+def extIpaOtherSounds : Graphemic := Graphemic.ofList [
+  "ɹ̺", -- U+0279 U+033A LATIN SMALL LETTER TURNED R + COMBINING INVERTED BRIDGE BELOW (apical r)
+  "ɹ̈", -- U+0279 U+0308 LATIN SMALL LETTER TURNED R + COMBINING DIAERESIS (bunched or molar r)
+  "s̻", -- U+0073 U+033B LATIN SMALL LETTER S + COMBINING SQUARE BELOW (laminal fricative)
+  "z̻", -- U+007A U+033B LATIN SMALL LETTER Z + COMBINING SQUARE BELOW (laminal fricative)
+  "𝼃", -- U+1DF03 LATIN SMALL LETTER REVERSED K (velodorsal plosive)
+  "𝼁", -- U+1DF01 LATIN SMALL LETTER REVERSED SCRIPT G (velodorsal plosive)
+  "𝼇", -- U+1DF07 LATIN SMALL LETTER REVERSED ENG (velodorsal nasal)
+  "¡", -- U+00A1 INVERTED EXCLAMATION MARK (sublaminal lower-alveolar percussive)
+  "ǃ¡", -- U+01C3 U+00A1 LATIN LETTER RETROFLEX CLICK + INVERTED EXCLAMATION MARK (alveolar click with sublaminal percussive release)
+  "d𐞞", -- U+0064 U+1079E LATIN SMALL LETTER D + MODIFIER LETTER SMALL LEZH ([d] with lateral fricated release)
+  "k𐞜", -- U+006B U+1079C LATIN SMALL LETTER K + MODIFIER LETTER SMALL CAPITAL L WITH BELT ([k] with lateral fricated release)
+  "t𐞙", -- U+0074 U+10799 LATIN SMALL LETTER T + MODIFIER LETTER SMALL LS DIGRAPH ([t] with lateral and median release)
+  "d𐞚", -- U+0064 U+1079A LATIN SMALL LETTER D + MODIFIER LETTER SMALL LZ DIGRAPH ([d] with lateral and median release)
+  "ↀ͡r̪͆", -- U+2180 U+0361 U+0072 U+032A U+0346 ROMAN NUMERAL ONE THOUSAND C D + COMBINING DOUBLE INVERTED BREVE + LATIN SMALL LETTER R + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE (buccal interdental trill)
+  "tʰ̪͆", -- U+0074 U+02B0 U+032A U+0346 LATIN SMALL LETTER T + MODIFIER LETTER SMALL H + COMBINING BRIDGE BELOW + COMBINING BRIDGE ABOVE ([t] with bidental aspiration)
+  "t̼͡θ̼", -- U+0074 U+033C U+0361 U+03B8 U+033C LATIN SMALL LETTER T + COMBINING SEAGULL BELOW + COMBINING DOUBLE INVERTED BREVE + GREEK SMALL LETTER THETA + COMBINING SEAGULL BELOW (linguolabial affricate)
+  "d̼͡ð̼", -- U+0064 U+033C U+0361 U+00F0 U+033C LATIN SMALL LETTER D + COMBINING SEAGULL BELOW + COMBINING DOUBLE INVERTED BREVE + LATIN SMALL LETTER ETH + COMBINING SEAGULL BELOW (linguolabial affricate)
+  "*"] -- U+002A ASTERISK (sound with no available symbol)
+
+/-- The closed, representable rhythm and uncertainty notation of the 2025 chart:
+pauses, the partially indeterminate classes, and the span delimiters. The open-ended
+notation is listed in the module documentation instead. -/
+def extIpaNotation : Graphemic := Graphemic.ofList [
+  "(.)", -- U+0028 U+002E U+0029 LEFT PARENTHESIS + FULL STOP + RIGHT PARENTHESIS (short pause)
+  "(..)", -- U+0028 U+002E U+002E U+0029 LEFT PARENTHESIS + FULL STOP + FULL STOP + RIGHT PARENTHESIS (medium pause)
+  "(…)", -- U+0028 U+2026 U+0029 LEFT PARENTHESIS + HORIZONTAL ELLIPSIS + RIGHT PARENTHESIS (long pause)
+  "C⃝", -- U+0043 U+20DD LATIN CAPITAL LETTER C + COMBINING ENCLOSING CIRCLE (consonant)
+  "Ȼ⃝", -- U+023B U+20DD LATIN CAPITAL LETTER C WITH STROKE + COMBINING ENCLOSING CIRCLE (obstruent)
+  "F⃝", -- U+0046 U+20DD LATIN CAPITAL LETTER F + COMBINING ENCLOSING CIRCLE (fricative)
+  "L⃝", -- U+004C U+20DD LATIN CAPITAL LETTER L + COMBINING ENCLOSING CIRCLE (liquid)
+  "G⃝", -- U+0047 U+20DD LATIN CAPITAL LETTER G + COMBINING ENCLOSING CIRCLE (glide)
+  "N⃝", -- U+004E U+20DD LATIN CAPITAL LETTER N + COMBINING ENCLOSING CIRCLE (nasal)
+  "P⃝", -- U+0050 U+20DD LATIN CAPITAL LETTER P + COMBINING ENCLOSING CIRCLE (plosive)
+  "R⃝", -- U+0052 U+20DD LATIN CAPITAL LETTER R + COMBINING ENCLOSING CIRCLE (rhotic or resonant)
+  "S⃝", -- U+0053 U+20DD LATIN CAPITAL LETTER S + COMBINING ENCLOSING CIRCLE (sibilant)
+  "T⃝", -- U+0054 U+20DD LATIN CAPITAL LETTER T + COMBINING ENCLOSING CIRCLE (tone/accent)
+  "Ṽ⃝", -- U+1E7C U+20DD LATIN CAPITAL LETTER V WITH TILDE + COMBINING ENCLOSING CIRCLE (nasal vowel)
+  "Ʞ⃝", -- U+A7B0 U+20DD LATIN CAPITAL LETTER TURNED K + COMBINING ENCLOSING CIRCLE (click)
+  "σ⃝", -- U+03C3 U+20DD GREEK SMALL LETTER SIGMA + COMBINING ENCLOSING CIRCLE (syllable)
+  "(", -- U+0028 LEFT PARENTHESIS (silent articulation, open)
+  ")", -- U+0029 RIGHT PARENTHESIS (silent articulation, close)
+  "⸨", -- U+2E28 LEFT DOUBLE PARENTHESIS (extraneous noise, open)
+  "⸩", -- U+2E29 RIGHT DOUBLE PARENTHESIS (extraneous noise, close)
+  "🤇", -- U+1F907 LEFT HALF CIRCLE (cartouche, open)
+  "⨵", -- U+2A35 MULTIPLICATION SIGN IN RIGHT HALF CIRCLE (cartouche, close)
+  "{", -- U+007B LEFT CURLY BRACKET (connected-speech span, open)
+  "}"] -- U+007D RIGHT CURLY BRACKET (connected-speech span, close)
+
+/-- The connected-speech labels the chart names. The chart says other musical terms
+"may also be used", so this list is not closed. -/
+def extIpaSpeechLabels : Graphemic := Graphemic.ofList
+  ["f", "ff", "p", "pp", "allegro", "lento", "crescendo", "rallentando"]
+
+/-- The diacritics of the 2015 chart with one code point, as encoded in
+`extIPA_2016.pdf`. Kept to record the 2025 changes. -/
+def extIpa2015Diacritics : Ordered := Ordered.ofList [
   '\u034D', -- U+034D COMBINING LEFT RIGHT ARROW BELOW
   '\u0348', -- U+0348 COMBINING DOUBLE VERTICAL LINE BELOW
   '\u0349', -- U+0349 COMBINING LEFT ANGLE BELOW
