@@ -661,7 +661,20 @@ aggregate check succeed (`readIndex`, the block reads and `decodeBatch`), and
 those are functions of the input. The witnesses are not claimed equal: a
 record's `body` may be any well-formed rope with the same bytes.
 
-The LZ4, Zstd and mixed points have no completeness or uniqueness theorem. On the
+The BUFFER/LZ4_FRAME point is functional too (`V2.Lz4.Rel.unique`,
+`V2.Lz4.flattenRel_unique`). `limits` and `input` are fixed, and both witnesses
+are arbitrary. The proof has three steps:
+
+* The footer span and footer are fixed by their reads.
+* Each record's metadata is fixed by its envelope and `readLz4Metadata`.
+* The expanded buffers are fixed up to their bytes by
+  `Lz4Frame.BodyWire.unique`. The empty, `-1` passthrough and announced-size
+  cases are disjoint, and a compressed buffer's output is fixed by
+  `Lz4Frame.decode_eq_ok_iff` under the frame bounds from the announced size.
+  The columns then follow from `Body.readColumn_iff`.
+
+It needs no reader completeness. The Zstd and mixed points have no
+completeness or uniqueness theorem. On the
 LZ4 path, two codec levels are complete:
 
 * the raw block decoder: `Lz4Raw.decode_eq_ok_iff` characterizes
