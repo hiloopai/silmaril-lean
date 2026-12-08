@@ -422,8 +422,7 @@ theorem eval_builtin_1_eq (env : Env V) (name : String) (arg : Expr) (v : V) :
     eval env (.builtin name [argExpr]) v =
       (eval env argExpr v).bind (fun u =>
         evalFuel (defaultCallFuel - 1)
-          ({ bindings := capVars,
-             funcs := .mk fnName [.val vname] body capVars capFuncs :: capFuncs }.bind vname u)
+          ((Env.mk capVars (.mk fnName [.val vname] body capVars capFuncs :: capFuncs)).bind vname u)
           body v) := by
   rw [eval_builtin_1_eq, h]
 
@@ -432,8 +431,7 @@ theorem eval_builtin_1_eq (env : Env V) (name : String) (arg : Expr) (v : V) :
     (h : env.lookupFunc? name 1 = some (.mk fnName [.filter pname] body capVars capFuncs)) :
     eval env (.builtin name [argExpr]) v =
       evalFuel (defaultCallFuel - 1)
-        ({ bindings := capVars,
-           funcs := .mk fnName [.filter pname] body capVars capFuncs :: capFuncs }.bindFilterParam
+        ((Env.mk capVars (.mk fnName [.filter pname] body capVars capFuncs :: capFuncs)).bindFilterParam
           pname argExpr env)
         body v := by
   rw [eval_builtin_1_eq, h]
