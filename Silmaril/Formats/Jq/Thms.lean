@@ -150,6 +150,17 @@ theorem eval_bind_preserves_dot (env : Env V) (e : Expr) (name : String) (v : V)
     eval env (.bind e [.var name] .identity) v =
       (eval env e v).bind (fun _ => Outcome.pure v) := rfl
 
+theorem eval_reduce_empty_source (env : Env V) (pats : List (Pattern Expr))
+    (init update : Expr) (v : V) :
+    eval env (.reduce .empty pats init update) v = eval env init v := by
+  change (eval env init v).bind Outcome.pure = eval env init v
+  exact Outcome.bind_pure_right (eval env init v)
+
+theorem eval_foreach_empty_source (env : Env V) (pats : List (Pattern Expr))
+    (init update : Expr) (v : V) :
+    eval env (.foreach .empty pats init update none) v =
+      (eval env init v).bind (fun _ => Outcome.empty) := rfl
+
 end EvalLaws
 
 /-! ## Concrete `JsonCarrier` laws -/
@@ -218,11 +229,18 @@ theorem parse_as_alt_destructure :
               .array [.var "x", .var "y"] ]
             (.array (some (.comma (.var "x") (.var "y"))))) := rfl
 
-theorem parse_unsupported_reduce :
-    parse "reduce .[] as $x (0; . + $x)" = .error (.unsupported "reduce") := rfl
+theorem parse_reduce :
+    parse "reduce .[] as $x (0; . + $x)" =
+      .ok (.reduce (.iter .identity false) [.var "x"]
+            (.lit (.number (Num.ofNat 0)))
+            (.binOp .add .identity (.var "x"))) := rfl
 
-theorem parse_unsupported_foreach :
-    parse "foreach .[] as $x (0; . + $x)" = .error (.unsupported "foreach") := rfl
+theorem parse_foreach :
+    parse "foreach .[] as $x (0; . + $x; [., $x])" =
+      .ok (.foreach (.iter .identity false) [.var "x"]
+            (.lit (.number (Num.ofNat 0)))
+            (.binOp .add .identity (.var "x"))
+            (some (.array (some (.comma .identity (.var "x")))))) := rfl
 
 theorem parse_unsupported_update :
     parse ".a |= . + 1" = .error (.unsupported "update/assignment operator (|=)") := rfl

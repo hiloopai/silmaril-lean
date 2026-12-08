@@ -12,6 +12,7 @@ public import Silmaril.Formats.Compression.Lossless.Carrier.Thms
 public import Silmaril.Formats.Compression.Lossless.Parser.Thms
 public import Silmaril.Formats.Compression.Lossless.Compose.Thms
 public import Silmaril.Formats.Compression.Lossless.Total.Thms
+public import Silmaril.Formats.Compression.Lossless.Per.Thms
 
 /-! # Lossless compression: the generic relational foundation
 
@@ -42,6 +43,9 @@ This root only re-exports the format-independent layer in
   identity byte codec, and the monoid of byte endocodecs acting on codes;
 - `Total`: `TotalLossless α` (every plaintext has a stored form), closed under
   composition, and the full subcategory `TotalCoded` of lawful codes;
+- `Per`: the byte PER `SamePlain` induced by a code (the existing
+  `EncRel.same`, as a `Formats.PER Bytes`), its transport along morphisms,
+  and its identity with the same-result PER of whole-input parsers;
 - `Lawful`: relational validity of encoder and decoder implementations
   (`Run ε I O`, generic in the plaintext), and table lawfulness.
 

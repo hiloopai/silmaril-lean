@@ -675,9 +675,23 @@ are arbitrary. The proof has three steps:
 
 It needs no reader completeness.
 
-The Zstd and mixed points have no completeness or uniqueness theorem yet. The
-Zstd point's buffers use the dictionary-free Huffman frame relation
-`CheckedFrame.Huffman.FrameWire`, and that relation is now determinate:
+The BUFFER/ZSTD point is functional as well (`V2.Zstd.Rel.unique`,
+`V2.Zstd.flattenRel_unique`). `limits` and `input` are fixed, and both
+witnesses are arbitrary. The proof has three steps:
+
+* The footer span, footer and Schema size are fixed by their reads.
+* Each record's metadata size is fixed by its envelope.
+* `BodyCompression.BatchWire` over the same schema, record and body bytes
+  fixes the fields, metadata and columns. The expanded buffers are fixed by
+  contents (`BodyCompression.BufferWire.unique`, `BuffersWire.unique`): the
+  empty, `-1` passthrough and announced-size cases are disjoint, and a Zstd
+  payload is one dictionary-free Huffman frame under `zstdLimits`.
+
+The Zstd point has no completeness theorem. The mixed point has neither
+completeness nor uniqueness, because it would need the per-record codec
+readers to be disjoint. The Zstd point's buffers use the dictionary-free
+Huffman frame relation `CheckedFrame.Huffman.FrameWire`, and that relation is
+now determinate:
 `FrameWire.unique` says the limits and the input fix a frame's output and
 header. `FrameWire.unique_of` reduces this to
 `Task.CompressedBlockDeterminate` (a single compressed block's result is
@@ -719,8 +733,8 @@ section's count fixes the shape. Execution is determinate too
 (`Sequence.Runs.unique`): repeat offsets, literal extents and history
 matches. Together these give `CompressedBlock.Internal.SequenceWire.unique`
 and `CompressedBlock.Huffman.BlockWire.unique`. Only the existing
-dictionary-free relations are covered, and nothing is lifted to the Arrow or
-Feather V2 Zstd relations yet.
+dictionary-free relations are covered. Dictionaries, skippable frames and
+multi-frame payloads are not admitted.
 
 On the LZ4 path, two codec levels are complete:
 

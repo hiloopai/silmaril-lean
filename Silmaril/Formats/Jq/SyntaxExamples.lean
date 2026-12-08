@@ -183,4 +183,30 @@ theorem eval_as_shadowing_lean :
     Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 2)) := by
   jq_eval
 
+/-! ## 7. Kernel-checked `reduce` and `foreach` with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `reduce .[] as $x (0; . + $x)` on `[1, 2, 3, 4]` (pinned `jq-1.8.1`: `10`). -/
+theorem eval_reduce_sum_lean :
+    eval Env.empty jq"reduce .[] as $x (0; . + $x)"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3),
+          JsonCarrier.mkNumber (Num.ofNat 4) ]) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 10)) := by
+  jq_eval
+
+/-- Kernel-checked `[foreach .[] as $x (0; . + $x)]` on `[1, 2, 3]` (pinned `jq-1.8.1`: `[1, 3, 6]`). -/
+theorem eval_foreach_running_sum_lean :
+    eval Env.empty jq"[foreach .[] as $x (0; . + $x)]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 1),
+        JsonCarrier.mkNumber (Num.ofNat 3),
+        JsonCarrier.mkNumber (Num.ofNat 6) ]) := by
+  jq_eval
+
 end Silmaril.Formats.Jq.SyntaxExamples

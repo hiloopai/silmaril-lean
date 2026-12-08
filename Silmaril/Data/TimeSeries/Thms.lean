@@ -48,6 +48,18 @@ theorem mapValue_mapValue (v₁ : V₁ → V₂) (v₂ : V₂ → V₃) (s : Ser
 theorem mapTime_mapValue (time : T₁ → T₂) (value : V₁ → V₂) (s : Series n T₁ V₁) :
     (s.mapTime time).mapValue value = (s.mapValue value).mapTime time := rfl
 
+@[simp] theorem get_reindex {m : Nat} (order : Fin m → Fin n) (s : Series n T₁ V₁)
+    (i : Fin m) : (s.reindex order).get i = s.get (order i) := rfl
+
+@[simp] theorem reindex_id (s : Series n T₁ V₁) : s.reindex id = s := rfl
+
+theorem reindex_reindex {m k : Nat} (e₁ : Fin m → Fin n) (e₂ : Fin k → Fin m)
+    (s : Series n T₁ V₁) : (s.reindex e₁).reindex e₂ = s.reindex (e₁ ∘ e₂) := rfl
+
+theorem reindex_map {m : Nat} (time : T₁ → T₂) (value : V₁ → V₂)
+    (order : Fin m → Fin n) (s : Series n T₁ V₁) :
+    (s.map time value).reindex order = (s.reindex order).map time value := rfl
+
 end Series
 
 variable {n : Nat} {Time Value Ideal : Type*}

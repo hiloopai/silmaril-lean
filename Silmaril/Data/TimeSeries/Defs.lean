@@ -42,6 +42,11 @@ def mapTime (time : Time → Time') (s : Series n Time Value) : Series n Time' V
 def mapValue (value : Value → Value') (s : Series n Time Value) : Series n Time Value' :=
   s.map id value
 
+/-- Reindex a series along an index map (for example, a slice, permutation, sparse
+subsampling, or repeated pick), preserving observation order for the selected indices. -/
+def reindex {m : Nat} (order : Fin m → Fin n) (s : Series n Time Value) : Series m Time Value :=
+  ⟨fun i => s.get (order i)⟩
+
 end Series
 
 /-- A nonnegative loss from an ideal value to a recorded value. Custom losses

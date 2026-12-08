@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Formats.JsonPointer.Defs
+public import Silmaril.Formats.JsonPointer.Tactic
+public import Silmaril.Formats.JsonPointer.Thms
 
 /-! # Runnable examples for `docs/formats/json/json-pointer.md`
 
@@ -79,5 +81,83 @@ example :
 example :
     resolveOrderedJsonBytesWithJsonStringBytes utf8DocBytes (Utf8.encode "\"/foo/1\"") =
       .ok (.str "baz") := rfl
+
+/-! ## 5. Scoped literals (`jptr`, `jptr_frag`, `jptr_str` + `*_cert`), `json_pointer_eval`, cache reuse, and custom hooks -/
+
+section ToolingAndExtensionality
+
+open scoped Silmaril.Formats.JsonPointer.Syntax
+
+private def certPlain : ParsedPointer := jptr_cert"/foo/0"
+private def certFrag : ParsedUriFragment := jptr_frag_cert"#/c%25d"
+private def certStr : ParsedJsonStringPointer := jptr_str_cert"\"/k\\\"l\""
+
+private def sampleOrdered : OrderedJson :=
+  .object [
+    ("foo", .array [.str "bar", .str "baz"]),
+    ("c%d", .number "2"),
+    ("k\"l", .number "6"),
+    ("nested", .object [("x", .number "10"), ("y", .number "20")])
+  ]
+
+-- Kernel-checked `json_pointer_eval` on scoped literals:
+example : resolve sampleOrdered jptr"/foo/0" = .ok (.str "bar") := by json_pointer_eval
+example : resolve sampleOrdered jptr_frag"#/c%25d" = .ok (.number "2") := by json_pointer_eval
+example : resolve sampleOrdered jptr_str"\"/k\\\"l\"" = .ok (.number "6") := by json_pointer_eval
+
+-- Parse-cache reuse via certified literals:
+example : resolveStr sampleOrdered certPlain.source = .ok (.str "bar") := by
+  rw [certPlain.resolveStr_eq]
+  json_pointer_eval [certPlain]
+
+example : resolveUriFragment sampleOrdered certFrag.source = .ok (.number "2") := by
+  rw [certFrag.resolveUriFragment_eq]
+  json_pointer_eval [certFrag]
+
+example : resolveJsonString sampleOrdered certStr.source = .ok (.number "6") := by
+  rw [certStr.resolveJsonString_eq]
+  json_pointer_eval [certStr]
+
+-- Prefix evaluation cache reuse:
+private theorem cachedNested :
+    resolve sampleOrdered jptr"/nested" =
+      .ok (.object [("x", .number "10"), ("y", .number "20")]) := by
+  json_pointer_eval
+
+example : resolve sampleOrdered (jptr"/nested".append jptr"/y") = .ok (.number "20") := by
+  rw [resolve_append_cached cachedNested]
+  json_pointer_eval
+
+-- Opt-in custom carrier hook via `@[json_pointer_eval]`:
+private inductive CustomNode where
+  | leaf (n : Nat)
+  | arr (items : Array CustomNode)
+  | obj (fields : List (String × CustomNode))
+  deriving BEq, Repr
+
+private instance : JsonPointerView CustomNode where
+  view
+    | .leaf _ => .scalar
+    | .arr xs => .array xs
+    | .obj fs => .object fs
+
+@[json_pointer_eval] private theorem customNode_view_leaf (n : Nat) :
+    JsonPointerView.view (CustomNode.leaf n) = .scalar := rfl
+@[json_pointer_eval] private theorem customNode_view_arr (xs : Array CustomNode) :
+    JsonPointerView.view (CustomNode.arr xs) = .array xs := rfl
+@[json_pointer_eval] private theorem customNode_view_obj (fs : List (String × CustomNode)) :
+    JsonPointerView.view (CustomNode.obj fs) = .object fs := rfl
+
+example :
+    resolve (CustomNode.obj [("items", .arr #[.leaf 42, .leaf 99])]) jptr"/items/1" =
+      .ok (.leaf 99) := by
+  json_pointer_eval
+
+-- Syntax round-trip & observational extensionality theorems (`Silmaril.Formats.JsonPointer.Thms`):
+example (ptr : JsonPointer) : parse (render ptr) = .ok ptr := parse_render ptr
+example (d₁ d₂ : OrderedJson) : OrderedJson.ExtEq d₁ d₂ ↔ PointerObsEq d₁ d₂ :=
+  orderedJson_extEq_iff_pointerObsEq d₁ d₂
+
+end ToolingAndExtensionality
 
 end Silmaril.Formats.JsonPointer.DocExamples
