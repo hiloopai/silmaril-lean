@@ -35,9 +35,9 @@ memories after imports and before globals and functions. These samples check tha
 * **Size guards.** Limits beyond `2^16` pages (`i32`) or `2^48` pages (`i64`), or with
   `min > max`, are rejected as invalid input, before conversion; the compiler would reject the
   same text.
-* **Instructions.** Size, growth, fill, copy and full-width scalar accesses are checked through source and
+* **Instructions.** Size, growth, fill, copy, full-width scalar and packed integer accesses use source and
   the Wax writer's plain-layout bytes, including mixed widths and stack holes.
-* **Unsupported controls.** Memory imports, data segments and packed accesses are rejected
+* **Unsupported controls.** Memory imports, data segments and vector accesses are rejected
   (`outOfDomain`).
 
 The Core memory type has only an address width and limits: there is no shared flag or custom page
@@ -346,6 +346,66 @@ def offsetBytes (last : UInt8) : ByteArray :=
   | .error (.input (.undecodable _)) => true
   | _ => false
 
+/-! ## Packed integer loads and stores (evaluated) -/
+
+-- Both signs for each legal width pair, with different memory and address widths
+-- on the two sides. The packed width bounds alignment, the address width bounds offset.
+def packed : Wasm.Module := bulkModule <|
+  ([(.i32, .i8, 0), (.i32, .i16, 1), (.i64, .i8, 0), (.i64, .i16, 1), (.i64, .i32, 2)] :
+    List (Wasm.IntType × Wasm.PackSize × Fin (2 ^ 32))).flatMap fun (t, w, e) =>
+    [p64, p32, .intLoad t (some (w, .signed)) m0 ⟨0, 4294967295⟩,
+      .intStore t (some w) m1 ⟨e, 18446744073709551615⟩,
+     p32, p64, .intLoad t (some (w, .unsigned)) m2 ⟨e, 18446744073709551615⟩,
+      .intStore t (some w) m0 ⟨0, 4294967295⟩]
+
+#guard fixed packed
+#guard byteCycle packed
+
+def packedStack : Wasm.Module := bulkModule [
+  p64, .nop, .intConst .i64 1, .intBinOp .i64 .add, .intLoad .i32 (some (.i8, .signed)) m1 ⟨0, 3⟩,
+  .convert (.extend .unsigned), .convert .wrap, .drop,
+  p32, .intLoad .i32 (some (.i16, .unsigned)) m0 ⟨1, 0⟩, .convert (.extend .signed), .drop,
+  p64, .intLoad .i64 (some (.i32, .signed)) m2 ⟨1, 4294967296⟩, .convert .wrap, .drop,
+  p32, p64, .nop, .intStore .i64 (some .i32) m0 ⟨1, 9⟩,
+  p64, .nop, p32, .intStore .i32 (some .i8) m1 ⟨0, 0⟩,
+  .unreachable, .intLoad .i64 (some (.i32, .unsigned)) m2 ⟨2, 0⟩, .drop,
+  .intStore .i64 (some .i16) m1 ⟨1, 7⟩, .intStore .i64 (some .i32) m1 ⟨2, 0⟩,
+  .intStore .i32 (some .i16) m1 ⟨0, 3⟩]
+
+#guard fixed packedStack
+#guard byteCycle packedStack
+
+-- With no concrete value, a bare hole silently selects i32.store8. The emitted
+-- ascription must distinguish two valid inputs without inserting a conversion.
+def deadStore8 (t : Wasm.IntType) : Wasm.Module :=
+  withMems [⟨.i32, ⟨1, none⟩⟩] [] [[.unreachable, .intStore t (some .i8) m0 ⟨0, 0⟩]]
+
+#guard (Wax.Full.Pipeline.compile {}
+    "memory m: i32 [1]; fn f() { unreachable; m.store8(_, _); }".toUTF8).toOption.any fun b =>
+  (Wasm.Binary.Core.decode? b).any fun m =>
+    Bridge.moduleEq m (deadStore8 .i32) && !Bridge.moduleEq m (deadStore8 .i64)
+
+#guard (text (deadStore8 .i64)).toOption == some (
+  "type t_0 = fn();\nmemory m_0: i32 [1];\nfn f_0: t_0() {\n" ++
+  "    unreachable;\n    m_0.store8(_, (_ : i64), offset: 0, align: 1);\n}\n")
+#guard fixed (deadStore8 .i64) && byteCycle (deadStore8 .i64)
+#guard fixed (deadStore8 .i32) && byteCycle (deadStore8 .i32)
+
+-- Direct conversion also rejects an equal-width pack and an over-aligned byte store.
+#guard !(Convert.node [] 0 (.intLoad .i32 (some (.i32, .unsigned)) m0 ⟨2, 0⟩)
+    [Convert.hole] []).isOk
+#guard !(Convert.node [] 0 (.intStore .i64 (some .i8) m1 ⟨1, 0⟩)
+    [Convert.hole, Convert.hole] []).isOk
+
+-- Invalid packed widths have no opcode. Other failures are checked on both paths.
+#guard invalid (bulkModule [p32, .intLoad .i32 (some (.i32, .signed)) m0 ⟨2, 0⟩, .drop])
+#guard invalid (bulkModule [p64, p64, .intStore .i64 (some .i64) m1 ⟨3, 0⟩])
+#guard invalidBoth (bulkModule [p64, .intLoad .i64 (some (.i8, .unsigned)) m2 ⟨1, 0⟩, .drop])
+#guard invalidBoth (bulkModule [p32, p64, .intStore .i64 (some .i16) m0 ⟨0, 4294967296⟩])
+#guard invalidBoth (bulkModule [p32, .intLoad .i32 (some (.i8, .signed)) m1 ⟨0, 0⟩, .drop])
+#guard invalidBoth (bulkModule [p64, p32, .intStore .i64 (some .i8) m1 ⟨0, 0⟩])
+#guard invalidBoth (bulkModule [.unreachable, .intStore .i64 (some .i32) ⟨3⟩ ⟨0, 0⟩])
+
 /-! ## Unsupported controls -/
 
 -- A memory import, unexported: rejected as an import. Exported, it has no field to carry the
@@ -365,7 +425,7 @@ meta def outsideSlice (m : Wasm.Module) : Bool :=
     | .error (.outOfDomain "instruction outside slice 1") => true
     | _ => false
 
-#guard outsideSlice (bulkModule [p32, .intLoad .i64 (some (.i32, .signed)) m0 ⟨2, 0⟩, .drop])
-#guard outsideSlice (bulkModule [p64, p32, .intStore .i32 (some .i8) m1 ⟨0, 0⟩])
+#guard outsideSlice (bulkModule [p32, .vecLoad .full m0 ⟨4, 0⟩, .drop])
+#guard outsideSlice (bulkModule [.unreachable, .vecStore m1 ⟨4, 0⟩])
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.MemoryTests

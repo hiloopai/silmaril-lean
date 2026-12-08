@@ -69,7 +69,7 @@ The following are converted:
   - numeric scalar instructions;
   - locals and globals;
   - `memory.size`, `memory.grow`, `memory.fill` and `memory.copy` on defined memories;
-  - full-width integer and float loads and stores on defined memories;
+  - full-width scalar and packed integer loads and stores on defined memories;
   - `drop`, `nop`, `unreachable`, and untyped `select`;
   - `block`, `loop` and `if`, with an empty or single-value block type;
   - `br`, `br_if`, `br_table` and `return`, carrying at most one value;
@@ -292,16 +292,37 @@ def hasParams : Instr Loc → Bool
 branches to. -/
 abbrev Conv := List (Instr Loc) × Instr Loc × List Nat
 
-/-- Full-width methods take labelled integer literals after their stack operands.
+/-- Memory accesses take labelled integer literals after their stack operands.
 Core stores an alignment exponent, while Wax takes bytes. The offset is unsigned. -/
+def memoryAccess (name : String) (x : Wasm.MemIdx) (a : Wasm.MemArg)
+    (ops : List (Instr Loc)) : Instr Loc :=
+  let label (key : String) (n : Nat) := mk (.labelled (ident key) (mk (.int (toString n))))
+  method name (mk (.get (ident (memName x.toNat))))
+    (ops ++ [label "offset" a.offset.val, label "align" (2 ^ a.align.val)])
+
+/-- A full-width scalar access. -/
 def scalarCall (store : Bool) (t : Wasm.NumType) (x : Wasm.MemIdx) (a : Wasm.MemArg)
     (ops : List (Instr Loc)) : Instr Loc :=
   let suffix := match t with
     | .int .i32 => "32" | .int .i64 => "64"
     | .float .f32 => "f32" | .float .f64 => "f64"
-  let label (key : String) (n : Nat) := mk (.labelled (ident key) (mk (.int (toString n))))
-  method ((if store then "store" else "load") ++ suffix) (mk (.get (ident (memName x.toNat))))
-    (ops ++ [label "offset" a.offset.val, label "align" (2 ^ a.align.val)])
+  memoryAccess ((if store then "store" else "load") ++ suffix) x a ops
+
+/-- The cast selects a single packed load. As a cast it is already `foldable`,
+so `assemble` separates it from an enclosing conversion. -/
+def packedLoad (t : Wasm.IntType) (w : Wasm.PackSize) (s : Wasm.Signedness)
+    (x : Wasm.MemIdx) (a : Wasm.MemArg) (p : Instr Loc) : Instr Loc :=
+  mk (.cast (memoryAccess s!"load{w.width}" x a [p]) (.signedtype (intNumType t) (signage s) false))
+
+/-- The stored value selects the opcode. An ascription emits no instruction and
+gives even a polymorphic stack hole the required width (otherwise it defaults to i32). -/
+def packedStore (t : Wasm.IntType) (w : Wasm.PackSize) (x : Wasm.MemIdx) (a : Wasm.MemArg)
+    (p v : Instr Loc) : Instr Loc :=
+  memoryAccess s!"store{w.width}" x a [p, mk (.cast v (.ascribed (numType (.int t))))]
+
+/-- Alignment is bounded by the packed width, strictly below the integer width. -/
+def packedArgOk (t : Wasm.IntType) (w : Wasm.PackSize) (a : Wasm.MemArg) : Bool :=
+  decide (w.width < t.width ∧ a.align.val ≤ Nat.log2 (w.width / 8))
 
 /-- Check the shape and bound the exponent even for direct calls to `node`.
 The module input stage checks the index, address type and offset range. -/
@@ -338,8 +359,20 @@ def node (tys : List Wasm.SubType) (d : Nat) (h : Wasm.Instr) (ops : List (Instr
   -- Validation checks the index and address width. Since importField rejects memory imports,
   -- this index also names the corresponding defined memory in memField.
   | .intLoad t none x a => scalarNode false (.int t) x a ops bs
+  | .intLoad t (some (w, s)) x a =>
+    match ops, bs with
+    | [p], [] =>
+      if packedArgOk t w a then pure (packedLoad t w s x a p, [])
+      else unsupported "invalid packed memory argument"
+    | _, _ => unsupported "malformed packed load node"
   | .floatLoad t x a => scalarNode false (.float t) x a ops bs
   | .intStore t none x a => scalarNode true (.int t) x a ops bs
+  | .intStore t (some w) x a =>
+    match ops, bs with
+    | [p, v], [] =>
+      if packedArgOk t w a then pure (packedStore t w x a p v, [])
+      else unsupported "invalid packed memory argument"
+    | _, _ => unsupported "malformed packed store node"
   | .floatStore t x a => scalarNode true (.float t) x a ops bs
   | .memorySize x =>
     match ops, bs with

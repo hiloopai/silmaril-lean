@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Convert.Defs
+public import Silmaril.Wasm.Wax.Full.Render.Defs
+import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Convert.Packed
 
 @[expose] public section
 
@@ -162,5 +164,70 @@ theorem assemble_load32_extend (tys : List Wasm.SubType) (d : Nat) (s : Wasm.Sig
       .ok (pre ++ [load], mk (.cast hole (.signedtype .i64 (signage s) false)), used) := by
   have hp : hasParams (scalarCall false (.int .i32) x a [p]) = false := rfl
   cases pre <;> simp [assemble, capacity, needsUnfoldable, hp, foldable_load32, node, convert] <;> rfl
+
+/-! ## Packed integer accesses -/
+
+theorem node_packedLoad (tys : List Wasm.SubType) (d : Nat) (t : Wasm.IntType)
+    (w : Wasm.PackSize) (s : Wasm.Signedness) (x : Wasm.MemIdx) (a : Wasm.MemArg)
+    (p : Instr Loc) {addr : Wasm.AddrType}
+    (hw : w.width < t.width) (ha : Wasm.Validation.MemArgOk a addr w.width) :
+    node tys d (.intLoad t (some (w, s)) x a) [p] [] =
+      .ok (packedLoad t w s x a p, []) := by
+  simp [node, packedArgOk, hw, scalar_align ha]; rfl
+
+theorem node_packedStore (tys : List Wasm.SubType) (d : Nat) (t : Wasm.IntType)
+    (w : Wasm.PackSize) (x : Wasm.MemIdx) (a : Wasm.MemArg)
+    (p v : Instr Loc) {addr : Wasm.AddrType}
+    (hw : w.width < t.width) (ha : Wasm.Validation.MemArgOk a addr w.width) :
+    node tys d (.intStore t (some w) x a) [p, v] [] =
+      .ok (packedStore t w x a p v, []) := by
+  simp [node, packedArgOk, hw, scalar_align ha]; rfl
+
+theorem node_packedLoad_malformed (tys : List Wasm.SubType) (d : Nat) (t : Wasm.IntType)
+    (w : Wasm.PackSize) (s : Wasm.Signedness) (x : Wasm.MemIdx) (a : Wasm.MemArg)
+    (ops : List (Instr Loc)) (bs : List (List (Instr Loc) × List Nat))
+    (h : ops.length ≠ 1 ∨ bs ≠ []) :
+    node tys d (.intLoad t (some (w, s)) x a) ops bs =
+      .error (.outOfDomain "malformed packed load node") := by
+  rcases ops with _ | ⟨p, _ | rest⟩ <;> cases bs <;> first | rfl | simp at h
+
+theorem node_packedStore_malformed (tys : List Wasm.SubType) (d : Nat) (t : Wasm.IntType)
+    (w : Wasm.PackSize) (x : Wasm.MemIdx) (a : Wasm.MemArg)
+    (ops : List (Instr Loc)) (bs : List (List (Instr Loc) × List Nat))
+    (h : ops.length ≠ 2 ∨ bs ≠ []) :
+    node tys d (.intStore t (some w) x a) ops bs =
+      .error (.outOfDomain "malformed packed store node") := by
+  rcases ops with _ | ⟨p, _ | ⟨v, _ | rest⟩⟩ <;> cases bs <;> first | rfl | simp at h
+
+/-- A further cast acts on the result left on the stack, preserving the load's own cast. -/
+theorem assemble_packedLoad_cast (tys : List Wasm.SubType) (d : Nat) (t : Wasm.IntType)
+    (w : Wasm.PackSize) (s : Wasm.Signedness) (x : Wasm.MemIdx) (a : Wasm.MemArg)
+    (p : Instr Loc) (c : Wasm.ConvertOp) (target : CastType) (hc : convert c = .inl target)
+    (pre : List (Instr Loc)) (used : List Nat) :
+    let load := packedLoad t w s x a p
+    assemble tys d (.convert c) 0 [(pre, load, used)] [] =
+      .ok (pre ++ [load], mk (.cast hole target), used) := by
+  have hp : hasParams (packedLoad t w s x a p) = false := rfl
+  have hf : foldable (packedLoad t w s x a p) = true := rfl
+  cases pre <;> simp [assemble, capacity, needsUnfoldable, hp, hf, node, hc] <;> rfl
+
+theorem render_packedLoad (n prec : Nat) (t : Wasm.IntType) (w : Wasm.PackSize) (s : Wasm.Signedness)
+    (x : Wasm.MemIdx) (a : Wasm.MemArg) (p : Instr Loc) (addr : String)
+    (hp : Render.expr n Render.pAssign p = .ok addr) :
+    Render.expr n prec (packedLoad t w s x a p) =
+      .ok (Render.paren (prec > Render.pAs)
+        (s!"{memName x.toNat}.load{w.width}({addr}, offset: {a.offset.val}, align: {2 ^ a.align.val})" ++
+         s!" as {Render.numType (intNumType t)}_{Render.signage (signage s)}")) :=
+  Proofs.Wasm.Wax.Full.Decompile.Convert.Packed.render_packedLoad n prec t w s x a p addr hp
+
+theorem render_packedStore (n prec : Nat) (t : Wasm.IntType) (w : Wasm.PackSize)
+    (x : Wasm.MemIdx) (a : Wasm.MemArg) (p v : Instr Loc) (addr value : String)
+    (hp : Render.expr n Render.pAssign p = .ok addr)
+    (hv : Render.expr n Render.pAssign v = .ok value) :
+    Render.expr n prec (packedStore t w x a p v) =
+      .ok (Render.paren (prec > Render.pPostfix)
+        (s!"{memName x.toNat}.store{w.width}({addr}, ({value} : {Render.numType (intNumType t)}), " ++
+         s!"offset: {a.offset.val}, align: {2 ^ a.align.val})")) :=
+  Proofs.Wasm.Wax.Full.Decompile.Convert.Packed.render_packedStore n prec t w x a p v addr value hp hv
 
 end Silmaril.Wasm.Wax.Full.Decompile.Convert
