@@ -2,11 +2,11 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.SubtypeDecl.Thms
 
-/-! # Abstract and defined-type subtyping, declaratively: tests
+/-! # Heap, value and defined-type subtyping, declaratively: tests
 
-Kernel-evaluated production checks (`absSub`, `defSub`, `checkTypes`), turned into or
-refuted as the declarative judgements; and the executable counterexample to dropping
-`Descends`. -/
+Kernel-evaluated production checks (`absSub`, `defSub`, `heapSub`, `valSub`, `checkTypes`),
+turned into or refuted as the declarative judgements; and the executable counterexample to
+dropping `Descends`. -/
 
 namespace Silmaril.Wasm.Wax.Full.Validate.SubtypeDeclTests
 
@@ -46,6 +46,55 @@ theorem sub10 : ∃ z, TypeEnv.Up (TypeEnv.ofGroups subTypes) 1 z ∧
 theorem not_sub01 : ¬ ∃ z, TypeEnv.Up (TypeEnv.ofGroups subTypes) 0 z ∧
     (TypeEnv.ofGroups subTypes).eqv z 1 = true := fun h =>
   absurd ((defSub_iff_of_descends (descends_of_checkTypes subTypes_ok 0)).mpr h) (by decide +kernel)
+
+/-! ## Heap, reference and value types, from a passing type section
+
+All in the environment of `subTypes` (two function types, `1 ≤ 0`) or of `gcTypes` (one empty
+struct), through `heapSub_iff_of_checkTypes` and `valSub_iff_of_checkTypes`: no other
+premise. -/
+
+abbrev st : TypeEnv := TypeEnv.ofGroups subTypes
+
+def gcTypes : List BRecType :=
+  [#[(none, { typ := .struct #[], supertype := none, final := true })]]
+abbrev gc : TypeEnv := TypeEnv.ofGroups gcTypes
+
+theorem gcTypes_ok : checkTypes gcTypes = .ok () := ok_of_toBool (by decide +kernel)
+
+/-- Defined to defined, by the declared edge; defined to abstract, by its kind; the bottom
+to defined. -/
+example : HeapSub st (.type 1) (.type 0) :=
+  (heapSub_iff_of_checkTypes subTypes_ok).mp (by decide +kernel)
+example : HeapSub st (.exact 1) (.exact 1) :=
+  (heapSub_iff_of_checkTypes subTypes_ok).mp (by decide +kernel)
+example : HeapSub st (.type 1) .func :=
+  (heapSub_iff_of_checkTypes subTypes_ok).mp (by decide +kernel)
+example : HeapSub st .noFunc (.type 0) :=
+  (heapSub_iff_of_checkTypes subTypes_ok).mp (by decide +kernel)
+example : HeapSub gc (.type 0) .eq := (heapSub_iff_of_checkTypes gcTypes_ok).mp (by decide +kernel)
+example : HeapSub gc .none (.exact 0) :=
+  (heapSub_iff_of_checkTypes gcTypes_ok).mp (by decide +kernel)
+
+/-- `type x` never matches `exact y`; a function type is not below `any`; each hierarchy has
+its own bottom. -/
+example : ¬ HeapSub st (.type 0) (.exact 0) := fun h =>
+  absurd ((heapSub_iff_of_checkTypes subTypes_ok).mpr h) (by decide +kernel)
+example : ¬ HeapSub st (.type 1) .any := fun h =>
+  absurd ((heapSub_iff_of_checkTypes subTypes_ok).mpr h) (by decide +kernel)
+example : ¬ HeapSub st .none (.type 0) := fun h =>
+  absurd ((heapSub_iff_of_checkTypes subTypes_ok).mpr h) (by decide +kernel)
+example : ¬ HeapSub gc .noFunc (.type 0) := fun h =>
+  absurd ((heapSub_iff_of_checkTypes gcTypes_ok).mpr h) (by decide +kernel)
+
+/-- References: nullability may be added, not dropped. Values: numeric types match only
+themselves. -/
+example : ValSub st (.ref ⟨false, .type 1⟩) (.ref ⟨true, .func⟩) :=
+  (valSub_iff_of_checkTypes subTypes_ok).mp (by decide +kernel)
+example : ¬ ValSub st (.ref ⟨true, .type 1⟩) (.ref ⟨false, .type 0⟩) := fun h =>
+  absurd ((valSub_iff_of_checkTypes subTypes_ok).mpr h) (by decide +kernel)
+example : ValSub st .i32 .i32 := (valSub_iff_of_checkTypes subTypes_ok).mp (by decide +kernel)
+example : ¬ ValSub st .i32 .i64 := fun h =>
+  absurd ((valSub_iff_of_checkTypes subTypes_ok).mpr h) (by decide +kernel)
 
 /-! ## Dropping `Descends`: an executable counterexample
 

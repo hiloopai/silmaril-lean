@@ -271,7 +271,7 @@ no side condition. `TypeSectionCore/Tests` derives `TypeSectionOkC` for a descri
 for a struct subtype that adds a field (reading its supertype match as `CoreSuperOk`), and
 refutes it for a dropped field and for an unrelated field type.
 
-### Abstract and defined-type subtyping, declaratively (`SubtypeDecl`)
+### Heap, value and defined-type subtyping, declaratively (`SubtypeDecl`)
 
 `absSub_iff` proves that the abstract heap-type table `absSub` decides `AbsSub`: the
 specification's direct edges, closed under reflexivity and transitivity. It holds for all heap
@@ -285,7 +285,17 @@ scoped to the chain from `x`: every declared parent is smaller. It is sufficient
 `TypeEnv.ofGroups gs`. It cannot be dropped in general: `SubtypeDecl/Tests` takes a type
 section with an increasing chain, which `checkTypes` rejects, and shows in its environment
 that the path exists while `defSub` is `false` (kernel-checked). This does not show the
-premise is necessary for every `x` and `y`. `heapSub`, `refSub` and `valSub` are not characterized yet.
+premise is necessary for every `x` and `y`.
+
+`HeapSub E a b` has one constructor per arm of `heapSub`: abstract types by `AbsSub`;
+`type x`/`exact x` to `type y` by the path above; `exact x` to `exact y` by `eqv`; a declared
+defined type to an abstract type its kind (`compHeap`) is below; an abstract type to a
+declared `type y`/`exact y` whose hierarchy's bottom (`compBottom`) it is. `type x` never
+matches `exact y`. `RefSub` adds nullability, and `ValSub` relates each numeric or vector
+type to itself and references by `RefSub`. `heapSub_sound` needs no premise; `heapSub_iff`,
+`refSub_iff` and `valSub_iff` need `Descends` only for a defined type on the left
+(`HeapDescends`, `ValDescends`), and `heapSub_iff_of_checkTypes`/`valSub_iff_of_checkTypes`
+discharge it for a passing type section. Transitivity stays `SubLaws`'.
 
 ### Declarations, declaratively (`DeclSection`)
 

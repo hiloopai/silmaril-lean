@@ -39,6 +39,13 @@ an intermediate step: `E.eqv` is tested only against the target.
 `defSubN_sound`, and shows a passing `checkTypes gs` gives `Descends` for every type of its
 own environment (`descends_of_checkTypes`). The tests give a kernel-checked counterexample
 showing the premise cannot be dropped in general (not that it is necessary for every `x`, `y`).
+
+# Heap, reference and value matching
+
+`HeapSub`, `RefSub` and `ValSub` follow `TypeEnv.heapSub`, `refSub` and `valSub` arm by arm,
+using `AbsSub`, the defined-type path above, the checker's `eqv`, and a defined type's kind
+(`compHeap`) and hierarchy bottom (`compBottom`). `HeapDescends` and `ValDescends` scope the
+`Descends` premise to a defined type on the left.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Validate
@@ -71,5 +78,63 @@ inductive AbsSub : HeapType Nat → HeapType Nat → Prop
 inductive Descends (E : TypeEnv) : Nat → Prop
   | top {x : Nat} (h : E.sup? x = none) : Descends E x
   | up {x s : Nat} (h : E.sup? x = some s) (hlt : s < x) (r : Descends E s) : Descends E x
+
+/-- The abstract heap type of a composite type's own kind. -/
+def compHeap : BCompType → HeapType Nat
+  | .func _ => .func | .struct _ => .struct | .array _ => .array | .cont _ => .cont
+
+/-- The bottom of a composite type's hierarchy. -/
+def compBottom : BCompType → HeapType Nat
+  | .func _ => .noFunc | .struct _ | .array _ => .none | .cont _ => .noCont
+
+/-- Heap-type matching, one constructor per arm of `TypeEnv.heapSub`:
+
+* abstract to abstract: `AbsSub`;
+* `type x` or `exact x` to `type y`: the defined-type traversal, `∃ z, Up E x z ∧ eqv z y`;
+* `exact x` to `exact y`: `eqv x y`, exactly as the checker tests it;
+* `type x` or `exact x` to an abstract `b`: `x` is declared, and its kind is below `b`;
+* an abstract `a` to `type y` or `exact y`: `y` is declared, and `a` is its hierarchy's
+  bottom.
+
+There is no constructor for `type x` to `exact y`, which the checker rejects. -/
+inductive HeapSub (E : TypeEnv) : HeapType Nat → HeapType Nat → Prop
+  | abs {a b : HeapType Nat} (h : AbsSub a b) : HeapSub E a b
+  | typeType {x y : Nat} (h : ∃ z, TypeEnv.Up E x z ∧ E.eqv z y = true) :
+      HeapSub E (.type x) (.type y)
+  | exactType {x y : Nat} (h : ∃ z, TypeEnv.Up E x z ∧ E.eqv z y = true) :
+      HeapSub E (.exact x) (.type y)
+  | exactExact {x y : Nat} (h : E.eqv x y = true) : HeapSub E (.exact x) (.exact y)
+  | typeAbs {x : Nat} {b : HeapType Nat} {d : BSubType} (hx : E.types[x]? = some d)
+      (h : AbsSub (compHeap d.typ) b) : HeapSub E (.type x) b
+  | exactAbs {x : Nat} {b : HeapType Nat} {d : BSubType} (hx : E.types[x]? = some d)
+      (h : AbsSub (compHeap d.typ) b) : HeapSub E (.exact x) b
+  | botType {a : HeapType Nat} {y : Nat} {d : BSubType} (hy : E.types[y]? = some d)
+      (h : a = compBottom d.typ) : HeapSub E a (.type y)
+  | botExact {a : HeapType Nat} {y : Nat} {d : BSubType} (hy : E.types[y]? = some d)
+      (h : a = compBottom d.typ) : HeapSub E a (.exact y)
+
+/-- Reference-type matching: nullability may only be added, and the heap types match. -/
+def RefSub (E : TypeEnv) (r s : RefType Nat) : Prop :=
+  (r.nullable = true → s.nullable = true) ∧ HeapSub E r.typ s.typ
+
+/-- Value-type matching: each numeric and vector type matches itself, and references match by
+`RefSub`. -/
+inductive ValSub (E : TypeEnv) : BValType → BValType → Prop
+  | i32 : ValSub E .i32 .i32
+  | i64 : ValSub E .i64 .i64
+  | f32 : ValSub E .f32 .f32
+  | f64 : ValSub E .f64 .f64
+  | v128 : ValSub E .v128 .v128
+  | ref {r s : RefType Nat} (h : RefSub E r s) : ValSub E (.ref r) (.ref s)
+
+/-- The premise for heap matching from `a`: `Descends` for the type `a` names, if any. -/
+def HeapDescends (E : TypeEnv) : HeapType Nat → Prop
+  | .type x | .exact x => Descends E x
+  | _ => True
+
+/-- The premise for value matching from `t`: `HeapDescends` for a reference's heap type. -/
+def ValDescends (E : TypeEnv) : BValType → Prop
+  | .ref r => HeapDescends E r.typ
+  | _ => True
 
 end Silmaril.Wasm.Wax.Full.Validate
