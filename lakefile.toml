@@ -955,6 +955,10 @@ root = "SqliteProjectionParquet"
 name = "SqliteCreate"
 srcDir = "tools/sqlite-lean"
 
+[[lean_lib]]
+name = "SqliteSession"
+srcDir = "tools/sqlite-lean"
+
 [[lean_exe]]
 name = "sqlite-pure-propose"
 root = "SqlitePurePropose"
