@@ -122,12 +122,15 @@ the `text` offsets buffer, is a frame whose only block is compressed (type 2).
 The other four frames hold raw blocks, and no buffer uses `-1`. The kernel
 proves the record metadata reading and the compressed block header of
 descriptor 3 ([`Zstd/Examples.lean`](../../Silmaril/Formats/Feather/V2/Zstd/Examples.lean)).
-The kernel does not evaluate the whole-file observation and the rejection of a
-corrupted sequence byte, so those are `#guard` tests. Two things block it. The
-Schema name-byte check behind `readBatch` loops with `Std.Range.forIn'`, which
-is defined by well-founded recursion. Kernel evaluation of the compressed
-Zstd block decoder also failed, and I have not narrowed that failure to one
-definition.
+The kernel proves `Rel {} feather expected` with the exact ordered table
+(`Zstd.Examples.feather_rel`). It builds an explicit `WholeWire`, each part of
+which is a kernel-evaluated reader step with its soundness theorem; descriptor
+3's compressed block is one of those steps. Kernel evaluation of compressed
+blocks depends on the structural FSE placement sort (`FseTable.sortByState`,
+`@[csimp]`-equal to the merge sort). The checker run `readFile {} feather` and
+the rejection of a corrupted sequence byte remain `#guard` tests, because the
+kernel does not evaluate the Schema name-byte loop in `readBatch`
+(`Std.Range.forIn'`, defined by well-founded recursion).
 
 [`Feather.V2.Mixed`](../../Silmaril/Formats/Feather/V2/Mixed/Defs.lean) is the
 per-record codec policy. Arrow names the body compression in each RecordBatch
@@ -240,7 +243,7 @@ No point has a completeness theorem for its checker, except V1
 | V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |
 | V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.feather_readRows`, `V2.feather_rel` |
 | V2 BUFFER/LZ4_FRAME | [Message.fbs][msgfbs] | Proof (soundness, fixture observation), Test (token corruption) | `Lz4.readFile_sound`, `Lz4.Examples.feather_read`, `corruptMagic_rejected` |
-| V2 BUFFER/ZSTD | [Message.fbs][msgfbs] | Proof (soundness, metadata, block header), Test (fixture observation, rejections) | `Zstd.readFile_sound`, `Zstd.Examples.metadata_read`; the whole-file kernel theorem is open |
+| V2 BUFFER/ZSTD | [Message.fbs][msgfbs] | Proof (soundness, fixture `Rel` with the exact table, metadata, block header), Test (checker run on the fixture, rejections) | `Zstd.readFile_sound`, `Zstd.Examples.feather_rel`, `metadata_read`; `readFile` on the fixture is not kernel-evaluated (Schema name-byte `Std.Range.forIn'`) |
 | V2 `-1` passthrough buffer | [Message.fbs][msgfbs] | Proof (admitted by the relations) | no fixture exercises it |
 | V2 per-record codec choice | [Message.fbs][msgfbs] | Proof | `Mixed.join_le`, `join_lt`, `denying_uncompressed_excludes` |
 | V2 schema features, dictionaries, nested types, big-endian | [Schema.fbs][schemafbs] | Unsupported | not admitted by any point |

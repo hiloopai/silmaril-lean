@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Feather.V2.Zstd.Fixture
 import Silmaril.Formats.Feather.V2.Zstd.Thms
 import Silmaril.Proofs.Formats.Feather.V2.ZstdFixture
+import Silmaril.Proofs.Formats.Feather.V2.ZstdObservation
 public meta import Silmaril.Formats.Feather.V2.Zstd.Fixture
 
 public section
@@ -10,13 +11,19 @@ public section
 /-! The PyArrow Zstd fixture under the BUFFER/ZSTD point.
 
 Kernel theorems come first. The `#guard` lines are compiled tests, not
-proofs. The whole-file observation is a test here: the kernel does not
-evaluate `readFile` on this fixture. Two things block it. The Schema
-name-byte check behind `BodyCompression.readBatch` loops with
-`Std.Range.forIn'`, which is defined by well-founded recursion. Kernel
-evaluation of the compressed Zstd block decoder also failed, and I have not
-narrowed that failure to one definition. `readFile_sound` is the theorem that
-turns a successful check into `Rel`. -/
+proofs.
+
+`feather_rel` places the exact bytes in `Rel {} feather expected` through an
+explicit `WholeWire`. Each part of that witness is a kernel-evaluated reader
+step together with its soundness theorem: the index and footer, the Schema and
+record metadata, the expansion of every descriptor (including the compressed
+block of descriptor 3), and the typed columns.
+
+The checker's own run, `readFile {} feather`, remains a test. The Schema
+name-byte preflight inside `BodyCompression.readBatch` loops with
+`Std.Range.forIn'`, which is defined by well-founded recursion, and the kernel
+does not evaluate that loop. `BatchWire` does not contain that preflight, so
+the witness does not need it. -/
 
 namespace Silmaril.Formats.Feather.V2.Zstd.Examples
 
@@ -37,11 +44,19 @@ theorem offsets_block_compressed :
       feather.read 518 3 / 2 % 4 = 2 ∧ feather.read 518 3 / 8 = 15 := by
   decide +kernel
 
+/-- The pinned Zstd fixture is in the BUFFER/ZSTD whole-file relation with the
+exact expected ordered fields, batch and cells. -/
+theorem feather_rel : Rel {} feather expected :=
+  Proofs.Formats.Feather.V2.ZstdObservation.rel
+
+theorem feather_flat : flattenRel {} feather expected.flatten :=
+  ⟨expected, feather_rel, rfl⟩
+
 /- Compiled tests. -/
 
 /- The checker reads the expected ordered table: schema, nulls, signed values
-   and UTF-8 strings. With `readFile_sound` this places the fixture in
-   `Rel {} feather expected`, but only as evaluated by the compiler. -/
+   and UTF-8 strings. `feather_rel` above is the kernel theorem; this line
+   tests the checker run itself. -/
 #guard (readFile {} feather).toOption == some expected
 
 /- Every descriptor is a declared-size Zstd frame: none is empty or `-1`. -/
