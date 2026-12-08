@@ -24,7 +24,8 @@ This profile relates a framed legacy `FEA1` file to an ordered table of signed
 
 The metadata AST is bound to the framed metadata bytes by the declarative
 `Metadata.MetadataAt` relation. The physical relation `Wire` is stated over the
-input bytes. It refers to neither `readTableMetadata` nor `readPlainInt32`. The bridge theorems in `Int32/Thms.lean` prove the checker
+input bytes. It refers to neither `readTableMetadata` nor `readPlainInt32`.
+The bridge theorems in `Int32/Thms.lean` prove the checker
 sound and complete for it.
 
 Outside this profile, and rejected with a typed `ProfileError`: `utf8` and
