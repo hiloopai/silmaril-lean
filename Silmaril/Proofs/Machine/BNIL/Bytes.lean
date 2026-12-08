@@ -1,12 +1,18 @@
 module
 
-public import Silmaril.Machine.BNIL.VeIRCore
+public import Silmaril.Proofs.Machine.BNIL.VeIRSound
+public import Silmaril.Proofs.Machine.BNIL.Plan
 
 @[expose] public section
 
 namespace Silmaril.Proofs.Machine.BNIL.Simulation
 
-open Silmaril.Machine.BNIL VeIRCore
+open Silmaril.Machine.BNIL VeIRCore VeIR.Plan
+
+/-- Byte cells in the shared i64 arena, in snapshot order. -/
+def BytesAt (h : Heap) (byteBase : Nat) (layout : MemoryLayout) (mem : Memory) : Prop :=
+  ∀ i b, (expectedSnapshot layout mem)[i]? = some b →
+    h (byteBase + i) = some (VeIRSound.snapshotWord b)
 
 /-- Search whole regions, accumulating their sizes in declaration order. An
     access spanning two adjacent regions is rejected even if no byte is missing. -/
@@ -220,6 +226,30 @@ theorem loadBytes_eq_loop (mem : Memory) (addr : UInt64) (width : Nat) (endian :
     cases mem[addr + i.toUInt64]? with
     | none => rfl
     | some byte => exact ih _ _
+
+private theorem loadLoop_error_ne_fuel {mem : Memory} {addr : UInt64} {width : Nat}
+    {endian : Endian} {i remaining : Nat} {acc : UInt64} {msg : String}
+    (h : loadLoop mem addr width endian i remaining acc = .error msg) :
+    msg ≠ "instruction budget exhausted" := by
+  induction remaining generalizing i acc with
+  | zero => contradiction
+  | succ n ih =>
+    rw [loadLoop] at h
+    split at h
+    · cases h
+      intro eq
+      have := congrArg (fun s : String => s.toList.head?) eq
+      simp only [toString, String.toList_append] at this
+      rw [show "uninitialized byte at ".toList = 'u' :: "ninitialized byte at ".toList by decide,
+        List.cons_append, List.head?_cons] at this
+      exact (by decide : some 'u' ≠ "instruction budget exhausted".toList.head?) this
+    · exact ih h
+
+theorem loadBytes_error_ne_fuel {mem : Memory} {addr : UInt64} {width : Nat}
+    {endian : Endian} {msg : String} (h : loadBytes mem addr width endian = .error msg) :
+    msg ≠ "instruction budget exhausted" := by
+  rw [loadBytes_eq_loop] at h
+  exact loadLoop_error_ne_fuel h
 
 /-- Remaining store iterations. -/
 def storeLoop (mem : Memory) (addr : UInt64) (width : Nat) (endian : Endian)
