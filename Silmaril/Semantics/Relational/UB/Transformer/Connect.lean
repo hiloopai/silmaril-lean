@@ -94,9 +94,9 @@ induced by `Reader.lift`. NOT a global instance. -/
 def Reader.liftInst : MonadLift Catastrophic (ReaderT ρ Catastrophic) where
   monadLift := Reader.lift
 
-/-- `Reader.liftInst.monadLift x` is the constant function returning `x`. -/
+/-- `Reader.liftInst.monadLift x r` is `x`: the constant lift ignores the reader environment. -/
 theorem Reader.liftInst_eq (x : Catastrophic α) (r : ρ) :
-    (Reader.liftInst (ρ := ρ)).monadLift x r = x r := rfl
+    (Reader.liftInst (ρ := ρ)).monadLift x r = x := rfl
 
 /-! ### State shape ↔ `StateT σ Catastrophic`
 
@@ -121,7 +121,7 @@ theorem State.lift_def (x : Catastrophic α) (s : σ) :
 
 /-- The `MonadLift` from `Catastrophic` to `StateT σ Catastrophic`
 induced by `State.lift`. NOT a global instance. -/
-noncomputable def State.liftInst : MonadLift Catastrophic (StateT σ Catastrophic) where
+@[reducible] noncomputable def State.liftInst : MonadLift Catastrophic (StateT σ Catastrophic) where
   monadLift := State.lift
 
 /-! ### Except shape ↔ `ExceptT ε Catastrophic`
@@ -157,7 +157,7 @@ theorem Except.lift_def (x : Catastrophic α) :
 
 /-- The `MonadLift` from `Catastrophic` to `ExceptT ε Catastrophic`
 induced by `Except.lift`. NOT a global instance. -/
-noncomputable def Except.liftInst : MonadLift Catastrophic (ExceptT ε Catastrophic) where
+@[reducible] noncomputable def Except.liftInst : MonadLift Catastrophic (ExceptT ε Catastrophic) where
   monadLift := Except.lift
 
 end Silmaril.Relational.UB

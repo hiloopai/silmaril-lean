@@ -66,8 +66,8 @@ theorem reader_pure_not_isAtom [Nontrivial ρ] (a : α) :
   have hf_ne_bot : f ≠ ⊥ := by
     intro h
     have hbot := congr_fun h r₁
-    simp only [f, if_pos rfl, Pi.bot_apply] at hbot
-    exact (pure_isAtom a).1 hbot.symm
+    simp only [f, ite_eq_left rfl, Pi.bot_apply] at hbot
+    exact (pure_isAtom a).1 hbot
   -- f ≤ Reader.pure a pointwise
   have hf_le : f ≤ Reader.pure a := fun r => by
     simp only [f, Reader.pure]
@@ -78,14 +78,14 @@ theorem reader_pure_not_isAtom [Nontrivial ρ] (a : α) :
   have hf_lt : f < Reader.pure a :=
     lt_of_le_of_ne hf_le fun h => by
       have := congr_fun h r₂
-      simp only [f, Reader.pure, if_neg hne.symm] at this
+      simp only [f, Reader.pure, ite_eq_right hne.symm] at this
       exact (pure_isAtom a).1 this.symm
   -- The atom condition forces f = ⊥
   have hf_eq : f = ⊥ := hatom f hf_lt
   -- Contradiction: f r₁ = Catastrophic.pure a ≠ ⊥
   have := congr_fun hf_eq r₁
-  simp only [f, if_pos rfl, Pi.bot_apply] at this
-  exact (pure_isAtom a).1 this.symm
+  simp only [f, ite_eq_left rfl, Pi.bot_apply] at this
+  exact (pure_isAtom a).1 this
 
 /-- In a nontrivial state type `σ`, `State.pure a : σ → Catastrophic (α × σ)`
 is **not** an atom under the pointwise order. -/
@@ -98,8 +98,8 @@ theorem state_pure_not_isAtom [Nontrivial σ] (a : α) :
   have hf_ne_bot : f ≠ ⊥ := by
     intro h
     have := congr_fun h s₁
-    simp only [f, if_pos rfl, Pi.bot_apply] at this
-    exact (pure_isAtom (a, s₁)).1 this.symm
+    simp only [f, ite_eq_left rfl, Pi.bot_apply] at this
+    exact (pure_isAtom (a, s₁)).1 this
   have hf_le : f ≤ State.pure a := fun s => by
     simp only [f, State.pure]
     split_ifs with h
@@ -108,11 +108,11 @@ theorem state_pure_not_isAtom [Nontrivial σ] (a : α) :
   have hf_lt : f < State.pure a :=
     lt_of_le_of_ne hf_le fun h => by
       have := congr_fun h s₂
-      simp only [f, State.pure, if_neg hne.symm] at this
+      simp only [f, State.pure, ite_eq_right hne.symm] at this
       exact (pure_isAtom (a, s₂)).1 this.symm
   have hf_eq : f = ⊥ := hatom f hf_lt
   have := congr_fun hf_eq s₁
-  simp only [f, if_pos rfl, Pi.bot_apply] at this
-  exact (pure_isAtom (a, s₁)).1 this.symm
+  simp only [f, ite_eq_left rfl, Pi.bot_apply] at this
+  exact (pure_isAtom (a, s₁)).1 this
 
 end Silmaril.Proofs.Relational.UB.Transformer

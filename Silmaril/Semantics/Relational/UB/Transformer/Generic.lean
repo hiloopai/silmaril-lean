@@ -104,7 +104,7 @@ theorem readerT_bind_mono
         a ≤ b → (∀ a, k a ≤ l a) → a >>= k ≤ b >>= l)
     {x y : ReaderT ρ m α} {k l : α → ReaderT ρ m β}
     (hxy : ∀ r, x r ≤ y r) (hkl : ∀ a r, k a r ≤ l a r) :
-    x >>= k ≤ y >>= l := by
+    ∀ r, (x >>= k) r ≤ (y >>= l) r := by
   intro r
   change x r >>= (fun a => k a r) ≤ y r >>= (fun a => l a r)
   exact hbind_mono (hxy r) (fun a => hkl a r)
@@ -116,16 +116,16 @@ This is a closed theorem (no extra hypothesis) because `monadLift` for
 `ReaderT ρ m` is `fun x _ => x` by definition, and `⊤ : ρ → m α = fun _ => ⊤`
 by `Pi.instTop`. -/
 theorem readerT_monadLift_top [Top (m α)] :
-    (monadLift (⊤ : m α) : ReaderT ρ m α) = ⊤ := rfl
+    (monadLift (⊤ : m α) : ReaderT ρ m α) = fun _ => ⊤ := rfl
 
 /-- **`monadLift` preserves ⊥ for `ReaderT ρ m`**. -/
 theorem readerT_monadLift_bot [Bot (m α)] :
-    (monadLift (⊥ : m α) : ReaderT ρ m α) = ⊥ := rfl
+    (monadLift (⊥ : m α) : ReaderT ρ m α) = fun _ => ⊥ := rfl
 
 /-- **`monadLift` is monotone for `ReaderT ρ m`**: if `x ≤ y` in `m α`, then
-`monadLift x ≤ monadLift y` in `ReaderT ρ m α`. -/
+`monadLift x r ≤ monadLift y r` for all `r`. -/
 theorem readerT_monadLift_mono [Preorder (m α)] {x y : m α} (h : x ≤ y) :
-    (monadLift x : ReaderT ρ m α) ≤ monadLift y :=
+    ∀ r : ρ, (monadLift x : ReaderT ρ m α) r ≤ (monadLift y : ReaderT ρ m α) r :=
   fun _ => h
 
 end ReaderT
@@ -177,7 +177,7 @@ theorem stateT_bind_mono
         a ≤ b → (∀ p, k p ≤ l p) → a >>= k ≤ b >>= l)
     {x y : StateT σ m α} {k l : α → StateT σ m β}
     (hxy : ∀ s, x s ≤ y s) (hkl : ∀ a s', k a s' ≤ l a s') :
-    x >>= k ≤ y >>= l := by
+    ∀ s, (x >>= k) s ≤ (y >>= l) s := by
   intro s
   change x s >>= (fun (a, s') => k a s') ≤ y s >>= (fun (a, s') => l a s')
   exact hbind_mono (hxy s) (fun (a, s') => hkl a s')
