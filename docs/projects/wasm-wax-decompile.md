@@ -2018,8 +2018,11 @@ Task.lowerBT t e` proves that production `Lower.lowerModule` returns exactly `bt
 every module `SameUpToLoc` the decompiled AST `bAst t e`.
 
 The bound `hd` is shared by both production dispatchers. It gives elaboration's
-`e.depth ≤ 99999` and lowering's `e.depth + 2 ≤ Lower.dispatchFuel`. The bound is real: both
-dispatchers stop at fuel `100000`.
+`e.depth ≤ 99999` and lowering's `e.depth + 2 ≤ Lower.dispatchFuel`. Elaboration's half is real:
+`Elab.elabAt` stops at fuel `100000`. Lowering's half is no longer needed. `lowerAt` falls back to
+an input-derived budget when its fuel runs out, and `Lower.Total.lowerAt_lanesWith` says
+`lowerAt (lanesWith L) n i = lowerWith (lanesWith L) i` at every fuel `n`. A lowering lemma at
+fuel `e.depth + 2` therefore holds for `lowerWith` with no bound.
 
 The proof composes:
 
