@@ -37,7 +37,18 @@ progression (data, marks, encodings, aggregation, composition) and the
 | JSON encoding | [`VegaLite.Json.Defs`](../Silmaril/Formats/VegaLite/Json/Defs.lean) | Structural encoding to `Formats.Json.Ast`, parametric in temporal encoder |
 | JSON theorems | [`VegaLite.Json.Thms`](../Silmaril/Formats/VegaLite/Json/Thms.lean) | Encoder injectivity (mark, mtype, aggregate-op) |
 | Datetime tests | [`VegaLite.Datetime.Tests`](../Silmaril/Formats/VegaLite/Datetime/Tests.lean) | Wire types, projections, pre-epoch, boundary checks |
+| Event stream syntax | [`VegaLite.Event.Defs`](../Silmaril/Formats/VegaLite/Event/Defs.lean) | 24 event types, `EventStream` (event/derived/merge/shorthand), modifiers |
+| Event theorems | [`VegaLite.Event.Thms`](../Silmaril/Formats/VegaLite/Event/Thms.lean) | Wire-string round-trip, exhaustiveness |
+| Selection parameters | [`VegaLite.Selection.Defs`](../Silmaril/Formats/VegaLite/Selection/Defs.lean) | Rich `Parameter` with configs, bindings, morphisms |
+| Selection theorems | [`VegaLite.Selection.Thms`](../Silmaril/Formats/VegaLite/Selection/Thms.lean) | Round-trip identity, config extraction |
+| Selection runtime | [`VegaLite.Selection.Runtime.Defs`](../Silmaril/Formats/VegaLite/Selection/Runtime/Defs.lean) | State, matching, Kleene evaluation, step, ordered conditions, `PredicateEnv` |
+| Runtime theorems | [`VegaLite.Selection.Runtime.Thms`](../Silmaril/Formats/VegaLite/Selection/Runtime/Thms.lean) | 23 checked examples, store/evaluation properties |
+| Conditional encoding | [`VegaLite.Condition.Defs`](../Silmaril/Formats/VegaLite/Condition/Defs.lean) | `Predicate`, `PredicateComp`, `ConditionTest`, `RichChannelDef` (ordered arrays) |
+| Temporal config | [`VegaLite.Temporal.Defs`](../Silmaril/Formats/VegaLite/Temporal/Defs.lean) | `TemporalConfig` (utcOnly/fixedOffset/ofStrategy), agreement theorems |
+| Temporal theorems | [`VegaLite.Temporal.Thms`](../Silmaril/Formats/VegaLite/Temporal/Thms.lean) | Config construction, agreement proofs |
+| Rich JSON encoding | [`VegaLite.Json.Rich`](../Silmaril/Formats/VegaLite/Json/Rich.lean) | Encoder for events, selections, conditions (single/array form) |
 | Worked examples | [`VegaLite.Examples`](../Silmaril/Formats/VegaLite/Examples.lean) | 13 tutorial-aligned specs with compiled JSON evidence |
+| Rich examples | [`VegaLite.Examples.Rich`](../Silmaril/Formats/VegaLite/Examples/Rich.lean) | 8 interactive examples: selections, conditions, temporal, runtime evaluation |
 
 All modules are in the `Formats` region
 ([`regions.toml`](../regions.toml): deps `Prelude`, `Semantics`, `Numeric`,
@@ -413,41 +424,84 @@ parameters; the runtime *executes* them.
 
 | VL concept | Formalized type | Status |
 | --- | --- | --- |
-| Selection type | `SelectionType` (`.point`, `.interval`) | **Current** (structural) |
-| Selection definition | `SelectionDef F` (`name`, `select`, `fields`) | **Current** (structural) |
+| Selection type | `SelectionType` (`.point`, `.interval`) | **Current** (simple + rich) |
+| Simple selection def | `SelectionDef F` (`name`, `select`, `fields`) | **Current** |
+| Rich selection param | `Selection.Parameter F` with `PointConfig`/`IntervalConfig` | **Current** |
 | `params` array on unit spec | `Spec.unit … (params : List (SelectionDef F))` | **Current** |
-| `encodings` projection | — | **Deferred** |
-| `on` / `clear` event streams | — | **Deferred** |
-| `toggle`, `nearest` (point) | — | **Deferred** |
-| `translate`, `zoom` (interval) | — | **Deferred** |
-| `resolve` (multi-view) | — | **Deferred** |
-| Conditional encoding (`condition`) | — | **Deferred** |
-| Selection-driven filter transforms | — | **Deferred** |
-| Scale binding (pan/zoom) | — | **Deferred** |
+| `encodings` projection | `PointConfig.encodings`, `IntervalConfig.encodings` | **Current** |
+| `on` / `clear` event streams | `PointConfig.on/clear`, `IntervalConfig.on/clear` | **Current** (structural) |
+| `toggle`, `nearest` (point) | `PointConfig.toggle`, `PointConfig.nearest` | **Current** (structural) |
+| `translate`, `zoom` (interval) | `IntervalConfig.translate`, `IntervalConfig.zoom` | **Current** (structural) |
+| `resolve` (multi-view) | `SelectionResolve` (global/union/intersect) | **Current** |
+| Input bindings | `InputBinding` (6 widgets), `BindingSpec` (scales/legend/input/fields) | **Current** |
+| Brush mark config | `BrushConfig` | **Current** |
+| Conditional encoding | `ConditionalValue`, `RichChannelDef` (ordered arrays, first-match-wins) | **Current** |
+| Predicate composition | `PredicateComp` (leaf/not/and/or), `ConditionTest` (test/param) | **Current** |
+| Simple ↔ Rich morphisms | `restrict`/`lift`/`erase` with round-trip proofs | **Current** |
+| Selection-driven filter | `PredicateComp` with `ParameterPredicate` | **Current** (structural) |
+| Scale binding (pan/zoom) | `BindingSpec.scales` | **Current** (structural) |
+
+### Selection runtime semantics
+
+The runtime module (`Selection.Runtime`) provides executable semantics
+for selection state management, predicate evaluation, and conditional
+encoding resolution.  Imported from specialist commit `e77c6897e2`.
+
+| VL concept | Formalized type/function | Status |
+| --- | --- | --- |
+| Selection state (point tuples) | `SelectionState.points` | **Current** |
+| Selection state (interval bounds) | `SelectionState.intervals`, `IntervalBound`, `RangeKind` (4 variants) | **Current** |
+| Rich tuple entries (exact/member/range) | `TupleEntry`, `RichTuple`, `richTupleMatches` | **Current** |
+| Point matching (subset, toggle) | `tupleMatches`, `hasTuple`, `removeTuple` | **Current** |
+| Interval matching (bound checking) | `inBound`, `inAllBounds`, `CellValueOrd` | **Current** |
+| Small-step transitions | `step`: indicate, toggle, brush, clear | **Current** |
+| Trace execution | `runTrace`, `runTraceEmpty` | **Current** |
+| Multi-view resolution (predicate-level) | `resolveMatch`, `resolvePointViews`, `resolveIntervalViews` | **Current** |
+| Multi-view resolution (store-level) | `resolveMultiView` (deprecated for intersect) | **Current** |
+| Variable parameter truthiness | `ParamValue`, `isTruthy`, `evalParamCondition` | **Current** |
+| Predicate evaluation (Kleene 3-valued) | `evalPredicateComp`, `evalConditionTest` | **Current** |
+| Pluggable evaluation | `PredicateEnv` with `evalExpr`/`evalFieldPred` callbacks | **Current** |
+| Explicit unknown handling | `ParamLookupResult`, `lookupExplicit`, `evalParamConditionExplicit` | **Current** |
+| Ordered condition precedence | `firstGuardMatch`, `evalOrderedConditions` (early-unknown blocking) | **Current** |
+| Unified runtime path | `RuntimeParam`/`RuntimeStore` → `evalConditionTestFull` | **Current** |
+| Legacy embedding | `RuntimeStore.ofSelectionStore` | **Current** |
+| Checked examples | 23 concrete scenarios in `Runtime/Thms` | **Current** |
 
 ### Events
 
-Vega-Lite's event system delegates to Vega's event stream grammar (pointer
-events, keyboard events, timer events, composite streams with filters and
-throttles).  The formalization does **not** model the event stream grammar.
-Selection definitions carry structural metadata (`name`, `select`, `fields`)
-sufficient for JSON encoding; event binding and conditional evaluation belong to
-the runtime.
+Vega-Lite's event system delegates to Vega's event stream grammar.  The
+formalization types the **event stream syntax** (24 event types, 3-form
+`EventStream`, modifiers) but does **not** provide dispatch semantics.
+`SelectionInput` in the runtime module abstracts over DOM events;
+a concrete dispatch layer maps stream triggers to selection inputs.
+
+| VL concept | Formalized type | Status |
+| --- | --- | --- |
+| Event types (24 DOM/Vega) | `EventType` | **Current** |
+| Event stream (event/derived/merge/shorthand) | `EventStream` | **Current** |
+| Stream modifiers | `EventStreamModifiers` (between/filter/debounce/throttle) | **Current** |
+| Mark type filter | `MarkTypeFilter` (12 mark types) | **Current** |
+| Event source | `EventSource` (view/scope) | **Current** |
+| Event stream or disabled | `EventStreamOrDisabled` | **Current** |
+| Event dispatch semantics | — | **Deferred** (pending side branch `599c6c1c`) |
 
 ### What is explicitly deferred to runtime
 
 | Capability | Reason |
 | --- | --- |
 | Renderer / view compiler | Semantic evaluation, not grammar |
-| Expression language (`expr`) | Vega expression strings are opaque |
-| Event stream grammar | Runtime input handling |
-| Conditional encoding evaluation | Requires selection state |
+| Expression language (`expr`) | Pluggable via `PredicateEnv.evalExpr`; not built-in |
+| Event dispatch semantics | Pending side branch; `SelectionInput` abstracts events |
+| Field predicate evaluation | Pluggable via `PredicateEnv.evalFieldPred`; not built-in |
+| Per-channel value types | Conditional values are untyped scalars; channel-type validation deferred |
+| Field/datum conditional forms | Only constant-value conditions modeled |
 | Scale domain binding | Requires live scale state |
 | Data loading from URL | I/O; spec declares, runtime loads |
 | Named dataset binding | Runtime API (`view.insert`) |
 | Geographic projections | Coordinate math + projection library |
 | Tooltip rendering | DOM interaction |
 | Resize / autosize | Layout engine |
+| Zone-aware temporal resolution | Pending side branch `5759b63a` |
 
 ---
 
