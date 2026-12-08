@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeResolve.Thms
 
 @[expose] public section
 
@@ -133,5 +134,19 @@ theorem stOut_writer {e : STree} (hsz : stLen e + 8 < 2 ^ 32) :
     simp [stBodyBytes, stBytes_length]; omega
   exact writer_core (emits_stBody e) (hasHints_stBcode e) (attachHints_stBcode e)
     (codeContent_length_lt hl) (stBody_grammar e) (dataIdxs_stCode e)
+
+theorem stLowered_writer (o : Resolve.Options) {e : STree} (hsz : stLen e + 8 < 2 ^ 32) :
+    Resolve.module_ o (oneFuncLowered .i32 (stTcode e)) = .ok (stOut e) ∧
+      Binary.outputBytes (stOut e) = .ok ⟨(frameBytes (stBodyBytes e)).toArray⟩ ∧
+      Bridge.encodeChecked (stOut e) = .ok ⟨(frameBytes (stBodyBytes e)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (stBodyBytes e)).toArray⟩ =
+        .ok (treeMod .i32 (stCode e)) := by
+  have hl : (stBodyBytes e).length + 7 < 2 ^ 32 := by
+    simp [stBodyBytes, stBytes_length]; omega
+  obtain ⟨hw, -, hD, -⟩ := stOut_writer hsz
+  exact ⟨resolve_stLowered o e, hw,
+    encodeChecked_oneFuncOut (emits_stBody e) (hasHints_stBcode e) (attachHints_stBcode e)
+      (codeContent_length_lt hl) (stBody_grammar e) (dataIdxs_stCode e) (toCoreModule_stPayload e),
+    hD⟩
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.STreeWriter

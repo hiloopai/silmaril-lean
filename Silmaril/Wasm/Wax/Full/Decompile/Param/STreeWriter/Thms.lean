@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeResolve.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamSTreeWriter
 
 /-! # The production writer's bytes for nested structured bodies, read back exactly in Core
@@ -23,9 +24,14 @@ For every `STree` `e`, with nested value blocks and value `if`s at any depth, th
 `u32` size. `stBytes_length` gives `stLen` in closed form. There is no fuel, no nesting bound and
 no rotation restriction.
 
-**Not claimed here.** Resolve producing `stOut e` from the lowered text `oneFuncLowered .i32
-(stTcode e)` is the R lane. Lowering a source to that text is the lowering lane. Neither is
-assumed; they compose with these theorems once proved.
+**With resolve** (`stLowered_writer`). R's `resolve_stLowered` (#9782) gives `stOut e` from the
+lowered text `oneFuncLowered .i32 (stTcode e)`, at any resolve options. Composed with the writer,
+and with R's Core projection `toCoreModule_stPayload`, `Bridge.encodeChecked (stOut e)` succeeds
+on the writer's bytes. This success is derived, not assumed.
+
+**Not claimed here.** This is not a `Pipeline.compile` success theorem. The validator's
+acceptance of `(stOut e).payload`, lowering a source to `stTcode e`, and the source parse are
+other lanes. None is assumed.
 -/
 
 @[expose] public section
@@ -69,5 +75,16 @@ theorem stOut_writer {e : STree} (hsz : stLen e + 8 < 2 ^ 32) :
       Silmaril.Wasm.Binary.Core.decode? ⟨(frameBytes (stBodyBytes e)).toArray⟩ =
         some (treeMod .i32 (stCode e)) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.STreeWriter.stOut_writer hsz
+
+/-- **Resolve, then the writer.** Production resolve of the lowered text is `stOut e`. The writer's
+bytes for it are `frameBytes (stBodyBytes e)`. The checked encoder accepts them, and they decode to
+exactly `treeMod .i32 (stCode e)`. The only hypothesis is the code-section size. -/
+theorem stLowered_writer (o : Resolve.Options) {e : STree} (hsz : stLen e + 8 < 2 ^ 32) :
+    Resolve.module_ o (oneFuncLowered .i32 (stTcode e)) = .ok (stOut e) ∧
+      Binary.outputBytes (stOut e) = .ok ⟨(frameBytes (stBodyBytes e)).toArray⟩ ∧
+      Bridge.encodeChecked (stOut e) = .ok ⟨(frameBytes (stBodyBytes e)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (stBodyBytes e)).toArray⟩ =
+        .ok (treeMod .i32 (stCode e)) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.STreeWriter.stLowered_writer o hsz
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter
