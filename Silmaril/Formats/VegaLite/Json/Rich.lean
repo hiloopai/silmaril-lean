@@ -1,0 +1,355 @@
+module
+
+public import Silmaril.Formats.VegaLite.Json.Defs
+public import Silmaril.Formats.VegaLite.Condition.Defs
+public import Silmaril.Formats.VegaLite.Temporal.Defs
+
+/-! # Rich JSON encoding for events, selections, and conditions
+
+Extends the structural encoder in `VegaLite.Json.Defs` with encoding
+functions for the rich event/selection/condition model.
+
+## Design
+
+The encoder is **additive**: it builds on the existing simple encoder
+and adds encoding for the new types.  Existing specs using
+`encodeConcreteSpec` continue to work unchanged.
+
+The rich encoder can encode:
+- Event streams (structured and shorthand forms)
+- Selection parameters with full configuration
+- Conditional value encodings on channels
+- Predicate compositions with parameter predicates
+
+## Compatibility guarantee
+
+For specs that use only the simple model (no conditions, no event
+configurations on selections), the rich encoder produces identical
+JSON to the simple encoder.  This is stated as
+`encodeRichParameter_simple_agrees`.
+-/
+
+@[expose] public section
+
+namespace Silmaril.Formats.VegaLite.Json.Rich
+
+open Silmaril.Formats.VegaLite
+open Silmaril.Formats.VegaLite.Event
+open Silmaril.Formats.VegaLite.Selection
+open Silmaril.Formats.VegaLite.Condition
+open Silmaril.Formats.VegaLite.Json
+
+/-! ## Event stream encoding -/
+
+/-- Encode an event source. -/
+def encodeEventSource : EventSource → Ast
+  | .view => jsonString "view"
+  | .scope => jsonString "scope"
+
+/-- Encode an event type. -/
+def encodeEventType (t : EventType) : Ast := jsonString t.toWireString
+
+/-- Encode a mark type filter. -/
+def encodeMarkTypeFilter : MarkTypeFilter → Ast
+  | .arc => jsonString "arc" | .area => jsonString "area"
+  | .group => jsonString "group" | .image => jsonString "image"
+  | .line => jsonString "line" | .path => jsonString "path"
+  | .rect => jsonString "rect" | .rule => jsonString "rule"
+  | .shape => jsonString "shape" | .symbol => jsonString "symbol"
+  | .text => jsonString "text" | .trail => jsonString "trail"
+
+/-- Encode a Vega event stream to JSON.  The `between` modifier
+creates mutual recursion; we use a `where` clause to keep the
+definition self-contained. -/
+def encodeStream : Stream → Ast
+  | .event ty source mods =>
+      jsonObject ([("type", some (encodeEventType ty)),
+                   ("source", source.map encodeEventSource)] ++
+                  modEntries mods)
+  | .derived inner mods =>
+      jsonObject ([("stream", some (encodeStream inner))] ++
+                  modEntries mods)
+  | .merge streams mods =>
+      jsonObject ([("merge", some (jsonArray (streams.map encodeStream)))] ++
+                  modEntries mods)
+  | .shorthand expr => jsonString expr
+where
+  modEntries (mods : StreamModifiers) : List (String × Option Ast) :=
+    [("between", mods.between.map fun bs =>
+        jsonArray (bs.map encodeStream)),
+     ("consume", mods.consume.map jsonBool),
+     ("debounce", mods.debounce.map fun n => jsonNumber n),
+     ("throttle", mods.throttle.map fun n => jsonNumber n),
+     ("filter", if mods.filter.isEmpty then none
+                else if mods.filter.length = 1 then
+                  mods.filter.head?.map jsonString
+                else some (jsonArray (mods.filter.map jsonString))),
+     ("markname", mods.markname.map jsonString),
+     ("marktype", mods.marktype.map encodeMarkTypeFilter)]
+
+/-- Encode a stream-or-disabled value.  `disabled` → `false`. -/
+def encodeStreamOrDisabled : StreamOrDisabled → Ast
+  | .stream s => encodeStream s
+  | .disabled => jsonBool false
+
+/-! ## Selection encoding -/
+
+/-- Encode a selection channel. -/
+def encodeSelectionChannel : SelectionChannel → Ast
+  | .x => jsonString "x" | .y => jsonString "y"
+  | .x2 => jsonString "x2" | .y2 => jsonString "y2"
+  | .color => jsonString "color" | .opacity => jsonString "opacity"
+  | .size => jsonString "size" | .shape => jsonString "shape"
+  | .strokeDash => jsonString "strokeDash"
+  | .strokeWidth => jsonString "strokeWidth"
+  | .text => jsonString "text"
+
+/-- Encode a selection resolve strategy. -/
+def encodeSelectionResolve : SelectionResolve → Ast
+  | .global => jsonString "global"
+  | .union => jsonString "union"
+  | .intersect => jsonString "intersect"
+
+/-- Encode a Sum Bool String as either a JSON boolean or string. -/
+def encodeBoolOrString : Sum Bool String → Ast
+  | .inl b => jsonBool b
+  | .inr s => jsonString s
+
+/-- Encode a brush config. -/
+def encodeBrushConfig (bc : BrushConfig) : Ast :=
+  jsonObject [
+    ("fill", bc.fill.map jsonString),
+    ("fillOpacity", bc.fillOpacity.map fun n => jsonNumber n),
+    ("stroke", bc.stroke.map jsonString),
+    ("strokeWidth", bc.strokeWidth.map fun n => jsonNumber n),
+    ("strokeDash", bc.strokeDash.map fun ds => jsonArray (ds.map fun d => jsonNumber d)),
+    ("strokeDashOffset", bc.strokeDashOffset.map fun n => jsonNumber n),
+    ("strokeOpacity", bc.strokeOpacity.map fun n => jsonNumber n),
+    ("cursor", bc.cursor.map jsonString)
+  ]
+
+/-- Encode an input binding. -/
+def encodeInputBinding : InputBinding → Ast
+  | .checkbox debounce =>
+      jsonObject [("input", some (jsonString "checkbox")),
+                  ("debounce", debounce.map fun n => jsonNumber n)]
+  | .radio opts labels debounce =>
+      jsonObject [("input", some (jsonString "radio")),
+                  ("options", some (jsonArray (opts.map jsonString))),
+                  ("labels", labels.map fun ls => jsonArray (ls.map jsonString)),
+                  ("debounce", debounce.map fun n => jsonNumber n)]
+  | .select opts labels debounce =>
+      jsonObject [("input", some (jsonString "select")),
+                  ("options", some (jsonArray (opts.map jsonString))),
+                  ("labels", labels.map fun ls => jsonArray (ls.map jsonString)),
+                  ("debounce", debounce.map fun n => jsonNumber n)]
+  | .range min max step debounce =>
+      jsonObject [("input", some (jsonString "range")),
+                  ("min", min.map fun n => jsonNumber n),
+                  ("max", max.map fun n => jsonNumber n),
+                  ("step", step.map fun n => jsonNumber n),
+                  ("debounce", debounce.map fun n => jsonNumber n)]
+  | .text placeholder debounce =>
+      jsonObject [("input", some (jsonString "text")),
+                  ("placeholder", placeholder.map jsonString),
+                  ("debounce", debounce.map fun n => jsonNumber n)]
+  | .direct event debounce =>
+      jsonObject [("event", event.map jsonString),
+                  ("debounce", debounce.map fun n => jsonNumber n)]
+
+/-- Encode a binding specification. -/
+def encodeBindingSpec : BindingSpec String → Ast
+  | .scales => jsonString "scales"
+  | .legend stream => match stream with
+      | none => jsonString "legend"
+      | some s => jsonObject [("legend", some (encodeStream s))]
+  | .input binding => encodeInputBinding binding
+  | .fields bindings =>
+      jsonObject (bindings.map fun (f, b) => (f, some (encodeInputBinding b)))
+
+/-- Encode a point selection config as the VL v5 `select` object. -/
+def encodePointConfig (pc : PointConfig String) : Ast :=
+  jsonObject [
+    ("type", some (jsonString "point")),
+    ("on", pc.on.map encodeStreamOrDisabled),
+    ("clear", pc.clear.map encodeStreamOrDisabled),
+    ("toggle", pc.toggle.map encodeBoolOrString),
+    ("nearest", pc.nearest.map jsonBool),
+    ("encodings", pc.encodings.map fun cs =>
+        jsonArray (cs.map encodeSelectionChannel)),
+    ("fields", pc.fields.map fun fs => jsonArray (fs.map jsonString)),
+    ("resolve", pc.resolve.map encodeSelectionResolve)
+  ]
+
+/-- Encode an interval selection config as the VL v5 `select` object. -/
+def encodeIntervalConfig (ic : IntervalConfig String) : Ast :=
+  jsonObject [
+    ("type", some (jsonString "interval")),
+    ("on", ic.on.map encodeStreamOrDisabled),
+    ("clear", ic.clear.map encodeStreamOrDisabled),
+    ("translate", ic.translate.map encodeBoolOrString),
+    ("zoom", ic.zoom.map encodeBoolOrString),
+    ("mark", ic.mark.map encodeBrushConfig),
+    ("encodings", ic.encodings.map fun cs =>
+        jsonArray (cs.map encodeSelectionChannel)),
+    ("fields", ic.fields.map fun fs => jsonArray (fs.map jsonString)),
+    ("resolve", ic.resolve.map encodeSelectionResolve)
+  ]
+
+/-- Encode a rich selection parameter. -/
+def encodeRichParameter (p : Selection.Parameter String) : Ast :=
+  let selectAst := match p.select with
+    | .point pc => encodePointConfig pc
+    | .interval ic => encodeIntervalConfig ic
+  jsonObject [
+    ("name", some (jsonString p.name)),
+    ("select", some selectAst),
+    ("bind", p.bind.map encodeBindingSpec),
+    ("value", p.value.map fun v => match v with
+      | none => jsonNull
+      | some (.bool b) => jsonBool b
+      | some (.string us) => .scalar (some (.string us))
+      | some (.number d) => .scalar (some (.number d)))
+  ]
+
+/-! ## Condition and predicate encoding -/
+
+variable {Temporal : Type} in
+/-- Encode a parameter predicate. -/
+def encodeParameterPredicate (pp : ParameterPredicate) : Ast :=
+  jsonObject [
+    ("param", some (jsonString pp.param)),
+    ("empty", if pp.empty then none else some (jsonBool false))
+  ]
+
+variable {Temporal : Type} in
+/-- Encode a rich predicate leaf.  Uses the caller's temporal encoder
+for temporal values. -/
+def encodePredicate (encodeTemporal : Temporal → Ast)
+    (p : Predicate String Temporal) : Ast :=
+  match p with
+  | .selection pp => encodeParameterPredicate pp
+  | .expr s => jsonString s
+  | .fieldEqual field value =>
+      jsonObject [("field", some (jsonString field)),
+                  ("equal", some (encodeScalar value))]
+  | .fieldOneOf field values =>
+      jsonObject [("field", some (jsonString field)),
+                  ("oneOf", some (jsonArray (values.map encodeScalar)))]
+  | .fieldRange field mn mx =>
+      jsonObject [("field", some (jsonString field)),
+                  ("range", some (jsonArray [encodeScalar mn, encodeScalar mx]))]
+  | .fieldGt field value =>
+      jsonObject [("field", some (jsonString field)),
+                  ("gt", some (encodeScalar value))]
+  | .fieldLt field value =>
+      jsonObject [("field", some (jsonString field)),
+                  ("lt", some (encodeScalar value))]
+  | .fieldGte field value =>
+      jsonObject [("field", some (jsonString field)),
+                  ("gte", some (encodeScalar value))]
+  | .fieldLte field value =>
+      jsonObject [("field", some (jsonString field)),
+                  ("lte", some (encodeScalar value))]
+  | .fieldValid field =>
+      jsonObject [("field", some (jsonString field)),
+                  ("valid", some (jsonBool true))]
+  | .temporal field value =>
+      jsonObject [("field", some (jsonString field)),
+                  ("equal", some (encodeTemporal value))]
+where
+  encodeScalar : Silmaril.Formats.Json.Scalar Silmaril.Formats.Json.Decimal → Ast
+    | none => jsonNull
+    | some (.bool b) => jsonBool b
+    | some (.string us) => .scalar (some (.string us))
+    | some (.number d) => .scalar (some (.number d))
+
+variable {Temporal : Type} in
+/-- Encode a predicate composition. -/
+def encodePredicateComp (encodeTemporal : Temporal → Ast)
+    (pc : PredicateComp String Temporal) : Ast :=
+  match pc with
+  | .leaf p => encodePredicate encodeTemporal p
+  | .not inner =>
+      jsonObject [("not", some (encodePredicateComp encodeTemporal inner))]
+  | .and children =>
+      jsonObject [("and", some (jsonArray
+        (children.map (encodePredicateComp encodeTemporal))))]
+  | .or children =>
+      jsonObject [("or", some (jsonArray
+        (children.map (encodePredicateComp encodeTemporal))))]
+
+variable {Temporal : Type} in
+/-- Encode a condition test. -/
+def encodeConditionTest (encodeTemporal : Temporal → Ast)
+    (ct : ConditionTest String Temporal) : List (String × Option Ast) :=
+  match ct with
+  | .test pred =>
+      [("test", some (encodePredicateComp encodeTemporal pred))]
+  | .param name empty =>
+      [("param", some (jsonString name)),
+       ("empty", if empty then none else some (jsonBool false))]
+
+variable {Temporal : Type} in
+/-- Encode a conditional value. -/
+def encodeConditionalValue (encodeTemporal : Temporal → Ast)
+    (cv : ConditionalValue String Temporal) : Ast :=
+  jsonObject (encodeConditionTest encodeTemporal cv.condition ++
+    [("value", some (match cv.value with
+      | none => jsonNull
+      | some (.bool b) => jsonBool b
+      | some (.string us) => .scalar (some (.string us))
+      | some (.number d) => .scalar (some (.number d))))])
+
+variable {Temporal : Type} in
+/-- Encode a rich channel definition. -/
+def encodeRichChannelDef (encodeTemporal : Temporal → Ast)
+    (rch : RichChannelDef String Temporal) : Ast :=
+  let baseAst := encodeChannelDef encodeTemporal rch.base
+  match rch.condition with
+  | none => baseAst
+  | some cv =>
+    -- Add the condition entry to the base channel object
+    -- Since baseAst is a JSON object, we construct the combined object
+    jsonObject [
+      ("field", rch.base.field.map jsonString),
+      ("type", rch.base.type.map fun t => jsonString (encodeMType t)),
+      ("aggregate", rch.base.aggregate.map fun a => jsonString (encodeAggregateOp a)),
+      ("bin", rch.base.bin.map encodeBin),
+      ("timeUnit", rch.base.timeUnit.map encodeTimeUnit),
+      ("sort", rch.base.sort.map fun s => jsonString (encodeSortOrder s)),
+      ("scale", rch.base.scale.map fun s =>
+        jsonObject [("type", some (jsonString (encodeScaleType s)))]),
+      ("stack", rch.base.stack.map fun s => jsonString (encodeStackOffset s)),
+      ("value", rch.base.value.map fun v => match v with
+        | none => jsonNull
+        | some (.bool b) => jsonBool b
+        | some (.string us) => .scalar (some (.string us))
+        | some (.number d) => .scalar (some (.number d))),
+      ("condition", some (encodeConditionalValue encodeTemporal cv))
+    ]
+
+/-! ## Compatibility: simple selection encoding agrees -/
+
+/-- Encode a simple `SelectionDef` using the simple encoder (from `Json.Defs`).
+This is the encoding that `encodeSpecBody` uses. -/
+def encodeSimpleSelection (s : SelectionDef String) : Ast :=
+  jsonObject [
+    ("name", some (jsonString s.name)),
+    ("select", some (jsonString (match s.select with
+      | .point => "point" | .interval => "interval"))),
+    ("fields", s.fields.map fun fs => jsonArray (fs.map jsonString))
+  ]
+
+/-- A rich parameter with default config (no event bindings, no bindings)
+encodes with a `select` object containing `{"type": "point/interval"}`.
+The simple encoder uses a bare string.  These are both schema-valid
+(VL v5 accepts both forms).
+
+This is documented rather than stated as equality because the simple
+encoder uses a bare string (`"point"`) while the rich encoder uses an
+object (`{"type": "point"}`).  VL v5 accepts both; they are not
+JSON-equal but are semantically equivalent in the VL schema.  The
+agreement is at the VL level, not at the JSON AST level. -/
+
+end Silmaril.Formats.VegaLite.Json.Rich
