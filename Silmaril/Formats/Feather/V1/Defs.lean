@@ -3,6 +3,8 @@ module
 public import Silmaril.Prelude.Bytes.Defs
 import Init.Omega
 
+@[expose] public section
+
 /-! Feather V1 is a separate legacy dialect.
 
 This first V1 slice records only bounded FEA1 framing and the legacy CTable,
@@ -10,21 +12,19 @@ Column, and PrimitiveArray metadata AST. It does not relate an AST to the
 metadata bytes. Primitive array decoding and table validity are follow-up
 profiles. -/
 
-@[expose] public section
-
 namespace Silmaril.Formats.Feather.V1
 
-structure AbstractTable where
+public structure AbstractTable where
   fields : List String
   rows : List (List (Option (List UInt8)))
   deriving DecidableEq, Repr
 
-inductive ValueType where
+public inductive ValueType where
   | int32
   | utf8
   deriving DecidableEq, Repr
 
-inductive Encoding where
+public inductive Encoding where
   | plain
   | dictionary
   deriving DecidableEq, Repr
@@ -32,7 +32,7 @@ inductive Encoding where
 /- These fields are the corresponding CTable/Column/PrimitiveArray fields in
    the pinned legacy Feather IDL. `offset` is the absolute file offset used
    by the reference writer. -/
-structure PrimitiveArray where
+public structure PrimitiveArray where
   type : ValueType
   encoding : Encoding
   offset : Nat
@@ -41,13 +41,13 @@ structure PrimitiveArray where
   totalBytes : Nat
   deriving DecidableEq, Repr
 
-structure Column where
+public structure Column where
   name : String
   values : PrimitiveArray
   userMetadata : String
   deriving DecidableEq, Repr
 
-structure Table where
+public structure Table where
   description : String
   numRows : Nat
   columns : List Column
@@ -57,25 +57,26 @@ structure Table where
 
 /- Arrow 0.16's legacy FEA1 writer emits CTable.version = 2. This is a
    metadata version and does not identify the IPC Feather V2 container. -/
-def metadataVersion : Nat := 2
+public def metadataVersion : Nat := 2
 
-def magic : Nat := 0x31414546
+public def magic : Nat := 0x31414546
 
-structure MetadataAst where
+public structure MetadataAst where
   table : Table
   deriving DecidableEq, Repr
 
-inductive Error where
+public inductive Error where
   | malformed
   | unsupportedVersion (value : Nat)
   | unsupportedFields (count : Nat)
+  | unsupportedUnion (index : Nat)
   | unsupportedType (value : Nat)
   | unsupportedEncoding (value : Nat)
   deriving DecidableEq, Repr
 
 /- The bounded carrier for this structural judgment includes the exact
    metadata window selected by the trailer. No parser is applied to it. -/
-structure LegacyFraming (input : KBytes) where
+public structure LegacyFraming (input : KBytes) where
   metadataStart : Nat
   metadataLength : Nat
   metadataBytes : KBytes
@@ -92,7 +93,7 @@ structure LegacyFraming (input : KBytes) where
   header : input.read 0 4 = magic
   footer : input.read (input.len - 4) 4 = magic
 
-def framing (input : KBytes) : Prop := Nonempty (LegacyFraming input)
+public def framing (input : KBytes) : Prop := Nonempty (LegacyFraming input)
 
 def check (condition : Bool) : Except Error Unit :=
   if condition then .ok () else .error .malformed
@@ -120,12 +121,18 @@ structure FBTable where
 def readFBTable (bytes : KBytes) (start : Nat) : Except Error FBTable := do
   check (4 ≤ start && start % 4 == 0)
   let delta ← uint bytes start 4
-  let vtable := if delta < 2^31 then start - delta else start + (2^32 - delta)
+  check (delta ≠ 0)
+  let vtable ← if delta < 2^31 then
+    check (delta ≤ start)
+    pure (start - delta)
+  else
+    pure (start + (2^32 - delta))
   check (4 ≤ vtable && vtable % 2 == 0)
   let vsize ← uint bytes vtable 2
   let osize ← uint bytes (vtable + 2) 2
   check (4 ≤ vsize && vsize % 2 == 0 && vtable + vsize ≤ bytes.len)
   check (4 ≤ osize && start + osize ≤ bytes.len)
+  check (vtable + vsize ≤ start || start + osize ≤ vtable)
   return ⟨start, start + osize, vtable, (vsize - 4) / 2⟩
 
 def slot (bytes : KBytes) (table : FBTable) (index width : Nat) :
@@ -142,6 +149,22 @@ def scalar (bytes : KBytes) (table : FBTable) (index width : Nat) :
   match ← slot bytes table index width with
   | none => return 0
   | some position => uint bytes position width
+
+def signedNat (bytes : KBytes) (offset width : Nat) : Except Error Nat := do
+  let value ← uint bytes offset width
+  check (value < 2^(8 * width - 1))
+  return value
+
+def signedScalar (bytes : KBytes) (table : FBTable) (index width : Nat) :
+    Except Error Nat := do
+  match ← slot bytes table index width with
+  | none => pure 0
+  | some position => signedNat bytes position width
+
+def absent (bytes : KBytes) (table : FBTable) (index : Nat) : Except Error Unit := do
+  match ← slot bytes table index 4 with
+  | none => pure ()
+  | some _ => throw (.unsupportedUnion index)
 
 def tableShape (table : FBTable) (maxSlots : Nat) : Except Error Unit :=
   if table.slots ≤ maxSlots then .ok () else .error (.unsupportedFields table.slots)
@@ -193,43 +216,44 @@ def readPrimitiveArray (bytes : KBytes) (position : Nat) :
   return {
     type := type
     encoding := encoding
-    offset := ← scalar bytes table 2 8
-    length := ← scalar bytes table 3 8
-    nullCount := ← scalar bytes table 4 8
-    totalBytes := ← scalar bytes table 5 8 }
+    offset := ← signedScalar bytes table 2 8
+    length := ← signedScalar bytes table 3 8
+    nullCount := ← signedScalar bytes table 4 8
+    totalBytes := ← signedScalar bytes table 5 8 }
 
 def readColumn (bytes : KBytes) (position : Nat) : Except Error Column := do
   let table ← readFBTable bytes position
   tableShape table 5
+  absent bytes table 2
+  absent bytes table 3
   let some valuesPosition ← reference bytes table 1 | throw .malformed
   return {
     name := ← optionalString bytes table 0
     values := ← readPrimitiveArray bytes valuesPosition
     userMetadata := ← optionalString bytes table 4 }
 
-def readColumns (bytes : KBytes) (first : Nat) :
-    Nat → Except Error (List Column)
-  | 0 => pure []
-  | remaining + 1 => do
-      let column ← readColumn bytes (← target bytes (first + remaining * 4))
-      return column :: (← readColumns bytes first remaining)
+def readColumns (bytes : KBytes) (first : Nat) : Nat → Nat → Except Error (List Column)
+  | _, 0 => pure []
+  | index, remaining + 1 => do
+      let column ← readColumn bytes (← target bytes (first + index * 4))
+      return column :: (← readColumns bytes first (index + 1) remaining)
 
-def readTableMetadata {input : KBytes} (framing : LegacyFraming input) : Except Error Table := do
+public def readTableMetadata {input : KBytes} (framing : LegacyFraming input) : Except Error Table := do
   let bytes := framing.metadataBytes
   let root ← target bytes 0
   let table ← readFBTable bytes root
   tableShape table 5
-  let version ← scalar bytes table 3 4
+  let version ← signedScalar bytes table 3 4
   if version ≠ metadataVersion then throw (.unsupportedVersion version)
   let (first, count) ← vector bytes table 2 4
   return {
     description := ← optionalString bytes table 0
     numRows := ← scalar bytes table 1 8
-    columns := ← readColumns bytes first count
+    columns := ← readColumns bytes first 0 count
     version := version
     metadata := ← optionalString bytes table 4 }
 
-structure LegacyEvidence where
+public structure LegacyEvidence where
   idlRevision : String
   referenceRevision : String
   fixtureSha256 : String
@@ -237,7 +261,7 @@ structure LegacyEvidence where
 
 /- A V1 candidate carries provenance while the metadata parser and table
    relation are assembled. -/
-structure Candidate where
+public structure Candidate where
   input : KBytes
   table : AbstractTable
   evidence : LegacyEvidence
