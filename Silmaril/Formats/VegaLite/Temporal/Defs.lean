@@ -159,6 +159,8 @@ theorem projectComponentsT_utc_agrees (dt : DatetimeComponents) (config : Tempor
     (hutc : dt.utc = true) :
     projectComponentsT dt config = projectComponents dt (config.toStrategy) := by
   simp only [projectComponentsT, projectComponents, TemporalConfig.toStrategy]
-  simp only [hutc, Bool.true_or, ite_true]
+  dsimp only [bind, Bind.bind, Except.bind, pure, Pure.pure, Except.pure,
+    Functor.map, Except.map, throw, MonadExceptOf.throw]
+  simp [hutc]
 
 end Silmaril.Formats.VegaLite.Temporal
