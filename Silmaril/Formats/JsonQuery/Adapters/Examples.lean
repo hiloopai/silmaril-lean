@@ -95,7 +95,9 @@ example (q : JsonPathProfile.ReadPath) :
   JsonFormat.Hom.query_onBytes jsonbToRfcTextHom arrJsonbBytes q
 
 example : rfcTextFormat.query (jsonbToRfcTextHom.onBytes arrJsonbBytes)
-    [.fromEnd ⟨1, Nat.zero_lt_one⟩] = some (.found (wireNum 3)) := by cbv
+    [.fromEnd ⟨1, Nat.zero_lt_one⟩] = some (.found (wireNum 3)) := by
+  rw [JsonFormat.Hom.query_onBytes]
+  cbv
 
 /-! ## 4. Restricted-carrier RFC 8259 JSON text → strict SQLite JSONB (`boundedTextToJsonbHom`) -/
 
