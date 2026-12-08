@@ -64,9 +64,21 @@ private def emptyEnv : FunEnv := FunEnv.empty
 #guard (Expr.binop .div (.lit (.integer 7)) (.lit (.integer 2))).evalChecked testOps emptyEnv ==
   .value (.integer 3)
 
+-- Negative dividend: SELECT -7 / 2;  → -3  (truncated toward zero, not floor)
+#guard (Expr.binop .div (.lit (.integer (-7))) (.lit (.integer 2))).evalChecked testOps emptyEnv ==
+  .value (.integer (-3))
+#guard (Expr.binop .div (.lit (.integer (-7))) (.lit (.integer 2))).evalSqlite testOps emptyEnv ==
+  .value (.integer (-3))
+
 -- Remainder: SELECT 7 % 3;  → 1
 #guard (Expr.binop .rem (.lit (.integer 7)) (.lit (.integer 3))).evalChecked testOps emptyEnv ==
   .value (.integer 1)
+
+-- Negative remainder: SELECT -7 % 3;  → -1  (sign follows dividend, C99/SQLite convention)
+#guard (Expr.binop .rem (.lit (.integer (-7))) (.lit (.integer 3))).evalChecked testOps emptyEnv ==
+  .value (.integer (-1))
+#guard (Expr.binop .rem (.lit (.integer (-7))) (.lit (.integer 3))).evalSqlite testOps emptyEnv ==
+  .value (.integer (-1))
 
 -- Unary negation: SELECT -42;  → -42
 #guard (Expr.neg (.lit (.integer 42))).evalChecked testOps emptyEnv ==
@@ -83,6 +95,10 @@ SQLite: `SELECT NULL + 1;` → NULL -/
 
 -- Text/blob operands → NULL (not a numeric type for arithmetic)
 #guard (Expr.binop .add (.lit (.text (.utf8 "abc"))) (.lit (.integer 1))).evalChecked testOps emptyEnv ==
+  .value .null
+
+-- NULL negation
+#guard (Expr.neg (.lit .null)).evalChecked testOps emptyEnv ==
   .value .null
 
 /-! ### Division by zero
@@ -170,6 +186,29 @@ The result is not an error. -/
   .error .overflow
 #guard (Expr.neg (.lit (.integer Int64.minValue))).evalSqlite testOps emptyEnv ==
   .value (.integer Int64.minValue)
+
+/-! ### Division overflow: `minValue / -1`
+
+* Checked mode: overflow (since `2^63` does not fit in signed 64 bits).
+* SQLite mode: wraps silently to `Int64.minValue`.
+  `SELECT (-9223372036854775808) / (-1);` in SQLite returns `-9223372036854775808`.
+  This is a known SQLite quirk; the statement bridge should NOT rely on this wrapping
+  to produce a correct signed integer result. -/
+
+#guard (Expr.binop .div (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalChecked testOps emptyEnv ==
+  .error .overflow
+#guard (Expr.binop .div (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalSqlite testOps emptyEnv ==
+  .value (.integer Int64.minValue)
+
+-- The two modes disagree on minValue / -1
+#guard (Expr.binop .div (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalChecked testOps emptyEnv ≠
+  (Expr.binop .div (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalSqlite testOps emptyEnv
+
+-- Remainder: minValue % -1 = 0 in both modes (no overflow for remainder)
+#guard (Expr.binop .rem (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalChecked testOps emptyEnv ==
+  .value (.integer 0)
+#guard (Expr.binop .rem (.lit (.integer Int64.minValue)) (.lit (.integer (-1)))).evalSqlite testOps emptyEnv ==
+  .value (.integer 0)
 
 /-! ### Function environment with an example -/
 

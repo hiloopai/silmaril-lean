@@ -124,19 +124,20 @@ def checkedNeg (a : Int64) : Option Int64 :=
   let r := -a.toInt
   if fitsInt64 r then some (Int64.ofInt r) else none
 
-/-- Integer division truncated toward zero; `none` on zero denominator or
-`minValue / -1` overflow. -/
+/-- Integer division truncated toward zero (C99/SQLite convention); `none` on zero
+denominator or `minValue / -1` overflow. Uses `Int.tdiv`, not Lean's Euclidean `/`. -/
 def checkedDiv (a b : Int64) : Option Int64 :=
   if b == 0 then none
   else
-    let r := a.toInt / b.toInt
+    let r := a.toInt.tdiv b.toInt
     if fitsInt64 r then some (Int64.ofInt r) else none
 
-/-- Integer remainder; `none` on zero denominator. The result sign follows
-the dividend, matching C99/SQLite `%`. -/
+/-- Integer remainder truncated toward zero (C99/SQLite convention); `none` on zero
+denominator. The result sign follows the dividend. Uses `Int.tmod`, not Lean's
+Euclidean `%`. -/
 def checkedRem (a b : Int64) : Option Int64 :=
   if b == 0 then none
-  else some (Int64.ofInt (a.toInt % b.toInt))
+  else some (Int64.ofInt (a.toInt.tmod b.toInt))
 
 /-! ## Binary64 operations (parameterized) -/
 
@@ -327,12 +328,12 @@ def evalBinopSqlite (ops : RealOps) (op : BinOp) (lhs rhs : NumericValue) : Eval
     | .div =>
       if b == 0 then .error .divisionByZero
       else
-        -- SQLite integer division: truncate toward zero, no overflow promotion
+        -- SQLite integer division: truncate toward zero (C99), no overflow promotion
         -- minValue / -1 = minValue in SQLite (wraps silently)
-        .value (.integer (Int64.ofInt (a.toInt / b.toInt)))
+        .value (.integer (Int64.ofInt (a.toInt.tdiv b.toInt)))
     | .rem =>
       if b == 0 then .error .divisionByZero
-      else .value (.integer (Int64.ofInt (a.toInt % b.toInt)))
+      else .value (.integer (Int64.ofInt (a.toInt.tmod b.toInt)))
   | .real a, .real b =>
     match op with
     | .add => match ops.add a b with
