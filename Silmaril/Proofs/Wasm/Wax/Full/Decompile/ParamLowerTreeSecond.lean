@@ -17,13 +17,13 @@ open Silmaril.Wasm.Wax.Full.Lower Silmaril.Wasm.Wax.Full.Lower.FuncOwner
 open Silmaril.Wasm.Wax.Full.Decompile
 
 theorem treeAst_eq (t : Silmaril.Wasm.IntType) (e : OpTree) :
-    treeAst t e = [Convert.L (.type_ (treeTypes t)), treeField t e] := rfl
+    treeAst t e = [Convert.L (.type_ (treeAstTypes t)), treeField t e] := rfl
 
 theorem lowerFields_treeAst_owner (t : Silmaril.Wasm.IntType) (e : OpTree) (st : FieldState)
     (C : FieldCtx)
     (os : OwnerScopes) (hown : C.opts.owners = some os) (hg : C.globalsOnly = false) :
     lowerFields C (treeAst t e) st = (do
-      let rt ← recType C.info.remap (treeTypes t)
+      let rt ← recType C.info.remap (treeAstTypes t)
       funcStep (treeField t e) (Convert.ident (Convert.funcName 0))
         (some (Convert.ident (Convert.typeName 0))) (some (treeSign t)) none [e.wax]
         [Convert.stringAttr "export" "run"]
@@ -49,7 +49,7 @@ theorem lowerLocatedRec_treeField_noOwner (t : Silmaril.Wasm.IntType) (e : OpTre
 theorem lowerFields_treeAst_noOwner (t : Silmaril.Wasm.IntType) (e : OpTree) (st : FieldState)
     (C : FieldCtx) (hown : C.opts.owners = none) (hg : C.globalsOnly = false) :
     lowerFields C (treeAst t e) st = (do
-      let rt ← recType C.info.remap (treeTypes t)
+      let rt ← recType C.info.remap (treeAstTypes t)
       funcStep (treeField t e) (Convert.ident (Convert.funcName 0))
         (some (Convert.ident (Convert.typeName 0))) (some (treeSign t)) none [e.wax]
         [Convert.stringAttr "export" "run"]

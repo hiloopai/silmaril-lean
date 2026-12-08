@@ -11,7 +11,7 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full
 
 /-- The type group of `treeAst t e`. -/
-def treeTypes (t : Silmaril.Wasm.IntType) : RecType :=
+def treeAstTypes (t : Silmaril.Wasm.IntType) : RecType :=
   [Convert.L (Convert.ident (Convert.typeName 0),
     (⟨.func ⟨[Convert.L (none, Convert.numType (.int t)),
         Convert.L (none, Convert.numType (.int t))],

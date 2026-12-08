@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Compression.Zstd.CompressedBlock.Complete.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.CompressedBlock.Complete
 import Silmaril.Formats.Compression.Zstd.SequenceDecode.Thms
+import Silmaril.Formats.Compression.Zstd.Sequence.Thms
 
 /-! # Compressed-block reader completeness, reduced to two open tasks
 
@@ -10,8 +11,10 @@ Literal-section completeness (`LiteralState.read_complete`) and
 sequence-table resolution completeness (`SequenceTables.Repeat.resolve_complete`,
 covering predefined, RLE, transmitted and repeat modes) are proved. So is the
 payload stage: `payloadComplete` proves `Task.PayloadComplete` from
-`SequenceDecode.readResolved_complete`. The execution stage remains the open
-`Task.ExecuteComplete`. -/
+`SequenceDecode.readResolved_complete`. So is the execution stage:
+`executeComplete` proves `Task.ExecuteComplete` from
+`Sequence.execute_complete`. Hence `compressedBlockCompleteBounded` holds
+outright. Its execution bounds stay explicit premises. -/
 
 public section
 
@@ -44,5 +47,18 @@ execution task alone. -/
 theorem compressedBlockCompleteBounded_of_execute (execute : Task.ExecuteComplete)
     (profile : Huffman.TreeDescription.Limits) : Task.CompressedBlockCompleteBounded profile :=
   compressedBlockCompleteBounded_of payloadComplete execute profile
+
+/-- The execution task holds: bounded execution is complete. -/
+theorem executeComplete : Task.ExecuteComplete :=
+  fun _ _ _ _ _ _ _ _ wire historyFits valid outputFits =>
+    Sequence.execute_complete wire historyFits valid outputFits
+
+/-- The compressed-block reader accepts every block of the relation whose body
+fits the input capacity and whose output fits the execution capacity, from a
+prior state whose history fits the window and whose repeat offsets are valid,
+and returns that block's result. -/
+theorem compressedBlockCompleteBounded (profile : Huffman.TreeDescription.Limits) :
+    Task.CompressedBlockCompleteBounded profile :=
+  compressedBlockCompleteBounded_of_execute executeComplete profile
 
 end Silmaril.Formats.Compression.Zstd.CompressedBlock

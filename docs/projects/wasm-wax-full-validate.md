@@ -259,6 +259,18 @@ characterized separately (`DeclSection`, below). The module statements are uncha
 checker from a hand-proved judgement, and rejects a later supertype and a non-reciprocal
 descriptor clause.
 
+### The type section with declarative supertype matching (`TypeSectionCore`)
+
+`TypeSectionCore` restates `TypeDefOk`, `GroupsOk` and `TypeSectionOk` as `TypeDefOkC`,
+`GroupsOkC` and `TypeSectionOkC`. The only difference is `superMatch`, which uses the
+declarative `CoreSuperOk` (#9905) in place of `coreSuperOk … = true`. The value and
+defined-type subtypings `E.valSub` and `E.defSub` stay Boolean. `typeDefOk_iff_core`,
+`groupsOk_iff_core` and `typeSectionOk_iff_core` prove the two versions equivalent, and
+`checkTypes_ok_iff_core` gives `checkTypes gs = .ok () ↔ TypeSectionOkC gs`, with no fuel and
+no side condition. `TypeSectionCore/Tests` derives `TypeSectionOkC` for a descriptor group and
+for a struct subtype that adds a field (reading its supertype match as `CoreSuperOk`), and
+refutes it for a dropped field and for an unrelated field type.
+
 ### Declarations, declaratively (`DeclSection`)
 
 `DeclSection.Defs` gives judgements for the declaration check `checkDecls`, and
