@@ -87,8 +87,8 @@ def append {V : Type} (a : StreamOutcome V) (next : InputStream V → StreamOutc
     { outcome := a.outcome.append b.outcome, rest := b.rest }
 
 /-- Thread the shared cursor sequentially through a list of inputs `xs`. -/
-def flatMapList {U V W : Type} (f : U → InputStream V → StreamOutcome W) :
-    List U → InputStream V → StreamOutcome W
+def flatMapList {U V : Type} (f : U → InputStream V → StreamOutcome V) :
+    List U → InputStream V → StreamOutcome V
   | [], s => { outcome := Outcome.empty, rest := s }
   | x :: xs, s =>
     let r := f x s
@@ -100,8 +100,8 @@ def flatMapList {U V W : Type} (f : U → InputStream V → StreamOutcome W) :
 
 /-- Pipe composition threading the shared cursor: runs `f` sequentially on every output of
 `a` starting from `a.rest`, preserving `a.outcome.error?` if all `f` calls succeed. -/
-def bind {V W : Type} (a : StreamOutcome V) (f : V → InputStream V → StreamOutcome W) :
-    StreamOutcome W :=
+def bind {V : Type} (a : StreamOutcome V) (f : V → InputStream V → StreamOutcome V) :
+    StreamOutcome V :=
   let res := flatMapList f a.outcome.outputs a.rest
   match res.outcome.error? with
   | some _ => res
@@ -134,18 +134,23 @@ def pullAll {V : Type} : InputStream V → StreamOutcome V
   | .parseError msg :: rest => StreamOutcome.fail (.inputParseError msg) rest
 
 /-- Lazy 1-by-1 pull for `inputs | rhs`: pulls one item at a time and feeds it to `step`,
-stopping immediately on any error or `break $label` so unpulled items remain in `rest`. -/
-def pipeInputsLazy {V : Type} (step : V → InputStream V → StreamOutcome V) :
-    InputStream V → StreamOutcome V
-  | [] => StreamOutcome.empty []
-  | .parseError msg :: rest => StreamOutcome.fail (.inputParseError msg) rest
-  | .value x :: rest =>
-    let r := step x rest
-    match r.outcome.error? with
-    | some _ => r
-    | none =>
-      let tail := pipeInputsLazy step r.rest
-      { outcome := r.outcome.append tail.outcome, rest := tail.rest }
+stopping immediately on any error or `break $label` so unpulled items remain in `rest`.
+Bounded by `s.length` steps (each step consumes at least one item). -/
+def pipeInputsLazy {V : Type} (step : V → InputStream V → StreamOutcome V)
+    (s : InputStream V) : StreamOutcome V :=
+  go s.length s
+where
+  go : Nat → InputStream V → StreamOutcome V
+    | 0, rem => StreamOutcome.empty rem
+    | _ + 1, [] => StreamOutcome.empty []
+    | _ + 1, .parseError msg :: rest => StreamOutcome.fail (.inputParseError msg) rest
+    | fuel + 1, .value x :: rest =>
+      let r := step x rest
+      match r.outcome.error? with
+      | some _ => r
+      | none =>
+        let tail := go fuel r.rest
+        { outcome := r.outcome.append tail.outcome, rest := tail.rest }
 
 /-! ## Stream-threading loop helpers (`reduce`, `foreach`, `applyPipeUpdates`) -/
 
@@ -273,8 +278,13 @@ mutual
         let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
         let patRes := evalAltPatternsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val)
           env v pats u
-        (StreamOutcome.lift patRes s').bind fun bs s'' =>
-          evalStreamWith invokeFn ((env.extend nullDefaults).extend bs) body v s''
+        let r := StreamOutcome.flatMapList
+          (fun bs s'' => evalStreamWith invokeFn ((env.extend nullDefaults).extend bs) body v s'')
+          patRes.outputs s'
+        match r.outcome.error? with
+        | some _ => r
+        | none =>
+          { outcome := { outputs := r.outcome.outputs, error? := patRes.error? }, rest := r.rest }
     | .reduce source [.var name] init update, v, s =>
       (evalStreamWith invokeFn env init v s).bind fun acc0 s1 =>
         let srcRes := evalStreamWith invokeFn env source v s1
