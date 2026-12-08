@@ -26,12 +26,12 @@ the width's type, except that the root may still be a flexible integer literal t
 `v` against that type. The check settles the root, so the region satisfies `StoreInv` and the
 local is initialized.
 
-**The function** (`elabFuncWith_lc`). Production `elabFuncWith`, as `LCFnBody` runs it, on the
+**The function** (`elabFuncWith_lc_total`). Production `elabFuncWith`, as `LCFnBody` runs it, on the
 statements `let x_2; …; let x_{nl+1}`, then the writes, then the value. It returns the declared
 locals' typed declarations, the typed writes and the typed value, with cells numbered from `3`,
-and a store satisfying `StoreInv … 3`. The writes need `elabDepth ≤ 99997` and the value
-`elabDepth ≤ 99999`; production runs the dispatcher at the fixed `Elab.dispatchFuel = 100000`.
-No production code is changed. -/
+and a store satisfying `StoreInv … 3`. Neither the writes nor the value require
+a depth bound. The induction along `nestDepth` covers the structural fallback and the
+ordinary dispatcher steps. The earlier bounded statements remain available. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -49,7 +49,8 @@ theorem LCTree.elabAt_shaped {t : Silmaril.Wasm.IntType} {m : Nat}
         st'.nodes.size = s.store.nodes.size + e.cellCount ∧
         StoreInvS st' s.store.nodes.size (kVal t) [st'.find (e.cell s.store.nodes.size)] ∧
         ∀ j, j < s.store.nodes.size → st'.nodes[j]? = s.store.nodes[j]? :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab.elabAt_shaped fr env ws hsig hsh hc
+  fun n _ =>
+    Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab.elabAt_shaped fr env ws hsig hsh hc (n + 1)
 
 /-- **A write `x_k = v`** to a bound local of the width: the value is checked against the
 local's type, settling its root. -/
@@ -67,11 +68,32 @@ theorem LCTree.elabAt_setLocal {t : Silmaril.Wasm.IntType} {m : Nat}
           { s with store := st', uninit := s.uninit.erase l.cell }) ∧
       st'.nodes.size = s.store.nodes.size + e.cellCount ∧
       StoreInv st' s.store.nodes.size (kVal t) ∧
-      ∀ i, i < s.store.nodes.size → st'.nodes[i]? = s.store.nodes[i]? :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab.elabAt_setLocal fr env ws hsig hsh hc n hd s hs
-    hds hnl l hl hlt
+      ∀ i, i < s.store.nodes.size → st'.nodes[i]? = s.store.nodes[i]? := by
+  have _ := hd
+  exact Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab.elabAt_setLocal fr env ws hsig hsh hc
+    (n + 2) s hs hds hnl l hl hlt
 
 /-- **The function entry** of a declared-local body with `LCTree` writes and value. -/
+theorem elabFuncWith_lc_total {t : Silmaril.Wasm.IntType} (fr : List (String × String × Bool))
+    (fenv : ModuleEnv) (ws0 : List Silmaril.Wasm.IntType)
+    (hsig : ∀ j, ws0[j]? = some t → fenv.functions.lookup (Convert.funcName j) = some (kSig t))
+    (nl : Nat) (ws : List (Fin (2 + nl) × LCTree t (2 + nl)))
+    (e : LCTree t (2 + nl)) (ds js : List (Instr Loc)) (i : Instr Loc)
+    (hds : List.Forall₂ (DeclShaped t) (dDeclIdx nl) ds)
+    (hjs : List.Forall₂ (fun w j => w.2.SetLocal w.1.val j) ws js)
+    (hw : ∀ w ∈ ws, w.2.callsOk ws0 = true) (hsh : e.Shaped i)
+    (hc : e.callsOk ws0 = true) (loc : Loc)
+    (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
+    ∃ st, Elab.run fenv (elabFuncWith (configWith fr false)
+        [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
+        [Convert.numType (.int t)] (ds ++ js ++ [i]) loc none) =
+        .ok (ds.map typedDeclAt ++ lcTypedSets ws js (3 + nl) ++
+          [e.typedAt i (3 + nl + lcCells ws)], st) ∧
+      st.nodes.size = 3 + nl + lcCells ws + e.cellCount ∧ StoreInv st 3 (kVal t) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab.elabFuncWith_lc_total fr fenv ws0 hsig nl ws e ds js
+    i hds hjs hw hsh hc loc x0 x1 hx0 hx1
+
+/-- Compatibility with the earlier depth-bounded function statement. -/
 theorem elabFuncWith_lc {t : Silmaril.Wasm.IntType} (fr : List (String × String × Bool))
     (fenv : ModuleEnv) (ws0 : List Silmaril.Wasm.IntType)
     (hsig : ∀ j, ws0[j]? = some t → fenv.functions.lookup (Convert.funcName j) = some (kSig t))
@@ -87,9 +109,10 @@ theorem elabFuncWith_lc {t : Silmaril.Wasm.IntType} (fr : List (String × String
         [Convert.numType (.int t)] (ds ++ js ++ [i]) loc none) =
         .ok (ds.map typedDeclAt ++ lcTypedSets ws js (3 + nl) ++
           [e.typedAt i (3 + nl + lcCells ws)], st) ∧
-      st.nodes.size = 3 + nl + lcCells ws + e.cellCount ∧ StoreInv st 3 (kVal t) :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab.elabFuncWith_lc fr fenv ws0 hsig nl ws e ds js
-    i hds hjs hw hsh hc hd loc x0 x1 hx0 hx1
+      st.nodes.size = 3 + nl + lcCells ws + e.cellCount ∧ StoreInv st 3 (kVal t) := by
+  have _ := hd
+  exact elabFuncWith_lc_total fr fenv ws0 hsig nl ws e ds js i hds hjs
+    (fun w h => (hw w h).1) hsh hc loc x0 x1 hx0 hx1
 
 /-- The value cell of a tree lies among the tree's own cells. -/
 theorem LCTree.cell_range {t : Silmaril.Wasm.IntType} {n0 : Nat} (c : LCTree t n0) (k : Nat) :

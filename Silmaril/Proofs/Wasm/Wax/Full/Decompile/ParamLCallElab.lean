@@ -2,6 +2,9 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallElab.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LTreeElab.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesDescent.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Literal.Thms
+public import Silmaril.Wasm.Wax.Full.Elab.Total.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLitElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesCallElab.Thms
@@ -20,11 +23,11 @@ set_option linter.unusedSimpArgs false
 
 @[expose] public section
 
-/-! # Proofs: production elaboration of located `LCTree` bodies
+/-! # Production elaboration of located `LCTree` bodies
 
-* `elabAt_shaped`: `ParamKTreesBodyElab.elabAt_shaped` with the parameter leaf replaced by a read
-  of any local `x_k`, `k < n` (`LocalsTypedN`, `elabAt_get_local`, `inv_make`). Literals,
-  operators, rotations and calls are `KTree`'s cases verbatim.
+The induction along `nestDepth` uses the public dispatcher steps from `KTreesDescent`.
+A plain expression may leave its root flexible. A checked argument settles the whole
+region. Both runs preserve the preceding cells, including those of declared locals.
 -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab
@@ -60,40 +63,144 @@ theorem shaped_kcallArg {c : LCTree t n0} {i : Instr Loc} (h : c.Shaped i) :
     cases t <;> simp only [kLitAt, litCoreAt] <;> split <;> simp [KCallArg, Instr.desc]
   · exact Or.inr (Or.inr (Or.inl ⟨_, _, rfl⟩))
 
-/-- **The dispatcher on a shaped tree.** The only flexible root left is the tree's own. -/
-theorem elabAt_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
-    (ws : List Silmaril.Wasm.IntType)
-    (hsig : ∀ j, ws[j]? = some t → env.functions.lookup (Convert.funcName j) = some (kSig t))
-    {c : LCTree t n0} {i : Instr Loc} (hsh : c.Shaped i) (hc : c.callsOk ws = true) :
-    ∀ n, c.elabDepth ≤ n → ∀ s, LocalsTypedN s (kVal t) n0 → StoreDesc s.store →
+/-- The dispatcher can visit a literal's magnitude or negated magnitude before the
+ascription. These subterms need not themselves be shaped at the function's width. -/
+private inductive Core (z : String) : Instr Loc → Prop
+  | pos (lo : Loc) : Core z (.mk (.int z) lo {})
+  | neg (lo lop li : Loc) : Core z (.mk (.unOp ⟨.neg, lop⟩ (.mk (.int z) li {})) lo {})
+
+private theorem core_lit (z : Int) (lo lop li : Loc) :
+    Core (toString z.natAbs) (litCoreAt z lo lop li) := by
+  unfold litCoreAt
+  split <;> constructor
+
+private def CoreRun (env : ModuleEnv) (i : Instr Loc) (run : ElabM TypedInstr) : Prop :=
+  ∀ {z : String}, Core z i → (Literal.intType z = .number ∨ Literal.intType z = .largeInt) →
+    ∀ s, (run.run env).run s = .ok (litTypedOf i s.store.nodes.size,
+      { s with store := (s.store.make (Literal.intType z)).2 })
+
+private theorem core_step (cfg : Config) (env : ModuleEnv) (i : Instr Loc)
+    (ei : Instr Loc → ElabM TypedInstr) (ec : IValType → Instr Loc → ElabM TypedInstr)
+    (hi : ∀ z l, nestDepth (.mk (.int z) l {}) < nestDepth i →
+      CoreRun env (.mk (.int z) l {}) (ei (.mk (.int z) l {}))) :
+    CoreRun env i (elabDescWith cfg ei ec i) := by
+  intro z hz hv s
+  cases hz with
+  | pos lo => exact descStep_int cfg ei ec z lo {} env s _ rfl hv
+  | neg lo lop li =>
+    have h := hi z li (by simp [nestDepth, descDepth]) (.pos li) hv s
+    exact descStep_neg cfg ei ec ⟨.neg, lop⟩ _ lo {} env s _ _ _ rfl h rfl
+      (by simp only [get_make_size]; exact hv)
+
+private theorem core_at_two (cfg : Config) (env : ModuleEnv) (i : Instr Loc) :
+    CoreRun env i (elabAt cfg 2 i) := by
+  apply core_step cfg env i (elabAt cfg 1) (elabCheckedAt cfg 1)
+  intro z l _ z' hz hv s
+  cases hz
+  exact descStep_int cfg (elabAt cfg 0) (elabCheckedAt cfg 0) z l {} env s _ rfl hv
+
+/-- Transport the existing literal store invariant by matching its run at three steps
+(magnitude, optional negation, optional ascription). -/
+private theorem lit_step_eq (fr : List (String × String × Bool)) (env : ModuleEnv)
+    (ei : Instr Loc → ElabM TypedInstr) (ec : IValType → Instr Loc → ElabM TypedInstr)
+    (b : BitVec t.width) (lo lop li lc : Loc) (s : State)
+    (hi : ∀ j, nestDepth j < nestDepth (kLitAt t b lo lop li lc) → CoreRun env j (ei j)) :
+    ((elabDescWith (configWith fr false) ei ec (kLitAt t b lo lop li lc)).run env).run s =
+      ((elabAt (configWith fr false) 3 (kLitAt t b lo lop li lc)).run env).run s := by
+  have hmag : b.toInt.natAbs < 2 ^ 64 := by
+    have := BitVec.le_toInt (x := b)
+    have := BitVec.toInt_lt (x := b)
+    cases t <;> simp only [Silmaril.Wasm.IntType.width] at * <;> omega
+  have hv : Literal.intType (toString b.toInt.natAbs) = .number ∨
+      Literal.intType (toString b.toInt.natAbs) = .largeInt := by
+    unfold Literal.intType
+    rw [Literal.int64_repr hmag]
+    simp only
+    split <;> simp
+  let cfg := configWith fr false
+  cases t with
+  | i32 =>
+    have hz := core_lit b.toInt lo lop li
+    exact (core_step cfg env _ ei ec (fun _ _ h => hi _ h) hz hv s).trans
+      (core_step cfg env _ (elabAt cfg 2) (elabCheckedAt cfg 2)
+        (fun _ _ _ => core_at_two cfg env _) hz hv s).symm
+  | i64 =>
+    erw [kLitAt_i64 b lo lop li lc] at hi ⊢
+    have he : litCoreAt b.toInt lo lop li = intLitAt64 b lo lop li := by
+      have h := kLitAt_i64 b lo lop li lc
+      simpa only [kLitAt, i64LitAt, Instr.mk.injEq, InstrDesc.cast.injEq, and_true] using h
+    have hz := he ▸ core_lit b.toInt lo lop li
+    have ha := hi _ (by simp [i64LitAt, nestDepth, descDepth]) hz hv s
+    have hb := core_at_two cfg env _ hz hv s
+    have hc : (litTypedOf (intLitAt64 b lo lop li) s.store.nodes.size).info.cells =
+        #[s.store.nodes.size] := by unfold intLitAt64; split <;> rfl
+    have ht : (s.store.make (Literal.intType (toString b.toInt.natAbs))).2.get s.store.nodes.size =
+        .number ∨ (s.store.make (Literal.intType (toString b.toInt.natAbs))).2.get
+          s.store.nodes.size = .largeInt := by simpa only [get_make_size] using hv
+    exact (descStep_i64cast fr ei ec b lo lop li lc env s _ _ _ ha hc ht).trans
+      (elabAt_i64Lit_cast fr 2 b lo lop li lc env s _ _ _ hb hc ht).symm
+
+/-- In check position the root has settled, so there are no flexible exceptions. -/
+private def TreeRun (env : ModuleEnv) (ws : List Silmaril.Wasm.IntType)
+    (t : Silmaril.Wasm.IntType) (m : Nat) (checked : Bool)
+    (i : Instr Loc) (run : ElabM TypedInstr) : Prop :=
+  ∀ {c : LCTree t m}, c.Shaped i → c.callsOk ws = true →
+    ∀ s, LocalsTypedN s (kVal t) m → StoreDesc s.store →
       (∀ j, s.locals.lookup (Convert.funcName j) = none) →
-      ∃ st', ((elabAt (configWith fr false) (n + 1) i).run env).run s =
+      ∃ st', (run.run env).run s =
           .ok (c.typedAt i s.store.nodes.size, { s with store := st' }) ∧
         st'.nodes.size = s.store.nodes.size + c.cellCount ∧
-        StoreInvS st' s.store.nodes.size (kVal t) [st'.find (c.cell s.store.nodes.size)] ∧
-        ∀ j, j < s.store.nodes.size → st'.nodes[j]? = s.store.nodes[j]? := by
+        StoreInvS st' s.store.nodes.size (kVal t)
+          (if checked then [] else [st'.find (c.cell s.store.nodes.size)]) ∧
+        ∀ j, j < s.store.nodes.size → st'.nodes[j]? = s.store.nodes[j]?
+
+private theorem checked_step (fr : List (String × String × Bool)) (env : ModuleEnv)
+    (ws : List Silmaril.Wasm.IntType) (i : Instr Loc)
+    (ei : Instr Loc → ElabM TypedInstr) (ec : IValType → Instr Loc → ElabM TypedInstr)
+    (hi : TreeRun env ws t n0 false i (ei i)) :
+    TreeRun env ws t n0 true i (elabCheckedDescWith (configWith fr false) ei ec (kVal t) i) := by
+  intro c hsh hc s hs hd hnl
+  obtain ⟨st, hrun, hsz, hinv, hag⟩ := hi hsh hc s hs hd hnl
+  have hr := cell_range c s.store.nodes.size
   have hT : (kVal t).typ = .i32 ∨ (kVal t).typ = .i64 := by cases t <;> simp [Convert.numType]
-  induction hsh with
+  have hval := torFlex_of_invS st _ (kVal t) _ hinv hr.1 (by omega)
+  have h := checkedDescStep_flex fr ei ec (kVal t) hT i env s { s with store := st } _ _
+    (shaped_kcallArg hsh) hrun (typedAt_cells hsh _) hval
+  obtain ⟨hi', hsz', hag'⟩ := check_settles st _ (kVal t) _ hinv hr.1 (by omega)
+  exact ⟨_, h, hsz'.trans hsz, hi', fun j hj => (hag' j hj).trans (hag j hj)⟩
+
+private theorem tree_step (fr : List (String × String × Bool)) (env : ModuleEnv)
+    (ws : List Silmaril.Wasm.IntType)
+    (hsig : ∀ j, ws[j]? = some t → env.functions.lookup (Convert.funcName j) = some (kSig t))
+    (i : Instr Loc) (ei : Instr Loc → ElabM TypedInstr)
+    (ec : IValType → Instr Loc → ElabM TypedInstr)
+    (hi : ∀ j, nestDepth j < nestDepth i → TreeRun env ws t n0 false j (ei j))
+    (hcore : ∀ j, nestDepth j < nestDepth i → CoreRun env j (ei j))
+    (hcheck : ∀ j, nestDepth j < nestDepth i → TreeRun env ws t n0 true j (ec (kVal t) j)) :
+    TreeRun env ws t n0 false i (elabDescWith (configWith fr false) ei ec i) := by
+  intro c hsh hc s hs hd hnl
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  have hT : (kVal t).typ = .i32 ∨ (kVal t).typ = .i64 := by cases t <;> simp [Convert.numType]
+  cases hsh with
   | «local» k x info hints hx =>
-    intro n _ s hs hd _
     obtain ⟨l, hl, hlt, hu⟩ := hs k
     rw [← hx] at hl
     refine ⟨(s.store.make (.valtype (kVal t))).2, ?_, ?_, ?_, make_agree _ _⟩
-    · rw [elabAt_get_local (configWith fr false) n x info hints env s l (kVal t) hl hlt hu]
+    · rw [descStep_get (configWith fr false) ei ec x info hints env s l (kVal t) hl hlt hu]
       rfl
     · simp [Store.make, LCTree.cellCount]
     · exact StoreInvS.mono ((storeInvS_nil _ _ _).2 (inv_make _ _ hd)) (by simp)
   | lit b lo lop li lc =>
-    intro n hn s _ hd _
-    exact elabAt_kLit fr n t b lo lop li lc hn env s hd
-  | bin o a b op ia ib info hints hop ha hb iha ihb =>
-    intro n hn s hs hd hnl
+    rw [lit_step_eq fr env ei ec b lo lop li lc s hcore]
+    exact elabAt_kLit fr 2 t b lo lop li lc (by cases t <;> simp only [litDepth] <;> split <;> omega)
+      env s hd
+  | bin o a b op ia ib info hints hop ha hb =>
     simp only [LCTree.callsOk, Bool.and_eq_true] at hc
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp only [LCTree.elabDepth] at hn; omega⟩
-    simp only [LCTree.elabDepth] at hn
-    obtain ⟨st1, hA, hs1z, hi1, hag1⟩ := iha hc.1 m (by omega) s hs hd hnl
+    have iha := hi ia (by simp only [nestDepth, descDepth, listDepth]; omega) ha
+    have ihb := hi ib (by simp only [nestDepth, descDepth, listDepth]; omega) hb
+    obtain ⟨st1, hA, hs1z, hi1, hag1⟩ := iha hc.1 s hs hd hnl
     have hs1 := LocalsTypedN.transfer hs hd st1 (by omega) hag1
-    obtain ⟨st2, hB, hs2z, hi2, hag2⟩ := ihb hc.2 m (by omega) { s with store := st1 } hs1 hi1.1
+    obtain ⟨st2, hB, hs2z, hi2, hag2⟩ := ihb hc.2 { s with store := st1 } hs1 hi1.1
       hnl
     simp only at hB hs2z hi2 hag2
     rw [hs1z] at hB hs2z hi2 hag2
@@ -103,7 +210,7 @@ theorem elabAt_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
       hs1z ⟨hra.1, by omega⟩ ⟨hrb.1, by omega⟩
     have hagree : ∀ j, j < s.store.nodes.size → st2.nodes[j]? = s.store.nodes[j]? :=
       fun j hj => (hag2 j (by omega)).trans (hag1 j hj)
-    obtain ⟨st'', hrun, hP⟩ := elabAt_binOp_flex (configWith fr false) (m + 1) op ia ib info hints
+    obtain ⟨st'', hrun, hP⟩ := descStep_binOp (configWith fr false) ei ec op ia ib info hints
       env s _ _ _ _ _ _ (kVal t) o hop hT hA (typedAt_cells ha _) hB (typedAt_cells hb _) hTa hTb
     refine ⟨st'', by rw [hrun]; rfl, ?_, ?_, ?_⟩
     · rcases hP with ⟨rfl, _, _⟩ | ⟨v, rfl, _, _⟩
@@ -124,14 +231,13 @@ theorem elabAt_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
       · have hm := merge_invS st2 _ (kVal t) _ hi _ _ v hra.1 (by omega) (by omega) (by omega) hlt
           (by simp) hv
         exact fun j hj => (hm.2.2.1 j hj).trans (hagree j hj)
-  | rot o a b mth finfo fhints ia ib info hints hrot hm ha hb iha ihb =>
-    intro n hn s hs hd hnl
+  | rot o a b mth finfo fhints ia ib info hints hrot hm ha hb =>
     simp only [LCTree.callsOk, Bool.and_eq_true] at hc
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp only [LCTree.elabDepth] at hn; omega⟩
-    simp only [LCTree.elabDepth] at hn
-    obtain ⟨st1, hA, hs1z, hi1, hag1⟩ := iha hc.1 m (by omega) s hs hd hnl
+    have iha := hi ia (by simp only [nestDepth, descDepth, listDepth]; omega) ha
+    have ihb := hi ib (by simp only [nestDepth, descDepth, listDepth]; omega) hb
+    obtain ⟨st1, hA, hs1z, hi1, hag1⟩ := iha hc.1 s hs hd hnl
     have hs1 := LocalsTypedN.transfer hs hd st1 (by omega) hag1
-    obtain ⟨st2, hB, hs2z, hi2, hag2⟩ := ihb hc.2 m (by omega) { s with store := st1 } hs1 hi1.1
+    obtain ⟨st2, hB, hs2z, hi2, hag2⟩ := ihb hc.2 { s with store := st1 } hs1 hi1.1
       hnl
     simp only at hB hs2z hi2 hag2
     rw [hs1z] at hB hs2z hi2 hag2
@@ -143,7 +249,7 @@ theorem elabAt_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
       fun j hj => (hag2 j (by omega)).trans (hag1 j hj)
     have hm' : mth.desc = "rotl" ∨ mth.desc = "rotr" := by
       rcases hrot with rfl | rfl <;> simp [hm]
-    obtain ⟨v, hrun, hv, _⟩ := elabAt_rot_flex fr (m + 1) ia ib mth finfo fhints info hints env s
+    obtain ⟨v, hrun, hv, _⟩ := descStep_rot_flex fr ei ec ia ib mth finfo fhints info hints env s
       { s with store := st1 } { s with store := st2 } _ _ _ _ (kVal t) hm' hT hA
       (typedAt_cells ha _) hTa1 hB (typedAt_cells hb _) hTa hTb
     have hmi := merge_invS st2 _ (kVal t) _ hi _ _ v hra.1 (by omega) (by omega) (by omega) hlt
@@ -151,59 +257,69 @@ theorem elabAt_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
     refine ⟨_, by rw [hrun]; rfl, ?_, ?_, fun j hj => (hmi.2.2.1 j hj).trans (hagree j hj)⟩
     · rw [hmi.2.1]; simp only [LCTree.cellCount]; omega
     · simp only [LCTree.cell]; rw [hmi.2.2.2.2.1]; exact hmi.1
-  | call j a b f cinfo chints ia ib info hints hf htg ha hb iha ihb =>
-    intro n hn s hs hd hnl
+  | call j a b f cinfo chints ia ib info hints hf htg ha hb =>
     simp only [LCTree.callsOk, Bool.and_eq_true, beq_iff_eq] at hc
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 + 1 := ⟨n - 2, by simp only [LCTree.elabDepth] at hn; omega⟩
-    simp only [LCTree.elabDepth] at hn
-    have hra := cell_range a s.store.nodes.size
-    -- the first argument, then its check
-    obtain ⟨st1, hA, hs1z, hi1, hag1⟩ := iha hc.1.2 m (by omega) s hs hd hnl
-    have hTa := torFlex_of_invS st1 _ (kVal t) _ hi1 hra.1 (by omega)
-    have hA' := elabCheckedAt_flex fr (m + 1) (kVal t) hT ia env s { s with store := st1 } _ _
-      (shaped_kcallArg ha) hA (typedAt_cells ha _) hTa
-    obtain ⟨hi1', hs1z', hag1'⟩ := check_settles st1 _ (kVal t) _ hi1 hra.1 (by omega)
-    generalize hst1 : (if st1.get (a.cell s.store.nodes.size) = .valtype (kVal t) then st1
-      else st1.set (a.cell s.store.nodes.size) (.valtype (kVal t))) = st1' at hA' hi1' hs1z' hag1'
-    simp only at hA'
-    have hd1 : StoreDesc st1' := hi1'.1
-    have hag1'' : ∀ i, i < s.store.nodes.size → st1'.nodes[i]? = s.store.nodes[i]? :=
-      fun i hi => (hag1' i hi).trans (hag1 i hi)
-    have hs1 := LocalsTypedN.transfer hs hd st1' (by omega) hag1''
-    -- the second argument, then its check
-    have hrb := cell_range b (s.store.nodes.size + a.cellCount)
-    obtain ⟨st2, hB, hs2z, hi2, hag2⟩ := ihb hc.2 m (by omega) { s with store := st1' } hs1 hd1
-      hnl
+    have iha := hcheck ia (by simp only [nestDepth, descDepth, listDepth]; omega) ha
+    have ihb := hcheck ib (by simp only [nestDepth, descDepth, listDepth]; omega) hb
+    obtain ⟨st1, hA, hs1z, hi1, hag1⟩ := iha hc.1.2 s hs hd hnl
+    have hs1 := LocalsTypedN.transfer hs hd st1 (by omega) hag1
+    obtain ⟨st2, hB, hs2z, hi2, hag2⟩ := ihb hc.2 { s with store := st1 } hs1 hi1.1 hnl
     simp only at hB hs2z hi2 hag2
-    rw [hs1z', hs1z] at hB hs2z hi2 hag2
-    have hTb := torFlex_of_invS st2 _ (kVal t) _ hi2 hrb.1 (by omega)
-    have hB' := elabCheckedAt_flex fr (m + 1) (kVal t) hT ib env { s with store := st1' }
-      { s with store := st2 } _ _ (shaped_kcallArg hb) hB (typedAt_cells hb _) hTb
-    obtain ⟨hi2', hs2z', hag2'⟩ := check_settles st2 _ (kVal t) _ hi2 hrb.1 (by omega)
-    generalize hst2 : (if st2.get (b.cell (s.store.nodes.size + a.cellCount)) = .valtype (kVal t)
-      then st2 else st2.set (b.cell (s.store.nodes.size + a.cellCount)) (.valtype (kVal t))) = st2'
-      at hB' hi2' hs2z' hag2'
-    simp only at hB'
-    -- the call
-    have hcall := elabAt_call fr (m + 1 + 1) f cinfo chints ia ib info hints env s
-      { s with store := st1' } { s with store := st2' } t _ _ (by rw [hf]; exact hnl j)
-      (by rw [hf]; exact hsig j hc.1.1) htg hA' hB'
+    rw [hs1z] at hB hs2z hi2 hag2
+    have hcall := descStep_call fr ei ec f cinfo chints ia ib info hints env s
+      { s with store := st1 } { s with store := st2 } t _ _ (by rw [hf]; exact hnl j)
+      (by rw [hf]; exact hsig j hc.1.1) htg hA hB
       (KCallArg.not_labelled (shaped_kcallArg ha))
       (KCallArg.not_labelled (shaped_kcallArg hb))
-    have hagree2 : ∀ i, i < s.store.nodes.size + a.cellCount → st2'.nodes[i]? = st1'.nodes[i]? :=
-      fun i hi => (hag2' i hi).trans (hag2 i (by omega))
-    have hi12 := widenS st1' st2' _ _ (kVal t) [] [] (by omega) hi1' hi2' hagree2
-    have hmk := make_invS st2' _ (kVal t) _ hi12 (.valtype (kVal t)) (Or.inl rfl)
-    refine ⟨(st2'.make (.valtype (kVal t))).2, ?_, ?_, ?_, ?_⟩
-    · rw [hcall]; simp only [LCTree.typedAt, hs2z', hs2z, annot]
-    · simp only [make_size, LCTree.cellCount, hs2z', hs2z]; omega
+    have hi12 := widenS st1 st2 _ _ (kVal t) [] [] (by omega) hi1 hi2 hag2
+    have hmk := make_invS st2 _ (kVal t) _ hi12 (.valtype (kVal t)) (Or.inl rfl)
+    refine ⟨(st2.make (.valtype (kVal t))).2, ?_, ?_, ?_, ?_⟩
+    · rw [hcall]; simp only [LCTree.typedAt, hs2z, annot]
+    · simp only [make_size, LCTree.cellCount, hs2z]; omega
     · refine StoreInvS.restrict hmk (fun r hr _ w hw => ?_)
       simp only [List.append_nil, List.mem_singleton] at hr; subst hr
       simp [Store.make] at hw; exact hw.symm
     · intro i hi
-      rw [make_agree st2' _ i (by omega)]
-      exact (hagree2 i (by omega)).trans (hag1'' i hi)
+      rw [make_agree st2 _ i (by omega)]
+      exact (hag2 i (by omega)).trans (hag1 i hi)
 
+/-- Both properties carry their own shape premises. The check step uses plain
+elaboration at the same depth, and calls check their arguments at strictly smaller depth. -/
+private theorem tree_runs (fr : List (String × String × Bool)) (env : ModuleEnv)
+    (ws : List Silmaril.Wasm.IntType)
+    (hsig : ∀ j, ws[j]? = some t → env.functions.lookup (Convert.funcName j) = some (kSig t))
+    (n : Nat) (i : Instr Loc) :
+    TreeRun env ws t n0 false i (elabAt (configWith fr false) n i) ∧
+      TreeRun env ws t n0 true i (elabCheckedAt (configWith fr false) n (kVal t) i) := by
+  have h := elabAt_induction (cfg := configWith fr false) (S := fun _ => True) (μ := nestDepth)
+    (R := fun j run => CoreRun env j run ∧ TreeRun env ws t n0 false j run)
+    (RC := fun j ty run => ty = kVal t → TreeRun env ws t n0 true j run)
+    (by intro j _; omega)
+    (by
+      intro j _ ei ec hi hc
+      exact ⟨core_step _ env j ei ec (fun _ _ h => (hi _ trivial h).1),
+        tree_step fr env ws hsig j ei ec (fun k h => (hi k trivial h).2)
+          (fun k h => (hi k trivial h).1) (fun k h => hc k trivial h _ rfl)⟩)
+    (by
+      intro j _ ei ec hi _ ty hty
+      subst ty
+      exact checked_step fr env ws j ei ec (hi j trivial (le_refl _)).2)
+    n i trivial
+  exact ⟨h.1.2, h.2 _ rfl⟩
+
+/-- **The dispatcher on a shaped tree.** The only flexible root left is the tree's own. -/
+theorem elabAt_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
+    (ws : List Silmaril.Wasm.IntType)
+    (hsig : ∀ j, ws[j]? = some t → env.functions.lookup (Convert.funcName j) = some (kSig t))
+    {c : LCTree t n0} {i : Instr Loc} (hsh : c.Shaped i) (hc : c.callsOk ws = true) :
+    ∀ n s, LocalsTypedN s (kVal t) n0 → StoreDesc s.store →
+      (∀ j, s.locals.lookup (Convert.funcName j) = none) →
+      ∃ st', ((elabAt (configWith fr false) n i).run env).run s =
+          .ok (c.typedAt i s.store.nodes.size, { s with store := st' }) ∧
+        st'.nodes.size = s.store.nodes.size + c.cellCount ∧
+        StoreInvS st' s.store.nodes.size (kVal t) [st'.find (c.cell s.store.nodes.size)] ∧
+        ∀ j, j < s.store.nodes.size → st'.nodes[j]? = s.store.nodes[j]? :=
+  fun n => (tree_runs fr env ws hsig n i).1 hsh hc
 
 /-! ## Statements -/
 
@@ -254,29 +370,22 @@ theorem elabAt_setLocal (fr : List (String × String × Bool)) (env : ModuleEnv)
     (ws : List Silmaril.Wasm.IntType)
     (hsig : ∀ j, ws[j]? = some t → env.functions.lookup (Convert.funcName j) = some (kSig t))
     {k : Nat} {e : LCTree t n0} {j : Instr Loc} (hsh : e.SetLocal k j)
-    (hc : e.callsOk ws = true) (n : Nat) (hd : e.elabDepth ≤ n) (s : State)
+    (hc : e.callsOk ws = true) (n : Nat) (s : State)
     (hs : LocalsTypedN s (kVal t) n0) (hds : StoreDesc s.store) (hnl : NoFn s)
     (l : LocalInfo) (hl : s.locals.lookup (Convert.localName k) = some l)
     (hlt : s.store.get l.cell = .valtype (kVal t)) :
-    ∃ st', ((elabAt (configWith fr false) (n + 3) j).run env).run s =
+    ∃ st', ((elabAt (configWith fr false) (n + 1) j).run env).run s =
         .ok (e.typedSetAt j s.store.nodes.size,
           { s with store := st', uninit := s.uninit.erase l.cell }) ∧
       st'.nodes.size = s.store.nodes.size + e.cellCount ∧
       StoreInv st' s.store.nodes.size (kVal t) ∧
       ∀ i, i < s.store.nodes.size → st'.nodes[i]? = s.store.nodes[i]? := by
-  have hT : (kVal t).typ = .i32 ∨ (kVal t).typ = .i64 := by cases t <;> simp [Convert.numType]
   obtain ⟨x, v, info, hints, rfl, hx, hv, -, -⟩ := hsh
-  obtain ⟨st1, hA, hs1z, hi1, hag1⟩ := elabAt_shaped fr env ws hsig hv hc n hd s hs hds hnl
+  obtain ⟨st', hrun, hsz, hi, hag⟩ :=
+    (tree_runs fr env ws hsig n v).2 hv hc s hs hds hnl
   have hra := cell_range e s.store.nodes.size
-  have hTa := torFlex_of_invS st1 _ (kVal t) _ hi1 hra.1 (by omega)
-  have hrun := elabCheckedAt_flex fr (n + 1) (kVal t) hT v env s { s with store := st1 } _ _
-    (shaped_kcallArg hv) hA (typedAt_cells hv _) hTa
-  obtain ⟨hi1', hs1z', hag1'⟩ := check_settles st1 _ (kVal t) _ hi1 hra.1 (by omega)
-  generalize (if st1.get (e.cell s.store.nodes.size) = .valtype (kVal t) then st1
-    else st1.set (e.cell s.store.nodes.size) (.valtype (kVal t))) = st' at hrun hi1' hs1z' hag1'
-  simp only at hrun
-  have hinv := (storeInvS_nil _ _ _).1 hi1'
-  refine ⟨st', ?_, by omega, hinv, fun i hi => (hag1' i hi).trans (hag1 i hi)⟩
+  have hinv := (storeInvS_nil _ _ _).1 hi
+  refine ⟨st', ?_, hsz, hinv, hag⟩
   have hres : ∀ σ : State, σ.locals = s.locals →
       resolveVariable x env σ = .ok (.local_ l, σ) := by
     intro σ hσ
@@ -284,9 +393,7 @@ theorem elabAt_setLocal (fr : List (String × String × Bool)) (env : ModuleEnv)
       MonadStateOf.get, liftM, monadLift, MonadLift.monadLift, StateT.get, hσ, hx, hl, pure,
       ReaderT.pure, StateT.pure, Except.pure]
   simp only [ReaderT.run, StateT.run] at hrun ⊢
-  rw [show elabAt (configWith fr false) (n + 3) (.mk (.set x none v) info hints) =
-      elabDescWith (configWith fr false) (elabAt (configWith fr false) (n + 2))
-        (elabCheckedAt (configWith fr false) (n + 2)) (.mk (.set x none v) info hints) from rfl]
+  rw [elabAt_succ]
   unfold elabDescWith
   dsimp only [Instr.desc, Instr.info, Instr.hints]
   simp only [bind, ReaderT.bind, StateT.bind, Except.bind]
@@ -324,7 +431,7 @@ theorem step_decl_noFn (cfg : Config) (env : ModuleEnv) {m : Nat}
       σ'.store.nodes.size = σ.store.nodes.size + 1 ∧ Ext σ.store σ'.store ∧
       σ'.labels = σ.labels := by
   obtain ⟨σ', hst, hI', hsz, he, hl⟩ := step_decl cfg env t hsh base σ hI
-  obtain ⟨x, -, hrun⟩ := elabAt_declShaped cfg env t hsh 99999
+  obtain ⟨x, -, hrun⟩ := elabAt_declShaped cfg env t hsh (dispatchFuel - 1)
     { σ with reachable := true, holes := [], blockArgs := #[] }
   have h := hrun.symm.trans hst.2.2.2.2.2.1
   simp only [Except.ok.injEq, Prod.mk.injEq] at h
@@ -364,13 +471,13 @@ theorem step_set (fr : List (String × String × Bool)) (env : ModuleEnv)
     (hsig : ∀ j, ws[j]? = some t → env.functions.lookup (Convert.funcName j) = some (kSig t))
     {base : Nat} (k : Fin n0) {e : LCTree t n0}
     {j : Instr Loc} (hsh : e.SetLocal k.val j) (hc : e.callsOk ws = true)
-    (hd : e.elabDepth ≤ 99997) (σ : State) (hI : DInv t n0 base σ) (hN : NoFn σ) :
+    (σ : State) (hI : DInv t n0 base σ) (hN : NoFn σ) :
     ∃ σ', Step (elabWith (configWith fr false)) env j σ
         (e.typedSetAt j σ.store.nodes.size) σ' ∧
       DInv t n0 base σ' ∧ NoFn σ' ∧ σ'.store.nodes.size = σ.store.nodes.size + e.cellCount ∧
       Ext σ.store σ'.store ∧ σ'.labels = σ.labels := by
   obtain ⟨l, hl, hlt⟩ := hI.2.2.2 k k.isLt
-  obtain ⟨st', hrun, hsz, hinv, hag⟩ := elabAt_setLocal fr env ws hsig hsh hc 99997 hd
+  obtain ⟨st', hrun, hsz, hinv, hag⟩ := elabAt_setLocal fr env ws hsig hsh hc (dispatchFuel - 1)
     { σ with reachable := true, holes := [], blockArgs := #[] } (localsTypedN_of_dInv hI)
     hI.2.1.1 hN l hl hlt
   refine ⟨_, ⟨?_, ?_, ?_, ?_, ?_, hrun, rfl, rfl⟩, ?_, hN, hsz,
@@ -388,7 +495,7 @@ theorem run_sets (fr : List (String × String × Bool)) (env : ModuleEnv)
     {base : Nat} :
     ∀ (ws : List (Fin n0 × LCTree t n0)) (js : List (Instr Loc)) (σ : State),
       List.Forall₂ (fun w j => w.2.SetLocal w.1.val j) ws js →
-      (∀ w ∈ ws, w.2.callsOk ws0 = true ∧ w.2.elabDepth ≤ 99997) → DInv t n0 base σ → NoFn σ →
+      (∀ w ∈ ws, w.2.callsOk ws0 = true) → DInv t n0 base σ → NoFn σ →
       ∃ σ', Run (elabWith (configWith fr false)) env js σ
           (lcTypedSets ws js σ.store.nodes.size) σ' ∧ DInv t n0 base σ' ∧ NoFn σ' ∧
         σ'.store.nodes.size = σ.store.nodes.size + lcCells ws ∧ Ext σ.store σ'.store ∧
@@ -396,7 +503,7 @@ theorem run_sets (fr : List (String × String × Bool)) (env : ModuleEnv)
   | [], [], σ, .nil, _, hI, hN => ⟨σ, ⟨rfl, rfl⟩, hI, hN, by simp [lcCells], ext_refl _, rfl⟩
   | w :: ws, j :: js, σ, .cons hwj hrest, hw, hI, hN => by
     obtain ⟨σ1, hst, hI1, hN1, hsz1, he1, hl1⟩ :=
-      step_set fr env ws0 hsig w.1 hwj (hw w (by simp)).1 (hw w (by simp)).2 σ hI hN
+      step_set fr env ws0 hsig w.1 hwj (hw w (by simp)) σ hI hN
     obtain ⟨σ2, hrun, hI2, hN2, hsz2, he2, hl2⟩ := run_sets fr env ws0 hsig ws js σ1 hrest
       (fun w' hw' => hw w' (by simp [hw'])) hI1 hN1
     refine ⟨σ2, ⟨_, σ1, _, rfl, hst, ?_⟩, hI2, hN2, by rw [hsz2, hsz1, lcCells_cons]; omega,
@@ -409,13 +516,13 @@ theorem step_value (fr : List (String × String × Bool)) (env : ModuleEnv)
     (ws : List Silmaril.Wasm.IntType)
     (hsig : ∀ j, ws[j]? = some t → env.functions.lookup (Convert.funcName j) = some (kSig t))
     {base : Nat} {e : LCTree t n0} {i : Instr Loc} (hsh : e.Shaped i)
-    (hc : e.callsOk ws = true) (hd : e.elabDepth ≤ 99999) (σ : State)
+    (hc : e.callsOk ws = true) (σ : State)
     (hI : DInv t n0 base σ) (hN : NoFn σ) :
     ∃ σ', Step (elabWith (configWith fr false)) env i σ (e.typedAt i σ.store.nodes.size) σ' ∧
       σ'.store.nodes.size = σ.store.nodes.size + e.cellCount ∧
       StoreInvS σ'.store base (kVal t) [σ'.store.find (e.cell σ.store.nodes.size)] ∧
       Ext σ.store σ'.store ∧ σ'.labels = σ.labels := by
-  obtain ⟨st', hrun, hsz, hinv, hag⟩ := elabAt_shaped fr env ws hsig hsh hc 99999 hd
+  obtain ⟨st', hrun, hsz, hinv, hag⟩ := elabAt_shaped fr env ws hsig hsh hc dispatchFuel
     { σ with reachable := true, holes := [], blockArgs := #[] } (localsTypedN_of_dInv hI)
     hI.2.1.1 hN
   simp only at hsz hinv hag
@@ -453,8 +560,8 @@ theorem seqWith_lc (fr : List (String × String × Bool)) (env : ModuleEnv)
     (e : LCTree t (2 + nl)) (ds js : List (Instr Loc)) (i : Instr Loc)
     (hds : List.Forall₂ (DeclShaped t) (dDeclIdx nl) ds)
     (hjs : List.Forall₂ (fun w j => w.2.SetLocal w.1.val j) ws js)
-    (hw : ∀ w ∈ ws, w.2.callsOk ws0 = true ∧ w.2.elabDepth ≤ 99997) (hsh : e.Shaped i)
-    (hc : e.callsOk ws0 = true) (hd : e.elabDepth ≤ 99999)
+    (hw : ∀ w ∈ ws, w.2.callsOk ws0 = true) (hsh : e.Shaped i)
+    (hc : e.callsOk ws0 = true)
     (tr : Option (IValType × (IValType → Instr Loc → ElabM TypedInstr))) (base : Nat)
     (s : State) (hI : DInv t 2 base s) (hN : NoFn s) :
     ∃ σ', ((seqWith (elabWith (configWith fr false)) (ds ++ js ++ [i]) tr).run env).run s =
@@ -470,7 +577,7 @@ theorem seqWith_lc (fr : List (String × String × Bool)) (env : ModuleEnv)
     run_decls_noFn (configWith fr false) env base nl 2 ds { s with reachable := true } hds hI hN
   rw [show 2 + nl = 2 + nl from rfl] at hI1
   obtain ⟨σ2, hr2, hI2, hN2, hsz2, he2, hl2⟩ := run_sets fr env ws0 hsig ws js σ1 hjs hw hI1 hN1
-  obtain ⟨σ3, hst3, hsz3, hi3, he3, hl3⟩ := step_value fr env ws0 hsig hsh hc hd σ2 hI2 hN2
+  obtain ⟨σ3, hst3, hsz3, hi3, he3, hl3⟩ := step_value fr env ws0 hsig hsh hc σ2 hI2 hN2
   have hrun := run_append _ _ _ _ _ _ _ hr1 (run_append _ _ _ _ _ _ _ hr2
     (show Run (elabWith (configWith fr false)) env [i] σ2 [e.typedAt i σ2.store.nodes.size] σ3
       from ⟨_, σ3, [], rfl, hst3, rfl, rfl⟩))
@@ -496,8 +603,8 @@ theorem elabFuncWithBody_lc (fr : List (String × String × Bool)) (env : Module
     (e : LCTree t (2 + nl)) (ds js : List (Instr Loc)) (i : Instr Loc)
     (hds : List.Forall₂ (DeclShaped t) (dDeclIdx nl) ds)
     (hjs : List.Forall₂ (fun w j => w.2.SetLocal w.1.val j) ws js)
-    (hw : ∀ w ∈ ws, w.2.callsOk ws0 = true ∧ w.2.elabDepth ≤ 99997) (hsh : e.Shaped i)
-    (hc : e.callsOk ws0 = true) (hd : e.elabDepth ≤ 99999)
+    (hw : ∀ w ∈ ws, w.2.callsOk ws0 = true) (hsh : e.Shaped i)
+    (hc : e.callsOk ws0 = true)
     (loc : Loc) (rc : Cell) (base : Nat) (s : State) (hI : DInv t 2 base s) (hN : NoFn s)
     (hrc : s.store.get rc = .valtype (kVal t)) :
     ∃ s', ((elabFuncWithBody (configWith fr false) [Convert.numType (.int t)] (ds ++ js ++ [i])
@@ -508,7 +615,7 @@ theorem elabFuncWithBody_lc (fr : List (String × String × Bool)) (env : Module
       StoreInv s'.store base (kVal t) := by
   let L : LabelInfo := ⟨none, some #[rc], [], false⟩
   obtain ⟨σ', hseq, hsz, hinv, hext, hlab⟩ :=
-    seqWith_lc fr env ws0 hsig nl ws e ds js i hds hjs hw hsh hc hd
+    seqWith_lc fr env ws0 hsig nl ws e ds js i hds hjs hw hsh hc
       (some (kVal t, elabCheckedWith (configWith fr false))) base
       { s with labels := L :: s.labels } hI hN
   simp only at hsz hinv hext hlab
@@ -564,15 +671,15 @@ theorem elabFuncWithBody_lc (fr : List (String × String × Bool)) (env : Module
     exact ⟨_, rfl, by simp only; rw [hsz', hsz], (storeInvS_nil _ _ _).1 hset⟩
 
 /-- **The function entry** of an `LCFn` body, as `LCFnBody` runs it. -/
-theorem elabFuncWith_lc (fr : List (String × String × Bool)) (fenv : ModuleEnv)
+theorem elabFuncWith_lc_total (fr : List (String × String × Bool)) (fenv : ModuleEnv)
     (ws0 : List Silmaril.Wasm.IntType)
     (hsig : ∀ j, ws0[j]? = some t → fenv.functions.lookup (Convert.funcName j) = some (kSig t))
     (nl : Nat) (ws : List (Fin (2 + nl) × LCTree t (2 + nl)))
     (e : LCTree t (2 + nl)) (ds js : List (Instr Loc)) (i : Instr Loc)
     (hds : List.Forall₂ (DeclShaped t) (dDeclIdx nl) ds)
     (hjs : List.Forall₂ (fun w j => w.2.SetLocal w.1.val j) ws js)
-    (hw : ∀ w ∈ ws, w.2.callsOk ws0 = true ∧ w.2.elabDepth ≤ 99997) (hsh : e.Shaped i)
-    (hc : e.callsOk ws0 = true) (hd : e.elabDepth ≤ 99999) (loc : Loc)
+    (hw : ∀ w ∈ ws, w.2.callsOk ws0 = true) (hsh : e.Shaped i)
+    (hc : e.callsOk ws0 = true) (loc : Loc)
     (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
     ∃ st, Elab.run fenv (elabFuncWith (configWith fr false)
         [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
@@ -638,7 +745,7 @@ theorem elabFuncWith_lc (fr : List (String × String × Bool)) (fenv : ModuleEnv
     · obtain ⟨l, hl, hg, -⟩ := hS ⟨k, hk⟩
       exact ⟨l, hl, hg⟩
   obtain ⟨s', hbody, hsz, hinv⟩ := elabFuncWithBody_lc fr fenv ws0 hsig nl ws e ds js i hds hjs
-    hw hsh hc hd loc 2 3 S0 hI hN (hget 2 (by decide))
+    hw hsh hc loc 2 3 S0 hI hN (hget 2 (by decide))
   simp only [ReaderT.run, StateT.run] at hbody
   rw [h3] at hbody hsz
   rw [hbody]

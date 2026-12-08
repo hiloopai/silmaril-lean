@@ -4,11 +4,10 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBody.Thms
 
 @[expose] public section
 
-/-! # Tests for `lowerModule_lcAst`
+/-! # Tests for `lowerModule_lcAst_total`
 
-**Kernel-checked.** `lowerModule_lcAst` applies to sample modules with every premise decided
-(`decide`): distinct export names, `lcCallsOk` and the depth bound. The conclusion holds at every
-module equal to `lcAst` up to locations, `lcAst` itself included.
+The statement test quantifies over arbitrary functions and locations. The two fixtures
+decide distinct export names and `lcCallsOk` in the kernel.
 * `sample`: two functions (one `i64`), declared locals written with calls and rotations,
   literals (the signed minimum included) and operators. Both of its calls are **self calls**
   (`f_0` calls `f_0`, `f_1` calls `f_1`).
@@ -19,6 +18,33 @@ module equal to `lcAst` up to locations, `lcAst` itself included.
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBodyTests
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile Silmaril.Wasm.Wax.Full.Decompile.Param
+
+/-- Pin the uncapped API independently of any concrete module's depth. -/
+example : ∀ (fs : List (String × LCFn)), (fs.map Prod.fst).Nodup → lcCallsOk fs = true →
+    ∀ p, SameUpToLoc p (lcAst fs) → Lower.lowerModule p = .ok (multiLowered (lcFns fs)) :=
+  lowerModule_lcAst_total
+
+/-- A write with arbitrarily many nested self calls, followed by a read of the written local. -/
+private def nested : Nat → LCTree .i32 3
+  | 0 => .local 0
+  | n + 1 => .call 0 (nested n) (.local 1)
+
+private def nestedWrite (n : Nat) : List (String × LCFn) :=
+  [("f", { t := .i32, nl := 1, ws := [(2, nested n)], e := .local 2, bounded := by decide })]
+
+private theorem nested_ok (n : Nat) : (nested n).callsOk [.i32] = true := by
+  induction n <;> simp_all [nested, LCTree.callsOk]
+
+private theorem nested_depth (n : Nat) : (nested n).elabDepth = 2 * n := by
+  induction n <;> simp_all [nested, LCTree.elabDepth, Nat.mul_succ]
+
+example (n : Nat) : lcDepth (nestedWrite n) = 2 * n := by
+  simp [lcDepth, nestedWrite, LCFn.elabDepth, LCTree.elabDepth, nested_depth]
+
+example (n : Nat) (p : Module Loc) (hp : SameUpToLoc p (lcAst (nestedWrite n))) :
+    Lower.lowerModule p = .ok (multiLowered (lcFns (nestedWrite n))) :=
+  lowerModule_lcAst_total _ (by simp [nestedWrite])
+    (by simp [lcCallsOk, nestedWrite, LCFn.callsOk, LCTree.callsOk, nested_ok]) p hp
 
 /-- `f_0 : i32`, one declared local: `x_2 = f_0(x_0, 7)`; value `x_2 + x_1`. -/
 def g32 : LCFn :=
@@ -38,14 +64,14 @@ def sample : List (String × LCFn) := [("a", g32), ("b", g64)]
 /-- **The module theorem on the sample**, every premise decided (kernel-checked). -/
 theorem lowerModule_sample (p : Module Loc) (hp : SameUpToLoc p (lcAst sample)) :
     Lower.lowerModule p = .ok (multiLowered (lcFns sample)) :=
-  lowerModule_lcAst sample (by decide) (by decide) (by decide) p hp
+  lowerModule_lcAst_total sample (by decide) (by decide) p hp
 
 /-- On `lcAst` itself (kernel-checked). -/
 example : Lower.lowerModule (lcAst sample) = .ok (multiLowered (lcFns sample)) :=
   lowerModule_sample _ ((sameUpToLoc_iff Loc.dummy).mpr rfl)
 
 /-- The per-function obligation on the sample (kernel-checked). -/
-example : Task.lcFnBodies sample := lcFnBodies_of sample (by decide) (by decide)
+example : Task.lcFnBodies sample := lcFnBodies_total sample (by decide)
 
 /-- `f_0 : i32`, no declared local: value `f_1(x_0, 3)` (a call to the other function). -/
 def h0 : LCFn :=
@@ -64,7 +90,7 @@ def crossSample : List (String × LCFn) := [("p", h0), ("q", h1)]
 (kernel-checked). -/
 theorem lowerModule_crossSample (p : Module Loc) (hp : SameUpToLoc p (lcAst crossSample)) :
     Lower.lowerModule p = .ok (multiLowered (lcFns crossSample)) :=
-  lowerModule_lcAst crossSample (by decide) (by decide) (by decide) p hp
+  lowerModule_lcAst_total crossSample (by decide) (by decide) p hp
 
 /-- On `lcAst crossSample` itself (kernel-checked). -/
 example : Lower.lowerModule (lcAst crossSample) = .ok (multiLowered (lcFns crossSample)) :=
