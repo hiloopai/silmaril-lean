@@ -1,0 +1,55 @@
+<h3>What does a return value leave out?</h3>
+<p>Imagine two encoders for 128. Both return 2 and leave <code>81 00</code>
+in memory. A writes the right byte first. B writes the left byte first.
+Could you tell them apart afterward?</p>
+
+<h3>One more than 127</h3>
+<p>SQLite’s variable-length integers, or <em>varints</em>, give small numbers
+fewer bytes. The first bit says whether another byte follows. Seven data
+bits remain. Together they can hold 64 + 32 + 16 + 8 + 4 + 2 + 1 = 127.</p>
+<p>Add one. Seven ones roll over to zero. The carry skips the reserved bit
+and starts a group one place left, worth 128. The groups mean 1 × 128 + 0.
+Add flags, 1 for “more” and 0 for “stop”, to get <code>10000001 00000000</code>.
+Write each four bits as one hexadecimal digit and you get <code>81 00</code>.</p>
+
+<h3>Which byte arrives first?</h3>
+<p>The recording follows A. Write <code>00</code> at <code>0x1001</code>,
+then <code>81</code> at <code>0x1000</code>. Read <code>81</code>, then
+<code>00</code>. Finally write 128 in one eight-byte operation at
+<code>0x2000</code>. Five events. Encode, decode and measure each return 2.
+The decoded number lives in memory.</p>
+
+<h3>Three ways to run the same program</h3>
+<p>Binary Ninja describes machine code in an intermediate language called BNIL.
+We import three archived views of the SQLite routines into Lean. For each view,
+Lean interprets the program directly. Two translators produce Sail source
+that compiles to a native program and LLVM operations that VeIR interprets.</p>
+<p>All three routes must finish normally. A trap fails the test. We compare
+returns, output bytes, decoded value, write bounds and the ordered trace.
+Each event gives the phase, read or write, address, width and value.</p>
+
+<h3>Erase one read</h3>
+<p>At 2⁴⁹ the encoder uses temporary storage called scratch. In a
+<strong>counterfactual copy</strong>, erase the last scratch read. The reported
+returns stay 8, 8, 8. The final bytes stay put. But at event 25, a read of
+<code>00</code> at <code>0x3FF6</code> now lines up with a write of
+<code>00</code> at <code>0x1007</code>. Even the byte agrees. The actions differ.</p>
+
+<h3>Where did the tenth byte go?</h3>
+<p>At 2⁶³ − 1 all three routines return 9. At 2⁶³ they return 9, 9, 10.
+SQLite gives the ninth byte all eight bits for data, fitting 8 × 7 + 8 = 64 bits.
+The separate length routine counts groups of seven. It takes ten such groups
+to cover 64 bits.</p>
+
+<h3>What can we prove?</h3>
+<p>Return to the write of <code>81</code> and the very next read. Lean’s
+<code>load_store_byte</code> theorem says that for any initial memory, address,
+byte and byte order, storing that byte and immediately loading one byte at
+the same address succeeds and gives back its value. A single byte has only
+one position in either order. Looking up the address retrieves the entry
+just inserted.</p>
+<p>A separate one-byte BNIL program starts with fresh memory at <code>0x1000</code>. Write <code>81</code> twice or once, then read it. Both runs leave <code>81</code> in memory and return 129. Their traces differ by one write. With no write, the read traps. Lean proves all three outcomes for every byte in <code>oneMoreWrite</code>.</p>
+<p>The theorem covers Lean’s memory functions. The replay found agreement
+across 37 cases at three levels, or 111 trials and 2,199 events. We show
+one recorded trace per case. This leaves general translation correctness
+and the accuracy of the original machine-code analysis unproved.</p>

@@ -56,7 +56,7 @@ function puzzle(t, narrow) {
         ring(x(u), y, r, C.mint) + txt(x(u), y + (narrow ? 6 : 10), value, narrow ? 19 : 32, C.mint);
     }
     const ty = y + dir * (narrow ? 41 : 58) + (narrow ? 5 : 6);
-    art += txt(x(.5), ty, dir < 0 ? 'Encoder A' : 'Encoder B', narrow ? 14 : 19, C.dim, sans);
+    art += txt(x(.5), ty, dir < 0 ? 'A · write order' : 'B · write order', narrow ? 14 : 19, C.dim, sans);
     art += dot(x1, y, r + 9, C.bg) + txt(x1, y + (narrow ? 11 : 20), '2', narrow ? 40 : 71, C.gold, serif);
   }
   art += dot(x0, cy, narrow ? 33 : 62, C.bg) +

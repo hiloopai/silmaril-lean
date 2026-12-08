@@ -109,3 +109,10 @@ for (const query of [phone, reduce]) query.addEventListener('change', () => rend
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 render();
 playLabel();
+
+function action(label, handler) {
+  const button = document.createElement('button');
+  button.textContent = label;
+  button.onclick = handler;
+  $('actions').append(button);
+}

@@ -90,7 +90,7 @@ td, th { text-align: left; border-bottom: 1px solid var(--line); padding: 7px 3p
 th { color: var(--dim) }
 th:first-child { width: 3em }
 .mismatch, .mismatch td, .alert { color: var(--rose); background: #ff928c0d }
-@media (max-height: 760px) and (min-width: 701px) {
+@media (max-height: 825px) and (min-width: 701px) {
   header { padding: 10px 0 }
   .figure { width: min(100%,114vh) }
   .words { min-height: 56px }

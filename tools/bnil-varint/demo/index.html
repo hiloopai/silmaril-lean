@@ -98,7 +98,7 @@ td, th { text-align: left; border-bottom: 1px solid var(--line); padding: 7px 3p
 th { color: var(--dim) }
 th:first-child { width: 3em }
 .mismatch, .mismatch td, .alert { color: var(--rose); background: #ff928c0d }
-@media (max-height: 760px) and (min-width: 701px) {
+@media (max-height: 825px) and (min-width: 701px) {
   header { padding: 10px 0 }
   .figure { width: min(100%,114vh) }
   .words { min-height: 56px }
@@ -154,7 +154,7 @@ th:first-child { width: 3em }
     <path d="M1 15 Q8 15 13 7 T26 7 T39 15 M1 15 Q8 15 13 23 T26 23 T39 15"/>
     <circle cx="20" cy="15" r="3.5" fill="var(--gold)" stroke="none"/></svg>
     The memory trace <small>BNIL → Sail &amp; VeIR</small></div>
-  <nav style="display:none" aria-label="Lesson resources">
+  <nav aria-label="Lesson resources">
     <button id="notes"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>Read along</button>
     <button id="explore"><svg viewBox="0 0 24 24"><path d="M2 6H22M2 12H22M2 18H22"/><path fill="currentColor" d="M5 4H9V8H5ZM14 10H18V14H14ZM8 16H12V20H8Z"/></svg>Explore<span> traces</span></button>
   </nav>
@@ -187,7 +187,62 @@ th:first-child { width: 3em }
 <dialog id="guide" aria-labelledby="guideTitle">
   <div class="bar"><h2 id="guideTitle">Read along</h2><form method="dialog"><button aria-label="Close">×</button></form></div>
   <article>
-<p>Preview of the opening animation.</p>
+<h3>What does a return value leave out?</h3>
+<p>Imagine two encoders for 128. Both return 2 and leave <code>81 00</code>
+in memory. A writes the right byte first. B writes the left byte first.
+Could you tell them apart afterward?</p>
+
+<h3>One more than 127</h3>
+<p>SQLite’s variable-length integers, or <em>varints</em>, give small numbers
+fewer bytes. The first bit says whether another byte follows. Seven data
+bits remain. Together they can hold 64 + 32 + 16 + 8 + 4 + 2 + 1 = 127.</p>
+<p>Add one. Seven ones roll over to zero. The carry skips the reserved bit
+and starts a group one place left, worth 128. The groups mean 1 × 128 + 0.
+Add flags, 1 for “more” and 0 for “stop”, to get <code>10000001 00000000</code>.
+Write each four bits as one hexadecimal digit and you get <code>81 00</code>.</p>
+
+<h3>Which byte arrives first?</h3>
+<p>The recording follows A. Write <code>00</code> at <code>0x1001</code>,
+then <code>81</code> at <code>0x1000</code>. Read <code>81</code>, then
+<code>00</code>. Finally write 128 in one eight-byte operation at
+<code>0x2000</code>. Five events. Encode, decode and measure each return 2.
+The decoded number lives in memory.</p>
+
+<h3>Three ways to run the same program</h3>
+<p>Binary Ninja describes machine code in an intermediate language called BNIL.
+We import three archived views of the SQLite routines into Lean. For each view,
+Lean interprets the program directly. Two translators produce Sail source
+that compiles to a native program and LLVM operations that VeIR interprets.</p>
+<p>All three routes must finish normally. A trap fails the test. We compare
+returns, output bytes, decoded value, write bounds and the ordered trace.
+Each event gives the phase, read or write, address, width and value.</p>
+
+<h3>Erase one read</h3>
+<p>At 2⁴⁹ the encoder uses temporary storage called scratch. In a
+<strong>counterfactual copy</strong>, erase the last scratch read. The reported
+returns stay 8, 8, 8. The final bytes stay put. But at event 25, a read of
+<code>00</code> at <code>0x3FF6</code> now lines up with a write of
+<code>00</code> at <code>0x1007</code>. Even the byte agrees. The actions differ.</p>
+
+<h3>Where did the tenth byte go?</h3>
+<p>At 2⁶³ − 1 all three routines return 9. At 2⁶³ they return 9, 9, 10.
+SQLite gives the ninth byte all eight bits for data, fitting 8 × 7 + 8 = 64 bits.
+The separate length routine counts groups of seven. It takes ten such groups
+to cover 64 bits.</p>
+
+<h3>What can we prove?</h3>
+<p>Return to the write of <code>81</code> and the very next read. Lean’s
+<code>load_store_byte</code> theorem says that for any initial memory, address,
+byte and byte order, storing that byte and immediately loading one byte at
+the same address succeeds and gives back its value. A single byte has only
+one position in either order. Looking up the address retrieves the entry
+just inserted.</p>
+<p>A separate one-byte BNIL program starts with fresh memory at <code>0x1000</code>. Write <code>81</code> twice or once, then read it. Both runs leave <code>81</code> in memory and return 129. Their traces differ by one write. With no write, the read traps. Lean proves all three outcomes for every byte in <code>oneMoreWrite</code>.</p>
+<p>The theorem covers Lean’s memory functions. The replay found agreement
+across 37 cases at three levels, or 111 trials and 2,199 events. We show
+one recorded trace per case. This leaves general translation correctness
+and the accuracy of the original machine-code analysis unproved.</p>
+
   </article>
 </dialog>
 <dialog id="lab" aria-labelledby="labTitle">
@@ -205,7 +260,44 @@ th:first-child { width: 3em }
   </article>
 </dialog>
 <noscript><style>.lesson{display:none}#guide{display:block;position:static;max-height:none}form{display:none}</style></noscript>
-<script type="application/json" id="evidence">null</script>
+<script type="application/json" id="evidence">{"cases":[{"input":"0","direct":false,"bytes":[0],"put":1,"get":1,"len":1,"decoded":"0","events":[{"phase":"encode","op":"store","addr":4096,"width":1,"value":"0"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"0"}]},
+{"input":"63","direct":false,"bytes":[63],"put":1,"get":1,"len":1,"decoded":"63","events":[{"phase":"encode","op":"store","addr":4096,"width":1,"value":"63"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"63"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"63"}]},
+{"input":"127","direct":false,"bytes":[127],"put":1,"get":1,"len":1,"decoded":"127","events":[{"phase":"encode","op":"store","addr":4096,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"127"}]},
+{"input":"128","direct":false,"bytes":[129,0],"put":2,"get":2,"len":2,"decoded":"128","events":[{"phase":"encode","op":"store","addr":4097,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"129"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"129"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"128"}]},
+{"input":"8255","direct":false,"bytes":[192,63],"put":2,"get":2,"len":2,"decoded":"8255","events":[{"phase":"encode","op":"store","addr":4097,"width":1,"value":"63"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"63"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"8255"}]},
+{"input":"16383","direct":false,"bytes":[255,127],"put":2,"get":2,"len":2,"decoded":"16383","events":[{"phase":"encode","op":"store","addr":4097,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"16383"}]},
+{"input":"16384","direct":false,"bytes":[129,128,0],"put":3,"get":3,"len":3,"decoded":"16384","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"129"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"0"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"129"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"16384"}]},
+{"input":"1056767","direct":false,"bytes":[192,191,127],"put":3,"get":3,"len":3,"decoded":"1056767","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"192"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"191"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"191"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"1056767"}]},
+{"input":"2097151","direct":false,"bytes":[255,255,127],"put":3,"get":3,"len":3,"decoded":"2097151","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"2097151"}]},
+{"input":"2097152","direct":false,"bytes":[129,128,128,0],"put":4,"get":4,"len":4,"decoded":"2097152","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"129"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"0"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"129"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"2097152"}]},
+{"input":"135266303","direct":false,"bytes":[192,191,255,127],"put":4,"get":4,"len":4,"decoded":"135266303","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"192"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"191"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"191"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"135266303"}]},
+{"input":"268435455","direct":false,"bytes":[255,255,255,127],"put":4,"get":4,"len":4,"decoded":"268435455","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"268435455"}]},
+{"input":"268435456","direct":false,"bytes":[129,128,128,128,0],"put":5,"get":5,"len":5,"decoded":"268435456","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"129"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"0"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"129"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"268435456"}]},
+{"input":"17314086911","direct":false,"bytes":[192,191,255,255,127],"put":5,"get":5,"len":5,"decoded":"17314086911","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"192"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"191"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"191"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"17314086911"}]},
+{"input":"34359738367","direct":false,"bytes":[255,255,255,255,127],"put":5,"get":5,"len":5,"decoded":"34359738367","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"34359738367"}]},
+{"input":"34359738368","direct":false,"bytes":[129,128,128,128,128,0],"put":6,"get":6,"len":6,"decoded":"34359738368","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16379,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"load","addr":16379,"width":1,"value":"129"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"0"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"129"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"34359738368"}]},
+{"input":"2216203124735","direct":false,"bytes":[192,191,255,255,255,127],"put":6,"get":6,"len":6,"decoded":"2216203124735","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":16379,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16379,"width":1,"value":"192"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"191"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"191"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"2216203124735"}]},
+{"input":"4398046511103","direct":false,"bytes":[255,255,255,255,255,127],"put":6,"get":6,"len":6,"decoded":"4398046511103","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16379,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16379,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"4398046511103"}]},
+{"input":"4398046511104","direct":false,"bytes":[129,128,128,128,128,128,0],"put":7,"get":7,"len":7,"decoded":"4398046511104","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16379,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16380,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"load","addr":16380,"width":1,"value":"129"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16379,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"0"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"129"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"4398046511104"}]},
+{"input":"283673999966207","direct":false,"bytes":[192,191,255,255,255,255,127],"put":7,"get":7,"len":7,"decoded":"283673999966207","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16379,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":16380,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16380,"width":1,"value":"192"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16379,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"191"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"191"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"283673999966207"}]},
+{"input":"562949953421311","direct":false,"bytes":[255,255,255,255,255,255,127],"put":7,"get":7,"len":7,"decoded":"562949953421311","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16379,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16380,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16380,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16379,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"562949953421311"}]},
+{"input":"562949953421312","direct":false,"bytes":[129,128,128,128,128,128,128,0],"put":8,"get":8,"len":8,"decoded":"562949953421312","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16379,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16380,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16381,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"load","addr":16381,"width":1,"value":"129"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16380,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16379,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"0"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"129"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"562949953421312"}]},
+{"input":"36310271995674623","direct":false,"bytes":[192,191,255,255,255,255,255,127],"put":8,"get":8,"len":8,"decoded":"36310271995674623","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16379,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16380,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":16381,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16381,"width":1,"value":"192"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"192"},{"phase":"encode","op":"load","addr":16380,"width":1,"value":"191"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"191"},{"phase":"encode","op":"load","addr":16379,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"191"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"36310271995674623"}]},
+{"input":"72057594037927935","direct":false,"bytes":[255,255,255,255,255,255,255,127],"put":8,"get":8,"len":8,"decoded":"72057594037927935","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16379,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16380,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16381,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16381,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16380,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16379,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"72057594037927935"}]},
+{"input":"72057594037927936","direct":false,"bytes":[128,192,128,128,128,128,128,128,0],"put":9,"get":9,"len":9,"decoded":"72057594037927936","events":[{"phase":"encode","op":"store","addr":4104,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"192"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4104,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"72057594037927936"}]},
+{"input":"72057594037927937","direct":false,"bytes":[128,192,128,128,128,128,128,128,1],"put":9,"get":9,"len":9,"decoded":"72057594037927937","events":[{"phase":"encode","op":"store","addr":4104,"width":1,"value":"1"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"192"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4104,"width":1,"value":"1"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"72057594037927937"}]},
+{"input":"72623859790382856","direct":false,"bytes":[128,192,192,176,160,148,140,135,8],"put":9,"get":9,"len":9,"decoded":"72623859790382856","events":[{"phase":"encode","op":"store","addr":4104,"width":1,"value":"8"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"135"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"140"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"148"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"160"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"176"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"192"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"192"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"176"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"160"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"148"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"140"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"135"},{"phase":"decode","op":"load","addr":4104,"width":1,"value":"8"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"72623859790382856"}]},
+{"input":"9223372036854775806","direct":false,"bytes":[191,255,255,255,255,255,255,255,254],"put":9,"get":9,"len":9,"decoded":"9223372036854775806","events":[{"phase":"encode","op":"store","addr":4104,"width":1,"value":"254"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"191"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"191"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4104,"width":1,"value":"254"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"9223372036854775806"}]},
+{"input":"9223372036854775807","direct":false,"bytes":[191,255,255,255,255,255,255,255,255],"put":9,"get":9,"len":9,"decoded":"9223372036854775807","events":[{"phase":"encode","op":"store","addr":4104,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"191"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"191"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4104,"width":1,"value":"255"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"9223372036854775807"}]},
+{"input":"9223372036854775808","direct":false,"bytes":[192,128,128,128,128,128,128,128,0],"put":9,"get":9,"len":10,"decoded":"9223372036854775808","events":[{"phase":"encode","op":"store","addr":4104,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4104,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"9223372036854775808"}]},
+{"input":"9223372036854775809","direct":false,"bytes":[192,128,128,128,128,128,128,128,1],"put":9,"get":9,"len":10,"decoded":"9223372036854775809","events":[{"phase":"encode","op":"store","addr":4104,"width":1,"value":"1"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4104,"width":1,"value":"1"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"9223372036854775809"}]},
+{"input":"18374686479671623680","direct":false,"bytes":[255,192,128,128,128,128,128,128,0],"put":9,"get":9,"len":10,"decoded":"18374686479671623680","events":[{"phase":"encode","op":"store","addr":4104,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"192"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4104,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"18374686479671623680"}]},
+{"input":"18446744073709551614","direct":false,"bytes":[255,255,255,255,255,255,255,255,254],"put":9,"get":9,"len":10,"decoded":"18446744073709551614","events":[{"phase":"encode","op":"store","addr":4104,"width":1,"value":"254"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4104,"width":1,"value":"254"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"18446744073709551614"}]},
+{"input":"18446744073709551615","direct":false,"bytes":[255,255,255,255,255,255,255,255,255],"put":9,"get":9,"len":10,"decoded":"18446744073709551615","events":[{"phase":"encode","op":"store","addr":4104,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4104,"width":1,"value":"255"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"18446744073709551615"}]},
+{"input":"16384","direct":true,"bytes":[129,128,0],"put":3,"get":3,"len":3,"decoded":"16384","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"129"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"129"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"128"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"0"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"129"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"16384"}]},
+{"input":"72057594037927935","direct":true,"bytes":[255,255,255,255,255,255,255,127],"put":8,"get":8,"len":8,"decoded":"72057594037927935","events":[{"phase":"encode","op":"store","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16379,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16380,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16381,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"load","addr":16381,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16380,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16379,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16378,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16377,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16376,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16375,"width":1,"value":"255"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"255"},{"phase":"encode","op":"load","addr":16374,"width":1,"value":"127"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"127"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"255"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"127"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"72057594037927935"}]},
+{"input":"9223372036854775808","direct":true,"bytes":[192,128,128,128,128,128,128,128,0],"put":9,"get":9,"len":10,"decoded":"9223372036854775808","events":[{"phase":"encode","op":"store","addr":4104,"width":1,"value":"0"},{"phase":"encode","op":"store","addr":4103,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4102,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4101,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4100,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4099,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4098,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4097,"width":1,"value":"128"},{"phase":"encode","op":"store","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4096,"width":1,"value":"192"},{"phase":"decode","op":"load","addr":4097,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4098,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4099,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4100,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4101,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4102,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4103,"width":1,"value":"128"},{"phase":"decode","op":"load","addr":4104,"width":1,"value":"0"},{"phase":"decode","op":"store","addr":8192,"width":8,"value":"9223372036854775808"}]}],"verification":{"tiers":["llil","mlil_ssa","hlil_ssa"],"engines":["Lean BNIL","Sail","VeIR"],"trials":111,"events":2199},"snippets":{"sail":"  foreach (offset from 0 to (width - 1)) {\n    let shift = (if little then offset else width - 1 - offset) * 8;\n    set_byte(i + offset, truncate(sail_shiftright(value, shift), 8), true);\n  };\n  event(1, addr, width, value)","veir":"^putByte:\n  %v1087 = \"llvm.lshr\"(%data, %v1082) : (i64, i64) -> i64\n  %v1088 = \"llvm.trunc\"(%v1087) : (i64) -> i8\n  \"llvm.store\"(%v1088, %v1083) \u003c{alignment = 1 : i64}> : (i8, !llvm.ptr) -> ()\n  \"llvm.store\"(%k4, %v1084) \u003c{alignment = 1 : i64}> : (i8, !llvm.ptr) -> ()\n  \"llvm.br\"(%v1085, %accum) [^byteLoop] : (i64, i64) -> ()"}}
+</script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -266,7 +358,7 @@ function puzzle(t, narrow) {
         ring(x(u), y, r, C.mint) + txt(x(u), y + (narrow ? 6 : 10), value, narrow ? 19 : 32, C.mint);
     }
     const ty = y + dir * (narrow ? 41 : 58) + (narrow ? 5 : 6);
-    art += txt(x(.5), ty, dir < 0 ? 'Encoder A' : 'Encoder B', narrow ? 14 : 19, C.dim, sans);
+    art += txt(x(.5), ty, dir < 0 ? 'A · write order' : 'B · write order', narrow ? 14 : 19, C.dim, sans);
     art += dot(x1, y, r + 9, C.bg) + txt(x1, y + (narrow ? 11 : 20), '2', narrow ? 40 : 71, C.gold, serif);
   }
   art += dot(x0, cy, narrow ? 33 : 62, C.bg) +
@@ -379,6 +471,119 @@ function bitScene(beat, t, narrow) {
   return svg;
 }
 
+// Memory is sorted by address. The line below it is sorted by time.
+function traceScene(beat, t, n) {
+  const row = pick(128);
+  const mid = n ? 180 : 500, dx = n ? 86 : 160;
+  const addrX = addr => mid + dx * (2 * (addr - 0x1000) - 1);
+  const ask = beat === 'predict', read = beat === 'reads';
+  const rise = ask ? span(t, .01, .32) : 1;
+  const widen = read ? span(t, .02, .21) : 0;
+  const y = n ? 65 : 72, ty = n ? 190 : 222;
+  const r = n ? 20 : 31;
+  const start = n ? 27 : 110, step = n ? 75 : 195;
+  let art = '';
+  if (rise < 1) art += opacity(bitScene('flags', 1, n), 1 - span(t, 0, .08));
+  row.bytes.forEach((byte, i) => {
+    const x = addrX(0x1000 + i);
+    art += opacity(ring(x, y, r + 7, C.mint) +
+      txt(x, y + r + (n ? 32 : 39), '0x' + (1000 + i), n ? 15 : 21, C.dim), rise);
+    art += opacity(txt(x, mix(n ? 256 : 300, y + (n ? 10 : 15), rise), hex(byte),
+      n ? 32 : 44, C.mint), ask ? span(t, 0, .075) : 1);
+  });
+  art += opacity(path(`M${start - 10} ${ty}H${2 * mid - start + 10}m-7 -5l7 5-7 5`, C.dim), .6 * rise);
+  if (ask) {
+    for (const x of [mid - dx, mid + dx]) {
+      art += opacity(ring(x, ty, r, C.dim) + txt(x, ty + 9, '?', n ? 25 : 32, C.gold), rise);
+    }
+    return art + opacity(txt(mid, ty + r + 35, 'write order →', n ? 16 : 21, C.dim, sans), rise);
+  }
+  let lines = '', marks = '';
+  row.events.forEach((event, i) => {
+    if (!read && i > 1) return;
+    const isResult = event.addr === 0x2000;
+    const value = isResult ? row.decoded : hex(event.value);
+    const x = i < 2 ? mix(mid + (2 * i - 1) * dx, start + step * i, widen) : start + step * i;
+    const from = isResult ? x : addrX(event.addr);
+    const delay = read ? .18 + (i - 2) * .18 : .04 + i * .31;
+    const p = read && i < 2 ? 1 : span(t, delay, delay + (read ? .17 : .29));
+
+    const y0 = y + r + (n ? 40 : 50), y1 = ty - r;
+    // A cubic joins the selected address to the event's ordinal.
+    const d = `M${from} ${y0} C${from} ${(y0 + y1) / 2} ${x} ${(y0 + y1) / 2} ${x} ${y1}`;
+    if (!isResult) {
+      lines += opacity(path(d, C.mint, 2, `pathLength="1" stroke-dasharray="${p} 1"`), .84 - .55 * widen);
+      const py = mix(y0, y1, 1.5 * p * (1 - p) + p ** 3);
+      lines += opacity(dot(mix(from, x, ease(p)), py, 5, C.gold), Math.sin(p * Math.PI));
+    }
+    const a = span(p, .64, 1);
+    const store = event.op === 'store';
+    const radius = isResult ? r + 6 : r;
+    marks += opacity((store ? dot(x, ty, radius, C.mint) : ring(x, ty, radius, C.mint)) +
+      txt(x, ty + (n ? 6 : 9), value, n ? 17 : 25, store ? C.bg : C.mint) +
+      txt(x, ty + r + (n ? 29 : 34), store ? 'write' : 'read', n ? 15 : 21, C.ink, sans) +
+      txt(x, ty + r + (n ? 50 : 60), isResult ? '8 bytes' : '#' + (i + 1), n ? 13 : 17, C.dim), a);
+    if (isResult) marks += opacity(txt(x, ty - r - 18, '0x2000', n ? 13 : 20, C.dim), a);
+  });
+  return art + lines + marks;
+}
+
+const scratch = e => e.addr >= 0x3ff6 && e.addr < 0x4000;
+// This is replay.py's dropped-event negative test. Compare ordinals after the cut.
+function altered(sample) {
+  const original = sample.events;
+  const at = original.map(scratch).lastIndexOf(true);
+  const copy = original.filter((_, i) => i !== at);
+  const mismatch = original.findIndex((e, i) => {
+    const b = copy[i];
+    return !b || ['phase', 'op', 'addr', 'width', 'value'].some(key => e[key] !== b[key]);
+  });
+  return {at, copy, mismatch};
+}
+
+function scratchScene(beat, t, n) {
+  const row = pick(2n ** 49n), events = row.events;
+  const {at, mismatch, copy} = altered(row);
+  const drop = beat === 'drop';
+  const cut = drop ? span(t, .07, .29) : 0;
+  const close = drop ? span(t, .31, .52) : 0;
+  const focus = drop ? span(t, .53, .66) : span(t, .31, .61);
+  const mid = n ? 180 : 500;
+  const pitch = n ? 9.6 : 25;
+  const x = i => mid + (i - (events.length - 1) / 2) * pitch;
+  const top = n ? 77 : 87, bottom = n ? 162 : 188;
+  const mark = (e, px, y, color) => e.op === 'store' ?
+    dot(px, y, pitch * .30, color) : ring(px, y, pitch * .30, color);
+  let art = txt(mid, n ? 20 : 24, '2⁴⁹  →  ' + row.bytes.map(b => hex(b)).join(' '), n ? 15 : 22, C.ink);
+  for (const [index, y] of [top, bottom].entries()) {
+    const edited = index && drop;
+    const label = index ? edited ? 'Counterfactual copy' : 'Identical copy' : 'Recorded trace';
+    art += txt(x(0), y - (n ? 17 : 22), label, n ? 15 : 21, edited ? C.rose : C.dim,
+      sans + ' style="text-anchor:start"');
+    art += path(`M${x(0)} ${y}H${x(events.length - 1)}`);
+    events.forEach((e, i) => {
+      const gone = index && i === at ? cut : 0;
+      const shift = index && i > at ? close : 0;
+      const col = index && i === mismatch + 1 && close === 1 ? C.rose : scratch(e) ? C.gold : C.mint;
+      const p = drop ? 1 : span(t, i * .009, i * .009 + .09);
+      art += opacity(mark(e, x(i - shift), y - gone * 18, col), (1 - gone) * p);
+    });
+  }
+  const j = x(mismatch);
+  const color = drop && close === 1 ? C.rose : C.gold;
+  art += opacity(path(`M${j} ${top - 15}V${bottom + 14}`, color, 1.5, 'stroke-dasharray="3 4"') +
+    txt(j, top - 23, '#' + (mismatch + 1), n ? 14 : 19, color), drop ? 1 : focus);
+  for (const [i, y] of [top, bottom].entries()) {
+    const current = i && close === 1 ? copy[mismatch] : events[mismatch];
+    const word = current.op === 'store' ? 'write' : 'read';
+    const line = word + ' ' + hex(current.value) + ' · 0x' + hex(current.addr);
+    art += opacity(txt(mid, y + (n ? 31 : 39), line, n ? 17 : 25, i ? color : C.gold),
+      i && drop ? 1 - cut + focus : drop ? 1 : focus);
+  }
+  art += txt(mid, n ? 248 : 285, `Returns   ${row.put} / ${row.get} / ${row.len}   ·   both reports`, n ? 16 : 22, C.ink, sans);
+  return art + txt(mid, n ? 277 : 319, '● write     ○ read     gold = scratch', n ? 13 : 18, C.dim);
+}
+
 // Follow the middle import into a new fork. On a phone the score runs downward.
 function projectionScene(beat, t, narrow) {
   const emit = beat === 'emit';
@@ -432,8 +637,193 @@ function projectionScene(beat, t, narrow) {
   const pos = at(mix(end, start, move));
   const bn = label(pos, 'BNIL', '', C.mint);
   return fade(lift, emit ? 1 - span(t, .01, .12) : 1) +
-    fade(bn, span(time, .555, .685)) + (emit ? fade(run, span(t, .17, .24)) +
+    fade(bn, span(time, .555, .685)) + (emit ? fade(run, span(t, .23, .27)) +
       fade(label(at(end), 'Compare', 'observations', C.gold), span(t, .60, .72)) : '');
+}
+
+// Each mark is a payload position. The two routines partition the same 64
+// positions from the right, where the codec's last byte has room for eight.
+function wideScene(beat, t, narrow, sample) {
+  const next = beat === 'ten';
+  const u = next ? t : 0;
+  const W = narrow ? 360 : 1000;
+  const left = narrow ? 18 : 82;
+  const pitch = (W - 2 * left) / 64;
+  const h = narrow ? 22 : 27;
+  const top = narrow ? 98 : 106;
+  const bottom = narrow ? 218 : 242;
+  const x = i => left + (i + .5) * pitch;
+  const sans = 'class="sans"';
+  const show = (markup, a) => a <= 0 ? '' : group(markup, `opacity="${a}"`);
+  const rise = span(u, .06, .20);
+  const size = narrow ? 30 : 46, head = narrow ? 35 : 44;
+  const powerX = W / 2 - (narrow ? 100 : 154);
+  const serif = 'class="serif"';
+  let svg = txt(powerX, head, '2⁶³', size, C.ink, serif);
+  svg += show(txt(powerX + size * 1.4, head, '− 1', size, C.ink, serif), 1 - rise);
+  const countX = W / 2 + (narrow ? 59 : 92);
+  const caption = bits => txt(countX, head - 4, bits + ' significant bits', narrow ? 16 : 23, C.mint, sans);
+  svg += show(caption(63), 1 - rise) + show(caption(64), rise);
+
+  function row(y, measure) {
+    const size = narrow ? 16 : 22;
+    const label = y - (narrow ? 15 : 18);
+    const count = (s, color) => txt(W - left, label, s, size, color, 'style="text-anchor:end"');
+    const reveal = span(u, .50, .63);
+    svg += txt(left, label, measure ? 'Measure' : 'Encode / decode', size, C.ink, sans + ' style="text-anchor:start"');
+    if (measure) {
+      svg += show(count(`${next ? Math.ceil(63 / 7) : sample.len} groups`, C.mint), 1 - rise);
+      svg += show(count('? groups', C.dim), rise - reveal);
+      svg += show(count(`${sample.len} groups`, C.gold), reveal);
+    } else {
+      svg += count(`${sample.put} / ${sample.get} bytes`, C.mint);
+    }
+
+    const fill = measure ? span(u, .38, .51) : span(u, .15, .27);
+    // Brackets count capacity in the first row and significant bits in the second.
+    const lengths = measure ? [1, ...Array(9).fill(7)] : [...Array(8).fill(7), 8];
+    let i = 0;
+    for (const k of lengths) {
+      const extra = k === 1, emphasis = extra || k === 8;
+      const center = extra ? left : x(i + (k - 1) / 2);
+      const radius = extra ? (narrow ? 5 : 10) : k * pitch / 2 - (narrow ? 2 : 5);
+      const color = extra ? C.gold : emphasis ? C.mint : C.dim;
+      const base = y + h + (narrow ? 5 : 8);
+      const line = `<path d="M${center - radius} ${base} q0 4 4 4 h${radius * 2 - 8} q4 0 4 -4" fill="none" stroke="${color}" opacity="${emphasis ? 1 : .65}"/>`;
+      const number = txt(center, base + (narrow ? 23 : 29), k, narrow ? 14 : 19, color);
+      const start = (64 - i - k) * .006 + (measure ? .19 : .09);
+      svg += show(line + number, extra ? fill : next ? 1 : span(t, start, start + .12));
+
+      // The first slot is padding at 2⁶³−1. At 2⁶³ it fills in both rows.
+      for (let j = 0; j < k; ++j) {
+        const start = (63 - i - j) * .006 + (measure ? .1 : 0);
+        const drawn = next ? 1 : span(t, start, start + .12);
+        const light = i + j ? 1 : fill;
+        const width = pitch * .49;
+        const position = center + (j - (k - 1) / 2) * pitch * .87;
+        const ink = extra ? C.gold : C.mint;
+        svg += `<rect x="${position - width / 2}" y="${y + (1 - drawn) * h}" width="${width}" height="${drawn * h}"
+          rx="${width / 3}" stroke="${ink}" stroke-opacity="${extra ? light : .5}"
+          fill="${ink}" fill-opacity="${light * .88}"/>`;
+      }
+      i += k;
+    }
+  }
+  row(top, false);
+  row(bottom, true);
+
+  // Carry the new leading place from one grouping into the other.
+  const travel = span(u, .23, .45);
+  if (travel > 0 && travel < 1) {
+    const pulse = 4 * travel * (1 - travel);
+    const cx = left + .89 * pitch * (1 - travel) - (narrow ? 14 : 43) * pulse;
+    const cy = top + (bottom - top) * travel + h / 2;
+    svg += show(`<circle cx="${cx}" cy="${cy}" r="${narrow ? 3 : 6}" fill="${C.gold}"/>`, pulse);
+  }
+  return svg;
+}
+
+// Unfold one event into the five fields compared by the replay harness.
+function contractScene(_, t, n) {
+  const sample = pick(128), event = sample.events[1];
+  const mid = n ? 180 : 500, y = n ? 73 : 79;
+  const pos = i => mid + (i - 2) * (n ? 69 : 165);
+  let art = txt(mid, n ? 21 : 25, '128   ·   one agreed trace', n ? 16 : 22, C.dim, sans);
+  art += path(`M${pos(0)} ${y}H${pos(4)}`, C.dim);
+  sample.events.forEach((e, i) => {
+    const x = pos(i), store = e.op === 'store', r = n ? 21 : 31;
+    const label = e.width === 1 ? hex(e.value) : e.value;
+    if (i === 1) art += dot(x, y, r + 9, C.gold, 'opacity=".25"');
+    art += (store ? dot(x, y, r, C.mint) : ring(x, y, r, C.mint)) +
+      txt(x, y + (n ? 6 : 9), label, n ? 16 : 24, store ? C.bg : C.mint);
+  });
+  const fields = [['phase', event.phase], ['operation', event.op], ['address', '0x' + hex(event.addr)],
+    ['width', event.width + ' B'], ['value', hex(event.value)]];
+  fields.forEach(([key, value], i) => {
+    const f = span(t, .02 + .045 * i, .24 + .045 * i);
+    const a = pos(1), b = pos(i), top = y + (n ? 20 : 31), bottom = n ? 151 : 181;
+    art += opacity(path(`M${a} ${top} C${a} ${top + 33} ${b} ${bottom - 33} ${b} ${bottom}`, C.gold, 1.25) +
+      txt(b, bottom + (n ? 21 : 30), key, n ? 13 : 19, C.dim, sans) +
+      txt(b, bottom + (n ? 44 : 64), value, n ? 15 : 26, C.gold), f);
+  });
+  return art + opacity(txt(mid, n ? 249 : 306,
+    `encode ${sample.put}   ·   decode ${sample.get}   ·   measure ${sample.len}`, n ? 17 : 24, C.ink, sans), span(t, .43, .62));
+}
+
+function proofScene(beat, t, n) {
+  const sample = pick(128), e = sample.events[1];
+  const general = span(t, .49, .68);
+  const mid = n ? 180 : 500, y = n ? 128 : 152;
+  const s = n ? 56 : 95, dx = n ? 121 : 312;
+  const address = '0x' + hex(e.addr);
+  let art = txt(mid, n ? 27 : 35, 'load_store_byte', n ? 19 : 28, C.gold);
+  for (let i = -2; i <= 2; i++) {
+    const x = mid + i * s;
+    art += path(`M${x - s/2} ${y - s/2}h${s}v${s}h-${s}Z`, i ? C.line : C.mint, i ? 1 : 2);
+    if (i) art += txt(x, y + 6, '···', n ? 15 : 22, C.dim);
+  }
+  const glyph = (x, py) => opacity(txt(x, py, hex(e.value), n ? 25 : 40, C.mint), 1 - general) +
+      opacity(txt(x, py, 'b', n ? 32 : 52, C.mint, 'class="serif" font-style="italic"'), general);
+  const store = span(t, .06, .22), read = span(t, .26, .45);
+  const y0 = y - s / 2 - (n ? 21 : 29), y1 = y + (n ? 9 : 14);
+  const trail = (x0, x1, p, a, b) => opacity(
+    path(`M${x0} ${a}Q${(x0 + x1) / 2} ${Math.min(a,b) - 56} ${x1} ${b}`, C.mint, 1.5) +
+    dot(mix(x0,x1,p), mix(mix(a, Math.min(a,b)-56, p), mix(Math.min(a,b)-56, b,p),p), 5, C.mint), Math.sin(Math.PI*p));
+  art += trail(mid - dx, mid, store, y0, y1) + trail(mid, mid + dx, read, y1, y0);
+  art += txt(mid - dx, y0, 'write', n ? 17 : 25, C.dim, sans) +
+    txt(mid + dx, y0, 'read', n ? 17 : 25, C.dim, sans);
+  art += opacity(glyph(mid, y1), store);
+  art += opacity(txt(mid, y + s / 2 + (n ? 27 : 35), address, n ? 18 : 24, C.dim), 1 - general) +
+    opacity(txt(mid, y + s / 2 + (n ? 27 : 35), 'any address a', n ? 17 : 23, C.dim, sans), general);
+  art += opacity(glyph(mid + dx, y1), read);
+  const eq = general > .5 ? 'read₁(write₁(m, a, b), a) = b' : 'write 81   →   read 81';
+  return art + opacity(txt(mid, n ? 253 : 305, eq, n ? 18 : 32, C.ink, serif), span(t, .4, .48));
+}
+
+// Each column is one checked case. Its height shows its event count.
+function limitScene(_, t, n) {
+  const {cases, verification: v} = data;
+  const mid = n ? 180 : 500, left = n ? 69 : 180, right = n ? 348 : 932;
+  let art = txt(mid, n ? 27 : 35, '37 cases × 3 lifts = ' + v.trials + ' trials', n ? 21 : 33, C.ink, serif);
+  v.tiers.forEach((tier, j) => {
+    const y = (n ? 98 : 119) + j * (n ? 58 : 64);
+    art += txt(left - (n ? 9 : 22), y, tier.split('_')[0].toUpperCase(), n ? 15 : 22, C.dim, 'style="text-anchor:end"');
+    art += path(`M${left - 3} ${y}H${right + 4}`);
+    cases.forEach((sample, i) => {
+      const x = mix(left, right, i / (cases.length - 1));
+      const delay = .05 * j + i * .009;
+      const h = sample.events.length * (n ? 1 : 1.25) * span(t, delay, delay + .22);
+      art += path(`M${x} ${y}v-${h}`, sample.direct ? C.gold : C.mint, n ? 4 : 10);
+    });
+  });
+  return art + opacity(txt(mid, n ? 258 : 303, v.events.toLocaleString('en-US') +
+    ' ordered events compared', n ? 17 : 24, C.mint, sans), span(t, .56, .72));
+}
+
+// A separate BNIL example proved in Demo.lean, not an edit to the varint run.
+function duplicateScene(_, t, n) {
+  const mid = n ? 180 : 500, right = n ? 299 : 827;
+  const gap = n ? 58 : 142, r = n ? 19 : 28;
+  const readX = n ? 216 : 605;
+  let art = txt(mid, n ? 23 : 31, 'oneMoreWrite    ·    0x1000', n ? 16 : 24, C.gold);
+  for (let i = 0; i < 3; i++) {
+    const y = (n ? 69 : 90) + i * (n ? 78 : 89);
+    const reveal = span(t, .02 + i * .24, .16 + i * .24);
+    let row = path(`M${readX - 2 * gap - r} ${y}H${right - 50}`, C.line, 2);
+    for (let j = 2; j > 0; j--) {
+      const gone = j > 2 - i, x = readX - j * gap;
+      row += (gone ? opacity(ring(x, y, r, C.dim), .32) : dot(x,y,r,C.mint) +
+        txt(x, y + (n ? 6 : 9), '81', n ? 17 : 24, C.bg));
+    }
+    const color = i === 2 ? C.rose : C.mint;
+    row += ring(readX, y, r, color) + txt(readX, y + (n ? 6 : 9), i === 2 ? '?' : '81', n ? 17 : 24, color);
+    row += txt(right, y + (n ? 6 : 9), i === 2 ? 'trap' : '129', n ? 23 : 36, i === 2 ? color : C.ink, serif);
+    art += opacity(row, reveal);
+  }
+  for (const [i, label] of ['write', 'write', 'read', 'return'].entries()) {
+    art += txt(i === 3 ? right : readX + gap * (i - 2), n ? 274 : 325, label, n ? 14 : 19, C.dim, sans);
+  }
+  return art;
 }
 
 // Beat durations in seconds. The story is also readable without JavaScript.
@@ -444,7 +834,7 @@ function add(id, seconds, chapter, title, line, description, draw, actions) {
 }
 add('puzzle', 7, 'Question',
   'If two programs return the same number, <br>did they really do the <em>same thing?</em>',
-  'Imagine two encoders. Both turn 128 into two bytes. <b>What does the return value leave out?</b>',
+  'Imagine two encoders. Both leave <b>81 00</b> in memory. Both report <b>2</b> bytes. Follow the writes from left to right.',
   'Two possible encoders write bytes in opposite orders, 00 then 81 or 81 then 00. Both return 2.',
   (_, t, n) => puzzle(t, n));
 add('seven', 9, 'Bits',
@@ -457,16 +847,73 @@ add('carry', 8, 'Bits',
   'The low seven bits roll over to zero. The carry becomes a one in the next group. Its leading bit is 1, meaning more follows.', bitScene);
 add('flags', 9, 'Bits',
   'Two bytes, <em>one number.</em>',
-  'Read the gold bits first. <b>1</b> means another byte follows. <b>0</b> means stop. Pair up the four-bit digits to write each byte in hexadecimal.',
+  'Gold means <b>more</b> or <b>stop</b>. Each group to the left is worth 128 times as much. Four bits make one hexadecimal digit.',
   'Ignoring the gold flags leaves 1 times 128 plus 0. The bytes 10000001 and 00000000 are written 81 and 00 in hex.', bitScene);
-add('lift', 10, 'Translation',
+add('predict', 7, 'Order',
+  'Which byte was <em>written first?</em>',
+  'Here are the final bytes, in address order. Predict the first write in the recorded SQLite run.',
+  'At address 0x1000 is 81. At the next address, 0x1001, is 00. Which came first in time?', traceScene,
+  () => {
+    for (const byte of pick(128).bytes) action(hex(byte) + ' first', () => {
+      const playing = running;
+      const correct = BigInt(pick(128).events[0].value) === BigInt(byte);
+      seek(beats.find(b => b.id === 'writes').start, !playing);
+      $('story').innerHTML = (correct ? 'You got it. ' : 'A twist! ') + current.line;
+      if (playing) toggle();
+    });
+  });
+add('writes', 8, 'Order',
+  'The right byte <em>arrives first.</em>',
+  'The encoder writes <b>00</b> at the higher address, then <b>81</b> at the lower one. The final bytes hide that reversal.',
+  'Two crossed paths connect address order, 81 then 00, to time order, 00 then 81. Each store writes one byte.', traceScene);
+add('reads', 10, 'Order',
+  'Now read it <em>back.</em>',
+  'The decoder reads left to right, then writes <b>128</b> in one eight-byte operation. It returns <b>2</b>, the number of bytes it read.',
+  'The decoder reads 81 at 0x1000, reads 00 at 0x1001 and writes the decoded number at 0x2000. Five events in all.', traceScene);
+add('lift', 10, 'Routes',
   'What exactly are we <em>running?</em>',
   'Binary Ninja describes machine code in its intermediate language, <b>BNIL</b>. We import each of three saved views of SQLite into Lean.',
   'Low, medium and high level exports of the same x86-64 routines each become an executable BNIL program in Lean.', projectionScene);
-add('emit', 11, 'Translation',
+add('emit', 11, 'Routes',
   'One program, <em>three routes.</em>',
   'Lean interprets the program directly. Two translators project it into Sail source we can compile, and LLVM operations that VeIR can interpret.',
   'Each of the three imports takes all three routes. We compare what each execution returns and does to memory.', projectionScene);
+add('contract', 11, 'Routes',
+  'What must <em>agree?</em>',
+  'All routes must return normally. A trap fails the test. We compare the three counts, decoded number, bytes, write bounds and <b>every event in order.</b>',
+  'For 128, encode, decode and measure each return 2. Event 2 is an encoder store at 0x1000 of width one and value 81 hex. Measure touches no memory.', contractScene);
+add('scratch', 10, 'Test',
+  'What if one read <em>vanished?</em>',
+  'A larger number needs scratch space, a temporary work area. Here is the recorded trace and an identical copy. Watch event <b>25</b>.',
+  'At 2 to the power 49, the trace has 35 events. Number 25 reads a zero byte from temporary storage. The three routines return 8, 8 and 8.', scratchScene);
+add('drop', 11, 'Test',
+  'Even the <em>byte</em> agrees.',
+  'Erase the last scratch read from the copy. The next event slides left. Both say <b>00</b>, but one is a read and one is a write. The comparison fails.',
+  'Counterfactual copy only. At event 25, a read from 0x3FF6 now faces a write to 0x1007. Reported returns and final bytes still match.', scratchScene,
+  () => action('Inspect the difference', () => explore(2n ** 49n, true)));
+add('nine', 8, 'Boundary',
+  'What happens at <em>one more?</em>',
+  'At 2⁶³ − 1, encode, decode and measure all return <b>9</b>. The next number needs a 64th bit. Which count will change?',
+  'Sixty-three significant bits fill nine groups of seven. The ninth SQLite byte has one more place available.',
+  (id, t, n) => wideScene(id, t, n, pick(2n ** 63n - 1n)));
+add('ten', 11, 'Boundary',
+  'Nine, nine… <em>ten?</em>',
+  'SQLite spends all eight bits of byte nine on data. That makes <b>8 × 7 + 8 = 64</b>. The separate length routine keeps counting groups of seven.',
+  'At 2 to the power 63, encode and decode still return 9, while measure returns 10. All three execution routes reproduce this split.',
+  (id, t, n) => wideScene(id, t, n, pick(2n ** 63n)));
+add('proof', 12, 'Proof',
+  'One byte we can <em>prove.</em>',
+  'Return to <b>81</b>. With one byte, either byte order has just one position. Look up the address just written and you get that byte back.',
+  'Lean proves load_store_byte for any memory, address and byte, in either byte order. An immediate one-byte read at the same address succeeds with that value.', proofScene);
+add('duplicate', 12, 'Proof',
+  'Can we erase a <em>write?</em>',
+  'In a separate one-byte BNIL program, writing twice or once gives the same answer. Only the trace remembers. With no write, the read traps.',
+  'Lean proves these outcomes for every byte in this program. The example shows hex 81, or 129. Both successful runs return 129 and leave 81 in memory.', duplicateScene);
+add('limit', 12, 'Proof',
+  'How far does the <em>evidence</em> reach?',
+  'All three routes agree on these cases. A shared mistake in the lift could survive every check. General projection soundness remains open.',
+  'Each bar counts events in one case. At each lift level we checked 34 public inputs and 3 direct helper calls in gold. These finite comparisons do not prove every translation correct.', limitScene,
+  () => action('Explore all 37 cases', () => explore(128)));
 
 const total = beats.at(-1).end;
 const phone = matchMedia('(max-width: 700px)');
@@ -579,6 +1026,64 @@ for (const query of [phone, reduce]) query.addEventListener('change', () => rend
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 render();
 playLabel();
+
+function action(label, handler) {
+  const button = document.createElement('button');
+  button.textContent = label;
+  button.onclick = handler;
+  $('actions').append(button);
+}
+
+// The explorer reads one representative record per case, never simulated engine streams.
+const order = $('sample');
+for (const [i, row] of data.cases.entries()) {
+  order.add(new Option(row.input + (row.direct ? ' · helper' : ' · public'), i));
+}
+const verification = data.verification;
+$('provenance').textContent = `${verification.engines.join(', ')} agreed across all ${verification.trials} trials.
+  Each case shows one shared record from that replay. This page runs no backends.`;
+$('source').innerHTML = `<p>Both excerpts implement a store in the low-level lift.
+  Each selects a byte by shifting and truncating. One logical access can write several bytes.</p>
+  <h3>Sail</h3><p>The loop marks each byte initialized. Then it logs a single event.</p>
+  <pre>${esc(data.snippets.sail)}</pre>
+  <h3>LLVM operations for VeIR</h3><p>The first store writes the byte. The second marks it initialized.
+  The loop continues before the access is logged.</p><pre>${esc(data.snippets.veir)}</pre>`;
+
+function showRecord() {
+  const sample = data.cases[order.value];
+  const {at, copy, mismatch} = altered(sample);
+  const editing = $('alter').checked;
+  $('alter').disabled = at < 0;
+  $('result').innerHTML = `<p>Encoded <code>${sample.bytes.map(b => hex(b)).join(' ')}</code>
+    <br>Decoded <code>${sample.decoded}</code>
+    <br>Returned normally · encode ${sample.put} / decode ${sample.get} / measure ${sample.len}</p>`;
+  $('analysis').textContent = editing ?
+    `First mismatch at event #${mismatch + 1}. The copy omits the final scratch read. All reported results and final bytes stay fixed.` :
+    `${sample.events.length} events in time order. ` + (at < 0 ? 'This case uses no scratch memory.' : 'The original record stays intact.');
+  $('analysis').classList.toggle('alert', editing);
+  const headings = editing ? ['#', 'Recorded', 'Counterfactual'] : ['#', 'Phase', 'Operation', 'Address', 'Width', 'Value'];
+  $('cols').innerHTML = '<tr>' + headings.map(h => `<th scope="col">${h}</th>`).join('') + '</tr>';
+  const format = e => [e.phase, e.op === 'store' ? 'write' : 'read', '0x' + hex(e.addr),
+    e.width + ' B', hex(e.value, e.width * 2)];
+  $('record').innerHTML = sample.events.map((e, i) => {
+    const paired = editing ? [format(e).join(' '), copy[i] ? format(copy[i]).join(' ') : 'End of copy'] : format(e);
+    return `<tr class="${editing && i === mismatch ? 'mismatch' : ''}"><th scope="row">${i + 1}</th>` +
+      paired.map(col => `<td>${esc(col)}</td>`).join('') + '</tr>';
+  }).join('');
+}
+order.onchange = () => { $('alter').checked = false; showRecord(); };
+$('alter').onchange = showRecord;
+function explore(input, edit = false) {
+  order.value = data.cases.indexOf(pick(input));
+  $('alter').checked = edit;
+  showRecord();
+  openDialog('lab');
+}
+$('explore').onclick = () => {
+  const id = current.id;
+  const input = {seven: 127, scratch: 2n ** 49n, drop: 2n ** 49n, nine: 2n ** 63n - 1n, ten: 2n ** 63n}[id];
+  explore(input ?? 128, id === 'drop');
+};
 
 </script>
 </body>

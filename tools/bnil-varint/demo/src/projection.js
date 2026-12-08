@@ -51,6 +51,6 @@ function projectionScene(beat, t, narrow) {
   const pos = at(mix(end, start, move));
   const bn = label(pos, 'BNIL', '', C.mint);
   return fade(lift, emit ? 1 - span(t, .01, .12) : 1) +
-    fade(bn, span(time, .555, .685)) + (emit ? fade(run, span(t, .17, .24)) +
+    fade(bn, span(time, .555, .685)) + (emit ? fade(run, span(t, .23, .27)) +
       fade(label(at(end), 'Compare', 'observations', C.gold), span(t, .60, .72)) : '');
 }
