@@ -6,6 +6,7 @@ public import Silmaril.Formats.Charsets.Windows1252.Thms
 public import Silmaril.Formats.Charsets.Ebcdic.Thms
 public import Silmaril.Formats.TextDecoder.Bytes.Thms
 public import Silmaril.Formats.TextDecoder.Coverage.Defs
+public import Silmaril.Formats.TextDecoder.Instances.Thms
 import Silmaril.Proofs.Formats.Charsets.TextDecoder.Basic
 
 /-!
@@ -21,8 +22,16 @@ import Silmaril.Proofs.Formats.Charsets.TextDecoder.Basic
   `isMax_windows1252_whatwg`).
 * Coverage: every EBCDIC page covers NUL, and every core page covers `U+0000..U+00FF`
   (`CoversCodeRange … 0 255`).
-* Byte renaming is a strict renaming in `PCharDecoder`: `Ebcdic.latin1Iso p` is an isomorphism
-  between a core page and ISO/IEC 8859-1 whose renaming is `Ebcdic.latin1Perm`.
+* Byte renaming is a strict renaming in `PCharDecoder`: `SingleByte.latin1RenamingIso` is an
+  isomorphism between any two permutations of ISO/IEC 8859-1, also in the fixed category on `UInt8`
+  (`SingleByte.latin1RenamingFixedIso`). `Ebcdic.latin1Iso p` relates a core page to
+  ISO/IEC 8859-1 by `Ebcdic.latin1Perm`; `Ebcdic.latin1CharIso p` relates it to the foundation's
+  `latin1CharDec` (as a partial decoder). `Ebcdic.coreIso p q` relates two core pages, and
+  `Ebcdic.toLatin1Lax p` is the same renaming into `latin1Lax`.
+* Code points: `toNatChar X : X ⟶ natCharDec` is a strict renaming of *any* partial character
+  decoder into `natCharDec` through the exact guard `charCode`, hence also a lax
+  (success-preserving) one, `toNatCharLax`. `UtfEbcdic.toNatChar` and `ShiftJis.toNatChar p`
+  are its instances on one-codeword inputs.
 
 Proofs: `Silmaril.Proofs.Formats.Charsets.TextDecoder.Basic`.
 -/
@@ -112,6 +121,55 @@ def Ebcdic.latin1Iso (p : Ebcdic.CorePage) (hp : p ∈ Ebcdic.CorePage.all) :
     (Ebcdic.table p.toCodePage).toPCharDecoder ≅ (Iso8859.table .p1).toPCharDecoder :=
   SingleByte.latin1RenamingIso _ _ (Ebcdic.isLatin1Permutation_core p hp)
     Iso8859.isLatin1Permutation_p1
+
+theorem iso8859_1_toPCharDecoder :
+    (Iso8859.table .p1).toPCharDecoder = totalToPartial.obj latin1CharDec :=
+  Proofs.Formats.Charsets.TextDecoder.toPCharDecoder_eq_latin1 (by decide +kernel)
+
+/-- `SingleByte.latin1RenamingIso` in the fixed-alphabet category on `UInt8`. -/
+def SingleByte.latin1RenamingFixedIso (s d : SingleByte) (hs : s.isLatin1Permutation = true)
+    (hd : d.isLatin1Permutation = true) : s.toFixed ≅ d.toFixed :=
+  InducedCategory.isoMk (SingleByte.latin1RenamingIso s d hs hd)
+
+/-- A core EBCDIC page is isomorphic to the foundation's Latin-1 decoder, as partial decoders. -/
+def Ebcdic.latin1CharIso (p : Ebcdic.CorePage) (hp : p ∈ Ebcdic.CorePage.all) :
+    (Ebcdic.table p.toCodePage).toPCharDecoder ≅ totalToPartial.obj latin1CharDec :=
+  Ebcdic.latin1Iso p hp ≪≫ eqToIso iso8859_1_toPCharDecoder
+
+/-- Two core EBCDIC pages are isomorphic, through ISO/IEC 8859-1. -/
+def Ebcdic.coreIso (p q : Ebcdic.CorePage) (hp : p ∈ Ebcdic.CorePage.all)
+    (hq : q ∈ Ebcdic.CorePage.all) :
+    (Ebcdic.table p.toCodePage).toPCharDecoder ≅ (Ebcdic.table q.toCodePage).toPCharDecoder :=
+  Ebcdic.latin1Iso p hp ≪≫ (Ebcdic.latin1Iso q hq).symm
+
+/-- The renaming of a core EBCDIC page into Latin-1, as a lax renaming into `latin1Lax`. -/
+def Ebcdic.toLatin1Lax (p : Ebcdic.CorePage) (hp : p ∈ Ebcdic.CorePage.all) :
+    (LaxDecoder.strictToLax Char).obj (Ebcdic.table p.toCodePage).toPCharDecoder ⟶ latin1Lax :=
+  (LaxDecoder.strictToLax Char).map (Ebcdic.latin1CharIso p hp).hom
+
+theorem natChar_charCode (o : Option Char) : natChar (charCode o) = o := by
+  cases o with
+  | some c => exact natChar_toNat c
+  | none => decide
+
+/-- Every partial character decoder renames strictly into code points: a decoded symbol goes to
+its character's code point, a rejected one to `0x110000`. -/
+def toNatChar (X : PCharDecoder) : X ⟶ natCharDec :=
+  ⟨fun a => charCode (X.dec a), fun a => natChar_charCode (X.dec a)⟩
+
+/-- `toNatChar` as a lax renaming: successes are preserved. -/
+def toNatCharLax (X : PCharDecoder) :
+    (LaxDecoder.strictToLax Char).obj X ⟶ (LaxDecoder.strictToLax Char).obj natCharDec :=
+  (LaxDecoder.strictToLax Char).map (toNatChar X)
+
+/-- One UTF-EBCDIC codeword renamed to its code point. -/
+def UtfEbcdic.toNatChar : UtfEbcdic.decoder.toPCharDecoder ⟶ natCharDec :=
+  Charsets.toNatChar _
+
+/-- One Shift_JIS codeword of a profile renamed to its code point. -/
+def ShiftJis.toNatChar (p : ShiftJis.Profile) :
+    (ShiftJis.decoder p).toPCharDecoder ⟶ natCharDec :=
+  Charsets.toNatChar _
 
 end Silmaril.Formats.Charsets
 

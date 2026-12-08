@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Charsets.TextDecoder.Defs
 public import Silmaril.Formats.Charsets.Core.Thms
 public import Silmaril.Formats.TextDecoder.Partial.Defs
+public import Silmaril.Formats.TextDecoder.Instances.Defs
 import Silmaril.Proofs.Formats.Charsets.Core.Basic
 
 /-! Proofs of `Silmaril.Formats.Charsets.TextDecoder.Thms`. -/
@@ -58,6 +59,13 @@ theorem eq_latin1Dec {t : SingleByte} (h : t.codes.toList.take 256 = List.range 
   · rfl
   · intro b _
     exact decodeByte_of_take h le_rfl b.toNat_lt
+
+theorem toPCharDecoder_eq_latin1 {t : SingleByte} (h : t.codes.toList.take 256 = List.range 256) :
+    t.toPCharDecoder = totalToPartial.obj latin1CharDec := by
+  show (⟨UInt8, t.decodeByte⟩ : PCharDecoder) = ⟨UInt8, some ∘ uint8Latin1⟩
+  congr 1
+  funext b
+  exact decodeByte_of_take h le_rfl b.toNat_lt
 
 theorem injOnDom {t : SingleByte} (h : t.isInjective = true) : InjOnDom t.toByteTextDecoder :=
   fun _ _ _ hu hv => SingleByte.decode_injective h hu hv

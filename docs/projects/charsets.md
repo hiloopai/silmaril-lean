@@ -53,13 +53,37 @@ column of `JIS0208.TXT` and its single bytes are JIS X 0201; `CP932.TXT` and WHA
 | `Charsets.ShiftJis` | `Profile` (`jisX0208`, `windows31j`, `whatwg`), `pointer?`, strict `decoder p`, `decode`, `codeword`. |
 
 `Charsets.TextDecoder` connects the catalog to the decoder foundation
-([text-decoders](../formats/text-decoders.md)): `SingleByte.toPCharDecoder` and
-`CodewordDecoder.toPCharDecoder` (`PCharDecoder`), `toByteTextDecoder` (`ByteTextDecoder`) and
-`byteTextDecoders` (every charset and profile by name). Its `Thms` prove that ISO/IEC 8859-1 is
-`latin1Dec`; that every 8859 part, both windows-1252 profiles and the Windows-31J and WHATWG
-Shift_JIS decoders extend `asciiDec` while the JIS X 0208 profile and IBM037 do not; `InjOnDom`
-for every injective table; maximality of total tables; NUL and `U+0000..U+00FF` coverage of the
-EBCDIC pages; and `Ebcdic.latin1Iso`, the byte renaming as an isomorphism in `PCharDecoder`.
+([text-decoders](../formats/text-decoders.md)) through generic constructors, not per-page
+definitions:
+
+| Constructor | Object |
+| --- | --- |
+| `SingleByte.toPCharDecoder`, `CodewordDecoder.toPCharDecoder` | `PCharDecoder` (source `UInt8`, resp. one codeword as `List UInt8`) |
+| `SingleByte.toFixed`, `CodewordDecoder.toFixed` | `FixedDecoder UInt8 (Option Char)`, `FixedDecoder (List UInt8) (Option Char)` |
+| `SingleByte.toByteTextDecoder`, `CodewordDecoder.toByteTextDecoder` | `ByteTextDecoder` |
+| `SingleByte.toByteTextOrder`, `CodewordDecoder.toByteTextOrder` | `ByteTextOrder` (`PDec`) |
+| `byteTextDecoders` | every charset and profile by name |
+
+Its `Thms` prove:
+
+* ISO/IEC 8859-1 is the foundation's Latin-1: `iso8859_1_eq_latin1Dec` (whole text, equal to
+  `latin1Dec`) and `iso8859_1_toPCharDecoder` (equal to `totalToPartial.obj latin1CharDec`).
+* Every 8859 part, both windows-1252 profiles and the Windows-31J and WHATWG Shift_JIS decoders
+  extend `asciiDec` in `ByteTextOrder`. The JIS X 0208 profile and IBM037 do not.
+* `InjOnDom` for every injective table; total tables are maximal; NUL and `U+0000..U+00FF`
+  coverage of the EBCDIC pages.
+* Category maps:
+  * `SingleByte.latin1RenamingIso` and `SingleByte.latin1RenamingFixedIso` are isomorphisms
+    between any two byte permutations of Latin-1.
+  * Each core EBCDIC page has three scalar-preserving isomorphisms: `Ebcdic.latin1Iso` (to
+    8859-1), `Ebcdic.latin1CharIso` (to `latin1CharDec`) and `Ebcdic.coreIso` (between two core
+    pages). The lax version into `latin1Lax` is `Ebcdic.toLatin1Lax`.
+  * `toNatChar X : X ⟶ natCharDec` renames *any* partial character decoder into code points.
+    Its exact guard is `charCode`: a rejected input goes to `0x110000`, which `natChar` also
+    rejects, so the renaming is strict. `toNatCharLax` is the lax (success-preserving) version.
+    The instances are `UtfEbcdic.toNatChar` and `ShiftJis.toNatChar p`.
+
+The `Tests` module evaluates these renamings on sample inputs.
 The other modules do not import the foundation.
 
 ## Verified coverage
