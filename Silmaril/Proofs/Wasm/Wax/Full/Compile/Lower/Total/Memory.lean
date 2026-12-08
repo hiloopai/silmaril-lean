@@ -10,7 +10,7 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Compile.Lower.Total.Basic
 namespace Silmaril.Proofs.Wasm.Wax.Full.Compile.Lower.Total
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Lower Silmaril.Wasm.Wax.Full.Lower.Total
-open Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.Target
+open Silmaril.Wasm.Wax.Full.Target
 
 theorem memory_bind_congr {α β : Type} {m : LowerM α} {P : α → Prop}
     (hm : ∀ t s a s', m t s = .ok (a, s') → P a) {k1 k2 : α → LowerM β}

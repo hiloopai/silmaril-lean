@@ -13,7 +13,7 @@ conditions. -/
 namespace Silmaril.Proofs.Wasm.Wax.Full.Compile.Lower.Total
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Lower Silmaril.Wasm.Wax.Full.Lower.Total
-open Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.Target
+open Silmaril.Wasm.Wax.Full.Target
 
 theorem lowerDepth_mk {ι : Type} (d : InstrDesc ι) (info : ι) (h : Hints) :
     lowerDepth (Instr.mk d info h) = descDepth d + 1 := by
