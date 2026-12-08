@@ -96,6 +96,23 @@ error. That rejection is a theorem about the checker; without a completeness
 theorem it is not a theorem that the file lies outside `Rel`. A corrupted
 compressed token is a `#guard` test.
 
+The `-1` passthrough has its own fixture,
+[`flat-lz4-passthrough.feather`](../../tests/formats/feather-v2/flat-lz4-passthrough.feather).
+It was written by the upstream arrow-rs 60.2.0 IPC FileWriter
+([`arrow-rs-writer`](../../scripts/feather-v2-oracle/arrow-rs-writer)), which
+stores a buffer behind `-1` when its LZ4 frame would be larger. In its single
+record, descriptors 0–3 use `-1`, and descriptor 4, the 122-byte `text` data,
+is a compressed LZ4 frame. [`passthrough.py`](../../scripts/feather-v2-oracle/passthrough.py)
+checks the file with PyArrow: PyArrow reopens it as the expected table, and
+each buffer matches the in-memory column buffer.
+[`Lz4/PassthroughExamples.lean`](../../Silmaril/Formats/Feather/V2/Lz4/PassthroughExamples.lean)
+proves in the kernel:
+
+* `Lz4.Rel {} feather expected` with the exact table;
+* every whole-file witness indexes that one block;
+* in every record witness for that block, descriptors 0–3 take the
+  passthrough branch and descriptor 4 the compressed branch.
+
 [`Feather.V2.Zstd`](../../Silmaril/Formats/Feather/V2/Zstd/Defs.lean) is the
 BUFFER/ZSTD point over the same carrier, again for flat signed `Int32` and
 `Utf8`. It shares the outer witnesses. For each block it requires the existing
@@ -244,7 +261,7 @@ No point has a completeness theorem for its checker, except V1
 | V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.feather_readRows`, `V2.feather_rel` |
 | V2 BUFFER/LZ4_FRAME | [Message.fbs][msgfbs] | Proof (soundness, fixture observation), Test (token corruption) | `Lz4.readFile_sound`, `Lz4.Examples.feather_read`, `corruptMagic_rejected` |
 | V2 BUFFER/ZSTD | [Message.fbs][msgfbs] | Proof (soundness, fixture `Rel` with the exact table, metadata, block header), Test (checker run on the fixture, rejections) | `Zstd.readFile_sound`, `Zstd.Examples.feather_rel`, `metadata_read`; `readFile` on the fixture is not kernel-evaluated (Schema name-byte `Std.Range.forIn'`) |
-| V2 `-1` passthrough buffer | [Message.fbs][msgfbs] | Proof (admitted by the relations) | no fixture exercises it |
+| V2 `-1` passthrough buffer | [Message.fbs][msgfbs] | Proof (admitted by the relations; arrow-rs fixture in `Lz4.Rel`, branch per descriptor), Test (PyArrow reopen and buffer comparison) | `Lz4.Passthrough.Examples.feather_rel`, `every_witness`; `passthrough.py` |
 | V2 per-record codec choice | [Message.fbs][msgfbs] | Proof | `Mixed.join_le`, `join_lt`, `denying_uncompressed_excludes` |
 | V2 schema features, dictionaries, nested types, big-endian | [Schema.fbs][schemafbs] | Unsupported | not admitted by any point |
 | V2 multi-block or linked LZ4 frames, Zstd dictionaries | [Message.fbs][msgfbs] | Unsupported | outside `Lz4Frame.Wire` and `Huffman.FrameWire` |

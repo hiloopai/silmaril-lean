@@ -48,5 +48,19 @@
         40
       ]
     ]
+  },
+  "lz4Passthrough": {
+    "file": "flat-lz4-passthrough.feather",
+    "bytes": 762,
+    "sha256": "4411755e82485983027c60a3e7a96e05bdeaee148073658720d943cf2dd1b8e8",
+    "producer": "arrow-rs 60.2.0 IPC FileWriter (scripts/feather-v2-oracle/arrow-rs-writer, alignment 8, LZ4_FRAME)",
+    "lengthWords": [
+      -1,
+      -1,
+      -1,
+      -1,
+      122
+    ],
+    "check": "scripts/feather-v2-oracle/passthrough.py (PyArrow 26.0.1 reopens the table; each buffer is compared with the in-memory column buffer)"
   }
 }
