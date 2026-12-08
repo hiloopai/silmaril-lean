@@ -242,8 +242,9 @@ theorem formatGraph_onBytes {Q O : Type} {F G : JsonFormat Q O} (f : F ⟶ G)
 /-! ## 7. `Interpreter` (`PartialInterp` / `RelInterp`) bridge laws -/
 
 theorem formatToRel_iff {Q O : Type} (F : JsonFormat Q O) (b : F.Bytes) (q : Q) (o : O) :
-    formatToRel F b q o ↔ ∃ a, F.decode b = some a ∧ F.variant.denote a q = o :=
-  formatGraph_iff F b q o
+    formatToRel F b q o ↔ ∃ a, F.decode b = some a ∧ F.variant.denote a q = o := by
+  simp only [formatToRel, formatToPartial, Interpreter.PartialInterp.graph_apply,
+    Interpreter.PartialInterp.run_of, JsonFormat.query, Option.map_eq_some_iff]
 
 theorem formatToRel_functional {Q O : Type} (F : JsonFormat Q O) :
     (formatToRel F).Functional :=
@@ -251,8 +252,9 @@ theorem formatToRel_functional {Q O : Type} (F : JsonFormat Q O) :
 
 theorem formatToRel_onBytes {Q O : Type} {F G : JsonFormat Q O} (f : F ⟶ G)
     (b : F.Bytes) (q : Q) (o : O) :
-    formatToRel G (f.onBytes b) q o ↔ formatToRel F b q o :=
-  formatGraph_onBytes f b q o
+    formatToRel G (f.onBytes b) q o ↔ formatToRel F b q o := by
+  simp only [formatToRel, formatToPartial, Interpreter.PartialInterp.graph_apply,
+    Interpreter.PartialInterp.run_of, JsonFormat.Hom.query_onBytes]
 
 theorem strictJsonbRel_encode_iff_rfcTextRel_encode {a : WireAst} (hfits : JsonbFits a)
     (q : JsonPathProfile.ReadPath) (o : WirePathObs) :
