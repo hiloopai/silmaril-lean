@@ -466,4 +466,60 @@ theorem ResolutionState.initial_indicesInRange :
     ResolutionState.initial.IndicesInRange := by
   intro _ _ h; simp [ResolutionState.initial] at h
 
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § AST Bridge (coordinate with d3260f81, 96a2a474)
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-! ### Parameter dimension of the scoped SQL AST
+
+The scoped SQL AST (`Silmaril.SQLite.SQL.Expr`) is independently parametric in
+a `Param` type on the `Expr.param` constructor. This module's types plug into
+that dimension at four points in the resolution pipeline:
+
+| AST `Param` instantiation   | Stage | Description |
+|------------------------------|-------|-------------|
+| `SurfaceToken`               | Pre-resolution | Surface syntax before slot assignment |
+| `Nat`                        | Raw indices | 1-based `?N` slots (the `*Str` default) |
+| `Fin n` / `ResolvedParam n …`| Resolved | Bounded indices after resolution |
+| `Empty`                      | Closed | Parameter-free (`Closed*Str`) |
+
+The planned `Expr.mapParam` traversal (d3260f81) composes with:
+- `resolveParam` below: convert surface tokens to raw 1-based indices
+- `sqliteIndexToFin`: convert raw indices to bounded `Fin n`
+- `ResolvedParam.ofFin`: lift a bare index to a resolved param with no name
+
+The substitution owner (96a2a474) uses `Col = Empty` to close column
+references; `Param = Empty` follows the same structural pattern independently.
+Neither module duplicates the other's slot allocation or semantic substitution.
+
+**Bindings compose with resolved ASTs.** An `Expr ... (Fin n)` or
+`Expr ... (ResolvedParam n String)` carries slot indices that directly index
+into a `PartialBinding n Value` or `TotalBinding n Value`. -/
+
+/-- Convert a `SurfaceToken` to its assigned 1-based index using a resolution
+state. This is the per-leaf function that the future `Expr.mapParam` traversal
+will apply to convert `Expr ... SurfaceToken` → `Expr ... Nat`.
+
+Returns the updated state and the assigned index. The state must be threaded
+left-to-right across the expression; this is `ResolutionState.resolve`
+re-exported under the bridge name for clarity. -/
+def resolveParam (state : ResolutionState) (token : SurfaceToken) :
+    ResolutionState × Nat :=
+  state.resolve token
+
+/-- Convert a raw 1-based index (as the AST uses with `Param = Nat`) to a
+bounded `Fin n` index suitable for binding lookup. This is the per-leaf
+function for converting `Expr ... Nat` → `Option (Expr ... (Fin n))`.
+
+Returns `none` for out-of-range indices (< 1 or > n). -/
+def narrowParam (n : Nat) (sqliteIndex : Nat) : Option (Fin n) :=
+  sqliteIndexToFin n sqliteIndex
+
+/-- Lift a bounded index to a `ResolvedParam` carrying the representative
+name from the resolution context. This enriches `Expr ... (Fin n)` →
+`Expr ... (ResolvedParam n String)` using slot metadata. -/
+def enrichParam {n : Nat} (ctx : ParamContext n) (i : Fin n) :
+    ResolvedParam n String :=
+  ⟨i, (ctx.slot i).representativeName⟩
+
 end Silmaril.SQLite.Relational.Parameter
