@@ -48,9 +48,8 @@ progression (data, marks, encodings, aggregation, composition) and the
 | Temporal config | [`VegaLite.Temporal.Defs`](../Silmaril/Formats/VegaLite/Temporal/Defs.lean) | `TemporalConfig` (utcOnly/fixedOffset/ofStrategy), agreement theorems |
 | Temporal theorems | [`VegaLite.Temporal.Thms`](../Silmaril/Formats/VegaLite/Temporal/Thms.lean) | Config construction, agreement proofs |
 | Rich JSON encoding | [`VegaLite.Json.Rich`](../Silmaril/Formats/VegaLite/Json/Rich.lean) | Encoder for events, selections, conditions (single/array form) |
-| Semantic events | [`VegaLite.Events.Defs`](../Silmaril/Formats/VegaLite/Events/Defs.lean) | Typed event grammar, hierarchical event types, bracket-aware parser (`EventStream.parse`, `splitTopLevel`, fuel-bounded descent), `ThrottleParams` (`Option Nat`), `DebouncePolicy` |
-| Event tests | [`VegaLite.Events.Tests`](../Silmaril/Formats/VegaLite/Events/Tests.lean) | 90+ assertions: bracket parser, VL default interval selector, throttle/debounce params |
-| Event trace semantics | [`VegaLite.Events.Trace.Defs`](../Silmaril/Formats/VegaLite/Events/Trace/Defs.lean) | Pure trace evaluation: delivery times, throttle (strict `>`, init −1 ns), debounce (`.flushAll`/`.noFlush`), between/gate, consume |
+| Semantic events | [`VegaLite.Events.Defs`](../Silmaril/Formats/VegaLite/Events/Defs.lean) | Typed event grammar, hierarchical event types, stream combinators, selector parser |
+| Event trace semantics | [`VegaLite.Events.Trace.Defs`](../Silmaril/Formats/VegaLite/Events/Trace/Defs.lean) | Pure trace evaluation: delivery times, throttle, debounce, between/gate, consume |
 | Event trace theorems | [`VegaLite.Events.Trace.Thms`](../Silmaril/Formats/VegaLite/Events/Trace/Thms.lean) | Throttle/debounce identity, embedding-projection agreement |
 | Event stream theorems | [`VegaLite.Events.Thms`](../Silmaril/Formats/VegaLite/Events/Thms.lean) | ThrottleParams Option Nat, structural properties |
 | Event elaboration | [`VegaLite.Event.Elab`](../Silmaril/Formats/VegaLite/Event/Elab.lean) | Wire→semantic elaboration with typed `ElabError` failures |
@@ -504,15 +503,10 @@ and pure trace semantics (Events.Trace.Defs).  Wire→semantic elaboration
 | Event source | `EventSource` (view/scope) | **Current** |
 | Event stream or disabled | `EventStreamOrDisabled` (typed `true` rejection) | **Current** |
 | Semantic event types (hierarchical) | `Events.EventType` (pointer/keyboard/touch/drag/wheel/timer) | **Current** |
-| Selector string parser (bracket-aware) | `Events.EventStream.parse`, `splitTopLevel`, fuel-bounded descent | **Current** |
-| Throttle/debounce params | `ThrottleParams` (`Option Nat`: none = identity, some 0 = strict >0), `DebouncePolicy` (.flushAll/.noFlush) | **Current** |
+| Selector string parser | `Events.EventSelector`, `SelectorParser` | **Current** |
 | Event trace (pure) | `TimedEvent`, `StreamOutput`, `evalStream`, `applyThrottle`, `applyDebounce` | **Current** |
 | Wire→semantic elaboration | `Event.Elab.elaborateStream`, `ElabError` (5 typed failure modes) | **Current** |
 | DOM event dispatch / browser propagation | — | **Not modeled** (not claimed) |
-
-**Parity caveats.** Throttle init −1 is in nanosecond tick space, not `Date.now()`
-ms space; sub-ms ns traces can deliver different events than Vega's ms-quantized
-clock. Exact callback/consume ordering needs separate DOM dispatch semantics.
 
 ### Datetime capability
 
@@ -646,8 +640,8 @@ produce schema-valid JSON; example 5 is a raw construction.
 | **Composition** (6/7) | unit, layer, hconcat, vconcat, facetWrap, repeat | — | general concat |
 | **Selections** | point, interval (structural); **NEW:** rich `Selection.Parameter` with `PointConfig`/`IntervalConfig`, event stream bindings (`on`/`clear`), `toggle`/`nearest`/`translate`/`zoom`, `SelectionResolve` (global/union/intersect), `SelectionChannel` projection, `InputBinding` (checkbox/radio/select/range/text/direct), `BindingSpec` (scales/legend/input/fields), `BrushConfig` | — | selection store/state machine, evaluation against data tuples |
 | **Events (wire)** | `Event.EventType` (24 DOM/Vega events), `Event.EventStream` (event/derived/merge/shorthand), `Event.EventStreamModifiers`, `Event.EventSource` (view/scope), `Event.MarkTypeFilter` (12 marks + `*` wildcard), `Event.EventStreamOrDisabled` (typed `true` rejection) | — | — |
-| **Events (semantic)** | `Events.EventType` (hierarchical: pointer/keyboard/touch/drag/wheel/timer), `Events.EventStream` (selector/merge/between/filter/throttle/consume/signal/timer), `Events.EventStream.parse` (bracket-aware fuel-bounded descent), `splitTopLevel`, `ThrottleParams` (`Option Nat`), `DebouncePolicy` (.flushAll/.noFlush) | — | Vega expression evaluation |
-| **Event trace** | `Events.Trace.RawEvent`, `TimedEvent` (delivery vs payload time), `evalStream`, `applyThrottle` (strict `>`, init −1 ns), `applyDebounce` (scheduler model), `between` (gate with registration-order tie-breaking), `ConsumeEffect` | — | signal-driven streams, timer scheduling; throttle init −1 is ns not `Date.now()` ms |
+| **Events (semantic)** | `Events.EventType` (hierarchical: pointer/keyboard/touch/drag/wheel/timer), `Events.EventStream` (selector/merge/between/filter/throttle/consume/signal/timer), `Events.EventSelector` with checked string parser, `Events.ThrottleParams` | — | Vega expression evaluation |
+| **Event trace** | `Events.Trace.RawEvent`, `TimedEvent` (delivery vs payload time), `evalStream`, `applyThrottle` (strict `>`, init −1), `applyDebounce` (scheduler model), `between` (gate with registration-order tie-breaking), `ConsumeEffect` | — | signal-driven streams, timer scheduling |
 | **Event elaboration** | `Event.Elab.elaborateStream` (wire→semantic total mapping), `ElabError` (5 typed failure modes), `elaborateVLIntervalDefault`, 30+ checked tests | — | — |
 | **Conditions** | `Condition.Predicate` (11 constructors), `PredicateComp`, `ConditionTest`, `ConditionalValue`, `RichChannelDef` (ordered arrays); `FullChannelDef` (field/datum/value forms, absent≠null), `evalFullChannelDef`, `FullChannelResult`, `validateConditionalOpt`, 70+ checked assertions | — | expression language |
 | **Simple ↔ Rich** | `Selection.restrict`/`lift`/`erase` morphisms with `restrict_lift` identity proof; `PredicateComp.ofFilter`/`eraseToFilter?` with round-trip theorems; `RichChannelDef.restrict`/`lift` with `restrict_lift` proof | — | — |

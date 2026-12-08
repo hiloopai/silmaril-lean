@@ -80,6 +80,10 @@ def mkMouseup (ms : Int) : RawEvent Unit :=
 def mkKeydown (ms : Int) : RawEvent Unit :=
   mkEvent (.keyboard .keydown) .window ms
 
+/-- Construct a click event with a specific nanosecond timestamp. -/
+def mkClickNs (ns : Nanoseconds) : RawEvent Unit :=
+  { timestamp := ns, eventType := .pointer .click, source := .view, payload := () }
+
 /-- A trivial filter evaluator that accepts all events. -/
 def trivialFilter : String → RawEvent Unit → Bool := fun _ _ => true
 
@@ -698,17 +702,19 @@ matching Vega's Date.now() contract (epoch-ms timestamps). -/
     | _ => false
 
 -- Parse VL interval default: [pointerdown, window:pointerup] > window:pointermove!
+-- Vega v5.30.0 pipeline: source → between → filter → throttle → debounce → consume.
+-- The parser hoists modifiers (consume, throttle) OUTSIDE between to match.
 #guard
     match EventStream.parse "[pointerdown, window:pointerup] > window:pointermove!" with
-    | .ok (.between startS endS innerS) =>
+    | .ok (.consumeStream (.between startS endS innerS)) =>
       match startS, endS with
       | .selector s1, .selector s2 =>
         let startOk := decide (s1.eventType = .pointer .pointerdown)
         let endOk := decide (s2.eventType = .pointer .pointerup) &&
                      decide (s2.source = some .window)
-        -- Inner is consumeStream wrapping a window:pointermove selector
+        -- Inner is a bare selector (modifiers hoisted outside between)
         let innerOk := match innerS with
-          | .consumeStream (.selector s3) =>
+          | .selector s3 =>
             decide (s3.eventType = .pointer .pointermove) &&
             decide (s3.source = some .window)
           | _ => false
@@ -945,6 +951,8 @@ streams.  At equal times, ordering is per-construct (not cross-construct). -/
 Parse the VL interval default and evaluate it against a trace. -/
 
 -- Parse and evaluate [pointerdown, window:pointerup] > window:pointermove!
+-- With consume OUTSIDE between (Vega v5.30.0 pipeline order),
+-- consume effects are generated only for events that pass the gate.
 #guard
     match EventStream.parse "[pointerdown, window:pointerup] > window:pointermove!" with
     | .ok stream =>
@@ -960,13 +968,130 @@ Parse the VL interval default and evaluate it against a trace. -/
       ]⟩
       let out := evalStream stream trace trivialFilter
       -- One event passes (pointermove@200) through the gate.
-      -- Consume effects are collected from the full inner evaluation
-      -- (2 pointermove events seen by the consumeStream, before gating).
+      -- Consume wraps between, so only the 1 gated delivery gets a consume effect.
       out.length == 1 &&
-      out.consumeEffects.length == 2 &&
+      out.consumeEffects.length == 1 &&
       match out.deliveries.head? with
       | some te => te.deliveryTime.ticks == 200 * 1000000
       | none => false
     | _ => false
+
+/-! ## 26. Clock projection: near-epoch fixture
+
+With t=0 ms and pause=1 ms, the first event at t=0 is compared against
+init lastEmit=-1 (in clock units).  `0 - (-1) = 1`, strict `1 > 1` is
+false, so the event is SUPPRESSED.  This is correct per Vega's
+`Date.now()` clock: `-1` is 1 ms before epoch, and `0 - (-1) = 1` does
+not exceed the 1 ms window.
+
+Both ms and ns modes agree here because t=0 is ms-aligned. -/
+
+-- Near-epoch: t=0, pause=1ms → suppressed (both clocks).
+#guard
+    let events : List (TimedEvent Unit) := [mkTimed (mkClick 0)]
+    let ms := applyThrottle events (1 * 1000000) .millisecond
+    let ns := applyThrottle events (1 * 1000000) .nanosecond
+    ms.length == 0 && ns.length == 0
+
+-- Near-epoch: t=0, pause=0ms → passes (0 - (-1) = 1 > 0 is true).
+#guard
+    let events : List (TimedEvent Unit) := [mkTimed (mkClick 0)]
+    let ms := applyThrottle events 0 .millisecond
+    let ns := applyThrottle events 0 .nanosecond
+    ms.length == 1 && ns.length == 1
+
+/-! ## 27. Clock projection: ms/ns divergence fixture
+
+Two events at 1000 ms and 1001.000001 ms (= 1001000001 ns), with
+pause = 1 ms (= 1000000 ns).
+
+**Millisecond mode:**  First at 1000 ms (passes, 1000-(-1)=1001 > 1).
+Second at 1001 ms: `1001 - 1000 = 1`, strict `1 > 1` is false → suppressed.
+
+**Nanosecond mode:**  First at 1000000000 ns (passes).
+Second at 1001000001 ns: `1001000001 - 1000000000 = 1000001`, strict
+`1000001 > 1000000` is true → passes.
+
+This is the canonical divergence: same-ms timestamps that differ by 1 ns. -/
+
+#guard
+    let events : List (TimedEvent Unit) := [
+      mkTimed (mkClickNs ⟨1000 * 1000000⟩),
+      mkTimed (mkClickNs ⟨1001 * 1000000 + 1⟩)
+    ]
+    let ms := applyThrottle events (1 * 1000000) .millisecond
+    let ns := applyThrottle events (1 * 1000000) .nanosecond
+    -- ms mode: second event suppressed (same-ms boundary)
+    ms.length == 1 &&
+    -- ns mode: second event passes (1 ns over threshold)
+    ns.length == 2
+
+/-! ## 28. Consume scope: effects only for gated events
+
+With consume OUTSIDE between (Vega v5.30.0 pipeline), events before the
+gate opens or after it closes produce NO consume effects—they aren't
+delivered through between, so consumeStream never sees them. -/
+
+-- Events outside gate: zero consume effects.
+#guard
+    let trace : EventTrace Unit := ⟨[
+      -- pointermove BEFORE gate opens (should be suppressed and no consume effect)
+      mkEvent (.pointer .pointermove) .window 50,
+      -- pointerdown opens gate at t=100
+      mkEvent (.pointer .pointerdown) .view 100,
+      -- pointermove INSIDE gate (passes, one consume effect)
+      mkEvent (.pointer .pointermove) .window 200,
+      -- pointerup closes gate at t=300
+      mkEvent (.pointer .pointerup) .window 300,
+      -- pointermove AFTER gate closes (suppressed, no consume effect)
+      mkEvent (.pointer .pointermove) .window 400
+    ]⟩
+    match EventStream.parse "[pointerdown, window:pointerup] > window:pointermove!" with
+    | .ok stream =>
+      let out := evalStream stream trace trivialFilter
+      -- Only the gated pointermove@200 passes and gets a consume effect.
+      out.length == 1 &&
+      out.consumeEffects.length == 1
+    | _ => false
+
+-- Between without consume: same trace, no consume effects at all.
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkEvent (.pointer .pointermove) .window 50,
+      mkEvent (.pointer .pointerdown) .view 100,
+      mkEvent (.pointer .pointermove) .window 200,
+      mkEvent (.pointer .pointerup) .window 300,
+      mkEvent (.pointer .pointermove) .window 400
+    ]⟩
+    -- Without !, no consume wrapping.
+    match EventStream.parse "[pointerdown, window:pointerup] > window:pointermove" with
+    | .ok stream =>
+      let out := evalStream stream trace trivialFilter
+      out.length == 1 &&
+      out.consumeEffects.length == 0
+    | _ => false
+
+/-! ## 29. Existing throttle tests: ms-aligned timestamps unchanged
+
+Verify that existing ms-aligned throttle tests produce the same results
+with the default `.millisecond` clock as before the clock parameter was added.
+Events at 100ms, 150ms, 200ms, 350ms with pause=100ms:
+- 100ms: passes (100 - (-1) = 101 > 100)
+- 150ms: suppressed (150 - 100 = 50, not > 100)
+- 200ms: suppressed (200 - 100 = 100, not > 100, strict >)
+- 350ms: passes (350 - 100 = 250 > 100) -/
+
+#guard
+    let events : List (TimedEvent Unit) := [
+      mkTimed (mkClick 100),
+      mkTimed (mkClick 150),
+      mkTimed (mkClick 200),
+      mkTimed (mkClick 350)
+    ]
+    -- Default clock (.millisecond) gives same result as before.
+    let msResult := applyThrottle events (100 * 1000000)
+    -- Explicit nanosecond also agrees (all timestamps are ms-aligned).
+    let nsResult := applyThrottle events (100 * 1000000) .nanosecond
+    msResult.length == 2 && nsResult.length == 2
 
 end Silmaril.Formats.VegaLite.Events.Tests
