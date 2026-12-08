@@ -205,6 +205,14 @@ structure IndexKeyColumn (tableWidth : Nat) (Expr : Type) where
   collation : Option String := none
   descending : Bool := false
 
+/-- Collation and sort direction for a PK column declaration.
+Used for WITHOUT ROWID locator comparison and physical suffix
+suppression. -/
+structure PKColumnInfo where
+  collation : Option String := none
+  descending : Bool := false
+  deriving DecidableEq, Repr
+
 /-- The locator that accompanies the projected key in an index entry. -/
 inductive Locator where
   | rowid (id : Int64)
@@ -485,24 +493,29 @@ the same collation name (case-insensitive).
 This function computes which PK columns appear in the **physical** suffix.
 The **logical** locator (`locatorOf`) always carries the full PK.
 
-`pkCollations` must align with `spec.primaryKeyColumns`: position `i`
-gives the collation name for the i-th PK column declaration.
+`pkMeta` must align with `spec.primaryKeyColumns`: position `i`
+gives the collation and sort direction for the i-th PK column
+declaration.  Returns `none` when `pkMeta.length ≠ primaryKeyColumns.length`.
 
 For rowid tables, this function is not meaningful (the suffix is the
 single rowid column). -/
 def physicalSuffixColumns
-    (pkCollations : List (Option String)) :
-    List (Fin spec.tableWidth) :=
-  (spec.primaryKeyColumns.zip pkCollations).filterMap fun (pkCol, pkColl) =>
-    if spec.columns.any fun idxCol =>
-      match idxCol.term with
-      | .column pos =>
-        pos == pkCol &&
-        -- Collation match: both none (BINARY), or same name
-        idxCol.collation == pkColl
-      | .expression _ => false
-    then none  -- suppressed: already in key with matching collation
-    else some pkCol
+    (pkMeta : List PKColumnInfo) :
+    Option (List (Fin spec.tableWidth)) :=
+  if pkMeta.length ≠ spec.primaryKeyColumns.length then none
+  else some <|
+    (spec.primaryKeyColumns.zip pkMeta).filterMap fun (pkCol, info) =>
+      if spec.columns.any fun idxCol =>
+        match idxCol.term with
+        | .column pos =>
+          pos == pkCol &&
+          -- Collation match: both none (BINARY), or same name.
+          -- Collation names are case-insensitive in SQLite; the caller
+          -- must normalize before passing to this function.
+          idxCol.collation == info.collation
+        | .expression _ => false
+      then none  -- suppressed: already in key with matching collation
+      else some pkCol
 
 /-- Compute the expected index entry for a single table row.
 
@@ -764,40 +777,82 @@ structure UniquenessViolation where
 
 /-! ## Ordering predicate -/
 
+/-- Compare two values under a collation and sort direction.
+Shared between key-column and PK-column comparison. -/
+def compareValues (env : CollationEnv) (collation : Option String)
+    (descending : Bool) (va vb : SqlValue) : Ordering :=
+  match va, vb with
+  | .null, .null => .eq
+  | .null, _ => if descending then .gt else .lt
+  | _, .null => if descending then .lt else .gt
+  | _, _ =>
+    let cmp := env.resolve collation va vb
+    if descending then cmp.swap else cmp
+
+/-- Zip three lists into a list of 4-tuples for column comparison. -/
+def zip3Cmp {n : Nat} {Expr : Type} :
+    List SqlValue → List SqlValue → List (IndexKeyColumn n Expr) →
+    List (SqlValue × SqlValue × Option String × Bool)
+  | a :: as, b :: bs, c :: cs =>
+    (a, b, c.collation, c.descending) :: zip3Cmp as bs cs
+  | _, _, _ => []
+
+/-- Zip three lists for PK column comparison. -/
+def zip3PK :
+    List SqlValue → List SqlValue → List PKColumnInfo →
+    List (SqlValue × SqlValue × Option String × Bool)
+  | a :: as, b :: bs, c :: cs =>
+    (a, b, c.collation, c.descending) :: zip3PK as bs cs
+  | _, _, _ => []
+
 /-- Compare two index entries under their column collations and
-sort directions. -/
+sort directions.
+
+For rowid tables, the tie-breaker after key comparison is the integer
+rowid.  For WITHOUT ROWID tables, the tie-breaker is the full composite
+PK compared column-by-column using `pkMeta` (PK column collations and
+sort directions).  Pass `[]` for `pkMeta` on rowid tables. -/
 def compareEntries {Affinity Expr : Type}
     (spec : IndexSpec Affinity Expr)
     (env : CollationEnv)
+    (pkMeta : List PKColumnInfo)
     (a b : IndexEntry) : Ordering :=
-  let rec go : List (SqlValue × SqlValue × IndexKeyColumn spec.tableWidth Expr) → Ordering
-    | [] =>
-      match a.locator, b.locator with
-      | .rowid ra, .rowid rb =>
-        if ra.toInt < rb.toInt then .lt
-        else if ra.toInt > rb.toInt then .gt
-        else .eq
-      | .compositePK _, .compositePK _ => .eq
-      | _, _ => .eq
-    | (va, vb, col) :: rest =>
+  let rec go : List (SqlValue × SqlValue × Option String × Bool) → Ordering
+    | [] => .eq
+    | (va, vb, coll, desc) :: rest =>
       match va, vb with
       | .null, .null => go rest
-      | .null, _ => if col.descending then .gt else .lt
-      | _, .null => if col.descending then .lt else .gt
+      | .null, _ => if desc then .gt else .lt
+      | _, .null => if desc then .lt else .gt
       | _, _ =>
-        let cmp := env.resolve col.collation va vb
-        let cmp := if col.descending then cmp.swap else cmp
+        let cmp := env.resolve coll va vb
+        let cmp := if desc then cmp.swap else cmp
         match cmp with
         | .lt => .lt
         | .gt => .gt
         | .eq => go rest
-  go (zip3 a.key b.key spec.columns)
+  match go (zip3Cmp a.key b.key spec.columns) with
+  | .lt => .lt
+  | .gt => .gt
+  | .eq =>
+    match a.locator, b.locator with
+    | .rowid ra, .rowid rb =>
+      if ra.toInt < rb.toInt then .lt
+      else if ra.toInt > rb.toInt then .gt
+      else .eq
+    | .compositePK pka, .compositePK pkb =>
+      go (zip3PK pka pkb pkMeta)
+    | _, _ => .eq  -- mixed locator types: ill-formed
 
-/-- The index entries are in strictly ascending order. -/
+/-- The index entries are in strictly ascending order.
+`pkMeta` carries the PK column collations and sort directions for
+WITHOUT ROWID composite locator tie-breaking.  Pass `[]` for rowid
+tables (locator comparison uses the integer rowid). -/
 def IndexOrdered {Affinity Expr : Type}
     (spec : IndexSpec Affinity Expr)
     (env : CollationEnv)
+    (pkMeta : List PKColumnInfo)
     (concrete : ConcreteIndex) : Prop :=
-  concrete.entries.Pairwise fun a b => compareEntries spec env a b = .lt
+  concrete.entries.Pairwise fun a b => compareEntries spec env pkMeta a b = .lt
 
 end Silmaril.SQLite.Relational.Index

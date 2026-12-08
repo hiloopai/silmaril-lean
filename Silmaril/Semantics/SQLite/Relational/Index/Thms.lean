@@ -153,25 +153,34 @@ theorem unique_null_distinct_of
   h _ _ spec env key1 key2 i hi hNull hlen1 hlen2
 
 /-- Comparison reflexivity: `compareEntries` yields `.eq` for an entry
-compared with itself, given reflexive collations. -/
+compared with itself, given reflexive collations.  For composite PK
+locators, also requires that the PK metadata length matches the locator
+width and collations are reflexive. -/
 def Task.compareEntries_refl : Prop :=
   ∀ (Affinity Expr : Type) (spec : IndexSpec Affinity Expr)
-    (env : CollationEnv) (entry : IndexEntry),
+    (env : CollationEnv) (pkMeta : List PKColumnInfo) (entry : IndexEntry),
     (∀ v, env.binary v v = .eq) →
     (∀ name cmp, env.compare name = some cmp → ∀ v, cmp v v = .eq) →
     entry.key.length = spec.columns.length →
-    compareEntries spec env entry entry = .eq
+    (match entry.locator with
+     | .compositePK vals => vals.length = pkMeta.length
+     | _ => True) →
+    compareEntries spec env pkMeta entry entry = .eq
 
 /-- Entry comparison reflexivity, stated conditionally. -/
 theorem compareEntries_refl_of
     (h : Task.compareEntries_refl)
     {spec : IndexSpec Affinity Expr}
     {env : CollationEnv}
+    {pkMeta : List PKColumnInfo}
     {entry : IndexEntry}
     (hBinary : ∀ v, env.binary v v = .eq)
     (hCompare : ∀ name cmp, env.compare name = some cmp → ∀ v, cmp v v = .eq)
-    (hKeyLen : entry.key.length = spec.columns.length) :
-    compareEntries spec env entry entry = .eq :=
-  h _ _ spec env entry hBinary hCompare hKeyLen
+    (hKeyLen : entry.key.length = spec.columns.length)
+    (hPKLen : match entry.locator with
+              | .compositePK vals => vals.length = pkMeta.length
+              | _ => True) :
+    compareEntries spec env pkMeta entry entry = .eq :=
+  h _ _ spec env pkMeta entry hBinary hCompare hKeyLen hPKLen
 
 end Silmaril.SQLite.Relational.Index

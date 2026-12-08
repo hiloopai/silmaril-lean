@@ -33,6 +33,7 @@ and `PRAGMA index_xinfo` output.
 | ce5 | Missing rowid | Evaluation failure, AllRowsEvaluable |
 | ce6 | Unknown collation | CollationsRegistered failure |
 | ce7 | WOR suffix suppression | physicalSuffixColumns, collation match |
+| ce8 | WOR composite ordering | Equal keys, distinct PK locators |
 -/
 namespace Silmaril.SQLite.Relational.Index.Examples
 
@@ -618,8 +619,8 @@ private def ce7Spec : IndexSpec Affinity Empty where
 -- PK column `a` (pos 0) is suppressed because it's already in the key
 -- with BINARY collation (both have collation = none).
 -- PK column `b` (pos 1) is NOT in the key, so it appears in the suffix.
--- pkCollations: both PK columns declared with BINARY (= none)
-example : physicalSuffixColumns ce7Spec [none, none] = [⟨1, by decide⟩] := by decide
+-- pkMeta: both PK columns declared with BINARY (= none), ASC
+example : physicalSuffixColumns ce7Spec [.mk none false, .mk none false] = some [⟨1, by decide⟩] := by decide
 
 -- But the **logical** locator always carries the full PK
 private def ce7Row : Fin 3 → SqlValue
@@ -643,13 +644,82 @@ private def ce7SpecNocase : IndexSpec Affinity Empty where
 
 -- PK column `a` has NOCASE collation, but index column has BINARY (none)
 -- → NOT suppressed (collation mismatch)
-example : physicalSuffixColumns ce7SpecNocase [some "NOCASE", none] =
-    [⟨0, by decide⟩, ⟨1, by decide⟩] := by decide
+example : physicalSuffixColumns ce7SpecNocase
+    [{ collation := some "NOCASE", descending := false }, .mk none false] =
+    some [⟨0, by decide⟩, ⟨1, by decide⟩] := by decide
 
 -- When collations match, it IS suppressed
-example : physicalSuffixColumns ce7SpecNocase [none, none] =
-    [⟨1, by decide⟩] := by decide
+example : physicalSuffixColumns ce7SpecNocase [.mk none false, .mk none false] =
+    some [⟨1, by decide⟩] := by decide
+
+-- Width mismatch: too few metadata entries → none
+example : physicalSuffixColumns ce7Spec [.mk none false] = none := by decide
 
 end CE7_WORSuppression
+
+/-! ## Counterexample 8: Equal projected keys, distinct composite PK locators
+
+```sql
+CREATE TABLE t_wor2(a INTEGER, b INTEGER, c INTEGER,
+                    PRIMARY KEY(a, b)) WITHOUT ROWID;
+CREATE INDEX idx_dup ON t_wor2(c);
+INSERT INTO t_wor2 VALUES (10, 1, 100), (20, 2, 100);
+```
+
+Both rows have the same projected key `[100]` but different composite
+PK locators `[10, 1]` vs `[20, 2]`.  The old `compareEntries`
+(which returned `.eq` for all composite PK locators) would fail to
+distinguish these entries.  The fixed version compares PK values
+column-by-column using the PK's collation and sort direction. -/
+section CE8_CompositeOrdering
+
+/-- A collation environment that can compare integers by value.
+`trivialEnv` only checks equality — `sortEnv` supports integer ordering,
+which is needed for index ordering tests. -/
+private def sortEnv : CollationEnv where
+  compare _ := none
+  binary a b :=
+    match a, b with
+    | .integer x, .integer y =>
+      if x.toInt < y.toInt then .lt
+      else if x.toInt > y.toInt then .gt
+      else .eq
+    | .null, .null => .eq
+    | .null, _ => .lt
+    | _, .null => .gt
+    | _, _ => if a == b then .eq else .gt
+
+private def ce8Spec : IndexSpec Affinity Empty where
+  name := "idx_dup"
+  table := "t_wor2"
+  tableWidth := 3
+  columns := [{ term := .column ⟨2, by omega⟩ }]  -- index on column c
+  columnsNonempty := by decide
+  organization := .withoutRowid
+  primaryKeyColumns := [⟨0, by omega⟩, ⟨1, by omega⟩]
+
+-- PK metadata: column a (BINARY, ASC), column b (BINARY, ASC)
+private def ce8PKMeta : List PKColumnInfo := [.mk none false, .mk none false]
+
+private def ce8Entry1 : IndexEntry where
+  key := [.integer 5]
+  locator := .compositePK [.integer 1, .integer 1]
+
+private def ce8Entry2 : IndexEntry where
+  key := [.integer 5]
+  locator := .compositePK [.integer 2, .integer 2]
+
+-- Equal projected keys: key comparison returns .eq, falls through to locator
+-- Composite PK comparison: PK[0] 1 < 2 → .lt — demonstrates that
+-- distinct composite PK locators are properly distinguished (not .eq)
+example : compareEntries ce8Spec sortEnv ce8PKMeta ce8Entry1 ce8Entry2 = .lt := by decide
+
+-- Direct test of compareValues: confirms the sortEnv properly
+-- orders integers (used by the PK locator comparison above)
+example : compareValues sortEnv none false (.integer 1) (.integer 2) = .lt := by decide
+example : compareValues sortEnv none false (.integer 2) (.integer 1) = .gt := by decide
+example : compareValues sortEnv none false (.integer 1) (.integer 1) = .eq := by decide
+
+end CE8_CompositeOrdering
 
 end Silmaril.SQLite.Relational.Index.Examples
