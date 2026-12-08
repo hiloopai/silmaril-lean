@@ -26,4 +26,8 @@ def runtimeHost {Code : Type} (reply : Bool → Nat → NativeResult) (D : Bool 
     (args = [] ∧ out = .diverged ∧ D b s.globals.length)
 def coreHost (reply : Bool → Nat → NativeResult) (D : Bool → Nat → Prop) :=
   ScheduleDivergence.updatingDHost (coreReply reply) (fun b s => D b s.globals.length)
+def rightAtOne (b : Bool) (k : Nat) : Prop := b = true ∧ k = 1
+def leftAtOne (b : Bool) (k : Nat) : Prop := b = false ∧ k = 1
+def finalOnly (_ : Bool) (k : Nat) : Prop := k = 3
+def postTrapOnly (_ : Bool) (k : Nat) : Prop := k = 2
 end Silmaril.Wasm.V1.SOS.ScheduleNativeDivergence

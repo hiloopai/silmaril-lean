@@ -138,9 +138,13 @@ Global divergence and complete Core observations are NOW proved on this fixed
 scheduled domain, not still deferred. The [native finite scheduled successor](wasm-v1-native-schedule.md)
 now provides real native execution/instantiation, both finite adapters and a
 concrete discharge of their stronger contracts, plus conditional erased finite
-reflection with same-chosen-endpoint/head/token ReplyLift. Native divergence,
-unconditional raw-state necessity and native/Core public equality for this
-two-import family remain open. Arbitrary bodies/carriers/input stores/
+reflection with same-chosen-endpoint/head/token ReplyLift. The subsequent
+[scheduled native divergence/observation theorem](wasm-v1-schedule-native-divergence.md)
+now adds actual native infinite traces, portable necessity through both infinite
+adapters and this independent Core classifier, separate same-endpoint/head-token
+DLift and existing native/Core public equality on that explicit portable domain.
+Unconditional raw-state necessity and original-trace raw-prefix extraction for
+this two-import family remain open. Arbitrary bodies/carriers/input stores/
 profiles, aliased or reordered supplied import addresses, foreign Core replies
 and unrestricted W2 remain open. Local next-callee lookup does not assert
 adapter compatibility of identity replacement/deletion, nor does forward

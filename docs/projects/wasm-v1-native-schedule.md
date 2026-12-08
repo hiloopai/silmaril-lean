@@ -129,9 +129,15 @@ new generic), the scheduled Core finite/divergence roots and the earlier chain.
 No sorry/new axiom/native_decide, runtime/host/semantics/adapter/default-root/
 region/dependency-lock changes. Only propext/Classical.choice/Quot.sound allowed.
 
-Native divergence, native/Core public observation agreement, unconditional
-native raw-state inversion, other carriers/bodies/input stores/profiles,
-aliased/reordered supplied imports, foreign Core reference/throw replies and
-unrestricted W2 remain open. Finite success, finite exclusion or a local
-residual state do not imply global termination/no divergence. Returned and
-independent D lifting are not conflated; no scheduled native D result is claimed.
+The [scheduled native divergence/observation successor](wasm-v1-schedule-native-divergence.md)
+now proves actual native pending-head prefixes/infinite traces, portable native
+D iff through both infinite adapters and the independently ranked Core classifier,
+separate same-chosen-endpoint/head-token DLift and equality of existing native/Core
+public observers for every admitted entry on this portable domain. It does not
+infer infinite facts from the finite proofs here.
+
+Unconditional native raw-state inversion, original-trace raw-prefix extraction,
+other carriers/bodies/input stores/profiles, aliased/reordered supplied imports,
+foreign Core reference/throw replies and unrestricted W2 remain open. Finite
+success/exclusion or local residual states alone do not imply termination/no D;
+returned and independent D lifting remain separate.

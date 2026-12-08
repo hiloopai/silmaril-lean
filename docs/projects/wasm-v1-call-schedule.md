@@ -133,8 +133,13 @@ ReplyLift. The concrete callback family discharges both adapter contracts and
 WF/frontier obligations separately from local lookup. Native raw-frame traces
 are direct execution; their all-finite-instantiation exclusion is portable.
 
+The [scheduled native divergence/observation successor](wasm-v1-schedule-native-divergence.md)
+now proves native D iff with actual infinite execution/transport, separate
+same-chosen-endpoint/head-token D lifting and existing native/Core public
+observer equality on the explicit portable domain.
+
 **Still open in THIS two-import family:** unconditional native raw-state
-necessity, native divergence and native/Core public observation equality. Finite success/exclusion and local terminal facts
+necessity and original-trace raw-prefix extraction. Finite success/exclusion and local terminal facts
 alone do not assert global termination or absence of divergence. Arbitrary
 carriers, aliasing/reordered supplied addresses, other original stores/bodies/
 profiles and foreign Core reference/throw replies are not covered. Unrestricted
