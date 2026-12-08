@@ -79,7 +79,8 @@ inductive BindingSpec (F : Type) where
   | input (binding : InputBinding)
   /-- Bind fields to individual input widgets. -/
   | fields (bindings : List (F × InputBinding))
-  deriving Repr
+  -- Note: `deriving Repr` omitted because the `.legend` variant references
+  -- `EventStream`, which is a mutual inductive without a `Repr` instance.
 
 /-- Brush mark configuration for interval selections. -/
 structure BrushConfig where
@@ -111,7 +112,10 @@ structure PointConfig (F : Type) where
   fields : Option (List F) := none
   /-- Multi-view resolution strategy. -/
   resolve : Option SelectionResolve := none
-  deriving Repr
+  -- Note: `deriving Repr` omitted because `EventStreamOrDisabled` (from the
+  -- mutual `EventStream`/`EventStreamModifiers` block) lacks a `Repr` instance.
+  -- Lean 4 cannot auto-derive `Repr` for mutual inductives. Manual instances
+  -- can be added when needed.
 
 /-- Interval selection configuration (VL v5 `IntervalSelectionConfig`). -/
 structure IntervalConfig (F : Type) where
@@ -131,7 +135,7 @@ structure IntervalConfig (F : Type) where
   fields : Option (List F) := none
   /-- Multi-view resolution strategy. -/
   resolve : Option SelectionResolve := none
-  deriving Repr
+  -- Note: `deriving Repr` omitted — same mutual-inductive limitation.
 
 /-- A rich selection type with full configuration.  Extends
 `SelectionType` from the simple model. -/
