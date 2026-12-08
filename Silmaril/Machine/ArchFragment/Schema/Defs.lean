@@ -23,7 +23,7 @@ widening, carriers and promotion are the published ones (`Footprint.frame`, `Foo
   `kind_schemaOf`; `Schema/Thms.lean` proves that framing typed storage through a footprint is
   `RegisterFrame.subset` on the typed file (`frame_comp_localEquiv`). That is the only
   coherence needed: every instruction is defined and proved on typed storage.
-* `S.fp p`: the footprint of the keys satisfying `p`, a `Finset` of schema registers.
+* `S.fp p`: the footprint of the keys satisfying `p`, `Footprint.ofList` of those names.
 * **The footprint as a layout of its own.** `S.sub p` is the schema restricted to `p`, with the
   renaming `S.incl p : Rename (S.sub p) S.layout` (`Rename.ofNames` with the identity on keys)
   and `subEquiv p : RegisterSubset V (S.sub p) ≃ S.Storage p`. `frame_incl` proves that the
@@ -102,11 +102,11 @@ def fileEquiv : RegisterSubset S.V S.layout ≃ ∀ k, S.Val k where
   left_inv _ := funext fun _ => (cast_cast _ _ _).trans (cast_eq _ _)
   right_inv _ := funext fun _ => (cast_cast _ _ _).trans (cast_eq _ _)
 
-/-- The footprint of the keys satisfying `p`. -/
-def fp (p : S.Key → Bool) : Footprint S.layout := Finset.univ.filter fun r => p r.1 = true
+/-- The footprint of the keys satisfying `p` (`Footprint.ofList` of those names). -/
+def fp (p : S.Key → Bool) : Footprint S.layout := Footprint.ofList S.layout (S.keys.filter p)
 
 theorem mem_fp {p : S.Key → Bool} {r : Reg S.layout} : r ∈ S.fp p ↔ p r.1 = true := by
-  simp [fp]
+  simp [fp, S.complete]
 
 /-- The registers of a footprint as typed storage. -/
 def localEquiv (p : S.Key → Bool) : Footprint.Local S.V (S.fp p) ≃ S.Storage p where

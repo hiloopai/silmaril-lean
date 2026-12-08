@@ -37,8 +37,8 @@ project adds only what typed keys need.
   `V : Kind → Type`, `kindOf : Key → Kind` and a complete list of distinct keys. `S.layout` is
   `schemaOf kindOf keys`, a `Finmap`. RISC-V has one kind (words). x86 has six: words, flags,
   512-bit vectors, 64-bit masks, MXCSR and the x87 state.
-* **Footprints.** `S.fp p : Footprint S.layout` is the set of schema registers whose key
-  satisfies `p`. Footprints are ordered by `⊆` and joined by `∪`. A common carrier is any
+* **Footprints.** `S.fp p : Footprint S.layout` is `Footprint.ofList` of the keys satisfying
+  `p`. Footprints are ordered by `⊆` and joined by `∪`. A common carrier is any
   footprint containing the instructions' footprints, such as their join.
 * **One coherence.** `kind S.layout r` is a `Finmap.lookup`, and it does not compute for a
   symbolic key such as `zmm i` with `i` a variable. `Val (zmm i)` is `BitVec 512` by
