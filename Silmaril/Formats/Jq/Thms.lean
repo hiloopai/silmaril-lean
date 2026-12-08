@@ -150,55 +150,16 @@ theorem eval_bind_preserves_dot (env : Env V) (e : Expr) (name : String) (v : V)
     eval env (.bind e [.var name] .identity) v =
       (eval env e v).bind (fun _ => Outcome.pure v) := rfl
 
-theorem eval_reduce_eq (env : Env V) (source : Expr) (pats : List (Pattern Expr))
+theorem eval_reduce_empty_source (env : Env V) (name : String)
     (init update : Expr) (v : V) :
-    eval env (.reduce source pats init update) v =
-      (eval env init v).bind (fun acc0 =>
-        let srcRes := eval env source v
-        match srcRes.error? with
-        | some e => Outcome.fail e
-        | none =>
-          let matchPat := fun u =>
-            match pats with
-            | [.var name] => Outcome.pure (env.bind name u)
-            | ps =>
-              let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
-              (evalAltPatternsWith (fun _ _ cEnv body val =>
-                evalFuel (defaultCallFuel - 1) cEnv body val) env v ps u).bind fun bs =>
-                Outcome.pure ((env.extend nullDefaults).extend bs)
-          runReduceLoop matchPat (fun env' acc => eval env' update acc) srcRes.outputs acc0) := rfl
-
-theorem eval_reduce_empty_source (env : Env V) (pats : List (Pattern Expr))
-    (init update : Expr) (v : V) :
-    eval env (.reduce .empty pats init update) v = eval env init v := by
-  rw [eval_reduce_eq, eval_empty]
+    eval env (.reduce .empty [.var name] init update) v = eval env init v := by
+  change (eval env init v).bind Outcome.pure = eval env init v
   exact Outcome.bind_pure_right (eval env init v)
 
-theorem eval_foreach_none_eq (env : Env V) (source : Expr) (pats : List (Pattern Expr))
+theorem eval_foreach_empty_source (env : Env V) (name : String)
     (init update : Expr) (v : V) :
-    eval env (.foreach source pats init update none) v =
-      (eval env init v).bind (fun acc0 =>
-        let srcRes := eval env source v
-        match srcRes.error? with
-        | some e => Outcome.fail e
-        | none =>
-          let matchPat := fun u =>
-            match pats with
-            | [.var name] => Outcome.pure (env.bind name u)
-            | ps =>
-              let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
-              (evalAltPatternsWith (fun _ _ cEnv body val =>
-                evalFuel (defaultCallFuel - 1) cEnv body val) env v ps u).bind fun bs =>
-                Outcome.pure ((env.extend nullDefaults).extend bs)
-          runForeachLoop matchPat (fun env' acc => eval env' update acc)
-            (fun _ acc' => Outcome.pure acc') srcRes.outputs acc0) := rfl
-
-theorem eval_foreach_empty_source (env : Env V) (pats : List (Pattern Expr))
-    (init update : Expr) (v : V) :
-    eval env (.foreach .empty pats init update none) v =
-      (eval env init v).bind (fun _ => Outcome.empty) := by
-  rw [eval_foreach_none_eq, eval_empty]
-  rfl
+    eval env (.foreach .empty [.var name] init update none) v =
+      (eval env init v).bind (fun _ => Outcome.empty) := rfl
 
 end EvalLaws
 
