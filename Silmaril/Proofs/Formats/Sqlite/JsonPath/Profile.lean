@@ -52,7 +52,7 @@ private theorem filter_eq_of_nodup_fst {K V : Type} [BEq K] [LawfulBEq K]
         intro e he hmatch
         have heq : e.1 = k := beq_iff_eq.mp hmatch
         exact hnotmem (heq ▸ List.mem_map_of_mem he)
-      simp [List.find?, List.filter, hk, hrest_empty]
+      simp [List.find?, List.filter, hrest_empty]
     · have ih := filter_eq_of_nodup_fst target rest hnodup_rest
       simp only [List.find?, List.filter, hk]
       exact ih
@@ -88,7 +88,12 @@ private theorem resolveStep_eq_ok_resolveStepBy_of_wellFormed {N : Type}
   | fromEnd dist =>
     obtain ⟨_ | k, hpos⟩ := dist
     · exact (Nat.lt_irrefl 0 hpos).elim
-    · cases root <;> rfl
+    · cases root with
+      | scalar _ | map _ => rfl
+      | list elems =>
+        simp only [JsonPathProfile.resolveStep, resolveStepBy, ofReadStep,
+          JsonPathProfile.SQLite.ofReadStep, ofProfileStep]
+        split <;> rfl
 
 private theorem wellFormed_of_resolveStepBy {N : Type}
     {root child : JsonWire.Ast N} {step : Step}
