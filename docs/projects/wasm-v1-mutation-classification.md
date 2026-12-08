@@ -3,6 +3,9 @@
 Opt-in API: `Silmaril.Wasm.V1.SOS.MutationClassification.Thms`.
 Closes the precise target-side gap left by
 [HostMutation](wasm-v1-host-mutation.md) (#10068), not arbitrary mutation.
+The subsequent [reusable caller policy theorem](wasm-v1-caller-policy.md)
+abstracts reply-dependent post-stores under explicit adequacy/adapter obligations;
+this exact add-global policy is a proved instance.
 
 ## Same actual domain; stronger conclusions
 
