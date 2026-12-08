@@ -7,8 +7,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Convert.Defs
 /-! # Export order: what `Convert.decompile` can reproduce
 
 Production `Convert.decompile` writes each export as an attribute of the field it targets, so
-recompiling its output lists the exports field by field: imports, then defined globals, then
-defined functions (`Convert.loweredExports`). It therefore accepts a module only when the
+recompiling its output lists the exports field by field: imports, then defined memories, then
+defined globals, then defined functions (`Convert.loweredExports`). It therefore accepts a module only when the
 module's export section already has that order, and rejects any other order with
 `unsupported "export order not reproducible by field order"`.
 
@@ -43,9 +43,15 @@ def importTargets (m : Wasm.Module) : List ExternIdx :=
     | .global _ => (xs ++ [.global ⟨Convert.idx ng⟩], nf, ng + 1)
     | _ => (xs, nf, ng)) ([], 0, 0)).1
 
-/-- The export targets in field order: imports, defined globals, defined functions. -/
+/-- The defined memory targets, in order. `decompile` rejects memory imports, so defined memories
+are numbered from `0`. -/
+def memTargets (m : Wasm.Module) : List ExternIdx :=
+  (List.range m.memories.length).map fun i => ExternIdx.memory ⟨Convert.idx i⟩
+
+/-- The export targets in field order: imports, defined memories, defined globals, defined
+functions. -/
 def fieldTargets (m : Wasm.Module) : List ExternIdx :=
-  importTargets m ++
+  importTargets m ++ memTargets m ++
     (List.range m.globals.length).map (fun i => ExternIdx.global ⟨Convert.idx (ngi m + i)⟩) ++
     (List.range m.funcs.length).map (fun i => ExternIdx.func ⟨Convert.idx (nfi m + i)⟩)
 

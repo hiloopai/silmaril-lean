@@ -399,6 +399,8 @@ The full-language modules are split between owners:
 
 - final function types, one per recursion group;
 - imports and exports of functions and globals;
+- defined plain memories (`i32` or `i64` addresses, with or without a maximum) and their
+  exports; see [Defined plain memories](#defined-plain-memories);
 - globals, functions and the start function;
 - scalar numeric instructions;
 - locals and globals;
@@ -422,9 +424,40 @@ Anything else is `outOfDomain` with a reason. The conversion aims at
   equal final function type, and not writable in a short form. Any other block type index
   is out of domain.
 - **Locals** are declared up front, in index order.
-- **Field order** is types, imports, globals, functions. Exports must appear in that order,
-  otherwise the module is out of domain.
+- **Field order** is types, imports, memories, globals, functions. Exports must appear in that
+  order, otherwise the module is out of domain.
 - **Out of domain:** typed `select`, which only an alias ascription can reproduce.
+
+### Defined plain memories
+
+`Convert.memField` writes the `i`-th defined memory as `memory m_i: at [min];` or
+`memory m_i: at [min, max];`, with its exports as `#[export = …]` attributes, and
+`Convert.decompile` places memories after imports and before globals. The renderer always prints
+the limits, because `memory m: i32;` would mean a minimum of one page. The Core memory type has
+only an address width and limits, so there is no shared flag or custom page size to drop.
+
+- **Size guards.** Input validation rejects limits above `2^16` pages for `i32` or `2^48` pages
+  for `i64`, or `min > max`, before conversion. Wax lowering rejects the same text with the same
+  bounds, so every memory the decompiler accepts lowers.
+- **Still out of domain:** memory imports, data segments, and every memory instruction (loads,
+  stores, `memory.size`, `memory.grow`, bulk memory). Tables, element segments and tags remain
+  out of domain too.
+- **Export order.** Recompilation lists exports field by field, so a module is accepted only when
+  its memory exports come before its global and function exports. The usual LLVM order (the
+  memory export first) is accepted. The order is not preserved in general:
+  `ExportNormalize` can move exports into field order explicitly.
+- **Memory-free modules** decompile exactly as before (the memory list is empty).
+
+Evidence is in `RoundTrip/MemoryTests.lean`.
+- Production `RoundTrip.pipeline` maps the samples back to themselves.
+- Exact rendered text is checked for a memory-plus-function module and for a two-memory module.
+- The largest valid limits are `i32 [65536, 65536]` and `i64 [0, 2^48]`; one page above them is
+  rejected.
+- `[run, mem]` is rejected, and its normal form is `[mem, run]`.
+- Memory imports, data segments and `memory.size` are rejected.
+
+These are evaluated checks (`#guard`); the export-order rejection and the normal form are also
+kernel-checked. No parametric round-trip theorem covers memories yet, and none is claimed.
 
 ### Evidence
 
@@ -2332,8 +2365,8 @@ export as an attribute of its field, so the recompiled export section lists expo
 field (`Convert.loweredExports`). Before converting, `decompile` checks that the module's export
 section already has that order and otherwise fails with `"export order not reproducible by field
 order"`. `ExportsInFieldOrder m` is that check, with production's `nfi`/`ngi`.
-`fieldTargets m` lists the import targets (in import order), then the defined globals, then the
-defined functions.
+`fieldTargets m` lists the import targets (in import order), then the defined memories, then the
+defined globals, then the defined functions.
 
 The proved statements are:
 * **Necessity (implication).** `exportsInFieldOrder_of_decompile`: `decompile m = .ok d` implies
@@ -2346,26 +2379,28 @@ The proved statements are:
 * **Sortedness (iff, given `(fieldTargets m).Nodup`).** `exportsInFieldOrder_iff_sorted`: the
   check holds iff every export targets an element of `fieldTargets m` and the exports are sorted
   by the target's position, nondecreasing (`List.Pairwise` on `targetRank`). Preserved exactly:
-  exports grouped by target in import, global, then function order, and each target's exports in
+  exports grouped by target in import, memory, global, then function order, and each target's exports in
   their original relative order. Names do not matter.
 * **Up to reordering (iff, given `(fieldTargets m).Nodup`).** `loweredExports_perm_iff`:
   `loweredExports` is a `List.Perm` of the export section iff every export targets an element of
-  `fieldTargets m`. Table, memory and tag exports, and indices beyond the imported and defined
-  functions and globals, are dropped by `loweredExports`, so the hypothesis excludes them.
+  `fieldTargets m`. Table and tag exports, and indices beyond the imported and defined functions
+  and globals or the defined memories, are dropped by `loweredExports`, so the hypothesis
+  excludes them.
   `withFieldOrderExports m` (the section replaced by `loweredExports`) passes the check
   (`withFieldOrderExports_inFieldOrder`), and its section is a permutation of `m`'s.
   `withFieldOrderExports_eq_self_iff` shows it equals `m` exactly when `m` passes.
 
 * **When the `Nodup` hypothesis holds (iff, no premise).** `fieldTargets_nodup_iff`:
-  `(fieldTargets m).Nodup` iff `nfi m + m.funcs.length ≤ 2^32` and
-  `ngi m + m.globals.length ≤ 2^32`. Up to reordering, `fieldTargets m` is the function targets
-  `idx 0, …, idx (nfi m + m.funcs.length - 1)` followed by the global targets
-  `idx 0, …, idx (ngi m + m.globals.length - 1)` (`fieldTargets_perm`). `nfi` and `ngi` count
+  `(fieldTargets m).Nodup` iff `nfi m + m.funcs.length ≤ 2^32`,
+  `ngi m + m.globals.length ≤ 2^32` and `m.memories.length ≤ 2^32`. Up to reordering,
+  `fieldTargets m` is the function targets `idx 0, …, idx (nfi m + m.funcs.length - 1)`, the
+  global targets `idx 0, …, idx (ngi m + m.globals.length - 1)` and the memory targets
+  `idx 0, …, idx (m.memories.length - 1)` (`fieldTargets_perm`). `nfi` and `ngi` count
   exactly the imports the fold numbers as functions and globals, and `Convert.idx` reduces modulo
   `2^32`, so a larger index space repeats a target. The corollaries
   `exportsInFieldOrder_iff_sorted_of_bounds`, `loweredExports_perm_iff_of_bounds`,
   `withFieldOrderExports_inFieldOrder_of_bounds` and `withFieldOrderExports_perm_of_bounds` take
-  these two bounds in place of `(fieldTargets m).Nodup`.
+  these three bounds in place of `(fieldTargets m).Nodup`.
 
 The bounds are not derived from validation or decompile success. `Validation.ModuleOk` checks
 each import, function and global separately and has no premise on their number, and `decompile`
@@ -2433,8 +2468,9 @@ itself.
   exports of different targets are reordered, and names are never sorted. Normalization is
   idempotent.
 * **Bounds.** Permutation and stability take `nfi m + m.funcs.length ≤ 2^32`,
-  `ngi m + m.globals.length ≤ 2^32` (exactly `(fieldTargets m).Nodup`) and every export targeting
-  an imported or defined function or global. The bounds are representational and not derived from
+  `ngi m + m.globals.length ≤ 2^32`, `m.memories.length ≤ 2^32` (together exactly
+  `(fieldTargets m).Nodup`) and every export targeting an imported or defined function or global,
+  or a defined memory. The bounds are representational and not derived from
   validation. No fuel premise appears.
 * `NormalizedRoundTrip.spec` packages the output: in field order, equal to `m` except for the
   export section, which is a permutation of `m`'s, and `BytesClosed`.
@@ -2459,8 +2495,8 @@ and (`ExportNormalize.Tests`) stability on three exports, two of them of one glo
 ### Export-index premises for decoded modules (`ExportBounds`)
 
 `ExportOrder` and `ExportNormalize` take two premises on a module: **capacity**
-(`nfi m + m.funcs.length ≤ 2^32` and `ngi m + m.globals.length ≤ 2^32`, exactly
-`(fieldTargets m).Nodup`) and **targets** (every export targets an element of
+(`nfi m + m.funcs.length ≤ 2^32`, `ngi m + m.globals.length ≤ 2^32` and
+`m.memories.length ≤ 2^32`, exactly `(fieldTargets m).Nodup`) and **targets** (every export targets an element of
 `fieldTargets m`). `Decompile/ExportBounds` discharges them for decoded modules, keeping decoding
 and validation apart. It is a client of the public `decodeModule_sound`/`Encodes` grammar and of
 `Validation.ModuleOk`, and changes neither.
@@ -2468,19 +2504,27 @@ and validation apart. It is a client of the public `decodeModule_sound`/`Encodes
 * **Decoding alone gives capacity** (`decode_bounds`, `fieldTargets_nodup_of_decode`), with no
   size, validation or fuel premise. Every section's byte length is a `u32` (`Section`), and each
   import, global and code entry takes at least two bytes, so imports, globals and function bodies
-  each number below `2^31`.
+  each number below `2^31`. Each memory entry takes at least one byte, so memories number below
+  `2^32`.
 * **Decoding does not give targets.** `readExport` reads indices of all five kinds with no range
   check. `ExportBounds.Tests` decodes a module exporting `func 5` with one function: capacity
   holds, the export is not a field target, and the module is invalid.
 * **Validation gives target ranges** (`exportTargets_of_valid`): `ExportOk` places a function
-  export below `nfi m + m.funcs.length` and a global export below `ngi m + m.globals.length`. For
-  a valid module the target premise holds **exactly** when every export is a function or global
-  export (`exportTargets_iff_of_valid`, `FieldKindExports`). This kind condition is the one
-  additional premise. It cannot be dropped: `ExportBounds.Tests` decodes a **valid** module with
-  a memory export, for which the target premise fails and normalization would drop the export.
+  export below `nfi m + m.funcs.length`, a global export below `ngi m + m.globals.length` and a
+  memory export below `nmi m + m.memories.length`. For a valid module without memory imports
+  (`nmi m = 0`), the target premise holds **exactly** when every export is a function, global or
+  memory export (`exportTargets_iff_of_valid`, `FieldKindExports`). There are two additional
+  premises, and neither can be dropped:
+  - the kind condition: `ExportBounds.Tests` decodes a **valid** module with a table export, for
+    which the target premise fails and normalization would drop the export;
+  - `nmi m = 0`: a valid module exporting an **imported** memory fails the target premise
+    although its export is of a field kind.
+
+  A valid module exporting a defined memory satisfies both and normalizes with its export kept.
 * **Composition** (`normalize_of_decode`, `NormalizedRoundTrip.spec_of_decode`): for a decoded,
-  valid module with only function and global exports, the permutation, stability, idempotence and
-  field-order results hold with no other premise. Normalization itself is unchanged, and exact
+  valid module without memory imports whose exports are all function, global or memory exports,
+  the permutation, stability, idempotence and field-order results hold with no other premise.
+  `spec_of_decode` still assumes `NormalizedRoundTrip m`. Normalization itself is unchanged, and exact
   export order is still not preserved.
 
 ## Input stage

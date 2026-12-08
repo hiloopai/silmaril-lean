@@ -27,8 +27,9 @@ theorem normalized_threeExports :
 
 theorem bounds_threeExports :
     nfi threeExports + threeExports.funcs.length ≤ 2 ^ 32 ∧
-      ngi threeExports + threeExports.globals.length ≤ 2 ^ 32 := by
-  constructor <;> decide
+      ngi threeExports + threeExports.globals.length ≤ 2 ^ 32 ∧
+        threeExports.memories.length ≤ 2 ^ 32 := by
+  refine ⟨?_, ?_, ?_⟩ <;> decide
 
 theorem targets_threeExports :
     ∀ e ∈ threeExports.exports, e.index ∈ fieldTargets threeExports := by
@@ -44,14 +45,14 @@ theorem not_inFieldOrder_threeExports : ¬ExportsInFieldOrder threeExports := by
 theorem global_exports_kept :
     (withFieldOrderExports threeExports).exports.filter (fun e => e.index == bE.index) =
       [bE, aE] := by
-  rw [withFieldOrderExports_filter _ bounds_threeExports.1 bounds_threeExports.2
-    targets_threeExports]
+  rw [withFieldOrderExports_filter _ bounds_threeExports.1 bounds_threeExports.2.1
+    bounds_threeExports.2.2 targets_threeExports]
   decide
 
 theorem perm_threeExports :
     (withFieldOrderExports threeExports).exports.Perm threeExports.exports :=
-  withFieldOrderExports_perm_of_bounds _ bounds_threeExports.1 bounds_threeExports.2
-    targets_threeExports
+  withFieldOrderExports_perm_of_bounds _ bounds_threeExports.1 bounds_threeExports.2.1
+    bounds_threeExports.2.2 targets_threeExports
 
 theorem normalized_ne_threeExports : withFieldOrderExports threeExports ≠ threeExports :=
   normalized_ne_of_not_inFieldOrder not_inFieldOrder_threeExports
@@ -59,6 +60,7 @@ theorem normalized_ne_threeExports : withFieldOrderExports threeExports ≠ thre
 theorem idem_threeExports :
     withFieldOrderExports (withFieldOrderExports threeExports) =
       withFieldOrderExports threeExports :=
-  withFieldOrderExports_idem _ bounds_threeExports.1 bounds_threeExports.2
+  withFieldOrderExports_idem _ bounds_threeExports.1 bounds_threeExports.2.1
+    bounds_threeExports.2.2
 
 end Silmaril.Wasm.Wax.Full.Decompile.ExportNormalizeTests

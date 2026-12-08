@@ -199,13 +199,15 @@ theorem decompile_ctree (t : IntType) (c : CTree t) :
   have htypes : (treeMod t c.code).types.zipIdx.mapM (fun (r, i) => Convert.typeField i r) =
       .ok ((ctreeAst t c).take 1) := by
     cases t <;> with_unfolding_all rfl
-  have hempty : ((treeMod t c.code).memories.isEmpty && (treeMod t c.code).tables.isEmpty &&
+  have hmem : (treeMod t c.code).memories = [] := rfl
+  have hempty : ((treeMod t c.code).tables.isEmpty &&
       (treeMod t c.code).data.isEmpty && (treeMod t c.code).elems.isEmpty &&
       (treeMod t c.code).tags.isEmpty) = true := rfl
   unfold Convert.decompile
   simp only [hv, foldModule_ctree, hnfi, himp, hglob, hstart, List.length_nil, List.filter_nil,
-    hlow, beq_self_eq_true, htypes, hempty]
-  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.zipIdx_nil, List.mapM_nil]
+    hlow, beq_self_eq_true, htypes, hempty,
+    hmem, List.zipIdx_nil, List.map_nil, List.append_nil]
+  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.mapM_nil]
   rw [funcs_ctree]
   rfl
 

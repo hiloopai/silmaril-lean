@@ -25,11 +25,12 @@ module that is not already in field order (`pipeline_ne_ok_of_not_inFieldOrder`)
   fixed point (`normalizedRoundTrip_of_pipeline`).
 
 **Bounds.** Permutation and stability take the representational bounds of `ExportOrder`:
-`nfi m + m.funcs.length ≤ 2 ^ 32` and `ngi m + m.globals.length ≤ 2 ^ 32` (equivalent to
+`nfi m + m.funcs.length ≤ 2 ^ 32`, `ngi m + m.globals.length ≤ 2 ^ 32` and
+`m.memories.length ≤ 2 ^ 32` (equivalent to
 `(fieldTargets m).Nodup`, `fieldTargets_nodup_iff`), and every export must target an imported or
-defined function or global (`∀ e ∈ m.exports, e.index ∈ fieldTargets m`). Exports of tables,
-memories and tags, or of out-of-range indices, are dropped by `loweredExports`, so such modules
-are excluded. These are not derived from validation. No fuel premise appears anywhere.
+defined function or global, or a defined memory (`∀ e ∈ m.exports, e.index ∈ fieldTargets m`).
+Exports of tables and tags, or of out-of-range indices, are dropped by `loweredExports`, so such
+modules are excluded. These are not derived from validation. No fuel premise appears anywhere.
 
 **The round trip** (`NormalizedRoundTrip.spec`): if the production pipeline maps
 `withFieldOrderExports m` to itself, its output `w` is in field order, agrees with `m` on every
@@ -58,19 +59,19 @@ theorem eq_iff_sameExceptExports (m₁ m₂ : Wasm.Module) :
 
 /-- **Stability**: for each target, its exports keep their names and relative order. -/
 theorem withFieldOrderExports_filter (m : Wasm.Module) (hF : nfi m + m.funcs.length ≤ 2 ^ 32)
-    (hG : ngi m + m.globals.length ≤ 2 ^ 32)
+    (hG : ngi m + m.globals.length ≤ 2 ^ 32) (hM : m.memories.length ≤ 2 ^ 32)
     (hE : ∀ e ∈ m.exports, e.index ∈ fieldTargets m)
     (x : ExternIdx) :
     (withFieldOrderExports m).exports.filter (fun e => e.index == x) =
       m.exports.filter fun e => e.index == x :=
   Proofs.Wasm.Wax.Full.Decompile.ExportNormalize.withFieldOrderExports_filter m
-    (fieldTargets_nodup_of_bounds m hF hG) hE x
+    (fieldTargets_nodup_of_bounds m hF hG hM) hE x
 
 theorem withFieldOrderExports_idem (m : Wasm.Module) (hF : nfi m + m.funcs.length ≤ 2 ^ 32)
-    (hG : ngi m + m.globals.length ≤ 2 ^ 32) :
+    (hG : ngi m + m.globals.length ≤ 2 ^ 32) (hM : m.memories.length ≤ 2 ^ 32) :
     withFieldOrderExports (withFieldOrderExports m) = withFieldOrderExports m :=
   Proofs.Wasm.Wax.Full.Decompile.ExportNormalize.withFieldOrderExports_idem m
-    (fieldTargets_nodup_of_bounds m hF hG)
+    (fieldTargets_nodup_of_bounds m hF hG hM)
 
 /-- When `m` is not in field order, normalization changes it. -/
 theorem normalized_ne_of_not_inFieldOrder {m : Wasm.Module} (h : ¬ExportsInFieldOrder m) :
@@ -114,11 +115,12 @@ its export section, which is a permutation of `m`'s, and closed under every deco
 encoding. -/
 theorem NormalizedRoundTrip.spec {m : Wasm.Module} (h : NormalizedRoundTrip m)
     (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32)
+    (hM : m.memories.length ≤ 2 ^ 32)
     (hE : ∀ e ∈ m.exports, e.index ∈ fieldTargets m) :
     ∃ w, pipeline (withFieldOrderExports m) = .ok w ∧ w = withFieldOrderExports m ∧
       ExportsInFieldOrder w ∧ SameExceptExports w m ∧ w.exports.Perm m.exports ∧
       BytesClosed w :=
   ⟨_, h, rfl, exportsInFieldOrder_of_pipeline h, rfl,
-    withFieldOrderExports_perm_of_bounds m hF hG hE, bytesClosed_of_pipeline h⟩
+    withFieldOrderExports_perm_of_bounds m hF hG hM hE, bytesClosed_of_pipeline h⟩
 
 end Silmaril.Wasm.Wax.Full.Decompile.ExportNormalize
