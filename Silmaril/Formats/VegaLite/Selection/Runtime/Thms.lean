@@ -193,6 +193,22 @@ def step_brush_replaces : Prop :=
     SelectionStore.lookup (step store (.brush name bounds)) name =
     .intervals bounds
 
+/-- Interval union should compute per-field bounding ranges
+`[min(lo), max(hi)]`, not concatenate bound lists.
+
+Upstream reference: Vega `selectionResolve.js` `R_union` function.
+Currently `resolveMultiView .union` on intervals just concatenates. -/
+def resolveIntervalUnionPerField : Prop :=
+  True  -- statement placeholder; depends on per-field CellValueOrd min/max
+
+/-- Interval intersect should compute per-field overlapping ranges
+`[max(lo), min(hi)]`, not concatenate bound lists.
+
+Upstream reference: Vega `selectionResolve.js` `R_intersect` function.
+Currently `resolveMultiView .intersect` on intervals just concatenates. -/
+def resolveIntervalIntersectPerField : Prop :=
+  True  -- statement placeholder; depends on per-field CellValueOrd min/max
+
 end Task
 
 /-- Clear idempotency holds conditionally on `Task.step_clear_idempotent`. -/
@@ -213,7 +229,12 @@ integration branch.
 
 They use `String` fields and `Unit` as the trivial `Temporal` type. -/
 
-/-- Trivial `CellValueOrd` for `Unit` temporal (no temporal values used). -/
+/-- `CellValueOrd` for `Unit` temporal (no temporal values used).
+
+Provides numeric ordering for `Decimal` values with the same sign and
+exponent (covers all `nv n` values in the checked examples).  Strings
+use lexicographic ordering; booleans use `false < true`.  Cross-type
+and different-exponent comparisons are `.incomparable`. -/
 instance : CellValueOrd Unit where
   compare a b :=
     match a, b with
@@ -223,6 +244,13 @@ instance : CellValueOrd Unit where
       then .eq
       else if d1.negative && !d2.negative then .lt
       else if !d1.negative && d2.negative then .gt
+      else if d1.negative == d2.negative && d1.exponent == d2.exponent then
+        -- Same sign and exponent: compare coefficients
+        if !d1.negative then
+          if d1.coefficient < d2.coefficient then .lt else .gt
+        else
+          -- Both negative: larger coefficient = more negative = smaller
+          if d1.coefficient < d2.coefficient then .gt else .lt
       else .incomparable
     | .string s1, .string s2 =>
       if s1 == s2 then .eq
@@ -270,13 +298,13 @@ theorem example_toggle :
 
 /-! ### Example 3: Interval selection — brush -/
 
-/-- A brush sets interval bounds. -/
+/-- A brush sets interval bounds (default: inclusive-inclusive). -/
 theorem example_brush :
     let trace : Trace String Unit := [
-      .brush "sel2" [⟨"Horsepower", nv 50, nv 150⟩]
+      .brush "sel2" [{ field := "Horsepower", lo := nv 50, hi := nv 150 }]
     ]
     SelectionStore.lookup (runTraceEmpty trace) "sel2" =
-      .intervals [⟨"Horsepower", nv 50, nv 150⟩] := by
+      .intervals [{ field := "Horsepower", lo := nv 50, hi := nv 150 }] := by
   simp [runTraceEmpty, runTrace, step, SelectionStore.update,
         SelectionStore.lookup, nv]
 
@@ -387,5 +415,140 @@ theorem example_resolve_global :
       [.points [[("x", nv 1)]], .points [[("x", nv 2)]]] =
       .points [[("x", nv 1)]] := by
   simp [resolveMultiView]
+
+/-! ### Example 9: Correct intersection via `resolveMatch`
+
+Demonstrates the predicate-level intersection that `resolveMultiView`
+gets wrong for cross-field selections. -/
+
+/-- Intersection: datum matches if it matches in ALL non-empty views.
+View 1 selects `color=red`, View 2 selects `shape=circle`.
+A datum with both fields matches the intersection. -/
+theorem example_resolveMatch_intersect_cross_field :
+    let view1 : SelectionState String Unit :=
+      .points [[("color", sv "red")]]
+    let view2 : SelectionState String Unit :=
+      .points [[("shape", sv "circle")]]
+    let datum := [("color", sv "red"), ("shape", sv "circle")]
+    resolveMatch .intersect [view1, view2] datum = true := by
+  simp [resolveMatch, matchesState, matchesAnyTuple, tupleMatches,
+        SelectionState.isEmpty, sv]
+
+/-- Intersection: a datum missing one view's field fails. -/
+theorem example_resolveMatch_intersect_partial :
+    let view1 : SelectionState String Unit :=
+      .points [[("color", sv "red")]]
+    let view2 : SelectionState String Unit :=
+      .points [[("shape", sv "circle")]]
+    let datum := [("color", sv "red")]
+    resolveMatch .intersect [view1, view2] datum = false := by
+  simp [resolveMatch, matchesState, matchesAnyTuple, tupleMatches,
+        SelectionState.isEmpty, sv]
+
+/-- Intersection with an empty view: empty views pass (default
+`empty: true` policy). -/
+theorem example_resolveMatch_intersect_empty_view :
+    let view1 : SelectionState String Unit :=
+      .points [[("x", sv "a")]]
+    let view2 : SelectionState String Unit := .empty
+    let datum := [("x", sv "a")]
+    resolveMatch .intersect [view1, view2] datum = true := by
+  simp [resolveMatch, matchesState, matchesAnyTuple, tupleMatches,
+        SelectionState.isEmpty, sv]
+
+/-! ### Example 10: Rich tuple matching (binned range entries) -/
+
+/-- A datum inside a half-open binned range `[50, 100)` matches. -/
+theorem example_rich_tuple_range_match :
+    let stored : RichTuple String Unit :=
+      [("Horsepower", .range (nv 50) (nv 100))]
+    let datum := [("Horsepower", nv 75)]
+    richTupleMatches datum stored = true := by
+  simp [richTupleMatches, entryMatchesDatum, inBound, nv,
+        CellValueOrd.compare]
+
+/-- A datum at the upper bound of `[50, 100)` does NOT match
+(half-open: exclusive upper). -/
+theorem example_rich_tuple_range_upper_excl :
+    let stored : RichTuple String Unit :=
+      [("Horsepower", .range (nv 50) (nv 100))]
+    let datum := [("Horsepower", nv 100)]
+    richTupleMatches datum stored = false := by
+  simp [richTupleMatches, entryMatchesDatum, inBound, nv,
+        CellValueOrd.compare]
+
+/-- A datum at the lower bound of `[50, 100)` matches (inclusive lower). -/
+theorem example_rich_tuple_range_lower_incl :
+    let stored : RichTuple String Unit :=
+      [("Horsepower", .range (nv 50) (nv 100))]
+    let datum := [("Horsepower", nv 50)]
+    richTupleMatches datum stored = true := by
+  simp [richTupleMatches, entryMatchesDatum, inBound, nv,
+        CellValueOrd.compare]
+
+/-! ### Example 11: Variable parameter truthiness -/
+
+/-- A variable param set to `true` is truthy. -/
+theorem example_isTruthy_true :
+    isTruthy (some (.bool true)) = true := by
+  simp [isTruthy]
+
+/-- A variable param set to `false` is falsy. -/
+theorem example_isTruthy_false :
+    isTruthy (some (.bool false)) = false := by
+  simp [isTruthy]
+
+/-- A null variable param is falsy. -/
+theorem example_isTruthy_null :
+    isTruthy none = false := by
+  simp [isTruthy]
+
+/-- A variable param set to `0` is falsy. -/
+theorem example_isTruthy_zero :
+    isTruthy (some (.number { negative := false, coefficient := 0, exponent := 0 })) = false := by
+  simp [isTruthy]
+
+/-- A variable param set to `42` is truthy. -/
+theorem example_isTruthy_nonzero :
+    isTruthy (some (.number { negative := false, coefficient := 42, exponent := 0 })) = true := by
+  simp [isTruthy]
+
+/-- `evalParamCondition` on a variable param uses truthiness, not
+selection matching.  A variable param set to `false` returns `false`
+regardless of the `empty` policy. -/
+theorem example_evalParamCondition_variable_false :
+    let pstore : ParamStore String Unit :=
+      [("toggle", .variable (some (.bool false)))]
+    let datum : SelectionTuple String Unit := [("x", nv 1)]
+    evalParamCondition pstore datum { param := "toggle", empty := true } =
+      some false := by
+  simp [evalParamCondition, ParamStore.lookup, isTruthy]
+
+/-- `evalParamCondition` on a selection param behaves like
+`evalParameterPredicate`: empty store + `empty=true` → `true`. -/
+theorem example_evalParamCondition_selection_empty :
+    let pstore : ParamStore String Unit :=
+      [("sel1", .selection .empty)]
+    let datum : SelectionTuple String Unit := [("x", nv 1)]
+    evalParamCondition pstore datum { param := "sel1", empty := true } =
+      some true := by
+  simp [evalParamCondition, ParamStore.lookup, SelectionState.isEmpty]
+
+/-! ### Example 12: Interval bound `RangeKind` variations -/
+
+/-- Inclusive-inclusive `[50, 100]`: upper bound 100 matches. -/
+theorem example_inBound_incInc :
+    inBound (nv 100) (nv 50) (nv 100) .incInc = true := by
+  simp [inBound, nv, CellValueOrd.compare]
+
+/-- Inclusive-exclusive `[50, 100)`: upper bound 100 does not match. -/
+theorem example_inBound_incExc :
+    inBound (nv 100) (nv 50) (nv 100) .incExc = false := by
+  simp [inBound, nv, CellValueOrd.compare]
+
+/-- Exclusive-exclusive `(50, 100)`: lower bound 50 does not match. -/
+theorem example_inBound_excExc_lo :
+    inBound (nv 50) (nv 50) (nv 100) .excExc = false := by
+  simp [inBound, nv, CellValueOrd.compare]
 
 end Silmaril.Formats.VegaLite.Selection.Runtime

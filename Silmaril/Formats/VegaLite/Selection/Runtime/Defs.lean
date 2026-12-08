@@ -40,6 +40,29 @@ connection to `Event.Stream` is intentional: a concrete dispatch layer
 maps stream triggers to `SelectionInput` values.  This module provides
 state transition semantics; event dispatch is a Vega runtime concern.
 
+## Known gaps (coordinate with integrator)
+
+The following upstream behaviors are **documented but not yet modeled**.
+They are not silently dropped: each is flagged here and in the project
+note (`docs/projects/vega-lite-selection-semantics.md`) for integration
+coordination.
+
+1. **Conditional output arrays (first-match-wins).**
+   VL v5 allows an array of conditions on a channel def:
+   `{condition: [{test: ..., value: "red"}, {test: ..., value: "blue"}], value: "grey"}`.
+   The first matching branch wins. Our `RichChannelDef` from `Condition.Defs`
+   supports only a single condition (`Option (ConditionalValue ...)`).
+   **Requires** changing `Condition.Defs.RichChannelDef.condition` to
+   `Option (List (ConditionalValue ...))`.
+
+2. **Wire types depend on channel.**
+   VL v5 conditional values are typed per channel (color → string,
+   opacity → number, etc.). Additionally, conditional forms include
+   field references and datum references, not just constant values.
+   Our `ConditionalValue.value : Json.Scalar Decimal` covers only
+   constant scalars with no channel-type validation.
+   **Requires** enriching `ConditionalValue` in `Condition.Defs`.
+
 ## Explicit non-claims
 
 - DOM event propagation, capture/bubble phases
@@ -74,18 +97,59 @@ open Silmaril.Formats.VegaLite.Condition
 
 /-! ## Runtime state types -/
 
+/-- Range inclusion kind for interval bounds and binned entries.
+
+Vega's selection store uses four range types (from `selectionTest.js`):
+- `R` (`.incInc`): `[lo, hi]` — continuous interval brush (default)
+- `R-RE` (`.incExc`): `[lo, hi)` — binned field projections
+- `R-E` (`.excExc`): `(lo, hi)` — strict exclusion
+- `R-LE` (`.excInc`): `(lo, hi]` — left-exclusive
+
+The default `.incInc` matches the continuous brush case (the most
+common interval selection). Binned fields in point selections use
+`.incExc`. -/
+inductive RangeKind where
+  | incInc  -- [lo, hi]
+  | incExc  -- [lo, hi)
+  | excExc  -- (lo, hi)
+  | excInc  -- (lo, hi]
+  deriving DecidableEq, Repr
+
 /-- A selection tuple: an ordered list of field name/value pairs
 projected from a data row onto a selection's declared fields.
 Uses `CellValue Temporal` from `VegaLite.Data.Defs`. -/
 abbrev SelectionTuple (F : Type) (Temporal : Type) := List (F × CellValue Temporal)
 
+/-- A single entry in a selection tuple: either an exact value
+(non-binned) or a range (binned projection).
+
+In Vega-Lite, when a point selection projects a binned field, the
+selection store entry contains a range instead of an exact value:
+- Non-binned: type `E` → exact equality
+- Binned: type `R-RE` → half-open `[lo, hi)`
+
+The basic `SelectionTuple` above uses only exact values (the common
+case).  `RichTuple` below supports both. -/
+inductive TupleEntry (Temporal : Type) where
+  | exact (value : CellValue Temporal)
+  | range (lo hi : CellValue Temporal) (kind : RangeKind := .incExc)
+  deriving DecidableEq, Repr
+
+/-- A rich selection tuple with support for binned range entries.
+Each field may have either an exact value or a range bound. -/
+abbrev RichTuple (F : Type) (Temporal : Type) := List (F × TupleEntry Temporal)
+
 /-- An interval bound on a single field.  For interval selections,
-each projected channel contributes one bound.  The semantics is
-"lo ≤ value ≤ hi" under `CellValueOrd`. -/
+each projected channel contributes one bound.
+
+The `kind` determines endpoint inclusion (default: `.incInc` for
+continuous brush selections).  Binned field projections use `.incExc`
+(half-open `[lo, hi)`).  See `RangeKind` for the full set. -/
 structure IntervalBound (F : Type) (Temporal : Type) where
   field : F
   lo : CellValue Temporal
   hi : CellValue Temporal
+  kind : RangeKind := .incInc
   deriving DecidableEq, Repr
 
 /-- Runtime state of a single named selection.
@@ -178,24 +242,79 @@ class CellValueOrd (Temporal : Type) where
   compare : CellValue Temporal → CellValue Temporal → CompareResult
 
 variable {Temporal : Type} in
-/-- Is a datum value within the interval [lo, hi]? -/
+/-- Is a datum value within a range defined by `lo`, `hi` and `kind`?
+
+The `kind` parameter determines endpoint inclusion:
+- `.incInc` → `lo ≤ value ≤ hi` (default, continuous brush)
+- `.incExc` → `lo ≤ value < hi` (binned projections)
+- `.excExc` → `lo < value < hi`
+- `.excInc` → `lo < value ≤ hi`
+
+Uses pure pattern matching for clean `simp` reduction. -/
 def inBound [CellValueOrd Temporal]
-    (value lo hi : CellValue Temporal) : Bool :=
-  match CellValueOrd.compare value lo, CellValueOrd.compare value hi with
-  | .gt, .lt | .gt, .eq | .eq, .lt | .eq, .eq => true
-  | _, _ => false
+    (value lo hi : CellValue Temporal)
+    (kind : RangeKind := .incInc) : Bool :=
+  match kind, CellValueOrd.compare value lo, CellValueOrd.compare value hi with
+  -- incInc: lo ≤ value ≤ hi
+  | .incInc, .gt, .lt | .incInc, .gt, .eq
+  | .incInc, .eq, .lt | .incInc, .eq, .eq => true
+  -- incExc: lo ≤ value < hi
+  | .incExc, .gt, .lt | .incExc, .eq, .lt => true
+  -- excExc: lo < value < hi
+  | .excExc, .gt, .lt => true
+  -- excInc: lo < value ≤ hi
+  | .excInc, .gt, .lt | .excInc, .gt, .eq => true
+  | _, _, _ => false
 
 variable {F : Type} {Temporal : Type} in
 /-- Check all interval bounds against a data tuple.  Each bound's
 field must be present in the datum and the value must be within
-[lo, hi]. -/
+the range defined by the bound's `kind`. -/
 def inAllBounds [BEq F] [CellValueOrd Temporal]
     (datum : SelectionTuple F Temporal)
     (bounds : List (IntervalBound F Temporal)) : Bool :=
   bounds.all fun b =>
     match datum.find? (fun p => p.1 == b.field) with
-    | some (_, v) => inBound v b.lo b.hi
+    | some (_, v) => inBound v b.lo b.hi b.kind
     | none => false
+
+/-! ## Rich tuple matching (binned range support)
+
+Vega-Lite point selections with binned field projections use half-open
+range entries `[lo, hi)` instead of exact equality.  These functions
+handle `RichTuple` entries (see `TupleEntry`).
+
+The basic `tupleMatches` above uses only `BEq` equality and is correct
+for non-binned selections.  `richTupleMatches` additionally handles
+range entries for the binned case. -/
+
+variable {Temporal : Type} in
+/-- Does a datum value match a tuple entry?
+- `.exact v` — `BEq` equality: `datumValue == v`
+- `.range lo hi kind` — range check under `CellValueOrd` -/
+def entryMatchesDatum [BEq (CellValue Temporal)] [CellValueOrd Temporal]
+    (datumValue : CellValue Temporal) : TupleEntry Temporal → Bool
+  | .exact v => datumValue == v
+  | .range lo hi kind => inBound datumValue lo hi kind
+
+variable {F : Type} {Temporal : Type} in
+/-- Does a data tuple match a rich (possibly binned) selection tuple?
+Every entry in the stored tuple must match the datum: exact entries
+use `BEq`, range entries use `inBound` with the entry's `RangeKind`. -/
+def richTupleMatches [BEq F] [BEq (CellValue Temporal)] [CellValueOrd Temporal]
+    (datum : SelectionTuple F Temporal)
+    (stored : RichTuple F Temporal) : Bool :=
+  stored.all fun (f, entry) =>
+    match datum.find? (fun p => p.1 == f) with
+    | some (_, v) => entryMatchesDatum v entry
+    | none => false
+
+variable {F : Type} {Temporal : Type} in
+/-- Does a data tuple match any of the stored rich selection tuples? -/
+def matchesAnyRichTuple [BEq F] [BEq (CellValue Temporal)] [CellValueOrd Temporal]
+    (datum : SelectionTuple F Temporal)
+    (tuples : List (RichTuple F Temporal)) : Bool :=
+  tuples.any (richTupleMatches datum)
 
 /-! ## Selection state matching -/
 
@@ -329,6 +448,76 @@ def evalConditionTest [BEq F] [BEq (CellValue Temporal)]
   | .param name empty =>
     some (evalParameterPredicate store datum { param := name, empty := empty })
 
+/-! ## Variable parameter support
+
+VL v5 has two kinds of params:
+- **Variable params** (`{name, value}` without `select`) — simple
+  value bindings.  `{param: "name"}` evaluates JS-style truthiness
+  of the bound value.
+- **Selection params** (`{name, select, ...}`) — interactive selections.
+  `{param: "name"}` checks selection membership.
+
+The `ParamValue` type distinguishes these.  The existing `SelectionStore`
+handles only selection params; `ParamStore` handles both. -/
+
+/-- Runtime value of a named parameter.
+- `.variable v` — a simple value binding; condition tests JS-style truthiness
+- `.selection s` — a selection store entry; condition tests datum membership -/
+inductive ParamValue (F : Type) (Temporal : Type) where
+  | variable (value : Json.Scalar Json.Decimal)
+  | selection (state : SelectionState F Temporal)
+  deriving Repr
+
+/-- Runtime parameter store: maps param names to their values.
+Extends `SelectionStore` to handle both variable and selection params. -/
+abbrev ParamStore (F : Type) (Temporal : Type) :=
+  List (String × ParamValue F Temporal)
+
+variable {F : Type} {Temporal : Type} in
+/-- Look up a param's current value.  Returns `.selection .empty` for
+names not in the store (consistent with `SelectionStore.lookup`). -/
+def ParamStore.lookup :
+    ParamStore F Temporal → String → ParamValue F Temporal
+  | [], _ => .selection .empty
+  | (k, v) :: rest, name =>
+    if k == name then v else ParamStore.lookup rest name
+
+/-- JavaScript-style truthiness for JSON scalar values.
+
+- `none` (null) → `false`
+- `some (.bool b)` → `b`
+- `some (.number d)` → `d.coefficient ≠ 0`
+- `some (.string s)` → `s` is non-empty
+
+This matches the VL v5 behavior for variable (non-selection)
+parameter condition tests: the compiled predicate is `!!param`
+(double boolean coercion). -/
+def isTruthy : Json.Scalar Json.Decimal → Bool
+  | none => false
+  | some (.bool b) => b
+  | some (.number d) => d.coefficient != 0
+  | some (.string s) => !s.isEmpty
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate a parameter condition against a param store, handling
+both variable and selection params.
+
+For variable params: returns `some (isTruthy value)`.
+For selection params: delegates to `evalParameterPredicate`.
+
+This distinguishes the two param kinds that VL v5 supports, unlike
+`evalParameterPredicate` which assumes all params are selections. -/
+def evalParamCondition [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (pstore : ParamStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    (pp : ParameterPredicate) : Option Bool :=
+  match ParamStore.lookup pstore pp.param with
+  | .variable value => some (isTruthy value)
+  | .selection state =>
+    some (if state.isEmpty then pp.empty
+          else matchesState datum state)
+
 /-! ## Small-step semantics -/
 
 /-- Abstract selection input events.
@@ -395,13 +584,51 @@ def runTraceEmpty [BEq F] [BEq (CellValue Temporal)]
 /-! ## Multi-view resolution
 
 VL v5 `resolve` determines how selections combine across views.
-Uses `SelectionResolve` from `Selection.Defs`. -/
+Uses `SelectionResolve` from `Selection.Defs`.
+
+### Two-phase resolution (upstream model)
+
+Vega's `selectionResolve.js` works in two phases:
+1. **Intra-unit union:** within each view (unit), selection store entries
+   are merged by field union.
+2. **Inter-unit resolve:** results from different views are combined
+   using the declared resolution strategy.
+
+For enumerated (point) fields:
+- Union: deduplicate values
+- Intersect: keep only common values
+
+For range (interval) fields:
+- Union: take `[min(lo), max(hi)]` per field (bounding range)
+- Intersect: take `[max(lo), min(hi)]` per field (overlapping range)
+
+### Store-level vs predicate-level resolution
+
+The `resolveMultiView` function below combines **stores**.  This is
+correct for `.global` and `.union` but **incorrect for `.intersect`**
+on point selections: intersection means "datum matches in ALL views,"
+not "same tuple exists in all stores."
+
+**Example of the bug:** View 1 selects `color=red`, View 2 selects
+`shape=circle`.  Store-level intersection yields empty (no common
+tuple), but a datum with both `color=red` and `shape=circle` should
+match the intersection.
+
+The correct resolution is at the **predicate level**: evaluate each
+view's selection predicate independently, then combine the boolean
+results.  Use `resolveMatch` below for correct semantics. -/
 
 variable {F : Type} {Temporal : Type} in
-/-- Resolve selection stores from multiple views.
-- `.global` — take the first (all views share one store)
-- `.union` — merge point tuples and interval bounds
-- `.intersect` — intersect point tuples (identity for intervals) -/
+/-- **Deprecated for `.intersect`.**  Combine selection stores from
+multiple views.  Correct for `.global` and `.union`.  For `.intersect`,
+use `resolveMatch` instead — this function intersects stored tuples
+(structurally), which is not the same as requiring a datum to match in
+all views.
+
+For interval union/intersect, this function concatenates bound lists.
+Upstream Vega computes per-field bounding ranges (union) or overlapping
+ranges (intersect) — see `Task.resolveIntervalUnionPerField` and
+`Task.resolveIntervalIntersectPerField` in `Thms.lean`. -/
 def resolveMultiView [BEq F] [BEq (CellValue Temporal)]
     (resolve : SelectionResolve)
     (stores : List (SelectionState F Temporal))
@@ -428,6 +655,33 @@ def resolveMultiView [BEq F] [BEq (CellValue Temporal)]
         .intervals (bs1 ++ bs2)
       | _, _ => .empty
     ) s
+
+variable {F : Type} {Temporal : Type} in
+/-- Does a datum match a selection across multiple views under the
+given resolution strategy?
+
+This is the **correct** multi-view resolution: it evaluates the
+selection predicate per-view and combines the **boolean** results.
+
+- `.global` — match against the first view's state
+- `.union` — match if the datum matches in ANY view
+- `.intersect` — match if the datum matches in ALL non-empty views
+  (empty views pass, following VL v5's default `empty: true` policy;
+  callers with `empty: false` should pre-filter empty views)
+
+Unlike `resolveMultiView` (which combines stores), this correctly
+handles the case where different views select on different fields. -/
+def resolveMatch [BEq F] [BEq (CellValue Temporal)] [CellValueOrd Temporal]
+    (resolve : SelectionResolve)
+    (viewStates : List (SelectionState F Temporal))
+    (datum : SelectionTuple F Temporal)
+    : Bool :=
+  match resolve, viewStates with
+  | _, [] => false
+  | .global, s :: _ => matchesState datum s
+  | .union, states => states.any (matchesState datum)
+  | .intersect, states => states.all fun s =>
+      s.isEmpty || matchesState datum s
 
 /-! ## Conditional encoding evaluation -/
 
