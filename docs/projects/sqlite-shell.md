@@ -206,6 +206,9 @@ including any open transaction and marks. A later statement can retry or
 roll back. Any error still makes the batch exit 1. EOF or a trigger stop
 discards pending work and keeps earlier commits. Reads, empty transactions,
 rollbacks, zero-row edits and failed statements do not rewrite the database.
+An UPDATE matching a row reports `"1"` even when the value is unchanged.
+It dirties the transaction and, if committed, replaces the file with mode
+`0600` and advances the change counter.
 
 The [file boundary](../../tools/sqlite-lean/SqliteSession/SnapshotFile.lean)
 rejects symlinks in the path, nonregular or multiply linked files, missing
@@ -229,7 +232,9 @@ These checks do not lock the database or compare inode identity. Path
 inspection and replacement can race. Concurrent SQLite, other writers and
 untrusted directories are unsupported. There is no journal, recovery,
 `fsync` or crash-durability guarantee. An interruption or cleanup failure
-can leave a staging file. The driver never recovers from it automatically.
+can leave a staging file. If removal fails, the diagnostic includes both
+the publication error and the cleanup error. The driver never recovers
+from a staging file automatically.
 
 ### Profile selection
 

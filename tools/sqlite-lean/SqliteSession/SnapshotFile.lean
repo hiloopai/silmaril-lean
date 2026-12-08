@@ -83,7 +83,9 @@ private def replace (path : FilePath) (expected : Option Image) (bytes : ByteArr
     if expected.isNone then IO.FS.renameIfNew tmp path else IO.FS.rename tmp path
     return staged
   catch e =>
-    IO.FS.removeFile tmp
+    try IO.FS.removeFile tmp
+    catch cleanup =>
+      throw (IO.userError s!"{e} (staging cleanup failed: {cleanup})")
     throw e
 
 /-- Open after checking script framing. Only a successful rename advances the

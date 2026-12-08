@@ -132,6 +132,8 @@ def check_sample(sql, path):
     assert successful(run(SHELL, "create", path, "1", "2")) == ""
     session(path, "UPDATE sample SET amount=-7 WHERE id=1;", "changed")
     before = stamp(path)
+    assert session(path, "INSERT INTO sample VALUES(2,4),(1,NULL);", "error") == [
+        "NOT NULL constraint failed: sample.amount"]
     select = "SELECT * FROM sample LIMIT 1;"
     session(path, select, "error")  # No fallback to the fixed SELECT parser.
     assert json.loads(successful(run(SHELL, "query", path, select)))["rows"] == [[1, -7]]
@@ -279,6 +281,20 @@ def check_collision(path):
         assert stamp(path) == before and not stage(path).exists()
 
 
+def check_same_value(sql, path):
+    session(path, CREATE + ADD, "ok changed")
+    path.chmod(0o640)
+    before = stamp(path)
+    counter, cookie = header(path)
+    update = "UPDATE t SET x=1 WHERE rowid=1;"
+    assert session(path, "BEGIN;" + update + "ROLLBACK;", "ok changed ok")[1] == "1"
+    assert stamp(path) == before and path.stat().st_mode & 0o777 == 0o640
+    assert session(path, update, "changed") == ["1"]
+    assert path.stat().st_ino != before[0] and path.stat().st_mode & 0o777 == 0o600
+    assert header(path) == (counter + 1, cookie)
+    verify(sql, path, READ, "1\n")
+
+
 def check_stale(directory):
     # Block on reporting BEGIN after file admission, before the edit. The
     # first line exceeds stdout's pipe and libc buffer combined.
@@ -317,7 +333,7 @@ def check_stale(directory):
 
 def check_syscalls(sql, path):
     log = path.parent / "trace"
-    trace = ["strace", "-f", "-qq", "-o", log, "-e", "trace=rename,renameat2,write"]
+    trace = ["strace", "-f", "-qq", "-o", log, "-e", "trace=rename,renameat2,write,unlink,unlinkat"]
     session(path, CREATE, "error", trace + ["-e", "inject=renameat2:error=ENOSYS"])
     assert not path.exists() and not stage(path).exists()
     session(path, CREATE, "ok", trace)
@@ -325,8 +341,15 @@ def check_syscalls(sql, path):
     assert calls.index("RENAME_NOREPLACE) = 0") < calls.index("write(1,")
     fail = trace + ["-e", "inject=rename:error=EIO:when=1"]
     before = stamp(path)
-    session(path, ADD, "error", fail)
+    primary, = session(path, ADD, "error", fail)
     assert stamp(path) == before and not stage(path).exists()
+    both = fail + ["-e", "inject=unlink,unlinkat:error=EACCES"]
+    errors = session(path, "BEGIN;" + ADD + "COMMIT;" + READ + "ROLLBACK;",
+                     "ok changed error rows ok", both)
+    assert errors[2].startswith(primary + " (staging cleanup failed:"), errors
+    assert errors[3]["rows"] == [[1]] and stamp(path) == before
+    assert stage(path).is_file()
+    stage(path).unlink()
     results = session(path, "BEGIN; SAVEPOINT m;" + ADD + "COMMIT;" + READ + "RELEASE m; COMMIT;",
                       "ok ok changed error rows ok ok", fail)
     assert results[3].startswith("publication failed:") and results[4]["rows"] == [[1]]
@@ -335,7 +358,7 @@ def check_syscalls(sql, path):
     calls = log.read_text()
     assert calls.index("rename(") < calls.index("write(1,")
     verify(sql, path, READ, "1\n1\n")
-    print("Rename ordering, injected creation/replacement failures and COMMIT retry passed.")
+    print("Rename ordering, injected creation/replacement/cleanup failures and COMMIT retry passed.")
 
 
 def main():
@@ -349,6 +372,7 @@ def main():
         check_limits(sql, directory / "limits")
         check_admission(sql, directory)
         check_collision(directory / "collision")
+        check_same_value(sql, directory / "same")
         check_stale(directory)
         if "--trace" in sys.argv:
             check_syscalls(sql, directory / "fault")
