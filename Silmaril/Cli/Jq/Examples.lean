@@ -20,13 +20,17 @@ open Silmaril.Cli.Institution (Level Model)
 
 /-! ## Option parsing and normalization tests -/
 
-/-- Short-option clustering (`-nrcS`). -/
+/-- Short-option clustering (`-nc` and `-rS`). -/
 example :
-    (match normalize TtyCtx.pipes none (parseArgs ["-nrcS", "."]) with
-    | .run p =>
-      (p.filter, p.inputMode, p.outputMode.indent, p.outputMode.stringMode, p.outputMode.sortKeys)
-    | _ => (.defaultIdentity, .rawLines, .tab, .json, false)) =
-      (.inline ".", .nullInput false false false, .compact, .raw, true) := by decide
+    (match normalize TtyCtx.pipes none (parseArgs ["-nc", "."]) with
+    | .run p => (p.filter, p.inputMode, p.outputMode.indent)
+    | _ => (.defaultIdentity, .rawLines, .tab)) =
+      (.inline ".", .nullInput false false false, .compact) := by decide
+
+example :
+    (match normalize TtyCtx.pipes none (parseArgs ["-rS", "."]) with
+    | .run p => (p.outputMode.stringMode, p.outputMode.sortKeys)
+    | _ => (.json, false)) = (.raw, true) := by decide
 
 /-- Separate `-L dir` and multiple `-L` paths preserve order. -/
 example :
