@@ -268,7 +268,7 @@ wrapping in `Discrete`, avoiding Lean's `def`-transparency issues with
 instance (S : SqlOpSig BaseSorts) : Category.{0} (Interp S) where
   Hom A B := PLift (A = B)
   id _ := ⟨rfl⟩
-  comp ⟨h₁⟩ ⟨h₂⟩ := ⟨h₁.trans h₂⟩
+  comp h₁ h₂ := ⟨h₁.down.trans h₂.down⟩
   id_comp _ := rfl
   comp_id _ := rfl
   assoc _ _ _ := rfl
@@ -282,7 +282,7 @@ on the PLift equality morphisms.
 Source: Goguen–Burstall, App. A1, Definition 54 (for EQ). -/
 def Interp.reductFunctor (σ : S ⟶ T) : Interp T ⥤ Interp S where
   obj M := M.reduct σ
-  map ⟨h⟩ := ⟨congrArg (Interp.reduct σ) h⟩
+  map h := ⟨congrArg (Interp.reduct σ) h.down⟩
   map_id _ := rfl
   map_comp _ _ := rfl
 
