@@ -731,6 +731,11 @@ structure Backend : Type 1 where
   buildConfig : String := ""
   /-- Validate `$JQ_COLORS`; `false` emits `"Failed to set $JQ_COLORS\n"` to stderr. -/
   validateJqColors : Option String → Bool := fun _ => true
+  /-- Decode `-f` / `--from-file` bytes into filter source text (defaults to UTF-8). -/
+  decodeFilter : Bytes → Except String String := fun bs =>
+    match String.fromUTF8? ⟨bs.toArray⟩ with
+    | some s => .ok s
+    | none => .error "invalid UTF-8"
 
 /-! ## Operational execution -/
 
@@ -899,9 +904,9 @@ def execRunPlanWith (B : Backend) (read : String → Option Bytes) (jqColors : O
           match read path with
           | none => .error ("jq: Could not open file " ++ path ++ ": No such file or directory\n")
           | some bs =>
-            match String.fromUTF8? ⟨bs.toArray⟩ with
-            | some s => .ok s
-            | none => .error ("jq: Could not decode filter file " ++ path ++ " as UTF-8\n")
+            match B.decodeFilter bs with
+            | .ok s => .ok s
+            | .error msg => .error ("jq: Could not decode filter file " ++ path ++ ": " ++ msg ++ "\n")
       match filterSrc with
       | .error msg => { stderr := colorWarn ++ utf8 msg, exit := 2 }
       | .ok src =>

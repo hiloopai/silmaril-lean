@@ -7,7 +7,7 @@ public import Silmaril.Cli.Jq.Thms
 
 Demonstrates the `Backend` integration API with a minimal toy value/filter backend (`toyBackend`)
 and exercises option parsing, normalization, option interactions, exit statuses, multi-input `-e`
-tracking, error paths, and `L3 → L2 / L1` institution transfers via kernel-checked `rfl` tests.
+tracking, error paths, and `L3 → L2 / L1` institution transfers via kernel-checked tests.
 -/
 
 @[expose] public section
@@ -22,7 +22,7 @@ open Silmaril.Cli.Institution (Level Model)
 
 /-- Short-option clustering and attached `-L` directory. -/
 example :
-    normalize TtyCtx.pipes none (parseArgs ["-nrcSL/opt/jq", "."]) =
+    normalize TtyCtx.pipes none (parseArgs ["-nrcSL/d", "."]) =
       .run {
         filter := .inline "."
         inputMode := .nullInput false false false
@@ -40,7 +40,7 @@ example :
         bindings := []
         positionals := []
         inputSources := .stdin
-        libPaths := ["/opt/jq"]
+        libPaths := ["/d"]
         debug := {}
       } := by decide
 
@@ -133,12 +133,19 @@ example :
     | .run p => p.inputMode
     | _ => .rawLines) = .jsonStreamSlurp true true := by decide
 
-/-- Named bindings are first-wins; `--args` and `--jsonargs` can be switched mid-command. -/
+/-- Named bindings are first-wins. -/
 example :
     (match normalize TtyCtx.pipes none
-      (parseArgs ["--arg", "x", "first", "--argjson", "x", "{bad", "--args", ".", "a", "--jsonargs", "1"]) with
-    | .run p => (p.bindings, p.positionals)
-    | _ => ([], [])) = ([.arg "x" "first"], [.string "a", .json "1"]) := by decide
+      (parseArgs ["--arg", "x", "first", "--argjson", "x", "{bad", "."]) with
+    | .run p => p.bindings
+    | _ => []) = [.arg "x" "first"] := by decide
+
+/-- `--args` and `--jsonargs` can be switched mid-command. -/
+example :
+    (match normalize TtyCtx.pipes none
+      (parseArgs ["--args", ".", "a", "--jsonargs", "1"]) with
+    | .run p => p.positionals
+    | _ => []) = [.string "a", .json "1"] := by decide
 
 /-- Early-exit info options win even with trailing unknown flags. -/
 example :
@@ -162,7 +169,7 @@ example :
 inductive ToyVal where
   | null
   | bool (b : Bool)
-  | str (s : String)
+  | bytes (bs : Bytes)
 deriving DecidableEq, Repr
 
 /-- Minimal compiled filter set for end-to-end CLI tests. -/
@@ -175,43 +182,39 @@ inductive ToyProg where
   | haltWith (code : Int)
 deriving DecidableEq, Repr
 
-/-- Toy `Backend` instantiation for kernel-checked CLI tests. -/
+/-- Pure byte-level toy `Backend` instantiation for kernel-checked CLI tests:
+`[116]` = `true`, `[102]` = `false`, `[110]` = `null`, `[116, 102]` = `true` then `false`,
+`[98, 116]` = parse error then `true`. -/
 def toyBackend : Backend where
   Val := ToyVal
   Compiled := ToyProg
   nullVal := .null
   isFalsy
     | .null | .bool false => true
-    | .bool true | .str _ => false
-  ofString s := .str s
-  loadRawFile bs := .str (String.fromUTF8? ⟨bs.toArray⟩ |>.getD "")
+    | .bool true | .bytes _ => false
+  ofString s := .bytes (s.toList.map fun c => UInt8.ofNat c.toNat)
+  loadRawFile bs := .bytes bs
   parseJson
     | "null" => .ok .null
     | "true" => .ok (.bool true)
     | "false" => .ok (.bool false)
     | other => .error ("invalid toy JSON: " ++ other)
-  loadSlurpFile bs :=
-    match String.fromUTF8? ⟨bs.toArray⟩ with
-    | some s => .ok (.str s)
-    | none => .error "bad utf8"
+  loadSlurpFile bs := .ok (.bytes bs)
   readInputs mode sources :=
     match sources with
     | [(_, bs)] =>
-      match String.fromUTF8? ⟨bs.toArray⟩ with
-      | none => .error "bad utf8"
-      | some s =>
-        match mode with
-        | .rawLines | .rawSlurp => .ok [.value (.str s)]
-        | _ =>
-          match s with
-          | "" => .ok []
-          | "true" => .ok [.value (.bool true)]
-          | "false" => .ok [.value (.bool false)]
-          | "null" => .ok [.value .null]
-          | "true false" => .ok [.value (.bool true), .value (.bool false)]
-          | "bad" => .ok [.parseError "unexpected token"]
-          | "bad true" => .ok [.parseError "unexpected token", .value (.bool true)]
-          | other => .ok [.value (.str other)]
+      match mode with
+      | .rawLines | .rawSlurp => .ok [.value (.bytes bs)]
+      | _ =>
+        match bs with
+        | [] => .ok []
+        | [116] => .ok [.value (.bool true)]
+        | [102] => .ok [.value (.bool false)]
+        | [110] => .ok [.value .null]
+        | [116, 102] => .ok [.value (.bool true), .value (.bool false)]
+        | [98] => .ok [.parseError "unexpected token"]
+        | [98, 116] => .ok [.parseError "unexpected token", .value (.bool true)]
+        | other => .ok [.value (.bytes other)]
     | _ => .ok []
   compile src _ _ :=
     match src with
@@ -232,25 +235,29 @@ def toyBackend : Backend where
       | .bool true => { outputs := [.bool true] }
       | _ => { outputs := [] }
     | .failRuntime => { term := .runtimeError "boom" }
-    | .haltWith c => { term := .halt (some c) (some (utf8 "halted\n")) }
+    | .haltWith c => { term := .halt (some c) (some [104, 10]) }
   formatValue outMode v :=
     let sep : Bytes :=
       match outMode.separator with
-      | .newline => utf8 "\n"
+      | .newline => [10]
       | .none => []
       | .nul => [0]
     match v with
-    | .null => .ok (utf8 "null" ++ sep)
-    | .bool true => .ok (utf8 "true" ++ sep)
-    | .bool false => .ok (utf8 "false" ++ sep)
-    | .str s =>
-      if outMode.separator == .nul && s.toList.contains (Char.ofNat 0) then
+    | .null => .ok ([110] ++ sep)
+    | .bool true => .ok ([116] ++ sep)
+    | .bool false => .ok ([102] ++ sep)
+    | .bytes bs =>
+      if outMode.separator == .nul && bs.contains (0 : UInt8) then
         .error "Cannot dump a string containing NUL with --raw-output0 option"
       else
         match outMode.stringMode with
-        | .raw => .ok (utf8 s ++ sep)
-        | .json | .rawAscii => .ok (utf8 ("\"" ++ s ++ "\"") ++ sep)
+        | .raw => .ok (bs ++ sep)
+        | .json | .rawAscii => .ok ([34] ++ bs ++ [34] ++ sep)
   buildConfig := "toy-config"
+  decodeFilter
+    | [102] => .ok "false"
+    | [46] => .ok "."
+    | _ => .error "unsupported toy filter bytes"
 
 /-- Path convention mapping any filename to root `"."`. -/
 def dotConv : PathConv := fun p => some ⟨".", [p]⟩
@@ -260,48 +267,49 @@ def dotConv : PathConv := fun p => some ⟨".", [p]⟩
 /-- `-V` prints `jq-1.8.1\n` and exits `0`. -/
 example :
     exec toyBackend TtyCtx.pipes dotConv { args := ["-V"] } =
-      { stdout := utf8 "jq-1.8.1\n", stderr := [], exit := 0 } := by decide
+      { stdout := utf8 "jq-1.8.1\n", stderr := [], exit := 0 } := by
+  simp [exec, normalize, parseArgs, jqVersion]
 
 /-- `-e` with truthy output exits `0`, falsy exits `1`, empty output exits `4`. -/
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "."], stdin := utf8 "true" }).exit = 0 := by decide
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "."], stdin := [116] }).exit = 0 := by decide
 
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "."], stdin := utf8 "false" }).exit = 1 := by decide
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "."], stdin := [102] }).exit = 1 := by decide
 
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "empty"], stdin := utf8 "true" }).exit = 4 := by decide
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "empty"], stdin := [116] }).exit = 4 := by decide
 
 /-- Multi-input `-e`: second input emits nothing, so `lastResult` from first (`true`) yields exit `0`. -/
 example :
     (exec toyBackend TtyCtx.pipes dotConv
-      { args := ["-e", "select(.)"], stdin := utf8 "true false" }).exit = 0 := by decide
+      { args := ["-e", "select(.)"], stdin := [116, 102] }).exit = 0 := by decide
 
 /-- Compile error exits `3`, runtime error exits `5`, `halt_error(7)` exits `7`. -/
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["???"], stdin := utf8 "true" }).exit = 3 := by decide
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["???"], stdin := [116] }).exit = 3 := by decide
 
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["error"], stdin := utf8 "true" }).exit = 5 := by decide
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["error"], stdin := [116] }).exit = 5 := by decide
 
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["halt7"], stdin := utf8 "true" }).exit = 7 := by decide
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["halt7"], stdin := [116] }).exit = 7 := by decide
 
 /-- Missing `-f` filter file exits `2`; present `-f` file runs the filter. -/
 example :
     (exec toyBackend TtyCtx.pipes dotConv { args := ["-f", "missing.jq"] }).exit = 2 := by decide
 
 example :
-    let fs := Fs.ofList [(⟨".", ["f.jq"]⟩, utf8 "false")]
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["-ef", "f.jq"], stdin := utf8 "true", fs := fs }).exit = 1 := by decide
+    let fs := Fs.ofList [(⟨".", ["f.jq"]⟩, [102])]
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["-ef", "f.jq"], stdin := [116], fs := fs }).exit = 1 := by decide
 
 /-- Parse error is fatal (exit `5`) normally, but non-fatal under `--seq` (continues to `true`, exit `0`). -/
 example :
-    (exec toyBackend TtyCtx.pipes dotConv { args := ["."], stdin := utf8 "bad true" }).exit = 5 := by decide
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["."], stdin := [98, 116] }).exit = 5 := by decide
 
 example :
-    let r := exec toyBackend TtyCtx.pipes dotConv { args := ["--seq", "."], stdin := utf8 "bad true" }
-    (r.stdout, r.exit) = (utf8 "true\n", 0) := by decide
+    let r := exec toyBackend TtyCtx.pipes dotConv { args := ["--seq", "."], stdin := [98, 116] }
+    (r.stdout, r.exit) = ([116, 10], 0) := by decide
 
 /-- First-wins `--arg` prevents invalid duplicate `--argjson` from causing a usage error. -/
 example :
