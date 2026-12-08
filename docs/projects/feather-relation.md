@@ -675,23 +675,68 @@ are arbitrary. The proof has three steps:
 
 It needs no reader completeness.
 
-The Zstd and mixed points have no completeness or uniqueness theorem. The
-Zstd point's buffers use the dictionary-free Huffman frame relation
-`CheckedFrame.Huffman.FrameWire`. `FrameWire.unique_of` reduces its
-determinacy to one open obligation, `Task.CompressedBlockDeterminate`: a
-single compressed block's result is determined by its limits, prior state and
-body. Everything else is proved unconditionally:
+The BUFFER/ZSTD point is functional as well (`V2.Zstd.Rel.unique`,
+`V2.Zstd.flattenRel_unique`). `limits` and `input` are fixed, and both
+witnesses are arbitrary. The proof has three steps:
+
+* The footer span, footer and Schema size are fixed by their reads.
+* Each record's metadata size is fixed by its envelope.
+* `BodyCompression.BatchWire` over the same schema, record and body bytes
+  fixes the fields, metadata and columns. The expanded buffers are fixed by
+  contents (`BodyCompression.BufferWire.unique`, `BuffersWire.unique`): the
+  empty, `-1` passthrough and announced-size cases are disjoint, and a Zstd
+  payload is one dictionary-free Huffman frame under `zstdLimits`.
+
+The Zstd point has no completeness theorem. The mixed point has neither
+completeness nor uniqueness, because it would need the per-record codec
+readers to be disjoint. The Zstd point's buffers use the dictionary-free
+Huffman frame relation `CheckedFrame.Huffman.FrameWire`, and that relation is
+now determinate:
+`FrameWire.unique` says the limits and the input fix a frame's output and
+header. `FrameWire.unique_of` reduces this to
+`Task.CompressedBlockDeterminate` (a single compressed block's result is
+determined by its limits, prior state and body), which
+`Task.compressedBlockDeterminate` proves. Proved directly in the frame:
 
 * the magic and the header parse;
 * the block chain, with its rolling state and residual output budget;
 * raw and RLE blocks (`plainBlock_unique`);
 * the output concatenation and the trailer.
 
-The obligation needs determinacy of the literal section (`LiteralState.Wire`;
-its Huffman-tree and FSE-weight steps already have `tree_unique` and
-`emits_unique`) and of the sequence section and its execution
-(`CompressedBlock.Huffman.Internal.SequenceWire`). Neither is proved yet. On the
-LZ4 path, two codec levels are complete:
+The obligation needs determinacy of the literal section (`LiteralState.Wire`)
+and of the sequence section and its execution
+(`CompressedBlock.Huffman.Internal.SequenceWire`).
+
+The literal section is now proved determinate (`LiteralState.Wire.unique`).
+The proof covers:
+
+* raw and RLE prefixes (`plain_unique`);
+* compressed and treeless envelopes (`envelope_unique`);
+* the tree description, since `readTable` is a function;
+* the one- and four-stream layout (`streams_unique`);
+* Huffman stream decoding (`SingleStream.StreamWire.unique_of_table`). Every
+  table that `readTable` returns satisfies `TableWire`, whose left-aligned
+  code intervals are disjoint, so the code is prefix-free;
+* the reverse-bit start (`ReverseBits.StartWire.unique`).
+
+The sequence section is determinate. Its prefix is
+determined by the prior state and its bytes
+(`SequenceTables.Repeat.SectionWire.unique`): the count
+(`SequenceCountWire.unique`), the mode byte, and each alphabet's table. The
+table may be predefined, RLE, transmitted or repeated, and is fixed by
+`SequenceTables.TableWire.unique`, `FseTable.NCount.Prefix.Valid.unique` and
+`FseTable.TableWire.unique`. The next table state is determined too
+(`StateUpdate.unique`). The FSE payload decodes in one way for a fixed section
+(`SequenceDecode.PayloadWire.unique`). Its parts are the stream start, the
+initial states, the rows, the extra bits and the state transitions, and the
+section's count fixes the shape. Execution is determinate too
+(`Sequence.Runs.unique`): repeat offsets, literal extents and history
+matches. Together these give `CompressedBlock.Internal.SequenceWire.unique`
+and `CompressedBlock.Huffman.BlockWire.unique`. Only the existing
+dictionary-free relations are covered. Dictionaries, skippable frames and
+multi-frame payloads are not admitted.
+
+On the LZ4 path, two codec levels are complete:
 
 * the raw block decoder: `Lz4Raw.decode_eq_ok_iff` characterizes
   `Lz4Raw.decode` by the wire grammar, the denotation and the sizes;

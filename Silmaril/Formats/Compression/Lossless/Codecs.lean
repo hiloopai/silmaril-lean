@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Compression.Lossless.Codecs.Thms
 public import Silmaril.Formats.Compression.Lossless.Codecs.Bundled.Defs
+public import Silmaril.Formats.Compression.Lossless.Codecs.Scsu.Thms
 
 /-! # Concrete lossless codecs
 

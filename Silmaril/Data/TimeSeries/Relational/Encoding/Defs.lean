@@ -47,12 +47,7 @@ abbrev PackedSeries (Time : Type u) (Value : Type v) :=
 
 namespace Series
 
-variable {m n : Nat} {Time Value : Type*}
-
-/-- Reindex a series along a map of observation positions (for example, a permutation
-or slice of indices). -/
-def reindex (order : Fin m → Fin n) (s : Series n Time Value) : Series m Time Value :=
-  ⟨fun i => s.get (order i)⟩
+variable {n : Nat} {Time Value : Type*}
 
 /-- Convert a finite series into a list of observations in index order. -/
 def toList (s : Series n Time Value) : List (Observation Time Value) :=

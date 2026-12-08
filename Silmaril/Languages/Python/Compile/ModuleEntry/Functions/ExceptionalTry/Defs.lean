@@ -285,6 +285,7 @@ inductive Step (scope : Scope) where
   | raiseName (operand : RaiseName scope)
   | raiseCall (call : RaiseCall scope)
   | raiseInactive
+  | deleteName (name : Name) (reference : GlobalReference scope name)
 
 /-- Only the protected suite of a module-level try starts without an
 active exception in this standalone module profile. -/
@@ -304,10 +305,17 @@ inductive Suite (scope : Scope) (allowInactiveRaise : Bool) : List Stmt → List
   | raiseInactive {source rest tail} (form : source = .raise_ none none)
       (inactive : allowInactiveRaise = true) (remaining : Suite scope allowInactiveRaise rest tail) :
       Suite scope allowInactiveRaise (source :: rest) (.raiseInactive :: tail)
+  | deleteName {name rest tail} (reference : GlobalReference scope name)
+      (remaining : Suite scope allowInactiveRaise rest tail) :
+      Suite scope allowInactiveRaise (.deleteTargets [.name name] :: rest) (.deleteName name reference :: tail)
 
 def suite? (scope : Scope) (allowInactiveRaise : Bool) :
     (source : List Stmt) → Option {actions // Suite scope allowInactiveRaise source actions}
   | [] => some ⟨[], .nil⟩
+  | .deleteTargets [.name name] :: rest => do
+    let reference ← globalReference? scope name
+    let tail ← suite? scope allowInactiveRaise rest
+    return ⟨.deleteName name reference :: tail.val, .deleteName reference tail.property⟩
   | statement :: rest => do
     let tail ← suite? scope allowInactiveRaise rest
     if allowed : scalarStatement statement = true then

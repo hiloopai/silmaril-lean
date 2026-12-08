@@ -134,6 +134,87 @@ private def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
   | .ok { outputs := [], error? := some (.unboundVar "missing") } => true
   | _ => false
 
+/-! ## Lexical binding and destructuring (`as`, `[...]`, `{...}`, `?//`) -/
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean ". as $x | $x + 1" (jNum 5) == some [jNum 6]
+
+-- `as` preserves `.` in its body.
+#guard runOkLean ".a as $x | .b + $x" (jObj [("a", jNum 10), ("b", jNum 20)]) == some [jNum 30]
+
+-- Multi-value generator on LHS of `as` runs body once per output.
+#guard runOkLean "(10, 20) as $x | . + $x" (jNum 1) == some [jNum 11, jNum 21]
+
+-- Lexical shadowing: inner `$x` shadows outer `$x`.
+#guard runOkLean ". as $x | ($x + 1) as $x | $x" (jNum 1) == some [jNum 2]
+
+-- Body of `as` is a full `Query` (including `,`).
+#guard runOkLean ". as $x | $x + 1, $x + 2" (jNum 1) == some [jNum 2, jNum 3]
+
+-- Array destructuring (including missing trailing elements -> `null`).
+#guard runOkLean ". as [$a, $b] | [$a, $b]" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jNum 1, jNum 2]]
+#guard runOkLean ". as [$a, $b] | [$a, $b]" (jArr [jNum 1]) == some [jArr [jNum 1, .null]]
+
+-- Nested object/array destructuring, shorthand `{$a, $b}`, `{$a: pat}`, and computed key.
+#guard runOkLean ". as {a: $x, b: [$y, $z]} | [$x, $y, $z]"
+  (jObj [("a", jNum 1), ("b", jArr [jNum 2, jNum 3])]) ==
+  some [jArr [jNum 1, jNum 2, jNum 3]]
+#guard runOkLean ". as {$a, $b} | $a + $b" (jObj [("a", jNum 1), ("b", jNum 2)]) == some [jNum 3]
+#guard runOkLean ". as {$a: {x: $v}} | [$a, $v]"
+  (jObj [("a", jObj [("x", jNum 1)])]) ==
+  some [jArr [jObj [("x", jNum 1)], jNum 1]]
+#guard runOkLean ". as {(.k): $v} | $v"
+  (jObj [("k", .str "a"), ("a", jNum 99)]) == some [jNum 99]
+
+-- Alternative destructuring (`?//`): matching branch binds its vars; unbound branch vars default to `null`.
+#guard runOkLean ". as {a: $x} ?// [$x, $y] | [$x, $y]" (jArr [jNum 1, jNum 2]) ==
+  some [jArr [jNum 1, jNum 2]]
+#guard runOkLean ". as {a: $x} ?// [$x, $y] | [$x, $y]" (jObj [("a", jNum 9)]) ==
+  some [jArr [jNum 9, .null]]
+
+-- Alternative destructuring: when all branches fail, yields the last branch's runtime error.
+#guard
+  match run ". as {a: $x} ?// [$x, $y] | [$x, $y]" (jNum 42) with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+
+-- Null destructuring yields `null` for bound variables.
+#guard runOkLean ". as [$a, $b] | [$a, $b]" .null == some [jArr [.null, .null]]
+#guard runOkLean ". as {a: $x} | $x" .null == some [.null]
+
+/-! ## Stateful stream folds (`reduce` and `foreach`) -/
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean "reduce .[] as $x (0; . + $x)" (jArr [jNum 1, jNum 2, jNum 3, jNum 4]) ==
+  some [jNum 10]
+#guard runOkLean "reduce .[] as $x (0; . + $x)" (jArr []) == some [jNum 0]
+#guard runOkLean "reduce .[] as [$a, $b] (0; . + $a * $b)"
+  (jArr [jArr [jNum 1, jNum 2], jArr [jNum 3, jNum 4]]) == some [jNum 14]
+#guard runOkLean "reduce .xs[] as $x (.k; . + $x)"
+  (jObj [("k", jNum 10), ("xs", jArr [jNum 1, jNum 2])]) == some [jNum 13]
+
+-- Multi-output update in `reduce` keeps the last output; `empty` update resets accumulator to `null`.
+#guard runOkLean "reduce .[] as $x (0; ., . + $x)" (jArr [jNum 1, jNum 2]) == some [jNum 3]
+#guard runOkLean "reduce .[] as $x (0; empty)" (jArr [jNum 1, jNum 2]) == some [.null]
+#guard runOkLean "reduce .[] as $x (10; if $x == 2 then empty else . + $x end)"
+  (jArr [jNum 1, jNum 2, jNum 3]) == some [jNum 3]
+
+-- `foreach` 2-arg (default extract `.`) and 3-arg (explicit extract with `$x` in scope).
+#guard runOkLean "[foreach .[] as $x (0; . + $x)]" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jNum 1, jNum 3, jNum 6]]
+#guard runOkLean "[foreach .[] as $x (0; . + $x; [., $x])]" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jArr [jNum 1, jNum 1], jArr [jNum 3, jNum 2], jArr [jNum 6, jNum 3]]]
+#guard runOkLean "[foreach .[] as $x (0; . + $x; .)]" (jArr []) == some [jArr []]
+
+-- Multi-output update/extract and `empty` update reset in `foreach`.
+#guard runOkLean "[foreach .[] as $x (0; ., . + $x; .)]" (jArr [jNum 1, jNum 2]) ==
+  some [jArr [jNum 0, jNum 1, jNum 1, jNum 3]]
+#guard runOkLean "[foreach .[] as $x (0; . + $x; ., . * 10)]" (jArr [jNum 1, jNum 2]) ==
+  some [jArr [jNum 1, jNum 10, jNum 3, jNum 30]]
+#guard runOkLean "[foreach .[] as $x (10; if $x == 2 then empty else . + $x end; .)]"
+  (jArr [jNum 1, jNum 2, jNum 3]) == some [jArr [jNum 11, jNum 3]]
+
 /-! ## Carrier agreement and key-order fidelity on `Silmaril.Formats.Json.Tree.Rfc` -/
 
 private def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=

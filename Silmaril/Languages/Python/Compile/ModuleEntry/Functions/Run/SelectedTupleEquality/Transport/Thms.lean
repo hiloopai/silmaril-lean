@@ -103,7 +103,7 @@ theorem reraise_pair {scope : Source.Scope} (table : CodeTable) (session : Sessi
     (actual : Core.Module.TupleDispatch.Object) (expected : List Element) :
     let pending : Completion := .raised (.raisedInstance (.assertionTuplePair actual expected))
     advanceTry (scope := scope) table (.suite session [.reraise] (.arm [] (some name) (some pending))) =
-      ([], .done (session.unbindGlobal name) pending) := rfl
+      ([], .done (clearHandlerTarget session name) pending) := rfl
 
 theorem cleanup_pair {scope : Source.Scope} (table : CodeTable) (session : Session)
     (actual : Core.Module.TupleDispatch.Object) (expected : List Element) :

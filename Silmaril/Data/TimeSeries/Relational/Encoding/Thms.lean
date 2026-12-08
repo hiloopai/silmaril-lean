@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Data.TimeSeries.Thms
 public import Silmaril.Data.TimeSeries.Relational.Encoding.Defs
 import Silmaril.Proofs.Data.TimeSeries.Relational.Encoding.Laws
 
@@ -27,15 +28,7 @@ open Silmaril.Data.TimeSeries.Relational.Encoding
 
 namespace Series
 
-variable {k m n : Nat} {Time Value : Type*}
-
-@[simp] theorem get_reindex (order : Fin m → Fin n) (s : Series n Time Value) (i : Fin m) :
-    (s.reindex order).get i = s.get (order i) := rfl
-
-@[simp] theorem reindex_id (s : Series n Time Value) : s.reindex id = s := rfl
-
-theorem reindex_reindex (e₁ : Fin m → Fin n) (e₂ : Fin k → Fin m) (s : Series n Time Value) :
-    (s.reindex e₁).reindex e₂ = s.reindex (e₁ ∘ e₂) := rfl
+variable {m n : Nat} {Time Value : Type*}
 
 /-- Permutation of observation indices preserves duplicate-freeness of timestamps. -/
 theorem nodup_timestamps_reindex_iff (s : Series n Time Value) (order : Fin m ≃ Fin n) :

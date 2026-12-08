@@ -2062,10 +2062,19 @@ makes no semantic claim.
 
 ### I4: the located lowering driver for the all-`i32` `if` model (`IteLowerAt`)
 
-`lowerIT_of (c a b) (hr : iNoRot c a b = true) (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) :
-Task.lowerIT c a b` proves that production `Lower.lowerModule` returns exactly `itLowered c a b`
-on every module `SameUpToLoc` `iAst c a b`. Its only premises are the explicit rotation and fuel
-bounds. The shared bound covers I2's elaboration (`iDepth ≤ 99998`) and the subtree lowering
+`lowerIT_of_all (c a b) (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) : Task.lowerIT c a b`
+proves that production `Lower.lowerModule` returns exactly `itLowered c a b` on every module
+`SameUpToLoc` `iAst c a b`, for every tree triple, **rotations included**. Its only premise is the
+fuel bound. The earlier `lowerIT_of`, under `iNoRot`, is a corollary.
+
+Rotations need no extra lemma:
+
+* `BTree.shaped_of_reloc_all` (#9533) gives the subtrees' shapes;
+* #9534's located `elabFuncWith_ite` elaborates them;
+* the shape-generic bridge `lowTyped_typedAt` and `lowerAt_rot` handle the rotation's lowering.
+
+`lowerIT_rot_representative` checks a rotated condition in the kernel, with its exact lowered code
+`local.get; local.get; i32.rotl; if (result i32) …`. The shared bound covers I2's elaboration (`iDepth ≤ 99998`) and the subtree lowering
 (`depth + 2 ≤ 99999`).
 
 The typed-body step is discharged by I3's `lowerAt_i32_if` (`IteTopLower`), whose statement is

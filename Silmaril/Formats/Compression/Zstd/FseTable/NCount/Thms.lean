@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Compression.Zstd.FseTable.NCount.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.FseTable.NCount.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.FseTable.NCount.Unique
 
 public section
 
@@ -19,5 +20,14 @@ theorem readTable_sound {limits : Limits} {input : List UInt8} {result : Prefix}
     (success : readTable limits input = .ok (result, table)) :
     result.Valid limits input ∧ TableWire result.distribution table ∧ table.WellFormed result.distribution :=
   Proofs.Formats.Compression.Zstd.FseTable.NCount.readTable_sound success
+
+/-- A valid normalized-count prefix is determined by its input (limits may
+differ): the accuracy log, the weights, the bits read, the bytes used and the
+remainder. -/
+theorem Prefix.Valid.unique {limits limits' : Limits} {input : List UInt8}
+    {result result' : Prefix}
+    (valid : result.Valid limits input) (valid' : result'.Valid limits' input) : result = result' :=
+  Proofs.Formats.Compression.Zstd.FseTable.NCount.Unique.prefixWire_unique valid.1 valid'.1
+    valid.2.1.1 valid'.2.1.1
 
 end Silmaril.Formats.Compression.Zstd.FseTable.NCount

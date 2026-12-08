@@ -46,11 +46,31 @@ theorem runSuite_append {state failure action : Type}
       | .error _ => first :=
   Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.ExceptionalTry.runSuite_append step initial earlier later
 
+/-- The suite does not change heap objects or lists. Deletion may settle
+pending global writes into the namespace before removing the binding. -/
 theorem ordinary_reached_carriers {scope : Source.Scope} (session : Session)
     (plan : Plan (Step scope)) :
     let outcome := Compile.ModuleEntry.Functions.Run.runExceptionalTry session plan
-    outcome.reached.heap = session.heap ∧ outcome.reached.lists = session.lists :=
+    outcome.reached.heap.clearGlobalWrites = session.heap.clearGlobalWrites ∧
+      outcome.reached.lists = session.lists :=
   Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.ExceptionalTry.ordinary_reached_carriers session plan
+
+/-- An absent module binding fails before the rest of the suite, even if a
+builtin of the same name is available. -/
+theorem seeded_delete_missing {scope : Source.Scope} (space : Namespace) (heap : Core.Closure.Heap)
+    {name : String} (reference : ModuleEntry.GlobalReference scope name) (rest : List (Step scope))
+    (missing : Core.Module.SeededCall.lookupBinding space.moduleGlobals name = none) :
+    runSuite (Seeded.exceptionalStep heap) space (.deleteName name reference :: rest) =
+      ⟨space, .error (.raised (.runtime (.nameError name)))⟩ := by
+  simp [runSuite, Seeded.exceptionalStep, Seeded.deleteModuleName, missing]
+
+theorem seeded_delete_reached {scope : Source.Scope} (space : Namespace) (heap : Core.Closure.Heap)
+    {name : String} (reference : ModuleEntry.GlobalReference scope name) (rest : List (Step scope))
+    {value : Core.Module.SeededCall.Value}
+    (present : Core.Module.SeededCall.lookupBinding space.moduleGlobals name = some value) :
+    runSuite (Seeded.exceptionalStep heap) space (.deleteName name reference :: rest) =
+      runSuite (Seeded.exceptionalStep heap) (space.unbindGlobal name) rest := by
+  simp [runSuite, Seeded.exceptionalStep, Seeded.deleteModuleName, present]
 
 theorem ordinary_settlement {scope : Source.Scope} (table : CodeTable) (session : Session)
     (plan : Plan (Step scope)) (rest : List (Instruction scope)) :

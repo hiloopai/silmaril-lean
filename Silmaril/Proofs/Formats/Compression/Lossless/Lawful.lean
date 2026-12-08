@@ -63,14 +63,14 @@ theorem ofWhole_deterministic (run : Checker) : (Run.ofWhole run).Deterministic 
 
 section Table
 
-variable {Id : Type}
+variable {α : Type v} {Id : Type}
 
-theorem table_lawful_of_le {t u : Table Id} (le : t.le u) (lawful : u.Lawful) : t.Lawful := by
+theorem table_lawful_of_le {t u : Table α Id} (le : t.le u) (lawful : u.Lawful) : t.Lawful := by
   intro id e h
   obtain ⟨f, hf, ef⟩ := le id e h
   exact lawful_of_le ef (lawful id f hf)
 
-theorem meet_lawful_left {t : Table Id} (u : Table Id) (lawful : t.Lawful) : (t.meet u).Lawful := by
+theorem meet_lawful_left {t : Table α Id} (u : Table α Id) (lawful : t.Lawful) : (t.meet u).Lawful := by
   intro id g h
   simp only [Table.meet, Table.lookup] at h
   cases ht : t.bindings id <;> cases hu : u.bindings id <;> simp [ht, hu] at h
@@ -79,7 +79,7 @@ theorem meet_lawful_left {t : Table Id} (u : Table Id) (lawful : t.Lawful) : (t.
   intro x y stored h h'
   exact lawful id e ht h.1 h'.1
 
-theorem join_lawful {t u : Table Id} (lt : t.Lawful) (lu : u.Lawful)
+theorem join_lawful {t u : Table α Id} (lt : t.Lawful) (lu : u.Lawful)
     (compatible : ∀ id e f, t.lookup id = some e → u.lookup id = some f → e.Compatible f) :
     (t.join u).Lawful := by
   intro id g h
@@ -96,7 +96,7 @@ theorem join_lawful {t u : Table Id} (lt : t.Lawful) (lu : u.Lawful)
     · exact (compatible id e f ht hu h' h).symm
     · exact lu id f hu h h'
 
-theorem fill_lawful {Id : Type} {P : PMap Id} (lawful : ∀ k e, P k = some e → e.Lawful) (k : Id) :
+theorem fill_lawful {Id : Type} {P : PMap α Id} (lawful : ∀ k e, P k = some e → e.Lawful) (k : Id) :
     (fill P k).Lawful := by
   unfold fill
   cases h : P k with

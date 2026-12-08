@@ -91,7 +91,7 @@ def ofWhole (run : Checker) : Impl Unit := fun input o =>
 end Run
 
 /-- Every bound extension of the table is lawful. -/
-def Table.Lawful {Id : Type} (t : Table Id) : Prop :=
+def Table.Lawful {α : Type v} {Id : Type} (t : Table α Id) : Prop :=
   ∀ id e, t.lookup id = some e → e.Lawful
 
 end Silmaril.Formats.Compression.Lossless

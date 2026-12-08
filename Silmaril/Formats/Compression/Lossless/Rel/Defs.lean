@@ -59,6 +59,15 @@ def EncodableWithin (R : Rel α) (size : α → Nat) (N : Nat) : Prop :=
 /-- Byte plaintexts: every plaintext of length at most `N` has some stored form. -/
 def EncodableUpTo (R : Rel Bytes) (N : Nat) : Prop := R.EncodableWithin List.length N
 
+/-- The identity byte codec. -/
+def identity : Rel Bytes := fun stored plain => plain = stored
+
+/-- Encode with `R`, then encode the intermediate bytes with `C`. -/
+def andThen (R : Rel α) (C : Rel Bytes) : Rel α := fun stored x => ∃ mid, C stored mid ∧ R mid x
+
+/-- Every plaintext has some stored form. -/
+def Total (R : Rel α) : Prop := ∀ x, ∃ stored, R stored x
+
 end Rel
 
 end Silmaril.Formats.Compression.Lossless

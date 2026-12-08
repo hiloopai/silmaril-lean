@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Compression.Zstd.Huffman.SingleStream.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.SingleStream.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.SingleStream.Unique
 
 public section
 
@@ -42,5 +43,16 @@ theorem decode_sound {limits : Limits} {tree : DirectWeights.Tree} {expected : N
     ∃ table cursor, TableWire tree table ∧ ReverseBits.StartWire input cursor ∧
       StreamWire table.entries cursor.bits out :=
   Proofs.Formats.Compression.Zstd.Huffman.SingleStream.decode_sound success
+
+/-- Over a table laid out by `TableWire`, a bit string decodes to at most one
+symbol sequence: the left-aligned code intervals are disjoint, so the code is
+prefix-free. -/
+theorem StreamWire.unique_of_table {tree : Weights.Tree} {table : Table}
+    (layout : TableWire tree table)
+    {bits : List Bit} {out out' : List UInt8} (wire : StreamWire table.entries bits out)
+    (wire' : StreamWire table.entries bits out') : out = out' :=
+  Proofs.Formats.Compression.Zstd.Huffman.SingleStream.Unique.stream_unique
+    (Proofs.Formats.Compression.Zstd.Huffman.SingleStream.Unique.canonical_of_table layout)
+    wire wire'
 
 end Silmaril.Formats.Compression.Zstd.Huffman.SingleStream

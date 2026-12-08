@@ -8,29 +8,33 @@ public import Mathlib.CategoryTheory.Types.Basic
 
 namespace Silmaril.Proofs.Formats.Compression.Lossless.Category
 
+universe u
+
+variable {α : Type u}
+
 open CategoryTheory
 open Silmaril.Formats.Compression.Lossless
 
-theorem id_rename (A : NamedFamily) : (𝟙 A : NamedFamily.Hom A A).rename = id := rfl
+theorem id_rename (A : NamedFamily α) : (𝟙 A : NamedFamily.Hom A A).rename = id := rfl
 
-theorem comp_rename {A B C : NamedFamily} (f : A ⟶ B) (g : B ⟶ C) :
+theorem comp_rename {A B C : NamedFamily α} (f : A ⟶ B) (g : B ⟶ C) :
     (f ≫ g : NamedFamily.Hom A C).rename = (g : NamedFamily.Hom B C).rename ∘ (f : NamedFamily.Hom A B).rename :=
   rfl
 
-theorem names_faithful {A B : NamedFamily} {f g : A ⟶ B} (h : names.map f = names.map g) : f = g := by
+theorem names_faithful {A B : NamedFamily α} {f g : A ⟶ B} (h : names.map f = names.map g) : f = g := by
   apply NamedFamily.Hom.ext
   have := congrArg (fun h : A.Names ⟶ B.Names => (ConcreteCategory.hom h : A.Names → B.Names)) h
   exact this
 
-theorem exact_id (A : NamedFamily) : (𝟙 A : NamedFamily.Hom A A).Exact :=
+theorem exact_id (A : NamedFamily α) : (𝟙 A : NamedFamily.Hom A A).Exact :=
   ⟨Function.bijective_id, fun _ => rfl⟩
 
-theorem exact_comp {A B C : NamedFamily} {f : A ⟶ B} {g : B ⟶ C}
+theorem exact_comp {A B C : NamedFamily α} {f : A ⟶ B} {g : B ⟶ C}
     (hf : (f : NamedFamily.Hom A B).Exact) (hg : (g : NamedFamily.Hom B C).Exact) :
     (f ≫ g : NamedFamily.Hom A C).Exact :=
   ⟨hg.1.comp hf.1, fun s => (hg.2 _).trans (hf.2 s)⟩
 
-theorem exact_isIso {A B : NamedFamily} {f : A ⟶ B} (hf : (f : NamedFamily.Hom A B).Exact) : IsIso f := by
+theorem exact_isIso {A B : NamedFamily α} {f : A ⟶ B} (hf : (f : NamedFamily.Hom A B).Exact) : IsIso f := by
   refine ⟨⟨exactInverse f hf, ?_, ?_⟩⟩
   · apply NamedFamily.Hom.ext
     funext s
@@ -40,7 +44,7 @@ theorem exact_isIso {A B : NamedFamily} {f : A ⟶ B} (hf : (f : NamedFamily.Hom
     exact (Equiv.ofBijective _ hf.1).apply_symm_apply t
 
 /-- Every isomorphism is an exact renaming. -/
-theorem iso_exact {A B : NamedFamily} (i : A ≅ B) : (i.hom : NamedFamily.Hom A B).Exact := by
+theorem iso_exact {A B : NamedFamily α} (i : A ≅ B) : (i.hom : NamedFamily.Hom A B).Exact := by
   have left : (i.inv : NamedFamily.Hom B A).rename ∘ (i.hom : NamedFamily.Hom A B).rename = id :=
     congrArg NamedFamily.Hom.rename i.hom_inv_id
   have right : (i.hom : NamedFamily.Hom A B).rename ∘ (i.inv : NamedFamily.Hom B A).rename = id :=
@@ -56,18 +60,18 @@ section PMap
 variable {K : Type}
 
 /-- Support inclusion preserves identities. -/
-theorem inclusion_refl (P : PMap K) : inclusion (le_refl P) = 𝟙 (ofPMap P) := NamedFamily.Hom.ext rfl
+theorem inclusion_refl (P : PMap α K) : inclusion (le_refl P) = 𝟙 (ofPMap P) := NamedFamily.Hom.ext rfl
 
 /-- Support inclusion preserves composition. -/
-theorem inclusion_trans {P Q R : PMap K} (pq : P ≤ Q) (qr : Q ≤ R) :
+theorem inclusion_trans {P Q R : PMap α K} (pq : P ≤ Q) (qr : Q ≤ R) :
     inclusion (pq.trans qr) = inclusion pq ≫ inclusion qr := NamedFamily.Hom.ext rfl
 
-theorem inclusion_rename {P Q : PMap K} (le : P ≤ Q) (k : (ofPMap P).Names) :
+theorem inclusion_rename {P Q : PMap α K} (le : P ≤ Q) (k : (ofPMap P).Names) :
     ((inclusion le : NamedFamily.Hom _ _).rename k).1 = k.1 := rfl
 
 /-- A support-inclusion morphism reflects the order: the embedding's image is
 the inclusion-on-support morphisms. -/
-theorem le_of_inclusion {P Q : PMap K} (f : ofPMap P ⟶ ofPMap Q)
+theorem le_of_inclusion {P Q : PMap α K} (f : ofPMap P ⟶ ofPMap Q)
     (along : ∀ k, ((f : NamedFamily.Hom _ _).rename k).1 = k.1) : P ≤ Q := by
   intro k
   cases hP : P k with
