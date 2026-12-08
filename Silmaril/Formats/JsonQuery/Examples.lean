@@ -43,14 +43,11 @@ example : queryPointerStrOnWireBytes sampleBytes "/a~1b/2" = .ok (wireNum 30) :=
 example : queryPointerStrOnRfcBytes sampleBytes "/a~1b/2" = .ok (rfcNum 30) := by cbv
 
 #guard match queryJqOnWireBytes ".\"a/b\"[-1]" sampleBytes with
-  | .ok { outputs := [v], error? := none } => v == wireNum 30
+  | .ok { outputs := [.scalar (some (.number d))], error? := none } => d == ⟨false, 30, 0⟩
   | _ => false
 
 #guard match queryJqOnRfcBytes ".\"a/b\"[-1]" sampleBytes with
-  | .ok { outputs := [v], error? := none } =>
-    match v with
-    | .scalar (some (.number d)) => d == ⟨false, 30, 0⟩
-    | _ => false
+  | .ok { outputs := [.scalar (some (.number d))], error? := none } => d == ⟨false, 30, 0⟩
   | _ => false
 
 example : querySqliteSingularOnWireBytes sampleBytes
@@ -73,8 +70,8 @@ example : queryPointerStrOnWireBytes sampleBytes "z" =
 example : queryJqOnWireBytes "1 / 2" sampleBytes =
     .error (.query (.unsupported "division operator (/)")) := by cbv
 
-/-- `jq` runtime errors remain inside `.ok outcome`, preserving outputs emitted
-before the error. -/
+-- `jq` runtime errors remain inside `.ok outcome`, preserving outputs emitted
+-- before the error.
 #guard match queryJqOnLeanJsonStr ".z, .z.bad" "{\"z\":1}" with
   | .ok out => out.outputs == [.num 1] && out.error?.isSome
   | .error _ => false
@@ -89,7 +86,7 @@ example : querySqliteSingularOnWireBytes dupBytes [.bareLabel "k"] =
     .error (.lookup (.duplicateKey "k")) := by cbv
 
 #guard match queryJqOnWireBytes ".k" dupBytes with
-  | .ok { outputs := [v], error? := none } => v == wireNum 2
+  | .ok { outputs := [.scalar (some (.number d))], error? := none } => d == ⟨false, 2, 0⟩
   | _ => false
 
 /-- Present JSON `null` vs. missing key: RFC 6901 and `JsonPathProfile` distinguish them;
@@ -115,25 +112,23 @@ while `jq` `.[0]` requires an array and fails on an object. -/
 example : queryPointerStrOnWireBytes zeroKeyBytes "/0" = .ok (wireNum 42) := by cbv
 
 #guard match queryJqOnWireBytes ".[\"0\"]" zeroKeyBytes with
-  | .ok { outputs := [v], error? := none } => v == wireNum 42
+  | .ok { outputs := [.scalar (some (.number d))], error? := none } => d == ⟨false, 42, 0⟩
   | _ => false
 
 #guard match queryJqOnWireBytes ".[0]" zeroKeyBytes with
   | .ok out => out.outputs.isEmpty && out.error?.isSome
   | .error _ => false
 
-/-- Object key order: `JsonWire.Ast` / `Json.Tree.Rfc` preserve insertion order
-(`["z", "a/b", "empty"]`), while `Lean.Json` stores keys in sorted `Ord String` order
-(`["a/b", "empty", "z"]`). -/
+-- Object key order: `JsonWire.Ast` / `Json.Tree.Rfc` preserve insertion order
+-- (`["z", "a/b", "empty"]`), while `Lean.Json` stores keys in sorted `Ord String` order
+-- (`["a/b", "empty", "z"]`).
 #guard match queryJqOnLeanJsonStr "keys_unsorted" "{\"z\":1,\"a/b\":[10,20,30],\"empty\":null}" with
   | .ok { outputs := [.arr #[.str "a/b", .str "empty", .str "z"]], error? := none } => true
   | _ => false
 
 #guard match queryJqOnWireBytes "keys_unsorted" sampleBytes with
   | .ok { outputs := [v], error? := none } =>
-    v == .list (.cons (.scalar (some (.string (JsonWire.stringUnits "z"))))
-      (.cons (.scalar (some (.string (JsonWire.stringUnits "a/b"))))
-        (.cons (.scalar (some (.string (JsonWire.stringUnits "empty")))) .nil)))
+    JsonWire.encode v == ⟨"[\"z\",\"a/b\",\"empty\"]".toUTF8⟩
   | _ => false
 
 end Silmaril.Formats.JsonQuery.Examples
