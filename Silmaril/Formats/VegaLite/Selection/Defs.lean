@@ -79,7 +79,6 @@ inductive BindingSpec (F : Type) where
   | input (binding : InputBinding)
   /-- Bind fields to individual input widgets. -/
   | fields (bindings : List (F × InputBinding))
-  deriving Repr
 
 /-- Brush mark configuration for interval selections. -/
 structure BrushConfig where
@@ -111,7 +110,6 @@ structure PointConfig (F : Type) where
   fields : Option (List F) := none
   /-- Multi-view resolution strategy. -/
   resolve : Option SelectionResolve := none
-  deriving Repr
 
 /-- Interval selection configuration (VL v5 `IntervalSelectionConfig`). -/
 structure IntervalConfig (F : Type) where
@@ -131,14 +129,12 @@ structure IntervalConfig (F : Type) where
   fields : Option (List F) := none
   /-- Multi-view resolution strategy. -/
   resolve : Option SelectionResolve := none
-  deriving Repr
 
 /-- A rich selection type with full configuration.  Extends
 `SelectionType` from the simple model. -/
 inductive SelectionConfig (F : Type) where
   | point (config : PointConfig F := {})
   | interval (config : IntervalConfig F := {})
-  deriving Repr
 
 /-- The full VL v5 selection parameter (rich model). -/
 structure Parameter (F : Type) where
@@ -152,7 +148,6 @@ structure Parameter (F : Type) where
   value : Option (Silmaril.Formats.Json.Scalar Silmaril.Formats.Json.Decimal) := none
   /-- Restrict selection to specific named views. -/
   views : Option (List String) := none
-  deriving Repr
 
 /-! ## Simple ↔ Rich morphisms -/
 
