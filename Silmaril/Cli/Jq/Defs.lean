@@ -296,7 +296,7 @@ inductive ParseResult where
 deriving DecidableEq, Repr, Inhabited
 
 /-- Positional argument collection mode after `<jq filter>`. -/
-private inductive PosArgMode where
+inductive PosArgMode where
   | files
   | strings
   | json
@@ -315,7 +315,7 @@ def isOptish (s : String) : Bool :=
   | _ => false
 
 /-- Parse decimal digits into a natural number, returning `none` if empty or non-digit. -/
-private def parseDecDigits : List Char → Nat → Option Nat
+def parseDecDigits : List Char → Nat → Option Nat
   | [], acc => some acc
   | c :: cs, acc =>
     if '0' ≤ c && c ≤ '9' then
@@ -351,12 +351,12 @@ def addLibPath (raw : RawFlags) (dir : String) : RawFlags :=
   { raw with libPathsSet := true, libPaths := raw.libPaths ++ [dir] }
 
 /-- Result of scanning a short-option cluster `-abc`. -/
-private inductive ShortStep where
+inductive ShortStep where
   | done (raw : RawFlags)
   | needLibDir (raw : RawFlags)
   | immediate (res : ParseResult)
 
-private def parseShortCluster (raw : RawFlags) : List Char → ShortStep
+def parseShortCluster (raw : RawFlags) : List Char → ShortStep
   | [] => .done raw
   | c :: cs =>
     match c with
@@ -381,7 +381,7 @@ private def parseShortCluster (raw : RawFlags) : List Char → ShortStep
       | _ => .done (addLibPath raw (String.ofList cs))
     | other => .immediate (.error (.unknownShort other))
 
-private def parseLoop (raw : RawFlags) (argsDone : Bool) (posMode : PosArgMode) :
+def parseLoop (raw : RawFlags) (argsDone : Bool) (posMode : PosArgMode) :
     List String → ParseResult
   | [] => .parsed raw
   | tok :: rest =>
@@ -760,7 +760,7 @@ def readFile (conv : PathConv) (i : Input) (path : String) : Option Bytes :=
   conv path >>= i.fs
 
 /-- Resolve all named bindings (`--arg`, `--argjson`, `--rawfile`, `--slurpfile`). -/
-private def resolveBindings (B : Backend) (read : String → Option Bytes) :
+def resolveBindings (B : Backend) (read : String → Option Bytes) :
     List VarBinding → Except String (List (String × B.Val))
   | [] => .ok []
   | b :: bs =>
@@ -790,7 +790,7 @@ private def resolveBindings (B : Backend) (read : String → Option Bytes) :
       .ok ((n, v) :: rest)
 
 /-- Resolve all positional arguments (`--args`, `--jsonargs`). -/
-private def resolvePositionals (B : Backend) :
+def resolvePositionals (B : Backend) :
     List PositionalArg → Except String (List B.Val)
   | [] => .ok []
   | .string s :: ps => do
@@ -804,7 +804,7 @@ private def resolvePositionals (B : Backend) :
     .ok (v :: rest)
 
 /-- Load all input sources (`stdin` or file list, where `"-"` denotes stdin). -/
-private def loadInputSources (read : String → Option Bytes) (stdinBytes : Bytes) :
+def loadInputSources (read : String → Option Bytes) (stdinBytes : Bytes) :
     InputSources → Except String (List (String × Bytes))
   | .stdin => .ok [("<stdin>", stdinBytes)]
   | .files paths => go paths
@@ -823,7 +823,7 @@ where
 
 /-- Format the outputs of one filter evaluation, returning accumulated stdout, stderr, and
 the return code (`noOutput`, `ok`, `nullOrFalse`, or `runtimeError` on format failure). -/
-private def emitOutputs (B : Backend) (outMode : OutputMode) :
+def emitOutputs (B : Backend) (outMode : OutputMode) :
     List B.Val → Bytes → RetCode → (Bytes × Bytes × RetCode)
   | [], outAcc, ret => (outAcc, [], ret)
   | v :: vs, outAcc, _ =>
@@ -835,7 +835,7 @@ private def emitOutputs (B : Backend) (outMode : OutputMode) :
       (outAcc, utf8 ("jq: error: " ++ msg ++ "\n"), .runtimeError)
 
 /-- Execute a compiled filter on one input value, returning `(stdout, stderr, ret, halted)`. -/
-private def processOne (B : Backend) (outMode : OutputMode) (prog : B.Compiled) (v : B.Val) :
+def processOne (B : Backend) (outMode : OutputMode) (prog : B.Compiled) (v : B.Val) :
     Bytes × Bytes × RetCode × Bool :=
   let res := B.runFilter prog v
   let (outBytes, fmtErr, emitRet) := emitOutputs B outMode res.outputs [] .noOutput
@@ -861,7 +861,7 @@ def updateLastResult (last : LastResult) (ret : RetCode) : LastResult :=
 
 /-- Process a sequence of `InputEvent`s, preserving `lastResult` across empty-output inputs
 and honoring `--seq` non-fatal parse errors. -/
-private def runEventLoop (B : Backend) (outMode : OutputMode) (seqMode : Bool)
+def runEventLoop (B : Backend) (outMode : OutputMode) (seqMode : Bool)
     (prog : B.Compiled) :
     List (InputEvent B.Val) → Bytes → Bytes → RetCode → LastResult →
     (Bytes × Bytes × RetCode × LastResult)
