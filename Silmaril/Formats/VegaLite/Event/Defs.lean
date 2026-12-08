@@ -103,6 +103,26 @@ inductive MarkTypeFilter where
   | shape | symbol | text | trail
   deriving DecidableEq, Repr
 
+/-- Common stream modifiers shared by the `event`, `derived`, and
+`merge` constructors of `EventStream`.
+
+Defined in a `mutual` block with `EventStream` to allow the `between`
+field (which references `EventStream`) without triggering Lean 4's
+nested inductive compilation.  Lean 4's kernel cannot apply `optParam`
+(default values) to fields whose type involves the enclosing inductive
+through nested containers like `Option (List T)`, so the modifier
+fields are grouped here with their own defaults. -/
+
+mutual
+inductive EventStreamModifiers where
+  | mk (between : Option (List EventStream) := none)
+       (consume : Option Bool := none)
+       (debounce : Option Nat := none)
+       (throttle : Option Nat := none)
+       (filter : List String := [])
+       (markname : Option String := none)
+       (marktype : Option MarkTypeFilter := none)
+
 /-- A Vega event stream.  Three forms following the v5 schema:
 - `event`: a base DOM/Vega event with a type and optional source
 - `derived`: wraps another stream with additional modifiers
@@ -113,76 +133,17 @@ inductive MarkTypeFilter where
 The shorthand form preserves string event-stream expressions used in
 VL selection `on`/`clear` properties.  Parsing shorthands into
 structured `event`/`derived`/`merge` forms is a separate concern (the
-Vega runtime does it; this formalization does not claim to).
-
-Stream modifiers (`between`, `consume`, `debounce`, `throttle`, `filter`,
-`markname`, `marktype`) are inlined as default-valued fields on each
-constructor rather than factored into a parametric structure, because
-Lean 4's kernel does not support custom parametric structures as nested
-inductive containers.  The convenience `EventStreamModifiers` record
-below provides a bundled view for encoding and other operations. -/
+Vega runtime does it; this formalization does not claim to). -/
 inductive EventStream where
   | event (type : EventType)
           (source : Option EventSource := none)
-          (between : Option (List EventStream) := none)
-          (consume : Option Bool := none)
-          (debounce : Option Nat := none)
-          (throttle : Option Nat := none)
-          (filter : List String := [])
-          (markname : Option String := none)
-          (marktype : Option MarkTypeFilter := none)
+          (modifiers : EventStreamModifiers := .mk)
   | derived (inner : EventStream)
-            (between : Option (List EventStream) := none)
-            (consume : Option Bool := none)
-            (debounce : Option Nat := none)
-            (throttle : Option Nat := none)
-            (filter : List String := [])
-            (markname : Option String := none)
-            (marktype : Option MarkTypeFilter := none)
+            (modifiers : EventStreamModifiers := .mk)
   | merge (streams : List EventStream)
-          (between : Option (List EventStream) := none)
-          (consume : Option Bool := none)
-          (debounce : Option Nat := none)
-          (throttle : Option Nat := none)
-          (filter : List String := [])
-          (markname : Option String := none)
-          (marktype : Option MarkTypeFilter := none)
+          (modifiers : EventStreamModifiers := .mk)
   | shorthand (expr : String)
-
-/-- Convenience record bundling the modifier fields shared by the
-`event`, `derived`, and `merge` constructors of `EventStream`.
-
-Not used in the inductive definition itself — Lean 4's kernel does not
-support custom parametric structures as nested inductive containers —
-but useful for encoding and other operations that treat modifiers
-uniformly. -/
-structure EventStreamModifiers where
-  /-- Bracket streams: the event fires only while between the two
-  bracketing streams' most recent events. -/
-  between : Option (List EventStream) := none
-  /-- Whether the event's default action is consumed (prevented). -/
-  consume : Option Bool := none
-  /-- Debounce delay in milliseconds. -/
-  debounce : Option Nat := none
-  /-- Throttle interval in milliseconds. -/
-  throttle : Option Nat := none
-  /-- Opaque Vega expression filter(s).  All must evaluate to truthy
-  for the event to pass. -/
-  filter : List String := []
-  /-- Mark name selector. -/
-  markname : Option String := none
-  /-- Mark type selector. -/
-  marktype : Option MarkTypeFilter := none
-
-/-- Extract the modifier fields from an event stream as a bundled record. -/
-def EventStream.getModifiers : EventStream → EventStreamModifiers
-  | .event _ _ between consume debounce throttle filter markname marktype =>
-    ⟨between, consume, debounce, throttle, filter, markname, marktype⟩
-  | .derived _ between consume debounce throttle filter markname marktype =>
-    ⟨between, consume, debounce, throttle, filter, markname, marktype⟩
-  | .merge _ between consume debounce throttle filter markname marktype =>
-    ⟨between, consume, debounce, throttle, filter, markname, marktype⟩
-  | .shorthand _ => {}
+end
 
 /-- Shorthand event stream from a string expression. -/
 def EventStream.ofString (s : String) : EventStream :=
