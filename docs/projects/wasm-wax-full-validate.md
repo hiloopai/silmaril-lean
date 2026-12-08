@@ -332,8 +332,22 @@ As before, `checkTypes` and `checkDecls` stay executable checks; these results a
 body acceptance only. `CompletePoly/Tests` derives the verdict of a module with the bodies
 `local.get 0; local.get 0; br_table 0` and `unreachable; return_call 0`.
 
-**Not proved yet:** `br_on_*`, `ref.get_desc`, `ref.cast_desc_eq`, the extern/any
-conversions and legacy `try`.
+### `br_on_null` and `br_on_non_null` (`CompleteBrNull`)
+
+`fragBL` is `fragPL` plus `br_on_null` and `br_on_non_null`, anywhere, dead code included.
+Both are covered for their `InstrT` rules and their bottom rules (`brOnNullBot`,
+`brOnNonNullBot`): on a bottom operand the checker pops no reference and pushes the bottom
+reference type, or skips the label test. `checkBody_completeBL` and
+`checkModule_ok_iff_bodyBL` are the body and module statements, and `fragBL_of_fragPL` and
+`fragF3L_of_fragBL` give the fragment inclusions, through generic monotonicity lemmas for
+`fragC`. The state relation (`OLe`, `Rel`) and the step interface (`StepRel`, `FlatOk`)
+are exposed so that each follow-up only proves its own steps. As before, this is body
+acceptance only; `checkTypes` and `checkDecls` stay executable checks.
+`CompleteBrNull/Tests` derives the verdict of a module with the bodies
+`unreachable; br_on_null 0; drop` and `unreachable; br_on_non_null 0; unreachable`.
+
+**Not proved yet:** `br_on_cast*`, `ref.get_desc`, `ref.cast_desc_eq`,
+`br_on_cast_desc_eq*`, the extern/any conversions and legacy `try`.
 
 ## Metadata, separate from validity
 

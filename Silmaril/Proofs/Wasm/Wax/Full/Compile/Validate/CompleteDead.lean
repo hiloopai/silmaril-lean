@@ -30,21 +30,21 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate
 open Silmaril.Wasm.Wax.Full.Target Silmaril.Wasm.Wax.Full.Validate
 
 /-- The checker's operand `o₀` is at least as precise as the declarative operand `o`. -/
-def OLe (C : Ctx) : Opd → Opd → Prop
+@[expose] def OLe (C : Ctx) : Opd → Opd → Prop
   | .bot, _ => True
   | .botRef, .botRef => True
   | .botRef, .val (.ref _) => True
   | .val u, .val t => C.Matches u t
   | _, _ => False
 
-def OLeL (C : Ctx) : List Opd → List Opd → Prop
+@[expose] def OLeL (C : Ctx) : List Opd → List Opd → Prop
   | [], [] => True
   | o :: os, t :: ts => OLe C o t ∧ OLeL C os ts
   | _, _ => False
 
 /-- The checker's state `s` is at least as precise as the operand types `a`, with locals
 initialization `ι`. -/
-def Rel (C : Ctx) (s : St) (ι : Init) (a : List Opd) : Prop :=
+@[expose] def Rel (C : Ctx) (s : St) (ι : Init) (a : List Opd) : Prop :=
   s.init = ι ∧ ∃ pre a₁, a = pre ++ a₁ ∧ OLeL C s.stk.reverse a₁ ∧ (s.unr = true ∨ pre = [])
 
 section Laws

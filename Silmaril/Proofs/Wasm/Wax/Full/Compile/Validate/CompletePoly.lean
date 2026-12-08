@@ -33,12 +33,12 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate
 open Silmaril.Wasm.Wax.Full.Target Silmaril.Wasm.Wax.Full.Validate
 
 /-- Instruction `i` preserves `Rel` in context `C`. -/
-def StepRel (C : Ctx) (i : BInstr) : Prop :=
+@[expose] def StepRel (C : Ctx) (i : BInstr) : Prop :=
   ∀ {ι ι' : Init} {a b : List Opd}, InstrB C ι i a b ι' → ∀ {pre : List Opd} {s : St},
     Rel C s ι (pre ++ a) → ∃ s', checkInstr C s i = .ok s' ∧ Rel C s' ι' (pre ++ b)
 
 /-- The flat steps of `p` preserve `Rel` in every lawful context. -/
-def FlatOk (p : BInstr → Bool) : Prop :=
+@[expose] def FlatOk (p : BInstr → Bool) : Prop :=
   ∀ {C : Ctx}, C.SubLaws → C.RefUp → ∀ {i : BInstr}, nested i = false → p i = true →
     StepRel C i
 
