@@ -252,8 +252,15 @@ Status key:
   checker result. It is not exclusion from the relation unless a theorem says
   so.
 
-No point has a completeness theorem for its checker, except V1
-`readTableMetadata` and V1 `readPlainInt32`, which have iff theorems.
+Three checkers have completeness theorems. V1 `readTableMetadata` and V1
+`readPlainInt32` have iff theorems. The uncompressed V2 point has
+`V2.readRows_complete`
+([`V2/Complete/Thms.lean`](../../Silmaril/Formats/Feather/V2/Complete/Thms.lean)):
+`Rel limits input table` together with the aggregate row and cell budget
+`Body.checkBudget limits table.fields.length table.rowCount = .ok ()` implies
+`FileReader.readRows limits input = .ok ⟨table.fields, table.batches⟩`. The
+budget is the only extra hypothesis, because `readRows` checks it and `Rel`
+does not. The LZ4, Zstd and mixed points have no completeness theorem.
 
 | Clause | Source | Status | Evidence |
 |---|---|---|---|
@@ -264,7 +271,7 @@ No point has a completeness theorem for its checker, except V1
 | V1 null-free PLAIN `int32` buffers, canonical writer layout | [feather.cc][v1cc] | Proof | `Int32.Wire`, `readPlainInt32_eq_ok_iff`, `fixture_wire_explicit` |
 | V1 `utf8`, dictionary, nulls, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError`; checker rejections by `rfl` |
 | V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |
-| V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.feather_readRows`, `V2.feather_rel` |
+| V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, completeness under the aggregate budget, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.readRows_complete`, `V2.feather_readRows`, `V2.feather_rel` |
 | V2 BUFFER/LZ4_FRAME | [Message.fbs][msgfbs] | Proof (soundness, fixture observation), Test (token corruption) | `Lz4.readFile_sound`, `Lz4.Examples.feather_read`, `corruptMagic_rejected` |
 | V2 BUFFER/ZSTD | [Message.fbs][msgfbs] | Proof (soundness, fixture checker run and `Rel` with the exact table, metadata, block header, checker rejections) | `Zstd.readFile_sound`, `Zstd.Examples.feather_read`, `feather_rel`, `corruptSequence_rejected`, `corruptMagic_rejected` |
 | V2 `-1` passthrough buffer | [Message.fbs][msgfbs] | Proof (admitted by the relations; arrow-rs fixture in `Lz4.Rel`, branch per descriptor), Test (PyArrow reopen and buffer comparison) | `Lz4.Passthrough.Examples.feather_rel`, `every_witness`; `passthrough.py` |
