@@ -137,8 +137,8 @@ open Lean
 #guard (Lean.Json.parse "{\"host\":\"127.0.0.1\",\"port\":443}" >>=
   fromJson? (α := Config)).toOption == some { host := "127.0.0.1", port := 443 }
 
--- Caveat: duplicate keys are collapsed silently (first entry wins via `mkObj`):
-#guard (Lean.Json.parse "{\"a\":1,\"a\":2}" >>= (·.getObjValAs? Nat "a")).toOption == some 1
+-- `Lean.Json.parse` rejects duplicate keys:
+#guard (Lean.Json.parse "{\"a\":1,\"a\":2}").toOption.isNone
 ```
 
 At runtime, read a file with `IO.FS.readFile path` and pass the resulting `String` to

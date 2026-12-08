@@ -8,7 +8,7 @@ currently on `main`. All snippets are verified in
 
 | Flavor | Lookup API | Path syntax | Duplicate keys | Present `null` vs. missing |
 | --- | --- | --- | --- | --- |
-| `Lean.Json` | `getObjVal?`, `getObjValD`, `getObjValAs?`, `getArrVal?` | One step per call (`String` key or `Nat` index) | Already collapsed at parse time | `.ok .null` vs `.error ...` (`getObjValD` maps missing to `.null`) |
+| `Lean.Json` | `getObjVal?`, `getObjValD`, `getObjValAs?`, `getArrVal?` | One step per call (`String` key or `Nat` index) | Rejected by `Json.parse`; overwritten by `mkObj` | `.ok .null` vs `.error ...` (`getObjValD` maps missing to `.null`) |
 | `JsonWire.Ast` | `JsonWire.Path.resolve`, `get?`, `getD` | `Steps` (`List JsonStep`), with `open scoped Silmaril.Formats.JsonWire.Path` enabling `[3, "hello", 5]` | `resolve` / `getD` return `.error (.duplicateKey name)`; `get?` returns `none` | `.ok (some (.scalar none))` vs `.ok none` |
 | `KeyedRawJson` / `JsonWithBytes.Ordered` | `RawJsonPath.resolve`, `get?`, `getD` | `KeyedJsonPath Key` (`[.index i, .key k]`) | `.error (.duplicateKey k)` | `.ok (some (.scalar ...))` vs `.ok none` |
 | `KeyedRawJson` (first-match) | `RawSyn.get?` | `KeyedJsonPath Key` | Returns **first** matching member (lookup convention only) | `some (.scalar ...)` vs `none` |
@@ -121,7 +121,9 @@ import Silmaril.Formats.Json.Validate
 private def rawDup : RawJson Nat :=
   RawJson.mapOf [("a", .scalar 1), ("a", .scalar 2)]
 
-example : rawDup.validate = .error (.duplicateKey "a") := by cbv
+example : rawDup.validate = .error (.duplicateKey "a") := by
+  have h : rawDup.dupWitness? = some "a" := by decide
+  simp [RawSyn.validate, h]
 ```
 
 Once in `Json Scalar Key`, `Json.toRaw` produces the canonical strictly sorted raw tree (which

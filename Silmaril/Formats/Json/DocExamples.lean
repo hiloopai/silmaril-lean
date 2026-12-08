@@ -65,8 +65,8 @@ private def updatedLeanJson : Lean.Json :=
 #guard (Lean.Json.parse "{\"host\":\"127.0.0.1\",\"port\":443}" >>=
   fromJson? (α := Config)).toOption == some { host := "127.0.0.1", port := 443 }
 
--- `Lean.Json.parse` collapses duplicate keys silently (first entry wins via `mkObj`).
-#guard (Lean.Json.parse "{\"a\":1,\"a\":2}" >>= (·.getObjValAs? Nat "a")).toOption == some 1
+-- `Lean.Json.parse` rejects duplicate keys in Lean 4's parser.
+#guard (Lean.Json.parse "{\"a\":1,\"a\":2}").toOption.isNone
 
 end LeanJson
 
@@ -135,7 +135,9 @@ example : (RfcJson.parse? "true trailing").isNone = true := by decide +kernel
 private def rawDup : RawJson Nat :=
   RawJson.mapOf [("a", .scalar 1), ("a", .scalar 2)]
 
-example : rawDup.validate = .error (.duplicateKey "a") := by cbv
+example : rawDup.validate = .error (.duplicateKey "a") := by
+  have h : rawDup.dupWitness? = some "a" := by decide
+  simp [RawSyn.validate, h]
 
 -- `Json.Decode.parseLean?` bridges `Json.parse?` to `Lean.fromJson?`, rejecting duplicates.
 private structure Pair where

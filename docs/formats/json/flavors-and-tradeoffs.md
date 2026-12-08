@@ -9,7 +9,7 @@ in the type and module you import.
 
 | Flavor | Duplicate keys | Member order | Strings / lone surrogates | Numbers | Exact spelling / CST | Input carrier | Proof status on `main` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **`Lean.Json`** | Collapsed by `Json.parse` (first entry wins via `mkObj`) | Map-ordered (`Std.TreeMap`) | Lean `String` (scalar Unicode) | `Lean.JsonNumber` (`Int` mantissa, `Nat` exponent; `-0` collapses to `0`) | Discarded | `String` | Core stdlib (no Silmaril RFC byte-language proof) |
+| **`Lean.Json`** | Rejected by `Json.parse`; overwritten in `Json.mkObj` / `setObjVal!` | Map-ordered (`Std.TreeMap`) | Lean `String` (scalar Unicode) | `Lean.JsonNumber` (`Int` mantissa, `Nat` exponent; `-0` collapses to `0`) | Discarded | `String` | Core stdlib (no Silmaril RFC byte-language proof) |
 | **`JsonWire.Ast`** | Preserved in AST; `JsonWire.Path.resolve` returns `.error (.duplicateKey k)` | Preserved (`KeyedRawJson`) | UTF-16 `Units` (`List UInt16`); lone surrogates retained | Exact `Decimal` (`negative`, `coefficient`, `exponent`; retains `-0` and trailing zeroes); `Number` in JSON5 (`±Infinity`, `NaN`) | `JsonWire.Cst` via `parseCst?` retains exact source & all trivia spans | `Bytes` (`ByteArray` wrapper) | **Proved**: `parse?_isSome_iff` against `JsonBytes.language .rfc8259`; `parse_encode` round-trip |
 | **`RawJson` / `KeyedRawJson`** | Preserved; `RawSyn.validate` rejects with `JsonError.duplicateKey` | Preserved (`RawSyn`) | Parametric (`Key`, `Scalar`) | Parametric (`Scalar`) | Depends on `Scalar` | In-memory | **Proved**: `validate_eq_ok_iff`, `dupWitness?_eq_none`, `LawfulMonad` |
 | **`Json` (extensional)** | Unrepresentable (`Finset Key`) | Unobservable (extensional equality) | Parametric (`Key`, `Scalar`) | Parametric (`Scalar`) | Depends on `Scalar` | In-memory | **Proved**: `list_congr`, `map_congr`, `LawfulMonad`, `toRaw` |
@@ -25,9 +25,12 @@ in the type and module you import.
 
 ### Key decision traps to watch for
 
-1. **Duplicate keys silently disappearing**: `Lean.Json.parse "{\"a\":1,\"a\":2}"` succeeds and keeps `1`.
-   If duplicate keys must be rejected or observed, use `JsonWire.parse?` + `JsonWire.Path.resolve`,
-   `RfcJson.parse?`, `RawSyn.validate`, `Json.Decode.parseLean?`, or `Dasl.Json`.
+1. **Duplicate keys across parsers and constructors**: `Lean.Json.parse "{\"a\":1,\"a\":2}"` returns
+   an error, whereas `Lean.Json.mkObj` overwrites earlier entries in its map. When you need an
+   explicit, proved duplicate-key policy over UTF-8 bytes — either preserving duplicates in the AST
+   and diagnosing them at lookup (`JsonWire.parse?` + `JsonWire.Path.resolve`) or rejecting them
+   with a structured error (`RawSyn.validate` / `JsonError.duplicateKey`, `RfcJson.parse?`,
+   `Json.Decode.parseLean?`, `Dasl.Json`) — use the corresponding Silmaril API.
 2. **Negative zero and numeric spelling**: `0`, `-0`, `1.0`, and `1e2` are all distinct in
    `JsonWire.Decimal`, `JsonNumbers.Token`, and `RfcJson`, and `-0` keeps its sign bit
    (`0x8000000000000000`) in `JsonNumbers.parseBinary64?`. By contrast, `Lean.JsonNumber`,
