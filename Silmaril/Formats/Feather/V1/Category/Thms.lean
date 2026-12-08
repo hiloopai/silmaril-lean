@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Feather.V1.Category.Defs
 import Silmaril.Proofs.Formats.Feather.V1.Category
+import Silmaril.Proofs.Formats.Feather.V1.CategoryOfPlain
 
 public section
 
@@ -42,5 +43,19 @@ theorem category_tag_without_value {bytes : KBytes} {table : FBTable}
     (missing : FlatBuffers.RefField bytes table 3 none) (kind : Kind) :
     ¬ UnionWire bytes table kind :=
   Proofs.Formats.Feather.V1.Category.category_tag_without_value tag missing kind
+
+/-- The CATEGORY column checker is sound for `CategoryColumnWire`. -/
+theorem checkCategoryColumn_sound {input : KBytes} {numRows index cursor : Nat}
+    {column : Column} {metadata : Levels} {cells : List (Option Arrow.Value)}
+    (checked : checkCategoryColumn input numRows index cursor column metadata = .ok cells) :
+    CategoryColumnWire input numRows cursor column metadata cells :=
+  Proofs.Formats.Feather.V1.Category.checkCategoryColumn_sound checked
+
+/-- Metadata with only elided union tags is CATEGORY-profile metadata with every
+column of kind `plain`. -/
+theorem metadata_of_plain {input : KBytes} {framing : LegacyFraming input} {table : Table}
+    (plain : Metadata.MetadataAt framing table) :
+    MetadataAt framing table (table.columns.map fun _ => .plain) :=
+  Proofs.Formats.Feather.V1.CategoryOfPlain.metadata plain
 
 end Silmaril.Formats.Feather.V1.Category

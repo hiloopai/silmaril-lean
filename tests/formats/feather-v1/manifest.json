@@ -144,5 +144,17 @@
       "b:binary (one null)"
     ],
     "rows": 4
+  },
+  "mixedCategory": {
+    "file": "mixed-category.feather",
+    "bytes": 544,
+    "sha256": "be661b2275735721b51255e9d45ff0d3d3b5aabcce1e410a7ac2957960f0c914",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "x:int64 (one null)",
+      "level:dictionary<values=utf8, indices=int8, ordered=0> (one null)",
+      "blob:large_binary (one null)"
+    ],
+    "rows": 4
   }
 }

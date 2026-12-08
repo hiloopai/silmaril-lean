@@ -31,4 +31,16 @@ theorem of_binary {input : KBytes} {framing : LegacyFraming input} {table : Tabl
     Wire framing table (cells.map .variable) (observation.map PhysicalColumn.ofBinary) :=
   Proofs.Formats.Feather.V1.Physical.of_binary wire
 
+/-- Every witness of the CATEGORY profile is a mixed witness for the same
+metadata and kinds, in the same order. Its PLAIN `int32` and `utf8` columns
+become fixed-width and variable-width columns, and its CATEGORY columns keep
+their indices and levels instead of the projected labels. -/
+theorem of_category {input : KBytes} {framing : LegacyFraming input} {table : Table}
+    {kinds : List Category.Kind} {labels : List (List (Option Value))}
+    {observation : Feather.V2.FlatTable}
+    (wire : Category.Wire framing table kinds labels observation) :
+    ∃ cells, cells.map Cells.kind = kinds ∧
+      Wire framing table cells (physical table.columns cells) :=
+  Proofs.Formats.Feather.V1.Physical.of_category wire
+
 end Silmaril.Formats.Feather.V1.Physical

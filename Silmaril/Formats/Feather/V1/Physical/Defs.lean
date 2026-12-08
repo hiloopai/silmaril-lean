@@ -2,30 +2,39 @@ module
 
 public import Silmaril.Formats.Feather.V1.Fixed.Defs
 public import Silmaril.Formats.Feather.V1.Binary.Defs
+public import Silmaril.Formats.Feather.V1.Category.Defs
 
 @[expose] public section
 
 /-! # Feather V1: mixed physical columns
 
 This layer relates framed `FEA1` files to their physical columns when
-fixed-width and variable-width columns share one file. It adds no decoder of
-its own. Each column is related by the existing per-column relation of its
-kind, tagged with that kind:
+fixed-width, variable-width and CATEGORY columns share one file. It adds no
+decoder of its own. Each column is related by the existing per-column relation
+of its kind, tagged with that kind:
 
 * `Fixed.ColumnWire` for `BOOL`, `INT8`–`INT64`, `UINT8`–`UINT64`, `FLOAT`
   and `DOUBLE`, with `Fixed.Scalar` cells;
 * `Binary.ColumnWire` for `UTF8`, `BINARY`, `LARGE_UTF8` and `LARGE_BINARY`,
-  with raw byte cells (UTF-8 checked for the `UTF8` types).
+  with raw byte cells (UTF-8 checked for the `UTF8` types);
+* `Category.CategoryColumnWire` for CATEGORY columns. The physical cells are
+  not the projected labels: they are the signed index scalars (read by
+  `Fixed.cellAt`) and the `utf8` levels as byte cells (read by
+  `Binary.cellAt` from the separate levels buffer), together with the
+  `CategoryMetadata` (`levels` array and `ordered`).
 
-The metadata walk is `Metadata.MetadataAt` / `readTableMetadata`. The spans
-are the same contiguous ones: the columns follow each other from offset 8,
-in metadata column order, each at `offset` and spanning `total_bytes`, and the
-last ends at the metadata. The physical columns keep that order.
+The metadata walk is the CATEGORY profile's: `Category.MetadataAt` /
+`Category.readMetadata`, with each column's `Category.Kind` given by its
+cells (`Cells.kind`). So the union tag `NONE` may be elided or stored, as in
+that profile. The spans are contiguous from offset 8 in metadata column order:
+a column spans its `total_bytes`, and a CATEGORY column also its levels'
+`total_bytes` right after the indices (`Category.extent`). The last span ends
+at the metadata. The physical columns keep that order.
 
-`Fixed.Wire` and `Binary.Wire` embed into `Wire` (`of_fixed`, `of_binary` in
-`Physical.Thms`), so files with only one kind of column are related as before.
-Like those layers, this one uses no table carrier and only the elided union
-tag; CATEGORY and temporal metadata are not admitted here. -/
+`Fixed.Wire`, `Binary.Wire` and `Category.Wire` all embed into `Wire`
+(`of_fixed`, `of_binary`, `of_category` in `Physical.Thms`). Like those
+layers, this one uses no table carrier. Timestamp, date and time metadata are
+not admitted. -/
 
 namespace Silmaril.Formats.Feather.V1.Physical
 
@@ -36,7 +45,27 @@ open Silmaril.Formats.Feather.V1.Int32 (dataStart)
 inductive Cells where
   | fixed (cells : List (Option Fixed.Scalar))
   | variable (cells : List (Option ByteArray))
+  /-- A CATEGORY column: its category metadata, its index cells and its
+  levels, in their own order. -/
+  | category (metadata : Category.Levels) (indices : List (Option Fixed.Scalar))
+      (levels : List (Option ByteArray))
   deriving DecidableEq
+
+/-- The union kind the cells stand for. -/
+def Cells.kind : Cells → Category.Kind
+  | .category metadata _ _ => .category metadata
+  | _ => .plain
+
+/-- The index cells of a CATEGORY column, as fixed-width scalars. -/
+def indexCells (input : KBytes) (numRows start : Nat) (column : Column) :
+    List (Option Fixed.Scalar) :=
+  (List.range numRows).map (Fixed.cellAt input column.values start)
+
+/-- The levels of a CATEGORY column, as byte cells from the levels buffer. -/
+def levelCells (input : KBytes) (start : Nat) (column : Column) (metadata : Category.Levels) :
+    List (Option ByteArray) :=
+  (List.range metadata.levels.length).map
+    (Binary.cellAt input metadata.levels (Category.levelsStart column.values start))
 
 /-- One column at `start`, related by the relation of its kind. -/
 inductive ColumnWire (input : KBytes) (numRows start : Nat) (column : Column) : Cells → Prop
@@ -46,6 +75,11 @@ inductive ColumnWire (input : KBytes) (numRows start : Nat) (column : Column) : 
   | variable {cells : List (Option ByteArray)} :
       Binary.ColumnWire input numRows start column cells →
       ColumnWire input numRows start column (.variable cells)
+  | category {metadata : Category.Levels} {labels : List (Option Value)} :
+      Category.CategoryColumnWire input numRows start column metadata labels →
+      ColumnWire input numRows start column
+        (.category metadata (indexCells input numRows start column)
+          (levelCells input start column metadata))
 
 inductive ColumnsWire (input : KBytes) (numRows : Nat) :
     Nat → List Column → List Cells → Nat → Prop
@@ -53,7 +87,7 @@ inductive ColumnsWire (input : KBytes) (numRows : Nat) :
   | cons {cursor stop : Nat} {column : Column} {columns : List Column}
       {cells : Cells} {rest : List Cells} :
       ColumnWire input numRows cursor column cells →
-      ColumnsWire input numRows (cursor + column.values.totalBytes) columns rest stop →
+      ColumnsWire input numRows (cursor + Category.extent column cells.kind) columns rest stop →
       ColumnsWire input numRows cursor (column :: columns) (cells :: rest) stop
 
 /-- One physical column: its name, its legacy type and its tagged cells. -/
@@ -69,7 +103,7 @@ def physical (columns : List Column) (cells : List Cells) : List PhysicalColumn 
 /-- The whole-file relation: metadata, layout and the physical columns. -/
 structure Wire {input : KBytes} (framing : LegacyFraming input) (table : Table)
     (cells : List Cells) (observation : List PhysicalColumn) : Prop where
-  metadata : Metadata.MetadataAt framing table
+  metadata : Category.MetadataAt framing table (cells.map Cells.kind)
   headerPadding : input.read 4 4 = 0
   layout : ColumnsWire input table.numRows dataStart table.columns cells framing.metadataStart
   observed : observation = physical table.columns cells
@@ -89,6 +123,7 @@ inductive ProfileError where
   | headerPadding
   | fixed (error : Fixed.ProfileError)
   | variable (error : Binary.ProfileError)
+  | category (error : Category.ProfileError)
   | unsupportedType (index : Nat)
   | trailingBytes (cursor : Nat)
   deriving DecidableEq, Repr
@@ -97,7 +132,7 @@ def ensure (condition : Prop) [Decidable condition] (error : ProfileError) :
     Except ProfileError Unit :=
   if condition then .ok () else .error error
 
-def checkColumn (input : KBytes) (numRows index cursor : Nat) (column : Column) :
+def checkPlainColumn (input : KBytes) (numRows index cursor : Nat) (column : Column) :
     Except ProfileError Cells :=
   if Fixed.fixedWidth column.values.type then
     match Fixed.checkColumn input numRows index cursor column with
@@ -109,20 +144,31 @@ def checkColumn (input : KBytes) (numRows index cursor : Nat) (column : Column) 
     | .error error => .error (.variable error)
   else .error (.unsupportedType index)
 
+def checkColumn (input : KBytes) (numRows index cursor : Nat) (column : Column) :
+    Category.Kind → Except ProfileError Cells
+  | .plain => checkPlainColumn input numRows index cursor column
+  | .category metadata =>
+    match Category.checkCategoryColumn input numRows index cursor column metadata with
+    | .ok _ => .ok (.category metadata (indexCells input numRows cursor column)
+        (levelCells input cursor column metadata))
+    | .error error => .error (.category error)
+
 def checkColumns (input : KBytes) (limit numRows : Nat) :
-    Nat → Nat → List Column → Except ProfileError (List Cells)
-  | _, cursor, [] => if cursor = limit then .ok [] else .error (.trailingBytes cursor)
-  | index, cursor, column :: columns => do
-    let cells ← checkColumn input numRows index cursor column
-    let rest ← checkColumns input limit numRows (index + 1) (cursor + column.values.totalBytes)
-      columns
+    Nat → Nat → List Column → List Category.Kind → Except ProfileError (List Cells)
+  | _, cursor, [], [] => if cursor = limit then .ok [] else .error (.trailingBytes cursor)
+  | index, cursor, column :: columns, kind :: kinds => do
+    let cells ← checkColumn input numRows index cursor column kind
+    let rest ← checkColumns input limit numRows (index + 1)
+      (cursor + Category.extent column kind) columns kinds
     return cells :: rest
+  | _, cursor, _, _ => .error (.trailingBytes cursor)
 
 def readFile {input : KBytes} (framing : LegacyFraming input) :
     Except ProfileError (List PhysicalColumn) := do
-  let table ← (readTableMetadata framing).mapError .metadata
+  let (table, kinds) ← (Category.readMetadata framing).mapError .metadata
   ensure (input.read 4 4 = 0) .headerPadding
   let cells ← checkColumns input framing.metadataStart table.numRows 0 dataStart table.columns
+    kinds
   return physical table.columns cells
 
 end Silmaril.Formats.Feather.V1.Physical
