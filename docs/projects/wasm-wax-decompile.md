@@ -2062,16 +2062,21 @@ makes no semantic claim.
 
 ### I4: the located lowering driver for the all-`i32` `if` model (`IteLowerAt`)
 
-`lowerIT_of_typed (c a b) (hr : iNoRot c a b = true) (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)
-(hI3 : IteLowTyped c a b) : Task.lowerIT c a b` proves that production `Lower.lowerModule` returns
-exactly `itLowered c a b` on every module `SameUpToLoc` `iAst c a b`.
-
-The premise `IteLowTyped` is the I3 typed-lowering contract. It states that production
-`lowerWith` lowers I2's typed `if` node (`IteElabFunc.iteTyped`) to `iteTopTcode .i32 c a b`. It
-is about typed-body lowering, not a `lowerModule` equality.
-
-The shared bound covers I2's elaboration (`iDepth ≤ 99998`) and the subtree lowering
+`lowerIT_of (c a b) (hr : iNoRot c a b = true) (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) :
+Task.lowerIT c a b` proves that production `Lower.lowerModule` returns exactly `itLowered c a b`
+on every module `SameUpToLoc` `iAst c a b`. Its only premises are the explicit rotation and fuel
+bounds. The shared bound covers I2's elaboration (`iDepth ≤ 99998`) and the subtree lowering
 (`depth + 2 ≤ 99999`).
+
+The typed-body step is discharged by I3's `lowerAt_i32_if` (`IteTopLower`), whose statement is
+`IteLowAt` up to argument order. `iteLowTyped_of_lowAt` turns it into the driver's contract
+`IteLowTyped`. The driver-side obligations are:
+
+* `LowTyped` at I2's exact cell offsets, through the merged bridge `BTree.lowTyped_typedAt`;
+* `lowerWith = lowerAt dispatchFuel`;
+* the entry's `retLabel = none`.
+
+`lowerIT_of_typed` is the same theorem with the contract as an explicit premise.
 
 The proof composes:
 
@@ -2079,9 +2084,6 @@ The proof composes:
 * the subtrees' shapes and absence of hints from relocation;
 * the located driver `lowerModule_boundModuleAstAt_of` (#9470);
 * an output identification with `oneFuncLowered`.
-
-`lowerIT_of (c a b) (hr) (hd) : Task.lowerIT c a b` discharges that premise with I3's `lowerAt_i32_if`
-(`IteTopLower`, #9552), whose statement is `IteLowAt` up to argument order.
 
 ### Byte entry for the operator-tree family
 

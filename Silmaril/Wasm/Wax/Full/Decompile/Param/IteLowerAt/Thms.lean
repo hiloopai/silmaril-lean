@@ -8,7 +8,12 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamIteLowerAt
 
 @[expose] public section
 
-/-! # The I4 located lowering driver for the all-`i32` `if` model, from the I3 contract
+/-! # The I4 located lowering driver for the all-`i32` `if` model
+
+**`lowerIT_of`** proves the model's lowering premise `Task.lowerIT c a b` (#9510) under two
+explicit bounds, `iNoRot c a b` and `iDepth c a b + 2 ≤ Lower.dispatchFuel`. It discharges the
+typed-body premise with the I3 theorem `lowerAt_i32_if` (`IteTopLower`), whose statement is
+`IteLowAt` up to argument order. It does not assume it.
 
 `lowerIT_of_typed` discharges the model's lowering premise `Task.lowerIT c a b` (#9510). It shows
 that production `Lower.lowerModule` returns exactly `itLowered c a b` on **every** module
@@ -41,40 +46,36 @@ returns. It has three premises:
   conditions hold because `iteTopTcode` has no type references and no `ref.func`. Its output,
   under the identity remap, is `oneFuncLowered .i32 (iteTopTcode .i32 c a b) = itLowered c a b`.
 
-**Toward I3's statement.** `iteLowTyped_of_lowAt` derives `IteLowTyped` from `IteLowAt`, a
-candidate of I3's natural shape: `lowerAt` at any `N ≥ max depth + 3` on an explicit typed `if`
-node with `BTree.LowTyped` parts. It covers two driver-side obligations:
+**From I3's statement.** `iteLowTyped_of_lowAt` derives `IteLowTyped` from `IteLowAt`, the shape
+of I3's `lowerAt_i32_if`: `lowerAt` at any `N ≥ max depth + 3` on an explicit typed `if` node with
+`BTree.LowTyped` parts. It covers two driver-side obligations:
 * **`LowTyped` conversion:** the merged bridge `BTree.lowTyped_typedAt`, at I2's exact cell
   offsets `3`, `3 + c.cells + 1` and `3 + c.cells + 1 + a.cells`;
 * **fuel packaging:** `lowerWith = lowerAt dispatchFuel`, and the shared bound gives
   `max depth + 3 ≤ dispatchFuel`.
 
-`IteLowAt`'s exact form is pending I3's published theorem.
-
-**`lowerIT_of`** is unconditional apart from `iNoRot` and the shared bound. It discharges the
-typed-body premise with the I3 theorem `lowerAt_i32_if` (`IteTopLower`, #9552): I3's statement is
-`IteLowAt` up to argument order. Rotations are excluded (`iNoRot`), as in the model. Nothing here is a semantic claim. -/
+Rotations are excluded (`iNoRot`), as in the model. Nothing here is a semantic claim. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
-/-- **I4, conditional on the I3 typed-lowering contract.** -/
+/-- **I4 from the typed-lowering contract** (used by `lowerIT_of`). -/
 theorem lowerIT_of_typed (c a b : BTree) (hr : iNoRot c a b = true)
     (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) (hI3 : IteLowTyped c a b) :
     Task.lowerIT c a b :=
   Proofs.Wasm.Wax.Full.Decompile.Param.IteLowerAtP.lowerIT_of_typed c a b hr hd hI3
 
-/-- **The candidate I3 shape gives the driver contract**: `LowTyped` conversion and fuel packaging. -/
+/-- **I3's shape gives the driver contract**: `LowTyped` conversion and fuel packaging. -/
 theorem iteLowTyped_of_lowAt (c a b : BTree) (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)
     (h : IteLowAt c a b) : IteLowTyped c a b :=
   Proofs.Wasm.Wax.Full.Decompile.Param.IteLowerAtP.iteLowTyped_of_lowAt c a b hd h
 
-/-- **I4 from the candidate I3 shape.** -/
+/-- **I4 from I3's statement shape.** -/
 theorem lowerIT_of_lowAt (c a b : BTree) (hr : iNoRot c a b = true)
     (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) (h : IteLowAt c a b) : Task.lowerIT c a b :=
   lowerIT_of_typed c a b hr hd (iteLowTyped_of_lowAt c a b hd h)
 
-/-- **I4**: the lowering premise of the all-`i32` `if` model, discharged by the I3 theorem
-`lowerAt_i32_if`. It is not taken as a premise. -/
+/-- **I4**: the lowering premise of the all-`i32` `if` model under `iNoRot` and the shared fuel
+bound. The typed-body premise is discharged by the I3 theorem `lowerAt_i32_if`, not assumed. -/
 theorem lowerIT_of (c a b : BTree) (hr : iNoRot c a b = true)
     (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) : Task.lowerIT c a b :=
   lowerIT_of_lowAt c a b hr hd fun L T _ _ _ tl el an lst N hc ha hb hloc hret hN =>
