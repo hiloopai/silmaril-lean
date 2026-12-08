@@ -27,7 +27,7 @@ theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
     (la lb : Loc) (info : Annot) :
     ((lowerAt (lanesWith L) N
       (.mk (.if_ none ⟨[], [Convert.numType (.int .i32)]⟩
-        ci ⟨[ai], la⟩ (some ⟨[bi], lb⟩)) info {}) ).run T).run st =
+        ci ⟨[ai], la⟩ (some ⟨[bi], lb⟩)) info {}).run T).run st =
       .ok (btTcode .i32 c ++
         [.if none (some (.valType (tval .i32))) (btTcode .i32 a) (btTcode .i32 b)], st) := by
   obtain ⟨n, rfl⟩ : ∃ n, N = n + 1 := ⟨N - 1, by omega⟩
