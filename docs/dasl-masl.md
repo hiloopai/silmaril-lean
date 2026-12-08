@@ -115,6 +115,44 @@ The intended seam: once both land, `AtBlob` maps one-to-one onto `BlobRef (Cid .
 take a SHA-256 `cidOf` built from #9486's `rawSha256Cid`, which agrees with `BlobRef.describes`. An
 AT tile record should also pass #9486's `OrderedATProto` reading. That adapter is follow-up work.
 
+## The MASL JSON Schemas
+
+`Silmaril.Formats.Dasl.MaslSchema` compares this processor with the JSON Schema layer
+`Silmaril.Formats.JsonSchema.MaslBundle` (#9475) on the same tree `v`, read as a DASL instance by
+the schema layer's own reader (`inst v`, through `ofDrisl?`). Neither side is restated; the only
+selection is `manifestProperties`, the App Manifest part of the schema's `masl` definition.
+
+```lean
+import Silmaril.Formats.Dasl.MaslSchema.Thms
+```
+
+| Theorem | Statement |
+| --- | --- |
+| `validate_of_bundle` | schema-valid (`bundle`) ∧ `targetsResolve` ⇒ `validate v` in Bundle Mode, given `wellFormed? v` and `drislVersionInteger v` |
+| `bundle_of_validate` | `validate v` ∧ Bundle Mode ∧ `ManifestValid` ⇒ schema-valid ∧ `targetsResolve` |
+| `bundle_authoring_iff` | schema `Valid` ∧ `authoringChecks` ⇔ `validate` ∧ Bundle Mode ∧ `ManifestValid` ∧ `imagesResolve` |
+| `tile_authoring_iff` | the same for the `tile` schema and `tileManifest` |
+| `validate_of_authoring` | the executable `MaslBundle.authoring bundle fuel` verdict, at any fuel, gives `validate` |
+
+Every side condition is needed, and `MaslSchema/Examples.lean` decides a counterexample for each:
+
+| Side condition | Fails which direction | Counterexample |
+| --- | --- | --- |
+| `classify v = some .bundle` | processor ⇒ schema | a Single Mode document: `validate` accepts, `bundle` rejects |
+| `ManifestValid` | processor ⇒ schema | `"name": 5`, or an icon with a `type`: MASL authoring does not type App Manifest members |
+| `imagesResolve` | processor ⇒ schema | an icon `src` naming no resource |
+| `drislVersionInteger` | schema ⇒ processor | `version` as the DRISL float `1.0`: JSON Schema compares numbers by value |
+| `wellFormed?` | schema ⇒ processor | duplicate member names, which the schema reads by first occurrence |
+
+The DRISL decoder rejects duplicate names, so `wellFormed?` only matters for hand-built trees;
+this module does not prove that the decoder's output satisfies it.
+
+Outside the correspondence, and shown by examples only: the consumer reading `effective?` accepts
+documents both authoring layers reject (a string top-level `src` in Bundle Mode, a dangling
+`sourcemap`, whose dropped header `consumerDroppedTargets` also reports), and the CAR header
+obligations (`carHeaderValid`) are not part of `bundle`. The `tileCar`, `tileAt` and `tileAtJson`
+schemas, AT blobs and integrity are not compared.
+
 ## Examples
 
 `Silmaril/Formats/Dasl/Masl/Examples.lean` holds kernel-checked (`decide +kernel`) examples:

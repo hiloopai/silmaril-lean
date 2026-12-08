@@ -231,9 +231,9 @@ is #9486's `OrderedATProto`; this layer does not check it.
 * Resource integrity, declared sizes, the tile CID, CSP and execution contexts are outside the
   manifest.
 * The `$type` tension that #9462 reports (`ing.dasl.masl#masl`) is not resolved.
-* Integration with #9462's `Masl.validate` (a bridge theorem between the two authoring
-  predicates) needs #9462 to land. It would be a separate module, so this PR does not import
-  unmerged code.
+* The bridge to #9462's `Masl.validate` and `Masl.tileManifest` is
+  `Silmaril.Formats.Dasl.MaslSchema` (see [the MASL notes](../dasl-masl.md#the-masl-json-schemas)):
+  `bundle` and `tile` with `authoringChecks` agree with the processor up to named side conditions.
 
 This work does not touch `Silmaril.Semantics.WebTiles` (#9458) or any MASL, query or parser
 modules.
