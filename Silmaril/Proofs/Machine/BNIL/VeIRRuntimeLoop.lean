@@ -316,6 +316,9 @@ theorem veir_putByte_steps (blocks : Blocks) (arity : Nat) (st : VeIRCore.State)
         if b = .region region ∧ j = off then some (byteAt endian width i word).toUInt64
         else if b = .byteInit ∧ j = flat then some 1 else backingCell st b j) ∧
       (∀ (b : Buffer), b ≠ .region region → b ≠ .byteInit → next.memory[b]? = st.memory[b]?) ∧
+      next.memory[Buffer.region region]? = some
+        {dataAlloc with cells := dataAlloc.cells.insert off (byteAt endian width i word).toUInt64} ∧
+      next.memory[Buffer.byteInit]? = some {initAlloc with cells := initAlloc.cells.insert flat 1} ∧
       ∀ name, name ∉ c.writes → next.values[name]? = st.values[name]? := by
   let shift := (byteShift endian width i).toUInt64
   let shifted := word >>> shift
@@ -374,7 +377,7 @@ theorem veir_putByte_steps (blocks : Blocks) (arity : Nat) (st : VeIRCore.State)
   refine ⟨next, .next (step_instruction rfl shiftStep) (.next (step_instruction rfl truncStep)
     (.next (step_instruction rfl dataStep) (.next (step_instruction rfl flagStep) (.next moved (.refl _))))),
     (integer_insert_other mid "%accum" (.int w64 accum) w64 (VeIR.intRef "%index") (by decide)).trans idx,
-    integer_insert mid w64 (VeIR.intRef "%accum") accum rfl, ?_, ?_, ?_⟩
+    integer_insert mid w64 (VeIR.intRef "%accum") accum rfl, ?_, ?_, ?_, ?_, ?_⟩
   · obtain ⟨put, run, _, frame₁⟩ := veir_store_backingCell s₂ c.dataPtr (VeIR.intRef c.byteName w8) .i8
       (.region region) off dataAlloc payload read dp dataAt dataKind dataBound
     obtain ⟨flag, runFlag, _, frame₂⟩ := veir_store_backingCell s₃ c.initPtr c.one .i8
@@ -393,6 +396,10 @@ theorem veir_putByte_steps (blocks : Blocks) (arity : Nat) (st : VeIRCore.State)
     · by_cases r : b = .region region <;> simp [h, r] <;> rfl
   · intro b notRegion notFlags
     simp [next, mid, s₄, s₃, s₂, s₁, storedCell, Std.HashMap.getElem?_insert, Ne.symm notRegion, Ne.symm notFlags]
+  · simp only [next, mid, s₄, s₃, s₂, s₁, storedCell, Std.HashMap.getElem?_insert]
+    have different : (Buffer.byteInit == Buffer.region region) = false := rfl
+    simp [different, payload]
+  · simp [next, mid, s₄, storedCell]
   · intro name safe
     have other (n : String) (mem : n ∈ c.writes) : n ≠ name := fun h => safe (h ▸ mem)
     have s := other c.shiftedName (by simp [ByteStoreCode.writes])

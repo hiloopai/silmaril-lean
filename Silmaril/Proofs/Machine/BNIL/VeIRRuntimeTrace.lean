@@ -78,7 +78,7 @@ theorem veir_trace_count_dispatch_steps (blocks : Blocks) (arity : Nat) (block :
     (write : block.body[pc+1]? = some (.store .i64 (VeIR.intRef nextName) (VeIR.ptrRef s!"%slot{VeIR.traceCountSlot}")))
     (ended : block.body[pc+2]? = none) (term : block.term = .br ⟨"dispatch", []⟩)
     (found : blocks["dispatch"]? = some dest) (args : dest.args = [])
-    (nameSafe : ∀ name ptr, st.values[name]? = some (.ptr ptr) → nextName ≠ name) :
+    (nameSafe : ∀ name, RuntimePointerName name → nextName ≠ name) :
     ∃ next, Steps blocks arity ⟨block, pc, st⟩ 3 ⟨dest, 0, next⟩ ∧
       RuntimeFixed setup layout slots firstLocalSlot capacity next ∧
       (∀ b i, backingCell next b i =
@@ -89,17 +89,8 @@ theorem veir_trace_count_dispatch_steps (blocks : Blocks) (arity : Nat) (block :
   have stepAdd : execInstruction st (.bind nextName (.binop .add w64 count one)) = .ok mid := by
     simp [execInstruction, evalOp, countRead, oneRead, evalBin, BinOp.isShift, show w64.bits = 64 by rfl,
       runtime_mask64, bind, Except.bind, pure, Except.pure, mid, word]
-  have safe (name : String) (ptr : Pointer) (h : st.values[name]? = some (.ptr ptr)) : mid.values[name]? = some (.ptr ptr) := by
-    simpa [mid, Std.HashMap.getElem?_insert, nameSafe name ptr h] using h
-  have midFixed : RuntimeFixed setup layout slots firstLocalSlot capacity mid := by
-    refine ⟨safe _ _ fixed.arenaPtr, ?_, safe _ _ fixed.localInitPtr, fixed.localInit, ?_,
-      safe _ _ fixed.tracePtr, fixed.trace, safe _ _ fixed.byteInitPtr, fixed.byteInit, ?_⟩
-    · obtain ⟨a, h, elem, size, indexed⟩ := fixed.arena
-      exact ⟨a, h, elem, size, fun i hi => ⟨safe _ _ (indexed i hi).1, (indexed i hi).2⟩⟩
-    · exact fun i lo hi => safe _ _ (fixed.localInitSlots i lo hi)
-    · intro i r located
-      obtain ⟨ptr, memory⟩ := fixed.regions i r located
-      exact ⟨safe _ _ ptr, memory⟩
+  have midFixed := runtime_fixed_values fixed (t := mid) (fun name known => by
+    simp [mid, Std.HashMap.getElem?_insert, nameSafe name known]) rfl
   have read : mid.integer w64 (VeIR.intRef nextName) = .ok word := integer_insert st w64 (VeIR.intRef nextName) _ rfl
   obtain ⟨next, stored, values, invariant, cell⟩ :=
     veir_runtime_write_slot midFixed VeIR.traceCountSlot slotBound (VeIR.intRef nextName) word read
@@ -113,23 +104,26 @@ theorem veir_trace_count_dispatch_steps (blocks : Blocks) (arity : Nat) (block :
 private theorem trace_step_fixed {setup : VeIR.Output} {layout : MemoryLayout} {slots firstLocalSlot capacity : Nat}
     {initial st next : VeIRCore.State} (fixed : RuntimeFixed setup layout slots firstLocalSlot capacity st)
     (original : RuntimeFixed setup layout slots firstLocalSlot capacity initial)
-    (ptrs : ∀ (name : String) (p : Pointer), initial.values[name]? = some (.ptr p) → next.values[name]? = some (.ptr p))
+    (kept : ∀ name, RuntimePointerName name → next.values[name]? = initial.values[name]?)
     (heap : ∀ (b : Buffer), b ≠ .trace → next.memory[b]? = st.memory[b]?)
     (trace : ∃ a : Allocation, next.memory[Buffer.trace]? = some a ∧ a.elem = .i64 ∧
       a.size = max 1 (capacity * 3) ∧ ∀ i < capacity * 3, (a.cells[i]?).isSome = true) :
     RuntimeFixed setup layout slots firstLocalSlot capacity next := by
-  refine ⟨ptrs _ _ original.arenaPtr, ?_, ptrs _ _ original.localInitPtr, ?_,
-    (fun i lo hi => ptrs _ _ (original.localInitSlots i lo hi)), ptrs _ _ original.tracePtr,
-    trace, ptrs _ _ original.byteInitPtr, ?_, ?_⟩
+  have ptrs (name : String) (p : Pointer) (known : RuntimePointerName name)
+      (h : initial.values[name]? = some (.ptr p)) : next.values[name]? = some (.ptr p) :=
+    (kept name known).trans h
+  refine ⟨ptrs _ _ (.inl (by simp)) original.arenaPtr, ?_, ptrs _ _ (.inl (by simp)) original.localInitPtr, ?_,
+    (fun i lo hi => ptrs _ _ (.inr ⟨i, Or.inr (Or.inl rfl)⟩) (original.localInitSlots i lo hi)),
+    ptrs _ _ (.inl (by simp)) original.tracePtr, trace, ptrs _ _ (.inl (by simp)) original.byteInitPtr, ?_, ?_⟩
   · rw [heap .arena (by decide)]
     obtain ⟨a, h, elem, size, indexed⟩ := fixed.arena
     obtain ⟨_, _, _, _, before⟩ := original.arena
-    exact ⟨a, h, elem, size, fun i hi => ⟨ptrs _ _ (before i hi).1, (indexed i hi).2⟩⟩
+    exact ⟨a, h, elem, size, fun i hi => ⟨ptrs _ _ (.inr ⟨i, Or.inl rfl⟩) (before i hi).1, (indexed i hi).2⟩⟩
   · rw [heap .localInit (by decide)]; exact fixed.localInit
   · rw [heap .byteInit (by decide)]; exact fixed.byteInit
   · intro i r h
     rw [heap (.region i) (by simp)]
-    exact ⟨ptrs _ _ (original.regions i r h).1, (fixed.regions i r h).2⟩
+    exact ⟨ptrs _ _ (.inr ⟨i, Or.inr (Or.inr rfl)⟩) (original.regions i r h).1, (fixed.regions i r h).2⟩
 
 /-- Emit the successful trace suffix starting at its computed base index.
     Field zero uses the base. Fields one and two each add their hoisted
@@ -183,8 +177,7 @@ theorem veir_trace_suffix_steps (blocks : Blocks) (arity : Nat) (block : VeIRCor
     (one : st.integer w64 code.one = .ok 1) (two : st.integer w64 code.two = .ok 2)
     (keep : ∀ ref ∈ [code.count, code.base, code.header, code.address, code.payload, code.one, code.two],
       ref.name ∉ code.writes)
-    (ptrSafe : ∀ name p, st.values[name]? = some (.ptr p) → name ∉ code.writes)
-    (countDistinct : ∀ name ∈ [code.ptr0, code.index1, code.ptr1, code.index2, code.ptr2], code.nextCount ≠ name)
+    (ptrSafe : ∀ name, RuntimePointerName name → name ∉ code.writes)
     (found : blocks["dispatch"]? = some dest) (args : dest.args = []) :
     ∃ next, Steps blocks arity ⟨block, pc, st⟩ 11 ⟨dest, 0, next⟩ ∧
       RuntimeFixed setup layout slots firstLocalSlot capacity next ∧ TraceMatches capacity (tr.push ev) next ∧
@@ -211,10 +204,9 @@ theorem veir_trace_suffix_steps (blocks : Blocks) (arity : Nat) (block : VeIRCor
     obtain ⟨a, atTrace, kind, len, cells⟩ := hf.trace
     obtain ⟨t, ran, traceAt, heap, frame, names⟩ := veir_trace_field_steps blocks arity block pos s idx ref key a n capacity i v
       room hasRoom limit hf.tracePtr atTrace kind len amount value safe gep store
-    have ptrs (name : String) (p : Pointer) (atPtr : st.values[name]? = some (.ptr p)) :
-        t.values[name]? = some (.ptr p) := by
-      have safe := ptrSafe name p atPtr
-      exact (names name (fresh key name ident safe)).trans ((preserved name safe).trans atPtr)
+    have ptrs (name : String) (known : RuntimePointerName name) : t.values[name]? = st.values[name]? := by
+      have safe := ptrSafe name known
+      exact (names name (fresh key name ident safe)).trans (preserved name safe)
     refine ⟨t, ran, trace_step_fixed hf fixed ptrs heap ⟨_, traceAt, kind, len, ?_⟩,
       fun name h => (names name (fresh key name ident h)).trans (preserved name h), names, frame⟩
     · intro k hk
@@ -236,9 +228,9 @@ theorem veir_trace_suffix_steps (blocks : Blocks) (arity : Nat) (block : VeIRCor
         runtime_mask64, word, t, bind, Except.bind, pure, Except.pure]
     have names (name : String) (h : key ≠ name) : t.values[name]? = s.values[name]? := by
       simp [t, Std.HashMap.getElem?_insert, h]
-    have ptrs (name : String) (p : Pointer) (ptr : st.values[name]? = some (.ptr p)) : t.values[name]? = some (.ptr p) := by
-      have safe := ptrSafe name p ptr
-      exact (names name (fresh key name member safe)).trans ((preserved name safe).trans ptr)
+    have ptrs (name : String) (known : RuntimePointerName name) : t.values[name]? = st.values[name]? := by
+      have safe := ptrSafe name known
+      exact (names name (fresh key name member safe)).trans (preserved name safe)
     refine ⟨t, .next (step_instruction atInstr added) (.refl _), integer_insert s w64 (VeIR.intRef key) word rfl,
       trace_step_fixed hf fixed ptrs (fun _ _ => rfl) hf.trace, ?_, rfl, names⟩
     exact fun name h => (names name (fresh key name member h)).trans (preserved name h)
@@ -260,13 +252,8 @@ theorem veir_trace_suffix_steps (blocks : Blocks) (arity : Nat) (block : VeIRCor
   obtain ⟨s₄, ran₄, fix₄, preserved₄, names₄, frame₄⟩ := put 2 (pc+6) s₃ code.payload (VeIR.intRef code.index2) code.ptr2 ev.value
     (by decide) (by simp [TraceSuffixCode.writes]) (mk _ (by simp [TraceSuffixCode.writes]) _ (by simp))
     fix₃ preserved₃ idx₂ (read preserved₃ _ _ (by simp) payload) code.gep2 code.store2
-  have slice (name : String) (ptr : Pointer) (initial : s₄.values[name]? = some (.ptr ptr)) : code.nextCount ≠ name := by
-    intro eq
-    subst name
-    rw [names₄ _ (countDistinct _ (by simp)).symm, names₃ _ (countDistinct _ (by simp)).symm,
-      names₂ _ (countDistinct _ (by simp)).symm, names₁ _ (countDistinct _ (by simp)).symm,
-      names₀ _ (countDistinct _ (by simp)).symm] at initial
-    exact ptrSafe _ _ initial (by simp [TraceSuffixCode.writes])
+  have slice (name : String) (known : RuntimePointerName name) : code.nextCount ≠ name :=
+    fresh _ _ (by simp [TraceSuffixCode.writes]) (ptrSafe name known)
   obtain ⟨next, finish, fixedNext, frame, values⟩ := veir_trace_count_dispatch_steps blocks arity block (pc+8)
     setup layout slots firstLocalSlot capacity s₄ dest code.count code.one code.nextCount n fix₄ slotBound
     (read preserved₄ _ _ (by simp) count) (read preserved₄ _ _ (by simp) one) code.increment code.save
@@ -315,7 +302,7 @@ theorem veir_resume_invariant_steps (blocks : Blocks) (arity : Nat) (resumes : A
     (agrees : MemoryMatches layout mem st) (trace : TraceMatches capacity tr st)
     (constants : ∀ name w word, Instruction.bind name (.const w word) ∈ setup.constantDecls.toList →
       DispatchPreserved (VeIR.Dispatch.build resumes 0 resumes.size) "dispatch" name)
-    (pointers : ∀ name p, st.values[name]? = some (.ptr p) →
+    (pointers : ∀ name, RuntimePointerName name →
       DispatchPreserved (VeIR.Dispatch.build resumes 0 resumes.size) "dispatch" name) :
     let tree := VeIR.Dispatch.build resumes 0 resumes.size
     ∃ fuel next, Steps blocks arity ⟨tree.entryBlock "dispatch", 0, st⟩ fuel ⟨dest, 0, next⟩ ∧
@@ -324,13 +311,11 @@ theorem veir_resume_invariant_steps (blocks : Blocks) (arity : Nat) (resumes : A
       ∀ name, DispatchPreserved tree "dispatch" name → next.values[name]? = st.values[name]? := by
   obtain ⟨fuel, next, ran, memory, preserved⟩ := veir_access_resume_steps blocks arity resumes st key target dest
     limit present resume index found args
-  have stable (name : String) (p : Pointer) (h : st.values[name]? = some (.ptr p)) : next.values[name]? = some (.ptr p) :=
-    (preserved name (pointers name p h)).trans h
   have hl : ConstantsLive setup next := by
     intro name w word decl
     simpa only [VeIRCore.State.integer, VeIRCore.State.lookup, preserved name (constants name w word decl)] using
       live name w word decl
-  have hf := trace_step_fixed fixed fixed stable (fun _ _ => by rw [memory]) (by simpa only [memory] using fixed.trace)
+  have hf := runtime_fixed_values fixed (fun name known => preserved name (pointers name known)) memory
   refine ⟨fuel, next, ran, hl, hf, ?_, ?_, memory, preserved⟩
   · intro i r h off within
     simpa only [backingCell, memory] using agrees i r h off within

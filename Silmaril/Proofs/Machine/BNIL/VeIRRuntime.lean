@@ -7,3 +7,8 @@ public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeRegions
 public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeLoop
 public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeBytes
 public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeTrace
+public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeBuilder
+public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeLoad
+public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeStore
+public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeEvent
+public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeAccessSteps

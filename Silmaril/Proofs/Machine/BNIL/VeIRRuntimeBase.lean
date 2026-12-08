@@ -45,6 +45,29 @@ structure RuntimeFixed (_setup : VeIR.Output) (layout : MemoryLayout)
     ∃ a : Allocation, st.memory[Buffer.region i]? = some a ∧ a.elem = .i8 ∧ a.size = r.size ∧
       ∀ off < r.size, (a.cells[off]?).isSome = true
 
+/-- Names referenced by the fixed-pointer invariant. Scratch SSA registers
+    may be rebound even if an earlier loop iteration left pointers in them. -/
+def RuntimePointerName (name : String) : Prop :=
+  name ∈ ["%arena", "%local_init", "%trace", "%byte_init"] ∨
+    ∃ i : Nat, name = s!"%slot{i}" ∨ name = s!"%slot_init{i}" ∨ name = s!"%r{i}"
+
+private theorem runtime_fixed_values {setup : VeIR.Output} {layout : MemoryLayout} {slots first cap : Nat}
+    {s t : VeIRCore.State} (fixed : RuntimeFixed setup layout slots first cap s)
+    (kept : ∀ name, RuntimePointerName name → t.values[name]? = s.values[name]?)
+    (heap : t.memory = s.memory) : RuntimeFixed setup layout slots first cap t := by
+  have save (name : String) (p : Pointer) (known : RuntimePointerName name)
+      (atPtr : s.values[name]? = some (.ptr p)) : t.values[name]? = some (.ptr p) :=
+    (kept name known).trans atPtr
+  refine ⟨save _ _ (.inl (by simp)) fixed.arenaPtr, ?_, save _ _ (.inl (by simp)) fixed.localInitPtr,
+    by simpa only [heap] using fixed.localInit, (fun i lo hi => save _ _ (.inr ⟨i, by simp⟩) (fixed.localInitSlots i lo hi)),
+    save _ _ (.inl (by simp)) fixed.tracePtr, by simpa only [heap] using fixed.trace,
+    save _ _ (.inl (by simp)) fixed.byteInitPtr, by simpa only [heap] using fixed.byteInit, ?_⟩
+  · obtain ⟨alloc, atArena, kind, size, cells⟩ := fixed.arena
+    exact ⟨alloc, heap ▸ atArena, kind, size, fun i hi => ⟨save _ _ (.inr ⟨i, Or.inl rfl⟩) (cells i hi).1, (cells i hi).2⟩⟩
+  · intro i r found
+    obtain ⟨ptr, alloc⟩ := fixed.regions i r found
+    exact ⟨save _ _ (.inr ⟨i, Or.inr (Or.inr rfl)⟩) ptr, by simpa only [heap] using alloc⟩
+
 /-- The flag buffer follows the region order, including at uninitialized
     addresses. An uninitialized byte places no constraint on its backing value. -/
 def MemoryMatches (layout : MemoryLayout) (mem : Memory) (st : VeIRCore.State) : Prop :=

@@ -952,7 +952,7 @@ private theorem exitTrace {pool : VeIR.Output} {layout : MemoryLayout} {slots fi
 
 /-- From the emitted, assembled `finish` block, execute every return value,
     snapshot byte and trace word through the actual return terminator. -/
-theorem veir_finish_steps (layout : MemoryLayout) (calls : List Invocation) (capacity slots firstLocalSlot : Nat)
+theorem veir_finish_steps_of_code (layout : MemoryLayout) (calls : List Invocation) (capacity slots firstLocalSlot : Nat)
     (pool : VeIR.Output) (blocks : Blocks) (finish : VeIRCore.Block) (arity : Nat) (st : VeIRCore.State)
     (mem : Memory) (returns : Array UInt64) (trace : Array RuntimeEvent) (source : Array MemEvent)
     (code : RuntimeFinishCode layout calls.length capacity firstLocalSlot pool finish arity)
@@ -984,7 +984,7 @@ theorem veir_finish_steps (layout : MemoryLayout) (calls : List Invocation) (cap
 /-- The application trap flag reaches the actual return wire. All backing
     cells that `finish` reads are defined by `RuntimeFixed`; the source
     memory and trace need no agreement hypotheses on this path. -/
-theorem veir_trap_steps (layout : MemoryLayout) (callCount capacity slots firstLocalSlot : Nat)
+theorem veir_trap_steps_of_code (layout : MemoryLayout) (callCount capacity slots firstLocalSlot : Nat)
     (pool : VeIR.Output) (blocks : Blocks) (finish : VeIRCore.Block) (arity : Nat) (st : VeIRCore.State)
     (one : Ref) (code : RuntimeFinishCode layout callCount capacity firstLocalSlot pool finish arity)
     (live : ConstantsLive pool st) (fixed : RuntimeFixed pool layout slots firstLocalSlot capacity st)
