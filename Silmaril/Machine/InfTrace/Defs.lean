@@ -67,13 +67,13 @@ variable {step : State → List Event → State → Prop} {s : State}
 /-- The flat event sequence of the first `n` steps.
 `prefixEvents 0 = []` and `prefixEvents (n + 1) = prefixEvents n ++ events n`. -/
 def prefixEvents (run : InfRuns step s) (n : Nat) : List Event :=
-  (List.range n).bind run.events
+  (List.range n).flatMap run.events
 
 @[simp] theorem prefixEvents_zero (run : InfRuns step s) : run.prefixEvents 0 = [] := rfl
 
 theorem prefixEvents_succ (run : InfRuns step s) (n : Nat) :
     run.prefixEvents (n + 1) = run.prefixEvents n ++ run.events n := by
-  simp [prefixEvents, List.range_succ, List.bind_append]
+  simp [prefixEvents, List.range_succ, List.flatMap_append, List.flatMap_cons, List.flatMap_nil]
 
 /-- Prepend one transition to an `InfRuns`. -/
 def cons {evs : List Event} {next : State}
@@ -81,14 +81,20 @@ def cons {evs : List Event} {next : State}
   states n := match n with | 0 => s | n + 1 => tail.states n
   events n := match n with | 0 => evs | n + 1 => tail.events n
   initial_eq := rfl
-  coherent n := match n with
-    | 0 => tail.initial_eq ▸ hstep
-    | n + 1 => tail.coherent n
+  coherent n := by
+    match n with
+    | 0 =>
+      show step s evs (tail.states 0)
+      rw [tail.initial_eq]; exact hstep
+    | n + 1 => exact tail.coherent n
 
 /-- The finite prefix of length `n` is a valid `Runs`. -/
 def prefixRuns (run : InfRuns step s) :
     ∀ n, Machine.Trace.Runs step s (run.prefixEvents n) (run.states n)
-  | 0 => run.initial_eq ▸ .refl s
+  | 0 => by
+      simp only [prefixEvents_zero]
+      rw [run.initial_eq]
+      exact .refl s
   | n + 1 => by
       rw [prefixEvents_succ]
       exact (run.prefixRuns n).append (.single (run.coherent n))
@@ -102,7 +108,7 @@ theorem silent (run : InfRuns step s) :
 
 /-- Construct an `InfRuns` from a productive coinductive witness.
 Uses `Classical.choice` to pick events and next states. -/
-def coinduct (P : State → Prop)
+noncomputable def coinduct (P : State → Prop)
     (step_ev : ∀ a, P a → ∃ evs b, step a evs b ∧ P b)
     {initial : State} (init : P initial) : InfRuns step initial := by
   classical

@@ -1,7 +1,5 @@
 module
 
-public import Mathlib.Logic.Basic
-
 /-! # ObsTrace: shared finite/infinite observation carrier
 
 An `ObsTrace Event` is either a **finite** event list or an **infinite** stream
