@@ -13,9 +13,13 @@ explicit lowered body `stTcode e`:
 
 * **The read-back** (`textCore_renderModule_st`). `Wat.renderModule .plain` prints the
   single-function module around `stTcode e`, and `CoreWat.textCore` reads the text back as
-  `treeMod .i32 (stCode e)`. The only hypothesis is the width bound `stNest e ≤ 29`, a genuine
-  size constraint: block and `if` branch bodies are indented one level each, and every line must
-  fit the printer's margin.
+  `treeMod .i32 (stCode e)`. The only hypothesis is `stNest e ≤ 29`.
+
+  `29` is a **sufficient** bound on the production printer's width and indentation. It is not a
+  necessary cutoff and not a parser fuel cutoff. Block and `if` branch bodies are indented one
+  level each, and the merged flat-line lemmas guarantee that every line fits `Wat.margin` up to
+  depth `30` (`instrsLines_st`). Deeper trees may still print and read back; this theorem just
+  does not cover them. The reader needs no depth bound at all (`expr_st`).
 * **The lines** (`instrsLines_st`). Production `Wat.instrsLines d` prints the body as `stLines d e`
   when `d + stNest e ≤ 30`.
 * **The reader** (`stcursor`, `expr_st`). Production `Source.exprFuel?` reads `stToks e ++ rest`
@@ -27,8 +31,9 @@ explicit lowered body `stTcode e`:
 * **Pre-layout and hints** (`nestFixed_st`, `syntaxTypeHints_st`). The body is `NestFixed`, and
   its tokens give no signature hint.
 
-The lowering model is explicit. This file says nothing about production lowering (`Lower`), the
-binary writer, validation or semantics. The domain is all-`i32`.
+The model (`STree`, `stTcode`, `stCode`) is the shared, language-neutral `Param/STree/Defs`. The
+lowering model `stTcode` is explicit. This file says nothing about production lowering (`Lower`),
+the binary writer, validation or semantics. The domain is all-`i32`.
 -/
 
 @[expose] public section
@@ -61,7 +66,8 @@ theorem expr_st (e : STree) (J : IdCtx) (h : J.locals = [some "x_0", some "x_1"]
     (Source.expr? J (stToks e)).map Subtype.val = some (stCode e) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.STreeWat.expr_st e J h
 
-/-- **The lines** of the body at depth `d`. -/
+/-- **The lines** of the body at depth `d`, under the sufficient width bound
+`d + stNest e ≤ 30`. -/
 theorem instrsLines_st (e : STree) (d : Nat) (hd : d + stNest e ≤ 30) :
     Wat.instrsLines d (stTcode e) = .ok (stLines d e) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.STreeWat.instrsLines_st e d hd
@@ -72,7 +78,8 @@ theorem nestFixed_st (e : STree) : NestFixed (stTcode e) :=
 theorem syntaxTypeHints_st (e : STree) (R : IdCtx) : Source.syntaxTypeHints R (stToks e) = [] :=
   Proofs.Wasm.Wax.Full.Decompile.Param.STreeWat.syntaxTypeHints_st e R
 
-/-- **Wax's native rendering of a structured body reads back as its module.** -/
+/-- **Wax's native rendering of a structured body reads back as its module.** `stNest e ≤ 29`
+is a sufficient printer width/indentation bound, not a necessary or parser-fuel cutoff. -/
 theorem textCore_renderModule_st (e : STree) (hw : stNest e ≤ 29) :
     ∃ txt, Wat.renderModule .plain (oneFuncLowered .i32 (stTcode e)) = .ok txt ∧
       CoreWat.textCore txt = some (treeMod .i32 (stCode e)) :=

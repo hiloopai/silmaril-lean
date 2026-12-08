@@ -1,28 +1,22 @@
 module
 
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.STree.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteWatLines.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BlockWatParse.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeSourceParse.Defs
 
 @[expose] public section
 
-/-! # Structured `i32` bodies with nested value blocks and value `if`s
+/-! # The WAT-side views of a structured `i32` body
 
-`STree` is a recursive `i32` expression over the two parameters. Its nodes are:
-* a leaf `x_k`;
-* an integer operator;
-* a value block `do i32 { e }`;
-* a value `if` `if c => i32 { a } else { b }`.
-
-They nest arbitrarily, so an `if` may sit inside a block, inside a branch, or as another `if`'s
-condition. For one tree there are four views:
-* `stTcode e`: the lowered text code, with one `valBlock` per block and one `valIf` per `if`;
-* `stCode e`: the Core code it should read back as;
+The model `STree`, with its lowered code `stTcode` and Core code `stCode`, lives in the shared,
+language-neutral `Param/STree/Defs`. This module adds only the WAT-side views:
 * `stToks e`: its WAT tokens, in identifier form;
 * `stLines d e`: the lines Wax's native printer gives it at depth `d`.
 
-`stNest e` is how deeply blocks and `if` branches nest. That is the printer's indentation, and
-it alone bounds the width.
+`stNest e` is how deeply blocks and `if` branches nest, which is the printer's indentation. A
+bound on it is a sufficient width condition for the printer's lines to fit the margin. It is not
+a reader or fuel bound.
 
 `SBalanced` extends `BlockWatParse.Balanced` with `if … else … end` groups. It is the shape of
 token run that the production reader's scan (`Source.splitControl`) passes over whole.
@@ -31,27 +25,6 @@ token run that the production reader's scan (`Source.splitControl`) passes over 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Wax.Full Silmaril.Formats.SExpEncoding
-
-/-- Structured `i32` expressions with nested value blocks and value `if`s. -/
-inductive STree where
-  | local (k : Fin 2)
-  | bin (o : Silmaril.Wasm.IntBinOp) (a b : STree)
-  | blk (e : STree)
-  | ite (c a b : STree)
-
-/-- The lowered text code. -/
-def stTcode : STree → List Target.TInstr
-  | .local k => [.localGet (.id (Convert.localName k.val))]
-  | .bin o a b => stTcode a ++ stTcode b ++ [.binOp (tnum .i32 o)]
-  | .blk e => [valBlock .i32 (stTcode e)]
-  | .ite c a b => stTcode c ++ [valIf .i32 (stTcode a) (stTcode b)]
-
-/-- The Core code. -/
-def stCode : STree → List Silmaril.Wasm.Instr
-  | .local k => [.localGet ⟨Convert.idx k.val⟩]
-  | .bin o a b => stCode a ++ stCode b ++ [.intBinOp .i32 o]
-  | .blk e => [.block (.value (.num (.int .i32))) (stCode e)]
-  | .ite c a b => stCode c ++ [.if_ (.value (.num (.int .i32))) (stCode a) (stCode b)]
 
 /-- The WAT tokens, in identifier form. -/
 def stToks : STree → List SExp
