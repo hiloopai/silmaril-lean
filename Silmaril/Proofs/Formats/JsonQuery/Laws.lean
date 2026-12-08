@@ -169,20 +169,16 @@ theorem resolveStep_wireAstToTree (step : Nat) (a : JsonWire.Ast JsonWire.Decima
         · simp [hlt, Except.map]
   | map entries =>
     simp only [wireAstToTree, JsonPointer.resolveStep, JsonPointer.JsonPointerView.view,
-      wireObjectToTree_eq_map, List.map_map]
+      wireObjectToTree_eq_map]
     have hmap :
-        (entries.toEntries.map fun x => (Jq.unitsToStringLossy x.1, wireAstToTree x.2)) =
-        (entries.toEntries.map fun x => (Jq.unitsToStringLossy x.1, x.2)).map
-          (fun p => (p.1, wireAstToTree p.2)) := by
-      rw [List.map_map]; rfl
-    change (match JsonPointer.lookupMembers
-        (entries.toEntries.map fun x => (Jq.unitsToStringLossy x.1, wireAstToTree x.2)) tok with
-      | .unique val => Except.ok val
-      | .missing => Except.error (JsonPointer.ResolveError.missingMember step tok)
-      | .duplicate count => Except.error (JsonPointer.ResolveError.duplicateMember step tok count)) = _
+        ((entries.toEntries.map fun (k, v) => (k, wireAstToTree v)).map
+          fun (k, v) => (Jq.unitsToStringLossy k, v)) =
+        ((entries.toEntries.map fun (k, v) => (Jq.unitsToStringLossy k, v)).map
+          fun (k, v) => (k, wireAstToTree v)) := by
+      simp only [List.map_map]; rfl
     rw [hmap, lookupMembers_map_val]
     cases JsonPointer.lookupMembers
-        (entries.toEntries.map fun x => (Jq.unitsToStringLossy x.1, x.2)) tok <;>
+        (entries.toEntries.map fun (k, v) => (Jq.unitsToStringLossy k, v)) tok <;>
       rfl
 
 theorem resolveAux_wireAstToTree (toks : List String) (step : Nat)
@@ -269,8 +265,7 @@ private theorem unitsToStringLossy_go_charUnits_append (c : Char) (rest : JsonWi
     have hhi : ¬ (0xD800 ≤ c.toNat ∧ c.toNat ≤ 0xDBFF) := by omega
     have hlo : ¬ (0xDC00 ≤ c.toNat ∧ c.toNat ≤ 0xDFFF) := by omega
     simp only [List.singleton_append]
-    rw [Jq.unitsToStringLossy.go.eq_def]
-    dsimp only
+    rw [Jq.unitsToStringLossy.go.eq_2]
     have hhiB : (decide (0xD800 ≤ (UInt16.ofNat c.toNat).toNat) &&
         decide ((UInt16.ofNat c.toNat).toNat ≤ 0xDBFF)) = false := by
       rw [unit, Bool.and_eq_false_iff, decide_eq_false_iff_not, decide_eq_false_iff_not]
@@ -300,8 +295,7 @@ private theorem unitsToStringLossy_go_charUnits_append (c : Char) (rest : JsonWi
       rw [hhiNat, hloNat]; dsimp [offset]; omega
     change Jq.unitsToStringLossy.go (UInt16.ofNat (0xD800 + offset / 0x400) ::
       UInt16.ofNat (0xDC00 + offset % 0x400) :: rest) = _
-    rw [Jq.unitsToStringLossy.go.eq_def]
-    dsimp only
+    rw [Jq.unitsToStringLossy.go.eq_2]
     simp only [hhiB, hloB, ↓reduceIte, hrec, Char.ofNat_toNat]
 
 private theorem unitsToStringLossy_go_flatMap (cs : List Char) :
@@ -460,8 +454,7 @@ theorem parseArrayToken_natToDecimalToken (n : Nat) :
 
 private theorem char_toNat_ofNat_of_valid {n : Nat} (h : n.isValidChar) :
     (Char.ofNat n).toNat = n := by
-  unfold Char.ofNat
-  rw [dif_pos h]
+  simp only [Char.ofNat, h, ↓reduceDIte]
   rfl
 
 private theorem scalarUnicode_unitsToStringLossy_roundtrip (us : List UInt16) :
@@ -783,10 +776,11 @@ theorem readStep_resolve_implies_jq
   cases rstep with
   | absolute step =>
     have hreach : JsonWire.Path.StepReaches root step child := by
-      have hstep : JsonWire.Path.resolveStep root step = .ok (some child) := by
-        simpa [JsonPathProfile.resolveStep] using hres
+      have hstep : RawJsonPath.resolveStepBy JsonWire.stringUnits
+          JsonWire.Path.LookupError.duplicateKey root step = .ok (some child) := by
+        simpa [JsonPathProfile.resolveStep, JsonWire.Path.resolveStep] using hres
       have h1 : JsonWire.Path.resolve root [step] = .ok (some child) := by
-        simp [JsonWire.Path.resolve, RawJsonPath.resolveBy, ← JsonWire.Path.resolveStep, hstep]
+        simp [JsonWire.Path.resolve, RawJsonPath.resolveBy, hstep]
       have hreaches := JsonWire.Path.resolve_eq_ok_some_iff.mp h1
       cases hreaches with
       | cons edge tail =>
@@ -810,10 +804,12 @@ theorem readStep_resolve_implies_jq
         have htrunc : Jq.Num.truncInt (.ofInt (-Int.ofNat d.val)) = -Int.ofNat d.val := by
           simp [Jq.Num.truncInt, Jq.Num.ofInt, Jq.Num.scalePow10]
         have hneg : (-Int.ofNat d.val) < 0 := by
-          have := d.property; omega
-        have hnormNonneg : ¬ (Int.ofNat elems.toList.length + -Int.ofNat d.val < 0) := by omega
+          rw [Int.ofNat_eq_natCast]; have := d.property; omega
+        have hnormNonneg : ¬ (Int.ofNat elems.toList.length + -Int.ofNat d.val < 0) := by
+          rw [Int.ofNat_eq_natCast, Int.ofNat_eq_natCast]; omega
         have htoNat : (Int.ofNat elems.toList.length + -Int.ofNat d.val).toNat =
-            elems.toList.length - d.val := by omega
+            elems.toList.length - d.val := by
+          rw [Int.ofNat_eq_natCast, Int.ofNat_eq_natCast]; omega
         refine ⟨hchildSc, ?_⟩
         change (Jq.eval env .identity (.list elems)).bind (fun t =>
           (Jq.eval env (.lit (.number (.ofInt (-Int.ofNat d.val)))) (.list elems)).bind (fun idxVal =>
