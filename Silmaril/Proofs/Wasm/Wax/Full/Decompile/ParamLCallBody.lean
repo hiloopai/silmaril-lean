@@ -9,12 +9,13 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerFunc.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerPrefix.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.DDeclLower.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeCode.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.BoundModuleReloc.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.DLowerAt.Thms
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallElab
-public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamKTreesLowerBody
-public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamKTreesLowerBridge
-public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamDLowerAt
-import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamBoundModuleReloc
-import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeCode
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallKit
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallKitLower
 
 set_option linter.unusedSimpArgs false
 
@@ -35,9 +36,7 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallBody
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Param
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody (hints_eq_empty)
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge
-  (isEmpty_of_relocHints valType_cell litTyped_i32 litTyped_i64)
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallKitLower
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab
   (cell_range typedAt_cells)
 
@@ -171,8 +170,6 @@ theorem depth_le_elabDepth (c : LCTree t n0) : c.depth ≤ c.elabDepth := by
 
 /-! ## Located bodies -/
 
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab (lit_of_reloc hints_of_reloc)
-  in
 theorem shaped_of_reloc (l : Loc) (c : LCTree t n0) (i : Instr Loc)
     (h : relocInstr l i = relocInstr l c.wax) : c.Shaped i := by
   induction c generalizing i with
@@ -262,7 +259,7 @@ theorem setLocal_of_reloc (l : Loc) (k : Nat) (e : LCTree t n0) (j : Instr Loc)
     (h : relocInstr l j = relocInstr l
       (Convert.mk (.set (Convert.ident (Convert.localName k)) none e.wax))) :
     e.SetLocal k j := by
-  have hh := Param.BoundModuleRelocP.hints_of_reloc (d := .set (Convert.ident
+  have hh := hints_isEmpty_of_reloc (d := .set (Convert.ident
     (Convert.localName k)) none e.wax) h
   obtain ⟨d, info, hints⟩ := j
   simp only [Convert.mk, Instr.noLoc, relocInstr] at h
@@ -277,7 +274,6 @@ theorem setLocal_of_reloc (l : Loc) (k : Nat) (e : LCTree t n0) (j : Instr Loc)
     refine ⟨x, v, info, hints, rfl, ?_, hs, hh, noHints_of_reloc l hs hv⟩
     simpa [relocIdent, Convert.ident, Convert.L, Located.noLoc] using hx
 
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamDLowerAt in
 /-- A body relocation-equal to `lcWax f`: declarations, writes and the value. -/
 theorem body_of_reloc (l : Loc) (f : LCFn) (bs : List (Instr Loc))
     (h : relocInstrs l bs = relocInstrs l (lcWax f)) :
@@ -350,14 +346,14 @@ theorem mapM_tail (L : Lower.GC.LEnv) (S : Store) (info : TypeInfo)
   | [], [], c, .nil, _, hbc, hsize => by
     simp only [lcTypedSets, List.nil_append, List.map_nil, lcCells, List.sum_nil,
       Nat.add_zero] at hsize ⊢
-    exact ParamOpTreeCode.mapM_singleton _ _ _ _ _
+    exact mapM_singleton _ _ _ _ _
       (lowerAt_lowTyped L ⟨S, info⟩ st (fun k => hlk k.val k.isLt) hremap
         (lowTyped_typedAt ⟨S, info⟩ base hinv hsh hnh c hbc hsize) _ hd)
   | w :: ws, j :: js, c, .cons hwj hrest, hw, hbc, hsize => by
     obtain ⟨x, v, inf, hints, rfl, hx, hv, hhs, hvh⟩ := hwj
     rw [lcCells_cons] at hsize
     simp only [lcTypedSets, List.cons_append, List.map_cons]
-    refine ParamPwSeqElab.mapM_cons_ok _ _ _ _ _ _ _ ?_ ?_
+    refine LCallKit.mapM_cons_ok _ _ _ _ _ _ _ ?_ ?_
     · exact lowerAt_typedSet L ⟨S, info⟩ st (fun k => hlk k.val k.isLt) hremap 99999 w.2 x v inf
         hints hx _ (hlk w.1.val w.1.isLt) hhs c
         (lowTyped_typedAt ⟨S, info⟩ base hinv hv hvh c hbc
@@ -385,7 +381,7 @@ theorem mapM_code (L : Lower.GC.LEnv) (S : Store) (info : TypeInfo)
         declsFrom (Fragment.lowerEntry none (treeSign t).params) (tval t) (dDeclIdx nl)) := by
   obtain ⟨hd1, -, hlk⟩ := mapM_dDecls_entry (Lower.lanesWith L) ⟨S, info⟩ t nl ds hds
   rw [List.append_assoc]
-  exact ParamDSeqElab.mapM_append_ok _ _ _ _ _ _ _ _ _ hd1
+  exact LCallKit.mapM_append_ok _ _ _ _ _ _ _ _ _ hd1
     (mapM_tail L S info hremap _ 3 hlk hinv e i hsh hnh hd ws js (3 + nl) hjs hw (by omega)
       hsize)
 
@@ -434,7 +430,7 @@ theorem lcFnBody_of (fs : List (String × LCFn)) (T0 T1 : KTyLocs) (Ls : List KF
         (Convert.funcName j) = some (kSig f.t) := by
     intro j hj
     rw [← mK_widths] at hj
-    exact KTreesBodyElab.kEnvAt_lookup _ T0 T1 Ls hlen' j f.t hj
+    exact kEnvAt_lookup _ T0 T1 Ls hlen' j f.t hj
   have he := e_le_elabDepth f
   obtain ⟨st, hrun, hsz, hinv⟩ := elabFuncWith_lc
     (Lower.funcRefsOf (ktreesAstAt (mK (lcFns fs)) T0 T1 Ls) false)

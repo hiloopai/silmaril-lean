@@ -2,11 +2,19 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallElab.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LTreeElab.Thms
-public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamKTreesBodyElab
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLitElab.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesCallElab.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElab.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabInt.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerPrefix.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.DSeqElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.DLocalElab.Thms
-public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamDSeqElab
-import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamPwSetElab
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.PwSeqElab.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.PwSetElab.Thms
+public import Silmaril.Wasm.Wax.Full.Relocate.Defs
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallKit
 
 set_option linter.unusedSimpArgs false
 
@@ -23,8 +31,7 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Param
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLitElab
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallKit
 
 variable {t : Silmaril.Wasm.IntType} {n0 : Nat}
 
@@ -181,8 +188,8 @@ theorem elabAt_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
     have hcall := elabAt_call fr (m + 1 + 1) f cinfo chints ia ib info hints env s
       { s with store := st1' } { s with store := st2' } t _ _ (by rw [hf]; exact hnl j)
       (by rw [hf]; exact hsig j hc.1.1) htg hA' hB'
-      (Param.KTreesCallElab.KCallArg.not_labelled (shaped_kcallArg ha))
-      (Param.KTreesCallElab.KCallArg.not_labelled (shaped_kcallArg hb))
+      (KCallArg.not_labelled (shaped_kcallArg ha))
+      (KCallArg.not_labelled (shaped_kcallArg hb))
     have hagree2 : ∀ i, i < s.store.nodes.size + a.cellCount → st2'.nodes[i]? = st1'.nodes[i]? :=
       fun i hi => (hag2' i hi).trans (hag2 i (by omega))
     have hi12 := widenS st1' st2' _ _ (kVal t) [] [] (by omega) hi1' hi2' hagree2
@@ -200,8 +207,6 @@ theorem elabAt_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
 
 /-! ## Statements -/
 
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamPwSeqElab (Step Run)
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamDSeqElab
 
 /-- No function name is bound as a local, so a call's callee resolves to the function. -/
 def NoFn (σ : State) : Prop := ∀ j, σ.locals.lookup (Convert.funcName j) = none
@@ -299,9 +304,9 @@ theorem elabAt_setLocal (fr : List (String × String × Bool)) (env : ModuleEnv)
   rw [hres { s with store := st' } rfl]
   simp only [ReaderT.bind, StateT.bind, Except.bind, modify, modifyGet, MonadStateOf.modifyGet,
     StateT.modifyGet, monadLift, MonadLift.monadLift, bind, pure, Except.pure]
-  have hcw := fun h loc => ParamPwSetElab.checkWith_num h loc (e.cell s.store.nodes.size) env
+  have hcw := fun h loc => checkWith_num h loc (e.cell s.store.nodes.size) env
     { s with store := st', uninit := s.uninit.erase l.cell } _ none
-    (ParamOpTreeElabEntry.numType_int t) hvc
+    (numType_int t) hvc
   simp only [ReaderT.run, StateT.run] at hcw
   rw [hcw]
   rfl
@@ -472,7 +477,7 @@ theorem seqWith_lc (fr : List (String × String × Bool)) (env : ModuleEnv)
   have h1 : σ1.store.nodes.size = s.store.nodes.size + nl := hsz1
   rw [h1] at hrun
   rw [hsz2, h1] at hrun
-  have hseq := ParamPwSeqElab.seqWith_run _ tr env _ s _ _ hrun
+  have hseq := seqWith_run _ tr env _ s _ _ hrun
   simp only [List.foldl_append, foldl_decls, foldl_lcTypedSets, List.foldl_cons, List.foldl_nil,
     typedAt_cells hsh, Array.empty_append] at hseq
   simp only [List.append_assoc]
@@ -509,7 +514,7 @@ theorem elabFuncWithBody_lc (fr : List (String × String × Bool)) (env : Module
   simp only at hsz hinv hext hlab
   simp only [elabFuncWithBody, withLabel, mkHooks, hooksOf]
   simp only [ReaderT.run, StateT.run] at hseq
-  have hres := ParamOpTreeElabEntry.resolveValType_int loc t env s
+  have hres := resolveValType_int loc t env s
   simp only [ReaderT.run, StateT.run] at hres
   simp only [bind, ReaderT.bind, StateT.bind, Except.bind, Functor.map, StateT.map,
     hres, get, getThe, MonadStateOf.get, StateT.get, modify, modifyGet,
@@ -540,10 +545,10 @@ theorem elabFuncWithBody_lc (fr : List (String × String × Bool)) (env : Module
   have hTv := torFlex_of_invS σ'.store base (kVal t) v hinv hb hvs
   obtain ⟨hset, hsz', _⟩ := check_settles σ'.store base (kVal t) v hinv hb hvs
   by_cases hT' : σ'.store.get v = .valtype (kVal t)
-  · have hcv := ParamOpTreeElabEntry.checkValues_num (hooksOf (configWith fr false)
+  · have hcv := checkValues_num (hooksOf (configWith fr false)
       (elabWith (configWith fr false)) (elabCheckedWith (configWith fr false))) loc v rc env
       { σ' with locals := s.locals, labels := σ'.labels.tail } _ none none
-      (ParamOpTreeElabEntry.numType_int t) hr' hT'
+      (numType_int t) hr' hT'
     simp only [ReaderT.run, StateT.run, hooksOf, Option.map] at hcv
     rw [hcv]
     simp only [hT', ↓reduceIte] at hset
@@ -551,7 +556,7 @@ theorem elabFuncWithBody_lc (fr : List (String × String × Bool)) (env : Module
   · have hflex : FlexInt (σ'.store.get v) := hTv.resolve_left hT'
     have hcv := checkValues_flex (hooksOf (configWith fr false) (elabWith (configWith fr false))
       (elabCheckedWith (configWith fr false))) loc v rc (kVal t)
-      (ParamOpTreeElabEntry.numType_int t) env
+      (numType_int t) env
       { σ' with locals := s.locals, labels := σ'.labels.tail } hr' hflex
     simp only [ReaderT.run, StateT.run, hooksOf, Option.map] at hcv
     rw [hcv]
@@ -575,7 +580,7 @@ theorem elabFuncWith_lc (fr : List (String × String × Bool)) (fenv : ModuleEnv
         .ok (ds.map typedDeclAt ++ lcTypedSets ws js (3 + nl) ++
           [e.typedAt i (3 + nl + lcCells ws)], st) ∧
       st.nodes.size = 3 + nl + lcCells ws + e.cellCount ∧ StoreInv st 3 (kVal t) := by
-  have hres := fun l s => ParamOpTreeElabEntry.resolveValType_int l t fenv s
+  have hres := fun l s => resolveValType_int l t fenv s
   simp only [ReaderT.run, StateT.run] at hres
   simp only [Elab.run, elabFuncWith, withScope, List.forIn_cons, List.forIn_nil, List.mapM_cons,
     List.mapM_nil, bind, ReaderT.bind, StateT.bind, Except.bind, hres, fresh, bindLocal, get,
@@ -599,12 +604,12 @@ theorem elabFuncWith_lc (fr : List (String × String × Bool)) (fenv : ModuleEnv
     intro k
     rcases k with ⟨_ | _ | k, hk⟩
     · exact ⟨⟨0, x0.loc⟩,
-        by simp [S0, hx0, hx1, ParamOpTreeElabEntry.localName_zero,
-          ParamOpTreeElabEntry.localName_one]; rfl,
+        by simp [S0, hx0, hx1, localName_zero,
+          localName_one]; rfl,
         hget 0 (by decide), by simp [S0]⟩
     · exact ⟨⟨1, x1.loc⟩,
-        by simp [S0, hx0, hx1, ParamOpTreeElabEntry.localName_zero,
-          ParamOpTreeElabEntry.localName_one],
+        by simp [S0, hx0, hx1, localName_zero,
+          localName_one],
         hget 1 (by decide), by simp [S0]⟩
     · omega
   have hD : StoreDesc S0.store := by
