@@ -354,7 +354,7 @@ def encodeSimpleSelection (s : SelectionDef String) : Ast :=
     ("fields", s.fields.map fun fs => jsonArray (fs.map jsonString))
   ]
 
-/-- A rich parameter with default config (no event bindings, no bindings)
+/-! A rich parameter with default config (no event bindings, no bindings)
 encodes with a `select` object containing `{"type": "point/interval"}`.
 The simple encoder uses a bare string.  These are both schema-valid
 (VL v5 accepts both forms).
