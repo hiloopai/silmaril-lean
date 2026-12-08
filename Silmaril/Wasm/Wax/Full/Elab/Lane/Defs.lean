@@ -426,6 +426,21 @@ literal is elaborated (`Elab.GC.structHoles`). -/
 def beforeHole (i : Instr Loc) : Option Loc :=
   firstBeforeHole (witnessEvents i)
 
+/-- Input to the statement's emission-order check. In the pinned typer's
+[`type_mem_mgmt_call`](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L8496-L8521),
+a named memory copy types only the three stack operands. The source is a bare,
+unshadowed memory name with no result cells. Keep it in the original statement
+for elaboration and lowering. -/
+def holeOrderInput (env : ModuleEnv) (σ : State) (i : Instr Loc) : Instr Loc :=
+  let isMemory (x : Ident) :=
+    (σ.locals.lookup x.desc).isNone && (env.memories.lookup x.desc).isSome
+  match i.desc with
+  | .call f@(.mk (.structGet (.mk (.get dst) _ _) meth) _ _) [.mk (.get src) _ _, d, s, n] =>
+    if meth.desc == "copy" && isMemory dst && isMemory src then
+      .mk (.call f [d, s, n]) i.info i.hints
+    else i
+  | _ => i
+
 /-! ### The position `before_hole` reports
 
 `beforeHole` decides whether a statement is rejected; it does not always find the value
@@ -754,8 +769,9 @@ def seqWith (recur : Instr Loc → ElabM TypedInstr) (body : List (Instr Loc))
     let h := countHoles j
     let mut taken : Array Cell := #[]
     if h > 0 then
-      if let some l := beforeHole j then
-        fail (beforeHolePos (← read) (← get) j l) "This expression occurs before a hole `_`."
+      let order := holeOrderInput (← read) (← get) j
+      if let some l := beforeHole order then
+        fail (beforeHolePos (← read) (← get) order l) "This expression occurs before a hole `_`."
       if stack.size ≥ h then
         taken := stack.extract (stack.size - h) stack.size
         stack := stack.extract 0 (stack.size - h)

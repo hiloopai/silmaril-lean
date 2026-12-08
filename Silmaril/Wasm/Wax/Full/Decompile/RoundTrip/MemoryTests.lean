@@ -37,8 +37,8 @@ memories after imports and before globals and functions. These samples check tha
   same text.
 * **Instructions.** Size, growth, fill and copy are checked through rendered source and
   the Wax writer's plain-layout bytes, including mixed widths and stack holes.
-* **Unsupported controls.** Memory imports, data segments, loads and cross-memory copies
-  with a hole after the source name are rejected (`outOfDomain`).
+* **Unsupported controls.** Memory imports, data segments and loads are rejected
+  (`outOfDomain`).
 
 The Core memory type has only an address width and limits: there is no shared flag or custom page
 size to render. Nothing here claims full memory support. -/
@@ -256,16 +256,28 @@ def bulk : Wasm.Module := bulkModule [
 #guard invalid (bulkModule [.unreachable, .memoryCopy m1 ⟨3⟩])
 #guard invalid (bulkModule [.unreachable, .memoryCopy ⟨3⟩ m1])
 
--- The source name would precede a hole, even one nested in a reachable address expression.
+-- The source name is static. Even with no concrete operands after unreachable,
+-- both entry points must preserve both memory indices.
 def copyHoles : Wasm.Module := bulkModule [.unreachable, .memoryCopy m2 m0]
 
-#guard rejected copyHoles "cross-memory copy with a stack hole"
-#guard (Bridge.encodeCore copyHoles).toOption.any fun b =>
-  match Convert.decompileBytes b with
-  | .error (.outOfDomain "cross-memory copy with a stack hole") => true
-  | _ => false
-#guard rejected (bulkModule [p64, .nop, .intConst .i64 1, .intBinOp .i64 .add,
-    p32, .intConst .i32 4, .memoryCopy m1 m0]) "cross-memory copy with a stack hole"
+#guard fixed copyHoles
+#guard byteCycle copyHoles
+
+-- One, two and three leading holes, a hole nested in the destination, and a
+-- same-memory copy. The nops separate operands from their consumers.
+def copyStack : Wasm.Module :=
+  let m3 : Wasm.MemIdx := ⟨3⟩
+  let m := bulkModule [
+    p32, .nop, .intConst .i32 2, .intConst .i32 3, .memoryCopy m3 m0,
+    p64, .intConst .i64 2, .nop, .intConst .i64 4294967297, .memoryCopy m1 m2,
+    p32, p64, .intConst .i32 5, .nop, .memoryCopy m0 m1,
+    p64, .nop, .intConst .i64 1, .intBinOp .i64 .add, p32, .intConst .i32 4, .memoryCopy m1 m0,
+    p32, .nop, .intConst .i32 9, .intConst .i32 10, .memoryCopy m3 m3,
+    .unreachable, .memoryCopy m2 m0, .intConst .i64 1, .memoryCopy m2 m1]
+  { m with memories := m.memories ++ [⟨.i32, ⟨2, none⟩⟩] }
+
+#guard fixed copyStack
+#guard byteCycle copyStack
 
 /-! ## Unsupported controls -/
 

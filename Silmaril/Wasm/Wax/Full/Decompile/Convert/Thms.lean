@@ -69,16 +69,12 @@ theorem node_memoryCopy_same (tys : List Wasm.SubType) (d : Nat) (x : Wasm.MemId
   simp only [node, ↓reduceIte]
   rfl
 
-/-- The distinct source is a static name ahead of the three operands. The same hole-order
-check as in the elaborator determines whether conversion can use this spelling. -/
+/-- The distinct source is a static name ahead of the three operands, which may contain holes. -/
 theorem node_memoryCopy_distinct (tys : List Wasm.SubType) (d : Nat) (x y : Wasm.MemIdx)
     (h : x ≠ y) (dst src len : Instr Loc) :
-    let call := method "copy" (mk (.get (ident (memName x.toNat))))
-      [mk (.get (ident (memName y.toNat))), dst, src, len]
     node tys d (.memoryCopy x y) [dst, src, len] [] =
-      if (Elab.beforeHole call).isSome then
-        .error (.outOfDomain "cross-memory copy with a stack hole")
-      else .ok (call, []) := by
+      .ok (method "copy" (mk (.get (ident (memName x.toNat))))
+        [mk (.get (ident (memName y.toNat))), dst, src, len], []) := by
   simp only [node, ite_eq_right h]
   rfl
 
@@ -106,9 +102,8 @@ theorem term_memoryCopy_same_holes (tys : List Wasm.SubType) (d : Nat) (x : Wasm
 theorem term_memoryCopy_distinct_holes (tys : List Wasm.SubType) (d : Nat) (x y : Wasm.MemIdx)
     (h : x ≠ y) :
     term tys d (.node (.memoryCopy x y) 3 [] []) =
-      .error (.outOfDomain "cross-memory copy with a stack hole") := by
+      .ok ([], method "copy" (mk (.get (ident (memName x.toNat))))
+        [mk (.get (ident (memName y.toNat))), hole, hole, hole], []) := by
   simp [term, terms, forests, assemble, node_memoryCopy_distinct _ _ _ _ h]
-  cbv
-  simp
 
 end Silmaril.Wasm.Wax.Full.Decompile.Convert

@@ -12,9 +12,9 @@ say that it only reorders emissions:
 * `witnessEvents_holes`: it lists the same holes, in the same order;
 * `countHoles_witness`: so it counts the holes as `countHoles` does.
 
-Hole binding (`seqWith` zips `holeEvents`' hole locations with the stack values) and
-`countHoles` stay on `holeEvents`; by `witnessEvents_holes` the witness would give the same
-binding. Proofs in `Silmaril.Proofs.Wasm.Wax.Full.Elab.Lane.Witness`.
+Counting and binding use the original statement. `seqWith` checks `holeOrderInput` for
+emission order. By `holeOrderInput_holes` and `witnessEvents_holes`, its witness sees
+the same hole locations in the same order.
 
 The position `before_hole` reports (`beforeHolePos`) only moves the diagnostic:
 * `beforeHole_eq_first`: the verdict is the witness's first emission before a hole;
@@ -48,6 +48,14 @@ theorem witnessEvents_perm (i : Instr Loc) : (witnessEvents i).Perm (holeEvents 
 theorem witnessEvents_holes (i : Instr Loc) :
     (witnessEvents i).filter (·.1) = (holeEvents i).filter (·.1) :=
   Proofs.Witness.witnessEvents_holes i
+
+/-- Omitting a static copy source from the order check preserves the ordered hole locations. -/
+theorem holeOrderInput_holes (env : ModuleEnv) (σ : State) (i : Instr Loc) :
+    (holeEvents (holeOrderInput env σ i)).filter (·.1) = (holeEvents i).filter (·.1) := by
+  cases i; simp only [holeOrderInput, Instr.desc]
+  split <;> first | rfl | split <;> try rfl
+  simp [holeEvents_eq (.mk (.call _ _) _ _), holeEvents_eq (.mk (.get _) _ _),
+    Instr.desc, Instr.info, holeEvents.children, holeEvents.prefix]
 
 /-- The witness counts the holes as `countHoles` does. -/
 theorem countHoles_witness (i : Instr Loc) :
