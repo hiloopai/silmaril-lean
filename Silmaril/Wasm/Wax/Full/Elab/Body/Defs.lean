@@ -177,8 +177,10 @@ def elabDescWith (cfg : Config) (ei : Instr Loc → ElabM TypedInstr)
       pats' := pats'.push (n, some (t.getD ity.toValType))
     return mk (.let_ pats'.toList (some v')) #[]
   | .sequence is => do
-    let is' ← is.mapM (ei)
-    return mk (.sequence is') (is'.foldl (fun acc j => acc ++ j.info.cells) #[])
+    -- A comma list contributes one cell per item (upstream `Sequence` and `expression_type`).
+    let is' ← is.mapM ei
+    let cells ← is'.mapM one
+    return mk (.sequence is') cells.toArray
   | .ifAnnotation c th el => do
     -- A statement-level `#[if]` that `-D` leaves open. The pipeline type-checks every
     -- configuration on its own (`Pipeline.checkConfigurations`); here the branches are
