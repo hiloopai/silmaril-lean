@@ -332,7 +332,7 @@ def encodeRichChannelDef (encodeTemporal : Temporal → Ast)
     -- Since baseAst is a JSON object, we construct the combined object
     let condAst := match cvs with
       | [cv] => encodeConditionalValue encodeTemporal cv
-      | cvs => jsonArray (cvs.map (encodeConditionalValue encodeTemporal))
+      | _ => jsonArray (cvs.map (encodeConditionalValue encodeTemporal))
     jsonObject [
       ("field", rch.base.field.map jsonString),
       ("type", rch.base.type.map fun t => jsonString (encodeMType t)),
