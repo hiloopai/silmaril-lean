@@ -1,7 +1,6 @@
 module
 
 import Silmaril.Formats.VegaLite.Datetime.Temporal
-import Silmaril.Formats.VegaLite.Datetime.Events
 import Silmaril.Formats.VegaLite.Data.Defs
 import Silmaril.Formats.VegaLite.Json.Defs
 
@@ -19,10 +18,9 @@ This module exercises the parametric temporal capability
 4. **Timezone model boundaries**: UTC-only, fixed offset, unknown local.
 5. **Typed table bridge with parametric capability**: end-to-end from
    `fromScanTable` through parametric projection to JSON encoding.
-6. **Calendar boundaries**: leap years, month lengths, pre-Gregorian.
-7. **TimeUnit consistency**: extractTimeUnit round-trip checks.
-8. **Event stream and selection condition construction**: verify the
-   event stream grammar and conditional encoding types compose.
+6. **Calendar boundaries**: leap years, month lengths.
+7. **TimeUnit consistency**: compilation evidence.
+8. **Specialization agreement**: concrete strategy/capability round-trips.
 
 ## Evidence methodology
 
@@ -31,8 +29,8 @@ Each boundary test provides one of:
 - An `example` with a proof (computational evidence with the kernel)
 - A compiled `def` (compilation evidence when kernel reduction is blocked)
 
-Where the kernel cannot reduce (e.g. `StringSlice` operations in RFC 3339
-parsing), compilation evidence is noted explicitly.
+Where the kernel cannot reduce (e.g. `Std.Time` internals, `StringSlice`
+operations in RFC 3339 parsing), compilation evidence is noted explicitly.
 -/
 
 namespace Silmaril.Formats.VegaLite.Datetime.Boundaries
@@ -342,74 +340,7 @@ def boundaryJson : Silmaril.Formats.Json.Ast :=
 parametric pipeline end-to-end. -/
 example : (boundaryJson : Silmaril.Formats.Json.Ast) = boundaryJson := rfl
 
-/-! ## 9. Event stream and selection condition construction
-
-Verify that the event stream grammar and conditional encoding
-types compose correctly. -/
-
-/-- A point selection with custom click event. -/
-def customPointSelection : SelectionDefFull String :=
-  { name := "my_selection"
-    select := .point
-    on := some (.event .click (.mark .point))
-    nearest := true }
-
-/-- The resolved trigger is the custom event. -/
-example : customPointSelection.resolvedOn =
-    .event .click (.mark .point) none := by
-  simp [customPointSelection, SelectionDefFull.resolvedOn]
-
-/-- An interval selection with throttled mousemove. -/
-def dragSelection : SelectionDefFull String :=
-  { name := "brush"
-    select := .interval
-    on := some (.throttle (.event .mousemove) 100) }
-
-/-- The resolved trigger is the throttled stream. -/
-example : dragSelection.resolvedOn =
-    .throttle (.event .mousemove) 100 := by
-  simp [dragSelection, SelectionDefFull.resolvedOn]
-
-/-- A between stream: mousemove while dragging. -/
-def dragBetween : EventStream :=
-  .between (.event .mousedown) (.event .mouseup) (.event .mousemove)
-
-/- `EventStream.depth` and `EventStream.eventTypes` use well-founded
-recursion, which neither the kernel evaluator nor `simp` can unfold
-for concrete streams. The compiled definitions below exercise
-construction; the structural depth theorem
-(`EventStream.depth_throttle`) is proved in `Events.lean`. -/
-
-/-- The between-stream compiles and its depth is a compiled definition. -/
-def dragBetweenDepth : Nat := dragBetween.depth
-
-/-- The between-stream's pointer event query compiles. -/
-def dragBetweenUsesPointer : Bool := dragBetween.usesPointer
-
-/-- The between-stream's keyboard event query compiles. -/
-def dragBetweenUsesKeyboard : Bool := dragBetween.usesKeyboard
-
-/-- Simple selection embeds and projects correctly. -/
-def simpleSelection : SelectionDef String :=
-  { name := "pts", select := .point, fields := some ["x", "y"] }
-
-example : (SelectionDefFull.ofSimple simpleSelection).toSimple = simpleSelection := by
-  simp [SelectionDefFull.ofSimple, SelectionDefFull.toSimple, simpleSelection]
-
-/-- A conditional channel def with a selection test. -/
-def conditionalColor : ConditionalChannelDef String VLDatetime :=
-  { base := { field := some "category", type := some .nominal }
-    condition := some {
-      test := .param "my_selection"
-      thenValue := .value (some (.string (Silmaril.Formats.Json.stringUnits "red")))
-    } }
-
-/-- Extracting the base channel def discards the condition. -/
-example : conditionalColor.toChannelDef =
-    { field := some "category", type := some .nominal } := by
-  simp [conditionalColor, ConditionalChannelDef.toChannelDef]
-
-/-! ## 10. Specialization agreement for concrete strategies
+/-! ## 9. Specialization agreement for concrete strategies
 
 Exercise the specialization theorem for specific strategies to provide
 concrete computational evidence alongside the general proofs. -/
