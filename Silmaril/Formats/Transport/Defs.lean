@@ -2,27 +2,27 @@ module
 public import Silmaril.Formats.Category.Thms
 
 /-!
-# Transport of formats and PERs along partial codecs
+# Transport of formats and PERs along partial decoders and codecs
 
-A `Transport.Codec Outer Inner` relates an *outer* carrier (bytes, say) to an
-*inner* one (text, say) by a partial decoder and a partial encoder. Its one law
-is the round trip `encode a = some s → decode s = some a`. Nothing is
-totalized: inputs that do not decode are outside every reindexed relation, and
-values that do not encode have no outer spelling.
+The common layer needs only a decode-only partial map,
+`Transport.Decoder Outer Inner` (bytes to text, say). Inputs that do not decode
+are outside every reindexed relation; nothing is totalized and no serializer is
+assumed. Stronger layers are opt-in:
 
-Further properties are separate, explicit hypotheses:
-
-* `Codec.Dom`: the outer values the decoder accepts.
-* `Codec.Image`: the outer values the encoder produces. They always lie in
-  `Dom` (`Codec.image_dom`).
-* `Codec.CanonicalOn P`: every accepted spelling of a `P`-value is the one the
-  encoder produces. `Canonical` is `CanonicalOn` everywhere: image = domain.
-* `Codec.EncodesOn P`: every `P`-value has an encoding. `Total` is
-  `EncodesOn` everywhere.
+* `Decoder.Dom`: the outer values the decoder accepts. `Decoder.Reaches`: the
+  inner values it produces.
+* `Decoder.Covers P`: every `P`-value is reached. This is what represented-set
+  equivalences, fullness, and equality of generated and direct PERs need.
+* `Decoder.InjectiveOn P`: every `P`-value has at most one accepted spelling.
+* `Transport.Codec Outer Inner` extends `Decoder` by a partial encoder with the
+  round trip `encode a = some s → decode s = some a`. `Codec.Image` (produced
+  spellings, always in `Dom`), `Codec.CanonicalOn P` / `Canonical` (accepted
+  spellings are the produced ones), and `Codec.EncodesOn P` / `Total` (which
+  imply `Covers P`) are its hypotheses.
 
 There are two ways to move an inner PER `R` to the outer carrier:
 
-* `Codec.pullPER c R`, the **direct pullback** along the decoder: outer values
+* `Decoder.pullPER d R`, the **direct pullback** along the decoder: outer values
   are related when they decode to `R`-related values. It is `PER.decodePull`.
 * `Codec.pushPER c R`, the **image** along the encoder: outer values are related
   when they are the encodings of `R`-related values.
@@ -30,7 +30,7 @@ There are two ways to move an inner PER `R` to the outer carrier:
 `pushPER ≤ pullPER` always; they are equal exactly when the codec is canonical
 on the domain of `R` (`Codec.pullPER_eq_pushPER_iff`).
 
-For relations (`EncRel`, objects of `EncCat`), `Codec.pullFormat` reindexes a
+For relations (`EncRel`, objects of `EncCat`), `Decoder.pullFormat` reindexes a
 format along the decoder and `Codec.pushFormat` along the encoder. The PER that
 a reindexed relation *generates* (`PER.ofRelation (E.pullPartial g)`) is a
 different object from the direct pullback of the PER `E` already generated
@@ -46,20 +46,60 @@ when `E` is functional, or when every encodable inner value is in the image of
 namespace Silmaril.Formats.Transport
 open CategoryTheory
 
-/-- A partial codec between an outer carrier and an inner one. Encoding is
-partial so that unrepresentable values are not given a spelling; decoding is
-partial so that invalid inputs are rejected rather than totalized. -/
-structure Codec (Outer Inner : Type) where
+/-- A decode-only partial map from an outer carrier to an inner one: the
+minimal input of reindexing. Invalid inputs decode to `none`; nothing is
+assumed about which inner values are reached or how they would be written. -/
+structure Decoder (Outer Inner : Type) where
   decode : Outer → Option Inner
+
+namespace Decoder
+variable {Outer Mid Inner : Type}
+
+/-- Outer values accepted by the decoder. -/
+def Dom (d : Decoder Outer Inner) (s : Outer) : Prop := ∃ a, d.decode s = some a
+
+/-- Inner values the decoder reaches. -/
+def Reaches (d : Decoder Outer Inner) (a : Inner) : Prop := ∃ s, d.decode s = some a
+
+/-- Opt-in hypothesis: every `P`-value is reached by some accepted input. -/
+def Covers (d : Decoder Outer Inner) (P : Inner → Prop) : Prop :=
+  ∀ ⦃a : Inner⦄, P a → d.Reaches a
+
+/-- Opt-in hypothesis: each `P`-value has at most one accepted spelling. -/
+def InjectiveOn (d : Decoder Outer Inner) (P : Inner → Prop) : Prop :=
+  ∀ ⦃s t : Outer⦄ ⦃a : Inner⦄, d.decode s = some a → d.decode t = some a → P a → s = t
+
+/-- The identity decoder. -/
+def id (α : Type) : Decoder α α := ⟨some⟩
+
+/-- Decode with `outer`, then with `inner`. -/
+def comp (outer : Decoder Outer Mid) (inner : Decoder Mid Inner) : Decoder Outer Inner :=
+  ⟨fun s => (outer.decode s).bind inner.decode⟩
+
+/-- A total map, as a decoder that accepts everything. -/
+def ofFun (f : Outer → Inner) : Decoder Outer Inner := ⟨fun s => some (f s)⟩
+
+/-- The decoder graph, as an encoding relation `Outer → Inner`. -/
+def decodeRel (d : Decoder Outer Inner) : EncRel Outer Inner := EncRel.ofDecoder d.decode
+
+/-- Direct pullback of an inner PER along the decoder. -/
+abbrev pullPER (d : Decoder Outer Inner) (R : PER Inner) : PER Outer := R.decodePull d.decode
+
+/-- Reindex a format along the decoder. -/
+abbrev pullRel (d : Decoder Outer Inner) {α : Type} (E : EncRel Inner α) : EncRel Outer α :=
+  E.pullPartial d.decode
+end Decoder
+
+/-- A partial codec: a decoder with a partial encoder that it inverts. Encoding
+is partial so that unrepresentable values are not given a spelling. This is the
+stronger, opt-in layer; everything about pullback needs only `Decoder`. -/
+structure Codec (Outer Inner : Type) extends Decoder Outer Inner where
   encode : Inner → Option Outer
   /-- Decoding recovers what was encoded. -/
   decode_encode : ∀ ⦃a : Inner⦄ ⦃s : Outer⦄, encode a = some s → decode s = some a
 
 namespace Codec
 variable {Outer Mid Inner : Type}
-
-/-- Outer values accepted by the decoder. -/
-def Dom (c : Codec Outer Inner) (s : Outer) : Prop := ∃ a, c.decode s = some a
 
 /-- Outer values produced by the encoder. -/
 def Image (c : Codec Outer Inner) (s : Outer) : Prop := ∃ a, c.encode a = some s
@@ -79,11 +119,11 @@ def EncodesOn (c : Codec Outer Inner) (P : Inner → Prop) : Prop :=
 def Total (c : Codec Outer Inner) : Prop := c.EncodesOn fun _ => True
 
 /-- The identity codec. -/
-def id (α : Type) : Codec α α := ⟨some, some, fun _ _ h => h.symm⟩
+def id (α : Type) : Codec α α := ⟨Decoder.id α, some, fun _ _ h => h.symm⟩
 
 /-- Compose an outer codec with an inner one. -/
 def comp (outer : Codec Outer Mid) (inner : Codec Mid Inner) : Codec Outer Inner where
-  decode s := (outer.decode s).bind inner.decode
+  toDecoder := outer.toDecoder.comp inner.toDecoder
   encode a := (inner.encode a).bind outer.encode
   decode_encode a s h := by
     obtain ⟨m, hm, hs⟩ := Option.bind_eq_some_iff.mp h
@@ -100,16 +140,8 @@ def ofTotal (decode : Outer → Option Inner) (encode : Inner → Outer)
 def ofEquiv (e : Outer ≃ Inner) : Codec Outer Inner :=
   ofTotal (fun s => some (e s)) e.symm fun a => by simp
 
-/-- The decoder graph, as an encoding relation `Outer → Inner`. -/
-def decodeRel (c : Codec Outer Inner) : EncRel Outer Inner := EncRel.ofDecoder c.decode
-
 /-- The encoder graph, as an encoding relation `Outer → Inner`. -/
 def encodeRel (c : Codec Outer Inner) : EncRel Outer Inner := EncRel.ofPartialFun c.encode
-
-/-! ## PERs -/
-
-/-- Direct pullback of an inner PER along the decoder. -/
-abbrev pullPER (c : Codec Outer Inner) (R : PER Inner) : PER Outer := R.decodePull c.decode
 
 /-- The image of an inner PER along the encoder. Transitivity uses the
 round-trip law: an outer value encodes at most one inner value. -/
@@ -123,12 +155,6 @@ def pushPER (c : Codec Outer Inner) (R : PER Inner) : PER Outer where
       ((c.decode_encode ht).symm.trans (c.decode_encode ht'))
     subst hb
     exact ⟨a, d, hs, hu, R.laws.trans h k⟩
-
-/-! ## Formats with a fixed carrier -/
-
-/-- Reindex a format along the decoder. -/
-abbrev pullRel (c : Codec Outer Inner) {α : Type} (E : EncRel Inner α) : EncRel Outer α :=
-  E.pullPartial c.decode
 
 /-- Reindex a format along the encoder: only canonical spellings. -/
 abbrev pushRel (c : Codec Outer Inner) {α : Type} (E : EncRel Inner α) : EncRel Outer α :=
@@ -150,12 +176,13 @@ def pushPartialFunctor {σ τ : Type} (g : τ → Option σ) : EncCat τ ⥤ Enc
   obj X := ⟨X.ast, X.rel.pushPartial g⟩
   map f := ⟨f.fn, by rintro s a ⟨t, ht, h⟩; exact ⟨t, ht, f.preserves t a h⟩⟩
 
+/-- Reindex formats along a decoder. -/
+abbrev Decoder.pullFormat {Outer Inner : Type} (d : Decoder Outer Inner) :
+    EncCat Inner ⥤ EncCat Outer :=
+  pullPartialFunctor d.decode
+
 namespace Codec
 variable {Outer Inner : Type}
-
-/-- Reindex formats along a codec's decoder. -/
-abbrev pullFormat (c : Codec Outer Inner) : EncCat Inner ⥤ EncCat Outer :=
-  pullPartialFunctor c.decode
 
 /-- Reindex formats along a codec's encoder. -/
 abbrev pushFormat (c : Codec Outer Inner) : EncCat Inner ⥤ EncCat Outer :=

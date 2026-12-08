@@ -6,10 +6,13 @@ public import Silmaril.Formats.Transport.Utf8.Thms
 
 1. Strict UTF-8: a text PER (equal length) pulled back to bytes, with an
    ill-formed input outside its domain.
-2. A non-canonical codec: direct pullback and image differ.
-3. A nondeterministic format whose reindexed PER is strictly smaller than the
+2. A decode-only reader with no serializer: reindexing, coverage, and
+   fullness without an encoder.
+3. A non-canonical codec: direct pullback and image differ.
+4. A nondeterministic format whose reindexed PER is strictly smaller than the
    direct pullback of its PER, because the chain that joins two values passes
    through a carrier value outside the decoder's image.
+5. Fullness of reindexing fails for formats with unreached spellings.
 -/
 @[expose] public section
 namespace Silmaril.Formats.Transport.Examples
@@ -44,7 +47,35 @@ example : utf8.decode stray = none := by
   | none => rfl
   | some text => exact absurd ((utf8_dom_iff stray).mp ⟨text, h⟩) stray_not_utf8
 
-/-! ## 2. A lenient (non-canonical) parity codec -/
+/-! ## 2. A decode-only reader (no serializer) -/
+
+/-- Reads a positive number as its parity and rejects `0`. There is no encoder. -/
+def oddness : Decoder Nat Bool := ⟨fun n => if n = 0 then none else some (n % 2 == 1)⟩
+
+example : ¬ (oddness.pullPER (PER.equality Bool)).Dom 0 :=
+  oddness.not_pullPER_dom_of_decode_none _ rfl
+
+example : (oddness.pullPER (PER.equality Bool)).rel 2 4 :=
+  (oddness.pullPER_rel_of_decode _ rfl rfl).mpr rfl
+
+theorem oddness_covers : oddness.Covers fun _ => True := by
+  intro b _
+  cases b
+  · exact ⟨2, rfl⟩
+  · exact ⟨1, rfl⟩
+
+/-- Coverage alone (no encoder) gives the represented-set equivalence. -/
+noncomputable example : (oddness.pullPER (PER.equality Bool)).Quotient ≃ (PER.equality Bool).Quotient :=
+  oddness.pullQuotientEquiv _ fun _ _ => oddness_covers trivial
+
+/-- …and full faithfulness of reindexing. -/
+example : oddness.pullFormat.FullyFaithful := oddness.pullFormatFullyFaithful oddness_covers
+
+/-- Distinct accepted spellings of one value: no injectivity is claimed. -/
+example : ¬ oddness.InjectiveOn fun _ => True := fun h =>
+  absurd (h (s := 2) (t := 4) (a := false) rfl rfl trivial) (by decide)
+
+/-! ## 3. A lenient (non-canonical) parity codec -/
 
 /-- Reads any natural number as its parity; writes `0` or `1`. -/
 def parity : Codec Nat Bool :=
@@ -65,7 +96,7 @@ example : ¬ parity.CanonicalOn (PER.equality Bool).Dom := by
   have := h (s := 2) (a := false) rfl rfl
   simp [parity, Codec.ofTotal] at this
 
-/-! ## 3. Generated versus direct PERs -/
+/-! ## 4. Generated versus direct PERs -/
 
 /-- `0 ↦ false`, `1 ↦ false, true`, `2 ↦ true`: ambiguous at `1`. -/
 def ambiguous : EncRel (Fin 3) Bool := fun t b =>
@@ -108,7 +139,7 @@ example : ¬ skipOne.EncodesOn ambiguous.Encodable := by
   obtain ⟨s, hs⟩ := h (a := 1) ⟨true, .inr (.inl rfl)⟩
   simp [skipOne] at hs
 
-/-! ## 4. Fullness needs supported formats -/
+/-! ## 5. Fullness needs supported formats -/
 
 /-- `ambiguous` without its spellings at `1`. -/
 def unambiguous : EncRel (Fin 3) Bool := fun t b => (t = 0 ∧ b = false) ∨ (t = 2 ∧ b = true)

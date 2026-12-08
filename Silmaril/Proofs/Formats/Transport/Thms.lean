@@ -39,7 +39,7 @@ theorem comp_encodesOn {outer : Codec Outer Mid} {inner : Codec Mid Inner} {P : 
 
 /-! ## Direct pullback of PERs -/
 
-theorem pullPER_rel_of_decode (c : Codec Outer Inner) (R : PER Inner) {s t : Outer} {a b : Inner}
+theorem pullPER_rel_of_decode (c : Decoder Outer Inner) (R : PER Inner) {s t : Outer} {a b : Inner}
     (hs : c.decode s = some a) (ht : c.decode t = some b) :
     (c.pullPER R).rel s t ↔ R.rel a b := by
   constructor
@@ -48,14 +48,14 @@ theorem pullPER_rel_of_decode (c : Codec Outer Inner) (R : PER Inner) {s t : Out
     cases ha; cases hb; exact h
   · exact fun h => ⟨a, b, hs, ht, h⟩
 
-theorem pullPER_dom_iff (c : Codec Outer Inner) (R : PER Inner) (s : Outer) :
+theorem pullPER_dom_iff (c : Decoder Outer Inner) (R : PER Inner) (s : Outer) :
     (c.pullPER R).Dom s ↔ ∃ a, c.decode s = some a ∧ R.Dom a := by
   constructor
   · rintro ⟨a, b, ha, hb, h⟩
     rw [ha] at hb; cases hb; exact ⟨a, ha, h⟩
   · rintro ⟨a, ha, h⟩; exact ⟨a, a, ha, ha, h⟩
 
-theorem pullPER_comp (outer : Codec Outer Mid) (inner : Codec Mid Inner) (R : PER Inner) :
+theorem pullPER_comp (outer : Decoder Outer Mid) (inner : Decoder Mid Inner) (R : PER Inner) :
     (outer.comp inner).pullPER R = outer.pullPER (inner.pullPER R) := by
   apply PER.ext
   intro s t
@@ -68,7 +68,7 @@ theorem pullPER_comp (outer : Codec Outer Mid) (inner : Codec Mid Inner) (R : PE
     exact ⟨a, b, Option.bind_eq_some_iff.mpr ⟨m, hm, ha⟩,
       Option.bind_eq_some_iff.mpr ⟨n, hn, hb⟩, h⟩
 
-theorem pullPER_id (R : PER α) : (Codec.id α).pullPER R = R := by
+theorem pullPER_id (R : PER α) : (Decoder.id α).pullPER R = R := by
   apply PER.ext
   intro s t
   constructor
@@ -76,7 +76,7 @@ theorem pullPER_id (R : PER α) : (Codec.id α).pullPER R = R := by
     cases ha; cases hb; exact h
   · exact fun h => ⟨s, t, rfl, rfl, h⟩
 
-theorem pullPER_mono (c : Codec Outer Inner) {R S : PER Inner} (h : R ≤ S) :
+theorem pullPER_mono (c : Decoder Outer Inner) {R S : PER Inner} (h : R ≤ S) :
     c.pullPER R ≤ c.pullPER S := by
   rintro s t ⟨a, b, ha, hb, k⟩
   exact ⟨a, b, ha, hb, h k⟩
@@ -142,7 +142,7 @@ theorem decodePull_encode_pullPER (c : Codec Outer Inner) (R : PER Inner)
   intro a b
   constructor
   · rintro ⟨s, t, hs, ht, k⟩
-    exact (pullPER_rel_of_decode c R (c.decode_encode hs) (c.decode_encode ht)).mp k
+    exact (pullPER_rel_of_decode c.toDecoder R (c.decode_encode hs) (c.decode_encode ht)).mp k
   · intro k
     obtain ⟨s, hs⟩ := h (R.dom_left k)
     obtain ⟨t, ht⟩ := h (R.dom_right k)
@@ -151,7 +151,7 @@ theorem decodePull_encode_pullPER (c : Codec Outer Inner) (R : PER Inner)
 theorem decodePull_encode_pullPER_le (c : Codec Outer Inner) (R : PER Inner) :
     (c.pullPER R).decodePull c.encode ≤ R := by
   rintro a b ⟨s, t, hs, ht, k⟩
-  exact (pullPER_rel_of_decode c R (c.decode_encode hs) (c.decode_encode ht)).mp k
+  exact (pullPER_rel_of_decode c.toDecoder R (c.decode_encode hs) (c.decode_encode ht)).mp k
 
 /-! ## Reindexing relations -/
 
@@ -174,7 +174,7 @@ theorem pullRel_eq_pushRel_iff (c : Codec Outer Inner) (E : EncRel Inner α) :
     · rintro ⟨t, ht, k⟩; exact ⟨t, h ht ⟨a, k⟩, k⟩
     · exact pushRel_le_pullRel c E s a
 
-theorem pullRel_comp (outer : Codec Outer Mid) (inner : Codec Mid Inner) (E : EncRel Inner α) :
+theorem pullRel_comp (outer : Decoder Outer Mid) (inner : Decoder Mid Inner) (E : EncRel Inner α) :
     (outer.comp inner).pullRel E = outer.pullRel (inner.pullRel E) := by
   ext s a
   constructor

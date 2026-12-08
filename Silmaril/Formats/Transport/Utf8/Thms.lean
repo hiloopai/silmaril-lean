@@ -49,13 +49,13 @@ theorem utf8_image_iff (bytes : Bytes) : utf8.Image bytes ↔ bytes.IsUtf8 :=
 well-formed byte strings exactly when their texts are related. -/
 theorem utf8_pullPER_rel (R : PER String) (s t : String) :
     (utf8.pullPER R).rel ⟨s.toUTF8⟩ ⟨t.toUTF8⟩ ↔ R.rel s t :=
-  Codec.pullPER_rel_of_decode utf8 R ((utf8_decode_eq_some_iff _ _).mpr rfl)
+  Decoder.pullPER_rel_of_decode utf8.toDecoder R ((utf8_decode_eq_some_iff _ _).mpr rfl)
     ((utf8_decode_eq_some_iff _ _).mpr rfl)
 
 /-- Ill-formed bytes are outside every PER pulled back from text. -/
 theorem utf8_pullPER_not_dom (R : PER String) {bytes : Bytes} (h : ¬ bytes.IsUtf8) :
     ¬ (utf8.pullPER R).Dom bytes := by
-  rw [Codec.pullPER_dom_iff]
+  rw [Decoder.pullPER_dom_iff]
   rintro ⟨text, k, _⟩
   exact h ((utf8_dom_iff bytes).mp ⟨text, k⟩)
 
@@ -66,12 +66,12 @@ theorem utf8_pullPER_eq_pushPER (R : PER String) : utf8.pullPER R = utf8.pushPER
 /-- Text formats reindexed to bytes generate the pullback of their PER. -/
 theorem utf8_generated_eq_direct {α : Type} (E : EncRel String α) :
     PER.ofRelation (utf8.pullRel E) = utf8.pullPER (PER.ofRelation E) :=
-  Codec.generated_eq_direct utf8 E fun _ _ => utf8_total trivial
+  utf8.generated_eq_direct E (utf8.covers_of_encodesOn fun _ _ => utf8_total trivial)
 
 /-- Byte PERs pulled back from text represent the same set as the text PER. -/
-def utf8PullIso (R : PER String) :
+noncomputable def utf8PullIso (R : PER String) :
     CategoryTheory.Iso (C := PerCat) ⟨Bytes, utf8.pullPER R⟩ ⟨String, R⟩ :=
-  utf8.pullPERIso R fun _ _ => utf8_total trivial
+  utf8.pullPERIso R (utf8.covers_of_encodesOn fun _ _ => utf8_total trivial)
 
 /-- Strict UTF-8 on the list view of bytes. -/
 def utf8List : Codec (List UInt8) String :=
@@ -82,5 +82,5 @@ theorem utf8List_canonical : utf8List.Canonical :=
 
 theorem utf8List_dom_iff (bytes : List UInt8) : utf8List.Dom bytes ↔ Utf8.IsWellFormed bytes := by
   change (∃ text, utf8.decode (Bytes.ofList bytes) = some text) ↔ _
-  rw [← Codec.Dom, utf8_dom_iff, Bytes.IsUtf8, Bytes.toList_ofList]
+  rw [← Decoder.Dom, utf8_dom_iff, Bytes.IsUtf8, Bytes.toList_ofList]
 end Silmaril.Formats.Transport
