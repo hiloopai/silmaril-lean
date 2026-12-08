@@ -34,19 +34,19 @@ open Silmaril.Formats
 open Silmaril.Formats.JsonQuery
 open Silmaril.Formats.JsonQuery.Interpreter
 
-private def sampleBytes : Bytes :=
+def sampleBytes : Bytes :=
   ⟨"{\"z\":1,\"a/b\":[10,20,30],\"empty\":null}".toUTF8⟩
 
-private def dupBytes : Bytes :=
+def dupBytes : Bytes :=
   ⟨"{\"k\":1,\"k\":2}".toUTF8⟩
 
-private def badJsonBytes : Bytes :=
+def badJsonBytes : Bytes :=
   ⟨"{\"unterminated\":".toUTF8⟩
 
-private def wireNum (n : Nat) : JsonWire.Ast JsonWire.Decimal :=
+def wireNum (n : Nat) : JsonWire.Ast JsonWire.Decimal :=
   .scalar (some (.number ⟨false, n, 0⟩))
 
-private def wireNull : JsonWire.Ast JsonWire.Decimal :=
+def wireNull : JsonWire.Ast JsonWire.Decimal :=
   .scalar none
 
 /-! ## 1. Six-way separation: `none` vs JSON `null` vs `miss` vs errors -/
@@ -65,7 +65,7 @@ def pointerTotalInterp : TotalInterp Bytes String PointerObs :=
     | .error (.doc e) => .docError e
     | .error (.query e) => .queryError e
     | .error (.resolve (.missingMember _ _)) => .miss
-    | .error (.resolve (.indexOutOfBounds _ _ _)) => .miss
+    | .error (.resolve (.arrayIndexOutOfBounds _ _ _)) => .miss
     | .error (.resolve e) => .evalError e
 
 /-- Partial RFC 6901 interpreter that produces *no observation* (`none`) on the
@@ -199,9 +199,9 @@ theorem singleStep_graph_orElse :
       singleKeyPartial.graph ⊔ singleIndexPartial.graph :=
   PartialInterp.graph_orElse_of_compatible singleKey_compatible_singleIndex
 
-/-- Their computable `meet` is `⊥` (everywhere `none`), since their domains are disjoint. -/
+/-- Their meet `meetClassical` is `⊥` (everywhere `none`), since their domains are disjoint. -/
 theorem singleStep_meet_eq_bot :
-    singleKeyPartial.meet singleIndexPartial = ⊥ := by
+    singleKeyPartial.meetClassical singleIndexPartial = ⊥ := by
   apply PartialInterp.ext
   intro b q
   cases q with
@@ -212,16 +212,39 @@ theorem singleStep_meet_eq_bot :
       cases s <;> rfl
     | cons _ _ => rfl
 
-/-- On inputs where `strictWireInterp` and `sqliteFirstWinsInterp` agree, their
-computable `meet` preserves the observation. -/
-example :
-    (strictWireInterp.toPartial.meet sqliteFirstWinsInterp.toPartial).run
-      sampleBytes [.key "a/b", .index 2] = some (.value (wireNum 30)) := by cbv
+/-- Decidable observation type encoding matched JSON values back to RFC 8259 `Bytes`,
+enabling computable `PartialInterp.meet` (`SemilatticeInf`) checks via `cbv`. -/
+abbrev WireBytesObs :=
+  QueryObs Bytes JsonDocError Unit JsonWire.Path.LookupError
 
-/-- On inputs where `strictWireInterp` and `sqliteFirstWinsInterp` conflict
+def strictWireBytesInterp : PartialInterp Bytes JsonPath WireBytesObs :=
+  PartialInterp.of fun b q =>
+    match strictWireInterp.run b q with
+    | .value v => some (.value (JsonWire.encode v))
+    | .miss => some .miss
+    | .docError e => some (.docError e)
+    | .queryError e => Empty.elim e
+    | .evalError e => some (.evalError e)
+
+def sqliteFirstWinsBytesInterp : PartialInterp Bytes JsonPath WireBytesObs :=
+  PartialInterp.of fun b q =>
+    match sqliteFirstWinsInterp.run b q with
+    | .value v => some (.value (JsonWire.encode v))
+    | .miss => some .miss
+    | .docError e => some (.docError e)
+    | .queryError e => Empty.elim e
+    | .evalError e => some (.evalError e)
+
+/-- On inputs where `strictWireBytesInterp` and `sqliteFirstWinsBytesInterp` agree,
+their computable `meet` preserves the observation. -/
+example :
+    (strictWireBytesInterp.meet sqliteFirstWinsBytesInterp).run
+      sampleBytes [.key "a/b", .index 2] = some (.value ⟨"30".toUTF8⟩) := by cbv
+
+/-- On inputs where `strictWireBytesInterp` and `sqliteFirstWinsBytesInterp` conflict
 (`{"k":1,"k":2}` at `[.key "k"]`), their computable `meet` drops to `none`. -/
 example :
-    (strictWireInterp.toPartial.meet sqliteFirstWinsInterp.toPartial).run
+    (strictWireBytesInterp.meet sqliteFirstWinsBytesInterp).run
       dupBytes [.key "k"] = none := by cbv
 
 /-! ## 3. Checked counterexample: conflicting partial interpreters have no deterministic UB -/
