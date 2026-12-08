@@ -16,11 +16,11 @@ namespace Silmaril.Formats.Jq.Examples
 
 open Silmaril.Formats.Jq
 
-private def jNum (n : Int) : Lean.Json := Lean.Json.num (Lean.JsonNumber.fromInt n)
-private def jArr (xs : List Lean.Json) : Lean.Json := Lean.Json.arr xs.toArray
-private def jObj (kvs : List (String × Lean.Json)) : Lean.Json := Lean.Json.mkObj kvs
+def jNum (n : Int) : Lean.Json := Lean.Json.num (Lean.JsonNumber.fromInt n)
+def jArr (xs : List Lean.Json) : Lean.Json := Lean.Json.arr xs.toArray
+def jObj (kvs : List (String × Lean.Json)) : Lean.Json := Lean.Json.mkObj kvs
 
-private def runOkLean (src : String) (v : Lean.Json) (env : Env Lean.Json := Env.empty) :
+def runOkLean (src : String) (v : Lean.Json) (env : Env Lean.Json := Env.empty) :
     Option (List Lean.Json) :=
   match run src v env with
   | .ok { outputs := xs, error? := none } => some xs
@@ -28,7 +28,7 @@ private def runOkLean (src : String) (v : Lean.Json) (env : Env Lean.Json := Env
 
 /-! ## Precedence, pipe, comma, and field access (`Lean.Json`) -/
 
-private def sampleObj : Lean.Json :=
+def sampleObj : Lean.Json :=
   jObj [("a", jObj [("x", jNum 10)]), ("b", jObj [("x", jNum 20)])]
 
 /-- Comma binds tighter than pipe: `.a, .b | .x` yields `[10, 20]`. -/
@@ -43,7 +43,7 @@ example :
 
 /-! ## Indexing, slicing, and iterators (`Lean.Json`) -/
 
-private def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
+def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
 
 example :
     (runOkLean "[.[0], .[-1], .[5], .[1:3], .[-2:], .[:2]]" arr102030 ==
@@ -157,7 +157,7 @@ example :
 
 /-! ## Carrier agreement and key-order fidelity on `Silmaril.Formats.Json.Tree.Rfc` -/
 
-private def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=
+def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=
   JsonCarrier.mkObject
     [ ("b", JsonCarrier.mkNumber (Num.ofNat 1)),
       ("a", JsonCarrier.mkNumber (Num.ofNat 2)) ]

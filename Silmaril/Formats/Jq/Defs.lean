@@ -548,26 +548,26 @@ def ParseError.render : ParseError → String
   | .syntaxError m => "jq: syntax error: " ++ m
   | .unsupported c => "jq: unsupported construct in core slice: " ++ c
 
-private def isIdentStart (c : Char) : Bool :=
+def isIdentStart (c : Char) : Bool :=
   ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || c == '_'
 
-private def isIdentCont (c : Char) : Bool :=
+def isIdentCont (c : Char) : Bool :=
   isIdentStart c || ('0' ≤ c && c ≤ '9')
 
-private def isDigit (c : Char) : Bool :=
+def isDigit (c : Char) : Bool :=
   '0' ≤ c && c ≤ '9'
 
-private def hexVal (c : Char) : Option Nat :=
+def hexVal (c : Char) : Option Nat :=
   if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat)
   else if 'a' ≤ c && c ≤ 'f' then some (10 + c.toNat - 'a'.toNat)
   else if 'A' ≤ c && c ≤ 'F' then some (10 + c.toNat - 'A'.toNat)
   else none
 
-private def jqKeywords : List String :=
+def jqKeywords : List String :=
   [ "as", "def", "module", "import", "include", "if", "then", "else", "elif",
     "reduce", "foreach", "end", "and", "or", "try", "catch", "label", "break" ]
 
-private def takeWhileChars (p : Char → Bool) : List Char → List Char × List Char
+def takeWhileChars (p : Char → Bool) : List Char → List Char × List Char
   | [] => ([], [])
   | c :: cs =>
     if p c then
@@ -576,7 +576,7 @@ private def takeWhileChars (p : Char → Bool) : List Char → List Char × List
     else
       ([], c :: cs)
 
-private def skipComment : List Char → List Char
+def skipComment : List Char → List Char
   | [] => []
   | '\n' :: cs => cs
   | '\\' :: '\r' :: '\n' :: cs => skipComment cs
@@ -584,11 +584,11 @@ private def skipComment : List Char → List Char
   | '\\' :: '\\' :: cs => skipComment cs
   | _ :: cs => skipComment cs
 
-private def digitsToNat : List Char → Nat → Nat
+def digitsToNat : List Char → Nat → Nat
   | [], acc => acc
   | c :: cs, acc => digitsToNat cs (acc * 10 + (c.toNat - '0'.toNat))
 
-private def parseNumChars (cs : List Char) : Option (Num × List Char) :=
+def parseNumChars (cs : List Char) : Option (Num × List Char) :=
   let (intPart, r1) := takeWhileChars isDigit cs
   let (fracPart, r2) :=
     match r1 with
@@ -617,7 +617,7 @@ private def parseNumChars (cs : List Char) : Option (Num × List Char) :=
     | _ =>
       some (⟨mantissa, baseExp⟩, r2)
 
-private def parseHex4 : List Char → Option (Nat × List Char)
+def parseHex4 : List Char → Option (Nat × List Char)
   | a :: b :: c :: d :: rest =>
     match hexVal a, hexVal b, hexVal c, hexVal d with
     | some va, some vb, some vc, some vd =>
@@ -625,7 +625,7 @@ private def parseHex4 : List Char → Option (Nat × List Char)
     | _, _, _, _ => none
   | _ => none
 
-private def lexStringFuel : Nat → List Char → List Char → Except ParseError (String × List Char)
+def lexStringFuel : Nat → List Char → List Char → Except ParseError (String × List Char)
   | 0, _, _ => .error (.lexError "unterminated string")
   | fuel + 1, cs, acc =>
     match cs with
@@ -665,7 +665,7 @@ private def lexStringFuel : Nat → List Char → List Char → Except ParseErro
       if c.toNat < 0x20 then .error (.lexError "unescaped control character in string")
       else lexStringFuel fuel rest (c :: acc)
 
-private def lexFuel : Nat → List Char → List Token → Except ParseError (List Token)
+def lexFuel : Nat → List Char → List Token → Except ParseError (List Token)
   | 0, _, _ => .error (.lexError "lexer fuel exhausted")
   | fuel + 1, cs, acc =>
     match cs with
@@ -752,9 +752,9 @@ def tokenize (src : String) : Except ParseError (List Token) :=
 
 /-! ## Recursive-descent parser (exact `jq` 1.8.1 precedence) -/
 
-private abbrev PRes (A : Type) := Except ParseError (A × List Token)
+abbrev PRes (A : Type) := Except ParseError (A × List Token)
 
-private def parseCmpOp : Token → Option BinOp
+def parseCmpOp : Token → Option BinOp
   | .eq => some .eq
   | .neq => some .neq
   | .lt => some .lt
@@ -1234,13 +1234,13 @@ end Env
 
 /-! ### Helper operations for indexing, slicing, arithmetic, and builtins -/
 
-private def evalLiteral {V : Type} [JsonCarrier V] : Literal → V
+def evalLiteral {V : Type} [JsonCarrier V] : Literal → V
   | .null => JsonCarrier.mkNull
   | .bool b => JsonCarrier.mkBool b
   | .number n => JsonCarrier.mkNumber n
   | .string s => JsonCarrier.mkString s
 
-private def indexField {V : Type} [JsonCarrier V] (target : V) (key : String) (opt : Bool) :
+def indexField {V : Type} [JsonCarrier V] (target : V) (key : String) (opt : Bool) :
     Outcome V :=
   match JsonCarrier.view target with
   | .null => Outcome.pure JsonCarrier.mkNull
@@ -1252,7 +1252,7 @@ private def indexField {V : Type} [JsonCarrier V] (target : V) (key : String) (o
     if opt then Outcome.empty
     else Outcome.fail (.typeError s!"Cannot index {typeName target} with string \"{key}\"")
 
-private def indexInt {V : Type} [JsonCarrier V] (elems : List V) (idx : Int) : V :=
+def indexInt {V : Type} [JsonCarrier V] (elems : List V) (idx : Int) : V :=
   let len : Int := Int.ofNat elems.length
   let norm := if idx < 0 then len + idx else idx
   if norm < 0 then JsonCarrier.mkNull
@@ -1261,7 +1261,7 @@ private def indexInt {V : Type} [JsonCarrier V] (elems : List V) (idx : Int) : V
     | some v => v
     | none => JsonCarrier.mkNull
 
-private def indexByValue {V : Type} [JsonCarrier V] (target idxVal : V) (opt : Bool) :
+def indexByValue {V : Type} [JsonCarrier V] (target idxVal : V) (opt : Bool) :
     Outcome V :=
   match JsonCarrier.view target, JsonCarrier.view idxVal with
   | .null, .string _ | .null, .number _ => Outcome.pure JsonCarrier.mkNull
@@ -1271,17 +1271,17 @@ private def indexByValue {V : Type} [JsonCarrier V] (target idxVal : V) (opt : B
     if opt then Outcome.empty
     else Outcome.fail (.typeError s!"Cannot index {typeName target} with {typeName idxVal}")
 
-private def clampSliceBound (len : Nat) (idx : Int) : Nat :=
+def clampSliceBound (len : Nat) (idx : Int) : Nat :=
   let n : Int := Int.ofNat len
   let norm := if idx < 0 then n + idx else idx
   if norm ≤ 0 then 0
   else if norm ≥ n then len
   else norm.toNat
 
-private def sliceList {A : Type} (xs : List A) (lo hi : Nat) : List A :=
+def sliceList {A : Type} (xs : List A) (lo hi : Nat) : List A :=
   if lo ≥ hi then [] else (xs.drop lo).take (hi - lo)
 
-private def evalSliceVals {V : Type} [JsonCarrier V]
+def evalSliceVals {V : Type} [JsonCarrier V]
     (target : V) (startVal? stopVal? : Option V) (opt : Bool) : Outcome V :=
   let parseBound (isStart : Bool) (len : Nat) (v? : Option V) : Except EvalError Nat :=
     match v? with
@@ -1308,7 +1308,7 @@ private def evalSliceVals {V : Type} [JsonCarrier V]
     if opt then Outcome.empty
     else Outcome.fail (.typeError s!"Cannot slice {typeName target}")
 
-private def evalIterVal {V : Type} [JsonCarrier V] (target : V) (opt : Bool) : Outcome V :=
+def evalIterVal {V : Type} [JsonCarrier V] (target : V) (opt : Bool) : Outcome V :=
   match JsonCarrier.view target with
   | .array elems => Outcome.ok elems
   | .object kvs => Outcome.ok ((normalizeEntries kvs).map Prod.snd)
@@ -1316,11 +1316,11 @@ private def evalIterVal {V : Type} [JsonCarrier V] (target : V) (opt : Bool) : O
     if opt then Outcome.empty
     else Outcome.fail (.typeError s!"Cannot iterate over {typeName target}")
 
-private def repeatString (s : String) : Nat → String
+def repeatString (s : String) : Nat → String
   | 0 => ""
   | n + 1 => s ++ repeatString s n
 
-private def evalBinOpVal {V : Type} [JsonCarrier V] (op : BinOp) (a b : V) : Outcome V :=
+def evalBinOpVal {V : Type} [JsonCarrier V] (op : BinOp) (a b : V) : Outcome V :=
   match op with
   | .eq => Outcome.pure (JsonCarrier.mkBool (eqVal a b))
   | .neq => Outcome.pure (JsonCarrier.mkBool (!eqVal a b))
@@ -1361,7 +1361,7 @@ private def evalBinOpVal {V : Type} [JsonCarrier V] (op : BinOp) (a b : V) : Out
     -- Handled with short-circuiting directly in `eval`.
     Outcome.pure (JsonCarrier.mkBool false)
 
-private def evalNullaryBuiltin {V : Type} [JsonCarrier V] (name : String) (v : V) : Outcome V :=
+def evalNullaryBuiltin {V : Type} [JsonCarrier V] (name : String) (v : V) : Outcome V :=
   match name with
   | "not" => Outcome.pure (JsonCarrier.mkBool (isFalsy v))
   | "type" => Outcome.pure (JsonCarrier.mkString (typeName v))
