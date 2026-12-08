@@ -20,16 +20,46 @@ producing a `RuntimeStore` consumable by `evalRuntimePredicate`.
 ## Transitions
 
 `keyedStep` handles:
-- **indicate** — replace point tuples in a specific unit (singleton)
-- **toggle** — toggle a rich tuple in a specific unit
-- **brush** — replace interval bounds in a specific unit
+- **indicate** — replace point tuples (global: replace ALL views)
+- **toggle** — toggle a rich tuple (global: across flattened store)
+- **brush** — replace interval bounds (global: replace ALL views)
 - **clearUnit** — clear a specific unit's state (preserving the unit
-  as empty for correct intersect semantics)
-- **clearAll** — clear all units for a selection (shared clear)
+  as empty for correct intersect semantics; manual operation)
+- **clearAll** — clear all units for a selection (shared clear;
+  the standard clear for `.global` selections)
 
-For `.global` resolve, the active unit's state is placed first (position 0)
-so that `resolvePointViews .global` / `resolveIntervalViews .global`
-examine only the most recent interaction.
+## Global semantics
+
+Vega-Lite v5.21.0 `assemble.ts` compiles `.global` selections to
+`modify(store, tuple, true)` — the `true` removes ALL entries before
+adding the new one.  Scoped selections use `remove` with a unit
+predicate.  Vega 5.30.0 `modify.js` toggles by matching the tuple
+predicate in the whole store, not per-view.
+
+This means `.global` indicate/brush must replace ALL stored views
+(not front-place the active view retaining stale data), and `.global`
+toggle must flatten the store and toggle in the flat list.
+
+## Projection (`toRuntimeStore`)
+
+For `.global` resolve, `toRuntimeParam` flattens all views into a
+single union view.  Since `resolvePointViews .global` /
+`resolveIntervalViews .global` only examine position 0, this ensures
+the predicate sees all tuples in the flattened store.  For scoped
+resolve (`.union`, `.intersect`), views are projected in order.
+
+After `.global` indicate/brush (which replace all views), there is
+at most one view, so flattening is a no-op.  The flatten is a safety
+projection: it ensures correct predicate evaluation even if the view
+list has unexpected structure.
+
+## Structural invariant
+
+`.global` transitions produce at most one view entry per selection
+parameter (indicate/brush replace all; toggle flattens to one).
+Duplicate unit keys do not arise from `keyedStep`.  The flatten in
+`toRuntimeParam` is defensive, not load-bearing for well-formed
+stores produced by `keyedStep`.
 
 ## Agreement
 
@@ -49,11 +79,13 @@ This module does not:
   produce no-ops)
 - Validate that selections declared as point/interval receive only
   the matching event kind
+- Model brush UI geometry (drag → interval bounds)
 
 ## Upstream reference
 
-Vega-Lite v5.21.0 selection resolution:
-<https://vega.github.io/vega-lite/docs/selection.html#resolve>
+Vega-Lite v5.21.0 `assemble.ts` global: `modify(store, tuple, true)`.
+Vega-Lite v5.21.0 `toggle.ts`: null removal + unit-tagged tuple.
+Vega 5.30.0 `modify.js`: toggle matches tuple predicate in whole store.
 Vega `selectionResolve.js`: per-view boolean resolution for predicate
 tests is distinct from the aggregate signal for brush/mark rendering.
 -/
@@ -100,21 +132,18 @@ def viewRemove : List (UnitId × α) → UnitId → List (UnitId × α)
     else (k, v) :: viewRemove rest id
 
 variable {α : Type} in
-/-- Place a unit at the front of a view list (activating it for
-`.global` resolve).  Removes any previous occurrence. -/
-def viewActivate (views : List (UnitId × α)) (id : UnitId) (v : α)
-    : List (UnitId × α) :=
-  (id, v) :: viewRemove views id
-
-variable {α : Type} in
 /-- Update a unit's data with resolve-aware placement:
-- `.global` → front-places (activates) the unit
-- `.union` / `.intersect` → preserves position -/
+- `.global` → **replace ALL views** with the single new entry.
+  This matches VL v5.21.0 `assemble.ts` global which emits
+  `modify(store, tuple, true)` — the `true` removes all entries
+  before adding the new one.  Stale data from other units is
+  discarded, not hidden behind the active view.
+- `.union` / `.intersect` → preserves position (scoped) -/
 def viewUpdateForResolve (resolve : SelectionResolve)
     (views : List (UnitId × α)) (id : UnitId) (v : α)
     : List (UnitId × α) :=
   match resolve with
-  | .global => viewActivate views id v
+  | .global => [(id, v)]
   | .union => viewUpdate views id v
   | .intersect => viewUpdate views id v
 
@@ -182,17 +211,31 @@ Strips unit keys to produce a `RuntimeStore` consumable by
 
 variable {F Temporal : Type} in
 /-- Project a keyed point param to a `RuntimeParam` by stripping
-unit keys.  View order is preserved; this is significant for
-`.global` resolve (position 0 = active view). -/
+unit keys.
+
+For `.global`: flattens all views into a single union view.
+`resolvePointViews .global` only examines position 0, so flattening
+ensures the predicate sees all tuples.  After well-formed `.global`
+transitions (which replace all views), there is at most one view,
+making the flatten a no-op.
+
+For `.union` / `.intersect`: preserves view order. -/
 def KeyedPointParam.toRuntimeParam (p : KeyedPointParam F Temporal)
     : RuntimeParam F Temporal :=
-  .pointSelection p.resolve (p.views.map (·.2))
+  match p.resolve with
+  | .global => .pointSelection .global [p.views.flatMap (·.2)]
+  | _ => .pointSelection p.resolve (p.views.map (·.2))
 
 variable {F Temporal : Type} in
-/-- Project a keyed interval param to a `RuntimeParam`. -/
+/-- Project a keyed interval param to a `RuntimeParam`.
+
+For `.global`: flattens all views into a single union view.
+For `.union` / `.intersect`: preserves view order. -/
 def KeyedIntervalParam.toRuntimeParam (p : KeyedIntervalParam F Temporal)
     : RuntimeParam F Temporal :=
-  .intervalSelection p.resolve (p.views.map (·.2))
+  match p.resolve with
+  | .global => .intervalSelection .global [p.views.flatMap (·.2)]
+  | _ => .intervalSelection p.resolve (p.views.map (·.2))
 
 variable {F Temporal : Type} in
 /-- Project a keyed runtime param to a `RuntimeParam`. -/
@@ -281,11 +324,16 @@ keyed store.  Projects through `toRuntimeStore` to feed
 Point inputs (indicate, toggle) on interval params and brush inputs on
 point params are no-ops: the existing param is preserved unchanged.
 
-### Global active replacement
+### Global semantics (all views replaced)
 
-For `.global` resolve, `viewActivate` moves the active unit to position 0.
-Since `resolvePointViews .global` only examines the first view, this
-ensures the most recent interaction is always the one evaluated.
+For `.global` resolve, indicate/brush replace ALL views with a single
+new entry — matching VL v5.21.0 `assemble.ts` `modify(store, tuple, true)`.
+Stale data from other units is discarded, not hidden.
+
+For `.global` toggle, the store is flattened across all views, the
+tuple is toggled in the flat list, and the result is stored as a single
+view under the specified unit — matching Vega 5.30.0 `modify.js` which
+toggles by matching the tuple predicate in the whole store.
 
 ### New param creation
 
@@ -310,13 +358,27 @@ def keyedStep
   | .toggle selName unit tuple =>
     match store.lookup selName with
     | some (.point p) =>
-      let currentTuples := (viewLookup p.views unit).getD []
-      let newTuples :=
-        if hasRichTuple currentTuples tuple
-        then removeRichTuple currentTuples tuple
-        else currentTuples ++ [tuple]
-      let newViews := viewUpdateForResolve p.resolve p.views unit newTuples
-      store.update selName (.point { p with views := newViews })
+      match p.resolve with
+      | .global =>
+        -- Global toggle: flatten all views, toggle in flat store.
+        -- Vega 5.30.0 modify.js matches tuple predicate in the
+        -- whole store, not per-view.
+        let allTuples := p.views.flatMap (·.2)
+        let newTuples :=
+          if hasRichTuple allTuples tuple
+          then removeRichTuple allTuples tuple
+          else allTuples ++ [tuple]
+        store.update selName
+          (.point { p with views := [(unit, newTuples)] })
+      | _ =>
+        -- Scoped toggle: per-unit
+        let currentTuples := (viewLookup p.views unit).getD []
+        let newTuples :=
+          if hasRichTuple currentTuples tuple
+          then removeRichTuple currentTuples tuple
+          else currentTuples ++ [tuple]
+        let newViews := viewUpdate p.views unit newTuples
+        store.update selName (.point { p with views := newViews })
     | none =>
       store.update selName (.point { views := [(unit, [tuple])] })
     | _ => store
