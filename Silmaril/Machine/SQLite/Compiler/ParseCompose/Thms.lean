@@ -27,6 +27,11 @@ Proved (all axiom-free unless noted):
 **Narrow parser compatibility (§ 4):**
 * `shellStmtParser_eq_ofNarrow`: the shell statement parser is exactly
   `StmtParser.ofNarrow` applied to the shell narrow parser.
+
+The shell parser has `E = PEmpty`, so the success-only and error-preserving
+compositions coincide: there are no errors to preserve or drop. The generic
+error-preserving theorems (§ 9–12 in the Semantics header) apply directly
+when instantiated at `E := PEmpty`.
 -/
 
 @[expose] public section
@@ -54,8 +59,8 @@ theorem shellStmtParser_none {text : String}
     shellStmtParser.parse text = .ub "unspecified" := by
   simp [shellStmtParser, StmtParser.ofNarrow, Adapter.shellNarrowParser, h]
 
-/-- On parse success, the explicit query is defined with the relational
-evaluation as its result set. -/
+/-- On parse success, the explicit query (success-only projection) is
+defined with the relational evaluation as its result set. -/
 theorem shellExplicitQuery_some {text : String} {query : Shell.Query}
     (table : Vdbe.Table)
     (h : Shell.parse? text = some query) :

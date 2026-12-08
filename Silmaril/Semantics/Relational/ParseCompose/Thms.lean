@@ -8,15 +8,15 @@ public import Silmaril.Semantics.Relational.UB.Thms
 
 Proved (all axiom-free unless noted):
 
-**Classification equations (§ 1):**
+**Success-only classification equations (§ 1):**
 Each `ParseOutcome` case maps to a known form in the UB, Explicit and
 Catastrophic models. These are `@[simp]` reductions.
 
-**Safety (§ 2):**
+**Success-only safety (§ 2):**
 An explicit classification is `Safe` exactly when the parse outcome is
 not `.ub`. Miss and error both produce safe (defined, empty) models.
 
-**Collapse compatibility (§ 3):**
+**Success-only collapse compatibility (§ 3):**
 The explicit classification followed by `collapse` equals the direct
 catastrophic classification: `(toExplicit …).collapse = toCatastrophic …`.
 
@@ -28,7 +28,7 @@ model refines the original in the explicit product order.
 When two parsers agree on the defined domain (`SharedDefined`), their
 explicit queries agree on inputs where both succeed.
 
-**Pre-state preservation (§ 6):**
+**Success-only pre-state preservation (§ 6):**
 The canonical stateful composition `composeStateful` satisfies
 `StatefulPreservation`: on parse failure, the result set is empty.
 
@@ -36,6 +36,23 @@ The canonical stateful composition `composeStateful` satisfies
 `ofParserSig` and `ofNarrow` preserve the classification of their source.
 
 **Map preserves classification (§ 8).**
+
+**Error-preserving classification equations (§ 9):**
+Each `ParseOutcome` case maps to a known form in the error-preserving
+explicit and catastrophic models. These are `@[simp]` reductions.
+
+**Error-preserving safety (§ 10):**
+The error-preserving explicit observation is `Safe` for ok, miss, and
+error outcomes (error produces `defined {.error e}`, which is safe),
+and not safe for UB.
+
+**Error-preserving collapse compatibility (§ 11):**
+`(toExplicitPreserving …).collapse = toCatastrophicPreserving …`, at
+both the outcome and query levels.
+
+**Error-preserving pre-state preservation (§ 12):**
+`composeStatefulPreserving` satisfies `StatefulPreservation`: on parse
+failure, any observed error result preserves the pre-state.
 -/
 
 @[expose] public section
@@ -272,5 +289,120 @@ theorem ParseOutcome.isUB_map (f : A → B) (o : ParseOutcome A E) :
 theorem ParseOutcome.isOrdinaryFailure_map (f : A → B) (o : ParseOutcome A E) :
     (o.map f).isOrdinaryFailure = o.isOrdinaryFailure := by
   cases o <;> rfl
+
+-- ============================================================
+-- § 9. Error-preserving classification equations
+-- ============================================================
+
+-- Explicit (preserving)
+
+@[simp] theorem ParseOutcome.toExplicitPreserving_ok (a : A) (eval : A → Set Result)
+    (ubReason : String → Reason) :
+    (ParseOutcome.ok (E := E) a).toExplicitPreserving eval ubReason =
+      Explicit.defined (Except.ok '' eval a) := rfl
+
+@[simp] theorem ParseOutcome.toExplicitPreserving_miss (eval : A → Set Result)
+    (ubReason : String → Reason) :
+    (ParseOutcome.miss (A := A) (E := E)).toExplicitPreserving eval ubReason =
+      Explicit.defined ∅ := rfl
+
+@[simp] theorem ParseOutcome.toExplicitPreserving_error (e : E) (eval : A → Set Result)
+    (ubReason : String → Reason) :
+    (ParseOutcome.error (A := A) e).toExplicitPreserving eval ubReason =
+      Explicit.defined {Except.error e} := rfl
+
+@[simp] theorem ParseOutcome.toExplicitPreserving_ub (reason : String) (eval : A → Set Result)
+    (ubReason : String → Reason) :
+    (ParseOutcome.ub (A := A) (E := E) reason).toExplicitPreserving eval ubReason =
+      Explicit.undefined (ubReason reason) := rfl
+
+-- Catastrophic (preserving)
+
+@[simp] theorem ParseOutcome.toCatastrophicPreserving_ok (a : A) (eval : A → Set Result) :
+    (ParseOutcome.ok (E := E) a).toCatastrophicPreserving eval =
+      Catastrophic.defined (Except.ok '' eval a) := rfl
+
+@[simp] theorem ParseOutcome.toCatastrophicPreserving_miss (eval : A → Set Result) :
+    (ParseOutcome.miss (A := A) (E := E)).toCatastrophicPreserving eval =
+      Catastrophic.defined ∅ := rfl
+
+@[simp] theorem ParseOutcome.toCatastrophicPreserving_error (e : E) (eval : A → Set Result) :
+    (ParseOutcome.error (A := A) e).toCatastrophicPreserving eval =
+      Catastrophic.defined {Except.error e} := rfl
+
+@[simp] theorem ParseOutcome.toCatastrophicPreserving_ub (reason : String)
+    (eval : A → Set Result) :
+    (ParseOutcome.ub (A := A) (E := E) reason).toCatastrophicPreserving eval = ⊤ := rfl
+
+-- ============================================================
+-- § 10. Error-preserving safety
+-- ============================================================
+
+theorem ParseOutcome.toExplicitPreserving_safe_of_ok (a : A) (eval : A → Set Result)
+    (ubReason : String → Reason) :
+    ((ParseOutcome.ok (E := E) a).toExplicitPreserving eval ubReason).Safe :=
+  Explicit.safe_defined _
+
+theorem ParseOutcome.toExplicitPreserving_safe_of_miss (eval : A → Set Result)
+    (ubReason : String → Reason) :
+    ((ParseOutcome.miss (A := A) (E := E)).toExplicitPreserving eval ubReason).Safe :=
+  Explicit.safe_defined _
+
+/-- Parse errors produce a safe (defined) explicit model in the
+error-preserving observation. The error is recorded as an ordinary result,
+not as a UB reason. -/
+theorem ParseOutcome.toExplicitPreserving_safe_of_error (e : E) (eval : A → Set Result)
+    (ubReason : String → Reason) :
+    ((ParseOutcome.error (A := A) e).toExplicitPreserving eval ubReason).Safe :=
+  Explicit.safe_defined _
+
+theorem ParseOutcome.toExplicitPreserving_not_safe_of_ub (reason : String)
+    (eval : A → Set Result) (ubReason : String → Reason) :
+    ¬((ParseOutcome.ub (A := A) (E := E) reason).toExplicitPreserving eval ubReason).Safe := by
+  simp [ParseOutcome.toExplicitPreserving, Explicit.undefined, Explicit.Safe, Explicit.reasons]
+
+-- ============================================================
+-- § 11. Error-preserving collapse compatibility
+-- ============================================================
+
+/-- The error-preserving explicit observation followed by `collapse` equals
+the direct error-preserving catastrophic observation. -/
+theorem ParseOutcome.toExplicitPreserving_collapse_eq_toCatastrophicPreserving
+    (outcome : ParseOutcome A E) (eval : A → Set Result)
+    (ubReason : String → Reason) :
+    (outcome.toExplicitPreserving eval ubReason).collapse =
+      outcome.toCatastrophicPreserving eval := by
+  cases outcome <;> simp [ParseOutcome.toExplicitPreserving, ParseOutcome.toCatastrophicPreserving]
+
+/-- Query-level collapse compatibility for the error-preserving observation. -/
+theorem StmtParser.toExplicitQueryPreserving_collapse_eq_toCatastrophicQueryPreserving
+    {I : Type} {DB : Type*}
+    (parser : StmtParser I A E) (eval : DB → A → Set Result)
+    (ubReason : String → Reason) :
+    (fun db input => (parser.toExplicitQueryPreserving eval ubReason db input).collapse) =
+      parser.toCatastrophicQueryPreserving eval := by
+  funext db input
+  exact ParseOutcome.toExplicitPreserving_collapse_eq_toCatastrophicPreserving
+    (parser.parse input) (eval db) ubReason
+
+-- ============================================================
+-- § 12. Error-preserving pre-state preservation
+-- ============================================================
+
+/-- The error-preserving stateful composition satisfies pre-state
+preservation: on parse error, the error is observed but the state is
+unchanged; on miss or UB, the result set is empty. -/
+theorem statefulPreservation_composeStatefulPreserving
+    {I : Type} {DB : Type*}
+    (parser : StmtParser I A E) (eval : StatefulEval DB A Result) :
+    StatefulPreservation parser (parser.composeStatefulPreserving eval) := by
+  intro input db hNotOk r db' hMem
+  simp only [StmtParser.composeStatefulPreserving] at hMem
+  split at hMem
+  · rename_i a heq; simp [ParseOutcome.isOk, heq] at hNotOk
+  · rename_i e heq
+    simp only [Set.mem_singleton_iff, Prod.mk.injEq] at hMem
+    exact hMem.2
+  all_goals simp at hMem
 
 end Silmaril.Relational.ParseCompose

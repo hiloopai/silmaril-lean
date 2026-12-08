@@ -11,22 +11,39 @@ statement type is the input itself (typically bytes). The parser provides
 structure; the composition classifies parse outcomes (miss, error, UB) into
 the relational UB algebra.
 
-## Parse outcome classification
+Two composition modes are provided:
 
-| Parse result | Explicit model | Catastrophic model | Rationale |
-|---|---|---|---|
-| `.ok a` | `defined (eval a)` | `defined (eval a)` | Successful parse |
-| `.miss` | `defined ∅` | `defined ∅` | Input outside parser's profile |
-| `.error e` | `defined ∅` | `defined ∅` | Definite parse error |
-| `.ub reason` | `undefined reason` | `⊤` | Undefined behavior |
+## Success-only projections (`toExplicit`, `toCatastrophic`)
 
-Miss and error are both ordinary errors (not UB). They are distinguished
-at the parse level but unified as "defined with no results" at the UB level,
-ensuring that arbitrary SQL or runtime errors are never routed into UB.
+| Parse result | Explicit model | Catastrophic model |
+|---|---|---|
+| `.ok a` | `defined (eval a)` | `defined (eval a)` |
+| `.miss` | `defined ∅` | `defined ∅` |
+| `.error e` | `defined ∅` | `defined ∅` |
+| `.ub reason` | `undefined reason` | `⊤` |
 
-The framework is generic over the input type `I`, with concrete aliases
-for `ByteArray` and `Silmaril.Formats.Bytes`. When a new UB carrier lands,
-this generic composition adapts without change.
+These project onto the success path only. Miss and error both map to
+`defined ∅`: they are ordinary (not UB), but the error value `e` is
+**dropped**. Use when the downstream consumer needs only the result set
+and UB classification, not the parse error identity.
+
+## Error-preserving observations (`toExplicitPreserving`, `toCatastrophicPreserving`)
+
+| Parse result | Explicit model | Catastrophic model |
+|---|---|---|
+| `.ok a` | `defined (Except.ok '' eval a)` | `defined (Except.ok '' eval a)` |
+| `.miss` | `defined ∅` | `defined ∅` |
+| `.error e` | `defined {.error e}` | `defined {.error e}` |
+| `.ub reason` | `undefined reason` | `⊤` |
+
+These wrap the result type in `Except E` and preserve parse errors as
+singleton ordinary results. Miss remains an explicit empty choice; UB
+remains distinct. No parse observation is lost in this mode.
+
+The framework is generic over the input type `I`, with a type alias
+`ByteStmtParser` for `ByteArray` input. A concrete `ByteArray` decoding
+bridge with invalid-input policy is a planned follow-up; `ByteStmtParser`
+alone does not specify decoding behavior.
 -/
 
 @[expose] public section
@@ -97,8 +114,10 @@ def toUB : ParseOutcome A E → UB (Option A)
   | .miss | .error _ => .ok none
   | .ub _ => .ub
 
-/-- Classify into the explicit UB model, given an evaluation function on
-successful parses and a UB-reason extractor. -/
+/-- **Success-only projection** into the explicit UB model. On successful
+parse, produces `defined (eval a)`; on miss or error, produces `defined ∅`.
+The error value `e` is dropped: `.error e` and `.miss` are indistinguishable
+in the output. Use `toExplicitPreserving` to retain error identity. -/
 def toExplicit {Result Reason : Type*}
     (eval : A → Set Result) (ubReason : String → Reason) :
     ParseOutcome A E → Explicit Result Reason
@@ -106,12 +125,44 @@ def toExplicit {Result Reason : Type*}
   | .miss | .error _ => Explicit.defined ∅
   | .ub reason => Explicit.undefined (ubReason reason)
 
-/-- Classify into the catastrophic UB model, given an evaluation function. -/
+/-- **Success-only projection** into the catastrophic UB model. On successful
+parse, produces `defined (eval a)`; on miss or error, produces `defined ∅`.
+The error value `e` is dropped. Use `toCatastrophicPreserving` to retain
+error identity. -/
 def toCatastrophic {Result : Type*}
     (eval : A → Set Result) :
     ParseOutcome A E → Catastrophic Result
   | .ok a => Catastrophic.defined (eval a)
   | .miss | .error _ => Catastrophic.defined ∅
+  | .ub _ => ⊤
+
+/-- **Error-preserving observation** into the explicit UB model. Wraps the
+result type in `Except E` so that parse errors are retained as singleton
+ordinary results:
+- `.ok a` → `defined (Except.ok '' eval a)` (success results, wrapped)
+- `.miss` → `defined ∅` (input outside profile: explicit empty choice)
+- `.error e` → `defined {.error e}` (error preserved as singleton result)
+- `.ub reason` → `undefined reason` (UB, distinct)
+
+No parse observation is lost. Compare `toExplicit`, which drops error
+identity. -/
+def toExplicitPreserving {Result Reason : Type*}
+    (eval : A → Set Result) (ubReason : String → Reason) :
+    ParseOutcome A E → Explicit (Except E Result) Reason
+  | .ok a => Explicit.defined (Except.ok '' eval a)
+  | .miss => Explicit.defined ∅
+  | .error e => Explicit.defined {.error e}
+  | .ub reason => Explicit.undefined (ubReason reason)
+
+/-- **Error-preserving observation** into the catastrophic UB model. Wraps the
+result type in `Except E` so that parse errors are retained as singleton
+ordinary results. See `toExplicitPreserving` for the full table. -/
+def toCatastrophicPreserving {Result : Type*}
+    (eval : A → Set Result) :
+    ParseOutcome A E → Catastrophic (Except E Result)
+  | .ok a => Catastrophic.defined (Except.ok '' eval a)
+  | .miss => Catastrophic.defined ∅
+  | .error e => Catastrophic.defined {.error e}
   | .ub _ => ⊤
 
 /-- Widen a parse outcome: promote miss to UB. This turns "input outside
@@ -140,7 +191,9 @@ provides structure, the input is the statement. -/
 structure StmtParser (I A E : Type) where
   parse : I → ParseOutcome A E
 
-/-- Byte-level statement parser: input is `ByteArray`. -/
+/-- Byte-level statement parser: input is `ByteArray`. This is a type alias
+only; it does not specify a decoding bridge or invalid-input policy. A
+concrete `ByteArray` decoder with verified behavior is a planned follow-up. -/
 abbrev ByteStmtParser (A E : Type) := StmtParser ByteArray A E
 
 -- ============================================================
@@ -179,9 +232,10 @@ def StmtParser.ofNarrowWithDomain {I A : Type}
 -- § 4. Composition into UB algebra
 -- ============================================================
 
-/-- Compose a parser with a result-set evaluator, producing an explicit
-query indexed by database and input. The DB parameter enters only the
-evaluator; the parser is stateless. -/
+/-- **Success-only projection.** Compose a parser with a result-set evaluator,
+producing an explicit query. The error value is dropped on parse failure
+(see `toExplicit`). Use `toExplicitQueryPreserving` to retain error identity.
+The DB parameter enters only the evaluator; the parser is stateless. -/
 def StmtParser.toExplicitQuery
     {I A E : Type} {DB Result Reason : Type*}
     (parser : StmtParser I A E)
@@ -190,14 +244,38 @@ def StmtParser.toExplicitQuery
     ExplicitQuery DB I Result Reason :=
   fun db input => (parser.parse input).toExplicit (eval db) ubReason
 
-/-- Compose a parser with a result-set evaluator, producing a catastrophic
-query. -/
+/-- **Success-only projection.** Compose a parser with a result-set evaluator,
+producing a catastrophic query. The error value is dropped on parse failure
+(see `toCatastrophic`). Use `toCatastrophicQueryPreserving` to retain error
+identity. -/
 def StmtParser.toCatastrophicQuery
     {I A E : Type} {DB Result : Type*}
     (parser : StmtParser I A E)
     (eval : DB → A → Set Result) :
     CatastrophicQuery DB I Result :=
   fun db input => (parser.parse input).toCatastrophic (eval db)
+
+/-- **Error-preserving observation.** Compose a parser with a result-set
+evaluator, producing an explicit query over `Except E Result`. Parse errors
+are retained as singleton ordinary results. See `toExplicitPreserving`. -/
+def StmtParser.toExplicitQueryPreserving
+    {I A E : Type} {DB Result Reason : Type*}
+    (parser : StmtParser I A E)
+    (eval : DB → A → Set Result)
+    (ubReason : String → Reason) :
+    ExplicitQuery DB I (Except E Result) Reason :=
+  fun db input => (parser.parse input).toExplicitPreserving (eval db) ubReason
+
+/-- **Error-preserving observation.** Compose a parser with a result-set
+evaluator, producing a catastrophic query over `Except E Result`. Parse
+errors are retained as singleton ordinary results.
+See `toCatastrophicPreserving`. -/
+def StmtParser.toCatastrophicQueryPreserving
+    {I A E : Type} {DB Result : Type*}
+    (parser : StmtParser I A E)
+    (eval : DB → A → Set Result) :
+    CatastrophicQuery DB I (Except E Result) :=
+  fun db input => (parser.parse input).toCatastrophicPreserving (eval db)
 
 -- ============================================================
 -- § 5. Read and write shape predicates
@@ -244,8 +322,9 @@ def StatefulPreservation {I A E : Type} {DB Result : Type*}
   ∀ input db, (parser.parse input).isOk = false →
     ∀ r db', (r, db') ∈ run input db → db' = db
 
-/-- The canonical stateful composition: on success, evaluate; on failure,
-produce no results. No side effects occur before successful parse. -/
+/-- **Success-only.** The canonical stateful composition: on success, evaluate;
+on failure, produce no results. No side effects occur before successful parse.
+Error identity is not preserved. Use `composeStatefulPreserving` to retain it. -/
 def StmtParser.composeStateful
     {I A E : Type} {DB Result : Type*}
     (parser : StmtParser I A E)
@@ -255,6 +334,21 @@ def StmtParser.composeStateful
     match parser.parse input with
     | .ok a => eval db a
     | .miss | .error _ | .ub _ => ∅
+
+/-- **Error-preserving.** The canonical stateful composition that retains parse
+errors as observable results: on success, evaluate and wrap each result in
+`Except.ok`; on parse error, observe the error as a singleton with the
+pre-state unchanged; on miss or UB, produce no results. -/
+def StmtParser.composeStatefulPreserving
+    {I A E : Type} {DB Result : Type*}
+    (parser : StmtParser I A E)
+    (eval : StatefulEval DB A Result) :
+    I → DB → Set (Except E Result × DB) :=
+  fun input db =>
+    match parser.parse input with
+    | .ok a => (fun p => (Except.ok p.1, p.2)) '' eval db a
+    | .error e => {(Except.error e, db)}
+    | .miss | .ub _ => ∅
 
 -- ============================================================
 -- § 7. Shared-defined agreement

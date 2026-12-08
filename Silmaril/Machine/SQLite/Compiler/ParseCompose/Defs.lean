@@ -12,7 +12,9 @@ composed with the relational evaluation to produce explicit and catastrophic
 queries.
 
 This is a smoke test: the shell adapter operates on `String`, not `ByteArray`,
-showing that the generic `I` parameter accommodates both.
+showing that the generic `I` parameter accommodates both. The shell parser
+has `E = PEmpty`, so its success-only and error-preserving compositions
+coincide: there are no errors to preserve or drop.
 -/
 
 @[expose] public section
