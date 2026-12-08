@@ -44,6 +44,7 @@ public def main (args : List String) : IO Unit := do
       rows := rows.push (toWire word direct result)
       let mlir ← IO.ofExcept (VeIR.emit program layout calls)
       IO.FS.writeFile (dir / s!"{i}.mlir") mlir
-    IO.FS.writeFile (dir / "model.sail") (Sail.emit program layout (trials.map fun (_, _, calls) => calls))
+    let sail ← IO.ofExcept (Sail.emitChecked program layout (trials.map fun (_, _, calls) => calls))
+    IO.FS.writeFile (dir / "model.sail") sail
     expected := (tier.name, Json.arr rows) :: expected
   IO.FS.writeFile (out / "reference.json") ((Json.mkObj expected).compress ++ "\n")
