@@ -822,6 +822,20 @@ count, history work and entropy work from the raw block headers, before any
 block is decoded, and a declarative characterization of that charge is still
 missing. The relation itself does not depend on reader success.
 
+For one frame, the frame-work charge is now declarative
+(`BodyCompression.FrameWork`). `chargeChain` computes it from the list of
+block headers of a framed chain (`HeaderChain`). It keeps the scanner's
+retained-history heuristic exactly. These charges bound preflight work by a
+formula of the block headers. They do not measure the decoder's actual
+history, table or command work. Every frame of the ZSTD frame relation has
+such a chain after its header (`frameWire_headerChain`), with raw, RLE and
+compressed blocks up to the last block. On the chain, the scanner succeeds
+exactly when `chargeChain` fits, and then returns it (`scan_iff`).
+
+Lifting this to `measureFrameWork` over a buffer's plans is still to do. It
+needs the scanner's start, the header parsed from the bounded prefix, to be
+the frame's own header and block offset.
+
 The record reader is complete over `BatchWire` too
 (`BodyCompression.readBatch_complete`). It returns the witness's fields,
 metadata and typed columns exactly, and buffers with the same plans and
