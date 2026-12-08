@@ -67,7 +67,7 @@ theorem projectComponentsT_utc (dt : DatetimeComponents) (config : TemporalConfi
   dsimp only [bind, Bind.bind, Except.bind, pure, Pure.pure, Except.pure,
     Functor.map, Except.map, throw, MonadExceptOf.throw]
   split <;> try rfl
-  split <;> simp_all [hutc]
+  split <;> simp_all
 
 /-! ## ofStrategy round-trip
 
