@@ -203,4 +203,37 @@ theorem Internal.expandBuffers_complete {limits : Limits} {body : KBytes}
       ∀ buffer ∈ out, buffer.bytes.wf = true :=
   Proofs.Formats.Arrow.BodyCompression.BufferComplete.expandBuffers_complete source valid
 
+/-- Completeness of `readBuffers` over `BuffersWire`, with the exact logical
+buffer outputs. The relation supplies the body well-formedness, the
+descriptor layout, every buffer's length word and logical bytes, and the
+aggregate expansion budget. The remaining admission premises are reader caps
+or representation guards that it does not mention:
+
+* the body-size cap and the descriptor-count cap;
+* the declared body length and its 8-byte alignment;
+* the `compactSource 32` rope guard;
+* the per-buffer and compressed-byte budgets, stated declaratively;
+* the frame-work preflight `Internal.measureFrameWork`, the only
+  computational premise. Its block-count, history-work and entropy-work
+  charges are computed by a scanner over the raw block headers and are not
+  characterized declaratively. -/
+theorem readBuffers_complete {limits : Limits} {declared : Nat} {body : KBytes}
+    {wires : List Buffer} {buffers : List ExpandedBuffer}
+    (wire : BuffersWire limits body wires buffers)
+    (bodyBound : body.len ≤ limits.observation.ipc.bodyBytes)
+    (countBound : wires.length ≤ descriptorCap limits)
+    (extent : declared = body.len) (aligned : body.len % 8 = 0)
+    (compact : Internal.compactSource 32 body = true)
+    (perBuffer : ∀ buffer ∈ buffers,
+      Internal.wireCharge buffer.plan + buffer.bytes.len ≤ limits.bufferBytes)
+    (compressed : (buffers.map (Internal.wireCharge ·.plan)).sum ≤ limits.compressedBytes)
+    (frameWork : ∃ work,
+      Internal.measureFrameWork limits body (buffers.map (·.plan)) = .ok work) :
+    ∃ out, readBuffers limits declared body wires = .ok out ∧
+      out.map (·.plan) = buffers.map (·.plan) ∧
+      out.map (·.bytes.toList) = buffers.map (·.bytes.toList) ∧
+      ∀ buffer ∈ out, buffer.bytes.wf = true :=
+  Proofs.Formats.Arrow.BodyCompression.BufferComplete.readBuffers_complete wire bodyBound
+    countBound extent aligned compact perBuffer compressed frameWork
+
 end Silmaril.Formats.Arrow.BodyCompression

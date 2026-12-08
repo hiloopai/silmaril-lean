@@ -206,4 +206,83 @@ theorem checkExpansion_of_buffersWire {limits : BodyCompression.Limits} {body : 
   rw [same]
   exact wire.expandedBound
 
+/-! ## `readBuffers` over `BuffersWire` -/
+
+private theorem checkBodyExtent_complete {declared actual : Nat} (extent : declared = actual)
+    (aligned : actual % 8 = 0) : checkBodyExtent declared actual = .ok () := by
+  subst extent
+  simp [checkBodyExtent, aligned]
+
+private theorem checkSource_complete {source : Source} {bytes : KBytes}
+    (compact : compactSource 32 bytes = true) : checkSource source bytes = .ok () := by
+  simp [checkSource, compact]
+
+private theorem checkBodySource_complete {body : KBytes} (wf : body.wf = true) :
+    checkBodySource body = .ok () := by
+  simp [checkBodySource, wf]
+
+/-- Completeness of `readBuffers` over `BuffersWire`. The relation supplies the
+body well-formedness, the descriptor layout, every buffer's length word and
+logical bytes, and the aggregate expansion budget. The remaining admission
+premises are reader caps or representation guards that it does not mention:
+
+* the body-size cap and the descriptor-count cap;
+* the declared body length and its 8-byte alignment;
+* the `compactSource 32` rope guard;
+* the per-buffer and compressed-byte budgets, stated declaratively;
+* the frame-work preflight `measureFrameWork`, the only computational
+  premise. Its block-count, history-work and entropy-work charges are
+  computed by a scanner over the raw block headers and are not characterized
+  declaratively. -/
+theorem readBuffers_complete {limits : BodyCompression.Limits} {declared : Nat} {body : KBytes}
+    {wires : List Buffer} {buffers : List ExpandedBuffer}
+    (wire : BuffersWire limits body wires buffers)
+    (bodyBound : body.len ≤ limits.observation.ipc.bodyBytes)
+    (countBound : wires.length ≤ descriptorCap limits)
+    (extent : declared = body.len) (aligned : body.len % 8 = 0)
+    (compact : compactSource 32 body = true)
+    (perBuffer : ∀ buffer ∈ buffers,
+      wireCharge buffer.plan + buffer.bytes.len ≤ limits.bufferBytes)
+    (compressed : (buffers.map (wireCharge ·.plan)).sum ≤ limits.compressedBytes)
+    (frameWork : ∃ work, measureFrameWork limits body (buffers.map (·.plan)) = .ok work) :
+    ∃ out, readBuffers limits declared body wires = .ok out ∧
+      out.map (·.plan) = buffers.map (·.plan) ∧
+      out.map (·.bytes.toList) = buffers.map (·.bytes.toList) ∧
+      ∀ buffer ∈ out, buffer.bytes.wf = true := by
+  obtain ⟨source, layout, descriptors, exact, expandedBound⟩ := wire
+  obtain ⟨work, measured⟩ := frameWork
+  have wiresEq : wires = (buffers.map (·.plan)).map (·.wire) := by
+    rw [← descriptors, List.map_map]; rfl
+  have inside : ∀ buffer ∈ buffers,
+      buffer.plan.wire.offset + buffer.plan.wire.length ≤ body.len := by
+    intro buffer member
+    exact (BuffersFit.mem_fits layout
+      (descriptors ▸ List.mem_map_of_mem (f := (·.plan.wire)) member)).2.2
+  have planned := planBuffers_complete (body := body) (index := 0)
+    (plans := buffers.map (·.plan)) (by
+      intro plan member
+      obtain ⟨buffer, member', rfl⟩ := List.mem_map.mp member
+      exact (exact buffer member').1)
+  have expansion := checkExpansion_of_buffersWire
+    ⟨source, layout, descriptors, exact, expandedBound⟩
+  have charged := measureBufferBytes_complete (limits := limits)
+    (plans := buffers.map (·.plan)) (by
+      intro plan member
+      obtain ⟨buffer, member', rfl⟩ := List.mem_map.mp member
+      rw [← (exact buffer member').2.2.1]
+      exact perBuffer buffer member')
+    (by rw [List.map_map]; exact compressed)
+  obtain ⟨out, expanded, plans, lists, wf⟩ := expandBuffers_complete source (index := 0)
+    (buffers := buffers) fun buffer member => ⟨inside buffer member, exact buffer member⟩
+  refine ⟨out, ?_, plans, lists, wf⟩
+  have countFits : ¬ (wires.take (descriptorCap limits + 1)).length > descriptorCap limits := by
+    rw [List.length_take]; omega
+  have notBig : ¬ body.len > limits.observation.ipc.bodyBytes := by omega
+  rw [readBuffers]
+  simp only [notBig, countFits, ite_false]
+  rw [← wiresEq] at planned
+  simp [checkBodyExtent_complete extent aligned, checkSource_complete compact,
+    checkBodySource_complete source, layout, prepareBuffers, planned, expansion, measured,
+    charged, expanded, Except.mapError, bind, Except.bind, pure, Except.pure]
+
 end Silmaril.Proofs.Formats.Arrow.BodyCompression.BufferComplete

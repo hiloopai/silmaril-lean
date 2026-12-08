@@ -810,7 +810,19 @@ mention. They must stay explicit for the body and batch lift:
   descriptor-count caps, the declared body length and alignment, and the
   `compactSource 32` rope guard.
 
-Body, record and Feather V2 file completeness for the Zstd point are not yet
+The descriptor-list reader is complete over `BuffersWire`
+(`BodyCompression.readBuffers_complete`), with the exact logical buffer
+outputs. `BuffersWire` supplies the body well-formedness, the descriptor
+layout, every buffer's length word and bytes, and the aggregate expansion
+budget. The other admission premises are explicit, as listed above. The
+buffer-byte and compressed-byte budgets are stated declaratively. The
+frame-work preflight is the only computational premise: the result of
+`Internal.measureFrameWork` on the witness's plans. Its scanner charges block
+count, history work and entropy work from the raw block headers, before any
+block is decoded, and a declarative characterization of that charge is still
+missing. The relation itself does not depend on reader success.
+
+Record and Feather V2 file completeness for the Zstd point are not yet
 proved.
 
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
