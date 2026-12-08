@@ -37,14 +37,14 @@ theorem dupMod_noHint : ∀ c ∈ dupMod.code, ∀ j ∈ preorderList c.body, is
 
 /-- **The declarative sections, from the production verdict.** -/
 theorem okMod_sections :
-    TypeSectionOk okMod.types ∧ DeclsOk okMod (moduleCtx okMod true) :=
+    TypeSectionOkD okMod.types ∧ DeclsOk okMod (moduleCtx okMod true) :=
   let h := (checkModule_ok_iff_decl_noHint okMod_noHint).1 (verdict_ok okMod true (by decide +kernel))
   ⟨h.2.1, h.2.2.1⟩
 
 /-- **Refuted by the production verdict:** duplicate export names are not `DeclsOk`, given
 everything else holds. -/
 theorem dupMod_not :
-    ¬ (TypeSectionOk dupMod.types ∧ DeclsOk dupMod (moduleCtx dupMod true) ∧
+    ¬ (TypeSectionOkD dupMod.types ∧ DeclsOk dupMod (moduleCtx dupMod true) ∧
         ∀ p ∈ dupMod.code.zipIdx, CodeTypedB dupMod true p) := fun ⟨ht, hd, hb⟩ => by
   have := (checkModule_ok_iff_decl_noHint dupMod_noHint (cd := true)).2 ⟨Or.inl rfl, ht, hd, hb⟩
   have hne : (checkModule dupMod true == .ok) = false := by decide +kernel

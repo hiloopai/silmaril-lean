@@ -354,8 +354,9 @@ global initializer that reads a mutable import, and duplicate export names.
 
 `checkModule_ok_iff_decl_noHint` restates `CompleteTry`'s module equivalence with the two
 executable conjuncts replaced by their judgements: `checkModule m cd = .ok` holds exactly
-when the proposal gate passes, `TypeSectionOk m.types`, `DeclsOk m (moduleCtx m cd)`, and
-every body is `CodeTypedB`. Its one hypothesis is that the bodies are hint-free. The same
+when the proposal gate passes, `TypeSectionOkD m.types` (the type section with no Boolean
+subtyping, `TypeSectionDecl`; `E.eqv` is still the production canonical-class test),
+`DeclsOk m (moduleCtx m cd)`, and every body is `CodeTypedB`. Its one hypothesis is that the bodies are hint-free. The same
 holds for detached bodies (`checkModule_ok_iff_decl_detached`), for the metadata-erased
 payload of any module with no hypothesis (`checkModule_eraseMetadata_ok_iff_decl`), and
 for the payload of an output that `checkMetadata` accepts
@@ -364,7 +365,7 @@ output (`checkModule_ok_iff_decl_of_resolve`, from `ProducerDetached`'s
 `resolve_payload_detached`) or binary-decoder output (`checkModule_ok_iff_decl_of_decode`, in the sibling header
 `ModuleDeclDecode`, from `DecodedDetached`'s `decodeModule_payload_detached`). There is no further fragment
 condition, no fuel and no size bound. The producer forms rest only on the producers'
-detached bodies: they claim nothing about metadata acceptance or decoding completeness. `ModuleDecl/Tests` reads `TypeSectionOk` and `DeclsOk` off the verdict of a
+detached bodies: they claim nothing about metadata acceptance or decoding completeness. `ModuleDecl/Tests` reads `TypeSectionOkD` and `DeclsOk` off the verdict of a
 small module, and refutes the declarative side for duplicate export names.
 
 ### Module completeness on reachable structured code (`Complete`)
