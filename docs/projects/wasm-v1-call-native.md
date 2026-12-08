@@ -8,7 +8,10 @@ closes a bounded **finite** adapter/projection bridge for the same
 **Necessity is conditional on portability/adapter hypotheses and concerns finite
 result existence plus erased-store projection. It is not unconditional native
 inversion or equality of raw native/Core final stores.** Native divergence and
-full native/Core behavioural reflection remain outside this promotion.
+full native/Core behavioural reflection remain outside this finite promotion.
+The successor [NativeDivergence](wasm-v1-native-divergence.md) now supplies actual
+native infinite traces and existing-public-observer agreement on this same
+scoped family, under separate same-endpoint D lifting and portability.
 
 ## Public API and fixed inputs
 
@@ -194,7 +197,9 @@ For **every** such reply function, not just fixed n1/n2 fixtures:
 
 ## Remaining scope
 
-**Native divergence and full native/Core behavioural reflection remain open.**
+**Native divergence and full native/Core behavioural reflection are not proved
+in this finite module.** They are now supplied on the stated portable domain by
+[NativeDivergence](wasm-v1-native-divergence.md), retaining separate D lifting.
 The Core #10101 theorem is unchanged. A reverse divergence bridge would need a
 separate reached-point native D-outcome lifting contract at the same consistently
 paired histories, plus genuine native host-D infinite traces, not ReplyLift for

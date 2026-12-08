@@ -13,7 +13,9 @@ native execution/adapter reflection are not supplied by that Core proof. The
 [CallNative](wasm-v1-call-native.md) successor now constructs actual native
 histories/Instantiation and supplies conditional finite erased-projection
 reflection through both adapters with explicit per-site reverse lifting;
-native divergence/full behavioural reflection remain deferred.
+the [NativeDivergence](wasm-v1-native-divergence.md) successor closes native
+divergence/existing-public-observer agreement for that same portable family,
+with separate same-endpoint D lifting, not raw store equality or arbitrary Wasm.
 
 Public API:
 

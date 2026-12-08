@@ -14,7 +14,9 @@ validation/preparation from #10089 is not mistaken for native execution.
 The successor [CallNative](wasm-v1-call-native.md) now supplies actual compositional
 native executions and a portable **finite** projection/reflection bridge through
 both adapters, with independent consistent per-site reverse outcome lifting.
-Native divergence and full behavioural reflection remain deferred.
+The [NativeDivergence](wasm-v1-native-divergence.md) successor now adds actual
+native infinite traces and portable existing-public-observer agreement on this
+same fixed family, with independent same-endpoint D lifting.
 
 Public API:
 
