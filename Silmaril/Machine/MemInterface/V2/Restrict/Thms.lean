@@ -5,6 +5,7 @@ public import Silmaril.Machine.MemInterface.V2.StepCat.Thms
 public import Silmaril.Machine.MemInterface.V2.MonadImpl.Thms
 public import Silmaril.Machine.MemInterface.Thms
 public import Mathlib.CategoryTheory.NatIso
+import Mathlib.CategoryTheory.EqToHom
 
 /-!
 # Coherence of restriction functors
