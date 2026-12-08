@@ -103,7 +103,7 @@ def brushFilterPredicate : PredicateComp String VLDatetime :=
 
 /-- This predicate has no simple counterpart (eraseToFilter? = none). -/
 example : brushFilterPredicate.eraseToFilter? = (none : Option (FilterPredicate String VLDatetime)) := by
-  rfl
+  simp only [brushFilterPredicate, PredicateComp.eraseToFilter?, Predicate.toFilter?]
 
 /-- A combined predicate: selection AND field range. -/
 def combinedPredicate : PredicateComp String VLDatetime :=
@@ -115,7 +115,7 @@ example :
     (.leaf (.fieldGt (Temporal := VLDatetime) "value"
       (some (.number ⟨false, 10, 0⟩))) : PredicateComp String VLDatetime).eraseToFilter? =
     some (.fieldGt "value" (some (.number ⟨false, 10, 0⟩))) := by
-  rfl
+  simp only [PredicateComp.eraseToFilter?, Predicate.toFilter?]
 
 /-! ## 18. Input binding (range slider)
 
@@ -146,7 +146,7 @@ def zeroOffsetConfig : TemporalConfig := TemporalConfig.fixedOffset 0
 /-- Agreement: epoch millis resolve identically regardless of config. -/
 example : projectT (.epochMillis 1705276800000) utcConfig =
           projectT (.epochMillis 1705276800000) zeroOffsetConfig := by
-  simp [projectT, project, projectEpochMillis]
+  simp [projectT, projectEpochMillis]
 
 /-- Agreement: UTC component datetime resolves identically via
 both config and legacy paths. -/
@@ -165,7 +165,7 @@ def legacyStrategy : DatetimeStrategy := { defaultUtc := true }
 
 example : projectT (.epochMillis 1705276800000) utcConfig =
           project (.epochMillis 1705276800000) legacyStrategy := by
-  simp [projectT, project, projectEpochMillis, utcConfig, TemporalConfig.utcOnly]
+  simp [projectT, project, projectEpochMillis]
 
 /-! ## 20. Full pipeline: typed table → temporal → selection → condition
 
