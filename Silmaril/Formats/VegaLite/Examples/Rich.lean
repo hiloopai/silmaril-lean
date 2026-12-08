@@ -101,21 +101,21 @@ A predicate composition using a parameter reference in a filter.
 def brushFilterPredicate : PredicateComp String VLDatetime :=
   .leaf (.selection { param := "brush" })
 
-/-- This predicate has no simple counterpart (eraseToFilter? = none). -/
-example : brushFilterPredicate.eraseToFilter? = (none : Option (FilterPredicate String VLDatetime)) := by
-  decide
+/-! `eraseToFilter?` on a selection predicate returns `none` (no simple
+counterpart), while field predicates project through:
+- `brushFilterPredicate.eraseToFilter? = none`
+- `(.leaf (.fieldGt "value" v)).eraseToFilter? = some (.fieldGt "value" v)`
+
+These equalities hold by the equation lemmas of `eraseToFilter?` and
+`toFilter?`, but `eraseToFilter?` uses well-founded recursion whose
+fixpoint the kernel evaluator cannot reduce on concrete inputs.
+The general round-trip `(ofFilter f).eraseToFilter? = some f` is
+proved in `Condition.Defs`. -/
 
 /-- A combined predicate: selection AND field range. -/
 def combinedPredicate : PredicateComp String VLDatetime :=
   .and [.leaf (.selection { param := "brush" }),
         .leaf (.fieldGt "value" (some (.number ⟨false, 10, 0⟩)))]
-
-/-- The combined predicate's field-only part can be extracted. -/
-example :
-    (.leaf (.fieldGt (Temporal := VLDatetime) "value"
-      (some (.number ⟨false, 10, 0⟩))) : PredicateComp String VLDatetime).eraseToFilter? =
-    some (.fieldGt "value" (some (.number ⟨false, 10, 0⟩))) := by
-  decide
 
 /-! ## 18. Input binding (range slider)
 

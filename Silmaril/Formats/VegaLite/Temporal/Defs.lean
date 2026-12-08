@@ -162,6 +162,6 @@ theorem projectComponentsT_utc_agrees (dt : DatetimeComponents) (config : Tempor
   dsimp only [bind, Bind.bind, Except.bind, pure, Pure.pure, Except.pure,
     Functor.map, Except.map, throw, MonadExceptOf.throw]
   split <;> try rfl
-  split <;> simp_all [hutc]
+  split <;> simp_all
 
 end Silmaril.Formats.VegaLite.Temporal
