@@ -3,26 +3,54 @@ module
 public import Silmaril.Semantics.Evaluator.Category.Defs
 import Silmaril.Proofs.Semantics.Evaluator.Category.Composition
 import Silmaril.Proofs.Semantics.Evaluator.Category.Embedding
-import Silmaril.Proofs.Semantics.Evaluator.Category.Stateless
+import Silmaril.Proofs.Semantics.Evaluator.Category.Laws
 
 /-!
 # Laws for evaluator category morphisms
 
-## Total morphisms
+## Arrow category laws
+
+### Total arrows (`TotalArrow`)
+
+* `TotalArrow.id_comp`: left identity.
+* `TotalArrow.comp_id`: right identity.
+* `TotalArrow.comp_assoc`: associativity.
+
+All hold by definitional equality (function composition is associative with
+`id` as unit).
+
+### Partial arrows (`PartialArrow`)
+
+* `PartialArrow.id_comp`: left identity.
+* `PartialArrow.comp_id`: right identity, using `f.flatReason` as the
+  identity's reason.
+* `PartialArrow.comp_assoc`: associativity.
+
+Left identity is definitional (`(some s).bind f` reduces).  Right identity
+and associativity use case analysis on `Option` components.
+
+### Lax arrows (`LaxArrow`)
+
+* `LaxArrow.id_comp`: left identity.
+* `LaxArrow.comp_id`: right identity.
+* `LaxArrow.comp_assoc`: associativity.
+
+Same function-composition structure as `TotalArrow`; all definitional.
+
+## Hom predicate laws
+
+### Total morphisms
 
 * `TotalHom.id`: the identity functions form a morphism.
-* `TotalHom.comp`: composition of total morphisms is a total morphism, by
-  ordinary function composition on each component.
+* `TotalHom.comp`: composition of total morphisms is a total morphism.
 
-## UB-partial morphisms (Kleisli over Option)
+### UB-partial morphisms (Kleisli over Option)
 
 * `PartialHom.id`: `some` on State/Error/Result, `id` on Reason, is the
   identity.
-* `PartialHom.comp`: composition uses Kleisli bind on each partial component,
-  ordinary composition on reasons.  The flat reason of the outer morphism
-  dominates.
+* `PartialHom.comp`: composition uses Kleisli bind on each partial component.
 
-## Embeddings
+### Embeddings
 
 * `TotalHom.toPartial`: `f ↦ some ∘ f` embeds total into partial.
 * `TotalHom.toCombined`: a fixed-Stmt total hom embeds as a combined hom
@@ -30,39 +58,74 @@ import Silmaril.Proofs.Semantics.Evaluator.Category.Stateless
 * `StmtTotalHom.toPartial`: total Stmt maps embed into partial.
 * `CombinedTotalHom.toPartial`: combined total embeds into combined partial.
 
-## Stateless ↔ unit-state
+### Lax refinement
 
-* `stateless_unitState_roundtrip`: `StatelessEval.ofStmtEval ∘ StmtEval.ofStateless = id`.
-* `unitState_stateless_roundtrip`: `StmtEval.ofStateless ∘ StatelessEval.ofStmtEval = id`.
-
-The equivalence holds for the bridge functions.  A `PartialHom` at `Unit`
-state need not use `fS = some` (it could map `() ↦ none` for UB), so the
-equivalence is not an unrestricted isomorphism of morphism categories.
-
-## Lax refinement
-
-* `LaxSquare.of_totalHom`: every `TotalHom` is a `LaxSquare` (equality
-  implies refinement).
+* `LaxSquare.of_totalHom`: every `TotalHom` is a `LaxSquare`.
 * `LaxSquare.ub_top`: an evaluator that always returns `.ub` laxly refines
   anything.
 
-## Deterministic vs. nondeterministic
+### Stmt-varying
 
-The morphisms above are stated for deterministic (function-valued) evaluators.
-A nondeterministic lift replaces `eval : Stmt → State → EvalOutcome ...` with
-`eval : Stmt → State → Set (EvalOutcome ...)` and strengthens the square to
-subset inclusion.  For the ND order, see `SafetyOrd` from #9790.  The ND
-evaluator category is deferred to a future file.
+* `StmtTotalHom.id`, `StmtTotalHom.comp`: category laws.
+* `StmtPartialHom.id`: identity with `some`.
 -/
 
 @[expose] public section
 
 namespace Silmaril.Semantics.Evaluator.Category
 
-variable {Stmt Stmt' Stmt'' : Type*} {S S' S'' : Type*} {E E' E'' : Type*}
-  {Q Q' Q'' : Type*} {R R' R'' : Type*}
+variable {Stmt Stmt' Stmt'' : Type*} {S S' S'' S''' : Type*} {E E' E'' E''' : Type*}
+  {Q Q' Q'' Q''' : Type*} {R R' R'' R''' : Type*}
 
-/-! ## Total morphism laws -/
+/-! ## TotalArrow category laws -/
+
+theorem TotalArrow.id_comp {a b : StmtEval Stmt S E Q R}
+    {c : StmtEval Stmt S' E' Q' R'} (f : TotalArrow a c) :
+    (TotalArrow.id a).comp f = f := rfl
+
+theorem TotalArrow.comp_id {a : StmtEval Stmt S E Q R}
+    {b : StmtEval Stmt S' E' Q' R'} (f : TotalArrow a b) :
+    f.comp (TotalArrow.id b) = f := rfl
+
+theorem TotalArrow.comp_assoc {a : StmtEval Stmt S E Q R} {b : StmtEval Stmt S' E' Q' R'}
+    {c : StmtEval Stmt S'' E'' Q'' R''} {d : StmtEval Stmt S''' E''' Q''' R'''}
+    (f : TotalArrow a b) (g : TotalArrow b c) (h : TotalArrow c d) :
+    (f.comp g).comp h = f.comp (g.comp h) := rfl
+
+/-! ## PartialArrow category laws -/
+
+theorem PartialArrow.id_comp {a : StmtEval Stmt S E Q R}
+    {b : StmtEval Stmt S' E' Q' R'} (f : PartialArrow a b) (q : Q) :
+    (PartialArrow.id a q).comp f = f := rfl
+
+theorem PartialArrow.comp_id {a : StmtEval Stmt S E Q R}
+    {b : StmtEval Stmt S' E' Q' R'} (f : PartialArrow a b) :
+    f.comp (PartialArrow.id b f.flatReason) = f :=
+  Proofs.partialArrow_comp_id f
+
+theorem PartialArrow.comp_assoc {a : StmtEval Stmt S E Q R}
+    {b : StmtEval Stmt S' E' Q' R'}
+    {c : StmtEval Stmt S'' E'' Q'' R''} {d : StmtEval Stmt S''' E''' Q''' R'''}
+    (f : PartialArrow a b) (g : PartialArrow b c) (h : PartialArrow c d) :
+    (f.comp g).comp h = f.comp (g.comp h) :=
+  Proofs.partialArrow_comp_assoc f g h
+
+/-! ## LaxArrow category laws -/
+
+theorem LaxArrow.id_comp {a b : StmtEval Stmt S E Q R}
+    {c : StmtEval Stmt S' E' Q' R'} (f : LaxArrow a c) :
+    (LaxArrow.id a).comp f = f := rfl
+
+theorem LaxArrow.comp_id {a : StmtEval Stmt S E Q R}
+    {b : StmtEval Stmt S' E' Q' R'} (f : LaxArrow a b) :
+    f.comp (LaxArrow.id b) = f := rfl
+
+theorem LaxArrow.comp_assoc {a : StmtEval Stmt S E Q R} {b : StmtEval Stmt S' E' Q' R'}
+    {c : StmtEval Stmt S'' E'' Q'' R''} {d : StmtEval Stmt S''' E''' Q''' R'''}
+    (f : LaxArrow a b) (g : LaxArrow b c) (h : LaxArrow c d) :
+    (f.comp g).comp h = f.comp (g.comp h) := rfl
+
+/-! ## TotalHom predicate laws -/
 
 theorem TotalHom.id (e : StmtEval Stmt S E Q R) : TotalHom e e id id id id :=
   ⟨fun _ _ => by simp [EvalOutcome.mapTotal_id]⟩
@@ -75,7 +138,7 @@ theorem TotalHom.comp {a : StmtEval Stmt S E Q R} {b : StmtEval Stmt S' E' Q' R'
     TotalHom a c (gS ∘ fS) (gE ∘ fE) (gQ ∘ fQ) (gR ∘ fR) :=
   Proofs.totalHom_comp h₁ h₂
 
-/-! ## Partial morphism laws -/
+/-! ## PartialHom predicate laws -/
 
 theorem PartialHom.id (e : StmtEval Stmt S E Q R) (flatReason : Q) :
     PartialHom e e some some id some flatReason :=
@@ -126,17 +189,7 @@ theorem CombinedTotalHom.toPartial
       (some ∘ fR) flatReason :=
   Proofs.combinedTotalHom_toPartial h flatReason
 
-/-! ## Stateless ↔ unit-state -/
-
-theorem stateless_unitState_roundtrip (e : StatelessEval Stmt E Q R) :
-    StatelessEval.ofStmtEval (StmtEval.ofStateless e) = e :=
-  Proofs.stateless_unitState_roundtrip e
-
-theorem unitState_stateless_roundtrip (e : StmtEval Stmt Unit E Q R) :
-    StmtEval.ofStateless (StatelessEval.ofStmtEval e) = e :=
-  Proofs.unitState_stateless_roundtrip e
-
-/-! ## Lax refinement -/
+/-! ## Lax refinement predicate laws -/
 
 theorem LaxSquare.of_totalHom {a : StmtEval Stmt S E Q R} {b : StmtEval Stmt S' E' Q' R'}
     {fS : S → S'} {fE : E → E'} {fQ : Q → Q'} {fR : R → R'}

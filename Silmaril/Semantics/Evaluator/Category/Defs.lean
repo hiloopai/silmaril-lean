@@ -20,42 +20,49 @@ evaluator (#9792) and the outcome algebra (#9790):
   result value.  Matches `StatefulOutcome.ok` from #9792 and the `Except.ok`
   branch of `MixedOutcome` from #9790.
 * `.error err` — an explicit error (not UB).  Matches `StatefulOutcome.error`
-  / `PureOutcome.error` and the `Except.error (.inl e)` branch.
+  and the `Except.error (.inl e)` branch.
 * `.ub reason` — undefined behaviour with a typed reason.  Matches
-  `StatefulOutcome.ub` / `PureOutcome.ub` and the `Except.error (.inr r)`
-  branch.  UB reasons record *why* UB happened; the flattening property
-  treats all UB uniformly.
+  `StatefulOutcome.ub` and the `Except.error (.inr r)` branch.  UB reasons
+  record *why* UB happened; the flattening property treats all UB uniformly.
 
-The stateless variant `PureOutcome Error Reason Result` omits the post-state,
-matching #9792's `PureOutcome ε ρ Ty` exactly.
+The stateless case uses `StmtEval Stmt Unit E Q R`: the unit-state bridge
+discards the trivial post-state.  The separate `PureOutcome` type is owned
+by #9792 (`Silmaril.Semantics.Evaluator.PureOutcome`); a formal bridge
+(field-reordering constructors) is a follow-up once #9792 lands.
 
-## Morphisms
+## Arrow structures (categorical morphisms)
 
-**Total morphisms** (`TotalHom`): given total functions on each type parameter,
-the evaluator squares commute strictly.  Input maps act by precomposition of
-the target evaluator; output maps relabel the result.  Writable success maps
-the post-state; a read-only (stateless) evaluator does not invent one.
+**`TotalArrow`**: packages the four component maps and the strict commuting
+square.  Forms a category with `id` and `comp`; left/right identity and
+associativity hold by definitional equality.
 
-**UB-partial morphisms** (`PartialHom`): the component functions may return
-`none`, which is interpreted as UB.  `EvalOutcome.mapPartial` performs strict
-flattening: an existing `.ub`, or any `none` from a component map, produces
-`.ub` in the target.  These form a Kleisli category over `Option`, with
-`some` as identity and monadic bind as composition.
+**`PartialArrow`**: packages partial component maps (Kleisli over `Option`),
+a total reason map, an explicit `flatReason`, and the commuting square at
+defined pre-states.  `comp` uses Kleisli bind.  Left identity and
+associativity hold.  Right identity holds when the identity's `flatReason`
+matches the arrow's (see `PartialArrow.comp_id`).
 
-**Stmt-varying morphisms** (`StmtTotalHom`, `StmtPartialHom`): change the
-statement type, with or without UB partiality.
+**`LaxArrow`**: packages total component maps with a lax commuting square
+(`.ub` refines anything).  Full category laws hold.
 
-## Bridges
+## Hom predicates
 
-* `TotalHom.toPartial`: every total morphism embeds as `some ∘ f`.
-* Fixed-Stmt → varying-Stmt via `id` on statements.
-* `StatelessEval ≃ StmtEval _ Unit _ _ _` with exact restrictions: a partial
-  state map at `Unit` need not be identity, so the equivalence is stated for
-  the bridge functions only, not for unrestricted PartialHom.
-* To/from #9792's `PureOutcome`/`StatefulOutcome`: field-reordering
-  constructors (documented below).
-* To/from #9790's `MixedOutcome`: deterministic embedding as a singleton set
-  with the appropriate `Except`/`Reason` construction.
+The `TotalHom`, `PartialHom` etc. predicates state the commuting condition
+given externally supplied functions.  They are useful for existential
+reasoning ("there exist maps such that …") and are retained alongside the
+arrow structures.
+
+## Stmt-varying morphisms
+
+`StmtTotalHom`, `StmtPartialHom`, `CombinedTotalHom`, `CombinedPartialHom`
+change the statement type.  Arrow structures for these are a follow-up.
+
+## Deterministic vs. nondeterministic
+
+The morphisms are stated for deterministic (function-valued) evaluators.
+A nondeterministic lift replaces `eval` with `eval : Stmt → State →
+Set (EvalOutcome ...)` and strengthens squares to subset inclusion.
+See `SafetyOrd` from #9790 for the ND order.  Deferred.
 -/
 
 @[expose] public section
@@ -74,16 +81,6 @@ inductive EvalOutcome (State : Type u) (Error : Type v) (Reason : Type y)
   /-- Successful completion: an updated state and a result value. -/
   | ok (postState : State) (result : Result)
   /-- An explicit error (distinct from UB). -/
-  | error (err : Error)
-  /-- Undefined behaviour with a typed reason. -/
-  | ub (reason : Reason)
-
-/-- The result of evaluating a stateless expression.  Aligned with #9792's
-`PureOutcome ε ρ Ty`. -/
-inductive PureOutcome (Error : Type v) (Reason : Type y) (Result : Type w) where
-  /-- Successful completion with a result value. -/
-  | ok (result : Result)
-  /-- An explicit error. -/
   | error (err : Error)
   /-- Undefined behaviour with a typed reason. -/
   | ub (reason : Reason)
@@ -150,88 +147,182 @@ theorem mapTotal_as_mapPartial (fS : S → S') (fE : E → E') (fQ : Q → Q') (
     o.mapTotal fS fE fQ fR = o.mapPartial (some ∘ fS) (some ∘ fE) fQ (some ∘ fR) flatReason := by
   cases o <;> simp [mapTotal, mapPartial]
 
+/-- `mapPartial` with Kleisli-composed component maps equals sequential
+`mapPartial` application, with the composed flat reason from the outer map. -/
+theorem mapPartial_comp
+    (fS : S → Option S') (fE : E → Option E') (fQ : Q → Q') (fR : R → Option R')
+    (gS : S' → Option S'') (gE : E' → Option E'') (gQ : Q' → Q'') (gR : R' → Option R'')
+    (flatReason : Q') (flatReason' : Q'')
+    (o : EvalOutcome S E Q R) :
+    (o.mapPartial fS fE fQ fR flatReason).mapPartial gS gE gQ gR flatReason' =
+      o.mapPartial (fun s => (fS s).bind gS) (fun e => (fE e).bind gE)
+        (gQ ∘ fQ) (fun r => (fR r).bind gR) flatReason' := by
+  cases o with
+  | ub q => simp [mapPartial]
+  | error e => simp only [mapPartial]; cases fE e <;> rfl
+  | ok s r => simp only [mapPartial]; cases fS s <;> cases fR r <;> simp [mapPartial, Option.bind]
+
 end EvalOutcome
-
-namespace PureOutcome
-
-variable {E E' : Type*} {Q Q' : Type*} {R R' : Type*}
-
-def mapTotal (fE : E → E') (fQ : Q → Q') (fR : R → R') :
-    PureOutcome E Q R → PureOutcome E' Q' R'
-  | .ok r => .ok (fR r)
-  | .error e => .error (fE e)
-  | .ub q => .ub (fQ q)
-
-def mapPartial (fE : E → Option E') (fQ : Q → Q') (fR : R → Option R') (flatReason : Q') :
-    PureOutcome E Q R → PureOutcome E' Q' R'
-  | .ok r => match fR r with | some r' => .ok r' | none => .ub flatReason
-  | .error e => match fE e with | some e' => .error e' | none => .ub flatReason
-  | .ub q => .ub (fQ q)
-
-@[simp] theorem mapTotal_id (o : PureOutcome E Q R) : o.mapTotal id id id = o := by
-  cases o <;> rfl
-
-end PureOutcome
 
 /-! ## Evaluator objects -/
 
 /-- A statement evaluator: a deterministic function from statements and
-pre-states to outcomes.  The types are part of the object. -/
+pre-states to outcomes.  The types are part of the object.
+
+For the stateless case, use `StmtEval Stmt Unit Error Reason Result`:
+the unit pre-state is supplied, the trivial post-state discarded. -/
 structure StmtEval (Stmt : Type u) (State : Type v) (Error : Type w) (Reason : Type y)
     (Result : Type x) where
   /-- Evaluate a statement in a pre-state. -/
   eval : Stmt → State → EvalOutcome State Error Reason Result
 
-/-- A stateless evaluator: a deterministic function from statements to pure
-outcomes (no pre-state, no post-state). -/
-structure StatelessEval (Stmt : Type u) (Error : Type w) (Reason : Type y) (Result : Type x) where
-  /-- Evaluate a statement. -/
-  eval : Stmt → PureOutcome Error Reason Result
+/-! ## Lax refinement -/
 
-/-! ## Stateless ↔ unit-state bridge -/
+/-- A preorder on outcomes: `.ub _` refines everything (UB is the weakest
+specification).  Otherwise outcomes are compared for equality.  This is the
+deterministic refinement order: an implementation that returns UB where the
+specification returns a defined outcome is a valid (but vacuous) refinement.
 
-/-- Embed a stateless evaluator as a unit-state evaluator.
-The post-state is always `()`. -/
-def StmtEval.ofStateless (e : StatelessEval Stmt E Q R) : StmtEval Stmt Unit E Q R where
-  eval stmt () :=
-    match e.eval stmt with
-    | .ok r => .ok () r
-    | .error err => .error err
-    | .ub q => .ub q
+This is compatible with #9790's `SafetyOrd` restricted to singleton sets:
+a singleton `.ub r` is below any singleton `.ok`/`.error` in the pointwise
+safety order. -/
+def EvalOutcome.Refines (a b : EvalOutcome S E Q R) : Prop :=
+  (∃ q, a = .ub q) ∨ a = b
 
-/-- Extract a stateless evaluator from a unit-state evaluator.
-The pre-state `()` is supplied; the post-state `()` is discarded. -/
-def StatelessEval.ofStmtEval (e : StmtEval Stmt Unit E Q R) : StatelessEval Stmt E Q R where
-  eval stmt :=
-    match e.eval stmt () with
-    | .ok () r => .ok r
-    | .error err => .error err
-    | .ub q => .ub q
+/-! ## Arrow structures (strict category) -/
 
-/-! ## Total morphisms (fixed Stmt) -/
+variable {Stmt Stmt' Stmt'' : Type*} {S S' S'' S''' : Type*} {E E' E'' E''' : Type*}
+  {Q Q' Q'' Q''' : Type*} {R R' R'' R''' : Type*}
 
-/-- A total morphism of evaluators with the same statement type.
-Pre-state maps act by precomposition; output maps relabel the outcome.
-Reasons are mapped by `fQ`.  The square commutes strictly. -/
-structure TotalHom {Stmt : Type*} (src : StmtEval Stmt S E Q R) (tgt : StmtEval Stmt S' E' Q' R')
-    (fS : S → S') (fE : E → E') (fQ : Q → Q') (fR : R → R') : Prop where
-  /-- The evaluator square commutes: mapping the source outcome equals
-  evaluating in the target at the mapped pre-state. -/
+/-- A total morphism arrow: packages the four component maps (State, Error,
+Reason, Result) together with a strict commuting square.  Total arrows form
+a category under function composition. -/
+@[ext]
+structure TotalArrow (src : StmtEval Stmt S E Q R) (tgt : StmtEval Stmt S' E' Q' R') where
+  /-- State map. -/
+  fS : S → S'
+  /-- Error map. -/
+  fE : E → E'
+  /-- Reason map (always total). -/
+  fQ : Q → Q'
+  /-- Result map. -/
+  fR : R → R'
+  /-- Strict commuting square. -/
   comm : ∀ (stmt : Stmt) (s : S),
     (src.eval stmt s).mapTotal fS fE fQ fR = tgt.eval stmt (fS s)
 
-/-! ## UB-partial morphisms (fixed Stmt, Kleisli over Option) -/
+/-- Identity total arrow. -/
+def TotalArrow.id (e : StmtEval Stmt S E Q R) : TotalArrow e e where
+  fS := _root_.id; fE := _root_.id; fQ := _root_.id; fR := _root_.id
+  comm _ _ := by simp [EvalOutcome.mapTotal_id]
 
-/-- A UB-partial morphism: component maps for State, Error, Result may return
-`none` (= UB).  Reasons are mapped totally by `fQ`.  The `flatReason` is
-attributed to UB introduced by partial maps (strict flattening).  The
-square commutes at defined pre-states. -/
+/-- Composition of total arrows (diagrammatic order: `f` then `g`). -/
+def TotalArrow.comp (f : TotalArrow a b) (g : TotalArrow b c) : TotalArrow a c where
+  fS := g.fS ∘ f.fS; fE := g.fE ∘ f.fE; fQ := g.fQ ∘ f.fQ; fR := g.fR ∘ f.fR
+  comm stmt s := by rw [← EvalOutcome.mapTotal_comp, f.comm]; exact g.comm stmt (f.fS s)
+
+/-- A UB-partial morphism arrow: packages partial component maps (Kleisli over
+`Option`), a total reason map, an explicit `flatReason`, and the commuting
+square at defined pre-states.  Partial arrows form a category under Kleisli
+bind, with `some` as identity. -/
+@[ext]
+structure PartialArrow (src : StmtEval Stmt S E Q R) (tgt : StmtEval Stmt S' E' Q' R') where
+  /-- State map (partial: `none` = UB). -/
+  fS : S → Option S'
+  /-- Error map (partial: `none` = UB). -/
+  fE : E → Option E'
+  /-- Reason map (always total: reasons are metadata). -/
+  fQ : Q → Q'
+  /-- Result map (partial: `none` = UB). -/
+  fR : R → Option R'
+  /-- UB reason attributed to UB introduced by partial maps (strict flattening). -/
+  flatReason : Q'
+  /-- At a defined pre-state, the partial-mapped source outcome equals the
+  target evaluation. -/
+  comm : ∀ (stmt : Stmt) (s : S) (s' : S'), fS s = some s' →
+    (src.eval stmt s).mapPartial fS fE fQ fR flatReason = tgt.eval stmt s'
+
+/-- Identity partial arrow.  The `flatReason` is never used (since `some`
+never returns `none`) but must be supplied. -/
+def PartialArrow.id (e : StmtEval Stmt S E Q R) (flatReason : Q) : PartialArrow e e where
+  fS := some; fE := some; fQ := _root_.id; fR := some; flatReason := flatReason
+  comm stmt s s' hs := by
+    have := Option.some.inj hs; subst this
+    exact EvalOutcome.mapPartial_some _root_.id (fun _ => rfl) _ flatReason
+
+/-- Composition of partial arrows (diagrammatic order: `f` then `g`).
+Component maps compose by Kleisli bind; reason maps compose by function
+composition; the flat reason of the outer arrow (`g`) dominates. -/
+def PartialArrow.comp (f : PartialArrow a b) (g : PartialArrow b c) : PartialArrow a c where
+  fS s := (f.fS s).bind g.fS
+  fE e := (f.fE e).bind g.fE
+  fQ := g.fQ ∘ f.fQ
+  fR r := (f.fR r).bind g.fR
+  flatReason := g.flatReason
+  comm stmt s s'' hs := by
+    obtain ⟨s', hfs, hgs⟩ := Option.bind_eq_some_iff.mp hs
+    rw [← EvalOutcome.mapPartial_comp]
+    rw [f.comm stmt s s' hfs, g.comm stmt s' s'' hgs]
+
+/-- A lax morphism arrow: packages total component maps with a lax commuting
+square where `.ub` refines anything.  Used for mixed-order reasoning: the
+implementation may have UB where the specification does not.  Lax arrows form
+a category under function composition. -/
+@[ext]
+structure LaxArrow (src : StmtEval Stmt S E Q R) (tgt : StmtEval Stmt S' E' Q' R') where
+  /-- State map. -/
+  fS : S → S'
+  /-- Error map. -/
+  fE : E → E'
+  /-- Reason map. -/
+  fQ : Q → Q'
+  /-- Result map. -/
+  fR : R → R'
+  /-- Lax commuting square: the mapped source outcome refines the target. -/
+  comm : ∀ (stmt : Stmt) (s : S),
+    ((src.eval stmt s).mapTotal fS fE fQ fR).Refines (tgt.eval stmt (fS s))
+
+/-- Identity lax arrow. -/
+def LaxArrow.id (e : StmtEval Stmt S E Q R) : LaxArrow e e where
+  fS := _root_.id; fE := _root_.id; fQ := _root_.id; fR := _root_.id
+  comm _ _ := .inr (by simp [EvalOutcome.mapTotal_id])
+
+/-- Composition of lax arrows (diagrammatic order: `f` then `g`). -/
+def LaxArrow.comp (f : LaxArrow a b) (g : LaxArrow b c) : LaxArrow a c where
+  fS := g.fS ∘ f.fS; fE := g.fE ∘ f.fE; fQ := g.fQ ∘ f.fQ; fR := g.fR ∘ f.fR
+  comm stmt s := by
+    rw [← EvalOutcome.mapTotal_comp]
+    rcases f.comm stmt s with ⟨q, hq⟩ | heq
+    · rw [hq]; exact .inl ⟨g.fQ q, rfl⟩
+    · rw [heq]; exact g.comm stmt (f.fS s)
+
+/-- Every `TotalArrow` is a `LaxArrow` (equality implies refinement). -/
+def TotalArrow.toLax (f : TotalArrow a b) : LaxArrow a b where
+  fS := f.fS; fE := f.fE; fQ := f.fQ; fR := f.fR
+  comm stmt s := .inr (f.comm stmt s)
+
+/-- Every `TotalArrow` embeds as a `PartialArrow` via `some ∘ f`. -/
+def TotalArrow.toPartial (f : TotalArrow a b) (flatReason : Q') : PartialArrow a b where
+  fS := some ∘ f.fS; fE := some ∘ f.fE; fQ := f.fQ; fR := some ∘ f.fR
+  flatReason := flatReason
+  comm stmt s s' hs := by
+    have := Option.some.inj hs; subst this
+    rw [← EvalOutcome.mapTotal_as_mapPartial]; exact f.comm stmt s
+
+/-! ## Hom predicates (for property statements) -/
+
+/-- A total morphism predicate: given total functions on each type parameter,
+the evaluator squares commute strictly. -/
+structure TotalHom {Stmt : Type*} (src : StmtEval Stmt S E Q R) (tgt : StmtEval Stmt S' E' Q' R')
+    (fS : S → S') (fE : E → E') (fQ : Q → Q') (fR : R → R') : Prop where
+  comm : ∀ (stmt : Stmt) (s : S),
+    (src.eval stmt s).mapTotal fS fE fQ fR = tgt.eval stmt (fS s)
+
+/-- A UB-partial morphism predicate. -/
 structure PartialHom {Stmt : Type*} (src : StmtEval Stmt S E Q R)
     (tgt : StmtEval Stmt S' E' Q' R')
     (fS : S → Option S') (fE : E → Option E') (fQ : Q → Q') (fR : R → Option R')
     (flatReason : Q') : Prop where
-  /-- At a defined pre-state, the partial-mapped source outcome equals the
-  target evaluation. -/
   comm : ∀ (stmt : Stmt) (s : S) (s' : S'), fS s = some s' →
     (src.eval stmt s).mapPartial fS fE fQ fR flatReason = tgt.eval stmt s'
 
@@ -269,22 +360,9 @@ structure CombinedPartialHom
     fStmt stmt = some stmt' → fS s = some s' →
     (src.eval stmt s).mapPartial fS fE fQ fR flatReason = tgt.eval stmt' s'
 
-/-! ## Lax refinement -/
+/-! ## Lax square (predicate form) -/
 
-/-- A preorder on outcomes: `.ub _` refines everything (UB is the weakest
-specification).  Otherwise outcomes are compared for equality.  This is the
-deterministic refinement order: an implementation that returns UB where the
-specification returns a defined outcome is a valid (but vacuous) refinement.
-
-This is compatible with #9790's `SafetyOrd` restricted to singleton sets:
-a singleton `.ub r` is below any singleton `.ok`/`.error` in the pointwise
-safety order. -/
-def EvalOutcome.Refines (a b : EvalOutcome S E Q R) : Prop :=
-  (∃ q, a = .ub q) ∨ a = b
-
-/-- A lax square: the mapped source outcome refines (is ≤) the target, rather
-than being equal.  Used when mixed-order reasoning is needed: the
-implementation may have UB where the specification does not. -/
+/-- A lax square predicate: the mapped source outcome refines the target. -/
 structure LaxSquare {Stmt : Type*}
     (src : StmtEval Stmt S E Q R) (tgt : StmtEval Stmt S' E' Q' R')
     (fS : S → S') (fE : E → E') (fQ : Q → Q') (fR : R → R') : Prop where
@@ -296,9 +374,5 @@ structure LaxSquare {Stmt : Type*}
 /-- A success-only evaluator: `eval` always returns `.ok`. -/
 structure SuccessOnly (e : StmtEval Stmt S E Q R) : Prop where
   always_ok : ∀ (stmt : Stmt) (s : S), ∃ s' r, e.eval stmt s = .ok s' r
-
-/-- A success-only stateless evaluator. -/
-structure StatelessSuccessOnly (e : StatelessEval Stmt E Q R) : Prop where
-  always_ok : ∀ (stmt : Stmt), ∃ r, e.eval stmt = .ok r
 
 end Silmaril.Semantics.Evaluator.Category
