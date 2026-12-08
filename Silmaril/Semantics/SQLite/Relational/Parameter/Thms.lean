@@ -202,4 +202,77 @@ theorem TotalBinding.envForResolved_eq {n : Nat} {Value Name : Type}
     binding.envForResolved rp = binding.value rp.index := by
   rfl
 
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Resolution verification examples
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-! ### Resolution test vectors
+
+These `example` declarations verify concrete resolution behavior against
+the expected output of `sqlite3ExprAssignVarNumber` and
+`sqlite3_bind_parameter_name` in SQLite 3.54.1. Each group tests a
+specific pattern from the review checklist.
+
+**Convention.** `sqlite3_bind_parameter_name(stmt, N)` returns the
+representative name for 1-based slot N, which is
+`(resolveTokens tokens).1.slotRepresentative.lookup N`. The parameter
+count equals `(resolveTokens tokens).1.nextIndex`. -/
+
+-- Case 1: ?01 alone — leading zero preserved in representative name
+-- SQLite: sqlite3_bind_parameter_count = 1, sqlite3_bind_parameter_name(1) = "?01"
+example : (resolveTokens [.numbered 1 "?01"]).1.nextIndex = 1 := by decide
+example : (resolveTokens [.numbered 1 "?01"]).2 = [1] := by decide
+example : (resolveTokens [.numbered 1 "?01"]).1.slotRepresentative.lookup 1
+    = some "?01" := by decide
+
+-- Case 2: ? then ?1 — anonymous does not register representative; ?1 does
+-- SQLite: both resolve to slot 1, name(1) = "?1"
+example : (resolveTokens [.anonymous, .numbered 1 "?1"]).1.nextIndex = 1 := by decide
+example : (resolveTokens [.anonymous, .numbered 1 "?1"]).2 = [1, 1] := by decide
+example : (resolveTokens [.anonymous, .numbered 1 "?1"]).1.slotRepresentative.lookup 1
+    = some "?1" := by decide
+
+-- Case 3: :a then ?1 — named token wins as first representative
+-- SQLite: :a gets slot 1, ?1 reuses slot 1, name(1) = ":a"
+private abbrev case3 := resolveTokens [.named .colon "a", .numbered 1 "?1"]
+example : case3.1.nextIndex = 1 := by decide
+example : case3.2 = [1, 1] := by decide
+example : case3.1.slotRepresentative.lookup 1 = some ":a" := by decide
+
+-- Case 4: ?1 then ?01 — first numbered token's spelling wins
+-- SQLite: both target slot 1, name(1) = "?1" (not "?01")
+private abbrev case4 := resolveTokens [.numbered 1 "?1", .numbered 1 "?01"]
+example : case4.1.nextIndex = 1 := by decide
+example : case4.2 = [1, 1] := by decide
+example : case4.1.slotRepresentative.lookup 1 = some "?1" := by decide
+
+-- Case 5: Sparse slots — ?1, ?3 leaves slot 2 as an unreferenced gap
+-- SQLite: parameter_count = 3, name(1) = "?1", name(2) = NULL, name(3) = "?3"
+private abbrev case5 := resolveTokens [.numbered 1 "?1", .numbered 3 "?3"]
+example : case5.1.nextIndex = 3 := by decide
+example : case5.2 = [1, 3] := by decide
+example : case5.1.slotRepresentative.lookup 1 = some "?1" := by decide
+example : case5.1.slotRepresentative.lookup 2 = none := by decide
+example : case5.1.slotRepresentative.lookup 3 = some "?3" := by decide
+
+-- Case 6: Repeated names — :a, :b, :a reuses slot index for second :a
+-- SQLite: parameter_count = 2, indices = [1,2,1], name(1) = ":a", name(2) = ":b"
+private abbrev case6 := resolveTokens [.named .colon "a", .named .colon "b", .named .colon "a"]
+example : case6.1.nextIndex = 2 := by decide
+example : case6.2 = [1, 2, 1] := by decide
+example : case6.1.slotRepresentative.lookup 1 = some ":a" := by decide
+example : case6.1.slotRepresentative.lookup 2 = some ":b" := by decide
+-- Verify name reuse: :a maps to slot 1 in the name map
+example : case6.1.nameMap.lookup ":a" = some 1 := by decide
+example : case6.1.nameMap.lookup ":b" = some 2 := by decide
+
+-- Case 7: Distinct prefixes — @x and :x are different parameters
+-- SQLite: @x → slot 1, ?2 → slot 2, :x → slot 3; they are distinct
+private abbrev case7 := resolveTokens [.named .at "x", .numbered 2 "?2", .named .colon "x"]
+example : case7.1.nextIndex = 3 := by decide
+example : case7.2 = [1, 2, 3] := by decide
+example : case7.1.slotRepresentative.lookup 1 = some "@x" := by decide
+example : case7.1.slotRepresentative.lookup 2 = some "?2" := by decide
+example : case7.1.slotRepresentative.lookup 3 = some ":x" := by decide
+
 end Silmaril.SQLite.Relational.Parameter
