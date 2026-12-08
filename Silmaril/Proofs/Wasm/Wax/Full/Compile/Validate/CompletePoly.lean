@@ -131,16 +131,48 @@ theorem instrCP_complete {P : Ctx → Prop} (hP : LabelClosed P) {p : BInstr →
       refine ⟨s₁.push rs, ?_, push_rel hr₁ rs⟩
       simp only [checkInstr, bind, Except.bind, blockSig_of hb, h₀, h₁, hst, ht, hft, he, hfe,
         pure, Except.pure]
+  | «try» hb hm hS hc ha =>
+    rename_i bt body cs ca ps rs _
+    simp only [fragC, Bool.and_eq_true] at hf
+    cases hS with
+    | intro hB hrs =>
+      obtain ⟨s₁, h₁, hr₁⟩ := popTs_rel L R hr hm
+      obtain ⟨s₂, h₂, hr₂⟩ := seqCP_complete hP hp body hf.1.1
+        (subLaws_withLabel L rs) (refUp_withLabel R rs) (hP _ _ HP) hB (stOf_rel ps ι)
+      have hfin : C.finish rs s₂ = .ok () :=
+        finish_rel (subLaws_withLabel L rs) (refUp_withLabel R rs) hr₂ hrs
+      have hst : ({ stk := ps.reverse.map .val, init := ι } : St) = stOf ps ι := rfl
+      have hcs := catchesCP_complete hP hp cs hf.1.2 L R HP hc
+      have hi : s₁.init = ι := rel_init hr₁
+      refine ⟨s₁.push rs, ?_, push_rel hr₁ rs⟩
+      cases ha with
+      | none =>
+        simp only [checkInstr, bind, Except.bind, blockSig_of hb, h₁, hst, h₂, hfin, hi, hcs,
+          pure, Except.pure]
+      | some hh =>
+        rename_i h _
+        cases hh with
+        | intro hB' hrs' =>
+          simp only [fragCO] at hf
+          have hst' : ({ init := ι } : St) = stOf [] ι := rfl
+          obtain ⟨s₃, h₃, hr₃⟩ := seqCP_complete hP hp h hf.2
+            (subLaws_withLabel L rs) (refUp_withLabel R rs) (hP _ _ HP) hB' (stOf_rel [] ι)
+          have hfin' : C.finish rs s₃ = .ok () :=
+            finish_rel (subLaws_withLabel L rs) (refUp_withLabel R rs) hr₃ hrs'
+          simp only [checkInstr, bind, Except.bind, blockSig_of hb, h₁, hst, h₂, hfin, hi, hcs,
+            hst', h₃, hfin', pure, Except.pure]
   | selectBot => simp [nested] at hn
   | refAsNonNullBot => simp [nested] at hn
   | brTable => simp [nested] at hn
-  | «try» => simp [nested] at hn
   | brOnNonNullBot => simp [nested] at hn
   | externConvertAnyBot => simp [nested] at hn
   | anyConvertExternBot => simp [nested] at hn
   | brOnNullBot => simp [nested] at hn
-termination_by sizeOf i
-decreasing_by all_goals (simp_wf; subst hI; simp; omega)
+termination_by 2 * sizeOf i + 1
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
 
 theorem seqCP_complete {P : Ctx → Prop} (hP : LabelClosed P) {p : BInstr → Bool}
     (hp : FlatOkOn P p) (l : List BInstr) (hf : fragCL p l = true) {C : Ctx} (L : C.SubLaws)
@@ -155,8 +187,38 @@ theorem seqCP_complete {P : Ctx → Prop} (hP : LabelClosed P) {p : BInstr → B
     obtain ⟨s₁, h₁, hr₁⟩ := instrCP_complete hP hp i hf.1 L R HP hi hr
     obtain ⟨s₂, h₂, hr₂⟩ := seqCP_complete hP hp is hf.2 L R HP hr' hr₁
     exact ⟨s₂, by rw [checkSeq_cons, h₁]; exact h₂, hr₂⟩
-termination_by sizeOf l
-decreasing_by all_goals (simp_wf; subst hI; simp; omega)
+termination_by 2 * sizeOf l + 1
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
+
+/-- The `catch` handlers of a legacy `try` pass. -/
+theorem catchesCP_complete {P : Ctx → Prop} (hP : LabelClosed P) {p : BInstr → Bool}
+    (hp : FlatOkOn P p) (cs : List (Spelling.binary.Idx × List BInstr)) (hf : fragCC p cs = true)
+    {C : Ctx}
+    (L : C.SubLaws) (R : C.RefUp) (HP : P C) {rs : List BValType} {ι : Init}
+    (h : CatchesB C rs ι cs) : checkCatches C rs ι cs = .ok () := by
+  generalize hI : cs = I at h hf
+  cases h with
+  | nil => rfl
+  | @cons _ _ _ t hd cs' ps _ ht hh hr' =>
+    simp only [fragCC, Bool.and_eq_true] at hf
+    cases hh with
+    | intro hB hrs =>
+      obtain ⟨s₂, h₂, hr₂⟩ := seqCP_complete hP hp hd hf.1
+        (subLaws_withLabel L rs) (refUp_withLabel R rs) (hP _ _ HP) hB (stOf_rel ps ι)
+      have hfin : C.finish rs s₂ = .ok () :=
+        finish_rel (subLaws_withLabel L rs) (refUp_withLabel R rs) hr₂ hrs
+      have hrest := catchesCP_complete hP hp cs' hf.2 L R HP hr'
+      have hst : ({ stk := ps.reverse.map .val, init := ι } : St) = stOf ps ι := rfl
+      simp only [checkCatches, Ctx.exnTag, ht, bind, Except.bind, pure, Except.pure, hst, h₂,
+        hfin, hrest]
+termination_by 2 * sizeOf (Instr.try (R := Spelling.binary) () none [] cs none)
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
 
 end
 
@@ -376,8 +438,17 @@ theorem fragF3_of_fragP (i : BInstr) (h : fragC polyFlat i = true) : fragF3 i = 
     exact ⟨fragF3L_of_fragPL t h.1, fragF3L_of_fragPL e h.2⟩
   case tryTable _ _ _ b =>
     simp only [fragC, fragF3] at h ⊢; exact fragF3L_of_fragPL b h
-termination_by sizeOf i
-decreasing_by all_goals (simp_wf; subst hI; simp; omega)
+  case «try» _ _ b cs ca =>
+    simp only [fragC, fragF3, Bool.and_eq_true] at h ⊢
+    refine ⟨⟨fragF3L_of_fragPL b h.1.1, fragF3C_of_fragPC cs h.1.2⟩, ?_⟩
+    cases ca with
+    | none => rfl
+    | some c => simp only [fragCO, fragF3O] at h ⊢; exact fragF3L_of_fragPL c h.2
+termination_by 2 * sizeOf i + 1
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
 
 theorem fragF3L_of_fragPL (l : List BInstr) (h : fragCL polyFlat l = true) :
     fragF3L l = true := by
@@ -387,8 +458,26 @@ theorem fragF3L_of_fragPL (l : List BInstr) (h : fragCL polyFlat l = true) :
   | cons i is =>
     simp only [fragCL, fragF3L, Bool.and_eq_true] at h ⊢
     exact ⟨fragF3_of_fragP i h.1, fragF3L_of_fragPL is h.2⟩
-termination_by sizeOf l
-decreasing_by all_goals (simp_wf; subst hI; simp; omega)
+termination_by 2 * sizeOf l + 1
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
+
+theorem fragF3C_of_fragPC (cs : List (Spelling.binary.Idx × List BInstr))
+    (h : fragCC polyFlat cs = true) : fragF3C cs = true := by
+  generalize hI : cs = I at h ⊢
+  cases I with
+  | nil => rfl
+  | cons c cs' =>
+    obtain ⟨t, b⟩ := c
+    simp only [fragCC, fragF3C, Bool.and_eq_true] at h ⊢
+    exact ⟨fragF3L_of_fragPL b h.1, fragF3C_of_fragPC cs' h.2⟩
+termination_by 2 * sizeOf (Instr.try (R := Spelling.binary) () none [] cs none)
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
 
 end
 
@@ -398,7 +487,8 @@ theorem fragP_of_fragD (i : BInstr) (h : fragD i = true) : fragC polyFlat i = tr
   generalize hI : i = I at h ⊢
   cases I
   all_goals first
-    | (simp_all [fragC, fragD, polyFlat, termPoly, stackPoly]; done)
+    | (simp_all [fragC, fragD, polyFlat, termPoly, stackPoly, fragF1, fragF0, inScope,
+        plainScope]; done)
     | skip
   case block _ _ b =>
     simp only [fragC, fragD] at h ⊢; exact fragPL_of_fragDL b h

@@ -385,7 +385,25 @@ laws are discharged; the fragment hypothesis and the proposal gate, `checkTypes`
 descriptor fixture: a module with a described struct and its descriptor, and
 `ref.get_desc` on an inexact operand, an exact operand and a `bot` operand.
 
-**Not proved yet:** legacy `try`.
+### Legacy `try` and the whole fragment (`CompleteTry`)
+
+`fragC` (`CompletePoly`) now descends into legacy `try`: its body, each `catch` handler
+(from the tag's parameters) and the `catch_all` (from an empty stack). Every fragment built
+with `fragC` gains legacy `try`; the existing statements keep their names and become
+stronger. `fragGL` then equals the soundness fragment `fragF3` (`fragGL_iff_fragF3L`),
+which contains every hint-free body (`fragF3L_of_noHint`). So:
+
+* `checkBody_ok_iff_bodyB`: on `fragF3`, in a context satisfying `SubLaws`, `RefUp`,
+  `NullLaws` and `DescLaws`, the checker accepts a body exactly when it is `BodyB`-typed.
+* `checkModule_ok_iff_bodyB_noHint`: for every module with hint-free bodies, the verdict is
+  `.ok` exactly when the proposal gate, `checkTypes` and `checkDecls` pass and every body
+  is `CodeTypedB`.
+
+This is **full instruction-body coverage**. It is not completeness of the type and
+declaration checks: `checkTypes` and `checkDecls` remain executable conditions, without a
+declarative characterization here. Bodies with `hinted` wrappers are outside `fragF3`.
+`CompleteTry/Tests` derives the verdict of a module with a legacy `try` that has a `catch`
+and a `catch_all`, and one with dead code in the `try` body.
 
 ## Metadata, separate from validity
 

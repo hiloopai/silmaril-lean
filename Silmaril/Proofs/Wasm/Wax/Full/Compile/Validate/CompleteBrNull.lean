@@ -156,8 +156,17 @@ theorem fragC_mono {p q : BInstr → Bool} (hpq : ∀ i, nested i = false → p 
     simp only [fragC, Bool.and_eq_true] at h ⊢
     exact ⟨fragCL_mono hpq t h.1, fragCL_mono hpq e h.2⟩
   case tryTable _ _ _ b => simp only [fragC] at h ⊢; exact fragCL_mono hpq b h
-termination_by sizeOf i
-decreasing_by all_goals (simp_wf; subst hI; simp; omega)
+  case «try» _ _ b cs ca =>
+    simp only [fragC, Bool.and_eq_true] at h ⊢
+    refine ⟨⟨fragCL_mono hpq b h.1.1, fragCC_mono hpq cs h.1.2⟩, ?_⟩
+    cases ca with
+    | none => rfl
+    | some c => simp only [fragCO] at h ⊢; exact fragCL_mono hpq c h.2
+termination_by 2 * sizeOf i + 1
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
 
 theorem fragCL_mono {p q : BInstr → Bool}
     (hpq : ∀ i, nested i = false → p i = true → q i = true) (l : List BInstr)
@@ -168,8 +177,28 @@ theorem fragCL_mono {p q : BInstr → Bool}
   | cons i is =>
     simp only [fragCL, Bool.and_eq_true] at h ⊢
     exact ⟨fragC_mono hpq i h.1, fragCL_mono hpq is h.2⟩
-termination_by sizeOf l
-decreasing_by all_goals (simp_wf; subst hI; simp; omega)
+termination_by 2 * sizeOf l + 1
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
+
+theorem fragCC_mono {p q : BInstr → Bool}
+    (hpq : ∀ i, nested i = false → p i = true → q i = true)
+    (cs : List (Spelling.binary.Idx × List BInstr)) (h : fragCC p cs = true) :
+    fragCC q cs = true := by
+  generalize hI : cs = I at h ⊢
+  cases I with
+  | nil => rfl
+  | cons c cs' =>
+    obtain ⟨t, b⟩ := c
+    simp only [fragCC, Bool.and_eq_true] at h ⊢
+    exact ⟨fragCL_mono hpq b h.1, fragCC_mono hpq cs' h.2⟩
+termination_by 2 * sizeOf (Instr.try (R := Spelling.binary) () none [] cs none)
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
 
 end
 
@@ -188,8 +217,17 @@ theorem fragF3_of_fragC {p : BInstr → Bool}
     simp only [fragC, fragF3, Bool.and_eq_true] at h ⊢
     exact ⟨fragF3L_of_fragCL hp t h.1, fragF3L_of_fragCL hp e h.2⟩
   case tryTable _ _ _ b => simp only [fragC, fragF3] at h ⊢; exact fragF3L_of_fragCL hp b h
-termination_by sizeOf i
-decreasing_by all_goals (simp_wf; subst hI; simp; omega)
+  case «try» _ _ b cs ca =>
+    simp only [fragC, fragF3, Bool.and_eq_true] at h ⊢
+    refine ⟨⟨fragF3L_of_fragCL hp b h.1.1, fragF3C_of_fragCC hp cs h.1.2⟩, ?_⟩
+    cases ca with
+    | none => rfl
+    | some c => simp only [fragCO, fragF3O] at h ⊢; exact fragF3L_of_fragCL hp c h.2
+termination_by 2 * sizeOf i + 1
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
 
 theorem fragF3L_of_fragCL {p : BInstr → Bool}
     (hp : ∀ i, nested i = false → p i = true → fragF3 i = true)
@@ -200,8 +238,28 @@ theorem fragF3L_of_fragCL {p : BInstr → Bool}
   | cons i is =>
     simp only [fragCL, fragF3L, Bool.and_eq_true] at h ⊢
     exact ⟨fragF3_of_fragC hp i h.1, fragF3L_of_fragCL hp is h.2⟩
-termination_by sizeOf l
-decreasing_by all_goals (simp_wf; subst hI; simp; omega)
+termination_by 2 * sizeOf l + 1
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
+
+theorem fragF3C_of_fragCC {p : BInstr → Bool}
+    (hp : ∀ i, nested i = false → p i = true → fragF3 i = true)
+    (cs : List (Spelling.binary.Idx × List BInstr)) (h : fragCC p cs = true) :
+    fragF3C cs = true := by
+  generalize hI : cs = I at h ⊢
+  cases I with
+  | nil => rfl
+  | cons c cs' =>
+    obtain ⟨t, b⟩ := c
+    simp only [fragCC, fragF3C, Bool.and_eq_true] at h ⊢
+    exact ⟨fragF3L_of_fragCL hp b h.1, fragF3C_of_fragCC hp cs' h.2⟩
+termination_by 2 * sizeOf (Instr.try (R := Spelling.binary) () none [] cs none)
+decreasing_by
+  all_goals first
+    | (simp_wf; subst hI; simp; omega)
+    | (subst_vars; exact Nat.lt_succ_of_le (Nat.mul_le_mul_left 2 (try_sizeOf_le _ _ _ _ _)))
 
 end
 
