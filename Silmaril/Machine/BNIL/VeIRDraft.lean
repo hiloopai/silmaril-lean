@@ -192,6 +192,68 @@ def reserveLocals (size : Nat) : Emit Nat := do
   set {s with nextSlot := s.nextSlot + size}
   return s.nextSlot
 
+def regionDispatch (region : MemRegion) (index initOffset : Nat) (next : String) : Emit Unit := do
+  let name := s!"region{index}"
+  begin name
+  let base ← constant region.base
+  let off ← bin .sub (intRef "%address") base
+  let present ← cmp .uge (intRef "%address") base
+  let capacity ← lit region.size
+  let widthFits ← cmp .ule (intRef "%width") capacity
+  let limit ← bin .sub capacity (intRef "%width")
+  let offsetFits ← cmp .ule off limit
+  let ok ← bin .and present (← bin .and widthFits offsetFits 1) 1
+  condBranch ok s!"{name}ok" next
+  begin s!"{name}ok"
+  let ptr ← gepDyn (ptrRef s!"%r{index}") .i8 off
+  let initIndex ← if initOffset == 0 then pure off else bin .add off (← lit initOffset)
+  let initPtr ← gepDyn (ptrRef "%byte_init") .i8 initIndex
+  branch "accessStart" [ptr, initPtr]
+
+def memoryLoop : Emit Unit := do
+  begin "accessStart" [ptrRef "%resolved", ptrRef "%resolvedInit"]
+  let zero ← lit 0
+  branch "byteLoop" [zero, zero]
+  begin "byteLoop" [intRef "%index", intRef "%accum"]
+  condBranch (← cmp .ult (intRef "%index") (intRef "%width")) "byteStep" "event"
+  begin "byteStep"
+  let one ← lit 1
+  let be ← bin .sub (← bin .sub (intRef "%width") one) (intRef "%index")
+  let index ← select (← isNonzero (intRef "%little")) (intRef "%index") be
+  let amount ← bin .shl index (← lit 3)
+  let ptr ← gepDyn (ptrRef "%resolved") .i8 (intRef "%index")
+  let initialized ← gepDyn (ptrRef "%resolvedInit") .i8 (intRef "%index")
+  let next ← bin .add (intRef "%index") one
+  condBranch (← isNonzero (intRef "%op")) "putByte" "getByte"
+  begin "putByte"
+  store (← convert (← bin .lshr (intRef "%data") amount) 64 8) ptr .i8
+  store (← constant 1 8) initialized .i8
+  branch "byteLoop" [next, intRef "%accum"]
+  begin "getByte"
+  requireInitialized initialized
+  let byte ← convert (← load ptr .i8) 8 64
+  let bits ← bin .shl byte amount
+  let accum ← bin .or (intRef "%accum") bits
+  branch "byteLoop" [next, accum]
+
+def emitEvent (traceCapacity : Nat) : Emit Unit := do
+  begin "event"
+  let count ← readLocal traceCountSlot
+  condBranch (← cmp .ult count (← lit traceCapacity)) "writeTrace" "trap"
+  begin "writeTrace"
+  let isWrite ← isNonzero (intRef "%op")
+  let payload ← select isWrite (intRef "%data") (intRef "%accum")
+  writeLocal memoryResultSlot payload
+  let invocation ← readLocal invocationSlot
+  let header ← bin .or (← bin .shl invocation (← lit 9))
+    (← bin .or (← bin .shl (intRef "%op") (← lit 8)) (intRef "%width"))
+  let index ← bin .mul count (← lit 3)
+  for (value, i) in [header, intRef "%address", payload].zipIdx do
+    let index ← if i == 0 then pure index else bin .add index (← lit i)
+    store value (← gepDyn (ptrRef "%trace") .i64 index)
+  writeLocal traceCountSlot (← bin .add count (← lit 1))
+  branch "dispatch"
+
 /-- The continuation network before assigning labels and emitting its
     comparisons. A split compares an unsigned i64 resume index with `pivot`. -/
 inductive Dispatch where
@@ -244,6 +306,71 @@ def emitDispatch (label : String) (tree : Dispatch) : Emit Unit :=
 
 def dispatchTree (label : String) (resumes : Array String) (low high : Nat) : Emit Unit :=
   emitDispatch label (Dispatch.build resumes low high)
+
+def memoryRuntime (layout : MemoryLayout) (traceCapacity : Nat) : Emit Unit := do
+  begin "access" [intRef "%address", intRef "%data", intRef "%width", intRef "%little",
+    intRef "%op", intRef "%resume"]
+  if layout.regions.isEmpty then
+    branch "trap"
+  else
+    branch "region0"
+    let mut initOffset := 0
+    for (region, i) in layout.regions.zipIdx do
+      let next := if i + 1 < layout.regions.length then s!"region{i + 1}" else "trap"
+      regionDispatch region i initOffset next
+      initOffset := initOffset + region.size
+    memoryLoop
+    emitEvent traceCapacity
+    let resumes := (← get).resumes
+    dispatchTree "dispatch" resumes 0 resumes.size
+
+def resultWire (layout : MemoryLayout) (callCount traceCapacity : Nat) : Emit (List Ref) := do
+  let trap ← readLocal trapSlot
+  let returns ← (List.range callCount).mapM fun i => readLocal (firstReturnSlot + i)
+  let mut bytes := #[]
+  for (region, index) in layout.regions.zipIdx do
+    for i in [:region.size] do
+      let value ← load (← gep (ptrRef s!"%r{index}") .i8 i) .i8
+      let initialized ← load (← gep (ptrRef "%byte_init") .i8 bytes.size) .i8
+      let present ← cmp .eq initialized (← constant 1 8) 8
+      bytes := bytes.push (← select present (← convert value 8 64) (← lit 256))
+  let traceLen ← readLocal traceCountSlot
+  let trace ← (List.range (traceCapacity * 3)).mapM fun i => do load (← gep (ptrRef "%trace") .i64 i)
+  return [trap] ++ returns ++ bytes.toList ++ [traceLen] ++ trace
+
+def header (layout : MemoryLayout) (slots traceCapacity : Nat) (start : String) : Emit Unit := do
+  begin "entry"
+  let arenaSize ← lit slots
+  bindNamed "%arena" (.alloca .arena .i64 arenaSize)
+  for slot in [:slots] do
+    bindNamed s!"%slot{slot}" (← gepOp (ptrRef "%arena") .i64 slot)
+  bindNamed "%local_init" (.alloca .localInit .i8 arenaSize)
+  for slot in [(← get).firstLocalSlot:slots] do
+    bindNamed s!"%slot_init{slot}" (← gepOp (ptrRef "%local_init") .i8 slot)
+  let traceSize ← lit (traceCapacity * 3)
+  bindNamed "%trace" (.alloca .trace .i64 (← lit (max 1 (traceCapacity * 3))))
+  let zero ← lit 0
+  let byte ← constant 0 8
+  let totalBytes ← lit (max 1 layout.totalSize)
+  bindNamed "%byte_init" (.alloca .byteInit .i8 totalBytes)
+  let mut initOffset := 0
+  for (region, index) in layout.regions.zipIdx do
+    let len ← lit region.size
+    bindNamed s!"%r{index}" (.alloca (.region index) .i8 len)
+    for off in [:region.size] do
+      store byte (← gep (ptrRef s!"%r{index}") .i8 off) .i8
+      store byte (← gep (ptrRef "%byte_init") .i8 (initOffset + off)) .i8
+    initOffset := initOffset + region.size
+  -- Give phi copies a defined backing word even when their flag is false.
+  for slot in [:slots] do
+    store zero (ptrRef s!"%slot{slot}")
+  branch "clear" [zero]
+  begin "clear" [intRef "%clearIndex"]
+  condBranch (← cmp .ult (intRef "%clearIndex") traceSize) "clearStep" start
+  begin "clearStep"
+  store zero (← gepDyn (ptrRef "%trace") .i64 (intRef "%clearIndex"))
+  let index ← bin .add (intRef "%clearIndex") (← lit 1)
+  branch "clear" [index]
 
 /-- Assemble the CFG and check its global label and SSA namespaces. -/
 def finishModule (setup body : Output) (returnCount : Nat) : Except String VeIRModule := do
