@@ -2195,9 +2195,10 @@ The open work is to get those fixed points:
   (numeric-signature modules with mixed-type calls, value blocks/`if` and float operators) prove
   decompile, source and encoder stages, but have no unconditional Core fixed point. Neither do
   integer unary operators (`IntUn`), conversions (`Cvt`), `f64` bodies, or a trailing `return`.
-* **Globals.** `gConstI32_pipeline` exists, but `GlobalConstRoundTrip` cannot be imported together
-  with `LowerDriverConst`: both `LowerFuncOwner.Defs` and `LowerConstOut.Defs` define
-  `Param.constFuncField`. Renaming one of them would let its instance join `Param.PipelineBytes`.
+* **Globals.** The immutable `i32` constant global (`gConstI32`) is an instance with no premise
+  (`bytesClosed_gConstI32`), and `gConstI32_bytesClosed_encoded` adds encoder success. So every
+  accepted encoding re-encodes to `.ok bs`, with `canonical? = some bs`. Other global shapes
+  (`i64`, untyped, exported, mutable) have no Core `pipeline` fixed point yet.
 * **Module shape.** Apart from `KTree`/`CTree`, the families are one exported `run` function with
   no imports, memories, tables, data, element segments or start function. Composing over function
   lists or other sections is not done.

@@ -40,5 +40,6 @@ example (b : BitVec 32) : BytesClosed (constI32 b) := bytesClosed_constI32 b
 example (b : BitVec 64) : BytesClosed (constI64 b) := bytesClosed_constI64 b
 example (t : Silmaril.Wasm.IntType) (e : BTree) (hr : e.NoRot = true) (hd : e.depth ≤ 99998) :
     BytesClosed (bMod t e) := bytesClosed_bMod t e hr hd
+example (b : BitVec 32) : BytesClosed (gConstI32 b) := bytesClosed_gConstI32 b
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.PipelineBytesTests
