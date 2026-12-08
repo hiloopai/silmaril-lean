@@ -156,3 +156,17 @@ expect = "reject"
 error = "The local variable 'k' has not been initialized."
 covers = ["resume", "definite-init"]
 note = "A write in the receiver is too late to initialize a local read by a resume argument."
+
+[[case]]
+file = "bind_init.wax"
+expect = "accept"
+features = "stack-switching"
+covers = ["cont-bind", "definite-init", "block-result-inference"]
+note = "An earlier value initializes the local read by a nested source continuation. Its signature gives the bound block an i64 result. A source write survives the bind."
+
+[[case]]
+file = "reject_bind_init.wax"
+expect = "reject"
+error = "The local variable 'k' has not been initialized."
+covers = ["cont-bind", "definite-init"]
+note = "A write by the source continuation cannot initialize a local read by an earlier bound operand."

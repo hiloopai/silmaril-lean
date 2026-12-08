@@ -1556,13 +1556,16 @@ callee's own writes are not visible to the arguments. Compared with `wax` v0.3.0
 binary (`name` section included) and `-f wat --unfold` (both WAT modes here). -/
 
 /-- Accepted:
-* a continuation receiver reading the local its argument initializes;
+* a continuation receiver or bind source reading a local initialized by an earlier operand;
 * a callee reading the local its argument initializes;
 * the nested call `k(g)(k := g)`;
 * a callee that calls a function on it, emitted once;
 * the initialization in the second argument;
 * a struct-field callee. -/
 def trailingAccepted : List (String × String × String) := [
+  ("type ft = fn(&cont);\ntype ct = cont ft;\ntype ft0 = fn();\ntype ct0 = cont ft0;\nfn f(g: &ct) -> &ct0 { let k: &ct; ct0::bind(k := g, k) }\n",
+   "0061736d0100000001140560016468005d006000005d0260016401016403030201040a10010e01016401200022012001e101030b002b046e616d65010401000166020901000200016701016b041304000266740102637402036674300303637430",
+   "(type $ft (func (param (ref cont))))\n(type $ct (cont $ft))\n(type $ft0 (func))\n(type $ct0 (cont $ft0))\n(func $f (param $g (ref $ct)) (result (ref $ct0))\n  (local $k (ref $ct))\n  local.get $g\n  local.tee $k\n  local.get $k\n  cont.bind $ct $ct0\n)\n"),
   ("type ft = fn(&cont);\ntype ct = cont ft;\nfn f(g: &ct) { let k: &ct; k.resume(k := g); }\n",
    "0061736d01000000010d0360016468005d006001640100030201020a10010e01016401200022012001e301000b0021046e616d65010401000166020901000200016701016b0409020002667401026374",
    "(type $ft (func (param (ref cont))))\n(type $ct (cont $ft))\n(func $f (param $g (ref $ct))\n  (local $k (ref $ct))\n  local.get $g\n  local.tee $k\n  local.get $k\n  resume $ct\n)\n"),
@@ -1587,12 +1590,13 @@ def trailingAccepted : List (String × String × String) := [
   (compileWat {} .plain src.toUTF8).toOption == some wat
 
 /-- Rejected by the reference ("The local variable 'k' has not been initialized."):
-* an argument that would need a write from the continuation receiver;
+* a value that would need a write from the continuation receiver or bind source;
 * the callee's write seen by an argument (`(k := g)(k)`);
 * the same through a nested call;
 * an argument read before a later argument's write;
 * a read nothing initializes. -/
 def trailingRejected : List String := [
+  "type ft = fn(&cont);\ntype ct = cont ft;\ntype ft0 = fn();\ntype ct0 = cont ft0;\nfn f(g: &ct) -> &ct0 { let k: &ct; ct0::bind(k, k := g) }\n",
   "type ft = fn(&cont);\ntype ct = cont ft;\nfn f(g: &ct) { let k: &ct; (k := g).resume(k); }\n",
   "type ft = fn(&cont);\ntype ct = cont ft;\ntag err(&cont);\ntag hop();\nfn f(g: &ct) { let k: &ct; (k := g).resume_throw(err(k)) on [hop -> switch]; }\n",
   "type ft = fn(&cont);\ntype ct = cont ft;\nfn ex(v: &cont) -> &?exn { null }\nfn f(g: &ct) { let k: &ct; (k := g).resume_throw_ref(ex(k)); }\n",

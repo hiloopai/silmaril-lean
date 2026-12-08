@@ -585,11 +585,8 @@ These are the known real gaps, not expected failures counted as passes:
    `wasm-tools` cannot parse, exactly as the reference does. This is parity with the
    reference, not with the WAT specification.
 5. **Control and operand follow-ups.** These differences from `wax` v0.3.0 remain.
-   - **Trailing operands.** The [source continuation of `T::bind`](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L6384-L6426)
-     and the `StructDesc` descriptor (GC lane) still lack the initialization check in
-     emission order. For an uninitialized non-null `k`, upstream accepts
-     `T::bind(k := g, k)` and rejects `T::bind(k, k := g)` when the types agree.
-     Lean rejects the first and emits invalid WAT for the second.
+   - **Trailing operands.** The `StructDesc` descriptor (GC lane) still lacks the
+     initialization check in emission order.
    - **`match` with a `null` arm before a cast arm:** the `br_on_cast` source type is written
      `(ref any)` where upstream writes `anyref`. Same on `main` (GC lane).
 6. **Not a proof.** The relation between the pipeline and upstream is tested, not proved.
@@ -597,6 +594,16 @@ These are the known real gaps, not expected failures counted as passes:
    type-use lemmas, and the decoder and validator theorems of T5.
 
 Earlier runs exposed disagreements that are now fixed:
+- In [the `T::bind` constructor](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L6384-L6426),
+  the last operand supplies the source continuation type. Its leading parameters give
+  bound blocks their omitted result types. `Elab.Handlers.elabContConstruct` uses
+  `Calls.trailingOperand` to check local initialization in Wasm stack order.
+  For an initially unassigned non-null `k` and compatible types, `T::bind(k := g, k)`
+  succeeds and `T::bind(k, k := g)` fails during typing. The
+  [dedicated `contBind` node](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L5902-L5916)
+  already carries both type names and checks operands in order as written. See
+  [`Handlers.Tests`](../../Silmaril/Wasm/Wax/Full/Compile/Lower/Handlers/Tests.lean)
+  and the [nested bind case](../../tests/wax-full/cases/stack-switching/bind_init.wax).
 - The receiver of `resume`, `resume_throw`, `resume_throw_ref` or `switch` supplies
   the continuation type for checking the arguments. As in
   [upstream's method typing](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L6318-L6359),

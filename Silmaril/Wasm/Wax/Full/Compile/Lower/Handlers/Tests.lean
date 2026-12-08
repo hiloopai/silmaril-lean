@@ -714,8 +714,15 @@ diverging `try` payload, and so does the lane. Goldens from `wax` v0.3.0
   suspend $yield
 )"
 
-#guard compile "op_bind" [("c", ref "k1"), ("d", ref "k0")] [ref "k0"]
-    [path "k0" "bind" [tryT none [] [e (.return_ (some (get "d")))] [], get "c"]] == golden "
+/-- Only the source constructor fills the omitted result of this diverging operand.
+The dedicated node carries both type immediates and types its operands as written. -/
+def bindTry (dedicated : Bool) (results : List ValType) : String :=
+  let args := [tryT none results [e (.return_ (some (get "d")))] [], get "c"]
+  let bind := if dedicated then e (.contBind (id "k1") (id "k0") args)
+    else path "k0" "bind" args
+  compile "op_bind" [("c", ref "k1"), ("d", ref "k0")] [ref "k0"] [bind]
+
+#guard bindTry false [] == golden "
 (func $op_bind (param $c (ref $k1)) (param $d (ref $k0)) (result (ref $k0))
   try_table (result i32)
     local.get $d
@@ -724,6 +731,8 @@ diverging `try` payload, and so does the lane. Goldens from `wax` v0.3.0
   local.get $c
   cont.bind $k1 $k0
 )"
+#guard bindTry true [.i32] == bindTry false []
+#guard bindTry true [] == "elab error: This instruction expects 2 operand(s) but 1 was/were provided."
 
 #guard compile "op_rthrow" [("c", ref "k0")] [.i32]
     [meth (get "c") "resume_throw" [e (.call (get "myexn") [tryT none [] [e (.return_ (some (int "3")))] []])]] == golden "

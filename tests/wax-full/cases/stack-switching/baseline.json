@@ -33,6 +33,23 @@
   "wat_sugar": "ok",
   "wax_fmt": "ok"
  },
+ "bind_init.wax": {
+  "core_bytes": 105,
+  "core_sha256": "c08aafe386a491de16b0412134b97cffbe29100d9fa1b30a56291926ce060018",
+  "custom": [
+   [
+    "name",
+    "0d9d0196c4f279986e84cd49f4a29ac029962d01b1cebf4586745bd0c8212e9a"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
  "cont_type.wax": {
   "core_bytes": 64,
   "core_sha256": "5a52368462dbaf0f128f9c355ffd0bee006ade24488868b605c5a8db4dd95d50",
@@ -86,6 +103,10 @@
  },
  "reject_abstract_receiver.wax": {
   "diagnostic": "The continuation type cannot be resolved from this expression. Give the value a declared continuation type where it is introduced (a parameter, local or block-result annotation): a continuation reference cannot be narrowed by a cast.",
+  "exit": 128
+ },
+ "reject_bind_init.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
   "exit": 128
  },
  "reject_bind_mismatch.wax": {

@@ -1259,6 +1259,13 @@
   "names": "ok",
   "roundtrip": "bytes"
  },
+ "stack-switching/bind_init.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
  "stack-switching/cont_type.wax": {
   "custom": "ok",
   "faithful": "bytes",

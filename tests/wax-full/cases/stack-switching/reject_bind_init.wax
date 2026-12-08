@@ -1,0 +1,5 @@
+type ft = fn(&cont);
+type ct = cont ft;
+type ft0 = fn();
+type ct0 = cont ft0;
+fn f(g: &ct) -> &ct0 { let k: &ct; ct0::bind(k, k := g) }
