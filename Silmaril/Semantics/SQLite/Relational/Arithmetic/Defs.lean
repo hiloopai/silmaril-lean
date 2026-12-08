@@ -196,7 +196,7 @@ structure FunEnv where
 /-- The empty function environment: no functions available. -/
 def FunEnv.empty : FunEnv where
   lookup _ _ := none
-  lookup_sig _ _ _ h := absurd h (Option.noConfusion)
+  lookup_sig _ _ _ h := nomatch h
 
 /-! ## Expression AST -/
 
@@ -210,7 +210,7 @@ inductive Expr where
   | neg (operand : Expr)
   /-- A scalar function call. -/
   | call (name : String) (args : List Expr)
-  deriving DecidableEq, Repr
+  deriving BEq, Repr
 
 /-! ## Evaluation: checked mode -/
 
@@ -259,6 +259,7 @@ def evalBinopChecked (ops : RealOps) (op : BinOp) (lhs rhs : NumericValue) : Eva
     match ops.ofInt64 b with
     | some rb => evalBinopChecked ops op (.real a) (.real rb)
     | none => .value .null
+termination_by (match lhs with | .integer _ => 1 | _ => 0) + (match rhs with | .integer _ => 1 | _ => 0)
 
 /-- Evaluate a unary negation in checked mode. -/
 def evalNegChecked (ops : RealOps) (v : NumericValue) : EvalResult :=
@@ -376,6 +377,7 @@ def evalBinopSqlite (ops : RealOps) (op : BinOp) (lhs rhs : NumericValue) : Eval
     match ops.ofInt64 b with
     | some rb => evalBinopSqlite ops op (.real a) (.real rb)
     | none => .value .null
+termination_by (match lhs with | .integer _ => 1 | _ => 0) + (match rhs with | .integer _ => 1 | _ => 0)
 
 /-- Evaluate a unary negation in SQLite mode. SQLite compiles unary negation as
 `OP_Subtract(0, x)`, so minValue negation goes through the overflow-to-REAL promotion
@@ -438,7 +440,7 @@ def Expr.noOverflow (ops : RealOps) (env : FunEnv) : Expr → Prop
     operand.noOverflow ops env ∧
     (∀ v, operand.evalChecked ops env = .value v →
           ∀ e, evalNegChecked ops v ≠ .error e)
-  | .call name args =>
+  | .call _name args =>
     (∀ arg, arg ∈ args → arg.noOverflow ops env) ∧
     -- Function calls themselves don't produce overflow in this model;
     -- the function implementation's errors are opaque.
