@@ -21,12 +21,11 @@ The gaps it fills: none of these modules had **code points** (surrogates include
 **BOM-stripping scheme decoders** (the existing `schemeLanguage` is a membership predicate only),
 or a statement of what the `latin1+utf16` tag means independent of Wasm memory.
 
-ASCII and Latin-1 decoders are left to the planned `Silmaril.Formats.TextDecoder` foundation
-(`asciiDec`, `latin1Dec`); `CompactString.latin1Chars` is only the Latin-1 payload of a compact
-string. Nothing here depends on the foundation. Its `PCharDecoder`/`ByteTextDecoder` shapes
-match `UTF8.decodeOneStrict : List UInt8 → Option (Char × List UInt8)` and
-`UTF8.decodeStrict : List UInt8 → Option (List Char)` (and the UTF-16/32 analogues), so the
-bridge can be added in a later, separate change.
+ASCII and Latin-1 decoders come from the `Silmaril.Formats.TextDecoder` foundation
+(`asciiDec`, `latin1Dec`, #9723) and are reused, not redefined. `CompactString.latin1Chars` is
+only the Latin-1 payload of a compact string. The encoding modules do not depend on the
+foundation. The single module `Silmaril.Formats.Unicode.TextDecoder` bridges the two (see
+[below](#as-formatstextdecoder-decoders)).
 
 ## Values: `Char` is not a code point
 
@@ -126,22 +125,68 @@ the D98 and D101 scheme serializations, the Table 3-6/3-7 boundaries, RFC 3629 �
 ## As `Formats.TextDecoder` decoders
 
 `Silmaril.Formats.Unicode.TextDecoder` (namespace `Silmaril.Formats.Unicode.Decoders`) states
-these encodings in the interface of [text-decoders.md](text-decoders.md) and ties the foundation's
-decoders to them:
+these encodings in the interface of [text-decoders.md](text-decoders.md) (#9723).
 
-| foundation | equals | note |
+### Codeword decoders (`PCharDecoder`)
+
+`exactlyOne step` turns a stream step (one codeword plus the rest) into a decoder of exactly one
+codeword, and `exactlyOne_eq_some_iff` turns a step specification `step b = some (a, r) ↔ b =
+enc a ++ r` into `exactlyOne step b = some a ↔ b = enc a`. The codeword decoders are:
+
+- UTF-8: `utf8CodewordDec`, with `utf8Codeword = exactlyOne UTF8.decodeOneStrict`.
+- UTF-16: `utf16CodewordDec` on code units.
+- UTF-16BE/LE on bytes: `utf16ByteCodewordDec e`.
+- UTF-32: `utf32UnitDec`, which equals the foundation's `uint32CharDec`.
+- UTF-32BE/LE on bytes: `utf32ByteCodewordDec e`.
+
+Code-point-valued versions, `utf8CPCodewordDec` and `utf16CPCodewordDec`, keep surrogates and
+have type `Decoder (Option CodePoint)`. Codeword decoders never strip a byte-order mark:
+`FE FF` read as UTF-16BE is `U+FEFF`. The serialization renamings are `utf16UnitsToBytes e`
+and `utf32UnitToBytes e`.
+
+### Renamings through `natChar`
+
+These are strict renamings, so a rejected input must go to a rejected input.
+
+| renaming | symbol map | rejected inputs go to |
 |---|---|---|
-| `utf8Dec` | `utf8StrictDec` | strict UTF-8 via `String.fromUTF8?` |
-| `utf8Codeword` | `Decoders.utf8Codeword` | exactly one strict codeword |
-| `utf16Dec be` | `utf16BytesDec (if be then .big else .little)` | no byte-order-mark handling: `FF FE` is `U+FEFF` |
-| `uint32Char` | `UTF32.decodeUnit?` | |
-| `natChar n` | `(CodePoint.ofNat? n).bind CodePoint.toChar?` | codespace, then the scalar projection |
+| `utf8CodewordToNat : utf8CodewordDec ⟶ natCharDec` | code point of the generalized codeword | its surrogate value, or `rejectedCode = 0x110000` for a non-codeword |
+| `utf16CodewordToNat : utf16CodewordDec ⟶ natCharDec` | code point of the single WTF-16 code point | the same |
+| `natToUtf8Codeword : natCharDec ⟶ utf8CodewordDec` | `utf8OfNat` (Table 3-6 below `0x110000`) | the encoded surrogate `ED A0..BF 80..BF`, or `[0xFF]` |
+| `natToUtf16Codeword : natCharDec ⟶ utf16CodewordDec` | `utf16OfNat` | a lone surrogate unit, or `[]` |
+| `natToUInt32 : natCharDec ⟶ uint32CharDec` | `utf32OfNat` | the unit itself, or `0x110000` |
+| foundation `uint32ToNat` | `UInt32.toNat` | — |
 
-The new decoders are `utf16SchemeDec` and `utf32SchemeDec` (BOM schemes, D98/D101),
-`utf32BytesDec`, `utf16Codeword`/`utf16CodewordDec`, `utf32UnitDec`, `wtf8StrictDec` (which equals
-`utf8StrictDec`) and `wtf8LossyDec` (where `PDec.of utf8Dec ≤ PDec.of wtf8LossyDec`). Punycode is
-a whole-string transformation, so it stays the string adapter `Formats.Unicode.Punycode`, built
-on `Silmaril.Encoding.Punycode`.
+The sentinel is the honest choice for strict renamings. A lax renaming would only preserve
+successes. Restricting to the codeword domains would leave `natChar` partial on
+`ℕ`. The equations behind the table are `utf8Codeword_eq_natChar`, `utf16Codeword_eq_natChar`,
+`utf8OfNat_codeword`, `utf16OfNat_codeword` and `utf32OfNat_unit`. They are encode/decode proofs:
+an encoded surrogate is rejected because generalized encoding is injective.
+
+### Whole text
+
+| decoder | type | |
+|---|---|---|
+| `utf8StrictDec` | `ByteTextDecoder` | `= utf8Dec` (foundation) |
+| `utf16BytesDec e` | `ByteTextDecoder` | `utf16Dec be = utf16BytesDec (if be then .big else .little)` |
+| `utf16SchemeDec`, `utf32SchemeDec` | `ByteTextDecoder` | a BOM is removed and selects the order; the default is big-endian (D98, D101) |
+| `utf32BytesDec e` | `ByteTextDecoder` | an initial `U+FEFF` is text |
+| `wtf8StrictDec`, `wtf8LossyDec` | `ByteTextDecoder` | `wtf8StrictDec = utf8StrictDec`; `PDec.of utf8Dec ≤ PDec.of wtf8LossyDec` |
+| `wtf8Dec`, `wtf16Dec` | `Decoder (Option (List CodePoint))` | surrogates are code points, not `Char` |
+| `punycodeDec` | `Decoder (Option (List CodePoint))` | RFC 3492, via `Silmaril.Encoding.Punycode` |
+| `punycodeTextDec` | `Decoder (Option String)` | rejects results containing a surrogate |
+
+Further facts:
+
+- `partialCharsToText_of_dec` relates whole text to codewords. Decoding the codewords of `cs`
+  one by one gives `String.ofList cs`.
+- `wtf16ToWtf8` (`ofWTF16`) is a strict renaming. The reverse, `wtf8ToWtf16Lax`, is only lax,
+  and `isEmpty_wtf8Dec_hom_wtf16Dec` shows that no strict one exists: `wtf16Dec` is total and
+  `wtf8Dec` is not.
+- Punycode and WTF-8 are whole-text decoders. They are not `concatOpt` of a character decoder.
+  - Punycode decoding does not respect `++`: `a-` decodes to `a`, but `a-a-` decodes to `a-a`
+    (a test vector).
+  - Byte concatenation of WTF-8 is not WTF-8 (`WTF8.concat`).
 
 ## Checking
 

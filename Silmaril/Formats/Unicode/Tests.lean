@@ -111,7 +111,8 @@ example : UTF8.decode [0xC3, 0x41] = none := by decide +kernel
 example : UTF16.toCodePoints [0xD83D, 0xDE00] = [cp 0x1F600] := by decide +kernel
 example : UTF16.toCodePoints [0xD800, 0x0041] = [cp 0xD800, cp 0x41] := by decide +kernel
 example : UTF16.toCodePoints [0xDC00, 0xD800] = [cp 0xDC00, cp 0xD800] := by decide +kernel
-example : UTF16.encode (UTF16.toCodePoints [0xDC00, 0xD800, 0xDBFF]) = [0xDC00, 0xD800, 0xDBFF] := by
+example : UTF16.encode (UTF16.toCodePoints [0xDC00, 0xD800, 0xDBFF]) = [0xDC00, 0xD800, 0xDBFF] :=
+    by
   decide +kernel
 -- … but only the scalar strings are strict UTF-16.
 example : UTF16.decode? [0xD800, 0x0041] = none := by decide +kernel
@@ -255,6 +256,38 @@ example : utf8Codeword [0xF0, 0x90, 0x8C, 0x82, 0x41] = none := by decide +kerne
 example : utf16Codeword [0xD800, 0xDF02] = some (ch 0x10302) := by decide +kernel
 example : utf16Codeword [0xD800] = none := by decide +kernel
 example : utf32UnitDec.dec (0xD800 : UInt32) = none := by decide +kernel
+
+/-- Renamings through `natChar`: a surrogate codeword renames to its (rejected) number, a
+non-codeword to `rejectedCode`, and a surrogate number to an encoded surrogate. -/
+example : @Eq (Nat) (utf8CodewordToNat.ren ([0xED, 0xA0, 0x80] : List UInt8)) 0xD800 := rfl
+example : @Eq (Nat) (utf8CodewordToNat.ren ([0x41, 0x42] : List UInt8)) rejectedCode := rfl
+example : @Eq (List UInt8) (natToUtf8Codeword.ren (0xD800 : Nat)) [0xED, 0xA0, 0x80] := rfl
+example : @Eq (List UInt8) (natToUtf8Codeword.ren (0x110000 : Nat)) [0xFF] := rfl
+example : @Eq (List UInt16) (natToUtf16Codeword.ren (0x10302 : Nat)) [0xD800, 0xDF02] := rfl
+example : @Eq (Nat) (utf16CodewordToNat.ren ([0xD800, 0xDF02] : List UInt16)) 0x10302 := rfl
+example : @Eq (Nat) (utf16CodewordToNat.ren ([0xDF02, 0xD800] : List UInt16)) rejectedCode := rfl
+/-- Byte order is part of the codeword decoder; a codeword decoder never strips `U+FEFF`. -/
+example : utf16ByteCodeword .big [0x00, 0x41] = some 'A' := by decide +kernel
+example : utf16ByteCodeword .little [0x00, 0x41] = some (ch 0x4100) := by decide +kernel
+example : utf16ByteCodeword .big [0xFE, 0xFF] = some (ch 0xFEFF) := by decide +kernel
+example : utf16ByteCodeword .little [0x00, 0xD8, 0x02, 0xDF] = some (ch 0x10302) := by
+  decide +kernel
+example : utf32ByteCodeword .little [0x41, 0x00, 0x00, 0x00] = some 'A' := by decide +kernel
+example : utf32ByteCodeword .big [0x41, 0x00, 0x00, 0x00] = none := by decide +kernel
+/-- WTF-8 and WTF-16 decode to code points, lone surrogates included; an encoded surrogate
+pair is not WTF-8. -/
+example : wtf8Dec.dec ([0xED, 0xA0, 0x80] : List UInt8) = some [cp 0xD800] := by decide +kernel
+example : wtf8Dec.dec ([0xED, 0xA0, 0xBD, 0xED, 0xB2, 0xA9] : List UInt8) = none := by
+  decide +kernel
+example : wtf16Dec.dec ([0xD83D, 0xDCA9, 0xD800] : List UInt16) = some [cp 0x1F4A9, cp 0xD800] := by
+  decide +kernel
+example : @Eq (List UInt8) (wtf16ToWtf8.ren ([0xD83D, 0xDCA9] : List UInt16))
+    [0xF0, 0x9F, 0x92, 0xA9] := rfl
+/-- Punycode decoding does not respect `++`: `a-` is `a`, but `a-a-` is `a-a`, not `aa`. -/
+example : (punycodeTextDec.dec (['a', '-'] : List Char)).map String.toList = some ['a'] := by
+  decide +kernel
+example : (punycodeTextDec.dec ((['a', '-'] ++ ['a', '-'] : List Char))).map String.toList =
+    some ['a', '-', 'a'] := by decide +kernel
 
 end Decoders
 
