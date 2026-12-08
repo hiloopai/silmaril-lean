@@ -74,6 +74,14 @@ def zstdFitted (limits : Limits) : RecordAdmission := fun input schemaSize field
     Zstd.SchemaFits limits.zstdBatch input schemaSize fields ∧
       Zstd.RecordAdmitted limits.zstdBatch input block record.metadataSize record.observed
 
+/-- The ZSTD guards with every premise declarative, for every record
+witness: the schema guards of `SchemaFits` and the record guards of
+`RecordFits`. Equivalent to `zstdAdmitted` (`zstdAdmitted_iff_charged`). -/
+def zstdCharged (limits : Limits) : RecordAdmission := fun input schemaSize fields block rows =>
+  ∀ record : Zstd.RecordWire limits.zstdBatch input schemaSize fields block rows,
+    Zstd.SchemaFits limits.zstdBatch input schemaSize fields ∧
+      Zstd.RecordFits limits.zstdBatch input block record.metadataSize record.observed
+
 /-- The admission of each default entry. -/
 def standardAdmitted (limits : Limits) (checked : CheckedRecordCodec) : RecordAdmission :=
   if checked.record.codec = 0 then lz4Admitted else zstdAdmitted limits

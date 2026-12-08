@@ -227,4 +227,38 @@ theorem readFileWith_standard_complete_of_fits {limits : Mixed.Limits} {input : 
   readFileWith_standard_complete wire lz4 fun block member rows =>
     (zstdAdmitted_iff limits input _ _ block rows).2 (zstd block member rows)
 
+/-! ## The declarative frame-work fit -/
+
+theorem zstdAdmitted_iff_charged (limits : Mixed.Limits) (input : KBytes) (schemaSize : Nat)
+    (fields : List Field) (block : FileBlock) (rows : List Row) :
+    zstdAdmitted limits input schemaSize fields block rows ↔
+      zstdCharged limits input schemaSize fields block rows := by
+  constructor
+  · intro admitted record
+    obtain ⟨schema, recordAdmitted⟩ := admitted record
+    exact ⟨(Zstd.schemaAdmitted_iff record).1 schema,
+      (Zstd.recordAdmitted_iff record).1 recordAdmitted⟩
+  · intro charged record
+    obtain ⟨schema, fits⟩ := charged record
+    exact ⟨(Zstd.schemaAdmitted_iff record).2 schema, (Zstd.recordAdmitted_iff record).2 fits⟩
+
+theorem zstdChecked_complete_of_charge (limits : Mixed.Limits) :
+    (zstdChecked limits).CompleteOn (zstdCharged limits) :=
+  fun input schemaSize fields block rows source extent wire charged =>
+    zstdChecked_complete limits input schemaSize fields block rows source extent wire
+      ((zstdAdmitted_iff_charged limits input schemaSize fields block rows).2 charged)
+
+/-- `readFileWith_standard_complete` with every ZSTD premise declarative. -/
+theorem readFileWith_standard_complete_of_charge {limits : Mixed.Limits} {input : KBytes}
+    {table : AbstractTable} {slots : List (Option Nat)}
+    (wire : WholeWireWith (standardRecordCodecs limits) limits.observation input table slots)
+    (lz4 : ∀ block ∈ wire.footer.blocks, ∀ rows,
+      (lz4Record limits).Wire input wire.schema.size wire.footer.fields block rows →
+      lz4Admitted input wire.schema.size wire.footer.fields block rows)
+    (zstd : ∀ block ∈ wire.footer.blocks, ∀ rows,
+      zstdCharged limits input wire.schema.size wire.footer.fields block rows) :
+    readFileWith (standardChecked limits) limits.observation input = .ok (table, slots) :=
+  readFileWith_standard_complete wire lz4 fun block member rows =>
+    (zstdAdmitted_iff_charged limits input _ _ block rows).2 (zstd block member rows)
+
 end Silmaril.Proofs.Formats.Feather.V2.MixedCollectionComplete

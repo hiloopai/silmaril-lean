@@ -61,4 +61,23 @@ theorem readFile_complete_of_fits {limits : Limits} {input : KBytes} {table : Ab
     readFile limits input = .ok table :=
   Proofs.Formats.Feather.V2.ZstdComplete.readFile_complete_of_fits wire schema admitted
 
+/-- For any record witness, the computed record admission is the declarative
+one with the frame-work fit. -/
+theorem recordAdmitted_iff {limits : Limits} {input : KBytes} {schemaSize : Nat}
+    {fields : List Field} {block : FileBlock} {rows : List Row}
+    (record : RecordWire limits input schemaSize fields block rows) :
+    RecordAdmitted limits input block record.metadataSize record.observed ↔
+      RecordFits limits input block record.metadataSize record.observed :=
+  Proofs.Formats.Feather.V2.ZstdComplete.recordAdmitted_iff record
+
+/-- Whole-file completeness with every admission premise declarative. -/
+theorem readFile_complete_of_charge {limits : Limits} {input : KBytes} {table : AbstractTable}
+    (wire : WholeWire limits input table)
+    (schema : SchemaFits limits input wire.schema.size wire.footer.fields)
+    (admitted : ∀ block ∈ wire.footer.blocks, ∀ rows
+      (record : RecordWire limits input wire.schema.size wire.footer.fields block rows),
+      RecordFits limits input block record.metadataSize record.observed) :
+    readFile limits input = .ok table :=
+  Proofs.Formats.Feather.V2.ZstdComplete.readFile_complete_of_charge wire schema admitted
+
 end Silmaril.Formats.Feather.V2.Zstd

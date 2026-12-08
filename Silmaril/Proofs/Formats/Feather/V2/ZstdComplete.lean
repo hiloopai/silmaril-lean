@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Feather.V2.Zstd.Complete.Defs
 import all Silmaril.Proofs.Formats.Feather.V2.Complete
 import Silmaril.Formats.Arrow.BodyCompression.Thms
+import Silmaril.Formats.Arrow.BodyCompression.FrameWork.Thms
 import Silmaril.Formats.Arrow.FileReader.Thms
 import Silmaril.Prelude.Bytes.Thms
 import Init.Omega
@@ -148,5 +149,34 @@ theorem readFile_complete_of_fits {limits : BodyCompression.Limits} {input : KBy
     simp only [readFile, hIndex, Except.mapError, bind, Except.bind, hFooter, blocks, readRecords,
       pure, Except.pure]
     rw [← wire.fieldsExact, ← batches]
+
+/-! ## The declarative frame-work fit -/
+
+/-- For any record witness, the computed record admission is the declarative
+one. -/
+theorem recordAdmitted_iff {limits : BodyCompression.Limits} {input : KBytes} {schemaSize : Nat}
+    {fields : List Field} {block : FileBlock} {rows : List Row}
+    (record : RecordWire limits input schemaSize fields block rows) :
+    RecordAdmitted limits input block record.metadataSize record.observed ↔
+      RecordFits limits input block record.metadataSize record.observed := by
+  have frame := BodyCompression.frameWork_iff record.batch.buffersWire
+  constructor
+  · rintro ⟨compactRecord, compactBody, perBuffer, compressed, work⟩
+    exact ⟨compactRecord, compactBody, perBuffer, compressed, frame.1 work⟩
+  · rintro ⟨compactRecord, compactBody, perBuffer, compressed, fits⟩
+    exact ⟨compactRecord, compactBody, perBuffer, compressed, frame.2 fits⟩
+
+/-- Whole-file completeness with every admission premise declarative: the
+schema rope guard and name bound, and for every record witness the rope
+guards, the byte budgets and the frame-work fit. -/
+theorem readFile_complete_of_charge {limits : BodyCompression.Limits} {input : KBytes}
+    {table : AbstractTable} (wire : WholeWire limits input table)
+    (schema : SchemaFits limits input wire.schema.size wire.footer.fields)
+    (admitted : ∀ block ∈ wire.footer.blocks, ∀ rows
+      (record : RecordWire limits input wire.schema.size wire.footer.fields block rows),
+      RecordFits limits input block record.metadataSize record.observed) :
+    readFile limits input = .ok table :=
+  readFile_complete_of_fits wire schema fun block member rows record =>
+    (recordAdmitted_iff record).2 (admitted block member rows record)
 
 end Silmaril.Proofs.Formats.Feather.V2.ZstdComplete

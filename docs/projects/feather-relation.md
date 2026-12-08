@@ -845,8 +845,25 @@ succeeds exactly when it fits, returning it (`measureFrameWork_iff`,
 `frameWork_iff`). `readBuffers_complete_of_charge` and
 `readBatch_complete_of_charge` replace the computational frame-work premise
 by that fit, and their name budget is declarative too. The Feather file and
-collection theorems still state the computational premise. Lifting them is
-separate.
+collection theorems are lifted too:
+
+* `Zstd.RecordFits` and `Zstd.recordAdmitted_iff`, with
+  `Zstd.readFile_complete_of_charge`;
+* `zstdCharged`, `zstdAdmitted_iff_charged`, `zstdChecked_complete_of_charge`
+  and `readFileWith_standard_complete_of_charge`.
+
+The Zstd point's admission premises are now all declarative: rope guards
+and arithmetic limits. `Zstd/Complete/Defs.lean` inventories them, together
+with the parse relations that the wire witnesses state as reader equations.
+
+The pinned fixture's readback is not yet derived from
+`readFile_complete_of_charge`. Doing so would need three determinacy results:
+
+* `PlansCharge`/`HeaderChain` determinacy, to evaluate the fit;
+* the record witness's buffers, to evaluate the byte budgets;
+* the footer blocks.
+
+The existing `feather_read` still runs the checker.
 
 The record reader is complete over `BatchWire` too
 (`BodyCompression.readBatch_complete`). It returns the witness's fields,
