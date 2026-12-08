@@ -284,11 +284,11 @@ instance instLattice : Lattice (SafetyOrd Error Value Reason) where
 
 instance instOrderTop : OrderTop (SafetyOrd Error Value Reason) where
   top := mk (Set.univ, ∅)
-  le_top a := ⟨Set.subset_univ _, Set.empty_subset _⟩
+  le_top _ := ⟨Set.subset_univ _, Set.empty_subset _⟩
 
 instance instOrderBot : OrderBot (SafetyOrd Error Value Reason) where
   bot := mk (∅, Set.univ)
-  bot_le a := ⟨Set.empty_subset _, Set.subset_univ _⟩
+  bot_le _ := ⟨Set.empty_subset _, Set.subset_univ _⟩
 
 instance instBoundedOrder : BoundedOrder (SafetyOrd Error Value Reason) where
   __ := instOrderTop
@@ -312,18 +312,10 @@ def UBOutcome.mapResults (f : α → β) (sem : UBOutcome α Reason) : UBOutcome
   (f '' sem.results, sem.reasons)
 
 /-- Inverse image (preimage / pullback) of a UB outcome under a function on
-results. Left adjoint to the right adjoint `comapUniv`. -/
+results. `Set.image f ⊣ Set.preimage f` is a Galois connection on result
+sets: `f '' s ⊆ t ↔ s ⊆ f ⁻¹' t`. Reasons are unchanged. -/
 def UBOutcome.comap (f : α → β) (sem : UBOutcome β Reason) : UBOutcome α Reason :=
   (f ⁻¹' sem.results, sem.reasons)
-
-/-- Universal inverse image (right adjoint to direct image on result sets):
-`(Set.range f)ᶜ ∪ f ⁻¹' s`. Agrees with preimage when `f` is surjective;
-adds out-of-range elements otherwise.
-
-For sets, `Set.image f ⊣ this` is a Galois connection:
-  `f '' s ⊆ t ↔ s ⊆ (range f)ᶜ ∪ f ⁻¹' t`. -/
-def UBOutcome.comapUniv (f : α → β) (sem : UBOutcome β Reason) : UBOutcome α Reason :=
-  ((Set.range f)ᶜ ∪ f ⁻¹' sem.results, sem.reasons)
 
 end NondeterministicOps
 
@@ -351,7 +343,7 @@ end Distinguished
 
 section UnitState
 
-variable {Stmt : Type*}
+variable {Stmt Outcome : Type*}
 
 /-- Lift a stateless evaluator to a stateful one over `Unit` state. -/
 def StatelessEval.liftUnit (f : StatelessEval Stmt Outcome) : Eval Stmt Unit Outcome :=
@@ -375,7 +367,7 @@ end UnitState
 
 section Pointwise
 
-variable {Stmt State : Type*}
+variable {Stmt State Outcome : Type*}
 
 /-- Lift an order on outcomes to the pointwise order on evaluators:
 `impl ≤ spec` iff `∀ s σ, impl s σ ≤ spec s σ`. -/
@@ -409,7 +401,7 @@ end Pointwise
 
 section Flattening
 
-variable {α β Error Reason : Type*}
+variable {α β Error Reason Stmt State Outcome Outcome₂ : Type*}
 
 /-- Apply a total function to every result in a UB outcome (direct image on the
 result set, reasons unchanged). This is the covariant functorial action.
@@ -456,7 +448,7 @@ def StatelessEval.mapInput (f : β → α) (ev : StatelessEval α Outcome) :
   fun b => ev (f b)
 
 /-- Apply a total output transformation (covariant) to a stateless evaluator. -/
-def StatelessEval.mapOutput [LE Outcome₂] (f : Outcome → Outcome₂)
+def StatelessEval.mapOutput (f : Outcome → Outcome₂)
     (ev : StatelessEval Stmt Outcome) : StatelessEval Stmt Outcome₂ :=
   fun s => f (ev s)
 
