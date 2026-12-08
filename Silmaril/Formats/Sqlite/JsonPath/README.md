@@ -1,7 +1,12 @@
 # SQLite JSON Path Syntax and Operation Semantics
 
 Import `Silmaril.Formats.Sqlite.JsonPath.Thms` for the public API and laws.
-[Definitions](Defs.lean) · [Theorems](Thms.lean)
+- Core AST, typed `resolve` / `update` seam, and algebraic laws: [Definitions](Defs.lean) · [Theorems](Thms.lean)
+- Strict declared grammar parser, renderer, and observed lazy lookup: [Parse Defs](Parse/Defs.lean) · [Parse Thms](Parse/Thms.lean)
+- `Silmaril.Formats.JsonPathProfile` bridge and common-fragment theorems: [Profile Defs](Profile/Defs.lean) · [Profile Thms](Profile/Thms.lean)
+- Kernel-checked differential examples: [Checks](Checks.lean)
+- Differential oracle fixture suite (54 cases verified against pinned SQLite 3.54.1):
+  `tests/formats/sqlite-jsonpath/fixtures.json` · `tests/formats/sqlite-jsonpath/verify_oracle.py`
 
 ## Source Oracle Pin
 
