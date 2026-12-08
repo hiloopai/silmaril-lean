@@ -46,7 +46,7 @@ noncomputable def inf_of_runs_diverge {t : State} {evs : List Event}
   Classical.choice (by
     induction prefix_run with
     | refl => exact ⟨tail⟩
-    | cons hstep _ ih => exact ⟨cons hstep (Classical.choice ih)⟩)
+    | cons hstep _ ih => exact ⟨cons hstep (Classical.choice (ih tail))⟩)
 
 /-- An unlabeled `InfiniteTrace` over a labeled step lifts to an `InfRuns`.
 Events are chosen by `Classical.choice`. -/

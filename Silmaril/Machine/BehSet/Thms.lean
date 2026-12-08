@@ -126,15 +126,20 @@ theorem PrefixClosed.sup {A B : FinBehSet Event}
 /-- Indexed intersection preserves prefix closure. -/
 theorem PrefixClosed.iInf {ι : Type*} {f : ι → FinBehSet Event}
     (h : ∀ i, PrefixClosed (f i)) : PrefixClosed (⨅ i, f i) := by
-  intro ts ts' hmem i
+  -- ⨅ i, f i = sInf (Set.range f), so membership unfolds to ∀ s ∈ Set.range f, x ∈ s
+  intro ts ts' hmem
+  intro s hs
+  obtain ⟨i, rfl⟩ := Set.mem_range.mp hs
   exact h i ts ts' (iInf_le f i hmem)
 
 /-- Indexed union preserves prefix closure. -/
 theorem PrefixClosed.iSup {ι : Type*} {f : ι → FinBehSet Event}
     (h : ∀ i, PrefixClosed (f i)) : PrefixClosed (⨆ i, f i) := by
+  -- ⨆ i, f i = sSup (Set.range f), so membership unfolds to ∃ s ∈ Set.range f, x ∈ s
   intro ts ts' hmem
-  have ⟨i, hi⟩ : ∃ i, ts ++ ts' ∈ f i := by simpa only [Set.mem_iUnion] using hmem
-  simpa only [Set.mem_iUnion] using ⟨i, h i ts ts' hi⟩
+  obtain ⟨t, ht, hts⟩ := hmem
+  obtain ⟨i, rfl⟩ := Set.mem_range.mp ht
+  exact le_iSup f i (h i ts ts' hts)
 
 end PrefixClosedLattice
 
