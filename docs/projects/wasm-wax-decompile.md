@@ -2456,6 +2456,33 @@ The `_normalized_spec` corollaries add the swap permutation, the non-export fiel
 `n = "g"` from `gConstI32Exp_bytesClosed_encoded`, the `i64` instance with the name `"g\"é"`,
 and (`ExportNormalize.Tests`) stability on three exports, two of them of one global.
 
+### Export-index premises for decoded modules (`ExportBounds`)
+
+`ExportOrder` and `ExportNormalize` take two premises on a module: **capacity**
+(`nfi m + m.funcs.length ≤ 2^32` and `ngi m + m.globals.length ≤ 2^32`, exactly
+`(fieldTargets m).Nodup`) and **targets** (every export targets an element of
+`fieldTargets m`). `Decompile/ExportBounds` discharges them for decoded modules, keeping decoding
+and validation apart. It is a client of the public `decodeModule_sound`/`Encodes` grammar and of
+`Validation.ModuleOk`, and changes neither.
+
+* **Decoding alone gives capacity** (`decode_bounds`, `fieldTargets_nodup_of_decode`), with no
+  size, validation or fuel premise. Every section's byte length is a `u32` (`Section`), and each
+  import, global and code entry takes at least two bytes, so imports, globals and function bodies
+  each number below `2^31`.
+* **Decoding does not give targets.** `readExport` reads indices of all five kinds with no range
+  check. `ExportBounds.Tests` decodes a module exporting `func 5` with one function: capacity
+  holds, the export is not a field target, and the module is invalid.
+* **Validation gives target ranges** (`exportTargets_of_valid`): `ExportOk` places a function
+  export below `nfi m + m.funcs.length` and a global export below `ngi m + m.globals.length`. For
+  a valid module the target premise holds **exactly** when every export is a function or global
+  export (`exportTargets_iff_of_valid`, `FieldKindExports`). This kind condition is the one
+  additional premise. It cannot be dropped: `ExportBounds.Tests` decodes a **valid** module with
+  a memory export, for which the target premise fails and normalization would drop the export.
+* **Composition** (`normalize_of_decode`, `NormalizedRoundTrip.spec_of_decode`): for a decoded,
+  valid module with only function and global exports, the permutation, stability, idempotence and
+  field-order results hold with no other premise. Normalization itself is unchanged, and exact
+  export order is still not preserved.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
