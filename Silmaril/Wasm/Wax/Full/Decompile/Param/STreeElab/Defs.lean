@@ -20,9 +20,11 @@ top-level `if` of `IteElabFunc`.
   from `c`, then takes its result cell `c + c.cells`, then numbers its then-branch from
   `c + c.cells + 1` and its else-branch after that (`IteElabFunc.iteTyped`).
 * `STree.cells e`: how many cells that is. `STree.cell e c`: the cell of `e`'s value.
-* `STree.depth e`: the dispatcher fuel `e` needs beyond one. Operators and blocks cost one level.
-  An `if` costs **two**: no check mode handles a declared-result `if`, so in check position
-  production runs `elabAt` one level down and then checks the result (`elabCheckedAt_ite`).
+* `STree.elabDepth e`: the elaboration dispatcher fuel `e` needs beyond one. Operators and
+  blocks cost one level. An `if` costs **two**: no check mode handles a declared-result `if`,
+  so in check position production runs `elabAt` one level down and then checks the result
+  (`elabCheckedAt_ite`). The name differs from the lowering side's `STree.depth`
+  (`STreeTypedLower`), where an `if` costs one.
 * `STree.isNest e`: `e` is a block or an `if`. Production elaborates exactly these in check
   position when they trail a block or branch (`classifyTrailing`).
 * `STreeRuns m env s r k`: the run `m` from `s` returns `r`, changes only the store and
@@ -72,11 +74,11 @@ def STree.cell : STree → Nat → Nat
   | .ite c _ _, c0 => c0 + c.cells
 
 /-- The dispatcher fuel beyond one: operators and blocks add one level, an `if` two. -/
-def STree.depth : STree → Nat
+def STree.elabDepth : STree → Nat
   | .local _ => 0
-  | .bin _ a b => max a.depth b.depth + 1
-  | .blk e => e.depth + 1
-  | .ite c a b => max c.depth (max a.depth b.depth) + 2
+  | .bin _ a b => max a.elabDepth b.elabDepth + 1
+  | .blk e => e.elabDepth + 1
+  | .ite c a b => max c.elabDepth (max a.elabDepth b.elabDepth) + 2
 
 /-- A block or an `if`. -/
 def STree.isNest : STree → Bool

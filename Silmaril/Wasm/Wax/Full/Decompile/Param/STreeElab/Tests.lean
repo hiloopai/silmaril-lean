@@ -20,7 +20,7 @@ def stRep : STree :=
     (.blk (.ite (.local 1) (.local 0) (.local 1)))
     (.bin .rotl (.local 0) (.local 1))
 
-example : stRep.depth = 5 := by decide
+example : stRep.elabDepth = 5 := by decide
 example : stRep.cells = 4 + 1 + 5 + 2 := by decide
 example : stRep.isNest = true := rfl
 

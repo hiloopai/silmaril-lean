@@ -12,7 +12,7 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamSTreeElab
 **The induction** (`elab_sTree`). Its subject is a shaped tree `i` (`STree.Shaped e i`, at any
 locations and hints): leaves, integer operators (rotations included), value blocks and value
 `if`s, **nested at any depth**. That includes an `if` inside a block, inside a branch, or as
-another `if`'s condition. For every fuel `n ≥ e.depth`, the state `s` must satisfy:
+another `if`'s condition. For every fuel `n ≥ e.elabDepth`, the state `s` must satisfy:
 * `LocalsTyped s T`, with `T = ⟨Convert.numType (.int .i32), none⟩`: the parameters `x_0`, `x_1`
   are bound, initialized and typed `T`;
 * `StoreDesc s.store`: store links point down;
@@ -29,7 +29,7 @@ A block or `if` (`e.isNest`) also elaborates in **check position**, by `elabChec
 production checks when they trail a block or a branch.
 
 **Fuel.** There is no fixed cap: the statement holds at the dispatcher's own `n + 1` for every
-`n ≥ e.depth`. An `if` costs two levels in `STree.depth`, because no check mode handles a
+`n ≥ e.elabDepth`. An `if` costs two levels in `STree.elabDepth`, because no check mode handles a
 declared-result `if`: in check position production runs `elabAt` one level down and then checks
 the result (#9517's `elabCheckedAt_ite`).
 
@@ -122,7 +122,7 @@ theorem STree.get_cell (e : STree) (st : Store) (c : Nat) (U : IValType)
 /-- **The `STree` induction**, in synthesis position and, for a block or `if`, check position. -/
 theorem elab_sTree (fr : List (String × String × Bool)) (cd : Bool) (env : ModuleEnv)
     {e : STree} {i : Instr Loc} (hsh : STree.Shaped e i) :
-    ∀ n, e.depth ≤ n → ∀ s, LocalsTyped s ⟨Convert.numType (.int .i32), none⟩ →
+    ∀ n, e.elabDepth ≤ n → ∀ s, LocalsTyped s ⟨Convert.numType (.int .i32), none⟩ →
       StoreDesc s.store → s.reachable = true → s.blockArgs = #[] →
       STreeRuns (elabAt (configWith fr cd) (n + 1) i) env s
           (e.typedAt i s.store.nodes.size) e.cells ∧
@@ -136,7 +136,7 @@ theorem elab_sTree (fr : List (String × String × Bool)) (cd : Bool) (env : Mod
 checked, anything else synthesized. Production runs the `if` branches and a synthesis-position
 block's body this way. -/
 theorem seqWith_sTree (fr : List (String × String × Bool)) (cd : Bool) (env : ModuleEnv)
-    {e : STree} {i : Instr Loc} (hsh : STree.Shaped e i) (m : Nat) (hd : e.depth ≤ m)
+    {e : STree} {i : Instr Loc} (hsh : STree.Shaped e i) (m : Nat) (hd : e.elabDepth ≤ m)
     (X : State) (hs : LocalsTyped X ⟨Convert.numType (.int .i32), none⟩)
     (hds : StoreDesc X.store) :
     ∃ st', ((seqWith (elabAt (configWith fr cd) (m + 1)) [i]

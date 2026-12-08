@@ -16,7 +16,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.ConstReloc.Thms
 /-! # Proofs: production elaboration of nested `STree` instructions
 
 See `Silmaril.Wasm.Wax.Full.Decompile.Param.STreeElab.Thms` for the statements. `elab_shaped` is
-by induction on `STree.Shaped`, with the claim for every fuel `n ≥ e.depth`:
+by induction on `STree.Shaped`, with the claim for every fuel `n ≥ e.elabDepth`:
 * **leaf, operator, rotation**: as `BTreeElab`'s induction (`elabAt_get_local`,
   `elabAt_binOp_num`/`elabAt_binOp_int`, `elabAt_rot_cfg`, `merge_inv`);
 * **block**: #9445's `elabAt_block` / `elabCheckedAt_block`, with the body's `seqWith` step from
@@ -324,7 +324,7 @@ theorem ite_step (fr : List (String × String × Bool)) (cd : Bool) (env : Modul
 /-- **The `STree` induction.** -/
 theorem elab_shaped (fr : List (String × String × Bool)) (cd : Bool) (env : ModuleEnv)
     {e : STree} {i : Instr Loc} (hsh : STree.Shaped e i) :
-    ∀ n, e.depth ≤ n → Hyp fr cd env e i n := by
+    ∀ n, e.elabDepth ≤ n → Hyp fr cd env e i n := by
   have hT : T.typ = .i32 ∨ T.typ = .i64 := Or.inl rfl
   induction hsh with
   | «local» k x info hints hx =>
@@ -341,8 +341,8 @@ theorem elab_shaped (fr : List (String × String × Bool)) (cd : Bool) (env : Mo
       rw [Array.getElem?_push_lt hj, ← Array.getElem?_eq_getElem hj]
   | bin o a b op ia ib info hints hop ha hb iha ihb =>
     intro n hn s hs hd hr hba
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp only [STree.depth] at hn; omega⟩
-    simp only [STree.depth] at hn
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp only [STree.elabDepth] at hn; omega⟩
+    simp only [STree.elabDepth] at hn
     obtain ⟨st1, su1, hA, hs1z, hi1, hag1⟩ := (iha m (by omega) s hs hd hr hba).1
     have hs1 : LocalsTyped { s with store := st1, seqUninit := su1 } _ :=
       fun k => LocalsTyped.transfer hs hd st1 (by omega) hag1 k
@@ -383,8 +383,8 @@ theorem elab_shaped (fr : List (String × String × Bool)) (cd : Bool) (env : Mo
       | exact ⟨st2, su2, num (by simp [← hop]), by omega, hi12, hagree⟩
   | rot o a b mth finfo fhints ia ib info hints hop hm ha hb iha ihb =>
     intro n hn s hs hd hr hba
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp only [STree.depth] at hn; omega⟩
-    simp only [STree.depth] at hn
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp only [STree.elabDepth] at hn; omega⟩
+    simp only [STree.elabDepth] at hn
     obtain ⟨st1, su1, hA, hs1z, hi1, hag1⟩ := (iha m (by omega) s hs hd hr hba).1
     have hs1 : LocalsTyped { s with store := st1, seqUninit := su1 } _ :=
       fun k => LocalsTyped.transfer hs hd st1 (by omega) hag1 k
@@ -419,8 +419,8 @@ theorem elab_shaped (fr : List (String × String × Bool)) (cd : Bool) (env : Mo
     rw [hmi.2.1]; simp only [STree.cells]; omega
   | blk e ie bl info hints he ihe =>
     intro n hn s hs hd hr hba
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp only [STree.depth] at hn; omega⟩
-    simp only [STree.depth] at hn
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp only [STree.elabDepth] at hn; omega⟩
+    simp only [STree.elabDepth] at hn
     let c := s.store.nodes.size
     let st1 := (s.store.make (.valtype T)).2
     let L : LabelInfo := ⟨none, some #[c], [], false⟩
@@ -468,8 +468,8 @@ theorem elab_shaped (fr : List (String × String × Bool)) (cd : Bool) (env : Mo
       rfl
   | ite c a b ic ia ib tl el info hints hc ha hb ihc iha ihb =>
     intro n hn s hs hd hr hba
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by simp only [STree.depth] at hn; omega⟩
-    simp only [STree.depth] at hn
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by simp only [STree.elabDepth] at hn; omega⟩
+    simp only [STree.elabDepth] at hn
     refine ⟨ite_step fr cd env hc ha hb tl el info hints (m + 1) (ihc _ (by omega))
       (iha _ (by omega)) (ihb _ (by omega)) s hs hd hr hba, fun _ => ?_⟩
     obtain ⟨st', su, hE, hsz, hinv, hag⟩ := ite_step fr cd env hc ha hb tl el info hints m
