@@ -5,7 +5,9 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBytes.Tests
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallCycle.Thms
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBytes.Tests
 
-/-! # Checks: `LCallCycle` on `LCallValid`'s `good` instance
+/-! # Public statements and a concrete round trip for `LCallCycle`
+
+The statement tests cover arbitrary function lists and the original named `hd` argument.
 
 `good` has two mutually recursive `i32` functions, `f` with one declared local and `g` with none.
 * `decompile_good`: a kernel-checked instance of `decompileBytes_render_lcAst` with every premise
@@ -23,6 +25,37 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full.Decompile.Param.LCallValidTests
 open Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBytesTests
 open Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame
+
+example : ∀ (fs : List (String × LCFn)), LCTyped fs → (fs.map Prod.fst).Nodup →
+    fs.length < 2 ^ 32 →
+    (∀ p ∈ fs, p.2.nl ≤ Silmaril.Wasm.Binary.Core.Decode.maxLocals) →
+    (funcContent (lcPayload fs)).length < 2 ^ 32 →
+    (exportContent (lcPayload fs)).length < 2 ^ 32 →
+    (∀ bbs, List.Forall₂ (fun c bb => Binary.Decode.Emits (Binary.expr c.body) bb)
+      (lcPayload fs).code bbs → (codeContent (lcPayload fs) bbs).length < 2 ^ 32) →
+    (nameContentBytes (multiNames (lcFns fs)) true).length + 5 < 2 ^ 32 →
+    ∃ s p b, Render.render (lcAst fs) = .ok s ∧ parseBytes s.toUTF8 = .ok p ∧
+      SameUpToLoc p (lcAst fs) ∧ Pipeline.toOutput {} p = .ok (lcOutput fs) ∧
+      Binary.outputBytes (lcOutput fs) = .ok b ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (lcMod fs) ∧
+      Convert.decompileBytes b = .ok (lcAst fs) :=
+  @LCallCycle.decompileBytes_render_lcAst_total
+
+example (fs : List (String × LCFn)) (ht : LCTyped fs)
+    (hnd : (fs.map Prod.fst).Nodup) (hd : lcDepth fs + 3 ≤ Elab.dispatchFuel)
+    (hlen : fs.length < 2 ^ 32)
+    (hnl : ∀ p ∈ fs, p.2.nl ≤ Silmaril.Wasm.Binary.Core.Decode.maxLocals)
+    (hfun : (funcContent (lcPayload fs)).length < 2 ^ 32)
+    (hexp : (exportContent (lcPayload fs)).length < 2 ^ 32)
+    (hcode : ∀ bbs, List.Forall₂ (fun c bb => Binary.Decode.Emits (Binary.expr c.body) bb)
+      (lcPayload fs).code bbs → (codeContent (lcPayload fs) bbs).length < 2 ^ 32)
+    (hname : (nameContentBytes (multiNames (lcFns fs)) true).length + 5 < 2 ^ 32) :
+    ∃ s p b, Render.render (lcAst fs) = .ok s ∧ parseBytes s.toUTF8 = .ok p ∧
+      SameUpToLoc p (lcAst fs) ∧ Pipeline.toOutput {} p = .ok (lcOutput fs) ∧
+      Binary.outputBytes (lcOutput fs) = .ok b ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (lcMod fs) ∧
+      Convert.decompileBytes b = .ok (lcAst fs) :=
+  LCallCycle.decompileBytes_render_lcAst fs ht hnd (hd := hd) hlen hnl hfun hexp hcode hname
 
 /-- **Source text to bytes and back to WAX** at this instance, every premise discharged. -/
 theorem decompile_good : ∃ s p b, Render.render (lcAst good) = .ok s ∧

@@ -16,8 +16,8 @@ open Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame
 open Silmaril.Wasm.Wax.Full.Binary.Decode (Emits)
 
-theorem cycle (fs : List (String × LCFn)) (ht : LCTyped fs)
-    (hnd : (fs.map Prod.fst).Nodup) (hd : lcDepth fs + 3 ≤ Elab.dispatchFuel)
+theorem cycle_total (fs : List (String × LCFn)) (ht : LCTyped fs)
+    (hnd : (fs.map Prod.fst).Nodup)
     (hlen : fs.length < 2 ^ 32)
     (hnl : ∀ p ∈ fs, p.2.nl ≤ Silmaril.Wasm.Binary.Core.Decode.maxLocals)
     (hfun : (funcContent (lcPayload fs)).length < 2 ^ 32)
@@ -31,7 +31,7 @@ theorem cycle (fs : List (String × LCFn)) (ht : LCTyped fs)
       Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (lcMod fs) ∧
       Convert.decompileBytes b = .ok (lcAst fs) := by
   obtain ⟨s, p, b, hs, hp, ho, hb, hdec⟩ :=
-    decode_render_lcAst fs ht hnd hd hlen hnl hfun hexp hcode hname
+    decode_render_lcAst_total fs ht hnd hlen hnl hfun hexp hcode hname
   obtain ⟨s', p', hs', hp', hsame⟩ := CExprLCall.parseBytes_render_lcAst_same fs
   have hss : s' = s := by rw [hs] at hs'; exact (Except.ok.inj hs').symm
   subst hss
