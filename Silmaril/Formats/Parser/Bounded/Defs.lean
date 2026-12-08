@@ -150,6 +150,10 @@ theorem colimit_support :
     Limits.colimit (supportFunctor F) = ⨆ i, F.toFamily.support i :=
   FixedAST.colimit_eq_iSup (supportFunctor F)
 
+theorem limit_support :
+    Limits.limit (supportFunctor F) = ⨅ i, F.toFamily.support i :=
+  FixedAST.limit_eq_iInf (supportFunctor F)
+
 theorem sound_iSup {s : S} {a : A}
     (h : (⨆ i, F.toFamily.support i).rel s a) : F.toFamily.intended s a := by
   change (⨆ i, Outcome.successRel (F.toFamily.run i)) s a at h
@@ -195,6 +199,10 @@ def supportFunctor : I ⥤ FixedAST S A where
 theorem support_colimit :
     Limits.colimit (supportFunctor F) = ⨆ i, FixedAST.of (ParseCST.support (F.cst i)) :=
   FixedAST.colimit_eq_iSup (supportFunctor F)
+
+theorem support_limit :
+    Limits.limit (supportFunctor F) = ⨅ i, FixedAST.of (ParseCST.support (F.cst i)) :=
+  FixedAST.limit_eq_iInf (supportFunctor F)
 
 end CSTFamily
 
