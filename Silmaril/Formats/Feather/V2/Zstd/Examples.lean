@@ -19,11 +19,12 @@ step together with its soundness theorem: the index and footer, the Schema and
 record metadata, the expansion of every descriptor (including the compressed
 block of descriptor 3), and the typed columns.
 
-The checker's own run, `readFile {} feather`, remains a test. The Schema
-name-byte preflight inside `BodyCompression.readBatch` loops with
-`Std.Range.forIn'`, which is defined by well-founded recursion, and the kernel
-does not evaluate that loop. `BatchWire` does not contain that preflight, so
-the witness does not need it. -/
+`feather_read` is the checker run itself: the kernel evaluates
+`readFile {} feather`, including the Schema name-byte loop in
+`BodyCompression.readBatch` (with `import all Init.Data.Range.Basic` in the
+proof module). The two rejection theorems are checker results only. Without a
+completeness theorem they do not show that the corrupted files are outside
+`Rel`. -/
 
 namespace Silmaril.Formats.Feather.V2.Zstd.Examples
 
@@ -52,12 +53,21 @@ theorem feather_rel : Rel {} feather expected :=
 theorem feather_flat : flattenRel {} feather expected.flatten :=
   ⟨expected, feather_rel, rfl⟩
 
-/- Compiled tests. -/
+/-- The checker run returns exactly the expected ordered table. -/
+theorem feather_read : readAsExpected (readFile {} feather) = true :=
+  Proofs.Formats.Feather.V2.ZstdFixture.read
 
-/- The checker reads the expected ordered table: schema, nulls, signed values
-   and UTF-8 strings. `feather_rel` above is the kernel theorem; this line
-   tests the checker run itself. -/
-#guard (readFile {} feather).toOption == some expected
+/-- The checker rejects a corrupted sequence bitstream byte in descriptor 3's
+compressed block, attributing the failure to descriptor 3 of record 0. -/
+theorem corruptSequence_rejected : rejectsOffsets (readFile {} corruptSequence) = true :=
+  Proofs.Formats.Feather.V2.ZstdFixture.corruptSequence_rejected
+
+/-- The checker rejects a corrupted frame magic in descriptor 3, at that
+descriptor. -/
+theorem corruptMagic_rejected : rejectsOffsets (readFile {} corruptMagic) = true :=
+  Proofs.Formats.Feather.V2.ZstdFixture.corruptMagic_rejected
+
+/- Compiled tests. -/
 
 /- Every descriptor is a declared-size Zstd frame: none is empty or `-1`. -/
 #guard match BodyCompression.readBatch {} (feather.slice 16 168) (feather.slice 192 224)
@@ -66,13 +76,5 @@ theorem feather_flat : flattenRel {} feather expected.flatten :=
     | .zstd _ => true
     | _ => false
   | .error _ => false
-
-/- A corrupted sequence bitstream byte in descriptor 3's compressed block is
-   rejected by the checker at that descriptor. This is a checker result, not a
-   statement that the file is outside `Rel`. -/
-#guard rejectsOffsets (readFile {} corruptSequence)
-
-/- A corrupted frame magic in descriptor 3 is rejected at that descriptor too. -/
-#guard rejectsOffsets (readFile {} (patch feather 512 1 0))
 
 end Silmaril.Formats.Feather.V2.Zstd.Examples

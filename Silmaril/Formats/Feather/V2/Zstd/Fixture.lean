@@ -40,6 +40,15 @@ def expected : AbstractTable where
 (file offset 533) set to zero. -/
 def corruptSequence : KBytes := patch feather 533 1 0
 
+/-- The first byte of descriptor 3's Zstd frame magic (file offset 512) set to
+zero. -/
+def corruptMagic : KBytes := patch feather 512 1 0
+
+/-- The checker run on the fixture returns exactly the expected table. -/
+def readAsExpected : Except Error AbstractTable → Bool
+  | .ok table => decide (table = expected)
+  | .error _ => false
+
 /-- The record metadata of the fixture: a 144-byte body and these five
 original descriptors. -/
 def metadataAsExpected : Except BodyCompression.MetadataError BodyCompression.Metadata → Bool
