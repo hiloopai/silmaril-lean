@@ -731,8 +731,35 @@ caps on the consumed bytes and on the regenerated size. The proof rests on:
 * `FourStream.split_complete` and `decodeTable_complete`;
 * the header and envelope readers.
 
-The sequence-section readers are not yet complete, so
-`Task.CompressedBlockComplete` stays open.
+Sequence-table resolution is complete too
+(`SequenceTables.Repeat.resolve_complete`). Every section of the relation
+whose bytes fit the block's input capacity and whose count fits the command
+cap is resolved, with exactly the successor table state. That covers
+predefined, RLE, transmitted (FSE-compressed) and repeat descriptions. The
+proof rests on:
+
+* `LiteralBlock.readSequenceCount_complete`;
+* `FseTable.build_complete` and `selectPredefined_complete`;
+* `FseTable.NCount.read_complete` and `readTable_complete`, under the
+  normalized-count byte, accuracy-log and symbol caps (`Prefix.Valid`).
+
+`CompressedBlock.compressedBlockCompleteBounded_of` reduces the rest of the
+compressed-block reader to two open tasks:
+
+* `Task.PayloadComplete`: `SequenceDecode.readResolved` accepts every
+  payload of `PayloadWire`;
+* `Task.ExecuteComplete`: `Sequence.execute` accepts every `Runs` whose
+  prior history fits the window, whose repeat offsets are valid and whose
+  output fits the execution capacity.
+
+Those three execution bounds are reader-specific: the block relation does not
+carry them, so they are explicit premises of
+`Task.CompressedBlockCompleteBounded`. The frame relation bounds each block's
+output by the remaining budget. The history and offset bounds still have to
+be shown invariant along the frame's block chain before the bounded task can
+replace `Task.CompressedBlockComplete` in `decode_complete_of`. The unbounded
+task quantifies over every prior state and output size, so it stays open, and
+it is stronger than these reductions establish.
 
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
 `Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The

@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Compression.Zstd.FseTable.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.FseTable.Contracts
 import Silmaril.Proofs.Formats.Compression.Zstd.FseTable.Unique
+import Silmaril.Proofs.Formats.Compression.Zstd.FseTable.Complete
 
 /-! # Exact normalized distributions and safe FSE transitions -/
 
@@ -52,5 +53,20 @@ order, and each state has exactly one placement. -/
 theorem TableWire.unique {dist : Distribution} {table table' : Table} (wire : TableWire dist table)
     (wire' : TableWire dist table') : table = table' :=
   Proofs.Formats.Compression.Zstd.FseTable.Unique.tableWire_unique wire wire'
+
+/-- Completeness of `build`: a valid distribution and a well-formed table of
+the relation are built exactly. -/
+theorem build_complete {limits : Limits} {dist : Distribution} {table : Table}
+    (valid : dist.Valid limits) (wire : TableWire dist table) (formed : table.WellFormed dist) :
+    build limits dist = .ok table :=
+  Proofs.Formats.Compression.Zstd.FseTable.Complete.build_complete valid wire formed
+
+/-- Predefined mode selects the RFC table without consuming input. -/
+theorem selectPredefined_complete {limits : Limits} {alphabet : Alphabet} {input : List UInt8}
+    {table : Table} (valid : (predefined alphabet).Valid limits)
+    (wire : TableWire (predefined alphabet) table)
+    (formed : table.WellFormed (predefined alphabet)) :
+    selectPredefined limits alphabet 0 input = .ok (table, input) :=
+  Proofs.Formats.Compression.Zstd.FseTable.Complete.selectPredefined_complete valid wire formed
 
 end Silmaril.Formats.Compression.Zstd.FseTable
