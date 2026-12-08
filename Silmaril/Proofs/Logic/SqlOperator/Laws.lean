@@ -16,9 +16,7 @@ variable {BaseSorts : Type u}
 `QueryProofs.discreteFunctor_ext` in `RelationalQuery`. -/
 theorem discreteFunctor_ext {α : Type*}
     {F G : (Discrete α) ⥤ (Discrete α)}
-    (h : ∀ a : Discrete α, F.obj a = G.obj a) : F = G := by
-  apply Functor.ext h
-  intros
-  apply @Subsingleton.elim _ (Discrete.instSubsingletonDiscreteHom _ _)
+    (h : ∀ a : Discrete α, F.obj a = G.obj a) : F = G :=
+  Functor.ext h
 
 end Silmaril.Logic.SqlOperator.Proofs
