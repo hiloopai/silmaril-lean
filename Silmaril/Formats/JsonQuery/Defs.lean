@@ -287,6 +287,25 @@ def readStepToJqExpr (base : Jq.Expr) : JsonPathProfile.ReadStep → Jq.Expr
 def readPathToJqExpr (path : JsonPathProfile.ReadPath) : Jq.Expr :=
   path.foldl readStepToJqExpr .identity
 
+/-- Translate one typed `JsonStep` into a typed `Jq.PathSeg`. -/
+def jsonStepToJqPathSeg : JsonStep → Jq.PathSeg
+  | .key name => .field name
+  | .index i => .index (Int.ofNat i)
+
+/-- Translate a typed `JsonPath` into a typed `Jq.JqPath`. -/
+def jsonPathToJqPath (path : JsonPath) : Jq.JqPath :=
+  path.map jsonStepToJqPathSeg
+
+/-- Translate one `JsonPathProfile.ReadStep` (including end-relative `$[#-d]` / `$[-d]`)
+into a typed `Jq.PathSeg`. -/
+def readStepToJqPathSeg : JsonPathProfile.ReadStep → Jq.PathSeg
+  | .absolute step => jsonStepToJqPathSeg step
+  | .fromEnd d => .index (-Int.ofNat d.val)
+
+/-- Translate a `JsonPathProfile.ReadPath` into a typed `Jq.JqPath`. -/
+def readPathToJqPath (path : JsonPathProfile.ReadPath) : Jq.JqPath :=
+  path.map readStepToJqPathSeg
+
 /-! ## Document decoders (preserving `JsonDocError`) -/
 
 /-- Decode strict UTF-8 bytes and parse as `Lean.Json`. -/

@@ -101,4 +101,40 @@ def wlen32 : BTree → Nat
   | .bin _ a b => wlen32 a + wlen32 b + 1
   | .blk e => wlen32 e + 3
 
+/-! ## With one memory (memory32 profile)
+
+`oneFuncMemOut n mx body` is `oneFuncOut body` with one memory: `i32`-addressed, not shared, with
+the default page size, minimum `n` and optional maximum `mx`. Both bounds are below `2 ^ 32`, so
+the limits are encoded with `u32` bounds, which every set of encoding forms accepts. -/
+
+/-- The target limits of the memory. -/
+def memLimits (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32))) : Target.Limits :=
+  { min := n.val, max := mx.map (·.val) }
+
+/-- The output with one memory. -/
+def oneFuncMemOut (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32))) (body : List BInstr) : Output :=
+  { payload := { oneFuncPayload body with memories := [memLimits n mx] },
+    metadata := { names := oneFuncNames } }
+
+/-- The bytes of the limits: the flag, the minimum, then the maximum if any. -/
+def limBytes (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32))) : List UInt8 :=
+  [if mx.isSome then 1 else 0] ++ uleb n.val ++ ((mx.map fun m => uleb m.val).getD [])
+
+/-- The memory section: id 5, its size, one entry. -/
+def memSecBytes (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32))) : List UInt8 :=
+  [5] ++ uleb ([1] ++ limBytes n mx).length ++ ([1] ++ limBytes n mx)
+
+/-- The writer's bytes for `oneFuncMemOut n mx body`, where `bb` is the body's expression
+bytes: the type and function sections, the memory section, then the export, code and `name`
+sections. -/
+def frameMemBytes (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32))) (bb : List UInt8) : List UInt8 :=
+  headBytes.take 21 ++ memSecBytes n mx ++ headBytes.drop 21 ++
+    ([10] ++ uleb (codeContent bb).length ++ codeContent bb) ++ nameSecBytes
+
+/-- The Core module: `treeMod .i32 code` with the one memory. -/
+def memMod (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32))) (code : List Silmaril.Wasm.Instr) :
+    Silmaril.Wasm.Module :=
+  { treeMod .i32 code with
+    memories := [⟨.i32, ⟨⟨n.val, by omega⟩, mx.map fun m => ⟨m.val, by omega⟩⟩⟩] }
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter

@@ -10,10 +10,13 @@ public section
 
 /-! # Subtyping laws of a well-formed type environment, and module contexts
 
-In a well-formed environment (`TypeEnv.Wf`, decided by `checkWf`), heap-type and value
-matching are transitive. A module context's subtyping (the reflexive closure of
-`valSub`) then satisfies every law `Decl` needs (`moduleCtx_subLaws`). So the checker
-returns principal results on module contexts (`checkSeq_principal_module`).
+In a well-formed environment (`TypeEnv.Wf`, decided by `checkWf`), defined-type matching
+`defSub` is following declared supertypes (`Up`) to an equivalent type (`defSub_iff`,
+with `eqv_iff` for equivalence); the sound direction holds for `defSubN` in any
+environment (`defSubN_sound`). Heap-type and value matching are transitive. A module
+context's subtyping (the reflexive closure of `valSub`) then satisfies every law `Decl`
+needs (`moduleCtx_subLaws`). So the checker returns principal results on module contexts
+(`checkSeq_principal_module`).
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Validate
@@ -21,6 +24,24 @@ namespace Silmaril.Wasm.Wax.Full.Validate
 open Target
 
 namespace TypeEnv
+
+/-- Type-index equivalence is equality of canonical representatives, both in range. -/
+theorem eqv_iff {E : TypeEnv} {x y : Nat} :
+    E.eqv x y = true ↔ x < E.canon.size ∧ y < E.canon.size ∧ E.canon[x]! = E.canon[y]! :=
+  Proofs.Wasm.Wax.Full.Compile.Validate.TypeEnv.eqv_iff
+
+/-- **Soundness of bounded defined-type matching**, with no well-formedness premise: if
+`defSubN n x y` holds, following declared supertypes from `x` reaches a type equivalent to
+`y`. -/
+theorem defSubN_sound {E : TypeEnv} {n x y : Nat} (h : E.defSubN n x y = true) :
+    ∃ z, Up E x z ∧ E.eqv z y = true :=
+  Proofs.Wasm.Wax.Full.Compile.Validate.TypeEnv.defSubN_sound h
+
+/-- **Defined-type subtyping, declaratively**: in a well-formed environment, `x` matches `y`
+exactly when following declared supertypes from `x` reaches a type equivalent to `y`. -/
+theorem defSub_iff {E : TypeEnv} (W : E.Wf) {x y : Nat} :
+    E.defSub x y = true ↔ ∃ z, Up E x z ∧ E.eqv z y = true :=
+  Proofs.Wasm.Wax.Full.Compile.Validate.TypeEnv.defSub_iff W
 
 theorem checkWf_iff (E : TypeEnv) : E.checkWf = true ↔ E.Wf :=
   Proofs.Wasm.Wax.Full.Compile.Validate.TypeEnv.checkWf_iff

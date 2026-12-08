@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Syntax.Defs
+public import Silmaril.Wasm.Wax.Full.Elab.Lane.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Input.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Stack.Defs
 
@@ -43,13 +44,13 @@ not just an equivalent one. It therefore never relies on a peephole fusion or re
   to one constant. Floats are written in exact hexadecimal, with `inf` and `nan:0x…` for
   their payloads.
 * **Names.** Names are generated from indices, in disjoint shapes:
-  - types `t_i`, functions `f_i`, globals `g_i`, locals and parameters `x_i`;
+  - types `t_i`, functions `f_i`, memories `m_i`, globals `g_i`, locals and parameters `x_i`;
   - labels `l_d`, where `d` is the nesting depth.
 
   None of these shapes is a keyword or a built-in type name. The `name` section is not
   used yet.
 * **Locals** are declared up front, one `let x_i: t;` each, in index order.
-* **Fields.** The order is types, then imports, then globals, then functions. Each part
+* **Fields.** The order is types, imports, memories, globals and functions. Each part
   keeps its index order. Exports are attributes, so their order in the export section is
   this field order. A module whose export section is in a different order is
   out of domain (`exportOrder`).
@@ -60,19 +61,22 @@ The following are converted:
 
 - Types: function types, one per recursion group, final, with no supertypes.
 - Imports and exports of functions and globals.
+- Defined memories, as plain `memory` fields with their limits and exports.
 - Globals.
 - Functions.
 - The start function.
 - Instructions:
   - numeric scalar instructions;
   - locals and globals;
+  - `memory.size`, `memory.grow`, `memory.fill` and `memory.copy` on defined memories
+    (cross-memory copy requires operands that pass the elaborator's hole-order check);
   - `drop`, `nop`, `unreachable`, and untyped `select`;
   - `block`, `loop` and `if`, with an empty or single-value block type;
   - `br`, `br_if`, `br_table` and `return`, carrying at most one value;
   - `call`.
 
-Everything else is rejected with `outOfDomain`. This covers memories, tables, data, element
-segments, tags, GC types and instructions, references, SIMD, exceptions, typed `select`,
+Everything else is rejected with `outOfDomain`. This covers memory imports, other memory
+instructions, tables, data, element segments, tags, GC types and instructions, references, SIMD, exceptions, typed `select`,
 and block types with parameters. Later slices extend the domain.
 -/
 
@@ -112,6 +116,7 @@ def method (name : String) (recv : Instr Loc) (args : List (Instr Loc)) : Instr 
 def typeName (i : Nat) : String := s!"t_{i}"
 def funcName (i : Nat) : String := s!"f_{i}"
 def globalName (i : Nat) : String := s!"g_{i}"
+def memName (i : Nat) : String := s!"m_{i}"
 def localName (i : Nat) : String := s!"x_{i}"
 def labelName (d : Nat) : String := s!"l_{d}"
 
@@ -310,6 +315,32 @@ def node (tys : List Wasm.SubType) (d : Nat) (h : Wasm.Instr) (ops : List (Instr
   | .localTee x => pure (mk (.tee (ident (localName x.toNat)) (op 0)), [])
   | .globalGet x => pure (mk (.get (ident (globalName x.toNat))), [])
   | .globalSet x => pure (mk (.set (ident (globalName x.toNat)) none (op 0)), [])
+  -- Validation checks the index and address width. Since importField rejects memory imports,
+  -- this index also names the corresponding defined memory in memField.
+  | .memorySize x =>
+    match ops, bs with
+    | [], [] => pure (method "size" (mk (.get (ident (memName x.toNat)))) [], [])
+    | _, _ => unsupported "malformed memory.size node"
+  | .memoryGrow x =>
+    match ops, bs with
+    | [delta], [] => pure (method "grow" (mk (.get (ident (memName x.toNat)))) [delta], [])
+    | _, _ => unsupported "malformed memory.grow node"
+  | .memoryFill x =>
+    match ops, bs with
+    | [_, _, _], [] => pure (method "fill" (mk (.get (ident (memName x.toNat)))) ops, [])
+    | _, _ => unsupported "malformed memory.fill node"
+  | .memoryCopy dst src =>
+    match ops, bs with
+    | [_, _, _], [] =>
+      let recv := mk (.get (ident (memName dst.toNat)))
+      if dst = src then pure (method "copy" recv ops, [])
+      else
+        -- The source name precedes the three stack operands. The elaborator counts it
+        -- as an emission in its hole-order check, even for a hole nested in an operand.
+        let call := method "copy" recv (mk (.get (ident (memName src.toNat))) :: ops)
+        if (Elab.beforeHole call).isSome then unsupported "cross-memory copy with a stack hole"
+        else pure (call, [])
+    | _, _ => unsupported "malformed memory.copy node"
   | .call f => pure (mk (.call (mk (.get (ident (funcName f.toNat)))) ops), [])
   | .intConst t b => pure (intLit t b, [])
   | .floatConst t b => pure (floatLit t b, [])
@@ -515,6 +546,15 @@ def funcField (m : Wasm.Module) (i : Nat) (f : Wasm.Func) (body : List Term) :
     (label, decls ++ stmts)
     (exportAttrs m (.func ⟨idx i⟩) ++ startAttrs m i)))
 
+/-- A defined memory as a field, with its export attributes. Core memories are plain: they
+carry an address type and limits only, so the field has no page size, no `shared` flag and no
+data. The limits are below `2 ^ 64` (`Fin (2 ^ 64)`), so `UInt64.ofNat` is exact. -/
+def memField (m : Wasm.Module) (i : Nat) (mt : Wasm.MemoryType) : Located (ModuleField Loc) :=
+  L (.memory (ident (memName i))
+    (match mt.address with | .i32 => .i32 | .i64 => .i64)
+    (some (UInt64.ofNat mt.limits.min.val, mt.limits.max.map fun x => UInt64.ofNat x.val))
+    none false [] (exportAttrs m (.memory ⟨idx i⟩)))
+
 /-- The export section a field list lowers to: each field's export attributes, in field
 order. -/
 def loweredExports (m : Wasm.Module) (nfi ngi : Nat) : List Wasm.Export :=
@@ -524,9 +564,10 @@ def loweredExports (m : Wasm.Module) (nfi ngi : Nat) : List Wasm.Export :=
     | .func _ => (xs ++ [.func ⟨idx nf⟩], nf + 1, ng)
     | .global _ => (xs ++ [.global ⟨idx ng⟩], nf, ng + 1)
     | _ => (xs, nf, ng)) ([], 0, 0)).1
+  let memTargets := (List.range m.memories.length).map fun i => Wasm.ExternIdx.memory ⟨idx i⟩
   let globalTargets := (List.range m.globals.length).map fun i => Wasm.ExternIdx.global ⟨idx (ngi + i)⟩
   let funcTargets := (List.range m.funcs.length).map fun i => Wasm.ExternIdx.func ⟨idx (nfi + i)⟩
-  (importTargets ++ globalTargets ++ funcTargets).flatMap fun x =>
+  (importTargets ++ memTargets ++ globalTargets ++ funcTargets).flatMap fun x =>
     m.exports.filter fun e => e.index == x
 
 /-- **Decompile** a valid module to the full Wax AST. -/
@@ -550,10 +591,10 @@ def decompile (m : Wasm.Module) : M (Module Loc) := do
     pure (fs ++ [f], c')) ([], 0, 0)
   let globals ← m.globals.zipIdx.mapM fun (g, i) => globalField m (ngi + i) g
   let funcs ← (m.funcs.zip bodies).zipIdx.mapM fun ((f, b), i) => funcField m (nfi + i) f b
-  unless m.memories.isEmpty && m.tables.isEmpty && m.data.isEmpty && m.elems.isEmpty &&
-      m.tags.isEmpty do
-    unsupported "memories, tables, data, element segments or tags"
-  pure (types ++ imports ++ globals ++ funcs)
+  unless m.tables.isEmpty && m.data.isEmpty && m.elems.isEmpty && m.tags.isEmpty do
+    unsupported "tables, data, element segments or tags"
+  let mems := m.memories.zipIdx.map fun (mt, i) => memField m i mt
+  pure (types ++ imports ++ mems ++ globals ++ funcs)
 
 /-- **Decompile bytes**: certified decoding and validation (`Input.ofBytes`), then
 `decompile`. -/

@@ -61,6 +61,21 @@ theorem table_lzo : table.lookup 3 = none := rfl
 /-- Brotli (4) is unsupported by the default collection. -/
 theorem table_brotli : table.lookup 4 = none := rfl
 
+/-- A V2 page in a codec-0 column reads its value suffix as codec 0 too. -/
+theorem v2Codec_zero (isCompressed : Option Bool) : ScalarPage.v2Codec 0 isCompressed = 0 :=
+  Proofs.Formats.Parquet.PageBody.Collection.v2Codec_zero isCompressed
+
+/-- A codec-0 page body under `Holds` satisfies `HoldsWith t` for every collection
+whose codec-0 relation contains the identity. -/
+theorem holdsWith_of_holds_zero {t : Lossless.Table Lossless.Bytes Int} (admits : ∀ s, t.Decodes 0 s s)
+    {sizes : ScalarPage.Sizes} {version : ScalarPage.Version} {stored : List UInt8} {e : Expanded}
+    (h : Holds 0 sizes version stored e) : HoldsWith t 0 sizes version stored e :=
+  Proofs.Formats.Parquet.PageBody.Collection.holdsWith_of_holds_zero admits h
+
+/-- The default collection's codec-0 relation contains the identity. -/
+theorem table_admits_identity (s : List UInt8) : table.Decodes 0 s s :=
+  Proofs.Formats.Parquet.PageBody.Collection.table_admits_identity s
+
 /-- The payload decoder's successes are slices of the default collection. -/
 theorem payload_sound (bounds : Payload.Bounds) (codecId : Int) (input out : List UInt8)
     (h : Payload.decode bounds codecId input = .ok out) :

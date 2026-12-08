@@ -207,15 +207,15 @@ Declared limits (binary direction):
 | `stack-switching/symmetric_switch.wat` | roundtrip | the elem declare segment is not preserved but regenerated from ref.func uses in code order (undocumented): the input's declare func $ping $pong recompiles as declare func $pong $ping |
 | `stack-switching/symmetric_switch.wat` | faithful | the elem declare segment is regenerated in ref.func use order, as for roundtrip |
 
-Source direction (223 accepted cases of tests/wax-full/cases):
+Source direction (226 accepted cases of tests/wax-full/cases):
 
 | check | outcomes over the accepted source cases |
 |---|---|
-| roundtrip | bytes: 207, differs: 16 |
-| faithful | bytes: 213, differs: 10 |
-| names | lost 1 of 13: 1, lost 1 of 2: 1, lost 1 of 3: 2, lost 1 of 5: 1, lost 1 of 6: 1, lost 5 of 12: 1, lost 5 of 7: 1, lost 6 of 29: 1, ok: 214 |
-| custom | ok: 223 |
-| fixpoint | differs: 4, ok: 219 |
+| roundtrip | bytes: 210, differs: 16 |
+| faithful | bytes: 216, differs: 10 |
+| names | lost 1 of 13: 1, lost 1 of 2: 1, lost 1 of 3: 2, lost 1 of 5: 1, lost 1 of 6: 1, lost 5 of 12: 1, lost 5 of 7: 1, lost 6 of 29: 1, ok: 217 |
+| custom | ok: 226 |
+| fixpoint | differs: 4, ok: 222 |
 
 Declared limits (source direction, sources.toml):
 
@@ -399,6 +399,8 @@ The full-language modules are split between owners:
 
 - final function types, one per recursion group;
 - imports and exports of functions and globals;
+- defined plain memories (`i32` or `i64` addresses, with or without a maximum) and their
+  exports; see [Defined plain memories](#defined-plain-memories);
 - globals, functions and the start function;
 - scalar numeric instructions;
 - locals and globals;
@@ -422,9 +424,100 @@ Anything else is `outOfDomain` with a reason. The conversion aims at
   equal final function type, and not writable in a short form. Any other block type index
   is out of domain.
 - **Locals** are declared up front, in index order.
-- **Field order** is types, imports, globals, functions. Exports must appear in that order,
-  otherwise the module is out of domain.
+- **Field order** is types, imports, memories, globals, functions. Exports must appear in that
+  order, otherwise the module is out of domain.
 - **Out of domain:** typed `select`, which only an alias ascription can reproduce.
+
+### Defined plain memories
+
+`Convert.memField` writes the `i`-th defined memory as `memory m_i: at [min];` or
+`memory m_i: at [min, max];`, with its exports as `#[export = …]` attributes, and
+`Convert.decompile` places memories after imports and before globals. The renderer always prints
+the limits, because `memory m: i32;` would mean a minimum of one page. The Core memory type has
+only an address width and limits, so there is no shared flag or custom page size to drop.
+
+- **Size guards.** Input validation rejects limits above `2^16` pages for `i32` or `2^48` pages
+  for `i64`, or `min > max`, before conversion. Wax lowering rejects the same text with the same
+  bounds, so every memory the decompiler accepts lowers.
+- **Still out of domain:** memory imports, data segments, and every memory instruction (loads,
+  stores, `memory.size`, `memory.grow`, bulk memory). Tables, element segments and tags remain
+  out of domain too.
+- **Export order.** Recompilation lists exports field by field: exports of imported functions
+  and globals first, then memory exports, then exports of *defined* globals and functions. A
+  module is accepted only when its export section already has that order. Several exports of one
+  memory keep their input order. The usual LLVM order (the memory export first, with no imported
+  field exported) is accepted. The order is not preserved in general:
+  `ExportNormalize` can move exports into field order explicitly.
+- **Memory-free modules** decompile exactly as before (the memory list is empty).
+
+Evidence is in `RoundTrip/MemoryTests.lean`.
+- Production `RoundTrip.pipeline` maps each sample back to a module equal to it in every field
+  (`Bridge.moduleEq`, which `moduleEq_iff` proves equivalent to `=`).
+- Exact rendered text is checked for a memory-plus-function module and for a two-memory module.
+- The largest valid limits are `i32 [65536, 65536]` and `i64 [0, 2^48]`; one page above them is
+  rejected.
+- `[run, mem]` is rejected, and its normal form is `[mem, run]`.
+- A module with an imported function and a memory exports, in order, the import, the memory
+  twice (both name orders) and a defined function, and round-trips. A memory export before the
+  import export is rejected.
+- Memory imports, data segments and `memory.size` are rejected.
+
+These are evaluated checks (`#guard`); the export-order rejection and the normal form are also
+kernel-checked. No parametric round-trip theorem covers memories yet, and none is claimed.
+
+**Parametric source side (`Param/MemPlain`).** For a plain memory field, these are proved for
+every name `x` with `IdentOk x ':'`, either address type and all `u64` limits:
+- production `Render.field` prints the line `memory x: at [lo(, hi)];` (`render_mem`);
+- the line is a context-free lexer segment (`textSeg_mem`);
+- production `moduleField` reads it back at any fuel `≥ 2` (`fieldCursor_mem`, an internal cursor
+  lemma about `moduleField`'s own fuel argument);
+- the parser's `u64OfIntLiteral?` reads every decimal `u64` back exactly
+  (`u64OfIntLiteral_toString`).
+
+`parseString_render_mem` composes these for the one-field module: production `Render.render`,
+then `parseString`, gives it back up to locations. `memField_memPlainMod` ties it to production
+`Convert.memField` on `memPlainMod mt` (one defined memory, nothing else), and
+`parseString_render_memPlain` states the result for every Core memory type. `parseString` supplies
+its own fuel, so these module results have no caller fuel premise. The tests compare production
+`Convert.decompile (memPlainMod mt)` with `[memPlainTarget mt]` by derived structural `BEq` on
+samples; that is evaluated, not proved.
+
+**Parametric compile side (`Param/MemPlainLower`).** Production `Lower.lowerModule`,
+`Resolve.module_ {}` and `Bridge.toCoreModule` (`RoundTrip.compileCore`) are proved on the located
+one-memory module `memAstAt x a lo hi l0 l1`, for every name, address type, `u64` limits and
+location (`lowerModule_memAstAt`, `compileCore_memAstAt`). The premise is production's own limits
+check `Check.checkMemory`, which `checkMemory_of_valid` discharges from Core's
+`MemoryType.Valid`. `memAstAt_of_reloc` shows every module equal to the field up to locations has
+this form, so `compileCore_memPlain` holds for every parse result: under `mt.Valid`, it compiles
+to `memPlainMod mt`. `render_parse_compile_memPlain` composes render, `parseString` and
+`compileCore`. There is no fuel premise, and no instruction dispatcher is involved. The tests
+evaluate that production rejects invalid limits; that converse is not proved.
+
+**Round trip (`Param/MemPlainRoundTrip`).** Under `mt.Valid`:
+- production `Validation.validate?` accepts `memPlainMod mt` (`validate_memPlain`);
+- production `Convert.decompile` returns exactly `[memPlainTarget mt]` (`decompile_memPlain`);
+- production `RoundTrip.pipeline` returns `memPlainMod mt` (`pipeline_memPlain`), so every
+  decoder-accepted encoding closes (`bytesClosed_memPlain`).
+
+There is no fuel premise. The tests evaluate that decompile rejects invalid limits; that converse is
+not proved.
+
+**Bytes (`Param/MemPlainBytes`, `Param/MemPlainBytesRoundTrip`).** Under `mt.Valid`, three
+separate claims, each named by its kind:
+- **encoder success, exact bytes:** production `encodeModule?` writes exactly
+  `header ++ memSec mt` (`encodeModule_memPlain`);
+- **a decoder-accepted witness:** production `decodeModule` reads those bytes as `memPlainMod mt`
+  (`decode_memPlain`);
+- **same-witness agreement:** the encoder's own output is that witness (`encode_decode_memPlain`).
+
+Composed with `bytesClosed_memPlain` through `bytesClosed_encoded`:
+- every accepted encoding goes through production decompile, render, parse and compile back to
+  `memPlainMod mt` and re-encodes to `header ++ memSec mt`, its canonical form
+  (`bytesClosed_encoded_memPlain`);
+- on the encoder's own bytes, the whole cycle returns exactly those bytes
+  (`bytes_roundTrip_memPlain`).
+
+No fuel premise. The converse (rejection of invalid memories) is not claimed.
 
 ### Evidence
 
@@ -1979,8 +2072,11 @@ Task.lowerBT t e` proves that production `Lower.lowerModule` returns exactly `bt
 every module `SameUpToLoc` the decompiled AST `bAst t e`.
 
 The bound `hd` is shared by both production dispatchers. It gives elaboration's
-`e.depth ≤ 99999` and lowering's `e.depth + 2 ≤ Lower.dispatchFuel`. The bound is real: both
-dispatchers stop at fuel `100000`.
+`e.depth ≤ 99999` and lowering's `e.depth + 2 ≤ Lower.dispatchFuel`. Elaboration's half is real:
+`Elab.elabAt` stops at fuel `100000`. Lowering's half is no longer needed. `lowerAt` falls back to
+an input-derived budget when its fuel runs out, and `Lower.Total.lowerAt_lanesWith` says
+`lowerAt (lanesWith L) n i = lowerWith (lanesWith L) i` at every fuel `n`. A lowering lemma at
+fuel `e.depth + 2` therefore holds for `lowerWith` with no bound.
 
 The proof composes:
 
@@ -2206,6 +2302,11 @@ The open work is to get those fixed points:
   reference/GC instructions and SIMD have no decompile round trip.
 * **Outside the decoder and AST.** Names and other custom sections, threads, stack switching, and
   the other features listed under *What the target decoder and AST do not cover*.
+* **Exact export order.** Production `decompile` rejects every module whose exports are not in
+  field order. `ExportNormalize` covers such modules only through explicit normalization, so the
+  output's export order can differ observably from the input's. A round trip that preserves the
+  original order (for example a module-level export list in Wax) remains open; no `Convert`
+  change is planned or claimed.
 
 ### One immutable `i64` constant global (`GlobalConstI64*`)
 
@@ -2275,6 +2376,226 @@ The stages are:
 * `Param/GlobalConstExpLower/Thms`: `lowerModule`, `resolveToCore` and `compileCore`;
 * `Param/GlobalConstExpRoundTrip/Thms`: the compositions above. `Tests` checks the statements,
   the `none` case, and the name `"g\"é"` (a quote and a non-ASCII character).
+
+### The `i64` constant global with an optional export (`GlobalConstI64Exp*`)
+
+`gConstI64Exp b exp` is `gConstI64 b`, with the export list replaced by
+`(exp.map (· ↦ global 0)).toList ++ ["run" ↦ func 0]`. For `exp = none` it is `gConstI64 b`
+(`gConstI64Exp_none`, by `rfl`). For every `b : BitVec 64` (both signs, `-2⁶³` and `2⁶³ - 1`
+included) and every `exp`:
+* `gConstI64Exp_pipeline (hexp : exp ≠ some "run")`: production
+  `RoundTrip.pipeline (gConstI64Exp b exp) = .ok (gConstI64Exp b exp)`. The `none` case is
+  the merged `gConstI64_pipeline`;
+* `bytesClosed_gConstI64Exp` (`bytesClosed_of_pipeline` on that fixed point) and
+  `gConstI64Exp_bytesClosed_encoded`, in the shape of `gConstI32Exp_bytesClosed_encoded`. The
+  latter also takes the **exact** encoder condition
+  `hsz : ∀ n, exp = some n → n.utf8ByteSize < 2 ^ 32 ∧ n.utf8ByteSize + (encU n.utf8ByteSize).length + 9 < 2 ^ 32`;
+* `gConstI64Exp_encode_ok_iff`: the production encoder succeeds **iff** that condition holds.
+
+The fixed point is through `RoundTrip.compileCore`, via `RoundTrip.pipeline`. It is not a
+statement about `Pipeline.compile`. The caller supplies **no fuel hypothesis**: the proofs
+unfold the elaboration and lowering dispatchers' internal caps. The premises are genuine
+production requirements:
+* `n ≠ "run"`: validation inside decompile requires distinct export names, and lowering's
+  module check rejects a duplicate export. The pipeline and `BytesClosed` need nothing else;
+* `L < 2 ^ 32 ∧ L + |encU L| + 9 < 2 ^ 32`, for the name's UTF-8 size `L`, is **exact** for
+  encoder success and used only there: the export vector has `L + |encU L| + 9` bytes
+  (`gConstI64Exp_exportVecBytes_length`), and the encoder writes `L` and that length as `u32`s.
+  Sufficiency feeds the merged `EncodeExportsThms` lemmas (`encVec_encExport_eq_ok`,
+  `encSection_eq_ok`) to the global-section envelope; necessity is
+  `exports_of_encodeModuleWith`. Unlike the `i32` lane's sufficient `L + 14 < 2 ^ 32`, nothing
+  is lost.
+
+**Domain restriction.** The global's export comes first. Production decompile rejects the
+order `["run" ↦ func 0, n ↦ global 0]`, and that order is not covered.
+
+The delta from the `i32` lane is the `i64` literal: a magnitude above `0xFFFFFFFF` is a
+`.largeInt` literal, and the `i64` lane's elaboration, `Check.constant` and lowering lemmas are
+reused unchanged. The delta from the unexported `i64` lane is the export attribute, handled by
+the `i32` lane's attribute lemmas. The stages are:
+* `Param/GlobalConstI64Exp/Thms`: decompile, the exact encoder condition, render, parse and the
+  located source prefix;
+* `LexInt/GConstI64Exp/Thms`: production `lex` of the rendered text;
+* `Param/GlobalConstI64ExpLower/Thms`: `lowerModule`, `resolveToCore` and `compileCore`;
+* `Param/GlobalConstI64ExpRoundTrip/Thms`: the compositions above. `Tests` checks the
+  statements, the `none` case, the name `"g\"é"` (a quote and a non-ASCII character), and the
+  fixed point and `BytesClosed` at `-2⁶³` and `2⁶³ - 1`.
+
+### Export order and the production export-section encoder (`ExportOrder`, `EncodeExports`)
+
+**What `decompile` accepts (`Decompile/ExportOrder`).** Production `Convert.decompile` writes each
+export as an attribute of its field, so the recompiled export section lists exports field by
+field (`Convert.loweredExports`). Before converting, `decompile` checks that the module's export
+section already has that order and otherwise fails with `"export order not reproducible by field
+order"`. `ExportsInFieldOrder m` is that check, with production's `nfi`/`ngi`.
+`fieldTargets m` lists the import targets (in import order), then one zero-based memory target per
+defined memory, then the defined globals, then the defined functions. The memory targets do not
+apply the offset of memory imports: they are the defined memories' indices only in the supported
+domain without memory imports, and outside it membership need not identify an actual defined
+memory.
+
+The proved statements are:
+* **Necessity (implication).** `exportsInFieldOrder_of_decompile`: `decompile m = .ok d` implies
+  `ExportsInFieldOrder m`. So `decompile_ne_ok_of_not_inFieldOrder` rejects every module that fails
+  the check.
+* **Exact form (iff, no premise).** `exportsInFieldOrder_iff` and `exportsInFieldOrder_iff_blocks`:
+  the check holds iff `loweredExports` returns the export section itself, that is, iff the section
+  equals its grouping by target in `fieldTargets` order. The `(name, index)` comparison loses
+  nothing, because an export is exactly that pair.
+* **Sortedness (iff, given `(fieldTargets m).Nodup`).** `exportsInFieldOrder_iff_sorted`: the
+  check holds iff every export targets an element of `fieldTargets m` and the exports are sorted
+  by the target's position, nondecreasing (`List.Pairwise` on `targetRank`). Preserved exactly:
+  exports grouped by target in import, memory, global, then function order, and each target's exports in
+  their original relative order. Names do not matter.
+* **Up to reordering (iff, given `(fieldTargets m).Nodup`).** `loweredExports_perm_iff`:
+  `loweredExports` is a `List.Perm` of the export section iff every export targets an element of
+  `fieldTargets m`. Table and tag exports, function and global indices beyond the imported and
+  defined ones, and memory indices at least `m.memories.length`, are dropped by `loweredExports`,
+  so the hypothesis excludes them.
+  `withFieldOrderExports m` (the section replaced by `loweredExports`) passes the check
+  (`withFieldOrderExports_inFieldOrder`), and its section is a permutation of `m`'s.
+  `withFieldOrderExports_eq_self_iff` shows it equals `m` exactly when `m` passes.
+
+* **When the `Nodup` hypothesis holds (iff, no premise).** `fieldTargets_nodup_iff`:
+  `(fieldTargets m).Nodup` iff `nfi m + m.funcs.length ≤ 2^32`,
+  `ngi m + m.globals.length ≤ 2^32` and `m.memories.length ≤ 2^32`. Up to reordering,
+  `fieldTargets m` is the function targets `idx 0, …, idx (nfi m + m.funcs.length - 1)`, the
+  global targets `idx 0, …, idx (ngi m + m.globals.length - 1)` and the memory targets
+  `idx 0, …, idx (m.memories.length - 1)` (`fieldTargets_perm`). The memory block is numbered
+  from `0` because `decompile` rejects memory imports. It models that supported domain, not the
+  memory index space of a module with memory imports: it does not apply the offset `k` of `k`
+  memory imports, and there membership need not identify an actual defined memory. `nfi` and `ngi` count
+  exactly the imports the fold numbers as functions and globals, and `Convert.idx` reduces modulo
+  `2^32`, so a larger index space repeats a target. The corollaries
+  `exportsInFieldOrder_iff_sorted_of_bounds`, `loweredExports_perm_iff_of_bounds`,
+  `withFieldOrderExports_inFieldOrder_of_bounds` and `withFieldOrderExports_perm_of_bounds` take
+  these three bounds in place of `(fieldTargets m).Nodup`.
+
+The bounds are not derived from validation or decompile success. `Validation.ModuleOk` checks
+each import, function and global separately and has no premise on their number, and `decompile`
+adds no count check, so no `Nodup` statement for every decompilable module is made.
+
+**Scope.** When the check fails, the reordered module is a **different Core module**
+(`withFieldOrderExports_eq_self_iff`). Different encoder bytes are established only for the
+concrete `b = 7` example below, not in general. No semantic or observational equivalence with
+the original is claimed; export order is observable, for example in a JS exports object.
+Passing the export check is necessary but not sufficient for `decompile`: input validation, the
+imported-start check, the memory/table/data/element/tag check and per-instruction conversion
+still apply. The exact representation results (Core fixed points, `BytesClosed`) stay limited
+to modules already in field order. `ExportOrder.Tests` checks this on two modules. Both are
+`gConstI32 b` with two exports:
+* `[g ↦ global 0, run ↦ func 0]`, which is #9889's `gConstI32Exp b (some "g")`, passes, and
+  `decompile` accepts it at `b = 7`;
+* `[run, g]` is rejected for every `b`, with production's exact error;
+* its reordering is the first module, and the two encode to different bytes at `b = 7`.
+
+**The production export-section encoder (`Binaryen/Exe/EncodeExports`).** These are generic
+facts about `Binaryen.Exe` (`encU32`, `encName`, `encExport`, `encVec`, `encSection`). They are
+stated as iff with the exact output. The closed forms `nameBytes`, `exportBytes`,
+`exportVecBytes` and `exportSectionBytes` are in `EncodeExportsDefs`.
+* `encU32 n` succeeds iff `n < 2^32` (output `encU n`).
+* `encName s` succeeds iff `s.utf8ByteSize < 2^32`.
+* `encExport e` succeeds iff the name fits. The index never fails, because `Idx` is below `2^32`
+  by type and `encIdx` is total.
+* `encList`/`encVec encExport es` succeeds iff every name fits (and, for `encVec`,
+  `es.length < 2^32`).
+* `encSection n c body` succeeds iff `c = 0` (output `[]`) or `body.length < 2^32`.
+* The export section as `encodeModuleWith?` builds it (`encVec encExport es >>= encSection 7
+  es.length`) succeeds iff every name fits and `(exportVecBytes es).length < 2^32`
+  (`exportSection_eq_ok`). The count bound follows from that.
+* Lengths: `exportBytes_length` is `|encU L| + L + 1 + |encU idx|` for a name of UTF-8 size `L`.
+  `exportVecBytes_length` is `|encU count|` plus the sum of the entry lengths. One shared
+  `encU_length_le_five` and `encU_length_pos` bound a `u32`'s LEB128 between 1 and 5 bytes.
+
+For the whole module only **necessity** is proved. If `encodeModuleWith? dc m` succeeds, every
+export name fits, the export vector's length is below `2^32`, and `exportSectionBytes m.exports`
+is an infix of the output (`exports_of_encodeModuleWith`). Module success also depends on every
+other section, so no module-level iff is stated. The per-family copies of these facts
+(`encU_length_le_five` in four proof modules, `exportSection` in the `XTree`/`KTrees` encoder
+proofs) are left unchanged. `EncodeExportsTests` re-derives `gConstI32`'s one-export section
+`[7, 7, 1, 3, 'r', 'u', 'n', 0, 0]`. It also gives the two-export section
+`[n ↦ global 0, "run" ↦ func 0]` for a symbolic name: it succeeds iff `L + |encU L| + 9 < 2^32`,
+with an `L + |encU L| + 9`-byte vector. `Binaryen` does not import `Wax`, so these examples
+restate the exports instead of importing the Wax modules.
+
+### Explicit export-order normalization (`ExportNormalize`, `GlobalConstExpNormalize`)
+
+**What it is.** A proof-only topic on top of `ExportOrder`. It does not change production
+`Convert`, and nothing reorders exports silently: production `RoundTrip.pipeline` still fails on
+every module not in field order (`pipeline_ne_ok_of_not_inFieldOrder`, via
+`exportsInFieldOrder_of_pipeline`). Normalization is the caller's explicit choice to run the
+pipeline on `withFieldOrderExports m`. `NormalizedRoundTrip m` says the pipeline (decompile,
+render, parse, `RoundTrip.compileCore`; not `Pipeline.compile`) maps that representative to
+itself.
+
+**Scope, stated precisely.**
+* **Non-export fields** are preserved with no premise: `SameExceptExports (withFieldOrderExports m)
+  m` holds by `rfl`, and `eq_iff_sameExceptExports` says two modules are equal iff they agree
+  there and on their export lists.
+* **Exports** are a permutation of `m`'s (`withFieldOrderExports_perm_of_bounds`), and for each
+  target the exports of that target keep their order (`withFieldOrderExports_filter`): only
+  exports of different targets are reordered, and names are never sorted. Normalization is
+  idempotent.
+* **Bounds.** Permutation and stability take `nfi m + m.funcs.length ≤ 2^32`,
+  `ngi m + m.globals.length ≤ 2^32`, `m.memories.length ≤ 2^32` (together exactly
+  `(fieldTargets m).Nodup`) and every export targeting an imported or defined function or global,
+  or a memory index below `m.memories.length` (a defined memory only when there are no memory
+  imports). The bounds are representational and not derived from
+  validation. No fuel premise appears.
+* `NormalizedRoundTrip.spec` packages the output: in field order, equal to `m` except for the
+  export section, which is a permutation of `m`'s, and `BytesClosed`.
+* Every existing pipeline fixed point is a normalized round trip with identity normalization
+  (`normalizedRoundTrip_of_pipeline`); on field-order modules the two notions coincide.
+
+**Not equivalence.** Export order is observable (JS API), and when `m` is not in field order the
+output differs from `m` (`normalized_ne_of_not_inFieldOrder`). No semantic or observational
+equivalence is claimed.
+
+**Instances (`Param/GlobalConstExpNormalize`).** `gConstI32ExpRev b n` and `gConstI64ExpRev b n`
+are the exported constant-global modules with the previously rejected order
+`["run" ↦ func 0, n ↦ global 0]`. For every `b` and `n`, production rejects them, and they
+normalize to `gConstI32Exp b (some n)` / `gConstI64Exp b (some n)` by `rfl`. For `n ≠ "run"`,
+`normalizedRoundTrip_gConstI32ExpRev` / `…I64ExpRev` hold: success comes from the landed fixed
+points `gConstI32Exp_pipeline` / `gConstI64Exp_pipeline`, not from an assumed pipeline result.
+The `_normalized_spec` corollaries add the swap permutation, the non-export fields and
+`BytesClosed`. The tests give positive bytes for the normalized `i32` module at `b = 7`,
+`n = "g"` from `gConstI32Exp_bytesClosed_encoded`, the `i64` instance with the name `"g\"é"`,
+and (`ExportNormalize.Tests`) stability on three exports, two of them of one global.
+
+### Export-index premises for decoded modules (`ExportBounds`)
+
+`ExportOrder` and `ExportNormalize` take two premises on a module: **capacity**
+(`nfi m + m.funcs.length ≤ 2^32`, `ngi m + m.globals.length ≤ 2^32` and
+`m.memories.length ≤ 2^32`, exactly `(fieldTargets m).Nodup`) and **targets** (every export targets an element of
+`fieldTargets m`). `Decompile/ExportBounds` discharges them for decoded modules, keeping decoding
+and validation apart. It is a client of the public `decodeModule_sound`/`Encodes` grammar and of
+`Validation.ModuleOk`, and changes neither.
+
+* **Decoding alone gives capacity** (`decode_bounds`, `fieldTargets_nodup_of_decode`), with no
+  size, validation or fuel premise. Every section's byte length is a `u32` (`Section`), and each
+  import, global and code entry takes at least two bytes, so imports, globals and function bodies
+  each number below `2^31`. Each memory entry takes at least one byte, so memories number below
+  `2^32`.
+* **Decoding does not give targets.** `readExport` reads indices of all five kinds with no range
+  check. `ExportBounds.Tests` decodes a module exporting `func 5` with one function: capacity
+  holds, the export is not a field target, and the module is invalid.
+* **Validation gives target ranges** (`exportTargets_of_valid`): `ExportOk` places a function
+  export below `nfi m + m.funcs.length`, a global export below `ngi m + m.globals.length` and a
+  memory export below `nmi m + m.memories.length`. For a valid module without memory imports
+  (`nmi m = 0`), the target premise holds **exactly** when every export is a function, global or
+  memory export (`exportTargets_iff_of_valid`, `FieldKindExports`). There are two additional
+  premises, and neither can be dropped:
+  - the kind condition: `ExportBounds.Tests` decodes a **valid** module with a table export, for
+    which the target premise fails and normalization would drop the export;
+  - `nmi m = 0`: a valid module exporting an **imported** memory fails the target premise
+    although its export is of a field kind.
+
+  A valid module exporting a defined memory satisfies both and normalizes with its export kept.
+* **Composition** (`normalize_of_decode`, `NormalizedRoundTrip.spec_of_decode`): for a decoded,
+  valid module without memory imports whose exports are all function, global or memory exports,
+  the permutation, stability, idempotence and field-order results hold with no other premise.
+  `spec_of_decode` still assumes `NormalizedRoundTrip m`. Normalization itself is unchanged, and exact
+  export order is still not preserved.
 
 ## Input stage
 

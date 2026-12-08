@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Compression.Zstd.FseTable.NCount.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.FseTable.NCount.Contracts
 import Silmaril.Proofs.Formats.Compression.Zstd.FseTable.NCount.Unique
+import Silmaril.Proofs.Formats.Compression.Zstd.FseTable.NCount.Complete
 
 public section
 
@@ -29,5 +30,19 @@ theorem Prefix.Valid.unique {limits limits' : Limits} {input : List UInt8}
     (valid : result.Valid limits input) (valid' : result'.Valid limits' input) : result = result' :=
   Proofs.Formats.Compression.Zstd.FseTable.NCount.Unique.prefixWire_unique valid.1 valid'.1
     valid.2.1.1 valid'.2.1.1
+
+/-- Completeness of `read`: a prefix of the relation within the reader's
+byte, accuracy-log and symbol caps (`Prefix.Valid`) is read exactly. -/
+theorem read_complete {limits : Limits} {input : List UInt8} {result : Prefix}
+    (valid : result.Valid limits input) : read limits input = .ok result :=
+  Proofs.Formats.Compression.Zstd.FseTable.NCount.Complete.read_complete valid
+
+/-- Completeness of `readTable`: the prefix is read and its table built. -/
+theorem readTable_complete {limits : Limits} {input : List UInt8} {result : Prefix}
+    {table : FseTable.Table} (valid : result.Valid limits input)
+    (wire : FseTable.TableWire result.distribution table)
+    (formed : table.WellFormed result.distribution) :
+    readTable limits input = .ok (result, table) :=
+  Proofs.Formats.Compression.Zstd.FseTable.NCount.Complete.readTable_complete valid wire formed
 
 end Silmaril.Formats.Compression.Zstd.FseTable.NCount

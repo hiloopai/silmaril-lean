@@ -75,9 +75,10 @@ structure Outcome (V : Type) where
   pipe `|`, array/object iterators `.[]`, and object Cartesian products where the rightmost key
   varies fastest).
 - **Error short-circuiting with prefix preservation**: if a runtime error (`EvalError.typeError`,
-  `unboundVar`, `unknownBuiltin`, `userError`, `callDepthExceeded`, `breakLabel`) occurs after
-  earlier outputs were emitted, evaluation stops at the error while keeping all prior outputs in
-  `outputs` — matching `jq`'s streaming semantics and `Silmaril.Cli.Jq.FilterOutcome`.
+  `unboundVar`, `unknownBuiltin`, `userError`, `callDepthExceeded`, `breakLabel`, `inputEof`,
+  `inputParseError`) occurs after earlier outputs were emitted, evaluation stops at the error while
+  keeping all prior outputs in `outputs` — matching `jq`'s streaming semantics and
+  `Silmaril.Cli.Jq.FilterOutcome`.
 - **Error handling**: postfix `?` (`Outcome.suppressError`) clears `error?` while keeping prior
   outputs; `try body catch handler` passes the error message string to `handler` after prior
   outputs.
@@ -172,30 +173,50 @@ rather than binary64 rounding).
 | Core builtins, variables & destructuring | Supported | `not`, `type`, `length`, `keys`, `keys_unsorted`, `values`, `has(k)`, `map(f)`, `first(f)`, `last(f)`, `reverse`, `error` / `error(msg)`, external `$name` lookup via `Env`, lexical binding & destructuring (`E as $x \| B`, `[...]`, `{...}`, `{$a}`, `{$a: pat}`, `{(k): pat}`, alternative destructuring `?//` with `null` defaults, lexical shadowing) |
 | Stateful stream folds | Supported | `reduce E as P (init; update)` and `foreach E as P (init; update [; extract])` with full destructuring, multi-output updates/extracts, and `empty`-update `null` reset |
 | Scoped user-defined filters (`def`) | Diverges | `def f: ...; ...` and `def f(a; $b): ...; ...`: supports arity overloading, lexical closures, shadowing, call-by-name filter params (`f`), call-by-value params (`$x`), and bounded recursion with explicit call-depth fuel (`defaultCallFuel := 64`; **not** unbounded recursion — exceeding fuel returns `EvalError.callDepthExceeded`) |
-| Path tracking & updates (`JqPath`, `path`, `getpath`, `setpath`, `delpaths`, `del`, `\|=`, `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `//=`) | Diverges | Typed `JqPath := List PathSeg` (`PathSeg.field` / `PathSeg.index`), `getPath` / `setPath` / `delPath` / `delPaths`, auto-vivification, null-padding, reverse-index multi-deletion, `\|= empty` deletion, and original-root RHS for `=`/`+=`/`-=`/`*=`/`/=`/`%=`/`//=`. **Limit:** slice path segments (`{"start","end"}`) are deferred |
+| Path tracking & updates (`JqPath`, `path`, `getpath`, `setpath`, `delpaths`, `del`, `\|=`, `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `//=`) | Supported | Typed `JqPath := List PathSeg` (`PathSeg.field` / `PathSeg.index` / `PathSeg.slice`), `getPath` / `setPath` / `delPath` / `delPaths`, auto-vivification, null-padding, array slice splice/update/delete, reverse-order multi-deletion, `\|= empty` deletion, and original-root RHS for `=`/`+=`/`-=`/`*=`/`/=`/`%=`/`//=`. String slice updates/deletes are rejected matching `jq` 1.8.1 |
 | Recursive descent (`..`, `recurse`, `recurse(f)`, `recurse(f; cond)`) with path tracking | Diverges | Pre-order DFS over containers integrated with `path(..)`, `.. \|= ...`, and `del(.. \| ...)`. Explicitly bounded by `defaultValueDepth` (`256`) for `..`/`recurse` (`recursePaths`/`recurseValues`) and `defaultCallFuel` (`64`) for `recurse(f)`/`recurse(f; cond)` (exceeding fuel returns `EvalError.callDepthExceeded`) |
 | String interpolation (`"...\(expr)..."`, `@fmt "...\(expr)..."`) & `@format` filters | Diverges | Supports `@text`, `@json`, `@base64`, `@base64d`, `@uri`, `@urid`, `@html`, `@csv`, `@tsv`, `@sh`, arbitrary nesting, and multi-output stream expansion. **Divergences:** `@base64d`/`@urid` enforce strict UTF-8 (`String.fromUTF8?`), and `@json` (and `@text` on non-strings) renders exact `Num` decimals |
 | Non-local labeled break (`label $x \| body`, `break $x`) | Diverges | Matches `jq` 1.8.1 stream truncation, nested labels, `foreach`/`reduce` break, and `try`/`catch`/`?` interaction (`EvalError.breakLabel`). **Divergence:** unbound `break $missing` is reported at runtime (`EvalError.breakLabel "missing"`, rendered as `"$*label-missing is not defined"`) rather than as a compile-time error |
+| Shared-cursor stream pull (`input`, `inputs` via `Silmaril.Formats.Jq.Stream`) | Diverges | Pure cursor-threading API (`evalStream`, `runCompiledStream`, `runStream`, `runStreamLoop`) over `InputStream V := List (StreamItem V)` without importing `Silmaril.Cli`; wired into the CLI via `Silmaril.Apps.Jq.runFilterStream`. Pure per-value `eval` keeps `input`/`inputs` as `unknownBuiltin` |
 | Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`; `/` caps non-terminating quotients at `defaultDivPrecision := 16` fractional digits; `%` truncates toward zero with arbitrary-precision `Int`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
-| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `$__loc__`, regexes, math/date/I/O builtins, `input`/`inputs` |
+| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `$__loc__`, regexes, math/date/I/O builtins |
 
 ### Typed `JqPath` API, path builtins, and update/assignment operators
 
 `Silmaril.Formats.Jq.Defs` exposes a typed path representation alongside the `jq` builtins and update
 operators:
 
-- **Typed path model**: `PathSeg` (`.field (key : String)` | `.index (idx : Int)`), `JqPath := List PathSeg`,
-  JSON conversions `PathSeg.toJson` / `PathSeg.ofJson?` and `jqPathToJson` / `jqPathOfJson?`, and carrier-generic
-  operations `getPath`, `setPath`, `delPath`, `delPaths` (with base laws `getPath_nil`, `setPath_nil`,
-  `delPath_nil`, `delPaths_nil` in `Silmaril.Formats.Jq.Thms`).
-- **Path builtins**: `path(p)`, `getpath(p)`, `setpath(p; v)` (with object/array auto-vivification,
-  null-padding, and negative index updates), `delpaths(ps)` (reverse-order multi-index deletion), and `del(p)`.
+- **Typed path model**: `PathSeg` (`.field (key : String)` | `.index (idx : Int)` | `.slice (start? stop? : Option Num)`),
+  `JqPath := List PathSeg`, JSON conversions `PathSeg.toJson` / `PathSeg.ofJson?` and
+  `jqPathToJson` / `jqPathOfJson?`, and carrier-generic operations `getPath`, `setPath`, `delPath`,
+  `delPaths` (with laws `getPath_nil`, `setPath_nil`, `delPath_nil`, `delPaths_nil`,
+  `getPath_slice_null`, `setPath_slice_string_err`, `delPath_slice_string_err` in
+  `Silmaril.Formats.Jq.Thms`).
+- **Slice path representation (`PathSeg.slice`)**:
+  - Serializes as `{"start": a, "end": b}` with omitted bounds encoded as `null` (`path(.[1:])` →
+    `[{"start":1,"end":null}]`, `path(.[:2])` → `[{"start":null,"end":2}]`).
+  - `PathSeg.ofJson?` requires **both** `"start"` and `"end"` keys (each a number or `null`);
+    partial objects like `{"start":1}` or `{}` are rejected with a runtime `typeError` (matching
+    `jq` 1.8.1).
+  - Fractional/negative bounds follow `jq` 1.8.1 via `sliceBounds` (`floorInt` on start, `ceilInt`
+    on end, clamped to `[0, len]` with `hi < lo` clamped to `lo`).
+- **Path builtins**: `path(p)`, `getpath(p)` (supports array, string, and `null` slice reads),
+  `setpath(p; v)` (object/array auto-vivification, null-padding, negative index updates, and array
+  slice splicing), `delpaths(ps)` (reverse-order multi-index and multi-slice deletion), and `del(p)`.
 - **Update and assignment**:
   - `p |= f` evaluates `f` on each target value at `p`; when `f` yields `empty`, that path is **deleted**
-    (matching `jq` 1.8.1 `.a |= empty` and `.[] |= (if ... then empty else ... end)`).
+    (matching `jq` 1.8.1 `.a |= empty`, `.[1:3] |= empty`, and `.[] |= (if ... then empty else ... end)`).
   - `p = rhs` and compound `+=`, `-=`, `*=`, `/=`, `%=`, `//=` evaluate `rhs` against the
     **original root** input (and support multi-output `rhs` streams for `=`).
-- **Limit**: slice path segments (`{"start": ..., "end": ...}`) are not yet supported.
+  - Array slice updates support shrinking/growing splices (`.[1:3] = [99]`, `.[1:3] = [8,9,10]`),
+    in-place slice transforms (`.[1:3] |= reverse`), negative bounds (`[-2:]`), multi-slice
+    deletions (`del(.[0:1], .[2:4])`), and nested slice-then-index paths (`.[1:3][0] = 99`,
+    `del(.[1:3][0])`).
+- **String update errors & boundaries**: matching `jq` 1.8.1, `getpath` / `path` work on string
+  slices (`"abcdef"[1:4]`), but mutating string slices fails with `EvalError.typeError`:
+  - `.[1:3] = "XY"` → `"Cannot update string slices"` (`setPath_slice_string_err`).
+  - `del(.[1:3])` on a string → `"Cannot delete fields from string"` (`delPath_slice_string_err`).
+  - Assigning a non-array to an array slice (`.[1:3] = 99`) → `"A slice of an array can only be assigned another array"`.
 
 ```lean
 -- Typed `JqPath` API directly on `Lean.Json`:
@@ -227,6 +248,46 @@ operators:
 #guard match run ".a //= .b" (jObj [("a", .null), ("b", jNum 5)]) with
   | .ok out => out == Outcome.ok [jObj [("a", jNum 5), ("b", jNum 5)]]
   | .error _ => false
+
+-- Typed slice paths (`{"start": ..., "end": ...}`), array splice updates/deletes, nested paths, and errors:
+#guard match run "path(.[1:])" (jArr [jNum 10, jNum 20, jNum 30, jNum 40]) with
+  | .ok out => out == Outcome.ok [jArr [jObj [("start", jNum 1), ("end", .null)]]]
+  | .error _ => false
+#guard match run ".[1:3] |= reverse" (jArr [jNum 10, jNum 20, jNum 30, jNum 40]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 30, jNum 20, jNum 40]]
+  | .error _ => false
+#guard match run ".[1:3] |= empty" (jArr [jNum 10, jNum 20, jNum 30, jNum 40]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 40]]
+  | .error _ => false
+#guard match run ".[1:3][0] = 99" (jArr [jNum 10, jNum 20, jNum 30, jNum 40]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 99, jNum 30, jNum 40]]
+  | .error _ => false
+#guard match run "del(.[1:3][0])" (jArr [jNum 10, jNum 20, jNum 30, jNum 40]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 30, jNum 40]]
+  | .error _ => false
+#guard match run ".[1:3] = \"XY\"" (Lean.Json.str "abcdef") with
+  | .ok { outputs := [], error? := some (.typeError "Cannot update string slices") } => true
+  | _ => false
+#guard match run "del(.[1:3])" (Lean.Json.str "abcdef") with
+  | .ok { outputs := [], error? := some (.typeError "Cannot delete fields from string") } => true
+  | _ => false
+#guard match run ".[1:3] = 99" (jArr [jNum 10, jNum 20, jNum 30, jNum 40]) with
+  | .ok { outputs := [], error? := some (.typeError "A slice of an array can only be assigned another array") } => true
+  | _ => false
+
+-- Kernel-checked `.[1:3] = [99]` via `jq_eval`:
+example :
+    eval Env.empty jq".[1:3] = [99]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 10),
+          JsonCarrier.mkNumber (Num.ofNat 20),
+          JsonCarrier.mkNumber (Num.ofNat 30),
+          JsonCarrier.mkNumber (Num.ofNat 40) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 10),
+        JsonCarrier.mkNumber (Num.ofNat 99),
+        JsonCarrier.mkNumber (Num.ofNat 40) ]) := by
+  jq_eval
 ```
 
 ### Division (`/`), modulo (`%`), string splitting, and `/=`, `%=` assignments
@@ -453,6 +514,88 @@ example :
       [ JsonCarrier.mkNumber (Num.ofNat 1),
         JsonCarrier.mkNumber (Num.ofNat 2) ]) := by
   jq_eval
+```
+
+### Shared-cursor `input` / `inputs` API (`Silmaril.Formats.Jq.Stream`)
+
+Pure per-value `eval` / `run` in `Silmaril.Formats.Jq.Defs` deliberately keeps `input` and `inputs`
+as `EvalError.unknownBuiltin`. Stream-pull evaluation lives in a separate pure module,
+`Silmaril.Formats.Jq.Stream` (with no `Formats → Cli` dependency):
+
+- **Types**:
+  - `StreamItem V := .value (v : V) | .parseError (msg : String)`
+  - `InputStream V := List (StreamItem V)` (one shared cursor threaded sequentially — never copied per branch)
+  - `StreamOutcome V := { outcome : Outcome V, rest : InputStream V }`
+- **Entry points**:
+  - `evalStreamFuel (fuel : Nat) env e v s` / `evalStream env e v s` (uses `defaultCallFuel := 64`)
+  - `runCompiledStream (c : Compiled) v s (env := Env.empty)` (CLI bridge seam)
+  - `runStream (src : String) v s (env := Env.empty) : Except ParseError (StreamOutcome V)` (e.g., `-n` passes `v := .null`)
+  - `runStreamLoop (c : Compiled) s (env := Env.empty)` (top-level non-`-n` consumption loop, bounded by `s.length` steps)
+  - `mayPullStream (e : Expr) : Bool` (conservative static check for any 0-arity `input`/`inputs` call in `e`, including inside `def` bodies, untaken branches, and filter arguments; gates `-n` input loading in `Silmaril.Apps.Jq`)
+- **Cursor & error semantics**:
+  - `input` pops one item: `.value x :: rest` → `StreamOutcome.pure x rest`; `.parseError msg :: rest` →
+    `StreamOutcome.fail (.inputParseError msg) rest`; `[]` → `StreamOutcome.fail .inputEof []`
+    (`EvalError.inputEof.render = "break"`, matching `jq` 1.8.1).
+  - `inputs | rhs` (and `reduce` / `foreach` over `inputs`) pulls **lazily** one item at a time, so
+    early `break` leaves unpulled items in `rest` for later `input` calls.
+  - Non-piped `inputs` (e.g. `[inputs]`, `try inputs catch .`) pulls remaining `.value` items until
+    EOF or the first `.parseError` (preserving prior values and leaving items after the error in `rest`).
+  - Core laws in `Silmaril.Formats.Jq.Stream`: `evalStream_identity`, `evalStream_empty`,
+    `evalStream_input_value`, `evalStream_input_eof`, `evalStream_input_parseError`, and
+    `evalStream_comma_threads_cursor`.
+- **Limitations & CLI status**:
+  - **CLI bridge (`Silmaril.Apps.Jq`)**: `Silmaril.Apps.Jq.queryEngine` wires
+    `runFilterStream := some runFilterStream` (`queryEngine_runFilterStream_some` /
+    `backend_runFilterStream_some`) and `usesStreamPull cf := mayPullStream cf.compiled.expr`,
+    enabling `input`/`inputs` across `-n`, `-R`, `-Rs`, `-s`, multi-file, and non-`-n` runs.
+    Under `-n`, plain non-pulling filters skip input loading entirely, while filters with possible
+    pulls (including untaken branches or `def` bodies) still load conservatively upfront — see
+    [`jq-cli.md` Section 5](jq-cli.md#5-end-to-end-concrete-bridge-silmarilappsjq) and regression
+    examples in [`Silmaril/Apps/Jq/Examples.lean`](../../../Silmaril/Apps/Jq/Examples.lean) and
+    [`Silmaril/Formats/Jq/StreamExamples.lean`](../../../Silmaril/Formats/Jq/StreamExamples.lean).
+  - **Pure-lifted subexpressions**: path LHS expressions (`path(p)`, `del(p)`, `lhs |= ...` /
+    `lhs = ...` path resolution) and `recurse(f)` / `recurse(f; cond)` step filters currently
+    delegate to pure `evalPathsWith` / `evalWithCall`, so `input`/`inputs` inside those positions is
+    not cursor-threaded.
+
+```lean
+open Silmaril.Formats.Jq.Stream
+
+-- Shared cursor across `,`, binary `+`, constructors, and `try/catch`:
+#guard match runStream "input, input" (.null : Lean.Json)
+    [.value (jNum 1), .value (jNum 2), .value (jNum 3)] with
+  | .ok r => r == StreamOutcome.ok [jNum 1, jNum 2] [.value (jNum 3)]
+  | .error _ => false
+
+#guard match runStream "input + input" (.null : Lean.Json)
+    [.value (jNum 1), .value (jNum 2), .value (jNum 3)] with
+  | .ok r => r == StreamOutcome.ok [jNum 3] [.value (jNum 3)]
+  | .error _ => false
+
+-- Lazy `inputs | ...` with `label`/`break` leaves unpulled `4` in the shared cursor:
+#guard match runStream
+    "([label $out | inputs | if . > 2 then break $out else . end]), input"
+    (.null : Lean.Json)
+    [.value (jNum 1), .value (jNum 2), .value (jNum 3), .value (jNum 4)] with
+  | .ok r => r == StreamOutcome.ok [jArr [jNum 1, jNum 2], jNum 4] []
+  | .error _ => false
+
+-- EOF (`inputEof` renders `"break"`) and `.parseError` tail preservation:
+#guard match runStream "try input catch ." (.null : Lean.Json) [] with
+  | .ok r => r == StreamOutcome.ok [.str "break"] []
+  | .error _ => false
+
+#guard match runStream "try inputs catch ." (.null : Lean.Json)
+    [.value (jNum 1), .parseError "bad token", .value (jNum 2)] with
+  | .ok r => r == StreamOutcome.ok [jNum 1, .str "bad token"] [.value (jNum 2)]
+  | .error _ => false
+
+-- Top-level non-`-n` consumption loop (`runStreamLoop`):
+#guard match compile "[., input]" with
+  | .ok c =>
+    runStreamLoop c [.value (jNum 1), .value (jNum 2), .value (jNum 3), .value (jNum 4)] ==
+      StreamOutcome.ok [jArr [jNum 1, jNum 2], jArr [jNum 3, jNum 4]] []
+  | .error _ => false
 ```
 
 ```lean

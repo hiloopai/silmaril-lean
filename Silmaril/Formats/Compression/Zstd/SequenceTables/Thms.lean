@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Compression.Zstd.SequenceTables.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.SequenceTables.Contracts
 import Silmaril.Proofs.Formats.Compression.Zstd.SequenceTables.Unique
+import Silmaril.Proofs.Formats.Compression.Zstd.SequenceTables.Complete
 
 public section
 
@@ -79,5 +80,36 @@ theorem SectionLayout.unique_of {relation : TableRelation}
     (wire : SectionLayout relation input result) (wire' : SectionLayout relation input result') :
     result = result' :=
   Proofs.Formats.Compression.Zstd.SequenceTables.Unique.layout_unique determinate wire wire'
+
+/-- Predefined, RLE and transmitted descriptions of the relation are read
+exactly, leaving the suffix. -/
+theorem resolveTable_complete {alphabet : FseTable.Alphabet} {mode : Nat}
+    {used rest : List UInt8} {table : Table} (wire : TableWire alphabet mode used rest table) :
+    resolveTable alphabet mode (used ++ rest) = .ok (table, rest) :=
+  Proofs.Formats.Compression.Zstd.SequenceTables.Complete.resolveTable_complete wire
+
+/-- The section resolver accepts every layout of the relation within the
+byte cap `limits.inputBytes` and the count cap `limits.sequences`, given a
+table reader complete for the table relation. -/
+theorem resolveUsing_complete {ε : Type} {translate : Error → ε}
+    {readTable : FseTable.Alphabet → Nat → List UInt8 → Except ε (Table × List UInt8)}
+    {relation : TableRelation}
+    (tables : ∀ alphabet mode used rest table, relation alphabet mode used rest table →
+      readTable alphabet mode (used ++ rest) = .ok (table, rest))
+    {limits : Limits} {input : List UInt8} {result : Section}
+    (layout : SectionLayout relation input result) (inputFits : input.length ≤ limits.inputBytes)
+    (countFits : result.count ≤ limits.sequences) :
+    resolveUsing translate readTable limits input = .ok result :=
+  Proofs.Formats.Compression.Zstd.SequenceTables.Complete.resolveUsing_complete tables layout
+    inputFits countFits
+
+/-- The standalone resolver accepts every section of the relation within its
+byte and count caps. -/
+theorem resolve_complete {limits : Limits} {input : List UInt8} {result : Section}
+    (wire : SectionWire input result) (inputFits : input.length ≤ limits.inputBytes)
+    (countFits : result.count ≤ limits.sequences) :
+    resolve limits input = .ok result :=
+  Proofs.Formats.Compression.Zstd.SequenceTables.Complete.resolve_complete wire inputFits
+    countFits
 
 end Silmaril.Formats.Compression.Zstd.SequenceTables

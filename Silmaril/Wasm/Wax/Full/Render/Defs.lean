@@ -41,7 +41,9 @@ Slice 1 renders what `Decompile.Convert` produces:
 - `let`, assignments and tees;
 - branches and `return`;
 - `do`, `loop` and `if`;
-- type, import, global and function fields with attributes.
+- type, import, global and function fields with attributes;
+- plain memory fields: an address type and explicit limits, with attributes but no page size,
+  `shared` flag or data.
 
 Any other construct is an error naming it.
 -/
@@ -299,6 +301,12 @@ def field : ModuleField Loc → R String
       | none => pure ""
     let ls := (l.map fun l => s!"'{l.desc}: ").getD ""
     pure s!"{← attributes attrs}fn {x.desc}{ts}{ss} {ls}{braced 0 (← stmts 1 body)}\n"
+  | .memory x aty (some (lo, hi)) none false [] attrs => do
+    let a := match aty with | .i32 => "i32" | .i64 => "i64"
+    let lim := match hi with
+      | none => s!"[{lo.toNat}]"
+      | some h => s!"[{lo.toNat}, {h.toNat}]"
+    pure s!"{← attributes attrs}memory {x.desc}: {a} {lim};\n"
   | _ => unsupported "this module field"
 
 /-- **Render** a module as Wax source text. -/

@@ -134,4 +134,89 @@ structure Fits (P : Target.Module) (bbs : List (List UInt8)) : Prop where
   export_sec : (exportContent P).length < 2 ^ 32
   code_sec : (codeContent P bbs).length < 2 ^ 32
 
+
+/-! ## The `name` section -/
+
+/-- The `name` section's content writer: the body that `Binary.nameSection` runs in a
+sub-encoder before wrapping it in the custom section `name`. -/
+def nameBody (n : Names) (labels : Bool) : Enc Unit := do
+  if let some m := n.module then
+    let s ← sub (name m)
+    byte 0x00; u32 s.bytes.size "subsection size"; bytes s.bytes.toList
+  nameSubsection 0x01 n.functions
+  indirectNameSubsection 0x02 n.locals
+  if labels then indirectNameSubsection 0x03 n.labels
+  nameSubsection 0x04 n.types
+  nameSubsection 0x05 n.tables
+  nameSubsection 0x06 n.memories
+  nameSubsection 0x07 n.globals
+  nameSubsection 0x08 n.elem
+  nameSubsection 0x09 n.data
+  indirectNameSubsection 0x0A n.fields
+  nameSubsection 0x0B n.tags
+
+/-- The custom section `name` around content bytes `c`, omitted when `c` is empty, as
+`Binary.nameSection` does. `[4, 110, 97, 109, 101]` is the name `"name"`. -/
+def nameSecBytes (c : List UInt8) : List UInt8 :=
+  if c.isEmpty then [] else [0] ++ uleb (c.length + 5) ++ [4, 110, 97, 109, 101] ++ c
+
+
+/-- A direct name map's bytes: the count, then each index and name. -/
+def nameMapBytes (l : List (Nat × String)) : List UInt8 :=
+  vecBytes (fun p => uleb p.1 ++ uleb p.2.toUTF8.size ++ p.2.toUTF8.toList) l
+
+/-- A direct name subsection `id`, omitted when the map is empty, as `Binary.nameSubsection`
+does. -/
+def nameSubBytes (id : UInt8) (l : List (Nat × String)) : List UInt8 :=
+  if l.isEmpty then [] else [id] ++ uleb (nameMapBytes l).length ++ nameMapBytes l
+
+/-- A direct name map with strictly increasing indices, whose sizes fit the format. The writer's
+sort (`Binary.sortedNames`) then leaves it unchanged and finds no index bound twice. -/
+structure NameMapOk (l : List (Nat × String)) : Prop where
+  sorted : l.Pairwise fun a b => a.1 < b.1
+  len : l.length < 2 ^ 32
+  entries : ∀ p ∈ l, p.1 < 2 ^ 32 ∧ p.2.toUTF8.size < 2 ^ 32
+  size : (nameMapBytes l).length < 2 ^ 32
+
+/-- The `name` content of names with only direct maps (no module name, no local, label or
+field names), in the writer's subsection order. -/
+def directNameBytes (n : Names) : List UInt8 :=
+  nameSubBytes 1 n.functions ++ nameSubBytes 4 n.types ++ nameSubBytes 5 n.tables ++
+    nameSubBytes 6 n.memories ++ nameSubBytes 7 n.globals ++ nameSubBytes 8 n.elem ++
+    nameSubBytes 9 n.data ++ nameSubBytes 0x0B n.tags
+
+
+/-- An indirect name map's bytes (local, label or field names): the count, then each outer
+index and its direct map. -/
+def indirectMapBytes (l : List (Nat × List (Nat × String))) : List UInt8 :=
+  vecBytes (fun p => uleb p.1 ++ nameMapBytes p.2) l
+
+/-- An indirect name subsection `id`, omitted when the map is empty, as
+`Binary.indirectNameSubsection` does. -/
+def indirectSubBytes (id : UInt8) (l : List (Nat × List (Nat × String))) : List UInt8 :=
+  if l.isEmpty then [] else [id] ++ uleb (indirectMapBytes l).length ++ indirectMapBytes l
+
+/-- An indirect name map with strictly increasing outer indices, each inner map `NameMapOk`, and
+sizes within the format's limits. -/
+structure IndirectMapOk (l : List (Nat × List (Nat × String))) : Prop where
+  sorted : l.Pairwise fun a b => a.1 < b.1
+  len : l.length < 2 ^ 32
+  entries : ∀ p ∈ l, p.1 < 2 ^ 32 ∧ NameMapOk p.2
+  size : (indirectMapBytes l).length < 2 ^ 32
+
+/-- The `name` content of names without a module name, in the writer's subsection order. Label
+names are written only when `labels` is set. -/
+def nameContentBytes (n : Names) (labels : Bool) : List UInt8 :=
+  nameSubBytes 1 n.functions ++ indirectSubBytes 2 n.locals ++
+    (if labels then indirectSubBytes 3 n.labels else []) ++
+    nameSubBytes 4 n.types ++ nameSubBytes 5 n.tables ++ nameSubBytes 6 n.memories ++
+    nameSubBytes 7 n.globals ++ nameSubBytes 8 n.elem ++ nameSubBytes 9 n.data ++
+    indirectSubBytes 0x0A n.fields ++ nameSubBytes 0x0B n.tags
+
+/-- Every map of `n` is accepted as given and fits the format. -/
+structure NamesOk (n : Names) : Prop where
+  direct : ∀ l ∈ [n.functions, n.types, n.tables, n.memories, n.globals, n.elem, n.data, n.tags],
+    NameMapOk l
+  indirect : ∀ l ∈ [n.locals, n.labels, n.fields], IndirectMapOk l
+
 end Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame

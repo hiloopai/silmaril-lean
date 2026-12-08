@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Compression.Zstd.Sequence.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.Sequence.Unique
 import Silmaril.Proofs.Formats.Compression.Zstd.Sequence.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.Sequence.Complete
 
 /-! # Soundness of Zstandard sequence execution -/
 
@@ -45,5 +46,31 @@ theorem Runs.unique {window : Nat} {commands : List Command} {history literals :
     (runs' : Runs window commands history literals offsets bytes' suffix' next') :
     bytes = bytes' ∧ suffix = suffix' ∧ next = next' :=
   Proofs.Formats.Compression.Zstd.Sequence.Unique.runs_unique runs runs'
+
+/-- Every offset transformation of the relation is resolved. -/
+theorem resolve_complete {offsets next : RepeatOffsets} {literalLength value distance : Nat}
+    (wire : OffsetWire offsets literalLength value distance next) :
+    resolve offsets literalLength value = some (distance, next) :=
+  Proofs.Formats.Compression.Zstd.Sequence.Complete.resolve_complete wire
+
+/-- Completeness of bounded execution. Every run of the relation is executed
+to exactly its bytes and repeat offsets when the prior history fits the
+window, the prior repeat offsets are valid and the output fits the capacity.
+Overlapping match copies are included. -/
+theorem execute_complete {limits : Limits} {history : Array UInt8} {literals : List UInt8}
+    {offsets next : RepeatOffsets} {commands : List Command} {emitted suffix : List UInt8}
+    (wire : Runs limits.window commands history.toList literals offsets emitted suffix next)
+    (historyFits : history.size ≤ limits.window) (valid : offsets.Valid)
+    (outputFits : (emitted ++ suffix).length ≤ limits.capacity) :
+    execute limits history literals offsets commands = .ok ⟨emitted ++ suffix, next⟩ :=
+  Proofs.Formats.Compression.Zstd.Sequence.Complete.execute_complete wire historyFits valid
+    outputFits
+
+/-- A run from valid repeat offsets ends at valid repeat offsets. -/
+theorem Runs.next_valid {window : Nat} {commands : List Command}
+    {history literals emitted suffix : List UInt8} {offsets next : RepeatOffsets}
+    (wire : Runs window commands history literals offsets emitted suffix next)
+    (valid : offsets.Valid) : next.Valid :=
+  (Proofs.Formats.Compression.Zstd.Sequence.runs_account wire valid).2.2.2
 
 end Silmaril.Formats.Compression.Zstd.Sequence

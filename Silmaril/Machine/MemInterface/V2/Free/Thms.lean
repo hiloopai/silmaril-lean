@@ -27,7 +27,7 @@ variable {I : Interface}
 
 /-- **Initiality** (structural): any family `η` that maps `ret a` to `pure a`
 and `request c k` to `perform c >>= η ∘ k` must equal `FreeI.interp`. -/
-theorem interp_unique {M : Type → Type} [LawfulMonad M] [MonadInterface I M]
+theorem interp_unique {M : Type → Type} [Monad M] [LawfulMonad M] [MonadInterface I M]
     (η : ∀ {A}, FreeI I A → M A)
     (h_ret  : ∀ {A} (a : A), η (.ret a) = pure a)
     (h_req  : ∀ {A} (c : I.Cmd) (k : I.Reply c → FreeI I A),
@@ -42,7 +42,7 @@ theorem interp_unique {M : Type → Type} [LawfulMonad M] [MonadInterface I M]
 
 /-- **Initiality** (monad-morphism form): any monad morphism `η` preserving
 `perform` must equal `FreeI.interp`. -/
-theorem interp_unique_monad {M : Type → Type} [LawfulMonad M] [MonadInterface I M]
+theorem interp_unique_monad {M : Type → Type} [Monad M] [LawfulMonad M] [MonadInterface I M]
     (η : ∀ A, FreeI I A → M A)
     (h_pure    : ∀ {A} (a : A), η A (pure a) = pure a)
     (h_bind    : ∀ {A B} (m : FreeI I A) (f : A → FreeI I B),
@@ -76,41 +76,23 @@ def freeMonadImpl (I : Interface) : MonadImpl I where
 /-! ## The unique interpretation morphism -/
 
 /-- The unique `ImplHom` from `freeMonadImpl I` to any implementation `A`. -/
-def freeInterpHom (A : MonadImpl I) : ImplHom (freeMonadImpl I) A where
-  map         := fun _ m =>
-    letI := A.instMonad; letI := A.instLawful
-    letI : MonadInterface I A.Monad := ⟨A.perform⟩
-    FreeI.interp m
-  isMonadMorphism :=
-    { pure_comm := fun a => by
-        letI := A.instMonad; letI := A.instLawful
-        letI : MonadInterface I A.Monad := ⟨A.perform⟩
-        simp [FreeI.interp]
-      bind_comm := fun m f => by
-        letI := A.instMonad; letI := A.instLawful
-        letI : MonadInterface I A.Monad := ⟨A.perform⟩
-        exact FreeI.interp_bind m f }
-  perform_comm := fun c => by
-    simp only [freeMonadImpl]
-    letI := A.instMonad; letI := A.instLawful
-    letI : MonadInterface I A.Monad := ⟨A.perform⟩
-    simp [FreeI.interp, FreeI.perform_def]
+def freeInterpHom (A : MonadImpl I) : ImplHom (freeMonadImpl I) A :=
+  letI := (freeMonadImpl I).instMonad
+  letI := A.instMonad
+  letI := A.instLawful
+  letI := A.toInstance
+  { map := fun _ m => FreeI.interp m
+    isMonadMorphism :=
+      { pure_comm := fun a => FreeI.interp_ret a
+        bind_comm := fun m f => FreeI.interp_bind m f }
+    perform_comm := fun c => bind_pure (A.perform c) }
 
 /-- The interpretation morphism is unique. -/
 theorem freeInterpHom_unique {A : MonadImpl I} (f : ImplHom (freeMonadImpl I) A) :
-    f = freeInterpHom A := by
-  apply ImplHom.ext; intro R; funext m
-  letI := A.instMonad; letI := A.instLawful
-  letI : MonadInterface I A.Monad := ⟨A.perform⟩
-  exact interp_unique_monad
-    (η := fun R m => f.map R m)
-    (h_pure := fun a => f.isMonadMorphism.pure_comm a)
-    (h_bind := fun m g => f.isMonadMorphism.bind_comm m g)
-    (h_perform := fun c => by
-        have := f.perform_comm c
-        simp only [freeMonadImpl] at this
-        exact this)
-    m
+    f = freeInterpHom A :=
+  ImplHom.ext fun R => funext fun m =>
+    @interp_unique_monad I A.Monad A.instMonad A.instLawful A.toInstance f.map
+      (@f.isMonadMorphism.pure_comm) (@f.isMonadMorphism.bind_comm) f.perform_comm R m
 
 /-! ## Categorical initiality -/
 
@@ -125,6 +107,6 @@ instance freeInterpHom_instUnique {I : Interface} (A : MonadImpl I) :
 `I`-implementations. -/
 def freeMonadImpl_isInitial {I : Interface} :
     CategoryTheory.Limits.IsInitial (freeMonadImpl I : MonadImpl I) :=
-  CategoryTheory.Limits.IsInitial.ofUnique _
+  CategoryTheory.Limits.IsInitial.ofUnique _ (h := freeInterpHom_instUnique)
 
 end Silmaril.Machine.MemInterface.V2.Free

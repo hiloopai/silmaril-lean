@@ -172,4 +172,40 @@ theorem grammar_body7 : ∃ is, Bridge.toCoreInstrs body7 = .ok is ∧
     simpa [Except.map] using h
   exact ⟨_, rfl, hb ▸ hg⟩
 
+/-! ### Per-body obligations for a two-function frame
+
+Function 0 writes its declared local `x_2` (`local.tee`), reads it, and calls function 1;
+function 1 reads its parameter. These are the bodies of a frame with declared locals and a call. -/
+
+def code0 : Target.Code :=
+  { locals := [.i32], body := [.localGet 0, .localTee 2, .localGet 2, .binOp (.i32 .add), .call 1] }
+
+def code1 : Target.Code := { locals := [], body := [.localGet 0] }
+
+theorem bodies_ok : ∀ c ∈ [code0, code1],
+    Frag.list c.body = true ∧ ∃ e, Bridge.toCoreInstrs c.body = .ok e := by
+  intro c hc
+  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hc
+  rcases hc with rfl | rfl
+  · exact ⟨by decide, _, rfl⟩
+  · exact ⟨by decide, _, rfl⟩
+
+/-- `MultiFnFrame`'s `he`/`hb` for these two bodies, at `Forms.all`. -/
+theorem frame_bodies_01 : ∃ bbs,
+    List.Forall₂ (fun c bb => Decode.Emits (Binary.expr c.body) bb) [code0, code1] bbs ∧
+      List.Forall₂ (fun c bb => ∀ e, Bridge.toCoreInstrs c.body = .ok e →
+        Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all bb e)
+        [code0, code1] bbs :=
+  frame_bodies bodies_ok
+
+/-- Their `hh` premise. -/
+theorem hintFree_01 : ∀ c ∈ [code0, code1],
+    Binary.hasHints c.body = false ∧ Target.attachHints [] c.body = .ok c.body :=
+  fun c hc => Frag.hintFree (bodies_ok c hc).1
+
+/-- Their projections mention no data index. -/
+theorem dataIdxs_01 : ∀ c ∈ [code0, code1], ∀ e, Bridge.toCoreInstrs c.body = .ok e →
+    Silmaril.Wasm.Binary.Core.Expr.dataIdxs e = [] :=
+  fun c hc _ he => Frag.dataIdxs (bodies_ok c hc).1 he
+
 end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar.Tests

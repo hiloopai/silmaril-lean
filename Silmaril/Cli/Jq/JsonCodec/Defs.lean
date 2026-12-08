@@ -109,6 +109,9 @@ structure QueryEngine : Type 1 where
   runFilterStream : Option
     (Compiled → Lean.Json → List (InputEvent Lean.Json) →
       FilterOutcome Lean.Json × List (InputEvent Lean.Json)) := none
+  /-- Conservative predicate returning `false` only when the compiled filter cannot pull
+  from the input stream (avoids eager `-n` file/stdin loading for plain filters). -/
+  usesStreamPull : Compiled → Bool := fun _ => true
   /-- Build configuration string printed by `--build-configuration`. -/
   buildConfig : String := ""
   /-- Validate `$JQ_COLORS`; `false` emits `"Failed to set $JQ_COLORS\n"` on stderr. -/
@@ -725,6 +728,7 @@ def mkBackend (E : QueryEngine) : Backend where
   compile := E.compile
   runFilter := E.runFilter
   runFilterStream := E.runFilterStream
+  usesStreamPull := E.usesStreamPull
   formatValue := formatJsonValue
   buildConfig := E.buildConfig
   validateJqColors := E.validateJqColors

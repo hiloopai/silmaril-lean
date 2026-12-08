@@ -121,6 +121,24 @@ theorem jq_eval_of_readPath_resolve_some
     Jq.eval env (readPathToJqExpr rpath) root = Jq.Outcome.pure target :=
   Silmaril.Proofs.Formats.JsonQuery.jq_eval_of_readPath_resolve_some hsc hres env
 
+/-- Agreement between `JsonWire.Path.Reaches` and typed `Jq.getPath` (`jsonPathToJqPath`)
+on scalar-Unicode `JsonWire.Ast`. -/
+theorem jq_getPath_of_wirePath_reaches
+    {root target : JsonWire.Ast JsonWire.Decimal} {path : JsonPath}
+    (hsc : AllKeysScalarUnicode root)
+    (hreach : JsonWire.Path.Reaches root path target) :
+    Jq.getPath root (jsonPathToJqPath path) = Jq.Outcome.pure target :=
+  Silmaril.Proofs.Formats.JsonQuery.jq_getPath_of_wirePath_reaches hsc hreach
+
+/-- Agreement between `JsonPathProfile.resolve` (including end-relative `$[#-d]` / `$[-d]`)
+and typed `Jq.getPath` (`readPathToJqPath`) on scalar-Unicode `JsonWire.Ast`. -/
+theorem jq_getPath_of_readPath_resolve_some
+    {root target : JsonWire.Ast JsonWire.Decimal} {rpath : JsonPathProfile.ReadPath}
+    (hsc : AllKeysScalarUnicode root)
+    (hres : JsonPathProfile.resolve root rpath = .ok (some target)) :
+    Jq.getPath root (readPathToJqPath rpath) = Jq.Outcome.pure target :=
+  Silmaril.Proofs.Formats.JsonQuery.jq_getPath_of_readPath_resolve_some hsc hres
+
 /-! ## Encode / decode / query correspondence on RFC 8259 bytes -/
 
 theorem parseWireBytes_encode (a : JsonWire.Ast JsonWire.Decimal) :

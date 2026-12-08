@@ -217,22 +217,20 @@ def freshMatchLabels (used : List String) (n : Nat) : List String := Id.run do
   values the statements before it left, which its statement took (`statementArgs`), so the
   trailing arm's holes can take them. Whatever is on the stack at its end, those values
   included, stays there for the statements that follow, as the instruction's values. A
-  divergence in the trailing arm leaves the frame unreachable (`stackAfter`), and the locals
-  it initializes stay initialized.
+  divergence in the trailing arm leaves the frame unreachable (`stackAfter`). The last
+  written dispatch arm or the match default binds and initializes locals in the enclosing
+  scope. Earlier arms are inside generated blocks, each with its own scope.
 * **Anywhere else** (an operand), upstream checks the lowering in isolation, as a void
   block body: a value left at a reachable end is an error. -/
 def inlineBody (h : Hooks) (i : Instr Loc) (lowered : List (Instr Loc)) :
     ElabM (Option TypedInstr) := do
   let st ← get
   let stmt := st.inlineEntry
-  let entry := if stmt then st.blockArgs else #[]
+  let entry : SeqEntry := if stmt then { stack := st.blockArgs, inlineScope := true } else {}
   modify fun s => { s with inlineEntry := false, blockArgs := if stmt then #[] else s.blockArgs }
   let (body', stack, reach) ← h.elabSeqFrom entry none lowered
   if !stmt && reach && !stack.isEmpty then fail i.info "This value remains on the stack."
-  -- In statement position the trailing arm's statements are statements of the enclosing
-  -- sequence, so the locals they initialize stay initialized after it (`seqUninit`: the
-  -- arms inside the blocks keep theirs to themselves, as WebAssembly's blocks do).
-  modify fun s => { s with reachable := reach, uninit := if stmt then s.seqUninit else s.uninit }
+  modify fun s => { s with reachable := reach }
   return some <| .mk (.sequence body') (annot (if stmt then stack else #[]) i.info) i.hints
 
 /-- The lane; with `expected`, its check mode for blocks with omitted results. -/

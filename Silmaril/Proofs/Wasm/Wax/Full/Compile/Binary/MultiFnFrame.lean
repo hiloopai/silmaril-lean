@@ -6,6 +6,7 @@ public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Encodes.Thms
 public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Module.Defs
 public import Silmaril.Wasm.Binaryen.Exe.EncodeSound
 public import Silmaril.Wasm.Binary.Core.Readback.Thms
+public import Silmaril.Wasm.Verify.Kernel.Defs
 
 @[expose] public section
 
@@ -248,6 +249,30 @@ theorem output_eq (m : Module) (labels : Bool)
       simp [h1, h2, h3]
 
 
+theorem output_eq_names (m : Module) (N : Names) (labels : Bool)
+    (hcode : ∀ c ∈ m.code, Binary.hasHints c.body = false ∧ attachHints [] c.body = .ok c.body ∧
+      Binary.codeBody c = pure (bodyOut c)) :
+    Binary.output { payload := m, metadata := { names := N }, encoding := { importGroups := [], labelNames := labels } } =
+      (do Binary.bytes Decode.header; (writerSections m).forM fun p => Binary.sect p.1 p.2
+          Binary.nameSection N labels) := by
+  obtain ⟨types, imports, functions, tables, memories, tags, globals, exports, start, elem, code, data⟩ := m
+  simp only at hcode
+  cases start <;>
+  · simp (config := { zeta := false }) only [Binary.output, ite_jp, importEntries_nil, pure_bind]
+    simp only [List.any_nil, Bool.false_eq_true, ↓reduceIte]
+    rw [mapM_zipIdx_pure (g := bodyOut)]
+    · simp (config := { zeta := false }) only [pure_bind, List.zipIdx_map,
+        List.filterMap_map, Function.comp_def, Prod.map, bodyOut_hints,
+        List.find?_nil, Option.map_none, Option.getD_none, Array.toList_empty, ↓reduceIte, List.isEmpty_nil]
+      simp only [Binary.hintPayloads, List.filterMap_nil, Option.map_none, filterMap_none,
+        codeMetadataSection_nil, pure_bind, ite_seq, writerSections, listForM_append,
+        forM_opt, listForM_nil, listForM_cons, Option.map_none, Option.map_some, Option.toList,
+        bind_assoc, bind_pure_unit, Decode.header]
+      rfl
+    · rintro ⟨c, k⟩ hx
+      obtain ⟨h1, h2, h3⟩ := hcode c (mem_of_mem_zipIdx hx)
+      simp [h1, h2, h3]
+
 /-! ## The shell's sections -/
 
 theorem run_of_emits {e : Enc Unit} {bs : List UInt8} (h : Emits e bs) :
@@ -353,16 +378,12 @@ theorem types_emit {P : Target.Module} (hs : Shell P) (hf : ∀ r ∈ P.types, �
   have ha := hf _ hr (none, { typ := .func { params := (ps.map fun p => (none, p)).toArray, results := rs.toArray }, supertype := none, final := true }) (by simp [shellRec]) _ rfl
   exact emits_shellRec hp hrr (by simpa using ha.1) (by simpa using ha.2)
 
-/-- **The writer equation** on the shell. -/
-theorem moduleBytes_shell {P : Target.Module} (hs : Shell P) {bbs : List (List UInt8)}
+/-- The header and the payload sections emit the shell's bytes. -/
+theorem emits_writer_shell {P : Target.Module} (hs : Shell P) {bbs : List (List UInt8)}
     (he : List.Forall₂ (fun c bb => Emits (Binary.expr c.body) bb) P.code bbs)
-    (hh : ∀ c ∈ P.code, Binary.hasHints c.body = false ∧ attachHints [] c.body = .ok c.body)
     (hf : Fits P bbs) :
-    Binary.moduleBytes P = .ok ⟨(shellBytes P bbs).toArray⟩ := by
-  have hcode : ∀ c ∈ P.code, Binary.hasHints c.body = false ∧ attachHints [] c.body = .ok c.body ∧
-      Binary.codeBody c = pure (bodyOut c) := fun c hc =>
-    ⟨(hh c hc).1, (hh c hc).2, codeBodies he hf.locals hs.locals c hc⟩
-  have hout := output_eq P true hcode
+    Emits (do Binary.bytes Decode.header; (writerSections P).forM fun p => Binary.sect p.1 p.2)
+      (shellBytes P bbs) := by
   have eT := emits_opt_sect (c := P.types.isEmpty) (id := 1)
     (emits_vec hf.types_len (types_emit hs hf.arity)) hf.type_sec
   have eF := emits_opt_sect (c := P.functions.isEmpty) (id := 3)
@@ -396,11 +417,75 @@ theorem moduleBytes_shell {P : Target.Module} (hs : Shell P) {bbs : List (List U
     rw [hsec, listForM_append, listForM_append, listForM_append]
     exact emits_bind (emits_bind (emits_bind eT eF) eE) eC
   have eAll := emits_bind (emits_bytes Decode.header) eS
+  convert eAll using 1
+  simp [shellBytes, Decode.header, typeContent, funcContent, exportContent]
+
+theorem hcode_of {P : Target.Module} (hs : Shell P) {bbs : List (List UInt8)}
+    (he : List.Forall₂ (fun c bb => Emits (Binary.expr c.body) bb) P.code bbs)
+    (hh : ∀ c ∈ P.code, Binary.hasHints c.body = false ∧ attachHints [] c.body = .ok c.body)
+    (hf : Fits P bbs) :
+    ∀ c ∈ P.code, Binary.hasHints c.body = false ∧ attachHints [] c.body = .ok c.body ∧
+      Binary.codeBody c = pure (bodyOut c) := fun c hc =>
+  ⟨(hh c hc).1, (hh c hc).2, codeBodies he hf.locals hs.locals c hc⟩
+
+/-- **The writer equation** on the shell. -/
+theorem moduleBytes_shell {P : Target.Module} (hs : Shell P) {bbs : List (List UInt8)}
+    (he : List.Forall₂ (fun c bb => Emits (Binary.expr c.body) bb) P.code bbs)
+    (hh : ∀ c ∈ P.code, Binary.hasHints c.body = false ∧ attachHints [] c.body = .ok c.body)
+    (hf : Fits P bbs) :
+    Binary.moduleBytes P = .ok ⟨(shellBytes P bbs).toArray⟩ := by
   unfold Binary.moduleBytes Binary.outputBytes
   rw [show ({ payload := P } : Output) =
     { payload := P, metadata := {}, encoding := { importGroups := [], labelNames := true } } from rfl,
-    hout, run_of_emits eAll]
-  simp [shellBytes, Decode.header, typeContent, funcContent, exportContent]; rfl
+    output_eq P true (hcode_of hs he hh hf), run_of_emits (emits_writer_shell hs he hf)]
+  rfl
+
+/-- **The writer equation with names**: the shell, then the `name` section's bytes `nb`. -/
+theorem outputBytes_named_shell {P : Target.Module} (hs : Shell P) {bbs : List (List UInt8)}
+    (he : List.Forall₂ (fun c bb => Emits (Binary.expr c.body) bb) P.code bbs)
+    (hh : ∀ c ∈ P.code, Binary.hasHints c.body = false ∧ attachHints [] c.body = .ok c.body)
+    (hf : Fits P bbs) {N : Names} {labels : Bool} {nb : List UInt8}
+    (hn : Emits (Binary.nameSection N labels) nb) :
+    Binary.outputBytes { payload := P, metadata := { names := N }, encoding := { labelNames := labels } } =
+      .ok ⟨(shellBytes P bbs ++ nb).toArray⟩ := by
+  unfold Binary.outputBytes
+  rw [show ({ labelNames := labels } : Target.Encoding) = { importGroups := [], labelNames := labels } from rfl,
+    output_eq_names P N labels (hcode_of hs he hh hf)]
+  have h := emits_bind (emits_writer_shell hs he hf) hn
+  simp only [bind_assoc] at h
+  rw [run_of_emits h]
+  rfl
+
+/-! ## The `name` section -/
+
+theorem nameSection_eq (n : Names) (labels : Bool) :
+    Binary.nameSection n labels = (do
+      let o ← sub (nameBody n labels)
+      unless o.bytes.isEmpty do customSection "name" (bytes o.bytes.toList)) := rfl
+
+theorem name_size : "name".toUTF8.size = 4 := by kernel_rfl
+
+theorem name_name_bytes : uleb "name".toUTF8.size ++ "name".toUTF8.toList = [4, 110, 97, 109, 101] := by
+  kernel_rfl
+
+/-- The `name` section emits `nameSecBytes c` when its content writer emits `c`. -/
+theorem emits_nameSection {n : Names} {labels : Bool} {c : List UInt8} (h : Emits (nameBody n labels) c)
+    (hl : c.length + 5 < 2 ^ 32) : Emits (Binary.nameSection n labels) (nameSecBytes c) := by
+  intro s
+  rw [nameSection_eq, StateT.run_bind, sub_run (run_of_emits h) s]
+  simp only [bind, Except.bind]
+  cases hc : c with
+  | nil => simp [nameSecBytes]; rfl
+  | cons x xs =>
+    have hne : ({ bytes := (x :: xs).toArray } : Out).bytes.isEmpty = false := by simp
+    have hcont : Emits (do name "name"; bytes (x :: xs)) ([4, 110, 97, 109, 101] ++ (x :: xs)) := by
+      rw [← name_name_bytes]; exact emits_bind (emits_name (by rw [name_size]; decide)) (emits_bytes _)
+    have hlen : ([4, 110, 97, 109, 101] ++ (x :: xs)).length = (x :: xs).length + 5 := by
+      simp only [List.length_append, List.length_cons, List.length_nil]; omega
+    have hsec := emits_sect' (id := 0) hcont (by rw [hlen, ← hc]; exact hl)
+    rw [hlen] at hsec
+    simp only [hne, Bool.false_eq_true, ↓reduceIte, customSection]
+    simpa [nameSecBytes] using hsec s
 
 /-! ## The signed writer's indices are `u32`s -/
 
@@ -895,13 +980,13 @@ theorem zipFuncs_locals {cs : List Target.Code}
       · exact ih (fun c' h => hn c' (List.mem_cons_of_mem _ h))
           (fun c' h => hmax c' (List.mem_cons_of_mem _ h)) f hf
 
-/-- **The shell in the Core grammar.** -/
-theorem shell_encodes {P : Target.Module} {bbs : List (List UInt8)} (hs : Shell P) (hf : Fits P bbs)
+/-- The shell in the Core grammar, followed by custom sections `cs`. -/
+theorem shell_encodes_with {P : Target.Module} {bbs : List (List UInt8)} (hs : Shell P) (hf : Fits P bbs)
     {m : Silmaril.Wasm.Module} {L : Bridge.Layout} (hm : Bridge.toCoreModule P = .ok (m, L))
     (hb : List.Forall₂ (fun c bb => ∀ e, Bridge.toCoreInstrs c.body = .ok e →
       Core.Expr Core.Forms.all bb e) P.code bbs)
-    (hd : ∀ f ∈ m.funcs, Core.Expr.dataIdxs f.body = []) :
-    Core.Encodes (shellBytes P bbs) m := by
+    (hd : ∀ f ∈ m.funcs, Core.Expr.dataIdxs f.body = []) {cs : Bytes} (hc : Customs cs) :
+    Core.Encodes (shellBytes P bbs ++ cs) m := by
   obtain ⟨tys, fs, exs, ht, hfs, he, rfl⟩ := toCoreModule_shell hs hm
   obtain ⟨xs, codes, h1, h2, hl, rfl⟩ := toCoreFuncs_inv hfs
   have hTy := typeSec_shell hs hf ht
@@ -916,10 +1001,19 @@ theorem shell_encodes {P : Target.Module} {bbs : List (List UInt8)} (hs : Shell 
     Customs.nil (Silmaril.Wasm.Binaryen.Exe.startSec_sound (st := none) encSection_zero)
     Customs.nil (empty_section (G := Vec (Core.Elem Core.Forms.all))) Customs.nil
     Core.DataCntSec.absent Customs.nil hCo Customs.nil
-    (empty_section (G := Vec (Core.Data Core.Forms.all))) Customs.nil
+    (empty_section (G := Vec (Core.Data Core.Forms.all))) hc
     (fun n hn => by cases hn) (Or.inr (zipFuncs_dataIdxs hl hd)) hl
   convert hM using 1
   simp [shellBytes, magic, version]
+
+/-- **The shell in the Core grammar.** -/
+theorem shell_encodes {P : Target.Module} {bbs : List (List UInt8)} (hs : Shell P) (hf : Fits P bbs)
+    {m : Silmaril.Wasm.Module} {L : Bridge.Layout} (hm : Bridge.toCoreModule P = .ok (m, L))
+    (hb : List.Forall₂ (fun c bb => ∀ e, Bridge.toCoreInstrs c.body = .ok e →
+      Core.Expr Core.Forms.all bb e) P.code bbs)
+    (hd : ∀ f ∈ m.funcs, Core.Expr.dataIdxs f.body = []) :
+    Core.Encodes (shellBytes P bbs) m := by
+  simpa using shell_encodes_with hs hf hm hb hd Customs.nil
 
 /-- The certified Core decoder reads the shell back as exactly `m`. -/
 theorem decode_shell {P : Target.Module} {bbs : List (List UInt8)} (hs : Shell P) (hf : Fits P bbs)
@@ -950,6 +1044,183 @@ theorem decode_moduleBytes_shell {P : Target.Module} {bbs : List (List UInt8)} (
   rw [moduleBytes_shell hs he hh hf] at hw
   cases hw
   exact decode_shell hs hf hm hb hd hmax
+
+/-! ## Direct name maps -/
+
+theorem dup_false {α : Type} : ∀ {l : List (Nat × α)}, l.Pairwise (fun a b => a.1 < b.1) →
+    Binary.sortedNames.dup l = false
+  | [], _ => rfl
+  | [_], _ => rfl
+  | a :: b :: r, h => by
+    have hab : a.1 < b.1 := List.rel_of_pairwise_cons h List.mem_cons_self
+    have ih := dup_false (List.Pairwise.of_cons h)
+    simp only [Binary.sortedNames.dup, ih, Bool.or_false]
+    simpa using Nat.ne_of_lt hab
+
+/-- A map with strictly increasing indices passes the writer's sort unchanged. -/
+theorem sortedNames_of_lt {α : Type} {l : List (Nat × α)} (h : l.Pairwise (fun a b => a.1 < b.1)) :
+    Binary.sortedNames l = pure l := by
+  have hs : l.mergeSort (fun a b => decide (a.1 ≤ b.1)) = l :=
+    List.mergeSort_of_pairwise (h.imp fun hab => by simp; omega)
+  unfold Binary.sortedNames
+  simp only [hs, dup_false h, Bool.false_eq_true, ↓reduceIte]
+
+theorem emits_sub_then {e : Enc Unit} {c : List UInt8} (h : Emits e c) {k : Out → Enc Unit}
+    {bk : List UInt8} (hk : Emits (k { bytes := c.toArray }) bk) : Emits (do let o ← sub e; k o) bk := by
+  intro s
+  rw [StateT.run_bind, sub_run (run_of_emits h) s]
+  exact hk s
+
+theorem emits_nameVec {l : List (Nat × String)} (h : NameMapOk l) :
+    Emits (vec (fun (i, n) => do u32 i; name n) l) (nameMapBytes l) := by
+  refine emits_vec h.len fun p hp => ?_
+  obtain ⟨i, n⟩ := p
+  show Emits (do u32 i; name n) (uleb i ++ uleb n.toUTF8.size ++ n.toUTF8.toList)
+  rw [List.append_assoc]
+  exact emits_bind (emits_u32 _ (h.entries _ hp).1) (emits_name (h.entries _ hp).2)
+
+theorem emits_nameSubsection {id : Nat} {l : List (Nat × String)} (h : NameMapOk l) :
+    Emits (nameSubsection id l) (nameSubBytes id.toUInt8 l) := by
+  have hv := emits_nameVec h
+  unfold nameSubsection nameSubBytes
+  apply emits_unless
+  rw [sortedNames_of_lt h.sorted, pure_bind]
+  refine emits_sub_then hv ?_
+  simp only [List.size_toArray]
+  rw [List.append_assoc]
+  exact emits_bind (emits_byte id) (emits_bind (emits_u32 _ h.size) (emits_bytes _))
+
+theorem emits_indirect_nil (id : Nat) : Emits (indirectNameSubsection id []) [] := by
+  unfold indirectNameSubsection; simpa using emits_pure
+
+/-- The `name` content of names with only direct maps. -/
+theorem emits_nameBody_direct {n : Names} {labels : Bool} (hm : n.module = none) (hloc : n.locals = [])
+    (hlab : n.labels = []) (hfld : n.fields = [])
+    (hok : ∀ l ∈ [n.functions, n.types, n.tables, n.memories, n.globals, n.elem, n.data, n.tags],
+      NameMapOk l) :
+    Emits (nameBody n labels) (directNameBytes n) := by
+  rcases n with ⟨module, functions, locals, labels', types, fields, tags, globals, tables, memories,
+    data, elem⟩
+  simp only at hm hloc hlab hfld hok
+  subst hm hloc hlab hfld
+  have ok := fun l (h : l ∈ [functions, types, tables, memories, globals, elem, data, tags]) => hok l h
+  have tl := emits_bind (emits_nameSubsection (id := 0x04) (ok types (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x05) (ok tables (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x06) (ok memories (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x07) (ok globals (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x08) (ok elem (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x09) (ok data (by simp)))
+    (emits_bind (emits_indirect_nil 0x0A)
+      (emits_nameSubsection (id := 0x0B) (ok tags (by simp)))))))))
+  have hd := emits_bind (emits_nameSubsection (id := 0x01) (ok functions (by simp)))
+    (emits_bind (emits_indirect_nil 0x02) tl)
+  have hd' := emits_bind (emits_nameSubsection (id := 0x01) (ok functions (by simp)))
+    (emits_bind (emits_indirect_nil 0x02) (emits_bind (emits_indirect_nil 0x03) tl))
+  unfold nameBody
+  cases labels
+  · convert hd using 1 <;>
+      first | rfl | (unfold directNameBytes; simp only [List.append_assoc, List.nil_append]; rfl)
+  · convert hd' using 1 <;>
+      first | rfl | (unfold directNameBytes; simp only [List.append_assoc, List.nil_append]; rfl)
+
+/-! ## Indirect name maps -/
+
+theorem emits_indirectSubsection {id : Nat} {l : List (Nat × List (Nat × String))}
+    (h : IndirectMapOk l) :
+    Emits (indirectNameSubsection id l) (indirectSubBytes id.toUInt8 l) := by
+  have hv : Emits (vec (fun (i, inner) => do
+      u32 i; vec (fun (j, n) => do u32 j; name n) (← sortedNames inner)) l) (indirectMapBytes l) := by
+    refine emits_vec h.len fun p hp => ?_
+    obtain ⟨i, inner⟩ := p
+    obtain ⟨hi, hin⟩ := h.entries _ hp
+    show Emits (do u32 i; vec (fun (j, n) => do u32 j; name n) (← sortedNames inner))
+      (uleb i ++ nameMapBytes inner)
+    rw [sortedNames_of_lt hin.sorted]
+    exact emits_bind (emits_u32 _ hi) (by simpa using emits_nameVec hin)
+  unfold indirectNameSubsection indirectSubBytes
+  apply emits_unless
+  rw [sortedNames_of_lt h.sorted, pure_bind]
+  refine emits_sub_then hv ?_
+  simp only [List.size_toArray]
+  rw [List.append_assoc]
+  exact emits_bind (emits_byte id) (emits_bind (emits_u32 _ h.size) (emits_bytes _))
+
+/-- The `name` content of names without a module name. -/
+theorem emits_nameBody {n : Names} {labels : Bool} (hm : n.module = none) (h : NamesOk n) :
+    Emits (nameBody n labels) (nameContentBytes n labels) := by
+  rcases n with ⟨module, functions, locals, labels', types, fields, tags, globals, tables, memories,
+    data, elem⟩
+  simp only at hm
+  subst hm
+  have d := fun l (hl : l ∈ [functions, types, tables, memories, globals, elem, data, tags]) =>
+    h.direct l hl
+  have ind := fun l (hl : l ∈ [locals, labels', fields]) => h.indirect l hl
+  have tl := emits_bind (emits_nameSubsection (id := 0x04) (d types (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x05) (d tables (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x06) (d memories (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x07) (d globals (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x08) (d elem (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x09) (d data (by simp)))
+    (emits_bind (emits_indirectSubsection (id := 0x0A) (ind fields (by simp)))
+      (emits_nameSubsection (id := 0x0B) (d tags (by simp)))))))))
+  have hf := emits_nameSubsection (id := 0x01) (d functions (by simp))
+  have hl := emits_indirectSubsection (id := 0x02) (ind locals (by simp))
+  unfold nameBody
+  cases labels
+  · have hd := emits_bind hf (emits_bind hl tl)
+    convert hd using 1 <;>
+      first | rfl | (unfold nameContentBytes; simp only [List.append_assoc, List.nil_append,
+        Bool.false_eq_true, ↓reduceIte]; rfl)
+  · have hd := emits_bind hf (emits_bind hl
+      (emits_bind (emits_indirectSubsection (id := 0x03) (ind labels' (by simp))) tl))
+    convert hd using 1 <;>
+      first | rfl | (unfold nameContentBytes; simp only [List.append_assoc, ↓reduceIte]; rfl)
+
+/-! ## The named frame in the Core grammar -/
+
+/-- The `name` section is a custom section: Core's `Customs` accepts it whatever its content. -/
+theorem customs_nameSec {c : List UInt8} (hl : c.length + 5 < 2 ^ 32) : Customs (nameSecBytes c) := by
+  cases c with
+  | nil => exact Customs.nil
+  | cons x xs =>
+    have hN : Name [4, 110, 97, 109, 101] "name" := by
+      rw [← name_name_bytes]; exact name_of (by rw [name_size]; decide)
+    have hC := Custom.mk (x :: xs) hN
+    have hlen : ([4, 110, 97, 109, 101] ++ (x :: xs)).length = (x :: xs).length + 5 := by
+      simp only [List.length_append, List.length_cons, List.length_nil]; omega
+    have hS := Section.mk (N := 0) (Silmaril.Wasm.Wax.Full.Bridge.uleb_U32 hl) hlen.symm hC
+    have h := Customs.cons ⟨_, hS⟩ Customs.nil
+    simpa [nameSecBytes] using h
+
+theorem named_encodes {P : Target.Module} {bbs : List (List UInt8)} (hs : Shell P) (hf : Fits P bbs)
+    {m : Silmaril.Wasm.Module} {L : Bridge.Layout} (hm : Bridge.toCoreModule P = .ok (m, L))
+    (hb : List.Forall₂ (fun c bb => ∀ e, Bridge.toCoreInstrs c.body = .ok e →
+      Core.Expr Core.Forms.all bb e) P.code bbs)
+    (hd : ∀ f ∈ m.funcs, Core.Expr.dataIdxs f.body = []) {c : List UInt8}
+    (hl : c.length + 5 < 2 ^ 32) :
+    Core.Encodes (shellBytes P bbs ++ nameSecBytes c) m :=
+  shell_encodes_with hs hf hm hb hd (customs_nameSec hl)
+
+/-- **Named writer to decoder.** The writer's bytes with a `name` section decode to `m`. -/
+theorem decode_outputBytes_named_shell {P : Target.Module} {bbs : List (List UInt8)} (hs : Shell P)
+    (he : List.Forall₂ (fun c bb => Emits (Binary.expr c.body) bb) P.code bbs)
+    (hh : ∀ c ∈ P.code, Binary.hasHints c.body = false ∧ attachHints [] c.body = .ok c.body)
+    (hf : Fits P bbs) {m : Silmaril.Wasm.Module} {L : Bridge.Layout}
+    (hm : Bridge.toCoreModule P = .ok (m, L))
+    (hb : List.Forall₂ (fun c bb => ∀ e, Bridge.toCoreInstrs c.body = .ok e →
+      Core.Expr Core.Forms.all bb e) P.code bbs)
+    (hd : ∀ f ∈ m.funcs, Core.Expr.dataIdxs f.body = [])
+    (hmax : ∀ c ∈ P.code, c.locals.length ≤ Core.Decode.maxLocals)
+    {N : Names} {labels : Bool} {c : List UInt8} (hn : Emits (nameBody N labels) c)
+    (hl : c.length + 5 < 2 ^ 32) {b : ByteArray}
+    (hw : Binary.outputBytes { payload := P, metadata := { names := N }, encoding := { labelNames := labels } } = .ok b) :
+    Core.Decode.decodeModule b = .ok m := by
+  rw [outputBytes_named_shell hs he hh hf (emits_nameSection hn hl)] at hw
+  cases hw
+  refine Core.Decode.decodeModule_complete (named_encodes hs hf hm hb hd hl) ?_
+  obtain ⟨tys, fs, exs, -, hfs, -, rfl⟩ := toCoreModule_shell hs hm
+  obtain ⟨xs, codes, -, h2, -, rfl⟩ := toCoreFuncs_inv hfs
+  exact zipFuncs_locals h2 hs.locals hmax
 
 end Assembly
 

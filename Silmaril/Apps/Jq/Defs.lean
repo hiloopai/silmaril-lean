@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cli.Jq.JsonCodec.Defs
 public import Silmaril.Formats.Jq.Defs
+public import Silmaril.Formats.Jq.Stream
 
 /-!
 # Concrete `jq` 1.8.1 CLI-to-Query Bridge (`Silmaril.Apps.Jq`)
@@ -24,8 +25,17 @@ Neutral cross-region integration module wiring the `jq` 1.8.1 query-language cor
 * `toFilterOutcome`: translates `Silmaril.Formats.Jq.Outcome Lean.Json` into
   `Silmaril.Cli.Jq.FilterOutcome Lean.Json`, preserving the exact ordered output prefix emitted
   before any runtime error.
+* `toStreamItem`, `ofStreamItem`, `runFilterStream`: adapts `Cli.Jq.InputEvent Lean.Json`
+  to `Silmaril.Formats.Jq.Stream.StreamItem Lean.Json` and delegates stream-aware evaluation
+  to `Silmaril.Formats.Jq.Stream.runCompiledStream` (supporting `input`/`inputs`, including
+  under `-n`, `-R`, `-Rs`, `-s`, multi-file, and non-`-n` shared cursor).
 * `queryEngine (buildConfig := "") : Silmaril.Cli.Jq.JsonCodec.QueryEngine`
-  (keeps `runFilterStream := none` until `input`/`inputs` language semantics land in `Formats.Jq`).
+  (preserves the pure per-value `runFilter` seam while wiring `runFilterStream := some runFilterStream`
+  and `usesStreamPull := fun cf => Silmaril.Formats.Jq.Stream.mayPullStream cf.compiled.expr`).
+  Under `-n`, plain filters that do not reference `input`/`inputs` never load files or decode
+  stdin (matching `jq` 1.8.1). Remaining narrow divergence: if `input`/`inputs` appears only in
+  an untaken branch (e.g. `if false then input else 1 end`), `mayPullStream` conservatively
+  returns `true` and `-n` still loads input sources upfront.
 * `backend (buildConfig := "") : Silmaril.Cli.Jq.Backend`
 * `exec`, `execCmd`, `spec`, `cmd`, `cmdOn`, `stdin`: ready-to-run operational entry points
   and CLI institution sentences at `L3`, `L2`, and `L1`.
@@ -84,14 +94,35 @@ def compileFilter (buildConfig : String) (src : String) (b : EnvBindings Lean.Js
   | .ok c => .ok { compiled := c, env := envOfBindings buildConfig b }
   | .error err => .error (err.render ++ "\n")
 
+/-- Translate a CLI `InputEvent Lean.Json` into a `Formats.Jq.Stream.StreamItem Lean.Json`. -/
+def toStreamItem : InputEvent Lean.Json → Silmaril.Formats.Jq.Stream.StreamItem Lean.Json
+  | .value v => .value v
+  | .parseError msg => .parseError msg
+
+/-- Translate a `Formats.Jq.Stream.StreamItem Lean.Json` back into a CLI `InputEvent Lean.Json`. -/
+def ofStreamItem : Silmaril.Formats.Jq.Stream.StreamItem Lean.Json → InputEvent Lean.Json
+  | .value v => .value v
+  | .parseError msg => .parseError msg
+
+/-- Stream-aware filter execution threading the remaining `InputEvent Lean.Json` cursor
+through `Silmaril.Formats.Jq.Stream.runCompiledStream` (enables `input`/`inputs`). -/
+def runFilterStream (cf : CompiledFilter) (v : Lean.Json)
+    (rem : List (InputEvent Lean.Json)) :
+    FilterOutcome Lean.Json × List (InputEvent Lean.Json) :=
+  let res := Silmaril.Formats.Jq.Stream.runCompiledStream
+    cf.compiled v (rem.map toStreamItem) cf.env
+  (toFilterOutcome res.outcome, res.rest.map ofStreamItem)
+
 /-- Concrete `QueryEngine` backed by `Silmaril.Formats.Jq` over `Lean.Json`.
-`runFilterStream` is intentionally `none` until `input`/`inputs` language semantics land in
-`Silmaril.Formats.Jq`. -/
+Preserves the pure per-value `runFilter` seam while wiring `runFilterStream` for `input`/`inputs`,
+gated conservatively by `Silmaril.Formats.Jq.Stream.mayPullStream` so non-pulling `-n` filters
+never eagerly open files or decode stdin. -/
 def queryEngine (buildConfig : String := "") : QueryEngine where
   Compiled := CompiledFilter
   compile := compileFilter buildConfig
   runFilter cf v := toFilterOutcome (Silmaril.Formats.Jq.runCompiled cf.compiled v cf.env)
-  runFilterStream := none
+  runFilterStream := some runFilterStream
+  usesStreamPull cf := Silmaril.Formats.Jq.Stream.mayPullStream cf.compiled.expr
   buildConfig := buildConfig
 
 /-- Concrete `Silmaril.Cli.Jq.Backend` combining `Silmaril.Formats.Jq` with

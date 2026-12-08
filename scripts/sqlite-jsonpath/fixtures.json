@@ -1,0 +1,444 @@
+{
+  "oracle": {
+    "product": "SQLite",
+    "version": "3.54.1",
+    "source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
+    "git_commit": "57520227c95396ce39ba6ecaac8d475b78dd3964",
+    "amalgamation_dir": "corpus/sqlite/upstream/sqlite-amalgamation-3540100",
+    "sqlite3_c_sha256": "0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52"
+  },
+  "cases": [
+    {
+      "id": "extract_root",
+      "category": "read_basic",
+      "op": "json_extract",
+      "doc": "{\"a\":1}",
+      "paths": ["$"],
+      "expected": {"status": "ok", "value": "{\"a\":1}"}
+    },
+    {
+      "id": "extract_bare_nested",
+      "category": "read_basic",
+      "op": "json_extract",
+      "doc": "{\"a\":{\"b\":[10,20,30]}}",
+      "paths": ["$.a.b[1]"],
+      "expected": {"status": "ok", "value": "20"}
+    },
+    {
+      "id": "extract_leading_zero_index",
+      "category": "read_array",
+      "op": "json_extract",
+      "doc": "[10,20,30]",
+      "paths": ["$[01]"],
+      "expected": {"status": "ok", "value": "20"}
+    },
+    {
+      "id": "extract_from_end_last",
+      "category": "read_array",
+      "op": "json_extract",
+      "doc": "[10,20,30]",
+      "paths": ["$[#-1]"],
+      "expected": {"status": "ok", "value": "30"}
+    },
+    {
+      "id": "extract_from_end_first",
+      "category": "read_array",
+      "op": "json_extract",
+      "doc": "[10,20,30]",
+      "paths": ["$[#-3]"],
+      "expected": {"status": "ok", "value": "10"}
+    },
+    {
+      "id": "extract_from_end_oob",
+      "category": "read_array",
+      "op": "json_extract",
+      "doc": "[10,20,30]",
+      "paths": ["$[#-4]"],
+      "expected": {"status": "ok", "value": null}
+    },
+    {
+      "id": "extract_append_miss",
+      "category": "read_array",
+      "op": "json_extract",
+      "doc": "[10,20,30]",
+      "paths": ["$[#]"],
+      "expected": {"status": "ok", "value": null}
+    },
+    {
+      "id": "extract_from_end_zero_miss",
+      "category": "read_array",
+      "op": "json_extract",
+      "doc": "[10,20,30]",
+      "paths": ["$[#-0]"],
+      "expected": {"status": "ok", "value": null}
+    },
+    {
+      "id": "extract_quoted_dot",
+      "category": "read_quoted",
+      "op": "json_extract",
+      "doc": "{\"a.b\":7}",
+      "paths": ["$.\"a.b\""],
+      "expected": {"status": "ok", "value": "7"}
+    },
+    {
+      "id": "extract_quoted_empty_key",
+      "category": "read_quoted",
+      "op": "json_extract",
+      "doc": "{\"\":42}",
+      "paths": ["$.\"\""],
+      "expected": {"status": "ok", "value": "42"}
+    },
+    {
+      "id": "extract_quoted_escapes",
+      "category": "read_quoted",
+      "op": "json_extract",
+      "doc": "{\"a\\\"b\":7,\"a\\\\b\":8}",
+      "paths": ["$.\"a\\\"b\""],
+      "expected": {"status": "ok", "value": "7"}
+    },
+    {
+      "id": "extract_quoted_unicode_escape",
+      "category": "read_quoted",
+      "op": "json_extract",
+      "doc": "{\"a\":99}",
+      "paths": ["$.\"\\u0061\""],
+      "expected": {"status": "ok", "value": "99"}
+    },
+    {
+      "id": "extract_quoted_surrogate_pair",
+      "category": "read_quoted",
+      "op": "json_extract",
+      "doc": "{\"😀\":5}",
+      "paths": ["$.\"\\uD83D\\uDE00\""],
+      "expected": {"status": "ok", "value": "5"}
+    },
+    {
+      "id": "extract_bare_space_and_rbracket",
+      "category": "read_bare",
+      "op": "json_extract",
+      "doc": "{\"a b\":1,\"c]d\":2,\"0\":3}",
+      "paths": ["$.a b", "$.c]d", "$.0"],
+      "expected": {"status": "ok", "value": "[1,2,3]"}
+    },
+    {
+      "id": "extract_dup_key_first_match",
+      "category": "duplicate_keys",
+      "op": "json_extract",
+      "doc": "{\"a\":1,\"a\":2}",
+      "paths": ["$.a"],
+      "expected": {"status": "ok", "value": "1"}
+    },
+    {
+      "id": "error_missing_root",
+      "category": "malformed_path",
+      "op": "json_extract",
+      "doc": "{}",
+      "paths": ["a"],
+      "expected": {"status": "error", "error_contains": "bad JSON path"}
+    },
+    {
+      "id": "error_empty_bare_label",
+      "category": "malformed_path",
+      "op": "json_extract",
+      "doc": "{}",
+      "paths": ["$."],
+      "expected": {"status": "error", "error_contains": "bad JSON path"}
+    },
+    {
+      "id": "error_unterminated_quote",
+      "category": "malformed_path",
+      "op": "json_extract",
+      "doc": "{}",
+      "paths": ["$.\"a"],
+      "expected": {"status": "error", "error_contains": "bad JSON path"}
+    },
+    {
+      "id": "error_negative_bracket_index",
+      "category": "malformed_path",
+      "op": "json_extract",
+      "doc": "[1,2]",
+      "paths": ["$[-1]"],
+      "expected": {"status": "error", "error_contains": "bad JSON path"}
+    },
+    {
+      "id": "error_trailing_after_quote_on_hit",
+      "category": "malformed_path",
+      "op": "json_extract",
+      "doc": "{\"a\":1}",
+      "paths": ["$.\"a\"x"],
+      "expected": {"status": "error", "error_contains": "bad JSON path"}
+    },
+    {
+      "id": "quirk_lazy_bad_bracket_on_obj",
+      "category": "observed_quirk",
+      "op": "json_extract",
+      "doc": "{}",
+      "paths": ["$[bad]"],
+      "expected": {"status": "ok", "value": null}
+    },
+    {
+      "id": "quirk_lazy_bad_tail_on_miss",
+      "category": "observed_quirk",
+      "op": "json_extract",
+      "doc": "{}",
+      "paths": ["$.a[bad]"],
+      "expected": {"status": "ok", "value": null}
+    },
+    {
+      "id": "quirk_lazy_trailing_after_quote_on_miss",
+      "category": "observed_quirk",
+      "op": "json_extract",
+      "doc": "{\"b\":1}",
+      "paths": ["$.\"a\"x"],
+      "expected": {"status": "ok", "value": null}
+    },
+    {
+      "id": "type_present_and_missing",
+      "category": "read_ops",
+      "op": "json_type",
+      "doc": "{\"n\":null,\"a\":[1]}",
+      "paths": ["$.n"],
+      "expected": {"status": "ok", "value": "null"}
+    },
+    {
+      "id": "type_missing",
+      "category": "read_ops",
+      "op": "json_type",
+      "doc": "{\"n\":null}",
+      "paths": ["$.missing"],
+      "expected": {"status": "ok", "value": null}
+    },
+    {
+      "id": "array_length_array",
+      "category": "read_ops",
+      "op": "json_array_length",
+      "doc": "{\"a\":[10,20,30]}",
+      "paths": ["$.a"],
+      "expected": {"status": "ok", "value": "3"}
+    },
+    {
+      "id": "array_length_non_array",
+      "category": "read_ops",
+      "op": "json_array_length",
+      "doc": "{\"a\":1}",
+      "paths": ["$.a"],
+      "expected": {"status": "ok", "value": "0"}
+    },
+    {
+      "id": "array_length_missing",
+      "category": "read_ops",
+      "op": "json_array_length",
+      "doc": "{}",
+      "paths": ["$.a"],
+      "expected": {"status": "ok", "value": null}
+    },
+    {
+      "id": "insert_root_noop",
+      "category": "mutate_insert",
+      "op": "json_insert",
+      "doc": "{\"a\":1}",
+      "edits": [["$", 9]],
+      "expected": {"status": "ok", "value": "{\"a\":1}"}
+    },
+    {
+      "id": "insert_existing_noop",
+      "category": "mutate_insert",
+      "op": "json_insert",
+      "doc": "{\"a\":1}",
+      "edits": [["$.a", 9]],
+      "expected": {"status": "ok", "value": "{\"a\":1}"}
+    },
+    {
+      "id": "insert_dup_existing_noop",
+      "category": "duplicate_keys",
+      "op": "json_insert",
+      "doc": "{\"a\":1,\"a\":2}",
+      "edits": [["$.a", 9]],
+      "expected": {"status": "ok", "value": "{\"a\":1,\"a\":2}"}
+    },
+    {
+      "id": "insert_append_hash",
+      "category": "mutate_insert",
+      "op": "json_insert",
+      "doc": "[10,20]",
+      "edits": [["$[#]", 30]],
+      "expected": {"status": "ok", "value": "[10,20,30]"}
+    },
+    {
+      "id": "insert_append_idx_eq_len",
+      "category": "mutate_insert",
+      "op": "json_insert",
+      "doc": "[10,20]",
+      "edits": [["$[2]", 30]],
+      "expected": {"status": "ok", "value": "[10,20,30]"}
+    },
+    {
+      "id": "insert_idx_past_len_noop",
+      "category": "mutate_insert",
+      "op": "json_insert",
+      "doc": "[10,20]",
+      "edits": [["$[3]", 30]],
+      "expected": {"status": "ok", "value": "[10,20]"}
+    },
+    {
+      "id": "replace_root",
+      "category": "mutate_replace",
+      "op": "json_replace",
+      "doc": "{\"a\":1}",
+      "edits": [["$", 9]],
+      "expected": {"status": "ok", "value": "9"}
+    },
+    {
+      "id": "replace_missing_noop",
+      "category": "mutate_replace",
+      "op": "json_replace",
+      "doc": "{\"a\":1}",
+      "edits": [["$.b", 9]],
+      "expected": {"status": "ok", "value": "{\"a\":1}"}
+    },
+    {
+      "id": "replace_hash_noop",
+      "category": "mutate_replace",
+      "op": "json_replace",
+      "doc": "[10,20]",
+      "edits": [["$[#]", 30]],
+      "expected": {"status": "ok", "value": "[10,20]"}
+    },
+    {
+      "id": "set_root",
+      "category": "mutate_set",
+      "op": "json_set",
+      "doc": "{\"a\":1}",
+      "edits": [["$", 9]],
+      "expected": {"status": "ok", "value": "9"}
+    },
+    {
+      "id": "set_dup_key_first_only",
+      "category": "duplicate_keys",
+      "op": "json_set",
+      "doc": "{\"a\":1,\"a\":2}",
+      "edits": [["$.a", 9]],
+      "expected": {"status": "ok", "value": "{\"a\":9,\"a\":2}"}
+    },
+    {
+      "id": "set_from_end_zero_appends",
+      "category": "observed_quirk",
+      "op": "json_set",
+      "doc": "[10,20]",
+      "edits": [["$[#-0]", 30]],
+      "expected": {"status": "ok", "value": "[10,20,30]"}
+    },
+    {
+      "id": "set_substructure_obj",
+      "category": "mutate_substructure",
+      "op": "json_set",
+      "doc": "{}",
+      "edits": [["$.a.b.c", 1]],
+      "expected": {"status": "ok", "value": "{\"a\":{\"b\":{\"c\":1}}}"}
+    },
+    {
+      "id": "set_substructure_arr0",
+      "category": "mutate_substructure",
+      "op": "json_set",
+      "doc": "{}",
+      "edits": [["$.a[0]", 1]],
+      "expected": {"status": "ok", "value": "{\"a\":[1]}"}
+    },
+    {
+      "id": "set_substructure_arr1_noop",
+      "category": "mutate_substructure",
+      "op": "json_set",
+      "doc": "{}",
+      "edits": [["$.a[1]", 1]],
+      "expected": {"status": "ok", "value": "{}"}
+    },
+    {
+      "id": "set_substructure_append_obj",
+      "category": "mutate_substructure",
+      "op": "json_set",
+      "doc": "[1]",
+      "edits": [["$[#].a", 2]],
+      "expected": {"status": "ok", "value": "[1,{\"a\":2}]"}
+    },
+    {
+      "id": "set_multi_sequential",
+      "category": "mutate_set",
+      "op": "json_set",
+      "doc": "{}",
+      "edits": [["$.a", 1], ["$.b", 2], ["$.a", 3]],
+      "expected": {"status": "ok", "value": "{\"a\":3,\"b\":2}"}
+    },
+    {
+      "id": "remove_root_null",
+      "category": "mutate_remove",
+      "op": "json_remove",
+      "doc": "{\"a\":1}",
+      "paths": ["$"],
+      "expected": {"status": "ok", "value": null}
+    },
+    {
+      "id": "remove_dup_key_first_only",
+      "category": "duplicate_keys",
+      "op": "json_remove",
+      "doc": "{\"a\":1,\"a\":2}",
+      "paths": ["$.a"],
+      "expected": {"status": "ok", "value": "{\"a\":2}"}
+    },
+    {
+      "id": "remove_multi_sequential_shift",
+      "category": "mutate_remove",
+      "op": "json_remove",
+      "doc": "[0,1,2,3]",
+      "paths": ["$[0]", "$[2]"],
+      "expected": {"status": "ok", "value": "[1,2]"}
+    },
+    {
+      "id": "array_insert_root_noop",
+      "category": "mutate_array_insert",
+      "op": "json_array_insert",
+      "doc": "[1]",
+      "edits": [["$", 2]],
+      "expected": {"status": "ok", "value": "[1]"}
+    },
+    {
+      "id": "array_insert_mid_shift",
+      "category": "mutate_array_insert",
+      "op": "json_array_insert",
+      "doc": "[1,2,3]",
+      "edits": [["$[1]", 99]],
+      "expected": {"status": "ok", "value": "[1,99,2,3]"}
+    },
+    {
+      "id": "array_insert_from_end_1",
+      "category": "mutate_array_insert",
+      "op": "json_array_insert",
+      "doc": "[1,2,3]",
+      "edits": [["$[#-1]", 99]],
+      "expected": {"status": "ok", "value": "[1,2,99,3]"}
+    },
+    {
+      "id": "array_insert_obj_not_array_error",
+      "category": "mutate_array_insert",
+      "op": "json_array_insert",
+      "doc": "{\"a\":1}",
+      "edits": [["$.a", 2]],
+      "expected": {"status": "error", "error_contains": "not an array element"}
+    },
+    {
+      "id": "array_insert_substruct_arr_ok",
+      "category": "mutate_array_insert",
+      "op": "json_array_insert",
+      "doc": "{}",
+      "edits": [["$.a[0]", 2]],
+      "expected": {"status": "ok", "value": "{\"a\":[2]}"}
+    },
+    {
+      "id": "array_insert_substruct_obj_error",
+      "category": "mutate_array_insert",
+      "op": "json_array_insert",
+      "doc": "{}",
+      "edits": [["$.a[0].b", 2]],
+      "expected": {"status": "error", "error_contains": "not an array element"}
+    }
+  ]
+}

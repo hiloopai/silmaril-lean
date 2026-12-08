@@ -135,6 +135,23 @@
   "wat_sugar": "ok",
   "wax_fmt": "ok"
  },
+ "dispatch_trailing_let.wax": {
+  "core_bytes": 55,
+  "core_sha256": "8b9d92feed71acfa9a3be655dd349dd3630995d97299495f9a77f51774c4d3eb",
+  "custom": [
+   [
+    "name",
+    "10eddf3f4c76c07b7b1182dcc588fa743a22ad17dab002a8edea58d28c5c6c4a"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
  "dispatch_trailing_value.wax": {
   "core_bytes": 74,
   "core_sha256": "0adea94fd4128e8839ef9cf792ee369b8a5a4443e2dfdcc1df1368fba46b6253",
@@ -186,6 +203,23 @@
   "wat_sugar": "ok",
   "wax_fmt": "ok"
  },
+ "match_default_let.wax": {
+  "core_bytes": 60,
+  "core_sha256": "0f609a3161e3dc02da439bb6d0db40929a44ced94950db94db6831a98c08da8d",
+  "custom": [
+   [
+    "name",
+    "d4e9c4054f21c3349d9c3724e7bd192dcb44cc33b9ede72f119d90282c305ae9"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
  "match_trailing_value.wax": {
   "core_bytes": 71,
   "core_sha256": "d675ba826131373703ccf90991442a5410817eb714d2a61d418ccf732e7e9104",
@@ -220,6 +254,23 @@
   "wat_sugar": "ok",
   "wax_fmt": "ok"
  },
+ "nested_trailing_let.wax": {
+  "core_bytes": 45,
+  "core_sha256": "1b34dec5c1d263f73e1635d4d76c474fd63be93504661b5b7f6b702093104f0f",
+  "custom": [
+   [
+    "name",
+    "216e5268a15e233636f79b9294d1583dc9b4cfd47498471fbddd49210e4d738e"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
  "reject_become_mismatch.wax": {
   "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
   "exit": 128
@@ -240,6 +291,10 @@
   "diagnostic": "This expression has type 'float' but is expected to have type 'i32'.",
   "exit": 128
  },
+ "reject_dispatch_earlier_let.wax": {
+  "diagnostic": "The variable 'y' is not bound.",
+  "exit": 128
+ },
  "reject_dispatch_missing_arm.wax": {
   "diagnostic": "The label 'other' is not bound.",
   "exit": 128
@@ -258,6 +313,10 @@
  },
  "reject_label_not_enclosing.wax": {
   "diagnostic": "The label 'first' is not bound.",
+  "exit": 128
+ },
+ "reject_match_uninitialized_let.wax": {
+  "diagnostic": "The local variable 'y' has not been initialized.",
   "exit": 128
  },
  "reject_return_type.wax": {

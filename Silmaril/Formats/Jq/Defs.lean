@@ -117,11 +117,13 @@ def featureChecklist : List FeatureEntry :=
       "Lean.Json.obj stores keys in Ord String tree order, so .[] and keys_unsorted emit sorted order on Lean.Json; Json.Tree.Rfc preserves insertion order."⟩,
     ⟨"Json.Tree.Rfc unpaired UTF-16 surrogates", .diverges,
       "Unpaired surrogates in UTF-16 Units are mapped to U+FFFD when viewed as String; scalar Unicode strings round-trip exactly."⟩,
+    ⟨"Stream pull (input, inputs) via shared cursor (Silmaril.Formats.Jq.Stream)", .diverges,
+      "Pure cursor-threading evaluator evalStream / runCompiledStream / runStream over InputStream V (StreamItem.value / parseError). Threads one shared cursor across comma, pipe, binOps, constructors, try/catch, reduce/foreach, and label/break; lazy 1-by-1 pull for inputs | rhs and reduce/foreach inputs; eager pull for inputs inside non-piped subexpressions. Pure per-value eval keeps input/inputs as unknownBuiltin."⟩,
     ⟨"Modules (module/import/include)", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
     ⟨"$__loc__ source location object", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
-    ⟨"Regexes, math/date/I/O builtins, input/inputs", .unsupported,
+    ⟨"Regexes, math/date/I/O builtins", .unsupported,
       "Deferred to follow-up slices."⟩ ]
 
 /-! ## Exact decimal numbers (`Num`) -/
@@ -1580,6 +1582,8 @@ inductive EvalError where
   | unknownBuiltin (name : String) (arity : Nat)
   | callDepthExceeded (name : String) (arity : Nat)
   | breakLabel (name : String)
+  | inputEof
+  | inputParseError (msg : String)
   | userError (msg : String)
 deriving DecidableEq, Repr, Inhabited
 
@@ -1590,6 +1594,8 @@ def EvalError.render : EvalError → String
   | .unknownBuiltin n k => s!"{n}/{k} is not defined"
   | .callDepthExceeded n k => s!"{n}/{k}: call depth limit exceeded"
   | .breakLabel n => s!"$*label-{n} is not defined"
+  | .inputEof => "break"
+  | .inputParseError m => m
   | .userError m => m
 
 /-- Ordered stream of outputs produced by evaluating a `jq` filter, together with an

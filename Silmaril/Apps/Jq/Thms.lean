@@ -9,8 +9,11 @@ public import Silmaril.Cli.Jq.JsonCodec.Thms
 PROVED (standard axioms):
 
 * **Bridge policy & translation laws**:
-  - `queryEngine_runFilterStream_none`: `input`/`inputs` pull stays disabled in the general
-    bridge until query-language `input`/`inputs` semantics land.
+  - `queryEngine_runFilterStream_some`, `backend_runFilterStream_some`: `input`/`inputs`
+    stream pull is wired through `Silmaril.Formats.Jq.Stream.runCompiledStream` while
+    preserving the per-value `runFilter` seam.
+  - `toStreamItem_ofStreamItem`, `ofStreamItem_toStreamItem`: 1-to-1 adapter bijection
+    between `Cli.Jq.InputEvent` and `Formats.Jq.Stream.StreamItem`.
   - `toFilterOutcome_outputs`, `toFilterOutcome_term_ok`, `toFilterOutcome_term_err`:
     output prefix before any runtime error is preserved verbatim and errors map to
     `.runtimeError e.render`.
@@ -32,11 +35,19 @@ open Silmaril.Cli.Jq
 open Silmaril.Cli.Jq.JsonCodec
 open Silmaril.Cli.Institution (Level)
 
-theorem queryEngine_runFilterStream_none (cfg : String) :
-    (queryEngine cfg).runFilterStream = none := rfl
+theorem queryEngine_runFilterStream_some (cfg : String) :
+    (queryEngine cfg).runFilterStream = some runFilterStream := rfl
 
-theorem backend_runFilterStream_none (cfg : String) :
-    (backend cfg).runFilterStream = none := rfl
+theorem backend_runFilterStream_some (cfg : String) :
+    (backend cfg).runFilterStream = some runFilterStream := rfl
+
+theorem toStreamItem_ofStreamItem (x : Silmaril.Formats.Jq.Stream.StreamItem Lean.Json) :
+    toStreamItem (ofStreamItem x) = x := by
+  cases x <;> rfl
+
+theorem ofStreamItem_toStreamItem (x : InputEvent Lean.Json) :
+    ofStreamItem (toStreamItem x) = x := by
+  cases x <;> rfl
 
 theorem toFilterOutcome_outputs (o : Silmaril.Formats.Jq.Outcome Lean.Json) :
     (toFilterOutcome o).outputs = o.outputs := rfl

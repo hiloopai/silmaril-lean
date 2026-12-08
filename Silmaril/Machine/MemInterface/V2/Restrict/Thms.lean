@@ -3,7 +3,9 @@ module
 public import Silmaril.Machine.MemInterface.V2.Restrict.Defs
 public import Silmaril.Machine.MemInterface.V2.StepCat.Thms
 public import Silmaril.Machine.MemInterface.V2.MonadImpl.Thms
+public import Silmaril.Machine.MemInterface.Thms
 public import Mathlib.CategoryTheory.NatIso
+import Mathlib.CategoryTheory.EqToHom
 
 /-!
 # Coherence of restriction functors
@@ -51,12 +53,12 @@ theorem restrict_comp (φ : I ⟶ J) (ψ : J ⟶ K) (M : StepModel K) :
 /-- `restrictFunctor (𝟙 I) = 𝟭 (StepModel I)`. -/
 theorem restrictFunctor_id :
     restrictFunctor (𝟙 I) = 𝟭 (StepModel I) :=
-  CategoryTheory.Functor.ext (fun _ => rfl) (fun _ _ _ => StepHom.ext rfl)
+  Functor.ext (fun _ => rfl) (fun _ _ _ => StepHom.ext rfl)
 
 /-- `restrictFunctor (φ ≫ ψ) = restrictFunctor ψ ⋙ restrictFunctor φ`. -/
 theorem restrictFunctor_comp (φ : I ⟶ J) (ψ : J ⟶ K) :
     restrictFunctor (φ ≫ ψ) = restrictFunctor ψ ⋙ restrictFunctor φ :=
-  CategoryTheory.Functor.ext (fun _ => rfl) (fun _ _ _ => StepHom.ext rfl)
+  Functor.ext (fun _ => rfl) (fun _ _ _ => StepHom.ext rfl)
 
 /-- The step function of a restricted model (definitional). -/
 @[simp]
@@ -76,17 +78,17 @@ variable {I J K : Interface}
 /-- Restricting along `𝟙 I` gives the same `perform` as the original. -/
 theorem restrict_id_perform (A : MonadImpl I) (c : I.Cmd) :
     (restrict (𝟙 I) A).perform c = A.perform c := by
-  simp only [restrict, Interface.id_cmdMap, Interface.id_replyMap, id]
-  letI := A.instMonad; letI := A.instLawful
-  simp [bind_pure_comp, id_map]
+  simp only [restrict, Interface.id_cmdMap, Interface.id_replyMap]
+  let _ := A.instMonad; let _ := A.instLawful
+  simp
 
 /-- Restricting along `φ ≫ ψ` has the same `perform` as restricting along
 `ψ` then `φ`. -/
 theorem restrict_comp_perform (φ : I ⟶ J) (ψ : J ⟶ K) (A : MonadImpl K) (c : I.Cmd) :
     (restrict (φ ≫ ψ) A).perform c = (restrict φ (restrict ψ A)).perform c := by
   simp only [restrict, Interface.comp_cmdMap, Interface.comp_replyMap]
-  letI := A.instMonad; letI := A.instLawful
-  simp [bind_assoc, pure_bind]
+  let _ := A.instMonad; let _ := A.instLawful
+  simp
 
 /-- A morphism `f : A ⟶ B` induces a morphism `restrict φ A ⟶ restrict φ B`
 with the same underlying map. -/
@@ -106,20 +108,12 @@ def restrictFunctor_id_natIso {I : Interface} :
     (fun A =>
       { hom :=
           { map             := fun _ x => x
-            isMonadMorphism := { pure_comm := fun _ => rfl; bind_comm := fun _ _ => rfl }
-            perform_comm    := fun c => by
-              simp only [restrictFunctor, restrictHom, restrict,
-                         Interface.id_cmdMap, Interface.id_replyMap, id]
-              letI := A.instMonad; letI := A.instLawful
-              simp [bind_pure_comp, id_map] }
+            isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
+            perform_comm    := fun c => restrict_id_perform A c }
         inv :=
           { map             := fun _ x => x
-            isMonadMorphism := { pure_comm := fun _ => rfl; bind_comm := fun _ _ => rfl }
-            perform_comm    := fun c => by
-              simp only [restrictFunctor, restrictHom, restrict,
-                         Interface.id_cmdMap, Interface.id_replyMap, id]
-              letI := A.instMonad; letI := A.instLawful
-              simp [bind_pure_comp, id_map] }
+            isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
+            perform_comm    := fun c => (restrict_id_perform A c).symm }
         hom_inv_id := ImplHom.ext (fun _ => rfl)
         inv_hom_id := ImplHom.ext (fun _ => rfl) })
     (fun _ => ImplHom.ext (fun _ => rfl))
@@ -136,22 +130,12 @@ def restrictFunctor_comp_natIso {I J K : Interface} (φ : I ⟶ J) (ψ : J ⟶ K
     (fun A =>
       { hom :=
           { map             := fun _ x => x
-            isMonadMorphism := { pure_comm := fun _ => rfl; bind_comm := fun _ _ => rfl }
-            perform_comm    := fun c => by
-              simp only [restrictFunctor, restrictHom, restrict,
-                         Interface.comp_cmdMap, Interface.comp_replyMap,
-                         Functor.comp_obj, Functor.comp_map]
-              letI := A.instMonad; letI := A.instLawful
-              simp [bind_assoc, pure_bind] }
+            isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
+            perform_comm    := fun c => restrict_comp_perform φ ψ A c }
         inv :=
           { map             := fun _ x => x
-            isMonadMorphism := { pure_comm := fun _ => rfl; bind_comm := fun _ _ => rfl }
-            perform_comm    := fun c => by
-              simp only [restrictFunctor, restrictHom, restrict,
-                         Interface.comp_cmdMap, Interface.comp_replyMap,
-                         Functor.comp_obj, Functor.comp_map]
-              letI := A.instMonad; letI := A.instLawful
-              simp [bind_assoc, pure_bind] }
+            isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
+            perform_comm    := fun c => (restrict_comp_perform φ ψ A c).symm }
         hom_inv_id := ImplHom.ext (fun _ => rfl)
         inv_hom_id := ImplHom.ext (fun _ => rfl) })
     (fun _ => ImplHom.ext (fun _ => rfl))

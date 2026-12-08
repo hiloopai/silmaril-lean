@@ -2,7 +2,9 @@ module
 
 import Silmaril.Formats.Jq.Thms
 import Silmaril.Formats.Jq.Tactic
+import Silmaril.Formats.Jq.Stream
 meta import Silmaril.Formats.Jq.Defs
+meta import Silmaril.Formats.Jq.Stream
 
 /-! # Runnable examples for `docs/formats/json/jq-query.md`
 
@@ -498,5 +500,126 @@ example :
   jq_eval
 
 end LabelBreak
+
+/-! ## 14. Typed slice paths (`PathSeg.slice`), array splice/delete, nested paths, and string errors -/
+
+section SlicePaths
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+private def sliceArr4 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30, jNum 40]
+
+-- Slice path representation (`{"start": ..., "end": ...}` with omitted bounds as `null`):
+#guard match run "path(.[1:])" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jObj [("start", jNum 1), ("end", .null)]]]
+  | .error _ => false
+
+#guard match run "path(.[:2])" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jObj [("start", .null), ("end", jNum 2)]]]
+  | .error _ => false
+
+-- Array slice splice updates, `|= empty` deletion, multi-slice `del`, and nested slice-then-index:
+#guard match run ".[1:3] |= reverse" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 30, jNum 20, jNum 40]]
+  | .error _ => false
+
+#guard match run ".[1:3] |= empty" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 40]]
+  | .error _ => false
+
+#guard match run "del(.[0:1], .[2:4])" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jNum 20]]
+  | .error _ => false
+
+#guard match run ".[1:3][0] = 99" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 99, jNum 30, jNum 40]]
+  | .error _ => false
+
+#guard match run "del(.[1:3][0])" sliceArr4 with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 30, jNum 40]]
+  | .error _ => false
+
+-- String slice read vs. update/delete errors and non-array assignment error:
+#guard match run "getpath([{\"start\":1,\"end\":4}])" (Lean.Json.str "abcdef") with
+  | .ok out => out == Outcome.ok [.str "bcd"]
+  | .error _ => false
+
+#guard match run ".[1:3] = \"XY\"" (Lean.Json.str "abcdef") with
+  | .ok { outputs := [], error? := some (.typeError "Cannot update string slices") } => true
+  | _ => false
+
+#guard match run "del(.[1:3])" (Lean.Json.str "abcdef") with
+  | .ok { outputs := [], error? := some (.typeError "Cannot delete fields from string") } => true
+  | _ => false
+
+#guard match run ".[1:3] = 99" sliceArr4 with
+  | .ok { outputs := [], error? := some (.typeError "A slice of an array can only be assigned another array") } => true
+  | _ => false
+
+-- Kernel-checked `.[1:3] = [99]` via `jq_eval`:
+example :
+    eval Env.empty jq".[1:3] = [99]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 10),
+          JsonCarrier.mkNumber (Num.ofNat 20),
+          JsonCarrier.mkNumber (Num.ofNat 30),
+          JsonCarrier.mkNumber (Num.ofNat 40) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 10),
+        JsonCarrier.mkNumber (Num.ofNat 99),
+        JsonCarrier.mkNumber (Num.ofNat 40) ]) := by
+  jq_eval
+
+end SlicePaths
+
+/-! ## 15. Shared-cursor `input` / `inputs` API (`Silmaril.Formats.Jq.Stream`) -/
+
+section SharedCursorStream
+
+open Silmaril.Formats.Jq.Stream
+
+private def streamVals (xs : List Int) : InputStream Lean.Json :=
+  xs.map fun n => .value (jNum n)
+
+-- Shared cursor threaded across `,` and binary `+`:
+#guard match runStream "input, input" (.null : Lean.Json) (streamVals [1, 2, 3]) with
+  | .ok r => r == StreamOutcome.ok [jNum 1, jNum 2] (streamVals [3])
+  | .error _ => false
+
+#guard match runStream "input + input" (.null : Lean.Json) (streamVals [1, 2, 3]) with
+  | .ok r => r == StreamOutcome.ok [jNum 3] (streamVals [3])
+  | .error _ => false
+
+-- Lazy `inputs | ...` with `label`/`break` leaves unpulled `4` in the shared cursor:
+#guard match runStream
+    "([label $out | inputs | if . > 2 then break $out else . end]), input"
+    (.null : Lean.Json) (streamVals [1, 2, 3, 4]) with
+  | .ok r => r == StreamOutcome.ok [jArr [jNum 1, jNum 2], jNum 4] []
+  | .error _ => false
+
+-- EOF (`inputEof` renders `"break"`) and `.parseError` tail preservation:
+#guard match runStream "try input catch ." (.null : Lean.Json) [] with
+  | .ok r => r == StreamOutcome.ok [.str "break"] []
+  | .error _ => false
+
+#guard match runStream "try inputs catch ." (.null : Lean.Json)
+    [.value (jNum 1), .parseError "bad token", .value (jNum 2)] with
+  | .ok r => r == StreamOutcome.ok [jNum 1, .str "bad token"] [.value (jNum 2)]
+  | .error _ => false
+
+-- Top-level non-`-n` consumption loop (`runStreamLoop`):
+#guard match compile "[., input]" with
+  | .ok c =>
+    runStreamLoop c (streamVals [1, 2, 3, 4]) ==
+      StreamOutcome.ok [jArr [jNum 1, jNum 2], jArr [jNum 3, jNum 4]] []
+  | .error _ => false
+
+-- Conservative static `mayPullStream` check (plain filters `false`; untaken branches / pulling `def`s `true`):
+#guard (compile "1 + 2").map (fun c => mayPullStream c.expr) == .ok false
+#guard (compile "def f: . + 1; f").map (fun c => mayPullStream c.expr) == .ok false
+#guard (compile "def f: input; f").map (fun c => mayPullStream c.expr) == .ok true
+#guard (compile "if false then input else 1 end").map (fun c => mayPullStream c.expr) == .ok true
+
+end SharedCursorStream
 
 end Silmaril.Formats.Jq.DocExamples

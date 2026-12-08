@@ -42,16 +42,17 @@ SQLite artifacts and replays the ledger from a cold Lean build, about 40–65 mi
 by hand, or on a ready pull request that changes a path in its `paths` filter. On a pull
 request, the `route` job (about a minute) can skip the replay. The skip needs all of:
 
-- the merge diff adds new regular Lean modules under the filter's module directories
-  (`*Sqlite*`, `LeafBundle`, `PureLeaf`, `TranslationRecord`);
-- the replay does not read those modules: they are outside the import closure of
-  [`roots.txt`](../tools/sqlite-replay-ledger/roots.txt) and not named by the drivers;
+- the filtered changes consist entirely of added Lean modules or `README.md` files
+  (mode `100644`, valid module paths) under `*Sqlite*`, `LeafBundle`, `PureLeaf`
+  or `TranslationRecord` in `Silmaril/`
+- neither the import closure of [`roots.txt`](../tools/sqlite-replay-ledger/roots.txt)
+  nor the drivers use these files
 - no other changed path anywhere in the diff is a replay input. That rules out drivers,
   pins, Lake configuration, the toolchain, closure modules, the files they read, and the
   paths the drivers name.
 
 [`route.py`](../tools/sqlite-replay-ledger/route.py) reads both trees through Git, so no limit
-applies to the number of changed files. A rename counts as both of its names. Main's copy of
+applies to the number of changed files. A rename counts as both of its names. The base's copy of
 the router decides, in a clean environment, before the pull request's code runs. Any error, or
 any diff entry it cannot parse, runs the replay. After each replay, `route.py --check-built`
 fails if Lake built a workspace module outside the closure of `roots.txt`.

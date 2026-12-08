@@ -3,8 +3,8 @@
 cold SQLite strict replay.
 
 It may skip only when every changed path in the merge diff is neither a known replay
-input nor anything else the filter selects, except new regular Lean modules (mode
-100644, a valid module name) under MODULE_DIRS that the replay does not read. The
+input nor anything else the filter selects, except new Lean modules or README.md
+files (mode 100644, valid module path) under MODULE_DIRS that the replay does not read. The
 replay runs when any changed path, inside or outside the filter, is:
 - Lake configuration, the manifest or the toolchain;
 - a Lean module in the replay's import closure at the base or at the head: the
@@ -14,7 +14,7 @@ replay runs when any changed path, inside or outside the filter, is:
 - under DRIVERS: the replay's workflow, drivers, recipes, fixtures and pins;
 - a file, or a directory at least two levels deep, that a non-Markdown file
   under DRIVERS names by path (the scripts the drivers run and the data they read);
-- under MODULE_DIRS, unless it is such a new module.
+- under MODULE_DIRS, unless it is such an addition.
 
 DRIVERS and MODULE_DIRS repeat the workflow's `paths` filter, plus the word-diamond
 fixture the replay also runs. A rename is a deletion and an addition, so both names
@@ -215,10 +215,12 @@ def parse(out):
     return changes
 
 
-def new_module(status, path, mode):
-    """A new regular file whose path is a Lean module name."""
-    return (status == "A" and mode == "100644" and path.endswith(".lean")
-            and all(MODULE_NAME.fullmatch(part) for part in path[:-5].split("/")))
+def new_module_file(status, path, mode):
+    """A new regular Lean module or README.md on a valid module path."""
+    stem, extension = posixpath.splitext(path)
+    return (status == "A" and mode == "100644"
+            and (extension == ".lean" or posixpath.basename(path) == "README.md")
+            and all(MODULE_NAME.fullmatch(part) for part in stem.split("/")))
 
 
 def decide(changes, base, head):
@@ -243,12 +245,12 @@ def decide(changes, base, head):
         elif any(path == f or path.startswith(f + "/") for f in script):
             reasons.append(f"{status} {show(path)}: named by a replay driver")
         elif matches(path, MODULE_DIRS):
-            if new_module(status, path, mode):
+            if new_module_file(status, path, mode):
                 skippable += 1
             else:
                 reasons.append(f"{status} {show(path)}: in a replay module directory")
     if not skippable and not reasons:
-        reasons.append("no new module under the filter explains why the workflow ran")
+        reasons.append("no new module or README.md under the filter explains why the workflow ran")
     return reasons
 
 
@@ -304,7 +306,7 @@ def main():
         print(f"… and {len(reasons) - 50} more")
     full = bool(reasons)
     print("The strict replay runs." if full else
-          "The strict replay is skipped: only new modules it does not read changed under its filter.")
+          "Skipping strict replay. Only unread new modules or README.md files changed under its filter.")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
             out.write(f"full={str(full).lower()}\n")

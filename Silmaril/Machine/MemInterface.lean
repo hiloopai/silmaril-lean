@@ -19,3 +19,5 @@ public import Silmaril.Machine.MemInterface.V2.Restrict.Thms
 public import Silmaril.Machine.MemInterface.V2.X86.Restrict
 public import Silmaril.Machine.MemInterface.V2.Free.Defs
 public import Silmaril.Machine.MemInterface.V2.Free.Thms
+public import Silmaril.Machine.MemInterface.V2.X86.Bridge.Defs
+public import Silmaril.Machine.MemInterface.V2.X86.Bridge.Thms

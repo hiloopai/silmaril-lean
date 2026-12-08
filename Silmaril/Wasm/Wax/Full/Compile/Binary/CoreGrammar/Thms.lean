@@ -103,4 +103,37 @@ theorem expr_coreM {F : Silmaril.Wasm.Binary.Core.Forms} (hF : MemForms F) {l : 
     ∃ b, Decode.Emits (Binary.expr l) b ∧ Silmaril.Wasm.Binary.Core.Expr F b is :=
   Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.expr_coreM hF hf h
 
+/-! ## Per-body obligations of writer frames
+
+A writer frame around several bodies (`MultiFnFrame`) asks, per body, for:
+* the writer's bytes (`Emits`);
+* their Core grammar at the projection;
+* hint-freeness and empty hint attachment;
+* no data indices.
+
+For bodies in `Frag` whose bridge projection succeeds, all four follow from the facts below,
+with no family-specific proof. -/
+
+/-- A `Frag` body has no `hinted` node, and empty hint attachment leaves it unchanged. -/
+theorem Frag.hintFree {l : List Target.BInstr} (hf : Frag.list l = true) :
+    Binary.hasHints l = false ∧ Target.attachHints [] l = .ok l :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.frag_hintFree hf
+
+/-- The projection of a `Frag` body mentions no data index: `Frag` has no `memory.init`,
+`data.drop` or array data instruction. -/
+theorem Frag.dataIdxs {l : List Target.BInstr} (hf : Frag.list l = true)
+    {is : List Silmaril.Wasm.Instr} (h : Bridge.toCoreInstrs l = .ok is) :
+    Silmaril.Wasm.Binary.Core.Expr.dataIdxs is = [] :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.frag_dataIdxsList l hf h
+
+/-- **The bodies of a writer frame.** For code entries whose bodies are in `Frag` and project,
+there are byte strings that the writer emits for each body and that are in the Core expression
+grammar at every projection of it. These are `MultiFnFrame`'s `he` and `hb` premises. -/
+theorem frame_bodies {F : Silmaril.Wasm.Binary.Core.Forms} {codes : List Target.Code}
+    (h : ∀ c ∈ codes, Frag.list c.body = true ∧ ∃ e, Bridge.toCoreInstrs c.body = .ok e) :
+    ∃ bbs, List.Forall₂ (fun c bb => Decode.Emits (Binary.expr c.body) bb) codes bbs ∧
+      List.Forall₂ (fun c bb => ∀ e, Bridge.toCoreInstrs c.body = .ok e →
+        Silmaril.Wasm.Binary.Core.Expr F bb e) codes bbs :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.frame_bodies h
+
 end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar
