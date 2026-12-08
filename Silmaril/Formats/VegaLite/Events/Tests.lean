@@ -224,10 +224,26 @@ Result: [1000, 1101, 1202] (3 events). -/
       c.deliveryTime.ticks == 1202 * 1000000
     | _ => false
 
-/-- Zero throttle window is the identity. -/
-example :
+-- Explicit zero throttle: strict >0 suppresses same-time events after first.
+-- Events at ms 100, 100: second has 0-(-1)=...wait, let's use real timestamps.
+-- t=100e6, lastEmit after first = 100e6. Second: 100e6-100e6=0, 0>0? No → suppressed.
+#guard
+    let events : List (TimedEvent Unit) := [mkTimed (mkClick 100), mkTimed (mkClick 100)]
+    let throttled := applyThrottle events 0
+    -- First passes (100e6-(-1)>0), second suppressed (0>0 false)
+    throttled.length == 1
+
+-- Explicit zero throttle: distinct timestamps still pass (strict >0).
+#guard
+    let events : List (TimedEvent Unit) := [mkTimed (mkClick 100), mkTimed (mkClick 101)]
+    let throttled := applyThrottle events 0
+    -- First: 100e6-(-1)>0 yes. Second: 101e6-100e6=1e6>0 yes.
+    throttled.length == 2
+
+-- Negative throttle window is the identity (all events pass through).
+#guard
     let events : List (TimedEvent Unit) := [mkTimed (mkClick 100), mkTimed (mkClick 200)]
-    applyThrottle events 0 = events := rfl
+    (applyThrottle events (-1)).length == events.length
 
 /-! ## 6. Stream evaluation: debounce (explicit scheduler)
 
@@ -304,7 +320,7 @@ Only payload 1101 delivers at 1301ms under deterministic deadlines. -/
       mkClick 1000, mkClick 1050, mkClick 1101, mkClick 1200
     ]⟩
     let inner : EventStream String := .selector { eventType := .pointer .click }
-    let stream := EventStream.throttleStream inner { throttle := 100, debounce := 200 }
+    let stream := EventStream.throttleStream inner { throttle := some 100, debounce := some 200 }
     let out := evalStream stream trace trivialFilter
     out.length == 1 &&
     match out.deliveries.head? with
@@ -405,10 +421,16 @@ example : MarkType.ofVegaString? "unknown" = none := rfl
 
 /-! ## 12. Throttle parameter bridge to nanoseconds -/
 
-example : ({ throttle := 100 : ThrottleParams }).throttleNanos = 100000000 := rfl
-example : ({ debounce := 50 : ThrottleParams }).debounceNanos = 50000000 := rfl
-example : ({ throttle := 0, debounce := 0 : ThrottleParams }).isActive = false := rfl
-example : ({ throttle := 1 : ThrottleParams }).isActive = true := rfl
+example : ({ throttle := some 100 : ThrottleParams }).throttleNanos = some 100000000 := rfl
+example : ({ debounce := some 50 : ThrottleParams }).debounceNanos = some 50000000 := rfl
+-- No modifier → none → not active
+example : ({} : ThrottleParams).isActive = false := rfl
+-- Explicit zero IS active (some 0)
+example : ({ throttle := some 0 : ThrottleParams }).isActive = true := rfl
+example : ({ throttle := some 1 : ThrottleParams }).isActive = true := rfl
+-- None → no nanos
+example : ({} : ThrottleParams).throttleNanos = none := rfl
+example : ({} : ThrottleParams).debounceNanos = none := rfl
 
 /-! ## 13. Selection condition structure -/
 
@@ -445,15 +467,28 @@ example :
 #guard
     EventSelector.print
     ({ eventType := .pointer .click,
-       throttleParams := { throttle := 100 } : EventSelector String })
+       throttleParams := { throttle := some 100 } : EventSelector String })
     == "click{100}"
 
 -- A throttle+debounce selector prints both values.
 #guard
     EventSelector.print
     ({ eventType := .pointer .click,
-       throttleParams := { throttle := 100, debounce := 50 } : EventSelector String })
+       throttleParams := { throttle := some 100, debounce := some 50 } : EventSelector String })
     == "click{100, 50}"
+
+-- Explicit zero prints {0}.
+#guard
+    EventSelector.print
+    ({ eventType := .pointer .click,
+       throttleParams := { throttle := some 0 } : EventSelector String })
+    == "click{0}"
+
+-- No throttle params → no suffix.
+#guard
+    EventSelector.print
+    ({ eventType := .pointer .click : EventSelector String })
+    == "click"
 
 /-- A filtered selector prints with bracket expressions. -/
 example :
@@ -509,7 +544,7 @@ Debounce shifts delivery time to the deadline. -/
 #guard
     let trace : EventTrace Unit := ⟨[mkClick 1000000]⟩
     let inner : EventStream String := .selector { eventType := .pointer .click }
-    let stream := EventStream.throttleStream inner { debounce := 200 }
+    let stream := EventStream.throttleStream inner { debounce := some 200 }
     let out := evalStream stream trace trivialFilter
     match out.deliveries.head? with
     | some te =>
@@ -583,7 +618,7 @@ matching Vega's Date.now() contract (epoch-ms timestamps). -/
         match inner with
         | .selector sel =>
           decide (sel.eventType = .pointer .click) &&
-          decide (params.throttle = 100)
+          decide (params.throttle = some 100)
         | _ => false
       | _ => false
     | _ => false
@@ -597,8 +632,22 @@ matching Vega's Date.now() contract (epoch-ms timestamps). -/
         match inner with
         | .selector sel =>
           decide (sel.eventType = .pointer .click) &&
-          decide (params.throttle = 100) &&
-          decide (params.debounce = 50)
+          decide (params.throttle = some 100) &&
+          decide (params.debounce = some 50)
+        | _ => false
+      | _ => false
+    | _ => false
+
+-- Parse explicit zero throttle → .throttleStream with some 0.
+#guard
+    match EventStream.parse "click{0}" with
+    | .ok stream =>
+      match stream with
+      | EventStream.throttleStream inner params =>
+        match inner with
+        | .selector sel =>
+          decide (sel.eventType = .pointer .click) &&
+          decide (params.throttle = some 0)
         | _ => false
       | _ => false
     | _ => false
@@ -615,10 +664,76 @@ matching Vega's Date.now() contract (epoch-ms timestamps). -/
     | .error .emptyInput => true
     | _ => false
 
--- Merge bracket syntax returns unsupported error.
+/-! ## 18a. Bracket parser: merge -/
+
+-- Parse [click, keydown] → merge of two selectors.
 #guard
     match EventStream.parse "[click, keydown]" with
-    | .error (.unsupportedSyntax _) => true
+    | .ok (.merge streams) =>
+      match streams with
+      | [.selector s1, .selector s2] =>
+        decide (s1.eventType = .pointer .click) &&
+        decide (s2.eventType = .keyboard .keydown)
+      | _ => false
+    | _ => false
+
+-- Parse [click, keydown, mousemove] → merge of three selectors.
+#guard
+    match EventStream.parse "[click, keydown, mousemove]" with
+    | .ok (.merge streams) => streams.length == 3
+    | _ => false
+
+/-! ## 18b. Bracket parser: between -/
+
+-- Parse [mousedown, mouseup] > mousemove → between.
+#guard
+    match EventStream.parse "[mousedown, mouseup] > mousemove" with
+    | .ok (.between startS endS innerS) =>
+      match startS, endS, innerS with
+      | .selector s1, .selector s2, .selector s3 =>
+        decide (s1.eventType = .pointer .mousedown) &&
+        decide (s2.eventType = .pointer .mouseup) &&
+        decide (s3.eventType = .pointer .mousemove)
+      | _, _, _ => false
+    | _ => false
+
+-- Parse VL interval default: [pointerdown, window:pointerup] > window:pointermove!
+#guard
+    match EventStream.parse "[pointerdown, window:pointerup] > window:pointermove!" with
+    | .ok (.between startS endS innerS) =>
+      match startS, endS with
+      | .selector s1, .selector s2 =>
+        let startOk := decide (s1.eventType = .pointer .pointerdown)
+        let endOk := decide (s2.eventType = .pointer .pointerup) &&
+                     decide (s2.source = some .window)
+        -- Inner is consumeStream wrapping a window:pointermove selector
+        let innerOk := match innerS with
+          | .consumeStream (.selector s3) =>
+            decide (s3.eventType = .pointer .pointermove) &&
+            decide (s3.source = some .window)
+          | _ => false
+        startOk && endOk && innerOk
+      | _, _ => false
+    | _ => false
+
+/-! ## 18c. Bracket parser: consume wrapping -/
+
+-- Parse click! → consumeStream wrapping selector.
+#guard
+    match EventStream.parse "click!" with
+    | .ok (.consumeStream (.selector sel)) =>
+      decide (sel.eventType = .pointer .click)
+    | _ => false
+
+-- Parse click{100}! → consumeStream wrapping throttleStream wrapping selector.
+#guard
+    match EventStream.parse "click{100}!" with
+    | .ok (.consumeStream stream) =>
+      match stream with
+      | EventStream.throttleStream (.selector sel) params =>
+        decide (sel.eventType = .pointer .click) &&
+        decide (params.throttle = some 100)
+      | _ => false
     | _ => false
 
 /-! ## 19. Merge forwards all deliveries (no dedup)
@@ -722,5 +837,136 @@ guarantee across distinct source callbacks. -/
 -- StreamOutput.empty has no deliveries.
 #guard
     (StreamOutput.empty Unit).length == 0
+
+/-! ## 22. DebouncePolicy: flushAll vs noFlush
+
+The debounce policy controls what happens to the final pending event.
+`flushAll` (default) delivers at deadline; `noFlush` discards it. -/
+
+-- flushAll (default): single event delivers at deadline.
+#guard
+    let events : List (TimedEvent Unit) := [mkTimed (mkClick 1000000)]
+    let debounced := applyDebounce events (150 * 1000000)
+    debounced.length == 1
+
+-- noFlush: single event (last pending) is discarded.
+#guard
+    let events : List (TimedEvent Unit) := [mkTimed (mkClick 1000000)]
+    let debounced := applyDebounce events (150 * 1000000) .noFlush
+    debounced.length == 0
+
+-- noFlush: burst with gap — first event's timer fires (gap to second), second discarded.
+#guard
+    let events : List (TimedEvent Unit) := [
+      mkTimed (mkClick 1000000),
+      mkTimed (mkClick 1000400)
+    ]
+    -- Window 150ms. First: deadline 1000150ms. Second at 1000400ms > deadline → first delivers.
+    -- Second is last → noFlush discards.
+    let debounced := applyDebounce events (150 * 1000000) .noFlush
+    debounced.length == 1
+
+-- flushAll: same burst — both deliver (second at deadline).
+#guard
+    let events : List (TimedEvent Unit) := [
+      mkTimed (mkClick 1000000),
+      mkTimed (mkClick 1000400)
+    ]
+    let debounced := applyDebounce events (150 * 1000000) .flushAll
+    debounced.length == 2
+
+/-! ## 23. Explicit zero debounce
+
+With `windowNanos = 0`, the debounce operator IS in the pipeline.
+Each event schedules delivery at `deliveryTime + 0`.  Successive events
+at the same time cancel each other. -/
+
+-- Explicit zero debounce: events at different times all pass (flushAll).
+#guard
+    let events : List (TimedEvent Unit) := [
+      mkTimed (mkClick 100),
+      mkTimed (mkClick 200),
+      mkTimed (mkClick 300)
+    ]
+    -- Each event: deadline = deliveryTime + 0.
+    -- Next at 200ms > 100ms+0=100ms → first delivers.
+    -- Next at 300ms > 200ms+0=200ms → second delivers.
+    -- Third is last → flushAll delivers.
+    let debounced := applyDebounce events 0
+    debounced.length == 3
+
+-- Explicit zero debounce: same-time events collapse to last (flushAll).
+#guard
+    let events : List (TimedEvent Unit) := [
+      mkTimed (mkClick 100),
+      mkTimed (mkClick 100),
+      mkTimed (mkClick 100)
+    ]
+    -- Deadline = 100e6+0=100e6. Next at 100e6 > 100e6? No → cancelled.
+    -- Same for second. Third is last → flushAll delivers at 100e6.
+    let debounced := applyDebounce events 0
+    debounced.length == 1
+
+/-! ## 24. Independent between constructs (scheduler order)
+
+Two independent `between` constructs on the same trace do NOT interfere
+with each other.  Each has its own gate state driven by its own start/end
+streams.  At equal times, ordering is per-construct (not cross-construct). -/
+
+-- Two independent gates: one opens at t=100, the other at t=200.
+-- Each gates a different inner stream. They don't interfere.
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkMousedown 100, mkMousemove 150, mkMouseup 200,
+      mkKeydown 200, mkMousemove 250
+    ]⟩
+    -- Gate 1: mousedown→mouseup gates mousemove
+    let gate1Start : EventStream String := .selector { eventType := .pointer .mousedown }
+    let gate1End : EventStream String := .selector { eventType := .pointer .mouseup }
+    let gate1Inner : EventStream String := .selector { eventType := .pointer .mousemove }
+    let gated1 := EventStream.between gate1Start gate1End gate1Inner
+    -- Gate 2: keydown→mouseup (already closed) gates mousemove
+    -- (This gate opens at t=200, but mouseup also fires at t=200;
+    --  the gate opens then immediately closes by per-construct order.)
+    let gate2Start : EventStream String := .selector { eventType := .keyboard .keydown }
+    let gate2End : EventStream String := .selector { eventType := .pointer .mouseup }
+    let gate2Inner : EventStream String := .selector { eventType := .pointer .mousemove }
+    let gated2 := EventStream.between gate2Start gate2End gate2Inner
+    -- Gate 1: mousemove@150 passes (gate open from 100 to 200).
+    --         mousemove@250 does NOT pass (gate closed after 200).
+    let out1 := evalStream gated1 trace trivialFilter
+    -- Gate 2: at t=200, keydown opens then mouseup closes. mousemove@250: closed.
+    --         mousemove@150: before gate2 opens → closed.
+    let out2 := evalStream gated2 trace trivialFilter
+    out1.length == 1 && out2.length == 0
+
+/-! ## 25. Parsed between + evalStream integration
+
+Parse the VL interval default and evaluate it against a trace. -/
+
+-- Parse and evaluate [pointerdown, window:pointerup] > window:pointermove!
+#guard
+    match EventStream.parse "[pointerdown, window:pointerup] > window:pointermove!" with
+    | .ok stream =>
+      let trace : EventTrace Unit := ⟨[
+        -- pointerdown on view at t=100 (opens gate)
+        mkEvent (.pointer .pointerdown) .view 100,
+        -- pointermove on window at t=200 (should pass: gate open, matches inner)
+        mkEvent (.pointer .pointermove) .window 200,
+        -- pointerup on window at t=300 (closes gate)
+        mkEvent (.pointer .pointerup) .window 300,
+        -- pointermove on window at t=400 (should NOT pass: gate closed)
+        mkEvent (.pointer .pointermove) .window 400
+      ]⟩
+      let out := evalStream stream trace trivialFilter
+      -- One event passes (pointermove@200) through the gate.
+      -- Consume effects are collected from the full inner evaluation
+      -- (2 pointermove events seen by the consumeStream, before gating).
+      out.length == 1 &&
+      out.consumeEffects.length == 2 &&
+      match out.deliveries.head? with
+      | some te => te.deliveryTime.ticks == 200 * 1000000
+      | none => false
+    | _ => false
 
 end Silmaril.Formats.VegaLite.Events.Tests
