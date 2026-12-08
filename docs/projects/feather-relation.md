@@ -242,6 +242,57 @@ and the reader and writer behavior in
 V1 is not inferred from V2 and is not silently treated as an unsupported V2
 file.
 
+## Version lattice
+
+[`Feather.Lattice`](../../Silmaril/Formats/Feather/Lattice/Defs.lean) puts the V1
+and V2 points on one ordered table carrier, `V2.FlatTable`. That carrier is the
+existing V2 default row view; no rival carrier is introduced. The points are:
+
+* `V1Point`: the V1 INT32 profile, carried to the table by `v1Table`. Each
+  column becomes an Arrow `int32` field with `nullable := true`, and each value
+  a present cell;
+* `V2Point`: the per-record codec policy, with record cuts forgotten. It
+  contains the uncompressed, LZ4_FRAME and ZSTD points;
+* `V2HomogeneousPoint`: the union of the three single-codec points;
+* `EitherPoint`: `V1Point ∨ V2Point`.
+
+[`Lattice/Thms.lean`](../../Silmaril/Formats/Feather/Lattice/Thms.lean) derives
+the leading magics from the wire judgments: `FEA1` from `LegacyFraming.header`,
+and `ARROW1` from the V2 footer-span check. It then proves:
+
+* the magics are disjoint, so no byte string is in both version points;
+* restricting `EitherPoint` to either magic gives that version's point;
+* `V2HomogeneousPoint ≤ V2Point`.
+
+[`Lattice/Shared.lean`](../../Silmaril/Formats/Feather/Lattice/Shared.lean)
+states the same points and laws as `FormatRelation` values over
+`Silmaril.Formats.Bytes`: `eitherRelation = v1Relation ⊔ v2Relation`,
+`eitherRelation ⊓ v1Magic = v1Relation`, `eitherRelation ⊓ v2Magic = v2Relation`,
+mutual exclusion of the two version points, and
+`v2HomogeneousRelation ≤ v2Relation`.
+
+Kernel examples in
+[`Lattice/Examples.lean`](../../Silmaril/Formats/Feather/Lattice/Examples.lean)
+use both injections: the PyArrow V1 INT32 fixture and the PyArrow V2 LZ4
+fixture enter the union, and `Shared.lean` places the uncompressed V2 fixture
+in `v2Relation`. The mixed fixture is in `V2Point`, but for every table it is
+outside `V2HomogeneousPoint`.
+
+Three sets of files need to be kept apart, and these points are none of them
+in full:
+
+* the **writable subset**: what reference writers emit. The pinned fixtures
+  come from PyArrow 26.0.1 and arrow-rs 60.2.0;
+* **spec-conforming** files, under the pinned Arrow 0.16.0 `feather.fbs` for V1
+  and Arrow Columnar 1.5 / IPC V5 for V2;
+* **legacy acceptance**: files that readers accept beyond the spec. One example
+  is the loose V1 `total_bytes` that Arrow's reader tolerates.
+
+The current points admit only bounded profiles of spec-conforming files. They
+do not model legacy acceptance. V2 version numbers are container and metadata
+facts of the IPC format (MetadataVersion V5); they are not the V1 CTable
+`version = 2`.
+
 ## Coverage
 
 Status key:
