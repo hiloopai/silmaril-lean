@@ -249,12 +249,12 @@ theorem ex_cross_unit_intersect :
 
 /-! ## 8. Global active replacement
 
-With `.global` resolve, only the first view is examined.
-Indicating on a second unit moves it to position 0 via
-`viewActivate`, making it the active view.
+With `.global` resolve, indicate replaces ALL stored views
+(not just front-places the active one).  This matches VL v5.21.0
+`assemble.ts` which emits `modify(store, tuple, true)` — the `true`
+removes all entries before adding the new one.
 
-This models the VL behavior where `.global` selections are shared:
-the most recent interaction replaces the global state. -/
+The old unit's data is discarded, not hidden at a later position. -/
 
 theorem ex_global_active_replacement :
     -- Pre-set resolve to global with unit A active
@@ -263,17 +263,47 @@ theorem ex_global_active_replacement :
         resolve := .global
         views := [("unitA", [[("x", rn 1)]])]
       })]
-    -- Now indicate on unit B → B goes to front
+    -- Now indicate on unit B → ALL views replaced with B only
     let kstore₂ := keyedStep kstoreG
       (.indicate "sel1" "unitB" [("x", rn 5)])
-    -- Datum 5 matches (unit B is now active)
+    -- Datum 5 matches (unit B is the entire store)
     evalKeyedPredicate kstore₂ [("x", nv 5)]
       { param := "sel1", empty := true } = some true
     ∧
-    -- Datum 1 does NOT match (unit A is no longer active)
+    -- Datum 1 does NOT match (unit A was discarded)
     evalKeyedPredicate kstore₂ [("x", nv 1)]
       { param := "sel1", empty := true } = some false := by
   exact ⟨rfl, rfl⟩
+
+/-- After global indicate replaces all views, clearing the new unit
+leaves a truly empty store — the old unit's data does NOT resurface.
+
+This distinguishes the correct "replace all" semantics from the
+incorrect "front-place" approach where stale data would be hidden
+at position 1 and could resurface after clearing the front. -/
+theorem ex_global_no_stale_resurface :
+    let kstoreG : KeyedRuntimeStore String Unit :=
+      [("sel1", .point {
+        resolve := .global
+        views := [("unitA", [[("x", rn 1)]])]
+      })]
+    -- Global indicate on B: replaces all views with B
+    let kstore₂ := keyedStep kstoreG
+      (.indicate "sel1" "unitB" [("x", rn 5)])
+    -- Clear unit B: the only view is now empty
+    let kstore₃ := keyedStep kstore₂ (.clearUnit "sel1" "unitB")
+    -- empty=true → passes (truly empty, no stale data)
+    evalKeyedPredicate kstore₃ [("x", nv 1)]
+      { param := "sel1", empty := true } = some true
+    ∧
+    -- empty=false → fails (the store is genuinely empty)
+    evalKeyedPredicate kstore₃ [("x", nv 1)]
+      { param := "sel1", empty := false } = some false
+    ∧
+    -- Datum 5 also not found (B was cleared)
+    evalKeyedPredicate kstore₃ [("x", nv 5)]
+      { param := "sel1", empty := false } = some false := by
+  exact ⟨rfl, rfl, rfl⟩
 
 /-! ## 9. Shared clear
 
@@ -294,6 +324,74 @@ theorem ex_shared_clear :
     evalKeyedPredicate kstore [("x", nv 1)]
       { param := "sel1", empty := false } = some false := by
   exact ⟨rfl, rfl⟩
+
+/-! ## 9b. Global toggle from two units
+
+Global toggle flattens the store across all views and toggles in the
+flat list.  This matches Vega 5.30.0 `modify.js` which toggles by
+matching the tuple predicate in the whole store, not per-view.
+
+Scenario: global toggle on unit A adds x=1, then global toggle on
+unit B adds x=2 (both visible in flattened store), then global toggle
+on unit A removes x=1 (from the flat store, regardless of which unit
+originally added it). -/
+
+theorem ex_global_toggle_two_units :
+    let kstore₀ : KeyedRuntimeStore String Unit :=
+      [("sel1", .point { resolve := .global, views := [] })]
+    -- Toggle x=1 from unit A
+    let kstore₁ := keyedStep kstore₀
+      (.toggle "sel1" "unitA" [("x", rn 1)])
+    -- Toggle x=2 from unit B (flattens A's tuples + adds)
+    let kstore₂ := keyedStep kstore₁
+      (.toggle "sel1" "unitB" [("x", rn 2)])
+    -- Both x=1 and x=2 are accessible (flattened store)
+    evalKeyedPredicate kstore₂ [("x", nv 1)]
+      { param := "sel1", empty := true } = some true
+    ∧
+    evalKeyedPredicate kstore₂ [("x", nv 2)]
+      { param := "sel1", empty := true } = some true
+    ∧
+    -- Now toggle x=1 from unit A: removes from flat store
+    (let kstore₃ := keyedStep kstore₂
+      (.toggle "sel1" "unitA" [("x", rn 1)])
+    -- x=1 removed
+    evalKeyedPredicate kstore₃ [("x", nv 1)]
+      { param := "sel1", empty := true } = some false
+    ∧
+    -- x=2 still present
+    evalKeyedPredicate kstore₃ [("x", nv 2)]
+      { param := "sel1", empty := true } = some true) := by
+  exact ⟨rfl, rfl, rfl, rfl⟩
+
+/-- Global toggle from same unit: standard toggle semantics. -/
+theorem ex_global_toggle_same_unit :
+    let kstore₀ : KeyedRuntimeStore String Unit :=
+      [("sel1", .point { resolve := .global, views := [] })]
+    -- Toggle x=1 on
+    let kstore₁ := keyedStep kstore₀
+      (.toggle "sel1" "unitA" [("x", rn 1)])
+    -- Toggle x=2 on (same unit)
+    let kstore₂ := keyedStep kstore₁
+      (.toggle "sel1" "unitA" [("x", rn 2)])
+    -- Both present
+    evalKeyedPredicate kstore₂ [("x", nv 1)]
+      { param := "sel1", empty := true } = some true
+    ∧
+    evalKeyedPredicate kstore₂ [("x", nv 2)]
+      { param := "sel1", empty := true } = some true
+    ∧
+    -- Toggle x=1 off
+    (let kstore₃ := keyedStep kstore₂
+      (.toggle "sel1" "unitA" [("x", rn 1)])
+    evalKeyedPredicate kstore₃ [("x", nv 1)]
+      { param := "sel1", empty := true } = some false
+    ∧
+    evalKeyedPredicate kstore₃ [("x", nv 2)]
+      { param := "sel1", empty := true } = some true) := by
+  exact ⟨rfl, rfl, rfl, rfl⟩
+
+/-! ## 9c. clearUnit preserves other units (scoped) -/
 
 /-- `clearUnit` only clears the specified unit; the other unit's
 selection remains active. -/
@@ -379,6 +477,30 @@ theorem ex_interval_intersect :
     evalKeyedPredicate kstore [("HP", nv 250)]
       { param := "brush", empty := true } = some false := by
   exact ⟨rfl, rfl, rfl⟩
+
+/-! ## 11b. Global brush replacement
+
+Global brush replaces ALL views — stale interval data from other
+units does not persist. -/
+
+theorem ex_global_brush_replacement :
+    let kstore₀ : KeyedRuntimeStore String Unit :=
+      [("brush", .interval {
+        resolve := .global
+        views := [("unitA", [{ field := "HP", lo := nv 0, hi := nv 100 }])]
+      })]
+    -- Global brush on unit B: replaces all views
+    let kstore₁ := keyedStep kstore₀
+      (.brush "brush" "unitB"
+        [{ field := "HP", lo := nv 200, hi := nv 300 }])
+    -- Datum in B's range matches
+    evalKeyedPredicate kstore₁ [("HP", nv 250)]
+      { param := "brush", empty := true } = some true
+    ∧
+    -- Datum in A's OLD range does NOT match (A was replaced)
+    evalKeyedPredicate kstore₁ [("HP", nv 50)]
+      { param := "brush", empty := true } = some false := by
+  exact ⟨rfl, rfl⟩
 
 /-! ## 12. Unknown vs declared empty
 
