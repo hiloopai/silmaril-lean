@@ -35,8 +35,9 @@ as sentence atoms (`Atomic.cmpOrd`), not expression constructors.
 
 `Expr.eval M ρ` evaluates an expression in an `Interp S` under an `Env M Ctx`.
 Evaluation may fail (`Option`), modelling SQL NULL propagation, cast errors,
-division by zero, etc.  Arguments are evaluated; if any fails, the
-whole application fails.
+division by zero, etc.  Each sub-expression result is passed as an `Option`
+to `evalScalar`, which decides how to handle failures (most SQL scalars
+propagate `none`).
 
 `Expr.translate σ` maps an expression along a morphism.  The key lemma is
 
@@ -116,10 +117,12 @@ packaged as `inst BaseSorts : Inst`.
 ## Overloaded and fallible symbols
 
 Overload resolution produces distinct resolved symbols.  Fallibility is modelled
-by `Option` in the interpretation: `evalScalar` returns `none` for cast failure,
-division by zero, type mismatches, etc.  `none` means the expression does not
-evaluate (partial definedness), not that it evaluates to SQL NULL.  A morphism
-maps to a symbol of the same sort profile, so error propagation is preserved.
+by `Option` in the interpretation: `evalScalar` receives each sub-expression
+result as an `Option` (each may have failed) and returns `Option` for its own
+result.  Most SQL scalars propagate `none` (NULL); the interpretation is free to
+use monadic `do`/`←` for this.  `none` means the expression does not evaluate
+(partial definedness), not that it evaluates to SQL NULL.  A morphism maps to a
+symbol of the same sort profile, so error propagation is preserved.
 
 ## Why arbitrary renames, scope elimination and grouping/collation changes are not automatic
 

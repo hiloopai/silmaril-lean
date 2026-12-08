@@ -76,8 +76,12 @@ def coreInterp : Interp coreSig where
     | .text => String
     | .blob => ByteArray
   evalScalar
-    | CoreScalar.abs, args => some (Int.natAbs (args 0) : Int)
-    | CoreScalar.length, args => some (String.length (args 0) : Int)
+    | CoreScalar.abs, args => do
+      let v ← args 0
+      some (Int.natAbs v : Int)
+    | CoreScalar.length, args => do
+      let s ← args 0
+      some (String.length s : Int)
   evalCollation
     | CoreCollation.nocase, x, y => compare (String.toLower x) (String.toLower y)
   evalAggregate a := a.elim

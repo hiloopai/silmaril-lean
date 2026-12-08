@@ -204,9 +204,12 @@ evaluation may also fail. -/
 structure Interp (S : SqlOpSig BaseSorts) where
   /-- Carrier of each base sort. -/
   carrier : BaseSorts → Type u
-  /-- Scalar function evaluation (may fail). -/
+  /-- Scalar function evaluation.  Takes optionally-valued arguments (each
+  recursive sub-expression may fail) and returns an optional result.  Most
+  SQL scalars propagate `none` (NULL); the interpretation is free to do so
+  with monadic `do`/`←`. -/
   evalScalar : ∀ {n : ℕ} {w : Fin n → BaseSorts} {s : BaseSorts},
-    S.Scalar n w s → (∀ j, carrier (w j)) → Option (carrier s)
+    S.Scalar n w s → (∀ j : Fin n, Option (carrier (w j))) → Option (carrier s)
   /-- Collation comparison (total). -/
   evalCollation : ∀ {s : BaseSorts},
     S.Collation s → carrier s → carrier s → Ordering
@@ -231,7 +234,8 @@ def Interp.reduct (σ : S ⟶ T) (M : Interp T) : Interp S where
     (M.reduct σ).carrier = M.carrier := rfl
 
 @[simp] theorem Interp.reduct_evalScalar (σ : S ⟶ T) (M : Interp T)
-    {n w s} (f : S.Scalar n w s) (args : ∀ j, M.carrier (w j)) :
+    {n : ℕ} {w : Fin n → BaseSorts} {s : BaseSorts}
+    (f : S.Scalar n w s) (args : ∀ j : Fin n, Option (M.carrier (w j))) :
     (M.reduct σ).evalScalar f args = M.evalScalar (σ.scalar f) args := rfl
 
 @[simp] theorem Interp.reduct_evalCollation (σ : S ⟶ T) (M : Interp T)
@@ -253,17 +257,16 @@ abbrev Env (M : Interp S) {k : ℕ} (Ctx : Fin k → BaseSorts) :=
 /-- Evaluate a scalar expression in an interpretation under an environment.
 
 Returns `none` when any sub-expression fails (NULL, cast error, division
-by zero).
+by zero).  Each sub-expression result is passed to `evalScalar` as an
+`Option`, matching the EQ convention (Goguen–Burstall, App. A1,
+Definition 57) while accommodating partiality.
 
-Source: Goguen–Burstall, App. A1, Definition 57 (for EQ terms). -/
+The interpretation's `evalScalar` decides how to handle `none` arguments
+(most SQL scalars propagate them). -/
 def Expr.eval (M : Interp S) (ρ : Env M Ctx) :
     {s : BaseSorts} → Expr S Ctx s → Option (M.carrier s)
   | _, .var i => some (ρ i)
-  | _, .app f args =>
-    if h : ∀ j, ((args j).eval M ρ).isSome then
-      M.evalScalar f (fun j => ((args j).eval M ρ).get (h j))
-    else
-      none
+  | _, .app f args => M.evalScalar f (fun j => (args j).eval M ρ)
 
 /-- **The key evaluation lemma**: evaluation of a translated expression in `M`
 equals evaluation of the original in the reduct `M.reduct σ`.
@@ -276,9 +279,7 @@ theorem Expr.eval_translate (σ : S ⟶ T) (M : Interp T) (ρ : Env M Ctx)
   | var _ => rfl
   | app f args ih =>
     simp only [Expr.translate, Expr.eval, Interp.reduct_evalScalar]
-    have heq : ∀ j, ((args j).translate σ).eval M ρ = (args j).eval (M.reduct σ) ρ :=
-      fun j => ih j
-    simp only [heq]
+    congr 1; funext j; exact ih j
 
 /-! ### Sentences and satisfaction -/
 
