@@ -242,6 +242,52 @@ and the reader and writer behavior in
 V1 is not inferred from V2 and is not silently treated as an unsupported V2
 file.
 
+## Feather V2 widened carrier
+
+Every Feather V2 point reads into one carrier, `AbstractTable`. Its fields and
+cells use Arrow's closed flat enumerations:
+
+* `FieldType` is `int32 | utf8`;
+* `Value` is `int32 | utf8`.
+
+The flat schema reader, layout, body relation, column reader and every record
+codec depend on them, so adding a flat type such as signed Int64 is not a
+local change. `Feather/V2/Wide` adds a wider carrier next to the existing one
+and leaves every existing definition and reader unchanged:
+
+* `Wide.Table` and `Wide.FlatTable` over `Wide.Field` and `Wide.Row`. These
+  add `int64` (an `Int64` cell) to the field types and cells;
+* `widen`, an injective embedding of `AbstractTable` (`widen_injective`).
+  Its partial inverse `narrow?` is defined exactly on tables without `int64`
+  (`narrow?_widen`, `widen_of_narrow?`), and `widen` commutes with
+  `flatten` (`flatten_widen`);
+* `Wide.Rel rel`, any existing relation transported (`Rel.iff`). It stays
+  functional (`Rel.unique`, `mixed_unique`);
+* `Wide.readFileWith`, the codec-parametric checked reader with its table
+  widened. It succeeds exactly when `Mixed.readFileWith` does
+  (`readFileWith_eq`). Soundness and completeness transport
+  (`readFileWith_sound`, `readFileWith_complete`,
+  `readFileWith_standard_complete`), and the mixed fixture reads through it
+  (`Wide.Examples.mixed_readFileWith`).
+
+Scope: no relation or reader produces an `int64` cell yet. Every table read or
+related here narrows (`readFileWith_narrow`). No second file reader is added.
+
+The next lift is an Int64 flat column:
+
+1. schema admission of the signed Int type with bit width 64 into
+   `Wide.Field`. The flat `primitiveFieldType` admits width 32 only;
+2. an Int64 body column relation and checked reader: a validity bitmap and
+   8-byte little-endian values, two buffers, over the Int32 body and
+   descriptor layout;
+3. record codecs over `Wide.Row`, with the existing ones embedded by `widen`;
+4. `Wide.WholeWireWith` and the collection reader over those codecs. They
+   would replace the transported forms, with these as the `int64`-free case.
+
+Remaining holes are other flat fixed-width types (boolean, floats,
+temporal) and wide uniqueness of `Wide.WholeWireWith` beyond the
+transported `Rel`.
+
 ## Version lattice
 
 [`Feather.Lattice`](../../Silmaril/Formats/Feather/Lattice/Defs.lean) puts the V1
@@ -1037,6 +1083,7 @@ to `Lz4.readFile` is not proved yet.
 | V2 RecordBatch body under a codec collection (descriptor lists per entry, dispatch on the `compression` slot, plain branch as exact slices) | [Message.fbs][msgfbs] | Proof (soundness for collections of sound entries; a named codec id with no entry is rejected by the reader and has no witness; under `standardCodecs`, codec 0 equals the existing LZ4 body relation and reader after `readLz4Metadata`; the existing ZSTD descriptor relation and expander equal the `zstdEntry` ones buffer by buffer, below the ZSTD reader's own budgets and frame-work preflight) | `RecordBodyWire`, `readRecordBody_sound`, `readRecordBody_unsupported`, `RecordBodyWire.unsupported`, `lz4_recordBodyWire_iff`, `lz4_readRecordBody_iff`, `zstd_buffersWire_iff`, `zstd_expandBuffers_toEntry`, `zstd_expandBuffers_ofEntry`; typed columns and the Feather V2 whole file are not dispatched here |
 | V2 mixed files over a record-codec collection (declarative; LZ4_FRAME composed from `lz4Entry`, ZSTD kept as its own record witness with its own budgets) | [Message.fbs][msgfbs] | Proof (`Mixed.WholeWire`, `Rel` and `RelWith allowed` equal the collection relations over the default collection restricted to the allowed codecs; over named record codecs a record naming an id with no record codec has no witness; fixture: LZ4-only collection admits, ZSTD-only and plain-denied collections exclude) | `WholeWireWith`, `RelCollection`, `wholeWire_iff`, `relWith_iff`, `rel_iff`, `wholeWireWith_unsupported`, `Collection.Examples`; no new types |
 | V2 mixed files, checked reading over a record-codec collection (dispatch on each record's own codec slot; each codec's existing reader and preflight unchanged, including the ZSTD `readBatch` budgets and frame-work limits) | [Message.fbs][msgfbs] | Proof (soundness for collections of sound checked codecs; on the default collection the dispatcher and `Mixed.readFile` succeed together with the same table and corresponding codecs; fixture read through the dispatcher) | `readFileWith`, `readFileWith_sound`, `standardChecked_sound`, `readFileWith_standard_iff`, `Checked.Examples.mixed_readFileWith`; no new types |
+| V2 widened carrier (`int64` field type and cell; carrier only) | [Schema.fbs][schemafbs] | Proof (exact embedding of `AbstractTable` and its partial inverse; transported relations stay functional; widened codec-parametric reader agrees with `Mixed.readFileWith`, sound and complete by transport; no reader produces `int64`) | `Wide.widen`, `narrow?_widen`, `widen_of_narrow?`, `Rel.unique`, `readFileWith_eq`, `readFileWith_standard_complete`; Int64 columns not read |
 | V2 schema features, dictionaries, nested types, big-endian | [Schema.fbs][schemafbs] | Unsupported | not admitted by any point |
 | V2 multi-block or linked LZ4 frames, Zstd dictionaries | [Message.fbs][msgfbs] | Unsupported | outside `Lz4Frame.Wire` and `Huffman.FrameWire` |
 
