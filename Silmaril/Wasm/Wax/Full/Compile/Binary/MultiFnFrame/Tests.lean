@@ -187,4 +187,87 @@ theorem decode_moduleBytes_P3 :
   simp only [P3, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl <;> exact ⟨by kernel_rfl, by kernel_rfl⟩
 
+/-! ### With names -/
+
+/-- Function and type names. -/
+def N3 : Target.Names where
+  functions := [(0, "id"), (1, "k"), (2, "mix")]
+  types := [(0, "t_0"), (1, "t_1")]
+
+/-- The writer's bytes with names: the payload, then the `name` section. -/
+def namedBytes3 : List UInt8 :=
+  bytes3 ++
+  [0, 33, 4, 110, 97, 109, 101,
+   1, 13, 3, 0, 2, 105, 100, 1, 1, 107, 2, 3, 109, 105, 120,
+   4, 11, 2, 0, 3, 116, 95, 48, 1, 3, 116, 95, 49]
+
+theorem nameMapOk_nil : NameMapOk [] where
+  sorted := List.Pairwise.nil
+  len := by decide
+  entries := by simp
+  size := by rw [show (nameMapBytes []).length = 1 by kernel_rfl]; decide
+
+theorem nameMapOk_fns : NameMapOk N3.functions where
+  sorted := by decide
+  len := by decide
+  entries := by
+    intro p hp
+    simp only [N3, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl
+    · exact ⟨by decide, by rw [show "id".toUTF8.size = 2 by kernel_rfl]; decide⟩
+    · exact ⟨by decide, by rw [show "k".toUTF8.size = 1 by kernel_rfl]; decide⟩
+    · exact ⟨by decide, by rw [show "mix".toUTF8.size = 3 by kernel_rfl]; decide⟩
+  size := by rw [show (nameMapBytes N3.functions).length = 13 by kernel_rfl]; decide
+
+theorem nameMapOk_types : NameMapOk N3.types where
+  sorted := by decide
+  len := by decide
+  entries := by
+    intro p hp
+    simp only [N3, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact ⟨by decide, by rw [show "t_0".toUTF8.size = 3 by kernel_rfl]; decide⟩
+    · exact ⟨by decide, by rw [show "t_1".toUTF8.size = 3 by kernel_rfl]; decide⟩
+  size := by rw [show (nameMapBytes N3.types).length = 11 by kernel_rfl]; decide
+
+theorem emits_names3 (labels : Bool) : Binary.Decode.Emits (nameBody N3 labels) (directNameBytes N3) := by
+  refine emits_nameBody_direct rfl rfl rfl rfl ?_
+  intro l hl
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with h | h | h | h | h | h | h | h <;> rw [h]
+  · exact nameMapOk_fns
+  · exact nameMapOk_types
+  all_goals exact nameMapOk_nil
+
+theorem namedBytes3_eq : shellBytes P3 [bb, bb, bb] ++ nameSecBytes (directNameBytes N3) = namedBytes3 := by
+  kernel_rfl
+
+theorem names3_len : (directNameBytes N3).length + 5 < 2 ^ 32 := by
+  rw [show (directNameBytes N3).length = 28 by kernel_rfl]; decide
+
+theorem hh_P3 : ∀ c ∈ P3.code, Binary.hasHints c.body = false ∧ Target.attachHints [] c.body = .ok c.body := by
+  intro c hc
+  simp only [P3, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl <;> exact ⟨by kernel_rfl, by kernel_rfl⟩
+
+/-- The general named writer equation at `P3` with names `N3`. -/
+theorem outputBytes_named_P3 (labels : Bool) :
+    Binary.outputBytes { payload := P3, metadata := { names := N3 }, encoding := { labelNames := labels } } =
+      .ok ⟨namedBytes3.toArray⟩ := by
+  rw [← namedBytes3_eq]
+  exact outputBytes_named_shell shell_P3 (.cons emits_body (.cons emits_body (.cons emits_body .nil)))
+    hh_P3 fits_P3 (emits_nameSection (emits_names3 labels) names3_len)
+
+/-- The general named read-back at `P3`. -/
+theorem decode_named_P3 :
+    Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨namedBytes3.toArray⟩ = .ok m3 :=
+  decode_outputBytes_named_shell shell_P3 (.cons emits_body (.cons emits_body (.cons emits_body .nil)))
+    hh_P3 fits_P3 toCoreModule_P3' hb_P3 hd_P3 hmax_P3 (emits_names3 true) names3_len
+    (outputBytes_named_P3 true)
+
+/-- The named bytes, decoded by the kernel independently of the general theorems. -/
+theorem decodeModule_named_P3 :
+    Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨namedBytes3.toArray⟩ = .ok m3 := by
+  kernel_rfl
+
 end Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame.Tests
