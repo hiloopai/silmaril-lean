@@ -74,6 +74,18 @@ theorem nested_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
     (h : BTree.Shaped t e i) : Control.nestedBlock i.desc = e.isBlk := by
   cases h <;> rfl
 
+theorem statementArgs_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
+    (h : BTree.Shaped t e i) : statementArgs 0 i.desc = 0 := by
+  cases h <;> rfl
+
+theorem stackPolymorphic_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
+    (h : BTree.Shaped t e i) : stackPolymorphic i.desc = false := by
+  cases h <;> rfl
+
+theorem inlineStatement_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
+    (h : BTree.Shaped t e i) : inlineStatement i.desc = false := by
+  cases h <;> rfl
+
 /-- One `seqWith` step on a single statement with **no** trailing type: the statement is
 elaborated by `recur`, whatever `classifyTrailing` says. -/
 theorem seqWith_single_none (recur : Instr Loc → ElabM TypedInstr) (j : Instr Loc)

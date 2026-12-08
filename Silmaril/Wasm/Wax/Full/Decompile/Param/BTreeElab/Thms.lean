@@ -46,6 +46,41 @@ theorem BTree.typedAt_cells {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr L
     (h : BTree.Shaped t e i) (c : Nat) : (e.typedAt i c).info.cells = #[e.cell c] :=
   Proofs.Wasm.Wax.Full.Decompile.ParamBTreeElab.typedAt_cells h c
 
+/-! ### Statement facts of a shaped tree
+
+These are the facts `seqWith` reads of a statement. They are stable public statements, so later
+lanes need no `cases`/`induction` on `BTree.Shaped` of their own. -/
+
+/-- A shaped tree has no hole event. -/
+theorem BTree.holeEvents_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
+    (h : BTree.Shaped t e i) : (holeEvents i).filter (·.1) = [] :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamBTreeElab.holeEvents_shaped h
+
+/-- A shaped tree is trailing-classified (`classifyTrailing`) exactly when it is a block. -/
+theorem BTree.classifyTrailing_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
+    (h : BTree.Shaped t e i) : classifyTrailing i.desc = e.isBlk :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamBTreeElab.classify_shaped h
+
+/-- A shaped tree is a nested block (`Control.nestedBlock`) exactly when it is a block. -/
+theorem BTree.nestedBlock_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
+    (h : BTree.Shaped t e i) : Control.nestedBlock i.desc = e.isBlk :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamBTreeElab.nested_shaped h
+
+/-- A shaped tree takes no block arguments off the stack. -/
+theorem BTree.statementArgs_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
+    (h : BTree.Shaped t e i) : statementArgs 0 i.desc = 0 :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamBTreeElab.statementArgs_shaped h
+
+/-- A shaped tree is not stack-polymorphic. -/
+theorem BTree.stackPolymorphic_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
+    (h : BTree.Shaped t e i) : stackPolymorphic i.desc = false :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamBTreeElab.stackPolymorphic_shaped h
+
+/-- A shaped tree is not an inline statement. -/
+theorem BTree.inlineStatement_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
+    (h : BTree.Shaped t e i) : inlineStatement i.desc = false :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamBTreeElab.inlineStatement_shaped h
+
 /-- A rotation-free tree's Wax is shaped. -/
 theorem BTree.shaped_wax (t : Silmaril.Wasm.IntType) (e : BTree) (he : e.NoRot = true) :
     BTree.Shaped t e (e.wax t) :=
