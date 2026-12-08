@@ -8,6 +8,7 @@ public import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.Anchored.Thms
 public import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.Scope.Thms
 public import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.Collect.Thms
 public import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.Snapshot.Thms
+public import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.ScopedView.Thms
 public import Silmaril.Machine.SQLite.Spec.Vfs.Trace.ProgramModels.Thms
 public import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Integration.Thms
 
@@ -25,7 +26,8 @@ Import this module for the whole trace API. Worked examples are in
 * `Interleaving.Thms`: per-name `bundle`, `interleavings` fibers and the Galois
   connection `Interleaving.gc` between `bundles` and `traces`.
 * `Models.*.Thms`: relational `Replay`/`Run` with ambient gaps, scopes, anchored
-  readings, collected ends and the snapshot shapes.
+  readings, collected ends, the snapshot shapes, and scoped notions through a view
+  (`Models.ScopedView.Thms`).
 * `ProgramModels.Thms`, `Integration.Thms`: the seam
   `Replay (Step.ofFun f) ↔ Trace.Replays f` and its store corollaries.
 
@@ -104,13 +106,22 @@ log with every visited state in the invariant. They are not claims about every h
 run, and `wlp` is not their universal version: it constrains reachable end states only.
 No statement here quantifies over all run histories.
 
-`Immutable S` is *file-view* immutability: the scoped part of the optional-blob view
-(`Store.restrict S`: presence and bytes of each file in scope) stays fixed. For trees it
-speaks about `Store.ofTrees fs`, so it does not say the tree itself is unchanged:
-directories, `absent` entries and entries no path decodes to are invisible to it.
-Whole-tree structure immutability is a different property, for example
-`Frozen id env treeRel` or `Frozen view` with a view of the tree shape. `treeStep` only
-rewrites file leaves by construction, but no theorem here states that.
+**Other snapshot shapes.** The scoped notions are stated for any state `σ` observed as
+optional blobs through `obs : σ → Store N`: `AgreeVia`, `NoExternalWritersVia`,
+`QuietVia` and `ImmutableVia`. With `obs = id` they are `Store.AgreeOn`,
+`NoExternalWriters`, `Quiet` and `Immutable` (`immutableVia_id`, …). Use
+`obs = Store.ofTotal` for total blobs (`agreeVia_ofTotal_iff`,
+`immutableVia_ofTotal_of_noWriteAttempts`) and `obs = Store.ofTrees` for trees
+(`agreeVia_ofTrees_iff`, `immutableVia_ofTrees_of_noWriteAttempts`). The global,
+per-VFS and per-path scopes apply unchanged (`immutableVia_anti`).
+
+**File view versus whole state.** `Immutable`/`ImmutableVia obs S` is *file-view*
+immutability: the presence and bytes of each file observed at a path in scope stay
+fixed. Through `Store.ofTrees` this says nothing about tree shape that no path
+observes: an empty directory may appear or disappear (shape-change counterexample in
+`Models.Checks`). Whole-state immutability, shape included, is `Frozen id` on the
+tree state. It implies every scoped view (`immutableVia_of_frozen_id`), and the
+converse fails.
 
 ## Limits
 
@@ -120,9 +131,9 @@ rewrites file leaves by construction, but no theorem here states that.
 * `Tree` is a snapshot shape, not an operating-system filesystem: no creation,
   deletion, directories as objects, links, permissions or `.`/`..` normalisation.
 * A file at the root of a VFS tree is unreachable. `decodePath` never returns `[]`
-  (`decodePath "" = [""]`), so `Store.ofTrees` never looks up the empty component path.
-  A `Tree.file b` root answers every operation with `invalidHandle`. Paths address files
-  only below a directory root.
+  (`decodePath_ne_nil`; `decodePath "" = [""]`), so `Store.ofTrees` never sees a root
+  file (`ofTrees_root_file`), and every operation on it answers `invalidHandle`. Paths
+  address files only below a directory root.
 
 ## Not proved here (follow-up)
 
