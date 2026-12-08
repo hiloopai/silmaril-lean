@@ -23,6 +23,10 @@ open CategoryTheory
 open MemInterface (Interface)
 open FenceKind (FenceKindCat)
 
+-- Mirror the priority bump from Defs so that `K ⟶ K'` elaborates to
+-- `FenceKindCat.Hom K K'` (injective functions) in this file too.
+attribute [local instance 1000] FenceKindCat.instCategory
+
 /-! ## Faithfulness of `fenceFunctor` -/
 
 /-- If two fence renamings induce the same interface morphism, they are equal. -/

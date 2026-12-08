@@ -34,6 +34,12 @@ open CategoryTheory
 open MemInterface (Interface)
 open FenceKind (FenceKindCat)
 
+-- `FenceKindCat` is a `def` equal to `Type`, so Lean can unfold it and pick
+-- Mathlib's `Category (Type u)` instance instead of ours.  Give our instance
+-- higher priority within this file so that `K ⟶ K'` for `K K' : FenceKindCat`
+-- always uses injective functions as morphisms.
+attribute [local instance 1000] FenceKindCat.instCategory
+
 /-! ## Base configuration -/
 
 /-- A V2 base configuration: everything except the barrier type.  Extending a
