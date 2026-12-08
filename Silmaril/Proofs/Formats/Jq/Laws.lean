@@ -76,7 +76,7 @@ theorem bind_append {V W : Type} (a b : Outcome V) (f : V → Outcome W) :
       simp only [Outcome.append, Outcome.bind]
       cases h : Outcome.flatMapList f oa with
       | mk fo fe =>
-        cases fe <;> simp [Outcome.append]
+        cases fe <;> simp
     | none =>
       cases b with
       | mk ob eb =>
@@ -84,11 +84,11 @@ theorem bind_append {V W : Type} (a b : Outcome V) (f : V → Outcome W) :
         cases ha : Outcome.flatMapList f oa with
         | mk foa fea =>
           cases fea with
-          | some e => simp [Outcome.append]
+          | some e => simp
           | none =>
             cases hb : Outcome.flatMapList f ob with
             | mk fob feb =>
-              cases feb <;> simp [Outcome.append]
+              cases feb <;> simp
 
 theorem flatMapList_bind {U V W : Type} (xs : List U)
     (f : U → Outcome V) (g : V → Outcome W) :
@@ -104,24 +104,20 @@ theorem bind_assoc {U V W : Type} (a : Outcome U)
     (a.bind f).bind g = a.bind (fun x => (f x).bind g) := by
   cases a with
   | mk oa ea =>
-    simp only [Outcome.bind]
     have h := flatMapList_bind oa f g
-    simp only [Outcome.bind] at h
-    cases hf : Outcome.flatMapList f oa with
+    dsimp only [Outcome.bind]
+    rw [← h]
+    dsimp only [Outcome.bind]
+    cases Outcome.flatMapList f oa with
     | mk fo fe =>
-      rw [hf] at h
       cases fe with
       | some e =>
-        simp only []
-        cases hg : Outcome.flatMapList g fo with
+        cases Outcome.flatMapList g fo with
         | mk go ge =>
-          rw [hg] at h
-          cases ge <;> simp_all
+          cases ge <;> rfl
       | none =>
-        simp only []
-        cases hg : Outcome.flatMapList g fo with
+        cases Outcome.flatMapList g fo with
         | mk go ge =>
-          rw [hg] at h
-          cases ge <;> simp_all
+          cases ge <;> rfl
 
 end Silmaril.Proofs.Formats.Jq

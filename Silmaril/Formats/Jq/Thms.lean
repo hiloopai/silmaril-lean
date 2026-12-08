@@ -100,20 +100,19 @@ theorem eval_array_ok (env : Env V) (e : Expr) (v : V) (xs : List V)
 theorem eval_field_null [LawfulJsonCarrier V] (env : Env V) (k : String) (opt : Bool) :
     eval env (.field .identity k opt) JsonCarrier.mkNull =
       Outcome.pure JsonCarrier.mkNull := by
-  simp [eval, Outcome.bind_pure_left, LawfulJsonCarrier.view_mkNull]
-  rfl
+  simp [eval, Outcome.bind_pure_left, indexField, LawfulJsonCarrier.view_mkNull]
 
 theorem eval_select_true [LawfulJsonCarrier V] (env : Env V) (v : V) :
     eval env (.select (.lit (.bool true))) v = Outcome.pure v := by
-  simp [eval, Outcome.bind_pure_left, isFalsy, LawfulJsonCarrier.view_mkBool]
+  simp [eval, Outcome.bind_pure_left, evalLiteral, isFalsy, LawfulJsonCarrier.view_mkBool]
 
 theorem eval_select_false [LawfulJsonCarrier V] (env : Env V) (v : V) :
     eval env (.select (.lit (.bool false))) v = Outcome.empty := by
-  simp [eval, Outcome.bind_pure_left, isFalsy, LawfulJsonCarrier.view_mkBool]
+  simp [eval, Outcome.bind_pure_left, evalLiteral, isFalsy, LawfulJsonCarrier.view_mkBool]
 
 theorem eval_select_null [LawfulJsonCarrier V] (env : Env V) (v : V) :
     eval env (.select (.lit .null)) v = Outcome.empty := by
-  simp [eval, Outcome.bind_pure_left, isFalsy, LawfulJsonCarrier.view_mkNull]
+  simp [eval, Outcome.bind_pure_left, evalLiteral, isFalsy, LawfulJsonCarrier.view_mkNull]
 
 end EvalLaws
 
