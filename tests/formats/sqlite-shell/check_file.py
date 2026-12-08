@@ -10,6 +10,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check import SHELL, SCHEMA, oracle, run, successful
+from check_memory import session as memory_session
 
 CREATE = "CREATE TABLE t(x ANY) STRICT;"
 READ = "SELECT * FROM t;"
@@ -184,6 +185,39 @@ def check_framing(sql, path):
     assert details[-1] == "triggers are unsupported, batch stopped"
     assert session(path, READ, "rows")[0]["rows"] == [[value]]
     verify(sql, path, "SELECT hex(x) FROM t;", value.encode().hex().upper() + "\n")
+
+
+def check_opener_stop(sql, path):
+    labeled = "BEGIN TRANSACTION mylabel;"
+    # SQLite accepts the label and rolls back. Our grammar refuses it.
+    assert successful(sql(":memory:", CREATE + labeled + ADD + "ROLLBACK;" + READ)) == ""
+    session(path, labeled + CREATE + ADD + "ROLLBACK;", "error")
+    assert not path.exists() and not stage(path).exists()
+
+    session(path, CREATE + ADD, "ok changed")
+    before = stamp(path)
+    for opener in (labeled, '\ufeff/* ; */ bEgIn/**/EXCLUSIVE TRANSACTION "label;1";',
+                   "BEGIN IMMEDIATE EXCLUSIVE;", "SAVEPOINT;", "SAVEPOINT select;",
+                   "-- ignored\nsAvEpOiNt/* ; */'two;words' extra;"):
+        memory = memory_session(path.parent, opener + CREATE, "error ok")
+        errors = session(path, opener + ADD + "ROLLBACK;" + READ, "error")
+        assert errors == [memory[0]["detail"]] and stamp(path) == before
+    verify(sql, path, READ, "1\n")
+
+    # Prior explicit commit survives. Neither the pending DELETE nor the
+    # COMMIT and INSERT after the malformed nested opener may reach disk.
+    session(path, "BEGIN;" + ADD + "COMMIT; SAVEPOINT live; DELETE FROM t WHERE rowid=1;"
+            'SAVEPOINT "bad;mark" extra; COMMIT;' + ADD, "ok changed ok ok changed error")
+    assert header(path) == (3, 1)
+    verify(sql, path, READ, "1\n1\n")
+
+    # Only an exact unquoted opener token with a parse error stops the batch.
+    # A nested BEGIN parses successfully and remains a recoverable state error.
+    details = session(path, 'BEGINNER; SAVEPOINT_1; "BEGIN"; /* SAVEPOINT */ SELECT 1;'
+                      'BEGIN; BEGIN; SAVEPOINT "select";' + ADD + 'RELEASE "select"; COMMIT;',
+                      "error error error error ok error ok changed ok ok")
+    assert details[5] == "cannot start a transaction within a transaction"
+    verify(sql, path, READ, "1\n1\n1\n")
 
 
 def check_limits(sql, path):
@@ -369,6 +403,7 @@ def main():
         check_import(sql, directory / "import")
         check_sample(sql, directory / "sample")
         check_framing(sql, directory / "framing")
+        check_opener_stop(sql, directory / "openers")
         check_limits(sql, directory / "limits")
         check_admission(sql, directory)
         check_collision(directory / "collision")

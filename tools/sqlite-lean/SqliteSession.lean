@@ -44,9 +44,9 @@ include schema and store. The connection's allocation floor survives rollback
 so even a rolled-back CREATE cannot recycle a root. -/
 private def prepare {σ : Type} (view : σ → Database)
     (stage : Savepoint.State σ → Database → Result → Except String σ)
-    (s : Savepoint.State σ) (rootFloor : Nat) (frame : Frame) :
+    (s : Savepoint.State σ) (rootFloor : Nat) (parsed : Savepoint.Control ⊕ Statement) :
     Except String (Savepoint.Plan σ × Option Result) := do
-  match ← frame.parseSession with
+  match parsed with
   | .inl cmd => return (← s.control cmd, none)
   | .inr stmt =>
     let db := view s.visible
@@ -59,14 +59,16 @@ private def prepare {σ : Type} (view : σ → Database)
       let candidate ← stage s next result
       return (Savepoint.resume s.committed (some candidate) s.stack, some result)
 
-private def runBatch {σ : Type} (batch : Array Frame) (initial : σ) (view : σ → Database)
+private def runBatch {σ : Type} (batch : Array Frame) (stopOnBadOpener : Bool)
+    (initial : σ) (view : σ → Database)
     (stage : Savepoint.State σ → Database → Result → Except String σ)
     (persist : σ → IO (Except String Unit)) : IO Unit := do
   let mut session : Savepoint.State σ := { committed := initial }
   let mut rootFloor := (view initial).nextRoot
   let mut failed := false
   for frame in batch do
-    let outcome ← match prepare view stage session rootFloor frame with
+    let parsed := frame.parseSession
+    let outcome ← match parsed.bind (prepare view stage session rootFloor) with
       | .error message => pure (.error message)
       | .ok (plan, result) => do
         let accepted ← plan.publish persist
@@ -84,7 +86,10 @@ private def runBatch {σ : Type} (batch : Array Frame) (initial : σ) (view : σ
         emit frame.sql "error" (jsonString "triggers are unsupported, batch stopped")
         break
       emit frame.sql "error" (jsonString message)
-  -- EOF and trigger stops discard pending work without a synthetic commit.
+      -- A rejected opener must not expose later file writes to autocommit.
+      -- Execution errors (including a nested BEGIN) remain recoverable.
+      if stopOnBadOpener && !parsed.isOk && frame.startsWithOpener then break
+  -- EOF and batch stops discard pending work without a synthetic commit.
   if failed then throw (IO.userError "session completed with errors")
 
 -- Keep the checked bytes with each pending snapshot so COMMIT and outer
@@ -124,11 +129,12 @@ public def run (database : String) : IO Unit := do
   let input ← (← IO.getStdin).readToEnd
   let batch ← IO.ofExcept (frames input)
   if database == ":memory:" then
-    runBatch batch ({} : Database) id (fun _ db _ => .ok db) (fun _ => pure (.ok ()))
+    runBatch batch (stopOnBadOpener := false) ({} : Database) id
+      (fun _ db _ => .ok db) (fun _ => pure (.ok ()))
   else
     let (bytes, publish) ← SnapshotFile.connect ⟨database⟩
     let initial ← IO.ofExcept (Packed.start bytes)
-    runBatch batch initial (·.leaf.db) Packed.stage fun candidate => do
+    runBatch batch (stopOnBadOpener := true) initial (·.leaf.db) Packed.stage fun candidate => do
       try
         publish candidate.bytes
         return .ok ()

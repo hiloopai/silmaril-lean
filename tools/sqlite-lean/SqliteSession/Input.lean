@@ -229,10 +229,19 @@ private def beginMode : Parser TransactionMode := do
 
 private def target : Parser String := discard (accept "savepoint") *> savepointName
 
+private def sessionVerb : Parser String := spaces *> (String.toLower <$> word)
+
+/-- Recognize an opener even when its arguments fail to parse. Use the
+same whole, unquoted first word and comment-stripped body as dispatch. -/
+public def Frame.startsWithOpener (f : Frame) : Bool :=
+  match sessionVerb.run f.body with
+  | .ok "begin" | .ok "savepoint" => true
+  | _ => false
+
 -- Dispatch on the first word only. A malformed control never falls back
 -- to an ordinary statement, and eof is required before either can execute.
 private def sessionStatement : Parser (Control ⊕ Statement) := do
-  match (← word).toLower with
+  match ← sessionVerb with
   | "begin" =>
     let mode ← beginMode
     discard (accept "transaction")
@@ -249,7 +258,7 @@ private def sessionStatement : Parser (Control ⊕ Statement) := do
   | verb => return .inr (← statement verb)
 
 public def Frame.parseSession (f : Frame) : Except String (Control ⊕ Statement) :=
-  (spaces *> sessionStatement <* eof).run f.body
+  (sessionStatement <* eof).run f.body
 
 -- An unsupported trigger body can contain complete DML statements between
 -- semicolons. Stop the batch rather than executing those fragments.

@@ -133,7 +133,7 @@ The driver buffers the batch and uses ordered lists of rows, so this profile
 is intended for small scripts.
 Only successful statements publish a new database. Failure in any row of an
 INSERT discards the entire insert and preserves earlier work and savepoints
-in the enclosing transaction. The driver continues after errors, reports
+in the enclosing transaction. The driver continues after ordinary errors, reports
 a summary on stderr and exits 1. Before dispatch, the framer checks for
 CREATE TRIGGER using the same comment-stripped input, whitespace and keyword
 parser as ordinary statements. It recognizes TEMP, TEMPORARY, EXPLAIN and
@@ -203,9 +203,20 @@ before the driver installs its new committed state or emits success for that
 frame. Inside a transaction, statement results describe pending work.
 Failed publication emits an error and preserves the entire previous state,
 including any open transaction and marks. A later statement can retry or
-roll back. Any error still makes the batch exit 1. EOF or a trigger stop
-discards pending work and keeps earlier commits. Reads, empty transactions,
-rollbacks, zero-row edits and failed statements do not rewrite the database.
+roll back. Any error still makes the batch exit 1.
+
+If a file session cannot parse a frame starting with the unquoted word
+`BEGIN` or `SAVEPOINT`, it emits the usual error and stops the batch. For
+example, `BEGIN TRANSACTION label;` is unsupported. Later edits must never
+run in autocommit because the intended transaction did not open. The check
+uses the control parser's case-insensitive first word after comment removal.
+An execution error such as a nested, syntactically valid `BEGIN` still
+allows subsequent statements to run. In `:memory:`, opener parse errors
+also allow continuation.
+
+EOF or a batch stop discards pending work and keeps earlier commits.
+Reads, empty transactions, rollbacks, zero-row edits and failed statements
+do not rewrite the database.
 An UPDATE matching a row reports `"1"` even when the value is unchanged.
 It dirties the transaction and, if committed, replaces the file with mode
 `0600` and advances the change counter.
