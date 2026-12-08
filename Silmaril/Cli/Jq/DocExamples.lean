@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Cli.Jq.Thms
+public import Silmaril.Cli.Jq.JsonCodec.Thms
+meta import Silmaril.Cli.Jq.JsonCodec.Defs
 
 /-! # Runnable examples for `docs/formats/json/jq-cli.md`
 
@@ -152,5 +154,42 @@ example (M : Model Level.full.sig)
   · exact (Level.sat_lift_iff _ _).mp
       (h.mono ((spec_anti miniBackend TtyCtx.pipes rootConv fun _ _ => trivial).trans
         (spec_le_lift_stdin miniBackend TtyCtx.pipes rootConv)))
+
+/-! ## 4. Reference `Lean.Json` codec (`JsonCodec.mkBackend`, `QueryEngine`) -/
+
+section JsonCodecSection
+
+open Silmaril.Cli.Jq.JsonCodec
+
+private def outStr (r : Outcome) : Option String :=
+  String.fromUTF8? ⟨r.stdout.toArray⟩
+
+-- Ready-made `identityBackend` (`mkBackend identityEngine`) handles multi-value JSON and `-s`/`-R`/`-c`.
+#guard
+  let r := exec identityBackend TtyCtx.pipes rootConv
+    { args := ["-c", "."], stdin := utf8 "{\"b\":1,\"a\":2} [3]" }
+  (outStr r, r.exit) == (some "{\"a\":2,\"b\":1}\n[3]\n", 0)
+
+-- Ready-made `identityStreamBackend` (`mkBackend identityStreamEngine`) supports `-n inputs`.
+#guard
+  let r := exec identityStreamBackend TtyCtx.pipes rootConv
+    { args := ["-n", "-c", "inputs"], stdin := utf8 "1 2 3" }
+  (outStr r, r.exit) == (some "1\n2\n3\n", 0)
+
+-- Unsupported `--stream` and `--seq` modes are rejected with exit 2; duplicate keys fail with exit 5.
+#guard (exec identityBackend TtyCtx.pipes rootConv
+  { args := ["--stream", "."], stdin := utf8 "[1,2]" }).exit == 2
+#guard (exec identityBackend TtyCtx.pipes rootConv
+  { args := ["--seq", "."], stdin := utf8 "1" }).exit == 2
+#guard (exec identityBackend TtyCtx.pipes rootConv
+  { args := ["-c", "."], stdin := utf8 "{\"a\":1,\"a\":2}" }).exit == 5
+
+-- Custom `QueryEngine` plugged into `JsonCodec.mkBackend` inherits `L3 → L2 / L1` transfers.
+example (E : QueryEngine) :
+    spec (mkBackend E) TtyCtx.pipes rootConv Dom.all ≤
+      Level.lift (cmd (mkBackend E) TtyCtx.pipes) :=
+  mkBackend_spec_le_lift_cmd E TtyCtx.pipes rootConv
+
+end JsonCodecSection
 
 end Silmaril.Cli.Jq.DocExamples
