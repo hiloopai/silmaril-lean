@@ -226,8 +226,7 @@ theorem total_graph_le_partial_iff {f : TotalInterp B Q O} {g : PartialInterp B 
     rw [total_graph_eq_toPartial_graph]
 
 theorem isMax_of_isTotal {f : PartialInterp B Q O} (htot : f.IsTotal) : IsMax f := by
-  intro g hfg
-  intro b q o hg
+  intro g hfg b q o hg
   cases hf : f.run b q with
   | none =>
     have hsome := htot b q
@@ -280,7 +279,7 @@ theorem graph_meet [DecidableEq O] (f g : PartialInterp B Q O) :
       by_cases h12 : o₁ = o₂
       · subst h12; simp
       · simp only [h12, ↓reduceIte, Option.some.injEq]
-        exact ⟨fun h => (by cases h), fun ⟨h1, h2⟩ => h12 (h1.trans h2.symm)⟩
+        exact ⟨fun h => (by cases h), fun ⟨h1, h2⟩ => False.elim (h12 (h1.trans h2.symm))⟩
 
 theorem meet_isGLB [DecidableEq O] (f g : PartialInterp B Q O) :
     IsGLB {f, g} (f.meet g) := by
@@ -308,7 +307,7 @@ theorem graph_meetClassical (f g : PartialInterp B Q O) :
       by_cases h12 : o₁ = o₂
       · subst h12; simp
       · simp only [h12, ↓reduceIte, Option.some.injEq]
-        exact ⟨fun h => (by cases h), fun ⟨h1, h2⟩ => h12 (h1.trans h2.symm)⟩
+        exact ⟨fun h => (by cases h), fun ⟨h1, h2⟩ => False.elim (h12 (h1.trans h2.symm))⟩
 
 theorem meetClassical_isGLB (f g : PartialInterp B Q O) :
     IsGLB {f, g} (f.meetClassical g) := by
