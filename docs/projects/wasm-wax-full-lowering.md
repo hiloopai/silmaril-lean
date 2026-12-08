@@ -585,9 +585,6 @@ These are the known real gaps, not expected failures counted as passes:
    `wasm-tools` cannot parse, exactly as the reference does. This is parity with the
    reference, not with the WAT specification.
 5. **Control and operand follow-ups.** These differences from `wax` v0.3.0 remain.
-   - **Void tuple operands.** Upstream rejects `return (dispatch 0 [ else 'a ] { 'a: {} }, 1);`
-     because the first operand produces no value. Here a tuple can flatten away that void
-     result. With a shadowing `let` in such an operand, lowering can emit invalid WAT.
    - **Trailing operands outside calls:** `Calls.trailingOperand` makes a `call_ref` callee
      and a `call_indirect` index read locals as upstream's `type_trailing_operand` does: after
      the arguments, without leaking their own writes back to them. A `resume` receiver
@@ -608,6 +605,12 @@ Earlier runs exposed disagreements that are now fixed:
   persist until the enclosing scope ends. Earlier arms and explicit nested blocks retain
   their own scopes. Operands are still elaborated in isolation. See `Pipeline.Tests` and
   the [control cases](../../tests/wax-full/cases/control/family.toml).
+- Each comma-separated tuple item must produce exactly one value
+  ([#10086](https://github.com/hiloopai/silmaril-lean/pull/10086)). For example,
+  `return (dispatch 0 [ else 'a ] { 'a: {} }, 1);` fails during typing because the
+  first item produces no value. Parentheses alone preserve an expression's result count.
+  [`TupleOperandTests`](../../Silmaril/Wasm/Wax/Full/Pipeline/TupleOperandTests.lean)
+  covers void and multi-result items, including the shadowing cases that produced invalid WAT.
 - `Lower.Check`;
 - the custom-descriptors gate;
 - the type-section check after splice expansion;
