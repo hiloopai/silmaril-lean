@@ -296,6 +296,19 @@ QUERY_CASES: list[CaseSpec] = [
         divergence_reason="Scoped def uses bounded call-depth fuel (defaultCallFuel := 64) for total evaluation; depth > 64 returns EvalError.callDepthExceeded instead of upstream jq 1.8.1 recursion.",
     ),
 
+    # --- paths_updates (#9836; slice paths and /=, %= explicitly deferred) ---
+    qcase("q.upd.pipe_field", "paths_updates", "Update assignment |= on object field (#9836)", ".a |= . + 1", '{"a":1}'),
+    qcase("q.path.iter", "paths_updates", "path(...) over field and array iterator (#9836)", "[path(.a, .b[])]", '{"a":1,"b":[10,20]}'),
+    qcase("q.path.getpath", "paths_updates", "getpath with mixed object/array segments (#9836)", 'getpath(["a", 1])', '{"a":[10,20,30]}'),
+    qcase("q.path.setpath_autovivify", "paths_updates", "setpath auto-vivifies null and null-pads array (#9836)", 'setpath(["a", 2]; "x")', "null"),
+    qcase("q.path.delpaths_order", "paths_updates", "delpaths deletes multiple array indices in descending order (#9836)", "delpaths([[0], [2]])", "[10,20,30,40]"),
+    qcase("q.path.del_multi_index", "paths_updates", "del(.[0], .[2]) preserves index-order deletion semantics (#9836)", "del(.[0], .[2])", "[10,20,30,40]"),
+    qcase("q.path.del_object_key", "paths_updates", "del(.a) removes object key (#9836)", "del(.a)", '{"a":1,"b":2}'),
+    qcase("q.upd.pipe_empty_delete", "paths_updates", "|= empty deletes filtered array elements in reverse index order (#9836)", "[1,2,3,4] | .[] |= (if . == 2 or . == 4 then empty else . * 10 end)", "null"),
+    qcase("q.upd.set_root_rhs", "paths_updates", "Plain = evaluates RHS against original root input (#9836)", ".a = .b", '{"a":1,"b":2}'),
+    qcase("q.upd.compound_ops", "paths_updates", "Compound assignment +=, -=, *=, //= (#9836)", "(.a += 2) | (.b -= 1) | (.c *= 3) | (.d //= 9)", '{"a":1,"b":5,"c":2,"d":null}'),
+    qcase("q.upd.non_path_err", "paths_updates", "Non-path expression in path(...) raises runtime error (#9836)", "path(. + 1)", "1"),
+
     # --- unsupported_query (explicitly deferred in Formats.Jq) ---
     qcase(
         "q.unsup.label_break",
@@ -307,13 +320,31 @@ QUERY_CASES: list[CaseSpec] = [
         divergence_reason="label/break is explicitly rejected with ParseError.unsupported in Formats.Jq.",
     ),
     qcase(
-        "q.unsup.update_assign",
+        "q.unsup.path_slice",
         "unsupported_query",
-        "Update assignment operator |=",
-        ".a |= . + 1",
-        '{"a":1}',
+        "Slice path segment {\"start\", \"end\"} in path(.[a:b])",
+        "path(.[1:3])",
+        "[0,1,2,3]",
         query_core="unsupported",
-        divergence_reason="Update/assignment operators are deferred in Formats.Jq core slice.",
+        divergence_reason="Slice path segments ({start, end}) in path/setpath/delpaths are deferred in Formats.Jq (#9836).",
+    ),
+    qcase(
+        "q.unsup.update_slice",
+        "unsupported_query",
+        "Slice path assignment .[1:3] = [9]",
+        ".[1:3] = [9]",
+        "[0,1,2,3]",
+        query_core="unsupported",
+        divergence_reason="Slice path assignment is deferred in Formats.Jq (#9836).",
+    ),
+    qcase(
+        "q.unsup.div_assign",
+        "unsupported_query",
+        "Division assignment operator /=",
+        ".a /= 2",
+        '{"a":10}',
+        query_core="unsupported",
+        divergence_reason="/= and %= remain explicitly rejected with ParseError.unsupported (#9836).",
     ),
     qcase(
         "q.unsup.recurse_dotdot",

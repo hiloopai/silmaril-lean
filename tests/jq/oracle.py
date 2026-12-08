@@ -61,7 +61,7 @@ PROFILES: dict[str, str] = {
         "(identityBackend + -n inputs / -n -R inputs)."
     ),
     "lean-query-core": (
-        "Pure query-suite cases claimed by Silmaril.Formats.Jq (#9676, #9736, #9744, limited scoped def #9757)."
+        "Pure query-suite cases claimed by Silmaril.Formats.Jq (#9676, #9736, #9744, limited scoped def #9757, paths/updates #9836)."
     ),
     "lean-e2e-apps-jq": (
         "End-to-end cases runnable via Silmaril.Apps.Jq (#9690: Cli.Jq + JsonCodec + Formats.Jq; "
@@ -313,7 +313,7 @@ def render_coverage_matrix(query_recs: list[dict[str, Any]], cli_recs: list[dict
         "> Oracle fixtures provide differential evidence against pinned `jq-1.8.1` cases",
         "> only—not a formal proof of full CLI or language conformance. Formal laws live",
         "> in `Silmaril.Cli.Jq` (#9649, #9660, #9667, #9673, #9679), `Silmaril.Formats.Jq`",
-        "> (#9676, #9736, #9744, #9757), and `Silmaril.Apps.Jq` (#9690).",
+        "> (#9676, #9736, #9744, #9757, #9836), and `Silmaril.Apps.Jq` (#9690).",
         "",
         "## Selection Profile Totals",
         "",

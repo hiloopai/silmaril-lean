@@ -9,7 +9,7 @@ Generated from `tests/jq/fixtures/query.jsonl` and `tests/jq/fixtures/cli.jsonl`
 > Oracle fixtures provide differential evidence against pinned `jq-1.8.1` cases
 > only—not a formal proof of full CLI or language conformance. Formal laws live
 > in `Silmaril.Cli.Jq` (#9649, #9660, #9667, #9673, #9679), `Silmaril.Formats.Jq`
-> (#9676, #9736, #9744, #9757), and `Silmaril.Apps.Jq` (#9690).
+> (#9676, #9736, #9744, #9757, #9836), and `Silmaril.Apps.Jq` (#9690).
 
 ## Selection Profile Totals
 
@@ -17,11 +17,11 @@ Generated from `tests/jq/fixtures/query.jsonl` and `tests/jq/fixtures/cli.jsonl`
 | --- | ---: | --- | --- |
 | `lean-cli-codec-identity` | 53 | `verified-lean-diff` | Codec-only CLI cases runnable on Silmaril.Cli.Jq.JsonCodec.identityBackend alone (filter '.' or early-exit flags; includes --seq #9673 and --stream/--stream-errors #9679). |
 | `lean-cli-codec-stream-identity` | 55 | `verified-lean-diff` | Codec-only CLI cases runnable on Silmaril.Cli.Jq.JsonCodec.identityStreamBackend alone (identityBackend + -n inputs / -n -R inputs). |
-| `lean-query-core` | 84 | `verified-lean-diff` | Pure query-suite cases claimed by Silmaril.Formats.Jq (#9676, #9736, #9744, limited scoped def #9757). |
-| `lean-e2e-apps-jq` | 148 | `verified-lean-diff` | End-to-end cases runnable via Silmaril.Apps.Jq (#9690: Cli.Jq + JsonCodec + Formats.Jq; excludes input/inputs, halt, custom validateJqColors, bounded-fuel/numeric/key divergences, and unsupported features). |
+| `lean-query-core` | 95 | `verified-lean-diff` | Pure query-suite cases claimed by Silmaril.Formats.Jq (#9676, #9736, #9744, limited scoped def #9757, paths/updates #9836). |
+| `lean-e2e-apps-jq` | 159 | `verified-lean-diff` | End-to-end cases runnable via Silmaril.Apps.Jq (#9690: Cli.Jq + JsonCodec + Formats.Jq; excludes input/inputs, halt, custom validateJqColors, bounded-fuel/numeric/key divergences, and unsupported features). |
 | `upstream-divergent` | 7 | `tracked-gap` | Cases where Lean intentionally diverges from upstream jq 1.8.1 (bounded def call-depth fuel := 64, exact decimal, non-streaming sorted keys / duplicate keys, strict UTF-8 in -R). |
-| `upstream-unsupported` | 15 | `tracked-gap` | Cases exercising upstream jq 1.8.1 features explicitly deferred/unsupported/parameterized in Lean. |
-| `all` | 170 | `pinned-oracle` | All query and CLI fixture cases. |
+| `upstream-unsupported` | 17 | `tracked-gap` | Cases exercising upstream jq 1.8.1 features explicitly deferred/unsupported/parameterized in Lean. |
+| `all` | 183 | `pinned-oracle` | All query and CLI fixture cases. |
 
 ## Query Suite (`fixtures/query.jsonl`)
 
@@ -38,8 +38,9 @@ Generated from `tests/jq/fixtures/query.jsonl` and `tests/jq/fixtures/cli.jsonl`
 | `key_order_dup` | 2 | 0 | 0 | 0 | 2 | 0 | Lean.Json.obj sorts keys in Ord String tree order; Json.Tree.Rfc preserves insertion order.; Lean.Json.parse rejects duplicate object keys (exit 5) instead of jq 1.8.1 last-wins. |
 | `literals_escapes` | 2 | 0 | 0 | 2 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
 | `numbers_ieee754` | 2 | 0 | 0 | 0 | 2 | 0 | jq 1.8.1 binary64 yields 0.30000000000000004; Formats.Jq exact decimal yields 0.3.; jq 1.8.1 uses IEEE-754 binary64 for arithmetic; Formats.Jq Num and Lean.JsonNumber use exact decimal. |
+| `paths_updates` | 11 | 0 | 0 | 11 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
 | `pipe_comma_precedence` | 4 | 0 | 0 | 4 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
-| `unsupported_query` | 7 | 0 | 0 | 0 | 0 | 7 | @format strings are deferred in Formats.Jq core slice.; Division (/) is deferred in Formats.Jq core slice.; Modulo (%) is deferred in Formats.Jq core slice.; Recursive descent (..) is deferred in Formats.Jq core slice.; String interpolation is deferred in Formats.Jq core slice.; Update/assignment operators are deferred in Formats.Jq core slice.; label/break is explicitly rejected with ParseError.unsupported in Formats.Jq. |
+| `unsupported_query` | 9 | 0 | 0 | 0 | 0 | 9 | /= and %= remain explicitly rejected with ParseError.unsupported (#9836).; @format strings are deferred in Formats.Jq core slice.; Division (/) is deferred in Formats.Jq core slice.; Modulo (%) is deferred in Formats.Jq core slice.; Recursive descent (..) is deferred in Formats.Jq core slice.; Slice path assignment is deferred in Formats.Jq (#9836).; Slice path segments ({start, end}) in path/setpath/delpaths are deferred in Formats.Jq (#9836).; String interpolation is deferred in Formats.Jq core slice.; label/break is explicitly rejected with ParseError.unsupported in Formats.Jq. |
 | `variables` | 8 | 0 | 0 | 8 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
 
 ## CLI Suite (`fixtures/cli.jsonl`)
