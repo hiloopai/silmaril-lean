@@ -423,9 +423,11 @@ module with a branch hint from a `BodyB` derivation.
 reads the groups, names erased, in the environment `TypeEnv.ofGroups gs`: every member of
 the group at `base` satisfies `TypeDefOk` (the type indices it mentions end with its group;
 its supertype comes earlier, is defined and matches; `ContDefOk`; `SuperExtOk`), and every
-group satisfies `RecGroupDescriptorsOk`. Two leaves stay `Bool`: `coreSuperOk`, the Core
-3.0 matching of `func`/`struct`/`array` types, which has no `Prop` counterpart yet, and
-`TypeEnv.defSub`, the subtyping of defined types itself. The run-time `checkWf` drops out
+group satisfies `RecGroupDescriptorsOk`. Two leaves are stated as `Bool`s:
+- `coreSuperOk`, the Core 3.0 matching of `func`/`struct`/`array` types. Its declarative
+  counterpart is `CoreSuperOk` (`CoreSuper`, #9905), and `coreSuperOk_iff` rewrites one into
+  the other.
+- `TypeEnv.defSub`, the subtyping of defined types itself. The run-time `checkWf` drops out
 by `checkTypes_eq_checkTypeDefs`. The layers have their own statements
 (`checkTypeDef_ok_iff`, `checkMembers_ok_iff`, `checkGroups_ok_iff`). `checkDecls` is not
 characterized: it stays an executable check, and the module statements are unchanged.

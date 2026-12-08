@@ -21,10 +21,11 @@ satisfy `TypeDefOk`:
 
 Each group must also satisfy the descriptor-clause rule (`RecGroupDescriptorsOk`).
 
-Two leaves stay `Bool`: `coreSuperOk`, the Core 3.0 matching of composite types
-(`func`/`struct`/`array`), which has no `Prop` counterpart here, and `TypeEnv.defSub`,
-which is the subtyping relation of defined types itself. Every other leaf is a `Prop`
-from `Types.Defs`.
+Two leaves are stated as `Bool`s here. One is `coreSuperOk`, the Core 3.0 matching of
+composite types (`func`/`struct`/`array`). Its declarative counterpart is `CoreSuperOk`
+(`CoreSuper.Defs`), and `coreSuperOk_iff` (`CoreSuper.Thms`) rewrites one into the other.
+The other is `TypeEnv.defSub`, the subtyping relation of defined types itself. Every other
+leaf is a `Prop` from `Types.Defs`.
 
 The run-time coherence check `checkWf` in `checkTypes` never rejects
 (`checkTypes_eq_checkTypeDefs`), so it does not appear here.
@@ -35,7 +36,8 @@ namespace Silmaril.Wasm.Wax.Full.Validate
 open Target
 
 /-- The rules for one type definition `s` at type index `x`, in a recursion group that
-ends before `stop`. `coreSuperOk` is the `Bool` matching of composite types (Core 3.0). -/
+ends before `stop`. `coreSuperOk` is the matching of composite types (Core 3.0), equivalent
+to the declarative `CoreSuperOk` by `coreSuperOk_iff` (`CoreSuper.Thms`). -/
 structure TypeDefOk (E : TypeEnv) (stop x : Nat) (s : BSubType) : Prop where
   /-- Every type index the definition mentions is in its group or an earlier one. -/
   refsInScope : ∀ y ∈ subIdx s, y < stop
