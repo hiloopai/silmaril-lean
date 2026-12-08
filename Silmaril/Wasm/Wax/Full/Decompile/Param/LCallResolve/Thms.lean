@@ -7,7 +7,8 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallResolve
 /-! # Production resolution of the shared `LCall` family's bodies
 
 The body facts that read-back, resolution and validation of the shared `LCall` family
-(`Param/LCall/Defs`, #9961) share. These are the explicit resolved body `lcBcode f` and its two properties:
+(`Param/LCall/Defs`, #9961) share. These are the explicit resolved body `lcBcode f` and its two
+properties:
 * **`resolvesBodyC_lcBcode`**: production resolution reads the lowered body `lcTcode f` as
   exactly `lcBcode f` (#9867's `ResolvesBodyC`). The locals are `x_0, …, x_{nl+1}`, with
   parameters and declared locals, and every call is below the function count `nf`.
