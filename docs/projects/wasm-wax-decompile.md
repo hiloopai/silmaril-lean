@@ -2080,7 +2080,8 @@ The proof composes:
 * the located driver `lowerModule_boundModuleAstAt_of` (#9470);
 * an output identification with `oneFuncLowered`.
 
-The unconditional `lowerIT_of` follows once I3 lands.
+`lowerIT_of (c a b) (hr) (hd) : Task.lowerIT c a b` discharges that premise with I3's `lowerAt_i32_if`
+(`IteTopLower`, #9552), whose statement is `IteLowAt` up to argument order.
 
 ### Byte entry for the operator-tree family
 
