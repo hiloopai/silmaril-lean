@@ -106,6 +106,30 @@ theorem hints_of_reloc (l : Loc) (h : Hints) (hr : relocHints l h = relocHints l
   subst hb; subst hf; subst ht
   rfl
 
+/-! ## Toward I3's statement shape (87f27c86): `LowTyped` witnesses and the entry state -/
+
+/-- **`LowTyped` for the three subtrees of I2's typed node**, from the I2 store shape, through the
+merged bridge `BTree.lowTyped_typedAt`. -/
+theorem lowTyped_parts (c a b : BTree) (st : Elab.Store) (info : TypeInfo) {ic ia ib : Instr Loc}
+    (hinv : StoreInv st 3 ⟨Convert.numType (.int .i32), none⟩)
+    (hsz : st.nodes.size = 3 + (c.cells + 1 + a.cells + b.cells))
+    (hsc : BTree.Shaped .i32 c ic) (hsa : BTree.Shaped .i32 a ia) (hsb : BTree.Shaped .i32 b ib)
+    (hnc : c.NoHints ic) (hna : a.NoHints ia) (hnb : b.NoHints ib) :
+    BTree.LowTyped ⟨st, info⟩ .i32 c (c.typedAt ic 3) ∧
+      BTree.LowTyped ⟨st, info⟩ .i32 a (a.typedAt ia (3 + c.cells + 1)) ∧
+      BTree.LowTyped ⟨st, info⟩ .i32 b (b.typedAt ib (3 + c.cells + 1 + a.cells)) :=
+  ⟨BTree.lowTyped_typedAt ⟨st, info⟩ .i32 3 hinv hsc hnc 3 (le_refl _) (by simp only [hsz]; omega),
+    BTree.lowTyped_typedAt ⟨st, info⟩ .i32 3 hinv hsa hna _ (by omega) (by simp only [hsz]; omega),
+    BTree.lowTyped_typedAt ⟨st, info⟩ .i32 3 hinv hsb hnb _ (by omega) (by simp only [hsz]; omega)⟩
+
+/-- The production function-entry lowering state has no return label. -/
+theorem entry_retLabel : (Fragment.lowerEntry none (treeSign .i32).params).retLabel = none := rfl
+
+/-- The shared bound is I3's `max depth + 3 ≤ N` at production fuel. -/
+theorem fuel_iDepth (c a b : BTree) (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) :
+    max c.depth (max a.depth b.depth) + 3 ≤ Lower.dispatchFuel := by
+  unfold iDepth at hd; omega
+
 /-- **The driver adapter**: `Task.lowerIT` from the I3 typed-lowering contract, under `iNoRot` and the
 shared bound. -/
 theorem lowerIT_of_typed (c a b : BTree) (hr : iNoRot c a b = true)
