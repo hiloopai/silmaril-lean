@@ -38,6 +38,7 @@ printer of Wax `v0.3.0` (`src/lib-wax/output.ml`) and the grammar `src/lib-wax/p
 Slice 1 renders what `Decompile.Convert` produces:
 - literals, names, holes and ascriptions;
 - unary and binary operators, casts, method calls, calls and `?:`;
+- integer literals labelled `offset` or `align` in memory calls;
 - `let`, assignments and tees;
 - branches and `return`;
 - `do`, `loop` and `if`;
@@ -202,6 +203,9 @@ def desc (n p : Nat) : InstrDesc Loc → R String
     let fs ← expr n pPostfix f
     let as ← exprs n args
     pure (paren (p > pPostfix) s!"{fs}({", ".intercalate as})")
+  | .labelled k (.mk (.int s) _ _) =>
+    if k.desc == "offset" || k.desc == "align" then pure s!"{k.desc}: {s}"
+    else unsupported "this argument label"
   | .select c a b => do
     let s := s!"{← expr n (pCmp) c} ? {← expr n pSelect a} : {← expr n pSelect b}"
     pure (paren (p > pSelect) s)

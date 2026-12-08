@@ -4,7 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Convert.Defs
 
 @[expose] public section
 
-/-! # Conversion of memory size, growth, fill and copy
+/-! # Conversion of plain memory instructions
 
 These equations describe production conversion of nodes and recovered trees. Memory index and
 address type validation belong to the module input stage. -/
@@ -105,5 +105,62 @@ theorem term_memoryCopy_distinct_holes (tys : List Wasm.SubType) (d : Nat) (x y 
       .ok ([], method "copy" (mk (.get (ident (memName x.toNat))))
         [mk (.get (ident (memName y.toNat))), hole, hole, hole], []) := by
   simp [term, terms, forests, assemble, node_memoryCopy_distinct _ _ _ _ h]
+
+/-! ## Full-width scalar accesses -/
+
+/-- The direct node guard admits every alignment allowed by module validation. -/
+theorem scalar_align {a : Wasm.MemArg} {addr : Wasm.AddrType} {w : Nat}
+    (h : Wasm.Validation.MemArgOk a addr w) : a.align.val ≤ Nat.log2 (w / 8) := by
+  have hn : 0 < w / 8 := lt_of_lt_of_le (Nat.pow_pos (by decide)) h.1
+  exact (Nat.le_log2 (Nat.ne_of_gt hn)).mpr h.1
+
+theorem node_intLoad (tys : List Wasm.SubType) (d : Nat) (t : Wasm.IntType)
+    (x : Wasm.MemIdx) (a : Wasm.MemArg) (p : Instr Loc) {addr : Wasm.AddrType}
+    (h : Wasm.Validation.MemArgOk a addr t.width) :
+    node tys d (.intLoad t none x a) [p] [] =
+      .ok (scalarCall false (.int t) x a [p], []) := by
+  simp [node, scalarNode, Wasm.NumType.width, scalar_align h]; rfl
+
+theorem node_floatLoad (tys : List Wasm.SubType) (d : Nat) (t : Wasm.FloatType)
+    (x : Wasm.MemIdx) (a : Wasm.MemArg) (p : Instr Loc) {addr : Wasm.AddrType}
+    (h : Wasm.Validation.MemArgOk a addr t.width) :
+    node tys d (.floatLoad t x a) [p] [] =
+      .ok (scalarCall false (.float t) x a [p], []) := by
+  simp [node, scalarNode, Wasm.NumType.width, scalar_align h]; rfl
+
+theorem node_intStore (tys : List Wasm.SubType) (d : Nat) (t : Wasm.IntType)
+    (x : Wasm.MemIdx) (a : Wasm.MemArg) (p v : Instr Loc) {addr : Wasm.AddrType}
+    (h : Wasm.Validation.MemArgOk a addr t.width) :
+    node tys d (.intStore t none x a) [p, v] [] =
+      .ok (scalarCall true (.int t) x a [p, v], []) := by
+  simp [node, scalarNode, Wasm.NumType.width, scalar_align h]; rfl
+
+theorem node_floatStore (tys : List Wasm.SubType) (d : Nat) (t : Wasm.FloatType)
+    (x : Wasm.MemIdx) (a : Wasm.MemArg) (p v : Instr Loc) {addr : Wasm.AddrType}
+    (h : Wasm.Validation.MemArgOk a addr t.width) :
+    node tys d (.floatStore t x a) [p, v] [] =
+      .ok (scalarCall true (.float t) x a [p, v], []) := by
+  simp [node, scalarNode, Wasm.NumType.width, scalar_align h]; rfl
+
+theorem scalarNode_malformed (store : Bool) (t : Wasm.NumType) (x : Wasm.MemIdx)
+    (a : Wasm.MemArg) (ops : List (Instr Loc)) (bs : List (List (Instr Loc) × List Nat))
+    (h : ops.length ≠ (if store then 2 else 1) ∨ bs ≠ [] ∨ Nat.log2 (t.width / 8) < a.align.val) :
+    scalarNode store t x a ops bs = .error (.outOfDomain "malformed scalar memory access") := by
+  rcases h with h | h | h <;> simp [scalarNode, h, Nat.not_le.mpr] <;> rfl
+
+/-- Avoid fusing an ordinary i32 load and an i64 extension into a packed i64 load. -/
+theorem foldable_load32 (x : Wasm.MemIdx) (a : Wasm.MemArg) (p : Instr Loc) :
+    foldable (scalarCall false (.int .i32) x a [p]) = true := by
+  change ("load" ++ "32" == "load32") = true
+  decide
+
+theorem assemble_load32_extend (tys : List Wasm.SubType) (d : Nat) (s : Wasm.Signedness)
+    (x : Wasm.MemIdx) (a : Wasm.MemArg) (p : Instr Loc)
+    (pre : List (Instr Loc)) (used : List Nat) :
+    let load := scalarCall false (.int .i32) x a [p]
+    assemble tys d (.convert (.extend s)) 0 [(pre, load, used)] [] =
+      .ok (pre ++ [load], mk (.cast hole (.signedtype .i64 (signage s) false)), used) := by
+  have hp : hasParams (scalarCall false (.int .i32) x a [p]) = false := rfl
+  cases pre <;> simp [assemble, capacity, needsUnfoldable, hp, foldable_load32, node, convert] <;> rfl
 
 end Silmaril.Wasm.Wax.Full.Decompile.Convert

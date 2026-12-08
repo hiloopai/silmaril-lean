@@ -35,9 +35,9 @@ memories after imports and before globals and functions. These samples check tha
 * **Size guards.** Limits beyond `2^16` pages (`i32`) or `2^48` pages (`i64`), or with
   `min > max`, are rejected as invalid input, before conversion; the compiler would reject the
   same text.
-* **Instructions.** Size, growth, fill and copy are checked through rendered source and
+* **Instructions.** Size, growth, fill, copy and full-width scalar accesses are checked through source and
   the Wax writer's plain-layout bytes, including mixed widths and stack holes.
-* **Unsupported controls.** Memory imports, data segments and loads are rejected
+* **Unsupported controls.** Memory imports, data segments and packed accesses are rejected
   (`outOfDomain`).
 
 The Core memory type has only an address width and limits: there is no shared flag or custom page
@@ -279,6 +279,73 @@ def copyStack : Wasm.Module :=
 #guard fixed copyStack
 #guard byteCycle copyStack
 
+/-! ## Full-width scalar accesses (evaluated) -/
+
+-- Both address widths for each value type. Include every legal alignment exponent,
+-- unsigned offsets at the address-width limits, and two distinct i64 memories.
+def scalar : Wasm.Module := bulkModule [
+  p64, p32, .intLoad .i32 none m0 ⟨0, 4294967295⟩, .intStore .i32 none m1 ⟨2, 4294967296⟩,
+  p32, p64, .intLoad .i32 none m2 ⟨1, 17⟩, .intStore .i32 none m0 ⟨2, 0⟩,
+  p32, p64, .intLoad .i64 none m1 ⟨3, 18446744073709551615⟩, .intStore .i64 none m0 ⟨1, 9⟩,
+  p64, p32, .intLoad .i64 none m0 ⟨2, 6⟩, .intStore .i64 none m2 ⟨0, 18446744073709551615⟩,
+  p32, p64, .floatLoad .f32 m2 ⟨0, 13⟩, .floatStore .f32 m0 ⟨2, 0⟩,
+  p64, p32, .floatLoad .f32 m0 ⟨1, 0⟩, .floatStore .f32 m1 ⟨2, 9⟩,
+  p64, p32, .floatLoad .f64 m0 ⟨3, 0⟩, .floatStore .f64 m2 ⟨0, 11⟩,
+  p32, p64, .floatLoad .f64 m1 ⟨2, 9⟩, .floatStore .f64 m0 ⟨1, 4294967295⟩]
+
+#guard fixed scalar
+#guard byteCycle scalar
+
+def scalarStack : Wasm.Module := bulkModule [
+  p64, .nop, .intConst .i64 1, .intBinOp .i64 .add, .floatLoad .f32 m1 ⟨2, 3⟩, .drop,
+  p32, p64, .nop, .intStore .i64 none m0 ⟨1, 7⟩,
+  p64, .nop, p32, .floatLoad .f64 m0 ⟨3, 0⟩, .floatStore .f64 m2 ⟨2, 1⟩,
+  .unreachable, .intLoad .i32 none m1 ⟨2, 0⟩, .drop, .intStore .i32 none m0 ⟨0, 3⟩,
+  .intStore .i64 none m2 ⟨3, 0⟩, .floatStore .f32 m0 ⟨1, 1⟩, .floatStore .f64 m1 ⟨3, 2⟩]
+
+#guard fixed scalarStack
+#guard byteCycle scalarStack
+
+-- Inline casts fuse into i64.load32_s/u. Keep each ordinary load and extension separate.
+def loadExtend : Wasm.Module := bulkModule [
+  p64, .intLoad .i32 none m2 ⟨1, 4294967296⟩, .convert (.extend .signed), .drop,
+  p32, .intLoad .i32 none m0 ⟨0, 0⟩, .convert (.extend .unsigned), .drop]
+
+#guard (text loadExtend).toOption == some (
+  "type t_0 = fn(i32, i64);\nmemory m_0: i32 [1];\nmemory m_1: i64 [1];\n" ++
+  "memory m_2: i64 [2];\nfn f_0: t_0(x_0: i32, x_1: i64) {\n" ++
+  "    m_2.load32(x_1, offset: 4294967296, align: 2);\n    _ = _ as i64_s;\n" ++
+  "    m_0.load32(x_0, offset: 0, align: 1);\n    _ = _ as i64_u;\n}\n")
+#guard fixed loadExtend
+#guard byteCycle loadExtend
+
+meta def invalidBoth (m : Wasm.Module) : Bool :=
+  invalid m && (Bridge.encodeCore m).toOption.any fun b =>
+    match Convert.decompileBytes b with
+    | .error (.input .invalid) => true
+    | _ => false
+
+-- Alignment is bounded by the value width, offset and address by the memory width.
+#guard invalidBoth (bulkModule [p64, .intLoad .i32 none m1 ⟨3, 0⟩, .drop])
+#guard invalidBoth (bulkModule [p32, p64, .intStore .i64 none m0 ⟨3, 4294967296⟩])
+#guard invalidBoth (bulkModule [p32, .floatLoad .f64 m2 ⟨3, 0⟩, .drop])
+#guard invalidBoth (bulkModule [p64, p64, .intStore .i32 none m1 ⟨2, 0⟩])
+#guard invalidBoth (bulkModule [.unreachable, .floatStore .f32 ⟨3⟩ ⟨0, 0⟩])
+#guard invalidBoth (bulkModule [.intLoad .i64 none m0 ⟨3, 0⟩, .drop])
+
+-- The tenth offset byte of an i32.load on a 64-bit memory distinguishes 2^63
+-- from the malformed 2^64. The latter must never wrap to zero.
+def offsetBytes (last : UInt8) : ByteArray :=
+  ⟨#[0, 0x61, 0x73, 0x6d, 1, 0, 0, 0,
+     1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 5, 3, 1, 4, 0,
+     10, 19, 1, 17, 0, 0x42, 0, 0x28, 2,
+     0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, last, 0x1a, 0x0b]⟩
+
+#guard (Convert.decompileBytes (offsetBytes 1)).toOption.isSome
+#guard match Convert.decompileBytes (offsetBytes 2) with
+  | .error (.input (.undecodable _)) => true
+  | _ => false
+
 /-! ## Unsupported controls -/
 
 -- A memory import, unexported: rejected as an import. Exported, it has no field to carry the
@@ -291,8 +358,14 @@ def copyStack : Wasm.Module :=
   "tables, data, element segments or tags"
 #guard rejected (withMems memRun.memories [] [[.memorySize m0, .memoryGrow m1, .drop]]
     [⟨"e", "m", .memory ⟨.i32, ⟨1, none⟩⟩⟩]) "imports other than functions and globals"
-#guard rejected (withMems memRun.memories []
-    [[.intConst .i32 0, .intLoad .i32 none m0 ⟨2, 0⟩, .drop]])
-  "instruction outside slice 1"
+
+meta def outsideSlice (m : Wasm.Module) : Bool :=
+  rejected m "instruction outside slice 1" && (Bridge.encodeCore m).toOption.any fun b =>
+    match Convert.decompileBytes b with
+    | .error (.outOfDomain "instruction outside slice 1") => true
+    | _ => false
+
+#guard outsideSlice (bulkModule [p32, .intLoad .i64 (some (.i32, .signed)) m0 ⟨2, 0⟩, .drop])
+#guard outsideSlice (bulkModule [p64, p32, .intStore .i32 (some .i8) m1 ⟨0, 0⟩])
 
 end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.MemoryTests

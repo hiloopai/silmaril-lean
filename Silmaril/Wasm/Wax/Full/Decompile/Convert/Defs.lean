@@ -29,9 +29,10 @@ not just an equivalent one. It therefore never relies on a peephole fusion or re
 * **Spellings shared by distinct instruction sequences.** Upstream Wax
   (`docs/src/correspondence/round_trip.md`) lists spellings that compilers fuse or fold:
   - a literal under `-`, `as` or a method folds into a constant;
+  - `m.load32(p) as i64_s/u` becomes a single packed load;
   - `(x as i32) as i64_s` becomes `i64.extend32_s`.
 
-  This conversion never puts a literal or a conversion directly under such an operator.
+  This conversion never puts a literal, conversion or `load32` directly under such an operator.
   The operand becomes its own statement, and the operator reads it through a hole
   (`1.5; -_`).
 * **Operands that have no syntactic position.** Examples are a `br_if` value carried to its
@@ -68,6 +69,7 @@ The following are converted:
   - numeric scalar instructions;
   - locals and globals;
   - `memory.size`, `memory.grow`, `memory.fill` and `memory.copy` on defined memories;
+  - full-width integer and float loads and stores on defined memories;
   - `drop`, `nop`, `unreachable`, and untyped `select`;
   - `block`, `loop` and `if`, with an empty or single-value block type;
   - `br`, `br_if`, `br_table` and `return`, carrying at most one value;
@@ -181,11 +183,11 @@ def floatLit (t : Wasm.FloatType) (b : BitVec t.width) : Instr Loc :=
   | .f32 => mk (.cast lit (.ascribed .f32))
   | .f64 => lit
 
-/-- Literals, and expressions starting with a literal or a conversion, must not appear
-directly under an operator that a compiler may fold with them (see the module doc). -/
+/-- Operands that a compiler may fold with an enclosing operator (see the module doc). -/
 def foldable : Instr Loc → Bool
   | .mk (.int _) _ _ | .mk (.float _) _ _ => true
   | .mk (.unOp _ _) _ _ | .mk (.cast _ _) _ _ => true
+  | .mk (.call (.mk (.structGet _ name) _ _) (_ :: _)) _ _ => name.desc == "load32"
   | _ => false
 
 /-! ## Instructions -/
@@ -275,7 +277,7 @@ def blockType (tys : List Wasm.SubType) : Wasm.BlockType → M FuncType
 def labelIf (used : List Nat) (d : Nat) : Option Label :=
   if used.contains d then some (ident (labelName d)) else none
 
-/-- Operators whose operand must not be a literal or a conversion (folding hazards). -/
+/-- Operators that may fold with their operand. -/
 def needsUnfoldable : Wasm.Instr → Bool
   | .floatUnOp _ _ | .intUnOp _ _ | .convert _ => true
   | _ => false
@@ -289,6 +291,26 @@ def hasParams : Instr Loc → Bool
 /-- A converted tree: statements to emit first, the expression, and the label depths it
 branches to. -/
 abbrev Conv := List (Instr Loc) × Instr Loc × List Nat
+
+/-- Full-width methods take labelled integer literals after their stack operands.
+Core stores an alignment exponent, while Wax takes bytes. The offset is unsigned. -/
+def scalarCall (store : Bool) (t : Wasm.NumType) (x : Wasm.MemIdx) (a : Wasm.MemArg)
+    (ops : List (Instr Loc)) : Instr Loc :=
+  let suffix := match t with
+    | .int .i32 => "32" | .int .i64 => "64"
+    | .float .f32 => "f32" | .float .f64 => "f64"
+  let label (key : String) (n : Nat) := mk (.labelled (ident key) (mk (.int (toString n))))
+  method ((if store then "store" else "load") ++ suffix) (mk (.get (ident (memName x.toNat))))
+    (ops ++ [label "offset" a.offset.val, label "align" (2 ^ a.align.val)])
+
+/-- Check the shape and bound the exponent even for direct calls to `node`.
+The module input stage checks the index, address type and offset range. -/
+def scalarNode (store : Bool) (t : Wasm.NumType) (x : Wasm.MemIdx) (a : Wasm.MemArg)
+    (ops : List (Instr Loc)) (bs : List (List (Instr Loc) × List Nat)) :
+    M (Instr Loc × List Nat) :=
+  if ops.length = (if store then 2 else 1) ∧ bs.isEmpty ∧ a.align.val ≤ Nat.log2 (t.width / 8)
+  then pure (scalarCall store t x a ops, [])
+  else unsupported "malformed scalar memory access"
 
 /-- The expression of instruction `h` at depth `d` with operands `ops` (holes first) and
 converted bodies `bs` (statements and label uses of each). -/
@@ -315,6 +337,10 @@ def node (tys : List Wasm.SubType) (d : Nat) (h : Wasm.Instr) (ops : List (Instr
   | .globalSet x => pure (mk (.set (ident (globalName x.toNat)) none (op 0)), [])
   -- Validation checks the index and address width. Since importField rejects memory imports,
   -- this index also names the corresponding defined memory in memField.
+  | .intLoad t none x a => scalarNode false (.int t) x a ops bs
+  | .floatLoad t x a => scalarNode false (.float t) x a ops bs
+  | .intStore t none x a => scalarNode true (.int t) x a ops bs
+  | .floatStore t x a => scalarNode true (.float t) x a ops bs
   | .memorySize x =>
     match ops, bs with
     | [], [] => pure (method "size" (mk (.get (ident (memName x.toNat)))) [], [])
