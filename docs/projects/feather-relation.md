@@ -675,6 +675,20 @@ are arbitrary. The proof has three steps:
 
 It needs no reader completeness.
 
+The BUFFER/LZ4_FRAME reader is also complete (`V2.Lz4.readFile_complete`).
+Every `WholeWire` is read successfully, with the same table. One hypothesis
+concerns representation, not bytes: each indexed record-body slice of the
+input must pass the reader's rope guard
+`BodyCompression.Internal.compactSource 32`, which bounds leaf size and depth.
+The relation does not mention that guard. The proof uses:
+
+* the index from the outer witnesses;
+* the body relation moved onto the reader's slice;
+* `Lz4Frame.readBody_complete`, which returns the same plans and byte
+  contents;
+* the columns moved onto the reader's buffers;
+* `Internal.readColumnsUsing_complete`.
+
 The BUFFER/ZSTD point is functional as well (`V2.Zstd.Rel.unique`,
 `V2.Zstd.flattenRel_unique`). `limits` and `input` are fixed, and both
 witnesses are arbitrary. The proof has three steps:

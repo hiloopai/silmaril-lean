@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Feather.V2.Lz4.Defs
 import Silmaril.Proofs.Formats.Feather.V2.Lz4
 import Silmaril.Proofs.Formats.Feather.V2.Lz4Unique
+import Silmaril.Proofs.Formats.Feather.V2.Lz4Complete
 
 public section
 
@@ -35,5 +36,18 @@ theorem flattenRel_unique {limits : Limits} {input : KBytes} {table table' : Fla
   obtain ⟨batch, hRel, rfl⟩ := rel
   obtain ⟨batch', hRel', rfl⟩ := rel'
   rw [Rel.unique hRel hRel']
+
+/-- Completeness of the BUFFER/LZ4_FRAME reader: every witness of the
+relation is read successfully, with the same table. The one extra hypothesis
+is about representation, not bytes: each indexed record-body slice of
+`input` must pass the reader's rope guard
+`BodyCompression.Internal.compactSource 32`. The relation does not mention
+it. -/
+theorem readFile_complete {limits : Limits} {input : KBytes} {table : AbstractTable}
+    (wire : WholeWire limits input table)
+    (compact : ∀ block ∈ wire.footer.blocks, Arrow.BodyCompression.Internal.compactSource 32
+      (input.slice (block.offset + block.metadataLength) block.bodyLength) = true) :
+    readFile limits input = .ok table :=
+  Proofs.Formats.Feather.V2.Lz4Complete.readFile_complete wire compact
 
 end Silmaril.Formats.Feather.V2.Lz4
