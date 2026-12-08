@@ -66,9 +66,17 @@ Feather V1 is represented by the distinct
 dialect and an explicit evidence record for its legacy IDL, reference revision,
 and fixture hash. The current structural slice exposes a bounded `FEA1`
 framing judgment with a checked metadata span, positive metadata length,
-disjoint length trailer, and exact metadata bytes. `readTableMetadata` parses
-the legacy `CTable`, `Column` and `PrimitiveArray` AST from exactly those bytes,
-with signed 8-byte fields. Arrow 0.16.0's legacy FEA1 writer emits CTable
+disjoint length trailer, and exact metadata bytes. The declarative relation
+[`Metadata.MetadataAt`](../../Silmaril/Formats/Feather/V1/Metadata/Defs.lean)
+relates those bytes to the legacy `CTable`, `Column` and `PrimitiveArray` AST.
+It is composed from the FlatBuffers witnesses in
+[`FlatBuffers/Defs.lean`](../../Silmaril/Formats/Feather/V1/FlatBuffers/Defs.lean):
+root and element `uoffset`s, tables with a signed-`soffset` vtable, field
+slots, non-negative signed scalars, strings, and the column vector in order.
+Both Column union slots must be absent, and only the admitted type and
+encoding codes and metadata version 2 are accepted. `readTableMetadata`
+succeeds exactly on this relation
+([`Metadata/Thms.lean`](../../Silmaril/Formats/Feather/V1/Metadata/Thms.lean)). Arrow 0.16.0's legacy FEA1 writer emits CTable
 metadata version 2. That metadata version is separate from the IPC Feather V2
 container.
 
@@ -84,11 +92,11 @@ words read from those ranges, and rows are their transpose. The checker
 `readPlainInt32` confirms each buffer's bound before it reads that column's
 values (earlier columns have already been read). Its
 soundness and completeness for `Wire` are proved in
-[`Int32/Thms.lean`](../../Silmaril/Formats/Feather/V1/Int32/Thms.lean). The
-metadata layer is still bound through the `readTableMetadata` result; there is
-no independent V1 FlatBuffers relation yet. The PyArrow 26.0.1 fixture
+[`Int32/Thms.lean`](../../Silmaril/Formats/Feather/V1/Int32/Thms.lean). `Wire`
+binds the metadata through `MetadataAt`, not through a parser result. The PyArrow 26.0.1 fixture
 [`two-int32.feather`](../../tests/formats/feather-v1/two-int32.feather) has
-kernel-checked rows `[[1, 3], [2, 4]]`. A sign-byte mutation reads as
+kernel-checked rows `[[1, 3], [2, 4]]`, an explicit `MetadataAt` witness, and
+an explicit `Wire` built component by component. A sign-byte mutation reads as
 `-2147483647`. Typed rejections cover header padding, a `utf8` column, a
 misplaced buffer, a buffer overrunning the metadata, and corrupt metadata
 ([guards](../../Silmaril/Formats/Feather/V1/Int32/Examples.lean)). The profile
