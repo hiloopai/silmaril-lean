@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Arrow.BodyCompression.Defs
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Readback
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Unique
+import Silmaril.Proofs.Formats.Arrow.BodyCompression.Complete
 
 public section
 
@@ -126,5 +127,14 @@ theorem BuffersWire.unique {limits : Limits} {body : KBytes} {wires : List Buffe
       buffers.map (·.bytes.toList) = buffers'.map (·.bytes.toList) :=
   Proofs.Formats.Arrow.BodyCompression.Unique.buffers_unique
     (wire.descriptors.trans wire'.descriptors.symm) wire.exact wire'.exact
+
+/-- The typed column reader is complete for `ColumnsWireUsing`, for any
+buffer type and projection. -/
+theorem Internal.readColumnsUsing_complete {Buffer : Type} {bytes : Buffer → KBytes}
+    {fields : List Field} {nodes : List FieldNode} {buffers : List Buffer}
+    {columns : List Column} (index : Nat)
+    (wire : ColumnsWireUsing bytes fields nodes buffers columns) :
+    Internal.readColumnsUsing bytes index fields nodes buffers = .ok columns :=
+  Proofs.Formats.Arrow.BodyCompression.Complete.readColumnsUsing_complete index wire
 
 end Silmaril.Formats.Arrow.BodyCompression
