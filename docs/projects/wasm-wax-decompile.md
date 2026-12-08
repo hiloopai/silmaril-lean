@@ -2108,6 +2108,35 @@ the encoder's soundness (`encodeModule?_sound`). Not claimed:
 `OpTreeBytes.Tests` runs the encoder and the byte front end on complete enumerations, as
 executable regressions.
 
+### Source equivalence, injectivity and images from the round trips (`Equiv`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.Equiv` derives, from production round-trip theorems only,
+what those round trips imply about sources and images. The abstract layer works for any
+fragment. Take a back map, a compile map and a class `K` of targets defined independently of
+both. `RoundTripOn back forth K` says that from each target in `K`, the back map reaches a source
+that compiles to that same target. From that alone:
+- `image`: every target in `K` is compiled from a source;
+- `back_injOn`: the back map is injective on `K`;
+- `SameOutput`, "compiles to the same target", is an equivalence on compiling sources;
+- `normal_sameOutput`: each source compiling into `K` is equivalent to its normal form
+  `back (forth a)`, a fixed point;
+- `sameOutput_iff_normal`: on those sources, equivalence is exactly equality of normal forms,
+  i.e. injectivity up to equivalence;
+- `back_image_iff`: the sources the back map reaches are exactly those that compile into `K`
+  and are their own back image.
+
+Production instances read `RoundTrip.pipeline = sourcePrefix` then `compileCore` off the
+existing pipeline theorems. `roundTripOn_ctree` uses `pipeline_ctreeMod`, and
+`roundTripOn_btree` uses `pipeline_bt`. Their union gives the production corollaries
+`compileCore_image`, `sourcePrefix_injOn` and `sameOutput_iff_normal_production`.
+`btreeClass_bRight` shows that the classes have members.
+
+**Fuel is part of the classes.** `ctreeClass` requires `c.toK.elabDepth ≤ 99998`, and
+`btreeClass` requires `e.depth + 2 ≤ Lower.dispatchFuel`, because production elaboration and
+lowering stop at fuel `100000`. No claim is made beyond those bounds. The equivalence is the one
+compilation induces. It is neither sugar equivalence nor a semantic claim. The named Core
+fragment (`Silmaril.Wasm.Wax`) and its equivalences are separate and unchanged.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
