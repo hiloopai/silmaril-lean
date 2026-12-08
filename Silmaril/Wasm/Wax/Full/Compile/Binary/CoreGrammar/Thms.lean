@@ -41,6 +41,10 @@ namespace Silmaril.Wasm.Wax.Full.Binary.CoreGrammar
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Target
 
+theorem Frag.list_append (l₁ l₂ : List BInstr) :
+    Frag.list (l₁ ++ l₂) = (Frag.list l₁ && Frag.list l₂) :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.frag_list_append l₁ l₂
+
 /-- What an instruction emits from any state is what `instrBytes` returns. -/
 theorem instrBytes_of_emits {i : BInstr} {b : List UInt8} (h : Decode.Emits (Binary.instr i) b) :
     Binary.instrBytes i = .ok b :=

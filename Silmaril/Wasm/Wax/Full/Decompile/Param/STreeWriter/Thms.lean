@@ -12,9 +12,9 @@ For every `STree` `e`, with nested value blocks and value `if`s at any depth, th
   any state. The body is hint-free (`hasHints_stBcode`) and fixed by empty hint attachment
   (`attachHints_stBcode`).
 * **Body grammar** (`stBody_grammar`): `stBodyBytes e` is in the Core expression grammar at
-  `stCode e`. The proof is an induction on the tree over the Core grammar's `local.get`, `block`
-  and `if … else …` rules and sequences. The `i32` opcodes come from the bridge's merged
-  `binOp_encodes`, through `OneFuncWriter`.
+  `stCode e`. It is derived from the general fragment theorem `CoreGrammar.expr_core`, from
+  `frag_stBcode` and resolve's projection `core_st`, and from the determinacy of the writer's
+  bytes. There is no `STree`-specific grammar induction.
 * **Exact Core read-back** (`stOut_writer`): production `Binary.outputBytes (stOut e)` is
   `frameBytes (stBodyBytes e)`, with the `name` custom section. Those bytes are in `Encodes` at
   `treeMod .i32 (stCode e)`, and `decodeModule` and `decode?` return exactly that module. This is

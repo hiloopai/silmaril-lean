@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeResolve.Thms
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.CoreGrammar.Thms
 
 @[expose] public section
 
@@ -75,28 +76,29 @@ theorem emits_stBody (e : STree) :
     Binary.Decode.Emits (Binary.expr (stBcode e)) (stBodyBytes e) :=
   emits_expr (emits_stBcode e)
 
-open Silmaril.Wasm.Binary.Core in
-theorem gram_stBytes : ∀ e : STree, Instrs Forms.all (stBytes e) (stCode e)
-  | .local k => by
-    simpa [stBytes, stCode] using
-      Instrs.cons (localGet_gram_lt (F := Forms.all) (k := k.val) (by omega)) Instrs.nil
+theorem frag_stBcode : ∀ e : STree, Binary.CoreGrammar.Frag.list (stBcode e) = true
+  | .local k => by simp [stBcode, Binary.CoreGrammar.Frag.list, Binary.CoreGrammar.Frag.instr]
   | .bin o a b => by
-    have h := instrs_append (instrs_append (gram_stBytes a) (gram_stBytes b))
-      (Instrs.cons (binOp_gram_all (F := Forms.all) o) Instrs.nil)
-    simpa [stBytes, stCode] using h
+    have ha := frag_stBcode a; have hb := frag_stBcode b
+    simp [stBcode, Binary.CoreGrammar.Frag.list_append, ha, hb, Binary.CoreGrammar.Frag.list,
+      Binary.CoreGrammar.Frag.instr]
   | .blk e => by
-    simpa [stBytes, stCode, List.append_assoc] using
-      Instrs.cons (Silmaril.Wasm.Binary.Core.Instr.block (.value (.num .i32)) (gram_stBytes e)) Instrs.nil
+    simp [stBcode, Binary.CoreGrammar.Frag.list, Binary.CoreGrammar.Frag.instr,
+      Binary.CoreGrammar.Frag.blockType, Binary.CoreGrammar.Frag.valType, frag_stBcode e]
   | .ite c a b => by
-    have h := instrs_append (gram_stBytes c)
-      (Instrs.cons (Silmaril.Wasm.Binary.Core.Instr.ifElse (.value (.num .i32)) (gram_stBytes a) (gram_stBytes b))
-        Instrs.nil)
-    simpa [stBytes, stCode, List.append_assoc] using h
+    simp [stBcode, Binary.CoreGrammar.Frag.list_append, frag_stBcode c, Binary.CoreGrammar.Frag.list,
+      Binary.CoreGrammar.Frag.instr, Binary.CoreGrammar.Frag.blockType,
+      Binary.CoreGrammar.Frag.valType, frag_stBcode a, frag_stBcode b]
 
+/-- The body grammar, from the general fragment theorem `CoreGrammar.expr_core` and resolve's
+projection `core_st`: the writer's bytes are determined, so they are the ones `expr_core`
+gives. No grammar induction specific to `STree` is needed. -/
 theorem stBody_grammar (e : STree) :
     Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all (stBodyBytes e)
-      (stCode e) :=
-  .mk (gram_stBytes e)
+      (stCode e) := by
+  obtain ⟨b, he, hg⟩ := Binary.CoreGrammar.expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all)
+    (frag_stBcode e) (core_st e)
+  rwa [emits_det he (emits_stBody e)] at hg
 
 theorem dataIdxs_stCode : ∀ e : STree, Silmaril.Wasm.Binary.Core.Expr.dataIdxs (stCode e) = []
   | .local k => by

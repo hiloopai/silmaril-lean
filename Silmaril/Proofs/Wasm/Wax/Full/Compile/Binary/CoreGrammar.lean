@@ -19,6 +19,11 @@ open Silmaril.Wasm.Wax.Full.Binary.CoreGrammar
 open Silmaril.Wasm.Wax.Full.Binary.Decode (Emits)
 open Silmaril.Wasm.Wax.Full.Binary (uleb)
 
+theorem frag_list_append : ∀ (l₁ l₂ : List BInstr),
+    Frag.list (l₁ ++ l₂) = (Frag.list l₁ && Frag.list l₂)
+  | [], _ => by simp [Frag.list]
+  | i :: is, l₂ => by simp [Frag.list, frag_list_append is l₂, Bool.and_assoc]
+
 theorem emits_bytes (l : List UInt8) : Emits (Binary.bytes l) l := fun _ => rfl
 
 theorem emits_byte (n : Nat) : Emits (Binary.byte n) [n.toUInt8] := fun _ => rfl
