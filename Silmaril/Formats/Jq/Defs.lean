@@ -1141,7 +1141,7 @@ def parse (src : String) : Except ParseError Expr := do
   if toks.isEmpty then
     .error (.syntaxError "empty filter")
   else
-    let fuel := toks.length * 4 + 32
+    let fuel := toks.length * 16 + 64
     let (expr, rest) ← parseQuery fuel toks
     match rest with
     | [] => .ok expr
