@@ -51,6 +51,7 @@ class MonadInterface (I : Interface) (M : Type → Type) [Monad M] : Type where
 /-- A bundled monadic implementation of interface `I`.
 
 This is the object type of `MonadImplCat I`. -/
+set_option linter.dupNamespace false in
 structure MonadImpl (I : Interface) : Type 2 where
   /-- The underlying monad functor. -/
   Monad : Type → Type
@@ -66,8 +67,9 @@ namespace MonadImpl
 variable {I : Interface}
 
 /-- Extract a `MonadInterface` typeclass instance from a bundled `MonadImpl`. -/
-def toInstance (A : MonadImpl I) : @MonadInterface I A.Monad A.instMonad :=
-  ⟨A.perform⟩
+set_option linter.dupNamespace false in
+@[reducible] def toInstance (A : MonadImpl I) : @MonadInterface I A.Monad A.instMonad := by
+  letI := A.instMonad; exact ⟨A.perform⟩
 
 end MonadImpl
 
@@ -126,15 +128,17 @@ instance instCategory (I : Interface) : Category.{1, 2} (MonadImpl I) where
   Hom A B := ImplHom A B
   id A :=
     { map              := fun _ a => a
-      isMonadMorphism  := ⟨fun _ => rfl, fun _ _ => rfl⟩
+      isMonadMorphism  := by letI := A.instMonad; exact ⟨fun _ => rfl, fun _ _ => rfl⟩
       perform_comm     := fun _ => rfl }
-  comp f g :=
+  comp {A B C} f g :=
     { map             := fun R a => g.map R (f.map R a)
       isMonadMorphism :=
         { pure_comm := by
+            letI := A.instMonad; letI := B.instMonad; letI := C.instMonad
             intro R a
             rw [f.isMonadMorphism.pure_comm, g.isMonadMorphism.pure_comm]
           bind_comm := by
+            letI := A.instMonad; letI := B.instMonad; letI := C.instMonad
             intro R S ma mf
             rw [f.isMonadMorphism.bind_comm, g.isMonadMorphism.bind_comm] }
       perform_comm := by
