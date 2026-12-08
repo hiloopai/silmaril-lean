@@ -11,17 +11,21 @@ profile. Here we interpret that `none` as abstract UB and compose with the
 pure AST pipeline to produce `Catastrophic` and `Explicit` query semantics
 over the `Silmaril.Relational.UB` carriers.
 
-**Order orientation.** In both `Catastrophic` and `Explicit`, implementations
-sit on the left of `≤`. A wider parser (fewer `none` inputs) produces a
-tighter (lower) pipeline outcome, because `Catastrophic.defined {result} ≤ ⊤`.
-Ordinary errors (from the compiler or interpreter) live in the `Result` type
-and are part of the defined outcome, not UB.
+**Order orientation (Catastrophic).** Implementations sit on the left of `≤`.
+A wider parser (fewer `none` inputs) produces a tighter (lower) catastrophic
+pipeline outcome, because `Catastrophic.defined {result} ≤ ⊤`. Ordinary
+errors (from the compiler or interpreter) live in the `Result` type and are
+part of the defined outcome, not UB. The monotonicity theorems in this module
+are stated for `Catastrophic`; `Explicit` has product-order structure
+(`results ⊆ × reasons ⊆`) where a wider parser does not simply compare as
+`≤` in both components.
 
-**Stateful pipelines.** `narrowStatefulCatastrophic` pairs the pure result
-with a post-state, giving `Catastrophic (Result × σ)`. The state is
-explicit in the outcome, so refinement constrains both result and state.
-This shows the `StateT` lift: a pure pipeline's UB classification is
-preserved when the state passes through unchanged.
+**Pass-through state.** `narrowStatefulCatastrophic` pairs the pure result
+with an unchanged post-state, giving `Catastrophic (Result × σ)`. This
+shows that the catastrophic classification is preserved when a pure pipeline
+is embedded in a state-passing context. It is a pass-through pairing, not a
+mutable `StateT` pipeline; observable mutable post-state (e.g. from a
+stateful interpreter) requires a separate run-based formulation.
 
 **Composition via bind.** The catastrophic pipeline is defined as
 `Catastrophic.bind (parseCatastrophic narrow text) (astContinuation ...)`.
@@ -130,15 +134,14 @@ def narrowPipelineExplicit
 -- § 5. Stateful catastrophic pipeline (StateT lift)
 -- ============================================================
 
-/-- The catastrophic pipeline with observable state: result paired with
-post-state. For a pure pipeline, the state passes through unchanged.
-Refinement in `Catastrophic (Result × σ)` constrains both the result
-and the post-state.
+/-- The catastrophic pipeline with pass-through state: result paired with
+an unchanged post-state. Refinement in `Catastrophic (Result × σ)` constrains
+both the result and the post-state.
 
-This demonstrates the `StateT` lift: the pure pipeline's catastrophic
-classification is preserved when the state is threaded unchanged.
-A stateful interpreter (e.g. one issuing store operations) would
-update the state; the same `Catastrophic` carrier models both. -/
+This shows that embedding a pure pipeline in a state-passing context
+preserves the catastrophic classification. The state passes through
+unchanged; observable mutable post-state (e.g. from a stateful interpreter)
+requires a separate run-based formulation. -/
 def narrowStatefulCatastrophic
     {σ : Type}
     (narrow : NarrowParserSig Text AST)

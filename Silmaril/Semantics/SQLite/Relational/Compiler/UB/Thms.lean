@@ -7,12 +7,16 @@ public import Silmaril.Semantics.SQLite.Relational.Compiler.Thms
 /-!
 # Ordered UB semantics for the SQL pipeline: monotonicity, bind, and state
 
-All theorems are over the catastrophic and explicit carriers from
-`Silmaril.Relational.UB`, reusing the bind laws and lattice structure
-proved there. No new lattice or axiom is introduced.
+All theorems are over the catastrophic carrier from `Silmaril.Relational.UB`,
+reusing the bind laws and lattice structure proved there. No new lattice is
+introduced. All theorems use only the standard axioms (`propext`,
+`Classical.choice`, `Quot.sound`).
 
-**Order orientation.** `impl ≤ spec`: implementations (tighter, less UB)
-sit on the left. A wider parser gives a lower (tighter) pipeline outcome.
+**Order orientation (Catastrophic).** `impl ≤ spec`: implementations (tighter,
+less UB) sit on the left. A wider parser gives a lower (tighter) catastrophic
+pipeline outcome. `Explicit` has product-order structure (`results ⊆ ×
+reasons ⊆`) where monotonicity takes a different form; this module's
+theorems are stated for `Catastrophic` only.
 
 **Monotonicity of parse and pipeline** (§ 1–3):
 
@@ -43,17 +47,19 @@ sit on the left. A wider parser gives a lower (tighter) pipeline outcome.
 * `narrowPipelineCatastrophic_component_eq`: extensionally equal compiler
   and interpreter produce the same catastrophic pipeline.
 
-**StateT lift** (§ 8):
+**Pass-through state** (§ 8):
 
-* `narrowStatefulCatastrophic_mono`: the stateful pipeline is monotone.
-* `narrowStatefulCatastrophic_proj`: projecting away the state agrees
-  with the pure pipeline on parsed inputs.
+* `narrowStatefulCatastrophic_mono`: the state-paired pipeline is monotone.
+* `narrowStatefulCatastrophic_proj`: projecting away the unchanged state
+  agrees with the pure pipeline on parsed inputs. (Pass-through pairing,
+  not mutable `StateT`.)
 
 **NarrowParserRefines implies Wider** (§ 9):
 
 * `NarrowParserRefines.toWider`: the stronger condition implies the weaker.
 
-All theorems are axiom-free.
+All theorems use only the standard axioms (`propext`, `Classical.choice`,
+`Quot.sound`).
 -/
 
 @[expose] public section
@@ -234,12 +240,13 @@ theorem narrowPipelineCatastrophic_component_eq
   simp only [astContinuation, pipelineFromAST_monotone hC hI]
 
 -- ============================================================
--- § 8. StateT lift: stateful pipeline monotonicity and projection
+-- § 8. Pass-through state: monotonicity and projection
 -- ============================================================
 
-/-- The stateful catastrophic pipeline is monotone in the parser, just
-as the pure version. The state passes through unchanged, so monotonicity
-reduces to the same `NarrowParserRefines` condition. -/
+/-- The state-paired catastrophic pipeline is monotone in the parser,
+just as the pure version. The state passes through unchanged, so
+monotonicity reduces to the same `NarrowParserRefines` condition.
+(Pass-through pairing, not mutable `StateT`.) -/
 theorem narrowStatefulCatastrophic_mono
     {σ : Type}
     {narrower wider : NarrowParserSig Text AST}
@@ -257,11 +264,9 @@ theorem narrowStatefulCatastrophic_mono
       rcases hR text with h | h <;> simp_all
     simp [hW]
 
-/-- Projecting the state away from the stateful pipeline agrees with
-the pure pipeline on parsed inputs. The state is explicit in the
-`Catastrophic (Result × σ)` outcome, so both the result and the state
-are constrained by refinement—but the pure pipeline can be recovered
-by projection. -/
+/-- Projecting the unchanged state away from the state-paired pipeline
+agrees with the pure pipeline on parsed inputs. This shows the
+pass-through pairing embeds the pure pipeline faithfully. -/
 theorem narrowStatefulCatastrophic_proj
     {σ : Type}
     {narrow : NarrowParserSig Text AST}

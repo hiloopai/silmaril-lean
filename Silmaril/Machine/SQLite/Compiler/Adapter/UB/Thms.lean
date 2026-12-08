@@ -29,7 +29,8 @@ adapter: `shellNarrowParser` (full SELECT profile) and `scanOnlyParser`
   accepts, both pipelines produce the same defined outcome, including
   ordinary VDBE errors.
 
-All theorems are axiom-free.
+All theorems use only the standard axioms (`propext`, `Classical.choice`,
+`Quot.sound`).
 -/
 
 @[expose] public section
