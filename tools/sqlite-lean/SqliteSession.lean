@@ -59,15 +59,13 @@ private def prepare {σ : Type} (view : σ → Database)
       let candidate ← stage s next result
       return (Savepoint.resume s.committed (some candidate) s.stack, some result)
 
-private def runBatch {σ : Type} (initial : σ) (view : σ → Database)
+private def runBatch {σ : Type} (batch : Array Frame) (initial : σ) (view : σ → Database)
     (stage : Savepoint.State σ → Database → Result → Except String σ)
     (persist : σ → IO (Except String Unit)) : IO Unit := do
-  let input ← (← IO.getStdin).readToEnd
-  if input.contains '\x00' then throw (IO.userError "NUL in SQL input")
   let mut session : Savepoint.State σ := { committed := initial }
   let mut rootFloor := (view initial).nextRoot
   let mut failed := false
-  for frame in frames input do
+  for frame in batch do
     let outcome ← match prepare view stage session rootFloor frame with
       | .error message => pure (.error message)
       | .ok (plan, result) => do
@@ -121,14 +119,16 @@ private def Packed.stage (s : Savepoint.State Packed) (db : Database) (result : 
   return ⟨leaf, bytes.data⟩
 
 /-- A missing path starts with no tables and stays absent until publication.
-File admission precedes stdin. The memory route bypasses the codec and I/O. -/
+Check framing before accessing any path. Memory bypasses file admission. -/
 public def run (database : String) : IO Unit := do
+  let input ← (← IO.getStdin).readToEnd
+  let batch ← IO.ofExcept (frames input)
   if database == ":memory:" then
-    runBatch ({} : Database) id (fun _ db _ => .ok db) (fun _ => pure (.ok ()))
+    runBatch batch ({} : Database) id (fun _ db _ => .ok db) (fun _ => pure (.ok ()))
   else
     let (bytes, publish) ← SnapshotFile.connect ⟨database⟩
     let initial ← IO.ofExcept (Packed.start bytes)
-    runBatch initial (·.leaf.db) Packed.stage fun candidate => do
+    runBatch batch initial (·.leaf.db) Packed.stage fun candidate => do
       try
         publish candidate.bytes
         return .ok ()

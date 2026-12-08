@@ -140,6 +140,50 @@ def check_sample(sql, path):
     verify(sql, path, select, "1|-7\n")
 
 
+def check_framing(sql, path):
+    session(path, "\ufeffBEGIN;" + CREATE + ADD + "ROLLBACK;", "ok ok changed ok")
+    assert not path.exists()
+    session(path, CREATE, "ok")
+    before = stamp(path)
+    rollback = "\ufeffBEGIN;" + ADD + READ + "ROLLBACK;" + READ
+    rows = session(path, rollback, "ok changed rows ok rows")
+    assert rows[2]["rows"] == [[1]] and rows[-1]["rows"] == []
+    # The pinned shell sees the same pending row and rolls it back.
+    assert successful(sql(path, rollback)) == "1\n"
+    assert stamp(path) == before
+
+    trigger = "TRIGGER tr AFTER INSERT ON t BEGIN SELECT ';';" + ADD + "END;" + ADD
+    for prefix in ("\ufeffCREATE ", "\ufeff-- ;\nEXPLAIN CREATE TEMP/**/",
+                   "\ufeff/* ; */ eXpLaIn QUERY PLAN cReAtE\fTEMPORARY "):
+        assert session(path, prefix + trigger, "error") == ["triggers are unsupported, batch stopped"]
+    assert stamp(path) == before
+
+    # Ambiguous layout or token boundaries anywhere refuse the entire batch.
+    # Even a complete edit preceding the bad bytes must never run.
+    new = path.with_name("absent")
+    for target, edit in ((path, ADD), (new, CREATE)):
+        for raw in (b"\xef", b"\xef\xbb", b"\xef\xbb\xff", b"\xef\xbb\xbf" * 2,
+                    b"\x00", b" \xef\xbb\xbfBEGIN;", b"CREATE \x0bTRIGGER tr",
+                    b"CREATE \xef\xbb\xbfTEMP TRIGGER tr", b"SELECT $p(a;END;);",
+                    b"CREATE VIRTUAL TABLE v USING m(arg;END;);", b"COMMIT/*"):
+            result = subprocess.run([SHELL, "session", target], input=edit.encode() + raw,
+                                    capture_output=True, timeout=5)
+            assert result.returncode == 1 and result.stderr and not result.stdout, result
+            assert not new.exists() and not stage(target).exists() and stamp(path) == before
+    # A misplaced mark after valid DDL wins over an invalid path, before open.
+    result = run(SHELL, "session", new / "child", stdin=CREATE + "\ufeffBEGIN;")
+    assert result.returncode == 1 and "unexpected BOM" in result.stderr and not result.stdout
+
+    # Quoted data and comments cannot turn into trigger headers. A real
+    # trigger stop drops the open transaction but keeps earlier commits.
+    value = "\ufeff; CREATE TRIGGER"
+    details = session(path, "\ufeff/* \ufeff */ INSERT INTO t VALUES('" + value +
+                      "'); BEGIN;" + ADD + "CREATE " + trigger, "changed ok changed error")
+    assert details[-1] == "triggers are unsupported, batch stopped"
+    assert session(path, READ, "rows")[0]["rows"] == [[value]]
+    verify(sql, path, "SELECT hex(x) FROM t;", value.encode().hex().upper() + "\n")
+
+
 def check_limits(sql, path):
     session(path, "", "")
     session(path, "BEGIN; END; SELECT * FROM sample; CREATE TABLE t(x INTEGER);"
@@ -236,16 +280,21 @@ def check_collision(path):
 
 
 def check_stale(directory):
-    # Fill more than stdin's pipe capacity. Returning from flush guarantees
-    # the shell opened the image and started reading, with EOF still withheld.
+    # Block on reporting BEGIN after file admission, before the edit. The
+    # first line exceeds stdout's pipe and libc buffer combined.
     for change in ("bytes", "sidecar", "created"):
         path = directory / change
         if change != "created":
             session(path, CREATE, "ok")
         with subprocess.Popen([SHELL, "session", path], stdin=subprocess.PIPE, text=True,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
-            proc.stdin.write(";" * (fcntl.fcntl(proc.stdin, fcntl.F_GETPIPE_SZ) + 1))
-            proc.stdin.flush()
+            padding = "x" * (fcntl.fcntl(proc.stdout, fcntl.F_GETPIPE_SZ) + 65536)
+            edit = CREATE if change == "created" else ADD
+            proc.stdin.write("BEGIN /*" + padding + "*/;" + edit + "COMMIT;" + READ + "ROLLBACK;")
+            proc.stdin.close()
+            proc.stdin = None
+            first = os.read(proc.stdout.fileno(), 1)
+            assert first == b"{"
             if change == "bytes":
                 m = path.stat()
                 data = bytearray(path.read_bytes())
@@ -257,9 +306,8 @@ def check_stale(directory):
             else:
                 session(path, CREATE, "ok")
             before = stamp(path)
-            edit = CREATE if change == "created" else ADD
-            out, err = proc.communicate("BEGIN;" + edit + "COMMIT;" + READ + "ROLLBACK;", timeout=20)
-            result = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
+            out, err = proc.communicate(timeout=20)
+            result = subprocess.CompletedProcess(proc.args, proc.returncode, first.decode() + out, err)
         details = responses(result, "ok ok error rows ok" if change == "created"
                             else "ok changed error rows ok")
         assert ("sidecar" if change == "sidecar" else "changed since") in details[2]
@@ -297,6 +345,7 @@ def main():
         check_crud(sql, directory / "catalog")
         check_import(sql, directory / "import")
         check_sample(sql, directory / "sample")
+        check_framing(sql, directory / "framing")
         check_limits(sql, directory / "limits")
         check_admission(sql, directory)
         check_collision(directory / "collision")

@@ -43,7 +43,20 @@ empty statements and accepts `--` and `/* … */` comments. Names are ASCII
 case-insensitive. Bare names match `[A-Za-z_][A-Za-z_0-9]*`. Use double
 quotes for keywords or other names and single quotes for text. Double the
 enclosing quote to escape it. Semicolons within quotes or comments are
-literal. Input with NUL or invalid UTF-8 is rejected before execution.
+literal.
+
+Both session modes read and check the entire script before opening a file
+or executing any frame. One UTF-8 byte-order mark (`EF BB BF`) at byte zero
+is removed, including from the SQL echoed in JSON. Inside quotes or comments
+U+FEFF is ordinary data. Any other unquoted BOM, invalid UTF-8 or NUL rejects
+the whole batch with exit 1, a diagnostic on stderr and no JSON.
+
+Outside quotes and comments the framer accepts printable ASCII and SQL
+whitespace (space, tab, newline, carriage return and form feed). It rejects
+vertical tab, unquoted parameter prefixes (`$`, `:`, `@`, `#`), a semicolon
+inside parentheses and a bare `/*` at EOF. These restrictions prevent
+ambiguous token boundaries from exposing executable fragments. The shared
+`SqliteSession.frames` returns an error or an array ending at the first trigger header or EOF.
 
 - Types are `INTEGER`, `REAL`, `TEXT` and `BLOB`. `ANY` requires `STRICT`.
   Literals are NULL, signed 64-bit decimal integers, finite decimal REALs,
@@ -121,8 +134,11 @@ is intended for small scripts.
 Only successful statements publish a new database. Failure in any row of an
 INSERT discards the entire insert and preserves earlier work and savepoints
 in the enclosing transaction. The driver continues after errors, reports
-a summary on stderr and exits 1. An unsupported CREATE TRIGGER stops the
-batch to avoid executing fragments of the trigger body.
+a summary on stderr and exits 1. Before dispatch, the framer checks for
+CREATE TRIGGER using the same comment-stripped input, whitespace and keyword
+parser as ordinary statements. It recognizes TEMP, TEMPORARY, EXPLAIN and
+EXPLAIN QUERY PLAN prefixes. A trigger header emits one error and stops the
+batch before any body fragment or later statement runs.
 
 ## Packed file sessions
 
@@ -157,7 +173,7 @@ The session grammar, result lines and error status above apply. File mode
 adds the following restrictions.
 
 - An absent path starts with no tables. Only a committed edit creates the
-  file. A zero-byte file or an unsupported image fails before stdin is read,
+  file. A zero-byte file or an unsupported image fails before any frame runs,
   with exit 1, a diagnostic on stderr and no JSON.
 - The [checked catalog](../../Silmaril/Formats/Sqlite/File/LeafCatalog/README.md)
   admits a packed 512-byte schema leaf and one packed 512-byte leaf per

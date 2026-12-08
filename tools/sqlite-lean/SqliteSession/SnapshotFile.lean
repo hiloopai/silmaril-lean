@@ -86,7 +86,7 @@ private def replace (path : FilePath) (expected : Option Image) (bytes : ByteArr
     IO.FS.removeFile tmp
     throw e
 
-/-- Open before reading the script. Only a successful rename advances the
+/-- Open after checking script framing. Only a successful rename advances the
 baseline, which tracks exact bytes and mtime independently of savepoints. -/
 public def connect (path : FilePath) : IO (Option ByteArray × (ByteArray → IO Unit)) := do
   let original ← load path
