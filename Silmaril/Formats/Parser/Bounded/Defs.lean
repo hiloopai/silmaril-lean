@@ -1,36 +1,41 @@
 module
 
-public import Silmaril.Formats.Parser.Lattice.Thms
-public import Silmaril.Formats.Parser.Span.Defs
-public import Mathlib.CategoryTheory.Category.Preorder
+public import Silmaril.Formats.Parser.Lattice.Defs
 
 @[expose] public section
 
 /-!
 # Bounded parser families
 
-This module gives a small, format-independent contract for parsers that run at
-an indexed bound.  A run can succeed, certify rejection, report an unsupported
-construct, or stop before the bound is sufficient.  Only the first two cases
-carry semantic evidence.  In particular, `unsupported` and `outOfBudget` do
-not imply that the intended relation is false.
+A small, format-independent contract for parsers that run at an indexed bound.
+A run succeeds, certifies rejection, reports an unsupported construct, or stops
+before the bound suffices.  Only the first two verdicts carry semantic
+evidence: `unsupported` and `outOfBudget` say nothing about the intended
+relation.
 
-The index is deliberately just a type.  A `Preorder` is needed only when a
-family claims that its recognized support grows along the index.  Precision,
-operational budget, and support growth are separate predicates, so a parser
-family need not be monotone merely because its index is ordered.
+The index is just a type.  Support growth (`SupportMonotone`, `OrderedFamily`)
+needs a preorder; precision between two levels (`Precise`), determinism and
+exhaustion (`Exhaustive`) do not.  Exhaustion is never assumed: every theorem
+that identifies the union of supports with the intended relation takes it as a
+hypothesis.
+
+This module is the verdict/refinement core.  It is AST-level and
+proof-irrelevant: a level's support is the relation of its successful runs.
+The witness-carrying view, which reuses `BoundedSpan` and `ExactSpan` from
+`Silmaril.Formats.Parser.Refinement.Defs`, is in
+`Silmaril.Formats.Parser.Bounded.Span.Defs`.  Format instances live in
+example modules and are not imported here.
 -/
 
 namespace Silmaril.Formats.Parser.Bounded
 
-open CategoryTheory
 open Silmaril.Formats.Parser
 
 universe u v w
 
 variable {S : Type u} {I : Type v} {A : Type w}
 
-/-- The observable result of one bounded parser run. -/
+/-- The observable verdict of one bounded parser run. -/
 inductive Outcome (A : Type w) where
   | success (value : A)
   | rejected
@@ -44,14 +49,6 @@ namespace Outcome
 def successRel (run : S → Outcome A) : ParseAST S A :=
   fun s a => run s = .success a
 
-/-- Inputs for which a run gave a certified rejection. -/
-def rejects (run : S → Outcome A) : S → Prop :=
-  fun s => run s = .rejected
-
-/-- Inputs for which a run stopped before producing a verdict. -/
-def unfinished (run : S → Outcome A) : S → Prop :=
-  fun s => run s = .outOfBudget
-
 end Outcome
 
 /-- A bounded parser family with one shared intended relation. -/
@@ -60,7 +57,7 @@ structure Family (S : Type u) (I : Type v) (A : Type w) where
   run : I → S → Outcome A
   /-- The relation all levels approximate. -/
   intended : ParseAST S A
-  /-- Every reported success is semantically sound. -/
+  /-- Every reported success is in the intended relation. -/
   sound : ∀ i s a, run i s = .success a → intended s a
   /-- A certified rejection has no intended parse. -/
   certifiedReject : ∀ i s, run i s = .rejected → ∀ a, ¬ intended s a
@@ -69,35 +66,32 @@ namespace Family
 
 variable (F : Family S I A)
 
-/-- Pointwise refinement between families with the same endpoints and levels. -/
-def Refines (G : Family S I A) : Prop :=
-  ∀ i s a, F.run i s = .success a → G.run i s = .success a
-
 /-- The fixed-endpoint lattice object exposed by one level. -/
 def support (i : I) : FixedAST S A :=
   FixedAST.of (Outcome.successRel (F.run i))
 
-theorem sound_success {i : I} {s : S} {a : A}
-    (h : F.run i s = .success a) : F.intended s a :=
-  F.sound i s a h
+/-- Pointwise refinement between families with the same endpoints and levels. -/
+def Refines (G : Family S I A) : Prop :=
+  ∀ i s a, F.run i s = .success a → G.run i s = .success a
 
-theorem rejects_sound {i : I} {s : S} (h : F.run i s = .rejected) :
-    ∀ a, ¬ F.intended s a :=
-  F.certifiedReject i s h
-
-/-- A level refines another level by preserving every successful AST. -/
+/-- Level `j` keeps every successful AST of level `i`. -/
 def Precise (i j : I) : Prop :=
   ∀ s a, F.run i s = .success a → F.run j s = .success a
 
-/-- An executable family is deterministic at each level. -/
+/-- Each level returns at most one successful AST per input. -/
 def Deterministic : Prop :=
   ∀ i s a b, F.run i s = .success a → F.run i s = .success b → a = b
 
-/-- Support growth is an optional property of an ordered index. -/
+/-- Support growth along an ordered index.  It is optional. -/
 def SupportMonotone [LE I] : Prop :=
   ∀ ⦃i j⦄, i ≤ j → F.support i ≤ F.support j
 
-/-- Adding an index level keeps the same intended relation and contracts. -/
+/-- The explicit exhaustion hypothesis: every intended pair is found at some level.
+Nothing in this library assumes it; theorems that need it take it as an argument. -/
+def Exhaustive : Prop :=
+  ∀ s a, F.intended s a → ∃ i, F.run i s = .success a
+
+/-- Add a level, indexed by `none`, with the same intended relation and contracts. -/
 def addLevel (runNew : S → Outcome A)
     (soundNew : ∀ s a, runNew s = .success a → F.intended s a)
     (rejectNew : ∀ s, runNew s = .rejected → ∀ a, ¬ F.intended s a) :
@@ -113,97 +107,11 @@ def addLevel (runNew : S → Outcome A)
     | none => rejectNew s h
     | some j => F.certifiedReject j s h
 
-@[simp] theorem addLevel_run_none (runNew : S → Outcome A)
-    (soundNew : ∀ s a, runNew s = .success a → F.intended s a)
-    (rejectNew : ∀ s, runNew s = .rejected → ∀ a, ¬ F.intended s a) (s : S) :
-    (F.addLevel runNew soundNew rejectNew).run none s = runNew s := rfl
-
-@[simp] theorem addLevel_run_some (runNew : S → Outcome A)
-    (soundNew : ∀ s a, runNew s = .success a → F.intended s a)
-    (rejectNew : ∀ s, runNew s = .rejected → ∀ a, ¬ F.intended s a) (i : I) (s : S) :
-    (F.addLevel runNew soundNew rejectNew).run (some i) s = F.run i s := rfl
-
 end Family
 
-/-! ## Ordered support and categorical views -/
-
+/-- A family whose support grows along a preordered index. -/
 structure OrderedFamily (S : Type u) (I : Type v) (A : Type w) [Preorder I]
     extends Family S I A where
-  support_mono : ∀ ⦃i j⦄, i ≤ j → toFamily.support i ≤ toFamily.support j
-
-namespace OrderedFamily
-
-variable [Preorder I] (F : OrderedFamily S I A)
-
-instance : Coe (OrderedFamily S I A) (Family S I A) := ⟨OrderedFamily.toFamily⟩
-
-/-- The family of supports as a functor into the fixed ParseAST lattice. -/
-def supportFunctor : I ⥤ FixedAST S A where
-  obj i := F.toFamily.support i
-  map h := by
-    apply homOfLE
-    exact F.support_mono (leOfHom h)
-  map_id _ := Subsingleton.elim _ _
-  map_comp _ _ := Subsingleton.elim _ _
-
-theorem colimit_support :
-    Limits.colimit (supportFunctor F) = ⨆ i, F.toFamily.support i :=
-  FixedAST.colimit_eq_iSup (supportFunctor F)
-
-theorem limit_support :
-    Limits.limit (supportFunctor F) = ⨅ i, F.toFamily.support i :=
-  FixedAST.limit_eq_iInf (supportFunctor F)
-
-theorem sound_iSup {s : S} {a : A}
-    (h : (⨆ i, F.toFamily.support i).rel s a) : F.toFamily.intended s a := by
-  change (⨆ i, Outcome.successRel (F.toFamily.run i)) s a at h
-  have h' : (⨆ i, Outcome.successRel (F.toFamily.run i)) s a := h
-  rw [ParseAST.iSup_apply] at h'
-  obtain ⟨i, hi⟩ := h'
-  exact F.toFamily.sound_success hi
-
-theorem complete_iSup
-    (exhaustive : ∀ s a, F.toFamily.intended s a → ∃ i, F.toFamily.run i s = .success a) :
-    (⨆ i, F.toFamily.support i) = FixedAST.of F.toFamily.intended := by
-  apply le_antisymm
-  · intro s a h
-    change (⨆ i, Outcome.successRel (F.toFamily.run i)) s a at h
-    have h' : (⨆ i, Outcome.successRel (F.toFamily.run i)) s a := h
-    rw [ParseAST.iSup_apply] at h'
-    obtain ⟨i, hi⟩ := h'
-    exact F.toFamily.sound_success hi
-  · intro s a h
-    obtain ⟨i, hi⟩ := exhaustive s a h
-    change (⨆ i, Outcome.successRel (F.toFamily.run i)) s a
-    exact (ParseAST.iSup_apply (fun i => Outcome.successRel (F.toFamily.run i)) s a).mpr ⟨i, hi⟩
-
-end OrderedFamily
-
-/-! ## CST-compatible support views -/
-
-structure CSTFamily (S A : Type u) (I : Type v) [Preorder I] where
-  cst : I → ParseCST S A
-  map : ∀ ⦃i j⦄, i ≤ j → ParseCST.Hom (cst i) (cst j)
-
-namespace CSTFamily
-
-variable {S A : Type u} {I : Type v} [Preorder I] (F : CSTFamily S A I)
-
-/-- Erase a CST family to the same fixed-endpoint support lattice used above. -/
-def supportFunctor : I ⥤ FixedAST S A where
-  obj i := FixedAST.of (ParseCST.support (F.cst i))
-  map h := homOfLE (ParseCST.support_mono (F.map (leOfHom h)))
-  map_id _ := Subsingleton.elim _ _
-  map_comp _ _ := Subsingleton.elim _ _
-
-theorem support_colimit :
-    Limits.colimit (supportFunctor F) = ⨆ i, FixedAST.of (ParseCST.support (F.cst i)) :=
-  FixedAST.colimit_eq_iSup (supportFunctor F)
-
-theorem support_limit :
-    Limits.limit (supportFunctor F) = ⨅ i, FixedAST.of (ParseCST.support (F.cst i)) :=
-  FixedAST.limit_eq_iInf (supportFunctor F)
-
-end CSTFamily
+  support_mono : toFamily.SupportMonotone
 
 end Silmaril.Formats.Parser.Bounded

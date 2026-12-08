@@ -1,24 +1,35 @@
 module
 
-public import Silmaril.Formats.Parser.Bounded.Thms
-public import Silmaril.Formats.Xml.Defs
+public import Silmaril.Formats.Parser.Bounded.Span.Thms
+public import Silmaril.Formats.Xml.Adapter.Thms
+public import Silmaril.Formats.Xml.Located.Thms
 
 @[expose] public section
 
+/-!
+# Bounded parser families: an XML example
+
+The only module of this topic that mentions a format.  It wraps the existing
+XML byte parser (`Silmaril.Formats.Xml.parseWithError`, default limits) in an
+external length budget.  The intended relation is that parser's graph,
+`Adapter.xmlRel`; nothing here is a claim about the XML 1.0 or Namespaces
+specifications beyond what that parser already implements.
+
+Exhaustion is proved for this family, not assumed: a budget of at least the
+input length reaches every accepted document.  The located empty-root profile
+of `Silmaril.Formats.Xml.Located` is a bounded span of the same relation and
+maps into the family's exact span.
+-/
+
 namespace Silmaril.Formats.Parser.Bounded.Examples
 
+open Silmaril.Formats.Parser
 open Silmaril.Formats.Parser.Bounded
-open Silmaril.Formats.Tokenization
 open Silmaril.Formats.Xml
 
-/-- A fuel-indexed wrapper around the existing XML parser.
-
-The XML implementation derives internal loop fuel from the input.  This
-wrapper adds an external operational budget and keeps its observations
-distinct.  The family relation is the union of successful executions.  A
-format adapter can replace this intended relation with a separately stated
-grammar relation once its completeness theorem is available. -/
-def xmlRun (fuel : Nat) (bytes : Silmaril.Formats.Tokenization.Bytes) : Outcome Document :=
+/-- The XML parser under an external byte budget.  Unsupported encodings and
+internal DTD subsets are reported as `unsupported`, not as rejections. -/
+def xmlRun (fuel : Nat) (bytes : Bytes) : Outcome Document :=
   if fuel < bytes.length then
     .outOfBudget
   else
@@ -30,26 +41,75 @@ def xmlRun (fuel : Nat) (bytes : Silmaril.Formats.Tokenization.Bytes) : Outcome 
         | .fuelExhausted => .outOfBudget
         | _ => .rejected
 
-def xmlFamily : Family Silmaril.Formats.Tokenization.Bytes Nat Document where
+theorem xmlRun_eq_success {fuel : Nat} {bytes : Bytes} {document : Document} :
+    xmlRun fuel bytes = .success document ↔
+      bytes.length ≤ fuel ∧ parseWithError bytes = .ok document := by
+  unfold xmlRun
+  split <;> rename_i hfuel
+  · simp only [reduceCtorEq, false_iff, not_and]; omega
+  · constructor
+    · intro h
+      split at h
+      · cases h; exact ⟨by omega, by assumption⟩
+      · split at h <;> cases h
+    · rintro ⟨-, h⟩; simp [h]
+
+theorem xmlRun_eq_rejected {fuel : Nat} {bytes : Bytes} (h : xmlRun fuel bytes = .rejected) :
+    ∃ e, parseWithError bytes = .error e := by
+  unfold xmlRun at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · exact ⟨_, by assumption⟩
+
+/-- The fuel-indexed XML family. -/
+def xmlFamily : Family Bytes Nat Document where
   run := xmlRun
-  intended bytes document := ∃ fuel, xmlRun fuel bytes = .success document
-  sound fuel bytes document h := ⟨fuel, h⟩
-  certifiedReject fuel bytes h := by
-    intro document ⟨fuel', hf⟩
-    unfold xmlRun at h hf
-    split at h <;> split at hf <;> simp_all
+  intended := Adapter.xmlRel
+  sound _ _ _ h := by
+    simp [Adapter.xmlRel_iff, parse?, (xmlRun_eq_success.mp h).2, Except.toOption]
+  certifiedReject _ _ h document hd :=
+    have ⟨_, he⟩ := xmlRun_eq_rejected h
+    Adapter.not_accepts_xmlRel_of_error he ⟨document, hd⟩
 
-theorem xmlRun_stable {i j : Nat} {bytes : Silmaril.Formats.Tokenization.Bytes}
-    {document : Document} (hij : i ≤ j)
-    (h : xmlRun i bytes = .success document) :
-    xmlRun j bytes = .success document := by
-  by_cases hi : i < bytes.length
-  · simp [xmlRun, hi] at h
-  · have hj : ¬ j < bytes.length := fun hj => hi (lt_of_le_of_lt hij hj)
-    simp [xmlRun, hi, hj] at h ⊢
-    exact h
+/-- Precision: a larger budget keeps every success. -/
+theorem xmlFamily_precise {i j : Nat} (hij : i ≤ j) : xmlFamily.Precise i j :=
+  fun _ _ h => have ⟨hi, hp⟩ := xmlRun_eq_success.mp h
+    xmlRun_eq_success.mpr ⟨Nat.le_trans hi hij, hp⟩
 
-/-- Unsupported is a distinct observation and carries no rejection theorem. -/
+/-- The fuel-indexed family is ordered by its budget. -/
+def xmlOrdered : OrderedFamily Bytes Nat Document where
+  toFamily := xmlFamily
+  support_mono _ _ hij := xmlFamily.precise_support (xmlFamily_precise hij)
+
+/-- Exhaustion holds for this family: a budget of the input length suffices. -/
+theorem xmlFamily_exhaustive : xmlFamily.Exhaustive := by
+  intro bytes document h
+  refine ⟨bytes.length, xmlRun_eq_success.mpr ⟨le_rfl, ?_⟩⟩
+  change parse? bytes = some document at h
+  rw [parse?] at h
+  cases hp : parseWithError bytes <;> simp_all [Except.toOption]
+
+/-- The union of all budget levels is exactly the existing parser relation. -/
+theorem xmlFamily_iSup_support :
+    (⨆ i, xmlFamily.support i) = FixedAST.of Adapter.xmlRel :=
+  xmlFamily.iSup_support_eq_intended_iff.mpr xmlFamily_exhaustive
+
+/-- The located empty-root profile as a bounded span of the same relation. -/
+def locatedBounded : BoundedSpan xmlFamily.intended :=
+  ⟨locatedSpan, located_support_le_xml⟩
+
+/-- Located witnesses map into the exact span of the family. -/
+def locatedToExact : locatedSpan ⟶ (xmlFamily.exactSpan xmlFamily_exhaustive).span :=
+  ParseCST.ofRelLift _ (by
+    rw [xmlFamily_iSup_support]; exact located_support_le_xml)
+
+/-- An input longer than the budget is out of budget, not rejected. -/
+example (bytes : Bytes) (h : 0 < bytes.length) : xmlRun 0 bytes = .outOfBudget := by
+  simp [xmlRun, h]
+
+/-- `unsupported` is a distinct verdict and carries no rejection theorem. -/
 def unsupportedExample : Family Unit Nat Unit where
   run _ _ := .unsupported
   intended _ _ := True
@@ -58,16 +118,8 @@ def unsupportedExample : Family Unit Nat Unit where
 
 example : unsupportedExample.run 0 () = .unsupported := rfl
 
-/-- An input longer than the external budget reports out-of-budget first. -/
-example (bytes : Silmaril.Formats.Tokenization.Bytes) (h : 0 < bytes.length) :
-    xmlRun 0 bytes = .outOfBudget := by
-  simp [xmlRun, h]
-
-/-- A family can be extended with a new level after its original definition. -/
-def xmlWithPlaceholderLevel :
-    Family Silmaril.Formats.Tokenization.Bytes (Option Nat) Document :=
-  xmlFamily.addLevel (fun _ => .outOfBudget)
-    (by intro _ _ h; cases h)
-    (by intro _ h; cases h)
+/-- A family can gain a level after it is defined. -/
+def xmlWithPlaceholderLevel : Family Bytes (Option Nat) Document :=
+  xmlFamily.addLevel (fun _ => .outOfBudget) (by intro _ _ h; cases h) (by intro _ h; cases h)
 
 end Silmaril.Formats.Parser.Bounded.Examples
