@@ -1,0 +1,421 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTree.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Encodes.Thms
+public import Silmaril.Wasm.Binaryen.Exe.EncodeSound
+public import Silmaril.Wasm.Binary.Core.Readback.Thms
+public import Silmaril.Wasm.Verify.Kernel.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteBytes.Thms
+import Mathlib.Tactic.Convert
+
+@[expose] public section
+
+/-! # Proofs: the production writer on the one-function model, and its Core grammar
+
+Two halves, then their composition:
+* the writer: `Binary.outputBytes (oneFuncOut body) = .ok (frameBytes bb)` when the expression
+  writer emits `bb` for `body`. Every fixed section is computed; the `name` payload's writer run
+  is checked by the kernel (`kernel_rfl`), since its sort (`List.mergeSort`) is eliminated by
+  `simp` first;
+* the grammar: `frameBytes bb` is in `Binary.Core.Encodes` at `treeMod .i32 code` when `bb` is in
+  `Core.Expr` at `code`. The fixed sections reuse the certified encoder's soundness lemmas on the
+  same bytes; the `name` section is a `Customs` entry after the code section. -/
+
+namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
+
+section Writer
+
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Binary Silmaril.Wasm.Wax.Full.Binary.Decode
+open Silmaril.Wasm.Wax.Full.Target
+open Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
+
+theorem codeBody_eq {body : List BInstr} {bb : List UInt8} (he : Emits (expr body) bb) :
+    codeBody { locals := [], body := body } = pure { bytes := #[0] ++ bb.toArray, hints := #[] } := by
+  have hv : (vec (fun (x : Nat × BValType) => do u32 x.1 "local count"; valType x.2)
+      (coalesceLocals [])).run {} = .ok ((), { bytes := #[0], hints := #[] }) := by
+    with_unfolding_all rfl
+  have hr : Binary.run (do
+      vec (fun (x : Nat × BValType) => do u32 x.1 "local count"; valType x.2)
+        (coalesceLocals [])
+      expr body) = .ok { bytes := #[0] ++ bb.toArray, hints := #[] } := by
+    unfold Binary.run
+    rw [StateT.run_bind, hv]
+    simp only [bind, Except.bind]
+    rw [he]
+    rfl
+  unfold codeBody sub
+  simp only at hr ⊢
+  rw [hr]
+
+
+theorem emits_bytes (l : List UInt8) : Emits (bytes l) l := fun _ => rfl
+
+theorem emits_bind {e₁ e₂ : Enc Unit} {b₁ b₂ : List UInt8} (h₁ : Emits e₁ b₁) (h₂ : Emits e₂ b₂) :
+    Emits (do e₁; e₂) (b₁ ++ b₂) := by
+  intro s
+  rw [StateT.run_bind, h₁ s]
+  simp only [bind, Except.bind]
+  rw [h₂]
+  simp [Array.append_assoc]
+
+theorem emits_u32 {n : Nat} (w : String) (h : n < 2 ^ 32) : Emits (Binary.u32 n w) (uleb n) := by
+  intro s
+  have h' : n < 4294967296 := h
+  simp only [Binary.u32, u32?, h', ↓reduceIte]
+  rfl
+
+theorem sub_run {e : Enc Unit} {o : Out} (h : Binary.run e = .ok o) (s : Out) :
+    (sub e).run s = .ok (o, s) := by
+  unfold sub; rw [h]; rfl
+
+theorem run_bind_sub {e : Enc Unit} {k : Out → Enc Unit} {o : Out} (h : Binary.run e = .ok o)
+    (s : Out) : (sub e >>= k).run s = (k o).run s := by
+  rw [StateT.run_bind, sub_run h s]; rfl
+
+theorem emits_sect {id : Nat} {content : Enc Unit} {o : Out} (h : Binary.run content = .ok o)
+    (hs : o.bytes.size < 2 ^ 32) :
+    Emits (sect id content) ([id.toUInt8] ++ uleb o.bytes.size ++ o.bytes.toList) := by
+  intro s
+  unfold sect
+  rw [StateT.run_bind, sub_run h s]
+  simp only [bind, Except.bind]
+  exact emits_bind (emits_bind (emits_bytes _) (emits_u32 _ hs)) (emits_bytes _) s
+
+theorem uleb_one : uleb 1 = [1] := by rw [uleb]; rfl
+
+theorem emits_vec_one {f : Out → Enc Unit} {x : Out} {b : List UInt8} (h : Emits (f x) b) :
+    Emits (Binary.vec f [x]) ([1] ++ b) := by
+  intro s
+  have hv : Binary.vec f [x] = (do Binary.u32 1 "vector length"; f x; pure ()) := rfl
+  rw [hv, StateT.run_bind, emits_u32 _ (by decide) s]
+  simp only [bind, Except.bind]
+  show (f x >>= fun _ => pure ()).run _ = _
+  rw [StateT.run_bind, h]
+  simp only [bind, Except.bind, uleb_one]
+  show Except.ok ((), _) = _
+  simp
+
+theorem emits_codeSec {bb : List UInt8} (hlen : (codeContent bb).length < 2 ^ 32) :
+    Emits (sect 10 (Binary.vec (fun (o : Out) => do Binary.u32 o.bytes.size "body size"; bytes o.bytes.toList)
+      [{ bytes := (0 :: bb).toArray }]))
+      ([10] ++ uleb (codeContent bb).length ++ codeContent bb) := by
+  have hb : bb.length + 1 < 2 ^ 32 := by simp [codeContent] at hlen; omega
+  have hv : Emits (Binary.vec (fun (o : Out) => do Binary.u32 o.bytes.size "body size"; bytes o.bytes.toList)
+      [{ bytes := (0 :: bb).toArray }]) (codeContent bb) := by
+    have := emits_vec_one (f := fun (o : Out) => do Binary.u32 o.bytes.size "body size"; bytes o.bytes.toList)
+      (x := { bytes := (0 :: bb).toArray })
+      (emits_bind (emits_u32 "body size" (by simpa using hb)) (emits_bytes _))
+    simpa [codeContent, uleb_one] using this
+  have hr : Binary.run (Binary.vec (fun (o : Out) => do Binary.u32 o.bytes.size "body size"; bytes o.bytes.toList)
+      [{ bytes := (0 :: bb).toArray }]) = .ok { bytes := (codeContent bb).toArray } := by
+    unfold Binary.run; rw [hv]; simp; rfl
+  have := emits_sect (id := 10) hr (by simpa using hlen)
+  simpa using this
+
+theorem uleb_lt {n : Nat} (h : n < 128) : uleb n = [n.toUInt8] := by
+  rw [uleb]; simp [h]
+
+theorem emits_typeSec : Emits (sect 1 (Binary.vec Binary.recType [#[(none, runSub)]]))
+    [1, 7, 1, 96, 2, 127, 127, 1, 127] := by
+  have hr : Binary.run (Binary.vec Binary.recType [#[(none, runSub)]]) =
+      .ok { bytes := #[1, 96, 2, 127, 127, 1, 127] } := by with_unfolding_all rfl
+  have := emits_sect (id := 1) hr (by decide)
+  rwa [show (#[1, 96, 2, 127, 127, 1, 127] : Array UInt8).size = 7 from rfl, uleb_lt (by decide)] at this
+
+theorem emits_funcSec : Emits (sect 3 (Binary.vec (fun x => sIdx x "type index") [0])) [3, 2, 1, 0] := by
+  have hr : Binary.run (Binary.vec (fun x => sIdx x "type index") [0]) =
+      .ok { bytes := #[1, 0] } := by with_unfolding_all rfl
+  have := emits_sect (id := 3) hr (by decide)
+  rwa [show (#[1, 0] : Array UInt8).size = 2 from rfl, uleb_lt (by decide)] at this
+
+theorem emits_exportSec : Emits (sect 7 (Binary.vec (fun (e : Export) => do
+      Binary.name e.name; byte (externKindByte e.kind); sIdx e.index "export index")
+      [{ name := "run", kind := ExternKind.func, index := 0 }])) [7, 7, 1, 3, 114, 117, 110, 0, 0] := by
+  have hr : Binary.run (Binary.vec (fun (e : Export) => do
+      Binary.name e.name; byte (externKindByte e.kind); sIdx e.index "export index")
+      [{ name := "run", kind := ExternKind.func, index := 0 }]) =
+      .ok { bytes := #[1, 3, 114, 117, 110, 0, 0] } := by with_unfolding_all rfl
+  have := emits_sect (id := 7) hr (by decide)
+  rwa [show (#[1, 3, 114, 117, 110, 0, 0] : Array UInt8).size = 7 from rfl, uleb_lt (by decide)] at this
+
+theorem emits_nameSec : Emits (nameSection oneFuncNames true) nameSecBytes := by
+  intro s
+  have h1 : (nameSection oneFuncNames true).run s =
+      (customSection "name" (bytes nameMapBytes)).run s := by
+    simp only [nameSection, oneFuncNames, nameSubsection, indirectNameSubsection, Binary.vec,
+      List.forM, sortedNames, List.mergeSort_singleton, List.mergeSort_pair, sortedNames.dup,
+      List.isEmpty_cons, List.isEmpty_nil, Bool.false_eq_true, ↓reduceIte, pure_bind,
+      Bool.or_false, decide_true, Nat.reduceBEq, Nat.zero_le]
+    refine (run_bind_sub (o := { bytes := nameMapBytes.toArray }) ?hrun s).trans ?_
+    · kernel_rfl
+    · rfl
+  rw [h1]
+  have hr : Binary.run (do Binary.name "name"; bytes nameMapBytes) =
+      .ok { bytes := ([4, 110, 97, 109, 101] ++ nameMapBytes).toArray } := by with_unfolding_all rfl
+  have := emits_sect (id := 0) hr (by decide)
+  have hsz : (List.toArray ([4, 110, 97, 109, 101] ++ nameMapBytes)).size = 36 := rfl
+  rw [hsz] at this
+  rw [uleb_lt (by decide)] at this
+  exact this s
+
+theorem outputBytes_oneFuncOut {body : List BInstr} {bb : List UInt8} (he : Emits (expr body) bb)
+    (hh : hasHints body = false) (ha : attachHints [] body = .ok body)
+    (hlen : (codeContent bb).length < 2 ^ 32) :
+    outputBytes (oneFuncOut body) = .ok ⟨(frameBytes bb).toArray⟩ := by
+  have e0 := emits_bytes [0, 97, 115, 109, 1, 0, 0, 0]
+  have e1 := emits_typeSec
+  have e3 := emits_funcSec
+  have e7 := emits_exportSec
+  have e10 := emits_codeSec hlen
+  have en := emits_nameSec
+  unfold Emits at e0 e1 e3 e7 e10 en
+  unfold outputBytes Binary.run output
+  simp [oneFuncOut, oneFuncPayload, hh, ha, codeBody_eq he, codeMetadataSection, hintPayloads,
+    e0, e1, e3, e7, e10, en, frameBytes, headBytes, nameSecBytes]
+  simp only [bind, Except.bind, Except.map, Except.ok.injEq, ByteArray.mk.injEq]
+  apply Array.ext'
+  simp
+
+end Writer
+
+section Grammar
+
+open Silmaril.Wasm Silmaril.Wasm.Binary Silmaril.Wasm.Binary.Core
+open Silmaril.Wasm.Binaryen.Exe
+open Silmaril.Wasm.Wax.Full.Decompile.Param
+open Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
+open Silmaril.Wasm.Wax.Full.Binary (uleb)
+
+theorem hty : encVec encRecType (treeMod .i32 []).types = .ok [1, 0x60, 2, 0x7F, 0x7F, 1, 0x7F] := by
+  simp [treeMod, encVec, encList, encRecType, encSubType, encCompType,
+    encFuncType, encValType, encIntType, encU32, encU]
+  rfl
+
+theorem encU_small : encU 0 = [0] ∧ encU 1 = [1] ∧ encU 2 = [2] ∧ encU 3 = [3] ∧
+    encU 4 = [4] ∧ encU 7 = [7] ∧ encU 36 = [36] := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+
+theorem hs1 : encSection 1 1 [1, 0x60, 2, 0x7F, 0x7F, 1, 0x7F] =
+    .ok [1, 7, 1, 0x60, 2, 0x7F, 0x7F, 1, 0x7F] := by
+  unfold encSection
+  simp only [show (1 : Nat) ≠ 0 by decide, ↓reduceIte, encU32]
+  split
+  · simp only [Except.bind, Except.pure, bind, pure]
+    change Except.ok ([1] ++ encU 7 ++ [1, 0x60, 2, 0x7F, 0x7F, 1, 0x7F]) =
+      Except.ok [1, 7, 1, 0x60, 2, 0x7F, 0x7F, 1, 0x7F]
+    rw [encU_small.2.2.2.2.2.1]
+    rfl
+  · rename_i h
+    exact absurd (by decide) h
+
+theorem hfn : encVec (fun f : Func => pure (encIdx f.type)) (treeMod .i32 []).funcs = .ok [1, 0] := by
+  have h1 : encU32 1 = .ok (encU 1) := by unfold encU32; rfl
+  simp only [treeMod, encVec, encList, encIdx, List.length_cons,
+    List.length_nil, Except.bind, Except.pure, bind, pure, h1]
+  simp [Idx.toNat, encU_small.1, encU_small.2.1]
+
+theorem hs3 : encSection 3 1 [1, 0] = .ok [3, 2, 1, 0] := by
+  unfold encSection
+  simp only [show (1 : Nat) ≠ 0 by decide, ↓reduceIte, encU32]
+  split
+  · simp only [Except.bind, Except.pure, bind, pure]
+    change Except.ok ([3] ++ encU 2 ++ [1, 0]) = Except.ok [3, 2, 1, 0]
+    rw [encU_small.2.2.1]
+    rfl
+  · rename_i h
+    exact absurd (by decide) h
+
+theorem hex : encVec encExport (treeMod .i32 []).exports = .ok [1, 3, 114, 117, 110, 0, 0] := by
+  have hr : "run".toUTF8.data.toList = [114, 117, 110] := by
+    with_unfolding_all decide
+  have h1 : encU32 1 = .ok (encU 1) := by unfold encU32; rfl
+  have h3 : encU32 3 = .ok (encU 3) := by unfold encU32; rfl
+  simp only [treeMod, encVec, encList, encExport, encName, encIdx,
+    List.length_cons, List.length_nil, Except.bind, Except.pure, bind, pure]
+  rw [hr, h1]
+  have hrun : ([114, 117, 110] : List UInt8).length = 3 := by decide
+  rw [hrun, h3]
+  simp only [Except.ok.injEq]
+  rw [encU.eq_1]
+  simp [encU, Idx.toNat]
+
+theorem hs7 : encSection 7 1 [1, 3, 114, 117, 110, 0, 0] =
+    .ok [7, 7, 1, 3, 114, 117, 110, 0, 0] := by
+  unfold encSection
+  simp only [show (1 : Nat) ≠ 0 by decide, ↓reduceIte, encU32]
+  split
+  · simp only [Except.bind, Except.pure, bind, pure]
+    change Except.ok ([7] ++ encU 7 ++ [1, 3, 114, 117, 110, 0, 0]) =
+      Except.ok [7, 7, 1, 3, 114, 117, 110, 0, 0]
+    rw [encU_small.2.2.2.2.2.1]
+    rfl
+  · rename_i h
+    exact absurd (by decide) h
+
+theorem name_name : Name [4, 110, 97, 109, 101] "name" := by
+  have hr : "name".toUTF8.data.toList = [110, 97, 109, 101] := by
+    with_unfolding_all decide
+  have h4 : encU32 4 = .ok (encU 4) := by unfold encU32; rfl
+  apply encName_sound
+  simp only [encName, Except.bind, Except.pure, bind, pure]
+  rw [hr]
+  have hl : ([110, 97, 109, 101] : List UInt8).length = 4 := by decide
+  rw [hl, h4, encU_small.2.2.2.2.1]
+  rfl
+
+theorem encSection_zero {n : UInt8} {body : List UInt8} : encSection n 0 body = .ok [] := by
+  unfold encSection; simp; rfl
+
+theorem empty_section {α : Type} {G : Bytes → List α → Prop} {n : UInt8} :
+    Section n G [] [] :=
+  encSection_sound (count := 0) (body := []) (fun h => (h rfl).elim) (fun _ => rfl)
+    encSection_zero
+
+theorem u32_36 : U32 [36] 36 := encU_small.2.2.2.2.2.2 ▸ encU_sound (by decide)
+
+theorem u32_0 : U32 [0] 0 := encU_small.1 ▸ encU_sound (by decide)
+
+theorem u32_1 : U32 [1] 1 := encU_small.2.1 ▸ encU_sound (by decide)
+
+theorem name_custom : Customs nameSecBytes := by
+  have hc := Custom.mk (bn := [4, 110, 97, 109, 101]) (nm := "name")
+    [1, 6, 1, 0, 3, 102, 95, 48, 2, 13, 1, 0, 2, 0, 3, 120, 95, 48,
+     1, 3, 120, 95, 49, 4, 6, 1, 0, 3, 116, 95, 48] name_name
+  have hs := Section.mk (N := 0) (lb := [36]) (len := 36)
+    u32_36 rfl hc
+  have h := Customs.cons ⟨_, hs⟩ Customs.nil
+  simpa [nameSecBytes, nameMapBytes] using h
+
+/-- **The frame in the Core grammar**, custom `name` section included. -/
+theorem frame_encodes {bb : List UInt8} {code : Silmaril.Wasm.Expr} (hg : Core.Expr Forms.all bb code)
+    (hd : Core.Expr.dataIdxs code = []) (hlen : (codeContent bb).length < 2 ^ 32) :
+    Encodes (frameBytes bb) (treeMod .i32 code) := by
+  have hTy : TypeSec Forms.all [1, 7, 1, 0x60, 2, 0x7F, 0x7F, 1, 0x7F] (treeMod .i32 code).types :=
+    encSection_sound (fun _ => encVec_sound_id (fun _ _ _ hr => encRecType_sound hr) hty)
+      (fun h0 => absurd h0 (by decide)) hs1
+  have hFn : FuncSec [3, 2, 1, 0] ((treeMod .i32 code).funcs.map fun f => f.type) :=
+    encSection_sound
+      (fun _ => encVec_sound (g := fun f => f.type)
+        (fun f _ b hb => by cases Except.ok.inj hb; exact encIdx_sound f.type) hfn)
+      (fun h0 => absurd h0 (by decide)) hs3
+  have hEx : ExportSec [7, 7, 1, 3, 114, 117, 110, 0, 0] (treeMod .i32 code).exports :=
+    encSection_sound (fun _ => encVec_sound_id (fun _ _ _ he => encExport_sound he) hex)
+      (fun h0 => absurd h0 (by decide)) hs7
+  have hbl : bb.length + 1 < 2 ^ 32 := by
+    simp [codeContent] at hlen; omega
+  have hFunc : Func Forms.all ([0] ++ bb) (([] : List (List ValType)).flatten, code) :=
+    Core.Func.mk (Vec.mk (n := [0]) (b := []) u32_0 Seq.nil) hg (by simp)
+  have hCode : Code Forms.all (uleb (bb.length + 1) ++ ([0] ++ bb)) ([], code) :=
+    Code.mk (Silmaril.Wasm.Wax.Full.Bridge.uleb_U32 hbl) (by simp) hFunc
+  have hseq : Seq (Code Forms.all) (uleb (bb.length + 1) ++ ([0] ++ bb) ++ []) [([], code)] :=
+    Seq.cons hCode Seq.nil
+  rw [List.append_nil] at hseq
+  have hcc : codeContent bb = [1] ++ (uleb (bb.length + 1) ++ ([0] ++ bb)) := by
+    simp [codeContent]
+  have hCo : CodeSec Forms.all ([10] ++ uleb (codeContent bb).length ++ codeContent bb)
+      [([], code)] := by
+    refine Section.mk (Silmaril.Wasm.Wax.Full.Bridge.uleb_U32 hlen) rfl ?_
+    rw [hcc]
+    exact Vec.mk (n := [1]) u32_1 hseq
+  have hM := Core.Module.mk (F := Forms.all) Customs.nil hTy Customs.nil
+    (empty_section (G := Vec (Core.Import Forms.all))) Customs.nil hFn
+    Customs.nil (empty_section (G := Vec (Core.Table Forms.all))) Customs.nil
+    (empty_section (G := Vec (Core.Mem Forms.all))) Customs.nil TagSec.absent
+    Customs.nil (empty_section (G := Vec (Core.Global Forms.all))) Customs.nil hEx
+    Customs.nil (startSec_sound (st := none) encSection_zero) Customs.nil
+    (empty_section (G := Vec (Core.Elem Forms.all))) Customs.nil DataCntSec.absent
+    Customs.nil hCo Customs.nil (empty_section (G := Vec (Core.Data Forms.all))) name_custom
+    (fun n hn => by cases hn) (Or.inr (by simp [codesDataIdxs, hd])) (by simp [treeMod])
+  convert hM using 1
+  · simp [frameBytes, headBytes, magic, version]
+  · simp [treeMod, zipFuncs]
+
+/-- The certified Core decoder reads the frame back as exactly `treeMod .i32 code`. -/
+theorem decode_frame {bb : List UInt8} {code : Silmaril.Wasm.Expr} (hg : Core.Expr Forms.all bb code)
+    (hd : Core.Expr.dataIdxs code = []) (hlen : (codeContent bb).length < 2 ^ 32) :
+    Decode.decodeModule ⟨(frameBytes bb).toArray⟩ = .ok (treeMod .i32 code) :=
+  Decode.decodeModule_complete (frame_encodes hg hd hlen) (by
+    intro f hf; simp [treeMod] at hf; subst hf; simp)
+
+end Grammar
+
+section Ite
+
+open Silmaril.Wasm Silmaril.Wasm.Binary.Core Silmaril.Wasm.Wax.Full.Decompile.Param
+
+theorem dataIdxs_bt : ∀ e : BTree, Expr.dataIdxs (e.toE .i32).code = []
+  | .local k => by simp [BTree.toE, ETree.code, Expr.dataIdxs, Instr.dataIdxs]
+  | .bin o a b => by
+    have ha := dataIdxs_bt a; have hb := dataIdxs_bt b
+    simp only [Expr.dataIdxs] at ha hb ⊢
+    simp [BTree.toE, ETree.code, ha, hb, Instr.dataIdxs]
+  | .blk e => by
+    have he := dataIdxs_bt e
+    simp only [Expr.dataIdxs, List.flatMap_eq_nil_iff] at he
+    simp only [BTree.toE, ETree.code]
+    simp [Expr.dataIdxs, Instr.dataIdxs]
+    exact he
+
+theorem dataIdxs_ite (c a b : BTree) : Expr.dataIdxs (iteTopCode .i32 c a b) = [] := by
+  have hc := dataIdxs_bt c; have ha := dataIdxs_bt a; have hb := dataIdxs_bt b
+  simp only [iteTopCode, Expr.dataIdxs] at *
+  simp [hc, Instr.dataIdxs, ha, hb]
+
+end Ite
+
+section Compose
+
+open Silmaril.Wasm Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile
+open Silmaril.Wasm.Wax.Full.Decompile.Param Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
+
+theorem withinLocalsLimit_treeMod (code : Silmaril.Wasm.Expr) :
+    Binary.Core.WithinLocalsLimit (treeMod .i32 code) := by
+  intro f hf; simp [treeMod] at hf; subst hf; simp
+
+theorem toList_frame (bb : List UInt8) :
+    (⟨(frameBytes bb).toArray⟩ : ByteArray).data.toList = frameBytes bb := rfl
+
+theorem writer_core {body : List Target.BInstr} {bb : List UInt8} {code : Silmaril.Wasm.Expr}
+    (he : Binary.Decode.Emits (Binary.expr body) bb) (hh : Binary.hasHints body = false)
+    (ha : Target.attachHints [] body = .ok body) (hlen : (codeContent bb).length < 2 ^ 32)
+    (hg : Binary.Core.Expr Binary.Core.Forms.all bb code)
+    (hd : Binary.Core.Expr.dataIdxs code = []) :
+    Binary.outputBytes (oneFuncOut body) = .ok ⟨(frameBytes bb).toArray⟩ ∧
+      Binary.Core.Encodes (frameBytes bb) (treeMod .i32 code) ∧
+      Binary.Core.Decode.decodeModule ⟨(frameBytes bb).toArray⟩ = .ok (treeMod .i32 code) ∧
+      Binary.Core.decode? ⟨(frameBytes bb).toArray⟩ = some (treeMod .i32 code) :=
+  ⟨outputBytes_oneFuncOut he hh ha hlen, frame_encodes hg hd hlen, decode_frame hg hd hlen,
+    Binary.Core.decode?_eq_some_iff'.mpr
+      ⟨toList_frame bb ▸ frame_encodes hg hd hlen, withinLocalsLimit_treeMod code⟩⟩
+
+theorem framing_oneFuncOut (body : List Target.BInstr) :
+    Bridge.framing (oneFuncOut body).encoding = .core := rfl
+
+theorem encodeChecked_oneFuncOut {body : List Target.BInstr} {bb : List UInt8}
+    {code : Silmaril.Wasm.Expr} {l : Bridge.Layout}
+    (he : Binary.Decode.Emits (Binary.expr body) bb) (hh : Binary.hasHints body = false)
+    (ha : Target.attachHints [] body = .ok body) (hlen : (codeContent bb).length < 2 ^ 32)
+    (hg : Binary.Core.Expr Binary.Core.Forms.all bb code)
+    (hd : Binary.Core.Expr.dataIdxs code = [])
+    (hp : Bridge.toCoreModule (oneFuncPayload body) = .ok (treeMod .i32 code, l)) :
+    Bridge.encodeChecked (oneFuncOut body) = .ok ⟨(frameBytes bb).toArray⟩ := by
+  refine (Bridge.encodeChecked_eq_ok _ _).mpr ⟨treeMod .i32 code, l, hp,
+    outputBytes_oneFuncOut he hh ha hlen, ?_⟩
+  rw [framing_oneFuncOut]
+  exact ⟨toList_frame bb ▸ frame_encodes hg hd hlen, withinLocalsLimit_treeMod code⟩
+
+theorem iMod_writer_of {c a b : BTree} {body : List Target.BInstr} (h : Task.iteBody c a b body) :
+    ∃ bb, Binary.outputBytes (oneFuncOut body) = .ok ⟨(frameBytes bb).toArray⟩ ∧
+      Binary.Core.Encodes (frameBytes bb) (iMod c a b) ∧
+      Binary.Core.Decode.decodeModule ⟨(frameBytes bb).toArray⟩ = .ok (iMod c a b) ∧
+      Binary.Core.decode? ⟨(frameBytes bb).toArray⟩ = some (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes bb).toArray⟩ = .ok (iAst c a b) := by
+  obtain ⟨hh, ha, bb, he, hg, hlen⟩ := h
+  obtain ⟨hw, hE, hD, hd⟩ := writer_core he hh ha hlen hg (dataIdxs_ite c a b)
+  exact ⟨bb, hw, hE, hD, hd, decompileBytes_iMod_of_encodes (toList_frame bb ▸ hE)⟩
+
+end Compose
+
+end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
