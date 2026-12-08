@@ -20,7 +20,7 @@ Proved (standard axioms):
 Note: `Shell.parse?` performs string operations (`String.toLower`, `replace`,
 `splitOn`) that are opaque native functions in the Lean kernel. Coverage
 requires a parse hypothesis because the kernel cannot reduce these operations.
-No `native_decide` or new axioms are introduced.
+Only standard axioms are used.
 -/
 
 @[expose] public section
