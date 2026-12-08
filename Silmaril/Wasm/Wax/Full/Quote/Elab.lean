@@ -22,12 +22,13 @@ def add : Silmaril.Wasm.Module := wax_module%
 ```
 
 `Silmaril.Wasm.Wax.Full.Quote.quoted` is the whole meaning of the notation; read its module
-documentation for the contract and for the three kinds of diagnostic. This module only turns
-its `Except Failure Silmaril.Wasm.Module` into a term or an error message.
+documentation for the contract, for what the composition accepts, and for the four kinds of
+diagnostic. This module only turns its `Except Failure Silmaril.Wasm.Module` into a term or an
+error message.
 
 The quoted term is a closed tree of `Silmaril.Wasm.Module` constructors, built by
 `Silmaril.Wasm.Binary.Quote.quoteModule` — the same quoting the `wasm_module%` file quotation
-uses (`docs/projects/wasm-quotation.md`). The Wax compiler therefore runs at elaboration time
+uses (`docs/projects/wasm-quotation.md`). The Wax pipeline therefore runs at elaboration time
 only: the generated code neither parses nor compiles anything at run time, and the kernel
 checks the term that results. Note the contrast in spelling: `wasm_module%` takes the **path
 of a `.wasm` binary**, while `wax_module%` takes **Wax source text**.
@@ -50,10 +51,12 @@ namespace Silmaril.Wasm.Wax.Full.Quote
 open Lean Elab Term
 
 /-- `wax_module% "fn f() -> i32 { 1; }"` elaborates to an explicit `Silmaril.Wasm.Module`:
-the module encoded by the binary the full Wax pipeline emits for that source text, under
-`wax`'s default options. Raw and multi-line string literals are accepted. A failure is
-reported at the literal, saying whether Wax rejects the program or this development does not
-cover it (`Failure`). -/
+the module this repository's Core 3.0 decoder reads from the binary its Wax pipeline emits for
+that source text, under the pinned upstream default options. Raw and multi-line string
+literals are accepted. A failure is reported at the literal, saying which of the four kinds it
+is — whether the Lean pipeline rejected the program, a lane does not lower it yet, this
+development's own validator rejected the generated output, or the Core 3.0 decoder rejected
+the emitted binary (`Failure`). -/
 elab "wax_module% " src:str : term => withRef src do
   match quoted src.getString with
   | .ok m => return Silmaril.Wasm.Binary.Quote.quoteModule m

@@ -10,14 +10,17 @@ Three things are pinned here:
 
 1. **A successful quotation**, against an explicitly written `Silmaril.Wasm.Module`. The
    source is the `add` example of `Silmaril.Wasm.Wax.Full.Pipeline.Tests`, whose binary that
-   module compares byte for byte with `wax` v0.3.0; this pins the module those same bytes
-   encode.
+   module compares byte for byte with `wax` v0.3.0; this pins the module the Core 3.0 decoder
+   reads from those same bytes.
 2. **Raw and multi-line string literals**, by quoting the same program again as an indented
    `r#"…"#` literal and as a plain `r"…"` literal, and pinning that the results are equal.
-3. **Invalid and uncovered input**, each with its diagnostic: an ordinary Wax rejection, a
-   Core-versus-extended target limit, and a lane that does not lower a construct yet. The
-   classification of a pipeline error is pinned separately from the wording of any one
-   message.
+3. **Failures.** The mapping `Pipeline.Error → Failure` is pinned **constructor by
+   constructor**, separately from the wording of any one stage message, because
+   `Pipeline.classify` decides between a typing verdict and an unimplemented construct by
+   reading message text. Then three kinds are exercised on real input: a rejection by this
+   Lean pipeline, a lane that does not lower a construct yet, and a Core 3.0 decoder rejection
+   on emitted bytes. `Failure.invalidOutput` is reachable only from a lowering defect, so it is
+   pinned on the constructor alone.
 
 No file is read and no executable is run: every source here is a Lean string literal.
 -/
@@ -80,60 +83,99 @@ public def square : Silmaril.Wasm.Module :=
 not part of the quotation's meaning. -/
 example : square = wax_module% "fn square(x: i32) -> i32 { x * x; }\n" := rfl
 
-/-! ## Diagnostics
-
-The three kinds of `Failure` are tested on the pure contract `quoted`, so a reworded message
-from one pipeline lane does not silently change what class an input falls into. -/
-
 meta section
 
-/-! ### An ordinary Wax compile diagnostic
+/-! ## Classifying a pipeline error, constructor by constructor
 
-The program is at fault; the reference compiler is expected to reject it too. -/
+Three constructors keep their own meaning and must not be folded together, whatever the
+message says:
+
+* `Pipeline.Error.unsupported` is a lane that does not lower a construct yet;
+* `Pipeline.Error.invalid` is the pipeline's **own target validator** rejecting the output its
+  lowering generated — a defect in this development, documented there as a lowering bug. It is
+  not a verdict on the program and must not become `Failure.rejected`;
+* everything else is this pipeline rejecting the input, carrying the pipeline's own message. -/
+
+#guard Failure.ofPipeline (.unsupported "gc" "no cont types yet") ==
+  .unsupported "gc" "no cont types yet"
+#guard Failure.ofPipeline (.invalid "function 0: type mismatch") ==
+  .invalidOutput "function 0: type mismatch"
+#guard Failure.ofPipeline (.typing "type mismatch") == .rejected "type mismatch"
+#guard Failure.ofPipeline (.specialize "bad -D value") == .rejected "bad -D value"
+#guard Failure.ofPipeline (.resolve "cannot be emitted") == .rejected "cannot be emitted"
+#guard Failure.ofPipeline (.encode "too large") == .rejected "too large"
+
+/-! `invalid` is not a rejection of the input, and its message is not wrapped in the
+pipeline's `"invalid output: …"` rendering, which `Error.message` would have produced had it
+been folded into `rejected`. -/
+
+#guard (Failure.ofPipeline (.invalid "function 0: type mismatch")).isInputRejection == false
+#guard (Failure.ofPipeline (.typing "type mismatch")).isInputRejection
+
+#guard (Failure.rejected "m").isInputRejection
+#guard (Failure.unsupported "gc" "m").isInputRejection == false
+#guard (Failure.invalidOutput "m").isInputRejection == false
+#guard (Failure.coreDecode "m").isInputRejection == false
+
+#guard (Failure.rejected "m").message == "the Lean Wax pipeline rejected this module: m"
+#guard (Failure.unsupported "gc" "m").message ==
+  "not lowered yet by this development's gc lane (the program may be valid Wax): m"
+#guard (Failure.invalidOutput "m").message ==
+  "this development's lowering produced output its own validator rejected: m"
+#guard (Failure.coreDecode "m").message ==
+  "Core 3.0 decoder rejection on the emitted binary: m"
+
+/-! ## Failures on real input
+
+### A rejection by this Lean pipeline
+
+What the reference compiler does with these inputs is not claimed here. -/
 
 #guard match quoted "fn f(x: i32) -> i32 { x +; }\n" with
   | .error (.rejected m) => m == "25-26: Expecting an expression."
   | _ => false
 
-/-! The elaborator reports it at the literal, saying Wax rejects the module. -/
+/-! The elaborator reports it at the literal, naming which pipeline rejected it. -/
 
-/-- error: wax_module%: Wax rejects this module: 25-26: Expecting an expression. -/
+/-- error: wax_module%: the Lean Wax pipeline rejected this module: 25-26: Expecting an expression. -/
 #guard_msgs in
 #check wax_module% "fn f(x: i32) -> i32 { x +; }\n"
 
--- An unbound name is a type error, which is also an ordinary rejection.
+-- An unbound name reaches the same kind, through a typing verdict rather than a parse error.
 #guard match quoted "#[export = \"f\"]\nfn f() -> i32 { g(); }\n" with
   | .error (.rejected m) => m == "32-33: unbound variable `g`"
   | _ => false
 
-/-! ### A Core versus extended target limit
+/-! ### A Core 3.0 decoder rejection
 
 A `shared` memory is the WebAssembly threads proposal. The pipeline compiles the module and
-emits bytes; those bytes are outside the Core 3.0 profile this repository decodes into
-`Silmaril.Wasm.Module`, so there is no module term — and that is not a complaint about the
-program. -/
+emits bytes; this repository's Core 3.0 reader then refuses them, so there is no module term —
+and that is not a complaint about the program. This particular reader message happens to name
+the profile boundary. The constructor promises no such thing: on the corpus most of its
+messages say only `"bad composite type"` or `"heap type index out of range"`, and a malformed
+encoding or a reader limit would land in it too. -/
 
 #guard match quoted "memory mem: i32 [1, 4] shared;\n" with
-  | .error (.beyondCore m) =>
+  | .error (.coreDecode m) =>
     m == "decoder: limits flags 0x3 outside the profile (at byte 12)"
   | _ => false
 
-/-- info: true -/
+/-- info: false -/
 #guard_msgs in
 #eval match quoted "memory mem: i32 [1, 4] shared;\n" with
-  | .error f => f.isCoverageLimit
-  | .ok _ => false
+  | .error f => f.isInputRejection
+  | .ok _ => true
 
 -- `#guard_msgs` compares the message as one line, so this docstring is not wrapped.
-/-- error: wax_module%: the emitted binary is outside the Core 3.0 module representation: decoder: limits flags 0x3 outside the profile (at byte 12) -/
+/-- error: wax_module%: Core 3.0 decoder rejection on the emitted binary: decoder: limits flags 0x3 outside the profile (at byte 12) -/
 #guard_msgs in
 #check wax_module% "memory mem: i32 [1, 4] shared;\n"
 
 /-! ### A lane that does not lower a construct yet
 
-Two `#[if(…)]` configurations that each type-check on their own, but whose combined output
-the module lane does not decide. The program may be good Wax; only the owning lane is
-claimed. The wording of the lane's own message is not pinned. -/
+Two `#[if(…)]` configurations that each type-check on their own, but whose combined output the
+module lane does not decide. The program may be good Wax; only the owning lane is reported,
+and that owner is read off the stage's message, so the wording is not pinned. -/
 
 def openConditional : String :=
   "#[if(p)]\n{ const g: i64 = 1; }\n#[else]\n{ const g: i32 = 1; }\n" ++
@@ -144,37 +186,14 @@ def openConditional : String :=
   | _ => false
 
 #guard match quoted openConditional with
-  | .error f => f.isCoverageLimit
+  | .error f => f.isInputRejection == false
   | .ok _ => false
-
-/-! ### Classifying a pipeline error
-
-`unsupported` is the one constructor that records a limit of this development; every other
-one is a rejection of the program, carrying the pipeline's own message. -/
-
-#guard Failure.ofPipeline (.unsupported "gc" "no cont types yet") ==
-  .unsupported "gc" "no cont types yet"
-#guard Failure.ofPipeline (.typing "type mismatch") == .rejected "type mismatch"
-#guard Failure.ofPipeline (.specialize "bad -D value") == .rejected "bad -D value"
-#guard Failure.ofPipeline (.resolve "cannot be emitted") == .rejected "cannot be emitted"
-#guard Failure.ofPipeline (.encode "too large") == .rejected "too large"
-#guard Failure.ofPipeline (.invalid "bad body") == .rejected "invalid output: bad body"
-
-#guard (Failure.rejected "m").isCoverageLimit == false
-#guard (Failure.unsupported "gc" "m").isCoverageLimit
-#guard (Failure.beyondCore "m").isCoverageLimit
-
-#guard (Failure.rejected "m").message == "Wax rejects this module: m"
-#guard (Failure.unsupported "gc" "m").message ==
-  "not lowered yet by this development's gc lane (the program may be valid Wax): m"
-#guard (Failure.beyondCore "m").message ==
-  "the emitted binary is outside the Core 3.0 module representation: m"
 
 /-! ### Options
 
-The quotation uses `wax`'s defaults. `quoted` takes the option record, so the same program
-can be checked under a `-D` binding that resolves the conditional above: it then has one
-configuration and lowers. -/
+The quotation uses the pinned upstream defaults. `quoted` takes the option record, so the same
+program can be checked under a `-D` binding that resolves the conditional above: it then has
+one configuration and lowers. -/
 
 #guard (quoted openConditional { defines := [("p", .bool false)] }).toOption.isSome
 #guard (quoted openConditional { defines := [("p", .bool true)] }).toOption.isSome

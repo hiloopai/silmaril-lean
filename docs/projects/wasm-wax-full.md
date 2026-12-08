@@ -432,6 +432,8 @@ Silmaril.Wasm.Wax.Full.Preprocess.Tests`
 
 `wax_module% "…"` elaborates Wax source text to an explicit `Silmaril.Wasm.Module` term by
 running `Pipeline.compile` at elaboration time and reading its bytes with the Core 3.0
-decoder. It is opt-in, adds nothing to the layers above, and separates an ordinary Wax
-rejection from a lane that does not lower a construct yet and from the Core-versus-extended
-target limit. See [Wax quotation](wasm-wax-quotation.md).
+decoder, so it accepts what both phases accept. It is opt-in and adds nothing to the layers
+above. Its `Failure` keeps four kinds apart: a rejection by this pipeline (no claim about the
+reference), a lane that does not lower a construct yet, output this development's own target
+validator rejected (`Error.invalid`, a defect here), and a Core 3.0 decoder rejection on the
+emitted bytes. See [Wax quotation](wasm-wax-quotation.md).
