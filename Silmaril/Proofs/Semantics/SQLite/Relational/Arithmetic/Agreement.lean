@@ -50,12 +50,15 @@ open Silmaril.SQLite.Relational.Arithmetic
 
 /-! ## Equation lemmas for `Expr.evalChecked` and `Expr.evalSqlite`
 
-The `unfold` tactic delta-reduces the WF-recursive function to `WellFounded.fix`.
-Then `rw [WellFounded.fix_eq]` at the top level applies the fixpoint unrolling.
-Both sides become definitionally equal because:
-- The LHS body applied to a constructor beta/iota-reduces to the same match structure
-  as the RHS (which was also unfolded to `WellFounded.fix` form).
-- The kernel verifies `WellFounded.fix proof body x ≡ Expr.f ops env x`. -/
+For `.lit`: `unfold` at the top level + `rw [WellFounded.fix_eq]` closes the goal.
+
+For `.binop`, `.neg`, `.call`: use `conv_lhs => unfold` to restrict delta-reduction
+to the LHS (the RHS contains recursive `Expr.evalChecked`/`Expr.evalSqlite` references
+that must stay folded). Then `rw [WellFounded.fix_eq]` at the top level (not inside
+conv — the conv focus strips the final argument that `fix_eq` needs to match).
+`dsimp only` performs iota/beta reduction on the body (selecting the constructor branch
+and applying the self-reference). `rfl` closes by delta-equating
+`WellFounded.fix proof body x ≡ Expr.f ops env x` on the residual terms. -/
 
 -- .lit: no recursive calls, so unfold + fix_eq closes the goal immediately
 private theorem evalChecked_lit {ops : RealOps} {env : FunEnv} {v : SqlValue} :
@@ -68,7 +71,12 @@ private theorem evalSqlite_lit {ops : RealOps} {env : FunEnv} {v : SqlValue} :
   unfold Expr.evalSqlite
   rw [WellFounded.fix_eq]
 
--- .binop: match on RHS must be parenthesized so `:= by` is parsed as the proof
+-- .binop: `conv_lhs => unfold` restricts delta-reduction to the LHS (preserving the
+-- RHS references to `Expr.evalChecked`/`Expr.evalSqlite`). `rw [fix_eq]` at top level
+-- unrolls the LHS fixpoint. `dsimp only` performs iota/beta reduction on the body
+-- (selecting the `.binop` branch and applying the self-reference). `rfl` closes by
+-- delta-equating `WellFounded.fix proof body x ≡ Expr.f ops env x`.
+-- Match on RHS must be parenthesized so `:= by` is not consumed by the last arm.
 private theorem evalChecked_binop {ops : RealOps} {env : FunEnv}
     {op : BinOp} {lhs rhs : Expr} :
     Expr.evalChecked ops env (.binop op lhs rhs) =
@@ -76,8 +84,10 @@ private theorem evalChecked_binop {ops : RealOps} {env : FunEnv}
     | .value lv, .value rv => evalBinopChecked ops op lv rv
     | .error e, _ => .error e
     | .value _, .error e => .error e) := by
-  unfold Expr.evalChecked
+  conv_lhs => unfold Expr.evalChecked
   rw [WellFounded.fix_eq]
+  dsimp only
+  rfl
 
 private theorem evalSqlite_binop {ops : RealOps} {env : FunEnv}
     {op : BinOp} {lhs rhs : Expr} :
@@ -86,55 +96,69 @@ private theorem evalSqlite_binop {ops : RealOps} {env : FunEnv}
     | .value lv, .value rv => evalBinopSqlite ops op lv rv
     | .error e, _ => .error e
     | .value _, .error e => .error e) := by
-  unfold Expr.evalSqlite
+  conv_lhs => unfold Expr.evalSqlite
   rw [WellFounded.fix_eq]
+  dsimp only
+  rfl
 
--- .neg: same parenthesization fix
+-- .neg: same approach
 private theorem evalChecked_neg {ops : RealOps} {env : FunEnv} {operand : Expr} :
     Expr.evalChecked ops env (.neg operand) =
     (match operand.evalChecked ops env with
     | .value v => evalNegChecked ops v
     | .error e => .error e) := by
-  unfold Expr.evalChecked
+  conv_lhs => unfold Expr.evalChecked
   rw [WellFounded.fix_eq]
+  dsimp only
+  rfl
 
 private theorem evalSqlite_neg {ops : RealOps} {env : FunEnv} {operand : Expr} :
     Expr.evalSqlite ops env (.neg operand) =
     (match operand.evalSqlite ops env with
     | .value v => evalNegSqlite ops v
     | .error e => .error e) := by
-  unfold Expr.evalSqlite
+  conv_lhs => unfold Expr.evalSqlite
   rw [WellFounded.fix_eq]
+  dsimp only
+  rfl
 
 -- .call: WF compiler transforms args.map into args.attach.map, so the equation
 -- lemma RHS must use attach.map. Downstream code uses List.attach_map_val to convert.
+-- Explicit EvalResult qualifiers avoid dot-notation resolution failures inside the
+-- parenthesized let/match (Lean loses the expected type for `.error` patterns).
 private theorem evalChecked_call {ops : RealOps} {env : FunEnv}
     {name : String} {args : List Expr} :
     Expr.evalChecked ops env (.call name args) =
     (let results := args.attach.map (fun ⟨a, _⟩ => a.evalChecked ops env)
-    match results.find? (fun r => match r with | .error _ => true | _ => false) with
-    | some (.error e) => .error e
+    match results.find? (fun r => match r with | EvalResult.error _ => true | _ => false) with
+    | some (EvalResult.error e) => EvalResult.error e
     | _ =>
-      let values := results.filterMap (fun r => match r with | .value v => some v | _ => none)
+      let values := results.filterMap (fun r =>
+        match r with | EvalResult.value v => some v | _ => none)
       match env.lookup name values.length with
       | some impl => impl.eval values
-      | none => .error (.unknownFunction name values.length)) := by
-  unfold Expr.evalChecked
+      | none => EvalResult.error (ArithError.unknownFunction name values.length)) := by
+  conv_lhs => unfold Expr.evalChecked
   rw [WellFounded.fix_eq]
+  dsimp only
+  rfl
 
 private theorem evalSqlite_call {ops : RealOps} {env : FunEnv}
     {name : String} {args : List Expr} :
     Expr.evalSqlite ops env (.call name args) =
     (let results := args.attach.map (fun ⟨a, _⟩ => a.evalSqlite ops env)
-    match results.find? (fun r => match r with | .error _ => true | _ => false) with
-    | some (.error e) => .error e
+    match results.find? (fun r => match r with | EvalResult.error _ => true | _ => false) with
+    | some (EvalResult.error e) => EvalResult.error e
     | _ =>
-      let values := results.filterMap (fun r => match r with | .value v => some v | _ => none)
+      let values := results.filterMap (fun r =>
+        match r with | EvalResult.value v => some v | _ => none)
       match env.lookup name values.length with
       | some impl => impl.eval values
-      | none => .error (.unknownFunction name values.length)) := by
-  unfold Expr.evalSqlite
+      | none => EvalResult.error (ArithError.unknownFunction name values.length)) := by
+  conv_lhs => unfold Expr.evalSqlite
   rw [WellFounded.fix_eq]
+  dsimp only
+  rfl
 
 /-! ## Helpers for integer-integer binary operations -/
 
