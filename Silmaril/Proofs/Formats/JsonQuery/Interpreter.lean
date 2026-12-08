@@ -34,16 +34,16 @@ variable {B : Type u} {Q : Type v} {O : Type w}
 
 theorem sSup_apply (S : Set (RelInterp B Q O)) (b : B) (q : Q) (o : O) :
     (sSup S) b q o ↔ ∃ R ∈ S, R b q o := by
-  have h1 : (sSup S) b q o =
-      ((sSup (S : Set (B → Q → O → Prop))) b) q o := rfl
-  rw [h1, _root_.sSup_apply, _root_.iSup_apply, _root_.iSup_apply, iSup_Prop_eq]
+  refine (Eq.to_iff (congrFun (congrFun
+    (@_root_.sSup_apply B (fun _ => Q → O → Prop) _ (S : Set (B → Q → O → Prop)) b) q) o)).trans ?_
+  simp only [_root_.iSup_apply, iSup_Prop_eq]
   exact ⟨fun ⟨⟨R, hR⟩, h⟩ => ⟨R, hR, h⟩, fun ⟨R, hR, h⟩ => ⟨⟨R, hR⟩, h⟩⟩
 
 theorem sInf_apply (S : Set (RelInterp B Q O)) (b : B) (q : Q) (o : O) :
     (sInf S) b q o ↔ ∀ R ∈ S, R b q o := by
-  have h1 : (sInf S) b q o =
-      ((sInf (S : Set (B → Q → O → Prop))) b) q o := rfl
-  rw [h1, _root_.sInf_apply, _root_.iInf_apply, _root_.iInf_apply, iInf_Prop_eq]
+  refine (Eq.to_iff (congrFun (congrFun
+    (@_root_.sInf_apply B (fun _ => Q → O → Prop) _ (S : Set (B → Q → O → Prop)) b) q) o)).trans ?_
+  simp only [_root_.iInf_apply, iInf_Prop_eq]
   exact ⟨fun h R hR => h ⟨R, hR⟩, fun h R => h R.1 R.2⟩
 
 theorem iSup_apply {ι : Sort*} (R : ι → RelInterp B Q O) (b : B) (q : Q) (o : O) :
@@ -131,28 +131,27 @@ theorem ofFunctional_graph (f : PartialInterp B Q O) :
     PartialInterp.ofFunctional f.graph = f := by
   apply PartialInterp.ext
   intro b q
-  simp only [PartialInterp.ofFunctional, PartialInterp.run_of, PartialInterp.graph]
-  cases hf : f.run b q with
-  | none =>
-    have hne : ¬ ∃ o, (none : Option O) = some o := by rintro ⟨o, h⟩; cases h
-    rw [dif_neg hne]
-  | some o =>
-    have hex : ∃ o', (some o : Option O) = some o' := ⟨o, rfl⟩
-    rw [dif_pos hex]
-    exact congrArg some (Option.some.inj hex.choose_spec.symm)
+  simp only [PartialInterp.ofFunctional, PartialInterp.run_of]
+  by_cases hex : ∃ o, f.graph b q o
+  · rw [dite_eq_left hex]
+    exact (Classical.choose_spec hex).symm
+  · rw [dite_eq_right hex]
+    cases hf : f.run b q with
+    | none => rfl
+    | some o => exact absurd ⟨o, hf⟩ hex
 
 theorem graph_ofFunctional {R : RelInterp B Q O} (hR : R.Functional) :
     (PartialInterp.ofFunctional R).graph = R := by
   ext b q o
   simp only [PartialInterp.graph, PartialInterp.ofFunctional, PartialInterp.run_of]
   by_cases hex : ∃ o', R b q o'
-  · rw [dif_pos hex]
+  · rw [dite_eq_left hex]
     simp only [Option.some.injEq]
     constructor
     · rintro rfl; exact hex.choose_spec
     · intro ho; exact hR b q _ _ hex.choose_spec ho
-  · rw [dif_neg hex]
-    exact ⟨fun h => by cases h, fun ho => False.elim (hex ⟨o, ho⟩)⟩
+  · rw [dite_eq_right hex]
+    exact ⟨fun h => (by cases h), fun ho => False.elim (hex ⟨o, ho⟩)⟩
 
 theorem functional_iff_exists_graph {R : RelInterp B Q O} :
     R.Functional ↔ ∃ f : PartialInterp B Q O, f.graph = R :=
@@ -237,7 +236,7 @@ theorem isMax_of_isTotal {f : PartialInterp B Q O} (htot : f.IsTotal) : IsMax f 
     have h1 := hfg b q o' hf
     rw [h1] at hg
     cases Option.some.inj hg
-    exact hf
+    rfl
 
 theorem toPartial_isMax (f : TotalInterp B Q O) : IsMax f.toPartial :=
   isMax_of_isTotal (fun _ _ => rfl)
@@ -281,7 +280,7 @@ theorem graph_meet [DecidableEq O] (f g : PartialInterp B Q O) :
       by_cases h12 : o₁ = o₂
       · subst h12; simp
       · simp only [h12, ↓reduceIte, Option.some.injEq]
-        exact ⟨fun h => by cases h, fun ⟨h1, h2⟩ => h12 (h1.trans h2.symm)⟩
+        exact ⟨fun h => (by cases h), fun ⟨h1, h2⟩ => h12 (h1.trans h2.symm)⟩
 
 theorem meet_isGLB [DecidableEq O] (f g : PartialInterp B Q O) :
     IsGLB {f, g} (f.meet g) := by
@@ -309,7 +308,7 @@ theorem graph_meetClassical (f g : PartialInterp B Q O) :
       by_cases h12 : o₁ = o₂
       · subst h12; simp
       · simp only [h12, ↓reduceIte, Option.some.injEq]
-        exact ⟨fun h => by cases h, fun ⟨h1, h2⟩ => h12 (h1.trans h2.symm)⟩
+        exact ⟨fun h => (by cases h), fun ⟨h1, h2⟩ => h12 (h1.trans h2.symm)⟩
 
 theorem meetClassical_isGLB (f g : PartialInterp B Q O) :
     IsGLB {f, g} (f.meetClassical g) := by
@@ -419,9 +418,8 @@ theorem restrict_le (f : PartialInterp B Q O) (P : B → Q → Prop) :
   classical
   intro b q o h
   simp only [PartialInterp.restrict, PartialInterp.run_of] at h
-  split_ifs at h with hP
-  · exact h
-  · cases h
+  split_ifs at h
+  exact h
 
 /-! ## 5. Conflict and non-existence of common deterministic upper bounds -/
 
