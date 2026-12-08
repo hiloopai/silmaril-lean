@@ -279,11 +279,12 @@ theorem jq_eval_strictJsonb_eq_rfcText_of_allReach
   have hjb : decodeStrictJsonb (boundedTextToJsonb b) = some doc := by
     rw [decodeStrictJsonb_boundedTextToJsonb b, hdec]
   rcases JqPathSupport.eval_toExpr_of_allReach hsc hreach env with ⟨vs, hout, heval⟩
+  dsimp only [JqPathSupport.observe] at hout
   refine ⟨hjb, vs, ?_, ?_, heval⟩
   · simp [JqPathSupport.liftFormat, JqPathSupport.liftVariant, JsonFormat.query,
-      strictJsonbObsFormat, hjb, JqPathSupport.pathVariant, ← JqPathSupport.observe, hout]
+      strictJsonbObsFormat, hjb, JqPathSupport.pathVariant, hout]
   · simp [JqPathSupport.liftFormat, JqPathSupport.liftVariant, JsonFormat.query,
-      rfcTextObsFormat, hdec, JqPathSupport.pathVariant, ← JqPathSupport.observe, hout]
+      rfcTextObsFormat, hdec, JqPathSupport.pathVariant, hout]
 
 theorem jq_eval_rfcText_eq_strictJsonb_of_allReach
     {b : Bytes} {doc : WireAst} {P : JqPathSupport.Prog}
@@ -299,10 +300,11 @@ theorem jq_eval_rfcText_eq_strictJsonb_of_allReach
   have htxt : decodeRfcText (jsonbToRfcText b) = some doc := by
     rw [decodeRfcText_jsonbToRfcText b, hdec]
   rcases JqPathSupport.eval_toExpr_of_allReach hsc hreach env with ⟨vs, hout, heval⟩
+  dsimp only [JqPathSupport.observe] at hout
   refine ⟨htxt, vs, ?_, ?_, heval⟩
   · simp [JqPathSupport.liftFormat, JqPathSupport.liftVariant, JsonFormat.query,
-      rfcTextObsFormat, htxt, JqPathSupport.pathVariant, ← JqPathSupport.observe, hout]
+      rfcTextObsFormat, htxt, JqPathSupport.pathVariant, hout]
   · simp [JqPathSupport.liftFormat, JqPathSupport.liftVariant, JsonFormat.query,
-      strictJsonbObsFormat, hdec, JqPathSupport.pathVariant, ← JqPathSupport.observe, hout]
+      strictJsonbObsFormat, hdec, JqPathSupport.pathVariant, hout]
 
 end Silmaril.Proofs.Formats.JsonQuery.Adapters
