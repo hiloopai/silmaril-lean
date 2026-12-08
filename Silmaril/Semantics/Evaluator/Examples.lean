@@ -62,6 +62,22 @@ obligations are:
    may represent this differently — `Explicit` pairs track errors and UB
    independently, `Catastrophic` collapses UB into the flag. The bridge must
    relate these representations explicitly.
+
+## Alignment with `Evaluator.Category` (#9794)
+
+The evaluator-category module defines its own observation types in the
+`Silmaril.Semantics.Evaluator.Category` namespace:
+
+* `Category.PureOutcome E Q R` ≅ `PureOutcome ε ρ Ty` — structurally
+  identical (`.ok`/`.error`/`.ub` with the same field types).
+* `Category.EvalOutcome S E Q R` ≅ `StatefulOutcome σ ε ρ Ty` — same
+  three constructors, field order differs (state before result in
+  `EvalOutcome.ok`, after in `StatefulOutcome.ok`).
+
+A canonical bridge (field-reordering isomorphisms) between these observation
+types should live in a file that imports both modules. The bridge must be
+proved bijective (not just type-matching) so that observation agreement
+transfers across the two presentations.
 -/
 
 @[expose] public section
