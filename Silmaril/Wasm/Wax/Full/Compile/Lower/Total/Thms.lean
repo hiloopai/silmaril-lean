@@ -24,9 +24,9 @@ into `lowerFuel` at the budget `lowerDepth i`, a structural measure of the input
 **Compatibility with the previous production function.** Before this change `lowerWith` was
 `lowerFuel` at `dispatchFuel`: `lowerAt`'s old definition is `lowerFuel`'s, verbatim.
 `lowerWith_eq_legacy` states that the two agree, results, errors and hint placement included,
-on every input with `lowerDepth i ≤ dispatchFuel`. In particular every input that used to lower
-within the cap still gives the same result. Hints are placed exactly as before: once, after an
-instruction's lane, by `attachHintsLast`.
+on every input with `lowerDepth i ≤ dispatchFuel`. That is the whole compatibility guarantee: it
+is not stated for every input on which the capped function succeeded (see the limits below).
+Hints are placed exactly as before: once, after an instruction's lane, by `attachHintsLast`.
 
 **Scope and limits.**
 * The theorems cover the registered lanes, `lanesWith L` for every gc environment `L`, and,
@@ -39,8 +39,8 @@ instruction's lane, by `attachHintsLast`.
   `lowerDepth` counts (a method call `recv.m()` counts two levels for one recursion), it is not
   proved that the result is unchanged. That would need monotonicity of every lane in its
   recursion.
-* Only lowering is uncapped. Elaboration (`Elab.elabAt`, `Elab.dispatchFuel`) keeps its own
-  fuel, so a source program nested beyond it still fails in elaboration. -/
+* Only lowering is covered here. Elaboration (`Elab.elabAt`, `Elab.dispatchFuel`) keeps its own
+  fuel in this module's scope; removing that cap is a separate change. -/
 
 namespace Silmaril.Wasm.Wax.Full.Lower.Total
 
@@ -94,7 +94,8 @@ theorem lowerFuel_lanesWith (L : GC.LEnv) (n : Nat) (i : TypedInstr) (h : lowerD
     lowerAt_lanesWith]
 
 /-- The production lowering agrees with the previous, capped one (`lowerFuel` at
-`dispatchFuel`) on every input within the old cap: same code, same errors, same hints. -/
+`dispatchFuel`) on every input with `lowerDepth i ≤ dispatchFuel`: same code, same errors, same
+hints. -/
 theorem lowerWith_eq_legacy (L : GC.LEnv) (i : TypedInstr) (h : lowerDepth i ≤ dispatchFuel) :
     lowerWith (lanesWith L) i = lowerFuel (lanesWith L) dispatchFuel i :=
   (lowerFuel_lanesWith L dispatchFuel i h).symm
