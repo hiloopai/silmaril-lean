@@ -1,0 +1,58 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.CExprParse.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeParse.Defs
+public import Silmaril.Proofs.Wasm.Wax.Full.Fragment.ParseGrammar
+public import Silmaril.Wasm.Wax.Full.Relocate.Defs
+import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCExprParse
+
+/-! # Expressions composing operators and calls: the production parser cursor (token level)
+
+`CExpr` (`Defs`) composes generated names, callee names, every integer binary operator (rotations
+as `a.rotl(b)`) and calls `f_j(a₁, …, aₖ)` with **any `CExpr` arguments**. So calls sit inside
+operator chains, operators inside call arguments, and both nest to any depth.
+
+* **`frun_expr_c`**: production `expr ts (n + 64 * e.size) p false` reads exactly `e.kinds p`
+  before any follower `u` with `Stops p u`, at **every** level `p`. It returns an instruction
+  relocating to `e.wax`, of kind `.plain` or `.call`.
+  * Any cursor, suffix and token locations.
+  * **Fuel:** from the size only; `n` is free, with no caller cap.
+
+**Proof.** The proof is strong induction on `size`, through the shared operator loop
+(`ExprTailKind.frun_exprTail_items_any`):
+* An expression at level `p` splits into a primary (a name, a callee name or a parenthesized
+  operator) and loop items.
+* Operator operands are `binI` items. A rotation is `getI` then `callI`. A call's argument list
+  is one `callL` item, its arguments read by the claim itself (`ArgListParse` inside the loop).
+* The token facts (no `:` anywhere, heads, level independence below the operators) and the chain
+  condition are proved for the family.
+* The structure follows `EBlockParse` (#9515) and reuses its loop-side helpers read-only. No
+  `EBlock` file is changed.
+
+**Bounds.**
+* Token level only: there is no lexer or render statement here. The text level and a `StmtRT`
+  instance are separate.
+* Calls have at least one argument. `f()` is outside the shared loop's items; the statement form
+  of `f()` is #9809's `GenCall`.
+* Literals and blocks are not in the family.
+* This is a source parse, not name resolution: callees and names are only spelled and re-read.
+
+No production change.
+-/
+
+@[expose] public section
+
+namespace Silmaril.Wasm.Wax.Full.Decompile.Param.CExprParse
+
+open Silmaril.Wasm Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Parse
+open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL
+
+/-- **Expressions composing operators and calls** are read by production `expr` at every level,
+before any `Stops` follower, at a fuel linear in their size. -/
+theorem frun_expr_c {ts : Array LToken} (e : CExpr) (n p : Nat) (u : Token) (r : List Token)
+    (i : Nat) (h : (KL ts).drop i = e.kinds p ++ u :: r) (hu : Stops p u) :
+    ∃ x k, frun (expr ts (n + 64 * e.size) p false) i = .ok ((x, k), i + (e.kinds p).length) ∧
+      relocInstr Loc.dummy x = e.wax ∧ (k = .plain ∨ k = .call) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CExprParse.frun_expr_c e n p u r i h hu
+
+end Silmaril.Wasm.Wax.Full.Decompile.Param.CExprParse
