@@ -260,7 +260,12 @@ Three checkers have completeness theorems. V1 `readTableMetadata` and V1
 `Body.checkBudget limits table.fields.length table.rowCount = .ok ()` implies
 `FileReader.readRows limits input = .ok ⟨table.fields, table.batches⟩`. The
 budget is the only extra hypothesis, because `readRows` checks it and `Rel`
-does not. The LZ4, Zstd and mixed points have no completeness theorem.
+does not. The LZ4, Zstd and mixed points have no completeness theorem. On the
+LZ4 path, only the raw block decoder is complete: `Lz4Raw.decode_eq_ok_iff`
+characterizes `Lz4Raw.decode` by the wire grammar, the denotation and the
+sizes. Frame-level completeness for `Compression.Lz4Frame.Wire`, and the
+composition through BUFFER descriptors to `Lz4.readFile`, are not proved
+yet.
 
 | Clause | Source | Status | Evidence |
 |---|---|---|---|

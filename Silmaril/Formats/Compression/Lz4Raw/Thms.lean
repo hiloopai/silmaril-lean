@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Compression.Lz4Raw.Defs
 import Silmaril.Proofs.Formats.Compression.Lz4Raw.Sound
+import Silmaril.Proofs.Formats.Compression.Lz4Raw.Complete
 
 /-! # Wire, size and denotation laws for Parquet LZ4_RAW blocks -/
 
@@ -45,5 +46,31 @@ theorem decodeBounded_sound {size cap : Nat} {input out : List UInt8}
     ∃ block, Wire input block ∧ Denotes none [] block out ∧
       input.length = size ∧ out.length ≤ cap :=
   Proofs.Formats.Compression.Lz4Raw.decodeBounded_sound h
+
+/-- Completeness of the block decoder. A block that satisfies the wire grammar,
+denotes `out` from empty history, and has exactly the supplied sizes within
+both caller limits decodes to `out`. Together with `decode_sound`, `decode`
+succeeds exactly on these blocks. -/
+theorem decode_complete {bounds : Bounds} {input out : List UInt8} {block : Block}
+    (wire : Wire input block) (denotes : Denotes none [] block out)
+    (compressed : input.length = bounds.compressedSize)
+    (compressedFits : bounds.compressedSize ≤ bounds.compressedLimit)
+    (expanded : out.length = bounds.expectedSize)
+    (expandedFits : bounds.expectedSize ≤ bounds.outputLimit) :
+    decode bounds input = .ok out :=
+  Proofs.Formats.Compression.Lz4Raw.Complete.decode_complete wire denotes compressed
+    compressedFits expanded expandedFits
+
+theorem decode_eq_ok_iff {bounds : Bounds} {input out : List UInt8} :
+    decode bounds input = .ok out ↔
+      ∃ block, Wire input block ∧ Denotes none [] block out ∧
+        input.length = bounds.compressedSize ∧ bounds.compressedSize ≤ bounds.compressedLimit ∧
+        out.length = bounds.expectedSize ∧ bounds.expectedSize ≤ bounds.outputLimit := by
+  constructor
+  · intro h
+    obtain ⟨block, wire, denotes, hc, hcl, ho, hol⟩ := decode_sound h
+    exact ⟨block, wire, denotes, hc, by omega, ho, by omega⟩
+  · rintro ⟨block, wire, denotes, hc, hcl, ho, hol⟩
+    exact decode_complete wire denotes hc hcl ho hol
 
 end Silmaril.Formats.Compression.Lz4Raw
