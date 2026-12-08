@@ -112,7 +112,8 @@ private theorem queryStep_ofProfileStep_of_lowerStep {N : Type}
         cases hre with
         | cons edge tail =>
           cases tail
-          simpa [ofProfileStep, Sqlite.JsonPath.Step.ofJsonStep] using queryStep_of_stepReaches edge
+          simpa [ofProfileStep, Sqlite.JsonPath.Step.ofJsonStep, Sqlite.JsonPath.resolveStepBy] using
+            queryStep_of_stepReaches edge
     · cases hlow
   | quotedLabel name =>
     simp only [JsonPathProfile.SQLite.lowerStep, JsonPathProfile.SQLite.lowerLabel] at hlow
@@ -170,7 +171,7 @@ theorem queryOnWireAst_ofProfilePath_of_profile_resolve_some {N : Type}
     queryOnWireAst root (ofProfilePath p) = some target := by
   induction p generalizing root rpath with
   | nil =>
-    simp [JsonPathProfile.SQLite.lowerRead] at hlow
+    simp [JsonPathProfile.SQLite.lowerRead, pure, Except.pure] at hlow
     subst hlow
     simp [JsonPathProfile.resolve] at hres
     subst hres
