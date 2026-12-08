@@ -302,4 +302,115 @@ example : LimitProfile.default.toSemantic.exprDepth = ↑(1000 : ℕ) := by
 example : ({ exprDepth := 0 } : LimitProfile).toSemantic.exprDepth = ⊤ := by
   simp [LimitProfile.toSemantic, compileEncode]
 
+-- ---- IsCompileImage characterization ----
+
+-- Encode produces compile image
+example (n : ℕ) : IsCompileImage (compileEncode n) :=
+  isCompileImage_encode n
+
+-- ⊤ is in the compile image
+example : IsCompileImage (⊤ : WithTop ℕ) := Or.inl rfl
+
+-- Positive finite is in the compile image
+example : IsCompileImage (↑(42 : ℕ) : WithTop ℕ) :=
+  Or.inr ⟨42, by omega, rfl⟩
+
+-- ↑0 is NOT in the compile image (runtime-only state)
+example : ¬ IsCompileImage (↑(0 : ℕ) : WithTop ℕ) :=
+  not_isCompileImage_coe_zero
+
+-- Roundtrip iff compile image
+example (v : WithTop ℕ) :
+    compileEncode (compileDecode v) = v ↔ IsCompileImage v :=
+  compileEncode_decode_eq_iff v
+
+-- ---- checkSemanticBound ----
+
+-- ⊤ bound passes everything
+example : checkSemanticBound (some 999999) (⊤ : WithTop ℕ) = true := rfl
+
+-- None metric passes everything
+example : checkSemanticBound none (↑(0 : ℕ) : WithTop ℕ) = true := rfl
+
+-- Finite bound checks normally
+example : checkSemanticBound (some 5) (↑(10 : ℕ) : WithTop ℕ) = true := rfl
+example : checkSemanticBound (some 11) (↑(10 : ℕ) : WithTop ℕ) = false := rfl
+
+-- ↑0 bound: rejects any positive metric (runtime 0 = most restrictive)
+example : checkSemanticBound (some 1) (↑(0 : ℕ) : WithTop ℕ) = false := rfl
+example : checkSemanticBound (some 0) (↑(0 : ℕ) : WithTop ℕ) = true := rfl
+
+-- ---- Expression-depth setter seam ----
+
+-- Runtime set to 0 gives finite 0, NOT ⊤
+example (s : SemanticProfile) :
+    (s.setRuntimeExprDepth 0).exprDepth = ↑(0 : ℕ) := rfl
+example (s : SemanticProfile) :
+    (s.setRuntimeExprDepth 0).exprDepth ≠ (⊤ : WithTop ℕ) := by
+  simp [SemanticProfile.setRuntimeExprDepth]
+
+-- Runtime set to 10 gives finite 10
+example (s : SemanticProfile) :
+    (s.setRuntimeExprDepth 10).exprDepth = ↑(10 : ℕ) := rfl
+
+-- Runtime 0 is NOT compile-time representable
+example (s : SemanticProfile) :
+    ¬ IsCompileImage (s.setRuntimeExprDepth 0).exprDepth :=
+  s.setRuntimeExprDepth_zero_not_compileImage
+
+-- Runtime positive IS compile-time representable
+example (s : SemanticProfile) :
+    IsCompileImage (s.setRuntimeExprDepth 10).exprDepth :=
+  s.setRuntimeExprDepth_pos_compileImage 9
+
+-- Setter monotone: 5 relaxes 3
+example (s : SemanticProfile) :
+    (s.setRuntimeExprDepth 5).Relaxes (s.setRuntimeExprDepth 3) :=
+  SemanticProfile.setRuntimeExprDepth_mono (by omega)
+
+-- ---- SemanticWithinLimits ----
+
+-- Typeclass instance resolves
+#check (inferInstance : Decidable (SemanticWithinLimits FragmentMetrics.empty
+    LimitProfile.default.toSemantic))
+
+-- Empty fragment always passes
+example (s : SemanticProfile) : SemanticWithinLimits FragmentMetrics.empty s :=
+  SemanticWithinLimits.empty s
+
+-- Monotonicity: wider profile accepts more
+example (m : FragmentMetrics) (t s : SemanticProfile)
+    (h : SemanticWithinLimits m t) (rel : s.Relaxes t) :
+    SemanticWithinLimits m s :=
+  h.mono rel
+
+-- Equivalence with EffectiveWithinLimits on compile-time profiles
+example (m : FragmentMetrics) (p : LimitProfile) :
+    SemanticWithinLimits m p.toSemantic ↔ EffectiveWithinLimits m p :=
+  semanticWithinLimits_iff_effective m p
+
+-- Default profile equivalence chain:
+-- WithinLimits ↔ EffectiveWithinLimits ↔ SemanticWithinLimits
+example (m : FragmentMetrics) :
+    SemanticWithinLimits m LimitProfile.default.toSemantic ↔
+    WithinLimits m .default := by
+  rw [semanticWithinLimits_iff_effective]
+  exact effectiveWithinLimits_iff_default m
+
+-- Runtime-modified profile: depth 0 rejects expr height > 0
+example : ¬ SemanticWithinLimits
+    { FragmentMetrics.empty with exprHeight := some 1 }
+    (LimitProfile.default.toSemantic.setRuntimeExprDepth 0) := by
+  intro ⟨h, _⟩
+  simp [checkSemanticBound, SemanticProfile.setRuntimeExprDepth] at h
+
+-- Runtime-modified profile: depth 10 accepts expr height ≤ 10
+example : SemanticWithinLimits
+    { FragmentMetrics.empty with exprHeight := some 10 }
+    (LimitProfile.default.toSemantic.setRuntimeExprDepth 10) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+  simp [checkSemanticBound, checkMetric, SemanticProfile.setRuntimeExprDepth,
+    LimitProfile.toSemantic, compileEncode, LimitProfile.default,
+    FragmentMetrics.empty]
+
 end ConfigChecks

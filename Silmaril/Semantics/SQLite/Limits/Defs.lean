@@ -176,9 +176,18 @@ def LimitProfile.set (p : LimitProfile) (id : LimitId) (val : Nat) : LimitProfil
   | .triggerDepth => { p with triggerDepth := val }
   | .workerThreads => { p with workerThreads := val }
 
-/-- A profile where every `sqlite3_limit()` value is at least as large
-    as in the other. Hard limits are compared componentwise.
-    Uses component-wise comparison for decidability (avoids `∀ LimitId`). -/
+/-- Raw numeric ordering: `wider.Relaxes stricter` holds when every field
+    in `wider` is `≥` the corresponding field in `stricter`.
+
+    **This is NOT the restrictiveness order** for zero-disabled fields
+    (`exprDepth`, `compoundSelect`, `vdbeOp`, `triggerDepth`), where
+    compile-time 0 means "checking code not compiled" = no limit
+    (most permissive), yet `0 ≤ 1000` in `ℕ`. Use `SemanticProfile.Relaxes`
+    for the restrictiveness-correct lattice order on those fields.
+
+    The parameter names `wider`/`stricter` are accurate only when all
+    zero-disabled fields are positive; they are retained as a boundary
+    utility for contract checking. -/
 structure LimitProfile.Relaxes (wider stricter : LimitProfile) : Prop where
   length : stricter.length ≤ wider.length
   sqlLength : stricter.sqlLength ≤ wider.sqlLength

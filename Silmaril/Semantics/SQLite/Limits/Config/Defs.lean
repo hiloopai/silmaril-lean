@@ -786,6 +786,142 @@ example (n : ℕ) (hn : 0 < n) :
 end SemanticExamples
 
 -- ============================================================
+-- § 3f  Compile-Time Image Characterization
+-- ============================================================
+
+/-- A `WithTop ℕ` value is in the image of `compileEncode` iff it is
+    `⊤` (disabled) or `↑n` with `n > 0` (positive finite limit).
+
+    `↑0` (finite zero) is a valid **runtime** limit — it means "most
+    restrictive" in a build where checking is compiled — but it is NOT
+    producible by compile-time encoding, since `compileEncode 0 = ⊤`.
+
+    This characterizes the representable effective values for compile-time
+    profiles. After a runtime override via `sqlite3_limit()`, the value
+    can be any `↑n` including `↑0`. -/
+def IsCompileImage (v : WithTop ℕ) : Prop :=
+  v = ⊤ ∨ ∃ n : ℕ, 0 < n ∧ v = ↑n
+
+instance (v : WithTop ℕ) : Decidable (IsCompileImage v) := by
+  unfold IsCompileImage
+  cases v with
+  | top => exact .isTrue (Or.inl rfl)
+  | coe n =>
+    cases n with
+    | zero =>
+      apply Decidable.isFalse
+      rintro (h | ⟨m, hm, h⟩)
+      · exact WithTop.coe_ne_top h
+      · exact absurd (WithTop.coe_injective h) (by omega)
+    | succ k =>
+      exact .isTrue (Or.inr ⟨k+1, Nat.succ_pos k, rfl⟩)
+
+/-- Every compile-time value encodes to a representable effective value. -/
+theorem isCompileImage_encode (n : ℕ) : IsCompileImage (compileEncode n) := by
+  cases n with
+  | zero => exact Or.inl (by simp [compileEncode])
+  | succ k => exact Or.inr ⟨k+1, Nat.succ_pos k, by simp [compileEncode]⟩
+
+/-- Finite zero is NOT in the compile-time image. -/
+theorem not_isCompileImage_coe_zero :
+    ¬ IsCompileImage (↑(0 : ℕ) : WithTop ℕ) := by
+  rintro (h | ⟨n, hn, h⟩)
+  · exact WithTop.coe_ne_top h
+  · exact absurd (WithTop.coe_injective h) (by omega)
+
+/-- `encode ∘ decode = id` exactly on the compile-time image. -/
+theorem compileEncode_decode_eq_iff (v : WithTop ℕ) :
+    compileEncode (compileDecode v) = v ↔ IsCompileImage v := by
+  constructor
+  · intro h; cases v with
+    | top => exact Or.inl rfl
+    | coe n => cases n with
+      | zero => simp [compileDecode, compileEncode] at h
+      | succ k => exact Or.inr ⟨k+1, Nat.succ_pos k, rfl⟩
+  · intro h; rcases h with rfl | ⟨n, hn, rfl⟩
+    · exact compileEncode_decode_top
+    · exact compileEncode_decode_pos hn
+
+/-- `toSemantic` produces compile-image values for all zero-disabled fields. -/
+theorem LimitProfile.toSemantic_exprDepth_compileImage (p : LimitProfile) :
+    IsCompileImage p.toSemantic.exprDepth :=
+  isCompileImage_encode p.exprDepth
+
+-- ============================================================
+-- § 3g  Semantic Bound Checking
+-- ============================================================
+
+/-- Check one `Option Nat` metric against a `WithTop ℕ` semantic bound.
+    * `⊤` bound (no limit) → always passes
+    * `none` metric (not applicable) → always passes
+    * `some n` vs `↑b` → `n ≤ b`
+
+    This is the semantic counterpart of `checkEffective`; both functions
+    agree on values in the compile-time image (`compileEncode` output).
+    For `↑0` (runtime-only), `checkSemanticBound (some 1) (↑0) = false`:
+    a runtime limit of 0 rejects expressions of depth > 0. This differs
+    from `checkEffective`'s treatment of compile-time 0 (via
+    `effectiveBound .zeroDisables 0 = none` → passes everything).
+
+    **Do not equate these two checks.** `checkSemanticBound` works on
+    any `WithTop ℕ` value (compile-time or runtime). `checkEffective`
+    with `effectiveBound` is only correct for compile-time sentinel
+    values where 0 means "disabled". -/
+def checkSemanticBound (metric : Option Nat) (bound : WithTop ℕ) : Bool :=
+  match metric, bound with
+  | _, none => true       -- ⊤ = no limit
+  | none, _ => true       -- metric not applicable
+  | some n, some b => n ≤ b
+
+-- ============================================================
+-- § 3h  Expression-Depth Runtime Setter Seam
+-- ============================================================
+
+/-- Semantic effect of `sqlite3_limit(db, SQLITE_LIMIT_EXPR_DEPTH, val)`
+    at runtime, when the build has expression-depth checking compiled in.
+
+    The runtime setter stores `val` directly in `db->aLimit[]`. The
+    runtime check in `sqlite3ExprCheckHeight` is `nHeight > mxHeight`
+    with **no zero guard**: setting `val = 0` makes the check trigger on
+    any expression of depth > 0, i.e., finite 0 is the most restrictive.
+
+    This setter is specific to `exprDepth`. Other zero-disabled fields
+    (`compoundSelect`, `vdbeOp`, `triggerDepth`) may have different
+    runtime behavior in different SQLite versions; this model does not
+    generalize to them without per-field source verification.
+
+    Ref: SQLite 3.51.0 `src/expr.c` `sqlite3ExprCheckHeight`:
+         `#if SQLITE_MAX_EXPR_DEPTH>0` → `if(nHeight>mxHeight)` -/
+def SemanticProfile.setRuntimeExprDepth (s : SemanticProfile) (val : ℕ) :
+    SemanticProfile :=
+  { s with exprDepth := ↑val }
+
+/-- A runtime-set exprDepth of 0 produces `↑0`, which is NOT in the
+    compile-time image. This is the representational gap: compile-time
+    0 means disabled (⊤), runtime 0 means most restrictive (↑0). -/
+theorem SemanticProfile.setRuntimeExprDepth_zero_not_compileImage
+    (s : SemanticProfile) :
+    ¬ IsCompileImage (s.setRuntimeExprDepth 0).exprDepth :=
+  not_isCompileImage_coe_zero
+
+/-- A runtime-set exprDepth of `n+1` IS in the compile-time image. -/
+theorem SemanticProfile.setRuntimeExprDepth_pos_compileImage
+    (s : SemanticProfile) (n : ℕ) :
+    IsCompileImage (s.setRuntimeExprDepth (n+1)).exprDepth :=
+  Or.inr ⟨n+1, Nat.succ_pos n, rfl⟩
+
+/-- The runtime exprDepth setter is monotone: larger val → more permissive.
+    `setRuntimeExprDepth b` relaxes `setRuntimeExprDepth a` when `a ≤ b`. -/
+theorem SemanticProfile.setRuntimeExprDepth_mono {s : SemanticProfile}
+    {a b : ℕ} (h : a ≤ b) :
+    (s.setRuntimeExprDepth b).Relaxes (s.setRuntimeExprDepth a) := by
+  refine ⟨le_refl _, le_refl _, le_refl _, ?_, le_refl _, le_refl _,
+    le_refl _, le_refl _, le_refl _, le_refl _, le_refl _, le_refl _, le_refl _⟩
+  -- exprDepth: show ↑a ≤ ↑b in WithTop ℕ
+  show (↑a : WithTop ℕ) ≤ ↑b
+  exact WithTop.coe_le_iff.mpr (fun c hc => by norm_cast at hc; omega)
+
+-- ============================================================
 -- § 4  Source-Documented Compile-Time Bounds
 -- ============================================================
 

@@ -40,10 +40,18 @@ The host-parameter adapter (`Adapter/HostParam/Defs.lean`) checks
 policy. The effective and raw bounds coincide for this field, so the
 existing `fromMaxSlot_within` theorem works for both predicates.
 
+## Semantic acceptance
+
+`SemanticWithinLimits` is the **primary acceptance predicate** for
+semantic profiles. It uses `WithTop ℕ` ≤ directly and is monotone in
+`SemanticProfile.Relaxes` without qualifications. For compile-time
+profiles, it is equivalent to `EffectiveWithinLimits` via `toSemantic`.
+
 ## Reference
 
-* `src/expr.c` `exprCheckHeight`: `if(pParse->nHeight>db->aLimit[..] && db->aLimit[..]>0)`
-* `src/select.c`: compound select enforcement with `>0` guard
+* `src/expr.c` `sqlite3ExprCheckHeight`: `#if SQLITE_MAX_EXPR_DEPTH>0`
+  (compile-time guard), then `if(nHeight>mxHeight)` — no runtime zero guard
+* `src/select.c`: compound select enforcement with compile-time `#if>0` guard
 -/
 
 @[expose] public section
@@ -274,5 +282,150 @@ theorem default_pos_compoundSelect : 0 < LimitProfile.default.compoundSelect := 
 theorem effectiveWithinLimits_iff_default (m : FragmentMetrics) :
     EffectiveWithinLimits m .default ↔ WithinLimits m .default :=
   effectiveWithinLimits_iff_of_pos default_pos_exprDepth default_pos_compoundSelect
+
+-- ============================================================
+-- § 8  Semantic WithinLimits
+-- ============================================================
+
+/-- `SemanticWithinLimits m s` holds when every applicable metric in `m`
+    is within the semantic limit of profile `s`.
+
+    For the two AST-checked zero-disabled fields (`exprDepth`,
+    `compoundSelect`), the bound is `WithTop ℕ`:
+    * `⊤` → passes everything (no limit compiled)
+    * `↑b` → metric must be `≤ b` (including `↑0` = rejects all)
+
+    For all other AST-checked fields, the bound is plain `ℕ`, checked
+    with `checkMetric` as in `WithinLimits`.
+
+    **This is the primary acceptance predicate** for semantic profiles.
+    It is monotone in the semantic order (`SemanticProfile.Relaxes`)
+    without qualifications — unlike `EffectiveWithinLimits`, which
+    requires `effectiveFieldRelaxes` for the zero-disabled fields.
+
+    For compile-time profiles, use `LimitProfile.toSemantic` to convert
+    and then apply this predicate. For runtime-modified profiles (after
+    `sqlite3_limit()`), work directly in `SemanticProfile`. -/
+def SemanticWithinLimits (m : FragmentMetrics) (s : SemanticProfile) : Prop :=
+  checkSemanticBound m.exprHeight s.exprDepth = true ∧
+  checkSemanticBound m.compoundSelectTerms s.compoundSelect = true ∧
+  checkMetric m.maxFunctionArity s.functionArg = true ∧
+  checkMetric m.joinSources s.hard.joinTableCap = true ∧
+  checkMetric m.maxHostParamIndex s.variableNumber = true ∧
+  checkMetric m.projectionWidth s.column = true ∧
+  checkMetric m.groupByCount s.column = true ∧
+  checkMetric m.orderByCount s.column = true ∧
+  checkMetric m.insertValueCount s.column = true ∧
+  checkMetric m.updateSetCount s.column = true
+
+instance (m : FragmentMetrics) (s : SemanticProfile) :
+    Decidable (SemanticWithinLimits m s) :=
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
+
+-- ============================================================
+-- § 9  Semantic WithinLimits: Monotonicity
+-- ============================================================
+
+/-- `checkSemanticBound` is monotone in the bound: larger bound → passes
+    more metrics. -/
+private theorem checkSemanticBound_mono {m : Option Nat} {a b : WithTop ℕ}
+    (hab : a ≤ b) (h : checkSemanticBound m a = true) :
+    checkSemanticBound m b = true := by
+  cases m with
+  | none =>
+    -- none metric always passes regardless of bound
+    cases b with
+    | top => rfl
+    | coe _ => rfl
+  | some n =>
+    cases b with
+    | top =>
+      -- ⊤ bound always passes
+      rfl
+    | coe b' =>
+      cases a with
+      | top =>
+        -- ⊤ ≤ ↑b' is impossible
+        exact absurd hab (not_le.mpr (WithTop.coe_lt_top b'))
+      | coe a' =>
+        simp only [checkSemanticBound, decide_eq_true_eq] at h ⊢
+        have hab' : a' ≤ b' := by exact_mod_cast hab
+        exact le_trans h hab'
+
+/-- `SemanticWithinLimits` is monotone in the semantic order: if
+    `s` relaxes `t` and metrics satisfy `t`, they satisfy `s`.
+
+    This is the key advantage of the semantic representation: monotonicity
+    holds unconditionally, without the `effectiveFieldRelaxes` qualifications
+    needed for `EffectiveWithinLimits`. -/
+theorem SemanticWithinLimits.mono {m : FragmentMetrics} {t s : SemanticProfile}
+    (h : SemanticWithinLimits m t) (rel : s.Relaxes t) :
+    SemanticWithinLimits m s := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  exact ⟨checkSemanticBound_mono rel.exprDepth h1,
+         checkSemanticBound_mono rel.compoundSelect h2,
+         checkMetric_mono' rel.functionArg h3,
+         checkMetric_mono' rel.joinTableCap h4,
+         checkMetric_mono' rel.variableNumber h5,
+         checkMetric_mono' rel.column h6,
+         checkMetric_mono' rel.column h7,
+         checkMetric_mono' rel.column h8,
+         checkMetric_mono' rel.column h9,
+         checkMetric_mono' rel.column h10⟩
+
+-- ============================================================
+-- § 10  Semantic WithinLimits: Empty Fragment
+-- ============================================================
+
+/-- The empty fragment satisfies `SemanticWithinLimits` for any profile. -/
+theorem SemanticWithinLimits.empty (s : SemanticProfile) :
+    SemanticWithinLimits FragmentMetrics.empty s := by
+  simp only [SemanticWithinLimits, FragmentMetrics.empty,
+    checkMetric, checkSemanticBound]
+  cases s.exprDepth <;> cases s.compoundSelect <;> simp
+
+-- ============================================================
+-- § 11  Equivalence with EffectiveWithinLimits on Compile Profiles
+-- ============================================================
+
+/-- `checkSemanticBound` on a compile-encoded value equals `checkEffective`
+    with `effectiveBound .zeroDisables`. This is the per-field equivalence
+    between semantic and effective checking for compile-time profiles. -/
+private theorem checkSemanticBound_compileEncode (metric : Option Nat) (n : ℕ) :
+    checkSemanticBound metric (compileEncode n)
+    = checkEffective metric (effectiveBound .zeroDisables n) := by
+  cases n with
+  | zero =>
+    -- compileEncode 0 = ⊤ = none, effectiveBound .zeroDisables 0 = none
+    simp only [compileEncode, effectiveBound, ite_true]
+    cases metric with
+    | none => rfl
+    | some _ => rfl
+  | succ k =>
+    -- compileEncode (k+1) = some (k+1), effectiveBound (k+1) = some (k+1)
+    simp only [compileEncode, effectiveBound, Nat.succ_ne_zero, ite_false]
+    cases metric with
+    | none => rfl
+    | some _ => rfl
+
+/-- For compile-time profiles, `SemanticWithinLimits` on the semantic
+    representation is equivalent to `EffectiveWithinLimits` on the raw
+    representation.
+
+    This bridges the two predicates: use `EffectiveWithinLimits` with raw
+    `LimitProfile` values (compile-time defaults), and `SemanticWithinLimits`
+    with `SemanticProfile` (after runtime overrides or lattice operations).
+
+    **Scope:** this equivalence holds only for profiles produced by
+    `toSemantic` (compile-time interpretation). After a runtime override
+    produces `↑0` for a zero-disabled field, `SemanticWithinLimits`
+    correctly rejects metrics exceeding 0, while `EffectiveWithinLimits`
+    with raw 0 would incorrectly treat it as disabled. -/
+theorem semanticWithinLimits_iff_effective (m : FragmentMetrics)
+    (p : LimitProfile) :
+    SemanticWithinLimits m p.toSemantic ↔ EffectiveWithinLimits m p := by
+  unfold SemanticWithinLimits EffectiveWithinLimits
+  dsimp only [LimitProfile.toSemantic]
+  simp only [checkSemanticBound_compileEncode]
 
 end Silmaril.SQLite.Limits
