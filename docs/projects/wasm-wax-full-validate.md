@@ -253,8 +253,8 @@ group satisfies `RecGroupDescriptorsOk`. Two leaves are stated as `Bool`s:
 - `TypeEnv.defSub`, the subtyping of defined types itself.
 
 The run-time `checkWf` drops out by `checkTypes_eq_checkTypeDefs`. The layers have their own statements
-(`checkTypeDef_ok_iff`, `checkMembers_ok_iff`, `checkGroups_ok_iff`). `checkDecls` is not
-characterized: it stays an executable check, and the module statements are unchanged.
+(`checkTypeDef_ok_iff`, `checkMembers_ok_iff`, `checkGroups_ok_iff`). `checkDecls` is
+characterized separately (`DeclSection`, below). The module statements are unchanged.
 `TypeSection/Tests` derives the judgement from the checker on a descriptor group, the
 checker from a hand-proved judgement, and rejects a later supertype and a non-reciprocal
 descriptor clause.
@@ -282,12 +282,13 @@ descriptor clause.
   siblings). `checkDecls_ok_iff`: for a module context, the laws follow from
   `checkTypes m.types = .ok ()`, the only hypothesis.
 
-The limits leaves are the judgements `TableLimitsOk` and `MemLimitsOk`. These leaves stay
-Boolean functions of the context, because they have no Prop counterpart: `constInstr`
-(a syntactic class of instructions), `C.valOk` and `C.heapOk` (type indices in range),
-`(C.funcType? t).isSome` (`t` defines a function type) and `C.sub` (subtyping). The type
-section (`checkTypes`) is not characterized here, and the module theorems are unchanged:
-they still state `checkDecls` as an executable condition. `DeclSection/Tests` derives
+The limits leaves are the judgements `TableLimitsOk` and `MemLimitsOk`. These leaves are
+stated as Boolean functions of the context, as their definitions give them, with no
+propositional counterpart in this module: `constInstr` (a syntactic class of instructions),
+`C.valOk` and `C.heapOk` (type indices in range), `(C.funcType? t).isSome` (`t` defines a
+function type) and `C.sub` (subtyping). The type section (`checkTypes`) is characterized
+separately (`TypeSection`, above). The module theorems are unchanged: they still state
+`checkTypes` and `checkDecls` as executable conditions. `DeclSection/Tests` derives
 `DeclsOk` for a module with an imported global, a table with an initializer, a memory, a
 global whose initializer reads the import, active element and data segments, exports and
 a start function. It proves two `ConstOk` facts by hand, with their `BodyB` derivations, and

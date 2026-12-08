@@ -21,10 +21,10 @@ function. `Thms` proves that the checker decides them in lawful contexts.
 * `DeclsOk m C`: one field per loop of `checkDecls`.
 
 The limits leaves are the judgements `TableLimitsOk` and `MemLimitsOk` (`Limits.Defs`).
-These leaves stay Boolean functions of the context, because they have no Prop
-counterpart: `constInstr` (a syntactic instruction class), `C.valOk` and `C.heapOk`
+These leaves are stated here as Boolean functions of the context, as their definitions
+give them: `constInstr` (a syntactic instruction class), `C.valOk` and `C.heapOk`
 (type indices in range), `(C.funcType? t).isSome` (`t` defines a function type) and
-`C.sub` (subtyping).
+`C.sub` (subtyping). No propositional counterpart is given for them in this module.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Validate
