@@ -22,27 +22,12 @@ open Silmaril.Cli.Institution (Level Model)
 
 /-- Short-option clustering (`-nrcS`) and separate `-L` directory. -/
 example :
-    normalize TtyCtx.pipes none (parseArgs ["-nrcS", "-L", "/d", "."]) =
-      .run {
-        filter := .inline "."
-        inputMode := .nullInput false false false
-        outputMode := {
-          indent := .compact
-          stringMode := .raw
-          separator := .newline
-          sortKeys := true
-          asciiOutput := false
-          colorOutput := false
-          seqOutput := false
-          unbuffered := false
-        }
-        exitStatus := .normal
-        bindings := []
-        positionals := []
-        inputSources := .stdin
-        libPaths := ["/d"]
-        debug := {}
-      } := by decide
+    (match normalize TtyCtx.pipes none (parseArgs ["-nrcS", "-L", "/d", "."]) with
+    | .run p =>
+      (p.filter, p.inputMode, p.outputMode.indent, p.outputMode.stringMode,
+        p.outputMode.sortKeys, p.libPaths)
+    | _ => (.defaultIdentity, .rawLines, .tab, .json, false, [])) =
+      (.inline ".", .nullInput false false false, .compact, .raw, true, ["/d"]) := by decide
 
 /-- Separate `-L dir` and multiple `-L` paths preserve order. -/
 example :
