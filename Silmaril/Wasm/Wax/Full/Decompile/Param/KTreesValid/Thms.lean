@@ -27,7 +27,8 @@ Production `Resolve.module_ {}` resolves that module (#9867/#9886). Function `i`
   this in the kernel;
 * **exports:** the names must be distinct. Export indices are in range by construction.
 
-`kTreeTyped_iff` shows that `KTreeTyped` is the existing decidable `callsOk`.
+`kTreeTyped_iff` shows that `KTreeTyped` is the existing decidable `callsOk`; `ktreesTyped_iff`
+lifts this to the family, `KTreesTyped fs ↔ callsOk fs = true`.
 
 **Results.** None has a fuel premise, a size bound or a validator-success premise.
 * `resolve_ktreesLowered_typed`: typed trees resolve. Calls below the function count suffice
@@ -58,6 +59,10 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Validate
 theorem kTreeTyped_iff {ws : List Silmaril.Wasm.IntType} {t : Silmaril.Wasm.IntType}
     (c : KTree t) : KTreeTyped ws c ↔ c.callsOk ws = true :=
   Proofs.Wasm.Wax.Full.Decompile.Param.KTreesValidP.kTreeTyped_iff c
+
+/-- The family-level judgement is the existing decidable `callsOk`. -/
+theorem ktreesTyped_iff (fs : List (String × KFn)) : KTreesTyped fs ↔ callsOk fs = true := by
+  simp [KTreesTyped, callsOk, kTreeTyped_iff]
 
 /-- The family's type section is valid. -/
 theorem checkTypes_multiPayload (fs : List (String × MFn)) (R : MFn → List Target.BInstr) :
