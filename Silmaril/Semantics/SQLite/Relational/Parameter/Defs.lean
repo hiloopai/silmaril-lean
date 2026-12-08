@@ -522,4 +522,96 @@ def enrichParam {n : Nat} (ctx : ParamContext n) (i : Fin n) :
     ResolvedParam n String :=
   ⟨i, (ctx.slot i).representativeName⟩
 
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Literal Leaf Sum (coordinate with 96a2a474 tiny SELECT)
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-! ### Parameterized literal leaf
+
+The tiny SELECT fragment (`Silmaril.Relational.Select`, 96a2a474) parameterizes
+`Expr Col Lit` over a literal type `Lit` with an interpretation function
+`interpLit : Lit → V`. To model expressions that contain both scalar constants
+and already-resolved host parameter references, instantiate `Lit` with
+`ParamLit Scalar n`:
+
+- `ParamLit.scalar v` — a scalar literal (e.g. an integer, text, NULL)
+- `ParamLit.param i` — a resolved parameter slot (`Fin n`)
+
+The evaluator's `interpLit` becomes `ParamLit.interp interpScalar binding`,
+which passes scalar values through and looks up parameter slots in the
+binding vector. This keeps slot allocation and resolution in this module's
+core (`resolveTokens`, `PartialBinding`, `TotalBinding`) while the tiny
+SELECT sees only resolved indices through its `Lit` parameter.
+
+When `n = 0` the `param` branch is unreachable (`Fin 0` is empty), so
+`ParamLit Scalar 0` is effectively `Scalar` — the parameter-free case,
+matching the `Param = Empty` / `Col = Empty` pattern of both ASTs. -/
+
+/-- A literal leaf that is either a scalar constant or a resolved parameter
+reference. Instantiate `Lit := ParamLit Scalar n` in the tiny SELECT's
+`Expr Col Lit` to represent expressions whose leaves are either concrete
+values or bound parameter slots.
+
+The `Scalar` type is the base literal type (e.g. `SqlValue`, `Literal`).
+The parameter index `Fin n` is the resolved 0-based slot from this module's
+resolution pipeline. -/
+inductive ParamLit (Scalar : Type) (n : Nat) where
+  /-- A concrete scalar literal. -/
+  | scalar (value : Scalar)
+  /-- A resolved parameter reference into a binding vector. -/
+  | param (index : Fin n)
+  deriving DecidableEq, Repr
+
+/-- Interpret a `ParamLit` by passing scalars through an interpretation
+function and looking up parameters in a total binding. This is the
+`interpLit` argument for the tiny SELECT's evaluator:
+
+```
+Expr.eval lookupCol (ParamLit.interp interpScalar binding)
+``` -/
+def ParamLit.interp {Scalar : Type} {n : Nat} {V : Type}
+    (interpScalar : Scalar → V) (binding : TotalBinding n V) :
+    ParamLit Scalar n → V
+  | .scalar v => interpScalar v
+  | .param i  => binding.value i
+
+/-- Interpret against a partial binding, substituting a default value for
+unbound slots. This models SQLite's runtime semantics where unbound
+parameters read as NULL. -/
+def ParamLit.interpPartial {Scalar : Type} {n : Nat} {V : Type}
+    (interpScalar : Scalar → V) (binding : PartialBinding n V)
+    (nullValue : V) : ParamLit Scalar n → V
+  | .scalar v => interpScalar v
+  | .param i  => (binding.value i).getD nullValue
+
+/-- Map over the parameter index, preserving scalar literals. This is the
+`Lit`-level analogue of the canonical AST's `Expr.mapParam`. -/
+def ParamLit.mapParam {Scalar : Type} {n m : Nat} (f : Fin n → Fin m) :
+    ParamLit Scalar n → ParamLit Scalar m
+  | .scalar v => .scalar v
+  | .param i  => .param (f i)
+
+/-- Map over the scalar type, preserving parameter references. -/
+def ParamLit.mapScalar {A B : Type} {n : Nat} (f : A → B) :
+    ParamLit A n → ParamLit B n
+  | .scalar v => .scalar (f v)
+  | .param i  => .param i
+
+/-- Inject a plain scalar value. -/
+def ParamLit.ofScalar {Scalar : Type} {n : Nat} (v : Scalar) :
+    ParamLit Scalar n :=
+  .scalar v
+
+/-- Inject a parameter reference. -/
+def ParamLit.ofParam {Scalar : Type} {n : Nat} (i : Fin n) :
+    ParamLit Scalar n :=
+  .param i
+
+/-- Extract the scalar value from a parameter-free literal. When `n = 0`
+the `param` branch is unreachable, so every `ParamLit Scalar 0` is a
+scalar — the parameter-free case. -/
+def ParamLit.toScalar {Scalar : Type} : ParamLit Scalar 0 → Scalar
+  | .scalar v => v
+  | .param i  => Fin.elim0 i
+
 end Silmaril.SQLite.Relational.Parameter

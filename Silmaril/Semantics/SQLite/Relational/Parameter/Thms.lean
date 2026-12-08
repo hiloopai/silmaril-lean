@@ -138,4 +138,37 @@ theorem close_unbound {n : Nat} {Value : Type} (nullValue : Value) (i : Fin n) :
     ((PartialBinding.unbound n Value).close nullValue).value i = nullValue := by
   simp [PartialBinding.close, PartialBinding.unbound]
 
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § ParamLit properties
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-- Interpreting a scalar literal ignores the binding. -/
+theorem ParamLit.interp_scalar {Scalar V : Type} {n : Nat}
+    (interpScalar : Scalar → V) (binding : TotalBinding n V) (v : Scalar) :
+    (ParamLit.scalar v).interp interpScalar binding = interpScalar v := by
+  rfl
+
+/-- Interpreting a param literal reads the binding at that slot. -/
+theorem ParamLit.interp_param {Scalar V : Type} {n : Nat}
+    (interpScalar : Scalar → V) (binding : TotalBinding n V) (i : Fin n) :
+    (ParamLit.param i).interp interpScalar binding = binding.value i := by
+  rfl
+
+/-- `mapParam id` is the identity on `ParamLit`. -/
+theorem ParamLit.mapParam_id {Scalar : Type} {n : Nat}
+    (l : ParamLit Scalar n) :
+    l.mapParam id = l := by
+  cases l <;> rfl
+
+/-- `mapScalar id` is the identity on `ParamLit`. -/
+theorem ParamLit.mapScalar_id {Scalar : Type} {n : Nat}
+    (l : ParamLit Scalar n) :
+    l.mapScalar id = l := by
+  cases l <;> rfl
+
+/-- `toScalar` is a left inverse of `ofScalar` at `n = 0`. -/
+theorem ParamLit.toScalar_ofScalar {Scalar : Type} (v : Scalar) :
+    (ParamLit.ofScalar (n := 0) v).toScalar = v := by
+  rfl
+
 end Silmaril.SQLite.Relational.Parameter
