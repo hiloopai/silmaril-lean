@@ -126,7 +126,13 @@ theorem resolveInputMode_streamErrors_implies_stream (sl st seq : Bool) :
   cases sl <;> cases st <;> rfl
 
 theorem resolveInputMode_nullInput (r sl st se seq : Bool) :
-    resolveInputMode true r sl st se seq = .nullInput (st || se) se seq := rfl
+    resolveInputMode true r sl st se seq = .nullInput r sl (st || se) se seq := rfl
+
+theorem pullMode_nullInput_rawLines (st se seq : Bool) :
+    (InputMode.nullInput true false st se seq).pullMode = .rawLines := rfl
+
+theorem pullMode_nullInput_stream (se seq : Bool) :
+    (InputMode.nullInput false false true se seq).pullMode = .jsonStream se seq := rfl
 
 theorem resolveFilterSource_pipes_default :
     resolveFilterSource {} TtyCtx.pipes = some .defaultIdentity := rfl
@@ -177,6 +183,24 @@ theorem computeExitCode_runtimeError (m : ExitStatusMode) (last : LastResult) :
 
 theorem updateLastResult_noOutput (last : LastResult) :
     updateLastResult last .noOutput = last := rfl
+
+theorem updateLastResult_halt_neg1 (last : LastResult) :
+    updateLastResult last (.halt (-1)) = .falsy := rfl
+
+theorem updateLastResult_halt_neg4 (last : LastResult) :
+    updateLastResult last (.halt (-4)) = last := rfl
+
+theorem computeExitCode_exitStatus_halt_neg4_none :
+    computeExitCode .exitStatus (.halt (-4)) .none = 4 := rfl
+
+theorem computeExitCode_exitStatus_halt_neg4_falsy :
+    computeExitCode .exitStatus (.halt (-4)) .falsy = 1 := rfl
+
+theorem computeExitCode_exitStatus_halt_neg4_truthy :
+    computeExitCode .exitStatus (.halt (-4)) .truthy = 0 := rfl
+
+theorem computeExitCode_normal_halt_neg1 (last : LastResult) :
+    computeExitCode .normal (.halt (-1)) last = 0 := rfl
 
 /-! ## Operational and institution level-transfer laws -/
 

@@ -25,7 +25,7 @@ example :
     (match normalize TtyCtx.pipes none (parseArgs ["-nc", "."]) with
     | .run p => (p.filter, p.inputMode, p.outputMode.indent)
     | _ => (.defaultIdentity, .rawLines, .tab)) =
-      (.inline ".", .nullInput false false false, .compact) := by decide
+      (.inline ".", .nullInput false false false false false, .compact) := by decide
 
 example :
     (match normalize TtyCtx.pipes none (parseArgs ["-rS", "."]) with
@@ -166,8 +166,12 @@ inductive ToyProg where
   | emitFalse
   | emitEmpty
   | emitIfTruthy
+  | emitIfFalsy
   | failRuntime
   | haltWith (code : Int)
+  | haltNeg4IfFalsy
+  | pullAllInputs
+  | pullOneInput
 deriving DecidableEq, Repr
 
 /-- Pure byte-level toy `Backend` instantiation for kernel-checked CLI tests:
@@ -200,6 +204,7 @@ def toyBackend : Backend where
         | [102] => .ok [.value (.bool false)]
         | [110] => .ok [.value .null]
         | [116, 102] => .ok [.value (.bool true), .value (.bool false)]
+        | [102, 116] => .ok [.value (.bool false), .value (.bool true)]
         | [98] => .ok [.parseError "unexpected token"]
         | [98, 116] => .ok [.parseError "unexpected token", .value (.bool true)]
         | other => .ok [.value (.bytes other)]
@@ -210,8 +215,13 @@ def toyBackend : Backend where
     | "false" => .ok .emitFalse
     | "empty" => .ok .emitEmpty
     | "select(.)" => .ok .emitIfTruthy
+    | "select(. == false)" => .ok .emitIfFalsy
     | "error" => .ok .failRuntime
     | "halt7" => .ok (.haltWith 7)
+    | "halt-1" => .ok (.haltWith (-1))
+    | "halt-4-on-false" => .ok .haltNeg4IfFalsy
+    | "inputs" => .ok .pullAllInputs
+    | "input" => .ok .pullOneInput
     | _ => .error "compile error"
   runFilter prog v :=
     match prog with
@@ -222,8 +232,17 @@ def toyBackend : Backend where
       match v with
       | .bool true => { outputs := [.bool true] }
       | _ => { outputs := [] }
+    | .emitIfFalsy =>
+      match v with
+      | .bool false => { outputs := [.bool false] }
+      | _ => { outputs := [] }
     | .failRuntime => { term := .runtimeError "boom" }
     | .haltWith c => { term := .halt (some c) (some [104, 10]) }
+    | .haltNeg4IfFalsy =>
+      match v with
+      | .bool true => { outputs := [.bool true] }
+      | _ => { term := .halt (some (-4)) none }
+    | .pullAllInputs | .pullOneInput => { outputs := [] }
   formatValue outMode v :=
     let sep : Bytes :=
       match outMode.separator with
@@ -246,6 +265,23 @@ def toyBackend : Backend where
     | [102] => .ok "false"
     | [46] => .ok "."
     | _ => .error "unsupported toy filter bytes"
+
+/-- Stream-aware variant of `toyBackend` implementing `Backend.runFilterStream` for
+`input` and `inputs` pull across the `InputEvent` stream (including under `-n`). -/
+def toyStreamBackend : Backend :=
+  { toyBackend with
+    runFilterStream := some fun prog v rem =>
+      match prog with
+      | .pullAllInputs =>
+        let pulled := rem.filterMap fun
+          | .value x => some x
+          | .parseError _ => none
+        ({ outputs := pulled }, [])
+      | .pullOneInput =>
+        match rem with
+        | .value x :: rest => ({ outputs := [v, x] }, rest)
+        | _ => ({ outputs := [v] }, rem)
+      | _ => (toyBackend.runFilter prog v, rem) }
 
 /-- Path convention mapping any filename to root `"."`. -/
 def dotConv : PathConv := fun p => some ⟨".", [p]⟩
@@ -308,6 +344,41 @@ example :
 example :
     (exec toyBackend TtyCtx.pipes dotConv
       { args := ["-R", "--raw-output0", "."], stdin := [97, 0, 98] }).exit = 5 := by decide
+
+/-- Oracle-checked exit edge cases: `--seq` with only a parse error (`0` normal, `4` with `-e`),
+`-e` multi-input falsy then empty (`1`), `halt_error(-1)` (`0` normal, `1` with `-e`),
+and `halt_error(-4)` on 2nd input after `true` (`0` with `-e`). -/
+example :
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["--seq", "."], stdin := [98] }).exit = 0 := by decide
+
+example :
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "--seq", "."], stdin := [98] }).exit = 4 := by decide
+
+example :
+    (exec toyBackend TtyCtx.pipes dotConv
+      { args := ["-e", "select(. == false)"], stdin := [102, 116] }).exit = 1 := by decide
+
+example :
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["halt-1"], stdin := [116] }).exit = 0 := by decide
+
+example :
+    (exec toyBackend TtyCtx.pipes dotConv { args := ["-e", "halt-1"], stdin := [116] }).exit = 1 := by decide
+
+example :
+    (exec toyBackend TtyCtx.pipes dotConv
+      { args := ["-e", "halt-4-on-false"], stdin := [116, 102] }).exit = 0 := by decide
+
+/-- Stream-aware seam (`Backend.runFilterStream`): `-n inputs` pulls values from stdin,
+and `input` consumes the next value from the event stream so it is not re-processed. -/
+example :
+    let r := exec toyStreamBackend TtyCtx.pipes dotConv
+      { args := ["-n", "inputs"], stdin := [116, 102] }
+    (r.stdout, r.exit) = ([116, 10, 102, 10], 0) := by decide
+
+example :
+    let r := exec toyStreamBackend TtyCtx.pipes dotConv
+      { args := ["input"], stdin := [116, 102] }
+    (r.stdout, r.exit) = ([116, 10, 102, 10], 0) := by decide
 
 /-! ## Institution satisfaction transfer (`L3 → L2` and `L3 → L1`) -/
 

@@ -102,10 +102,10 @@ def modelingMatrix : List FeatureEntry :=
     ⟨"Early-exit info flags (-h/--help, -V/--version, --build-configuration)", .modeled,
       "Exit 0 immediately during option scan before later errors or missing-filter check."⟩,
     ⟨"Input mode flags (-n, -R, -s, --stream, --stream-errors, --seq)", .modeled,
-      "Normalized into InputMode; -R overrides --stream/--stream-errors; -n feeds null."⟩,
+      "Option normalization only: classifies flags into InputMode (-R overrides --stream/--stream-errors; -n feeds null). Does NOT implement JSON, --stream, or --seq codecs."⟩,
     ⟨"Output formatting flags (-c, --tab, --indent, -r, -j, --raw-output0, -a, -S, -C, -M)",
       .modeled,
-      "Exact precedence: -M > -C > NO_COLOR > tty; last-wins indent; -r -a emits ASCII JSON."⟩,
+      "Option normalization only: exact precedence (-M > -C > NO_COLOR > tty; last-wins indent; -r -a → rawAscii). Does NOT implement JSON/ANSI formatting codecs."⟩,
     ⟨"Variable bindings (--arg, --argjson, --rawfile, --slurpfile) and --args/--jsonargs",
       .modeled,
       "First-wins deduplication by variable name; --args/--jsonargs switch positional mode."⟩,
@@ -113,12 +113,21 @@ def modelingMatrix : List FeatureEntry :=
       "Implicit '.' when no filter and !stdinIsTty || !stdoutIsTty; TTY without filter exits 2."⟩,
     ⟨"Exit status (-e/--exit-status, codes 0..5, multi-input last_result, halt/halt_error)",
       .modeled,
-      "Multi-input empty output preserves prior last_result; exact exit code mapping."⟩,
-    ⟨"JSON parsing, streaming events, --seq parsing, filter compilation/evaluation, formatting",
+      "Multi-input empty output preserves prior last_result; exact exit code mapping verified against pinned jq."⟩,
+    ⟨"JSON, --stream, --stream-errors, --seq, and output formatting codecs",
       .parameterized,
-      "Supplied by Backend so CLI spec is independent of jq query semantics."⟩,
+      "Delegated to Backend.parseJson, Backend.loadSlurpFile, Backend.readInputs, and Backend.formatValue; option normalization alone does not implement any codec."⟩,
+    ⟨"Filter compilation and per-value evaluation",
+      .parameterized,
+      "Delegated to Backend.compile and Backend.runFilter so CLI spec is independent of jq query semantics."⟩,
+    ⟨"Cross-input pull (jq input/inputs builtins, including under -n)",
+      .parameterized,
+      "Optional stream-aware seam Backend.runFilterStream threads remaining InputEvents. When runFilterStream = none, per-value Backend.runFilter excludes input/inputs pull."⟩,
     ⟨"$JQ_COLORS validation and build-configuration text", .parameterized,
       "Invalid $JQ_COLORS writes a non-fatal warning to stderr via Backend.validateJqColors."⟩,
+    ⟨"Cross-input mutable state or side effects beyond input/inputs and stderr/debug",
+      .notModeled,
+      "Excluded by the pure Backend interface; only input-stream consumption and stderr bytes are modeled."⟩,
     ⟨"--run-tests internal test suite", .notModeled,
       "Parsed into Action.runTests with remaining argv; test runner is out of CLI spec scope."⟩,
     ⟨"--debug-dump-disasm, --debug-trace, --debug-trace=all output", .notModeled,
@@ -160,10 +169,11 @@ inductive Separator where
   | nul
 deriving DecidableEq, Repr, Inhabited
 
-/-- Normalized input reading mode. -/
+/-- Normalized input reading mode (flag classification only; codecs are supplied by `Backend`). -/
 inductive InputMode where
-  /-- `-n`: run filter once with `null`; parser flags still govern `input`/`inputs`. -/
-  | nullInput (stream : Bool) (streamErrors : Bool) (seq : Bool)
+  /-- `-n`: run filter once with `null`; `rawInput`/`slurp`/`stream`/`streamErrors`/`seq`
+  still configure the underlying parser for `input`/`inputs` via `InputMode.pullMode`. -/
+  | nullInput (rawInput : Bool) (slurp : Bool) (stream : Bool) (streamErrors : Bool) (seq : Bool)
   /-- `-R` (without `-s`): each line is a string; `--stream`/`--stream-errors` ignored. -/
   | rawLines
   /-- `-R -s`: entire input stream as one string; `--stream`/`--stream-errors` ignored. -/
@@ -180,15 +190,28 @@ deriving DecidableEq, Repr, Inhabited
 
 /-- Whether the input mode enables streaming JSON parsing. -/
 def InputMode.isStreaming : InputMode → Bool
-  | .nullInput s _ _ => s
+  | .nullInput raw _ s _ _ => !raw && s
   | .jsonStream _ _ | .jsonStreamSlurp _ _ => true
   | .rawLines | .rawSlurp | .jsonValues _ | .jsonSlurp _ => false
 
 /-- Whether the input mode enables RFC 7464 `application/json-seq` (non-fatal parse errors). -/
 def InputMode.isSeq : InputMode → Bool
-  | .nullInput _ _ seq | .jsonValues seq | .jsonSlurp seq
-  | .jsonStream _ seq | .jsonStreamSlurp _ seq => seq
+  | .nullInput raw _ _ _ seq => !raw && seq
+  | .jsonValues seq | .jsonSlurp seq | .jsonStream _ seq | .jsonStreamSlurp _ seq => seq
   | .rawLines | .rawSlurp => false
+
+/-- The underlying stream parser mode used by `input`/`inputs` pull (`main.c` lines 633–639).
+For non-`-n` modes this is the mode itself; for `-n`, it resolves the `-R`/`-s`/`--stream`/`--seq`
+flags that still configure `input_state`. -/
+def InputMode.pullMode : InputMode → InputMode
+  | .nullInput rawInput slurp stream streamErrors seq =>
+    if rawInput then
+      if slurp then .rawSlurp else .rawLines
+    else if stream || streamErrors then
+      if slurp then .jsonStreamSlurp streamErrors seq else .jsonStream streamErrors seq
+    else
+      if slurp then .jsonSlurp seq else .jsonValues seq
+  | other => other
 
 /-- Normalized output formatting configuration. -/
 structure OutputMode where
@@ -556,10 +579,11 @@ def resolveSeparator (rawNoLf rawOutput0 : Bool) : Separator :=
   else if rawNoLf then .none
   else .newline
 
-/-- Resolve normalized input mode (`-n`, `-R`, `-s`, `--stream`, `--stream-errors`, `--seq`). -/
+/-- Resolve normalized input mode (`-n`, `-R`, `-s`, `--stream`, `--stream-errors`, `--seq`).
+This classifies CLI flags only; streaming/JSON/raw codecs are supplied by `Backend.readInputs`. -/
 def resolveInputMode (nullInput rawInput slurp stream streamErrors seq : Bool) : InputMode :=
   if nullInput then
-    .nullInput (stream || streamErrors) streamErrors seq
+    .nullInput rawInput slurp (stream || streamErrors) streamErrors seq
   else if rawInput then
     if slurp then .rawSlurp else .rawLines
   else if stream || streamErrors then
@@ -722,8 +746,14 @@ structure Backend : Type 1 where
   readInputs : InputMode → List (String × Bytes) → Except String (List (InputEvent Val))
   /-- Compile a `jq` filter given source text, resolved bindings, and library search paths. -/
   compile : String → EnvBindings Val → List String → Except String Compiled
-  /-- Evaluate a compiled filter on one input value. -/
+  /-- Evaluate a compiled filter on one input value (pure per-value seam; excludes
+  `input`/`inputs` pull and cross-input state). -/
   runFilter : Compiled → Val → FilterOutcome Val
+  /-- Optional stream-aware filter evaluator supporting `input`/`inputs` pull consumption
+  from the remaining `InputEvent` stream (including under `-n`). When `none`, the CLI
+  engine invokes `runFilter` per value and excludes `input`/`inputs` pull. -/
+  runFilterStream : Option
+    (Compiled → Val → List (InputEvent Val) → FilterOutcome Val × List (InputEvent Val)) := none
   /-- Format one output value into bytes under the normalized `OutputMode`
   (including raw string emission, `--raw-output0` NUL check, `--seq` RS prefix, and separator). -/
   formatValue : OutputMode → Val → Except String Bytes
@@ -837,10 +867,9 @@ def emitOutputs (B : Backend) (outMode : OutputMode) :
     | .error msg =>
       (outAcc, utf8 ("jq: error: " ++ msg ++ "\n"), .runtimeError)
 
-/-- Execute a compiled filter on one input value, returning `(stdout, stderr, ret, halted)`. -/
-def processOne (B : Backend) (outMode : OutputMode) (prog : B.Compiled) (v : B.Val) :
+/-- Format a `FilterOutcome` into `(stdout, stderr, ret, halted)`. -/
+def processOutcome (B : Backend) (outMode : OutputMode) (res : FilterOutcome B.Val) :
     Bytes × Bytes × RetCode × Bool :=
-  let res := B.runFilter prog v
   let (outBytes, fmtErr, emitRet) := emitOutputs B outMode res.outputs [] .noOutput
   match emitRet with
   | .runtimeError => (outBytes, res.stderr ++ fmtErr, .runtimeError, false)
@@ -854,32 +883,46 @@ def processOne (B : Backend) (outMode : OutputMode) (prog : B.Compiled) (v : B.V
       let em := match errMsg with | none => [] | some bs => bs
       (outBytes, res.stderr ++ em, r, true)
 
+/-- Execute a compiled filter on one input value via `Backend.runFilter`. -/
+def processOne (B : Backend) (outMode : OutputMode) (prog : B.Compiled) (v : B.Val) :
+    Bytes × Bytes × RetCode × Bool :=
+  processOutcome B outMode (B.runFilter prog v)
+
 /-- Update `LastResult` from a single input's return code (`main.c` lines 663–664). -/
 def updateLastResult (last : LastResult) (ret : RetCode) : LastResult :=
   match ret with
   | .ok => .truthy
   | .nullOrFalse => .falsy
-  | .halt n => if n ≤ 0 && n != -4 then .truthy else last
+  | .halt n =>
+    if n == -1 then .falsy
+    else if n ≤ 0 && n != -4 then .truthy
+    else last
   | .noOutput | .systemError | .compileError | .runtimeError => last
 
-/-- Process a sequence of `InputEvent`s, preserving `lastResult` across empty-output inputs
-and honoring `--seq` non-fatal parse errors. -/
+/-- Process a sequence of `InputEvent`s with fuel bounded by the initial event count,
+preserving `lastResult` across empty-output inputs, honoring `--seq` non-fatal parse errors,
+and threading remaining events through `Backend.runFilterStream` when present. -/
 def runEventLoop (B : Backend) (outMode : OutputMode) (seqMode : Bool)
     (prog : B.Compiled) :
-    List (InputEvent B.Val) → Bytes → Bytes → RetCode → LastResult →
+    Nat → List (InputEvent B.Val) → Bytes → Bytes → RetCode → LastResult →
     (Bytes × Bytes × RetCode × LastResult)
-  | [], outAcc, errAcc, ret, last => (outAcc, errAcc, ret, last)
-  | .value v :: evs, outAcc, errAcc, _, last =>
-    let (o, e, r, halted) := processOne B outMode prog v
+  | 0, _, outAcc, errAcc, ret, last => (outAcc, errAcc, ret, last)
+  | _ + 1, [], outAcc, errAcc, ret, last => (outAcc, errAcc, ret, last)
+  | fuel + 1, .value v :: evs, outAcc, errAcc, _, last =>
+    let (res, evs') :=
+      match B.runFilterStream with
+      | some f => f prog v evs
+      | none => (B.runFilter prog v, evs)
+    let (o, e, r, halted) := processOutcome B outMode res
     let last' := updateLastResult last r
     if halted then
       (outAcc ++ o, errAcc ++ e, r, last')
     else
-      runEventLoop B outMode seqMode prog evs (outAcc ++ o) (errAcc ++ e) r last'
-  | .parseError msg :: evs, outAcc, errAcc, ret, last =>
+      runEventLoop B outMode seqMode prog fuel evs' (outAcc ++ o) (errAcc ++ e) r last'
+  | fuel + 1, .parseError msg :: evs, outAcc, errAcc, ret, last =>
     if seqMode then
       let warn := utf8 ("jq: ignoring parse error: " ++ msg ++ "\n")
-      runEventLoop B outMode seqMode prog evs outAcc (errAcc ++ warn) ret last
+      runEventLoop B outMode seqMode prog fuel evs outAcc (errAcc ++ warn) ret last
     else
       let err := utf8 ("jq: parse error: " ++ msg ++ "\n")
       (outAcc, errAcc ++ err, .runtimeError, last)
@@ -914,12 +957,25 @@ def execRunPlanWith (B : Backend) (read : String → Option Bytes) (jqColors : O
         | .error msg => { stderr := colorWarn ++ utf8 msg, exit := 3 }
         | .ok compiled =>
           match plan.inputMode with
-          | .nullInput _ _ _ =>
-            let (outB, errB, ret, _) := processOne B plan.outputMode compiled B.nullVal
-            let last := updateLastResult .none ret
-            { stdout := outB
-              stderr := colorWarn ++ errB
-              exit := computeExitCode plan.exitStatus ret last }
+          | .nullInput _ _ _ _ _ =>
+            match B.runFilterStream with
+            | none =>
+              let (outB, errB, ret, _) := processOne B plan.outputMode compiled B.nullVal
+              { stdout := outB
+                stderr := colorWarn ++ errB
+                exit := computeExitCode plan.exitStatus ret .none }
+            | some f =>
+              match loadInputSources read stdinBytes plan.inputSources with
+              | .error msg => { stderr := colorWarn ++ utf8 msg, exit := 2 }
+              | .ok sources =>
+                match B.readInputs plan.inputMode.pullMode sources with
+                | .error msg => { stderr := colorWarn ++ utf8 msg, exit := 2 }
+                | .ok events =>
+                  let (res, _) := f compiled B.nullVal events
+                  let (outB, errB, ret, _) := processOutcome B plan.outputMode res
+                  { stdout := outB
+                    stderr := colorWarn ++ errB
+                    exit := computeExitCode plan.exitStatus ret .none }
           | _ =>
             match loadInputSources read stdinBytes plan.inputSources with
             | .error msg => { stderr := colorWarn ++ utf8 msg, exit := 2 }
@@ -929,7 +985,7 @@ def execRunPlanWith (B : Backend) (read : String → Option Bytes) (jqColors : O
               | .ok events =>
                 let (outB, errB, ret, last) :=
                   runEventLoop B plan.outputMode plan.inputMode.isSeq compiled
-                    events [] [] .noOutput .none
+                    events.length events [] [] .noOutput .none
                 { stdout := outB
                   stderr := colorWarn ++ errB
                   exit := computeExitCode plan.exitStatus ret last }
