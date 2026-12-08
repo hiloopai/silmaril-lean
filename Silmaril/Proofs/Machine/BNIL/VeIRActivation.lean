@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Proofs.Machine.BNIL.VeIRExpr
 import all Silmaril.Proofs.Machine.BNIL.VeIRSound
+import all Silmaril.Proofs.Machine.BNIL.VeIRBuilder
 import all Silmaril.Proofs.Machine.BNIL.VeIRCFG
 import all Silmaril.Proofs.Machine.BNIL.VeIRMemory
 
@@ -431,7 +432,7 @@ private theorem executeParams (slots first base count : Nat) (writes : List Para
 
 private theorem execBody_steps (blocks : Blocks) (returns : Nat) (start : VeIRCore.Frame)
     (ops : List Instruction) (out : VeIRCore.State)
-    (suffix : ∀ j, start.block.body[start.index + j]? = ops[j]?)
+    (suffix : ∀ j instr, ops[j]? = some instr → start.block.body[start.index + j]? = some instr)
     (executed : execBody start.state ops = .ok out) :
     Steps blocks returns start ops.length {start with index := start.index + ops.length, state := out} := by
   induction ops generalizing start with
@@ -439,13 +440,13 @@ private theorem execBody_steps (blocks : Blocks) (returns : Nat) (start : VeIRCo
     cases Except.ok.inj executed
     simpa using Steps.refl (blocks := blocks) (returns := returns) start
   | cons instr ops ih =>
-    have head : start.block.body[start.index]? = some instr := by simpa using suffix 0
+    have head : start.block.body[start.index]? = some instr := by simpa using suffix 0 instr rfl
     change (execInstruction start.state instr >>= (execBody · ops)) = _ at executed
     obtain ⟨mid, first, rest⟩ := veir_except_bind_ok executed
     let next := {start with index := start.index + 1, state := mid}
-    have atTail : ∀ j, next.block.body[next.index + j]? = ops[j]? := by
-      intro j
-      have h := suffix (j + 1)
+    have atTail : ∀ j instr, ops[j]? = some instr → next.block.body[next.index + j]? = some instr := by
+      intro j instr present
+      have h := suffix (j + 1) instr present
       simpa [next, Nat.add_assoc, Nat.add_comm 1 j] using h
     have composed := Steps.next (step_at_instruction head first) (ih next atTail rest)
     simpa [next, Nat.add_assoc, Nat.add_comm 1 ops.length] using composed
@@ -575,7 +576,7 @@ theorem veir_enter_steps {setup body : VeIR.Output} {mod : VeIRModule} {blocks :
   have execs : execBody start.state ops = .ok out := by
     rw [show ops = _ ++ _ from rfl, execBody_append, reset]
     exact written
-  have prefixSteps := execBody_steps blocks mod.returnCount start ops out starts execs
+  have prefixSteps := execBody_steps blocks mod.returnCount start ops out (fun j _ h => (starts j).trans h) execs
   let last := {start with index := start.index + ops.length, state := out}
   have branch : step blocks mod.returnCount last = .ok (.next ⟨dest, 0, out⟩) := by
     apply step_br_empty (by simpa [last] using starts ops.length) _ resolved noArgs
@@ -1139,7 +1140,7 @@ theorem veir_edge_steps {setup body : VeIR.Output} {mod : VeIRModule} {blocks : 
       isLocal fits (match_from_locals (locals.ofMemoryEq sameMem))
       (fun c mem => (relatedPair c (List.mem_reverse.mp mem)).1)
       (fun c mem => vals c (List.mem_reverse.mp mem))
-  have stores := execBody_steps blocks mod.returnCount captured writeOps out atStores writes
+  have stores := execBody_steps blocks mod.returnCount captured writeOps out (fun j _ h => (atStores j).trans h) writes
   let last := {captured with index := captured.index + writeOps.length, state := out}
   have branch : step blocks mod.returnCount last = .ok (.next ⟨endBlock, 0, out⟩) := by
     apply step_br_empty (by simpa [last] using atStores writeOps.length) _ resolve noArgs
@@ -1154,6 +1155,146 @@ theorem veir_edge_steps {setup body : VeIR.Output} {mod : VeIRModule} {blocks : 
   · intro b i h
     rw [outside b i h]
     simp [backingCell, sameMem]
+
+/-- The exact cells written on assignment and return. Result slots below the
+    local slice require only a word store. Local result slots also need their
+    definedness flag, which a caller will read after the callee returns. -/
+structure WriteLocalMatches (first slot : Nat) (word : UInt64) (before after : VeIRCore.State) : Prop where
+  ssa : after.values = before.values
+  foreign : ∀ (b : Buffer), b ≠ .arena → b ≠ .localInit → after.memory[b]? = before.memory[b]?
+  wordCells : ∀ i, backingCell after .arena i = if i = slot then some word else backingCell before .arena i
+  flagCells : ∀ i, backingCell after .localInit i =
+    if first ≤ slot ∧ i = slot then some 1 else backingCell before .localInit i
+
+private theorem reserved_write_emission (s t : VeIR.Output) (slot : Nat) (arg : Ref)
+    (reserved : slot < s.firstLocalSlot) (built : (VeIR.writeLocal slot arg).run s = .ok ((), t)) :
+    InlineEmission s t [.store .i64 arg (slotRef slot)] := by
+  unfold VeIR.writeLocal at built
+  rw [StateT.run_bind] at built
+  obtain ⟨⟨_, mid⟩, write, rest⟩ := veir_except_bind_ok built
+  have word := appendInstruction s mid (.store .i64 arg (slotRef slot)) write
+  have below : ¬ mid.firstLocalSlot ≤ slot := by rw [word.firstLocalSlot]; omega
+  rw [StateT.run_bind, StateT.run_get, pure_bind] at rest
+  simp only [ge_iff_le, below, ite_false] at rest
+  cases Except.ok.inj rest
+  exact ⟨word.block, word.firstLocalSlot, word.constants, word.declared⟩
+
+/-- Execute the actual emitted stores to a local or reserved result slot.
+    Every other backing cell and every SSA lookup retain their values. -/
+theorem veir_writeLocal_steps {setup body : VeIR.Output} {mod : VeIRModule} {blocks : Blocks}
+    (assembly : BodyAssembly setup body mod blocks) (s t : VeIR.Output) (start : VeIRCore.Frame)
+    (layout : MemoryLayout) (slots first capacity slot : Nat) (arg : Ref) (word : UInt64)
+    (point : AtPoint blocks s start) (extension : OutputExtends t body)
+    (pool : ConstantsDeclared s) (constantPrefix : t.constantDecls.toList <+: setup.constantDecls.toList)
+    (firstSlot : s.firstLocalSlot = first) (bounded : slot < slots)
+    (fixed : RuntimeFixed setup layout slots first capacity start.state) (live : start.state.integer w64 arg = .ok word)
+    (built : (VeIR.writeLocal slot arg).run s = .ok ((), t)) :
+    ∃ fuel after, Steps blocks mod.returnCount start fuel after ∧ AtPoint blocks t after ∧
+      RuntimeFixed setup layout slots first capacity after.state ∧ WriteLocalMatches first slot word start.state after.state := by
+  have conclude (ops : List Instruction) (out : VeIRCore.State)
+      (emitted : InlineEmission s t ops) (executed : execBody start.state ops = .ok out)
+      (storage : ActivationStorage slots first out) (related : WriteLocalMatches first slot word start.state out) :
+      ∃ fuel after, Steps blocks mod.returnCount start fuel after ∧ AtPoint blocks t after ∧
+        RuntimeFixed setup layout slots first capacity after.state ∧ WriteLocalMatches first slot word start.state after.state := by
+    obtain ⟨before, found, mapped, index⟩ := point
+    let draft : VeIR.DraftBlock := {before with body := before.body ++ ops.toArray}
+    have foundDraft : t.blocks[t.point]? = some draft := emitted.block _ found
+    obtain ⟨target, targetAt, _, code, _⟩ := veir_finish_body_prefix t setup body mod mod.returnCount t.point draft blocks
+      assembly.header extension foundDraft assembly.assembly assembly.blockMap
+    have same : target = start.block := Option.some.inj (targetAt.symm.trans mapped)
+    have suffix (j : Nat) (instr : Instruction) (inCode : ops[j]? = some instr) :
+        start.block.body[start.index + j]? = some instr := by
+      rw [← same, index]
+      apply code
+      change (before.body ++ ops.toArray)[before.body.size + j]? = some instr
+      rw [Array.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
+      simpa using inCode
+    have steps := execBody_steps blocks mod.returnCount start ops out suffix executed
+    refine ⟨_, _, steps, ⟨draft, foundDraft, mapped, ?_⟩,
+      restore_fixed fixed storage related.ssa related.foreign, related⟩
+    change start.index + ops.length = draft.body.size
+    simp only [draft, index, Array.size_append, List.size_toArray]
+  obtain ⟨mid, writeWord, words⟩ := veir_store_slot start.state slots first slot arg word
+    (activationStorage_fixed fixed) bounded live
+  change execInstruction start.state (.store .i64 arg (slotRef slot)) = .ok mid at writeWord
+  by_cases localSlot : first ≤ slot
+  · obtain ⟨param, pair, oneDecl, code⟩ := appendWriteLocal s t slot arg (firstSlot ▸ localSlot) pool built
+    obtain ⟨slot', arg', one⟩ := param
+    have pairEq : (slot', arg') = (slot, arg) := pair
+    obtain ⟨h₁, h₂⟩ := Prod.mk.inj pairEq
+    subst slot'
+    subst arg'
+    have oneLive := flagLive constantPrefix fixed.constants oneDecl (by decide)
+    obtain ⟨out, writeFlag, flags⟩ := veir_store_init mid slots first slot one 1 words.storage localSlot bounded
+      ((index_preserved words.ssa w8 one).trans oneLive)
+    refine conclude _ out code ?_ flags.storage ⟨flags.ssa.trans words.ssa, ?_, ?_, ?_⟩
+    · change (execInstruction start.state (.store .i64 arg (slotRef slot)) >>= fun next =>
+          execInstruction next (.store .i8 one (initRef slot)) >>= pure) = .ok out
+      change execInstruction mid (.store .i8 one (initRef slot)) = .ok out at writeFlag
+      rw [writeWord]
+      change (execInstruction mid (.store .i8 one (initRef slot)) >>= pure) = .ok out
+      rw [writeFlag]
+      rfl
+    · intro b arena init
+      exact (flags.allocations b init).trans (words.allocations b arena)
+    · intro i
+      rw [flags.cells, words.cells]
+      simp
+    · intro i
+      rw [flags.cells, words.cells]
+      simp [localSlot]
+  · have code := reserved_write_emission s t slot arg (by omega) built
+    refine conclude _ mid code ?_ words.storage ⟨words.ssa, fun b h _ => words.allocations b h, ?_, ?_⟩
+    · change (execInstruction start.state (.store .i64 arg (slotRef slot)) >>= pure) = .ok mid
+      rw [writeWord]
+      rfl
+    · intro i
+      simpa using words.cells .arena i
+    · intro i
+      simpa [localSlot] using words.cells .localInit i
+
+/-- A closed no-argument edge moves control while preserving the whole
+    target state. This includes explicit source traps and return edges. -/
+theorem veir_branch_steps {setup body : VeIR.Output} {mod : VeIRModule} {blocks : Blocks}
+    (assembly : BodyAssembly setup body mod blocks) (s t : VeIR.Output) (start : VeIRCore.Frame)
+    (label : String) (dest : VeIRCore.Block) (point : AtPoint blocks s start) (extension : OutputExtends t body)
+    (built : (VeIR.branch label).run s = .ok ((), t)) (mapped : blocks[label]? = some dest) (noArgs : dest.args = []) :
+    Steps blocks mod.returnCount start 1 ⟨dest, 0, start.state⟩ := by
+  obtain ⟨before, found, active, index⟩ := point
+  cases Except.ok.inj built
+  let closed : VeIR.DraftBlock := {before with term := some (.br ⟨label, []⟩)}
+  have hasTerm : (s.blocks.modify s.point fun b => {b with term := closed.term})[s.point]? = some closed := by
+    simp [closed, Array.getElem?_modify, found]
+  obtain ⟨lowered, resolved, _, _, blockEq⟩ := veir_finish_body_prefix _ setup body mod mod.returnCount s.point
+    closed blocks assembly.header extension hasTerm assembly.assembly assembly.blockMap
+  have compiled : start.block = ⟨before.label, before.args, before.body, .br ⟨label, []⟩⟩ :=
+    (Option.some.inj (active.symm.trans resolved)).trans (blockEq _ rfl)
+  exact .next (step_br_empty (by rw [compiled, index]; simp) (by rw [compiled]) mapped noArgs) (.refl _)
+
+/-- The return suffix writes exactly the destination word and, for a local
+    result, its definedness flag. It then transfers to the caller continuation
+    with every other slot and all source memory intact. -/
+theorem veir_return_suffix_steps {setup body : VeIR.Output} {mod : VeIRModule} {blocks : Blocks}
+    (assembly : BodyAssembly setup body mod blocks) (s t : VeIR.Output) (start : VeIRCore.Frame)
+    (layout : MemoryLayout) (slots first capacity slot : Nat) (arg : Ref) (word : UInt64)
+    (label : String) (dest : VeIRCore.Block) (point : AtPoint blocks s start) (opened : OpenPoint s)
+    (extension : OutputExtends t body) (pool : ConstantsDeclared s)
+    (constantPrefix : t.constantDecls.toList <+: setup.constantDecls.toList)
+    (firstSlot : s.firstLocalSlot = first) (bounded : slot < slots)
+    (fixed : RuntimeFixed setup layout slots first capacity start.state) (live : start.state.integer w64 arg = .ok word)
+    (built : ((do VeIR.writeLocal slot arg; VeIR.branch label : VeIR.Emit Unit).run s) = .ok ((), t))
+    (mapped : blocks[label]? = some dest) (noArgs : dest.args = []) :
+    ∃ fuel out, Steps blocks mod.returnCount start fuel ⟨dest, 0, out⟩ ∧
+      RuntimeFixed setup layout slots first capacity out ∧ WriteLocalMatches first slot word start.state out := by
+  rw [StateT.run_bind] at built
+  obtain ⟨⟨⟨⟩, written⟩, writeRun, branchRun⟩ := veir_except_bind_ok built
+  obtain ⟨_, stillOpen⟩ := openWriteLocal slot arg _ _ _ opened writeRun
+  obtain ⟨closed, _⟩ := veir_terminate_mono (.br ⟨label, []⟩) _ _ _ stillOpen branchRun
+  obtain ⟨_, after, ran, reach, boundedState, write⟩ := veir_writeLocal_steps assembly s written start layout
+    slots first capacity slot arg word point (closed.trans extension) pool (closed.constants.trans constantPrefix)
+    firstSlot bounded fixed live writeRun
+  have branch := veir_branch_steps assembly written t after label dest reach extension branchRun mapped noArgs
+  exact ⟨_, after.state, ran.trans branch, boundedState, write⟩
 
 /-- A semantic trap has reached the application's trap block without
     triggering an error in the target interpreter. -/
@@ -1290,7 +1431,7 @@ private theorem InvocationsAt.traceFits {blocks : Blocks} {setup : VeIR.Output} 
 /-- Compose the invocation blocks through the shared arena. The per-call
     premise starts at the actual `invoke` boundary and includes activation
     entry and return. It is also used for semantic errors and trace overflow. -/
-theorem veir_invocations_steps {p : Program} {layout : MemoryLayout} {setup : VeIR.Output}
+private theorem invocationSuffixSteps {p : Program} {layout : MemoryLayout} {setup : VeIR.Output}
     (blocks : Blocks) (returnCount slots first capacity sourceFuel : Nat)
     (callSteps : ∀ index call remaining partialResult start,
       InvocationsAt blocks setup layout slots first capacity index (call :: remaining) partialResult start →
@@ -1353,5 +1494,41 @@ theorem veir_invocations_steps {p : Program} {layout : MemoryLayout} {setup : Ve
           change state.trace.size ≤ result.state.trace.size at grew
           have full : ¬ result.state.trace.size ≤ capacity := by omega
           simpa only [ite_eq_right full] using trapped
+
+/-- Chain the compiled invocation boundaries for `runInvocations`. Each
+    supplied per-call simulation covers one invocation with a fresh source
+    instruction budget and carries its final memory and trace to the next. -/
+theorem veir_invocations_steps {p : Program} {layout : MemoryLayout} {setup : VeIR.Output}
+    (blocks : Blocks) (returnCount slots first capacity sourceFuel : Nat)
+    (callSteps : ∀ index call remaining partialResult start,
+      InvocationsAt blocks setup layout slots first capacity index (call :: remaining) partialResult start →
+      run p layout call.tag call.target call.args partialResult.state sourceFuel ≠ .error "instruction budget exhausted" →
+      ∃ fuel after, Steps blocks returnCount start fuel after ∧
+        match run p layout call.tag call.target call.args partialResult.state sourceFuel with
+        | .ok (word, state) => if state.trace.size ≤ capacity then
+            InvocationsAt blocks setup layout slots first capacity (index + 1) remaining
+              ⟨partialResult.returns.push word, state⟩ after
+          else AtTrap blocks after
+        | .error _ => AtTrap blocks after)
+    (calls : List Invocation) (initial : Silmaril.Machine.BNIL.State) (target : VeIRCore.Frame)
+    (valid : layout.valid = true)
+    (matched : InvocationsAt blocks setup layout slots first capacity 0 calls ⟨#[], initial⟩ target)
+    (nonBudget : runInvocations p layout calls initial sourceFuel ≠ .error "instruction budget exhausted") :
+    ∃ fuel last, Steps blocks returnCount target fuel last ∧
+      match runInvocations p layout calls initial sourceFuel with
+      | .ok result => if result.state.trace.size ≤ capacity then
+          InvocationsAt blocks setup layout slots first capacity calls.length [] result last
+        else AtTrap blocks last
+      | .error _ => AtTrap blocks last := by
+  have source : runInvocations p layout calls initial sourceFuel =
+      sourceInvocations p layout sourceFuel calls ⟨#[], initial⟩ := by
+    rw [veir_runInvocations_eq_sourceInvocations]
+    simp only [valid, ite_true]
+  rw [source] at nonBudget ⊢
+  obtain ⟨fuel, last, ran, outcome⟩ := invocationSuffixSteps blocks returnCount slots first capacity sourceFuel
+    callSteps 0 calls ⟨#[], initial⟩ target matched nonBudget
+  refine ⟨fuel, last, ran, ?_⟩
+  cases evaluated : sourceInvocations p layout sourceFuel calls ⟨#[], initial⟩ <;>
+    rw [evaluated] at outcome <;> simpa only [Nat.zero_add] using outcome
 
 end Silmaril.Proofs.Machine.BNIL.VeIRSound
