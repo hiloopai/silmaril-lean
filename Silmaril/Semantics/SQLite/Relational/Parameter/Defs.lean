@@ -614,4 +614,96 @@ def ParamLit.toScalar {Scalar : Type} : ParamLit Scalar 0 → Scalar
   | .scalar v => v
   | .param i  => Fin.elim0 i
 
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Bind Adapter (coordinate with Substitution #9840)
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-! ### Connecting SQLite bind calls to substitution environments
+
+The substitution module (`Silmaril.SQLite.Relational.Substitution`, #9840)
+defines:
+
+- `Env P := P → SqlValue` — total binding environment
+- `PartialEnv P := P → Option SqlValue` — partial binding environment
+- `Expr.close (env : Env P) : Expr P → ClosedExpr` — replace params with literals
+- `eval(close env e, row) = evalParameterized env row e` — the core law
+
+This module's concrete SQLite bind model (`PartialBinding`, `TotalBinding`,
+`bindAt` with 1-based index checking) produces the same function types when
+`P = Fin n` and `Value = SqlValue`:
+
+- `TotalBinding n SqlValue` has `.value : Fin n → SqlValue` = `Env (Fin n)`
+- `PartialBinding n SqlValue` has `.value : Fin n → Option SqlValue` = `PartialEnv (Fin n)`
+
+The adapter is structurally trivial: `.value` extraction. No AST types are
+duplicated — the substitution module owns `Expr P`, `close`, `rename`,
+`evalWith` and their laws; this module owns slot allocation, resolution and
+the concrete `sqlite3_bind_*` model.
+
+**Pipeline.** A concrete SQLite prepared statement execution goes through:
+
+1. Parse → surface tokens in expressions
+2. `resolveTokens` → 1-based indices, parameter count `n`
+3. `sqlite3_bind_*` calls → build `PartialBinding n SqlValue` via `bindAt`
+4. Close → `TotalBinding n SqlValue` via `PartialBinding.close .null`
+5. Extract `.value : Fin n → SqlValue` as `Env (Fin n)`
+6. Apply substitution: `Expr.close env e` or `evalParameterized env row e`
+
+Steps 1–4 are owned here; steps 5–6 are owned by the substitution module.
+The handoff is at the `Env (Fin n)` boundary. -/
+
+/-- Extract the total binding function for use as a substitution environment.
+When `Value = SqlValue` and the substitution module's `Env (Fin n)` is
+`Fin n → SqlValue`, this is the identity unwrapping.
+
+```
+-- After building bindings via bindAt and closing:
+let env := totalBinding.toEnv  -- Fin n → SqlValue
+-- Feed to substitution module:
+-- (expr.close env).eval row = expr.evalParameterized env row
+``` -/
+def TotalBinding.toEnv {n : Nat} {Value : Type}
+    (binding : TotalBinding n Value) : Fin n → Value :=
+  binding.value
+
+/-- Extract the partial binding function for use as a partial substitution
+environment. When `Value = SqlValue`, this matches the substitution module's
+`PartialEnv (Fin n) = Fin n → Option SqlValue`. -/
+def PartialBinding.toPartialEnv {n : Nat} {Value : Type}
+    (binding : PartialBinding n Value) : Fin n → Option Value :=
+  binding.value
+
+/-- Build a substitution environment from a partial binding by closing
+unbound slots with a default value. This is the SQLite semantics path:
+unbound parameters read as NULL. The result is a total environment
+suitable for the substitution module's `Expr.close`. -/
+def PartialBinding.toEnv {n : Nat} {Value : Type}
+    (binding : PartialBinding n Value) (nullValue : Value) :
+    Fin n → Value :=
+  (binding.close nullValue).value
+
+/-- Build a substitution environment from a partial binding and a
+`ParamContext`, resolving parameter references by their slot index.
+This extends the basic `toEnv` with metadata awareness but produces
+the same environment values — the name is informational, not part of
+the lookup. -/
+def PartialBinding.toEnvWith {n : Nat} {Value : Type}
+    (binding : PartialBinding n Value) (nullValue : Value)
+    (_ctx : ParamContext n) : Fin n → Value :=
+  binding.toEnv nullValue
+
+/-- For `ResolvedParam n Name` as the substitution module's parameter type
+`P`, build an environment that ignores the name metadata and looks up by
+slot index. This witnesses that the runtime identity is the index, not
+the name: `:x` and `@x` at the same slot get the same value. -/
+def TotalBinding.envForResolved {n : Nat} {Value Name : Type}
+    (binding : TotalBinding n Value) : ResolvedParam n Name → Value :=
+  fun rp => binding.value rp.index
+
+/-- Partial variant: resolve `ResolvedParam` references against a partial
+binding, returning `none` for unbound slots. -/
+def PartialBinding.partialEnvForResolved {n : Nat} {Value Name : Type}
+    (binding : PartialBinding n Value) : ResolvedParam n Name → Option Value :=
+  fun rp => binding.value rp.index
+
 end Silmaril.SQLite.Relational.Parameter

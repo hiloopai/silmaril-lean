@@ -171,4 +171,35 @@ theorem ParamLit.toScalar_ofScalar {Scalar : Type} (v : Scalar) :
     (ParamLit.ofScalar (n := 0) v).toScalar = v := by
   rfl
 
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Bind adapter properties
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-- `toEnv` extracts the same function as the total binding's `.value`. -/
+theorem TotalBinding.toEnv_eq_value {n : Nat} {Value : Type}
+    (binding : TotalBinding n Value) :
+    binding.toEnv = binding.value := by
+  rfl
+
+/-- Closing a partial binding and extracting `toEnv` agrees with
+directly extracting `toEnv` with the same null value. -/
+theorem PartialBinding.toEnv_eq_close_value {n : Nat} {Value : Type}
+    (binding : PartialBinding n Value) (nullValue : Value) :
+    binding.toEnv nullValue = (binding.close nullValue).value := by
+  rfl
+
+/-- Building a total binding via `bind` then extracting `toEnv` reads the
+bound value at the bound slot. -/
+theorem TotalBinding.toEnv_bind {n : Nat} {Value : Type}
+    (binding : PartialBinding n Value) (i : Fin n) (v : Value)
+    (nullValue : Value) :
+    (binding.bind i v).toEnv nullValue i = v := by
+  simp [PartialBinding.toEnv, PartialBinding.close, PartialBinding.bind]
+
+/-- The `envForResolved` adapter looks up by slot index, ignoring the name. -/
+theorem TotalBinding.envForResolved_eq {n : Nat} {Value Name : Type}
+    (binding : TotalBinding n Value) (rp : ResolvedParam n Name) :
+    binding.envForResolved rp = binding.value rp.index := by
+  rfl
+
 end Silmaril.SQLite.Relational.Parameter
