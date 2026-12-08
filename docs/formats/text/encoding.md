@@ -1,0 +1,408 @@
+# Text encodings: a guide
+
+This guide shows how Silmaril's text-encoding modules fit together: what a decoder is, how
+decoders are compared, when concatenating codewords is safe, and which encodings are covered
+with which kind of evidence. Each family has its own reference page with full tables and
+sources:
+
+| Page | Family | Lean namespace |
+| --- | --- | --- |
+| [Text decoders](../text-decoders.md) | categories, orders and lattices of decoders; ASCII, UTF-8, UTF-16, Latin-1 | `Silmaril.Formats.TextDecoder` |
+| [Unicode encodings](../unicode-encodings.md) | code points, UTF-8/16/32, WTF-8/16, BOM schemes, compact strings, Punycode | `Silmaril.Formats.Unicode` |
+| [Alphabet catalog](../alphabets.md) | ordered and graphemic alphabets: Latin, radix digits, CLDR exemplars, kana, abjads, IPA | `Silmaril.Formats.Alphabets` |
+| [Legacy charsets](../../projects/charsets.md) | ISO/IEC 8859, windows-1252, EBCDIC, UTF-EBCDIC, Shift_JIS | `Silmaril.Formats.Charsets` |
+
+> **Status.** The foundation ([#9723](https://github.com/hiloopai/silmaril-lean/pull/9723)) is on
+> `main`. Unicode ([#9743](https://github.com/hiloopai/silmaril-lean/pull/9743)) and its decoder
+> adapters ([#9755](https://github.com/hiloopai/silmaril-lean/pull/9755)), the alphabet catalog
+> ([#9762](https://github.com/hiloopai/silmaril-lean/pull/9762)) and the legacy charsets
+> ([#9764](https://github.com/hiloopai/silmaril-lean/pull/9764)) are open pull requests. Until
+> they merge, the links to their pages and modules do not resolve on `main`, and names may still
+> change. Sections that depend on them say so.
+
+## Contents
+
+1. [Quick start](#quick-start)
+2. [Decoders point from codes to text](#decoders-point-from-codes-to-text)
+3. [Comparing decoders: renamings and extension](#comparing-decoders-renamings-and-extension)
+4. [Concatenation](#concatenation)
+5. [Coverage: ranges, density, NUL and uniqueness](#coverage-ranges-density-nul-and-uniqueness)
+6. [Feature and variant matrix](#feature-and-variant-matrix)
+7. [What the evidence is](#what-the-evidence-is)
+8. [Residual gaps](#residual-gaps)
+9. [Checking](#checking)
+
+## Quick start
+
+Import the `Thms` header of each topic you use. The `Defs` header has the definitions only.
+
+| To use | Import | PR |
+| --- | --- | --- |
+| partial decoders, `PDec`, `Extends`, `graph`, `covered`, `InjOnDom` | `Silmaril.Formats.TextDecoder.Partial.Thms` | #9723 |
+| `Decoder τ`, `CharDecoder`, `PCharDecoder`, `LaxCharDecoder`, renamings | `Silmaril.Formats.TextDecoder.Char.Thms` | #9723 |
+| `codes`, `CoversNul`, `CoversCodeRange`, `DenseBelow`, … | `Silmaril.Formats.TextDecoder.Coverage.Thms` | #9723 |
+| `natChar`, `uint8Latin1`, `asciiByte`, `utf8Codeword`, `nulAlias`, … | `Silmaril.Formats.TextDecoder.Instances.Thms` | #9723 |
+| `concat`, `ListDecoder`, `MonDecoder`, `abCode` | `Silmaril.Formats.TextDecoder.String.Thms` | #9723 |
+| `charsToText`, `charsToUtf8`, `concatOpt`, `partialCharsToText` | `Silmaril.Formats.TextDecoder.Pipeline.Thms` | #9723 |
+| `ByteTextDecoder`, `asciiDec`, `utf8Dec`, `utf16Dec`, `latin1Dec` | `Silmaril.Formats.TextDecoder.Bytes.Thms` | #9723 |
+| the whole foundation, with regressions | `Silmaril.Formats.TextDecoder.Examples` | #9723 |
+| `CodePoint`, `UTF8`, `UTF16`, `UTF32`, `WTF8`, `CompactString` | `Silmaril.Formats.Unicode.<Topic>.Thms` | #9743 |
+| `Decoders.utf8StrictDec`, `utf16SchemeDec`, `wtf8LossyDec`, … | `Silmaril.Formats.Unicode.TextDecoder.Thms` | #9755 |
+| `Ordered`, `Graphemic` and the tables | `Silmaril.Formats.Alphabets.<Topic>.Thms` | #9762 |
+| `Iso8859`, `Windows1252`, `Ebcdic`, `UtfEbcdic`, `ShiftJis` | `Silmaril.Formats.Charsets.<Topic>.Thms` | #9764 |
+
+A first session, from bytes to text and back to the order between decoders:
+
+```lean
+module
+
+public import Silmaril.Formats.TextDecoder.Bytes.Thms
+public import Silmaril.Formats.TextDecoder.Instances.Thms
+
+open Silmaril.Formats.TextDecoder CategoryTheory
+
+-- A byte-to-text decoder is `List UInt8 → Option String`.
+example : utf8Dec [0x48, 0xC3, 0xA9] = some "Hé" := by decide
+example : latin1Dec [0x48, 0xC3, 0xA9] = some "HÃ©" := by decide
+example : utf8Dec [0xFF] = none := utf8Dec_reject
+example : asciiDec [0xC3, 0xA9] = none := asciiDec_reject
+
+-- Graph extension: ASCII is a restriction of UTF-8 and of Latin-1.
+example : PDec.of asciiDec < PDec.of utf8Dec := asciiDec_lt_utf8Dec
+example : PDec.of asciiDec ≤ PDec.of latin1Dec := asciiDec_le_latin1Dec
+example : IsMax (PDec.of latin1Dec) := isMax_latin1Dec
+
+-- No deterministic join: the two readings of `C3 A9` conflict.
+example : ¬ ∃ u : ByteTextOrder, PDec.of utf8Dec ≤ u ∧ PDec.of latin1Dec ≤ u :=
+  no_common_extension_utf8_latin1
+example : ¬ (graph utf8Dec ⊔ graph latin1Dec).Functional :=
+  not_functional_sup_utf8_latin1
+```
+
+The families in open pull requests use the same shapes:
+
+```lean
+public import Silmaril.Formats.Unicode.TextDecoder.Thms     -- #9743, #9755
+public import Silmaril.Formats.Alphabets.Latin.Thms         -- #9762
+public import Silmaril.Formats.Alphabets.Semitic.Thms       -- #9762
+public import Silmaril.Formats.Charsets.Iso8859.Thms        -- #9764
+public import Silmaril.Formats.Charsets.Windows1252.Thms    -- #9764
+
+open Silmaril.Formats.TextDecoder
+
+-- Unicode: the foundation's UTF-8 decoder is strict UTF-8; lossy WTF-8 extends it.
+open Silmaril.Formats.Unicode in
+example : utf8Dec = Decoders.utf8StrictDec := Decoders.utf8Dec_eq_utf8StrictDec
+open Silmaril.Formats.Unicode in
+example : PDec.of utf8Dec ≤ PDec.of Decoders.wtf8LossyDec := Decoders.utf8Dec_le_wtf8LossyDec
+
+-- Alphabets are character decoders with coverage witnesses.
+open Silmaril.Formats.Alphabets in
+example : CoversText Latin.hexUpper.toPChar.dec "C0FFEE" :=
+  (Latin.hexUpper.coversText_iff).mpr (by decide +kernel)
+open Silmaril.Formats.Alphabets in
+example : ¬ CoversNul Hebrew.withFinals.toPChar.dec := by
+  rw [Hebrew.withFinals.coversNul_iff]; decide +kernel
+
+-- Legacy charsets have the `ByteTextDecoder` type.
+open Silmaril.Formats.Charsets in
+def iso88591 : ByteTextDecoder := Iso8859.decode .p1
+open Silmaril.Formats.Charsets in
+example : Iso8859.decode .p15 [0xA4] = some "€" ∧ Iso8859.decode .p1 [0xA4] = some "¤" := by
+  decide +kernel
+open Silmaril.Formats.Charsets in
+example : Windows1252.microsoft.decode [0x81] = none ∧
+    (Windows1252.whatwg.decode [0x81]).isSome := by decide +kernel
+```
+
+## Decoders point from codes to text
+
+Everything here is stated in the **decoding direction**: from a code (a byte, a code unit, a
+digit index, a byte string) to text. A decoder with values in `τ` is a source alphabet `X.Src`
+with a function `X.dec : X.Src → τ` (`Decoder τ`).
+
+| Shape | Lean | Meaning |
+| --- | --- | --- |
+| total character decoder | `CharDecoder = Decoder Char` | every symbol is a character (`latin1CharDec`, an alphabet `Fin n → Char`) |
+| injective character decoder | `InjCharDecoder` | distinct symbols are distinct characters (`latin1Inj`, `ascii7Inj`, `Ordered.toInj`) |
+| partial character decoder | `PCharDecoder = Decoder (Option Char)` | `none` rejects a symbol (`natCharDec`, `uint16CharDec`, `utf8CodewordDec`) |
+| string decoder | `StrDecoder = Decoder String` | a symbol spells a string, possibly several characters (`abCode`, `Graphemic.toStrDecoder`) |
+| partial decoder as a function | `σ → Option α`, ordered as `PDec σ α` | the order of [extension](#extension-partial-deterministic-and-relational) |
+| byte-to-text decoder | `ByteTextDecoder = List UInt8 → Option String` | a whole byte string to a whole text (`utf8Dec`, `latin1Dec`, `Iso8859.decode p`) |
+
+Encoders are the per-family functions in the other direction (`UTF8.encodeChars`,
+`SingleByte.encode`, `Ordered.encode`). The orders and categories in this guide are defined on
+decoders. An encoder enters only through round-trip theorems, such as
+`utf8Codeword_encode : utf8Codeword (String.utf8EncodeChar c) = some c` or the Unicode
+`_eq_some_iff` theorems, each of which says the decoder succeeds exactly on encodings.
+
+**Values are Unicode scalar values.** Lean's `Char` is a scalar value: below `U+D800` or in
+`U+E000..U+10FFFF`. A lone surrogate is not a `Char`, so no `Char` or `String` decoder can return
+one. `natChar 0xD800 = none`, and `CoversCodeRange` never asks for surrogates. Fidelity for
+potentially ill-formed UTF-16 (JavaScript strings, Windows file names) needs the Unicode
+family's `CodePoint` (any number below `0x110000`), WTF-8 and WTF-16. Their scalar views are
+named separately: `toScalars?` fails on a surrogate, and `toScalarsLossy` replaces it with
+`U+FFFD` and is not injective.
+
+## Comparing decoders: renamings and extension
+
+There are three ways to compare decoders. They differ in what may change.
+
+### Renamings (morphisms)
+
+A morphism `f : X ⟶ Y` in `Decoder τ` is a map of source alphabets `f.ren : X.Src → Y.Src`
+with `Y.dec (f.ren a) = X.dec a`. The arrow follows the symbol map. `X ⟶ Y` exhibits `X` as a
+re-indexed part of `Y`, so `X.values ⊆ Y.values` (`Decoder.values_mono`), and a morphism exists
+exactly when the values are included (`Decoder.nonempty_hom_iff`). If `Y` is injective there is
+at most one morphism into it (`subsingleton_hom`).
+
+Examples: `ascii7ToLatin1 : ascii7Inj ⟶ latin1Inj`, the widening chain
+`latin1ToUInt32 ≫ uint32ToNat`, and the alphabet inclusions
+`binary ⟶ octal ⟶ decimal ⟶ hexUpper` (#9762). No renaming `hexLower ⟶ hexUpper` exists
+(`isEmpty_hexLower_hexUpper`), because their values differ.
+
+### Strict and lax renamings for partial decoders
+
+For partial decoders, `τ = Option Char`, the equation `Y.dec ∘ r = X.dec` also holds for
+rejections. This is a **strict** renaming: an input `X` rejects must go to an input `Y` rejects.
+A **lax** renaming (`LaxDecoder`, `LaxCharDecoder`) preserves only successes,
+`X.dec a = some c → Y.dec (r a) = some c`. A rejected input may go anywhere.
+
+| | strict (`PCharDecoder`) | lax (`LaxCharDecoder`) |
+| --- | --- | --- |
+| preserves successes | yes | yes |
+| preserves rejections | yes | no |
+| `asciiByte` into Latin-1 by `id` | **no morphism** (`isEmpty_asciiByte_hom_latin1`) | `asciiToLatin1Lax` |
+| total decoder as a target | only from total decoders (`isEmpty_hom_of_reject`) | from anything with included values |
+| `partialCharsToText` is natural | yes (`partialCharsToText_map_ren`) | no: only graph extension (`concatOpt_extends_of_lax`, `concatOpt_lax_not_natural`) |
+
+`strictToLax` is faithful but not full (`not_full_strictToLax`). Use strict renamings when
+rejection is part of the specification, for example when an ill-formed byte must fail the
+whole text. Use lax renamings when only accepted inputs matter.
+
+### Extension: partial, deterministic and relational
+
+For decoders with the same inputs `σ`, `PDec σ α` orders `σ → Option α` by **graph extension**:
+`d ≤ e` (`Extends d e`) when `e` decodes every input `d` decodes, to the same value. Partial
+decoders are also deterministic: one input has at most one value.
+
+| Level | Object | Structure | Lean |
+| --- | --- | --- | --- |
+| below one decoder `d` | restrictions of `d` | complete lattice, isomorphic to the subsets of `dom d` | `Set.Iic d`, `iicEquivDom` |
+| all partial decoders | deterministic decoders | partial order with bottom. Meets exist (for values with decidable equality). Joins exist exactly for compatible pairs. Total decoders are maximal. | `meet_isGLB`, `orElse_isLUB`, `not_exists_ub_of_conflict`, `isMax_of_isTotal` |
+| all relations | `EncRel σ α` | complete lattice. `graph` embeds decoders as the functional relations | `graphEmb`, `functional_iff_exists_graph` |
+
+The worked byte-to-string example:
+
+```
+          ByteTextRel = EncRel (List UInt8) String     (complete lattice of relations)
+                     ▲ graphEmb: functional relations only
+   PDec.of utf8Dec          PDec.of latin1Dec           (no common upper bound)
+          ▲  <                    ▲  ≤
+          └──── PDec.of asciiDec ─┘                      (asciiBelowUtf8 : Set.Iic (PDec.of utf8Dec))
+```
+
+- `asciiDec < utf8Dec` and `asciiDec ≤ latin1Dec`.
+- UTF-8 reads `C3 A9` as `"é"` (`utf8Dec_conflict`) and Latin-1 reads it as `"Ã©"`
+  (`latin1Dec_conflict`). So no deterministic decoder extends both
+  (`no_common_extension_utf8_latin1`). Their join as relations exists, but it is not functional
+  (`not_functional_sup_utf8_latin1`): it relates `C3 A9` to both texts.
+- `latin1Dec` is total, hence maximal. `utf8Dec` is not total (`not_isTotal_utf8Dec`).
+- With #9755: `utf8Dec ≤ wtf8LossyDec`, `wtf8StrictDec = utf8StrictDec = utf8Dec`.
+
+**Deterministic and uniquely representing are different.** *Deterministic* (`EncRel.Functional`)
+means one input has at most one value, and every `σ → Option α` has it. *Uniquely representing*
+(`InjOnDom`, `UniqueRep d a`; `EncRel.Deterministic` in `Silmaril.Encoding`) means one value has
+at most one input, which is the encoder-side property. `utf8Dec` and `latin1Dec` have both
+(`injOnDom_utf8Dec`, `injOnDom_latin1Dec`). `nulAlias` and `wtf8LossyDec` are deterministic but
+not uniquely representing: `wtf8LossyDec` reads both the lone surrogate `ED A0 80` and
+`EF BF BD` as `"\u{FFFD}"`.
+
+## Concatenation
+
+A string is decoded from a sequence of symbols by `concat d l = (l.map d).prod` in any target
+monoid. `concat` is a monoid homomorphism from lists, so a total `d` gives a total sequence
+decoder. Conversely, every homomorphic sequence decoder is a `concat` (`eq_concat_of_isHom`).
+For partial `d`, `concatOpt d l` is `none` exactly when some symbol is rejected
+(`concatOpt_eq_none_iff`).
+
+**Totality is preserved; injectivity is not.**
+
+| Condition on the codewords `d : α → FreeMonoid σ` or `α → String` | `concat d` injective? | Lean |
+| --- | --- | --- |
+| `d` injective | **necessary, not sufficient** | `injective_of_concat_injective`; counterexample `abCode = ["a", "b", "ab"]`, `abCode_concat` |
+| nonempty and prefix-free | sufficient | `concat_injective_of_prefixFree`, `concat_injective_string_of_prefixFree` |
+| injective and fixed length | sufficient (fixed length implies prefix-free) | `prefixFree_of_length` |
+| injective single characters | sufficient | `concat_injective_of_char`, `prefixFree_singleton` |
+
+`abBytes` repeats the counterexample over byte strings. The empty codeword alone already breaks
+injectivity, because any sequence can be padded with it.
+
+**Monoid cases and the others.** `concat` covers *context-free* encodings, in which each
+symbol's spelling is independent of its neighbours and text is joined with `++`. Several
+encodings here are not of that form, and the guide does not claim that they are:
+
+| Case | Why it is not plain `concat` | Where it is handled |
+| --- | --- | --- |
+| UTF-8, UTF-16, Shift_JIS, UTF-EBCDIC byte decoders | variable-length codewords must be *segmented* first. The codes are prefix codes, so segmentation is deterministic | `UTF8.decodeOne`, `UTF16.decodeOne` (#9743); `CodewordDecoder.next` (#9764). `utf8Codeword` and `Decoders.utf16Codeword` decode exactly one codeword |
+| UTF-16 and UTF-32 BOM schemes | an initial byte-order mark sets the byte order for the rest of the input (state). Several byte strings decode to the same text | `Decoders.utf16SchemeDec`, `utf32SchemeDec` (#9755): `FE FF 00 41`, `FF FE 41 00` and `00 41` all decode to `"A"` |
+| WTF-8 | joining WTF-8 byte strings is not byte `++` when a high surrogate meets a low one | `WTF8.concat`, `toWTF16?_concat`, `concat_eq_append` (#9743) |
+| WTF-16 to code points | `UTF16.encode` is not injective: `[D800, DC00]` and `[10000]` collide | inverse only on `PairFree` lists, `toCodePoints_encode_iff` (#9743) |
+| `latin1+utf16` compact strings | the same text has a Latin-1 and a UTF-16 form; only one is `Canonical` | `CompactString.encode`, `eq_encode` (#9743) |
+| graphemic alphabets (digraphs) | items such as Welsh `ng` overlap with single letters; greedy segmentation is a convention | `Graphemic.segment?`, `spell_of_segment?`, `cy_segment_ng` (#9762) |
+| `nulAlias`, Crockford base32 values | several symbols decode to one value | `not_uniqueRep_nul`, `crockfordValue?_not_injOnDom` (#9762) |
+| ISO-2022-JP and other shift-state encodings | modal state across the whole text | not covered |
+
+The pipelines `charsToText` and `charsToUtf8` (`CharDecoder ⥤ ListHomDecoder _`) give the
+monoid case for character decoders. `charsToUtf8` returns the UTF-8 bytes of the decoded text
+(`concat_utf8Char_eq_utf8`). `partialCharsToText` is the partial version, natural for strict
+renamings only.
+
+## Coverage: ranges, density, NUL and uniqueness
+
+Coverage is about the *value* side: which characters a character decoder can produce.
+`codes d : Set ℕ` is the set of their code points. The density predicates are inclusions of
+Mathlib intervals, so their endpoints are exact.
+
+| Predicate | Meaning | Example (all proved) |
+| --- | --- | --- |
+| `CoversCodeRange d lo hi` | every scalar value in `[lo, hi]` is decoded (surrogates excluded) | `uint32Char` covers `0..10FFFF` |
+| `DenseBelow S N` | `Set.Iio N ⊆ S` | `DenseBelow (codes natChar) 0xD800`, but not `0xD801` (`not_denseBelow_codes_natChar`) |
+| `DenseOnIcc S lo hi` | `Set.Icc lo hi ⊆ S` | `denseOnIcc_codes_natChar : DenseOnIcc (codes natChar) 0xE000 0x10FFFF` |
+| `DenseBelowExceptZero S N` | `Set.Ioo 0 N ⊆ S`, for codes that reserve 0 | |
+| `HasRun S len` | some `Set.Ico lo (lo + len) ⊆ S` | `hasRun_of_denseBelow` |
+| exact code set | | `codes asciiByte = Set.Iio 128`, `codes (some ∘ uint8Latin1) = Set.Iio 256`, `codes uint16Char = Set.Iio 0x10000 ∩ scalarValues` |
+| `CoversText d s` | every character of `s` is decodable | `Latin.hexUpper` covers `"C0FFEE"` (#9762) |
+| `CoversNul d`, `TextCoversNul d` | NUL can be produced | Latin-1, UTF-8 (`textCoversNul_utf8Dec`), `nulAlias`. Not `Hebrew.withFinals` (#9762) |
+| `UniqueRep d c` | exactly one input decodes to `c` | `nulAlias` represents NUL twice (`not_uniqueRep_nul`) and everything else once |
+
+UCS-2 is the standard pitfall: `uint16Char` misses every supplementary character
+(`uint16Char_misses_astral`, for `U+1F600`). NUL matters for C strings and for formats that
+reserve code 0. Modified UTF-8 (Java's `C0 80` for NUL) is outside the library: strict UTF-8
+rejects `C0 80` as overlong.
+
+## Feature and variant matrix
+
+"Proved" means a Lean theorem checked by the kernel. "Checked" means a `#guard` evaluation; see
+[What the evidence is](#what-the-evidence-is). A blank TextDecoder column means that the family
+has the decoder *type* but no theorem places it in the extension order.
+
+### Unicode encoding forms and schemes
+
+| Encoding | Decoder | Total | Unique rep. | Lone surrogates | Relation to the foundation | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| ASCII | `asciiDec` | no | yes | — | `< utf8Dec`, `≤ latin1Dec` | #9723 |
+| Latin-1 | `latin1Dec` | **yes** | yes | — | maximal | #9723 |
+| UTF-8 (strict) | `utf8Dec` = `Decoders.utf8StrictDec` | no | yes | rejected | equal | #9723, #9755 |
+| UTF-8 (one codeword) | `utf8Codeword` = `Decoders.utf8Codeword` | no | yes | rejected | equal | #9723, #9755 |
+| generalized UTF-8 | `UTF8.decode` to `CodePoint`s | no | yes | kept | — (not `String`-valued) | #9743 |
+| UTF-16BE/LE, no BOM | `utf16Dec be` = `Decoders.utf16BytesDec e` | no | exact inverse (`decodeBytes_eq_some_iff`) | rejected | equal; `FF FE` reads as `U+FEFF` | #9723, #9755 |
+| UTF-16 scheme (BOM) | `Decoders.utf16SchemeDec` | no | **no** | rejected | — | #9755 |
+| UTF-32BE/LE | `Decoders.utf32BytesDec e`; unit: `uint32Char` = `UTF32.decodeUnit?` | no | exact inverse | rejected | unit decoder equal | #9755 |
+| UTF-32 scheme (BOM) | `Decoders.utf32SchemeDec` | no | **no** | rejected | — | #9755 |
+| WTF-8, exact scalars | `Decoders.wtf8StrictDec` | no | yes | rejected | `= utf8StrictDec` | #9755 |
+| WTF-8, lossy scalars | `Decoders.wtf8LossyDec` | no | **no** | `U+FFFD` | `utf8Dec ≤ wtf8LossyDec` | #9755 |
+| WTF-8 ↔ WTF-16 | `WTF8.ofWTF16`, `toWTF16?` | on all `List UInt16` | bijective | kept | — (code points) | #9743 |
+| `latin1+utf16` | `CompactString.decode?` | no | one `Canonical` form per text | rejected (Canonical ABI traps) | — | #9743 |
+| Punycode | `Unicode.Punycode` on `CodePoint` lists | no | `encode` injective | accepted | string transformation, not a character decoder | #9743 |
+
+### Legacy charsets (#9764)
+
+All are strict (no replacement mode) and have type `List UInt8 → Option String`.
+
+| Charset | Variants | Total | Injective | Evidence |
+| --- | --- | --- | --- | --- |
+| ISO/IEC 8859-*N* | parts 1–11, 13–16 (no part 12) | parts 1, 2, 4, 5, 9, 10, 13–16. Parts 3, 6, 7, 8 and 11 have 7, 45, 3, 36 and 8 unassigned bytes | every part | proved by `decide +kernel` over the generated tables; `00..9F` maps to `U+0000..U+009F` |
+| windows-1252 | `microsoft` (5 bytes undefined), `whatwg` (total, C1 controls at those bytes) | WHATWG only | both | proved |
+| IBM EBCDIC | 037, 273, 277, 278, 280, 284, 285, 297, 500, 871, 1047, 1140–1149 | all 21 | all 21 | proved; the 11 core pages are permutations of Latin-1 (`latin1Perm`) |
+| UTF-EBCDIC (UTR #16) | one | no | — | table facts proved; round trip over all 1,112,064 scalars *checked* |
+| Shift_JIS | `jisX0208`, `windows31j`, `whatwg` profiles | no | — | pointer corners proved; whole-table counts and digests *checked*; decode-only |
+
+### Alphabets (#9762)
+
+| Kind | Lean | Decoder | Notes |
+| --- | --- | --- | --- |
+| ordered alphabet of *n* characters | `Ordered` | `toCharDecoder : CharDecoder` on `Fin n`, `toInj`, `toPChar`, `valueDec` | inclusions and prefixes are renamings (`sub`, `prefixHom`) |
+| graphemic alphabet | `Graphemic` | `toStrDecoder`, `toInj : InjDecoder String` | digraphs and marked letters; greedy `segment?` |
+| radix digit tables | `Radix.*` | ordered | base32 (6 variants), base45, base58 (3), base64 (5), base85 (3); `toRadix` and `toBase64` reuse the RFC 4648 codecs |
+| exemplar sets | `Cldr.*` | ordered or graphemic | CLDR 49: 34 European locales, Arabic, Hebrew; main, auxiliary, index |
+| scripts | `Latin`, `Japanese`, `Arabic`, `Hebrew` | ordered | with traditional orders (gojūon, iroha, hijāʾī, abjadī) and values |
+| phonetic | `Phonetic` | ordered or graphemic | IPA (2015 chart); extIPA **representative**; VoQS from a **secondary** transcription |
+
+## What the evidence is
+
+The pages make four kinds of claims. Keep them apart when citing results.
+
+1. **Kernel theorems about definitions.** Laws such as `no_common_extension_utf8_latin1`,
+   `concat_injective_of_prefixFree`, `utf8Dec_eq_utf8StrictDec` and
+   `Ordered.nonempty_hom_iff`. Under the repository policy they use only `propext`,
+   `Classical.choice` and `Quot.sound`, and never `native_decide`.
+2. **Kernel-checked facts about generated data.** `decide +kernel` over a table produced by a
+   generator from a pinned source: the 8859, windows-1252 and EBCDIC facts, the CLDR exemplars
+   and the alphabet laws. The kernel checks the Lean table. That the table matches its source is
+   established by the generator's SHA-256 pins and regeneration check
+   (`scripts/charsets/generate.py --check`, `scripts/alphabets/cldr.py check`), not by Lean.
+3. **Executable checks (`#guard`).** Evaluated by the compiler at build time, not proved:
+   the Shift_JIS whole-table digests and variant differences, and the UTF-EBCDIC round trip.
+   These are observational checks against the generator's output.
+4. **Transcriptions from secondary sources.** The extIPA letter encodings rely on a Wikipedia
+   revision, and VoQS on a Wikipedia transcription checked against a chart image. The primary
+   VoQS article was not consulted. The Lean statements are exact about the tables; whether the
+   tables match the standards rests on those sources.
+
+Sources and hashes are listed on each family page and in [references.bib](../../../references.bib).
+
+## Residual gaps
+
+Across families:
+
+- **No bridge theorems for legacy charsets.** `Iso8859.decode p`, `Windows1252.*.decode`,
+  `Ebcdic.decode cp`, `UtfEbcdic.decode` and `ShiftJis.decode p` have the `ByteTextDecoder`
+  type, but #9764 does not import the foundation. Nothing yet proves, for example,
+  `Iso8859.decode .p1 = latin1Dec` or `asciiDec ≤ Windows1252.whatwg.decode`.
+- **Segmenting byte decoders are not factored through `concat`.** No theorem says that
+  `utf8Dec` is "segment into codewords, then `concatOpt utf8Codeword`". The same holds for
+  `CodewordDecoder.decode`.
+- **No replacement mode.** Every decoder rejects ill-formed input. Neither Unicode §3.9
+  maximal-subpart `U+FFFD` substitution nor the WHATWG `TextDecoder` replacement mode is
+  modelled; `wtf8LossyDec` replaces only surrogates.
+- **Lone surrogates are not `Char`s.** Text values are scalar strings. Surrogate-preserving
+  data must stay in `CodePoint` lists (WTF-8/16).
+- **Normalization.** Nothing is normalized. Precomposed and decomposed spellings are different
+  strings for every coverage and lookup claim.
+
+Foundation (#9723): `Decoder τ` is not yet proved equivalent to Mathlib's `Over τ`; `asciiDec` is
+not yet proved to be the meet of `utf8Dec` and `latin1Dec`; closure of `HasSrc α` and
+`IsWidthImage` under isomorphism is not claimed.
+
+Unicode (#9743, #9755): no CESU-8, Modified UTF-8, UTF-7 or GB 18030; no IDNA (UTS #46); the
+WTF-8 §6.1 encoder equation is stated in a comment, not proved; in the Canonical ABI bridge the
+bytes written by the in-place inflate and deflate store loops are not proved equal to
+`CompactString.payload`; the definitions are list-based specifications, not fast
+implementations.
+
+Alphabets (#9762): extIPA is a representative subset that is still being extended (no composite
+cells, connected-speech notation, partial-voicing diacritics U+1ABB–U+1AC4 or 2024 revision),
+and its letter encodings rely on a secondary source; VoQS uses a secondary transcription with a
+recorded, unresolved inconsistency (`voqs_pharyngeal_marks`); no Maghrebi abjad, no CLDR
+collation, no halfwidth katakana; no string-decoder adapter for `Graphemic.segment?` and no
+proof that `Graphemic.spell` equals `concatFunctor String`.
+
+Legacy (#9764): Shift_JIS is decode-only; the Shift_JIS tables and UTF-EBCDIC round trip are
+executable checks, not kernel theorems; the `jisX0208` profile's C0/DEL bytes are a stated
+profile choice; JIS X 0213, EUC-JP, ISO-2022-JP, non-Latin-1 EBCDIC pages and other windows-125x
+pages are not included.
+
+## Checking
+
+The foundation snippets in this guide build on `main`. Every snippet, including those for the
+open pull requests, was compiled once against a local merge of #9755, #9762 and #9764 onto
+`main`. They are not yet part of a module that CI builds.
+
+```sh
+lake build --wfail Silmaril.Formats.TextDecoder.Examples
+lake build --wfail Silmaril.Formats.Unicode.Tests            # after #9743 and #9755
+lake build --wfail Silmaril.Formats.Alphabets.Examples       # after #9762
+lake build --wfail Silmaril.Formats.Charsets.ShiftJis.Tests  # after #9764
+scripts/check-layout.sh
+```
