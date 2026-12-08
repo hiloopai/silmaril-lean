@@ -46,8 +46,6 @@ jobs:
             Silmaril/Automata/CA
             Silmaril/Proofs/Automata/CA
             tests/automata/life-universality
-      - name: Test Life source scope
-        run: python3 -I tests/automata/life-universality/test_source_scope.py
       - uses: leanprover/lean-action@f061402b660e0c34644504b324e830f2991d4865 # v1.6.1
         with:
           auto-config: "false"
@@ -56,6 +54,8 @@ jobs:
           lint: "false"
           use-mathlib-cache: "false"
           use-github-cache: "false"
+      - name: Test Life source scope
+        run: python3 -I tests/automata/life-universality/test_source_scope.py
       - name: Verify the retained source pin
         id: pin
         shell: bash

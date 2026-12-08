@@ -1,7 +1,9 @@
 """Exercise Life scope decisions against Git test merges and sparse checkouts."""
 
+from contextlib import chdir
 import os
 from pathlib import Path
+from runpy import run_path
 import subprocess
 import sys
 import tempfile
@@ -9,7 +11,9 @@ import unittest
 
 
 CLASSIFIER: Path = Path(__file__).with_name("source_scope.py").resolve()
+SCOPE = run_path(str(CLASSIFIER))
 TARGET: str = "+Silmaril.Automata.CA.Life.Universality.Thms"
+COMPUTATION: str = "LeanTheory.Theory.Life.Computation"
 PACKAGE: str = (
     'name = "silmaril"\n\n[[lean_lib]]\nname = "Silmaril"\n'
     'roots = ["Silmaril.Prelude"]\nglobs = ["Silmaril.Automata.CA.+"]\n\n'
@@ -41,7 +45,9 @@ class LifeSourceScope(unittest.TestCase):
         self.base: str = self.commit("Base at test merge")
         bin_directory = tempfile.TemporaryDirectory()
         self.addCleanup(bin_directory.cleanup)
-        self.bin_dir: Path = Path(bin_directory.name)
+        self.sysroot: Path = Path(bin_directory.name)
+        self.bin_dir: Path = self.sysroot / "bin"
+        self.bin_dir.mkdir()
 
     def git(self, *args: str) -> str:
         return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
@@ -70,15 +76,23 @@ class LifeSourceScope(unittest.TestCase):
             "tests/automata/life-universality",
         )
 
-    def lake_output(self, output: str, status: int = 0) -> None:
-        lake = self.bin_dir / "lake"
-        args = ["query", "--no-build", "--no-cache", "--wfail", "--json", TARGET + ":transImports"]
-        lake.write_text(
-            f"#!{sys.executable}\nimport sys\nassert sys.argv[1:] == {args!r}\n"
+    def lean_output(self, output: str, status: int = 0, known_toolchain: bool = True) -> None:
+        lean = self.bin_dir / "lean"
+        plugin = self.sysroot / "lib/lean/libLake_shared.so"
+        args = [
+            f"--plugin={plugin}=initialize_Lake_Load_Workspace", "-DwarningAsError=true",
+            "--run", str(CLASSIFIER.with_name("ScopeImports.lean")), TARGET.removeprefix("+"),
+        ]
+        sha = SCOPE["REVIEWED_LEAN_SHA"] if known_toolchain else "unknown"
+        lean.write_text(
+            f"#!{sys.executable}\nimport sys\n"
+            f"if sys.argv[1:] == ['--version']:\n    print('Lean (commit {sha}, Release)')\n    sys.exit(0)\n"
+            f"if sys.argv[1:] == ['--print-prefix']:\n    print({str(self.sysroot)!r})\n    sys.exit(0)\n"
+            f"assert sys.argv[1:] == {args!r}\n"
             f"print({output!r})\nsys.exit({status})\n",
             encoding="utf-8",
         )
-        lake.chmod(0o755)
+        lean.chmod(0o755)
 
     def assert_scope(self, expected: str = "", base: str | None = None) -> None:
         result = subprocess.run(
@@ -121,40 +135,75 @@ class LifeSourceScope(unittest.TestCase):
 
     def test_globs_outside_life_imports(self) -> None:
         self.merge_changes(lakefile=LAKEFILE_WITH_GLOBS, **{"regions.toml": 'name = "Markup"\n'})
-        self.lake_output('["LeanTheory.Theory.Life.Computation", "Silmaril.MarkupLike.Proof"]')
+        self.lean_output('["LeanTheory.Theory.Life.Computation", "Silmaril.MarkupLike.Proof"]')
         self.assert_scope("library_globs")
 
     def test_glob_matches_life_target(self) -> None:
         self.merge_changes(lakefile=LAKEFILE_WITH_GLOBS.replace("Silmaril.Markup.+", "Silmaril.Automata.+"))
-        self.lake_output('["LeanTheory.Theory.Life.Computation"]')
+        self.lean_output('["LeanTheory.Theory.Life.Computation"]')
         self.assert_scope()
 
     def test_glob_matches_transitive_import(self) -> None:
         self.merge_changes(lakefile=LAKEFILE_WITH_GLOBS)
-        self.lake_output('["LeanTheory.Theory.Life.Computation", "Silmaril.Proofs.Markup.Helper"]')
+        self.lean_output('["LeanTheory.Theory.Life.Computation", "Silmaril.Proofs.Markup.Helper"]')
         self.assert_scope()
 
     def test_unknown_lake_imports(self) -> None:
         self.merge_changes(lakefile=LAKEFILE_WITH_GLOBS)
         for output, status in (("not JSON", 0), ("[]", 0), ('["LeanTheory.Theory.Life.Computation"]', 1)):
             with self.subTest(output=output, status=status):
-                self.lake_output(output, status)
+                self.lean_output(output, status)
                 self.assert_scope()
 
     def test_glob_removal(self) -> None:
         self.merge_changes(lakefile=LAKEFILE_WITH_GLOBS.replace('"Silmaril.Automata.CA.+", ', ""))
-        self.lake_output('["LeanTheory.Theory.Life.Computation"]')
+        self.lean_output('["LeanTheory.Theory.Life.Computation"]')
         self.assert_scope()
 
     def test_changed_toolchain_with_globs(self) -> None:
         self.merge_changes(lakefile=LAKEFILE_WITH_GLOBS, **{"lean-toolchain": "leanprover/lean4:nightly"})
-        self.lake_output('["LeanTheory.Theory.Life.Computation"]')
+        self.lean_output('["LeanTheory.Theory.Life.Computation"]')
+        self.assert_scope()
+
+    def test_unreviewed_toolchain_already_on_base(self) -> None:
+        self.write("lean-toolchain", "leanprover/lean4:future\n")
+        self.base = self.commit("Change toolchain on the base branch")
+        self.merge_changes(lakefile=LAKEFILE_WITH_GLOBS)
+        self.lean_output('["LeanTheory.Theory.Life.Computation"]', known_toolchain=False)
         self.assert_scope()
 
     def test_changed_workflow_with_globs(self) -> None:
         self.merge_changes(lakefile=LAKEFILE_WITH_GLOBS, **{".github/workflows/life-universality.yml": "jobs: {}\n"})
-        self.lake_output('["LeanTheory.Theory.Life.Computation"]')
+        self.lean_output('["LeanTheory.Theory.Life.Computation"]')
         self.assert_scope()
+
+    def test_native_overlapping_providers(self) -> None:
+        try:
+            sysroot = SCOPE["reviewed_lean_sysroot"]()
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            self.skipTest("native fixture requires the reviewed Lake toolchain")
+        self.write("lean-toolchain", (CLASSIFIER.parents[3] / "lean-toolchain").read_text(encoding="utf-8"))
+        requires = "".join(f'[[require]]\nname = "{name}"\npath = "{name}"\n\n' for name in ("first", "second"))
+        self.write("lakefile.toml", PACKAGE + requires)
+        self.write(TARGET.removeprefix("+").replace(".", "/") + ".lean", f"module\nimport {COMPUTATION}\n")
+        for name, leaf in (("first", "FirstOnly"), ("second", "SecondOnly")):
+            self.write(
+                f"{name}/lakefile.toml",
+                f'name = "{name}"\n\n[[lean_lib]]\nname = "LeanTheory"\n'
+                f'globs = ["{COMPUTATION}", "LeanTheory.{leaf}"]\n',
+            )
+            self.write(f"{name}/LeanTheory/Theory/Life/Computation.lean", f"module\nimport LeanTheory.{leaf}\n")
+            self.write(f"{name}/LeanTheory/{leaf}.lean", "module\n")
+        subprocess.run([sysroot / "bin/lake", "update"], cwd=self.root, capture_output=True, check=True)
+        graph = subprocess.check_output(
+            [sysroot / "bin/lake", "query", "--no-build", "--no-cache", "--wfail", "--json", f"{TARGET}:transImports"],
+            cwd=self.root, text=True,
+        )
+        self.assertIn(COMPUTATION, graph)
+        self.assertNotEqual("LeanTheory.FirstOnly" in graph, "LeanTheory.SecondOnly" in graph)
+        with chdir(self.root), self.assertRaises(subprocess.CalledProcessError) as failed:
+            SCOPE["life_imports"](TARGET.removeprefix("+"))
+        self.assertIn(f"{COMPUTATION} has 2 workspace providers", failed.exception.stderr)
 
 
 if __name__ == "__main__":

@@ -45,9 +45,21 @@ simple standalone executable registrations under `tools/`, whose sources
 are outside the sparse checkout. It also recognizes additions of region
 submodule globs to the `Silmaril` library when they match neither the explicit
 Life target nor any of its transitive imports. Lake queries the import graph
-from source with compilation and artifact caching disabled. Both cases allow
-a concurrent Makefile edit, and the glob case allows a concurrent
+from source with compilation and artifact caching disabled. The glob path
+also uses Lake's build-time module lookup to require exactly one workspace
+provider per name in that graph and for the target. The import query follows
+one provider, while the build checks all providers. A multiple-provider name
+in the graph therefore takes the full path, including if an earlier change
+to dependencies or Lake configuration introduced the overlap. Both cases
+allow a concurrent Makefile edit, and the glob case allows a concurrent
 `regions.toml` edit. Aggregate CI checks the Makefile and region rules.
+
+The glob path recognizes the reviewed Lean and Lake commit in
+`tests/automata/life-universality/source_scope.py`. When updating it, review
+that Lake's source graph still includes the first provider of every resolved
+import and that the build's provider lookup agrees with the scope probe.
+Update the commit pin and re-run the two-provider regression and the hosted
+glob replay. The executable scope does not use this Lake API.
 
 The workflow uses the event's base SHA when it matches the first parent of
 the checked-out test merge. A mismatch, unknown scope, change to proof

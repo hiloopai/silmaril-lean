@@ -2,10 +2,15 @@
 
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
 import tomllib
+
+
+# Reviewed Lake contract for transImports, findModule? and findModules.
+REVIEWED_LEAN_SHA: str = "67dafde474fbaf278d6d7f822068549bf6e532fa"
 
 
 def git(*args: str, input: bytes | None = None) -> bytes:
@@ -75,12 +80,25 @@ def added_library_globs(before: str, after: str) -> set[str]:
     return {glob.removesuffix("+") for glob in added}
 
 
+def reviewed_lean_sysroot() -> Path:
+    version = subprocess.check_output(["lean", "--version"], text=True)
+    if f"commit {REVIEWED_LEAN_SHA}," not in version:
+        raise ValueError("the Lake import-resolution contract has not been reviewed for this toolchain")
+    return Path(subprocess.check_output(["lean", "--print-prefix"], text=True).strip())
+
+
 def life_imports(target: str) -> list[str]:
-    result = subprocess.run(
-        ["lake", "query", "--no-build", "--no-cache", "--wfail", "--json", f"{target}:transImports"],
-        capture_output=True, check=True,
+    sysroot = reviewed_lean_sysroot()
+    plugin = sysroot / "lib/lean/libLake_shared.so"
+    helper = Path(__file__).with_name("ScopeImports.lean").resolve()
+    output = subprocess.check_output(
+        [
+            sysroot / "bin/lean", f"--plugin={plugin}=initialize_Lake_Load_Workspace",
+            "-DwarningAsError=true", "--run", helper, target,
+        ],
+        stderr=subprocess.PIPE, text=True,
     )
-    imports = json.loads(result.stdout)
+    imports = json.loads(output)
     if (
         not isinstance(imports, list)
         or not all(isinstance(name, str) and name for name in imports)
@@ -124,7 +142,8 @@ def proof_scope(base: str, target: str) -> str:
         # Lake resolves and parses the imports from source without elaborating
         # proofs. An additive glob can only change a module's resolution if it
         # matches that module's name. Include the explicit target as well.
-        imports = [target.removeprefix("+"), *life_imports(target)]
+        module = target.removeprefix("+")
+        imports = [module, *life_imports(module)]
         if not any(name.startswith(prefix) for name in imports for prefix in added):
             return "library_globs"
     return ""
@@ -137,5 +156,8 @@ if __name__ == "__main__":
             print(scope)
         sys.exit(0 if scope else 1)
     except (OSError, ValueError, TypeError, AttributeError, IndexError, subprocess.CalledProcessError) as exc:
-        print(f"Life source scope could not be determined ({exc}); running full check.", file=sys.stderr)
+        reason = str(exc)
+        if isinstance(exc, subprocess.CalledProcessError) and isinstance(exc.stderr, str) and exc.stderr.strip():
+            reason = repr(exc.stderr.strip())
+        print(f"Life source scope could not be determined ({reason}); running full check.", file=sys.stderr)
         sys.exit(1)
