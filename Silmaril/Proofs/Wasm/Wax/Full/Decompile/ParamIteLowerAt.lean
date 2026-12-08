@@ -130,7 +130,7 @@ theorem fuel_iDepth (c a b : BTree) (hd : iDepth c a b + 2 ≤ Lower.dispatchFue
     max c.depth (max a.depth b.depth) + 3 ≤ Lower.dispatchFuel := by
   unfold iDepth at hd; omega
 
-/-- **From the candidate I3 shape to the driver contract**: the `LowTyped` conversion
+/-- **From I3's statement shape to the driver contract**: the `LowTyped` conversion
 (`lowTyped_parts`) and the `lowerWith` packaging (`lowerWith = lowerAt dispatchFuel`, with
 `fuel_iDepth`). -/
 theorem iteLowTyped_of_lowAt (c a b : BTree) (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)

@@ -8,11 +8,12 @@ public import Silmaril.Wasm.Wax.Full.Compile.Lower.Registry.Defs
 
 @[expose] public section
 
-/-! # The typed-lowering contract the I4 driver consumes
+/-! # The typed-lowering contracts the I4 driver consumes
 
-`IteLowTyped c a b` is the statement that the I3 typed lowering (87f27c86's lane) is expected to
-prove. It is stated here as a `Prop`, so that the driver can be built while I3 is in progress. It
-does **not** mention `Lower.lowerModule`. It is about production typed-body lowering (`lowerWith`)
+`IteLowTyped c a b` is the typed-lowering statement the I4 driver consumes. It is stated as a
+`Prop` and does **not** mention `Lower.lowerModule`. `IteLowAt` is the shape of the I3 theorem
+`lowerAt_i32_if` (`IteTopLower`), up to argument order. `IteLowTyped` follows from `IteLowAt`
+(`iteLowTyped_of_lowAt`), and `IteLowAt` holds by `lowerAt_i32_if`. It is about production typed-body lowering (`lowerWith`)
 of the typed `if` node that I2 elaboration returns (`IteElabFunc.iteTyped`, #9534).
 
 The node's inputs are:
@@ -30,7 +31,7 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
 open Silmaril.Wasm.Wax.Full
 
-/-- **The I3 typed-lowering contract** of the all-`i32` `if` model (not proved here). -/
+/-- **The typed-lowering contract** of the all-`i32` `if` model, as the driver consumes it. -/
 def IteLowTyped (c a b : BTree) : Prop :=
   ∀ (L : Lower.GC.LEnv) (info : TypeInfo) (st : Elab.Store) (ic ia ib : Instr Loc)
     (tl el linfo : Loc) (lst : Lower.LState),
@@ -44,10 +45,10 @@ def IteLowTyped (c a b : BTree) : Prop :=
         (IteElabFunc.iteTyped c a b ic ia ib tl el linfo {} 3)).run ⟨st, info⟩).run lst =
       .ok (iteTopTcode .i32 c a b, lst)
 
-/-- **A candidate I3 statement shape** (87f27c86's description, #9536): `lowerAt` at any fuel
-`N ≥ max depth + 3` on an explicit typed `if` node whose condition and branches are
-`BTree.LowTyped`, from a state with the parameter bindings and no return label. Its exact form is
-pending I3's published theorem; `IteLowTyped` follows from it (`iteLowTyped_of_lowAt`). -/
+/-- **The I3 statement shape**: `lowerAt` at any fuel `N ≥ max depth + 3` on an explicit typed
+`if` node whose condition and branches are `BTree.LowTyped`, from a state with the parameter
+bindings and no return label. This is I3's `lowerAt_i32_if` (`IteTopLower`) up to argument order;
+`IteLowTyped` follows from it (`iteLowTyped_of_lowAt`). -/
 def IteLowAt (c a b : BTree) : Prop :=
   ∀ (L : Lower.GC.LEnv) (T : Typing) (tc ta tb : TypedInstr) (tl el : Loc) (an : Annot)
     (lst : Lower.LState) (N : Nat),
