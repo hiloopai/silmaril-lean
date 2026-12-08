@@ -217,12 +217,6 @@ theorem leTarget_gc (f : α → Catastrophic β) :
 
 /-! ### Complete lattice: least precondition for geTarget -/
 
-/-- The **candidate least precondition** for `geTarget f t` is `sInf {x | t ≤ bind x f}`.
-This is the greatest lower bound of the satisfying set, called a *candidate* because it
-need not itself satisfy `geTarget f t` without further hypotheses on `f`. -/
-def geTargetCandidate (f : α → Catastrophic β) (t : Catastrophic β) : Catastrophic α :=
-  sInf {x | t ≤ bind x f}
-
 /-- **Non-attainment example**: the candidate `geTargetCandidate f t` need not satisfy
 `geTarget f t`. Monotonicity of `bind · f` alone does not suffice.
 

@@ -34,7 +34,9 @@ theorem sSup_forget_eq_biUnion {S : Set (Catastrophic α)} (hS : ⊤ ∉ S) :
       cases x using WithTop.recTopCoe with
       | top => exact absurd hx hS
       | coe s =>
-        exact WithTop.coe_le_coe.mpr (Set.subset_iUnion₂ _ hx)
+        apply WithTop.coe_le_coe.mpr
+        intro a ha
+        exact Set.mem_iUnion₂.mpr ⟨↑s, hx, ha⟩
     exact (Catastrophic.le_iff.mp h).1
   · -- ⋃ x ∈ S, x.forget ⊆ (sSup S).forget
     apply Set.iUnion₂_subset
@@ -85,7 +87,7 @@ theorem bind_first_sSup (S : Set (Catastrophic α)) (f : α → Catastrophic β)
   · -- sSup (image (bind · f) S) ≤ bind (sSup S) f (by monotonicity)
     apply sSup_le
     rintro y ⟨x, hx, rfl⟩
-    exact bind_mono (le_sSup hx) le_rfl
+    exact bind_mono (le_sSup hx) (fun _ => le_rfl)
 
 /-! ### GaloisConnection for leTarget -/
 
@@ -98,7 +100,7 @@ theorem leTarget_gc (f : α → Catastrophic β) :
   · exact le_sSup
   · intro hx
     calc bind x f
-        ≤ bind (sSup {y | bind y f ≤ t}) f := bind_mono hx le_rfl
+        ≤ bind (sSup {y | bind y f ≤ t}) f := bind_mono hx (fun _ => le_rfl)
       _ = sSup ({y | bind y f ≤ t}.image (bind · f)) := bind_first_sSup _ _
       _ ≤ t := sSup_le fun _ ⟨_, hy, he⟩ => he ▸ hy
 
@@ -139,7 +141,7 @@ private theorem constZero_sat_set :
       -- hbot: ↑s = ⊥ = ↑∅, so s = ∅
       have hs : s = ∅ := WithTop.coe_injective (hbot.trans rfl)
       simp [hs] at h
-      exact Set.not_mem_empty 0 (defined_le_defined.mp h (Set.mem_singleton_iff.mpr rfl))
+      exact absurd (defined_le_defined.mp h (Set.mem_singleton_iff.mpr rfl)) (by simp)
     · -- ↑s ≠ ⊥ → (defined {0} ≤ bind ↑s constZero)
       intro hne
       have hs : s ≠ ∅ := fun he => hne (he ▸ rfl)
@@ -166,8 +168,8 @@ private theorem sInf_ne_bot_eq_bot :
       ≤ defined {0} ⊓ defined {1} := le_inf (h_le 0) (h_le 1)
     _ = Catastrophic.defined ({0} ∩ {1}) := by simp only [Catastrophic.defined, ← WithTop.coe_inf]
     _ = ⊥ := by
-        congr 1
-        exact disjoint_iff.mp (Set.disjoint_singleton.mpr (by norm_num : (0 : ℕ) ≠ 1))
+        rw [show ({0} : Set ℕ) ∩ {1} = ∅ from
+          disjoint_iff.mp (Set.disjoint_singleton.mpr (by norm_num : (0 : ℕ) ≠ 1))]
 
 /-- The non-attainment theorem: the candidate `geTargetCandidate f t` need not satisfy
 `geTarget f t`. Monotonicity of `bind · f` alone does not give least preconditions. -/
@@ -179,6 +181,6 @@ theorem geTarget_candidate_not_satisfies :
   rw [constZero_sat_set, sInf_ne_bot_eq_bot, bind_bot]
   -- Goal: ¬ (defined {0} ≤ ⊥)
   rw [defined_le_defined]
-  exact fun h => absurd (h rfl) (Set.not_mem_empty 0)
+  exact fun h => absurd (h rfl) (by simp)
 
 end Silmaril.Proofs.Relational.UB.Catastrophic.Pre

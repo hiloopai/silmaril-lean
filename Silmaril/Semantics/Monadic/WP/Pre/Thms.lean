@@ -66,7 +66,7 @@ public section
 
 namespace Silmaril.Semantics.Monadic.WP
 
-variable {m : Type u → Type u} [Bind m] {α β γ : Type u}
+variable {m : Type u → Type u} [Monad m] {α β γ : Type u}
 
 /-! ### Core laws (order-free) -/
 
