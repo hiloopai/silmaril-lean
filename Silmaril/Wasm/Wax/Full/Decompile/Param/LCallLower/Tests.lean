@@ -8,10 +8,14 @@ meta import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallLower.Defs
 * **Kernel-checked:** the driver theorem applies to a sample module, conditional on its
   per-function body obligation, and the inversion applies to `lcAst` itself.
 * **Executable evidence (`#guard`, interpreter, not a proof):** production `Lower.lowerModule`
-  on `lcAst fs` is exactly `multiLowered (lcFns fs)` for samples with two functions (one `i64`),
-  a declared local written with a call on the right, literals, operators, a rotation and calls
-  between functions. This is what `Task.lcFnBodies` asks of elaboration and typed lowering; it
-  is not proved here. -/
+  on `lcAst fs` is exactly `multiLowered (lcFns fs)` for two samples:
+  * `sample`: two functions (one `i64`), a declared local written with a call on the right,
+    literals, operators and a rotation. Both of its calls are **self calls** (`f_0` calls `f_0`,
+    `f_1` calls `f_1`);
+  * `crossSample`: two `i32` functions with different bodies that **call each other** (`f_0`
+    calls `f_1`, `f_1` calls `f_0`), so the callee lookup goes beyond the caller itself.
+
+  This is what `Task.lcFnBodies` asks of elaboration and typed lowering; it is not proved here. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.LCallLowerTests
 
@@ -28,6 +32,25 @@ def g64 : LCFn :=
     e := .call 1 (.local 0) (.bin .mul (.local 1) (.lit 3)), bounded := by decide }
 
 def sample : List (String × LCFn) := [("a", g32), ("b", g64)]
+
+/-- `f_0 : i32`, no declared local: value `f_1(x_0, 3)` (a call to the other function). -/
+def h0 : LCFn :=
+  { t := .i32, nl := 0, ws := [], e := .call 1 (.local 0) (.lit 3), bounded := by decide }
+
+/-- `f_1 : i32`, one declared local: `x_2 = x_0 + x_1`; value `f_0(x_2, x_1)` (a call to the
+other function). -/
+def h1 : LCFn :=
+  { t := .i32, nl := 1, ws := [(2, .bin .add (.local 0) (.local 1))],
+    e := .call 0 (.local 2) (.local 1), bounded := by decide }
+
+/-- Two same-width functions that call each other. -/
+def crossSample : List (String × LCFn) := [("p", h0), ("q", h1)]
+
+/-- The cross-function sample, from its per-function body obligation (kernel-checked). -/
+example (hT : Task.lcFnBodies crossSample) (p : Module Loc)
+    (hp : SameUpToLoc p (lcAst crossSample)) :
+    Lower.lowerModule p = .ok (multiLowered (lcFns crossSample)) :=
+  lowerModule_lcAst_of_task crossSample (by decide) hT p hp
 
 /-- The driver, on the sample, from its per-function body obligation (kernel-checked). -/
 example (hT : Task.lcFnBodies sample) (p : Module Loc) (hp : SameUpToLoc p (lcAst sample)) :
@@ -77,6 +100,7 @@ def onAst (fs : List (String × LCFn)) : Bool :=
 
 #guard onAst sample
 #guard onAst [("a", g32)]
+#guard onAst crossSample
 #guard !modEq (multiLowered (lcFns sample)) (multiLowered (lcFns [("a", g32), ("c", g64)]))
 
 end

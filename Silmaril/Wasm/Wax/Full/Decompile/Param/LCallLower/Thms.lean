@@ -8,8 +8,8 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallLower
 /-! # Production lowering of the `LCall` module, from the per-function body obligation
 
 **The theorem** (`lowerModule_lcAst_of_task`). Production `Lower.lowerModule` returns exactly
-`multiLowered (lcFns fs)` on every module `p` equal to `lcAst fs` (#9984) up to locations. This is
-fa018288's `Task.lowerLC fs` seam (#9985), stated directly. Its premises:
+`multiLowered (lcFns fs)` on every module `p` equal to `lcAst fs` (`LCallAst`) up to locations.
+This is the `Task.lowerLC fs` seam of `CExprLCall`, stated directly. Its premises:
 * **distinct export names** `(fs.map Prod.fst).Nodup`. Production `checkModule` rejects a
   repeated export name;
 * **`Task.lcFnBodies fs`, the remaining per-function piece** (`LCallLower.Defs`). For each function
@@ -33,10 +33,10 @@ declarations, writes `x_k = e` and a value, over `LCTree` expressions with decla
 literals, operators (rotations included) and direct calls, then their typed lowering. It is
 where the remaining premises belong: `lcCallsOk fs`, and the structural depth bound of every tree
 against production's own `Elab.dispatchFuel`/`Lower.dispatchFuel`. That bound is **the remaining
-production dispatch-fuel bound, to drop when 87f27c86's fuel-free entry lands**: production runs
-both dispatchers at the fixed `100000`, and `KTreesLowerPasses` records that the analogous
-statement is false for deep enough trees. No caller fuel parameter and no cap of our own appear.
-No production code is changed. -/
+production dispatch-fuel bound, to drop when a fuel-free production dispatcher entry
+lands**: production runs both dispatchers at the fixed `100000`, and `KTreesLowerPasses`
+records that the analogous statement is false for deep enough trees. No caller fuel parameter
+and no cap of our own appear. No production code is changed. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -79,8 +79,8 @@ theorem lowerModule_lcAst_of (fs : List (String × LCFn)) (hnd : (fs.map Prod.fs
     Lower.lowerModule p = .ok (multiLowered (lcFns fs)) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.LCallLower.lowerModule_lcAst_of fs hnd hF p hp
 
-/-- **Production lowering of `lcAst fs`** (`Task.lowerLC fs`, #9985), from distinct export names
-and the per-function body obligation `Task.lcFnBodies fs`. -/
+/-- **Production lowering of `lcAst fs`** (`Task.lowerLC fs`, `CExprLCall`), from distinct
+export names and the per-function body obligation `Task.lcFnBodies fs`. -/
 theorem lowerModule_lcAst_of_task (fs : List (String × LCFn)) (hnd : (fs.map Prod.fst).Nodup)
     (hT : Task.lcFnBodies fs) :
     ∀ p, SameUpToLoc p (lcAst fs) → Lower.lowerModule p = .ok (multiLowered (lcFns fs)) :=
