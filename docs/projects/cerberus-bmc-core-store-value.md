@@ -16,10 +16,29 @@ At [Cerberus `b3e11ea3`](https://github.com/rems-project/cerberus/tree/b3e11ea33
 
 For an action row from [`CoreActionMetadata.generate`](cerberus-bmc-core-action-metadata.md), use the same input body's `occurrences` lookup at the row's path, and evaluate with the concrete environment for that occurrence. The environment must already agree with the intended source bindings at the fixed valuation; the Boolean scope pass does not produce integer environments. The resulting `Int` is the input payload for an evaluated specified scalar write (the `.scalar (.specified n)` case of proposed [#7900](https://github.com/hiloopai/silmaril-lean/pull/7900)). This module neither imports that PR nor constructs `ValueFacts`. Read values, address/span facts, unspecified tags/accessors, implementation bounds, pointer/sort translation, and ABI facts stay outside this pass.
 
+## At a generated vertex
+
+[`CoreStoreValue.Vertex`](../../Silmaril/Cerberus/Bmc/CoreStoreValue/Vertex/Defs.lean) makes the occurrence lookup above a vertex-level relation. `occurrence e g v` is the Core occurrence at the vertex's position in `occurrences [] e`. For a successful `CoreActionMetadata.generate`, [`occurrence_row`](../../Silmaril/Cerberus/Bmc/CoreStoreValue/Vertex/Thms.lean) proves from the existing `generate_exact` that this occurrence has the vertex's row path, its supplied ID, and the `Classifies` rule of its entry. `value` evaluates that occurrence's store operand with `evaluate`, in an environment supplied per path. `value_eq_some_iff` restates `evaluate_iff` at the vertex, and `value_form` shows that an evaluated vertex is a store entry. `write` wraps the result as `LoadedValues.Write.scalar (.specified n)`.
+
+The tie to `BaseWitness.ValueFacts` goes through the existing [`LoadedValues.Snapshot.facts`](cerberus-bmc-loaded-values.md). `facts_of_value` shows that if a snapshot's write at `v` is `write … v` and `value … v = some k`, then:
+
+- `wholeWriteUnspecified v` and every `indexedWriteUnspecified r v` are false;
+- `readEqIndexed r v` holds exactly when the snapshot's read at `r` has payload `.specified k`.
+
+Still assumed:
+
+- the per-path concrete environment, and that it matches the intended valuation, including in inactive arms;
+- the occurrence IDs;
+- the snapshot's spans, read payloads and bounds;
+- that the snapshot actually uses `write` at that vertex.
+
+Read-side fields (`readSpecified`, `integerRange`), widths and ranges, unspecified writes, arrays, memory behaviour, and SMT/native correspondence are outside this step. `write` is `none` at non-store vertices and at stores whose operand does not evaluate, so `LoadedValues.build` coverage still rejects such store vertices.
+
 The [regression](../../tests/cerberus/BmcCoreStoreValue.lean) checks negative literals, changing concrete symbol values with equal keys, rejection of missing and wrong-shaped values, and correspondence of evaluated payloads with the IDs from two actual Core store occurrences.
 
 ```sh
 lake build --no-cache --wfail +Silmaril.Cerberus.Bmc.CoreStoreValue.Thms \
+  +Silmaril.Cerberus.Bmc.CoreStoreValue.Vertex.Tests +Silmaril.Cerberus.Bmc.CoreStoreValue.Vertex.Audits \
   +tests.cerberus.BmcCoreStoreValue +tests.cerberus.BmcCoreActionMetadata \
   +tests.cerberus.BmcConcreteSelection
 bash scripts/check-layout.sh
