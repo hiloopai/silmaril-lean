@@ -213,11 +213,11 @@ def Block.toLambdaSSA {Γ : List Width} {w : Width} (block : Block Γ w) : Regio
 /-! ## Concrete widths and examples -/
 
 /-- 32-bit word type (matches Tiny x86 half-word). -/
-def w32 : Width := ⟨32, by norm_num⟩
+def w32 : Width := ⟨32, by omega⟩
 
 /-- 64-bit word type (Tiny x86 general-purpose register width,
     REMS 229bd8448937042baa51b0a2d14bc437929b0dce). -/
-def w64 : Width := ⟨64, by norm_num⟩
+def w64 : Width := ⟨64, by omega⟩
 
 /-- A 64-bit add-then-xor block:
     let r₁ = x + y
