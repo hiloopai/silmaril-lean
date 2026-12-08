@@ -36,15 +36,15 @@ does.
 | IDL item | State on `main` or open PR | Blocker |
 |---|---|---|
 | `INT32`, `UTF8` PLAIN, nullable | Proof (`V1.Plain`) | — |
-| `INT8`, `INT16`, `INT64` | Modelled in metadata; admitted only as CATEGORY indices (#9621) | carrier cells |
-| `UINT8`–`UINT64` | Not admitted, as columns or as CATEGORY indices | carrier cells; no upstream evidence yet for unsigned indices |
+| `INT8`, `INT16`, `INT64` | Modelled in metadata; CATEGORY indices (#9621); physical fixed-width layer to Lean `IntN` scalars (#9631) | carrier cells for the table view |
+| `UINT8`–`UINT64` | Physical fixed-width layer to Lean `UIntN` scalars (#9631); not admitted as CATEGORY indices | carrier cells; no upstream evidence yet for unsigned indices |
 | `BOOL`, `FLOAT`, `DOUBLE` | Not modelled | carrier cells |
 | `BINARY`, `LARGE_UTF8`, `LARGE_BINARY` | Not modelled | binary carrier; 64-bit offsets |
 | `CATEGORY` (`CategoryMetadata`) with `utf8` levels | Proof (`V1.Category`), signed index widths in #9621 | — |
 | CATEGORY with null levels or non-`utf8` levels | Not admitted | carrier cells for other level types |
 | `TIMESTAMP` / `DATE` / `TIME` metadata | Not admitted (no `UnionWire` case) | temporal carrier |
 | `Encoding.DICTIONARY` on a PrimitiveArray | Not admitted by any profile | no pinned writer emits it; layout to be confirmed from `feather.cc` |
-| Explicit `NONE` union tag | Admitted by the CATEGORY-capable relation (separate PR); not by the PLAIN and INT32 subprofiles | — |
+| Explicit `NONE` union tag | Admitted by the CATEGORY-capable relation (#9630); not by the PLAIN and INT32 subprofiles | — |
 
 ## Feather V2 (IPC V5)
 
