@@ -482,10 +482,20 @@ its own fuel, so these module results have no caller fuel premise. The tests com
 `Convert.decompile (memPlainMod mt)` with `[memPlainTarget mt]` by derived structural `BEq` on
 samples; that is evaluated, not proved.
 
+**Parametric compile side (`Param/MemPlainLower`).** Production `Lower.lowerModule`,
+`Resolve.module_ {}` and `Bridge.toCoreModule` (`RoundTrip.compileCore`) are proved on the located
+one-memory module `memAstAt x a lo hi l0 l1`, for every name, address type, `u64` limits and
+location (`lowerModule_memAstAt`, `compileCore_memAstAt`). The premise is production's own limits
+check `Check.checkMemory`, which `checkMemory_of_valid` discharges from Core's
+`MemoryType.Valid`. `memAstAt_of_reloc` shows every module equal to the field up to locations has
+this form, so `compileCore_memPlain` holds for every parse result: under `mt.Valid`, it compiles
+to `memPlainMod mt`. `render_parse_compile_memPlain` composes render, `parseString` and
+`compileCore`. There is no fuel premise, and no instruction dispatcher is involved. The tests
+evaluate that production rejects invalid limits; that converse is not proved.
+
 Still open:
 - the decompile equation, which runs input validation;
-- lowering, resolution and the Core bridge;
-- the composed `pipeline`/`BytesClosed` theorem.
+- the composed `pipeline`/`BytesClosed` theorem and the byte round trip.
 
 ### Evidence
 
