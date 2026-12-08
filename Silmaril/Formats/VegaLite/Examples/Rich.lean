@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Formats.VegaLite.Json.Rich
-import Silmaril.Formats.VegaLite.Selection.Runtime.Defs
+import Silmaril.Formats.VegaLite.Selection.Runtime.Thms
 
 /-! # Rich worked examples: events, selections, conditions, temporal config
 
@@ -286,9 +286,43 @@ private def exBase : ChannelDef String Unit :=
 - Non-matching datum → base channel
 - Unknown param → `.unknown`
 
-These are equivalent to the checked fixtures in `Runtime/Thms.lean`
-(examples 20–22) but composed through the full
-`evalOrderedConditions` path as an end-to-end integration test. -/
+These are integration-level fixtures that compose through the full
+`evalOrderedConditions` path.  The specialist's `Runtime/Thms.lean`
+(examples 20–22) proves the same properties at the Runtime module
+level; here we verify the wire-to-runtime connection. -/
+
+/-- Matching datum: evalOrderedConditions returns the condition's value. -/
+theorem ex_ordered_matching :
+    evalOrderedConditions .opaque exRuntimeStore
+      [("Origin", .string "USA")] exConditions exBase =
+      .value (some (.string (Silmaril.Formats.Json.stringUnits "red"))) := by rfl
+
+/-- Non-matching datum: evalOrderedConditions falls through to base. -/
+theorem ex_ordered_nonmatching :
+    evalOrderedConditions .opaque exRuntimeStore
+      [("Origin", .string "Europe")] exConditions exBase =
+      .channel exBase := by rfl
+
+/-- Unknown param: evalOrderedConditions returns unknown. -/
+theorem ex_ordered_unknown :
+    let unknownConditions : List (ConditionalValue String Unit) :=
+      [{ condition := .param "nonexistent" true
+         value := some (.string (Silmaril.Formats.Json.stringUnits "red")) }]
+    evalOrderedConditions .opaque exRuntimeStore
+      [("Origin", .string "USA")] unknownConditions exBase =
+      .unknown := by rfl
+
+/-- Multi-condition with early-unknown blocking: an opaque expression
+in position 1 prevents the matching condition in position 2. -/
+theorem ex_ordered_blocked :
+    let blockedConditions : List (ConditionalValue String Unit) :=
+      [{ condition := .test (.leaf (.expr "opaque_expr"))
+         value := some (.string (Silmaril.Formats.Json.stringUnits "blue")) },
+       { condition := .param "pt_select" true
+         value := some (.string (Silmaril.Formats.Json.stringUnits "red")) }]
+    evalOrderedConditions .opaque exRuntimeStore
+      [("Origin", .string "USA")] blockedConditions exBase =
+      .unknown := by rfl
 
 /-! ## All rich example JSONs -/
 
