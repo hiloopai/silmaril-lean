@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Elab.Lane.Defs
+public import Silmaril.Wasm.Wax.Full.Elab.Depth.Defs
 
 @[expose] public section
 
@@ -25,14 +26,27 @@ Local types are always concrete:
 The dispatcher is a total function of explicit fuel (`elabAt`, `dispatchFuel`): each step
 (`elabDescWith`) takes the recursion as a parameter, so properties of the dispatcher can be
 proved by induction on the fuel.
+
+**No nesting cap.** Running out of fuel is not an error. When `elabAt` reaches fuel `0` at an
+instruction `i`, it continues with the fuel loop (`elabFuel`) at a budget computed from `i`'s
+own syntax (`elabBudget i`, from its nesting depth `nestDepth`). So an instruction is never
+refused for being nested more than `dispatchFuel` deep, and no caller chooses the fuel. The
+`n + 1` steps, `elabWith = elabAt dispatchFuel` and the hooks are unchanged; only the
+exhausted-fuel equation is new. `Elab.Total` proves that the result does not depend on the fuel
+on any syntax class where the step descends (`DescendsOn`).
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Elab
 
-/-- The fuel of the dispatcher: a bound on instruction nesting depth. The dispatcher is a
-total function of its fuel (`elabAt`), so that it can be reasoned about; the bound is far
-beyond any nesting the stack allows. -/
+/-- The dispatcher's initial fuel (`elabWith = elabAt dispatchFuel`). It is not a cap: when it
+runs out at an instruction `i`, the dispatcher continues at `i`'s own budget (`elabBudget`). -/
 def dispatchFuel : Nat := 100000
+
+/-- The fuel the dispatcher continues with at an instruction `i` when its fuel runs out:
+`4 * nestDepth i + 2`. It is computed from `i`'s syntax alone. It admits a descent measure up to
+twice the nesting depth (one re-dispatched wrapper per source level, such as `tailCall` to
+`call`), with a check-position step on top (`Elab.Total`). -/
+def elabBudget (i : Instr Loc) : Nat := 4 * nestDepth i + 2
 
 /-- The hooks a lane receives, from the dispatcher's recursion: `ei` elaborates an
 instruction, `ec` elaborates one in check position. -/
@@ -271,19 +285,35 @@ def elabCheckedDescWith (cfg : Config) (ei : Instr Loc → ElabM TypedInstr)
 
 mutual
 
-/-- The dispatcher with explicit fuel. -/
-def elabAt (cfg : Config) : Nat → Instr Loc → ElabM TypedInstr
+/-- The fuel loop: the dispatcher at fuel `n`, failing when the fuel runs out. `elabAt` runs it
+at a syntax-derived budget when its own fuel runs out. -/
+def elabFuel (cfg : Config) : Nat → Instr Loc → ElabM TypedInstr
   | 0, i => fail i.info "elaboration: instructions nested too deeply"
+  | n + 1, i => elabDescWith cfg (elabFuel cfg n) (elabCheckedFuel cfg n) i
+
+/-- `check_instruction` in the fuel loop. -/
+def elabCheckedFuel (cfg : Config) : Nat → IValType → Instr Loc → ElabM TypedInstr
+  | 0, _, i => fail i.info "elaboration: instructions nested too deeply"
+  | n + 1, e, i => elabCheckedDescWith cfg (elabFuel cfg n) (elabCheckedFuel cfg n) e i
+
+end
+
+mutual
+
+/-- The dispatcher with explicit fuel. When the fuel runs out at `i`, it continues with the
+fuel loop at `i`'s budget (`elabBudget`), instead of failing. -/
+def elabAt (cfg : Config) : Nat → Instr Loc → ElabM TypedInstr
+  | 0, i => elabFuel cfg (elabBudget i) i
   | n + 1, i => elabDescWith cfg (elabAt cfg n) (elabCheckedAt cfg n) i
 
-/-- `check_instruction` with explicit fuel. -/
+/-- `check_instruction` with explicit fuel; at fuel `0`, the fuel loop at `i`'s budget. -/
 def elabCheckedAt (cfg : Config) : Nat → IValType → Instr Loc → ElabM TypedInstr
-  | 0, _, i => fail i.info "elaboration: instructions nested too deeply"
+  | 0, e, i => elabCheckedFuel cfg (elabBudget i) e i
   | n + 1, e, i => elabCheckedDescWith cfg (elabAt cfg n) (elabCheckedAt cfg n) e i
 
 end
 
-/-- Elaborate one instruction (`elabAt` with `dispatchFuel`). -/
+/-- Elaborate one instruction (`elabAt` from `dispatchFuel`; no nesting cap). -/
 def elabWith (cfg : Config) (i : Instr Loc) : ElabM TypedInstr := elabAt cfg dispatchFuel i
 
 /-- `check_instruction` (`elabCheckedAt` with `dispatchFuel`). -/

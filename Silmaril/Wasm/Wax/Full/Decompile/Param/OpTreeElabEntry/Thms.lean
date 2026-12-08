@@ -12,8 +12,8 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry
 This closes the function entry over the dispatcher results of `OpTreeElab` and
 `OpTreeElabInt`.
 
-* `elabFuncWith_noRot`: for every rotation-free tree `e` with `e.depth ≤ 99999` (the fuel is
-  `dispatchFuel = 100000`), production
+* `elabFuncWith_noRot`: for every rotation-free tree `e` (the capped form keeps the former
+  premise `e.depth ≤ 99999`; `elabFuncWith_noRot_total` drops it), production
   `Elab.run fenv (elabFuncWith cfg [(x_0, vt), (x_1, vt)] [vt] [e.wax] loc none)`, with
   `vt = numType (int t)`, returns exactly `[e.typed 3]` together with some store. This holds
   for every `cfg` and `fenv`. Cells 0 and 1 are the parameters, cell 2 is the result, and the
@@ -40,16 +40,18 @@ This closes the function entry over the dispatcher results of `OpTreeElab` and
   equality at that one input only. It is **not** a general location-erasure theorem: no lemma
   here says that relocating `e.typedAt i c` gives `e.typed c` for other shaped `i`.
 
-**The fuel domain is exact.** `elabWith` uses the fixed fuel `dispatchFuel = 100000`, and
-each `binOp` level costs one unit. Fuel `n ≤ e.depth` fails (`elabAt_shaped_fails`), so
-production elaboration succeeds **exactly** when `e.depth ≤ 99999`:
-* `elabWith_shaped_iff`: for the dispatcher;
-* `elabFuncWith_shaped_iff`: for `Elab.run` of `elabFuncWith`.
-
-This fuel domain is a proven restriction of **this entry only**: production `elabWith` and
-`elabFuncWith` on such a body succeed exactly when `e.depth ≤ 99999`. Nothing here is a
-driver-level statement. It does not say what `lowerModule` does on deeper trees, nor anything
-about `Task.lowerTree` for them.
+**No depth premise.** Production `elabAt` continues at a syntax-derived budget when its fuel
+runs out (`Elab.Body`, `Elab.Total`). The dispatcher step on a shaped tree is proved for any
+recursion that elaborates the operands, and `Elab.elabAt_induction` along `nestDepth` lifts it to
+every fuel:
+* `elabAt_shaped_total`: `elabAt cfg n i` returns `e.typedAt i c` at **every** fuel `n`;
+* `elabWith_shaped`: production `elabWith`, for trees of **any** depth;
+* `elabFuncWith_shaped_total`, `elabFuncWith_noRot_total`: the function entry, without the
+  `e.depth ≤ 99999` premise.
+The capped forms (`elabFuncWith_shaped`, `elabFuncWith_noRot`, `elabFuncWith_of_reloc`, …) keep
+their statements; their depth premise is no longer needed. Before the cap was removed,
+production elaboration of these bodies failed exactly when `e.depth > 99999`; that is no longer
+the case, so the former `elabAt_shaped_fails` and `_iff` statements are gone.
 
 **Not covered:** `rotl`/`rotr`, which are method calls through the call lanes; agreement with
 the driver's `funcStep` arguments (those come from `funcSigOf`); lowering of the typed tree;
@@ -137,8 +139,9 @@ theorem elabAt_shaped (cfg : Config) (env : ModuleEnv) (t : IValType)
   @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabAt_shaped
     cfg env t ht e i hsh
 
+/-- The former capped form: `hd` is no longer needed (`elabFuncWith_shaped_total`). -/
 theorem elabFuncWith_shaped (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType)
-    {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i) (hd : e.depth ≤ 99999) (loc : Loc)
+    {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i) (_hd : e.depth ≤ 99999) (loc : Loc)
     (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
     ∃ st, Elab.run fenv (elabFuncWith cfg
         [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
@@ -146,8 +149,8 @@ theorem elabFuncWith_shaped (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm
       st.nodes.size = 3 + e.leaves ∧ StoreInv st 3 ⟨Convert.numType (.int t), none⟩ ∧
       ∀ j, j < 3 →
         st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
-  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabFuncWith_shaped
-    cfg fenv t e i hsh hd loc x0 x1 hx0 hx1
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabFuncWith_shaped_total
+    cfg fenv t e i hsh loc x0 x1 hx0 hx1
 
 /-- From **body** equality up to locations (`relocInstr`); not a parse-level statement. -/
 theorem elabFuncWith_of_reloc (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType)
@@ -162,27 +165,45 @@ theorem elabFuncWith_of_reloc (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wa
         st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
   elabFuncWith_shaped cfg fenv t (OpTree.shaped_of_reloc l e he i hi) hd loc x0 x1 hx0 hx1
 
-theorem elabAt_shaped_fails (cfg : Config) (env : ModuleEnv) (t : IValType)
-    (ht : t.typ = .i32 ∨ t.typ = .i64) {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i) :
-    ∀ n, n ≤ e.depth → ∀ s, LocalsTyped s t → StoreDesc s.store →
-      ∃ err, ((elabAt cfg n i).run env).run s = .error err :=
-  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabAt_shaped_fails
-    cfg env t ht e i hsh
+theorem elabAt_shaped_total (cfg : Config) (env : ModuleEnv) (t : IValType)
+    (ht : t.typ = .i32 ∨ t.typ = .i64) {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i)
+    (n : Nat) (s : State) (hs : LocalsTyped s t) (hd : StoreDesc s.store) :
+    ∃ st', ((elabAt cfg n i).run env).run s =
+        .ok (e.typedAt i s.store.nodes.size, { s with store := st' }) ∧
+      st'.nodes.size = s.store.nodes.size + e.leaves ∧ StoreInv st' s.store.nodes.size t ∧
+      ∀ j, j < s.store.nodes.size → st'.nodes[j]? = s.store.nodes[j]? :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabAt_shaped_total
+    cfg env t ht hsh n s hs hd
 
-theorem elabWith_shaped_iff (cfg : Config) (env : ModuleEnv) (t : IValType)
+theorem elabWith_shaped (cfg : Config) (env : ModuleEnv) (t : IValType)
     (ht : t.typ = .i32 ∨ t.typ = .i64) {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i)
     (s : State) (hs : LocalsTyped s t) (hd : StoreDesc s.store) :
-    (∃ r, ((elabWith cfg i).run env).run s = .ok r) ↔ e.depth ≤ 99999 :=
-  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabWith_shaped_iff
-    cfg env t ht e i hsh s hs hd
+    ∃ st', ((elabWith cfg i).run env).run s =
+        .ok (e.typedAt i s.store.nodes.size, { s with store := st' }) ∧
+      st'.nodes.size = s.store.nodes.size + e.leaves ∧ StoreInv st' s.store.nodes.size t ∧
+      ∀ j, j < s.store.nodes.size → st'.nodes[j]? = s.store.nodes[j]? :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabWith_shaped cfg env t ht hsh s hs hd
 
-theorem elabFuncWith_shaped_iff (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType)
+theorem elabFuncWith_shaped_total (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType)
     {e : OpTree} {i : Instr Loc} (hsh : e.Shaped i) (loc : Loc)
     (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
-    (∃ r, Elab.run fenv (elabFuncWith cfg
+    ∃ st, Elab.run fenv (elabFuncWith cfg
         [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
-        [Convert.numType (.int t)] [i] loc none) = .ok r) ↔ e.depth ≤ 99999 :=
-  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabFuncWith_shaped_iff
+        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) ∧
+      st.nodes.size = 3 + e.leaves ∧ StoreInv st 3 ⟨Convert.numType (.int t), none⟩ ∧
+      ∀ j, j < 3 →
+        st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
+  @Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry.elabFuncWith_shaped_total
     cfg fenv t e i hsh loc x0 x1 hx0 hx1
+
+theorem elabFuncWith_noRot_total (cfg : Config) (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType)
+    (e : OpTree) (he : OpTree.NoRot e) (loc : Loc) :
+    ∃ st, Elab.run fenv (elabFuncWith cfg
+        [(some (Convert.ident (Convert.localName 0)), Convert.numType (.int t)),
+         (some (Convert.ident (Convert.localName 1)), Convert.numType (.int t))]
+        [Convert.numType (.int t)] [e.wax] loc none) = .ok ([e.typed 3], st) := by
+  obtain ⟨st, h, -⟩ := elabFuncWith_shaped_total cfg fenv t (OpTree.shaped_wax e he) loc
+    (Convert.ident (Convert.localName 0)) (Convert.ident (Convert.localName 1)) rfl rfl
+  exact ⟨st, OpTree.typedAt_wax e he 3 ▸ h⟩
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
