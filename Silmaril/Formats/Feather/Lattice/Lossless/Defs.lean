@@ -33,7 +33,16 @@ theorem toLosslessPoint_spec {T : Type} {point : KBytes → T → Prop}
     {stored : List UInt8} {table : T} :
     (toLosslessPoint point lawful).rel stored table ↔
       ∃ input : KBytes, input.toList = stored ∧ point input table := by
-  simp [toLosslessPoint, FormatRelation.toLossless, onOctets]
+  simp only [toLosslessPoint, FormatRelation.toLossless, onOctets]
+  constructor
+  · rintro ⟨input, equal, point⟩
+    refine ⟨input, ?_, point⟩
+    have lists := congrArg Silmaril.Formats.Bytes.toList equal
+    simpa [kbytesOctets, octets_toList] using lists
+  · rintro ⟨input, equal, point⟩
+    refine ⟨input, ?_, point⟩
+    apply Silmaril.Formats.Bytes.ext
+    simpa [kbytesOctets, octets_toList] using equal
 
 /-- A V1 point witness remains an explicit physical source witness after the
 shared byte conversion. Metadata, physical cells and the logical table are
