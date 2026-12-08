@@ -38,11 +38,11 @@ theorem floorTick_add_residual (schedule : TickSchedule kind unit) (t : Ticks ki
   have h := Int.ediv_mul_add_emod (t.ticks - schedule.origin.ticks) schedule.step
   omega
 
-theorem inBin_binIndex (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
-    schedule.InBin (schedule.binIndex t) t := by
+theorem binIndex_bounds (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
+    (schedule.atIndex (schedule.binIndex t)).ticks ≤ t.ticks ∧
+      t.ticks < (schedule.atIndex (schedule.binIndex t + 1)).ticks := by
   have hadd := floorTick_add_residual schedule t
   have hres := binResidual_bounds schedule t
-  unfold TickSchedule.InBin
   simp only [TickSchedule.floorTick] at hadd
   have hnext : (schedule.atIndex (schedule.binIndex t + 1)).ticks =
       (schedule.atIndex (schedule.binIndex t)).ticks + schedule.step := by
@@ -50,12 +50,13 @@ theorem inBin_binIndex (schedule : TickSchedule kind unit) (t : Ticks kind unit)
   omega
 
 theorem binIndex_eq_iff (schedule : TickSchedule kind unit) (t : Ticks kind unit) (k : Int) :
-    schedule.binIndex t = k ↔ schedule.InBin k t := by
+    schedule.binIndex t = k ↔
+      (schedule.atIndex k).ticks ≤ t.ticks ∧ t.ticks < (schedule.atIndex (k + 1)).ticks := by
   constructor
   · rintro rfl
-    exact inBin_binIndex schedule t
+    exact binIndex_bounds schedule t
   · rintro ⟨hlo, hhi⟩
-    have hbin := inBin_binIndex schedule t
+    have hbin := binIndex_bounds schedule t
     have hlt₁ : (schedule.atIndex (schedule.binIndex t)).ticks < (schedule.atIndex (k + 1)).ticks :=
       lt_of_le_of_lt hbin.1 hhi
     have hlt₂ : (schedule.atIndex k).ticks < (schedule.atIndex (schedule.binIndex t + 1)).ticks :=
@@ -81,29 +82,23 @@ theorem floorTick_atIndex (schedule : TickSchedule kind unit) (k : Int) :
     schedule.floorTick (schedule.atIndex k) = schedule.atIndex k := by
   simp only [TickSchedule.floorTick, binIndex_atIndex]
 
-theorem floorTick_onGrid (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
-    schedule.OnGrid (schedule.floorTick t) :=
-  (onGrid_iff_exists schedule _).mpr ⟨schedule.binIndex t, rfl⟩
-
 theorem floorTick_idempotent (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
     schedule.floorTick (schedule.floorTick t) = schedule.floorTick t :=
   floorTick_atIndex schedule (schedule.binIndex t)
 
 theorem floorTick_eq_self_iff (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
-    schedule.floorTick t = t ↔ schedule.OnGrid t := by
+    schedule.floorTick t = t ↔ ∃ k : Int, schedule.atIndex k = t := by
   constructor
   · intro h
-    rw [← h]
-    exact floorTick_onGrid schedule t
-  · intro h
-    rcases (onGrid_iff_exists schedule t).mp h with ⟨k, rfl⟩
+    exact ⟨schedule.binIndex t, h⟩
+  · rintro ⟨k, rfl⟩
     exact floorTick_atIndex schedule k
 
 theorem binIndex_mono (schedule : TickSchedule kind unit) {t₁ t₂ : Ticks kind unit}
     (h : t₁.ticks ≤ t₂.ticks) :
     schedule.binIndex t₁ ≤ schedule.binIndex t₂ := by
-  have h1 := inBin_binIndex schedule t₁
-  have h2 := inBin_binIndex schedule t₂
+  have h1 := binIndex_bounds schedule t₁
+  have h2 := binIndex_bounds schedule t₂
   have hlt : (schedule.atIndex (schedule.binIndex t₁)).ticks <
       (schedule.atIndex (schedule.binIndex t₂ + 1)).ticks :=
     lt_of_le_of_lt (le_trans h1.1 h) h2.2
@@ -118,8 +113,7 @@ theorem floorTick_mono (schedule : TickSchedule kind unit) {t₁ t₂ : Ticks ki
 theorem binIndex_add_mul_step (schedule : TickSchedule kind unit) (t : Ticks kind unit) (m : Int) :
     schedule.binIndex ⟨t.ticks + m * schedule.step⟩ = schedule.binIndex t + m := by
   apply (binIndex_eq_iff schedule _ _).mpr
-  have hbin := inBin_binIndex schedule t
-  unfold TickSchedule.InBin at hbin ⊢
+  have hbin := binIndex_bounds schedule t
   rw [atIndex_add, show schedule.binIndex t + m + 1 = (schedule.binIndex t + 1) + m by omega,
     atIndex_add]
   dsimp only
@@ -150,11 +144,11 @@ theorem floorTickOf_add_residualNanos (schedule : TickSchedule kind unit) (t : T
   have h := Int.ediv_mul_add_emod (t.denote.ticks - schedule.origin.denote.ticks) schedule.stepNanos
   omega
 
-theorem inBinNanos_binIndexOf (schedule : TickSchedule kind unit) (t : Ticks kind source) :
-    schedule.InBinNanos (schedule.binIndexOf t) t := by
+theorem binIndexOf_bounds (schedule : TickSchedule kind unit) (t : Ticks kind source) :
+    (schedule.atIndex (schedule.binIndexOf t)).denote.ticks ≤ t.denote.ticks ∧
+      t.denote.ticks < (schedule.atIndex (schedule.binIndexOf t + 1)).denote.ticks := by
   have hadd := floorTickOf_add_residualNanos schedule t
   have hres := binResidualNanos_bounds schedule t
-  unfold TickSchedule.InBinNanos
   simp only [TickSchedule.floorTickOf] at hadd
   have hnext : (schedule.atIndex (schedule.binIndexOf t + 1)).denote.ticks =
       (schedule.atIndex (schedule.binIndexOf t)).denote.ticks + schedule.stepNanos := by
@@ -163,12 +157,14 @@ theorem inBinNanos_binIndexOf (schedule : TickSchedule kind unit) (t : Ticks kin
   omega
 
 theorem binIndexOf_eq_iff (schedule : TickSchedule kind unit) (t : Ticks kind source) (k : Int) :
-    schedule.binIndexOf t = k ↔ schedule.InBinNanos k t := by
+    schedule.binIndexOf t = k ↔
+      (schedule.atIndex k).denote.ticks ≤ t.denote.ticks ∧
+        t.denote.ticks < (schedule.atIndex (k + 1)).denote.ticks := by
   constructor
   · rintro rfl
-    exact inBinNanos_binIndexOf schedule t
+    exact binIndexOf_bounds schedule t
   · rintro ⟨hlo, hhi⟩
-    have hbin := inBinNanos_binIndexOf schedule t
+    have hbin := binIndexOf_bounds schedule t
     have hlt₁ : (schedule.atIndex (schedule.binIndexOf t)).denote.ticks <
         (schedule.atIndex (k + 1)).denote.ticks :=
       lt_of_le_of_lt hbin.1 hhi
@@ -182,7 +178,7 @@ theorem binIndexOf_eq_iff (schedule : TickSchedule kind unit) (t : Ticks kind so
 theorem binIndexOf_sameUnit (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
     schedule.binIndexOf t = schedule.binIndex t := by
   apply (binIndexOf_eq_iff schedule t (schedule.binIndex t)).mpr
-  have hbin := inBin_binIndex schedule t
+  have hbin := binIndex_bounds schedule t
   exact ⟨(epochNanos_le_iff _ _).mpr hbin.1, (epochNanos_lt_iff _ _).mpr hbin.2⟩
 
 theorem floorTickOf_sameUnit (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
@@ -216,15 +212,13 @@ theorem nndist_floorTickOf_le (schedule : TickSchedule kind unit) (t : Ticks kin
   exact herr.2.le
 
 theorem floorTickOf_denote_eq_self_iff (schedule : TickSchedule kind unit) (t : Ticks kind source) :
-    (schedule.floorTickOf t).denote = t.denote ↔ schedule.OnGridNanos t := by
+    (schedule.floorTickOf t).denote = t.denote ↔ ∃ k : Int, (schedule.atIndex k).denote = t.denote := by
   constructor
   · intro h
-    exact (onGridNanos_iff_exists schedule t).mpr ⟨schedule.binIndexOf t, h⟩
-  · intro h
-    rcases (onGridNanos_iff_exists schedule t).mp h with ⟨k, hk⟩
+    exact ⟨schedule.binIndexOf t, h⟩
+  · rintro ⟨k, hk⟩
     have hidx : schedule.binIndexOf t = k := by
       apply (binIndexOf_eq_iff schedule t k).mpr
-      unfold TickSchedule.InBinNanos
       rw [← hk]
       refine ⟨le_refl _, ?_⟩
       exact (epochNanos_lt_iff _ _).mpr ((atIndex_lt_iff schedule k (k + 1)).mpr (by omega))
@@ -233,8 +227,8 @@ theorem floorTickOf_denote_eq_self_iff (schedule : TickSchedule kind unit) (t : 
 theorem binIndexOf_mono (schedule : TickSchedule kind unit) {t₁ t₂ : Ticks kind source}
     (h : t₁.denote.ticks ≤ t₂.denote.ticks) :
     schedule.binIndexOf t₁ ≤ schedule.binIndexOf t₂ := by
-  have h1 := inBinNanos_binIndexOf schedule t₁
-  have h2 := inBinNanos_binIndexOf schedule t₂
+  have h1 := binIndexOf_bounds schedule t₁
+  have h2 := binIndexOf_bounds schedule t₂
   have hlt : (schedule.atIndex (schedule.binIndexOf t₁)).denote.ticks <
       (schedule.atIndex (schedule.binIndexOf t₂ + 1)).denote.ticks :=
     lt_of_le_of_lt (le_trans h1.1 h) h2.2
@@ -244,9 +238,8 @@ theorem binIndexOf_mono (schedule : TickSchedule kind unit) {t₁ t₂ : Ticks k
 theorem binIndexOf_lt_of_step_le (schedule : TickSchedule kind unit) {t₁ t₂ : Ticks kind source}
     (h : schedule.stepNanos ≤ t₂.denote.ticks - t₁.denote.ticks) :
     schedule.binIndexOf t₁ < schedule.binIndexOf t₂ := by
-  have h1 := inBinNanos_binIndexOf schedule t₁
-  have h2 := inBinNanos_binIndexOf schedule t₂
-  unfold TickSchedule.InBinNanos at h1 h2
+  have h1 := binIndexOf_bounds schedule t₁
+  have h2 := binIndexOf_bounds schedule t₂
   have hnext : (schedule.atIndex (schedule.binIndexOf t₁ + 1)).denote.ticks =
       (schedule.atIndex (schedule.binIndexOf t₁)).denote.ticks + schedule.stepNanos := by
     rw [atIndex_denote, atIndex_denote, atIndex_add, Int.one_mul]
@@ -258,56 +251,6 @@ theorem binIndexOf_lt_of_step_le (schedule : TickSchedule kind unit) {t₁ t₂ 
     lt_of_le_of_lt hle h2.2
   have hk := (atIndex_lt_iff schedule _ _).mp ((epochNanos_lt_iff _ _).mp hlt)
   omega
-
-/-! ## Real-time floor discretization and agreement -/
-
-theorem floorRealIndex_epochSeconds (schedule : TickSchedule kind unit) (t : Ticks kind source) :
-    schedule.floorRealIndex (epochSeconds t) = schedule.binIndexOf t := by
-  unfold TickSchedule.floorRealIndex
-  rw [Int.floor_eq_iff]
-  have hbin := inBinNanos_binIndexOf schedule t
-  have hstep : (0 : ℝ) < schedule.stepSeconds := schedule.stepSeconds_pos
-  have hsec_lo : epochSeconds (schedule.atIndex (schedule.binIndexOf t)) ≤ epochSeconds t := by
-    simp only [epochSeconds]
-    have h : ((schedule.atIndex (schedule.binIndexOf t)).denote.ticks : ℝ) ≤ (t.denote.ticks : ℝ) :=
-      Int.cast_le.mpr hbin.1
-    linarith
-  have hsec_hi : epochSeconds t < epochSeconds (schedule.atIndex (schedule.binIndexOf t + 1)) := by
-    simp only [epochSeconds]
-    have h : (t.denote.ticks : ℝ) <
-        ((schedule.atIndex (schedule.binIndexOf t + 1)).denote.ticks : ℝ) :=
-      Int.cast_lt.mpr hbin.2
-    linarith
-  rw [epochSeconds_atIndex] at hsec_lo hsec_hi
-  push_cast at hsec_hi
-  constructor
-  · rw [le_div_iff₀ hstep]
-    linarith
-  · rw [div_lt_iff₀ hstep]
-    linarith
-
-theorem floorRealTick_epochSeconds (schedule : TickSchedule kind unit) (t : Ticks kind source) :
-    schedule.floorRealTick (epochSeconds t) = schedule.floorTickOf t := by
-  simp only [TickSchedule.floorRealTick, TickSchedule.floorTickOf, floorRealIndex_epochSeconds]
-
-theorem floorRealTick_error_seconds (schedule : TickSchedule kind unit) (t : ℝ) :
-    0 ≤ t - epochSeconds (schedule.floorRealTick t) ∧
-      t - epochSeconds (schedule.floorRealTick t) < schedule.stepSeconds := by
-  unfold TickSchedule.floorRealTick TickSchedule.floorRealIndex
-  rw [epochSeconds_atIndex]
-  have hstep : (0 : ℝ) < schedule.stepSeconds := schedule.stepSeconds_pos
-  have hlo : (⌊(t - epochSeconds schedule.origin) / schedule.stepSeconds⌋ : ℝ) ≤
-      (t - epochSeconds schedule.origin) / schedule.stepSeconds := Int.floor_le _
-  have hhi : (t - epochSeconds schedule.origin) / schedule.stepSeconds <
-      (⌊(t - epochSeconds schedule.origin) / schedule.stepSeconds⌋ : ℝ) + 1 := Int.lt_floor_add_one _
-  have h1 : (⌊(t - epochSeconds schedule.origin) / schedule.stepSeconds⌋ : ℝ) *
-      schedule.stepSeconds ≤ t - epochSeconds schedule.origin :=
-    (le_div_iff₀ hstep).mp hlo
-  have h2 : t - epochSeconds schedule.origin <
-      ((⌊(t - epochSeconds schedule.origin) / schedule.stepSeconds⌋ : ℝ) + 1) *
-        schedule.stepSeconds :=
-    (div_lt_iff₀ hstep).mp hhi
-  constructor <;> linarith
 
 /-! ## Connections to `UnixRepresentation.quantize` and `Gregorian.CivilDate` -/
 
@@ -354,12 +297,6 @@ private theorem series_ext' {Time Value : Type*} {s₁ s₂ : Series n Time Valu
   change Series.ofColumns s₁.timestamps s₁.values = Series.ofColumns s₂.timestamps s₂.values
   rw [ht, hv]
 
-theorem discretize_isSparseOn (schedule : TickSchedule kind unit)
-    (s : Series n (Ticks kind source) Value) :
-    schedule.IsSparseOn (schedule.discretize s) := by
-  intro i
-  exact (onGrid_iff_exists schedule _).mpr ⟨schedule.binIndexOf (s.timestamps i), rfl⟩
-
 theorem discretize_ofSchedule (schedule : TickSchedule kind unit) (values : Fin n → Value) :
     schedule.discretize (schedule.ofSchedule values) = schedule.ofSchedule values := by
   refine series_ext' (funext fun i => ?_) rfl
@@ -374,37 +311,62 @@ theorem discretize_ofSparseSchedule (schedule : TickSchedule kind unit) (indices
   change schedule.floorTickOf (schedule.atIndex (indices i)) = schedule.atIndex (indices i)
   rw [floorTickOf_sameUnit, floorTick_atIndex]
 
-theorem discretize_nondecreasing (schedule : TickSchedule kind unit)
-    {s : Series n (Ticks kind source) Value} (h : Nondecreasing s.timestamps) :
-    Nondecreasing (schedule.discretize s).timestamps := by
+theorem discretize_mono (schedule : TickSchedule kind unit)
+    {s : Series n (Ticks kind source) Value}
+    (h : Monotone (fun i => (s.timestamps i).ticks)) :
+    Monotone (fun i => ((schedule.discretize s).timestamps i).ticks) := by
   intro i j hij
   change (schedule.floorTickOf (s.timestamps i)).ticks ≤
     (schedule.floorTickOf (s.timestamps j)).ticks
   exact (atIndex_le_iff schedule _ _).mpr
-    (binIndexOf_mono schedule ((epochNanos_le_iff _ _).mpr (h i j hij)))
+    (binIndexOf_mono schedule ((epochNanos_le_iff _ _).mpr (h hij)))
 
-theorem discretize_strictlyIncreasing_of_gaps (schedule : TickSchedule kind unit)
+theorem discretize_strictMono_of_gaps (schedule : TickSchedule kind unit)
     {s : Series n (Ticks kind source) Value}
-    (h : ∀ i : Fin (n - 1), schedule.stepNanos ≤ adjacentNanoGaps s.timestamps i) :
-    StrictlyIncreasing (schedule.discretize s).timestamps := by
-  apply (strictlyIncreasing_iff_adjacentTickGaps_pos _).mpr
-  intro i
-  have hg := h i
-  simp only [adjacentNanoGaps, nanoDiff] at hg
-  have hlt : schedule.binIndexOf (s.timestamps (Operations.segmentLeft i)) <
-      schedule.binIndexOf (s.timestamps (Operations.segmentRight i)) :=
-    binIndexOf_lt_of_step_le schedule hg
-  have ht : (schedule.floorTickOf (s.timestamps (Operations.segmentLeft i))).ticks <
-      (schedule.floorTickOf (s.timestamps (Operations.segmentRight i))).ticks :=
-    (atIndex_lt_iff schedule _ _).mpr hlt
-  change 0 < (schedule.floorTickOf (s.timestamps (Operations.segmentRight i))).ticks -
-    (schedule.floorTickOf (s.timestamps (Operations.segmentLeft i))).ticks
-  omega
+    (h : ∀ i : Fin (n - 1),
+      schedule.stepNanos ≤
+        nanoDiff (s.timestamps (Operations.segmentLeft i))
+          (s.timestamps (Operations.segmentRight i))) :
+    StrictMono (fun i => ((schedule.discretize s).timestamps i).ticks) := by
+  intro i j hij
+  cases i with | mk a ha =>
+  cases j with | mk b hb =>
+  have hab : a < b := hij
+  suffices ∀ d : Nat, (hd : a + d + 1 < n) →
+      ((schedule.discretize s).timestamps ⟨a, ha⟩).ticks <
+        ((schedule.discretize s).timestamps ⟨a + d + 1, hd⟩).ticks by
+    have hidx : (⟨b, hb⟩ : Fin n) = ⟨a + (b - a - 1) + 1, by omega⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [hidx]
+    exact this (b - a - 1) (by omega)
+  intro d
+  induction d with
+  | zero =>
+    intro hd
+    have hg := h ⟨a, by omega⟩
+    simp only [nanoDiff, Operations.segmentLeft, Operations.segmentRight] at hg
+    have hlt := binIndexOf_lt_of_step_le schedule hg
+    have ht := (atIndex_lt_iff schedule _ _).mpr hlt
+    have heq : (⟨a + 0 + 1, hd⟩ : Fin n) = ⟨a + 1, by omega⟩ := Fin.ext (by dsimp)
+    rw [heq]
+    exact ht
+  | succ k ih =>
+    intro hd
+    have h1 := ih (by omega)
+    have hg := h ⟨a + k + 1, by omega⟩
+    simp only [nanoDiff, Operations.segmentLeft, Operations.segmentRight] at hg
+    have hlt := binIndexOf_lt_of_step_le schedule hg
+    have ht := (atIndex_lt_iff schedule _ _).mpr hlt
+    have heq : (⟨a + (k + 1) + 1, hd⟩ : Fin n) = ⟨a + k + 1 + 1, by omega⟩ :=
+      Fin.ext (by dsimp; omega)
+    rw [heq]
+    exact lt_trans h1 ht
 
 theorem discretizeExact?_eq_some_iff (schedule : TickSchedule kind unit)
     {s : Series n (Ticks kind source) Value} {s' : Series n (Ticks kind unit) Value} :
     schedule.discretizeExact? s = some s' ↔
-      schedule.IsSparseOnNanos s ∧ s' = schedule.discretize s := by
+      (∀ i, ∃ k : Int, (schedule.atIndex k).denote = (s.timestamps i).denote) ∧
+        s' = schedule.discretize s := by
   unfold TickSchedule.discretizeExact?
   simp only [Option.map_eq_some_iff]
   constructor
@@ -412,12 +374,11 @@ theorem discretizeExact?_eq_some_iff (schedule : TickSchedule kind unit)
     have hidx : ∀ i, (schedule.atIndex (indices i)).denote = (s.timestamps i).denote := fun i =>
       (exactIndexOf?_eq_some_iff schedule (s.timestamps i) (indices i)).mp
         (traverseFinOption_eq_some_iff.mp htrav i)
-    refine ⟨fun i => (onGridNanos_iff_exists schedule _).mpr ⟨indices i, hidx i⟩, ?_⟩
+    refine ⟨fun i => ⟨indices i, hidx i⟩, ?_⟩
     refine series_ext' (funext fun i => ?_) rfl
     change schedule.atIndex (indices i) = schedule.floorTickOf (s.timestamps i)
     have hbin : schedule.binIndexOf (s.timestamps i) = indices i := by
       apply (binIndexOf_eq_iff schedule _ _).mpr
-      unfold TickSchedule.InBinNanos
       rw [← hidx i]
       exact ⟨le_refl _, (epochNanos_lt_iff _ _).mpr ((atIndex_lt_iff schedule _ _).mpr (by omega))⟩
     simp only [TickSchedule.floorTickOf, hbin]

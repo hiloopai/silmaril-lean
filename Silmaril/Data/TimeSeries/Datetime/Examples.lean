@@ -17,8 +17,8 @@ meta import Silmaril.Numeric.UnixRepresentation.Defs
 /-! # Checked examples for datetime regular, sparse, irregular series and floor discretization
 
 Covers:
-1. Exact `epochNanos`, `epochSeconds`, and uniform-day civil conversions across negative and
-   positive epoch times.
+1. Exact `epochNanos`, `ofEpochNanos`, `epochSeconds`, and uniform-day civil conversions across
+   negative and positive epoch times.
 2. Uniform positive fixed-duration `TickSchedule` (including `Duration.Fixed` construction),
    dense regular vs sparse on-grid selection vs arbitrary irregular timestamps, and thin
    bridges to `Operations.uniformTimes`, `forwardSlope?`, and `interpolateGrid?`.
@@ -53,6 +53,9 @@ private def halfSecondDuration :
 
 example : epochNanos halfSecondBeforeEpoch = -500000000 := rfl
 
+example : ofEpochNanos .utcInstant (epochNanos halfSecondBeforeEpoch) =
+    halfSecondBeforeEpoch.denote := rfl
+
 example : epochSeconds halfSecondBeforeEpoch = (-1 : ℝ) / 2 := by
   norm_num [epochSeconds, halfSecondBeforeEpoch, Ticks.denote, TickUnit.nanosecondsPerTick]
 
@@ -67,12 +70,6 @@ example : TickSchedule.ofFixedDuration? halfSecondBeforeEpoch halfSecondDuration
 
 private def regularSeries : Series 3 (Ticks .utcInstant .millisecond) ℝ :=
   halfSecondSchedule.ofSchedule ![0, 1, 2]
-
-example : halfSecondSchedule.IsRegularOn regularSeries :=
-  halfSecondSchedule.isRegularOn_ofSchedule _
-
-example : halfSecondSchedule.IsSparseOn regularSeries :=
-  halfSecondSchedule.isRegularOn_implies_isSparseOn (halfSecondSchedule.isRegularOn_ofSchedule _)
 
 example : Operations.forwardSlope? (toEpochSeconds regularSeries).timestamps
     regularSeries.values 0 = some (2 : ℝ) := by
@@ -90,21 +87,9 @@ private def sparseIndices : Fin 3 → Int := ![0, 2, 3]
 private def sparseSeries : Series 3 (Ticks .utcInstant .millisecond) ℝ :=
   halfSecondSchedule.ofSparseSchedule sparseIndices ![0, 2, 3]
 
-example : halfSecondSchedule.IsSparseOn sparseSeries :=
-  halfSecondSchedule.isSparseOn_ofSparseSchedule sparseIndices _
-
-example : skippedTicks sparseIndices 0 = 1 ∧ skippedTicks sparseIndices 1 = 0 := by
+example : tickDiff (sparseSeries.timestamps 0) (sparseSeries.timestamps 1) = 1000 ∧
+    tickDiff (sparseSeries.timestamps 1) (sparseSeries.timestamps 2) = 500 := by
   decide
-
-example : adjacentTickGaps sparseSeries.timestamps 0 = 1000 ∧
-    adjacentTickGaps sparseSeries.timestamps 1 = 500 := by
-  decide
-
-example : HasIrregularGaps sparseSeries.timestamps :=
-  ⟨0, 1, by decide⟩
-
-example : ¬ halfSecondSchedule.IsRegularOn sparseSeries :=
-  halfSecondSchedule.hasIrregularGaps_implies_not_isRegularOn ⟨0, 1, by decide⟩
 
 /-- Sparse on-grid series still round-trip identically under floor discretization. -/
 example : halfSecondSchedule.discretize sparseSeries = sparseSeries :=
@@ -120,7 +105,7 @@ private def irregularSeries : Series 3 (Ticks .utcInstant .millisecond) ℝ :=
 private def oneSecondSchedule : TickSchedule .utcInstant .second :=
   TickSchedule.epochUnit .utcInstant .second
 
-example : ¬ oneSecondSchedule.OnGridNanos (irregularTimes 1) := by
+example : oneSecondSchedule.exactIndexOf? (irregularTimes 1) = none := by
   decide
 
 example : oneSecondSchedule.discretizeExact? irregularSeries = none := by
@@ -130,17 +115,13 @@ example : oneSecondSchedule.discretizeExact? irregularSeries = none := by
   rw [hnone]
   rfl
 
-example : StrictlyIncreasing irregularTimes := by
-  apply (strictlyIncreasing_iff_adjacentTickGaps_pos irregularTimes).mpr
-  intro i
-  fin_cases i <;> decide
+private theorem irregularTimes_strictMono : StrictMono (fun i => (irregularTimes i).ticks) := by
+  intro i j hij
+  fin_cases i <;> fin_cases j <;> first | exact absurd hij (by decide) | decide
 
 example : Operations.interpolateGrid? (toEpochSeconds irregularSeries).timestamps
-    irregularSeries.values (epochSeconds (irregularTimes 1)) = some (0.998 : ℝ) := by
-  have hinc : StrictlyIncreasing irregularTimes := by
-    apply (strictlyIncreasing_iff_adjacentTickGaps_pos irregularTimes).mpr
-    intro i; fin_cases i <;> decide
-  exact strictlyIncreasing_interpolateGrid?_sample hinc irregularSeries.values 1
+    irregularSeries.values (epochSeconds (irregularTimes 1)) = some (0.998 : ℝ) :=
+  strictMono_interpolateGrid?_sample irregularTimes_strictMono irregularSeries.values 1
 
 /-! ## 3. Floor/bin discretization on negative epoch times and candidate-curve bridge -/
 

@@ -195,6 +195,20 @@ theorem epochNanos_denote {kind : Kind} {unit : TickUnit} (t : Ticks kind unit) 
     epochNanos t.denote = epochNanos t := by
   simp [epochNanos, Ticks.denote, TickUnit.nanosecondsPerTick]
 
+theorem epochNanos_ofEpochNanos (kind : Kind) (nanos : Int) :
+    epochNanos (ofEpochNanos kind nanos) = nanos := by
+  simp [epochNanos, ofEpochNanos, Ticks.denote, TickUnit.nanosecondsPerTick]
+
+theorem ofEpochNanos_epochNanos {kind : Kind} {unit : TickUnit} (t : Ticks kind unit) :
+    ofEpochNanos kind (epochNanos t) = t.denote := rfl
+
+theorem epochSeconds_ofEpochNanos (kind : Kind) (nanos : Int) :
+    epochSeconds (ofEpochNanos kind nanos) = (nanos : ℝ) / 1000000000 := by
+  simp [epochSeconds, ofEpochNanos, Ticks.denote, TickUnit.nanosecondsPerTick]
+
+theorem epochSeconds_eq_epochNanos_div {kind : Kind} {unit : TickUnit} (t : Ticks kind unit) :
+    epochSeconds t = (epochNanos t : ℝ) / 1000000000 := rfl
+
 theorem epochSeconds_denote {kind : Kind} {unit : TickUnit} (t : Ticks kind unit) :
     epochSeconds t.denote = epochSeconds t := by
   simp [epochSeconds, Ticks.denote, TickUnit.nanosecondsPerTick]
@@ -306,6 +320,14 @@ private theorem series_ext {Time Value : Type*} {s₁ s₂ : Series n Time Value
     (ht : s₁.timestamps = s₂.timestamps) (hv : s₁.values = s₂.values) : s₁ = s₂ := by
   change Series.ofColumns s₁.timestamps s₁.values = Series.ofColumns s₂.timestamps s₂.values
   rw [ht, hv]
+
+theorem toEpochNanos_ofEpochNanosSeries (kind : Kind) (s : Series n Int Value) :
+    toEpochNanos (ofEpochNanosSeries kind s) = s := by
+  refine series_ext (funext fun i => ?_) rfl
+  exact epochNanos_ofEpochNanos kind (s.timestamps i)
+
+theorem ofEpochNanosSeries_toEpochNanos (s : Series n (Ticks kind unit) Value) :
+    ofEpochNanosSeries kind (toEpochNanos s) = toNanoseconds s := rfl
 
 theorem rescaleSeries?_eq_some_iff
     {s : Series n (Ticks kind source) Value} {s' : Series n (Ticks kind target) Value} :

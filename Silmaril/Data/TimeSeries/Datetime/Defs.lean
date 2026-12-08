@@ -1,6 +1,5 @@
 module
 
-public import Mathlib.Algebra.Order.Archimedean.Real.Basic
 public import Silmaril.Data.TimeSeries.Defs
 public import Silmaril.Data.TimeSeries.Operations.Defs
 public import Silmaril.Data.TimeSeries.Sampling.Defs
@@ -9,11 +8,11 @@ public import Silmaril.Numeric.Gregorian.Defs
 public import Silmaril.Numeric.Timestamp.Defs
 public import Silmaril.Numeric.UnixRepresentation.Defs
 
-/-! # Datetime-indexed regular, sparse, and irregular time series and floor discretization
+/-! # Datetime-indexed series, fixed-duration tick schedules, and floor discretization
 
-Builds directly on `Silmaril.Numeric.Timestamp`, `Silmaril.Numeric.Gregorian`,
-`Silmaril.Numeric.UnixRepresentation`, `Silmaril.Numeric.Duration.Fixed`, and
-`Silmaril.Data.TimeSeries`.
+Standalone foundational datetime bridge built directly on `Silmaril.Numeric.Timestamp`,
+`Silmaril.Numeric.Gregorian`, `Silmaril.Numeric.UnixRepresentation`,
+`Silmaril.Numeric.Duration.Fixed`, and `Silmaril.Data.TimeSeries`.
 
 Coordinates stay indexed by `Timestamp.Kind`:
 - `.utcInstant` counts nominal Unix ticks from 1970-01-01 00:00:00 UTC on uniform
@@ -24,7 +23,9 @@ Coordinates stay indexed by `Timestamp.Kind`:
 
 `TickSchedule` represents fixed-duration uniform tick lattices (constant integer
 multiples of a `TickUnit`), not variable-length calendar months/years or DST-adjusted
-local days.
+local days. Generic grid, ordering, and gap-schedule abstractions are left to the
+separate grid layer; this module exposes exact integer epoch coordinates (`epochNanos`,
+`ofEpochNanos`) and thin bridges to `Data.TimeSeries`.
 -/
 
 @[expose] public section
@@ -69,6 +70,10 @@ def traverseFinExcept {ε α : Type*} : {n : Nat} → (Fin n → Except ε α) �
 def epochNanos {kind : Kind} {unit : TickUnit} (t : Ticks kind unit) : Int :=
   t.denote.ticks
 
+/-- Interpret a signed integer nanosecond epoch coordinate under an explicit `kind`. -/
+def ofEpochNanos (kind : Kind) (nanos : Int) : Ticks kind .nanosecond :=
+  ⟨nanos⟩
+
 /-- Length of one payload tick in exact real seconds. -/
 noncomputable def unitSeconds (unit : TickUnit) : ℝ :=
   (unit.nanosecondsPerTick : ℝ) / 1000000000
@@ -95,6 +100,11 @@ variable {n : Nat} {kind : Kind} {unit source : TickUnit} {Value Ideal : Type*}
 /-- Map a datetime series onto its signed integer epoch-nanosecond coordinate. -/
 def toEpochNanos (s : Series n (Ticks kind unit) Value) : Series n Int Value :=
   s.mapTime epochNanos
+
+/-- Lift a signed integer nanosecond series into `Ticks kind .nanosecond`. -/
+def ofEpochNanosSeries (kind : Kind) (s : Series n Int Value) :
+    Series n (Ticks kind .nanosecond) Value :=
+  s.mapTime (ofEpochNanos kind)
 
 /-- Normalize a datetime series to nanosecond ticks, preserving its epoch kind. -/
 def toNanoseconds (s : Series n (Ticks kind unit) Value) :
@@ -213,10 +223,6 @@ noncomputable def stepBudget (schedule : TickSchedule kind unit) : ℝ≥0 :=
 def atIndex (schedule : TickSchedule kind unit) (k : Int) : Ticks kind unit :=
   ⟨schedule.origin.ticks + k * schedule.step⟩
 
-/-- Re-anchor the schedule at signed tick index `offset`, preserving the step. -/
-def shift (schedule : TickSchedule kind unit) (offset : Int) : TickSchedule kind unit :=
-  ⟨schedule.atIndex offset, schedule.step, schedule.step_pos⟩
-
 /-- Express the schedule at nanosecond precision, preserving all tick denotations. -/
 def denote (schedule : TickSchedule kind unit) : TickSchedule kind .nanosecond :=
   ⟨schedule.origin.denote, schedule.stepNanos, schedule.stepNanos_pos⟩
@@ -230,34 +236,7 @@ def select (schedule : TickSchedule kind unit) {n : Nat} (indices : Fin n → In
     Fin n → Ticks kind unit :=
   fun i => schedule.atIndex (indices i)
 
-/-- A same-unit timestamp lies exactly on the schedule lattice. -/
-def OnGrid (schedule : TickSchedule kind unit) (t : Ticks kind unit) : Prop :=
-  (t.ticks - schedule.origin.ticks) % schedule.step = 0
-
-instance (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
-    Decidable (schedule.OnGrid t) :=
-  inferInstanceAs (Decidable ((t.ticks - schedule.origin.ticks) % schedule.step = 0))
-
-/-- A timestamp in any `source` unit denotes an exact tick on the schedule lattice. -/
-def OnGridNanos (schedule : TickSchedule kind unit) (t : Ticks kind source) : Prop :=
-  (t.denote.ticks - schedule.origin.denote.ticks) % schedule.stepNanos = 0
-
-instance (schedule : TickSchedule kind unit) (t : Ticks kind source) :
-    Decidable (schedule.OnGridNanos t) :=
-  inferInstanceAs
-    (Decidable ((t.denote.ticks - schedule.origin.denote.ticks) % schedule.stepNanos = 0))
-
-/-- Recover the unique signed schedule index if `t` lies exactly on the grid. -/
-def exactIndex? (schedule : TickSchedule kind unit) (t : Ticks kind unit) : Option Int :=
-  let delta := t.ticks - schedule.origin.ticks
-  if delta % schedule.step = 0 then some (delta / schedule.step) else none
-
-/-- Cross-unit exact index lookup in nanosecond coordinates. -/
-def exactIndexOf? (schedule : TickSchedule kind unit) (t : Ticks kind source) : Option Int :=
-  let delta := t.denote.ticks - schedule.origin.denote.ticks
-  if delta % schedule.stepNanos = 0 then some (delta / schedule.stepNanos) else none
-
-/-! ## Floor / bin discretization (safe on negative epoch times) -/
+/-! ## Floor / bin discretization (Euclidean division; safe on negative epoch times) -/
 
 /-- Floor bin index using Euclidean division (toward `-∞`), so every bin
     `[atIndex k, atIndex (k + 1))` has exact width `step`, including across `0`. -/
@@ -272,13 +251,10 @@ def binResidual (schedule : TickSchedule kind unit) (t : Ticks kind unit) : Int 
 def floorTick (schedule : TickSchedule kind unit) (t : Ticks kind unit) : Ticks kind unit :=
   schedule.atIndex (schedule.binIndex t)
 
-/-- Half-open bin membership `atIndex k ≤ t < atIndex (k + 1)` in schedule ticks. -/
-def InBin (schedule : TickSchedule kind unit) (k : Int) (t : Ticks kind unit) : Prop :=
-  (schedule.atIndex k).ticks ≤ t.ticks ∧ t.ticks < (schedule.atIndex (k + 1)).ticks
-
-instance (schedule : TickSchedule kind unit) (k : Int) (t : Ticks kind unit) :
-    Decidable (schedule.InBin k t) :=
-  inferInstanceAs (Decidable (_ ∧ _))
+/-- Recover the unique signed schedule index if `t` lies exactly on the grid. -/
+def exactIndex? (schedule : TickSchedule kind unit) (t : Ticks kind unit) : Option Int :=
+  let delta := t.ticks - schedule.origin.ticks
+  if delta % schedule.step = 0 then some (delta / schedule.step) else none
 
 /-- Cross-unit floor bin index computed in exact nanoseconds without intermediate rounding. -/
 def binIndexOf (schedule : TickSchedule kind unit) (t : Ticks kind source) : Int :=
@@ -292,22 +268,10 @@ def binResidualNanos (schedule : TickSchedule kind unit) (t : Ticks kind source)
 def floorTickOf (schedule : TickSchedule kind unit) (t : Ticks kind source) : Ticks kind unit :=
   schedule.atIndex (schedule.binIndexOf t)
 
-/-- Cross-unit half-open bin membership in exact nanosecond coordinates. -/
-def InBinNanos (schedule : TickSchedule kind unit) (k : Int) (t : Ticks kind source) : Prop :=
-  (schedule.atIndex k).denote.ticks ≤ t.denote.ticks ∧
-    t.denote.ticks < (schedule.atIndex (k + 1)).denote.ticks
-
-instance (schedule : TickSchedule kind unit) (k : Int) (t : Ticks kind source) :
-    Decidable (schedule.InBinNanos k t) :=
-  inferInstanceAs (Decidable (_ ∧ _))
-
-/-- Floor bin index of an arbitrary real-second timestamp on the schedule. -/
-noncomputable def floorRealIndex (schedule : TickSchedule kind unit) (t : ℝ) : Int :=
-  ⌊(t - epochSeconds schedule.origin) / schedule.stepSeconds⌋
-
-/-- Floor tick of an arbitrary real-second timestamp on the schedule. -/
-noncomputable def floorRealTick (schedule : TickSchedule kind unit) (t : ℝ) : Ticks kind unit :=
-  schedule.atIndex (schedule.floorRealIndex t)
+/-- Cross-unit exact index lookup in nanosecond coordinates. -/
+def exactIndexOf? (schedule : TickSchedule kind unit) (t : Ticks kind source) : Option Int :=
+  let delta := t.denote.ticks - schedule.origin.denote.ticks
+  if delta % schedule.stepNanos = 0 then some (delta / schedule.stepNanos) else none
 
 /-! ## Bounded-word schedule and discretization checks -/
 
@@ -336,19 +300,6 @@ def ofSparseSchedule (schedule : TickSchedule kind unit) (indices : Fin n → In
     (values : Fin n → Value) : Series n (Ticks kind unit) Value :=
   Series.ofColumns (schedule.select indices) values
 
-/-- A series is dense regular on `schedule` when its timestamps are `atIndex 0, ..., atIndex (n-1)`. -/
-def IsRegularOn (schedule : TickSchedule kind unit) (s : Series n (Ticks kind unit) Value) : Prop :=
-  ∀ i : Fin n, s.timestamps i = schedule.atIndex i.val
-
-/-- A series is sparse on `schedule` when every timestamp lies on the schedule lattice. -/
-def IsSparseOn (schedule : TickSchedule kind unit) (s : Series n (Ticks kind unit) Value) : Prop :=
-  ∀ i : Fin n, schedule.OnGrid (s.timestamps i)
-
-/-- Cross-unit sparsity predicate: every timestamp denotes a point on the schedule lattice. -/
-def IsSparseOnNanos (schedule : TickSchedule kind unit)
-    (s : Series n (Ticks kind source) Value) : Prop :=
-  ∀ i : Fin n, schedule.OnGridNanos (s.timestamps i)
-
 /-- Discretize every observation's timestamp to the left endpoint of its containing bin. -/
 def discretize (schedule : TickSchedule kind unit) (s : Series n (Ticks kind source) Value) :
     Series n (Ticks kind unit) Value :=
@@ -373,38 +324,5 @@ def discretizeWord (schedule : TickSchedule kind unit) (format : WordFormat)
   toWordTimestamps format unit .exact (schedule.discretize s)
 
 end TickSchedule
-
-/-! ## Ordering and irregular gaps on arbitrary explicit timestamps -/
-
-section Irregular
-
-variable {n : Nat} {kind : Kind} {unit : TickUnit}
-
-/-- Signed tick gaps between adjacent observations in index order. -/
-def adjacentTickGaps (times : Fin n → Ticks kind unit) : Fin (n - 1) → Int :=
-  fun i => tickDiff (times (Operations.segmentLeft i)) (times (Operations.segmentRight i))
-
-/-- Signed nanosecond gaps between adjacent observations in index order. -/
-def adjacentNanoGaps (times : Fin n → Ticks kind unit) : Fin (n - 1) → Int :=
-  fun i => nanoDiff (times (Operations.segmentLeft i)) (times (Operations.segmentRight i))
-
-/-- Timestamps strictly increase with observation index (no duplicates, no reversals). -/
-def StrictlyIncreasing (times : Fin n → Ticks kind unit) : Prop :=
-  ∀ i j : Fin n, i < j → (times i).ticks < (times j).ticks
-
-/-- Timestamps are nondecreasing with observation index (duplicates allowed). -/
-def Nondecreasing (times : Fin n → Ticks kind unit) : Prop :=
-  ∀ i j : Fin n, i ≤ j → (times i).ticks ≤ (times j).ticks
-
-/-- At least two adjacent observation pairs have different tick gaps. -/
-def HasIrregularGaps (times : Fin n → Ticks kind unit) : Prop :=
-  ∃ i j : Fin (n - 1), adjacentTickGaps times i ≠ adjacentTickGaps times j
-
-/-- Number of omitted schedule ticks strictly between adjacent selected indices
-    (zero iff the two selected indices are contiguous). -/
-def skippedTicks (indices : Fin n → Int) (i : Fin (n - 1)) : Int :=
-  indices (Operations.segmentRight i) - indices (Operations.segmentLeft i) - 1
-
-end Irregular
 
 end Silmaril.Data.TimeSeries.Datetime

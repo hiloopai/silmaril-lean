@@ -1,13 +1,14 @@
 # Datetime time series and floor discretization
 
-`Silmaril.Data.TimeSeries.Datetime` builds regular, sparse, and irregular datetime-indexed
-time series and floor/bin discretization directly on the existing canonical timestamp,
-fixed-duration, civil-date, and finite time-series libraries:
+`Silmaril.Data.TimeSeries.Datetime` provides a standalone foundational datetime bridge for
+time-series coordinates, positive fixed-duration tick schedules, sparse vs explicit timestamp
+series, Euclidean floor/bin discretization, and bounded-word overflow checks, built directly on
+the existing canonical libraries:
 
 - [`Silmaril.Data.TimeSeries.Datetime.Defs`](../../Silmaril/Data/TimeSeries/Datetime/Defs.lean)
   and [`Thms`](../../Silmaril/Data/TimeSeries/Datetime/Thms.lean): exact epoch coordinates,
-  uniform positive fixed-duration `TickSchedule`, regular vs sparse vs irregular series,
-  floor/bin discretization, bounded-word overflow checks, and bridges to `Data.TimeSeries`.
+  uniform positive fixed-duration `TickSchedule`, floor/bin discretization, bounded-word
+  overflow checks, and bridges to `Data.TimeSeries`.
 - [`Silmaril.Data.TimeSeries.Datetime.Interop.Defs`](../../Silmaril/Data/TimeSeries/Datetime/Interop/Defs.lean)
   and [`Thms`](../../Silmaril/Data/TimeSeries/Datetime/Interop/Thms.lean): thin scalar bridge
   to `Formats.DatetimeInterop` (`Projection`, `encode`, `decode`) and agreement with
@@ -18,17 +19,17 @@ fixed-duration, civil-date, and finite time-series libraries:
 
 ## Coordinates and epoch kinds
 
-Timestamps use `Silmaril.Numeric.Timestamp.Ticks kind unit` without introducing any parallel
+Timestamps reuse `Silmaril.Numeric.Timestamp.Ticks kind unit` without introducing any parallel
 datetime or date type:
 
 - `epochNanos : Ticks kind unit → Int` is the exact signed integer epoch coordinate in
-  nanoseconds (`t.denote.ticks`).
+  nanoseconds (`t.denote.ticks`), with nanosecond inverse `ofEpochNanos : Kind → Int → Ticks kind .nanosecond`.
 - `epochSeconds : Ticks kind unit → ℝ` is the exact real-second coordinate
   `(t.denote.ticks : ℝ) / 1000000000` (definitionally equal to `UnixClock.unixSeconds` when
   `kind = .utcInstant`).
-- `toEpochNanos`, `toNanoseconds`, `toEpochSeconds`, `rescaleSeries?`, `toCivilTimes`,
-  `ofCivilTimes?`, `ofWordTimestamps`, and `toWordTimestamps` lift coordinate conversions onto
-  `Series n _ Value`.
+- `toEpochNanos`, `ofEpochNanosSeries`, `toNanoseconds`, `toEpochSeconds`, `rescaleSeries?`,
+  `toCivilTimes`, `ofCivilTimes?`, `ofWordTimestamps`, and `toWordTimestamps` lift coordinate
+  conversions onto `Series n _ Value`.
 - `errorModel decodeValue` instantiates `ErrorModel.ofDecode epochSeconds decodeValue`.
 
 The `Timestamp.Kind` index stays explicit throughout:
@@ -40,28 +41,28 @@ The `Timestamp.Kind` index stays explicit throughout:
   86,400-second days. It has **no time-zone or DST adjustments**; resolving wall readings to
   instants (including DST gaps and folds) requires `Silmaril.Numeric.TimeZone`.
 
-## Regular schedules, sparse selection, and irregular timestamps
+## Regular schedules, sparse selection, and explicit timestamps
 
 `TickSchedule kind unit` pairs an anchor `origin : Ticks kind unit` with a strictly positive
 integer tick step (`step : Int`, `step_pos : 0 < step`). Constructors `ofDuration` and
 `ofFixedDuration?` bridge directly from `Silmaril.Numeric.Duration.Fixed.Value`.
 
-Three distinct series patterns share the single `Series n (Ticks kind unit) Value` type:
+All three patterns share the existing `Series n (Ticks kind unit) Value` type without introducing
+duplicate generic ordering or gap-schedule types:
 
-1. **Dense regular** (`schedule.ofSchedule values`, predicate `schedule.IsRegularOn s`):
-   timestamps are `schedule.atIndex 0, ..., schedule.atIndex (n - 1)`. Under `toEpochSeconds`,
-   the timestamp column equals `Operations.uniformTimes (epochSeconds schedule.origin)
-   schedule.stepSeconds n`, so `forwardSlope?_ofSchedule` specializes `Operations.forwardSlope?`.
-2. **Sparse on-grid selection** (`schedule.ofSparseSchedule indices values`, predicate
-   `schedule.IsSparseOn s`): timestamps are `schedule.atIndex (indices i)` for signed integer
-   indices `indices : Fin n → Int` (allowing negative pre-origin indices and omitted ticks).
-   Adjacent gaps are `(skippedTicks indices i + 1) * schedule.step`. Dense regular series are
-   the contiguous special case (`indices i = i.val`, zero skipped ticks).
-3. **Arbitrary explicit / irregular timestamps** (any `Series n (Ticks kind unit) Value`):
-   timestamps need not lie on any schedule (`¬ schedule.OnGrid`, `HasIrregularGaps`).
-   `StrictlyIncreasing` (equivalently `∀ i, 0 < adjacentTickGaps times i`) guarantees that
-   `Operations.forwardSlope?` is defined at every adjacent pair and `Operations.interpolateGrid?`
-   recovers every sample at its exact `epochSeconds`.
+1. **Dense regular** (`schedule.ofSchedule values`): timestamps are `schedule.atIndex 0, ...,
+   schedule.atIndex (n - 1)`. Under `toEpochSeconds`, the timestamp column equals
+   `Operations.uniformTimes (epochSeconds schedule.origin) schedule.stepSeconds n`, so
+   `forwardSlope?_ofSchedule` specializes `Operations.forwardSlope?`.
+2. **Sparse on-grid selection** (`schedule.ofSparseSchedule indices values`): timestamps are
+   `schedule.atIndex (indices i)` for signed integer indices `indices : Fin n → Int` (allowing
+   negative pre-origin indices and omitted ticks). Strict monotonicity of timestamps is
+   equivalent to `StrictMono indices` (`strictMono_select_iff`).
+3. **Arbitrary explicit timestamps** (any `Series n (Ticks kind unit) Value`): timestamps need
+   not lie on any schedule (`exactIndexOf? = none`, `discretizeExact? = none`). Any strictly
+   increasing timestamp column (`StrictMono (fun i => (times i).ticks)`) yields defined
+   `Operations.forwardSlope?` at every adjacent pair (`strictMono_forwardSlope?_isSome`) and
+   exact sample lookup under `Operations.interpolateGrid?` (`strictMono_interpolateGrid?_sample`).
 
 Because `TickSchedule` steps by a constant integer multiple of `unit`, it models fixed-duration
 cadences (such as 500 ms, 10 s, or uniform 86,400-second days), **not** variable-length calendar
@@ -75,16 +76,16 @@ Discretization uses Euclidean floor division toward $-\infty$ (`Int.ediv` with p
 never truncation toward zero:
 
 - `schedule.binIndex t` and cross-unit `schedule.binIndexOf t` map every timestamp `t` (positive,
-  zero, or negative) to the unique `k : Int` satisfying half-open bin membership
-  `atIndex k ≤ t < atIndex (k + 1)` (`binIndex_eq_iff`, `binIndexOf_eq_iff`).
+  zero, or negative) to the unique `k : Int` satisfying half-open bin containment
+  `(schedule.atIndex k).ticks ≤ t.ticks < (schedule.atIndex (k + 1)).ticks` (`binIndex_eq_iff`,
+  `binIndexOf_eq_iff`).
 - For example, on a 1-second epoch schedule, `-1 ms` (1969-12-31 23:59:59.999 UTC) maps to bin
   `-1` (`-1 s`, residual `999_000_000 ns`), not bin `0`. Every bin has exact width `step` across
   zero (`binIndex_add_mul_step`).
 - `floorTickOf` is idempotent, rounds off-grid timestamps down by strictly less than `stepSeconds`,
   round-trips identically on both dense regular (`discretize_ofSchedule`) and sparse on-grid
-  (`discretize_ofSparseSchedule`) series, preserves `Nondecreasing`, and preserves
-  `StrictlyIncreasing` whenever consecutive timestamps are separated by at least `schedule.stepNanos`.
-- `floorRealIndex` agrees identically with `binIndexOf` on every `Ticks` value.
+  (`discretize_ofSparseSchedule`) series, preserves `Monotone`, and preserves `StrictMono`
+  whenever consecutive timestamps are separated by at least `schedule.stepNanos`.
 - `TickSchedule.epochUnit` matches `UnixRepresentation.quantize _ target .floor`.
 - `TickSchedule.uniformDays` aligns bin indices with proleptic Gregorian civil dates via
   `Gregorian.CivilDate.ofEpochDay` (including negative pre-1970 epoch days).
@@ -108,16 +109,23 @@ fixed-width word bounds via `Silmaril.Numeric.UnixRepresentation.WordFormat` (`i
 - Unsigned `WordFormat.uint64` explicitly rejects all pre-1970 negative timestamps as
   `.error .outOfRange`.
 
-## Boundaries and related modules
+## Planned integration with the generic `Grid` layer
 
-- **Datetime interchange (`Interop`)**: `Datetime.Interop` lifts already-projected
-  `Formats.DatetimeInterop.Projection` timestamps (RFC 3339, CBOR, MessagePack, HTTP-date,
-  Mail-date) and provides checked nominal `Int64` roundtrip. Parquet, Feather, and SQLite
-  table/cell profiles live in their own profile modules.
-- **General real-grid layer**: this module stands on its own over `Numeric.Timestamp` and
-  exposes thin bridges (`epochSeconds_times`, `forwardSlope?_ofSchedule`,
-  `discretize_mem_candidates`) to `Data.TimeSeries` rather than duplicating generic real-grid
-  abstractions.
+This module intentionally avoids duplicating generic grid, ordering, or gap-schedule types.
+Once the separate `Grid` layer lands (`Grid.PosTickGrid ℤ`, `StrictSchedule n T`,
+`GapSchedule k T`), a short follow-up integration module can:
+
+- Project `TickSchedule kind unit` to `Grid.PosTickGrid ℤ` in unit ticks
+  (`⟨origin.ticks, step, step_pos⟩`) and nanoseconds (`⟨origin.denote.ticks, stepNanos, stepNanos_pos⟩`),
+  connecting `atIndex`, `binIndex`/`binIndexOf`, `floorTick`/`floorTickOf`,
+  `binResidual`/`binResidualNanos`, and `exactIndex?`/`exactIndexOf?` directly to
+  `PosTickGrid`'s `.toTickGrid.atInt`, `edivIndex`, `edivTime`, `edivOffset`, `edivExactIndex?`,
+  and real coercion theorems.
+- Instantiate `StrictSchedule n ℤ` and `GapSchedule k ℤ` on signed epoch coordinates via
+  `epochNanos` / `ofEpochNanos` (or `Ticks.ticks` / `Ticks.mk` at a fixed unit) and lift
+  directly onto `Series n (Ticks kind unit) Value` via `toEpochNanos` / `ofEpochNanosSeries`.
+
+Parquet, Feather, and SQLite table/cell profiles remain in their own profile modules.
 
 ## Checking
 

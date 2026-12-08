@@ -33,10 +33,6 @@ theorem atIndex_add (schedule : TickSchedule kind unit) (k m : Int) :
     (schedule.atIndex (k + m)).ticks = (schedule.atIndex k).ticks + m * schedule.step := by
   simp only [TickSchedule.atIndex, Int.add_mul, Int.add_assoc]
 
-theorem atIndex_shift (schedule : TickSchedule kind unit) (m k : Int) :
-    (schedule.shift m).atIndex k = schedule.atIndex (m + k) := by
-  simp only [TickSchedule.shift, TickSchedule.atIndex, Int.add_mul, Int.add_assoc]
-
 theorem atIndex_denote (schedule : TickSchedule kind unit) (k : Int) :
     (schedule.atIndex k).denote = schedule.denote.atIndex k := by
   simp only [TickSchedule.atIndex, TickSchedule.denote, TickSchedule.stepNanos, Ticks.denote]
@@ -154,29 +150,17 @@ theorem epochSeconds_times (schedule : TickSchedule kind unit) (n : Nat) :
   funext i
   simp only [TickSchedule.times, Operations.uniformTimes, epochSeconds_atIndex, Int.cast_natCast]
 
-theorem adjacentTickGaps_times (schedule : TickSchedule kind unit) {n : Nat} (i : Fin (n - 1)) :
-    adjacentTickGaps (schedule.times n) i = schedule.step := by
-  simp only [adjacentTickGaps, TickSchedule.times, tickDiff_atIndex,
-    Operations.segmentLeft, Operations.segmentRight]
-  have h : ((i.val + 1 : Nat) : Int) - (i.val : Int) = 1 := by omega
-  rw [h, Int.one_mul]
-
-theorem adjacentNanoGaps_times (schedule : TickSchedule kind unit) {n : Nat} (i : Fin (n - 1)) :
-    adjacentNanoGaps (schedule.times n) i = schedule.stepNanos := by
-  simp only [adjacentNanoGaps, TickSchedule.times, nanoDiff_atIndex,
-    Operations.segmentLeft, Operations.segmentRight]
-  have h : ((i.val + 1 : Nat) : Int) - (i.val : Int) = 1 := by omega
-  rw [h, Int.one_mul]
-
 theorem forwardDiff_epochSeconds {n : Nat} (times : Fin n → Ticks kind unit) (i : Fin (n - 1)) :
     Operations.forwardDiff (fun j => epochSeconds (times j)) i =
-      (adjacentNanoGaps times i : ℝ) / 1000000000 :=
+      (nanoDiff (times (Operations.segmentLeft i)) (times (Operations.segmentRight i)) : ℝ) /
+        1000000000 :=
   epochSeconds_sub (times (Operations.segmentLeft i)) (times (Operations.segmentRight i))
 
 theorem forwardDiff_epochSeconds_sameUnit {n : Nat} (times : Fin n → Ticks kind unit)
     (i : Fin (n - 1)) :
     Operations.forwardDiff (fun j => epochSeconds (times j)) i =
-      (adjacentTickGaps times i : ℝ) * unitSeconds unit :=
+      (tickDiff (times (Operations.segmentLeft i)) (times (Operations.segmentRight i)) : ℝ) *
+        unitSeconds unit :=
   epochSeconds_sub_sameUnit (times (Operations.segmentLeft i)) (times (Operations.segmentRight i))
 
 theorem forwardSlope?_ofSchedule {n : Nat} {A : Type*} [AddCommGroup A] [Module ℝ A]
@@ -187,58 +171,6 @@ theorem forwardSlope?_ofSchedule {n : Nat} {A : Type*} [AddCommGroup A] [Module 
   rw [epochSeconds_times]
   exact Operations.forwardSlope?_uniform (epochSeconds schedule.origin) schedule.stepSeconds
     schedule.stepSeconds_pos.ne' x i
-
-/-! ## Regular vs sparse vs irregular characterizations -/
-
-theorem onGrid_iff_exists (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
-    schedule.OnGrid t ↔ ∃ k : Int, schedule.atIndex k = t := by
-  unfold TickSchedule.OnGrid
-  constructor
-  · intro hrem
-    cases t with | mk ticks =>
-    dsimp only at hrem
-    refine ⟨(ticks - schedule.origin.ticks) / schedule.step, ?_⟩
-    simp only [TickSchedule.atIndex]
-    congr 1
-    have hmul := Int.ediv_mul_cancel_of_emod_eq_zero hrem
-    omega
-  · rintro ⟨k, rfl⟩
-    simp only [TickSchedule.atIndex]
-    have hsub : schedule.origin.ticks + k * schedule.step - schedule.origin.ticks =
-        k * schedule.step := by ring
-    rw [hsub]
-    exact Int.mul_emod_left k schedule.step
-
-theorem onGridNanos_iff_exists (schedule : TickSchedule kind unit) (t : Ticks kind source) :
-    schedule.OnGridNanos t ↔ ∃ k : Int, (schedule.atIndex k).denote = t.denote := by
-  unfold TickSchedule.OnGridNanos
-  constructor
-  · intro hrem
-    cases hden : t.denote with | mk nanos =>
-    rw [hden] at hrem
-    dsimp only at hrem
-    refine ⟨(nanos - schedule.origin.denote.ticks) / schedule.stepNanos, ?_⟩
-    rw [atIndex_denote]
-    simp only [TickSchedule.denote, TickSchedule.atIndex]
-    congr 1
-    have hmul := Int.ediv_mul_cancel_of_emod_eq_zero hrem
-    omega
-  · rintro ⟨k, hk⟩
-    rw [← hk, atIndex_denote]
-    simp only [TickSchedule.denote, TickSchedule.atIndex]
-    have hsub : schedule.origin.denote.ticks + k * schedule.stepNanos -
-        schedule.origin.denote.ticks = k * schedule.stepNanos := by ring
-    rw [hsub]
-    exact Int.mul_emod_left k schedule.stepNanos
-
-theorem onGridNanos_sameUnit_iff (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
-    schedule.OnGridNanos t ↔ schedule.OnGrid t := by
-  rw [onGridNanos_iff_exists, onGrid_iff_exists]
-  constructor
-  · rintro ⟨k, hk⟩
-    exact ⟨k, (epochNanos_eq_iff _ _).mp (congrArg Ticks.ticks hk)⟩
-  · rintro ⟨k, rfl⟩
-    exact ⟨k, rfl⟩
 
 theorem exactIndex?_eq_some_iff (schedule : TickSchedule kind unit) (t : Ticks kind unit)
     (k : Int) :
@@ -304,149 +236,27 @@ theorem exactIndexOf?_eq_some_iff (schedule : TickSchedule kind unit) (t : Ticks
     rw [hsub]
     exact Int.mul_emod_left k schedule.stepNanos
 
-theorem isRegularOn_iff_origin_and_gaps {n : Nat} {Value : Type*} (hn : 0 < n)
-    (schedule : TickSchedule kind unit) (s : Series n (Ticks kind unit) Value) :
-    schedule.IsRegularOn s ↔
-      s.timestamps ⟨0, hn⟩ = schedule.origin ∧
-        ∀ i : Fin (n - 1), adjacentTickGaps s.timestamps i = schedule.step := by
-  constructor
-  · intro hreg
-    refine ⟨by simpa [atIndex_zero] using hreg ⟨0, hn⟩, fun i => ?_⟩
-    rw [adjacentTickGaps, hreg, hreg, tickDiff_atIndex]
-    simp only [Operations.segmentLeft, Operations.segmentRight]
-    have h : ((i.val + 1 : Nat) : Int) - (i.val : Int) = 1 := by omega
-    rw [h, Int.one_mul]
-  · rintro ⟨h0, hgap⟩ i
-    cases i with | mk idx hlt =>
-    induction idx with
-    | zero => simpa [atIndex_zero] using h0
-    | succ m ih =>
-      have hm : m < n := by omega
-      have hprev := ih hm
-      have hseg := hgap ⟨m, by omega⟩
-      simp only [adjacentTickGaps, tickDiff, Operations.segmentLeft,
-        Operations.segmentRight] at hseg
-      have hprev_ticks : (s.timestamps ⟨m, hm⟩).ticks = (schedule.atIndex m).ticks :=
-        congrArg Ticks.ticks hprev
-      cases hcur : s.timestamps ⟨m + 1, hlt⟩ with | mk ticks =>
-      simp only [TickSchedule.atIndex]
-      congr 1
-      rw [hcur, hprev_ticks] at hseg
-      simp only [TickSchedule.atIndex] at hseg
-      have hcast : ((m + 1 : Nat) : Int) = (m : Int) + 1 := by omega
-      rw [hcast]
-      linarith
+theorem strictMono_times (schedule : TickSchedule kind unit) (n : Nat) :
+    StrictMono (fun i : Fin n => (schedule.times n i).ticks) :=
+  fun i j hij => (atIndex_lt_iff schedule i.val j.val).mpr (Int.ofNat_lt.mpr hij)
 
-theorem adjacentTickGaps_select {n : Nat} (schedule : TickSchedule kind unit)
-    (indices : Fin n → Int) (i : Fin (n - 1)) :
-    adjacentTickGaps (schedule.select indices) i = (skippedTicks indices i + 1) * schedule.step := by
-  simp only [adjacentTickGaps, TickSchedule.select, tickDiff_atIndex, skippedTicks]
-  ring
-
-theorem strictlyIncreasing_times (schedule : TickSchedule kind unit) (n : Nat) :
-    StrictlyIncreasing (schedule.times n) := by
-  intro i j hij
-  exact (atIndex_lt_iff schedule i.val j.val).mpr (Int.ofNat_lt.mpr hij)
-
-theorem strictlyIncreasing_select_iff {n : Nat} (schedule : TickSchedule kind unit)
+theorem strictMono_select_iff {n : Nat} (schedule : TickSchedule kind unit)
     (indices : Fin n → Int) :
-    StrictlyIncreasing (schedule.select indices) ↔ StrictMono indices := by
+    StrictMono (fun i => (schedule.select indices i).ticks) ↔ StrictMono indices := by
   constructor
   · intro h i j hij
-    exact (atIndex_lt_iff schedule (indices i) (indices j)).mp (h i j hij)
+    exact (atIndex_lt_iff schedule (indices i) (indices j)).mp (h hij)
   · intro h i j hij
     exact (atIndex_lt_iff schedule (indices i) (indices j)).mpr (h hij)
 
-theorem strictlyIncreasing_iff_adjacentTickGaps_pos {n : Nat}
-    (times : Fin n → Ticks kind unit) :
-    StrictlyIncreasing times ↔ ∀ i : Fin (n - 1), 0 < adjacentTickGaps times i := by
-  constructor
-  · intro h i
-    have hlt : Operations.segmentLeft i < Operations.segmentRight i :=
-      Fin.mk_lt_mk.mpr (Nat.lt_succ_self i.val)
-    have ht := h _ _ hlt
-    simp only [adjacentTickGaps, tickDiff]
-    omega
-  · intro h i j hij
-    cases i with | mk a ha =>
-    cases j with | mk b hb =>
-    have hab : a < b := hij
-    suffices ∀ d : Nat, (hd : a + d + 1 < n) →
-        (times ⟨a, ha⟩).ticks < (times ⟨a + d + 1, hd⟩).ticks by
-      have hidx : (⟨b, hb⟩ : Fin n) = ⟨a + (b - a - 1) + 1, by omega⟩ :=
-        Fin.ext (by dsimp; omega)
-      rw [hidx]
-      exact this (b - a - 1) (by omega)
-    intro d
-    induction d with
-    | zero =>
-      intro hd
-      have hg := h ⟨a, by omega⟩
-      simp only [adjacentTickGaps, tickDiff, Operations.segmentLeft,
-        Operations.segmentRight] at hg
-      have heq : (⟨a + 0 + 1, hd⟩ : Fin n) = ⟨a + 1, by omega⟩ := Fin.ext (by dsimp)
-      rw [heq]
-      omega
-    | succ k ih =>
-      intro hd
-      have h1 := ih (by omega)
-      have hg := h ⟨a + k + 1, by omega⟩
-      simp only [adjacentTickGaps, tickDiff, Operations.segmentLeft,
-        Operations.segmentRight] at hg
-      have heq : (⟨a + (k + 1) + 1, hd⟩ : Fin n) = ⟨a + k + 1 + 1, by omega⟩ :=
-        Fin.ext (by dsimp; omega)
-      rw [heq]
-      omega
+theorem strictMono_epochSeconds {n : Nat} {times : Fin n → Ticks kind unit}
+    (hinc : StrictMono (fun i => (times i).ticks)) :
+    StrictMono (fun i => epochSeconds (times i)) :=
+  fun i j hij => (epochSeconds_lt_iff (times i) (times j)).mpr (hinc hij)
 
-theorem nondecreasing_iff_adjacentTickGaps_nonneg {n : Nat}
-    (times : Fin n → Ticks kind unit) :
-    Nondecreasing times ↔ ∀ i : Fin (n - 1), 0 ≤ adjacentTickGaps times i := by
-  constructor
-  · intro h i
-    have hle : Operations.segmentLeft i ≤ Operations.segmentRight i :=
-      Fin.mk_le_mk.mpr (Nat.le_succ i.val)
-    have ht := h _ _ hle
-    simp only [adjacentTickGaps, tickDiff]
-    omega
-  · intro h i j hij
-    cases i with | mk a ha =>
-    cases j with | mk b hb =>
-    have hab : a ≤ b := hij
-    suffices ∀ d : Nat, (hd : a + d < n) →
-        (times ⟨a, ha⟩).ticks ≤ (times ⟨a + d, hd⟩).ticks by
-      have hidx : (⟨b, hb⟩ : Fin n) = ⟨a + (b - a), by omega⟩ := Fin.ext (by dsimp; omega)
-      rw [hidx]
-      exact this (b - a) (by omega)
-    intro d
-    induction d with
-    | zero =>
-      intro hd
-      have heq : (⟨a + 0, hd⟩ : Fin n) = ⟨a, ha⟩ := Fin.ext (by dsimp)
-      rw [heq]
-    | succ k ih =>
-      intro hd
-      have h1 := ih (by omega)
-      have hg := h ⟨a + k, by omega⟩
-      simp only [adjacentTickGaps, tickDiff, Operations.segmentLeft,
-        Operations.segmentRight] at hg
-      have heq : (⟨a + (k + 1), hd⟩ : Fin n) = ⟨a + k + 1, by omega⟩ :=
-        Fin.ext (by dsimp; omega)
-      rw [heq]
-      omega
-
-theorem strictlyIncreasing_epochSeconds_injective {n : Nat}
-    {times : Fin n → Ticks kind unit} (hinc : StrictlyIncreasing times) :
-    Function.Injective (fun i => epochSeconds (times i)) := by
-  intro i j hij
-  have heq : times i = times j := epochSeconds_injective hij
-  rcases lt_trichotomy i j with hlt | rfl | hgt
-  · exact absurd (congrArg Ticks.ticks heq) (ne_of_lt (hinc i j hlt))
-  · rfl
-  · exact absurd (congrArg Ticks.ticks heq) (ne_of_gt (hinc j i hgt))
-
-theorem strictlyIncreasing_forwardSlope?_isSome {n : Nat} {A : Type*}
+theorem strictMono_forwardSlope?_isSome {n : Nat} {A : Type*}
     [AddCommGroup A] [Module ℝ A] {times : Fin n → Ticks kind unit}
-    (hinc : StrictlyIncreasing times) (x : Fin n → A) (i : Fin (n - 1)) :
+    (hinc : StrictMono (fun i => (times i).ticks)) (x : Fin n → A) (i : Fin (n - 1)) :
     (Operations.forwardSlope? (fun j => epochSeconds (times j)) x i).isSome = true := by
   cases hs : Operations.forwardSlope? (fun j => epochSeconds (times j)) x i with
   | some _ => rfl
@@ -454,30 +264,18 @@ theorem strictlyIncreasing_forwardSlope?_isSome {n : Nat} {A : Type*}
     have heq := (Operations.forwardSlope?_eq_none_iff _ _ _).mp hs
     have hlt : Operations.segmentLeft i < Operations.segmentRight i :=
       Fin.mk_lt_mk.mpr (Nat.lt_succ_self i.val)
-    have hti : (times (Operations.segmentLeft i)).ticks <
-        (times (Operations.segmentRight i)).ticks := hinc _ _ hlt
     have hsec : epochSeconds (times (Operations.segmentLeft i)) <
         epochSeconds (times (Operations.segmentRight i)) :=
-      (epochSeconds_lt_iff _ _).mpr hti
+      strictMono_epochSeconds hinc hlt
     exact absurd heq (ne_of_gt hsec)
 
-theorem strictlyIncreasing_interpolateGrid?_sample {n : Nat} {A : Type*}
+theorem strictMono_interpolateGrid?_sample {n : Nat} {A : Type*}
     [AddCommGroup A] [Module ℝ A] {times : Fin n → Ticks kind unit}
-    (hinc : StrictlyIncreasing times) (x : Fin n → A) (i : Fin n) :
+    (hinc : StrictMono (fun i => (times i).ticks)) (x : Fin n → A) (i : Fin n) :
     Operations.interpolateGrid? (fun j => epochSeconds (times j)) x (epochSeconds (times i)) =
       some (x i) :=
   Operations.interpolateGrid?_sample (fun j => epochSeconds (times j)) x
-    (strictlyIncreasing_epochSeconds_injective hinc) i
-
-theorem hasIrregularGaps_implies_not_isRegularOn {n : Nat} {Value : Type*}
-    (schedule : TickSchedule kind unit) {s : Series n (Ticks kind unit) Value}
-    (hirr : HasIrregularGaps s.timestamps) :
-    ¬ schedule.IsRegularOn s := by
-  intro hreg
-  rcases hirr with ⟨i, j, hne⟩
-  have hts : s.timestamps = schedule.times n := funext hreg
-  rw [hts, adjacentTickGaps_times, adjacentTickGaps_times] at hne
-  exact hne rfl
+    (strictMono_epochSeconds hinc).injective i
 
 /-! ## Bounded-word schedule overflow laws -/
 

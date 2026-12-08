@@ -8,15 +8,14 @@ import Silmaril.Proofs.Data.TimeSeries.Datetime.Discretization
 
 /-! # Public theorem header for datetime-indexed series and floor discretization
 
-Audit surface for:
-- exact observation-time coordinates (`epochNanos`, `epochSeconds`, rescaling,
-  civil datetime and bounded-word series conversions),
+Audit surface for the standalone datetime bridge:
+- exact observation-time coordinates (`epochNanos`, `ofEpochNanos`, `epochSeconds`,
+  rescaling, `Duration.Fixed.between`, civil datetime, and bounded-word series conversions),
 - uniform positive fixed-duration `TickSchedule` laws, bridges to
   `Operations.uniformTimes`, `forwardDiff`, `forwardSlope?`, and `interpolateGrid?`,
-  regular vs sparse vs arbitrary irregular series, and bounded-word endpoint
-  overflow checks,
-- safe floor/bin discretization (including negative epoch times and cross-unit
-  discretization), roundtrip, alignment, monotonicity, `UnixRepresentation.quantize`
+  and bounded-word O(1) endpoint overflow checks,
+- safe Euclidean floor/bin discretization (including negative epoch times and cross-unit
+  discretization), roundtrip, alignment, monotonicity, `UnixRepresentation.quantize .floor`
   and `Gregorian.CivilDate` connections, and `TimeSeries.candidates` error bridges.
 -/
 
@@ -68,9 +67,25 @@ theorem unitSeconds_pos (unit : TickUnit) : 0 < unitSeconds unit :=
     epochNanos t.denote = epochNanos t :=
   Proofs.Data.TimeSeries.Datetime.epochNanos_denote t
 
+@[simp] theorem epochNanos_ofEpochNanos (kind : Kind) (nanos : Int) :
+    epochNanos (ofEpochNanos kind nanos) = nanos :=
+  Proofs.Data.TimeSeries.Datetime.epochNanos_ofEpochNanos kind nanos
+
+@[simp] theorem ofEpochNanos_epochNanos {kind : Kind} {unit : TickUnit} (t : Ticks kind unit) :
+    ofEpochNanos kind (epochNanos t) = t.denote :=
+  Proofs.Data.TimeSeries.Datetime.ofEpochNanos_epochNanos t
+
 @[simp] theorem epochSeconds_denote {kind : Kind} {unit : TickUnit} (t : Ticks kind unit) :
     epochSeconds t.denote = epochSeconds t :=
   Proofs.Data.TimeSeries.Datetime.epochSeconds_denote t
+
+theorem epochSeconds_ofEpochNanos (kind : Kind) (nanos : Int) :
+    epochSeconds (ofEpochNanos kind nanos) = (nanos : ℝ) / 1000000000 :=
+  Proofs.Data.TimeSeries.Datetime.epochSeconds_ofEpochNanos kind nanos
+
+theorem epochSeconds_eq_epochNanos_div {kind : Kind} {unit : TickUnit} (t : Ticks kind unit) :
+    epochSeconds t = (epochNanos t : ℝ) / 1000000000 :=
+  Proofs.Data.TimeSeries.Datetime.epochSeconds_eq_epochNanos_div t
 
 theorem epochSeconds_eq_ticks_mul {kind : Kind} {unit : TickUnit} (t : Ticks kind unit) :
     epochSeconds t = (t.ticks : ℝ) * unitSeconds unit :=
@@ -140,6 +155,14 @@ variable {n : Nat} {kind : Kind} {source target unit : TickUnit} {Value : Type*}
 @[simp] theorem timestamps_toEpochNanos (s : Series n (Ticks kind unit) Value) :
     (toEpochNanos s).timestamps = fun i => epochNanos (s.timestamps i) := rfl
 
+@[simp] theorem toEpochNanos_ofEpochNanosSeries (kind : Kind) (s : Series n Int Value) :
+    toEpochNanos (ofEpochNanosSeries kind s) = s :=
+  Proofs.Data.TimeSeries.Datetime.toEpochNanos_ofEpochNanosSeries kind s
+
+@[simp] theorem ofEpochNanosSeries_toEpochNanos (s : Series n (Ticks kind unit) Value) :
+    ofEpochNanosSeries kind (toEpochNanos s) = toNanoseconds s :=
+  Proofs.Data.TimeSeries.Datetime.ofEpochNanosSeries_toEpochNanos s
+
 @[simp] theorem timestamps_toEpochSeconds (s : Series n (Ticks kind unit) Value) :
     (toEpochSeconds s).timestamps = fun i => epochSeconds (s.timestamps i) := rfl
 
@@ -204,7 +227,7 @@ theorem toEpochSeconds_ofWordTimestamps_toWordTimestamps {format : WordFormat}
 
 end SeriesConversions
 
-/-! ## Uniform positive fixed-duration schedules, sparsity, and irregularity -/
+/-! ## Uniform positive fixed-duration schedules -/
 
 namespace TickSchedule
 
@@ -217,10 +240,6 @@ variable {kind : Kind} {unit source : TickUnit}
 theorem atIndex_add (schedule : TickSchedule kind unit) (k m : Int) :
     (schedule.atIndex (k + m)).ticks = (schedule.atIndex k).ticks + m * schedule.step :=
   Proofs.Data.TimeSeries.Datetime.atIndex_add schedule k m
-
-@[simp] theorem atIndex_shift (schedule : TickSchedule kind unit) (m k : Int) :
-    (schedule.shift m).atIndex k = schedule.atIndex (m + k) :=
-  Proofs.Data.TimeSeries.Datetime.atIndex_shift schedule m k
 
 theorem atIndex_denote (schedule : TickSchedule kind unit) (k : Int) :
     (schedule.atIndex k).denote = schedule.denote.atIndex k :=
@@ -269,33 +288,11 @@ theorem epochSeconds_times (schedule : TickSchedule kind unit) (n : Nat) :
       Operations.uniformTimes (epochSeconds schedule.origin) schedule.stepSeconds n :=
   Proofs.Data.TimeSeries.Datetime.epochSeconds_times schedule n
 
-@[simp] theorem adjacentTickGaps_times (schedule : TickSchedule kind unit) {n : Nat}
-    (i : Fin (n - 1)) :
-    adjacentTickGaps (schedule.times n) i = schedule.step :=
-  Proofs.Data.TimeSeries.Datetime.adjacentTickGaps_times schedule i
-
-@[simp] theorem adjacentNanoGaps_times (schedule : TickSchedule kind unit) {n : Nat}
-    (i : Fin (n - 1)) :
-    adjacentNanoGaps (schedule.times n) i = schedule.stepNanos :=
-  Proofs.Data.TimeSeries.Datetime.adjacentNanoGaps_times schedule i
-
 theorem forwardSlope?_ofSchedule {n : Nat} {A : Type*} [AddCommGroup A] [Module ℝ A]
     (schedule : TickSchedule kind unit) (x : Fin n → A) (i : Fin (n - 1)) :
     Operations.forwardSlope? (toEpochSeconds (schedule.ofSchedule x)).timestamps x i =
       some (schedule.stepSeconds⁻¹ • Operations.forwardDiff x i) :=
   Proofs.Data.TimeSeries.Datetime.forwardSlope?_ofSchedule schedule x i
-
-theorem onGrid_iff_exists (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
-    schedule.OnGrid t ↔ ∃ k : Int, schedule.atIndex k = t :=
-  Proofs.Data.TimeSeries.Datetime.onGrid_iff_exists schedule t
-
-theorem onGridNanos_iff_exists (schedule : TickSchedule kind unit) (t : Ticks kind source) :
-    schedule.OnGridNanos t ↔ ∃ k : Int, (schedule.atIndex k).denote = t.denote :=
-  Proofs.Data.TimeSeries.Datetime.onGridNanos_iff_exists schedule t
-
-theorem onGridNanos_sameUnit_iff (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
-    schedule.OnGridNanos t ↔ schedule.OnGrid t :=
-  Proofs.Data.TimeSeries.Datetime.onGridNanos_sameUnit_iff schedule t
 
 theorem exactIndex?_eq_some_iff (schedule : TickSchedule kind unit) (t : Ticks kind unit)
     (k : Int) :
@@ -315,48 +312,14 @@ theorem exactIndexOf?_eq_some_iff (schedule : TickSchedule kind unit) (t : Ticks
     schedule.exactIndexOf? (schedule.atIndex k) = some k :=
   (exactIndexOf?_eq_some_iff schedule (schedule.atIndex k) k).mpr rfl
 
-theorem isRegularOn_ofSchedule {n : Nat} {Value : Type*}
-    (schedule : TickSchedule kind unit) (values : Fin n → Value) :
-    schedule.IsRegularOn (schedule.ofSchedule values) := fun _ => rfl
+theorem strictMono_times (schedule : TickSchedule kind unit) (n : Nat) :
+    StrictMono (fun i : Fin n => (schedule.times n i).ticks) :=
+  Proofs.Data.TimeSeries.Datetime.strictMono_times schedule n
 
-theorem isSparseOn_ofSparseSchedule {n : Nat} {Value : Type*}
-    (schedule : TickSchedule kind unit) (indices : Fin n → Int) (values : Fin n → Value) :
-    schedule.IsSparseOn (schedule.ofSparseSchedule indices values) :=
-  fun i => (onGrid_iff_exists schedule _).mpr ⟨indices i, rfl⟩
-
-theorem isRegularOn_implies_isSparseOn {n : Nat} {Value : Type*}
-    (schedule : TickSchedule kind unit) {s : Series n (Ticks kind unit) Value}
-    (h : schedule.IsRegularOn s) :
-    schedule.IsSparseOn s :=
-  fun i => (onGrid_iff_exists schedule _).mpr ⟨i.val, (h i).symm⟩
-
-theorem isRegularOn_iff_origin_and_gaps {n : Nat} {Value : Type*} (hn : 0 < n)
-    (schedule : TickSchedule kind unit) (s : Series n (Ticks kind unit) Value) :
-    schedule.IsRegularOn s ↔
-      s.timestamps ⟨0, hn⟩ = schedule.origin ∧
-        ∀ i : Fin (n - 1), adjacentTickGaps s.timestamps i = schedule.step :=
-  Proofs.Data.TimeSeries.Datetime.isRegularOn_iff_origin_and_gaps hn schedule s
-
-/-- Adjacent gaps of a sparse selection are exact integer multiples `(skipped + 1) * step`. -/
-theorem adjacentTickGaps_select {n : Nat} (schedule : TickSchedule kind unit)
-    (indices : Fin n → Int) (i : Fin (n - 1)) :
-    adjacentTickGaps (schedule.select indices) i = (skippedTicks indices i + 1) * schedule.step :=
-  Proofs.Data.TimeSeries.Datetime.adjacentTickGaps_select schedule indices i
-
-theorem strictlyIncreasing_times (schedule : TickSchedule kind unit) (n : Nat) :
-    StrictlyIncreasing (schedule.times n) :=
-  Proofs.Data.TimeSeries.Datetime.strictlyIncreasing_times schedule n
-
-theorem strictlyIncreasing_select_iff {n : Nat} (schedule : TickSchedule kind unit)
+theorem strictMono_select_iff {n : Nat} (schedule : TickSchedule kind unit)
     (indices : Fin n → Int) :
-    StrictlyIncreasing (schedule.select indices) ↔ StrictMono indices :=
-  Proofs.Data.TimeSeries.Datetime.strictlyIncreasing_select_iff schedule indices
-
-theorem hasIrregularGaps_implies_not_isRegularOn {n : Nat} {Value : Type*}
-    (schedule : TickSchedule kind unit) {s : Series n (Ticks kind unit) Value}
-    (hirr : HasIrregularGaps s.timestamps) :
-    ¬ schedule.IsRegularOn s :=
-  Proofs.Data.TimeSeries.Datetime.hasIrregularGaps_implies_not_isRegularOn schedule hirr
+    StrictMono (fun i => (schedule.select indices i).ticks) ↔ StrictMono indices :=
+  Proofs.Data.TimeSeries.Datetime.strictMono_select_iff schedule indices
 
 /-! ### Bounded-word schedule overflow laws -/
 
@@ -403,13 +366,10 @@ theorem floorTick_add_residual (schedule : TickSchedule kind unit) (t : Ticks ki
     (schedule.floorTick t).ticks + schedule.binResidual t = t.ticks :=
   Proofs.Data.TimeSeries.Datetime.floorTick_add_residual schedule t
 
-theorem inBin_binIndex (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
-    schedule.InBin (schedule.binIndex t) t :=
-  Proofs.Data.TimeSeries.Datetime.inBin_binIndex schedule t
-
 /-- Half-open bin partition characterization: `binIndex t = k` iff `atIndex k ≤ t < atIndex (k+1)`. -/
 theorem binIndex_eq_iff (schedule : TickSchedule kind unit) (t : Ticks kind unit) (k : Int) :
-    schedule.binIndex t = k ↔ schedule.InBin k t :=
+    schedule.binIndex t = k ↔
+      (schedule.atIndex k).ticks ≤ t.ticks ∧ t.ticks < (schedule.atIndex (k + 1)).ticks :=
   Proofs.Data.TimeSeries.Datetime.binIndex_eq_iff schedule t k
 
 theorem floorTick_error_bounds (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
@@ -425,16 +385,12 @@ theorem floorTick_error_bounds (schedule : TickSchedule kind unit) (t : Ticks ki
     schedule.floorTick (schedule.atIndex k) = schedule.atIndex k :=
   Proofs.Data.TimeSeries.Datetime.floorTick_atIndex schedule k
 
-theorem floorTick_onGrid (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
-    schedule.OnGrid (schedule.floorTick t) :=
-  Proofs.Data.TimeSeries.Datetime.floorTick_onGrid schedule t
-
 @[simp] theorem floorTick_idempotent (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
     schedule.floorTick (schedule.floorTick t) = schedule.floorTick t :=
   Proofs.Data.TimeSeries.Datetime.floorTick_idempotent schedule t
 
 theorem floorTick_eq_self_iff (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
-    schedule.floorTick t = t ↔ schedule.OnGrid t :=
+    schedule.floorTick t = t ↔ ∃ k : Int, schedule.atIndex k = t :=
   Proofs.Data.TimeSeries.Datetime.floorTick_eq_self_iff schedule t
 
 theorem binIndex_mono (schedule : TickSchedule kind unit) {t₁ t₂ : Ticks kind unit}
@@ -462,12 +418,10 @@ theorem binResidualNanos_bounds (schedule : TickSchedule kind unit) (t : Ticks k
     0 ≤ schedule.binResidualNanos t ∧ schedule.binResidualNanos t < schedule.stepNanos :=
   Proofs.Data.TimeSeries.Datetime.binResidualNanos_bounds schedule t
 
-theorem inBinNanos_binIndexOf (schedule : TickSchedule kind unit) (t : Ticks kind source) :
-    schedule.InBinNanos (schedule.binIndexOf t) t :=
-  Proofs.Data.TimeSeries.Datetime.inBinNanos_binIndexOf schedule t
-
 theorem binIndexOf_eq_iff (schedule : TickSchedule kind unit) (t : Ticks kind source) (k : Int) :
-    schedule.binIndexOf t = k ↔ schedule.InBinNanos k t :=
+    schedule.binIndexOf t = k ↔
+      (schedule.atIndex k).denote.ticks ≤ t.denote.ticks ∧
+        t.denote.ticks < (schedule.atIndex (k + 1)).denote.ticks :=
   Proofs.Data.TimeSeries.Datetime.binIndexOf_eq_iff schedule t k
 
 @[simp] theorem binIndexOf_sameUnit (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
@@ -493,7 +447,7 @@ theorem nndist_floorTickOf_le (schedule : TickSchedule kind unit) (t : Ticks kin
   Proofs.Data.TimeSeries.Datetime.nndist_floorTickOf_le schedule t
 
 theorem floorTickOf_denote_eq_self_iff (schedule : TickSchedule kind unit) (t : Ticks kind source) :
-    (schedule.floorTickOf t).denote = t.denote ↔ schedule.OnGridNanos t :=
+    (schedule.floorTickOf t).denote = t.denote ↔ ∃ k : Int, (schedule.atIndex k).denote = t.denote :=
   Proofs.Data.TimeSeries.Datetime.floorTickOf_denote_eq_self_iff schedule t
 
 theorem binIndexOf_mono (schedule : TickSchedule kind unit) {t₁ t₂ : Ticks kind source}
@@ -505,22 +459,6 @@ theorem binIndexOf_lt_of_step_le (schedule : TickSchedule kind unit) {t₁ t₂ 
     (h : schedule.stepNanos ≤ t₂.denote.ticks - t₁.denote.ticks) :
     schedule.binIndexOf t₁ < schedule.binIndexOf t₂ :=
   Proofs.Data.TimeSeries.Datetime.binIndexOf_lt_of_step_le schedule h
-
-/-- Real-time floor indexing agrees identically with exact integer floor indexing on `Ticks`. -/
-@[simp] theorem floorRealIndex_epochSeconds (schedule : TickSchedule kind unit)
-    (t : Ticks kind source) :
-    schedule.floorRealIndex (epochSeconds t) = schedule.binIndexOf t :=
-  Proofs.Data.TimeSeries.Datetime.floorRealIndex_epochSeconds schedule t
-
-@[simp] theorem floorRealTick_epochSeconds (schedule : TickSchedule kind unit)
-    (t : Ticks kind source) :
-    schedule.floorRealTick (epochSeconds t) = schedule.floorTickOf t :=
-  Proofs.Data.TimeSeries.Datetime.floorRealTick_epochSeconds schedule t
-
-theorem floorRealTick_error_seconds (schedule : TickSchedule kind unit) (t : ℝ) :
-    0 ≤ t - epochSeconds (schedule.floorRealTick t) ∧
-      t - epochSeconds (schedule.floorRealTick t) < schedule.stepSeconds :=
-  Proofs.Data.TimeSeries.Datetime.floorRealTick_error_seconds schedule t
 
 /-- Unit-step epoch floor discretization coincides with `UnixRepresentation.quantize .floor`. -/
 theorem epochUnit_floorTickOf_eq_quantize_floor (kind : Kind) (source target : TickUnit)
@@ -546,11 +484,6 @@ section SeriesDiscretization
 
 variable {n : Nat} {Value Ideal : Type*}
 
-theorem discretize_isSparseOn (schedule : TickSchedule kind unit)
-    (s : Series n (Ticks kind source) Value) :
-    schedule.IsSparseOn (schedule.discretize s) :=
-  Proofs.Data.TimeSeries.Datetime.discretize_isSparseOn schedule s
-
 @[simp] theorem discretize_ofSchedule (schedule : TickSchedule kind unit) (values : Fin n → Value) :
     schedule.discretize (schedule.ofSchedule values) = schedule.ofSchedule values :=
   Proofs.Data.TimeSeries.Datetime.discretize_ofSchedule schedule values
@@ -561,23 +494,28 @@ theorem discretize_isSparseOn (schedule : TickSchedule kind unit)
       schedule.ofSparseSchedule indices values :=
   Proofs.Data.TimeSeries.Datetime.discretize_ofSparseSchedule schedule indices values
 
-theorem discretize_nondecreasing (schedule : TickSchedule kind unit)
-    {s : Series n (Ticks kind source) Value} (h : Nondecreasing s.timestamps) :
-    Nondecreasing (schedule.discretize s).timestamps :=
-  Proofs.Data.TimeSeries.Datetime.discretize_nondecreasing schedule h
+theorem discretize_mono (schedule : TickSchedule kind unit)
+    {s : Series n (Ticks kind source) Value}
+    (h : Monotone (fun i => (s.timestamps i).ticks)) :
+    Monotone (fun i => ((schedule.discretize s).timestamps i).ticks) :=
+  Proofs.Data.TimeSeries.Datetime.discretize_mono schedule h
 
 /-- Discretization preserves strict monotonicity whenever consecutive observations are
     separated by at least one schedule step. -/
-theorem discretize_strictlyIncreasing_of_gaps (schedule : TickSchedule kind unit)
+theorem discretize_strictMono_of_gaps (schedule : TickSchedule kind unit)
     {s : Series n (Ticks kind source) Value}
-    (h : ∀ i : Fin (n - 1), schedule.stepNanos ≤ adjacentNanoGaps s.timestamps i) :
-    StrictlyIncreasing (schedule.discretize s).timestamps :=
-  Proofs.Data.TimeSeries.Datetime.discretize_strictlyIncreasing_of_gaps schedule h
+    (h : ∀ i : Fin (n - 1),
+      schedule.stepNanos ≤
+        nanoDiff (s.timestamps (Operations.segmentLeft i))
+          (s.timestamps (Operations.segmentRight i))) :
+    StrictMono (fun i => ((schedule.discretize s).timestamps i).ticks) :=
+  Proofs.Data.TimeSeries.Datetime.discretize_strictMono_of_gaps schedule h
 
 theorem discretizeExact?_eq_some_iff (schedule : TickSchedule kind unit)
     {s : Series n (Ticks kind source) Value} {s' : Series n (Ticks kind unit) Value} :
     schedule.discretizeExact? s = some s' ↔
-      schedule.IsSparseOnNanos s ∧ s' = schedule.discretize s :=
+      (∀ i, ∃ k : Int, (schedule.atIndex k).denote = (s.timestamps i).denote) ∧
+        s' = schedule.discretize s :=
   Proofs.Data.TimeSeries.Datetime.discretizeExact?_eq_some_iff schedule
 
 theorem discretizeWord_eq_ok_iff (schedule : TickSchedule kind unit) (format : WordFormat)
@@ -632,48 +570,42 @@ end SeriesDiscretization
 
 end TickSchedule
 
-/-! ## Irregular explicit-timestamp series bridges -/
+/-! ## Explicit-timestamp bridges to `Data.TimeSeries.Operations` -/
 
-section IrregularBridges
+section OperationsBridges
 
 variable {n : Nat} {kind : Kind} {unit : TickUnit}
 
 theorem forwardDiff_epochSeconds (times : Fin n → Ticks kind unit) (i : Fin (n - 1)) :
     Operations.forwardDiff (fun j => epochSeconds (times j)) i =
-      (adjacentNanoGaps times i : ℝ) / 1000000000 :=
+      (nanoDiff (times (Operations.segmentLeft i)) (times (Operations.segmentRight i)) : ℝ) /
+        1000000000 :=
   Proofs.Data.TimeSeries.Datetime.forwardDiff_epochSeconds times i
 
 theorem forwardDiff_epochSeconds_sameUnit (times : Fin n → Ticks kind unit) (i : Fin (n - 1)) :
     Operations.forwardDiff (fun j => epochSeconds (times j)) i =
-      (adjacentTickGaps times i : ℝ) * unitSeconds unit :=
+      (tickDiff (times (Operations.segmentLeft i)) (times (Operations.segmentRight i)) : ℝ) *
+        unitSeconds unit :=
   Proofs.Data.TimeSeries.Datetime.forwardDiff_epochSeconds_sameUnit times i
 
-theorem strictlyIncreasing_iff_adjacentTickGaps_pos (times : Fin n → Ticks kind unit) :
-    StrictlyIncreasing times ↔ ∀ i : Fin (n - 1), 0 < adjacentTickGaps times i :=
-  Proofs.Data.TimeSeries.Datetime.strictlyIncreasing_iff_adjacentTickGaps_pos times
+theorem strictMono_epochSeconds {times : Fin n → Ticks kind unit}
+    (hinc : StrictMono (fun i => (times i).ticks)) :
+    StrictMono (fun i => epochSeconds (times i)) :=
+  Proofs.Data.TimeSeries.Datetime.strictMono_epochSeconds hinc
 
-theorem nondecreasing_iff_adjacentTickGaps_nonneg (times : Fin n → Ticks kind unit) :
-    Nondecreasing times ↔ ∀ i : Fin (n - 1), 0 ≤ adjacentTickGaps times i :=
-  Proofs.Data.TimeSeries.Datetime.nondecreasing_iff_adjacentTickGaps_nonneg times
-
-theorem strictlyIncreasing_epochSeconds_injective {times : Fin n → Ticks kind unit}
-    (hinc : StrictlyIncreasing times) :
-    Function.Injective (fun i => epochSeconds (times i)) :=
-  Proofs.Data.TimeSeries.Datetime.strictlyIncreasing_epochSeconds_injective hinc
-
-theorem strictlyIncreasing_forwardSlope?_isSome {A : Type*} [AddCommGroup A] [Module ℝ A]
-    {times : Fin n → Ticks kind unit} (hinc : StrictlyIncreasing times)
+theorem strictMono_forwardSlope?_isSome {A : Type*} [AddCommGroup A] [Module ℝ A]
+    {times : Fin n → Ticks kind unit} (hinc : StrictMono (fun i => (times i).ticks))
     (x : Fin n → A) (i : Fin (n - 1)) :
     (Operations.forwardSlope? (fun j => epochSeconds (times j)) x i).isSome = true :=
-  Proofs.Data.TimeSeries.Datetime.strictlyIncreasing_forwardSlope?_isSome hinc x i
+  Proofs.Data.TimeSeries.Datetime.strictMono_forwardSlope?_isSome hinc x i
 
-theorem strictlyIncreasing_interpolateGrid?_sample {A : Type*} [AddCommGroup A] [Module ℝ A]
-    {times : Fin n → Ticks kind unit} (hinc : StrictlyIncreasing times)
+theorem strictMono_interpolateGrid?_sample {A : Type*} [AddCommGroup A] [Module ℝ A]
+    {times : Fin n → Ticks kind unit} (hinc : StrictMono (fun i => (times i).ticks))
     (x : Fin n → A) (i : Fin n) :
     Operations.interpolateGrid? (fun j => epochSeconds (times j)) x (epochSeconds (times i)) =
       some (x i) :=
-  Proofs.Data.TimeSeries.Datetime.strictlyIncreasing_interpolateGrid?_sample hinc x i
+  Proofs.Data.TimeSeries.Datetime.strictMono_interpolateGrid?_sample hinc x i
 
-end IrregularBridges
+end OperationsBridges
 
 end Silmaril.Data.TimeSeries.Datetime
