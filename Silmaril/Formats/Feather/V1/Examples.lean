@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.Feather.V1.Defs
+import Silmaril.Formats.Feather.V1.Metadata.Thms
 public meta import Silmaril.Formats.Feather.V1.Defs
 import Silmaril.Data.IncludeBytes
 meta import Silmaril.Data.IncludeBytes
@@ -144,5 +145,16 @@ example : (match readFBTable negativeCountFraming.metadataBytes 20 with
 example : (match readTableMetadata negativeCountFraming with
     | .error .malformed => true
     | _ => false) = true := by decide
+
+/- No table satisfies the declarative metadata relation on the mutated bytes:
+   the signed row count is negative. -/
+example (table : Table) : ¬ Metadata.MetadataAt negativeCountFraming table := by
+  intro rel
+  have read := (Metadata.readTableMetadata_ok_iff _ _).mpr rel
+  have : (match readTableMetadata negativeCountFraming with
+    | .error .malformed => true
+    | _ => false) = true := by decide
+  rw [read] at this
+  contradiction
 
 end Silmaril.Formats.Feather.V1

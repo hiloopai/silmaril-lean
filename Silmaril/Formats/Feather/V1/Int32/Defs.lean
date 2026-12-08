@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Formats.Feather.V1.Defs
+public import Silmaril.Formats.Feather.V1.Metadata.Defs
 
 @[expose] public section
 
@@ -22,10 +22,9 @@ This profile relates a framed legacy `FEA1` file to an ordered table of signed
 * value `i` of a column is the little-endian two's-complement word at
   `offset + 4 * i` in the framed input.
 
-The metadata AST is bound to the framed metadata bytes by the existing
-`readTableMetadata` parser. No independent FlatBuffers relation exists yet.
-The physical relation `Wire` is stated over the input bytes. It does not refer
-to `readPlainInt32`. The bridge theorems in `Int32/Thms.lean` prove the checker
+The metadata AST is bound to the framed metadata bytes by the declarative
+`Metadata.MetadataAt` relation. The physical relation `Wire` is stated over the
+input bytes. It refers to neither `readTableMetadata` nor `readPlainInt32`. The bridge theorems in `Int32/Thms.lean` prove the checker
 sound and complete for it.
 
 Outside this profile, and rejected with a typed `ProfileError`: `utf8` and
@@ -98,7 +97,7 @@ inductive ColumnsWire (input : KBytes) (numRows : Nat) :
 column buffers and the ordered signed observation. -/
 structure Wire {input : KBytes} (framing : LegacyFraming input) (table : Table)
     (columns : List (List Int)) (observation : Observation) : Prop where
-  metadata : readTableMetadata framing = .ok table
+  metadata : Metadata.MetadataAt framing table
   headerPadding : input.read 4 4 = 0
   nonempty : table.columns ≠ []
   layout : ColumnsWire input table.numRows dataStart table.columns columns

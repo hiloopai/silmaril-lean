@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Feather.V1.Int32.Defs
+import Silmaril.Formats.Feather.V1.Metadata.Thms
 import Init.Omega
 
 public section
@@ -142,7 +143,7 @@ theorem readPlainInt32_sound {input : KBytes} {framing : LegacyFraming input}
   · contradiction
   rename_i columns hColumns
   cases read
-  refine ⟨table, columns, hMeta, by simpa using hHeader, ?_,
+  refine ⟨table, columns, (Metadata.readTableMetadata_ok_iff _ _).mp hMeta, by simpa using hHeader, ?_,
     (checkColumns_ok_iff ..).mp hColumns, rfl, rfl⟩
   intro hNil
   simp [hNil] at hNonempty
@@ -160,7 +161,7 @@ theorem readPlainInt32_complete {input : KBytes} {framing : LegacyFraming input}
   cases observation with
   | mk fields rows =>
     simp [readPlainInt32, bind, Except.bind, Except.mapError, ensure, pure, Except.pure,
-      wire.metadata, wire.headerPadding, hNonempty, hColumns]
+      (Metadata.readTableMetadata_ok_iff _ _).mpr wire.metadata, wire.headerPadding, hNonempty, hColumns]
     exact ⟨wire.fields.symm, wire.rows.symm⟩
 
 end Silmaril.Proofs.Formats.Feather.V1.Int32

@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.Feather.V1.Int32.Thms
+import Silmaril.Formats.Feather.V1.Metadata.Thms
 public meta import Silmaril.Formats.Feather.V1.Int32.Defs
 public import Silmaril.Data.IncludeBytes
 meta import Silmaril.Data.IncludeBytes
@@ -73,6 +74,52 @@ theorem fixture_read :
 theorem fixture_wire : ∃ table columns,
     Wire fixtureFraming table columns { fields := ["a", "b"], rows := [[1, 3], [2, 4]] } :=
   readPlainInt32_sound fixture_read
+
+/-- The legacy metadata AST of the fixture. -/
+def fixtureTable : Table where
+  description := ""
+  numRows := 2
+  columns := [
+    { name := "a", userMetadata := ""
+      values := { type := .int32, encoding := .plain, offset := 8, length := 2,
+                  nullCount := 0, totalBytes := 8 } },
+    { name := "b", userMetadata := ""
+      values := { type := .int32, encoding := .plain, offset := 16, length := 2,
+                  nullCount := 0, totalBytes := 8 } }]
+  version := 2
+  metadata := ""
+
+theorem fixture_metadata_read : readTableMetadata fixtureFraming = .ok fixtureTable := by
+  rfl
+
+/-- The fixture's metadata bytes satisfy the declarative `MetadataAt` relation. -/
+theorem fixture_metadata : Metadata.MetadataAt fixtureFraming fixtureTable :=
+  (Metadata.readTableMetadata_ok_iff _ _).mp fixture_metadata_read
+
+private theorem fixture_column (start : Nat) (column : Column) (values : List Int)
+    (type : column.values.type = .int32) (encoding : column.values.encoding = .plain)
+    (nullFree : column.values.nullCount = 0) (length : column.values.length = 2)
+    (offset : column.values.offset = start) (aligned : start % alignment = 0)
+    (totalBytes : column.values.totalBytes = 8)
+    (stored : values = columnValues fixture start 2) :
+    ColumnWire fixture 2 start column values :=
+  ⟨type, encoding, nullFree, length, offset, aligned, totalBytes,
+    fun i lo hi => absurd hi (by simp only [paddedLength]; omega), stored⟩
+
+/-- The whole-file relation for the fixture, with each component given
+explicitly: the metadata relation, both column buffers and the rows. -/
+theorem fixture_wire_explicit :
+    Wire fixtureFraming fixtureTable [[1, 2], [3, 4]]
+      { fields := ["a", "b"], rows := [[1, 3], [2, 4]] } where
+  metadata := fixture_metadata
+  headerPadding := by decide
+  nonempty := by decide
+  layout :=
+    .cons (fixture_column 8 _ _ rfl rfl rfl rfl rfl (by decide) rfl (by decide +kernel))
+      (.cons (fixture_column 16 _ _ rfl rfl rfl rfl rfl (by decide) rfl (by decide +kernel))
+        (.nil _))
+  fields := rfl
+  rows := by decide +kernel
 
 /- Signed decoding: setting the high byte of `a[0]` (byte 11) to 0x80 turns the
    word 0x80000001 into -2147483647. -/
