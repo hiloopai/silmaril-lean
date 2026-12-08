@@ -142,7 +142,7 @@ example (a b : BoundedConfig .sqlite3461) : BoundedConfig .sqlite3461 :=
 example (a b : BoundedConfig .sqlite3461) : BoundedConfig .sqlite3461 :=
   a.join b
 
--- Meet/join lattice properties
+-- Meet/join lattice properties (backward-compatible aliases)
 example (a b : LimitProfile) : min a b ≤ a := LimitProfile.meet_le_left a b
 example (a b : LimitProfile) : min a b ≤ b := LimitProfile.meet_le_right a b
 example (a b : LimitProfile) : a ≤ max a b := LimitProfile.le_max_left a b
@@ -188,5 +188,99 @@ example (m : FragmentMetrics) (s w : LimitProfile)
 -- c33eb46a: variableNumber is zeroIsLiteral, so raw adapter suffices
 -- for effective semantics too (host-param effective = raw)
 example : LimitId.variableNumber.zeroPolicy = .zeroIsLiteral := rfl
+
+-- ---- Mathlib Order Hierarchy ----
+
+-- Typeclass instances resolve
+#check (inferInstance : PartialOrder LimitProfile)
+#check (inferInstance : Lattice LimitProfile)
+#check (inferInstance : DistribLattice LimitProfile)
+#check (inferInstance : OrderBot LimitProfile)
+
+-- ⊓/⊔/⊥ notation works
+example (a b : LimitProfile) : a ⊓ b ≤ a := inf_le_left
+example (a b : LimitProfile) : a ≤ a ⊔ b := le_sup_left
+example (a : LimitProfile) : ⊥ ≤ a := bot_le
+
+-- Fieldwise simp: ⊓/⊔ projections reduce to Nat min/max
+example (a b : LimitProfile) : (a ⊓ b).column = min a.column b.column := by simp
+example (a b : LimitProfile) : (a ⊔ b).exprDepth = max a.exprDepth b.exprDepth := by simp
+example : (⊥ : LimitProfile).column = 0 := by simp
+
+-- Fieldwise simp closes arithmetic goals
+example (a b : LimitProfile) (h : a.column ≤ 100) : (a ⊓ b).column ≤ 100 := by simp; omega
+
+-- Lattice laws (from Mathlib)
+example (a b : LimitProfile) : a ⊓ b = b ⊓ a := @inf_comm LimitProfile _ a b
+example (a b : LimitProfile) : a ⊔ b = b ⊔ a := @sup_comm LimitProfile _ a b
+example (a b c : LimitProfile) : a ⊓ b ⊓ c = a ⊓ (b ⊓ c) := @inf_assoc LimitProfile _ a b c
+example (a b c : LimitProfile) : a ⊔ b ⊔ c = a ⊔ (b ⊔ c) := @sup_assoc LimitProfile _ a b c
+example (a b c : LimitProfile) : a ⊓ (b ⊔ c) = a ⊓ b ⊔ a ⊓ c :=
+  @inf_sup_left LimitProfile _ a b c
+
+-- Relaxes ↔ ≤ interop
+example (a b : LimitProfile) (h : a ≤ b) : b.Relaxes a := h
+example (a b : LimitProfile) (h : b.Relaxes a) : a ≤ b := h
+
+-- No OrderTop (Nat has no top): commented proof of absence
+-- example : ¬ (∃ t : LimitProfile, ∀ p, p ≤ t) := by ...
+-- (not provable: ∀ t, ∃ p with p.length = t.length + 1)
+
+-- ---- Security Profile ----
+
+-- Security profile exists and projects correctly
+example : LimitProfile.security3461.length = 1000000 := rfl
+example : LimitProfile.security3461.sqlLength = 100000 := rfl
+example : LimitProfile.security3461.column = 100 := rfl
+example : LimitProfile.security3461.exprDepth = 10 := rfl
+example : LimitProfile.security3461.compoundSelect = 3 := rfl
+example : LimitProfile.security3461.vdbeOp = 25000 := rfl
+example : LimitProfile.security3461.functionArg = 8 := rfl
+example : LimitProfile.security3461.attached = 0 := rfl
+example : LimitProfile.security3461.likePatternLength = 50 := rfl
+example : LimitProfile.security3461.variableNumber = 10 := rfl
+example : LimitProfile.security3461.triggerDepth = 10 := rfl
+
+-- workerThreads not overridden → inherits default (0)
+example : LimitProfile.security3461.workerThreads = 0 := rfl
+
+-- joinTableCap is hard, not adjustable → inherits (64)
+example : LimitProfile.security3461.hard.joinTableCap = 64 := rfl
+
+-- Security ≤ default and source-admissible
+example : LimitProfile.security3461 ≤ LimitProfile.default :=
+  LimitProfile.security_le_default
+example : LimitProfile.security3461.SourceAdmissible .sqlite3461 :=
+  LimitProfile.security_sourceAdmissible
+example : LimitProfile.security3461.SourceAdmissible .sqlite3510 :=
+  LimitProfile.security_sourceAdmissible_3510
+
+-- Security as BoundedConfig
+#check BoundedConfig.security3461
+
+-- Security ⊓ default = security (security is below default)
+example : LimitProfile.security3461 ⊓ .default = .security3461 :=
+  inf_eq_left.mpr LimitProfile.security_le_default
+
+-- 0-disabled security fields are positive: no ambiguity
+example : 0 < LimitProfile.security3461.exprDepth := by decide
+example : 0 < LimitProfile.security3461.compoundSelect := by decide
+
+-- ---- BoundedConfig Lattice ----
+
+-- Typeclass instances resolve on BoundedConfig
+#check (inferInstance : PartialOrder (BoundedConfig .sqlite3461))
+#check (inferInstance : Lattice (BoundedConfig .sqlite3461))
+#check (inferInstance : DistribLattice (BoundedConfig .sqlite3461))
+
+-- BoundedConfig lattice operations
+example (a b : BoundedConfig .sqlite3461) : a ⊓ b ≤ a := inf_le_left
+example (a b : BoundedConfig .sqlite3461) : a ≤ a ⊔ b := le_sup_left
+
+-- Meet of security and default configs
+example : (BoundedConfig.security3461 ⊓ .default).config
+    = LimitProfile.security3461 :=
+  show (BoundedConfig.meet .security3461 .default).config = _ from
+  inf_eq_left.mpr LimitProfile.security_le_default
 
 end ConfigChecks
