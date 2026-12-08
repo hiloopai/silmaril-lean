@@ -1272,7 +1272,7 @@ mutual
       | .dot :: .str name :: rest => .ok (.field .identity name false, rest)
       | .dot :: rest => .ok (.identity, rest)
       | .recDotDot :: rest => .ok (.builtin "recurse" [], rest)
-      | .format name :: .str s :: rest => .ok (.lit (.string s), rest)
+      | .format _ :: .str s :: rest => .ok (.lit (.string s), rest)
       | .format name :: .strStart :: rest => parseInterpString fuel name rest
       | .format name :: rest => .ok (.builtin ("@" ++ name) [], rest)
       | .num n :: rest => .ok (.lit (.number n), rest)
