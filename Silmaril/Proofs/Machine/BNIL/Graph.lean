@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Machine.BNIL.VeIRFuel
 public import Silmaril.Machine.BNIL.VeIRGraph
 public import Silmaril.Proofs.Machine.BNIL.Block
 public import Silmaril.Proofs.Machine.BNIL.Path
@@ -93,45 +94,6 @@ private theorem return_step {refs : List Ref} (result : b.term = .ret refs)
     step blocks returns ⟨b, b.body.size, s⟩ = .ok (.done words) := by
   simp [step, result, length, read, bind, Except.bind, pure, Except.pure]
 
-/-- A template path yields the concrete, successful machine steps up to its
-    return instruction. All successors are resolved in the assembled map. -/
-theorem Path.steps {h : Heap} (path : Path size g label h words)
-    (installed : ∀ l e, (l, e) ∈ g → blocks[l]? = some (emitBlock l e))
-    (rep : Represents s size h) (arity : words.length = returns) :
-    ∃ b fuel last, blocks[label]? = some b ∧ b.args = [] ∧
-      Steps blocks returns ⟨b, 0, s⟩ fuel last ∧ step blocks returns last = .ok (.done words) := by
-  induction path generalizing s with
-  | @jump label dest exit h h' words member ok rest ih =>
-    obtain ⟨next, body, rep', edge⟩ := emitBlock_sound (label := label) rep ok
-    obtain ⟨target, fuel, last, found, args, steps, done⟩ := ih rep' arity
-    exact ⟨emitBlock label exit, _, last, installed _ _ member, rfl,
-      (body_steps body).trans (.next (jump_step edge found args) steps), done⟩
-  | @ret label exit h words member ok =>
-    obtain ⟨next, body, refs, term, length, read⟩ := emitBlock_sound (label := label) rep ok
-    exact ⟨emitBlock label exit, _, _, installed _ _ member, rfl,
-      body_steps body, return_step term (length.trans arity) read⟩
-
-/-- Start from the empty LLVM state, allocate the arena and execute the whole
-    CFG. A successful path cannot incur an error or run out of this fuel. -/
-theorem assemble_exec (assembled : assemble size returns start g = .ok m)
-    (bound : size < 2^60) (path : Path size g start (fun _ => none) words)
-    (arity : words.length = returns) :
-    ∃ fuel, exec m fuel = .ok words := by
-  obtain ⟨cfg, count, blocks, built, _, _, installed⟩ := assemble_namespace assembled
-  rw [cfg, emitGraph, List.toList_toArray] at installed
-  have first : m.blocks[0]? = some (arenaEntry size start) := by
-    rw [cfg, emitGraph, List.getElem?_toArray, List.getElem?_cons_zero]
-  have found := installed _ List.mem_cons_self
-  have code (l : String) (e : Exit) (member : (l, e) ∈ g) :
-      blocks[l]? = some (emitBlock l e) :=
-    installed _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨(l, e), member, rfl⟩))
-  obtain ⟨s, init, rep⟩ := allocCode_sound bound
-  have body : (arenaEntry size start).body.toList.foldlM execInstruction {} = .ok s := by
-    simpa only [arenaEntry, List.toList_toArray] using init
-  obtain ⟨target, fuel, last, targetAt, args, steps, done⟩ := path.steps code rep (arity.trans count.symm)
-  exact ⟨_, veir_exec_of_steps m blocks _ _ _ _ _ built first (enter_block found rfl)
-    ((body_steps body).trans (.next (jump_step (Or.inl rfl) targetAt args) steps)) done⟩
-
 theorem exec_mono {fuel budget : Nat} (ok : exec m fuel = .ok words) (le : fuel ≤ budget) :
     exec m budget = .ok words := by
   revert ok
@@ -149,6 +111,89 @@ theorem exec_mono {fuel budget : Nat} (ok : exec m fuel = .ok words) (le : fuel 
         intro ok
         rw [← Nat.add_sub_of_le le]
         exact veir_execFrom_moreFuel _ _ _ _ _ _ ok
+
+theorem blockCost_bound (mem : b ∈ m.blocks.toList) : b.body.size + 1 ≤ blockCost m := by
+  have member : b.body.size ∈ m.blocks.toList.map (·.body.size) :=
+    List.mem_map.mpr ⟨b, mem, rfl⟩
+  rw [blockCost, List.max?_eq_some_max (List.ne_nil_of_mem member), Option.getD_some]
+  exact Nat.add_le_add_right (List.le_max_of_mem member) 1
+
+/-- A template path yields the concrete steps up to the return instruction.
+    The extra unit on the left of the bound charges for that final return. -/
+theorem BPath.steps {h : Heap} {n : Nat} (path : BPath size g label h words n)
+    (installed : ∀ l e, (l, e) ∈ g → blocks[l]? = some (emitBlock l e))
+    (listed : ∀ l e, (l, e) ∈ g → emitBlock l e ∈ m.blocks.toList)
+    (rep : Represents s size h) (arity : words.length = returns) :
+    ∃ b fuel last, blocks[label]? = some b ∧ b.args = [] ∧
+      Steps blocks returns ⟨b, 0, s⟩ fuel last ∧ step blocks returns last = .ok (.done words) ∧
+      fuel + 1 ≤ n * blockCost m := by
+  induction path generalizing s with
+  | @jump label dest exit h h' words n member ok rest ih =>
+    obtain ⟨next, body, rep', edge⟩ := emitBlock_sound (label := label) rep ok
+    obtain ⟨target, fuel, last, found, args, steps, done, cost⟩ := ih rep' arity
+    refine ⟨emitBlock label exit, _, last, installed _ _ member, rfl,
+      (body_steps body).trans (.next (jump_step edge found args) steps), done, ?_⟩
+    have charge := blockCost_bound (listed _ _ member)
+    rw [Nat.succ_mul]
+    omega
+  | @ret label exit h words member ok =>
+    obtain ⟨next, body, refs, term, length, read⟩ := emitBlock_sound (label := label) rep ok
+    refine ⟨emitBlock label exit, _, _, installed _ _ member, rfl,
+      body_steps body, return_step term (length.trans arity) read, ?_⟩
+    rw [Nat.one_mul]
+    exact blockCost_bound (listed _ _ member)
+  | mono _ le ih =>
+    obtain ⟨b, fuel, last, found, args, steps, done, cost⟩ := ih rep arity
+    exact ⟨b, fuel, last, found, args, steps, done, Nat.le_trans cost (Nat.mul_le_mul_right _ le)⟩
+
+theorem Path.steps {h : Heap} (path : Path size g label h words)
+    (installed : ∀ l e, (l, e) ∈ g → blocks[l]? = some (emitBlock l e))
+    (rep : Represents s size h) (arity : words.length = returns) :
+    ∃ b fuel last, blocks[label]? = some b ∧ b.args = [] ∧
+      Steps blocks returns ⟨b, 0, s⟩ fuel last ∧ step blocks returns last = .ok (.done words) := by
+  obtain ⟨_, run⟩ := path.bounded
+  let m : VeIRModule := ⟨(g.map fun (l, e) => emitBlock l e).toArray, returns⟩
+  have listed (l : String) (e : Exit) (mem : (l, e) ∈ g) : emitBlock l e ∈ m.blocks.toList := by
+    simp only [m]
+    exact List.mem_map.mpr ⟨(l, e), mem, rfl⟩
+  obtain ⟨b, fuel, last, found, args, steps, done, _⟩ := run.steps installed listed rep arity
+  exact ⟨b, fuel, last, found, args, steps, done⟩
+
+/-- One extra block covers the LLVM entry allocation and branch. The static
+    maximum block cost then converts the template budget to instruction fuel. -/
+theorem assemble_exec_bound {n budget : Nat} (assembled : assemble size returns start g = .ok m)
+    (bound : size < 2^60) (path : BPath size g start (fun _ => none) words n)
+    (arity : words.length = returns) (le : (n + 1) * blockCost m ≤ budget) :
+    exec m budget = .ok words := by
+  obtain ⟨cfg, count, blocks, built, _, _, installed⟩ := assemble_namespace assembled
+  have first : m.blocks[0]? = some (arenaEntry size start) := by
+    rw [cfg, emitGraph, List.getElem?_toArray, List.getElem?_cons_zero]
+  have entryMem : arenaEntry size start ∈ m.blocks.toList := by
+    rw [cfg, emitGraph, List.toList_toArray]
+    exact List.mem_cons_self
+  have found := installed _ entryMem
+  have listed (l : String) (e : Exit) (member : (l, e) ∈ g) : emitBlock l e ∈ m.blocks.toList := by
+    rw [cfg, emitGraph, List.toList_toArray]
+    exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨(l, e), member, rfl⟩)
+  have code (l : String) (e : Exit) (member : (l, e) ∈ g) :
+      blocks[l]? = some (emitBlock l e) := installed _ (listed l e member)
+  obtain ⟨s, init, rep⟩ := allocCode_sound bound
+  have body : (arenaEntry size start).body.toList.foldlM execInstruction {} = .ok s := by
+    simpa only [arenaEntry, List.toList_toArray] using init
+  obtain ⟨target, fuel, last, targetAt, args, steps, done, cost⟩ :=
+    path.steps code listed rep (arity.trans count.symm)
+  refine exec_mono (veir_exec_of_steps m blocks _ _ _ _ _ built first (enter_block found rfl)
+    ((body_steps body).trans (.next (jump_step (Or.inl rfl) targetAt args) steps)) done) ?_
+  have charge := blockCost_bound entryMem
+  rw [Nat.succ_mul] at le
+  omega
+
+theorem assemble_exec (assembled : assemble size returns start g = .ok m)
+    (bound : size < 2^60) (path : Path size g start (fun _ => none) words)
+    (arity : words.length = returns) :
+    ∃ fuel, exec m fuel = .ok words := by
+  obtain ⟨n, run⟩ := path.bounded
+  exact ⟨_, assemble_exec_bound assembled bound run arity (Nat.le_refl _)⟩
 
 /-- Any larger instruction budget yields the identical wire. -/
 theorem assemble_exec_stable (assembled : assemble size returns start g = .ok m)
