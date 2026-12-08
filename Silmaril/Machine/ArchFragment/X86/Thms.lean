@@ -22,6 +22,9 @@ one, its agreement with the existing semantics, with RIP advanced and memory unt
 Further facts:
 
 * `writeKey_gpr`, `writeKey_zmm`, …: writing one key of the schema is the existing state update.
+* `xmmAlias_regs`, `ymmAlias_regs`: the aliases XMMi and YMMi (`RegisterLayout.view`s of the
+  schema cell `zmm i`) read `Features.State.xmm` and `ymm`; `writeXmmLegacy_eq`: a legacy-SSE
+  write is a put through the XMM lens of that cell.
 * `vpxor256_zmm_high`, `addss_upper128`: the aliasing is on one storage slot. A VEX.256 write
   zeroes bits 511:256 of the ZMM key; a legacy-SSE ADDSS keeps bits 511:128.
 * `footprint_vpxordZ_k`: unmasked VPXORD reads no opmask register.
@@ -58,6 +61,23 @@ theorem writeKey_zmm (s : State) (i : VReg) (v : BitVec 512) :
 theorem writeKey_mxcsr (s : State) (m : MXCSR) : writeKey fields s .mxcsr m = s.setMxcsr m := rfl
 
 theorem writeKey_x87 (s : State) (x : X87) : writeKey fields s .x87 x = s.setX87 x := rfl
+
+/-! ## Aliases -/
+
+/-- XMMi, as a view of the schema cell `zmm i`, is `Features.State.xmm`. -/
+theorem xmmAlias_regs (s : State) (i : VReg) : (xmmAlias i).get (arch.regs.get s) = s.xmm i := by
+  show xmmLow.get (schema.fileEquiv (schema.fileEquiv.symm (fields.get s)) (.zmm i)) = _
+  rw [Equiv.apply_symm_apply]; rfl
+
+/-- YMMi, as a view of the schema cell `zmm i`, is `Features.State.ymm`. -/
+theorem ymmAlias_regs (s : State) (i : VReg) : (ymmAlias i).get (arch.regs.get s) = s.ymm i := by
+  show ymmLow.get (schema.fileEquiv (schema.fileEquiv.symm (fields.get s)) (.zmm i)) = _
+  rw [Equiv.apply_symm_apply]; rfl
+
+/-- A legacy-SSE write of XMMi is a put through the XMM lens of the cell `zmm i`. -/
+theorem writeXmmLegacy_eq (s : State) (i : VReg) (v : BitVec 128) :
+    s.writeXmmLegacy i v = writeKey fields s (.zmm i) (xmmLow.put (s.zmm i) v) :=
+  (writeKey_zmm s i _).symm
 
 /-! ## Integer -/
 

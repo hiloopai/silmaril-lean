@@ -1,24 +1,25 @@
 module
 
-public import Silmaril.Machine.ArchFragment.Layout.Thms
+public import Silmaril.Machine.ArchFragment.Arch.Thms
 public import Silmaril.Machine.RiscV.Ext.Instr.Defs
 
 /-!
 # RV64I register-only instructions as an architecture fragment
 
 Three RV64I instructions on typed register footprints, through the generic API of
-`ArchFragment.Layout`: `ADD rd, rs1, rs2`, `ADDI rd, rs1, imm` and the word form
-`ADDW rd, rs1, rs2`. The values come from the existing local RV64 model
+`ArchFragment.Arch` over `Machine/RegisterLayout`: `ADD rd, rs1, rs2`, `ADDI rd, rs1, imm` and
+the word form `ADDW rd, rs1, rs2`. The values come from the existing local RV64 model
 (`Silmaril.RiscV`, `Silmaril.RiscV.Ext`, through their public headers): `RegOp.eval .add`,
 `ImmOp.eval .add` and `Ext.RegWOp.eval .add`. `Thms.lean` proves that the framed steps are
 exactly `Ext.Compute.step` with the PC left alone.
 
 ## Layout
 
-The whole state is `RiscV.State`. Its backing schema has one group, the 32 integer registers
-`x0`–`x31` (`Reg = BitVec 5`, 64-bit values), embedded by `fields`; the PC is outside the
-schema, so it is untouched by every step (sequential PC advance is `Ext.Compute.step`'s, and
-belongs to a control-flow fragment). A footprint is a predicate on register numbers.
+The whole state is `RiscV.State`. Its schema (`schema`, a `Finmap` of names to kinds) has the 32
+integer registers `x0`–`x31` as names (`Reg = BitVec 5`) and one kind, 64-bit words; `fields`
+embeds it. The PC is outside the schema, so it is untouched by every step (sequential PC
+advance is `Ext.Compute.step`'s, and belongs to a control-flow fragment). A footprint is a
+`RegisterLayout.Footprint` of the schema, given by a predicate on register numbers.
 
 ## x0
 
@@ -39,16 +40,26 @@ namespace Silmaril.Machine.ArchFragment.RiscV
 
 open Silmaril.RiscV (Reg Word)
 
-/-- The backing schema: the 32 integer registers; the PC is outside it. -/
-def fields : RegisterFrame Silmaril.RiscV.State (Reg → Word) where
+/-- The single register kind of RV64I: 64-bit words. -/
+abbrev Kind : Type := Unit
+
+/-- The register schema: the 32 integer registers, all words. -/
+abbrev schema : Schema where
+  Key := Reg
+  Kind := Kind
+  V _ := Word
+  kindOf _ := ()
+  keys := (List.finRange 32).map BitVec.ofFin
+  nodup := List.Nodup.map (fun _ _ h => congrArg BitVec.toFin h) (List.nodup_finRange 32)
+  complete r := List.mem_map.2 ⟨r.toFin, List.mem_finRange _, rfl⟩
+
+/-- The schema's registers in the state; the PC is outside them. -/
+def fields : RegisterFrame Silmaril.RiscV.State (∀ k, schema.Val k) where
   get s := s.regs
   put s f := { s with regs := f }
   get_put _ _ := rfl
   put_get _ := rfl
   put_put _ _ _ := rfl
-
-/-- The RV64 integer layout. -/
-abbrev layout : Layout := Layout.ofSchema (fun _ : Reg => Word) fields
 
 /-- Typed instruction ids. -/
 inductive InstId where
@@ -90,23 +101,25 @@ end InstId
 
 /-- An architectural read on the storage of a footprint: a register the footprint does not name
 reads zero. On the operands of an instruction this is exactly `x0` reading zero. -/
-def readReg {F : Reg → Bool} (l : Storage (fun _ => Word) F) (r : Reg) : Word :=
+def readReg {F : Reg → Bool} (l : schema.Storage F) (r : Reg) : Word :=
   if h : F r = true then l ⟨r, h⟩ else 0
 
 /-- An architectural write on the storage of a footprint: a register the footprint does not name
 is not written. On the destination of an instruction this is exactly `x0` ignoring writes. -/
-def writeReg {F : Reg → Bool} (l : Storage (fun _ => Word) F) (r : Reg) (v : Word) :
-    Storage (fun _ => Word) F :=
+def writeReg {F : Reg → Bool} (l : schema.Storage F) (r : Reg) (v : Word) :
+    schema.Storage F :=
   if h : F r = true then Function.update l ⟨r, h⟩ v else l
 
 /-- The step of an instruction on its footprint. -/
-def step (i : InstId) (l : Storage (fun _ => Word) i.footprint) :
-    Storage (fun _ => Word) i.footprint :=
+def step (i : InstId) (l : schema.Storage i.footprint) :
+    schema.Storage i.footprint :=
   writeReg l i.dest (i.value (readReg l))
 
 /-- RV64I `ADD`, `ADDI` and `ADDW` as a total architecture fragment. -/
-def arch : Arch Id where
-  layout := layout
+abbrev arch : Arch Id where
+  schema := schema
+  State := Silmaril.RiscV.State
+  fields := fields
   Inst := InstId
   footprint := InstId.footprint
   step := step

@@ -50,40 +50,50 @@ theorem writeKey_mxcsr (s : State) (m : MXCSR) : writeKey fields s .mxcsr m = s.
 
 theorem writeKey_x87 (s : State) (x : X87) : writeKey fields s .x87 x = s.setX87 x := rfl
 
-theorem put_update (F : Key → Bool) (s : State) (l : Storage Val F) {k : Key}
+/-- The typed-key frame of a footprint (`Arch.sem_eq_subset`). -/
+abbrev keyFrame (F : Key → Bool) :=
+  fields.comp (RegisterFrame.subset schema.Val fun k => F k = true)
+
+theorem put_update (F : Key → Bool) (s : State) (l : schema.Storage F) {k : Key}
     (h : F k = true) (v : Val k) :
-    (layout.frame F).put s (Function.update l ⟨k, h⟩ v) =
-      writeKey fields ((layout.frame F).put s l) k v :=
-  ofSchema_put_update Val fields F s l h v
+    (keyFrame F).put s (Function.update l ⟨k, h⟩ v) = writeKey fields ((keyFrame F).put s l) k v :=
+  comp_subset_put_update fields F s l h v
+
+theorem sem_apply (i : InstId) (s : State) :
+    arch.sem i s = (keyFrame (footprint i)).put s <$> step i ((keyFrame (footprint i)).get s) :=
+  Arch.sem_apply arch i s
 
 /-! ## The steps on the whole state -/
 
 theorem add_sem (d r : Reg) (s : State) :
     arch.sem (.add d r) s =
       .ok { s with core := (Silmaril.X86.Instr.alu .add d r).exec s.core } := by
-  show (layout.frame (footprint (.add d r))).put s <$> addStep d r ((layout.frame _).get s) = _
+  rw [sem_apply]
+  show (keyFrame (footprint (.add d r))).put s <$> addStep d r ((keyFrame _).get s) = _
   simp only [addStep]
   show Except.ok _ = _
-  erw [put_update, put_update, ofSchema_put_get, writeKey_gpr]
+  erw [put_update, put_update, RegisterFrame.put_get, writeKey_gpr]
   rfl
 
 theorem vpxordZ_sem (d a b : VReg) (s : State) :
     arch.sem (.vpxordZ d a b) s = .ok (s.writeZmm d (s.zmm a ^^^ s.zmm b)) := by
-  show (layout.frame (footprint (.vpxordZ d a b))).put s <$>
-    vpxordZStep d a b ((layout.frame _).get s) = _
+  rw [sem_apply]
+  show (keyFrame (footprint (.vpxordZ d a b))).put s <$>
+    vpxordZStep d a b ((keyFrame _).get s) = _
   simp only [vpxordZStep]
   show Except.ok _ = _
-  erw [put_update, ofSchema_put_get, writeKey_zmm]
+  erw [put_update, RegisterFrame.put_get, writeKey_zmm]
   rfl
 
 theorem vpxor256_sem (d a b : BitVec 4) (s : State) :
     arch.sem (.vpxor256 d a b) s =
       .ok (s.writeYmmVex (vreg d) (s.ymm (vreg a) ^^^ s.ymm (vreg b))) := by
-  show (layout.frame (footprint (.vpxor256 d a b))).put s <$>
-    vpxor256Step d a b ((layout.frame _).get s) = _
+  rw [sem_apply]
+  show (keyFrame (footprint (.vpxor256 d a b))).put s <$>
+    vpxor256Step d a b ((keyFrame _).get s) = _
   simp only [vpxor256Step]
   show Except.ok _ = _
-  erw [put_update, ofSchema_put_get, writeKey_zmm]
+  erw [put_update, RegisterFrame.put_get, writeKey_zmm]
   rfl
 
 theorem vpxor256_exec (i : Silmaril.X86.Features.Avx.Syntax) (hop : i.1.op = .pxor)
@@ -98,11 +108,12 @@ theorem vpxor256_exec (i : Silmaril.X86.Features.Avx.Syntax) (hop : i.1.op = .px
   rfl
 
 theorem fchs_sem (s : State) : arch.sem .fchs s = (fun x => s.setX87 x) <$> fchsX87 s.x87 := by
-  show (layout.frame (footprint .fchs)).put s <$> fchsStep ((layout.frame _).get s) = _
+  rw [sem_apply]
+  show (keyFrame (footprint .fchs)).put s <$> fchsStep ((keyFrame _).get s) = _
   simp only [fchsStep]
   erw [← comp_map]
   refine congrArg (fun f => f <$> fchsX87 s.x87) (funext fun x => ?_)
-  erw [Function.comp_apply, put_update, ofSchema_put_get]
+  erw [Function.comp_apply, put_update, RegisterFrame.put_get]
   rfl
 
 open Silmaril.X86.Features.Fpu Silmaril.X86.Features.Fpu.X87Ops in
@@ -167,7 +178,8 @@ theorem addss_sem (d r : XReg) (s : State) :
       | .error m => .error (.simdException m)
       | .ok m => .ok ((s.writeXmmLegacy d.toV (setLane .single (s.xmm d.toV)
           (Silmaril.X86.Float.Scalar.binary s.mxcsr .single .add x y).value)).setMxcsr m) := by
-  show (layout.frame (footprint (.addss d r))).put s <$> addssStep d r ((layout.frame _).get s) = _
+  rw [sem_apply]
+  show (keyFrame (footprint (.addss d r))).put s <$> addssStep d r ((keyFrame _).get s) = _
   simp only [addssStep]
   cases hsig : signal s.mxcsr (Silmaril.X86.Float.Scalar.binaryDetected s.mxcsr .single
       .add (lane .single (s.xmm d.toV)) (lane .single (s.xmm r.toV))) with
@@ -181,7 +193,7 @@ theorem addss_sem (d r : XReg) (s : State) :
     next m' heq =>
       cases hsig.symm.trans heq
       show Except.ok _ = _
-      erw [put_update, put_update, ofSchema_put_get, writeKey_zmm]
+      erw [put_update, put_update, RegisterFrame.put_get, writeKey_zmm]
       rfl
 
 theorem addss_exec (d r : XReg) (n : Nat) (s : State) (mem : Memory) :

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.ArchFragment.Layout.Thms
+public import Silmaril.Machine.ArchFragment.Arch.Thms
 public import Silmaril.X86.Semantics
 public import Silmaril.X86.Features.Embed
 public import Silmaril.X86.Features.Ext.Avx.Extension
@@ -10,7 +10,8 @@ public import Silmaril.X86.Features.Ext.X87.Semantics
 # x86-64 register-only instructions as an architecture fragment
 
 Five single x86-64 instructions on typed register footprints, through the generic API of
-`ArchFragment.Layout`, all on one carrier: the extended user state `X86.Features.State`.
+`ArchFragment.Arch` over `Machine/RegisterLayout`, all on one carrier: the extended user state
+`X86.Features.State`.
 `Thms.lean` proves that each framed step is the existing model's semantics, where one exists.
 
 | Id | Instruction | Footprint | Existing semantics |
@@ -23,21 +24,23 @@ Five single x86-64 instructions on typed register footprints, through the generi
 
 ## Layout
 
-The backing schema has one key per architectural storage cell (`Key`, with value kinds `Val`):
-the sixteen 64-bit general-purpose registers, the six arithmetic flags (one cell, `X86.Flags`),
-the 32 ZMM registers of 512 bits, the eight 64-bit opmask registers, MXCSR and the x87 state
-(one cell, `Features.X87`). `fields` embeds the schema in `Features.State`; RIP and the FS base
-are outside it, so every step here leaves them alone (RIP advance belongs to retirement, see
-`retire`).
+The schema (`schema`, a `Finmap` from `Key` to `Kind`) has one name per architectural storage
+cell: the sixteen 64-bit general-purpose registers (kind `word`), the six arithmetic flags (one
+cell, `X86.Flags`), the 32 ZMM registers of 512 bits, the eight 64-bit opmask registers, MXCSR
+and the x87 state (one cell, `Features.X87`). `fields` embeds it in `Features.State`; RIP and
+the FS base are outside it, so every step here leaves them alone (RIP advance belongs to
+retirement, see `retire`). Footprints are `RegisterLayout.Footprint`s of the schema.
 
-Overlapping views are not keys:
+Overlapping views are not names of the schema:
 
-* EAX, AX and AL are views of the `gpr` key of RAX (`Ext.Sz.read`, `Ext.writeByte`); a 32-bit
-  write zero-extends into the whole key.
-* XMMi and YMMi are bits 127:0 and 255:0 of the `zmm i` key (`Features.State.xmm`, `ymm`).
-  A VEX.256 write zeroes bits 511:256 and a legacy-SSE write keeps bits 511:128, so both
-  instructions have the whole 512-bit key in their footprint. Treating XMM, YMM and ZMM as
-  disjoint storage would be wrong.
+* XMMi and YMMi are the aliases `xmmAlias i`, `ymmAlias i`: `RegisterLayout.view`s of the one
+  cell `zmm i` through the lawful lenses `xmmLow`, `ymmLow` (bits 127:0 and 255:0;
+  `Features.State.xmm`, `ymm`). A legacy-SSE write is a put through `xmmLow` (it keeps bits
+  511:128). A VEX.256 write zeroes bits 511:256, so it is not a put through `ymmLow` but a step
+  on the whole cell. Either way the instruction's footprint has the whole 512-bit cell;
+  treating XMM, YMM and ZMM as disjoint storage would be wrong.
+* EAX, AX and AL are views of the `gpr` cell of RAX (`Ext.Sz.read`, `Ext.writeByte`). A 32-bit
+  write zero-extends into the whole cell, so it too is a step on the cell, not a lens.
 
 ## Outcomes
 
@@ -95,17 +98,59 @@ inductive Key where
   | x87
   deriving DecidableEq
 
-/-- The value kind of each key. -/
-@[reducible] def Val : Key → Type
-  | .gpr _ => Word
+/-- Register kinds. -/
+inductive Kind where
+  | word | flags | vec512 | mask | mxcsr | x87
+  deriving DecidableEq
+
+/-- The values of each kind. -/
+@[reducible] def V : Kind → Type
+  | .word => Word
   | .flags => Flags
-  | .zmm _ => BitVec 512
-  | .k _ => BitVec 64
+  | .vec512 => BitVec 512
+  | .mask => BitVec 64
   | .mxcsr => MXCSR
   | .x87 => X87
 
-/-- The backing schema in the extended state; RIP and the FS base are outside it. -/
-def fields : RegisterFrame State (∀ k, Val k) where
+/-- The kind of each cell. -/
+@[reducible] def kindOf : Key → Kind
+  | .gpr _ => .word
+  | .flags => .flags
+  | .zmm _ => .vec512
+  | .k _ => .mask
+  | .mxcsr => .mxcsr
+  | .x87 => .x87
+
+/-- The values of each cell. -/
+abbrev Val (k : Key) : Type := V (kindOf k)
+
+/-- The sixteen general-purpose registers. -/
+def gprs : List Reg :=
+  [.rax, .rcx, .rdx, .rbx, .rsp, .rbp, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
+
+/-- Every cell, once. -/
+def keys : List Key :=
+  gprs.map .gpr ++ [.flags] ++ (List.finRange 32).map .zmm ++ (List.finRange 8).map .k ++
+    [.mxcsr, .x87]
+
+theorem mem_keys : ∀ k, k ∈ keys
+  | .gpr r => by cases r <;> decide
+  | .zmm i => by simp [keys]
+  | .k i => by simp [keys]
+  | .flags | .mxcsr | .x87 => by decide
+
+/-- The register schema of the five instructions' state. -/
+abbrev schema : Schema where
+  Key := Key
+  Kind := Kind
+  V := V
+  kindOf := kindOf
+  keys := keys
+  nodup := by decide
+  complete := mem_keys
+
+/-- The schema's cells in the extended state; RIP and the FS base are outside them. -/
+def fields : RegisterFrame State (∀ k, schema.Val k) where
   get s
     | .gpr r => s.core.regs r
     | .flags => s.core.flags
@@ -124,8 +169,27 @@ def fields : RegisterFrame State (∀ k, Val k) where
   put_get _ := rfl
   put_put _ _ _ := rfl
 
-/-- The x86-64 register layout. -/
-abbrev layout : Layout := Layout.ofSchema Val fields
+/-! ## Aliases -/
+
+/-- The low `m` bits of an `n + m`-bit value, as a lawful lens: a put keeps the high `n` bits. -/
+def lowLens (n m : Nat) : RegisterFrame (BitVec (n + m)) (BitVec m) where
+  get w := w.extractLsb' 0 m
+  put w v := w.extractLsb' m n ++ v
+  get_put _ v := Silmaril.X86.Features.extractLsb'_zero_append _ v
+  put_get w := Silmaril.X86.Features.extractLsb'_append_extractLsb' w
+  put_put w _ _ := by rw [Silmaril.X86.Features.extractLsb'_append_high]
+
+/-- XMM in ZMM: bits 127:0; a put keeps bits 511:128, as a legacy-SSE write does. -/
+abbrev xmmLow : RegisterFrame (BitVec 512) (BitVec 128) := lowLens 384 128
+
+/-- YMM in ZMM: bits 255:0; a put keeps bits 511:256 (a VEX.256 write does not). -/
+abbrev ymmLow : RegisterFrame (BitVec 512) (BitVec 256) := lowLens 256 256
+
+/-- The alias XMMi of the schema cell `zmm i`. -/
+def xmmAlias (i : VReg) := schema.viewAt (.zmm i) xmmLow
+
+/-- The alias YMMi of the schema cell `zmm i`. -/
+def ymmAlias (i : VReg) := schema.viewAt (.zmm i) ymmLow
 
 /-- Typed instruction ids. -/
 inductive InstId where
@@ -151,7 +215,7 @@ def footprint : InstId → Key → Bool
   | .fchs, k => k == .x87
 
 /-- The storage of an instruction's footprint. -/
-abbrev Regs (i : InstId) : Type := Storage Val (footprint i)
+abbrev Regs (i : InstId) : Type := schema.Storage (footprint i)
 
 /-! ## The steps -/
 
@@ -169,12 +233,13 @@ def addStep (d s : Reg) (l : Regs (.add d s)) : Except Fault (Regs (.add d s)) :
 
 /-- Legacy-SSE `ADDSS d, s`: the binary32 sum of the low lanes in MXCSR's profile
 (`Float.Scalar.binary`, i.e. `Profile.x86SSE`), written to bits 31:0 of XMM d; bits 127:32 of
-XMM d and bits 511:128 of ZMM d are kept. An unmasked exception is `#XM` with the MXCSR the
+XMM d are kept, and the new XMM d is put through the alias lens `xmmLow`, which keeps bits
+511:128 of ZMM d. An unmasked exception is `#XM` with the MXCSR the
 handler observes (`Float.signal`). -/
 def addssStep (d s : XReg) (l : Regs (.addss d s)) : Except Fault (Regs (.addss d s)) :=
   let m : MXCSR := l ⟨.mxcsr, by simp [footprint]⟩
   let zd : BitVec 512 := l ⟨.zmm d.toV, by simp [footprint]⟩
-  let xd : BitVec 128 := zd.extractLsb' 0 128
+  let xd : BitVec 128 := xmmLow.get zd
   let x := lane .single xd
   let y := lane .single ((l ⟨.zmm s.toV, by simp [footprint]⟩ : BitVec 512).extractLsb' 0 128)
   let r := Silmaril.X86.Float.Scalar.binary m .single .add x y
@@ -182,7 +247,7 @@ def addssStep (d s : XReg) (l : Regs (.addss d s)) : Except Fault (Regs (.addss 
   | .error m' => .error (.simdException m')
   | .ok m' =>
     .ok (Function.update (Function.update l ⟨.zmm d.toV, by simp [footprint]⟩
-      (zd.extractLsb' 128 384 ++ setLane .single xd r.value))
+      (xmmLow.put zd (setLane .single xd r.value)))
       ⟨.mxcsr, by simp [footprint]⟩ m')
 
 /-- `VPXOR d, a, b` (VEX.256): `YMM d ← YMM a XOR YMM b`, with bits 511:256 of ZMM d zeroed. -/
@@ -231,8 +296,10 @@ def step : (i : InstId) → Regs i → Except Fault (Regs i)
   | .fchs => fchsStep
 
 /-- The five instructions as an architecture fragment on `Features.State`. -/
-def arch : Arch (Except Fault) where
-  layout := layout
+abbrev arch : Arch (Except Fault) where
+  schema := schema
+  State := State
+  fields := fields
   Inst := InstId
   footprint := footprint
   step := step

@@ -8,15 +8,18 @@ public import Silmaril.Machine.ArchFragment.RiscV.Thms
 
 Concrete runs of every instruction of `ArchFragment/X86` and `ArchFragment/RiscV`, checked by
 the kernel (`decide +kernel` or `rfl`, no compiled evaluation): the written values, registers left
-untouched, x0, the overlap of XMM, YMM and ZMM in one ZMM key, the x87 stack, faults, instruction
-families and a common carrier. The axioms of the main results are pinned at the end.
+untouched, x0, the overlap of XMM, YMM and ZMM in one ZMM cell (and its `RegisterLayout.view`
+aliases), the x87 stack, faults, instruction families, common carriers as joins of
+`RegisterLayout.Footprint`s, an instruction promoted (`LayoutFrag.promote`) along a
+`Rename.ofNames` checked by `decide`, and the same with a next address (`LayoutCFrag.promote`
+with the identity address map). The axioms of the main results are pinned at the end.
 -/
 
 @[expose] public section
 
 namespace Silmaril.Machine.ArchFragment.Examples
 
-open RegisterFragment
+open RegisterFragment RegisterLayout
 
 /-! ## RV64I -/
 
@@ -67,16 +70,14 @@ example : IsLUB {arch.familyMap isBase, arch.familyMap (fun i => !isBase i)}
 /-- `ADD x3, x1, x2` then `ADDI x4, x3, 5`. -/
 def pairS (i : InstId) : Prop := i = .add 3 1 2 ∨ i = .addi 4 3 5
 
-/-- The join of their footprints: `{x1, x2, x3, x4}`. -/
-def pairG : Silmaril.RiscV.Reg → Bool :=
-  (InstId.add 3 1 2).footprint ⊔ (InstId.addi 4 3 5).footprint
+/-- The join of their footprints in the schema: `{x1, x2, x3, x4}`. -/
+def pairG : Footprint schema.layout := arch.fp (.add 3 1 2) ⊔ arch.fp (.addi 4 3 5)
 
-theorem pair_le : ∀ i, pairS i → arch.footprint i ≤ pairG := by
+theorem pair_le : ∀ i, pairS i → arch.fp i ≤ pairG := by
   rintro i (rfl | rfl)
-  exacts [(le_sup_left : (InstId.add 3 1 2).footprint ≤ pairG),
-    (le_sup_right : (InstId.addi 4 3 5).footprint ≤ pairG)]
+  exacts [le_sup_left, le_sup_right]
 
-example : ∀ r, pairG r = (r == 1 || r == 2 || r == 3 || r == 4) := by decide
+example : ∀ r : Reg schema.layout, r ∈ pairG ↔ r.1 ∈ [1, 2, 3, 4] := by decide +kernel
 
 /-- Both instructions on the merged storage, and its framing into the whole state. -/
 def pairCarrier : arch.onCarrier pairS pairG pair_le ⟶ arch.restrict pairS :=
@@ -85,7 +86,48 @@ def pairCarrier : arch.onCarrier pairS pairG pair_le ⟶ arch.restrict pairS :=
 /-- On the carrier: run `ADD`, then `ADDI`; x4 = (10 + 20) + 5. -/
 example : (arch.onCarrier pairS pairG pair_le).sem ⟨.addi 4 3 5, Or.inr rfl⟩
     ((arch.onCarrier pairS pairG pair_le).sem ⟨.add 3 1 2, Or.inl rfl⟩
-      ((arch.layout.frame pairG).get s0)) ⟨4, by decide⟩ = 35 := by decide +kernel
+      ((Footprint.frame schema.V pairG).get (arch.regs.get s0))) ⟨schema.reg 4, by decide +kernel⟩ =
+    35 := by
+  decide +kernel
+
+/-! ### Promotion along a renaming -/
+
+/-- `ADD x3, x1, x2` on its own layout `{x1, x2, x3}`. -/
+example : (arch.single (.add 3 1 2)).layout.keys = {1, 2, 3} := by decide +kernel
+
+/-- Its renaming into the schema (`Schema.incl`) is the identity on names, and promoting along it
+is the instruction on the schema. -/
+example : (arch.single (.add 3 1 2)).promote (schema.incl _) = arch.point (.add 3 1 2) :=
+  arch.promote_single _
+
+/-- Another register allocation: x1 ↦ x4, x2 ↦ x5, x3 ↦ x8, checked by `decide`. -/
+def alloc : Rename (arch.single (.add 3 1 2)).layout schema.layout :=
+  Rename.ofNames (fun r => if r = 1 then 4 else if r = 2 then 5 else if r = 3 then 8 else r)
+    (by decide +kernel) (by decide +kernel)
+
+/-- Promoted along `alloc`, the instruction is `ADD x8, x4, x5` on the schema. -/
+example : schema.keys.all (fun r =>
+    (((arch.single (.add 3 1 2)).promote alloc).sem () (arch.regs.get s0) (schema.reg r) :
+      Silmaril.RiscV.Word) ==
+    arch.toLayoutFrag.sem (.add 8 4 5) (arch.regs.get s0) (schema.reg r)) = true := by
+  decide +kernel
+
+/-- The promotion as an arrow of layout fragments, and of register fragments. -/
+example : arch.single (.add 3 1 2) ⟶ (arch.single (.add 3 1 2)).promote alloc :=
+  LayoutFrag.promoteHom _ alloc
+example : Frag Id := LayoutFrag.toFrag.obj ((arch.single (.add 3 1 2)).promote alloc)
+
+/-- With a next address: `ADD x3, x1, x2` at `a` falls through to `a + 4`. -/
+def addAt (a : Silmaril.RiscV.Word) : LayoutCFrag Silmaril.RiscV.Reg Id schema.V :=
+  ⟨(arch.single (.add 3 1 2)).layout, PUnit, Silmaril.RiscV.Word,
+    fun _ x => ((arch.single (.add 3 1 2)).sem () x, a + 4)⟩
+
+/-- Promoted into the schema with the identity address map: x3 = 30 and the next address. -/
+example : @Eq (Silmaril.RiscV.Word × Silmaril.RiscV.Word)
+    ((fun o => (o.1 (schema.reg 3), o.2))
+      (((addAt 0x1000).promote (schema.incl _) id).sem () (arch.regs.get s0)))
+    (30, 0x1004) := by
+  decide +kernel
 
 end RV
 
@@ -155,6 +197,16 @@ example : (fun t => t.xmm 0 = s0.xmm 0) <$> arch.sem (.vpxor256 0 1 2) s0 = .ok 
   rw [vpxor256_sem]
   exact congrArg Except.ok (eq_false (by decide +kernel))
 
+/-- The aliases XMM0 and YMM0 are views of the one schema cell `zmm 0`; VEX.256 changes both. -/
+example : ok? ((fun x => ((xmmAlias 0).get x).extractLsb' 0 32) <$>
+    arch.toLayoutFrag.sem (.vpxor256 0 1 2) (arch.regs.get s0)) =
+    some (0x3FC00000 ^^^ 0x40100000) := by decide +kernel
+example : (ymmAlias 1).get (arch.regs.get s0) = s0.ymm 1 := ymmAlias_regs s0 1
+/-- A write through the XMM1 alias keeps every other cell. -/
+example (x : RegisterSubset schema.V schema.layout) (v : BitVec 128) :
+    (xmmAlias 1).put x v (schema.reg (.zmm 2)) = x (schema.reg (.zmm 2)) :=
+  view_put_of_ne _ (by decide) x v
+
 /-! ### VPXORD (EVEX.512, unmasked): ZMM16–31 and full width -/
 
 example : ok? ((fun t => t.zmm 16) <$> arch.sem (.vpxordZ 16 17 18) s0) =
@@ -203,13 +255,14 @@ example : PMap.Compatible (arch.familyMap isVector)
 /-- `VPXOR ymm0, ymm1, ymm2` and `VPXORD zmm16, zmm17, zmm18`. -/
 def vecS (i : InstId) : Prop := i = .vpxor256 0 1 2 ∨ i = .vpxordZ 16 17 18
 
-/-- The join of their footprints: six ZMM keys. -/
-def vecG : Key → Bool := footprint (.vpxor256 0 1 2) ⊔ footprint (.vpxordZ 16 17 18)
+/-- The join of their footprints: six ZMM cells. -/
+def vecG : Footprint schema.layout := arch.fp (.vpxor256 0 1 2) ⊔ arch.fp (.vpxordZ 16 17 18)
 
-theorem vec_le : ∀ i, vecS i → arch.footprint i ≤ vecG := by
+theorem vec_le : ∀ i, vecS i → arch.fp i ≤ vecG := by
   rintro i (rfl | rfl)
-  exacts [(le_sup_left : footprint (.vpxor256 0 1 2) ≤ vecG),
-    (le_sup_right : footprint (.vpxordZ 16 17 18) ≤ vecG)]
+  exacts [le_sup_left, le_sup_right]
+
+example : vecG.card = 6 := by decide +kernel
 
 /-- Both instructions on six ZMM keys, framed into `Features.State`. -/
 def vecCarrier : arch.onCarrier vecS vecG vec_le ⟶ arch.restrict vecS :=
@@ -219,21 +272,33 @@ end X86
 
 /-! ## Axioms of the main results -/
 
-/-- info: 'Silmaril.Machine.RegisterFrame.subset_comp_widen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Silmaril.Machine.ArchFragment.Schema.frame_comp_localEquiv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Silmaril.Machine.RegisterFrame.subset_comp_widen
+#print axioms Silmaril.Machine.ArchFragment.Schema.frame_comp_localEquiv
 
-/-- info: 'Silmaril.Machine.ArchFragment.Arch.sem_eq_widen' depends on axioms: [Quot.sound] -/
+/-- info: 'Silmaril.Machine.ArchFragment.Schema.frame_incl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Silmaril.Machine.ArchFragment.Schema.frame_incl
+
+/-- info: 'Silmaril.Machine.ArchFragment.Arch.sem_eq_subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Silmaril.Machine.ArchFragment.Arch.sem_eq_subset
+
+/-- info: 'Silmaril.Machine.ArchFragment.Arch.promote_single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Silmaril.Machine.ArchFragment.Arch.promote_single
+
+/-- info: 'Silmaril.Machine.ArchFragment.Arch.sem_eq_widen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Silmaril.Machine.ArchFragment.Arch.sem_eq_widen
 
-/-- info: 'Silmaril.Machine.ArchFragment.Arch.isLUB_familyMap' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Silmaril.Machine.ArchFragment.Arch.isLUB_familyMap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Silmaril.Machine.ArchFragment.Arch.isLUB_familyMap
 
-/-- info: 'Silmaril.Machine.ArchFragment.Arch.untouched_sem' depends on axioms: [Quot.sound] -/
+/-- info: 'Silmaril.Machine.ArchFragment.Arch.sem_get_of_not_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Silmaril.Machine.ArchFragment.Arch.untouched_sem
+#print axioms Silmaril.Machine.ArchFragment.Arch.sem_get_of_not_mem
 
 /-- info: 'Silmaril.Machine.ArchFragment.RiscV.sem_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

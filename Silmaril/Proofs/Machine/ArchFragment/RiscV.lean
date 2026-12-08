@@ -15,12 +15,16 @@ namespace Silmaril.Proofs.Machine.ArchFragment.RiscV
 open Silmaril.Machine Silmaril.Machine.ArchFragment Silmaril.Machine.ArchFragment.RiscV
 open Silmaril.RiscV (Reg Word)
 
+/-- The typed-key frame of an instruction's footprint (`Arch.sem_eq_subset`). -/
+abbrev keyFrame (i : InstId) :=
+  fields.comp (RegisterFrame.subset schema.Val fun k => i.footprint k = true)
+
 theorem footprint_zero (i : InstId) : i.footprint 0#5 = false := by
   simp [InstId.footprint]
 
 /-- On an operand, the read of the footprint is the architectural read. -/
 theorem read_get (i : InstId) (s : Silmaril.RiscV.State) {r : Reg} (hr : i.operands r = true) :
-    readReg ((arch.layout.frame i.footprint).get s) r = s.read r := by
+    readReg ((keyFrame i).get s) r = s.read r := by
   show (if h : i.footprint r = true then s.regs r else 0) = s.read r
   by_cases h0 : r = 0#5
   · subst h0
@@ -29,7 +33,7 @@ theorem read_get (i : InstId) (s : Silmaril.RiscV.State) {r : Reg} (hr : i.opera
     simp [h, Silmaril.RiscV.State.read, h0]
 
 theorem value_get (i : InstId) (s : Silmaril.RiscV.State) :
-    i.value (readReg ((arch.layout.frame i.footprint).get s)) = i.toCompute.value s := by
+    i.value (readReg ((keyFrame i).get s)) = i.toCompute.value s := by
   cases i with
   | add rd rs1 rs2 =>
     simp only [InstId.value, InstId.toCompute, Silmaril.RiscV.Ext.Compute.value,
@@ -51,7 +55,7 @@ theorem dest_toCompute (i : InstId) : i.toCompute.dest = i.dest := by
 theorem dest_operand (i : InstId) : i.operands i.dest = true := by
   cases i <;> simp [InstId.operands, InstId.dest]
 
-theorem writeReg_apply {F : Reg → Bool} (l : Storage (fun _ => Word) F) (r : Reg) (v : Word)
+theorem writeReg_apply {F : Reg → Bool} (l : schema.Storage F) (r : Reg) (v : Word)
     (k : {k // F k = true}) : writeReg l r v k = if k.1 = r then v else l k := by
   unfold writeReg
   split
@@ -68,9 +72,9 @@ theorem writeReg_apply {F : Reg → Bool} (l : Storage (fun _ => Word) F) (r : R
 
 theorem sem_eq (i : InstId) (s : Silmaril.RiscV.State) :
     arch.sem i s = { i.toCompute.step s with pc := s.pc } := by
-  show ((Layout.ofSchema (fun _ : Reg => Word) fields).frame i.footprint).put s
-    (step i ((arch.layout.frame i.footprint).get s)) = _
-  rw [ofSchema_put]
+  refine (congrFun (Arch.sem_eq_subset arch i) s).trans ?_
+  show (keyFrame i).put s (step i ((keyFrame i).get s)) = _
+  rw [comp_subset_put]
   simp only [step, value_get, Silmaril.RiscV.Ext.Compute.step, dest_toCompute]
   generalize i.toCompute.value s = v
   obtain ⟨regs, pc⟩ := s
