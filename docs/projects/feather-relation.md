@@ -66,13 +66,35 @@ Feather V1 is represented by the distinct
 dialect and an explicit evidence record for its legacy IDL, reference revision,
 and fixture hash. The current structural slice exposes a bounded `FEA1`
 framing judgment with a checked metadata span, positive metadata length,
-disjoint length trailer, and exact metadata bytes. It also records the legacy
-`CTable`, `Column`, and `PrimitiveArray` AST. It does not relate that AST to
-the metadata bytes and does not establish table validity. Arrow 0.16.0's
-legacy FEA1 writer emits CTable metadata version 2. That metadata version is
-separate from the IPC Feather V2 container. Source-bound FlatBuffers decoding,
-one null-free PLAIN INT32 profile, a pinned V1 fixture, and typed negative
-controls remain open. The IDL and reference reader are pinned to Apache
+disjoint length trailer, and exact metadata bytes. `readTableMetadata` parses
+the legacy `CTable`, `Column` and `PrimitiveArray` AST from exactly those bytes,
+with signed 8-byte fields. Arrow 0.16.0's legacy FEA1 writer emits CTable
+metadata version 2. That metadata version is separate from the IPC Feather V2
+container.
+
+[`Feather.V1.Int32`](../../Silmaril/Formats/Feather/V1/Int32/Defs.lean) is the
+first physical profile: null-free PLAIN `int32` columns in the writer's
+canonical layout. `Wire` is a compositional relation over the input bytes. It
+requires zero header padding and at least one column. Each column must be
+`int32`/PLAIN with null count 0 and `length = num_rows`. Its buffer starts at
+the 8-byte aligned contiguous cursor from offset 8, with
+`total_bytes = paddedLength (4 * num_rows)` and zero padding. The last buffer
+ends exactly at the metadata start. Values are little-endian two's-complement
+words read from those ranges, and rows are their transpose. The checker
+`readPlainInt32` confirms each buffer's bound before it reads values. Its
+soundness and completeness for `Wire` are proved in
+[`Int32/Thms.lean`](../../Silmaril/Formats/Feather/V1/Int32/Thms.lean). The
+metadata layer is still bound through the `readTableMetadata` result; there is
+no independent V1 FlatBuffers relation yet. The PyArrow 26.0.1 fixture
+[`two-int32.feather`](../../tests/formats/feather-v1/two-int32.feather) has
+kernel-checked rows `[[1, 3], [2, 4]]`. A sign-byte mutation reads as
+`-2147483647`. Typed rejections cover header padding, a `utf8` column, a
+misplaced buffer, a buffer overrunning the metadata, and corrupt metadata
+([guards](../../Silmaril/Formats/Feather/V1/Int32/Examples.lean)). The profile
+rejects `utf8` and dictionary columns, validity bitmaps (nonzero null count),
+zero-column tables and non-canonical layouts. Arrow's own reader accepts some
+of those layouts.
+The IDL and reference reader are pinned to Apache
 Arrow 0.16.0 commit
 [`05b0e4d30b8d6d09b071d7393d1c592573eabc6b`](https://github.com/apache/arrow/tree/05b0e4d30b8d6d09b071d7393d1c592573eabc6b/cpp/src/arrow/ipc)
 with the legacy schema in
