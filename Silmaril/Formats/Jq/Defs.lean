@@ -101,8 +101,8 @@ def featureChecklist : List FeatureEntry :=
     ⟨"Scoped user-defined filters (def f: ...; ... and def f(a; $b): ...; ...)", .diverges,
       "Supports arity overloading, lexical closures, shadowing, call-by-name filter params (f), call-by-value params ($x), and bounded recursion with explicit call-depth fuel (defaultCallFuel := 64; NOT unbounded recursion — exceeding fuel returns EvalError.callDepthExceeded)."⟩,
     ⟨"Path tracking and update/assignment (path, getpath, setpath, delpaths, del, |=, =, +=, -=, *=, /=, %=, //=)",
-      .diverges,
-      "Typed JqPath (field/index segments), auto-vivification, null-padding, reverse-index multi-deletion, |= empty deletion, and original-root RHS for =/+=/-=/*=//=/%=/ //=. Slice path segments ({\"start\",\"end\"}) are deferred."⟩,
+      .supported,
+      "Typed JqPath (field, index, and slice {\"start\",\"end\"} segments), auto-vivification, null-padding, array slice splice/update/delete, reverse-order multi-deletion, |= empty deletion, and original-root RHS for =/+=/-=/*=//=/%=/ //=. String slice updates/deletes are rejected matching jq 1.8.1."⟩,
     ⟨"Recursive descent (.., recurse, recurse(f), recurse(f; cond)) with path tracking",
       .diverges,
       "Pre-order DFS over containers integrated with path(..), .. |= ..., and del(.. | ...). Bounded by defaultValueDepth (256) for ../recurse and defaultCallFuel (64) for recurse(f)/recurse(f; cond) (exceeding fuel returns EvalError.callDepthExceeded)."⟩,
@@ -2262,11 +2262,11 @@ def runForeachLoop {V : Type} [JsonCarrier V]
 
 /-! ### Typed path model (`PathSeg`, `JqPath`, `getPath`, `setPath`, `delPath`, `delPaths`) -/
 
-/-- One typed segment of a `jq` path (`["a", 0]` -> `[.field "a", .index 0]`).
-Slice segments (`{"start": ..., "end": ...}`) are deferred to a follow-up slice. -/
+/-- One typed segment of a `jq` path: field `"a"`, index `0`, or slice `{"start": a, "end": b}`. -/
 inductive PathSeg where
   | field (key : String)
   | index (idx : Int)
+  | slice (start? stop? : Option Num)
 deriving DecidableEq, BEq, Repr, Inhabited
 
 /-- A typed `jq` path. -/
@@ -2274,26 +2274,78 @@ abbrev JqPath := List PathSeg
 
 namespace PathSeg
 
-/-- Encode a `PathSeg` as a JSON string (field) or number (index). -/
+/-- Encode a `PathSeg` as a JSON string (field), number (index), or `{"start": ..., "end": ...}`
+slice object (matching `jq` 1.8.1 `path(.[a:b])`). -/
 def toJson {V : Type} [JsonCarrier V] : PathSeg → V
   | .field k => JsonCarrier.mkString k
   | .index i => JsonCarrier.mkNumber (Num.ofInt i)
+  | .slice s? e? =>
+    let sv := match s? with | some n => JsonCarrier.mkNumber n | none => JsonCarrier.mkNull
+    let ev := match e? with | some n => JsonCarrier.mkNumber n | none => JsonCarrier.mkNull
+    JsonCarrier.mkObject [("start", sv), ("end", ev)]
 
-/-- Decode a `PathSeg` from a JSON string or number. -/
+/-- Decode a `PathSeg` from a JSON string, number, or `{"start": ..., "end": ...}` slice object.
+Matches `jq` 1.8.1: both `"start"` and `"end"` keys must be present (each a number or `null`). -/
 def ofJson? {V : Type} [JsonCarrier V] (v : V) : Option PathSeg :=
   match JsonCarrier.view v with
   | .string k => some (.field k)
   | .number n => some (.index (Num.truncInt n))
+  | .object kvs =>
+    let norm := normalizeEntries kvs
+    match lookupAssoc norm "start", lookupAssoc norm "end" with
+    | some sv, some ev =>
+      let sNum? := match JsonCarrier.view sv with
+        | .null => some none
+        | .number n => some (some n)
+        | _ => none
+      let eNum? := match JsonCarrier.view ev with
+        | .null => some none
+        | .number n => some (some n)
+        | _ => none
+      match sNum?, eNum? with
+      | some s?, some e? => some (.slice s? e?)
+      | _, _ => none
+    | _, _ => none
   | _ => none
 
-/-- Compare two path segments (indices ordered ascending, fields lexicographically). -/
+/-- Compare optional `Num` slice bounds (`none` treated as smallest). -/
+def cmpOptNum : Option Num → Option Num → Ordering
+  | none, none => .eq
+  | none, some _ => .lt
+  | some _, none => .gt
+  | some a, some b => Num.cmp a b
+
+/-- Compare two path segments (indices < fields < slices; used for reverse-order deletion). -/
 def cmp : PathSeg → PathSeg → Ordering
   | .index a, .index b => compare a b
   | .field a, .field b => compare a b
+  | .slice s1 e1, .slice s2 e2 =>
+    match cmpOptNum s1 s2 with
+    | .eq => cmpOptNum e1 e2
+    | ord => ord
   | .index _, .field _ => .lt
+  | .index _, .slice _ _ => .lt
   | .field _, .index _ => .gt
+  | .field _, .slice _ _ => .lt
+  | .slice _ _, .index _ => .gt
+  | .slice _ _, .field _ => .gt
 
 end PathSeg
+
+/-- Compute clamped `(lo, hi)` slice bounds for a sequence of length `len`, using `floorInt`
+for start and `ceilInt` for end (matching `jq` 1.8.1). -/
+def sliceBounds (len : Nat) (s? e? : Option Num) : Nat × Nat :=
+  let lo := match s? with
+    | none => 0
+    | some n => clampSliceBound len (Num.floorInt n)
+  let hi := match e? with
+    | none => len
+    | some n => clampSliceBound len (Num.ceilInt n)
+  (lo, if hi < lo then lo else hi)
+
+/-- Replace elements in `[lo, hi)` with `replacement`. -/
+def spliceList {V : Type} (elems : List V) (lo hi : Nat) (replacement : List V) : List V :=
+  elems.take lo ++ replacement ++ elems.drop hi
 
 /-- Encode a typed `JqPath` as a JSON array of path segments. -/
 def jqPathToJson {V : Type} [JsonCarrier V] (p : JqPath) : V :=
@@ -2356,8 +2408,20 @@ def getPath {V : Type} [JsonCarrier V] (v : V) : JqPath → Outcome V
     | .null => getPath JsonCarrier.mkNull rest
     | .array elems => getPath (indexInt elems i) rest
     | _ => Outcome.fail (.typeError s!"Cannot index {typeName v} with number")
+  | .slice s? e? :: rest =>
+    match JsonCarrier.view v with
+    | .null => getPath JsonCarrier.mkNull rest
+    | .array elems =>
+      let (lo, hi) := sliceBounds elems.length s? e?
+      getPath (JsonCarrier.mkArray (sliceList elems lo hi)) rest
+    | .string s =>
+      let cs := s.toList
+      let (lo, hi) := sliceBounds cs.length s? e?
+      getPath (JsonCarrier.mkString (String.ofList (sliceList cs lo hi))) rest
+    | _ => Outcome.fail (.typeError s!"Cannot slice {typeName v}")
 
-/-- Set the value at a typed `JqPath` (`setpath`), auto-vivifying `null` and null-padding arrays. -/
+/-- Set the value at a typed `JqPath` (`setpath`), auto-vivifying `null`, null-padding arrays,
+and splicing array slices. String slice updates are rejected matching `jq` 1.8.1. -/
 def setPath {V : Type} [JsonCarrier V] (v : V) : JqPath → V → Outcome V
   | [], newVal => Outcome.pure newVal
   | .field k :: rest, newVal =>
@@ -2387,6 +2451,32 @@ def setPath {V : Type} [JsonCarrier V] (v : V) : JqPath → V → Outcome V
         (setPath cur rest newVal).bind fun child =>
           Outcome.pure (JsonCarrier.mkArray (setListAt elems idx child))
     | _ => Outcome.fail (.typeError s!"Cannot index {typeName v} with number")
+  | [.slice s? e?], newVal =>
+    match JsonCarrier.view v with
+    | .string _ => Outcome.fail (.typeError "Cannot update string slices")
+    | .null =>
+      match JsonCarrier.view newVal with
+      | .array repl => Outcome.pure (JsonCarrier.mkArray repl)
+      | _ => Outcome.fail (.typeError "A slice of an array can only be assigned another array")
+    | .array elems =>
+      match JsonCarrier.view newVal with
+      | .array repl =>
+        let (lo, hi) := sliceBounds elems.length s? e?
+        Outcome.pure (JsonCarrier.mkArray (spliceList elems lo hi repl))
+      | _ => Outcome.fail (.typeError "A slice of an array can only be assigned another array")
+    | _ => Outcome.fail (.typeError s!"Cannot slice {typeName v}")
+  | .slice s? e? :: rest, newVal =>
+    match JsonCarrier.view v with
+    | .string _ => Outcome.fail (.typeError "Cannot update string slices")
+    | .null => setPath (JsonCarrier.mkArray []) rest newVal
+    | .array elems =>
+      let (lo, hi) := sliceBounds elems.length s? e?
+      let sub := JsonCarrier.mkArray (sliceList elems lo hi)
+      (setPath sub rest newVal).bind fun updated =>
+        match JsonCarrier.view updated with
+        | .array repl => Outcome.pure (JsonCarrier.mkArray (spliceList elems lo hi repl))
+        | _ => Outcome.fail (.typeError "A slice of an array can only be assigned another array")
+    | _ => Outcome.fail (.typeError s!"Cannot slice {typeName v}")
 
 /-- Delete one typed `JqPath` from `v`. -/
 def delPath {V : Type} [JsonCarrier V] (v : V) : JqPath → Outcome V
@@ -2404,6 +2494,14 @@ def delPath {V : Type} [JsonCarrier V] (v : V) : JqPath → Outcome V
       else Outcome.pure (JsonCarrier.mkArray (removeListAt elems norm.toNat))
     | .null => Outcome.pure JsonCarrier.mkNull
     | _ => Outcome.fail (.typeError s!"Cannot delete number index from {typeName v}")
+  | [.slice s? e?] =>
+    match JsonCarrier.view v with
+    | .array elems =>
+      let (lo, hi) := sliceBounds elems.length s? e?
+      Outcome.pure (JsonCarrier.mkArray (spliceList elems lo hi []))
+    | .null => Outcome.pure JsonCarrier.mkNull
+    | .string _ => Outcome.fail (.typeError "Cannot delete fields from string")
+    | _ => Outcome.fail (.typeError s!"Cannot delete slice from {typeName v}")
   | .field k :: rest =>
     match JsonCarrier.view v with
     | .object kvs =>
@@ -2429,6 +2527,18 @@ def delPath {V : Type} [JsonCarrier V] (v : V) : JqPath → Outcome V
             Outcome.pure (JsonCarrier.mkArray (setListAt elems idx child))
     | .null => Outcome.pure JsonCarrier.mkNull
     | _ => Outcome.fail (.typeError s!"Cannot index {typeName v} with number")
+  | .slice s? e? :: rest =>
+    match JsonCarrier.view v with
+    | .array elems =>
+      let (lo, hi) := sliceBounds elems.length s? e?
+      let sub := JsonCarrier.mkArray (sliceList elems lo hi)
+      (delPath sub rest).bind fun updated =>
+        match JsonCarrier.view updated with
+        | .array repl => Outcome.pure (JsonCarrier.mkArray (spliceList elems lo hi repl))
+        | _ => Outcome.fail (.typeError "A slice of an array can only be assigned another array")
+    | .null => Outcome.pure JsonCarrier.mkNull
+    | .string _ => Outcome.fail (.typeError "Cannot delete fields from string")
+    | _ => Outcome.fail (.typeError s!"Cannot delete slice from {typeName v}")
 
 /-- Delete a list of paths in descending order so earlier array deletions do not shift later
 indices (matching `jq` 1.8.1 `delpaths`). -/
@@ -3009,6 +3119,37 @@ mutual
           | _ =>
             if opt then Outcome.empty
             else Outcome.fail (.typeError s!"Cannot index {typeName t} with {typeName iVal}")
+    | .slice target start? stop? opt, v =>
+      let stepSlice (p : JqPath) (t : V) (sv? ev? : Option V) : Outcome (JqPath × V) :=
+        let sNum? := match sv? with
+          | none => some none
+          | some sv => match JsonCarrier.view sv with
+            | .null => some none
+            | .number n => some (some n)
+            | _ => none
+        let eNum? := match ev? with
+          | none => some none
+          | some ev => match JsonCarrier.view ev with
+            | .null => some none
+            | .number n => some (some n)
+            | _ => none
+        match sNum?, eNum? with
+        | some sn?, some en? =>
+          (evalSliceVals t sv? ev? opt).bind fun sliced =>
+            Outcome.pure (p ++ [.slice sn? en?], sliced)
+        | _, _ =>
+          if opt then Outcome.empty
+          else Outcome.fail (.typeError "Start and end indices of a slice must be numbers")
+      (evalPathsWith invokeFn env target v).bind fun (p, t) =>
+        match start?, stop? with
+        | none, none => stepSlice p t none none
+        | some s, none =>
+          (evalWithCall invokeFn env s v).bind fun sv => stepSlice p t (some sv) none
+        | none, some e =>
+          (evalWithCall invokeFn env e v).bind fun ev => stepSlice p t none (some ev)
+        | some s, some e =>
+          (evalWithCall invokeFn env s v).bind fun sv =>
+            (evalWithCall invokeFn env e v).bind fun ev => stepSlice p t (some sv) (some ev)
     | .iter target opt, v =>
       (evalPathsWith invokeFn env target v).bind fun (p, t) =>
         match JsonCarrier.view t with

@@ -439,6 +439,75 @@ private def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
   | .ok { outputs := [], error? := some (.breakLabel "missing") } => true
   | _ => false
 
+/-! ## Typed slice paths (`{"start": ..., "end": ...}` in `path`, `getpath`, `setpath`, `del`, `=`, `|=`) -/
+
+private def arr4 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30, jNum 40]
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean "path(.[1:3])" arr4 ==
+  some [jArr [jObj [("start", jNum 1), ("end", jNum 3)]]]
+#guard runOkLean "path(.[1:])" arr4 ==
+  some [jArr [jObj [("start", jNum 1), ("end", .null)]]]
+#guard runOkLean "path(.[:2])" arr4 ==
+  some [jArr [jObj [("start", .null), ("end", jNum 2)]]]
+#guard runOkLean "path(.[-2:])" arr4 ==
+  some [jArr [jObj [("start", jNum (-2)), ("end", .null)]]]
+#guard runOkLean "path(.[0.5:2.1])" arr4 ==
+  some [jArr [jObj [("start", .num ⟨5, 1⟩), ("end", .num ⟨21, 1⟩)]]]
+#guard runOkLean "path(.[1:4])" (.str "abcdef") ==
+  some [jArr [jObj [("start", jNum 1), ("end", jNum 4)]]]
+#guard runOkLean "path(.[1:3])" .null ==
+  some [jArr [jObj [("start", jNum 1), ("end", jNum 3)]]]
+#guard runOkLean "[path(.[(0,1):3])]" arr4 ==
+  some [jArr [ jArr [jObj [("start", jNum 0), ("end", jNum 3)]],
+               jArr [jObj [("start", jNum 1), ("end", jNum 3)]] ]]
+
+-- `getpath` with slice paths (both `"start"` and `"end"` keys required, matching `jq` 1.8.1).
+#guard runOkLean "getpath([{\"start\":1,\"end\":3}])" arr4 == some [jArr [jNum 20, jNum 30]]
+#guard runOkLean "getpath([{\"start\":1,\"end\":null}])" arr4 ==
+  some [jArr [jNum 20, jNum 30, jNum 40]]
+#guard runOkLean "getpath([{\"start\":null,\"end\":2}])" arr4 == some [jArr [jNum 10, jNum 20]]
+#guard runOkLean "getpath([{\"start\":0.5,\"end\":2.1}])" arr4 ==
+  some [jArr [jNum 10, jNum 20, jNum 30]]
+#guard runOkLean "getpath([{\"start\":1,\"end\":4}])" (.str "abcdef") == some [.str "bcd"]
+#guard
+  match run "getpath([{\"start\":1}])" arr4 with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+#guard
+  match run "getpath([{}])" arr4 with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+
+-- `setpath`, `=`, `|=`, and `del` on array slices (shrink, grow, reverse, empty deletion, nested).
+#guard runOkLean "setpath([{\"start\":1,\"end\":3}]; [99])" arr4 ==
+  some [jArr [jNum 10, jNum 99, jNum 40]]
+#guard runOkLean "setpath([{\"start\":1,\"end\":3}]; [8,9,10])" arr4 ==
+  some [jArr [jNum 10, jNum 8, jNum 9, jNum 10, jNum 40]]
+#guard runOkLean "setpath([{\"start\":1,\"end\":3}]; [9])" .null == some [jArr [jNum 9]]
+#guard runOkLean ".[1:3] = [99]" arr4 == some [jArr [jNum 10, jNum 99, jNum 40]]
+#guard runOkLean ".[1:3] |= reverse" arr4 == some [jArr [jNum 10, jNum 30, jNum 20, jNum 40]]
+#guard runOkLean ".[1:3] |= empty" arr4 == some [jArr [jNum 10, jNum 40]]
+#guard runOkLean "del(.[1:3])" arr4 == some [jArr [jNum 10, jNum 40]]
+#guard runOkLean "del(.[0:1], .[2:4])" arr4 == some [jArr [jNum 20]]
+#guard runOkLean ".[-2:] = [7]" arr4 == some [jArr [jNum 10, jNum 20, jNum 7]]
+#guard runOkLean ".[1:3][0] = 99" arr4 == some [jArr [jNum 10, jNum 99, jNum 30, jNum 40]]
+#guard runOkLean "del(.[1:3][0])" arr4 == some [jArr [jNum 10, jNum 30, jNum 40]]
+
+-- Error cases matching `jq` 1.8.1: string slice updates/deletes and non-array slice assignment.
+#guard
+  match run ".[1:3] = \"XY\"" (.str "abcdef") with
+  | .ok { outputs := [], error? := some (.typeError "Cannot update string slices") } => true
+  | _ => false
+#guard
+  match run "del(.[1:3])" (.str "abcdef") with
+  | .ok { outputs := [], error? := some (.typeError "Cannot delete fields from string") } => true
+  | _ => false
+#guard
+  match run ".[1:3] = 99" arr4 with
+  | .ok { outputs := [], error? := some (.typeError "A slice of an array can only be assigned another array") } => true
+  | _ => false
+
 /-! ## Carrier agreement and key-order fidelity on `Silmaril.Formats.Json.Tree.Rfc` -/
 
 private def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=

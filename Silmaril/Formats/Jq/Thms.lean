@@ -194,6 +194,21 @@ theorem delPath_nil (v : V) : delPath v [] = Outcome.pure JsonCarrier.mkNull := 
 
 theorem delPaths_nil (v : V) : delPaths v [] = Outcome.pure v := rfl
 
+theorem getPath_slice_null [LawfulJsonCarrier V] (s? e? : Option Num) :
+    getPath (JsonCarrier.mkNull (V := V)) [.slice s? e?] = Outcome.pure JsonCarrier.mkNull := by
+  simp [getPath, LawfulJsonCarrier.view_mkNull]
+
+theorem setPath_slice_string_err [LawfulJsonCarrier V] (s : String) (s? e? : Option Num)
+    (newVal : V) :
+    setPath (JsonCarrier.mkString (V := V) s) [.slice s? e?] newVal =
+      Outcome.fail (.typeError "Cannot update string slices") := by
+  simp [setPath, LawfulJsonCarrier.view_mkString]
+
+theorem delPath_slice_string_err [LawfulJsonCarrier V] (s : String) (s? e? : Option Num) :
+    delPath (JsonCarrier.mkString (V := V) s) [.slice s? e?] =
+      Outcome.fail (.typeError "Cannot delete fields from string") := by
+  simp [delPath, LawfulJsonCarrier.view_mkString]
+
 theorem eval_label_break_self (env : Env V) (name : String) (v : V) :
     eval env (.label name (.breakLabel name)) v = Outcome.empty := by
   change (if (name == name) = true then Outcome.ok [] else Outcome.fail (.breakLabel name)) =

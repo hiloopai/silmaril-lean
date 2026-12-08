@@ -518,6 +518,30 @@ theorem eval_builtin_1_eq (env : Env V) (name : String) (arg : Expr) (v : V) :
       (evalPathsWith invokeFn env target v).bind (fun (p, t) =>
         (indexField t name opt).bind (fun child => Outcome.pure (p ++ [.field name], child))) := rfl
 
+@[jq_eval] theorem evalPathsWith_slice_some_some_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+    (env : Env V) (target s e : Expr) (opt : Bool) (v : V) :
+    evalPathsWith invokeFn env (.slice target (some s) (some e) opt) v =
+      (evalPathsWith invokeFn env target v).bind (fun (p, t) =>
+        (evalWithCall invokeFn env s v).bind (fun sv =>
+          (evalWithCall invokeFn env e v).bind (fun ev =>
+            let sNum? := match JsonCarrier.view sv with
+              | .null => some none
+              | .number n => some (some n)
+              | _ => none
+            let eNum? := match JsonCarrier.view ev with
+              | .null => some none
+              | .number n => some (some n)
+              | _ => none
+            match sNum?, eNum? with
+            | some sn?, some en? =>
+              (evalSliceVals t (some sv) (some ev) opt).bind (fun sliced =>
+                Outcome.pure (p ++ [.slice sn? en?], sliced))
+            | _, _ =>
+              if opt then Outcome.empty
+              else Outcome.fail (.typeError "Start and end indices of a slice must be numbers")))) :=
+  rfl
+
 @[jq_eval] theorem evalPathsWith_iter_step
     (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
     (env : Env V) (target : Expr) (opt : Bool) (v : V) :
@@ -635,7 +659,8 @@ attribute [jq_eval]
   Outcome.append Outcome.flatMapList Outcome.bind Outcome.suppressError
   Env.empty Env.lookup? Env.bind Env.extend Env.bindFunc Env.bindFilterParam Env.lookupFunc?
   runReduceEnvs runReduceLoop runForeachEnvs runForeachLoop
-  PathSeg.toJson PathSeg.ofJson? PathSeg.cmp jqPathToJson jqPathOfJson?
+  PathSeg.toJson PathSeg.ofJson? PathSeg.cmp PathSeg.cmpOptNum jqPathToJson jqPathOfJson?
+  sliceBounds spliceList
   cmpJqPath insertPathDesc sortPathsDesc setListAt removeListAt removeAssoc
   getPath setPath delPath delPaths delPaths.go
   applyPipeUpdates applySetPaths applyBinUpdatePaths applyDefinedOrPaths iterArrayPaths

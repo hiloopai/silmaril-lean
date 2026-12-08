@@ -318,4 +318,20 @@ theorem eval_label_break_lean :
         JsonCarrier.mkNumber (Num.ofNat 2) ]) := by
   jq_eval
 
+/-! ## 14. Kernel-checked slice path update with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `.[1:3] = [99]` on `[10, 20, 30, 40]` (pinned `jq-1.8.1`: `[10, 99, 40]`). -/
+theorem eval_slice_set_lean :
+    eval Env.empty jq".[1:3] = [99]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 10),
+          JsonCarrier.mkNumber (Num.ofNat 20),
+          JsonCarrier.mkNumber (Num.ofNat 30),
+          JsonCarrier.mkNumber (Num.ofNat 40) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 10),
+        JsonCarrier.mkNumber (Num.ofNat 99),
+        JsonCarrier.mkNumber (Num.ofNat 40) ]) := by
+  jq_eval
+
 end Silmaril.Formats.Jq.SyntaxExamples
