@@ -7,6 +7,18 @@ import Silmaril.Proofs.Wasm.V1.SOS.TerminationRank
 namespace Silmaril.Wasm.V1.SOS.Termination
 open Silmaril.Wasm.Execution.Core
 
+/-- Local context inversion reusable by the complementary successful family. -/
+theorem frame_label_inv {H : Type} {s : Store H} {f : Frame} {body : List Admin} {d : Config H}
+    (h : Step .spec Reflection.targetHost ⟨s, f, [.frame 0 f [.label 0 [] body]]⟩ d) :
+    ∃ s' f' code, Step .spec Reflection.targetHost ⟨s, f, [.label 0 [] body]⟩ ⟨s', f', code⟩ ∧
+      d = ⟨s', f, [.frame 0 f' code]⟩ := Proofs.frame_label_inv h
+
+/-- Exhaustive nop-prefix inversion, independent of the residual continuation. -/
+theorem framed_nop {H : Type} {s : Store H} {f : Frame} {tail : List Admin} {d : Config H}
+    (h : Step .spec Reflection.targetHost
+      ⟨s, f, [.frame 0 f [.label 0 [] (.plain .nop :: tail)]]⟩ d) :
+    d = ⟨s, f, [.frame 0 f [.label 0 [] tail]]⟩ := Proofs.framed_nop h
+
 /-- Actual typed call_ref enters the allocated Wasm closure, including its frame and label. -/
 theorem invoke_successor {H : Type} {n : Nat} {d : Config H}
     (h : Step .spec Reflection.targetHost (config H n .invoke) d) : d = config H n (.body n) :=

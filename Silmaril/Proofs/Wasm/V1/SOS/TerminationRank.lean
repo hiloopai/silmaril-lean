@@ -29,6 +29,21 @@ open Silmaril.Wasm.Execution.Core Silmaril.Wasm.SingleThreaded.Det
     exact hd
   · exact False.elim (quiet_frame_exit ha hx)
 
+ theorem frame_label_inv {H : Type} {s : Store H} {f : Frame} {body : List Admin} {d : Config H}
+    (h : Step .spec Reflection.targetHost ⟨s, f, [.frame 0 f [.label 0 [] body]]⟩ d) :
+    ∃ s' f' code, Step .spec Reflection.targetHost ⟨s, f, [.label 0 [] body]⟩ ⟨s', f', code⟩ ∧
+      d = ⟨s', f, [.frame 0 f' code]⟩ := by
+  rcases h.frame_inv with hi | ⟨out, hx, _⟩
+  · exact hi
+  · exact False.elim (quiet_frame_exit (a := .label 0 [] body) trivial hx)
+
+ theorem framed_nop {H : Type} {s : Store H} {f : Frame} {tail : List Admin} {d : Config H}
+    (h : Step .spec Reflection.targetHost
+      ⟨s, f, [.frame 0 f [.label 0 [] (.plain .nop :: tail)]]⟩ d) :
+    d = ⟨s, f, [.frame 0 f [.label 0 [] tail]]⟩ :=
+  lift_frame (a := .label 0 [] _) trivial
+    (fun _ h => lift_label (a := .plain .nop) trivial (fun _ h => nop_prefix h) h) h
+
  theorem body_zero {H : Type} {n : Nat} {d : Config H}
     (h : Step .spec Reflection.targetHost (config H n (.body 0)) d) : d = config H n .labelTrap := by
   exact lift_frame (a := .label 0 [] _) trivial
