@@ -577,7 +577,7 @@ produce schema-valid JSON; example 5 is a raw construction.
 ### Closed by this PR (follow-up to #9654)
 
 - [x] **Conditional encoding:** `condition` on channel defs (selection-driven and test predicates) — `Condition.ConditionalValue`, `RichChannelDef`
-- [x] **Event stream grammar:** full 3-form Vega event stream AST — `Event.Stream` (event/derived/merge/shorthand) with 24 event types, source/mark filters, modifiers
+- [x] **Event stream grammar:** full 3-form Vega event stream AST — `Event.EventStream` (event/derived/merge/shorthand) with 24 event types, source/mark filters, modifiers
 - [x] **Rich selection parameters:** full VL v5 `PointConfig`/`IntervalConfig` with event bindings, toggle/nearest/translate/zoom, resolve, brush mark — `Selection.Parameter`
 - [x] **Input bindings:** checkbox, radio, select, range, text, direct — `Selection.InputBinding`, `BindingSpec`
 - [x] **Predicate composition:** VL v5 algebra with parameter predicates, expressions, lte/gte — `Condition.PredicateComp`
