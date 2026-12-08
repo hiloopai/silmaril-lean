@@ -8,6 +8,11 @@ abstract VFS and backend models, the upstream Lemon grammar, extensions, and
 native x86-64/ELF verification slices. Each layer has its own value carrier,
 observation boundary, and explicit limits.
 
+See also [query-family coverage matrix](sqlite-query-coverage.md) for a
+concrete audit of which SQL statement families, VDBE opcodes, and expression
+forms are supported on main, with exact gaps, test anchors, and the planned
+component skeleton.
+
 ## Quick start: which module to import
 
 | Goal | Public import | Guide |
