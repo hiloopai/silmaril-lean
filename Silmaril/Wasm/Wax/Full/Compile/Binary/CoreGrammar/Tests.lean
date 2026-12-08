@@ -145,4 +145,31 @@ theorem grammar_body6 : ∃ is, Bridge.toCoreInstrs body6 = .ok is ∧
     simpa [Except.map] using h
   exact ⟨_, rfl, hb ▸ hg⟩
 
+/-- Extended forms: a load from memory 1 with an offset of `2 ^ 32 + 8`, and `memory.size 1`. -/
+def body7 : List BInstr :=
+  [.localGet 0, .load 1 { align := 4, offset := 2 ^ 32 + 8 } .i32, .drop, .memorySize 1, .drop]
+
+theorem fragM_body7 : FragM.list body7 = true := by decide
+
+/-- `body7` is outside `Frag`: the universal theorem does not cover it. -/
+theorem not_frag_body7 : Frag.list body7 = false := by decide
+
+/-- The production writer's exact bytes for `body7`. -/
+theorem bytes_body7 : (Binary.run (Binary.expr body7)).map (·.bytes.toList) =
+    .ok [0x20, 0, 0x28, 0x42, 1, 0x88, 0x80, 0x80, 0x80, 0x10, 0x1A, 0x3F, 1, 0x1A, 0x0B] := by
+  kernel_rfl
+
+/-- Those bytes are in the Core expression grammar at `body7`'s projection, under `Forms.all`. -/
+theorem grammar_body7 : ∃ is, Bridge.toCoreInstrs body7 = .ok is ∧
+    Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all
+      [0x20, 0, 0x28, 0x42, 1, 0x88, 0x80, 0x80, 0x80, 0x10, 0x1A, 0x3F, 1, 0x1A, 0x0B] is := by
+  obtain ⟨b, he, hg⟩ := expr_coreM memForms_all (is := _) fragM_body7 rfl
+  have hb : b = [0x20, 0, 0x28, 0x42, 1, 0x88, 0x80, 0x80, 0x80, 0x10, 0x1A, 0x3F, 1, 0x1A,
+      0x0B] := by
+    have h := bytes_body7
+    unfold Binary.run at h
+    rw [he {}] at h
+    simpa [Except.map] using h
+  exact ⟨_, rfl, hb ▸ hg⟩
+
 end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar.Tests

@@ -40,8 +40,10 @@ expression and its `end` (`expr_core`).
 body bytes reduces to `Frag.list` and the bridge projection of its body. This replaces per-model
 grammar inductions such as `itBodyBytes_grammar` and `stBody_grammar`.
 
-**Not covered:** other memories, offsets of `2 ^ 32` or more, bulk memory, typed `select`,
-`try_table`, references, SIMD, and type-index block types.
+**Not covered by the universal theorems:** other memories and offsets of `2 ^ 32` or more,
+which are covered under the extended forms by `instrs_coreM`/`expr_coreM` (below). **Not
+covered at all:** bulk memory, typed `select`, `try_table`, references, SIMD, and type-index
+block types.
 -/
 
 @[expose] public section
@@ -76,5 +78,29 @@ theorem expr_core {F : Silmaril.Wasm.Binary.Core.Forms} {l : List BInstr}
     (hf : Frag.list l = true) {is : List Silmaril.Wasm.Instr} (h : Bridge.toCoreInstrs l = .ok is) :
     ∃ b, Decode.Emits (Binary.expr l) b ∧ Silmaril.Wasm.Binary.Core.Expr F b is :=
   Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.expr_core hf h
+
+/-! ## Extended encoding forms
+
+`FragM` widens `Frag` to memory instructions at any memory index and any offset the bridge
+accepts (below `2 ^ 64`), and to `memory.size`/`memory.grow` at any index. The theorems below
+hold for every `F` with the multi-memory and 64-bit-offset rules (`MemForms F`), for example
+`Forms.all` (`memForms_all`). The universal theorems above are unchanged. -/
+
+theorem memForms_all : MemForms Silmaril.Wasm.Binary.Core.Forms.all := by
+  refine ⟨?_, ?_, ?_⟩ <;> rfl
+
+/-- **A `FragM` sequence, under the extended forms.** -/
+theorem instrs_coreM {F : Silmaril.Wasm.Binary.Core.Forms} (hF : MemForms F) {l : List BInstr}
+    (hf : FragM.list l = true) {is : List Silmaril.Wasm.Instr}
+    (h : Bridge.toCoreInstrs l = .ok is) :
+    ∃ b, Decode.Emits (Binary.instrs l) b ∧ Silmaril.Wasm.Binary.Core.Instrs F b is :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.list_coreM hF l hf h
+
+/-- **A `FragM` expression, under the extended forms.** -/
+theorem expr_coreM {F : Silmaril.Wasm.Binary.Core.Forms} (hF : MemForms F) {l : List BInstr}
+    (hf : FragM.list l = true) {is : List Silmaril.Wasm.Instr}
+    (h : Bridge.toCoreInstrs l = .ok is) :
+    ∃ b, Decode.Emits (Binary.expr l) b ∧ Silmaril.Wasm.Binary.Core.Expr F b is :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.CoreGrammar.expr_coreM hF hf h
 
 end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar
