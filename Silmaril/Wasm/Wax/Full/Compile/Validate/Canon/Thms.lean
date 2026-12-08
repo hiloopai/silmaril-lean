@@ -16,9 +16,9 @@ module's `flat` and `refAt` are rewritten to explicit terms in
 * `canonTable_size`: one class per defined type;
 * `canonTable_group`: for a group `g` at base `b` (the number of types before it), the fold
   stores `g`'s key (its members with references mapped: earlier types to their class
-  `.canon`, own-group types to `.inner` by position, later types to `.bad`) at some class
-  id `gid`, and gives `g`'s members the classes `(gid, q)` by position `q`;
-* `canonTable_locate`: every defined type lies in exactly one group of the split, at its
+  `.canon`, own-group types to `.inner` by position, types at or past the group's end to
+  `.bad`) at some class id `gid`, and gives `g`'s members the classes `(gid, q)` by position `q`;
+* `canonTable_locate`: every defined type lies in some group of the section, at its
   offset from the group's base.
 
 These are restatements; no `Canon` proof is repeated and `Canon`'s proof module is
