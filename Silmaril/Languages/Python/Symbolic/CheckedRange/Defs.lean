@@ -37,4 +37,19 @@ def initialized (stop : Nat) : Generator.Frame :=
   Machine.RangeInit.resume (initial stop) 0 1 [.yieldValue (.local 0)] []
 def allocated (stop : Nat) : Heap := Machine.RangeInit.allocated Heap.empty (range stop)
 
+def entryHeap (stop : Nat) : Heap :=
+  (Heap.empty.allocate (.liveIteratorData (.functionGenerator (initial stop)))).2
+
+def rangeHeap (stop : Nat) : Heap := Machine.RangeInit.allocated (entryHeap stop) (range stop)
+def waiting (stop : Nat) : Generator.Frame :=
+  Machine.RangeInit.resume (initial stop) 0 2 [.yieldValue (.local 0)] []
+def yieldedFrame (_stop : Nat) : Generator.Frame :=
+  ⟨[some (.int 0)], [], some ⟨0, 2, [.yieldValue (.local 0)], some []⟩, none⟩
+def pulledHeap (stop : Nat) : Heap :=
+  { rangeHeap stop with contents := fun address => if address = 2 then some (.rangeState .iterator ⟨1, Int.ofNat stop, 1⟩) else (rangeHeap stop).contents address }
+def yieldedHeap (stop : Nat) : Heap :=
+  { pulledHeap stop with contents := fun address => if address = 0 then some (.liveIteratorData (.functionGenerator (yieldedFrame stop))) else (pulledHeap stop).contents address }
+def closedHeap (heap : Heap) : Heap :=
+  { heap with contents := fun address => if address = 0 then some (.liveIteratorData .closedGenerator) else heap.contents address }
+
 end Silmaril.Languages.Python.Symbolic.CheckedRange

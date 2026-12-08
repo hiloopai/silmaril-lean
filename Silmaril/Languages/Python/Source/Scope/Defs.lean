@@ -472,4 +472,25 @@ public def inferLexical (input : LexicalTree) (nonlocalPolicy : NonlocalPolicy :
   (collectLexical source annotationMode).bind fun lexical =>
     (inferLexical lexical nonlocalPolicy).map Subtype.val
 
+/-- Exact scope tree for the uncaptured range-yield source family. Kept at the
+analyzer definition site so clients need not expose private collection/resolution
+implementations merely to certify this checked source boundary. -/
+@[expose] public def rangeYieldScope : ScopeTree :=
+  .block
+    { context := { path := [], kind := .module_, assigned := ["gen"] }
+      accesses := [("gen", .moduleName)], cells := [], captures := []
+      occurrences := [⟨⟨"gen", .definition⟩, .moduleName, rfl⟩] }
+    [.block
+      { context := { path := [0], kind := .function, assigned := ["i"], read := ["i", "range"], containsYield := true }
+        accesses := [("i", .local), ("range", .implicitGlobal)], cells := [], captures := []
+        occurrences := [⟨⟨"range", .read⟩, .implicitGlobal, rfl⟩,
+          ⟨⟨"i", .assign⟩, .local, rfl⟩, ⟨⟨"i", .read⟩, .local, rfl⟩] } []]
+
+/-- A genuine analyzer result, with no assumed scope/reachability hypothesis. -/
+public theorem analyze_rangeYield (stop : Int) :
+    analyze { body := [.functionDef "gen" []
+      [.for_ (.name "i") (.callWith (.name "range") [(.positional, .integer stop)])
+        [.expression (.yield_ (some (.name "i")))] []] [] none] } = .ok rangeYieldScope := by
+  rfl
+
 end Silmaril.Languages.Python.Source
