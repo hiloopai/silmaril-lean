@@ -79,6 +79,7 @@ inductive BindingSpec (F : Type) where
   | input (binding : InputBinding)
   /-- Bind fields to individual input widgets. -/
   | fields (bindings : List (F × InputBinding))
+  deriving Repr
 
 /-- Brush mark configuration for interval selections. -/
 structure BrushConfig where
@@ -110,6 +111,7 @@ structure PointConfig (F : Type) where
   fields : Option (List F) := none
   /-- Multi-view resolution strategy. -/
   resolve : Option SelectionResolve := none
+  deriving Repr
 
 /-- Interval selection configuration (VL v5 `IntervalSelectionConfig`). -/
 structure IntervalConfig (F : Type) where
@@ -129,6 +131,7 @@ structure IntervalConfig (F : Type) where
   fields : Option (List F) := none
   /-- Multi-view resolution strategy. -/
   resolve : Option SelectionResolve := none
+  deriving Repr
 
 /-- A rich selection type with full configuration.  Extends
 `SelectionType` from the simple model. -/

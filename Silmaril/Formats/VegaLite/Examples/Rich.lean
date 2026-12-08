@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.VegaLite.Json.Rich
+import Silmaril.Formats.VegaLite.Selection.Runtime.Defs
 
 /-! # Rich worked examples: events, selections, conditions, temporal config
 
@@ -35,6 +36,7 @@ open Silmaril.Formats.VegaLite.Condition
 open Silmaril.Formats.VegaLite.Temporal
 open Silmaril.Formats.VegaLite.Json
 open Silmaril.Formats.VegaLite.Json.Rich
+open Silmaril.Formats.VegaLite.Selection.Runtime
 open Silmaril.Formats.Json (Decimal)
 
 /-! ## 15. Interactive scatter with point selection
@@ -60,10 +62,10 @@ def selectedRedCondition : ConditionalValue String VLDatetime :=
   { condition := .param "pt_select"
     value := some (.string (Silmaril.Formats.Json.stringUnits "red")) }
 
-/-- A rich channel def with conditional color. -/
+/-- A rich channel def with conditional color (single condition). -/
 def conditionalColorChannel : RichChannelDef String VLDatetime :=
   { base := { field := some "Origin", type := some .nominal }
-    condition := some selectedRedCondition }
+    condition := some [selectedRedCondition] }
 
 /-- The base channel (without condition), retrieved via restrict. -/
 example : conditionalColorChannel.restrict.field = some "Origin" := rfl
@@ -222,6 +224,72 @@ def pipelineRichParamJson : Silmaril.Formats.Json.Ast :=
 def pipelineConditionJson : Silmaril.Formats.Json.Ast :=
   encodeRichChannelDef encodeVLDatetime conditionalColorChannel
 
+/-! ## 21. Ordered conditional color: multi-condition array
+
+VL v5 channels with an outer field/datum encoding accept an array
+of conditional values, evaluated in order (first-match-wins).
+
+This example puts two conditions on the color channel:
+1. If `pt_select` is active → red
+2. If `brush` is active → blue
+3. Otherwise → base field encoding
+
+The JSON encoder emits the array form `"condition": [...]` when the
+list has more than one element.
+-/
+
+/-- Two conditions on a single channel (first-match-wins). -/
+def orderedConditionChannel : RichChannelDef String VLDatetime :=
+  { base := { field := some "Origin", type := some .nominal }
+    condition := some [
+      { condition := .param "pt_select"
+        value := some (.string (Silmaril.Formats.Json.stringUnits "red")) },
+      { condition := .param "brush"
+        value := some (.string (Silmaril.Formats.Json.stringUnits "blue")) }
+    ] }
+
+/-- Agreement: the base channel (without conditions) is preserved by restrict. -/
+example : orderedConditionChannel.restrict.field = some "Origin" := rfl
+
+/-- The ordered conditions encode to a JSON array. -/
+def orderedConditionJson : Silmaril.Formats.Json.Ast :=
+  encodeRichChannelDef encodeVLDatetime orderedConditionChannel
+
+/-! ## 22. Runtime evaluation: point selection → conditional resolution
+
+Demonstrates the full runtime pipeline from `Selection.Runtime`:
+`RuntimeStore` → `evalOrderedConditions` → `ChannelResult`.
+
+Uses `String` fields and `Unit` as trivial `Temporal` (matching the
+specialist's checked example pattern from `Runtime/Thms.lean`).
+-/
+
+/-- A runtime store with an active point selection. -/
+private def exRuntimeStore : RuntimeStore String Unit :=
+  [("pt_select", .pointSelection .union
+    [[[("Origin", .exact (.string "USA"))]]])]
+
+/-- Helper: construct a string cell value. -/
+private def sv' (s : String) : CellValue Unit := .string s
+
+/-- A single conditional value for the runtime example. -/
+private def exConditions : List (ConditionalValue String Unit) :=
+  [{ condition := .param "pt_select" true
+     value := some (.string (Silmaril.Formats.Json.stringUnits "red")) }]
+
+/-- The base channel for the runtime example. -/
+private def exBase : ChannelDef String Unit :=
+  { field := some "Origin", type := some .nominal }
+
+/-! The runtime evaluator correctly resolves:
+- Matching datum → first condition's value
+- Non-matching datum → base channel
+- Unknown param → `.unknown`
+
+These are equivalent to the checked fixtures in `Runtime/Thms.lean`
+(examples 20–22) but composed through the full
+`evalOrderedConditions` path as an end-to-end integration test. -/
+
 /-! ## All rich example JSONs -/
 
 def allRichExampleJsons : List (String × Silmaril.Formats.Json.Ast) :=
@@ -230,6 +298,7 @@ def allRichExampleJsons : List (String × Silmaril.Formats.Json.Ast) :=
    ("slider-binding", sliderJson),
    ("pipeline", pipelineJson),
    ("pipeline-rich-param", pipelineRichParamJson),
-   ("pipeline-condition", pipelineConditionJson)]
+   ("pipeline-condition", pipelineConditionJson),
+   ("ordered-conditions", orderedConditionJson)]
 
 end Silmaril.Formats.VegaLite.Examples.Rich

@@ -315,15 +315,24 @@ def encodeConditionalValue (encodeTemporal : Temporal → Ast)
       | some (.number d) => .scalar (some (.number d))))])
 
 variable {Temporal : Type} in
-/-- Encode a rich channel definition. -/
+/-- Encode a rich channel definition.
+
+When conditions are present:
+- A single condition encodes as `"condition": {...}` (VL v5 object form)
+- Multiple conditions encode as `"condition": [...]` (VL v5 array form)
+- Evaluation is first-match-wins in array order -/
 def encodeRichChannelDef (encodeTemporal : Temporal → Ast)
     (rch : RichChannelDef String Temporal) : Ast :=
   let baseAst := encodeChannelDef encodeTemporal rch.base
   match rch.condition with
   | none => baseAst
-  | some cv =>
+  | some [] => baseAst
+  | some cvs =>
     -- Add the condition entry to the base channel object
     -- Since baseAst is a JSON object, we construct the combined object
+    let condAst := match cvs with
+      | [cv] => encodeConditionalValue encodeTemporal cv
+      | cvs => jsonArray (cvs.map (encodeConditionalValue encodeTemporal))
     jsonObject [
       ("field", rch.base.field.map jsonString),
       ("type", rch.base.type.map fun t => jsonString (encodeMType t)),
@@ -339,7 +348,7 @@ def encodeRichChannelDef (encodeTemporal : Temporal → Ast)
         | some (.bool b) => jsonBool b
         | some (.string us) => .scalar (some (.string us))
         | some (.number d) => .scalar (some (.number d))),
-      ("condition", some (encodeConditionalValue encodeTemporal cv))
+      ("condition", some condAst)
     ]
 
 /-! ## Compatibility: simple selection encoding agrees -/
