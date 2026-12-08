@@ -10,58 +10,63 @@ public section
 
 namespace Silmaril.Formats.Compression.Lossless
 
+universe u
+
+variable {α : Type u}
+
 /-- The identity renaming is a morphism. -/
-theorem hom_id {Id : Type} (t : Table Id) : Hom t t id := by
+theorem hom_id {Id : Type} (t : Table α Id) : Hom t t id := by
   apply Proofs.Formats.Compression.Lossless.Morphism.hom_id <;> assumption
 
 /-- Morphisms compose. -/
-theorem hom_comp {Id Id' Id'' : Type} {t : Table Id} {u : Table Id'} {v : Table Id''}
+theorem hom_comp {Id Id' Id'' : Type} {t : Table α Id} {u : Table α Id'} {v : Table α Id''}
     {f : Id → Id'} {g : Id' → Id''} (tu : Hom t u f) (uv : Hom u v g) : Hom t v (g ∘ f) := by
   apply Proofs.Formats.Compression.Lossless.Morphism.hom_comp <;> assumption
 
 /-- Identity-renaming morphisms are exactly the fixed-name order. -/
-theorem hom_id_iff_le {Id : Type} {t u : Table Id} : Hom t u id ↔ t.le u := by
+theorem hom_id_iff_le {Id : Type} {t u : Table α Id} : Hom t u id ↔ t.le u := by
   apply Proofs.Formats.Compression.Lossless.Morphism.hom_id_iff_le <;> assumption
 
 /-- Decoding is transported along morphisms. -/
-theorem hom_decodes {Id Id' : Type} {t : Table Id} {u : Table Id'} {f : Id → Id'}
-    (hom : Hom t u f) {id : Id} {s p : List UInt8} (h : t.Decodes id s p) :
+theorem hom_decodes {Id Id' : Type} {t : Table α Id} {u : Table α Id'} {f : Id → Id'}
+    (hom : Hom t u f) {id : Id} {s : Bytes} {p : α} (h : t.Decodes id s p) :
     u.Decodes (f id) s p := by
   apply Proofs.Formats.Compression.Lossless.Morphism.hom_decodes <;> assumption
 
 /-- Bound ids stay bound under renaming. -/
-theorem hom_bound {Id Id' : Type} {t : Table Id} {u : Table Id'} {f : Id → Id'}
+theorem hom_bound {Id Id' : Type} {t : Table α Id} {u : Table α Id'} {f : Id → Id'}
     (hom : Hom t u f) {id : Id} (bound : t.Bound id) : u.Bound (f id) := by
   apply Proofs.Formats.Compression.Lossless.Morphism.hom_bound <;> assumption
 
 /-- Interpretation is monotone along morphisms. -/
-theorem hom_interpret {Id Id' : Type} {t : Table Id} {u : Table Id'} {f : Id → Id'}
+theorem hom_interpret {Id Id' : Type} {t : Table α Id} {u : Table α Id'} {f : Id → Id'}
     (hom : Hom t u f) (id : Id) : (t.interpret id).le (u.interpret (f id)) := by
   apply Proofs.Formats.Compression.Lossless.Morphism.hom_interpret <;> assumption
 
 /-- Encodability is transported along morphisms. -/
-theorem hom_encodable {Id Id' : Type} {t : Table Id} {u : Table Id'} {f : Id → Id'}
-    (hom : Hom t u f) {id : Id} {n : Nat} (h : t.EncodableUpTo id n) : u.EncodableUpTo (f id) n := by
+theorem hom_encodable {Id Id' : Type} {t : Table α Id} {u : Table α Id'} {f : Id → Id'}
+    (hom : Hom t u f) {id : Id} {size : α → Nat} {n : Nat} (h : t.EncodableWithin id size n) :
+    u.EncodableWithin (f id) size n := by
   apply Proofs.Formats.Compression.Lossless.Morphism.hom_encodable <;> assumption
 
 /-- Pure renamings are morphisms. -/
-theorem renaming_hom {Id Id' : Type} {t : Table Id} {u : Table Id'} {f : Id → Id'}
+theorem renaming_hom {Id Id' : Type} {t : Table α Id} {u : Table α Id'} {f : Id → Id'}
     (r : Renaming t u f) : Hom t u f := by
   apply Proofs.Formats.Compression.Lossless.Morphism.renaming_hom <;> assumption
 
 /-- The identity is a pure renaming. -/
-theorem renaming_id {Id : Type} (t : Table Id) : Renaming t t id := by
+theorem renaming_id {Id : Type} (t : Table α Id) : Renaming t t id := by
   apply Proofs.Formats.Compression.Lossless.Morphism.renaming_id <;> assumption
 
 /-- Pure renamings compose. -/
-theorem renaming_comp {Id Id' Id'' : Type} {t : Table Id} {u : Table Id'} {v : Table Id''}
+theorem renaming_comp {Id Id' Id'' : Type} {t : Table α Id} {u : Table α Id'} {v : Table α Id''}
     {f : Id → Id'} {g : Id' → Id''} (tu : Renaming t u f) (uv : Renaming u v g) :
     Renaming t v (g ∘ f) := by
   apply Proofs.Formats.Compression.Lossless.Morphism.renaming_comp <;> assumption
 
 /-- A pure renaming preserves decoding exactly. -/
-theorem renaming_decodes_iff {Id Id' : Type} {t : Table Id} {u : Table Id'} {f : Id → Id'}
-    (r : Renaming t u f) {id : Id} {s p : List UInt8} :
+theorem renaming_decodes_iff {Id Id' : Type} {t : Table α Id} {u : Table α Id'} {f : Id → Id'}
+    (r : Renaming t u f) {id : Id} {s : Bytes} {p : α} :
     u.Decodes (f id) s p ↔ t.Decodes id s p := by
   apply Proofs.Formats.Compression.Lossless.Morphism.renaming_decodes_iff <;> assumption
 

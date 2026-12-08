@@ -28,45 +28,49 @@ wider extensions.
 
 namespace Silmaril.Formats.Compression.Lossless
 
+universe u
+
+variable {α : Type u}
+
 open CategoryTheory
 
 /-- Extensions on a name type, every name present. -/
-structure NamedFamily where
+structure NamedFamily (α : Type u) where
   Names : Type
-  ext : Names → Extension
+  ext : Names → Rel α
 
 /-- Injective renaming, extensions widened. -/
-structure NamedFamily.Hom (A B : NamedFamily) where
+structure NamedFamily.Hom (A B : NamedFamily α) where
   rename : A.Names → B.Names
   injective : Function.Injective rename
   widen : ∀ s, A.ext s ≤ B.ext (rename s)
 
 /-- An exact renaming: bijective, extensions unchanged. -/
-def NamedFamily.Hom.Exact {A B : NamedFamily} (f : NamedFamily.Hom A B) : Prop :=
+def NamedFamily.Hom.Exact {A B : NamedFamily α} (f : NamedFamily.Hom A B) : Prop :=
   Function.Bijective f.rename ∧ ∀ s, B.ext (f.rename s) = A.ext s
 
 variable {K : Type}
 
 /-- A partial map's support, the names bound in it, as a family. -/
-def ofPMap (P : PMap K) : NamedFamily :=
+def ofPMap (P : PMap α K) : NamedFamily α :=
   ⟨{ k : K // P k ≠ ⊥ }, fun k => fill P k.1⟩
 
-@[ext] theorem NamedFamily.Hom.ext {A B : NamedFamily} {f g : NamedFamily.Hom A B} (h : f.rename = g.rename) : f = g := by
+@[ext] theorem NamedFamily.Hom.ext {A B : NamedFamily α} {f g : NamedFamily.Hom A B} (h : f.rename = g.rename) : f = g := by
   cases f; cases g; cases h; rfl
 
-instance : Category NamedFamily where
+instance : Category (NamedFamily α) where
   Hom := NamedFamily.Hom
   id A := ⟨id, fun _ _ h => h, fun _ => le_rfl⟩
   comp f g := ⟨g.rename ∘ f.rename, fun _ _ h => f.injective (g.injective h),
     fun s => le_trans (f.widen s) (g.widen (f.rename s))⟩
 
 /-- The base-name forgetful functor. -/
-def names : NamedFamily ⥤ Type where
+def names : NamedFamily α ⥤ Type where
   obj A := A.Names
   map f := TypeCat.ofHom (f : NamedFamily.Hom _ _).rename
 
 /-- The inverse of an exact renaming. -/
-noncomputable def exactInverse {A B : NamedFamily} (f : A ⟶ B) (hf : (f : NamedFamily.Hom A B).Exact) :
+noncomputable def exactInverse {A B : NamedFamily α} (f : A ⟶ B) (hf : (f : NamedFamily.Hom A B).Exact) :
     B ⟶ A :=
   let e := Equiv.ofBijective _ hf.1
   ⟨e.symm, e.symm.injective, fun t => by
@@ -76,7 +80,7 @@ noncomputable def exactInverse {A B : NamedFamily} (f : A ⟶ B) (hf : (f : Name
 
 
 /-- The support-inclusion morphism of `P ≤ Q`. -/
-def inclusion {P Q : PMap K} (le : P ≤ Q) : ofPMap P ⟶ ofPMap Q :=
+def inclusion {P Q : PMap α K} (le : P ≤ Q) : ofPMap P ⟶ ofPMap Q :=
   ⟨fun k => ⟨k.1, by
       intro bottom
       apply k.2

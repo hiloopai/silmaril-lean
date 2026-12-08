@@ -66,6 +66,18 @@ current module-first lookup, so rebinding and aliasing follow that lookup.
 The call uses the same ordinary preparation, namespace projection and
 heap as the callback path.
 
+For both entries, `runWithFrameBuiltins` uses the frame's captured object
+for builtin fallback **after** the already selected function enters. The
+module still resolves the callee, expectation type and arguments against
+its own namespace. Pending global writes remain visible to the executor;
+terminal observation replays them even when the invocation fails. A
+missing captured name delivers `NameError`; a present unprojectable entry
+refuses instead of consulting ambient stock or passing a fabricated `None`.
+The expectation matches the actual delivered exception, not the lexical
+error that might have occurred with a different provider. Publication,
+binding and fuel checks are unchanged. This rule does not extend result,
+argument or protected-call profiles that dispatch through other adapters.
+
 A flat factory assignment accepts the live descriptor of a function
 published or bound as a factory result in this run. It takes up to three
 exact positional integers in declaration order, or one exact `None`.

@@ -41,7 +41,7 @@ def binding (id : Int) : Option Lossless.Extension :=
   | _ => none
 
 /-- All Parquet codecs with an independent page-body specification. -/
-def table : Lossless.Table Int where
+def table : Lossless.Table Lossless.Bytes Int where
   bindings := binding
   support := [0, 1, 2, 5, 6, 7]
   supported id h := by
@@ -50,7 +50,7 @@ def table : Lossless.Table Int where
       rename_i found <;> unfold Payload.Codec.ofId at found <;> split at found <;> simp_all
 
 /-- The scoped table: GZIP (2) and ZSTD (6) only. -/
-def gzipZstd : Lossless.Table Int where
+def gzipZstd : Lossless.Table Lossless.Bytes Int where
   bindings id :=
     if id = Payload.Codec.gzip.id then some (Expands .gzip)
     else if id = Payload.Codec.zstd.id then some (Expands .zstd)

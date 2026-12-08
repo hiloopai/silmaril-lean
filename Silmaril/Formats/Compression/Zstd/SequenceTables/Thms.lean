@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Compression.Zstd.SequenceTables.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.SequenceTables.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.SequenceTables.Unique
 
 public section
 
@@ -49,5 +50,34 @@ theorem fse_state_bounds {alphabet : FseTable.Alphabet} {mode state extra : Nat}
 theorem suffix_exact {input : List UInt8} {result : Section} (wire : SectionWire input result) :
     input.drop (input.length - result.bitstream.length) = result.bitstream :=
   Proofs.Formats.Compression.Zstd.SequenceTables.suffix_exact wire
+
+/-- A sequence count is a determined prefix of its bytes. -/
+theorem SequenceCountWire.unique {encoded encoded' rest rest' : List UInt8} {count count' : Nat}
+    (wire : LiteralBlock.SequenceCountWire encoded count)
+    (wire' : LiteralBlock.SequenceCountWire encoded' count')
+    (same : encoded ++ rest = encoded' ++ rest') :
+    encoded = encoded' ∧ count = count' ∧ rest = rest' :=
+  Proofs.Formats.Compression.Zstd.SequenceTables.Unique.count_unique wire wire' same
+
+/-- In a given mode, a table description (predefined, RLE byte, or
+transmitted normalized counts) is a determined prefix and fixes the table. -/
+theorem TableWire.unique {alphabet : FseTable.Alphabet} {mode : Nat}
+    {used used' rest rest' : List UInt8} {table table' : Table}
+    (wire : TableWire alphabet mode used rest table)
+    (wire' : TableWire alphabet mode used' rest' table') (same : used ++ rest = used' ++ rest') :
+    used = used' ∧ rest = rest' ∧ table = table' :=
+  Proofs.Formats.Compression.Zstd.SequenceTables.Unique.tableWire_unique wire wire' same
+
+/-- For a table relation whose descriptions are determined prefixes, the
+section layout (empty, or count, mode, three tables and the reverse
+bitstream) is determined by its bytes. -/
+theorem SectionLayout.unique_of {relation : TableRelation}
+    (determinate : ∀ alphabet mode used used' rest rest' table table',
+      relation alphabet mode used rest table → relation alphabet mode used' rest' table' →
+      used ++ rest = used' ++ rest' → used = used' ∧ rest = rest' ∧ table = table')
+    {input : List UInt8} {result result' : Section}
+    (wire : SectionLayout relation input result) (wire' : SectionLayout relation input result') :
+    result = result' :=
+  Proofs.Formats.Compression.Zstd.SequenceTables.Unique.layout_unique determinate wire wire'
 
 end Silmaril.Formats.Compression.Zstd.SequenceTables

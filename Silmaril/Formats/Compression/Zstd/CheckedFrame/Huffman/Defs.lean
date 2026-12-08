@@ -82,6 +82,17 @@ def FrameWire (limits : Limits) (input output : List UInt8) (header : Header) : 
     (∀ n, header.contentSize = some n → output.length = n) ∧
     trailer = (if header.checksum then contentChecksum output else [])
 
+/-- One compressed block's result (output bytes and successor literal and
+sequence state) is determined by the block limits, the prior state and the
+block body. Proved as `Task.compressedBlockDeterminate` in
+`CheckedFrame.Huffman.Thms`; `FrameWire.unique_of` reduces frame determinacy
+to it. -/
+def Task.CompressedBlockDeterminate (profile : TreeDescription.Limits) : Prop :=
+  ∀ (limits : CompressedBlock.Limits) (prior : State profile) (body : List UInt8)
+    (result result' : CompressedBlock.Huffman.Result profile),
+    CompressedBlock.Huffman.BlockWire limits prior body result →
+    CompressedBlock.Huffman.BlockWire limits prior body result' → result = result'
+
 namespace Internal
 
 def envelopeError (input : List UInt8) : CheckedFrame.Error → Error

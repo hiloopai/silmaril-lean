@@ -13,7 +13,8 @@ lives in [`Silmaril.Cli.Jq.Examples`](../../../Silmaril/Cli/Jq/Examples.lean).
 
 ```sh
 lake build --wfail +Silmaril.Cli.Jq.DocExamples +Silmaril.Cli.Jq.Examples +Silmaril.Cli.Jq.Thms \
-  +Silmaril.Cli.Jq.JsonCodec.Thms +Silmaril.Cli.Jq.JsonCodec.Examples
+  +Silmaril.Cli.Jq.JsonCodec.Thms +Silmaril.Cli.Jq.JsonCodec.Examples \
+  +Silmaril.Apps.Jq.Thms +Silmaril.Apps.Jq.Examples
 ```
 
 ## 1. What is implemented vs. injected vs. unmodeled
@@ -266,11 +267,23 @@ private def outStr (r : Outcome) : Option String :=
     { args := ["-n", "-c", "inputs"], stdin := utf8 "1 2 3" }
   (outStr r, r.exit) == (some "1\n2\n3\n", 0)
 
--- Unsupported `--stream` / `--seq` modes exit 2; duplicate keys exit 5:
-#guard (exec identityBackend TtyCtx.pipes rootConv
-  { args := ["--stream", "."], stdin := utf8 "[1,2]" }).exit == 2
-#guard (exec identityBackend TtyCtx.pipes rootConv
-  { args := ["--seq", "."], stdin := utf8 "1" }).exit == 2
+-- RFC 7464 `--seq` resynchronizes on RS (0x1e), logs bad records as warnings, and emits RS-prefixed output:
+#guard
+  let r := exec identityBackend TtyCtx.pipes rootConv
+    { args := ["--seq", "-c", "."], stdin := [0x1e] ++ utf8 "bad\n" ++ [0x1e] ++ utf8 "1\n" }
+  (r.stdout, r.exit) == ([0x1e] ++ utf8 "1\n", 0)
+
+-- `--stream` emits `[path, leaf]` and closing `[path]` events; `--stream-errors` emits `[msg, path]`:
+#guard
+  let r := exec identityBackend TtyCtx.pipes rootConv
+    { args := ["--stream", "-c", "."], stdin := utf8 "[1,2]" }
+  (outStr r, r.exit) == (some "[[0],1]\n[[1],2]\n[[1]]\n", 0)
+#guard
+  let r := exec identityBackend TtyCtx.pipes rootConv
+    { args := ["--stream-errors", "-c", "."], stdin := utf8 "[1," }
+  r.exit == 0 && (outStr r).any (fun s => s.startsWith "[[0],1]\n[")
+
+-- Non-streaming duplicate keys fail with exit 5:
 #guard (exec identityBackend TtyCtx.pipes rootConv
   { args := ["-c", "."], stdin := utf8 "{\"a\":1,\"a\":2}" }).exit == 5
 
@@ -285,24 +298,84 @@ example (E : QueryEngine) :
 
 | Area | Status in `JsonCodec` | Details / difference from upstream `jq` 1.8.1 |
 | --- | --- | --- |
-| **Input**: `-n`, `-R`, `-Rs`, multi-value JSON, `-s`, `--argjson`, `--jsonargs`, `--rawfile`, `--slurpfile` | Supported | Matches `jq` 1.8.1 line splitting (`'\n'` only, preserving `'\r'`), empty `-R` (0 values), empty `-Rs` (`""`), empty `-s` (`[]`), and stop-at-first-parse-error ordering |
-| **Output**: `-c`, `--indent 0..7`, `--tab` / `--indent -1`, `-r`, `-a`, `-ra`, `-j`, `--raw-output0` | Supported | Matches `jq` 1.8.1 empty `[]`/`{}` formatting, `--indent 0` newlines, lowercase `\uXXXX` + UTF-16 surrogates under `-a`, and `--raw-output0` NUL rejection |
-| **Input**: `--stream` / `--stream-errors` and `--seq` (RFC 7464) | **Unsupported** | Explicitly rejected by `readJsonInputs` with `.error` (exit `2`); proved by `readJsonInputs_stream_unsupported`, `readJsonInputs_streamSlurp_unsupported`, `readJsonInputs_seq_unsupported`, and `readJsonInputs_slurp_seq_unsupported` |
+| **Input**: `-n`, `-R`, `-Rs`, multi-value JSON, `-s`, `--seq`, `--seq -s`, `--argjson`, `--jsonargs`, `--rawfile`, `--slurpfile` | Supported | Matches `jq` 1.8.1 line splitting (`'\n'` only, preserving `'\r'`), empty `-R` (0 values), empty `-Rs` (`""`), empty `-s` (`[]`), stop-at-first-parse-error ordering, and RFC 7464 `--seq` RS (`0x1e`) resynchronization / top-level primitive truncation detection / non-fatal parse warnings under `--seq -s` |
+| **Output**: `-c`, `--indent 0..7`, `--tab` / `--indent -1`, `-r`, `-a`, `-ra`, `-j`, `--raw-output0`, `--seq` | Supported | Matches `jq` 1.8.1 empty `[]`/`{}` formatting, `--indent 0` newlines, lowercase `\uXXXX` + UTF-16 surrogates under `-a`, `--raw-output0` NUL rejection, and RS (`0x1e`) output prefix under `--seq` |
+| **Input**: `--stream`, `--stream-errors`, `--stream -s`, `--stream --seq` | Supported | Direct incremental streaming parser over `List Char` (containers are not routed through `Lean.Json.parse`): preserves source key order, duplicate members, empty containers, closing `[path]` end-markers, partial events before parse errors, and `--stream-errors` `[msg, path]` arrays |
 | **Output**: `-C` / `colorOutput` ANSI escapes | **Unsupported** | ANSI color sequences are not emitted; plain JSON is rendered |
 | **Numbers** | Diverges | Uses `Lean.JsonNumber` (exact arbitrary-precision decimal) rather than IEEE-754 binary64 truncation |
-| **Object key order** | Diverges | `Lean.Json.obj` stores keys in sorted `Ord String` tree order, so emitted keys are always sorted regardless of `-S` |
-| **Duplicate object keys** | Diverges | `Lean.Json.parse` rejects duplicate keys (exit `5`) instead of `jq` 1.8.1's last-wins collapsing |
+| **Object key order (non-streaming)** | Diverges | In non-streaming modes, `Lean.Json.obj` stores keys in sorted `Ord String` tree order regardless of `-S`. In `--stream`/`--stream-errors`, source key order is preserved. |
+| **Duplicate object keys (non-streaming)** | Diverges | In non-streaming modes, `Lean.Json.parse` rejects duplicate keys (exit `5`) instead of `jq` 1.8.1's last-wins collapsing. In `--stream`/`--stream-errors`, duplicate keys are preserved. |
 | **UTF-8 bytes** | Diverges | Strict UTF-8 via `String.fromUTF8?`; invalid UTF-8 fails with a read error instead of U+FFFD replacement in `-R` |
 
 ---
 
-## 5. Public API summary
+## 5. End-to-end concrete bridge (`Silmaril.Apps.Jq`)
+
+To run real `Silmaril.Formats.Jq` filters through the `jq` 1.8.1 CLI institution and
+`Silmaril.Cli.Jq.JsonCodec` without adding a dependency between the `Cli` and `Formats` regions,
+import the neutral bridge module [`Silmaril.Apps.Jq.Thms`](../../../Silmaril/Apps/Jq/Thms.lean)
+(backed by [`Silmaril.Apps.Jq.Examples`](../../../Silmaril/Apps/Jq/Examples.lean)):
+
+- **`Silmaril.Apps.Jq.queryEngine` / `backend`**: plugs `Silmaril.Formats.Jq.compile` and
+  `runCompiled` into `JsonCodec.mkBackend`, maps CLI bindings (`--arg`, `--argjson`, `--rawfile`,
+  `--slurpfile`, `--args`, `--jsonargs`) into `$ARGS` and `$JQ_BUILD_CONFIGURATION`
+  (`envOfBindings`), and translates `Formats.Jq.Outcome` to `FilterOutcome` while preserving
+  outputs emitted before runtime errors (`toFilterOutcome`).
+- **`Silmaril.Apps.Jq.exec` / `execCmd` / `spec` / `cmd` / `cmdOn` / `stdin`**: ready-to-run
+  operational entry points and `L3`/`L2`/`L1` CLI institution sentences with proved level
+  transfers (`spec_le_lift_cmd`, `spec_le_lift_stdin`).
+- **General engine `input`/`inputs` limit**: `Silmaril.Apps.Jq.queryEngine` intentionally keeps
+  `runFilterStream := none` (proved by `queryEngine_runFilterStream_none` and
+  `backend_runFilterStream_none`) because `input`/`inputs` language semantics are not yet
+  implemented in `Silmaril.Formats.Jq`. For `-n inputs` CLI testing, use `identityStreamBackend`
+  or a custom `runFilterStream` backend.
+
+### Worked examples (from `Silmaril.Apps.Jq.Examples`)
+
+```lean
+import Silmaril.Apps.Jq.Thms
+
+open Silmaril.Cli Silmaril.Cli.Jq
+
+private def dotConv : PathConv := fun p => some ⟨".", [p]⟩
+
+private def runJq (args : List String) (stdinStr : String := "") : Silmaril.Cli.Jq.Outcome :=
+  Silmaril.Apps.Jq.exec TtyCtx.pipes dotConv { args := args, stdin := utf8 stdinStr } "silmaril-test"
+
+private def outText (r : Silmaril.Cli.Jq.Outcome) : Option String :=
+  String.fromUTF8? ⟨r.stdout.toArray⟩
+
+-- Real `Formats.Jq` filter + `--arg` / `--argjson` + `--stream` / `--seq`:
+#guard
+  let r := runJq ["-c", ".xs[] | select(. > 2)"] "{\"xs\":[1,2,3,4]}"
+  (outText r, r.exit) == (some "3\n4\n", 0)
+
+#guard
+  let r := runJq ["-c", "--arg", "k", "hi", "--argjson", "n", "7", "{k: $k, n: ($n + 1)}"] "{}"
+  (outText r, r.exit) == (some "{\"k\":\"hi\",\"n\":8}\n", 0)
+
+#guard
+  let r := runJq ["--stream", "-c", "select(length == 2)"] "{\"a\":1,\"b\":[]}"
+  (outText r, r.exit) == (some "[[\"a\"],1]\n[[\"b\"],[]]\n", 0)
+
+-- Outputs before a runtime error stay on stdout (exit 5); unsupported syntax exits 3:
+#guard
+  let r := runJq ["-c", "1, 2, error(\"boom\"), 3"] "null"
+  (outText r, r.exit) == (some "1\n2\n", 5)
+
+#guard (runJq ["-c", "def f: .; f"] "null").exit == 3
+```
+
+---
+
+## 6. Public API summary
 
 | Module | Key declarations |
 | --- | --- |
 | [`Silmaril.Cli.Jq.Defs`](../../../Silmaril/Cli/Jq/Defs.lean) | `jqVersion`, `defaultLibraryPaths`, `TtyCtx`, `PathConv`, `modelingMatrix`, `IndentMode`, `StringMode`, `Separator`, `InputMode`, `InputMode.pullMode`, `OutputMode`, `FilterSource`, `VarBinding`, `PositionalArg`, `InputSources`, `ExitStatusMode`, `parseArgs`, `normalize`, `RunPlan`, `Action`, `RetCode`, `LastResult`, `computeExitCode`, `Backend`, `Outcome`, `exec`, `execCmd`, `Dom`, `spec`, `cmd`, `cmdOn`, `stdin` |
 | [`Silmaril.Cli.Jq.Thms`](../../../Silmaril/Cli/Jq/Thms.lean) | Lexical/parsing laws (`isOptish_*`, `parseIndent_*`, `addBinding_first_wins`, `parseArgs_*`), color/output/input/filter precedence laws (`resolveColor_*`, `resolveStringMode_*`, `resolveSeparator_*`, `resolveInputMode_*`, `pullMode_*`, `resolveFilterSource_*`), exit-status laws (`computeExitCode_*`, `updateLastResult_*`), and institution transfers (`spec_anti`, `spec_le_lift_cmdOn`, `spec_le_lift_cmd`, `spec_le_lift_stdin`) |
-| [`Silmaril.Cli.Jq.JsonCodec.Defs`](../../../Silmaril/Cli/Jq/JsonCodec/Defs.lean) | `codecPolicy`, `QueryEngine`, `identityEngine`, `identityStreamEngine`, `splitRawLines`, `parseJsonValues`, `readJsonInputs`, `loadJsonSlurpFile`, `renderJson`, `formatJsonValue`, `mkBackend`, `identityBackend`, `identityStreamBackend` |
-| [`Silmaril.Cli.Jq.JsonCodec.Thms`](../../../Silmaril/Cli/Jq/JsonCodec/Thms.lean) | `mkBackend_val`, `mkBackend_isFalsy_*`, `readJsonInputs_*_unsupported`, `splitRawLines_empty`, `slurpEvents_*`, `renderJson_*`, `mkBackend_spec_le_lift_cmd`, `mkBackend_spec_le_lift_stdin` |
-| [`Silmaril.Cli.Jq.Examples`](../../../Silmaril/Cli/Jq/Examples.lean) & [`JsonCodec.Examples`](../../../Silmaril/Cli/Jq/JsonCodec/Examples.lean) | `toyBackend` CLI tests and `jq-1.8.1`-cross-checked `JsonCodec` round-trip tests |
+| [`Silmaril.Cli.Jq.JsonCodec.Defs`](../../../Silmaril/Cli/Jq/JsonCodec/Defs.lean) | `codecPolicy`, `QueryEngine`, `identityEngine`, `identityStreamEngine`, `splitRawLines`, `parseJsonValues`, `splitSeqRecords`, `parseSeqRecord`, `parseSeqValues`, `slurpSeqEvents`, `StreamFrame`, `pathOfStack`, `streamErrEvent`, `parseStreamChars`, `parseStreamSeqValues`, `readJsonInputs`, `loadJsonSlurpFile`, `renderJson`, `formatJsonValue`, `mkBackend`, `identityBackend`, `identityStreamBackend` |
+| [`Silmaril.Cli.Jq.JsonCodec.Thms`](../../../Silmaril/Cli/Jq/JsonCodec/Thms.lean) | `mkBackend_val`, `mkBackend_isFalsy_*`, `parseSeqValues_empty`, `parseSeqRecord_empty`, `slurpSeqEvents_*`, `pathOfStack_nil`, `streamErrEvent_*`, `parseStreamChars_empty`, `parseStreamSeqValues_empty`, `splitRawLines_empty`, `slurpEvents_*`, `renderJson_*`, `mkBackend_spec_le_lift_cmd`, `mkBackend_spec_le_lift_stdin` |
+| [`Silmaril.Apps.Jq.Defs`](../../../Silmaril/Apps/Jq/Defs.lean) & [`Thms`](../../../Silmaril/Apps/Jq/Thms.lean) | Concrete `Formats.Jq` ↔ `Cli.Jq.JsonCodec` bridge: `CompiledFilter`, `argsObject`, `envOfBindings`, `toFilterOutcome`, `compileFilter`, `queryEngine`, `backend`, `exec`, `execCmd`, `spec`, `cmd`, `cmdOn`, `stdin`; theorems `queryEngine_runFilterStream_none`, `backend_runFilterStream_none`, `toFilterOutcome_*`, `envOfBindings_args`, `compileFilter_error`, `spec_le_lift_cmd`, `spec_le_lift_stdin` |
+| [`Silmaril.Cli.Jq.Examples`](../../../Silmaril/Cli/Jq/Examples.lean), [`JsonCodec.Examples`](../../../Silmaril/Cli/Jq/JsonCodec/Examples.lean) & [`Apps.Jq.Examples`](../../../Silmaril/Apps/Jq/Examples.lean) | `toyBackend` CLI tests, `JsonCodec` round-trip tests, and end-to-end `jq-1.8.1`-cross-checked `Apps.Jq` CLI tests |
 | [`Silmaril.Cli.Jq.DocExamples`](../../../Silmaril/Cli/Jq/DocExamples.lean) | `miniBackend`, `streamMiniBackend`, `JsonCodec` checks, and runnable examples backing this page |

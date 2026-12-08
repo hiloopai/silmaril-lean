@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Compression.Zstd.CompressedBlock.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.CompressedBlock.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.CompressedBlock.Unique
 import Silmaril.Formats.Compression.Zstd.SequenceTables.Repeat.Thms
 import Silmaril.Formats.Compression.Zstd.CheckedFrame.Rle.Thms
 
@@ -76,5 +77,14 @@ theorem decode_execution_failure {limits : Limits} {prior : State} {declaredSize
       prior.history.offsets commands = .error reason) :
     decode limits prior declaredSize body = .error (.execution reason) :=
   Proofs.Formats.Compression.Zstd.CompressedBlock.decode_execution_failure fits extent parsed selected decoded failed
+
+/-- The sequence section of a compressed block (section prefix, payload
+decode, execution and successor state) is determined by the limits, prior
+state, literals and section bytes. -/
+theorem Internal.SequenceWire.unique {limits : Limits} {prior : State}
+    {literals : LiteralBlock.Literals} {bytes : List UInt8} {result result' : Result}
+    (wire : Internal.SequenceWire limits prior literals bytes result)
+    (wire' : Internal.SequenceWire limits prior literals bytes result') : result = result' :=
+  Proofs.Formats.Compression.Zstd.CompressedBlock.Unique.sequenceWire_unique wire wire'
 
 end Silmaril.Formats.Compression.Zstd.CompressedBlock

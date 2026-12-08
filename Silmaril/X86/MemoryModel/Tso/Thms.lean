@@ -24,6 +24,11 @@ PROVED (standard axioms only; byte-model proofs in `Silmaril.Proofs.X86.MemoryMo
   - `readView_enqueue_same`: store forwarding of a whole span;
   - `concurrent_invariant`: the invariant principle for `Concurrent` used by the litmus
     proofs.
+  - `xstep_fence_iff`: TSO fence biconditional (empty buffer iff no-op);
+  - `sc_fence_erase`: SC fences erase from any execution (same endpoints);
+  - `sc_fence_insert`: SC fences insert at any position (same endpoints);
+  - `sc_fence_erase_tso`: SC erasure + TSO embedding bridge; contrast with
+    `sb_mfence_forbidden` which witnesses TSO fence non-erasability.
 -/
 
 @[expose] public section
@@ -111,6 +116,36 @@ theorem of_sc_x {m m' : Mem} {es : List (XEvent Tid)} (h : Execution SCStep m es
 theorem readView_enqueue_same (s : XState Tid) (t : Tid) (a : Nat) (bs : List Byte) :
     readView (enqueue s t a bs) t a bs.length = some bs :=
   Proofs.readView_enqueue_same s t a bs
+
+/-- A TSO fence step is exactly a no-op when the issuing thread's buffer is empty. -/
+theorem xstep_fence_iff {s s' : XState Tid} {t : Tid} :
+    XStep s (.fence t) s' ↔ s.buffer t = [] ∧ s' = s :=
+  Proofs.xstep_fence_iff
+
+omit [DecidableEq Tid] in
+/-- SC fences are identity steps: they can be erased from any execution without changing
+the initial memory, non-fence event trace, or final memory.
+Contrast: in x86-TSO, `sb_mfence_forbidden` shows mfences cannot be erased. -/
+theorem sc_fence_erase {m m' : Mem} {es : List (XEvent Tid)}
+    (h : Execution SCStep m es m') :
+    Execution SCStep m (es.filter (fun e => !e.isFence)) m' :=
+  Proofs.sc_fence_erase h
+
+omit [DecidableEq Tid] in
+/-- A fence can be inserted at any position in a byte-granular SC execution
+without changing the initial memory, surrounding events, or final memory. -/
+theorem sc_fence_insert {m m' : Mem} {es : List (XEvent Tid)}
+    (h : Execution SCStep m es m') (t : Tid) (i : Nat) :
+    Execution SCStep m (es.take i ++ [.fence t] ++ es.drop i) m' :=
+  Proofs.sc_fence_insert h t i
+
+/-- SC fence erasure combined with TSO embedding: a fence-free projection of any
+SC execution embeds into byte-granular TSO with the same endpoints.
+The sharpness of the contrast is witnessed by `sb_mfence_forbidden`. -/
+theorem sc_fence_erase_tso {m m' : Mem} {es : List (XEvent Tid)}
+    (h : Execution SCStep m es m') :
+    Execution XWeakStep (xembed m) (es.filter (fun e => !e.isFence)) (xembed m') :=
+  Proofs.sc_fence_erase_tso h
 
 end
 

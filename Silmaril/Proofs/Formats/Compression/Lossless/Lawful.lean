@@ -1,115 +1,54 @@
 module
 
 public import Silmaril.Formats.Compression.Lossless.Lawful.Defs
-public import Mathlib.Order.CompleteLatticeIntervals
+public import Silmaril.Formats.Compression.Lossless.Rel.Thms
 
 public section
 
 namespace Silmaril.Proofs.Formats.Compression.Lossless.Lawful
 
 open Silmaril.Formats.Compression.Lossless
-open Silmaril.Formats.Compression.Lossless.Extension
 
-theorem lawful_of_le {e f : Extension} (le : e ≤ f) (lawful : f.Lawful) : e.Lawful :=
-  fun s p p' h h' => lawful s p p' (le s p h) (le s p' h')
+universe u v w
 
-theorem bot_lawful : (⊥ : Extension).Lawful := fun _ _ _ h => h.elim
+section Run
 
-theorem top_not_lawful : ¬ (⊤ : Extension).Lawful := by
-  intro lawful
-  have := lawful [] [] [0] trivial trivial
-  simp at this
+variable {ε : Type u} {α : Type v} {I : Type v} {O : Type w}
 
-theorem inf_lawful_left {e : Extension} (f : Extension) (lawful : e.Lawful) : (e ⊓ f).Lawful :=
-  lawful_of_le inf_le_left lawful
+theorem decodeSound_mono {decode : Run ε Bytes α} {R S : Rel α} (sound : decode.DecodeSound R)
+    (le : R ≤ S) : decode.DecodeSound S :=
+  fun s x h => le s x (sound s x h)
 
-theorem inf_lawful_right (e : Extension) {f : Extension} (lawful : f.Lawful) : (e ⊓ f).Lawful :=
-  lawful_of_le inf_le_right lawful
+theorem encodeSound_mono {encode : Run ε α Bytes} {R S : Rel α} (sound : encode.EncodeSound R)
+    (le : R ≤ S) : encode.EncodeSound S :=
+  fun x s h => le s x (sound x s h)
 
-theorem sInf_lawful {S : Set Extension} {f : Extension} (mem : f ∈ S) (lawful : f.Lawful) :
-    (sInf S).Lawful :=
-  lawful_of_le (sInf_le mem) lawful
+theorem lossless {encode : Run ε α Bytes} {decode : Run ε Bytes α} {R : Rel α} (lawful : R.Lawful)
+    (encodeSound : encode.EncodeSound R) (decodeSound : decode.DecodeSound R)
+    {x y : α} {stored : Bytes} (encoded : encode x (.ok stored))
+    (decoded : decode stored (.ok y)) : y = x :=
+  lawful (decodeSound stored y decoded) (encodeSound x stored encoded)
 
-theorem compatible_of_upper {e f g : Extension} (eg : e ≤ g) (fg : f ≤ g) (lawful : g.Lawful) :
-    e.Compatible f :=
-  fun s p p' h h' => lawful s p p' (eg s p h) (fg s p' h')
+theorem sound_complete_iff {decode : Run ε Bytes α} {R : Rel α} (sound : decode.DecodeSound R)
+    (complete : decode.DecodeComplete R) (stored : Bytes) (x : α) :
+    decode stored (.ok x) ↔ R stored x :=
+  ⟨sound stored x, complete stored x⟩
 
-theorem no_lawful_upper {e f : Extension} (conflict : ¬ e.Compatible f) :
-    ¬ ∃ g : Extension, e ≤ g ∧ f ≤ g ∧ g.Lawful := by
-  rintro ⟨g, eg, fg, lawful⟩
-  exact conflict (compatible_of_upper eg fg lawful)
-
-theorem sup_lawful_iff {e f : Extension} (le : e.Lawful) (lf : f.Lawful) :
-    (e ⊔ f).Lawful ↔ e.Compatible f := by
-  constructor
-  · intro lawful
-    exact compatible_of_upper le_sup_left le_sup_right lawful
-  · intro compatible s p p' h h'
-    rcases h with h | h <;> rcases h' with h' | h'
-    · exact le s p p' h h'
-    · exact compatible s p p' h h'
-    · exact (compatible s p' p h' h).symm
-    · exact lf s p p' h h'
-
-/-- Two lawful extensions with no lawful common upper bound. -/
-theorem conflicting_lawful :
-    Extension.Lawful (fun _ p => p = []) ∧ Extension.Lawful (fun _ p => p = [0]) ∧
-      ¬ ∃ g : Extension, (fun _ p => p = [] : Extension) ≤ g ∧ (fun _ p => p = [0] : Extension) ≤ g ∧
-        g.Lawful := by
-  refine ⟨fun _ _ _ (h : _ = _) (h' : _ = _) => h.trans h'.symm,
-    fun _ _ _ (h : _ = _) (h' : _ = _) => h.trans h'.symm, no_lawful_upper ?_⟩
-  intro compatible
-  have := compatible [] [] [0] rfl rfl
-  simp at this
-
-theorem sSup_lawful {S : Set Extension} (pairwise : ∀ e ∈ S, ∀ f ∈ S, e.Compatible f) :
-    (sSup S).Lawful := by
-  intro s p p' h h'
-  simp only [sSup_apply, iSup_apply, iSup_Prop_eq, Subtype.exists, exists_prop] at h h'
-  obtain ⟨e, he, h⟩ := h
-  obtain ⟨f, hf, h'⟩ := h'
-  exact pairwise e he f hf s p p' h h'
-
-theorem lawful_below {B : Extension} (lawful : B.Lawful) (e : Set.Iic B) : e.1.Lawful :=
-  lawful_of_le e.2 lawful
-
-section Impl
-
-variable {ε : Type}
-
-theorem decodeSound_mono {decode : Impl ε} {e f : Extension} (sound : decode.DecodeSound e) (le : e ≤ f) :
-    decode.DecodeSound f :=
-  fun s p h => le s p (sound s p h)
-
-theorem encodeSound_mono {encode : Impl ε} {e f : Extension} (sound : encode.EncodeSound e) (le : e ≤ f) :
-    encode.EncodeSound f :=
-  fun p s h => le s p (sound p s h)
-
-theorem lossless {encode decode : Impl ε} {e : Extension} (lawful : e.Lawful)
-    (encodeSound : encode.EncodeSound e) (decodeSound : decode.DecodeSound e)
-    {plain plain' stored : List UInt8} (encoded : encode plain (.ok stored))
-    (decoded : decode stored (.ok plain')) : plain' = plain :=
-  lawful stored plain' plain (decodeSound stored plain' decoded) (encodeSound plain stored encoded)
-
-theorem sound_complete_iff {decode : Impl ε} {e : Extension} (sound : decode.DecodeSound e)
-    (complete : decode.DecodeComplete e) (stored plain : List UInt8) :
-    decode stored (.ok plain) ↔ e stored plain :=
-  ⟨sound stored plain, complete stored plain⟩
-
-theorem ofFunction_deterministic (f : List UInt8 → Except ε (List UInt8)) :
-    (Impl.ofFunction f).Deterministic :=
+theorem ofFunction_deterministic (f : I → Except ε O) : (Run.ofFunction f).Deterministic :=
   fun _ _ _ h h' => h.symm.trans h'
 
-theorem ofFunction_progress (f : List UInt8 → Except ε (List UInt8)) : (Impl.ofFunction f).Progress :=
+theorem ofFunction_progress (f : I → Except ε O) : (Run.ofFunction f).Progress :=
   fun input => ⟨f input, rfl⟩
 
+end Run
+
 theorem ofWhole_sound_iff {run : Checker} {e : Extension} :
-    (Impl.ofWhole run).DecodeSound e ↔ run.Sound e := by
+    (Run.ofWhole run).DecodeSound e ↔ run.Sound e := by
   constructor
   · intro sound s p h
-    exact sound s p (by simp [Impl.ofWhole, h])
+    exact sound s p (by simp [Run.ofWhole, h])
   · intro sound s p h
-    unfold Impl.ofWhole at h
+    unfold Run.ofWhole at h
     cases hr : run s with
     | none => simp [hr] at h
     | some out =>
@@ -117,31 +56,30 @@ theorem ofWhole_sound_iff {run : Checker} {e : Extension} :
       subst h
       exact sound s _ hr
 
-theorem ofWhole_deterministic (run : Checker) : (Impl.ofWhole run).Deterministic := by
+theorem ofWhole_deterministic (run : Checker) : (Run.ofWhole run).Deterministic := by
   intro s o o' h h'
-  unfold Impl.ofWhole at h h'
+  unfold Run.ofWhole at h h'
   cases hr : run s <;> simp [hr] at h h' <;> rw [h, h']
-
-end Impl
 
 section Table
 
-variable {Id : Type}
+variable {α : Type v} {Id : Type}
 
-theorem table_lawful_of_le {t u : Table Id} (le : t.le u) (lawful : u.Lawful) : t.Lawful := by
+theorem table_lawful_of_le {t u : Table α Id} (le : t.le u) (lawful : u.Lawful) : t.Lawful := by
   intro id e h
   obtain ⟨f, hf, ef⟩ := le id e h
   exact lawful_of_le ef (lawful id f hf)
 
-theorem meet_lawful_left {t : Table Id} (u : Table Id) (lawful : t.Lawful) : (t.meet u).Lawful := by
+theorem meet_lawful_left {t : Table α Id} (u : Table α Id) (lawful : t.Lawful) : (t.meet u).Lawful := by
   intro id g h
   simp only [Table.meet, Table.lookup] at h
   cases ht : t.bindings id <;> cases hu : u.bindings id <;> simp [ht, hu] at h
   rename_i e f
   subst h
-  exact lawful_of_le (fun _ _ x => x.1) (lawful id e ht)
+  intro x y stored h h'
+  exact lawful id e ht h.1 h'.1
 
-theorem join_lawful {t u : Table Id} (lt : t.Lawful) (lu : u.Lawful)
+theorem join_lawful {t u : Table α Id} (lt : t.Lawful) (lu : u.Lawful)
     (compatible : ∀ id e f, t.lookup id = some e → u.lookup id = some f → e.Compatible f) :
     (t.join u).Lawful := by
   intro id g h
@@ -151,9 +89,14 @@ theorem join_lawful {t u : Table Id} (lt : t.Lawful) (lu : u.Lawful)
   · subst h; exact lt id _ ht
   · rename_i e f
     subst h
-    exact (sup_lawful_iff (lt id e ht) (lu id f hu)).mpr (compatible id e f ht hu)
+    intro x y stored h h'
+    rcases h with h | h <;> rcases h' with h' | h'
+    · exact lt id e ht h h'
+    · exact compatible id e f ht hu h h'
+    · exact (compatible id e f ht hu h' h).symm
+    · exact lu id f hu h h'
 
-theorem fill_lawful {Id : Type} {P : PMap Id} (lawful : ∀ k e, P k = some e → e.Lawful) (k : Id) :
+theorem fill_lawful {Id : Type} {P : PMap α Id} (lawful : ∀ k e, P k = some e → e.Lawful) (k : Id) :
     (fill P k).Lawful := by
   unfold fill
   cases h : P k with

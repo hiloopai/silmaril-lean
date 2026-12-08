@@ -360,8 +360,15 @@ directly after them.
 complete (`readMetadata_complete`, `readMetadata_ok_iff`). So for a fixed
 framing, `MetadataAt` determines the table and the per-column kinds
 (`MetadataAt.unique`). Two framings of the same bytes agree on the metadata
-position, length and contents (`Metadata.LegacyFraming.layout_unique`). The
-relations are stated for one fixed framing.
+position, length and contents (`Metadata.LegacyFraming.layout_unique`).
+The FlatBuffers and metadata readers depend only on the contents of
+well-formed `KBytes` (`FlatBuffersCongr`, `CategoryCongr`, built on
+`KBytes.readLE_congr`, `len_eq_of_equiv` and `slice_congr`). So two framings
+of the same input give the same reading (`Category.readMetadata_framing`), and
+the input bytes alone determine the table and kinds
+(`Category.MetadataAt.unique_input`, and `Metadata.MetadataAt.unique_input` for
+the elided-tag relation). This is uniqueness of the outputs. Two framings
+need not be equal as trees.
 
 The PyArrow 26.0.1 fixture
 [`category-utf8.feather`](../../tests/formats/feather-v1/category-utf8.feather)
@@ -536,7 +543,8 @@ The checker sends each column to the existing checker of its kind, and
 the relation is functional (`Physical.Wire.unique`): the bytes determine the
 table, the tagged cells and the physical columns. The proof uses
 `Category.MetadataAt.unique` and the fact that each per-column relation fixes
-its cells. Every
+its cells. `Physical.Wire.unique_input` drops the fixed framing: witnesses over
+any two framings of the same input agree. Every
 `Fixed.Wire`, `Binary.Wire` and `Category.Wire` is a mixed `Wire`, with the
 same columns in the same order (`of_fixed`, `of_binary`, `of_category`).
 `of_category` sends the CATEGORY profile's PLAIN `int32` and `utf8` columns to
@@ -620,7 +628,8 @@ Results:
 The distinction also holds for the relation. Every canonical witness passes
 `paddingChecked` (`paddingChecked_of_wire`), because the CATEGORY metadata
 reader is complete. So both mutations have no canonical witness for their
-framing (`bitmapPad_excluded`, `dataPad_excluded`). The older `V1.Int32` profile already requires zero value padding for its
+framing, and by `excluded_input` for any framing of their bytes
+(`bitmapPad_excluded`, `dataPad_excluded`). The older `V1.Int32` profile already requires zero value padding for its
 null-free `int32` columns.
 
 ## Coverage
@@ -641,8 +650,93 @@ Three checkers have completeness theorems. V1 `readTableMetadata` and V1
 `Body.checkBudget limits table.fields.length table.rowCount = .ok ()` implies
 `FileReader.readRows limits input = .ok ⟨table.fields, table.batches⟩`. The
 budget is the only extra hypothesis, because `readRows` checks it and `Rel`
-does not. The LZ4, Zstd and mixed points have no completeness theorem. On the
-LZ4 path, two codec levels are complete:
+does not.
+
+The uncompressed relation is also functional: `V2.Rel.unique` shows that
+`Rel limits input table` and `Rel limits input table'` give `table = table'`,
+and `V2.flattenRel_unique` does the same for the flattened view. `limits` and
+`input` are fixed, and both `WholeWire` witnesses are arbitrary. No budget
+hypothesis is needed. Every witness makes the reader stages before the
+aggregate check succeed (`readIndex`, the block reads and `decodeBatch`), and
+those are functions of the input. The witnesses are not claimed equal: a
+record's `body` may be any well-formed rope with the same bytes.
+
+The BUFFER/LZ4_FRAME point is functional too (`V2.Lz4.Rel.unique`,
+`V2.Lz4.flattenRel_unique`). `limits` and `input` are fixed, and both witnesses
+are arbitrary. The proof has three steps:
+
+* The footer span and footer are fixed by their reads.
+* Each record's metadata is fixed by its envelope and `readLz4Metadata`.
+* The expanded buffers are fixed up to their bytes by
+  `Lz4Frame.BodyWire.unique`. The empty, `-1` passthrough and announced-size
+  cases are disjoint, and a compressed buffer's output is fixed by
+  `Lz4Frame.decode_eq_ok_iff` under the frame bounds from the announced size.
+  The columns then follow from `Body.readColumn_iff`.
+
+It needs no reader completeness.
+
+The BUFFER/ZSTD point is functional as well (`V2.Zstd.Rel.unique`,
+`V2.Zstd.flattenRel_unique`). `limits` and `input` are fixed, and both
+witnesses are arbitrary. The proof has three steps:
+
+* The footer span, footer and Schema size are fixed by their reads.
+* Each record's metadata size is fixed by its envelope.
+* `BodyCompression.BatchWire` over the same schema, record and body bytes
+  fixes the fields, metadata and columns. The expanded buffers are fixed by
+  contents (`BodyCompression.BufferWire.unique`, `BuffersWire.unique`): the
+  empty, `-1` passthrough and announced-size cases are disjoint, and a Zstd
+  payload is one dictionary-free Huffman frame under `zstdLimits`.
+
+The Zstd point has no completeness theorem. The mixed point has neither
+completeness nor uniqueness, because it would need the per-record codec
+readers to be disjoint. The Zstd point's buffers use the dictionary-free
+Huffman frame relation `CheckedFrame.Huffman.FrameWire`, and that relation is
+now determinate:
+`FrameWire.unique` says the limits and the input fix a frame's output and
+header. `FrameWire.unique_of` reduces this to
+`Task.CompressedBlockDeterminate` (a single compressed block's result is
+determined by its limits, prior state and body), which
+`Task.compressedBlockDeterminate` proves. Proved directly in the frame:
+
+* the magic and the header parse;
+* the block chain, with its rolling state and residual output budget;
+* raw and RLE blocks (`plainBlock_unique`);
+* the output concatenation and the trailer.
+
+The obligation needs determinacy of the literal section (`LiteralState.Wire`)
+and of the sequence section and its execution
+(`CompressedBlock.Huffman.Internal.SequenceWire`).
+
+The literal section is now proved determinate (`LiteralState.Wire.unique`).
+The proof covers:
+
+* raw and RLE prefixes (`plain_unique`);
+* compressed and treeless envelopes (`envelope_unique`);
+* the tree description, since `readTable` is a function;
+* the one- and four-stream layout (`streams_unique`);
+* Huffman stream decoding (`SingleStream.StreamWire.unique_of_table`). Every
+  table that `readTable` returns satisfies `TableWire`, whose left-aligned
+  code intervals are disjoint, so the code is prefix-free;
+* the reverse-bit start (`ReverseBits.StartWire.unique`).
+
+The sequence section is determinate. Its prefix is
+determined by the prior state and its bytes
+(`SequenceTables.Repeat.SectionWire.unique`): the count
+(`SequenceCountWire.unique`), the mode byte, and each alphabet's table. The
+table may be predefined, RLE, transmitted or repeated, and is fixed by
+`SequenceTables.TableWire.unique`, `FseTable.NCount.Prefix.Valid.unique` and
+`FseTable.TableWire.unique`. The next table state is determined too
+(`StateUpdate.unique`). The FSE payload decodes in one way for a fixed section
+(`SequenceDecode.PayloadWire.unique`). Its parts are the stream start, the
+initial states, the rows, the extra bits and the state transitions, and the
+section's count fixes the shape. Execution is determinate too
+(`Sequence.Runs.unique`): repeat offsets, literal extents and history
+matches. Together these give `CompressedBlock.Internal.SequenceWire.unique`
+and `CompressedBlock.Huffman.BlockWire.unique`. Only the existing
+dictionary-free relations are covered. Dictionaries, skippable frames and
+multi-frame payloads are not admitted.
+
+On the LZ4 path, two codec levels are complete:
 
 * the raw block decoder: `Lz4Raw.decode_eq_ok_iff` characterizes
   `Lz4Raw.decode` by the wire grammar, the denotation and the sizes;
@@ -669,7 +763,7 @@ to `Lz4.readFile` is not proved yet.
 | V1 canonical writer padding: zero bytes after each column buffer's content up to its 8-byte padded length (bitmap, values, offsets, data, CATEGORY levels), as a refinement of `Physical.Wire` | [feather.cc][v1cc] | Proof (refinement entails `Physical.Wire`, checker soundness, all physical fixtures accepted, padding mutations keep `Physical.Wire` and have no canonical witness) | `V1.Canonical.Wire`, `physical_of_wire`, `Canonical.readFile_sound`, `paddingChecked_of_wire`, `Canonical.Examples`, `bitmapPad_physical`, `bitmapPad_excluded`, `dataPad_excluded` |
 | V1 dictionary encoding, other types, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError` in both V1 profiles |
 | V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |
-| V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, completeness under the aggregate budget, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.readRows_complete`, `V2.feather_readRows`, `V2.feather_rel` |
+| V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, completeness under the aggregate budget, functionality without it, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.Rel.unique`, `V2.readRows_sound`, `V2.readRows_complete`, `V2.feather_readRows`, `V2.feather_rel` |
 | V2 BUFFER/LZ4_FRAME | [Message.fbs][msgfbs] | Proof (soundness, fixture observation), Test (token corruption) | `Lz4.readFile_sound`, `Lz4.Examples.feather_read`, `corruptMagic_rejected` |
 | V2 BUFFER/ZSTD | [Message.fbs][msgfbs] | Proof (soundness, fixture checker run and `Rel` with the exact table, metadata, block header, checker rejections) | `Zstd.readFile_sound`, `Zstd.Examples.feather_read`, `feather_rel`, `corruptSequence_rejected`, `corruptMagic_rejected` |
 | V2 `-1` passthrough buffer | [Message.fbs][msgfbs] | Proof (admitted by the relations; arrow-rs fixture in `Lz4.Rel`, branch per descriptor), Test (PyArrow reopen and buffer comparison) | `Lz4.Passthrough.Examples.feather_rel`, `every_witness`; `passthrough.py` |

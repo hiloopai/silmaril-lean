@@ -1,4 +1,4 @@
-# Clocked replay for generated `XADD` (standalone, wire, typed clean `EXEC`, and wire clean `EXEC`)
+# Clocked replay for generated `XADD` (standalone, wire, typed clean `EXEC`, wire clean `EXEC`, mixed standalone, and typed mixed clean `EXEC`)
 
 > **Landing status (merged on `main`):**
 > - **Semantic-only standalone clocked replay:**
@@ -17,13 +17,25 @@
 >   [PR #8982](https://github.com/hiloopai/silmaril-lean/pull/8982)
 >   (main merge commit [`20e5046803468133dfa875379224924e3d7cf151`](https://github.com/hiloopai/silmaril-lean/commit/20e5046803468133dfa875379224924e3d7cf151),
 >   PR head `8ef4e46fd2fc67cb8e68acc3d11d6ba0b92a4f72`).
+> - **Mixed standalone wire replay (`mixed-standalone-replay`):**
+>   [PR #9039](https://github.com/hiloopai/silmaril-lean/pull/9039)
+>   (main merge commit [`af6b3df64a99fe3ff6aa8f42a955ea0af69ae5aa`](https://github.com/hiloopai/silmaril-lean/commit/af6b3df64a99fe3ff6aa8f42a955ea0af69ae5aa),
+>   PR head `64712c33d0c4c9774698c0a7f68f9be1646866f9`).
+> - **Typed mixed clean-`EXEC` batch (`mixed-exec-batch`):**
+>   [PR #9710](https://github.com/hiloopai/silmaril-lean/pull/9710)
+>   (main merge commit [`731859fe742658ab16dba2f983802c61c532e660`](https://github.com/hiloopai/silmaril-lean/commit/731859fe742658ab16dba2f983802c61c532e660),
+>   PR head `fb5c4bb8c983a66d37d3d660de29183e1988481a`).
 >
-> None of these tranches claims full client scheduling, general wire
+> None of these tranches claims a full Redis command parser, full command
+> coverage, full client scheduling or concurrent interleaving, general wire
 > transaction (`MULTI`/`EXEC`) admission or dispatch beyond the narrow
-> generated-`XADD`-only clean prefix in PR #8982, dirty queues, `WATCH`,
-> `DISCARD`, wire reply envelope encoding (`+OK`/`+QUEUED`/`*N\r\n`),
-> key-expiry integration, raw Redis time-trace extraction, or bare-`*`
-> admission in the broader `StreamArgv` / `WireHistory.Streams` /
+> generated-`XADD`-only clean prefix in PR #8982 (PR #9039 has no transactions
+> at all, and PR #9710 is typed-only with no wire `MULTI`/`EXEC` envelope
+> parser), dirty queues, `WATCH`, `DISCARD`, wire reply envelope encoding
+> (`+OK`/`+QUEUED`/`*N\r\n`), key-expiry integration, raw Redis time-trace
+> extraction, completeness across choice-bearing hash/set operations in the
+> mixed standalone runner, nondeterministic slots in typed mixed `EXEC`, or
+> bare-`*` admission in the broader `StreamArgv` / `WireHistory.Streams` /
 > `WireExec.Streams` profiles.
 
 This experimental profile extends the typed generated stream ID model
@@ -31,9 +43,14 @@ This experimental profile extends the typed generated stream ID model
 [stream-generated-ids.toml](stream-generated-ids.toml)) with an explicit
 clocked-replay layer for standalone `XADD key [NOMKSTREAM] * field value ...`,
 interleaved `<ms>-*` / explicit-ID stream commands, a standalone generated-`XADD`
-wire profile, typed clean-`EXEC` shared-snapshot batches, and a narrow wire
-clean-`EXEC` prefix replay profile for generated-`XADD`-only transactions
-against pinned Redis OSS **8.12.0 GA** (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`,
+wire profile, typed clean-`EXEC` shared-snapshot batches, a narrow wire
+clean-`EXEC` prefix replay profile for generated-`XADD`-only transactions, a
+mixed standalone wire replay profile combining clocked generated `XADD` with
+clock-free `WireHistory` commands (lists, hashes, sets) on a shared
+`Data.Store`, and a typed nonempty mixed clean-`EXEC` FIFO batch layer over
+clocked generated `XADD` and nonblocking list slots sharing one supplied
+snapshot, against pinned Redis OSS **8.12.0 GA**
+(`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`,
 [reference.json](../reference.json)).
 
 [Evidence TOML (semantic)](stream-clocked-replay.toml) ·
@@ -62,6 +79,18 @@ against pinned Redis OSS **8.12.0 GA** (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd
 [Witnesses (wire EXEC)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Checks.lean) ·
 [Wire EXEC axiom audit](../../../../tests/servers/redis-data/WireClockedExecGeneratedAxioms.lean) ·
 [Wire EXEC runtime probe](../../../../tests/servers/redis-data/probe_stream_clocked_exec_wire.py) ·
+[Evidence TOML (mixed standalone)](stream-clocked-replay-mixed.toml) ·
+[Definitions (mixed standalone)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Defs.lean) ·
+[Theorems (mixed standalone)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Thms.lean) ·
+[Proofs (mixed standalone)](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Basic.lean) ·
+[Kernel checks (mixed standalone)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Checks.lean) ·
+[Mixed standalone axiom audit](../../../../tests/servers/redis-data/WireClockedReplayMixedAxioms.lean) ·
+[Evidence TOML (mixed typed EXEC)](mixed-exec-batch.toml) ·
+[Definitions (mixed typed EXEC)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Defs.lean) ·
+[Theorems (mixed typed EXEC)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Thms.lean) ·
+[Proofs (mixed typed EXEC)](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Basic.lean) ·
+[Kernel checks (mixed typed EXEC)](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Checks.lean) ·
+[Mixed typed EXEC axiom audit](../../../../tests/servers/redis-data/MixedExecBatchAxioms.lean) ·
 [Typed EXEC profile](typed-exec.md) ·
 [Generated-ID profile](stream-generated-ids.toml) ·
 [Wire stream profile](wire-streams.md)
@@ -688,37 +717,382 @@ lake env lean tests/servers/redis-data/WireClockedExecGeneratedAxioms.lean
 cd tests/servers/redis-data && python3 -B probe_stream_clocked_exec_wire.py
 ```
 
+## Mixed standalone wire replay (PR #9039)
+
+[PR #9039](https://github.com/hiloopai/silmaril-lean/pull/9039)
+([`af6b3df64a99fe3ff6aa8f42a955ea0af69ae5aa`](https://github.com/hiloopai/silmaril-lean/commit/af6b3df64a99fe3ff6aa8f42a955ea0af69ae5aa),
+[stream-clocked-replay-mixed.toml](stream-clocked-replay-mixed.toml)) adds a
+mixed standalone wire replay profile in namespace
+`Silmaril.Servers.Redis.Data.Stream.Generated.ClockedReplay.Mixed`
+([Defs.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Defs.lean),
+[Thms.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Thms.lean),
+[Proofs](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Basic.lean),
+[Checks.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Checks.lean)).
+It combines clocked generated `XADD` (`StreamArgv.ClockedGenerated.decode`:
+bare `*` or canonical `<ms>-*`, optional `NOMKSTREAM`) with clock-free base
+`WireHistory` commands (lists, hashes/counted hashes, and sets) on a single
+shared `Data.Store`, with no transactions (`MULTI`/`EXEC`).
+
+### Argv-byte routing, timestamp-only schedule, and shared-store type conflicts
+
+- **Router classifies from command bytes (`classifyArgv`, `decode_disjoint`):**
+  Each wire frame is parsed by `Redis.Wire.readFrame` (admitting both inline
+  and RESP2 multibulk encodings), and `classifyArgv (argv : List Bytes) : Option Classified`
+  determines the command family strictly from the decoded command bytes—never
+  from a caller-supplied family tag:
+  - It tries `StreamArgv.ClockedGenerated.decode argv` first (`some (.ok cmd)`
+    → `some (.generated cmd)`; `some (.error _)` → `none`).
+  - Only when `ClockedGenerated.decode argv = none` does it fall back to
+    `WireHistory.decode argv` (`.ok request` → `some (.legacy request)`;
+    `.error _` → `none`).
+  - `decode_disjoint` proves that whenever `WireHistory.decode argv = .ok request`,
+    `StreamArgv.ClockedGenerated.decode argv = none` (by command-name
+    disjointness: `WireHistory.dispatch?` returns `none` on the `XADD` token),
+    so the two decoders never both claim the same argv.
+- **External schedule supplies timestamp only; legacy ignores it:**
+  Both runners (`wireReplay` and `listReplay`) take an external schedule of
+  type `List UInt64`—one command-time snapshot `now` per frame consumed.
+  Generated `XADD` frames execute `Generated.step now store cmd` using `now`,
+  while legacy `WireHistory` frames ignore `now`.
+- **Shared `Data.Store` and cross-family type conflicts:**
+  Generated `XADD` and legacy `WireHistory` commands thread the same
+  `Data.Store`. Writing a stream key with `XADD` and then issuing a list
+  command (`RPUSH`, `LLEN`) on that key returns `.error .wrongType`; conversely,
+  writing a hash key with `HSET` and then issuing `XADD` on that key returns
+  `.error .wrongType`. Distinct keys coexist coherently across families in the
+  final store.
+- **Exact reply list, final store, and remaining suffix:**
+  `decodeStep` / `listDecodeStep` return `Option (Response × Store × Bytes)`,
+  and `wireReplay` / `listReplay` return
+  `Option (List Response × Store × Bytes)`: when all `timestamps.length` frames
+  decode and step, the runners return the exact response list, final `Store`,
+  and exact unconsumed trailing byte `suffix`. Any framing error, unrecognized
+  or malformed argv, or rejected step returns `none`.
+
+### Unconditional `iff` on generated `XADD` + list commands (`listReplay_iff`, `listReplay_agrees`)
+
+- **List-only restriction (`isListRequest`, `listDecodeStep`, `listReplay`):**
+  `isListRequest : WireHistory.Request → Option Data.Lists.Request` accepts
+  only `WireHistory.ofList` requests (`isListRequest_ofList : isListRequest (WireHistory.ofList req) = some req`)
+  and rejects hash, counted-hash, and set requests (`none`). `listDecodeStep`
+  uses the same `Redis.Wire.readFrame` + `classifyArgv` dispatch as
+  `decodeStep`, executing `Generated.step now store cmd` on generated `XADD`
+  and `Data.Lists.step limits store listReq` (functional and total) on list
+  commands.
+- **Unconditional equivalence (`listReplay_iff`):**
+  `ListMixedTraceSpec` is the inductive relational specification whose `.xadd`
+  constructor uses `Generated.step` and whose `.list` constructor uses
+  `Data.Lists.step` directly (not an opaque wrapper around the runner).
+  ```lean
+  theorem listReplay_iff {limits : Limits} {store₀ : Store} {bytes : Bytes}
+      {timestamps : List UInt64} {replies : List Response} {store₁ : Store}
+      {suffix : Bytes} :
+      listReplay limits store₀ bytes timestamps = some (replies, store₁, suffix) ↔
+      ListMixedTraceSpec limits store₀ bytes timestamps replies store₁ suffix
+  ```
+- **Bridge to the broader runner (`listReplay_agrees`, `wireReplay_list_complete`):**
+  `listReplay_agrees` proves that whenever
+  `listReplay limits store₀ bytes timestamps = some (replies, store₁, suffix)`,
+  the broader runner `wireReplay limits store₀ bytes timestamps` succeeds with
+  the exact same `(replies, store₁, suffix)`. As a corollary,
+  `wireReplay_list_complete` yields `wireReplay ... = some (replies, store₁, suffix)`
+  from any `ListMixedTraceSpec` witness.
+
+### Broader runner: sound only for executable legacy outcomes (`wireReplay_forward`)
+
+- **Deterministic legacy step (`legacyStep`):**
+  `wireReplay` dispatches legacy frames through `legacyStep limits store request`,
+  which calls `WireHistory.stepWith limits store request []` (with an empty
+  choice list) and extracts a concrete `Response` via `concretize` /
+  `extractExact` (`Data.Hash.ReplySpec.exact` only).
+  - On list requests, `legacyStep_list` proves `legacyStep` is total and equals
+    `some (Data.Lists.step limits store request)`.
+  - On deterministic hash/set commands whose `ReplySpec` is `.exact` and whose
+    execution does not require choice witnesses (e.g., `HSET`), `legacyStep`
+    returns `some (reply, next)`.
+  - On choice-bearing hash/set operations—hash replies returning `.permutation`,
+    `.randomField`, or `.sample` (e.g., `HGETALL`, `HKEYS`, `HVALS`,
+    `HRANDFIELD`) and set commands requiring choice witnesses (e.g., `SPOP`,
+    `SRANDMEMBER`)—`legacyStep` returns `none` and halts replay.
+- **Soundness only (not complete across choice-bearing hash/set operations):**
+  `legacyStep_sound` proves that any `legacyStep ... = some (reply, next)`
+  satisfies `Data.AdmissibleHistory.atomic limits store request reply next`.
+  Lifting this over a trace, `wireReplay_forward` proves:
+  ```lean
+  theorem wireReplay_forward {limits : Limits} {store₀ : Store} {bytes : Bytes}
+      {timestamps : List UInt64} {replies : List Response} {store₁ : Store}
+      {suffix : Bytes}
+      (h : wireReplay limits store₀ bytes timestamps = some (replies, store₁, suffix)) :
+      MixedTraceSpec limits store₀ bytes timestamps replies store₁ suffix
+  ```
+  where `MixedTraceSpec` uses `Generated.step` on `.xadd` frames and the full
+  relational `Data.AdmissibleHistory.atomic` on `.legacy` frames. Because
+  `MixedTraceSpec` admits choice-bearing hash/set transitions that `legacyStep`
+  rejects with `none`, `wireReplay` is **sound only** for executable legacy
+  outcomes—it is **not** complete with respect to `MixedTraceSpec` across
+  choice-bearing hash/set operations.
+
+### Mixed standalone evidence classes (strictly separated)
+
+1. **Universal Lean theorems**
+   ([Thms.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Thms.lean),
+   proved in
+   [Proofs/.../ClockedReplay/Mixed/Basic.lean](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Basic.lean),
+   axiom-audited by
+   [WireClockedReplayMixedAxioms.lean](../../../../tests/servers/redis-data/WireClockedReplayMixedAxioms.lean)):
+   all eight public theorems (`decode_disjoint`, `legacyStep_list`,
+   `legacyStep_sound`, `wireReplay_forward`, `wireReplay_list_complete`,
+   `isListRequest_ofList`, `listReplay_iff`, `listReplay_agrees`) depend only
+   on standard Lean axioms (`propext`, `Classical.choice`, `Quot.sound`), with
+   no `sorry` and no `native_decide`.
+2. **Concrete kernel-checked Lean witnesses (`Checks.lean`):**
+   Separate from the universal theorems above and from live runtime probes,
+   [`ClockedReplay/Mixed/Checks.lean`](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Checks.lean)
+   contains kernel-checked `theorem` and `example` witnesses (`cbv`, `decide`,
+   `rfl`, `rw`, and concrete applications of `wireReplay_forward`,
+   `listReplay_iff.mp`, `listReplay_iff.mpr`, and `listReplay_agrees`) covering
+   a 4-frame mixed trace with `WRONGTYPE` (`XADD s * f v`, `RPUSH s x` →
+   `WRONGTYPE`, `HSET h f v` → `1`, `RPUSH q x` → `1`), reverse `WRONGTYPE`
+   (`HSET h f v` then `XADD h * f v` → `WRONGTYPE`), legacy-only suffix reads
+   (`LLEN s` → `WRONGTYPE`, `LLEN q` → `1`), inline vs. RESP2 same-trace
+   equality, disjoint dispatch (`XADD` outside `WireHistory.dispatch?`;
+   `RPUSH`/`HSET`/`LLEN` outside `ClockedGenerated.decode`), new vs. old syntax
+   (bare-`*` claimed, explicit-ID `1-1` unclaimed, `RPUSH`/`HSET` accepted by
+   `WireHistory.decode`), clock sensitivity (`1000-0 ≠ 2000-0`), nonempty
+   trailing suffix (`PING\r\n`), concrete `wireReplay_forward`, both directions
+   of `listReplay_iff` plus `listReplay_agrees` on a list-only mixed trace, and
+   cross-family store coherence.
+3. **Source references vs. actual pinned runtime probes:**
+   - [stream-clocked-replay-mixed.toml](stream-clocked-replay-mixed.toml)
+     records source references for `src/t_stream.c` (`streamNextID`,
+     lines 349–358) and `src/networking.c` (`processInlineBuffer`,
+     `processMultibulkBuffer`), while `src/t_list.c` and `src/t_hash.c` are
+     recorded only as stubs (`sha256 = "stub"`, `lines = []`). This is not a C
+     refinement proof.
+   - **No dedicated pinned Redis 8.12.0 runtime probe** is included for this
+     mixed standalone profile: [stream-clocked-replay-mixed.toml](stream-clocked-replay-mixed.toml)
+     has no `[runtime_probes]` section and there is no mixed runtime probe
+     script under `tests/servers/redis-data/`. The pinned Redis 8.12.0 Docker
+     probes listed in the earlier sections cover only the standalone
+     generated-`XADD`, wire generated-`XADD`, typed clean-`EXEC`, and wire
+     clean-`EXEC` tranches—not mixed standalone replay.
+
+```sh
+lake build --wfail +Silmaril.Servers.Redis.Data.Stream.Generated.ClockedReplay.Mixed.Checks
+lake env lean tests/servers/redis-data/WireClockedReplayMixedAxioms.lean
+```
+
+## Typed mixed clean-`EXEC` FIFO batch (PR #9710)
+
+[PR #9710](https://github.com/hiloopai/silmaril-lean/pull/9710)
+([`731859fe742658ab16dba2f983802c61c532e660`](https://github.com/hiloopai/silmaril-lean/commit/731859fe742658ab16dba2f983802c61c532e660),
+[mixed-exec-batch.toml](mixed-exec-batch.toml)) adds a **typed** nonempty mixed
+clean-`EXEC` batch layer in namespace
+`Silmaril.Servers.Redis.Data.Stream.Generated.ClockedReplay.Mixed.Exec`
+([Defs.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Defs.lean),
+[Thms.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Thms.lean),
+[Proofs](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Basic.lean),
+[Checks.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Checks.lean)).
+It combines the PR #9039 shared-`Data.Store` generated-`XADD` + nonblocking-list
+fragment with the `Data.TypedExec` clean-`EXEC` shared-snapshot pattern.
+
+### Nonempty mixed FIFO, one supplied snapshot, and `WRONGTYPE` continuation
+
+- **Explicit syntax guard (`MixedSlot`, `Batch`):**
+  - `MixedSlot` has exactly two constructors:
+    `.generated (cmd : Generated.Command)` and
+    `.list (request : Data.Lists.Request)`.
+    No hash, set, blocking list (`BLPOP`, `BLMOVE`, etc.), or nondeterministic
+    command can appear in a slot. (On the standalone framing bridge below,
+    `FramedSlots` further restricts `.generated` frames to
+    `StreamArgv.ClockedGenerated.decode`—bare `*` and `<ms>-*` `XADD` with
+    optional `NOMKSTREAM`—and `.list` frames to `WireHistory.ofList`, the 18
+    nonblocking `ListArgv.Name` commands.)
+  - `Batch` stores `head : MixedSlot` and `tail : List MixedSlot`, enforcing
+    nonemptiness structurally (`Batch.toList_ne_nil`, `Batch.length_pos`).
+    `TypedExec.Action.exec` takes a plain `List Req`, so nonemptiness is
+    enforced at the `Batch` layer rather than in `TypedExec.Action`.
+- **One supplied snapshot:**
+  A single `now : UInt64` is supplied once for the entire `EXEC` batch.
+  `slotStep limits now store` dispatches `.generated cmd` to
+  `Generated.step now store cmd` (using `now` for bare-`*` stream ID
+  derivation) and `.list request` to `Data.Lists.step limits store request`
+  (ignoring `now`). Both handlers are total deterministic functions.
+  `mixedExecBatch limits now store batch` runs `runSlots` over `batch.toList`,
+  threading `store` sequentially in FIFO order at that same `now` and returning
+  `(List Response × Store)`.
+- **`WRONGTYPE` and later slots:**
+  Both families operate on the same `Data.Store`. Cross-family type conflicts—a
+  stream created by `XADD` followed by `RPUSH` on the same key, or a list
+  created by `RPUSH` followed by `XADD` on the same key—record
+  `.error .wrongType` in that slot's reply, leave the store unchanged at the
+  failing slot, and continue executing all later slots against the threaded
+  store.
+
+### Exact `BatchResult` / `TypedExec.atomicWith` biconditional and list-only clock insensitivity
+
+- **Exact relational/executable equivalence (`mixedExecBatch_iff`, `atomicWith_iff_mixedExecBatch`):**
+  `slotAtomic limits now := State.Atomic.ofFun (slotStep limits now)` and
+  `execAtomic limits now := TypedExec.atomicWith (slotAtomic limits now)`.
+  `BatchResult limits now store₀ batch replies store₁` is defined as
+  `batch.length = replies.length ∧ State.Legal (slotAtomic limits now) store₀ (TypedExec.batchLog batch.toList replies) store₁`,
+  which is definitionally the `.exec` branch of `TypedExec.atomicWith`:
+  - `mixedExecBatch_length` proves `(mixedExecBatch limits now store batch).1.length = batch.length`.
+  - `mixedExecBatch_sound` proves `mixedExecBatch` satisfies `BatchResult`.
+  - `mixedExecBatch_iff` proves `BatchResult limits now store₀ batch replies store₁ ↔ mixedExecBatch limits now store₀ batch = (replies, store₁)`.
+  - `mixedExecBatch_atomicWith` proves `mixedExecBatch` satisfies `TypedExec.atomicWith (slotAtomic limits now) store₀ (.exec batch.toList) (.exec result.1) result.2`.
+  - `atomicWith_iff_mixedExecBatch` gives the direct biconditional for
+    arbitrary `replies` and `store₁`:
+    ```lean
+    theorem atomicWith_iff_mixedExecBatch (limits : Limits) (now : UInt64)
+        (store₀ : Store) (batch : Batch) (replies : List Response) (store₁ : Store) :
+        TypedExec.atomicWith (slotAtomic limits now) store₀
+          (.exec batch.toList) (.exec replies) store₁ ↔
+        mixedExecBatch limits now store₀ batch = (replies, store₁)
+    ```
+- **List-only clock insensitivity (`batchClockFree`, `clockFree_insensitive`):**
+  `isClockSensitive : MixedSlot → Bool` returns `true` for `.generated _` and
+  `false` for `.list _`, so `batchClockFree batch` (decidable) characterizes
+  **list-only** batches (`∀ slot ∈ batch.toList, isClockSensitive slot = false`).
+  `clockFree_insensitive` proves that whenever `batchClockFree batch` holds,
+  `mixedExecBatch limits now₁ store batch = mixedExecBatch limits now₂ store batch`
+  for any two timestamps `now₁`, `now₂`.
+
+### Bridge to standalone `listReplay` (`FramedSlots`, `listReplay_of_framed`) vs. wire `MULTI`/`EXEC` parsing
+
+- **Real structural framing witness (`FramedSlots`):**
+  `FramedSlots : Bytes → List MixedSlot → Bytes → Prop` is an inductive
+  property of the byte stream alone—it does **not** assume replay success:
+  - `.nil suffix : FramedSlots suffix [] suffix`
+  - `.generated`: `Redis.Wire.Frame wire argv`,
+    `StreamArgv.ClockedGenerated.decode argv = some (.ok cmd)`, and
+    `FramedSlots rest slots suffix`
+  - `.list`: `Redis.Wire.Frame wire argv`,
+    `WireHistory.decode argv = .ok (WireHistory.ofList request)`, and
+    `FramedSlots rest slots suffix` (using `decode_disjoint` so
+    `ClockedGenerated.decode` does not claim list frames).
+- **Bridge theorem (`listReplay_of_framed`):**
+  ```lean
+  theorem listReplay_of_framed (limits : Limits) (now : UInt64) (store : Store)
+      (batch : Batch) (bytes suffix : Bytes) (hf : FramedSlots bytes batch.toList suffix) :
+      ClockedReplay.Mixed.listReplay limits store bytes (List.replicate batch.length now) =
+        some ((mixedExecBatch limits now store batch).1,
+              (mixedExecBatch limits now store batch).2,
+              suffix)
+  ```
+  Under `FramedSlots`, replaying the standalone per-slot frames with PR #9039's
+  `listReplay` at the repeated timestamp `List.replicate batch.length now`
+  yields the exact same replies and final store as `mixedExecBatch`, plus the
+  exact untouched `suffix`.
+- **Strict boundary between typed atomic `EXEC`, standalone framing, and wire transaction parsing:**
+  - `mixedExecBatch` / `atomicWith_iff_mixedExecBatch` is a **typed** clean-`EXEC`
+    layer over an already-constructed `Batch`.
+  - `listReplay_of_framed` connects that typed batch to **standalone per-slot
+    wire framing** (`ClockedReplay.Mixed.listReplay`) at a repeated timestamp.
+  - **Wire transaction (`MULTI ... EXEC`) envelope parsing is not provided** in
+    PR #9710: there is no mixed wire `MULTI`/`EXEC` parser here (unlike
+    PR #8982's generated-`XADD`-only `ClockedExec.Wire`), and the typed batch
+    transition does not model concurrent client interleaving, dirty queues,
+    `WATCH`, `DISCARD`, or nondeterministic commands.
+
+### Typed mixed clean-`EXEC` evidence classes (strictly separated)
+
+1. **Universal Lean theorems**
+   ([Thms.lean](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Thms.lean),
+   proved in
+   [Proofs/.../Mixed/Exec/Basic.lean](../../../../Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Basic.lean),
+   axiom-audited by
+   [MixedExecBatchAxioms.lean](../../../../tests/servers/redis-data/MixedExecBatchAxioms.lean)):
+   all seven public theorems (`mixedExecBatch_length`, `mixedExecBatch_sound`,
+   `mixedExecBatch_atomicWith`, `mixedExecBatch_iff`, `clockFree_insensitive`,
+   `atomicWith_iff_mixedExecBatch`, `listReplay_of_framed`) depend only on
+   standard Lean axioms (`propext`, `Classical.choice`, `Quot.sound`), with no
+   `sorry` and no `native_decide`.
+2. **Concrete kernel-checked Lean witnesses (`Checks.lean`):**
+   Separate from the universal theorems above and from live runtime probes,
+   [`ClockedReplay/Mixed/Exec/Checks.lean`](../../../../Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Checks.lean)
+   contains kernel-checked `theorem` and `example` witnesses (`cbv`, `decide`,
+   `rfl`, and theorem applications) covering a 4-slot mixed batch with
+   `WRONGTYPE` (`XADD s * f v` → `1000-0`, `RPUSH s x` → `WRONGTYPE`,
+   `RPUSH q x` → `1`, `LLEN q` → `1`), clock sensitivity (`1000` → `1000-0` vs.
+   `2000` → `2000-0`), a list-only clock-free batch (`0` vs. `9999` via
+   `clockFree_insensitive`), final store threading (`s` stream, `q` list,
+   `other` absent), batch reply length (`4`), reverse `WRONGTYPE` (`RPUSH` then
+   `XADD` on `q`), `WRONGTYPE` store preservation, `mixedExecBatch_atomicWith`,
+   both directions of `mixedExecBatch_iff`, and both directions of
+   `atomicWith_iff_mixedExecBatch`. `Checks.lean` explicitly does **not**
+   instantiate a concrete byte-level `FramedSlots` witness for
+   `listReplay_of_framed` (which is proved generically in `Basic.lean`, while
+   concrete wire framing is exercised in the `ClockedGenerated` and `Mixed`
+   standalone suites).
+3. **Pinned Redis 8.12.0 source reading vs. actual runtime probes:**
+   - [mixed-exec-batch.toml](mixed-exec-batch.toml) records **source-reading**
+     notes pinned at Redis 8.12.0 (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`):
+     `src/t_stream.c` (`streamNextID`, lines 349–358, sha256 recorded),
+     `src/server.c` (`enterExecutionUnit` line 1450, `call()` lines 4222–4290,
+     recorded with `sha256 = "stub"`), `src/multi.c` (`execCommand` lines
+     127–257, `sha256 = "stub"`), and `src/t_list.c` (`sha256 = "stub"`,
+     `lines = []`). This is source reading only, not a C refinement proof.
+   - **No dedicated pinned Redis 8.12.0 runtime probe** is included for
+     `mixed-exec-batch`: [mixed-exec-batch.toml](mixed-exec-batch.toml) has no
+     `[runtime_probes]` section and there is no mixed-`EXEC` runtime probe
+     script under `tests/servers/redis-data/`.
+
+```sh
+lake build --wfail +Silmaril.Servers.Redis.Data.Stream.Generated.ClockedReplay.Mixed.Exec.Checks
+lake env lean tests/servers/redis-data/MixedExecBatchAxioms.lean
+```
+
 ## Exclusions and scope boundaries
 
 Recorded under `[excluded]` in [stream-clocked-replay.toml](stream-clocked-replay.toml),
 [stream-clocked-wire.toml](stream-clocked-wire.toml),
-[stream-clocked-exec.toml](stream-clocked-exec.toml), and
-[stream-clocked-exec-wire.toml](stream-clocked-exec-wire.toml), the following
-remain **outside PR #7932, PR #8008, PR #8044, and PR #8982**:
+[stream-clocked-exec.toml](stream-clocked-exec.toml),
+[stream-clocked-exec-wire.toml](stream-clocked-exec-wire.toml),
+[stream-clocked-replay-mixed.toml](stream-clocked-replay-mixed.toml), and
+[mixed-exec-batch.toml](mixed-exec-batch.toml), the
+following remain **outside PR #7932, PR #8008, PR #8044, PR #8982, PR #9039, and PR #9710**:
 
-- **Transaction lifecycle, dirty queues, general dispatch, and wire reply encoding:**
+- **Transaction lifecycle, wire mixed `MULTI`/`EXEC`, dirty queues, general dispatch, and wire reply encoding:**
   PR #8982 (`ClockedExec.Wire`) covers only the narrow bounded clean-transaction
   prefix (`MULTI` + positive supplied count `n` of generated `XADD` + `EXEC`)
-  in inline/RESP2 encodings returning inner slot replies only. Dirty queues,
-  `WATCH`, `DISCARD`, queue-time admission errors (arity, ACL), general
-  transaction dispatch or refactor, non-`XADD` queued commands, explicit-ID
-  `XADD` inside `EXEC`, wire reply envelope encoding (`+OK`, `+QUEUED`,
-  `*N\r\n`, or RESP-encoded slot replies), and a full connection machine
-  (multi-client, pipeline) are not covered.
-- **Broader wire profiles and non-admitted forms:** `StreamArgv.ClockedGenerated`
-  (PR #8008) is a standalone generated-`XADD`-only serial prefix profile; it
-  does not admit explicit IDs, trim options, other option orders, or other
-  command families, and the broader `StreamArgv`, `WireHistory.Streams`, and
-  `WireExec.Streams` profiles still do not admit bare-`*` (the separately named
-  generated-aware profile in [wire-streams.md](wire-streams.md) covers
-  clock-free `<ms>-*` only). Explicit-ID `XADD` inside `EXEC` is also not
-  modeled in `ClockedExec`.
+  in inline/RESP2 encodings returning inner slot replies only; PR #9039
+  (`ClockedReplay.Mixed`) is strictly standalone with no `MULTI`/`EXEC`
+  wrapping; and PR #9710 (`ClockedReplay.Mixed.Exec`) is **typed-only** with a
+  structural bridge (`listReplay_of_framed`) to standalone per-slot framing and
+  **no** wire `MULTI ... EXEC` envelope parsing. Dirty queues, `WATCH`,
+  `DISCARD`, queue-time admission errors (arity, ACL), general transaction
+  dispatch or refactor, wire mixed-family `EXEC` parsing, nondeterministic
+  hash/set or blocking-list commands inside `EXEC`, explicit-ID `XADD` inside
+  `ClockedExec` / `ClockedExec.Wire`, wire reply envelope encoding (`+OK`,
+  `+QUEUED`, `*N\r\n`, or RESP-encoded slot replies), and a full connection
+  machine (multi-client, pipeline) are not covered.
+- **Broader wire profiles, parser scope, and choice-bearing legacy completeness:**
+  Neither `StreamArgv.ClockedGenerated` (PR #8008) nor `ClockedReplay.Mixed`
+  (PR #9039) is a full Redis command parser or full coverage profile:
+  - `StreamArgv.ClockedGenerated` is a standalone generated-`XADD`-only serial
+    prefix profile; it does not admit explicit IDs, trim options, other option
+    orders, or other command families.
+  - `ClockedReplay.Mixed` combines only `ClockedGenerated` generated `XADD`
+    with base `WireHistory` (lists, hashes/counted hashes, sets); it excludes
+    explicit-ID `XADD`, generated trim (`MAXLEN`/`MINID`), strings, sorted
+    sets, bitmaps, keyspace, foundation, and other command families. Moreover,
+    its broader runner `wireReplay` is sound only for executable deterministic
+    legacy outcomes (`wireReplay_forward`) and is not complete across
+    choice-bearing hash/set operations (`HGETALL`, `HKEYS`, `HVALS`,
+    `HRANDFIELD`, `SPOP`, `SRANDMEMBER`).
+  - The broader `StreamArgv`, `WireHistory.Streams`, and `WireExec.Streams`
+    profiles still do not admit bare-`*` (the separately named generated-aware
+    profile in [wire-streams.md](wire-streams.md) covers clock-free `<ms>-*`
+    only). Explicit-ID `XADD` inside `EXEC` is also not modeled in
+    `ClockedExec`.
 - **Full client scheduling / concurrent interleaving:** standalone replay
   consumes a predefined serial order with externally supplied timestamps, and
-  `ClockedExec` models a single atomic outer `EXEC` batch; concurrent client
-  interleaving across `EXEC` boundaries, multi-client scheduling, reordered
-  schedules, and a general transaction refactor remain outside these tranches
-  (the serial order cut boundary is witnessed in `ClockedGenerated/Checks.lean`).
+  `ClockedExec` / `ClockedReplay.Mixed.Exec` model a single atomic outer `EXEC`
+  batch at one supplied snapshot; concurrent client interleaving across `EXEC`
+  boundaries, multi-client scheduling, reordered schedules, and a general
+  transaction refactor remain outside these tranches (the serial order cut
+  boundary is witnessed in `ClockedGenerated/Checks.lean`).
 - **Raw Redis time-trace extraction:** timestamps are explicit `UInt64` /
   `List UInt64` inputs supplied to `replayTrace` / `wireReplay` / `execBatch`,
   not extracted from live Redis wire captures or server internals.

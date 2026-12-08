@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Extremum.Keyword.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Catch.SequenceAssignment.Defs
 public import Silmaril.Languages.Starlark.Frontend.Identifier.Defs
 
 @[expose] public section
@@ -33,6 +34,8 @@ lose the source value kind (e.g. generic index-range faults), implementation
 limits, and rejected or unsupported operations must not become messages. -/
 def errorBytes? : Error → Option (Array UInt8)
   | .explicitFail bytes => some bytes
+  | .unpackArity want got => SequenceAssignment.arityBytes? want got
+  | .unpackTarget value => SequenceAssignment.targetBytes? value
   | .uninitialized ⟨.local, name⟩ =>
     if Frontend.isAsciiIdentifierWith .pinnedGo name then some (localReadMessage name) else none
   | .scalarOperation (.zeroDivisor .floorDiv) => some "floored division by zero".toUTF8.data

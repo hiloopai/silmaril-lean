@@ -36,27 +36,27 @@ theorem lz4Hadoop_lawful : lz4Hadoop.Lawful := by
 
 /-- The legacy LZ4 reader is a sound decoder. -/
 theorem lz4Hadoop_sound (budget : Nat) :
-    (Impl.ofFunction (Lz4Hadoop.decode budget)).DecodeSound lz4Hadoop := by
+    (Run.ofFunction (Lz4Hadoop.decode budget)).DecodeSound lz4Hadoop := by
   apply Proofs.Formats.Compression.Lossless.Codecs.lz4Hadoop_sound
 
 /-- The LZ4_RAW reader is a sound decoder (lawfulness open). -/
 theorem lz4Raw_sound (bounds : Lz4Raw.Bounds) :
-    (Impl.ofFunction (Lz4Raw.decode bounds)).DecodeSound lz4Raw := by
+    (Run.ofFunction (Lz4Raw.decode bounds)).DecodeSound lz4Raw := by
   apply Proofs.Formats.Compression.Lossless.Codecs.lz4Raw_sound
 
 /-- The raw Snappy reader is a sound decoder (lawfulness open). -/
 theorem snappy_sound (limit : Nat) :
-    (Impl.ofFunction (Snappy.decode limit)).DecodeSound snappy := by
+    (Run.ofFunction (Snappy.decode limit)).DecodeSound snappy := by
   apply Proofs.Formats.Compression.Lossless.Codecs.snappy_sound
 
 /-- The exact-frame ZSTD reader at the RFC Huffman profile is a sound decoder (lawfulness open). -/
-theorem zstd_sound {limits : Zstd.CheckedFrame.Huffman.Limits} (tree : limits.tree = Zstd.Format.rfcTree) :
-    (Impl.ofFunction (Zstd.CheckedFrame.Huffman.decode limits)).DecodeSound zstd := by
-  apply Proofs.Formats.Compression.Lossless.Codecs.zstd_sound; assumption
+theorem zstdOneFrame_sound {limits : Zstd.CheckedFrame.Huffman.Limits} (tree : limits.tree = Zstd.Format.rfcTree) :
+    (Run.ofFunction (Zstd.CheckedFrame.Huffman.decode limits)).DecodeSound zstdOneFrame := by
+  apply Proofs.Formats.Compression.Lossless.Codecs.zstdOneFrame_sound; assumption
 
 /-- The one-member stored-block GZIP encoder is a sound encoder. -/
 theorem gzip_encoder_sound :
-    (Impl.ofFunction (ε := Unit) (fun plain => .ok (Gzip.encoder plain))).EncodeSound gzipFile := by
+    (Run.ofFunction (ε := Unit) (fun plain => .ok (Gzip.encoder plain))).EncodeSound gzipFile := by
   apply Proofs.Formats.Compression.Lossless.Codecs.gzip_encoder_sound
 
 /-- Any sound GZIP decoder recovers the plaintext from the encoder output. -/

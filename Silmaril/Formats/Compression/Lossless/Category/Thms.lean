@@ -12,37 +12,41 @@ public section
 
 namespace Silmaril.Formats.Compression.Lossless
 
+universe u
+
+variable {α : Type u}
+
 open CategoryTheory
 
 /-- The identity morphism renames along the identity. -/
-theorem id_rename (A : NamedFamily) : (𝟙 A : NamedFamily.Hom A A).rename = id := by
+theorem id_rename (A : NamedFamily α) : (𝟙 A : NamedFamily.Hom A A).rename = id := by
   apply Proofs.Formats.Compression.Lossless.Category.id_rename
 
 /-- Composition composes renamings. -/
-theorem comp_rename {A B C : NamedFamily} (f : A ⟶ B) (g : B ⟶ C) :
+theorem comp_rename {A B C : NamedFamily α} (f : A ⟶ B) (g : B ⟶ C) :
     (f ≫ g : NamedFamily.Hom A C).rename = (g : NamedFamily.Hom B C).rename ∘ (f : NamedFamily.Hom A B).rename := by
   apply Proofs.Formats.Compression.Lossless.Category.comp_rename
 
 /-- The base-name functor is faithful. -/
-theorem names_faithful {A B : NamedFamily} {f g : A ⟶ B} (h : names.map f = names.map g) : f = g := by
+theorem names_faithful {A B : NamedFamily α} {f g : A ⟶ B} (h : names.map f = names.map g) : f = g := by
   apply Proofs.Formats.Compression.Lossless.Category.names_faithful; assumption
 
 /-- Identities are exact renamings. -/
-theorem exact_id (A : NamedFamily) : (𝟙 A : NamedFamily.Hom A A).Exact := by
+theorem exact_id (A : NamedFamily α) : (𝟙 A : NamedFamily.Hom A A).Exact := by
   apply Proofs.Formats.Compression.Lossless.Category.exact_id
 
 /-- Exact renamings compose. -/
-theorem exact_comp {A B C : NamedFamily} {f : A ⟶ B} {g : B ⟶ C}
+theorem exact_comp {A B C : NamedFamily α} {f : A ⟶ B} {g : B ⟶ C}
     (hf : (f : NamedFamily.Hom A B).Exact) (hg : (g : NamedFamily.Hom B C).Exact) :
     (f ≫ g : NamedFamily.Hom A C).Exact := by
   apply Proofs.Formats.Compression.Lossless.Category.exact_comp <;> assumption
 
 /-- Exact renamings are isomorphisms. -/
-theorem exact_isIso {A B : NamedFamily} {f : A ⟶ B} (hf : (f : NamedFamily.Hom A B).Exact) : IsIso f := by
+theorem exact_isIso {A B : NamedFamily α} {f : A ⟶ B} (hf : (f : NamedFamily.Hom A B).Exact) : IsIso f := by
   apply Proofs.Formats.Compression.Lossless.Category.exact_isIso; assumption
 
 /-- Isomorphisms are exact renamings. -/
-theorem iso_exact {A B : NamedFamily} (i : A ≅ B) : (i.hom : NamedFamily.Hom A B).Exact := by
+theorem iso_exact {A B : NamedFamily α} (i : A ≅ B) : (i.hom : NamedFamily.Hom A B).Exact := by
   apply Proofs.Formats.Compression.Lossless.Category.iso_exact
 
 section PMap
@@ -50,21 +54,21 @@ section PMap
 variable {K : Type}
 
 /-- Support inclusion preserves identities. -/
-theorem inclusion_refl (P : PMap K) : inclusion (le_refl P) = 𝟙 (ofPMap P) := by
+theorem inclusion_refl (P : PMap α K) : inclusion (le_refl P) = 𝟙 (ofPMap P) := by
   apply Proofs.Formats.Compression.Lossless.Category.inclusion_refl
 
 /-- Support inclusion preserves composition. -/
-theorem inclusion_trans {P Q R : PMap K} (pq : P ≤ Q) (qr : Q ≤ R) :
+theorem inclusion_trans {P Q R : PMap α K} (pq : P ≤ Q) (qr : Q ≤ R) :
     inclusion (pq.trans qr) = inclusion pq ≫ inclusion qr := by
   apply Proofs.Formats.Compression.Lossless.Category.inclusion_trans
 
 /-- Support inclusion renames along the identity on ambient names. -/
-theorem inclusion_rename {P Q : PMap K} (le : P ≤ Q) (k : (ofPMap P).Names) :
+theorem inclusion_rename {P Q : PMap α K} (le : P ≤ Q) (k : (ofPMap P).Names) :
     ((inclusion le : NamedFamily.Hom _ _).rename k).1 = k.1 := by
   apply Proofs.Formats.Compression.Lossless.Category.inclusion_rename
 
 /-- A morphism renaming along the identity on ambient names reflects the order: the partial-map poset is exactly the inclusion-on-support morphisms. -/
-theorem le_of_inclusion {P Q : PMap K} (f : ofPMap P ⟶ ofPMap Q)
+theorem le_of_inclusion {P Q : PMap α K} (f : ofPMap P ⟶ ofPMap Q)
     (along : ∀ k, ((f : NamedFamily.Hom _ _).rename k).1 = k.1) : P ≤ Q := by
   apply Proofs.Formats.Compression.Lossless.Category.le_of_inclusion; assumption
 

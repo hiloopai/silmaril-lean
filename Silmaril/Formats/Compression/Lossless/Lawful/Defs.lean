@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Compression.Lossless.Order.Defs
+public import Silmaril.Formats.Compression.Lossless.Rel.Defs
 
 /-! # Lawful (lossless) extensions and relational implementation validity
 
@@ -8,8 +9,9 @@ An `Extension` relates stored bytes to plain bytes. Extensions form a complete
 lattice under inclusion (`Lossless.Order`). That lattice is the **relation**
 layer; it says nothing about losslessness.
 
-An extension is **lawful** when it is right-unique from stored to plain: two
-plaintexts admitted by the same stored bytes are equal. One plaintext may have
+An extension is **lawful** when it is right-unique from stored to plain
+(`Rel.Lawful`, generic in the plaintext type): two plaintexts admitted by the
+same stored bytes are equal. One plaintext may have
 many stored forms. Lawfulness is not closed under the relation lattice:
 
 - Meets are lawful as soon as one argument is. An arbitrary meet is lawful if
@@ -25,8 +27,9 @@ many stored forms. Lawfulness is not closed under the relation lattice:
 The partial↔total bottom-fill adjunctions use only the order and `⊥`, which is
 lawful, so they need no joins of lawful extensions.
 
-**Implementations** are relations, possibly nondeterministic, from inputs to
-`Except` outcomes. Soundness constrains only successful outcomes:
+**Implementations** (`Run ε I O`) are relations, possibly nondeterministic, from
+inputs to `Except` outcomes. A decoder runs `Bytes → α`, an encoder `α → Bytes`;
+`Impl ε` is the byte-to-byte instance. Soundness constrains only successful outcomes:
 
 - a decoder is sound for `e` when every `.ok plain` it may return for `stored`
   lies in the decode fibre, `e stored plain`;
@@ -41,61 +44,54 @@ functions. -/
 
 namespace Silmaril.Formats.Compression.Lossless
 
-namespace Extension
-
-/-- Right-unique from stored to plain: losslessness of the denotation. -/
-def Lawful (e : Extension) : Prop :=
-  ∀ stored plain plain', e stored plain → e stored plain' → plain = plain'
-
-/-- No stored bytes admitted by both denote different plaintexts. -/
-def Compatible (e f : Extension) : Prop :=
-  ∀ stored plain plain', e stored plain → f stored plain' → plain = plain'
-
-end Extension
+universe u v w
 
 /-- A possibly nondeterministic implementation: the outcomes it may produce for an input. -/
-abbrev Impl (ε : Type) := List UInt8 → Except ε (List UInt8) → Prop
+abbrev Run (ε : Type u) (I : Type v) (O : Type w) := I → Except ε O → Prop
 
-namespace Impl
+/-- Byte-to-byte implementations. -/
+abbrev Impl (ε : Type) := Run ε Bytes Bytes
 
-variable {ε : Type}
+namespace Run
+
+variable {ε : Type u} {α : Type v} {I : Type v} {O : Type w}
 
 /-- A decoder's successful results lie in the decode fibre of the stored bytes. -/
-def DecodeSound (decode : Impl ε) (e : Extension) : Prop :=
-  ∀ stored plain, decode stored (.ok plain) → e stored plain
+def DecodeSound (decode : Run ε Bytes α) (R : Rel α) : Prop :=
+  ∀ stored x, decode stored (.ok x) → R stored x
 
 /-- An encoder's successful results lie in the encode fibre of the plaintext. -/
-def EncodeSound (encode : Impl ε) (e : Extension) : Prop :=
-  ∀ plain stored, encode plain (.ok stored) → e stored plain
+def EncodeSound (encode : Run ε α Bytes) (R : Rel α) : Prop :=
+  ∀ x stored, encode x (.ok stored) → R stored x
 
 /-- Every admitted pair is a possible successful decoder result. -/
-def DecodeComplete (decode : Impl ε) (e : Extension) : Prop :=
-  ∀ stored plain, e stored plain → decode stored (.ok plain)
+def DecodeComplete (decode : Run ε Bytes α) (R : Rel α) : Prop :=
+  ∀ stored x, R stored x → decode stored (.ok x)
 
 /-- At most one outcome per input. -/
-def Deterministic (impl : Impl ε) : Prop :=
+def Deterministic (impl : Run ε I O) : Prop :=
   ∀ input o o', impl input o → impl input o' → o = o'
 
 /-- At least one outcome per input. -/
-def Progress (impl : Impl ε) : Prop := ∀ input, ∃ o, impl input o
+def Progress (impl : Run ε I O) : Prop := ∀ input, ∃ o, impl input o
 
 /-- Decoding any successful encoding may succeed with the original plaintext. -/
-def RoundTrip (encode decode : Impl ε) : Prop :=
-  ∀ plain stored, encode plain (.ok stored) → decode stored (.ok plain)
+def RoundTrip (encode : Run ε α Bytes) (decode : Run ε Bytes α) : Prop :=
+  ∀ x stored, encode x (.ok stored) → decode stored (.ok x)
 
 /-- A deterministic implementation from a function. -/
-def ofFunction (f : List UInt8 → Except ε (List UInt8)) : Impl ε := fun input o => f input = o
+def ofFunction (f : I → Except ε O) : Run ε I O := fun input o => f input = o
 
-/-- A deterministic decoder from a `Checker` (`none` read as the unit error). -/
+/-- A deterministic byte decoder from a `Checker` (`none` read as the unit error). -/
 def ofWhole (run : Checker) : Impl Unit := fun input o =>
   match run input with
   | some out => o = .ok out
   | none => o = .error ()
 
-end Impl
+end Run
 
 /-- Every bound extension of the table is lawful. -/
-def Table.Lawful {Id : Type} (t : Table Id) : Prop :=
+def Table.Lawful {α : Type v} {Id : Type} (t : Table α Id) : Prop :=
   ∀ id e, t.lookup id = some e → e.Lawful
 
 end Silmaril.Formats.Compression.Lossless
