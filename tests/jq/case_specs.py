@@ -1,0 +1,518 @@
+"""Declarative repo-owned test case specifications for the jq 1.8.1 oracle suite.
+
+This module contains only compact, self-contained test inputs and claim metadata.
+Expected observable outputs (exit_code, stdout, stderr) are captured from the
+verified official jqlang/jq jq-1.8.1 release binary by `oracle.py generate` and
+pinned in `fixtures/query.jsonl` and `fixtures/cli.jsonl`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass(frozen=True)
+class CaseSpec:
+    id: str
+    suite: str  # "query" | "cli"
+    family: str
+    description: str
+    argv: list[str]
+    stdin: bytes = b""
+    env: dict[str, str] = field(default_factory=dict)
+    files: dict[str, bytes] = field(default_factory=dict)
+    # Direct query-core invocation payload (for query cases or simple filters):
+    query_filter: str | None = None
+    query_input_json: str | None = None
+    query_env: dict[str, Any] = field(default_factory=dict)
+    # Lean implementation claim metadata:
+    #   query_core:    "claimed" | "diverges" | "unsupported" | "n/a"
+    #   cli_spec:      "claimed" | "parameterized" | "not_modeled" | "n/a"
+    #   cli_jsoncodec: "claimed" | "diverges" | "unsupported" | "n/a"
+    query_core: str = "n/a"
+    cli_spec: str = "n/a"
+    cli_jsoncodec: str = "n/a"
+    divergence_reason: str | None = None
+
+
+def qcase(
+    id: str,
+    family: str,
+    description: str,
+    flt: str,
+    inp: str,
+    *,
+    extra_argv: list[str] | None = None,
+    query_env: dict[str, Any] | None = None,
+    query_core: str = "claimed",
+    cli_jsoncodec: str = "claimed",
+    divergence_reason: str | None = None,
+) -> CaseSpec:
+    """Helper for query-suite cases (compact JSON output, single JSON input)."""
+    argv = ["-c"] + (extra_argv or []) + [flt]
+    return CaseSpec(
+        id=id,
+        suite="query",
+        family=family,
+        description=description,
+        argv=argv,
+        stdin=(inp + "\n").encode("utf-8"),
+        query_filter=flt,
+        query_input_json=inp,
+        query_env=query_env or {},
+        query_core=query_core,
+        cli_spec="claimed",
+        cli_jsoncodec=cli_jsoncodec,
+        divergence_reason=divergence_reason,
+    )
+
+
+def ccase(
+    id: str,
+    family: str,
+    description: str,
+    argv: list[str],
+    stdin: bytes | str = b"",
+    *,
+    env: dict[str, str] | None = None,
+    files: dict[str, bytes | str] | None = None,
+    query_core: str = "claimed",
+    cli_spec: str = "claimed",
+    cli_jsoncodec: str = "claimed",
+    divergence_reason: str | None = None,
+) -> CaseSpec:
+    """Helper for CLI-suite cases."""
+    stdin_bytes = stdin.encode("utf-8") if isinstance(stdin, str) else stdin
+    norm_files: dict[str, bytes] = {}
+    for k, v in (files or {}).items():
+        norm_files[k] = v.encode("utf-8") if isinstance(v, str) else v
+    return CaseSpec(
+        id=id,
+        suite="cli",
+        family=family,
+        description=description,
+        argv=argv,
+        stdin=stdin_bytes,
+        env=env or {},
+        files=norm_files,
+        query_core=query_core,
+        cli_spec=cli_spec,
+        cli_jsoncodec=cli_jsoncodec,
+        divergence_reason=divergence_reason,
+    )
+
+
+QUERY_CASES: list[CaseSpec] = [
+    # --- identity_indexing ---
+    qcase("q.id.object", "identity_indexing", "Identity on sorted object", ".", '{"a":1,"b":true}'),
+    qcase("q.id.null", "identity_indexing", "Identity on null", ".", "null"),
+    qcase("q.field.basic", "identity_indexing", "Simple field lookup", ".foo", '{"foo":42}'),
+    qcase("q.field.quoted", "identity_indexing", "Quoted field with hyphen", '."foo-bar"', '{"foo-bar":"ok"}'),
+    qcase("q.field.nested", "identity_indexing", "Chained nested field lookup", ".a.b.c", '{"a":{"b":{"c":7}}}'),
+    qcase("q.field.missing", "identity_indexing", "Missing field yields null", ".missing", '{"a":1}'),
+    qcase("q.field.on_null", "identity_indexing", "Field on null yields null", ".a.b", "null"),
+    qcase("q.index.pos", "identity_indexing", "Positive array index", ".[1]", "[10,20,30]"),
+    qcase("q.index.neg", "identity_indexing", "Negative array index", ".[-1]", "[10,20,30]"),
+    qcase("q.index.oob", "identity_indexing", "Out-of-bounds array index yields null", ".[9]", "[10,20]"),
+    qcase("q.index.trunc_pos", "identity_indexing", "Positive fractional index truncates toward zero", ".[1.9]", "[10,20,30]"),
+    qcase("q.index.trunc_neg", "identity_indexing", "Negative fractional index truncates toward zero", ".[-1.9]", "[10,20,30]"),
+    qcase("q.slice.array", "identity_indexing", "Array slice [1:3]", ".[1:3]", "[0,1,2,3,4]"),
+    qcase("q.slice.open_end", "identity_indexing", "Array slice open end [2:]", ".[2:]", "[0,1,2,3]"),
+    qcase("q.slice.open_start", "identity_indexing", "Array slice open start [:2]", ".[:2]", "[0,1,2,3]"),
+    qcase("q.slice.neg", "identity_indexing", "Array slice negative start [-2:]", ".[-2:]", "[0,1,2,3]"),
+    qcase("q.slice.frac", "identity_indexing", "Array slice floor(start)/ceil(end)", ".[1.2:2.1]", "[0,1,2,3,4]"),
+    qcase("q.slice.string_unicode", "identity_indexing", "Unicode codepoint string slice", ".[1:3]", '"aé😀z"'),
+    qcase("q.iter.array", "identity_indexing", "Array iterator .[]", ".[]", "[1,2,3]"),
+    qcase("q.iter.object_sorted", "identity_indexing", "Object iterator on sorted keys", ".[]", '{"a":1,"b":2}'),
+    qcase("q.postfix.chain", "identity_indexing", "Chained field and index", ".a[1].b", '{"a":[{"b":1},{"b":2}]}'),
+
+    # --- pipe_comma_precedence ---
+    qcase("q.comma.basic", "pipe_comma_precedence", "Comma produces multiple outputs", ".a, .b", '{"a":1,"b":2}'),
+    qcase("q.prec.comma_before_pipe", "pipe_comma_precedence", "Comma binds tighter than pipe", ".a, .b | . + 10", '{"a":1,"b":2}'),
+    qcase("q.prec.pipe_chain", "pipe_comma_precedence", "Chained pipe evaluation", "1 | . + 2 | . * 3", "null"),
+    qcase("q.prec.parens_comma", "pipe_comma_precedence", "Parenthesized comma inside pipe", "(1, 2) | (. * 10, . * 100)", "null"),
+
+    # --- literals_escapes ---
+    qcase("q.lit.primitives", "literals_escapes", "Primitive literals via comma", "null, true, false, 0, -42, 1.5", "null"),
+    qcase("q.lit.string_escapes", "literals_escapes", "String escapes and surrogate pair", '"a\\nb\\t\\u0041\\uD83D\\uDE00"', "null"),
+
+    # --- constructors ---
+    qcase("q.ctor.array_empty", "constructors", "Empty array constructor", "[]", "null"),
+    qcase("q.ctor.array_collect", "constructors", "Array constructor collects stream", "[.[] | . + 1]", "[1,2,3]"),
+    qcase("q.ctor.obj_empty", "constructors", "Empty object constructor", "{}", "null"),
+    qcase("q.ctor.obj_shorthand", "constructors", "Object shorthand {a, b}", "{a, b}", '{"a":1,"b":2,"c":3}'),
+    qcase("q.ctor.obj_computed_key", "constructors", "Object computed key", "{(.k): .v}", '{"k":"x","v":9}'),
+    qcase("q.ctor.obj_dict_pipe", "constructors", "Pipe inside object value (DictExpr)", "{a: .x | . + 1}", '{"x":5}'),
+    qcase("q.ctor.obj_cartesian", "constructors", "Cartesian product in object constructor", "{a: (1, 2), b: (3, 4)}", "null"),
+    qcase("q.ctor.obj_dup_key", "constructors", "Last-wins duplicate keys in object constructor", "{a: 1, a: 2}", "null"),
+
+    # --- error_handling ---
+    qcase("q.err.field_on_num", "error_handling", "Field access on number is runtime error", ".foo", "42"),
+    qcase("q.err.opt_field", "error_handling", "Optional field access suppresses error", ".foo?", "42"),
+    qcase("q.err.opt_iter", "error_handling", "Optional iterator suppresses error", ".[]?", "42"),
+    qcase("q.err.try_catch", "error_handling", "try/catch intercepts runtime error", 'try .foo catch "caught"', "42"),
+    qcase("q.err.try_partial_stream", "error_handling", "try/catch preserves outputs emitted before error", 'try (1, .foo, 2) catch "err"', "42"),
+    qcase("q.err.error_builtin", "error_handling", "error/1 raises runtime error", 'error("boom")', "null"),
+    qcase("q.err.try_error_builtin", "error_handling", "try/catch receives error/1 message", 'try error("boom") catch .', "null"),
+    qcase("q.err.compile_syntax", "error_handling", "Syntax error fails at compile time (exit 3)", ". +", "null"),
+
+    # --- control_flow ---
+    qcase("q.ctrl.empty", "control_flow", "empty produces zero outputs", "empty", "1"),
+    qcase("q.ctrl.select", "control_flow", "select filters stream", "[.[] | select(. > 2)]", "[1,2,3,4]"),
+    qcase("q.ctrl.if_elif_else", "control_flow", "if/elif/else chain", 'if . > 0 then "pos" elif . < 0 then "neg" else "zero" end', "-3"),
+    qcase("q.ctrl.if_no_else", "control_flow", "if without else defaults to identity", 'if . > 0 then "pos" end', "-3"),
+    qcase("q.ctrl.alt_null_false", "control_flow", "Defined-or // skips null and false", '(null // "a"), (false // "b"), (0 // "c"), ("" // "d")', "null"),
+    qcase("q.ctrl.alt_empty", "control_flow", "Defined-or // falls back on empty", 'empty // "fallback"', "null"),
+    qcase("q.ctrl.and_or_short_circuit", "control_flow", "and/or short-circuit before error", '(false and error("no")), (true or error("no"))', "null"),
+    qcase("q.ctrl.not", "control_flow", "not on falsy and truthy values", "[null, false, true, 0, \"\", []] | map(not)", "null"),
+
+    # --- comparisons ---
+    qcase("q.cmp.type_order", "comparisons", "jq total order across JSON types", '[null < false, false < true, true < 0, 0 < "", "" < [], [] < {}]', "null"),
+    qcase("q.cmp.num_eq", "comparisons", "Numeric equality 1 == 1.0", "[1 == 1.0, 1 != 2, -0 == 0]", "null"),
+    qcase("q.cmp.array_lex", "comparisons", "Lexicographic array comparison", "[[1,2] < [1,3], [1,2] < [1,2,0], [1,2] == [1,2]]", "null"),
+    qcase("q.cmp.obj_eq", "comparisons", "Object equality is key-order independent", '{"a":1,"b":2} == {"b":2,"a":1}', "null"),
+
+    # --- arithmetic ---
+    qcase("q.arith.prec", "arithmetic", "Arithmetic precedence and unary minus", "[1 + 2 * 3, (1 + 2) * 3, -(1 + 2), 10 - 3 - 2]", "null"),
+    qcase("q.arith.add_overload", "arithmetic", "Overloaded + on null, string, array, object", '[null + 1, 1 + null, "a" + "b", [1] + [2,3], {"a":1} + {"b":2}, {"a":1} + {"a":2}]', "null"),
+    qcase("q.arith.sub_array", "arithmetic", "Array subtraction removes matching elements", "[1,2,3,2,1] - [2]", "null"),
+    qcase("q.arith.mul_string", "arithmetic", "String repetition and negative multiplier yields null", '["ab" * 3, "ab" * 0, "ab" * -1]', "null"),
+    qcase("q.arith.mul_object", "arithmetic", "Recursive object merge with *", '{"a":{"x":1},"b":2} * {"a":{"y":3}}', "null"),
+
+    # --- builtins_core ---
+    qcase("q.builtin.type", "builtins_core", "type on all 6 JSON types", "[null, false, 1, \"s\", [], {}] | map(type)", "null"),
+    qcase("q.builtin.length", "builtins_core", "length on null, string (Unicode), array, object, negative num", '[null, "aé😀", [1,2], {"a":1,"b":2}, -5] | map(length)', "null"),
+    qcase("q.builtin.keys_sorted", "builtins_core", "keys returns sorted object keys and array indices", '[({"b":1,"a":2} | keys), ([10,20,30] | keys)]', "null"),
+    qcase("q.builtin.values", "builtins_core", "values filters out null", "[1, null, false, 0, null] | [.[] | values]", "null"),
+    qcase("q.builtin.has", "builtins_core", "has on object and array", '[({"a":1} | has("a")), ({"a":1} | has("b")), ([10,20] | has(1)), ([10,20] | has(-1))]', "null"),
+    qcase("q.builtin.map", "builtins_core", "map transforms array elements", "map(. * 2)", "[1,2,3]"),
+    qcase("q.builtin.first_last", "builtins_core", "first/last 0-arity and 1-arity", "[first, last, first(.[] | select(. > 1)), last(.[] | select(. < 3))]", "[1,2,3]"),
+    qcase("q.builtin.reverse", "builtins_core", "reverse on array", "reverse", "[1,2,3]"),
+
+    # --- variables ---
+    qcase(
+        "q.var.arg_str",
+        "variables",
+        "External string variable via --arg",
+        "$x",
+        "null",
+        extra_argv=["--arg", "x", "hello"],
+        query_env={"x": "hello"},
+    ),
+    qcase(
+        "q.var.argjson_num",
+        "variables",
+        "External JSON variable via --argjson",
+        "$n + 1",
+        "null",
+        extra_argv=["--argjson", "n", "41"],
+        query_env={"n": 41},
+    ),
+
+    # --- numbers_ieee754 (explicitly divergent from exact decimal) ---
+    qcase(
+        "q.num.ieee754_large_int",
+        "numbers_ieee754",
+        "IEEE-754 binary64 precision loss above 2^53",
+        "9007199254740993 + 1",
+        "null",
+        query_core="diverges",
+        cli_jsoncodec="diverges",
+        divergence_reason="jq 1.8.1 uses IEEE-754 binary64 for arithmetic; Formats.Jq Num and Lean.JsonNumber use exact decimal.",
+    ),
+    qcase(
+        "q.num.ieee754_float_add",
+        "numbers_ieee754",
+        "IEEE-754 binary64 0.1 + 0.2 representation",
+        "0.1 + 0.2",
+        "null",
+        query_core="diverges",
+        cli_jsoncodec="diverges",
+        divergence_reason="jq 1.8.1 binary64 yields 0.30000000000000004; Formats.Jq exact decimal yields 0.3.",
+    ),
+
+    # --- key_order_dup (explicitly divergent on Lean.Json carrier) ---
+    qcase(
+        "q.obj.keys_unsorted_order",
+        "key_order_dup",
+        "keys_unsorted preserves insertion order in jq 1.8.1",
+        "keys_unsorted",
+        '{"b":1,"a":2}',
+        query_core="diverges",
+        cli_jsoncodec="diverges",
+        divergence_reason="Lean.Json.obj sorts keys in Ord String tree order; Json.Tree.Rfc preserves insertion order.",
+    ),
+    qcase(
+        "q.obj.dup_input_keys",
+        "key_order_dup",
+        "Duplicate keys in JSON input collapse last-wins in jq 1.8.1",
+        ".",
+        '{"a":1,"a":2}',
+        query_core="diverges",
+        cli_jsoncodec="diverges",
+        divergence_reason="Lean.Json.parse rejects duplicate object keys (exit 5) instead of jq 1.8.1 last-wins.",
+    ),
+
+    # --- unsupported_query (explicitly deferred in Formats.Jq PR #9676) ---
+    qcase(
+        "q.unsup.def",
+        "unsupported_query",
+        "User-defined filter def",
+        "def inc: . + 1; inc",
+        "5",
+        query_core="unsupported",
+        divergence_reason="def is explicitly rejected with ParseError.unsupported in Formats.Jq core slice.",
+    ),
+    qcase(
+        "q.unsup.as_binding",
+        "unsupported_query",
+        "Variable binding via as",
+        ". as $x | $x + 1",
+        "5",
+        query_core="unsupported",
+        divergence_reason="as binding/destructuring is deferred in Formats.Jq core slice.",
+    ),
+    qcase(
+        "q.unsup.reduce",
+        "unsupported_query",
+        "reduce aggregation",
+        "reduce .[] as $x (0; . + $x)",
+        "[1,2,3,4]",
+        query_core="unsupported",
+        divergence_reason="reduce is deferred in Formats.Jq core slice.",
+    ),
+    qcase(
+        "q.unsup.update_assign",
+        "unsupported_query",
+        "Update assignment operator |=",
+        ".a |= . + 1",
+        '{"a":1}',
+        query_core="unsupported",
+        divergence_reason="Update/assignment operators are deferred in Formats.Jq core slice.",
+    ),
+    qcase(
+        "q.unsup.recurse_dotdot",
+        "unsupported_query",
+        "Recursive descent ..",
+        "[.. | select(type == \"number\")]",
+        '{"a":[1,{"b":2}]}',
+        query_core="unsupported",
+        divergence_reason="Recursive descent (..) is deferred in Formats.Jq core slice.",
+    ),
+    qcase(
+        "q.unsup.string_interp",
+        "unsupported_query",
+        "String interpolation \\(...)",
+        '"x=\\(.a)"',
+        '{"a":7}',
+        query_core="unsupported",
+        divergence_reason="String interpolation is deferred in Formats.Jq core slice.",
+    ),
+    qcase(
+        "q.unsup.format_base64",
+        "unsupported_query",
+        "Format string @base64",
+        "@base64",
+        '"hi"',
+        query_core="unsupported",
+        divergence_reason="@format strings are deferred in Formats.Jq core slice.",
+    ),
+    qcase(
+        "q.unsup.div",
+        "unsupported_query",
+        "Division operator /",
+        "10 / 4",
+        "null",
+        query_core="unsupported",
+        divergence_reason="Division (/) is deferred in Formats.Jq core slice.",
+    ),
+    qcase(
+        "q.unsup.mod",
+        "unsupported_query",
+        "Modulo operator %",
+        "10 % 3",
+        "null",
+        query_core="unsupported",
+        divergence_reason="Modulo (%) is deferred in Formats.Jq core slice.",
+    ),
+]
+
+
+CLI_CASES: list[CaseSpec] = [
+    # --- cli_argv_options ---
+    ccase("cli.opt.version", "cli_argv_options", "-V prints pinned version and exits 0", ["-V"], query_core="n/a"),
+    ccase("cli.opt.version_early_exit", "cli_argv_options", "-V exits 0 before later invalid flags", ["-V", "--not-a-real-flag"], query_core="n/a"),
+    ccase("cli.opt.unknown_flag", "cli_argv_options", "Unknown long flag exits 2 with usage stderr", ["--not-a-real-flag", "."], "1\n", query_core="n/a"),
+    ccase("cli.opt.double_dash", "cli_argv_options", "-- terminates option scanning", ["-c", "--", "."], "42\n"),
+    ccase("cli.opt.dash_stdin_file", "cli_argv_options", "'-' input file reads stdin", ["-c", ".", "-"], "42\n"),
+    ccase("cli.opt.short_cluster", "cli_argv_options", "Short option cluster -nc", ["-nc", "null"], ""),
+    ccase("cli.opt.indent_invalid", "cli_argv_options", "--indent 8 is out of range and exits 2", ["--indent", "8", "."], "1\n", query_core="n/a"),
+    ccase("cli.opt.default_filter_pipes", "cli_argv_options", "Omitted filter on non-TTY pipes defaults to '.'", ["-c"], "123\n"),
+
+    # --- cli_input_modes ---
+    ccase("cli.in.multi_json", "cli_input_modes", "Multi-value JSON stream on stdin", ["-c", "."], "1 2\n3\n"),
+    ccase("cli.in.null_input", "cli_input_modes", "-n feeds null and ignores stdin", ["-n", "-c", "."], "not json\n"),
+    ccase("cli.in.slurp_multi", "cli_input_modes", "-s slurps multiple JSON values into array", ["-s", "-c", "."], "1 2 3\n"),
+    ccase("cli.in.slurp_empty", "cli_input_modes", "-s on empty stdin produces []", ["-s", "-c", "."], ""),
+    ccase("cli.in.raw_lines", "cli_input_modes", "-R splits lines on LF preserving CR", ["-R", "-c", "."], "a\nb\r\nc"),
+    ccase("cli.in.raw_lines_empty", "cli_input_modes", "-R on empty stdin produces 0 values", ["-R", "-c", "."], ""),
+    ccase("cli.in.raw_slurp", "cli_input_modes", "-Rs reads entire stdin as one string", ["-R", "-s", "-c", "."], "a\nb\n"),
+    ccase("cli.in.raw_slurp_empty", "cli_input_modes", "-Rs on empty stdin produces empty string", ["-R", "-s", "-c", "."], ""),
+    ccase("cli.in.parse_error_fatal", "cli_input_modes", "Malformed JSON stdin exits 5", ["-c", "."], "{"),
+    ccase("cli.in.parse_error_after_valid", "cli_input_modes", "Valid value emitted before subsequent parse error exits 5", ["-c", "."], "1 {\n"),
+    ccase(
+        "cli.in.raw_invalid_utf8",
+        "cli_input_modes",
+        "-R replaces invalid UTF-8 bytes with U+FFFD in jq 1.8.1",
+        ["-R", "-c", "."],
+        b"\xff\n",
+        cli_jsoncodec="diverges",
+        divergence_reason="JsonCodec uses strict String.fromUTF8? and fails instead of U+FFFD replacement.",
+    ),
+
+    # --- cli_output_modes ---
+    ccase("cli.out.pretty_default", "cli_output_modes", "Default 2-space pretty output on sorted object", ["."], '{"a":[1,2],"b":{},"c":[]}\n'),
+    ccase("cli.out.indent_0", "cli_output_modes", "--indent 0 keeps newlines with 0 spaces", ["--indent", "0", "."], '{"a":[1,2]}\n'),
+    ccase("cli.out.indent_4", "cli_output_modes", "--indent 4 uses 4-space indentation", ["--indent", "4", "."], '{"a":[1]}\n'),
+    ccase("cli.out.tab", "cli_output_modes", "--tab uses tab indentation", ["--tab", "."], '{"a":[1]}\n'),
+    ccase("cli.out.indent_neg1_tab", "cli_output_modes", "--indent -1 selects tab indentation", ["--indent", "-1", "."], '{"a":[1]}\n'),
+    ccase("cli.out.indent_last_wins", "cli_output_modes", "Last-wins indentation: --tab -c selects compact", ["--tab", "-c", "."], '{"a":[1]}\n'),
+    ccase("cli.out.sort_keys", "cli_output_modes", "-S sorts object keys", ["-S", "-c", "."], '{"b":1,"a":2}\n'),
+    ccase(
+        "cli.out.preserve_key_order",
+        "cli_output_modes",
+        "Without -S, jq 1.8.1 preserves input object key order",
+        ["-c", "."],
+        '{"b":1,"a":2}\n',
+        cli_jsoncodec="diverges",
+        divergence_reason="Lean.Json.obj stores keys in sorted Ord String order regardless of -S.",
+    ),
+    ccase("cli.out.raw_string", "cli_output_modes", "-r emits unquoted string", ["-r", "."], '"hello\\nworld"\n'),
+    ccase("cli.out.raw_non_string", "cli_output_modes", "-r emits JSON for non-strings", ["-r", "."], "42\n"),
+    ccase("cli.out.join_output", "cli_output_modes", "-j omits trailing newline", ["-j", "."], '"hi"\n'),
+    ccase("cli.out.ascii", "cli_output_modes", "-a escapes non-ASCII and surrogate pairs", ["-a", "-c", "."], '"é😀"\n'),
+    ccase("cli.out.raw_ascii", "cli_output_modes", "-r -a emits JSON-quoted ASCII string", ["-r", "-a", "."], '"é"\n'),
+    ccase("cli.out.raw_output0_ok", "cli_output_modes", "--raw-output0 terminates outputs with NUL", ["--raw-output0", "."], '"a"\n"b"\n'),
+    ccase("cli.out.raw_output0_nul_err", "cli_output_modes", "--raw-output0 rejects string containing NUL (exit 5)", ["--raw-output0", "."], '"a\\u0000b"\n'),
+
+    # --- cli_exit_status ---
+    ccase("cli.exit.e_true", "cli_exit_status", "-e exits 0 on truthy output", ["-e", "-c", "."], "true\n"),
+    ccase("cli.exit.e_false", "cli_exit_status", "-e exits 1 on false output", ["-e", "-c", "."], "false\n"),
+    ccase("cli.exit.e_null", "cli_exit_status", "-e exits 1 on null output", ["-e", "-c", "."], "null\n"),
+    ccase("cli.exit.e_zero", "cli_exit_status", "-e exits 0 on 0 (truthy in jq)", ["-e", "-c", "."], "0\n"),
+    ccase("cli.exit.e_empty_input", "cli_exit_status", "-e exits 4 on no output (empty stdin)", ["-e", "-c", "."], ""),
+    ccase("cli.exit.e_empty_filter", "cli_exit_status", "-e exits 4 on empty filter", ["-e", "-c", "empty"], "true\n"),
+    ccase("cli.exit.e_multi_last_false", "cli_exit_status", "-e tracks last output across multiple inputs (true then false -> 1)", ["-e", "-c", "."], "true\nfalse\n"),
+    ccase("cli.exit.e_multi_preserve_truth", "cli_exit_status", "-e preserves prior truthiness when later input yields empty", ["-e", "-c", "select(. > 0)"], "1\n0\n"),
+    ccase("cli.exit.compile_error", "cli_exit_status", "Compile error exits 3 even with -e", ["-e", ". +"], "1\n"),
+    ccase("cli.exit.halt", "cli_exit_status", "halt exits 0 immediately", ["-n", "halt"], "", query_core="unsupported", divergence_reason="halt/halt_error builtins are deferred in Formats.Jq core slice."),
+    ccase("cli.exit.halt_error_7", "cli_exit_status", "halt_error(7) exits 7", ["-n", '"stop" | halt_error(7)'], "", query_core="unsupported", divergence_reason="halt/halt_error builtins are deferred in Formats.Jq core slice."),
+
+    # --- cli_bindings_files ---
+    ccase("cli.bind.arg_first_wins", "cli_bindings_files", "Duplicate --arg uses first-wins binding", ["-n", "-c", "--arg", "k", "first", "--arg", "k", "second", "$k"], ""),
+    ccase("cli.bind.argjson_invalid", "cli_bindings_files", "Invalid --argjson exits 2", ["-n", "--argjson", "x", "{bad", "$x"], ""),
+    ccase("cli.bind.rawfile", "cli_bindings_files", "--rawfile binds file contents as string", ["-n", "-c", "--rawfile", "txt", "note.txt", "$txt"], "", files={"note.txt": "line1\nline2\n"}),
+    ccase("cli.bind.slurpfile", "cli_bindings_files", "--slurpfile binds array of JSON values from file", ["-n", "-c", "--slurpfile", "xs", "nums.json", "$xs"], "", files={"nums.json": "1\n2\n3\n"}),
+    ccase("cli.bind.args_positional", "cli_bindings_files", "--args populates $ARGS.positional with strings", ["-n", "-c", "$ARGS.positional", "--args", "a", "b"], ""),
+    ccase("cli.bind.jsonargs_positional", "cli_bindings_files", "--jsonargs populates $ARGS.positional with JSON values", ["-n", "-c", "$ARGS.positional", "--jsonargs", "1", "true"], ""),
+    ccase("cli.file.from_file", "cli_bindings_files", "-f loads filter from file", ["-c", "-f", "prog.jq"], "41\n", files={"prog.jq": ". + 1\n"}),
+    ccase("cli.file.multi_input", "cli_bindings_files", "Multiple input files read in order", ["-c", ".", "a.json", "b.json"], "", files={"a.json": "1\n", "b.json": "2\n"}),
+    ccase("cli.file.missing", "cli_bindings_files", "Missing input file exits 2", ["-c", ".", "does-not-exist.json"], ""),
+
+    # --- cli_seq_rfc7464 ---
+    ccase("cli.seq.valid", "cli_seq_rfc7464", "--seq parses RS-delimited values and prefixes RS on output", ["--seq", "-c", "."], b"\x1e1\n\x1e2\n"),
+    ccase("cli.seq.abandon_prefix", "cli_seq_rfc7464", "--seq abandons text before first RS", ["--seq", "-c", "."], b"junk\x1e42\n"),
+    ccase("cli.seq.recovery", "cli_seq_rfc7464", "--seq recovers from malformed record with warning and exit 0", ["--seq", "-c", "."], b"\x1e{bad\n\x1e99\n"),
+    ccase("cli.seq.truncated_prim", "cli_seq_rfc7464", "--seq flags top-level primitive without trailing whitespace", ["--seq", "-c", "."], b"\x1e123"),
+    ccase("cli.seq.slurp_recovery", "cli_seq_rfc7464", "--seq -s slurps valid records while warning on bad record", ["--seq", "-s", "-c", "."], b"\x1e{bad\n\x1e1\n\x1e2\n"),
+
+    # --- cli_stream_pull ---
+    ccase(
+        "cli.stream.n_inputs",
+        "cli_stream_pull",
+        "-n inputs pulls remaining JSON values",
+        ["-n", "-c", "inputs"],
+        "1 2 3\n",
+        query_core="unsupported",
+        divergence_reason="inputs builtin is deferred in Formats.Jq core slice (supported in JsonCodec.identityStreamEngine).",
+    ),
+    ccase(
+        "cli.stream.n_raw_inputs",
+        "cli_stream_pull",
+        "-n -R inputs pulls raw lines via pullMode",
+        ["-n", "-R", "-c", "inputs"],
+        "x\ny\n",
+        query_core="unsupported",
+        divergence_reason="inputs builtin is deferred in Formats.Jq core slice (supported in JsonCodec.identityStreamEngine).",
+    ),
+    ccase(
+        "cli.stream.n_input_eof",
+        "cli_stream_pull",
+        "-n input on empty stdin raises runtime error (exit 5)",
+        ["-n", "-c", "input"],
+        "",
+        query_core="unsupported",
+        divergence_reason="input builtin is deferred in Formats.Jq core slice.",
+    ),
+    ccase(
+        "cli.stream.json_stream",
+        "cli_stream_pull",
+        "--stream emits [path, leaf] and [path] events",
+        ["--stream", "-c", "."],
+        '{"a":[1,2]}\n',
+        cli_jsoncodec="unsupported",
+        divergence_reason="--stream is explicitly rejected by JsonCodec.readJsonInputs.",
+    ),
+    ccase(
+        "cli.stream.stream_errors",
+        "cli_stream_pull",
+        "--stream-errors emits error events for malformed JSON",
+        ["--stream-errors", "-c", "."],
+        "[1,]\n",
+        cli_jsoncodec="unsupported",
+        divergence_reason="--stream-errors is explicitly rejected by JsonCodec.readJsonInputs.",
+    ),
+    ccase(
+        "cli.stream.raw_overrides_stream",
+        "cli_stream_pull",
+        "-R overrides --stream in jq 1.8.1",
+        ["-R", "--stream", "-c", "."],
+        "hello\n",
+    ),
+
+    # --- cli_color_env ---
+    ccase("cli.color.mono", "cli_color_env", "-M disables ANSI escapes", ["-M", "-c", "."], '{"a":1}\n'),
+    ccase(
+        "cli.color.force_ansi",
+        "cli_color_env",
+        "-C forces ANSI color escapes",
+        ["-C", "-c", "."],
+        '{"a":1}\n',
+        cli_jsoncodec="unsupported",
+        divergence_reason="ANSI color escapes are not emitted by JsonCodec.",
+    ),
+    ccase("cli.color.m_overrides_c", "cli_color_env", "-M overrides -C", ["-C", "-M", "-c", "."], '{"a":1}\n'),
+    ccase(
+        "cli.color.c_overrides_no_color",
+        "cli_color_env",
+        "-C overrides non-empty NO_COLOR",
+        ["-C", "-c", "."],
+        '{"a":1}\n',
+        env={"NO_COLOR": "1"},
+        cli_jsoncodec="unsupported",
+        divergence_reason="ANSI color escapes are not emitted by JsonCodec.",
+    ),
+    ccase(
+        "cli.color.invalid_jq_colors",
+        "cli_color_env",
+        "Invalid JQ_COLORS emits non-fatal warning on stderr and exits 0",
+        ["-M", "-c", "."],
+        "1\n",
+        env={"JQ_COLORS": "bad"},
+        cli_spec="parameterized",
+    ),
+]
+
+
+ALL_CASES: list[CaseSpec] = QUERY_CASES + CLI_CASES
