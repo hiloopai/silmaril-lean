@@ -90,6 +90,26 @@ theorem atproto_ordered_roundtrip_with_codec {Link : Type} (cid : CidCodec Link)
     renderCbor? i64Cbor cid tree = some bytes ∧ parseCbor? i64Cbor cid bytes = some tree :=
   Silmaril.Proofs.Formats.Cbor.Drisl.Model.atproto_ordered_roundtrip_with_codec cid tree readCid encodable order
 
+/-- Item level, raw order: an item accepted by the DRISL reader is written back
+unchanged by the order-preserving writer. Reading items is therefore injective. -/
+theorem drisl_emit_readModel {Link : Type} (cid : CidCodec Link)
+    (reencodes : ∀ bytes link, cid.parse? bytes = some link → cid.bytes link = bytes)
+    {value : Value} {tree : Ordered Link} (read : readModel? drislCbor cid value = some tree) :
+    emitModel drislCbor cid false tree = value :=
+  Silmaril.Proofs.Formats.Cbor.Drisl.Model.drisl_emit_read_raw cid reencodes value tree read
+
+/-- Item level, raw order: the order-preserving writer is read back exactly when
+every link reparses. Map order is kept; duplicate keys are checked separately. -/
+theorem drisl_readModel_emit {Link : Type} (cid : CidCodec Link) (tree : Ordered Link)
+    (readCid : ∀ link ∈ links tree, cid.parse? (cid.bytes link) = some link) :
+    readModel? drislCbor cid (emitModel drislCbor cid false tree) = some tree :=
+  Silmaril.Proofs.Formats.Cbor.Drisl.Model.drisl_read_emit_raw cid tree readCid
+
+/-- Validated CIDs reprint as the bytes they were parsed from. -/
+theorem cid_codec_reencodes (profile : CidProfile) (bytes : List UInt8) (link : Cid profile)
+    (read : (Cid.codec profile).parse? bytes = some link) : (Cid.codec profile).bytes link = bytes :=
+  Silmaril.Proofs.Formats.Cbor.Drisl.Model.cid_codec_reencodes profile bytes link read
+
 theorem parseCbor_eq_some_iff {Numeric Link : Type} (numeric : CborCodec Numeric) (cid : CidCodec Link)
     {bytes : List UInt8} {tree : RawJson (Scalar Numeric Link)} :
     parseCbor? numeric cid bytes = some tree ↔

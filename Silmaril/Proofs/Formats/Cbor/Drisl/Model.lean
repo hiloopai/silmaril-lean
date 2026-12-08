@@ -659,4 +659,64 @@ example : (renderCbor? drislCbor (Cid.codec .dasl) unsortedTree).bind
   rw [renderedSame, rendered]
   exact read
 
+section RawReencode
+
+variable {Numeric Link : Type} (numeric : CborCodec Numeric) (cid : CidCodec Link)
+
+mutual
+
+private theorem emit_readModel_raw (leafLaw : LeafReencode numeric cid) (value : Value)
+    (tree : RawJson (Scalar Numeric Link)) (read : readModel? numeric cid value = some tree) :
+    emitModel numeric cid false tree = value := by
+  cases value <;> simp [readModel?, Option.map_eq_some_iff] at read
+  all_goals obtain ⟨child, readChild, rfl⟩ := read
+  all_goals try exact leafLaw _ _ readChild
+  · simp [emitModel, emit_readItems_raw leafLaw _ _ readChild]
+  · simp [emitModel, emit_readEntries_raw leafLaw _ _ readChild]
+
+private theorem emit_readItems_raw (leafLaw : LeafReencode numeric cid) (items : List Value)
+    (tree : RawSyn String (Scalar Numeric Link) .arr) (read : readItems? numeric cid items = some tree) :
+    emitModel numeric cid false tree = items := by
+  cases items with
+  | nil => cases Option.some.inj read; rfl
+  | cons value rest =>
+    obtain ⟨head, readHead, tail, readTail, rfl⟩ := by simpa [readItems?, Option.bind_eq_some_iff] using read
+    simp [emitModel, emit_readModel_raw leafLaw _ _ readHead, emit_readItems_raw leafLaw _ _ readTail]
+
+private theorem emit_readEntries_raw (leafLaw : LeafReencode numeric cid) (entries : List (Value × Value))
+    (tree : RawSyn String (Scalar Numeric Link) .obj)
+    (read : readEntries? numeric cid entries = some tree) :
+    emitModel numeric cid false tree = entries := by
+  cases entries with
+  | nil => cases Option.some.inj read; rfl
+  | cons entry rest =>
+    obtain ⟨key, value⟩ := entry
+    cases key <;> simp [readEntries?, Option.bind_eq_some_iff] at read
+    obtain ⟨name, text, head, readHead, tail, readTail, rfl⟩ := read
+    simp [emitModel, utf8Value, utf8_eq_of_read text, emit_readModel_raw leafLaw _ _ readHead,
+      emit_readEntries_raw leafLaw _ _ readTail]
+
+end
+
+end RawReencode
+
+/-- The order-preserving writer is a left inverse of the DRISL reader at the item
+level: an accepted item is written back unchanged (no normalization). -/
+theorem drisl_emit_read_raw {Link : Type} (cid : CidCodec Link)
+    (reencodes : ∀ bytes link, cid.parse? bytes = some link → cid.bytes link = bytes)
+    (value : Value) (tree : Ordered Link) (read : readModel? drislCbor cid value = some tree) :
+    emitModel drislCbor cid false tree = value :=
+  emit_readModel_raw drislCbor cid (leaf_reencode _ _ drisl_number_reencode reencodes) value tree read
+
+/-- The order-preserving writer is a right inverse of the DRISL reader on trees
+whose links reparse. Duplicate keys are not checked by `readModel?`. -/
+theorem drisl_read_emit_raw {Link : Type} (cid : CidCodec Link) (tree : Ordered Link)
+    (readCid : ∀ link ∈ links tree, cid.parse? (cid.bytes link) = some link) :
+    readModel? drislCbor cid (emitModel drislCbor cid false tree) = some tree :=
+  read_emit_ordered drislCbor cid (drisl_number_left cid) tree readCid
+
+theorem cid_codec_reencodes (profile : CidProfile) (bytes : List UInt8) (link : Cid profile)
+    (read : (Cid.codec profile).parse? bytes = some link) : (Cid.codec profile).bytes link = bytes :=
+  cid_reencode profile bytes link read
+
 end Silmaril.Proofs.Formats.Cbor.Drisl.Model
