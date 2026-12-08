@@ -270,11 +270,10 @@ def edivExactIndex? (g : PosTickGrid ℤ) (t : ℤ) : Option ℤ :=
 
 end PosTickGrid
 
-/-- Reindex a series along `idx : Fin m → Fin n`, preserving observation order for the
-selected indices (including slices, sparse subsampling, reorderings, and repeated picks). -/
-def reindex {m n : ℕ} {Time Value : Type*} (s : Series n Time Value) (idx : Fin m → Fin n) :
+/-- Reindex a series along `idx : Fin m → Fin n`, delegating to `Series.reindex`. -/
+abbrev reindex {m n : ℕ} {Time Value : Type*} (s : Series n Time Value) (idx : Fin m → Fin n) :
     Series m Time Value :=
-  ⟨fun i => s.get (idx i)⟩
+  s.reindex idx
 
 namespace PosTickGrid
 
