@@ -69,6 +69,41 @@ def check_atomicity(directory):
     assert lines[7]["detail"]["rows"] == [[-(2**63), 9], [2**63 - 1, 10]]
 
 
+def check_insert_priority(directory):
+    for suffix in ("", " STRICT"):
+        lines = session(directory, f"""
+        CREATE TABLE t(i INTEGER PRIMARY KEY, v TEXT NOT NULL){suffix};
+        INSERT INTO t VALUES (1, 'keep');
+        INSERT INTO t VALUES (2, 'undo'), (1, NULL);
+        INSERT INTO t VALUES (1, 'duplicate'), (2, NULL);
+        INSERT INTO t VALUES (2, NULL), (1, 'duplicate');
+        SELECT * FROM t ORDER BY i;""", "ok changed error error error rows")
+        assert [line["detail"] for line in lines[2:5]] == [
+            "NOT NULL constraint failed: t.v",
+            "UNIQUE constraint failed: t.i",
+            "NOT NULL constraint failed: t.v",
+        ], lines
+        assert lines[-1]["detail"]["rows"] == [[1, "keep"]]
+
+    # A NULL alias allocates a key. Invalid keys precede NOT NULL, which
+    # follows declaration order even with reordered or omitted columns.
+    lines = session(directory, """
+    CREATE TABLE t(b BLOB, v TEXT NOT NULL, i INTEGER PRIMARY KEY NOT NULL, w TEXT NOT NULL) STRICT;
+    INSERT INTO t VALUES (NULL, 'keep', NULL, 'w');
+    INSERT INTO t(w, i, b) VALUES (NULL, 1, 4);
+    INSERT INTO t VALUES (4, NULL, 'bad', NULL);
+    INSERT INTO t VALUES (4, 'v', 1, 'w');
+    INSERT INTO t VALUES (4, 'v', 2, 'w');
+    SELECT * FROM t;""", "ok changed error error error error rows")
+    assert [line["detail"] for line in lines[2:6]] == [
+        "NOT NULL constraint failed: t.v",
+        "expected integer primary key",
+        "UNIQUE constraint failed: t.i",
+        "expected BLOB: b",
+    ], lines
+    assert lines[-1]["detail"]["rows"] == [[None, "keep", 1, "w"]]
+
+
 def check_refusals(directory):
     bad = [
         "CREATE TABLE t(x TEXT)", "CREATE TABLE u(x TEXT, X INTEGER)",
@@ -112,6 +147,7 @@ if __name__ == "__main__":
         directory = Path(tmp)
         check_tables(directory)
         check_atomicity(directory)
+        check_insert_priority(directory)
         check_refusals(directory)
         check_entry(directory)
     print("Native in-memory catalog, typed CRUD, atomic errors and file refusals passed.")
