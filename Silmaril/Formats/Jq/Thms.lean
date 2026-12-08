@@ -56,20 +56,23 @@ variable {V : Type} [JsonCarrier V]
 theorem eval_identity (env : Env V) (v : V) :
     eval env .identity v = Outcome.pure v := rfl
 
+theorem eval_lit (env : Env V) (l : Literal) (v : V) :
+    eval env (.lit l) v = Outcome.pure (evalLiteral l) := rfl
+
 theorem eval_empty (env : Env V) (v : V) :
     eval env .empty v = Outcome.empty := rfl
 
 theorem eval_pipe_identity_left (env : Env V) (q : Expr) (v : V) :
-    eval env (.pipe .identity q) v = eval env q v := by
-  simpa [eval] using Outcome.bind_pure_left v (eval env q)
+    eval env (.pipe .identity q) v = eval env q v :=
+  Outcome.bind_pure_left v (eval env q)
 
 theorem eval_pipe_identity_right (env : Env V) (p : Expr) (v : V) :
-    eval env (.pipe p .identity) v = eval env p v := by
-  simpa [eval] using Outcome.bind_pure_right (eval env p v)
+    eval env (.pipe p .identity) v = eval env p v :=
+  Outcome.bind_pure_right (eval env p v)
 
 theorem eval_pipe_assoc (env : Env V) (p q r : Expr) (v : V) :
-    eval env (.pipe (.pipe p q) r) v = eval env (.pipe p (.pipe q r)) v := by
-  simpa [eval] using Outcome.bind_assoc (eval env p v) (eval env q) (eval env r)
+    eval env (.pipe (.pipe p q) r) v = eval env (.pipe p (.pipe q r)) v :=
+  Outcome.bind_assoc (eval env p v) (eval env q) (eval env r)
 
 theorem eval_pipe_empty_left (env : Env V) (q : Expr) (v : V) :
     eval env (.pipe .empty q) v = Outcome.empty := rfl
@@ -92,27 +95,44 @@ theorem eval_optional_outputs (env : Env V) (e : Expr) (v : V) :
 theorem eval_array_empty (env : Env V) (v : V) :
     eval env (.array none) v = Outcome.pure (JsonCarrier.mkArray []) := rfl
 
+theorem eval_array_some (env : Env V) (e : Expr) (v : V) :
+    eval env (.array (some e)) v =
+      match (eval env e v).error? with
+      | some err => Outcome.fail err
+      | none => Outcome.pure (JsonCarrier.mkArray (eval env e v).outputs) := rfl
+
 theorem eval_array_ok (env : Env V) (e : Expr) (v : V) (xs : List V)
     (h : eval env e v = Outcome.ok xs) :
     eval env (.array (some e)) v = Outcome.pure (JsonCarrier.mkArray xs) := by
-  simp [eval, h, Outcome.ok]
+  rw [eval_array_some, h]; rfl
+
+theorem eval_field_eq (env : Env V) (target : Expr) (k : String) (opt : Bool) (v : V) :
+    eval env (.field target k opt) v = (eval env target v).bind (fun t => indexField t k opt) := rfl
 
 theorem eval_field_null [LawfulJsonCarrier V] (env : Env V) (k : String) (opt : Bool) :
     eval env (.field .identity k opt) JsonCarrier.mkNull =
       Outcome.pure JsonCarrier.mkNull := by
-  simp [eval, Outcome.bind_pure_left, indexField, LawfulJsonCarrier.view_mkNull]
+  rw [eval_field_eq, eval_identity, Outcome.bind_pure_left]
+  simp [indexField, LawfulJsonCarrier.view_mkNull]
+
+theorem eval_select_eq (env : Env V) (pred : Expr) (v : V) :
+    eval env (.select pred) v =
+      (eval env pred v).bind (fun b => if isFalsy b then Outcome.empty else Outcome.pure v) := rfl
 
 theorem eval_select_true [LawfulJsonCarrier V] (env : Env V) (v : V) :
     eval env (.select (.lit (.bool true))) v = Outcome.pure v := by
-  simp [eval, Outcome.bind_pure_left, evalLiteral, isFalsy, LawfulJsonCarrier.view_mkBool]
+  rw [eval_select_eq, eval_lit, Outcome.bind_pure_left]
+  simp [evalLiteral, isFalsy, LawfulJsonCarrier.view_mkBool]
 
 theorem eval_select_false [LawfulJsonCarrier V] (env : Env V) (v : V) :
     eval env (.select (.lit (.bool false))) v = Outcome.empty := by
-  simp [eval, Outcome.bind_pure_left, evalLiteral, isFalsy, LawfulJsonCarrier.view_mkBool]
+  rw [eval_select_eq, eval_lit, Outcome.bind_pure_left]
+  simp [evalLiteral, isFalsy, LawfulJsonCarrier.view_mkBool]
 
 theorem eval_select_null [LawfulJsonCarrier V] (env : Env V) (v : V) :
     eval env (.select (.lit .null)) v = Outcome.empty := by
-  simp [eval, Outcome.bind_pure_left, evalLiteral, isFalsy, LawfulJsonCarrier.view_mkNull]
+  rw [eval_select_eq, eval_lit, Outcome.bind_pure_left]
+  simp [evalLiteral, isFalsy, LawfulJsonCarrier.view_mkNull]
 
 end EvalLaws
 
