@@ -8,12 +8,13 @@ public meta import Silmaril.Wasm.Wax.Full.Parse.Defs
 public meta import Silmaril.Wasm.Wax.Full.Relocate.Defs
 public meta import Silmaril.Wasm.Wax.Full.Render.Defs
 public meta import Silmaril.Wasm.Wax.Full.Decompile.Param.SourceModule.Defs
+public meta import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeStmt.Defs
 public meta import Silmaril.Wasm.Wax.Full.Decompile.Param.FuncTypeParamsParse.Defs
 public meta import Silmaril.Wasm.Wax.Full.Decompile.Param.ImportFieldParse.Defs
 public meta import Silmaril.Wasm.Wax.Full.Decompile.Param.ExportGlobalRoundTrip.Defs
 
 /-! Executable regression: a module with a type declaration, a function import, an exported
-global, and two functions whose bodies mix all five supported statement families. It renders,
+global, and two functions whose bodies mix all six supported statement families. It renders,
 then re-parses with production `parseString` and with `parseBytes` on its UTF-8, back to the
 same fields. -/
 
@@ -27,6 +28,7 @@ open Silmaril.Wasm.Wax.Full.Decompile.Param.FnBodyRoundTrip
 open Silmaril.Wasm.Wax.Full.Decompile.Param.GStmtFnRoundTrip
 open Silmaril.Wasm.Wax.Full.Decompile.Param.GenCallParse
 open Silmaril.Wasm.Wax.Full.Decompile.Param.CExprParse
+open Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeStmt
 
 def b0 : BTree := .local 0
 def b1 : BTree := .local 1
@@ -38,8 +40,12 @@ def mods : Module Loc :=
    (fnSeg (some "run") "f_0" "t_0" .i32 (bStmt .i32 (.bin .rotl (.blk b0) b1))
      [iStmt b0 (.blk b1) b0, gStmt .i32 (.letTree 2 (.param 1)),
       cStmt (.call 1 [.var 0, .call 2 []]),
-      eStmt (.bin .add (.call 1 (.var 0) []) (.var 1))]).target,
-   (fnSeg none "f_1" "t_0" .i64 (cStmt (.call 0 [.var 1, .var 0])) []).target]
+      eStmt (.bin .add (.call 1 (.var 0) []) (.var 1)),
+      ctStmt .i32 (.bin .add (.lit 0xFFFFFFFF) (.bin .rotl (.lit 7) (.param 1))),
+      ctStmt .i32 (.lit 0x80000000)]).target,
+   (fnSeg none "f_1" "t_0" .i64 (cStmt (.call 0 [.var 1, .var 0]))
+     [ctStmt .i64 (.bin .mul (.param 0) (.lit 0xFFFFFFFFFFFFFFFF)),
+      ctStmt .i64 (.bin (.shr .unsigned) (.lit 42) (.param 1))]).target]
 
 #guard match Render.render mods with
   | .ok s => match parseString s with

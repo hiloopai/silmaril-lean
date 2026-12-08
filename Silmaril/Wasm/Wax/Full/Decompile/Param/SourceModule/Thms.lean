@@ -5,6 +5,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.FnBodyRoundTrip.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.GStmtFnRoundTrip.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.GenCallParse.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CExprText.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeStmt.Thms
 
 /-! # The mixed-module source round trip, for strings and bytes
 
@@ -25,7 +26,8 @@ This is the named composition theorem for the Wax source lane.
   * `stmtRT_i` (#9770): the `if` statement;
   * `stmtRT_g` (#9789): generated statements;
   * `stmtRT_c` (#9809): nested calls;
-  * `stmtRT_e` (#9850): composed operator/call expressions.
+  * `stmtRT_e` (#9850): composed operator/call expressions;
+  * `stmtRT_ct`: constant trees with integer literal leaves.
 * **One field (`fieldRT_supportedFn`).** A supported function field is a `FieldRT` field.
 
 **No fuel premise.**
@@ -59,12 +61,13 @@ open Silmaril.Wasm.Wax.Full.Decompile.Param.FnBodyRoundTrip
 
 /-- **Every supported statement** satisfies the statement contract. -/
 theorem stmtRT_supported {s : BodyStmt} (h : SupportedStmt s) : StmtRT s := by
-  rcases h with ⟨t, e, rfl⟩ | ⟨c, a, b, rfl⟩ | ⟨t, g, rfl⟩ | ⟨g, rfl⟩ | ⟨e, rfl⟩
+  rcases h with ⟨t, e, rfl⟩ | ⟨c, a, b, rfl⟩ | ⟨t, g, rfl⟩ | ⟨g, rfl⟩ | ⟨e, rfl⟩ | ⟨t, c, rfl⟩
   · exact stmtRT_b t e
   · exact stmtRT_i c a b
   · exact GStmtFnRoundTrip.stmtRT_g t g
   · exact GenCallParse.stmtRT_c g
   · exact CExprParse.stmtRT_e e
+  · exact CTreeStmt.stmtRT_ct t c
 
 /-- **A supported function field** is a round-trip field. -/
 theorem fieldRT_supportedFn {p : FieldSeg × String} (h : SupportedFn p) : FieldRT p.1 p.2 := by

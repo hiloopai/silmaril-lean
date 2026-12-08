@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.FnBodyRoundTrip.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.GStmtFnRoundTrip.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.GenCallParse.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CExprText.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeStmt.Defs
 
 /-! # The function-body statements with a proved source round trip
 
@@ -13,7 +14,8 @@ render, lexer and parser facts (`FnBodyRoundTrip.StmtRT`) are proved:
 * `iStmt c a b`: the result-valued `if` over `BTree` parts;
 * `gStmt t g`: a generated statement (flat call, `let`, assignment, `return`, operator tree);
 * `cStmt g`: a nested generated call;
-* `eStmt e`: an expression composing operators and calls.
+* `eStmt e`: an expression composing operators and calls;
+* `ctStmt t c`: a constant tree, with integer literal leaves of every bit pattern.
 
 `SupportedFn p` says that a field and its text are a function field with a supported body:
 * any export attribute or none;
@@ -36,7 +38,7 @@ open Silmaril.Wasm.Wax.Full.Decompile.Param.FnBodyRoundTrip
 def SupportedStmt (s : BodyStmt) : Prop :=
   (∃ t e, s = bStmt t e) ∨ (∃ c a b, s = iStmt c a b) ∨
     (∃ t g, s = GStmtFnRoundTrip.gStmt t g) ∨ (∃ g, s = GenCallParse.cStmt g) ∨
-    (∃ e, s = CExprParse.eStmt e)
+    (∃ e, s = CExprParse.eStmt e) ∨ (∃ t c, s = CTreeStmt.ctStmt t c)
 
 /-- A function field, with its rendered text, whose body is supported. -/
 def SupportedFn (p : FieldSeg × String) : Prop :=
