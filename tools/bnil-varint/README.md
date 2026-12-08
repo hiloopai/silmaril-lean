@@ -40,6 +40,49 @@ inputs, and observation rules. The replay comparator reconstructs the codec
 observations from the generic backend output, checks that the encoded bytes
 and decoded word are initialized, and derives write footprints from the trace.
 
+## Joint translation soundness
+
+[TranslationSound.lean](../../Silmaril/Proofs/Machine/BNIL/TranslationSound.lean)
+connects the [Sail proof](#sail-proof-and-replay) to the
+[VeIR simulation](veir/README.md) for arbitrary invocation lists on the
+profile accepted by `VeIR.lower p layout calls cap = .ok m`. The execution theorems
+require target fuel at least `VeIR.fuelBound m calls sourceFuel`.
+The source budget applies separately to each top-level Sail invocation.
+
+| Theorem in `Silmaril.Machine.BNIL.TranslationSound` | Guarantee |
+| --- | --- |
+| `veir_of_sail_ok` | If a fresh compiled Sail run succeeds and its actual trace fits `cap`, executing and decoding `m` returns a clear trap flag, the same returns, region-ordered optional bytes and chronological events. |
+| `veir_of_sail_trap` | A semantic Sail error gives a decodable wire with its trap flag set, assuming `calls.length * sourceFuel ≤ cap`. The other fields are unspecified. |
+| `sail_checked_iff` | Successful lowering supplies the source, layout and call checks. Checked Sail emission of that trial succeeds exactly when the flat size is below 2^31. |
+| `translation_sound` | Under the static capacity bound and excluding BNIL instruction exhaustion, `Agree` relates the singleton `SailIR.execTrials` result directly to `VeIRCore.exec m fuel >>= VeIRCore.decodeWire layout calls cap`. Neither target outcome is assumed. |
+
+The joint theorem identifies both printer inputs. The Sail C vector limit
+only guards checked text emission. The executable agreement still applies to
+larger accepted layouts. Serialization, parsing, external interpreters and
+native code generation remain outside the Lean proof.
+
+From the repository root, build both proofs together and inspect the bridge's
+axioms. The replays below use the prerequisites and pins listed above.
+The VeIR bootstrap installs the pinned checkout under `/tmp/veir-tools` by
+default so the unified driver can reuse its interpreter.
+
+```sh
+lake build --wfail +Silmaril.Machine.BNIL.VeIR.Thms \
+  +Silmaril.Proofs.Machine.BNIL.SailSound +Silmaril.Proofs.Machine.BNIL.TranslationSound
+lake env lean -DautoImplicit=false -DwarningAsError=true --stdin <<'LEAN'
+module
+import Silmaril.Proofs.Machine.BNIL.TranslationSound
+open Silmaril.Machine.BNIL.TranslationSound
+#print axioms veir_of_sail_ok
+#print axioms veir_of_sail_trap
+#print axioms sail_checked_iff
+#print axioms translation_sound
+LEAN
+./tools/bnil-varint/replay-sail.sh
+./tools/bnil-varint/veir/replay.sh --bootstrap
+./tools/bnil-varint/replay.sh
+```
+
 ## Sail proof and replay
 
 [The proof](../../Silmaril/Proofs/Machine/BNIL/SailSound.lean) relates
