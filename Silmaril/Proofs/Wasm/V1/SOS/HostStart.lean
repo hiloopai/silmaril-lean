@@ -45,6 +45,10 @@ open Silmaril.Wasm.V1.Validation
     prepare? s sourceModule [.func a] = some (prepared s a) := by
   simp [prepare?, allocate?, sourceModule, importedInstance, addresses, prepared, instanceFor, Idx.toNat]
 
+ theorem allocation_exact {H : Type} (s : Store H) (a : FuncAddr) :
+    allocate? s sourceModule [.func a] = some (s, instanceFor a) := by
+  simp [allocate?, sourceModule, importedInstance, addresses, instanceFor]
+
  theorem finished_no_step {H : Type} {host : HostSemantics H} {s : Store H}
     {a : FuncAddr} {r : Result} {d : Config H} : ¬ Step host (finished s a r) d := by
   cases r with
@@ -59,16 +63,19 @@ open Silmaril.Wasm.V1.Validation
   have hc := congrArg Config.code h
   have hd := congrArg firstRedex hc
   cases r with
-  | trap => cases q <;> simp_all [finished, result]
+  | trap =>
+    cases q with
+    | trap => rfl
+    | values ws => simp [finished, result, firstRedex_cons, asValue?] at hd
   | values vs =>
     cases q with
-    | trap => simp [finished, result] at hd
+    | trap => simp [finished, result, firstRedex_cons, asValue?] at hd
     | values ws =>
       have hv : Function.Injective (fun v : Value => (value v : Admin)) := by
         intro v w he
         have hh := congrArg asValue? he
         simpa using hh
-      have he : vs = ws := List.map_injective hv (by simpa [finished, result, values] using hc)
+      have he : vs = ws := (List.map_inj_right hv).mp (by simpa [finished, result, values] using hc)
       exact congrArg Result.values he
 
  theorem step_iff {H : Type} (host : HostSemantics H) (s : Store H) (a : FuncAddr)
@@ -99,6 +106,20 @@ open Silmaril.Wasm.V1.Validation
       · exact .inl he
     · exact (finished_no_step hs).elim
 
+ theorem returned_trace {H : Type} (host : HostSemantics H) (s after : Store H)
+    (a : FuncAddr) (fn : H) (hf : s.funcs[a.value]? = some (.host ⟨[], []⟩ fn))
+    (r : Result) (hr : host fn s [] (.returned after r)) :
+    NopFamily.StepsN host 1 (initial s a) (finished after a r) :=
+  .cons ((step_iff host s a fn hf _).mpr (.inl ⟨after, r, hr, rfl⟩)) (.refl _)
+
+ theorem delayed_trace {H : Type} (host : HostSemantics H) (s after : Store H)
+    (a : FuncAddr) (fn : H) (hf : s.funcs[a.value]? = some (.host ⟨[], []⟩ fn))
+    (r : Result) (hr : host fn s [] (.returned after r)) (hd : host fn s [] .diverged)
+    (k : Nat) : NopFamily.StepsN host (k+1) (initial s a) (finished after a r) := by
+  induction k with
+  | zero => exact returned_trace host s after a fn hf r hr
+  | succ k ih => exact .cons ((step_iff host s a fn hf _).mpr (.inr ⟨hd, rfl⟩)) ih
+
  theorem result_iff {H : Type} (host : HostSemantics H) (s after : Store H) (a : FuncAddr)
     (fn : H) (hf : s.funcs[a.value]? = some (.host ⟨[], []⟩ fn)) (r : Result) :
     Steps host (initial s a) (finished after a r) ↔ host fn s [] (.returned after r) := by
@@ -127,4 +148,64 @@ open Silmaril.Wasm.V1.Validation
     refine ⟨valid, (imports_iff s a).mpr ⟨.host ⟨[], []⟩ fn, hf, rfl⟩,
       prepared s a, prepare_exact s a, rfl, ?_⟩
     exact (result_iff host s after a fn hf r).mpr hr
+
+ theorem divergence_iff {H : Type} (host : HostSemantics H) (s : Store H) (a : FuncAddr)
+    (fn : H) (hf : s.funcs[a.value]? = some (.host ⟨[], []⟩ fn)) :
+    Diverges host (initial s a) ↔ host fn s [] .diverged := by
+  constructor
+  · intro hd
+    obtain ⟨d, hs, hd⟩ := hd.unfold
+    rcases (step_iff host s a fn hf d).mp hs with ⟨t, r, _, rfl⟩ | ⟨hr, _⟩
+    · obtain ⟨_, hs, _⟩ := hd.unfold
+      exact (finished_no_step hs).elim
+    · exact hr
+  · intro hr
+    have hs := (step_iff host s a fn hf _).mpr (.inr ⟨hr, rfl⟩)
+    exact ⟨fun _ => initial s a, rfl, fun _ => hs⟩
+
+ theorem blocked_iff {H : Type} (host : HostSemantics H) (s : Store H) (a : FuncAddr)
+    (fn : H) (hf : s.funcs[a.value]? = some (.host ⟨[], []⟩ fn)) :
+    FamilyInversion.Terminal host (initial s a) ↔ ∀ out, ¬ host fn s [] out := by
+  constructor
+  · intro ht out hr
+    cases out with
+    | returned after r => exact ht _ ((step_iff host s a fn hf _).mpr (.inl ⟨after, r, hr, rfl⟩))
+    | diverged => exact ht _ ((step_iff host s a fn hf _).mpr (.inr ⟨hr, rfl⟩))
+  · intro hn d hs
+    rcases (step_iff host s a fn hf d).mp hs with ⟨after, r, hr, _⟩ | ⟨hr, _⟩
+    · exact hn _ hr
+    · exact hn _ hr
+
+ theorem instantiation_diverges_iff {H : Type} (host : HostSemantics H) (s : Store H)
+    (a : FuncAddr) (fn : H) (hf : s.funcs[a.value]? = some (.host ⟨[], []⟩ fn)) :
+    InstantiationDiverges host s sourceModule [.func a] ↔ host fn s [] .diverged := by
+  constructor
+  · rintro ⟨_, _, p, hp, hd⟩
+    rw [prepare_exact s a] at hp
+    cases hp
+    exact (divergence_iff host s a fn hf).mp hd
+  · intro hr
+    exact ⟨valid, (imports_iff s a).mpr ⟨.host ⟨[], []⟩ fn, hf, rfl⟩,
+      prepared s a, prepare_exact s a, (divergence_iff host s a fn hf).mpr hr⟩
+
+ theorem run_sound {H : Type} (host : HostSemantics H) (s : Store H) (a : FuncAddr)
+    (fn : H) (hf : s.funcs[a.value]? = some (.host ⟨[], []⟩ fn))
+    (reply : Option (HostOutcome Func H)) (hr : ReplyMatches host fn s reply)
+    (fuel : Nat) (p : Phase H) :
+    Steps host (phaseConfig s a p) (phaseConfig s a (run reply fuel p).1) := by
+  induction fuel generalizing p with
+  | zero => exact .refl
+  | succ fuel ih =>
+    cases p with
+    | complete after r => exact .refl
+    | invoke =>
+      cases reply with
+      | none => exact .refl
+      | some out =>
+        cases out with
+        | returned after r =>
+          exact ((step_iff host s a fn hf _).mpr (.inl ⟨after, r, hr, rfl⟩)).steps.trans
+            (ih (.complete after r))
+        | diverged =>
+          exact ((step_iff host s a fn hf _).mpr (.inr ⟨hr, rfl⟩)).steps.trans (ih .invoke)
 end Silmaril.Wasm.V1.SOS.HostStart.Proofs
