@@ -1,14 +1,16 @@
 #!/bin/bash
-# Oracle test: verify that the Lean arithmetic evaluator's expected results
-# match actual sqlite3 output.
+# sqlite3-only fixture: pinned differential evidence of sqlite3 arithmetic
+# behavior. This script tests actual sqlite3, NOT the Lean evaluator.
 #
-# Pinned differential evidence against sqlite3. All expected values were
-# recorded from sqlite3 3.46.1 (libsqlite3-dev). The expected behavior for
-# overflow edge cases (§ 6, 8, 9, 14, 15) is REAL promotion, not wrapping.
-# In particular, minValue / -1 and -(minValue) both produce real in sqlite3.
+# All expected values were recorded from sqlite3 3.46.1 (libsqlite3-dev).
+# The expected behavior for overflow edge cases (§ 6, 8, 9, 14, 15) is
+# REAL promotion, not wrapping. In particular:
+#   - minValue / -1 → real (not integer wrap)
+#   - -(minValue)   → real (not integer wrap)
+#   - minValue * -1 → real
 #
-# This script is not part of the Lean build; it documents and cross-checks the
-# concrete evaluation fixtures in Silmaril.Semantics.SQLite.Relational.Arithmetic.Examples.
+# The Lean arithmetic core models these cases; this fixture provides the
+# ground-truth oracle for correctness of that model.
 #
 # Usage: bash tests/sqlite/arith-oracle.sh [path-to-sqlite3-cli]
 #
