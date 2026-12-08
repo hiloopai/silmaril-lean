@@ -1595,6 +1595,25 @@ state after failure. The standalone scalar parser and attribute or
 subscript target leaves remain outside this text route.
 [Agreement theorem](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared fixtures and Lean state checks](../../Silmaril/Languages/Starlark/Frontend/Module/PatternAssignmentChecks.lean) · [Pinned assignments](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#assignments) · [Go assignment target compilation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1247-L1293)
 
+### Caught sequence-assignment diagnostics
+
+The explicitly supplied `catch` host now observes the existing typed unpack
+faults. A reached arity mismatch reports the actual and requested counts and
+distinguishes too few from too many values. A failed unpack of a scalar, text,
+or bytes reports its type. An unsupported iterator (such as a set at this
+boundary) or heap fault does not become a Go non-iterability message. The
+change does not admit a new iterable, change target binding or catch supply,
+or stringify uncaught module errors. Effects before the first fault remain
+visible, and the iterator stack is restored at the same catch boundary.
+
+With the real `assert.star` provider, the separated `assign.star.19` chunk
+now delivers the caught loop-target arity error, continues with `x.append(4)`,
+and publishes `f` and the frozen `[1, 2, 3, 4]` list. The deliberately failing
+sequence-assignment chunks still fail. This is not completion of `assign.star`.
+[Pinned Go UNPACK](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L508-L533) ·
+[Target and catch agreement](../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/SequenceAssignment/Thms.lean) ·
+[Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/SequenceAssignmentDiagnosticChecks.lean)
+
 ### Module-level pattern assignments
 
 Module commands accept the same name patterns and RHS grammar as

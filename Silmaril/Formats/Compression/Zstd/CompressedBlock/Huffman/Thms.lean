@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Compression.Zstd.CompressedBlock.Huffman.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.CompressedBlock.Huffman.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.CompressedBlock.Huffman.Unique
 
 public section
 
@@ -29,5 +30,14 @@ theorem decode_suffix_failure {profile : TreeDescription.Limits} {limits : Limit
     (failed : Internal.execute limits prior.block parsed.literals parsed.rest = .error reason) :
     decode limits prior declaredSize body = .error (.block reason) :=
   Proofs.Formats.Compression.Zstd.CompressedBlock.Huffman.decode_suffix_failure fits extent read failed
+
+/-- A compressed block with Huffman literals is determined by its limits,
+prior state and body: output bytes and the successor literal and sequence
+state. -/
+theorem BlockWire.unique {profile : TreeDescription.Limits} {limits : Limits}
+    {prior : State profile} {body : List UInt8} {result result' : Result profile}
+    (wire : BlockWire limits prior body result) (wire' : BlockWire limits prior body result') :
+    result = result' :=
+  Proofs.Formats.Compression.Zstd.CompressedBlock.Huffman.Unique.blockWire_unique wire wire'
 
 end Silmaril.Formats.Compression.Zstd.CompressedBlock.Huffman

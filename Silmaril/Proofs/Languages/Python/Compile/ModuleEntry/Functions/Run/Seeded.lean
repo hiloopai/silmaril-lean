@@ -1119,13 +1119,13 @@ theorem run_directDiscard {scope : Source.Scope} {space : Namespace} {context : 
     (admitted : context.acceptsPublishedCall closure = true)
     (nonTuple : capturedTupleFlat context name = false) :
     runInstructionsIn space context (.call .discard name [] :: rest) =
-      let invocation := callbackInvocation space context.heap closure
+      let invocation := nullaryInvocation space context closure
       match (invocation.runPrefix context.table context.fuel).2.state with
       | .finished heap (.ok value) =>
         let tail := runInstructionsIn (applyGlobalWrites space heap) { context with heap := heap.clearGlobalWrites } rest
         { tail with calls := ⟨name, ⟨.ok (seededValue value), none⟩⟩ :: tail.calls }
       | .finished heap (.error error) =>
-        let failure := callbackError (applyGlobalWrites space heap) error
+        let failure := nullaryError space context heap error
         ⟨applyGlobalWrites space heap, .error (.ofCall failure), [⟨name, ⟨.error failure, none⟩⟩], heap.clearGlobalWrites, Core.Module.ListHeap.empty⟩
       | .faulted heap _ fault => ⟨applyGlobalWrites space heap, .error (.directCallFault fault), [], heap.clearGlobalWrites, Core.Module.ListHeap.empty⟩
       | .running heap .. | .delivering heap .. | .receiving heap .. =>
@@ -1137,7 +1137,7 @@ theorem run_directDiscard {scope : Source.Scope} {space : Namespace} {context : 
     capturedIntegerEquality?, observeFlatCallIn, Core.Module.SeededCall.resolveCall,
     Core.Module.SeededCall.Operand.eval, found, Core.Module.SeededCall.Operand.evalList,
     Except.bind, Except.map, invokeSavedDiscard?, recorded, invokeFlatCall, admitted]
-  generalize (callbackInvocation space context.heap closure |>.runPrefix context.table context.fuel).2.state =
+  generalize (nullaryInvocation space context closure |>.runPrefix context.table context.fuel).2.state =
     state
   cases state with
   | finished heap result => cases result <;> rfl

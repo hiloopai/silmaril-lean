@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Feather.V1.Metadata.Defs
 import Silmaril.Proofs.Formats.Feather.V1.Metadata
+import Silmaril.Proofs.Formats.Feather.V1.FlatBuffersCongr
 
 public section
 
@@ -48,5 +49,16 @@ theorem LegacyFraming.layout_unique {input : KBytes} (framing framing' : LegacyF
   have start : framing.metadataStart = framing'.metadataStart := by
     have := framing.metadataBounds; have := framing'.metadataBounds; omega
   exact ⟨start, length, by rw [framing.metadataExact, framing'.metadataExact, start, length]⟩
+
+/-- The metadata relation is determined by the input bytes alone: any two
+framings of the same input give the same table. -/
+theorem MetadataAt.unique_input {input : KBytes} {framing framing' : LegacyFraming input}
+    {table table' : Table} (rel : MetadataAt framing table) (rel' : MetadataAt framing' table') :
+    table = table' := by
+  have same := Proofs.Formats.Feather.V1.FlatBuffersCongr.readTableMetadata_framing framing
+    framing' (LegacyFraming.layout_unique framing framing').2.2
+  have h := ((readTableMetadata_ok_iff framing table).mpr rel).symm.trans
+    (same.trans ((readTableMetadata_ok_iff framing' table').mpr rel'))
+  exact Except.ok.inj h
 
 end Silmaril.Formats.Feather.V1.Metadata

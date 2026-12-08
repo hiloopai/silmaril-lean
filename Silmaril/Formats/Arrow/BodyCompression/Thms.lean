@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Arrow.BodyCompression.Defs
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Readback
+import Silmaril.Proofs.Formats.Arrow.BodyCompression.Unique
 
 public section
 
@@ -93,5 +94,37 @@ theorem BatchWire.buffer_at {limits : Limits} {schema record body : KBytes}
       let raw := body.slice wire.offset wire.length
       raw.len = wire.length ∧ raw.toList = (body.toList.drop wire.offset).take wire.length :=
   Proofs.Formats.Arrow.BodyCompression.buffer_at batch atIndex
+
+/-- For one body and descriptor, a BUFFER/ZSTD expanded buffer is determined:
+its plan (empty, `-1` passthrough, or announced decompressed size) and, by
+contents, its logical bytes. A Zstd payload is one dictionary-free Huffman
+frame bounded by `zstdLimits`, determinate by
+`CheckedFrame.Huffman.FrameWire.unique`. -/
+theorem BufferWire.unique {limits : Limits} {body : KBytes} {buffer buffer' : ExpandedBuffer}
+    (wire : BufferWire limits body buffer) (wire' : BufferWire limits body buffer')
+    (descriptor : buffer.plan.wire = buffer'.plan.wire) :
+    buffer.plan = buffer'.plan ∧ buffer.bytes.toList = buffer'.bytes.toList :=
+  Proofs.Formats.Arrow.BodyCompression.Unique.bufferWire_unique wire wire' descriptor
+
+/-- Lists of expanded buffers over one body, with the same descriptors in
+order, have the same plans and byte contents. -/
+theorem BufferWire.list_unique {limits : Limits} {body : KBytes}
+    {buffers buffers' : List ExpandedBuffer}
+    (descriptors : buffers.map (·.plan.wire) = buffers'.map (·.plan.wire))
+    (wire : ∀ buffer ∈ buffers, BufferWire limits body buffer)
+    (wire' : ∀ buffer ∈ buffers', BufferWire limits body buffer) :
+    buffers.map (·.plan) = buffers'.map (·.plan) ∧
+      buffers.map (·.bytes.toList) = buffers'.map (·.bytes.toList) :=
+  Proofs.Formats.Arrow.BodyCompression.Unique.buffers_unique descriptors wire wire'
+
+/-- For one body and descriptor list, the expanded buffers have the same plans
+and byte contents, in order. -/
+theorem BuffersWire.unique {limits : Limits} {body : KBytes} {wires : List Buffer}
+    {buffers buffers' : List ExpandedBuffer} (wire : BuffersWire limits body wires buffers)
+    (wire' : BuffersWire limits body wires buffers') :
+    buffers.map (·.plan) = buffers'.map (·.plan) ∧
+      buffers.map (·.bytes.toList) = buffers'.map (·.bytes.toList) :=
+  Proofs.Formats.Arrow.BodyCompression.Unique.buffers_unique
+    (wire.descriptors.trans wire'.descriptors.symm) wire.exact wire'.exact
 
 end Silmaril.Formats.Arrow.BodyCompression

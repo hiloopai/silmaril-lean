@@ -17,14 +17,18 @@ with the same extensions, and nothing else. -/
 
 namespace Silmaril.Formats.Compression.Lossless
 
+universe u
+
+variable {α : Type u}
+
 /-- A table morphism along an injective renaming: bindings are kept, renamed
 and possibly widened; the target may add bindings. -/
-def Hom {Id Id' : Type} (t : Table Id) (u : Table Id') (rename : Id → Id') : Prop :=
+def Hom {Id Id' : Type} (t : Table α Id) (u : Table α Id') (rename : Id → Id') : Prop :=
   Function.Injective rename ∧
     ∀ id e, t.lookup id = some e → ∃ f, u.lookup (rename id) = some f ∧ e.le f
 
 /-- A pure renaming: `u` binds exactly the renamed bindings of `t`, unchanged. -/
-def Renaming {Id Id' : Type} (t : Table Id) (u : Table Id') (rename : Id → Id') : Prop :=
+def Renaming {Id Id' : Type} (t : Table α Id) (u : Table α Id') (rename : Id → Id') : Prop :=
   Function.Injective rename ∧ (∀ id, u.lookup (rename id) = t.lookup id) ∧
     ∀ id', u.Bound id' → ∃ id, rename id = id'
 

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Compression.Zstd.ReverseBits.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.ReverseBits.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.ReverseBits.Unique
 
 public section
 
@@ -27,5 +28,11 @@ theorem read_sound {width value : Nat} {cursor rest : Cursor}
       value = Bit.bitsToNatMSB field ∧ value < 2 ^ width ∧
       cursor.remaining = width + rest.remaining :=
   Proofs.Formats.Compression.Zstd.ReverseBits.read_sound success
+
+/-- The end marker (highest set bit of the last byte) fixes the initial
+cursor: the last byte, the marker position and the earlier bytes. -/
+theorem StartWire.unique {input : List UInt8} {cursor cursor' : Cursor}
+    (wire : StartWire input cursor) (wire' : StartWire input cursor') : cursor = cursor' :=
+  Proofs.Formats.Compression.Zstd.ReverseBits.Unique.startWire_unique wire wire'
 
 end Silmaril.Formats.Compression.Zstd.ReverseBits

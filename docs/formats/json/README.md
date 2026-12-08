@@ -5,11 +5,14 @@ quick Lean tooling, RFC 8259 byte-exact wire parsing with kernel proofs, extensi
 trees, compile-time certified fixtures, streaming events, JSON Lines, and JSON Schema validation.
 
 All runnable snippets in this guide are compiled in
-[`Silmaril.Formats.Json.DocExamples`](../../../Silmaril/Formats/Json/DocExamples.lean) and
+[`Silmaril.Formats.Json.DocExamples`](../../../Silmaril/Formats/Json/DocExamples.lean),
+[`Silmaril.Formats.JsonPointer.DocExamples`](../../../Silmaril/Formats/JsonPointer/DocExamples.lean),
+[`Silmaril.Formats.Jq.DocExamples`](../../../Silmaril/Formats/Jq/DocExamples.lean), and
 [`Silmaril.Cli.Jq.DocExamples`](../../../Silmaril/Cli/Jq/DocExamples.lean).
 
 ```sh
-lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Cli.Jq.DocExamples
+lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Formats.JsonPointer.DocExamples \
+  +Silmaril.Formats.Jq.DocExamples +Silmaril.Cli.Jq.DocExamples
 ```
 
 ## Guide map
@@ -20,17 +23,9 @@ lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Cli.Jq.DocExampl
 | [Flavors, tradeoffs, and public API inventory](flavors-and-tradeoffs.md) | Duplicate keys, member order, UTF-16 surrogates, number & byte models, proof status, and module inventory |
 | [Loading JSON and using macros](loading-and-macros.md) | `json%`, `json_data`, `dasl_json`, runtime/pure parsing from `String`/`Bytes`/`KLBytes`, and printing |
 | [Querying, path lookup, and manipulation](querying-and-manipulation.md) | Single-value paths (`Lean.Json`, `JsonWire.Path`, `RawJsonPath`, `JsonPathProfile`, `dasl_path%`), validation/profiles, tree transforms, and current gaps |
-| [`jq` 1.8.1 CLI institution specification](jq-cli.md) | `Silmaril.Cli.Jq`: option parsing/normalization, exit codes, pure `Backend` (`runFilter` & optional `runFilterStream`), and `L1`/`L2`/`L3` levels |
-
-### Planned sibling pages (not yet on `main`)
-
-The layout under `docs/formats/json/` is structured so concrete pages for separate, in-flight work
-can land alongside the pages above without reorganizing existing links:
-
-- **RFC 6901 JSON Pointer** *(planned — not yet on `main`; owned by a separate task)*
-- **jq queries, macros, and evaluation** *(planned — not yet on `main`; owned by a separate task)*
-
-Nothing in this directory documents unmerged Pointer or jq query APIs as existing.
+| [RFC 6901 JSON Pointer](json-pointer.md) | `Silmaril.Formats.JsonPointer`: plain (§3), JSON-string (§5), and URI-fragment (§6) syntax, UTF-8 byte APIs, `JsonPointerView`, `OrderedJson` vs. `Lean.Json`, scoped `jptr*` literals, `json_pointer_eval`, cache/hook seams, and observational extensionality |
+| [`jq` 1.8.1 query language (core, macros & `jq_eval`)](jq-query.md) | `Silmaril.Formats.Jq`: `parse`/`compile`/`eval`/`run`, ordered `Outcome`, direct `Expr`, `Lean.Json` & `Json.Tree.Rfc` carriers, exact `Num`, scoped `jq"..."`/`jq_cert"..."`, `jq_eval`, cache reuse, and `@[jq_eval]` hooks |
+| [`jq` 1.8.1 CLI institution specification](jq-cli.md) | `Silmaril.Cli.Jq` & `Silmaril.Apps.Jq`: option parsing/normalization, exit codes, pure `Backend` (`runFilter` & optional `runFilterStream`), `JsonCodec` reference codec, concrete `Apps.Jq` bridge, and `L1`/`L2`/`L3` levels |
 
 ## Quick chooser: which JSON flavor should I use?
 

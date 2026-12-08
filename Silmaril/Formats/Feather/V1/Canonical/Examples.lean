@@ -148,17 +148,19 @@ theorem bitmapPad_physical :
     exact Physical.readFile_sound read
   · exact absurd h Bool.false_ne_true
 
-/-- No canonical witness exists for the bitmap-padding mutation, although the
-physical one does (`bitmapPad_physical`). -/
-theorem bitmapPad_excluded (table : Table) (cells : List Physical.Cells)
-    (observation : List Physical.PhysicalColumn) :
-    ¬ Wire bitmapPadFraming table cells observation :=
-  excluded_of_paddingChecked (by decide +kernel) table cells observation
+/-- No canonical witness exists for the bitmap-padding mutation, under any
+framing of its bytes, although the physical one does (`bitmapPad_physical`). -/
+theorem bitmapPad_excluded (framing : LegacyFraming bitmapPad) (table : Table)
+    (cells : List Physical.Cells) (observation : List Physical.PhysicalColumn) :
+    ¬ Wire framing table cells observation :=
+  excluded_input (framing := bitmapPadFraming) (by decide +kernel) framing table cells
+    observation
 
-/-- No canonical witness exists for the data-padding mutation. -/
-theorem dataPad_excluded (table : Table) (cells : List Physical.Cells)
-    (observation : List Physical.PhysicalColumn) :
-    ¬ Wire dataPadFraming table cells observation :=
-  excluded_of_paddingChecked (by decide +kernel) table cells observation
+/-- No canonical witness exists for the data-padding mutation, under any
+framing of its bytes. -/
+theorem dataPad_excluded (framing : LegacyFraming dataPad) (table : Table)
+    (cells : List Physical.Cells) (observation : List Physical.PhysicalColumn) :
+    ¬ Wire framing table cells observation :=
+  excluded_input (framing := dataPadFraming) (by decide +kernel) framing table cells observation
 
 end Silmaril.Formats.Feather.V1.Canonical.Examples

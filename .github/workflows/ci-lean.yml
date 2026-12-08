@@ -129,6 +129,7 @@ env:
     scripts/check-python-getter-comparison.py
     scripts/check-python-class-getter-comparison.py
     scripts/check-python-captured-class-hooks.py
+    scripts/check-python-captured-nullary-provider.py
     scripts/check-python-returned-receiver-store.py
     scripts/check-python-function-module.py
     scripts/check-python-delete-module-name.py

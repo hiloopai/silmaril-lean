@@ -25,6 +25,11 @@ structure State (profile : TreeDescription.Limits) where
   provenance : ∀ table', table = some table' →
     ∃ body description, TreeDescription.readTable profile body = .ok (description, table')
 
+/-- A state is determined by its table; the provenance is a proof. -/
+theorem State.ext_table {profile : TreeDescription.Limits} {state state' : State profile}
+    (same : state.table = state'.table) : state = state' := by
+  cases state; cases state'; simp only at same; subst same; rfl
+
 /-- Start a dictionary-free stream or reset at a dictionary-free frame boundary. -/
 def State.empty (profile : TreeDescription.Limits) : State profile :=
   ⟨none, by intro table impossible; cases impossible⟩
@@ -65,6 +70,20 @@ inductive Wire (limits : Limits) (prior : State limits.tree) (input : List UInt8
       StreamsWire part.header table part.header.compressed part.body out →
       out.length = part.header.regenerated →
       Wire limits prior input ⟨.raw out, part.header.extent, part.rest, prior⟩
+
+/-- One Huffman stream chunk decodes to at most one output under `table`.
+This fails for arbitrary entry lists with repeated codes. It holds for every
+checked table (`Task.checkedTablesDeterminate` in `LiteralState.Thms`). -/
+@[expose] def Task.ChunkDeterminate (table : SingleStream.Table) : Prop :=
+  ∀ (chunk : FourStream.Chunk) (out out' : List UInt8),
+    FourStream.ChunkWire table chunk out → FourStream.ChunkWire table chunk out' → out = out'
+
+/-- Chunk determinacy for every table a new-tree section can install; proved
+as `Task.checkedTablesDeterminate`. -/
+@[expose] def Task.CheckedTablesDeterminate (profile : TreeDescription.Limits) : Prop :=
+  ∀ (body : List UInt8) (description : TreeDescription.Prefix) (table : SingleStream.Table),
+    TreeDescription.readTable profile body = .ok (description, table) →
+    Task.ChunkDeterminate table
 
 namespace Internal
 

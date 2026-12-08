@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Compression.Zstd.SequenceDecode.Defs
+import Silmaril.Proofs.Formats.Compression.Zstd.SequenceDecode.Unique
 import Silmaril.Proofs.Formats.Compression.Zstd.SequenceDecode.Contracts
 
 public section
@@ -32,5 +33,14 @@ theorem decode_sound {limits : SequenceTables.Limits} {input : List UInt8} {comm
       ∃ resolvedSection, SequenceTables.SectionWire input resolvedSection ∧ PayloadWire resolvedSection commands ∧
         commands.length = resolvedSection.count :=
   Proofs.Formats.Compression.Zstd.SequenceDecode.decode_sound success
+
+/-- A fixed section's reverse FSE payload decodes to at most one command
+list: the stream start, initial states, rows, extra bits and state
+transitions are all determined, and the section fixes the count. -/
+theorem PayloadWire.unique {resolved : SequenceTables.Section}
+    {commands commands' : List Sequence.Command}
+    (wire : PayloadWire resolved commands) (wire' : PayloadWire resolved commands') :
+    commands = commands' :=
+  Proofs.Formats.Compression.Zstd.SequenceDecode.Unique.payload_unique wire wire'
 
 end Silmaril.Formats.Compression.Zstd.SequenceDecode

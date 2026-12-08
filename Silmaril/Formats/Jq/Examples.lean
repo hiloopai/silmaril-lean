@@ -1,0 +1,239 @@
+module
+
+import Silmaril.Formats.Jq.Thms
+meta import Silmaril.Formats.Jq.Defs
+
+/-!
+# Examples and executable tests for `Silmaril.Formats.Jq`
+
+Cross-checked against `jq` on both `Lean.Json` and `Silmaril.Formats.Json.Tree.Rfc`.
+
+A Silmaril addition.
+-/
+
+namespace Silmaril.Formats.Jq.Examples
+
+open Silmaril.Formats.Jq
+
+private def jNum (n : Int) : Lean.Json := Lean.Json.num (Lean.JsonNumber.fromInt n)
+private def jArr (xs : List Lean.Json) : Lean.Json := Lean.Json.arr xs.toArray
+private def jObj (kvs : List (String × Lean.Json)) : Lean.Json := Lean.Json.mkObj kvs
+
+private def runOkLean (src : String) (v : Lean.Json) (env : Env Lean.Json := Env.empty) :
+    Option (List Lean.Json) :=
+  match run src v env with
+  | .ok { outputs := xs, error? := none } => some xs
+  | _ => none
+
+/-! ## Precedence, pipe, comma, and field access (`Lean.Json`) -/
+
+private def sampleObj : Lean.Json :=
+  jObj [("a", jObj [("x", jNum 10)]), ("b", jObj [("x", jNum 20)])]
+
+-- Comma binds tighter than pipe: `.a, .b | .x` yields `[10, 20]`.
+#guard runOkLean ".a, .b | .x" sampleObj == some [jNum 10, jNum 20]
+
+-- Missing field and null propagation yield `null`.
+#guard runOkLean ".missing, (null | .a)" sampleObj == some [.null, .null]
+
+-- Quoted field access `."a-b"`.
+#guard runOkLean ".\"a-b\"" (jObj [("a-b", .str "ok")]) == some [.str "ok"]
+
+/-! ## Indexing, slicing, and iterators (`Lean.Json`) -/
+
+private def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
+
+#guard runOkLean "[.[0], .[-1], .[5], .[1:3], .[-2:], .[:2]]" arr102030 ==
+  some [jArr [jNum 10, jNum 30, .null, jArr [jNum 20, jNum 30],
+              jArr [jNum 20, jNum 30], jArr [jNum 10, jNum 20]]]
+
+-- Fractional indexing truncates toward zero; slicing floors start and ceils end.
+#guard runOkLean "[.[-1.9], .[-0.5], .[0.5:2.1]]" arr102030 ==
+  some [jArr [jNum 30, jNum 10, arr102030]]
+
+-- String slicing.
+#guard runOkLean "[.[1:4], .[-2:], .[:3]]" (.str "abcdef") ==
+  some [jArr [.str "bcd", .str "ef", .str "abc"]]
+
+-- Iterator `.[]` and optional `.[]?`.
+#guard runOkLean "[.[]]" (jObj [("a", jNum 1), ("b", jNum 2)]) ==
+  some [jArr [jNum 1, jNum 2]]
+
+#guard runOkLean ".[]?" .null == some []
+
+/-! ## Array and object constructors (`Lean.Json`) -/
+
+-- Shorthand `{a, "b"}` and computed key `{("k" + "3"): (.a + .b)}`.
+#guard runOkLean "{a, \"b\", (\"k\" + \"3\"): (.a + .b)}"
+  (jObj [("a", jNum 1), ("b", jNum 2)]) ==
+  some [jObj [("a", jNum 1), ("b", jNum 2), ("k3", jNum 3)]]
+
+-- Cartesian product ordering in object construction: rightmost key varies fastest.
+#guard runOkLean "{a: (1, 2), b: (3, 4)}" .null ==
+  some [ jObj [("a", jNum 1), ("b", jNum 3)],
+         jObj [("a", jNum 1), ("b", jNum 4)],
+         jObj [("a", jNum 2), ("b", jNum 3)],
+         jObj [("a", jNum 2), ("b", jNum 4)] ]
+
+-- Duplicate keys in object construction use last-wins.
+#guard runOkLean "{a: 1, a: 2}" .null == some [jObj [("a", jNum 2)]]
+
+/-! ## Ordered outputs before error, `?`, and `try ... catch ...` -/
+
+-- `(1, error("boom"))` preserves `1` before the runtime error.
+#guard
+  match run "1, error(\"boom\")" (.null : Lean.Json) with
+  | .ok { outputs := xs, error? := some (.userError "boom") } => xs == [jNum 1]
+  | _ => false
+
+-- `[(1, error("boom"))?]` keeps outputs emitted before the suppressed error.
+#guard runOkLean "[(1, error(\"boom\"))?]" .null == some [jArr [jNum 1]]
+
+-- `try ... catch ...` feeds the error message string to the catch handler.
+#guard runOkLean "[try (1, error(\"boom\")) catch .]" .null ==
+  some [jArr [jNum 1, .str "boom"]]
+
+/-! ## Selection, control flow, defined-or, boolean ops, and comparisons -/
+
+#guard runOkLean "[.[] | select(. > 2)]" (jArr [jNum 1, jNum 2, jNum 3, jNum 4, jNum 5]) ==
+  some [jArr [jNum 3, jNum 4, jNum 5]]
+
+#guard runOkLean "[(null, false) // 42, (false, 1, null, 2) // 42]" .null ==
+  some [jArr [jNum 42, jNum 1, jNum 2]]
+
+#guard runOkLean "if . > 5 then \"big\" elif . > 0 then \"pos\" else \"neg\" end" (jNum 1) ==
+  some [.str "pos"]
+
+-- `if` without `else` defaults to `.`.
+#guard runOkLean "if false then 0 end" (jNum 42) == some [jNum 42]
+
+-- Short-circuiting `and` / `or`.
+#guard runOkLean "[false and error(\"no\"), true or error(\"no\")]" .null ==
+  some [jArr [.bool false, .bool true]]
+
+-- `jq` total type order: `null < false < true < number < string < array < object`.
+#guard runOkLean "[null < false, false < true, true < 0, 0 < \"\", \"\" < [], [] < {}]" .null ==
+  some [jArr [.bool true, .bool true, .bool true, .bool true, .bool true, .bool true]]
+
+/-! ## Arithmetic, core builtins, and `$var` environment -/
+
+#guard runOkLean "map(. * 10)" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jNum 10, jNum 20, jNum 30]]
+
+#guard runOkLean "[. - [2], reverse, first, last, length]"
+  (jArr [jNum 1, jNum 2, jNum 3, jNum 2]) ==
+  some [jArr [jArr [jNum 1, jNum 3], jArr [jNum 2, jNum 3, jNum 2, jNum 1],
+              jNum 1, jNum 2, jNum 4]]
+
+#guard runOkLean "\"hi \" + $who" .null { bindings := [("who", .str "world")] } ==
+  some [.str "hi world"]
+
+-- Unbound variable produces `EvalError.unboundVar`.
+#guard
+  match run "$missing" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.unboundVar "missing") } => true
+  | _ => false
+
+/-! ## Lexical binding and destructuring (`as`, `[...]`, `{...}`, `?//`) -/
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean ". as $x | $x + 1" (jNum 5) == some [jNum 6]
+
+-- `as` preserves `.` in its body.
+#guard runOkLean ".a as $x | .b + $x" (jObj [("a", jNum 10), ("b", jNum 20)]) == some [jNum 30]
+
+-- Multi-value generator on LHS of `as` runs body once per output.
+#guard runOkLean "(10, 20) as $x | . + $x" (jNum 1) == some [jNum 11, jNum 21]
+
+-- Lexical shadowing: inner `$x` shadows outer `$x`.
+#guard runOkLean ". as $x | ($x + 1) as $x | $x" (jNum 1) == some [jNum 2]
+
+-- Body of `as` is a full `Query` (including `,`).
+#guard runOkLean ". as $x | $x + 1, $x + 2" (jNum 1) == some [jNum 2, jNum 3]
+
+-- Array destructuring (including missing trailing elements -> `null`).
+#guard runOkLean ". as [$a, $b] | [$a, $b]" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jNum 1, jNum 2]]
+#guard runOkLean ". as [$a, $b] | [$a, $b]" (jArr [jNum 1]) == some [jArr [jNum 1, .null]]
+
+-- Nested object/array destructuring, shorthand `{$a, $b}`, `{$a: pat}`, and computed key.
+#guard runOkLean ". as {a: $x, b: [$y, $z]} | [$x, $y, $z]"
+  (jObj [("a", jNum 1), ("b", jArr [jNum 2, jNum 3])]) ==
+  some [jArr [jNum 1, jNum 2, jNum 3]]
+#guard runOkLean ". as {$a, $b} | $a + $b" (jObj [("a", jNum 1), ("b", jNum 2)]) == some [jNum 3]
+#guard runOkLean ". as {$a: {x: $v}} | [$a, $v]"
+  (jObj [("a", jObj [("x", jNum 1)])]) ==
+  some [jArr [jObj [("x", jNum 1)], jNum 1]]
+#guard runOkLean ". as {(.k): $v} | $v"
+  (jObj [("k", .str "a"), ("a", jNum 99)]) == some [jNum 99]
+
+-- Alternative destructuring (`?//`): matching branch binds its vars; unbound branch vars default to `null`.
+#guard runOkLean ". as {a: $x} ?// [$x, $y] | [$x, $y]" (jArr [jNum 1, jNum 2]) ==
+  some [jArr [jNum 1, jNum 2]]
+#guard runOkLean ". as {a: $x} ?// [$x, $y] | [$x, $y]" (jObj [("a", jNum 9)]) ==
+  some [jArr [jNum 9, .null]]
+
+-- Alternative destructuring: when all branches fail, yields the last branch's runtime error.
+#guard
+  match run ". as {a: $x} ?// [$x, $y] | [$x, $y]" (jNum 42) with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+
+-- Null destructuring yields `null` for bound variables.
+#guard runOkLean ". as [$a, $b] | [$a, $b]" .null == some [jArr [.null, .null]]
+#guard runOkLean ". as {a: $x} | $x" .null == some [.null]
+
+/-! ## Stateful stream folds (`reduce` and `foreach`) -/
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean "reduce .[] as $x (0; . + $x)" (jArr [jNum 1, jNum 2, jNum 3, jNum 4]) ==
+  some [jNum 10]
+#guard runOkLean "reduce .[] as $x (0; . + $x)" (jArr []) == some [jNum 0]
+#guard runOkLean "reduce .[] as [$a, $b] (0; . + $a * $b)"
+  (jArr [jArr [jNum 1, jNum 2], jArr [jNum 3, jNum 4]]) == some [jNum 14]
+#guard runOkLean "reduce .xs[] as $x (.k; . + $x)"
+  (jObj [("k", jNum 10), ("xs", jArr [jNum 1, jNum 2])]) == some [jNum 13]
+
+-- Multi-output update in `reduce` keeps the last output; `empty` update resets accumulator to `null`.
+#guard runOkLean "reduce .[] as $x (0; ., . + $x)" (jArr [jNum 1, jNum 2]) == some [jNum 3]
+#guard runOkLean "reduce .[] as $x (0; empty)" (jArr [jNum 1, jNum 2]) == some [.null]
+#guard runOkLean "reduce .[] as $x (10; if $x == 2 then empty else . + $x end)"
+  (jArr [jNum 1, jNum 2, jNum 3]) == some [jNum 3]
+
+-- `foreach` 2-arg (default extract `.`) and 3-arg (explicit extract with `$x` in scope).
+#guard runOkLean "[foreach .[] as $x (0; . + $x)]" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jNum 1, jNum 3, jNum 6]]
+#guard runOkLean "[foreach .[] as $x (0; . + $x; [., $x])]" (jArr [jNum 1, jNum 2, jNum 3]) ==
+  some [jArr [jArr [jNum 1, jNum 1], jArr [jNum 3, jNum 2], jArr [jNum 6, jNum 3]]]
+#guard runOkLean "[foreach .[] as $x (0; . + $x; .)]" (jArr []) == some [jArr []]
+
+-- Multi-output update/extract and `empty` update reset in `foreach`.
+#guard runOkLean "[foreach .[] as $x (0; ., . + $x; .)]" (jArr [jNum 1, jNum 2]) ==
+  some [jArr [jNum 0, jNum 1, jNum 1, jNum 3]]
+#guard runOkLean "[foreach .[] as $x (0; . + $x; ., . * 10)]" (jArr [jNum 1, jNum 2]) ==
+  some [jArr [jNum 1, jNum 10, jNum 3, jNum 30]]
+#guard runOkLean "[foreach .[] as $x (10; if $x == 2 then empty else . + $x end; .)]"
+  (jArr [jNum 1, jNum 2, jNum 3]) == some [jArr [jNum 11, jNum 3]]
+
+/-! ## Carrier agreement and key-order fidelity on `Silmaril.Formats.Json.Tree.Rfc` -/
+
+private def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=
+  JsonCarrier.mkObject
+    [ ("b", JsonCarrier.mkNumber (Num.ofNat 1)),
+      ("a", JsonCarrier.mkNumber (Num.ofNat 2)) ]
+
+-- `Json.Tree.Rfc` preserves insertion order for `keys_unsorted`, while `keys` sorts.
+#guard
+  match run "[keys, keys_unsorted, length, has(\"a\"), has(\"c\"), type]" rfcObj with
+  | .ok { outputs := [out], error? := none } =>
+    eqVal out
+      (JsonCarrier.mkArray
+        [ JsonCarrier.mkArray [JsonCarrier.mkString "a", JsonCarrier.mkString "b"],
+          JsonCarrier.mkArray [JsonCarrier.mkString "b", JsonCarrier.mkString "a"],
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkBool true,
+          JsonCarrier.mkBool false,
+          JsonCarrier.mkString "object" ])
+  | _ => false
+
+end Silmaril.Formats.Jq.Examples

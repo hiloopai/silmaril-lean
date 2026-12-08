@@ -19,22 +19,28 @@ round-trip tests.
 * **Input modes supported**: `nullInput`, `rawLines` (`-R`), `rawSlurp` (`-R -s`),
   `jsonValues false` (multi-value JSON stream), `jsonSlurp false` (`-s`),
   `jsonValues true` / `jsonSlurp true` (`--seq` RFC 7464 `application/json-seq` with RS
-  `\x1e` resynchronization and top-level primitive truncation detection), plus `--argjson`,
-  `--jsonargs`, `--rawfile`, and `--slurpfile`.
-* **Input modes NOT supported (rejected with `.error`)**: `jsonStream`, `jsonStreamSlurp`
-  (`--stream` / `--stream-errors`).
+  `\x1e` resynchronization and top-level primitive truncation detection),
+  `jsonStream` / `jsonStreamSlurp` (`--stream`, `--stream-errors`, `--stream -s`, and
+  `--stream --seq` via a direct incremental streaming parser that preserves source member order,
+  duplicate keys, empty containers, closing end-markers, and partial events before parse errors),
+  plus `--argjson`, `--jsonargs`, `--rawfile`, and `--slurpfile`.
 * **Output modes supported**: `compact` (`-c`), `spaces 0..7` (default `2`, `--indent 0..7`),
   `tab` (`--tab` / `--indent -1`), `StringMode.json`/`raw`/`rawAscii` (`-r`, `-r -a`),
   `Separator.newline`/`none`/`nul` (`-j`, `--raw-output0` with NUL-byte rejection),
   `asciiOutput` (`-a`, with `\uXXXX` and UTF-16 surrogate pairs), and `sortKeys` (`-S`).
-  `colorOutput` (`-C`) ANSI escapes are not emitted.
+  `colorOutput` (`-C`) ANSI escapes are NOT emitted.
 * **Numeric policy**: inherits `Lean.JsonNumber` (exact arbitrary-precision decimal); no
   IEEE-754 binary64 truncation.
 * **Byte / UTF-8 policy**: strict UTF-8 decoding (`String.fromUTF8?`); invalid UTF-8 fails with
   a read error (differs from `jq` 1.8.1's U+FFFD replacement in `-R`).
-* **Duplicate-key & key-order policy**: `Lean.Json.parse` rejects duplicate object keys
-  (differs from `jq` 1.8.1's last-wins); `Lean.Json.obj` stores entries in `Ord String` tree
-  order, so emitted object keys are always sorted regardless of `-S`.
+* **Duplicate-key & key-order policy**:
+  - In **non-streaming** JSON modes (`jsonValues`, `jsonSlurp`, `--argjson`, `--jsonargs`,
+    `--slurpfile`), `Lean.Json.parse` rejects duplicate object keys (differs from `jq` 1.8.1's
+    last-wins), and `Lean.Json.obj` stores entries in `Ord String` tree order so emitted object
+    keys are always sorted regardless of `-S`.
+  - In **streaming** modes (`--stream`, `--stream-errors`), containers are parsed incrementally
+    directly from `List Char` (not via `Lean.Json.parse`), so source key order, duplicate
+    members, and partial events prior to parse errors are preserved faithfully to `jq` 1.8.1.
 
 Cross-checked against the official `jq-1.8.1` release binary.
 
@@ -70,8 +76,8 @@ def codecPolicy : List PolicyEntry :=
       "Matches jq 1.8.1 line splitting on '\\n' (preserving '\\r'); empty -R yields 0 values, empty -Rs yields \"\"."⟩,
     ⟨"Input: multi-value JSON stdin/files and -s slurp", .supported,
       "Preserves exact value order; stops at first parse error; empty -s yields []."⟩,
-    ⟨"Input: --stream / --stream-errors", .unsupported,
-      "Explicitly rejected by readJsonInputs with an error; not claimed in this slice."⟩,
+    ⟨"Input: --stream / --stream-errors", .supported,
+      "Direct incremental streaming parser over List Char (not via Lean.Json.parse for containers): preserves source key order, duplicate members, empty containers, closing [path] markers, partial events before errors, --stream-errors [msg, path] arrays, --stream -s, and --stream --seq."⟩,
     ⟨"Input: --seq (RFC 7464 application/json-seq)", .supported,
       "Matches jq 1.8.1: abandons text before first RS (0x1e), resyncs on each RS, skips empty/ws records, rejects top-level primitives lacking trailing whitespace, and keeps non-fatal parse warnings under --seq -s."⟩,
     ⟨"Output: compact (-c), pretty (--indent 0..7, --tab / --indent -1)", .supported,
@@ -84,8 +90,8 @@ def codecPolicy : List PolicyEntry :=
       "Uses Lean.JsonNumber (exact arbitrary-precision decimal); does not truncate to IEEE-754 float64."⟩,
     ⟨"UTF-8 byte decoding", .diverges,
       "Strict UTF-8 via String.fromUTF8?; invalid UTF-8 fails instead of U+FFFD replacement in -R."⟩,
-    ⟨"Duplicate object keys & key order", .diverges,
-      "Lean.Json.parse rejects duplicate keys (jq 1.8.1 uses last-wins); Lean.Json.obj stores keys in sorted Ord String order regardless of -S."⟩ ]
+    ⟨"Duplicate object keys & key order (non-streaming)", .diverges,
+      "Non-streaming Lean.Json.parse rejects duplicate keys (jq 1.8.1 uses last-wins) and Lean.Json.obj stores keys in sorted Ord String order regardless of -S. Streaming (--stream/--stream-errors) parses containers directly and preserves source order and duplicates."⟩ ]
 
 /-! ## Injectable query engine seam -/
 
@@ -359,14 +365,180 @@ where
     | .value v :: rest, errs, vals => go rest errs (v :: vals)
     | .parseError msg :: rest, errs, vals => go rest (.parseError msg :: errs) vals
 
+/-! ## Direct incremental streaming JSON parser (`--stream` / `--stream-errors`) -/
+
+/-- One open container frame on the streaming JSON parser's path stack. -/
+inductive StreamFrame where
+  | arr (idx : Nat)
+  | obj (key : Option String)
+deriving DecidableEq, Repr
+
+/-- Next syntactic expectation of the incremental streaming JSON parser. -/
+inductive StreamExpect where
+  | value
+  | afterValue
+  | objKey
+  | objColon (pendingKey : String)
+deriving DecidableEq, Repr
+
+/-- Convert the reversed container stack into a `Lean.Json` path array (`[idx | key | null, ...]`). -/
+def pathOfStack (stack : List StreamFrame) : Lean.Json :=
+  .arr (stack.reverse.map fun
+    | .arr i => .num (Lean.JsonNumber.fromInt (Int.ofNat i))
+    | .obj (some k) => .str k
+    | .obj none => .null).toArray
+
+/-- Emit a streaming error event: under `--stream-errors`, a value `[msg, path]`;
+under `--stream`, a fatal `InputEvent.parseError msg`. -/
+def streamErrEvent (streamErrors : Bool) (stack : List StreamFrame) (msg : String) :
+    InputEvent Lean.Json :=
+  if streamErrors then
+    .value (.arr #[.str msg, pathOfStack stack])
+  else
+    .parseError msg
+
+/-- Direct incremental streaming JSON parser over `List Char`.
+Does NOT route containers through `Lean.Json.parse`, so source key order, duplicate members,
+empty containers (`[path, []]` / `[path, {}]`), closing markers (`[path]`), and partial events
+before parse errors are preserved faithfully to `jq` 1.8.1. -/
+def parseStreamChars (streamErrors : Bool) (seqRecord : Bool) (cs : List Char) :
+    List (InputEvent Lean.Json) :=
+  go (cs.length + 1) cs [] .value []
+where
+  go : Nat → List Char → List StreamFrame → StreamExpect → List (InputEvent Lean.Json) →
+      List (InputEvent Lean.Json)
+    | 0, _, _, _, acc => acc.reverse
+    | fuel + 1, cs, stack, expect, acc =>
+      match skipJsonWs cs with
+      | [] =>
+        if stack.isEmpty then
+          acc.reverse
+        else
+          (streamErrEvent streamErrors stack "Unfinished JSON term at EOF" :: acc).reverse
+      | c :: rest =>
+        match expect with
+        | .value =>
+          match c with
+          | '[' =>
+            match skipJsonWs rest with
+            | ']' :: rest' =>
+              let ev := InputEvent.value (.arr #[pathOfStack stack, .arr #[]])
+              let nextExp := if stack.isEmpty then StreamExpect.value else .afterValue
+              go fuel rest' stack nextExp (ev :: acc)
+            | _ =>
+              go fuel rest (.arr 0 :: stack) .value acc
+          | '{' =>
+            match skipJsonWs rest with
+            | '}' :: rest' =>
+              let ev := InputEvent.value (.arr #[pathOfStack stack, .obj ∅])
+              let nextExp := if stack.isEmpty then StreamExpect.value else .afterValue
+              go fuel rest' stack nextExp (ev :: acc)
+            | _ =>
+              go fuel rest (.obj none :: stack) .objKey acc
+          | '"' =>
+            match scanJsonString rest false ['"'] with
+            | none => (streamErrEvent streamErrors stack "unterminated string literal" :: acc).reverse
+            | some (revTok, rem) =>
+              match Lean.Json.parse (String.ofList revTok.reverse) with
+              | .error msg => (streamErrEvent streamErrors stack msg :: acc).reverse
+              | .ok v =>
+                let ev := InputEvent.value (.arr #[pathOfStack stack, v])
+                let nextExp := if stack.isEmpty then StreamExpect.value else .afterValue
+                go fuel rem stack nextExp (ev :: acc)
+          | _ =>
+            if isJsonDelim c then
+              (streamErrEvent streamErrors stack ("unexpected token '" ++ String.ofList [c] ++ "'") :: acc).reverse
+            else
+              let (revTok, rem) := scanPrimitive rest [c]
+              if !stack.isEmpty && rem.isEmpty then
+                (streamErrEvent streamErrors stack "Unfinished JSON term at EOF" :: acc).reverse
+              else if seqRecord && stack.isEmpty && rem.isEmpty then
+                (streamErrEvent streamErrors stack "Potentially truncated top-level primitive value" :: acc).reverse
+              else
+                match Lean.Json.parse (String.ofList revTok.reverse) with
+                | .error msg => (streamErrEvent streamErrors stack msg :: acc).reverse
+                | .ok v =>
+                  let ev := InputEvent.value (.arr #[pathOfStack stack, v])
+                  let nextExp := if stack.isEmpty then StreamExpect.value else .afterValue
+                  go fuel rem stack nextExp (ev :: acc)
+        | .objKey =>
+          match c with
+          | '"' =>
+            match scanJsonString rest false ['"'] with
+            | none => (streamErrEvent streamErrors stack "unterminated object key" :: acc).reverse
+            | some (revTok, rem) =>
+              match Lean.Json.parse (String.ofList revTok.reverse) with
+              | .ok (.str k) => go fuel rem stack (.objColon k) acc
+              | .ok _ => (streamErrEvent streamErrors stack "expected string object key" :: acc).reverse
+              | .error msg => (streamErrEvent streamErrors stack msg :: acc).reverse
+          | _ =>
+            (streamErrEvent streamErrors stack "expected object key string" :: acc).reverse
+        | .objColon pendingKey =>
+          match c with
+          | ':' =>
+            match stack with
+            | .obj _ :: stack' => go fuel rest (.obj (some pendingKey) :: stack') .value acc
+            | _ => (streamErrEvent streamErrors stack "unexpected ':'" :: acc).reverse
+          | _ =>
+            (streamErrEvent streamErrors stack "expected ':' after object key" :: acc).reverse
+        | .afterValue =>
+          match c with
+          | ',' =>
+            match stack with
+            | .arr idx :: stack' => go fuel rest (.arr (idx + 1) :: stack') .value acc
+            | .obj _ :: stack' => go fuel rest (.obj none :: stack') .objKey acc
+            | [] => (streamErrEvent streamErrors stack "unexpected ','" :: acc).reverse
+          | ']' =>
+            match stack with
+            | .arr _ :: stack' =>
+              let ev := InputEvent.value (.arr #[pathOfStack stack])
+              let nextExp := if stack'.isEmpty then StreamExpect.value else .afterValue
+              go fuel rest stack' nextExp (ev :: acc)
+            | _ => (streamErrEvent streamErrors stack "unexpected ']'" :: acc).reverse
+          | '}' =>
+            match stack with
+            | .obj (some _) :: stack' =>
+              let ev := InputEvent.value (.arr #[pathOfStack stack])
+              let nextExp := if stack'.isEmpty then StreamExpect.value else .afterValue
+              go fuel rest stack' nextExp (ev :: acc)
+            | _ => (streamErrEvent streamErrors stack "unexpected '}'" :: acc).reverse
+          | _ =>
+            (streamErrEvent streamErrors stack "expected ',' or closing delimiter" :: acc).reverse
+
+/-- Parse a `--stream` or `--stream-errors` JSON text stream. -/
+def parseStreamValues (streamErrors : Bool) (s : String) : List (InputEvent Lean.Json) :=
+  parseStreamChars streamErrors false s.toList
+
+/-- Parse a `--stream --seq` or `--stream-errors --seq` text stream with RS resynchronization. -/
+def parseStreamSeqValues (streamErrors : Bool) (s : String) : List (InputEvent Lean.Json) :=
+  match splitSeqRecords s.toList with
+  | none => [.parseError "Unfinished abandoned text at EOF"]
+  | some recs => recs.flatMap (parseStreamChars streamErrors true)
+
+/-- Collect streaming events across sources (stopping at the first `.parseError` when `seq = false`). -/
+def parseStreamSources (streamErrors : Bool) (seq : Bool) :
+    List (String × Bytes) → Except String (List (InputEvent Lean.Json))
+  | [] => .ok []
+  | (name, bs) :: rest => do
+    let text ← decodeUtf8Strict name bs
+    let evs := if seq then parseStreamSeqValues streamErrors text
+               else parseStreamValues streamErrors text
+    if !seq && evs.any (fun | .parseError _ => true | .value _ => false) then
+      .ok evs
+    else
+      let more ← parseStreamSources streamErrors seq rest
+      .ok (evs ++ more)
+
 /-- Read input sources under a non-`-n` `InputMode`. -/
 def readJsonInputsCore (mode : InputMode) (sources : List (String × Bytes)) :
     Except String (List (InputEvent Lean.Json)) :=
   match mode with
   | .nullInput _ _ _ _ _ =>
     .error "unexpected nested nullInput mode"
-  | .jsonStream _ _ | .jsonStreamSlurp _ _ =>
-    .error "streaming JSON codec (--stream/--stream-errors) is not implemented in JsonCodec"
+  | .jsonStream se seq => parseStreamSources se seq sources
+  | .jsonStreamSlurp se seq => do
+    let evs ← parseStreamSources se seq sources
+    .ok (if seq then slurpSeqEvents evs else slurpEvents evs)
   | .jsonValues true => parseSeqSources sources
   | .jsonSlurp true => do
     let evs ← parseSeqSources sources

@@ -1,0 +1,262 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTree.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteBytes.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteResolve.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteTargetValid.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteLowerAt.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteSourcePrefix.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteCompileWat.Thms
+import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOneFuncWriter
+
+/-! # The production writer's bytes are in the Core grammar, custom `name` section included
+
+These are statements about **`Binary.outputBytes`**, the Wasm writer that `Pipeline.compile` runs.
+They are not about the certified encoder `Binaryen.Exe.encodeModule?`. The read-back is **exact at
+the Core level**: the certified decoder returns exactly the Core module. No byte equality with
+any other encoder is claimed. The writer's bytes contain a `name` custom section that
+`encodeModule?` does not write.
+
+**Writer success is proved, not assumed.** Nothing here takes `Bridge.encodeChecked … = .ok`
+as a premise. `encodeChecked_oneFuncOut` *derives* that success from the two halves below, so
+`Decode.decodeModule_encodeChecked` (#8049) becomes usable without assuming it.
+
+For the one-function output `oneFuncOut body`, and expression bytes `bb` that the writer emits for
+`body` (`Emits (expr body) bb`):
+
+1. **Writer equation** (`outputBytes_oneFuncOut`): `Binary.outputBytes (oneFuncOut body)` is
+   exactly `frameBytes bb`. It needs `body` to be hint-free and fixed by empty hint attachment,
+   and the code section's size to fit a `u32`. The custom `name` section is computed from the
+   metadata. No code-metadata or `target_features` section is written.
+2. **Core grammar** (`frameBytes_encodes`): if `bb` is in the Core expression grammar at `code`,
+   and `code` mentions no data index, then `frameBytes bb` is in `Binary.Core.Encodes` at
+   `treeMod .i32 code`. The `name` section is accepted by the grammar's `Customs` slot after the
+   code section. The other sections are proved through the certified encoder's soundness lemmas
+   on the same bytes.
+3. **Composition** (`writer_core`): writer success, the grammar, and exact Core read-back by
+   `Decode.decodeModule` and `decode?`.
+
+**The all-`i32` single-`if` model, on R's resolved output.** R (#9558) proves
+`Resolve.module_ … (itLowered c a b) = .ok (itOutput c a b)` and
+`toCoreModule (itPayload c a b) = .ok (iMod c a b, {})`. V (#9560) proves
+`Pipeline.toOutput po m = .ok (itOutput c a b)` from lowering. Here:
+* `itOutput_eq`: `itOutput c a b = oneFuncOut (itBcode c a b)`, by `rfl`;
+* on the actual body, proved by induction on the trees:
+  * `hasHints_itBcode`: the body is hint-free;
+  * `attachHints_itBcode`: empty hint attachment leaves it unchanged;
+  * `fits_itBcode`: it is within the writer's bounds;
+* `emits_itBcode`: the writer emits exactly `itBodyBytes c a b` from any state. These are
+  explicit bytes on the model (`wbytes32`), so **writer success is proved**, and
+  `itBodyBytes_length` gives their length `wlen32 c + wlen32 a + wlen32 b + 5`;
+* `itOutput_writer_of`: the writer's bytes for `itOutput c a b` are
+  `frameBytes (itBodyBytes c a b)`. `encodeChecked` succeeds on them; this is derived. They
+  `Encodes` and decode to exactly `iMod c a b`, and `decompileBytes` gives `iAst c a b`;
+* `toOutput_writer_of`: the same after production `Pipeline.toOutput`, under the lowering premise;
+* `toOutput_writer_ite`: the lowering premise discharged by I4's `lowerIT_of` (#9536) for any
+  module equal to `iAst c a b` up to locations, under `iNoRot` and the fuel bound.
+
+**The production compile entry point.** `Pipeline.compile {} src` (Wax bytes → Wasm binary):
+* `compile_ite_of_parse`: for any source bytes `src` that `parseBytes` reads to a module equal to
+  `iAst c a b` up to locations;
+* `compile_iModText`: for the model's own source `(iModText c a b).toUTF8`. The parse is
+  discharged by `parse_iModText`;
+* `compile_roundTrip_ite`: from any Wasm bytes `bytes₀` that `Encodes` `iMod c a b`, the
+  following hold:
+  * `decompileBytes` gives `iAst c a b`;
+  * `Render.render` gives a string `str`;
+  * `Pipeline.compile {} str.toUTF8` gives `frameBytes (itBodyBytes c a b)`;
+  * those bytes decode as `bytes₀` does (`decodeModule` agrees on both).
+
+  This is Core-level agreement, not byte equality: `bytes₀` need not equal the output.
+
+**The body grammar** (`itBodyBytes_grammar`): `itBodyBytes c a b` is in `Core.Expr` at
+`iteTopCode .i32 c a b`, for every tree triple. The proof is an induction on the trees, for this
+model only, over the Core grammar's constructors: `local.get`, `block` and `if … else …` with
+block type `i32`, and instruction sequences. The `i32` operator opcodes come from the bridge's
+merged `binOp_encodes`. This is not a general writer grammar.
+
+**Hypotheses that remain.** None assumes grammar, writer, `encodeChecked` or parse success.
+* `iNoRot c a b` and `iDepth c a b + 2 ≤ Lower.dispatchFuel`: I4's lowering bounds;
+* the section-size bound. `(codeContent (itBodyBytes c a b)).length < 2 ^ 32` is the exact
+  condition that the writer's `u32` code-section size fits. On the compile theorems it is stated
+  on the model as `(itBodyBytes c a b).length + 7 < 2 ^ 32`, which is sufficient for it
+  (`codeContent_length_lt`).
+-/
+
+@[expose] public section
+
+namespace Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
+
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile
+open Silmaril.Wasm.Wax.Full.Decompile.Param
+
+/-- **Writer equation.** The production writer's bytes for `oneFuncOut body` are
+`frameBytes bb`, where `bb` is what the expression writer emits for `body`. -/
+theorem outputBytes_oneFuncOut {body : List Target.BInstr} {bb : List UInt8}
+    (he : Binary.Decode.Emits (Binary.expr body) bb) (hh : Binary.hasHints body = false)
+    (ha : Target.attachHints [] body = .ok body) (hlen : (codeContent bb).length < 2 ^ 32) :
+    Binary.outputBytes (oneFuncOut body) = .ok ⟨(frameBytes bb).toArray⟩ :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.outputBytes_oneFuncOut he hh ha hlen
+
+/-- **Core grammar, `name` section included.** The writer's frame around Core expression bytes
+`bb` of `code` encodes `treeMod .i32 code`. -/
+theorem frameBytes_encodes {bb : List UInt8} {code : Silmaril.Wasm.Expr}
+    (hg : Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all bb code)
+    (hd : Silmaril.Wasm.Binary.Core.Expr.dataIdxs code = [])
+    (hlen : (codeContent bb).length < 2 ^ 32) :
+    Silmaril.Wasm.Binary.Core.Encodes (frameBytes bb) (treeMod .i32 code) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.frame_encodes hg hd hlen
+
+/-- **Writer success, grammar and exact Core read-back**, composed. -/
+theorem writer_core {body : List Target.BInstr} {bb : List UInt8} {code : Silmaril.Wasm.Expr}
+    (he : Binary.Decode.Emits (Binary.expr body) bb) (hh : Binary.hasHints body = false)
+    (ha : Target.attachHints [] body = .ok body) (hlen : (codeContent bb).length < 2 ^ 32)
+    (hg : Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all bb code)
+    (hd : Silmaril.Wasm.Binary.Core.Expr.dataIdxs code = []) :
+    Binary.outputBytes (oneFuncOut body) = .ok ⟨(frameBytes bb).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Encodes (frameBytes bb) (treeMod .i32 code) ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes bb).toArray⟩ =
+        .ok (treeMod .i32 code) ∧
+      Silmaril.Wasm.Binary.Core.decode? ⟨(frameBytes bb).toArray⟩ = some (treeMod .i32 code) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.writer_core he hh ha hlen hg hd
+
+/-- **The checked encoder succeeds, derived rather than assumed.** Given the bridge projection of
+the payload, `Bridge.encodeChecked` returns exactly the writer's bytes. -/
+theorem encodeChecked_oneFuncOut {body : List Target.BInstr} {bb : List UInt8}
+    {code : Silmaril.Wasm.Expr} {l : Bridge.Layout}
+    (he : Binary.Decode.Emits (Binary.expr body) bb) (hh : Binary.hasHints body = false)
+    (ha : Target.attachHints [] body = .ok body) (hlen : (codeContent bb).length < 2 ^ 32)
+    (hg : Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all bb code)
+    (hd : Silmaril.Wasm.Binary.Core.Expr.dataIdxs code = [])
+    (hp : Bridge.toCoreModule (oneFuncPayload body) = .ok (treeMod .i32 code, l)) :
+    Bridge.encodeChecked (oneFuncOut body) = .ok ⟨(frameBytes bb).toArray⟩ :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.encodeChecked_oneFuncOut he hh ha hlen hg hd hp
+
+/-- The `if` model's Core code mentions no data index, for every tree triple. -/
+theorem dataIdxs_ite (c a b : BTree) :
+    Silmaril.Wasm.Binary.Core.Expr.dataIdxs (iteTopCode .i32 c a b) = [] :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.dataIdxs_ite c a b
+
+/-- R's resolved output (#9558) is the one-function output around `itBcode c a b`. -/
+theorem itOutput_eq (c a b : BTree) : itOutput c a b = oneFuncOut (itBcode c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.itOutput_eq c a b
+
+/-- R's resolved body is hint-free. -/
+theorem hasHints_itBcode (c a b : BTree) : Binary.hasHints (itBcode c a b) = false :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.hasHints_itBcode c a b
+
+/-- Empty hint attachment leaves R's resolved body unchanged. -/
+theorem attachHints_itBcode (c a b : BTree) :
+    Target.attachHints [] (itBcode c a b) = .ok (itBcode c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.attachHints_itBcode c a b
+
+/-- R's resolved body is within the writer's bounds. -/
+theorem fits_itBcode (c a b : BTree) : Binary.Decode.Fits.instrs (itBcode c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.fits_itBcode c a b
+
+/-- **Writer success on the body.** The expression writer emits exactly `itBodyBytes c a b`, from
+any state. -/
+theorem emits_itBcode (c a b : BTree) :
+    Binary.Decode.Emits (Binary.expr (itBcode c a b)) (itBodyBytes c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.emits_itBcode c a b
+
+/-- **The body's bytes are in the Core grammar**, for every tree triple. -/
+theorem itBodyBytes_grammar (c a b : BTree) :
+    Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all (itBodyBytes c a b)
+      (iteTopCode .i32 c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.itBodyBytes_grammar c a b
+
+/-- **W on the production resolved output.** The code section's byte-size bound is the only
+hypothesis; the writer's success and the body grammar are proved. The writer's bytes for
+`itOutput c a b` are `frameBytes (itBodyBytes c a b)`, including the `name` custom section.
+`encodeChecked` succeeds on them (derived). They encode and decode to exactly `iMod c a b`, and
+decompile to `iAst c a b`. -/
+theorem itOutput_writer_of {c a b : BTree}
+    (hsz : (codeContent (itBodyBytes c a b)).length < 2 ^ 32) :
+    Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Bridge.encodeChecked (itOutput c a b) = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Encodes (frameBytes (itBodyBytes c a b)) (iMod c a b) ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        .ok (iMod c a b) ∧
+      Silmaril.Wasm.Binary.Core.decode? ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        some (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.itOutput_writer_of hsz
+
+/-- **Production `toOutput`, then the writer**, under the lowering premise and the byte-size
+bound. -/
+theorem toOutput_writer_of (po : Options) {m : Module Loc} {c a b : BTree}
+    (hL : Lower.lowerModule m (Pipeline.moduleOptions po) = .ok (itLowered c a b))
+    (hsz : (codeContent (itBodyBytes c a b)).length < 2 ^ 32) :
+    Pipeline.toOutput po m = .ok (itOutput c a b) ∧
+      Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.toOutput_writer_of po hL hsz
+
+/-- **I4, `toOutput`, then the writer.** Any module equal to `iAst c a b` up to locations goes
+through production `Pipeline.toOutput {}` to `itOutput c a b`, under `iNoRot` and the fuel bound
+of I4 (#9536, `lowerIT_of`). The writer then gives `frameBytes (itBodyBytes c a b)`, which
+decodes to exactly `iMod c a b` and decompiles to `iAst c a b`. Besides I4's bounds, only the
+byte-size bound remains as a hypothesis. -/
+theorem toOutput_writer_ite {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) {p : Module Loc} (hp : SameUpToLoc p (iAst c a b))
+    (hsz : (codeContent (itBodyBytes c a b)).length < 2 ^ 32) :
+    Pipeline.toOutput {} p = .ok (itOutput c a b) ∧
+      Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.toOutput_writer_ite hr hd hp hsz
+
+/-- The length of the body's expression bytes, on the model. -/
+theorem itBodyBytes_length (c a b : BTree) :
+    (itBodyBytes c a b).length = wlen32 c + wlen32 a + wlen32 b + 5 :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.itBodyBytes_length c a b
+
+/-- The code section fits a `u32` when the body's bytes plus seven do. -/
+theorem codeContent_length_lt {bb : List UInt8} (h : bb.length + 7 < 2 ^ 32) :
+    (codeContent bb).length < 2 ^ 32 :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.codeContent_length_lt h
+
+/-- **Production `Pipeline.compile`**, from any source bytes that parse to the model up to
+locations. -/
+theorem compile_ite_of_parse {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) {src : ByteArray} {p : Module Loc}
+    (hp : parseBytes src = .ok p) (hs : SameUpToLoc p (iAst c a b))
+    (hsz : (itBodyBytes c a b).length + 7 < 2 ^ 32) :
+    Pipeline.compile {} src = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.compile_ite_of_parse hr hd hp hs hsz
+
+/-- **Production `Pipeline.compile` on the model's own source**, with the parse discharged
+(`parse_iModText`). -/
+theorem compile_iModText {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)
+    (hsz : (itBodyBytes c a b).length + 7 < 2 ^ 32) :
+    Pipeline.compile {} (iModText c a b).toUTF8 = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.compile_iModText hr hd hsz
+
+/-- **Wasm bytes → Wax source → Wasm bytes, through production.** Any bytes in the grammar of
+`iMod c a b` decompile and render to a source, whose production compilation decodes exactly as
+the input does. This is Core-level agreement, not byte equality. -/
+theorem compile_roundTrip_ite {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)
+    (hsz : (itBodyBytes c a b).length + 7 < 2 ^ 32)
+    {bytes₀ : ByteArray}
+    (he : Silmaril.Wasm.Binary.Core.Encodes bytes₀.data.toList (iMod c a b)) :
+    ∃ str, Convert.decompileBytes bytes₀ = .ok (iAst c a b) ∧ Render.render (iAst c a b) = .ok str ∧
+      Pipeline.compile {} str.toUTF8 = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        Silmaril.Wasm.Binary.Core.Decode.decodeModule bytes₀ :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.compile_roundTrip_ite hr hd hsz he
+
+end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
