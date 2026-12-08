@@ -293,9 +293,28 @@ still yields its declared results on a reachable stack. On `fragNT`:
 There is no fuel and no size or depth bound. `CompleteNest/Tests` derives the verdict of a
 module whose bodies end blocks with `return` and `unreachable`.
 
-**Not proved yet:**
-- code after a terminator (dead code), where bottom operands flow into later instructions;
-- `br_table`, `return_call*`, `br_on_*` and legacy `try`.
+### Dead code after terminators (`CompleteDead`)
+
+`fragDL` is `fragF2` plus the terminators at any position and nesting depth, including dead
+code after them, where the checker's stack is polymorphic and bottom operands flow into later
+instructions (for example `unreachable; select; ref.is_null`). On `fragDL`:
+- `checkBody_completeD`: a `BodyB`-typed body is accepted under `Ctx.SubLaws` and
+  `Ctx.RefUp` (only reference types are above reference types; `moduleCtx_refUp`). The
+  proof relates the checker's state to the declarative operand types: the checker's operands
+  are pointwise at least as precise, and extra operand types are allowed only below a
+  polymorphic stack. Every `fragDL` instruction and sequence preserves the relation, by one
+  mutual structural induction.
+- `checkModule_ok_iff_bodyD`: when every body is in `fragDL`, acceptance is exactly the
+  proposal gate, `checkTypes` and `checkDecls` passing, and every body `CodeTypedB`.
+  Soundness is `checkBody_sound`, via `fragF3L_of_fragDL`. `fragDL_of_fragNT` gives the
+  inclusion of the previous fragment.
+
+There is no fuel and no size or depth bound. `CompleteDead/Tests` derives the verdict of a
+module with the bodies `unreachable; select; ref.is_null` and
+`local.get 0; return; drop; local.get 0`.
+
+**Not proved yet:** `br_table`, `return_call*`, `br_on_*`, `ref.get_desc`,
+`ref.cast_desc_eq`, the extern/any conversions and legacy `try`.
 
 ## Metadata, separate from validity
 
