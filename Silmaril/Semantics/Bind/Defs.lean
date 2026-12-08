@@ -126,8 +126,8 @@ The joint law `bindMono` is in `Thms`.
 so Lean will not loop: reaching `BindMono` from two halves does not re-enter via
 the projections. -/
 class BindMono (m : Type u → Type v) [Bind m]
-    [∀ α : Type u, Preorder (m α)]
-    extends BindMonoComp m, BindMonoCont m : Prop
+    [∀ α : Type u, Preorder (m α)] : Prop
+    extends BindMonoComp m, BindMonoCont m
 
 -- ============================================================
 -- § 3. Sup preservation (strictly stronger than monotonicity)

@@ -81,8 +81,9 @@ theorem nset_pure_minimal (a : α) (x : NSet α) : ¬ (x < NSet.singleton a) := 
     subst hb
     -- show a ∈ x using nonemptiness + x ⊆ {a}
     rcases x.nonempty with ⟨c, hc⟩
-    have hca : c ∈ ({a} : Set α) := hle hc
-    rw [Set.mem_singleton_iff] at hca
+    -- hle applied to hc : c ∈ x gives c ∈ (NSet.singleton a : Set α) = {a}
+    have hca := hle hc  -- hca : c ∈ (NSet.singleton a : Set α)
+    rw [NSet.coe_singleton, Set.mem_singleton_iff] at hca
     exact hca ▸ hc
 
 end Silmaril.Proofs.Semantics.Bind
