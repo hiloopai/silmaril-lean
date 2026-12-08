@@ -352,11 +352,28 @@ theorem holeEvents_shaped {c : KTree t} {i : Instr Loc} (hsh : c.Shaped i) :
     simp [hf', Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children, List.filter_append,
       iha, ihb]
 
-theorem seqWith_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
+/-- Production `elabWith` runs on the body `i` as `c.typedAt` (`elabAt_shaped`'s conclusion), from
+every state with typed parameters, no descending links and no local named `f_j`. -/
+def BodyRuns (fr : List (String × String × Bool)) (env : ModuleEnv) (c : KTree t)
+    (i : Instr Loc) : Prop :=
+  ∀ s, LocalsTyped s (kVal t) → StoreDesc s.store →
+    (∀ j, s.locals.lookup (Convert.funcName j) = none) →
+    ∃ st', ((elabWith (configWith fr false) i).run env).run s =
+        .ok (c.typedAt i s.store.nodes.size, { s with store := st' }) ∧
+      st'.nodes.size = s.store.nodes.size + c.cellCount ∧
+      StoreInvS st' s.store.nodes.size (kVal t) [st'.find (c.cell s.store.nodes.size)] ∧
+      ∀ j, j < s.store.nodes.size → st'.nodes[j]? = s.store.nodes[j]?
+
+/-- `BodyRuns` below the production dispatch cap. -/
+theorem bodyRuns_of_depth (fr : List (String × String × Bool)) (env : ModuleEnv)
     (ws : List Silmaril.Wasm.IntType)
     (hsig : ∀ j, ws[j]? = some t → env.functions.lookup (Convert.funcName j) = some (kSig t))
     {c : KTree t} {i : Instr Loc} (hsh : c.Shaped i) (hc : c.callsOk ws = true)
-    (hd : c.elabDepth ≤ 99999)
+    (hd : c.elabDepth ≤ 99999) : BodyRuns fr env c i :=
+  fun s hs hds hnl => elabAt_shaped fr env ws hsig hsh hc 99999 hd s hs hds hnl
+
+theorem seqWith_shaped_of (fr : List (String × String × Bool)) (env : ModuleEnv)
+    {c : KTree t} {i : Instr Loc} (hsh : c.Shaped i) (hrun : BodyRuns fr env c i)
     (tr : Option (IValType × (IValType → Instr Loc → ElabM TypedInstr))) (s : State)
     (hs : LocalsTyped s (kVal t)) (hds : StoreDesc s.store)
     (hnl : ∀ j, s.locals.lookup (Convert.funcName j) = none) :
@@ -368,8 +385,8 @@ theorem seqWith_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
       st'.nodes.size = s.store.nodes.size + c.cellCount ∧
       StoreInvS st' s.store.nodes.size (kVal t) [st'.find (c.cell s.store.nodes.size)] ∧
       ∀ j, j < s.store.nodes.size → st'.nodes[j]? = s.store.nodes[j]? := by
-  obtain ⟨st', hrun, hsz, hinv, hag⟩ := elabAt_shaped fr env ws hsig hsh hc 99999 hd
-    { s with reachable := true, holes := [], blockArgs := #[] } hs hds hnl
+  obtain ⟨st', hrun, hsz, hinv, hag⟩ :=
+    hrun { s with reachable := true, holes := [], blockArgs := #[] } hs hds hnl
   refine ⟨st', ?_, hsz, hinv, hag⟩
   rw [seqWith_single (elabWith (configWith fr false)) i tr env s _ _ (c.cell s.store.nodes.size)
     (holeEvents_shaped hsh) ?_ ?_ ?_ ?_ hrun (typedAt_cells hsh _) rfl rfl]
@@ -379,11 +396,9 @@ theorem seqWith_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
     | (cases t <;> simp only [kLitAt, litCoreAt] <;> split <;> rfl)
 
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry in
-theorem elabFuncWithBody_shaped (fr : List (String × String × Bool)) (env : ModuleEnv)
-    (ws : List Silmaril.Wasm.IntType)
-    (hsig : ∀ j, ws[j]? = some t → env.functions.lookup (Convert.funcName j) = some (kSig t))
-    {c : KTree t} {i : Instr Loc} (hsh : c.Shaped i) (hc : c.callsOk ws = true)
-    (hd : c.elabDepth ≤ 99999) (loc : Loc) (r : Nat) (s : State)
+theorem elabFuncWithBody_shaped_of (fr : List (String × String × Bool)) (env : ModuleEnv)
+    {c : KTree t} {i : Instr Loc} (hsh : c.Shaped i) (hrun : BodyRuns fr env c i)
+    (loc : Loc) (r : Nat) (s : State)
     (hs : LocalsTyped s (kVal t)) (hds : StoreDesc s.store)
     (hnl : ∀ j, s.locals.lookup (Convert.funcName j) = none)
     (hr : s.store.get r = .valtype (kVal t)) :
@@ -394,7 +409,7 @@ theorem elabFuncWithBody_shaped (fr : List (String × String × Bool)) (env : Mo
       StoreInv s'.store s.store.nodes.size (kVal t) ∧
       ∀ j, j < s.store.nodes.size → s'.store.nodes[j]? = s.store.nodes[j]? := by
   let L : LabelInfo := ⟨none, some #[r], [], false⟩
-  obtain ⟨st', hseq, hsz, hinv, hag⟩ := seqWith_shaped fr env ws hsig hsh hc hd
+  obtain ⟨st', hseq, hsz, hinv, hag⟩ := seqWith_shaped_of fr env hsh hrun
     (some (kVal t, elabCheckedWith (configWith fr false))) { s with labels := L :: s.labels } hs
     hds hnl
   simp only at hsz hinv hag
@@ -457,12 +472,9 @@ theorem funcName_ne_localName (j k : Nat) : Convert.funcName j ≠ Convert.local
   simp at h1
 
 open Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry in
-/-- **The function entry.** -/
-theorem elabFuncWith_shaped (fr : List (String × String × Bool)) (fenv : ModuleEnv)
-    (ws : List Silmaril.Wasm.IntType)
-    (hsig : ∀ j, ws[j]? = some t → fenv.functions.lookup (Convert.funcName j) = some (kSig t))
-    {c : KTree t} {i : Instr Loc} (hsh : c.Shaped i) (hc : c.callsOk ws = true)
-    (hd : c.elabDepth ≤ 99999) (loc : Loc)
+/-- **The function entry**, from `BodyRuns`. -/
+theorem elabFuncWith_shaped_of (fr : List (String × String × Bool)) (fenv : ModuleEnv)
+    {c : KTree t} {i : Instr Loc} (hsh : c.Shaped i) (hrun : BodyRuns fr fenv c i) (loc : Loc)
     (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
     ∃ st, Elab.run fenv (elabFuncWith (configWith fr false)
         [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
@@ -516,7 +528,7 @@ theorem elabFuncWith_shaped (fr : List (String × String × Bool)) (fenv : Modul
     have h1' : (Convert.funcName j == Convert.localName 1) = false := by simpa using h1
     simp only [S0, List.lookup, hx0, hx1, h0', h1']
   obtain ⟨s', hbody, hsz, hinv, hag⟩ :=
-    elabFuncWithBody_shaped fr fenv ws hsig hsh hc hd loc 2 S0 hS hD hN (hget 2 (by decide))
+    elabFuncWithBody_shaped_of fr fenv hsh hrun loc 2 S0 hS hD hN (hget 2 (by decide))
   simp only [ReaderT.run, StateT.run] at hbody
   have h3 : S0.store.nodes.size = 3 := rfl
   rw [hbody]
@@ -686,11 +698,11 @@ theorem kEnvAt_lookup (fs : List (String × KFn)) (T0 T1 : KTyLocs) (Ls : List K
   rw [lookup_zipIdx fs 0 j]
   simp [h]
 
-/-- **Function `i`'s located field elaborates**, in the driver's environment. -/
-theorem kfnElabs (fr : List (String × String × Bool)) (fs : List (String × KFn))
-    (T0 T1 : KTyLocs) (Ls : List KFnLocs) (hlen : Ls.length = fs.length) (i : Nat) (f : KFn)
-    (name : String) (L : KFnLocs) (hcalls : f.2.callsOk (fs.map (·.2.1)) = true)
-    (hd : f.2.elabDepth ≤ 99999)
+/-- **Function `i`'s located field elaborates** in the driver's environment, from `BodyRuns`. -/
+theorem kfnElabs_of (fr : List (String × String × Bool)) (fs : List (String × KFn))
+    (T0 T1 : KTyLocs) (Ls : List KFnLocs) (i : Nat) (f : KFn)
+    (name : String) (L : KFnLocs)
+    (hrun : ∀ ib, f.2.Shaped ib → BodyRuns fr { kEnvAt fs T0 T1 Ls with globals := [] } f.2 ib)
     (hbody : relocInstrs Loc.dummy L.body = [f.2.wax]) :
     ∃ ib st, L.body = [ib] ∧ f.2.Shaped ib ∧
       KFnElabs (configWith fr false) (kEnvAt fs T0 T1 Ls) i f name L [f.2.typedAt ib 3] st ∧
@@ -701,13 +713,12 @@ theorem kfnElabs (fr : List (String × String × Bool)) (fs : List (String × KF
     simp [relocInstrs] at hbody
   have hsh : c.Shaped ib :=
     shaped_of_reloc Loc.dummy c ib (by rw [hbody, relocInstr_dummy_wax c])
-  obtain ⟨st, hrun, hsz, hinv, hroots⟩ := elabFuncWith_shaped fr
-    { kEnvAt fs T0 T1 Ls with globals := [] } (fs.map (·.2.1))
-    (fun j h => kEnvAt_lookup fs T0 T1 Ls hlen j t h) hsh hcalls hd L.field
+  obtain ⟨st, hres, hsz, hinv, hroots⟩ := elabFuncWith_shaped_of fr
+    { kEnvAt fs T0 T1 Ls with globals := [] } hsh (hrun ib hsh) L.field
     ⟨Convert.localName 0, L.x0⟩ ⟨Convert.localName 1, L.x1⟩ rfl rfl
   refine ⟨ib, st, rfl, hsh, ?_, hsz, hinv, hroots⟩
   simp only [KFnElabs, kfnAt, hL]
-  exact hrun
+  exact hres
 
 theorem mem_zip_of_mem_zipIdx_zip {α β : Type} (fs : List α) (Ls : List β) (k : Nat)
     (y : (α × Nat) × β) (hy : y ∈ (fs.zipIdx k).zip Ls) : (y.1.1, y.2) ∈ fs.zip Ls := by
@@ -722,10 +733,11 @@ theorem mem_zip_of_mem_zipIdx_zip {α β : Type} (fs : List α) (Ls : List β) (
       · exact Or.inl rfl
       · exact Or.inr (ih Ls (k + 1) hy)
 
-/-- **Every function field elaborates**, given `callsOk`, plain trees and the fuel bound. -/
-theorem kfnElabs_all (fr : List (String × String × Bool)) (fs : List (String × KFn))
-    (T0 T1 : KTyLocs) (Ls : List KFnLocs) (hlen : Ls.length = fs.length) (hB : BodiesOk fs Ls)
-    (hcalls : callsOk fs = true) (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99999) :
+/-- **Every function field elaborates**, given plain trees and `BodyRuns` for each body. -/
+theorem kfnElabs_all_of (fr : List (String × String × Bool)) (fs : List (String × KFn))
+    (T0 T1 : KTyLocs) (Ls : List KFnLocs) (hB : BodiesOk fs Ls)
+    (hrun : ∀ p ∈ fs, ∀ ib, p.2.2.Shaped ib →
+      BodyRuns fr { kEnvAt fs T0 T1 Ls with globals := [] } p.2.2 ib) :
     ∀ y ∈ fs.zipIdx.zip Ls, ∃ ib st, y.2.body = [ib] ∧ y.1.1.2.2.Shaped ib ∧
       KFnElabs (configWith fr false) (kEnvAt fs T0 T1 Ls) y.1.2 y.1.1.2 y.1.1.1 y.2
         [y.1.1.2.2.typedAt ib 3] st ∧
@@ -734,10 +746,53 @@ theorem kfnElabs_all (fr : List (String × String × Bool)) (fs : List (String �
   intro y hy
   have hz := mem_zip_of_mem_zipIdx_zip fs Ls 0 y hy
   have hmem : y.1.1 ∈ fs := (List.of_mem_zip hz).1
-  have hc : y.1.1.2.2.callsOk (fs.map (·.2.1)) = true := by
-    simp only [callsOk, List.all_eq_true] at hcalls
-    exact hcalls _ hmem
-  exact kfnElabs fr fs T0 T1 Ls hlen y.1.2 y.1.1.2 y.1.1.1 y.2 hc (hd _ hmem)
-    (hB _ hz)
+  exact kfnElabs_of fr fs T0 T1 Ls y.1.2 y.1.1.2 y.1.1.1 y.2 (hrun _ hmem) (hB _ hz)
+
+/-- A member's tree has its calls in range. -/
+theorem callsOk_of_mem {fs : List (String × KFn)} (hcalls : callsOk fs = true) {p : String × KFn}
+    (hp : p ∈ fs) : p.2.2.callsOk (fs.map (·.2.1)) = true := by
+  simp only [callsOk, List.all_eq_true] at hcalls
+  exact hcalls _ hp
+
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeElabEntry in
+/-- **The function entry**, below the production dispatch cap. -/
+theorem elabFuncWith_shaped (fr : List (String × String × Bool)) (fenv : ModuleEnv)
+    (ws : List Silmaril.Wasm.IntType)
+    (hsig : ∀ j, ws[j]? = some t → fenv.functions.lookup (Convert.funcName j) = some (kSig t))
+    {c : KTree t} {i : Instr Loc} (hsh : c.Shaped i) (hc : c.callsOk ws = true)
+    (hd : c.elabDepth ≤ 99999) (loc : Loc)
+    (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
+    ∃ st, Elab.run fenv (elabFuncWith (configWith fr false)
+        [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
+        [Convert.numType (.int t)] [i] loc none) = .ok ([c.typedAt i 3], st) ∧
+      st.nodes.size = 3 + c.cellCount ∧ StoreInv st 3 (kVal t) ∧
+      ∀ j, j < 3 → st.nodes[j]? = some (.root (.valtype (kVal t))) :=
+  elabFuncWith_shaped_of fr fenv hsh (bodyRuns_of_depth fr fenv ws hsig hsh hc hd) loc x0 x1 hx0
+    hx1
+
+/-- **Function `i`'s located field elaborates**, below the production dispatch cap. -/
+theorem kfnElabs (fr : List (String × String × Bool)) (fs : List (String × KFn))
+    (T0 T1 : KTyLocs) (Ls : List KFnLocs) (hlen : Ls.length = fs.length) (i : Nat) (f : KFn)
+    (name : String) (L : KFnLocs) (hcalls : f.2.callsOk (fs.map (·.2.1)) = true)
+    (hd : f.2.elabDepth ≤ 99999)
+    (hbody : relocInstrs Loc.dummy L.body = [f.2.wax]) :
+    ∃ ib st, L.body = [ib] ∧ f.2.Shaped ib ∧
+      KFnElabs (configWith fr false) (kEnvAt fs T0 T1 Ls) i f name L [f.2.typedAt ib 3] st ∧
+      st.nodes.size = 3 + f.2.cellCount ∧ StoreInv st 3 (kVal f.1) ∧
+      ∀ j, j < 3 → st.nodes[j]? = some (.root (.valtype (kVal f.1))) :=
+  kfnElabs_of fr fs T0 T1 Ls i f name L (fun _ hsh => bodyRuns_of_depth fr _ (fs.map (·.2.1))
+    (fun j h => kEnvAt_lookup fs T0 T1 Ls hlen j f.1 h) hsh hcalls hd) hbody
+
+/-- **Every function field elaborates**, given `callsOk`, plain trees and the fuel bound. -/
+theorem kfnElabs_all (fr : List (String × String × Bool)) (fs : List (String × KFn))
+    (T0 T1 : KTyLocs) (Ls : List KFnLocs) (hlen : Ls.length = fs.length) (hB : BodiesOk fs Ls)
+    (hcalls : callsOk fs = true) (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99999) :
+    ∀ y ∈ fs.zipIdx.zip Ls, ∃ ib st, y.2.body = [ib] ∧ y.1.1.2.2.Shaped ib ∧
+      KFnElabs (configWith fr false) (kEnvAt fs T0 T1 Ls) y.1.2 y.1.1.2 y.1.1.1 y.2
+        [y.1.1.2.2.typedAt ib 3] st ∧
+      st.nodes.size = 3 + y.1.1.2.2.cellCount ∧ StoreInv st 3 (kVal y.1.1.2.1) ∧
+      ∀ j, j < 3 → st.nodes[j]? = some (.root (.valtype (kVal y.1.1.2.1))) :=
+  kfnElabs_all_of fr fs T0 T1 Ls hB fun p hp _ hsh => bodyRuns_of_depth fr _ (fs.map (·.2.1))
+    (fun j h => kEnvAt_lookup fs T0 T1 Ls hlen j p.2.1 h) hsh (callsOk_of_mem hcalls hp) (hd p hp)
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab
