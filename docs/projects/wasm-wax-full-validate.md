@@ -240,6 +240,25 @@ specification's rule with the nullability variable instantiated. A bottom operan
 a non-null result (`InstrB.externConvertAnyBot`, `anyConvertExternBot`), as the checker
 does.
 
+### The type section, declaratively (`TypeSection`)
+
+`checkTypes_ok_iff` states `checkTypes gs = .ok () ↔ TypeSectionOk gs`. `TypeSectionOk`
+reads the groups, names erased, in the environment `TypeEnv.ofGroups gs`: every member of
+the group at `base` satisfies `TypeDefOk` (the type indices it mentions end with its group;
+its supertype comes earlier, is defined and matches; `ContDefOk`; `SuperExtOk`), and every
+group satisfies `RecGroupDescriptorsOk`. Two leaves are stated as `Bool`s:
+- `coreSuperOk`, the Core 3.0 matching of `func`/`struct`/`array` types. `TypeDefOk` still
+  uses the Boolean, but `CoreSuper.coreSuperOk_iff` (#9905) now characterizes it
+  declaratively, as `CoreSuperOk` over the existing value subtyping `E.valSub`.
+- `TypeEnv.defSub`, the subtyping of defined types itself.
+
+The run-time `checkWf` drops out by `checkTypes_eq_checkTypeDefs`. The layers have their own statements
+(`checkTypeDef_ok_iff`, `checkMembers_ok_iff`, `checkGroups_ok_iff`). `checkDecls` is not
+characterized: it stays an executable check, and the module statements are unchanged.
+`TypeSection/Tests` derives the judgement from the checker on a descriptor group, the
+checker from a hand-proved judgement, and rejects a later supertype and a non-reciprocal
+descriptor clause.
+
 ### Module completeness on reachable structured code (`Complete`)
 
 On `fragF2`, the module verdict is characterized by the declarative judgement `BodyT`, which
@@ -416,25 +435,6 @@ metadata-erased payload of any module, with no hypothesis. `checkTypes` and `che
 stay executable conditions. **Not proved yet:** that the resolver's and decoder's outputs
 satisfy the detached-body hypothesis. `HintFree/Tests` validates the erased view of a
 module with a branch hint from a `BodyB` derivation.
-
-### The type section, declaratively (`TypeSection`)
-
-`checkTypes_ok_iff` states `checkTypes gs = .ok () ↔ TypeSectionOk gs`. `TypeSectionOk`
-reads the groups, names erased, in the environment `TypeEnv.ofGroups gs`: every member of
-the group at `base` satisfies `TypeDefOk` (the type indices it mentions end with its group;
-its supertype comes earlier, is defined and matches; `ContDefOk`; `SuperExtOk`), and every
-group satisfies `RecGroupDescriptorsOk`. Two leaves are stated as `Bool`s:
-- `coreSuperOk`, the Core 3.0 matching of `func`/`struct`/`array` types. `TypeDefOk` still
-  uses the Boolean, but `CoreSuper.coreSuperOk_iff` (#9905) now characterizes it
-  declaratively, as `CoreSuperOk` over the existing value subtyping `E.valSub`.
-- `TypeEnv.defSub`, the subtyping of defined types itself.
-
-The run-time `checkWf` drops out by `checkTypes_eq_checkTypeDefs`. The layers have their own statements
-(`checkTypeDef_ok_iff`, `checkMembers_ok_iff`, `checkGroups_ok_iff`). `checkDecls` is not
-characterized: it stays an executable check, and the module statements are unchanged.
-`TypeSection/Tests` derives the judgement from the checker on a descriptor group, the
-checker from a hand-proved judgement, and rejects a later supertype and a non-reciprocal
-descriptor clause.
 
 ## Metadata, separate from validity
 
