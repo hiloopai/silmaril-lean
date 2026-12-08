@@ -11,6 +11,11 @@ RFC 3986 §5). This module implements that resolution on strings:
 * `Uri.resolve` is the reference resolution algorithm of RFC 3986 §5.2.2, with `merge` (§5.2.3)
   and `removeDots` (§5.2.4), and `Uri.render` is component recomposition (§5.3).
 
+This is RFC 3986 resolution, which JSON Schema prescribes (Core §8.2.1). It is not the WHATWG
+URL Standard: `Silmaril.Formats.Rasl.Url` is a separate, bounded WHATWG front end, which
+preprocesses input, special-cases schemes and lower-cases, so the two can disagree on the same
+string. Do not substitute one for the other.
+
 Not implemented: syntax-based normalisation beyond dot-segment removal (case folding of scheme and
 host, percent-encoding normalisation, default ports; RFC 3986 §6.2.2), IRIs, and validation of
 the URI grammar. Two references that differ only in such ways name different resources here.

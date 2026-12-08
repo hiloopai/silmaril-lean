@@ -116,7 +116,13 @@ or draft-07's `definitions`, `dependencies` and `additionalItems`.
 **Resources, anchors and references** (Core §8.2, RFC 3986).
 * `Uri` implements RFC 3986 reference resolution: Appendix B parsing, §5.2.2 resolution, §5.2.4
   dot-segment removal and §5.3 recomposition. The examples of RFC 3986 §5.4, normal and abnormal,
-  are kernel-checked in `Uri/Examples.lean`.
+  are kernel-checked in `Uri/Examples.lean`. JSON Schema resolves identifiers by RFC 3986
+  (Core §8.2.1), so this is the right resolver here.
+* It is **not** the WHATWG URL Standard. `Silmaril.Formats.Rasl.Url` (#9532) is a separate,
+  bounded WHATWG URL front end for RASL, and the two must not be substituted for each other.
+  WHATWG parsing preprocesses input (strips C0 controls, spaces, tabs and newlines),
+  special-cases schemes, lower-cases scheme and host, and percent-encodes; RFC 3986 resolution
+  here does none of that. Neither module imports the other.
 * The main document has a retrieval URI (`defaultBase`, `https://silmaril.invalid/root.json`,
   unless the caller gives one). `loadWith`, `loadBytesWith` and `validateJsonTextWith` also take
   external documents with their retrieval URIs. Nothing is fetched.
@@ -263,12 +269,17 @@ is #9486's `OrderedATProto`; this layer does not check it.
 * Resource integrity, declared sizes, the tile CID, CSP and execution contexts are outside the
   manifest.
 * The `$type` tension that #9462 reports (`ing.dasl.masl#masl`) is not resolved.
-* The bridge to #9462's `Masl.validate` and `Masl.tileManifest` is
-  `Silmaril.Formats.Dasl.MaslSchema` (see [the MASL notes](../dasl-masl.md#the-masl-json-schemas)):
-  `bundle` and `tile` with `authoringChecks` agree with the processor up to named side conditions.
-  It imports only `JsonSchema.MaslBundle` and `Dasl.Masl` and restates neither semantics. The
-  resource and reference work in `Load` does not change the `MaslBundle` documents, which use
-  named `defs` directly.
+* **Bridge: #9537, merged.** `Silmaril.Formats.Dasl.MaslSchema` (see
+  [the MASL notes](../dasl-masl.md#the-masl-json-schemas)) relates #9462's `Masl.validate` and
+  `Masl.tileManifest` to `bundle` and `tile` with `authoringChecks`. The two agree up to named
+  side conditions (`bundle_authoring_iff`, `tile_authoring_iff`). The bridge imports only
+  `JsonSchema.MaslBundle` and `Dasl.Masl` and restates neither semantics.
+* **Still open in the bridge:**
+  * The **consumer layer** (`consumerDroppedTargets` against #9462's `effective?`) has no theorem;
+    #9537 covers it only by examples.
+  * So do `tileCar`, `tileAt`, `tileAtJson` and the AT blob profiles.
+  * The resource and reference work in `Load` (#9538) does not change the `MaslBundle`
+    documents, which use named `defs` directly.
 
 This work does not touch `Silmaril.Semantics.WebTiles` (#9458) or any MASL, query or parser
 modules.
