@@ -19,9 +19,9 @@ bytes back with the certified Core decoder.
 * `Binary.outputBytes (multiOutput fs R) = .ok b`; and
 * `Core.Decode.decodeModule b = .ok (multiMod fs C)`.
 
-These are the bytes of the named output. They are not claimed equal to `Binary.moduleBytes` of
-the payload: they differ exactly when the `name` section is emitted, which here is always, since
-`multiNames fs` has type names.
+These are the bytes of the named output, not `Binary.moduleBytes` of the payload, and no
+equation between the two is claimed. The writer emits a `name` section only for nonempty name
+content; `multiNames fs` always lists two type names.
 
 **Premises.**
 * **Bodies:** each resolved body is in #9842's `CoreGrammar.Frag`, projects to its Core code
