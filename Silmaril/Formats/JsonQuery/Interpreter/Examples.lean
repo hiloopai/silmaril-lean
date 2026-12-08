@@ -205,12 +205,12 @@ theorem singleStep_meet_eq_bot :
   apply PartialInterp.ext
   intro b q
   cases q with
-  | nil => rfl
+  | nil => simp [PartialInterp.meetClassical, singleKeyPartial, singleIndexPartial]
   | cons s rest =>
     cases rest with
     | nil =>
-      cases s <;> rfl
-    | cons _ _ => rfl
+      cases s <;> simp [PartialInterp.meetClassical, singleKeyPartial, singleIndexPartial]
+    | cons _ _ => simp [PartialInterp.meetClassical, singleKeyPartial, singleIndexPartial]
 
 /-- Decidable observation type encoding matched JSON values back to RFC 8259 `Bytes`,
 enabling computable `PartialInterp.meet` (`SemilatticeInf`) checks via `cbv`. -/
@@ -239,7 +239,7 @@ def sqliteFirstWinsBytesInterp : PartialInterp Bytes JsonPath WireBytesObs :=
 their computable `meet` preserves the observation. -/
 example :
     (strictWireBytesInterp.meet sqliteFirstWinsBytesInterp).run
-      sampleBytes [.key "a/b", .index 2] = some (.value ⟨"30".toUTF8⟩) := by cbv
+      sampleBytes [.key "a/b", .index 2] = some (.value (JsonWire.encode (wireNum 30))) := by cbv
 
 /-- On inputs where `strictWireBytesInterp` and `sqliteFirstWinsBytesInterp` conflict
 (`{"k":1,"k":2}` at `[.key "k"]`), their computable `meet` drops to `none`. -/
