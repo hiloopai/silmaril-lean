@@ -148,19 +148,58 @@ def RawEvent.matchesSource (evt : RawEvent P) (src : EventSource) : Bool :=
 
 variable {P : Type} in
 /-- Whether a raw event originated from a DOM source (has a real DOM event
-object with `preventDefault` / `stopPropagation`).
+object with `preventDefault` / `stopPropagation`) under the Vega v5.30.0
+event model.
 
 Vega v5.30.0: timer events are synthetic `{timestamp, elapsed}` plain
-objects — they have no DOM event interface.  Calling `.consume(true)` on
-a timer-sourced stream is a no-op at runtime.  Signal-driven events are
-similarly synthetic.
+objects — they have no DOM event interface.  `EventStream.receive` calls
+`evt.preventDefault()` **without guard**; on synthetic objects this is a
+TypeError at the host (separately caught/logged by configured host if
+applicable).
 
-This predicate is the **consume guard**: `ConsumeEffect` should only be
-generated for events where `isDOMSourced` is true. -/
+This is a **convenience predicate** for classification, NOT the
+evaluator's consume mechanism.  The evaluator uses
+`EvalConfig.consumePolicy` (an explicit host predicate).
+See `vegaConsumePolicy` for a named policy built on this predicate. -/
 def RawEvent.isDOMSourced (evt : RawEvent P) : Bool :=
   match evt.eventType with
   | .timer => false
   | _ => true
+
+/-! ## Consume capability
+
+Classifies whether an event supports DOM consume operations
+(`preventDefault`, `stopPropagation`).  Used as the return type of
+`EvalConfig.consumePolicy`.
+
+Vega v5.30.0 `EventStream.receive` calls `evt.preventDefault()` on the
+**original DOM event** without checking whether the method exists.  For
+synthetic events (timer: `{timestamp, elapsed}` plain object), this is a
+TypeError — the method is undefined.  The host (browser error handler)
+catches/logs this separately.
+
+The model represents this faithfully: consume on a synthetic event
+produces a `ConsumeEffect` with `.unsupported` capability, NOT a silent
+skip.  The host decides what to do with unsupported effects. -/
+
+/-- Whether a consumed event supports DOM consume operations.
+
+- `supported`: the event has a real DOM interface; `preventDefault` and
+  `stopPropagation` will execute normally at the host.
+- `unsupported reason`: the event is synthetic — the host will TypeError
+  when calling DOM methods.  The `reason` field documents why. -/
+inductive ConsumeCapability where
+  /-- Event supports DOM consume (preventDefault/stopPropagation exist). -/
+  | supported
+  /-- Event is synthetic — consume calls nonexistent methods (TypeError
+  at host, separately caught/logged per host error policy). -/
+  | unsupported (reason : String)
+  deriving Repr
+
+/-- Check whether a capability is `.supported`. -/
+def ConsumeCapability.isSupported : ConsumeCapability → Bool
+  | .supported => true
+  | .unsupported _ => false
 
 /-! ## Timed events
 
@@ -186,7 +225,12 @@ def TimedEvent.immediate (evt : RawEvent P) : TimedEvent P :=
 
 /-- A consume effect produced when a consumed stream delivers an event.
 Both `preventDefault` and `stopPropagation` are invoked after the
-downstream handler receives the event (Vega v5.30.0 semantics). -/
+downstream handler receives the event (Vega v5.30.0 semantics).
+
+The `capability` field classifies whether the target event supports
+these DOM operations.  Vega v5.30.0 `EventStream.receive` calls
+`evt.preventDefault()` **without guard**: for synthetic events (timer)
+this is a TypeError at the host, not a silent skip. -/
 structure ConsumeEffect (Payload : Type) where
   /-- The event that triggered the consume. -/
   event : RawEvent Payload
@@ -194,6 +238,11 @@ structure ConsumeEffect (Payload : Type) where
   preventDefault : Bool := true
   /-- Invoke `stopPropagation`.  Always `true` per Vega consume. -/
   stopPropagation : Bool := true
+  /-- Whether the target event actually supports consume operations.
+  `.supported` for real DOM events; `.unsupported reason` for synthetic
+  events where the host will TypeError.  Default `.supported` preserves
+  backward compatibility with existing callers. -/
+  capability : ConsumeCapability := .supported
   deriving Repr
 
 /-! ## Stream output -/
@@ -469,11 +518,22 @@ where
       go (next :: rest) acc
 
 variable {P : Type} in
-/-- Generate timer events within the time span of a trace.
+/-- Generate deterministic timer events within the time span of a trace.
+
+This is a **named test helper** for constructing timer event lists
+from a trace span and interval.  The evaluator does NOT call this
+internally; it uses `EvalConfig.timerEvents` (explicit host-provided
+deliveries).  Callers compose this helper into their config:
+
+    { timerEvents := fun interval => generateTimerEvents trace interval mk }
+
+The callback receives `(timestamp, elapsed)` matching Vega v5.30.0's
+timer callback signature `{timestamp: Date.now(), elapsed: now - start}`.
+
 Uses a fuel bound to ensure termination; the fuel is set to the
 maximum number of timer events that can fit in the trace span. -/
 def generateTimerEvents (trace : EventTrace P)
-    (intervalMs : Nat) (mkPayload : Nanoseconds → P) : List (RawEvent P) :=
+    (intervalMs : Nat) (mkPayload : Nanoseconds → Nanoseconds → P) : List (RawEvent P) :=
   if intervalMs == 0 then []
   else match trace.events.head?, trace.events.getLast? with
     | some first, some last =>
@@ -483,28 +543,102 @@ def generateTimerEvents (trace : EventTrace P)
       if intervalNanos ≤ 0 then []
       else
         let maxEvents := ((endTicks - startTicks) / intervalNanos).toNat + 1
-        go maxEvents intervalNanos startTicks mkPayload []
+        go maxEvents intervalNanos startTicks startTicks mkPayload []
     | _, _ => []
 where
-  go : Nat → Int → Int → (Nanoseconds → P) → List (RawEvent P) → List (RawEvent P)
-  | 0, _, _, _, acc => acc.reverse
-  | fuel + 1, interval, current, mkPayload, acc =>
+  go : Nat → Int → Int → Int → (Nanoseconds → Nanoseconds → P) → List (RawEvent P) → List (RawEvent P)
+  | 0, _, _, _, _, acc => acc.reverse
+  | fuel + 1, interval, start, current, mkPayload, acc =>
     let evt : RawEvent P := {
       timestamp := ⟨current⟩
       eventType := .timer
       source := .view
-      payload := mkPayload ⟨current⟩
+      payload := mkPayload ⟨current⟩ ⟨current - start⟩
     }
-    go fuel interval (current + interval) mkPayload (evt :: acc)
+    go fuel interval start (current + interval) mkPayload (evt :: acc)
+
+/-! ## Stream evaluator configuration
+
+The evaluator is parameterized by `EvalConfig`, which provides:
+1. **Timer event source:** explicit host-provided timer deliveries keyed
+   by interval.  Default: no events (structural only).
+   `generateTimerEvents` is a **named test helper** for constructing
+   timer events from a trace span — NOT the default schedule.
+2. **Consume policy:** an explicit host predicate that classifies each
+   event's consume capability.  Default: all events `.supported` (Vega
+   parity — `EventStream.receive` calls `evt.preventDefault()` without
+   guard on ALL events, including synthetic ones where it TypeErrors).
+
+`evalStream` is a specialization of `evalStreamWith` with the legacy
+configuration (no timer events, all-supported consume).  There is one
+evaluator body; `evalStream` delegates to it.
+
+**Agreement property:** `evalStreamWith (.legacy P)` = `evalStream`
+definitionally (see `Thms.evalStreamWith_eq_evalStream`). -/
+
+/-- Configuration for the stream evaluator.
+
+**Timer events:** `timerEvents intervalMs` returns the host-provided
+timer event list for a given interval.  The evaluator does not generate
+events itself — that is a host/test concern.  Use `generateTimerEvents`
+as a named helper to construct events from a trace span.
+
+**Consume policy:** `consumePolicy evt` classifies whether an event
+supports DOM consume operations.  The evaluator always produces
+`ConsumeEffect` for consumed events (matching Vega v5.30.0's
+`EventStream.receive` which calls without guard); the `capability`
+field on each effect carries the classification. -/
+structure EvalConfig (P : Type) where
+  /-- Host-provided timer event source, keyed by interval in ms.
+  Default: no events (structural only). -/
+  timerEvents : Nat → List (RawEvent P) := fun _ => []
+  /-- Consume capability policy.  Classifies each event for the
+  `ConsumeEffect.capability` field.  Default: all `.supported`
+  (Vega parity — consume always attempted, host handles TypeError
+  on synthetic events). -/
+  consumePolicy : RawEvent P → ConsumeCapability := fun _ => .supported
+
+/-- Legacy configuration: no timer events, all-supported consume.
+`evalStreamWith (.legacy P) = evalStream` definitionally. -/
+def EvalConfig.legacy (P : Type) : EvalConfig P := {}
+
+variable {P : Type} in
+/-- Vega v5.30.0 consume policy: timer events are synthetic
+`{timestamp, elapsed}` plain objects — `preventDefault` /
+`stopPropagation` is undefined.  `EventStream.receive` calls without
+guard → TypeError at the host.
+
+This is an **opt-in named policy**, not the default.  It uses
+`RawEvent.isDOMSourced` as the classification predicate.  Callers
+who know their event source is entirely DOM-based can use the
+default (all supported).  Callers with synthetic event sources
+opt into this or provide a custom policy. -/
+def vegaConsumePolicy (evt : RawEvent P) : ConsumeCapability :=
+  if evt.isDOMSourced then .supported
+  else .unsupported "synthetic event: preventDefault/stopPropagation undefined (Vega v5.30.0 timer)"
 
 variable {P : Type} in
 /-- Evaluate an event stream against a trace, producing delivered events
 with their delivery times and any consume effects.
 
+This is the **single evaluator body**.  `evalStream` delegates to this
+with `EvalConfig.legacy`.
+
 The `evalFilter` parameter evaluates expression filters.  For the standard
 Vega instantiation, this would evaluate Vega expression strings against
-event properties.  For testing, a trivial `fun _ _ => true` accepts all. -/
-def evalStream
+event properties.  For testing, a trivial `fun _ _ => true` accepts all.
+
+**Timer streams** (`.timerStream intervalMs`): uses `config.timerEvents
+intervalMs` to obtain the host-provided events.  With legacy config
+(default), returns empty.
+
+**Consume** (`.consumeStream`): produces `ConsumeEffect` for **every**
+delivered event (matching Vega v5.30.0 `EventStream.receive` which calls
+without guard).  The `capability` field is set by `config.consumePolicy`.
+With legacy config, all effects have `.supported`.  With
+`vegaConsumePolicy`, timer events get `.unsupported`. -/
+def evalStreamWith
+    (config : EvalConfig P)
     (stream : EventStream String)
     (trace : EventTrace P)
     (evalFilter : String → RawEvent P → Bool) : StreamOutput P :=
@@ -518,7 +652,7 @@ def evalStream
     let timed := matched.map TimedEvent.immediate
     ⟨timed, []⟩
   | .merge streams =>
-    let outputs := streams.map (fun s => evalStream s trace evalFilter)
+    let outputs := streams.map (fun s => evalStreamWith config s trace evalFilter)
     let allDeliveries := outputs.foldl (fun acc o => acc ++ o.deliveries) []
     let allEffects := outputs.foldl (fun acc o => acc ++ o.consumeEffects) []
     -- Merge-sort by delivery time (stable: preserves input order at ties)
@@ -526,9 +660,9 @@ def evalStream
       decide (a.deliveryTime.ticks ≤ b.deliveryTime.ticks))
     ⟨sorted, allEffects⟩
   | .between start finish inner =>
-    let startOut := evalStream start trace evalFilter
-    let finishOut := evalStream finish trace evalFilter
-    let innerOut := evalStream inner trace evalFilter
+    let startOut := evalStreamWith config start trace evalFilter
+    let finishOut := evalStreamWith config finish trace evalFilter
+    let innerOut := evalStreamWith config inner trace evalFilter
     -- Build gate transitions with registration-order tie-breaking:
     -- opens (tagged true) sort before closes (tagged false) at same time
     let opens := startOut.deliveries.map (fun te => (te.deliveryTime.ticks, true))
@@ -556,11 +690,11 @@ def evalStream
       innerOut.consumeEffects
     ⟨filtered, allEffects⟩
   | .filterStream inner filter =>
-    let out := evalStream inner trace evalFilter
+    let out := evalStreamWith config inner trace evalFilter
     let filtered := out.deliveries.filter (fun te => evalFilter filter te.event)
     ⟨filtered, out.consumeEffects⟩
   | .throttleStream inner params =>
-    let out := evalStream inner trace evalFilter
+    let out := evalStreamWith config inner trace evalFilter
     -- Vega-faithful: ms-quantized throttle (Date.now() precision)
     let throttled := match params.throttleNanos with
       | some w => applyThrottle out.deliveries w .millisecond
@@ -570,136 +704,40 @@ def evalStream
       | none => throttled
     ⟨debounced, out.consumeEffects⟩
   | .consumeStream inner =>
-    let out := evalStream inner trace evalFilter
-    -- Produce consume effects for every delivered event (both preventDefault
-    -- and stopPropagation, per Vega v5.30.0 semantics)
+    let out := evalStreamWith config inner trace evalFilter
+    -- Produce ConsumeEffect for EVERY delivered event (Vega v5.30.0
+    -- parity: EventStream.receive calls evt.preventDefault() without
+    -- guard).  The capability field classifies whether the host will
+    -- succeed or TypeError on each event.
     let effects := out.deliveries.map (fun te =>
-      { event := te.event : ConsumeEffect P })
+      { event := te.event, capability := config.consumePolicy te.event : ConsumeEffect P })
     ⟨out.deliveries, out.consumeEffects ++ effects⟩
   | .signal _name =>
     -- Signal-driven streams require runtime state; in pure traces, they
     -- produce no events.  This is an explicit limitation.
     StreamOutput.empty P
-  | .timerStream _intervalMs =>
-    -- Timer streams require a payload constructor; without one, they produce
-    -- no events in the generic evaluator.  Use `generateTimerEvents` directly
-    -- for timer evaluation with a concrete payload.
-    StreamOutput.empty P
+  | .timerStream intervalMs =>
+    -- Timer events come from explicit host-provided deliveries.
+    -- With legacy config, timerEvents returns [] (empty, same as before).
+    let events := config.timerEvents intervalMs
+    let timed := events.map TimedEvent.immediate
+    ⟨timed, []⟩
 termination_by stream
 
-/-! ## Extended evaluator with timer support and consume guard
-
-`evalStreamWith` extends the base `evalStream` with:
-1. **Timer evaluation:** When `timerPayload` is provided, `.timerStream n`
-   produces events using `generateTimerEvents` instead of returning empty.
-2. **Consume guard:** `.consumeStream` only generates `ConsumeEffect` for
-   DOM-sourced events (`RawEvent.isDOMSourced`).  Timer events are synthetic
-   (`{timestamp, elapsed}` plain objects in Vega v5.30.0) with no DOM
-   interface — `event.preventDefault()` / `event.stopPropagation()` is
-   undefined on them.
-
-The base `evalStream` is unchanged (zero breakage for existing callers).
-`evalStreamWith` agrees with `evalStream` on all non-timer streams when
-no timer payload is provided (see `Thms.evalStreamWith_eq_evalStream`). -/
-
-/-- Configuration for the extended stream evaluator. -/
-structure EvalConfig (P : Type) where
-  /-- Factory for timer event payloads.  When `some f`, `.timerStream n`
-  generates events with `f timestamp` as the payload.  When `none`,
-  timer streams return empty (same as `evalStream`). -/
-  timerPayload : Option (Nanoseconds → P) := none
-  /-- Whether to apply the consume guard (skip effects for non-DOM events).
-  Default `true` matches Vega v5.30.0 behavior.  Set `false` for the
-  legacy behavior (effects for all events). -/
-  consumeGuard : Bool := true
-
-/-- Default config: no timer payload, consume guard enabled. -/
-def EvalConfig.default (P : Type) : EvalConfig P := {}
-
 variable {P : Type} in
-/-- Extended stream evaluator with timer support and consume guard.
+/-- Evaluate an event stream with legacy configuration.
 
-Extends `evalStream` with:
-- `.timerStream intervalMs`: generates timer events when `config.timerPayload`
-  is provided, using `generateTimerEvents` with the trace span.
-- `.consumeStream`: when `config.consumeGuard` is true, only DOM-sourced events
-  (`RawEvent.isDOMSourced`) produce `ConsumeEffect`.  Timer/synthetic events
-  are skipped.
+This is a specialization of `evalStreamWith` with `EvalConfig.legacy`:
+no timer events, all-supported consume.  There is **no body
+duplication** — this delegates to the shared core.
 
-For all other stream forms, behavior is identical to `evalStream`. -/
-def evalStreamWith
-    (config : EvalConfig P)
+**Agreement:** `evalStream s t f = evalStreamWith (.legacy P) s t f`
+by definition. -/
+def evalStream
     (stream : EventStream String)
     (trace : EventTrace P)
     (evalFilter : String → RawEvent P → Bool) : StreamOutput P :=
-  match stream with
-  | .selector sel =>
-    let matched := trace.events.filter (fun evt => EventSelector.matches sel evt evalFilter)
-    let timed := matched.map TimedEvent.immediate
-    ⟨timed, []⟩
-  | .merge streams =>
-    let outputs := streams.map (fun s => evalStreamWith config s trace evalFilter)
-    let allDeliveries := outputs.foldl (fun acc o => acc ++ o.deliveries) []
-    let allEffects := outputs.foldl (fun acc o => acc ++ o.consumeEffects) []
-    let sorted := allDeliveries.mergeSort (fun a b =>
-      decide (a.deliveryTime.ticks ≤ b.deliveryTime.ticks))
-    ⟨sorted, allEffects⟩
-  | .between start finish inner =>
-    let startOut := evalStreamWith config start trace evalFilter
-    let finishOut := evalStreamWith config finish trace evalFilter
-    let innerOut := evalStreamWith config inner trace evalFilter
-    let opens := startOut.deliveries.map (fun te => (te.deliveryTime.ticks, true))
-    let closes := finishOut.deliveries.map (fun te => (te.deliveryTime.ticks, false))
-    let transitions := (opens ++ closes).mergeSort (fun a b =>
-      if a.1 < b.1 then true
-      else if a.1 > b.1 then false
-      else decide (a.2 = true && b.2 = false) ||
-           decide (a.2 = true && b.2 = true) ||
-           decide (a.2 = false && b.2 = false))
-    let filtered := innerOut.deliveries.filter fun te =>
-      let t := te.deliveryTime.ticks
-      let relevant := transitions.filter (fun (time, _) => time ≤ t)
-      match relevant.getLast? with
-      | none => false
-      | some (_, isOpen) => isOpen
-    let allEffects := startOut.consumeEffects ++ finishOut.consumeEffects ++
-      innerOut.consumeEffects
-    ⟨filtered, allEffects⟩
-  | .filterStream inner filter =>
-    let out := evalStreamWith config inner trace evalFilter
-    let filtered := out.deliveries.filter (fun te => evalFilter filter te.event)
-    ⟨filtered, out.consumeEffects⟩
-  | .throttleStream inner params =>
-    let out := evalStreamWith config inner trace evalFilter
-    let throttled := match params.throttleNanos with
-      | some w => applyThrottle out.deliveries w .millisecond
-      | none => out.deliveries
-    let debounced := match params.debounceNanos with
-      | some w => applyDebounce throttled w
-      | none => throttled
-    ⟨debounced, out.consumeEffects⟩
-  | .consumeStream inner =>
-    let out := evalStreamWith config inner trace evalFilter
-    -- Consume guard: only DOM-sourced events produce ConsumeEffect.
-    -- Timer events (isDOMSourced = false) are skipped because they are
-    -- synthetic {timestamp, elapsed} objects in Vega v5.30.0 with no
-    -- DOM event interface (preventDefault/stopPropagation undefined).
-    let effects := out.deliveries.filter (fun te =>
-        if config.consumeGuard then te.event.isDOMSourced else true)
-      |>.map (fun te => { event := te.event : ConsumeEffect P })
-    ⟨out.deliveries, out.consumeEffects ++ effects⟩
-  | .signal _name =>
-    StreamOutput.empty P
-  | .timerStream intervalMs =>
-    match config.timerPayload with
-    | some mkPayload =>
-      let timerEvents := generateTimerEvents trace intervalMs mkPayload
-      let timed := timerEvents.map TimedEvent.immediate
-      ⟨timed, []⟩
-    | none =>
-      -- No timer payload factory: same as evalStream (empty).
-      StreamOutput.empty P
-termination_by stream
+  evalStreamWith (.legacy P) stream trace evalFilter
 
 /-! ## Embedding and forgetful projection
 
@@ -749,9 +787,10 @@ structure HostEffect (Payload M : Type) where
 
 | Feature | Status | Reason |
 | --- | --- | --- |
-| Signal-driven stream evaluation | Structural only | Requires runtime dataflow graph; `evalStream` / `evalStreamWith` return empty for `.signal` |
-| Timer events in `evalStream` | Structural only | `evalStream` returns empty; use `evalStreamWith` with `EvalConfig.timerPayload` for full timer evaluation |
-| Timer events in `evalStreamWith` | **Evaluated** | Deterministic from trace span and interval; `isDOMSourced` consume guard active |
+| Signal-driven stream evaluation | Structural only | Requires runtime dataflow graph; both evaluators return empty for `.signal` |
+| Timer events in `evalStream` | Structural only | Legacy config: `timerEvents` returns `[]`.  Use `evalStreamWith` with explicit host deliveries |
+| Timer events in `evalStreamWith` | **Host-provided** | Explicit `timerEvents` keyed by interval; `generateTimerEvents` as named test helper |
+| Consume on synthetic events | **Typed** | `ConsumeEffect.capability` classifies supported vs unsupported; `vegaConsumePolicy` opt-in |
 | Vega expression evaluation in filters | Opaque | Filter expressions are `String`; no expression parser |
 | Data-aware selection membership | Not in this module | Requires the data layer (`VegaLite.Data`) |
 | Nested view scope resolution | Not modeled | Requires the composition tree from `VegaLite.Defs.Spec` |

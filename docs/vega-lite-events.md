@@ -180,20 +180,25 @@ not payload times.
 
 ### Stream evaluation
 
-**Base evaluator:** `evalStream : EventStream -> EventTrace -> (evalFilter) -> StreamOutput`
+**Core evaluator:** `evalStreamWith : EvalConfig P -> EventStream -> EventTrace -> (evalFilter) -> StreamOutput`
+
+One evaluator body, parameterized by `EvalConfig`:
+- **Timer events:** `config.timerEvents intervalMs` returns host-provided
+  timer event list.  `generateTimerEvents` is a named test helper for
+  constructing events from a trace span — NOT the default schedule.
+- **Consume capability:** ALL consumed events produce `ConsumeEffect`
+  (Vega parity: `EventStream.receive` calls `evt.preventDefault()`
+  without guard).  `ConsumeEffect.capability` classifies supported vs
+  unsupported.  `config.consumePolicy` is an explicit host predicate.
+
+**Legacy specialization:** `evalStream : EventStream -> EventTrace -> (evalFilter) -> StreamOutput`
+
+Delegates to `evalStreamWith (.legacy P)` — no body duplication.
+Agreement is definitional (`Thms.evalStreamWith_eq_evalStream`).
 
 Returns a `StreamOutput` containing:
 - `deliveries : List (TimedEvent P)` -- events with delivery times
-- `consumeEffects : List (ConsumeEffect P)` -- host-side effects
-
-**Extended evaluator:** `evalStreamWith : EvalConfig P -> EventStream -> EventTrace -> (evalFilter) -> StreamOutput`
-
-Extends `evalStream` with:
-- **Timer evaluation:** When `config.timerPayload` is provided, `.timerStream n`
-  generates events using `generateTimerEvents` (deterministic from trace span).
-- **Consume guard:** Only DOM-sourced events (`RawEvent.isDOMSourced`) produce
-  `ConsumeEffect`.  Timer events are synthetic `{timestamp, elapsed}` plain
-  objects in Vega v5.30.0 — `preventDefault`/`stopPropagation` is undefined.
+- `consumeEffects : List (ConsumeEffect P)` -- host-side effects (with capability)
 
 ### Clock projection (ThrottleClock)
 
@@ -262,14 +267,27 @@ Gates use handler-registration order, matching Vega's runtime model:
 - An inner event passes only if the gate is open at its delivery time
 - The gate starts closed
 
-### Consume semantics (pipeline-scoped)
+### Consume semantics (pipeline-scoped, capability-typed)
 
-Consume produces explicit `ConsumeEffect` outputs for every delivered event:
+Consume produces explicit `ConsumeEffect` outputs for **every** delivered event:
 - `preventDefault : Bool := true`
 - `stopPropagation : Bool := true`
+- `capability : ConsumeCapability` — `.supported` or `.unsupported reason`
 
 Both effects are invoked **after** the downstream handler receives the event
-(Vega v5.30.0 semantics).
+(Vega v5.30.0 semantics).  `EventStream.receive` calls `evt.preventDefault()`
+**without guard**: on synthetic events (timer `{timestamp, elapsed}` plain
+objects) this is a TypeError — the method is undefined.  The host
+(browser error handler) catches/logs this separately.
+
+**`ConsumeEffect.capability`** classifies each effect:
+- `.supported`: real DOM event, consume will execute normally
+- `.unsupported reason`: synthetic event, consume will TypeError at host
+
+The classification comes from `EvalConfig.consumePolicy` (explicit host
+predicate).  `vegaConsumePolicy` is a named opt-in policy that returns
+`.unsupported` for timer events.  The default policy (all `.supported`)
+matches Vega parity — consume always attempted.
 
 **Scope.**  For between selectors (e.g., `[pointerdown, window:pointerup] >
 window:pointermove!`), consume wraps the **between** combinator, not the inner
@@ -358,11 +376,14 @@ duplicated here.  This module provides the event delivery pipeline only.
 | 27 | Clock projection: ms/ns divergence | 1 | 1000ms vs 1001.000001ms, pause=1ms: ms suppresses, ns passes |
 | 28 | Consume scope: gated only | 2 | Events outside gate produce zero consume effects |
 | 29 | Existing throttle: ms-aligned | 1 | ms and ns clocks agree on ms-aligned timestamps |
-| 30 | Timer stream evaluation (`evalStreamWith`) | 4 | 100ms→6 events, 200ms→3 events, eventType=.timer, `evalStream` returns empty |
-| 31 | Consume guard (`isDOMSourced`) | 3 | Timer→0 effects, guard off→all effects, mixed merge→DOM only |
-| 32 | `isDOMSourced` predicate | 4 | Kernel-verified: timer=false, click/keydown/wheel=true |
+| 30 | Timer stream (explicit host deliveries) | 4 | Host-provided events keyed by interval; `evalStream` returns empty |
+| 31 | Consume capability typing | 3 | Timer→`.unsupported`, legacy→`.supported`, mixed merge typed |
+| 32 | Timer under modifier | 2 | Throttle 150ms on 100ms timer→3 events; debounce 120ms→1 event |
+| 33 | Evaluator agreement + timer through selector | 3 | Raw timer in trace via selector; legacy=`evalStreamWith`; policy comparison |
+| 34 | `isDOMSourced` predicate | 4 | Kernel-verified: timer=false, click/keydown/wheel=true |
+| 35 | `ConsumeCapability` | 2 | Kernel-verified: `.supported`→true, `.unsupported`→false |
 
-Total: 110+ assertions, all checked by `example` (kernel reduction) or
+Total: 120+ assertions, all checked by `example` (kernel reduction) or
 `#guard` (interpreter evaluation).
 
 ---
@@ -382,8 +403,8 @@ Total: 110+ assertions, all checked by `example` (kernel reduction) or
 | **Merge** (`[s1, s2]`) | **Current** | Stable merge-sort; no dedup (Vega v5.30.0) |
 | **Between/gate** (`[start, end] > stream`) | **Current** | Handler-registration order, tie-breaking |
 | **Consume** (`consume: true`) | **Current** | Explicit `ConsumeEffect` (preventDefault + stopPropagation) |
-| **Timer** (`type: timer`) | **Current** | `generateTimerEvents`; `evalStreamWith` evaluates timer streams deterministically from trace span |
-| **Consume guard** (timer ≠ DOM) | **Current** | `isDOMSourced` predicate; `evalStreamWith` skips `ConsumeEffect` for synthetic timer events |
+| **Timer** (`type: timer`) | **Current** | Explicit host deliveries via `EvalConfig.timerEvents`; `generateTimerEvents` as test helper |
+| **Consume capability** (typed effects) | **Current** | `ConsumeEffect.capability` classifies supported/unsupported; `vegaConsumePolicy` opt-in |
 | **Signal streams** (`signal: name`) | **Current** (structural) | Returns empty in pure trace; documented |
 | **Scale references** | **Current** (structural) | `ScaleRef` type |
 | **Selection conditions** | **Current** | param, not, and, or, paramWithEmpty |
@@ -421,10 +442,12 @@ The Events subtree exposes:
 - `Silmaril.Formats.VegaLite.Events.Defs`: core types, selectors, **string parser**
 - `Silmaril.Formats.VegaLite.Events.Thms`: structural properties
 - `Silmaril.Formats.VegaLite.Events.Trace.Defs`: trace evaluation with
-  **timed events**, **stream output**, **consume effects**, **`evalStreamWith`**
-  (extended evaluator with timer evaluation and consume guard)
+  **timed events**, **stream output**, **`ConsumeCapability`**, **`evalStreamWith`**
+  (core evaluator), **`evalStream`** (legacy specialization),
+  **`vegaConsumePolicy`** (opt-in named policy)
 - `Silmaril.Formats.VegaLite.Events.Trace.Thms`: trace properties,
-  **`isDOMSourced_timer`**, **`isDOMSourced_nonTimer`** (consume guard theorems)
+  **`evalStreamWith_eq_evalStream`** (agreement), **`vegaConsumePolicy_timer`** /
+  **`vegaConsumePolicy_nonTimer`** (capability classification)
 - `Silmaril.Formats.VegaLite.Events.Tests`: executable tests
 
 ### Downstream consumers
