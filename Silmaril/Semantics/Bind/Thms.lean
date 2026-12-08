@@ -170,9 +170,8 @@ theorem nset_pure_not_maximal :
     -- heq : NSet.singleton ... ⊔ NSet.singleton ... ≤ NSet.singleton (ULift.up false)
     -- (constructor on `a < b` splits into `a ≤ b` and `¬(b ≤ a)`; intro heq is the LE)
     -- transitivity gives NSet.singleton (ULift.up true) ≤ NSet.singleton (ULift.up false)
-    have hcoe : (NSet.singleton (ULift.up true : ULift Bool) : Set _) ⊆
-        NSet.singleton (ULift.up false) :=
-      SetLike.coe_subset_coe.mpr (le_trans le_sup_right heq)
+    have hcoe := SetLike.coe_subset_coe.mpr (le_trans le_sup_right heq)
+    -- hcoe : ↑(NSet.singleton (ULift.up true)) ⊆ ↑(NSet.singleton (ULift.up false))
     have hmem : (ULift.up true : ULift Bool) ∈ ({ULift.up false} : Set _) :=
       NSet.coe_singleton (ULift.up false) ▸
         hcoe (NSet.coe_singleton (ULift.up true) ▸ Set.mem_singleton _)
