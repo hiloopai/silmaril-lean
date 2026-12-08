@@ -178,6 +178,47 @@ that matches no case. The summary line counts `pass`, `xfail`, `fail`, `xpass` a
   tests/wax-full/xfail/wax-0.3.0.txt`. Its 22 expected failures are exactly the declared `wat`
   limits plus the one crash on a valid module. This exercises the candidate path end to end in CI.
 
+#### A separate observation: `wat_datacount_normalized`
+
+**What it records.** When a case's exact `wat` check fails because the WAT reassembles to other
+sections, the run also prints `observation wat_datacount_normalized CASE: holds` or
+`… : no: <reason>`. It holds only when the one difference is a DataCount section that
+`wasm-tools` does not write. `wasm-tools` writes DataCount only when an instruction needs it,
+and WAT has no syntax to ask for one.
+
+**What it changes:** nothing in the checks.
+- It is not a check, and it is never a `wat` pass.
+- The exact `wat` comparison, the expected-failure lists, the agreement counts, `--profile-out`
+  and the exit status are unchanged.
+- The compiler's bytes are not touched.
+
+**When it holds** (`datacount_observation` in `harness.py`):
+
+1. Both modules are well formed at the section level.
+2. The candidate has exactly one DataCount section, and the reassembled module has none.
+3. The DataCount payload is exactly one u32 (at most 5 bytes), equal to the count of the
+   candidate's single data section.
+4. Every other non-custom section is byte-identical, in the same order.
+5. No code section may contain `memory.init` or `data.drop`. This is a conservative byte scan,
+   not text matching: it looks for the prefix `0xFC` followed by sub-opcode 8 or 9 in any LEB128
+   length. Every such instruction has this pattern, so the scan misses none; a match inside an
+   immediate only makes the observation not hold.
+6. The candidate's binary without its DataCount section validates with the pinned `wasm-tools`.
+
+**Controls.** `harness.py selftest` runs 15 controls on modules written byte by byte, using the
+pinned `wasm-tools`:
+- **positive:** only an unneeded DataCount differs;
+- **negative:** `data.drop`, `data.drop` with a 3-byte sub-opcode, `memory.init`, two DataCount
+  sections, a payload with a trailing byte, an overlong payload, a count mismatch, another
+  differing section, a DataCount kept in the reassembled module, no DataCount at all, a
+  truncated module, and a stripped module the validator refuses;
+- **the validator itself:** `wasm-tools` refuses `data.drop` without DataCount, and accepts the
+  positive control without it.
+
+**Results** at `main` `d6a9aeed`, with `--wat --wat-arg=--desugar`. It holds on exactly
+`memory-data/declarations.wax` and `simd/data_v128.wax`, for both `wax-full-lean` and the
+reference. Both stay expected failures of the exact `wat` check.
+
 ### Profiles: tested overlap apart from unsupported syntax
 
 A compiler for a subset of Wax declines what is outside its subset. Run it with `--unsupported
