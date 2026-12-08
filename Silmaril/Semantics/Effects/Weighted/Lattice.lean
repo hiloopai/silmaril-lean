@@ -232,7 +232,237 @@ theorem reader_bool_exact_obs_no_glb :
   rw [hpure Bool false] at hbind0
   exact absurd hbind0 (Set.singleton_ne_empty false)
 
-/-! ## Lax-map naturality (functor direction) -/
+/-! ## LaxObs: Reader Bool evaluation observers have no common lower bound -/
+
+/-!
+### No common lower bound in LaxObs
+
+The same argument works for lax observers. For `m = Reader Bool`:
+  `eval_ff x = {x false}`,  `eval_tt x = {x true}`
+are lax observers (singleton ⊆ single-element set, bind inclusions hold).
+Any lax common lower bound `obs ≤ eval_ff` and `obs ≤ eval_tt` forces
+`obs id ⊆ {false} ∩ {true} = ∅`.
+
+Lax-bind applied to `x = id`, `f = fun _ ↦ const false`:
+  `obs(pure false) ⊆ ⋃ a ∈ obs id, obs(pure false) = ⋃ a ∈ ∅, ... = ∅`
+Contradicting lax-pure: `false ∈ obs(pure false)`.
+-/
+theorem reader_bool_lax_obs_no_glb :
+    let m : Type → Type := fun α ↦ Bool → α
+    ∀ (obs : ∀ α, (Bool → α) → Set α),
+      (∀ α (a : α), a ∈ obs α (fun _ ↦ a)) →              -- lax pure
+      (∀ α β (x : Bool → α) (f : α → Bool → β),           -- lax bind
+        obs β (fun r ↦ f (x r) r) ⊆ ⋃ a ∈ obs α x, obs β (f a)) →
+      (∀ α (x : Bool → α), obs α x ⊆ {x false}) →         -- obs ≤ eval_ff
+      (∀ α (x : Bool → α), obs α x ⊆ {x true}) →          -- obs ≤ eval_tt
+      False := by
+  intro m obs hpure hbind hff htt
+  -- obs(id) ⊆ {false} ∩ {true} = ∅
+  have hempty : obs Bool (fun r ↦ r) = ∅ := by
+    apply Set.eq_empty_of_subset_empty
+    intro b hb
+    have hff' := hff Bool (fun r ↦ r) hb
+    have htt' := htt Bool (fun r ↦ r) hb
+    simp only [Set.mem_singleton_iff] at hff' htt'
+    exact absurd (hff'.symm.trans htt') Bool.false_ne_true
+  -- lax bind on id >>= (fun _ _ ↦ false) gives obs(const false) ⊆ ∅
+  have hbind0 := hbind Bool Bool (fun r ↦ r) (fun _ _ ↦ false)
+  simp only [Function.comp] at hbind0
+  rw [hempty] at hbind0
+  simp only [Set.iUnion_empty, Set.iUnion_of_empty] at hbind0
+  -- hbind0 : obs(fun _ ↦ false) ⊆ ∅
+  -- lax pure requires false ∈ obs(fun _ ↦ false)
+  exact Set.not_mem_empty false (hbind0 (hpure Bool false))
+
+/-! ## Exact observers for Reader Bool have no common upper bound -/
+
+/-!
+### No common upper bound for exact observers
+
+For exact observers, there is also no least upper bound. Any exact common upper
+bound `obs` for `eval_ff` and `eval_tt` must have `obs id ⊇ {false, true}`.
+Exact bind applied to `id >>= k` where `k a r = (a == r)`:
+  `id >>= k = fun r ↦ (r == r) = const true`
+  `obs(const true) = {true}` (exact pure).
+But `obs(id >>= k) = ⋃ a ∈ obs id, obs(k a) ⊇ ⋃ a ∈ {false,true}, obs(k a)`.
+`obs(k false) ⊇ {k false true} = {false}` (from `obs ≥ eval_tt`), so `false ∈ RHS ⊆ {true}`.
+-/
+theorem reader_bool_exact_obs_no_lub :
+    let m : Type → Type := fun α ↦ Bool → α
+    ∀ (obs : ∀ α, (Bool → α) → Set α),
+      (∀ α (a : α), obs α (fun _ ↦ a) = {a}) →             -- exact pure
+      (∀ α β (x : Bool → α) (f : α → Bool → β),            -- exact bind
+        obs β (fun r ↦ f (x r) r) = ⋃ a ∈ obs α x, obs β (f a)) →
+      (∀ α (x : Bool → α), x false ∈ obs α x) →            -- obs ≥ eval_ff
+      (∀ α (x : Bool → α), x true ∈ obs α x) →             -- obs ≥ eval_tt
+      False := by
+  intro m obs hpure hbind hff htt
+  let k : Bool → Bool → Bool := fun a r ↦ (a == r)
+  -- id >>= k = fun _ ↦ true
+  have hid_bind_k : (fun r : Bool ↦ k (id r) r) = (fun _ ↦ true) := by
+    funext r; simp [k, id, Bool.beq_self_eq_true]
+  -- obs(id >>= k) = {true} by exact pure
+  have hresult : obs Bool (fun _ ↦ true) = {true} := hpure Bool true
+  -- exact bind expansion
+  have hbind_eq : obs Bool (fun r ↦ k (id r) r) = ⋃ a ∈ obs Bool id, obs Bool (k a) :=
+    hbind Bool Bool id k
+  rw [hid_bind_k, hresult] at hbind_eq
+  -- {true} = ⋃ a ∈ obs id, obs(k a)
+  -- false ∈ obs id (from hff)
+  have hfalse_in_id : false ∈ obs Bool id := hff Bool id
+  -- false ∈ obs(k false): k false = fun r ↦ (false == r), and (k false) true = false
+  have hfalse_in_kf : false ∈ obs Bool (k false) := by
+    have := htt Bool (k false)
+    simp [k, Bool.false_beq] at this
+    exact this
+  -- false ∈ ⋃ a ∈ obs id, obs(k a) = {true}
+  have hfalse_in_union : false ∈ ⋃ a ∈ obs Bool id, obs Bool (k a) :=
+    Set.mem_biUnion hfalse_in_id hfalse_in_kf
+  rw [← hbind_eq] at hfalse_in_union
+  exact absurd (Set.mem_singleton_iff.mp hfalse_in_union) Bool.false_ne_true
+
+/-! ## The dual: OverApproxObs — arbitrary meets form a complete lattice -/
+
+/-!
+## Over-approximating observers
+
+**Laws** (opposite bind direction from `LaxObs`):
+  `a ∈ obs(pure a)`                                    (pure lower bound: same as LaxObs)
+  `⋃ a ∈ obs x, obs(f a) ⊆ obs(x >>= f)`              (K(obs) ⊆ obs(bind): over-approximate)
+
+Unlike `LaxObs` (closed under unions, NOT intersections), `OverApproxObs` is
+closed under **arbitrary intersections** — including the **empty intersection**,
+which yields the `Set.univ` observer (trivially valid for both laws: `a ∈ Set.univ`
+and `⋃ a ∈ Set.univ, Set.univ ⊆ Set.univ`).
+
+This closure property makes `OverApproxObs m` a **complete lattice** where:
+  `⊤  = Set.univ` observer (trivially valid)
+  `⊥  = ⋂ all OverApproxObs` (intersection of all valid observers)
+  `inf = pointwise ∩`
+  `sSup S = sInf {u : OverApproxObs | ∀ o ∈ S, o ≤ u}` (closure-of-union)
+
+**Relationship to `LaxObs`**: `LaxObs` has `obs(x >>= f) ⊆ K(obs)` (bind output
+under-approximated, closed under joins). `OverApproxObs` has `K(obs) ⊆ obs(bind)`
+(bind output over-approximated, closed under meets).
+
+**Note**: the two laws together (exact observers) are closed under neither
+pointwise ∪ nor ∩ in general, as the Reader Bool counterexamples show.
+-/
+
+/-- **Over-approximating observer**: dual bind direction from `LaxObs`. -/
+structure OverApproxObs (m : Type u → Type u) [Monad m] where
+  obs : ∀ (α : Type u), m α → Set α
+  /-- `a ∈ obs(pure a)` (pure lower bound) -/
+  pure_lower : ∀ (α : Type u) (a : α), a ∈ obs α (pure a)
+  /-- `⋃ a ∈ obs x, obs(f a) ⊆ obs(x >>= f)` (K(obs) ⊆ obs(bind)) -/
+  bind_lower : ∀ (α β : Type u) (x : m α) (f : α → m β),
+    ⋃ a ∈ obs α x, obs β (f a) ⊆ obs β (x >>= f)
+
+/-- The **`Set.univ` observer** is the top `OverApproxObs`:
+all values are reachable from every computation. -/
+def topOverApproxObs (m : Type u → Type u) [Monad m] : OverApproxObs m where
+  obs _ _ := Set.univ
+  pure_lower _ _ := Set.mem_univ _
+  bind_lower _ _ _ _ := by simp
+
+/-- **Arbitrary intersections** of `OverApproxObs` observers are `OverApproxObs`.
+
+Crucially this includes the **empty intersection** (which gives `Set.univ = topOverApproxObs`).
+
+Proof of `bind_lower` for the intersection:
+  Take `a ∈ ⋂ i, obs_i x` and `b ∈ ⋂ i, obs_i(f a)`.
+  For each i: `a ∈ obs_i x` and `b ∈ obs_i(f a)`, so `b ∈ obs_i(x >>= f)`
+  by bind_lower for `obs_i`. Hence `b ∈ ⋂ i, obs_i(x >>= f)`. ∎ -/
+theorem overApproxObs_iInter_closed {m : Type u → Type u} [Monad m]
+    {ι : Type u} (os : ι → OverApproxObs m) :
+    let infObs : ∀ α, m α → Set α := fun α x ↦ ⋂ i, (os i).obs α x
+    (∀ α a, a ∈ infObs α (pure a)) ∧
+    (∀ α β (x : m α) (f : α → m β),
+        ⋃ a ∈ infObs α x, infObs β (f a) ⊆ infObs β (x >>= f)) := by
+  constructor
+  · -- pure_lower: a ∈ ⋂ i, obs_i(pure a)
+    -- For empty ι: ⋂ i : ι, obs_i(pure a) = Set.univ ∋ a. ✓
+    -- For nonempty ι: each obs_i satisfies pure_lower. ✓
+    intro α a
+    simp only [Set.mem_iInter]
+    intro i
+    exact (os i).pure_lower α a
+  · -- bind_lower: ⋃ a ∈ ⋂ i, obs_i x, ⋂ i, obs_i(f a) ⊆ ⋂ i, obs_i(x >>= f)
+    intro α β x f b hb
+    simp only [Set.mem_iUnion₂, Set.mem_iInter] at hb ⊢
+    obtain ⟨a, ha, hba⟩ := hb
+    intro i
+    exact (os i).bind_lower α β x f (Set.mem_biUnion (ha i) (hba i))
+
+/-- Helper: build an `OverApproxObs` from pointwise intersection over a set. -/
+private def overApproxObs_sInf {m : Type u → Type u} [Monad m]
+    (s : Set (OverApproxObs m)) : OverApproxObs m where
+  obs α x := ⋂ o ∈ s, o.obs α x
+  pure_lower α a := Set.mem_biInter fun o _ ↦ o.pure_lower α a
+  bind_lower α β x f b hb := by
+    simp only [Set.mem_iUnion₂, Set.mem_iInter₂] at hb ⊢
+    obtain ⟨a, ha, hba⟩ := hb
+    intro o ho
+    exact o.bind_lower α β x f (Set.mem_biUnion (ha o ho) (hba o ho))
+
+/-- **Complete lattice** on `OverApproxObs m`.
+
+This is the standard **closure system** (Moore family) construction:
+the collection of all `OverApproxObs` observers is closed under arbitrary
+meets in `ObsMap m`, so it inherits a complete lattice structure where
+`sInf = pointwise ∩` and `sSup S = sInf {upper bounds of S}`. -/
+noncomputable instance instOverApproxObsCompleteLattice
+    {m : Type u → Type u} [Monad m] :
+    CompleteLattice (OverApproxObs m) where
+  le o1 o2 := ∀ α x, o1.obs α x ⊆ o2.obs α x
+  lt o1 o2 :=
+    (∀ α x, o1.obs α x ⊆ o2.obs α x) ∧ ¬ (∀ α x, o2.obs α x ⊆ o1.obs α x)
+  le_refl _ _ _ := Set.Subset.refl _
+  le_trans _ _ _ h1 h2 α x := Set.Subset.trans (h1 α x) (h2 α x)
+  le_antisymm o1 o2 h1 h2 := by
+    cases o1; cases o2
+    congr 1; funext α x
+    exact Set.Subset.antisymm (h1 α x) (h2 α x)
+  lt_iff_le_not_le _ _ := Iff.rfl
+  /- ⊤: the Set.univ observer -/
+  top := topOverApproxObs m
+  le_top _ _ _ _ := Set.subset_univ _
+  /- ⊥: intersection of all OverApproxObs -/
+  bot := overApproxObs_sInf Set.univ
+  bot_le o α x := Set.biInter_subset_of_mem (Set.mem_univ o)
+  /- Binary inf -/
+  inf o1 o2 := {
+    obs     := fun α x ↦ o1.obs α x ∩ o2.obs α x
+    pure_lower := fun α a ↦ ⟨o1.pure_lower α a, o2.pure_lower α a⟩
+    bind_lower := fun α β x f b hb ↦ by
+      simp only [Set.mem_iUnion₂, Set.mem_inter_iff] at hb ⊢
+      obtain ⟨a, ⟨ha1, ha2⟩, hba1, hba2⟩ := hb
+      exact ⟨o1.bind_lower α β x f (Set.mem_biUnion ha1 hba1),
+             o2.bind_lower α β x f (Set.mem_biUnion ha2 hba2)⟩
+  }
+  inf_le_left  _ _ _ _ := Set.inter_subset_left
+  inf_le_right _ _ _ _ := Set.inter_subset_right
+  le_inf _ _ _ h1 h2 α x := Set.subset_inter (h1 α x) (h2 α x)
+  /- sInf: pointwise set-indexed intersection -/
+  sInf := overApproxObs_sInf
+  sInf_le _ o ho α x := Set.biInter_subset_of_mem ho
+  le_sInf _ o ho α x := Set.subset_iInter₂ fun o' ho' ↦ ho o' ho' α x
+  /- Binary sup: inf of all upper bounds -/
+  sup o1 o2 := overApproxObs_sInf { u | (∀ α x, o1.obs α x ⊆ u.obs α x) ∧
+                                        (∀ α x, o2.obs α x ⊆ u.obs α x) }
+  le_sup_left o1 o2 α x :=
+    Set.subset_iInter₂ fun u ⟨h, _⟩ ↦ h α x
+  le_sup_right o1 o2 α x :=
+    Set.subset_iInter₂ fun u ⟨_, h⟩ ↦ h α x
+  sup_le o1 o2 o3 h1 h2 α x :=
+    Set.biInter_subset_of_mem ⟨h1, h2⟩ |>.trans (Set.Subset.refl _)
+  /- sSup: inf of all upper bounds -/
+  sSup s := overApproxObs_sInf { u | ∀ o ∈ s, ∀ α x, o.obs α x ⊆ u.obs α x }
+  le_sSup s o ho α x :=
+    Set.subset_iInter₂ fun u hu ↦ hu o ho α x
+  sSup_le s o ho α x :=
+    Set.biInter_subset_of_mem (fun o' ho' α' x' ↦ ho o' ho' α' x') |>.trans
+      (Set.Subset.refl _)
 
 /-- Under exact-pure, `obs(f <$> x) ⊆ f '' obs x`.
 
