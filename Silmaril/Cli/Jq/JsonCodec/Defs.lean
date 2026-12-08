@@ -269,12 +269,12 @@ where
     | .value v :: rest, acc => go rest (v :: acc)
     | .parseError msg :: _, _ => [.parseError msg]
 
-/-- Read input sources under a normalized `InputMode`.
-Explicitly rejects unsupported modes (`jsonStream`, `jsonStreamSlurp`, and `seq = true`). -/
-def readJsonInputs (mode : InputMode) (sources : List (String × Bytes)) :
+/-- Read input sources under a non-`-n` `InputMode`. -/
+def readJsonInputsCore (mode : InputMode) (sources : List (String × Bytes)) :
     Except String (List (InputEvent Lean.Json)) :=
   match mode with
-  | .nullInput _ _ _ _ _ => readJsonInputs mode.pullMode sources
+  | .nullInput _ _ _ _ _ =>
+    .error "unexpected nested nullInput mode"
   | .jsonStream _ _ | .jsonStreamSlurp _ _ =>
     .error "streaming JSON codec (--stream/--stream-errors) is not implemented in JsonCodec"
   | .jsonValues true | .jsonSlurp true =>
@@ -290,6 +290,12 @@ def readJsonInputs (mode : InputMode) (sources : List (String × Bytes)) :
   | .jsonSlurp false => do
     let evs ← parseSourcesEvents sources
     .ok (slurpEvents evs)
+
+/-- Read input sources under a normalized `InputMode`.
+Explicitly rejects unsupported modes (`jsonStream`, `jsonStreamSlurp`, and `seq = true`). -/
+def readJsonInputs (mode : InputMode) (sources : List (String × Bytes)) :
+    Except String (List (InputEvent Lean.Json)) :=
+  readJsonInputsCore mode.pullMode sources
 
 /-- Load a `--slurpfile` into a `Lean.Json.arr` (failing on invalid UTF-8 or JSON parse error). -/
 def loadJsonSlurpFile (bs : Bytes) : Except String Lean.Json := do
@@ -357,10 +363,10 @@ def kvSeparator : IndentMode → String
   | .compact => ":"
   | .spaces _ | .tab => ": "
 
-/-- Total structural JSON renderer matching `jq` 1.8.1 formatting (`-c`, `--indent 0..7`,
-`--tab`, `-a`, and empty `[]`/`{}` preservation). Object keys are traversed in `Lean.Json.obj`'s
-sorted `Ord String` tree order. -/
 mutual
+  /-- Total structural JSON renderer matching `jq` 1.8.1 formatting (`-c`, `--indent 0..7`,
+  `--tab`, `-a`, and empty `[]`/`{}` preservation). Object keys are traversed in `Lean.Json.obj`'s
+  sorted `Ord String` tree order. -/
   def renderJsonAt (indent : IndentMode) (asciiOnly : Bool) (depth : Nat) : Lean.Json → String
     | .null => "null"
     | .bool true => "true"
