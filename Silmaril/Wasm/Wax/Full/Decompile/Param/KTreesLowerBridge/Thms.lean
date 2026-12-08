@@ -20,24 +20,13 @@ shape production lowering turns into `c.tcode`:
 * the typing facts lowering reads come from `find_bounds`. They are the `valType?` of every
   infix left operand, rotation receiver and literal leaf.
 
-**The profile's elaboration premise** (`ktreesElabsTo_of_depth`). `KTreesElabsTo fs` holds when
-calls are well-typed (`callsOk`) and every tree satisfies `elabDepth ≤ 99999`. At each location
-assignment, `kfnElabs_all` gives the typed body and its store. The parser's located body has
-empty hints, because relocation to `Loc.dummy` gives `c.wax`.
+**Elaboration at any depth** (`ktreesElabsTo_of_callsOk`). Well-typed calls suffice for
+`KTreesElabsTo fs`. At every parser location assignment, `kfnElabs_all_total` gives the
+typed body and the store invariant. Relocation to `c.wax` gives empty hints.
 
-**Compile-back of the profile** (`pipeline_ktreesMod_of_depth`). Production
-`RoundTrip.pipeline (ktreesMod fs) = .ok (ktreesMod fs)` holds given:
-* the index bound;
-* distinct export names;
-* `callsOk fs`;
-* every tree satisfies `elabDepth ≤ 99998`.
-
-The single depth bound covers both dispatchers. Elaboration needs `elabDepth ≤ 99999`, and
-lowering needs `depth + 2 ≤ Lower.dispatchFuel`, which follows because `depth ≤ elabDepth`. The
-bound is sufficient, not exact. Production fuel does bound the depth (#8720).
-
-**Not covered.** Wasm validation, binary encoding and text output. No production code is
-changed.
+**Compile-back** (`pipeline_ktreesMod_of_callsOk`). With the function count below
+`2 ^ 32`, distinct export names and well-typed calls, the production pipeline returns
+`ktreesMod fs` unchanged. The earlier statements retain their depth arguments for compatibility.
 -/
 
 @[expose] public section
@@ -55,17 +44,29 @@ theorem lowTyped_typedAt {t : Silmaril.Wasm.IntType} (T : Typing) (base : Nat)
   Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge.lowTyped_typedAt T base hi hs hh k hbase
     hsize
 
-/-- **`KTreesElabsTo` for the whole profile**, from `callsOk` and the elaboration bound. -/
+/-- Well-typed calls suffice for the elaboration premise of the whole profile. -/
+theorem ktreesElabsTo_of_callsOk (fs : List (String × KFn)) (hcalls : callsOk fs = true) :
+    KTreesElabsTo fs :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge.ktreesElabsTo_of_callsOk fs hcalls
+
+/-- The production round trip preserves the module at any tree depth. -/
+theorem pipeline_ktreesMod_of_callsOk (fs : List (String × KFn)) (hlen : fs.length < 2 ^ 32)
+    (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true) :
+    RoundTrip.pipeline (ktreesMod fs) = .ok (ktreesMod fs) :=
+  pipeline_ktreesMod_of_elabsTo_total fs hlen hnd hcalls (ktreesElabsTo_of_callsOk fs hcalls)
+
+/-! ## Compatibility with the bounded statements -/
+
 theorem ktreesElabsTo_of_depth (fs : List (String × KFn)) (hcalls : callsOk fs = true)
     (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99999) : KTreesElabsTo fs :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge.ktreesElabsTo_of_depth fs hcalls hd
+  let _ := hd
+  ktreesElabsTo_of_callsOk fs hcalls
 
-/-- **Compile-back of the profile**, from bounds alone. -/
 theorem pipeline_ktreesMod_of_depth (fs : List (String × KFn)) (hlen : fs.length < 2 ^ 32)
     (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
     (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99998) :
     RoundTrip.pipeline (ktreesMod fs) = .ok (ktreesMod fs) :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge.pipeline_ktreesMod_of_depth fs hlen hnd
-    hcalls hd
+  let _ := hd
+  pipeline_ktreesMod_of_callsOk fs hlen hnd hcalls
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
