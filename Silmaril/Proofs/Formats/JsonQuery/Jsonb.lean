@@ -65,8 +65,9 @@ theorem queryJqOnJsonbBytes_encode (filterSrc : String) {n : Sqlite.Jsonb.Node}
 theorem decodeJsonbToWireAst_reencode {bytes : Bytes} {n : Sqlite.Jsonb.Node}
     (hd : Sqlite.Jsonb.decode bytes = .ok n) :
     decodeJsonbToWireAst (Sqlite.Jsonb.encode n) = decodeJsonbToWireAst bytes := by
-  have hid := (Sqlite.Jsonb.decode_encode_idempotent hd).1
-  simp [decodeJsonbToWireAst, hd, hid, Sqlite.Jsonb.decode]
+  have hid : Sqlite.Jsonb.decode (Sqlite.Jsonb.encode n) = .ok n :=
+    (Sqlite.Jsonb.decode_encode_idempotent hd).1
+  simp [decodeJsonbToWireAst, hd, hid]
 
 theorem queryPointerOnJsonbBytes_reencode {bytes : Bytes} {n : Sqlite.Jsonb.Node}
     (hd : Sqlite.Jsonb.decode bytes = .ok n) (ptr : JsonPointer.JsonPointer) :
