@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.BNIL.VeIRCore
+public import Silmaril.Machine.BNIL.VeIRPlan
 
 @[expose] public section
 
@@ -134,19 +134,6 @@ def writeLocal (slot : Nat) (value : Ref) : Emit Unit := do
   modify fun s => {s with localValues := s.localValues.insert slot value}
 
 def isNonzero (value : Ref) : Emit Ref := do cmp .ne value (← lit 0)
-
-def opcode : Binary → BinOp
-  | .add => .add | .sub => .sub | .and => .and | .or => .or | .xor => .xor
-  | .shl => .shl | .lshr => .lshr | .ashr => .ashr
-  | _ => .add
-
-def predicate : Binary → Pred
-  | .eq => .eq | .ne => .ne | .slt => .slt | .sle => .sle | .sgt => .sgt | .sge => .sge
-  | .ult => .ult | .ule => .ule | .ugt => .ugt | .uge => .uge
-  | _ => .eq
-
-/-- A count with this width cannot encode an overshift. -/
-def shortShift (rhsWidth width : Nat) : Bool := rhsWidth < 7 && (1 <<< rhsWidth) ≤ width
 
 def emitShift (op : BinOp) (width rhsWidth : Nat) (a right : Ref) : Emit Ref := do
   if shortShift rhsWidth width then

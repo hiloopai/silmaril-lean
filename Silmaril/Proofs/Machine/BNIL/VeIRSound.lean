@@ -327,7 +327,7 @@ theorem veir_decode_emitted_event (calls : List Invocation) (i width : Nat) (op 
     pure, Except.pure]
 
 /-- Each snapshot cell is either an initialized byte or the sentinel 256. -/
-def snapshotWord : Option UInt8 → UInt64
+@[expose] def snapshotWord : Option UInt8 → UInt64
   | none => 256
   | some byte => byte.toUInt64
 
