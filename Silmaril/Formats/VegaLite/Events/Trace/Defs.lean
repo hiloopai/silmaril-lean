@@ -330,30 +330,79 @@ inductive DebouncePolicy where
   | noFlush
   deriving DecidableEq, Repr
 
+/-- Clock model for throttle comparison precision.
+
+Vega's `EventStream.js` throttle uses `Date.now()` which returns
+**integer milliseconds**.  The init value `t0 = -1` and the pause
+parameter are both in the same millisecond unit.  The comparison
+`(Date.now() - t0) > pause` operates entirely in ms space.
+
+- `millisecond` (**default, Vega-faithful**): quantizes delivery-time
+  ticks to whole milliseconds (integer division by 1 000 000) before
+  comparison.  Window is also converted to ms.  Init = −1 (ms).
+  Exactly reproduces Vega v5.30.0 throttle pass/suppress decisions
+  for any timestamp from `Date.now()`.
+
+- `nanosecond` (simpler model): compares raw nanosecond ticks without
+  quantization.  Window stays in ns.  Init = −1 (ns).
+
+**When the two modes agree.**  When every delivery-time tick is an exact
+multiple of 1 000 000 (i.e., timestamps were constructed from whole
+milliseconds), ms and ns modes produce identical pass/suppress decisions.
+This holds because `(a*k - b*k) > w*k ↔ (a - b) > w` for `k > 0`.
+
+**When they diverge.**  Two events at 1001.000001 ms and 1000 ms with
+pause = 1 ms: ns mode passes the second event (gap 1 000 001 ns > 1 000 000),
+ms mode suppresses it (gap 1 ms, `1 > 1` is false under strict `>`).
+The divergence is observable only at sub-millisecond timestamp differences
+near exact ms boundaries. -/
+inductive ThrottleClock where
+  /-- Quantize to ms before comparison (Vega-faithful).  Default. -/
+  | millisecond
+  /-- Compare raw nanosecond ticks (simpler, finer-grained). -/
+  | nanosecond
+  deriving DecidableEq, Repr
+
+/-- Quantize a nanosecond tick value to clock units.
+Millisecond mode divides by 1 000 000 (integer truncation toward zero).
+Nanosecond mode is the identity. -/
+def ThrottleClock.quantize : ThrottleClock → Int → Int
+  | .millisecond, ns => ns / 1000000
+  | .nanosecond,  ns => ns
+
 variable {P : Type} in
 /-- Apply throttle to timed events.
 
 Matches Vega v5.30.0 `EventStream.js`: strict `(t - last) > pause`
-comparison with initial `lastEmitTime = -1`, ensuring the first event
-always passes.  Uses delivery times for timing decisions.
+comparison with initial `lastEmitTime = -1`, using delivery times.
+
+The `clock` parameter controls comparison precision:
+- `.millisecond` (default): quantizes delivery times and window to ms
+  before comparison.  Init = −1 ms.  Exactly reproduces `Date.now()`
+  behavior.
+- `.nanosecond`: compares raw ns ticks.  Init = −1 ns.  Agrees with
+  ms mode when all timestamps are ms-aligned; diverges at sub-ms
+  boundaries.
 
 **Explicit zero.**  With `windowNanos = 0`, the strict `> 0` comparison
-suppresses same-delivery-time events after the first.  This matches
-Vega's behavior when the user writes `{0}` explicitly: the throttle
-operator IS in the pipeline with `Date.now()` strict `> 0`.
+suppresses same-clock-unit events after the first.
 
 Negative windows are the identity (operator is effectively absent). -/
-def applyThrottle (events : List (TimedEvent P)) (windowNanos : Int) : List (TimedEvent P) :=
+def applyThrottle (events : List (TimedEvent P)) (windowNanos : Int)
+    (clock : ThrottleClock := .millisecond) : List (TimedEvent P) :=
   if windowNanos < 0 then events
-  else go events (-1 : Int) []
+  else
+    let windowClock := clock.quantize windowNanos
+    go windowClock events (-1 : Int) []
 where
-  go : List (TimedEvent P) → Int → List (TimedEvent P) → List (TimedEvent P)
+  go (windowClock : Int) : List (TimedEvent P) → Int → List (TimedEvent P) → List (TimedEvent P)
   | [], _, acc => acc.reverse
   | te :: rest, lastEmit, acc =>
-    let t := te.deliveryTime.ticks
-    -- Strict > matching Vega's (Date.now() - t) > pause
-    if t - lastEmit > windowNanos then go rest t (te :: acc)
-    else go rest lastEmit acc
+    -- Quantize delivery time to clock units
+    let t := clock.quantize te.deliveryTime.ticks
+    -- Strict > matching Vega's (Date.now() - t0) > pause
+    if t - lastEmit > windowClock then go windowClock rest t (te :: acc)
+    else go windowClock rest lastEmit acc
 
 variable {P : Type} in
 /-- Apply debounce with explicit scheduler semantics.
@@ -479,6 +528,11 @@ def evalStream
       match relevant.getLast? with
       | none => false  -- Initially closed
       | some (_, isOpen) => isOpen
+    -- Consume effects: start/end effects propagate unconditionally.
+    -- Inner consume effects propagate for ALL inner events, NOT just gated
+    -- ones.  For Vega-faithful behavior, place .consumeStream OUTSIDE
+    -- .between (which the parser does automatically).  If .consumeStream
+    -- is manually placed inside .between, effects leak for suppressed events.
     let allEffects := startOut.consumeEffects ++ finishOut.consumeEffects ++
       innerOut.consumeEffects
     ⟨filtered, allEffects⟩
@@ -488,8 +542,9 @@ def evalStream
     ⟨filtered, out.consumeEffects⟩
   | .throttleStream inner params =>
     let out := evalStream inner trace evalFilter
+    -- Vega-faithful: ms-quantized throttle (Date.now() precision)
     let throttled := match params.throttleNanos with
-      | some w => applyThrottle out.deliveries w
+      | some w => applyThrottle out.deliveries w .millisecond
       | none => out.deliveries
     let debounced := match params.debounceNanos with
       | some w => applyDebounce throttled w

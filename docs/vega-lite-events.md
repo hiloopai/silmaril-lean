@@ -29,7 +29,7 @@ for the core `SelectionDef` and `SelectionType` types.
 | Event theorems | [`Events.Thms`](../Silmaril/Formats/VegaLite/Events/Thms.lean) | String round-trips, injectivity, throttle invariants |
 | Trace semantics | [`Events.Trace.Defs`](../Silmaril/Formats/VegaLite/Events/Trace/Defs.lean) | Raw events, **timed events**, traces, stream evaluation with **delivery times**, **consume effects** |
 | Trace theorems | [`Events.Trace.Thms`](../Silmaril/Formats/VegaLite/Events/Trace/Thms.lean) | Order preservation, empty-trace identity, embedding agreement |
-| Trace tests | [`Events.Tests`](../Silmaril/Formats/VegaLite/Events/Tests.lean) | 25 test groups with worked trace examples |
+| Trace tests | [`Events.Tests`](../Silmaril/Formats/VegaLite/Events/Tests.lean) | 29 test groups with worked trace examples |
 
 All modules are in the `Formats` region
 ([`regions.toml`](../regions.toml): deps `Prelude`, `Semantics`, `Numeric`,
@@ -143,7 +143,7 @@ datetime formalization.  This bridges naturally to the VL datetime system:
 | Timer intervals | Milliseconds | Same bridge |
 | Pre-epoch events | Supported | Negative tick values; `checkPreEpoch` from Datetime module |
 | **No modifier vs explicit 0** | Absent vs `{0}` | `none` = identity (operator absent); `some 0` = strict `> 0` |
-| **Init `-1`** | ms in `Date.now()` space | Nanos in tick space; `-1` means "before any event" in both models |
+| **Init `-1`** | ms in `Date.now()` space | `-1` in clock units (ms or ns); see **Clock projection** below |
 
 The `ThrottleParams.throttleNanos` and `.debounceNanos` conversions
 return `Option Int`: `none` when no modifier was specified (operator absent
@@ -186,12 +186,39 @@ Returns a `StreamOutput` containing:
 - `deliveries : List (TimedEvent P)` -- events with delivery times
 - `consumeEffects : List (ConsumeEffect P)` -- host-side effects
 
+### Clock projection (ThrottleClock)
+
+Vega's throttle uses `Date.now()` which returns integer milliseconds.
+The formalization stores timestamps as nanoseconds.  `ThrottleClock`
+controls how delivery times and windows are compared:
+
+| Clock mode | Quantization | Init | Vega-faithful? |
+| --- | --- | --- | --- |
+| `.millisecond` (default) | `ns / 1_000_000` (integer truncation) | `-1` ms | **Yes** — exactly reproduces `Date.now()` behavior |
+| `.nanosecond` | identity | `-1` ns | No — simpler model, finer-grained |
+
+**Divergence.**  The two modes agree when all timestamps are ms-aligned
+(integer multiples of 1,000,000 ns).  They diverge at sub-ms boundaries:
+
+> Events at 1000 ms and 1001.000001 ms, pause = 1 ms:
+> - ms mode: `1001 - 1000 = 1`, strict `1 > 1` false → **suppressed**
+> - ns mode: `1001000001 - 1000000000 = 1000001`, `1000001 > 1000000` → **passes**
+
+The ns evaluator is NOT a refinement of the ms evaluator.  It is a
+distinct named policy, included for cases where finer-grained comparison
+is useful (e.g., testing ordering invariants without ms quantization
+noise).  When Vega faithfulness is required, use the default `.millisecond`.
+
+**Init `-1` semantics.**  Init is `-1` in clock units (not quantized from ns).
+Lean's integer division truncates toward zero (`(-1 : Int) / 1000000 = 0`),
+so the init must be set directly as `-1` in the target unit, not derived.
+
 ### Throttle semantics (Vega v5.30.0)
 
 Matches `packages/vega-dataflow/src/EventStream.js`:
-- **Strict `>`:** `(deliveryTime - lastEmitTime) > pause`
-- **Init `-1`:** `lastEmitTime` starts at -1 (first event always passes
-  for realistic epoch-ms timestamps)
+- **Strict `>`:** `(deliveryTime - lastEmitTime) > pause` (in clock units)
+- **Init `-1`:** `lastEmitTime` starts at -1 in clock units
+- **Clock:** configurable via `ThrottleClock` (see above); default `.millisecond`
 - Throttle does not delay events; it filters them in place
 
 ### Debounce semantics (explicit scheduler)
@@ -226,7 +253,7 @@ Gates use handler-registration order, matching Vega's runtime model:
 - An inner event passes only if the gate is open at its delivery time
 - The gate starts closed
 
-### Consume semantics
+### Consume semantics (pipeline-scoped)
 
 Consume produces explicit `ConsumeEffect` outputs for every delivered event:
 - `preventDefault : Bool := true`
@@ -234,6 +261,13 @@ Consume produces explicit `ConsumeEffect` outputs for every delivered event:
 
 Both effects are invoked **after** the downstream handler receives the event
 (Vega v5.30.0 semantics).
+
+**Scope.**  For between selectors (e.g., `[pointerdown, window:pointerup] >
+window:pointermove!`), consume wraps the **between** combinator, not the inner
+selector.  This matches the Vega v5.30.0 `stream.js` pipeline order
+(source → between → throttle → consume): only events that pass the gate
+produce consume effects.  Events before the gate opens or after it closes
+are suppressed by the gate and never reach the consume wrapper.
 
 ### Equal-timestamp semantics
 
@@ -311,8 +345,12 @@ duplicated here.  This module provides the event delivery pipeline only.
 | 23 | Explicit zero debounce | 2 | `windowNanos = 0` suppresses same-time, passes distinct |
 | 24 | Independent between constructs | 1 | Two independent gates don't interfere |
 | 25 | Parsed between + evalStream | 1 | VL interval default parse → eval integration |
+| 26 | Clock projection: near-epoch | 2 | t=0, pause=1ms → both clocks suppress; t=0, pause=0 → both pass |
+| 27 | Clock projection: ms/ns divergence | 1 | 1000ms vs 1001.000001ms, pause=1ms: ms suppresses, ns passes |
+| 28 | Consume scope: gated only | 2 | Events outside gate produce zero consume effects |
+| 29 | Existing throttle: ms-aligned | 1 | ms and ns clocks agree on ms-aligned timestamps |
 
-Total: 90+ assertions, all checked by `example` (kernel reduction) or
+Total: 100+ assertions, all checked by `example` (kernel reduction) or
 `#guard` (interpreter evaluation).
 
 ---
@@ -327,7 +365,7 @@ Total: 90+ assertions, all checked by `example` (kernel reduction) or
 | **Event sources** (view, window, scope, mark) | **Current** | 5 source constructors |
 | **Mark targeting** (`@markname:`, marktype) | **Current** | In selector and matching |
 | **Expression filters** (`[expr]`) | **Current** (structural) | Opaque string; no expression parser |
-| **Throttle** (`{ms}`) | **Current** | Strict `>`, init `-1` (Vega v5.30.0) |
+| **Throttle** (`{ms}`) | **Current** | Strict `>`, init `-1`, `ThrottleClock` (Vega v5.30.0) |
 | **Debounce** (`{0, ms}`) | **Current** | Explicit scheduler, delivery at deadline |
 | **Merge** (`[s1, s2]`) | **Current** | Stable merge-sort; no dedup (Vega v5.30.0) |
 | **Between/gate** (`[start, end] > stream`) | **Current** | Handler-registration order, tie-breaking |
@@ -407,6 +445,19 @@ Events.Tests <- Events.Trace.Defs
 ```
 
 No circular dependencies.  No imports from outside the `Formats` region.
+
+---
+
+## 12. Remaining limitations
+
+| Limitation | Detail |
+| --- | --- |
+| **No browser callback scheduler** | The trace evaluator is a pure function over finite event lists. It does not model `requestAnimationFrame`, microtask queues, or `setTimeout` delivery jitter. Debounce "delivery at deadline" is idealized: the event is placed at `t + window` exactly. |
+| **Expression filters are opaque** | Filter expressions (`[event.shiftKey]`) are passed through as strings. The evaluator delegates to a caller-supplied `evalFilter` function; no expression parser or type-checker is included. |
+| **Nanosecond clock is not a refinement** | The `.nanosecond` throttle clock is a distinct named policy, not a strict refinement of the `.millisecond` clock. It can admit events that the ms clock suppresses (demonstrated in test group 27). |
+| **Init `-1` near epoch** | With `pause ≥ 1 ms`, the first event at `t = 0` is **suppressed** (gap = 1 ms, strict `> 1` is false). This matches Vega, where `Date.now()` returns large epoch-ms values in practice, so the init `-1` is unreachable. The formalization faithfully reproduces this quirk rather than special-casing it. |
+| **Between inner bracket streams** | For bracket inner streams within a between construct (e.g., `[a, b] > [c, d]`), the inner bracket is parsed recursively; modifier hoisting applies only to single-selector inner streams. This is consistent with Vega's parser, which does not support modifiers on bracket inner streams in between position. |
+| **No cross-construct ordering guarantee** | At equal timestamps, ordering is per-construct (handler registration order within a single between), not a universal guarantee across independent stream combinators. |
 
 ---
 
