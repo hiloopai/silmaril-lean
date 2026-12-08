@@ -807,6 +807,35 @@ private theorem writePhis_emission (base : Nat) (copies : List PhiCopy) (s t : V
     obtain ⟨⟨⟨⟩, withWord⟩, word, flag⟩ := veir_except_bind_ok first
     exact ((appendInstruction _ _ _ word).trans (appendInstruction _ _ _ flag)).trans (ih mid more)
 
+/-- A predecessor edge preserves already finished blocks while emitting
+    its read pass, write pass, and terminator. -/
+theorem veir_edge_mono (site : String) (fn : Function) (base prev target : Nat) :
+    EmitMono OpenPoint (VeIR.edge site fn base prev target) (fun _ _ => True) := by
+  unfold VeIR.edge
+  split
+  · next dst _ =>
+    have capture (phi : Phi) (pending : List PendingPhi) :
+        OpenEmit (do
+          let some (_, src) := phi.incoming.find? (·.1 == prev) | do
+            throw "missing phi edge"
+            return .yield pending
+          let slot := base + src
+          let flag ← VeIR.load (VeIR.ptrRef s!"%slot_init{slot}") .i8
+          let value ← VeIR.load (VeIR.ptrRef s!"%slot{slot}")
+          return .yield ((base + phi.dst, value, flag) :: pending) : VeIR.Emit (ForInStep (List PendingPhi))) := by
+      split
+      · next _ _ =>
+        exact openThen (openLoad _ _) fun _ => openThen (openLoad _ _) fun _ => openPure _
+      · intro s _ t _ h
+        change Except.error "missing phi edge" = _ at h
+        cases h
+    refine EmitMono.bind (openListLoop _ [] _ (fun phi pending => capture phi pending)) fun pending => ?_
+    refine EmitMono.bind (openListLoop pending PUnit.unit _ (fun pair _ => ?_)) fun _ => sealBranch _ _
+    exact openThen (openStore _ _ _) fun _ => openThen (openStore _ _ _) fun _ => openPure _
+  · intro s _ t _ h
+    change Except.error _ = _ at h
+    cases h
+
 /-- The exact instructions emitted by a phi edge capture all source flags
     and words before writing any destination, then perform the branch. -/
 theorem veir_edge_emitted (site : String) (fn : Function) (base prev target : Nat)
@@ -1166,6 +1195,18 @@ structure WriteLocalMatches (first slot : Nat) (word : UInt64) (before after : V
   flagCells : ∀ i, backingCell after .localInit i =
     if first ≤ slot ∧ i = slot then some 1 else backingCell before .localInit i
 
+/-- A local write preserves the value and definedness of every other slot. -/
+theorem WriteLocalMatches.frameCell {first slot : Nat} {word : UInt64} {before after : VeIRCore.State}
+    (written : WriteLocalMatches first slot word before after) (buffer : Buffer) (i : Nat) (other : i ≠ slot) :
+    backingCell after buffer i = backingCell before buffer i := by
+  cases buffer with
+  | arena => rw [written.wordCells, ite_eq_right other]
+  | localInit => simp [written.flagCells, other]
+  | trace => simp only [backingCell, written.foreign .trace (by decide) (by decide)]
+  | byteInit => simp only [backingCell, written.foreign .byteInit (by decide) (by decide)]
+  | region n =>
+    simp only [backingCell, written.foreign (.region n) (by intro h; cases h) (by intro h; cases h)]
+
 private theorem reserved_write_emission (s t : VeIR.Output) (slot : Nat) (arg : Ref)
     (reserved : slot < s.firstLocalSlot) (built : (VeIR.writeLocal slot arg).run s = .ok ((), t)) :
     InlineEmission s t [.store .i64 arg (slotRef slot)] := by
@@ -1252,6 +1293,90 @@ theorem veir_writeLocal_steps {setup body : VeIR.Output} {mod : VeIRModule} {blo
       simpa using words.cells .arena i
     · intro i
       simpa [localSlot] using words.cells .localInit i
+
+/-- Assigning a local installs the just-written SSA value in the active
+    block's cache and leaves every other cache entry in place. -/
+theorem veir_writeLocal_cache (s t : VeIR.Output) (slot : Nat) (arg : Ref)
+    (built : (VeIR.writeLocal slot arg).run s = .ok ((), t)) :
+    t.localValues = s.localValues.insert slot arg := by
+  unfold VeIR.writeLocal at built
+  simp only [StateT.run_bind, StateT.run_get] at built
+  obtain ⟨⟨⟨⟩, mid⟩, storeRun, rest⟩ := veir_except_bind_ok built
+  cases Except.ok.inj storeRun
+  simp only [pure_bind] at rest
+  split at rest
+  · simp only [StateT.run_bind] at rest
+    obtain ⟨⟨one, named⟩, oneRun, tail⟩ := veir_except_bind_ok rest
+    obtain ⟨⟨⟨⟩, stored⟩, flagRun, done⟩ := veir_except_bind_ok tail
+    cases Except.ok.inj flagRun
+    cases Except.ok.inj done
+    unfold VeIR.constant at oneRun
+    simp only [StateT.run_bind, StateT.run_get, pure_bind] at oneRun
+    split at oneRun
+    · cases Except.ok.inj oneRun
+      rfl
+    · cases h : Width.checked 8 with
+      | error msg => rw [h] at oneRun; cases oneRun
+      | ok w => rw [h] at oneRun; cases Except.ok.inj oneRun; rfl
+  · cases Except.ok.inj rest
+    rfl
+
+/-- Compose expression execution with the stores and cache update of a
+    lowered assignment. The result corresponds to the source local update,
+    and all other slot and buffer cells are framed by `WriteLocalMatches`. -/
+theorem veir_assignment_suffix_steps {setup body : VeIR.Output} {mod : VeIRModule} {blocks : Blocks}
+    (assembly : BodyAssembly setup body mod blocks) (s t : VeIR.Output) (start : VeIRCore.Frame)
+    (layout : MemoryLayout) (slots first capacity base dst : Nat) (vars : Array (Option UInt64))
+    (arg : Ref) (word : UInt64)
+    (point : AtPoint blocks s start) (extension : OutputExtends t body)
+    (pool : ConstantsDeclared s) (constantPrefix : t.constantDecls.toList <+: setup.constantDecls.toList)
+    (firstSlot : s.firstLocalSlot = first) (slice : first ≤ base) (fits : base + vars.size ≤ slots)
+    (bound : dst < vars.size) (fixed : RuntimeFixed setup layout slots first capacity start.state)
+    (localsMatch : LocalsMatch start.state base vars) (cache : CacheMatches s start.state base vars)
+    (live : start.state.integer w64 arg = .ok word)
+    (built : (VeIR.writeLocal (base + dst) arg).run s = .ok ((), t)) :
+    ∃ fuel after, Steps blocks mod.returnCount start fuel after ∧ AtPoint blocks t after ∧
+      RuntimeFixed setup layout slots first capacity after.state ∧
+      LocalsMatch after.state base (vars.set! dst (some word)) ∧
+      CacheMatches t after.state base (vars.set! dst (some word)) ∧
+      WriteLocalMatches first (base + dst) word start.state after.state := by
+  obtain ⟨fuel, after, steps, reached, fixedAfter, stored⟩ := veir_writeLocal_steps assembly s t start layout
+    slots first capacity (base + dst) arg word point extension pool constantPrefix firstSlot (by omega) fixed live built
+  have updated := veir_writeLocal_cache s t (base + dst) arg built
+  have targetRead : after.state.integer w64 arg = .ok word :=
+    (index_preserved stored.ssa w64 arg).trans live
+  refine ⟨fuel, after, steps, reached, fixedAfter, ?_, ?_, stored⟩
+  · intro index value input
+    by_cases same : index = dst
+    · subst index
+      rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt bound] at input
+      cases Option.some.inj input
+      refine ⟨?_, ?_⟩
+      · rw [stored.flagCells]
+        simp [show first ≤ base + dst by omega, truth]
+      · intro w eq
+        cases Option.some.inj eq
+        rw [stored.wordCells, ite_eq_left rfl]
+    · have old : vars[index]? = some value := by simpa [same, Ne.symm same] using input
+      obtain ⟨flag, data⟩ := localsMatch index value old
+      refine ⟨?_, ?_⟩
+      · rw [stored.flagCells]
+        simpa [same] using flag
+      · intro w eq
+        rw [stored.wordCells]
+        simpa [same] using data w eq
+  · intro index value ref input present
+    rw [updated] at present
+    by_cases same : index = dst
+    · subst index
+      rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt bound] at input
+      cases Option.some.inj input
+      have refEq : arg = ref := by simpa using present
+      exact ⟨word, rfl, refEq ▸ targetRead⟩
+    · have old : vars[index]? = some value := by simpa [same, Ne.symm same] using input
+      have prior : s.localValues[base + index]? = some ref := by simpa [Std.HashMap.getElem?_insert, same, Ne.symm same] using present
+      obtain ⟨w, eq, read⟩ := cache index value ref old prior
+      exact ⟨w, eq, (index_preserved stored.ssa w64 ref).trans read⟩
 
 /-- A closed no-argument edge moves control while preserving the whole
     target state. This includes explicit source traps and return edges. -/
@@ -1432,8 +1557,9 @@ private theorem InvocationsAt.traceFits {blocks : Blocks} {setup : VeIR.Output} 
     premise starts at the actual `invoke` boundary and includes activation
     entry and return. It is also used for semantic errors and trace overflow. -/
 private theorem invocationSuffixSteps {p : Program} {layout : MemoryLayout} {setup : VeIR.Output}
-    (blocks : Blocks) (returnCount slots first capacity sourceFuel : Nat)
+    (blocks : Blocks) (returnCount slots first capacity sourceFuel : Nat) (calls : List Invocation)
     (callSteps : ∀ index call remaining partialResult start,
+      calls.drop index = call :: remaining →
       InvocationsAt blocks setup layout slots first capacity index (call :: remaining) partialResult start →
       run p layout call.tag call.target call.args partialResult.state sourceFuel ≠ .error "instruction budget exhausted" →
       ∃ fuel after, Steps blocks returnCount start fuel after ∧
@@ -1444,6 +1570,7 @@ private theorem invocationSuffixSteps {p : Program} {layout : MemoryLayout} {set
           else AtTrap blocks after
         | .error _ => AtTrap blocks after)
     (index : Nat) (remaining : List Invocation) (partialResult : RunResult) (target : VeIRCore.Frame)
+    (suffix : calls.drop index = remaining)
     (matched : InvocationsAt blocks setup layout slots first capacity index remaining partialResult target)
     (nonBudget : sourceInvocations p layout sourceFuel remaining partialResult ≠ .error "instruction budget exhausted") :
     ∃ fuel last, Steps blocks returnCount target fuel last ∧
@@ -1464,7 +1591,7 @@ private theorem invocationSuffixSteps {p : Program} {layout : MemoryLayout} {set
         apply nonBudget
         rw [sourceInvocations, active, same]
         rfl
-      obtain ⟨fuel, out, steps, failed⟩ := callSteps index call remaining partialResult target matched
+      obtain ⟨fuel, out, steps, failed⟩ := callSteps index call remaining partialResult target suffix matched
         (fun h => sem (Except.error.inj (active.symm.trans h)))
       rw [sourceInvocations, active]
       rw [active] at failed
@@ -1476,14 +1603,16 @@ private theorem invocationSuffixSteps {p : Program} {layout : MemoryLayout} {set
           sourceInvocations p layout sourceFuel remaining next := by
         rw [sourceInvocations, active]
         rfl
-      obtain ⟨fuel, out, steps, outcome⟩ := callSteps index call remaining partialResult target matched
+      obtain ⟨fuel, out, steps, outcome⟩ := callSteps index call remaining partialResult target suffix matched
         (fun h => by rw [active] at h; cases h)
       rw [active] at outcome
       rw [continued]
       by_cases fits : state.trace.size ≤ capacity
       · have boundary : InvocationsAt blocks setup layout slots first capacity (index + 1) remaining next out :=
           by simpa only [ite_eq_left fits] using outcome
-        obtain ⟨_, last, tail, result⟩ := ih (index + 1) next out boundary (continued ▸ nonBudget)
+        have tailSuffix : calls.drop (index + 1) = remaining := by
+          simp only [← List.drop_drop, suffix, List.drop_succ_cons, List.drop_zero]
+        obtain ⟨_, last, tail, result⟩ := ih (index + 1) next out tailSuffix boundary (continued ▸ nonBudget)
         exact ⟨_, last, steps.trans tail, by simpa only [List.length_cons, Nat.add_right_comm, Nat.add_assoc] using result⟩
       · have trapped : AtTrap blocks out := by simpa only [ite_eq_right fits] using outcome
         refine ⟨fuel, out, steps, ?_⟩
@@ -1499,8 +1628,9 @@ private theorem invocationSuffixSteps {p : Program} {layout : MemoryLayout} {set
     supplied per-call simulation covers one invocation with a fresh source
     instruction budget and carries its final memory and trace to the next. -/
 theorem veir_invocations_steps {p : Program} {layout : MemoryLayout} {setup : VeIR.Output}
-    (blocks : Blocks) (returnCount slots first capacity sourceFuel : Nat)
+    (blocks : Blocks) (returnCount slots first capacity sourceFuel : Nat) (calls : List Invocation)
     (callSteps : ∀ index call remaining partialResult start,
+      calls.drop index = call :: remaining →
       InvocationsAt blocks setup layout slots first capacity index (call :: remaining) partialResult start →
       run p layout call.tag call.target call.args partialResult.state sourceFuel ≠ .error "instruction budget exhausted" →
       ∃ fuel after, Steps blocks returnCount start fuel after ∧
@@ -1510,7 +1640,7 @@ theorem veir_invocations_steps {p : Program} {layout : MemoryLayout} {setup : Ve
               ⟨partialResult.returns.push word, state⟩ after
           else AtTrap blocks after
         | .error _ => AtTrap blocks after)
-    (calls : List Invocation) (initial : Silmaril.Machine.BNIL.State) (target : VeIRCore.Frame)
+    (initial : Silmaril.Machine.BNIL.State) (target : VeIRCore.Frame)
     (valid : layout.valid = true)
     (matched : InvocationsAt blocks setup layout slots first capacity 0 calls ⟨#[], initial⟩ target)
     (nonBudget : runInvocations p layout calls initial sourceFuel ≠ .error "instruction budget exhausted") :
@@ -1526,7 +1656,7 @@ theorem veir_invocations_steps {p : Program} {layout : MemoryLayout} {setup : Ve
     simp only [valid, ite_true]
   rw [source] at nonBudget ⊢
   obtain ⟨fuel, last, ran, outcome⟩ := invocationSuffixSteps blocks returnCount slots first capacity sourceFuel
-    callSteps 0 calls ⟨#[], initial⟩ target matched nonBudget
+    calls callSteps 0 calls ⟨#[], initial⟩ target List.drop_zero matched nonBudget
   refine ⟨fuel, last, ran, ?_⟩
   cases evaluated : sourceInvocations p layout sourceFuel calls ⟨#[], initial⟩ <;>
     rw [evaluated] at outcome <;> simpa only [Nat.zero_add] using outcome
