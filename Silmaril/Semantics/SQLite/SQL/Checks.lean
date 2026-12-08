@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Semantics.SQLite.SQL.Scope.Thms
+import Silmaril.Semantics.SQLite.SQL.Symbol.Defs
 
 /-! # Checked examples at every scope level
 
@@ -8,6 +9,11 @@ Realistic SQL statements constructed at table, database and multi-database
 scopes. These are `#check` and `example` declarations: they verify that the
 types compose correctly and that the structural scope constraints are enforced
 (table scope cannot construct table-qualified column references, etc.).
+
+Symbol parameters (`Fn`, `Agg`, `Collation`) are set to `String` via the
+`*Str` abbreviations, matching unresolved syntactic names. Section 7 shows
+examples using the typed `SQLiteScalarFn`, `SQLiteAggregateFn` and
+`SQLiteCollation` types with built-in/user-defined separation.
 
 Each example is annotated with the SQL it represents. -/
 
@@ -23,7 +29,7 @@ open Silmaril.SQLite.SQL
 
 /-- `SELECT name, age FROM users WHERE age > 21`
 At table scope, column references are bare strings. -/
-example : Select String String :=
+example : SelectTableStr :=
   .query .all
     [.expr (.ref "name") (some "name"),
      .expr (.ref "age") (some "age")]
@@ -33,7 +39,7 @@ example : Select String String :=
 
 /-- `SELECT * FROM products WHERE price IS NOT NULL`
 Using `allColumns` and `isNotNull`. -/
-example : Select String String :=
+example : SelectTableStr :=
   .query .all
     [.allColumns]
     (some (.table "products" none))
@@ -41,22 +47,23 @@ example : Select String String :=
     [] none
 
 /-- `SELECT COUNT(*) FROM orders`
-Aggregate function call. -/
-example : Select String String :=
+Aggregate function call. `COUNT(*)` is represented as an aggregate with
+an empty argument list. -/
+example : SelectTableStr :=
   .query .all
-    [.expr (.call "COUNT" [.ref "*"] false) (some "total")]
+    [.expr (.agg "COUNT" [] .all) (some "total")]
     (some (.table "orders" none))
     none [] none
 
 /-- `INSERT INTO users (name, email) VALUES ('Alice', 'a@b.c')`
 At table scope. -/
-example : Statement String String String :=
+example : StatementTableStr :=
   .insert none "users" (some ["name", "email"])
     (.values [[.literal (.text "Alice"), .literal (.text "a@b.c")]])
 
 /-- `DELETE FROM sessions WHERE created_at < ?1`
 Parameterized delete. -/
-example : Statement String String String :=
+example : StatementTableStr :=
   .delete "sessions" (some (.binOp .lt (.ref "created_at") (.param 1)))
 
 -- ============================================================
@@ -65,7 +72,7 @@ example : Statement String String String :=
 
 /-- `SELECT u.name, o.total FROM users u JOIN orders o ON u.id = o.user_id`
 Table-qualified column references in a join. -/
-example : Select (TableQual String String) String :=
+example : SelectStr :=
   .query .all
     [.expr (.ref (.qual "u" "name")) none,
      .expr (.ref (.qual "o" "total")) none]
@@ -77,7 +84,7 @@ example : Select (TableQual String String) String :=
 
 /-- `SELECT DISTINCT category FROM products WHERE price BETWEEN 10 AND 100`
 Using `between` and `distinct`. -/
-example : Select (TableQual String String) String :=
+example : SelectStr :=
   .query .distinct
     [.expr (.ref (.col "category")) none]
     (some (.table "products" none))
@@ -88,7 +95,7 @@ example : Select (TableQual String String) String :=
 
 /-- `SELECT name FROM users WHERE id IN (SELECT user_id FROM active_sessions)`
 Subquery in `IN`. -/
-example : Select (TableQual String String) String :=
+example : SelectStr :=
   .query .all
     [.expr (.ref (.col "name")) none]
     (some (.table "users" none))
@@ -101,21 +108,21 @@ example : Select (TableQual String String) String :=
 
 /-- `UPDATE orders SET status = 'shipped' WHERE id = ?1`
 Database-scope update. -/
-example : Statement (TableQual String String) String String :=
+example : StatementStr :=
   .update none "orders"
     [⟨"status", .literal (.text "shipped")⟩]
     (some (.binOp .eq (.ref (.col "id")) (.param 1)))
 
 /-- `SELECT name, COUNT(*) FROM users GROUP BY name HAVING COUNT(*) > 1`
-Group-by with having. -/
-example : Select (TableQual String String) String :=
+Group-by with having, using aggregate function calls. -/
+example : SelectStr :=
   .query .all
     [.expr (.ref (.col "name")) none,
-     .expr (.call "COUNT" [.ref (.col "*")] false) none]
+     .expr (.agg "COUNT" [] .all) none]
     (some (.table "users" none))
     none
     [.ref (.col "name")]
-    (some (.binOp .gt (.call "COUNT" [.ref (.col "*")] false) (.literal (.integer 1))))
+    (some (.binOp .gt (.agg "COUNT" [] .all) (.literal (.integer 1))))
 
 -- ============================================================
 -- § 3. Multi-database scope
@@ -123,7 +130,7 @@ example : Select (TableQual String String) String :=
 
 /-- `SELECT main.users.name FROM main.users`
 Fully qualified database.table.column reference. -/
-example : Select (DbQual String String String) (DbTableRef String String) :=
+example : SelectMultiStr :=
   .query .all
     [.expr (.ref (.dbQual "main" "users" "name")) none]
     (some (.table (.attached "main" "users") none))
@@ -131,7 +138,7 @@ example : Select (DbQual String String String) (DbTableRef String String) :=
 
 /-- `SELECT a.id, b.id FROM main.t1 a JOIN backup.t1 b ON a.id = b.id`
 Cross-database join. -/
-example : Select (DbQual String String String) (DbTableRef String String) :=
+example : SelectMultiStr :=
   .query .all
     [.expr (.ref (.tableQual "a" "id")) none,
      .expr (.ref (.tableQual "b" "id")) none]
@@ -145,12 +152,12 @@ example : Select (DbQual String String String) (DbTableRef String String) :=
 
 /-- `ATTACH DATABASE '/path/to/backup.db' AS backup`
 Multi-database statement. -/
-example : Statement (DbQual String String String) (DbTableRef String String) String :=
+example : StatementMultiStr :=
   .attach (.literal (.text "/path/to/backup.db")) "backup"
 
 /-- `SELECT a.name FROM (SELECT name FROM users WHERE active) sub`
 Subquery in FROM. -/
-example : Select (DbQual String String String) (DbTableRef String String) :=
+example : SelectMultiStr :=
   .query .all
     [.expr (.ref (.tableQual "sub" "name")) none]
     (some (.subquery
@@ -168,7 +175,7 @@ example : Select (DbQual String String String) (DbTableRef String String) :=
 
 /-- `SELECT name FROM a UNION ALL SELECT name FROM b ORDER BY name LIMIT 10`
 Compound query with ordering and limit. -/
-example : Select String String :=
+example : SelectTableStr :=
   .limit
     (.orderBy
       (.compound .unionAll
@@ -182,7 +189,7 @@ example : Select String String :=
 
 /-- `SELECT name FROM users INTERSECT SELECT name FROM admins`
 Set intersection. -/
-example : Select String String :=
+example : SelectTableStr :=
   .compound .intersect
     (.query .all [.expr (.ref "name") none]
       (some (.table "users" none)) none [] none)
@@ -195,7 +202,7 @@ example : Select String String :=
 
 /-- `SELECT CASE WHEN score >= 90 THEN 'A' WHEN score >= 80 THEN 'B' ELSE 'C' END`
 CASE expression with branches. -/
-example : Select String String :=
+example : SelectTableStr :=
   .query .all
     [.expr (.case_ none
       [.mk (.binOp .ge (.ref "score") (.literal (.integer 90))) (.literal (.text "A")),
@@ -206,7 +213,7 @@ example : Select String String :=
     none [] none
 
 /-- `SELECT CAST(price AS INTEGER) FROM products` -/
-example : Select String String :=
+example : SelectTableStr :=
   .query .all
     [.expr (.cast (.ref "price") "INTEGER") none]
     (some (.table "products" none))
@@ -214,7 +221,7 @@ example : Select String String :=
 
 /-- `CREATE TABLE IF NOT EXISTS users (id INTEGER, name TEXT NOT NULL, UNIQUE(name))`
 DDL at table scope. -/
-example : Statement String String String :=
+example : StatementTableStr :=
   .createTable true "users"
     [⟨"id", some "INTEGER", false, true, false, none⟩,
      ⟨"name", some "TEXT", true, false, false, none⟩]
@@ -225,12 +232,12 @@ example : Statement String String String :=
 -- ============================================================
 
 /-- At table scope, `TableQual` cannot appear in `Ref` position—the type
-`Select String String` structurally prevents table-qualified column references.
+`SelectTableStr` structurally prevents table-qualified column references.
 This is not a runtime check; it is a type-level guarantee. -/
-example : Select String String → Prop := fun _ => True
+example : SelectTableStr → Prop := fun _ => True
 
 /-- At database scope, `DbQual` cannot appear in `Ref` position. -/
-example : Select (TableQual String String) String → Prop := fun _ => True
+example : SelectStr → Prop := fun _ => True
 
 /-- The widening from table to database scope is well-typed. -/
 example (c : String) : TableQual String String :=
@@ -243,5 +250,44 @@ example : Scope.narrowRefDbToTable (TableQual.col "name" : TableQual String Stri
 /-- Qualified references correctly fail narrowing. -/
 example : Scope.narrowRefDbToTable (TableQual.qual "t" "name" : TableQual String String) = none :=
   rfl
+
+-- ============================================================
+-- § 7. Typed symbols: built-in/user-defined separation
+-- ============================================================
+
+/-- `SELECT abs(x) FROM t` using `SQLiteScalarFn` to tag `abs` as built-in. -/
+example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation :=
+  .query .all
+    [.expr (.call (.builtin .abs) [.ref "x"]) none]
+    (some (.table "t" none))
+    none [] none
+
+/-- `SELECT COUNT(*) FROM t` using `SQLiteAggregateFn` for a typed aggregate. -/
+example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation :=
+  .query .all
+    [.expr (.agg (.builtin .countAll) [] .all) none]
+    (some (.table "t" none))
+    none [] none
+
+/-- `SELECT name COLLATE NOCASE FROM t` using `SQLiteCollation`. -/
+example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation :=
+  .query .all
+    [.expr (.collate (.ref "name") (.builtin .nocase)) none]
+    (some (.table "t" none))
+    none [] none
+
+/-- User-defined function call: `my_func(x, y)`. -/
+example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation :=
+  .query .all
+    [.expr (.call (.user "my_func") [.ref "x", .ref "y"]) none]
+    (some (.table "t" none))
+    none [] none
+
+/-- User-defined aggregate: `my_agg(DISTINCT x)`. -/
+example : Select String String SQLiteScalarFn SQLiteAggregateFn SQLiteCollation :=
+  .query .all
+    [.expr (.agg (.user "my_agg") [.ref "x"] .distinct) none]
+    (some (.table "t" none))
+    none [] none
 
 end Silmaril.SQLite.SQL.Checks

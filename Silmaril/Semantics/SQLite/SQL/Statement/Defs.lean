@@ -6,9 +6,10 @@ public import Silmaril.Semantics.SQLite.SQL.Syntax.Defs
 
 Full SQL statements wrapping the query language with DML (INSERT, UPDATE, DELETE),
 limited DDL (CREATE TABLE, DROP TABLE), and multi-database operations
-(ATTACH, DETACH). Parameterized by the same `Ref` and `TableRef` as expressions
-and queries, plus `ColName` for unqualified column names appearing in statement
-targets (INSERT column lists, UPDATE SET targets, column definitions).
+(ATTACH, DETACH). Parameterized by the same `Ref`, `TableRef`, `Fn`, `Agg` and
+`Collation` as expressions and queries, plus `ColName` for unqualified column
+names appearing in statement targets (INSERT column lists, UPDATE SET targets,
+column definitions).
 
 **Not yet modeled:** CREATE INDEX, CREATE VIEW, CREATE TRIGGER, ALTER TABLE,
 REINDEX, ANALYZE, VACUUM, PRAGMA, SAVEPOINT/RELEASE. These are statement-language
@@ -23,11 +24,11 @@ namespace Silmaril.SQLite.SQL
 -- ============================================================
 
 /-- Source for an `INSERT` statement: explicit values or a subquery. -/
-inductive InsertSource (Ref TableRef : Type) where
+inductive InsertSource (Ref TableRef Fn Agg Collation : Type) where
   /-- `VALUES (row₁), (row₂), ...` — each row is a list of expressions. -/
-  | values (rows : List (List (Expr Ref TableRef)))
+  | values (rows : List (List (Expr Ref TableRef Fn Agg Collation)))
   /-- `INSERT ... SELECT ...`. -/
-  | select (query : Select Ref TableRef)
+  | select (query : Select Ref TableRef Fn Agg Collation)
   /-- `DEFAULT VALUES`. -/
   | defaultValues
 
@@ -37,9 +38,9 @@ inductive ConflictClause where
   deriving DecidableEq, Repr, BEq, Hashable, Inhabited
 
 /-- A column assignment in an `UPDATE` SET clause: `column = expr`. -/
-structure UpdateSet (Ref TableRef ColName : Type) where
+structure UpdateSet (Ref TableRef ColName Fn Agg Collation : Type) where
   column : ColName
-  value : Expr Ref TableRef
+  value : Expr Ref TableRef Fn Agg Collation
 
 /-- A column definition in `CREATE TABLE`. -/
 structure ColumnDef (ColName : Type) where
@@ -76,22 +77,28 @@ inductive TransactionMode where
 - `Ref`: column-reference type (varies by scope)
 - `TableRef`: table-reference type (varies by scope)
 - `ColName`: unqualified column name type (for statement targets)
+- `Fn`: scalar function name type (symbol dimension)
+- `Agg`: aggregate function name type (symbol dimension)
+- `Collation`: collation sequence name type (symbol dimension)
 
 The `ext` parameter allows extension with additional statement forms
 without modifying this type. Set to `Empty` to close the extension point. -/
-inductive Statement (Ref TableRef ColName : Type) (ext : Type := Empty) where
+inductive Statement (Ref TableRef ColName Fn Agg Collation : Type)
+    (ext : Type := Empty) where
   -- DML
   /-- `SELECT ...`. -/
-  | select (query : Select Ref TableRef)
+  | select (query : Select Ref TableRef Fn Agg Collation)
   /-- `INSERT [OR conflict] INTO table [(cols)] source`. -/
   | insert (conflict : Option ConflictClause) (target : TableRef)
-           (columns : Option (List ColName)) (source : InsertSource Ref TableRef)
+           (columns : Option (List ColName))
+           (source : InsertSource Ref TableRef Fn Agg Collation)
   /-- `UPDATE [OR conflict] table SET assignments WHERE condition`. -/
   | update (conflict : Option ConflictClause) (target : TableRef)
-           (sets : List (UpdateSet Ref TableRef ColName))
-           (where_ : Option (Expr Ref TableRef))
+           (sets : List (UpdateSet Ref TableRef ColName Fn Agg Collation))
+           (where_ : Option (Expr Ref TableRef Fn Agg Collation))
   /-- `DELETE FROM table WHERE condition`. -/
-  | delete (target : TableRef) (where_ : Option (Expr Ref TableRef))
+  | delete (target : TableRef)
+           (where_ : Option (Expr Ref TableRef Fn Agg Collation))
   -- Transaction control
   /-- `BEGIN [DEFERRED|IMMEDIATE|EXCLUSIVE]`. -/
   | begin_ (mode : Option TransactionMode)
@@ -109,7 +116,7 @@ inductive Statement (Ref TableRef ColName : Type) (ext : Type := Empty) where
   -- Multi-database (ATTACH / DETACH are always at multi-db scope in
   -- practice, but are representable at any scope for completeness)
   /-- `ATTACH DATABASE expr AS name`. -/
-  | attach (file : Expr Ref TableRef) (name : String)
+  | attach (file : Expr Ref TableRef Fn Agg Collation) (name : String)
   /-- `DETACH DATABASE name`. -/
   | detach (name : String)
   -- Extension point
@@ -120,26 +127,28 @@ inductive Statement (Ref TableRef ColName : Type) (ext : Type := Empty) where
 -- § 3. String-specialized abbreviations
 -- ============================================================
 
-/-- Statement at database scope with `String` names. -/
-abbrev StatementStr := Statement (TableQual String String) String String
+/-- Statement at database scope with `String` names, unresolved symbols. -/
+abbrev StatementStr :=
+  Statement (TableQual String String) String String String String String
 
-/-- Statement at table scope with `String` names. -/
-abbrev StatementTableStr := Statement String String String
+/-- Statement at table scope with `String` names, unresolved symbols. -/
+abbrev StatementTableStr := Statement String String String String String String
 
-/-- Statement at multi-database scope with `String` names. -/
+/-- Statement at multi-database scope with `String` names, unresolved symbols. -/
 abbrev StatementMultiStr :=
-  Statement (DbQual String String String) (DbTableRef String String) String
+  Statement (DbQual String String String) (DbTableRef String String) String String String String
 
 -- ============================================================
 -- § 4. SELECT embedding into Statement
 -- ============================================================
 
-variable {Ref TableRef ColName : Type}
+variable {Ref TableRef ColName Fn Agg Collation : Type}
 
 /-- Every `Select` embeds into a `Statement` via the `.select` constructor.
 This is the canonical inclusion of the query sublanguage into the statement
 language. -/
-def Select.toStatement (q : Select Ref TableRef) : Statement Ref TableRef ColName :=
+def Select.toStatement (q : Select Ref TableRef Fn Agg Collation) :
+    Statement Ref TableRef ColName Fn Agg Collation :=
   .select q
 
 end Silmaril.SQLite.SQL

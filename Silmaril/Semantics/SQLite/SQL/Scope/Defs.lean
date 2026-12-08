@@ -148,8 +148,10 @@ to every `Ref` position) is deferred to the full AST map in a follow-up. -/
 example (col tbl : Type) :
     (col → TableQual tbl col) := Scope.widenRefTableToDb tbl col
 
-/-- A `Select` at database scope is compatible with the compiler pipeline's
-`AST` parameter when the pipeline is instantiated with the matching scope. -/
-example : Type := Select (TableQual String String) String
+/-- A `Select` at database scope (with `String` symbols) is compatible with the
+compiler pipeline's `AST` parameter when the pipeline is instantiated with the
+matching scope. The symbol parameters (`Fn`, `Agg`, `Collation`) are orthogonal
+to the scope level and can be independently specialized. -/
+example : Type := SelectStr
 
 end Silmaril.SQLite.SQL
