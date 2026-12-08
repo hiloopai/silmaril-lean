@@ -64,6 +64,10 @@ theorem projectComponentsT_utc (dt : DatetimeComponents) (config : TemporalConfi
     projectComponentsT dt config =
     projectComponents dt { defaultUtc := true } := by
   simp only [projectComponentsT, projectComponents]
+  dsimp only [bind, Bind.bind, Except.bind, pure, Pure.pure, Except.pure,
+    Functor.map, Except.map, throw, MonadExceptOf.throw]
+  split <;> try rfl
+  split <;> try rfl
   simp [hutc]
 
 /-! ## ofStrategy round-trip
