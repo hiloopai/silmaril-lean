@@ -650,7 +650,18 @@ Three checkers have completeness theorems. V1 `readTableMetadata` and V1
 `Body.checkBudget limits table.fields.length table.rowCount = .ok ()` implies
 `FileReader.readRows limits input = .ok ⟨table.fields, table.batches⟩`. The
 budget is the only extra hypothesis, because `readRows` checks it and `Rel`
-does not. The LZ4, Zstd and mixed points have no completeness theorem. On the
+does not.
+
+The uncompressed relation is also functional: `V2.Rel.unique` shows that
+`Rel limits input table` and `Rel limits input table'` give `table = table'`,
+and `V2.flattenRel_unique` does the same for the flattened view. `limits` and
+`input` are fixed, and both `WholeWire` witnesses are arbitrary. No budget
+hypothesis is needed. Every witness makes the reader stages before the
+aggregate check succeed (`readIndex`, the block reads and `decodeBatch`), and
+those are functions of the input. The witnesses are not claimed equal: a
+record's `body` may be any well-formed rope with the same bytes.
+
+The LZ4, Zstd and mixed points have no completeness or uniqueness theorem. On the
 LZ4 path, two codec levels are complete:
 
 * the raw block decoder: `Lz4Raw.decode_eq_ok_iff` characterizes
@@ -678,7 +689,7 @@ to `Lz4.readFile` is not proved yet.
 | V1 canonical writer padding: zero bytes after each column buffer's content up to its 8-byte padded length (bitmap, values, offsets, data, CATEGORY levels), as a refinement of `Physical.Wire` | [feather.cc][v1cc] | Proof (refinement entails `Physical.Wire`, checker soundness, all physical fixtures accepted, padding mutations keep `Physical.Wire` and have no canonical witness) | `V1.Canonical.Wire`, `physical_of_wire`, `Canonical.readFile_sound`, `paddingChecked_of_wire`, `Canonical.Examples`, `bitmapPad_physical`, `bitmapPad_excluded`, `dataPad_excluded` |
 | V1 dictionary encoding, other types, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError` in both V1 profiles |
 | V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |
-| V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, completeness under the aggregate budget, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.readRows_complete`, `V2.feather_readRows`, `V2.feather_rel` |
+| V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, completeness under the aggregate budget, functionality without it, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.Rel.unique`, `V2.readRows_sound`, `V2.readRows_complete`, `V2.feather_readRows`, `V2.feather_rel` |
 | V2 BUFFER/LZ4_FRAME | [Message.fbs][msgfbs] | Proof (soundness, fixture observation), Test (token corruption) | `Lz4.readFile_sound`, `Lz4.Examples.feather_read`, `corruptMagic_rejected` |
 | V2 BUFFER/ZSTD | [Message.fbs][msgfbs] | Proof (soundness, fixture checker run and `Rel` with the exact table, metadata, block header, checker rejections) | `Zstd.readFile_sound`, `Zstd.Examples.feather_read`, `feather_rel`, `corruptSequence_rejected`, `corruptMagic_rejected` |
 | V2 `-1` passthrough buffer | [Message.fbs][msgfbs] | Proof (admitted by the relations; arrow-rs fixture in `Lz4.Rel`, branch per descriptor), Test (PyArrow reopen and buffer comparison) | `Lz4.Passthrough.Examples.feather_rel`, `every_witness`; `passthrough.py` |
