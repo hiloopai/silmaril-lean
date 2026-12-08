@@ -1,0 +1,507 @@
+module
+
+public import Silmaril.Formats.VegaLite.Events.Defs
+
+/-! # Pure trace semantics for Vega event streams
+
+Evaluation of event streams against ordered event traces, with no
+host effects or real-time clock.
+
+## Design
+
+An **event trace** is a finite, time-ordered sequence of **timestamped raw
+events**.  Each raw event carries:
+- A timestamp (`DatetimeInterop.Nanoseconds`)
+- An event type (`EventType`)
+- An event source (`EventSource`)
+- An optional mark name and mark type
+- A payload (opaque `Payload` parameter, typically a JSON-like value map)
+
+A **stream evaluator** takes a trace and produces a filtered, transformed
+sub-trace with explicit delivery times.  The evaluator is a pure function:
+no mutable state, no DOM, no real-time clock.  Timing-dependent operators
+(throttle, debounce, timer) use the timestamps in the trace.
+
+## Delivery time vs payload time
+
+Each delivered event carries two timestamps:
+- **Payload time** (`RawEvent.timestamp`): when the event occurred at the source
+- **Delivery time** (`TimedEvent.deliveryTime`): when the event is delivered to
+  downstream operators
+
+For immediate operators (selector, filter, merge), delivery time equals payload
+time.  For debounce, delivery time is the payload time plus the debounce window
+(the event fires at the deadline).  Downstream throttle and gate operators use
+delivery times for their timing decisions, not payload times.
+
+## Throttle semantics (Vega v5.30.0)
+
+Matches `packages/vega-dataflow/src/EventStream.js`:
+- Comparison is **strict `>`**: `(deliveryTime - lastEmitTime) > pause`
+- Initial `lastEmitTime` is `-1` (ensuring the first event always passes)
+- Throttle does not delay events; it filters them in place
+
+## Debounce semantics (explicit scheduler)
+
+Replaces the look-ahead filter with an explicit scheduler model:
+- Each event schedules a delivery at `deliveryTime + debounceWindow`
+- If a new event arrives before the scheduled deadline, the pending
+  delivery is cancelled and a new one is scheduled
+- The final pending delivery fires at its deadline (finite horizon)
+- Delivery time reflects the actual deadline, not the payload time
+
+## Between/gate semantics (handler registration)
+
+Gates use handler-registration order, matching Vega's runtime model:
+- The start handler is registered before the end handler
+- At equal timestamps, the start handler fires first (gate opens before close)
+- An inner event passes only if the gate is open at its delivery time
+- The gate starts closed
+
+## Consume semantics
+
+Consume produces explicit effect outputs (`ConsumeEffect`) indicating
+that both `preventDefault` and `stopPropagation` should be invoked
+**after** downstream receives the event (Vega v5.30.0).
+
+## Datetime parametrization
+
+Event timestamps use `DatetimeInterop.Nanoseconds` from the existing
+datetime formalization.  This bridges naturally to the VL datetime system:
+- Timer intervals specified in milliseconds convert via `* 1_000_000`
+- Throttle/debounce windows compare nanosecond differences
+- Pre-epoch events are supported (negative tick values)
+
+## Equal-timestamp semantics
+
+When two events share a timestamp, the trace preserves their input order.
+This is consistent with the DOM event dispatch model (sequential within
+a microtask) and the Vega runtime (which processes events in received order).
+Tie ordering is explicit: at the same delivery time, start-gate handlers
+fire before end-gate handlers.
+
+## Separation of concerns
+
+Selection state machines (`SelectionState`, `PointSelectionState`,
+`IntervalSelectionState`) are owned by a separate worker and are not
+defined here.  This module provides the event delivery pipeline only.
+-/
+
+@[expose] public section
+
+namespace Silmaril.Formats.VegaLite.Events.Trace
+
+open Silmaril.Formats.VegaLite.Events
+open Silmaril.Formats.VegaLite.Datetime
+open Silmaril.Formats.DatetimeInterop
+
+/-! ## Raw events -/
+
+/-- A timestamped raw event in a trace.  The `Payload` parameter carries
+event-specific data (mouse coordinates, key codes, etc.); the trace
+semantics are parametric in this. -/
+structure RawEvent (Payload : Type) where
+  /-- UTC nanosecond timestamp of the event occurrence. -/
+  timestamp : Nanoseconds
+  /-- The DOM/Vega event type. -/
+  eventType : EventType
+  /-- The source that dispatched the event. -/
+  source : EventSource
+  /-- The name of the mark that the event targeted, if any. -/
+  markName : Option String := none
+  /-- The type of the mark that the event targeted, if any. -/
+  markType : Option MarkType := none
+  /-- Event-specific payload (coordinates, key, delta, etc.). -/
+  payload : Payload
+  deriving Repr
+
+variable {P : Type} in
+/-- Check whether a raw event was dispatched from a specific source. -/
+def RawEvent.matchesSource (evt : RawEvent P) (src : EventSource) : Bool :=
+  match src with
+  | .view => decide (evt.source = .view)
+  | .window => decide (evt.source = .window)
+  | .scope name => decide (evt.source = .scope name)
+  | .markName name => decide (evt.markName = some name)
+  | .markType ty => decide (evt.markType = some ty)
+
+/-! ## Timed events
+
+A `TimedEvent` pairs a raw event with a **delivery time**.  The delivery
+time is when the event reaches downstream operators.  For immediate
+operators this equals the payload time; for debounce it is delayed to
+the deadline. -/
+
+/-- A timed delivery: an event paired with its delivery time. -/
+structure TimedEvent (Payload : Type) where
+  /-- The original raw event. -/
+  event : RawEvent Payload
+  /-- When this event is delivered to downstream operators. -/
+  deliveryTime : Nanoseconds
+  deriving Repr
+
+variable {P : Type} in
+/-- Create an immediately-delivered timed event (delivery time = payload time). -/
+def TimedEvent.immediate (evt : RawEvent P) : TimedEvent P :=
+  ⟨evt, evt.timestamp⟩
+
+/-! ## Consume effects -/
+
+/-- A consume effect produced when a consumed stream delivers an event.
+Both `preventDefault` and `stopPropagation` are invoked after the
+downstream handler receives the event (Vega v5.30.0 semantics). -/
+structure ConsumeEffect (Payload : Type) where
+  /-- The event that triggered the consume. -/
+  event : RawEvent Payload
+  /-- Invoke `preventDefault`.  Always `true` per Vega consume. -/
+  preventDefault : Bool := true
+  /-- Invoke `stopPropagation`.  Always `true` per Vega consume. -/
+  stopPropagation : Bool := true
+  deriving Repr
+
+/-! ## Stream output -/
+
+/-- The output of evaluating an event stream: delivered events with their
+delivery times and any side effects (consume).
+
+Downstream operators inspect `deliveries` and use each event's
+`deliveryTime` for timing decisions.  `consumeEffects` are collected
+through the pipeline and represent host-side effects to be performed
+after each event is received. -/
+structure StreamOutput (Payload : Type) where
+  /-- Delivered events with their delivery times, in delivery-time order. -/
+  deliveries : List (TimedEvent Payload)
+  /-- Consume effects produced after delivery. -/
+  consumeEffects : List (ConsumeEffect Payload) := []
+  deriving Repr
+
+variable {P : Type} in
+/-- Extract the raw events from a stream output. -/
+def StreamOutput.events (out : StreamOutput P) : List (RawEvent P) :=
+  out.deliveries.map (·.event)
+
+variable {P : Type} in
+/-- The number of delivered events. -/
+def StreamOutput.length (out : StreamOutput P) : Nat :=
+  out.deliveries.length
+
+/-- An empty stream output with no deliveries or effects. -/
+def StreamOutput.empty (P : Type) : StreamOutput P := ⟨[], []⟩
+
+/-! ## Event traces -/
+
+/-- An event trace: a finite, time-ordered sequence of timestamped events.
+The ordering invariant is enforced by `Trace.isOrdered`. -/
+structure EventTrace (Payload : Type) where
+  /-- The events in time order. -/
+  events : List (RawEvent Payload)
+  deriving Repr
+
+variable {P : Type} in
+/-- Check whether a trace is time-ordered (non-strictly: equal timestamps
+are permitted, preserving input order). -/
+def EventTrace.isOrdered (trace : EventTrace P) : Bool :=
+  go trace.events
+where
+  go : List (RawEvent P) → Bool
+  | [] => true
+  | [_] => true
+  | e₁ :: e₂ :: rest => decide (e₁.timestamp.ticks ≤ e₂.timestamp.ticks) && go (e₂ :: rest)
+
+/-- The empty trace. -/
+def EventTrace.empty (P : Type) : EventTrace P := ⟨[]⟩
+
+variable {P : Type} in
+/-- Number of events in the trace. -/
+def EventTrace.length (trace : EventTrace P) : Nat := trace.events.length
+
+variable {P : Type} in
+/-- Append a single event to the trace. -/
+def EventTrace.snoc (trace : EventTrace P) (evt : RawEvent P) : EventTrace P :=
+  ⟨trace.events ++ [evt]⟩
+
+variable {P : Type} in
+/-- Concatenate two traces (caller ensures combined ordering). -/
+def EventTrace.append (t₁ t₂ : EventTrace P) : EventTrace P :=
+  ⟨t₁.events ++ t₂.events⟩
+
+/-! ## Selector matching
+
+Test whether a raw event matches an event selector.  This is the core
+membership predicate for the trace semantics.
+
+Filter expressions are evaluated by an external `evalFilter` function
+supplied by the caller.  The trace model does not interpret expressions. -/
+
+variable {P : Type} in
+/-- Check whether a raw event matches an event selector.
+The `evalFilter` function evaluates expression filters against the event. -/
+def EventSelector.matches
+    (sel : EventSelector String)
+    (evt : RawEvent P)
+    (evalFilter : String → RawEvent P → Bool) : Bool :=
+  -- Type match
+  decide (evt.eventType = sel.eventType) &&
+  -- Source match (none = default = match all from view or appropriate default)
+  (match sel.source with
+   | none => true
+   | some src => evt.matchesSource src) &&
+  -- Mark name filter
+  (match sel.markname with
+   | none => true
+   | some name => decide (evt.markName = some name)) &&
+  -- Mark type filter
+  (match sel.marktype with
+   | none => true
+   | some ty => decide (evt.markType = some ty)) &&
+  -- Expression filters (all must pass)
+  sel.filter.all (evalFilter · evt)
+
+/-! ## Stream evaluation
+
+Evaluate an event stream against a trace, producing delivered events
+with their delivery times and any consume effects.
+
+### Between/gate semantics (handler registration)
+
+`between(start, end) > stream` gates `stream` events:
+- Initially **closed** (no events pass)
+- Opens when `start` fires; closes when `end` fires
+- At the same delivery time, start handlers fire before end handlers
+  (registration-order tie-breaking)
+- Events from `stream` pass only while the gate is open
+- The start/end events themselves do **not** pass through (unless they
+  also match `stream`)
+
+### Throttle semantics (Vega v5.30.0)
+
+`{ms}`: **strict `>`** comparison with **init `-1`**.  After emitting,
+suppress events until `deliveryTime - lastEmitTime > ms`.  The initial
+`lastEmitTime = -1` ensures the first event always passes regardless of
+its timestamp.
+
+### Debounce semantics (explicit scheduler)
+
+`{0, ms}`: each event schedules delivery at `deliveryTime + ms`.  If a
+new event arrives before the deadline, the pending timer is cancelled
+and rescheduled.  The last event in a burst fires at its deadline
+(finite horizon).  Delivery time reflects the deadline. -/
+
+/-- The state tracked during between/gate evaluation. -/
+inductive GateState where
+  | closed
+  | open
+  deriving DecidableEq, Repr
+
+variable {P : Type} in
+/-- Apply throttle to timed events.
+
+Matches Vega v5.30.0 `EventStream.js`: strict `(t - last) > pause`
+comparison with initial `lastEmitTime = -1`, ensuring the first event
+always passes.  Uses delivery times for timing decisions. -/
+def applyThrottle (events : List (TimedEvent P)) (windowNanos : Int) : List (TimedEvent P) :=
+  if windowNanos ≤ 0 then events
+  else go events (-1 : Int) []
+where
+  go : List (TimedEvent P) → Int → List (TimedEvent P) → List (TimedEvent P)
+  | [], _, acc => acc.reverse
+  | te :: rest, lastEmit, acc =>
+    let t := te.deliveryTime.ticks
+    -- Strict > matching Vega's (Date.now() - t) > pause
+    if t - lastEmit > windowNanos then go rest t (te :: acc)
+    else go rest lastEmit acc
+
+variable {P : Type} in
+/-- Apply debounce with explicit scheduler semantics.
+
+Each event schedules a delivery at `deliveryTime + windowNanos`.
+If a new event arrives (by delivery time) before the scheduled deadline,
+the pending delivery is cancelled and a new one is scheduled.  The final
+pending event fires at its deadline (finite horizon).
+
+The delivered events have their delivery times set to the debounce
+deadline, so downstream operators see the delayed delivery. -/
+def applyDebounce (events : List (TimedEvent P)) (windowNanos : Int) : List (TimedEvent P) :=
+  if windowNanos ≤ 0 then events
+  else go events []
+where
+  go : List (TimedEvent P) → List (TimedEvent P) → List (TimedEvent P)
+  | [], acc => acc.reverse
+  | [te], acc =>
+    -- Last event: deliver at deadline (finite horizon)
+    let deadline := te.deliveryTime.ticks + windowNanos
+    (⟨te.event, ⟨deadline⟩⟩ :: acc).reverse
+  | te :: next :: rest, acc =>
+    let deadline := te.deliveryTime.ticks + windowNanos
+    -- Next event arrives strictly after deadline → timer fires, deliver
+    if next.deliveryTime.ticks > deadline then
+      go (next :: rest) (⟨te.event, ⟨deadline⟩⟩ :: acc)
+    else
+      -- Next event cancels the pending timer (arrives at or before deadline)
+      go (next :: rest) acc
+
+variable {P : Type} in
+/-- Generate timer events within the time span of a trace.
+Uses a fuel bound to ensure termination; the fuel is set to the
+maximum number of timer events that can fit in the trace span. -/
+def generateTimerEvents (trace : EventTrace P)
+    (intervalMs : Nat) (mkPayload : Nanoseconds → P) : List (RawEvent P) :=
+  if intervalMs == 0 then []
+  else match trace.events.head?, trace.events.getLast? with
+    | some first, some last =>
+      let startTicks := first.timestamp.ticks
+      let endTicks := last.timestamp.ticks
+      let intervalNanos : Int := (intervalMs : Int) * 1000000
+      if intervalNanos ≤ 0 then []
+      else
+        let maxEvents := ((endTicks - startTicks) / intervalNanos).toNat + 1
+        go maxEvents intervalNanos startTicks mkPayload []
+    | _, _ => []
+where
+  go : Nat → Int → Int → (Nanoseconds → P) → List (RawEvent P) → List (RawEvent P)
+  | 0, _, _, _, acc => acc.reverse
+  | fuel + 1, interval, current, mkPayload, acc =>
+    let evt : RawEvent P := {
+      timestamp := ⟨current⟩
+      eventType := .timer
+      source := .view
+      payload := mkPayload ⟨current⟩
+    }
+    go fuel interval (current + interval) mkPayload (evt :: acc)
+
+variable {P : Type} in
+/-- Evaluate an event stream against a trace, producing delivered events
+with their delivery times and any consume effects.
+
+The `evalFilter` parameter evaluates expression filters.  For the standard
+Vega instantiation, this would evaluate Vega expression strings against
+event properties.  For testing, a trivial `fun _ _ => true` accepts all. -/
+def evalStream
+    (stream : EventStream String)
+    (trace : EventTrace P)
+    (evalFilter : String → RawEvent P → Bool) : StreamOutput P :=
+  match stream with
+  | .selector sel =>
+    let matched := trace.events.filter (fun evt => EventSelector.matches sel evt evalFilter)
+    let timed := matched.map TimedEvent.immediate
+    let throttled := applyThrottle timed sel.throttleParams.throttleNanos
+    let debounced := applyDebounce throttled sel.throttleParams.debounceNanos
+    ⟨debounced, []⟩
+  | .merge streams =>
+    let outputs := streams.map (fun s => evalStream s trace evalFilter)
+    let allDeliveries := outputs.foldl (fun acc o => acc ++ o.deliveries) []
+    let allEffects := outputs.foldl (fun acc o => acc ++ o.consumeEffects) []
+    -- Merge-sort by delivery time (stable: preserves input order at ties)
+    let sorted := allDeliveries.mergeSort (fun a b =>
+      decide (a.deliveryTime.ticks ≤ b.deliveryTime.ticks))
+    ⟨sorted, allEffects⟩
+  | .between start finish inner =>
+    let startOut := evalStream start trace evalFilter
+    let finishOut := evalStream finish trace evalFilter
+    let innerOut := evalStream inner trace evalFilter
+    -- Build gate transitions with registration-order tie-breaking:
+    -- opens (tagged true) sort before closes (tagged false) at same time
+    let opens := startOut.deliveries.map (fun te => (te.deliveryTime.ticks, true))
+    let closes := finishOut.deliveries.map (fun te => (te.deliveryTime.ticks, false))
+    let transitions := (opens ++ closes).mergeSort (fun a b =>
+      if a.1 < b.1 then true
+      else if a.1 > b.1 then false
+      else -- Same time: opens (true) sort before closes (false)
+        decide (a.2 = true && b.2 = false) ||
+        decide (a.2 = true && b.2 = true) ||
+        decide (a.2 = false && b.2 = false))
+    -- For each inner event, check gate state at its delivery time
+    let filtered := innerOut.deliveries.filter fun te =>
+      let t := te.deliveryTime.ticks
+      let relevant := transitions.filter (fun (time, _) => time ≤ t)
+      match relevant.getLast? with
+      | none => false  -- Initially closed
+      | some (_, isOpen) => isOpen
+    let allEffects := startOut.consumeEffects ++ finishOut.consumeEffects ++
+      innerOut.consumeEffects
+    ⟨filtered, allEffects⟩
+  | .filterStream inner filter =>
+    let out := evalStream inner trace evalFilter
+    let filtered := out.deliveries.filter (fun te => evalFilter filter te.event)
+    ⟨filtered, out.consumeEffects⟩
+  | .throttleStream inner params =>
+    let out := evalStream inner trace evalFilter
+    let throttled := applyThrottle out.deliveries params.throttleNanos
+    let debounced := applyDebounce throttled params.debounceNanos
+    ⟨debounced, out.consumeEffects⟩
+  | .consumeStream inner =>
+    let out := evalStream inner trace evalFilter
+    -- Produce consume effects for every delivered event (both preventDefault
+    -- and stopPropagation, per Vega v5.30.0 semantics)
+    let effects := out.deliveries.map (fun te =>
+      { event := te.event : ConsumeEffect P })
+    ⟨out.deliveries, out.consumeEffects ++ effects⟩
+  | .signal _name =>
+    -- Signal-driven streams require runtime state; in pure traces, they
+    -- produce no events.  This is an explicit limitation.
+    StreamOutput.empty P
+  | .timerStream _intervalMs =>
+    -- Timer streams require a payload constructor; without one, they produce
+    -- no events in the generic evaluator.  Use `generateTimerEvents` directly
+    -- for timer evaluation with a concrete payload.
+    StreamOutput.empty P
+termination_by stream
+
+/-! ## Embedding and forgetful projection
+
+The extended selection definition (`SelectionDefExt`) embeds the simple
+model (`SelectionDef`) and projects back to it.  These form an
+adjunction-like pair with a checked agreement property. -/
+
+variable {F : Type} in
+/-- The embedding-projection round trip preserves the simple model.
+`toSimple . ofSimple = id` on `SelectionDef`. -/
+theorem SelectionDefExt.roundtrip_simple (simple : Silmaril.Formats.VegaLite.SelectionDef F) :
+    (SelectionDefExt.ofSimple simple).toSimple = simple := by
+  simp [SelectionDefExt.ofSimple, SelectionDefExt.toSimple]
+
+/-! ## Host effect interpretation layer
+
+This section **declares** the interface for host effects without
+providing an implementation.  The pure trace model above evaluates
+streams without side effects; the host effect layer wraps it with:
+
+- `consume`: calls `event.preventDefault()` and `event.stopPropagation()`
+- Timer scheduling: creates real-time intervals
+- Signal updates: propagates signal values through the dataflow graph
+- DOM event dispatch: connects browser events to the trace
+
+The host effect layer is a **separate concern** that the trace model
+does not depend on.  It is declared here as a structure for downstream
+consumers to implement.
+
+**Why structure, not class.** A structure allows multiple interpretations
+(test harness, browser runtime, server-side evaluation) without global
+instance coherence. -/
+
+/-- The host effect interface.  Downstream consumers implement this to
+connect the pure trace model to a specific runtime. -/
+structure HostEffect (Payload M : Type) where
+  /-- Consume an event (prevent default, stop propagation). -/
+  consume : RawEvent Payload → M
+  /-- Schedule a timer with the given interval in milliseconds. -/
+  scheduleTimer : Nat → (Nanoseconds → Payload) → M
+  /-- Update a signal value. -/
+  updateSignal : SignalRef → Payload → M
+  /-- Read the current value of a signal. -/
+  readSignal : SignalRef → M
+
+/-! ## Explicit limitations
+
+| Feature | Status | Reason |
+| --- | --- | --- |
+| Signal-driven stream evaluation | Structural only | Requires runtime dataflow graph; `evalStream` returns empty for `.signal` |
+| Timer events in `evalStream` | Structural only | Requires payload constructor; use `generateTimerEvents` directly |
+| Vega expression evaluation in filters | Opaque | Filter expressions are `String`; no expression parser |
+| Data-aware selection membership | Not in this module | Requires the data layer (`VegaLite.Data`) |
+| Nested view scope resolution | Not modeled | Requires the composition tree from `VegaLite.Defs.Spec` |
+| Keyboard modifier state (ctrlKey, etc.) | In payload | Modeled as payload data, not first-class |
+| Selection state machine | Separate worker | `SelectionState` is owned by another worker; not duplicated here |
+-/
+
+end Silmaril.Formats.VegaLite.Events.Trace
