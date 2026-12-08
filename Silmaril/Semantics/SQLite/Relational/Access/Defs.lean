@@ -350,7 +350,6 @@ inductive StatementKind where
 structure ClassifiedAccess where
   kind : StatementKind
   accessMap : AccessMap
-  deriving Repr
 
 -- ============================================================
 -- § 7. Framing and soundness predicates
