@@ -645,7 +645,7 @@ def cmd_candidate(args):
         tmp = pathlib.Path(tmp)
         for d, meta in fams:
             rec = json.loads((d / "baseline.json").read_text())
-            row = {"cases": 0, "unsupported": 0, "tested": 0, "agree": 0}
+            row = {"cases": 0, "unsupported": 0, "tested": 0, "agree": 0, "unchecked": 0}
             for case in meta["case"]:
                 tag = f"{d.name}/{case['file']}"
                 res = candidate_checks(exe, wt, d, case, rec[case["file"]], tmp, args.wat, args.wat_arg or [],
@@ -660,9 +660,13 @@ def cmd_candidate(args):
                     problems += [f"XFAIL-UNSUPPORTED {k[0]} {k[1]}: listed, but the candidate declines the case" for k in listed]
                     continue
                 row["tested"] += 1
-                before = counts["fail"] + counts["xfail"]
+                before = dict(counts)
                 tally(tag, res, checks, xfail, used, counts, problems)
-                if counts["fail"] + counts["xfail"] == before:
+                # A case agrees only when every check it reached passed: an expected failure, an
+                # XPASS or an unchecked check (a recorded reference crash) keeps it out.
+                if counts["unchecked"] > before["unchecked"]:
+                    row["unchecked"] += 1
+                elif all(counts[k] == before[k] for k in ("fail", "xfail", "xpass")):
                     row["agree"] += 1
                 profile[tag] = {c: ("pass" if res[c] is None else "n/a" if res[c] == NA else "fail: " + res[c])
                                 for c in checks if c in res}
@@ -674,11 +678,11 @@ def cmd_candidate(args):
         print(p)
     if unsupported is not None:
         # The overlap the candidate is actually tested on, apart from what it declines.
-        print("family              cases  unsupported  tested  agree-on-all-checks")
+        print("family              cases  unsupported  tested  agree-on-all-checks  partly-unchecked")
         for name, r in fam_rows:
-            print(f"{name:<20}{r['cases']:>5}{r['unsupported']:>13}{r['tested']:>8}{r['agree']:>21}")
-        tot = {k: sum(r[k] for _, r in fam_rows) for k in ("cases", "unsupported", "tested", "agree")}
-        print(f"{'total':<20}{tot['cases']:>5}{tot['unsupported']:>13}{tot['tested']:>8}{tot['agree']:>21}")
+            print(f"{name:<20}{r['cases']:>5}{r['unsupported']:>13}{r['tested']:>8}{r['agree']:>21}{r['unchecked']:>18}")
+        tot = {k: sum(r[k] for _, r in fam_rows) for k in ("cases", "unsupported", "tested", "agree", "unchecked")}
+        print(f"{'total':<20}{tot['cases']:>5}{tot['unsupported']:>13}{tot['tested']:>8}{tot['agree']:>21}{tot['unchecked']:>18}")
         counts["unsupported-cases"] = tot["unsupported"]
     if args.profile_out:
         pathlib.Path(args.profile_out).write_text(json.dumps(profile, indent=1, sort_keys=True) + "\n")
