@@ -1,0 +1,52 @@
+name: BNIL VeIR verification
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/bnil-veir.yml'
+      - 'Silmaril/Machine/BNIL/Defs.lean'
+      - 'Silmaril/Machine/BNIL/VeIR*.lean'
+      - 'Silmaril/Machine/BNIL/VeIR/**'
+      - 'Silmaril/Proofs/Machine/BNIL/**'
+      - 'tools/bnil-varint/veir/**'
+      - 'tools/bnil-varint/fixtures/**'
+      - 'tools/bnil-varint/Import.lean'
+      - 'tools/bnil-varint/Varint.lean'
+      - 'tools/bnil-varint/lake*'
+      - 'lean-toolchain'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bnil-veir-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Elan
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          archive=elan-x86_64-unknown-linux-gnu.tar.gz
+          curl --fail --location --silent --show-error --output "$scratch/$archive" \
+            "https://github.com/leanprover/elan/releases/download/v4.4.0/$archive"
+          (cd "$scratch" && echo "0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2  $archive" | sha256sum --check)
+          tar -xzf "$scratch/$archive" -C "$scratch"
+          "$scratch/elan-init" -y --no-modify-path --default-toolchain none
+      - name: Check the simulation, examples and axiom dependencies
+        run: tools/bnil-varint/veir/check.sh
+      - name: Replay the printed CFG on the pinned external interpreter
+        env:
+          BNIL_JOBS: 4
+          VEIR_ROOT: ${{ runner.temp }}/veir
+        run: tools/bnil-varint/veir/replay.sh --bootstrap
