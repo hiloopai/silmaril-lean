@@ -130,5 +130,19 @@
       "61 00 62",
       "c3 a9"
     ]
+  },
+  "mixed": {
+    "file": "mixed.feather",
+    "bytes": 624,
+    "sha256": "cf03a627d9f7be3af7ad4da5d92248163fa4264a65ba5976b87eebfba420f5ac",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "n:int16 (one null)",
+      "flag:bool (one null)",
+      "s:large_utf8 (one null)",
+      "x:double (one null)",
+      "b:binary (one null)"
+    ],
+    "rows": 4
   }
 }

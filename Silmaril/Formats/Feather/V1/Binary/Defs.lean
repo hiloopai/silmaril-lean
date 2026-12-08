@@ -49,8 +49,8 @@ The cross-format table carrier has no binary cells. The adapter boundary is
 exactly these byte cells, read through the shared offsets and then decoded
 with `String.fromUTF8?`.
 
-Not covered: columns of fixed-width types in the same file, dictionary
-encoding, and checks on padding bytes. -/
+Not covered: columns of fixed-width types in the same file (`V1.Physical`
+relates mixed files), dictionary encoding, and checks on padding bytes. -/
 
 namespace Silmaril.Formats.Feather.V1.Binary
 

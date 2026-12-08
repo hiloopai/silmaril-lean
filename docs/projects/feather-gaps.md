@@ -39,7 +39,7 @@ does.
 | `INT8`, `INT16`, `INT64` | Modelled in metadata; CATEGORY indices (#9621); physical fixed-width layer to Lean `IntN` scalars (#9631) | carrier cells for the table view |
 | `UINT8`–`UINT64` | Physical fixed-width layer to Lean `UIntN` scalars (#9631); not admitted as CATEGORY indices | carrier cells; no upstream evidence yet for unsigned indices |
 | `BOOL`, `FLOAT`, `DOUBLE` | Physical fixed-width layer (`V1.Fixed`, #9636): bit-packed `BOOL`, exact IEEE 754 bit patterns | carrier cells |
-| `BINARY` | Physical variable-width layer to raw bytes (`V1.Binary`, #9644), sharing the `UTF8` offsets and buffers as `feather.cc` does (`is_binary_like`); no UTF-8 validation | binary carrier cells; files mixing variable-width with fixed-width columns |
+| `BINARY` | Physical variable-width layer to raw bytes (`V1.Binary`, #9644), sharing the `UTF8` offsets and buffers as `feather.cc` does (`is_binary_like`); no UTF-8 validation | binary carrier cells |
 | `LARGE_UTF8`, `LARGE_BINARY` | Same physical layer at offset width 8 (`is_large_binary_like`): signed 64-bit offsets read at full width; `LARGE_UTF8` slots must be UTF-8, `LARGE_BINARY` slots are raw bytes. Metadata stays 32-bit-framed (`uint32` length trailer, 32-bit FlatBuffers `uoffset`s) | carrier cells; no fixture past 4 GiB (mutations exercise wide and negative offsets) |
 | `CATEGORY` (`CategoryMetadata`) with `utf8` levels | Proof (`V1.Category`), signed index widths in #9621 | — |
 | CATEGORY with null levels or non-`utf8` levels | Not admitted | carrier cells for other level types |

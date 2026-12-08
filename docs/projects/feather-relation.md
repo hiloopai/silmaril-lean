@@ -492,9 +492,41 @@ and text obligations.
 
 Not covered here:
 
-* files that mix variable-width and fixed-width columns;
+* files that mix variable-width and fixed-width columns (see the next
+  section);
 * padding bytes;
 * the version lattice, which has no place for these columns yet.
+
+## Feather V1 mixed physical columns
+
+[`V1/Physical/Defs.lean`](../../Silmaril/Formats/Feather/V1/Physical/Defs.lean)
+relates files that mix fixed-width and variable-width PLAIN columns to their
+physical columns. It adds no decoder. It reuses:
+
+* the metadata walk (`Metadata.MetadataAt`, `readTableMetadata`);
+* the contiguous spans from offset 8 to the metadata;
+* the existing per-column relations, `Fixed.ColumnWire` and
+  `Binary.ColumnWire`.
+
+Each column's cells are tagged `fixed` or `variable`, and the columns keep
+metadata order. The checker sends each column to the existing checker of its
+kind, and `readFile_sound` is proved from their soundness theorems.
+`of_fixed` and `of_binary` show that every `Fixed.Wire` and every
+`Binary.Wire` is a mixed `Wire`, with the same columns in the same order.
+
+The kernel proves that the PyArrow 26.0.1 fixture
+[`mixed.feather`](../../tests/formats/feather-v1/mixed.feather) yields its
+five columns exactly
+([`Physical/Examples.lean`](../../Silmaril/Formats/Feather/V1/Physical/Examples.lean)).
+The columns are `int16`, `bool`, `large_utf8`, `double` and `binary`, each
+with a null. `single_kind_rejected` shows that neither single-kind checker
+reads this file.
+
+Not covered here:
+
+* CATEGORY and temporal metadata;
+* padding bytes;
+* the version lattice. The shared carrier and the lattice are unchanged.
 
 ## Coverage
 
@@ -536,7 +568,8 @@ to `Lz4.readFile` is not proved yet.
 | V1 null-free PLAIN `int32` buffers, canonical writer layout | [feather.cc][v1cc] | Proof | `Int32.Wire`, `readPlainInt32_eq_ok_iff`, `fixture_wire_explicit` |
 | V1 fixed-width PLAIN `INT8`–`INT64`, `UINT8`–`UINT64`, `FLOAT`, `DOUBLE`, bit-packed `BOOL`, nullable, to physical scalars (float bits kept) | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture with extremes) | `V1.Fixed.Wire`, `Fixed.readFile_sound`, `Fixed.Examples.fixture_wire`; no table carrier yet |
 | V1 nullable PLAIN `int32` and `utf8` (validity bitmap, offsets, UTF-8 data), canonical writer layout | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture) | `V1.Plain.Wire`, `readPlain_sound`, `V1.Plain.Examples.fixture_wire` |
-| V1 PLAIN `UTF8`, `BINARY`, `LARGE_UTF8`, `LARGE_BINARY` at offset width 4 or 8 (validity bitmap, signed offsets read at full width, raw data bytes; UTF-8 validation only for the `UTF8` types), canonical writer layout, variable-width-only files | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixtures with invalid UTF-8, empty vs null and embedded NUL; negative and wide-offset mutations rejected and excluded; adapter to PLAIN `utf8`) | `V1.Binary.Wire`, `Binary.readFile_sound`, `Binary.Examples.fixture_wire`, `LargeExamples.largeUtf8_wire`, `largeBinary_wire`, `negative_excluded`, `wideLast_excluded`, `Binary.utf8_adapter`; no table carrier yet |
+| V1 PLAIN `UTF8`, `BINARY`, `LARGE_UTF8`, `LARGE_BINARY` at offset width 4 or 8 (validity bitmap, signed offsets read at full width, raw data bytes; UTF-8 validation only for the `UTF8` types), canonical writer layout, variable-width-only files (mixed files: `V1.Physical`) | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixtures with invalid UTF-8, empty vs null and embedded NUL; negative and wide-offset mutations rejected and excluded; adapter to PLAIN `utf8`) | `V1.Binary.Wire`, `Binary.readFile_sound`, `Binary.Examples.fixture_wire`, `LargeExamples.largeUtf8_wire`, `largeBinary_wire`, `negative_excluded`, `wideLast_excluded`, `Binary.utf8_adapter`; no table carrier yet |
+| V1 files mixing fixed-width and variable-width PLAIN columns, to tagged physical columns in metadata order | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation reusing the per-column relations, checker soundness, embeddings of the single-kind relations, fixture) | `V1.Physical.Wire`, `Physical.readFile_sound`, `of_fixed`, `of_binary`, `Physical.Examples.fixture_wire`; no table carrier yet |
 | V1 dictionary encoding, other types, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError` in both V1 profiles |
 | V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |
 | V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, completeness under the aggregate budget, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.readRows_complete`, `V2.feather_readRows`, `V2.feather_rel` |

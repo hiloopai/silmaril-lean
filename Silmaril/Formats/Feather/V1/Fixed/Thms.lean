@@ -9,6 +9,13 @@ namespace Silmaril.Formats.Feather.V1.Fixed
 
 open Silmaril Silmaril.Formats.Arrow
 
+/-- A successful column check yields the column relation at the cursor. -/
+theorem checkColumn_sound {input : KBytes} {numRows index cursor : Nat} {column : Column}
+    {cells : List (Option Scalar)}
+    (checked : checkColumn input numRows index cursor column = .ok cells) :
+    ColumnWire input numRows cursor column cells :=
+  Proofs.Formats.Feather.V1.Fixed.checkColumn_sound checked
+
 /-- A successful check yields the physical relation for its columns. -/
 theorem readFile_sound {input : KBytes} {framing : LegacyFraming input}
     {observation : List PhysicalColumn} (read : readFile framing = .ok observation) :
