@@ -41,7 +41,8 @@ theorem lazy_bracket_on_object_diverges :
     resolveTextLazy (RawJson.mapOf ([] : List (String × RawJson Nat))) "$[bad]" = .ok none := by
   constructor
   · decide
-  · simp [resolveTextLazy, resolveTextLazyBy, resolveCharsLazyBy, RawJson.mapOf, KeyedRawJson.mapOf]
+  · simp [resolveTextLazy, resolveTextLazyBy, resolveCharsLazyAux, RawJson.mapOf,
+      KeyedRawJson.mapOf]
 
 /-- Observed SQLite 3.54.1 quirk witness #2: a missing object key stops traversal
 before parsing the remaining path tail, so `'$.a[bad]'` on `{}` returns `.ok none`
@@ -51,7 +52,7 @@ theorem lazy_tail_after_missing_key_diverges :
     resolveTextLazy (RawJson.mapOf ([] : List (String × RawJson Nat))) "$.a[bad]" = .ok none := by
   constructor
   · decide
-  · simp [resolveTextLazy, resolveTextLazyBy, resolveCharsLazyBy, parseDotStep, takeBareLabel,
+  · simp [resolveTextLazy, resolveTextLazyBy, resolveCharsLazyAux, parseDotStep, takeBareLabel,
       resolveStepBy, RawJson.mapOf, KeyedRawJson.mapOf]
 
 /-- Observed SQLite 3.54.1 quirk witness #3: a missing quoted key stops before
@@ -62,7 +63,7 @@ theorem lazy_trailing_after_quoted_miss_diverges :
     resolveTextLazy (RawJson.mapOf [("b", (.scalar 1 : RawJson Nat))]) "$.\"a\"x" = .ok none := by
   constructor
   · decide
-  · simp [resolveTextLazy, resolveTextLazyBy, resolveCharsLazyBy, parseDotStep, parseQuotedBody,
-      resolveStepBy, RawJson.mapOf, KeyedRawJson.mapOf]
+  · simp [resolveTextLazy, resolveTextLazyBy, resolveCharsLazyAux, parseDotStep, parseQuotedBody,
+      parseQuotedBodyAux, resolveStepBy, RawJson.mapOf, KeyedRawJson.mapOf]
 
 end Silmaril.Formats.Sqlite.JsonPath.Parse
