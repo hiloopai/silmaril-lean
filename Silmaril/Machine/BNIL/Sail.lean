@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.BNIL.Defs
+public import Silmaril.Machine.BNIL.SailIR
 
 @[expose] public section
 
@@ -20,30 +20,97 @@ def assignLocal (dst : Nat) (value : String) : String :=
 def maskWith (width : Nat) (text : String) : String :=
   if width == 64 then text else s!"(({text}) & {hex (mask width (~~~0))})"
 
-def sext (width : Nat) (text : String) : String :=
+def sextLow (width : Nat) (text : String) : String :=
   if width == 64 then text
   else s!"sail_sign_extend(truncate(({text}), {width}), 64)"
 
-def expr : Expr → String
-  | .literal width value => hex (mask width value)
-  | .var width slot => maskWith width s!"read_local({localName slot}, {localInit slot})"
-  | .unary .not arg => maskWith arg.width s!"not_vec({expr arg})"
-  | .cast op width arg => maskWith width (if op == .sext then sext arg.width (expr arg) else expr arg)
-  | .select cond yes no => s!"(if {expr cond} != {hex 0} then {expr yes} else {expr no})"
+/-- Sign extension fills the bits above the declared width when its sign bit
+    is set. Preserve the original payload, as in the executable primitive. -/
+def sext (width : Nat) (text : String) : String :=
+  if width == 64 then text
+  else s!"(let sext_arg = {text} in ({sextLow width "sext_arg"} | sext_arg))"
+
+open SailIR (SailExpr SailStmt SailTerm SailPhi SailBlock SailFn SailProgram)
+
+def compileExpr : Expr → SailExpr
+  | .literal width word => .literal (mask width word)
+  | .var width slot => .mask width (.readLocal slot)
+  | .unary .not arg => .mask arg.width (.notVec (compileExpr arg))
+  | .cast kind width arg =>
+    .mask width (if kind == .sext then .sext arg.width (compileExpr arg) else compileExpr arg)
+  | .select cond yes no => .ite (compileExpr cond) (compileExpr yes) (compileExpr no)
   | .binary op lhs rhs =>
+    let a := compileExpr lhs
+    let b := compileExpr rhs
+    let width := lhs.width
+    match op with
+    | .add => .mask width (.word .add a b)
+    | .sub => .mask width (.word .sub a b)
+    | .and => .word .and a b
+    | .or => .word .or a b
+    | .xor => .word .xor a b
+    | .shl => .letShift .shl width a b
+    | .lshr => .letShift .lshr width a b
+    | .ashr => .letShift .ashr width a b
+    | .eq => .compare .eq width a b
+    | .ne => .compare .ne width a b
+    | .ult => .compare .ult width a b
+    | .ule => .compare .ule width a b
+    | .ugt => .compare .ugt width a b
+    | .uge => .compare .uge width a b
+    | .slt => .compare .slt width a b
+    | .sle => .compare .sle width a b
+    | .sgt => .compare .sgt width a b
+    | .sge => .compare .sge width a b
+
+def compileStmt : Stmt → SailStmt
+  | .assign dst value => .assignLocal dst (compileExpr value)
+  | .load dst width endian addr => .memLoad dst width endian (compileExpr addr)
+  | .store width endian addr value =>
+    .memStore width endian (compileExpr addr) (.mask (8 * width) (compileExpr value))
+  | .call dst id args => .call dst id (args.map compileExpr)
+
+def compileTerm : Term → SailTerm
+  | .br dst => .goto dst
+  | .condBr cond yes no => .condGoto (compileExpr cond) yes no
+  | .ret value => .ret (compileExpr value)
+  | .tailCall id args => .tailCall id (args.map compileExpr)
+  | .trap => .trap
+
+def compilePhi (phi : Phi) : SailPhi :=
+  ⟨phi.dst, phi.incoming.map (fun (pred, slot) => ((pred : Int), slot))⟩
+
+def compileBlock (block : Block) : SailBlock :=
+  ⟨block.label, block.phis.map compilePhi, block.body.map compileStmt, compileTerm block.term⟩
+
+def compileFn (f : Function) : SailFn := ⟨f.params, f.locals, f.blocks.map compileBlock⟩
+
+def compile (p : Program) : SailProgram := ⟨p.functions.map compileFn⟩
+
+def expr : SailExpr → String
+  | .literal value => hex value
+  | .readLocal slot => s!"read_local({localName slot}, {localInit slot})"
+  | .notVec arg => s!"not_vec({expr arg})"
+  | .mask width arg => maskWith width (expr arg)
+  | .sext width arg => sext width (expr arg)
+  | .ite cond yes no => s!"(if {expr cond} != {hex 0} then {expr yes} else {expr no})"
+  | .word op lhs rhs =>
     let a := expr lhs
     let b := expr rhs
-    let width := lhs.width
+    match op with
+    | .add => s!"({a} + {b})"
+    | .sub => s!"sub_bits({a}, {b})"
+    | .and => s!"({a} & {b})"
+    | .or => s!"({a} | {b})"
+    | .xor => s!"xor_vec({a}, {b})"
+  | .compare op width lhs rhs =>
+    let a := expr lhs
+    let b := expr rhs
     let boolResult (cond : String) := s!"(if {cond} then {hex 1} else {hex 0})"
     let comparison (fn : String) (signed : Bool) :=
       let render (arg : String) := if signed then s!"signed({sext width arg})" else s!"unsigned({arg})"
       boolResult s!"{render a} {fn} {render b}"
     match op with
-    | .add => maskWith width s!"({a} + {b})"
-    | .sub => maskWith width s!"sub_bits({a}, {b})"
-    | .and => s!"({a} & {b})"
-    | .or => s!"({a} | {b})"
-    | .xor => s!"xor_vec({a}, {b})"
     | .eq => boolResult s!"{a} == {b}"
     | .ne => boolResult s!"{a} != {b}"
     | .ult => comparison "<" false
@@ -54,44 +121,48 @@ def expr : Expr → String
     | .sle => comparison "<=" true
     | .sgt => comparison ">" true
     | .sge => comparison ">=" true
-    | .shl | .lshr | .ashr =>
-      let fn := if op == .shl then "sail_shiftleft" else if op == .lshr then
-        "sail_shiftright" else "sail_arith_shiftright"
-      let word := if op == .ashr then sext width "shift_arg" else "shift_arg"
-      let zero := if op == .ashr then
-        s!"(if signed({word}) < 0 then {hex (mask width (~~~0))} else {hex 0})" else hex 0
-      s!"(let shift_arg = {a} in let shift_count = unsigned({b}) in " ++
-        s!"if shift_count >= {width} then {zero} else " ++
-        maskWith width s!"{fn}({word}, shift_count)" ++ ")"
+  | .letShift op width arg count =>
+    let (fn, word, fill) := match op with
+      | .shl => ("sail_shiftleft", "shift_arg", hex 0)
+      | .lshr => ("sail_shiftright", "shift_arg", hex 0)
+      | .ashr =>
+        let word := sext width "shift_arg"
+        ("sail_arith_shiftright", word,
+          s!"(if signed({sextLow width "shift_arg"}) < 0 then {hex (mask width (~~~0))} else {hex 0})")
+    let inner := s!"{fn}({word}, shift_count)"
+    let inner := match op with | .lshr => inner | _ => maskWith width inner
+    s!"(let shift_arg = {expr arg} in let shift_count = unsigned({expr count}) in " ++
+      s!"if shift_count >= {width} then {fill} else {inner})"
 
-def call (id : Nat) (args : List String) : String :=
-  s!"bnil_{id}(" ++ String.intercalate ", " args ++ ")"
+def call (id : Nat) (args : List String) (internal : Bool := true) : String :=
+  (if internal then s!"bnil_impl_{id}(" else s!"bnil_{id}(") ++ String.intercalate ", " args ++ ")"
 
 def endianCode : Endian → String
   | .little => "true"
   | .big => "false"
 
-def statement : Stmt → String
-  | .assign dst value => assignLocal dst (expr value)
-  | .load dst width endian addr =>
+def statement : SailStmt → String
+  | .assignLocal dst value => assignLocal dst (expr value)
+  | .memLoad dst width endian addr =>
     assignLocal dst s!"mem_load({expr addr}, {width}, {endianCode endian})"
-  | .store width endian addr value =>
-    s!"mem_store({expr addr}, {width}, {endianCode endian}, {maskWith (width * 8) (expr value)});"
+  | .memStore width endian addr value =>
+    "{ " ++ s!"let addr = {expr addr}; let i = memory_index(addr, {width}); " ++
+      s!"mem_store_at(i, addr, {width}, {endianCode endian}, {expr value}); " ++ "};"
   | .call dst id args => assignLocal dst (call id (args.map expr))
 
-def terminator : Term → String
-  | .br dst => s!"pc = {dst}"
-  | .condBr cond yes no => s!"pc = (if {expr cond} != {hex 0} then {yes} else {no})"
+def terminator : SailTerm → String
+  | .goto dst => s!"pc = {dst}"
+  | .condGoto cond yes no => s!"pc = (if {expr cond} != {hex 0} then {yes} else {no})"
   | .ret value => s!"ret_value = {expr value}; pc = -1"
   | .tailCall id args => s!"ret_value = {call id (args.map expr)}; pc = -1"
   | .trap => "assert(false, \"BNIL trap\"); pc = -1"
 
-def phiExpression (phi : Phi) (render : Nat → String) (fallback : String) : String :=
+def phiExpression (phi : SailPhi) (render : Nat → String) (fallback : String) : String :=
   let arms := phi.incoming.map fun (pred, src) => s!"{pred} => {render src}"
   "match prev { " ++ String.intercalate ", " (arms ++ ["_ => { assert(false, \"bad phi edge\"); " ++
     fallback ++ " }"]) ++ " }"
 
-def block (b : Block) : String :=
+def block (b : SailBlock) : String :=
   -- Like Lean's phi, an edge moves the optional value. An undefined incoming
   -- slot stays undefined until an expression actually reads it.
   let read := b.phis.flatMap fun phi =>
@@ -99,15 +170,17 @@ def block (b : Block) : String :=
      s!"let phi_init{phi.dst} : bool = {phiExpression phi localInit "false"};"]
   let save := b.phis.map fun phi =>
     s!"{localName phi.dst} = phi{phi.dst}; {localInit phi.dst} = phi_init{phi.dst};"
-  let lines := read ++ save ++ b.body.map statement ++ [s!"prev = {b.label};", terminator b.term]
+  let lines := read ++ save ++ b.body.map (fun stmt => "tick(); " ++ statement stmt) ++
+    ["tick();", s!"prev = {b.label};", terminator b.term]
   s!"    {b.label} => " ++ "{\n      " ++ String.intercalate "\n      " lines ++ "\n    }"
 
-def signature (id : Nat) (f : Function) : String :=
+def signature (id : Nat) (f : SailFn) (internal : Bool) : String :=
   let args := if f.params.isEmpty then "unit" else
     String.intercalate ", " (f.params.map fun _ => "bits(64)")
-  s!"val bnil_{id} : ({args}) -> bits(64)\n"
+  let name := if internal then s!"bnil_impl_{id}" else s!"bnil_{id}"
+  s!"val {name} : ({args}) -> bits(64)\n"
 
-def function (id : Nat) (f : Function) : String :=
+def function (id : Nat) (f : SailFn) : String :=
   let params := f.params.map fun loc => s!"arg{loc}"
   let args := String.intercalate ", " params
   let vars := (List.range f.locals).flatMap fun i =>
@@ -115,16 +188,15 @@ def function (id : Nat) (f : Function) : String :=
     let initial := if parameter then s!"arg{i}" else hex 0
     let assigned := f.blocks.any fun block =>
       block.phis.any (·.dst == i) || block.body.any fun
-        | .assign slot _ | .load slot _ _ _ | .call slot _ _ => slot == i
-        | .store _ _ _ _ => false
+        | .assignLocal slot _ | .memLoad slot _ _ _ | .call slot _ _ => slot == i
+        | .memStore _ _ _ _ => false
     let decl := if assigned then "var" else "let"
     [s!"  {decl} {localName i} : bits(64) = {initial};",
      s!"  {decl} {localInit i} : bool = {if parameter then "true" else "false"};"]
-  s!"function bnil_{id}({args}) = " ++ "{\n" ++ String.intercalate "\n" vars ++ "\n" ++
+  s!"function bnil_impl_{id}({args}) = " ++ "{\n" ++ String.intercalate "\n" vars ++ "\n" ++
     s!"  var pc : int = {f.blocks[0]!.label};\n" ++
     "  var prev : int = -1;\n  var ret_value : bits(64) = 0x0000000000000000;\n" ++
-    "  var fuel : int = 100000;\n  while pc != -1 do {\n" ++
-    "    assert(fuel > 0, \"BNIL instruction budget exhausted\");\n    fuel = fuel - 1;\n    match pc {\n" ++
+    "  while pc != -1 do {\n    match pc {\n" ++
     String.intercalate ",\n" ((f.blocks.toList.map block) ++
       ["    _ => { assert(false, \"unknown BNIL block\"); pc = -1 }"]) ++
     "\n    };\n  };\n  ret_value\n}\n"
@@ -144,6 +216,13 @@ val emit_trace = impure "print_endline" : string -> unit
 register memory : vector(TOTAL_SIZE, bits(8))
 register byte_init : vector(TOTAL_SIZE, bool)
 register tag : int
+register fuel : int
+
+val tick : unit -> unit
+function tick() = {
+  assert(fuel > 0, "BNIL instruction budget exhausted");
+  fuel = fuel - 1
+}
 
 val read_local : (bits(64), bool) -> bits(64)
 function read_local(value, initialized) = {
@@ -206,9 +285,8 @@ function mem_load(addr, width, little) = {
   value
 }
 
-val mem_store : (bits(64), int, bool, bits(64)) -> unit
-function mem_store(addr, width, little, value) = {
-  let i = memory_index(addr, width);
+val mem_store_at : (int, bits(64), int, bool, bits(64)) -> unit
+function mem_store_at(i, addr, width, little, value) = {
   foreach (offset from 0 to (width - 1)) {
     let shift = (if little then offset else width - 1 - offset) * 8;
     set_byte(i + offset, truncate(sail_shiftright(value, shift), 8), true);
@@ -221,17 +299,29 @@ function mem_store(addr, width, little, value) = {
   let code := code ++ "\nval reset_memory : unit -> unit\nfunction reset_memory() = " ++ reset ++ "\n"
   return code.replace "TOTAL_SIZE" (toString layout.totalSize) |>.replace "REGION_CHECKS" checks
 
+def renderEntry (id : Nat) (f : SailFn) : String :=
+  let args := f.params.map fun loc => s!"arg{loc}"
+  signature id f false ++ s!"function bnil_{id}({String.intercalate ", " args}) = " ++
+    "{ fuel = 100000; " ++ call id args ++ " }\n"
+
+def renderProgram (p : SailProgram) (layout : MemoryLayout) : String :=
+  let functions := p.functions.toList.zipIdx
+  runtime layout ++ String.join (functions.map fun (f, i) => signature i f true) ++
+    String.join (functions.map fun (f, i) => function i f) ++
+    String.join (functions.map fun (f, i) => renderEntry i f)
+
+def render (p : SailProgram) (layout : MemoryLayout) : String := renderProgram p layout
+
 /-- Emit the runtime and every function of a validated program for a valid layout.
     A caller may append its own entry point. -/
 def emitProgram (p : Program) (layout : MemoryLayout) : String :=
-  runtime layout ++ String.join (p.functions.toList.zipIdx.map fun (f, i) => signature i f) ++
-    String.join (p.functions.toList.zipIdx.map fun (f, i) => function i f)
+  renderProgram (compile p) layout
 
 def trial (calls : List Invocation) (index : Nat) : String :=
   let name := s!"trial_{index}"
   let steps := calls.flatMap fun invocation =>
     [s!"  tag = {invocation.tag};",
-     s!"  row = csv_field(row, dec_str(unsigned({call invocation.target (invocation.args.map hex)})));"]
+     s!"  row = csv_field(row, dec_str(unsigned({call invocation.target (invocation.args.map hex) false})));"]
   s!"val {name} : unit -> unit\nfunction {name}() = " ++ "{\n  reset_memory();\n" ++
     s!"  var row : string = \"trial,{index}\";\n" ++
     String.join (steps.map (· ++ "\n")) ++
