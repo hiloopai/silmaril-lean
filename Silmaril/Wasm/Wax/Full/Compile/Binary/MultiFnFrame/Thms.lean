@@ -41,13 +41,17 @@ limit. It is a separate premise, `hmax`, of the read-back theorems only. No fuel
    its trailing `Customs` slot (`customs_nameSec`), and the decoder still returns exactly `m`,
    because custom sections carry no Core content.
 5. **Direct name maps** (`emits_nameSubsection`, `emits_nameBody_direct`): for names with only
-   direct maps (functions, types, tables, memories, globals, elements, data, tags) that the
-   writer's sort leaves unchanged (`NameMapOk`), the content writer emits `directNameBytes n`.
+   direct maps (functions, types, tables, memories, globals, elements, data, tags) with strictly
+   increasing indices and sizes within the format's limits (`NameMapOk`), the content writer
+   emits `directNameBytes n`. The writer's sort then leaves each map unchanged and finds no
+   duplicate index.
    Local, label and field names (indirect maps) and the module name are not covered yet.
 
-The named output and `Binary.moduleBytes P` are different byte strings; they differ by the
-`name` section. Nothing here equates them. Code metadata and `target_features` sections are
-not covered.
+The named output is the shell followed by `nameSecBytes c`. When `c` is empty the writer
+emits no `name` section (`nameSecBytes [] = []`), so the named output is then the shell's bytes
+again. Only an actually emitted, nonempty section adds bytes after the shell. No other relation
+between the named output and `Binary.moduleBytes P` is claimed. Code metadata and
+`target_features` sections are not covered.
 -/
 
 @[expose] public section
