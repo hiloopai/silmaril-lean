@@ -21,8 +21,7 @@ an `Error` in one of three classes (`Error.kind`):
   non-empty fragment, an `$anchor` that is not a plain name), `$schema` appears below a resource
   root, two locations claim one URI or anchor, or a `$ref` into a known resource names nothing;
 * **unsupported**: the document uses a standard 2020-12 keyword or form outside this slice:
-  `$dynamicRef`, `$vocabulary`, a `$schema` naming
-  another dialect, or a `$ref` to a resource that is neither in the document nor among the given
+  `$vocabulary`, a `$schema` naming another dialect, or a `$ref` to a resource that is neither in the document nor among the given
   external documents (`unresolvedResource`; nothing is retrieved). These are rejected, never
   treated as unknown keywords: ignoring them would accept instances the specification rejects.
 
@@ -108,7 +107,7 @@ def boolAnnotations : List String := ["deprecated", "readOnly", "writeOnly"]
 
 /-- Standard 2020-12 keywords outside the slice. -/
 def unsupportedKeywords : List String :=
-  ["$dynamicRef", "$vocabulary"]
+  ["$vocabulary"]
 
 /-- Keywords whose value is a subschema, an array of subschemas, or an object of subschemas. -/
 def schemaKeywords : List String :=
@@ -316,14 +315,30 @@ structure Registry where
   resources : List (String × Loc) := []
   anchors : List (String × Loc) := []
   bases : List (Loc × String) := []
+  /-- The anchors made by `$dynamicAnchor` (also in `anchors`). -/
+  dynAnchors : List (String × Loc) := []
+  /-- The statically resolved keys of every `$dynamicRef`. -/
+  dynRefs : List String := []
 
 def Registry.append (a b : Registry) : Registry :=
-  ⟨a.resources ++ b.resources, a.anchors ++ b.anchors, a.bases ++ b.bases⟩
+  ⟨a.resources ++ b.resources, a.anchors ++ b.anchors, a.bases ++ b.bases,
+    a.dynAnchors ++ b.dynAnchors, a.dynRefs ++ b.dynRefs⟩
 
 def anchorsOf (base : String) (loc : Loc) (ms : List (String × Json)) : List (String × Loc) :=
   ["$anchor", "$dynamicAnchor"].filterMap fun k => match Inst.lookup ms k with
     | some (.string a) => some (base ++ "#" ++ a, loc)
     | _ => none
+
+def dynAnchorsOf (base : String) (loc : Loc) (ms : List (String × Json)) :
+    List (String × Loc) :=
+  match Inst.lookup ms "$dynamicAnchor" with
+  | some (.string a) => [(base ++ "#" ++ a, loc)]
+  | _ => []
+
+def dynRefsOf (base : String) (ms : List (String × Json)) : List String :=
+  match Inst.lookup ms "$dynamicRef" with
+  | some (.string r) => (refKey? base r).toList
+  | _ => []
 
 mutual
 /-- Walk the schema locations of document `doc` (keyword-aware: values of unknown keywords,
@@ -332,9 +347,10 @@ def collect (doc : Nat) (base path : String) : Json → Registry
   | .object ms =>
     let b := baseOf base ms
     let here : Registry := ⟨if (idOf? ms).isSome then [(b, (doc, path))] else [],
-      anchorsOf b (doc, path) ms, [((doc, path), b)]⟩
+      anchorsOf b (doc, path) ms, [((doc, path), b)], dynAnchorsOf b (doc, path) ms,
+      dynRefsOf b ms⟩
     here.append (collectMembers doc b path ms)
-  | _ => ⟨[], [], [((doc, path), base)]⟩
+  | _ => ⟨[], [], [((doc, path), base)], [], []⟩
 
 def collectMembers (doc : Nat) (base path : String) : List (String × Json) → Registry
   | [] => {}
@@ -384,8 +400,96 @@ def baseAt (reg : Registry) (loc : Loc) : Option String :=
 
 /-! ## Schemas -/
 
+/-! ## Dynamic scope (Core §8.2.3.2, §7.1)
+
+The dynamic scope is the sequence of schema resources entered during evaluation. `$dynamicRef`
+reads only one thing from it: for an anchor name `n`, the *outermost* (first entered) resource
+that has a `$dynamicAnchor` named `n`. Entering more resources never changes that resource once
+it is set. So the scope is summarised by a `Ctx`, which gives the first such resource for each
+name that some `$dynamicRef` can use dynamically (`Dyn.names`). There are finitely many contexts,
+and the loader specialises each reference target to the context it is reached in. The core
+semantics (`eval`, `evalA`) needs no change. A document without such a `$dynamicRef` has no
+names, so every context is empty and reference names are exactly the static keys. -/
+
+/-- The dynamic-anchor names that `$dynamicRef` can resolve dynamically: those of a
+`$dynamicRef` whose static target was made by `$dynamicAnchor` (the "bookend"). -/
+structure Dyn where
+  names : List String
+  anchors : List String
+
+/-- For each of `Dyn.names`, in order, the outermost resource in scope with that dynamic anchor. -/
+abbrev Ctx := List (Option String)
+
+def nub : List String → List String
+  | [] => []
+  | x :: xs => if xs.contains x then nub xs else x :: nub xs
+
+/-- The plain-name fragment of a key `uri#name`, if it is one. -/
+def anchorFragment (key : String) : Option String :=
+  match (Uri.splitFirst '#' key.toList).2 with
+  | some (c :: cs) => if c == '/' then none else some (String.ofList (c :: cs))
+  | _ => none
+
+def Dyn.ofRegistry (reg : Registry) : Dyn :=
+  let anchors := reg.dynAnchors.map (·.1)
+  ⟨nub (reg.dynRefs.filterMap fun k => if anchors.contains k then anchorFragment k else none),
+    anchors⟩
+
+def Dyn.empty (d : Dyn) : Ctx := d.names.map fun _ => none
+
+/-- Enter resource `r`: it becomes the outermost definer of each name it is first to define. -/
+def Dyn.enter (d : Dyn) (ctx : Ctx) (r : String) : Ctx :=
+  (d.names.zip ctx).map fun (n, c) =>
+    match c with
+    | some x => some x
+    | none => if d.anchors.contains (r ++ "#" ++ n) then some r else none
+
+def ctxSep : Char := Char.ofNat 1
+def nameSep : Char := Char.ofNat 0
+
+def encodeCtx : Ctx → List Char
+  | [] => []
+  | [c] => (match c with | some r => '+' :: r.toList | none => ['-'])
+  | c :: cs => (match c with | some r => '+' :: r.toList | none => ['-']) ++ ctxSep :: encodeCtx cs
+
+/-- The name of a reference target: the static key when no name is dynamic, otherwise the
+context, whether the reference is dynamic, and the key. -/
+def Dyn.name (d : Dyn) (ctx : Ctx) (dynamic : Bool) (key : String) : String :=
+  if d.names.isEmpty then key
+  else String.ofList (encodeCtx ctx ++ nameSep :: (if dynamic then 'D' else 'S') :: key.toList)
+
+def splitChar (c : Char) : List Char → List (List Char)
+  | [] => [[]]
+  | d :: ds => if d == c then [] :: splitChar c ds else
+    match splitChar c ds with
+    | t :: ts => (d :: t) :: ts
+    | [] => [[d]]
+
+/-- Read back `Dyn.name`: the context, whether the reference is dynamic, and the key. -/
+def Dyn.decode (d : Dyn) (name : String) : Ctx × Bool × String :=
+  if d.names.isEmpty then (d.empty, false, name) else
+  let (c, rest) := Uri.splitFirst nameSep name.toList
+  let ctx := (splitChar ctxSep c).map fun
+    | '+' :: r => some (String.ofList r)
+    | _ => none
+  match rest.getD [] with
+  | m :: key => (ctx, m == 'D', String.ofList key)
+  | [] => (ctx, false, "")
+
+/-- The key a reference resolves to in context `ctx`: for a dynamic reference whose static target
+was made by `$dynamicAnchor`, the same anchor in the outermost resource in scope that has it. -/
+def Dyn.resolve (d : Dyn) (ctx : Ctx) (dynamic : Bool) (key : String) : String :=
+  if dynamic && d.anchors.contains key then
+    match anchorFragment key with
+    | some n =>
+      match ((d.names.zip ctx).lookup n).join with
+      | some r => r ++ "#" ++ n
+      | none => key
+    | none => key
+  else key
+
 section
-variable (o : Options)
+variable (o : Options) (dyn : Dyn)
 
 /-- Fail with `invalid` unless `ok`. -/
 def require (ok : Bool) (path keyword reason : String) : Except Error Unit :=
@@ -394,18 +498,23 @@ def require (ok : Bool) (path keyword reason : String) : Except Error Unit :=
 mutual
 /-- Load the schema at `path` under base URI `base`; `root` is whether it is a resource root. A
 schema object with `$id` is a resource root, and its `$id` is the base of its keywords. -/
-def schema (base path : String) (root : Bool) : Json → Except Error Schema
+def schema (ctx : Ctx) (base path : String) (root : Bool) : Json → Except Error Schema
   | .bool b => pure (.bool b)
-  | .object ms => Schema.obj <$> keywords (baseOf base ms) path (root || (idOf? ms).isSome) ms
+  | .object ms =>
+    let b := baseOf base ms
+    let ctx := if (idOf? ms).isSome then dyn.enter ctx b else ctx
+    Schema.obj <$> keywords ctx b path (root || (idOf? ms).isSome) ms
   | _ => throw (.invalid path "" "a schema is an object or a boolean")
 
-def keywords (base path : String) (root : Bool) :
+def keywords (ctx : Ctx) (base path : String) (root : Bool) :
     List (String × Json) → Except Error (List Keyword)
   | [] => pure []
-  | m :: rest => return (← keyword base path root m) ++ (← keywords base path root rest)
+  | m :: rest => return (← keyword ctx base path root m) ++ (← keywords ctx base path root rest)
 
-/-- Load one member `k : v` of the schema object at `path`, whose base URI is `base`. -/
-def keyword (base path : String) (root : Bool) : String × Json → Except Error (List Keyword)
+/-- Load one member `k : v` of the schema object at `path`, whose base URI is `base`, reached in
+dynamic context `ctx`. -/
+def keyword (ctx : Ctx) (base path : String) (root : Bool) :
+    String × Json → Except Error (List Keyword)
   | (k, v) =>
     let here := child path k
     let bad {α : Type} (reason : String) : Except Error α := throw (.invalid here k reason)
@@ -430,12 +539,19 @@ def keyword (base path : String) (root : Bool) : String × Json → Except Error
       match v with
       | .string r =>
         match refKey? base r with
-        | some key => pure [.ref key]
+        | some key => pure [.ref (dyn.name ctx false key)]
+        | none => bad "a malformed percent-encoding"
+      | _ => bad "not a string"
+    else if k == "$dynamicRef" then
+      match v with
+      | .string r =>
+        match refKey? base r with
+        | some key => pure [.ref (dyn.name ctx true key)]
         | none => bad "a malformed percent-encoding"
       | _ => bad "not a string"
     else if k == "$defs" then
       match v with
-      | .object ms => do let _ ← named base here ms; pure []
+      | .object ms => do let _ ← named ctx base here ms; pure []
       | _ => bad "not an object"
     -- applicators
     else if k == "allOf" || k == "anyOf" || k == "oneOf" || k == "prefixItems" then
@@ -443,27 +559,27 @@ def keyword (base path : String) (root : Bool) : String × Json → Except Error
       | .array xs =>
         if xs.isEmpty then bad "an empty array"
         else do
-          let ss ← items base here 0 xs
+          let ss ← items ctx base here 0 xs
           pure [if k == "allOf" then .allOf ss else if k == "anyOf" then .anyOf ss
             else if k == "oneOf" then .oneOf ss else .prefixItems ss]
       | _ => bad "not an array of schemas"
-    else if k == "not" then (fun s => [.not s]) <$> schema base here false v
-    else if k == "if" then (fun s => [.ifSchema s]) <$> schema base here false v
-    else if k == "then" then (fun s => [.thenSchema s]) <$> schema base here false v
-    else if k == "else" then (fun s => [.elseSchema s]) <$> schema base here false v
-    else if k == "items" then (fun s => [.items s]) <$> schema base here false v
-    else if k == "contains" then (fun s => [.contains s]) <$> schema base here false v
+    else if k == "not" then (fun s => [.not s]) <$> schema ctx base here false v
+    else if k == "if" then (fun s => [.ifSchema s]) <$> schema ctx base here false v
+    else if k == "then" then (fun s => [.thenSchema s]) <$> schema ctx base here false v
+    else if k == "else" then (fun s => [.elseSchema s]) <$> schema ctx base here false v
+    else if k == "items" then (fun s => [.items s]) <$> schema ctx base here false v
+    else if k == "contains" then (fun s => [.contains s]) <$> schema ctx base here false v
     else if k == "additionalProperties" then
-      (fun s => [.additionalProperties s]) <$> schema base here false v
-    else if k == "propertyNames" then (fun s => [.propertyNames s]) <$> schema base here false v
-    else if k == "unevaluatedItems" then (fun s => [.unevaluatedItems s]) <$> schema base here false v
+      (fun s => [.additionalProperties s]) <$> schema ctx base here false v
+    else if k == "propertyNames" then (fun s => [.propertyNames s]) <$> schema ctx base here false v
+    else if k == "unevaluatedItems" then (fun s => [.unevaluatedItems s]) <$> schema ctx base here false v
     else if k == "unevaluatedProperties" then
-      (fun s => [.unevaluatedProperties s]) <$> schema base here false v
-    else if k == "contentSchema" then do let _ ← schema base here false v; pure [.annotation k v]
+      (fun s => [.unevaluatedProperties s]) <$> schema ctx base here false v
+    else if k == "contentSchema" then do let _ ← schema ctx base here false v; pure [.annotation k v]
     else if k == "properties" || k == "patternProperties" || k == "dependentSchemas" then
       match v with
       | .object ms => do
-        let ps ← named base here ms
+        let ps ← named ctx base here ms
         pure [if k == "properties" then .properties ps
           else if k == "patternProperties" then .patternProperties ps else .dependentSchemas ps]
       | _ => bad "not an object of schemas"
@@ -540,14 +656,17 @@ def keyword (base path : String) (root : Bool) : String × Json → Except Error
       | .annotate => pure [.annotation k v]
       | .reject => throw (.unknownKeyword here k)
 
-def items (base path : String) : Nat → List Json → Except Error (List Schema)
+def items (ctx : Ctx) (base path : String) : Nat → List Json → Except Error (List Schema)
   | _, [] => pure []
   | i, x :: xs =>
-    return (← schema base (child path (decimal i)) false x) :: (← items base path (i + 1) xs)
+    return (← schema ctx base (child path (decimal i)) false x) ::
+      (← items ctx base path (i + 1) xs)
 
-def named (base path : String) : List (String × Json) → Except Error (List (String × Schema))
+def named (ctx : Ctx) (base path : String) :
+    List (String × Json) → Except Error (List (String × Schema))
   | [] => pure []
-  | (k, x) :: ms => return (k, ← schema base (child path k) false x) :: (← named base path ms)
+  | (k, x) :: ms =>
+    return (k, ← schema ctx base (child path k) false x) :: (← named ctx base path ms)
 end
 
 end
@@ -623,23 +742,24 @@ def target? (docs : List (String × Json)) (reg : Registry) (key : String) :
       | some j => pure (loc, j)
 
 /-- Load the target of every reference reachable from `pending`, `fuel` steps at most. -/
-def closeRefs (o : Options) (docs : List (String × Json)) (reg : Registry) :
+def closeRefs (o : Options) (dyn : Dyn) (docs : List (String × Json)) (reg : Registry) :
     Nat → List (String × Schema) → List String → Except Error (List (String × Schema))
   | _, defs, [] => pure defs
   | 0, _, p :: _ => throw (.badReference p)
   | n + 1, defs, p :: ps =>
-    if defs.any (·.1 == p) then closeRefs o docs reg n defs ps
+    if defs.any (·.1 == p) then closeRefs o dyn docs reg n defs ps
     else do
-      let (loc, j) ← target? docs reg p
-      let base := (baseAt reg loc).getD p
-      let s ← schema o base (pathOf docs loc) (loc.2 == "") j
-      closeRefs o docs reg n (defs ++ [(p, s)]) (schemaRefs s ++ ps)
+      let (ctx, dynamic, key) := dyn.decode p
+      let (loc, j) ← target? docs reg (dyn.resolve ctx dynamic key)
+      let base := (baseAt reg loc).getD key
+      let s ← schema o dyn (dyn.enter ctx base) base (pathOf docs loc) (loc.2 == "") j
+      closeRefs o dyn docs reg n (defs ++ [(p, s)]) (schemaRefs s ++ ps)
 
 /-- Register and walk documents `docs`, numbered from `i`. -/
 def collectDocs : Nat → List (String × Json) → Registry
   | _, [] => {}
   | i, (u, j) :: rest =>
-    let here : Registry := ⟨[(u, (i, ""))], [], []⟩
+    let here : Registry := ⟨[(u, (i, ""))], [], [], [], []⟩
     (here.append (collect i u "" j)).append (collectDocs (i + 1) rest)
 
 /-- The root schema and the loaded reference targets of document `v` with retrieval URI `base`
@@ -654,9 +774,11 @@ def loadParts (o : Options) (base : String) (externals : List (String × Json)) 
   let reg := collectDocs 0 docs
   if let some u := conflict? reg.resources then throw (.duplicateIdentifier u)
   if let some u := conflict? reg.anchors then throw (.duplicateIdentifier u)
-  let root ← schema o (norm base) "" true v
+  let dyn := Dyn.ofRegistry reg
+  let root ← schema o dyn (dyn.enter dyn.empty (norm base)) (norm base) "" true v
   let n := (docs.map fun d => Json.size d.2).sum
-  let defs ← closeRefs o docs reg (n * n + n + 1) [] (schemaRefs root)
+  let contexts := (reg.resources.length + 1) ^ dyn.names.length
+  let defs ← closeRefs o dyn docs reg ((n * n + n + 1) * contexts) [] (schemaRefs root)
   pure (defs, root)
 
 /-- A document whose references all resolve, or an error. -/

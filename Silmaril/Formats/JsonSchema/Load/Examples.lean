@@ -74,7 +74,8 @@ names nothing is invalid (`badReference`). -/
 example : err "{\"unevaluatedProperties\":3}" =
     some (.invalid "/unevaluatedProperties" "" "a schema is an object or a boolean") := by
   decide +kernel
-example : kind "{\"$dynamicRef\":\"#meta\"}" = some .unsupported := by decide +kernel
+example : err "{\"$dynamicRef\":\"#meta\"}" =
+    some (.badReference "https://silmaril.invalid/root.json#meta") := by decide +kernel
 example : kind "{\"$vocabulary\":{}}" = some .unsupported := by decide +kernel
 example : err "{\"$ref\":\"other.json#/a\"}" =
     some (.unresolvedResource "https://silmaril.invalid/other.json") := by decide +kernel
@@ -157,6 +158,28 @@ example : err "{\"$defs\":{\"a\":{\"$id\":\"x.json\"},\"b\":{\"$id\":\"x.json\"}
     some (.duplicateIdentifier "https://silmaril.invalid/x.json") := by decide +kernel
 example : err "{\"$ref\":\"#anchor\"}" =
     some (.badReference "https://silmaril.invalid/root.json#anchor") := by decide +kernel
+
+/-! ## Dynamic references -/
+
+/-- The outermost resource in scope with `$dynamicAnchor "node"` wins: the root extends the
+generic list, so its items must be strings. -/
+private def genericList : String :=
+  "{\"$id\":\"http://x/list\",\"$dynamicAnchor\":\"node\",\"items\":{\"$dynamicRef\":\"#node\"}}"
+
+example : runWith ("{\"$id\":\"http://x/strings\",\"$ref\":\"list\",\"$defs\":{\"n\":" ++
+    "{\"$dynamicAnchor\":\"node\",\"type\":\"string\"}}}") "[\"a\",1]"
+    [("http://x/list", genericList)] = .outcome .invalid := by decide +kernel
+example : runWith ("{\"$id\":\"http://x/strings\",\"$ref\":\"list\",\"$defs\":{\"n\":" ++
+    "{\"$dynamicAnchor\":\"node\",\"type\":\"string\"}}}") "[\"a\",\"b\"]"
+    [("http://x/list", genericList)] = .outcome .valid := by decide +kernel
+/-- Without an outer dynamic anchor, the static target is used: the generic list accepts any item
+that is again a generic-list instance or not an array. -/
+example : runWith "{\"$ref\":\"http://x/list\"}" "[1,[2]]" [("http://x/list", genericList)] =
+    .outcome .valid := by decide +kernel
+/-- A `$dynamicRef` whose target is a plain `$anchor` behaves like `$ref`. -/
+example : run ("{\"$id\":\"http://x/a\",\"$dynamicRef\":\"#t\",\"$defs\":{\"t\":" ++
+    "{\"$anchor\":\"t\",\"type\":\"integer\"}}}") "\"s\"" = .outcome .invalid := by
+  decide +kernel
 
 /-! ## Annotations: `unevaluatedItems` and `unevaluatedProperties` -/
 

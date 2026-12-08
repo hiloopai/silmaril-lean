@@ -39,8 +39,8 @@ decided. `Thms.eval_le_evalA` proves that `evalA` decides every verdict that `ev
 same way, at the same fuel.
 
 Not modelled here:
-* `$dynamicRef` and dynamic scope. `Load` rejects them as unsupported, so annotations never flow
-  through dynamic references.
+* Dynamic scope itself: `Load` resolves every `$dynamicRef` to a static target per dynamic
+  context (`Load.Dyn`), so annotations flow through it exactly as through `$ref`.
 * Annotation *values* and the output formats of Core §12. Only the evaluated-location sets that
   §11 needs are computed; titles, defaults and other annotation values are not collected or
   reported.
