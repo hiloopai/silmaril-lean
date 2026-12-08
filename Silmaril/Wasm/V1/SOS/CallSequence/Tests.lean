@@ -184,6 +184,8 @@ example : Step .spec (fun _ _ _ out => out = .diverged)
 #print axioms outcome_frame
 #print axioms outcome_trace
 #print axioms body_finishes_iff
+#print axioms start_successor
+#print axioms invoke_successor
 #print axioms entry_prefix
 #print axioms entry_steps_iff
 #print axioms finishes_iff

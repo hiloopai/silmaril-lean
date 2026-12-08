@@ -103,6 +103,12 @@ theorem body_finishes_iff (ha : Adequate host R n) (hl : Lookup R n) (d : Config
     Entry.Finishes .spec host (body n [] (store n)) d res ↔
       ∃ t r, Outcome R n t r ∧ CallerStart.VoidResult r ∧ d = done t r ∧ res = r.toCore := Proofs.body_finishes_iff ha hl d res
 
+theorem start_successor (n : Nat) {d : Config Unit} (h : Step .spec host (entry n) d) :
+    d = invocation n := Proofs.start_inv n h
+
+theorem invoke_successor (n : Nat) {d : Config Unit} (h : Step .spec host (invocation n) d) :
+    d = body n [] (store n) := Proofs.invoke_inv n h
+
 theorem entry_prefix (n : Nat) (host : HostSemantics Unit) :
     Steps .spec host (entry n) (body n [] (store n)) := Proofs.entry_prefix n host
 

@@ -214,8 +214,9 @@ lake build --wfail Silmaril.Wasm.V1.SOS.CallSequence.Tests
 make check CHECK_TARGETS='+Silmaril.Wasm.V1.SOS.CallSequence.Tests +Silmaril.Wasm.V1.SOS.SequentialRaw.Tests'
 ```
 
-The tests audit **50** public theorem closures (49 original exports plus the
-subsequently factored strict trap-residue descent export); predecessor tests audit the
+The tests audit **52** public theorem closures (49 original exports plus the
+subsequently factored strict trap-residue descent and two unchanged startup
+successor exports); predecessor tests audit the
 **four newly exposed unchanged continuation proofs**, as well as their 46 earlier
 exports. Only propext/Classical.choice/Quot.sound are permitted. Promotion also
 retains the eighteen predecessor test roots. No sorry, new axiom, native_decide,
