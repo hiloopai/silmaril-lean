@@ -543,8 +543,9 @@ Component datetimes with `utc = true` bypass the zone entirely. -/
 /- ## 11. D3 format capability
 
 The D3 format capability is `Option D3FormatCap` on `TemporalCap`.
-Standard capabilities provide numeric directive format/parse;
-locale-dependent D3 execute is absent (must be supplied externally).
+Standard capabilities provide a built-in strict numeric directive
+subset (`%Y`, `%m`, `%d`, `%H`, `%M`, `%S`, `%L`, `%f`);
+locale-dependent D3 executor is not supplied (requires external binding).
 Temporal parse/format paths are parametric in the capability. -/
 
 /- 11a. Capability presence on caps -/

@@ -377,4 +377,92 @@ object (`{"type": "point"}`).  VL v5 accepts both; they are not
 JSON-equal but are semantically equivalent in the VL schema.  The
 agreement is at the VL level, not at the JSON AST level. -/
 
+/-! ## Field, datum, and value conditional encoding (VL v5.21.0)
+
+These encoders produce valid VL v5.21.0 JSON for the field, datum,
+and value conditional forms, complementing `encodeConditionalValue`. -/
+
+/-- Helper: encode a `Json.Scalar Json.Decimal` as a JSON AST value. -/
+def encodeScalarValue : Silmaril.Formats.Json.Scalar Silmaril.Formats.Json.Decimal → Ast
+  | none => jsonNull
+  | some (.bool b) => jsonBool b
+  | some (.string us) => .scalar (some (.string us))
+  | some (.number d) => .scalar (some (.number d))
+
+/-- Encode an optional scalar value as a JSON entry value.
+`none` → absent (no key in JSON), `some v` → present. -/
+def encodeOptionalValue (v : Option (Silmaril.Formats.Json.Scalar Silmaril.Formats.Json.Decimal))
+    : Option Ast :=
+  v.map encodeScalarValue
+
+variable {Temporal : Type} in
+/-- Encode a field conditional value.
+
+Produces VL v5 JSON: `{test/param: ..., field: ..., type: ..., ...}`.
+The condition test keys and the field encoding keys are merged into
+a single JSON object. -/
+def encodeFieldConditionalValue (encodeTemporal : Temporal → Ast)
+    (fcv : FieldConditionalValue String Temporal) : Ast :=
+  jsonObject (encodeConditionTest encodeTemporal fcv.condition ++
+    [("field", fcv.encoding.field.map jsonString),
+     ("type", fcv.encoding.type.map fun t => jsonString (encodeMType t)),
+     ("aggregate", fcv.encoding.aggregate.map fun a => jsonString (encodeAggregateOp a)),
+     ("bin", fcv.encoding.bin.map encodeBin),
+     ("timeUnit", fcv.encoding.timeUnit.map encodeTimeUnit),
+     ("sort", fcv.encoding.sort.map fun s => jsonString (encodeSortOrder s)),
+     ("scale", fcv.encoding.scale.map fun s =>
+       jsonObject [("type", some (jsonString (encodeScaleType s)))]),
+     ("stack", fcv.encoding.stack.map fun s => jsonString (encodeStackOffset s))])
+
+variable {Temporal : Type} in
+/-- Encode a datum conditional value.
+
+Produces VL v5 JSON: `{test/param: ..., datum: ...}`.
+The condition test keys and the datum key are merged. -/
+def encodeDatumConditionalValue (_encodeTemporal : Temporal → Ast)
+    (dcv : DatumConditionalValue String Temporal) : Ast :=
+  jsonObject (encodeConditionTest _encodeTemporal dcv.condition ++
+    [("datum", some (encodeScalarValue dcv.datum))])
+
+variable {Temporal : Type} in
+/-- Encode a `FullChannelDef` to VL v5.21.0 JSON.
+
+| Constructor | JSON shape |
+|---|---|
+| `.fieldBase` | `{field: ..., type: ..., condition: ...}` via `encodeRichChannelDef` |
+| `.valueWithField` | `{value?: ..., condition: {param/test: ..., field: ..., type: ...}}` |
+| `.valueWithDatum` | `{value?: ..., condition: {param/test: ..., datum: ...}}` |
+| `.valueWithValues` | `{value?: ..., condition: {...}/[...]}` (single or array) |
+| `.valuePlain` | `{value: ...}` |
+
+For `.valueWithField`/`.valueWithDatum`/`.valueWithValues`, the outer
+`value` key is absent when the value is `none`, and present (including
+explicit `null`) when `some`. -/
+def encodeFullChannelDef (encodeTemporal : Temporal → Ast)
+    (fch : FullChannelDef String Temporal) : Ast :=
+  match fch with
+  | .fieldBase base conds =>
+    encodeRichChannelDef encodeTemporal
+      { base := base, condition := if conds.isEmpty then none else some conds }
+  | .valueWithField value condition =>
+    jsonObject [
+      ("value", encodeOptionalValue value),
+      ("condition", some (encodeFieldConditionalValue encodeTemporal condition))
+    ]
+  | .valueWithDatum value condition =>
+    jsonObject [
+      ("value", encodeOptionalValue value),
+      ("condition", some (encodeDatumConditionalValue encodeTemporal condition))
+    ]
+  | .valueWithValues value conds =>
+    let condAst := match conds with
+      | [cv] => encodeConditionalValue encodeTemporal cv
+      | _ => jsonArray (conds.map (encodeConditionalValue encodeTemporal))
+    jsonObject [
+      ("value", encodeOptionalValue value),
+      ("condition", some condAst)
+    ]
+  | .valuePlain value =>
+    jsonObject [("value", some (encodeScalarValue value))]
+
 end Silmaril.Formats.VegaLite.Json.Rich

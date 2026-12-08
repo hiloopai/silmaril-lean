@@ -69,10 +69,12 @@ directives supply a `D3Locale` or an alternative implementation.
 patterns are opaque (passed through without validation or execution);
 `some cap` provides concrete format/parse capability.
 
-**D3 execute is absent.** The repo does not contain a D3
-time-format parse executor. `D3FormatCap.standard` provides numeric
-format/parse; actual locale-dependent D3 execution (e.g. wrapping
-`d3-time-format`) is not formalized and must be supplied externally.
+**D3 execute: built-in strict numeric subset.** `D3FormatCap.standard`
+provides a built-in executor for the strict numeric directive subset
+(`%Y`, `%m`, `%d`, `%H`, `%M`, `%S`, `%L`, `%f`): these format and
+parse without external dependencies. Locale-dependent directives
+(`%B`, `%A`, `%p`, `%x`, `%X` etc.) require an external locale-aware
+executor (e.g. wrapping `d3-time-format`) which is not supplied here.
 Temporal parse/format paths are parametric in the capability.
 -/
 
