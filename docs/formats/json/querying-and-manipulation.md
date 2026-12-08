@@ -122,8 +122,12 @@ private def rawDup : RawJson Nat :=
   RawJson.mapOf [("a", .scalar 1), ("a", .scalar 2)]
 
 example : rawDup.validate = .error (.duplicateKey "a") := by
-  have h : rawDup.dupWitness? = some "a" := by decide
-  simp [RawSyn.validate, h]
+  have h : rawDup.dupWitness? = some "a" := by
+    simp [rawDup, RawJson.mapOf, KeyedRawJson.mapOf, RawSyn.dupWitness?, firstDup?]
+  unfold RawSyn.validate
+  split
+  · next k hk => rw [h] at hk; cases hk; rfl
+  · next hnone => rw [h] at hnone; cases hnone
 ```
 
 Once in `Json Scalar Key`, `Json.toRaw` produces the canonical strictly sorted raw tree (which
