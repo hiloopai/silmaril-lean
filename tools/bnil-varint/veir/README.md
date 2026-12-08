@@ -5,7 +5,9 @@ The [public theorems](../../../Silmaril/Machine/BNIL/VeIR/Thms.lean) relate
 to [the typed LLVM interpreter](../../../Silmaril/Machine/BNIL/VeIRCore.lean).
 They quantify over a program, memory layout, list of invocations, trace
 capacity and instruction budgets. Execution starts with empty source memory
-and trace. The same [`VeIR.lower`](../../../Silmaril/Machine/BNIL/VeIR.lean)
+and trace. This matters even with no calls. For example, if the source starts
+with byte 42 at address zero, it retains that byte across an empty invocation
+list, while the freshly allocated target starts with an unwritten byte. The same [`VeIR.lower`](../../../Silmaril/Machine/BNIL/VeIR.lean)
 result `m` goes to both `VeIRCore.exec` and `VeIR.print`.
 
 ```lean
@@ -56,7 +58,10 @@ arise earlier on one of these runs.
   expanded function. Calls and tail calls require an acyclic graph there.
   The checker rejects a repeated ancestor, an invalid target, exhausted
   expansion depth, a bad root arity or an out-of-range activation slice.
-  Ordinary CFG back edges impose no acyclicity or unrolling restriction.
+  A recursive tail call in an unreachable block of an expanded function
+  therefore fails admission, even when a particular source run returns
+  normally. Ordinary CFG back edges impose no acyclicity or unrolling
+  restriction.
 * The [arena layout](../../../Silmaril/Machine/BNIL/VeIRConfig.lean) reserves
   the flag, one word per invocation, one word per snapshot byte, the count,
   three words per trace entry, then two words per local for every possible
@@ -74,12 +79,31 @@ arise earlier on one of these runs.
   `VeIR.trace_bound`. Each invocation receives a fresh source budget and
   each source step adds at most one event. Below this bound a full trace can
   trigger the target capacity guard. Its flag alone cannot establish a source trap.
+  The boundary probe stores byte 42 at the maximum UInt64 address and returns
+  7 in two steps. Capacity one preserves the successful result and one event.
+  Capacity zero takes the guard, outside the theorem. Neither a partial store
+  nor any other post-error observation is specified in that case.
 * The sufficient target budget [`VeIR.fuelBound`](../../../Silmaril/Machine/BNIL/VeIRFuel.lean)
   is `(3 + calls.length * (1 + 5 * sourceFuel)) * VeIRCore.blockCost m`.
   Entry, initialization and exit take one block each. Each invocation has one
   setup block. An iteration takes at most four guard blocks and one commit,
   including the appropriate phi edge or call transfer. The maximum body length
   plus one counts the terminator. This conservative bound requires no target run.
+
+## Runtime costs
+
+This version emits per-site byte operations in a flat i64 arena. It supersedes
+the older shared byte-loop description in the general varint replay guide.
+Static expansion can grow with the number of call paths. Scalar templates
+also inline repeated operands. For example, define `E(0) = 1` and
+`E(n+1) = shl(1, E(n))` at width 64. Even in `select(true, 7, E(n))`, safe
+speculative shifts can duplicate the count expression exponentially. The
+unchosen arm cannot raise a source trap. Its instructions still contribute to
+code size and target cost. A fixed interpreter limit such as five million
+instructions cannot cover all one-step source runs. Replay uses the bound
+computed from the actual module. The logical bounds do not guarantee that
+the host has sufficient memory, stack space or time to build or run every
+admissible graph.
 
 ## Proof structure
 
@@ -118,15 +142,20 @@ The first command builds a clean proof closure with warnings as errors and
 include a 38-block translation with a loop, phi, lazy select, call, tail call,
 two invocations and cross-endian memory. Two returns of `0x3412`, two initialized
 and two unwritten bytes, and three ordered events are proved. A separate
-example proves a semantic trap. Rejection tests cover recursion, an incomplete
+example proves a semantic trap. The maximum-address example proves successful
+lowering, a one-byte snapshot and the precise one-event bound. Rejection tests
+cover recursion in live and dead blocks, an incomplete
 phi, overlapping regions, bad arity and excessive allocation.
 
 The second command verifies the [fixture hashes and backend pin](../fixtures/PROVENANCE.md),
 builds the native replay driver, checks the full typed result against BNIL,
 prints that same CFG, and compares every returned i64 with the pinned
 [VeIR interpreter](https://github.com/opencompl/veir/tree/e1680c0413286d7d85b54c48359bd498d6b6bbf1).
-It covers 111 fixture trials and 12 additional probes. It also checks malformed
-wires, invalid inputs, both fuel errors and trace overflow. Use `VEIR_ROOT` for
+It checks the exact inventory of 111 fixture trials and 15 additional probes.
+Missing, renamed and extra cases are negative tests. Comparing all raw words
+on a trap tests serialization and external execution. Only the flag is part
+of semantic trap equivalence. The suite also checks malformed wires, invalid
+inputs, both fuel errors and trace overflow. Use `VEIR_ROOT` for
 a clean pinned checkout or an unused bootstrap directory and `BNIL_JOBS` to
 control parallel replay. The default checkout is `/tmp/veir-tools`.
 
