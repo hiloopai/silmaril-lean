@@ -9,13 +9,16 @@ All runnable snippets below are kernel-checked in
 [`Silmaril.Formats.JsonPointer.DocExamples`](../../../Silmaril/Formats/JsonPointer/DocExamples.lean);
 all 12 RFC 6901 §5 and §6 examples plus edge cases are checked in
 [`Silmaril.Formats.JsonPointer.Examples`](../../../Silmaril/Formats/JsonPointer/Examples.lean),
-and macro/tactic/cache examples are in
-[`Silmaril.Formats.JsonPointer.SyntaxExamples`](../../../Silmaril/Formats/JsonPointer/SyntaxExamples.lean).
+macro/tactic/cache examples are in
+[`Silmaril.Formats.JsonPointer.SyntaxExamples`](../../../Silmaril/Formats/JsonPointer/SyntaxExamples.lean),
+and observational equivalence / quotient examples are in
+[`Silmaril.Formats.JsonPointer.Equiv.Examples`](../../../Silmaril/Formats/JsonPointer/Equiv/Examples.lean).
 
 ```sh
 lake build --wfail +Silmaril.Formats.JsonPointer.DocExamples \
   +Silmaril.Formats.JsonPointer.Examples +Silmaril.Formats.JsonPointer.SyntaxExamples \
-  +Silmaril.Formats.JsonPointer.Thms +Silmaril.Formats.JsonPointer.Tactic
+  +Silmaril.Formats.JsonPointer.Thms +Silmaril.Formats.JsonPointer.Tactic \
+  +Silmaril.Formats.JsonPointer.Equiv.Thms +Silmaril.Formats.JsonPointer.Equiv.Examples
 ```
 
 ---
@@ -300,7 +303,60 @@ extensionality:
 
 ---
 
-## 6. Public API summary
+## 6. Observational equivalence (`PointerEquiv`), opt-in Setoid/Quotient, and `iff`-equality
+
+RFC 6901 pointer evaluation induces a canonical observational equivalence relation
+(`Silmaril.Formats.JsonPointer.Equiv.Defs`, `Thms`, `Examples`):
+
+- **Named relations & equivalence proofs**: `PointerEquiv` on `OrderedJson` (alias of
+  `PointerObsEq`), `DocumentBytesEquiv` on raw UTF-8 JSON byte documents, and
+  `CarrierPointerEquiv C` on any `ExtensionalJsonCarrier V S`, each with an `Equivalence` proof.
+- **Opt-in `Setoid` (no global conflict)**: explicit `OrderedJson.pointerSetoid`,
+  `DocumentBytes.pointerSetoid`, and `Carrier.pointerSetoid C`, plus a scoped instance under
+  `open scoped Silmaril.Formats.JsonPointer.ScopedSetoid` providing `≈`.
+- **Quotient constructors & lifted accessors (`PointerQuotient`)**: `PointerQuotient.mk`,
+  `PointerQuotient.ofOrderedJsonBytes`, `kind`, `scalarObs`, `resolveObs`, `resolve`,
+  `resolveStr`, `resolveUriFragment`, `resolveJsonString`.
+- **Reusable congruence**: `pointerEquiv_congr_resolve_ok`, `pointerEquiv_congr_resolve_error`,
+  `pointerEquiv_congr_resolve_quot`, `pointerEquiv_congr_resolve{Str,UriFragment,JsonString}_quot`,
+  `pointerQuotient_ofOrderedJsonBytes_eq_of_equiv`, and
+  `documentBytesEquiv_congr_with{Pointer,UriFragment,JsonString}Bytes`.
+
+```lean
+open scoped Silmaril.Formats.JsonPointer.Syntax
+open scoped Silmaril.Formats.JsonPointer.ScopedSetoid
+
+example : docAB ≈ docBA := dupFree_keyOrder_counterexample.2
+example : PointerQuotient.mk docAB = PointerQuotient.mk docBA :=
+  (pointerQuotient_mk_eq_iff docAB docBA).mpr dupFree_keyOrder_counterexample.2
+example (x y : CanonicalOrderedJson) : PointerEquiv x.val y.val ↔ x = y :=
+  canonicalOrderedJson_pointerEquiv_iff_eq x y
+```
+
+### When does `PointerEquiv` coincide with ordinary equality?
+
+- **Exact `iff`-equality on `CanonicalOrderedJson`**: on `OrderedJson` values whose object member
+  keys are `StrictlySorted` (both **duplicate-free** and in **canonical `<` order**),
+  `orderedJson_pointerEquiv_iff_eq_of_isCanonical` and `canonicalOrderedJson_pointerEquiv_iff_eq`
+  prove `PointerEquiv x.val y.val ↔ x = y` (and `canonicalOrderedJson_extensional_carrier`
+  instantiates `ExtensionalJsonCarrier` on `CanonicalOrderedJson`).
+- **Why each hypothesis is necessary (proved boundary counterexamples)**:
+  - **Root-only observation is non-trivial** (`root_obs_does_not_determine_containers`): `{"a": 1}`
+    and `{"b": 2}` share the root observation `(.object, none)` yet are not `PointerEquiv`.
+  - **Array vs. object numeric labels** (`array_vs_object_numeric_keys_distinct`): `["a", "b"]` and
+    `{"0": "a", "1": "b"}` agree on `"0"` and `"1"`, yet differ on `kind`, `"-"`, `"01"`, and `"2"`.
+  - **Duplicate-free without canonical key order** (`dupFree_keyOrder_counterexample`):
+    `{"a": 1, "b": 2}` and `{"b": 2, "a": 1}` are both duplicate-free and `PointerEquiv`, yet `≠`.
+  - **Duplicates erase member payloads** (`duplicateKey_values_unobservable`):
+    `{"a": 1, "a": 2}` and `{"a": 3, "a": 4}` are `PointerEquiv` (both return `.duplicateMember 0 "a" 2`), yet `≠`.
+  - **`Lean.Json` BST shape** (`leanJson_treeShape_counterexample`): inserting `("a", 1)` and
+    `("b", 2)` in opposite orders into `Std.TreeMap.Raw` yields identical `JsonPointerView.view`
+    and identical `resolve` on every non-root pointer, yet distinct `Lean.Json` terms because of
+    internal BST root differences.
+
+---
+
+## 7. Public API summary
 
 | Module | Key declarations |
 | --- | --- |
@@ -309,4 +365,5 @@ extensionality:
 | [`Silmaril.Formats.JsonPointer.Utf8`](../../../Silmaril/Formats/JsonPointer/Utf8.lean) | `Utf8Error`, `Utf8.encode`, `Utf8.encodeList`, `Utf8.decode`, `Utf8.decodeList` |
 | [`Silmaril.Formats.JsonPointer.Syntax`](../../../Silmaril/Formats/JsonPointer/Syntax.lean), [`Simp`](../../../Silmaril/Formats/JsonPointer/Simp.lean) & [`Tactic`](../../../Silmaril/Formats/JsonPointer/Tactic.lean) | `ParsedPointer`, `ParsedUriFragment`, `ParsedJsonStringPointer`, scoped `jptr`/`jptr_cert`/`jptr_frag`/`jptr_frag_cert`/`jptr_str`/`jptr_str_cert`, `@[json_pointer_eval]`, `json_pointer_eval` / `json_pointer_eval [...]`, parse/prefix cache theorems (`resolveStr_of_parse`, `Parsed*.resolve*_eq`, `resolve_push_cached`, `resolve_append_cached`, `resolve_append_error_cached`) |
 | [`Silmaril.Formats.JsonPointer.Obs`](../../../Silmaril/Formats/JsonPointer/Obs.lean) & [`Thms`](../../../Silmaril/Formats/JsonPointer/Thms.lean) | `OrderedScalar`, `OrderedJson.ExtEq`, `ObsResultEq`, `PointerObsEq`, `DocumentObsEq`, `ExtensionalJsonCarrier`, `CarrierPointerObsEq`; theorems `unescapeToken_escapeToken`, `parse_render`, `render_injective`, `orderedJson_extEq_iff_pointerObsEq`, `orderedJsonBytes_pointerObsEq_iff`, `carrier_extensional_of_pointerObsEq`, `nonReflexiveByteDocs_witness`, `duplicateKey_values_unobservable` |
-| [`Silmaril.Formats.JsonPointer.Examples`](../../../Silmaril/Formats/JsonPointer/Examples.lean), [`SyntaxExamples`](../../../Silmaril/Formats/JsonPointer/SyntaxExamples.lean) & [`DocExamples`](../../../Silmaril/Formats/JsonPointer/DocExamples.lean) | RFC 6901 §5/§6 regression suite, macro/tactic/cache/hook suite, and runnable examples backing this page |
+| [`Silmaril.Formats.JsonPointer.Equiv.Defs`](../../../Silmaril/Formats/JsonPointer/Equiv/Defs.lean) & [`Equiv.Thms`](../../../Silmaril/Formats/JsonPointer/Equiv/Thms.lean) | `PointerEquiv`, `DocumentBytesEquiv`, `CarrierPointerEquiv`, `OrderedJson.pointerSetoid`, `DocumentBytes.pointerSetoid`, `Carrier.pointerSetoid`, `ScopedSetoid`, `PointerQuotient` (`mk`, `ofOrderedJsonBytes`, `kind`, `scalarObs`, `resolveObs`, `resolve`, `resolveStr`, `resolveUriFragment`, `resolveJsonString`), `StrictlySorted`, `OrderedJson.IsCanonical`, `CanonicalOrderedJson`, `canonicalOrderedJson_pointerEquiv_iff_eq`, `canonicalOrderedJson_extensional_carrier`, boundary counterexamples |
+| [`Silmaril.Formats.JsonPointer.Examples`](../../../Silmaril/Formats/JsonPointer/Examples.lean), [`SyntaxExamples`](../../../Silmaril/Formats/JsonPointer/SyntaxExamples.lean), [`Equiv.Examples`](../../../Silmaril/Formats/JsonPointer/Equiv/Examples.lean) & [`DocExamples`](../../../Silmaril/Formats/JsonPointer/DocExamples.lean) | RFC 6901 §5/§6 regression suite, macro/tactic/cache/hook suite, equivalence/quotient user examples, and runnable examples backing this page |

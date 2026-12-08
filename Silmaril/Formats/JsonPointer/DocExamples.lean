@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.JsonPointer.Defs
 public import Silmaril.Formats.JsonPointer.Tactic
 public import Silmaril.Formats.JsonPointer.Thms
+public import Silmaril.Formats.JsonPointer.Equiv.Thms
 
 /-! # Runnable examples for `docs/formats/json/json-pointer.md`
 
@@ -159,5 +160,32 @@ example (d₁ d₂ : OrderedJson) : OrderedJson.ExtEq d₁ d₂ ↔ PointerObsEq
   orderedJson_extEq_iff_pointerObsEq d₁ d₂
 
 end ToolingAndExtensionality
+
+/-! ## 6. Observational equivalence, opt-in Setoid/Quotient, and canonical `iff`-equality -/
+
+section EquivAndQuotient
+
+open scoped Silmaril.Formats.JsonPointer.Syntax
+open scoped Silmaril.Formats.JsonPointer.ScopedSetoid
+
+private def docAB : OrderedJson := .object [("a", .number "1"), ("b", .number "2")]
+private def docBA : OrderedJson := .object [("b", .number "2"), ("a", .number "1")]
+
+example : docAB ≈ docBA := dupFree_keyOrder_counterexample.2
+
+example : PointerQuotient.mk docAB = PointerQuotient.mk docBA :=
+  (pointerQuotient_mk_eq_iff docAB docBA).mpr dupFree_keyOrder_counterexample.2
+
+example :
+    (PointerQuotient.mk docBA).resolve jptr"/a" =
+      .ok (PointerQuotient.mk (.number "1")) := by
+  rw [(pointerQuotient_mk_eq_iff docBA docAB).mpr
+    (PointerEquiv.equivalence.symm dupFree_keyOrder_counterexample.2)]
+  rfl
+
+example (x y : CanonicalOrderedJson) : PointerEquiv x.val y.val ↔ x = y :=
+  canonicalOrderedJson_pointerEquiv_iff_eq x y
+
+end EquivAndQuotient
 
 end Silmaril.Formats.JsonPointer.DocExamples
