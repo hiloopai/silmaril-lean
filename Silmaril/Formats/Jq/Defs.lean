@@ -1774,9 +1774,9 @@ mutual
       (evalFuel fuel env valExpr v).bind fun u =>
         match pats with
         | [.var name] => evalFuel fuel (env.bind name u) body v
-        | _ =>
-          let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
-          (evalAltPatternsFuel fuel env v pats u).bind fun bs =>
+        | ps =>
+          let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
+          (evalAltPatternsFuel fuel env v ps u).bind fun bs =>
             evalFuel fuel ((env.extend nullDefaults).extend bs) body v
     | .reduce source pats init update, v =>
       (evalFuel fuel env init v).bind fun acc0 =>
@@ -1787,9 +1787,9 @@ mutual
           let matchPat := fun u =>
             match pats with
             | [.var name] => Outcome.pure (env.bind name u)
-            | _ =>
-              let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
-              (evalAltPatternsFuel fuel env v pats u).bind fun bs =>
+            | ps =>
+              let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
+              (evalAltPatternsFuel fuel env v ps u).bind fun bs =>
                 Outcome.pure ((env.extend nullDefaults).extend bs)
           runReduceLoop matchPat (fun env' acc => evalFuel fuel env' update acc) srcRes.outputs acc0
     | .foreach source pats init update none, v =>
@@ -1801,9 +1801,9 @@ mutual
           let matchPat := fun u =>
             match pats with
             | [.var name] => Outcome.pure (env.bind name u)
-            | _ =>
-              let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
-              (evalAltPatternsFuel fuel env v pats u).bind fun bs =>
+            | ps =>
+              let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
+              (evalAltPatternsFuel fuel env v ps u).bind fun bs =>
                 Outcome.pure ((env.extend nullDefaults).extend bs)
           runForeachLoop matchPat (fun env' acc => evalFuel fuel env' update acc)
             (fun _ acc' => Outcome.pure acc') srcRes.outputs acc0
@@ -1816,9 +1816,9 @@ mutual
           let matchPat := fun u =>
             match pats with
             | [.var name] => Outcome.pure (env.bind name u)
-            | _ =>
-              let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
-              (evalAltPatternsFuel fuel env v pats u).bind fun bs =>
+            | ps =>
+              let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
+              (evalAltPatternsFuel fuel env v ps u).bind fun bs =>
                 Outcome.pure ((env.extend nullDefaults).extend bs)
           runForeachLoop matchPat (fun env' acc => evalFuel fuel env' update acc)
             (fun env' acc' => evalFuel fuel env' extract acc') srcRes.outputs acc0
