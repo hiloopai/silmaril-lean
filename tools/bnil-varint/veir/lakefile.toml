@@ -1,0 +1,13 @@
+name = "bnil-veir-replay"
+defaultTargets = ["bnil-veir-replay"]
+
+[leanOptions]
+autoImplicit = false
+
+[[require]]
+name = "bnil-varint"
+path = ".."
+
+[[lean_exe]]
+name = "bnil-veir-replay"
+root = "Replay"
