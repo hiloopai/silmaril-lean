@@ -26,5 +26,27 @@
     "frames": 5,
     "compressedBlocks": 1,
     "note": "Same table. Descriptor 3 (text offsets) is a frame with one compressed (type 2) block; the other four frames hold one raw block each."
+  },
+  "mixed": {
+    "file": "mixed-lz4-uncompressed.feather",
+    "bytes": 1042,
+    "sha256": "bbe9cad2190befc889ec595d38cf85767ffb91ac60bbae30b63f944699d6c93b",
+    "producer": "scripts/feather-v2-oracle/mixed.py: whole PyArrow 26.0.1 write_feather(chunksize=2) messages spliced; only the two footer Block structs rewritten; PyArrow reopens it as the original table.",
+    "codecs": [
+      "BUFFER/LZ4_FRAME",
+      "uncompressed"
+    ],
+    "blocks": [
+      [
+        184,
+        224,
+        136
+      ],
+      [
+        544,
+        208,
+        40
+      ]
+    ]
   }
 }

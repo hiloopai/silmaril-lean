@@ -126,6 +126,31 @@ is defined by well-founded recursion. Kernel evaluation of the compressed
 Zstd block decoder also failed, and I have not narrowed that failure to one
 definition.
 
+[`Feather.V2.Mixed`](../../Silmaril/Formats/Feather/V2/Mixed/Defs.lean) is the
+per-record codec policy. Arrow names the body compression in each RecordBatch
+message, so `Mixed.WholeWire limits input table codecs` lets block `i` satisfy
+the record witness of `codecs[i]`: uncompressed, LZ4_FRAME or ZSTD. The outer
+witnesses are unchanged. `RelWith allowed` restricts the codec list, and `Rel`
+admits all three codecs.
+
+This relation differs from `HomogeneousJoin`, the union of the three
+single-codec points. `Mixed/Thms.lean` proves `HomogeneousJoin ≤ Rel`, and
+proves that a mixed witness with one repeated codec is a witness of that
+single point. The fixture
+[`mixed-lz4-uncompressed.feather`](../../tests/formats/feather-v2/mixed-lz4-uncompressed.feather)
+is built by [`mixed.py`](../../scripts/feather-v2-oracle/mixed.py), because
+PyArrow chooses one codec per writer. The script splices whole PyArrow
+messages, rewrites only the footer Block structs, and checks that PyArrow
+reopens the file as the original table.
+[`Mixed/Examples.lean`](../../Silmaril/Formats/Feather/V2/Mixed/Examples.lean)
+proves in the kernel that this file is in `Rel` with codecs
+`[lz4Frame, uncompressed]`, and that no table puts it in `HomogeneousJoin`:
+
+* record 0 fails the uncompressed and Zstd record witnesses;
+* record 1 fails the LZ4 witness.
+
+So the per-record relation is strictly larger than the join.
+
 V2 compression and dictionary profiles remain separate policy points. Existing
 Arrow modules already expose exact LZ4_FRAME and ZSTD buffer relations and
 dictionary file relations. Their Feather composition must retain codec use per

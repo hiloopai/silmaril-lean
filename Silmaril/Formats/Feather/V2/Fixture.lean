@@ -16,4 +16,7 @@ def flatLz4 : ByteArray :=
 def flatZstd : ByteArray :=
   include_bytes "../../../../tests/formats/feather-v2/flat-zstd.feather"
 
+def mixedLz4Uncompressed : ByteArray :=
+  include_bytes "../../../../tests/formats/feather-v2/mixed-lz4-uncompressed.feather"
+
 end Silmaril.Formats.Feather.V2.Fixture
