@@ -17,15 +17,34 @@ public import Silmaril.Semantics.SQLite.Relational.Access.Defs
 * `TableAccess.union_empty_left`, `TableAccess.union_empty_right`: empty is a unit.
 * `TableAccess.touch_eq`: touch is reads ++ writes.
 
-## Point-read adapter
+## Point-read shape properties
 
-* `ofPointRead_isReadOnly`: the point-read access map is read-only.
+Properties of the `ofPointRead` builder (§ 8 of `Defs.lean`), which
+hardcodes the access shape of `SELECT column FROM table WHERE rowid = ?1`:
+
+* `ofPointRead_isReadOnly`: the resulting map is read-only.
 * `ofPointRead_reads_explicit`: the explicit column is in the read set.
 * `ofPointRead_reads_rowset`: the rowset marker is in the read set.
+* `ofPointRead_no_writes`: the write set is empty.
+* `ofPointRead_other_empty`: no other table is accessed.
+
+These are definitional properties of the builder, not soundness theorems
+relating it to the evaluator's actual access.  A concrete frame theorem
+(`Frames` instance for `ofPointRead` against the evaluator) requires
+connecting to the concrete evaluator (task 92b08832) and is deferred.
+
+## Generic builder properties
+
+* `selectWildcard_isReadOnly`: wildcard SELECT builder is read-only.
+* `deleteAccess_writes_rowset`: DELETE builder writes rowset.
+* `ddlAccess_writes_schema`: DDL builder writes schema.
 
 ## Framing
 
-* `empty_frames`: the empty map frames every table (vacuously).
+* `empty_frames`: the empty map frames every table.  This is vacuously
+  true: since `AccessMap.empty.access t = .empty` for every `t`, the
+  `Overapproximates` hypothesis forces `actual t` to also be empty.
+  It is NOT a non-trivial soundness result.
 -/
 
 @[expose] public section
@@ -95,7 +114,7 @@ theorem TableAccess.touch_eq (ta : TableAccess) :
     ta.touch = ta.reads ++ ta.writes := rfl
 
 -- ============================================================
--- § 4. Point-read adapter properties
+-- § 4. Point-read shape properties (definitional, not soundness)
 -- ============================================================
 
 theorem ofPointRead_isReadOnly (database table column : String) :
@@ -135,7 +154,7 @@ theorem ofPointRead_other_empty (database table column : String)
   · rfl
 
 -- ============================================================
--- § 5. Builder properties
+-- § 5. Generic builder properties (definitional)
 -- ============================================================
 
 theorem selectWildcard_isReadOnly (database table : String) :
@@ -166,7 +185,9 @@ theorem ddlAccess_writes_schema (database table : String) :
 -- ============================================================
 
 /-- The empty access map frames every table: if a sound overapproximation
-    says nothing is accessed, then nothing is actually accessed. -/
+    says nothing is accessed, then nothing is actually accessed.
+    Vacuously true—`AccessMap.empty.access t = .empty` for all `t`, so
+    the `Overapproximates` hypothesis forces `actual t` to be empty. -/
 theorem empty_frames (actual : QualifiedTable → TableAccess) (t : QualifiedTable) :
     AccessMap.empty.Frames actual t := by
   intro ⟨hreads, hwrites⟩ _

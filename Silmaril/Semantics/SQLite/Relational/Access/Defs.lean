@@ -5,17 +5,50 @@ public import Silmaril.Semantics.SQLite.Relational.Catalog.Defs
 /-!
 # Syntactic resource access maps
 
-Syntax-independent definitions for the databases, tables and columns a SQL
-statement touches, reads or writes.  The access algebra lives below any
-concrete AST: adapters to the canonical scoped AST (task d3260f81) and the
-tiny SELECT fragment are separate modules.
+Syntax-independent algebra for the databases, tables and columns a SQL
+statement touches, reads or writes.  This module defines the core types
+(`AccessMap`, `ColumnAccess`, `Renaming`, etc.) and generic builders.
+It does **not** contain a syntax traversal or AST walker; concrete
+extraction adapters that walk a scoped AST belong in separate modules
+(canonical scoped AST: task d3260f81; tiny SELECT: task 92b08832).
+
+## What is here
+
+1. **Core algebra** (§ 1–5): qualified identities, column-level access
+   distinctions, table-level read/write tracking, access maps with union
+   and transport along renamings.
+2. **Soundness predicates** (§ 7): `Overapproximates` and `Frames` define
+   the contract between a syntactic access map and actual runtime access.
+   Only the vacuous `empty_frames` instance is proved in `Thms.lean`;
+   a concrete frame theorem on the tiny SELECT fragment requires
+   connecting to the evaluator and is deferred.
+3. **Generic builders** (§ 8–9): combinators like `selectColumns`,
+   `insertColumns`, `updateAccess` etc. that construct access maps from
+   **pre-resolved inputs** (column name lists, table names).  The caller
+   is trusted to supply correct resolved names; these builders do not
+   inspect or traverse any AST.  `ofPointRead` hardcodes the shape of
+   the existing point-read `SELECT column FROM table WHERE rowid = ?1`
+   and `ofCatalogNames` bridges to the catalog executor's `Names` type.
+
+## What is not here
+
+- **No syntax traversal:** there is no walk over a SQL AST.  Adapters
+  that extract an `AccessMap` from a canonical scoped AST will be
+  separate modules once task d3260f81 delivers the AST.
+- **No concrete frame theorem:** the `Frames` predicate is defined but
+  only proved vacuously (`empty_frames`).  A non-trivial instance
+  relating `ofPointRead` to the evaluator's actual access is future work,
+  pending the concrete evaluator (task 92b08832).
+- **No symbol footprint:** function, operator and collation dependencies
+  are tracked in a sibling module (`Access/Symbol/`), independently
+  mergeable.
 
 ## Qualified identities
 
 A `QualifiedColumn` names a column inside a table inside a database.
 `QualifiedTable` names a table (possibly with a database qualifier).
 Binders and aliases (`AS` names) are kept separate from physical identities
-through a `Scope` that pairs the physical identity with optional alias
+through a `Scoped` that pairs the physical identity with optional alias
 information and provenance.
 
 ## Column-level access
@@ -38,8 +71,7 @@ physical table identity to `TableAccess`, with `touch` as the join
 A `ColumnRenaming` maps old column names to new column names inside a
 table.  A `TableRenaming` maps old `(database, table)` pairs to new ones.
 `AccessMap.transport` sends an access map along a safe renaming (injective
-on the support).  The framing lemma (`transport_union`) states that
-transport distributes over union.
+on the support).
 
 ## Assumptions and limits
 
@@ -328,7 +360,8 @@ def AccessMap.transport (m : AccessMap) (r : Renaming) : AccessMap where
 -- ============================================================
 
 /-- Classification of a SQL statement by its resource access pattern.
-    This is syntax-independent: concrete AST adapters produce one of these. -/
+    Syntax-independent: a concrete AST extraction adapter (future work)
+    would produce one of these paired with its `AccessMap`. -/
 inductive StatementKind where
   /-- `SELECT` (including subqueries): read-only on source tables. -/
   | select
@@ -375,13 +408,19 @@ def AccessMap.Frames (m : AccessMap)
     (m.access t).isEmpty → (actual t).isEmpty
 
 -- ============================================================
--- § 8. Tiny SELECT adapter (point-read fragment)
+-- § 8. Point-read shape helper
+--
+-- These are NOT syntax traversals: `ofPointRead` hardcodes the
+-- access shape of the existing point-read statement kind
+-- (`SELECT column FROM table WHERE rowid = ?1`), and
+-- `ofCatalogNames` bridges to the catalog executor's `Names` type.
+-- A proper extraction adapter walking a scoped AST is future work.
 -- ============================================================
 
-/-- Extract the access map of the existing point-read `Statement` from
-    `Silmaril.SQLite.Relational.Statement`.  The point read
-    `SELECT column FROM table WHERE rowid = ?1` reads one explicit column
-    and accesses the rowid for the predicate. -/
+/-- Construct the access map for the point-read statement shape:
+    `SELECT column FROM table WHERE rowid = ?1`.  Reads one explicit
+    column and marks rowset access for the rowid predicate.
+    This hardcodes the known shape; it does not inspect an AST. -/
 def ofPointRead (database table column : String) : AccessMap where
   tables := [⟨database, table⟩]
   access := fun t' =>
@@ -389,14 +428,22 @@ def ofPointRead (database table column : String) : AccessMap where
     then .readOnly ⟨[.explicit column, .rowset]⟩
     else .empty
 
-/-- Convenience: extract the access map from the existing `Names` type
-    used by the catalog executor, with an explicit database qualifier. -/
+/-- Convenience: construct the point-read access map from the existing
+    `Names` type used by the catalog executor, with an explicit database
+    qualifier.  Delegates to `ofPointRead`. -/
 def ofCatalogNames (database : String)
     (names : Silmaril.SQLite.Relational.CatalogExecutor.Names) : AccessMap :=
   ofPointRead database names.table names.column
 
 -- ============================================================
--- § 9. Statement access builders
+-- § 9. Generic access builders (inputs trusted)
+--
+-- These combinators construct access maps from pre-resolved column
+-- and table names.  The caller is responsible for supplying correct
+-- resolved names; the builders do not inspect or traverse any AST.
+-- They cover the access shapes of SELECT, INSERT, UPDATE, DELETE,
+-- DDL, and opaque/dynamic SQL, but do NOT constitute a complete
+-- syntax traversal—that is a separate extraction adapter.
 -- ============================================================
 
 /-- Build an access map for a simple `SELECT col₁, col₂, ... FROM table`. -/
