@@ -258,9 +258,28 @@ The proofs are structural, with no fuel and no size or depth bound. `Complete/Te
 the verdict of a two-function module, in which a `call` sits inside `if` and `block`, from
 explicit `BodyT` derivations.
 
+### Bodies ending in a terminator (`CompleteTail`)
+
+`fragF2T` is the syntactic fragment `fragF2` widened by one terminator (`unreachable`, `br`,
+`return`, `throw`, `throw_ref`) at the end of a sequence. After it the stack is polymorphic,
+and a body's final operand types may be bottom operands. On `fragF2T`:
+- `checkBody_completeB`: a `BodyB`-typed body is accepted under `Ctx.SubLaws`. On `fragF2`
+  from a reachable stack, `BodyB` derivations are `SeqT` derivations (`seqB_val`). A
+  terminator is accepted from a matching stack, and `finish` accepts the polymorphic stack
+  it leaves against any results (`finish_kill`).
+- `checkModule_ok_iff_bodyB`: when every body is in `fragF2T`, acceptance is exactly the
+  proposal gate, `checkTypes` and `checkDecls` passing, and every body `CodeTypedB`
+  (`BodyB` in its function's context). Soundness is `checkBody_sound`, via
+  `fragF3L_of_fragF2T`.
+
+These proofs are structural too, with no fuel and no size bound. `CompleteTail/Tests`
+derives the verdict of a module with `local.get 0; return` and `unreachable` bodies from
+explicit `BodyB` derivations.
+
 **Not proved yet:**
-- completeness on unreachable code, and so module-level completeness against `BodyB` outside
-  `fragF2`.
+- code after a terminator (dead code), where bottom operands flow into later instructions;
+- terminators nested inside structured instructions;
+- `br_table`, `return_call*`, `br_on_*` and legacy `try`.
 
 ## Metadata, separate from validity
 
@@ -397,7 +416,7 @@ yet; → delegated.
 | Legacy `try`/`catch`/`catch_all` | ✓ | `rethrow` and `delegate` are not in the target syntax. |
 | Constant expressions | ✓ | Extended constants, GC allocation, conversions, immutable earlier globals. |
 | Module structure: imports, tables, globals, segments, exports, start | ✓ | |
-| Declarative typing of sequences, with soundness and completeness of `checkSeq` | ◐ | Structured code, including `try_table`: sound and principal-complete. With unreachable code and the bottom types, including `br_table`: sound, linked to `checkModule`. Module verdict characterized by `BodyT` on `fragF2` (`checkModule_ok_iff_bodyT`). Completeness on unreachable code and legacy `try` are next. |
+| Declarative typing of sequences, with soundness and completeness of `checkSeq` | ◐ | Structured code, including `try_table`: sound and principal-complete. With unreachable code and the bottom types, including `br_table`: sound, linked to `checkModule`. Module verdict characterized by `BodyT` on `fragF2` (`checkModule_ok_iff_bodyT`) and by `BodyB` on `fragF2T`, which allows a final terminator (`checkModule_ok_iff_bodyB`). Completeness on unreachable code and legacy `try` are next. |
 | Agreement with `Validation.Check.validate?` on the common profile | ◐ | Checked differential (`CoreDiff`), with 0 disagreements on 140 modules; no theorem. |
 | `metadata.code.*` hints (placement, `call_targets` ≤ 100 %, ordinals) | ✓ | `checkMetadata`, kept separate from validity. |
 | Implementation limits (counts and sizes) | ✗ | |
