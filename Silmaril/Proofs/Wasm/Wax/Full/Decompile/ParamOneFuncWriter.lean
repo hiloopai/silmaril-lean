@@ -6,6 +6,7 @@ public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Encodes.Thms
 public import Silmaril.Wasm.Binaryen.Exe.EncodeSound
 public import Silmaril.Wasm.Binary.Core.Readback.Thms
 public import Silmaril.Wasm.Verify.Kernel.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.Decode.Readback.Thms
 public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteBytes.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteResolve.Thms
@@ -367,6 +368,94 @@ theorem dataIdxs_ite (c a b : BTree) : Expr.dataIdxs (iteTopCode .i32 c a b) = [
 
 end Ite
 
+section ItBody
+
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Target Silmaril.Wasm.Wax.Full.Decompile.Param
+open Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
+
+theorem preorderList_append {R : Spelling} : ∀ (l₁ l₂ : List (Instr R)),
+    preorderList (l₁ ++ l₂) = preorderList l₁ ++ preorderList l₂
+  | [], _ => rfl
+  | i :: is, l₂ => by simp [preorderList, preorderList_append is l₂]
+
+theorem hasHints_append (l₁ l₂ : List BInstr) :
+    Binary.hasHints (l₁ ++ l₂) = (Binary.hasHints l₁ || Binary.hasHints l₂) := by
+  simp only [Binary.hasHints, preorderList_append, List.any_append]
+
+theorem hasHints_bcode32 : ∀ e : BTree, Binary.hasHints e.bcode32 = false
+  | .local k => by simp [BTree.bcode32, Binary.hasHints, preorderList, Instr.preorder]
+  | .bin o a b => by
+    simp only [BTree.bcode32, hasHints_append, hasHints_bcode32 a, hasHints_bcode32 b]
+    simp [Binary.hasHints, preorderList, Instr.preorder]
+  | .blk e => by
+    have h := hasHints_bcode32 e
+    simp only [Binary.hasHints] at h
+    simp [BTree.bcode32, Binary.hasHints, preorderList, Instr.preorder, h]
+
+theorem hasHints_itBcode (c a b : BTree) : Binary.hasHints (itBcode c a b) = false := by
+  have hc := hasHints_bcode32 c; have ha := hasHints_bcode32 a; have hb := hasHints_bcode32 b
+  unfold itBcode
+  rw [hasHints_append, hc]
+  simp only [Binary.hasHints] at ha hb
+  simp [Binary.hasHints, preorderList, Instr.preorder, ha, hb]
+
+theorem attachList_append (hs : List (Nat × Hints Nat)) : ∀ (l₁ l₂ : List BInstr) (n : Nat),
+    (attachList hs (l₁ ++ l₂) n).1 =
+      (attachList hs l₁ n).1 ++ (attachList hs l₂ (attachList hs l₁ n).2).1
+  | [], _, _ => by simp [attachList]
+  | i :: is, l₂, n => by
+    simp only [List.cons_append, attachList]
+    simp [attachList_append hs is l₂]
+
+theorem attach_bcode32 : ∀ (e : BTree) (n : Nat), (attachList [] e.bcode32 n).1 = e.bcode32
+  | .local k, n => by simp [BTree.bcode32, attachList, attachInstr, hintAt]
+  | .bin o a b, n => by
+    simp only [BTree.bcode32, attachList_append, attach_bcode32 a, attach_bcode32 b]
+    simp [attachList, attachInstr, hintAt]
+  | .blk e, n => by
+    simp [BTree.bcode32, attachList, attachInstr, hintAt, attach_bcode32 e]
+
+theorem attachHints_itBcode (c a b : BTree) : attachHints [] (itBcode c a b) = .ok (itBcode c a b) := by
+  unfold attachHints itBcode
+  have h : (attachList [] (c.bcode32 ++ [.if () (some (.valType .i32)) a.bcode32 b.bcode32]) 0).1 =
+      c.bcode32 ++ [.if () (some (.valType .i32)) a.bcode32 b.bcode32] := by
+    rw [attachList_append, attach_bcode32]
+    simp [attachList, attachInstr, hintAt, attach_bcode32]
+  simp [h]
+
+theorem fits_append : ∀ {l₁ l₂ : List BInstr}, Binary.Decode.Fits.instrs l₁ →
+    Binary.Decode.Fits.instrs l₂ → Binary.Decode.Fits.instrs (l₁ ++ l₂)
+  | [], _, _, h => h
+  | _ :: _, _, ⟨h₁, h₂⟩, h => ⟨h₁, fits_append h₂ h⟩
+
+theorem fits_bcode32 : ∀ e : BTree, Binary.Decode.Fits.instrs e.bcode32
+  | .local k => by simp [BTree.bcode32, Binary.Decode.Fits.instrs, Binary.Decode.Fits.instr]; omega
+  | .bin o a b => by
+    simp only [BTree.bcode32]
+    exact fits_append (fits_append (fits_bcode32 a) (fits_bcode32 b))
+      (by simp [Binary.Decode.Fits.instrs, Binary.Decode.Fits.instr])
+  | .blk e => by
+    simp [BTree.bcode32, Binary.Decode.Fits.instrs, Binary.Decode.Fits.instr,
+      Binary.Decode.Fits.blockType, Binary.Decode.Fits.valType, fits_bcode32 e]
+
+theorem fits_itBcode (c a b : BTree) : Binary.Decode.Fits.instrs (itBcode c a b) :=
+  fits_append (fits_bcode32 c)
+    (by simp [Binary.Decode.Fits.instrs, Binary.Decode.Fits.instr, Binary.Decode.Fits.blockType,
+      Binary.Decode.Fits.valType, fits_bcode32 a, fits_bcode32 b])
+
+/-- The writer emits exactly `itBodyBytes c a b` for the resolved body, from any state. The
+merged readback law `rb_expr` gives some emitted bytes; the run from the empty state names them. -/
+theorem emits_itBcode (c a b : BTree) :
+    Binary.Decode.Emits (Binary.expr (itBcode c a b)) (itBodyBytes c a b) := by
+  obtain ⟨bs, he, -⟩ := Binary.Decode.rb_expr _ (fits_itBcode c a b)
+  have hrun : Binary.run (Binary.expr (itBcode c a b)) = .ok { bytes := #[] ++ bs.toArray } := by
+    unfold Binary.run; rw [he {}]; rfl
+  have : itBodyBytes c a b = bs := by
+    simp [itBodyBytes, hrun, Except.map, Except.toOption]
+  exact this ▸ he
+
+end ItBody
+
 section Compose
 
 open Silmaril.Wasm Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile
@@ -408,38 +497,33 @@ theorem encodeChecked_oneFuncOut {body : List Target.BInstr} {bb : List UInt8}
   rw [framing_oneFuncOut]
   exact ⟨toList_frame bb ▸ frame_encodes hg hd hlen, withinLocalsLimit_treeMod code⟩
 
-theorem iMod_writer_of {c a b : BTree} {body : List Target.BInstr} (h : Task.iteBody c a b body) :
-    ∃ bb, Binary.outputBytes (oneFuncOut body) = .ok ⟨(frameBytes bb).toArray⟩ ∧
-      Binary.Core.Encodes (frameBytes bb) (iMod c a b) ∧
-      Binary.Core.Decode.decodeModule ⟨(frameBytes bb).toArray⟩ = .ok (iMod c a b) ∧
-      Binary.Core.decode? ⟨(frameBytes bb).toArray⟩ = some (iMod c a b) ∧
-      Convert.decompileBytes ⟨(frameBytes bb).toArray⟩ = .ok (iAst c a b) := by
-  obtain ⟨hh, ha, bb, he, hg, hlen⟩ := h
-  obtain ⟨hw, hE, hD, hd⟩ := writer_core he hh ha hlen hg (dataIdxs_ite c a b)
-  exact ⟨bb, hw, hE, hD, hd, decompileBytes_iMod_of_encodes (toList_frame bb ▸ hE)⟩
-
 theorem itOutput_eq (c a b : BTree) : itOutput c a b = oneFuncOut (itBcode c a b) := rfl
 
-theorem itOutput_writer_of {c a b : BTree} (h : Task.iteBody c a b (itBcode c a b)) :
-    ∃ bb, Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes bb).toArray⟩ ∧
-      Bridge.encodeChecked (itOutput c a b) = .ok ⟨(frameBytes bb).toArray⟩ ∧
-      Binary.Core.Decode.decodeModule ⟨(frameBytes bb).toArray⟩ = .ok (iMod c a b) ∧
-      Binary.Core.decode? ⟨(frameBytes bb).toArray⟩ = some (iMod c a b) ∧
-      Convert.decompileBytes ⟨(frameBytes bb).toArray⟩ = .ok (iAst c a b) := by
-  obtain ⟨hh, ha, bb, he, hg, hlen⟩ := h
-  obtain ⟨hw, hE, hD, hd⟩ := writer_core he hh ha hlen hg (dataIdxs_ite c a b)
-  exact ⟨bb, hw, encodeChecked_oneFuncOut he hh ha hlen hg (dataIdxs_ite c a b)
-    (toCoreModule_itPayload c a b), hD, hd, decompileBytes_iMod_of_encodes (toList_frame bb ▸ hE)⟩
+theorem itOutput_writer_of {c a b : BTree} (hg : Task.iteGrammar c a b)
+    (hsz : (codeContent (itBodyBytes c a b)).length < 2 ^ 32) :
+    Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Bridge.encodeChecked (itOutput c a b) = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Binary.Core.Encodes (frameBytes (itBodyBytes c a b)) (iMod c a b) ∧
+      Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iMod c a b) ∧
+      Binary.Core.decode? ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = some (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) := by
+  have he := emits_itBcode c a b
+  have hh := hasHints_itBcode c a b
+  have ha := attachHints_itBcode c a b
+  obtain ⟨hw, hE, hD, hd⟩ := writer_core he hh ha hsz hg (dataIdxs_ite c a b)
+  exact ⟨hw, encodeChecked_oneFuncOut he hh ha hsz hg (dataIdxs_ite c a b)
+    (toCoreModule_itPayload c a b), hE, hD, hd,
+    decompileBytes_iMod_of_encodes (toList_frame _ ▸ hE)⟩
 
 theorem toOutput_writer_of (po : Options) {m : Module Loc} {c a b : BTree}
     (hL : Lower.lowerModule m (Pipeline.moduleOptions po) = .ok (itLowered c a b))
-    (h : Task.iteBody c a b (itBcode c a b)) :
-    ∃ bb, Pipeline.toOutput po m = .ok (itOutput c a b) ∧
-      Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes bb).toArray⟩ ∧
-      Binary.Core.Decode.decodeModule ⟨(frameBytes bb).toArray⟩ = .ok (iMod c a b) ∧
-      Convert.decompileBytes ⟨(frameBytes bb).toArray⟩ = .ok (iAst c a b) := by
-  obtain ⟨bb, hw, -, hD, -, hdc⟩ := itOutput_writer_of h
-  exact ⟨bb, toOutput_of_lower po hL, hw, hD, hdc⟩
+    (hg : Task.iteGrammar c a b) (hsz : (codeContent (itBodyBytes c a b)).length < 2 ^ 32) :
+    Pipeline.toOutput po m = .ok (itOutput c a b) ∧
+      Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) := by
+  obtain ⟨hw, -, -, hD, -, hdc⟩ := itOutput_writer_of hg hsz
+  exact ⟨toOutput_of_lower po hL, hw, hD, hdc⟩
 
 end Compose
 

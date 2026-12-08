@@ -14,7 +14,8 @@ The instance is `if x_0 => i32 { x_1 } else { x_0 + x_1 }`, and `body0` is its r
 * `outputBytes_body0`: the general writer equation `outputBytes_oneFuncOut` at `body0`. The bytes
   `bytes0` include the `name` custom section.
 * `decodeModule_body0`: the certified decoder returns exactly `iMod`. This is checked by the
-  kernel, not obtained through `Task.iteBody`, whose grammar half is still open. -/
+  kernel, not obtained through `Task.iteGrammar`, which is still open.
+* `itBodyBytes_0`: `itBodyBytes` at the instance is `bb0`, so the byte-size bound holds there. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.Tests
 
@@ -50,6 +51,9 @@ theorem emits_body0 : Binary.Decode.Emits (Binary.expr body0) bb0 := by
 
 /-- `body0` is R's resolved body (#9558) of the instance. -/
 theorem body0_eq : itBcode (.local 0) (.local 1) (.bin .add (.local 0) (.local 1)) = body0 := rfl
+
+theorem itBodyBytes_0 : itBodyBytes (.local 0) (.local 1) (.bin .add (.local 0) (.local 1)) = bb0 := by
+  kernel_rfl
 
 theorem frameBytes_bb0 : frameBytes bb0 = bytes0 := by
   kernel_rfl

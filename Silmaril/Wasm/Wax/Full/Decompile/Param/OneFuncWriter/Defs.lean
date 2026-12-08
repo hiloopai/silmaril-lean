@@ -3,7 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Compile.Binary.Module.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Binary.Decode.Readback.Defs
 public import Silmaril.Wasm.Binary.Core.Modules
-public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteTopModel.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteResolve.Defs
 
 @[expose] public section
 
@@ -78,17 +78,19 @@ def nameSecBytes : List UInt8 := [0, 36, 4, 110, 97, 109, 101] ++ nameMapBytes
 def frameBytes (bb : List UInt8) : List UInt8 :=
   headBytes ++ ([10] ++ uleb (codeContent bb).length ++ codeContent bb) ++ nameSecBytes
 
-/-- **The remaining body obligation** of the `if` model (stated, not proved here). For the
-resolved body `body`:
-* it has no `hinted` node;
-* hint attachment with no hints leaves it unchanged;
-* the expression writer emits some bytes `bb`;
-* `bb` is in the Core expression grammar at `iteTopCode .i32 c a b`;
-* the code section's size fits a `u32`. -/
-def Task.iteBody (c a b : BTree) (body : List BInstr) : Prop :=
-  Binary.hasHints body = false ∧ attachHints [] body = .ok body ∧
-    ∃ bb, Binary.Decode.Emits (Binary.expr body) bb ∧
-      Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all bb (iteTopCode .i32 c a b) ∧
-      (codeContent bb).length < 2 ^ 32
+/-- The expression bytes the production writer emits for R's resolved body `itBcode c a b`. They
+are computed by running the writer. `OneFuncWriter.Thms` shows that the writer emits exactly these
+bytes from any state (`emits_itBcode`). -/
+def itBodyBytes (c a b : BTree) : List UInt8 :=
+  ((Binary.run (Binary.expr (itBcode c a b))).map (·.bytes.toList)).toOption.getD []
+
+/-- **The remaining obligation** of the `if` model (stated, not proved here): the writer's
+expression bytes for the resolved body are in the Core expression grammar at the body's Core
+projection `iteTopCode .i32 c a b`. For general bodies this is stages 2–3 of the bridge's
+unconditional writer theorem; this model needs `local.get`, the `i32` binary operators,
+`block (result i32)` and `if (result i32) … else … end`. -/
+def Task.iteGrammar (c a b : BTree) : Prop :=
+  Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all (itBodyBytes c a b)
+    (iteTopCode .i32 c a b)
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
