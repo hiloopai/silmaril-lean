@@ -13,12 +13,12 @@ sources:
 | [Legacy charsets](../../projects/charsets.md) | ISO/IEC 8859, windows-1252, EBCDIC, UTF-EBCDIC, Shift_JIS | `Silmaril.Formats.Charsets` |
 
 > **Status.** The foundation ([#9723](https://github.com/hiloopai/silmaril-lean/pull/9723)) is on
-> `main`, as are Unicode ([#9743](https://github.com/hiloopai/silmaril-lean/pull/9743)) and the
-> alphabet catalog ([#9762](https://github.com/hiloopai/silmaril-lean/pull/9762)). The Unicode decoder
-> adapters ([#9793](https://github.com/hiloopai/silmaril-lean/pull/9793)) and the legacy charsets
-> ([#9764](https://github.com/hiloopai/silmaril-lean/pull/9764)) are open pull requests. Until
-> they merge, the links to their pages and modules do not resolve on `main`, and names may still
-> change. Sections that depend on them say so.
+> `main`, as are Unicode ([#9743](https://github.com/hiloopai/silmaril-lean/pull/9743)), the
+> alphabet catalog ([#9762](https://github.com/hiloopai/silmaril-lean/pull/9762)) and the legacy
+> charsets with their decoder bridges ([#9764](https://github.com/hiloopai/silmaril-lean/pull/9764)).
+> The Unicode decoder adapters (`Silmaril.Formats.Unicode.TextDecoder`,
+> [#9793](https://github.com/hiloopai/silmaril-lean/pull/9793)) are still an open pull request; the
+> statements marked #9793 are not on `main` until it merges.
 
 ## Contents
 
@@ -50,6 +50,7 @@ Import the `Thms` header of each topic you use. The `Defs` header has the defini
 | `Decoders.utf8StrictDec`, `utf16SchemeDec`, `wtf8LossyDec`, … | `Silmaril.Formats.Unicode.TextDecoder.Thms` | #9793 |
 | `Ordered`, `Graphemic` and the tables | `Silmaril.Formats.Alphabets.<Topic>.Thms` | #9762 |
 | `Iso8859`, `Windows1252`, `Ebcdic`, `UtfEbcdic`, `ShiftJis` | `Silmaril.Formats.Charsets.<Topic>.Thms` | #9764 |
+| charsets as decoders: `SingleByte.toByteTextDecoder`, `toPCharDecoder`, `iso8859_1_eq_latin1Dec`, … | `Silmaril.Formats.Charsets.TextDecoder.Thms` | #9764 |
 
 A first session, from bytes to text and back to the order between decoders:
 
@@ -85,8 +86,7 @@ The families in open pull requests use the same shapes:
 public import Silmaril.Formats.Unicode.TextDecoder.Thms     -- #9793
 public import Silmaril.Formats.Alphabets.Latin.Thms         -- #9762
 public import Silmaril.Formats.Alphabets.Semitic.Thms       -- #9762
-public import Silmaril.Formats.Charsets.Iso8859.Thms        -- #9764
-public import Silmaril.Formats.Charsets.Windows1252.Thms    -- #9764
+public import Silmaril.Formats.Charsets.TextDecoder.Thms    -- #9764
 
 open Silmaril.Formats.TextDecoder
 
@@ -104,15 +104,18 @@ open Silmaril.Formats.Alphabets in
 example : ¬ CoversNul Hebrew.withFinals.toPChar.dec := by
   rw [Hebrew.withFinals.coversNul_iff]; decide +kernel
 
--- Legacy charsets have the `ByteTextDecoder` type.
+-- Legacy charsets are byte-to-text decoders in the same order.
 open Silmaril.Formats.Charsets in
-def iso88591 : ByteTextDecoder := Iso8859.decode .p1
+example : (Iso8859.table .p1).toByteTextDecoder = latin1Dec := iso8859_1_eq_latin1Dec
+open Silmaril.Formats.Charsets in
+example : PDec.of asciiDec ≤ PDec.of Windows1252.microsoft.toByteTextDecoder :=
+  asciiDec_le_windows1252_microsoft
+open Silmaril.Formats.Charsets in
+example : ¬ PDec.of asciiDec ≤ PDec.of (Ebcdic.table .ibm037).toByteTextDecoder :=
+  not_asciiDec_le_ibm037
 open Silmaril.Formats.Charsets in
 example : Iso8859.decode .p15 [0xA4] = some "€" ∧ Iso8859.decode .p1 [0xA4] = some "¤" := by
   decide +kernel
-open Silmaril.Formats.Charsets in
-example : Windows1252.microsoft.decode [0x81] = none ∧
-    (Windows1252.whatwg.decode [0x81]).isSome := by decide +kernel
 ```
 
 ## Decoders point from codes to text
@@ -160,6 +163,14 @@ Examples: `ascii7ToLatin1 : ascii7Inj ⟶ latin1Inj`, the widening chain
 `latin1ToUInt32 ≫ uint32ToNat`, and the alphabet inclusions
 `binary ⟶ octal ⟶ decimal ⟶ hexUpper` (#9762). No renaming `hexLower ⟶ hexUpper` exists
 (`isEmpty_hexLower_hexUpper`), because their values differ.
+
+The legacy charsets (#9764) add isomorphisms. Each of the 11 core EBCDIC pages is isomorphic to
+Latin-1 as a partial character decoder, by a byte permutation (`Ebcdic.latin1CharIso`), so any
+two are isomorphic (`Ebcdic.coreIso`). The same isomorphisms exist in the fixed-alphabet
+category on `UInt8` (`SingleByte.latin1RenamingFixedIso`). At the other end, every partial
+character decoder renames strictly into `natCharDec` (`toNatChar`): a decoded symbol goes to its
+code point, a rejected one to `0x110000`, which `natChar` rejects. `UtfEbcdic.toNatChar` and
+`ShiftJis.toNatChar` are instances.
 
 ### Strict and lax renamings for partial decoders
 
@@ -209,12 +220,23 @@ The worked byte-to-string example:
   (`not_functional_sup_utf8_latin1`): it relates `C3 A9` to both texts.
 - `latin1Dec` is total, hence maximal. `utf8Dec` is not total (`not_isTotal_utf8Dec`).
 - With #9793: `utf8Dec ≤ wtf8LossyDec`, `wtf8StrictDec = utf8StrictDec = utf8Dec`.
+- Legacy charsets (#9764): ISO 8859-1 *is* `latin1Dec` (`iso8859_1_eq_latin1Dec`). `asciiDec` lies
+  below every ISO 8859 part, both windows-1252 profiles and the `windows31j` and `whatwg`
+  Shift_JIS profiles (`asciiDec_le_iso8859`, `asciiDec_le_windows1252_microsoft`,
+  `asciiDec_le_windows1252_whatwg`, `asciiDec_le_shiftJis`). It is *not* below the `jisX0208`
+  profile, where `5C` is `¥` (`not_asciiDec_le_shiftJis_jisX0208`), or below IBM037, where `41`
+  is not `A` (`not_asciiDec_le_ibm037`). Every EBCDIC page and WHATWG windows-1252 is total, hence
+  maximal (`isMax_ebcdic`, `isMax_windows1252_whatwg`). Two maximal decoders that
+  differ on some input have no common extension: Latin-1 and WHATWG windows-1252, for example,
+  read `80` as `U+0080` and `€`.
 
 **Deterministic and uniquely representing are different.** *Deterministic* (`EncRel.Functional`)
 means one input has at most one value, and every `σ → Option α` has it. *Uniquely representing*
 (`InjOnDom`, `UniqueRep d a`; `EncRel.Deterministic` in `Silmaril.Encoding`) means one value has
 at most one input, which is the encoder-side property. `utf8Dec` and `latin1Dec` have both
-(`injOnDom_utf8Dec`, `injOnDom_latin1Dec`). `nulAlias` and `wtf8LossyDec` are deterministic but
+(`injOnDom_utf8Dec`, `injOnDom_latin1Dec`), and so does every single-byte legacy charset
+(`injOnDom_iso8859`, `injOnDom_windows1252_microsoft`, `injOnDom_windows1252_whatwg`,
+`injOnDom_ebcdic`). `nulAlias` and `wtf8LossyDec` are deterministic but
 not uniquely representing: `wtf8LossyDec` reads both the lone surrogate `ED A0 80` and
 `EF BF BD` as `"\uFFFD"`.
 
@@ -266,14 +288,14 @@ Mathlib intervals, so their endpoints are exact.
 
 | Predicate | Meaning | Example (all proved) |
 | --- | --- | --- |
-| `CoversCodeRange d lo hi` | every scalar value in `[lo, hi]` is decoded (surrogates excluded) | `uint32Char` covers `0..10FFFF` |
+| `CoversCodeRange d lo hi` | every scalar value in `[lo, hi]` is decoded (surrogates excluded) | `uint32Char` covers `0..10FFFF`; each core EBCDIC page covers `0..255` (`coversCodeRange_ebcdic_core`) |
 | `DenseBelow S N` | `Set.Iio N ⊆ S` | `DenseBelow (codes natChar) 0xD800`, but not `0xD801` (`not_denseBelow_codes_natChar`) |
 | `DenseOnIcc S lo hi` | `Set.Icc lo hi ⊆ S` | `denseOnIcc_codes_natChar : DenseOnIcc (codes natChar) 0xE000 0x10FFFF` |
 | `DenseBelowExceptZero S N` | `Set.Ioo 0 N ⊆ S`, for codes that reserve 0 | |
 | `HasRun S len` | some `Set.Ico lo (lo + len) ⊆ S` | `hasRun_of_denseBelow` |
 | exact code set | | `codes asciiByte = Set.Iio 128`, `codes (some ∘ uint8Latin1) = Set.Iio 256`, `codes uint16Char = Set.Iio 0x10000 ∩ scalarValues` |
 | `CoversText d s` | every character of `s` is decodable | `Latin.hexUpper` covers `"C0FFEE"` (#9762) |
-| `CoversNul d`, `TextCoversNul d` | NUL can be produced | Latin-1, UTF-8 (`textCoversNul_utf8Dec`), `nulAlias`. Not `Hebrew.withFinals` (#9762) |
+| `CoversNul d`, `TextCoversNul d` | NUL can be produced | Latin-1, UTF-8 (`textCoversNul_utf8Dec`), `nulAlias`, every EBCDIC page (`coversNul_ebcdic`). Not `Hebrew.withFinals` (#9762) |
 | `UniqueRep d c` | exactly one input decodes to `c` | `nulAlias` represents NUL twice (`not_uniqueRep_nul`) and everything else once |
 
 UCS-2 is the standard pitfall: `uint16Char` misses every supplementary character
@@ -284,8 +306,8 @@ rejects `C0 80` as overlong.
 ## Feature and variant matrix
 
 "Proved" means a Lean theorem checked by the kernel. "Checked" means a `#guard` evaluation; see
-[What the evidence is](#what-the-evidence-is). A blank TextDecoder column means that the family
-has the decoder *type* but no theorem places it in the extension order.
+[What the evidence is](#what-the-evidence-is). A dash in the relation column means that no theorem
+places that decoder in the extension order.
 
 ### Unicode encoding forms and schemes
 
@@ -308,15 +330,18 @@ has the decoder *type* but no theorem places it in the extension order.
 
 ### Legacy charsets (#9764)
 
-All are strict (no replacement mode) and have type `List UInt8 → Option String`.
+All are strict (no replacement mode). `Silmaril.Formats.Charsets.TextDecoder` turns a table into
+a `ByteTextDecoder`, a `PCharDecoder`, a `FixedDecoder` and an element of `ByteTextOrder`
+(`SingleByte.toByteTextDecoder`, `CodewordDecoder.toPCharDecoder`, …), and `byteTextDecoders`
+lists all 42 by name.
 
-| Charset | Variants | Total | Injective | Evidence |
-| --- | --- | --- | --- | --- |
-| ISO/IEC 8859-*N* | parts 1–11, 13–16 (no part 12) | parts 1, 2, 4, 5, 9, 10, 13–16. Parts 3, 6, 7, 8 and 11 have 7, 45, 3, 36 and 8 unassigned bytes | every part | proved by `decide +kernel` over the generated tables; `00..9F` maps to `U+0000..U+009F` |
-| windows-1252 | `microsoft` (5 bytes undefined), `whatwg` (total, C1 controls at those bytes) | WHATWG only | both | proved |
-| IBM EBCDIC | 037, 273, 277, 278, 280, 284, 285, 297, 500, 871, 1047, 1140–1149 | all 21 | all 21 | proved; the 11 core pages are permutations of Latin-1 (`latin1Perm`) |
-| UTF-EBCDIC (UTR #16) | one | no | — | table facts proved; round trip over all 1,112,064 scalars *checked* |
-| Shift_JIS | `jisX0208`, `windows31j`, `whatwg` profiles | no | — | pointer corners proved; whole-table counts and digests *checked*; decode-only |
+| Charset | Variants | Total | Unique rep. | In the decoder order | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| ISO/IEC 8859-*N* | parts 1–11, 13–16 (no part 12) | parts 1, 2, 4, 5, 9, 10, 13–16. Parts 3, 6, 7, 8 and 11 have 7, 45, 3, 36 and 8 unassigned bytes | every part (`injOnDom_iso8859`) | 8859-1 `= latin1Dec`; all `≥ asciiDec` | proved by `decide +kernel` over the generated tables; `00..9F` maps to `U+0000..U+009F` |
+| windows-1252 | `microsoft` (5 bytes undefined), `whatwg` (total, C1 controls at those bytes) | WHATWG only | both | both `≥ asciiDec`; WHATWG maximal | proved |
+| IBM EBCDIC | 037, 273, 277, 278, 280, 284, 285, 297, 500, 871, 1047, 1140–1149 | all 21 | all 21 (`injOnDom_ebcdic`) | all maximal; not `≥ asciiDec` (IBM037); core pages `≅` Latin-1 as character decoders | proved |
+| UTF-EBCDIC (UTR #16) | one | no | not stated | renames into `natCharDec` | table facts proved; round trip over all 1,112,064 scalars *checked* |
+| Shift_JIS | `jisX0208`, `windows31j`, `whatwg` profiles | no | not stated | `windows31j`, `whatwg` `≥ asciiDec`; `jisX0208` not | pointer corners and the ASCII relations proved; whole-table counts and digests *checked*; decode-only |
 
 ### Alphabets (#9762)
 
@@ -358,10 +383,10 @@ Sources and hashes are listed on each family page and in [references.bib](../../
 
 Across families:
 
-- **No bridge theorems for legacy charsets.** `Iso8859.decode p`, `Windows1252.*.decode`,
-  `Ebcdic.decode cp`, `UtfEbcdic.decode` and `ShiftJis.decode p` have the `ByteTextDecoder`
-  type, but #9764 does not import the foundation. Nothing yet proves, for example,
-  `Iso8859.decode .p1 = latin1Dec` or `asciiDec ≤ Windows1252.whatwg.decode`.
+- **Multi-byte legacy decoders are only partly placed.** UTF-EBCDIC and Shift_JIS have no
+  `InjOnDom` theorem, and no theorem relates UTF-EBCDIC to `utf8Dec` or Shift_JIS profiles to each
+  other in the extension order. Their codeword decoders rename into `natCharDec`, which says
+  nothing about uniqueness.
 - **Segmenting byte decoders are not factored through `concat`.** No theorem says that
   `utf8Dec` is "segment into codewords, then `concatOpt utf8Codeword`". The same holds for
   `CodewordDecoder.decode`.
@@ -397,15 +422,16 @@ pages are not included.
 
 ## Checking
 
-Every snippet in this guide was compiled with `lake env lean -DwarningAsError=true` against a
-local merge of `main` (`6495382d56`) with the closed #9755 (`796fd15f8c`, which contained #9743 and the adapters now in #9793), #9762
-(`824be3659d`) and #9764 (`2bc85708e2`). The snippets are not yet part of a module that CI
-builds; recompile them after the prerequisite pull requests merge.
+The Lean snippets in this guide are compiled by CI in
+[`Silmaril.Formats.TextDecoder.GuideExamples`](../../../Silmaril/Formats/TextDecoder/GuideExamples.lean);
+keep the two in sync. The exception is the Unicode adapter snippets (#9793), which join that
+module once #9793 merges. Until then they were compiled with `lake env lean -DwarningAsError=true`
+against a local merge of `main` (`e74a5f02c5`) with #9793 (`424f4bdd5e`).
 
 ```sh
-lake build --wfail Silmaril.Formats.TextDecoder.Examples
-lake build --wfail Silmaril.Formats.Unicode.Tests            # after #9793
-lake build --wfail Silmaril.Formats.Alphabets.Examples       # after #9762
-lake build --wfail Silmaril.Formats.Charsets.ShiftJis.Tests  # after #9764
+lake build --wfail Silmaril.Formats.TextDecoder.GuideExamples Silmaril.Formats.TextDecoder.Examples
+lake build --wfail Silmaril.Formats.Alphabets.Examples
+lake build --wfail Silmaril.Formats.Charsets.TextDecoder.Tests Silmaril.Formats.Charsets.ShiftJis.Tests
+lake build --wfail Silmaril.Formats.Unicode.Tests
 scripts/check-layout.sh
 ```
