@@ -2,13 +2,13 @@
   "claim_verification_status": "verified_against_lean_diff",
   "jq_version_output": "jq-1.8.1",
   "profile_counts": {
-    "all": 213,
+    "all": 217,
     "lean-cli-codec-identity": 53,
     "lean-cli-codec-stream-identity": 55,
-    "lean-e2e-apps-jq": 186,
-    "lean-query-core": 122,
-    "upstream-divergent": 14,
-    "upstream-unsupported": 13
+    "lean-e2e-apps-jq": 190,
+    "lean-query-core": 126,
+    "upstream-divergent": 15,
+    "upstream-unsupported": 12
   },
   "release_sha256sums": {
     "jq-1.8.1.tar.gz": "2be64e7129cecb11d5906290eba10af694fb9e3e7f9fc208a311dc33ca837eb0",
@@ -25,9 +25,9 @@
       "sha256": "218c8e366c078dcbc29a07323aebf39b4af5e99064b8f76b1e7cbe9232aff0f7"
     },
     "query": {
-      "count": 139,
+      "count": 143,
       "path": "fixtures/query.jsonl",
-      "sha256": "1d92854ade22d621394aa1e586d93e1403b1a31cd1c39d7b8d74f24bdbdc7d4c"
+      "sha256": "e6469eff225a3d1685c8132862c9225923f013709825f85fe0c09fe5fcb921ca"
     }
   },
   "upstream_repo": "jqlang/jq",

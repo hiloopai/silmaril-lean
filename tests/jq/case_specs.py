@@ -185,6 +185,19 @@ QUERY_CASES: list[CaseSpec] = [
     qcase("q.ctrl.not", "control_flow", "not on falsy and truthy values", "[null, false, true, 0, \"\", []] | map(not)", "null"),
     qcase("q.ctrl.reduce", "control_flow", "reduce aggregation (#9744)", "reduce .[] as $x (0; . + $x)", "[1,2,3,4]"),
     qcase("q.ctrl.foreach", "control_flow", "foreach stateful stream fold with extract (#9744)", "[foreach .[] as $x (0; . + $x; [., $x])]", "[1,2,3]"),
+    qcase("q.ctrl.label_break_trunc", "control_flow", "label/break truncates stream preserving prior outputs (#9885)", "[label $out | (1, 2, break $out, 3)]", "null"),
+    qcase("q.ctrl.label_nested_scope", "control_flow", "Nested label scopes break only to matching label (#9885)", "[label $outer | (1, (label $inner | (2, break $inner, 3)), 4, break $outer, 5)]", "null"),
+    qcase("q.ctrl.label_foreach_break", "control_flow", "Early break inside foreach preserves emitted prefix (#9885)", "[label $out | foreach .[] as $x (0; . + $x; if . > 3 then break $out else . end)]", "[1,2,3,4]"),
+    qcase("q.ctrl.label_try_catch", "control_flow", "try/catch intercepts break signal in jq 1.8.1 (#9885)", '[label $out | try (1, break $out, 2) catch "caught"]', "null"),
+    qcase(
+        "q.ctrl.break_unbound_diverge",
+        "control_flow",
+        "Unbound break $missing: runtime exit 5 in Lean vs compile error exit 3 in jq 1.8.1 (#9885)",
+        "break $missing",
+        "null",
+        query_core="diverges",
+        divergence_reason="Unbound break $missing is reported as a runtime EvalError.breakLabel (exit 5) in Formats.Jq rather than a compile-time error (exit 3) in jq 1.8.1.",
+    ),
 
     # --- comparisons ---
     qcase("q.cmp.type_order", "comparisons", "jq total order across JSON types", '[null < false, false < true, true < 0, 0 < "", "" < [], [] < {}]', "null"),
@@ -422,15 +435,6 @@ QUERY_CASES: list[CaseSpec] = [
         "1",
         query_core="unsupported",
         divergence_reason="module/import/include are explicitly rejected with ParseError.unsupported in Formats.Jq.",
-    ),
-    qcase(
-        "q.unsup.label_break",
-        "unsupported_query",
-        "Non-local control flow label/break",
-        "label $out | (1, break $out, 2)",
-        "null",
-        query_core="unsupported",
-        divergence_reason="label/break is explicitly rejected with ParseError.unsupported in Formats.Jq.",
     ),
     qcase(
         "q.unsup.path_slice",
