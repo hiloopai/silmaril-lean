@@ -62,17 +62,44 @@ region (whose deps include `Semantics`).
 * `annotate_of_assembles`: annotation keeps every declaration.
 * `assembles_rawProfile_iff` and `entryRel_bytesProfile` cover the two instantiations.
 
+## HTML profile and the MASL producer (`Silmaril.Markup.Tile`)
+
+The `Markup` leaf region (deps `Formats`, `Parse`) instantiates the seam end to end:
+
+* `htmlExec` is a one-kind `ExecProfile`. Its parser object is `Markup.Html.htmlParserObj`
+  (`htmlExec_obj`, by `rfl`). A resource is classified as HTML exactly when its declared media
+  type is `text/html`, the same rule `adaptResource` uses with `htmlResourceParser`. Every other
+  resource is unclassified and stays raw.
+* `inputOf` turns the `RawTile` of the MASL producer `Formats.WebTiles.parseRawTile` into a
+  `TileInput RawResource`. The acquisition key is the producer's `RawResource`, so the MASL path,
+  CID, full metadata value, media type and acquired bytes stay attached. `resolveRaw` reads the
+  bytes the producer already acquired.
+* `load? mode lookup bytes` runs the pipeline: manifest bytes, then producer validation and
+  acquisition through the caller's `ResourceLookup`, then assembly. `LoadError` separates
+  producer errors (invalid manifest, missing resource) from assembly errors.
+* The theorems are:
+  * `entry_unclassified`, `entry_strict_reject` and `entry_rawFallback_reject`: the contract for
+    HTML resources;
+  * `entry_of_adaptResource`: a typed `adaptResource` result is the seam's typed entry;
+  * `load?_sound`: a successful load is a producer result plus a relational assembly;
+  * `load?_annotated`: every producer resource stays beside its entry.
+* `Markup.Tile.Examples` renders a MASL manifest to bytes and runs `load?` with `#guard`. The
+  checks cover typed HTML, a raw PNG, strict failure on a rejected `text/html` resource, explicit
+  raw fallback, a producer-reported missing resource, and the metadata kept with each entry. The
+  resource-level contract is also checked in the kernel.
+
+No CID is checked against its bytes; the lookup stays the caller's acquisition boundary.
+
 ## Limits and follow-ups
 
-* Manifest readers aren't included. A MASL reader (e.g. one built on `Masl.tileWith?` and its
-  link profiles), CAR and AT blob acquisition produce a `TileInput` and a `Resolver`. Resolver
+* The seam itself includes no manifest reader. The MASL producer (`parseRawTile`, strict
+  authoring validation with DRISL links) is connected through `Markup.Tile` above. CAR, AT blob
+  acquisition and the consumer reading `Masl.tileWith?` are not connected yet. Resolver
   integrity (for example `Masl.verifiedAcquisition`) is the caller's obligation and isn't
   asserted here.
-* Concrete resource adapters aren't included: HTML, ECMAScript, XML/SVG and CSS are separate
-  follow-ups. Each adds a kind and a `ParserObj` to a profile. No module in `Formats` can import
-  `Parse` (a region cycle), so the adapters for `Parse` parsers need a legal home. The candidates
-  are a new leaf integration region, or a direct `Formats` dependency of `Parse`. Either is its
-  own `regions.toml` change.
+* HTML is the only concrete resource kind (`Markup.Tile`). ECMAScript, XML/SVG and CSS profiles
+  are follow-ups: each adds a kind and a `ParserObj`. Profiles that combine parsers from `Parse`
+  and `Formats` belong in the `Markup` leaf region.
 * There are no script, document, style or rendering semantics.
 * The executable assembly needs a partial-function parser per kind. Ambiguous relational parsers
   use `Assembles` directly.
