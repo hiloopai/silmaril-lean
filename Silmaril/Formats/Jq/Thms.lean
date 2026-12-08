@@ -296,8 +296,15 @@ theorem parse_update_set :
     parse ".a = .b" =
       .ok (.update .set (.field .identity "a" false) (.field .identity "b" false)) := rfl
 
-theorem parse_unsupported_div_assign :
-    parse ".a /= 2" = .error (.unsupported "update/assignment operator (/=)") := rfl
+theorem parse_div_mod :
+    parse "10 / 4 + 10 % 3" =
+      .ok (.binOp .add
+            (.binOp .div (.lit (.number (Num.ofNat 10))) (.lit (.number (Num.ofNat 4))))
+            (.binOp .mod (.lit (.number (Num.ofNat 10))) (.lit (.number (Num.ofNat 3))))) := rfl
+
+theorem parse_div_mod_assign :
+    parse ".a /= 2" =
+      .ok (.update .div (.field .identity "a" false) (.lit (.number (Num.ofNat 2)))) := rfl
 
 theorem parse_recurse_dotdot :
     parse ".." = .ok (.builtin "recurse" []) := rfl

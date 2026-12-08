@@ -62,6 +62,8 @@ private meta def quoteBinOp : BinOp → Lean.Expr
   | .add => Lean.mkConst ``BinOp.add
   | .sub => Lean.mkConst ``BinOp.sub
   | .mul => Lean.mkConst ``BinOp.mul
+  | .div => Lean.mkConst ``BinOp.div
+  | .mod => Lean.mkConst ``BinOp.mod
 
 private meta def jqExprTy : Lean.Expr :=
   Lean.mkConst ``Silmaril.Formats.Jq.Expr
@@ -88,6 +90,8 @@ private meta def quoteAssignOp : AssignOp → Lean.Expr
   | .add => Lean.mkConst ``AssignOp.add
   | .sub => Lean.mkConst ``AssignOp.sub
   | .mul => Lean.mkConst ``AssignOp.mul
+  | .div => Lean.mkConst ``AssignOp.div
+  | .mod => Lean.mkConst ``AssignOp.mod
   | .definedOr => Lean.mkConst ``AssignOp.definedOr
 
 private meta partial def quoteExpr : Silmaril.Formats.Jq.Expr → Lean.Expr

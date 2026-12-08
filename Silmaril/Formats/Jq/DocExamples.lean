@@ -82,14 +82,14 @@ private def rfcDoc : Silmaril.Formats.Json.Tree.Rfc :=
 #guard match parse "label $x | break $x" with
   | .error (.unsupported "label/break") => true
   | _ => false
-#guard match parse ".a /= 2" with
-  | .error (.unsupported "update/assignment operator (/=)") => true
+#guard match parse "$__loc__" with
+  | .error (.unsupported "$__loc__") => true
   | _ => false
 #guard match parse "module {}; ." with
   | .error (.unsupported "module directive") => true
   | _ => false
-#guard match parse "1 / 2" with
-  | .error (.unsupported "division operator (/)") => true
+#guard match parse "import \"m\" as m; ." with
+  | .error (.unsupported "import directive") => true
   | _ => false
 
 /-! ## 6. Scoped `jq"..."`, `jq_cert"..."`, `jq_eval`, cache reuse, and `@[jq_eval]` hooks -/

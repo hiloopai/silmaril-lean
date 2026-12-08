@@ -293,4 +293,18 @@ theorem eval_format_html_lean :
     Outcome.pure (JsonCarrier.mkString (V := Lean.Json) "&lt;a&gt;&amp;b") := by
   jq_eval
 
+/-! ## 12. Kernel-checked `/` and `%` with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `10 / 4` (pinned `jq-1.8.1`: `2.5`). -/
+theorem eval_div_exact_lean :
+    eval Env.empty jq"10 / 4" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) ⟨25, -1⟩) := by
+  jq_eval
+
+/-- Kernel-checked `10 % 3` (pinned `jq-1.8.1`: `1`). -/
+theorem eval_mod_exact_lean :
+    eval Env.empty jq"10 % 3" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 1)) := by
+  jq_eval
+
 end Silmaril.Formats.Jq.SyntaxExamples

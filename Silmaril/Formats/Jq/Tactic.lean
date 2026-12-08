@@ -273,6 +273,14 @@ variable {V : Type} [JsonCarrier V]
     eval env (.binOp .mul lhs rhs) v =
       (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .mul a b)) := rfl
 
+@[jq_eval] theorem eval_binOp_div_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .div lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .div a b)) := rfl
+
+@[jq_eval] theorem eval_binOp_mod_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .mod lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .mod a b)) := rfl
+
 @[jq_eval] theorem eval_neg_step (env : Env V) (inner : Expr) (v : V) :
     eval env (.neg inner) v =
       (eval env inner v).bind (fun x =>
@@ -632,7 +640,9 @@ attribute [jq_eval]
   sortStrings insertStringSorted sortEntries insertEntrySorted
   compareVal compareValFuel compareListFuel compareStringLists eqVal defaultValueDepth
   Num.ofInt Num.ofNat Num.neg Num.abs Num.scalePow10 Num.cmp Num.equiv
-  Num.add Num.sub Num.mul Num.truncInt Num.floorInt Num.ceilInt
+  Num.add Num.sub Num.mul Num.div? Num.divFracLoop Num.defaultDivPrecision Num.mod?
+  Num.truncInt Num.floorInt Num.ceilInt
+  splitStringOn splitStringOn.go dropPrefixChars
   LawfulJsonCarrier.view_mkNull LawfulJsonCarrier.view_mkBool
   LawfulJsonCarrier.view_mkString LawfulJsonCarrier.view_mkArray
 

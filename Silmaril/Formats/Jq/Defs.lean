@@ -88,8 +88,8 @@ def featureChecklist : List FeatureEntry :=
       "Short-circuiting and/or, optional else (defaults to .), defined-or (//) over truthy streams."⟩,
     ⟨"Total-order comparisons (==, !=, <, <=, >, >=)", .supported,
       "Exact jq type order: null < false < true < number < string < array < object."⟩,
-    ⟨"Arithmetic (+, -, *, unary -)", .supported,
-      "Includes jq overloading: + on numbers/strings/arrays/objects/null, - on numbers/arrays, * on numbers/strings/objects."⟩,
+    ⟨"Arithmetic (+, -, *, /, %, unary -)", .diverges,
+      "Includes jq overloading: + on numbers/strings/arrays/objects/null, - on numbers/arrays, * on numbers/strings/objects, / on numbers and strings (split), % on truncated integers (C-style remainder). Exact finite decimals (Num); non-terminating / truncates at defaultDivPrecision (16) fractional digits (NOT IEEE-754 binary64)."⟩,
     ⟨"Core builtins (type, length, keys, keys_unsorted, values, has, map, first, last, reverse, error)",
       .supported,
       "Extensible via Expr.builtin."⟩,
@@ -100,9 +100,9 @@ def featureChecklist : List FeatureEntry :=
       "Supports reduce E as P (init; update) and foreach E as P (init; update [; extract]) with full destructuring, multi-output updates/extracts, and jq 1.8.1 empty-update null reset."⟩,
     ⟨"Scoped user-defined filters (def f: ...; ... and def f(a; $b): ...; ...)", .diverges,
       "Supports arity overloading, lexical closures, shadowing, call-by-name filter params (f), call-by-value params ($x), and bounded recursion with explicit call-depth fuel (defaultCallFuel := 64; NOT unbounded recursion — exceeding fuel returns EvalError.callDepthExceeded)."⟩,
-    ⟨"Path tracking and update/assignment (path, getpath, setpath, delpaths, del, |=, =, +=, -=, *=, //=)",
+    ⟨"Path tracking and update/assignment (path, getpath, setpath, delpaths, del, |=, =, +=, -=, *=, /=, %=, //=)",
       .diverges,
-      "Typed JqPath (field/index segments), auto-vivification, null-padding, reverse-index multi-deletion, |= empty deletion, and original-root RHS for =/+=/-=/*=//=. Slice path segments ({\"start\",\"end\"}) and /=, %= are deferred."⟩,
+      "Typed JqPath (field/index segments), auto-vivification, null-padding, reverse-index multi-deletion, |= empty deletion, and original-root RHS for =/+=/-=/*=//=/%=/ //=. Slice path segments ({\"start\",\"end\"}) are deferred."⟩,
     ⟨"Recursive descent (.., recurse, recurse(f), recurse(f; cond)) with path tracking",
       .diverges,
       "Pre-order DFS over containers integrated with path(..), .. |= ..., and del(.. | ...). Bounded by defaultValueDepth (256) for ../recurse and defaultCallFuel (64) for recurse(f)/recurse(f; cond) (exceeding fuel returns EvalError.callDepthExceeded)."⟩,
@@ -110,7 +110,7 @@ def featureChecklist : List FeatureEntry :=
       .diverges,
       "Supports @text, @json, @base64, @base64d, @uri, @urid, @html, @csv, @tsv, @sh and arbitrarily nested string interpolation. @base64d/@urid use strict UTF-8 (String.fromUTF8?); @json renders Num exact decimals."⟩,
     ⟨"Numeric representation", .diverges,
-      "Uses exact arbitrary-precision finite decimals (Num); no IEEE-754 float64 truncation, NaN, or Infinity. Division (/) and modulo (%) are deferred."⟩,
+      "Uses exact arbitrary-precision finite decimals (Num); no IEEE-754 float64 truncation, NaN, or Infinity. Division (/) uses exact terminating decimal long division up to defaultDivPrecision (16) fractional digits (truncating non-terminating quotients); modulo (%) truncates both operands toward zero without int64 overflow."⟩,
     ⟨"Lean.Json carrier object key order", .diverges,
       "Lean.Json.obj stores keys in Ord String tree order, so .[] and keys_unsorted emit sorted order on Lean.Json; Json.Tree.Rfc preserves insertion order."⟩,
     ⟨"Json.Tree.Rfc unpaired UTF-16 surrogates", .diverges,
@@ -119,12 +119,10 @@ def featureChecklist : List FeatureEntry :=
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
     ⟨"Non-local control flow (label/break)", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
-    ⟨"Division/modulo assignment (/=, %=)", .unsupported,
-      "Explicitly rejected by parser with ParseError.unsupported."⟩,
     ⟨"$__loc__ source location object", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
-    ⟨"Division (/), modulo (%), regexes, math/date/I/O builtins, input/inputs", .unsupported,
-      "Deferred to follow-up slices; division/modulo rejected at parse time."⟩ ]
+    ⟨"Regexes, math/date/I/O builtins, input/inputs", .unsupported,
+      "Deferred to follow-up slices."⟩ ]
 
 /-! ## Exact decimal numbers (`Num`) -/
 
@@ -203,6 +201,46 @@ def floorInt (x : Num) : Int :=
 /-- Ceiling toward `+∞` (used by `jq` slice end `.[a:b]`). -/
 def ceilInt (x : Num) : Int :=
   -(floorInt (neg x))
+
+/-- Default maximum fractional digits produced by `Num.div?` for non-terminating decimal quotients.
+Explicitly NOT IEEE-754 binary64: exact for terminating decimals up to this precision,
+truncated at `defaultDivPrecision` fractional digits otherwise. -/
+def defaultDivPrecision : Nat := 16
+
+/-- Decimal long division helper: extends quotient `q` with remainder `r` modulo `den` (`den > 0`)
+for up to `steps` additional fractional digits, stopping early when `r = 0`. -/
+def divFracLoop (den : Nat) : Nat → Nat → Nat → Int → Num
+  | 0, q, _, exp => ⟨Int.ofNat q, exp⟩
+  | steps + 1, q, r, exp =>
+    if r == 0 then ⟨Int.ofNat q, exp⟩
+    else
+      let r10 := r * 10
+      divFracLoop den steps (q * 10 + r10 / den) (r10 % den) (exp - 1)
+
+/-- Decimal division `x / y` (returns `none` on division by zero).
+Exact for terminating decimals within `maxFracDigits`; truncates non-terminating quotients
+at `maxFracDigits` fractional digits (not IEEE-754 binary64). -/
+def div? (x y : Num) (maxFracDigits : Nat := defaultDivPrecision) : Option Num :=
+  if y.mantissa == 0 then none
+  else if x.mantissa == 0 then some (ofNat 0)
+  else
+    let neg := (x.mantissa < 0) != (y.mantissa < 0)
+    let num := x.mantissa.natAbs
+    let den := y.mantissa.natAbs
+    let baseExp := x.exponent - y.exponent
+    let res := divFracLoop den maxFracDigits (num / den) (num % den) baseExp
+    some (if neg then Num.neg res else res)
+
+/-- Truncated integer modulo matching `jq` 1.8.1 (`%` truncates both operands toward zero
+and returns the C-style remainder with the dividend's sign; returns `none` if divisor truncates to 0).
+Uses arbitrary-precision `Int` (no `int64` overflow). -/
+def mod? (x y : Num) : Option Num :=
+  let a := truncInt x
+  let b := truncInt y
+  if b == 0 then none
+  else
+    let r := Int.ofNat (a.natAbs % b.natAbs)
+    some (ofInt (if a < 0 then -r else r))
 
 /-- Exact conversion to `Lean.JsonNumber`. -/
 def toLeanJsonNumber (x : Num) : Lean.JsonNumber :=
@@ -479,6 +517,8 @@ inductive BinOp where
   | add
   | sub
   | mul
+  | div
+  | mod
 deriving DecidableEq, Repr, Inhabited
 
 /-- Key specification inside an object constructor `{ ... }`. -/
@@ -537,6 +577,8 @@ inductive AssignOp where
   | add
   | sub
   | mul
+  | div
+  | mod
   | definedOr
 deriving DecidableEq, BEq, Repr, Inhabited
 
@@ -1097,6 +1139,14 @@ mutual
         match parseOr fuel rest with
         | .error e => .error e
         | .ok (rhs, rest') => .ok (.update .mul lhs rhs, rest')
+      | .ok (lhs, .assignOp "/=" :: rest) =>
+        match parseOr fuel rest with
+        | .error e => .error e
+        | .ok (rhs, rest') => .ok (.update .div lhs rhs, rest')
+      | .ok (lhs, .assignOp "%=" :: rest) =>
+        match parseOr fuel rest with
+        | .error e => .error e
+        | .ok (rhs, rest') => .ok (.update .mod lhs rhs, rest')
       | .ok (lhs, .assignOp "//=" :: rest) =>
         match parseOr fuel rest with
         | .error e => .error e
@@ -1185,8 +1235,14 @@ mutual
       match parseUnary fuel rest with
       | .error e => .error e
       | .ok (rhs, rest') => parseMulTail fuel (.binOp .mul lhs rhs) rest'
-    | _, _, .slash :: _ => .error (.unsupported "division operator (/)")
-    | _, _, .percent :: _ => .error (.unsupported "modulo operator (%)")
+    | fuel + 1, lhs, .slash :: rest =>
+      match parseUnary fuel rest with
+      | .error e => .error e
+      | .ok (rhs, rest') => parseMulTail fuel (.binOp .div lhs rhs) rest'
+    | fuel + 1, lhs, .percent :: rest =>
+      match parseUnary fuel rest with
+      | .error e => .error e
+      | .ok (rhs, rest') => parseMulTail fuel (.binOp .mod lhs rhs) rest'
     | _, lhs, rest => .ok (lhs, rest)
 
   /-- Unary `- Term` (matches `jq`'s `'-' Term`). -/
@@ -1717,6 +1773,29 @@ def repeatString (s : String) : Nat → String
   | 0 => ""
   | n + 1 => s ++ repeatString s n
 
+/-- Check whether `prefixCs` is a prefix of `cs`, returning the remaining tail if so. -/
+def dropPrefixChars : List Char → List Char → Option (List Char)
+  | [], cs => some cs
+  | p :: ps, c :: cs => if p == c then dropPrefixChars ps cs else none
+  | _ :: _, [] => none
+
+/-- Split `s` on non-empty separator `sep` (matching `jq` 1.8.1 string `/` semantics:
+`"" / "," = []`, `"abc" / "" = ["a", "b", "c"]`). -/
+def splitStringOn (s sep : String) : List String :=
+  if sep.isEmpty then s.toList.map String.singleton
+  else if s.isEmpty then []
+  else go (s.toList.length + 1) s.toList sep.toList [] []
+where
+  go : Nat → List Char → List Char → List Char → List String → List String
+    | 0, _, _, cur, acc => (String.ofList cur.reverse :: acc).reverse
+    | fuel + 1, cs, sepCs, cur, acc =>
+      match cs with
+      | [] => (String.ofList cur.reverse :: acc).reverse
+      | c :: rest =>
+        match dropPrefixChars sepCs (c :: rest) with
+        | some after => go fuel after sepCs [] (String.ofList cur.reverse :: acc)
+        | none => go fuel rest sepCs (c :: cur) acc
+
 def evalBinOpVal {V : Type} [JsonCarrier V] (op : BinOp) (a b : V) : Outcome V :=
   match op with
   | .eq => Outcome.pure (JsonCarrier.mkBool (eqVal a b))
@@ -1754,6 +1833,27 @@ def evalBinOpVal {V : Type} [JsonCarrier V] (op : BinOp) (a b : V) : Outcome V :
       Outcome.pure (deepMergeFuel defaultValueDepth a b)
     | _, _ =>
       Outcome.fail (.typeError s!"{typeName a} and {typeName b} cannot be multiplied")
+  | .div =>
+    match JsonCarrier.view a, JsonCarrier.view b with
+    | .number x, .number y =>
+      match Num.div? x y with
+      | some q => Outcome.pure (JsonCarrier.mkNumber q)
+      | none =>
+        Outcome.fail (.typeError "number and number cannot be divided because the divisor is zero")
+    | .string s, .string sep =>
+      Outcome.pure (JsonCarrier.mkArray ((splitStringOn s sep).map JsonCarrier.mkString))
+    | _, _ =>
+      Outcome.fail (.typeError s!"{typeName a} and {typeName b} cannot be divided")
+  | .mod =>
+    match JsonCarrier.view a, JsonCarrier.view b with
+    | .number x, .number y =>
+      match Num.mod? x y with
+      | some r => Outcome.pure (JsonCarrier.mkNumber r)
+      | none =>
+        Outcome.fail (.typeError
+          "number and number cannot be divided (remainder) because the divisor is zero")
+    | _, _ =>
+      Outcome.fail (.typeError s!"{typeName a} and {typeName b} cannot be divided (remainder)")
   | .or | .and =>
     -- Handled with short-circuiting directly in `eval`.
     Outcome.pure (JsonCarrier.mkBool false)
@@ -2538,6 +2638,12 @@ mutual
         | .mul =>
           (evalWithCall invokeFn env rhs v).bind fun rv =>
             applyBinUpdatePaths .mul v paths rv
+        | .div =>
+          (evalWithCall invokeFn env rhs v).bind fun rv =>
+            applyBinUpdatePaths .div v paths rv
+        | .mod =>
+          (evalWithCall invokeFn env rhs v).bind fun rv =>
+            applyBinUpdatePaths .mod v paths rv
         | .definedOr =>
           (evalWithCall invokeFn env rhs v).bind fun rv =>
             applyDefinedOrPaths v paths rv

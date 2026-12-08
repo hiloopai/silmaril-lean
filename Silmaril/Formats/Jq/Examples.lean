@@ -377,6 +377,44 @@ private def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
   | .ok { outputs := [], error? := some (.typeError "unknown is not a valid format") } => true
   | _ => false
 
+/-! ## Division (`/`), modulo (`%`), string splitting, and `/=`, `%=` assignments -/
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean "[10 / 4, 10 / 2, 1 / 8, -7 / 2, 0 / 5]" .null ==
+  some [jArr [ .num ⟨25, 1⟩, jNum 5, .num ⟨125, 3⟩, .num ⟨-35, 1⟩, jNum 0 ]]
+
+-- Non-terminating decimal division truncates at `defaultDivPrecision` (16) fractional digits (NOT binary64).
+#guard runOkLean "1 / 3" .null == some [.num ⟨3333333333333333, 16⟩]
+
+-- Division by zero returns a runtime type error.
+#guard
+  match run "1 / 0" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+
+-- Truncated integer modulo (`%`) matches `jq` 1.8.1 sign and truncation semantics.
+#guard runOkLean "[10 % 3, -10 % 3, 10 % -3, -10 % -3, 5.9 % 2.1]" .null ==
+  some [jArr [jNum 1, jNum (-1), jNum 1, jNum (-1), jNum 1]]
+
+-- Modulo by zero returns a runtime type error.
+#guard
+  match run "10 % 0" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+
+-- String splitting via `/`.
+#guard runOkLean "[\"a,b,c\" / \",\", \"abc\" / \"\", \"\" / \",\", \"a--b--c\" / \"--\"]" .null ==
+  some [jArr [ jArr [.str "a", .str "b", .str "c"],
+               jArr [.str "a", .str "b", .str "c"],
+               jArr [],
+               jArr [.str "a", .str "b", .str "c"] ]]
+
+-- `/=` and `%=` update assignments.
+#guard runOkLean ".a /= 4" (jObj [("a", jNum 10)]) == some [jObj [("a", .num ⟨25, 1⟩)]]
+#guard runOkLean ".a %= 3" (jObj [("a", jNum 10)]) == some [jObj [("a", jNum 1)]]
+#guard runOkLean ".a /= \",\"" (jObj [("a", .str "x,y")]) ==
+  some [jObj [("a", jArr [.str "x", .str "y"])]]
+
 /-! ## Carrier agreement and key-order fidelity on `Silmaril.Formats.Json.Tree.Rfc` -/
 
 private def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=
