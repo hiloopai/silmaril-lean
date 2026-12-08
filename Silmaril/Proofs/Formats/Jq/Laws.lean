@@ -99,14 +99,20 @@ theorem flatMapList_bind {U V W : Type} (xs : List U)
   | cons x xs ih =>
     simp [Outcome.flatMapList, bind_append, ih]
 
+theorem bind_eq {V W : Type} (a : Outcome V) (f : V → Outcome W) :
+    a.bind f =
+      let res := Outcome.flatMapList f a.outputs
+      match res.error? with
+      | some e => { outputs := res.outputs, error? := some e }
+      | none => { outputs := res.outputs, error? := a.error? } := rfl
+
 theorem bind_assoc {U V W : Type} (a : Outcome U)
     (f : U → Outcome V) (g : V → Outcome W) :
     (a.bind f).bind g = a.bind (fun x => (f x).bind g) := by
   cases a with
   | mk oa ea =>
-    have h := flatMapList_bind oa f g
-    conv_rhs => unfold Outcome.bind
-    rw [← h]
+    rw [bind_eq (Outcome.mk oa ea) (fun x => (f x).bind g)]
+    rw [← flatMapList_bind oa f g]
     dsimp only [Outcome.bind]
     cases Outcome.flatMapList f oa with
     | mk fo fe =>
