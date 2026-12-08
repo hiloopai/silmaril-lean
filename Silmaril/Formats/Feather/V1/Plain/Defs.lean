@@ -65,13 +65,14 @@ def utf8Text (input : KBytes) (array : PrimitiveArray) (start index : Nat) : Opt
 def utf8Cell (input : KBytes) (array : PrimitiveArray) (start index : Nat) : Option Value :=
   if validAt input array start index then (utf8Text input array start index).map .utf8 else none
 
-/-- The byte width of a modelled integer type. `utf8` has no fixed width. -/
+/-- The byte width of a fixed-width type. `bool` is bit-packed and `utf8` is
+variable-width; both have width 0 here. -/
 def intWidth : ValueType → Nat
   | .int8 | .uint8 => 1
   | .int16 | .uint16 => 2
-  | .int32 | .uint32 => 4
-  | .int64 | .uint64 => 8
-  | .utf8 => 0
+  | .int32 | .uint32 | .float32 => 4
+  | .int64 | .uint64 | .float64 => 8
+  | .utf8 | .bool => 0
 
 /-- The types this profile admits as PLAIN columns. The shared carrier has
 cells only for `int32` and `utf8`; `int8`, `int16` and `int64` occur only as
@@ -92,6 +93,7 @@ def totalBytesOf (input : KBytes) (array : PrimitiveArray) (start : Nat) : Nat :
   match array.type with
   | .utf8 => bitmapLength array + paddedLength (4 * (array.length + 1)) +
       paddedLength (offsetAt input array start array.length)
+  | .bool => bitmapLength array + paddedLength ((array.length + 7) / 8)
   | type => bitmapLength array + paddedLength (intWidth type * array.length)
 
 def cellAt (input : KBytes) (array : PrimitiveArray) (start index : Nat) : Option Value :=

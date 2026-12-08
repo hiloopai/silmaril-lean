@@ -4,16 +4,23 @@ public import Silmaril.Formats.Feather.V1.Plain.Defs
 
 @[expose] public section
 
-/-! # Feather V1: fixed-width integer columns, bytes to physical columns
+/-! # Feather V1: fixed-width columns, bytes to physical columns
 
 This layer relates framed `FEA1` files to their physical columns. It does not
-use a table carrier. Each column is PLAIN and has a fixed-width integer type
-from the pinned Arrow 0.16.0 `feather.fbs`:
+use a table carrier. Each column is PLAIN and has one of these types from the
+pinned Arrow 0.16.0 `feather.fbs`:
 
 * `INT8`, `INT16`, `INT32`, `INT64` (codes 1–4);
-* `UINT8`, `UINT16`, `UINT32`, `UINT64` (codes 5–8).
+* `UINT8`, `UINT16`, `UINT32`, `UINT64` (codes 5–8);
+* `FLOAT` and `DOUBLE` (codes 9 and 10), width 4 and 8;
+* `BOOL` (code 0, the FlatBuffers default, so the type field may be elided).
 
-For a column of width `w`, in the layout of the `feather.cc` writer:
+`BOOL` values are bit-packed. After the validity bitmap, if any, comes a
+separate values bitmap of `paddedLength ((length + 7) / 8)` bytes, and slot
+`i` is bit `i % 8` of byte `i / 8`. The value bits of null slots are not
+constrained.
+
+For the other types, with width `w`, in the layout of the `feather.cc` writer:
 
 * a validity bitmap of `paddedLength ((length + 7) / 8)` bytes, least
   significant bit first, is present exactly when `null_count > 0`, and
@@ -24,9 +31,16 @@ For a column of width `w`, in the layout of the `feather.cc` writer:
   are contiguous from offset 8 up to the metadata. Padding bytes are not
   constrained.
 
-Each valid slot is a `Scalar`: Lean's own `Int8`–`Int64` or `UInt8`–`UInt64`,
-built with `ofNat` from the little-endian word, so signed types are read in
-two's complement. Null slots are `none`. Metadata is bound by
+Each valid slot is a `Scalar`:
+
+* integers: Lean's own `Int8`–`Int64` or `UInt8`–`UInt64`, built with `ofNat`
+  from the little-endian word, so signed types are two's complement;
+* `FLOAT` and `DOUBLE`: the exact IEEE 754 bit pattern as a `UInt32` or
+  `UInt64`, so NaN payloads and the sign of zero are not normalized.
+  `Float32.ofBits` and `Float.ofBits` give the Lean floats;
+* `BOOL`: a `Bool`.
+
+Null slots are `none`. Metadata is bound by
 `Metadata.MetadataAt`, so only the elided union tag is admitted here.
 
 The cross-format table carrier sits behind an adapter: `Scalar.toArrowValue`
@@ -47,7 +61,23 @@ inductive Scalar where
   | uint16 (value : UInt16)
   | uint32 (value : UInt32)
   | uint64 (value : UInt64)
+  | bool (value : Bool)
+  /-- The IEEE 754 binary32 bit pattern, kept exactly: NaN payloads and the
+  sign of zero are not normalized. -/
+  | float32 (bits : UInt32)
+  /-- The IEEE 754 binary64 bit pattern, kept exactly. -/
+  | float64 (bits : UInt64)
   deriving DecidableEq, Repr
+
+/-- The Lean `Float32` with these bits. -/
+def Scalar.toFloat32? : Scalar → Option Float32
+  | .float32 bits => some (Float32.ofBits bits)
+  | _ => none
+
+/-- The Lean `Float` (binary64) with these bits. -/
+def Scalar.toFloat? : Scalar → Option Float
+  | .float64 bits => some (Float.ofBits bits)
+  | _ => none
 
 /-- The scalar a fixed-width type gives to a little-endian word. -/
 def scalarOf : ValueType → Nat → Option Scalar
@@ -59,16 +89,31 @@ def scalarOf : ValueType → Nat → Option Scalar
   | .uint16, word => some (.uint16 (UInt16.ofNat word))
   | .uint32, word => some (.uint32 (UInt32.ofNat word))
   | .uint64, word => some (.uint64 (UInt64.ofNat word))
+  | .float32, word => some (.float32 (UInt32.ofNat word))
+  | .float64, word => some (.float64 (UInt64.ofNat word))
+  | .bool, word => some (.bool (word % 2 == 1))
   | .utf8, _ => none
 
-def fixedWidth (type : ValueType) : Bool := 0 < Plain.intWidth type
+/-- The types of this layer: every modelled type except `utf8`. -/
+def fixedWidth : ValueType → Bool
+  | .utf8 => false
+  | _ => true
+
+/-- For `bool`, the value bit of slot `index`: bit `index % 8` of byte
+`index / 8` of the values bitmap, which follows the validity bitmap. -/
+def boolBit (input : KBytes) (array : PrimitiveArray) (start index : Nat) : Nat :=
+  if (input.read (start + Plain.bitmapLength array + index / 8) 1).testBit (index % 8) then 1
+  else 0
 
 def wordAt (input : KBytes) (array : PrimitiveArray) (start index : Nat) : Nat :=
   input.read (start + Plain.bitmapLength array + Plain.intWidth array.type * index)
     (Plain.intWidth array.type)
 
 def cellAt (input : KBytes) (array : PrimitiveArray) (start index : Nat) : Option Scalar :=
-  if Plain.validAt input array start index then scalarOf array.type (wordAt input array start index)
+  if Plain.validAt input array start index then
+    match array.type with
+    | .bool => scalarOf .bool (boolBit input array start index)
+    | type => scalarOf type (wordAt input array start index)
   else none
 
 structure ColumnWire (input : KBytes) (numRows start : Nat) (column : Column)

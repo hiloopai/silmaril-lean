@@ -70,5 +70,17 @@
       "u64:uint64"
     ],
     "rows": 3
+  },
+  "boolFloat": {
+    "file": "bool-float.feather",
+    "bytes": 400,
+    "sha256": "cf5527b606571eba5b20748d9d11814af4b3b9c8edc0c5895bf4b77d8bb9d376",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "flag:bool",
+      "f32:float",
+      "f64:double"
+    ],
+    "rows": 5
   }
 }
