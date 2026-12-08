@@ -84,6 +84,23 @@
   "wat_sugar": "ok",
   "wax_fmt": "ok"
  },
+ "match_null_first.wax": {
+  "core_bytes": 243,
+  "core_sha256": "7c8dfc5889b5435ced1e312cef8434460e1432a2e3bc89d1638de2e6769fbd6e",
+  "custom": [
+   [
+    "name",
+    "42870e367fff69da5fdc0f8342f3ec9e6a529413bae4e24b26107f421cd9f9ed"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
  "match_types.wax": {
   "core_bytes": 131,
   "core_sha256": "c87dff953b6313a35d5627c8c3fe9ff4086fbb0687f77324461c9626d2e04526",
@@ -186,6 +203,10 @@
  },
  "reject_immutable_array.wax": {
   "diagnostic": "This array is immutable and cannot be assigned.",
+  "exit": 128
+ },
+ "reject_match_nullable_target.wax": {
+  "diagnostic": "Type mismatch: the first type must be a supertype of the second one.",
   "exit": 128
  },
  "reject_nullable_to_nonnull.wax": {

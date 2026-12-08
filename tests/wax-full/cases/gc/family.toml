@@ -74,6 +74,19 @@ covers = ["match", "br-on-cast", "br-on-null"]
 note = "A match with binding, non-binding, null and default arms lowers to a br_on_cast ladder."
 
 [[case]]
+file = "match_null_first.wax"
+expect = "accept"
+covers = ["match", "br-on-cast", "br-on-null", "nullable"]
+note = "A null test and a nullable cast can each precede a binding cast. Later casts recover the scrutinee, including a polymorphic source after an explicit null branch."
+
+[[case]]
+file = "reject_match_nullable_target.wax"
+expect = "reject"
+covers = ["match", "br-on-cast", "br-on-null", "subtyping"]
+error = "Type mismatch: the first type must be a supertype of the second one."
+note = "After the null test, the nullable cast target is outside the non-null scrutinee's source type."
+
+[[case]]
 file = "br_on_cast.wax"
 expect = "accept"
 covers = ["br-on-cast", "br-on-cast-fail"]

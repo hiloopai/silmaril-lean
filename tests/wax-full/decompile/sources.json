@@ -566,6 +566,13 @@
   "names": "ok",
   "roundtrip": "bytes"
  },
+ "gc/match_null_first.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
  "gc/match_types.wax": {
   "custom": "ok",
   "faithful": "bytes",

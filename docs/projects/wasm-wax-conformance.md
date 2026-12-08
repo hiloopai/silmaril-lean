@@ -373,7 +373,7 @@ Every family has accepted and rejected cases. The rejected cases are ordinary in
 | custom-descriptors | Custom descriptors | 8 | 16 | 0 | 28 |
 | exceptions | Exception handling | 11 | 11 | 0 | 20 |
 | functions | Functions, calls, imports and exports | 19 | 14 | 0 | 30 |
-| gc | GC references, structs, arrays and subtyping | 13 | 14 | 0 | 52 |
+| gc | GC references, structs, arrays and subtyping | 14 | 15 | 0 | 52 |
 | hints-metadata | Hints and metadata | 10 | 10 | 0 | 23 |
 | lexical | Lexical structure | 10 | 11 | 0 | 21 |
 | literals | Literals | 15 | 16 | 0 | 22 |
@@ -386,7 +386,7 @@ Every family has accepted and rejected cases. The rejected cases are ordinary in
 | tables-elem | Tables and element segments | 14 | 12 | 0 | 32 |
 | threads-wide | Threads, atomics and wide arithmetic | 7 | 12 | 0 | 18 |
 | utf8 | UTF-8 source text | 6 | 19 | 0 | 18 |
-| **total** | | **229** | **250** | **3** | |
+| **total** | | **230** | **251** | **3** | |
 
 Declared limits and recorded reference crashes:
 

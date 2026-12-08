@@ -1652,4 +1652,58 @@ def descInitSrc (allocation : String) : String :=
 #guard (typingIn cdOpts (descInitSrc "{descriptor(k := g) | x: k}")).all
   (· == some "137-138: The local variable 'k' has not been initialized.")
 
+/-- The first test refines the fall-through to non-null during typing. WAX v0.3.0
+still uses the nullable scrutinee for the next generated cast's source immediate. -/
+def nullThenCast (scrutinee target : String) : String :=
+  "#[export = \"f\"]\nfn f(v: " ++ scrutinee ++ ") -> i32 {\n    match v {\n" ++
+  "        null => { return 0; }\n        " ++ target ++ " => { return 1; }\n" ++
+  "        _ => { return 2; }\n    }\n}\n"
+
+-- At byte 0x2d, flag 01 in `fb 18 01 01 6e 6c` means only the source admits null.
+#guard
+  let src := nullThenCast "&?any" "&i31"
+  let wat := "(func $f (export \"f\") (param $v anyref) (result i32)\n" ++
+    "  block $default\n    block $arm_1 (result (ref i31))\n      block $arm\n" ++
+    "        local.get $v\n        br_on_null $arm\n        br_on_cast $arm_1 anyref (ref i31)\n" ++
+    "        drop\n        br $default\n      end\n      i32.const 0\n      return\n    end\n" ++
+    "    drop\n    i32.const 1\n    return\n  end\n  i32.const 2\n  return\n)\n"
+  run src == "0061736d0100000001060160016e017f03020100070501016600000a25012300024002646c02402000d500fb1801016e6c1a0c020b41000f0b1a41010f0b41020f0b002d046e616d6501040100016602060100010001760318010003000764656661756c74010561726d5f31020361726d" &&
+  (compileWat {} .wax src.toUTF8).toOption == some wat &&
+  (compileWat {} .plain src.toUTF8).toOption == some wat
+
+-- An explicit null branch inside the scrutinee still refines its result to non-null.
+#guard
+  let src := "fn f(v: &?any) -> i32 { 'nil: do { match (br_on_null 'nil v) { " ++
+    "null => { return 0; } &i31 => { return 1; } _ => { return 2; } } } 3 }"
+  (compile {} src.toUTF8).toOption.isSome &&
+  [Wat.Mode.wax, .plain].all fun mode =>
+    (compileWat {} mode src.toUTF8).toOption.any (·.contains "br_on_cast $arm_1 (ref any) (ref i31)")
+
+-- A later cast cannot widen the recovered source. Check both nullability and heap type.
+#guard [nullThenCast "&any" "&?i31", nullThenCast "&?struct" "&i31"].all fun src =>
+  (typingIn {} src).all fun e => e.any (·.endsWith "the first type must be a supertype of the second one.")
+
+-- With custom descriptors enabled, both casts are within one heap hierarchy.
+#guard [(nullThenCast "&any" "&?i31", "(ref any) i31ref"),
+        (nullThenCast "&?struct" "&i31", "structref (ref i31)")].all fun (src, types) =>
+  (compile cdOpts src.toUTF8).toOption.isSome &&
+  [Wat.Mode.wax, .plain].all fun mode =>
+    (compileWat cdOpts mode src.toUTF8).toOption.any (·.contains ("br_on_cast $arm_1 " ++ types))
+
+-- A bottom source falls back to the target heap. The next cast must admit that residual.
+#guard (typingIn {} ("fn f() -> i32 { match null { null => { return 0; } " ++
+  "&i31 => { return 1; } &struct => { return 2; } _ => { return 3; } } }")).all
+    fun e => e.any (·.endsWith "incompatible match cast operand")
+
+-- A polymorphic scrutinee survives the first cast. Each generated source
+-- falls back to its own target, even with a null test between the casts.
+#guard
+  let src := "fn f() -> i32 { match null! { &?i31 => { return 0; } null => { return 1; } " ++
+    "&eq => { return 2; } _ => { return 3; } } }"
+  [{}, cdOpts].all fun opts =>
+    (compile opts src.toUTF8).toOption.any (fun b => (hex b).contains "fb1800026d6d") &&
+    [Wat.Mode.wax, .plain].all fun mode =>
+      (compileWat opts mode src.toUTF8).toOption.any fun w =>
+        w.contains "br_on_cast $arm i31ref i31ref" && w.contains "br_on_cast $arm_2 (ref eq) (ref eq)"
+
 end Silmaril.Wasm.Wax.Full.Pipeline.Tests

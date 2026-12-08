@@ -787,6 +787,28 @@ def castBranch (G : GCEnv) (loc : Loc) (op : InferredType) (t : RefType) :
   | .null => let src := { t with nullable := true }; return (src, diffRef src t)
   | _ => fail loc "expected a reference"
 
+/-- WAX validates a match's re-lowered casts against the recovered scrutinee
+(`br_cast_compatible`). Check here so WAT emission also rejects invalid immediates.
+For a bottom source, `br_on_cast_source` substitutes each target heap in turn.
+The preceding fall-through heap must then fit the new source. -/
+def checkMatchCasts (G : GCEnv) (loc : Loc) (c : Cell) (pats : List MatchPattern) : ElabM Unit := do
+  let src ← match ← getT c with
+    | .valtype ⟨.ref r, _⟩ => pure r
+    | .null => pure { typ := .none, nullable := true }
+    | .unknownRef => pure { typ := .none, nullable := false }
+    | _ => fail loc "Expected reference."
+  let mut heap := src.typ
+  for pat in pats do
+    if let .matchCast _ rt := pat then
+      if isBottom src.typ then
+        unless G.types.heapSub heap rt.typ do fail loc "incompatible match cast operand"
+        heap := rt.typ
+      else
+        let compatible := if G.customDescriptors then G.types.topHeap rt.typ == G.types.topHeap src.typ
+          else G.types.refSub rt src
+        unless compatible do
+          fail loc "Type mismatch: the first type must be a supertype of the second one."
+
 /-- Hook for the control lane's block join (`join_value_types`, the reference arms):
 when either value is a reference, the cell of their least upper bound; `none` when
 neither is (a numeric join). A fresh cell is returned for two concrete references,
@@ -892,7 +914,9 @@ def elabBranch? (G : GCEnv) (h : Hooks) (i : Instr Loc) : ElabM (Option TypedIns
     let (below, c) ← splitLast v'
     let (src, residual) ← castBranch G v.info (← getT c) t
     let srcC ← match ← getT c with
-      | .error => pure c
+      -- WAX keeps a polymorphic source. Only the fall-through has a
+      -- concrete residual. Lowering falls back to each cast's own target.
+      | .unknown | .unknownRef | .error => pure c
       | _ => fresh (vt (.ref src))
     let tC ← fresh (vt (.ref t))
     let resC ← fresh (vt (.ref residual))
@@ -1008,6 +1032,7 @@ def refOpsWith (env : ModuleEnv → GCEnv) : RefOps where
     | .valtype ⟨.ref r, _⟩, .ref r' => return some ((env (← read)).types.refSub r r')
     | _, _ => return none
   eq loc a b := do refEq? (env (← read)) loc a b
+  matchCasts loc c pats := do checkMatchCasts (env (← read)) loc c pats
 
 /-- The check mode (`Config.checked`): an allocation where a value of type `e` is
 expected takes its type name from `e`. -/

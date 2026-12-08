@@ -180,6 +180,44 @@ def lowerMatch (loc : Loc) (labels : List Label) (scrutinee : Instr Loc)
     wrap blockL0 p0 b0.desc restLabels restArms
   | _, _, _ => default
 
+/-- Upstream checks the ladder with refined fall-through types, then rebuilds the
+`match`. Its [second lowering](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-conversion/to_wasm.ml#L1969-L2004)
+uses the recovered scrutinee as the source of every generated cast.
+For each later cast, `GC.castOperand` has put a singleton sequence around
+the preceding test. Change only the source carried by this sequence. The
+test keeps its refined result and the first operand is never traversed. -/
+def matchCastSources (refs : RefOps) (pats : List MatchPattern) (outer : TypedInstr) : ElabM TypedInstr := do
+  let malformed {α} : ElabM α := fail outer.info.loc "unexpected lowered match shape"
+  let rec chain : Nat → TypedInstr → ElabM (TypedInstr × Cell)
+    | 1, first => do
+      let v ← match first.desc with
+        | .brOnNull _ v | .brOnCast _ _ v => pure v
+        | _ => malformed
+      let c ← one v
+      refs.matchCasts outer.info.loc c pats
+      return (first, c)
+    | n+2, .mk (.brOnNull l v) a h => do
+      let (v', c) ← chain (n+1) v
+      return (.mk (.brOnNull l v') a h, c)
+    | n+2, .mk (.brOnCast l rt (.mk (.sequence [v]) source hints)) a h => do
+      let (v', c) ← chain (n+1) v
+      let operand := Instr.mk (.sequence [v']) { source with cells := #[c] } hints
+      return (.mk (.brOnCast l rt operand) a h, c)
+    | _, _ => malformed
+  let rec blocks (n : Nat) (blk : TypedInstr) : ElabM TypedInstr := do
+    let .block l ty body := blk.desc | malformed
+    let first :: rest := body.desc | malformed
+    let first' ← match n, first.desc with
+      | 0, .let_ p (some v) => do
+        let (v', _) ← chain pats.length v
+        pure (.mk (.let_ p (some v')) first.info first.hints)
+      | k+1, .let_ p (some v) => do
+        pure (.mk (.let_ p (some (← blocks k v))) first.info first.hints)
+      | k+1, .block .. => blocks k first
+      | _, _ => malformed
+    return .mk (.block l ty { body with desc := first' :: rest }) blk.info blk.hints
+  blocks pats.length outer
+
 /-- The labels a statement list defines (`labels_in_list`). -/
 partial def labelsOf (is : List (Instr Loc)) : List String :=
   is.flatMap fun i =>
@@ -230,6 +268,13 @@ def inlineBody (h : Hooks) (i : Instr Loc) (lowered : List (Instr Loc)) :
   modify fun s => { s with inlineEntry := false, blockArgs := if stmt then #[] else s.blockArgs }
   let (body', stack, reach) ← h.elabSeqFrom entry none lowered
   if !stmt && reach && !stack.isEmpty then fail i.info "This value remains on the stack."
+  let body' ← match i.desc, body' with
+    | .match_ _ arms _, outer :: rest =>
+      -- The first test already uses the scrutinee, including a first cast's widening.
+      if (arms.drop 1).any (fun arm => arm.1 matches .matchCast ..) then do
+        pure ((← matchCastSources h.refs (arms.map (·.1)) outer) :: rest)
+      else pure body'
+    | _, _ => pure body'
   modify fun s => { s with reachable := reach }
   return some <| .mk (.sequence body') (annot (if stmt then stack else #[]) i.info) i.hints
 

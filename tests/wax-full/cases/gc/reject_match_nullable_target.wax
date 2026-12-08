@@ -1,0 +1,8 @@
+#[export = "f"]
+fn f(v: &any) -> i32 {
+    match v {
+        null => { return 0; }
+        &?i31 => { return 1; }
+        _ => { return 2; }
+    }
+}

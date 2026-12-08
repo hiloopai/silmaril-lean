@@ -79,6 +79,10 @@ structure RefOps where
   /-- `==`/`!=` when an operand is a reference (`ref.eq`): the result cell, or `none` if
   the gc lane is not wired. -/
   eq : Loc → Cell → Cell → ElabM (Option Cell) := fun _ _ _ => pure none
+  /-- Check the generated casts against a match's recovered scrutinee, using
+  the module's type table and enabled cast rules. -/
+  matchCasts : Loc → Cell → List MatchPattern → ElabM Unit :=
+    fun loc _ _ => fail loc "match casts require the gc lane"
 
 /-- A block takes stack arguments into a fresh scope. An inline statement takes the
 enclosing stack and continues in the same local scope. -/
