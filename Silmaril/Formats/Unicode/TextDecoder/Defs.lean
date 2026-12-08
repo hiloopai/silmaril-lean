@@ -45,6 +45,21 @@ number then gives an encoded surrogate, which the strict decoders reject. A numb
 the codespace gives a fixed rejected sentinel codeword (`[0xFF]`, resp. `[]`). The renamings
 themselves (`utf8CodewordToNat`, `natToUtf8Codeword`, …) are in `Thms`.
 
+## Canonical domains
+
+`Dom X` is the canonical valid domain of a partial character decoder: the inputs it accepts.
+`domDec X` is the *total* decoder on it. A strict renaming restricts to the domains
+(`domMap` in `Thms`, functorial as `domFunctor`). `domIncl X` includes the domain back into
+`X`. The domains of the codeword decoders are the valid-domain types:
+
+- `Dom utf8CodewordDec`: the strict UTF-8 codewords;
+- `Dom utf16CodewordDec`: the strict UTF-16 codewords;
+- `Dom uint32CharDec`: the valid UTF-32 units;
+- `Dom natCharDec`: the scalar values as numbers.
+
+`Thms` proves that these are isomorphic as injective decoders. The isomorphisms are the
+restrictions of the sentinel renamings, so no sentinel is ever reached on a valid domain.
+
 ## Whole-text decoders
 
 * `ByteTextDecoder`s (scalar values, `String`):
@@ -146,6 +161,20 @@ def utf8CPCodewordDec : Decoder (Option CodePoint) := ⟨List UInt8, utf8CPCodew
 
 /-- One WTF-16 code point, decoded from code units. -/
 def utf16CPCodewordDec : Decoder (Option CodePoint) := ⟨List UInt16, utf16CPCodeword⟩
+
+/-! ## Canonical domains -/
+
+open CategoryTheory
+
+/-- The inputs a partial character decoder accepts. -/
+def Dom (X : PCharDecoder) : Type := {a : X.Src // (X.dec a).isSome}
+
+/-- The total decoder on the canonical domain. -/
+def domDec (X : PCharDecoder) : CharDecoder := ⟨Dom X, fun a => (X.dec a.1).get a.2⟩
+
+/-- The canonical domain is a strictly renamed part of the decoder. -/
+def domIncl (X : PCharDecoder) : totalToPartial.obj (domDec X) ⟶ X :=
+  ⟨Subtype.val, fun a => (Option.some_get a.2).symm⟩
 
 /-! ## Whole-text byte decoders -/
 

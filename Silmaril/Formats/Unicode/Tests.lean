@@ -289,6 +289,16 @@ example : (punycodeTextDec.dec (['a', '-'] : List Char)).map String.toList = som
 example : (punycodeTextDec.dec ((['a', '-'] ++ ['a', '-'] : List Char))).map String.toList =
     some ['a', '-', 'a'] := by decide +kernel
 
+/-- Canonical-domain isomorphisms compute: the UTF-8 codeword `C3 A9` is the scalar `E9`, and
+back; the scalar `10302` is the UTF-16 pair `D800 DF02`. -/
+example : @Eq Nat (utf8ScalarIso.hom.hom.ren ⟨([0xC3, 0xA9] : List UInt8), by decide +kernel⟩).1
+    0xE9 := rfl
+example : (utf8ScalarIso.inv.hom.ren ⟨(0xE9 : Nat), by decide +kernel⟩).1 = [0xC3, 0xA9] := rfl
+example : (utf16ScalarIso.inv.hom.ren ⟨(0x10302 : Nat), by decide +kernel⟩).1 =
+    [0xD800, 0xDF02] := rfl
+example : @Eq Nat (utf32ScalarIso.hom.hom.ren ⟨(0x1F4A9 : UInt32), by decide +kernel⟩).1
+    0x1F4A9 := rfl
+
 end Decoders
 
 end Silmaril.Formats.Unicode.Tests

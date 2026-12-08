@@ -305,6 +305,36 @@ theorem utf8StrictDec_encodeChars (cs : List Char) :
     utf8StrictDec (UTF8.encodeChars cs) = some (String.ofList cs) := by
   simp [utf8StrictDec, UTF8.decodeStrict_eq_some_iff.mpr rfl]
 
+/-! ## Canonical domains -/
+
+theorem domMap_ren_mem {X Y : PCharDecoder} (f : X ⟶ Y) (a : Dom X) :
+    (Y.dec (f.ren a.1)).isSome := by
+  rw [f.comm]; exact a.2
+
+theorem domMap_comm {X Y : PCharDecoder} (f : X ⟶ Y) (a : Dom X) :
+    (Y.dec (f.ren a.1)).get (domMap_ren_mem f a) = (X.dec a.1).get a.2 := by
+  apply Option.some_injective
+  rw [Option.some_get, Option.some_get]; exact f.comm a.1
+
+theorem domDec_injective {X : PCharDecoder} (h : InjOnDom X.dec) :
+    Function.Injective (domDec X).dec := by
+  intro a b hab
+  have hab' : (X.dec a.1).get a.2 = (X.dec b.1).get b.2 := hab
+  exact Subtype.ext (h (Option.some_get a.2).symm
+    ((Option.some_get b.2).symm.trans (congrArg some hab'.symm)))
+
+theorem injOnDom_utf8Codeword : InjOnDom Decoders.utf8Codeword := by
+  intro s s' c h1 h2
+  rw [utf8Codeword_eq_some_iff] at h1 h2; rw [h1, h2]
+
+theorem injOnDom_utf16Codeword : InjOnDom Decoders.utf16Codeword := by
+  intro s s' c h1 h2
+  rw [utf16Codeword_eq_some_iff] at h1 h2; rw [h1, h2]
+
+theorem injOnDom_uint32Char : InjOnDom uint32Char := by
+  intro s s' c h1 h2
+  rw [uint32Char_eq, UTF32.decodeUnit?_eq_some_iff] at h1 h2; rw [h1, h2]
+
 /-! ## WTF-8 and WTF-16 -/
 
 theorem wtf8_decode?_ofWTF16 (us : List UInt16) :

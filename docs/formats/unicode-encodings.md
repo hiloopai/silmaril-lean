@@ -163,6 +163,30 @@ successes. Restricting to the codeword domains would leave `natChar` partial on
 `utf8OfNat_codeword`, `utf16OfNat_codeword` and `utf32OfNat_unit`. They are encode/decode proofs:
 an encoded surrogate is rejected because generalized encoding is injective.
 
+### Canonical domains: isomorphisms on valid-domain types
+
+For a partial character decoder `X`:
+
+- `Dom X = {a // (X.dec a).isSome}` is its valid domain.
+- `domDec X` is the total decoder on that domain.
+- `domIncl X : totalToPartial.obj (domDec X) ⟶ X` is the strict inclusion.
+- `domMap` restricts a strict renaming to the domains, as the functor
+  `domFunctor : PCharDecoder ⥤ CharDecoder`.
+- `domInj` is `domDec` as an injective decoder, when `X` is uniquely representing (`InjOnDom`).
+
+This gives four injective decoders:
+
+- `scalarInj`: scalar values as numbers;
+- `utf8WordInj`: strict UTF-8 codewords;
+- `utf16WordInj`: strict UTF-16 codewords;
+- `utf32UnitInj`: valid UTF-32 units.
+
+The restricted sentinel renamings are isomorphisms in `InjCharDecoder`:
+`utf8ScalarIso : utf8WordInj ≅ scalarInj`, `utf16ScalarIso` and `utf32ScalarIso`. On a valid
+domain the sentinels are never reached. Hom-sets into injective decoders have at most one
+element, so the two round trips are identities. Test vectors compute through the isomorphisms,
+for example `C3 A9 ↦ E9 ↦ C3 A9`.
+
 ### Whole text
 
 | decoder | type | |

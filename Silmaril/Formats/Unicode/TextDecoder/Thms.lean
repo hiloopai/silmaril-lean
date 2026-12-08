@@ -135,6 +135,78 @@ theorem utf32UnitDec_eq : utf32UnitDec = uint32CharDec :=
 /-- Code points are UTF-32 code units (the reverse of the foundation's `uint32ToNat`). -/
 @[expose] def natToUInt32 : natCharDec ⟶ uint32CharDec := ⟨utf32OfNat, utf32OfNat_unit⟩
 
+/-! ## Canonical domains and isomorphisms on them -/
+
+theorem domMap_ren_mem {X Y : PCharDecoder} (f : X ⟶ Y) (a : Dom X) :
+    (Y.dec (f.ren a.1)).isSome :=
+  Silmaril.Proofs.Formats.Unicode.TextDecoder.domMap_ren_mem f a
+
+theorem domMap_comm {X Y : PCharDecoder} (f : X ⟶ Y) (a : Dom X) :
+    (Y.dec (f.ren a.1)).get (domMap_ren_mem f a) = (X.dec a.1).get a.2 :=
+  Silmaril.Proofs.Formats.Unicode.TextDecoder.domMap_comm f a
+
+/-- A strict renaming restricts to the canonical domains. -/
+@[expose] def domMap {X Y : PCharDecoder} (f : X ⟶ Y) : domDec X ⟶ domDec Y :=
+  ⟨fun a => ⟨f.ren a.1, domMap_ren_mem f a⟩, domMap_comm f⟩
+
+/-- Restriction to canonical domains is a functor `PCharDecoder ⥤ CharDecoder`. -/
+@[expose] def domFunctor : PCharDecoder ⥤ CharDecoder where
+  obj := domDec
+  map := domMap
+  map_id _ := Decoder.hom_ext rfl
+  map_comp _ _ := Decoder.hom_ext rfl
+
+theorem domDec_injective {X : PCharDecoder} (h : InjOnDom X.dec) :
+    Function.Injective (domDec X).dec :=
+  Silmaril.Proofs.Formats.Unicode.TextDecoder.domDec_injective h
+
+/-- The canonical domain of a uniquely representing decoder, as an injective decoder. -/
+@[expose] def domInj (X : PCharDecoder) (h : InjOnDom X.dec) : InjCharDecoder :=
+  ⟨domDec X, domDec_injective h⟩
+
+theorem injOnDom_utf8Codeword : InjOnDom utf8Codeword :=
+  Silmaril.Proofs.Formats.Unicode.TextDecoder.injOnDom_utf8Codeword
+
+theorem injOnDom_utf16Codeword : InjOnDom utf16Codeword :=
+  Silmaril.Proofs.Formats.Unicode.TextDecoder.injOnDom_utf16Codeword
+
+theorem injOnDom_uint32Char : InjOnDom uint32Char :=
+  Silmaril.Proofs.Formats.Unicode.TextDecoder.injOnDom_uint32Char
+
+/-- Scalar values as numbers (`Dom natCharDec`). -/
+@[expose] def scalarInj : InjCharDecoder := domInj natCharDec injOnDom_natChar
+
+/-- Strict UTF-8 codewords (`Dom utf8CodewordDec`). -/
+@[expose] def utf8WordInj : InjCharDecoder := domInj utf8CodewordDec injOnDom_utf8Codeword
+
+/-- Strict UTF-16 codewords (`Dom utf16CodewordDec`). -/
+@[expose] def utf16WordInj : InjCharDecoder := domInj utf16CodewordDec injOnDom_utf16Codeword
+
+/-- Valid UTF-32 code units (`Dom uint32CharDec`). -/
+@[expose] def utf32UnitInj : InjCharDecoder := domInj uint32CharDec injOnDom_uint32Char
+
+/-- Strict UTF-8 codewords are scalar values: the restrictions of `utf8CodewordToNat` and
+`natToUtf8Codeword`. Neither sentinel is reached on these domains. -/
+@[expose] def utf8ScalarIso : utf8WordInj ≅ scalarInj where
+  hom := ObjectProperty.homMk (domMap utf8CodewordToNat)
+  inv := ObjectProperty.homMk (domMap natToUtf8Codeword)
+  hom_inv_id := Subsingleton.elim _ _
+  inv_hom_id := Subsingleton.elim _ _
+
+/-- Strict UTF-16 codewords are scalar values. -/
+@[expose] def utf16ScalarIso : utf16WordInj ≅ scalarInj where
+  hom := ObjectProperty.homMk (domMap utf16CodewordToNat)
+  inv := ObjectProperty.homMk (domMap natToUtf16Codeword)
+  hom_inv_id := Subsingleton.elim _ _
+  inv_hom_id := Subsingleton.elim _ _
+
+/-- Valid UTF-32 code units are scalar values (`uint32ToNat` and `natToUInt32`). -/
+@[expose] def utf32ScalarIso : utf32UnitInj ≅ scalarInj where
+  hom := ObjectProperty.homMk (domMap uint32ToNat)
+  inv := ObjectProperty.homMk (domMap natToUInt32)
+  hom_inv_id := Subsingleton.elim _ _
+  inv_hom_id := Subsingleton.elim _ _
+
 /-! ## Byte order -/
 
 theorem utf16ByteCodeword_serialize (e : Endian) (us : List UInt16) :
