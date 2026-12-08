@@ -13,13 +13,27 @@ No second evaluator is defined. All numeric operations are delegated to
 the core's `Expr.evalSqlite` with parameterized `RealOps` and `FunEnv`.
 Observation of results uses the core's `EvalResult.toSql?` pattern.
 
-## Column binding
+## Column binding (closed arithmetic)
 
 The arithmetic core's `Expr` has no column references (it models literal
-expressions in `SELECT <expr>`, `INSERT VALUES (<expr>)`, etc.). For
-expressions that reference columns, the caller supplies a substitution
-function that resolves column names to `SqlValue` literals *before*
-building the `Expr`. The `BoundExpr` structure packages this pattern.
+expressions). For column-dependent expressions, `BoundExpr.substitute`
+resolves schema columns to `SqlValue` literals *before* building the
+`Expr`, yielding a closed (all-literal) arithmetic expression. This is
+the **precomputed-literal pattern**: safe for column-independent constant
+arithmetic and for single-row lookups where columns are resolved first.
+
+## Open expressions (future integration)
+
+For expressions where arithmetic interleaves with column lookup (e.g.
+`col_a + col_b * 2`), the closed-substitution pattern is semantically
+correct but structurally coarse. The typed SELECT-WHERE fragment (#9829)
+provides `Relational.Select.Expr Col Lit` with `col|lit` and
+`Expr.eval (lookupCol : Col → V) (interpLit : Lit → V)`. A shared
+expression evaluator seam—where the SELECT-WHERE fragment's `Expr.eval`
+delegates to the arithmetic core for literal interpretation and the
+core's `Expr` embeds as the interpreted value—is the right integration
+point. That seam is a tested follow-up after both #9797 and #9829 land
+independently. This module does not import or couple to #9829.
 -/
 
 @[expose] public section
