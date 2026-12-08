@@ -153,9 +153,8 @@ JSON and JSONB or between non-minimal and canonical JSONB headers:
    storage-class projection (`INTEGER` vs. `REAL`) is separate (`JsonPathProfile.SQLite.project`).
 2. **`jq` 1.8.1 subset**: `Silmaril.Formats.Jq` covers the core query subset documented in
    [`jq-query.md`](jq-query.md) (`featureChecklist`); unsupported constructs such as
-   update/assignment operators (`|=`, `=`), `module`/`import`/`include` directives,
-   `$__loc__`, and regex/math/date/I/O builtins are explicitly rejected with
-   `Jq.ParseError.unsupported` (or `EvalError.unknownBuiltin`).
+   `module`/`import`/`include` directives, `$__loc__`, and regex/math/date/I/O builtins are
+   explicitly rejected with `Jq.ParseError.unsupported` (or `EvalError.unknownBuiltin`).
 3. **JSONB JSON5 & SQLite 3.54.1 quirks**: `Sqlite.Jsonb.decode` faithfully models SQLite
    3.54.1 `json_valid(_, 8)` (including `JSONB_INT5`, `JSONB_FLOAT5`, `JSONB_TEXT5`,
    leading-zero `JSONB_INT`, and arbitrary bytes in `JSONB_TEXTRAW`). Converting to RFC 8259
