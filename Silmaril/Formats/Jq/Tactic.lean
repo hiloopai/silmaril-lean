@@ -1,0 +1,387 @@
+module
+
+public import Silmaril.Formats.Jq.Thms
+public import Silmaril.Formats.Jq.Simp
+public import Silmaril.Formats.Jq.Syntax
+
+/-!
+# Kernel-checked `jq_eval` tactic, cache theorems, and opt-in extension hooks
+
+Provides:
+1. **Single-step kernel unfolding rules (`@[jq_eval]`)** for `eval`, `evalObjEntries`,
+   `Outcome`, `Env`, `Num`, `JsonCarrier`, and `LawfulJsonCarrier`.
+2. **Cache theorems** (`run_of_parse`, `ParsedQuery.run_eq`, `eval_pipe_cached`,
+   `eval_pipe_cached_pure`, `eval_comma_cached_left`, `eval_array_cached`,
+   `eval_select_cached_true`, `eval_select_cached_false`) allowing parsed queries and
+   intermediate sub-filter evaluations to be proved once and reused without re-parsing
+   or re-evaluating in downstream proofs.
+3. **Kernel-checked `jq_eval` tactic** (`jq_eval` and `jq_eval [h1, h2, ...]`):
+   reduces `jq` queries in the Lean kernel using the extensible `@[jq_eval]` simp set
+   (standard axioms only; no unverified native reduction). Downstream modules may opt in
+   by tagging carrier view equations or cached evaluation theorems with `@[jq_eval]`.
+
+A Silmaril addition.
+-/
+
+@[expose] public section
+
+namespace Silmaril.Formats.Jq
+
+/-! ## Parse-cache and evaluation-cache theorems -/
+
+/-- If `parse src = .ok e` is cached, `run src v env` reduces directly to `.ok (eval env e v)`
+without re-running the parser. -/
+theorem run_of_parse {V : Type} [JsonCarrier V] {src : String} {e : Expr}
+    (hp : parse src = .ok e) (v : V) (env : Env V := Env.empty) :
+    run src v env = .ok (eval env e v) := by
+  simp [run, compile, runCompiled, hp]
+
+/-- A kernel-certified `ParsedQuery` (e.g. from `jq_cert"..."`) immediately supplies its
+cached parse theorem to `run`. -/
+theorem ParsedQuery.run_eq {V : Type} [JsonCarrier V] (q : ParsedQuery) (v : V)
+    (env : Env V := Env.empty) :
+    run q.compiled.source v env = .ok (eval env q.compiled.expr v) :=
+  run_of_parse q.parse_eq v env
+
+@[jq_eval] theorem runCompiled_eq_eval {V : Type} [JsonCarrier V] (c : Compiled) (v : V)
+    (env : Env V) :
+    runCompiled c v env = eval env c.expr v := rfl
+
+/-- Reuse a cached evaluation `eval env p v = Outcome.ok xs` inside a pipe `p | q`. -/
+theorem eval_pipe_cached {V : Type} [JsonCarrier V] {env : Env V} {p q : Expr} {v : V}
+    {xs : List V} (h : eval env p v = Outcome.ok xs) :
+    eval env (.pipe p q) v = Outcome.flatMapList (eval env q) xs := by
+  change (eval env p v).bind (eval env q) = _
+  rw [h]
+  simp only [Outcome.bind, Outcome.ok]
+  cases Outcome.flatMapList (eval env q) xs with
+  | mk outs err =>
+    cases err <;> rfl
+
+/-- Reuse a cached single-value evaluation `eval env p v = Outcome.pure u` inside `p | q`. -/
+theorem eval_pipe_cached_pure {V : Type} [JsonCarrier V] {env : Env V} {p q : Expr} {v u : V}
+    (h : eval env p v = Outcome.pure u) :
+    eval env (.pipe p q) v = eval env q u := by
+  change (eval env p v).bind (eval env q) = _
+  rw [h]
+  exact Outcome.bind_pure_left u (eval env q)
+
+/-- Reuse a cached left-hand evaluation `eval env p v = Outcome.ok xs` inside `p, q`. -/
+theorem eval_comma_cached_left {V : Type} [JsonCarrier V] {env : Env V} {p q : Expr} {v : V}
+    {xs : List V} (h : eval env p v = Outcome.ok xs) :
+    eval env (.comma p q) v =
+      { outputs := xs ++ (eval env q v).outputs, error? := (eval env q v).error? } := by
+  change (eval env p v).append (eval env q v) = _
+  rw [h]
+  rfl
+
+/-- Reuse a cached evaluation `eval env e v = Outcome.ok xs` inside `[e]`. -/
+theorem eval_array_cached {V : Type} [JsonCarrier V] {env : Env V} {e : Expr} {v : V}
+    {xs : List V} (h : eval env e v = Outcome.ok xs) :
+    eval env (.array (some e)) v = Outcome.pure (JsonCarrier.mkArray xs) :=
+  eval_array_ok env e v xs h
+
+/-- Reuse a cached truthy predicate evaluation in `select(pred)`. -/
+theorem eval_select_cached_true {V : Type} [JsonCarrier V] {env : Env V} {pred : Expr} {v b : V}
+    (h : eval env pred v = Outcome.pure b) (ht : isFalsy b = false) :
+    eval env (.select pred) v = Outcome.pure v := by
+  rw [eval_select_eq, h, Outcome.bind_pure_left, ht]
+  rfl
+
+/-- Reuse a cached falsy predicate evaluation in `select(pred)`. -/
+theorem eval_select_cached_false {V : Type} [JsonCarrier V] {env : Env V} {pred : Expr} {v b : V}
+    (h : eval env pred v = Outcome.pure b) (hf : isFalsy b = true) :
+    eval env (.select pred) v = Outcome.empty := by
+  rw [eval_select_eq, h, Outcome.bind_pure_left, hf]
+  rfl
+
+/-! ## `@[jq_eval]` single-step unfolding rules for `eval` and `evalObjEntries` -/
+
+section EvalSteps
+
+variable {V : Type} [JsonCarrier V]
+
+@[jq_eval] theorem eval_identity_step (env : Env V) (v : V) :
+    eval env .identity v = Outcome.pure v := rfl
+
+@[jq_eval] theorem eval_lit_step (env : Env V) (l : Literal) (v : V) :
+    eval env (.lit l) v = Outcome.pure (evalLiteral l) := rfl
+
+@[jq_eval] theorem eval_empty_step (env : Env V) (v : V) :
+    eval env .empty v = Outcome.empty := rfl
+
+@[jq_eval] theorem eval_var_step (env : Env V) (name : String) (v : V) :
+    eval env (.var name) v =
+      match env.lookup? name with
+      | some val => Outcome.pure val
+      | none => Outcome.fail (.unboundVar name) := rfl
+
+@[jq_eval] theorem eval_pipe_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.pipe lhs rhs) v = (eval env lhs v).bind (eval env rhs) := rfl
+
+@[jq_eval] theorem eval_comma_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.comma lhs rhs) v = (eval env lhs v).append (eval env rhs v) := rfl
+
+@[jq_eval] theorem eval_field_step (env : Env V) (target : Expr) (name : String)
+    (opt : Bool) (v : V) :
+    eval env (.field target name opt) v =
+      (eval env target v).bind (fun t => indexField t name opt) := rfl
+
+@[jq_eval] theorem eval_index_step (env : Env V) (target idx : Expr) (opt : Bool) (v : V) :
+    eval env (.index target idx opt) v =
+      (eval env target v).bind (fun t => (eval env idx v).bind (fun i => indexByValue t i opt)) :=
+  rfl
+
+@[jq_eval] theorem eval_slice_none_none_step (env : Env V) (target : Expr) (opt : Bool) (v : V) :
+    eval env (.slice target none none opt) v =
+      (eval env target v).bind (fun t => evalSliceVals t none none opt) := rfl
+
+@[jq_eval] theorem eval_slice_some_none_step (env : Env V) (target s : Expr) (opt : Bool) (v : V) :
+    eval env (.slice target (some s) none opt) v =
+      (eval env target v).bind (fun t =>
+        (eval env s v).bind (fun sv => evalSliceVals t (some sv) none opt)) := rfl
+
+@[jq_eval] theorem eval_slice_none_some_step (env : Env V) (target e : Expr) (opt : Bool) (v : V) :
+    eval env (.slice target none (some e) opt) v =
+      (eval env target v).bind (fun t =>
+        (eval env e v).bind (fun ev => evalSliceVals t none (some ev) opt)) := rfl
+
+@[jq_eval] theorem eval_slice_some_some_step (env : Env V) (target s e : Expr)
+    (opt : Bool) (v : V) :
+    eval env (.slice target (some s) (some e) opt) v =
+      (eval env target v).bind (fun t =>
+        (eval env s v).bind (fun sv =>
+          (eval env e v).bind (fun ev => evalSliceVals t (some sv) (some ev) opt))) := rfl
+
+@[jq_eval] theorem eval_iter_step (env : Env V) (target : Expr) (opt : Bool) (v : V) :
+    eval env (.iter target opt) v = (eval env target v).bind (fun t => evalIterVal t opt) := rfl
+
+@[jq_eval] theorem eval_optional_step (env : Env V) (inner : Expr) (v : V) :
+    eval env (.optional inner) v = (eval env inner v).suppressError := rfl
+
+@[jq_eval] theorem eval_tryCatch_step (env : Env V) (body : Expr) (handler? : Option Expr)
+    (v : V) :
+    eval env (.tryCatch body handler?) v =
+      let res := eval env body v
+      match res.error? with
+      | none => res
+      | some err =>
+        match handler? with
+        | none => Outcome.ok res.outputs
+        | some h => (Outcome.ok res.outputs).append (eval env h (JsonCarrier.mkString err.render)) :=
+  rfl
+
+@[jq_eval] theorem eval_array_none_step (env : Env V) (v : V) :
+    eval env (.array none) v = Outcome.pure (JsonCarrier.mkArray []) := rfl
+
+@[jq_eval] theorem eval_array_some_step (env : Env V) (elem : Expr) (v : V) :
+    eval env (.array (some elem)) v =
+      let res := eval env elem v
+      match res.error? with
+      | some e => Outcome.fail e
+      | none => Outcome.pure (JsonCarrier.mkArray res.outputs) := rfl
+
+@[jq_eval] theorem eval_object_step (env : Env V) (entries : List (ObjEntry Expr)) (v : V) :
+    eval env (.object entries) v = evalObjEntries env entries v [[]] := rfl
+
+@[jq_eval] theorem eval_cond_step (env : Env V) (pred thenB elseB : Expr) (v : V) :
+    eval env (.cond pred thenB elseB) v =
+      (eval env pred v).bind (fun b => if isFalsy b then eval env elseB v else eval env thenB v) :=
+  rfl
+
+@[jq_eval] theorem eval_definedOr_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.definedOr lhs rhs) v =
+      let res := eval env lhs v
+      let truthy := res.outputs.filter (fun x => !isFalsy x)
+      match res.error? with
+      | some e => { outputs := truthy, error? := some e }
+      | none => if truthy.isEmpty then eval env rhs v else Outcome.ok truthy := rfl
+
+@[jq_eval] theorem eval_binOp_and_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .and lhs rhs) v =
+      (eval env lhs v).bind (fun a =>
+        if isFalsy a then Outcome.pure (JsonCarrier.mkBool false)
+        else (eval env rhs v).bind (fun b => Outcome.pure (JsonCarrier.mkBool (!isFalsy b)))) := rfl
+
+@[jq_eval] theorem eval_binOp_or_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .or lhs rhs) v =
+      (eval env lhs v).bind (fun a =>
+        if !isFalsy a then Outcome.pure (JsonCarrier.mkBool true)
+        else (eval env rhs v).bind (fun b => Outcome.pure (JsonCarrier.mkBool (!isFalsy b)))) := rfl
+
+@[jq_eval] theorem eval_binOp_eq_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .eq lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .eq a b)) := rfl
+
+@[jq_eval] theorem eval_binOp_neq_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .neq lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .neq a b)) := rfl
+
+@[jq_eval] theorem eval_binOp_lt_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .lt lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .lt a b)) := rfl
+
+@[jq_eval] theorem eval_binOp_le_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .le lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .le a b)) := rfl
+
+@[jq_eval] theorem eval_binOp_gt_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .gt lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .gt a b)) := rfl
+
+@[jq_eval] theorem eval_binOp_ge_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .ge lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .ge a b)) := rfl
+
+@[jq_eval] theorem eval_binOp_add_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .add lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .add a b)) := rfl
+
+@[jq_eval] theorem eval_binOp_sub_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .sub lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .sub a b)) := rfl
+
+@[jq_eval] theorem eval_binOp_mul_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .mul lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .mul a b)) := rfl
+
+@[jq_eval] theorem eval_neg_step (env : Env V) (inner : Expr) (v : V) :
+    eval env (.neg inner) v =
+      (eval env inner v).bind (fun x =>
+        match JsonCarrier.view x with
+        | .number n => Outcome.pure (JsonCarrier.mkNumber (Num.neg n))
+        | _ => Outcome.fail (.typeError s!"{typeName x} cannot be negated")) := rfl
+
+@[jq_eval] theorem eval_select_step (env : Env V) (pred : Expr) (v : V) :
+    eval env (.select pred) v =
+      (eval env pred v).bind (fun b => if isFalsy b then Outcome.empty else Outcome.pure v) := rfl
+
+@[jq_eval] theorem eval_builtin_0_step (env : Env V) (name : String) (v : V) :
+    eval env (.builtin name []) v = evalNullaryBuiltin name v := rfl
+
+@[jq_eval] theorem eval_builtin_map_step (env : Env V) (arg : Expr) (v : V) :
+    eval env (.builtin "map" [arg]) v =
+      let elems := evalIterVal v false
+      match elems.error? with
+      | some e => Outcome.fail e
+      | none =>
+        let mapped := Outcome.flatMapList (eval env arg) elems.outputs
+        match mapped.error? with
+        | some e => Outcome.fail e
+        | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs) := rfl
+
+@[jq_eval] theorem eval_builtin_has_step (env : Env V) (arg : Expr) (v : V) :
+    eval env (.builtin "has" [arg]) v =
+      (eval env arg v).bind (fun k =>
+        match JsonCarrier.view v, JsonCarrier.view k with
+        | .object kvs, .string s => Outcome.pure (JsonCarrier.mkBool (hasAssoc kvs s))
+        | .array xs, .number n =>
+          let idx := Num.truncInt n
+          let ok := idx ≥ 0 && idx < Int.ofNat xs.length
+          Outcome.pure (JsonCarrier.mkBool ok)
+        | _, _ =>
+          Outcome.fail (.typeError s!"Cannot check whether {typeName v} has a {typeName k} key")) :=
+  rfl
+
+@[jq_eval] theorem eval_builtin_error1_step (env : Env V) (arg : Expr) (v : V) :
+    eval env (.builtin "error" [arg]) v =
+      (eval env arg v).bind (fun msgVal =>
+        match JsonCarrier.view msgVal with
+        | .string s => Outcome.fail (.userError s)
+        | _ => Outcome.fail (.userError (typeName msgVal))) := rfl
+
+@[jq_eval] theorem evalObjEntries_nil_step (env : Env V) (v : V)
+    (partials : List (List (String × V))) :
+    evalObjEntries env [] v partials =
+      Outcome.ok (partials.map fun kvs => JsonCarrier.mkObject kvs) := rfl
+
+@[jq_eval] theorem evalObjEntries_cons_lit_step (env : Env V) (k : String) (valExpr : Expr)
+    (rest : List (ObjEntry Expr)) (v : V) (partials : List (List (String × V))) :
+    evalObjEntries env (⟨.lit k, valExpr⟩ :: rest) v partials =
+      let valRes := eval env valExpr v
+      match valRes.error? with
+      | some e => Outcome.fail e
+      | none =>
+        let nextPartials :=
+          partials.flatMap fun p =>
+            valRes.outputs.map fun vv =>
+              setAssoc p k vv
+        evalObjEntries env rest v nextPartials := by
+  change (match (Outcome.pure k).error? with
+    | some e => Outcome.fail e
+    | none =>
+      match (eval env valExpr v).error? with
+      | some e => Outcome.fail e
+      | none =>
+        evalObjEntries env rest v
+          (partials.flatMap fun p =>
+            (Outcome.pure k).outputs.flatMap fun kn =>
+              (eval env valExpr v).outputs.map fun vv => setAssoc p kn vv)) = _
+  simp only [Outcome.pure, List.flatMap_cons, List.flatMap_nil, List.append_nil]
+
+end EvalSteps
+
+/-! ## `@[jq_eval]` support rules for `Outcome`, `Env`, `JsonCarrier`, and helpers -/
+
+attribute [jq_eval]
+  Outcome.ok Outcome.pure Outcome.empty Outcome.fail
+  Outcome.append Outcome.flatMapList Outcome.bind Outcome.suppressError
+  Env.empty Env.lookup?
+  evalLiteral isFalsy typeName typeRank
+  indexField indexInt indexByValue evalIterVal evalSliceVals evalBinOpVal evalNullaryBuiltin
+  clampSliceBound sliceList repeatString
+  setAssoc normalizeEntries lookupAssoc hasAssoc
+  sortStrings insertStringSorted sortEntries insertEntrySorted
+  compareVal compareValFuel compareListFuel compareStringLists eqVal defaultValueDepth
+  Num.ofInt Num.ofNat Num.neg Num.abs Num.scalePow10 Num.cmp Num.equiv
+  Num.add Num.sub Num.mul Num.truncInt Num.floorInt Num.ceilInt
+  LawfulJsonCarrier.view_mkNull LawfulJsonCarrier.view_mkBool
+  LawfulJsonCarrier.view_mkString LawfulJsonCarrier.view_mkArray
+
+@[jq_eval] theorem treeRfc_view_mkNull_eval :
+    JsonCarrier.view (JsonCarrier.mkNull (V := Silmaril.Formats.Json.Tree.Rfc)) = .null := rfl
+
+@[jq_eval] theorem treeRfc_view_mkBool_eval (b : Bool) :
+    JsonCarrier.view (JsonCarrier.mkBool (V := Silmaril.Formats.Json.Tree.Rfc) b) = .bool b := rfl
+
+@[jq_eval] theorem treeRfc_view_mkNumber_eval (n : Num) :
+    JsonCarrier.view (JsonCarrier.mkNumber (V := Silmaril.Formats.Json.Tree.Rfc) n) =
+      .number (Num.ofDecimal (Num.toDecimal n)) := rfl
+
+@[jq_eval] theorem treeRfc_view_mkArray_eval (xs : List Silmaril.Formats.Json.Tree.Rfc) :
+    JsonCarrier.view (JsonCarrier.mkArray (V := Silmaril.Formats.Json.Tree.Rfc) xs) =
+      .array xs := rfl
+
+@[jq_eval] theorem leanJson_view_mkNumber_eval (n : Num) :
+    JsonCarrier.view (JsonCarrier.mkNumber (V := Lean.Json) n) =
+      .number (Num.ofLeanJsonNumber (Num.toLeanJsonNumber n)) := rfl
+
+/-! ## Kernel-checked `jq_eval` tactic -/
+
+/-- Evaluate a `jq` query goal in the Lean kernel using the extensible `@[jq_eval]` simp set
+(plus optional caller-supplied lemmas such as cached `eval` or `ParsedQuery.run_eq` theorems).
+Uses standard axioms only (no unverified native reduction). -/
+syntax "jq_eval" : tactic
+syntax "jq_eval" " [" Lean.Parser.Tactic.simpLemma,* "]" : tactic
+
+macro_rules
+  | `(tactic| jq_eval) =>
+    `(tactic| (
+      simp only [jq_eval,
+        List.map, List.foldl, List.flatMap, List.append, List.nil_append, List.cons_append,
+        List.append_nil, List.filter, List.any, List.find?, List.length, List.reverse,
+        List.getLast?, List.range, List.drop, List.take,
+        Option.map, Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false,
+        Bool.or_true, Bool.or_false, ite_true, ite_false, beq_self_eq_true]
+      <;> first | rfl | decide | skip))
+  | `(tactic| jq_eval [ $lems,* ]) =>
+    `(tactic| (
+      simp only [jq_eval, $lems,*,
+        List.map, List.foldl, List.flatMap, List.append, List.nil_append, List.cons_append,
+        List.append_nil, List.filter, List.any, List.find?, List.length, List.reverse,
+        List.getLast?, List.range, List.drop, List.take,
+        Option.map, Bool.not_true, Bool.not_false, Bool.and_true, Bool.and_false,
+        Bool.or_true, Bool.or_false, ite_true, ite_false, beq_self_eq_true]
+      <;> first | rfl | decide | skip))
+
+end Silmaril.Formats.Jq
