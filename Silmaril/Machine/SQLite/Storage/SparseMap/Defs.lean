@@ -164,12 +164,15 @@ abbrev UInt64State (V : Type v) := SparseState UInt64 V
 `StoreM K V` is `StateM (SparseState K V)`: a lawful state monad whose state is the
 sparse map. The standard library's `LawfulMonad (StateM σ)` instance applies. -/
 
-/-- The state monad over a sparse store. Inherits `LawfulMonad` from `StateM`. -/
-abbrev StoreM (K : Type u) (V : Type v) := StateM (SparseState K V)
+/-- The state monad over a sparse store. Inherits `LawfulMonad` from `StateM`.
+Both `K` and `V` must live in the same universe because `StateM` requires the
+state and return types to share a universe; the core `SparseState`, transport
+and frame API remains fully `universe u v`-polymorphic. -/
+abbrev StoreM (K : Type u) (V : Type u) := StateM (SparseState K V)
 
 section MonadicOps
 
-variable {K : Type u} {V : Type v} [DecidableEq K]
+variable {K : Type u} {V : Type u} [DecidableEq K]
 
 /-- Read the value at key `k` from the sparse state. -/
 def readM (k : K) : StoreM K V (Option V) :=
