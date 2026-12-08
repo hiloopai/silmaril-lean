@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Formats.Dasl.Renaming.Thms
-public import Silmaril.Formats.Parser.Per.Defs
+public import Silmaril.Formats.Parser.Per.Category.Defs
 public import Mathlib.Logic.Embedding.Basic
 
 /-!
@@ -38,10 +38,13 @@ entry whose object value is a `Shallow` view (targets replaced by links), and
 `LinkedSet.Item Object` is parametric in an arbitrary object type. `Link Name`
 (`NamedObject.link`) is the name-and-kind of an object without its content.
 
-## Formats
+## PER categories
 
-A *format* on a carrier is a partial equivalence relation, as in
-`Silmaril.Formats.Parser.Per` (`CarrierPER`, `PerObj`).
+This module has the categories of **PERs** on object carriers (`CarrierPER`,
+`PerObj` of `Silmaril.Formats.Parser.Per`; PERs are built with the existing
+`Formats.PER.pull`, `equality` and `kernel` via `CarrierPER.ofPER`). The categories
+of parser **formats** on these carriers, and their canonical functor to these PER
+categories, are in `Silmaril.Formats.Dasl.Object.Format`.
 
 * `ValueObject.Format` and `NamedObject.FixedFormat Name` are PERs on a fixed
   carrier, ordered by inclusion (posetal categories, as `CarrierPER S` is).
@@ -169,27 +172,13 @@ theorem link_rename (names : Name → Next) (object : NamedObject Name) :
 
 end NamedObject
 
-/-! ## PERs on a carrier -/
-
-namespace ObjectPER
-
-/-- Pull a PER back along a carrier function. -/
-def pull {S T : Type} (f : S → T) (P : CarrierPER T) : CarrierPER S :=
-  ⟨fun s t => P.rel (f s) (f t), fun _ _ h => P.symm h, fun _ _ _ h k => P.trans h k⟩
-
-/-- Equality, as a PER. -/
-def equal (S : Type) : CarrierPER S :=
-  ⟨Eq, fun _ _ h => h.symm, fun _ _ _ h k => h.trans k⟩
-
-end ObjectPER
-
 /-! ## Unnamed formats -/
 
 /-- A format on unnamed objects; morphisms are inclusions. -/
 abbrev ValueObject.Format := CarrierPER ValueObject
 
 /-- Equality of unnamed objects. -/
-def ValueObject.exact : ValueObject.Format := ObjectPER.equal ValueObject
+def ValueObject.exact : ValueObject.Format := CarrierPER.ofPER (Formats.PER.equality ValueObject)
 
 /-! ## Named formats -/
 
@@ -199,16 +188,17 @@ namespace NamedObject
 abbrev FixedFormat (Name : Type) := CarrierPER (NamedObject Name)
 
 /-- Name-sensitive equality. -/
-def exact (Name : Type) : FixedFormat Name := ObjectPER.equal (NamedObject Name)
+def exact (Name : Type) : FixedFormat Name := CarrierPER.ofPER (Formats.PER.equality (NamedObject Name))
 
 /-- An unnamed format pulled back along `erase`: names are deliberately ignored. -/
-def ofValuePER (Name : Type) (P : ValueObject.Format) : FixedFormat Name := ObjectPER.pull erase P
+def ofValuePER (Name : Type) (P : ValueObject.Format) : FixedFormat Name :=
+  CarrierPER.ofPER (P.toPER.pull erase)
 
 /-- Equality after erasing all names. -/
 def erased (Name : Type) : FixedFormat Name := ofValuePER Name ValueObject.exact
 
 /-- Equality of kind and top-level name. -/
-def linked (Name : Type) : FixedFormat Name := ObjectPER.pull link (ObjectPER.equal (Link Name))
+def linked (Name : Type) : FixedFormat Name := CarrierPER.ofPER (Formats.PER.kernel link)
 
 /-- Pulling back along `erase` is monotone, hence a functor of posetal categories. -/
 def ofValue (Name : Type) : ValueObject.Format ⥤ FixedFormat Name :=
