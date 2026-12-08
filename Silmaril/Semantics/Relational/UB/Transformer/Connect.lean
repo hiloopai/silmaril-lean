@@ -52,7 +52,7 @@ variable {α β ρ σ ε : Type*}
 These are **not** global `instance`s. -/
 
 /-- The `Bind` structure backed by `Catastrophic.bind`. NOT a global instance. -/
-def Catastrophic.coreBind : Bind Catastrophic := ⟨@Catastrophic.bind⟩
+noncomputable def Catastrophic.coreBind : Bind Catastrophic := ⟨@Catastrophic.bind⟩
 
 /-- A `Monad` structure for `Catastrophic` backed by `Catastrophic.{pure,bind}`.
 Lean derives `map`, `seq` etc. from the defaults `map f x := bind x (pure ∘ f)`.
@@ -94,10 +94,9 @@ induced by `Reader.lift`. NOT a global instance. -/
 def Reader.liftInst : MonadLift Catastrophic (ReaderT ρ Catastrophic) where
   monadLift := Reader.lift
 
-/-- `Reader.liftInst.monadLift` equals the standard `ReaderT.instMonadLift`. -/
+/-- `Reader.liftInst.monadLift x` is the constant function returning `x`. -/
 theorem Reader.liftInst_eq (x : Catastrophic α) (r : ρ) :
-    (Reader.liftInst (ρ := ρ)).monadLift x r =
-      @ReaderT.instMonadLift ρ Catastrophic |>.monadLift x r := rfl
+    (Reader.liftInst (ρ := ρ)).monadLift x r = x r := rfl
 
 /-! ### State shape ↔ `StateT σ Catastrophic`
 
@@ -122,7 +121,7 @@ theorem State.lift_def (x : Catastrophic α) (s : σ) :
 
 /-- The `MonadLift` from `Catastrophic` to `StateT σ Catastrophic`
 induced by `State.lift`. NOT a global instance. -/
-def State.liftInst : MonadLift Catastrophic (StateT σ Catastrophic) where
+noncomputable def State.liftInst : MonadLift Catastrophic (StateT σ Catastrophic) where
   monadLift := State.lift
 
 /-! ### Except shape ↔ `ExceptT ε Catastrophic`
@@ -146,11 +145,10 @@ theorem Except.bind_def (x : Catastrophic (_root_.Except ε α))
         | .error e => Catastrophic.pure (.error e) := rfl
 
 /-- `Except.raiseError e` is `Catastrophic.pure (.error e)`: a **defined**
-result, not catastrophic UB.  This equals `ExceptT.mk (pure (.error e))` at
-`Catastrophic.monadCore`. -/
+result, not catastrophic UB. -/
 theorem Except.raiseError_def (e : ε) :
     (Except.raiseError e : Catastrophic (_root_.Except ε α)) =
-      (ExceptT.mk (Catastrophic.pure (.error e)) : ExceptT ε Catastrophic α) := rfl
+      Catastrophic.pure (.error e) := rfl
 
 /-- `Except.lift x` is `Catastrophic.map .ok x`, which equals `(.ok) <$> x`
 under `Catastrophic.monadCore`. -/
@@ -159,7 +157,7 @@ theorem Except.lift_def (x : Catastrophic α) :
 
 /-- The `MonadLift` from `Catastrophic` to `ExceptT ε Catastrophic`
 induced by `Except.lift`. NOT a global instance. -/
-def Except.liftInst : MonadLift Catastrophic (ExceptT ε Catastrophic) where
+noncomputable def Except.liftInst : MonadLift Catastrophic (ExceptT ε Catastrophic) where
   monadLift := Except.lift
 
 end Silmaril.Relational.UB

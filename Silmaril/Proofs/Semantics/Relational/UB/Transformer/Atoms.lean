@@ -35,7 +35,7 @@ theorem pure_isAtom (a : α) : IsAtom (Catastrophic.pure a) := by
     cases b using WithTop.recTopCoe with
     | top =>
       -- ⊤ < ↑{a} is impossible: ⊤ is the maximum
-      exact absurd hb (not_lt.mpr le_top)
+      exact absurd (hb.trans_le le_top) (lt_irrefl _)
     | coe s =>
       -- (↑s : WithTop (Set α)) < ↑{a}  ↔  s ⊂ {a}
       have hlt : s < ({a} : Set α) := WithTop.coe_lt_coe.mp hb
@@ -59,13 +59,14 @@ theorem reader_pure_not_isAtom [Nontrivial ρ] (a : α) :
     ¬ IsAtom (Reader.pure a : ρ → Catastrophic α) := by
   obtain ⟨r₁, r₂, hne⟩ := @exists_pair_ne ρ _
   rintro ⟨_, hatom⟩
+  haveI : DecidableEq ρ := Classical.decEq ρ
   -- Build the witness: pure a at r₁, ⊥ elsewhere
   let f : ρ → Catastrophic α := fun r => if r = r₁ then Catastrophic.pure a else ⊥
   -- f ≠ ⊥
   have hf_ne_bot : f ≠ ⊥ := by
     intro h
     have hbot := congr_fun h r₁
-    simp only [f, ↓reduceIte, Pi.bot_apply] at hbot
+    simp only [f, if_pos rfl, Pi.bot_apply] at hbot
     exact (pure_isAtom a).1 hbot.symm
   -- f ≤ Reader.pure a pointwise
   have hf_le : f ≤ Reader.pure a := fun r => by
@@ -77,13 +78,13 @@ theorem reader_pure_not_isAtom [Nontrivial ρ] (a : α) :
   have hf_lt : f < Reader.pure a :=
     lt_of_le_of_ne hf_le fun h => by
       have := congr_fun h r₂
-      simp only [f, Reader.pure, show ¬ r₂ = r₁ from hne.symm, ↓reduceIte] at this
+      simp only [f, Reader.pure, if_neg hne.symm] at this
       exact (pure_isAtom a).1 this.symm
   -- The atom condition forces f = ⊥
   have hf_eq : f = ⊥ := hatom f hf_lt
   -- Contradiction: f r₁ = Catastrophic.pure a ≠ ⊥
   have := congr_fun hf_eq r₁
-  simp only [f, ↓reduceIte, Pi.bot_apply] at this
+  simp only [f, if_pos rfl, Pi.bot_apply] at this
   exact (pure_isAtom a).1 this.symm
 
 /-- In a nontrivial state type `σ`, `State.pure a : σ → Catastrophic (α × σ)`
@@ -92,11 +93,12 @@ theorem state_pure_not_isAtom [Nontrivial σ] (a : α) :
     ¬ IsAtom (State.pure a : σ → Catastrophic (α × σ)) := by
   obtain ⟨s₁, s₂, hne⟩ := @exists_pair_ne σ _
   rintro ⟨_, hatom⟩
+  haveI : DecidableEq σ := Classical.decEq σ
   let f : σ → Catastrophic (α × σ) := fun s => if s = s₁ then Catastrophic.pure (a, s) else ⊥
   have hf_ne_bot : f ≠ ⊥ := by
     intro h
     have := congr_fun h s₁
-    simp only [f, ↓reduceIte, Pi.bot_apply] at this
+    simp only [f, if_pos rfl, Pi.bot_apply] at this
     exact (pure_isAtom (a, s₁)).1 this.symm
   have hf_le : f ≤ State.pure a := fun s => by
     simp only [f, State.pure]
@@ -106,11 +108,11 @@ theorem state_pure_not_isAtom [Nontrivial σ] (a : α) :
   have hf_lt : f < State.pure a :=
     lt_of_le_of_ne hf_le fun h => by
       have := congr_fun h s₂
-      simp only [f, State.pure, show ¬ s₂ = s₁ from hne.symm, ↓reduceIte] at this
+      simp only [f, State.pure, if_neg hne.symm] at this
       exact (pure_isAtom (a, s₂)).1 this.symm
   have hf_eq : f = ⊥ := hatom f hf_lt
   have := congr_fun hf_eq s₁
-  simp only [f, ↓reduceIte, Pi.bot_apply] at this
+  simp only [f, if_pos rfl, Pi.bot_apply] at this
   exact (pure_isAtom (a, s₁)).1 this.symm
 
 end Silmaril.Proofs.Relational.UB.Transformer
