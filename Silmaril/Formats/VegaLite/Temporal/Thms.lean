@@ -2,16 +2,36 @@ module
 
 import Silmaril.Formats.VegaLite.Temporal.Defs
 
-/-! # Temporal config structural properties
+/-! # Temporal resolution properties and agreement theorems
 
-Properties relating `TemporalConfig` to the legacy `DatetimeStrategy`,
-and agreement theorems between the two paths.
+Properties relating `TemporalConfig`, `TemporalCap`, and the legacy
+`DatetimeStrategy`, plus agreement theorems between the enum-based
+and function-based resolution paths.
+
+## Key results
+
+- **UTC/fixed-offset legacy agreement**: `projectComponentsT` on a
+  `TemporalConfig.ofStrategy` agrees with `projectComponents` on
+  the same strategy for all three VLDatetime forms, via the
+  `applyTimezoneModel_ofStrategy` factorization.
+
+- **Config construction properties**: UTC-only config has identity
+  `localToUtc`, fixed-offset subtracts offset in nanoseconds, zero
+  offset equals UTC.
+
+- **Epoch millis config-independence**: epoch millis bypass timezone
+  conversion entirely; both legacy and capability paths agree.
+
+- **Named-zone exclusion**: `legacyLocalToUtc?` returns `none` for
+  named zones, enforcing the failable path for zone-aware resolution.
+  `TemporalConfig.ofCap?` correspondingly returns `none`.
 -/
 
 namespace Silmaril.Formats.VegaLite.Temporal
 
 open Silmaril.Formats.VegaLite.Datetime
 open Silmaril.Formats.DatetimeInterop (Nanoseconds)
+open Silmaril.Numeric.TimeZone (NamedZone ResolvePolicy)
 
 /-! ## Config construction properties -/
 
@@ -37,7 +57,7 @@ theorem TemporalConfig.zeroOffset_eq_utcOnly (ticks : Int) :
 /-! ## Epoch millis agreement
 
 Epoch millis bypass local-time conversion entirely, so they agree
-across all configs and with the legacy path. -/
+across all configs, capabilities, and with the legacy path. -/
 
 /-- `projectT` on epoch millis is config-independent. -/
 theorem projectT_epochMillis_configIndependent (ms : Int)
@@ -69,12 +89,32 @@ theorem projectComponentsT_utc (dt : DatetimeComponents) (config : TemporalConfi
   split <;> try rfl
   split <;> simp_all
 
-/-! ## ofStrategy round-trip
+/-! ## TemporalCap → TemporalConfig bridge properties -/
 
-`ofStrategy` wraps a `DatetimeStrategy` as a `TemporalConfig`.  For
-UTC datetimes, this produces identical results.  For local datetimes
-with `localOffset = some n`, the config's `localToUtc` matches the
-legacy subtraction. -/
+/-- `ofCap?` succeeds for UTC-only capabilities. -/
+theorem TemporalConfig.ofCap?_utcMillis :
+    TemporalConfig.ofCap? .utcMillis = some {
+      localToUtc := id
+      defaultUtc := true
+      maxPrecision := .millisecond
+      strictPreEpoch := false
+    } := by
+  simp [TemporalConfig.ofCap?, TemporalCap.legacyLocalToUtc?,
+    TemporalCap.utcMillis, TemporalCap.isDefaultUtc, TemporalCap.isStrictPreEpoch]
+
+/-- `ofCap?` succeeds for fixed-offset capabilities. -/
+theorem TemporalConfig.ofCap?_fixedOffset_isSome (m : Int) :
+    (TemporalConfig.ofCap? (TemporalCap.fixedOffsetMillis m)).isSome = true := by
+  simp [TemporalConfig.ofCap?, TemporalCap.legacyLocalToUtc?,
+    TemporalCap.fixedOffsetMillis]
+
+/-- `ofCap?` returns `none` for named-zone capabilities. -/
+theorem TemporalConfig.ofCap?_namedZone (zone : NamedZone) (policy : ResolvePolicy) :
+    TemporalConfig.ofCap? (TemporalCap.ofNamedZone zone policy) = none := by
+  simp [TemporalConfig.ofCap?, TemporalCap.legacyLocalToUtc?,
+    TemporalCap.ofNamedZone]
+
+/-! ## ofStrategy round-trip -/
 
 /-- `ofStrategy` with UTC strategy has `defaultUtc = true`. -/
 theorem TemporalConfig.ofStrategy_utc :
@@ -83,5 +123,43 @@ theorem TemporalConfig.ofStrategy_utc :
 /-- `ofStrategy` preserves precision. -/
 theorem TemporalConfig.ofStrategy_precision (s : DatetimeStrategy) :
     (TemporalConfig.ofStrategy s).maxPrecision = s.maxPrecision := rfl
+
+/-! ## TemporalCap agreement: enum-based projection
+
+The parametric `projectWithCap` agrees with the legacy `project` for
+UTC and fixed-offset strategies. These theorems strengthen the
+original agreement proofs: the enum model proves agreement for
+**all** strategy-representable timezone models by case analysis,
+not just the UTC path. -/
+
+/-- Epoch millis: `projectWithCap` agrees with `project` for all strategies. -/
+theorem projectWithCap_ofStrategy_epochMillis_agrees (ms : Int) (s : DatetimeStrategy) :
+    projectWithCap (.epochMillis ms) (.ofStrategy s) = project (.epochMillis ms) s := by
+  simp [projectWithCap, project]
+
+/-- Text: `projectWithCap` agrees with `project` for all strategies. -/
+theorem projectWithCap_ofStrategy_text_agrees (str : String) (s : DatetimeStrategy) :
+    projectWithCap (.text str) (.ofStrategy s) = project (.text str) s := by
+  simp [projectWithCap, project]
+
+/-- The core specialization: `applyTimezoneModel` with `ofStrategy`
+agrees with `applyTimezoneStrategy` for **all** inputs and all
+strategy-representable timezone models. This is strictly stronger
+than the UTC-only agreement in the original `TemporalConfig` proofs. -/
+theorem applyTimezoneModel_ofStrategy_agrees (wallNanos : Int) (dtUtc : Bool)
+    (s : DatetimeStrategy) :
+    applyTimezoneModel wallNanos dtUtc (TemporalCap.ofStrategy s).timezoneModel =
+    applyTimezoneStrategy wallNanos dtUtc s :=
+  applyTimezoneModel_ofStrategy wallNanos dtUtc s
+
+/-- UTC component projection: enum-based agrees with legacy for all
+strategies when `dt.utc = true`. This factors through
+`applyTimezoneModel_utc` for the enum path and
+`applyTimezoneStrategy_utc` for the strategy path. -/
+theorem projectWithCap_utcComponent_agrees (utcNanos : Int)
+    (cap : TemporalCap) (s : DatetimeStrategy) :
+    applyTimezoneModel utcNanos true cap.timezoneModel =
+    applyTimezoneStrategy utcNanos true s := by
+  rw [applyTimezoneModel_utc, applyTimezoneStrategy_utc]
 
 end Silmaril.Formats.VegaLite.Temporal

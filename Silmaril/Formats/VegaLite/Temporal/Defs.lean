@@ -1,39 +1,57 @@
 module
 
-public import Silmaril.Formats.VegaLite.Datetime.Defs
+public import Silmaril.Formats.VegaLite.Datetime.Temporal
 
 /-! # Parametric temporal backend for Vega-Lite
 
-This module introduces `TemporalConfig`, a structure that abstracts
-the datetime resolution strategy.  The existing `DatetimeStrategy`
-(fixed UTC offset) is one instance; callers can supply richer backends
-(e.g. IANA-zone-aware resolution via `Silmaril.Numeric.TimeZone`).
+This module provides the public temporal resolution API, backed by the
+enumerated `TemporalCap` model from `Datetime.Temporal`.
 
 ## Design
 
-The VL core AST is already parametric in `Temporal : Type`.  The
-datetime layer concretizes this via `VLDatetime` and `DatetimeStrategy`.
-`TemporalConfig` captures the *resolution contract* — the interface
-that the datetime bridge requires — so that the JSON encoder, examples,
-and tests can be written once and instantiated with different backends.
+`TemporalCap` captures the *resolution contract* — the interface that
+the datetime bridge requires — with explicit constructors for each
+timezone model (UTC-only, fixed offset, unknown local, named zone with
+gap/overlap policy).  The existing `DatetimeStrategy` (fixed UTC offset)
+is a specialization: `TemporalCap.ofStrategy` embeds it, and the
+agreement theorems in `Temporal/Thms.lean` prove equivalence.
 
-**Why a structure, not a typeclass.** The VL AST explicitly threads
-`Temporal` as a type parameter, and callers may construct specs with
-different zones in the same program.  A structure parameter is
-consistent with this design; a typeclass would create ambiguity.
+**Why an enumerated model, not an opaque function.** The VL AST
+explicitly threads `Temporal` as a type parameter, and the enum model
+permits proof by case analysis on the timezone constructor. An opaque
+`localToUtc : Int → Int` function (the original `TemporalConfig`
+design) cannot distinguish UTC from fixed offset from named zone,
+making agreement proofs limited to the UTC path.
+
+## Named-zone resolution
+
+The `namedZone` model carries a `Silmaril.Numeric.TimeZone.NamedZone`
+(ordered transition table on a half-open support interval) and a
+`ResolvePolicy` for ambiguous local times. Resolution uses the
+failable `applyTimezoneModel` path, which produces typed
+`DatetimeError` for gaps (spring-forward), out-of-range, and
+ambiguous times with `.unique` policy.
+
+**No total fallback for named zones.** The previous `localToUtcTotal`
+silently returned the identity for resolution failures, making it
+impossible to distinguish "UTC" from "gap in zone". Named zones
+must use `projectWithCap` (which returns `Except DatetimeError`).
+For legacy callers with simple timezone models, `legacyLocalToUtc?`
+provides a total `Int → Int` only for UTC/fixed/unknownLocal.
 
 ## Legacy compatibility
 
-`TemporalConfig.ofStrategy` wraps the existing `DatetimeStrategy` as a
-`TemporalConfig`, preserving the fixed-offset behavior exactly.
-`TemporalConfig.utcOnly` provides a minimal zero-offset backend.
+`TemporalConfig` is preserved as a bridge type. `TemporalConfig.ofCap`
+wraps a `TemporalCap` for callers that need the function-based
+interface (only for non-named-zone capabilities).  `TemporalConfig.ofStrategy`
+still works for the fixed-offset case.
 
-## Relationship to rich model
+## D3 format capability
 
-The `TemporalConfig` controls *resolution* (how VLDatetime values map to
-nanosecond ticks).  The rich event/selection model in
-`VegaLite.Selection.Defs` is orthogonal: it controls *interaction*.
-Both can be composed independently on the same spec.
+`TemporalCap.d3Format : Option D3FormatCap` carries a real capability
+interface for D3 time-format pattern classification, numeric
+format/parse, and typed unsupported-directive errors — not a flags
+enum.  See `Datetime/D3Format.lean` for the full API.
 -/
 
 @[expose] public section
@@ -42,24 +60,23 @@ namespace Silmaril.Formats.VegaLite.Temporal
 
 open Silmaril.Formats.VegaLite.Datetime
 open Silmaril.Formats.DatetimeInterop (Nanoseconds)
+open Silmaril.Numeric.TimeZone (NamedZone ResolvePolicy)
 
-/-- A temporal backend configuration for Vega-Lite datetime resolution.
+/-! ## Legacy TemporalConfig bridge
 
-The backend provides:
-1. `localToUtc` — convert local nanosecond ticks to UTC nanosecond ticks
-   (subtracting the UTC offset for the given instant)
-2. `maxPrecision` — the maximum fractional-second precision this backend retains
-3. `preEpochPolicy` — whether to reject or accept pre-1970 timestamps
+Preserved for backwards compatibility with callers that need the
+function-based `localToUtc : Int → Int` interface.  This type does
+not support named zones (which require the failable path). -/
 
-The resolution pipeline is:
-  VLDatetime → (component projection) → local ticks → localToUtc → UTC Nanoseconds
+/-- A legacy temporal backend wrapping a total `localToUtc` function.
 
-For UTC-only backends, `localToUtc` is the identity. -/
+For new code, prefer `TemporalCap` with its enumerated timezone model
+and typed failures.  `TemporalConfig` is retained for callers that
+need the `Int → Int` interface. -/
 structure TemporalConfig where
   /-- Convert local nanosecond ticks to UTC nanosecond ticks.
   For UTC-only backends, this is `id`. For fixed-offset backends,
-  this subtracts `offset * 60 * 10^9`. For zone-aware backends,
-  this performs the zone lookup. -/
+  this subtracts `offset * 60 * 10^9`. -/
   localToUtc : Int → Int
   /-- Whether to default to UTC for component datetimes that do
   not carry an explicit `utc` flag. -/
@@ -79,7 +96,7 @@ def TemporalConfig.ofStrategy (strategy : DatetimeStrategy) : TemporalConfig :=
   { localToUtc := fun ticks =>
       match strategy.localOffset with
       | some offsetMinutes => ticks - offsetMinutes * 60000000000
-      | none => ticks  -- if no offset, treat as UTC (matches legacy behavior on the UTC path)
+      | none => ticks
     defaultUtc := strategy.defaultUtc
     maxPrecision := strategy.maxPrecision }
 
@@ -91,20 +108,30 @@ def TemporalConfig.fixedOffset (offsetMinutes : Int)
     maxPrecision := precision }
 
 /-- Convert a `TemporalConfig` back to a `DatetimeStrategy` for legacy
-callers. This is lossy: zone-aware backends collapse to their `defaultUtc`
-flag without preserving the zone. -/
+callers. Lossy: zone-aware backends collapse to `defaultUtc` only. -/
 def TemporalConfig.toStrategy (config : TemporalConfig) : DatetimeStrategy :=
   { defaultUtc := config.defaultUtc
     maxPrecision := config.maxPrecision
-    -- The local offset cannot be recovered from an arbitrary localToUtc function.
-    -- Legacy callers who need a specific offset should use ofStrategy/fixedOffset.
     localOffset := none }
 
-/-! ## Resolution via TemporalConfig -/
+/-- Wrap a `TemporalCap` as a `TemporalConfig`, when the capability
+has a well-defined total `localToUtc` (non-named-zone models).
 
-/-- Project component-form datetime to nanosecond ticks using a `TemporalConfig`.
-Mirrors `Datetime.projectComponents` but uses the config's `localToUtc` instead
-of the fixed offset subtraction. -/
+Returns `none` for named-zone capabilities, which require the
+failable `applyTimezoneModel` path. -/
+def TemporalConfig.ofCap? (cap : TemporalCap) : Option TemporalConfig :=
+  match cap.legacyLocalToUtc? with
+  | some f => some {
+      localToUtc := f
+      defaultUtc := cap.isDefaultUtc
+      maxPrecision := cap.maxPrecision
+      strictPreEpoch := cap.isStrictPreEpoch
+    }
+  | none => none
+
+/-! ## Resolution via TemporalConfig (legacy path) -/
+
+/-- Project component-form datetime via legacy `TemporalConfig`. -/
 def projectComponentsT (dt : DatetimeComponents) (config : TemporalConfig) :
     Except DatetimeError Nanoseconds := do
   dt.validateDateDay
@@ -117,11 +144,11 @@ def projectComponentsT (dt : DatetimeComponents) (config : TemporalConfig) :
       (dt.hours.val : Int) * 3600 + (dt.minutes.val : Int) * 60 + dt.seconds.val
     let localNanos := seconds * 1000000000 + nanos
     if dt.utc || config.defaultUtc then
-      return ⟨localNanos⟩  -- already UTC
+      return ⟨localNanos⟩
     else
       return ⟨config.localToUtc localNanos⟩
 
-/-- Project any VLDatetime to nanosecond ticks using a `TemporalConfig`. -/
+/-- Project any VLDatetime via legacy `TemporalConfig`. -/
 def projectT (dt : VLDatetime) (config : TemporalConfig) :
     Except DatetimeError Nanoseconds :=
   match dt with
@@ -129,7 +156,7 @@ def projectT (dt : VLDatetime) (config : TemporalConfig) :
   | .components c => projectComponentsT c config
   | .epochMillis ms => .ok (projectEpochMillis ms)
 
-/-- Project to millisecond precision using a `TemporalConfig`. -/
+/-- Project to millisecond precision via legacy `TemporalConfig`. -/
 def projectMillisT (dt : VLDatetime) (config : TemporalConfig) :
     Except DatetimeError Int := do
   let ticks ← projectT dt config
@@ -138,17 +165,20 @@ def projectMillisT (dt : VLDatetime) (config : TemporalConfig) :
     throw DatetimeError.subPrecision
   return millis
 
-/-! ## Agreement between legacy and config paths -/
+/-! ## Agreement between legacy TemporalConfig and TemporalCap
 
-/-- For UTC-only resolution, `projectT` agrees with `project` using
-a UTC strategy. -/
+These theorems show that the legacy function-based path agrees with
+the enumerated capability path for all representable timezone models
+(UTC, fixed offset, unknown local).  Named zones are excluded from
+the legacy path by design. -/
+
+/-- For UTC-only resolution, `projectT` agrees with `project`. -/
 theorem projectT_utcOnly_epochMillis (ms : Int) :
     projectT (.epochMillis ms) TemporalConfig.utcOnly =
     project (.epochMillis ms) { defaultUtc := true } := by
   simp [projectT, project, projectEpochMillis]
 
-/-- For epoch millis inputs, `projectT` agrees with `project`
-regardless of config (epoch millis bypass local-time conversion). -/
+/-- Epoch millis bypass local-time conversion for all configs. -/
 theorem projectT_epochMillis_config (ms : Int) (config : TemporalConfig) :
     projectT (.epochMillis ms) config =
     project (.epochMillis ms) (config.toStrategy) := by
