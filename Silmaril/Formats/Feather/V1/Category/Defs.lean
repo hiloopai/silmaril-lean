@@ -41,8 +41,8 @@ PrimitiveArray and the `ordered` flag, so the physical category metadata is
 kept. The table view projects each valid slot to the `utf8` level it names
 and each null slot to `none`; the field is a nullable `utf8` field.
 
-Not admitted: unsigned index types (`UINT8`–`UINT64`, which the IDL defines
-and Arrow's reader accepts), level types other than `utf8`, levels with nulls,
+Not admitted: unsigned index types (`UINT8`–`UINT64`, which the IDL defines),
+level types other than `utf8`, levels with nulls,
 any other levels placement, an explicit `NONE` union tag stored in the vtable
 (only the elided default is admitted), and timestamp, date and time metadata.
 The `ordered` flag is not reflected in the table view. -/
