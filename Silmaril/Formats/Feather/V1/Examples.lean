@@ -109,8 +109,40 @@ private def negativeCountFraming : LegacyFraming negativeCount := {
   header := by decide
   footer := by decide }
 
-#guard match readTableMetadata negativeCountFraming with
-  | .error .malformed => true
-  | _ => false
+/- Legacy CTable layout in the PyArrow fixture, at absolute file offsets. The
+   metadata window starts at 24, so the root offset word there (20) selects the
+   CTable at 44. Its soffset 12 selects the vtable at 32. Vtable slot 1
+   (`numRows`) is the entry at 38 and holds field offset 12, so the signed
+   little-endian row count occupies bytes 56 through 63 and is 2. Slot 3
+   (`version`, entry at 42, field offset 8) occupies bytes 52 through 55. -/
+example : fixture.read 24 4 = 20 ∧ fixture.read 44 4 = 12 ∧
+    fixture.read 32 2 = 12 ∧ fixture.read 38 2 = 12 ∧ fixture.read 56 8 = 2 ∧
+    fixture.read 42 2 = 8 ∧ fixture.read 52 4 = metadataVersion := by decide
+
+/- The mutation changes byte 63 alone: the sign bit of `numRows`. The version
+   field and every other byte keep their original values. -/
+example : negativeCount.len = fixture.len ∧ negativeCount.wf = true := by decide
+example : ∀ i < fixture.len, i ≠ 63 → negativeCount.byte i = fixture.byte i := by
+  decide
+example : fixture.byte 63 = 0 ∧ negativeCount.byte 63 = 0x80 ∧
+    negativeCount.read 56 8 = 2 ^ 63 + 2 ∧
+    negativeCount.read 52 4 = metadataVersion := by decide
+
+/- Read with the previous unsigned `scalar`, the mutated row count is accepted
+   as 2^63 + 2; the signed reader rejects it as malformed, and so does the
+   whole metadata parser. -/
+example : (match readFBTable negativeCountFraming.metadataBytes 20 with
+    | .ok table =>
+        (match scalar negativeCountFraming.metadataBytes table 1 8 with
+          | .ok value => value == 2 ^ 63 + 2
+          | .error _ => false) &&
+        (match signedScalar negativeCountFraming.metadataBytes table 1 8 with
+          | .error .malformed => true
+          | _ => false)
+    | .error _ => false) = true := by decide
+
+example : (match readTableMetadata negativeCountFraming with
+    | .error .malformed => true
+    | _ => false) = true := by decide
 
 end Silmaril.Formats.Feather.V1
