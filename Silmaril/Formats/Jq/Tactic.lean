@@ -301,11 +301,15 @@ theorem eval_builtin_0_eq (env : Env V) (name : String) (v : V) :
         else evalNullaryBuiltin name v := rfl
 
 @[jq_eval] theorem eval_builtin_0_step (env : Env V) (name : String) (v : V)
-    (h : env.lookupFunc? name 0 = none) :
+    (h : env.funcs = []) :
     eval env (.builtin name []) v =
       if name == "recurse" then Outcome.ok (recurseValues v)
       else evalNullaryBuiltin name v := by
-  rw [eval_builtin_0_eq, h]
+  cases env with
+  | mk bs fs =>
+    simp only at h
+    subst h
+    rfl
 
 @[jq_eval] theorem eval_userFunc_0_step (env : Env V) (name fnName : String) (body : Expr)
     (capVars : List (String × V)) (capFuncs : List (FuncClosure V)) (v : V)
