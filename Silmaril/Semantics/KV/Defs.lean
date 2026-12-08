@@ -257,7 +257,34 @@ structure MultimapKV (Rep : Type w) (K : Type u) (Locator : Type v) (V : Type v)
 
 A codec-mediated KV lookup operates on encoded keys `B` and produces
 encoded values `C`, with correspondence to a logical `KVSpec K V` through
-key and value codecs. -/
+key and value codecs.
+
+### Invalid decoding vs absence
+
+`rawLookup : Rep → B → Option C` returns `none` both for byte keys that
+are not valid encodings and for valid keys that are absent. At the raw
+level this is intentional: the physical store does not inspect validity.
+
+The API makes the distinction explicit in two ways:
+
+1. **`decodedLookup`** decodes the byte key first, then looks up the
+   logical key. It returns a `RawLookupResult` that separates
+   `.invalidKey` from `.absent k` from `.found k v`.
+
+2. **`FullSpec`** is a stronger contract on `rawLookup` covering all
+   decodable byte keys (not just the image of `encode`). Under
+   `FullSpec`, if `decode b = some k` and `rawLookup r b = none` then
+   `contents r k = none` — the key is genuinely absent, not garbled. -/
+
+/-- The result of a decoded lookup, distinguishing invalid encodings
+from absent keys from found entries. -/
+inductive RawLookupResult (K : Type u) (V : Type v) where
+  /-- The byte key does not decode to a valid logical key. -/
+  | invalidKey : RawLookupResult K V
+  /-- The byte key decodes to `k`, but `k` is absent from the store. -/
+  | absent (k : K) : RawLookupResult K V
+  /-- The byte key decodes to `k`, which maps to `v`. -/
+  | found (k : K) (v : V) : RawLookupResult K V
 
 /-- A codec-mediated KV store: physical lookup on encoded keys and values,
 with a logical `KVSpec` and codecs connecting the two layers. -/
@@ -275,5 +302,91 @@ structure CodecKV (Rep : Type w) (K : Type u) (V : Type v) (B : Type u) (C : Typ
   rawLookup_correct : ∀ r, spec.wf r → ∀ k,
     rawLookup r (keyCodec.encode k) =
       (spec.contents r k).map valCodec.encode
+
+namespace CodecKV
+
+variable {Rep : Type w} {K : Type u} {V : Type v} {B : Type u} {C : Type v}
+
+/-- Decoded lookup: decode the byte key, then consult the logical contents.
+Correctly distinguishes invalid encodings from absent keys.
+
+This function uses the **logical** contents, not `rawLookup`; it is a
+specification function for characterizing what a correct answer should be.
+On well-formed reps with `FullSpec`, it agrees with the decode-then-rawLookup
+chain. -/
+def decodedLookup (ckv : CodecKV Rep K V B C) (r : Rep) (b : B) :
+    RawLookupResult K V :=
+  match ckv.keyCodec.decode b with
+  | none => .invalidKey
+  | some k =>
+    match ckv.spec.contents r k with
+    | none => .absent k
+    | some v => .found k v
+
+/-- A stronger specification for `rawLookup` covering all decodable byte
+keys, not just the image of `encode`. This is the contract needed when
+the byte-level store may be queried with externally-constructed keys
+(e.g., from a B-tree comparator scan or cross-index lookup).
+
+Under `FullSpec`, `rawLookup r b = none` with `decode b = some k` implies
+`contents r k = none` — the key is genuinely absent, not garbled bytes. -/
+structure FullSpec (ckv : CodecKV Rep K V B C) : Prop where
+  /-- Raw lookup agrees with contents for every decodable key. -/
+  rawLookup_decode : ∀ r, ckv.spec.wf r → ∀ b k,
+    ckv.keyCodec.decode b = some k →
+    ckv.rawLookup r b = (ckv.spec.contents r k).map ckv.valCodec.encode
+
+end CodecKV
+
+/-! ## Ordered contents
+
+An ordered-contents KV store: the logical contents are witnessed by an
+entry list that is strictly ordered by key. This structure characterizes
+the logical ordered map regardless of physical origin — it does not
+assert any page-level or storage-level backing.
+
+The B-tree model is one instance. A decoded physical tree whose full
+record key is `(ProjectedKey × Locator)` is another; the full record
+key makes each entry unique even when the projected key is not.
+
+The ordered-contents seam is the generic target for any representation
+that provides ordered entries, including decoded SQLite index trees
+with compound record keys. -/
+
+/-- An ordered-contents KV store: the contents are witnessed by a
+strictly ordered entry list. The `contents_mem` field gives the
+definitive membership↔contents equivalence, avoiding dependence on
+`List.lookup` direction lemmas.
+
+The full record key pattern: when `K = (ProjectedKey × Locator)`, each
+entry has a compound key that is unique even when the projected key is
+not. This models decoded index entries — the structure is generic and
+does not assert any page-level or storage-level backing. -/
+structure OrderedContents (Rep : Type w) (K : Type u) (V : Type v)
+    [LinearOrder K] extends KVSpec Rep K V where
+  /-- The ordered entry list witnessing the contents. -/
+  orderedEntries : Rep → List (K × V)
+  /-- The entry list is strictly ordered by key. -/
+  entries_ordered : ∀ r, wf r →
+    (orderedEntries r).Pairwise (fun a b => a.1 < b.1)
+  /-- The contents function agrees with membership in the entry list.
+  This is the definitive bridge between the partial-map view and the
+  list view. -/
+  contents_mem : ∀ r, wf r → ∀ k v,
+    contents r k = some v ↔ (k, v) ∈ orderedEntries r
+
+/-! ## Default-instance class
+
+For representations with one unambiguous canonical KV instance. This is
+a thin convenience wrapper — the explicit structures remain the primary
+API and are preferred when multiple codecs, comparators, or value
+projections exist for the same representation. -/
+
+/-- Optional class wrapping `KVLookup` for representations with a single
+canonical instance. Use explicit structures when multiple instances are
+possible (e.g., different codecs or comparators for the same `Rep`). -/
+class HasKVLookup (Rep : Type w) (K : Type u) (V : Type v) where
+  /-- The canonical lookup instance. -/
+  kvLookup : KVLookup Rep K V
 
 end Silmaril.Semantics.KV

@@ -51,4 +51,27 @@ def entriesInRange (tree : Tree Key Value) (lower upper : Option Key) :
     (match lower with | none => true | some lo => decide (lo < entry.1)) &&
     (match upper with | none => true | some hi => decide (entry.1 ≤ hi))
 
+/-- The B-tree as an `OrderedContents` instance: the flattened entry list
+witnesses the contents, with ordering and membership↔contents following
+from the B-tree validity invariant.
+
+This does not assert the tree is SQLite page-backed. It characterizes
+the logical ordered map of any valid B-tree, regardless of physical
+origin. When `Key = (ProjectedKey × Locator)`, it models decoded
+index entries with full record keys. -/
+def orderedContents (_vt : ValidTree Key Value) :
+    OrderedContents (ValidTree Key Value) Key Value where
+  contents vt' k := contents vt' k
+  wf _ := True
+  orderedEntries vt' := vt'.tree.entries
+  entries_ordered vt' _ := Node.entries_ordered vt'.valid
+  contents_mem vt' _ k v := by
+    -- contents vt' k = vt'.tree.entries.lookup k (by def)
+    -- Tree.lookup_eq_some_iff: tree.lookup? k = some v ↔ (k, v) ∈ tree.entries
+    -- Node.lookup_eq_entries: tree.lookup? k = tree.entries.lookup k
+    rw [show contents vt' k = vt'.tree.entries.lookup k from rfl,
+        show vt'.tree.entries.lookup k = vt'.tree.lookup? k
+          from (Node.lookup_eq_entries vt'.valid k).symm]
+    exact Tree.lookup_eq_some_iff vt'.valid
+
 end Silmaril.Semantics.KV.BTree

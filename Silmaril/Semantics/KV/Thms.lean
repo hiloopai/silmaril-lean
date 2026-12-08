@@ -162,6 +162,73 @@ def CodecKV.toKVLookup (ckv : CodecKV Rep K V B C)
 
 end CodecKVThms
 
+/-! ## Decoded lookup: invalid key vs absent key -/
+
+section DecodedLookupThms
+
+variable {Rep : Type w} {K : Type u} {V : Type v} {B : Type u} {C : Type v}
+
+/-- `decodedLookup` on a valid encoding of a present key returns `.found`. -/
+theorem CodecKV.decodedLookup_found {ckv : CodecKV Rep K V B C}
+    (hrt : ckv.keyCodec.RoundTrip)
+    {r : Rep} {k : K} {v : V}
+    (hcontents : ckv.spec.contents r k = some v) :
+    ckv.decodedLookup r (ckv.keyCodec.encode k) = .found k v := by
+  simp [CodecKV.decodedLookup, hrt k, hcontents]
+
+/-- `decodedLookup` on a valid encoding of an absent key returns `.absent`. -/
+theorem CodecKV.decodedLookup_absent {ckv : CodecKV Rep K V B C}
+    (hrt : ckv.keyCodec.RoundTrip)
+    {r : Rep} {k : K}
+    (hcontents : ckv.spec.contents r k = none) :
+    ckv.decodedLookup r (ckv.keyCodec.encode k) = .absent k := by
+  simp [CodecKV.decodedLookup, hrt k, hcontents]
+
+/-- `decodedLookup` on bytes that don't decode returns `.invalidKey`. -/
+theorem CodecKV.decodedLookup_invalidKey {ckv : CodecKV Rep K V B C}
+    {r : Rep} {b : B}
+    (hdec : ckv.keyCodec.decode b = none) :
+    ckv.decodedLookup r b = .invalidKey := by
+  simp [CodecKV.decodedLookup, hdec]
+
+/-- `FullSpec` implies the basic `rawLookup_correct` when the codec
+round-trips. This confirms `FullSpec` is strictly stronger. -/
+theorem CodecKV.FullSpec.implies_rawLookup_correct {ckv : CodecKV Rep K V B C}
+    (hfs : ckv.FullSpec) (hrt : ckv.keyCodec.RoundTrip) :
+    ∀ r, ckv.spec.wf r → ∀ k,
+      ckv.rawLookup r (ckv.keyCodec.encode k) =
+        (ckv.spec.contents r k).map ckv.valCodec.encode :=
+  fun r hw k => hfs.rawLookup_decode r hw _ k (hrt k)
+
+/-- Under `FullSpec`, `rawLookup` returning `none` on a decodable key
+means the logical key is absent — not that the bytes were invalid. -/
+theorem CodecKV.FullSpec.rawLookup_none_means_absent {ckv : CodecKV Rep K V B C}
+    (hfs : ckv.FullSpec) {r : Rep} (hw : ckv.spec.wf r)
+    {b : B} {k : K} (hdec : ckv.keyCodec.decode b = some k)
+    (hraw : ckv.rawLookup r b = none) :
+    ckv.spec.contents r k = none := by
+  have := hfs.rawLookup_decode r hw b k hdec
+  rw [hraw] at this
+  cases h : ckv.spec.contents r k with
+  | none => rfl
+  | some v => rw [h, Option.map_some] at this; exact absurd this (by simp)
+
+/-- Under `FullSpec`, `rawLookup` returning `some` on a decodable key
+means the logical key is present. -/
+theorem CodecKV.FullSpec.rawLookup_some_means_found {ckv : CodecKV Rep K V B C}
+    (hfs : ckv.FullSpec) (_hv : ckv.valCodec.RoundTrip)
+    {r : Rep} (hw : ckv.spec.wf r)
+    {b : B} {k : K} (hdec : ckv.keyCodec.decode b = some k)
+    {c : C} (hraw : ckv.rawLookup r b = some c) :
+    ∃ v, ckv.spec.contents r k = some v ∧ ckv.valCodec.encode v = c := by
+  have := hfs.rawLookup_decode r hw b k hdec
+  rw [hraw] at this
+  cases h : ckv.spec.contents r k with
+  | none => rw [h, Option.map_none] at this; exact absurd this (by simp)
+  | some v => exact ⟨v, rfl, by rw [h, Option.map_some] at this; exact Option.some.inj this.symm⟩
+
+end DecodedLookupThms
+
 /-! ## Multimap flattening -/
 
 section MultimapThms
@@ -205,5 +272,70 @@ def sparseStateKVLookup (K : Type u) (V : Type u) : KVLookup (K → Option V) K 
   lookup_correct _ _ _ := rfl
 
 end SparseStateLookup
+
+/-! ## OrderedContents: lifting to KVLookup and KVRange -/
+
+section OrderedContentsThms
+
+variable {Rep : Type w} {K : Type u} {V : Type v} [LinearOrder K]
+
+/-- An ordered-contents store immediately gives a `KVLookup`: lookup
+walks the entry list via `contents_mem`. -/
+def OrderedContents.toKVLookup (oc : OrderedContents Rep K V) :
+    KVLookup Rep K V where
+  contents := oc.contents
+  wf := oc.wf
+  lookup := oc.contents
+  lookup_correct _ _ _ := rfl
+
+/-- An ordered-contents store gives a `KVRange`: scan by filtering the
+entry list, inheriting ordering, soundness and completeness from the
+membership↔contents equivalence. -/
+def OrderedContents.toKVRange (oc : OrderedContents Rep K V) :
+    KVRange Rep K V where
+  contents := oc.contents
+  wf := oc.wf
+  scan r lo hi :=
+    (oc.orderedEntries r).filter fun entry =>
+      (match lo with | none => true | some bound => decide (bound < entry.1)) &&
+      (match hi with | none => true | some bound => decide (entry.1 ≤ bound))
+  scan_ordered r hw _lo _hi := List.Pairwise.filter _ (oc.entries_ordered r hw)
+  scan_sound r hw _lo _hi entry hmem := by
+    have hf := List.mem_filter.mp hmem
+    simp only [Bool.and_eq_true] at hf
+    exact ⟨(oc.contents_mem r hw entry.1 entry.2).mpr hf.1,
+           fun bound hb => by rw [hb] at hf; exact of_decide_eq_true hf.2.1,
+           fun bound hb => by rw [hb] at hf; exact of_decide_eq_true hf.2.2⟩
+  scan_complete r hw _lo _hi k v hcontents hlo hhi := by
+    apply List.mem_filter.mpr
+    refine ⟨(oc.contents_mem r hw k v).mp hcontents, ?_⟩
+    simp only [Bool.and_eq_true]
+    constructor
+    · cases _lo with
+      | none => rfl
+      | some bound => exact decide_eq_true (hlo bound rfl)
+    · cases _hi with
+      | none => rfl
+      | some bound => exact decide_eq_true (hhi bound rfl)
+
+end OrderedContentsThms
+
+/-! ## HasKVLookup: canonical instance access -/
+
+section HasKVLookupThms
+
+variable {Rep : Type w} {K : Type u} {V : Type v}
+
+/-- Convenience: look up via the canonical instance. -/
+def HasKVLookup.lookup [inst : HasKVLookup Rep K V] (r : Rep) (k : K) :
+    Option V :=
+  inst.kvLookup.lookup r k
+
+/-- Convenience: contents via the canonical instance. -/
+def HasKVLookup.contents [inst : HasKVLookup Rep K V] (r : Rep) (k : K) :
+    Option V :=
+  inst.kvLookup.contents r k
+
+end HasKVLookupThms
 
 end Silmaril.Semantics.KV
