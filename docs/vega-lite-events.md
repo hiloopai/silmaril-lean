@@ -29,7 +29,7 @@ for the core `SelectionDef` and `SelectionType` types.
 | Event theorems | [`Events.Thms`](../Silmaril/Formats/VegaLite/Events/Thms.lean) | String round-trips, injectivity, throttle invariants |
 | Trace semantics | [`Events.Trace.Defs`](../Silmaril/Formats/VegaLite/Events/Trace/Defs.lean) | Raw events, **timed events**, traces, stream evaluation with **delivery times**, **consume effects** |
 | Trace theorems | [`Events.Trace.Thms`](../Silmaril/Formats/VegaLite/Events/Trace/Thms.lean) | Order preservation, empty-trace identity, embedding agreement |
-| Trace tests | [`Events.Tests`](../Silmaril/Formats/VegaLite/Events/Tests.lean) | 19 test groups with worked trace examples |
+| Trace tests | [`Events.Tests`](../Silmaril/Formats/VegaLite/Events/Tests.lean) | 21 test groups with worked trace examples |
 
 All modules are in the `Formats` region
 ([`regions.toml`](../regions.toml): deps `Prelude`, `Semantics`, `Numeric`,
@@ -190,11 +190,27 @@ Replaces the look-ahead filter with an explicit scheduler model:
 - The final event fires at its deadline (**finite horizon**)
 - Delivery time reflects the actual deadline, not the payload time
 
+### Pipeline order (Vega v5.30.0 stream.js)
+
+Matches `packages/vega-runtime/src/stream.js` construction order:
+1. Source matching (`ctx.events(source, type, filter)`)
+2. Between (`.between(start, end)`)
+3. Filter (`.filter(expr)`) — redundant defensive filter pass
+4. Throttle (`.throttle(pause)`)
+5. Debounce (`.debounce(delay)`)
+6. Consume (`.consume(true)`)
+
+The `.selector` evaluator performs only step 1.  Steps 2–6 are separate
+`EventStream` combinators.  `EventStream.parse` wraps active throttle
+params in `.throttleStream` automatically.
+
 ### Between/gate semantics (handler registration)
 
 Gates use handler-registration order, matching Vega's runtime model:
 - The start handler is registered before the end handler
-- At equal timestamps, the start handler fires first (gate opens before close)
+- At equal timestamps within this construct, the start handler fires first
+  (gate opens before close).  This is **per-construct registration order**,
+  not a universal start-before-end guarantee across distinct source callbacks.
 - An inner event passes only if the gate is open at its delivery time
 - The gate starts closed
 
@@ -258,8 +274,9 @@ duplicated here.  This module provides the event delivery pipeline only.
 | 2 | Selector matching | 6 | Type, source, mark name matching |
 | 3 | Basic stream evaluation | 2 | Filter to matching events |
 | 4 | Merge stream | 1 | Union of two event types |
-| 5 | Throttle (strict >, init -1) | 2 | Vega v5.30.0 semantics, epoch-scale timestamps |
+| 5 | Throttle (absolute origin, strict >) | 3 | [1000,1100,1101,1150,1202] pause=100 → [1000,1101,1202] |
 | 6 | Debounce (explicit scheduler) | 2 | Delivery at deadline, finite horizon |
+| 6a | Throttle→debounce pipeline | 3 | throttle 100→debounce 200: only 1101 at 1301ms |
 | 7 | Between/gate (handler registration) | 2 | Open/close gate transitions |
 | 8 | Equal-timestamp ordering | 2 | Input order preserved |
 | 9 | Timer generation | 3 | Interval, zero, empty trace |
@@ -269,12 +286,14 @@ duplicated here.  This module provides the event delivery pipeline only.
 | 13 | Selection condition structure | 1 | Boolean combinator construction |
 | 14 | Selector print | 6 | String form rendering |
 | 15 | Consume effects | 3 | preventDefault + stopPropagation generation |
-| 16 | Delivery time visibility | 1 | Debounce shifts delivery time vs payload time |
+| 16 | Delivery time visibility | 1 | Debounce shifts delivery time via .throttleStream wrapper |
 | 17 | Throttle init -1 boundary | 2 | Small vs large timestamp behavior |
-| 18 | Selector string parser | 9 | Parse with typed errors |
-| 19 | StreamOutput helpers | 2 | events extraction, empty output |
+| 18 | Selector string parser | 9 | Parse with typed errors; throttle→.throttleStream pipeline |
+| 19 | Merge (no dedup) | 2 | Same event via two branches → 2 deliveries |
+| 20 | Explicit tie fixtures | 4 | Per-construct registration order; open-before-close at ties |
+| 21 | StreamOutput helpers | 2 | events extraction, empty output |
 
-Total: 65+ assertions, all checked by `example` (kernel reduction) or
+Total: 75+ assertions, all checked by `example` (kernel reduction) or
 `#guard` (interpreter evaluation).
 
 ---
@@ -291,7 +310,7 @@ Total: 65+ assertions, all checked by `example` (kernel reduction) or
 | **Expression filters** (`[expr]`) | **Current** (structural) | Opaque string; no expression parser |
 | **Throttle** (`{ms}`) | **Current** | Strict `>`, init `-1` (Vega v5.30.0) |
 | **Debounce** (`{0, ms}`) | **Current** | Explicit scheduler, delivery at deadline |
-| **Merge** (`[s1, s2]`) | **Current** | Stable merge-sort of sub-traces |
+| **Merge** (`[s1, s2]`) | **Current** | Stable merge-sort; no dedup (Vega v5.30.0) |
 | **Between/gate** (`[start, end] > stream`) | **Current** | Handler-registration order, tie-breaking |
 | **Consume** (`consume: true`) | **Current** | Explicit `ConsumeEffect` (preventDefault + stopPropagation) |
 | **Timer** (`type: timer`) | **Current** | `generateTimerEvents` with interval |

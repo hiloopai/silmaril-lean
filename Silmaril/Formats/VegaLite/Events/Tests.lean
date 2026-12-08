@@ -184,23 +184,45 @@ proofs.  These tests use `#guard` (interpreter evaluation). -/
 
 /-! ## 5. Stream evaluation: throttle (Vega v5.30.0 strict >, init -1)
 
-Throttle with strict `>` and init `-1`.  For realistic (epoch-scale)
-timestamps, the first event always passes because
-`timestamp - (-1) = timestamp + 1 >> window`.  For small test
-timestamps, the init behavior matches Vega's Date.now() contract. -/
+Throttle with strict `>` and init `-1` using absolute epoch-ms timestamps,
+matching Vega's Date.now() contract.
 
--- Throttle with realistic timestamps: 1000000ms, 1000100ms, 1000300ms, window 150ms.
--- First: 1e12 - (-1) > 1.5e8 → passes
--- Second: 1.0001e12 - 1e12 = 1e8 > 1.5e8 → suppressed
--- Third: 1.0003e12 - 1e12 = 3e8 > 1.5e8 → passes
+Absolute origin test: input ms [1000, 1100, 1101, 1150, 1202], pause 100ms.
+- 1000: 1e9 - (-1) = 1e9+1 > 1e8 → passes, lastEmit = 1e9
+- 1100: 1.1e9 - 1e9 = 1e8 > 1e8 → NO (strict >) → suppressed
+- 1101: 1.101e9 - 1e9 = 1.01e8 > 1e8 → passes, lastEmit = 1.101e9
+- 1150: 1.15e9 - 1.101e9 = 4.9e7 > 1e8 → NO → suppressed
+- 1202: 1.202e9 - 1.101e9 = 1.01e8 > 1e8 → passes
+Result: [1000, 1101, 1202] (3 events). -/
+
+-- Absolute-origin throttle: [1000,1100,1101,1150,1202] pause=100 → [1000,1101,1202]
 #guard
     let events : List (TimedEvent Unit) := [
-      mkTimed (mkClick 1000000),
-      mkTimed (mkClick 1000100),
-      mkTimed (mkClick 1000300)
+      mkTimed (mkClick 1000),
+      mkTimed (mkClick 1100),
+      mkTimed (mkClick 1101),
+      mkTimed (mkClick 1150),
+      mkTimed (mkClick 1202)
     ]
-    let throttled := applyThrottle events (150 * 1000000)
-    throttled.length == 2
+    let throttled := applyThrottle events (100 * 1000000)
+    throttled.length == 3
+
+-- Verify exact events that pass: 1000ms, 1101ms, 1202ms
+#guard
+    let events : List (TimedEvent Unit) := [
+      mkTimed (mkClick 1000),
+      mkTimed (mkClick 1100),
+      mkTimed (mkClick 1101),
+      mkTimed (mkClick 1150),
+      mkTimed (mkClick 1202)
+    ]
+    let throttled := applyThrottle events (100 * 1000000)
+    match throttled with
+    | [a, b, c] =>
+      a.deliveryTime.ticks == 1000 * 1000000 &&
+      b.deliveryTime.ticks == 1101 * 1000000 &&
+      c.deliveryTime.ticks == 1202 * 1000000
+    | _ => false
 
 /-- Zero throttle window is the identity. -/
 example :
@@ -234,6 +256,61 @@ deadline, pending is cancelled.  Last event delivers at deadline
     debounced.length == 1 &&
     match debounced.head? with
     | some te => te.deliveryTime.ticks == 1000150 * 1000000
+    | none => false
+
+/-! ## 6a. Throttle→debounce pipeline (Vega v5.30.0)
+
+Throttle 100ms then debounce 200ms on input [1000, 1050, 1101, 1200]:
+- Throttle 100ms:
+  - 1000: passes (init -1). 1050: skip (50≤100). 1101: passes (101>100). 1200: skip (99≤100).
+  - Throttle output: [1000, 1101]
+- Debounce 200ms on [1000, 1101]:
+  - 1000: deadline 1200ms. Next at 1101ms < 1200ms → cancelled.
+  - 1101: last → delivers at deadline 1301ms (finite horizon).
+  - Debounce output: [1101 at delivery 1301ms]
+Only payload 1101 delivers at 1301ms under deterministic deadlines. -/
+
+-- Throttle 100→debounce 200 pipeline: only 1 event survives.
+#guard
+    let events : List (TimedEvent Unit) := [
+      mkTimed (mkClick 1000),
+      mkTimed (mkClick 1050),
+      mkTimed (mkClick 1101),
+      mkTimed (mkClick 1200)
+    ]
+    let throttled := applyThrottle events (100 * 1000000)
+    let debounced := applyDebounce throttled (200 * 1000000)
+    debounced.length == 1
+
+-- The surviving event has payload time 1101ms and delivery time 1301ms.
+#guard
+    let events : List (TimedEvent Unit) := [
+      mkTimed (mkClick 1000),
+      mkTimed (mkClick 1050),
+      mkTimed (mkClick 1101),
+      mkTimed (mkClick 1200)
+    ]
+    let throttled := applyThrottle events (100 * 1000000)
+    let debounced := applyDebounce throttled (200 * 1000000)
+    match debounced.head? with
+    | some te =>
+      te.event.timestamp.ticks == 1101 * 1000000 &&
+      te.deliveryTime.ticks == 1301 * 1000000
+    | none => false
+
+-- Pipeline via evalStream using .throttleStream wrapper.
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkClick 1000, mkClick 1050, mkClick 1101, mkClick 1200
+    ]⟩
+    let inner : EventStream String := .selector { eventType := .pointer .click }
+    let stream := EventStream.throttleStream inner { throttle := 100, debounce := 200 }
+    let out := evalStream stream trace trivialFilter
+    out.length == 1 &&
+    match out.deliveries.head? with
+    | some te =>
+      te.event.timestamp.ticks == 1101 * 1000000 &&
+      te.deliveryTime.ticks == 1301 * 1000000
     | none => false
 
 /-! ## 7. Stream evaluation: between/gate (handler registration) -/
@@ -431,10 +508,8 @@ Debounce shifts delivery time to the deadline. -/
 -- After debounce, delivery time differs from payload time.
 #guard
     let trace : EventTrace Unit := ⟨[mkClick 1000000]⟩
-    let stream : EventStream String := .selector {
-      eventType := .pointer .click,
-      throttleParams := { debounce := 200 }
-    }
+    let inner : EventStream String := .selector { eventType := .pointer .click }
+    let stream := EventStream.throttleStream inner { debounce := 200 }
     let out := evalStream stream trace trivialFilter
     match out.deliveries.head? with
     | some te =>
@@ -499,20 +574,33 @@ matching Vega's Date.now() contract (epoch-ms timestamps). -/
       decide (sel.filter = ["event.shiftKey"])
     | _ => false
 
--- Parse with throttle params.
+-- Parse with throttle params → .throttleStream wrapper (pipeline separation).
 #guard
     match EventStream.parse "click{100}" with
-    | .ok (.selector sel) =>
-      decide (sel.eventType = .pointer .click) &&
-      decide (sel.throttleParams.throttle = 100)
+    | .ok stream =>
+      match stream with
+      | EventStream.throttleStream inner params =>
+        match inner with
+        | .selector sel =>
+          decide (sel.eventType = .pointer .click) &&
+          decide (params.throttle = 100)
+        | _ => false
+      | _ => false
     | _ => false
 
--- Parse with throttle and debounce.
+-- Parse with throttle and debounce → .throttleStream wrapper.
 #guard
     match EventStream.parse "click{100, 50}" with
-    | .ok (.selector sel) =>
-      decide (sel.throttleParams.throttle = 100) &&
-      decide (sel.throttleParams.debounce = 50)
+    | .ok stream =>
+      match stream with
+      | EventStream.throttleStream inner params =>
+        match inner with
+        | .selector sel =>
+          decide (sel.eventType = .pointer .click) &&
+          decide (params.throttle = 100) &&
+          decide (params.debounce = 50)
+        | _ => false
+      | _ => false
     | _ => false
 
 -- Unknown event type returns typed error.
@@ -533,7 +621,96 @@ matching Vega's Date.now() contract (epoch-ms timestamps). -/
     | .error (.unsupportedSyntax _) => true
     | _ => false
 
-/-! ## 19. StreamOutput helpers -/
+/-! ## 19. Merge forwards all deliveries (no dedup)
+
+Merge forwards EVERY delivery from every branch, including one source
+event delivered via multiple branches.  This matches Vega v5.30.0
+`EventStream.merge`, which calls `targets().add(s)` on the same child
+stream for each source — no dedup.  -/
+
+-- Same trace event matched by two branches appears twice in merge output.
+#guard
+    let trace : EventTrace Unit := ⟨[mkClick 100]⟩
+    let branch1 : EventStream String := .selector { eventType := .pointer .click }
+    let branch2 : EventStream String := .selector { eventType := .pointer .click }
+    let merged := EventStream.merge [branch1, branch2]
+    (evalStream merged trace trivialFilter).length == 2
+
+-- Three branches forwarding the same event → three deliveries.
+#guard
+    let trace : EventTrace Unit := ⟨[mkClick 100]⟩
+    let branches := List.replicate 3
+      (EventStream.selector ({ eventType := .pointer .click } : EventSelector String))
+    let merged := EventStream.merge branches
+    (evalStream merged trace trivialFilter).length == 3
+
+/-! ## 20. Explicit tie fixtures (Vega v5.30.0)
+
+Equal-time behavior is scheduler/registration order within a SINGLE
+`between` construct.  The start handler is registered before the end
+handler, so at the same delivery time the start callback fires first
+(gate opens before close).
+
+This is **per-construct ordering**, NOT a universal start-before-end
+guarantee across distinct source callbacks. -/
+
+-- Tie: open and inner at same time, close later → inner passes.
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkMousedown 100, mkMousemove 100, mkMouseup 200
+    ]⟩
+    let startStream : EventStream String := .selector { eventType := .pointer .mousedown }
+    let endStream : EventStream String := .selector { eventType := .pointer .mouseup }
+    let innerStream : EventStream String := .selector { eventType := .pointer .mousemove }
+    let gated := EventStream.between startStream endStream innerStream
+    -- Gate opens at 100 (start fires first by registration order).
+    -- mousemove@100: last transition ≤ 100 is (100,open) → passes.
+    (evalStream gated trace trivialFilter).length == 1
+
+-- Tie: open and close at same time → gate opens then immediately closes.
+-- Inner event at same time does NOT pass (final state at t=100 is closed).
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkMousedown 100, mkMouseup 100, mkMousemove 100
+    ]⟩
+    let startStream : EventStream String := .selector { eventType := .pointer .mousedown }
+    let endStream : EventStream String := .selector { eventType := .pointer .mouseup }
+    let innerStream : EventStream String := .selector { eventType := .pointer .mousemove }
+    let gated := EventStream.between startStream endStream innerStream
+    -- At t=100: transitions are [(100,open), (100,close)].
+    -- Last relevant transition for mousemove@100 is close → does not pass.
+    (evalStream gated trace trivialFilter).length == 0
+
+-- Tie: open and close at same time, inner event AFTER → gate stays closed.
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkMousedown 100, mkMouseup 100, mkMousemove 150
+    ]⟩
+    let startStream : EventStream String := .selector { eventType := .pointer .mousedown }
+    let endStream : EventStream String := .selector { eventType := .pointer .mouseup }
+    let innerStream : EventStream String := .selector { eventType := .pointer .mousemove }
+    let gated := EventStream.between startStream endStream innerStream
+    -- Gate opens at 100, then closes at 100. mousemove@150: last transition is close.
+    (evalStream gated trace trivialFilter).length == 0
+
+-- Registration order within between: start before end, demonstrated by
+-- an inner event that passes only because the gate opens first at the tie.
+#guard
+    let trace : EventTrace Unit := ⟨[
+      mkMousedown 100, mkMousemove 150, mkMouseup 200
+    ]⟩
+    let startStream : EventStream String := .selector { eventType := .pointer .mousedown }
+    let endStream : EventStream String := .selector { eventType := .pointer .mouseup }
+    let innerStream : EventStream String := .selector { eventType := .pointer .mousemove }
+    let gated := EventStream.between startStream endStream innerStream
+    let out := evalStream gated trace trivialFilter
+    -- Standard case: gate opens at 100, mousemove@150 passes, closes at 200.
+    out.length == 1 &&
+    match out.deliveries.head? with
+    | some te => te.deliveryTime.ticks == 150 * 1000000
+    | none => false
+
+/-! ## 21. StreamOutput helpers -/
 
 -- StreamOutput.events extracts raw events.
 #guard

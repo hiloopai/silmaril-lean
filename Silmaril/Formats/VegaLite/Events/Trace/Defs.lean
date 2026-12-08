@@ -72,13 +72,34 @@ datetime formalization.  This bridges naturally to the VL datetime system:
 - Throttle/debounce windows compare nanosecond differences
 - Pre-epoch events are supported (negative tick values)
 
+## Pipeline order (Vega v5.30.0 stream.js)
+
+The evaluation pipeline matches the construction order in
+`packages/vega-runtime/src/stream.js`:
+
+1. **Source matching** (`ctx.events(source, type, filter)`): type, source,
+   mark, and expression filters applied at the source level
+2. **Between** (`.between(start, end)`): gate inner events
+3. **Filter** (`.filter(expr)`): redundant filter pass (defensive)
+4. **Throttle** (`.throttle(pause)`): strict `>` rate limiting
+5. **Debounce** (`.debounce(delay)`): trailing-edge, fires last event
+6. **Consume** (`.consume(true)`): `preventDefault` + `stopPropagation`
+
+The `.selector` evaluator performs only step 1.  Steps 2–6 are separate
+`EventStream` combinators (`.between`, `.filterStream`, `.throttleStream`,
+`.consumeStream`).  For standalone selectors parsed from string form,
+`EventStream.parse` wraps active throttle params in `.throttleStream`.
+
 ## Equal-timestamp semantics
 
 When two events share a timestamp, the trace preserves their input order.
 This is consistent with the DOM event dispatch model (sequential within
 a microtask) and the Vega runtime (which processes events in received order).
-Tie ordering is explicit: at the same delivery time, start-gate handlers
-fire before end-gate handlers.
+Tie ordering within a single `between` construct is explicit: the start
+handler is registered before the end handler, so at the same delivery time
+the start fires first.  This is **per-construct registration order**, not a
+universal start-before-end guarantee across distinct source callbacks
+(Vega v5.30.0 `EventStream.between`).
 
 ## Separation of concerns
 
@@ -267,8 +288,10 @@ with their delivery times and any consume effects.
 `between(start, end) > stream` gates `stream` events:
 - Initially **closed** (no events pass)
 - Opens when `start` fires; closes when `end` fires
-- At the same delivery time, start handlers fire before end handlers
-  (registration-order tie-breaking)
+- At the same delivery time within this construct, start handlers fire
+  before end handlers (registration order: start is registered first).
+  This is **per-construct ordering**, not a universal start-before-end
+  guarantee across distinct source callbacks (Vega v5.30.0).
 - Events from `stream` pass only while the gate is open
 - The start/end events themselves do **not** pass through (unless they
   also match `stream`)
@@ -382,11 +405,13 @@ def evalStream
     (evalFilter : String → RawEvent P → Bool) : StreamOutput P :=
   match stream with
   | .selector sel =>
+    -- Source-level matching only: type, source, mark, expression filters.
+    -- Throttle/debounce are NOT applied here — they belong in the pipeline
+    -- (via .throttleStream), matching Vega v5.30.0 stream.js order:
+    --   source(filter) → between → filter → throttle → debounce → consume
     let matched := trace.events.filter (fun evt => EventSelector.matches sel evt evalFilter)
     let timed := matched.map TimedEvent.immediate
-    let throttled := applyThrottle timed sel.throttleParams.throttleNanos
-    let debounced := applyDebounce throttled sel.throttleParams.debounceNanos
-    ⟨debounced, []⟩
+    ⟨timed, []⟩
   | .merge streams =>
     let outputs := streams.map (fun s => evalStream s trace evalFilter)
     let allDeliveries := outputs.foldl (fun acc o => acc ++ o.deliveries) []
