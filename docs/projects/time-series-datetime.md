@@ -109,21 +109,25 @@ fixed-width word bounds via `Silmaril.Numeric.UnixRepresentation.WordFormat` (`i
 - Unsigned `WordFormat.uint64` explicitly rejects all pre-1970 negative timestamps as
   `.error .outOfRange`.
 
-## Planned integration with the generic `Grid` layer
+## Shared `Grid` delegation (`toUnitGrid`, `toNanoGrid`, `toSecondsGrid`)
 
-This module intentionally avoids duplicating generic grid, ordering, or gap-schedule types.
-Once the separate `Grid` layer lands (`Grid.PosTickGrid ℤ`, `StrictSchedule n T`,
-`GapSchedule k T`), a short follow-up integration module can:
+`TickSchedule` delegates all shared integer-lattice indexing and Euclidean floor/bin
+discretization directly to `Silmaril.Data.TimeSeries.Grid.PosTickGrid` rather than duplicating
+a parallel grid implementation:
 
-- Project `TickSchedule kind unit` to `Grid.PosTickGrid ℤ` in unit ticks
-  (`⟨origin.ticks, step, step_pos⟩`) and nanoseconds (`⟨origin.denote.ticks, stepNanos, stepNanos_pos⟩`),
-  connecting `atIndex`, `binIndex`/`binIndexOf`, `floorTick`/`floorTickOf`,
-  `binResidual`/`binResidualNanos`, and `exactIndex?`/`exactIndexOf?` directly to
-  `PosTickGrid`'s `.toTickGrid.atInt`, `edivIndex`, `edivTime`, `edivOffset`, `edivExactIndex?`,
-  and real coercion theorems.
-- Instantiate `StrictSchedule n ℤ` and `GapSchedule k ℤ` on signed epoch coordinates via
-  `epochNanos` / `ofEpochNanos` (or `Ticks.ticks` / `Ticks.mk` at a fixed unit) and lift
-  directly onto `Series n (Ticks kind unit) Value` via `toEpochNanos` / `ofEpochNanosSeries`.
+- `schedule.toUnitGrid : Grid.PosTickGrid ℤ` (`⟨⟨origin.ticks, step⟩, step_pos⟩`) backs
+  `atIndex`, `times`, `select`, `binIndex`, `floorTick`, `binResidual`, and `exactIndex?`.
+- `schedule.toNanoGrid : Grid.PosTickGrid ℤ` (`⟨⟨origin.denote.ticks, stepNanos⟩, stepNanos_pos⟩`)
+  backs cross-unit `binIndexOf`, `binResidualNanos`, `exactIndexOf?`, `discretizeBins`, and
+  `toEpochNanos_discretize`.
+- `schedule.toSecondsGrid : Grid.PosTickGrid ℝ` (`⟨⟨epochSeconds origin, stepSeconds⟩, stepSeconds_pos⟩`)
+  scales `toNanoGrid.toReal` by `10⁻⁹` (`toSecondsGrid_atInt_eq_toNanoGrid`), and agrees
+  identically with nanosecond integer binning (`toSecondsGrid_floorIndex_epochSeconds`,
+  `toSecondsGrid_floorTime_epochSeconds`, `toSecondsGrid_floorOffset_epochSeconds`,
+  `toSecondsGrid_discretizeRealTime_toEpochSeconds`).
+- `Grid.StrictSchedule n ℤ` and `Grid.GapSchedule k ℤ` instantiate directly on signed
+  nanosecond epoch coordinates via `toEpochNanos` / `ofEpochNanosSeries`, with real-second
+  bridges `strictSchedule_ofEpochNanos_strictMono` and `gapSchedule_ofEpochNanos_forwardDiff`.
 
 Parquet, Feather, and SQLite table/cell profiles remain in their own profile modules.
 

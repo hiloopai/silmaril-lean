@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Data.TimeSeries.Defs
+public import Silmaril.Data.TimeSeries.Grid.Defs
 public import Silmaril.Data.TimeSeries.Operations.Defs
 public import Silmaril.Data.TimeSeries.Sampling.Defs
 public import Silmaril.Numeric.Duration.Fixed.Defs
@@ -10,9 +11,9 @@ public import Silmaril.Numeric.UnixRepresentation.Defs
 
 /-! # Datetime-indexed series, fixed-duration tick schedules, and floor discretization
 
-Standalone foundational datetime bridge built directly on `Silmaril.Numeric.Timestamp`,
-`Silmaril.Numeric.Gregorian`, `Silmaril.Numeric.UnixRepresentation`,
-`Silmaril.Numeric.Duration.Fixed`, and `Silmaril.Data.TimeSeries`.
+Builds directly on `Silmaril.Numeric.Timestamp`, `Silmaril.Numeric.Gregorian`,
+`Silmaril.Numeric.UnixRepresentation`, `Silmaril.Numeric.Duration.Fixed`,
+`Silmaril.Data.TimeSeries`, and `Silmaril.Data.TimeSeries.Grid`.
 
 Coordinates stay indexed by `Timestamp.Kind`:
 - `.utcInstant` counts nominal Unix ticks from 1970-01-01 00:00:00 UTC on uniform
@@ -23,9 +24,9 @@ Coordinates stay indexed by `Timestamp.Kind`:
 
 `TickSchedule` represents fixed-duration uniform tick lattices (constant integer
 multiples of a `TickUnit`), not variable-length calendar months/years or DST-adjusted
-local days. Generic grid, ordering, and gap-schedule abstractions are left to the
-separate grid layer; this module exposes exact integer epoch coordinates (`epochNanos`,
-`ofEpochNanos`) and thin bridges to `Data.TimeSeries`.
+local days. Its integer tick indexing and Euclidean floor/bin discretization delegate
+directly to `Grid.PosTickGrid ℤ` (`toUnitGrid`, `toNanoGrid`), alongside a matching
+real-second `Grid.PosTickGrid ℝ` (`toSecondsGrid`).
 -/
 
 @[expose] public section
@@ -219,59 +220,75 @@ theorem stepSeconds_pos (schedule : TickSchedule kind unit) : 0 < schedule.stepS
 noncomputable def stepBudget (schedule : TickSchedule kind unit) : ℝ≥0 :=
   ⟨schedule.stepSeconds, schedule.stepSeconds_pos.le⟩
 
-/-- The tick at signed integer index `k : Int` on the schedule. -/
+/-! ### Shared `Grid.PosTickGrid` views -/
+
+/-- Underlying signed-integer tick grid in the schedule's native `unit`. -/
+def toUnitGrid (schedule : TickSchedule kind unit) : Grid.PosTickGrid ℤ :=
+  ⟨⟨schedule.origin.ticks, schedule.step⟩, schedule.step_pos⟩
+
+/-- Underlying signed-integer epoch grid in exact nanoseconds. -/
+def toNanoGrid (schedule : TickSchedule kind unit) : Grid.PosTickGrid ℤ :=
+  ⟨⟨schedule.origin.denote.ticks, schedule.stepNanos⟩, schedule.stepNanos_pos⟩
+
+/-- Underlying real-second tick grid matching `epochSeconds` and `stepSeconds`. -/
+noncomputable def toSecondsGrid (schedule : TickSchedule kind unit) : Grid.PosTickGrid ℝ :=
+  ⟨⟨epochSeconds schedule.origin, schedule.stepSeconds⟩, schedule.stepSeconds_pos⟩
+
+/-- The tick at signed integer index `k : Int` on the schedule, delegated to `toUnitGrid.atInt`. -/
 def atIndex (schedule : TickSchedule kind unit) (k : Int) : Ticks kind unit :=
-  ⟨schedule.origin.ticks + k * schedule.step⟩
+  ⟨schedule.toUnitGrid.atInt k⟩
 
 /-- Express the schedule at nanosecond precision, preserving all tick denotations. -/
 def denote (schedule : TickSchedule kind unit) : TickSchedule kind .nanosecond :=
   ⟨schedule.origin.denote, schedule.stepNanos, schedule.stepNanos_pos⟩
 
-/-- Finite dense regular timestamp grid `origin, origin + step, ..., origin + (n-1) * step`. -/
+/-- Finite dense regular timestamp grid, delegated to `toUnitGrid.schedule`. -/
 def times (schedule : TickSchedule kind unit) (n : Nat) : Fin n → Ticks kind unit :=
-  fun i => schedule.atIndex i.val
+  fun i => ⟨schedule.toUnitGrid.schedule n i⟩
 
-/-- Sparse selection of schedule ticks at explicit signed integer indices. -/
+/-- Sparse selection of schedule ticks at explicit signed integer indices,
+    delegated to `toUnitGrid.selectInt`. -/
 def select (schedule : TickSchedule kind unit) {n : Nat} (indices : Fin n → Int) :
     Fin n → Ticks kind unit :=
-  fun i => schedule.atIndex (indices i)
+  fun i => ⟨schedule.toUnitGrid.selectInt indices i⟩
 
-/-! ## Floor / bin discretization (Euclidean division; safe on negative epoch times) -/
+/-! ## Floor / bin discretization (delegated to `Grid.PosTickGrid ℤ`) -/
 
-/-- Floor bin index using Euclidean division (toward `-∞`), so every bin
-    `[atIndex k, atIndex (k + 1))` has exact width `step`, including across `0`. -/
+/-- Floor bin index using Euclidean division (toward `-∞`), delegated to `toUnitGrid.edivIndex`. -/
 def binIndex (schedule : TickSchedule kind unit) (t : Ticks kind unit) : Int :=
-  (t.ticks - schedule.origin.ticks) / schedule.step
+  schedule.toUnitGrid.edivIndex t.ticks
 
-/-- Nonnegative residual offset in `[0, step)` inside the containing bin. -/
+/-- Nonnegative residual offset in `[0, step)`, delegated to `toUnitGrid.edivOffset`. -/
 def binResidual (schedule : TickSchedule kind unit) (t : Ticks kind unit) : Int :=
-  (t.ticks - schedule.origin.ticks) % schedule.step
+  schedule.toUnitGrid.edivOffset t.ticks
 
-/-- Left endpoint of the half-open bin containing `t`. -/
+/-- Left endpoint of the half-open bin containing `t`, delegated to `toUnitGrid.edivTime`. -/
 def floorTick (schedule : TickSchedule kind unit) (t : Ticks kind unit) : Ticks kind unit :=
-  schedule.atIndex (schedule.binIndex t)
+  ⟨schedule.toUnitGrid.edivTime t.ticks⟩
 
-/-- Recover the unique signed schedule index if `t` lies exactly on the grid. -/
+/-- Recover the unique signed schedule index if `t` lies exactly on the grid,
+    delegated to `toUnitGrid.edivExactIndex?`. -/
 def exactIndex? (schedule : TickSchedule kind unit) (t : Ticks kind unit) : Option Int :=
-  let delta := t.ticks - schedule.origin.ticks
-  if delta % schedule.step = 0 then some (delta / schedule.step) else none
+  schedule.toUnitGrid.edivExactIndex? t.ticks
 
-/-- Cross-unit floor bin index computed in exact nanoseconds without intermediate rounding. -/
+/-- Cross-unit floor bin index computed in exact nanoseconds,
+    delegated to `toNanoGrid.edivIndex`. -/
 def binIndexOf (schedule : TickSchedule kind unit) (t : Ticks kind source) : Int :=
-  (t.denote.ticks - schedule.origin.denote.ticks) / schedule.stepNanos
+  schedule.toNanoGrid.edivIndex (epochNanos t)
 
-/-- Nonnegative nanosecond residual in `[0, stepNanos)` inside the containing bin. -/
+/-- Nonnegative nanosecond residual in `[0, stepNanos)`,
+    delegated to `toNanoGrid.edivOffset`. -/
 def binResidualNanos (schedule : TickSchedule kind unit) (t : Ticks kind source) : Int :=
-  (t.denote.ticks - schedule.origin.denote.ticks) % schedule.stepNanos
+  schedule.toNanoGrid.edivOffset (epochNanos t)
 
 /-- Cross-unit floor discretization to the containing bin's left endpoint in `unit`. -/
 def floorTickOf (schedule : TickSchedule kind unit) (t : Ticks kind source) : Ticks kind unit :=
   schedule.atIndex (schedule.binIndexOf t)
 
-/-- Cross-unit exact index lookup in nanosecond coordinates. -/
+/-- Cross-unit exact index lookup in nanosecond coordinates,
+    delegated to `toNanoGrid.edivExactIndex?`. -/
 def exactIndexOf? (schedule : TickSchedule kind unit) (t : Ticks kind source) : Option Int :=
-  let delta := t.denote.ticks - schedule.origin.denote.ticks
-  if delta % schedule.stepNanos = 0 then some (delta / schedule.stepNanos) else none
+  schedule.toNanoGrid.edivExactIndex? (epochNanos t)
 
 /-! ## Bounded-word schedule and discretization checks -/
 
@@ -305,10 +322,11 @@ def discretize (schedule : TickSchedule kind unit) (s : Series n (Ticks kind sou
     Series n (Ticks kind unit) Value :=
   s.mapTime schedule.floorTickOf
 
-/-- Discretize every observation's timestamp to its signed integer bin index. -/
+/-- Discretize every observation's timestamp to its signed integer bin index,
+    delegated to `toNanoGrid.discretizeIntIndex`. -/
 def discretizeBins (schedule : TickSchedule kind unit) (s : Series n (Ticks kind source) Value) :
     Series n Int Value :=
-  s.mapTime schedule.binIndexOf
+  schedule.toNanoGrid.discretizeIntIndex (toEpochNanos s)
 
 /-- Require every observation to lie exactly on the schedule grid, returning `none` if any
     observation is off-grid. -/

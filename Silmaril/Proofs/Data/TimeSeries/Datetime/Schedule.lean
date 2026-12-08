@@ -3,6 +3,7 @@ module
 public import Silmaril.Data.TimeSeries.Datetime.Defs
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import Silmaril.Data.TimeSeries.Grid.Thms
 import Silmaril.Data.TimeSeries.Operations.Thms
 import Silmaril.Numeric.Duration.Fixed.Thms
 import Silmaril.Numeric.Timestamp.Thms
@@ -21,72 +22,113 @@ open Silmaril.Numeric.Duration
 
 variable {kind : Kind} {unit source : TickUnit}
 
-/-! ## `TickSchedule` algebra and coordinate bridges -/
+/-! ## `TickSchedule` algebra and shared `Grid.PosTickGrid` agreement -/
+
+theorem atIndex_ticks_eq (schedule : TickSchedule kind unit) (k : Int) :
+    (schedule.atIndex k).ticks = schedule.origin.ticks + k * schedule.step :=
+  Grid.TickGrid.atInt_int schedule.toUnitGrid.toTickGrid k
 
 theorem atIndex_zero (schedule : TickSchedule kind unit) :
     schedule.atIndex 0 = schedule.origin := by
   cases schedule with | mk orig step hpos =>
   cases orig
-  simp [TickSchedule.atIndex]
+  simp [TickSchedule.atIndex, TickSchedule.toUnitGrid]
 
 theorem atIndex_add (schedule : TickSchedule kind unit) (k m : Int) :
     (schedule.atIndex (k + m)).ticks = (schedule.atIndex k).ticks + m * schedule.step := by
-  simp only [TickSchedule.atIndex, Int.add_mul, Int.add_assoc]
+  rw [atIndex_ticks_eq, atIndex_ticks_eq]
+  ring
 
 theorem atIndex_denote (schedule : TickSchedule kind unit) (k : Int) :
     (schedule.atIndex k).denote = schedule.denote.atIndex k := by
-  simp only [TickSchedule.atIndex, TickSchedule.denote, TickSchedule.stepNanos, Ticks.denote]
-  congr 1
+  apply (epochNanos_eq_iff _ _).mp
+  rw [epochNanos_denote]
+  change (schedule.atIndex k).ticks * unit.nanosecondsPerTick =
+    (schedule.denote.atIndex k).ticks * 1
+  rw [atIndex_ticks_eq, atIndex_ticks_eq]
+  simp only [TickSchedule.denote, Ticks.denote, TickSchedule.stepNanos]
   ring
 
+theorem epochNanos_atIndex_eq_toNanoGrid (schedule : TickSchedule kind unit) (k : Int) :
+    epochNanos (schedule.atIndex k) = schedule.toNanoGrid.atInt k := by
+  rw [Grid.TickGrid.atInt_int]
+  simp only [epochNanos, Ticks.denote, TickSchedule.toNanoGrid, TickSchedule.stepNanos]
+  rw [atIndex_ticks_eq]
+  ring
+
+theorem times_eq_atIndex (schedule : TickSchedule kind unit) (n : Nat) (i : Fin n) :
+    schedule.times n i = schedule.atIndex i.val := by
+  simp only [TickSchedule.times, TickSchedule.atIndex, Grid.TickGrid.schedule,
+    Grid.TickGrid.atNat_eq_atInt]
+
+theorem epochNanos_times_eq_toNanoGrid (schedule : TickSchedule kind unit) (n : Nat) :
+    (fun i => epochNanos (schedule.times n i)) = schedule.toNanoGrid.schedule n := by
+  funext i
+  rw [times_eq_atIndex, epochNanos_atIndex_eq_toNanoGrid]
+  exact (Grid.TickGrid.atNat_eq_atInt schedule.toNanoGrid.toTickGrid i.val).symm
+
+theorem epochNanos_select_eq_toNanoGrid (schedule : TickSchedule kind unit) {n : Nat}
+    (indices : Fin n → Int) :
+    (fun i => epochNanos (schedule.select indices i)) = schedule.toNanoGrid.selectInt indices := by
+  funext i
+  exact epochNanos_atIndex_eq_toNanoGrid schedule (indices i)
+
+theorem toEpochNanos_ofSchedule {n : Nat} {Value : Type*}
+    (schedule : TickSchedule kind unit) (values : Fin n → Value) :
+    toEpochNanos (schedule.ofSchedule values) = schedule.toNanoGrid.expandSeries values := by
+  change Series.ofColumns (fun i => epochNanos (schedule.times n i)) values =
+    Series.ofColumns (schedule.toNanoGrid.schedule n) values
+  rw [epochNanos_times_eq_toNanoGrid]
+
 theorem atIndex_lt_iff (schedule : TickSchedule kind unit) (k₁ k₂ : Int) :
-    (schedule.atIndex k₁).ticks < (schedule.atIndex k₂).ticks ↔ k₁ < k₂ := by
-  simp only [TickSchedule.atIndex]
-  constructor
-  · intro h
-    have hmul : k₁ * schedule.step < k₂ * schedule.step := by omega
-    exact (Int.mul_lt_mul_right schedule.step_pos).mp hmul
-  · intro h
-    have hmul : k₁ * schedule.step < k₂ * schedule.step :=
-      (Int.mul_lt_mul_right schedule.step_pos).mpr h
-    omega
+    (schedule.atIndex k₁).ticks < (schedule.atIndex k₂).ticks ↔ k₁ < k₂ :=
+  schedule.toUnitGrid.strictMono_atInt.lt_iff_lt
 
 theorem atIndex_le_iff (schedule : TickSchedule kind unit) (k₁ k₂ : Int) :
-    (schedule.atIndex k₁).ticks ≤ (schedule.atIndex k₂).ticks ↔ k₁ ≤ k₂ := by
-  simp only [TickSchedule.atIndex]
-  constructor
-  · intro h
-    have hmul : k₁ * schedule.step ≤ k₂ * schedule.step := by omega
-    exact (Int.mul_le_mul_right schedule.step_pos).mp hmul
-  · intro h
-    have hmul : k₁ * schedule.step ≤ k₂ * schedule.step :=
-      (Int.mul_le_mul_right schedule.step_pos).mpr h
-    omega
+    (schedule.atIndex k₁).ticks ≤ (schedule.atIndex k₂).ticks ↔ k₁ ≤ k₂ :=
+  schedule.toUnitGrid.strictMono_atInt.le_iff_le
 
 theorem atIndex_injective (schedule : TickSchedule kind unit) :
-    Function.Injective schedule.atIndex := by
-  intro k₁ k₂ h
-  have ht : (schedule.atIndex k₁).ticks = (schedule.atIndex k₂).ticks := congrArg Ticks.ticks h
-  have hle₁ := (atIndex_le_iff schedule k₁ k₂).mp (le_of_eq ht)
-  have hle₂ := (atIndex_le_iff schedule k₂ k₁).mp (le_of_eq ht.symm)
-  omega
+    Function.Injective schedule.atIndex :=
+  fun _ _ h => schedule.toUnitGrid.strictMono_atInt.injective (congrArg Ticks.ticks h)
 
 theorem tickDiff_atIndex (schedule : TickSchedule kind unit) (k₁ k₂ : Int) :
     tickDiff (schedule.atIndex k₁) (schedule.atIndex k₂) = (k₂ - k₁) * schedule.step := by
-  simp only [tickDiff, TickSchedule.atIndex]
+  simp only [tickDiff, atIndex_ticks_eq]
   ring
 
 theorem nanoDiff_atIndex (schedule : TickSchedule kind unit) (k₁ k₂ : Int) :
     nanoDiff (schedule.atIndex k₁) (schedule.atIndex k₂) = (k₂ - k₁) * schedule.stepNanos := by
-  simp only [nanoDiff, TickSchedule.atIndex, TickSchedule.stepNanos, Ticks.denote]
+  change epochNanos (schedule.atIndex k₂) - epochNanos (schedule.atIndex k₁) = _
+  rw [epochNanos_atIndex_eq_toNanoGrid, epochNanos_atIndex_eq_toNanoGrid,
+    Grid.TickGrid.atInt_int, Grid.TickGrid.atInt_int]
+  simp only [TickSchedule.toNanoGrid]
   ring
 
 theorem epochSeconds_atIndex (schedule : TickSchedule kind unit) (k : Int) :
     epochSeconds (schedule.atIndex k) =
       epochSeconds schedule.origin + (k : ℝ) * schedule.stepSeconds := by
-  simp only [epochSeconds, TickSchedule.atIndex, TickSchedule.stepSeconds, TickSchedule.stepNanos,
-    Ticks.denote, Int.cast_add, Int.cast_mul]
+  rw [epochSeconds_eq_epochNanos_div, epochNanos_atIndex_eq_toNanoGrid,
+    Grid.TickGrid.atInt_int]
+  simp only [TickSchedule.toNanoGrid, epochSeconds, TickSchedule.stepSeconds,
+    Int.cast_add, Int.cast_mul]
   ring
+
+theorem toSecondsGrid_atInt (schedule : TickSchedule kind unit) (k : Int) :
+    schedule.toSecondsGrid.atInt k = epochSeconds (schedule.atIndex k) := by
+  rw [Grid.TickGrid.atInt_real, epochSeconds_atIndex]
+  rfl
+
+theorem toSecondsGrid_atInt_eq_toNanoGrid (schedule : TickSchedule kind unit) (k : Int) :
+    schedule.toSecondsGrid.atInt k = schedule.toNanoGrid.toReal.atInt k / 1000000000 := by
+  rw [toSecondsGrid_atInt, Grid.PosTickGrid.toReal_atInt, epochSeconds_eq_epochNanos_div,
+    epochNanos_atIndex_eq_toNanoGrid]
+
+theorem toSecondsGrid_schedule (schedule : TickSchedule kind unit) (n : Nat) :
+    schedule.toSecondsGrid.schedule n = fun i => epochSeconds (schedule.times n i) := by
+  funext i
+  rw [times_eq_atIndex, Grid.TickGrid.schedule, Grid.TickGrid.atNat_eq_atInt,
+    toSecondsGrid_atInt]
 
 theorem ofFixedDuration?_eq_some_iff (origin : Ticks kind unit)
     {period : Fixed.Period} {repr : Fixed.Representation} (d : Fixed.Value period repr)
@@ -142,13 +184,13 @@ theorem ofFixedDuration?_stepDuration (schedule : TickSchedule kind unit) :
     TickSchedule.ofFixedDuration? schedule.origin schedule.stepDuration = some schedule :=
   (ofFixedDuration?_eq_some_iff schedule.origin schedule.stepDuration schedule).mpr ⟨rfl, rfl⟩
 
-/-! ## Bridges to `Data.TimeSeries.Operations` -/
+/-! ## Bridges to `Data.TimeSeries.Operations` and `Grid` schedules -/
 
 theorem epochSeconds_times (schedule : TickSchedule kind unit) (n : Nat) :
     (fun i => epochSeconds (schedule.times n i)) =
       Operations.uniformTimes (epochSeconds schedule.origin) schedule.stepSeconds n := by
-  funext i
-  simp only [TickSchedule.times, Operations.uniformTimes, epochSeconds_atIndex, Int.cast_natCast]
+  rw [← toSecondsGrid_schedule]
+  exact Grid.TickGrid.schedule_real_eq_uniformTimes schedule.toSecondsGrid.toTickGrid n
 
 theorem forwardDiff_epochSeconds {n : Nat} (times : Fin n → Ticks kind unit) (i : Fin (n - 1)) :
     Operations.forwardDiff (fun j => epochSeconds (times j)) i =
@@ -175,79 +217,27 @@ theorem forwardSlope?_ofSchedule {n : Nat} {A : Type*} [AddCommGroup A] [Module 
 theorem exactIndex?_eq_some_iff (schedule : TickSchedule kind unit) (t : Ticks kind unit)
     (k : Int) :
     schedule.exactIndex? t = some k ↔ schedule.atIndex k = t := by
-  dsimp only [TickSchedule.exactIndex?]
-  by_cases hrem : (t.ticks - schedule.origin.ticks) % schedule.step = 0
-  · simp only [ite_eq_left hrem, Option.some.injEq]
-    constructor
-    · intro hk
-      cases t with | mk ticks =>
-      dsimp only at hrem hk
-      simp only [TickSchedule.atIndex]
-      congr 1
-      have hmul := Int.ediv_mul_cancel_of_emod_eq_zero hrem
-      rw [← hk]
-      omega
-    · rintro rfl
-      have hsub : schedule.origin.ticks + k * schedule.step - schedule.origin.ticks =
-          k * schedule.step := by ring
-      change (schedule.origin.ticks + k * schedule.step - schedule.origin.ticks) / schedule.step = k
-      rw [hsub, Int.mul_ediv_cancel k (Int.ne_of_gt schedule.step_pos)]
-  · simp only [ite_eq_right hrem, reduceCtorEq, false_iff]
-    rintro rfl
-    apply hrem
-    have hsub : schedule.origin.ticks + k * schedule.step - schedule.origin.ticks =
-        k * schedule.step := by ring
-    change (schedule.origin.ticks + k * schedule.step - schedule.origin.ticks) % schedule.step = 0
-    rw [hsub]
-    exact Int.mul_emod_left k schedule.step
+  rw [TickSchedule.exactIndex?, Grid.PosTickGrid.edivExactIndex?_eq_some_iff]
+  cases t
+  simp [TickSchedule.atIndex]
 
 theorem exactIndexOf?_eq_some_iff (schedule : TickSchedule kind unit) (t : Ticks kind source)
     (k : Int) :
     schedule.exactIndexOf? t = some k ↔ (schedule.atIndex k).denote = t.denote := by
-  dsimp only [TickSchedule.exactIndexOf?]
-  by_cases hrem : (t.denote.ticks - schedule.origin.denote.ticks) % schedule.stepNanos = 0
-  · simp only [ite_eq_left hrem, Option.some.injEq]
-    constructor
-    · intro hk
-      rw [atIndex_denote]
-      cases hden : t.denote with | mk nanos =>
-      simp only [TickSchedule.denote, TickSchedule.atIndex]
-      congr 1
-      rw [hden] at hrem hk
-      dsimp only at hrem hk
-      have hmul := Int.ediv_mul_cancel_of_emod_eq_zero hrem
-      rw [← hk]
-      omega
-    · intro hk
-      rw [← hk, atIndex_denote]
-      have hsub : schedule.origin.denote.ticks + k * schedule.stepNanos -
-          schedule.origin.denote.ticks = k * schedule.stepNanos := by ring
-      change (schedule.origin.denote.ticks + k * schedule.stepNanos -
-          schedule.origin.denote.ticks) / schedule.stepNanos = k
-      rw [hsub, Int.mul_ediv_cancel k (Int.ne_of_gt schedule.stepNanos_pos)]
-  · simp only [ite_eq_right hrem, reduceCtorEq, false_iff]
-    intro hk
-    apply hrem
-    rw [← hk, atIndex_denote]
-    have hsub : schedule.origin.denote.ticks + k * schedule.stepNanos -
-        schedule.origin.denote.ticks = k * schedule.stepNanos := by ring
-    change (schedule.origin.denote.ticks + k * schedule.stepNanos -
-        schedule.origin.denote.ticks) % schedule.stepNanos = 0
-    rw [hsub]
-    exact Int.mul_emod_left k schedule.stepNanos
+  rw [TickSchedule.exactIndexOf?, Grid.PosTickGrid.edivExactIndex?_eq_some_iff,
+    ← epochNanos_atIndex_eq_toNanoGrid]
+  cases h1 : (schedule.atIndex k).denote
+  cases h2 : t.denote
+  simp [epochNanos, h1, h2]
 
 theorem strictMono_times (schedule : TickSchedule kind unit) (n : Nat) :
     StrictMono (fun i : Fin n => (schedule.times n i).ticks) :=
-  fun i j hij => (atIndex_lt_iff schedule i.val j.val).mpr (Int.ofNat_lt.mpr hij)
+  schedule.toUnitGrid.strictMono_schedule n
 
 theorem strictMono_select_iff {n : Nat} (schedule : TickSchedule kind unit)
     (indices : Fin n → Int) :
-    StrictMono (fun i => (schedule.select indices i).ticks) ↔ StrictMono indices := by
-  constructor
-  · intro h i j hij
-    exact (atIndex_lt_iff schedule (indices i) (indices j)).mp (h hij)
-  · intro h i j hij
-    exact (atIndex_lt_iff schedule (indices i) (indices j)).mpr (h hij)
+    StrictMono (fun i => (schedule.select indices i).ticks) ↔ StrictMono indices :=
+  schedule.toUnitGrid.strictMono_selectInt_iff indices
 
 theorem strictMono_epochSeconds {n : Nat} {times : Fin n → Ticks kind unit}
     (hinc : StrictMono (fun i => (times i).ticks)) :
@@ -276,6 +266,23 @@ theorem strictMono_interpolateGrid?_sample {n : Nat} {A : Type*}
       some (x i) :=
   Operations.interpolateGrid?_sample (fun j => epochSeconds (times j)) x
     (strictMono_epochSeconds hinc).injective i
+
+theorem strictSchedule_ofEpochNanos_strictMono {n : Nat} (kind : Kind)
+    (s : Grid.StrictSchedule n ℤ) :
+    StrictMono (fun i => epochSeconds (ofEpochNanos kind (s.times i))) :=
+  strictMono_epochSeconds (times := fun i => ofEpochNanos kind (s.times i)) s.strictMono
+
+theorem gapSchedule_ofEpochNanos_forwardDiff {k : Nat} (kind : Kind)
+    (g : Grid.GapSchedule k ℤ) (i : Fin k) :
+    Operations.forwardDiff (fun j => epochSeconds (ofEpochNanos kind (g.toTimes j))) i =
+      (g.gaps i : ℝ) / 1000000000 := by
+  rw [forwardDiff_epochSeconds]
+  have hgap : nanoDiff (ofEpochNanos kind (g.toTimes (Operations.segmentLeft i)))
+      (ofEpochNanos kind (g.toTimes (Operations.segmentRight i))) = g.gaps i := by
+    change epochNanos (ofEpochNanos kind _) - epochNanos (ofEpochNanos kind _) = g.gaps i
+    rw [epochNanos_ofEpochNanos, epochNanos_ofEpochNanos]
+    exact Grid.forwardDiff_ofGaps g.start g.gaps i
+  rw [hgap]
 
 /-! ## Bounded-word schedule overflow laws -/
 
@@ -310,9 +317,11 @@ theorem timesBounded_eq_ok_iff (schedule : TickSchedule kind unit) (format : Wor
   rw [traverseFinExcept_eq_ok_iff]
   constructor
   · intro h i
+    rw [times_eq_atIndex]
     exact (atIndexBounded_eq_ok_iff schedule format i.val (payloads i)).mp (h i)
   · intro h i
-    exact (atIndexBounded_eq_ok_iff schedule format i.val (payloads i)).mpr (h i)
+    exact (atIndexBounded_eq_ok_iff schedule format i.val (payloads i)).mpr
+      (by rw [← times_eq_atIndex]; exact h i)
 
 theorem timesBounded_exists_iff (schedule : TickSchedule kind unit) (format : WordFormat)
     (n : Nat) :

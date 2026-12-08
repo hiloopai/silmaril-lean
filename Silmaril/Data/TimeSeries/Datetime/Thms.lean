@@ -8,15 +8,17 @@ import Silmaril.Proofs.Data.TimeSeries.Datetime.Discretization
 
 /-! # Public theorem header for datetime-indexed series and floor discretization
 
-Audit surface for the standalone datetime bridge:
+Audit surface for the datetime time-series layer over `Silmaril.Data.TimeSeries.Grid`:
 - exact observation-time coordinates (`epochNanos`, `ofEpochNanos`, `epochSeconds`,
   rescaling, `Duration.Fixed.between`, civil datetime, and bounded-word series conversions),
-- uniform positive fixed-duration `TickSchedule` laws, bridges to
-  `Operations.uniformTimes`, `forwardDiff`, `forwardSlope?`, and `interpolateGrid?`,
-  and bounded-word O(1) endpoint overflow checks,
+- uniform positive fixed-duration `TickSchedule` laws, unit/nano/seconds `Grid.PosTickGrid`
+  agreement (`toUnitGrid`, `toNanoGrid`, `toSecondsGrid`), bridges to `Operations.uniformTimes`,
+  `forwardDiff`, `forwardSlope?`, `interpolateGrid?`, `Grid.StrictSchedule`, and
+  `Grid.GapSchedule`, plus O(1) bounded-word endpoint overflow checks,
 - safe Euclidean floor/bin discretization (including negative epoch times and cross-unit
-  discretization), roundtrip, alignment, monotonicity, `UnixRepresentation.quantize .floor`
-  and `Gregorian.CivilDate` connections, and `TimeSeries.candidates` error bridges.
+  discretization), roundtrip, alignment, real-second scaling agreement, monotonicity,
+  `UnixRepresentation.quantize .floor` and `Gregorian.CivilDate` connections, and
+  `TimeSeries.candidates` error bridges.
 -/
 
 public section
@@ -227,11 +229,142 @@ theorem toEpochSeconds_ofWordTimestamps_toWordTimestamps {format : WordFormat}
 
 end SeriesConversions
 
-/-! ## Uniform positive fixed-duration schedules -/
+/-! ## Uniform positive fixed-duration schedules and `Grid.PosTickGrid` agreement -/
 
 namespace TickSchedule
 
 variable {kind : Kind} {unit source : TickUnit}
+
+/-! ### Unit-grid (`toUnitGrid`), nano-grid (`toNanoGrid`), and seconds-grid (`toSecondsGrid`) agreement -/
+
+@[simp] theorem atIndex_ticks_eq_toUnitGrid (schedule : TickSchedule kind unit) (k : Int) :
+    (schedule.atIndex k).ticks = schedule.toUnitGrid.atInt k := rfl
+
+theorem atIndex_ticks_eq (schedule : TickSchedule kind unit) (k : Int) :
+    (schedule.atIndex k).ticks = schedule.origin.ticks + k * schedule.step :=
+  Proofs.Data.TimeSeries.Datetime.atIndex_ticks_eq schedule k
+
+theorem times_ticks_eq_toUnitGrid (schedule : TickSchedule kind unit) (n : Nat) :
+    (fun i => (schedule.times n i).ticks) = schedule.toUnitGrid.schedule n := rfl
+
+theorem select_ticks_eq_toUnitGrid (schedule : TickSchedule kind unit) {n : Nat}
+    (indices : Fin n → Int) :
+    (fun i => (schedule.select indices i).ticks) = schedule.toUnitGrid.selectInt indices := rfl
+
+@[simp] theorem binIndex_eq_toUnitGrid (schedule : TickSchedule kind unit) (t : Ticks kind unit) :
+    schedule.binIndex t = schedule.toUnitGrid.edivIndex t.ticks := rfl
+
+@[simp] theorem floorTick_ticks_eq_toUnitGrid (schedule : TickSchedule kind unit)
+    (t : Ticks kind unit) :
+    (schedule.floorTick t).ticks = schedule.toUnitGrid.edivTime t.ticks := rfl
+
+@[simp] theorem binResidual_eq_toUnitGrid (schedule : TickSchedule kind unit)
+    (t : Ticks kind unit) :
+    schedule.binResidual t = schedule.toUnitGrid.edivOffset t.ticks := rfl
+
+@[simp] theorem exactIndex?_eq_toUnitGrid (schedule : TickSchedule kind unit)
+    (t : Ticks kind unit) :
+    schedule.exactIndex? t = schedule.toUnitGrid.edivExactIndex? t.ticks := rfl
+
+@[simp] theorem mapTime_ticks_ofSchedule {n : Nat} {Value : Type*}
+    (schedule : TickSchedule kind unit) (values : Fin n → Value) :
+    (schedule.ofSchedule values).mapTime Ticks.ticks =
+      schedule.toUnitGrid.expandSeries values := rfl
+
+theorem mapTime_ticks_discretize_sameUnit {n : Nat} {Value : Type*}
+    (schedule : TickSchedule kind unit) (s : Series n (Ticks kind unit) Value) :
+    (schedule.discretize s).mapTime Ticks.ticks =
+      schedule.toUnitGrid.discretizeIntTime (s.mapTime Ticks.ticks) :=
+  Proofs.Data.TimeSeries.Datetime.mapTime_ticks_discretize_sameUnit schedule s
+
+theorem epochNanos_atIndex_eq_toNanoGrid (schedule : TickSchedule kind unit) (k : Int) :
+    epochNanos (schedule.atIndex k) = schedule.toNanoGrid.atInt k :=
+  Proofs.Data.TimeSeries.Datetime.epochNanos_atIndex_eq_toNanoGrid schedule k
+
+theorem epochNanos_times_eq_toNanoGrid (schedule : TickSchedule kind unit) (n : Nat) :
+    (fun i => epochNanos (schedule.times n i)) = schedule.toNanoGrid.schedule n :=
+  Proofs.Data.TimeSeries.Datetime.epochNanos_times_eq_toNanoGrid schedule n
+
+theorem epochNanos_select_eq_toNanoGrid (schedule : TickSchedule kind unit) {n : Nat}
+    (indices : Fin n → Int) :
+    (fun i => epochNanos (schedule.select indices i)) = schedule.toNanoGrid.selectInt indices :=
+  Proofs.Data.TimeSeries.Datetime.epochNanos_select_eq_toNanoGrid schedule indices
+
+@[simp] theorem binIndexOf_eq_toNanoGrid (schedule : TickSchedule kind unit)
+    (t : Ticks kind source) :
+    schedule.binIndexOf t = schedule.toNanoGrid.edivIndex (epochNanos t) := rfl
+
+theorem epochNanos_floorTickOf_eq_toNanoGrid (schedule : TickSchedule kind unit)
+    (t : Ticks kind source) :
+    epochNanos (schedule.floorTickOf t) = schedule.toNanoGrid.edivTime (epochNanos t) :=
+  Proofs.Data.TimeSeries.Datetime.epochNanos_floorTickOf_eq_toNanoGrid schedule t
+
+@[simp] theorem binResidualNanos_eq_toNanoGrid (schedule : TickSchedule kind unit)
+    (t : Ticks kind source) :
+    schedule.binResidualNanos t = schedule.toNanoGrid.edivOffset (epochNanos t) := rfl
+
+@[simp] theorem exactIndexOf?_eq_toNanoGrid (schedule : TickSchedule kind unit)
+    (t : Ticks kind source) :
+    schedule.exactIndexOf? t = schedule.toNanoGrid.edivExactIndex? (epochNanos t) := rfl
+
+theorem toEpochNanos_ofSchedule {n : Nat} {Value : Type*}
+    (schedule : TickSchedule kind unit) (values : Fin n → Value) :
+    toEpochNanos (schedule.ofSchedule values) = schedule.toNanoGrid.expandSeries values :=
+  Proofs.Data.TimeSeries.Datetime.toEpochNanos_ofSchedule schedule values
+
+@[simp] theorem discretizeBins_eq_toNanoGrid {n : Nat} {Value : Type*}
+    (schedule : TickSchedule kind unit) (s : Series n (Ticks kind source) Value) :
+    schedule.discretizeBins s = schedule.toNanoGrid.discretizeIntIndex (toEpochNanos s) := rfl
+
+theorem toEpochNanos_discretize {n : Nat} {Value : Type*}
+    (schedule : TickSchedule kind unit) (s : Series n (Ticks kind source) Value) :
+    toEpochNanos (schedule.discretize s) =
+      schedule.toNanoGrid.discretizeIntTime (toEpochNanos s) :=
+  Proofs.Data.TimeSeries.Datetime.toEpochNanos_discretize schedule s
+
+/-- Real-time grid ticks agree with `epochSeconds` and scale `toNanoGrid.toReal` by `10⁻⁹`. -/
+theorem toSecondsGrid_atInt (schedule : TickSchedule kind unit) (k : Int) :
+    schedule.toSecondsGrid.atInt k = epochSeconds (schedule.atIndex k) :=
+  Proofs.Data.TimeSeries.Datetime.toSecondsGrid_atInt schedule k
+
+theorem toSecondsGrid_atInt_eq_toNanoGrid (schedule : TickSchedule kind unit) (k : Int) :
+    schedule.toSecondsGrid.atInt k = schedule.toNanoGrid.toReal.atInt k / 1000000000 :=
+  Proofs.Data.TimeSeries.Datetime.toSecondsGrid_atInt_eq_toNanoGrid schedule k
+
+theorem toSecondsGrid_schedule (schedule : TickSchedule kind unit) (n : Nat) :
+    schedule.toSecondsGrid.schedule n = fun i => epochSeconds (schedule.times n i) :=
+  Proofs.Data.TimeSeries.Datetime.toSecondsGrid_schedule schedule n
+
+/-- Real-second floor binning agrees identically with integer nanosecond Euclidean binning. -/
+theorem toSecondsGrid_floorIndex_epochSeconds (schedule : TickSchedule kind unit)
+    (t : Ticks kind source) :
+    schedule.toSecondsGrid.floorIndex (epochSeconds t) = schedule.binIndexOf t :=
+  Proofs.Data.TimeSeries.Datetime.toSecondsGrid_floorIndex_epochSeconds schedule t
+
+theorem toSecondsGrid_floorTime_epochSeconds (schedule : TickSchedule kind unit)
+    (t : Ticks kind source) :
+    schedule.toSecondsGrid.floorTime (epochSeconds t) = epochSeconds (schedule.floorTickOf t) :=
+  Proofs.Data.TimeSeries.Datetime.toSecondsGrid_floorTime_epochSeconds schedule t
+
+theorem toSecondsGrid_floorOffset_epochSeconds (schedule : TickSchedule kind unit)
+    (t : Ticks kind source) :
+    schedule.toSecondsGrid.floorOffset (epochSeconds t) =
+      (schedule.binResidualNanos t : ℝ) / 1000000000 :=
+  Proofs.Data.TimeSeries.Datetime.toSecondsGrid_floorOffset_epochSeconds schedule t
+
+theorem toSecondsGrid_discretizeRealIndex_toEpochSeconds {n : Nat} {Value : Type*}
+    (schedule : TickSchedule kind unit) (s : Series n (Ticks kind source) Value) :
+    schedule.toSecondsGrid.discretizeRealIndex (toEpochSeconds s) =
+      schedule.discretizeBins s :=
+  Proofs.Data.TimeSeries.Datetime.toSecondsGrid_discretizeRealIndex_toEpochSeconds schedule s
+
+theorem toSecondsGrid_discretizeRealTime_toEpochSeconds {n : Nat} {Value : Type*}
+    (schedule : TickSchedule kind unit) (s : Series n (Ticks kind source) Value) :
+    schedule.toSecondsGrid.discretizeRealTime (toEpochSeconds s) =
+      toEpochSeconds (schedule.discretize s) :=
+  Proofs.Data.TimeSeries.Datetime.toSecondsGrid_discretizeRealTime_toEpochSeconds schedule s
+
+/-! ### Schedule algebra and `Operations` bridges -/
 
 @[simp] theorem atIndex_zero (schedule : TickSchedule kind unit) :
     schedule.atIndex 0 = schedule.origin :=
@@ -244,6 +377,10 @@ theorem atIndex_add (schedule : TickSchedule kind unit) (k m : Int) :
 theorem atIndex_denote (schedule : TickSchedule kind unit) (k : Int) :
     (schedule.atIndex k).denote = schedule.denote.atIndex k :=
   Proofs.Data.TimeSeries.Datetime.atIndex_denote schedule k
+
+theorem times_eq_atIndex (schedule : TickSchedule kind unit) (n : Nat) (i : Fin n) :
+    schedule.times n i = schedule.atIndex i.val :=
+  Proofs.Data.TimeSeries.Datetime.times_eq_atIndex schedule n i
 
 theorem atIndex_lt_iff (schedule : TickSchedule kind unit) (k₁ k₂ : Int) :
     (schedule.atIndex k₁).ticks < (schedule.atIndex k₂).ticks ↔ k₁ < k₂ :=
@@ -570,11 +707,11 @@ end SeriesDiscretization
 
 end TickSchedule
 
-/-! ## Explicit-timestamp bridges to `Data.TimeSeries.Operations` -/
+/-! ## Explicit-timestamp bridges to `Operations` and `Grid` schedules -/
 
 section OperationsBridges
 
-variable {n : Nat} {kind : Kind} {unit : TickUnit}
+variable {n k : Nat} {kind : Kind} {unit : TickUnit}
 
 theorem forwardDiff_epochSeconds (times : Fin n → Ticks kind unit) (i : Fin (n - 1)) :
     Operations.forwardDiff (fun j => epochSeconds (times j)) i =
@@ -605,6 +742,20 @@ theorem strictMono_interpolateGrid?_sample {A : Type*} [AddCommGroup A] [Module 
     Operations.interpolateGrid? (fun j => epochSeconds (times j)) x (epochSeconds (times i)) =
       some (x i) :=
   Proofs.Data.TimeSeries.Datetime.strictMono_interpolateGrid?_sample hinc x i
+
+/-- A `Grid.StrictSchedule n ℤ` over signed nanosecond epoch coordinates lifts to a strictly
+    increasing real-second schedule under `ofEpochNanos`. -/
+theorem strictSchedule_ofEpochNanos_strictMono (kind : Kind) (s : Grid.StrictSchedule n ℤ) :
+    StrictMono (fun i => epochSeconds (ofEpochNanos kind (s.times i))) :=
+  Proofs.Data.TimeSeries.Datetime.strictSchedule_ofEpochNanos_strictMono kind s
+
+/-- Real-second adjacent differences of a `Grid.GapSchedule k ℤ` lifted via `ofEpochNanos`
+    equal the nanosecond gaps scaled by `10⁻⁹`. -/
+theorem gapSchedule_ofEpochNanos_forwardDiff (kind : Kind) (g : Grid.GapSchedule k ℤ)
+    (i : Fin k) :
+    Operations.forwardDiff (fun j => epochSeconds (ofEpochNanos kind (g.toTimes j))) i =
+      (g.gaps i : ℝ) / 1000000000 :=
+  Proofs.Data.TimeSeries.Datetime.gapSchedule_ofEpochNanos_forwardDiff kind g i
 
 end OperationsBridges
 

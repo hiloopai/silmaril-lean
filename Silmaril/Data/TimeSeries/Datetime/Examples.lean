@@ -6,6 +6,7 @@ import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 import Silmaril.Data.TimeSeries.Datetime.Thms
 import Silmaril.Data.TimeSeries.Datetime.Interop.Thms
+import Silmaril.Data.TimeSeries.Grid.Thms
 import Silmaril.Numeric.Gregorian.Thms
 import Silmaril.Numeric.TimeZone.Thms
 meta import Silmaril.Data.TimeSeries.Datetime.Defs
@@ -302,5 +303,83 @@ example : ∃ encoded, Interop.toInteropInt64 .millis nominalNanoSeries = .ok en
     refine ⟨rfl, fun i => ?_⟩
     fin_cases i <;> decide
   exact ⟨_, hok, Interop.ofInteropInt64_toInteropInt64 hok⟩
+
+/-! ## 6. Shared `Grid` bridge: unit/nano/seconds grids and strict ↔ positive-gap roundtrip -/
+
+/-- Unit and nano `Grid.PosTickGrid ℤ` views agree on scheduled ticks, bins, and exactness. -/
+example : halfSecondSchedule.toUnitGrid.edivIndex (-1) = 0 ∧
+    halfSecondSchedule.toNanoGrid.edivIndex (-1000000) = 0 ∧
+    oneSecondSchedule.toNanoGrid.edivIndex (epochNanos (⟨-1⟩ : Ticks .utcInstant .millisecond)) = -1 ∧
+    oneSecondSchedule.toNanoGrid.edivTime (epochNanos (⟨-1⟩ : Ticks .utcInstant .millisecond)) =
+      -1000000000 ∧
+    oneSecondSchedule.toNanoGrid.edivExactIndex?
+      (epochNanos (⟨-1000⟩ : Ticks .utcInstant .millisecond)) = some (-1) := by
+  decide
+
+/-- Real-time seconds grid (`toSecondsGrid`) agrees with nanosecond integer binning and scaling. -/
+example : oneSecondSchedule.toSecondsGrid.floorIndex (epochSeconds (irregularTimes 1)) = -1 ∧
+    oneSecondSchedule.toSecondsGrid.floorTime (epochSeconds (irregularTimes 1)) = (-1 : ℝ) ∧
+    oneSecondSchedule.toSecondsGrid.floorOffset (epochSeconds (irregularTimes 1)) =
+      (999 : ℝ) / 1000 := by
+  rw [oneSecondSchedule.toSecondsGrid_floorIndex_epochSeconds,
+    oneSecondSchedule.toSecondsGrid_floorTime_epochSeconds,
+    oneSecondSchedule.toSecondsGrid_floorOffset_epochSeconds]
+  refine ⟨by decide, ?_, ?_⟩
+  · norm_num [oneSecondSchedule, irregularTimes, TickSchedule.floorTickOf, TickSchedule.atIndex,
+      TickSchedule.binIndexOf, TickSchedule.epochUnit, TickSchedule.toUnitGrid,
+      TickSchedule.toNanoGrid, TickSchedule.stepNanos, Grid.PosTickGrid.edivIndex,
+      Grid.TickGrid.atInt_int, epochSeconds, epochNanos, Ticks.denote, TickUnit.nanosecondsPerTick]
+  · norm_num [oneSecondSchedule, irregularTimes, TickSchedule.binResidualNanos,
+      TickSchedule.epochUnit, TickSchedule.toNanoGrid, TickSchedule.stepNanos,
+      Grid.PosTickGrid.edivOffset, epochNanos, Ticks.denote, TickUnit.nanosecondsPerTick]
+
+example : oneSecondSchedule.toSecondsGrid.discretizeRealTime (toEpochSeconds irregularSeries) =
+    toEpochSeconds (oneSecondSchedule.discretize irregularSeries) :=
+  oneSecondSchedule.toSecondsGrid_discretizeRealTime_toEpochSeconds irregularSeries
+
+/-- Strict ↔ positive-gap datetime roundtrip over signed nanosecond epoch coordinates
+    crossing the Unix epoch (`-1001 ms`, `-1 ms`, `+750 ms` → gaps `1.0 s`, `0.751 s`). -/
+private def irregularEpochNanos : Fin 3 → ℤ :=
+  (toEpochNanos irregularSeries).timestamps
+
+private def irregularStrictNanos : Grid.StrictSchedule 3 ℤ :=
+  ⟨irregularEpochNanos, by
+    intro i j hij
+    fin_cases i <;> fin_cases j <;> first | exact absurd hij (by decide) | decide⟩
+
+private def irregularGapNanos : Grid.GapSchedule 2 ℤ :=
+  irregularStrictNanos.toGapSchedule
+
+example : irregularGapNanos.start = -1001000000 ∧
+    irregularGapNanos.gaps 0 = 1000000000 ∧
+    irregularGapNanos.gaps 1 = 751000000 := by
+  decide
+
+example : irregularGapNanos.toStrictSchedule = irregularStrictNanos ∧
+    irregularGapNanos.toStrictSchedule.toGapSchedule = irregularGapNanos :=
+  ⟨Grid.StrictSchedule.toStrictSchedule_toGapSchedule irregularStrictNanos,
+    Grid.GapSchedule.toGapSchedule_toStrictSchedule irregularGapNanos⟩
+
+example : ofEpochNanosSeries .utcInstant (irregularGapNanos.expandSeries irregularSeries.values) =
+    toNanoseconds irregularSeries := by
+  have htimes : irregularGapNanos.toTimes = (toEpochNanos irregularSeries).timestamps :=
+    congrArg Grid.StrictSchedule.times
+      (Grid.StrictSchedule.toStrictSchedule_toGapSchedule irregularStrictNanos)
+  change ofEpochNanosSeries .utcInstant (Series.ofColumns irregularGapNanos.toTimes irregularSeries.values) =
+    toNanoseconds irregularSeries
+  rw [htimes]
+  exact ofEpochNanosSeries_toEpochNanos irregularSeries
+
+example : Operations.forwardDiff
+      (fun j => epochSeconds (ofEpochNanos .utcInstant (irregularGapNanos.toTimes j))) 0 = (1 : ℝ) ∧
+    Operations.forwardDiff
+      (fun j => epochSeconds (ofEpochNanos .utcInstant (irregularGapNanos.toTimes j))) 1 =
+        (751 : ℝ) / 1000 := by
+  rw [gapSchedule_ofEpochNanos_forwardDiff, gapSchedule_ofEpochNanos_forwardDiff]
+  norm_num [irregularGapNanos, irregularStrictNanos, irregularEpochNanos, irregularSeries,
+    irregularTimes, Grid.StrictSchedule.toGapSchedule, Operations.forwardDiff,
+    Operations.segmentLeft, Operations.segmentRight, toEpochNanos, Series.mapTime,
+    Series.map, Series.ofRows, Series.ofColumns, Series.timestamps, epochNanos,
+    Ticks.denote, TickUnit.nanosecondsPerTick]
 
 end Silmaril.Data.TimeSeries.Datetime.Examples
