@@ -701,7 +701,24 @@ witnesses are arbitrary. The proof has three steps:
   empty, `-1` passthrough and announced-size cases are disjoint, and a Zstd
   payload is one dictionary-free Huffman frame under `zstdLimits`.
 
-The Zstd point has no completeness theorem.
+The Zstd point has no completeness theorem yet. At the frame level,
+`CheckedFrame.Huffman.decode_complete_of` reduces reader completeness to one
+open obligation, `Task.CompressedBlockComplete`: the compressed-block reader
+accepts every block of the relation that fits its input capacity. It needs
+two reader bounds that `FrameWire` does not mention:
+
+* the frame input limit;
+* the window limit.
+
+Arrow's `zstdLimits` sets both from the buffer, together with the per-buffer
+window check in `BufferWire`. Everything else in the frame is proved
+unconditionally:
+
+* the magic and header;
+* the block chain, whose fuel `input.length / 3` suffices because every block
+  consumes its 3-byte header;
+* raw and RLE blocks (`plainBlock_complete`);
+* the output, content size and checksum trailer.
 
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
 `Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The
