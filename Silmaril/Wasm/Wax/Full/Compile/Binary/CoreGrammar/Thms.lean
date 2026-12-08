@@ -16,7 +16,7 @@ expression and its `end` (`expr_core`).
 * **Fragment** (`Frag`):
   * `local.get/set/tee` and `global.get/set`;
   * `br`, `br_if` and `call`;
-  * integer constants `i32.const` and `i64.const`, at every bit pattern;
+  * constants `i32.const`, `i64.const`, `f32.const` and `f64.const`, at every bit pattern;
   * `nop`, `unreachable`, `drop` and `return`;
   * every numeric binary operator, and every unary operator the writer has an opcode for;
   * `block`, `loop` and `if`, with no block type or a numeric value type, nested arbitrarily.
@@ -25,13 +25,14 @@ expression and its `end` (`expr_core`).
   success (`toCoreIdx`). The proof is structural recursion on the nested instruction lists.
 * **Reuse.** The operator opcodes come from the bridge's merged stage-1 lemmas `binOp_encodes`
   and `unOp_encodes`, through `instrBytes_of_emits`. Integer constants use the certified
-  encoder's `encS_sound`, through `sleb_eq_encS`.
+  encoder's `encS_sound`, through `sleb_eq_encS`. Float constants use the Core `fN` rule,
+  through `littleEndian_le`: the writer's little-endian bytes read back as the bit pattern.
 
 **Consequence.** Since what a writer emits is determined, a model's grammar obligation for its
 body bytes reduces to `Frag.list` and the bridge projection of its body. This replaces per-model
 grammar inductions such as `itBodyBytes_grammar` and `stBody_grammar`.
 
-**Not covered:** float constants, memory instructions, `select` with types, `br_table`, `try_table`,
+**Not covered:** memory instructions, `select` with types, `br_table`, `try_table`,
 references, SIMD, and type-index block types.
 -/
 

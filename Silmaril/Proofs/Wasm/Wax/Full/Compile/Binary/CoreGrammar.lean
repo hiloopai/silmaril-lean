@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Compile.Binary.CoreGrammar.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Binary.Decode.Readback.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Encodes.Thms
 public import Silmaril.Wasm.Binaryen.Exe.EncodeBaseSound
+import Mathlib.Tactic.NormNum
 
 @[expose] public section
 
@@ -154,6 +155,32 @@ theorem toBitVec_ofNat32 (b : UInt32) : BitVec.ofNat 32 b.toNat = b.toBitVec := 
 theorem toBitVec_ofNat64 (b : UInt64) : BitVec.ofNat 64 b.toNat = b.toBitVec := by
   apply BitVec.eq_of_toNat_eq; simp
 
+theorem le_succ (n v : Nat) : Binary.le (n + 1) v = (v % 256).toUInt8 :: Binary.le n (v / 256) := by
+  unfold Binary.le
+  rw [List.range_succ_eq_map, List.map_cons, List.map_map]
+  congr 1
+  · simp
+  · apply List.map_congr_left
+    intro i _
+    simp only [Function.comp]
+    rw [show 8 * (i + 1) = 8 + 8 * i by omega, Nat.pow_add, ← Nat.div_div_eq_div_mul]
+
+theorem littleEndian_le : ∀ (n v : Nat), Silmaril.Wasm.Binary.littleEndian (Binary.le n v) = v % 256 ^ n
+  | 0, v => by simp [Binary.le, Silmaril.Wasm.Binary.littleEndian, Nat.mod_one]
+  | n + 1, v => by
+    rw [le_succ, Silmaril.Wasm.Binary.littleEndian, littleEndian_le n (v / 256)]
+    have h : (v % 256).toUInt8.toNat = v % 256 := by
+      simp [Nat.toUInt8]
+    rw [h, show (256:Nat) ^ (n + 1) = 256 * 256 ^ n by rw [pow_succ'], Nat.mod_mul]
+    
+theorem le_length (n v : Nat) : (Binary.le n v).length = n := by simp [Binary.le]
+
+/-- A float constant: the writer's little-endian bytes and the Core `fN` production. -/
+theorem float_case {N n b : Nat} (hn : N / 8 = n) (hb : b < 2 ^ N) (h8 : 2 ^ N = 256 ^ n) :
+    Silmaril.Wasm.Binary.FN N (Binary.le n b) (BitVec.ofNat N b) := by
+  have := Silmaril.Wasm.Binary.FN.mk (N := N) (Binary.le n b) (by rw [le_length, hn])
+  rwa [littleEndian_le, Nat.mod_eq_of_lt (h8 ▸ hb)] at this
+
 /-- A signed constant: the writer's `sN` and the Core `iN` production at its bit pattern. -/
 theorem const_case {N b : Nat} {w : String} (hN : 0 < N) (hb : b < 2 ^ N) :
     Emits (Binary.sN N (Binary.signedOf N b) w) (Silmaril.Wasm.Binaryen.Exe.encS (Binary.signedOf N b)) ∧
@@ -271,6 +298,16 @@ theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
     obtain ⟨he, hg⟩ := const_case (N := 64) (w := "i64 constant") (by decide) b.toNat_lt
     refine ⟨_, ?_, Silmaril.Wasm.Binary.Core.Instr.i64Const (toBitVec_ofNat64 b ▸ hg)⟩
     simp only [Binary.instr]; exact emits_bind (emits_byte 0x42) he
+  | .const (.f32 b), _, ci, h => by
+    cases h
+    refine ⟨_, ?_, Silmaril.Wasm.Binary.Core.Instr.f32Const
+      (toBitVec_ofNat32 b ▸ float_case (N := 32) (n := 4) rfl b.toNat_lt (by norm_num))⟩
+    simp only [Binary.instr]; exact emits_bind (emits_byte 0x43) (emits_bytes _)
+  | .const (.f64 b), _, ci, h => by
+    cases h
+    refine ⟨_, ?_, Silmaril.Wasm.Binary.Core.Instr.f64Const
+      (toBitVec_ofNat64 b ▸ float_case (N := 64) (n := 8) rfl b.toNat_lt (by norm_num))⟩
+    simp only [Binary.instr]; exact emits_bind (emits_byte 0x44) (emits_bytes _)
   | .binOp op, _, ci, h => by
     cases h
     have he : Emits (Binary.instr (.binOp op)) [(Binary.binOpCode op).toUInt8] := by
@@ -361,8 +398,6 @@ theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
   | .arrayInitElem _ _, hf, _, _
   | .refI31, hf, _, _
   | .i31Get _, hf, _, _
-  | .const (.f32 _), hf, _, _
-  | .const (.f64 _), hf, _, _
   | .add128, hf, _, _
   | .sub128, hf, _, _
   | .mulWide _, hf, _, _

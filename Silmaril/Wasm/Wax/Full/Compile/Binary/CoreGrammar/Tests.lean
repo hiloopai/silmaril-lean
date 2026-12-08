@@ -48,4 +48,15 @@ theorem grammar_body2 : ∃ is b, Decode.Emits (Binary.expr body2) b ∧
   obtain ⟨b, he, hg⟩ := expr_core (is := _) frag_body2 rfl
   exact ⟨_, b, he, hg⟩
 
+/-- Float constants: `f32` and `f64` bit patterns, including a NaN pattern. -/
+def body3 : List BInstr :=
+  [.const (.f32 0x7FC00001), .drop, .const (.f64 0x3FF0000000000000), .drop]
+
+theorem frag_body3 : Frag.list body3 = true := by decide
+
+theorem grammar_body3 : ∃ is b, Decode.Emits (Binary.expr body3) b ∧
+    Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all b is := by
+  obtain ⟨b, he, hg⟩ := expr_core (is := _) frag_body3 rfl
+  exact ⟨_, b, he, hg⟩
+
 end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar.Tests

@@ -11,7 +11,7 @@ Wax writer's bytes are in the Core binary grammar at the instruction's bridge pr
 * local and global variable access;
 * `br`, `br_if` and `call`;
 * `nop`, `unreachable`, `drop` and `return`;
-* integer constants (`i32.const`, `i64.const`);
+* constants (`i32.const`, `i64.const`, `f32.const`, `f64.const`), at every bit pattern;
 * every numeric binary operator, and every unary operator the writer has an opcode for;
 * `block`, `loop` and `if` with no block type or a numeric value type, nested arbitrarily.
 
@@ -43,7 +43,7 @@ def Frag.instr : BInstr → Bool
   | .localGet _ | .localSet _ | .localTee _ | .globalGet _ | .globalSet _ => true
   | .br _ | .brIf _ | .call _ => true
   | .nop | .unreachable | .drop | .return => true
-  | .const (.i32 _) | .const (.i64 _) => true
+  | .const _ => true
   | .binOp _ => true
   | .unOp op => (unOpCode op).isSome
   | _ => false
