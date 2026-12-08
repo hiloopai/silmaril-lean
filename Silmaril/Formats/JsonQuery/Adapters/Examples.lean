@@ -96,7 +96,7 @@ example (q : JsonPathProfile.ReadPath) :
 
 example : rfcTextFormat.query (jsonbToRfcTextHom.onBytes arrJsonbBytes)
     [.fromEnd ⟨1, Nat.zero_lt_one⟩] = some (.found (wireNum 3)) := by
-  rw [JsonFormat.Hom.query_onBytes]
+  rw [JsonFormat.Hom.query_onBytes jsonbToRfcTextHom]
   cbv
 
 /-! ## 4. Restricted-carrier RFC 8259 JSON text → strict SQLite JSONB (`boundedTextToJsonbHom`) -/
@@ -131,5 +131,37 @@ example (a : WireAst) (q : JsonPathProfile.ReadPath) :
     rfcTreeReadPathVariant.denote (wireToRfcTreeVariantIso.hom.onAst a) q =
       wireReadPathVariant.denote a q :=
   wireToRfcTreeVariantIso.hom.denote_onAst a q
+
+/-! ## 6. `Interpreter.RelInterp` lattice bridge & `JqPathSupport` finite-support diagrams -/
+
+example : rfcTextRel.Functional ∧ strictJsonbRel.Functional :=
+  ⟨formatToRel_functional rfcTextFormat, formatToRel_functional strictJsonbFormat⟩
+
+example (q : JsonPathProfile.ReadPath) (o : WirePathObs) :
+    strictJsonbRel (boundedTextToJsonb sampleBoundedBytes) q o ↔
+      rfcTextRel sampleJsonBytes q o :=
+  formatToRel_onBytes boundedTextToJsonbHom sampleBoundedBytes q o
+
+/-- A finite-support `JqPathSupport.Prog` reading `$.items[0]` and `$.items[#-1]` in order
+(with a repeat of `$.items[0]`). Output order and repeats belong to the program, not the support set. -/
+private def sampleJqProg : JqPathSupport.Prog :=
+  .comma (.read [.absolute (.key "items"), .absolute (.index 0)])
+    (.comma (.read [.absolute (.key "items"), .fromEnd ⟨1, Nat.zero_lt_one⟩])
+      (.read [.absolute (.key "items"), .absolute (.index 0)]))
+
+example :
+    (JqPathSupport.liftFormat strictJsonbObsFormat).query
+      (boundedTextToJsonb sampleBoundedBytes) sampleJqProg =
+    (JqPathSupport.liftFormat boundedRfcTextObsFormat).query sampleBoundedBytes sampleJqProg :=
+  jq_boundedTextToJsonb_query sampleBoundedBytes sampleJqProg
+
+example :
+    (JqPathSupport.liftFormat rfcTextObsFormat).query
+      (jsonbToRfcText arrJsonbBytes)
+      (.comma (.read [.fromEnd ⟨1, Nat.zero_lt_one⟩]) (.read [.absolute (.index 0)])) =
+    (JqPathSupport.liftFormat strictJsonbObsFormat).query
+      arrJsonbBytes
+      (.comma (.read [.fromEnd ⟨1, Nat.zero_lt_one⟩]) (.read [.absolute (.index 0)])) :=
+  jq_jsonbToRfcText_query arrJsonbBytes _
 
 end Silmaril.Formats.JsonQuery.Adapters.Examples

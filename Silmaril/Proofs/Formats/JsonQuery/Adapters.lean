@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Formats.JsonQuery.Adapters.Defs
 public import Silmaril.Formats.JsonQuery.Category.Thms
+public import Silmaril.Formats.JsonQuery.Interpreter.Thms
+public import Silmaril.Formats.JsonQuery.JqPathSupport.Thms
 public import Silmaril.Formats.JsonQuery.Jsonb.Thms
 public import Silmaril.Formats.JsonWire.Encoding.Thms
 
@@ -236,5 +238,26 @@ theorem formatGraph_onBytes {Q O : Type} {F G : JsonFormat Q O} (f : F ⟶ G)
     (b : F.Bytes) (q : Q) (o : O) :
     formatGraph G (f.onBytes b) q o ↔ formatGraph F b q o := by
   simp only [formatGraph, relOfPartial, JsonFormat.Hom.query_onBytes]
+
+/-! ## 7. `Interpreter` (`PartialInterp` / `RelInterp`) bridge laws -/
+
+theorem formatToRel_iff {Q O : Type} (F : JsonFormat Q O) (b : F.Bytes) (q : Q) (o : O) :
+    formatToRel F b q o ↔ ∃ a, F.decode b = some a ∧ F.variant.denote a q = o :=
+  formatGraph_iff F b q o
+
+theorem formatToRel_functional {Q O : Type} (F : JsonFormat Q O) :
+    (formatToRel F).Functional :=
+  Interpreter.PartialInterp.graph_functional (formatToPartial F)
+
+theorem formatToRel_onBytes {Q O : Type} {F G : JsonFormat Q O} (f : F ⟶ G)
+    (b : F.Bytes) (q : Q) (o : O) :
+    formatToRel G (f.onBytes b) q o ↔ formatToRel F b q o :=
+  formatGraph_onBytes f b q o
+
+theorem strictJsonbRel_encode_iff_rfcTextRel_encode {a : WireAst} (hfits : JsonbFits a)
+    (q : JsonPathProfile.ReadPath) (o : WirePathObs) :
+    strictJsonbRel (encodeWireAstToStrictJsonb a) q o ↔
+      rfcTextRel (JsonWire.encode a) q o :=
+  strictJsonbGraph_encode_iff_rfcTextGraph_encode hfits q o
 
 end Silmaril.Proofs.Formats.JsonQuery.Adapters

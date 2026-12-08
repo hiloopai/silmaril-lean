@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Formats.JsonQuery.Category.Defs
+public import Silmaril.Formats.JsonQuery.Interpreter.Defs
+public import Silmaril.Formats.JsonQuery.JqPathSupport.Defs
 public import Silmaril.Formats.JsonQuery.Jsonb.Defs
 public import Silmaril.Formats.JsonPathProfile.Defs
 
@@ -250,5 +252,52 @@ def strictJsonbSqliteFormat : JsonFormat Sqlite.JsonPath.Path WirePathObs :=
 /-- Relational interpreter graph `F.Bytes → Q → O → Prop` induced by any `JsonFormat Q O`. -/
 def formatGraph {Q O : Type} (F : JsonFormat Q O) : F.Bytes → Q → O → Prop :=
   relOfPartial F.query
+
+/-! ## Connection to `Interpreter` (`PartialInterp` / `RelInterp` complete lattice) -/
+
+/-- Lift any `JsonFormat Q O` into a deterministic `Interpreter.PartialInterp F.Bytes Q O`. -/
+def formatToPartial {Q O : Type} (F : JsonFormat Q O) :
+    Interpreter.PartialInterp F.Bytes Q O :=
+  Interpreter.PartialInterp.of F.query
+
+/-- Embed any `JsonFormat Q O` into the complete lattice `Interpreter.RelInterp F.Bytes Q O`
+via `PartialInterp.graph`. -/
+def formatToRel {Q O : Type} (F : JsonFormat Q O) :
+    Interpreter.RelInterp F.Bytes Q O :=
+  (formatToPartial F).graph
+
+/-- Partial deterministic interpreter for RFC 8259 JSON text bytes on `ReadPath`. -/
+def rfcTextPartial :
+    Interpreter.PartialInterp Bytes JsonPathProfile.ReadPath WirePathObs :=
+  formatToPartial rfcTextFormat
+
+/-- Partial deterministic interpreter for strict SQLite 3.54.1 JSONB bytes on `ReadPath`. -/
+def strictJsonbPartial :
+    Interpreter.PartialInterp Bytes JsonPathProfile.ReadPath WirePathObs :=
+  formatToPartial strictJsonbFormat
+
+/-- Relational interpreter for RFC 8259 JSON text bytes in `RelInterp Bytes ReadPath WirePathObs`. -/
+def rfcTextRel :
+    Interpreter.RelInterp Bytes JsonPathProfile.ReadPath WirePathObs :=
+  formatToRel rfcTextFormat
+
+/-- Relational interpreter for strict SQLite 3.54.1 JSONB bytes in `RelInterp Bytes ReadPath WirePathObs`. -/
+def strictJsonbRel :
+    Interpreter.RelInterp Bytes JsonPathProfile.ReadPath WirePathObs :=
+  formatToRel strictJsonbFormat
+
+/-! ## Connection to `JqPathSupport` (`JsonFormat ReadPath JqPathSupport.Obs`) -/
+
+/-- Checked RFC 8259 JSON text format valued in `JqPathSupport.Obs`. -/
+def rfcTextObsFormat : JsonFormat JsonPathProfile.ReadPath JqPathSupport.Obs :=
+  ⟨Bytes, JqPathSupport.pathVariant, decodeRfcText⟩
+
+/-- Restricted RFC 8259 JSON text format valued in `JqPathSupport.Obs` (under `JsonbFits`). -/
+def boundedRfcTextObsFormat : JsonFormat JsonPathProfile.ReadPath JqPathSupport.Obs :=
+  rfcTextObsFormat.comap BoundedRfcTextBytes.bytes
+
+/-- Strict SQLite 3.54.1 JSONB format valued in `JqPathSupport.Obs`. -/
+def strictJsonbObsFormat : JsonFormat JsonPathProfile.ReadPath JqPathSupport.Obs :=
+  ⟨Bytes, JqPathSupport.pathVariant, decodeStrictJsonb⟩
 
 end Silmaril.Formats.JsonQuery.Adapters

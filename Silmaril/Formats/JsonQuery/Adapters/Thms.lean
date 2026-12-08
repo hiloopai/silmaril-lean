@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Formats.JsonQuery.Adapters.Defs
 public import Silmaril.Formats.JsonQuery.Category.Thms
+public import Silmaril.Formats.JsonQuery.Interpreter.Thms
+public import Silmaril.Formats.JsonQuery.JqPathSupport.Thms
 public import Silmaril.Formats.JsonQuery.Jsonb.Thms
 public import Silmaril.Formats.JsonWire.Encoding.Thms
 import Silmaril.Proofs.Formats.JsonQuery.Adapters
@@ -279,5 +281,102 @@ theorem formatGraph_onBytes {Q O : Type} {F G : JsonFormat Q O} (f : F ⟶ G)
     (b : F.Bytes) (q : Q) (o : O) :
     formatGraph G (f.onBytes b) q o ↔ formatGraph F b q o :=
   Silmaril.Proofs.Formats.JsonQuery.Adapters.formatGraph_onBytes f b q o
+
+/-! ## `Interpreter` (`PartialInterp` / `RelInterp` lattice) bridge -/
+
+/-- Exact graph characterization of `formatToRel F : Interpreter.RelInterp F.Bytes Q O`. -/
+theorem formatToRel_iff {Q O : Type} (F : JsonFormat Q O) (b : F.Bytes) (q : Q) (o : O) :
+    formatToRel F b q o ↔ ∃ a, F.decode b = some a ∧ F.variant.denote a q = o :=
+  Silmaril.Proofs.Formats.JsonQuery.Adapters.formatToRel_iff F b q o
+
+/-- Every format's relational interpreter graph is functional (`RelInterp.Functional`). -/
+theorem formatToRel_functional {Q O : Type} (F : JsonFormat Q O) :
+    (formatToRel F).Functional :=
+  Silmaril.Proofs.Formats.JsonQuery.Adapters.formatToRel_functional F
+
+/-- Every format morphism `f : F ⟶ G` commutes with `formatToRel`. -/
+theorem formatToRel_onBytes {Q O : Type} {F G : JsonFormat Q O} (f : F ⟶ G)
+    (b : F.Bytes) (q : Q) (o : O) :
+    formatToRel G (f.onBytes b) q o ↔ formatToRel F b q o :=
+  Silmaril.Proofs.Formats.JsonQuery.Adapters.formatToRel_onBytes f b q o
+
+/-- Cross-format agreement in `Interpreter.RelInterp Bytes ReadPath WirePathObs` for any
+`WireAst` within SQLite 3.54.1 depth and `2^32`-byte bounds. -/
+theorem strictJsonbRel_encode_iff_rfcTextRel_encode {a : WireAst} (hfits : JsonbFits a)
+    (q : JsonPathProfile.ReadPath) (o : WirePathObs) :
+    strictJsonbRel (encodeWireAstToStrictJsonb a) q o ↔
+      rfcTextRel (JsonWire.encode a) q o :=
+  Silmaril.Proofs.Formats.JsonQuery.Adapters.strictJsonbRel_encode_iff_rfcTextRel_encode hfits q o
+
+/-! ## `JqPathSupport` cross-format commuting diagrams -/
+
+/-- Canonical inclusion of `boundedRfcTextObsFormat` into `rfcTextObsFormat`. -/
+def boundedRfcTextObsIncl : boundedRfcTextObsFormat ⟶ rfcTextObsFormat :=
+  rfcTextObsFormat.comapHom BoundedRfcTextBytes.bytes
+
+/-- Restricted-carrier format morphism from bounded RFC 8259 JSON text to strict SQLite JSONB
+in `JsonFormat ReadPath JqPathSupport.Obs`. -/
+def boundedTextToJsonbObsHom : boundedRfcTextObsFormat ⟶ strictJsonbObsFormat where
+  onBytes := boundedTextToJsonb
+  onVariant := 𝟙 JqPathSupport.pathVariant
+  decode_onBytes b := (decodeStrictJsonb_boundedTextToJsonb b).trans Option.map_id'.symm
+
+/-- Unconditional format morphism from strict SQLite JSONB to RFC 8259 JSON text
+in `JsonFormat ReadPath JqPathSupport.Obs`. -/
+def jsonbToRfcTextObsHom : strictJsonbObsFormat ⟶ rfcTextObsFormat where
+  onBytes := jsonbToRfcText
+  onVariant := 𝟙 JqPathSupport.pathVariant
+  decode_onBytes b := (decodeRfcText_jsonbToRfcText b).trans Option.map_id'.symm
+
+/-- Unconditional canonical JSONB header-normalization endomorphism
+in `JsonFormat ReadPath JqPathSupport.Obs`. -/
+def reencodeStrictJsonbObsHom : strictJsonbObsFormat ⟶ strictJsonbObsFormat where
+  onBytes := reencodeStrictJsonb
+  onVariant := 𝟙 JqPathSupport.pathVariant
+  decode_onBytes b := (decodeStrictJsonb_reencodeStrictJsonb b).trans Option.map_id'.symm
+
+/-- Lifted finite-support `jq` format morphism: bounded RFC 8259 JSON text → strict SQLite JSONB. -/
+def boundedTextToJsonbJqHom :
+    JqPathSupport.liftFormat boundedRfcTextObsFormat ⟶
+      JqPathSupport.liftFormat strictJsonbObsFormat :=
+  JqPathSupport.liftFormatHom boundedTextToJsonbObsHom
+
+/-- Lifted finite-support `jq` format morphism: strict SQLite JSONB → RFC 8259 JSON text. -/
+def jsonbToRfcTextJqHom :
+    JqPathSupport.liftFormat strictJsonbObsFormat ⟶
+      JqPathSupport.liftFormat rfcTextObsFormat :=
+  JqPathSupport.liftFormatHom jsonbToRfcTextObsHom
+
+/-- Lifted finite-support `jq` endomorphism: canonical JSONB header normalization. -/
+def reencodeStrictJsonbJqHom :
+    JqPathSupport.liftFormat strictJsonbObsFormat ⟶
+      JqPathSupport.liftFormat strictJsonbObsFormat :=
+  JqPathSupport.liftFormatHom reencodeStrictJsonbObsHom
+
+/-- Every finite-support `JqPathSupport.Prog` agrees across `boundedTextToJsonb`. -/
+theorem jq_boundedTextToJsonb_query (b : BoundedRfcTextBytes) (P : JqPathSupport.Prog) :
+    (JqPathSupport.liftFormat strictJsonbObsFormat).query (boundedTextToJsonb b) P =
+      (JqPathSupport.liftFormat boundedRfcTextObsFormat).query b P :=
+  JsonFormat.Hom.query_onBytes boundedTextToJsonbJqHom b P
+
+/-- Every finite-support `JqPathSupport.Prog` agrees across `jsonbToRfcText`. -/
+theorem jq_jsonbToRfcText_query (b : Bytes) (P : JqPathSupport.Prog) :
+    (JqPathSupport.liftFormat rfcTextObsFormat).query (jsonbToRfcText b) P =
+      (JqPathSupport.liftFormat strictJsonbObsFormat).query b P :=
+  JsonFormat.Hom.query_onBytes jsonbToRfcTextJqHom b P
+
+/-- Every finite-support `JqPathSupport.Prog` is invariant under canonical JSONB re-encoding. -/
+theorem jq_reencodeStrictJsonb_query (b : Bytes) (P : JqPathSupport.Prog) :
+    (JqPathSupport.liftFormat strictJsonbObsFormat).query (reencodeStrictJsonb b) P =
+      (JqPathSupport.liftFormat strictJsonbObsFormat).query b P :=
+  JsonFormat.Hom.query_onBytes reencodeStrictJsonbJqHom b P
+
+/-- Relational interpreter graph agreement for finite-support `JqPathSupport.Prog` across
+`boundedTextToJsonb`. -/
+theorem jq_boundedTextToJsonb_rel (b : BoundedRfcTextBytes) (P : JqPathSupport.Prog)
+    (out : JqPathSupport.Out) :
+    formatToRel (JqPathSupport.liftFormat strictJsonbObsFormat) (boundedTextToJsonb b) P out ↔
+      formatToRel (JqPathSupport.liftFormat rfcTextObsFormat) b.bytes P out :=
+  formatToRel_onBytes boundedTextToJsonbJqHom b P out
 
 end Silmaril.Formats.JsonQuery.Adapters

@@ -6,17 +6,28 @@ byte-level path-query interpreters using:
 - [`Silmaril.Formats.JsonQuery.Category.Thms`](../../../Silmaril/Formats/JsonQuery/Category/Thms.lean) —
   categories `JsonVariant Q O` and `JsonFormat Q O`, forgetful functors, and induced
   byte-level query commutation (`JsonFormat.Hom.interpret_onBytes`, `query_onBytes`).
+- [`Silmaril.Formats.JsonQuery.Interpreter.Thms`](../../../Silmaril/Formats/JsonQuery/Interpreter/Thms.lean) —
+  complete lattice `RelInterp B Q O := B → Q → O → Prop`, partial deterministic interpreters
+  `PartialInterp B Q O`, order-reflecting graph embedding `PartialInterp.graphEmb`,
+  meets, compatible joins, and conflict laws.
+- [`Silmaril.Formats.JsonQuery.JqPathSupport.Thms`](../../../Silmaril/Formats/JsonQuery/JqPathSupport/Thms.lean) —
+  static finite-support `jq` fragment `Prog` (schedule vs. `Finset` support, joint observation
+  evaluation `Prog.outputs`, factorization through `Prog.support`, and functorial lifting
+  `liftVariantFunctor` / `liftFormatFunctor`).
 - [`Silmaril.Formats.JsonQuery.Adapters.Thms`](../../../Silmaril/Formats/JsonQuery/Adapters/Thms.lean) —
   concrete checked adapters for **RFC 8259 JSON text** (`JsonWire.parse?`) and **strict
   SQLite 3.54.1 JSONB** (`Jsonb.decodeJsonbToRfcTree?`), a joint observation model
   (`PathObs` / `ByteObs`), restricted-carrier and unconditional format morphisms,
-  relational interpreter graphs (`formatGraph`), and singular-path `jq` agreement.
+  `formatToPartial` / `formatToRel` lattice embeddings, and lifted finite-support `jq`
+  cross-format commutation.
 - [`Silmaril.Formats.JsonQuery.Adapters.Examples`](../../../Silmaril/Formats/JsonQuery/Adapters/Examples.lean) —
   compiled, kernel-checked examples for every diagram and separation law below.
 
 ```sh
 lake build --wfail \
   +Silmaril.Formats.JsonQuery.Category.Examples \
+  +Silmaril.Formats.JsonQuery.Interpreter.Examples \
+  +Silmaril.Formats.JsonQuery.JqPathSupport.Examples \
   +Silmaril.Formats.JsonQuery.Adapters.Examples
 ```
 
@@ -41,12 +52,14 @@ and an observation type `O` (here `WirePathObs := PathObs WireAst`).
 ```
 
 Every `JsonFormat Q O` induces:
-1. A partial deterministic byte-level evaluator `F.query : F.Bytes → Q → Option O`
-   (`none` = decode failure; `some o` = decoded document with query observation `o`).
-2. A functional relational interpreter graph `formatGraph F : F.Bytes → Q → O → Prop`
-   defined by `formatGraph F b q o ↔ F.query b q = some o`, equivalently
-   `∃ a, F.decode b = some a ∧ F.variant.denote a q = o` (`formatGraph_iff`).
-   By `formatGraph_onBytes`, every format morphism `f : F ⟶ G` commutes with `formatGraph`.
+1. A partial deterministic byte-level interpreter
+   `formatToPartial F : Interpreter.PartialInterp F.Bytes Q O` (`PartialInterp.of F.query`),
+   where `none` = decode failure and `some o` = decoded document with query observation `o`.
+2. A functional relational interpreter in the complete lattice
+   `Interpreter.RelInterp F.Bytes Q O := F.Bytes → Q → O → Prop`, given by
+   `formatToRel F := (formatToPartial F).graph` (`formatToRel_functional`).
+   By `formatToRel_iff`, `formatToRel F b q o ↔ ∃ a, F.decode b = some a ∧ F.variant.denote a q = o`,
+   and by `formatToRel_onBytes`, every format morphism `f : F ⟶ G` commutes with `formatToRel`.
 
 ## 2. Joint observation model (four-way separation)
 
@@ -107,44 +120,47 @@ Instead, Silmaril proves three exact, honest morphisms and one conditional theor
 | `queryStrictJsonb_encode_eq_queryRfcText_encode` | `a : WireAst` with `JsonbFits a` | Conditional cross-format agreement between `JsonWire.encode a` and `encodeWireAstToStrictJsonb a` |
 | `strictJsonbGraph_encode_iff_rfcTextGraph_encode` | `a : WireAst` with `JsonbFits a` | Relational-graph agreement across the two encodings |
 
-## 4. Connecting singular path queries and `jq` (scope and limits)
+## 4. Connecting finite-support `jq` programs across formats (scope and limits)
 
-For any singular `JsonPathProfile.ReadPath` that resolves to `.found target` on a
-scalar-Unicode document (`AllKeysScalarUnicode`), the byte-level relational graphs
-agree directly with `jq` 1.8.1 evaluation (`jq_of_rfcTextGraph_found`,
-`jq_of_strictJsonbGraph_found`):
+`Silmaril.Formats.JsonQuery.JqPathSupport` defines a static `jq` fragment `Prog`
+(single path reads, literals, comma `p, q`, array collection `[p]`, and literal-keyed
+object projection `{k₁: r₁, …}`) together with a functorial lift
+`JqPathSupport.liftFormatFunctor : JsonFormat ReadPath Obs ⥤ JsonFormat Prog Out`.
+
+Applying `JqPathSupport.liftFormatHom` to the checked RFC 8259 JSON text and strict
+SQLite 3.54.1 JSONB format morphisms produces commuting cross-format `jq` diagrams:
 
 ```text
-  Bytes (RFC text or strict JSONB)
-        │
-        │  decodeRfcText / decodeStrictJsonb  (commutes via boundedTextToJsonbHom / jsonbToRfcTextHom)
-        ▼
-    WireAst  (AllKeysScalarUnicode)
-       ╱ ╲
-      ╱   ╲  denoteReadPathWire · q = .found target
-     ▼     ▼
-  PathObs   Jq.eval env (readPathToJqExpr q) a = Jq.Outcome.pure target
-            Jq.getPath a (readPathToJqPath q) = Jq.Outcome.pure target
+  BoundedRfcTextBytes ── boundedTextToJsonb ──> Bytes (strict JSONB) ── jsonbToRfcText ──> Bytes (RFC 8259)
+          │                                            │                                           │
+          │ liftFormat boundedRfcTextObsFormat         │ liftFormat strictJsonbObsFormat           │ liftFormat rfcTextObsFormat
+          ▼                                            ▼                                           ▼
+     Prog → Option Out  ═══════════════════════  Prog → Option Out  ═══════════════════════  Prog → Option Out
+        (jq_boundedTextToJsonb_query)                                 (jq_jsonbToRfcText_query)
 ```
+
+In addition, `jq_reencodeStrictJsonb_query` proves invariance under canonical JSONB header
+normalization (`reencodeStrictJsonb`), `jq_boundedTextToJsonb_rel` lifts the agreement into
+`Interpreter.RelInterp`, and `jq_of_rfcTextGraph_found` / `jq_of_strictJsonbGraph_found`
+connect singular `.found` observations directly to `Jq.eval` and `Jq.getPath` on
+scalar-Unicode documents (`AllKeysScalarUnicode`).
 
 ### Important semantic limits for `jq` path-support diagrams
 
-When lifting `jq` programs to sets of path queries (finite path support):
-
 1. **Support is a set; output order and repeats belong to the `jq` program.**
-   Knowing the finite set of paths `S` a `jq` filter reads determines which path
-   observations can affect the result, but a `jq` evaluation produces an **ordered
-   multi-value stream** (`Jq.Outcome`, with `outputs : List V` and `error? : Option EvalError`).
-   Two programs with the exact same path support (for example `.a, .b` vs `.b, .a` vs
-   `.a, .a, .b`) produce different output orders or multiplicities.
+   `Prog.support : Finset ReadPath` is the finite set of paths read by `P`, while
+   `Prog.schedule : List ReadPath` records every read in output order with repetitions.
+   Two programs with the exact same support set (for example `.a, .b` vs `.b, .a` vs
+   `.a, .a, .b`) produce different output orders or multiplicities (`Jq.Outcome`).
 2. **No full `jq` factorization claim.**
-   Arbitrary `jq` filters (recursion, dynamic computed keys, stream-dependent indexing,
-   variable bindings, object/array construction) do not factor through a static finite
-   set of singular paths without explicit syntactic/semantic side conditions.
+   `JqPathSupport.Prog` is an explicit static fragment. Arbitrary `jq` filters
+   (recursion, dynamic computed keys, stream-dependent indexing, variable bindings,
+   arbitrary object/array construction) do not factor through a static finite set of
+   singular paths.
 3. **No independent-correlations claim.**
-   Path observations on a single JSON document are not independent: observing a value
-   at path `p` constrains prefixes of `p` and sibling structure (e.g. array lengths
-   for end-relative `$[#-d]` steps).
+   `Prog.outputs ω` evaluates a program on **one joint observation** `ω` of a single
+   document: path observations on one document are correlated (observing a value at path
+   `p` constrains prefixes of `p` and array lengths for end-relative `$[#-d]` steps).
 
 ## 5. Checked examples
 
@@ -174,12 +190,10 @@ open Silmaril.Formats.JsonQuery.Adapters
 See [`Silmaril.Formats.JsonQuery.Adapters.Examples`](../../../Silmaril/Formats/JsonQuery/Adapters/Examples.lean)
 for the complete compiled proofs of these checks.
 
-## 6. Related modules and companion work
+## 6. Related modules
 
-- **Merged on `main`**:
-  - [`Silmaril.Formats.JsonQuery.Category.Thms`](../../../Silmaril/Formats/JsonQuery/Category/Thms.lean) — `JsonVariant`, `JsonFormat`, `Over (Q → O)` equivalence.
-  - [`Silmaril.Formats.JsonQuery.Adapters.Thms`](../../../Silmaril/Formats/JsonQuery/Adapters/Thms.lean) — concrete RFC 8259 JSON text and strict SQLite JSONB adapters, `formatGraph`, and `JsonFormat.Hom` bridges.
-  - [`Silmaril.Formats.JsonQuery.Thms`](../../../Silmaril/Formats/JsonQuery/Thms.lean) & [`Jsonb.Thms`](../../../Silmaril/Formats/JsonQuery/Jsonb/Thms.lean) — RFC 6901, SQLite JSON path, `JsonPathProfile`, and `jq` cross-query correspondence.
-- **Companion work (integrated once merged on `main`)**:
-  - Complete lattice of relational interpreters `RelInterp B Q O := B → Q → O → Prop` with `PartialInterp.graph` embedding (`Silmaril.Formats.JsonQuery.Interpreter`, PR #10014): `formatGraph F` already has the exact type `F.Bytes → Q → O → Prop` and functional graph shape (`formatGraph_functional`) to embed directly into `RelInterp`.
-  - Finite path-support `jq` factorization (`Silmaril.Formats.JsonQuery.JqPathSupport`): composes with `JsonFormat.Hom.query_onBytes` and `formatGraph_onBytes` once its public theorem signatures land on `main`.
+- [`Silmaril.Formats.JsonQuery.Category.Thms`](../../../Silmaril/Formats/JsonQuery/Category/Thms.lean) — `JsonVariant`, `JsonFormat`, `Over (Q → O)` equivalence.
+- [`Silmaril.Formats.JsonQuery.Interpreter.Thms`](../../../Silmaril/Formats/JsonQuery/Interpreter/Thms.lean) — complete lattice `RelInterp B Q O`, `PartialInterp.graphEmb`, meets, compatible joins, and conflicts.
+- [`Silmaril.Formats.JsonQuery.JqPathSupport.Thms`](../../../Silmaril/Formats/JsonQuery/JqPathSupport/Thms.lean) — finite path-support `Prog`, support factorization, `Jq.eval` agreement, and `liftFormatFunctor`.
+- [`Silmaril.Formats.JsonQuery.Adapters.Thms`](../../../Silmaril/Formats/JsonQuery/Adapters/Thms.lean) — concrete RFC 8259 JSON text and strict SQLite JSONB adapters, `formatToRel`, `JsonFormat.Hom` bridges, and lifted `jq` commutation.
+- [`Silmaril.Formats.JsonQuery.Thms`](../../../Silmaril/Formats/JsonQuery/Thms.lean) & [`Jsonb.Thms`](../../../Silmaril/Formats/JsonQuery/Jsonb/Thms.lean) — RFC 6901, SQLite JSON path, `JsonPathProfile`, and `jq` cross-query correspondence.
