@@ -8,8 +8,13 @@ separate lookup contract. No synthetic runner, fabricated preparation, assumed
 execution or postulated termination is introduced.
 
 **Native family execution, V1→Lime1→Core execution transport, reverse erased-store
-host-outcome adequacy and native/Core reflection remain deferred.** Native
+host-outcome adequacy and native/Core reflection are not supplied by this
+Core-only module.** Native
 validation/preparation from #10089 is not mistaken for native execution.
+The successor [CallNative](wasm-v1-call-native.md) now supplies actual compositional
+native executions and a portable **finite** projection/reflection bridge through
+both adapters, with independent consistent per-site reverse outcome lifting.
+Native divergence and full behavioural reflection remain deferred.
 
 Public API:
 
@@ -187,7 +192,10 @@ interface need not respect declared void result arity; no typed-host progress
 claim is made for non-void controls. Core-only reference/throw replies, arbitrary
 bodies/carriers/input stores/profiles, native execution/Instantiation, both-adapter
 family execution transport, reverse erased-store host-outcome adequacy and
-native/Core family reflection remain open. Local cleanup has no post-store WF
+native/Core family reflection are not supplied by this Core-only module. The
+[CallNative](wasm-v1-call-native.md) successor supplies native execution and the
+conditional finite bridge (not native divergence/full behavioural reflection).
+Local cleanup has no post-store WF
 requirement; that does not relax the existing adapter WF/frontier requirements.
 Fresh host-global addition is not global.set or a module-global operation.
 Unrestricted W2 is not completed.

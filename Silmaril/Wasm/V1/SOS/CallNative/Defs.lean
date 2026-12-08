@@ -1,5 +1,5 @@
 module
-public import Silmaril.Wasm.V1.SOS.CallDivergence.Thms
+public import Silmaril.Wasm.V1.SOS.CallSequence.Thms
 @[expose] public section
 namespace Silmaril.Wasm.V1.SOS.CallNative
 open Silmaril.Wasm.Execution.Runtime
@@ -41,4 +41,14 @@ def ReplyLift (host : NativeHost) (R : CallSequence.Replies) (n : Nat) : Prop :=
   ∀ k p cs, CallSequence.History R n (k+1) p cs →
   ∀ ns, History host n (k+1) p ns → CallerPolicy.StoreRel ns cs →
   ∀ r ct, R cs r ct → ∃ nt, host () ns [] (.returned nt r) ∧ CallerPolicy.StoreRel nt ct
+/-- A genuine code-polymorphic callback; observes current global count, appends fresh global9. -/
+def bump {Code : Type} (s : Silmaril.Wasm.Execution.Runtime.Store Code Unit) :=
+  {s with globals := s.globals ++ [HostMutation.global]}
+def runtimeHost {Code : Type} (reply : Nat → NativeResult) : HostSemantics Code Unit :=
+  fun _ s args out => args = [] ∧ out = .returned (bump s) (reply s.globals.length)
+def coreHost (reply : Nat → NativeResult) := CallSequence.updatingHost (fun s => reply s.globals.length)
+def coreReplies (reply : Nat → NativeResult) := CallSequence.updatingReplies (fun s => reply s.globals.length)
+def emptyReply (_ : Nat) : NativeResult := .values []
+def wordReply (k : Nat) : NativeResult := .values [.int .i32 (BitVec.ofNat 32 (7 + k))]
+def thirdTrapReply (k : Nat) : NativeResult := if k = 2 then .trap else wordReply k
 end Silmaril.Wasm.V1.SOS.CallNative

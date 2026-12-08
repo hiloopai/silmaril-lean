@@ -9,7 +9,11 @@ execution/adapter reflection are deferred**, not silently supplied by finite
 classification or successful examples. The successor
 [CallDivergence](wasm-v1-call-divergence.md) now proves the all-n Core divergence
 iff and complete public observation sets using an independent actual-step rank;
-native execution/adapter reflection remain deferred.
+native execution/adapter reflection are not supplied by that Core proof. The
+[CallNative](wasm-v1-call-native.md) successor now constructs actual native
+histories/Instantiation and supplies conditional finite erased-projection
+reflection through both adapters with explicit per-site reverse lifting;
+native divergence/full behavioural reflection remain deferred.
 
 Public API:
 
