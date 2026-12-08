@@ -28,11 +28,14 @@ private theorem inside_none_run_self {α : Type} (k : LowerM α) (T : Typing)
   | mk ns locals allocated retLabel labels =>
     simp only at hret
     subst retLabel
-    simp [inside, pushLabel, h, ReaderT.run, StateT.run, modify, modifyGet,
+    simp only [inside, pushLabel, ReaderT.run, StateT.run, modify, modifyGet,
       MonadStateOf.modifyGet, StateT.modifyGet, bind, ReaderT.bind, StateT.bind,
       get, getThe, MonadStateOf.get, StateT.get, pure, ReaderT.pure, StateT.pure,
       Except.bind, Except.pure, liftM, monadLift, MonadLift.monadLift,
       MonadLiftT.monadLift]
+    change k T { ns := ns, locals := locals, allocated := allocated, labels := labels } =
+      .ok (x, { ns := ns, locals := locals, allocated := allocated, labels := labels }) at h
+    rw [h]
 
 theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
     {c a b : BTree} {ci ai bi : TypedInstr}
@@ -91,6 +94,7 @@ theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
   generalize hR : lowerAt (lanesWith L) n = R at haLoop hbLoop ⊢
   change ((lowerAt (lanesWith L) (n + 1) I).run T).run st = _
   simp only [lowerAt, lowerDescWith, Instr.desc, Instr.info, Instr.hints]
+  simp only [hR]
   simp only [I, howns, ↓reduceIte]
   simp [I, Instr.mk, Instr.desc, InstrDesc.if_, Control.lane, Control.owns, Control.lowerOwned, blockTypeOf,
     Lower.blockType, inside, pushLabel, lowerHooksOf, ReaderT.run, StateT.run,
