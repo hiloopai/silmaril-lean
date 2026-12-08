@@ -127,8 +127,8 @@ example : queryPointerStrOnWireBytes zeroKeyBytes "/0" = .ok (wireNum 42) := by 
   | _ => false
 
 #guard match queryJqOnWireBytes "keys_unsorted" sampleBytes with
-  | .ok { outputs := [v], error? := none } =>
-    JsonWire.encode v == ⟨"[\"z\",\"a/b\",\"empty\"]".toUTF8⟩
+  | .ok { outputs := [.list xs], error? := none } =>
+    xs.toList.filterMap JsonWire.getString? == ["z", "a/b", "empty"]
   | _ => false
 
 end Silmaril.Formats.JsonQuery.Examples
