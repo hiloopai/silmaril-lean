@@ -182,11 +182,13 @@ class TestExprDepth(unittest.TestCase):
     LIMIT = 50
 
     def setUp(self):
-        self.conn = sqlite3.connect(":memory:")
+        self.conn = sqlite3.connect(":memory:", cached_statements=0)
         self.compile_max = setlimit(self.conn, SQLITE_LIMIT_EXPR_DEPTH, self.LIMIT)
 
     def test_request(self):
-        # Use a fresh SQL statement after each change to avoid cached bytecode.
+        # Initialize the connection before lowering the bound. Re-prepare
+        # the same statement each time so cached bytecode cannot mask a change.
+        self.assertEqual(self.conn.execute("SELECT 1").fetchone(), (1,))
         category = SQLITE_LIMIT_EXPR_DEPTH
         prior = min(self.compile_max, self.LIMIT)
         self.assertEqual(setlimit(self.conn, category, -1), prior)
@@ -199,7 +201,7 @@ class TestExprDepth(unittest.TestCase):
             self.assertEqual(self.conn.execute("SELECT 1").fetchone(), (1,))
         self.assertEqual(setlimit(self.conn, category, 2**31 - 1), 0)
         self.assertEqual(self.conn.getlimit(category), self.compile_max)
-        self.assertEqual(self.conn.execute("SELECT 2").fetchone(), (2,))
+        self.assertEqual(self.conn.execute("SELECT 1").fetchone(), (1,))
 
     def tearDown(self):
         self.conn.close()
