@@ -336,6 +336,47 @@ private def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
   | .ok { outputs := _, error? := some (.callDepthExceeded "recurse" 1) } => true
   | _ => false
 
+/-! ## String interpolation (`\(...)`) and `@format` filters -/
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean "\"x=\\(.a)\"" (jObj [("a", jNum 7)]) == some [.str "x=7"]
+#guard runOkLean "\"a=\\(.a), b=\\(.b)\""
+  (jObj [("a", .str "hi"), ("b", jArr [jNum 1, jNum 2])]) == some [.str "a=hi, b=[1,2]"]
+#guard runOkLean "[\"x=\\(1, 2)\"]" .null == some [jArr [.str "x=1", .str "x=2"]]
+#guard runOkLean "\"a=\\(\"b=\\(.x)\")\"" (jObj [("x", jNum 1)]) == some [.str "a=b=1"]
+#guard runOkLean "\"x=\\((1 + 2) * 3)\"" .null == some [.str "x=9"]
+
+-- Format filters `@text`, `@json`, `@base64`, `@base64d`, `@uri`, `@urid`, `@html`, `@csv`, `@tsv`, `@sh`.
+#guard runOkLean "@text" (jNum 42) == some [.str "42"]
+#guard runOkLean "@text" (.str "hi") == some [.str "hi"]
+#guard runOkLean "@json" (jObj [("a", jNum 1)]) == some [.str "{\"a\":1}"]
+#guard runOkLean "@base64" (.str "hi") == some [.str "aGk="]
+#guard runOkLean "@base64d" (.str "aGk=") == some [.str "hi"]
+#guard runOkLean "@uri" (.str "hello world & 100%") == some [.str "hello%20world%20%26%20100%25"]
+#guard runOkLean "@urid" (.str "hello%20world") == some [.str "hello world"]
+#guard runOkLean "@html" (.str "<a href=\"x\">&'</a>") ==
+  some [.str "&lt;a href=&quot;x&quot;&gt;&amp;&apos;&lt;/a&gt;"]
+#guard runOkLean "@csv" (jArr [jNum 1, .str "a,b", .str "c\"d", .null, .bool true]) ==
+  some [.str "1,\"a,b\",\"c\"\"d\",,true"]
+#guard runOkLean "@tsv" (jArr [jNum 1, .str "a\tb\nc\\d", .null]) ==
+  some [.str "1\ta\\tb\\nc\\\\d\t"]
+#guard runOkLean "@sh" (.str "it's ok") == some [.str "'it'\\''s ok'"]
+#guard runOkLean "@sh" (jArr [jNum 1, .str "a b", .str "it's"]) ==
+  some [.str "1 'a b' 'it'\\''s'"]
+
+-- Format-prefixed interpolated strings and plain format-prefixed strings.
+#guard runOkLean "@uri \"https://example.com/?q=\\(.q)\"" (jObj [("q", .str "a b&c")]) ==
+  some [.str "https://example.com/?q=a%20b%26c"]
+#guard runOkLean "@json \"v=\\(.x)\"" (jObj [("x", .str "a\"b")]) ==
+  some [.str "v=\"a\\\"b\""]
+#guard runOkLean "@uri \"a b\"" .null == some [.str "a b"]
+
+-- Unknown format returns a runtime type error.
+#guard
+  match run "@unknown" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.typeError "unknown is not a valid format") } => true
+  | _ => false
+
 /-! ## Carrier agreement and key-order fidelity on `Silmaril.Formats.Json.Tree.Rfc` -/
 
 private def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=

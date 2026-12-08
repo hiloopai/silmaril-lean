@@ -622,6 +622,8 @@ attribute [jq_eval]
   applyPipeUpdates applySetPaths applyBinUpdatePaths applyDefinedOrPaths iterArrayPaths
   recursePathsFuel recurseArrayPathsFuel recurseObjPathsFuel recursePaths recurseValues
   runRecurse1 runRecurse2
+  evalFormat formatText formatJson formatJsonFuel formatJsonListFuel formatJsonObjFuel
+  formatNum formatJsonString htmlEscape
   Option.getD
   evalLiteral isFalsy typeName typeRank
   indexField indexInt indexByValue evalIterVal evalSliceVals evalBinOpVal evalNullaryBuiltin

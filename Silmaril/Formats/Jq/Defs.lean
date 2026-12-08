@@ -106,6 +106,9 @@ def featureChecklist : List FeatureEntry :=
     ⟨"Recursive descent (.., recurse, recurse(f), recurse(f; cond)) with path tracking",
       .diverges,
       "Pre-order DFS over containers integrated with path(..), .. |= ..., and del(.. | ...). Bounded by defaultValueDepth (256) for ../recurse and defaultCallFuel (64) for recurse(f)/recurse(f; cond) (exceeding fuel returns EvalError.callDepthExceeded)."⟩,
+    ⟨"String interpolation (\"...\\(expr)...\", @fmt \"...\\(expr)...\") and @format filters",
+      .diverges,
+      "Supports @text, @json, @base64, @base64d, @uri, @urid, @html, @csv, @tsv, @sh and arbitrarily nested string interpolation. @base64d/@urid use strict UTF-8 (String.fromUTF8?); @json renders Num exact decimals."⟩,
     ⟨"Numeric representation", .diverges,
       "Uses exact arbitrary-precision finite decimals (Num); no IEEE-754 float64 truncation, NaN, or Infinity. Division (/) and modulo (%) are deferred."⟩,
     ⟨"Lean.Json carrier object key order", .diverges,
@@ -118,8 +121,7 @@ def featureChecklist : List FeatureEntry :=
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
     ⟨"Division/modulo assignment (/=, %=)", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
-    ⟨"Format strings (@text/@json/...), string interpolation (\\(...)), $__loc__",
-      .unsupported,
+    ⟨"$__loc__ source location object", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
     ⟨"Division (/), modulo (%), regexes, math/date/I/O builtins, input/inputs", .unsupported,
       "Deferred to follow-up slices; division/modulo rejected at parse time."⟩ ]
@@ -604,7 +606,11 @@ inductive Token where
   | format (name : String)
   | num (n : Num)
   | str (s : String)
-  | interpString
+  | strStart
+  | strChunk (s : String)
+  | interpStart
+  | interpEnd
+  | strEnd
 deriving DecidableEq, Repr
 
 /-- Parse / lex errors with explicit distinction for unsupported `jq` 1.8.1 constructs. -/
@@ -697,21 +703,33 @@ def parseHex4 : List Char → Option (Nat × List Char)
     | _, _, _, _ => none
   | _ => none
 
-def lexStringFuel : Nat → List Char → List Char → Except ParseError (String × List Char)
+/-- Result of scanning one string chunk up to either closing `"` or interpolation `\(`. -/
+inductive StringChunkResult where
+  | closed (text : String) (rest : List Char)
+  | interp (text : String) (rest : List Char)
+deriving Repr
+
+/-- Lexer delimiter mode stack for tracking nested `(` inside `\(...\)` string interpolation. -/
+inductive LexMode where
+  | inParen
+  | inInterp
+deriving DecidableEq, Repr
+
+def lexStringChunkFuel : Nat → List Char → List Char → Except ParseError StringChunkResult
   | 0, _, _ => .error (.lexError "unterminated string")
   | fuel + 1, cs, acc =>
     match cs with
     | [] => .error (.lexError "unterminated string literal")
-    | '"' :: rest => .ok (String.ofList acc.reverse, rest)
-    | '\\' :: '(' :: _ => .error (.unsupported "string interpolation \\(...)")
-    | '\\' :: '"' :: rest => lexStringFuel fuel rest ('"' :: acc)
-    | '\\' :: '\\' :: rest => lexStringFuel fuel rest ('\\' :: acc)
-    | '\\' :: '/' :: rest => lexStringFuel fuel rest ('/' :: acc)
-    | '\\' :: 'b' :: rest => lexStringFuel fuel rest (Char.ofNat 0x08 :: acc)
-    | '\\' :: 'f' :: rest => lexStringFuel fuel rest (Char.ofNat 0x0C :: acc)
-    | '\\' :: 'n' :: rest => lexStringFuel fuel rest ('\n' :: acc)
-    | '\\' :: 'r' :: rest => lexStringFuel fuel rest ('\r' :: acc)
-    | '\\' :: 't' :: rest => lexStringFuel fuel rest ('\t' :: acc)
+    | '"' :: rest => .ok (.closed (String.ofList acc.reverse) rest)
+    | '\\' :: '(' :: rest => .ok (.interp (String.ofList acc.reverse) rest)
+    | '\\' :: '"' :: rest => lexStringChunkFuel fuel rest ('"' :: acc)
+    | '\\' :: '\\' :: rest => lexStringChunkFuel fuel rest ('\\' :: acc)
+    | '\\' :: '/' :: rest => lexStringChunkFuel fuel rest ('/' :: acc)
+    | '\\' :: 'b' :: rest => lexStringChunkFuel fuel rest (Char.ofNat 0x08 :: acc)
+    | '\\' :: 'f' :: rest => lexStringChunkFuel fuel rest (Char.ofNat 0x0C :: acc)
+    | '\\' :: 'n' :: rest => lexStringChunkFuel fuel rest ('\n' :: acc)
+    | '\\' :: 'r' :: rest => lexStringChunkFuel fuel rest ('\r' :: acc)
+    | '\\' :: 't' :: rest => lexStringChunkFuel fuel rest ('\t' :: acc)
     | '\\' :: 'u' :: rest =>
       match parseHex4 rest with
       | none => .error (.lexError "invalid \\uXXXX escape")
@@ -723,104 +741,120 @@ def lexStringFuel : Nat → List Char → List Char → Except ParseError (Strin
             | some (u2, r3) =>
               if 0xDC00 ≤ u2 && u2 ≤ 0xDFFF then
                 let cp := 0x10000 + (u1 - 0xD800) * 0x400 + (u2 - 0xDC00)
-                lexStringFuel fuel r3 (Char.ofNat cp :: acc)
+                lexStringChunkFuel fuel r3 (Char.ofNat cp :: acc)
               else .error (.lexError "invalid low surrogate in \\u escape")
             | none => .error (.lexError "invalid surrogate pair \\u escape")
           | _ => .error (.lexError "unpaired high surrogate in \\u escape")
         else if 0xDC00 ≤ u1 && u1 ≤ 0xDFFF then
           .error (.lexError "unpaired low surrogate in \\u escape")
         else
-          lexStringFuel fuel r1 (Char.ofNat u1 :: acc)
+          lexStringChunkFuel fuel r1 (Char.ofNat u1 :: acc)
     | '\\' :: c :: _ => .error (.lexError s!"unknown escape sequence \\{c}")
     | '\\' :: [] => .error (.lexError "unterminated escape in string")
     | c :: rest =>
       if c.toNat < 0x20 then .error (.lexError "unescaped control character in string")
-      else lexStringFuel fuel rest (c :: acc)
+      else lexStringChunkFuel fuel rest (c :: acc)
 
-def lexFuel : Nat → List Char → List Token → Except ParseError (List Token)
-  | 0, _, _ => .error (.lexError "lexer fuel exhausted")
-  | fuel + 1, cs, acc =>
+def lexFuel : Nat → List Char → List LexMode → List Token → Except ParseError (List Token)
+  | 0, _, _, _ => .error (.lexError "lexer fuel exhausted")
+  | fuel + 1, cs, modes, acc =>
     match cs with
-    | [] => .ok acc.reverse
+    | [] =>
+      match modes with
+      | .inInterp :: _ => .error (.lexError "unterminated string interpolation")
+      | _ => .ok acc.reverse
     | ' ' :: rest | '\t' :: rest | '\r' :: rest | '\n' :: rest =>
-      lexFuel fuel rest acc
+      lexFuel fuel rest modes acc
     | '#' :: rest =>
-      lexFuel fuel (skipComment rest) acc
+      lexFuel fuel (skipComment rest) modes acc
     | '"' :: rest =>
-      match lexStringFuel (rest.length + 1) rest [] with
-      | .ok (s, r') => lexFuel fuel r' (.str s :: acc)
+      match lexStringChunkFuel (rest.length + 1) rest [] with
+      | .ok (.closed s r') => lexFuel fuel r' modes (.str s :: acc)
+      | .ok (.interp s r') =>
+        lexFuel fuel r' (.inInterp :: modes) (.interpStart :: .strChunk s :: .strStart :: acc)
       | .error e => .error e
-    | '?' :: '/' :: '/' :: rest => lexFuel fuel rest (.altDestruct :: acc)
-    | '/' :: '/' :: '=' :: rest => lexFuel fuel rest (.assignOp "//=" :: acc)
-    | '/' :: '/' :: rest => lexFuel fuel rest (.definedOr :: acc)
-    | '|' :: '=' :: rest => lexFuel fuel rest (.assignOp "|=" :: acc)
-    | '+' :: '=' :: rest => lexFuel fuel rest (.assignOp "+=" :: acc)
-    | '-' :: '=' :: rest => lexFuel fuel rest (.assignOp "-=" :: acc)
-    | '*' :: '=' :: rest => lexFuel fuel rest (.assignOp "*=" :: acc)
-    | '/' :: '=' :: rest => lexFuel fuel rest (.assignOp "/=" :: acc)
-    | '%' :: '=' :: rest => lexFuel fuel rest (.assignOp "%=" :: acc)
-    | '=' :: '=' :: rest => lexFuel fuel rest (.eq :: acc)
-    | '!' :: '=' :: rest => lexFuel fuel rest (.neq :: acc)
-    | '<' :: '=' :: rest => lexFuel fuel rest (.le :: acc)
-    | '>' :: '=' :: rest => lexFuel fuel rest (.ge :: acc)
-    | '.' :: '.' :: rest => lexFuel fuel rest (.recDotDot :: acc)
+    | '?' :: '/' :: '/' :: rest => lexFuel fuel rest modes (.altDestruct :: acc)
+    | '/' :: '/' :: '=' :: rest => lexFuel fuel rest modes (.assignOp "//=" :: acc)
+    | '/' :: '/' :: rest => lexFuel fuel rest modes (.definedOr :: acc)
+    | '|' :: '=' :: rest => lexFuel fuel rest modes (.assignOp "|=" :: acc)
+    | '+' :: '=' :: rest => lexFuel fuel rest modes (.assignOp "+=" :: acc)
+    | '-' :: '=' :: rest => lexFuel fuel rest modes (.assignOp "-=" :: acc)
+    | '*' :: '=' :: rest => lexFuel fuel rest modes (.assignOp "*=" :: acc)
+    | '/' :: '=' :: rest => lexFuel fuel rest modes (.assignOp "/=" :: acc)
+    | '%' :: '=' :: rest => lexFuel fuel rest modes (.assignOp "%=" :: acc)
+    | '=' :: '=' :: rest => lexFuel fuel rest modes (.eq :: acc)
+    | '!' :: '=' :: rest => lexFuel fuel rest modes (.neq :: acc)
+    | '<' :: '=' :: rest => lexFuel fuel rest modes (.le :: acc)
+    | '>' :: '=' :: rest => lexFuel fuel rest modes (.ge :: acc)
+    | '.' :: '.' :: rest => lexFuel fuel rest modes (.recDotDot :: acc)
     | '.' :: c :: rest =>
       if isIdentStart c then
         let (tail, r') := takeWhileChars isIdentCont rest
-        lexFuel fuel r' (.dotField (String.ofList (c :: tail)) :: acc)
+        lexFuel fuel r' modes (.dotField (String.ofList (c :: tail)) :: acc)
       else if isDigit c then
         match parseNumChars ('.' :: c :: rest) with
-        | some (n, r') => lexFuel fuel r' (.num n :: acc)
+        | some (n, r') => lexFuel fuel r' modes (.num n :: acc)
         | none => .error (.lexError "invalid number literal")
       else
-        lexFuel fuel (c :: rest) (.dot :: acc)
-    | '.' :: [] => lexFuel fuel [] (.dot :: acc)
-    | '|' :: rest => lexFuel fuel rest (.pipe :: acc)
-    | ',' :: rest => lexFuel fuel rest (.comma :: acc)
-    | ':' :: rest => lexFuel fuel rest (.colon :: acc)
-    | ';' :: rest => lexFuel fuel rest (.semicolon :: acc)
-    | '?' :: rest => lexFuel fuel rest (.question :: acc)
-    | '(' :: rest => lexFuel fuel rest (.lParen :: acc)
-    | ')' :: rest => lexFuel fuel rest (.rParen :: acc)
-    | '[' :: rest => lexFuel fuel rest (.lBracket :: acc)
-    | ']' :: rest => lexFuel fuel rest (.rBracket :: acc)
-    | '{' :: rest => lexFuel fuel rest (.lBrace :: acc)
-    | '}' :: rest => lexFuel fuel rest (.rBrace :: acc)
-    | '=' :: rest => lexFuel fuel rest (.assignOp "=" :: acc)
-    | '<' :: rest => lexFuel fuel rest (.lt :: acc)
-    | '>' :: rest => lexFuel fuel rest (.gt :: acc)
-    | '+' :: rest => lexFuel fuel rest (.plus :: acc)
-    | '-' :: rest => lexFuel fuel rest (.minus :: acc)
-    | '*' :: rest => lexFuel fuel rest (.star :: acc)
-    | '/' :: rest => lexFuel fuel rest (.slash :: acc)
-    | '%' :: rest => lexFuel fuel rest (.percent :: acc)
+        lexFuel fuel (c :: rest) modes (.dot :: acc)
+    | '.' :: [] => lexFuel fuel [] modes (.dot :: acc)
+    | '|' :: rest => lexFuel fuel rest modes (.pipe :: acc)
+    | ',' :: rest => lexFuel fuel rest modes (.comma :: acc)
+    | ':' :: rest => lexFuel fuel rest modes (.colon :: acc)
+    | ';' :: rest => lexFuel fuel rest modes (.semicolon :: acc)
+    | '?' :: rest => lexFuel fuel rest modes (.question :: acc)
+    | '(' :: rest => lexFuel fuel rest (.inParen :: modes) (.lParen :: acc)
+    | ')' :: rest =>
+      match modes with
+      | .inInterp :: modes' =>
+        match lexStringChunkFuel (rest.length + 1) rest [] with
+        | .ok (.closed s r') =>
+          lexFuel fuel r' modes' (.strEnd :: .strChunk s :: .interpEnd :: acc)
+        | .ok (.interp s r') =>
+          lexFuel fuel r' (.inInterp :: modes')
+            (.interpStart :: .strChunk s :: .interpEnd :: acc)
+        | .error e => .error e
+      | .inParen :: modes' => lexFuel fuel rest modes' (.rParen :: acc)
+      | [] => lexFuel fuel rest [] (.rParen :: acc)
+    | '[' :: rest => lexFuel fuel rest modes (.lBracket :: acc)
+    | ']' :: rest => lexFuel fuel rest modes (.rBracket :: acc)
+    | '{' :: rest => lexFuel fuel rest modes (.lBrace :: acc)
+    | '}' :: rest => lexFuel fuel rest modes (.rBrace :: acc)
+    | '=' :: rest => lexFuel fuel rest modes (.assignOp "=" :: acc)
+    | '<' :: rest => lexFuel fuel rest modes (.lt :: acc)
+    | '>' :: rest => lexFuel fuel rest modes (.gt :: acc)
+    | '+' :: rest => lexFuel fuel rest modes (.plus :: acc)
+    | '-' :: rest => lexFuel fuel rest modes (.minus :: acc)
+    | '*' :: rest => lexFuel fuel rest modes (.star :: acc)
+    | '/' :: rest => lexFuel fuel rest modes (.slash :: acc)
+    | '%' :: rest => lexFuel fuel rest modes (.percent :: acc)
     | '@' :: rest =>
       let (name, r') := takeWhileChars isIdentCont rest
       if name.isEmpty then .error (.lexError "expected format name after '@'")
-      else lexFuel fuel r' (.format (String.ofList name) :: acc)
+      else lexFuel fuel r' modes (.format (String.ofList name) :: acc)
     | '$' :: rest =>
       let (name, r') := takeWhileChars isIdentCont rest
       if name.isEmpty then .error (.lexError "expected variable name after '$'")
-      else lexFuel fuel r' (.var (String.ofList name) :: acc)
+      else lexFuel fuel r' modes (.var (String.ofList name) :: acc)
     | c :: rest =>
       if isDigit c then
         match parseNumChars (c :: rest) with
-        | some (n, r') => lexFuel fuel r' (.num n :: acc)
+        | some (n, r') => lexFuel fuel r' modes (.num n :: acc)
         | none => .error (.lexError "invalid number literal")
       else if isIdentStart c then
         let (tail, r') := takeWhileChars isIdentCont rest
         let name := String.ofList (c :: tail)
         if jqKeywords.contains name then
-          lexFuel fuel r' (.kw name :: acc)
+          lexFuel fuel r' modes (.kw name :: acc)
         else
-          lexFuel fuel r' (.ident name :: acc)
+          lexFuel fuel r' modes (.ident name :: acc)
       else
         .error (.lexError s!"unexpected character '{c}'")
 
 /-- Tokenize a `jq` 1.8.1 query source string. -/
 def tokenize (src : String) : Except ParseError (List Token) :=
   let cs := src.toList
-  lexFuel (cs.length + 1) cs []
+  lexFuel (cs.length + 1) cs [] []
 
 /-! ## Recursive-descent parser (exact `jq` 1.8.1 precedence) -/
 
@@ -1238,9 +1272,12 @@ mutual
       | .dot :: .str name :: rest => .ok (.field .identity name false, rest)
       | .dot :: rest => .ok (.identity, rest)
       | .recDotDot :: rest => .ok (.builtin "recurse" [], rest)
-      | .format name :: _ => .error (.unsupported s!"format string (@{name})")
+      | .format name :: .str s :: rest => .ok (.lit (.string s), rest)
+      | .format name :: .strStart :: rest => parseInterpString fuel name rest
+      | .format name :: rest => .ok (.builtin ("@" ++ name) [], rest)
       | .num n :: rest => .ok (.lit (.number n), rest)
       | .str s :: rest => .ok (.lit (.string s), rest)
+      | .strStart :: rest => parseInterpString fuel "text" rest
       | .var "__loc__" :: _ => .error (.unsupported "$__loc__")
       | .var name :: rest => .ok (.var name, rest)
       | .lParen :: rest =>
@@ -1289,6 +1326,39 @@ mutual
         | .ok (_, _) => .error (.syntaxError "expected ')' after arguments")
       | .ident name :: rest => .ok (.builtin name [], rest)
       | tok :: _ => .error (.syntaxError s!"unexpected token {repr tok}")
+
+  /-- Parse an interpolated string `"a\(q1)b\(q2)c"` with format prefix `fmt` (default `"text"`).
+  Desugars to `+` concatenation with `q | @fmt`, matching `jq` 1.8.1 `src/parser.y`. -/
+  def parseInterpString : Nat → String → List Token → PRes Expr
+    | 0, _, _ => .error (.syntaxError "parser recursion limit exceeded")
+    | fuel + 1, fmt, .strChunk s :: rest =>
+      parseInterpTail fuel fmt (if s.isEmpty then none else some (.lit (.string s))) rest
+    | _, _, _ => .error (.syntaxError "expected string chunk in interpolated string")
+
+  def parseInterpTail : Nat → String → Option Expr → List Token → PRes Expr
+    | 0, _, _, _ => .error (.syntaxError "parser recursion limit exceeded")
+    | _, _, acc?, .strEnd :: rest =>
+      .ok (acc?.getD (.lit (.string "")), rest)
+    | fuel + 1, fmt, acc?, .strChunk s :: rest =>
+      let acc'? :=
+        if s.isEmpty then acc?
+        else
+          match acc? with
+          | none => some (.lit (.string s))
+          | some a => some (.binOp .add a (.lit (.string s)))
+      parseInterpTail fuel fmt acc'? rest
+    | fuel + 1, fmt, acc?, .interpStart :: rest =>
+      match parseQuery fuel rest with
+      | .error e => .error e
+      | .ok (q, .interpEnd :: rest') =>
+        let formatted := Expr.pipe q (.builtin ("@" ++ fmt) [])
+        let acc'? :=
+          match acc? with
+          | none => some formatted
+          | some a => some (.binOp .add a formatted)
+        parseInterpTail fuel fmt acc'? rest'
+      | .ok (_, _) => .error (.syntaxError "expected ')' closing string interpolation")
+    | _, _, _, _ => .error (.syntaxError "unexpected token in interpolated string")
 
   /-- Parse `reduce Expr as Patterns ( Query ; Query )`. -/
   def parseReduce : Nat → List Token → PRes Expr
@@ -1688,7 +1758,284 @@ def evalBinOpVal {V : Type} [JsonCarrier V] (op : BinOp) (a b : V) : Outcome V :
     -- Handled with short-circuiting directly in `eval`.
     Outcome.pure (JsonCarrier.mkBool false)
 
+/-! ### Format filters (`@text`, `@json`, `@base64`, `@base64d`, `@uri`, `@urid`, `@html`, `@csv`, `@tsv`, `@sh`) -/
+
+def hexDigitUpper (n : Nat) : Char :=
+  match n % 16 with
+  | 0 => '0' | 1 => '1' | 2 => '2' | 3 => '3'
+  | 4 => '4' | 5 => '5' | 6 => '6' | 7 => '7'
+  | 8 => '8' | 9 => '9' | 10 => 'A' | 11 => 'B'
+  | 12 => 'C' | 13 => 'D' | 14 => 'E' | _ => 'F'
+
+def hexDigitLower (n : Nat) : Char :=
+  match n % 16 with
+  | 0 => '0' | 1 => '1' | 2 => '2' | 3 => '3'
+  | 4 => '4' | 5 => '5' | 6 => '6' | 7 => '7'
+  | 8 => '8' | 9 => '9' | 10 => 'a' | 11 => 'b'
+  | 12 => 'c' | 13 => 'd' | 14 => 'e' | _ => 'f'
+
+/-- Render an exact finite decimal `Num` as a JSON number string. -/
+def formatNum (x : Num) : String :=
+  if x.mantissa == 0 then "0"
+  else
+    let sign := if x.mantissa < 0 then "-" else ""
+    let digits := toString x.mantissa.natAbs
+    if x.exponent ≥ 0 then
+      sign ++ digits ++ String.ofList (List.replicate x.exponent.toNat '0')
+    else
+      let negExp := (-x.exponent).toNat
+      let dchars := digits.toList
+      if dchars.length ≤ negExp then
+        let zeros := List.replicate (negExp - dchars.length) '0'
+        sign ++ "0." ++ String.ofList (zeros ++ dchars)
+      else
+        let splitAt := dchars.length - negExp
+        sign ++ String.ofList (dchars.take splitAt) ++ "." ++ String.ofList (dchars.drop splitAt)
+
+/-- Render a JSON-escaped quoted string (`@json`). -/
+def formatJsonString (s : String) : String :=
+  let escChar (c : Char) : List Char :=
+    match c with
+    | '"' => ['\\', '"']
+    | '\\' => ['\\', '\\']
+    | '\n' => ['\\', 'n']
+    | '\r' => ['\\', 'r']
+    | '\t' => ['\\', 't']
+    | c =>
+      let n := c.toNat
+      if n == 0x08 then ['\\', 'b']
+      else if n == 0x0C then ['\\', 'f']
+      else if n < 0x20 then
+        ['\\', 'u', '0', '0', hexDigitLower (n / 16), hexDigitLower (n % 16)]
+      else [c]
+  "\"" ++ String.ofList (s.toList.flatMap escChar) ++ "\""
+
+mutual
+  /-- Compact JSON serialization bounded by `depth` (used by `@json` and `@text`). -/
+  def formatJsonFuel {V : Type} [JsonCarrier V] : Nat → V → String
+    | 0, _ => "null"
+    | depth + 1, v =>
+      match JsonCarrier.view v with
+      | .null => "null"
+      | .bool true => "true"
+      | .bool false => "false"
+      | .number n => formatNum n
+      | .string s => formatJsonString s
+      | .array xs => "[" ++ ",".intercalate (formatJsonListFuel depth xs) ++ "]"
+      | .object kvs =>
+        "{" ++ ",".intercalate (formatJsonObjFuel depth (normalizeEntries kvs)) ++ "}"
+
+  def formatJsonListFuel {V : Type} [JsonCarrier V] : Nat → List V → List String
+    | _, [] => []
+    | depth, x :: xs => formatJsonFuel depth x :: formatJsonListFuel depth xs
+
+  def formatJsonObjFuel {V : Type} [JsonCarrier V] : Nat → List (String × V) → List String
+    | _, [] => []
+    | depth, (k, v) :: rest =>
+      (formatJsonString k ++ ":" ++ formatJsonFuel depth v) :: formatJsonObjFuel depth rest
+end
+
+/-- Compact JSON serialization (`@json`). -/
+def formatJson {V : Type} [JsonCarrier V] (v : V) : String :=
+  formatJsonFuel defaultValueDepth v
+
+/-- Text serialization (`@text`): strings pass through unquoted, other values use `@json`. -/
+def formatText {V : Type} [JsonCarrier V] (v : V) : String :=
+  match JsonCarrier.view v with
+  | .string s => s
+  | _ => formatJson v
+
+def base64Char (idx : Nat) : Char :=
+  let table : Array Char :=
+    #['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P',
+      'Q','R','S','T','U','V','W','X','Y','Z','a','b','c','d','e','f',
+      'g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v',
+      'w','x','y','z','0','1','2','3','4','5','6','7','8','9','+','/']
+  table.getD (idx % 64) 'A'
+
+def base64Val (c : Char) : Option Nat :=
+  if 'A' ≤ c && c ≤ 'Z' then some (c.toNat - 'A'.toNat)
+  else if 'a' ≤ c && c ≤ 'z' then some (26 + c.toNat - 'a'.toNat)
+  else if '0' ≤ c && c ≤ '9' then some (52 + c.toNat - '0'.toNat)
+  else if c == '+' then some 62
+  else if c == '/' then some 63
+  else none
+
+/-- Standard RFC 4648 Base64 encoding of a byte list (`@base64`). -/
+def base64EncodeBytes : List UInt8 → List Char
+  | [] => []
+  | [b0] =>
+    let n0 := b0.toNat
+    [base64Char (n0 / 4), base64Char ((n0 % 4) * 16), '=', '=']
+  | [b0, b1] =>
+    let n0 := b0.toNat; let n1 := b1.toNat
+    [base64Char (n0 / 4), base64Char ((n0 % 4) * 16 + n1 / 16), base64Char ((n1 % 16) * 4), '=']
+  | b0 :: b1 :: b2 :: rest =>
+    let n0 := b0.toNat; let n1 := b1.toNat; let n2 := b2.toNat
+    base64Char (n0 / 4) ::
+    base64Char ((n0 % 4) * 16 + n1 / 16) ::
+    base64Char ((n1 % 16) * 4 + n2 / 64) ::
+    base64Char (n2 % 64) ::
+    base64EncodeBytes rest
+
+/-- Standard RFC 4648 Base64 decoding of a character list (`@base64d`). -/
+def base64DecodeChars : List Char → Option (List UInt8)
+  | [] => some []
+  | [c0, c1, '=', '='] => do
+    let v0 ← base64Val c0; let v1 ← base64Val c1
+    pure [UInt8.ofNat (v0 * 4 + v1 / 16)]
+  | [c0, c1, c2, '='] => do
+    let v0 ← base64Val c0; let v1 ← base64Val c1; let v2 ← base64Val c2
+    pure [UInt8.ofNat (v0 * 4 + v1 / 16), UInt8.ofNat ((v1 % 16) * 16 + v2 / 4)]
+  | c0 :: c1 :: c2 :: c3 :: rest => do
+    let v0 ← base64Val c0; let v1 ← base64Val c1
+    let v2 ← base64Val c2; let v3 ← base64Val c3
+    let tail ← base64DecodeChars rest
+    pure (UInt8.ofNat (v0 * 4 + v1 / 16) ::
+          UInt8.ofNat ((v1 % 16) * 16 + v2 / 4) ::
+          UInt8.ofNat ((v2 % 4) * 64 + v3) :: tail)
+  | _ => none
+
+def isUriUnreserved (b : UInt8) : Bool :=
+  let n := b.toNat
+  (0x41 ≤ n && n ≤ 0x5A) || (0x61 ≤ n && n ≤ 0x7A) || (0x30 ≤ n && n ≤ 0x39) ||
+  n == 0x2D || n == 0x5F || n == 0x2E || n == 0x7E
+
+/-- RFC 3986 percent-encoding (`@uri`). -/
+def uriEncode (s : String) : String :=
+  let encByte (b : UInt8) : List Char :=
+    if isUriUnreserved b then [Char.ofNat b.toNat]
+    else ['%', hexDigitUpper (b.toNat / 16), hexDigitUpper (b.toNat % 16)]
+  String.ofList (s.toUTF8.toList.flatMap encByte)
+
+/-- Percent-decoding (`@urid`, strict UTF-8 via `String.fromUTF8?`). -/
+def uriDecodeBytes : List Char → Option (List UInt8)
+  | [] => some []
+  | '%' :: h1 :: h2 :: rest => do
+    let v1 ← hexVal h1; let v2 ← hexVal h2
+    let tail ← uriDecodeBytes rest
+    pure (UInt8.ofNat (v1 * 16 + v2) :: tail)
+  | '%' :: _ => none
+  | c :: rest => do
+    let tail ← uriDecodeBytes rest
+    pure ((String.singleton c).toUTF8.toList ++ tail)
+
+/-- HTML entity escaping (`@html`). -/
+def htmlEscape (s : String) : String :=
+  let esc (c : Char) : List Char :=
+    match c with
+    | '<' => "&lt;".toList
+    | '>' => "&gt;".toList
+    | '&' => "&amp;".toList
+    | '\'' => "&apos;".toList
+    | '"' => "&quot;".toList
+    | c => [c]
+  String.ofList (s.toList.flatMap esc)
+
+/-- Format a single CSV cell (`@csv`). -/
+def formatCsvCell {V : Type} [JsonCarrier V] (v : V) : Except EvalError String :=
+  match JsonCarrier.view v with
+  | .null => .ok ""
+  | .bool true => .ok "true"
+  | .bool false => .ok "false"
+  | .number n => .ok (formatNum n)
+  | .string s =>
+    let escaped := String.ofList (s.toList.flatMap fun c => if c == '"' then ['"', '"'] else [c])
+    .ok ("\"" ++ escaped ++ "\"")
+  | _ => .error (.typeError s!"{typeName v} is not valid in a csv row")
+
+/-- Format a single TSV cell (`@tsv`). -/
+def formatTsvCell {V : Type} [JsonCarrier V] (v : V) : Except EvalError String :=
+  match JsonCarrier.view v with
+  | .null => .ok ""
+  | .bool true => .ok "true"
+  | .bool false => .ok "false"
+  | .number n => .ok (formatNum n)
+  | .string s =>
+    let esc (c : Char) : List Char :=
+      match c with
+      | '\t' => ['\\', 't']
+      | '\n' => ['\\', 'n']
+      | '\r' => ['\\', 'r']
+      | '\\' => ['\\', '\\']
+      | c => if c.toNat == 0 then ['\\', '0'] else [c]
+    .ok (String.ofList (s.toList.flatMap esc))
+  | _ => .error (.typeError s!"{typeName v} is not valid in a tsv row")
+
+/-- Format a single shell-escaped scalar (`@sh`). -/
+def formatShScalar {V : Type} [JsonCarrier V] (v : V) : Except EvalError String :=
+  match JsonCarrier.view v with
+  | .null => .ok "null"
+  | .bool true => .ok "true"
+  | .bool false => .ok "false"
+  | .number n => .ok (formatNum n)
+  | .string s =>
+    let esc (c : Char) : List Char :=
+      if c == '\'' then ['\'', '\\', '\'', '\''] else [c]
+    .ok ("'" ++ String.ofList (s.toList.flatMap esc) ++ "'")
+  | _ => .error (.typeError s!"{typeName v} cannot be escaped for shell")
+
+/-- Evaluate a `@format` filter (`@text`, `@json`, `@base64`, `@base64d`, `@uri`, `@urid`,
+`@html`, `@csv`, `@tsv`, `@sh`). -/
+def evalFormat {V : Type} [JsonCarrier V] (fmt : String) (v : V) : Outcome V :=
+  match fmt with
+  | "text" => Outcome.pure (JsonCarrier.mkString (formatText v))
+  | "json" => Outcome.pure (JsonCarrier.mkString (formatJson v))
+  | "base64" =>
+    let bytes := (formatText v).toUTF8.toList
+    Outcome.pure (JsonCarrier.mkString (String.ofList (base64EncodeBytes bytes)))
+  | "base64d" =>
+    match JsonCarrier.view v with
+    | .string s =>
+      match base64DecodeChars s.toList with
+      | none => Outcome.fail (.typeError "string is not valid base64 data")
+      | some bytes =>
+        match String.fromUTF8? ⟨bytes.toArray⟩ with
+        | some decoded => Outcome.pure (JsonCarrier.mkString decoded)
+        | none => Outcome.fail (.typeError "base64 decoded bytes are not valid UTF-8")
+    | _ => Outcome.fail (.typeError s!"{typeName v} cannot be base64-decoded")
+  | "uri" => Outcome.pure (JsonCarrier.mkString (uriEncode (formatText v)))
+  | "urid" =>
+    match JsonCarrier.view v with
+    | .string s =>
+      match uriDecodeBytes s.toList with
+      | none => Outcome.fail (.typeError "string is not valid URI-encoded data")
+      | some bytes =>
+        match String.fromUTF8? ⟨bytes.toArray⟩ with
+        | some decoded => Outcome.pure (JsonCarrier.mkString decoded)
+        | none => Outcome.fail (.typeError "URI-decoded bytes are not valid UTF-8")
+    | _ => Outcome.fail (.typeError s!"{typeName v} cannot be URI-decoded")
+  | "html" => Outcome.pure (JsonCarrier.mkString (htmlEscape (formatText v)))
+  | "csv" =>
+    match JsonCarrier.view v with
+    | .array xs =>
+      match xs.mapM formatCsvCell with
+      | .ok cells => Outcome.pure (JsonCarrier.mkString (",".intercalate cells))
+      | .error e => Outcome.fail e
+    | _ => Outcome.fail (.typeError s!"{typeName v} cannot be csv-formatted, only array")
+  | "tsv" =>
+    match JsonCarrier.view v with
+    | .array xs =>
+      match xs.mapM formatTsvCell with
+      | .ok cells => Outcome.pure (JsonCarrier.mkString ("\t".intercalate cells))
+      | .error e => Outcome.fail e
+    | _ => Outcome.fail (.typeError s!"{typeName v} cannot be tsv-formatted, only array")
+  | "sh" =>
+    match JsonCarrier.view v with
+    | .array xs =>
+      match xs.mapM formatShScalar with
+      | .ok cells => Outcome.pure (JsonCarrier.mkString (" ".intercalate cells))
+      | .error e => Outcome.fail e
+    | _ =>
+      match formatShScalar v with
+      | .ok s => Outcome.pure (JsonCarrier.mkString s)
+      | .error e => Outcome.fail e
+  | other => Outcome.fail (.typeError s!"{other} is not a valid format")
+
 def evalNullaryBuiltin {V : Type} [JsonCarrier V] (name : String) (v : V) : Outcome V :=
+  match name.toList with
+  | '@' :: fmtChars => evalFormat (String.ofList fmtChars) v
+  | _ =>
   match name with
   | "not" => Outcome.pure (JsonCarrier.mkBool (isFalsy v))
   | "type" => Outcome.pure (JsonCarrier.mkString (typeName v))

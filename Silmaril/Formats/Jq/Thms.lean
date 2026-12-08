@@ -305,10 +305,20 @@ theorem parse_recurse_dotdot :
 theorem parse_unsupported_module :
     parse "module {}; ." = .error (.unsupported "module directive") := rfl
 
-theorem parse_unsupported_format :
-    parse "@json" = .error (.unsupported "format string (@json)") := rfl
+theorem parse_format_json :
+    parse "@json" = .ok (.builtin "@json" []) := rfl
 
-theorem parse_unsupported_interp :
-    parse "\"hello \\(.name)\"" = .error (.unsupported "string interpolation \\(...)") := rfl
+theorem parse_string_interp :
+    parse "\"x=\\(.a)\"" =
+      .ok (.binOp .add (.lit (.string "x="))
+            (.pipe (.field .identity "a" false) (.builtin "@text" []))) := rfl
+
+theorem parse_format_interp :
+    parse "@uri \"q=\\(.a)\"" =
+      .ok (.binOp .add (.lit (.string "q="))
+            (.pipe (.field .identity "a" false) (.builtin "@uri" []))) := rfl
+
+theorem parse_unsupported_loc :
+    parse "$__loc__" = .error (.unsupported "$__loc__") := rfl
 
 end Silmaril.Formats.Jq
