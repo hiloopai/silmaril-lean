@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Compression.Zstd.Sequence.Defs
+import Silmaril.Proofs.Formats.Compression.Zstd.Sequence.Unique
 import Silmaril.Proofs.Formats.Compression.Zstd.Sequence.Contracts
 
 /-! # Soundness of Zstandard sequence execution -/
@@ -35,5 +36,14 @@ theorem execute_sound {limits : Limits} {history : Array UInt8} {literals : List
       result.bytes.length = (commands.map Command.outputLength).sum + suffix.length ∧
       result.bytes.length ≤ limits.capacity ∧ history.size ≤ limits.window ∧ result.offsets.Valid :=
   Proofs.Formats.Compression.Zstd.Sequence.execute_sound success
+
+/-- Executing a fixed command list from fixed history, literals and repeat
+offsets has at most one result: output, literal suffix and final offsets. -/
+theorem Runs.unique {window : Nat} {commands : List Command} {history literals : List UInt8}
+    {offsets next next' : RepeatOffsets} {bytes bytes' suffix suffix' : List UInt8}
+    (runs : Runs window commands history literals offsets bytes suffix next)
+    (runs' : Runs window commands history literals offsets bytes' suffix' next') :
+    bytes = bytes' ∧ suffix = suffix' ∧ next = next' :=
+  Proofs.Formats.Compression.Zstd.Sequence.Unique.runs_unique runs runs'
 
 end Silmaril.Formats.Compression.Zstd.Sequence

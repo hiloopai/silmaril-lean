@@ -88,7 +88,7 @@ documentation, image and module identities are in [reference.json](reference.jso
   handler errors, with exact B3 clean (`5 ≤ limits.maxBulkLen`) and fixed-clock
   persistent legacy `SessionTransaction` overlaps (`ClockedTransaction`,
   `ClockedTransaction.Wire`, `ClockedTransaction.Overlap`).
-- **[Experimental clocked replay for generated `XADD`: standalone, wire profile, typed clean `EXEC`, wire clean `EXEC`, and mixed standalone](experimental/stream-clocked-replay.md)**
+- **[Experimental clocked replay for generated `XADD`: standalone, wire profile, typed clean `EXEC`, wire clean `EXEC`, mixed standalone, and typed mixed clean `EXEC`](experimental/stream-clocked-replay.md)**
   ([PR #7932](https://github.com/hiloopai/silmaril-lean/pull/7932), merged on
   `main` at `79b449c6449684d5c9713b4b73f28e871daecce7`; wire profile
   [PR #8008](https://github.com/hiloopai/silmaril-lean/pull/8008), merged on
@@ -101,7 +101,10 @@ documentation, image and module identities are in [reference.json](reference.jso
   `main` at `20e5046803468133dfa875379224924e3d7cf151`; mixed standalone wire
   replay
   [PR #9039](https://github.com/hiloopai/silmaril-lean/pull/9039), merged on
-  `main` at `af6b3df64a99fe3ff6aa8f42a955ea0af69ae5aa`)
+  `main` at `af6b3df64a99fe3ff6aa8f42a955ea0af69ae5aa`; typed mixed clean-`EXEC`
+  batch
+  [PR #9710](https://github.com/hiloopai/silmaril-lean/pull/9710), merged on
+  `main` at `731859fe742658ab16dba2f983802c61c532e660`)
   adds the `semantic-only` execution-order typed snapshot trace layer
   (`Data.Stream.Generated.ClockedReplay`, `replayTrace_iff`, bare-`*`
   backward-clock compensation, `<ms>-*`/explicit time erasure), the
@@ -117,7 +120,7 @@ documentation, image and module identities are in [reference.json](reference.jso
   `wireExec_atomicWith`, `wireExec_fifoOrigin`) for bare `MULTI`, a positive
   supplied count `n` of generated `XADD` frames, and bare `EXEC` across both
   inline and RESP2 encodings with one explicit shared snapshot, exact suffix
-  retention, and inner slot replies only, and a mixed standalone wire replay
+  retention, and inner slot replies only, a mixed standalone wire replay
   profile (`Data.Stream.Generated.ClockedReplay.Mixed`, `classifyArgv`,
   `decode_disjoint`, `listReplay_iff`, `listReplay_agrees`,
   `wireReplay_forward`) combining clocked generated `XADD` with clock-free base
@@ -127,18 +130,29 @@ documentation, image and module identities are in [reference.json](reference.jso
   `XADD` + list commands, soundness-only `wireReplay_forward` for executable
   deterministic legacy outcomes (not complete across choice-bearing hash/set
   operations), and kernel witnesses without a dedicated pinned Redis 8.12.0
-  runtime probe; full command parsing or coverage, dirty queues, `WATCH`,
-  `DISCARD`, general transaction dispatch (and transactions altogether in the
-  mixed standalone profile), wire reply envelope encoding
-  (`+OK`/`+QUEUED`/`*N\r\n`), key-expiry integration, full client scheduling,
-  raw Redis time-trace extraction, and bare-`*` admission in
-  `StreamArgv`/`WireHistory.Streams`/`WireExec.Streams` remain outside these
-  tranches.
+  runtime probe, and a typed nonempty mixed clean-`EXEC` FIFO batch layer
+  (`Data.Stream.Generated.ClockedReplay.Mixed.Exec`, `mixedExecBatch_iff`,
+  `atomicWith_iff_mixedExecBatch`, `clockFree_insensitive`,
+  `listReplay_of_framed`) over clocked generated `XADD` and nonblocking list
+  slots sharing one supplied `UInt64` snapshot on a common `Data.Store` (with
+  `WRONGTYPE` preserved without dropping later slots, list-only clock
+  insensitivity, a structural `FramedSlots` bridge to standalone `listReplay`
+  at a repeated timestamp with untouched suffix, and kernel witnesses with
+  pinned source reading only and no dedicated runtime probe); wire mixed
+  `MULTI`/`EXEC` envelope parsing (PR #9710 is typed-only), full command
+  parsing or coverage, dirty queues, `WATCH`, `DISCARD`, general transaction
+  dispatch (and transactions altogether in the mixed standalone profile),
+  nondeterministic hash/set slots in mixed `EXEC`, multi-client concurrency,
+  wire reply envelope encoding (`+OK`/`+QUEUED`/`*N\r\n`), key-expiry
+  integration, full client scheduling, raw Redis time-trace extraction, and
+  bare-`*` admission in `StreamArgv`/`WireHistory.Streams`/`WireExec.Streams`
+  remain outside these tranches.
   [Semantic evidence](experimental/stream-clocked-replay.toml) ·
   [Wire evidence](experimental/stream-clocked-wire.toml) ·
   [Typed EXEC evidence](experimental/stream-clocked-exec.toml) ·
   [Wire EXEC evidence](experimental/stream-clocked-exec-wire.toml) ·
-  [Mixed standalone evidence](experimental/stream-clocked-replay-mixed.toml)
+  [Mixed standalone evidence](experimental/stream-clocked-replay-mixed.toml) ·
+  [Mixed typed EXEC evidence](experimental/mixed-exec-batch.toml)
 - **[Final coverage reconciliation (post-#6615 / #6647 / #6792)](reconciliation.md)**
   reconciles this pinned `8.12.0` baseline against `main` (`13a1241e2a`; last
   Redis merge `#6792` at `a463eb1677`), separating formal models (**150 / 468**,
