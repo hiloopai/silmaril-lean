@@ -1,9 +1,6 @@
 module
 
 public import Silmaril.Logic.Institution.Morphism
--- Discrete.Basic is imported for transitive dependencies (OfNat instances
--- for concrete example types), not for Discrete itself — the model category
--- uses a direct Category.{0} instance on Interp, following the EQ pattern.
 public import Mathlib.CategoryTheory.Discrete.Basic
 
 /-!

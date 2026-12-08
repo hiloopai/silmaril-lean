@@ -100,7 +100,7 @@ def intRefl : Sentence coreSig where
 /-- Check: reflexivity is valid in every interpretation. -/
 example : intRefl.valid coreInterp := by
   intro ρ
-  exact ⟨ρ 0, rfl, rfl⟩
+  exact ⟨ρ (0 : Fin 1), rfl, rfl⟩
 
 /-- The reduct of `coreInterp` along `embedAbs` has the same carrier. -/
 example : (coreInterp.reduct embedAbs).carrier = coreInterp.carrier := rfl
@@ -148,6 +148,6 @@ def sumInterp : Interp sumSig where
     | SumAggregate.sum, vals => some (vals.foldl (· + ·) 0)
 
 /-- Check: SUM([1, 2, 3]) = 6. -/
-example : sumInterp.evalAggregate SumAggregate.sum [1, 2, 3] = some 6 := rfl
+example : sumInterp.evalAggregate SumAggregate.sum [(1 : Int), 2, 3] = some (6 : Int) := rfl
 
 end Silmaril.Logic.SqlOperator.Checks
