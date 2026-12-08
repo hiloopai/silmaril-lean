@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.RegisterLayout.Fragment.Thms
+public import Silmaril.Machine.RegisterLayout.Footprint.Thms
 
 /-!
 # Examples: one instruction on a minimal footprint, promoted by a typed rename and add
@@ -19,6 +20,8 @@ A toy, ISA-neutral layout (names `src`, `dst`, `r0` … `r2`, `zf`, `acc`; kinds
 4. `incArrow` is the arrow of `Frag Id` that `LayoutFrag.toFrag` gives.
 5. `acc.lo` is an alias (a view of the `wide` cell `acc`), not a separate cell: writing it
    changes only `acc`.
+6. Footprints of the fixed schema `big`: the same instruction on the footprint `{r1, r2}`,
+   widened to `{r1, r2, zf}`; it commutes with a step on the disjoint footprint `{acc}`.
 
 The end pins the axioms of the main results.
 -/
@@ -149,6 +152,55 @@ theorem accLo_get_put (x : RegisterSubset Val big) (n : Nat) : accLo.get (accLo.
 theorem accLo_put_r1 (x : RegisterSubset Val big) (n : Nat) : accLo.put x n r1 = x r1 :=
   view_put_of_ne _ (by decide) x n
 
+/-! ## Footprints of the fixed schema `big` -/
+
+section Footprints
+
+open Footprint
+
+/-- The footprint `{r1, r2}`. -/
+def fpInc : Footprint big := Footprint.ofList big [.r1, .r2]
+/-- A larger footprint `{r1, r2, zf}`. -/
+def fpIncZf : Footprint big := Footprint.ofList big [.r1, .r2, .zf]
+/-- The footprint `{acc}`. -/
+def fpAcc : Footprint big := Footprint.ofList big [.acc]
+
+theorem fpInc_le : fpInc ≤ fpIncZf := by decide
+theorem fpInc_disjoint_fpAcc : Disjoint fpInc fpAcc := by decide
+
+def r1Fp : {r // r ∈ fpInc} := ⟨r1, by decide⟩
+def r2Fp : {r // r ∈ fpInc} := ⟨r2, by decide⟩
+
+/-- `r2 := r1 + 1` on the footprint `{r1, r2}`. -/
+def incFp (y : Local Val fpInc) : Local Val fpInc :=
+  Function.update y r2Fp ((show Nat from y r1Fp) + 1)
+
+/-- Clear the low half of `acc`. -/
+def clearLo (y : Local Val fpAcc) : Local Val fpAcc :=
+  fun r => match r with
+  | ⟨⟨.acc, _⟩, _⟩ => ((show Nat × Nat from y ⟨acc, by decide⟩).1, (0 : Nat))
+  | ⟨⟨n, h⟩, hr⟩ => y ⟨⟨n, h⟩, hr⟩
+
+example : (show Nat from (Footprint.frame Val fpInc).lift incFp x₀ r2) = 42 := rfl
+
+/-- Widened to `{r1, r2, zf}`, then framed in the state: the same step. -/
+example : (Footprint.frame Val fpIncZf).lift ((widen Val fpInc_le).lift incFp) =
+    (Footprint.frame Val fpInc).lift incFp :=
+  frame_lift_widen fpInc_le incFp
+
+/-- `r0` is outside the footprint, so it is untouched. -/
+theorem incFp_r0 (x : RegisterSubset Val big) :
+    (Footprint.frame Val fpInc).lift incFp x r0 = x r0 :=
+  frame_lift_of_not_mem fpInc incFp x (by decide)
+
+/-- Steps on disjoint footprints commute. -/
+theorem incFp_clearLo_comm (x : RegisterSubset Val big) :
+    (Footprint.frame Val fpInc).lift incFp ((Footprint.frame Val fpAcc).lift clearLo x) =
+      (Footprint.frame Val fpAcc).lift clearLo ((Footprint.frame Val fpInc).lift incFp x) :=
+  lift_comm_of_disjoint fpInc_disjoint_fpAcc incFp clearLo x
+
+end Footprints
+
 /-! ## Axioms
 
 Each main result depends on at most `propext`, `Classical.choice` and `Quot.sound`. -/
@@ -217,5 +269,25 @@ Each main result depends on at most `propext`, `Classical.choice` and `Quot.soun
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms accLo_put_r1
+
+/-- info: 'Silmaril.Machine.RegisterLayout.Footprint.frame_comp_widen' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Footprint.frame_comp_widen
+
+/-- info: 'Silmaril.Machine.RegisterLayout.Footprint.lift_comm_of_disjoint' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Footprint.lift_comm_of_disjoint
+
+/-- info: 'Silmaril.Machine.RegisterLayout.Footprint.widens' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Footprint.widens
+
+/-- info: 'Silmaril.Machine.RegisterLayout.Examples.incFp_clearLo_comm' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms incFp_clearLo_comm
 
 end Silmaril.Machine.RegisterLayout.Examples

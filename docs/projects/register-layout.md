@@ -16,6 +16,7 @@ Every module builds with `--wfail`. Nothing uses `sorry` or adds an axiom. The p
 | --- | --- |
 | [`Machine/RegisterLayout`](../../Silmaril/Machine/RegisterLayout/Defs.lean) | `RegisterSubset V m`, `Reg m`, `kind m r`; `Rename m m'`, `Rename.ofNames`, the category `Layout Name Kind`; `frame V f`, `cell`, `view` |
 | [`Machine/RegisterLayout/Fragment`](../../Silmaril/Machine/RegisterLayout/Fragment/Defs.lean) | `FrameCat` and `frames : Layout ⥤ FrameCat`; `LayoutFrag`, `toFrag : LayoutFrag ⥤ Frag M`, `promote`; `LayoutCFrag`, `toCFrag : LayoutCFrag ⥤ CFrag M`, `forget` |
+| [`Machine/RegisterLayout/Footprint`](../../Silmaril/Machine/RegisterLayout/Footprint/Defs.lean) | Footprints of a fixed schema, `Footprint S := Finset (Reg S)`; `Local V F`, `frame V F`, `widen V h`, `widens : Footprint S ⥤ FrameCat`, `ofList` |
 | [`Machine/RegisterLayout/Examples`](../../Silmaril/Machine/RegisterLayout/Examples.lean) | One instruction on a two-register footprint, promoted into a five-register layout; an alias; axiom pins |
 
 Each header has a `Thms.lean` beside it. Proofs longer than a few lines are in
@@ -111,6 +112,36 @@ renaming and an address map; use `id` for a fixed address type. `LayoutCFrag.for
 address. Forgetting the names and then the address gives the same functor as forgetting them in
 the other order (`forget_toFrag`, by `rfl`).
 
+## Footprints of a fixed schema
+
+Architecture adapters usually fix one machine layout, the **schema** `S`, and describe each
+instruction by the set of schema registers it uses. `Footprint S := Finset (Reg S)` is that
+set. Footprints are ordered by `⊆` and joined by `∪`, and membership is decidable, so `≤` and
+`Disjoint` on concrete footprints are checked by `decide`. Every footprint reads its kinds from
+`S`, so two footprints always agree on a register's type and their join needs no side condition.
+Merging two arbitrary `Finmap` layouts needs one: a name might have different kinds in them.
+
+* `Local V F := ∀ r : {r // r ∈ F}, V (kind S r.1)` holds the values of the footprint's
+  registers. There is no transport along kinds.
+* `frame V F : RegisterFrame (RegisterSubset V S) (Local V F)` is literally
+  `RegisterFrame.subset` of `· ∈ F`.
+* `widen V (h : F ≤ G) : RegisterFrame (Local V G) (Local V F)` is the frame of `F` inside `G`.
+* `Footprint.ofList S names` builds a footprint from register names.
+
+| Statement | Theorem |
+| --- | --- |
+| Widening agrees with the frames: `(frame V G).comp (widen V h) = frame V F` | `frame_comp_widen`, `frame_lift_widen`; for joins `frame_comp_widen_sup_left/right` |
+| Widening is functorial | `widen_refl`, `widen_trans`; the functor `widens V : Footprint S ⥤ FrameCat` |
+| A step keeps every register outside its footprint | `frame_put_of_not_mem`, `frame_lift_of_not_mem`, `frame_liftM_of_not_mem` |
+| Steps on disjoint footprints do not see each other, and commute | `frame_get_lift_of_disjoint`, `lift_comm_of_disjoint` |
+
+**Banks and single cells.** A kind's values can be one cell (flags, a control register) or a
+whole bank (`V k = Fin 32 → BitVec 512`, say). A footprint names schema cells, so a bank is
+framed as a whole. Use a view of the bank cell for one element. If instructions must be framed
+per element, for example so that writes to different elements commute by
+`lift_comm_of_disjoint`, give each element its own name in the schema. Architectural aliases
+stay views. They are never extra schema names.
+
 ## End-to-end example
 
 [`Examples.lean`](../../Silmaril/Machine/RegisterLayout/Examples.lean) uses toy names and
@@ -129,6 +160,11 @@ kinds. It models no instruction set.
    the identity address map.
 5. `accLo` is the low half of the `wide` register `acc`, defined as a view. Writing it leaves
    `r1` unchanged.
+6. With `big` as a fixed schema, `incFp` is the same instruction on the footprint `{r1, r2}`:
+   * it computes by `rfl`;
+   * widened to `{r1, r2, zf}`, it is the same step (`frame_lift_widen`);
+   * it leaves `r0` untouched;
+   * it commutes with a step on the disjoint footprint `{acc}` (`incFp_clearLo_comm`).
 
 ## Not here yet
 
@@ -136,6 +172,9 @@ kinds. It models no instruction set.
   general registers as cells with the narrower names as views, and flags as cells of their own
   kind.
 * Memory.
+* A bridge between a footprint `F` of `S` and a `Finmap` layout of its own, with a `Rename`
+  into `S`. That needs a small adapter, not this API: restrict `S` to `F` and give the
+  equivalence of `Local V F` with that layout's `RegisterSubset`.
 * Layouts whose kinds change under a renaming, such as widening. A renaming keeps kinds
   exactly.
 
@@ -145,6 +184,7 @@ With dependencies restored (see [development](../development.md)):
 
 ```sh
 lake build --wfail Silmaril.Machine.RegisterLayout.Thms \
-  Silmaril.Machine.RegisterLayout.Fragment.Thms Silmaril.Machine.RegisterLayout.Examples
+  Silmaril.Machine.RegisterLayout.Fragment.Thms Silmaril.Machine.RegisterLayout.Footprint.Thms \
+  Silmaril.Machine.RegisterLayout.Examples
 scripts/check-layout.sh
 ```
