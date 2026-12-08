@@ -130,6 +130,16 @@ theorem fuel_iDepth (c a b : BTree) (hd : iDepth c a b + 2 ≤ Lower.dispatchFue
     max c.depth (max a.depth b.depth) + 3 ≤ Lower.dispatchFuel := by
   unfold iDepth at hd; omega
 
+/-- **From the candidate I3 shape to the driver contract**: the `LowTyped` conversion
+(`lowTyped_parts`) and the `lowerWith` packaging (`lowerWith = lowerAt dispatchFuel`, with
+`fuel_iDepth`). -/
+theorem iteLowTyped_of_lowAt (c a b : BTree) (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel)
+    (h : IteLowAt c a b) : IteLowTyped c a b := by
+  intro L info st ic ia ib tl el linfo lst hsc hsa hsb hnc hna hnb hinv hsz hloc hret
+  obtain ⟨hc, ha, hb⟩ := lowTyped_parts c a b st info hinv hsz hsc hsa hsb hnc hna hnb
+  exact h L ⟨st, info⟩ _ _ _ tl el _ lst Lower.dispatchFuel hc ha hb hloc hret
+    (fuel_iDepth c a b hd)
+
 /-- **The driver adapter**: `Task.lowerIT` from the I3 typed-lowering contract, under `iNoRot` and the
 shared bound. -/
 theorem lowerIT_of_typed (c a b : BTree) (hr : iNoRot c a b = true)
@@ -163,7 +173,7 @@ theorem lowerIT_of_typed (c a b : BTree) (hr : iNoRot c a b = true)
       sideRemap := fun _ _ => none }
     st ic ia ib tl el info (Fragment.lowerEntry none (treeSign .i32).params) hsc hsa hsb
     (BTree.noHints_of_reloc ⟨0, 0⟩ hsc hc) (BTree.noHints_of_reloc ⟨0, 0⟩ hsa ha)
-    (BTree.noHints_of_reloc ⟨0, 0⟩ hsb hb) hinv hsz (lowerEntry_treeSign_lookup .i32)
+    (BTree.noHints_of_reloc ⟨0, 0⟩ hsb hb) hinv hsz (lowerEntry_treeSign_lookup .i32) rfl
   have hcode : (([IteElabFunc.iteTyped c a b ic ia ib tl el info {} 3].mapM
       (Lower.lowerWith (boundFieldCtxAt .i32 ls [IteElabFunc.iteNode ic ia ib tl el info {}]).lanes)).run
       ⟨st, { (boundFieldCtxAt .i32 ls [IteElabFunc.iteNode ic ia ib tl el info {}]).info with
