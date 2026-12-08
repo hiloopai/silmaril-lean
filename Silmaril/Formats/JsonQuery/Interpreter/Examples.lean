@@ -202,7 +202,8 @@ theorem singleStep_graph_orElse :
 /-- Their computable `meet` is `⊥` (everywhere `none`), since their domains are disjoint. -/
 theorem singleStep_meet_eq_bot :
     singleKeyPartial.meet singleIndexPartial = ⊥ := by
-  ext b q
+  apply PartialInterp.ext
+  intro b q
   cases q with
   | nil => rfl
   | cons s rest =>

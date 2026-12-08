@@ -127,7 +127,8 @@ instance : PartialOrder (PartialInterp B Q O) where
   le_refl _ _ _ _ h := h
   le_trans _ _ _ h₁ h₂ b q o h := h₂ b q o (h₁ b q o h)
   le_antisymm f g h₁ h₂ := by
-    ext b q
+    apply PartialInterp.ext
+    intro b q
     cases hf : f.run b q with
     | some o => exact (h₁ b q o hf).symm
     | none =>

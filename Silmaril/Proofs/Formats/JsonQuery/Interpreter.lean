@@ -129,7 +129,8 @@ theorem graph_injective : Function.Injective (PartialInterp.graph (B := B) (Q :=
 
 theorem ofFunctional_graph (f : PartialInterp B Q O) :
     PartialInterp.ofFunctional f.graph = f := by
-  ext b q
+  apply PartialInterp.ext
+  intro b q
   simp only [PartialInterp.ofFunctional, PartialInterp.run_of, PartialInterp.graph]
   cases hf : f.run b q with
   | none =>
@@ -168,7 +169,8 @@ theorem total_graph_eq_toPartial_graph (f : TotalInterp B Q O) :
 theorem toPartial_injective :
     Function.Injective (TotalInterp.toPartial (B := B) (Q := Q) (O := O)) := by
   intro f g h
-  ext b q
+  apply TotalInterp.ext
+  intro b q
   have hb := congrFun (congrFun h b) q
   exact Option.some.inj hb
 
@@ -203,7 +205,8 @@ theorem total_graph_le_iff_eq {f g : TotalInterp B Q O} :
     f.graph ≤ g.graph ↔ f = g := by
   constructor
   · intro h
-    ext b q
+    apply TotalInterp.ext
+    intro b q
     exact (h b q (f.run b q) rfl).symm
   · rintro rfl
     exact le_rfl
@@ -217,7 +220,8 @@ theorem total_graph_le_partial_iff {f : TotalInterp B Q O} {g : PartialInterp B 
     f.graph ≤ g.graph ↔ g = f.toPartial := by
   constructor
   · intro h
-    ext b q
+    apply PartialInterp.ext
+    intro b q
     exact h b q (f.run b q) rfl
   · rintro rfl
     rw [total_graph_eq_toPartial_graph]
