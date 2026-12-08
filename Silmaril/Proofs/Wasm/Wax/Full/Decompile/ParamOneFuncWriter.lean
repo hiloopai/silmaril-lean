@@ -11,6 +11,7 @@ public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteBytes.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteResolve.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteTargetValid.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteLowerAt.Thms
 import Mathlib.Tactic.Convert
 
 @[expose] public section
@@ -524,6 +525,16 @@ theorem toOutput_writer_of (po : Options) {m : Module Loc} {c a b : BTree}
       Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) := by
   obtain ⟨hw, -, -, hD, -, hdc⟩ := itOutput_writer_of hg hsz
   exact ⟨toOutput_of_lower po hL, hw, hD, hdc⟩
+
+theorem toOutput_writer_ite {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) {p : Module Loc} (hp : SameUpToLoc p (iAst c a b))
+    (hg : Task.iteGrammar c a b) (hsz : (codeContent (itBodyBytes c a b)).length < 2 ^ 32) :
+    Pipeline.toOutput {} p = .ok (itOutput c a b) ∧
+      Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
+  toOutput_writer_of {} (lowerIT_of c a b hr hd p hp) hg hsz
 
 end Compose
 

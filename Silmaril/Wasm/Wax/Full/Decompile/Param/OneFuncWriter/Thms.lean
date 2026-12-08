@@ -6,6 +6,7 @@ public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteBytes.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteResolve.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteTargetValid.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteLowerAt.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOneFuncWriter
 
 /-! # The production writer's bytes are in the Core grammar, custom `name` section included
@@ -49,7 +50,9 @@ For the one-function output `oneFuncOut body`, and expression bytes `bb` that th
 * `itOutput_writer_of`: the writer's bytes for `itOutput c a b` are
   `frameBytes (itBodyBytes c a b)`. `encodeChecked` succeeds on them; this is derived. They
   `Encodes` and decode to exactly `iMod c a b`, and `decompileBytes` gives `iAst c a b`;
-* `toOutput_writer_of`: the same after production `Pipeline.toOutput`, under the lowering premise.
+* `toOutput_writer_of`: the same after production `Pipeline.toOutput`, under the lowering premise;
+* `toOutput_writer_ite`: the lowering premise discharged by I4's `lowerIT_of` (#9536) for any
+  module equal to `iAst c a b` up to locations, under `iNoRot` and the fuel bound.
 
 **What remains.** There are two explicit hypotheses, neither of which assumes writer success:
 * `Task.iteGrammar c a b`: the body's expression bytes are in `Core.Expr` at `iteTopCode .i32 c a
@@ -165,5 +168,20 @@ theorem toOutput_writer_of (po : Options) {m : Module Loc} {c a b : BTree}
         .ok (iMod c a b) ∧
       Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.toOutput_writer_of po hL hg hsz
+
+/-- **I4, `toOutput`, then the writer.** Any module equal to `iAst c a b` up to locations goes
+through production `Pipeline.toOutput {}` to `itOutput c a b`, under `iNoRot` and the fuel bound
+of I4 (#9536, `lowerIT_of`). The writer then gives `frameBytes (itBodyBytes c a b)`, which
+decodes to exactly `iMod c a b` and decompiles to `iAst c a b`. Only the body grammar and the
+byte-size bound remain as hypotheses. -/
+theorem toOutput_writer_ite {c a b : BTree} (hr : iNoRot c a b = true)
+    (hd : iDepth c a b + 2 ≤ Lower.dispatchFuel) {p : Module Loc} (hp : SameUpToLoc p (iAst c a b))
+    (hg : Task.iteGrammar c a b) (hsz : (codeContent (itBodyBytes c a b)).length < 2 ^ 32) :
+    Pipeline.toOutput {} p = .ok (itOutput c a b) ∧
+      Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ =
+        .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes (itBodyBytes c a b)).toArray⟩ = .ok (iAst c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.toOutput_writer_ite hr hd hp hg hsz
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
