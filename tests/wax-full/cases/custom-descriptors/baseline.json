@@ -28,6 +28,27 @@
   "diagnostic": "A described type must be declared before its descriptor.",
   "exit": 128
  },
+ "descriptor-init-too-late.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
+  "exit": 128
+ },
+ "descriptor-init.wax": {
+  "core_bytes": 89,
+  "core_sha256": "c1992fc78508ac8baa8a2025ed8fd68c3e1447226a9155d6587f0d6f8724038f",
+  "custom": [
+   [
+    "name",
+    "8da19c546b4e9385eaee618f0da80cea6ee85d72bf98ac161ce9fbdf7a65c431"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
  "descriptor-pair.wax": {
   "core_bytes": 87,
   "core_sha256": "ce7f5ce2855e05591c2a383b1d3a8be75a69c74c4ea5aad4fabf40c0d97f81d0",

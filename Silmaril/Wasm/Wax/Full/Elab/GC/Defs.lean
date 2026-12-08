@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Wasm.Wax.Full.Elab.Lane.Defs
+public import Silmaril.Wasm.Wax.Full.Elab.Calls.Defs
 public import Silmaril.Wasm.Wax.Full.Elab.GC.Types.Defs
 
 @[expose] public section
@@ -251,7 +251,7 @@ takes the `k`-th of the values `seqWith` bound to them.
 
 Its scope is the struct's own field operands: the rebinding is a permutation of exactly
 the cells bound to the fields' hole locations, so holes of other operands of the
-statement, of a descriptor (typed first and already bound), and of nested blocks are
+statement, of a descriptor (bound to the trailing stack values), and of nested blocks are
 untouched. A nested struct literal reorders its own holes the same way when it is
 elaborated. It does nothing unless the written fields are exactly the declared ones,
 each once, and each of their holes is bound exactly once, so the missing, extra and
@@ -398,13 +398,15 @@ partial def construct? (G : GCEnv) (recur : Recur) (expected : Option IValType) 
     return node i (.structDefault ty) #[← constructionResult G loc name expected]
   | .structDesc d fields => some do
     requireDescriptors G loc
-    -- The descriptor is typed first: its type fixes the struct type.
-    let (d', x) ← descOperand G recur d
-    let decl ← lookupStruct G x
-    if fields.length != decl.length then
-      fail loc s!"the struct provides {fields.length} fields, its type has {decl.length}"
-    structHoles G.types decl fields (some d)
-    let out ← structFields G recur loc decl fields
+    -- The exact descriptor determines the field types, but runs after the fields.
+    -- Only the described type name from G.types is needed across a rollback.
+    let ((d', x), out) ← Calls.trailingOperand loc (descOperand G recur d)
+      (fun p => pure p.2) fun name => do
+        let decl ← lookupStruct G name
+        if fields.length != decl.length then
+          fail loc s!"the struct provides {fields.length} fields, its type has {decl.length}"
+        structHoles G.types decl fields (some d)
+        structFields G recur loc decl fields
     return node i (.structDesc d' out) #[← constructionResult G loc x expected]
   | .structDefaultDesc d => some do
     requireDescriptors G loc

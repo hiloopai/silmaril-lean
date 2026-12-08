@@ -584,16 +584,22 @@ These are the known real gaps, not expected failures counted as passes:
 4. **WAT readable only as the reference's is.** In 7 cases the candidate prints WAT that
    `wasm-tools` cannot parse, exactly as the reference does. This is parity with the
    reference, not with the WAT specification.
-5. **Control and operand follow-ups.** These differences from `wax` v0.3.0 remain.
-   - **Trailing operands.** The `StructDesc` descriptor (GC lane) still lacks the
-     initialization check in emission order.
-   - **`match` with a `null` arm before a cast arm:** the `br_on_cast` source type is written
-     `(ref any)` where upstream writes `anyref`. Same on `main` (GC lane).
+5. **`match` with a `null` arm before a cast arm.** The GC lane writes the
+   `br_on_cast` source type as `(ref any)` where upstream writes `anyref`.
 6. **Not a proof.** The relation between the pipeline and upstream is tested, not proved.
    Its stages carry their own theorems: emission checks (`Emit`), the resolver's
    type-use lemmas, and the decoder and validator theorems of T5.
 
 Earlier runs exposed disagreements that are now fixed:
+- For [`StructDesc`](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L9392-L9508),
+  the descriptor determines the field types even when the result type is annotated.
+  [`struct.new_desc`](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-conversion/to_wasm.ml#L1672-L1682)
+  takes the fields in declaration order and the descriptor last.
+  `Elab.GC.construct?` uses `Calls.trailingOperand` so the descriptor can read a
+  local initialized by a field and its own writes cannot initialize earlier reads.
+  The `..` form (`StructDefaultDesc`) has no field operands and still checks that
+  every field has a default. See [the reordered fields](../../tests/wax-full/cases/custom-descriptors/descriptor-init.wax)
+  and [the rejected read](../../tests/wax-full/cases/custom-descriptors/descriptor-init-too-late.wax).
 - In [the `T::bind` constructor](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L6384-L6426),
   the last operand supplies the source continuation type. Its leading parameters give
   bound blocks their omitted result types. `Elab.Handlers.elabContConstruct` uses

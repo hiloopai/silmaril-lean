@@ -11,6 +11,23 @@ covers = ["descriptor", "describes", "struct-new-desc", "ref-get-desc", "feature
 note = "A reciprocal descriptor pair with descriptor allocation and readback validates with the proposal enabled."
 
 [[case]]
+file = "descriptor-init.wax"
+expect = "accept"
+args = ["-X", "custom-descriptors"]
+features = "custom-descriptors"
+wat_features = ["custom-descriptors"]
+covers = ["struct-new-desc", "definite-init", "local-tee", "declaration-order"]
+note = "Fields run in declaration order. The descriptor reads a local initialized by the first field and initializes another for the next allocation."
+
+[[case]]
+file = "descriptor-init-too-late.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["struct-new-desc", "definite-init", "local-tee"]
+error = "The local variable 'k' has not been initialized."
+note = "A write in the descriptor is too late to initialize a field's read."
+
+[[case]]
 file = "feature-attribute.wax"
 expect = "accept"
 features = "custom-descriptors"

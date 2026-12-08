@@ -1631,4 +1631,25 @@ def trailingIndexAccepted : List (String × String × String) := [
   | .error (.typing m) => m.endsWith "The local variable 'k' has not been initialized."
   | _ => false
 
+/-- The descriptor fixes the field types. Wasm pushes the fields before the descriptor. -/
+def descInitSrc (allocation : String) : String :=
+  "rec {\n    type o = descriptor od { x: &od };\n    type od = describes o {};\n}\n" ++
+  "fn f(g: &!od) -> &o { let k: &!od; " ++ allocation ++ " }\n"
+
+-- wax v0.3.0 with `-X custom-descriptors`, including the name section and both unfolded texts.
+#guard
+  let src := (descInitSrc "{descriptor(k) | x: k := g}").toUTF8
+  let wat := "(rec\n  (type $o (descriptor $od) (struct (field $x (ref $od))))\n" ++
+    "  (type $od (describes $o) (struct))\n)\n" ++
+    "(func $f (param $g (ref (exact $od))) (result (ref $o))\n" ++
+    "  (local $k (ref (exact $od)))\n  local.get $g\n  local.tee $k\n  local.get $k\n  struct.new_desc $o\n)\n"
+  (compile cdOpts src).toOption.map hex == some
+    "0061736d010000000116024e024d015f016401004c005f006001646201016400030201020a11010f0101646201200022012001fb20000b0028046e616d65010401000166020901000200016701016b04080200016f01026f640a06010001000178" &&
+  (compileWat cdOpts .wax src).toOption == some wat &&
+  (compileWat cdOpts .plain src).toOption == some wat
+
+-- A descriptor tee cannot initialize the earlier field read. Reject there in every mode.
+#guard (typingIn cdOpts (descInitSrc "{descriptor(k := g) | x: k}")).all
+  (· == some "137-138: The local variable 'k' has not been initialized.")
+
 end Silmaril.Wasm.Wax.Full.Pipeline.Tests

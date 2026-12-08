@@ -272,6 +272,13 @@
   "names": "ok",
   "roundtrip": "differs: section ids 10"
  },
+ "custom-descriptors/descriptor-init.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
  "custom-descriptors/descriptor-pair.wax": {
   "custom": "ok",
   "faithful": "bytes",
