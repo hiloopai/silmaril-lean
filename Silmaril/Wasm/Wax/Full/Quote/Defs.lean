@@ -62,10 +62,10 @@ Only the first is a verdict on the input, and it is **this Lean pipeline's** ver
 `Failure.isInputRejection` is the predicate that separates the first from the other three.
 
 Both `rejected` and `unsupported` inherit `Pipeline.classify`, which decides between a typing
-verdict and an unimplemented construct by **reading the stage's message text**
-(`Pipeline.Error.classify`, a documented heuristic over phrases like `"not lowered yet"`). The
-owner a `Failure.unsupported` carries comes from that same reading. It is a useful label, not
-a proof: a reworded stage message can move a failure between these two kinds, which is why
+verdict and an unimplemented construct by **reading the stage's message text** — a documented
+heuristic over phrases like `"not lowered yet"`. The owner a `Failure.unsupported` carries
+comes from that same reading. It is a useful label, not a proof: a reworded stage message can
+move a failure between these two kinds, which is why
 `Tests` pins the mapping `Pipeline.Error → Failure` on constructors separately from the wording
 of any one message.
 
@@ -119,9 +119,9 @@ def message : Failure → String
   | .coreDecode m => s!"Core 3.0 decoder rejection on the emitted binary: {m}"
 
 /-- `true` exactly for `rejected`, the one kind that is this pipeline's verdict on the input.
-The other three record something that happened after the input was accepted: a lane that does
-not lower a construct, output this development's own validator rejected, or bytes its Core 3.0
-reader rejected. None of those is a judgement about the program. -/
+The other three do not classify the input as rejected: a lane that does not lower a construct,
+output this development's own validator rejected, or bytes its Core 3.0 reader rejected. None
+of those is a judgement about the program. -/
 def isInputRejection : Failure → Bool
   | .rejected _ => true
   | .unsupported _ _ | .invalidOutput _ | .coreDecode _ => false

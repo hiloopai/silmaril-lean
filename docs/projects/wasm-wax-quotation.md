@@ -73,8 +73,8 @@ first is a verdict on the input, and it is **this Lean pipeline's** verdict.
 
 `Failure.coreDecode` carries `decodeModule`'s untyped `String`, passed through verbatim, so
 the kind itself is not a diagnosis. Bytes using an extended proposal outside the Core 3.0
-profile are one cause — the only one observed on the corpus below — but a malformed encoding
-or a limit of the reader would land in the same constructor, and it does not distinguish them.
+profile are one cause, but a malformed encoding or a limit of the reader would land in the
+same constructor, and it does not distinguish them.
 
 ### The classification is partly a heuristic
 
