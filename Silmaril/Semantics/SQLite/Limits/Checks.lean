@@ -160,7 +160,7 @@ example : effectiveBound .zeroIsLiteral 0 = some 0 := rfl
 -- Column bound 32767 admissible, 32768 not
 example : ({ column := 32767 } : LimitProfile).SourceAdmissible .sqlite3461 := by decide
 example : ¬ ({ column := 32768 } : LimitProfile).SourceAdmissible .sqlite3461 := by
-  intro h; obtain ⟨_, h2, _⟩ := h; simp [SourceBounds.sqlite3461] at h2
+  intro ⟨_, _, h, _⟩; simp [SourceBounds.sqlite3461] at h
 
 -- EffectiveWithinLimits: empty fragment always passes
 example (p : LimitProfile) : EffectiveWithinLimits FragmentMetrics.empty p :=

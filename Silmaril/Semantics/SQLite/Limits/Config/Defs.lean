@@ -34,10 +34,12 @@ an invented maximum.
 
 **Cross-field constraint**: `SQLITE_MAX_SQL_LENGTH ≤ SQLITE_MAX_LENGTH`
 is enforced by `#if` / `#undef` / `#define` in `src/sqliteLimit.h`.
+This is an inequality of the form `x ≤ y` between profile fields,
+which is preserved by pointwise min/max (lattice closure).
 
 ## Reference
 
-* SQLite 3.46.1 limits: <https://www.sqlite.org/limits.html>
+* SQLite 3.46.1 / 3.51.0 limits: <https://www.sqlite.org/limits.html>
 * `src/sqliteLimit.h`: compile-time defaults and `#if` bounds
 * `src/main.c`: `aHardLimit[]`, `sqlite3_limit()` clipping behavior
 * `src/expr.c` `exprCheckHeight`: `mxHeight>0` check (expr depth 0-disabled)
@@ -279,57 +281,88 @@ def checkEffective : Option Nat → Option Nat → Bool
 -- ============================================================
 
 /-- Documented compile-time constraints from `#if` checks in
-    `src/sqliteLimit.h` for a specific SQLite version.
+    `src/sqliteLimit.h`. Each field records a bound enforced by an
+    explicit `#if` / `#error` guard. Parameterized by version: defaults
+    are the common bounds shared by SQLite 3.46.1 and 3.51.0.
 
-    Only bounds with explicit `#if` / `#error` checks are recorded.
-    Fields without documented hard caps (exprDepth, compoundSelect,
-    vdbeOp, likePatternLength, triggerDepth, workerThreads) are
-    unconstrained here — their practical bound is C `int` representation,
-    which we do not model.
+    **exprDepth** has no documented `#if` bound in `sqliteLimit.h`; its
+    practical cap is C `int` representation, which we do not model.
 
-    Ref: SQLite 3.46.1 `src/sqliteLimit.h`. -/
+    Ref: `src/sqliteLimit.h` in SQLite 3.46.1 and 3.51.0
+    (`src/main.c` for `aHardLimit[]`, `sqlite3_limit()` clipping). -/
 structure SourceBounds where
-  /-- `#if SQLITE_MAX_LENGTH<100` (line ~12). -/
+  /-- `#if SQLITE_MAX_LENGTH<100`. -/
   lengthMin : Nat := 100
-  /-- `#if SQLITE_MAX_COLUMN>32767` (line ~79). Column index stored as
-      `i16` in `src/sqliteInt.h`, hard upper bound `SHRT_MAX`. -/
+  /-- `#if SQLITE_MAX_SQL_LENGTH<100`. -/
+  sqlLengthMin : Nat := 100
+  /-- `#if SQLITE_MAX_COLUMN>32767`. Column index stored as `i16`,
+      hard upper bound `SHRT_MAX`. -/
   columnMax : Nat := 32767
-  /-- `#if SQLITE_MAX_FUNCTION_ARG>127` (line ~109). Index stored as
-      `u8` in function-arg arrays, hard upper bound 127. -/
+  /-- `#if SQLITE_MAX_COMPOUND_SELECT<2`. -/
+  compoundSelectMin : Nat := 2
+  /-- `#if SQLITE_MAX_VDBE_OP<40`. -/
+  vdbeOpMin : Nat := 40
+  /-- `#if SQLITE_MAX_FUNCTION_ARG>N` where N = 127 (3.46.1, stored as
+      `u8`) or 32767 (3.51.0, storage widened). -/
   functionArgMax : Nat := 127
-  /-- `#if SQLITE_MAX_ATTACHED<0 || SQLITE_MAX_ATTACHED>125` (line ~127).
-      Bits reserved in `dbOptFlags`, hard upper bound 125. -/
+  /-- `#if SQLITE_MAX_ATTACHED<0 || SQLITE_MAX_ATTACHED>125`. Bits
+      reserved in `dbOptFlags`, hard upper bound 125. -/
   attachedMax : Nat := 125
-  /-- `#if SQLITE_MAX_VARIABLE_NUMBER<1` (line ~135). -/
+  /-- `#if SQLITE_MAX_LIKE_PATTERN_LENGTH<1`. -/
+  likePatternLengthMin : Nat := 1
+  /-- `#if SQLITE_MAX_VARIABLE_NUMBER<1`. -/
   variableNumberMin : Nat := 1
+  /-- `#if SQLITE_MAX_TRIGGER_DEPTH<1`. -/
+  triggerDepthMin : Nat := 1
+  /-- `#if SQLITE_MAX_WORKER_THREADS>50`
+      (`SQLITE_MAX_WORKER_THREADS_MAX = 50`). Build-feature dependent;
+      0 when compiled without `SQLITE_MAX_WORKER_THREADS`. -/
+  workerThreadsMax : Nat := 50
   deriving DecidableEq, Repr
 
-/-- Standard bounds for SQLite 3.46.1 with default compile settings. -/
+/-- Standard bounds for SQLite 3.46.1. `functionArgMax = 127`. -/
 def SourceBounds.sqlite3461 : SourceBounds := {}
+
+/-- Bounds for SQLite 3.51.0. `functionArgMax` widened to 32767. -/
+def SourceBounds.sqlite3510 : SourceBounds where
+  functionArgMax := 32767
 
 /-- A limit profile satisfies source-documented constraints.
 
-    Checks the five documented `#if` bounds plus the cross-field
-    constraint `sqlLength ≤ length` (from `#if SQLITE_MAX_SQL_LENGTH >
+    Checks all documented `#if` bounds plus the cross-field constraint
+    `sqlLength ≤ length` (from `#if SQLITE_MAX_SQL_LENGTH >
     SQLITE_MAX_LENGTH` → `#undef`/`#define` in `src/sqliteLimit.h`).
 
-    Unconstrained fields are not checked. -/
+    Every conjunct is either a pointwise upper/lower bound or the
+    cross-field inequality `x ≤ y` between two profile fields. Both
+    forms are preserved by componentwise min/max (see `SourceAdmissible_meet`,
+    `SourceAdmissible_join`). -/
 def LimitProfile.SourceAdmissible (p : LimitProfile) (sb : SourceBounds) : Prop :=
   sb.lengthMin ≤ p.length ∧
+  sb.sqlLengthMin ≤ p.sqlLength ∧
   p.column ≤ sb.columnMax ∧
+  sb.compoundSelectMin ≤ p.compoundSelect ∧
+  sb.vdbeOpMin ≤ p.vdbeOp ∧
   p.functionArg ≤ sb.functionArgMax ∧
   p.attached ≤ sb.attachedMax ∧
+  sb.likePatternLengthMin ≤ p.likePatternLength ∧
   sb.variableNumberMin ≤ p.variableNumber ∧
+  sb.triggerDepthMin ≤ p.triggerDepth ∧
+  p.workerThreads ≤ sb.workerThreadsMax ∧
   p.sqlLength ≤ p.length    -- cross-field: SQL_LENGTH ≤ LENGTH
 
 instance (p : LimitProfile) (sb : SourceBounds) :
     Decidable (p.SourceAdmissible sb) :=
-  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
 
 /-- The default profile is source-admissible for SQLite 3.46.1. -/
 theorem LimitProfile.default_sourceAdmissible :
-    LimitProfile.default.SourceAdmissible .sqlite3461 := by
-  decide
+    LimitProfile.default.SourceAdmissible .sqlite3461 := by decide
+
+/-- The default profile is also source-admissible for SQLite 3.51.0
+    (the wider `functionArgMax = 32767` still admits `functionArg = 127`). -/
+theorem LimitProfile.default_sourceAdmissible_3510 :
+    LimitProfile.default.SourceAdmissible .sqlite3510 := by decide
 
 -- ============================================================
 -- § 5  Bounded Configuration Subtype
@@ -361,33 +394,45 @@ def BoundedConfig.default : BoundedConfig .sqlite3461 :=
 theorem SourceAdmissible_meet {sb : SourceBounds} {a b : LimitProfile}
     (ha : a.SourceAdmissible sb) (hb : b.SourceAdmissible sb) :
     (min a b).SourceAdmissible sb := by
-  obtain ⟨ha1, ha2, ha3, ha4, ha5, ha6⟩ := ha
-  obtain ⟨hb1, hb2, hb3, hb4, hb5, hb6⟩ := hb
+  obtain ⟨ha1, ha2, ha3, ha4, ha5, ha6, ha7, ha8, ha9, ha10, ha11, ha12⟩ := ha
+  obtain ⟨hb1, hb2, hb3, hb4, hb5, hb6, hb7, hb8, hb9, hb10, hb11, hb12⟩ := hb
   show (LimitProfile.meet a b).SourceAdmissible sb
-  exact ⟨Nat.le_min_of_le_of_le ha1 hb1,
-         Nat.le_trans (Nat.min_le_left ..) ha2,
-         Nat.le_trans (Nat.min_le_left ..) ha3,
-         Nat.le_trans (Nat.min_le_left ..) ha4,
-         Nat.le_min_of_le_of_le ha5 hb5,
-         Nat.le_min_of_le_of_le
-           (Nat.le_trans (Nat.min_le_left ..) ha6)
-           (Nat.le_trans (Nat.min_le_right ..) hb6)⟩
+  exact ⟨Nat.le_min_of_le_of_le ha1 hb1,       -- lengthMin ≤ min(len)
+         Nat.le_min_of_le_of_le ha2 hb2,       -- sqlLengthMin ≤ min(sqlLen)
+         Nat.le_trans (Nat.min_le_left ..) ha3, -- min(col) ≤ columnMax
+         Nat.le_min_of_le_of_le ha4 hb4,       -- compoundSelectMin ≤ min(cs)
+         Nat.le_min_of_le_of_le ha5 hb5,       -- vdbeOpMin ≤ min(vdbe)
+         Nat.le_trans (Nat.min_le_left ..) ha6, -- min(func) ≤ functionArgMax
+         Nat.le_trans (Nat.min_le_left ..) ha7, -- min(att) ≤ attachedMax
+         Nat.le_min_of_le_of_le ha8 hb8,       -- likePatternLengthMin ≤ min(like)
+         Nat.le_min_of_le_of_le ha9 hb9,       -- variableNumberMin ≤ min(var)
+         Nat.le_min_of_le_of_le ha10 hb10,     -- triggerDepthMin ≤ min(trig)
+         Nat.le_trans (Nat.min_le_left ..) ha11, -- min(wt) ≤ workerThreadsMax
+         Nat.le_min_of_le_of_le               -- cross-field: min(sql) ≤ min(len)
+           (Nat.le_trans (Nat.min_le_left ..) ha12)
+           (Nat.le_trans (Nat.min_le_right ..) hb12)⟩
 
 /-- Source-admissibility is preserved by join (componentwise max). -/
 theorem SourceAdmissible_join {sb : SourceBounds} {a b : LimitProfile}
     (ha : a.SourceAdmissible sb) (hb : b.SourceAdmissible sb) :
     (max a b).SourceAdmissible sb := by
-  obtain ⟨ha1, ha2, ha3, ha4, ha5, ha6⟩ := ha
-  obtain ⟨hb1, hb2, hb3, hb4, hb5, hb6⟩ := hb
+  obtain ⟨ha1, ha2, ha3, ha4, ha5, ha6, ha7, ha8, ha9, ha10, ha11, ha12⟩ := ha
+  obtain ⟨hb1, hb2, hb3, hb4, hb5, hb6, hb7, hb8, hb9, hb10, hb11, hb12⟩ := hb
   show (LimitProfile.join a b).SourceAdmissible sb
-  exact ⟨Nat.le_trans ha1 (Nat.le_max_left ..),
-         Nat.max_le_of_le_of_le ha2 hb2,
-         Nat.max_le_of_le_of_le ha3 hb3,
-         Nat.max_le_of_le_of_le ha4 hb4,
-         Nat.le_trans ha5 (Nat.le_max_left ..),
-         Nat.max_le_of_le_of_le
-           (Nat.le_trans ha6 (Nat.le_max_left ..))
-           (Nat.le_trans hb6 (Nat.le_max_right ..))⟩
+  exact ⟨Nat.le_trans ha1 (Nat.le_max_left ..),   -- lengthMin ≤ max(len)
+         Nat.le_trans ha2 (Nat.le_max_left ..),   -- sqlLengthMin ≤ max(sqlLen)
+         Nat.max_le_of_le_of_le ha3 hb3,         -- max(col) ≤ columnMax
+         Nat.le_trans ha4 (Nat.le_max_left ..),   -- compoundSelectMin ≤ max(cs)
+         Nat.le_trans ha5 (Nat.le_max_left ..),   -- vdbeOpMin ≤ max(vdbe)
+         Nat.max_le_of_le_of_le ha6 hb6,         -- max(func) ≤ functionArgMax
+         Nat.max_le_of_le_of_le ha7 hb7,         -- max(att) ≤ attachedMax
+         Nat.le_trans ha8 (Nat.le_max_left ..),   -- likePatternLengthMin ≤ max(like)
+         Nat.le_trans ha9 (Nat.le_max_left ..),   -- variableNumberMin ≤ max(var)
+         Nat.le_trans ha10 (Nat.le_max_left ..),  -- triggerDepthMin ≤ max(trig)
+         Nat.max_le_of_le_of_le ha11 hb11,       -- max(wt) ≤ workerThreadsMax
+         Nat.max_le_of_le_of_le                   -- cross-field: max(sql) ≤ max(len)
+           (Nat.le_trans ha12 (Nat.le_max_left ..))
+           (Nat.le_trans hb12 (Nat.le_max_right ..))⟩
 
 /-- Meet of two bounded configs. -/
 def BoundedConfig.meet {sb : SourceBounds}
@@ -413,36 +458,46 @@ private def _sourceAdmissible_not_downward_closed_docs := ()
 section BoundaryExamples
 
 /-- Column bound 32767 is source-admissible (at the `#if` cap). -/
-example : ({ column := 32767 } : LimitProfile).SourceAdmissible .sqlite3461 := by
-  decide
+example : ({ column := 32767 } : LimitProfile).SourceAdmissible .sqlite3461 := by decide
 
 /-- Column bound 32768 is NOT source-admissible (exceeds the `#if` cap). -/
 example : ¬ ({ column := 32768 } : LimitProfile).SourceAdmissible .sqlite3461 := by
-  intro h; obtain ⟨_, h2, _⟩ := h
-  simp [SourceBounds.sqlite3461] at h2
+  intro ⟨_, _, h, _⟩; simp [SourceBounds.sqlite3461] at h
 
-/-- Function-arg bound 127 is admissible (at the `#if` cap). -/
-example : ({ functionArg := 127 } : LimitProfile).SourceAdmissible .sqlite3461 := by
-  decide
+/-- Function-arg bound 127 is admissible for 3.46.1 (at the `#if` cap). -/
+example : ({ functionArg := 127 } : LimitProfile).SourceAdmissible .sqlite3461 := by decide
 
-/-- Function-arg bound 128 is NOT admissible. -/
+/-- Function-arg bound 128 is NOT admissible for 3.46.1. -/
 example : ¬ ({ functionArg := 128 } : LimitProfile).SourceAdmissible .sqlite3461 := by
-  intro h; obtain ⟨_, _, h3, _⟩ := h
-  simp [SourceBounds.sqlite3461] at h3
+  intro ⟨_, _, _, _, _, h, _⟩; simp [SourceBounds.sqlite3461] at h
+
+/-- Function-arg bound 128 IS admissible for 3.51.0 (cap widened to 32767). -/
+example : ({ functionArg := 128 } : LimitProfile).SourceAdmissible .sqlite3510 := by decide
+
+/-- Function-arg bound 32767 is admissible for 3.51.0. -/
+example : ({ functionArg := 32767 } : LimitProfile).SourceAdmissible .sqlite3510 := by decide
+
+/-- Function-arg bound 32768 is NOT admissible for 3.51.0. -/
+example : ¬ ({ functionArg := 32768 } : LimitProfile).SourceAdmissible .sqlite3510 := by
+  intro ⟨_, _, _, _, _, h, _⟩; simp [SourceBounds.sqlite3510] at h
 
 /-- Attached bound 125 is admissible (at the `#if` cap). -/
-example : ({ attached := 125 } : LimitProfile).SourceAdmissible .sqlite3461 := by
-  decide
+example : ({ attached := 125 } : LimitProfile).SourceAdmissible .sqlite3461 := by decide
 
 /-- Attached bound 126 is NOT admissible. -/
 example : ¬ ({ attached := 126 } : LimitProfile).SourceAdmissible .sqlite3461 := by
-  intro h; obtain ⟨_, _, _, h4, _⟩ := h
-  simp [SourceBounds.sqlite3461] at h4
+  intro ⟨_, _, _, _, _, _, h, _⟩; simp [SourceBounds.sqlite3461] at h
+
+/-- Worker threads bound 50 is admissible. -/
+example : ({ workerThreads := 50 } : LimitProfile).SourceAdmissible .sqlite3461 := by decide
+
+/-- Worker threads bound 51 is NOT admissible. -/
+example : ¬ ({ workerThreads := 51 } : LimitProfile).SourceAdmissible .sqlite3461 := by
+  intro ⟨_, _, _, _, _, _, _, _, _, _, h, _⟩; simp [SourceBounds.sqlite3461] at h
 
 /-- Cross-field constraint: sqlLength > length is rejected. -/
 example : ¬ ({ length := 500, sqlLength := 600 } : LimitProfile).SourceAdmissible .sqlite3461 := by
-  intro h; obtain ⟨_, _, _, _, _, h6⟩ := h
-  simp at h6
+  intro ⟨_, _, _, _, _, _, _, _, _, _, _, h⟩; simp at h
 
 /-- Effective bound: exprDepth 0 → no limit. -/
 example : effectiveBound .zeroDisables 0 = none := rfl
