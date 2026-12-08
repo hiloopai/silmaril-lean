@@ -46,12 +46,10 @@ def ObsMap (m : Type u → Type u) : Type (u + 1) :=
 instance instObsMapCompleteLattice {m : Type u → Type u} :
     CompleteLattice (ObsMap m) where
   le o1 o2 := ∀ α x, o1 α x ⊆ o2 α x
-  lt o1 o2 := (∀ α x, o1 α x ⊆ o2 α x) ∧ ¬(∀ α x, o2 α x ⊆ o1 α x)
   le_refl _ _ _ := Set.Subset.refl _
   le_trans _ _ _ h1 h2 α x := Set.Subset.trans (h1 α x) (h2 α x)
   le_antisymm o1 o2 h1 h2 := funext fun α ↦ funext fun x ↦
     Set.Subset.antisymm (h1 α x) (h2 α x)
-  lt_iff_le_not_le _ _ := Iff.rfl
   top _ _ := Set.univ
   bot _ _ := ∅
   sup o1 o2 α x := o1 α x ∪ o2 α x
@@ -64,10 +62,10 @@ instance instObsMapCompleteLattice {m : Type u → Type u} :
   inf_le_left _ _ _ _ := Set.inter_subset_left
   inf_le_right _ _ _ _ := Set.inter_subset_right
   le_inf _ _ _ h1 h2 α x := Set.subset_inter (h1 α x) (h2 α x)
-  le_sSup s o ho α x := Set.subset_biUnion_of_mem ho
-  sSup_le s o ho α x := Set.iUnion₂_subset fun o' ho' ↦ ho o' ho' α x
-  sInf_le s o ho α x := Set.biInter_subset_of_mem ho
-  le_sInf s o ho α x := Set.subset_iInter₂ fun o' ho' ↦ ho o' ho' α x
+  isLUB_sSup s := ⟨fun o ho α x ↦ Set.subset_biUnion_of_mem ho,
+                   fun o ho α x ↦ Set.iUnion₂_subset fun o' ho' ↦ ho o' ho' α x⟩
+  isGLB_sInf s := ⟨fun o ho α x ↦ Set.iInter₂_subset o ho,
+                   fun o ho α x ↦ Set.subset_iInter₂ fun o' ho' ↦ ho o' ho' α x⟩
   le_top _ _ _ _ := Set.subset_univ _
   bot_le _ _ _ _ := Set.empty_subset _
 
@@ -133,7 +131,7 @@ theorem laxObs_sSup_lax {m : Type u → Type u} [Monad m]
     (∀ α β (x : m α) (f : α → m β),
         supObs β (x >>= f) ⊆ ⋃ a ∈ supObs α x, supObs β (f a)) := by
   obtain ⟨o0, ho0⟩ := hs
-  refine ⟨fun α a ↦ Set.mem_biUnion ho0 (o0.pure_lax α a),
+  refine ⟨fun α a ↦ Set.mem_iUnion₂.mpr ⟨o0, ho0, o0.pure_lax α a⟩,
           fun α β x k b hb ↦ ?_⟩
   simp only [Set.mem_iUnion₂] at hb ⊢
   obtain ⟨o, ho, hob⟩ := hb
@@ -144,7 +142,7 @@ theorem laxObs_sSup_lax {m : Type u → Type u} [Monad m]
 
 /-- The ∅ observer (obs x = ∅) violates lax-pure: `a ∉ ∅`. -/
 theorem empty_obs_violates_lax_pure {m : Type u → Type u} [Monad m]
-    {α : Type u} (a : α) : a ∉ (∅ : Set α) := Set.not_mem_empty a
+    {α : Type u} (a : α) : a ∉ (∅ : Set α) := fun h ↦ h.elim
 
 /-! ## Lax-bind NOT closed under binary pointwise ∩ -/
 
@@ -221,12 +219,12 @@ theorem reader_bool_exact_obs_no_glb :
     apply Set.eq_empty_of_subset_empty
     exact hbelow.trans (by simp)
   -- Step 2: exact bind gives obs(id >>= const (pure false)) = ⋃ a ∈ ∅, ...
-  have hbind0 : obs Bool (fun r ↦ (fun _ ↦ false) (r) r) =
-      ⋃ a ∈ obs Bool (fun r ↦ r), obs Bool (fun _ ↦ false) := by
-    exact hbind Bool Bool (fun r ↦ r) (fun a _ ↦ false)
+  have hbind0 : obs Bool (fun _ : Bool ↦ false) =
+      ⋃ a ∈ obs Bool (fun r ↦ r), obs Bool (fun _ ↦ false) :=
+    hbind Bool Bool (fun r ↦ r) (fun a _ ↦ false)
   -- Step 3: id >>= const false = const false in Reader Bool
   rw [hempty] at hbind0
-  simp only [Set.iUnion_empty, Set.iUnion_of_empty] at hbind0
+  simp only [Set.iUnion_empty, Set.iUnion₂_empty] at hbind0
   -- hbind0 : obs Bool (fun _ ↦ false) = ∅
   -- Step 4: exact pure: obs(pure false) = {false} ≠ ∅
   rw [hpure Bool false] at hbind0
@@ -269,10 +267,10 @@ theorem reader_bool_lax_obs_no_glb :
   have hbind0 := hbind Bool Bool (fun r ↦ r) (fun _ _ ↦ false)
   simp only [Function.comp] at hbind0
   rw [hempty] at hbind0
-  simp only [Set.iUnion_empty, Set.iUnion_of_empty] at hbind0
+  simp only [Set.iUnion_empty, Set.iUnion₂_empty] at hbind0
   -- hbind0 : obs(fun _ ↦ false) ⊆ ∅
   -- lax pure requires false ∈ obs(fun _ ↦ false)
-  exact Set.not_mem_empty false (hbind0 (hpure Bool false))
+  exact (hbind0 (hpure Bool false)).elim
 
 /-! ## Exact observers for Reader Bool have no common upper bound -/
 
@@ -300,7 +298,7 @@ theorem reader_bool_exact_obs_no_lub :
   let k : Bool → Bool → Bool := fun a r ↦ (a == r)
   -- id >>= k = fun _ ↦ true
   have hid_bind_k : (fun r : Bool ↦ k (id r) r) = (fun _ ↦ true) := by
-    funext r; simp [k, id, Bool.beq_self_eq_true]
+    funext r; cases r <;> simp [k, id]
   -- obs(id >>= k) = {true} by exact pure
   have hresult : obs Bool (fun _ ↦ true) = {true} := hpure Bool true
   -- exact bind expansion
@@ -313,11 +311,11 @@ theorem reader_bool_exact_obs_no_lub :
   -- false ∈ obs(k false): k false = fun r ↦ (false == r), and (k false) true = false
   have hfalse_in_kf : false ∈ obs Bool (k false) := by
     have := htt Bool (k false)
-    simp [k, Bool.false_beq] at this
+    simp [k] at this
     exact this
   -- false ∈ ⋃ a ∈ obs id, obs(k a) = {true}
   have hfalse_in_union : false ∈ ⋃ a ∈ obs Bool id, obs Bool (k a) :=
-    Set.mem_biUnion hfalse_in_id hfalse_in_kf
+    Set.mem_iUnion₂.mpr ⟨false, hfalse_in_id, hfalse_in_kf⟩
   rw [← hbind_eq] at hfalse_in_union
   exact absurd (Set.mem_singleton_iff.mp hfalse_in_union) Bool.false_ne_true
 
@@ -392,18 +390,18 @@ theorem overApproxObs_iInter_closed {m : Type u → Type u} [Monad m]
     simp only [Set.mem_iUnion₂, Set.mem_iInter] at hb ⊢
     obtain ⟨a, ha, hba⟩ := hb
     intro i
-    exact (os i).bind_lower α β x f (Set.mem_biUnion (ha i) (hba i))
+    exact (os i).bind_lower α β x f (Set.mem_iUnion₂.mpr ⟨a, ha i, hba i⟩)
 
 /-- Helper: build an `OverApproxObs` from pointwise intersection over a set. -/
 private def overApproxObs_sInf {m : Type u → Type u} [Monad m]
     (s : Set (OverApproxObs m)) : OverApproxObs m where
   obs α x := ⋂ o ∈ s, o.obs α x
-  pure_lower α a := Set.mem_biInter fun o _ ↦ o.pure_lower α a
+  pure_lower α a := Set.mem_iInter₂.mpr fun o _ ↦ o.pure_lower α a
   bind_lower α β x f b hb := by
     simp only [Set.mem_iUnion₂, Set.mem_iInter₂] at hb ⊢
     obtain ⟨a, ha, hba⟩ := hb
     intro o ho
-    exact o.bind_lower α β x f (Set.mem_biUnion (ha o ho) (hba o ho))
+    exact o.bind_lower α β x f (Set.mem_iUnion₂.mpr ⟨a, ha o ho, hba o ho⟩)
 
 /-- **Complete lattice** on `OverApproxObs m`.
 
@@ -415,21 +413,18 @@ noncomputable instance instOverApproxObsCompleteLattice
     {m : Type u → Type u} [Monad m] :
     CompleteLattice (OverApproxObs m) where
   le o1 o2 := ∀ α x, o1.obs α x ⊆ o2.obs α x
-  lt o1 o2 :=
-    (∀ α x, o1.obs α x ⊆ o2.obs α x) ∧ ¬ (∀ α x, o2.obs α x ⊆ o1.obs α x)
   le_refl _ _ _ := Set.Subset.refl _
   le_trans _ _ _ h1 h2 α x := Set.Subset.trans (h1 α x) (h2 α x)
   le_antisymm o1 o2 h1 h2 := by
     cases o1; cases o2
     congr 1; funext α x
     exact Set.Subset.antisymm (h1 α x) (h2 α x)
-  lt_iff_le_not_le _ _ := Iff.rfl
   /- ⊤: the Set.univ observer -/
   top := topOverApproxObs m
   le_top _ _ _ _ := Set.subset_univ _
   /- ⊥: intersection of all OverApproxObs -/
   bot := overApproxObs_sInf Set.univ
-  bot_le o α x := Set.biInter_subset_of_mem (Set.mem_univ o)
+  bot_le o α x := Set.iInter₂_subset o (Set.mem_univ o)
   /- Binary inf -/
   inf o1 o2 := {
     obs     := fun α x ↦ o1.obs α x ∩ o2.obs α x
@@ -437,16 +432,16 @@ noncomputable instance instOverApproxObsCompleteLattice
     bind_lower := fun α β x f b hb ↦ by
       simp only [Set.mem_iUnion₂, Set.mem_inter_iff] at hb ⊢
       obtain ⟨a, ⟨ha1, ha2⟩, hba1, hba2⟩ := hb
-      exact ⟨o1.bind_lower α β x f (Set.mem_biUnion ha1 hba1),
-             o2.bind_lower α β x f (Set.mem_biUnion ha2 hba2)⟩
+      exact ⟨o1.bind_lower α β x f (Set.mem_iUnion₂.mpr ⟨a, ha1, hba1⟩),
+             o2.bind_lower α β x f (Set.mem_iUnion₂.mpr ⟨a, ha2, hba2⟩)⟩
   }
   inf_le_left  _ _ _ _ := Set.inter_subset_left
   inf_le_right _ _ _ _ := Set.inter_subset_right
   le_inf _ _ _ h1 h2 α x := Set.subset_inter (h1 α x) (h2 α x)
   /- sInf: pointwise set-indexed intersection -/
   sInf := overApproxObs_sInf
-  sInf_le _ o ho α x := Set.biInter_subset_of_mem ho
-  le_sInf _ o ho α x := Set.subset_iInter₂ fun o' ho' ↦ ho o' ho' α x
+  isGLB_sInf s := ⟨fun o ho α x ↦ Set.iInter₂_subset o ho,
+                   fun o ho α x ↦ Set.subset_iInter₂ fun o' ho' ↦ ho o' ho' α x⟩
   /- Binary sup: inf of all upper bounds -/
   sup o1 o2 := overApproxObs_sInf { u | (∀ α x, o1.obs α x ⊆ u.obs α x) ∧
                                         (∀ α x, o2.obs α x ⊆ u.obs α x) }
@@ -455,14 +450,11 @@ noncomputable instance instOverApproxObsCompleteLattice
   le_sup_right o1 o2 α x :=
     Set.subset_iInter₂ fun u ⟨_, h⟩ ↦ h α x
   sup_le o1 o2 o3 h1 h2 α x :=
-    Set.biInter_subset_of_mem ⟨h1, h2⟩ |>.trans (Set.Subset.refl _)
+    Set.iInter₂_subset o3 ⟨h1, h2⟩
   /- sSup: inf of all upper bounds -/
   sSup s := overApproxObs_sInf { u | ∀ o ∈ s, ∀ α x, o.obs α x ⊆ u.obs α x }
-  le_sSup s o ho α x :=
-    Set.subset_iInter₂ fun u hu ↦ hu o ho α x
-  sSup_le s o ho α x :=
-    Set.biInter_subset_of_mem (fun o' ho' α' x' ↦ ho o' ho' α' x') |>.trans
-      (Set.Subset.refl _)
+  isLUB_sSup s := ⟨fun o ho α x ↦ Set.subset_iInter₂ fun u hu ↦ hu o ho α x,
+                   fun o ho α x ↦ Set.iInter₂_subset o (fun o' ho' α' x' ↦ ho o' ho' α' x')⟩
 
 /-- Under exact-pure, `obs(f <$> x) ⊆ f '' obs x`.
 
@@ -479,7 +471,7 @@ theorem lax_map_naturality
   rw [map_eq_bind]
   intro b hb
   obtain ⟨a, ha, hba⟩ := o.bind_lax α β x (fun a ↦ pure (f a)) hb
-  rw [pure_exact] at hba
+  rw [pure_exact β (f a)] at hba
   exact ⟨a, ha, (Set.mem_singleton_iff.mp hba).symm⟩
 
 end Silmaril.Effects.LaxObs

@@ -85,7 +85,7 @@ Proof: both sides equal
 theorem weightedBindUnion_map_hom
     {W V : Type u} [Monoid W] [Monoid V] (φ : W →* V)
     {α β : Type u} (sw : Set (α × W)) (F : α → Set (β × W)) :
-    (fun aw : α × W ↦ (aw.1, φ aw.2)) '' weightedBindUnion sw F =
+    (fun aw : β × W ↦ (aw.1, φ aw.2)) '' weightedBindUnion sw F =
     weightedBindUnion ((fun aw : α × W ↦ (aw.1, φ aw.2)) '' sw)
       (fun a ↦ (fun bw : β × W ↦ (bw.1, φ bw.2)) '' F a) := by
   ext ⟨b, v⟩
@@ -122,7 +122,7 @@ def LaxWeightedObserver.reindexByHom {m : Type u → Type u} {W V : Type u}
     calc (fun aw : _ × W ↦ (aw.1, φ aw.2)) '' obs.wobs (x >>= f)
         ⊆ (fun aw : _ × W ↦ (aw.1, φ aw.2)) '' weightedBindUnion (obs.wobs x)
                                                 (fun a ↦ obs.wobs (f a)) :=
-          Set.image_subset _ (obs.bind_lax x f)
+          Set.image_mono (obs.bind_lax x f)
       _ = weightedBindUnion ((fun aw : _ × W ↦ (aw.1, φ aw.2)) '' obs.wobs x)
                             (fun a ↦ (fun aw : _ × W ↦ (aw.1, φ aw.2)) '' obs.wobs (f a)) :=
           weightedBindUnion_map_hom φ _ _
