@@ -855,8 +855,29 @@ mention, collected in `Zstd/Complete/Defs.lean`:
   * the declarative buffer-byte and compressed-byte budgets;
   * the frame-work preflight result, which is computational.
 
-The relation does not mention reader success. Completeness for an arbitrary
-codec collection is not proved.
+The relation does not mention reader success.
+
+The mixed collection reader is complete too (`Mixed.readFileWith_complete`).
+For a caller-supplied collection, `readFileWith` reads every `WholeWireWith`
+witness with exactly its table and slots, given three things:
+
+* each entry is complete on a codec-local admission predicate
+  (`CheckedRecordCodec.CompleteOn`), for well-formed input and blocks inside
+  it. The file layout supplies both;
+* each entry is `Named`. The reader dispatches on the slot the record's own
+  `compression` field names, and naming makes that the witness's slot;
+* every record of the file is admitted by the entry its slot selects.
+
+Decoder selection needs no extra contract: the reader and the relation both
+take the first entry for an id. Soundness is not used.
+
+The built-in entries are complete and named:
+
+* LZ4_FRAME is complete on its body rope guard (`lz4Admitted`);
+* ZSTD is complete on the guards of `Zstd.Complete.Defs` (`zstdAdmitted`).
+
+So `readFileWith_standard_complete` covers the default collection.
+Uncompressed records need no admission.
 
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
 `Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The
