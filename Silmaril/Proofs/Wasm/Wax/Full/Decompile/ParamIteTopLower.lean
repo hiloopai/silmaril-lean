@@ -29,7 +29,10 @@ private theorem inside_none_run_self {α : Type} (k : LowerM α) (T : Typing)
     simp only at hret
     subst retLabel
     simp [inside, pushLabel, h, ReaderT.run, StateT.run, modify, modifyGet,
-      MonadStateOf.modifyGet, StateT.modifyGet]
+      MonadStateOf.modifyGet, StateT.modifyGet, bind, ReaderT.bind, StateT.bind,
+      get, getThe, MonadStateOf.get, StateT.get, pure, ReaderT.pure, StateT.pure,
+      Except.bind, Except.pure, liftM, monadLift, MonadLift.monadLift,
+      MonadLiftT.monadLift]
 
 theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
     {c a b : BTree} {ci ai bi : TypedInstr}
