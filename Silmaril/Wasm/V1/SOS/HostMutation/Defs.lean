@@ -1,5 +1,6 @@
 module
 public import Silmaril.Wasm.V1.SOS.CallerTransport.Thms
+public import Silmaril.Wasm.Execution.Core.Values
 
 @[expose] public section
 namespace Silmaril.Wasm.V1.SOS.HostMutation
