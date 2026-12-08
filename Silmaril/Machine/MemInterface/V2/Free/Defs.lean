@@ -104,16 +104,16 @@ def interp {M : Type → Type} [Monad M] [MonadInterface I M] :
 
 @[simp]
 theorem interp_ret {M : Type → Type} [Monad M] [MonadInterface I M] (a : A) :
-    interp (M := M) (.ret a) = pure a := rfl
+    interp (M := M) (.ret a) = pure a := by rfl
 
 @[simp]
 theorem interp_request {M : Type → Type} [Monad M] [MonadInterface I M]
     (c : I.Cmd) (k : I.Reply c → FreeI I A) :
     interp (M := M) (.request c k) =
-      MonadInterface.perform c >>= fun r => interp (k r) := rfl
+      MonadInterface.perform c >>= fun r => interp (k r) := by rfl
 
 /-- `interp` preserves `bind`. -/
-theorem interp_bind {M : Type → Type} [LawfulMonad M] [MonadInterface I M] :
+theorem interp_bind {M : Type → Type} [Monad M] [LawfulMonad M] [MonadInterface I M] :
     ∀ (m : FreeI I A) (f : A → FreeI I B),
       interp (M := M) (m >>= f) = interp m >>= fun a => interp (f a)
   | .ret a,        f => by simp [LawfulMonad.pure_bind]

@@ -55,11 +55,9 @@ def restrictHom {I J : Interface} (φ : I ⟶ J)
     restrict φ M ⟶ restrict φ N where
   fn   := f.fn
   comm := fun s c => by
-    simp only [restrict]
-    have h := f.comm s (φ.cmdMap c)
-    rw [show N.step (f.fn s) (φ.cmdMap c) =
-         Prod.map id f.fn (M.step s (φ.cmdMap c)) from h]
-    simp [Prod.map]
+    simp only [restrict, f.comm]
+    cases M.step s (φ.cmdMap c)
+    exact rfl
 
 /-- The restriction functor `StepCat J ⥤ StepCat I` induced by `φ : I ⟶ J`. -/
 def restrictFunctor {I J : Interface} (φ : I ⟶ J) : StepModel J ⥤ StepModel I where
@@ -95,13 +93,8 @@ def restrictHom {I J : Interface} (φ : I ⟶ J)
   map             := f.map
   isMonadMorphism := f.isMonadMorphism
   perform_comm    := fun c => by
-    simp only [restrict]
-    letI := A.instMonad; letI := A.instLawful
-    letI := B.instMonad; letI := B.instLawful
-    have hmm := f.isMonadMorphism
-    rw [hmm.bind_comm (A.perform (φ.cmdMap c)) _]
-    simp only [hmm.pure_comm]
-    rw [f.perform_comm (φ.cmdMap c)]
+    simp only [restrict, f.isMonadMorphism.bind_comm, f.isMonadMorphism.pure_comm,
+               f.perform_comm]
 
 /-- The restriction functor `MonadImplCat J ⥤ MonadImplCat I` induced by
 `φ : I ⟶ J`. -/
@@ -117,6 +110,8 @@ end MonadImpl
 /-! ## Typeclass restriction -/
 
 namespace MonadInterface
+
+open MonadImpl
 
 /-- Restrict a `MonadInterface J M` to a `MonadInterface I M` along `φ : I ⟶ J`.
 
