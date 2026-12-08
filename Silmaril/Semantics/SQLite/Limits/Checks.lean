@@ -3,7 +3,7 @@ module
 import Silmaril.Semantics.SQLite.Limits.Thms
 import Silmaril.Semantics.SQLite.Limits.Adapter.Compile.Thms
 import Silmaril.Semantics.SQLite.Limits.Adapter.HostParam.Defs
-import Silmaril.Semantics.SQLite.Limits.Config.Defs
+import Silmaril.Semantics.SQLite.Limits.Config.Thms
 
 /-!
 # Build checks for the SQLite Limits module
@@ -161,5 +161,32 @@ example : effectiveBound .zeroIsLiteral 0 = some 0 := rfl
 example : ({ column := 32767 } : LimitProfile).SourceAdmissible .sqlite3461 := by decide
 example : ¬ ({ column := 32768 } : LimitProfile).SourceAdmissible .sqlite3461 := by
   intro h; obtain ⟨_, h2, _⟩ := h; simp [SourceBounds.sqlite3461] at h2
+
+-- EffectiveWithinLimits: empty fragment always passes
+example (p : LimitProfile) : EffectiveWithinLimits FragmentMetrics.empty p :=
+  EffectiveWithinLimits.empty p
+
+-- Raw → Effective
+example (m : FragmentMetrics) (p : LimitProfile)
+    (h : WithinLimits m p) : EffectiveWithinLimits m p :=
+  h.toEffective
+
+-- Default profile: effective ↔ raw
+example (m : FragmentMetrics) :
+    EffectiveWithinLimits m .default ↔ WithinLimits m .default :=
+  effectiveWithinLimits_iff_default m
+
+-- Effective mono under Relaxes when bounds are positive
+example (m : FragmentMetrics) (s w : LimitProfile)
+    (h : EffectiveWithinLimits m s)
+    (rel : w.Relaxes s)
+    (he : 0 < s.exprDepth)
+    (hc : 0 < s.compoundSelect) :
+    EffectiveWithinLimits m w :=
+  h.mono_of_relaxes_pos rel he hc
+
+-- c33eb46a: variableNumber is zeroIsLiteral, so raw adapter suffices
+-- for effective semantics too (host-param effective = raw)
+example : LimitId.variableNumber.zeroPolicy = .zeroIsLiteral := rfl
 
 end ConfigChecks
