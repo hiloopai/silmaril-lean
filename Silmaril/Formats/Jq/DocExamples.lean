@@ -399,4 +399,63 @@ example :
 
 end InterpAndFormats
 
+/-! ## 12. Division (`/`), modulo (`%`), string splitting, and `/=`, `%=` assignments -/
+
+section DivModSplit
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+-- Exact terminating division, capped non-terminating division (`defaultDivPrecision := 16`), and zero divisor:
+#guard match run "[10 / 4, 1 / 8, -7 / 2]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [.num ⟨25, 1⟩, .num ⟨125, 3⟩, .num ⟨-35, 1⟩]]
+  | .error _ => false
+
+#guard match run "1 / 3" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [.num ⟨3333333333333333, 16⟩]
+  | .error _ => false
+
+#guard match run "1 / 0" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+
+-- Truncated integer modulo (`%`), zero divisor, string splitting (`/`), and `/=`, `%=`:
+#guard match run "[10 % 3, -10 % 3, 5.9 % 2.1]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum (-1), jNum 1]]
+  | .error _ => false
+
+#guard match run "10 % 0" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+
+#guard match run "[\"a,b,c\" / \",\", \"abc\" / \"\", \"\" / \",\"]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jArr [.str "a", .str "b", .str "c"],
+                                        jArr [.str "a", .str "b", .str "c"],
+                                        jArr []]]
+  | .error _ => false
+
+#guard match run ".a /= 4" (jObj [("a", jNum 10)]) with
+  | .ok out => out == Outcome.ok [jObj [("a", .num ⟨25, 1⟩)]]
+  | .error _ => false
+
+#guard match run ".a %= 3" (jObj [("a", jNum 10)]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jNum 1)]]
+  | .error _ => false
+
+#guard match run ".a /= \",\"" (jObj [("a", .str "x,y")]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jArr [.str "x", .str "y"])]]
+  | .error _ => false
+
+-- Kernel-checked `10 / 4` and `10 % 3` via `jq_eval`:
+example :
+    eval Env.empty jq"10 / 4" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) ⟨25, -1⟩) := by
+  jq_eval
+
+example :
+    eval Env.empty jq"10 % 3" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 1)) := by
+  jq_eval
+
+end DivModSplit
+
 end Silmaril.Formats.Jq.DocExamples

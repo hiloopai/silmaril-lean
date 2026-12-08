@@ -153,27 +153,30 @@ private def rfcDoc : Silmaril.Formats.Json.Tree.Rfc :=
 
 Numbers are represented as exact arbitrary-precision finite decimals `Num := { mantissa : Int,
 exponent : Int }` (`mantissa * 10^exponent`), with exact comparison (`Num.cmp`), arithmetic
-(`add`, `sub`, `mul`, `neg`), truncation toward zero (`truncInt`, for array indexing `.[n]`),
-and floor/ceiling (`floorInt`/`ceilInt`, for slicing `.[a:b]`). There is no IEEE-754 binary64
-truncation, `NaN`, or `Infinity` in this slice (`0.1 + 0.2 == 0.3` evaluates to `true`).
-Division (`/`) and modulo (`%`) are deferred and rejected at parse time.
+(`add`, `sub`, `mul`, `neg`), decimal long division (`div?`, bounded by `defaultDivPrecision := 16`
+fractional digits for non-terminating quotients), truncated integer modulo (`mod?`, C-style
+remainder with arbitrary-precision `Int` and no `int64` overflow), truncation toward zero
+(`truncInt`, for array indexing `.[n]`), and floor/ceiling (`floorInt`/`ceilInt`, for slicing
+`.[a:b]`). There is no IEEE-754 binary64 truncation, `NaN`, or `Infinity` (`0.1 + 0.2 == 0.3`
+evaluates to `true`, while `1 / 3` truncates to `0.3333333333333333` at 16 fractional digits
+rather than binary64 rounding).
 
 ### Feature scope (`featureChecklist`)
 
 | Category | Status | Details |
 | --- | --- | --- |
 | Path & stream basics | Supported | `.`, `.foo`, `."foo"`, `.[q]`, `.[a:b]` / `.[a:]` / `.[:b]`, `.[]`, `?`, chained postfix forms, null propagation, negative indices, string slicing |
-| Composition & precedence | Supported | `\|` (right-assoc) < `,` (left-assoc) < `//` (right-assoc) < `or` < `and` < comparisons < `+ -` < `*` < unary `-` < postfix |
+| Composition & precedence | Supported | `\|` (right-assoc) < `,` (left-assoc) < `//` (right-assoc) < `or` < `and` < comparisons < `+ -` < `* / %` < unary `-` < postfix |
 | Literals & constructors | Supported | `null`, `true`, `false`, numbers, JSON strings (`\uXXXX` + surrogate pairs), `[q]` / `[]`, `{...}` (shorthand `{a}`/`{"a"}`, computed keys `{(e): v}`, `DictExpr` `\|` in values, Cartesian product, last-wins duplicate keys) |
-| Control flow, comparisons & arithmetic | Supported | `empty`, `select(f)`, `if ... then ... elif ... else ... end` (optional `else` defaults to `.`), `//`, short-circuit `and`/`or`, `not`, `try ... catch ...`, total order `== != < <= > >=` (`null < false < true < number < string < array < object`), overloaded `+ - *` and unary `-` |
+| Control flow, comparisons & arithmetic | Diverges | `empty`, `select(f)`, `if ... then ... elif ... else ... end` (optional `else` defaults to `.`), `//`, short-circuit `and`/`or`, `not`, `try ... catch ...`, total order `== != < <= > >=` (`null < false < true < number < string < array < object`), overloaded `+ - * / %` and unary `-` (`/` splits strings; non-terminating `/` truncates at `defaultDivPrecision := 16` fractional digits instead of binary64) |
 | Core builtins, variables & destructuring | Supported | `not`, `type`, `length`, `keys`, `keys_unsorted`, `values`, `has(k)`, `map(f)`, `first(f)`, `last(f)`, `reverse`, `error` / `error(msg)`, external `$name` lookup via `Env`, lexical binding & destructuring (`E as $x \| B`, `[...]`, `{...}`, `{$a}`, `{$a: pat}`, `{(k): pat}`, alternative destructuring `?//` with `null` defaults, lexical shadowing) |
 | Stateful stream folds | Supported | `reduce E as P (init; update)` and `foreach E as P (init; update [; extract])` with full destructuring, multi-output updates/extracts, and `empty`-update `null` reset |
 | Scoped user-defined filters (`def`) | Diverges | `def f: ...; ...` and `def f(a; $b): ...; ...`: supports arity overloading, lexical closures, shadowing, call-by-name filter params (`f`), call-by-value params (`$x`), and bounded recursion with explicit call-depth fuel (`defaultCallFuel := 64`; **not** unbounded recursion — exceeding fuel returns `EvalError.callDepthExceeded`) |
-| Path tracking & updates (`JqPath`, `path`, `getpath`, `setpath`, `delpaths`, `del`, `\|=`, `=`, `+=`, `-=`, `*=`, `//=`) | Diverges | Typed `JqPath := List PathSeg` (`PathSeg.field` / `PathSeg.index`), `getPath` / `setPath` / `delPath` / `delPaths`, auto-vivification, null-padding, reverse-index multi-deletion, `\|= empty` deletion, and original-root RHS for `=`/`+=`/`-=`/`*=`/`//=`. **Limits:** slice path segments (`{"start","end"}`) and `/=`, `%=` are deferred (`ParseError.unsupported` for `/=`, `%=`) |
+| Path tracking & updates (`JqPath`, `path`, `getpath`, `setpath`, `delpaths`, `del`, `\|=`, `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `//=`) | Diverges | Typed `JqPath := List PathSeg` (`PathSeg.field` / `PathSeg.index`), `getPath` / `setPath` / `delPath` / `delPaths`, auto-vivification, null-padding, reverse-index multi-deletion, `\|= empty` deletion, and original-root RHS for `=`/`+=`/`-=`/`*=`/`/=`/`%=`/`//=`. **Limit:** slice path segments (`{"start","end"}`) are deferred |
 | Recursive descent (`..`, `recurse`, `recurse(f)`, `recurse(f; cond)`) with path tracking | Diverges | Pre-order DFS over containers integrated with `path(..)`, `.. \|= ...`, and `del(.. \| ...)`. Explicitly bounded by `defaultValueDepth` (`256`) for `..`/`recurse` (`recursePaths`/`recurseValues`) and `defaultCallFuel` (`64`) for `recurse(f)`/`recurse(f; cond)` (exceeding fuel returns `EvalError.callDepthExceeded`) |
 | String interpolation (`"...\(expr)..."`, `@fmt "...\(expr)..."`) & `@format` filters | Diverges | Supports `@text`, `@json`, `@base64`, `@base64d`, `@uri`, `@urid`, `@html`, `@csv`, `@tsv`, `@sh`, arbitrary nesting, and multi-output stream expansion. **Divergences:** `@base64d`/`@urid` enforce strict UTF-8 (`String.fromUTF8?`), and `@json` (and `@text` on non-strings) renders exact `Num` decimals |
-| Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
-| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `label`/`break`, division/modulo assignment (`/=`, `%=`), `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
+| Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`; `/` caps non-terminating quotients at `defaultDivPrecision := 16` fractional digits; `%` truncates toward zero with arbitrary-precision `Int`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
+| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `label`/`break`, `$__loc__`, regexes, math/date/I/O builtins, `input`/`inputs` |
 
 ### Typed `JqPath` API, path builtins, and update/assignment operators
 
@@ -189,10 +192,9 @@ operators:
 - **Update and assignment**:
   - `p |= f` evaluates `f` on each target value at `p`; when `f` yields `empty`, that path is **deleted**
     (matching `jq` 1.8.1 `.a |= empty` and `.[] |= (if ... then empty else ... end)`).
-  - `p = rhs` and compound `+=`, `-=`, `*=`, `//=` evaluate `rhs` against the **original root** input
-    (and support multi-output `rhs` streams for `=`).
-- **Limits**: slice path segments (`{"start": ..., "end": ...}`) are not yet supported; `/=` and `%=`
-  remain explicitly rejected with `ParseError.unsupported`.
+  - `p = rhs` and compound `+=`, `-=`, `*=`, `/=`, `%=`, `//=` evaluate `rhs` against the
+    **original root** input (and support multi-output `rhs` streams for `=`).
+- **Limit**: slice path segments (`{"start": ..., "end": ...}`) are not yet supported.
 
 ```lean
 -- Typed `JqPath` API directly on `Lean.Json`:
@@ -214,7 +216,7 @@ operators:
   | .ok out => out == Outcome.ok [jArr [jNum 20]]
   | .error _ => false
 
--- Update `|=` (including `|= empty` deletion) and original-root `=` / `+=` / `//=`:
+-- Update `|=` (including `|= empty` deletion) and original-root `=` / `+=` / `/=` / `%=` / `//=`:
 #guard match run ".[] |= (if . == 2 then empty else . * 10 end)" (jArr [jNum 1, jNum 2, jNum 3]) with
   | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 30]]
   | .error _ => false
@@ -224,11 +226,72 @@ operators:
 #guard match run ".a //= .b" (jObj [("a", .null), ("b", jNum 5)]) with
   | .ok out => out == Outcome.ok [jObj [("a", jNum 5), ("b", jNum 5)]]
   | .error _ => false
+```
 
--- Unsupported `/=` and `%=` remain rejected at parse time:
-#guard match parse ".a /= 2" with
-  | .error (.unsupported "update/assignment operator (/=)") => true
+### Division (`/`), modulo (`%`), string splitting, and `/=`, `%=` assignments
+
+- **Numeric division (`Num.div?`) and precision/capping policy**:
+  - Terminating decimal quotients within **`defaultDivPrecision := 16`** fractional digits are
+    computed **exactly** (`10 / 4 = 2.5`, `1 / 8 = 0.125`, `-7 / 2 = -3.5`).
+  - Non-terminating decimal quotients (such as `1 / 3`) **truncate** at `defaultDivPrecision`
+    (`16`) fractional digits (`0.3333333333333333`) — explicitly **not** IEEE-754 binary64
+    rounding.
+- **Truncated integer modulo (`Num.mod?`)**: truncates both operands toward zero and returns the
+  C-style remainder carrying the dividend's sign (`10 % 3 = 1`, `-10 % 3 = -1`, `10 % -3 = 1`,
+  `5.9 % 2.1 = 1`), using arbitrary-precision `Int` (no `int64` overflow).
+- **Zero-divisor behavior**: `x / 0` returns `EvalError.typeError "number and number cannot be
+  divided because the divisor is zero"`, and `x % y` where `truncInt y == 0` (including `10 % 0`
+  and `10 % 0.5`) returns `EvalError.typeError "number and number cannot be divided (remainder)
+  because the divisor is zero"`.
+- **String splitting (`/`) and assignments (`/=`, `%=`)**: `"a,b,c" / ","` splits into
+  `["a", "b", "c"]` (with `"" / "," = []` and `"abc" / "" = ["a", "b", "c"]` matching `jq` 1.8.1);
+  `.a /= 4`, `.a %= 3`, and `.a /= ","` follow the same overloaded `/` and `%` rules with
+  original-root RHS evaluation.
+
+```lean
+-- Exact terminating division, capped non-terminating division (`defaultDivPrecision := 16`), and zero divisor:
+#guard match run "[10 / 4, 1 / 8, -7 / 2]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [.num ⟨25, 1⟩, .num ⟨125, 3⟩, .num ⟨-35, 1⟩]]
+  | .error _ => false
+#guard match run "1 / 3" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [.num ⟨3333333333333333, 16⟩]
+  | .error _ => false
+#guard match run "1 / 0" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
   | _ => false
+
+-- Truncated integer modulo (`%`), zero divisor, string splitting (`/`), and `/=`, `%=`:
+#guard match run "[10 % 3, -10 % 3, 5.9 % 2.1]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum (-1), jNum 1]]
+  | .error _ => false
+#guard match run "10 % 0" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+#guard match run "[\"a,b,c\" / \",\", \"abc\" / \"\", \"\" / \",\"]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jArr [.str "a", .str "b", .str "c"],
+                                        jArr [.str "a", .str "b", .str "c"],
+                                        jArr []]]
+  | .error _ => false
+#guard match run ".a /= 4" (jObj [("a", jNum 10)]) with
+  | .ok out => out == Outcome.ok [jObj [("a", .num ⟨25, 1⟩)]]
+  | .error _ => false
+#guard match run ".a %= 3" (jObj [("a", jNum 10)]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jNum 1)]]
+  | .error _ => false
+#guard match run ".a /= \",\"" (jObj [("a", .str "x,y")]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jArr [.str "x", .str "y"])]]
+  | .error _ => false
+
+-- Kernel-checked `10 / 4` and `10 % 3` via `jq_eval`:
+example :
+    eval Env.empty jq"10 / 4" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) ⟨25, -1⟩) := by
+  jq_eval
+
+example :
+    eval Env.empty jq"10 % 3" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 1)) := by
+  jq_eval
 ```
 
 ### Recursive descent (`..`, `recurse`, `recurse(f)`, `recurse(f; cond)`) and explicit bounds
@@ -408,8 +471,8 @@ example :
 #guard match parse ".." with
   | .error (.unsupported "recursive descent (..)") => true
   | _ => false
-#guard match parse "1 / 2" with
-  | .error (.unsupported "division operator (/)") => true
+#guard match parse "$__loc__" with
+  | .error (.unsupported "$__loc__") => true
   | _ => false
 ```
 
