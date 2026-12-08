@@ -8,16 +8,13 @@ meta import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Defs
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallValid.Tests
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBytes.Thms
 
-/-! # Checks: `LCallBytes` on `LCallValid`'s `good` instance
+/-! # Public statements and a concrete round trip for `LCallBytes`
 
-`good` has two mutually recursive `i32` functions, `f` with one declared local and `g` with none,
-and distinct names. Every premise of `decode_render_lcAst` is discharged here:
-* typing, distinct names and `LCallBody`'s depth condition `hd` by `decide`, as in
-  `LCallPipeline/Tests`;
-* the declared-locals bound against the decoder's `maxLocals` by `decide`;
-* the `u32` section sizes from the kernel-evaluated contents of `lcPayload good`;
-* the code-section size after pinning the body bytes by `Emits` determinism, following
-  `SourceKTreesBytes/Tests`.
+The statement tests cover arbitrary function lists and the original named `hd` argument.
+`good` has two mutually recursive `i32` functions, `f` with one declared local and `g` with none.
+`decode_render_good` applies `decode_render_lcAst_total` with `typed_good` and uses `decide`
+for distinct names, the function count and the decoder's `maxLocals` bound. Kernel evaluation
+gives the section sizes. For the code section, `Emits` determinism fixes the body bytes first.
 
 `#guard` (interpreter only) also runs the writer and decoder on `lcOutput good` and compares the
 decoded Core module with `lcMod good` by `Bridge.moduleEq`, which is structural equality of Core
@@ -30,6 +27,33 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBytesTests
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full.Decompile.Param.LCallValidTests
 open Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame
+
+example : ∀ (fs : List (String × LCFn)), LCTyped fs → (fs.map Prod.fst).Nodup →
+    fs.length < 2 ^ 32 →
+    (∀ p ∈ fs, p.2.nl ≤ Silmaril.Wasm.Binary.Core.Decode.maxLocals) →
+    (funcContent (lcPayload fs)).length < 2 ^ 32 →
+    (exportContent (lcPayload fs)).length < 2 ^ 32 →
+    (∀ bbs, List.Forall₂ (fun c bb => Binary.Decode.Emits (Binary.expr c.body) bb)
+      (lcPayload fs).code bbs → (codeContent (lcPayload fs) bbs).length < 2 ^ 32) →
+    (nameContentBytes (multiNames (lcFns fs)) true).length + 5 < 2 ^ 32 →
+    ∃ s p b, Render.render (lcAst fs) = .ok s ∧ parseBytes s.toUTF8 = .ok p ∧
+      Pipeline.toOutput {} p = .ok (lcOutput fs) ∧ Binary.outputBytes (lcOutput fs) = .ok b ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (lcMod fs) :=
+  @decode_render_lcAst_total
+
+example (fs : List (String × LCFn)) (ht : LCTyped fs)
+    (hnd : (fs.map Prod.fst).Nodup) (hd : lcDepth fs + 3 ≤ Elab.dispatchFuel)
+    (hlen : fs.length < 2 ^ 32)
+    (hnl : ∀ p ∈ fs, p.2.nl ≤ Silmaril.Wasm.Binary.Core.Decode.maxLocals)
+    (hfun : (funcContent (lcPayload fs)).length < 2 ^ 32)
+    (hexp : (exportContent (lcPayload fs)).length < 2 ^ 32)
+    (hcode : ∀ bbs, List.Forall₂ (fun c bb => Binary.Decode.Emits (Binary.expr c.body) bb)
+      (lcPayload fs).code bbs → (codeContent (lcPayload fs) bbs).length < 2 ^ 32)
+    (hname : (nameContentBytes (multiNames (lcFns fs)) true).length + 5 < 2 ^ 32) :
+    ∃ s p b, Render.render (lcAst fs) = .ok s ∧ parseBytes s.toUTF8 = .ok p ∧
+      Pipeline.toOutput {} p = .ok (lcOutput fs) ∧ Binary.outputBytes (lcOutput fs) = .ok b ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (lcMod fs) :=
+  decode_render_lcAst fs ht hnd (hd := hd) hlen hnl hfun hexp hcode hname
 
 /-- The expression bytes the writer emits for the two bodies. -/
 def b₀ : List UInt8 := [32, 0, 32, 1, 65, 7, 16, 1, 106, 33, 2, 32, 2, 32, 0, 108, 11]
@@ -88,13 +112,12 @@ theorem resolve_decode_good : Resolve.module_ {} (multiLowered (lcFns good)) = .
     (by rw [multiNames_good, show (nameContentBytes namesGood true).length = 58 by kernel_rfl]
         decide)
 
-/-- **From WAX input to a decoded Core module** at this instance, every premise discharged, including the
-inherited `hd`. -/
+/-- From rendered WAX to `lcMod good` with every premise discharged. -/
 theorem decode_render_good : ∃ s p b, Render.render (lcAst good) = .ok s ∧
     parseBytes s.toUTF8 = .ok p ∧ Pipeline.toOutput {} p = .ok (lcOutput good) ∧
     Binary.outputBytes (lcOutput good) = .ok b ∧
     Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (lcMod good) :=
-  decode_render_lcAst good typed_good (by decide) (by decide) (by decide) (by decide)
+  decode_render_lcAst_total good typed_good (by decide) (by decide) (by decide)
     (by rw [show (funcContent (lcPayload good)).length = 3 by kernel_rfl]; decide)
     (by rw [show (exportContent (lcPayload good)).length = 9 by kernel_rfl]; decide) hcode_good
     (by rw [multiNames_good, show (nameContentBytes namesGood true).length = 58 by kernel_rfl]

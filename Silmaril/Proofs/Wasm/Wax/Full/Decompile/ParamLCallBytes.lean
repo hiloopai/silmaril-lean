@@ -108,8 +108,8 @@ theorem resolve_decode {fs : List (String × LCFn)}
   rw [output_eq hc] at hr hb
   exact ⟨hr, b, hb, by rw [hd, mod_eq hc hlen]⟩
 
-theorem decode_render (fs : List (String × LCFn)) (ht : LCTyped fs)
-    (hnd : (fs.map Prod.fst).Nodup) (hd : lcDepth fs + 3 ≤ Elab.dispatchFuel)
+theorem decode_render_total (fs : List (String × LCFn)) (ht : LCTyped fs)
+    (hnd : (fs.map Prod.fst).Nodup)
     (hlen : fs.length < 2 ^ 32)
     (hnl : ∀ p ∈ fs, p.2.nl ≤ Silmaril.Wasm.Binary.Core.Decode.maxLocals)
     (hfun : (funcContent (lcPayload fs)).length < 2 ^ 32)
@@ -120,7 +120,7 @@ theorem decode_render (fs : List (String × LCFn)) (ht : LCTyped fs)
     ∃ s p b, Render.render (lcAst fs) = .ok s ∧ parseBytes s.toUTF8 = .ok p ∧
       Pipeline.toOutput {} p = .ok (lcOutput fs) ∧ Binary.outputBytes (lcOutput fs) = .ok b ∧
       Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (lcMod fs) := by
-  obtain ⟨s, p, hr, hp, ho⟩ := toOutput_parseBytes_render_lcAst fs ht hnd hd
+  obtain ⟨s, p, hr, hp, ho⟩ := toOutput_parseBytes_render_lcAst_total fs ht hnd
   obtain ⟨-, b, hb, hdec⟩ :=
     resolve_decode (fun _ hq => ht.callsBelow hq) hlen hnl hfun hexp hcode hname
   exact ⟨s, p, b, hr, hp, ho, hb, hdec⟩
