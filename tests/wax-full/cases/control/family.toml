@@ -227,3 +227,35 @@ file = "dispatch_trailing_init.wax"
 expect = "accept"
 covers = ["dispatch", "non-null", "local-init", "inline-statement"]
 note = "A non-null local assigned in the trailing arm of a statement-level dispatch is initialized for the statements after it."
+
+[[case]]
+file = "dispatch_trailing_let.wax"
+expect = "accept"
+covers = ["dispatch", "scope", "holes", "operand-stack"]
+note = "The last written arm binds y from the enclosing stack and leaves both the binding and a value for the next statement."
+
+[[case]]
+file = "match_default_let.wax"
+expect = "accept"
+covers = ["match", "scope", "shadowing", "block"]
+note = "The default shadows an i32 parameter with an i64 until the enclosing block ends."
+
+[[case]]
+file = "nested_trailing_let.wax"
+expect = "accept"
+covers = ["dispatch", "match", "scope", "non-null", "local-init"]
+note = "A declaration in a nested match default is assigned in the trailing dispatch arm and read after the dispatch."
+
+[[case]]
+file = "reject_dispatch_earlier_let.wax"
+expect = "reject"
+error = "The variable 'y' is not bound."
+covers = ["dispatch", "scope"]
+note = "The earlier arm is inside a block even when it is the table's default target."
+
+[[case]]
+file = "reject_match_uninitialized_let.wax"
+expect = "reject"
+error = "The local variable 'y' has not been initialized."
+covers = ["match", "scope", "non-null", "local-init", "block"]
+note = "A match default declares y in the enclosing scope, but an assignment inside a nested block does not initialize it there."

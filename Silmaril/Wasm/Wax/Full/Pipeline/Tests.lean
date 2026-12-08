@@ -1480,6 +1480,13 @@ def inlineAccepted : List (String × String × String) := [
   ("#[export = \"f\"]\nfn f(x: i32) -> i32 {\n    5;\n    dispatch x [ 'a, else 'b ] {\n        'b: { }\n        'a: { 6; }\n    }\n    _ * _;\n}\n",
    "0061736d0100000001060160017f017f03020100070501016600000a1501130041050240024020000e0101000b0b41066c0b001e046e616d6501040100016602060100010001780309010002000161010162",
    "(func $f (export \"f\") (param $x i32) (result i32)\n  i32.const 5\n  block $a\n    block $b\n      local.get $x\n      br_table $a $b\n    end\n  end\n  i32.const 6\n  i32.mul\n)\n"),
+  -- A fresh binding in the last written dispatch arm or in a match default.
+  ("fn f() -> i32 { dispatch 0 [ else 'a ] { 'a: { let y = 7; } } y }\n",
+   "0061736d010000000105016000017f030201000a14011201017f024041000e00000b4107210020000b001b046e616d6501040100016602060100010001790306010001000161",
+   "(func $f (result i32)\n  (local $y i32)\n  block $a\n    i32.const 0\n    br_table $a\n  end\n  i32.const 7\n  local.set $y\n  local.get $y\n)\n"),
+  ("fn f(x: &?any) -> i32 { match x { _ => { let y = 7; } } y }\n",
+   "0061736d0100000001060160016e017f030201000a0c010a01017f4107210120010b0016046e616d650104010001660209010002000178010179",
+   "(func $f (param $x anyref) (result i32)\n  (local $y i32)\n  i32.const 7\n  local.set $y\n  local.get $y\n)\n"),
   -- A non-null local assigned in the trailing arm is initialized after the statement; a
   -- default-only match (its scrutinee typed, not emitted); a statement in a block with
   -- parameters, whose trailing arm's hole takes the block's argument.
@@ -1496,6 +1503,21 @@ def inlineAccepted : List (String × String × String) := [
   (compile {} src.toUTF8).toOption.map hex == some bin &&
   (compileWat {} .wax src.toUTF8).toOption == some wat &&
   (compileWat {} .plain src.toUTF8).toOption == some wat
+
+/-- A trailing binding stops at an enclosing block or operand boundary. A non-null
+declaration in the enclosing scope still needs an assignment there. Check the typing
+error in each mode so an unbound name cannot pass for an uninitialized local. -/
+def inlineScopeRejected : List (String × String) := [
+  ("fn f(r: &?any) -> i32 { match r { null => { dispatch 0 [ else 'a ] { 'a: { let y = 7; } } return y; } _ => {} } y }",
+   "unbound variable `y`"),
+  ("fn f() -> i32 { return (dispatch 0 [ else 'a ] { 'a: { let y = 7; } }, y); }",
+   "unbound variable `y`"),
+  ("fn f(r: &?any) -> i32 { return (match r { _ => { let y = 7; } }, y); }",
+   "unbound variable `y`"),
+  ("fn f(r: &any) -> &any { match r { _ => { let y: &any; do { y = r; } } } y }",
+   "The local variable 'y' has not been initialized.")]
+#guard inlineScopeRejected.all fun (src, msg) =>
+  (typingIn {} src).all fun err => err.any (·.endsWith msg)
 
 /-- Rejected by the reference with "This value remains on the stack.": a `dispatch` or
 `match` leaving a value as an operand (a `let` initializer, an operator's operand, a
