@@ -54,5 +54,21 @@
     "sha256": "2cc79726c3b5a2b12114d7f450b0a60ca26c78dfa48786d3c4975301971a86dc",
     "producer": "scripts/feather-v1-oracle/explicit_none.py: data bytes 8-23 from two-int32.feather (PyArrow 26.0.1); metadata built with the flatbuffers 25.12.19 Python builder, ForceDefaults(True), metadata_type = NONE stored for each column",
     "check": "PyArrow 26.0.1 reopens it as the two-int32 table"
+  },
+  "fixedWidth": {
+    "file": "fixed-width.feather",
+    "bytes": 728,
+    "sha256": "0cb01efb2b074f640fb5f92c1986b43e7c41fe486c57675d87d41e9eb4e31221",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "i8:int8",
+      "i16:int16",
+      "i64:int64",
+      "u8:uint8",
+      "u16:uint16",
+      "u32:uint32",
+      "u64:uint64"
+    ],
+    "rows": 3
   }
 }

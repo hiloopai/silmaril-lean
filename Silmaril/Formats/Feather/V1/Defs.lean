@@ -19,15 +19,20 @@ public structure AbstractTable where
   rows : List (List (Option (List UInt8)))
   deriving DecidableEq, Repr
 
-/-- The legacy `Type` values this dialect models: `INT8` (1), `INT16` (2),
-`INT32` (3), `INT64` (4) and `UTF8` (11). The other IDL types are not
-modelled. -/
+/-- The legacy `Type` values this dialect models: the signed integers `INT8`
+(1), `INT16` (2), `INT32` (3) and `INT64` (4), the unsigned integers `UINT8`
+(5), `UINT16` (6), `UINT32` (7) and `UINT64` (8), and `UTF8` (11). The other
+IDL types are not modelled. -/
 public inductive ValueType where
   | int32
   | utf8
   | int8
   | int16
   | int64
+  | uint8
+  | uint16
+  | uint32
+  | uint64
   deriving DecidableEq, Repr
 
 public inductive Encoding where
@@ -210,6 +215,10 @@ def decodeType : Nat → Except Error ValueType
   | 2 => pure .int16
   | 3 => pure .int32
   | 4 => pure .int64
+  | 5 => pure .uint8
+  | 6 => pure .uint16
+  | 7 => pure .uint32
+  | 8 => pure .uint64
   | 11 => pure .utf8
   | value => throw (.unsupportedType value)
 

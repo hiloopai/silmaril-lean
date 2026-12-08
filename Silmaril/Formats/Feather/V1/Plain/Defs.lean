@@ -67,10 +67,10 @@ def utf8Cell (input : KBytes) (array : PrimitiveArray) (start index : Nat) : Opt
 
 /-- The byte width of a modelled integer type. `utf8` has no fixed width. -/
 def intWidth : ValueType → Nat
-  | .int8 => 1
-  | .int16 => 2
-  | .int32 => 4
-  | .int64 => 8
+  | .int8 | .uint8 => 1
+  | .int16 | .uint16 => 2
+  | .int32 | .uint32 => 4
+  | .int64 | .uint64 => 8
   | .utf8 => 0
 
 /-- The types this profile admits as PLAIN columns. The shared carrier has

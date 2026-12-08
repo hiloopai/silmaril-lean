@@ -388,6 +388,34 @@ this file has no witness there (`not_plainMetadata`). The version lattice's
 `V1Point` is the CATEGORY-capable profile, and the CATEGORY and explicit-`NONE`
 fixtures enter `EitherPoint` with their projected tables.
 
+## Feather V1 fixed-width integer columns (physical layer)
+
+[`Feather.V1.Fixed`](../../Silmaril/Formats/Feather/V1/Fixed/Defs.lean) relates
+framed `FEA1` files to their physical columns. It does not use a table
+carrier. It admits PLAIN columns of the `feather.fbs` types `INT8`–`INT64`
+(codes 1–4) and `UINT8`–`UINT64` (codes 5–8), which the V1 dialect now models.
+For width `w`:
+
+* a validity bitmap exactly when `null_count > 0`, and `null_count` equal to
+  the null slots;
+* `paddedLength (w * length)` bytes of values, with value `i` read as the `w`
+  little-endian bytes at `w * i`;
+* `total_bytes` equal to the bitmap plus the padded values, and buffers
+  contiguous up to the metadata.
+
+Valid slots become Lean's own `Int8`–`Int64` or `UInt8`–`UInt64`, built with
+`ofNat`, so signed types are two's complement. `readFile` is proved sound. The
+kernel proves the PyArrow 26.0.1 fixture
+[`fixed-width.feather`](../../tests/formats/feather-v1/fixed-width.feather)
+yields exactly its seven columns, including each type's minimum and maximum,
+with nulls in place.
+
+The cross-format carrier sits behind `Scalar.toArrowValue`, which maps only
+`int32` today. `int32_adapter` proves that for `int32` columns it agrees with
+the nullable PLAIN profile's cells. These columns are not in the version
+lattice: the shared carrier has no cells for the other widths. Padding bytes
+and the explicit `NONE` tag are not constrained or admitted here.
+
 ## Coverage
 
 Status key:
@@ -426,6 +454,7 @@ to `Lz4.readFile` is not proved yet.
 | V1 CATEGORY columns: union tag 1, `CategoryMetadata` (levels, `ordered`), signed `INT8`/`INT16`/`INT32`/`INT64` indices, nullable, `utf8` levels after the indices | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, metadata and checker soundness, fixture with physical kinds), checker rejection of tag 2 | `V1.Category.Wire`, `readMetadata_sound`, `readFile_sound`, `Category.Examples.fixture_wire`, `timestampTag_rejected` |
 | V1 timestamp, date and time union metadata; CATEGORY with unsigned indices, non-`utf8` levels, null levels or other placements; explicit `NONE` in the PLAIN and INT32 subprofiles | [feather.fbs][v1fbs] | Unsupported | no `UnionWire` case; the `Category` profile restrictions |
 | V1 null-free PLAIN `int32` buffers, canonical writer layout | [feather.cc][v1cc] | Proof | `Int32.Wire`, `readPlainInt32_eq_ok_iff`, `fixture_wire_explicit` |
+| V1 fixed-width PLAIN `INT8`–`INT64`, `UINT8`–`UINT64`, nullable, to physical scalars | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture with extremes) | `V1.Fixed.Wire`, `Fixed.readFile_sound`, `Fixed.Examples.fixture_wire`; no table carrier yet |
 | V1 nullable PLAIN `int32` and `utf8` (validity bitmap, offsets, UTF-8 data), canonical writer layout | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture) | `V1.Plain.Wire`, `readPlain_sound`, `V1.Plain.Examples.fixture_wire` |
 | V1 dictionary encoding, other types, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError` in both V1 profiles |
 | V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |

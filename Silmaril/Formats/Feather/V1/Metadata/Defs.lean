@@ -43,6 +43,10 @@ def typeOfCode : Nat → Option ValueType
   | 2 => some .int16
   | 3 => some .int32
   | 4 => some .int64
+  | 5 => some .uint8
+  | 6 => some .uint16
+  | 7 => some .uint32
+  | 8 => some .uint64
   | 11 => some .utf8
   | _ => none
 

@@ -121,7 +121,7 @@ def MetadataAt {input : KBytes} (framing : LegacyFraming input) (table : Table)
 `INT32` and `INT64`. -/
 def indexType : ValueType → Bool
   | .int8 | .int16 | .int32 | .int64 => true
-  | .utf8 => false
+  | _ => false
 
 def indexWidth (array : PrimitiveArray) : Nat := Plain.intWidth array.type
 
