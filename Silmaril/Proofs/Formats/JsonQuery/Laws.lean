@@ -76,14 +76,14 @@ mutual
 
   theorem treeArrayToWire_wireArrayToTree :
       (xs : JsonWire.Syn JsonWire.Decimal .arr) → treeArrayToWire (wireArrayToTree xs) = xs
-    | .nil => rfl
+    | .nil => by simp [wireArrayToTree, treeArrayToWire]
     | .cons x xs => by
       simp [wireArrayToTree, treeArrayToWire, treeToWireAst_wireAstToTree x,
         treeArrayToWire_wireArrayToTree xs]
 
   theorem treeObjectToWire_wireObjectToTree :
       (xs : JsonWire.Syn JsonWire.Decimal .obj) → treeObjectToWire (wireObjectToTree xs) = xs
-    | .objNil => rfl
+    | .objNil => by simp [wireObjectToTree, treeObjectToWire]
     | .objCons k v xs => by
       simp [wireObjectToTree, treeObjectToWire, treeToWireAst_wireAstToTree v,
         treeObjectToWire_wireObjectToTree xs]
@@ -98,14 +98,14 @@ mutual
 
   theorem wireArrayToTree_treeArrayToWire :
       (xs : List Json.Tree.Rfc) → wireArrayToTree (treeArrayToWire xs) = xs
-    | [] => rfl
+    | [] => by simp [treeArrayToWire, wireArrayToTree]
     | x :: xs => by
       simp [treeArrayToWire, wireArrayToTree, wireAstToTree_treeToWireAst x,
         wireArrayToTree_treeArrayToWire xs]
 
   theorem wireObjectToTree_treeObjectToWire :
       (xs : List (Json.Units × Json.Tree.Rfc)) → wireObjectToTree (treeObjectToWire xs) = xs
-    | [] => rfl
+    | [] => by simp [treeObjectToWire, wireObjectToTree]
     | (k, v) :: xs => by
       simp [treeObjectToWire, wireObjectToTree, wireAstToTree_treeToWireAst v,
         wireObjectToTree_treeObjectToWire xs]
@@ -113,17 +113,17 @@ end
 
 /-! ## 2. `wireAstToTree` commutes with RFC 6901 resolution -/
 
-private theorem wireArrayToTree_eq_map (xs : JsonWire.Syn JsonWire.Decimal .arr) :
-    wireArrayToTree xs = xs.toList.map wireAstToTree := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [wireArrayToTree, RawSyn.toList, ih]
+private theorem wireArrayToTree_eq_map :
+    (xs : JsonWire.Syn JsonWire.Decimal .arr) →
+      wireArrayToTree xs = xs.toList.map wireAstToTree
+  | .nil => by simp [wireArrayToTree, RawSyn.toList]
+  | .cons x xs => by simp [wireArrayToTree, RawSyn.toList, wireArrayToTree_eq_map xs]
 
-private theorem wireObjectToTree_eq_map (xs : JsonWire.Syn JsonWire.Decimal .obj) :
-    wireObjectToTree xs = xs.toEntries.map (fun (k, v) => (k, wireAstToTree v)) := by
-  induction xs with
-  | objNil => rfl
-  | objCons k v xs ih => simp [wireObjectToTree, RawSyn.toEntries, ih]
+private theorem wireObjectToTree_eq_map :
+    (xs : JsonWire.Syn JsonWire.Decimal .obj) →
+      wireObjectToTree xs = xs.toEntries.map (fun (k, v) => (k, wireAstToTree v))
+  | .objNil => by simp [wireObjectToTree, RawSyn.toEntries]
+  | .objCons k v xs => by simp [wireObjectToTree, RawSyn.toEntries, wireObjectToTree_eq_map xs]
 
 private theorem lookupMembers_map_val {A B : Type} (f : A → B)
     (ms : List (String × A)) (key : String) :
@@ -170,12 +170,6 @@ theorem resolveStep_wireAstToTree (step : Nat) (a : JsonWire.Ast JsonWire.Decima
   | map entries =>
     simp only [wireAstToTree, JsonPointer.resolveStep, JsonPointer.JsonPointerView.view,
       wireObjectToTree_eq_map, List.map_map]
-    have hcomp :
-        (fun x : JsonWire.Units × JsonWire.Ast JsonWire.Decimal =>
-          (Jq.unitsToStringLossy x.1, wireAstToTree x.2)) =
-        (fun p : String × JsonWire.Ast JsonWire.Decimal => (p.1, wireAstToTree p.2)) ∘
-        (fun x : JsonWire.Units × JsonWire.Ast JsonWire.Decimal =>
-          (Jq.unitsToStringLossy x.1, x.2)) := rfl
     have hmap :
         (entries.toEntries.map fun x => (Jq.unitsToStringLossy x.1, wireAstToTree x.2)) =
         (entries.toEntries.map fun x => (Jq.unitsToStringLossy x.1, x.2)).map
@@ -183,9 +177,9 @@ theorem resolveStep_wireAstToTree (step : Nat) (a : JsonWire.Ast JsonWire.Decima
       rw [List.map_map]; rfl
     change (match JsonPointer.lookupMembers
         (entries.toEntries.map fun x => (Jq.unitsToStringLossy x.1, wireAstToTree x.2)) tok with
-      | .unique val => .ok val
-      | .missing => .error (.missingMember step tok)
-      | .duplicate count => .error (.duplicateMember step tok count)) = _
+      | .unique val => Except.ok val
+      | .missing => Except.error (.missingMember step tok)
+      | .duplicate count => Except.error (.duplicateMember step tok count)) = _
     rw [hmap, lookupMembers_map_val]
     cases JsonPointer.lookupMembers
         (entries.toEntries.map fun x => (Jq.unitsToStringLossy x.1, x.2)) tok <;>
@@ -213,17 +207,14 @@ theorem resolve_wireAstToTree (a : JsonWire.Ast JsonWire.Decimal) (ptr : JsonPoi
 theorem wireListOfList_toList {N : Type} (xs : List (JsonWire.Ast N)) :
     (wireListOfList xs).toList = xs := by
   induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [wireListOfList, RawSyn.toList, ih]
+  | nil => simp [wireListOfList, RawSyn.toList]
+  | cons x xs ih => simp [wireListOfList, ih]
 
 theorem alignedCarrier_leanJson : AlignedCarrier Lean.Json where
   view_object_iff v ms := by
     cases v <;> simp [JsonPointer.JsonPointerView.view, Jq.JsonCarrier.view]
   view_array_iff v xs := by
     cases v <;> simp [JsonPointer.JsonPointerView.view, Jq.JsonCarrier.view]
-    · constructor
-      · intro h; subst h; rfl
-      · intro h; exact Array.ext' h
 
 theorem alignedCarrier_jsonTreeRfc : AlignedCarrier Json.Tree.Rfc where
   view_object_iff v ms := by
@@ -265,6 +256,8 @@ theorem alignedCarrier_jsonWireAst : AlignedCarrier (JsonWire.Ast JsonWire.Decim
       · intro h; exact Array.ext' h
     | map _ => simp [JsonPointer.JsonPointerView.view, Jq.JsonCarrier.view]
 
+local instance : AlignedCarrier (JsonWire.Ast JsonWire.Decimal) := alignedCarrier_jsonWireAst
+
 private theorem unitsToStringLossy_go_charUnits_append (c : Char) (rest : JsonWire.Units) :
     Jq.unitsToStringLossy.go (JsonWire.charUnits c ++ rest) =
       c :: Jq.unitsToStringLossy.go rest := by
@@ -275,14 +268,16 @@ private theorem unitsToStringLossy_go_charUnits_append (c : Char) (rest : JsonWi
     have unit : (UInt16.ofNat c.toNat).toNat = c.toNat := UInt16.toNat_ofNat_of_lt' bmp
     have hhi : ¬ (0xD800 ≤ c.toNat ∧ c.toNat ≤ 0xDBFF) := by omega
     have hlo : ¬ (0xDC00 ≤ c.toNat ∧ c.toNat ≤ 0xDFFF) := by omega
+    simp only [List.singleton_append]
+    rw [Jq.unitsToStringLossy.go]
     have hhiB : (decide (0xD800 ≤ (UInt16.ofNat c.toNat).toNat) &&
         decide ((UInt16.ofNat c.toNat).toNat ≤ 0xDBFF)) = false := by
-      rw [unit]; cases h1 : decide (0xD800 ≤ c.toNat) <;> cases h2 : decide (c.toNat ≤ 0xDBFF) <;> simp_all
+      rw [unit, Bool.and_eq_false_iff, decide_eq_false_iff_not, decide_eq_false_iff_not]
+      omega
     have hloB : (decide (0xDC00 ≤ (UInt16.ofNat c.toNat).toNat) &&
         decide ((UInt16.ofNat c.toNat).toNat ≤ 0xDFFF)) = false := by
-      rw [unit]; cases h1 : decide (0xDC00 ≤ c.toNat) <;> cases h2 : decide (c.toNat ≤ 0xDFFF) <;> simp_all
-    simp only [List.singleton_append]
-    unfold Jq.unitsToStringLossy.go
+      rw [unit, Bool.and_eq_false_iff, decide_eq_false_iff_not, decide_eq_false_iff_not]
+      omega
     simp only [hhiB, hloB, Bool.false_eq_true, ↓reduceIte, unit, Char.ofNat_toNat]
   · rename_i supp
     let offset := c.toNat - 0x10000
@@ -304,7 +299,7 @@ private theorem unitsToStringLossy_go_charUnits_append (c : Char) (rest : JsonWi
       rw [hhiNat, hloNat]; dsimp [offset]; omega
     change Jq.unitsToStringLossy.go (UInt16.ofNat (0xD800 + offset / 0x400) ::
       UInt16.ofNat (0xDC00 + offset % 0x400) :: rest) = _
-    unfold Jq.unitsToStringLossy.go
+    rw [Jq.unitsToStringLossy.go]
     simp only [hhiB, hloB, ↓reduceIte, hrec, Char.ofNat_toNat]
 
 private theorem unitsToStringLossy_go_flatMap (cs : List Char) :
@@ -316,7 +311,7 @@ private theorem unitsToStringLossy_go_flatMap (cs : List Char) :
 
 theorem unitsToStringLossy_stringUnits (s : String) :
     Jq.unitsToStringLossy (JsonWire.stringUnits s) = s := by
-  unfold Jq.unitsToStringLossy JsonWire.stringUnits
+  dsimp only [Jq.unitsToStringLossy, JsonWire.stringUnits]
   rw [unitsToStringLossy_go_flatMap, String.ofList_toList]
 
 theorem lawfulJsonCarrier_jsonWireAst : Jq.LawfulJsonCarrier (JsonWire.Ast JsonWire.Decimal) where
@@ -332,30 +327,17 @@ theorem lawfulJsonCarrier_jsonWireAst : Jq.LawfulJsonCarrier (JsonWire.Ast JsonW
 private theorem decimalDigitChar_spec {d : Nat} (hd : d < 10) :
     '0' ≤ decimalDigitChar d ∧ decimalDigitChar d ≤ '9' ∧
     (decimalDigitChar d).toNat - '0'.toNat = d := by
-  have hvalid : '0'.toNat + d < 0xD800 := by
-    have : '0'.toNat = 48 := rfl
-    omega
-  have htoNat : (decimalDigitChar d).toNat = '0'.toNat + d := by
-    unfold decimalDigitChar
-    exact Char.toNat_ofNat_of_lt (Or.inl hvalid)
-  have h0 : '0'.toNat = 48 := rfl
-  have h9 : '9'.toNat = 57 := rfl
-  refine ⟨?_, ?_, by omega⟩
-  · change '0'.toNat ≤ (decimalDigitChar d).toNat; omega
-  · change (decimalDigitChar d).toNat ≤ '9'.toNat; omega
+  have hcases :
+      d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 4 ∨
+      d = 5 ∨ d = 6 ∨ d = 7 ∨ d = 8 ∨ d = 9 := by omega
+  rcases hcases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 private theorem decimalDigitChar_pos_ge_one {d : Nat} (h1 : 1 ≤ d) (h10 : d < 10) :
     '1' ≤ decimalDigitChar d := by
-  have hvalid : '0'.toNat + d < 0xD800 := by
-    have : '0'.toNat = 48 := rfl
-    omega
-  have htoNat : (decimalDigitChar d).toNat = '0'.toNat + d := by
-    unfold decimalDigitChar
-    exact Char.toNat_ofNat_of_lt (Or.inl hvalid)
-  have h0 : '0'.toNat = 48 := rfl
-  have h1c : '1'.toNat = 49 := rfl
-  change '1'.toNat ≤ (decimalDigitChar d).toNat
-  omega
+  have hcases :
+      d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 4 ∨
+      d = 5 ∨ d = 6 ∨ d = 7 ∨ d = 8 ∨ d = 9 := by omega
+  rcases hcases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 private theorem parseDigitsAux_append (acc : Nat) (xs ys : List Char) (v : Nat)
     (hx : JsonPointer.parseDigitsAux acc xs = .ok v) :
@@ -373,13 +355,14 @@ private theorem parseDigitsAux_append (acc : Nat) (xs ys : List Char) (v : Nat)
       exact ih _ hx
     · cases hx
 
-private theorem posDecimalDigitsAux_spec (n : Nat) :
-    ∀ (acc : List Char), 0 < n →
+private theorem posDecimalDigitsAux_spec :
+    ∀ (n : Nat) (acc : List Char), 0 < n →
       ∃ (c : Char) (rest : List Char),
         posDecimalDigitsAux n acc = c :: rest ∧
         (acc = [] →
           '1' ≤ c ∧ c ≤ '9' ∧
           JsonPointer.parseDigitsAux (c.toNat - '0'.toNat) rest = .ok n) := by
+  intro n
   induction n using Nat.strongRecOn with
   | ind n ih =>
     intro acc hpos
@@ -426,7 +409,9 @@ private theorem posDecimalDigitsAux_spec (n : Nat) :
         refine ⟨hc1, hc9, ?_⟩
         rw [parseDigitsAux_append _ r0 _ _ hparse]
         obtain ⟨hge0, hle9, hval⟩ := decimalDigitChar_spec hrem
-        simp only [JsonPointer.parseDigitsAux, hge0, hle9, Bool.and_self, ↓reduceIte, hval]
+        have h1 : decide ('0' ≤ decimalDigitChar ((m + 1) % 10)) = true := decide_eq_true hge0
+        have h2 : decide (decimalDigitChar ((m + 1) % 10) ≤ '9') = true := decide_eq_true hle9
+        simp only [JsonPointer.parseDigitsAux, h1, h2, Bool.and_self, ↓reduceIte, hval]
         have hrecomp : (m + 1) / 10 * 10 + (m + 1) % 10 = m + 1 := by omega
         rw [hrecomp]
 
@@ -435,14 +420,12 @@ theorem parseArrayToken_natToDecimalToken (n : Nat) :
   cases n with
   | zero => rfl
   | succ m =>
-    unfold natToDecimalToken JsonPointer.parseArrayToken
+    simp only [natToDecimalToken, JsonPointer.parseArrayToken]
     obtain ⟨c, rest, hdigits, hspec⟩ := posDecimalDigitsAux_spec (m + 1) [] (Nat.succ_pos m)
     obtain ⟨hc1, hc9, hparse⟩ := hspec rfl
     rw [hdigits, String.toList_ofList]
-    have hne_dash : ¬ (c = '-' ∧ rest = []) := by
-      intro ⟨h, _⟩; subst h; exact absurd hc1 (by decide)
-    have hne_zero : ¬ (c = '0' ∧ rest = []) := by
-      intro ⟨h, _⟩; subst h; exact absurd hc1 (by decide)
+    have hne_dash : c ≠ '-' := by
+      intro h; subst h; exact absurd hc1 (by decide)
     have hne_zero_c : c ≠ '0' := by
       intro h; subst h; exact absurd hc1 (by decide)
     have hcond : ('1' ≤ c && c ≤ '9') = true := by
@@ -451,7 +434,7 @@ theorem parseArrayToken_natToDecimalToken (n : Nat) :
     | nil =>
       split
       · contradiction
-      · rename_i h; injection h with h1; exact absurd h1 (by intro h'; exact hne_dash ⟨h', rfl⟩)
+      · rename_i h; injection h with h1; exact absurd h1 hne_dash
       · rename_i h; injection h with h1; exact absurd h1 hne_zero_c
       · rename_i h; injection h with h1; exact absurd h1 hne_zero_c
       · rename_i c' rest' h
@@ -473,6 +456,10 @@ theorem parseArrayToken_natToDecimalToken (n : Nat) :
 
 /-! ## 5. Scalar-Unicode UTF-16 ↔ `String` key correspondence -/
 
+private theorem char_toNat_ofNat_of_valid {n : Nat} (h : n.isValidChar) :
+    (Char.ofNat n).toNat = n := by
+  simp [Char.ofNat, h, Char.toNat]
+
 private theorem scalarUnicode_unitsToStringLossy_roundtrip (us : List UInt16) :
     JsonWire.scalarUnicode us = true →
     JsonWire.stringUnits (Jq.unitsToStringLossy us) = us := by
@@ -486,7 +473,7 @@ private theorem scalarUnicode_unitsToStringLossy_roundtrip (us : List UInt16) :
       cases us with
       | nil => rfl
       | cons u rest =>
-        unfold JsonWire.scalarUnicode at hsc
+        rw [JsonWire.scalarUnicode] at hsc
         by_cases hhi : 0xD800 ≤ u.toNat ∧ u.toNat ≤ 0xDBFF
         · have hhiB : (decide (0xD800 ≤ u.toNat) && decide (u.toNat ≤ 0xDBFF)) = true := by
             simp [hhi.1, hhi.2]
@@ -501,13 +488,15 @@ private theorem scalarUnicode_unitsToStringLossy_roundtrip (us : List UInt16) :
             have hgo : Jq.unitsToStringLossy.go (u :: v :: tail) =
                 Char.ofNat (0x10000 + (u.toNat - 0xD800) * 0x400 + v.toNat - 0xDC00) ::
                   Jq.unitsToStringLossy.go tail := by
-              unfold Jq.unitsToStringLossy.go
-              simp [hhiB, hloB]
-            have hcp : 0x10000 + (u.toNat - 0xD800) * 0x400 + v.toNat - 0xDC00 < 0x110000 := by omega
+              rw [Jq.unitsToStringLossy.go]
+              simp only [hhiB, hloB, ↓reduceIte]
+            have hvalid : (0x10000 + (u.toNat - 0xD800) * 0x400 + v.toNat - 0xDC00).isValidChar := by
+              unfold Nat.isValidChar
+              right; omega
             have hcharNat :
                 (Char.ofNat (0x10000 + (u.toNat - 0xD800) * 0x400 + v.toNat - 0xDC00)).toNat =
-                0x10000 + (u.toNat - 0xD800) * 0x400 + v.toNat - 0xDC00 := by
-              exact Char.toNat_ofNat_of_lt (Or.inr ⟨by omega, hcp⟩)
+                0x10000 + (u.toNat - 0xD800) * 0x400 + v.toNat - 0xDC00 :=
+              char_toNat_ofNat_of_valid hvalid
             have hcu :
                 JsonWire.charUnits (Char.ofNat (0x10000 + (u.toNat - 0xD800) * 0x400 + v.toNat - 0xDC00)) =
                 [u, v] := by
@@ -521,30 +510,39 @@ private theorem scalarUnicode_unitsToStringLossy_roundtrip (us : List UInt16) :
                 omega
               rw [hu', hv', UInt16.ofNat_toNat, UInt16.ofNat_toNat]
             have ihtail := ih tail.length (by simp at hlen; omega) tail rfl htail
-            unfold Jq.unitsToStringLossy JsonWire.stringUnits at ihtail ⊢
+            dsimp only [Jq.unitsToStringLossy, JsonWire.stringUnits] at ihtail ⊢
             rw [hgo, String.toList_ofList, List.flatMap_cons, hcu]
             simpa [String.toList_ofList] using ihtail
         · have hhiB : (decide (0xD800 ≤ u.toNat) && decide (u.toNat ≤ 0xDBFF)) = false := by
-            cases h1 : decide (0xD800 ≤ u.toNat) <;> cases h2 : decide (u.toNat ≤ 0xDBFF) <;> simp_all
-          simp only [hhiB, ↓reduceIte, Bool.and_eq_true, Bool.not_eq_true',
-            Bool.and_eq_false_iff, decide_eq_false_iff_not] at hsc
-          rcases hsc with ⟨hnotlo, hrest⟩
-          have hloB : (decide (0xDC00 ≤ u.toNat) && decide (u.toNat ≤ 0xDFFF)) = false := by
-            cases h1 : decide (0xDC00 ≤ u.toNat) <;> cases h2 : decide (u.toNat ≤ 0xDFFF) <;> simp_all
+            rw [Bool.and_eq_false_iff, decide_eq_false_iff_not, decide_eq_false_iff_not]
+            omega
+          simp only [hhiB, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true,
+            Bool.not_eq_true'] at hsc
+          rcases hsc with ⟨hloB, hrest⟩
+          have hnotlo : ¬ (0xDC00 ≤ u.toNat ∧ u.toNat ≤ 0xDFFF) := by
+            intro h
+            have : (decide (0xDC00 ≤ u.toNat) && decide (u.toNat ≤ 0xDFFF)) = true := by
+              simp [h.1, h.2]
+            rw [hloB] at this
+            cases this
           have hgo : Jq.unitsToStringLossy.go (u :: rest) =
               Char.ofNat u.toNat :: Jq.unitsToStringLossy.go rest := by
-            unfold Jq.unitsToStringLossy.go
-            simp [hhiB, hloB]
+            rw [Jq.unitsToStringLossy.go]
+            simp only [hhiB, hloB, Bool.false_eq_true, ↓reduceIte]
           have huLt : u.toNat < 0x10000 := u.toNat_lt
-          have hvalid : u.toNat < 0xD800 ∨ (0xDFFF < u.toNat ∧ u.toNat < 0x110000) := by omega
+          have hvalid : u.toNat.isValidChar := by
+            unfold Nat.isValidChar
+            by_cases hlt : u.toNat < 0xD800
+            · exact Or.inl hlt
+            · exact Or.inr ⟨by omega, by omega⟩
           have hcharNat : (Char.ofNat u.toNat).toNat = u.toNat :=
-            Char.toNat_ofNat_of_lt hvalid
+            char_toNat_ofNat_of_valid hvalid
           have hcu : JsonWire.charUnits (Char.ofNat u.toNat) = [u] := by
             unfold JsonWire.charUnits
             rw [hcharNat]
             simp [huLt]
           have ihrest := ih rest.length (by simp at hlen; omega) rest rfl hrest
-          unfold Jq.unitsToStringLossy JsonWire.stringUnits at ihrest ⊢
+          dsimp only [Jq.unitsToStringLossy, JsonWire.stringUnits] at ihrest ⊢
           rw [hgo, String.toList_ofList, List.flatMap_cons, hcu]
           simpa [String.toList_ofList] using ihrest
   exact hmain us.length us rfl
@@ -556,7 +554,7 @@ theorem unitsToStringLossy_eq_iff_of_scalarUnicode {k : JsonWire.Units} {s : Str
   · have hk : k = JsonWire.stringUnits s := by
       rw [← h]
       exact (scalarUnicode_unitsToStringLossy_roundtrip k hsc).symm
-    simp [h, hk]
+    simp [hk, unitsToStringLossy_stringUnits]
   · have hk : k ≠ JsonWire.stringUnits s := by
       intro heq
       apply h
@@ -575,9 +573,11 @@ private theorem foldl_lookupAssoc_none_of_filter_nil {V : Type}
   | cons p ps ih =>
     rcases p with ⟨k', v⟩
     by_cases hk : (k' == k) = true
-    · simp [hk] at h
+    · simp only [List.filter_cons, hk, ↓reduceIte] at h
+      cases h
     · have hkF : (k' == k) = false := Bool.eq_false_iff.mpr hk
-      simp [hkF] at h ⊢
+      simp only [List.filter_cons, hkF, Bool.false_eq_true, ↓reduceIte] at h
+      simp only [List.foldl_cons, hkF, Bool.false_eq_true, ↓reduceIte]
       exact ih h init
 
 theorem lookupMembers_unique_imp_lookupAssoc {V : Type}
@@ -605,12 +605,14 @@ theorem lookupMembers_unique_imp_lookupAssoc {V : Type}
       intro init hf
       rcases p with ⟨k'', v''⟩
       by_cases hk : (k'' == k) = true
-      · simp [hk] at hf ⊢
+      · simp only [List.filter_cons, hk, ↓reduceIte, List.cons.injEq, Prod.mk.injEq] at hf
         rcases hf with ⟨⟨_, hv⟩, hnil⟩
         subst hv
+        simp only [List.foldl_cons, hk, ↓reduceIte]
         exact foldl_lookupAssoc_none_of_filter_nil ps k hnil (some v'')
       · have hkF : (k'' == k) = false := Bool.eq_false_iff.mpr hk
-        simp [hkF] at hf ⊢
+        simp only [List.filter_cons, hkF, Bool.false_eq_true, ↓reduceIte] at hf
+        simp only [List.foldl_cons, hkF, Bool.false_eq_true, ↓reduceIte]
         exact ih init hf
   exact hgen ms none hfilt
 
@@ -646,7 +648,8 @@ theorem jq_of_pointer_index_inBounds {V : Type} [JsonPointer.JsonPointerView V] 
   · simp [JsonPointer.resolveStep, hview, parseArrayToken_natToDecimalToken, hlt]
   · have htrunc : Jq.Num.truncInt (.ofNat i) = Int.ofNat i := by
       simp [Jq.Num.truncInt, Jq.Num.ofNat, Jq.Num.scalePow10]
-    have hnotneg : ¬ (Int.ofNat i < 0) := by omega
+    have hnotneg : ¬ (Int.ofNat i < 0) := Int.not_lt.mpr (Int.ofNat_nonneg i)
+    have htoNat : (Int.ofNat i).toNat = i := rfl
     have hget : xs.toList[i]? = some xs[i] := by
       rw [List.getElem?_eq_getElem (by simpa using hlt)]
       rfl
@@ -655,7 +658,7 @@ theorem jq_of_pointer_index_inBounds {V : Type} [JsonPointer.JsonPointerView V] 
         Jq.indexByValue t idxVal false)) = Jq.Outcome.pure xs[i]
     rw [Jq.eval_identity, Jq.Outcome.bind_pure_left, Jq.eval_lit, Jq.Outcome.bind_pure_left]
     simp only [Jq.evalLiteral, Jq.indexByValue, hjqView, hnum, Jq.indexInt, htrunc, hnotneg,
-      ↓reduceIte, Int.toNat_ofNat, hget]
+      ↓reduceIte, htoNat, hget]
 
 /-! ## 8. Three-way `JsonWire.Path` / `JsonPathProfile` ↔ RFC 6901 ↔ `jq` on `JsonWire.Ast` -/
 
@@ -669,55 +672,47 @@ private theorem wire_num_ofInt_view (z : Int) :
   · simp [hz]; omega
   · simp [hz]; omega
 
-private theorem filter_entries_scalarUnicode {N : Type}
-    (entries : JsonWire.Syn N .obj) (name : String)
-    (hsc : AllKeysScalarUnicode entries) :
+private theorem filter_entries_scalarUnicode {N : Type} :
+    (entries : JsonWire.Syn N .obj) → (name : String) →
+    AllKeysScalarUnicode entries →
     (entries.toEntries.map fun (k, v) => (Jq.unitsToStringLossy k, v)).filter (fun p => p.1 == name) =
       (entries.toEntries.filter (fun e => e.1 == JsonWire.stringUnits name)).map
-        (fun (k, v) => (Jq.unitsToStringLossy k, v)) := by
-  induction entries with
-  | objNil => rfl
-  | objCons k v rest ih =>
-    rcases hsc with ⟨hk, _, hrest⟩
+        (fun (k, v) => (Jq.unitsToStringLossy k, v))
+  | .objNil, _, _ => rfl
+  | .objCons k v rest, name, ⟨hk, _, hrest⟩ => by
     simp only [RawSyn.toEntries, List.map_cons, List.filter_cons]
     rw [unitsToStringLossy_eq_iff_of_scalarUnicode hk]
-    cases h : (k == JsonWire.stringUnits name) <;> simp [ih hrest]
+    cases (k == JsonWire.stringUnits name) <;> simp [filter_entries_scalarUnicode rest name hrest]
 
-private theorem allKeysScalarUnicode_of_mem_toList {N : Type}
-    {xs : JsonWire.Syn N .arr} {i : Nat} {child : JsonWire.Ast N}
-    (hsc : AllKeysScalarUnicode xs) (hget : xs.toList[i]? = some child) :
-    AllKeysScalarUnicode child := by
-  induction xs generalizing i with
-  | nil => simp [RawSyn.toList] at hget
-  | cons x rest ih =>
-    rcases hsc with ⟨hx, hrest⟩
-    cases i with
-    | zero =>
-      simp [RawSyn.toList] at hget
-      subst hget
-      exact hx
-    | succ j =>
-      simp [RawSyn.toList] at hget
-      exact ih hrest hget
+private theorem allKeysScalarUnicode_of_mem_toList {N : Type} :
+    {xs : JsonWire.Syn N .arr} → {i : Nat} → {child : JsonWire.Ast N} →
+    AllKeysScalarUnicode xs → xs.toList[i]? = some child →
+    AllKeysScalarUnicode child
+  | .nil, _, _, _, hget => by simp [RawSyn.toList] at hget
+  | .cons x _, 0, _, ⟨hx, _⟩, hget => by
+    simp [RawSyn.toList] at hget
+    subst hget
+    exact hx
+  | .cons _ rest, i + 1, _, ⟨_, hrest⟩, hget => by
+    simp [RawSyn.toList] at hget
+    exact allKeysScalarUnicode_of_mem_toList hrest hget
 
-private theorem allKeysScalarUnicode_of_filter_entry {N : Type}
-    {entries : JsonWire.Syn N .obj} {p : JsonWire.Units × JsonWire.Ast N}
-    {pred : JsonWire.Units × JsonWire.Ast N → Bool}
-    (hsc : AllKeysScalarUnicode entries)
-    (hmem : p ∈ entries.toEntries.filter pred) :
-    AllKeysScalarUnicode p.2 := by
-  induction entries with
-  | objNil => simp [RawSyn.toEntries] at hmem
-  | objCons k v rest ih =>
-    rcases hsc with ⟨_, hv, hrest⟩
+private theorem allKeysScalarUnicode_of_filter_entry {N : Type} :
+    {entries : JsonWire.Syn N .obj} → {p : JsonWire.Units × JsonWire.Ast N} →
+    {pred : JsonWire.Units × JsonWire.Ast N → Bool} →
+    AllKeysScalarUnicode entries →
+    p ∈ entries.toEntries.filter pred →
+    AllKeysScalarUnicode p.2
+  | .objNil, _, _, _, hmem => by simp [RawSyn.toEntries] at hmem
+  | .objCons k v rest, p, pred, ⟨_, hv, hrest⟩, hmem => by
     simp only [RawSyn.toEntries, List.filter_cons] at hmem
     by_cases hp : pred (k, v) = true
     · simp only [hp, ↓reduceIte, List.mem_cons] at hmem
       rcases hmem with rfl | htail
       · exact hv
-      · exact ih hrest htail
+      · exact allKeysScalarUnicode_of_filter_entry hrest htail
     · simp only [hp, Bool.false_eq_true, ↓reduceIte] at hmem
-      exact ih hrest hmem
+      exact allKeysScalarUnicode_of_filter_entry hrest hmem
 
 theorem stepReaches_implies_pointer_and_jq
     {root child : JsonWire.Ast JsonWire.Decimal} {step : JsonStep}
@@ -780,9 +775,9 @@ theorem readStep_resolve_implies_jq
       have h1 : JsonWire.Path.resolve root [step] = .ok (some child) := by
         simp only [JsonWire.Path.resolve, RawJsonPath.resolveBy]
         change (match JsonWire.Path.resolveStep root step with
-          | .ok (some next) => .ok (some next)
-          | .ok none => .ok none
-          | .error e => .error e) = .ok (some child)
+          | Except.ok (some next) => Except.ok (some next)
+          | Except.ok none => Except.ok none
+          | Except.error e => Except.error e) = Except.ok (some child)
         simpa [JsonPathProfile.resolveStep] using hres
       have hreaches := JsonWire.Path.resolve_eq_ok_some_iff.mp h1
       cases hreaches with
@@ -800,7 +795,7 @@ theorem readStep_resolve_implies_jq
       split at hres
       · rename_i hle
         have hget : elems.toList[elems.toList.length - d.val]? = some child :=
-          Option.some.inj (Except.ok.inj hres)
+          Except.ok.inj hres
         have hchildSc : AllKeysScalarUnicode child :=
           allKeysScalarUnicode_of_mem_toList hsc hget
         have hnum := wire_num_ofInt_view (-Int.ofNat d.val)
@@ -861,33 +856,33 @@ private theorem eval_foldl_jsonStep {V : Type} [Jq.JsonCarrier V]
     (env : Jq.Env V) (path : JsonPath) (base : Jq.Expr) (v : V) :
     Jq.eval env (path.foldl jsonStepToJqExpr base) v =
       (Jq.eval env base v).bind (fun u => Jq.eval env (jsonPathToJqExpr path) u) := by
-  induction path generalizing base with
+  induction path generalizing base v with
   | nil =>
     simp [jsonPathToJqExpr, Jq.eval_identity, Jq.Outcome.bind_pure_right]
   | cons step rest ih =>
     simp only [List.foldl_cons]
-    rw [ih (jsonStepToJqExpr base step), eval_jsonStepToJqExpr_bind, Jq.Outcome.bind_assoc]
+    rw [ih (jsonStepToJqExpr base step) v, eval_jsonStepToJqExpr_bind, Jq.Outcome.bind_assoc]
     congr 1
     funext u
     unfold jsonPathToJqExpr
     simp only [List.foldl_cons]
-    rw [ih (jsonStepToJqExpr .identity step)]
+    rw [ih (jsonStepToJqExpr .identity step) u]
 
 private theorem eval_foldl_readStep {V : Type} [Jq.JsonCarrier V]
     (env : Jq.Env V) (path : JsonPathProfile.ReadPath) (base : Jq.Expr) (v : V) :
     Jq.eval env (path.foldl readStepToJqExpr base) v =
       (Jq.eval env base v).bind (fun u => Jq.eval env (readPathToJqExpr path) u) := by
-  induction path generalizing base with
+  induction path generalizing base v with
   | nil =>
     simp [readPathToJqExpr, Jq.eval_identity, Jq.Outcome.bind_pure_right]
   | cons rstep rest ih =>
     simp only [List.foldl_cons]
-    rw [ih (readStepToJqExpr base rstep), eval_readStepToJqExpr_bind, Jq.Outcome.bind_assoc]
+    rw [ih (readStepToJqExpr base rstep) v, eval_readStepToJqExpr_bind, Jq.Outcome.bind_assoc]
     congr 1
     funext u
     unfold readPathToJqExpr
     simp only [List.foldl_cons]
-    rw [ih (readStepToJqExpr .identity rstep)]
+    rw [ih (readStepToJqExpr .identity rstep) u]
 
 theorem three_way_of_wirePath_reaches
     {root target : JsonWire.Ast JsonWire.Decimal} {path : JsonPath}
