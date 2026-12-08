@@ -343,12 +343,19 @@ theorem eval_builtin_eq (env : Env V) (name : String) (args : List Expr) (v : V)
               | .string s => Outcome.fail (.userError s)
               | _ => Outcome.fail (.userError (typeName msgVal))
           | _ => Outcome.fail (.unknownBuiltin name 1)
-        | _ => Outcome.fail (.unknownBuiltin name args.length) := rfl
+        | _ => Outcome.fail (.unknownBuiltin name args.length) := by
+  cases args with
+  | nil => rfl
+  | cons a as =>
+    cases as with
+    | nil => rfl
+    | cons _ _ => rfl
 
 @[jq_eval] theorem eval_builtin_0_step (env : Env V) (name : String) (v : V)
     (h : env.lookupFunc? name 0 = none) :
     eval env (.builtin name []) v = evalNullaryBuiltin name v := by
-  rw [eval_builtin_eq, h]
+  rw [eval_builtin_eq]
+  simp only [List.length_nil, h]
 
 @[jq_eval] theorem eval_builtin_map_step (env : Env V) (arg : Expr) (v : V)
     (h : env.lookupFunc? "map" 1 = none) :
@@ -361,7 +368,8 @@ theorem eval_builtin_eq (env : Env V) (name : String) (args : List Expr) (v : V)
         match mapped.error? with
         | some e => Outcome.fail e
         | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs) := by
-  rw [eval_builtin_eq, h]
+  rw [eval_builtin_eq]
+  simp only [List.length_cons, List.length_nil, Nat.zero_add, h]
 
 @[jq_eval] theorem eval_builtin_has_step (env : Env V) (arg : Expr) (v : V)
     (h : env.lookupFunc? "has" 1 = none) :
@@ -375,7 +383,8 @@ theorem eval_builtin_eq (env : Env V) (name : String) (args : List Expr) (v : V)
           Outcome.pure (JsonCarrier.mkBool ok)
         | _, _ =>
           Outcome.fail (.typeError s!"Cannot check whether {typeName v} has a {typeName k} key")) := by
-  rw [eval_builtin_eq, h]
+  rw [eval_builtin_eq]
+  simp only [List.length_cons, List.length_nil, Nat.zero_add, h]
 
 @[jq_eval] theorem eval_builtin_error1_step (env : Env V) (arg : Expr) (v : V)
     (h : env.lookupFunc? "error" 1 = none) :
@@ -384,7 +393,8 @@ theorem eval_builtin_eq (env : Env V) (name : String) (args : List Expr) (v : V)
         match JsonCarrier.view msgVal with
         | .string s => Outcome.fail (.userError s)
         | _ => Outcome.fail (.userError (typeName msgVal))) := by
-  rw [eval_builtin_eq, h]
+  rw [eval_builtin_eq]
+  simp only [List.length_cons, List.length_nil, Nat.zero_add, h]
 
 @[jq_eval] theorem eval_userFunc_step (env : Env V) (name : String) (args : List Expr) (v : V)
     (fnName : String) (params : List Param) (body : Expr)
