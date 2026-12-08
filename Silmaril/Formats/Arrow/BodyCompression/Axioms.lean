@@ -19,3 +19,7 @@ open Silmaril.Formats.Arrow.BodyCompression in
 #print axioms readBatch_complete_of_names
 open Silmaril.Formats.Arrow.BodyCompression in
 #print axioms schemaNameBytes_of_readSchema
+open Silmaril.Formats.Arrow.BodyCompression in
+#print axioms readBuffers_complete_of_charge
+open Silmaril.Formats.Arrow.BodyCompression in
+#print axioms readBatch_complete_of_charge

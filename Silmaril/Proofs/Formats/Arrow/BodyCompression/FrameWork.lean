@@ -17,26 +17,26 @@ open Silmaril.Formats.Compression.Zstd
 open Silmaril.Formats.Compression.Zstd.CheckedFrame
 
 /-- Componentwise order of charges. -/
-private def Le (a b : FrameWork) : Prop :=
+def Le (a b : FrameWork) : Prop :=
   a.blocks ≤ b.blocks ∧ a.history ≤ b.history ∧ a.entropy ≤ b.entropy
 
-private theorem le_refl (a : FrameWork) : Le a a := ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_refl _⟩
+theorem le_refl (a : FrameWork) : Le a a := ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_refl _⟩
 
-private theorem le_trans {a b c : FrameWork} (ab : Le a b) (bc : Le b c) : Le a c :=
+theorem le_trans {a b c : FrameWork} (ab : Le a b) (bc : Le b c) : Le a c :=
   ⟨Nat.le_trans ab.1 bc.1, Nat.le_trans ab.2.1 bc.2.1, Nat.le_trans ab.2.2 bc.2.2⟩
 
-private theorem fits_of_le {limits : BodyCompression.Limits} {a b : FrameWork} (le : Le a b)
+theorem fits_of_le {limits : BodyCompression.Limits} {a b : FrameWork} (le : Le a b)
     (fits : b.Fits limits) : a.Fits limits :=
   ⟨Nat.le_trans le.1 fits.1, Nat.le_trans le.2.1 fits.2.1, Nat.le_trans le.2.2 fits.2.2⟩
 
-private theorem le_chargeBlock (limits : BodyCompression.Limits) (header : Header)
+theorem le_chargeBlock (limits : BodyCompression.Limits) (header : Header)
     (declared retained : Nat)
     (block : BlockHeader) (work : FrameWork) :
     Le work (chargeBlock limits header declared retained block work) := by
   simp only [Le, chargeBlock]
   omega
 
-private theorem le_chargeChain (limits : BodyCompression.Limits) (header : Header)
+theorem le_chargeChain (limits : BodyCompression.Limits) (header : Header)
     (declared : Nat) :
     ∀ (blocks : List BlockHeader) (retained : Nat) (work : FrameWork),
       Le work (chargeChain limits header declared blocks retained work)

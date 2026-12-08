@@ -832,9 +832,21 @@ such a chain after its header (`frameWire_headerChain`), with raw, RLE and
 compressed blocks up to the last block. On the chain, the scanner succeeds
 exactly when `chargeChain` fits, and then returns it (`scan_iff`).
 
-Lifting this to `measureFrameWork` over a buffer's plans is still to do. It
-needs the scanner's start, the header parsed from the bounded prefix, to be
-the frame's own header and block offset.
+Over a buffer's plans this is lifted to `measureFrameWork`. For a ZSTD
+buffer of the relation, the bounded `framePrefix` is the magic number and
+exactly the frame-header bytes. A successful `parseHeader` reads exactly its
+header bytes, and `openFrame` on that prefix recovers the frame's own header
+with an empty suffix. So the scan starts at the first block, over exactly the
+block bytes. Empty and passthrough plans add nothing.
+
+`PlansCharge` accumulates the frame charges in plan order, declaratively.
+Every `BuffersWire` has one (`plansCharge_exists`), and `measureFrameWork`
+succeeds exactly when it fits, returning it (`measureFrameWork_iff`,
+`frameWork_iff`). `readBuffers_complete_of_charge` and
+`readBatch_complete_of_charge` replace the computational frame-work premise
+by that fit, and their name budget is declarative too. The Feather file and
+collection theorems still state the computational premise. Lifting them is
+separate.
 
 The record reader is complete over `BatchWire` too
 (`BodyCompression.readBatch_complete`). It returns the witness's fields,

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Arrow.BodyCompression.FrameWork.Defs
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.FrameWork
+import Silmaril.Proofs.Formats.Arrow.BodyCompression.MeasureFrameWork
 
 /-! # The scanner computes the declarative frame-work charge
 
@@ -13,9 +14,12 @@ On one frame:
 * on such a chain, `Internal.scanFrameWork` succeeds exactly when
   `chargeChain` fits the limits, and then returns it (`scan_iff`).
 
-The lift to `Internal.measureFrameWork` over a buffer's plans is separate. It
-must also relate the scanner's start (the frame header parsed from the
-bounded prefix) to the frame's header and block offset. -/
+Over a buffer's plans, `Internal.measureFrameWork` accumulates the charge of
+each ZSTD plan's frame in plan order, starting from the frame header parsed
+from the bounded prefix. For buffers of `BuffersWire`, that prefix parse
+recovers the frame's own header and the exact block offset. So the plans have
+a declarative charge (`plansCharge_exists`), and `measureFrameWork` succeeds
+exactly when it fits, returning it (`measureFrameWork_iff`). -/
 
 public section
 
@@ -57,5 +61,25 @@ theorem frameWire_headerChain {limits : Huffman.Limits} {input output : List UIn
     ∃ frameData blocks headers, input = magic ++ frameData ∧
       parseHeader frameData = some (header, blocks) ∧ HeaderChain header blocks headers :=
   Proofs.Formats.Arrow.BodyCompression.FrameWork.frameWire_headerChain wire
+
+theorem plansCharge_exists {limits : Limits} {body : KBytes} {wires : List Buffer}
+    {buffers : List ExpandedBuffer} (wire : BuffersWire limits body wires buffers) :
+    ∃ work, PlansCharge limits body (buffers.map (·.plan)) {} work :=
+  Proofs.Formats.Arrow.BodyCompression.MeasureFrameWork.plansCharge_exists wire
+
+theorem measureFrameWork_iff {limits : Limits} {body : KBytes} {wires : List Buffer}
+    {buffers : List ExpandedBuffer} (wire : BuffersWire limits body wires buffers)
+    {work result : FrameWork} (charge : PlansCharge limits body (buffers.map (·.plan)) {} work) :
+    Internal.measureFrameWork limits body (buffers.map (·.plan)) = .ok result ↔
+      work.Fits limits ∧ result = work :=
+  Proofs.Formats.Arrow.BodyCompression.MeasureFrameWork.measureFrameWork_iff wire charge
+
+/-- The computed frame-work admission of a buffer list of the relation is
+the declarative one. -/
+theorem frameWork_iff {limits : Limits} {body : KBytes} {wires : List Buffer}
+    {buffers : List ExpandedBuffer} (wire : BuffersWire limits body wires buffers) :
+    (∃ work, Internal.measureFrameWork limits body (buffers.map (·.plan)) = .ok work) ↔
+      ∀ work, PlansCharge limits body (buffers.map (·.plan)) {} work → work.Fits limits :=
+  Proofs.Formats.Arrow.BodyCompression.MeasureFrameWork.frameWork_iff wire
 
 end Silmaril.Formats.Arrow.BodyCompression

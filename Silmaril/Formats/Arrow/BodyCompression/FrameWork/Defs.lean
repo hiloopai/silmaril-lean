@@ -100,4 +100,26 @@ def Internal.FrameWork.Fits (limits : Limits) (work : FrameWork) : Prop :=
   work.blocks ≤ limits.blocks ∧ work.history ≤ limits.historyWork ∧
     work.entropy ≤ limits.entropyWork
 
+/-- The frame-work charge of a buffer's plans, accumulated in plan order.
+An empty or `-1` passthrough plan adds nothing. A ZSTD plan adds the charge
+of its frame: the payload is the magic number and the frame data, the frame
+header parses from that, and the block headers after it form a chain. The
+relation is stated on the payload bytes and the frame parse alone. -/
+inductive PlansCharge (limits : Limits) (body : KBytes) :
+    List BufferPlan → FrameWork → FrameWork → Prop where
+  | nil (work : FrameWork) : PlansCharge limits body [] work work
+  | other {plan : BufferPlan} {plans : List BufferPlan} {work final : FrameWork} :
+      (∀ declared, plan.encoding ≠ .zstd declared) →
+      PlansCharge limits body plans work final →
+      PlansCharge limits body (plan :: plans) work final
+  | frame {plan : BufferPlan} {plans : List BufferPlan} {declared : Nat}
+      {frameData blocks : List UInt8} {header : Header} {headers : List BlockHeader}
+      {work final : FrameWork} :
+      plan.encoding = .zstd declared →
+      (payload body plan.wire).toList = magic ++ frameData →
+      parseHeader frameData = some (header, blocks) →
+      HeaderChain header blocks headers →
+      PlansCharge limits body plans (chargeChain limits header declared headers 0 work) final →
+      PlansCharge limits body (plan :: plans) work final
+
 end Silmaril.Formats.Arrow.BodyCompression
