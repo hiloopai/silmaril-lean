@@ -1,0 +1,11 @@
+{
+  "producer": "PyArrow 26.0.1",
+  "writer": "pyarrow.feather.write_feather",
+  "version": 1,
+  "compression": "uncompressed",
+  "file": "two-int32.feather",
+  "bytes": 232,
+  "sha256": "d2d427e329f8e6f52c8b2a2aa16d929901ff1bef9675b2c2eb784931d1903c6c",
+  "schema": ["a:int32", "b:int32"],
+  "rows": 2
+}
