@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Semantics.Evaluator.Defs
+public import Cslib.Foundations.Control.Monad.IsMonadHom
 import Silmaril.Proofs.Semantics.Evaluator.Morphism
 
 /-!
@@ -21,6 +22,21 @@ import Silmaril.Proofs.Semantics.Evaluator.Morphism
 ## Error and UB transport
 
 * `TransportsError` and `TransportsUB` compose through morphism composition.
+
+## Cslib.IsMonadHom compatibility
+
+`IsMonadMorphism` and `Cslib.IsMonadHom` are equivalent given `LawfulMonad`:
+
+* `toIsMonadHom`: `IsMonadMorphism m n φ → Cslib.IsMonadHom m n φ`
+  (needs `LawfulMonad m` and `LawfulMonad n` to derive applicative/functor laws).
+* `ofIsMonadHom`: `Cslib.IsMonadHom m n φ → IsMonadMorphism m n φ`
+  (unconditional; extracts `map_pure` and `map_bind`).
+
+**Why a separate class:** `IsMonadMorphism` is a **class** (instance-resolved
+identity, composition, and transport) whereas `Cslib.IsMonadHom` is a
+**structure** (explicitly passed). The class status enables automatic
+composition of morphism proofs and the evaluator-specific extension hierarchy
+(`TransportsError`, `TransportsUB`, `IsEvalMorphism`).
 -/
 
 public section
@@ -151,5 +167,26 @@ instance instLawfulErrorExceptSum : LawfulError (Except (ε ⊕ ρ)) ε where
 /-- `Except (ε ⊕ ρ)` satisfies the UB-is-left-zero law. -/
 instance instLawfulUBExceptSum : LawfulUB (Except (ε ⊕ ρ)) ρ where
   signalUB_bind _ _ := rfl
+
+-- ============================================================
+-- § 8. Cslib.IsMonadHom compatibility
+-- ============================================================
+
+/-- Convert an `IsMonadMorphism` to `Cslib.IsMonadHom`. Requires `LawfulMonad`
+on both sides so that `Cslib.IsMonadHom.mk'` can derive the applicative and
+functor preservation laws from `map_pure` and `map_bind`. -/
+theorem IsMonadMorphism.toIsMonadHom [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
+    (φ : MonadMorphism m n) [hφ : IsMonadMorphism m n φ] :
+    Cslib.IsMonadHom m n φ :=
+  .mk' hφ.map_pure hφ.map_bind
+
+/-- Convert a `Cslib.IsMonadHom` to `IsMonadMorphism`. No lawfulness required:
+`IsMonadMorphism` only needs `map_pure` and `map_bind`, both of which
+`Cslib.IsMonadHom` carries (the former via `IsApplicativeHom`). -/
+theorem IsMonadMorphism.ofIsMonadHom [Monad m] [Monad n]
+    {φ : MonadMorphism m n} (h : Cslib.IsMonadHom m n φ) :
+    IsMonadMorphism m n φ where
+  map_pure := h.map_pure
+  map_bind := h.map_bind
 
 end Silmaril.Semantics.Evaluator

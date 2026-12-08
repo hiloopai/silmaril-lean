@@ -25,6 +25,43 @@ The key observation function: given an evaluator in `Except (ε ⊕ ρ)`, runnin
 it yields `Except.ok result`, `Except.error (.inl e)` for a typed error, or
 `Except.error (.inr r)` for typed UB. The position and kind of errors/UB are
 explicit in the `ε ⊕ ρ` sum.
+
+## Deterministic vs nondeterministic UB models
+
+The instantiations here are **deterministic**: `Except (ε ⊕ ρ)` produces exactly
+one outcome per evaluation. This contrasts with the **nondeterministic** set-level
+UB models in `Silmaril.Semantics.Relational.UB`:
+
+* `Explicit Result Reason` is a *set* of `(Result, Option Reason)` pairs —
+  nondeterministic, every branch is explicitly tracked.
+* `Catastrophic Result` is a *set* of `Result` values plus a UB flag —
+  nondeterministic, UB collapses the entire outcome space.
+
+A bridge between these models requires more than matching type names. The
+obligations are:
+
+1. **Observation agreement:** Given a deterministic evaluator in `Except (ε ⊕ ρ)`,
+   its singleton outcome must be a member of the corresponding `Explicit` or
+   `Catastrophic` set for the same input. This is a *soundness* statement:
+   the deterministic run is consistent with the nondeterministic specification.
+
+2. **Naturality at run:** The bridge must commute with `Eval.run` pointwise —
+   not just at the type level, but as equalities on concrete evaluations. For
+   a bridge `β : Except (ε ⊕ ρ) α → Explicit α ρ`, the square
+   `β ∘ eval.run s c = spec.run s c` must hold for each `(s, c)`.
+
+3. **Effects preservation:** The bridge must state which effects are preserved.
+   `Except` is total (always terminates, always produces exactly one outcome).
+   `Explicit.bind` threads UB reasons through; `Catastrophic.bind` absorbs them.
+   A bridge from `Except (ε ⊕ ρ)` to `Explicit` preserves the UB reason
+   (the `.inr r` maps to `.some r`). A bridge to `Catastrophic` loses it
+   (UB is a boolean flag, not typed).
+
+4. **Disjointness:** `Except (ε ⊕ ρ)` has definitional disjointness between
+   errors and UB (the `CanErrorOrUB.disjoint` proof). The set-level models
+   may represent this differently — `Explicit` pairs track errors and UB
+   independently, `Catastrophic` collapses UB into the flag. The bridge must
+   relate these representations explicitly.
 -/
 
 @[expose] public section

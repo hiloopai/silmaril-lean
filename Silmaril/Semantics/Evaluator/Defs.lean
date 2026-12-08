@@ -28,12 +28,35 @@ separate type-class constraints rather than being baked into a fixed monad stack
 
 * `Silmaril.UB α` (`Prelude/UB`) is used for the UB tag in concrete
   instantiations.
-* `Silmaril.Relational.UB.Explicit` and `Catastrophic` provide set-level UB
-  models; the bridge to this evaluator model is in `Examples.lean`.
-* `Cslib.IsMonadHom` is the existing monad-hom class. `IsMonadMorphism`
-  mirrors it with error/UB transport laws.
+* `Silmaril.Relational.UB.Explicit` and `Catastrophic` provide
+  **nondeterministic** set-level UB models. The instantiations here
+  (`Except (ε ⊕ ρ)`) are **deterministic** — single-outcome. A bridge
+  between the two must prove observation agreement and naturality at
+  `Eval.run`, not just type-level similarity. See `Examples.lean` for the
+  precise obligations.
 * The session skeleton (`Machine.SQLite.Session`) already parameterizes
   components by a monad `m`; this provides the general theory.
+
+## Relationship to `Cslib.IsMonadHom`
+
+`Cslib.IsMonadHom m n f` is the existing monad-hom structure for
+`f : ∀ {α}, m α → n α`. It extends `IsApplicativeHom`/`IsFunctorHom`,
+so carries `map_map`, `map_seq`, etc. alongside `map_pure`/`map_bind`.
+`IsMonadMorphism` is equivalent but serves a different role:
+
+* **Class vs structure.** `IsMonadMorphism` is a `class`, enabling
+  automatic instance resolution for identity, composition, and transport.
+  `Cslib.IsMonadHom` is a `structure` passed explicitly.
+* **Minimal axioms.** `IsMonadMorphism` requires only `map_pure` and
+  `map_bind`. The extra `IsApplicativeHom`/`IsFunctorHom` fields are
+  derivable when both monads are lawful (which they always are for our
+  evaluator instantiations).
+* **Error/UB transport.** `IsMonadMorphism` is extended by
+  `TransportsError`, `TransportsUB`, and `IsEvalMorphism` — the
+  evaluator-specific transport laws not present in Cslib.
+* **Equivalence.** `Thms.lean` provides `toIsMonadHom` and
+  `ofIsMonadHom` certificates converting between the two
+  (given `LawfulMonad` for the forward direction).
 -/
 
 @[expose] public section
