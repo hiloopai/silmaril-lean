@@ -106,7 +106,27 @@ def zip3 {α β γ : Type _} : List α → List β → List γ → List (α × �
   | a :: as, b :: bs, c :: cs => (a, b, c) :: zip3 as bs cs
   | _, _, _ => []
 
-/-! ## Collation environment -/
+/-! ## Collation environment
+
+SQLite comparison semantics (§3.4, `sqlite3MemCompare`):
+
+**Storage-class order:** NULL < integer/real < text < blob.  Values of
+different storage classes compare by class, never by content.  An integer
+and a real compare numerically when both are numeric.
+
+**Collation:** a collation affects only text-vs-text comparisons.  When
+both operands are text, the named collation orders them.  Integer, real,
+blob and NULL comparisons are collation-independent.
+
+**Default collation:** BINARY unless the column definition or index DDL
+specifies another.  `COLLATE NOCASE` on a column is inherited by any
+index that references that column, unless the index overrides it.
+
+**Unknown collations:** a CREATE INDEX naming a collation not registered
+via `sqlite3_create_collation` fails at DDL time (SQLITE_ERROR).  At
+query time, an unknown collation is a hard error.  The relational model
+uses `resolveStrict` to detect this; `resolve` falls back to BINARY for
+convenience in examples where the collation is known to be registered. -/
 
 /-- A collation environment provides named comparison functions.
 Each collation maps two `SqlValue`s to an `Ordering`. -/
@@ -118,11 +138,21 @@ structure CollationEnv where
 
 namespace CollationEnv
 
-/-- Resolve a collation name, falling back to BINARY. -/
+/-- Resolve a collation name, falling back to BINARY for unregistered
+names.  Use `resolveStrict` when unknown collations must be rejected. -/
 def resolve (env : CollationEnv) (name : Option String) : SqlValue → SqlValue → Ordering :=
   match name with
   | none => env.binary
   | some n => (env.compare n).getD env.binary
+
+/-- Strict collation resolution: returns `none` for unregistered collation
+names instead of falling back to BINARY.  `none` for no collation name
+(BINARY is always available). -/
+def resolveStrict (env : CollationEnv) (name : Option String) :
+    Option (SqlValue → SqlValue → Ordering) :=
+  match name with
+  | none => some env.binary
+  | some n => env.compare n
 
 /-- Two values are equal under a resolved collation. -/
 def valEq (env : CollationEnv) (collation : Option String) (a b : SqlValue) : Bool :=
@@ -415,44 +445,92 @@ def evalPredicate (row : Fin spec.tableWidth → SqlValue) : Option SqlTruth :=
     | .integer v => pure (if v.toInt = 0 then .sqlFalse else .sqlTrue)
     | _ => pure .sqlTrue
 
-/-- Whether a row passes the partial-index filter. -/
-def rowIncluded (row : Fin spec.tableWidth → SqlValue) : Bool :=
-  match evalPredicate spec eval row with
-  | some truth => truth.isTrue
-  | none => false
+/-- Whether a row passes the partial-index filter.
+Returns `some true` for included rows, `some false` for excluded rows
+(predicate evaluates to FALSE or NULL), and `none` when the predicate
+evaluation itself fails (non-deterministic expression, evaluation error).
 
-/-- Compute the locator for a row. -/
+The distinction between `some false` (excluded) and `none` (failure) is
+critical: `expectedEntries` drops both, but `AllRowsEvaluable` requires
+that no row produces `none`, so a failure is never silently ignored. -/
+def rowIncluded (row : Fin spec.tableWidth → SqlValue) : Option Bool :=
+  match evalPredicate spec eval row with
+  | some truth => some truth.isTrue
+  | none => none
+
+/-- Compute the **logical** locator for a row.
+
+For rowid tables, the locator is the rowid.  Returns `none` when the
+rowid is missing (which is an evaluation failure, caught by
+`AllRowsEvaluable`).
+
+For WITHOUT ROWID tables, the logical locator is the **full** PK — all
+PK column values.  This uniquely identifies the row.  The physical
+B-tree record may store fewer columns in its suffix (see
+`physicalSuffixColumns`), but the logical locator always carries the
+complete PK. -/
 def locatorOf (row : Fin spec.tableWidth → SqlValue) (rowId : Option Int64) :
     Option Locator :=
   match spec.organization with
   | .rowid _ => rowId.map .rowid
   | .withoutRowid => some (.compositePK (spec.primaryKeyColumns.map row))
 
-/-- For a rowid table with a single-column INTEGER PRIMARY KEY index,
-SQLite suppresses the trailing rowid when it would duplicate the last
-indexed column. -/
-def suppressLocator : Bool :=
-  match spec.organization with
-  | .rowid (some aliasCol) =>
-    match spec.columns with
-    | [col] =>
-      match col.term with
-      | .column pos => pos == aliasCol
+/-- For WITHOUT ROWID tables, the physical index record appends only
+those PK columns NOT already present in the index key with matching
+collation.  This is the `isDupColumn` rule from `sqlite3.c` (line
+129139): a PK column `j` with collation `C` is suppressed from the
+physical suffix iff some index key column references column `j` with
+the same collation name (case-insensitive).
+
+This function computes which PK columns appear in the **physical** suffix.
+The **logical** locator (`locatorOf`) always carries the full PK.
+
+`pkCollations` must align with `spec.primaryKeyColumns`: position `i`
+gives the collation name for the i-th PK column declaration.
+
+For rowid tables, this function is not meaningful (the suffix is the
+single rowid column). -/
+def physicalSuffixColumns
+    (pkCollations : List (Option String)) :
+    List (Fin spec.tableWidth) :=
+  (spec.primaryKeyColumns.zip pkCollations).filterMap fun (pkCol, pkColl) =>
+    if spec.columns.any fun idxCol =>
+      match idxCol.term with
+      | .column pos =>
+        pos == pkCol &&
+        -- Collation match: both none (BINARY), or same name
+        idxCol.collation == pkColl
       | .expression _ => false
-    | _ => false
-  | _ => false
+    then none  -- suppressed: already in key with matching collation
+    else some pkCol
 
 /-- Compute the expected index entry for a single table row.
-Returns `some none` when the row is excluded by the partial predicate,
-`some (some entry)` for a qualifying row, or `none` on failure. -/
+
+Returns:
+- `some (some entry)` — the row produces this index entry
+- `some none` — the row is excluded by the partial predicate
+- `none` — evaluation failure (key projection failed, predicate
+  evaluation failed, or missing rowid for a rowid table)
+
+The `none` case is an error, not silent exclusion.  `AllRowsEvaluable`
+requires that no row produces `none`, ensuring that `expectedEntries`
+(which uses `filterMap`) never silently drops a failed row.
+
+**Note on rowid tables and INTEGER PRIMARY KEY:** an explicit
+`CREATE INDEX i ON t(id)` where `id` is an INTEGER PRIMARY KEY alias
+still creates a separate B-tree with a rowid tail column.  The key
+contains the column value (which equals the rowid for IPK), and the
+locator is the rowid.  There is no "suppression" at the relational
+level; the locator is always computed from `locatorOf`. -/
 def expectedEntry (row : Fin spec.tableWidth → SqlValue) (rowId : Option Int64) :
-    Option (Option IndexEntry) := do
-  if ¬ (rowIncluded spec eval row) then return none
-  let key ← projectedKey spec eval row
-  if suppressLocator spec then
-    return some { key, locator := .rowid (rowId.getD 0) }
-  let loc ← locatorOf spec row rowId
-  return some { key, locator := loc }
+    Option (Option IndexEntry) :=
+  match rowIncluded spec eval row with
+  | none => none  -- predicate evaluation failed
+  | some false => some none  -- row excluded by predicate
+  | some true => do
+    let key ← projectedKey spec eval row
+    let loc ← locatorOf spec row rowId
+    pure (some { key, locator := loc })
 
 end EntryComputation
 
@@ -472,6 +550,26 @@ def expectedEntries {Affinity Expr : Type}
     match expectedEntry spec eval row rowId with
     | some (some entry) => some entry
     | _ => none
+
+/-! ### Row evaluation completeness -/
+
+/-- Every row's expected-entry computation succeeds (returns `some _`,
+not `none`).  When this holds, `expectedEntries.filterMap` drops only
+rows excluded by the partial predicate, never silently swallowing
+evaluation failures (expression errors, missing rowids). -/
+def AllRowsEvaluable {Affinity Expr : Type}
+    (spec : IndexSpec Affinity Expr)
+    (eval : ExprEval Expr)
+    (rows : List (Option Int64 × (Fin spec.tableWidth → SqlValue))) : Prop :=
+  ∀ rowId row, (rowId, row) ∈ rows → (expectedEntry spec eval row rowId).isSome
+
+/-- All collations referenced by an index spec's columns are registered
+in the collation environment.  An unknown collation is an error at
+DDL time (`SQLITE_ERROR`) and at query time. -/
+def CollationsRegistered {Affinity Expr : Type}
+    (spec : IndexSpec Affinity Expr)
+    (env : CollationEnv) : Prop :=
+  ∀ col ∈ spec.columns, ∀ name ∈ col.collation, (env.compare name).isSome
 
 /-! ### Soundness, completeness and multiplicity -/
 
@@ -530,17 +628,18 @@ def LocatorValid
 /-! ### Partial predicate correctness -/
 
 /-- Included rows: entries exist for exactly the rows that satisfy
-the partial predicate. -/
+the partial predicate.  Uses `rowIncluded = some true` (not bare `true`)
+to distinguish evaluated-and-included from evaluation-failed. -/
 def PartialPredicateCorrect {Affinity Expr : Type}
     (spec : IndexSpec Affinity Expr)
     (eval : ExprEval Expr)
     (concrete : ConcreteIndex)
     (rows : List (Option Int64 × (Fin spec.tableWidth → SqlValue))) : Prop :=
-  (∀ pair ∈ rows, rowIncluded spec eval pair.2 →
+  (∀ pair ∈ rows, rowIncluded spec eval pair.2 = some true →
     ∃ entry ∈ concrete.entries,
       projectedKey spec eval pair.2 = some entry.key) ∧
   (∀ entry ∈ concrete.entries,
-    ∃ pair ∈ rows, rowIncluded spec eval pair.2 ∧
+    ∃ pair ∈ rows, rowIncluded spec eval pair.2 = some true ∧
       projectedKey spec eval pair.2 = some entry.key)
 
 /-! ### Uniqueness semantics -/
@@ -572,13 +671,22 @@ def UniqueHolds {Affinity Expr : Type}
 
 /-! ### Full index validity -/
 
-/-- The conjunction of all correctness conditions for an index. -/
+/-- The conjunction of all correctness conditions for an index.
+
+**Premises:** `evaluable` and `collationsRegistered` are preconditions
+that must hold before the entry-level predicates are meaningful.
+`evaluable` ensures `expectedEntries.filterMap` drops only excluded rows,
+not evaluation failures.  `collationsRegistered` ensures key comparison
+and uniqueness checking use the declared collations, not a BINARY
+fallback for an unknown name. -/
 structure IndexValid {Affinity Expr : Type}
     (spec : IndexSpec Affinity Expr)
     (eval : ExprEval Expr)
     (env : CollationEnv)
     (concrete : ConcreteIndex)
     (rows : List (Option Int64 × (Fin spec.tableWidth → SqlValue))) : Prop where
+  evaluable : AllRowsEvaluable spec eval rows
+  collationsRegistered : CollationsRegistered spec env
   sound : IndexSound spec eval concrete rows
   complete : IndexComplete spec eval concrete rows
   corresponds : IndexCorresponds spec eval concrete rows
@@ -586,20 +694,44 @@ structure IndexValid {Affinity Expr : Type}
   uniqueHolds : UniqueHolds spec env concrete
   partialCorrect : PartialPredicateCorrect spec eval concrete rows
 
-/-! ## DDL / constraint validity -/
+/-! ## DDL / constraint validity
 
-/-- A well-formed index specification: column references in bounds,
-expressions deterministic, schema format sufficient. -/
-structure IndexSpecValid {Affinity Expr : Type}
+Semantic validity (expression determinism, column bounds) is distinct
+from physical format validity (schema format ≥ 4 for DESC/expressions).
+Both are required for a well-formed index, but they come from different
+sources: semantic from the evaluator and schema; format from the
+database header. -/
+
+/-- **Semantic** well-formedness: column references in bounds,
+expressions deterministic, columns nonempty, PK references in bounds.
+Independent of the physical schema format version. -/
+structure IndexSpecSemValid {Affinity Expr : Type}
     (spec : IndexSpec Affinity Expr)
-    (eval : ExprEval Expr)
-    (fmt : SchemaFormat) : Prop where
+    (eval : ExprEval Expr) : Prop where
   nonempty : spec.columns ≠ []
-  admissible : spec.admissible fmt eval = true
+  exprDeterministic : spec.exprDeterministic eval = true
+  predicateDeterministic : spec.predicateDeterministic eval = true
   columnsInBounds : ∀ col ∈ spec.columns, match col.term with
     | .column pos => pos.val < spec.tableWidth
     | .expression _ => True
   pkInBounds : ∀ col ∈ spec.primaryKeyColumns, col.val < spec.tableWidth
+
+/-- **Format** well-formedness: the schema format version supports the
+index features used (expression columns and DESC require format ≥ 4).
+Independent of expression determinism or column bounds. -/
+structure IndexSpecFormatValid {Affinity Expr : Type}
+    (spec : IndexSpec Affinity Expr)
+    (fmt : SchemaFormat) : Prop where
+  exprFormatOk : spec.exprAdmissible fmt = true
+  descFormatOk : spec.descAdmissible fmt = true
+
+/-- Full DDL validity: semantic + format. -/
+structure IndexSpecValid {Affinity Expr : Type}
+    (spec : IndexSpec Affinity Expr)
+    (eval : ExprEval Expr)
+    (fmt : SchemaFormat) : Prop where
+  semantic : IndexSpecSemValid spec eval
+  format : IndexSpecFormatValid spec fmt
 
 /-! ## Counterexample structures -/
 

@@ -29,6 +29,10 @@ and `PRAGMA index_xinfo` output.
 | ce1 | Stale entry | Soundness counterexample |
 | ce2 | Missing entry | Completeness counterexample |
 | ce3 | Bad locator | Locator correctness counterexample |
+| ce4 | Explicit IPK index | IPK key + rowid locator, both present |
+| ce5 | Missing rowid | Evaluation failure, AllRowsEvaluable |
+| ce6 | Unknown collation | CollationsRegistered failure |
+| ce7 | WOR suffix suppression | physicalSuffixColumns, collation match |
 -/
 namespace Silmaril.SQLite.Relational.Index.Examples
 
@@ -305,7 +309,7 @@ example : ¬ IndexSound ce1Spec trivialEval ce1Concrete ce1Rows := by
   intro h
   have := h { key := [.integer 99], locator := .rowid 2 } (by simp [ce1Concrete])
   simp [expectedEntries, ce1Rows, expectedEntry, projectedKey, evalKeyTerm,
-    rowIncluded, evalPredicate, ce1Spec, locatorOf, suppressLocator,
+    rowIncluded, evalPredicate, ce1Spec, locatorOf,
     SqlTruth.isTrue] at this
 
 end CE1
@@ -335,7 +339,7 @@ example : ¬ IndexComplete ce2Spec trivialEval ce2Concrete ce2Rows := by
   intro h
   have missing := h { key := [.integer 40], locator := .rowid 2 }
     (by simp [expectedEntries, ce2Rows, expectedEntry, projectedKey, evalKeyTerm,
-      rowIncluded, evalPredicate, ce2Spec, locatorOf, suppressLocator,
+      rowIncluded, evalPredicate, ce2Spec, locatorOf,
       SqlTruth.isTrue])
   simp [ce2Concrete] at missing
 
@@ -475,5 +479,177 @@ example : (expectedEntries rf2Spec trivialEval rf5bRows) =
     , { key := [.integer 40, .integer 60], locator := .rowid 2 } ] := by decide
 
 end RestrictedFragment
+
+/-! ## Counterexample 4: Explicit index on INTEGER PRIMARY KEY
+
+```sql
+CREATE TABLE t_ipk(id INTEGER PRIMARY KEY, name TEXT);
+CREATE INDEX idx_ipk ON t_ipk(id);
+-- PRAGMA index_xinfo(idx_ipk):
+-- seqno | cid | name    | desc | coll   | key
+-- 0     | 0   | id      | 0    | BINARY | 1
+-- 1     | -1  | (rowid) | 0    | BINARY | 0
+```
+
+An explicit index on an IPK column still creates a separate B-tree.
+The key contains the column value (which equals the rowid for IPK),
+and the locator is the rowid.  There is no suppression: both key and
+locator are present.  Verified against `index_xinfo` in SQLite 3.51.0. -/
+section CE4_IPK
+
+private def ce4Spec : IndexSpec Affinity Empty where
+  name := "idx_ipk"
+  table := "t_ipk"
+  tableWidth := 2
+  columns := [{ term := .column ⟨0, by omega⟩ }]
+  columnsNonempty := by decide
+  unique := false
+  organization := .rowid (some ⟨0, by omega⟩)  -- column 0 is the IPK alias
+
+private def ce4Rows : List (Option Int64 × (Fin 2 → SqlValue)) :=
+  [ (some 10, fun | ⟨0, _⟩ => .integer 10 | ⟨1, _⟩ => .text (.utf8 "alice"))
+  , (some 20, fun | ⟨0, _⟩ => .integer 20 | ⟨1, _⟩ => .text (.utf8 "bob")) ]
+
+-- Key = [id_value], locator = rowid (which equals id for IPK)
+example : (expectedEntries ce4Spec trivialEval ce4Rows) =
+    [ { key := [.integer 10], locator := .rowid 10 }
+    , { key := [.integer 20], locator := .rowid 20 } ] := by decide
+
+-- The key and locator are distinct in the structure even though equal for IPK
+example : locatorOf ce4Spec (fun | ⟨0, _⟩ => .integer 10 | ⟨1, _⟩ => .text (.utf8 "alice"))
+    (some 10) = some (.rowid 10) := by decide
+
+end CE4_IPK
+
+/-! ## Counterexample 5: Missing rowid for a rowid table
+
+A rowid table row with `none` for the rowid produces `none` from
+`expectedEntry`, signalling an evaluation failure.  `AllRowsEvaluable`
+requires this never happens. -/
+section CE5_MissingRowid
+
+private def ce5Spec : IndexSpec Affinity Empty where
+  name := "idx_norowid"
+  table := "t_norowid"
+  tableWidth := 2
+  columns := [{ term := .column ⟨1, by omega⟩ }]
+  columnsNonempty := by decide
+  organization := .rowid none
+
+private def ce5Row : Fin 2 → SqlValue
+  | ⟨0, _⟩ => .integer 1
+  | ⟨1, _⟩ => .integer 42
+
+-- Missing rowid: expectedEntry returns none (failure, not exclusion)
+example : expectedEntry ce5Spec trivialEval ce5Row none = none := by decide
+
+-- With a rowid present, it succeeds
+example : expectedEntry ce5Spec trivialEval ce5Row (some 1) =
+    some (some { key := [.integer 42], locator := .rowid 1 }) := by decide
+
+-- AllRowsEvaluable fails when a row has no rowid
+example : ¬ AllRowsEvaluable ce5Spec trivialEval
+    [(none, ce5Row)] := by
+  intro h
+  have := h none ce5Row (by simp)
+  simp [expectedEntry, rowIncluded, evalPredicate, ce5Spec,
+    projectedKey, evalKeyTerm, locatorOf, SqlTruth.isTrue] at this
+
+end CE5_MissingRowid
+
+/-! ## Counterexample 6: Unknown collation
+
+An index spec referencing an unregistered collation name fails
+`CollationsRegistered`.  SQLite rejects unknown collations at DDL time
+(`SQLITE_ERROR`). -/
+section CE6_UnknownCollation
+
+private def ce6Spec : IndexSpec Affinity Empty where
+  name := "idx_badcoll"
+  table := "t_badcoll"
+  tableWidth := 2
+  columns := [{ term := .column ⟨1, by omega⟩, collation := some "MYCOLLATION" }]
+  columnsNonempty := by decide
+  organization := .rowid none
+
+-- trivialEnv does not register "MYCOLLATION"
+example : trivialEnv.compare "MYCOLLATION" = none := by decide
+
+-- resolveStrict rejects it
+example : CollationEnv.resolveStrict trivialEnv (some "MYCOLLATION") = none := by decide
+
+-- CollationsRegistered fails
+example : ¬ CollationsRegistered ce6Spec trivialEnv := by
+  unfold CollationsRegistered
+  push Not
+  exact ⟨ce6Spec.columns[0]'(by decide),
+    List.getElem_mem (by decide),
+    "MYCOLLATION", by simp [ce6Spec], by simp [trivialEnv]⟩
+
+end CE6_UnknownCollation
+
+/-! ## Counterexample 7: WITHOUT ROWID physical suffix suppression
+
+```sql
+CREATE TABLE t_wor(a TEXT, b INTEGER, c TEXT, PRIMARY KEY(a, b)) WITHOUT ROWID;
+CREATE INDEX idx_wor ON t_wor(a);
+-- PRAGMA index_xinfo(idx_wor):
+-- seqno | cid | name | desc | coll   | key
+-- 0     | 0   | a    | 0    | BINARY | 1
+-- 1     | 1   | b    | 0    | BINARY | 0
+```
+
+PK column `a` (position 0) is already in the index key with matching
+collation (both BINARY), so it is **suppressed** from the physical suffix.
+PK column `b` (position 1) is NOT in the key, so it appears in the suffix.
+
+This models `isDupColumn` from `sqlite3.c` line 129139. -/
+section CE7_WORSuppression
+
+private def ce7Spec : IndexSpec Affinity Empty where
+  name := "idx_wor"
+  table := "t_wor"
+  tableWidth := 3
+  columns := [{ term := .column ⟨0, by omega⟩ }]  -- index on column a
+  columnsNonempty := by decide
+  organization := .withoutRowid
+  primaryKeyColumns := [⟨0, by omega⟩, ⟨1, by omega⟩]  -- PK(a, b)
+
+-- PK column `a` (pos 0) is suppressed because it's already in the key
+-- with BINARY collation (both have collation = none).
+-- PK column `b` (pos 1) is NOT in the key, so it appears in the suffix.
+-- pkCollations: both PK columns declared with BINARY (= none)
+example : physicalSuffixColumns ce7Spec [none, none] = [⟨1, by decide⟩] := by decide
+
+-- But the **logical** locator always carries the full PK
+private def ce7Row : Fin 3 → SqlValue
+  | ⟨0, _⟩ => .text (.utf8 "alice")
+  | ⟨1, _⟩ => .integer 42
+  | ⟨2, _⟩ => .text (.utf8 "data")
+
+example : locatorOf ce7Spec ce7Row none =
+    some (.compositePK [.text (.utf8 "alice"), .integer 42]) := by decide
+
+-- Collation mismatch prevents suppression: if PK column `a` is declared
+-- NOCASE but indexed with BINARY, it is NOT suppressed
+private def ce7SpecNocase : IndexSpec Affinity Empty where
+  name := "idx_wor2"
+  table := "t_wor2"
+  tableWidth := 3
+  columns := [{ term := .column ⟨0, by omega⟩ }]  -- index on column a, BINARY
+  columnsNonempty := by decide
+  organization := .withoutRowid
+  primaryKeyColumns := [⟨0, by omega⟩, ⟨1, by omega⟩]
+
+-- PK column `a` has NOCASE collation, but index column has BINARY (none)
+-- → NOT suppressed (collation mismatch)
+example : physicalSuffixColumns ce7SpecNocase [some "NOCASE", none] =
+    [⟨0, by decide⟩, ⟨1, by decide⟩] := by decide
+
+-- When collations match, it IS suppressed
+example : physicalSuffixColumns ce7SpecNocase [none, none] =
+    [⟨1, by decide⟩] := by decide
+
+end CE7_WORSuppression
 
 end Silmaril.SQLite.Relational.Index.Examples

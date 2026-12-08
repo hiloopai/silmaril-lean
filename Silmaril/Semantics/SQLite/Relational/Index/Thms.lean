@@ -49,16 +49,24 @@ theorem full_index_entries_le
 
 /-! ## Partial predicate trichotomy -/
 
-/-- Every row is either included (predicate is TRUE), excluded (FALSE
-or NULL), or its predicate evaluation fails. -/
+/-- Every row's predicate evaluation is either included, excluded, or
+failed.  The three outcomes are mutually exclusive. -/
 theorem partial_trichotomy
     (spec : IndexSpec Affinity Expr)
     (eval : ExprEval Expr)
     (row : Fin spec.tableWidth → SqlValue) :
-    rowIncluded spec eval row = true ∨ rowIncluded spec eval row = false := by
-  cases rowIncluded spec eval row
-  · exact Or.inr rfl
-  · exact Or.inl rfl
+    rowIncluded spec eval row = some true ∨
+    rowIncluded spec eval row = some false ∨
+    rowIncluded spec eval row = none := by
+  unfold rowIncluded
+  generalize evalPredicate spec eval row = ep
+  cases ep with
+  | none => exact Or.inr (Or.inr rfl)
+  | some truth =>
+    cases truth with
+    | sqlTrue => exact Or.inl rfl
+    | sqlFalse => exact Or.inr (Or.inl rfl)
+    | sqlNull => exact Or.inr (Or.inl rfl)
 
 /-! ## Admissibility -/
 
