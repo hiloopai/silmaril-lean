@@ -216,7 +216,7 @@ means one input has at most one value, and every `σ → Option α` has it. *Uni
 at most one input, which is the encoder-side property. `utf8Dec` and `latin1Dec` have both
 (`injOnDom_utf8Dec`, `injOnDom_latin1Dec`). `nulAlias` and `wtf8LossyDec` are deterministic but
 not uniquely representing: `wtf8LossyDec` reads both the lone surrogate `ED A0 80` and
-`EF BF BD` as `"\u{FFFD}"`.
+`EF BF BD` as `"\uFFFD"`.
 
 ## Concatenation
 
@@ -395,9 +395,10 @@ pages are not included.
 
 ## Checking
 
-The foundation snippets in this guide build on `main`. Every snippet, including those for the
-open pull requests, was compiled once against a local merge of #9755, #9762 and #9764 onto
-`main`. They are not yet part of a module that CI builds.
+Every snippet in this guide was compiled with `lake env lean -DwarningAsError=true` against a
+local merge of `main` (`6495382d56`) with #9755 (`796fd15f8c`, which contains #9743), #9762
+(`824be3659d`) and #9764 (`2bc85708e2`). The snippets are not yet part of a module that CI
+builds; recompile them after the prerequisite pull requests merge.
 
 ```sh
 lake build --wfail Silmaril.Formats.TextDecoder.Examples
