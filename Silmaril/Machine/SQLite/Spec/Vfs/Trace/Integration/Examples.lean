@@ -6,7 +6,8 @@ import Silmaril.Machine.SQLite.Spec.Vfs.Trace.All
 
 One program on two VFS names is run against the optional-blob store. Its log is then
 read through each layer: the program seam, closed and open replay, collected ends,
-scoped immutability, per-name bundles, and filters by a set of names. Concrete facts
+scoped immutability, per-name bundles, filters by a set of names, and the root-file
+caveat of tree snapshots. Concrete facts
 are closed by kernel reduction (`rfl`/`decide`). -/
 
 namespace Silmaril.Machine.SQLite.Spec.Vfs.Trace.Integration.Examples
@@ -97,5 +98,16 @@ example : Trace.restrict (· ∈ ({"wal"} : Finset String)) [walEvent, mainEvent
 example {N : Type} (S : Set N) [DecidablePred (· ∈ S)] (t : Trace N) :
     (t.toSubtype (· ∈ S)).mapName Subtype.val = t.restrict (· ∈ S) :=
   Trace.toSubtype_mapName_val _ t
+
+/-! ## Tree snapshots: a file at the root is unreachable -/
+
+/-- `decodePath` never yields the empty component path, so no path reaches a root file. -/
+example (b : Bytes) (p : String) :
+    Store.ofTrees (fun _ : Unit => Tree.file b) () p = none := by
+  have h : decodePath p ≠ [] := by simp [decodePath, List.splitOn_ne_nil]
+  simp only [Store.ofTrees]
+  cases hp : decodePath p with
+  | nil => exact absurd hp h
+  | cons c cs => rfl
 
 end Silmaril.Machine.SQLite.Spec.Vfs.Trace.Integration.Examples

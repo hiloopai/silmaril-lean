@@ -83,8 +83,11 @@ one of the anchored readings). There are two ways to use it.
 * **start → Set end, by collecting.** `post R T s` is the set of ends reachable from
   `s` along some trace of `T`. It preserves unions (`post_iUnion`), turns
   concatenation into composition (`post_seq`), and is left adjoint to `traceWlp`
-  (`gc_post_traces`). `wlp` is the universal reading; for deterministic models the two
-  agree on compatible starts (`exists_iff_wlp_of_unique`).
+  (`gc_post_traces`). `wlp R T Q` is its universal dual over *end states*: every end
+  reachable from the start along a trace of `T` lies in `Q`. It quantifies over
+  reachable ends, not over run histories, and says nothing about intermediate states.
+  For deterministic models `post` and `wlp` agree on compatible starts
+  (`exists_iff_wlp_of_unique`).
 
 `Trace.Models.Free.run_fold_storeHandler_iff_post` connects programs to collected ends;
 `Free.run_foldTrace_storeHandler_iff_replay` connects logged store runs to closed
@@ -98,7 +101,16 @@ It does not track the logged actor, whose writes are a separate, log-level prope
 (`NoWriteAttempts`). `Immutable` is effectwise and holds of the whole run.
 `Throughout`, `Frozen` and `Immutable` are existential: some interleaving explains the
 log with every visited state in the invariant. They are not claims about every hidden
-run; the universal reading is `wlp`.
+run, and `wlp` is not their universal version: it constrains reachable end states only.
+No statement here quantifies over all run histories.
+
+`Immutable S` is *file-view* immutability: the scoped part of the optional-blob view
+(`Store.restrict S`: presence and bytes of each file in scope) stays fixed. For trees it
+speaks about `Store.ofTrees fs`, so it does not say the tree itself is unchanged:
+directories, `absent` entries and entries no path decodes to are invisible to it.
+Whole-tree structure immutability is a different property, for example
+`Frozen id env treeRel` or `Frozen view` with a view of the tree shape. `treeStep` only
+rewrites file leaves by construction, but no theorem here states that.
 
 ## Limits
 
@@ -107,6 +119,10 @@ run; the universal reading is `wlp`.
 * Traces are finite and `Free` programs terminate.
 * `Tree` is a snapshot shape, not an operating-system filesystem: no creation,
   deletion, directories as objects, links, permissions or `.`/`..` normalisation.
+* A file at the root of a VFS tree is unreachable. `decodePath` never returns `[]`
+  (`decodePath "" = [""]`), so `Store.ofTrees` never looks up the empty component path.
+  A `Tree.file b` root answers every operation with `invalidHandle`. Paths address files
+  only below a directory root.
 
 ## Not proved here (follow-up)
 
