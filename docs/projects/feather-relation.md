@@ -93,6 +93,39 @@ error. That rejection is a theorem about the checker; without a completeness
 theorem it is not a theorem that the file lies outside `Rel`. A corrupted
 compressed token is a `#guard` test.
 
+[`Feather.V2.Zstd`](../../Silmaril/Formats/Feather/V2/Zstd/Defs.lean) is the
+BUFFER/ZSTD point over the same carrier, again for flat signed `Int32` and
+`Utf8`. It shares the outer witnesses. For each block it requires the existing
+`BodyCompression.BatchWire` over three byte strings: the file's own Schema
+message, the exact record metadata slice and the exact body slice. That
+witness requires:
+
+* the record's `BodyCompression` table to name ZSTD and BUFFER;
+* the original descriptor layout;
+* for every buffer, an empty descriptor, the explicitly admitted `-1`
+  passthrough, or the declarative Zstd frame witness `Huffman.FrameWire`;
+* the typed columns.
+
+The rows are the transpose of the columns. `Zstd.readFile` is proved sound for
+`Rel`, and
+[`Zstd/Shared.lean`](../../Silmaril/Formats/Feather/V2/Zstd/Shared.lean)
+exposes the point over the shared octet carrier.
+
+The fixture
+[`flat-zstd.feather`](../../tests/formats/feather-v2/flat-zstd.feather) comes
+from PyArrow 26.0.1 `compression="zstd"` and holds the same table. The oracle
+script expands all five buffers with `pyarrow.Codec("zstd")`. Descriptor 3,
+the `text` offsets buffer, is a frame whose only block is compressed (type 2).
+The other four frames hold raw blocks, and no buffer uses `-1`. The kernel
+proves the record metadata reading and the compressed block header of
+descriptor 3 ([`Zstd/Examples.lean`](../../Silmaril/Formats/Feather/V2/Zstd/Examples.lean)).
+The kernel does not evaluate the whole-file observation and the rejection of a
+corrupted sequence byte, so those are `#guard` tests. Two things block it. The
+Schema name-byte check behind `readBatch` loops with `Std.Range.forIn'`, which
+is defined by well-founded recursion. Kernel evaluation of the compressed
+Zstd block decoder also failed, and I have not narrowed that failure to one
+definition.
+
 V2 compression and dictionary profiles remain separate policy points. Existing
 Arrow modules already expose exact LZ4_FRAME and ZSTD buffer relations and
 dictionary file relations. Their Feather composition must retain codec use per

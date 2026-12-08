@@ -24,9 +24,33 @@ def lz4_frame_extent(data, start):
     return position + (4 if flags & 0x04 else 0) - start, compressed
 
 
-def check_lz4_buffers(pa, path, table):
-    """Each body buffer is a length word and an LZ4 frame that PyArrow's own
-    codec expands to the in-memory column buffer prefix."""
+ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
+
+
+def zstd_frame_extent(data, start):
+    """Length of the Zstd frame at `start` and its number of compressed
+    (type 2) blocks, read from its own frame and block headers."""
+    assert data[start:start + 4] == ZSTD_MAGIC
+    descriptor = data[start + 4]
+    single = descriptor & 0x20
+    dictionary = [0, 1, 2, 4][descriptor & 0x03]
+    content = [0 if not single else 1, 2, 4, 8][descriptor >> 6]
+    position = start + 5 + (0 if single else 1) + dictionary + content
+    compressed = 0
+    while True:
+        header = int.from_bytes(data[position:position + 3], "little")
+        position += 3
+        kind, size = (header >> 1) & 3, header >> 3
+        compressed += kind == 2
+        position += 1 if kind == 1 else size
+        if header & 1:
+            break
+    return position + (4 if descriptor & 0x04 else 0) - start, compressed
+
+
+def check_compressed_buffers(pa, path, table, codec_name="lz4"):
+    """Each body buffer is a length word and a frame that PyArrow's own codec
+    expands to the in-memory column buffer prefix."""
     raw = path.read_bytes()
     schema_size = struct.unpack_from("<i", raw, 12)[0]
     record = 8 + 8 + schema_size
@@ -36,12 +60,13 @@ def check_lz4_buffers(pa, path, table):
     for column in table.columns:
         buffers = column.chunk(0).buffers()
         expected.extend(buffers[:3] if column.type == pa.string() else buffers[:2])
-    codec = pa.Codec("lz4")
+    codec = pa.Codec(codec_name)
+    extent_of = lz4_frame_extent if codec_name == "lz4" else zstd_frame_extent
     position, frames, compressed = 0, 0, 0
     for buffer in expected:
         declared = struct.unpack_from("<q", body, position)[0]
         assert declared >= 0, "no -1 passthrough buffer is expected"
-        extent, blocks = lz4_frame_extent(body, position + 8)
+        extent, blocks = extent_of(body, position + 8)
         compressed += blocks
         frame = body[position + 8:position + 8 + extent]
         logical = codec.decompress(frame, decompressed_size=declared).to_pybytes()
@@ -50,7 +75,7 @@ def check_lz4_buffers(pa, path, table):
         frames += 1
         position = (position + 8 + extent + 7) // 8 * 8
     assert position == len(body)
-    assert compressed > 0, "at least one LZ4 block is actually compressed"
+    assert compressed > 0, "at least one block is actually compressed"
     return frames, compressed
 
 
@@ -71,14 +96,16 @@ def main():
                       "text": pa.array(["one", "", None, "é"], type=pa.string())})
     report = []
     for name, compression in [("flat-uncompressed.feather", "uncompressed"),
-                              ("flat-lz4.feather", "lz4")]:
+                              ("flat-lz4.feather", "lz4"),
+                              ("flat-zstd.feather", "zstd")]:
         path = write(feather, table, name, compression)
         entry = {"pyarrow": pa.__version__, "writer": "pyarrow.feather.write_feather",
                  "version": 2, "compression": compression, "file": name,
                  "bytes": path.stat().st_size,
                  "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-        if compression == "lz4":
-            entry["lz4Frames"], entry["lz4CompressedBlocks"] = check_lz4_buffers(pa, path, table)
+        if compression != "uncompressed":
+            entry["frames"], entry["compressedBlocks"] = check_compressed_buffers(
+                pa, path, table, compression)
         report.append(entry)
     print(json.dumps(report, indent=2))
 

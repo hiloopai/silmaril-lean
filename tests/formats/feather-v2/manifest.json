@@ -13,8 +13,18 @@
     "bytes": 794,
     "sha256": "6bdb350108d5f98129a0711a218bc90ed6fac3cf63322a786f8377757d9da8ed",
     "codec": "BUFFER/LZ4_FRAME",
-    "lz4Frames": 5,
-    "lz4CompressedBlocks": 2,
-    "note": "Same table as flat-uncompressed.feather. scripts/feather-v2-oracle/check.py expands every body buffer with pyarrow.Codec('lz4') and compares it with the in-memory column buffers."
+    "note": "Same table as flat-uncompressed.feather. scripts/feather-v2-oracle/check.py expands every body buffer with pyarrow.Codec and compares it with the in-memory column buffers.",
+    "frames": 5,
+    "compressedBlocks": 2
+  },
+  "zstd": {
+    "compression": "zstd",
+    "file": "flat-zstd.feather",
+    "bytes": 786,
+    "sha256": "1bd49c9571c72ba6c147ed770c8df6feeb4c12ac22490eaa1ab8c553b7cb6fa7",
+    "codec": "BUFFER/ZSTD",
+    "frames": 5,
+    "compressedBlocks": 1,
+    "note": "Same table. Descriptor 3 (text offsets) is a frame with one compressed (type 2) block; the other four frames hold one raw block each."
   }
 }
