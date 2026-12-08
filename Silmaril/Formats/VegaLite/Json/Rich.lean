@@ -60,34 +60,36 @@ def encodeMarkTypeFilter : MarkTypeFilter → Ast
   | .text => jsonString "text" | .trail => jsonString "trail"
 
 /-- Encode a Vega event stream to JSON.  The `between` modifier
-creates mutual recursion; we use a `where` clause to keep the
-definition self-contained. -/
+creates mutual recursion between `encodeEventStream` and
+`encodeModEntries`, matching the mutual inductive structure. -/
+mutual
 def encodeEventStream : EventStream → Ast
   | .event ty source mods =>
       jsonObject ([("type", some (encodeEventType ty)),
                    ("source", source.map encodeEventSource)] ++
-                  modEntries mods)
+                  encodeModEntries mods)
   | .derived inner mods =>
       jsonObject ([("stream", some (encodeEventStream inner))] ++
-                  modEntries mods)
+                  encodeModEntries mods)
   | .merge streams mods =>
       jsonObject ([("merge", some (jsonArray (streams.map encodeEventStream)))] ++
-                  modEntries mods)
+                  encodeModEntries mods)
   | .shorthand expr => jsonString expr
-where
-  modEntries : EventStreamModifiers → List (String × Option Ast)
-    | .mk between consume debounce throttle filter markname marktype =>
-      [("between", between.map fun bs =>
-          jsonArray (bs.map encodeEventStream)),
-       ("consume", consume.map jsonBool),
-       ("debounce", debounce.map fun n => jsonNumber n),
-       ("throttle", throttle.map fun n => jsonNumber n),
-       ("filter", if filter.isEmpty then none
-                  else if filter.length = 1 then
-                    filter.head?.map jsonString
-                  else some (jsonArray (filter.map jsonString))),
-       ("markname", markname.map jsonString),
-       ("marktype", marktype.map encodeMarkTypeFilter)]
+
+def encodeModEntries : EventStreamModifiers → List (String × Option Ast)
+  | .mk between consume debounce throttle filter markname marktype =>
+    [("between", between.map fun bs =>
+        jsonArray (bs.map encodeEventStream)),
+     ("consume", consume.map jsonBool),
+     ("debounce", debounce.map fun n => jsonNumber n),
+     ("throttle", throttle.map fun n => jsonNumber n),
+     ("filter", if filter.isEmpty then none
+                else if filter.length = 1 then
+                  filter.head?.map jsonString
+                else some (jsonArray (filter.map jsonString))),
+     ("markname", markname.map jsonString),
+     ("marktype", marktype.map encodeMarkTypeFilter)]
+end
 
 /-- Encode a stream-or-disabled value.  `disabled` → `false`. -/
 def encodeEventStreamOrDisabled : EventStreamOrDisabled → Ast
