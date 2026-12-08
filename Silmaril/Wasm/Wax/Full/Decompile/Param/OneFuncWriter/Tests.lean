@@ -68,4 +68,40 @@ theorem decodeModule_body0 : Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨by
     .ok (iMod (.local 0) (.local 1) (.bin .add (.local 0) (.local 1))) := by
   kernel_rfl
 
+/-! ### One memory -/
+
+/-- `i32.load offset=8 align=4` of `x_0`, then `+ x_1`. -/
+def memBody : List Target.BInstr :=
+  [.localGet 0, .load 0 { align := 4, offset := 8 } .i32, .localGet 1, .binOp (.i32 .add)]
+
+def memBb : List UInt8 := [0x20, 0, 0x28, 2, 8, 0x20, 1, 0x6A, 0x0B]
+
+/-- The production writer's exact bytes for one memory with limits `1` to `2`. -/
+def memBytes : List UInt8 := frameMemBytes 1 (some 2) memBb
+
+/-- The expression writer emits `memBb` for `memBody`, from any state (merged `rb_expr`, with the
+bytes identified by a kernel run). -/
+theorem emits_memBody : Binary.Decode.Emits (Binary.expr memBody) memBb := by
+  have hf : Binary.Decode.Fits.instrs memBody := by
+    simp [memBody, Binary.Decode.Fits.instrs, Binary.Decode.Fits.instr,
+      Binary.Decode.Fits.memArg]
+  obtain ⟨bs, he, -⟩ := Binary.Decode.rb_expr memBody hf
+  have hrun : ((Binary.expr memBody).run {}).map (·.2.bytes.toList) = .ok memBb := by kernel_rfl
+  rw [he {}] at hrun
+  have : bs = memBb := by simpa [Except.map] using hrun
+  exact this ▸ he
+
+/-- The general writer equation at `memBody`. -/
+theorem outputBytes_mem : Binary.outputBytes (oneFuncMemOut 1 (some 2) memBody) =
+    .ok ⟨memBytes.toArray⟩ :=
+  outputBytes_oneFuncMemOut 1 (some 2) emits_memBody (by kernel_rfl) (by kernel_rfl)
+    (by rw [show (codeContent memBb).length = 12 by kernel_rfl]; decide)
+
+/-- The certified decoder returns exactly the Core module with the memory. -/
+theorem decodeModule_mem : Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨memBytes.toArray⟩ =
+    .ok (memMod 1 (some 2)
+      [.localGet ⟨0⟩, .intLoad .i32 none ⟨0⟩ ⟨⟨2, by decide⟩, 8⟩, .localGet ⟨1⟩,
+        .intBinOp .i32 .add]) := by
+  kernel_rfl
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.Tests
