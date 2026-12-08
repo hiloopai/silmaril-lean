@@ -292,6 +292,32 @@ The current points admit only bounded profiles of spec-conforming files. They
 do not model legacy acceptance. V2 version numbers are container and metadata
 facts of the IPC format (MetadataVersion V5); they are not the V1 CTable
 `version = 2`.
+## Feather V1 nullable PLAIN profile
+
+[`Feather.V1.Plain`](../../Silmaril/Formats/Feather/V1/Plain/Defs.lean)
+relates framed `FEA1` files to the shared `V2.FlatTable` carrier. Columns are
+PLAIN `int32` or `utf8`, with or without nulls, in the Arrow 0.16.0 writer
+layout:
+
+* a validity bitmap of `paddedLength ((length + 7) / 8)` bytes, least
+  significant bit first, present exactly when `null_count > 0`. `null_count`
+  must equal the number of null slots;
+* `int32` values in `paddedLength (4 * length)` bytes;
+* `utf8` offsets in `paddedLength (4 * (length + 1))` bytes. They start at 0,
+  never decrease, and stay below 2^31. The data follows in
+  `paddedLength lastOffset` bytes, and every valid slot must hold valid UTF-8;
+* `total_bytes` equal to the sum of the padded parts, and buffers contiguous
+  from offset 8 up to the metadata.
+
+The metadata is bound through `Metadata.MetadataAt`. `readPlain` is proved
+sound. The PyArrow 26.0.1 `version=1` fixture
+[`nullable-int32-utf8.feather`](../../tests/formats/feather-v1/nullable-int32-utf8.feather)
+holds the same table as the V2 fixtures, and the kernel proves it reads as
+exactly that table ([`Plain/Examples.lean`](../../Silmaril/Formats/Feather/V1/Plain/Examples.lean)).
+[`scripts/feather-v1-oracle/nullable.py`](../../scripts/feather-v1-oracle/nullable.py)
+regenerates the file and checks that PyArrow reopens it. The profile does not
+constrain padding bytes. It does not admit dictionary encoding or other types,
+and it has no completeness theorem yet.
 
 ## Coverage
 
@@ -330,7 +356,8 @@ to `Lz4.readFile` is not proved yet.
 | V1 signed scalars are non-negative | [feather.fbs][v1fbs] | Proof | `NonnegativeField`; negative `num_rows` mutation has no `MetadataAt` |
 | V1 Column union metadata (category, timestamp, date, time) | [feather.fbs][v1fbs] | Unsupported | `FieldAbsent` slots 2 and 3 |
 | V1 null-free PLAIN `int32` buffers, canonical writer layout | [feather.cc][v1cc] | Proof | `Int32.Wire`, `readPlainInt32_eq_ok_iff`, `fixture_wire_explicit` |
-| V1 `utf8`, dictionary, nulls, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError`; checker rejections by `rfl` |
+| V1 nullable PLAIN `int32` and `utf8` (validity bitmap, offsets, UTF-8 data), canonical writer layout | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture) | `V1.Plain.Wire`, `readPlain_sound`, `V1.Plain.Examples.fixture_wire` |
+| V1 dictionary encoding, other types, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError` in both V1 profiles |
 | V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |
 | V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, completeness under the aggregate budget, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.readRows_complete`, `V2.feather_readRows`, `V2.feather_rel` |
 | V2 BUFFER/LZ4_FRAME | [Message.fbs][msgfbs] | Proof (soundness, fixture observation), Test (token corruption) | `Lz4.readFile_sound`, `Lz4.Examples.feather_read`, `corruptMagic_rejected` |

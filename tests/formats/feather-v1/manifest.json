@@ -6,6 +6,20 @@
   "file": "two-int32.feather",
   "bytes": 232,
   "sha256": "d2d427e329f8e6f52c8b2a2aa16d929901ff1bef9675b2c2eb784931d1903c6c",
-  "schema": ["a:int32", "b:int32"],
-  "rows": 2
+  "schema": [
+    "a:int32",
+    "b:int32"
+  ],
+  "rows": 2,
+  "nullable": {
+    "file": "nullable-int32-utf8.feather",
+    "bytes": 304,
+    "sha256": "37e7c16b944ff6eb2fcbe933838f1f5b521657258a6efe42fff457868f55ec54",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "n:int32 (one null)",
+      "text:utf8 (one null)"
+    ],
+    "rows": 4
+  }
 }
