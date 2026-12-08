@@ -22,8 +22,10 @@ each named as such:
   that decoder-accepted witness. Encoder and decoder agree on one byte string, not merely each on
   some string.
 
-The only premise is `mt.Valid`. It is needed by the encoder's `u32` check on `i32` limits. No
-result here has a fuel argument or premise.
+The only premise is `mt.Valid`. It is sufficient, not necessary: it discharges the encoder's
+`u32` check on `i32` limits (it bounds them by `2^16`), but the encoder itself does not require
+validity, and nothing here says it rejects invalid memory types. No result here has a fuel
+argument or premise.
 
 **Not covered here.** Each of the following stays open; none is claimed:
 * the positive byte round trip of the production decompile pipeline on these bytes (decode, then

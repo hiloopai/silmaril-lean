@@ -3,6 +3,8 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.MemPlainBytes.Thms
 meta import Silmaril.Wasm.Wax.Full.Decompile.Param.MemPlainBytes.Defs
 meta import Silmaril.Wasm.Binary.Core.Readback.Thms
+import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Defs
+meta import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Defs
 
 /-! # Statement checks and samples for the plain memory's bytes
 
@@ -11,9 +13,9 @@ meta import Silmaril.Wasm.Binary.Core.Readback.Thms
   with `mt.Valid` decided.
 * Evaluated checks (`#guard`):
   - the exact production bytes of `i32 [1, 2]` and `i64 [3]`;
-  - the decoder reads them back, compared with `memPlainMod mt` on its memories and on its
-    other sections being empty;
-  - the encoder rejects `i32` limits that do not fit in `u32` (the `i32` encoding's own check).
+  - the decoder reads them back to `memPlainMod mt`, compared by `Bridge.moduleEq` on every
+    module field (`Bridge.moduleEq_iff`: it holds iff the modules are equal);
+  - at the out-of-`u32` boundary `2^32`, the encoder rejects an `i32` limit (one sample).
 
   These are evaluated, not proved; the converse of the theorems is not claimed. -/
 
@@ -50,19 +52,17 @@ example := encode_decode_memPlain ⟨.i32, ⟨0, none⟩⟩ (by decide)
 #guard encodeModule? (memPlainMod ⟨.i32, ⟨1, some 2⟩⟩) ==
   .ok (header ++ memSec ⟨.i32, ⟨1, some 2⟩⟩)
 
-/-- The decoder reads the bytes back to exactly one memory `mt` and no other section. -/
+/-- The decoder reads the bytes back to `memPlainMod mt`, by `Bridge.moduleEq` (every field). -/
 meta def decodesTo (mt : MemoryType) : Bool :=
   match Binary.Core.Decode.decodeModule ⟨(header ++ memSec mt).toArray⟩ with
-  | .ok m => decide (m.memories = [mt]) && m.types.isEmpty && m.imports.isEmpty &&
-      m.funcs.isEmpty && m.tables.isEmpty && m.globals.isEmpty && m.exports.isEmpty &&
-      m.start.isNone && m.elems.isEmpty && m.data.isEmpty && m.tags.isEmpty
+  | .ok m => Silmaril.Wasm.Wax.Full.Bridge.moduleEq m (memPlainMod mt)
   | .error _ => false
 
 #guard decodesTo ⟨.i32, ⟨1, some 2⟩⟩
 #guard decodesTo ⟨.i64, ⟨0, some ⟨2 ^ 48, by decide⟩⟩⟩
 #guard decodesTo ⟨.i32, ⟨65536, none⟩⟩
 
--- The encoder's `u32` check rejects `i32` limits of `2^32` or more.
+-- At this out-of-`u32` boundary the encoder rejects.
 #guard match encodeModule? (memPlainMod ⟨.i32, ⟨⟨2 ^ 32, by decide⟩, none⟩⟩) with
   | .ok _ => false
   | .error _ => true
