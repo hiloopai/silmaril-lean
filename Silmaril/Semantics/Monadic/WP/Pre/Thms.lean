@@ -133,14 +133,14 @@ Requires monotonicity of `(· >>= f)` and an `OrderTop` on `m β`. -/
 theorem notTop_of_le [Preorder (m α)] [Preorder (m β)] [OrderTop (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {x y : m α} (hxy : x ≤ y) (hy : notTop f y) : notTop f x :=
-  fun h => hy (top_unique (h ▸ hbind x y hxy))
+  fun h => hy (eq_top_iff.mpr (h ▸ hbind x y hxy))
 
 /-- `notBottom` is **up-closed**: an input above a non-trivial one remains non-trivial.
 Requires monotonicity of `(· >>= f)` and an `OrderBot` on `m β`. -/
 theorem notBottom_of_le [Preorder (m α)] [Preorder (m β)] [OrderBot (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {x y : m α} (hxy : x ≤ y) (hx : notBottom f x) : notBottom f y :=
-  fun h => hx (le_antisymm (h ▸ hbind x y hxy) bot_le)
+  fun h => hx (eq_bot_iff.mpr (h ▸ hbind x y hxy))
 
 /-- `geTarget` is **up-closed**: an input above a threshold-satisfying one still satisfies it.
 Requires monotonicity of `(· >>= f)` and a preorder on `m β`. -/
@@ -200,7 +200,7 @@ theorem leTarget_greatest_iff [CompleteLattice (m α)] [CompleteLattice (m β)]
     (t : m β) (x : m α) :
     leTarget f t x ↔ x ≤ leTargetGreatest f t := by
   constructor
-  · exact le_sSup
+  · intro h; exact le_sSup h
   · intro hle
     calc x >>= f
         ≤ leTargetGreatest f t >>= f := hbind _ _ hle
