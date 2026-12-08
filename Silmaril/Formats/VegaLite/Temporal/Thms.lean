@@ -65,8 +65,14 @@ theorem projectComponentsT_utc (dt : DatetimeComponents) (config : TemporalConfi
     projectComponents dt { defaultUtc := true } := by
   simp only [projectComponentsT, projectComponents]
   dsimp only [bind, Bind.bind, Except.bind, pure, Pure.pure, Except.pure,
-    Functor.map, Except.map, throw, MonadExceptOf.throw]
-  simp [hutc]
+    Functor.map, Except.map, throw, MonadExceptOf.throw, throwThe, Throw.throw]
+  simp only [hutc, Bool.true_or, ↓reduceIte]
+  cases dt.validateDateDay with
+  | error _ => rfl
+  | ok _ =>
+    cases dt.toCivilDate.toEpochDay? with
+    | none => rfl
+    | some _ => rfl
 
 /-! ## ofStrategy round-trip
 
