@@ -658,6 +658,23 @@ def GB : GCEnv := { types := bocTypes }
 #guard compile [("p", bocT "point3" true)] [aref .struct true]
     [blk "l" [aref .struct true] [drop_ (e (.brOnCast (id "l") (rt "other" true) (get "p"))), e .unreachable]] (G := GB) ==
   "block $l [local.get $p; br_on_cast $l structref (ref null $other); drop; unreachable]"
+-- The common source is eq. The explicit cast must still trap for an i31.
+#guard
+  let v := cast (get "p") (aref .struct)
+  let t : RefType := ⟨false, .i31⟩
+  let test (op : InstrDesc Loc) (result : ValType) (name : String) :=
+    compile [("p", aref .any true)] [result]
+      [blk "l" [result] [drop_ (e op), e .unreachable]] (G := GB) ==
+      "block $l [local.get $p; ref.cast (ref struct); " ++ name ++ " $l (ref eq) (ref i31); drop; unreachable]"
+  test (.brOnCast (id "l") t v) (aref .i31) "br_on_cast" &&
+  test (.brOnCastFail (id "l") t v) (aref .eq) "br_on_cast_fail"
+-- WAX expands an alias from the contextual result type.
+#guard
+  let v := cast (get "p") (.alias (id "s"))
+  let op := e (.brOnCast (id "l") ⟨false, .i31⟩ v)
+  compile [("p", aref .any true)] [aref .i31]
+    [blk "l" [aref .i31] [drop_ op, e .unreachable]] { aliases := [("s", aref .struct)] } GB ==
+    "block $l [local.get $p; ref.cast (ref eq); br_on_cast $l (ref eq) (ref i31); drop; unreachable]"
 -- `brnull.wax`: the fall-through of `br_on_null` is non-null (`$q : (ref $point)`).
 #guard compile [("p", bocT "point" true)] [.i32]
     [blk "l" [] [let1 "q" none (e (.brOnNull (id "l") (get "p"))),

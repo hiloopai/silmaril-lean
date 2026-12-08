@@ -853,11 +853,18 @@ def nonNullOf (c : Cell) : ElabM (Option Cell) := do
   | .error => return some c
   | _ => return none
 
-/-- Re-annotate an operand whose reference the branch re-types (upstream replaces the
-operand's `info`): the lowering reads the source immediate from it. -/
-def reannotate (i : TypedInstr) (below : Array Cell) (c : Cell) : TypedInstr :=
-  match i with
-  | .mk d a h => .mk d { a with cells := below.push c } h
+/-- The branch source can be wider than the operand's own result. A singleton
+sequence carries the source and emits the child once, with its original annotation.
+Keep WAX's contextual typing where it uses the branch context to supply an
+instruction immediate (e.g. [alias casts](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-conversion/to_wasm.ml#L1362-L1365)). -/
+def castOperand (v : TypedInstr) (below : Array Cell) (src : Cell) : TypedInstr :=
+  let a := annot (below.push src) v.info.loc
+  match v.desc with
+  | .null | .select .. | .cast _ (.valtype (.alias _)) | .cast _ (.functype ..) | .castDesc ..
+  | .structDesc .. | .structDefaultDesc .. | .struct none _ | .structDefault none
+  | .array none .. | .arrayDefault none _ | .arrayFixed none _ | .arraySegment none ..
+  | .string none _ => .mk v.desc a v.hints
+  | _ => .mk (.sequence [v]) a {}
 
 def elabBranch? (G : GCEnv) (h : Hooks) (i : Instr Loc) : ElabM (Option TypedInstr) := do
   let loc := i.info
@@ -891,7 +898,7 @@ def elabBranch? (G : GCEnv) (h : Hooks) (i : Instr Loc) : ElabM (Option TypedIns
     let resC ← fresh (vt (.ref residual))
     let (onBranch, onFall) := if fail_ then (resC, tC) else (tC, resC)
     let rest ← branchTo h loc l below (below.push onBranch)
-    let v'' := reannotate v' below srcC
+    let v'' := castOperand v' below srcC
     let d := if fail_ then InstrDesc.brOnCastFail l t v'' else .brOnCast l t v''
     return some (node i d (rest.push onFall))
   | .brOnCastDescEq l nullable v d | .brOnCastDescEqFail l nullable v d =>
