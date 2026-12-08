@@ -81,19 +81,13 @@ private theorem int_int_div_agree (ops : RealOps) (a b : Int64)
     cases h' : fitsInt64 (a.toInt.tdiv b.toInt) with
     | true => rfl
     | false => exact absurd (by simp [evalBinopChecked, checkedDiv, hb, h']) (h .overflow)
-  -- Step 3: not minValue/-1 (contradicts fitsInt64)
-  have hm : (a == Int64.minValue && b == Int64.ofInt (-1)) = false := by
-    cases h' : (a == Int64.minValue && b == Int64.ofInt (-1)) with
-    | false => rfl
-    | true =>
-      exfalso
-      have ha := (Bool.and_eq_true_iff.mp h').1
-      have hb' := (Bool.and_eq_true_iff.mp h').2
-      rw [beq_iff_eq] at ha hb'
-      rw [ha, hb'] at hf
-      exact absurd hf (by decide)
-  -- Both sides simplify to .value (.integer (Int64.ofInt (a.toInt.tdiv b.toInt)))
-  simp [evalBinopChecked, evalBinopSqlite, checkedDiv, hb, hf, hm]
+  -- Normal path and minValue/-1 divergence
+  simp [evalBinopChecked, evalBinopSqlite, checkedDiv, hb, hf]
+  -- Residual: simp decomposes the sqlite if into a = minValue → b = -1 → ...,
+  -- which contradicts hf (fitsInt64 of minValue.tdiv (-1) is false)
+  intro ha hb'
+  rw [ha, hb'] at hf
+  exact absurd hf (by decide)
 
 private theorem int_int_rem_agree (ops : RealOps) (a b : Int64)
     (h : ∀ e, evalBinopChecked ops .rem (.integer a) (.integer b) ≠ .error e) :
