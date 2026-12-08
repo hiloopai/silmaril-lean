@@ -1780,49 +1780,66 @@ mutual
           let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
           (evalAltPatternsWith invokeFn env v ps u).bind fun bs =>
             evalWithCall invokeFn ((env.extend nullDefaults).extend bs) body v
+    | .reduce source [.var name] init update, v =>
+      (evalWithCall invokeFn env init v).bind fun acc0 =>
+        let srcRes := evalWithCall invokeFn env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          runReduceLoop (fun u => Outcome.pure (env.bind name u))
+            (fun env' acc => evalWithCall invokeFn env' update acc) srcRes.outputs acc0
     | .reduce source pats init update, v =>
       (evalWithCall invokeFn env init v).bind fun acc0 =>
         let srcRes := evalWithCall invokeFn env source v
         match srcRes.error? with
         | some e => Outcome.fail e
         | none =>
+          let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
           let matchPat := fun u =>
-            match pats with
-            | [.var name] => Outcome.pure (env.bind name u)
-            | ps =>
-              let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
-              (evalAltPatternsWith invokeFn env v ps u).bind fun bs =>
-                Outcome.pure ((env.extend nullDefaults).extend bs)
+            (evalAltPatternsWith invokeFn env v pats u).bind fun bs =>
+              Outcome.pure ((env.extend nullDefaults).extend bs)
           runReduceLoop matchPat (fun env' acc => evalWithCall invokeFn env' update acc)
             srcRes.outputs acc0
+    | .foreach source [.var name] init update none, v =>
+      (evalWithCall invokeFn env init v).bind fun acc0 =>
+        let srcRes := evalWithCall invokeFn env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          runForeachLoop (fun u => Outcome.pure (env.bind name u))
+            (fun env' acc => evalWithCall invokeFn env' update acc)
+            (fun _ acc' => Outcome.pure acc') srcRes.outputs acc0
     | .foreach source pats init update none, v =>
       (evalWithCall invokeFn env init v).bind fun acc0 =>
         let srcRes := evalWithCall invokeFn env source v
         match srcRes.error? with
         | some e => Outcome.fail e
         | none =>
+          let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
           let matchPat := fun u =>
-            match pats with
-            | [.var name] => Outcome.pure (env.bind name u)
-            | ps =>
-              let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
-              (evalAltPatternsWith invokeFn env v ps u).bind fun bs =>
-                Outcome.pure ((env.extend nullDefaults).extend bs)
+            (evalAltPatternsWith invokeFn env v pats u).bind fun bs =>
+              Outcome.pure ((env.extend nullDefaults).extend bs)
           runForeachLoop matchPat (fun env' acc => evalWithCall invokeFn env' update acc)
             (fun _ acc' => Outcome.pure acc') srcRes.outputs acc0
+    | .foreach source [.var name] init update (some extract), v =>
+      (evalWithCall invokeFn env init v).bind fun acc0 =>
+        let srcRes := evalWithCall invokeFn env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          runForeachLoop (fun u => Outcome.pure (env.bind name u))
+            (fun env' acc => evalWithCall invokeFn env' update acc)
+            (fun env' acc' => evalWithCall invokeFn env' extract acc') srcRes.outputs acc0
     | .foreach source pats init update (some extract), v =>
       (evalWithCall invokeFn env init v).bind fun acc0 =>
         let srcRes := evalWithCall invokeFn env source v
         match srcRes.error? with
         | some e => Outcome.fail e
         | none =>
+          let nullDefaults := (boundVarsList pats).map fun n => (n, JsonCarrier.mkNull)
           let matchPat := fun u =>
-            match pats with
-            | [.var name] => Outcome.pure (env.bind name u)
-            | ps =>
-              let nullDefaults := (boundVarsList ps).map fun n => (n, JsonCarrier.mkNull)
-              (evalAltPatternsWith invokeFn env v ps u).bind fun bs =>
-                Outcome.pure ((env.extend nullDefaults).extend bs)
+            (evalAltPatternsWith invokeFn env v pats u).bind fun bs =>
+              Outcome.pure ((env.extend nullDefaults).extend bs)
           runForeachLoop matchPat (fun env' acc => evalWithCall invokeFn env' update acc)
             (fun env' acc' => evalWithCall invokeFn env' extract acc') srcRes.outputs acc0
     | .defFunc name params body rest, v =>
