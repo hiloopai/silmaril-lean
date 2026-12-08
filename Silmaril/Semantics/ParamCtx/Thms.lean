@@ -58,6 +58,40 @@ embedding). -/
     (f ≫ g : S.Subst a.obj c.obj) = S.compSubst g f := rfl
 
 -- ============================================================================
+-- § 1½  Renaming category of a renaming system
+-- ============================================================================
+
+/-- Wrapper type for the objects of the renaming category.  Each renaming
+system gets its own type, so distinct systems on the same context type do not
+share the `Category` instance. -/
+structure RenamingSystem.RenCat (R : RenamingSystem.{u, v, w}) where
+  /-- The underlying context. -/
+  obj : R.Ctx
+
+instance (R : RenamingSystem.{u, v, w}) : Category.{v} R.RenCat where
+  Hom a b := R.Ren a.obj b.obj
+  id _a := id
+  comp {_a _b _c} f g := g ∘ f
+  id_comp _f := rfl
+  comp_id _f := rfl
+  assoc _f _g _h := rfl
+
+/-- In the renaming category, `𝟙` is the identity function. -/
+@[simp] theorem RenamingSystem.RenCat.id_eq (R : RenamingSystem.{u, v, w})
+    (a : R.RenCat) :
+    (𝟙 a : R.Ren a.obj a.obj) = id := rfl
+
+/-- In the renaming category, `f ≫ g = g ∘ f`. -/
+@[simp] theorem RenamingSystem.RenCat.comp_eq (R : RenamingSystem.{u, v, w})
+    {a b c : R.RenCat} (f : a ⟶ b) (g : b ⟶ c) :
+    (f ≫ g : R.Ren a.obj c.obj) = g ∘ f := rfl
+
+/-- The renaming category of a substitution system is the same as the
+renaming category of its derived renaming system. -/
+example (S : SubstSystem.{u, v, w}) :
+    Category S.toRenamingSystem.RenCat := inferInstance
+
+-- ============================================================================
 -- § 2  Indexed-family category
 -- ============================================================================
 

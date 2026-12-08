@@ -206,6 +206,67 @@ theorem closed_bind_self {Γ : S.Ctx} (hΓ : S.Closed Γ)
 end SubstSystem
 
 -- ============================================================================
+-- § 1½  Renaming systems (the renaming fragment)
+-- ============================================================================
+
+/-- A **renaming system**: the renaming-only fragment of a substitution system.
+
+Provides contexts, variables, expressions, variable embedding, and a
+functorial renaming operation.  No Kleisli extension (`bind`) is required,
+so this captures systems that support parameter renaming but not full
+simultaneous expression substitution.
+
+A concrete example is `Silmaril.SQLite.Relational.Substitution.Expr` with
+its `rename` operation and functorial laws (`rename_id`, `rename_comp`).
+That module models parameter *binding* (parameters → scalar values via
+`close`), which is weaker than expression substitution but still carries the
+renaming functor.
+
+Every `SubstSystem` gives a `RenamingSystem` via `SubstSystem.toRenamingSystem`. -/
+structure RenamingSystem where
+  /-- The type of contexts. -/
+  Ctx : Type u
+  /-- Variables in context `Γ`. -/
+  Var : Ctx → Type v
+  /-- Expressions with free variables in `Γ`. -/
+  Expr : Ctx → Type w
+  /-- Embed a variable as an expression. -/
+  var : {Γ : Ctx} → Var Γ → Expr Γ
+  /-- Rename variables in an expression.  Functorial: `rename id = id` and
+  `rename (ρ' ∘ ρ) = rename ρ' ∘ rename ρ`. -/
+  rename : {Γ Δ : Ctx} → (Var Γ → Var Δ) → Expr Γ → Expr Δ
+  /-- Renaming at a variable equals the embedded renamed variable. -/
+  rename_at_var : ∀ {Γ Δ : Ctx} (ρ : Var Γ → Var Δ) (x : Var Γ),
+    rename ρ (var x) = var (ρ x)
+  /-- The identity renaming is the identity on expressions. -/
+  rename_id : ∀ {Γ : Ctx} (e : Expr Γ), rename id e = e
+  /-- Renaming composes covariantly. -/
+  rename_comp : ∀ {Γ Δ Θ : Ctx} (ρ : Var Γ → Var Δ) (ρ' : Var Δ → Var Θ)
+    (e : Expr Γ), rename ρ' (rename ρ e) = rename (ρ' ∘ ρ) e
+
+namespace RenamingSystem
+
+variable (R : RenamingSystem.{u, v, w})
+
+/-- A variable renaming from `Γ` to `Δ`. -/
+abbrev Ren (Γ Δ : R.Ctx) := R.Var Γ → R.Var Δ
+
+end RenamingSystem
+
+/-- Every substitution system gives a renaming system: `rename` is
+`bind (var ∘ ρ)` and the laws follow from the relative-monad axioms. -/
+def SubstSystem.toRenamingSystem (S : SubstSystem.{u, v, w}) :
+    RenamingSystem.{u, v, w} where
+  Ctx := S.Ctx
+  Var := S.Var
+  Expr := S.Expr
+  var := S.var
+  rename := S.rename
+  rename_at_var := S.rename_at_var
+  rename_id := S.rename_id
+  rename_comp := S.rename_comp
+
+-- ============================================================================
 -- § 2  Indexed families
 -- ============================================================================
 
