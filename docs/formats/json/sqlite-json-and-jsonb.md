@@ -141,10 +141,14 @@ JSON and JSONB or between non-minimal and canonical JSONB headers:
   yields identical RFC 6901, SQLite JSON path, and `jq` query results after canonical
   re-encoding `Sqlite.Jsonb.encode n`.
 - **JSON ↔ JSONB semantic correspondence** (`Jsonb.four_way_on_jsonbBytes`,
-  `Jsonb.querySqlitePathStrOnJsonbBytes_of_decode_parse`):
+  `Jsonb.querySqlitePathStrOnJsonbBytes_of_decode_parse`,
+  `Jsonb.query*OnJsonbBytesRfc?_encodeRfcTreeToJsonb`):
   Whenever `decodeJsonbToWireAst jbBytes = .ok ast`, querying `jbBytes` agrees with querying
   `JsonWire.encode ast` across RFC 6901, SQLite JSON path (strict and observed lazy lookup),
-  and `jq`.
+  and `jq`. Conversely, via `Sqlite.Jsonb.Json.decode_encode_ofJsonTree`, encoding any
+  `Json.Tree.Rfc` (within SQLite 3.54.1 depth and `2^32`-byte limits) to JSONB bytes and
+  querying via RFC 6901, SQLite JSON path, or `jq` commutes identically with querying the
+  original `Json.Tree.Rfc` directly.
 
 ## 6. Documented parity limits
 

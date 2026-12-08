@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.JsonQuery.SqlitePath.Defs
 public import Silmaril.Formats.Sqlite.JsonPath.Parse.Defs
 public import Silmaril.Formats.Sqlite.Jsonb.Defs
+public import Silmaril.Formats.Sqlite.Jsonb.Json.Defs
 
 /-!
 # SQLite JSONB Query Integration (`Silmaril.Formats.JsonQuery.Jsonb`)
@@ -305,5 +306,34 @@ def queryJqOnJsonbBytes (filterSrc : String) (bytes : Bytes)
   let ast ← (decodeJsonbToWireAst bytes).mapError JsonbJqError.doc
   let compiled ← (Jq.compile filterSrc).mapError JsonbJqError.query
   .ok (Jq.runCompiled compiled ast env)
+
+/-! ## Faithful `Json.Tree.Rfc` ↔ SQLite JSONB encode/decode/query seam -/
+
+/-- Encode a `Json.Tree.Rfc` to canonical SQLite 3.54.1 JSONB bytes via
+`Sqlite.Jsonb.Json.ofJsonTree`. -/
+def encodeRfcTreeToJsonb (t : Json.Tree.Rfc) : Bytes :=
+  Sqlite.Jsonb.encode (Sqlite.Jsonb.Json.ofJsonTree t)
+
+/-- Strictly decode SQLite 3.54.1 JSONB bytes into `Json.Tree.Rfc` via
+`Sqlite.Jsonb.Json.toJsonTree?`. Returns `none` if the blob is malformed JSONB or
+contains non-RFC JSON5/invalid payloads. -/
+def decodeJsonbToRfcTree? (bytes : Bytes) : Option Json.Tree.Rfc :=
+  (Sqlite.Jsonb.decode? bytes).bind Sqlite.Jsonb.Json.toJsonTree?
+
+/-- Decode SQLite 3.54.1 JSONB bytes as `Json.Tree.Rfc` and evaluate an RFC 6901 pointer. -/
+def queryPointerOnJsonbBytesRfc? (bytes : Bytes) (ptr : JsonPointer.JsonPointer) :
+    Option (Except JsonPointer.ResolveError Json.Tree.Rfc) :=
+  (decodeJsonbToRfcTree? bytes).map fun t => queryPointer t ptr
+
+/-- Decode SQLite 3.54.1 JSONB bytes as `Json.Tree.Rfc` and evaluate a SQLite JSON path. -/
+def querySqlitePathOnJsonbBytesRfc? (bytes : Bytes) (path : Sqlite.JsonPath.Path) :
+    Option (Option Json.Tree.Rfc) :=
+  (decodeJsonbToRfcTree? bytes).map fun t => SqlitePath.queryOnRfcTree t path
+
+/-- Decode SQLite 3.54.1 JSONB bytes as `Json.Tree.Rfc` and evaluate a `jq` 1.8.1 filter. -/
+def queryJqOnJsonbBytesRfc? (filterSrc : String) (bytes : Bytes)
+    (env : Jq.Env Json.Tree.Rfc := Jq.Env.empty) :
+    Option (Except Jq.ParseError (Jq.Outcome Json.Tree.Rfc)) :=
+  (decodeJsonbToRfcTree? bytes).map fun t => queryJqStr filterSrc t env
 
 end Silmaril.Formats.JsonQuery.Jsonb

@@ -4,6 +4,7 @@ public import Silmaril.Formats.JsonQuery.Jsonb.Defs
 public import Silmaril.Formats.JsonQuery.SqlitePath.Thms
 public import Silmaril.Formats.Sqlite.JsonPath.Parse.Thms
 public import Silmaril.Formats.Sqlite.Jsonb.Thms
+public import Silmaril.Formats.Sqlite.Jsonb.Json.Thms
 
 /-!
 # Proofs for `Silmaril.Formats.JsonQuery.Jsonb`
@@ -162,5 +163,37 @@ theorem four_way_on_jsonbBytes {jbBytes : Bytes}
   · rw [queryPointerOnJsonbBytes_of_decode hd, queryPointer, hptr]; rfl
   · rw [SqlitePath.queryOnWireBytes_encode, hsql]
   · rw [queryPointerOnWireBytes_encode, queryPointer, hptr]; rfl
+
+/-! ## 5. End-to-end `Json.Tree.Rfc` → JSONB encode → decode → query correspondence -/
+
+theorem decodeJsonbToRfcTree?_encodeRfcTreeToJsonb {t : Json.Tree.Rfc}
+    (hd : (Sqlite.Jsonb.Json.ofJsonTree t).depth ≤ Sqlite.Jsonb.maxDepth)
+    (hsz : (Sqlite.Jsonb.Json.ofJsonTree t).encodeList.length < 2 ^ 32) :
+    decodeJsonbToRfcTree? (encodeRfcTreeToJsonb t) = some t :=
+  (Sqlite.Jsonb.Json.decode_encode_ofJsonTree hd hsz).2
+
+theorem queryPointerOnJsonbBytesRfc?_encodeRfcTreeToJsonb {t : Json.Tree.Rfc}
+    (hd : (Sqlite.Jsonb.Json.ofJsonTree t).depth ≤ Sqlite.Jsonb.maxDepth)
+    (hsz : (Sqlite.Jsonb.Json.ofJsonTree t).encodeList.length < 2 ^ 32)
+    (ptr : JsonPointer.JsonPointer) :
+    queryPointerOnJsonbBytesRfc? (encodeRfcTreeToJsonb t) ptr =
+      some (queryPointer t ptr) := by
+  simp [queryPointerOnJsonbBytesRfc?, decodeJsonbToRfcTree?_encodeRfcTreeToJsonb hd hsz]
+
+theorem querySqlitePathOnJsonbBytesRfc?_encodeRfcTreeToJsonb {t : Json.Tree.Rfc}
+    (hd : (Sqlite.Jsonb.Json.ofJsonTree t).depth ≤ Sqlite.Jsonb.maxDepth)
+    (hsz : (Sqlite.Jsonb.Json.ofJsonTree t).encodeList.length < 2 ^ 32)
+    (path : Sqlite.JsonPath.Path) :
+    querySqlitePathOnJsonbBytesRfc? (encodeRfcTreeToJsonb t) path =
+      some (SqlitePath.queryOnRfcTree t path) := by
+  simp [querySqlitePathOnJsonbBytesRfc?, decodeJsonbToRfcTree?_encodeRfcTreeToJsonb hd hsz]
+
+theorem queryJqOnJsonbBytesRfc?_encodeRfcTreeToJsonb (filterSrc : String) {t : Json.Tree.Rfc}
+    (hd : (Sqlite.Jsonb.Json.ofJsonTree t).depth ≤ Sqlite.Jsonb.maxDepth)
+    (hsz : (Sqlite.Jsonb.Json.ofJsonTree t).encodeList.length < 2 ^ 32)
+    (env : Jq.Env Json.Tree.Rfc) :
+    queryJqOnJsonbBytesRfc? filterSrc (encodeRfcTreeToJsonb t) env =
+      some (queryJqStr filterSrc t env) := by
+  simp [queryJqOnJsonbBytesRfc?, decodeJsonbToRfcTree?_encodeRfcTreeToJsonb hd hsz]
 
 end Silmaril.Proofs.Formats.JsonQuery.Jsonb
