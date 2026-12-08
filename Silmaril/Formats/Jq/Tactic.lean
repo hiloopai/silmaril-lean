@@ -289,13 +289,66 @@ variable {V : Type} [JsonCarrier V]
     eval env (.defFunc name params body rest) v =
       eval (env.bindFunc name params body) rest v := rfl
 
+theorem eval_builtin_eq (env : Env V) (name : String) (args : List Expr) (v : V) :
+    eval env (.builtin name args) v =
+      match env.lookupFunc? name args.length with
+      | some (.mk fnName params body capVars capFuncs) =>
+        let selfClosure := FuncClosure.mk fnName params body capVars capFuncs
+        let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
+        (bindFuncArgsFuel defaultCallFuel env params args calleeBase v).bind fun calleeEnv =>
+          evalFuel (defaultCallFuel - 1) calleeEnv body v
+      | none =>
+        match args with
+        | [] => evalNullaryBuiltin name v
+        | [arg] =>
+          match name with
+          | "has" =>
+            (eval env arg v).bind fun k =>
+              match JsonCarrier.view v, JsonCarrier.view k with
+              | .object kvs, .string s => Outcome.pure (JsonCarrier.mkBool (hasAssoc kvs s))
+              | .array xs, .number n =>
+                let idx := Num.truncInt n
+                let ok := idx ≥ 0 && idx < Int.ofNat xs.length
+                Outcome.pure (JsonCarrier.mkBool ok)
+              | _, _ =>
+                Outcome.fail (.typeError s!"Cannot check whether {typeName v} has a {typeName k} key")
+          | "map" =>
+            let elems := evalIterVal v false
+            match elems.error? with
+            | some e => Outcome.fail e
+            | none =>
+              let mapped := Outcome.flatMapList (eval env arg) elems.outputs
+              match mapped.error? with
+              | some e => Outcome.fail e
+              | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs)
+          | "first" =>
+            let res := eval env arg v
+            match res.outputs with
+            | x :: _ => Outcome.pure x
+            | [] =>
+              match res.error? with
+              | some e => Outcome.fail e
+              | none => Outcome.empty
+          | "last" =>
+            let res := eval env arg v
+            match res.error? with
+            | some e => Outcome.fail e
+            | none =>
+              match res.outputs.getLast? with
+              | some x => Outcome.pure x
+              | none => Outcome.empty
+          | "error" =>
+            (eval env arg v).bind fun msgVal =>
+              match JsonCarrier.view msgVal with
+              | .string s => Outcome.fail (.userError s)
+              | _ => Outcome.fail (.userError (typeName msgVal))
+          | _ => Outcome.fail (.unknownBuiltin name 1)
+        | _ => Outcome.fail (.unknownBuiltin name args.length) := rfl
+
 @[jq_eval] theorem eval_builtin_0_step (env : Env V) (name : String) (v : V)
     (h : env.lookupFunc? name 0 = none) :
     eval env (.builtin name []) v = evalNullaryBuiltin name v := by
-  change (match env.lookupFunc? name 0 with
-    | some _ => _
-    | none => evalNullaryBuiltin name v) = evalNullaryBuiltin name v
-  rw [h]
+  rw [eval_builtin_eq, h]
 
 @[jq_eval] theorem eval_builtin_map_step (env : Env V) (arg : Expr) (v : V)
     (h : env.lookupFunc? "map" 1 = none) :
@@ -308,10 +361,7 @@ variable {V : Type} [JsonCarrier V]
         match mapped.error? with
         | some e => Outcome.fail e
         | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs) := by
-  change (match env.lookupFunc? "map" 1 with
-    | some _ => _
-    | none => _) = _
-  rw [h]
+  rw [eval_builtin_eq, h]
 
 @[jq_eval] theorem eval_builtin_has_step (env : Env V) (arg : Expr) (v : V)
     (h : env.lookupFunc? "has" 1 = none) :
@@ -325,10 +375,7 @@ variable {V : Type} [JsonCarrier V]
           Outcome.pure (JsonCarrier.mkBool ok)
         | _, _ =>
           Outcome.fail (.typeError s!"Cannot check whether {typeName v} has a {typeName k} key")) := by
-  change (match env.lookupFunc? "has" 1 with
-    | some _ => _
-    | none => _) = _
-  rw [h]
+  rw [eval_builtin_eq, h]
 
 @[jq_eval] theorem eval_builtin_error1_step (env : Env V) (arg : Expr) (v : V)
     (h : env.lookupFunc? "error" 1 = none) :
@@ -337,10 +384,7 @@ variable {V : Type} [JsonCarrier V]
         match JsonCarrier.view msgVal with
         | .string s => Outcome.fail (.userError s)
         | _ => Outcome.fail (.userError (typeName msgVal))) := by
-  change (match env.lookupFunc? "error" 1 with
-    | some _ => _
-    | none => _) = _
-  rw [h]
+  rw [eval_builtin_eq, h]
 
 @[jq_eval] theorem eval_userFunc_step (env : Env V) (name : String) (args : List Expr) (v : V)
     (fnName : String) (params : List Param) (body : Expr)
@@ -351,11 +395,7 @@ variable {V : Type} [JsonCarrier V]
       let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
       (bindFuncArgsFuel defaultCallFuel env params args calleeBase v).bind
         (fun calleeEnv => evalFuel (defaultCallFuel - 1) calleeEnv body v) := by
-  change (match env.lookupFunc? name args.length with
-    | some _ => _
-    | none => _) = _
-  rw [h]
-  rfl
+  rw [eval_builtin_eq, h]
 
 @[jq_eval] theorem evalFuel_identity_step (fuel : Nat) (env : Env V) (v : V) :
     evalFuel fuel env .identity v = Outcome.pure v := by
