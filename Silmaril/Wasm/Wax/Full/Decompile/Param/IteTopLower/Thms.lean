@@ -19,12 +19,12 @@ theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
     (hloc : ∀ k : Fin 2,
       st.locals.lookup (Convert.localName k.val) = some (Convert.localName k.val))
     (hret : st.retLabel = none)
-    (lc la lb : Loc) (info : Annot) :
+    (la lb : Loc) (info : Annot) :
     ((lowerAt (lanesWith L) N
       (.mk (.if_ none ⟨[], [Convert.numType (.int .i32)]⟩
         ci ⟨[ai], la⟩ (some ⟨[bi], lb⟩)) info {}) ).run T).run st =
       .ok (btTcode .i32 c ++
         [.if none (some (.valType (tval .i32))) (btTcode .i32 a) (btTcode .i32 b)], st) :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.IteTopLower.lowerAt_i32_if L T hc ha hb N hN st hloc hret lc la lb info
+  Proofs.Wasm.Wax.Full.Decompile.Param.IteTopLower.lowerAt_i32_if L T hc ha hb N hN st hloc hret la lb info
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
