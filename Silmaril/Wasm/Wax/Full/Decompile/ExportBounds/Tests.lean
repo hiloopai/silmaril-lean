@@ -16,8 +16,11 @@ Both byte strings are hand-written binary modules with one type `() → ()` and 
   normalization would drop it: the kind condition `FieldKindExports` cannot be omitted, even for
   valid modules.
 * `impBytes` imports a memory and exports `"m" ↦ memory 0`, the imported memory. It decodes and
-  is valid, and the export is of a field kind, but there is no defined memory, so the target
-  premise fails: the premise `nmi m = 0` cannot be omitted either. -/
+  is valid, and the export is of a field kind, but there is no defined memory, so there is no
+  memory target and the target premise fails: the premise `nmi m = 0` cannot be omitted either.
+  (With a defined memory as well, the export of imported memory `0` would coincide with the
+  zero-based target of the first defined memory; that is why the target results are stated only
+  under `nmi m = 0`.) -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.ExportBoundsTests
 

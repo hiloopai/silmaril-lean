@@ -2371,8 +2371,11 @@ export as an attribute of its field, so the recompiled export section lists expo
 field (`Convert.loweredExports`). Before converting, `decompile` checks that the module's export
 section already has that order and otherwise fails with `"export order not reproducible by field
 order"`. `ExportsInFieldOrder m` is that check, with production's `nfi`/`ngi`.
-`fieldTargets m` lists the import targets (in import order), then the defined memories, then the
-defined globals, then the defined functions.
+`fieldTargets m` lists the import targets (in import order), then one zero-based memory target per
+defined memory, then the defined globals, then the defined functions. The memory targets do not
+apply the offset of memory imports: they are the defined memories' indices only in the supported
+domain without memory imports, and outside it membership need not identify an actual defined
+memory.
 
 The proved statements are:
 * **Necessity (implication).** `exportsInFieldOrder_of_decompile`: `decompile m = .ok d` implies
@@ -2389,9 +2392,9 @@ The proved statements are:
   their original relative order. Names do not matter.
 * **Up to reordering (iff, given `(fieldTargets m).Nodup`).** `loweredExports_perm_iff`:
   `loweredExports` is a `List.Perm` of the export section iff every export targets an element of
-  `fieldTargets m`. Table and tag exports, and indices beyond the imported and defined functions
-  and globals or the defined memories, are dropped by `loweredExports`, so the hypothesis
-  excludes them.
+  `fieldTargets m`. Table and tag exports, function and global indices beyond the imported and
+  defined ones, and memory indices at least `m.memories.length`, are dropped by `loweredExports`,
+  so the hypothesis excludes them.
   `withFieldOrderExports m` (the section replaced by `loweredExports`) passes the check
   (`withFieldOrderExports_inFieldOrder`), and its section is a permutation of `m`'s.
   `withFieldOrderExports_eq_self_iff` shows it equals `m` exactly when `m` passes.
@@ -2403,7 +2406,8 @@ The proved statements are:
   global targets `idx 0, …, idx (ngi m + m.globals.length - 1)` and the memory targets
   `idx 0, …, idx (m.memories.length - 1)` (`fieldTargets_perm`). The memory block is numbered
   from `0` because `decompile` rejects memory imports. It models that supported domain, not the
-  memory index space of a module with memory imports. `nfi` and `ngi` count
+  memory index space of a module with memory imports: it does not apply the offset `k` of `k`
+  memory imports, and there membership need not identify an actual defined memory. `nfi` and `ngi` count
   exactly the imports the fold numbers as functions and globals, and `Convert.idx` reduces modulo
   `2^32`, so a larger index space repeats a target. The corollaries
   `exportsInFieldOrder_iff_sorted_of_bounds`, `loweredExports_perm_iff_of_bounds`,
@@ -2478,7 +2482,8 @@ itself.
 * **Bounds.** Permutation and stability take `nfi m + m.funcs.length ≤ 2^32`,
   `ngi m + m.globals.length ≤ 2^32`, `m.memories.length ≤ 2^32` (together exactly
   `(fieldTargets m).Nodup`) and every export targeting an imported or defined function or global,
-  or a defined memory. The bounds are representational and not derived from
+  or a memory index below `m.memories.length` (a defined memory only when there are no memory
+  imports). The bounds are representational and not derived from
   validation. No fuel premise appears.
 * `NormalizedRoundTrip.spec` packages the output: in field order, equal to `m` except for the
   export section, which is a permutation of `m`'s, and `BytesClosed`.

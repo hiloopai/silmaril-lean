@@ -6,13 +6,15 @@ public import Silmaril.Wasm.Wax.Full.Decompile.ExportOrder.Defs
 
 /-! # Export targets of a field kind
 
-`ExportOrder.fieldTargets m` lists only function, global and defined-memory targets: production
+`ExportOrder.fieldTargets m` lists only function, global and memory targets: production
 `Convert.decompile` writes an export as an attribute of the imported or defined function or
-global, or the defined memory, it targets. Table and tag exports have no such field, and neither
-has an imported memory (`Convert.decompile` rejects memory imports). `FieldKindExports m` says
-every export of `m` is a function, global or memory export; it is a condition on export
-**kinds** only, not on index ranges or counts. `nmi m` counts memory imports; the memory targets
-of `fieldTargets` start at index 0, so they are the defined memories exactly when `nmi m = 0`. -/
+global, or the defined memory, it targets. Table and tag exports have no such field, nor do
+imported memories (`Convert.decompile` rejects memory imports). `FieldKindExports m` says every
+export of `m` is a function, global or memory export; it is a condition on export **kinds**
+only, not on index ranges or counts. `nmi m` counts memory imports. The memory targets of
+`fieldTargets` are `0, …, m.memories.length - 1`, without the `nmi m` offset, so they are the
+indices of the defined memories when `nmi m = 0`. Otherwise a memory target need not be an
+actual defined memory: an imported memory's index can coincide with one. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.ExportBounds
 

@@ -20,10 +20,12 @@ What production `Convert.decompile` does with the export section, stated exactly
   their relative order; there is no condition on names.
 * **Up to reordering.** When `fieldTargets m` has no duplicates, `loweredExports` is a
   permutation of the export section iff every export targets an element of `fieldTargets m`
-  (`loweredExports_perm_iff`). Exports of tables and tags, and exports of indices beyond the
-  imported and defined functions and globals or the defined memories, are not in
-  `fieldTargets m`: they are dropped by `loweredExports`, so such modules are excluded by the
-  hypothesis.
+  (`loweredExports_perm_iff`). Exports of tables and tags, exports of function and global
+  indices beyond the imported and defined ones, and memory exports with index at least
+  `m.memories.length`, are not in `fieldTargets m`: they are dropped by `loweredExports`, so such
+  modules are excluded by the hypothesis. The memory targets are numbered from `0` without the
+  offset of memory imports, so outside the supported no-memory-import domain a memory target need
+  not be an actual defined memory.
 * **Representative.** Under the same hypotheses `withFieldOrderExports m` passes the check and its
   export section is a permutation of `m`'s (`withFieldOrderExports_inFieldOrder`,
   `withFieldOrderExports_perm`). It is a different Core module exactly when `m` fails the check
@@ -36,8 +38,8 @@ What production `Convert.decompile` does with the export section, stated exactly
 
 **When `fieldTargets m` has no duplicates.** Up to reordering, `fieldTargets m` is the function
 targets `idx 0, …, idx (nfi m + m.funcs.length - 1)`, the global targets
-`idx 0, …, idx (ngi m + m.globals.length - 1)` and the defined memory targets
-`idx 0, …, idx (m.memories.length - 1)` (`fieldTargets_perm`): `nfi` and `ngi` count exactly
+`idx 0, …, idx (ngi m + m.globals.length - 1)` and the zero-based memory targets
+`idx 0, …, idx (m.memories.length - 1)`, one per defined memory (`fieldTargets_perm`): `nfi` and `ngi` count exactly
 the function and global imports that `importTargets` numbers. Since `Convert.idx` reduces
 modulo `2^32`, `(fieldTargets m).Nodup` holds iff all three index spaces fit:
 `nfi m + m.funcs.length ≤ 2^32`, `ngi m + m.globals.length ≤ 2^32` and
@@ -110,8 +112,8 @@ theorem withFieldOrderExports_eq_self_iff (m : Wasm.Module) :
 
 /-! ## Index-space bounds -/
 
-/-- `fieldTargets m` up to reordering: all function targets, then all global targets, then all
-defined memory targets. -/
+/-- `fieldTargets m` up to reordering: all function targets, then all global targets, then the
+zero-based memory targets (one per defined memory, without a memory-import offset). -/
 theorem fieldTargets_perm (m : Wasm.Module) :
     (fieldTargets m).Perm
       ((List.range (nfi m + m.funcs.length)).map (fun n => ExternIdx.func ⟨Convert.idx n⟩) ++
