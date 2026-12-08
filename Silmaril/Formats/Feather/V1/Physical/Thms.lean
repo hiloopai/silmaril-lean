@@ -9,6 +9,14 @@ namespace Silmaril.Formats.Feather.V1.Physical
 
 open Silmaril Silmaril.Formats.Arrow
 
+/-- A successful column walk yields the layout relation, with the cells'
+kinds equal to the metadata kinds. -/
+theorem checkColumns_sound {input : KBytes} {limit numRows index cursor : Nat}
+    {columns : List Column} {kinds : List Category.Kind} {cells : List Cells}
+    (checked : checkColumns input limit numRows index cursor columns kinds = .ok cells) :
+    ColumnsWire input numRows cursor columns cells limit ∧ cells.map Cells.kind = kinds :=
+  Proofs.Formats.Feather.V1.Physical.checkColumns_sound checked
+
 /-- A successful check yields the mixed physical relation for its columns. -/
 theorem readFile_sound {input : KBytes} {framing : LegacyFraming input}
     {observation : List PhysicalColumn} (read : readFile framing = .ok observation) :

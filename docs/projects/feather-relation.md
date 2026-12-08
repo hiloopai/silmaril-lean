@@ -498,7 +498,7 @@ Not covered here:
 
 * files that mix variable-width and fixed-width columns (see the next
   section);
-* padding bytes;
+* padding bytes (see the canonical-padding refinement);
 * the version lattice, which has no place for these columns yet.
 
 ## Feather V1 mixed physical columns
@@ -565,8 +565,51 @@ checker rejects this file at its first temporal column. PyArrow refuses
 Not covered here:
 
 * logical temporal values;
-* padding bytes;
+* padding bytes (see the canonical-padding refinement below);
 * the version lattice. The shared carrier and the lattice are unchanged.
+
+## Feather V1 canonical writer padding
+
+[`V1/Canonical/Defs.lean`](../../Silmaril/Formats/Feather/V1/Canonical/Defs.lean)
+refines `Physical.Wire` with the padding the pinned writer emits. It does not
+tighten `Physical.Wire`. The Arrow 0.16.0 reader (`LoadValues`) slices buffers
+without reading their padding, so files with other padding bytes remain in
+the physical relation.
+
+Source: `feather.cc` and `feather.h` (`kFeatherVersion = 2`) at
+`05b0e4d30b8d6d09b071d7393d1c592573eabc6b`. Every column buffer is written by
+`WritePadded`, `WritePaddedWithOffset` or `WritePaddedBlank`. Each one writes
+the content bytes, then `PaddedLength(length) - length` bytes of
+`kPaddingBytes`, which is declared `= {0}`. The alignment
+`kFeatherDefaultAlignment` is 8. The content lengths come from `WriteArray`
+and `WriteBinaryArray`:
+
+* the validity bitmap: `(length + 7) / 8`;
+* fixed-width values: `w * length`, or `(length + 7) / 8` for `BOOL`;
+* offsets: `w * (length + 1)`;
+* data: the last offset.
+
+CATEGORY levels are written the same way, after the indices.
+`Canonical.Wire` requires every padding span to be zero (`fileBuffers`,
+`ZeroPadded`). It does not constrain spare bits inside a bitmap's last
+content byte, content bytes, the values in null slots, or the metadata
+buffer's padding. The metadata is also written with `WritePadded`, but the
+relation does not locate the end of the FlatBuffer.
+
+Results:
+
+* `physical_of_wire` shows that the refinement entails `Physical.Wire`.
+* The checker `Canonical.readFile` is proved sound.
+* The kernel accepts all thirteen pinned V1 fixtures ([`Canonical/Examples.lean`](../../Silmaril/Formats/Feather/V1/Canonical/Examples.lean)).
+* Two one-byte mutations of `mixed.feather` set a padding byte. One is after
+  the validity bitmap of `n`, the other after the data of `b`. Both keep the
+  same physical columns (`bitmapPad_physical`), and the canonical check
+  rejects them at that span.
+
+That distinction is shown for the checker. A relation-level exclusion would
+need the CATEGORY metadata relation to be deterministic, which is not proved
+yet. The older `V1.Int32` profile already requires zero value padding for its
+null-free `int32` columns.
 
 ## Coverage
 
@@ -611,6 +654,7 @@ to `Lz4.readFile` is not proved yet.
 | V1 nullable PLAIN `int32` and `utf8` (validity bitmap, offsets, UTF-8 data), canonical writer layout | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture) | `V1.Plain.Wire`, `readPlain_sound`, `V1.Plain.Examples.fixture_wire` |
 | V1 PLAIN `UTF8`, `BINARY`, `LARGE_UTF8`, `LARGE_BINARY` at offset width 4 or 8 (validity bitmap, signed offsets read at full width, raw data bytes; UTF-8 validation only for the `UTF8` types), canonical writer layout, variable-width-only files (mixed files: `V1.Physical`) | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixtures with invalid UTF-8, empty vs null and embedded NUL; negative and wide-offset mutations rejected and excluded; adapter to PLAIN `utf8`) | `V1.Binary.Wire`, `Binary.readFile_sound`, `Binary.Examples.fixture_wire`, `LargeExamples.largeUtf8_wire`, `largeBinary_wire`, `negative_excluded`, `wideLast_excluded`, `Binary.utf8_adapter`; no table carrier yet |
 | V1 files mixing fixed-width, variable-width and CATEGORY columns, to tagged physical columns in metadata order (CATEGORY as indices, levels and metadata) | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation reusing the per-column relations and the CATEGORY metadata walk, checker soundness, embeddings of the fixed-width, variable-width and CATEGORY relations, two fixtures) | `V1.Physical.Wire`, `Physical.readFile_sound`, `of_fixed`, `of_binary`, `of_category`, `Physical.Examples.fixture_wire`, `Physical.CategoryExamples.fixture_wire`; no table carrier yet |
+| V1 canonical writer padding: zero bytes after each column buffer's content up to its 8-byte padded length (bitmap, values, offsets, data, CATEGORY levels), as a refinement of `Physical.Wire` | [feather.cc][v1cc] | Proof (refinement entails `Physical.Wire`, checker soundness, all physical fixtures accepted, padding mutations keep `Physical.Wire` and fail the canonical check) | `V1.Canonical.Wire`, `physical_of_wire`, `Canonical.readFile_sound`, `Canonical.Examples`, `bitmapPad_physical`, `bitmapPad_checked`, `dataPad_checked` |
 | V1 dictionary encoding, other types, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError` in both V1 profiles |
 | V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |
 | V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, completeness under the aggregate budget, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.readRows_complete`, `V2.feather_readRows`, `V2.feather_rel` |
