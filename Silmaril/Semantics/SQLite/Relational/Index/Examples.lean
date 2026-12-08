@@ -370,4 +370,110 @@ example : ce3Concrete.entries.head? = some { key := [.integer 20], locator := .r
 
 end CE3
 
+/-! ## Restricted-fragment adapter: correspondence with `IndexDef`
+
+The existing `Formats.Sqlite.Integrity.IndexDef` on main covers the
+restricted fragment: column-only, ascending, BINARY, full, rowid.
+These examples show the round-trip between `IndexSpec.ofColumnIndices`
+and `IndexSpec.toColumnIndices?`, mirroring what a Formats-side bridge
+would do with the actual `IndexDef` type.
+
+The inventory's `Descriptor.toRestricted?` (PR #9841) already projects
+a wide descriptor to `IndexDef`. Composing with `ofColumnIndices`
+completes the chain:
+
+    Descriptor ─toRestricted?→ IndexDef ─ofColumnIndices→ IndexSpec
+                               ◀──toColumnIndices?──
+-/
+section RestrictedFragment
+
+/-! ### RF1: simple column index matches `IndexDef` shape
+
+Equivalent to `IndexDef`:
+```
+{ name := "idx1", table := "t1", columns := [1], unique := false }
+```
+-/
+
+-- Build from restricted fragment (same data as IndexDef)
+private def rf1Spec :=
+  IndexSpec.ofColumnIndices "idx1" "t1" 3 [⟨1, by omega⟩] (by decide) false
+
+-- Project back to restricted fragment
+example : rf1Spec.toColumnIndices? = some ("idx1", "t1", [1], false) := by decide
+
+-- The spec is column-only, ascending, BINARY, full index, rowid table
+example : rf1Spec.predicate = (none : Option Empty) := rfl
+example : rf1Spec.origin = .createIndex := rfl
+
+/-! ### RF2: multi-column UNIQUE index
+
+Equivalent to `IndexDef`:
+```
+{ name := "idx_uniq", table := "t2", columns := [0, 2], unique := true }
+```
+-/
+
+private def rf2Spec :=
+  IndexSpec.ofColumnIndices "idx_uniq" "t2" 4 [⟨0, by omega⟩, ⟨2, by omega⟩] (by decide) true
+
+example : rf2Spec.toColumnIndices? = some ("idx_uniq", "t2", [0, 2], true) := by decide
+example : rf2Spec.unique = true := rfl
+example : rf2Spec.keyWidth = 2 := rfl
+
+/-! ### RF3: round-trip failure for non-restricted specs
+
+An index with DESC, collation or expression correctly fails to project
+back to the restricted fragment, keeping the two representations honest. -/
+
+-- DESC index does not project to restricted
+example : ex6Spec.toColumnIndices? = none := by decide
+-- NOCASE collation does not project to restricted
+example : ex7Spec.toColumnIndices? = none := by decide
+-- WITHOUT ROWID does not project to restricted
+example : ex8Spec.toColumnIndices? = none := by decide
+-- Auto-index (PK origin) does not project to restricted
+example : ex10Spec.toColumnIndices? = none := by decide
+
+/-! ### RF4: origin tag mapping for inventory coordination
+
+The `IndexOrigin` values map 1:1 to the inventory's `Origin` PRAGMA tags. -/
+
+example : IndexOrigin.toInventoryTag .createIndex = "c" := rfl
+example : IndexOrigin.toInventoryTag .primaryKey = "pk" := rfl
+example : IndexOrigin.toInventoryTag .uniqueConstraint = "u" := rfl
+example : IndexOrigin.ofInventoryTag? "c" = some .createIndex := rfl
+example : IndexOrigin.ofInventoryTag? "pk" = some .primaryKey := rfl
+example : IndexOrigin.ofInventoryTag? "u" = some .uniqueConstraint := rfl
+
+/-! ### RF5: restricted entry computation agrees with format-level shape
+
+For a restricted-fragment spec, `expectedEntries` produces entries whose
+keys are column-value projections with a rowid locator — the same shape
+as `Formats.Sqlite.Integrity.expectedEntry`, which computes
+`keyOf columns row ++ [rowid]`. -/
+
+private def rf5aRows : List (Option Int64 × (Fin 3 → SqlValue)) :=
+  [ (some 1, fun | ⟨0, _⟩ => .integer 10 | ⟨1, _⟩ => .integer 20 | ⟨2, _⟩ => .integer 30)
+  , (some 2, fun | ⟨0, _⟩ => .integer 40 | ⟨1, _⟩ => .integer 50 | ⟨2, _⟩ => .integer 60) ]
+
+-- For an index on column 1: entries have key [col1] and locator rowid
+example : (expectedEntries rf1Spec trivialEval rf5aRows) =
+    [ { key := [.integer 20], locator := .rowid 1 }
+    , { key := [.integer 50], locator := .rowid 2 } ] := by decide
+
+-- RF2 has tableWidth 4 — use 4-column rows
+private def rf5bRows : List (Option Int64 × (Fin 4 → SqlValue)) :=
+  [ (some 1, fun | ⟨0, _⟩ => .integer 10 | ⟨1, _⟩ => .integer 20
+                 | ⟨2, _⟩ => .integer 30 | ⟨3, _⟩ => .integer 35)
+  , (some 2, fun | ⟨0, _⟩ => .integer 40 | ⟨1, _⟩ => .integer 50
+                 | ⟨2, _⟩ => .integer 60 | ⟨3, _⟩ => .integer 65) ]
+
+-- For a 2-column index on [0, 2]: entries have key [col0, col2] and locator rowid
+example : (expectedEntries rf2Spec trivialEval rf5bRows) =
+    [ { key := [.integer 10, .integer 30], locator := .rowid 1 }
+    , { key := [.integer 40, .integer 60], locator := .rowid 2 } ] := by decide
+
+end RestrictedFragment
+
 end Silmaril.SQLite.Relational.Index.Examples

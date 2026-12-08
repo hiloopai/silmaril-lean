@@ -84,6 +84,39 @@ theorem column_only_admissible
       obtain ⟨pos, hpos⟩ := hColumns col hmem; simp [hpos]
   · simp [hNoPred]
 
+/-! ## Restricted-fragment adapter -/
+
+/-- An `IndexSpec` built from the restricted fragment is admissible under
+any schema format with any evaluator, since it uses no expressions and
+no DESC. -/
+theorem ofColumnIndices_admissible
+    (name table : String) (tableWidth : Nat)
+    (columns : List (Fin tableWidth)) (hne : columns ≠ [])
+    (unique : Bool) (fmt : SchemaFormat) (eval : ExprEval Empty) :
+    (IndexSpec.ofColumnIndices name table tableWidth columns hne unique).admissible
+      fmt eval = true := by
+  unfold IndexSpec.ofColumnIndices IndexSpec.admissible IndexSpec.exprAdmissible
+    IndexSpec.descAdmissible IndexSpec.exprDeterministic IndexSpec.predicateDeterministic
+  simp [List.all_map, List.all_eq_true]
+
+/-- Round-trip: projecting an `IndexSpec` built from `ofColumnIndices`
+recovers the original restricted fragment. -/
+def Task.toColumnIndices_roundTrip : Prop :=
+  ∀ (name table : String) (tableWidth : Nat)
+    (columns : List (Fin tableWidth)) (hne : columns ≠ []) (unique : Bool),
+    (IndexSpec.ofColumnIndices name table tableWidth columns hne unique).toColumnIndices? =
+      some (name, table, columns.map Fin.val, unique)
+
+/-- Round-trip, stated conditionally. Checked on concrete examples in
+`Examples.lean` (RF1, RF2 sections). -/
+theorem toColumnIndices_ofColumnIndices_of
+    (h : Task.toColumnIndices_roundTrip)
+    {name table : String} {tableWidth : Nat}
+    {columns : List (Fin tableWidth)} {hne : columns ≠ []} {unique : Bool} :
+    (IndexSpec.ofColumnIndices name table tableWidth columns hne unique).toColumnIndices? =
+      some (name, table, columns.map Fin.val, unique) :=
+  h name table tableWidth columns hne unique
+
 /-! ## Open goals -/
 
 /-- NULL distinctness for UNIQUE: when any key field is NULL,

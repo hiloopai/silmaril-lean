@@ -286,6 +286,95 @@ def IndexSpec.ofDecl {Affinity Expr : Type}
       primaryKeyColumns := pkCols
     }
 
+/-! ## Restricted-fragment adapter: `Formats.Sqlite.Integrity.IndexDef`
+
+`Formats.Sqlite.Integrity.IndexDef` on main defines the restricted index
+fragment: column-only (no expressions), ascending, BINARY collation, full
+(no WHERE), rowid table, explicit origin.  Its fields are:
+
+    structure IndexDef where
+      name    : String
+      table   : String
+      columns : List Nat
+      unique  : Bool
+
+The Semantics region cannot import the Formats region (regions.toml), so
+the adapter uses the same field shapes without an import.  The Formats-
+side bridge (`Formats → Semantics`) is a trivial field rename:
+
+    Formats.Sqlite.Integrity.IndexDef   ──ofColumnIndices──▶   IndexSpec Empty Empty
+                                        ◀──toColumnIndices?──
+
+The inventory's `Descriptor.toRestricted?` (PR #9841) already projects to
+`IndexDef`; composing with `ofColumnIndices` completes the chain:
+
+    Descriptor ─toRestricted?→ IndexDef ─ofColumnIndices→ IndexSpec
+-/
+
+/-- Lift a restricted column-only index to an `IndexSpec`.  This accepts
+the same data as `Formats.Sqlite.Integrity.IndexDef`: column positions as
+natural numbers with an in-bounds proof, plus the table width.
+
+The restricted fragment is: ascending, BINARY collation, no expressions,
+no partial predicate, rowid table, explicit `CREATE INDEX` origin. -/
+def IndexSpec.ofColumnIndices
+    (name table : String)
+    (tableWidth : Nat)
+    (columns : List (Fin tableWidth))
+    (hne : columns ≠ [])
+    (unique : Bool := false) : IndexSpec Empty Empty where
+  name := name
+  table := table
+  tableWidth := tableWidth
+  columns := columns.map fun pos => { term := .column pos }
+  columnsNonempty := by simp [List.map_eq_nil_iff]; exact hne
+  unique := unique
+  predicate := none
+  origin := .createIndex
+  organization := .rowid none
+  primaryKeyColumns := []
+
+/-- Project an `IndexSpec` back to the restricted fragment, returning
+the column indices as `List Nat`.  Returns `none` when the spec uses
+features outside the restricted domain (expressions, collation, DESC,
+partial predicate, WITHOUT ROWID, non-explicit origin). -/
+def IndexSpec.toColumnIndices? {Affinity Expr : Type}
+    (spec : IndexSpec Affinity Expr) :
+    Option (String × String × List Nat × Bool) := do
+  -- Reject non-explicit origin
+  guard (spec.origin == .createIndex)
+  -- Reject partial indexes
+  guard spec.predicate.isNone
+  -- Reject WITHOUT ROWID
+  match spec.organization with
+  | .rowid _ => pure ()
+  | .withoutRowid => none
+  -- Extract column positions, rejecting expressions, collation and DESC
+  let cols ← spec.columns.mapM fun col => do
+    guard (col.collation.isNone)
+    guard (!col.descending)
+    match col.term with
+    | .column pos => pure pos.val
+    | .expression _ => none
+  pure (spec.name, spec.table, cols, spec.unique)
+
+/-- Map between `IndexOrigin` and the inventory's `Origin` three-way tag.
+The correspondence is:
+- `IndexOrigin.createIndex`      ↔  `Inventory.Origin.explicit`
+- `IndexOrigin.primaryKey`       ↔  `Inventory.Origin.primaryKey`
+- `IndexOrigin.uniqueConstraint` ↔  `Inventory.Origin.uniqueConstraint`
+-/
+def IndexOrigin.toInventoryTag : IndexOrigin → String
+  | .createIndex => "c"
+  | .primaryKey => "pk"
+  | .uniqueConstraint => "u"
+
+def IndexOrigin.ofInventoryTag? : String → Option IndexOrigin
+  | "c"  => some .createIndex
+  | "pk" => some .primaryKey
+  | "u"  => some .uniqueConstraint
+  | _    => none
+
 /-! ## Computing expected index entries -/
 
 /-- SQL three-valued truth for partial-index predicates. -/
