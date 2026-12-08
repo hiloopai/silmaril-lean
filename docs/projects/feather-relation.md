@@ -51,8 +51,47 @@ and an independent generator and reader check in
 [`scripts/feather-v2-oracle/check.py`](../../scripts/feather-v2-oracle/check.py).
 The Lean guards run the pinned bytes through `FileReader.readRows` and mutate a
 referenced UTF-8 payload byte at offset 448. The mutated file is rejected.
-The current Lean profile does not claim nested layouts,
+The uncompressed profile does not claim nested layouts,
 dictionary blocks, legacy framing, BUFFER/LZ4_FRAME, or BUFFER/ZSTD.
+
+[`Feather.V2.Lz4`](../../Silmaril/Formats/Feather/V2/Lz4/Defs.lean) is a
+separate BUFFER/LZ4_FRAME point over the same `AbstractTable` carrier, also
+for flat signed `Int32` and `Utf8`. The uncompressed point and its
+`codecAllowed` policy are unchanged. Its `WholeWire` reuses the outer footer,
+Schema, block and EOS witnesses. For each block it requires:
+
+* the RecordBatch metadata read by `readLz4Metadata`, which requires the
+  message's own `BodyCompression` table to name LZ4_FRAME and BUFFER;
+* the exact body bytes;
+* `Lz4Frame.BodyWire` over the original descriptors. Each buffer's signed
+  length word selects one of three cases: an empty buffer, the explicitly
+  admitted `-1` passthrough of the remaining bytes, or a declared size whose
+  payload is one LZ4 frame satisfying the declarative
+  `Compression.Lz4Frame.Wire` decompression witness. That witness covers at
+  most one data block, with no dictionary ID;
+* the typed columns over the expanded buffers, and their transposed rows.
+
+The point excludes ZSTD, multi-block or linked frames, schema features and
+dictionaries. The checker `Lz4.readFile` is proved sound for `Rel`
+([`Lz4/Thms.lean`](../../Silmaril/Formats/Feather/V2/Lz4/Thms.lean)).
+[`Lz4/Shared.lean`](../../Silmaril/Formats/Feather/V2/Lz4/Shared.lean) exposes
+the point over the shared octet carrier, with its default row view.
+
+The pinned fixture
+[`flat-lz4.feather`](../../tests/formats/feather-v2/flat-lz4.feather) comes
+from PyArrow 26.0.1 `write_feather(..., version=2, compression="lz4")` and
+holds the uncompressed fixture's table. Its hash is in the manifest.
+`scripts/feather-v2-oracle/check.py` expands all five body buffers with
+`pyarrow.Codec("lz4")` and compares each with the in-memory column buffer. Two
+of the five frames hold a compressed LZ4 block; the other three hold stored
+blocks. No buffer uses `-1`.
+[`Lz4/Examples.lean`](../../Silmaril/Formats/Feather/V2/Lz4/Examples.lean)
+proves `readFile {} feather = .ok expected` in the kernel, and from it
+`Rel {} feather expected`. It also proves that the checker rejects a
+corrupted frame magic in the referenced `text` data buffer with a typed codec
+error. That rejection is a theorem about the checker; without a completeness
+theorem it is not a theorem that the file lies outside `Rel`. A corrupted
+compressed token is a `#guard` test.
 
 V2 compression and dictionary profiles remain separate policy points. Existing
 Arrow modules already expose exact LZ4_FRAME and ZSTD buffer relations and

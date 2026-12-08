@@ -6,5 +6,15 @@
   "compression": "uncompressed",
   "file": "flat-uncompressed.feather",
   "bytes": 682,
-  "sha256": "904a832e8e788fd121907e4be83ab94d25f2eadb073581bff0b29ace7e581fd0"
+  "sha256": "904a832e8e788fd121907e4be83ab94d25f2eadb073581bff0b29ace7e581fd0",
+  "lz4": {
+    "compression": "lz4",
+    "file": "flat-lz4.feather",
+    "bytes": 794,
+    "sha256": "6bdb350108d5f98129a0711a218bc90ed6fac3cf63322a786f8377757d9da8ed",
+    "codec": "BUFFER/LZ4_FRAME",
+    "lz4Frames": 5,
+    "lz4CompressedBlocks": 2,
+    "note": "Same table as flat-uncompressed.feather. scripts/feather-v2-oracle/check.py expands every body buffer with pyarrow.Codec('lz4') and compares it with the in-memory column buffers."
+  }
 }
