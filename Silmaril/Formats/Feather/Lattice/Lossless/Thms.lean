@@ -20,7 +20,7 @@ theorem toLosslessPoint_roundtrip {T : Type} (point : KBytes → T → Prop)
   exact FormatRelation.ofLossless_toLossless (onOctets point) lawful
 
 /-- The V1 adapter is intentionally conditional on whole-byte lawfulness. -/
-theorem v1Point_lossless_of_lawful
+def v1Point_lossless_of_lawful
     (lawful : FormatRelation.Lawful (onOctets V1Point)) :
     Lossless Table :=
   toLosslessPoint V1Point lawful
