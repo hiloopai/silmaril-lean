@@ -11,8 +11,10 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamKTreesModule
 See `Silmaril.Wasm.Wax.Full.Decompile.Param.MultiFnResolve.Thms` for the statements.
 * The closure lemmas lift `LocShellResolve`'s (#9831) to `ResolvesBodyC`. Calls resolve through
   `KTreesResolve.instr_tcall` in the function space `fnSpace nf`.
-* `module_m` follows `KTreesModule.module_ktrees` field by field, with `LocShellResolve`'s
-  per-function local space `dSpace (2 + nl)`; `mpayload_eq` closes the folds.
+* `module_out` follows `KTreesModule.module_ktrees` field by field, with `LocShellResolve`'s
+  per-function local space `dSpace (2 + nl)`. It gives the whole output `mout`, whose `name` maps
+  `MultiFnOutput` puts in closed form. `module_m` is its payload, and `mpayload_eq` closes the
+  folds.
 * `toCoreModule_m` is the Bridge on the payload; `resolveToCore_multi` composes the two.
 * `unique`: the resolved body is a function of the lowered one. The `KTree` instance uses it to
   pick each function's resolved body (`resolvedOf`) and re-derive
@@ -416,9 +418,46 @@ where
     (b.1 ++ [{ name := x.1.1, kind := .func, index := Resolve.count b.2 .func }],
       Resolve.bump b.2 .func)
 
-theorem module_m (fs : List (String × MFn)) (R : MFn → List Target.BInstr)
+/-- The resolver's full output, before the closed forms of its maps. -/
+def mout (fs : List (String × MFn)) (R : MFn → List Target.BInstr) : Target.Output :=
+  { payload := mpayload fs R
+    metadata := { names :=
+      { functions := Resolve.named (fnSpace fs.length)
+        locals := fs.zipIdx.zipIdx.map fun p =>
+          (p.2, Resolve.named (dSpace (2 + p.1.1.2.nl)).toArray)
+        types := Resolve.named #[some (Convert.typeName 0), some (Convert.typeName 1)] } } }
+
+theorem foldl_mstep_meta {α β : Type} (R : MFn → List Target.BInstr) :
+    ∀ (L : List ((String × MFn) × Nat)) (k : Nat)
+    (b : List Target.Code × List α × List (Nat × List (Nat × String)) × List β),
+    ((L.zipIdx k).foldl (fun b p => mstep R p.2 p.1 b) b).2 =
+      (b.2.1, b.2.2.1 ++ (L.zipIdx k).map (fun p =>
+        (p.2, Resolve.named (dSpace (2 + p.1.1.2.nl)).toArray)), b.2.2.2)
+  | [], k, b => by simp
+  | x :: L, k, b => by
+    simp only [List.zipIdx_cons, List.foldl_cons]
+    rw [foldl_mstep_meta R L (k + 1)]
+    simp [mstep]
+
+theorem foldl_fields_m {β : Type} (fs : List (String × MFn))
+    (f : β → Target.Text.ModuleField → β) (h1 : ∀ b, f b (ktypeField .i32) = b)
+    (h2 : ∀ b, f b (ktypeField .i64) = b)
+    (h3 : ∀ b i (q : String × MFn), f b (mfnLowered i q.2 q.1) = b)
+    (b : β) : (multiLowered fs).fields.foldl f b = b := by
+  rw [fields_eq, List.cons_append, List.cons_append, List.nil_append, List.foldl_cons,
+    List.foldl_cons, h1, h2, List.foldl_map]
+  exact (List.foldl_ext _ _ _ (fun b x _ => h3 b x.2 x.1)).trans (foldl_keep _ _)
+
+theorem any_fields_m (fs : List (String × MFn)) (g : Target.Text.ModuleField → Bool)
+    (h1 : g (ktypeField .i32) = false) (h2 : g (ktypeField .i64) = false)
+    (h3 : ∀ i (q : String × MFn), g (mfnLowered i q.2 q.1) = false) :
+    (multiLowered fs).fields.any g = false := by
+  rw [fields_eq, List.any_append, List.any_map]
+  simp [h1, h2, h3]
+
+theorem module_out (fs : List (String × MFn)) (R : MFn → List Target.BInstr)
     (h : ∀ p ∈ fs, ResolvesBodyC fs.length (2 + p.2.nl) p.2.body (R p.2)) :
-    (Resolve.module_ {} (multiLowered fs)).map (·.payload) = .ok (mpayload fs R) := by
+    Resolve.module_ {} (multiLowered fs) = .ok (mout fs R) := by
   unfold Resolve.module_
   simp only [expandChecked_m fs R h, prepared_m fs R h, spaces_m, bind, Except.bind,
     explicitTypes_m]
@@ -497,8 +536,19 @@ theorem module_m (fs : List (String × MFn)) (R : MFn → List Target.BInstr)
   case m1 => rfl
   case m2 => rfl
   case m3 => intro _ _; rfl
-  simp only [get, getThe, MonadStateOf.get, StateT.get, pure, Except.pure, Except.map]
+  simp only [get, getThe, MonadStateOf.get, StateT.get, pure, Except.pure]
+  rw [foldl_fields_m fs _ (fun _ => rfl) (fun _ => rfl) (fun _ _ _ => rfl),
+    any_fields_m fs _ rfl rfl (fun _ _ => rfl)]
+  have hm := foldl_mstep_meta (α := Nat × Target.CodeMetadata) (β := Nat × List (Nat × String)) R
+    fs.zipIdx 0 ([], [], [], [])
+  simp only [Prod.ext_iff] at hm
+  simp only [hm.1, hm.2.1, hm.2.2, List.nil_append]
   rfl
+
+theorem module_m (fs : List (String × MFn)) (R : MFn → List Target.BInstr)
+    (h : ∀ p ∈ fs, ResolvesBodyC fs.length (2 + p.2.nl) p.2.body (R p.2)) :
+    (Resolve.module_ {} (multiLowered fs)).map (·.payload) = .ok (mpayload fs R) := by
+  rw [module_out fs R h]; rfl
 
 /-! ## Closed forms -/
 
