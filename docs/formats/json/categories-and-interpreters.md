@@ -139,25 +139,45 @@ SQLite 3.54.1 JSONB format morphisms produces commuting cross-format `jq` diagra
         (jq_boundedTextToJsonb_query)                                 (jq_jsonbToRfcText_query)
 ```
 
-In addition, `jq_reencodeStrictJsonb_query` proves invariance under canonical JSONB header
-normalization (`reencodeStrictJsonb`), `jq_boundedTextToJsonb_rel` lifts the agreement into
-`Interpreter.RelInterp`, and `jq_of_rfcTextGraph_found` / `jq_of_strictJsonbGraph_found`
-connect singular `.found` observations directly to `Jq.eval` and `Jq.getPath` on
-scalar-Unicode documents (`AllKeysScalarUnicode`).
+In addition:
+- `jq_reencodeStrictJsonb_query` proves invariance under canonical JSONB header
+  normalization (`reencodeStrictJsonb`), and `jq_boundedTextToJsonb_rel` lifts the
+  agreement into `Interpreter.RelInterp`.
+- `jq_eval_strictJsonb_eq_rfcText_of_allReach` and
+  `jq_eval_rfcText_eq_strictJsonb_of_allReach` connect the cross-format lifted
+  observations directly to `Jq.eval env P.toExpr doc` via
+  `JqPathSupport.eval_toExpr_of_allReach` (alongside `JqPathSupport.outputs_congr_support`,
+  `outputs_eq_outputsOn`, `outputs_eq_readAll`, `outputs_ok_iff_allReach`,
+  `liftFormat_query`, and `jqOnWireBytes_of_query_ok`), under three explicit hypotheses:
+  1. **Static fragment (`Prog`)**: single path read (`read`), literal (`lit`), comma
+     (`comma`), array collection (`collect`), and literal-keyed object projection (`project`).
+  2. **Every supported read reaches a value (`P.AllReach doc`)**: every path in `P.schedule`
+     resolves to `.ok (some v)` — a present JSON `null` (`.ok (some (.scalar none))`) counts
+     as a reached value (`JqPathSupport.readObs_null`).
+  3. **Scalar-Unicode object keys (`AllKeysScalarUnicode doc`)**: no unpaired UTF-16
+     surrogates in object keys.
+- `jq_of_rfcTextGraph_found` and `jq_of_strictJsonbGraph_found` connect singular `.found`
+  observations directly to `Jq.eval` and `Jq.getPath` on scalar-Unicode documents.
 
 ### Important semantic limits for `jq` path-support diagrams
 
 1. **Support is a set; output order and repeats belong to the `jq` program.**
    `Prog.support : Finset ReadPath` is the finite set of paths read by `P`, while
-   `Prog.schedule : List ReadPath` records every read in output order with repetitions.
-   Two programs with the exact same support set (for example `.a, .b` vs `.b, .a` vs
-   `.a, .a, .b`) produce different output orders or multiplicities (`Jq.Outcome`).
-2. **No full `jq` factorization claim.**
+   `Prog.schedule : List ReadPath` records every read in output order with repetitions
+   (`JqPathSupport.outputs_eq_readAll`). Two programs with the exact same support set
+   (for example `.a, .b` vs `.b, .a` vs `.a, .a, .b`) produce different output orders or
+   multiplicities (`Jq.Outcome`).
+2. **Outside `AllReach`, strict path observations and `jq` intentionally diverge.**
+   No `jq` agreement is claimed when a scheduled read fails: `JqPathSupport` and
+   `Adapters` report `.error (.miss p)` on absent paths and `.error (.invalid p e)` on
+   duplicate keys (`JqPathSupport.outputs_error_miss`, `outputs_error_invalid`), whereas
+   `jq` returns `null` on missing keys and is last-wins on duplicate keys.
+3. **No full `jq` factorization claim.**
    `JqPathSupport.Prog` is an explicit static fragment. Arbitrary `jq` filters
    (recursion, dynamic computed keys, stream-dependent indexing, variable bindings,
    arbitrary object/array construction) do not factor through a static finite set of
    singular paths.
-3. **No independent-correlations claim.**
+4. **No independent-correlations claim.**
    `Prog.outputs ω` evaluates a program on **one joint observation** `ω` of a single
    document: path observations on one document are correlated (observing a value at path
    `p` constrains prefixes of `p` and array lengths for end-relative `$[#-d]` steps).

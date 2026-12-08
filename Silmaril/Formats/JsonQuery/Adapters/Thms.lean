@@ -379,4 +379,41 @@ theorem jq_boundedTextToJsonb_rel (b : BoundedRfcTextBytes) (P : JqPathSupport.P
       formatToRel (JqPathSupport.liftFormat rfcTextObsFormat) b.bytes P out :=
   formatToRel_onBytes boundedTextToJsonbJqHom b P out
 
+/-- Cross-format `JqPathSupport` + `Jq.eval` agreement across `boundedTextToJsonb`:
+under `AllKeysScalarUnicode doc` and `P.AllReach doc` (every scheduled read reaches a
+value, including present JSON `null`), both lifted formats and `Jq.eval env P.toExpr doc`
+produce the exact same output list `vs`. Outside `AllReach`, no `jq` agreement is claimed
+(adapters report `.miss` / `.invalid` while `jq` returns `null` on misses and is last-wins
+on duplicate keys). -/
+theorem jq_eval_strictJsonb_eq_rfcText_of_allReach
+    {b : BoundedRfcTextBytes} {doc : WireAst} {P : JqPathSupport.Prog}
+    (hdec : decodeRfcText b.bytes = some doc)
+    (hsc : AllKeysScalarUnicode doc)
+    (hreach : P.AllReach doc)
+    (env : Jq.Env WireAst := Jq.Env.empty) :
+    decodeStrictJsonb (boundedTextToJsonb b) = some doc ∧
+    ∃ vs,
+      (JqPathSupport.liftFormat strictJsonbObsFormat).query (boundedTextToJsonb b) P =
+        some (.ok vs) ∧
+      (JqPathSupport.liftFormat rfcTextObsFormat).query b.bytes P = some (.ok vs) ∧
+      Jq.eval env P.toExpr doc = Jq.Outcome.ok vs :=
+  Silmaril.Proofs.Formats.JsonQuery.Adapters.jq_eval_strictJsonb_eq_rfcText_of_allReach
+    hdec hsc hreach env
+
+/-- Cross-format `JqPathSupport` + `Jq.eval` agreement across `jsonbToRfcText`
+under `AllKeysScalarUnicode doc` and `P.AllReach doc`. -/
+theorem jq_eval_rfcText_eq_strictJsonb_of_allReach
+    {b : Bytes} {doc : WireAst} {P : JqPathSupport.Prog}
+    (hdec : decodeStrictJsonb b = some doc)
+    (hsc : AllKeysScalarUnicode doc)
+    (hreach : P.AllReach doc)
+    (env : Jq.Env WireAst := Jq.Env.empty) :
+    decodeRfcText (jsonbToRfcText b) = some doc ∧
+    ∃ vs,
+      (JqPathSupport.liftFormat rfcTextObsFormat).query (jsonbToRfcText b) P = some (.ok vs) ∧
+      (JqPathSupport.liftFormat strictJsonbObsFormat).query b P = some (.ok vs) ∧
+      Jq.eval env P.toExpr doc = Jq.Outcome.ok vs :=
+  Silmaril.Proofs.Formats.JsonQuery.Adapters.jq_eval_rfcText_eq_strictJsonb_of_allReach
+    hdec hsc hreach env
+
 end Silmaril.Formats.JsonQuery.Adapters

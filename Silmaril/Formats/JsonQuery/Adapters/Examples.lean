@@ -163,4 +163,28 @@ example :
       (.comma (.read [.fromEnd ⟨1, Nat.zero_lt_one⟩]) (.read [.absolute (.index 0)])) :=
   jq_jsonbToRfcText_query arrJsonbBytes _
 
+/-- Object projection reading both a number (`$.items[0]`) and a present JSON `null` (`$.empty`).
+Present `null` satisfies `AllReach`, so both formats agree with `Jq.eval`. -/
+private def sampleProjectProg : JqPathSupport.Prog :=
+  .project [("first", [.absolute (.key "items"), .absolute (.index 0)]),
+            ("empty", [.absolute (.key "empty")])]
+
+example :
+    (JqPathSupport.liftFormat strictJsonbObsFormat).query
+      (boundedTextToJsonb sampleBoundedBytes) sampleProjectProg =
+    (JqPathSupport.liftFormat boundedRfcTextObsFormat).query sampleBoundedBytes sampleProjectProg :=
+  jq_boundedTextToJsonb_query sampleBoundedBytes sampleProjectProg
+
+/-- Outside `AllReach`, strict path observations keep missing keys (`.miss`) and duplicate keys
+(`.invalid`) distinct rather than conflating them with `jq`'s `null` / last-wins behavior. -/
+example :
+    (JqPathSupport.liftFormat rfcTextObsFormat).query sampleJsonBytes
+      (.read [.absolute (.key "absent")]) =
+    some (.error (.miss [.absolute (.key "absent")])) := by cbv
+
+example :
+    (JqPathSupport.liftFormat rfcTextObsFormat).query dupJsonBytes
+      (.read [.absolute (.key "b")]) =
+    some (.error (.invalid [.absolute (.key "b")] (.duplicateKey "b"))) := by cbv
+
 end Silmaril.Formats.JsonQuery.Adapters.Examples
