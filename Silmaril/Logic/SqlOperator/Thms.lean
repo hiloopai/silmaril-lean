@@ -63,13 +63,14 @@ variable (BaseSorts : Type u)
 /-- The room of the SQL operator institution at a signature `S`: sentences are
 universally quantified formulas over typed contexts, models are interpretations
 (discrete category), satisfaction is `Sentence.valid`. -/
-def room (S : SqlOpSig BaseSorts) : Room.{u, u, u} :=
+def room (S : SqlOpSig BaseSorts) : Room.{u, 0, u + 1} :=
   ⟨Sentence S,
    Cat.of (Discrete (Interp S)),
    fun M φ => φ.valid (Discrete.as M)⟩
 
 /-- The corridor of a signature morphism `σ : S ⟶ T`. -/
-def corridor {S T : SqlOpSig BaseSorts} (σ : S ⟶ T) : room BaseSorts S ⟶ room BaseSorts T :=
+def corridor {S T : SqlOpSig BaseSorts} (σ : S ⟶ T) :
+    room BaseSorts S ⟶ room BaseSorts T :=
   ⟨Sentence.translate σ,
    Discrete.functor fun M => Discrete.mk (Interp.reduct σ (Discrete.as M)),
    fun M φ => Sentence.valid_translate σ (Discrete.as M) φ⟩
@@ -94,14 +95,14 @@ discrete category.  Satisfaction means that the formula body holds for every
 variable assignment.  The satisfaction condition (`Sentence.valid_translate`)
 ensures truth is invariant under change of notation, as required by
 Goguen–Burstall, Definition 1. -/
-def institution : SqlOpSig BaseSorts ⥤ Room.{u, u, u} where
+def institution : SqlOpSig BaseSorts ⥤ Room.{u, 0, u + 1} where
   obj := room BaseSorts
   map := corridor BaseSorts
   map_id := corridor_id BaseSorts
   map_comp := corridor_comp BaseSorts
 
 /-- The SQL operator institution as a bundled `Inst`. -/
-def inst : Inst.{u + 1, u, u, u, u} :=
+def inst : Inst.{u + 1, u, u, 0, u + 1} :=
   ⟨SqlOpSig BaseSorts, institution BaseSorts⟩
 
 end Silmaril.Logic.SqlOperator
