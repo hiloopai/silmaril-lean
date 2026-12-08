@@ -35,12 +35,17 @@ def done (t : Store Unit) (r : NativeResult) : Config Unit := CallerPolicy.confi
 
 abbrev Replies := Store Unit → NativeResult → Store Unit → Prop
 
-/-- Histories of permitted successful host replies, not an executable runner.
-Remaining calls decrease; actual Core reachability is proved separately. -/
-inductive History (R : Replies) (n : Nat) : Nat → Values → Store Unit → Prop where
-  | initial : History R n n [] (store n)
+/-- Composable histories of successful replies, not an executable runner.
+The beginning and ending remaining counts, prefixes and stores are explicit;
+actual Core continuation/reachability is proved separately. -/
+inductive Segment (R : Replies) (k₀ : Nat) (p₀ : Values) (s₀ : Store Unit) :
+    Nat → Values → Store Unit → Prop where
+  | initial : Segment R k₀ p₀ s₀ k₀ p₀ s₀
   | values {k : Nat} {p q : Values} {s t : Store Unit}
-      (prior : History R n (k + 1) p s) (reply : R s (.values q) t) : History R n k (p ++ q) t
+      (prior : Segment R k₀ p₀ s₀ (k + 1) p s) (reply : R s (.values q) t) :
+      Segment R k₀ p₀ s₀ k (p ++ q) t
+
+abbrev History (R : Replies) (n : Nat) := Segment R n [] (store n)
 
 /-- Exact reached-point returned outcomes; host divergence is NOT excluded. -/
 def Adequate (host : HostSemantics Unit) (R : Replies) (n : Nat) : Prop :=
@@ -82,4 +87,30 @@ def Admitted (R : Replies) (n : Nat) : Control → Prop
   | .trapped _ _ t => Outcome R n t .trap
   | .frame t r => Outcome R n t r
   | .done t r => Outcome R n t r ∧ CallerStart.VoidResult r
+/-- No SOS step, including no host-divergence self-step; may include a final result. -/
+def Terminal (host : HostSemantics Unit) (c : Config Unit) : Prop := ∀ d, ¬ Step .spec host c d
+
+def HostBlocked (host : HostSemantics Unit) (R : Replies) (n : Nat) (d : Config Unit) : Prop :=
+  ∃ k p s, History R n (k + 1) p s ∧ d = parked k p s ∧
+    (∀ q t, ¬ R s q t) ∧ ¬ host () s [] .diverged
+
+def ArityBlocked (R : Replies) (n : Nat) (d : Config Unit) : Prop :=
+  ∃ p t, History R n 0 p t ∧ p ≠ [] ∧ d = resultFrame t (.values p)
+
+def Finished (R : Replies) (n : Nat) (d : Config Unit) : Prop :=
+  ∃ t r, Outcome R n t r ∧ CallerStart.VoidResult r ∧ d = done t r
+
+/-- Concrete host-only update: append one fresh mutable numeric global, preserving functions. -/
+def bump (s : Store Unit) : Store Unit := {s with globals := s.globals ++ [HostMutation.global.toCore]}
+
+def updatingReplies (reply : Store Unit → NativeResult) : Replies :=
+  fun s r t => r = reply s ∧ t = bump s
+
+def updatingHost (reply : Store Unit → NativeResult) : HostSemantics Unit :=
+  fun _ s args outcome => args = [] ∧ outcome = .returned (bump s) (reply s).toCore
+
+def emptyReply (_ : Store Unit) : NativeResult := .values []
+def wordReply (s : Store Unit) : NativeResult := .values [.int .i32 (BitVec.ofNat 32 (7 + s.globals.length))]
+def thirdTrapReply (s : Store Unit) : NativeResult := if s.globals.length = 2 then .trap else wordReply s
+
 end Silmaril.Wasm.V1.SOS.CallSequence

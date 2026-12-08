@@ -220,6 +220,16 @@ The program, carrier, original input and profile remain fixed. Core-only first o
 second reference/throw results outside the native numeric image, arbitrary
 bodies/carriers/initial stores and unrestricted W2 remain open.
 
+## Compositional finite successor
+
+[CallSequence](wasm-v1-call-sequence.md) handles the actual n-call body for every n
+with arbitrary-tail continuation and composable remaining-count/prefix/store
+segments. It proves exact finite and stuck classification, with actual n=3
+store-threaded witnesses. Its global divergence and native execution/adapter
+reflection are explicitly deferred; it does not supersede this two-call
+reflection/no-divergence result. Four unchanged arbitrary-tail continuation
+proofs are exposed here for that reuse.
+
 ## Reproduce
 
 ```sh
