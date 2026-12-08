@@ -49,9 +49,9 @@ theorem join_lt : (∀ input table, HomogeneousJoin {} input table → Rel {} in
     ∃ input table, Rel {} input table ∧ ¬ HomogeneousJoin {} input table :=
   ⟨fun _ _ => join_le, mixed, expected, mixed_rel, mixed_not_join expected⟩
 
-/-- A policy that excludes uncompressed records excludes the fixture, through
-its codec list. The relation itself admits the fixture with the codec list
-`[lz4Frame, uncompressed]`. -/
+/-- Some mixed witness for the fixture lists `uncompressed` among its codecs.
+This statement is about one witness. It does not show that a policy excluding
+`uncompressed` excludes the fixture. -/
 theorem mixed_wire_codecs : ∃ codecs, Nonempty (WholeWire {} mixed expected codecs) ∧
     BodyCodec.uncompressed ∈ codecs :=
   ⟨_, mixed_wire, .tail _ (.head _)⟩
