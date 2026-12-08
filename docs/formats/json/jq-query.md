@@ -528,9 +528,10 @@ as `EvalError.unknownBuiltin`. Stream-pull evaluation lives in a separate pure m
   - `StreamOutcome V := { outcome : Outcome V, rest : InputStream V }`
 - **Entry points**:
   - `evalStreamFuel (fuel : Nat) env e v s` / `evalStream env e v s` (uses `defaultCallFuel := 64`)
-  - `runCompiledStream (c : Compiled) v s (env := Env.empty)` (intended CLI bridge seam)
+  - `runCompiledStream (c : Compiled) v s (env := Env.empty)` (CLI bridge seam)
   - `runStream (src : String) v s (env := Env.empty) : Except ParseError (StreamOutcome V)` (e.g., `-n` passes `v := .null`)
   - `runStreamLoop (c : Compiled) s (env := Env.empty)` (top-level non-`-n` consumption loop, bounded by `s.length` steps)
+  - `mayPullStream (e : Expr) : Bool` (conservative static check for any 0-arity `input`/`inputs` call in `e`, including inside `def` bodies, untaken branches, and filter arguments; gates `-n` input loading in `Silmaril.Apps.Jq`)
 - **Cursor & error semantics**:
   - `input` pops one item: `.value x :: rest` → `StreamOutcome.pure x rest`; `.parseError msg :: rest` →
     `StreamOutcome.fail (.inputParseError msg) rest`; `[]` → `StreamOutcome.fail .inputEof []`
@@ -545,10 +546,13 @@ as `EvalError.unknownBuiltin`. Stream-pull evaluation lives in a separate pure m
 - **Limitations & CLI status**:
   - **CLI bridge (`Silmaril.Apps.Jq`)**: `Silmaril.Apps.Jq.queryEngine` wires
     `runFilterStream := some runFilterStream` (`queryEngine_runFilterStream_some` /
-    `backend_runFilterStream_some`), enabling `input`/`inputs` across `-n`, `-R`, `-Rs`, `-s`,
-    multi-file, and non-`-n` runs. See [`jq-cli.md` Section 5](jq-cli.md#5-end-to-end-concrete-bridge-silmarilappsjq)
-    for the current `-n` eager-load limitation on unreadable/missing files and invalid `-n -R` UTF-8
-    (whereas invalid JSON stdin under `-n` without `-R` is deferred and ignored if unpulled).
+    `backend_runFilterStream_some`) and `usesStreamPull cf := mayPullStream cf.compiled.expr`,
+    enabling `input`/`inputs` across `-n`, `-R`, `-Rs`, `-s`, multi-file, and non-`-n` runs.
+    Under `-n`, plain non-pulling filters skip input loading entirely, while filters with possible
+    pulls (including untaken branches or `def` bodies) still load conservatively upfront — see
+    [`jq-cli.md` Section 5](jq-cli.md#5-end-to-end-concrete-bridge-silmarilappsjq) and regression
+    examples in [`Silmaril/Apps/Jq/Examples.lean`](../../../Silmaril/Apps/Jq/Examples.lean) and
+    [`Silmaril/Formats/Jq/StreamExamples.lean`](../../../Silmaril/Formats/Jq/StreamExamples.lean).
   - **Pure-lifted subexpressions**: path LHS expressions (`path(p)`, `del(p)`, `lhs |= ...` /
     `lhs = ...` path resolution) and `recurse(f)` / `recurse(f; cond)` step filters currently
     delegate to pure `evalPathsWith` / `evalWithCall`, so `input`/`inputs` inside those positions is

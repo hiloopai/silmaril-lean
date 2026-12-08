@@ -58,6 +58,7 @@ To instantiate the `jq` CLI specification for a JSON representation and evaluato
 | `compile : String → EnvBindings Val → List String → Except String Compiled` | Compile filter source with resolved named/positional `$ARGS` and `-L` library paths |
 | `runFilter : Compiled → Val → FilterOutcome Val` | Evaluate compiled filter on one input value (pure per-value seam; excludes `input`/`inputs`) |
 | `runFilterStream : Option (Compiled → Val → List (InputEvent Val) → FilterOutcome Val × List (InputEvent Val))` | Optional stream-aware seam (`none` by default) threading remaining `InputEvent`s for `input`/`inputs`, including under `-n` via `InputMode.pullMode` |
+| `usesStreamPull : Compiled → Bool` | Conservative predicate (`fun _ => true` by default); when `false` under `-n`, `execRunPlanWith` skips loading input files / decoding stdin (preserving lazy `-n` behavior for plain filters) |
 | `formatValue : OutputMode → Val → Except String Bytes` | Serialize one output value under `OutputMode` (indentation, raw/ASCII strings, `--raw-output0` NUL check, separator) |
 | `buildConfig`, `validateJqColors`, `decodeFilter` | Optional defaults for `--build-configuration`, `$JQ_COLORS` warning, and `-f` UTF-8 decoding |
 
@@ -321,18 +322,27 @@ import the neutral bridge module [`Silmaril.Apps.Jq.Thms`](../../../Silmaril/App
   maps CLI bindings (`--arg`, `--argjson`, `--rawfile`, `--slurpfile`, `--args`, `--jsonargs`) into
   `$ARGS` and `$JQ_BUILD_CONFIGURATION` (`envOfBindings`), and translates `Formats.Jq.Outcome` to
   `FilterOutcome` while preserving outputs emitted before runtime errors (`toFilterOutcome`).
-- **`Silmaril.Apps.Jq.runFilterStream` (`input` / `inputs` wired)**: `queryEngine` preserves the
-  pure per-value `runFilter` seam while wiring `runFilterStream := some runFilterStream` (proved by
-  `queryEngine_runFilterStream_some` and `backend_runFilterStream_some`, with 1-to-1 event adapters
-  `toStreamItem` / `ofStreamItem` proved by `toStreamItem_ofStreamItem` / `ofStreamItem_toStreamItem`).
+- **`Silmaril.Apps.Jq.runFilterStream` (`input` / `inputs` wired, gated by `mayPullStream`)**:
+  `queryEngine` preserves the pure per-value `runFilter` seam while wiring
+  `runFilterStream := some runFilterStream` (proved by `queryEngine_runFilterStream_some` and
+  `backend_runFilterStream_some`, with 1-to-1 event adapters `toStreamItem` / `ofStreamItem`
+  proved by `toStreamItem_ofStreamItem` / `ofStreamItem_toStreamItem`) and
+  `usesStreamPull cf := Silmaril.Formats.Jq.Stream.mayPullStream cf.compiled.expr`.
   This enables `input` and `inputs` end-to-end across `-n`, `-n -R`, `-n -Rs`, `-n -s`, multi-file
   shared cursors, `-e` exit status, and non-`-n` `[., input]` consumption loops.
-- **Current `-n` eager-load limitation (not intended `jq` semantics)**: because `Cli.Jq.exec`
-  eagerly loads/decodes input sources when `runFilterStream` is enabled, `-n` with an unreadable or
-  missing file path, or invalid UTF-8 under `-n -R`, currently exits `2` even if the filter never
-  calls `input`/`inputs`. By contrast, invalid JSON stdin under `-n` (without `-R`) is deferred as
-  `.parseError` and ignored if never pulled (e.g., `runJq ["-n", "-c", "1 + 2"] "INVALID"` exits `0`
-  with `"3\n"`).
+- **Current `-n` input-loading caveat (`mayPullStream`)**:
+  - **Plain non-pulling filters** (`mayPullStream = false`, e.g., `1 + 2`, `def f: . + 1; f`):
+    under `-n`, input files are never opened and stdin is never decoded, matching `jq` 1.8.1 even
+    with a missing file path (`-n -c '1 + 2' missing.json` → exit `0`) or invalid UTF-8 under
+    `-n -R`.
+  - **Filters with possible pulls** (`mayPullStream = true`, including an untaken branch such as
+    `if false then input else 1 end`, a `def` body containing `input`/`inputs` such as
+    `def f: input; f`, or a filter argument such as `def g(h): h; g(inputs)`): still load input
+    sources conservatively upfront under `-n`, so a missing/unreadable file or invalid UTF-8 under
+    `-n -R` exits `2` even if the pull is never reached at runtime. Invalid JSON stdin under `-n`
+    without `-R` remains deferred as `.parseError` and ignored if unpulled.
+  - Regression examples: [`Silmaril/Apps/Jq/Examples.lean`](../../../Silmaril/Apps/Jq/Examples.lean)
+    and [`Silmaril/Formats/Jq/StreamExamples.lean`](../../../Silmaril/Formats/Jq/StreamExamples.lean).
 - **`Silmaril.Apps.Jq.exec` / `execCmd` / `spec` / `cmd` / `cmdOn` / `stdin`**: ready-to-run
   operational entry points and `L3`/`L2`/`L1` CLI institution sentences with proved level
   transfers (`spec_le_lift_cmd`, `spec_le_lift_stdin`).
@@ -392,6 +402,19 @@ private def outText (r : Silmaril.Cli.Jq.Outcome) : Option String :=
 #guard
   let r := runJq ["-n", "-c", "1 + 2"] "INVALID"
   (outText r, r.exit) == (some "3\n", 0)
+
+-- Lazy `-n` for plain filters (skips missing files / invalid `-n -R` UTF-8) vs. conservative `def` pull:
+#guard
+  let r := runJq ["-n", "-c", "1 + 2", "missing.json"] ""
+  (outText r, r.exit) == (some "3\n", 0)
+
+#guard
+  let r := runJq ["-n", "-c", "def f: . + 1; f", "missing.json"] ""
+  (outText r, r.exit) == (some "1\n", 0)
+
+#guard
+  let r := runJq ["-n", "-c", "def f: input; f", "missing.json"] ""
+  r.exit == 2
 ```
 
 ---
