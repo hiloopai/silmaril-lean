@@ -35,7 +35,10 @@ fuel and no size bound. The remaining leaves are those of the judgements themsel
 (`TypeSection.Defs`, `DeclSection.Defs`), and `CodeTypedB` is unchanged.
 
 The resolver form takes `ProducerDetached.resolve_payload_detached` (the text resolver's
-payload bodies are detached) as given. Not covered: the binary decoder's output.
+payload bodies are detached) as given. The binary decoder's form,
+`checkModule_ok_iff_decl_of_decode`, is in the sibling header `ModuleDeclDecode.Thms`, so
+that importing this header does not bring the decoder's `Silmaril.Wasm` names into scope.
+Neither producer form claims anything about metadata acceptance or decoding completeness.
 Proofs in `Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.ModuleDecl`.
 -/
 

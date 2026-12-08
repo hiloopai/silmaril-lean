@@ -306,8 +306,10 @@ payload of any module with no hypothesis (`checkModule_eraseMetadata_ok_iff_decl
 for the payload of an output that `checkMetadata` accepts
 (`checkModule_ok_iff_decl_of_checkMetadata`), and for the payload of any text-resolver
 output (`checkModule_ok_iff_decl_of_resolve`, from `ProducerDetached`'s
-`resolve_payload_detached`). There is no further fragment condition, no fuel and no size
-bound. Not covered: the binary decoder's output. `ModuleDecl/Tests` reads `TypeSectionOk` and `DeclsOk` off the verdict of a
+`resolve_payload_detached`) or binary-decoder output (`checkModule_ok_iff_decl_of_decode`, in the sibling header
+`ModuleDeclDecode`, from `DecodedDetached`'s `decodeModule_payload_detached`). There is no further fragment
+condition, no fuel and no size bound. The producer forms rest only on the producers'
+detached bodies: they claim nothing about metadata acceptance or decoding completeness. `ModuleDecl/Tests` reads `TypeSectionOk` and `DeclsOk` off the verdict of a
 small module, and refutes the declarative side for duplicate export names.
 
 ### Module completeness on reachable structured code (`Complete`)
