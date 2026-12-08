@@ -16,12 +16,25 @@ the sibling arithmetic core.
 - `agreement_implies_completeness`: Agreement subsumes completeness.
 - `det_soundness_to_relational`: Deterministic soundness lifts to the
   relational (nondeterministic) predicate.
-- `non_overflow_agreement_of_core`: The core's `eval_agree_of_noOverflow`
-  directly gives `NonOverflowAgreement`.
-- `overflow_breaks_completeness`: Explicit witness that `AllArithCompleteness`
+- `scoped_equivalence_non_overflow`: The core's `eval_agree_of_noOverflow`
+  directly gives checked/sqlite equality on the non-overflow domain.
+- `allArithCompleteness_fails_of`: Explicit witness that `AllArithCompleteness`
   does not hold.
 - `FailureSource` classification of `ArithError` distinguishes overflow
   (the conformance gap) from other error kinds.
+
+## Stability under core edge-case corrections
+
+The conformance predicates and theorems here are parameterized by the core's
+`RealOps`, `FunEnv`, `Expr`, `EvalResult`, and `eval_agree_of_noOverflow`.
+They do not depend on specific evaluation outcomes at boundary values
+(`minValue / -1`, `-(minValue)`, etc.). The core owner is correcting those
+edge cases to match actual sqlite3 behavior (overflow → real promotion, not
+wrapping); when those corrections land, the conformance layer needs no changes.
+
+The canonical counterexample (`overflowExpr = maxValue + 1`) is non-controversial:
+both the current core and actual sqlite3 agree that checked mode overflows and
+SQLite mode promotes to real.
 -/
 
 @[expose] public section

@@ -2,6 +2,11 @@
 # Oracle test: verify that the Lean arithmetic evaluator's expected results
 # match actual sqlite3 output.
 #
+# Pinned differential evidence against sqlite3. All expected values were
+# recorded from sqlite3 3.46.1 (libsqlite3-dev). The expected behavior for
+# overflow edge cases (§ 6, 8, 9, 14, 15) is REAL promotion, not wrapping.
+# In particular, minValue / -1 and -(minValue) both produce real in sqlite3.
+#
 # This script is not part of the Lean build; it documents and cross-checks the
 # concrete evaluation fixtures in Silmaril.Semantics.SQLite.Relational.Arithmetic.Examples.
 #
@@ -138,6 +143,18 @@ check "-7 % 3 = -1" \
   "SELECT (-7) % 3, typeof((-7) % 3)" \
   "(-7) % 3=-1
 typeof((-7) % 3)=integer"
+
+# § 14. minValue / -1 → real (NOT wrapping!)
+# SQLite promotes this to real, same as other overflow cases.
+# A checked model that wraps minValue/-1 is incorrect.
+check "minValue / -1 → real" \
+  "SELECT typeof((-9223372036854775808) / (-1))" \
+  "typeof((-9223372036854775808) / (-1))=real"
+
+# § 15. minValue * -1 → real
+check "minValue * -1 → real" \
+  "SELECT typeof((-9223372036854775808) * (-1))" \
+  "typeof((-9223372036854775808) * (-1))=real"
 
 echo ""
 echo "=== Results: $pass passed, $fail failed ==="
