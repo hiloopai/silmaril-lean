@@ -5,10 +5,11 @@ quick Lean tooling, RFC 8259 byte-exact wire parsing with kernel proofs, extensi
 trees, compile-time certified fixtures, streaming events, JSON Lines, and JSON Schema validation.
 
 All runnable snippets in this guide are compiled in
-[`Silmaril.Formats.Json.DocExamples`](../../../Silmaril/Formats/Json/DocExamples.lean).
+[`Silmaril.Formats.Json.DocExamples`](../../../Silmaril/Formats/Json/DocExamples.lean) and
+[`Silmaril.Cli.Jq.DocExamples`](../../../Silmaril/Cli/Jq/DocExamples.lean).
 
 ```sh
-lake build --wfail +Silmaril.Formats.Json.DocExamples
+lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Cli.Jq.DocExamples
 ```
 
 ## Guide map
@@ -19,6 +20,7 @@ lake build --wfail +Silmaril.Formats.Json.DocExamples
 | [Flavors, tradeoffs, and public API inventory](flavors-and-tradeoffs.md) | Duplicate keys, member order, UTF-16 surrogates, number & byte models, proof status, and module inventory |
 | [Loading JSON and using macros](loading-and-macros.md) | `json%`, `json_data`, `dasl_json`, runtime/pure parsing from `String`/`Bytes`/`KLBytes`, and printing |
 | [Querying, path lookup, and manipulation](querying-and-manipulation.md) | Single-value paths (`Lean.Json`, `JsonWire.Path`, `RawJsonPath`, `JsonPathProfile`, `dasl_path%`), validation/profiles, tree transforms, and current gaps |
+| [`jq` 1.8.1 CLI institution specification](jq-cli.md) | `Silmaril.Cli.Jq`: option parsing/normalization, exit codes, pure `Backend` integration seam, `L1`/`L2`/`L3` levels, and current `runFilter` limits |
 
 ### Planned sibling pages (not yet on `main`)
 
@@ -27,9 +29,8 @@ can land alongside the pages above without reorganizing existing links:
 
 - **RFC 6901 JSON Pointer** *(planned — not yet on `main`; owned by a separate task)*
 - **jq queries, macros, and evaluation** *(planned — not yet on `main`; owned by a separate task)*
-- **jq CLI institution specification** *(planned — not yet on `main`; owned by a separate task)*
 
-Nothing in this directory documents unmerged Pointer, jq, or CLI APIs as existing.
+Nothing in this directory documents unmerged Pointer or jq query APIs as existing.
 
 ## Quick chooser: which JSON flavor should I use?
 

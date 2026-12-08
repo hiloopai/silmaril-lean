@@ -206,6 +206,7 @@ On Silmaril's verified tree types, the built-in manipulation primitives on `main
   `Lean.Json` when verified wire semantics are not required.
 - **No term-level literal macro for `JsonWire.Ast` / `RfcJson`**: `json%` targets `Lean.Json`;
   `json_data` and `dasl_json` are command-level elaborators.
-- **Planned sibling pages (not yet on `main`)**: RFC 6901 JSON Pointer, jq queries/macros/evaluation,
-  and the jq CLI institution specification are owned by separate tasks and will be documented in
-  sibling pages under `docs/formats/json/` once merged.
+- **Planned sibling pages (not yet on `main`)**: RFC 6901 JSON Pointer and jq
+  queries/macros/evaluation are owned by separate tasks and will be documented in sibling pages
+  under `docs/formats/json/` once merged. (For the `jq` 1.8.1 CLI institution specification, see
+  [`jq-cli.md`](jq-cli.md).)
