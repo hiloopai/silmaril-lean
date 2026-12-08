@@ -45,7 +45,11 @@ limit. It is a separate premise, `hmax`, of the read-back theorems only. No fuel
    increasing indices and sizes within the format's limits (`NameMapOk`), the content writer
    emits `directNameBytes n`. The writer's sort then leaves each map unchanged and finds no
    duplicate index.
-   Local, label and field names (indirect maps) and the module name are not covered yet.
+6. **Indirect name maps** (`emits_indirectSubsection`, `emits_nameBody`): local, label and field
+   names (`IndirectMapOk`: strictly increasing outer indices, each inner map `NameMapOk`, sizes
+   within the format's limits) are written by `indirectNameSubsection`. With every map accepted
+   (`NamesOk`) and no module name, the content writer emits `nameContentBytes n labels`; label
+   names are written only when `labels` is set. The module name is not covered.
 
 The named output is the shell followed by `nameSecBytes c`. When `c` is empty the writer
 emits no `name` section (`nameSecBytes [] = []`), so the named output is then the shell's bytes
@@ -158,5 +162,14 @@ theorem emits_nameBody_direct {n : Target.Names} {labels : Bool} (hm : n.module 
       NameMapOk l) :
     Emits (nameBody n labels) (directNameBytes n) :=
   Proofs.Wasm.Wax.Full.Compile.Binary.MultiFnFrame.emits_nameBody_direct hm hloc hlab hfld hok
+
+theorem emits_indirectSubsection {id : Nat} {l : List (Nat × List (Nat × String))}
+    (h : IndirectMapOk l) :
+    Emits (Binary.indirectNameSubsection id l) (indirectSubBytes id.toUInt8 l) :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.MultiFnFrame.emits_indirectSubsection h
+
+theorem emits_nameBody {n : Target.Names} {labels : Bool} (hm : n.module = none) (h : NamesOk n) :
+    Emits (nameBody n labels) (nameContentBytes n labels) :=
+  Proofs.Wasm.Wax.Full.Compile.Binary.MultiFnFrame.emits_nameBody hm h
 
 end Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame

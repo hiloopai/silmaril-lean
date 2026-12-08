@@ -1071,14 +1071,17 @@ theorem emits_sub_then {e : Enc Unit} {c : List UInt8} (h : Emits e c) {k : Out 
   rw [StateT.run_bind, sub_run (run_of_emits h) s]
   exact hk s
 
+theorem emits_nameVec {l : List (Nat × String)} (h : NameMapOk l) :
+    Emits (vec (fun (i, n) => do u32 i; name n) l) (nameMapBytes l) := by
+  refine emits_vec h.len fun p hp => ?_
+  obtain ⟨i, n⟩ := p
+  show Emits (do u32 i; name n) (uleb i ++ uleb n.toUTF8.size ++ n.toUTF8.toList)
+  rw [List.append_assoc]
+  exact emits_bind (emits_u32 _ (h.entries _ hp).1) (emits_name (h.entries _ hp).2)
+
 theorem emits_nameSubsection {id : Nat} {l : List (Nat × String)} (h : NameMapOk l) :
     Emits (nameSubsection id l) (nameSubBytes id.toUInt8 l) := by
-  have hv : Emits (vec (fun (i, n) => do u32 i; name n) l) (nameMapBytes l) := by
-    refine emits_vec h.len fun p hp => ?_
-    obtain ⟨i, n⟩ := p
-    show Emits (do u32 i; name n) (uleb i ++ uleb n.toUTF8.size ++ n.toUTF8.toList)
-    rw [List.append_assoc]
-    exact emits_bind (emits_u32 _ (h.entries _ hp).1) (emits_name (h.entries _ hp).2)
+  have hv := emits_nameVec h
   unfold nameSubsection nameSubBytes
   apply emits_unless
   rw [sortedNames_of_lt h.sorted, pure_bind]
@@ -1119,6 +1122,59 @@ theorem emits_nameBody_direct {n : Names} {labels : Bool} (hm : n.module = none)
       first | rfl | (unfold directNameBytes; simp only [List.append_assoc, List.nil_append]; rfl)
   · convert hd' using 1 <;>
       first | rfl | (unfold directNameBytes; simp only [List.append_assoc, List.nil_append]; rfl)
+
+/-! ## Indirect name maps -/
+
+theorem emits_indirectSubsection {id : Nat} {l : List (Nat × List (Nat × String))}
+    (h : IndirectMapOk l) :
+    Emits (indirectNameSubsection id l) (indirectSubBytes id.toUInt8 l) := by
+  have hv : Emits (vec (fun (i, inner) => do
+      u32 i; vec (fun (j, n) => do u32 j; name n) (← sortedNames inner)) l) (indirectMapBytes l) := by
+    refine emits_vec h.len fun p hp => ?_
+    obtain ⟨i, inner⟩ := p
+    obtain ⟨hi, hin⟩ := h.entries _ hp
+    show Emits (do u32 i; vec (fun (j, n) => do u32 j; name n) (← sortedNames inner))
+      (uleb i ++ nameMapBytes inner)
+    rw [sortedNames_of_lt hin.sorted]
+    exact emits_bind (emits_u32 _ hi) (by simpa using emits_nameVec hin)
+  unfold indirectNameSubsection indirectSubBytes
+  apply emits_unless
+  rw [sortedNames_of_lt h.sorted, pure_bind]
+  refine emits_sub_then hv ?_
+  simp only [List.size_toArray]
+  rw [List.append_assoc]
+  exact emits_bind (emits_byte id) (emits_bind (emits_u32 _ h.size) (emits_bytes _))
+
+/-- The `name` content of names without a module name. -/
+theorem emits_nameBody {n : Names} {labels : Bool} (hm : n.module = none) (h : NamesOk n) :
+    Emits (nameBody n labels) (nameContentBytes n labels) := by
+  rcases n with ⟨module, functions, locals, labels', types, fields, tags, globals, tables, memories,
+    data, elem⟩
+  simp only at hm
+  subst hm
+  have d := fun l (hl : l ∈ [functions, types, tables, memories, globals, elem, data, tags]) =>
+    h.direct l hl
+  have ind := fun l (hl : l ∈ [locals, labels', fields]) => h.indirect l hl
+  have tl := emits_bind (emits_nameSubsection (id := 0x04) (d types (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x05) (d tables (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x06) (d memories (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x07) (d globals (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x08) (d elem (by simp)))
+    (emits_bind (emits_nameSubsection (id := 0x09) (d data (by simp)))
+    (emits_bind (emits_indirectSubsection (id := 0x0A) (ind fields (by simp)))
+      (emits_nameSubsection (id := 0x0B) (d tags (by simp)))))))))
+  have hf := emits_nameSubsection (id := 0x01) (d functions (by simp))
+  have hl := emits_indirectSubsection (id := 0x02) (ind locals (by simp))
+  unfold nameBody
+  cases labels
+  · have hd := emits_bind hf (emits_bind hl tl)
+    convert hd using 1 <;>
+      first | rfl | (unfold nameContentBytes; simp only [List.append_assoc, List.nil_append,
+        Bool.false_eq_true, ↓reduceIte]; rfl)
+  · have hd := emits_bind hf (emits_bind hl
+      (emits_bind (emits_indirectSubsection (id := 0x03) (ind labels' (by simp))) tl))
+    convert hd using 1 <;>
+      first | rfl | (unfold nameContentBytes; simp only [List.append_assoc, ↓reduceIte]; rfl)
 
 /-! ## The named frame in the Core grammar -/
 

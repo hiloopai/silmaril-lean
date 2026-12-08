@@ -270,4 +270,101 @@ theorem decodeModule_named_P3 :
     Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨namedBytes3.toArray⟩ = .ok m3 := by
   kernel_rfl
 
+/-! ### With local names -/
+
+/-- Function, local and type names. -/
+def L3 : Target.Names where
+  functions := [(0, "id"), (1, "k"), (2, "mix")]
+  locals := [(0, [(0, "x")]), (2, [(0, "a"), (1, "b"), (5, "z")])]
+  types := [(0, "t_0"), (1, "t_1")]
+
+/-- The writer's bytes with function, local and type names. -/
+def localBytes3 : List UInt8 :=
+  bytes3 ++
+  [0, 52, 4, 110, 97, 109, 101,
+   1, 13, 3, 0, 2, 105, 100, 1, 1, 107, 2, 3, 109, 105, 120,
+   2, 17, 2, 0, 1, 0, 1, 120, 2, 3, 0, 1, 97, 1, 1, 98, 5, 1, 122,
+   4, 11, 2, 0, 3, 116, 95, 48, 1, 3, 116, 95, 49]
+
+theorem nameMapOk_abz : NameMapOk [(0, "a"), (1, "b"), (5, "z")] where
+  sorted := by decide
+  len := by decide
+  entries := by
+    intro p hp
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl
+    · exact ⟨by decide, by rw [show "a".toUTF8.size = 1 by kernel_rfl]; decide⟩
+    · exact ⟨by decide, by rw [show "b".toUTF8.size = 1 by kernel_rfl]; decide⟩
+    · exact ⟨by decide, by rw [show "z".toUTF8.size = 1 by kernel_rfl]; decide⟩
+  size := by rw [show (nameMapBytes [(0, "a"), (1, "b"), (5, "z")]).length = 10 by kernel_rfl]; decide
+
+theorem nameMapOk_x : NameMapOk [(0, "x")] where
+  sorted := List.pairwise_singleton _ _
+  len := by decide
+  entries := by
+    intro p hp
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    subst hp
+    exact ⟨by decide, by rw [show "x".toUTF8.size = 1 by kernel_rfl]; decide⟩
+  size := by rw [show (nameMapBytes [(0, "x")]).length = 4 by kernel_rfl]; decide
+
+theorem indirectOk_nil : IndirectMapOk [] where
+  sorted := List.Pairwise.nil
+  len := by decide
+  entries := by simp
+  size := by rw [show (indirectMapBytes []).length = 1 by kernel_rfl]; decide
+
+theorem indirectOk_L3 : IndirectMapOk L3.locals where
+  sorted := by decide
+  len := by decide
+  entries := by
+    intro p hp
+    simp only [L3, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact ⟨by decide, nameMapOk_x⟩
+    · exact ⟨by decide, nameMapOk_abz⟩
+  size := by rw [show (indirectMapBytes L3.locals).length = 17 by kernel_rfl]; decide
+
+theorem namesOk_L3 : NamesOk L3 where
+  direct := by
+    intro l hl
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+    rcases hl with h | h | h | h | h | h | h | h <;> rw [h]
+    · exact nameMapOk_fns
+    · exact nameMapOk_types
+    all_goals exact nameMapOk_nil
+  indirect := by
+    intro l hl
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+    rcases hl with h | h | h <;> rw [h]
+    · exact indirectOk_L3
+    all_goals exact indirectOk_nil
+
+theorem localBytes3_eq :
+    shellBytes P3 [bb, bb, bb] ++ nameSecBytes (nameContentBytes L3 true) = localBytes3 := by
+  kernel_rfl
+
+theorem localNames3_len : (nameContentBytes L3 true).length + 5 < 2 ^ 32 := by
+  rw [show (nameContentBytes L3 true).length = 47 by kernel_rfl]; decide
+
+/-- The general named writer equation at `P3` with local names. -/
+theorem outputBytes_local_P3 :
+    Binary.outputBytes { payload := P3, metadata := { names := L3 } } = .ok ⟨localBytes3.toArray⟩ := by
+  rw [← localBytes3_eq]
+  exact outputBytes_named_shell (labels := true) shell_P3
+    (.cons emits_body (.cons emits_body (.cons emits_body .nil))) hh_P3 fits_P3
+    (emits_nameSection (emits_nameBody rfl namesOk_L3) localNames3_len)
+
+/-- The general named read-back at `P3` with local names. -/
+theorem decode_local_P3 :
+    Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨localBytes3.toArray⟩ = .ok m3 :=
+  decode_outputBytes_named_shell (labels := true) shell_P3
+    (.cons emits_body (.cons emits_body (.cons emits_body .nil))) hh_P3 fits_P3 toCoreModule_P3' hb_P3
+    hd_P3 hmax_P3 (emits_nameBody rfl namesOk_L3) localNames3_len outputBytes_local_P3
+
+/-- The bytes with local names, decoded by the kernel independently of the general theorems. -/
+theorem decodeModule_local_P3 :
+    Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨localBytes3.toArray⟩ = .ok m3 := by
+  kernel_rfl
+
 end Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame.Tests

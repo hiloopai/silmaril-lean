@@ -185,4 +185,38 @@ def directNameBytes (n : Names) : List UInt8 :=
     nameSubBytes 6 n.memories ++ nameSubBytes 7 n.globals ++ nameSubBytes 8 n.elem ++
     nameSubBytes 9 n.data ++ nameSubBytes 0x0B n.tags
 
+
+/-- An indirect name map's bytes (local, label or field names): the count, then each outer
+index and its direct map. -/
+def indirectMapBytes (l : List (Nat × List (Nat × String))) : List UInt8 :=
+  vecBytes (fun p => uleb p.1 ++ nameMapBytes p.2) l
+
+/-- An indirect name subsection `id`, omitted when the map is empty, as
+`Binary.indirectNameSubsection` does. -/
+def indirectSubBytes (id : UInt8) (l : List (Nat × List (Nat × String))) : List UInt8 :=
+  if l.isEmpty then [] else [id] ++ uleb (indirectMapBytes l).length ++ indirectMapBytes l
+
+/-- An indirect name map with strictly increasing outer indices, each inner map `NameMapOk`, and
+sizes within the format's limits. -/
+structure IndirectMapOk (l : List (Nat × List (Nat × String))) : Prop where
+  sorted : l.Pairwise fun a b => a.1 < b.1
+  len : l.length < 2 ^ 32
+  entries : ∀ p ∈ l, p.1 < 2 ^ 32 ∧ NameMapOk p.2
+  size : (indirectMapBytes l).length < 2 ^ 32
+
+/-- The `name` content of names without a module name, in the writer's subsection order. Label
+names are written only when `labels` is set. -/
+def nameContentBytes (n : Names) (labels : Bool) : List UInt8 :=
+  nameSubBytes 1 n.functions ++ indirectSubBytes 2 n.locals ++
+    (if labels then indirectSubBytes 3 n.labels else []) ++
+    nameSubBytes 4 n.types ++ nameSubBytes 5 n.tables ++ nameSubBytes 6 n.memories ++
+    nameSubBytes 7 n.globals ++ nameSubBytes 8 n.elem ++ nameSubBytes 9 n.data ++
+    indirectSubBytes 0x0A n.fields ++ nameSubBytes 0x0B n.tags
+
+/-- Every map of `n` is accepted as given and fits the format. -/
+structure NamesOk (n : Names) : Prop where
+  direct : ∀ l ∈ [n.functions, n.types, n.tables, n.memories, n.globals, n.elem, n.data, n.tags],
+    NameMapOk l
+  indirect : ∀ l ∈ [n.locals, n.labels, n.fields], IndirectMapOk l
+
 end Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame
