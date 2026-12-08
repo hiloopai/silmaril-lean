@@ -159,12 +159,17 @@ theorem nset_pure_not_maximal :
   intro ⟨h⟩
   apply h (ULift.up false : ULift Bool)
       (NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true))
+  -- `Monad NSet` defines `pure := NSet.singleton`, so the goal
+  -- `pure (ULift.up false) < NSet.singleton ... ⊔ NSet.singleton ...`
+  -- is definitionally `NSet.singleton (ULift.up false) < ...`.  Convert it.
+  show NSet.singleton (ULift.up false : ULift Bool) <
+      NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true)
   constructor
   · exact le_sup_left
   · intro heq
-    -- heq : NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true) ≤ NSet.singleton (ULift.up false)
-    -- (constructor on `a < b` splits into `a ≤ b` and `¬(b ≤ a)`; intro heq captures the LE in the ¬-goal)
-    -- The right singleton is ≤ the left singleton via transitivity, so true ∈ {false} as sets.
+    -- heq : NSet.singleton ... ⊔ NSet.singleton ... ≤ NSet.singleton (ULift.up false)
+    -- (constructor on `a < b` splits into `a ≤ b` and `¬(b ≤ a)`; intro heq is the LE)
+    -- transitivity gives NSet.singleton (ULift.up true) ≤ NSet.singleton (ULift.up false)
     have hcoe : (NSet.singleton (ULift.up true : ULift Bool) : Set _) ⊆
         NSet.singleton (ULift.up false) :=
       SetLike.coe_subset_coe.mpr (le_trans le_sup_right heq)
