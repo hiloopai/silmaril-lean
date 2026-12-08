@@ -42,6 +42,11 @@ theorem zstdRejects0 :
     isError (BodyCompression.readMetadata {} fields (mixed.slice 192 216)) = true := by
   decide +kernel
 
+/-- The Zstd metadata reader rejects record 1: it has no BodyCompression. -/
+theorem zstdRejects1 :
+    isError (BodyCompression.readMetadata {} fields (mixed.slice 552 200)) = true := by
+  decide +kernel
+
 /-- Any outer witness of the fixture has its span and footer. -/
 theorem outer {span' : FooterSpan mixed} {footer' : FileFooter}
     (hSpan : readFooterSpan {} mixed = .ok span')
@@ -121,5 +126,46 @@ theorem not_zstd (table : AbstractTable) :
         .ok record.observed.metadata := good
     rw [good] at bad
     contradiction
+
+/-- Every mixed witness of the fixture, for any table, lists `uncompressed` as
+the codec of its second block. -/
+theorem second_uncompressed {table : AbstractTable} {codecs : List BodyCodec}
+    (wire : WholeWire {} mixed table codecs) : codecs[1]? = some .uncompressed := by
+  have ⟨hBlocks, hFields⟩ := outer wire.footerSpan wire.footerRead
+  have records := wire.records
+  rw [hBlocks, hFields] at records
+  generalize table.batches = batches at records
+  cases records with
+  | cons _ rest =>
+    cases rest with
+    | cons second _ =>
+      cases second with
+      | uncompressed _ => rfl
+      | lz4Frame record =>
+        obtain ⟨record⟩ := record
+        have hSize := size1 record.envelope
+        have bad := lz4Rejects1
+        have good := record.metadataRead
+        simp only [hSize] at good
+        have good : BodyCompression.readLz4Metadata {} fields (mixed.slice 552 200) =
+            .ok record.metadata := good
+        rw [good] at bad
+        contradiction
+      | zstd record =>
+        obtain ⟨record⟩ := record
+        have hSize := size1 record.envelope
+        have bad := zstdRejects1
+        have good := record.batch.metadataExact
+        simp only [hSize, record.fieldsExact] at good
+        have good : BodyCompression.readMetadata {} fields (mixed.slice 552 200) =
+            .ok record.observed.metadata := good
+        rw [good] at bad
+        contradiction
+
+/-- A policy admitting the fixture admits `uncompressed`. -/
+theorem allowed_uncompressed {allowed : BodyCodec → Bool} {table : AbstractTable}
+    (rel : RelWith allowed {} mixed table) : allowed .uncompressed = true := by
+  obtain ⟨codecs, ⟨wire⟩, policy⟩ := rel
+  exact policy _ (List.mem_of_getElem? (second_uncompressed wire))
 
 end Silmaril.Proofs.Formats.Feather.V2.MixedFixture

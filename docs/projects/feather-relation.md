@@ -149,7 +149,10 @@ proves in the kernel that this file is in `Rel` with codecs
 * record 0 fails the uncompressed and Zstd record witnesses;
 * record 1 fails the LZ4 witness.
 
-So the per-record relation is strictly larger than the join.
+So the per-record relation is strictly larger than the join. Every mixed witness of that fixture, for any table, gives its second block
+the codec `uncompressed`: record 1 fails both the LZ4 and the Zstd metadata
+readers. So any `RelWith` policy that denies `uncompressed` excludes the
+fixture, and a policy that denies only ZSTD admits it.
 
 V2 compression and dictionary profiles remain separate policy points. Existing
 Arrow modules already expose exact LZ4_FRAME and ZSTD buffer relations and
@@ -209,6 +212,43 @@ and the reader and writer behavior in
 [`feather.cc`](https://github.com/apache/arrow/blob/05b0e4d30b8d6d09b071d7393d1c592573eabc6b/cpp/src/arrow/ipc/feather.cc).
 V1 is not inferred from V2 and is not silently treated as an unsupported V2
 file.
+
+## Coverage
+
+Status key:
+
+* **Proof** means a kernel-checked theorem.
+* **Test** means a `#guard` or a native or Python check.
+* **Unsupported** means the profile does not admit it. A failing checker is a
+  checker result. It is not exclusion from the relation unless a theorem says
+  so.
+
+No point has a completeness theorem for its checker, except V1
+`readTableMetadata` and V1 `readPlainInt32`, which have iff theorems.
+
+| Clause | Source | Status | Evidence |
+|---|---|---|---|
+| V1 `FEA1` framing: magic, metadata length trailer, bounds | [feather.cc][v1cc] | Proof | `V1.LegacyFraming`; fixture framing by `decide` |
+| V1 `CTable`/`Column`/`PrimitiveArray` from the metadata bytes; vector order | [feather.fbs][v1fbs] | Proof | `Metadata.MetadataAt`, `readTableMetadata_ok_iff`, fixture `fixture_metadata` |
+| V1 signed scalars are non-negative | [feather.fbs][v1fbs] | Proof | `NonnegativeField`; negative `num_rows` mutation has no `MetadataAt` |
+| V1 Column union metadata (category, timestamp, date, time) | [feather.fbs][v1fbs] | Unsupported | `FieldAbsent` slots 2 and 3 |
+| V1 null-free PLAIN `int32` buffers, canonical writer layout | [feather.cc][v1cc] | Proof | `Int32.Wire`, `readPlainInt32_eq_ok_iff`, `fixture_wire_explicit` |
+| V1 `utf8`, dictionary, nulls, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError`; checker rejections by `rfl` |
+| V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |
+| V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness), Test (fixture) | `V2.readRows_sound`; `V2/Examples.lean` `#guard` |
+| V2 BUFFER/LZ4_FRAME | [Message.fbs][msgfbs] | Proof (soundness, fixture observation), Test (token corruption) | `Lz4.readFile_sound`, `Lz4.Examples.feather_read`, `corruptMagic_rejected` |
+| V2 BUFFER/ZSTD | [Message.fbs][msgfbs] | Proof (soundness, metadata, block header), Test (fixture observation, rejections) | `Zstd.readFile_sound`, `Zstd.Examples.metadata_read`; the whole-file kernel theorem is open |
+| V2 `-1` passthrough buffer | [Message.fbs][msgfbs] | Proof (admitted by the relations) | no fixture exercises it |
+| V2 per-record codec choice | [Message.fbs][msgfbs] | Proof | `Mixed.join_le`, `join_lt`, `denying_uncompressed_excludes` |
+| V2 schema features, dictionaries, nested types, big-endian | [Schema.fbs][schemafbs] | Unsupported | not admitted by any point |
+| V2 multi-block or linked LZ4 frames, Zstd dictionaries | [Message.fbs][msgfbs] | Unsupported | outside `Lz4Frame.Wire` and `Huffman.FrameWire` |
+
+[v1fbs]: https://github.com/apache/arrow/blob/05b0e4d30b8d6d09b071d7393d1c592573eabc6b/cpp/src/arrow/ipc/feather.fbs
+[v1cc]: https://github.com/apache/arrow/blob/05b0e4d30b8d6d09b071d7393d1c592573eabc6b/cpp/src/arrow/ipc/feather.cc
+[ipcfile]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/docs/source/format/Columnar.rst#ipc-file-format
+[filefbs]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/File.fbs
+[msgfbs]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Message.fbs
+[schemafbs]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Schema.fbs
 
 [V2 definitions](../../Silmaril/Formats/Feather/V2/Defs.lean) ·
 [V2 laws](../../Silmaril/Formats/Feather/V2/Thms.lean) ·

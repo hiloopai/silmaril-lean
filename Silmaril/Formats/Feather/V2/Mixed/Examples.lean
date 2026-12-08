@@ -56,4 +56,28 @@ theorem mixed_wire_codecs : ∃ codecs, Nonempty (WholeWire {} mixed expected co
     BodyCodec.uncompressed ∈ codecs :=
   ⟨_, mixed_wire, .tail _ (.head _)⟩
 
+/-- Every mixed witness of the fixture, for any table, has codec
+`uncompressed` at its second block. -/
+theorem second_uncompressed {table : AbstractTable} {codecs : List BodyCodec}
+    (wire : WholeWire {} mixed table codecs) : codecs[1]? = some .uncompressed :=
+  Proofs.Formats.Feather.V2.MixedFixture.second_uncompressed wire
+
+/-- Any per-record policy that denies `uncompressed` excludes the fixture,
+whatever the table. -/
+theorem denying_uncompressed_excludes {allowed : BodyCodec → Bool}
+    (deny : allowed .uncompressed = false) (table : AbstractTable) :
+    ¬ RelWith allowed {} mixed table := fun rel => by
+  have := Proofs.Formats.Feather.V2.MixedFixture.allowed_uncompressed rel
+  rw [deny] at this
+  exact Bool.false_ne_true this
+
+/-- A policy that admits only LZ4_FRAME records excludes the fixture. -/
+example (table : AbstractTable) :
+    ¬ RelWith (fun codec => codec == .lz4Frame) {} mixed table :=
+  denying_uncompressed_excludes rfl table
+
+/-- A policy that denies only ZSTD admits the fixture with its table. -/
+theorem noZstd_admits : RelWith (fun codec => codec != .zstd) {} mixed expected :=
+  ⟨_, mixed_wire, by decide⟩
+
 end Silmaril.Formats.Feather.V2.Mixed.Examples
