@@ -49,8 +49,11 @@ PyArrow `feather.write_feather` fixture is tracked at
 with its exact hash in [`manifest.json`](../../tests/formats/feather-v2/manifest.json)
 and an independent generator and reader check in
 [`scripts/feather-v2-oracle/check.py`](../../scripts/feather-v2-oracle/check.py).
-The Lean guards run the pinned bytes through `FileReader.readRows` and mutate a
-referenced UTF-8 payload byte at offset 448. The mutated file is rejected.
+The kernel proves `FileReader.readRows {} feather` equal to the exact
+expected ordered fields, batches and cells (`V2.feather_readRows`), and from
+it `Rel {} feather expected` by reader soundness (`V2.feather_rel`). A
+`#guard` test mutates a referenced UTF-8 payload byte at offset 448, and the
+mutated file is rejected.
 The uncompressed profile does not claim nested layouts,
 dictionary blocks, legacy framing, BUFFER/LZ4_FRAME, or BUFFER/ZSTD.
 
@@ -235,7 +238,7 @@ No point has a completeness theorem for its checker, except V1
 | V1 null-free PLAIN `int32` buffers, canonical writer layout | [feather.cc][v1cc] | Proof | `Int32.Wire`, `readPlainInt32_eq_ok_iff`, `fixture_wire_explicit` |
 | V1 `utf8`, dictionary, nulls, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError`; checker rejections by `rfl` |
 | V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |
-| V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness), Test (fixture) | `V2.readRows_sound`; `V2/Examples.lean` `#guard` |
+| V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.feather_readRows`, `V2.feather_rel` |
 | V2 BUFFER/LZ4_FRAME | [Message.fbs][msgfbs] | Proof (soundness, fixture observation), Test (token corruption) | `Lz4.readFile_sound`, `Lz4.Examples.feather_read`, `corruptMagic_rejected` |
 | V2 BUFFER/ZSTD | [Message.fbs][msgfbs] | Proof (soundness, metadata, block header), Test (fixture observation, rejections) | `Zstd.readFile_sound`, `Zstd.Examples.metadata_read`; the whole-file kernel theorem is open |
 | V2 `-1` passthrough buffer | [Message.fbs][msgfbs] | Proof (admitted by the relations) | no fixture exercises it |

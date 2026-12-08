@@ -7,31 +7,21 @@ import Silmaril.Formats.Arrow.MixedFlat.File.Fixture
 meta import Silmaril.Formats.Arrow.MixedFlat.File.Fixture
 import Silmaril.Formats.Feather.V2.Fixture
 meta import Silmaril.Formats.Feather.V2.Fixture
+import Silmaril.Formats.Feather.V2.Uncompressed
+meta import Silmaril.Formats.Feather.V2.Uncompressed
+import Silmaril.Proofs.Formats.Feather.V2.Uncompressed
 
 open Silmaril Silmaril.Formats.Arrow
 open Silmaril.Formats.Arrow.FileReader
 open Silmaril.Formats.Arrow.MixedFlat.File.Fixture
 open Silmaril.Formats.Feather.V2.Fixture
+open Silmaril.Formats.Feather.V2.Uncompressed
 
 namespace Silmaril.Formats.Feather.V2
 
-private def feather : KBytes :=
-  let raw := flatUncompressed
-  .leaf raw.size (KBytes.leVal raw.data.toList)
 
 private def patch (bytes : KBytes) (offset width value : Nat) : KBytes :=
   bytes.slice 0 offset ++ .leaf width value ++ bytes.slice (offset + width) (bytes.len - (offset + width))
-
-private def expectedFields : List Field :=
-  [⟨"n", true, .int32⟩, ⟨"text", true, .utf8⟩]
-
-private def expectedBatches : List (List Row) :=
-  [[
-    [some (.int32 1), some (.utf8 "one")],
-    [none, some (.utf8 "")],
-    [some (.int32 (-7)), none],
-    [some (.int32 2147483647), some (.utf8 "é")]
-  ]]
 
 private def fixtureObservation : Option (List Field × List (List Row)) := do
   let observed ← (FileReader.readRows {} feather).toOption
@@ -57,5 +47,22 @@ private def fixtureObservation : Option (List Field × List (List Row)) := do
 #guard match readFooterSpan {} (patch multi 0 6 0) with
   | .error (.malformed .source) => true
   | _ => false
+
+/-! Kernel theorems for the uncompressed fixture. The `#guard` lines above are
+compiled tests. -/
+
+/-- The reader returns exactly the expected ordered fields, batches and cells,
+evaluated by the kernel. -/
+theorem feather_readRows :
+    FileReader.readRows {} feather = .ok ⟨expectedFields, expectedBatches⟩ :=
+  Proofs.Formats.Feather.V2.Uncompressed.feather_readRows
+
+/-- The exact fixture bytes are in the uncompressed whole-file relation with the
+expected table, by reader soundness. -/
+theorem feather_rel : Rel {} feather expected :=
+  readRows_sound feather_readRows
+
+theorem feather_flat : flattenRel {} feather expected.flatten :=
+  ⟨expected, feather_rel, rfl⟩
 
 end Silmaril.Formats.Feather.V2
