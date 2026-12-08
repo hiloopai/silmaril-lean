@@ -33,10 +33,6 @@ def bound (stop : Nat) : Except Generator.Fault Generator.Frame := (expected sto
 def globals : GlobalLookup := fun _ => some (.stockBuiltin .range)
 def range (stop : Nat) : RangeArguments := ⟨0, Int.ofNat stop, 1⟩
 def initial (stop : Nat) : Generator.Frame := ⟨[none], (expected stop).code, none, none⟩
-def initialized (stop : Nat) : Generator.Frame :=
-  Machine.RangeInit.resume (initial stop) 0 1 [.yieldValue (.local 0)] []
-def allocated (stop : Nat) : Heap := Machine.RangeInit.allocated Heap.empty (range stop)
-
 def entryHeap (stop : Nat) : Heap :=
   (Heap.empty.allocate (.liveIteratorData (.functionGenerator (initial stop)))).2
 
