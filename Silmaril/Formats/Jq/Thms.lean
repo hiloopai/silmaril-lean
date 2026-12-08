@@ -134,6 +134,22 @@ theorem eval_select_null [LawfulJsonCarrier V] (env : Env V) (v : V) :
   rw [eval_select_eq, eval_lit, Outcome.bind_pure_left]
   simp [evalLiteral, isFalsy, LawfulJsonCarrier.view_mkNull]
 
+theorem eval_bind_var_eq (env : Env V) (valExpr : Expr) (name : String) (body : Expr) (v : V) :
+    eval env (.bind valExpr [.var name] body) v =
+      (eval env valExpr v).bind (fun u => eval (env.bind name u) body v) := rfl
+
+theorem eval_bind_var_identity (env : Env V) (name : String) (v : V) :
+    eval env (.bind .identity [.var name] (.var name)) v = Outcome.pure v := by
+  rw [eval_bind_var_eq, eval_identity, Outcome.bind_pure_left]
+  change (match (env.bind name v).lookup? name with
+    | some val => Outcome.pure val
+    | none => Outcome.fail (.unboundVar name)) = Outcome.pure v
+  simp [Env.bind, Env.lookup?]
+
+theorem eval_bind_preserves_dot (env : Env V) (e : Expr) (name : String) (v : V) :
+    eval env (.bind e [.var name] .identity) v =
+      (eval env e v).bind (fun _ => Outcome.pure v) := rfl
+
 end EvalLaws
 
 /-! ## Concrete `JsonCarrier` laws -/
@@ -190,8 +206,17 @@ theorem parse_object_dictExpr_pipe :
 theorem parse_unsupported_def :
     parse "def f: .; f" = .error (.unsupported "function definition (def)") := rfl
 
-theorem parse_unsupported_as :
-    parse ". as $x | $x" = .error (.unsupported "variable binding / destructuring (as)") := rfl
+theorem parse_as_binding :
+    parse ". as $x | $x + 1" =
+      .ok (.bind .identity [.var "x"]
+            (.binOp .add (.var "x") (.lit (.number (Num.ofNat 1))))) := rfl
+
+theorem parse_as_alt_destructure :
+    parse ". as {a: $x} ?// [$x, $y] | [$x, $y]" =
+      .ok (.bind .identity
+            [ .object [.field (.lit "a") (.var "x")],
+              .array [.var "x", .var "y"] ]
+            (.array (some (.comma (.var "x") (.var "y"))))) := rfl
 
 theorem parse_unsupported_reduce :
     parse "reduce .[] as $x (0; . + $x)" = .error (.unsupported "reduce") := rfl

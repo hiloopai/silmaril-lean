@@ -116,6 +116,11 @@ variable {V : Type} [JsonCarrier V]
       | some val => Outcome.pure val
       | none => Outcome.fail (.unboundVar name) := rfl
 
+@[jq_eval] theorem eval_bind_var_step (env : Env V) (valExpr : Expr) (name : String)
+    (body : Expr) (v : V) :
+    eval env (.bind valExpr [.var name] body) v =
+      (eval env valExpr v).bind (fun u => eval (env.bind name u) body v) := rfl
+
 @[jq_eval] theorem eval_pipe_step (env : Env V) (lhs rhs : Expr) (v : V) :
     eval env (.pipe lhs rhs) v = (eval env lhs v).bind (eval env rhs) := rfl
 
@@ -314,7 +319,7 @@ end EvalSteps
 attribute [jq_eval]
   Outcome.ok Outcome.pure Outcome.empty Outcome.fail
   Outcome.append Outcome.flatMapList Outcome.bind Outcome.suppressError
-  Env.empty Env.lookup?
+  Env.empty Env.lookup? Env.bind Env.extend
   evalLiteral isFalsy typeName typeRank
   indexField indexInt indexByValue evalIterVal evalSliceVals evalBinOpVal evalNullaryBuiltin
   clampSliceBound sliceList repeatString

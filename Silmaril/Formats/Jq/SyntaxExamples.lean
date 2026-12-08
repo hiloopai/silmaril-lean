@@ -168,4 +168,19 @@ theorem eval_uses_registered_jq_eval_hook :
     Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 8)) := by
   jq_eval
 
+/-! ## 6. Kernel-checked lexical binding (`as`) with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked evaluation of `. as $x | $x + 1` on `5` (pinned `jq-1.8.1`: `6`). -/
+theorem eval_as_binding_lean :
+    eval Env.empty jq". as $x | $x + 1" (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 5)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 6)) := by
+  jq_eval
+
+/-- Kernel-checked lexical shadowing: `. as $x | ($x + 1) as $x | $x` on `1` (pinned `jq-1.8.1`: `2`). -/
+theorem eval_as_shadowing_lean :
+    eval Env.empty jq". as $x | ($x + 1) as $x | $x"
+      (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 1)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 2)) := by
+  jq_eval
+
 end Silmaril.Formats.Jq.SyntaxExamples
