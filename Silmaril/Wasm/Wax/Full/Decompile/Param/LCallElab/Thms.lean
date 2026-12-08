@@ -91,4 +91,14 @@ theorem elabFuncWith_lc {t : Silmaril.Wasm.IntType} (fr : List (String × String
   Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab.elabFuncWith_lc fr fenv ws0 hsig nl ws e ds js
     i hds hjs hw hsh hc hd loc x0 x1 hx0 hx1
 
+/-- The value cell of a tree lies among the tree's own cells. -/
+theorem LCTree.cell_range {t : Silmaril.Wasm.IntType} {n0 : Nat} (c : LCTree t n0) (k : Nat) :
+    k ≤ c.cell k ∧ c.cell k < k + c.cellCount :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab.cell_range c k
+
+/-- The typed tree of a shaped instruction is annotated with exactly its value cell. -/
+theorem LCTree.typedAt_cells {t : Silmaril.Wasm.IntType} {n0 : Nat} {c : LCTree t n0}
+    {i : Instr Loc} (h : c.Shaped i) (k : Nat) : (c.typedAt i k).info.cells = #[c.cell k] :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab.typedAt_cells h k
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param

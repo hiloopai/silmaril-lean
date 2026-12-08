@@ -29,7 +29,7 @@ public headers. Statements and proofs follow the originals.
 * Statement runs: `Step`, `Run`, `seqWith_run`, `run_append`, and the declaration step.
 * Small elaboration steps: `checkWith_num`, `checkValues_num`, `resolveValType_int`. -/
 
-namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallKit
+namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallElabKit
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Param
@@ -669,4 +669,4 @@ theorem localName_one : Convert.localName 1 = "x_1" := by
     show Nat.digitChar 1 = '1' from Nat.digitChar_eq_one.mpr rfl]
   rfl
 
-end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallKit
+end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallElabKit

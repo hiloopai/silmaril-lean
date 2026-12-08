@@ -23,7 +23,7 @@ topics' public headers. Statements and proofs follow the originals.
 * Lists: `relocInstrs_eq_map`, `split_map_eq`, `forall₂_of_map_eq`, `forall₂_map_flip`,
   `mapM_singleton`. -/
 
-namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallKitLower
+namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallBodyKit
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Param
@@ -178,4 +178,23 @@ theorem hints_isEmpty_of_reloc {l : Loc} {i : Instr Loc} {d : InstrDesc Loc}
     injection H with _ _ hh
     exact isEmpty_of_relocHints l h hh
 
-end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallKitLower
+theorem mapM_cons_ok (f : TypedInstr → Lower.LowerM (List Target.TInstr)) (x : TypedInstr)
+    (xs : List TypedInstr) (T : Typing) (st : Lower.LState) (r : List Target.TInstr)
+    (rs : List (List Target.TInstr))
+    (h : ((f x).run T).run st = .ok (r, st)) (hs : ((xs.mapM f).run T).run st = .ok (rs, st)) :
+    (((x :: xs).mapM f).run T).run st = .ok (r :: rs, st) := by
+  simp only [ReaderT.run, StateT.run] at h hs
+  simp [List.mapM_cons, ReaderT.run, StateT.run, bind, ReaderT.bind, StateT.bind,
+    Except.bind, pure, ReaderT.pure, StateT.pure, Except.pure, h, hs]
+
+theorem mapM_append_ok (f : TypedInstr → Lower.LowerM (List Target.TInstr))
+    (xs ys : List TypedInstr) (T : Typing) (st st1 st2 : Lower.LState)
+    (rs1 rs2 : List (List Target.TInstr))
+    (h1 : ((xs.mapM f).run T).run st = .ok (rs1, st1))
+    (h2 : ((ys.mapM f).run T).run st1 = .ok (rs2, st2)) :
+    (((xs ++ ys).mapM f).run T).run st = .ok (rs1 ++ rs2, st2) := by
+  simp only [ReaderT.run, StateT.run] at h1 h2
+  simp [List.mapM_append, ReaderT.run, StateT.run, bind, ReaderT.bind, StateT.bind,
+    Except.bind, pure, ReaderT.pure, StateT.pure, Except.pure, h1, h2]
+
+end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallBodyKit

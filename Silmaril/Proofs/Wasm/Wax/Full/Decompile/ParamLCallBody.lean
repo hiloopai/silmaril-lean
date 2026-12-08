@@ -13,9 +13,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BoundModuleReloc.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.DLowerAt.Thms
-public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallElab
-public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallKit
-public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallKitLower
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallBodyKit
 
 set_option linter.unusedSimpArgs false
 
@@ -36,9 +34,7 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallBody
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Param
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallKitLower
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab
-  (cell_range typedAt_cells)
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallBodyKit
 
 variable {t : Silmaril.Wasm.IntType} {n0 : Nat}
 
@@ -110,9 +106,9 @@ theorem valType_typedAt (T : Typing) (base : Nat) (hi : StoreInv T.store base (k
     {c : LCTree t n0} {i : Instr Loc} (hs : c.Shaped i) (k : Nat) (hbase : base ≤ k)
     (hsize : k + c.cellCount ≤ T.store.nodes.size) :
     T.valType? (c.typedAt i k) = some (ival t) := by
-  have hr := cell_range c k
+  have hr := LCTree.cell_range c k
   have hfb := find_bounds T.store base (kVal t) hi (c.cell k) (by omega) (by omega)
-  simp only [Typing.valType?, Typing.types, typedAt_cells hs k]
+  simp only [Typing.valType?, Typing.types, LCTree.typedAt_cells hs k]
   cases t <;> simp [Typing.unpack, hfb.2.2, ival, InferredType.default?, kVal,
     Convert.numType]
 
@@ -353,7 +349,7 @@ theorem mapM_tail (L : Lower.GC.LEnv) (S : Store) (info : TypeInfo)
     obtain ⟨x, v, inf, hints, rfl, hx, hv, hhs, hvh⟩ := hwj
     rw [lcCells_cons] at hsize
     simp only [lcTypedSets, List.cons_append, List.map_cons]
-    refine LCallKit.mapM_cons_ok _ _ _ _ _ _ _ ?_ ?_
+    refine mapM_cons_ok _ _ _ _ _ _ _ ?_ ?_
     · exact lowerAt_typedSet L ⟨S, info⟩ st (fun k => hlk k.val k.isLt) hremap 99999 w.2 x v inf
         hints hx _ (hlk w.1.val w.1.isLt) hhs c
         (lowTyped_typedAt ⟨S, info⟩ base hinv hv hvh c hbc
@@ -381,7 +377,7 @@ theorem mapM_code (L : Lower.GC.LEnv) (S : Store) (info : TypeInfo)
         declsFrom (Fragment.lowerEntry none (treeSign t).params) (tval t) (dDeclIdx nl)) := by
   obtain ⟨hd1, -, hlk⟩ := mapM_dDecls_entry (Lower.lanesWith L) ⟨S, info⟩ t nl ds hds
   rw [List.append_assoc]
-  exact LCallKit.mapM_append_ok _ _ _ _ _ _ _ _ _ hd1
+  exact mapM_append_ok _ _ _ _ _ _ _ _ _ hd1
     (mapM_tail L S info hremap _ 3 hlk hinv e i hsh hnh hd ws js (3 + nl) hjs hw (by omega)
       hsize)
 

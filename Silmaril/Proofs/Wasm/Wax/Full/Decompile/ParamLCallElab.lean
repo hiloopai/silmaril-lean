@@ -14,7 +14,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.DLocalElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.PwSeqElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.PwSetElab.Thms
 public import Silmaril.Wasm.Wax.Full.Relocate.Defs
-public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallKit
+public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamLCallElabKit
 
 set_option linter.unusedSimpArgs false
 
@@ -31,7 +31,7 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallElab
 
 open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.Decompile
 open Silmaril.Wasm.Wax.Full.Decompile.Param
-open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallKit
+open Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.LCallElabKit
 
 variable {t : Silmaril.Wasm.IntType} {n0 : Nat}
 
