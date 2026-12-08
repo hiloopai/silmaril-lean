@@ -19,7 +19,7 @@ for module in Core Plan Code Block Graph Config Locals Expr Memory Trace Boot Si
     Translate Draft Fuel ''; do
   compile "Silmaril/Machine/BNIL/VeIR$module"
 done
-for module in VeIRBuilder VeIRMemory VeIRSound Plan Code Block Path Graph Budget Source Wire Bytes TraceBounds Locals \
+for module in VeIRBuilder VeIRWords VeIRMemory VeIRCFG VeIRSource VeIRWire VeIRSound Plan Code Block Path Graph Budget Source Wire Bytes TraceBounds Locals \
     Validation Trace Scope World Expr Memory Boot Prepared Action Save Load Store Flow Live \
     Branch Call Return Start Step Run Invocations Simulation Admission; do
   compile "Silmaril/Proofs/Machine/BNIL/$module"
