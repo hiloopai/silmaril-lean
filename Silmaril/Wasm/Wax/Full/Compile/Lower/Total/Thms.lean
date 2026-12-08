@@ -37,8 +37,7 @@ Hints are placed exactly as before: once, after an instruction's lane, by `attac
 * `lowerWith_eq_legacy` needs `lowerDepth i ≤ dispatchFuel`. For a deeper input that the
   capped function still lowered successfully, because its lanes descended fewer levels than
   `lowerDepth` counts (a method call `recv.m()` counts two levels for one recursion), it is not
-  proved that the result is unchanged. That would need monotonicity of every lane in its
-  recursion.
+  proved that the result is unchanged.
 * Only lowering is covered here. Elaboration (`Elab.elabAt`, `Elab.dispatchFuel`) keeps its own
   fuel in this module's scope; removing that cap is a separate change. -/
 
