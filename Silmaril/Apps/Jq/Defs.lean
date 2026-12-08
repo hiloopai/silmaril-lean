@@ -30,11 +30,12 @@ Neutral cross-region integration module wiring the `jq` 1.8.1 query-language cor
   to `Silmaril.Formats.Jq.Stream.runCompiledStream` (supporting `input`/`inputs`, including
   under `-n`, `-R`, `-Rs`, `-s`, multi-file, and non-`-n` shared cursor).
 * `queryEngine (buildConfig := "") : Silmaril.Cli.Jq.JsonCodec.QueryEngine`
-  (preserves the pure per-value `runFilter` seam while wiring `runFilterStream := some runFilterStream`).
-  Explicit CLI divergence under `-n`: because `Cli.Jq.exec` eagerly loads/decodes input sources
-  when `runFilterStream` is enabled, `-n` with an unreadable/missing file path or invalid UTF-8
-  under `-n -R` fails with exit `2` even if the filter never calls `input`/`inputs` (whereas
-  invalid JSON stdin under `-n` without `-R` is deferred as `.parseError` and ignored if unpulled).
+  (preserves the pure per-value `runFilter` seam while wiring `runFilterStream := some runFilterStream`
+  and `usesStreamPull := fun cf => Silmaril.Formats.Jq.Stream.mayPullStream cf.compiled.expr`).
+  Under `-n`, plain filters that do not reference `input`/`inputs` never load files or decode
+  stdin (matching `jq` 1.8.1). Remaining narrow divergence: if `input`/`inputs` appears only in
+  an untaken branch (e.g. `if false then input else 1 end`), `mayPullStream` conservatively
+  returns `true` and `-n` still loads input sources upfront.
 * `backend (buildConfig := "") : Silmaril.Cli.Jq.Backend`
 * `exec`, `execCmd`, `spec`, `cmd`, `cmdOn`, `stdin`: ready-to-run operational entry points
   and CLI institution sentences at `L3`, `L2`, and `L1`.
@@ -113,12 +114,15 @@ def runFilterStream (cf : CompiledFilter) (v : Lean.Json)
   (toFilterOutcome res.outcome, res.rest.map ofStreamItem)
 
 /-- Concrete `QueryEngine` backed by `Silmaril.Formats.Jq` over `Lean.Json`.
-Preserves the pure per-value `runFilter` seam while wiring `runFilterStream` for `input`/`inputs`. -/
+Preserves the pure per-value `runFilter` seam while wiring `runFilterStream` for `input`/`inputs`,
+gated conservatively by `Silmaril.Formats.Jq.Stream.mayPullStream` so non-pulling `-n` filters
+never eagerly open files or decode stdin. -/
 def queryEngine (buildConfig : String := "") : QueryEngine where
   Compiled := CompiledFilter
   compile := compileFilter buildConfig
   runFilter cf v := toFilterOutcome (Silmaril.Formats.Jq.runCompiled cf.compiled v cf.env)
   runFilterStream := some runFilterStream
+  usesStreamPull cf := Silmaril.Formats.Jq.Stream.mayPullStream cf.compiled.expr
   buildConfig := buildConfig
 
 /-- Concrete `Silmaril.Cli.Jq.Backend` combining `Silmaril.Formats.Jq` with

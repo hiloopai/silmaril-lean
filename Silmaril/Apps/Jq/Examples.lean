@@ -179,4 +179,28 @@ private def outText (r : Silmaril.Cli.Jq.Outcome) : Option String :=
   (outText r1, r1.exit, outText r2, r2.exit) ==
     (some "[1,2,3,4]\n", 0, some "[1,2]\n[3,4]\n", 0)
 
+-- Non-pulling `-n` filters preserve lazy behavior: never open missing files or decode invalid UTF-8 stdin.
+#guard
+  let r := runJq ["-n", "-c", "1 + 2", "missing.json"] ""
+  (outText r, r.exit) == (some "3\n", 0)
+
+#guard
+  let r := exec TtyCtx.pipes dotConv
+    { args := ["-n", "-R", "-c", "1 + 2"], stdin := [0xff, 0xfe, 0x0a], fs := Fs.empty }
+    "silmaril-test"
+  (outText r, r.exit) == (some "3\n", 0)
+
+#guard
+  let r := runJq ["-n", "-c", "def f: . + 1; f", "missing.json"] ""
+  (outText r, r.exit) == (some "1\n", 0)
+
+-- Conservative over user `def`s that pull: opens file (exit 2 on missing) and pulls via filter param.
+#guard
+  let r := runJq ["-n", "-c", "def f: input; f", "missing.json"] ""
+  r.exit == 2
+
+#guard
+  let r := runJq ["-n", "-c", "def g(h): h; g(inputs)"] "1 2\n"
+  (outText r, r.exit) == (some "1\n2\n", 0)
+
 end Silmaril.Apps.Jq.Examples
