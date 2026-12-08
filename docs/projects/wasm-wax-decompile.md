@@ -2276,6 +2276,83 @@ The stages are:
 * `Param/GlobalConstExpRoundTrip/Thms`: the compositions above. `Tests` checks the statements,
   the `none` case, and the name `"g\"é"` (a quote and a non-ASCII character).
 
+### Export order and the production export-section encoder (`ExportOrder`, `EncodeExports`)
+
+**What `decompile` accepts (`Decompile/ExportOrder`).** Production `Convert.decompile` writes each
+export as an attribute of its field, so the recompiled export section lists exports field by
+field (`Convert.loweredExports`). Before converting, `decompile` checks that the module's export
+section already has that order and otherwise fails with `"export order not reproducible by field
+order"`. `ExportsInFieldOrder m` is that check, with production's `nfi`/`ngi`.
+`fieldTargets m` lists the import targets (in import order), then the defined globals, then the
+defined functions.
+
+The proved statements are:
+* **Necessity (implication).** `exportsInFieldOrder_of_decompile`: `decompile m = .ok d` implies
+  `ExportsInFieldOrder m`. So `decompile_ne_ok_of_not_inFieldOrder` rejects every module that fails
+  the check.
+* **Exact form (iff, no premise).** `exportsInFieldOrder_iff` and `exportsInFieldOrder_iff_blocks`:
+  the check holds iff `loweredExports` returns the export section itself, that is, iff the section
+  equals its grouping by target in `fieldTargets` order. The `(name, index)` comparison loses
+  nothing, because an export is exactly that pair.
+* **Sortedness (iff, given `(fieldTargets m).Nodup`).** `exportsInFieldOrder_iff_sorted`: the
+  check holds iff every export targets an element of `fieldTargets m` and the exports are sorted
+  by the target's position, nondecreasing (`List.Pairwise` on `targetRank`). Preserved exactly:
+  exports grouped by target in import, global, then function order, and each target's exports in
+  their original relative order. Names do not matter.
+* **Up to reordering (iff, given `(fieldTargets m).Nodup`).** `loweredExports_perm_iff`:
+  `loweredExports` is a `List.Perm` of the export section iff every export targets an element of
+  `fieldTargets m`. Table, memory and tag exports, and indices beyond the imported and defined
+  functions and globals, are dropped by `loweredExports`, so the hypothesis excludes them.
+  `withFieldOrderExports m` (the section replaced by `loweredExports`) passes the check
+  (`withFieldOrderExports_inFieldOrder`), and its section is a permutation of `m`'s.
+  `withFieldOrderExports_eq_self_iff` shows it equals `m` exactly when `m` passes.
+
+`(fieldTargets m).Nodup` is a hypothesis, decided on concrete modules. The rationale for expecting
+it in general is that `Convert.idx` reduces modulo `2^32`, so it should hold when the function
+and global index spaces fit in `2^32`. That lemma is not proved; it is a follow-up target.
+
+**Scope.** When the check fails, the reordered module is a **different Core module**
+(`withFieldOrderExports_eq_self_iff`). Different encoder bytes are established only for the
+concrete `b = 7` example below, not in general. No semantic or observational equivalence with
+the original is claimed; export order is observable, for example in a JS exports object.
+Passing the export check is necessary but not sufficient for `decompile`: input validation, the
+imported-start check, the memory/table/data/element/tag check and per-instruction conversion
+still apply. The exact representation results (Core fixed points, `BytesClosed`) stay limited
+to modules already in field order. `ExportOrder.Tests` checks this on two modules. Both are
+`gConstI32 b` with two exports, defined locally, so they do not depend on #9889:
+* `[g ↦ global 0, run ↦ func 0]` passes, and `decompile` accepts it at `b = 7`;
+* `[run, g]` is rejected for every `b`, with production's exact error;
+* its reordering is the first module, and the two encode to different bytes at `b = 7`.
+
+**The production export-section encoder (`Binaryen/Exe/EncodeExports`).** These are generic
+facts about `Binaryen.Exe` (`encU32`, `encName`, `encExport`, `encVec`, `encSection`). They are
+stated as iff with the exact output. The closed forms `nameBytes`, `exportBytes`,
+`exportVecBytes` and `exportSectionBytes` are in `EncodeExportsDefs`.
+* `encU32 n` succeeds iff `n < 2^32` (output `encU n`).
+* `encName s` succeeds iff `s.utf8ByteSize < 2^32`.
+* `encExport e` succeeds iff the name fits. The index never fails, because `Idx` is below `2^32`
+  by type and `encIdx` is total.
+* `encList`/`encVec encExport es` succeeds iff every name fits (and, for `encVec`,
+  `es.length < 2^32`).
+* `encSection n c body` succeeds iff `c = 0` (output `[]`) or `body.length < 2^32`.
+* The export section as `encodeModuleWith?` builds it (`encVec encExport es >>= encSection 7
+  es.length`) succeeds iff every name fits and `(exportVecBytes es).length < 2^32`
+  (`exportSection_eq_ok`). The count bound follows from that.
+* Lengths: `exportBytes_length` is `|encU L| + L + 1 + |encU idx|` for a name of UTF-8 size `L`.
+  `exportVecBytes_length` is `|encU count|` plus the sum of the entry lengths. One shared
+  `encU_length_le_five` and `encU_length_pos` bound a `u32`'s LEB128 between 1 and 5 bytes.
+
+For the whole module only **necessity** is proved. If `encodeModuleWith? dc m` succeeds, every
+export name fits, the export vector's length is below `2^32`, and `exportSectionBytes m.exports`
+is an infix of the output (`exports_of_encodeModuleWith`). Module success also depends on every
+other section, so no module-level iff is stated. The per-family copies of these facts
+(`encU_length_le_five` in four proof modules, `exportSection` in the `XTree`/`KTrees` encoder
+proofs) are left unchanged. `EncodeExportsTests` re-derives `gConstI32`'s one-export section
+`[7, 7, 1, 3, 'r', 'u', 'n', 0, 0]`. It also gives the two-export section
+`[n ↦ global 0, "run" ↦ func 0]` for a symbolic name: it succeeds iff `L + |encU L| + 9 < 2^32`,
+with an `L + |encU L| + 9`-byte vector. `Binaryen` does not import `Wax`, so these examples
+restate the exports instead of importing the Wax modules.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
