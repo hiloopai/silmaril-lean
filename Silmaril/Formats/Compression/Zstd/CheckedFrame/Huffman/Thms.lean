@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Compression.Zstd.CheckedFrame.Huffman.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.CheckedFrame.Huffman.Contracts
 import Silmaril.Proofs.Formats.Compression.Zstd.CheckedFrame.Huffman.Unique
+import Silmaril.Formats.Compression.Zstd.CompressedBlock.Huffman.Thms
 
 public section
 
@@ -76,5 +77,17 @@ theorem FrameWire.unique_of {limits : Limits}
     (wire' : FrameWire limits input output' header') : output = output' ∧ header = header' :=
   Proofs.Formats.Compression.Zstd.CheckedFrame.Huffman.Unique.frameWire_unique determinate wire
     wire'
+
+/-- The compressed-block obligation holds for every tree profile. -/
+theorem Task.compressedBlockDeterminate (profile : TreeDescription.Limits) :
+    Task.CompressedBlockDeterminate profile :=
+  fun _ _ _ _ _ wire wire' => CompressedBlock.Huffman.BlockWire.unique wire wire'
+
+/-- A dictionary-free Huffman frame's output and header are determined by the
+limits and the input bytes. -/
+theorem FrameWire.unique {limits : Limits} {input output output' : List UInt8}
+    {header header' : Header} (wire : FrameWire limits input output header)
+    (wire' : FrameWire limits input output' header') : output = output' ∧ header = header' :=
+  FrameWire.unique_of (Task.compressedBlockDeterminate limits.tree) wire wire'
 
 end Silmaril.Formats.Compression.Zstd.CheckedFrame.Huffman
