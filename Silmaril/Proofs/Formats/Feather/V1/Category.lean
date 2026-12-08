@@ -53,14 +53,26 @@ theorem readUnion_sound {bytes : KBytes} {table : FBTable} {kind : Kind}
       simp only [h, Except.map, Except.ok.injEq] at read
       subst read
       have slot2 := (slot_ok_iff _ _ _ _ _).mp hSlot
-      refine ⟨?_, (absent_ok_iff _ _ _).mp (by cases u; exact h)⟩
-      exact .absent (Proofs.Formats.Feather.V1.FlatBuffers.slotAt_none_iff.mp slot2)
-  · simp only [readCategoryUnion, bind_ok, checkCode_ok, decide_eq_true_eq, requireSome_ok,
-      pure_ok] at read
-    obtain ⟨tag, hTag, u, rfl, ref, hRef, position, rfl, metadata, hMetadata, rfl⟩ := read
-    obtain ⟨category, start, categoryWire, fields⟩ := readCategory_sound hMetadata
-    exact ⟨(scalar_ok_iff _ _ _ _ _ hStop).mp hTag, position, (reference_ok_iff _ _ _ _).mp hRef,
-      category, start, categoryWire, fields⟩
+      exact ⟨.default slot2, (absent_ok_iff _ _ _).mp (by cases u; exact h)⟩
+  · unfold readTaggedUnion at read
+    simp only [bind_ok] at read
+    obtain ⟨tag, hTag, read⟩ := read
+    have field := (scalar_ok_iff _ _ _ _ _ hStop).mp hTag
+    split at read
+    · rename_i zero
+      subst zero
+      cases h : absent bytes table 3 with
+      | error _ => simp [h, Except.map] at read
+      | ok u =>
+        simp only [h, Except.map, Except.ok.injEq] at read
+        subst read
+        exact ⟨field, (absent_ok_iff _ _ _).mp (by cases u; exact h)⟩
+    · simp only [readCategoryUnion, bind_ok, checkCode_ok, decide_eq_true_eq, requireSome_ok,
+        pure_ok] at read
+      obtain ⟨tag', hTag', u, rfl, ref, hRef, position, rfl, metadata, hMetadata, rfl⟩ := read
+      obtain ⟨category, start, categoryWire, fields⟩ := readCategory_sound hMetadata
+      exact ⟨(scalar_ok_iff _ _ _ _ _ hStop).mp hTag', position,
+        (reference_ok_iff _ _ _ _).mp hRef, category, start, categoryWire, fields⟩
 
 theorem readColumnKind_sound {bytes : KBytes} {position : Nat}
     {column : Silmaril.Formats.Feather.V1.Column} {kind : Kind}
@@ -208,5 +220,86 @@ theorem readFile_sound {input : KBytes} {framing : LegacyFraming input} {table :
   simp only [Prod.mk.injEq] at hResult
   obtain ⟨rfl, rfl, rfl⟩ := hResult
   exact ⟨columns, readMetadata_sound hMeta, header, checkColumns_sound hColumns, rfl, rfl⟩
+
+/-! ## The union tag and the union value agree -/
+
+theorem slotEntry_unique {bytes : KBytes} {table : FBTable} {index first second : Nat}
+    (left : SlotEntry bytes table index first) (right : SlotEntry bytes table index second) :
+    first = second := by
+  rcases left with ⟨outside, rfl⟩ | ⟨inside, read⟩ <;>
+    rcases right with ⟨outside', rfl⟩ | ⟨inside', read'⟩
+  · rfl
+  · omega
+  · omega
+  · rw [read] at read'; exact Option.some.inj read'
+
+theorem slotAt_unique {bytes : KBytes} {table : FBTable} {index width : Nat}
+    {first second : Option Nat} (left : SlotAt bytes table index width first)
+    (right : SlotAt bytes table index width second) : first = second := by
+  cases left with
+  | absent entry =>
+    cases right with
+    | absent _ => rfl
+    | present entry' four _ _ => have := slotEntry_unique entry entry'; omega
+  | present entry four _ _ =>
+    cases right with
+    | absent entry' => have := slotEntry_unique entry entry'; omega
+    | present entry' _ _ _ => rw [slotEntry_unique entry entry']
+
+theorem slotAt_width {bytes : KBytes} {table : FBTable} {index width width' : Nat}
+    (absent : SlotAt bytes table index width none) : SlotAt bytes table index width' none := by
+  cases absent with
+  | absent entry => exact .absent entry
+
+theorem scalarField_unique {bytes : KBytes} {table : FBTable} {index width first second : Nat}
+    (left : ScalarField bytes table index width first)
+    (right : ScalarField bytes table index width second) : first = second := by
+  cases left with
+  | default slot =>
+    cases right with
+    | default _ => rfl
+    | stored slot' => cases slotAt_unique slot slot'
+  | stored slot =>
+    cases right with
+    | default slot' => cases slotAt_unique slot slot'
+    | stored slot' => cases slotAt_unique slot slot'; rfl
+
+/-- A `plain` column has no union value. -/
+theorem plain_no_value {bytes : KBytes} {table : FBTable}
+    (wire : UnionWire bytes table .plain) {position : Nat} :
+    ¬ RefField bytes table 3 (some position) := by
+  intro ref
+  cases ref with
+  | present slot _ => cases slotAt_unique wire.2 slot
+
+/-- A stored or elided `NONE` tag together with a present union value has no
+kind at all: neither the `plain` nor the `category` case applies. -/
+theorem none_tag_with_value {bytes : KBytes} {table : FBTable}
+    (tag : ScalarField bytes table 2 1 0) {position : Nat}
+    (value : RefField bytes table 3 (some position)) (kind : Kind) :
+    ¬ UnionWire bytes table kind := by
+  cases kind with
+  | plain => exact fun wire => plain_no_value wire value
+  | category metadata =>
+    intro wire
+    have := scalarField_unique tag wire.1
+    omega
+
+/-- A `CategoryMetadata` tag without a union value has no kind. -/
+theorem category_tag_without_value {bytes : KBytes} {table : FBTable}
+    (tag : ScalarField bytes table 2 1 1) (missing : RefField bytes table 3 none)
+    (kind : Kind) : ¬ UnionWire bytes table kind := by
+  cases kind with
+  | plain =>
+    intro wire
+    have := scalarField_unique tag wire.1
+    omega
+  | category metadata =>
+    intro wire
+    obtain ⟨_, position, ref, _⟩ := wire
+    cases missing with
+    | absent slot =>
+      cases ref with
+      | present slot' _ => cases slotAt_unique slot slot'
 
 end Silmaril.Proofs.Formats.Feather.V1.Category

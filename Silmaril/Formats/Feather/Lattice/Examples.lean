@@ -4,6 +4,7 @@ public import Silmaril.Formats.Feather.Lattice.Thms
 public import Silmaril.Formats.Feather.V1.Int32.Examples
 public import Silmaril.Formats.Feather.V1.Plain.Examples
 public import Silmaril.Formats.Feather.V1.Category.Examples
+public import Silmaril.Formats.Feather.V1.Category.ExplicitNoneExamples
 public import Silmaril.Formats.Feather.V2.Lz4.Fixture
 public import Silmaril.Formats.Feather.V2.Mixed.Fixture
 import Silmaril.Formats.Feather.V2.Lz4.Examples
@@ -71,5 +72,12 @@ theorem v1_v2_same_table :
       EitherPoint {} V2.Lz4.Fixture.feather V2.Lz4.Fixture.expected.flatten := by
   have same : V1.Plain.Examples.expected = V2.Lz4.Fixture.expected.flatten := by decide
   exact ⟨same, same ▸ v1_nullable_fixture, v2_lz4_fixture⟩
+
+/-- The explicit-`NONE` fixture enters the union through the V1 injection. -/
+theorem v1_explicit_none_fixture :
+    EitherPoint {} V1.Category.ExplicitNoneExamples.fixture
+      V1.Category.ExplicitNoneExamples.expected := by
+  obtain ⟨table, columns, wire⟩ := V1.Category.ExplicitNoneExamples.fixture_wire
+  exact .inl ⟨_, table, _, columns, wire⟩
 
 end Silmaril.Formats.Feather.Lattice.Examples

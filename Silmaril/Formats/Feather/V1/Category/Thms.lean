@@ -23,4 +23,24 @@ theorem readFile_sound {input : KBytes} {framing : LegacyFraming input} {table :
     ∃ columns, Wire framing table kinds columns observation :=
   Proofs.Formats.Feather.V1.Category.readFile_sound read
 
+/-- A `plain` column has no union value. -/
+theorem plain_no_value {bytes : KBytes} {table : FBTable}
+    (wire : UnionWire bytes table .plain) {position : Nat} :
+    ¬ FlatBuffers.RefField bytes table 3 (some position) :=
+  Proofs.Formats.Feather.V1.Category.plain_no_value wire
+
+/-- A `NONE` tag (elided or stored 0) with a present union value has no kind. -/
+theorem none_tag_with_value {bytes : KBytes} {table : FBTable}
+    (tag : FlatBuffers.ScalarField bytes table 2 1 0) {position : Nat}
+    (value : FlatBuffers.RefField bytes table 3 (some position)) (kind : Kind) :
+    ¬ UnionWire bytes table kind :=
+  Proofs.Formats.Feather.V1.Category.none_tag_with_value tag value kind
+
+/-- A `CategoryMetadata` tag without a union value has no kind. -/
+theorem category_tag_without_value {bytes : KBytes} {table : FBTable}
+    (tag : FlatBuffers.ScalarField bytes table 2 1 1)
+    (missing : FlatBuffers.RefField bytes table 3 none) (kind : Kind) :
+    ¬ UnionWire bytes table kind :=
+  Proofs.Formats.Feather.V1.Category.category_tag_without_value tag missing kind
+
 end Silmaril.Formats.Feather.V1.Category

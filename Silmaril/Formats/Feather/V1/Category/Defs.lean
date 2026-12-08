@@ -22,9 +22,10 @@ then the dictionary as the `levels` PrimitiveArray directly after them.
 What this profile admits, with metadata bound through the FlatBuffers
 witnesses:
 
-* every column has union tag `NONE` (both slots absent, a PLAIN column) or
-  `CategoryMetadata` (tag 1, with a `CategoryMetadata` table whose `ordered`
-  byte is 0 or 1). Tags 2–4 and any other tag have no witness;
+* every column has union tag `NONE` (a PLAIN column) or `CategoryMetadata`
+  (tag 1, with a `CategoryMetadata` table whose `ordered` byte is 0 or 1).
+  `NONE` may be the elided default or a stored 0, and then the union value
+  slot must be absent. Tags 2–4 and any other tag have no witness;
 * a CATEGORY column's `values` are signed integer indices (`INT8`, `INT16`,
   `INT32` or `INT64`, width `w` bytes), PLAIN, with a validity bitmap exactly
   when `null_count > 0` and `paddedLength (w * length)` bytes of values. Every
@@ -42,9 +43,8 @@ kept. The table view projects each valid slot to the `utf8` level it names
 and each null slot to `none`; the field is a nullable `utf8` field.
 
 Not admitted: unsigned index types (`UINT8`–`UINT64`, which the IDL defines),
-level types other than `utf8`, levels with nulls,
-any other levels placement, an explicit `NONE` union tag stored in the vtable
-(only the elided default is admitted), and timestamp, date and time metadata.
+level types other than `utf8`, levels with nulls, any other levels placement,
+and timestamp, date and time metadata.
 The `ordered` flag is not reflected in the table view. -/
 
 namespace Silmaril.Formats.Feather.V1.Category
@@ -71,9 +71,11 @@ structure CategoryTable (bytes : KBytes) (table : FBTable) (metadata : Levels) :
     PrimitiveArrayAt bytes position metadata.levels
   ordered : ∃ code, ScalarField bytes table 1 1 code ∧ code ≤ 1 ∧ metadata.ordered = (code == 1)
 
-/-- The union slots of a `Column` table for one kind. -/
+/-- The union slots of a `Column` table for one kind. A `plain` column has tag
+`NONE`: either the tag slot is elided (the FlatBuffers default) or it stores 0.
+In both cases the union value slot must be absent. -/
 def UnionWire (bytes : KBytes) (table : FBTable) : Kind → Prop
-  | .plain => FieldAbsent bytes table 2 ∧ FieldAbsent bytes table 3
+  | .plain => ScalarField bytes table 2 1 0 ∧ FieldAbsent bytes table 3
   | .category metadata => ScalarField bytes table 2 1 1 ∧
       ∃ position, RefField bytes table 3 (some position) ∧
         ∃ category, category.start = position ∧ TableAt bytes category ∧
@@ -221,11 +223,16 @@ def readCategoryUnion (bytes : KBytes) (table : FBTable) : Except Error Kind := 
   let metadata ← readCategory bytes position
   return .category metadata
 
+def readTaggedUnion (bytes : KBytes) (table : FBTable) : Except Error Kind := do
+  let tag ← scalar bytes table 2 1
+  if tag = 0 then (absent bytes table 3).map fun _ => .plain
+  else readCategoryUnion bytes table
+
 def readUnion (bytes : KBytes) (table : FBTable) : Except Error Kind :=
   match slot bytes table 2 1 with
   | .error error => .error error
   | .ok none => (absent bytes table 3).map fun _ => .plain
-  | .ok (some _) => readCategoryUnion bytes table
+  | .ok (some _) => readTaggedUnion bytes table
 
 def readColumnKind (bytes : KBytes) (position : Nat) : Except Error (Column × Kind) := do
   let table ← readFBTable bytes position

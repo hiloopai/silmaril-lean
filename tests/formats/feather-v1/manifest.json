@@ -47,5 +47,12 @@
       "level:dictionary<values=utf8, indices=int8, ordered=0>",
       "wide:dictionary<values=utf8, indices=int64, ordered=1>"
     ]
+  },
+  "explicitNone": {
+    "file": "explicit-none.feather",
+    "bytes": 256,
+    "sha256": "2cc79726c3b5a2b12114d7f450b0a60ca26c78dfa48786d3c4975301971a86dc",
+    "producer": "scripts/feather-v1-oracle/explicit_none.py: data bytes 8-23 from two-int32.feather (PyArrow 26.0.1); metadata built with the flatbuffers 25.12.19 Python builder, ForceDefaults(True), metadata_type = NONE stored for each column",
+    "check": "PyArrow 26.0.1 reopens it as the two-int32 table"
   }
 }

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Feather.V1.Category.Defs
+import Silmaril.Proofs.Formats.Feather.V1.FlatBuffers
 
 public section
 
@@ -21,7 +22,9 @@ theorem columns_metadata {bytes : KBytes} {first : Nat}
   obtain ⟨target, offset, table, start, wire, fields⟩ := plain k h
   refine ⟨target, offset, table, start, wire, ?_⟩
   simp only [List.getElem_map]
-  exact ⟨fields.shape, ⟨fields.metadataTypeAbsent, fields.metadataAbsent⟩, fields.values,
+  have elided : SlotAt bytes table 2 1 none :=
+    .absent (Proofs.Formats.Feather.V1.FlatBuffers.slotAt_none_iff.mp fields.metadataTypeAbsent)
+  exact ⟨fields.shape, ⟨.default elided, fields.metadataAbsent⟩, fields.values,
     fields.name, fields.userMetadata⟩
 
 theorem metadata {input : KBytes} {framing : LegacyFraming input} {table : Table}

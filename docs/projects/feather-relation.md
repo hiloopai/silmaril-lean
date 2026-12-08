@@ -339,9 +339,12 @@ writer emits the dictionary indices as the column's values and the levels
 directly after them.
 
 * **Metadata:** `MetadataAt framing table kinds` records each column's `Kind`.
-  A column either has both union slots absent (`plain`), or union tag 1 with a
-  `CategoryMetadata` table (`category ⟨levels, ordered⟩`) whose `ordered` byte
-  is 0 or 1. No other tag has a witness.
+  A column has kind `plain` when its union tag is `NONE`, either elided (the
+  FlatBuffers default) or stored as 0, and its union value slot is absent. It
+  has kind `category ⟨levels, ordered⟩` when the tag is 1 and the value is a
+  `CategoryMetadata` table whose `ordered` byte is 0 or 1. No other tag has a
+  witness. `none_tag_with_value` and `category_tag_without_value` prove that a
+  tag and a value that disagree fit no kind.
 * **Physical layout:** CATEGORY indices are nullable signed integers: `INT8`,
   `INT16`, `INT32` or `INT64`, with width `w` and `paddedLength (w * length)`
   value bytes. Each valid index is non-negative (below `2^(8w-1)`) and below
@@ -371,11 +374,19 @@ no cells for the other widths.
 
 Not admitted: unsigned index types (`UINT8`–`UINT64`, which the IDL defines),
 level types other than `utf8`, null levels, other placements, and timestamp,
-date and time metadata. The
-`plain` kind requires both union slots to be absent from the vtable. A writer
-that stores an explicit `NONE` tag (0) is valid under the IDL but is not
-admitted. The version lattice's `V1Point` is this profile, and the CATEGORY
-fixture enters `EitherPoint` with its projected table.
+date and time metadata.
+
+The explicit `NONE` case has its own fixture,
+[`explicit-none.feather`](../../tests/formats/feather-v1/explicit-none.feather).
+[`explicit_none.py`](../../scripts/feather-v1-oracle/explicit_none.py) builds
+it with the reference `flatbuffers` Python builder and `ForceDefaults(True)`,
+reusing the column data of `two-int32.feather`. PyArrow 26.0.1 reopens it as
+the original table. The kernel proves it is in this relation with kinds
+`[plain, plain]`. The narrower PLAIN and INT32 subprofiles still use the
+elided-only metadata relation `Metadata.MetadataAt`, and the kernel proves
+this file has no witness there (`not_plainMetadata`). The version lattice's
+`V1Point` is the CATEGORY-capable profile, and the CATEGORY and explicit-`NONE`
+fixtures enter `EitherPoint` with their projected tables.
 
 ## Coverage
 
@@ -413,7 +424,7 @@ to `Lz4.readFile` is not proved yet.
 | V1 `CTable`/`Column`/`PrimitiveArray` from the metadata bytes; vector order | [feather.fbs][v1fbs] | Proof | `Metadata.MetadataAt`, `readTableMetadata_ok_iff`, fixture `fixture_metadata` |
 | V1 signed scalars are non-negative | [feather.fbs][v1fbs] | Proof | `NonnegativeField`; negative `num_rows` mutation has no `MetadataAt` |
 | V1 CATEGORY columns: union tag 1, `CategoryMetadata` (levels, `ordered`), signed `INT8`/`INT16`/`INT32`/`INT64` indices, nullable, `utf8` levels after the indices | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, metadata and checker soundness, fixture with physical kinds), checker rejection of tag 2 | `V1.Category.Wire`, `readMetadata_sound`, `readFile_sound`, `Category.Examples.fixture_wire`, `timestampTag_rejected` |
-| V1 timestamp, date and time union metadata; CATEGORY with unsigned indices, non-`utf8` levels, null levels, other placements or an explicit `NONE` tag | [feather.fbs][v1fbs] | Unsupported | no `UnionWire` case; the `Category` profile restrictions |
+| V1 timestamp, date and time union metadata; CATEGORY with unsigned indices, non-`utf8` levels, null levels or other placements; explicit `NONE` in the PLAIN and INT32 subprofiles | [feather.fbs][v1fbs] | Unsupported | no `UnionWire` case; the `Category` profile restrictions |
 | V1 null-free PLAIN `int32` buffers, canonical writer layout | [feather.cc][v1cc] | Proof | `Int32.Wire`, `readPlainInt32_eq_ok_iff`, `fixture_wire_explicit` |
 | V1 nullable PLAIN `int32` and `utf8` (validity bitmap, offsets, UTF-8 data), canonical writer layout | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture) | `V1.Plain.Wire`, `readPlain_sound`, `V1.Plain.Examples.fixture_wire` |
 | V1 dictionary encoding, other types, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError` in both V1 profiles |
