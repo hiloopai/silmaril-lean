@@ -264,14 +264,27 @@ bridge to `DatetimeInterop.Nanoseconds` for trace evaluation.
 **No-modifier vs explicit zero.**  `none` means "not specified" (identity —
 the operator is absent from the pipeline).  `some 0` means the user wrote
 `{0}` or `{0, 0}`: the operator IS in the pipeline and uses strict `> 0`,
-which suppresses same-time events.  Vega's `Date.now()` has millisecond
-precision; our nanosecond timestamps are a precision refinement.
+which suppresses same-clock-unit events after the first.
 
-**Init `-1`.**  Vega's throttle initialises `lastEmitTime = -1` in the same
-unit as `Date.now()` (milliseconds).  Our trace model uses `-1` in the
-nanosecond tick space.  For realistic epoch-scale timestamps the difference
-is negligible (both ensure the first event passes); the `-1` means "before
-any possible event time" in both models. -/
+**Clock projection.**  Vega's throttle compares `Date.now()` timestamps
+in integer **milliseconds**.  The trace evaluator (`applyThrottle`) defaults
+to `ThrottleClock.millisecond`, which quantizes nanosecond delivery times
+to ms before comparison.  A `.nanosecond` mode is available as a simpler
+model that agrees when all timestamps are ms-aligned but diverges at
+sub-ms boundaries (see `ThrottleClock` in `Trace.Defs`).
+
+**Init `-1`.**  Vega initialises `lastEmitTime = -1` in milliseconds.
+The trace model's init is `-1` in the clock's own unit: `-1` ms for
+`.millisecond` mode, `-1` ns for `.nanosecond` mode.  These are NOT
+the same physical instant (`-1 ms = -1 000 000 ns ≠ -1 ns`), but both
+serve the same purpose: ensuring the first event passes when its
+delivery time is ≥ 0 and the window is ≥ 0, since `t − (−1) = t + 1 > 0`
+when `t ≥ 0`.
+
+**Debounce clock.**  `applyDebounce` currently operates in raw nanoseconds.
+Millisecond quantization for debounce is a remaining limitation; in
+practice `setTimeout` has ms precision, so sub-ms timestamps may produce
+slightly different deadline timing.  See `ThrottleClock` doc. -/
 
 /-- Throttle/debounce parameters for an event stream.
 - `throttle (some ms)`: emit at most once per `ms` milliseconds
@@ -801,8 +814,31 @@ def EventStream.parseAux (fuel : Nat) (input : String) : SelectorParseResult := 
           | [startStream, endStream] =>
             let innerSub := SelectorParser.strip
               (String.Pos.Raw.extract s ⟨afterClose + 1⟩ ⟨s.utf8ByteSize⟩)
-            let innerStream ← EventStream.parseAux fuel innerSub
-            return .between startStream endStream innerStream
+            if innerSub.isEmpty then throw SelectorParseError.emptyInput
+            else if SelectorParser.charAt innerSub 0 == '[' then
+              -- Bracket inner: parse recursively (no modifiers to hoist)
+              let innerStream ← EventStream.parseAux fuel innerSub
+              return .between startStream endStream innerStream
+            else
+              -- Single selector: hoist modifiers OUTSIDE between to match
+              -- Vega v5.30.0 stream.js pipeline order:
+              --   source → between → filter → throttle → debounce → consume
+              -- The base selector goes inside between; throttle/debounce/consume
+              -- wrap the between from outside.
+              let (sel, selEnd) ← SelectorParser.parseSingleSelector innerSub 0
+              let selEnd := SelectorParser.skipWs innerSub selEnd
+              if selEnd < innerSub.utf8ByteSize then
+                throw (.unexpectedChar (SelectorParser.charAt innerSub selEnd) selEnd)
+              let baseSel : EventSelector String :=
+                { sel with throttleParams := {}, consume := false }
+              let stream := EventStream.between startStream endStream (.selector baseSel)
+              let stream := if sel.throttleParams.isActive then
+                EventStream.throttleStream stream sel.throttleParams
+              else stream
+              let stream := if sel.consume then
+                EventStream.consumeStream stream
+              else stream
+              return stream
           | _ => throw (.unsupportedSyntax
               "between requires exactly [start, end] > stream")
         else if afterClose < s.utf8ByteSize then
