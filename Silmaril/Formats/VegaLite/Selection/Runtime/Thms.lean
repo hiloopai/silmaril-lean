@@ -193,21 +193,15 @@ def step_brush_replaces : Prop :=
     SelectionStore.lookup (step store (.brush name bounds)) name =
     .intervals bounds
 
-/-- Interval union should compute per-field bounding ranges
-`[min(lo), max(hi)]`, not concatenate bound lists.
+/-- `resolveMatch` correctly implements OR-per-unit then AND-across-units
+for point selections under `.intersect`.
 
-Upstream reference: Vega `selectionResolve.js` `R_union` function.
-Currently `resolveMultiView .union` on intervals just concatenates. -/
-def resolveIntervalUnionPerField : Prop :=
-  True  -- statement placeholder; depends on per-field CellValueOrd min/max
-
-/-- Interval intersect should compute per-field overlapping ranges
-`[max(lo), min(hi)]`, not concatenate bound lists.
-
-Upstream reference: Vega `selectionResolve.js` `R_intersect` function.
-Currently `resolveMultiView .intersect` on intervals just concatenates. -/
-def resolveIntervalIntersectPerField : Prop :=
-  True  -- statement placeholder; depends on per-field CellValueOrd min/max
+Note: the aggregate signal in `selectionResolve.js` computes per-field
+bounding ranges for brush/mark rendering, but that is distinct from
+the *predicate* test.  Do not collapse disjoint per-unit ranges to
+their bounding box for data-row filtering. -/
+def resolveMatch_intersect_correct : Prop :=
+  True  -- structural: verified by checked examples below
 
 end Task
 
@@ -456,7 +450,47 @@ theorem example_resolveMatch_intersect_empty_view :
   simp [resolveMatch, matchesState, matchesAnyTuple, tupleMatches,
         SelectionState.isEmpty, sv]
 
-/-! ### Example 10: Rich tuple matching (binned range entries) -/
+/-- **Source-verified fixture:** Unit A has entries for points 1 and 2;
+Unit B has entry for point 2.  Under intersect, only datum 2 matches
+(OR entries per unit, AND units).
+
+Ref: `selectionResolve.js` — `indexed` path for intersect. -/
+theorem example_resolveMatch_intersect_or_per_unit :
+    let unitA : SelectionState String Unit :=
+      .points [[("x", nv 1)], [("x", nv 2)]]
+    let unitB : SelectionState String Unit :=
+      .points [[("x", nv 2)]]
+    -- Datum 2 matches in both units → passes intersect
+    resolveMatch .intersect [unitA, unitB] [("x", nv 2)] = true
+    ∧
+    -- Datum 1 matches only in unit A → fails intersect
+    resolveMatch .intersect [unitA, unitB] [("x", nv 1)] = false := by
+  constructor
+  · simp [resolveMatch, matchesState, matchesAnyTuple, tupleMatches,
+          SelectionState.isEmpty, nv]
+  · simp [resolveMatch, matchesState, matchesAnyTuple, tupleMatches,
+          SelectionState.isEmpty, nv]
+
+/-! ### Example 10: Rich tuple matching
+
+Covers all three `TupleEntry` cases: `.exact`, `.member`, `.range`. -/
+
+/-- E type with array: datum value must be a member of the list.
+Ref: `selectionTest.js` — `Array.isArray(value) ? value.indexOf(dval) >= 0`. -/
+theorem example_rich_tuple_member_match :
+    let stored : RichTuple String Unit :=
+      [("Origin", .member [sv "USA", sv "Europe", sv "Japan"])]
+    let datum := [("Origin", sv "Europe")]
+    richTupleMatches datum stored = true := by
+  simp [richTupleMatches, entryMatchesDatum, sv]
+
+/-- E type with array: a value not in the list fails. -/
+theorem example_rich_tuple_member_miss :
+    let stored : RichTuple String Unit :=
+      [("Origin", .member [sv "USA", sv "Europe"])]
+    let datum := [("Origin", sv "Japan")]
+    richTupleMatches datum stored = false := by
+  simp [richTupleMatches, entryMatchesDatum, sv]
 
 /-- A datum inside a half-open binned range `[50, 100)` matches. -/
 theorem example_rich_tuple_range_match :

@@ -33,18 +33,18 @@ directly on the rich AST types from the integration branch (`Selection.Defs`,
 | Evaluation determinacy | `Runtime/Thms` | `.param` and `.selection` always return `some` |
 | Empty-policy interaction | `Runtime/Thms` | `empty=true` passes, `empty=false` fails on empty store |
 | Double negation | `Runtime/Thms` | `not (not sel)` = `sel` for selection predicates |
-| 17 checked examples | `Runtime/Thms` | Original 8 + 3 resolveMatch intersection + 3 binned range + 5 truthiness + 3 RangeKind variations |
+| 20 checked examples | `Runtime/Thms` | 8 original + 4 resolveMatch intersection (incl. OR-per-unit/AND-unit fixture) + 2 array membership + 3 binned range + 5 truthiness + 3 RangeKind |
 
 ### Upstream audit findings (cross-checked with Vega v5.30.0 / VL 5.21.0)
 
 | # | Fixture | Status | Severity | Action |
 |---|---|---|---|---|
-| 1 | Point exact vs bin range | **Fixed** | SIGNIFICANT | Added `TupleEntry`, `RichTuple`, `richTupleMatches` |
-| 2 | Interval incl/excl edges | **Fixed** | SIGNIFICANT | Added `RangeKind` (4 variants), updated `inBound` and `IntervalBound` |
-| 3 | Union-within/intersect-across | **Fixed** | SIGNIFICANT | Added `resolveMatch` (predicate-level); deprecated `resolveMultiView` for `.intersect` |
+| 1 | Point E: exact + array membership | **Fixed** | SIGNIFICANT | Added `TupleEntry` (`.exact`/`.member`/`.range`), `RichTuple`, `richTupleMatches` |
+| 2 | Interval incl/excl edges | **Fixed** | SIGNIFICANT | Added `RangeKind` (4 variants: R/R-RE/R-E/R-LE), updated `inBound` and `IntervalBound` |
+| 3 | OR entries per unit, AND units | **Fixed** | SIGNIFICANT | Added `resolveMatch` (predicate-level); deprecated `resolveMultiView` for `.intersect` |
 | 4 | Empty policy per-condition | **Correct** | — | Already per-condition with default `true` |
 | 5 | Variable params truthiness | **Fixed** | SIGNIFICANT | Added `ParamValue`, `isTruthy`, `evalParamCondition` |
-| 6 | Conditional arrays first-match | **Documented** | MODERATE | Needs `List (ConditionalValue ...)` in `Condition.Defs` (integrator) |
+| 6 | Conditional shape/precedence | **Documented** | MODERATE | Channel-dependent forms; needs `List` and field/datum variants in `Condition.Defs` (integrator) |
 | 7 | Wire types per channel | **Documented** | LOW | Schema-level; better in AST/JSON layer (integrator) |
 
 ### Explicitly not modeled
@@ -59,12 +59,15 @@ directly on the rich AST types from the integration branch (`Selection.Defs`,
 
 ### Requires integrator coordination
 
-1. **Conditional output arrays (first-match-wins).**
-   VL v5 allows an array of conditions on a channel def; first matching
-   branch wins. Our `RichChannelDef` from `Condition.Defs` supports only
-   a single condition (`Option (ConditionalValue ...)`).
-   **Requires** changing `Condition.Defs.RichChannelDef.condition` to
-   `Option (List (ConditionalValue ...))`.
+1. **Conditional shape and precedence** (`channeldef.ts`,
+   `compile/mark/encode/conditional.ts`).
+   The condition structure is channel-dependent:
+   - Outer field/datum encoding → accepts array of value conditionals
+   - Outer value encoding → single field/datum condition (channel-dependent) or value list
+   - Evaluation: conditions in array order, invalid-value rule if applicable, then base
+   Our `RichChannelDef` from `Condition.Defs` supports only a single
+   condition. **Requires** `List (ConditionalValue ...)` with first-match-wins,
+   and distinguishing value/field/datum conditional forms.
 
 2. **Wire types depend on channel.**
    VL v5 conditional values are typed per channel (color → string,
@@ -73,17 +76,13 @@ directly on the rich AST types from the integration branch (`Selection.Defs`,
    Also missing: field references and datum references in conditional forms.
    **Requires** enriching `ConditionalValue` in `Condition.Defs`.
 
-3. **Interval union/intersect store operations.**
-   `resolveMultiView` for intervals concatenates bound lists. Upstream Vega
-   computes per-field bounding ranges (union: `[min(lo), max(hi)]`) or
-   overlapping ranges (intersect: `[max(lo), min(hi)]`). Task goals
-   `resolveIntervalUnionPerField` and `resolveIntervalIntersectPerField`
-   are stated in `Thms.lean`.
-
-4. **Two-phase resolution (intra-unit union, then inter-unit resolve).**
-   Vega's `selectionResolve.js` groups entries by unit (view) first, then
-   resolves across units. Our `resolveMatch` is correct for the inter-unit
-   phase; the intra-unit grouping depends on the view-level store structure.
+3. **Aggregate signal vs predicate.**
+   `selectionResolve.js` computes per-field bounding ranges
+   (`[min(lo), max(hi)]` / `[max(lo), min(hi)]`) for the aggregate *signal*
+   (brush/mark rendering). This is distinct from the *predicate*, which
+   should OR entries per unit then AND units (as `resolveMatch` does).
+   Do not collapse disjoint per-unit ranges to their bounding box for
+   data-row filtering.
 
 ## Module layout
 

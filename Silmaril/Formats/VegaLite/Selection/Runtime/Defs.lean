@@ -47,13 +47,19 @@ They are not silently dropped: each is flagged here and in the project
 note (`docs/projects/vega-lite-selection-semantics.md`) for integration
 coordination.
 
-1. **Conditional output arrays (first-match-wins).**
-   VL v5 allows an array of conditions on a channel def:
-   `{condition: [{test: ..., value: "red"}, {test: ..., value: "blue"}], value: "grey"}`.
-   The first matching branch wins. Our `RichChannelDef` from `Condition.Defs`
-   supports only a single condition (`Option (ConditionalValue ...)`).
+1. **Conditional shape and precedence** (`channeldef.ts`,
+   `compile/mark/encode/conditional.ts`).
+   The condition structure is channel-dependent:
+   - Outer field/datum encoding: accepts an array of value conditionals
+   - Outer value encoding: accepts a single field or datum condition
+     (where the channel allows) or a value list
+   - Evaluation order: conditions in array order, then invalid-value
+     rule (if applicable), then base encoding
+   Our `RichChannelDef` from `Condition.Defs` supports only a single
+   condition (`Option (ConditionalValue ...)`), not arrays.
    **Requires** changing `Condition.Defs.RichChannelDef.condition` to
-   `Option (List (ConditionalValue ...))`.
+   `Option (List (ConditionalValue ...))` with first-match-wins,
+   and distinguishing value/field/datum conditional forms.
 
 2. **Wire types depend on channel.**
    VL v5 conditional values are typed per channel (color → string,
@@ -120,18 +126,24 @@ projected from a data row onto a selection's declared fields.
 Uses `CellValue Temporal` from `VegaLite.Data.Defs`. -/
 abbrev SelectionTuple (F : Type) (Temporal : Type) := List (F × CellValue Temporal)
 
-/-- A single entry in a selection tuple: either an exact value
-(non-binned) or a range (binned projection).
+/-- A single entry in a selection tuple, following Vega's
+`selectionTest.js` entry types:
 
-In Vega-Lite, when a point selection projects a binned field, the
-selection store entry contains a range instead of an exact value:
-- Non-binned: type `E` → exact equality
-- Binned: type `R-RE` → half-open `[lo, hi)`
+- `.exact v` — type `E` with scalar: `datum[field] === value`
+- `.member vs` — type `E` with array: `values.includes(datum[field])`
+- `.range lo hi kind` — types `R`/`R-RE`/`R-E`/`R-LE`: range check
 
-The basic `SelectionTuple` above uses only exact values (the common
-case).  `RichTuple` below supports both. -/
+The basic `SelectionTuple` above uses only scalar exact values (the
+common case).  `RichTuple` below supports all three. -/
 inductive TupleEntry (Temporal : Type) where
+  /-- Scalar equality (E type, scalar value). -/
   | exact (value : CellValue Temporal)
+  /-- Array membership (E type, array value): datum value must be
+  in the list.  Vega's `selectionTest.js` checks
+  `Array.isArray(value) ? value.indexOf(dval) >= 0 : dval === value`. -/
+  | member (values : List (CellValue Temporal))
+  /-- Range check (R/R-RE/R-E/R-LE types). Default `.incExc` matches
+  the binned projection case (`R-RE`). -/
   | range (lo hi : CellValue Temporal) (kind : RangeKind := .incExc)
   deriving DecidableEq, Repr
 
@@ -278,23 +290,22 @@ def inAllBounds [BEq F] [CellValueOrd Temporal]
     | some (_, v) => inBound v b.lo b.hi b.kind
     | none => false
 
-/-! ## Rich tuple matching (binned range support)
+/-! ## Rich tuple matching
 
-Vega-Lite point selections with binned field projections use half-open
-range entries `[lo, hi)` instead of exact equality.  These functions
-handle `RichTuple` entries (see `TupleEntry`).
-
-The basic `tupleMatches` above uses only `BEq` equality and is correct
-for non-binned selections.  `richTupleMatches` additionally handles
-range entries for the binned case. -/
+Vega's `selectionTest.js` supports three entry types per field in a
+selection store tuple.  The basic `tupleMatches` above handles only
+scalar exact equality (the common non-binned point case).  These
+functions handle the full `TupleEntry` type. -/
 
 variable {Temporal : Type} in
 /-- Does a datum value match a tuple entry?
-- `.exact v` — `BEq` equality: `datumValue == v`
+- `.exact v` — scalar equality: `datumValue == v`
+- `.member vs` — array membership: `datumValue ∈ vs`
 - `.range lo hi kind` — range check under `CellValueOrd` -/
 def entryMatchesDatum [BEq (CellValue Temporal)] [CellValueOrd Temporal]
     (datumValue : CellValue Temporal) : TupleEntry Temporal → Bool
   | .exact v => datumValue == v
+  | .member vs => vs.any (datumValue == ·)
   | .range lo hi kind => inBound datumValue lo hi kind
 
 variable {F : Type} {Temporal : Type} in
@@ -588,35 +599,33 @@ Uses `SelectionResolve` from `Selection.Defs`.
 
 ### Two-phase resolution (upstream model)
 
-Vega's `selectionResolve.js` works in two phases:
-1. **Intra-unit union:** within each view (unit), selection store entries
-   are merged by field union.
-2. **Inter-unit resolve:** results from different views are combined
-   using the declared resolution strategy.
+### Upstream model (Vega `selectionResolve.js`)
 
-For enumerated (point) fields:
-- Union: deduplicate values
-- Intersect: keep only common values
+The **predicate** evaluation is: within each unit (view), OR the store
+entries (any entry match suffices); across units, AND (intersect) or OR
+(union) the per-unit results.
 
-For range (interval) fields:
-- Union: take `[min(lo), max(hi)]` per field (bounding range)
-- Intersect: take `[max(lo), min(hi)]` per field (overlapping range)
+This is distinct from the **aggregate signal** in `selectionResolve.js`
+which computes `[min(lo), max(hi)]` (union) or `[max(lo), min(hi)]`
+(intersect) for brush/mark rendering.  Do NOT collapse disjoint
+per-unit ranges to their bounding box for the predicate — the aggregate
+signal controls visual appearance, not data-row filtering.
+
+Concretely: unit A selects points {1, 2}; unit B selects point {2}.
+Under intersect, only datum 2 matches (OR entries per unit, AND units).
 
 ### Store-level vs predicate-level resolution
 
 The `resolveMultiView` function below combines **stores**.  This is
-correct for `.global` and `.union` but **incorrect for `.intersect`**
-on point selections: intersection means "datum matches in ALL views,"
-not "same tuple exists in all stores."
+correct for `.global` and `.union` but **incorrect for `.intersect`**:
+intersection means "datum matches in ALL views," not "same tuple exists
+in all stores."
 
-**Example of the bug:** View 1 selects `color=red`, View 2 selects
+**Example:** View 1 selects `color=red`, View 2 selects
 `shape=circle`.  Store-level intersection yields empty (no common
-tuple), but a datum with both `color=red` and `shape=circle` should
-match the intersection.
+tuple), but a datum with both `color=red, shape=circle` should match.
 
-The correct resolution is at the **predicate level**: evaluate each
-view's selection predicate independently, then combine the boolean
-results.  Use `resolveMatch` below for correct semantics. -/
+Use `resolveMatch` below for correct predicate-level semantics. -/
 
 variable {F : Type} {Temporal : Type} in
 /-- **Deprecated for `.intersect`.**  Combine selection stores from
@@ -626,9 +635,9 @@ use `resolveMatch` instead — this function intersects stored tuples
 all views.
 
 For interval union/intersect, this function concatenates bound lists.
-Upstream Vega computes per-field bounding ranges (union) or overlapping
-ranges (intersect) — see `Task.resolveIntervalUnionPerField` and
-`Task.resolveIntervalIntersectPerField` in `Thms.lean`. -/
+The upstream aggregate signal in `selectionResolve.js` computes
+per-field ranges for brush/mark rendering; that is distinct from the
+predicate, which should test entries per-view and combine booleans. -/
 def resolveMultiView [BEq F] [BEq (CellValue Temporal)]
     (resolve : SelectionResolve)
     (stores : List (SelectionState F Temporal))
