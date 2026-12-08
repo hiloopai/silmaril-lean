@@ -101,13 +101,4 @@ def wlen32 : BTree → Nat
   | .bin _ a b => wlen32 a + wlen32 b + 1
   | .blk e => wlen32 e + 3
 
-/-- **The remaining obligation** of the `if` model (stated, not proved here): the writer's
-expression bytes for the resolved body, `itBodyBytes c a b`, are in the Core expression grammar
-at the body's Core projection `iteTopCode .i32 c a b`. For general bodies this is stages 2–3 of the bridge's
-unconditional writer theorem; this model needs `local.get`, the `i32` binary operators,
-`block (result i32)` and `if (result i32) … else … end`. -/
-def Task.iteGrammar (c a b : BTree) : Prop :=
-  Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all (itBodyBytes c a b)
-    (iteTopCode .i32 c a b)
-
 end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
