@@ -112,7 +112,8 @@ theorem decodeModule_outputBytes_mem :
     (Binary.outputBytes (oneFuncMemOut 1 (some 2) memBody) >>= fun b =>
         (Silmaril.Wasm.Binary.Core.Decode.decodeModule b).mapError toString) =
       .ok (memMod 1 (some 2)
-        [.localGet ⟨0⟩, .intLoad .i32 none ⟨0⟩ ⟨⟨2, by decide⟩, 8⟩, .localGet ⟨1⟩,
+        [.localGet ⟨0⟩, .intLoad .i32 none ⟨0⟩ ⟨⟨2, by decide⟩, 8⟩,
+          .localGet ⟨1⟩,
           .intBinOp .i32 .add]) := by
   obtain ⟨b, he, hg⟩ := Binary.CoreGrammar.expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all)
     (l := memBody) (by decide) rfl
