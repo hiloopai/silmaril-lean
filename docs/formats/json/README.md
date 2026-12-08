@@ -23,18 +23,9 @@ lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Formats.JsonPoin
 | [Flavors, tradeoffs, and public API inventory](flavors-and-tradeoffs.md) | Duplicate keys, member order, UTF-16 surrogates, number & byte models, proof status, and module inventory |
 | [Loading JSON and using macros](loading-and-macros.md) | `json%`, `json_data`, `dasl_json`, runtime/pure parsing from `String`/`Bytes`/`KLBytes`, and printing |
 | [Querying, path lookup, and manipulation](querying-and-manipulation.md) | Single-value paths (`Lean.Json`, `JsonWire.Path`, `RawJsonPath`, `JsonPathProfile`, `dasl_path%`), validation/profiles, tree transforms, and current gaps |
-| [RFC 6901 JSON Pointer](json-pointer.md) | `Silmaril.Formats.JsonPointer`: plain (§3), JSON-string (§5), and URI-fragment (§6) syntax, UTF-8 byte APIs, `JsonPointerView`, `OrderedJson` vs. `Lean.Json`, and the `application/json` fragment caveat |
+| [RFC 6901 JSON Pointer](json-pointer.md) | `Silmaril.Formats.JsonPointer`: plain (§3), JSON-string (§5), and URI-fragment (§6) syntax, UTF-8 byte APIs, `JsonPointerView`, `OrderedJson` vs. `Lean.Json`, scoped `jptr*` literals, `json_pointer_eval`, cache/hook seams, and observational extensionality |
 | [`jq` 1.8.1 query language (core, macros & `jq_eval`)](jq-query.md) | `Silmaril.Formats.Jq`: `parse`/`compile`/`eval`/`run`, ordered `Outcome`, direct `Expr`, `Lean.Json` & `Json.Tree.Rfc` carriers, exact `Num`, scoped `jq"..."`/`jq_cert"..."`, `jq_eval`, cache reuse, and `@[jq_eval]` hooks |
-| [`jq` 1.8.1 CLI institution specification](jq-cli.md) | `Silmaril.Cli.Jq`: option parsing/normalization, exit codes, pure `Backend` (`runFilter` & optional `runFilterStream`), `JsonCodec` reference codec, and `L1`/`L2`/`L3` levels |
-
-### Planned sibling pages (not yet on `main`)
-
-The layout under `docs/formats/json/` is structured so concrete pages for separate, in-flight work
-can land alongside the pages above without reorganizing existing links:
-
-- **RFC 6901 JSON Pointer theorems and tactics** *(planned follow-up to `Silmaril.Formats.JsonPointer`; not yet on `main`)*
-
-Nothing in this directory documents unmerged Pointer theorem or tactic APIs as existing.
+| [`jq` 1.8.1 CLI institution specification](jq-cli.md) | `Silmaril.Cli.Jq` & `Silmaril.Apps.Jq`: option parsing/normalization, exit codes, pure `Backend` (`runFilter` & optional `runFilterStream`), `JsonCodec` reference codec, concrete `Apps.Jq` bridge, and `L1`/`L2`/`L3` levels |
 
 ## Quick chooser: which JSON flavor should I use?
 

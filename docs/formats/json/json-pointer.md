@@ -8,14 +8,15 @@ and a duplicate-preserving `OrderedJson` carrier.
 All runnable snippets below are kernel-checked in
 [`Silmaril.Formats.JsonPointer.DocExamples`](../../../Silmaril/Formats/JsonPointer/DocExamples.lean);
 all 12 RFC 6901 §5 and §6 examples plus edge cases are checked in
-[`Silmaril.Formats.JsonPointer.Examples`](../../../Silmaril/Formats/JsonPointer/Examples.lean).
+[`Silmaril.Formats.JsonPointer.Examples`](../../../Silmaril/Formats/JsonPointer/Examples.lean),
+and macro/tactic/cache examples are in
+[`Silmaril.Formats.JsonPointer.SyntaxExamples`](../../../Silmaril/Formats/JsonPointer/SyntaxExamples.lean).
 
 ```sh
-lake build --wfail +Silmaril.Formats.JsonPointer.DocExamples +Silmaril.Formats.JsonPointer.Examples
+lake build --wfail +Silmaril.Formats.JsonPointer.DocExamples \
+  +Silmaril.Formats.JsonPointer.Examples +Silmaril.Formats.JsonPointer.SyntaxExamples \
+  +Silmaril.Formats.JsonPointer.Thms +Silmaril.Formats.JsonPointer.Tactic
 ```
-
-*(Note: theorem and tactic documentation for `Silmaril.Formats.JsonPointer` will follow once
-those modules land on `main`.)*
 
 ---
 
@@ -182,11 +183,130 @@ example :
 
 ---
 
-## 4. Public API summary
+## 4. Scoped literals, `json_pointer_eval`, cache reuse, and custom hooks
+
+Import `Silmaril.Formats.JsonPointer.Tactic` (re-exporting `Syntax`, `Simp`, and `Defs`) and open
+the scoped literals with `open scoped Silmaril.Formats.JsonPointer.Syntax` (no whitespace between
+the prefix and `"`):
+
+| Plain / certified macros | RFC 6901 section | Default type | Certified type (`*_cert` or expected type) |
+| --- | --- | --- | --- |
+| `jptr"..."` / `jptr_cert"..."` | §3 plain | `JsonPointer` | `ParsedPointer` (`parse source = .ok pointer`) |
+| `jptr_frag"..."` / `jptr_frag_cert"..."` | §6 URI fragment | `JsonPointer` | `ParsedUriFragment` (`parseUriFragment source = .ok pointer`) |
+| `jptr_str"..."` / `jptr_str_cert"..."` | §5 JSON string | `JsonPointer` | `ParsedJsonStringPointer` (`parseJsonStringLiteral source = .ok pointer`) |
+
+Invalid syntax is rejected at elaboration time with the exact `ParseError`, `UriFragmentError`,
+or `JsonStringPointerError` diagnostic.
+
+- **`json_pointer_eval` / `json_pointer_eval [h1, h2, ...]`**: kernel-checked evaluation tactic
+  (standard axioms only) backed by the extensible `@[json_pointer_eval]` simp set.
+- **Parse-cache reuse**: `ParsedPointer.resolveStr_eq`, `ParsedUriFragment.resolveUriFragment_eq`,
+  and `ParsedJsonStringPointer.resolveJsonString_eq` (or `resolve*_of_parse`) bypass string
+  reparsing in downstream proofs.
+- **Prefix evaluation-cache reuse**: `resolve_push_cached`, `resolve_append_cached`, and
+  `resolve_append_error_cached` reuse an already-proved prefix resolution across deeper pointers.
+- **Opt-in custom carrier hook**: tag `JsonPointerView.view` equations for any custom carrier
+  with `@[json_pointer_eval]` so plain `json_pointer_eval` reduces `resolve` on that carrier.
+
+```lean
+import Silmaril.Formats.JsonPointer.Tactic
+
+open Silmaril.Formats.JsonPointer
+open scoped Silmaril.Formats.JsonPointer.Syntax
+
+private def certPlain : ParsedPointer := jptr_cert"/foo/0"
+private def certFrag : ParsedUriFragment := jptr_frag_cert"#/c%25d"
+private def certStr : ParsedJsonStringPointer := jptr_str_cert"\"/k\\\"l\""
+
+private def sampleOrdered : OrderedJson :=
+  .object [
+    ("foo", .array [.str "bar", .str "baz"]),
+    ("c%d", .number "2"),
+    ("k\"l", .number "6"),
+    ("nested", .object [("x", .number "10"), ("y", .number "20")])
+  ]
+
+-- Kernel-checked evaluation on scoped literals:
+example : resolve sampleOrdered jptr"/foo/0" = .ok (.str "bar") := by json_pointer_eval
+example : resolve sampleOrdered jptr_frag"#/c%25d" = .ok (.number "2") := by json_pointer_eval
+example : resolve sampleOrdered jptr_str"\"/k\\\"l\"" = .ok (.number "6") := by json_pointer_eval
+
+-- Parse-cache reuse via certified literals:
+example : resolveStr sampleOrdered certPlain.source = .ok (.str "bar") := by
+  rw [certPlain.resolveStr_eq]
+  json_pointer_eval [certPlain]
+
+-- Prefix evaluation-cache reuse:
+private theorem cachedNested :
+    resolve sampleOrdered jptr"/nested" =
+      .ok (.object [("x", .number "10"), ("y", .number "20")]) := by
+  json_pointer_eval
+
+example : resolve sampleOrdered (jptr"/nested".append jptr"/y") = .ok (.number "20") := by
+  rw [resolve_append_cached cachedNested]
+  json_pointer_eval
+
+-- Opt-in custom carrier hook via `@[json_pointer_eval]`:
+private inductive CustomNode where
+  | leaf (n : Nat)
+  | arr (items : Array CustomNode)
+  | obj (fields : List (String × CustomNode))
+  deriving BEq, Repr
+
+private instance : JsonPointerView CustomNode where
+  view
+    | .leaf _ => .scalar
+    | .arr xs => .array xs
+    | .obj fs => .object fs
+
+@[json_pointer_eval] private theorem customNode_view_leaf (n : Nat) :
+    JsonPointerView.view (CustomNode.leaf n) = .scalar := rfl
+@[json_pointer_eval] private theorem customNode_view_arr (xs : Array CustomNode) :
+    JsonPointerView.view (CustomNode.arr xs) = .array xs := rfl
+@[json_pointer_eval] private theorem customNode_view_obj (fs : List (String × CustomNode)) :
+    JsonPointerView.view (CustomNode.obj fs) = .object fs := rfl
+
+example :
+    resolve (CustomNode.obj [("items", .arr #[.leaf 42, .leaf 99])]) jptr"/items/1" =
+      .ok (.leaf 99) := by
+  json_pointer_eval
+```
+
+---
+
+## 5. Syntax round-trips and observational extensionality (`Thms`, `Obs`)
+
+`Silmaril.Formats.JsonPointer.Thms` proves both syntax round-trip laws (`unescapeToken_escapeToken`,
+`parse_render`, `render_injective`, `parse_eq_ok_root_iff`) and pointer-level observational
+extensionality:
+
+- **`OrderedJson` biconditional (`orderedJson_extEq_iff_pointerObsEq`)**: two `OrderedJson`
+  documents agree on every RFC 6901 JSON Pointer (`PointerObsEq`, matching error or matching
+  `ValueKind` + `scalarObs`) **if and only if** they are structurally equivalent up to object
+  member ordering and duplicate-key payload erasure (`OrderedJson.ExtEq`).
+- **UTF-8 byte documents (`orderedJsonBytes_pointerObsEq_iff`)**: lifts the biconditional to
+  raw UTF-8 JSON document bytes (`resolveOrderedJsonBytes`, plus plain/URI-fragment/JSON-string
+  byte variants). `nonReflexiveByteDocs_witness` exhibits two distinct UTF-8 JSON byte documents
+  (differing in whitespace, key order, and `\u002f` escaping) with distinct `OrderedJson` ASTs
+  yet identical RFC 6901 observations on every pointer.
+- **Duplicate-key necessity (`duplicateKey_values_unobservable`)**: because RFC 6901 §4 rejects
+  any lookup on a duplicated member name with `.duplicateMember step key count` without exposing
+  its payloads, `{"a":1,"a":2}` and `{"a":3,"a":4}` are indistinguishable by all JSON Pointers —
+  showing why duplicate-free objects are necessary for literal equality.
+- **Generic carrier extensionality (`carrier_extensional_of_pointerObsEq`)**: for any
+  `JsonPointerView V` satisfying the explicit `ExtensionalJsonCarrier V S` hypotheses (depth
+  well-foundedness plus scalar/array/object extensionality), `CarrierPointerObsEq C v₁ v₂`
+  implies literal equality `v₁ = v₂`.
+
+---
+
+## 6. Public API summary
 
 | Module | Key declarations |
 | --- | --- |
 | [`Silmaril.Formats.JsonPointer.Defs`](../../../Silmaril/Formats/JsonPointer/Defs.lean) | `JsonPointer` (`root`, `ofTokens`, `isEmpty`, `length`, `push`, `append`, `parent?`, `last?`), `ParseError`, `escapeToken`, `unescapeToken`, `parse`, `render`, `ArrayToken`, `ArrayIndexError`, `parseArrayToken`, `ValueKind`, `ValueView`, `ObjectLookup`, `JsonPointerView`, `lookupMembers`, `lookupObject`, `lookupArray`, `ResolveError`, `resolveStep`, `resolve`, `UriFragmentError`, `parseUriFragment`, `parseUriFragmentBody`, `toUriFragment`, `toUriFragmentBody`, `parseUriFragmentBytes`, `toUriFragmentBytes`, `JsonStringPointerError`, `parseJsonStringLiteral`, `toJsonStringLiteral`, `parseJsonStringBytes`, `toJsonStringBytes`, `BytesParseError`, `parseBytes`, `toBytes`, `DocumentError`, `resolveStr`, `resolveUriFragment`, `resolveJsonString`, `parseLeanJsonBytes`, `parseOrderedJsonBytes`, `resolveLeanJsonBytes*`, `resolveOrderedJsonBytes*` |
 | [`Silmaril.Formats.JsonPointer.OrderedJson`](../../../Silmaril/Formats/JsonPointer/OrderedJson.lean) | `OrderedJson`, `OrderedJson.parse`, `JsonStringLiteralError`, `JsonStringLiteral.decode`, `JsonStringLiteral.encode` |
 | [`Silmaril.Formats.JsonPointer.Utf8`](../../../Silmaril/Formats/JsonPointer/Utf8.lean) | `Utf8Error`, `Utf8.encode`, `Utf8.encodeList`, `Utf8.decode`, `Utf8.decodeList` |
-| [`Silmaril.Formats.JsonPointer.Examples`](../../../Silmaril/Formats/JsonPointer/Examples.lean) & [`DocExamples`](../../../Silmaril/Formats/JsonPointer/DocExamples.lean) | RFC 6901 §5/§6 regression suite and runnable examples backing this page |
+| [`Silmaril.Formats.JsonPointer.Syntax`](../../../Silmaril/Formats/JsonPointer/Syntax.lean), [`Simp`](../../../Silmaril/Formats/JsonPointer/Simp.lean) & [`Tactic`](../../../Silmaril/Formats/JsonPointer/Tactic.lean) | `ParsedPointer`, `ParsedUriFragment`, `ParsedJsonStringPointer`, scoped `jptr`/`jptr_cert`/`jptr_frag`/`jptr_frag_cert`/`jptr_str`/`jptr_str_cert`, `@[json_pointer_eval]`, `json_pointer_eval` / `json_pointer_eval [...]`, parse/prefix cache theorems (`resolveStr_of_parse`, `Parsed*.resolve*_eq`, `resolve_push_cached`, `resolve_append_cached`, `resolve_append_error_cached`) |
+| [`Silmaril.Formats.JsonPointer.Obs`](../../../Silmaril/Formats/JsonPointer/Obs.lean) & [`Thms`](../../../Silmaril/Formats/JsonPointer/Thms.lean) | `OrderedScalar`, `OrderedJson.ExtEq`, `ObsResultEq`, `PointerObsEq`, `DocumentObsEq`, `ExtensionalJsonCarrier`, `CarrierPointerObsEq`; theorems `unescapeToken_escapeToken`, `parse_render`, `render_injective`, `orderedJson_extEq_iff_pointerObsEq`, `orderedJsonBytes_pointerObsEq_iff`, `carrier_extensional_of_pointerObsEq`, `nonReflexiveByteDocs_witness`, `duplicateKey_values_unobservable` |
+| [`Silmaril.Formats.JsonPointer.Examples`](../../../Silmaril/Formats/JsonPointer/Examples.lean), [`SyntaxExamples`](../../../Silmaril/Formats/JsonPointer/SyntaxExamples.lean) & [`DocExamples`](../../../Silmaril/Formats/JsonPointer/DocExamples.lean) | RFC 6901 §5/§6 regression suite, macro/tactic/cache/hook suite, and runnable examples backing this page |
