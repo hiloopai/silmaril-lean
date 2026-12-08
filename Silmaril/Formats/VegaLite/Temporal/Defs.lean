@@ -158,6 +158,7 @@ theorem projectT_epochMillis_config (ms : Int) (config : TemporalConfig) :
 theorem projectComponentsT_utc_agrees (dt : DatetimeComponents) (config : TemporalConfig)
     (hutc : dt.utc = true) :
     projectComponentsT dt config = projectComponents dt (config.toStrategy) := by
-  simp [projectComponentsT, projectComponents, hutc, TemporalConfig.toStrategy]
+  simp only [projectComponentsT, projectComponents, TemporalConfig.toStrategy]
+  simp only [hutc, Bool.true_or, ite_true]
 
 end Silmaril.Formats.VegaLite.Temporal

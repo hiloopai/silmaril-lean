@@ -74,7 +74,7 @@ inductive BindingSpec (F : Type) where
   /-- Bind to scale transforms (pan/zoom). -/
   | scales
   /-- Bind to a legend. -/
-  | legend (stream : Option Stream := none)
+  | legend (stream : Option EventStream := none)
   /-- Bind a single input widget. -/
   | input (binding : InputBinding)
   /-- Bind fields to individual input widgets. -/
@@ -96,9 +96,9 @@ structure BrushConfig where
 /-- Point selection configuration (VL v5 `PointSelectionConfig`). -/
 structure PointConfig (F : Type) where
   /-- Event stream that triggers selection. Default: `click`. -/
-  on : Option StreamOrDisabled := none
+  on : Option EventStreamOrDisabled := none
   /-- Event stream that clears the selection. Default: `dblclick`. -/
-  clear : Option StreamOrDisabled := none
+  clear : Option EventStreamOrDisabled := none
   /-- Toggle expression or boolean. When a string, it is a Vega
   expression evaluated on each event; when `true`, multi-select
   with shift-click. -/
@@ -116,9 +116,9 @@ structure PointConfig (F : Type) where
 /-- Interval selection configuration (VL v5 `IntervalSelectionConfig`). -/
 structure IntervalConfig (F : Type) where
   /-- Event stream that triggers selection. Default: `mousedown`. -/
-  on : Option StreamOrDisabled := none
+  on : Option EventStreamOrDisabled := none
   /-- Event stream that clears the selection. Default: `dblclick`. -/
-  clear : Option StreamOrDisabled := none
+  clear : Option EventStreamOrDisabled := none
   /-- Translate event stream or boolean.  Controls drag panning. -/
   translate : Option (Sum Bool String) := none
   /-- Zoom event stream or boolean.  Controls scroll zooming. -/
