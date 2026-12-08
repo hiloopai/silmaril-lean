@@ -114,10 +114,43 @@ def ErrorOutcome.toCatMixed (e : ErrorOutcome Error Value) : CatMixedOutcome Err
 
 end Embedding
 
+/-! ### Pure-success carrier -/
+
+/-- A nondeterministic outcome set with no errors and no UB: just a set of
+values.  This is `Explicit Value Empty` (or equivalently `Set Value × Set Empty`,
+where the reason set is always empty).  It embeds into every other carrier. -/
+abbrev PureOutcome (Value : Type*) := Set Value
+
+section PureOutcome
+
+variable {Error Value Reason : Type*}
+
+/-- Embed a pure-success set into the UB outcome carrier (no UB reasons). -/
+def PureOutcome.toUB (s : PureOutcome Value) : UBOutcome Value Reason :=
+  UB.Explicit.defined s
+
+/-- Embed a pure-success set into the mixed carrier (no errors, no UB). -/
+def PureOutcome.toMixed (s : PureOutcome Value) : MixedOutcome Error Value Reason :=
+  UB.Explicit.defined (Except.ok '' s)
+
+/-- Embed a single value as a pure-success singleton. -/
+def PureOutcome.pure (v : Value) : PureOutcome Value := {v}
+
+/-- A deterministic value as a pure outcome. -/
+def detPure (v : Value) : PureOutcome Value := {v}
+
+end PureOutcome
+
 /-! ### Evaluator types -/
 
-/-- Read-only evaluator: statement and state to an outcome, no state change.
-Writable evaluators use the same shape with `Outcome := MixedOutcome Error (State × Value) Reason`
+/-- Stateless evaluator: statement to an outcome, no state parameter.
+For deterministic error-only: `StatelessEval Stmt (ErrorOutcome Error Value)`.
+For nondeterministic with UB: `StatelessEval Stmt (MixedOutcome Error Value Reason)`.
+For pure success: `StatelessEval Stmt (PureOutcome Value)`. -/
+abbrev StatelessEval (Stmt Outcome : Type*) := Stmt → Outcome
+
+/-- Stateful evaluator: statement and state to an outcome.
+Writable evaluators use `Outcome := MixedOutcome Error (State × Value) Reason`
 so that state changes are carried in the result type. -/
 abbrev Eval (Stmt State Outcome : Type*) := Stmt → State → Outcome
 
@@ -280,6 +313,30 @@ theorem stuck_eq_bot : (stuck : UBOutcome Value Reason) = ⊥ := rfl
 
 end Distinguished
 
+/-! ### Unit-state lift and projection -/
+
+section UnitState
+
+variable {Stmt : Type*}
+
+/-- Lift a stateless evaluator to a stateful one over `Unit` state. -/
+def StatelessEval.liftUnit (f : StatelessEval Stmt Outcome) : Eval Stmt Unit Outcome :=
+  fun s () => f s
+
+/-- Project a `Unit`-state evaluator to a stateless one. -/
+def Eval.projectUnit (f : Eval Stmt Unit Outcome) : StatelessEval Stmt Outcome :=
+  fun s => f s ()
+
+/-- The equivalence between stateless evaluators and Unit-state evaluators.
+This is a type isomorphism: `(Stmt → Outcome) ≃ (Stmt → Unit → Outcome)`. -/
+def unitStateEquiv : StatelessEval Stmt Outcome ≃ Eval Stmt Unit Outcome where
+  toFun := StatelessEval.liftUnit
+  invFun := Eval.projectUnit
+  left_inv _ := rfl
+  right_inv f := funext fun s => funext fun () => rfl
+
+end UnitState
+
 /-! ### Pointwise evaluator lift -/
 
 section Pointwise
@@ -291,7 +348,7 @@ variable {Stmt State : Type*}
 def Eval.le [LE Outcome] (impl spec : Eval Stmt State Outcome) : Prop :=
   ∀ s σ, impl s σ ≤ spec s σ
 
-/-- The pointwise partial order on evaluators. -/
+/-- The pointwise partial order on stateful evaluators. -/
 instance Eval.instPartialOrder [PartialOrder Outcome] :
     PartialOrder (Eval Stmt State Outcome) where
   le := Eval.le
@@ -299,6 +356,86 @@ instance Eval.instPartialOrder [PartialOrder Outcome] :
   le_trans f g h fg gh s σ := le_trans (fg s σ) (gh s σ)
   le_antisymm f g fg gf := funext fun s => funext fun σ => le_antisymm (fg s σ) (gf s σ)
 
+/-- The pointwise order on stateless evaluators:
+`impl ≤ spec` iff `∀ s, impl s ≤ spec s`. -/
+def StatelessEval.le [LE Outcome] (impl spec : StatelessEval Stmt Outcome) : Prop :=
+  ∀ s, impl s ≤ spec s
+
+/-- The pointwise partial order on stateless evaluators. -/
+instance StatelessEval.instPartialOrder [PartialOrder Outcome] :
+    PartialOrder (StatelessEval Stmt Outcome) where
+  le := StatelessEval.le
+  le_refl f s := le_refl _
+  le_trans f g h fg gh s := le_trans (fg s) (gh s)
+  le_antisymm f g fg gf := funext fun s => le_antisymm (fg s) (gf s)
+
 end Pointwise
+
+/-! ### Flattening maps for total and UB-partial input/output -/
+
+section Flattening
+
+variable {α β Error Reason : Type*}
+
+/-- Apply a total function to every result in a UB outcome (direct image on the
+result set, reasons unchanged). This is the covariant functorial action.
+
+For the category worker: this is the arrow action of a total morphism
+`f : α → β` on outcome objects. It composes: `mapTotal g ∘ mapTotal f = mapTotal (g ∘ f)`. -/
+def mapTotal (f : α → β) (sem : UBOutcome α Reason) : UBOutcome β Reason :=
+  (f '' sem.results, sem.reasons)
+
+/-- Apply a total function to both components of a mixed outcome. -/
+def mapTotalMixed (f : α → β) (sem : MixedOutcome Error α Reason) :
+    MixedOutcome Error β Reason :=
+  (Except.map f '' sem.results, sem.reasons)
+
+/-- Apply a UB-partial function to results: the function may succeed (returning
+a value) or trigger UB (returning a reason). The result merges the
+outcome's existing UB reasons with reasons from failed applications, and
+keeps only successful results.
+
+For the category worker: this is the Kleisli arrow action for the UB monad,
+used to compose a morphism `f : α → Except-UB β` through an outcome carrier. -/
+def mapUBPartial (f : α → Except Reason β) (sem : UBOutcome α Reason) :
+    UBOutcome β Reason :=
+  ({b | ∃ a ∈ sem.results, f a = Except.ok b},
+   sem.reasons ∪ {r | ∃ a ∈ sem.results, f a = Except.error r})
+
+/-- Apply a UB-partial function to the value component of a mixed outcome,
+leaving errors untouched. -/
+def mapUBPartialMixed (f : α → Except Reason β) (sem : MixedOutcome Error α Reason) :
+    MixedOutcome Error β Reason :=
+  ({ev | ∃ x ∈ sem.results, match x with
+    | .ok a => match f a with
+      | .ok b => ev = Except.ok b
+      | .error _ => False
+    | .error e => ev = Except.error e},
+   sem.reasons ∪ {r | ∃ x ∈ sem.results, match x with
+    | .ok a => f a = Except.error r
+    | .error _ => False})
+
+/-- Apply a total input transformation (contravariant) to a stateless evaluator.
+Composes with `mapTotal` on the output side. -/
+def StatelessEval.mapInput (f : β → α) (ev : StatelessEval α Outcome) :
+    StatelessEval β Outcome :=
+  fun b => ev (f b)
+
+/-- Apply a total output transformation (covariant) to a stateless evaluator. -/
+def StatelessEval.mapOutput [LE Outcome₂] (f : Outcome → Outcome₂)
+    (ev : StatelessEval Stmt Outcome) : StatelessEval Stmt Outcome₂ :=
+  fun s => f (ev s)
+
+/-- Apply a total input transformation to a stateful evaluator. -/
+def Eval.mapStmt (f : β → α) (ev : Eval α State Outcome) :
+    Eval β State Outcome :=
+  fun b σ => ev (f b) σ
+
+/-- Apply a total output transformation to a stateful evaluator. -/
+def Eval.mapOutcome (f : Outcome → Outcome₂) (ev : Eval Stmt State Outcome) :
+    Eval Stmt State Outcome₂ :=
+  fun s σ => f (ev s σ)
+
+end Flattening
 
 end Silmaril.Relational.Outcome

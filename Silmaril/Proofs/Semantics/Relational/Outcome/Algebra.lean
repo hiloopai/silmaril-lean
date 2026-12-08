@@ -255,4 +255,104 @@ theorem eval_safety_bot {Stmt State : Type*} :
   intro f s σ
   exact bot_le
 
+/-! ## Unit-state isomorphism preserves order -/
+
+/-- `unitStateEquiv` is an order isomorphism: stateless `f ≤ g` iff
+`liftUnit f ≤ liftUnit g` pointwise. -/
+theorem unitStateEquiv_orderIso {Stmt : Type*} [PartialOrder Outcome]
+    (f g : StatelessEval Stmt Outcome) :
+    (∀ s, f s ≤ g s) ↔ (∀ s (u : Unit), unitStateEquiv f s u ≤ unitStateEquiv g s u) := by
+  constructor
+  · intro h s ()
+    exact h s
+  · intro h s
+    exact h s ()
+
+/-- The inverse direction: projecting preserves order. -/
+theorem projectUnit_le_iff {Stmt : Type*} [PartialOrder Outcome]
+    (f g : Eval Stmt Unit Outcome) :
+    (∀ s, Eval.projectUnit f s ≤ Eval.projectUnit g s) ↔
+    (∀ s (u : Unit), f s u ≤ g s u) := by
+  constructor
+  · intro h s ()
+    exact h s
+  · intro h s
+    exact h s ()
+
+/-- Round trip: `projectUnit ∘ liftUnit = id`. -/
+theorem projectUnit_liftUnit {Stmt : Type*} (f : StatelessEval Stmt Outcome) :
+    Eval.projectUnit (StatelessEval.liftUnit f) = f := rfl
+
+/-- Round trip: `liftUnit ∘ projectUnit = id`. -/
+theorem liftUnit_projectUnit {Stmt : Type*} (f : Eval Stmt Unit Outcome) :
+    StatelessEval.liftUnit (Eval.projectUnit f) = f :=
+  funext fun s => funext fun () => rfl
+
+/-! ## PureOutcome embedding -/
+
+/-- `PureOutcome.toUB` is monotone (set inclusion on results, empty reasons). -/
+theorem pureOutcome_toUB_monotone :
+    Monotone (PureOutcome.toUB (Value := Value) (Reason := Reason)) :=
+  fun _ _ h => ⟨h, le_refl _⟩
+
+/-- `PureOutcome.toUB s` is always safe. -/
+theorem pureOutcome_toUB_safe (s : PureOutcome Value) :
+    (PureOutcome.toUB (Reason := Reason) s).Safe := rfl
+
+/-- `PureOutcome.toMixed s` is always safe. -/
+theorem pureOutcome_toMixed_safe (s : PureOutcome Value) :
+    (PureOutcome.toMixed (Error := Error) (Reason := Reason) s).Safe := rfl
+
+/-! ## mapTotal laws -/
+
+/-- `mapTotal id = id`. -/
+theorem mapTotal_id (sem : UBOutcome α Reason) :
+    mapTotal id sem = sem := by
+  simp [mapTotal, Set.image_id]
+
+/-- `mapTotal g ∘ mapTotal f = mapTotal (g ∘ f)`. -/
+theorem mapTotal_comp {γ : Type*} (f : α → β) (g : β → γ) (sem : UBOutcome α Reason) :
+    mapTotal g (mapTotal f sem) = mapTotal (g ∘ f) sem := by
+  simp [mapTotal, Set.image_image]
+
+/-- `mapTotal` is monotone in the standard `Explicit` order. -/
+theorem mapTotal_monotone (f : α → β) :
+    Monotone (mapTotal f (Reason := Reason)) :=
+  fun _ _ ⟨hr, hq⟩ => ⟨Set.image_subset _ hr, hq⟩
+
+/-! ## mapUBPartial laws -/
+
+/-- `mapUBPartial Except.ok = id` (the pure injection does not introduce UB). -/
+theorem mapUBPartial_ok (sem : UBOutcome α Reason) :
+    mapUBPartial Except.ok sem = sem := by
+  simp only [mapUBPartial]
+  exact Prod.ext (by
+    ext b
+    simp only [Set.mem_setOf_eq]
+    exact ⟨fun ⟨a, ha, hinj⟩ => Except.ok.inj hinj ▸ ha,
+           fun hb => ⟨b, hb, rfl⟩⟩)
+    (by simp [Set.eq_empty_iff_forall_notMem])
+
+/-- `mapUBPartial` is monotone in the standard `Explicit` order when the
+function is fixed. -/
+theorem mapUBPartial_monotone (f : α → Except Reason β) :
+    Monotone (mapUBPartial f (Reason := Reason)) :=
+  fun _ _ ⟨hr, hq⟩ =>
+    ⟨fun _ ⟨a, ha, hf⟩ => ⟨a, hr ha, hf⟩,
+     Set.union_subset_union hq (fun _ ⟨a, ha, hf⟩ => ⟨a, hr ha, hf⟩)⟩
+
+/-! ## Stateless evaluator pointwise lattice bounds -/
+
+theorem stateless_safety_top {Stmt : Type*} :
+    ∀ (f : StatelessEval Stmt (SafetyOrd Error Value Reason)),
+      StatelessEval.le f (fun _ => ⊤) := by
+  intro f s
+  exact le_top
+
+theorem stateless_safety_bot {Stmt : Type*} :
+    ∀ (f : StatelessEval Stmt (SafetyOrd Error Value Reason)),
+      StatelessEval.le (fun _ => ⊥) f := by
+  intro f s
+  exact bot_le
+
 end Silmaril.Proofs.Relational.Outcome

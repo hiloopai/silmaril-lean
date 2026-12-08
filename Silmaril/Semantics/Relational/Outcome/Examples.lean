@@ -105,4 +105,59 @@ private def readOnlyEval : Eval String Nat (MixedOutcome Bool Nat Unit) :=
 private def writableEval : Eval String Nat (MixedOutcome Bool (Nat × Nat) Unit) :=
   fun _stmt state => UB.Explicit.defined {Except.ok (state + 1, 42)}
 
+/-! ## Stateless evaluators -/
+
+-- Stateless: Stmt → Outcome, no state parameter
+private def statelessEval : StatelessEval String (MixedOutcome Bool Nat Unit) :=
+  fun _stmt => UB.Explicit.defined {Except.ok 42}
+
+-- Stateless with pointwise order
+example : StatelessEval.instPartialOrder (Stmt := String)
+    (Outcome := MixedOutcome Bool Nat Unit) = StatelessEval.instPartialOrder := rfl
+
+/-! ## Unit-state isomorphism -/
+
+-- Lift a stateless evaluator to Unit state
+private def lifted : Eval String Unit (MixedOutcome Bool Nat Unit) :=
+  StatelessEval.liftUnit statelessEval
+
+-- Project back
+example : Eval.projectUnit lifted = statelessEval := rfl
+
+-- Round trip through the equivalence
+example : unitStateEquiv.symm (unitStateEquiv statelessEval) = statelessEval := by
+  simp [unitStateEquiv]
+
+/-! ## Pure-success subcase -/
+
+-- Pure outcome is just a set of values
+example : PureOutcome Nat = Set Nat := rfl
+
+-- Embedding into UB outcome is always safe
+example : (PureOutcome.toUB (Reason := Bool) {1, 2, 3}).Safe :=
+  pureOutcome_toUB_safe _
+
+-- Embedding into mixed outcome is always safe
+example : (PureOutcome.toMixed (Error := String) (Reason := Bool) {1, 2, 3}).Safe :=
+  pureOutcome_toMixed_safe _
+
+-- Deterministic pure outcome
+example : detPure 42 = ({42} : PureOutcome Nat) := rfl
+
+/-! ## Flattening maps -/
+
+-- mapTotal applies a function to all results, keeping reasons
+example : mapTotal (· + 1) (UB.Explicit.defined {1, 2} : UBOutcome Nat Unit)
+    = UB.Explicit.defined ((· + 1) '' {1, 2}) := rfl
+
+-- mapTotal is functorial
+example : mapTotal id (UB.Explicit.defined {1, 2} : UBOutcome Nat Unit)
+    = UB.Explicit.defined {1, 2} :=
+  mapTotal_id _
+
+-- mapUBPartial with pure injection is identity
+example : mapUBPartial Except.ok (UB.Explicit.defined {1, 2} : UBOutcome Nat Unit)
+    = UB.Explicit.defined {1, 2} :=
+  mapUBPartial_ok _
+
 end Silmaril.Relational.Outcome.Examples

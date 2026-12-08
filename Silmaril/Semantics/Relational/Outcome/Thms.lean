@@ -48,10 +48,33 @@ standard `Explicit` order and catastrophic refinement.
 
 ## Pointwise evaluator lift
 
-* `Eval.instPreorder`, `Eval.instPartialOrder`: the pointwise order on
-  evaluators inherits the outcome order.
-* `eval_safety_top`, `eval_safety_bot`: the constant-top and constant-bottom
-  evaluators are the bounds.
+* `Eval.instPartialOrder`, `StatelessEval.instPartialOrder`: the pointwise
+  order on evaluators inherits the outcome order.
+* `eval_safety_top/bot`, `stateless_safety_top/bot`: constant-top and
+  constant-bottom evaluators are bounds.
+
+## Unit-state isomorphism
+
+* `unitStateEquiv`: `StatelessEval Stmt Outcome ≃ Eval Stmt Unit Outcome`.
+* `unitStateEquiv_orderIso`, `projectUnit_le_iff`: order-preserving in both
+  directions.
+* `projectUnit_liftUnit`, `liftUnit_projectUnit`: round trips.
+
+## Pure-success subcase
+
+* `PureOutcome Value = Set Value` with embeddings `toUB`, `toMixed` that are
+  always safe (`pureOutcome_toUB_safe`, `pureOutcome_toMixed_safe`).
+
+## Flattening maps (for the category worker)
+
+* `mapTotal f`: covariant total map, functorial (`mapTotal_id`, `mapTotal_comp`),
+  monotone (`mapTotal_monotone`).
+* `mapTotalMixed f`: same for mixed outcomes.
+* `mapUBPartial f`: Kleisli arrow for the UB monad (`mapUBPartial_ok`),
+  monotone (`mapUBPartial_monotone`).
+* `mapUBPartialMixed f`: same for mixed outcomes, leaving errors through.
+* Input maps: `StatelessEval.mapInput`, `Eval.mapStmt` (contravariant).
+* Output maps: `StatelessEval.mapOutput`, `Eval.mapOutcome` (covariant).
 -/
 
 public section
@@ -163,5 +186,81 @@ theorem eval_safety_bot {Stmt State : Type*} :
     ∀ (f : Eval Stmt State (SafetyOrd Error Value Reason)),
       Eval.le (fun _ _ => ⊥) f :=
   Proofs.Relational.Outcome.eval_safety_bot
+
+theorem stateless_safety_top {Stmt : Type*} :
+    ∀ (f : StatelessEval Stmt (SafetyOrd Error Value Reason)),
+      StatelessEval.le f (fun _ => ⊤) :=
+  Proofs.Relational.Outcome.stateless_safety_top
+
+theorem stateless_safety_bot {Stmt : Type*} :
+    ∀ (f : StatelessEval Stmt (SafetyOrd Error Value Reason)),
+      StatelessEval.le (fun _ => ⊥) f :=
+  Proofs.Relational.Outcome.stateless_safety_bot
+
+/-! ## Unit-state isomorphism -/
+
+/-- `unitStateEquiv` preserves order: `f ≤ g ↔ liftUnit f ≤ liftUnit g`. -/
+theorem unitStateEquiv_orderIso {Stmt : Type*} [PartialOrder Outcome]
+    (f g : StatelessEval Stmt Outcome) :
+    (∀ s, f s ≤ g s) ↔ (∀ s (u : Unit), unitStateEquiv f s u ≤ unitStateEquiv g s u) :=
+  Proofs.Relational.Outcome.unitStateEquiv_orderIso f g
+
+/-- Projecting a `Unit`-state evaluator preserves order. -/
+theorem projectUnit_le_iff {Stmt : Type*} [PartialOrder Outcome]
+    (f g : Eval Stmt Unit Outcome) :
+    (∀ s, Eval.projectUnit f s ≤ Eval.projectUnit g s) ↔
+    (∀ s (u : Unit), f s u ≤ g s u) :=
+  Proofs.Relational.Outcome.projectUnit_le_iff f g
+
+/-- `projectUnit ∘ liftUnit = id`. -/
+theorem projectUnit_liftUnit {Stmt : Type*} (f : StatelessEval Stmt Outcome) :
+    Eval.projectUnit (StatelessEval.liftUnit f) = f :=
+  Proofs.Relational.Outcome.projectUnit_liftUnit f
+
+/-- `liftUnit ∘ projectUnit = id`. -/
+theorem liftUnit_projectUnit {Stmt : Type*} (f : Eval Stmt Unit Outcome) :
+    StatelessEval.liftUnit (Eval.projectUnit f) = f :=
+  Proofs.Relational.Outcome.liftUnit_projectUnit f
+
+/-! ## PureOutcome embedding -/
+
+/-- `PureOutcome.toUB` is always safe. -/
+theorem pureOutcome_toUB_safe (s : PureOutcome Value) :
+    (PureOutcome.toUB (Reason := Reason) s).Safe :=
+  Proofs.Relational.Outcome.pureOutcome_toUB_safe s
+
+/-- `PureOutcome.toMixed` is always safe. -/
+theorem pureOutcome_toMixed_safe (s : PureOutcome Value) :
+    (PureOutcome.toMixed (Error := Error) (Reason := Reason) s).Safe :=
+  Proofs.Relational.Outcome.pureOutcome_toMixed_safe s
+
+/-! ## Flattening map laws -/
+
+variable {α β : Type*}
+
+/-- `mapTotal id = id`. -/
+theorem mapTotal_id (sem : UBOutcome α Reason) :
+    mapTotal id sem = sem :=
+  Proofs.Relational.Outcome.mapTotal_id sem
+
+/-- `mapTotal (g ∘ f) = mapTotal g ∘ mapTotal f`. -/
+theorem mapTotal_comp {γ : Type*} (f : α → β) (g : β → γ) (sem : UBOutcome α Reason) :
+    mapTotal g (mapTotal f sem) = mapTotal (g ∘ f) sem :=
+  Proofs.Relational.Outcome.mapTotal_comp f g sem
+
+/-- `mapTotal f` is monotone. -/
+theorem mapTotal_monotone (f : α → β) :
+    Monotone (mapTotal f (Reason := Reason)) :=
+  Proofs.Relational.Outcome.mapTotal_monotone f
+
+/-- `mapUBPartial Except.ok = id`. -/
+theorem mapUBPartial_ok (sem : UBOutcome α Reason) :
+    mapUBPartial Except.ok sem = sem :=
+  Proofs.Relational.Outcome.mapUBPartial_ok sem
+
+/-- `mapUBPartial f` is monotone. -/
+theorem mapUBPartial_monotone (f : α → Except Reason β) :
+    Monotone (mapUBPartial f (Reason := Reason)) :=
+  Proofs.Relational.Outcome.mapUBPartial_monotone f
 
 end Silmaril.Relational.Outcome
