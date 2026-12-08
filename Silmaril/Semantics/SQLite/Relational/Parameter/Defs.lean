@@ -1,0 +1,469 @@
+module
+
+/-! # Host Parameters: Surface Syntax, Resolution, Slot Metadata and Bindings
+
+SQLite prepared statements expose parameters through five surface forms:
+
+- `?` — anonymous, automatically assigned the next available index
+- `?NNN` — explicitly numbered with a positive 1-based index NNN
+- `:VVV` — named with colon prefix
+- `@VVV` — named with at-sign prefix
+- `$VVV` — named with dollar prefix (admits `::` in Tcl-style names)
+
+**Resolution** assigns each occurrence a 1-based slot index during left-to-right
+parsing. The *parameter count* (`sqlite3_bind_parameter_count`) equals the
+largest assigned index, not the number of distinct names or textual occurrences.
+Gaps are legitimate: `SELECT ?1, ?3` yields a parameter count of 3 with slot 2
+unreferenced.
+
+This module separates three concerns:
+
+1. **Surface tokens** — the five lexical forms with full prefix retained.
+   The prefix is part of the name identity: `:x`, `@x` and `$x` are distinct.
+2. **Slot metadata** (`Fin n → SlotInfo`) — representative names and
+   referenced-vs-gap status per slot, independent of values.
+3. **Bindings** (`Fin n → Option Value` or `Fin n → Value`) — per-slot host
+   values, partial (SQLite: unbound ↦ NULL) or total (strict analysis).
+
+The AST is polymorphic in a parameter leaf type. Instantiate with:
+
+- `Empty` — parameter-free SQL (also: `Fin 0` for the indexed family)
+- `SurfaceToken` — pre-resolution surface syntax
+- `Fin n` — resolved bare indices
+- `ResolvedParam n Name` — resolved indices with optional abstract name metadata
+- `ResolvedParam n String` — resolved indices with optional SQLite string names
+
+Bindings model typed host parameter passing through `sqlite3_bind_*`, not SQL
+textual substitution. The two modes are distinguished by `BindingMode`.
+
+**Scope.** This module owns host-parameter representations and
+resolution/binding metadata. It does not own substitution proofs or categories,
+the expression AST, or a general SQLite tokenizer/parser. It models the five
+surface forms and resolution semantics documented in SQLite version 3.46.
+
+**Coordinate.** The parameter count `n` is bounded by
+`SQLITE_MAX_VARIABLE_NUMBER` (coordinate with the limits module, owner
+0e73747a). Parameter footprints (`Fin n → Bool`) compose with expression
+scopes (coordinate with the AST owner d3260f81). The `ResolvedParam` leaf
+and `PartialBinding`/`TotalBinding` types are designed to plug into the
+canonical AST and SELECT types when those are available. -/
+
+@[expose] public section
+
+namespace Silmaril.SQLite.Relational.Parameter
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Surface Syntax
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-- The prefix character on a named parameter token. The prefix is part of
+the name identity: `:x`, `@x` and `$x` are three distinct parameters.
+SQLite inherits the `$` form from Tcl; `$`-prefixed names admit `::` in
+the suffix. -/
+inductive Prefix where
+  /-- `:VVV` — named with colon. -/
+  | colon
+  /-- `@VVV` — named with at-sign. -/
+  | at
+  /-- `$VVV` — named with dollar (Tcl-style, suffix admits `::`). -/
+  | dollar
+  deriving DecidableEq, Repr
+
+/-- The ASCII prefix character. -/
+def Prefix.char : Prefix → Char
+  | .colon  => ':'
+  | .at     => '@'
+  | .dollar => '$'
+
+/-- A parameter token as it appears in SQL text, before resolution.
+
+Well-formedness (`WellFormed`) requires: numbered indices are positive,
+named suffixes are nonempty. These are separated as a predicate rather than
+embedded as proof fields so that `SurfaceToken` admits `DecidableEq` and
+`Repr` without special instances. -/
+inductive SurfaceToken where
+  /-- `?` — anonymous, assigned the next available 1-based index. -/
+  | anonymous
+  /-- `?NNN` — explicitly numbered. Well-formed when `index > 0`. -/
+  | numbered (index : Nat)
+  /-- `:VVV`, `@VVV` or `$VVV`. Well-formed when `suffix ≠ ""`. -/
+  | named (pfx : Prefix) (suffix : String)
+  deriving DecidableEq, Repr
+
+/-- Well-formedness for a surface token: numbered indices are positive
+(`?0` is not valid SQLite) and named suffixes are nonempty. -/
+def SurfaceToken.WellFormed : SurfaceToken → Prop
+  | .anonymous    => True
+  | .numbered idx => 0 < idx
+  | .named _ sfx => sfx ≠ ""
+
+instance (token : SurfaceToken) : Decidable token.WellFormed := by
+  cases token <;> unfold SurfaceToken.WellFormed <;> infer_instance
+
+/-- The full parameter name including prefix, as `sqlite3_bind_parameter_name`
+returns it. Anonymous and numbered tokens have no name. -/
+def SurfaceToken.fullName : SurfaceToken → Option String
+  | .anonymous    => none
+  | .numbered ..  => none
+  | .named p sfx => some (p.char.toString ++ sfx)
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Resolved Parameter Leaf
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-- A resolved parameter occurrence in an expression, carrying a 0-based
+`Fin n` index (representing the 1-based SQLite slot `index.val + 1`) and
+optional name metadata. The slot index is the runtime identity; the name
+is informational metadata, not a replacement for the index.
+
+Instantiate `Name` with:
+
+- `Empty` — no name metadata (the `name` field is forced to `none`)
+- `String` — the full SQLite parameter name (`:foo`, `@bar`, `$tcl::var`)
+- An abstract `Name` type for generic analysis -/
+structure ResolvedParam (n : Nat) (Name : Type) where
+  /-- 0-based slot index. The corresponding SQLite 1-based index is
+  `index.val + 1`. -/
+  index : Fin n
+  /-- Optional representative name. Anonymous (`?`) and numbered (`?NNN`)
+  parameters have `none`; named parameters carry their full name including
+  the prefix character. -/
+  name : Option Name := none
+  deriving Repr
+
+/-- Project to the bare slot index, discarding name metadata. -/
+def ResolvedParam.toFin {n : Nat} {Name : Type} (p : ResolvedParam n Name) : Fin n :=
+  p.index
+
+/-- Lift a bare `Fin n` index to a `ResolvedParam` with no name metadata. -/
+def ResolvedParam.ofFin {n : Nat} (Name : Type) (i : Fin n) : ResolvedParam n Name :=
+  ⟨i, none⟩
+
+/-- Change the name type while preserving the slot index. -/
+def ResolvedParam.mapName {n : Nat} {A B : Type} (f : A → B)
+    (p : ResolvedParam n A) : ResolvedParam n B :=
+  ⟨p.index, p.name.map f⟩
+
+/-- Erase name metadata, keeping only the slot index. -/
+def ResolvedParam.forgetName {n : Nat} {Name : Type}
+    (p : ResolvedParam n Name) : ResolvedParam n Empty :=
+  ⟨p.index, none⟩
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Slot Metadata
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-- Metadata about a single parameter slot in a prepared statement.
+
+`representativeName` is the full name (with prefix) returned by
+`sqlite3_bind_parameter_name` for this slot: the name of the first named
+token that resolved to this index, or `none` for slots reached only by
+anonymous `?` or numbered `?NNN` tokens. SQLite retains this information
+observably: different tools and extensions read it.
+
+`referenced` distinguishes active slots (at least one surface token resolved
+to this index) from gaps (the index exists because a higher index was
+assigned, but no token targets this slot). Both kinds accept `sqlite3_bind_*`
+calls; the distinction is for static analysis. -/
+structure SlotInfo where
+  /-- The representative name, as `sqlite3_bind_parameter_name` returns.
+  `none` for anonymous/numbered-only slots. -/
+  representativeName : Option String := none
+  /-- `true` if at least one surface token resolved to this slot;
+  `false` for gap slots (e.g. slot 2 when only `?1` and `?3` are used). -/
+  referenced : Bool := true
+  deriving DecidableEq, Repr
+
+/-- A complete parameter context for a prepared statement with `n` parameter
+slots (where `n` = the highest assigned 1-based index = parameter count).
+Each `Fin n` maps to its slot metadata. -/
+structure ParamContext (n : Nat) where
+  /-- Metadata for each slot, indexed 0-based (`Fin n`). -/
+  slot : Fin n → SlotInfo
+
+/-- The trivial context for parameter-free SQL. -/
+def ParamContext.empty : ParamContext 0 :=
+  ⟨Fin.elim0⟩
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Resolution
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-- Mutable state during left-to-right parameter resolution.
+
+`nextIndex` tracks the highest 1-based index assigned so far (initially 0,
+meaning no parameters). Anonymous `?` and first-occurrence named tokens
+get `nextIndex + 1`; numbered `?NNN` may jump `nextIndex` to `NNN`.
+
+`nameMap` records `(fullName, 1-based index)` for each named parameter's
+first occurrence. Repeated occurrences of the same name reuse the recorded
+index. The map keys include the prefix character: `:x` and `@x` are
+distinct entries. -/
+structure ResolutionState where
+  /-- Highest 1-based index assigned so far. Zero means no parameters. -/
+  nextIndex : Nat := 0
+  /-- `(fullName, 1-based index)` for each distinct named parameter. -/
+  nameMap : List (String × Nat) := []
+  deriving Repr
+
+/-- Initial state: no parameters assigned. -/
+def ResolutionState.initial : ResolutionState := {}
+
+/-- Resolve one surface token, returning the updated state and the assigned
+1-based slot index.
+
+- **Anonymous** `?`: assigns `nextIndex + 1`, increments `nextIndex`.
+- **Numbered** `?NNN`: assigns `NNN`, sets `nextIndex ← max nextIndex NNN`.
+- **Named** (first occurrence): assigns `nextIndex + 1`, records the name.
+- **Named** (repeated): reuses the recorded index, state unchanged. -/
+def ResolutionState.resolve (state : ResolutionState) (token : SurfaceToken) :
+    ResolutionState × Nat :=
+  match token with
+  | .anonymous =>
+    let idx := state.nextIndex + 1
+    ({ nextIndex := idx, nameMap := state.nameMap }, idx)
+  | .numbered n =>
+    ({ nextIndex := max state.nextIndex n, nameMap := state.nameMap }, n)
+  | .named p sfx =>
+    let fullName := p.char.toString ++ sfx
+    match state.nameMap.lookup fullName with
+    | some idx => (state, idx)
+    | none =>
+      let idx := state.nextIndex + 1
+      ({ nextIndex := idx, nameMap := (fullName, idx) :: state.nameMap }, idx)
+
+/-- Resolve a list of surface tokens left to right, accumulating the final
+state and the list of assigned 1-based indices (one per input token). -/
+def ResolutionState.resolveAll (state : ResolutionState) :
+    List SurfaceToken → ResolutionState × List Nat
+  | [] => (state, [])
+  | t :: ts =>
+    let (state', idx) := state.resolve t
+    let (finalState, idxs) := state'.resolveAll ts
+    (finalState, idx :: idxs)
+
+/-- Resolve a list of surface tokens from the initial state. -/
+def resolveTokens (tokens : List SurfaceToken) : ResolutionState × List Nat :=
+  ResolutionState.initial.resolveAll tokens
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Building the Context from Resolution
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-- Convert a 1-based SQLite parameter index to a 0-based `Fin n`.
+Returns `none` if the index is out of range (< 1 or > n). -/
+def sqliteIndexToFin (n : Nat) (sqliteIndex : Nat) : Option (Fin n) :=
+  if h : 0 < sqliteIndex ∧ sqliteIndex ≤ n then
+    some ⟨sqliteIndex - 1, by omega⟩
+  else
+    none
+
+/-- Convert a 0-based `Fin n` to the corresponding 1-based SQLite index. -/
+def finToSqliteIndex {n : Nat} (i : Fin n) : Nat :=
+  i.val + 1
+
+/-- Look up the representative name for a 1-based slot index from a
+resolution name map. Returns the first entry whose value matches. -/
+def nameForSlot (nameMap : List (String × Nat)) (sqliteIndex : Nat) : Option String :=
+  (nameMap.find? (fun pair => pair.2 == sqliteIndex)).map Prod.fst
+
+/-- Check whether a 1-based index was explicitly assigned during resolution. -/
+def isReferenced (indices : List Nat) (sqliteIndex : Nat) : Bool :=
+  indices.any (· == sqliteIndex)
+
+/-- Build slot metadata for one slot from resolution outputs. -/
+def slotInfoFromResolution (nameMap : List (String × Nat))
+    (indices : List Nat) (sqliteIndex : Nat) : SlotInfo where
+  representativeName := nameForSlot nameMap sqliteIndex
+  referenced := isReferenced indices sqliteIndex
+
+/-- Build a complete `ParamContext` from the final resolution state and
+the list of assigned indices. -/
+def buildContext (finalState : ResolutionState) (indices : List Nat) :
+    ParamContext finalState.nextIndex :=
+  ⟨fun i => slotInfoFromResolution finalState.nameMap indices (finToSqliteIndex i)⟩
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Binding
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-- The mode of parameter value passing.
+
+- `hostBind`: typed values through `sqlite3_bind_*` (safe, preserves types).
+- `textSubst`: string splicing into SQL text before parsing (conflates types,
+  vulnerable to injection, semantically different from host binding).
+
+This distinction is for analysis and documentation; the binding types below
+model `hostBind`. -/
+inductive BindingMode where
+  /-- Typed host binding through `sqlite3_bind_*`. -/
+  | hostBind
+  /-- Textual substitution into the SQL string (not modeled here). -/
+  | textSubst
+  deriving DecidableEq, Repr
+
+/-- Error from an out-of-range bind index. -/
+inductive BindError where
+  /-- The 1-based index was < 1 or > the parameter count. -/
+  | range
+  deriving DecidableEq, Repr
+
+/-- A partial binding vector for `n` parameter slots. Each slot independently
+carries a value or is unbound. SQLite interprets unbound slots as NULL at
+runtime (`sqlite3_bind_null` is the default for new and reset statements).
+
+This is the host-binding model: values are typed `Value` objects passed
+through `sqlite3_bind_*`, not SQL text fragments. -/
+structure PartialBinding (n : Nat) (Value : Type) where
+  /-- Per-slot value. `none` = unbound (defaults to NULL at runtime). -/
+  value : Fin n → Option Value
+
+/-- A total binding vector: every slot carries a value. Use for strict
+analysis modes that require all parameters to be supplied before execution,
+or after closing a partial binding with explicit NULL for unbound slots.
+
+The distinction between "unbound defaulting to NULL" (`PartialBinding` with
+`none`) and "explicitly bound to NULL" (`TotalBinding` with a null value)
+is intentional: some analyses reject unbound parameters even though SQLite
+would silently use NULL. -/
+structure TotalBinding (n : Nat) (Value : Type) where
+  /-- Per-slot value. Every slot is supplied. -/
+  value : Fin n → Value
+
+/-- The trivial partial binding for parameter-free SQL. -/
+def PartialBinding.nil {Value : Type} : PartialBinding 0 Value :=
+  ⟨Fin.elim0⟩
+
+/-- The trivial total binding for parameter-free SQL. -/
+def TotalBinding.nil {Value : Type} : TotalBinding 0 Value :=
+  ⟨Fin.elim0⟩
+
+/-- A partial binding with all `n` slots unbound. -/
+def PartialBinding.unbound (n : Nat) (Value : Type) : PartialBinding n Value :=
+  ⟨fun _ => none⟩
+
+/-- Set one slot to a value, leaving all other slots unchanged. -/
+def PartialBinding.bind {n : Nat} {Value : Type}
+    (binding : PartialBinding n Value) (i : Fin n) (v : Value) :
+    PartialBinding n Value :=
+  ⟨fun j => if j = i then some v else binding.value j⟩
+
+/-- Clear one slot back to unbound, leaving all other slots unchanged.
+This models `sqlite3_bind_null` or a reset that unbinds a single slot. -/
+def PartialBinding.unbind {n : Nat} {Value : Type}
+    (binding : PartialBinding n Value) (i : Fin n) :
+    PartialBinding n Value :=
+  ⟨fun j => if j = i then none else binding.value j⟩
+
+/-- Bind a slot by 1-based SQLite index. Returns `BindError.range` if the
+index is out of range. Models `sqlite3_bind_*(stmt, N, value)`. -/
+def PartialBinding.bindAt {n : Nat} {Value : Type}
+    (binding : PartialBinding n Value) (sqliteIndex : Nat) (v : Value) :
+    Except BindError (PartialBinding n Value) :=
+  match sqliteIndexToFin n sqliteIndex with
+  | some i => .ok (binding.bind i v)
+  | none   => .error .range
+
+/-- Close a partial binding by substituting a default value for every unbound
+slot. In SQLite runtime semantics, the default is the NULL value. The result
+is a `TotalBinding` suitable for execution or strict analysis.
+
+This is the **unbound ↦ NULL** semantics: `close nullValue` fills gaps with
+the given null value. After closing, the distinction between "was unbound"
+and "was explicitly bound to null" is erased. -/
+def PartialBinding.close {n : Nat} {Value : Type} (nullValue : Value)
+    (binding : PartialBinding n Value) : TotalBinding n Value :=
+  ⟨fun i => (binding.value i).getD nullValue⟩
+
+/-- Every slot is bound (the binding is total without needing a default).
+This is the strict requirement for analyses that reject unbound parameters. -/
+def PartialBinding.AllBound {n : Nat} {Value : Type}
+    (binding : PartialBinding n Value) : Prop :=
+  ∀ (i : Fin n), (binding.value i).isSome = true
+
+/-- Extract a total binding from a partial binding that is known to be
+fully bound. -/
+def PartialBinding.toTotal {n : Nat} {Value : Type}
+    (binding : PartialBinding n Value) (h : binding.AllBound) :
+    TotalBinding n Value :=
+  ⟨fun i => (binding.value i).get (by
+    have := h i
+    simp [Option.isSome_iff_exists] at this
+    exact this.choose_spec ▸ rfl)⟩
+
+/-- Change the value type of a total binding. -/
+def TotalBinding.map {n : Nat} {A B : Type} (f : A → B)
+    (binding : TotalBinding n A) : TotalBinding n B :=
+  ⟨fun i => f (binding.value i)⟩
+
+/-- Change the value type of a partial binding. -/
+def PartialBinding.map {n : Nat} {A B : Type} (f : A → B)
+    (binding : PartialBinding n A) : PartialBinding n B :=
+  ⟨fun i => (binding.value i).map f⟩
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Parameter Footprint
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-- The set of parameter slots referenced by a subexpression, represented as
+a membership predicate on `Fin n`. Compose with expression scope analysis
+(coordinate with AST owner d3260f81) and index measure (coordinate with
+limits owner 0e73747a). -/
+def Footprint (n : Nat) := Fin n → Bool
+
+/-- The empty footprint: no parameters referenced. -/
+def Footprint.empty {n : Nat} : Footprint n := fun _ => false
+
+/-- The full footprint: all parameters referenced. -/
+def Footprint.full {n : Nat} : Footprint n := fun _ => true
+
+/-- A single parameter. -/
+def Footprint.singleton {n : Nat} (i : Fin n) : Footprint n :=
+  fun j => j == i
+
+/-- Union of two footprints. -/
+def Footprint.union {n : Nat} (a b : Footprint n) : Footprint n :=
+  fun i => a i || b i
+
+/-- A footprint is contained in another. -/
+def Footprint.subset {n : Nat} (a b : Footprint n) : Prop :=
+  ∀ (i : Fin n), a i = true → b i = true
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Limits Coordination
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-- The default value of `SQLITE_MAX_VARIABLE_NUMBER` in standard SQLite
+builds. The actual limit is a compile-time constant; coordinate with the
+limits module (owner 0e73747a) for the configured bound. -/
+def defaultMaxVariableNumber : Nat := 999
+
+/-- A parameter count is within the default limit. -/
+def WithinDefaultLimit (n : Nat) : Prop := n ≤ defaultMaxVariableNumber
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- § Well-formedness Properties (stated as Props)
+-- ═══════════════════════════════════════════════════════════════════════════
+
+/-- A resolution state has consistent names: each full name appears at most
+once in the name map, mapping to a unique 1-based index. -/
+def ResolutionState.NameConsistent (state : ResolutionState) : Prop :=
+  ∀ (name : String) (idx1 idx2 : Nat),
+    (name, idx1) ∈ state.nameMap → (name, idx2) ∈ state.nameMap → idx1 = idx2
+
+/-- Every index in the name map is in `1..nextIndex`. -/
+def ResolutionState.IndicesInRange (state : ResolutionState) : Prop :=
+  ∀ (name : String) (idx : Nat),
+    (name, idx) ∈ state.nameMap → 0 < idx ∧ idx ≤ state.nextIndex
+
+/-- The initial state is consistent. -/
+theorem ResolutionState.initial_nameConsistent :
+    ResolutionState.initial.NameConsistent := by
+  intro _ _ _ h; simp [ResolutionState.initial] at h
+
+/-- The initial state has indices in range (vacuously). -/
+theorem ResolutionState.initial_indicesInRange :
+    ResolutionState.initial.IndicesInRange := by
+  intro _ _ h; simp [ResolutionState.initial] at h
+
+end Silmaril.SQLite.Relational.Parameter
