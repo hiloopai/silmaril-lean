@@ -26,6 +26,16 @@ ISA-neutral and register-only: no memory, no addresses, no instruction set.
   layouts of a later `RegisterSubset` instantiate.
 * `RegisterFrame.fst`, `RegisterFrame.snd`: the two projections of a product.
 
+## Orthogonal storage
+
+A frame says the fragment's registers are stored **orthogonally** to the rest: `put` changes
+nothing outside them (`put_put`, and `RegisterFrame.untouched_put` in `Thms`), and reading back
+gives exactly what was put (`get_put`). Aliased views are not orthogonal: on x86, `AL`, `AX`,
+`EAX` and `RAX` share storage, and writing `EAX` also zeroes the top of `RAX`. Such views are
+not separate frames of one state; frame the containing register (`RAX`) and express the view
+in the fragment's own step. Likewise a hard-wired register (RISC-V `x0`) is not a frame of a
+file whose `x0` can be written; keep it out of `R` and give it in the semantics.
+
 The laws (identity, associativity, untouched preservation, composition of lifts) are in
 `RegisterFrame/Thms.lean`.
 -/

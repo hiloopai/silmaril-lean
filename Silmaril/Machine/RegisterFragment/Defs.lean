@@ -5,6 +5,7 @@ public import Mathlib.CategoryTheory.Category.Basic
 public import Mathlib.CategoryTheory.Functor.Basic
 public import Mathlib.CategoryTheory.Adjunction.Basic
 public import Mathlib.CategoryTheory.Functor.FullyFaithful
+public import Mathlib.CategoryTheory.NatIso
 public import Mathlib.Control.Functor
 public import Mathlib.Data.Set.Functor
 public import Silmaril.Prelude.UB.Thms
@@ -44,12 +45,23 @@ registers: `Y.sem j = frame.liftM (X.sem (reindex j))`. Every outcome keeps the 
 (`RegisterFrame.untouched_liftM`). Composition composes reindexings and frames; both compose
 strictly, so `Frag M` is a category on the nose.
 
+Helpers: `Frag.reindexAlong ρ`, `Frag.frameIn L` and `Frag.pull ρ L` build the target of such an
+arrow from `X` (with `reindexAlongHom`, `frameInHom`, `pullHom`), and every arrow out of `X` has a
+`pull` as its target (`Frag.Hom.eq_pull`). `Frag.Hom.mk'` builds an arrow from the pointwise
+equation. Total fragments are `Frag.ofTotal`.
+
+**Reindexing is a total function.** Every instruction of the target names one source
+instruction. A correspondence that is partial (some target instructions have no source
+counterpart) or many-to-many (a cospan `Y.Inst → K ← X.Inst`) is not an arrow here: relate the
+fragments by a simulation along an instruction relation (`RegisterFragment/Sim`) instead.
+
 ## Opcode-partial fragments
 
 `OpFrag M` has `sem : Inst → Option (State → M State)`. In `X ⟶ Y` (`OpFrag.Hom`) wherever the
 target `Y` defines `j`, the source must define `reindex j` and match it through the frame:
 `Y.sem j = some g → (X.sem (reindex j)).map frame.liftM = some g`. `Y` may leave opcodes
-unsupported that `X` defines.
+unsupported that `X` defines. `reindex` is still total: an opcode unsupported in `Y` is mapped
+somewhere, and two arrows that differ only there are different arrows.
 
 * `Frag.toOp : Frag M ⥤ OpFrag M`, every opcode supported, is fully faithful
   (`Frag.toOpFullyFaithful`).
@@ -58,10 +70,13 @@ unsupported that `X` defines.
 
 ## Change of outcome kind
 
-An `EffectMap M N` (a natural transformation of outcome functors) induces
-`Frag.mapEffect η : Frag M ⥤ Frag N`, faithful always and full when `η` is injective
-(`RegisterFragment/Thms`). Edges here: `Id → Option`, `Option → Set`, `Id → UB`, `Id → Set`,
-`UB → Set ∘ UB`, `Set → Set ∘ UB`.
+An `EffectMap M N` (a natural transformation of outcome functors, with `EffectMap.id` and
+`EffectMap.comp`) induces `Frag.mapEffect η : Frag M ⥤ Frag N`, faithful always and full when
+`η` is injective (`RegisterFragment/Thms`), and `OpFrag.mapEffect η : OpFrag M ⥤ OpFrag N`
+(unsupported stays unsupported). They commute with the inclusion on the nose
+(`Frag.toOp_comp_mapEffect`) and with support restriction up to a natural isomorphism that
+relabels supported opcodes (`OpFrag.supportMapEffectNatIso`). Edges here: `Id → Option`,
+`Option → Set`, `Id → UB`, `Id → Set`, `UB → Set ∘ UB`, `Set → Set ∘ UB`.
 -/
 
 @[expose] public section
@@ -139,6 +154,41 @@ instance : Category (Frag M) where
 @[simp] theorem comp_frame {X Y Z : Frag M} (f : X ⟶ Y) (g : Y ⟶ Z) :
     Hom.frame (f ≫ g) = g.frame.comp f.frame := rfl
 
+/-! ### Building arrows -/
+
+/-- Reindex the instructions of `X` along `ρ : J → X.Inst`, on the same state. -/
+def reindexAlong (X : Frag M) {J : Type u} (ρ : J → X.Inst) : Frag M :=
+  ⟨J, X.State, fun j => X.sem (ρ j)⟩
+
+/-- The arrow `X ⟶ X.reindexAlong ρ`. -/
+def reindexAlongHom (X : Frag M) {J : Type u} (ρ : J → X.Inst) : X ⟶ X.reindexAlong ρ where
+  reindex := ρ
+  frame := RegisterFrame.id X.State
+  sem_eq j := (RegisterFrame.liftM_id_frame (X.sem (ρ j))).symm
+
+/-- Run `X` on the registers framed in a larger state `S`. -/
+def frameIn (X : Frag M) {S : Type u} (L : RegisterFrame S X.State) : Frag M :=
+  ⟨X.Inst, S, fun i => L.liftM (X.sem i)⟩
+
+/-- The arrow `X ⟶ X.frameIn L`. -/
+def frameInHom (X : Frag M) {S : Type u} (L : RegisterFrame S X.State) : X ⟶ X.frameIn L :=
+  ⟨fun i => i, L, fun _ => rfl⟩
+
+/-- Reindex and frame at once: instructions `J`, each running `X.sem (ρ j)` on the registers
+framed in `S`. Every arrow out of `X` has this target (`Frag.Hom.eq_pull`). -/
+def pull (X : Frag M) {J S : Type u} (ρ : J → X.Inst) (L : RegisterFrame S X.State) : Frag M :=
+  ⟨J, S, fun j => L.liftM (X.sem (ρ j))⟩
+
+/-- The arrow `X ⟶ X.pull ρ L`. -/
+def pullHom (X : Frag M) {J S : Type u} (ρ : J → X.Inst) (L : RegisterFrame S X.State) :
+    X ⟶ X.pull ρ L :=
+  ⟨ρ, L, fun _ => rfl⟩
+
+/-- An arrow from a proof of the semantic equation, with explicit reindexing and frame. -/
+def Hom.mk' {X Y : Frag M} (ρ : Y.Inst → X.Inst) (L : RegisterFrame Y.State X.State)
+    (h : ∀ j s, Y.sem j s = L.put s <$> X.sem (ρ j) (L.get s)) : X ⟶ Y :=
+  ⟨ρ, L, fun j => funext (h j)⟩
+
 end Frag
 
 namespace OpFrag
@@ -179,6 +229,13 @@ instance : Category (OpFrag M) where
 
 @[ext] theorem hom_ext {X Y : OpFrag M} {f g : X ⟶ Y} (hr : f.reindex = g.reindex)
     (hf : f.frame = g.frame) : f = g := Hom.ext hr hf
+
+@[simp] theorem id_reindex (X : OpFrag M) (j : X.Inst) : Hom.reindex (𝟙 X) j = j := rfl
+@[simp] theorem id_frame (X : OpFrag M) : Hom.frame (𝟙 X) = RegisterFrame.id X.State := rfl
+@[simp] theorem comp_reindex {X Y Z : OpFrag M} (f : X ⟶ Y) (g : Y ⟶ Z) (k : Z.Inst) :
+    Hom.reindex (f ≫ g) k = f.reindex (g.reindex k) := rfl
+@[simp] theorem comp_frame {X Y Z : OpFrag M} (f : X ⟶ Y) (g : Y ⟶ Z) :
+    Hom.frame (f ≫ g) = g.frame.comp f.frame := rfl
 
 /-- The supported opcodes. -/
 def Supported (X : OpFrag M) : Type u := {i : X.Inst // (X.sem i).isSome}
@@ -361,6 +418,79 @@ def setSetUB : EffectMap Set (Functor.Comp Set UB) where
     rw [Set.fmap_eq_image, Set.image_image, Set.image_image]
     rfl
 
+/-- The identity. -/
+protected def id (M : Type u → Type u) [Functor M] : EffectMap M M :=
+  ⟨fun x => x, fun _ _ => rfl⟩
+
+/-- Composition. -/
+protected def comp {P : Type u → Type u} [Functor P] (η : EffectMap M N) (θ : EffectMap N P) :
+    EffectMap M P where
+  app x := θ.app (η.app x)
+  naturality f x := by rw [η.naturality, θ.naturality]
+
 end EffectMap
+
+namespace OpFrag
+
+/-- Read the outcomes of the supported opcodes in another functor. -/
+def mapEffectObj (η : EffectMap M N) (X : OpFrag M) : OpFrag N :=
+  ⟨X.Inst, X.State, fun i => (X.sem i).map fun g s => η.app (g s)⟩
+
+/-- The same reindexing and frame. -/
+def mapEffectMap (η : EffectMap M N) {X Y : OpFrag M} (f : X ⟶ Y) :
+    mapEffectObj η X ⟶ mapEffectObj η Y where
+  reindex := f.reindex
+  frame := f.frame
+  sem_le j g h := by
+    obtain ⟨g0, hy, rfl⟩ := Option.map_eq_some_iff.mp h
+    obtain ⟨f0, hx, rfl⟩ := Option.map_eq_some_iff.mp (f.sem_le j g0 hy)
+    change ((X.sem (f.reindex j)).map _).map _ = _
+    rw [hx]
+    exact congrArg some (funext fun s => (η.naturality _ _).symm)
+
+/-- **Change of outcome kind** for opcode-partial fragments; unsupported stays unsupported. -/
+def mapEffect (η : EffectMap M N) : OpFrag M ⥤ OpFrag N where
+  obj := mapEffectObj η
+  map := mapEffectMap η
+  map_id _ := rfl
+  map_comp _ _ := rfl
+
+omit [LawfulFunctor M] [LawfulFunctor N] in
+theorem isSome_mapEffect (η : EffectMap M N) (X : OpFrag M) (i : X.Inst) :
+    ((mapEffectObj η X).sem i).isSome = (X.sem i).isSome :=
+  Option.isSome_map
+
+/-- Supported opcodes are the same before and after a change of outcome kind. -/
+def supportedMapEffect (η : EffectMap M N) (X : OpFrag M) :
+    X.Supported ≃ (mapEffectObj η X).Supported where
+  toFun i := ⟨i.1, (isSome_mapEffect η X i.1).trans i.2⟩
+  invFun i := ⟨i.1, (isSome_mapEffect η X i.1).symm.trans i.2⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
+omit [LawfulFunctor M] [LawfulFunctor N] in
+theorem sem_supportedMapEffect (η : EffectMap M N) (X : OpFrag M) (i : X.Supported) :
+    (supportObj (mapEffectObj η X)).sem (supportedMapEffect η X i) =
+      fun s => η.app ((X.sem i.1).get i.2 s) :=
+  Option.get_map
+
+/-- Restricting to supported opcodes commutes with a change of outcome kind, up to the
+identity-framed relabelling `supportedMapEffect` of supported opcodes. -/
+def supportMapEffectIso (η : EffectMap M N) (X : OpFrag M) :
+    (support ⋙ Frag.mapEffect η).obj X ≅ (mapEffect η ⋙ support).obj X where
+  hom := ⟨(supportedMapEffect η X).symm, RegisterFrame.id _, fun j =>
+    (sem_supportedMapEffect η X ((supportedMapEffect η X).symm j)).trans
+      (RegisterFrame.liftM_id_frame _).symm⟩
+  inv := ⟨supportedMapEffect η X, RegisterFrame.id _, fun j =>
+    ((sem_supportedMapEffect η X j).symm.trans (RegisterFrame.liftM_id_frame _).symm)⟩
+  hom_inv_id := rfl
+  inv_hom_id := rfl
+
+/-- **Support restriction commutes with change of outcome kind**, naturally. -/
+def supportMapEffectNatIso (η : EffectMap M N) :
+    support ⋙ Frag.mapEffect η ≅ mapEffect η ⋙ support :=
+  NatIso.ofComponents (supportMapEffectIso η) fun _ => rfl
+
+end OpFrag
 
 end Silmaril.Machine.RegisterFragment

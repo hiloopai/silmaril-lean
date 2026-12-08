@@ -67,6 +67,13 @@ theorem eq_of_get_untouched (L : RegisterFrame S R) {s t : S} (hg : L.get s = L.
     (e ((ofEquiv e).put s r)).2 = (e s).2 := by
   simp
 
+@[simp] theorem fst_get {U : Type x} (p : R × U) : (fst R U).get p = p.1 := rfl
+@[simp] theorem fst_put {U : Type x} (p : R × U) (r : R) : (fst R U).put p r = (r, p.2) := rfl
+@[simp] theorem snd_get {U : Type x} (p : U × R) : (snd U R).get p = p.2 := rfl
+@[simp] theorem snd_put {U : Type x} (p : U × R) (r : R) : (snd U R).put p r = (p.1, r) := rfl
+@[simp] theorem id_get (s : S) : (RegisterFrame.id S).get s = s := rfl
+@[simp] theorem id_put (s t : S) : (RegisterFrame.id S).put s t = t := rfl
+
 /-! ## Total lifts -/
 
 @[simp] theorem lift_apply (L : RegisterFrame S R) (f : R → R) (s : S) :
@@ -113,8 +120,8 @@ theorem comp_liftM (a : RegisterFrame S T) (b : RegisterFrame T R) (f : R → M 
     (a.comp b).liftM f = a.liftM (b.liftM f) :=
   funext fun s => comp_map (b.put (a.get s)) (a.put s) (f (b.get (a.get s)))
 
-/-- Mapping the outcomes of a register step, then lifting, is lifting, then mapping by the frame
-of the map. -/
+/-- Lifting a step whose outcomes are post-processed by `g` puts each processed outcome back:
+an outcome `r` of `f (L.get s)` becomes `L.put s (g r)`. -/
 theorem liftM_comp_map (L : RegisterFrame S R) (g : R → R) (f : R → M R) :
     L.liftM (fun r => g <$> f r) = fun s => (fun r => L.put s (g r)) <$> f (L.get s) :=
   funext fun s => (comp_map g (L.put s) (f (L.get s))).symm

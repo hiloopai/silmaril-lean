@@ -12,6 +12,9 @@ import Silmaril.Proofs.Machine.RegisterFragment.Control
 * `CFrag.Hom.reifySim`: an arrow `f : X ⟶ Y` with an **arbitrary** address map gives a
   simulation of `reifyObj Y` by `reifyObj X`, relating the address registers by `f.addr`. No
   frame of `reifyObj` exists in general, because the address map need not be invertible.
+* `CFrag.Hom.reifyRel_total_iff`: that relation covers every concrete state exactly when
+  `f.addr` is surjective, so for a non-surjective map the comparison is lax (range only).
+* `CFrag.mapEffect_map_addr` and friends: change of outcome kind keeps arrows' data.
 * `CFrag.reify_sim_forget`, `CFrag.forget_sim_reify`: a reified fragment and its forgetful
   image simulate each other along the projection to registers.
 -/
@@ -35,6 +38,13 @@ theorem CFrag.Hom.reifySim (L : Relator M) {X Y : CFrag M} (f : X ⟶ Y) :
       (fun p q => f.frame.get p.1 = q.1 ∧ p.2 = f.addr q.2) :=
   Proofs.Machine.RegisterFragment.Control.reifySim L f
 
+/-- The relation of `CFrag.Hom.reifySim` relates every concrete reified state exactly when the
+address map is surjective: outside its range the simulation says nothing. -/
+theorem CFrag.Hom.reifyRel_total_iff {X Y : CFrag M} (f : X ⟶ Y) [Nonempty Y.State] :
+    (∀ p : Y.State × Y.Addr, ∃ q : X.State × X.Addr,
+      f.frame.get p.1 = q.1 ∧ p.2 = f.addr q.2) ↔ Function.Surjective f.addr :=
+  Proofs.Machine.RegisterFragment.Control.reifyRel_total_iff f
+
 omit [LawfulFunctor M] in
 theorem CFrag.reify_sim_forget (L : Relator M) (X : CFrag M) :
     Sim L (CFrag.reifyObj X) (CFrag.forgetObj X) Eq (fun p s => p.1 = s) :=
@@ -44,5 +54,13 @@ omit [LawfulFunctor M] in
 theorem CFrag.forget_sim_reify (L : Relator M) (X : CFrag M) :
     Sim L (CFrag.forgetObj X) (CFrag.reifyObj X) Eq (fun s p => s = p.1) :=
   Proofs.Machine.RegisterFragment.Control.forget_sim_reify L X
+
+@[simp] theorem CFrag.mapEffect_map_addr {N : Type u → Type u} [Functor N] [LawfulFunctor N]
+    (η : EffectMap M N) {X Y : CFrag M} (f : X ⟶ Y) :
+    ((CFrag.mapEffect η).map f).addr = f.addr := rfl
+
+@[simp] theorem CFrag.mapEffect_map_reindex {N : Type u → Type u} [Functor N] [LawfulFunctor N]
+    (η : EffectMap M N) {X Y : CFrag M} (f : X ⟶ Y) :
+    ((CFrag.mapEffect η).map f).reindex = f.reindex := rfl
 
 end Silmaril.Machine.RegisterFragment

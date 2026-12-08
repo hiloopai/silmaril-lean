@@ -32,6 +32,17 @@ theorem reifySim (L : Relator M) {X Y : CFrag M} (f : X ⟶ Y) :
   rintro q _ rfl
   exact ⟨f.frame.get_put s q.1, rfl⟩
 
+theorem reifyRel_total_iff {X Y : CFrag M} (f : X ⟶ Y) [Nonempty Y.State] :
+    (∀ p : Y.State × Y.Addr, ∃ q : X.State × X.Addr,
+      f.frame.get p.1 = q.1 ∧ p.2 = f.addr q.2) ↔ Function.Surjective f.addr := by
+  constructor
+  · intro h b
+    obtain ⟨q, -, hq⟩ := h (Classical.arbitrary Y.State, b)
+    exact ⟨q.2, hq.symm⟩
+  · rintro h ⟨s, b⟩
+    obtain ⟨a, ha⟩ := h b
+    exact ⟨(f.frame.get s, a), rfl, ha.symm⟩
+
 omit [LawfulFunctor M] in
 theorem reify_sim_forget (L : Relator M) (X : CFrag M) :
     Sim L (CFrag.reifyObj X) (CFrag.forgetObj X) Eq (fun p s => p.1 = s) := by

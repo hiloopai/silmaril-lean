@@ -3,14 +3,17 @@ module
 public import Silmaril.Machine.RegisterFragment.Sim.Defs
 
 /-!
-# Address-aware register fragments: correlated successor and address
+# Address-aware register fragments: correlated successor and output address
 
 `CFrag M` is a register-only fragment whose instructions also choose where control goes next:
 `sem : Inst → State → M (State × Addr)`. The successor registers and the next address are one
 outcome, so in a nondeterministic (`Set`) or UB-aware semantics they stay correlated: an
 alternative is a pair, not a register alternative and an independent address alternative.
-There is still no memory, and the current address is not an input (it is the instruction's
-own; reify below to make it a register).
+
+**The address is output-only.** A step does not read the current address: `sem` sees only
+`State`. An instruction whose result depends on its own address (PC-relative branches and
+loads, `auipc`, `call` pushing a return address) must have that address *in its state*: put the
+PC in `State` (for instance `State := Regs × Addr`) and read it there. There is no memory here.
 
 ## Arrows
 
@@ -18,19 +21,27 @@ own; reify below to make it a register).
 `frame : RegisterFrame Y.State X.State`) with an **arbitrary output address map**
 `addr : X.Addr → Y.Addr`:
 `Y.sem j s = (fun p => (frame.put s p.1, addr p.2)) <$> X.sem (reindex j) (frame.get s)`.
-Address maps compose covariantly; `CFrag M` is a category on the nose.
+Address maps compose covariantly; `CFrag M` is a category on the nose. `CFrag.mapEffect`
+changes the outcome kind.
 
 ## Forgetting and reifying the address
 
 * `CFrag.forget : CFrag M ⥤ Frag M` drops the address (`Prod.fst <$> ·`).
-* **Reify** makes the address a mutable register: `CFrag.reifyObj X : Frag M` has state
-  `X.State × X.Addr` and writes the next address into it. To frame `Y.State × Y.Addr` around
-  `X.State × X.Addr` the address map must be inverted, so `reify` is a functor only on the
-  wide subcategory `CFragIso M` whose address maps are equivalences:
-  `CFragIso.reify : CFragIso M ⥤ Frag M` (with `CFragIso.toCFrag : CFragIso M ⥤ CFrag M`).
-* For an arbitrary address map there is no frame; `CFrag.Hom.reifySim` (in `Control/Thms`)
-  gives instead a simulation of `reifyObj Y` by `reifyObj X` along `addr` on the address
-  register. `CFrag.reify_sim_forget` relates a reified fragment and its forgetful image.
+* `CFrag.reifyObj X : Frag M` stores the output address in a register: its state is
+  `X.State × X.Addr`, each step overwrites the address register, and **no step reads it**
+  (`reifyObj` ignores the incoming address). It is a record of where control went, not a
+  program counter that drives execution.
+* To frame `Y.State × Y.Addr` around `X.State × X.Addr`, the frame must recover an `X`-address
+  from a `Y`-address, so `reify` is a functor only on the wide subcategory `CFragIso M` whose
+  address maps are equivalences: `CFragIso.reify : CFragIso M ⥤ Frag M` (with
+  `CFragIso.toCFrag : CFragIso M ⥤ CFrag M`).
+* For an arbitrary address map there is no frame. `CFrag.Hom.reifySim` (`Control/Thms`) is a
+  simulation of `reifyObj Y` by `reifyObj X` relating address registers by `b = addr a`. It
+  covers only concrete states whose address register lies in the **range** of `addr`; the
+  relation is total exactly when `addr` is surjective (`CFrag.Hom.reifyRel_total_iff`). So the
+  square "reify, then relate" against "relate, then reify" is lax for a non-surjective address
+  map, and no general commutation is claimed. `CFrag.reify_sim_forget` and
+  `CFrag.forget_sim_reify` relate a reified fragment and its forgetful image.
 -/
 
 @[expose] public section
@@ -118,9 +129,39 @@ def forget : CFrag M ⥤ Frag M where
   map_id _ := rfl
   map_comp _ _ := rfl
 
-/-- **Reify the address** as a mutable register: the state is registers and address, and each
-step writes the next address. -/
+/-- **Reify the output address** as a register: the state is registers and address, each step
+overwrites the address register, and no step reads it. -/
 def reifyObj (X : CFrag M) : Frag M := ⟨X.Inst, X.State × X.Addr, fun i p => X.sem i p.1⟩
+
+/-- Read the outcomes in another functor. -/
+def mapEffectObj {N : Type u → Type u} [Functor N] (η : EffectMap M N) (X : CFrag M) : CFrag N :=
+  ⟨X.Inst, X.State, X.Addr, fun i s => η.app (X.sem i s)⟩
+
+/-- The same reindexing, frame and address map. -/
+def mapEffectMap {N : Type u → Type u} [Functor N] [LawfulFunctor N] (η : EffectMap M N)
+    {X Y : CFrag M} (f : X ⟶ Y) : mapEffectObj η X ⟶ mapEffectObj η Y where
+  reindex := f.reindex
+  frame := f.frame
+  addr := f.addr
+  sem_eq j s := (congrArg η.app (f.sem_eq j s)).trans (η.naturality _ _)
+
+/-- **Change of outcome kind** for address-aware fragments. -/
+def mapEffect {N : Type u → Type u} [Functor N] [LawfulFunctor N] (η : EffectMap M N) :
+    CFrag M ⥤ CFrag N where
+  obj := mapEffectObj η
+  map := mapEffectMap η
+  map_id _ := rfl
+  map_comp _ _ := rfl
+
+@[simp] theorem id_reindex (X : CFrag M) (j : X.Inst) : Hom.reindex (𝟙 X) j = j := rfl
+@[simp] theorem id_frame (X : CFrag M) : Hom.frame (𝟙 X) = RegisterFrame.id X.State := rfl
+@[simp] theorem id_addr (X : CFrag M) (a : X.Addr) : Hom.addr (𝟙 X) a = a := rfl
+@[simp] theorem comp_reindex {X Y Z : CFrag M} (f : X ⟶ Y) (g : Y ⟶ Z) (k : Z.Inst) :
+    Hom.reindex (f ≫ g) k = f.reindex (g.reindex k) := rfl
+@[simp] theorem comp_frame {X Y Z : CFrag M} (f : X ⟶ Y) (g : Y ⟶ Z) :
+    Hom.frame (f ≫ g) = g.frame.comp f.frame := rfl
+@[simp] theorem comp_addr {X Y Z : CFrag M} (f : X ⟶ Y) (g : Y ⟶ Z) (a : X.Addr) :
+    Hom.addr (f ≫ g) a = g.addr (f.addr a) := rfl
 
 end CFrag
 

@@ -47,6 +47,12 @@ value kinds, into the registers named by a decidable `P` and the rest (Mathlib's
 whole file. A later finite name and kind layout (`RegisterSubset`) for x86 or RISC-V should
 instantiate these frames. This change contains no such layout.
 
+A frame assumes **orthogonal storage**: `put` changes nothing outside the fragment's registers,
+and `get` reads back exactly what was put. Aliased views are not orthogonal. On x86, `AL`, `AX`,
+`EAX` and `RAX` share storage, and a write to `EAX` also clears the top half of `RAX`. Frame the
+containing register and express the view inside the step. A hard-wired register (RISC-V `x0`)
+likewise belongs in the semantics, not in a frame of a writable file.
+
 ## Fragments and their kinds
 
 `Frag M` has `sem : Inst → State → M State` for a lawful functor `M`. The functor fixes the
@@ -71,6 +77,19 @@ opcode**: the instruction has no semantics at all, whatever the state. The three
 Each instruction of `Y` runs its `X` counterpart on the framed registers. Every outcome keeps
 the untouched part of `Y`'s state (`Frag.Hom.untouched_sem`).
 
+Building arrows:
+
+* `X.reindexAlong ρ`, `X.frameIn L` and `X.pull ρ L` build a target, and `reindexAlongHom`,
+  `frameInHom` and `pullHom` build the arrow into it.
+* Every arrow out of `X` lands in a pull of `X` (`Frag.Hom.eq_pull`).
+* `Frag.Hom.mk'` builds an arrow from the pointwise equation.
+* `Frag.ofTotal` builds a total fragment from `Inst → R → R`.
+
+**Reindexing is a total function**, even in `OpFrag`, where an opcode unsupported by the target
+is still sent somewhere. Two arrows that differ only there are different arrows. A partial or
+many-to-many correspondence (a cospan `Y.Inst → K ← X.Inst`) is not an arrow. Relate such
+fragments by a simulation along an instruction relation instead (see below).
+
 In `OpFrag M`, if the target defines an opcode, the source must define the reindexed opcode,
 and the two must agree through the frame:
 `Y.sem j = some g → (X.sem (reindex j)).map frame.liftM = some g`. The target may leave
@@ -89,9 +108,23 @@ opcodes unsupported that the source defines.
 
 ### Changing the kind (edges)
 
-An `EffectMap M N` is a natural transformation `M ⟶ N`. It induces
-`Frag.mapEffect η : Frag M ⥤ Frag N`, which keeps `reindex` and `frame`. The functor is always
-faithful. `Frag.mapEffect_full` shows it is full when `η` is injective.
+An `EffectMap M N` is a natural transformation `M ⟶ N`, with `EffectMap.id` and
+`EffectMap.comp`. It induces the following functors, all of which keep `reindex`, `frame` and
+`addr`:
+
+* `Frag.mapEffect η : Frag M ⥤ Frag N`. It is always faithful, and `Frag.mapEffect_full` shows it
+  is full when `η` is injective. The identity and composition laws `mapEffect_id` and
+  `mapEffect_comp` hold by `rfl`.
+* `OpFrag.mapEffect η`, under which an unsupported opcode stays unsupported. Its identity and
+  composition laws hold only per object (`OpFrag.mapEffect_id_obj`, `mapEffect_comp_obj`).
+* `CFrag.mapEffect η`.
+
+Two commuting results connect these functors:
+
+* `Frag.toOp_comp_mapEffect`: `toOp ⋙ OpFrag.mapEffect η = Frag.mapEffect η ⋙ toOp`, on the nose.
+* `OpFrag.supportMapEffectNatIso`: `support ⋙ Frag.mapEffect η ≅ OpFrag.mapEffect η ⋙ support`.
+  This is a natural isomorphism, not an equality: it relabels the supported opcodes, because
+  being supported is a proposition about `Option.map`.
 
 | Edge | Map | Injective, so `mapEffect` is fully faithful |
 | --- | --- | --- |
@@ -113,19 +146,51 @@ These edges are deliberately absent:
 
 ## Order and joins on a fixed carrier
 
+These are **information orders**. The bottom means *unspecified*: nothing is known or promised
+yet. Three outcomes are distinct from it, and from each other:
+
+| Outcome | Where it lives |
+| --- | --- |
+| unsupported opcode | the opcode table: `OpFrag.sem : Inst → Option (…)`, or a `PMap Inst Sem` |
+| blocked, no successor | an ordinary result, e.g. `FlatUB.ok none : FlatUB (Option State)` |
+| undefined behaviour | `FlatUB.ub`, the top (`FlatUB.ofUB` from `Silmaril.UB`) |
+
+The three orders:
+
 * **`PMap α β := α → Option β`** is ordered by extension: `f ≤ g` when `g` agrees with `f`
-  wherever `f` is defined. Instances make it a `PartialOrder`, an `OrderBot` and, given
-  `DecidableEq β`, a `SemilatticeInf`; the meet keeps only the inputs where the two maps
-  agree. Two maps are `Compatible` when they agree wherever both are defined, and
-  `PMap.compatible_iff_bddAbove` shows they have an upper bound exactly in that case. Then
-  `PMap.join` (prefer `f`, else `g`) is their least upper bound (`PMap.isLUB_join`).
-* **`FlatUB β`** is reducibly `Option (UB β)`. It is the flat lattice with undefined at the
-  bottom and `.ub` at the top; a result `ok b` sits in between and is comparable only with
-  itself. At each input the join takes the defined side, and two different results join to
-  UB (UB is the top for disagreement). The meet is dual: UB gives way to the other side, and
-  disagreement is undefined. Maps `α → FlatUB β` form the pointwise lattice.
-* **`α → Set β`** is ordered pointwise by inclusion, and its join is the union of
-  alternatives (`rel_sup_apply`).
+  wherever `f` is specified.
+  * Its instances are `PartialOrder`, `OrderBot` and, given `DecidableEq β`,
+    `SemilatticeInf`. The meet keeps only the inputs where the two maps agree.
+  * Two maps are `Compatible` when they agree wherever both are specified.
+    `PMap.compatible_iff_bddAbove` shows they have an upper bound exactly in that case, and
+    then `PMap.join` is their least upper bound (`PMap.isLUB_join`).
+  * On an opcode table `PMap Inst Sem`, a **whole-opcode conflict** is two tables defining the
+    same opcode differently. Such tables have no upper bound at all.
+* **`FlatUB β`** is its own inductive type, with constructors `undef`, `ok b` and `ub`.
+  * `undef` is the bottom, `ub` the top, and `ok b` is comparable only with itself.
+  * The order and the bounds need nothing of `β`; the lattice operations need `DecidableEq β`.
+  * At each input the join takes the specified side. Two different results join to `ub`: a
+    **pointwise conflict** makes only that input UB. The meet is dual.
+  * `FlatUB.equivOptionUB : FlatUB β ≃ Option (UB β)` is the explicit shape bridge.
+    `ofUB_eq_ub_iff` shows that `ofUB x = ub` exactly when `IsUB x`. No order instance is
+    placed on `Option (UB β)`.
+* **`α → Set β`** is ordered pointwise by inclusion, and its join is the union of alternatives
+  (`rel_sup_apply`). The empty set is the bottom and is absorbed by every union, so to keep
+  blocking observable, use `Set (Option State)` with `none` as an explicit alternative.
+
+### Workflow
+
+The end-to-end section of
+[`Examples.lean`](../../Silmaril/Machine/RegisterFragment/Examples.lean) checks each step:
+
+1. Write each opcode's step on its own registers as `R → FlatUB (Option R)`. For example, `dec`
+   decrements and is blocked at zero (`ok none`), while `decPartial` leaves zero unspecified.
+2. Collect the opcodes in a table `PMap Inst (R → FlatUB (Option R))`. Two compatible tables
+   join (`tableA`, `tableB`). A whole-opcode conflict (`tableA`, `tableC`) has no upper bound.
+3. Join two candidate steps for the same opcode pointwise with `⊔`. `dec ⊔ decPartial = dec`,
+   while `dec ⊔ keep` is UB at `0` (blocked against a successor) and at every other input.
+4. Frame the steps into a larger state with `flatLiftOption L`, which commutes with the join
+   (`flatLiftOption_sup`).
 
 The diagrams that commute:
 
@@ -134,8 +199,8 @@ The diagrams that commute:
 | `toFlat` and `toRel` are order embeddings | `PMap.toFlat_le_iff`, `PMap.toRel_le_iff` |
 | Both preserve meets | `PMap.toFlat_inf`, `PMap.toRel_inf` |
 | Both preserve compatible joins | `PMap.toFlat_join`, `PMap.toRel_join` |
-| The UB-aware join of two partial maps is UB exactly where both are defined and disagree | `PMap.toFlat_sup_eq_ub_iff` |
-| Framing a UB-aware step preserves joins, because `put s` is injective | `flatLift_sup` |
+| The UB-aware join of two partial maps is UB exactly where both are specified and disagree | `PMap.toFlat_sup_eq_ub_iff` |
+| Framing a UB-aware step, possibly blocked, preserves joins, because `put s` is injective | `flatLift_sup`, `flatLiftOption_sup` |
 | Framing a relational step preserves unions | `relLift_sup` |
 | Mapping results by an injective function preserves UB-aware joins | `FlatUB.map_sup_of_injective` |
 
@@ -173,16 +238,29 @@ address form one outcome, so in `Set` or UB-aware semantics they stay correlated
 also has an **arbitrary** address map `addr : X.Addr → Y.Addr`, which is covariant:
 `Y.sem j s = (fun p => (frame.put s p.1, addr p.2)) <$> X.sem (reindex j) (frame.get s)`.
 
-* `CFrag.forget : CFrag M ⥤ Frag M` drops the address.
-* `CFrag.reifyObj X : Frag M` makes the address a mutable register: the state becomes
-  `X.State × X.Addr`, and each step writes the next address. A frame of the reified state
-  must recover the source address from the target one, so `reify` is a functor only when the
-  address maps are equivalences. That is the wide subcategory `CFragIso M`, with
-  `CFragIso.reify : CFragIso M ⥤ Frag M` and the forgetful `CFragIso.toCFrag`.
-* For an arbitrary address map there is no such frame. `CFrag.Hom.reifySim` gives instead a
-  simulation of `reifyObj Y` by `reifyObj X`, which relates the address registers by `addr`.
-  `CFrag.reify_sim_forget` and `CFrag.forget_sim_reify` relate a reified fragment to its
-  forgetful image.
+**The address is output-only.** A step does not read the current address. For a step that
+depends on its own address (PC-relative branches and loads, `auipc`, a call that saves a return
+address), put the PC in the state, for example `State := Regs × Addr`, and read it there.
+
+* `CFrag.forget : CFrag M ⥤ Frag M` drops the address. `CFrag.mapEffect` changes the outcome
+  kind.
+* `CFrag.reifyObj X : Frag M` stores the output address in a register. The state becomes
+  `X.State × X.Addr`, and each step overwrites the address register. **No step reads it**:
+  `reifyObj` ignores the incoming address. The register records where control went; it is not
+  a program counter that drives execution.
+* A frame of the reified state must recover the source address from the target one, so `reify`
+  is a functor only when the address maps are equivalences. That is the wide subcategory
+  `CFragIso M`, with `CFragIso.reify : CFragIso M ⥤ Frag M` and the forgetful
+  `CFragIso.toCFrag`.
+* For an arbitrary address map there is no such frame. Instead, `CFrag.Hom.reifySim` gives a
+  simulation of `reifyObj Y` by `reifyObj X`, relating the address registers by `b = addr a`.
+  * The simulation covers only concrete states whose address register lies in the **range** of
+    `addr`. `CFrag.Hom.reifyRel_total_iff` shows the relation is total exactly when `addr` is
+    surjective.
+  * So for a non-surjective map, the square comparing "reify, then relate" with "relate, then
+    reify" is lax, holding on the range only. No general commutation is claimed.
+  * `CFrag.reify_sim_forget` and `CFrag.forget_sim_reify` relate a reified fragment to its
+    forgetful image.
 
 ## Not here yet
 
@@ -190,12 +268,16 @@ also has an **arbitrary** address map `addr : X.Addr → Y.Addr`, which is covar
   The generic frames (`RegisterFrame.subset`, `fileSubset`) are ready for them, but no
   architecture is modelled or claimed. The x86 machines in `Machine/X86/RelIsa` are not
   connected.
-* Memory, and the current address as an input to steps. Reify the address as a register to
-  get the latter.
-* Functorial joins of fragments. Joins are stated for one step on a fixed carrier, not as
-  (co)limits in `Frag M`.
-* A category of simulations. Simulations compose and have identities, but they are not yet
-  packaged as a category, and `mapEffect` is not yet related to the relators.
+* Memory. The current address as an input to `CFrag` steps is also absent: put the PC in the
+  state instead. Reifying it does not make it an input.
+* Opcode-partial control flow: there is no `OpCFrag` with an unsupported-opcode layer over
+  `CFrag`.
+* Joins of whole fragments. Joins are stated for steps on a fixed carrier and for opcode
+  tables, not as joins of fragments with reindexing and frames, nor as (co)limits in `Frag M`.
+* Bundled simulations. Simulations compose and have identities, but they are not packaged as a
+  category, and `mapEffect` is not related to the relators.
+* `CFrag.mapEffect` is not related to `forget` (they commute only up to naturality of `η`) and
+  `OpFrag.mapEffect` satisfies its functor laws only objectwise.
 
 ## Checking
 
