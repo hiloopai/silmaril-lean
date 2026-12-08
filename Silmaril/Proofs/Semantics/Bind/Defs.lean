@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.Semantics.Bind.Defs
-public import Silmaril.Prelude.ChoiceMonad.Concrete.Defs
+public import Silmaril.Prelude.ChoiceMonad.Concrete.Thms
+public import Silmaril.Prelude.NSet.Thms
 public import Mathlib.Data.Set.Lattice.Order
 
 /-! # Longer proofs for `Silmaril.Semantics.Bind.Thms`

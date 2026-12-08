@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Semantics.Bind.Defs
 public import Silmaril.Prelude.ChoiceMonad.Concrete.Thms
+public import Silmaril.Prelude.NSet.Thms
 public import Silmaril.Prelude.UB.Defs
 public import Silmaril.Semantics.Relational.UB.Bind.Thms
 import Silmaril.Proofs.Semantics.Bind.Defs
