@@ -10,7 +10,8 @@ meta import Silmaril.Wasm.Wax.Full.Compile.Validate.HintFree.Thms
 hint-free, so `checkModule_ok_iff_bodyB_noHint` does not apply to `hMod`;
 `checkModule_eraseMetadata_ok_iff` applies to `hMod.eraseMetadata`, whose body is the
 plain `local.get 0; local.get 0; br_if 0`. `erased_ok` obtains its verdict from an explicit
-`BodyB` derivation. -/
+`BodyB` derivation. `out` is the checked output form, with the hint at ordinal 2 in the
+metadata; `out_ok` goes through `checkModule_ok_iff_bodyB_of_checkMetadata`. -/
 
 namespace Silmaril.Wasm.Wax.Full.Validate.HintFreeTests
 
@@ -65,6 +66,26 @@ theorem erased_ok : checkModule hMod.eraseMetadata true = .ok := by
   show BodyB C₁ 1 (eraseHints hBody)
   rw [erase_body]; exact typed
 
+/-- The checked output form: the payload is the erased module, the hint lives in the
+metadata. -/
+def out : Output where
+  payload := hMod.eraseMetadata
+  metadata := { code := [(0, { hints := [(2, { branch := some true })] })] }
+
+theorem out_metadata : checkMetadata out = .ok () := ok_of_toBool (by decide +kernel)
+
+/-- **The checked output's payload, validated through `checkMetadata`.** -/
+theorem out_ok : checkModule out.payload true = .ok := by
+  refine (checkModule_ok_iff_bodyB_of_checkMetadata out_metadata).mpr ⟨.inl rfl,
+    ok_of_toBool (by decide +kernel), ok_of_toBool (by decide +kernel), ?_⟩
+  intro p hp
+  simp only [out, hMod, Module.eraseMetadata, List.map, List.zipIdx, List.zipIdx_cons,
+    List.mem_cons, List.not_mem_nil, or_false] at hp
+  subst hp
+  refine ⟨[.i32], [.i32], by decide +kernel, rfl, ?_⟩
+  show BodyB C₁ 1 (eraseHints hBody)
+  rw [erase_body]; exact typed
+
 def badBody : List BInstr := [.localGet 0, .hinted { branch := some true } (.brIf 0)]
 
 def badMod : Module := { hMod with code := [{ locals := [], body := badBody }] }
@@ -72,6 +93,9 @@ def badMod : Module := { hMod with code := [{ locals := [], body := badBody }] }
 meta section
 
 #guard checkModule hMod.eraseMetadata true == .ok && checkModule hMod true == .ok
+
+-- `checkMetadata` rejects the hint left in the payload.
+#guard (checkMetadata { out with payload := hMod }).toBool == false
 
 -- `hMod`'s body has a hint; its detached and erased forms do not.
 #guard (preorderList hBody).any isHintedNode &&

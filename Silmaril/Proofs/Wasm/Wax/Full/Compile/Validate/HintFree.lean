@@ -7,6 +7,7 @@ public import Silmaril.Wasm.Wax.Full.Compile.Validate.DeclBot.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.CompleteTail.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.Module.Defs
 import Silmaril.Wasm.Wax.Full.Compile.Validate.CompleteTry.Thms
+public import Silmaril.Wasm.Wax.Full.Compile.Validate.Metadata.Defs
 
 public section
 
@@ -170,5 +171,26 @@ theorem checkModule_eraseMetadata_ok_iff (m : Module) (cd : Bool) :
     simp only [Module.eraseMetadata, List.mem_map] at hc
     obtain ⟨c₀, -, rfl⟩ := hc
     exact ⟨c₀.body, rfl⟩
+
+/-- An output whose metadata is accepted has hint-free payload bodies. -/
+theorem payload_noHint_of_checkMetadata {o : Output} (h : checkMetadata o = .ok ()) :
+    ∀ c ∈ o.payload.code, ∀ j ∈ preorderList c.body, isHintedNode j = false := by
+  intro c hc j hj
+  have hall : (o.payload.code.all fun c => (preorderList c.body).all (!isHinted ·)) = true := by
+    cases hn : (o.payload.code.all fun c => (preorderList c.body).all (!isHinted ·))
+    · simp [checkMetadata, hn] at h
+    · rfl
+  have := List.all_eq_true.mp (List.all_eq_true.mp hall c hc) j hj
+  cases j <;> simp_all [isHinted, isHintedNode]
+
+/-- **The validity verdict of a metadata-checked output, characterized by `BodyB`.** -/
+theorem checkModule_ok_iff_bodyB_of_checkMetadata {o : Output} {cd : Bool}
+    (hm : checkMetadata o = .ok ()) :
+    checkModule o.payload cd = .ok ↔
+      (cd = true ∨ Proposal.customDescriptors ∉ o.payload.proposals) ∧
+      checkTypes o.payload.types = .ok () ∧
+      checkDecls o.payload (moduleCtx o.payload cd) = .ok () ∧
+      ∀ p ∈ o.payload.code.zipIdx, CodeTypedB o.payload cd p :=
+  checkModule_ok_iff_bodyB_noHint (payload_noHint_of_checkMetadata hm)
 
 end Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate

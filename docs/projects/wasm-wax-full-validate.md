@@ -412,10 +412,13 @@ code metadata (the text resolver and the binary decoder both do this). `detachHi
 and `eraseHints_noHint` show those bodies are hint-free, so `CompleteTry`'s module
 equivalence applies: `checkModule_ok_iff_bodyB_detached` takes "every body is a detached
 body" as its hypothesis, and `checkModule_eraseMetadata_ok_iff` holds for the
-metadata-erased payload of any module, with no hypothesis. `checkTypes` and `checkDecls`
-stay executable conditions. **Not proved yet:** that the resolver's and decoder's outputs
+metadata-erased payload of any module, with no hypothesis. For checked outputs,
+`checkModule_ok_iff_bodyB_of_checkMetadata` needs only `checkMetadata o = .ok ()`, which
+rejects hinted payload bodies (`payload_noHint_of_checkMetadata`). `checkTypes` and
+`checkDecls` stay executable conditions. **Not proved yet:** that the resolver's and decoder's outputs
 satisfy the detached-body hypothesis. `HintFree/Tests` validates the erased view of a
-module with a branch hint from a `BodyB` derivation.
+module with a branch hint, and the same payload as a checked output with the hint in its
+metadata, from a `BodyB` derivation.
 
 ## Metadata, separate from validity
 

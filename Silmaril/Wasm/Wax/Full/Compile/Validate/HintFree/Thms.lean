@@ -6,6 +6,7 @@ public import Silmaril.Wasm.Wax.Full.Compile.Target.Normalize.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.DeclBot.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.CompleteTail.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.Module.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Validate.Metadata.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.HintFree
 
 public section
@@ -22,6 +23,10 @@ both store `(detachHints b).1` as the body. Here:
   detached body.
 * `checkModule_eraseMetadata_ok_iff`: the equivalence for the metadata-erased payload
   `m.eraseMetadata` of **any** module, with no hypothesis.
+* `checkModule_ok_iff_bodyB_of_checkMetadata`: the equivalence for the payload of any
+  output whose metadata `checkMetadata` accepts; `checkMetadata` rejects hinted payload
+  bodies (`payload_noHint_of_checkMetadata`). This is the form for checked outputs
+  (`checkOutput`, `Compose`).
 
 `checkTypes` and `checkDecls` stay executable conditions on the right. **Not proved here:**
 that the resolver's and decoder's outputs satisfy the hypothesis of
@@ -58,5 +63,20 @@ theorem checkModule_eraseMetadata_ok_iff (m : Module) (cd : Bool) :
       checkDecls m.eraseMetadata (moduleCtx m.eraseMetadata cd) = .ok () ∧
       ∀ p ∈ m.eraseMetadata.code.zipIdx, CodeTypedB m.eraseMetadata cd p :=
   Proofs.Wasm.Wax.Full.Compile.Validate.checkModule_eraseMetadata_ok_iff m cd
+
+/-- An output whose metadata is accepted has hint-free payload bodies. -/
+theorem payload_noHint_of_checkMetadata {o : Output} (h : checkMetadata o = .ok ()) :
+    ∀ c ∈ o.payload.code, ∀ j ∈ preorderList c.body, isHintedNode j = false :=
+  Proofs.Wasm.Wax.Full.Compile.Validate.payload_noHint_of_checkMetadata h
+
+/-- **The validity verdict of a metadata-checked output, characterized by `BodyB`.** -/
+theorem checkModule_ok_iff_bodyB_of_checkMetadata {o : Output} {cd : Bool}
+    (hm : checkMetadata o = .ok ()) :
+    checkModule o.payload cd = .ok ↔
+      (cd = true ∨ Proposal.customDescriptors ∉ o.payload.proposals) ∧
+      checkTypes o.payload.types = .ok () ∧
+      checkDecls o.payload (moduleCtx o.payload cd) = .ok () ∧
+      ∀ p ∈ o.payload.code.zipIdx, CodeTypedB o.payload cd p :=
+  Proofs.Wasm.Wax.Full.Compile.Validate.checkModule_ok_iff_bodyB_of_checkMetadata hm
 
 end Silmaril.Wasm.Wax.Full.Validate
