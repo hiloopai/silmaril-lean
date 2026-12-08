@@ -105,8 +105,9 @@ theorem offset_rejected :
   rfl
 
 /- `num_rows`, both lengths 4 and both `total_bytes` 16, with `b` at 24: the
-   counts and layout agree, but `b`'s buffer would cover the metadata. It is
-   rejected before any value is read. -/
+   counts and layout agree, but `b`'s buffer would cover the metadata. Column
+   `b` is rejected before its own values are read; column `a` has already been
+   checked and read. -/
 def overrun : KBytes :=
   patch (patch (patch (patch (patch (patch fixture 56 4) 208 4) 128 4) 216 16) 136 16) 120 24
 

@@ -81,7 +81,8 @@ the 8-byte aligned contiguous cursor from offset 8, with
 `total_bytes = paddedLength (4 * num_rows)` and zero padding. The last buffer
 ends exactly at the metadata start. Values are little-endian two's-complement
 words read from those ranges, and rows are their transpose. The checker
-`readPlainInt32` confirms each buffer's bound before it reads values. Its
+`readPlainInt32` confirms each buffer's bound before it reads that column's
+values (earlier columns have already been read). Its
 soundness and completeness for `Wire` are proved in
 [`Int32/Thms.lean`](../../Silmaril/Formats/Feather/V1/Int32/Thms.lean). The
 metadata layer is still bound through the `readTableMetadata` result; there is

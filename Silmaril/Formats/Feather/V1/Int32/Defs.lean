@@ -135,8 +135,9 @@ def paddingZero (input : KBytes) (start count : Nat) : Bool :=
   (List.range (paddedLength (4 * count) - 4 * count)).all fun k =>
     input.read (start + 4 * count + k) 1 == 0
 
-/-- Checks one column against the cursor. It confirms the buffer ends at or
-before `limit` before reading any value. -/
+/-- Checks one column against the cursor. It confirms this column's buffer ends
+at or before `limit` before reading this column's values; earlier columns have
+already been read. -/
 def checkColumn (input : KBytes) (limit numRows index cursor : Nat) (column : Column) :
     Except ProfileError (List Int) := do
   let array := column.values
