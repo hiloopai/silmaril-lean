@@ -27,8 +27,10 @@ hard error (exit 2), never a skip. See docs/projects/wasm-wax-conformance.md.
 """
 
 import argparse
+import contextlib
 import copy
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -563,6 +565,21 @@ def tally(tag, res, checks, xfail, used, counts, problems):
             problems.append(f"FAIL {tag} {check}: {msg}")
 
 
+def case_class(before, after):
+    """The per-family class of one tested case, from the check counts before and after `tally`.
+
+    `partly-unchecked`: at least one check is unchecked (a recorded reference crash, nothing to
+    compare). Its other checks may still have failed or be expected failures; those stay in the
+    check-level counts. `agree`: every check the case reached passed. `disagree`: otherwise (a
+    failure, an expected failure or an XPASS). Unchecked checks and expected failures are never
+    counted as agreement."""
+    if after["unchecked"] > before["unchecked"]:
+        return "partly-unchecked"
+    if all(after[k] == before[k] for k in ("fail", "xfail", "xpass")):
+        return "agree"
+    return "disagree"
+
+
 CANDIDATE_CHECKS = ("accept", "core", "metadata", "validate", "wat")
 NA = "n/a"  # no reference output to compare with (a recorded reference crash)
 UNSUPPORTED = "unsupported"  # the candidate declined the input as outside its profile
@@ -662,11 +679,10 @@ def cmd_candidate(args):
                 row["tested"] += 1
                 before = dict(counts)
                 tally(tag, res, checks, xfail, used, counts, problems)
-                # A case agrees only when every check it reached passed: an expected failure, an
-                # XPASS or an unchecked check (a recorded reference crash) keeps it out.
-                if counts["unchecked"] > before["unchecked"]:
+                cls = case_class(before, counts)
+                if cls == "partly-unchecked":
                     row["unchecked"] += 1
-                elif all(counts[k] == before[k] for k in ("fail", "xfail", "xpass")):
+                elif cls == "agree":
                     row["agree"] += 1
                 profile[tag] = {c: ("pass" if res[c] is None else "n/a" if res[c] == NA else "fail: " + res[c])
                                 for c in checks if c in res}
@@ -733,7 +749,32 @@ def cmd_selftest(_args):
     sample = b"\x00asm\x01\x00\x00\x00" + b"\x00\x05\x04name" + b"\x01\x04\x01\x60\x00\x00"
     core, custom = split_custom(sample)
     assert core == b"\x00asm\x01\x00\x00\x00\x01\x04\x01\x60\x00\x00" and custom[0][0] == "name"
-    print(f"selftest ok: {checked} cases")
+    # Per-case classification: tally, then case_class, on synthetic candidate results.
+    def classify(res, xf):
+        counts = {"pass": 0, "xfail": 0, "fail": 0, "xpass": 0, "unchecked": 0}
+        with contextlib.redirect_stdout(io.StringIO()):
+            tally("f/c.wax", res, CANDIDATE_CHECKS, xf, set(), counts, [])
+        return case_class(dict.fromkeys(counts, 0), counts), counts
+    ok = dict.fromkeys(CANDIDATE_CHECKS)
+    wat_listed = {("f/c.wax", "wat"): "limit"}
+    for name, res, xf, want_cls, want in [
+        ("all pass", ok, {}, "agree", {"pass": 5}),
+        ("expected failure", dict(ok, wat="differs"), wat_listed, "disagree", {"pass": 4, "xfail": 1}),
+        ("XPASS", ok, wat_listed, "disagree", {"pass": 4, "xpass": 1}),
+        ("failure", dict(ok, core="differs"), {}, "disagree", {"pass": 4, "fail": 1}),
+        ("unchecked", dict(ok, core=NA, metadata=NA, wat=NA), {}, "partly-unchecked", {"pass": 2, "unchecked": 3}),
+        ("unchecked and failure", dict(ok, core=NA, validate="invalid"), {}, "partly-unchecked",
+         {"pass": 3, "fail": 1, "unchecked": 1}),
+        ("unchecked and expected failure", dict(ok, core=NA, wat="differs"), wat_listed, "partly-unchecked",
+         {"pass": 3, "xfail": 1, "unchecked": 1}),
+        ("not reached", {"accept": "differs"}, {}, "disagree", {"fail": 1}),
+    ]:
+        cls, counts = classify(res, xf)
+        got = {k: v for k, v in counts.items() if v}
+        if (cls, got) != (want_cls, want):
+            print(f"FAIL selftest: classification of '{name}': {cls} {got}, expected {want_cls} {want}")
+            return 1
+    print(f"selftest ok: {checked} cases, 8 classification cases")
     return 0
 
 

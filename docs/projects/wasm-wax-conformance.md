@@ -163,8 +163,10 @@ that matches no case. The summary line counts `pass`, `xfail`, `fail`, `xpass` a
   groups:
   - 449 cases pass every check;
   - 21 cases have one expected failure each, all of them declared `wat` limits;
-  - 1 case, `memory-data/crash_drop_block_segment.wax`, has 3 `unchecked` checks, because the
-    reference crashes on it and there is no output to compare with.
+  - 1 case has at least one `unchecked` check. A case in this group may also have failing
+    checks; those are counted at the check level. This one,
+    `memory-data/crash_drop_block_segment.wax`, has 3 unchecked checks (core, metadata, wat)
+    because the reference crashes on it. Its other two checks pass.
 
   At the check level the run counts 1343 passing checks, 21 expected failures, 3 unchecked
   checks and no failures. Unchecked checks and expected failures are never counted as passes.
@@ -189,9 +191,13 @@ with a matching stderr line is then counted as `unsupported`:
 The run prints, per family:
 - the cases, the unsupported cases and the tested cases;
 - the cases that pass every check they reach;
-- the cases with at least one `unchecked` check.
+- the cases with at least one `unchecked` check ("partly-unchecked"). Such a case may also have
+  failures or expected failures; they appear in the check-level counts, not in this column.
 
-A case with an expected failure, an XPASS or an unchecked check is not counted as agreeing. `--profile-out FILE` writes the outcome of every case as JSON.
+A case with an expected failure, an XPASS or an unchecked check is not counted as agreeing.
+`harness.py selftest` checks this classification on synthetic results, including a case with
+both unchecked and failing checks. `--profile-out FILE` writes the outcome of every case as
+JSON.
 
 #### Wax Core Fragment (`wax-lean`)
 
@@ -439,8 +445,8 @@ is not read as covering a family.
 | family | corpus (`wax-full-lean`) | proved, with the hypotheses in the linked section |
 |---|---|---|
 | lexical, utf8, strings | tested | Lexical only: `Text.Escape` (`stringLit_quoteBytes`, `runAtom3_idSpelling`), `Wat.Image.imageOf_sound` ([text](wasm-wax-full-text.md)). No theorem that the parser is complete or correct for the whole language; the source round trip below covers rendered text of closed models only. |
-| literals, operators, locals-globals | tested | Closed `Decompile/Param` models: constants, operator trees (rotations excluded, except in the `if` model and the source round trip below), declared locals, `local.set`/`tee`, constant globals ([decompile](wasm-wax-decompile.md)). They assume the fuel bound `depth + 2 ≤ Lower.dispatchFuel` and size bounds below `2^32`. |
-| control | tested | Value-typed `block` and one all-`i32` `if`, rotations included: `lowerIT_of_all` (#9746), and `compile_ite_of_parse_all`, `compile_iModText_all` and `compile_roundTrip_ite_all` (`Param.IteWriterAll`, #9761). The round trip proves **decode equality**: any input bytes that `Encodes` the model compile back to bytes with the same `decodeModule` result. It does **not** prove byte identity, since an input in a non-canonical encoding comes back canonical. Byte identity is proved only as the encoder-bytes fixpoint `bMod_bytes_fixpoint`, for rotation-free `BTree` bodies without `if`. The remaining hypotheses are `iDepth + 2 ≤ Lower.dispatchFuel` and a code section below `2^32` bytes. No proof covers loops, `br`, `br_table`, `dispatch`, `match` or `return`. |
+| literals, operators, locals-globals | tested | Closed `Decompile/Param` models: constants, operator trees (rotations excluded, except in the `if` model and the source round trip below), declared locals, `local.set`/`tee`, constant globals ([decompile](wasm-wax-decompile.md)). Most assume the fuel bound `depth + 2 ≤ Lower.dispatchFuel` and size bounds below `2^32`. One proves canonicalization without premises: `gConstI32_bytesClosed_encoded` (`Param.PipelineBytes`, #9786). For the immutable `i32` constant-global module, any bytes that decode to it pass through decompile, render, `parseString`, `compileCore` and `encodeModule?` to exactly `canonical? bytes`. That theorem is stated for `compileCore` and `encodeModule?`, not for `Pipeline.compile`. |
+| control | tested | Value-typed `block` and one all-`i32` `if`, rotations included: `lowerIT_of_all` (#9746), and `compile_ite_of_parse_all`, `compile_iModText_all` and `compile_roundTrip_ite_all` (`Param.IteWriterAll`, #9761). The round trip proves **decode equality** only. For any input bytes that `Encodes` the model, production `Pipeline.compile` gives the writer's explicit bytes `frameBytes (itBodyBytes c a b)`, whose `decodeModule` result equals the input's. The theorem relates output to input only through `decodeModule`. It states neither byte identity with the input nor that the output is the input's canonical encoding. In this family, byte identity is proved only for bytes the encoder itself produced: the fixpoint `bMod_bytes_fixpoint`, for rotation-free `BTree` bodies without `if`. It goes through `compileCore` and `encodeModule?`, not `Pipeline.compile`. The remaining hypotheses are `iDepth + 2 ≤ Lower.dispatchFuel` and a code section below `2^32` bytes. No proof covers loops, `br`, `br_table`, `dispatch`, `match` or `return`. |
 | source text (render, lex, parse) | tested | `parseString_render_mixedFn` and `parseBytes_render_mixedFn` (`Param.FnBodyRoundTrip`, #9770). Modules with any number of functions round-trip through production `Render.render`, `lex` and `parseString`, up to locations, alongside the other round-trip fields. Each function body is any non-empty list of `BTree` statements (rotations and nested blocks included) and result-valued `if`s. This is a round trip of the renderer's own layout, not parser completeness: it says nothing about other layouts, comments, or the constructors listed in that module's `Thms.lean` header. |
 | functions | tested | Direct calls in closed `Param` models (`KTrees`, the reified-operand calls), only. |
 | conditional | tested | `Conditions.Thms` and `DashD.Thms` (`compile_full`): exploring configurations, and `-D` specialization up to the lowering ([lowering](wasm-wax-full-lowering.md#unresolved-conditionals)). No theorem composes them with a proved lowering model. |
