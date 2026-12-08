@@ -62,7 +62,7 @@ theorem bind_first_sSup (S : Set (Catastrophic α)) (f : α → Catastrophic β)
       have hS_ne_top : ⊤ ∉ S := fun h => hall ⊤ h (bind_top f)
       -- bind (sSup S) f ≠ ⊤
       have hbind_ne_top : bind (sSup S) f ≠ ⊤ := by
-        simp only [bind_eq_top_iff]
+        rw [Ne, bind_eq_top_iff (sSup S) f]
         push_neg
         refine ⟨sSup_ne_top_of_not_top_mem hS_ne_top, ?_⟩
         intro a ha
@@ -142,7 +142,7 @@ private theorem constZero_sat_set :
       -- hbot: ↑s = ⊥, so bind ↑s constZero = bind ⊥ constZero = ⊥
       rw [hbot, bind_bot] at h
       -- h : defined {0} ≤ ⊥
-      exact absurd h (by simp)
+      exact absurd (le_bot_iff.mp h) ((defined_ne_bot_iff {0}).mpr (Set.singleton_nonempty 0))
     · -- ↑s ≠ ⊥ → (defined {0} ≤ bind ↑s constZero)
       intro hne
       have hs : s ≠ ∅ := fun he => hne (he ▸ rfl)

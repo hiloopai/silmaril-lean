@@ -130,14 +130,14 @@ theorem leTarget_of_le [Preorder (m α)] [Preorder (m β)] {f : α → m β}
 
 /-- `notTop` is **down-closed**: an input below a safe one is safe.
 Requires monotonicity of `(· >>= f)` and an `OrderTop` on `m β`. -/
-theorem notTop_of_le [Preorder (m α)] [Preorder (m β)] [OrderTop (m β)] {f : α → m β}
+theorem notTop_of_le [Preorder (m α)] [PartialOrder (m β)] [OrderTop (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {x y : m α} (hxy : x ≤ y) (hy : notTop f y) : notTop f x :=
   fun h => hy (eq_top_iff.mpr (h ▸ hbind x y hxy))
 
 /-- `notBottom` is **up-closed**: an input above a non-trivial one remains non-trivial.
 Requires monotonicity of `(· >>= f)` and an `OrderBot` on `m β`. -/
-theorem notBottom_of_le [Preorder (m α)] [Preorder (m β)] [OrderBot (m β)] {f : α → m β}
+theorem notBottom_of_le [Preorder (m α)] [PartialOrder (m β)] [OrderBot (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {x y : m α} (hxy : x ≤ y) (hx : notBottom f x) : notBottom f y :=
   fun h => hx (eq_bot_iff.mpr (h ▸ hbind x y hxy))
@@ -150,13 +150,13 @@ theorem geTarget_of_le [Preorder (m α)] [Preorder (m β)] {f : α → m β}
   hx.trans (hbind x y hxy)
 
 /-- `notUB ub` is down-closed when `ub = ⊤`. Equivalent to `notTop_of_le`. -/
-theorem notUB_top_of_le [Preorder (m α)] [Preorder (m β)] [OrderTop (m β)] {f : α → m β}
+theorem notUB_top_of_le [Preorder (m α)] [PartialOrder (m β)] [OrderTop (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {x y : m α} (hxy : x ≤ y) (hy : notUB ⊤ f y) : notUB ⊤ f x :=
   notTop_of_le hbind hxy hy
 
 /-- `notUB ub` is up-closed when `ub = ⊥`. Equivalent to `notBottom_of_le`. -/
-theorem notUB_bot_of_le [Preorder (m α)] [Preorder (m β)] [OrderBot (m β)] {f : α → m β}
+theorem notUB_bot_of_le [Preorder (m α)] [PartialOrder (m β)] [OrderBot (m β)] {f : α → m β}
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     {x y : m α} (hxy : x ≤ y) (hx : notUB ⊥ f x) : notUB ⊥ f y :=
   notBottom_of_le hbind hxy hx
