@@ -44,10 +44,10 @@ theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
   have hb' := lowerAt_bTree L T hb n (by omega) st hloc
   have haLoop : ((List.mapM.loop (lowerAt (lanesWith L) n) [ai] []).run T).run st =
       .ok ([btTcode .i32 a], st) :=
-    mapM_loop_one_run _ _ _ _ _ ha'
+    mapM_loop_one_run _ _ _ _ _ (btTcode .i32 a) ha'
   have hbLoop : ((List.mapM.loop (lowerAt (lanesWith L) n) [bi] []).run T).run st =
       .ok ([btTcode .i32 b], st) :=
-    mapM_loop_one_run _ _ _ _ _ hb'
+    mapM_loop_one_run _ _ _ _ _ (btTcode .i32 b) hb'
   let I : TypedInstr := .mk (.if_ none ⟨[], [Convert.numType (.int .i32)]⟩
     ci ⟨[ai], la⟩ (some ⟨[bi], lb⟩)) info {}
   have hm (h : LowerHooks) : ((Methods.lane.run h I).run T).run st = .ok (none, st) := by
@@ -64,6 +64,8 @@ theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
     rfl
   have howns : Control.owns I.desc = true := by
     rfl
+  have hpush : (pushLabel none).run T st = .ok ((), st) := by
+    simp [pushLabel, hret]
   change ((lowerAt (lanesWith L) (n + 1) I).run T).run st = _
   simp only [lowerAt, lowerDescWith, Instr.desc, Instr.info, Instr.hints]
   simp only [I, howns, ↓reduceIte]
@@ -75,7 +77,7 @@ theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
     MonadStateOf.modifyGet, StateT.modifyGet, hc', ha', hb', btTcode, tval,
     Convert.numType, attachHintsLast, hret, forIn, ForIn.forIn, List.forIn_cons,
     List.forIn_nil, List.mapM, List.mapM_cons, List.mapM_nil, Option.map, mapM_loop_one,
-    mapM_loop_one_run, haLoop, hbLoop, howns, hm, hmem, hsimd, hgc, hh,
+    mapM_loop_one_run, haLoop, hbLoop, howns, hpush, hm, hmem, hsimd, hgc, hh,
     hcalls]
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.IteTopLower
