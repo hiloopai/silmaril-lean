@@ -271,6 +271,18 @@ no side condition. `TypeSectionCore/Tests` derives `TypeSectionOkC` for a descri
 for a struct subtype that adds a field (reading its supertype match as `CoreSuperOk`), and
 refutes it for a dropped field and for an unrelated field type.
 
+### Abstract and defined-type subtyping, declaratively (`SubtypeDecl`)
+
+`absSub_iff` proves that the abstract heap-type table `absSub` decides `AbsSub`: the
+specification's direct edges, closed under reflexivity and transitivity. It holds for all heap
+types, with no premise. For defined types, `defSub_iff_of_descends` gives
+`E.defSub x y = true ↔ ∃ z, Up E x z ∧ E.eqv z y = true`, the declared-supertype traversal
+(`SubLaws`' `Up`) to a type the checker's `eqv` relates to `y`. Its premise `Descends E x` is
+scoped to the chain from `x`: every declared parent is smaller. `descends_of_checkTypes` shows a
+passing `checkTypes gs` gives it for every type of `TypeEnv.ofGroups gs`. The premise is
+needed: `SubtypeDecl/Tests` gives an increasing chain where the path exists and `defSub` is
+`false`, kernel-checked. `heapSub`, `refSub` and `valSub` are not characterized yet.
+
 ### Declarations, declaratively (`DeclSection`)
 
 `DeclSection.Defs` gives judgements for the declaration check `checkDecls`, and
