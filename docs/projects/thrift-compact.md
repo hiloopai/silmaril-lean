@@ -61,8 +61,23 @@ offset on success. They can run on a bounded metadata region supplied as
 | `readVarint_ok_iff`, `readSigned_ok_iff` | Characterize successful reads by the wire relation, width, and exact consumed prefix. |
 | `readSigned_encodeSigned?`, `readBinary_ok_iff` | Recover every encoded in-range signed value at an arbitrary offset, and characterize binary reads by the bounded length and exact source slice. |
 
-Recursive collection and struct traversal, skipping unknown field payloads,
-schema validation, and all writers except the signed integer encoder remain
+## Declarative struct wire
+
+[`Wire/Defs`](../../Silmaril/Formats/ThriftCompact/Wire/Defs.lean) states struct
+bytes relationally over `VarintWire`. `FieldsWire mode previous bytes fields`
+says that `bytes` is one field sequence through STOP. `fields` lists its `Value`
+tree in wire order: inline booleans, `i16`/`i32`/`i64`, binary and nested
+structs. Field headers may be short or long form. Doubles, UUIDs, `i8` and
+collections are outside this grammar. `Fits limits fields` states the
+traversal limits.
+
+[`Wire/Thms`](../../Silmaril/Formats/ThriftCompact/Wire/Thms.lean) proves
+`readStruct_wire`: within the limits, `Traversal.readStruct` consumes exactly
+those bytes. It returns one span per field, and each span holds that field's
+payload. The theorem is soundness only, because the reader also accepts values
+outside the grammar.
+
+Schema validation, and all writers except the signed integer encoder remain
 outside this slice. RPC envelopes, Parquet file framing, compression, and
 table APIs are outside this layer.
 

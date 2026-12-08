@@ -27,6 +27,7 @@ lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Formats.JsonPoin
 | [`jq` 1.8.1 query language (core, macros & `jq_eval`)](jq-query.md) | `Silmaril.Formats.Jq`: `parse`/`compile`/`eval`/`run`, ordered `Outcome`, direct `Expr`, `Lean.Json` & `Json.Tree.Rfc` carriers, exact `Num`, scoped `jq"..."`/`jq_cert"..."`, `jq_eval`, cache reuse, and `@[jq_eval]` hooks |
 | [`jq` 1.8.1 CLI institution specification](jq-cli.md) | `Silmaril.Cli.Jq` & `Silmaril.Apps.Jq`: option parsing/normalization, exit codes, pure `Backend` (`runFilter` & optional `runFilterStream`), `JsonCodec` reference codec, concrete `Apps.Jq` bridge, and `L1`/`L2`/`L3` levels |
 | [Unified JSON & SQLite JSONB querying](sqlite-json-and-jsonb.md) | `Silmaril.Formats.JsonQuery` (`.SqlitePath`, `.Jsonb`): RFC 6901, SQLite 3.54.1 JSON path, and `jq` 1.8.1 over RFC 8259 JSON and SQLite JSONB, checked commutation theorems, examples, and documented parity limits |
+| [Categories of JSON variants, formats, and relational interpreters](categories-and-interpreters.md) | `Silmaril.Formats.JsonQuery.Category` & `.Adapters`: `JsonVariant`, `JsonFormat`, joint `PathObs`/`ByteObs` separation, bounded RFC JSON ↔ strict SQLite JSONB format morphisms, relational interpreter graphs, and `jq` path-support limits |
 
 ## Quick chooser: which JSON flavor should I use?
 

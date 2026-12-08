@@ -20,9 +20,12 @@ What production `Convert.decompile` does with the export section, stated exactly
   their relative order; there is no condition on names.
 * **Up to reordering.** When `fieldTargets m` has no duplicates, `loweredExports` is a
   permutation of the export section iff every export targets an element of `fieldTargets m`
-  (`loweredExports_perm_iff`). Exports of tables, memories and tags, and exports of indices
-  beyond the imported and defined functions and globals, are not in `fieldTargets m`: they are
-  dropped by `loweredExports`, so such modules are excluded by the hypothesis.
+  (`loweredExports_perm_iff`). Exports of tables and tags, exports of function and global
+  indices beyond the imported and defined ones, and memory exports with index at least
+  `m.memories.length`, are not in `fieldTargets m`: they are dropped by `loweredExports`, so such
+  modules are excluded by the hypothesis. The memory targets are numbered from `0` without the
+  offset of memory imports, so outside the supported no-memory-import domain a memory target need
+  not be an actual defined memory.
 * **Representative.** Under the same hypotheses `withFieldOrderExports m` passes the check and its
   export section is a permutation of `m`'s (`withFieldOrderExports_inFieldOrder`,
   `withFieldOrderExports_perm`). It is a different Core module exactly when `m` fails the check
@@ -30,16 +33,17 @@ What production `Convert.decompile` does with the export section, stated exactly
   encoder outputs are shown only for the concrete `b = 7` example in `ExportOrder.Tests`. No
   semantic or observational equivalence between the two is claimed. Passing the export check
   does not make `decompile` succeed: its other checks (input validation, imported start
-  function, memories, tables, data, element segments, tags, unsupported instructions) still
-  apply.
+  function, memory imports, tables, data, element segments, tags, unsupported instructions)
+  still apply.
 
 **When `fieldTargets m` has no duplicates.** Up to reordering, `fieldTargets m` is the function
-targets `idx 0, …, idx (nfi m + m.funcs.length - 1)` followed by the global targets
-`idx 0, …, idx (ngi m + m.globals.length - 1)` (`fieldTargets_perm`): `nfi` and `ngi` count
-exactly the function and global imports that `importTargets` numbers. Since `Convert.idx`
-reduces modulo `2^32`, `(fieldTargets m).Nodup` holds iff both index spaces fit:
-`nfi m + m.funcs.length ≤ 2^32` and `ngi m + m.globals.length ≤ 2^32`
-(`fieldTargets_nodup_iff`). The `_of_bounds` corollaries restate the sortedness, permutation and
+targets `idx 0, …, idx (nfi m + m.funcs.length - 1)`, the global targets
+`idx 0, …, idx (ngi m + m.globals.length - 1)` and the zero-based memory targets
+`idx 0, …, idx (m.memories.length - 1)`, one per defined memory (`fieldTargets_perm`): `nfi` and `ngi` count exactly
+the function and global imports that `importTargets` numbers. Since `Convert.idx` reduces
+modulo `2^32`, `(fieldTargets m).Nodup` holds iff all three index spaces fit:
+`nfi m + m.funcs.length ≤ 2^32`, `ngi m + m.globals.length ≤ 2^32` and
+`m.memories.length ≤ 2^32` (`fieldTargets_nodup_iff`). The `_of_bounds` corollaries restate the sortedness, permutation and
 representative theorems with these bounds in place of the `Nodup` hypothesis.
 
 The bounds are not derived from validation or decompile success. `Validation.ModuleOk` (which
@@ -108,45 +112,54 @@ theorem withFieldOrderExports_eq_self_iff (m : Wasm.Module) :
 
 /-! ## Index-space bounds -/
 
-/-- `fieldTargets m` up to reordering: all function targets, then all global targets. -/
+/-- `fieldTargets m` up to reordering: all function targets, then all global targets, then the
+zero-based memory targets (one per defined memory, without a memory-import offset). -/
 theorem fieldTargets_perm (m : Wasm.Module) :
     (fieldTargets m).Perm
       ((List.range (nfi m + m.funcs.length)).map (fun n => ExternIdx.func ⟨Convert.idx n⟩) ++
         (List.range (ngi m + m.globals.length)).map
-          (fun n => ExternIdx.global ⟨Convert.idx n⟩)) :=
+          (fun n => ExternIdx.global ⟨Convert.idx n⟩) ++
+        (List.range m.memories.length).map (fun n => ExternIdx.memory ⟨Convert.idx n⟩)) :=
   Proofs.Wasm.Wax.Full.Decompile.ExportOrder.fieldTargets_perm m
 
-/-- **No duplicate targets** exactly when the function and global index spaces fit in `2^32`. -/
+/-- **No duplicate targets** exactly when the function, global and memory index spaces fit in
+`2^32`. -/
 theorem fieldTargets_nodup_iff (m : Wasm.Module) :
     (fieldTargets m).Nodup ↔
-      nfi m + m.funcs.length ≤ 2 ^ 32 ∧ ngi m + m.globals.length ≤ 2 ^ 32 :=
+      nfi m + m.funcs.length ≤ 2 ^ 32 ∧ ngi m + m.globals.length ≤ 2 ^ 32 ∧
+        m.memories.length ≤ 2 ^ 32 :=
   Proofs.Wasm.Wax.Full.Decompile.ExportOrder.fieldTargets_nodup_iff m
 
 theorem fieldTargets_nodup_of_bounds (m : Wasm.Module) (hF : nfi m + m.funcs.length ≤ 2 ^ 32)
-    (hG : ngi m + m.globals.length ≤ 2 ^ 32) : (fieldTargets m).Nodup :=
-  (fieldTargets_nodup_iff m).mpr ⟨hF, hG⟩
+    (hG : ngi m + m.globals.length ≤ 2 ^ 32) (hM : m.memories.length ≤ 2 ^ 32) :
+    (fieldTargets m).Nodup :=
+  (fieldTargets_nodup_iff m).mpr ⟨hF, hG, hM⟩
 
 theorem exportsInFieldOrder_iff_sorted_of_bounds (m : Wasm.Module)
-    (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32) :
+    (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32)
+    (hM : m.memories.length ≤ 2 ^ 32) :
     ExportsInFieldOrder m ↔ (∀ e ∈ m.exports, e.index ∈ fieldTargets m) ∧
       m.exports.Pairwise fun a b => targetRank m a.index ≤ targetRank m b.index :=
-  exportsInFieldOrder_iff_sorted m (fieldTargets_nodup_of_bounds m hF hG)
+  exportsInFieldOrder_iff_sorted m (fieldTargets_nodup_of_bounds m hF hG hM)
 
 theorem loweredExports_perm_iff_of_bounds (m : Wasm.Module)
-    (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32) :
+    (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32)
+    (hM : m.memories.length ≤ 2 ^ 32) :
     (Convert.loweredExports m (nfi m) (ngi m)).Perm m.exports ↔
       ∀ e ∈ m.exports, e.index ∈ fieldTargets m :=
-  loweredExports_perm_iff m (fieldTargets_nodup_of_bounds m hF hG)
+  loweredExports_perm_iff m (fieldTargets_nodup_of_bounds m hF hG hM)
 
 theorem withFieldOrderExports_inFieldOrder_of_bounds (m : Wasm.Module)
-    (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32) :
+    (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32)
+    (hM : m.memories.length ≤ 2 ^ 32) :
     ExportsInFieldOrder (withFieldOrderExports m) :=
-  withFieldOrderExports_inFieldOrder m (fieldTargets_nodup_of_bounds m hF hG)
+  withFieldOrderExports_inFieldOrder m (fieldTargets_nodup_of_bounds m hF hG hM)
 
 theorem withFieldOrderExports_perm_of_bounds (m : Wasm.Module)
     (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32)
+    (hM : m.memories.length ≤ 2 ^ 32)
     (hE : ∀ e ∈ m.exports, e.index ∈ fieldTargets m) :
     (withFieldOrderExports m).exports.Perm m.exports :=
-  withFieldOrderExports_perm m (fieldTargets_nodup_of_bounds m hF hG) hE
+  withFieldOrderExports_perm m (fieldTargets_nodup_of_bounds m hF hG hM) hE
 
 end Silmaril.Wasm.Wax.Full.Decompile.ExportOrder

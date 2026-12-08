@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Wasm.Wax.Full.Compile.Validate.TypeSection.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Validate.TypeSectionDecl.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.DeclSection.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.CompleteTail.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.Metadata.Defs
@@ -15,7 +15,8 @@ public section
 `CompleteTry.checkModule_ok_iff_bodyB_noHint` characterizes the production module verdict
 `checkModule` by the proposal gate, `BodyB`-typed bodies (`CodeTypedB`) and two executable
 conditions, `checkTypes` and `checkDecls`. Here those two are replaced by their declarative
-judgements: `TypeSectionOk` (`TypeSection`, `checkTypes_ok_iff`) and `DeclsOk`
+judgements: `TypeSectionOkD` (`TypeSectionDecl`, `checkTypes_ok_iff_decl`: the type section
+with no Boolean subtyping inside) and `DeclsOk`
 (`DeclSection`, `checkDecls_ok_iff`, which needs the type section to pass; both sides of the
 equivalence provide it).
 
@@ -32,7 +33,8 @@ The hypothesis on the payload's bodies is explicit, one form per statement:
 Each is the corresponding `CompleteTry`/`HintFree` statement with the two sections rewritten,
 and holds for every module under its hypothesis; there is no further fragment condition, no
 fuel and no size bound. The remaining leaves are those of the judgements themselves
-(`TypeSection.Defs`, `DeclSection.Defs`), and `CodeTypedB` is unchanged.
+(`TypeSectionDecl.Defs`, `DeclSection.Defs`), and `CodeTypedB` is unchanged. Inside
+`TypeSectionOkD`, `E.eqv` is still the production canonical-class test.
 
 The resolver form takes `ProducerDetached.resolve_payload_detached` (the text resolver's
 payload bodies are detached) as given. The binary decoder's form,
@@ -51,7 +53,7 @@ theorem checkModule_ok_iff_decl_noHint {m : Module} {cd : Bool}
     (hh : ∀ c ∈ m.code, ∀ j ∈ preorderList c.body, isHintedNode j = false) :
     checkModule m cd = .ok ↔
       (cd = true ∨ Proposal.customDescriptors ∉ m.proposals) ∧
-      TypeSectionOk m.types ∧ DeclsOk m (moduleCtx m cd) ∧
+      TypeSectionOkD m.types ∧ DeclsOk m (moduleCtx m cd) ∧
       ∀ p ∈ m.code.zipIdx, CodeTypedB m cd p :=
   Proofs.Wasm.Wax.Full.Compile.Validate.ModuleDecl.checkModule_ok_iff_decl_noHint hh
 
@@ -60,7 +62,7 @@ theorem checkModule_ok_iff_decl_detached {m : Module} {cd : Bool}
     (hd : ∀ c ∈ m.code, ∃ b, c.body = (detachHints b).1) :
     checkModule m cd = .ok ↔
       (cd = true ∨ Proposal.customDescriptors ∉ m.proposals) ∧
-      TypeSectionOk m.types ∧ DeclsOk m (moduleCtx m cd) ∧
+      TypeSectionOkD m.types ∧ DeclsOk m (moduleCtx m cd) ∧
       ∀ p ∈ m.code.zipIdx, CodeTypedB m cd p :=
   Proofs.Wasm.Wax.Full.Compile.Validate.ModuleDecl.checkModule_ok_iff_decl_detached hd
 
@@ -68,7 +70,7 @@ theorem checkModule_ok_iff_decl_detached {m : Module} {cd : Bool}
 theorem checkModule_eraseMetadata_ok_iff_decl (m : Module) (cd : Bool) :
     checkModule m.eraseMetadata cd = .ok ↔
       (cd = true ∨ Proposal.customDescriptors ∉ m.eraseMetadata.proposals) ∧
-      TypeSectionOk m.eraseMetadata.types ∧
+      TypeSectionOkD m.eraseMetadata.types ∧
       DeclsOk m.eraseMetadata (moduleCtx m.eraseMetadata cd) ∧
       ∀ p ∈ m.eraseMetadata.code.zipIdx, CodeTypedB m.eraseMetadata cd p :=
   Proofs.Wasm.Wax.Full.Compile.Validate.ModuleDecl.checkModule_eraseMetadata_ok_iff_decl m cd
@@ -78,7 +80,7 @@ theorem checkModule_ok_iff_decl_of_checkMetadata {o : Output} {cd : Bool}
     (hm : checkMetadata o = .ok ()) :
     checkModule o.payload cd = .ok ↔
       (cd = true ∨ Proposal.customDescriptors ∉ o.payload.proposals) ∧
-      TypeSectionOk o.payload.types ∧ DeclsOk o.payload (moduleCtx o.payload cd) ∧
+      TypeSectionOkD o.payload.types ∧ DeclsOk o.payload (moduleCtx o.payload cd) ∧
       ∀ p ∈ o.payload.code.zipIdx, CodeTypedB o.payload cd p :=
   Proofs.Wasm.Wax.Full.Compile.Validate.ModuleDecl.checkModule_ok_iff_decl_of_checkMetadata hm
 
@@ -88,7 +90,7 @@ theorem checkModule_ok_iff_decl_of_resolve {opts : Resolve.Options} {m0 : Target
     {o : Output} {cd : Bool} (h : Resolve.module_ opts m0 = .ok o) :
     checkModule o.payload cd = .ok ↔
       (cd = true ∨ Proposal.customDescriptors ∉ o.payload.proposals) ∧
-      TypeSectionOk o.payload.types ∧ DeclsOk o.payload (moduleCtx o.payload cd) ∧
+      TypeSectionOkD o.payload.types ∧ DeclsOk o.payload (moduleCtx o.payload cd) ∧
       ∀ p ∈ o.payload.code.zipIdx, CodeTypedB o.payload cd p :=
   checkModule_ok_iff_decl_detached (resolve_payload_detached h)
 

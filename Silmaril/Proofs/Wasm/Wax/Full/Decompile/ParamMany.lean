@@ -165,14 +165,16 @@ theorem decompile_many (fs : List (String × BitVec 32)) (hlen : fs.length < 2 ^
       .ok [Convert.L (.type_ [Convert.L (Convert.ident (Convert.typeName 0),
         (⟨.func ⟨[], [.i32]⟩, none, true, none, none⟩ : Silmaril.Wasm.Wax.Full.SubType))])] := by
     with_unfolding_all rfl
-  have hempty : ((manyConstI32 fs).memories.isEmpty && (manyConstI32 fs).tables.isEmpty &&
+  have hmem : (manyConstI32 fs).memories = [] := rfl
+  have hempty : ((manyConstI32 fs).tables.isEmpty &&
       (manyConstI32 fs).data.isEmpty && (manyConstI32 fs).elems.isEmpty &&
       (manyConstI32 fs).tags.isEmpty) = true := rfl
   unfold Convert.decompile
   simp only [hv, foldModule_many, hnfi, himp, hglob, hstart, List.length_nil, List.filter_nil,
     loweredExports_of fs (manyConstI32 fs) himp hglob (by simp [manyConstI32]) rfl hlen,
-    beq_self_eq_true, htypes, hempty]
-  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.zipIdx_nil, List.mapM_nil]
+    beq_self_eq_true, htypes, hempty,
+    hmem, List.zipIdx_nil, List.map_nil, List.append_nil]
+  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.mapM_nil]
   rw [funcs_many fs hlen]
   rfl
 

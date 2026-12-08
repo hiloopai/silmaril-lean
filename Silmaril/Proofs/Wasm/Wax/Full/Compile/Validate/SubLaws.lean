@@ -29,11 +29,6 @@ theorem eqv_trans {x y z : Nat} (h₁ : E.eqv x y = true) (h₂ : E.eqv y z = tr
 theorem eqv_refl {x : Nat} (h : x < E.canon.size) : E.eqv x x = true := by
   rw [eqv_iff]; exact ⟨h, h, rfl⟩
 
-/-- Following declared supertypes. -/
-inductive Up (E : TypeEnv) : Nat → Nat → Prop
-  | refl (x : Nat) : Up E x x
-  | step {x s z : Nat} (h : E.sup? x = some s) (r : Up E s z) : Up E x z
-
 theorem Up.trans {x y z : Nat} (h₁ : Up E x y) (h₂ : Up E y z) : Up E x z := by
   induction h₁ with
   | refl => exact h₂
@@ -96,8 +91,8 @@ theorem defSub_trans (W : E.Wf) {x y w : Nat} (h₁ : E.defSub x y = true)
   rw [defSub_iff W] at *
   obtain ⟨z, hu, he⟩ := h₁
   obtain ⟨z', hu', he'⟩ := h₂
-  obtain ⟨z'', hu'', he''⟩ := hu'.transport W he
-  exact ⟨z'', hu.trans hu'', eqv_trans he'' he'⟩
+  obtain ⟨z'', hu'', he''⟩ := Up.transport W hu' he
+  exact ⟨z'', Up.trans hu hu'', eqv_trans he'' he'⟩
 
 theorem Up.kind (W : E.Wf) {x z : Nat} (h : Up E x z) : E.kindOf z = E.kindOf x := by
   induction h with
@@ -107,7 +102,7 @@ theorem Up.kind (W : E.Wf) {x z : Nat} (h : Up E x z) : E.kindOf z = E.kindOf x 
 theorem defSub_kind (W : E.Wf) {x y : Nat} (h : E.defSub x y = true) :
     E.kindOf y = E.kindOf x := by
   obtain ⟨z, hu, he⟩ := (defSub_iff W).mp h
-  rw [← (W.coherent _ _ he).1, hu.kind W]
+  rw [← (W.coherent _ _ he).1, Up.kind W hu]
 
 theorem eqv_defSub (W : E.Wf) {x y : Nat} (h : E.eqv x y = true) : E.defSub x y = true :=
   (defSub_iff W).mpr ⟨x, .refl x, h⟩

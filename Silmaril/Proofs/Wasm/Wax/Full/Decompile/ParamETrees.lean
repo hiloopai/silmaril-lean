@@ -619,13 +619,15 @@ theorem decompile_etrees (fs : List (String × EFnL)) (hlen : fs.length < 2 ^ 32
   have hstart : (etreesModL fs).start = none := rfl
   have hfl : (etreesModL fs).funcs.length = fs.length := by simp [etreesModL]
   have hlow := loweredExports_of fs (etreesModL fs) himp hglob hfl rfl hlen
-  have hempty : ((etreesModL fs).memories.isEmpty && (etreesModL fs).tables.isEmpty &&
+  have hmem : (etreesModL fs).memories = [] := rfl
+  have hempty : ((etreesModL fs).tables.isEmpty &&
       (etreesModL fs).data.isEmpty && (etreesModL fs).elems.isEmpty &&
       (etreesModL fs).tags.isEmpty) = true := rfl
   unfold Convert.decompile
   simp only [hv, foldModule_etrees fs hlen hb htys, hnfi, himp, hglob, hstart, List.length_nil,
-    List.filter_nil, hlow, beq_self_eq_true, types_fields, hempty]
-  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.zipIdx_nil, List.mapM_nil]
+    List.filter_nil, hlow, beq_self_eq_true, types_fields, hempty,
+    hmem, List.zipIdx_nil, List.map_nil, List.append_nil]
+  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.mapM_nil]
   rw [funcs_fields fs hlen hb htys]
   simp only [↓reduceIte, List.append_nil, etreesAstL]
 

@@ -249,8 +249,9 @@ The new adapters retain independently checked records under
 `batches/sqlite-*/checked-records.json`. The
 [hosted replay workflow][ci] runs the full replay on the exact PR head
 against one pinned matrix build and publishes both ledgers, checksums,
-logs and selected adapter artifacts. A pull request that only adds Lean
-modules the replay does not read skips it ([CI](../../docs/ci.md#sqlite-strict-replay)).
+logs and selected adapter artifacts. A pull request can skip replay when
+the only filtered changes add unread Lean modules or `README.md` files
+in module directories and no replay input changes ([CI](../../docs/ci.md#sqlite-strict-replay)).
 When a driver starts building or replaying another Lean module, add the
 module to [`roots.txt`](roots.txt): the replay fails while a module it
 built lies outside that list's import closure.

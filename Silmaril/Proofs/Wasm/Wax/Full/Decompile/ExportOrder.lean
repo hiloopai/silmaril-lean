@@ -278,6 +278,9 @@ abbrev funcT (n : Nat) : ExternIdx := .func ⟨Convert.idx n⟩
 /-- The global target of a raw index. -/
 abbrev globalT (n : Nat) : ExternIdx := .global ⟨Convert.idx n⟩
 
+/-- The memory target of a raw index. -/
+abbrev memT (n : Nat) : ExternIdx := .memory ⟨Convert.idx n⟩
+
 /-- The step of the `importTargets` fold. -/
 def importStep (acc : List ExternIdx × Nat × Nat) (im : Import) : List ExternIdx × Nat × Nat :=
   let (xs, nf, ng) := acc
@@ -354,9 +357,14 @@ theorem importTargets_perm (m : Wasm.Module) :
   rw [importTargets_eq, h, nfi_eq, ngi_eq, List.range_eq_range', List.range_eq_range']
   simpa using hp
 
-/-- `fieldTargets m` up to reordering: all function targets, then all global targets. -/
-theorem fieldTargets_perm (m : Wasm.Module) :
-    (fieldTargets m).Perm ((List.range (nfi m + m.funcs.length)).map funcT ++
+/-- The function and global targets, without the memory block. -/
+def fgTargets (m : Wasm.Module) : List ExternIdx :=
+  importTargets m ++
+    (List.range m.globals.length).map (fun i => ExternIdx.global ⟨Convert.idx (ngi m + i)⟩) ++
+    (List.range m.funcs.length).map (fun i => ExternIdx.func ⟨Convert.idx (nfi m + i)⟩)
+
+theorem fgTargets_perm (m : Wasm.Module) :
+    (fgTargets m).Perm ((List.range (nfi m + m.funcs.length)).map funcT ++
       (List.range (ngi m + m.globals.length)).map globalT) := by
   have hf : (List.range (nfi m + m.funcs.length)).map funcT =
       (List.range (nfi m)).map funcT ++
@@ -369,13 +377,33 @@ theorem fieldTargets_perm (m : Wasm.Module) :
     rw [List.range_add, List.map_append, List.map_map]
     rfl
   rw [hf, hg]
-  unfold fieldTargets
+  unfold fgTargets
   refine (((importTargets_perm m).append_right _).append_right _).trans ?_
   simp only [List.append_assoc]
   refine List.Perm.append_left _ ?_
   refine (List.perm_append_comm.append_left _).trans ?_
   simp only [← List.append_assoc]
   exact List.perm_append_comm.append_right _
+
+/-- `fieldTargets m` up to reordering: all function targets, then all global targets, then all
+memory targets. -/
+theorem fieldTargets_perm (m : Wasm.Module) :
+    (fieldTargets m).Perm ((List.range (nfi m + m.funcs.length)).map funcT ++
+      (List.range (ngi m + m.globals.length)).map globalT ++
+      (List.range m.memories.length).map memT) := by
+  have h := fgTargets_perm m
+  have he : fieldTargets m = importTargets m ++ memTargets m ++
+      ((List.range m.globals.length).map (fun i => ExternIdx.global ⟨Convert.idx (ngi m + i)⟩) ++
+        (List.range m.funcs.length).map (fun i => ExternIdx.func ⟨Convert.idx (nfi m + i)⟩)) := by
+    simp only [fieldTargets, List.append_assoc]
+  have hm : memTargets m = (List.range m.memories.length).map memT := rfl
+  rw [he, hm]
+  unfold fgTargets at h
+  rw [List.perm_iff_count] at h ⊢
+  intro a
+  have := h a
+  simp only [List.count_append] at this ⊢
+  omega
 
 /-- Raw indices `0, …, n - 1` stay distinct under `Convert.idx` exactly when `n ≤ 2^32`. -/
 theorem nodup_map_range_iff {k : Nat → ExternIdx}
@@ -397,14 +425,24 @@ theorem funcT_eq_iff (a b : Nat) : funcT a = funcT b ↔ a % 2 ^ 32 = b % 2 ^ 32
 theorem globalT_eq_iff (a b : Nat) : globalT a = globalT b ↔ a % 2 ^ 32 = b % 2 ^ 32 := by
   simp [globalT, Convert.idx, Fin.ext_iff, Idx.mk.injEq]
 
+theorem memT_eq_iff (a b : Nat) : memT a = memT b ↔ a % 2 ^ 32 = b % 2 ^ 32 := by
+  simp [memT, Convert.idx, Fin.ext_iff, Idx.mk.injEq]
+
 theorem fieldTargets_nodup_iff (m : Wasm.Module) :
     (fieldTargets m).Nodup ↔
-      nfi m + m.funcs.length ≤ 2 ^ 32 ∧ ngi m + m.globals.length ≤ 2 ^ 32 := by
-  rw [(fieldTargets_perm m).nodup_iff, List.nodup_append,
-    nodup_map_range_iff funcT_eq_iff, nodup_map_range_iff globalT_eq_iff]
+      nfi m + m.funcs.length ≤ 2 ^ 32 ∧ ngi m + m.globals.length ≤ 2 ^ 32 ∧
+        m.memories.length ≤ 2 ^ 32 := by
+  rw [(fieldTargets_perm m).nodup_iff, List.nodup_append, List.nodup_append,
+    nodup_map_range_iff funcT_eq_iff, nodup_map_range_iff globalT_eq_iff,
+    nodup_map_range_iff memT_eq_iff]
   constructor
-  · exact fun h => ⟨h.1, h.2.1⟩
-  · refine fun h => ⟨h.1, h.2, ?_⟩
-    simp
+  · exact fun h => ⟨h.1.1, h.1.2.1, h.2.1⟩
+  · refine fun h => ⟨⟨h.1, h.2.1, ?_⟩, h.2.2, ?_⟩
+    · simp
+    · intro a ha b hb hab
+      subst hab
+      obtain ⟨_, _, rfl⟩ := List.mem_map.mp hb
+      rcases List.mem_append.mp ha with ha | ha <;> obtain ⟨_, _, h⟩ := List.mem_map.mp ha <;>
+        cases h
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.ExportOrder
