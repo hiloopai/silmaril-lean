@@ -82,26 +82,24 @@ def freeInterpHom (A : MonadImpl I) : ImplHom (freeMonadImpl I) A where
     letI : MonadInterface I A.Monad := ⟨A.perform⟩
     FreeI.interp m
   isMonadMorphism :=
-    { pure_comm := fun a => by
-        let _ := A.instMonad; let _ := A.instLawful
-        let _ : MonadInterface I A.Monad := ⟨A.perform⟩
-        simp [FreeI.interp]
-      bind_comm := fun m f => by
-        let _ := A.instMonad; let _ := A.instLawful
-        let _ : MonadInterface I A.Monad := ⟨A.perform⟩
-        exact FreeI.interp_bind m f }
-  perform_comm := fun c => by
-    simp only [freeMonadImpl]
-    let _ := A.instMonad; let _ := A.instLawful
-    let _ : MonadInterface I A.Monad := ⟨A.perform⟩
-    simp [FreeI.interp, FreeI.perform_def]
+    letI : _root_.Monad A.Monad := A.instMonad
+    letI : @LawfulMonad A.Monad A.instMonad := A.instLawful
+    letI : MonadInterface I A.Monad := ⟨A.perform⟩
+    { pure_comm := fun a => by simp [FreeI.interp]
+      bind_comm := fun m f => FreeI.interp_bind m f }
+  perform_comm := fun c =>
+    letI : _root_.Monad A.Monad := A.instMonad
+    letI : @LawfulMonad A.Monad A.instMonad := A.instLawful
+    letI : MonadInterface I A.Monad := ⟨A.perform⟩
+    by simp only [freeMonadImpl]; simp [FreeI.interp, FreeI.perform_def]
 
 /-- The interpretation morphism is unique. -/
 theorem freeInterpHom_unique {A : MonadImpl I} (f : ImplHom (freeMonadImpl I) A) :
     f = freeInterpHom A := by
   apply ImplHom.ext; intro R; funext m
-  let _ := A.instMonad; let _ := A.instLawful
-  let _ : MonadInterface I A.Monad := ⟨A.perform⟩
+  letI : _root_.Monad A.Monad := A.instMonad
+  letI : @LawfulMonad A.Monad A.instMonad := A.instLawful
+  letI : MonadInterface I A.Monad := ⟨A.perform⟩
   exact interp_unique_monad
     (η := fun R m => f.map R m)
     (h_pure := fun a => f.isMonadMorphism.pure_comm a)

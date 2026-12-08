@@ -52,13 +52,13 @@ theorem restrict_comp (φ : I ⟶ J) (ψ : J ⟶ K) (M : StepModel K) :
 /-- `restrictFunctor (𝟙 I) = 𝟭 (StepModel I)`. -/
 theorem restrictFunctor_id :
     restrictFunctor (𝟙 I) = 𝟭 (StepModel I) := by
-  apply Functor.hext (fun _ => rfl)
+  apply Functor.hext (h_obj := fun M => rfl)
   intro M N f; exact heq_of_eq (StepHom.ext rfl)
 
 /-- `restrictFunctor (φ ≫ ψ) = restrictFunctor ψ ⋙ restrictFunctor φ`. -/
 theorem restrictFunctor_comp (φ : I ⟶ J) (ψ : J ⟶ K) :
     restrictFunctor (φ ≫ ψ) = restrictFunctor ψ ⋙ restrictFunctor φ := by
-  apply Functor.hext (fun _ => rfl)
+  apply Functor.hext (h_obj := fun M => rfl)
   intro M N f; exact heq_of_eq (StepHom.ext rfl)
 
 /-- The step function of a restricted model (definitional). -/
@@ -109,8 +109,7 @@ def restrictFunctor_id_natIso {I : Interface} :
     (fun A =>
       { hom :=
           { map             := fun _ x => x
-            isMonadMorphism := { pure_comm := fun _ => rfl
-                                 bind_comm := fun _ _ => rfl }
+            isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
             perform_comm    := fun c => by
               simp only [restrictFunctor, restrictHom, restrict,
                          Interface.id_cmdMap, Interface.id_replyMap]
@@ -118,8 +117,7 @@ def restrictFunctor_id_natIso {I : Interface} :
               simp }
         inv :=
           { map             := fun _ x => x
-            isMonadMorphism := { pure_comm := fun _ => rfl
-                                 bind_comm := fun _ _ => rfl }
+            isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
             perform_comm    := fun c => by
               simp only [restrictFunctor, restrictHom, restrict,
                          Interface.id_cmdMap, Interface.id_replyMap]
@@ -141,22 +139,20 @@ def restrictFunctor_comp_natIso {I J K : Interface} (φ : I ⟶ J) (ψ : J ⟶ K
     (fun A =>
       { hom :=
           { map             := fun _ x => x
-            isMonadMorphism := { pure_comm := fun _ => rfl
-                                 bind_comm := fun _ _ => rfl }
+            isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
             perform_comm    := fun c => by
               simp only [restrictFunctor, restrictHom, restrict,
                          Interface.comp_cmdMap, Interface.comp_replyMap,
-                         Functor.comp_obj, Functor.comp_map]
+                         Functor.comp_obj]
               let _ := A.instMonad; let _ := A.instLawful
               simp }
         inv :=
           { map             := fun _ x => x
-            isMonadMorphism := { pure_comm := fun _ => rfl
-                                 bind_comm := fun _ _ => rfl }
+            isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
             perform_comm    := fun c => by
               simp only [restrictFunctor, restrictHom, restrict,
                          Interface.comp_cmdMap, Interface.comp_replyMap,
-                         Functor.comp_obj, Functor.comp_map]
+                         Functor.comp_obj]
               let _ := A.instMonad; let _ := A.instLawful
               simp }
         hom_inv_id := ImplHom.ext (fun _ => rfl)
