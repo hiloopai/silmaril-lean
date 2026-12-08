@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.BNIL.VeIR
+public import Silmaril.Machine.BNIL.VeIRDraft
 
 public section
 
@@ -829,32 +830,43 @@ theorem veir_finishModule_namespace (setup body : VeIR.Output) (returnCount : Na
   exact ⟨blocks, build, (veir_buildBlockMap_sound _ _ build).1,
     veir_checkDefinitions_sound _ names checked, (veir_buildBlockMap_sound _ _ build).2.1⟩
 
-/-- This property applies to the CFG used by both the printer and `exec`,
-    after hoisting entry constants and appending all runtime blocks. -/
+/-- The exact admission facts checked by the active lowering, including its
+    static call graph, encoding limits and the actual assembled module. -/
+theorem translate_ok {c : VeIR.Plan.Config} {m : VeIRModule}
+    (lowered : VeIR.Plan.translate c = .ok m) :
+    c.layout.valid = true ∧ c.size < 2^60 ∧ c.calls.length < 2^55 ∧
+    c.p.validate = .ok () ∧ VeIR.Plan.checkSites c = true ∧
+    VeIR.Plan.assemble c.size c.output "boot" (VeIR.Plan.graph c) = .ok m := by
+  unfold VeIR.Plan.translate at lowered
+  by_cases valid : c.layout.valid = true
+  · simp only [valid, ite_true] at lowered
+    by_cases fits : (decide (c.calls.length < 2^55) && decide (c.size < 2^60)) = true
+    · simp only [fits, ite_true] at lowered
+      obtain ⟨⟨⟩, checked, rest⟩ := except_bind_ok lowered
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at fits
+      by_cases sites : VeIR.Plan.checkSites c = true
+      · exact ⟨valid, fits.2, fits.1, checked, sites, by simpa only [sites, ite_true] using rest⟩
+      · simp only [sites] at rest
+        cases rest
+    · simp only [fits] at lowered
+      cases lowered
+  · simp only [valid] at lowered
+    cases lowered
+
+/-- The printer and interpreter share the checked SSA and block namespaces. -/
 theorem veir_lower_namespace (p : Program) (layout : MemoryLayout) (calls : List Invocation)
     (capacity : Nat) (m : VeIRModule) (lowered : VeIR.lower p layout calls capacity = .ok m) :
     ∃ blocks, buildBlockMap m.blocks = .ok blocks ∧
       (m.blocks.toList.map (·.label)).Nodup ∧
       (m.blocks.toList.flatMap VeIRCore.Block.definitions).Nodup ∧
       (∀ b ∈ m.blocks.toList, blocks[b.label]? = some b) := by
-  unfold VeIR.lower at lowered
-  by_cases valid : layout.valid = true
-  · simp only [valid, ite_true] at lowered
-    by_cases fits : (decide (layout.totalSize < 2 ^ 63) && decide (capacity * 3 < 2 ^ 60) &&
-        decide (calls.length < 2 ^ 55)) = true
-    · simp only [fits, ite_true] at lowered
-      obtain ⟨_, _, todo⟩ := except_bind_ok lowered
-      obtain ⟨⟨result, body⟩, _, todo⟩ := except_bind_ok todo
-      by_cases small : (decide (body.nextSlot < 2 ^ 60) && decide (body.resumes.size < 2 ^ 64)) = true
-      · simp only [small, ite_true] at todo
-        obtain ⟨⟨_, setup⟩, _, finished⟩ := except_bind_ok todo
-        exact veir_finishModule_namespace setup body result.length m finished
-      · simp only [small] at todo
-        cases todo
-    · simp only [fits] at lowered
-      cases lowered
-  · simp only [valid] at lowered
-    cases lowered
+  obtain ⟨_, _, _, _, _, assembled⟩ := translate_ok lowered
+  unfold VeIR.Plan.assemble at assembled
+  obtain ⟨blocks, build, rest⟩ := except_bind_ok assembled
+  obtain ⟨names, checked, finalized⟩ := except_bind_ok rest
+  cases Except.ok.inj finalized
+  exact ⟨blocks, build, (veir_buildBlockMap_sound _ _ build).1,
+    veir_checkDefinitions_sound _ names checked, (veir_buildBlockMap_sound _ _ build).2.1⟩
 
 /-- Returning the same wire is stable under increasing the evaluator's fuel. -/
 theorem veir_execFrom_moreFuel (blocks : Blocks) (n fuel extra : Nat) (frame : VeIRCore.Frame)
