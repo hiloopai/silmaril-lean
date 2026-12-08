@@ -48,10 +48,9 @@ class MonadInterface (I : Interface) (M : Type → Type) [Monad M] : Type where
 
 /-! ## Bundled implementation -/
 
--- `structure MonadImpl` lives in module namespace `V2.MonadImpl`, so its full
--- name is `V2.MonadImpl.MonadImpl` (last segment duplicated).  The same applies
--- to every auto-generated field and to `toInstance` inside `namespace MonadImpl`.
--- Suppress the warning for the whole module with a file-level set_option.
+section
+
+-- Keep the public name `V2.MonadImpl.MonadImpl` and its projections.
 set_option linter.dupNamespace false
 
 /-- A bundled monadic implementation of interface `I`.
@@ -76,6 +75,8 @@ variable {I : Interface}
   @MonadInterface.mk I A.Monad A.instMonad A.perform
 
 end MonadImpl
+
+end
 
 /-! ## Monad morphism predicate -/
 

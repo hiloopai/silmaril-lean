@@ -109,19 +109,11 @@ def restrictFunctor_id_natIso {I : Interface} :
       { hom :=
           { map             := fun _ x => x
             isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
-            perform_comm    := fun c => by
-              simp only [restrictFunctor, restrictHom, restrict,
-                         Interface.id_cmdMap, Interface.id_replyMap]
-              let _ := A.instMonad; let _ := A.instLawful
-              simp }
+            perform_comm    := fun c => restrict_id_perform A c }
         inv :=
           { map             := fun _ x => x
             isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
-            perform_comm    := fun c => by
-              simp only [restrictFunctor, restrictHom, restrict,
-                         Interface.id_cmdMap, Interface.id_replyMap]
-              let _ := A.instMonad; let _ := A.instLawful
-              simp }
+            perform_comm    := fun c => (restrict_id_perform A c).symm }
         hom_inv_id := ImplHom.ext (fun _ => rfl)
         inv_hom_id := ImplHom.ext (fun _ => rfl) })
     (fun _ => ImplHom.ext (fun _ => rfl))
@@ -139,21 +131,11 @@ def restrictFunctor_comp_natIso {I J K : Interface} (φ : I ⟶ J) (ψ : J ⟶ K
       { hom :=
           { map             := fun _ x => x
             isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
-            perform_comm    := fun c => by
-              simp only [restrictFunctor, restrictHom, restrict,
-                         Interface.comp_cmdMap, Interface.comp_replyMap,
-                         Functor.comp_obj]
-              let _ := A.instMonad; let _ := A.instLawful
-              simp }
+            perform_comm    := fun c => restrict_comp_perform φ ψ A c }
         inv :=
           { map             := fun _ x => x
             isMonadMorphism := IsMonadMorphism.id (instM := A.instMonad)
-            perform_comm    := fun c => by
-              simp only [restrictFunctor, restrictHom, restrict,
-                         Interface.comp_cmdMap, Interface.comp_replyMap,
-                         Functor.comp_obj]
-              let _ := A.instMonad; let _ := A.instLawful
-              simp }
+            perform_comm    := fun c => (restrict_comp_perform φ ψ A c).symm }
         hom_inv_id := ImplHom.ext (fun _ => rfl)
         inv_hom_id := ImplHom.ext (fun _ => rfl) })
     (fun _ => ImplHom.ext (fun _ => rfl))
