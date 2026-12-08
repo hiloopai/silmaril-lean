@@ -74,7 +74,7 @@ def encodeStream : Stream → Ast
                   modEntries mods)
   | .shorthand expr => jsonString expr
 where
-  modEntries (mods : StreamModifiers) : List (String × Option Ast) :=
+  modEntries (mods : StreamModifiers Stream) : List (String × Option Ast) :=
     [("between", mods.between.map fun bs =>
         jsonArray (bs.map encodeStream)),
      ("consume", mods.consume.map jsonBool),

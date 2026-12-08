@@ -105,11 +105,16 @@ inductive MarkTypeFilter where
 
 /-- Common stream modifiers shared by all three stream forms.
 Expression filters are carried as opaque strings (Vega expression
-syntax is not parsed). -/
-structure StreamModifiers where
+syntax is not parsed).
+
+Parametrized over the stream type `S` to break the mutual dependency:
+`StreamModifiers S` is defined before `Stream`, then `Stream`
+instantiates it as `StreamModifiers Stream` (a standard Lean 4 nested
+inductive pattern). -/
+structure StreamModifiers (S : Type) where
   /-- Bracket streams: the event fires only while between the two
   bracketing streams' most recent events. -/
-  between : Option (List Stream) := none
+  between : Option (List S) := none
   /-- Whether the event's default action is consumed (prevented). -/
   consume : Option Bool := none
   /-- Debounce delay in milliseconds. -/
@@ -139,11 +144,11 @@ Vega runtime does it; this formalization does not claim to). -/
 inductive Stream where
   | event (type : EventType)
           (source : Option EventSource := none)
-          (modifiers : StreamModifiers := {})
+          (modifiers : StreamModifiers Stream := {})
   | derived (inner : Stream)
-            (modifiers : StreamModifiers := {})
+            (modifiers : StreamModifiers Stream := {})
   | merge (streams : List Stream)
-          (modifiers : StreamModifiers := {})
+          (modifiers : StreamModifiers Stream := {})
   | shorthand (expr : String)
   deriving Repr
 
