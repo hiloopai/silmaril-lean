@@ -10,6 +10,8 @@ Structural theorems about the selection runtime semantics, including:
 - Evaluation determinacy for parameter predicates
 - Empty-policy interaction
 - Predicate algebra properties
+- Pluggable evaluator specialization (`evalPredicateLeafWith_opaque`)
+- Explicit unknown parameter outcomes
 - Task-namespaced open goals for step function
 - Checked example transitions with concrete data
 
@@ -19,6 +21,16 @@ The examples use `String` fields and `Unit` as a trivial `Temporal`
 type (no datetime values needed for structural semantics checks).
 Each example constructs a concrete trace and checks the resulting
 store state and predicate outcomes by `simp`.
+
+## Coverage disclaimer
+
+The checked examples verify specific concrete scenarios.  They do NOT
+constitute full case coverage.  Untested paths include:
+- `evalPredicateCompWith` with non-opaque env on compound predicates
+- `resolveMatch` with interval states across >2 views
+- `evalRichChannelDefWith` with custom env
+- Mixed variable/selection param stores with partial unknowns
+- Interaction of `PredicateEnv` with Kleene short-circuit semantics
 
 ## Direct elaboration
 
@@ -202,6 +214,30 @@ the *predicate* test.  Do not collapse disjoint per-unit ranges to
 their bounding box for data-row filtering. -/
 def resolveMatch_intersect_correct : Prop :=
   True  -- structural: verified by checked examples below
+
+/-- `evalPredicateCompWith .opaque` agrees with `evalPredicateComp`.
+Requires nested induction on `PredicateComp` / `List (PredicateComp)`.
+The leaf-level specialization is proved below as
+`evalPredicateLeafWith_opaque`. -/
+def evalPredicateCompWith_opaque_agrees : Prop :=
+  ∀ {F Temporal : Type} [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (store : SelectionStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    (pred : PredicateComp F Temporal),
+    evalPredicateCompWith .opaque store datum pred =
+    evalPredicateComp store datum pred
+
+/-- `evalConditionTestWith .opaque` agrees with `evalConditionTest`.
+Depends on `evalPredicateCompWith_opaque_agrees`. -/
+def evalConditionTestWith_opaque_agrees : Prop :=
+  ∀ {F Temporal : Type} [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (store : SelectionStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    (ct : ConditionTest F Temporal),
+    evalConditionTestWith .opaque store datum ct =
+    evalConditionTest store datum ct
 
 end Task
 
@@ -584,5 +620,132 @@ theorem example_inBound_incExc :
 theorem example_inBound_excExc_lo :
     inBound (nv 50) (nv 50) (nv 100) .excExc = false := by
   simp [inBound, nv, CellValueOrd.compare]
+
+/-! ## Pluggable evaluator specialization -/
+
+variable {F Temporal : Type} [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal] in
+/-- **Specialization theorem:** the opaque environment recovers exactly
+the base `evalPredicateLeaf` for all predicate kinds.
+
+This is the core correctness property of the pluggable evaluator:
+when no custom evaluator is provided (`PredicateEnv.opaque = {}`),
+the behavior is identical to the hardcoded opaque version.
+
+Proof: each `Predicate` constructor reduces to `rfl` because the
+opaque env's default callbacks (`fun _ => none`, `fun _ _ => none`)
+match the hardcoded `none` returns in `evalPredicateLeaf`. -/
+theorem evalPredicateLeafWith_opaque
+    (store : SelectionStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    (pred : Predicate F Temporal) :
+    evalPredicateLeafWith .opaque store datum pred =
+    evalPredicateLeaf store datum pred := by
+  cases pred <;> rfl
+
+/-! ### Checked example: custom `PredicateEnv` -/
+
+/-- A custom environment that evaluates `fieldValid` by checking if
+the datum contains the field with a non-null value. -/
+private def validityEnv : PredicateEnv String Unit where
+  evalFieldPred
+    | .fieldValid f, datum =>
+      match datum.find? (fun p => p.1 == f) with
+      | some (_, .null) => some false
+      | some _ => some true
+      | none => some false
+    | _, _ => none
+
+/-- The custom validity environment evaluates `.fieldValid` predicates
+that the opaque environment cannot.  Demonstrates that plugging in a
+custom env gives strictly more precise results. -/
+theorem example_custom_env_fieldValid :
+    let store : SelectionStore String Unit := []
+    let datum := [("x", nv 1)]
+    evalPredicateLeafWith validityEnv store datum (.fieldValid "x") =
+      some true
+    ∧ evalPredicateLeafWith .opaque store datum (.fieldValid "x") =
+      none := by
+  constructor
+  · simp [evalPredicateLeafWith, validityEnv, nv]
+  · rfl
+
+/-- A custom env still delegates `.selection` predicates to the
+standard evaluator, independent of the env callbacks. -/
+theorem example_custom_env_selection_unaffected :
+    let store : SelectionStore String Unit :=
+      [("sel1", .points [[("x", nv 1)]])]
+    let datum := [("x", nv 1)]
+    evalPredicateLeafWith validityEnv store datum
+      (.selection { param := "sel1", empty := true }) = some true := by
+  simp [evalPredicateLeafWith, evalParameterPredicate,
+        SelectionStore.lookup, SelectionState.isEmpty,
+        matchesState, matchesAnyTuple, tupleMatches, nv]
+
+/-! ## Explicit parameter lookup -/
+
+/-- `lookupExplicit` returns `.unknown` for a name not in the store.
+Contrast with `ParamStore.lookup` which returns `.selection .empty`. -/
+theorem example_lookupExplicit_unknown :
+    ParamStore.lookupExplicit (F := String) (Temporal := Unit)
+      [] "missing" = .unknown := by
+  simp [ParamStore.lookupExplicit]
+
+/-- `lookupExplicit` returns `.variable` for a variable param. -/
+theorem example_lookupExplicit_variable :
+    let pstore : ParamStore String Unit :=
+      [("toggle", .variable (some (.bool true)))]
+    ParamStore.lookupExplicit pstore "toggle" =
+      .variable (some (.bool true)) := by
+  simp [ParamStore.lookupExplicit]
+
+/-- `lookupExplicit` returns `.selection` for a selection param. -/
+theorem example_lookupExplicit_selection :
+    let pstore : ParamStore String Unit :=
+      [("sel1", .selection (.points [[("x", nv 1)]]))]
+    ParamStore.lookupExplicit pstore "sel1" =
+      .selection (.points [[("x", nv 1)]]) := by
+  simp [ParamStore.lookupExplicit, nv]
+
+/-- `evalParamConditionExplicit` returns `none` for an unknown param.
+This is the key behavioral difference from `evalParamCondition`, which
+defaults missing names to `.selection .empty` and applies the empty
+policy (returning `some true` when `empty = true`). -/
+theorem example_evalParamConditionExplicit_unknown :
+    let pstore : ParamStore String Unit := []
+    let datum : SelectionTuple String Unit := [("x", nv 1)]
+    evalParamConditionExplicit pstore datum
+      { param := "missing", empty := true } = none := by
+  simp [evalParamConditionExplicit, ParamStore.lookupExplicit]
+
+/-- For comparison: `evalParamCondition` returns `some true` for the
+same unknown-param scenario, silently applying the empty policy. -/
+theorem example_evalParamCondition_unknown_defaults :
+    let pstore : ParamStore String Unit := []
+    let datum : SelectionTuple String Unit := [("x", nv 1)]
+    evalParamCondition pstore datum
+      { param := "missing", empty := true } = some true := by
+  simp [evalParamCondition, ParamStore.lookup, SelectionState.isEmpty]
+
+/-- `evalParamConditionExplicit` agrees with `evalParamCondition` when
+the param exists: variable param uses truthiness. -/
+theorem example_evalParamConditionExplicit_variable :
+    let pstore : ParamStore String Unit :=
+      [("toggle", .variable (some (.bool false)))]
+    let datum : SelectionTuple String Unit := [("x", nv 1)]
+    evalParamConditionExplicit pstore datum
+      { param := "toggle", empty := true } = some false := by
+  simp [evalParamConditionExplicit, ParamStore.lookupExplicit, isTruthy]
+
+/-- `evalParamConditionExplicit` agrees with `evalParamCondition` when
+the param exists: selection param with empty policy. -/
+theorem example_evalParamConditionExplicit_selection :
+    let pstore : ParamStore String Unit :=
+      [("sel1", .selection .empty)]
+    let datum : SelectionTuple String Unit := [("x", nv 1)]
+    evalParamConditionExplicit pstore datum
+      { param := "sel1", empty := true } = some true := by
+  simp [evalParamConditionExplicit, ParamStore.lookupExplicit,
+        SelectionState.isEmpty]
 
 end Silmaril.Formats.VegaLite.Selection.Runtime

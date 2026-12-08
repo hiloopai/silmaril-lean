@@ -29,11 +29,14 @@ directly on the rich AST types from the integration branch (`Selection.Defs`,
 | Multi-view resolution (store-level) | `Runtime/Defs` | `resolveMultiView`: global/union (deprecated for intersect) |
 | Multi-view resolution (predicate-level) | `Runtime/Defs` | `resolveMatch`: correct for all strategies |
 | Conditional encoding evaluation | `Runtime/Defs` | `evalRichChannelDef`, `evalConditionalValue` |
+| Pluggable predicate evaluator | `Runtime/Defs` | `PredicateEnv`, `evalPredicateLeafWith`, `evalPredicateCompWith`, `evalConditionTestWith`, `evalConditionalValueWith`, `evalRichChannelDefWith` |
+| Explicit unknown/variable outcomes | `Runtime/Defs` | `ParamLookupResult`, `ParamStore.lookupExplicit`, `evalParamConditionExplicit` |
 | Store/state lemmas | `Runtime/Thms` | emptiness, lookup, update |
 | Evaluation determinacy | `Runtime/Thms` | `.param` and `.selection` always return `some` |
 | Empty-policy interaction | `Runtime/Thms` | `empty=true` passes, `empty=false` fails on empty store |
 | Double negation | `Runtime/Thms` | `not (not sel)` = `sel` for selection predicates |
-| 20 checked examples | `Runtime/Thms` | 8 original + 4 resolveMatch intersection (incl. OR-per-unit/AND-unit fixture) + 2 array membership + 3 binned range + 5 truthiness + 3 RangeKind |
+| Opaque specialization | `Runtime/Thms` | `evalPredicateLeafWith_opaque`: `.opaque` env = base evaluator |
+| 39 checked examples | `Runtime/Thms` | 30 prior + 2 custom env + 3 explicit lookup + 4 explicit eval (incl. unknown/variable/selection comparison) |
 
 ### Upstream audit findings (cross-checked with Vega v5.30.0 / VL 5.21.0)
 
@@ -50,12 +53,23 @@ directly on the rich AST types from the integration branch (`Selection.Defs`,
 ### Explicitly not modeled
 
 - DOM event propagation, capture/bubble phases
-- Vega expression evaluation (predicates with `.expr` return `none`)
-- Field predicate evaluation against JSON scalars (returned as `none`)
+- Vega expression evaluation (returned as `none` by default; evaluable
+  with a custom `PredicateEnv`)
+- Field predicate evaluation against JSON scalars (returned as `none`
+  by default; evaluable with a custom `PredicateEnv`)
 - Scale-dependent coordinate mapping for interval selections
 - Browser layout / visual nearest-datum computation
 - Event stream dispatch (the connection to `Event.Stream` is intentional but
   left to a concrete dispatch layer)
+
+### Untested paths (do not claim coverage)
+
+- `evalPredicateCompWith` with non-opaque env on compound predicates
+- `resolveMatch` with interval states across >2 views
+- `evalRichChannelDefWith` with custom env
+- Mixed variable/selection param stores with partial unknowns
+- Interaction of custom `PredicateEnv` with Kleene short-circuit semantics
+- Task-namespaced open goals (step function properties, comp-level specialization)
 
 ### Requires integrator coordination
 
@@ -92,8 +106,8 @@ Silmaril/Formats/VegaLite/
     Defs.lean          -- integration branch: rich AST (Parameter, SelectionConfig, ...)
     Thms.lean          -- integration branch: structural properties
     Runtime/
-      Defs.lean        -- NEW: state, matching, evaluation, step, conditional
-      Thms.lean        -- NEW: lemmas, 6 Task goals, 17 checked examples
+      Defs.lean        -- NEW: state, matching, evaluation, step, conditional, pluggable env, explicit unknowns
+      Thms.lean        -- NEW: lemmas, 7 Task goals, 39 checked examples
   Condition/
     Defs.lean          -- integration branch: ConditionTest, PredicateComp, ...
   Event/
@@ -130,6 +144,17 @@ Silmaril/Formats/VegaLite/
    param kinds. `isTruthy` implements JS-style truthiness for variable params.
    `evalParamCondition` dispatches correctly between truthiness and selection
    membership.
+
+8. **Pluggable evaluation.** `PredicateEnv` provides pluggable callbacks for
+   expression and field predicate evaluation. `PredicateEnv.opaque = {}` is
+   proved equal to the base evaluator (`evalPredicateLeafWith_opaque`).
+   Custom envs can evaluate more predicates without modifying the runtime core.
+
+9. **Explicit unknown outcomes.** `ParamLookupResult` / `lookupExplicit` /
+   `evalParamConditionExplicit` distinguish "unknown param" from "empty
+   selection," returning `none` instead of silently applying the empty policy.
+   The original `ParamStore.lookup` and `evalParamCondition` are retained
+   for backward compatibility.
 
 ## Commits
 

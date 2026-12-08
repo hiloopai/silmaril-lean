@@ -69,11 +69,30 @@ coordination.
    constant scalars with no channel-type validation.
    **Requires** enriching `ConditionalValue` in `Condition.Defs`.
 
+## Pluggable evaluation
+
+The base evaluator (`evalPredicateLeaf`, `evalPredicateComp`, etc.)
+returns `none` for non-selection predicates.  The `PredicateEnv`
+structure and `*With` variants (`evalPredicateLeafWith`, etc.) accept
+pluggable callbacks for expression and field predicate evaluation.
+`PredicateEnv.opaque = {}` recovers exactly the base behavior (proved
+as `evalPredicateLeafWith_opaque` in `Thms.lean`).
+
+## Explicit parameter outcomes
+
+`ParamStore.lookup` defaults missing names to `.selection .empty`,
+conflating "unknown param" with "empty selection."
+`ParamLookupResult` / `ParamStore.lookupExplicit` /
+`evalParamConditionExplicit` make this distinction explicit: unknown
+params return `none` instead of silently applying the empty policy.
+
 ## Explicit non-claims
 
 - DOM event propagation, capture/bubble phases
-- Vega expression evaluation (predicates with `.expr` return `none`)
-- Field predicate evaluation against JSON scalars (returned as `none`)
+- Vega expression evaluation (returned as `none` by default; evaluable
+  with a custom `PredicateEnv`)
+- Field predicate evaluation against JSON scalars (returned as `none`
+  by default; evaluable with a custom `PredicateEnv`)
 - Scale-dependent coordinate mapping for interval selections
 - Browser layout / visual nearest-datum computation
 
@@ -628,16 +647,26 @@ tuple), but a datum with both `color=red, shape=circle` should match.
 Use `resolveMatch` below for correct predicate-level semantics. -/
 
 variable {F : Type} {Temporal : Type} in
-/-- **Deprecated for `.intersect`.**  Combine selection stores from
-multiple views.  Correct for `.global` and `.union`.  For `.intersect`,
-use `resolveMatch` instead — this function intersects stored tuples
-(structurally), which is not the same as requiring a datum to match in
-all views.
+/-- **Deprecated for predicate evaluation.**  Combine selection stores
+from multiple views at the store level.
 
-For interval union/intersect, this function concatenates bound lists.
-The upstream aggregate signal in `selectionResolve.js` computes
-per-field ranges for brush/mark rendering; that is distinct from the
-predicate, which should test entries per-view and combine booleans. -/
+For **point** `.global` and `.union`, this function is correct (it
+concatenates tuple lists, and `matchesAnyTuple` on the result is
+equivalent to per-view OR).
+
+For **interval** `.union` and `.intersect`, this function concatenates
+bound lists, making the two strategies indistinguishable: `inAllBounds`
+on the concatenated list is AND in both cases.  This conflates the
+per-view boolean semantics (union = OR, intersect = AND of per-view
+matches).  The upstream aggregate signal in `selectionResolve.js`
+computes per-field bounding ranges for brush/mark rendering, which is
+distinct from the predicate test.
+
+For **point** `.intersect`, this function structurally intersects
+stored tuples, which is not the same as requiring a datum to match in
+all views (cross-field selections fail incorrectly).
+
+**Use `resolveMatch` for all predicate evaluation.** -/
 def resolveMultiView [BEq F] [BEq (CellValue Temporal)]
     (resolve : SelectionResolve)
     (stores : List (SelectionState F Temporal))
@@ -734,5 +763,181 @@ def evalRichChannelDef [BEq F] [BEq (CellValue Temporal)]
     | some true => .value cv.value
     | some false => .channel rch.base
     | none => .unknown
+
+/-! ## Pluggable predicate evaluation
+
+The base `evalPredicateLeaf` returns `none` for all non-selection
+predicates (expressions, field comparisons, temporal predicates).  The
+`PredicateEnv` structure provides pluggable callbacks so that callers
+with an expression environment or a cell-value-to-JSON-scalar bridge
+can evaluate more predicates.
+
+The `PredicateEnv.opaque` instance recovers exactly the base behavior:
+all non-selection predicates return `none`.  This equivalence is proved
+in `Thms.lean` (`evalPredicateLeafWith_opaque`). -/
+
+/-- Environment for evaluating non-selection predicate leaves.
+
+Plug in callbacks for Vega expressions and field/temporal predicates.
+Every callback defaults to `fun _ => none` (opaque: cannot evaluate).
+
+The `opaque` instance (`PredicateEnv.opaque = {}`) recovers exactly
+the behavior of `evalPredicateLeaf`.  Custom instances can evaluate
+more predicates; see `evalPredicateLeafWith`. -/
+structure PredicateEnv (F : Type) (Temporal : Type) where
+  /-- Evaluate an opaque Vega expression string.
+  Default: `none` (cannot evaluate statically). -/
+  evalExpr : String → Option Bool := fun _ => none
+  /-- Evaluate a non-selection, non-expression predicate leaf against
+  a datum tuple.  Called for field predicates (`.fieldEqual`,
+  `.fieldOneOf`, `.fieldRange`, `.fieldGt`, `.fieldLt`, `.fieldGte`,
+  `.fieldLte`, `.fieldValid`) and temporal predicates (`.temporal`).
+  Default: `none` (cannot evaluate without a data/scalar bridge). -/
+  evalFieldPred : Predicate F Temporal → SelectionTuple F Temporal →
+      Option Bool := fun _ _ => none
+
+variable {F : Type} {Temporal : Type} in
+/-- The opaque environment: all non-selection predicates return `none`.
+Recovers exactly the behavior of `evalPredicateLeaf`.
+See `evalPredicateLeafWith_opaque` in `Thms.lean`. -/
+def PredicateEnv.opaque : PredicateEnv F Temporal := {}
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate a `Predicate` leaf with a pluggable environment.
+- `.selection pp` — always fully evaluated (independent of env)
+- `.expr s` — delegated to `env.evalExpr`
+- field/temporal predicates — delegated to `env.evalFieldPred`
+
+**Specialization:** `evalPredicateLeafWith .opaque = evalPredicateLeaf`
+(proved as `evalPredicateLeafWith_opaque` in `Thms.lean`). -/
+def evalPredicateLeafWith [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (env : PredicateEnv F Temporal)
+    (store : SelectionStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    : Predicate F Temporal → Option Bool
+  | .selection pp => some (evalParameterPredicate store datum pp)
+  | .expr s => env.evalExpr s
+  | .fieldEqual f v => env.evalFieldPred (.fieldEqual f v) datum
+  | .fieldOneOf f vs => env.evalFieldPred (.fieldOneOf f vs) datum
+  | .fieldRange f mn mx => env.evalFieldPred (.fieldRange f mn mx) datum
+  | .fieldGt f v => env.evalFieldPred (.fieldGt f v) datum
+  | .fieldLt f v => env.evalFieldPred (.fieldLt f v) datum
+  | .fieldGte f v => env.evalFieldPred (.fieldGte f v) datum
+  | .fieldLte f v => env.evalFieldPred (.fieldLte f v) datum
+  | .fieldValid f => env.evalFieldPred (.fieldValid f) datum
+  | .temporal f v => env.evalFieldPred (.temporal f v) datum
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate a `PredicateComp` with a pluggable environment, using
+Kleene three-valued logic.  Structural recursion via `where` helper. -/
+def evalPredicateCompWith [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (env : PredicateEnv F Temporal)
+    (store : SelectionStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    : PredicateComp F Temporal → Option Bool
+  | .leaf p => evalPredicateLeafWith env store datum p
+  | .not inner => (evalPredicateCompWith env store datum inner).map (!·)
+  | .and children => kleeneAnd (go children)
+  | .or children => kleeneOr (go children)
+where
+  go : List (PredicateComp F Temporal) → List (Option Bool)
+    | [] => []
+    | c :: cs => evalPredicateCompWith env store datum c :: go cs
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate a `ConditionTest` with a pluggable environment. -/
+def evalConditionTestWith [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (env : PredicateEnv F Temporal)
+    (store : SelectionStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    : ConditionTest F Temporal → Option Bool
+  | .test predicate => evalPredicateCompWith env store datum predicate
+  | .param name empty =>
+    some (evalParameterPredicate store datum { param := name, empty := empty })
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate a `ConditionalValue` with a pluggable environment. -/
+def evalConditionalValueWith [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (env : PredicateEnv F Temporal)
+    (store : SelectionStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    (cv : ConditionalValue F Temporal) : Option Bool :=
+  evalConditionTestWith env store datum cv.condition
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate a `RichChannelDef` with a pluggable environment. -/
+def evalRichChannelDefWith [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (env : PredicateEnv F Temporal)
+    (store : SelectionStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    (rch : RichChannelDef F Temporal) : ChannelResult F Temporal :=
+  match rch.condition with
+  | none => .channel rch.base
+  | some cv =>
+    match evalConditionalValueWith env store datum cv with
+    | some true => .value cv.value
+    | some false => .channel rch.base
+    | none => .unknown
+
+/-! ## Explicit parameter lookup
+
+The existing `ParamStore.lookup` defaults missing names to
+`.selection .empty`, making it impossible to distinguish "unknown
+param" from "empty selection."  `ParamLookupResult` and
+`ParamStore.lookupExplicit` make this distinction explicit. -/
+
+/-- Result of looking up a parameter name in a `ParamStore`.
+
+Distinguishes three outcomes that `ParamStore.lookup` (which defaults
+unknown names to `.selection .empty`) conflates:
+- `.unknown` — name not in the store at all
+- `.variable value` — a variable (non-selection) parameter
+- `.selection state` — a selection parameter (which may be `.empty`) -/
+inductive ParamLookupResult (F : Type) (Temporal : Type) where
+  | unknown
+  | variable (value : Json.Scalar Json.Decimal)
+  | selection (state : SelectionState F Temporal)
+  deriving Repr
+
+variable {F : Type} {Temporal : Type} in
+/-- Look up a parameter with explicit result for missing names.
+Unlike `ParamStore.lookup`, returns `.unknown` instead of defaulting
+to `.selection .empty`. -/
+def ParamStore.lookupExplicit :
+    ParamStore F Temporal → String → ParamLookupResult F Temporal
+  | [], _ => .unknown
+  | (k, v) :: rest, name =>
+    if k == name then
+      match v with
+      | .variable val => .variable val
+      | .selection state => .selection state
+    else ParamStore.lookupExplicit rest name
+
+variable {F : Type} {Temporal : Type} in
+/-- Evaluate a parameter condition with explicit unknown handling.
+
+Unlike `evalParamCondition` (which defaults missing params to
+`.selection .empty` and applies the empty policy), this returns
+`none` for unknown parameter names, making the distinction visible.
+
+- Unknown param → `none` (not `some pp.empty`)
+- Variable param → `some (isTruthy value)`
+- Selection param (empty) → `some pp.empty`
+- Selection param (non-empty) → `some (matchesState datum state)` -/
+def evalParamConditionExplicit [BEq F] [BEq (CellValue Temporal)]
+    [CellValueOrd Temporal]
+    (pstore : ParamStore F Temporal)
+    (datum : SelectionTuple F Temporal)
+    (pp : ParameterPredicate) : Option Bool :=
+  match ParamStore.lookupExplicit pstore pp.param with
+  | .unknown => none
+  | .variable value => some (isTruthy value)
+  | .selection state =>
+    some (if state.isEmpty then pp.empty else matchesState datum state)
 
 end Silmaril.Formats.VegaLite.Selection.Runtime
