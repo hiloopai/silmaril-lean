@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeResolve.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Compile.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter.Defs
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeResolve
 
 @[expose] public section
@@ -283,5 +284,21 @@ theorem resolveToCore_of {body : List Target.TInstr} {bb : List Target.BInstr} {
   rw [module_of {} h]
   simp only [bind, Except.bind, oneFuncOut, toCoreModule_of hc]
   rfl
+
+/-! ## The `STree` instance -/
+
+open Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter in
+theorem resolves_st : ∀ e : STree, ResolvesBody (stTcode e) (stBcode e)
+  | .local k => localGet k
+  | .bin o a b => append (append (resolves_st a) (resolves_st b)) (binOp o)
+  | .blk e => block (resolves_st e)
+  | .ite c a b => append (resolves_st c) (ifElse (resolves_st a) (resolves_st b))
+
+open Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter in
+theorem core_st : ∀ e : STree, Bridge.toCoreInstrs (stBcode e) = .ok (stCode e)
+  | .local k => toCore_localGet k
+  | .bin o a b => toCore_app (toCore_app (core_st a) (core_st b)) (toCore_binOp o)
+  | .blk e => toCore_block (core_st e)
+  | .ite c a b => toCore_app (core_st c) (toCore_if (core_st a) (core_st b))
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.STreeResolveP

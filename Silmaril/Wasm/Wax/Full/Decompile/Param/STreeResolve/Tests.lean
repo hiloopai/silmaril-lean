@@ -8,7 +8,8 @@ import Silmaril.Wasm.Wax.Full.Pipeline.Defs
 The body is `if x_0 { do i32 { if x_1 { x_0 } else { x_0.rotl(x_1) } } } else { x_1 }`. It has
 a nested `if` inside a block inside an `if` branch, and a rotation. The closure lemmas build its
 invariant and Core code; at the pipeline's options it resolves to `oneFuncOut` of its binary
-body, which projects to the expected Core module. -/
+body, which projects to the expected Core module. The same tree as an `STree` gives exactly that
+body, binary body and Core code, through the model instance. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param.STreeResolveTests
 
@@ -53,5 +54,19 @@ example : Bridge.toCoreModule (oneFuncPayload bbody) = .ok (treeMod .i32 code, {
 
 example : resolveToCore (oneFuncLowered .i32 body) = .ok (treeMod .i32 code) :=
   resolveToCore_oneFunc hbody hcode
+
+/-! ## The nested `STree` model -/
+
+open Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter in
+/-- The same shape as a `STree`: `if x_0 { do i32 { if x_1 { x_0 } else { x_0.rotl(x_1) } } }
+else { x_1 }`. Its lowered body is `body`, its binary body `bbody`, and its Core code `code`. -/
+example :
+    let e : STree := .ite (.local 0) (.blk (.ite (.local 1) (.local 0) (.bin .rotl (.local 0)
+      (.local 1)))) (.local 1)
+    stTcode e = body ∧ stBcode e = bbody ∧ stCode e = code ∧
+      Resolve.module_ (Pipeline.resolveOptions {}) (oneFuncLowered .i32 (stTcode e)) =
+        .ok (stOut e) ∧
+      resolveToCore (oneFuncLowered .i32 (stTcode e)) = .ok (treeMod .i32 (stCode e)) :=
+  ⟨rfl, rfl, rfl, resolve_stLowered _ _, resolveToCore_stLowered _⟩
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.STreeResolveTests

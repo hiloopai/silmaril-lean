@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeResolve.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.Compile.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamSTreeResolve
 
 @[expose] public section
@@ -27,8 +28,17 @@ composes with no adapter.
 projects `OneFuncWriter.oneFuncPayload bb` to exactly `treeMod .i32 code`, with the plain layout.
 `resolveToCore_oneFunc` composes the two.
 
+**The `STree` instance.** For the shared nested model (`Param/STree/Defs`), with the writer's
+binary body `STreeWriter.stBcode` (`Param/STreeWriter/Defs`), one structural induction each gives
+`resolves_st` and `core_st`. Hence, for **every** tree, rotations included, with no premise and no
+fuel:
+* `resolve_stLowered`: `Resolve.module_ o (oneFuncLowered .i32 (stTcode e)) = .ok (stOut e)`;
+* `toCoreModule_stPayload`: `Bridge.toCoreModule (oneFuncPayload (stBcode e)) =
+  .ok (treeMod .i32 (stCode e), {})`;
+* `resolveToCore_stLowered`: the two composed.
+
 **Scope.** These are structural statements about production's resolve and Bridge stages. The
-validator, the writer, lowering and any tree model's definitions are not here. -/
+validator, the writer's bytes, lowering and the model's definitions are not here. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -106,5 +116,33 @@ theorem resolveToCore_oneFunc {body : List Target.TInstr} {bb : List Target.BIns
     (hc : Bridge.toCoreInstrs bb = .ok code) :
     resolveToCore (oneFuncLowered .i32 body) = .ok (treeMod .i32 code) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.STreeResolveP.resolveToCore_of h hc
+
+/-! ## The nested `STree` model (`Param/STree/Defs`, with `STreeWriter.stBcode`) -/
+
+open Silmaril.Wasm.Wax.Full.Decompile.Param.STreeWriter
+
+/-- Every tree's lowered body has the invariant, with the writer's `stBcode` as resolved body. -/
+theorem resolves_st (e : STree) : ResolvesBody (stTcode e) (stBcode e) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.STreeResolveP.resolves_st e
+
+/-- `stBcode e` projects to `stCode e`. -/
+theorem core_st (e : STree) : Bridge.toCoreInstrs (stBcode e) = .ok (stCode e) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.STreeResolveP.core_st e
+
+/-- **Production resolution** of the nested `STree` module: exactly the writer's input `stOut e`,
+under any resolver options. -/
+theorem resolve_stLowered (o : Resolve.Options) (e : STree) :
+    Resolve.module_ o (oneFuncLowered .i32 (stTcode e)) = .ok (stOut e) :=
+  resolve_oneFunc o (resolves_st e)
+
+/-- **Core projection** of the resolved payload: exactly `treeMod .i32 (stCode e)`. -/
+theorem toCoreModule_stPayload (e : STree) :
+    Bridge.toCoreModule (oneFuncPayload (stBcode e)) = .ok (treeMod .i32 (stCode e), {}) :=
+  toCoreModule_oneFunc (core_st e)
+
+/-- Resolution then Core projection of the nested `STree` module. -/
+theorem resolveToCore_stLowered (e : STree) :
+    resolveToCore (oneFuncLowered .i32 (stTcode e)) = .ok (treeMod .i32 (stCode e)) :=
+  resolveToCore_oneFunc (resolves_st e) (core_st e)
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param
