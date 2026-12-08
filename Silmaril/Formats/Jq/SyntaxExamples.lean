@@ -95,7 +95,7 @@ theorem run_map_add_via_parse_cache :
         JsonCarrier.mkNumber (Num.ofNat 12),
         JsonCarrier.mkNumber (Num.ofNat 13) ])) := by
   rw [run_of_parse certMapAdd_parse]
-  exact eval_map_add_lean
+  exact congrArg Except.ok eval_map_add_lean
 
 /-- Cached sub-filter evaluation theorem: `[1, 2, 3] | .[] | select(. > 1)` yields `[2, 3]`. -/
 theorem cached_select_gt_one :
