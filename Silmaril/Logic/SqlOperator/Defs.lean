@@ -147,6 +147,19 @@ instance (BaseSorts : Type u) : Category.{u} (SqlOpSig BaseSorts) where
   comp_id _ := rfl
   assoc _ _ _ := rfl
 
+/-! Category projection simp lemmas: `𝟙 S` and `σ ≫ τ` are defined via
+`SqlOpSig.Hom.id` / `SqlOpSig.Hom.comp`, so the field projections reduce
+by `rfl`.  Lean's `simp` does not unfold the `Category` instance, so these
+are needed for proofs that rewrite `(𝟙 S).collation c` etc. -/
+
+@[simp] theorem SqlOpSig.Hom.id_collation {S : SqlOpSig BaseSorts}
+    {s : BaseSorts} (c : S.Collation s) :
+    (𝟙 S : S ⟶ S).collation c = c := rfl
+
+@[simp] theorem SqlOpSig.Hom.comp_collation {S T U : SqlOpSig BaseSorts}
+    (σ : S ⟶ T) (τ : T ⟶ U) {s : BaseSorts} (c : S.Collation s) :
+    (σ ≫ τ).collation c = τ.collation (σ.collation c) := rfl
+
 /-! ### Expressions -/
 
 /-- Resolved scalar expressions over a SQL operator signature and a typed
@@ -278,7 +291,7 @@ theorem Expr.eval_translate (σ : S ⟶ T) (M : Interp T) (ρ : Env M Ctx)
   induction e with
   | var _ => rfl
   | app f args ih =>
-    simp only [Expr.translate, Expr.eval, Interp.reduct_evalScalar]
+    simp only [Expr.translate, Expr.eval]
     congr 1; funext j; exact ih j
 
 /-! ### Sentences and satisfaction -/
@@ -318,15 +331,15 @@ def translate (σ : S ⟶ T) : Atomic S Ctx → Atomic T Ctx
 
 theorem translate_id (a : Atomic S Ctx) : a.translate (𝟙 S) = a := by
   cases a with
-  | eq l r => simp [translate, Expr.translate_id]
-  | cmpOrd c l r ord => simp [translate, Expr.translate_id]
+  | eq l r => simp only [translate, Expr.translate_id]
+  | cmpOrd c l r ord => simp only [translate, Expr.translate_id, SqlOpSig.Hom.id_collation]
 
 theorem translate_comp {U : SqlOpSig BaseSorts} (σ : S ⟶ T) (τ : T ⟶ U)
     (a : Atomic S Ctx) :
     a.translate (σ ≫ τ) = (a.translate σ).translate τ := by
   cases a with
-  | eq l r => simp [translate, Expr.translate_comp]
-  | cmpOrd c l r ord => simp [translate, Expr.translate_comp]
+  | eq l r => simp only [translate, Expr.translate_comp]
+  | cmpOrd c l r ord => simp only [translate, Expr.translate_comp, SqlOpSig.Hom.comp_collation]
 
 /-- Whether an atomic sentence holds in an interpretation under an environment.
 
@@ -353,9 +366,9 @@ theorem holds_translate (σ : S ⟶ T) (M : Interp T) (ρ : Env M Ctx)
     (a.translate σ).holds M ρ ↔ a.holds (M.reduct σ) ρ := by
   cases a with
   | eq l r =>
-    simp only [translate, holds, Expr.eval_translate]
+    simp only [translate, holds, Expr.eval_translate]; exact Iff.rfl
   | cmpOrd c l r ord =>
-    simp only [translate, holds, Expr.eval_translate, Interp.reduct_evalCollation]
+    simp only [translate, holds, Expr.eval_translate]; exact Iff.rfl
 
 end Atomic
 
