@@ -70,7 +70,9 @@ theorem duplicateKey_firstMatch_ne_rawJsonPath :
     let doc : RawJson Nat := RawJson.mapOf [("a", .scalar 1), ("a", .scalar 2)]
     resolve doc [.bareLabel "a"] = some (.scalar 1) ∧
     RawJsonPath.resolve doc [.key "a"] = .error (.duplicateKey "a") := by
-  constructor <;> rfl
+  constructor <;>
+    simp [resolve, resolveBy, resolveStepBy, RawJsonPath.resolve, RawJsonPath.resolveBy,
+      RawJsonPath.resolveStepBy, RawJson.mapOf, KeyedRawJson.mapOf]
 
 end Resolve
 
