@@ -58,6 +58,15 @@ theorem decodePath_encodePath {cs : List String} (hcs : ∀ c ∈ cs, '/' ∉ c.
     (hne : cs ≠ []) : decodePath (encodePath cs) = cs :=
   Proofs.Machine.SQLite.Spec.Vfs.Trace.Models.decodePath_encodePath hcs hne
 
+/-- Every path decodes to at least one component. -/
+theorem decodePath_ne_nil (p : String) : decodePath p ≠ [] :=
+  Proofs.Machine.SQLite.Spec.Vfs.Trace.Models.decodePath_ne_nil p
+
+/-- A file stored at the root of a tree is not observable through any path. -/
+theorem ofTrees_root_file (b : Bytes) (n : N) (p : String) :
+    Store.ofTrees (fun _ : N => Tree.file b) n p = none :=
+  Proofs.Machine.SQLite.Spec.Vfs.Trace.Models.ofTrees_root_file b n p
+
 theorem Tree.lookup_modify (t : Tree) (cs cs' : List String) (g : Bytes → Bytes) :
     (t.modify cs g).lookup cs' = if cs' = cs then (t.lookup cs).map g else t.lookup cs' :=
   Proofs.Machine.SQLite.Spec.Vfs.Trace.Models.Tree.lookup_modify t cs cs' g

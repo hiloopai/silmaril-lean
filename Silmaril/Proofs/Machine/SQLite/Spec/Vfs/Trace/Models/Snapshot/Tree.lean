@@ -27,6 +27,16 @@ theorem decodePath_encodePath {cs : List String} (hcs : ∀ c ∈ cs, '/' ∉ c.
   · simpa using hcs
   · simpa using hne
 
+theorem decodePath_ne_nil (p : String) : decodePath p ≠ [] := by
+  simp [decodePath, List.splitOn_ne_nil]
+
+theorem ofTrees_root_file (b : Bytes) (n : N) (p : String) :
+    Store.ofTrees (fun _ : N => Tree.file b) n p = none := by
+  simp only [Store.ofTrees]
+  cases h : decodePath p with
+  | nil => exact absurd h (decodePath_ne_nil p)
+  | cons c cs => rfl
+
 theorem Tree.lookup_modify (t : Tree) (cs cs' : List String) (g : Bytes → Bytes) :
     (t.modify cs g).lookup cs' = if cs' = cs then (t.lookup cs).map g else t.lookup cs' := by
   induction t generalizing cs cs' with

@@ -5,6 +5,7 @@ import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.Anchored.Thms
 import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.Collect.Thms
 import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.Scope.Thms
 import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.Snapshot.Thms
+import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.ScopedView.Thms
 import Silmaril.Machine.SQLite.Spec.Vfs.Trace.Thms
 
 /-! # Distinguishing examples for the trace models
@@ -211,5 +212,82 @@ example : (storeStep (Store.ofTrees fun _ : Unit => tree₀) (.read () "d/f" 1 2
   rw [storeStep_ofTrees]
   simp [treeStep, decodePath, List.splitOn_cons_eq_ite_modifyHead, tree₀, Tree.lookup]
   rfl
+
+/-! ## Scoped views of total blobs and trees -/
+
+/-- Total blobs: `"a" ↦ [1]`, every other path empty. -/
+def t₀ : TotalStore Unit := fun _ p => if p = "a" then [1] else []
+
+def totalReadA : Event Unit := ev (.read () "a" 0 1) (totalStep t₀ (.read () "a" 0 1)).1
+
+theorem total_global :
+    ImmutableVia Store.ofTotal Scope.global (fun _ _ => False) totalRel t₀ [totalReadA] t₀ :=
+  immutableVia_ofTotal_of_noWriteAttempts (fun _ _ h => h.elim)
+    (by intro e he; rw [List.mem_singleton] at he; subst he; exact id)
+    (replay_le_run _ _ ⟨t₀, rfl, rfl⟩)
+
+/-- Scope laws: global gives per-VFS gives per-path. -/
+example : ImmutableVia Store.ofTotal (Scope.vfs ()) (fun _ _ => False) totalRel t₀
+    [totalReadA] t₀ :=
+  immutableVia_anti (scope_vfs_le_global ()) total_global
+
+example : ImmutableVia Store.ofTotal (Scope.path () "a") (fun _ _ => False) totalRel t₀
+    [totalReadA] t₀ :=
+  immutableVia_anti (scope_path_le_vfs () "a")
+    (immutableVia_anti (scope_vfs_le_global ()) total_global)
+
+/-- Two VFS names over trees: a write to name `true` keeps name `false` frozen. -/
+def twoTrees : Bool → Tree := fun _ => tree₀
+
+def writeTrue : Op Bool := .write true "d/f" 0 [9]
+
+def writeTrueEv : Event Bool := ⟨writeTrue, (treeStep twoTrees writeTrue).1⟩
+
+example : ImmutableVia Store.ofTrees (Scope.vfs false) (fun _ _ => False) treeRel twoTrees
+    [writeTrueEv] (treeStep twoTrees writeTrue).2 :=
+  immutableVia_ofTrees_of_noWriteAttempts (fun _ _ h => h.elim)
+    (by intro e he; rw [List.mem_singleton] at he; subst he; exact Bool.noConfusion)
+    (replay_le_run _ _ ⟨_, rfl, rfl⟩)
+
+/-- Tree shape that no path observes: an empty directory `d` appears. -/
+def root₁ : Tree := .dir fun _ => .absent
+
+def root₂ : Tree := .dir fun c => if c = "d" then .dir (fun _ => .absent) else .absent
+
+theorem root₁_lookup (cs : List String) : root₁.lookup cs = none := by
+  cases cs <;> rfl
+
+theorem root₂_lookup (cs : List String) : root₂.lookup cs = none := by
+  rcases cs with _ | ⟨c, _ | ⟨c', cs⟩⟩
+  · rfl
+  · simp only [root₂, Tree.lookup]; split <;> rfl
+  · simp only [root₂, Tree.lookup]; split <;> rfl
+
+/-- An ambient step that only adds the empty directory. -/
+def growDir : (Unit → Tree) → (Unit → Tree) → Prop :=
+  fun a b => a = (fun _ => root₁) ∧ b = (fun _ => root₂)
+
+theorem growDir_quiet : NoExternalWritersVia Store.ofTrees Scope.global growDir := by
+  rintro a b ⟨rfl, rfl⟩ n p _
+  simp only [Store.ofTrees, root₁_lookup, root₂_lookup]
+
+theorem growDir_run : Run growDir treeRel (fun _ => root₁) [] (fun _ => root₂) :=
+  (run_nil _ _ _ _).2 (.single ⟨rfl, rfl⟩)
+
+/-- Path contents are globally frozen … -/
+example : ImmutableVia Store.ofTrees Scope.global growDir treeRel (fun _ => root₁) []
+    (fun _ => root₂) :=
+  immutableVia_ofTrees_of_noWriteAttempts growDir_quiet (fun _ h => (List.not_mem_nil h).elim)
+    growDir_run
+
+/-- … but the tree itself is not: `Frozen id` sees the new directory. -/
+example : ¬ Frozen id growDir treeRel (fun _ => root₁) [] (fun _ => root₂) := by
+  intro h
+  have h' := congrFun (frozen_end (view := id) h) ()
+  have := congrFun (Tree.dir.inj h') "d"
+  simp at this
+
+/-- A root file is not observable through the path codec. -/
+example : Store.ofTrees (fun _ : Unit => Tree.file [1]) () "" = none := ofTrees_root_file _ _ _
 
 end Silmaril.Machine.SQLite.Spec.Vfs.Trace.Models.Checks
