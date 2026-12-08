@@ -53,12 +53,12 @@ theorem restrict_comp (φ : I ⟶ J) (ψ : J ⟶ K) (M : StepModel K) :
 /-- `restrictFunctor (𝟙 I) = 𝟭 (StepModel I)`. -/
 theorem restrictFunctor_id :
     restrictFunctor (𝟙 I) = 𝟭 (StepModel I) :=
-  Functor.ext (fun _ => rfl) (fun _ _ f => StepHom.ext rfl)
+  Functor.ext (fun _ => rfl) (fun _ _ _ => StepHom.ext rfl)
 
 /-- `restrictFunctor (φ ≫ ψ) = restrictFunctor ψ ⋙ restrictFunctor φ`. -/
 theorem restrictFunctor_comp (φ : I ⟶ J) (ψ : J ⟶ K) :
     restrictFunctor (φ ≫ ψ) = restrictFunctor ψ ⋙ restrictFunctor φ :=
-  Functor.ext (fun _ => rfl) (fun _ _ f => StepHom.ext rfl)
+  Functor.ext (fun _ => rfl) (fun _ _ _ => StepHom.ext rfl)
 
 /-- The step function of a restricted model (definitional). -/
 @[simp]

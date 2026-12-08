@@ -86,7 +86,11 @@ def freeInterpHom (A : MonadImpl I) : ImplHom (freeMonadImpl I) A where
     letI : _root_.Monad A.Monad := A.instMonad
     letI : @LawfulMonad A.Monad A.instMonad := A.instLawful
     letI : MonadInterface I A.Monad := ⟨A.perform⟩
-    { pure_comm := fun a => by simp only [freeMonadImpl]; simp [FreeI.interp]
+    { pure_comm := fun a =>
+        letI : _root_.Monad A.Monad := A.instMonad
+        letI : @LawfulMonad A.Monad A.instMonad := A.instLawful
+        letI : MonadInterface I A.Monad := ⟨A.perform⟩
+        FreeI.interp_ret a
       bind_comm := fun m f => FreeI.interp_bind m f }
   perform_comm := fun c =>
     letI : _root_.Monad A.Monad := A.instMonad
