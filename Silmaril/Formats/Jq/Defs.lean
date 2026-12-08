@@ -1919,6 +1919,67 @@ mutual
     | .select pred, v =>
       (evalWithCall invokeFn env pred v).bind fun b =>
         if isFalsy b then Outcome.empty else Outcome.pure v
+    | .builtin name [], v =>
+      match env.lookupFunc? name 0 with
+      | some (.mk fnName [] body capVars capFuncs) =>
+        let selfClosure := FuncClosure.mk fnName [] body capVars capFuncs
+        invokeFn name 0 { bindings := capVars, funcs := selfClosure :: capFuncs } body v
+      | _ => evalNullaryBuiltin name v
+    | .builtin name [arg], v =>
+      match env.lookupFunc? name 1 with
+      | some (.mk fnName [.val vname] body capVars capFuncs) =>
+        let selfClosure := FuncClosure.mk fnName [.val vname] body capVars capFuncs
+        let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
+        (evalWithCall invokeFn env arg v).bind fun u =>
+          invokeFn name 1 (calleeBase.bind vname u) body v
+      | some (.mk fnName [.filter pname] body capVars capFuncs) =>
+        let selfClosure := FuncClosure.mk fnName [.filter pname] body capVars capFuncs
+        let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
+        invokeFn name 1 (calleeBase.bindFilterParam pname arg env) body v
+      | some _ => Outcome.fail (.typeError "function arity mismatch")
+      | none =>
+        match name with
+        | "has" =>
+          (evalWithCall invokeFn env arg v).bind fun k =>
+            match JsonCarrier.view v, JsonCarrier.view k with
+            | .object kvs, .string s => Outcome.pure (JsonCarrier.mkBool (hasAssoc kvs s))
+            | .array xs, .number n =>
+              let idx := Num.truncInt n
+              let ok := idx ≥ 0 && idx < Int.ofNat xs.length
+              Outcome.pure (JsonCarrier.mkBool ok)
+            | _, _ =>
+              Outcome.fail (.typeError s!"Cannot check whether {typeName v} has a {typeName k} key")
+        | "map" =>
+          let elems := evalIterVal v false
+          match elems.error? with
+          | some e => Outcome.fail e
+          | none =>
+            let mapped := Outcome.flatMapList (evalWithCall invokeFn env arg) elems.outputs
+            match mapped.error? with
+            | some e => Outcome.fail e
+            | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs)
+        | "first" =>
+          let res := evalWithCall invokeFn env arg v
+          match res.outputs with
+          | x :: _ => Outcome.pure x
+          | [] =>
+            match res.error? with
+            | some e => Outcome.fail e
+            | none => Outcome.empty
+        | "last" =>
+          let res := evalWithCall invokeFn env arg v
+          match res.error? with
+          | some e => Outcome.fail e
+          | none =>
+            match res.outputs.getLast? with
+            | some x => Outcome.pure x
+            | none => Outcome.empty
+        | "error" =>
+          (evalWithCall invokeFn env arg v).bind fun msgVal =>
+            match JsonCarrier.view msgVal with
+            | .string s => Outcome.fail (.userError s)
+            | _ => Outcome.fail (.userError (typeName msgVal))
+        | _ => Outcome.fail (.unknownBuiltin name 1)
     | .builtin name args, v =>
       match env.lookupFunc? name args.length with
       | some (.mk fnName params body capVars capFuncs) =>
@@ -1926,53 +1987,7 @@ mutual
         let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
         (bindFuncArgsWith invokeFn env params args calleeBase v).bind fun calleeEnv =>
           invokeFn name args.length calleeEnv body v
-      | none =>
-        match args with
-        | [] => evalNullaryBuiltin name v
-        | [arg] =>
-          match name with
-          | "has" =>
-            (evalWithCall invokeFn env arg v).bind fun k =>
-              match JsonCarrier.view v, JsonCarrier.view k with
-              | .object kvs, .string s => Outcome.pure (JsonCarrier.mkBool (hasAssoc kvs s))
-              | .array xs, .number n =>
-                let idx := Num.truncInt n
-                let ok := idx ≥ 0 && idx < Int.ofNat xs.length
-                Outcome.pure (JsonCarrier.mkBool ok)
-              | _, _ =>
-                Outcome.fail (.typeError s!"Cannot check whether {typeName v} has a {typeName k} key")
-          | "map" =>
-            let elems := evalIterVal v false
-            match elems.error? with
-            | some e => Outcome.fail e
-            | none =>
-              let mapped := Outcome.flatMapList (evalWithCall invokeFn env arg) elems.outputs
-              match mapped.error? with
-              | some e => Outcome.fail e
-              | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs)
-          | "first" =>
-            let res := evalWithCall invokeFn env arg v
-            match res.outputs with
-            | x :: _ => Outcome.pure x
-            | [] =>
-              match res.error? with
-              | some e => Outcome.fail e
-              | none => Outcome.empty
-          | "last" =>
-            let res := evalWithCall invokeFn env arg v
-            match res.error? with
-            | some e => Outcome.fail e
-            | none =>
-              match res.outputs.getLast? with
-              | some x => Outcome.pure x
-              | none => Outcome.empty
-          | "error" =>
-            (evalWithCall invokeFn env arg v).bind fun msgVal =>
-              match JsonCarrier.view msgVal with
-              | .string s => Outcome.fail (.userError s)
-              | _ => Outcome.fail (.userError (typeName msgVal))
-          | _ => Outcome.fail (.unknownBuiltin name 1)
-        | _ => Outcome.fail (.unknownBuiltin name args.length)
+      | none => Outcome.fail (.unknownBuiltin name args.length)
 
   /-- Bind formal parameters (`Param.filter` call-by-name, `Param.val` call-by-value)
   for a user-defined function invocation. -/
