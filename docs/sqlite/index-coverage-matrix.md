@@ -244,10 +244,33 @@ the default build.
 - Differential fixtures exercising all variants
 
 ### Follow-up (requires cross-track coordination)
-- Proof obligations for autoindex correspondence
-- Expression index key computation (requires scoped AST from d3260f81)
-- Partial-index predicate evaluation (requires SQL expression evaluator)
-- WITHOUT ROWID page-type validation (requires PageOps from #9730)
-- FTS5 shadow-table integrity checking
-- Planner access paths (covering, automatic, temp sort) — query semantics track
-- AUTOINCREMENT sqlite_sequence validation
+
+**Physical track** (PageOps #9730):
+- WITHOUT ROWID page-type validation: table-key B-tree uses index-format
+  pages (type 10/2); `StorageKind.clusteredTableKey` is the inventory type.
+- Page-level roundtrip for secondary indexes on WITHOUT ROWID tables
+  (tail columns are PK, not rowid).
+
+**Typed KV track** (BTreeStore #9706, SparseMap #9699):
+- Typed key/value semantics for index B-tree entries, mapping
+  `Descriptor.keyColumns` and `Descriptor.tailColumns` to the BTreeStore
+  key/value types.
+- Proof obligations for autoindex correspondence (key structure matches
+  the constraint that created the autoindex).
+
+**Relational track** (Catalog, scoped AST d3260f81, symbol/access a31e7283):
+- Extend the operational `Integrity.Catalog.IndexDef` with `origin`,
+  `isPartial`, expression columns, DESC, collation — the `Descriptor` here
+  is read-only inventory, not the proof carrier.
+- Expression index key computation (requires scoped AST).
+- Partial-index predicate evaluation (requires SQL expression evaluator).
+- Planner access paths (covering, automatic, temp sort) — query semantics.
+
+**Shared / minor:**
+- FTS5 shadow-table integrity checking.
+- AUTOINCREMENT `sqlite_sequence` validation.
+
+**Remaining virtual-table families explicitly not modeled:**
+`dbstat`, `dbpage`, `generate_series`, `json_each`/`json_tree`, `pragma_*`,
+`fts3tokenize`, `stmt` — inventoried above (§4e) but outside the
+formalization boundary (trivial xBestIndex or loadable extensions).
