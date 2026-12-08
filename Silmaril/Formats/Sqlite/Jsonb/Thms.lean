@@ -2,11 +2,14 @@ module
 
 public import Silmaril.Formats.Sqlite.Jsonb.Defs
 import Silmaril.Proofs.Formats.Sqlite.Jsonb.Header
+import Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec
 
-/-! # SQLite JSONB theorems: tags, payload-size forms, and header codec
+/-! # SQLite JSONB theorems: headers, recursive codec round-trips, and validity levels
 
-Header-layer soundness, canonical minimality, and exact byte-level round-trip
-theorems for both canonical and non-minimal SQLite 3.54.1 JSONB headers.
+Header-layer soundness, canonical minimality, exact byte-level round-trips for
+canonical and non-minimal headers, full recursive `Node` encode/decode round-trips,
+canonical byte-level round-trip (`encode (decodeCanonical b) = b`), and the
+strict-canonical → strict → superficial validity hierarchy with separating witnesses.
 -/
 
 @[expose] public section
@@ -103,5 +106,103 @@ theorem Header.decodePrefix_fitsSqlite3541 {off : Nat} {bs rest : List UInt8} {h
     (hd : Header.decodePrefix off bs = .ok (h, rest)) :
     h.fitsSqlite3541 = true :=
   Silmaril.Proofs.Formats.Sqlite.Jsonb.Header.header_decodePrefix_fitsSqlite3541 hd
+
+/-! ## Recursive `Node` codec round-trips and domain characterization -/
+
+/-- Every encoded JSONB node is at least 1 byte long. -/
+theorem Node.encodeList_length_pos (n : Node) : 1 ≤ n.encodeList.length :=
+  Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec.encodeList_length_pos n
+
+/-- Encode → decode round-trip at any canonicality setting and depth limit,
+for all `Node`s satisfying `Node.WellFormed depthLimit`. -/
+theorem decodeWith_encode (reqCanon : Bool) (depthLimit : Nat) {n : Node}
+    (hwf : n.WellFormed depthLimit) :
+    decodeWith reqCanon depthLimit (encode n) = .ok n :=
+  Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec.decodeWith_encode reqCanon depthLimit hwf
+
+/-- Strict encode → decode round-trip on well-formed JSONB nodes. -/
+theorem decode_encode {n : Node} (hwf : n.WellFormed maxDepth) :
+    decode (encode n) = .ok n :=
+  decodeWith_encode false maxDepth hwf
+
+/-- Canonical encode → decode round-trip on well-formed JSONB nodes. -/
+theorem decodeCanonical_encode {n : Node} (hwf : n.WellFormed maxDepth) :
+    decodeCanonical (encode n) = .ok n :=
+  decodeWith_encode true maxDepth hwf
+
+/-- Option-returning encode → decode round-trip on well-formed JSONB nodes. -/
+theorem decode?_encode {n : Node} (hwf : n.WellFormed maxDepth) :
+    decode? (encode n) = some n := by
+  simp [decode?, decode_encode hwf, Except.toOption]
+
+/-- Every node produced by `decodeWith` is well-formed under `depthLimit`. -/
+theorem decodeWith_wellFormed {reqCanon : Bool} {depthLimit : Nat} {bytes : Bytes} {n : Node}
+    (hd : decodeWith reqCanon depthLimit bytes = .ok n) :
+    n.WellFormed depthLimit :=
+  Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec.decodeWith_wellFormed hd
+
+/-- Canonical re-encoding is never larger than any accepted (possibly non-minimal) input. -/
+theorem encode_length_le_of_decodeWith {reqCanon : Bool} {depthLimit : Nat} {bytes : Bytes}
+    {n : Node} (hd : decodeWith reqCanon depthLimit bytes = .ok n) :
+    (encode n).length ≤ bytes.length :=
+  Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec.encode_length_le_of_decodeWith hd
+
+/-- Exact canonical byte-level round-trip: every byte string accepted by
+`decodeCanonical` (or `decodeWith true`) re-encodes to the exact same bytes. -/
+theorem encode_decodeCanonical {depthLimit : Nat} {bytes : Bytes} {n : Node}
+    (hd : decodeWith true depthLimit bytes = .ok n) :
+    encode n = bytes :=
+  Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec.encode_decodeCanonical hd
+
+/-- Re-encoding any decoded (possibly non-minimal) JSONB blob yields a canonical
+blob that decodes back to the exact same `Node`. -/
+theorem decode_encode_idempotent {depthLimit : Nat} {bytes : Bytes} {n : Node}
+    (hd : decodeWith false depthLimit bytes = .ok n) :
+    decodeWith false depthLimit (encode n) = .ok n ∧
+    decodeWith true depthLimit (encode n) = .ok n :=
+  Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec.decode_encode_idempotent hd
+
+/-- `encode` is injective on well-formed `Node`s. -/
+theorem encode_injective_on_wellFormed {depthLimit : Nat} {n₁ n₂ : Node}
+    (h₁ : n₁.WellFormed depthLimit) (h₂ : n₂.WellFormed depthLimit)
+    (heq : encode n₁ = encode n₂) : n₁ = n₂ :=
+  Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec.encode_injective_on_wellFormed h₁ h₂ heq
+
+/-! ## Validity level hierarchy and separating witnesses -/
+
+/-- Canonical strict decoding implies strict decoding with the same `Node`. -/
+theorem decodeWith_canonical_implies_strict {depthLimit : Nat} {bytes : Bytes} {n : Node}
+    (hd : decodeWith true depthLimit bytes = .ok n) :
+    decodeWith false depthLimit bytes = .ok n :=
+  Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec.decodeWith_canonical_implies_strict hd
+
+/-- Strict validity (`json_valid(X, 8)`) implies superficial validity (`json_valid(X, 4)`). -/
+theorem checkStrict_implies_checkSuperficial {bytes : Bytes}
+    (h : checkStrict maxDepth bytes = true) :
+    checkSuperficial bytes = true :=
+  Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec.checkStrict_implies_checkSuperficial h
+
+/-- Superficial validity (`json_valid(X, 4)`) does NOT imply strict validity (`json_valid(X, 8)`),
+witnessed by the non-minimal `NULL` header `0xC0 0x00`. -/
+theorem checkSuperficial_not_implies_checkStrict :
+    ∃ b : Bytes, checkSuperficial b = true ∧ checkStrict maxDepth b = false :=
+  Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec.checkSuperficial_not_implies_checkStrict
+
+/-- Strict validity (`json_valid(X, 8)`) does NOT imply canonical strict validity,
+witnessed by the non-minimal `INT` `"5"` header `0xC3 0x01 0x35`. -/
+theorem checkStrict_not_implies_strictCanonical :
+    ∃ b : Bytes, checkStrict maxDepth b = true ∧
+      checkValidity (.strictCanonical maxDepth) b = false :=
+  Silmaril.Proofs.Formats.Sqlite.Jsonb.Codec.checkStrict_not_implies_strictCanonical
+
+/-- Every well-formed `Node` encodes to a strictly valid JSONB blob. -/
+theorem checkStrict_encode {depthLimit : Nat} {n : Node} (hwf : n.WellFormed depthLimit) :
+    checkStrict depthLimit (encode n) = true := by
+  simp [checkStrict, decodeWith_encode false depthLimit hwf, Except.isOk, Except.toBool]
+
+/-- Every well-formed `Node` (under `maxDepth`) encodes to a superficially valid JSONB blob. -/
+theorem checkSuperficial_encode {n : Node} (hwf : n.WellFormed maxDepth) :
+    checkSuperficial (encode n) = true :=
+  checkStrict_implies_checkSuperficial (checkStrict_encode hwf)
 
 end Silmaril.Formats.Sqlite.Jsonb

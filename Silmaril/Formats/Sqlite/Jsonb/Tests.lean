@@ -102,4 +102,9 @@ private meta def utf8 (s : String) : Bytes := ⟨s.toUTF8⟩
 -- Trailing bytes rejected:
 #guard decode (bytes [0x00, 0x00]) == .error (.trailingBytes 1 2)
 
+-- Deeply nested single-element arrays (`[[[]]]`):
+#guard encode (.array [.array [.array []]]) == bytes [0x2b, 0x1b, 0x0b]
+#guard decode (bytes [0x2b, 0x1b, 0x0b]) == .ok (.array [.array [.array []]])
+#guard decodeCanonical (bytes [0x2b, 0x1b, 0x0b]) == .ok (.array [.array [.array []]])
+
 end Silmaril.Formats.Sqlite.Jsonb.Tests

@@ -684,6 +684,45 @@ end
 /-- Encode a `Node` to its canonical SQLite JSONB byte representation. -/
 def encode (node : Node) : Bytes := Bytes.ofList node.encodeList
 
+mutual
+  /-- Exact well-formedness predicate for `Node` at nesting depth `depth` under `depthLimit`:
+  every scalar payload satisfies SQLite 3.54.1's `jsonbValidityCheck` syntax, every payload
+  byte length fits in `u32` (`< 2^32`), and every node (including object keys) has depth
+  `≤ depthLimit`. -/
+  def WellFormedAt (depth depthLimit : Nat) : Node → Prop
+    | .null => depth ≤ depthLimit
+    | .bool _ => depth ≤ depthLimit
+    | .int p => depth ≤ depthLimit ∧ validIntPayload p.toList = true ∧ p.length < 2 ^ 32
+    | .int5 p => depth ≤ depthLimit ∧ validInt5Payload p.toList = true ∧ p.length < 2 ^ 32
+    | .float p => depth ≤ depthLimit ∧ validFloatPayload true p.toList = true ∧ p.length < 2 ^ 32
+    | .float5 p => depth ≤ depthLimit ∧ validFloatPayload false p.toList = true ∧ p.length < 2 ^ 32
+    | .text kind p =>
+      depth ≤ depthLimit ∧ validScalarPayload kind.toTag p.toList = true ∧ p.length < 2 ^ 32
+    | .array items =>
+      depth ≤ depthLimit ∧ (encodeArrayItems items).length < 2 ^ 32 ∧
+        WellFormedListAt (depth + 1) depthLimit items
+    | .object members =>
+      depth ≤ depthLimit ∧ (encodeObjectMembers members).length < 2 ^ 32 ∧
+        WellFormedMembersAt (depth + 1) depthLimit members
+
+  def WellFormedListAt (depth depthLimit : Nat) : List Node → Prop
+    | [] => True
+    | x :: xs => WellFormedAt depth depthLimit x ∧ WellFormedListAt depth depthLimit xs
+
+  def WellFormedMembersAt (depth depthLimit : Nat) : List (Key × Node) → Prop
+    | [] => True
+    | (k, v) :: xs =>
+      depth ≤ depthLimit ∧
+      validScalarPayload k.kind.toTag k.payload.toList = true ∧
+      k.payload.length < 2 ^ 32 ∧
+      WellFormedAt depth depthLimit v ∧
+      WellFormedMembersAt depth depthLimit xs
+end
+
+/-- Well-formedness of a top-level `Node` under `depthLimit` (default `maxDepth = 1000`). -/
+def WellFormed (depthLimit : Nat := maxDepth) (node : Node) : Prop :=
+  WellFormedAt 1 depthLimit node
+
 end Node
 
 /-- Canonical JSONB encoding entry point. -/
@@ -795,7 +834,7 @@ end
 def decodeWith (requireCanonical : Bool) (depthLimit : Nat := maxDepth) (bytes : Bytes) :
     Except DecodeError Node :=
   let bs := bytes.toList
-  match decodeOneAux requireCanonical depthLimit (bs.length + 1) 1 0 bs with
+  match decodeOneAux requireCanonical depthLimit (2 * bs.length + 1) 1 0 bs with
   | .error e => .error e
   | .ok (node, rest, consumed) =>
     if rest.isEmpty then .ok node
