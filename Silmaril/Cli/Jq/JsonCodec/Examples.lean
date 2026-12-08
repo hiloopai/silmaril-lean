@@ -134,10 +134,84 @@ private def outText (r : Outcome) : Option String :=
 -- Documented policy: `Lean.Json.parse` rejects duplicate object keys (unlike jq 1.8.1 last-wins).
 #guard (runId ["-c", "."] "{\"a\":1,\"a\":2}").exit == 5
 
--- Unsupported modes (`--stream`, `--stream-errors`, `--seq`) fail explicitly with exit 2.
+-- Unsupported modes (`--stream`, `--stream-errors`) still fail explicitly with exit 2.
 #guard (runId ["--stream", "."] "[1,2]").exit == 2
 #guard (runId ["--stream-errors", "."] "[1,2]").exit == 2
-#guard (runId ["--seq", "."] "1").exit == 2
+
+/-! ## RFC 7464 `--seq` resynchronization, truncation, and exit/diagnostics (pinned `jq-1.8.1`) -/
+
+private def rs : String := String.ofList [Char.ofNat 0x1e]
+
+-- No RS before EOF: abandoned text warning on stderr, empty stdout, exit 0 (exit 4 under -e).
+#guard
+  let r := runId ["--seq", "-c", "."] ""
+  (outText r, r.stderr.isEmpty, r.exit) == (some "", false, 0)
+
+#guard
+  let r := runId ["--seq", "-c", "."] "1 2"
+  (outText r, r.stderr.isEmpty, r.exit) == (some "", false, 0)
+
+-- Text before first RS is silently abandoned; valid record emits RS-prefixed output.
+#guard
+  let r := runId ["--seq", "-c", "."] ("bad" ++ rs ++ "1\n")
+  (outText r, r.stderr.isEmpty, r.exit) == (some (rs ++ "1\n"), true, 0)
+
+-- Multiple RS records and multiple values within one RS record.
+#guard
+  let r := runId ["--seq", "-c", "."] (rs ++ "1\n" ++ rs ++ "2\n")
+  (outText r, r.stderr.isEmpty, r.exit) == (some (rs ++ "1\n" ++ rs ++ "2\n"), true, 0)
+
+#guard
+  let r := runId ["--seq", "-c", "."] (rs ++ "1 2\n")
+  (outText r, r.stderr.isEmpty, r.exit) == (some (rs ++ "1\n" ++ rs ++ "2\n"), true, 0)
+
+-- Empty / whitespace-only RS records are silently skipped.
+#guard
+  let r := runId ["--seq", "-c", "."] (rs ++ "  \n" ++ rs ++ "1\n")
+  (outText r, r.stderr.isEmpty, r.exit) == (some (rs ++ "1\n"), true, 0)
+
+-- Parse error inside a record emits prior valid values, logs stderr warning, resyncs on next RS.
+#guard
+  let r := runId ["--seq", "-c", "."] (rs ++ "1 bad\n" ++ rs ++ "2\n")
+  (outText r, r.stderr.isEmpty, r.exit) == (some (rs ++ "1\n" ++ rs ++ "2\n"), false, 0)
+
+#guard
+  let r := runId ["--seq", "-c", "."] (rs ++ "[1,2" ++ rs ++ "3\n")
+  (outText r, r.stderr.isEmpty, r.exit) == (some (rs ++ "3\n"), false, 0)
+
+-- RFC 7464 §2.2: top-level primitives without trailing whitespace are potentially truncated;
+-- self-delimiting strings/objects are NOT truncated.
+#guard
+  let r := runId ["--seq", "-c", "."] (rs ++ "1")
+  (outText r, r.stderr.isEmpty, r.exit) == (some "", false, 0)
+
+#guard
+  let r := runId ["--seq", "-c", "."] (rs ++ "1" ++ rs ++ "2\n")
+  (outText r, r.stderr.isEmpty, r.exit) == (some (rs ++ "2\n"), false, 0)
+
+#guard
+  let r := runId ["--seq", "-c", "."] (rs ++ "\"a\"" ++ rs ++ "2\n")
+  (outText r, r.stderr.isEmpty, r.exit) == (some (rs ++ "\"a\"\n" ++ rs ++ "2\n"), true, 0)
+
+#guard
+  let r := runId ["--seq", "-c", "."] (rs ++ "{}" ++ rs ++ "2\n")
+  (outText r, r.stderr.isEmpty, r.exit) == (some (rs ++ "{}\n" ++ rs ++ "2\n"), true, 0)
+
+-- `--seq -s` logs non-fatal parse warnings to stderr and still slurps valid values (or `[]`).
+#guard
+  let r := runId ["--seq", "-s", "-c", "."] (rs ++ "bad\n" ++ rs ++ "2\n")
+  (outText r, r.stderr.isEmpty, r.exit) == (some (rs ++ "[2]\n"), false, 0)
+
+#guard
+  let r := runId ["--seq", "-s", "-c", "."] (rs ++ "bad\n")
+  (outText r, r.stderr.isEmpty, r.exit) == (some (rs ++ "[]\n"), false, 0)
+
+-- `--seq -e` with only a parse error exits 4; `--seq -r` omits RS on raw string output.
+#guard (runId ["--seq", "-e", "-c", "."] (rs ++ "bad\n")).exit == 4
+
+#guard
+  let r := runId ["--seq", "-r", "."] (rs ++ "\"hi\"\n")
+  (outText r, r.exit) == (some "hi\n", 0)
 
 /-! ## Stream-aware `-n inputs` round-trip (`identityStreamBackend`) -/
 

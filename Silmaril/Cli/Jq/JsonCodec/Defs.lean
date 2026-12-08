@@ -17,10 +17,12 @@ round-trip tests.
 ## Supported modes and explicit policies (`codecPolicy`)
 
 * **Input modes supported**: `nullInput`, `rawLines` (`-R`), `rawSlurp` (`-R -s`),
-  `jsonValues false` (multi-value JSON stream), `jsonSlurp false` (`-s`), plus `--argjson`,
+  `jsonValues false` (multi-value JSON stream), `jsonSlurp false` (`-s`),
+  `jsonValues true` / `jsonSlurp true` (`--seq` RFC 7464 `application/json-seq` with RS
+  `\x1e` resynchronization and top-level primitive truncation detection), plus `--argjson`,
   `--jsonargs`, `--rawfile`, and `--slurpfile`.
 * **Input modes NOT supported (rejected with `.error`)**: `jsonStream`, `jsonStreamSlurp`
-  (`--stream` / `--stream-errors`), and `seq = true` (`--seq` RFC 7464 input resync).
+  (`--stream` / `--stream-errors`).
 * **Output modes supported**: `compact` (`-c`), `spaces 0..7` (default `2`, `--indent 0..7`),
   `tab` (`--tab` / `--indent -1`), `StringMode.json`/`raw`/`rawAscii` (`-r`, `-r -a`),
   `Separator.newline`/`none`/`nul` (`-j`, `--raw-output0` with NUL-byte rejection),
@@ -70,8 +72,8 @@ def codecPolicy : List PolicyEntry :=
       "Preserves exact value order; stops at first parse error; empty -s yields []."⟩,
     ⟨"Input: --stream / --stream-errors", .unsupported,
       "Explicitly rejected by readJsonInputs with an error; not claimed in this slice."⟩,
-    ⟨"Input: --seq (RFC 7464 application/json-seq)", .unsupported,
-      "Explicitly rejected by readJsonInputs with an error; not claimed in this slice."⟩,
+    ⟨"Input: --seq (RFC 7464 application/json-seq)", .supported,
+      "Matches jq 1.8.1: abandons text before first RS (0x1e), resyncs on each RS, skips empty/ws records, rejects top-level primitives lacking trailing whitespace, and keeps non-fatal parse warnings under --seq -s."⟩,
     ⟨"Output: compact (-c), pretty (--indent 0..7, --tab / --indent -1)", .supported,
       "Matches jq 1.8.1: empty [] and {} stay single-line; --indent 0 keeps newlines with 0 spaces."⟩,
     ⟨"Output: -r, -a, -ra, -j, --raw-output0", .supported,
@@ -269,6 +271,94 @@ where
     | .value v :: rest, acc => go rest (v :: acc)
     | .parseError msg :: _, _ => [.parseError msg]
 
+/-! ## RFC 7464 JSON text sequences (`--seq`) -/
+
+/-- ASCII Record Separator (`0x1e`, RS) used by RFC 7464 `application/json-seq`. -/
+def rsChar : Char := Char.ofNat 0x1e
+
+/-- Split characters into RS-delimited records, abandoning everything before the first RS.
+Returns `none` if no RS byte appears before EOF (triggering `Unfinished abandoned text at EOF`). -/
+def splitSeqRecords (cs : List Char) : Option (List (List Char)) :=
+  match dropUntilRs cs with
+  | none => none
+  | some afterFirst => some (splitAfter afterFirst [] [])
+where
+  dropUntilRs : List Char → Option (List Char)
+    | [] => none
+    | c :: rest => if c == rsChar then some rest else dropUntilRs rest
+  splitAfter : List Char → List Char → List (List Char) → List (List Char)
+    | [], cur, acc => (cur.reverse :: acc).reverse
+    | c :: rest, cur, acc =>
+      if c == rsChar then splitAfter rest [] (cur.reverse :: acc)
+      else splitAfter rest (c :: cur) acc
+
+/-- Parse one RS-delimited `--seq` record.
+Empty/whitespace-only records produce `[]`. Top-level primitives (numbers, `true`, `false`,
+`null`) that run directly into record end (EOF or next RS) without trailing whitespace/delimiter
+are rejected as potentially truncated (RFC 7464 §2.2, matching `jq` 1.8.1). -/
+def parseSeqRecord (cs : List Char) : List (InputEvent Lean.Json) :=
+  go cs.length cs []
+where
+  go : Nat → List Char → List (InputEvent Lean.Json) → List (InputEvent Lean.Json)
+    | 0, _, acc => acc.reverse
+    | fuel + 1, cs, acc =>
+      match skipJsonWs cs with
+      | [] => acc.reverse
+      | c :: rest =>
+        let sliceRes : Except String (String × List Char) :=
+          match c with
+          | '{' =>
+            match scanBalanced rest 1 false false ['{'] with
+            | some (revTok, rem) => .ok (String.ofList revTok.reverse, rem)
+            | none => .error "Truncated value"
+          | '[' =>
+            match scanBalanced rest 1 false false ['['] with
+            | some (revTok, rem) => .ok (String.ofList revTok.reverse, rem)
+            | none => .error "Truncated value"
+          | '"' =>
+            match scanJsonString rest false ['"'] with
+            | some (revTok, rem) => .ok (String.ofList revTok.reverse, rem)
+            | none => .error "Truncated value"
+          | _ =>
+            if isJsonDelim c then
+              .error ("unexpected token '" ++ String.ofList [c] ++ "'")
+            else
+              let (revTok, rem) := scanPrimitive rest [c]
+              match rem with
+              | [] => .error "Potentially truncated top-level primitive value"
+              | _ => .ok (String.ofList revTok.reverse, rem)
+        match sliceRes with
+        | .error msg => (InputEvent.parseError msg :: acc).reverse
+        | .ok (tok, rem) =>
+          match Lean.Json.parse tok with
+          | .ok v => go fuel rem (InputEvent.value v :: acc)
+          | .error msg => (InputEvent.parseError msg :: acc).reverse
+
+/-- Parse a `--seq` (`application/json-seq`) text stream with RS resynchronization. -/
+def parseSeqValues (s : String) : List (InputEvent Lean.Json) :=
+  match splitSeqRecords s.toList with
+  | none => [.parseError "Unfinished abandoned text at EOF"]
+  | some recs => recs.flatMap parseSeqRecord
+
+/-- Collect `--seq` events across all sources (parse errors are non-fatal under `--seq`). -/
+def parseSeqSources (sources : List (String × Bytes)) :
+    Except String (List (InputEvent Lean.Json)) := do
+  let parts ← sources.mapM fun (name, bs) => do
+    let text ← decodeUtf8Strict name bs
+    .ok (parseSeqValues text)
+  .ok (parts.flatten)
+
+/-- Slurp `--seq` events: preserve all `.parseError` warnings (so `runEventLoop` logs them to
+stderr) followed by a single `.value (.arr validValues)` (matching `jq --seq -s`). -/
+def slurpSeqEvents (evs : List (InputEvent Lean.Json)) : List (InputEvent Lean.Json) :=
+  go evs [] []
+where
+  go : List (InputEvent Lean.Json) → List (InputEvent Lean.Json) → List Lean.Json →
+      List (InputEvent Lean.Json)
+    | [], errs, vals => errs.reverse ++ [.value (.arr vals.reverse.toArray)]
+    | .value v :: rest, errs, vals => go rest errs (v :: vals)
+    | .parseError msg :: rest, errs, vals => go rest (.parseError msg :: errs) vals
+
 /-- Read input sources under a non-`-n` `InputMode`. -/
 def readJsonInputsCore (mode : InputMode) (sources : List (String × Bytes)) :
     Except String (List (InputEvent Lean.Json)) :=
@@ -277,8 +367,10 @@ def readJsonInputsCore (mode : InputMode) (sources : List (String × Bytes)) :
     .error "unexpected nested nullInput mode"
   | .jsonStream _ _ | .jsonStreamSlurp _ _ =>
     .error "streaming JSON codec (--stream/--stream-errors) is not implemented in JsonCodec"
-  | .jsonValues true | .jsonSlurp true =>
-    .error "RFC 7464 JSON-seq codec (--seq) is not implemented in JsonCodec"
+  | .jsonValues true => parseSeqSources sources
+  | .jsonSlurp true => do
+    let evs ← parseSeqSources sources
+    .ok (slurpSeqEvents evs)
   | .rawLines => do
     let texts ← sources.mapM fun (name, bs) => decodeUtf8Strict name bs
     let lines := texts.flatMap splitRawLines

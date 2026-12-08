@@ -10,9 +10,10 @@ PROVED (standard axioms):
 
 * **Backend carrier & truthiness laws**: `mkBackend_val`, `mkBackend_isFalsy_*`.
 * **Unsupported-mode honesty laws**: `readJsonInputs_stream_unsupported`,
-  `readJsonInputs_streamSlurp_unsupported`, `readJsonInputs_seq_unsupported`,
-  `readJsonInputs_slurp_seq_unsupported` (confirming `--stream`, `--stream-errors`, and
-  `--seq` are explicitly rejected rather than silently mis-parsed).
+  `readJsonInputs_streamSlurp_unsupported` (confirming `--stream` and `--stream-errors` remain
+  explicitly rejected until implemented).
+* **RFC 7464 `--seq` laws**: `parseSeqValues_empty`, `parseSeqRecord_empty`,
+  `slurpSeqEvents_empty`, `slurpSeqEvents_preserves_error_and_slurps`.
 * **Input & output structural laws**: `splitRawLines_empty`, `slurpEvents_empty`,
   `slurpEvents_parseError`, `renderJson_null`, `renderJson_bool_true`,
   `renderJson_bool_false`, `renderJson_empty_arr`, `renderJson_empty_obj`.
@@ -64,13 +65,17 @@ theorem readJsonInputs_streamSlurp_unsupported (se seq : Bool) (sources : List (
     ∃ msg, readJsonInputs (.jsonStreamSlurp se seq) sources = .error msg :=
   ⟨_, rfl⟩
 
-theorem readJsonInputs_seq_unsupported (sources : List (String × Bytes)) :
-    ∃ msg, readJsonInputs (.jsonValues true) sources = .error msg :=
-  ⟨_, rfl⟩
+/-! ## RFC 7464 `--seq` laws -/
 
-theorem readJsonInputs_slurp_seq_unsupported (sources : List (String × Bytes)) :
-    ∃ msg, readJsonInputs (.jsonSlurp true) sources = .error msg :=
-  ⟨_, rfl⟩
+theorem parseSeqValues_empty :
+    parseSeqValues "" = [.parseError "Unfinished abandoned text at EOF"] := rfl
+
+theorem parseSeqRecord_empty : parseSeqRecord [] = [] := rfl
+
+theorem slurpSeqEvents_empty : slurpSeqEvents [] = [.value (.arr #[])] := rfl
+
+theorem slurpSeqEvents_preserves_error_and_slurps (msg : String) (v : Lean.Json) :
+    slurpSeqEvents [.parseError msg, .value v] = [.parseError msg, .value (.arr #[v])] := rfl
 
 /-! ## Output rendering structural laws -/
 
