@@ -13,9 +13,10 @@ public section
 In a well-formed environment (`TypeEnv.Wf`, decided by `checkWf`), defined-type matching
 `defSub` is following declared supertypes (`Up`) to an equivalent type (`defSub_iff`,
 with `eqv_iff` for equivalence); the sound direction holds for `defSubN` in any
-environment (`defSubN_sound`), and heap-type and value matching are transitive. A module context's subtyping (the reflexive closure of
-`valSub`) then satisfies every law `Decl` needs (`moduleCtx_subLaws`). So the checker
-returns principal results on module contexts (`checkSeq_principal_module`).
+environment (`defSubN_sound`). Heap-type and value matching are transitive. A module
+context's subtyping (the reflexive closure of `valSub`) then satisfies every law `Decl`
+needs (`moduleCtx_subLaws`). So the checker returns principal results on module contexts
+(`checkSeq_principal_module`).
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Validate
