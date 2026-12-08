@@ -79,7 +79,8 @@ theorem grammar_body4 : ∃ is, Bridge.toCoreInstrs body4 = .ok is ∧
     Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all
       [0x42, 7, 0xA7, 0x41, 1, 0x41, 0, 0x1B, 0xAC, 0xA7, 0xAD, 0x1A,
         0x44, 0, 0, 0, 0, 0, 0, 0, 0, 0xB6, 0xBB, 0x1A, 0x12, 0, 0x0B] is := by
-  obtain ⟨b, he, hg⟩ := expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all) (is := _) frag_body4 rfl
+  obtain ⟨b, he, hg⟩ :=
+    expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all) (is := _) frag_body4 rfl
   have hb : b = [0x42, 7, 0xA7, 0x41, 1, 0x41, 0, 0x1B, 0xAC, 0xA7, 0xAD, 0x1A,
       0x44, 0, 0, 0, 0, 0, 0, 0, 0, 0xB6, 0xBB, 0x1A, 0x12, 0, 0x0B] := by
     have h := bytes_body4
@@ -103,7 +104,8 @@ theorem bytes_body5 : (Binary.run (Binary.expr body5)).map (·.bytes.toList) =
 theorem grammar_body5 : ∃ is, Bridge.toCoreInstrs body5 = .ok is ∧
     Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all
       [0x02, 0x40, 0x02, 0x40, 0x20, 0, 0x0E, 3, 0, 1, 1, 0, 0x0B, 0x0B, 0x0B] is := by
-  obtain ⟨b, he, hg⟩ := expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all) (is := _) frag_body5 rfl
+  obtain ⟨b, he, hg⟩ :=
+    expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all) (is := _) frag_body5 rfl
   have hb : b = [0x02, 0x40, 0x02, 0x40, 0x20, 0, 0x0E, 3, 0, 1, 1, 0, 0x0B, 0x0B, 0x0B] := by
     have h := bytes_body5
     unfold Binary.run at h
@@ -133,7 +135,8 @@ theorem grammar_body6 : ∃ is, Bridge.toCoreInstrs body6 = .ok is ∧
     Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all
       [0x20, 0, 0x28, 2, 8, 0x20, 0, 0x30, 0, 0, 0x1A, 0x36, 2, 0xC8, 0x01,
         0x20, 0, 0x20, 1, 0x3B, 1, 0, 0x3F, 0, 0x40, 0, 0x1A, 0x0B] is := by
-  obtain ⟨b, he, hg⟩ := expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all) (is := _) frag_body6 rfl
+  obtain ⟨b, he, hg⟩ :=
+    expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all) (is := _) frag_body6 rfl
   have hb : b = [0x20, 0, 0x28, 2, 8, 0x20, 0, 0x30, 0, 0, 0x1A, 0x36, 2, 0xC8, 0x01,
       0x20, 0, 0x20, 1, 0x3B, 1, 0, 0x3F, 0, 0x40, 0, 0x1A, 0x0B] := by
     have h := bytes_body6
