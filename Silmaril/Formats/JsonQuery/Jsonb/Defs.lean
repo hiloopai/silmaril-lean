@@ -57,26 +57,26 @@ inductive JsonbConvertError where
   | invalidJsonNumber (payload : Bytes)
   /-- `JSONB_TEXTJ` payload is not a valid RFC 8259 escaped string body. -/
   | invalidJsonString (payload : Bytes)
-  deriving DecidableEq, Repr
+  deriving DecidableEq
 
 /-- Document-stage errors when reading SQLite JSONB bytes into `JsonWire.Ast`. -/
 inductive JsonbDocError where
   | decode (error : Sqlite.Jsonb.DecodeError)
   | convert (error : JsonbConvertError)
-  deriving DecidableEq, Repr
+  deriving DecidableEq
 
 /-- Staged errors for RFC 6901 JSON Pointer evaluation on JSONB. -/
 inductive JsonbPointerError where
   | doc (error : JsonbDocError)
   | query (error : PointerQueryError)
   | resolve (error : JsonPointer.ResolveError)
-  deriving DecidableEq, Repr
+  deriving DecidableEq
 
 /-- Staged errors for string SQLite JSON path evaluation on JSONB. -/
 inductive JsonbSqlitePathError where
   | doc (error : JsonbDocError)
   | query (error : Sqlite.JsonPath.PathError)
-  deriving DecidableEq, Repr
+  deriving DecidableEq
 
 /-- Staged errors for string SQLite JSON path evaluation on RFC 8259 JSON bytes. -/
 inductive SqlitePathTextError where
@@ -89,7 +89,7 @@ Runtime `Jq.EvalError` values remain inside `Jq.Outcome.error?` with prior outpu
 inductive JsonbJqError where
   | doc (error : JsonbDocError)
   | query (error : Jq.ParseError)
-  deriving DecidableEq, Repr
+  deriving DecidableEq
 
 /-! ## Semantic bridge: `Sqlite.Jsonb.Node` ↔ `JsonWire.Ast JsonWire.Decimal` -/
 
@@ -156,7 +156,7 @@ mutual
 end
 
 /-- Strip surrounding ASCII double quotes (`0x22`) from an RFC 8259 JSON string encoding. -/
-private def stripOuterQuotes (bs : List UInt8) : List UInt8 :=
+def stripOuterQuotes (bs : List UInt8) : List UInt8 :=
   match bs with
   | 0x22 :: rest =>
     match rest.reverse with
