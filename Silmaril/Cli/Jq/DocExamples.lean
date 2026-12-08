@@ -73,9 +73,9 @@ def miniBackend : Backend where
       | .none => []
       | .nul => [0]
     match v with
-    | .null => .ok (utf8 "null" ++ sep)
-    | .bool true => .ok (utf8 "true" ++ sep)
-    | .bool false => .ok (utf8 "false" ++ sep)
+    | .null => .ok ([110, 117, 108, 108] ++ sep)   -- "null"
+    | .bool true => .ok ([116, 114, 117, 101] ++ sep) -- "true"
+    | .bool false => .ok ([102, 97, 108, 115, 101] ++ sep) -- "false"
     | .str bs =>
       if outMode.separator == .nul && bs.contains (0 : UInt8) then
         .error "NUL byte in --raw-output0 string"
@@ -119,7 +119,7 @@ example :
 
 example :
     let r := exec miniBackend TtyCtx.pipes rootConv { args := ["--seq", "."], stdin := [98, 116] }
-    (r.stdout, r.exit) = (utf8 "true\n", 0) := by decide
+    (r.stdout, r.exit) = ([116, 114, 117, 101, 10], 0) := by decide -- "true\n"
 
 /-! ## 3. Institution levels (`L3` → `L2` and `L1`) -/
 
