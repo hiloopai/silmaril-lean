@@ -267,9 +267,14 @@ def escapeQuotedChar (c : Char) : String :=
   else if c == '\x0b' then "\\v"
   else String.singleton c
 
+/-- Concatenate a list of strings (exposed for kernel reduction). -/
+def concatStrings : List String → String
+  | [] => ""
+  | s :: ss => s ++ concatStrings ss
+
 /-- Escape a member name for `."..."` syntax. -/
 def escapeQuotedLabel (name : String) : String :=
-  String.join (name.toList.map escapeQuotedChar)
+  concatStrings (name.toList.map escapeQuotedChar)
 
 /-- Render one SQLite path step. If a `bareLabel` does not satisfy `validBareLabel`,
 it is rendered in quoted form so the output remains syntactically valid. -/
@@ -284,7 +289,7 @@ def renderStep : Step → String
 
 /-- Render a full SQLite JSON path starting with `$`. -/
 def renderPath (path : Path) : String :=
-  "$" ++ String.join (path.map renderStep)
+  "$" ++ concatStrings (path.map renderStep)
 
 /-! ## Observed SQLite 3.54.1 interleaved (lazy) lookup -/
 
