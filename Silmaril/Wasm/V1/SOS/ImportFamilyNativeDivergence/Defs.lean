@@ -22,4 +22,11 @@ def nativeParked {k : Nat} (hk : Bound k) (i : Fin k) (remaining : List (Fin k))
 def runtimeDHost {k : Nat} {Code : Type} (reply : Fin k → Nat → NativeResult) (D : Fin k → Nat → Prop) :
     Silmaril.Wasm.Execution.Runtime.HostSemantics Code (Fin k) :=
   fun i s args out => runtimeHost reply i s args out ∨ (args = [] ∧ out = .diverged ∧ D i s.globals.length)
+/-- Concrete callback post-store names, not evaluators or assumed executions. -/
+def nativeFirst := nativeBump (⟨0, by decide⟩ : Fin 3) (prepared threeBound mixed).store
+def nativeSecond := nativeBump (⟨2, by decide⟩ : Fin 3) nativeFirst
+def nativeTrap := nativeBump (⟨1, by decide⟩ : Fin 3) nativeSecond
+def nativeFinal := nativeBump (⟨0, by decide⟩ : Fin 3) nativeTrap
+def atOneTwo {k : Nat} (i : Fin k) (n : Nat) : Prop := i.val = 1 ∧ n = 2
+def absentRuntime {k : Nat} {Code : Type} : Silmaril.Wasm.Execution.Runtime.HostSemantics Code (Fin k) := fun _ _ _ _ => False
 end Silmaril.Wasm.V1.SOS.ImportFamilyNativeDivergence
