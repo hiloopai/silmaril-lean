@@ -1,0 +1,136 @@
+module
+
+public import Silmaril.Semantics.SQLite.Relational.Index.Defs
+
+/-! # Theorems for the relational index specification
+
+Theorem statements for the relational index model.
+
+## Key results
+
+1. **Full-index entry bound**: a full (non-partial) index has at most
+   as many entries as the table has qualifying rows
+   (`full_index_entries_le`).
+
+2. **Partial predicate trichotomy**: every row is either included
+   or excluded (`partial_trichotomy`).
+
+3. **Column-only admissibility**: column-only indexes with no DESC and
+   no partial predicate are admissible under any schema format
+   (`column_only_admissible`).
+
+## Open goals (Task namespace)
+
+The following are stated conditionally, pending proof:
+
+4. **NULL distinctness for UNIQUE**: `keysConflict` returns `false` when
+   any key field is NULL.
+
+5. **Comparison reflexivity**: `compareEntries` returns `.eq` for an entry
+   compared with itself, given reflexive collations.
+-/
+@[expose] public section
+namespace Silmaril.SQLite.Relational.Index
+
+variable {Affinity Expr : Type}
+
+/-! ## Full-index entry count -/
+
+/-- A full (non-partial) index produces at most as many entries as
+the source table has rows. -/
+theorem full_index_entries_le
+    (spec : IndexSpec Affinity Expr)
+    (eval : ExprEval Expr)
+    (rows : List (Option Int64 × (Fin spec.tableWidth → SqlValue)))
+    (_full : spec.predicate = none) :
+    (expectedEntries spec eval rows).length ≤ rows.length := by
+  unfold expectedEntries
+  exact List.length_filterMap_le _ rows
+
+/-! ## Partial predicate trichotomy -/
+
+/-- Every row is either included (predicate is TRUE), excluded (FALSE
+or NULL), or its predicate evaluation fails. -/
+theorem partial_trichotomy
+    (spec : IndexSpec Affinity Expr)
+    (eval : ExprEval Expr)
+    (row : Fin spec.tableWidth → SqlValue) :
+    rowIncluded spec eval row = true ∨ rowIncluded spec eval row = false := by
+  cases rowIncluded spec eval row
+  · exact Or.inr rfl
+  · exact Or.inl rfl
+
+/-! ## Admissibility -/
+
+/-- Column-only indexes with no DESC columns and no partial predicate
+are admissible under any schema format. -/
+theorem column_only_admissible
+    (spec : IndexSpec Affinity Expr)
+    (eval : ExprEval Expr)
+    (hColumns : ∀ col ∈ spec.columns, ∃ pos, col.term = .column pos)
+    (hNoDesc : ∀ col ∈ spec.columns, col.descending = false)
+    (hNoPred : spec.predicate = none)
+    (fmt : SchemaFormat) :
+    spec.admissible fmt eval = true := by
+  unfold IndexSpec.admissible IndexSpec.exprAdmissible IndexSpec.descAdmissible
+    IndexSpec.exprDeterministic IndexSpec.predicateDeterministic
+  simp only [Bool.and_eq_true]
+  refine ⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩
+  · exact List.all_eq_true.mpr fun col hmem => by
+      obtain ⟨pos, hpos⟩ := hColumns col hmem; simp [hpos]
+  · exact List.all_eq_true.mpr fun col hmem => by
+      have := hNoDesc col hmem; simp [this]
+  · exact List.all_eq_true.mpr fun col hmem => by
+      obtain ⟨pos, hpos⟩ := hColumns col hmem; simp [hpos]
+  · simp [hNoPred]
+
+/-! ## Open goals -/
+
+/-- NULL distinctness for UNIQUE: when any key field is NULL,
+`keysConflict` returns `false`. -/
+def Task.unique_null_distinct : Prop :=
+  ∀ (Affinity Expr : Type) (spec : IndexSpec Affinity Expr)
+    (env : CollationEnv) (key1 key2 : List SqlValue) (i : Nat),
+    i < key1.length →
+    (key1[i]? = some .null ∨ key2[i]? = some .null) →
+    key1.length = key2.length →
+    key1.length = spec.columns.length →
+    keysConflict spec env key1 key2 = false
+
+/-- When any key field is NULL, keysConflict returns false. -/
+theorem unique_null_distinct_of
+    (h : Task.unique_null_distinct)
+    {spec : IndexSpec Affinity Expr}
+    {env : CollationEnv}
+    {key1 key2 : List SqlValue}
+    {i : Nat}
+    (hi : i < key1.length)
+    (hNull : key1[i]? = some .null ∨ key2[i]? = some .null)
+    (hlen1 : key1.length = key2.length)
+    (hlen2 : key1.length = spec.columns.length) :
+    keysConflict spec env key1 key2 = false :=
+  h _ _ spec env key1 key2 i hi hNull hlen1 hlen2
+
+/-- Comparison reflexivity: `compareEntries` yields `.eq` for an entry
+compared with itself, given reflexive collations. -/
+def Task.compareEntries_refl : Prop :=
+  ∀ (Affinity Expr : Type) (spec : IndexSpec Affinity Expr)
+    (env : CollationEnv) (entry : IndexEntry),
+    (∀ v, env.binary v v = .eq) →
+    (∀ name cmp, env.compare name = some cmp → ∀ v, cmp v v = .eq) →
+    entry.key.length = spec.columns.length →
+    compareEntries spec env entry entry = .eq
+
+/-- Entry comparison reflexivity, stated conditionally. -/
+theorem compareEntries_refl_of
+    (h : Task.compareEntries_refl)
+    {spec : IndexSpec Affinity Expr}
+    {env : CollationEnv}
+    {entry : IndexEntry}
+    (hBinary : ∀ v, env.binary v v = .eq)
+    (hCompare : ∀ name cmp, env.compare name = some cmp → ∀ v, cmp v v = .eq)
+    (hKeyLen : entry.key.length = spec.columns.length) :
+    compareEntries spec env entry entry = .eq :=
+  h _ _ spec env entry hBinary hCompare hKeyLen
+
+end Silmaril.SQLite.Relational.Index

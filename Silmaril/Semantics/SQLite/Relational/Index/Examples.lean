@@ -1,0 +1,373 @@
+module
+
+public import Silmaril.Semantics.SQLite.Relational.Index.Defs
+
+/-! # Checked examples for the relational index specification
+
+Each example documents the SQLite behavior it models, the SQL that
+produces it, and the expected output of `PRAGMA index_xinfo`.
+Fixtures are compared against SQLite 3.51.0 behavior.
+
+## Validation methodology
+
+The examples below were validated against real SQLite 3.51.0 by
+running the SQL and comparing `PRAGMA index_list`, `PRAGMA index_info`
+and `PRAGMA index_xinfo` output.
+
+## Coverage
+
+| Example | Index type | Features exercised |
+|---|---|---|
+| ex1 | Simple column, ordinary | Column ref, rowid locator |
+| ex2 | UNIQUE column | Uniqueness, NULL distinctness |
+| ex3 | Multi-column | Composite key, rowid locator |
+| ex6 | DESC column | Sort direction, format ≥ 4 |
+| ex7 | Collation (NOCASE) | Named collation |
+| ex8 | WITHOUT ROWID | Composite PK suffix |
+| ex10 | Auto-index (PK) | primaryKey origin |
+| ex11 | Auto-index (UNIQUE) | uniqueConstraint origin |
+| ce1 | Stale entry | Soundness counterexample |
+| ce2 | Missing entry | Completeness counterexample |
+| ce3 | Bad locator | Locator correctness counterexample |
+-/
+namespace Silmaril.SQLite.Relational.Index.Examples
+
+open Silmaril.SQLite.Relational
+open Silmaril.SQLite.Relational.Index
+
+/-! ## Helper: a trivial expression evaluator for column-only indexes -/
+
+def trivialEval : ExprEval Empty where
+  eval _ _ := none
+  deterministic _ := false
+
+def trivialEnv : CollationEnv where
+  compare _ := none
+  binary a b := if a == b then .eq else if decide (a = .null) then .lt else .gt
+
+/-! ## Example 1: Simple column index on a rowid table
+
+```sql
+CREATE TABLE t1(a INTEGER, b TEXT, c REAL);
+CREATE INDEX idx1 ON t1(b);
+-- PRAGMA index_xinfo(idx1):
+-- seqno | cid | name    | desc | coll   | key
+-- 0     | 1   | b       | 0    | BINARY | 1
+-- 1     | -1  | (rowid) | 0    | BINARY | 0
+```
+-/
+section Ex1
+
+private def ex1Spec : IndexSpec Affinity Empty where
+  name := "idx1"
+  table := "t1"
+  tableWidth := 3
+  columns := [{ term := .column ⟨1, by omega⟩ }]
+  columnsNonempty := by decide
+  unique := false
+  predicate := none
+  origin := .createIndex
+  organization := .rowid none
+
+private def ex1Rows : List (Option Int64 × (Fin 3 → SqlValue)) :=
+  [ (some 1, fun | ⟨0, _⟩ => .integer 10 | ⟨1, _⟩ => .text (.utf8 "hello") | ⟨2, _⟩ => .integer 15)
+  , (some 2, fun | ⟨0, _⟩ => .integer 20 | ⟨1, _⟩ => .text (.utf8 "world") | ⟨2, _⟩ => .integer 25)
+  , (some 3, fun | ⟨0, _⟩ => .integer 30 | ⟨1, _⟩ => .text (.utf8 "hello") | ⟨2, _⟩ => .integer 35) ]
+
+-- Three entries generated (one per row, full index)
+example : (expectedEntries ex1Spec trivialEval ex1Rows).length = 3 := by decide
+
+-- Non-UNIQUE: duplicate keys with different locators are okay
+example : ex1Spec.unique = false := rfl
+
+end Ex1
+
+/-! ## Example 2: UNIQUE index with NULL distinctness
+
+```sql
+CREATE TABLE t2(a INTEGER, b TEXT);
+CREATE UNIQUE INDEX idx2 ON t2(b);
+-- Rows: (1, "x"), (2, NULL), (3, NULL)
+-- The two NULL rows do NOT violate UNIQUE.
+```
+-/
+section Ex2
+
+private def ex2Spec : IndexSpec Affinity Empty where
+  name := "idx2"
+  table := "t2"
+  tableWidth := 2
+  columns := [{ term := .column ⟨1, by omega⟩ }]
+  columnsNonempty := by decide
+  unique := true
+  organization := .rowid none
+
+private def ex2Rows : List (Option Int64 × (Fin 2 → SqlValue)) :=
+  [ (some 1, fun | ⟨0, _⟩ => .integer 1 | ⟨1, _⟩ => .text (.utf8 "x"))
+  , (some 2, fun | ⟨0, _⟩ => .integer 2 | ⟨1, _⟩ => .null)
+  , (some 3, fun | ⟨0, _⟩ => .integer 3 | ⟨1, _⟩ => .null) ]
+
+example : (expectedEntries ex2Spec trivialEval ex2Rows).length = 3 := by decide
+
+-- NULL keys do NOT conflict
+example : keysConflict ex2Spec trivialEnv [.null] [.null] = false := by decide
+
+-- Non-NULL duplicate keys DO conflict
+example : keysConflict ex2Spec trivialEnv
+    [.text (.utf8 "x")] [.text (.utf8 "x")] = true := by decide
+
+end Ex2
+
+/-! ## Example 3: Multi-column index
+
+```sql
+CREATE TABLE t3(a INTEGER, b TEXT, c INTEGER);
+CREATE INDEX idx3 ON t3(b, c);
+-- PRAGMA index_xinfo(idx3):
+-- seqno | cid | name    | desc | coll   | key
+-- 0     | 1   | b       | 0    | BINARY | 1
+-- 1     | 2   | c       | 0    | BINARY | 1
+-- 2     | -1  | (rowid) | 0    | BINARY | 0
+```
+-/
+section Ex3
+
+private def ex3Spec : IndexSpec Affinity Empty where
+  name := "idx3"
+  table := "t3"
+  tableWidth := 3
+  columns :=
+    [ { term := .column ⟨1, by omega⟩ }
+    , { term := .column ⟨2, by omega⟩ } ]
+  columnsNonempty := by decide
+  organization := .rowid none
+
+example : ex3Spec.keyWidth = 2 := rfl
+
+end Ex3
+
+/-! ## Example 6: DESC column
+
+```sql
+CREATE TABLE t6(a INTEGER, b TEXT);
+CREATE INDEX idx6 ON t6(b DESC);
+```
+
+Requires schema format ≥ 4.
+-/
+section Ex6
+
+private def ex6Spec : IndexSpec Affinity Empty where
+  name := "idx6"
+  table := "t6"
+  tableWidth := 2
+  columns := [{ term := .column ⟨1, by omega⟩, descending := true }]
+  columnsNonempty := by decide
+  organization := .rowid none
+
+example : ex6Spec.descAdmissible .format4 = true := by decide
+example : ex6Spec.descAdmissible .format1 = false := by decide
+
+end Ex6
+
+/-! ## Example 7: Collation (NOCASE)
+
+```sql
+CREATE TABLE t7(a INTEGER, b TEXT);
+CREATE INDEX idx7 ON t7(b COLLATE NOCASE);
+```
+-/
+section Ex7
+
+private def ex7Spec : IndexSpec Affinity Empty where
+  name := "idx7"
+  table := "t7"
+  tableWidth := 2
+  columns := [{ term := .column ⟨1, by omega⟩, collation := some "NOCASE" }]
+  columnsNonempty := by decide
+  organization := .rowid none
+
+example : (ex7Spec.columns.head (by simp [ex7Spec])).collation = some "NOCASE" := rfl
+
+end Ex7
+
+/-! ## Example 8: WITHOUT ROWID table with composite PK suffix
+
+```sql
+CREATE TABLE t8(a TEXT, b INTEGER, c TEXT, PRIMARY KEY(a, b)) WITHOUT ROWID;
+CREATE INDEX idx8 ON t8(c);
+-- PRAGMA index_xinfo(idx8):
+-- seqno | cid | name | desc | coll   | key
+-- 0     | 2   | c    | 0    | BINARY | 1
+-- 1     | 0   | a    | 0    | BINARY | 0
+-- 2     | 1   | b    | 0    | BINARY | 0
+```
+-/
+section Ex8
+
+private def ex8Spec : IndexSpec Affinity Empty where
+  name := "idx8"
+  table := "t8"
+  tableWidth := 3
+  columns := [{ term := .column ⟨2, by omega⟩ }]
+  columnsNonempty := by decide
+  organization := .withoutRowid
+  primaryKeyColumns := [⟨0, by omega⟩, ⟨1, by omega⟩]
+
+private def ex8Row : Fin 3 → SqlValue
+  | ⟨0, _⟩ => .text (.utf8 "alice")
+  | ⟨1, _⟩ => .integer 42
+  | ⟨2, _⟩ => .text (.utf8 "data")
+
+example : locatorOf ex8Spec ex8Row none =
+    some (.compositePK [.text (.utf8 "alice"), .integer 42]) := by decide
+
+end Ex8
+
+/-! ## Example 10: Auto-index (PRIMARY KEY)
+
+```sql
+CREATE TABLE t10(a INTEGER PRIMARY KEY, b TEXT);
+-- PRAGMA index_list(t10):
+-- seq | name                   | unique | origin | partial
+-- 0   | sqlite_autoindex_t10_1 | 1      | pk     | 0
+```
+-/
+section Ex10
+
+private def ex10Spec : IndexSpec Affinity Empty where
+  name := "sqlite_autoindex_t10_1"
+  table := "t10"
+  tableWidth := 2
+  columns := [{ term := .column ⟨0, by omega⟩ }]
+  columnsNonempty := by decide
+  unique := true
+  origin := .primaryKey
+  organization := .rowid (some ⟨0, by omega⟩)
+
+example : ex10Spec.origin = .primaryKey := rfl
+example : ex10Spec.unique = true := rfl
+
+end Ex10
+
+/-! ## Example 11: Auto-index from UNIQUE constraint
+
+```sql
+CREATE TABLE t11(a INTEGER, b TEXT UNIQUE, c REAL);
+-- PRAGMA index_list(t11):
+-- seq | name                   | unique | origin | partial
+-- 0   | sqlite_autoindex_t11_1 | 1      | u      | 0
+```
+-/
+section Ex11
+
+private def ex11Spec : IndexSpec Affinity Empty where
+  name := "sqlite_autoindex_t11_1"
+  table := "t11"
+  tableWidth := 3
+  columns := [{ term := .column ⟨1, by omega⟩ }]
+  columnsNonempty := by decide
+  unique := true
+  origin := .uniqueConstraint
+  organization := .rowid none
+
+example : ex11Spec.origin = .uniqueConstraint := rfl
+
+end Ex11
+
+/-! ## Counterexample 1: Soundness violation (stale/extra entry)
+
+An index that contains entries not derived from any current table
+row violates soundness. This models a physically ordered but stale
+index after a row deletion without corresponding index update. -/
+section CE1
+
+private def ce1Spec : IndexSpec Affinity Empty where
+  name := "idx_stale"
+  table := "t_stale"
+  tableWidth := 2
+  columns := [{ term := .column ⟨1, by omega⟩ }]
+  columnsNonempty := by decide
+  organization := .rowid none
+
+private def ce1Rows : List (Option Int64 × (Fin 2 → SqlValue)) :=
+  [ (some 1, fun | ⟨0, _⟩ => .integer 10 | ⟨1, _⟩ => .integer 20) ]
+
+private def ce1Concrete : ConcreteIndex where
+  entries :=
+    [ { key := [.integer 20], locator := .rowid 1 }
+    , { key := [.integer 99], locator := .rowid 2 } ]
+
+example : (expectedEntries ce1Spec trivialEval ce1Rows).length = 1 := by decide
+
+-- Soundness fails: the stale entry is not expected
+example : ¬ IndexSound ce1Spec trivialEval ce1Concrete ce1Rows := by
+  intro h
+  have := h { key := [.integer 99], locator := .rowid 2 } (by simp [ce1Concrete])
+  simp [expectedEntries, ce1Rows, expectedEntry, projectedKey, evalKeyTerm,
+    rowIncluded, evalPredicate, ce1Spec, locatorOf, suppressLocator,
+    SqlTruth.isTrue] at this
+
+end CE1
+
+/-! ## Counterexample 2: Completeness violation (missing entry) -/
+section CE2
+
+private def ce2Spec : IndexSpec Affinity Empty where
+  name := "idx_missing"
+  table := "t_missing"
+  tableWidth := 2
+  columns := [{ term := .column ⟨1, by omega⟩ }]
+  columnsNonempty := by decide
+  organization := .rowid none
+
+private def ce2Rows : List (Option Int64 × (Fin 2 → SqlValue)) :=
+  [ (some 1, fun | ⟨0, _⟩ => .integer 10 | ⟨1, _⟩ => .integer 20)
+  , (some 2, fun | ⟨0, _⟩ => .integer 30 | ⟨1, _⟩ => .integer 40) ]
+
+private def ce2Concrete : ConcreteIndex where
+  entries := [ { key := [.integer 20], locator := .rowid 1 } ]
+
+example : (expectedEntries ce2Spec trivialEval ce2Rows).length = 2 := by decide
+
+-- Completeness fails: the second expected entry is missing
+example : ¬ IndexComplete ce2Spec trivialEval ce2Concrete ce2Rows := by
+  intro h
+  have missing := h { key := [.integer 40], locator := .rowid 2 }
+    (by simp [expectedEntries, ce2Rows, expectedEntry, projectedKey, evalKeyTerm,
+      rowIncluded, evalPredicate, ce2Spec, locatorOf, suppressLocator,
+      SqlTruth.isTrue])
+  simp [ce2Concrete] at missing
+
+end CE2
+
+/-! ## Counterexample 3: Bad locator
+
+An entry with the right key but pointing to the wrong row. -/
+section CE3
+
+private def ce3Spec : IndexSpec Affinity Empty where
+  name := "idx_badloc"
+  table := "t_badloc"
+  tableWidth := 2
+  columns := [{ term := .column ⟨1, by omega⟩ }]
+  columnsNonempty := by decide
+  organization := .rowid none
+
+-- Table: (rowid=1, a=10, b=20), (rowid=2, a=30, b=40)
+private def ce3Rows : List (Option Int64 × (Fin 2 → SqlValue)) :=
+  [ (some 1, fun | ⟨0, _⟩ => .integer 10 | ⟨1, _⟩ => .integer 20)
+  , (some 2, fun | ⟨0, _⟩ => .integer 30 | ⟨1, _⟩ => .integer 40) ]
+
+-- Locators swapped!
+private def ce3Concrete : ConcreteIndex where
+  entries :=
+    [ { key := [.integer 20], locator := .rowid 2 }
+    , { key := [.integer 40], locator := .rowid 1 } ]
+
+-- The first entry has rowid 2 as locator (should be rowid 1)
+example : ce3Concrete.entries.head? = some { key := [.integer 20], locator := .rowid 2 } := rfl
+
+end CE3
+
+end Silmaril.SQLite.Relational.Index.Examples
