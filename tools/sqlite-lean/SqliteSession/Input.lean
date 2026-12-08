@@ -1,6 +1,7 @@
 module
 
 public import SqliteSession.Database
+public import Silmaril.Machine.SQLite.Session.Savepoint.Defs
 import Std.Internal.Parsec.String
 import Silmaril.Machine.SQLite.Tokenizer.Defs
 import Silmaril.Formats.Csv.Typed.Codecs.Hex.Defs
@@ -10,6 +11,8 @@ Every parser consumes an entire frame before the driver executes it. -/
 
 namespace SqliteSession
 
+open Silmaril.Machine.SQLite.Session.Savepoint (Control)
+open Silmaril.Formats.Sqlite.Sql.Transactions.Lemon (TransactionMode)
 open Silmaril.Machine.SQLite.Tokenizer (isSpace isWordStart isWordContinue)
 open Silmaril.Formats.Sqlite (Value)
 open Silmaril.Formats.Sqlite.Shell (signed64?)
@@ -67,20 +70,25 @@ private def quoted (q : Char) : Parser String := do
   symbol q
   return text
 
--- Reserve the pinned SQLite 3.54.1 keyword list even in contexts where
--- SQLite permits fallback to an identifier. Double quotes disambiguate.
-private def keywords : List String := (
-  "abort action add after all alter always analyze and as asc attach autoincrement before begin " ++
-  "between by cascade case cast check collate column commit conflict constraint create cross " ++
-  "current current_date current_time current_timestamp database default deferrable deferred " ++
-  "delete desc detach distinct do drop each else end escape except exclude exclusive exists " ++
-  "explain fail filter first following for foreign from full generated glob group groups having " ++
-  "if ignore immediate in index indexed initially inner insert instead intersect into is isnull " ++
-  "join key last left like limit match materialized natural no not nothing notnull null nulls of " ++
-  "offset on or order others outer over partition plan pragma preceding primary query raise range " ++
-  "recursive references regexp reindex release rename replace restrict returning right rollback " ++
-  "row rows savepoint select set table temp temporary then ties to transaction trigger unbounded " ++
-  "union unique update using vacuum values view virtual when where window with without ").splitOn " "
+-- Partition the pinned 3.54.1 keywords by whether they can stand for
+-- Lemon's `nm` at a savepoint (including JOIN_KW and ID fallback). Keep
+-- the stricter table and column name policy for the rest of the shell.
+private def reserved : List String := (
+  "add all alter and as autoincrement between case check collate commit constraint create " ++
+  "default deferrable delete distinct drop else escape except exists foreign from group " ++
+  "having in index insert intersect into is isnull join limit not nothing notnull null on " ++
+  "or order primary references returning select set table then to transaction union unique " ++
+  "update using values when where").splitOn " "
+
+private def keywords : List String := reserved ++ (
+  "abort action after always analyze asc attach before begin by cascade cast column conflict " ++
+  "cross current current_date current_time current_timestamp database deferred desc detach do " ++
+  "each end exclude exclusive explain fail filter first following for full generated glob " ++
+  "groups if ignore immediate indexed initially inner instead key last left like match " ++
+  "materialized natural no nulls of offset others outer over partition plan pragma preceding " ++
+  "query raise range recursive regexp reindex release rename replace restrict right rollback " ++
+  "row rows savepoint temp temporary ties trigger unbounded vacuum view virtual window with " ++
+  "without").splitOn " "
 
 private def identifier : Parser String := do
   if (← peek?) == some '"' then
@@ -156,8 +164,8 @@ private def ordering : Parser (String × Bool) := do
   unless desc do discard (accept "asc")
   return (name, desc)
 
-private def statement : Parser Statement := do
-  match (← word).toLower with
+private def statement (verb : String) : Parser Statement := do
+  match verb with
   | "create" =>
     kw "table"
     return .create (← identifier) (← group column) (← accept "strict")
@@ -186,7 +194,50 @@ private def statement : Parser Statement := do
   | _ => fail "unsupported statement"
 
 public def Frame.parse (f : Frame) : Except String Statement :=
-  (spaces *> statement <* eof).run f.body
+  (spaces *> (word >>= fun verb => statement verb.toLower) <* eof).run f.body
+
+-- SQLite accepts strings, identifiers and even empty quoted savepoint
+-- names. Brackets end at the first closing bracket.
+private def savepointName : Parser String := do
+  match ← peek? with
+  | some '"' => quoted '"'
+  | some '\'' => quoted '\''
+  | some '`' => quoted '`'
+  | some '[' => skipChar '[' *> manyChars (satisfy (· != ']')) <* symbol ']'
+  | _ =>
+    let name ← word
+    if reserved.contains name.toLower then fail s!"quote keyword used as a name: {name}"
+    return name
+
+private def beginMode : Parser TransactionMode := do
+  if ← accept "immediate" then return .immediate
+  if ← accept "exclusive" then return .exclusive
+  discard (accept "deferred")
+  return .deferred
+
+private def target : Parser String := discard (accept "savepoint") *> savepointName
+
+-- Dispatch on the first word only. A malformed control never falls back
+-- to an ordinary statement, and eof is required before either can execute.
+private def sessionStatement : Parser (Control ⊕ Statement) := do
+  match (← word).toLower with
+  | "begin" =>
+    let mode ← beginMode
+    discard (accept "transaction")
+    return .inl (.transaction (.begin mode))
+  | "commit" | "end" =>
+    discard (accept "transaction")
+    return .inl (.transaction .commit)
+  | "rollback" =>
+    discard (accept "transaction")
+    if ← accept "to" then return .inl (.rollbackTo (← target))
+    return .inl (.transaction .rollback)
+  | "savepoint" => return .inl (.savepoint (← savepointName))
+  | "release" => return .inl (.release (← target))
+  | verb => return .inr (← statement verb)
+
+public def Frame.parseSession (f : Frame) : Except String (Control ⊕ Statement) :=
+  (spaces *> sessionStatement <* eof).run f.body
 
 -- An unsupported trigger body can contain complete DML statements between
 -- semicolons. Stop the batch rather than executing those fragments.

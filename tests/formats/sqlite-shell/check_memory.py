@@ -78,7 +78,7 @@ def check_refusals(directory):
         "INSERT INTO t VALUES (9223372036854775808, NULL)",
         "INSERT INTO t VALUES (1, NULL) trailing", "INSERT INTO t(x, x) VALUES (1, 2)",
         "SELECT missing FROM t", "UPDATE t SET x=3 WHERE x=1", "DELETE FROM t",
-        "BEGIN", "ATTACH 'file.db' AS other", "PRAGMA journal_mode=WAL",
+        "BEGIN IMMEDIATE EXCLUSIVE", "ATTACH 'file.db' AS other", "PRAGMA journal_mode=WAL",
     ]
     lines = session(directory, "CREATE TABLE t(x INTEGER, b BLOB) STRICT;" +
                     ";".join(bad) + "; INSERT INTO t VALUES (1, NULL); SELECT * FROM t",
