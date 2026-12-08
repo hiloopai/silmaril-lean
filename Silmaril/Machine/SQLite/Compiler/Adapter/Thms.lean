@@ -39,7 +39,7 @@ Proved (only standard axioms: `propext`, `Classical.choice`, `Quot.sound`):
 Note: `Shell.parse?` performs string operations (`String.toLower`, `replace`,
 `splitOn`) that are opaque native functions in the Lean kernel. Text-level
 coverage requires a parse hypothesis because the kernel cannot reduce these
-operations. No `native_decide` or new axioms are introduced.
+operations. Only standard axioms are used.
 -/
 
 @[expose] public section
