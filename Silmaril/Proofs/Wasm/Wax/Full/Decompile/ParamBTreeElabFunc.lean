@@ -4,8 +4,6 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BlockElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Thms
 
-set_option linter.unusedSimpArgs false
-
 @[expose] public section
 
 /-! # Proofs: production `elabFuncWith` on rotation-free `BTree` bodies
@@ -44,9 +42,7 @@ theorem localName_one : Convert.localName 1 = "x_1" := by
   rfl
 
 theorem append_filter_self (l : List Cell) : l ++ l.filter (· ∉ l) = l := by
-  have : l.filter (fun x => decide (x ∉ l)) = [] := by
-    rw [List.filter_eq_nil_iff]; intro x hx; simp [hx]
-  simp [this]
+  simp
 
 theorem checkValues_one (h : Hooks) (loc : Loc) (v r : Cell) (env : ModuleEnv) (s : State)
     (T : IValType) (hT : T.typ = .i32 ∨ T.typ = .i64)
@@ -59,24 +55,6 @@ theorem checkValues_one (h : Hooks) (loc : Loc) (v r : Cell) (env : ModuleEnv) (
     bind, ReaderT.bind, StateT.bind, Except.bind, get, getThe, MonadStateOf.get, StateT.get,
     pure, ReaderT.pure, StateT.pure, Except.pure, liftM, monadLift, MonadLift.monadLift,
     MonadLiftT.monadLift, ReaderT.run, StateT.run, ValType.same]
-
-theorem classify_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
-    (h : BTree.Shaped t e i) : classifyTrailing i.desc = e.isBlk := by
-  cases h <;> rfl
-
-theorem holeEvents_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
-    (hsh : BTree.Shaped t e i) : (holeEvents i).filter (·.1) = [] := by
-  induction hsh with
-  | «local» k x info hints hx =>
-    rw [holeEvents_eq]
-    simp [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children]
-  | bin o a b op ia ib info hints hop ha hb iha ihb =>
-    rw [holeEvents_eq]
-    simp [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children, List.filter_append,
-      iha, ihb]
-  | blk e ie bl info hints he ih =>
-    rw [holeEvents_eq]
-    simp [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children]
 
 /-- The function body's `seqWith` on a shaped tree, at production `dispatchFuel`: trailing type
 `T` with `elabCheckedWith`. A bare block is the trailing statement and is checked
@@ -101,11 +79,11 @@ theorem seqWith_bTree (fr : List (String × String × Bool)) (cd : Bool) (env : 
   have hC : elabCheckedWith (configWith fr cd) = elabCheckedAt (configWith fr cd) (99999 + 1) :=
     rfl
   rw [hW, hC]
-  have hh := holeEvents_shaped hsh
-  have hcl := classify_shaped hsh
-  have hargs : statementArgs 0 i.desc = 0 := by cases hsh <;> rfl
-  have hpoly : stackPolymorphic i.desc = false := by cases hsh <;> rfl
-  have hinl : inlineStatement i.desc = false := by cases hsh <;> rfl
+  have hh := BTree.holeEvents_shaped hsh
+  have hcl := BTree.classifyTrailing_shaped hsh
+  have hargs := BTree.statementArgs_shaped hsh
+  have hpoly := BTree.stackPolymorphic_shaped hsh
+  have hinl := BTree.inlineStatement_shaped hsh
   refine ⟨st', ?_, hsz, hinv, hag⟩
   rcases Bool.eq_false_or_eq_true e.isBlk with hk | hk
   · rw [seqWith_single_checked _ i _ _ env s _ _ _ hh hargs (by rw [hcl, hk]) hpoly hinl

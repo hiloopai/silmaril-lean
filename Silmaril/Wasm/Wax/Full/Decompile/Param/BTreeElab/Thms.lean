@@ -7,7 +7,7 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamBTreeElab
 
 @[expose] public section
 
-/-! # Production elaboration of rotation-free `BTree` instructions
+/-! # Production elaboration of `BTree` instructions, rotations included
 
 **The induction** (`elab_bTree`). Its subject is a shaped tree `i` (`BTree.Shaped t e i`, at any
 locations and hints) of depth at most `n`. The state `s` must satisfy:
@@ -29,11 +29,18 @@ The induction goes through every operator, every block and their nesting. The ca
 * operands at any depth, including blocks as left or right operands;
 * blocks whose body is a block, where `seqWith` checks the body;
 * the `IntCheckOp` operators (`/`, `%`, bitwise operators and shifts), where the elaborator merges
-  the operand cells (`Store.merge`). `StoreInv` is preserved across the merge.
+  the operand cells (`Store.merge`). `StoreInv` is preserved across the merge;
+* the rotations `a.rotl(b)` / `a.rotr(b)`, method calls that the numeric methods lane elaborates
+  (`elabAt_rot_cfg`). The receiver is elaborated first, then the argument, and the argument's
+  cell is merged into the receiver's, as for an `IntCheckOp` operator. A rotation costs one
+  level, like an infix operator, and makes no cell of its own. Its typed node sits at the
+  callee's location with no hints.
+
+**Shapes.** `BTree.shaped_wax_all` and `BTree.shaped_of_reloc_all` hold for every tree. The
+`NoRot` forms `BTree.shaped_wax` and `BTree.shaped_of_reloc` keep their statements.
 
 **Scope.** This is the instruction level. The function-level packaging (`elabFuncWith`) and every
-lowering statement are not here. Rotations are excluded by `BTree.Shaped`: a rotation prints as a
-method call. -/
+lowering statement are not here. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 
@@ -91,6 +98,16 @@ theorem BTree.shaped_of_reloc (l : Loc) (t : Silmaril.Wasm.IntType) (e : BTree)
     (he : e.NoRot = true) (i : Instr Loc) (h : relocInstr l i = relocInstr l (e.wax t)) :
     BTree.Shaped t e i :=
   Proofs.Wasm.Wax.Full.Decompile.ParamBTreeElab.shaped_of_reloc l t e he i h
+
+/-- Every tree's Wax is shaped, rotations included. -/
+theorem BTree.shaped_wax_all (t : Silmaril.Wasm.IntType) (e : BTree) :
+    BTree.Shaped t e (e.wax t) :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamBTreeElab.shaped_wax_all t e
+
+/-- An instruction equal to any tree's Wax up to locations is shaped, rotations included. -/
+theorem BTree.shaped_of_reloc_all (l : Loc) (t : Silmaril.Wasm.IntType) (e : BTree)
+    (i : Instr Loc) (h : relocInstr l i = relocInstr l (e.wax t)) : BTree.Shaped t e i :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamBTreeElab.shaped_of_reloc_all l t e i h
 
 /-- The value cell of `e` holds `T` in a store that is `T` from `c` on and has `e`'s cells. -/
 theorem BTree.get_cell (e : BTree) (st : Store) (c : Nat) (T : IValType)

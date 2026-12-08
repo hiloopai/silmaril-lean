@@ -1,13 +1,12 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeElab.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BlockElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabEntry.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElabInt.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeElab.Thms
 public import Silmaril.Wasm.Wax.Full.Relocate.Defs
-
-set_option linter.unusedSimpArgs false
 
 @[expose] public section
 
@@ -36,9 +35,7 @@ open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Elab Silmaril.Wasm.Wax.Full.D
 open Silmaril.Wasm.Wax.Full.Decompile.Param
 
 theorem append_filter_self (l : List Cell) : l ++ l.filter (· ∉ l) = l := by
-  have : l.filter (fun x => decide (x ∉ l)) = [] := by
-    rw [List.filter_eq_nil_iff]; intro x hx; simp [hx]
-  simp [this]
+  simp
 
 theorem cell_range (e : BTree) (c : Nat) : c ≤ e.cell c ∧ e.cell c < c + e.cells := by
   induction e generalizing c with
@@ -60,6 +57,13 @@ theorem holeEvents_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc
     simp [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children]
   | bin o a b op ia ib info hints hop ha hb iha ihb =>
     rw [holeEvents_eq]
+    simp [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children, List.filter_append,
+      iha, ihb]
+  | rot o a b m finfo fhints ia ib info hints hop hm ha hb iha ihb =>
+    rw [holeEvents_eq]
+    simp only [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children, List.cons_append,
+      List.nil_append, List.flatMap_cons, List.flatMap_nil]
+    rw [holeEvents_eq (.mk (.structGet ia m) finfo fhints)]
     simp [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children, List.filter_append,
       iha, ihb]
   | blk e ie bl info hints he ih =>
@@ -111,7 +115,7 @@ theorem seqWith_single_none (recur : Instr Loc → ElabM TypedInstr) (j : Instr 
       · simpa using h
     simp [this]
   simp only [hc, hlocs, Nat.lt_irrefl, gt_iff_lt, ↓reduceIte, Array.size_empty,
-    hargs, Bool.false_eq_true, List.zip_nil_right]
+    hargs, List.zip_nil_right]
   simp only [ReaderT.run, StateT.run] at hj
   simp only [bind, ReaderT.bind, StateT.bind, Except.bind, get, getThe, MonadStateOf.get,
     StateT.get, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, pure, ReaderT.pure,
@@ -138,7 +142,7 @@ theorem block_state (s : State) (hr : s.reachable = true) (hb : s.blockArgs = #[
   cases s
   simp only at hr hb
   subst hr hb
-  simp [append_filter_self]
+  simp
 
 /-- **The `BTree` induction.** For a shaped tree `i` (`BTree.Shaped t e i`) of depth at most
 `n`, from a state whose parameters are typed `T`, whose store links point down, that is
@@ -218,6 +222,42 @@ theorem elab_shaped (fr : List (String × String × Bool)) (cd : Bool) (env : Mo
          · rw [← hop]; trivial
          · rw [hmi.2.1]; omega)
       | exact ⟨st2, su2, num (by simp [← hop]), by omega, hi12, hagree⟩
+  | rot o a b mth finfo fhints ia ib info hints hop hm ha hb iha ihb =>
+    intro n hn s hs hd hr hba
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp only [BTree.depth] at hn; omega⟩
+    simp only [BTree.depth] at hn
+    obtain ⟨st1, su1, hA, -, hs1z, hi1, hag1⟩ := iha m (by omega) s hs hd hr hba
+    have hs1 : LocalsTyped { s with store := st1, seqUninit := su1 } _ :=
+      fun k => LocalsTyped.transfer hs hd st1 (by omega) hag1 k
+    obtain ⟨st2, su2, hB, -, hs2z, hi2, hag2⟩ := ihb m (by omega)
+      { s with store := st1, seqUninit := su1 } hs1 hi1.1 hr hba
+    simp only at hB hs2z hi2 hag2
+    rw [hs1z] at hB hs2z hi2 hag2
+    have hi12 := inv_widen st1 st2 _ _ _ (by omega) hi1 hi2 hag2
+    have hra := cell_range a s.store.nodes.size
+    have hrb := cell_range b (s.store.nodes.size + a.cells)
+    have hta1 := (find_bounds st1 _ _ hi1 (a.cell s.store.nodes.size) hra.1 (by omega)).2.2
+    have ⟨_, hfa, hta⟩ := find_bounds st2 _ _ hi12 (a.cell s.store.nodes.size) hra.1 (by omega)
+    have ⟨hfb, _, htb⟩ := find_bounds st2 _ _ hi2 (b.cell (s.store.nodes.size + a.cells))
+      hrb.1 (by omega)
+    have hagree : ∀ j, j < s.store.nodes.size → st2.nodes[j]? = s.store.nodes[j]? :=
+      fun j hj => (hag2 j (by omega)).trans (hag1 j hj)
+    have hca := typedAt_cells ha s.store.nodes.size
+    have hcb := typedAt_cells hb (s.store.nodes.size + a.cells)
+    have hlt : st2.find (a.cell s.store.nodes.size) <
+        st2.find (b.cell (s.store.nodes.size + a.cells)) :=
+      Nat.lt_of_le_of_lt hfa (Nat.lt_of_lt_of_le hra.2 hfb)
+    have hmi := merge_inv st2 s.store.nodes.size _ hi12 (a.cell s.store.nodes.size)
+      (b.cell (s.store.nodes.size + a.cells)) hra.1
+      (Nat.le_trans (Nat.le_add_right _ _) hrb.1)
+      (Nat.lt_of_lt_of_le hra.2 (by omega)) (Nat.lt_of_lt_of_le hrb.2 (by omega)) hlt
+    have hm' : mth.desc = "rotl" ∨ mth.desc = "rotr" := by
+      rw [hm]; unfold rotName; split <;> simp
+    have hR := elabAt_rot_cfg fr cd (m + 1) ia ib mth finfo fhints info hints env s _ _ _ _ _ _ _
+      hm' hT hA hca hta1 hB hcb hta htb
+    refine ⟨_, su2, hR, by simp [BTree.isBlk], ?_, hmi.1,
+      fun j hj => (hmi.2.2 j hj).trans (hagree j hj)⟩
+    rw [hmi.2.1]; simp only [BTree.cells]; omega
   | blk e ie bl info hints he ihe =>
     intro n hn s hs hd hr hba
     obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by simp only [BTree.depth] at hn; omega⟩
@@ -350,6 +390,83 @@ theorem shaped_of_reloc (l : Loc) (t : Silmaril.Wasm.IntType) (e : BTree) (he : 
     obtain ⟨ie, rfl, hie⟩ : ∃ ie, is = [ie] ∧ relocInstr l ie = relocInstr l (BTree.wax t e) := by
       rcases is with _ | ⟨ie, _ | ⟨i2, is⟩⟩ <;> simp_all [relocInstrs]
     exact .blk e ie bl info hints (ih he ie hie)
+
+/-- Every tree's Wax is shaped, rotations included. -/
+theorem shaped_wax_all (t : Silmaril.Wasm.IntType) (e : BTree) : BTree.Shaped t e (e.wax t) := by
+  induction e with
+  | «local» k => exact .local k _ _ _ rfl
+  | bin o a b iha ihb =>
+    by_cases hr : o = .rotl ∨ o = .rotr
+    · rcases hr with rfl | rfl
+      · exact .rot _ a b _ _ _ _ _ _ _ rfl rfl iha ihb
+      · exact .rot _ a b _ _ _ _ _ _ _ rfl rfl iha ihb
+    · have h1 : o ≠ .rotl := fun e => hr (Or.inl e)
+      have h2 : o ≠ .rotr := fun e => hr (Or.inr e)
+      cases o <;> (try exact absurd rfl h1) <;> (try exact absurd rfl h2) <;>
+        exact .bin _ a b _ _ _ _ _ rfl iha ihb
+  | blk e ih => exact .blk e _ _ _ _ ih
+
+/-- Inversion for every tree, rotations included: an instruction equal to `e.wax t` up to
+locations is shaped. -/
+theorem shaped_of_reloc_all (l : Loc) (t : Silmaril.Wasm.IntType) (e : BTree) (i : Instr Loc)
+    (h : relocInstr l i = relocInstr l (e.wax t)) : BTree.Shaped t e i := by
+  induction e generalizing i with
+  | «local» k =>
+    obtain ⟨d, info, hints⟩ := i
+    cases d <;> simp [relocInstr, relocDesc, BTree.wax, Convert.mk, Instr.noLoc, Instr.ofDesc] at h
+    rename_i x
+    exact .local k x info hints
+      (by simpa [relocIdent, Convert.ident, Convert.L, Located.noLoc] using h.1)
+  | bin o a b iha ihb =>
+    obtain ⟨d, info, hints⟩ := i
+    by_cases hr : o = .rotl ∨ o = .rotr
+    · have hbody : (BTree.bin o a b).wax t =
+          Convert.method (rotName o) (a.wax t) [b.wax t] := by
+        rcases hr with rfl | rfl <;> rfl
+      have hop : Convert.intBinOp o = none := by rcases hr with rfl | rfl <;> rfl
+      rw [hbody] at h
+      cases d <;> simp [relocInstr, relocDesc, Convert.method, Convert.mk, Instr.noLoc,
+        Instr.ofDesc] at h
+      rename_i callee args
+      obtain ⟨⟨hcal, hargs⟩, -⟩ := h
+      obtain ⟨cd, finfo, fhints⟩ := callee
+      cases cd <;> simp [relocInstr, relocDesc] at hcal
+      rename_i recv m
+      rcases args with _ | ⟨ib, _ | ⟨_, _⟩⟩ <;> simp [relocInstrs] at hargs
+      exact .rot o a b m finfo fhints recv ib info hints hop
+        (by simpa [relocIdent, Convert.ident, Convert.L, Located.noLoc] using hcal.1.2)
+        (iha recv hcal.1.1) (ihb ib hargs)
+    · have h1 : o ≠ .rotl := fun e => hr (Or.inl e)
+      have h2 : o ≠ .rotr := fun e => hr (Or.inr e)
+      cases o <;> (try exact absurd rfl h1) <;> (try exact absurd rfl h2) <;>
+        (cases d <;> simp [relocInstr, relocDesc, BTree.wax, binBody, Convert.intBinOp, Convert.mk,
+          Instr.noLoc, Instr.ofDesc] at h) <;>
+        (rename_i op ia ib
+         have hop := congrArg Located.desc h.1.1
+         simp only [relocLocated, Convert.L, Located.noLoc] at hop
+         exact .bin _ a b op ia ib info hints (by rw [hop]; rfl) (iha ia h.1.2.1)
+           (ihb ib h.1.2.2))
+  | blk e ih =>
+    obtain ⟨d, info, hints⟩ := i
+    cases d <;> simp [relocInstr, relocDesc, BTree.wax, Convert.mk, Instr.noLoc,
+      Instr.ofDesc] at h
+    rename_i lb typ body
+    obtain ⟨⟨rfl, hty, hbd⟩, -⟩ := h
+    obtain ⟨ps, rs⟩ := typ
+    obtain ⟨is, bl⟩ := body
+    simp only [relocFuncType, relocBlock, Convert.L, Located.noLoc, FuncType.mk.injEq,
+      List.map_eq_nil_iff, List.map_nil, List.map_cons, Located.mk.injEq] at hty hbd
+    obtain ⟨rfl, hrs⟩ := hty
+    obtain ⟨his, -⟩ := hbd
+    obtain ⟨r, rfl, hr⟩ : ∃ r, rs = [r] ∧ relocValType l r = Convert.numType (.int t) := by
+      rcases rs with _ | ⟨r, _ | ⟨r2, rs⟩⟩ <;> simp_all
+      cases t <;> rfl
+    have hr' : r = Convert.numType (.int t) := by
+      cases t <;> cases r <;> simp_all [relocValType, Convert.numType]
+    subst hr'
+    obtain ⟨ie, rfl, hie⟩ : ∃ ie, is = [ie] ∧ relocInstr l ie = relocInstr l (BTree.wax t e) := by
+      rcases is with _ | ⟨ie, _ | ⟨i2, is⟩⟩ <;> simp_all [relocInstrs]
+    exact .blk e ie bl info hints (ih ie hie)
 
 /-- The value cell of `e` holds `T` in a store that is `T` from `c` on and has `e`'s cells. -/
 theorem get_cell (e : BTree) (st : Store) (c : Nat) (T : IValType) (hi : StoreInv st c T)

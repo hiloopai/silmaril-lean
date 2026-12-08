@@ -84,6 +84,54 @@ theorem control_decline_method (h : Hooks) (ia ib : Instr Loc) (m : Ident) (finf
     ((Control.lane.run h (.mk (.call (.mk (.structGet ia m) finfo fhints) [ib]) info hints)).run
       env).run s = .ok (none, s) := rfl
 
+theorem elabAt_rot_cfg (fr : List (String × String × Bool)) (cd : Bool) (n : Nat)
+    (ia ib : Instr Loc) (m : Ident)
+    (finfo : Loc) (fhints : Hints) (info : Loc) (hints : Hints) (env : ModuleEnv)
+    (s s1 s2 : State) (a' b' : TypedInstr) (ca cb : Nat) (T : IValType)
+    (hm : m.desc = "rotl" ∨ m.desc = "rotr") (hT : T.typ = .i32 ∨ T.typ = .i64)
+    (ha : ((elabAt (configWith fr cd) n ia).run env).run s = .ok (a', s1))
+    (hca : a'.info.cells = #[ca]) (hta1 : s1.store.get ca = .valtype T)
+    (hb : ((elabAt (configWith fr cd) n ib).run env).run s1 = .ok (b', s2))
+    (hcb : b'.info.cells = #[cb])
+    (hta : s2.store.get ca = .valtype T) (htb : s2.store.get cb = .valtype T) :
+    ((elabAt (configWith fr cd) (n + 1)
+        (.mk (.call (.mk (.structGet ia m) finfo fhints) [ib]) info hints)).run env).run s =
+      .ok (.mk (.call (.mk (.structGet a' m) ⟨#[], finfo⟩ {}) [b']) ⟨#[ca], finfo⟩ {},
+        { s2 with store := s2.store.merge ca cb (.valtype T) }) := by
+  have hcfg : (configWith fr cd).lanes =
+      Control.lane :: Methods.lane :: (configWith fr cd).lanes.tail.tail := rfl
+  have ha' : (((hooksOf (configWith fr cd) (elabAt (configWith fr cd) n)
+      (elabCheckedAt (configWith fr cd) n)).elabInstr ia).run env).run s = .ok (a', s1) := ha
+  have hb' : (((hooksOf (configWith fr cd) (elabAt (configWith fr cd) n)
+      (elabCheckedAt (configWith fr cd) n)).elabInstr ib).run env).run s1 = .ok (b', s2) := hb
+  rw [show elabAt (configWith fr cd) (n + 1)
+      (.mk (.call (.mk (.structGet ia m) finfo fhints) [ib]) info hints) =
+    elabDescWith (configWith fr cd) (elabAt (configWith fr cd) n)
+      (elabCheckedAt (configWith fr cd) n)
+      (.mk (.call (.mk (.structGet ia m) finfo fhints) [ib]) info hints) from rfl]
+  unfold elabDescWith
+  rw [hcfg]
+  generalize hh : hooksOf (configWith fr cd) (elabAt (configWith fr cd) n)
+    (elabCheckedAt (configWith fr cd) n) = h at ha' hb' ⊢
+  have h1 := control_decline_method h ia ib m finfo fhints info hints env s
+  simp only [ReaderT.run, StateT.run] at h1 ha' hb'
+  rcases T with ⟨tt, tal⟩
+  simp only at hT
+  have hone : ∀ (x : TypedInstr) (c : Nat) (σ : State), x.info.cells = #[c] →
+      one x env σ = .ok (c, σ) := by
+    intro x c σ hx; simp only [one, hx]; rfl
+  simp only [Instr.desc, List.forIn_cons, bind, ReaderT.bind,
+    StateT.bind, Except.bind, ReaderT.run, StateT.run, h1, pure, ReaderT.pure, StateT.pure,
+    Except.pure]
+  simp only [Methods.lane, Methods.elabLane, Methods.elabMethod, Instr.desc]
+  rcases hm with hm | hm <;> rcases hT with rfl | rfl <;>
+  simp [hm, ha', hb', hone _ _ _ hca, hone _ _ _ hcb, getT, hta1, hta, htb, Methods.isRefT,
+    checkInt, mergeT, bind, ReaderT.bind, StateT.bind, Except.bind, get, getThe,
+    MonadStateOf.get, StateT.get, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet,
+    pure, ReaderT.pure, StateT.pure, Except.pure, InferredType.isAbstract, isI32, isI64,
+    List.mapM_cons, List.mapM_nil, liftM, monadLift, MonadLift.monadLift, MonadLiftT.monadLift]
+
+/-- `elabAt_rot_cfg` at `customDescriptors := false`. -/
 theorem elabAt_rot (fr : List (String × String × Bool)) (n : Nat) (ia ib : Instr Loc) (m : Ident)
     (finfo : Loc) (fhints : Hints) (info : Loc) (hints : Hints) (env : ModuleEnv)
     (s s1 s2 : State) (a' b' : TypedInstr) (ca cb : Nat) (T : IValType)
@@ -96,32 +144,9 @@ theorem elabAt_rot (fr : List (String × String × Bool)) (n : Nat) (ia ib : Ins
     ((elabAt (configWith fr false) (n + 1)
         (.mk (.call (.mk (.structGet ia m) finfo fhints) [ib]) info hints)).run env).run s =
       .ok (.mk (.call (.mk (.structGet a' m) ⟨#[], finfo⟩ {}) [b']) ⟨#[ca], finfo⟩ {},
-        { s2 with store := s2.store.merge ca cb (.valtype T) }) := by
-  have hcfg : (configWith fr false).lanes = [Control.lane, Methods.lane, Memory.lane, Simd.lane,
-      GC.lane false, Handlers.laneWith (customDescriptors := false), Calls.laneWith fr] := rfl
-  have ha' : (((hooksOf (configWith fr false) (elabAt (configWith fr false) n)
-      (elabCheckedAt (configWith fr false) n)).elabInstr ia).run env).run s = .ok (a', s1) := ha
-  have hb' : (((hooksOf (configWith fr false) (elabAt (configWith fr false) n)
-      (elabCheckedAt (configWith fr false) n)).elabInstr ib).run env).run s1 = .ok (b', s2) := hb
-  generalize hh : hooksOf (configWith fr false) (elabAt (configWith fr false) n)
-    (elabCheckedAt (configWith fr false) n) = h at ha' hb'
-  have h1 := control_decline_method h ia ib m finfo fhints info hints env s
-  simp only [ReaderT.run, StateT.run] at h1 ha' hb'
-  rcases T with ⟨tt, tal⟩
-  simp only at hT
-  have hone : ∀ (x : TypedInstr) (c : Nat) (σ : State), x.info.cells = #[c] →
-      one x env σ = .ok (c, σ) := by
-    intro x c σ hx; simp only [one, hx]; rfl
-  simp only [elabAt, elabDescWith, Instr.desc, hcfg, hh, List.forIn_cons, bind, ReaderT.bind,
-    StateT.bind, Except.bind, ReaderT.run, StateT.run, h1, pure, ReaderT.pure, StateT.pure,
-    Except.pure]
-  simp only [Methods.lane, Methods.elabLane, Methods.elabMethod, Instr.desc]
-  rcases hm with hm | hm <;> rcases hT with rfl | rfl <;>
-  simp [hm, ha', hb', hone _ _ _ hca, hone _ _ _ hcb, getT, hta1, hta, htb, Methods.isRefT,
-    checkInt, mergeT, bind, ReaderT.bind, StateT.bind, Except.bind, get, getThe,
-    MonadStateOf.get, StateT.get, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet,
-    pure, ReaderT.pure, StateT.pure, Except.pure, InferredType.isAbstract, isI32, isI64,
-    List.mapM_cons, List.mapM_nil, liftM, monadLift, MonadLift.monadLift, MonadLiftT.monadLift]
+        { s2 with store := s2.store.merge ca cb (.valtype T) }) :=
+  elabAt_rot_cfg fr false n ia ib m finfo fhints info hints env s s1 s2 a' b' ca cb T hm hT ha hca
+    hta1 hb hcb hta htb
 
 /-- Two adjacent subtree regions: the combined exceptions, the operand types and root order. -/
 theorem pair_facts (st1 st2 : Store) (base mid : Nat) (T : IValType) (ca cb : Nat)

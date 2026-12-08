@@ -100,6 +100,25 @@ theorem kEnvAt_lookup (fs : List (String × KFn)) (T0 T1 : KTyLocs) (Ls : List K
       (Convert.funcName j) = some (kSig t) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab.kEnvAt_lookup fs T0 T1 Ls hlen j t h
 
+/-- **A rotation**, for either `customDescriptors` setting: the numeric methods lane is the second
+registered lane in `configWith fr cd`, after the control lane, whatever `cd` is. -/
+theorem elabAt_rot_cfg (fr : List (String × String × Bool)) (cd : Bool) (n : Nat)
+    (ia ib : Instr Loc) (m : Ident)
+    (finfo : Loc) (fhints : Hints) (info : Loc) (hints : Hints) (env : ModuleEnv)
+    (s s1 s2 : State) (a' b' : TypedInstr) (ca cb : Cell) (T : IValType)
+    (hm : m.desc = "rotl" ∨ m.desc = "rotr") (hT : T.typ = .i32 ∨ T.typ = .i64)
+    (ha : ((elabAt (configWith fr cd) n ia).run env).run s = .ok (a', s1))
+    (hca : a'.info.cells = #[ca]) (hta1 : s1.store.get ca = .valtype T)
+    (hb : ((elabAt (configWith fr cd) n ib).run env).run s1 = .ok (b', s2))
+    (hcb : b'.info.cells = #[cb])
+    (hta : s2.store.get ca = .valtype T) (htb : s2.store.get cb = .valtype T) :
+    ((elabAt (configWith fr cd) (n + 1)
+        (.mk (.call (.mk (.structGet ia m) finfo fhints) [ib]) info hints)).run env).run s =
+      .ok (.mk (.call (.mk (.structGet a' m) ⟨#[], finfo⟩ {}) [b']) ⟨#[ca], finfo⟩ {},
+        { s2 with store := s2.store.merge ca cb (.valtype T) }) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab.elabAt_rot_cfg fr cd n ia ib m finfo fhints
+    info hints env s s1 s2 a' b' ca cb T hm hT ha hca hta1 hb hcb hta htb
+
 /-- **A rotation** `a.rotl(b)` / `a.rotr(b)` on operands settled at an integer `T`: the numeric
 methods lane's node, with the operand cells merged. -/
 theorem elabAt_rot (fr : List (String × String × Bool)) (n : Nat) (ia ib : Instr Loc) (m : Ident)
