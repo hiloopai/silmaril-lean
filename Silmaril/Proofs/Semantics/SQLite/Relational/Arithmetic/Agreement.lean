@@ -27,91 +27,94 @@ private theorem int_int_add_agree (ops : RealOps) (a b : Int64)
     (h : ∀ e, evalBinopChecked ops .add (.integer a) (.integer b) ≠ .error e) :
     evalBinopChecked ops .add (.integer a) (.integer b) =
     evalBinopSqlite ops .add (.integer a) (.integer b) := by
-  simp only [evalBinopChecked, evalBinopSqlite]
+  unfold evalBinopChecked evalBinopSqlite
   cases hc : checkedAdd a b with
-  | some r => simp [hc]
+  | some r => rfl
   | none =>
     exfalso
-    have := h ArithError.overflow
-    simp [hc] at this
+    have : evalBinopChecked ops .add (.integer a) (.integer b) = .error .overflow := by
+      unfold evalBinopChecked; simp [hc]
+    exact h .overflow this
 
 private theorem int_int_sub_agree (ops : RealOps) (a b : Int64)
     (h : ∀ e, evalBinopChecked ops .sub (.integer a) (.integer b) ≠ .error e) :
     evalBinopChecked ops .sub (.integer a) (.integer b) =
     evalBinopSqlite ops .sub (.integer a) (.integer b) := by
-  simp only [evalBinopChecked, evalBinopSqlite]
+  unfold evalBinopChecked evalBinopSqlite
   cases hc : checkedSub a b with
-  | some r => simp [hc]
+  | some r => rfl
   | none =>
     exfalso
-    have := h ArithError.overflow
-    simp [hc] at this
+    have : evalBinopChecked ops .sub (.integer a) (.integer b) = .error .overflow := by
+      unfold evalBinopChecked; simp [hc]
+    exact h .overflow this
 
 private theorem int_int_mul_agree (ops : RealOps) (a b : Int64)
     (h : ∀ e, evalBinopChecked ops .mul (.integer a) (.integer b) ≠ .error e) :
     evalBinopChecked ops .mul (.integer a) (.integer b) =
     evalBinopSqlite ops .mul (.integer a) (.integer b) := by
-  simp only [evalBinopChecked, evalBinopSqlite]
+  unfold evalBinopChecked evalBinopSqlite
   cases hc : checkedMul a b with
-  | some r => simp [hc]
+  | some r => rfl
   | none =>
     exfalso
-    have := h ArithError.overflow
-    simp [hc] at this
+    have : evalBinopChecked ops .mul (.integer a) (.integer b) = .error .overflow := by
+      unfold evalBinopChecked; simp [hc]
+    exact h .overflow this
 
 private theorem int_int_div_agree (ops : RealOps) (a b : Int64)
     (h : ∀ e, evalBinopChecked ops .div (.integer a) (.integer b) ≠ .error e) :
     evalBinopChecked ops .div (.integer a) (.integer b) =
     evalBinopSqlite ops .div (.integer a) (.integer b) := by
-  simp only [evalBinopChecked, evalBinopSqlite, checkedDiv]
+  unfold evalBinopChecked evalBinopSqlite checkedDiv
   split
   · -- b == 0: checked returns .error .divisionByZero, contradicts h
     next hb =>
     exfalso
-    have := h ArithError.divisionByZero
-    simp [hb] at this
+    have : evalBinopChecked ops .div (.integer a) (.integer b) = .error .divisionByZero := by
+      unfold evalBinopChecked checkedDiv; simp [hb]
+    exact h .divisionByZero this
   · -- b ≠ 0
     next hb =>
     split
     · -- fitsInt64: checked returns .value
       next hf =>
-      -- SQLite: b ≠ 0, so first branch (null) is eliminated.
       -- Need to show the minValue/-1 special case doesn't apply.
       -- When fitsInt64 (a.toInt.tdiv b.toInt), the quotient fits in Int64.
       -- But minValue / -1 = 2^63 which does NOT fit, so fitsInt64 is false
       -- for that case — contradiction with hf.
       cases hm : a == Int64.minValue && b == Int64.ofInt (-1)
       · -- not minValue/-1: normal division path, both modes agree
-        simp [hb, hm]
+        rfl
       · -- minValue/-1: contradicts fitsInt64
         exfalso
-        have ha := (Bool.and_eq_true.mp hm).1
-        have hb' := (Bool.and_eq_true.mp hm).2
+        have ha := (Bool.and_eq_true_iff.mp hm).1
+        have hb' := (Bool.and_eq_true_iff.mp hm).2
         rw [beq_iff_eq] at ha hb'
         rw [ha, hb'] at hf
-        -- hf : fitsInt64 (Int64.minValue.toInt.tdiv (Int64.ofInt (-1)).toInt) = true
-        -- This is false: (-2^63) / (-1) = 2^63 > 2^63-1 = maxValue.
         exact absurd hf (by decide)
     · -- doesn't fit → overflow, contradicts h
       next hf =>
       exfalso
-      have := h ArithError.overflow
-      simp [hb, hf] at this
+      have : evalBinopChecked ops .div (.integer a) (.integer b) = .error .overflow := by
+        unfold evalBinopChecked checkedDiv; simp [hb, hf]
+      exact h .overflow this
 
 private theorem int_int_rem_agree (ops : RealOps) (a b : Int64)
     (h : ∀ e, evalBinopChecked ops .rem (.integer a) (.integer b) ≠ .error e) :
     evalBinopChecked ops .rem (.integer a) (.integer b) =
     evalBinopSqlite ops .rem (.integer a) (.integer b) := by
-  simp only [evalBinopChecked, evalBinopSqlite, checkedRem]
+  unfold evalBinopChecked evalBinopSqlite checkedRem
   split
   · -- b == 0: checked returns .error .divisionByZero, contradicts h
     next hb =>
     exfalso
-    have := h ArithError.divisionByZero
-    simp [hb] at this
+    have : evalBinopChecked ops .rem (.integer a) (.integer b) = .error .divisionByZero := by
+      unfold evalBinopChecked checkedRem; simp [hb]
+    exact h .divisionByZero this
   · -- b ≠ 0: both modes return the same integer
     next hb =>
-    simp [hb]
+    rfl
 
 /-! ## Main agreement theorems -/
 
@@ -123,8 +126,10 @@ theorem evalBinop_agree_of_no_overflow (ops : RealOps) (op : BinOp)
     (h : ∀ e, evalBinopChecked ops op lhs rhs ≠ .error e) :
     evalBinopChecked ops op lhs rhs = evalBinopSqlite ops op lhs rhs := by
   match lhs, rhs with
-  | .null, _ => rfl
-  | _, .null => cases lhs <;> rfl
+  | .null, _ =>
+    unfold evalBinopChecked evalBinopSqlite; rfl
+  | .integer _, .null | .real _, .null =>
+    unfold evalBinopChecked evalBinopSqlite; rfl
   | .integer a, .integer b =>
     cases op with
     | add => exact int_int_add_agree ops a b h
@@ -132,34 +137,41 @@ theorem evalBinop_agree_of_no_overflow (ops : RealOps) (op : BinOp)
     | mul => exact int_int_mul_agree ops a b h
     | div => exact int_int_div_agree ops a b h
     | rem => exact int_int_rem_agree ops a b h
-  | .real _, .real _ => rfl  -- both call evalBinopRealReal
-  | .integer _, .real _ => rfl  -- both promote then call evalBinopRealReal
-  | .real _, .integer _ => rfl  -- both promote then call evalBinopRealReal
+  | .real _, .real _ =>
+    -- Both modes call evalBinopRealReal
+    unfold evalBinopChecked evalBinopSqlite; rfl
+  | .integer _, .real _ =>
+    -- Both modes promote then call evalBinopRealReal
+    unfold evalBinopChecked evalBinopSqlite; rfl
+  | .real _, .integer _ =>
+    -- Both modes promote then call evalBinopRealReal
+    unfold evalBinopChecked evalBinopSqlite; rfl
 
 theorem evalNeg_agree_of_no_overflow (ops : RealOps) (v : NumericValue)
     (h : ∀ e, evalNegChecked ops v ≠ .error e) :
     evalNegChecked ops v = evalNegSqlite ops v := by
   match v with
-  | .null => rfl
+  | .null => unfold evalNegChecked evalNegSqlite; rfl
   | .integer a =>
-    simp only [evalNegChecked, evalNegSqlite]
+    unfold evalNegChecked evalNegSqlite
     cases hc : checkedNeg a with
-    | some r => simp [hc]
+    | some r => rfl
     | none =>
       exfalso
-      have := h ArithError.overflow
-      simp [hc] at this
-  | .real _ => rfl
+      have : evalNegChecked ops (.integer a) = .error .overflow := by
+        unfold evalNegChecked; simp [hc]
+      exact h .overflow this
+  | .real _ => unfold evalNegChecked evalNegSqlite; rfl
 
 /-- Full expression mode agreement. Uses term-mode pattern matching instead of
 the `induction` tactic because `Expr` is a nested inductive type. -/
 theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
     (expr : Expr) → expr.noOverflow ops env →
     expr.evalChecked ops env = expr.evalSqlite ops env
-  | .lit _, _ => rfl
+  | .lit _, _ => by unfold Expr.evalChecked Expr.evalSqlite; rfl
   | .binop op lhs rhs, h => by
     have ⟨h_lhs, h_rhs, h_op⟩ := h
-    simp only [Expr.evalChecked, Expr.evalSqlite]
+    unfold Expr.evalChecked Expr.evalSqlite
     rw [eval_agree_of_noOverflow ops env lhs h_lhs,
         eval_agree_of_noOverflow ops env rhs h_rhs]
     split
@@ -176,7 +188,7 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
     · rfl
   | .neg operand, h => by
     have ⟨h_op, h_neg⟩ := h
-    simp only [Expr.evalChecked, Expr.evalSqlite]
+    unfold Expr.evalChecked Expr.evalSqlite
     rw [eval_agree_of_noOverflow ops env operand h_op]
     split
     · next v hv =>
@@ -188,7 +200,7 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
     · rfl
   | .call _name args, h => by
     have ⟨h_args, _⟩ := h
-    simp only [Expr.evalChecked, Expr.evalSqlite]
+    unfold Expr.evalChecked Expr.evalSqlite
     have hmaps : args.map (Expr.evalChecked ops env) = args.map (Expr.evalSqlite ops env) := by
       apply List.map_congr_left
       intro a ha
@@ -199,13 +211,13 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
 
 theorem evalBinop_div_by_zero_checked (ops : RealOps) (a : Int64) :
     evalBinopChecked ops .div (.integer a) (.integer 0) = .error .divisionByZero := by
-  simp [evalBinopChecked, checkedDiv]
+  unfold evalBinopChecked checkedDiv; simp
 
 /-- In SQLite mode, integer division by zero returns NULL (not an error).
 Ref: vdbe.c OP_Divide, `goto arithmetic_result_is_null`. -/
 theorem evalBinop_div_by_zero_sqlite (ops : RealOps) (a : Int64) :
     evalBinopSqlite ops .div (.integer a) (.integer 0) = .value .null := by
-  simp [evalBinopSqlite]
+  unfold evalBinopSqlite; simp
 
 /-! ## Unknown functions -/
 
@@ -242,7 +254,7 @@ theorem eval_unknown_function (ops : RealOps) (env : FunEnv) (name : String) (ar
     (h : env.lookup name args.length = none)
     (hargs : ∀ arg, arg ∈ args → ∃ v, arg.evalChecked ops env = .value v) :
     ∃ n, (Expr.call name args).evalChecked ops env = .error (.unknownFunction name n) := by
-  simp only [Expr.evalChecked]
+  unfold Expr.evalChecked
   obtain ⟨hno_err, hlen⟩ := map_all_values ops env args hargs
   rw [hno_err]
   simp only
