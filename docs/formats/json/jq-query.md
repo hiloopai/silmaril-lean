@@ -75,9 +75,10 @@ structure Outcome (V : Type) where
   pipe `|`, array/object iterators `.[]`, and object Cartesian products where the rightmost key
   varies fastest).
 - **Error short-circuiting with prefix preservation**: if a runtime error (`EvalError.typeError`,
-  `unboundVar`, `unknownBuiltin`, `userError`, `callDepthExceeded`, `breakLabel`) occurs after
-  earlier outputs were emitted, evaluation stops at the error while keeping all prior outputs in
-  `outputs` — matching `jq`'s streaming semantics and `Silmaril.Cli.Jq.FilterOutcome`.
+  `unboundVar`, `unknownBuiltin`, `userError`, `callDepthExceeded`, `breakLabel`, `inputEof`,
+  `inputParseError`) occurs after earlier outputs were emitted, evaluation stops at the error while
+  keeping all prior outputs in `outputs` — matching `jq`'s streaming semantics and
+  `Silmaril.Cli.Jq.FilterOutcome`.
 - **Error handling**: postfix `?` (`Outcome.suppressError`) clears `error?` while keeping prior
   outputs; `try body catch handler` passes the error message string to `handler` after prior
   outputs.
@@ -176,8 +177,9 @@ rather than binary64 rounding).
 | Recursive descent (`..`, `recurse`, `recurse(f)`, `recurse(f; cond)`) with path tracking | Diverges | Pre-order DFS over containers integrated with `path(..)`, `.. \|= ...`, and `del(.. \| ...)`. Explicitly bounded by `defaultValueDepth` (`256`) for `..`/`recurse` (`recursePaths`/`recurseValues`) and `defaultCallFuel` (`64`) for `recurse(f)`/`recurse(f; cond)` (exceeding fuel returns `EvalError.callDepthExceeded`) |
 | String interpolation (`"...\(expr)..."`, `@fmt "...\(expr)..."`) & `@format` filters | Diverges | Supports `@text`, `@json`, `@base64`, `@base64d`, `@uri`, `@urid`, `@html`, `@csv`, `@tsv`, `@sh`, arbitrary nesting, and multi-output stream expansion. **Divergences:** `@base64d`/`@urid` enforce strict UTF-8 (`String.fromUTF8?`), and `@json` (and `@text` on non-strings) renders exact `Num` decimals |
 | Non-local labeled break (`label $x \| body`, `break $x`) | Diverges | Matches `jq` 1.8.1 stream truncation, nested labels, `foreach`/`reduce` break, and `try`/`catch`/`?` interaction (`EvalError.breakLabel`). **Divergence:** unbound `break $missing` is reported at runtime (`EvalError.breakLabel "missing"`, rendered as `"$*label-missing is not defined"`) rather than as a compile-time error |
+| Shared-cursor stream pull (`input`, `inputs` via `Silmaril.Formats.Jq.Stream`) | Diverges | Pure cursor-threading API (`evalStream`, `runCompiledStream`, `runStream`, `runStreamLoop`) over `InputStream V := List (StreamItem V)` without importing `Silmaril.Cli`. Pure per-value `eval` keeps `input`/`inputs` as `unknownBuiltin`, and **`Silmaril.Apps.Jq` CLI wiring is not yet merged** (`runFilterStream := none`) |
 | Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`; `/` caps non-terminating quotients at `defaultDivPrecision := 16` fractional digits; `%` truncates toward zero with arbitrary-precision `Int`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
-| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `$__loc__`, regexes, math/date/I/O builtins, `input`/`inputs` |
+| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `$__loc__`, regexes, math/date/I/O builtins |
 
 ### Typed `JqPath` API, path builtins, and update/assignment operators
 
@@ -512,6 +514,82 @@ example :
       [ JsonCarrier.mkNumber (Num.ofNat 1),
         JsonCarrier.mkNumber (Num.ofNat 2) ]) := by
   jq_eval
+```
+
+### Shared-cursor `input` / `inputs` API (`Silmaril.Formats.Jq.Stream`)
+
+Pure per-value `eval` / `run` in `Silmaril.Formats.Jq.Defs` deliberately keeps `input` and `inputs`
+as `EvalError.unknownBuiltin`. Stream-pull evaluation lives in a separate pure module,
+`Silmaril.Formats.Jq.Stream` (with no `Formats → Cli` dependency):
+
+- **Types**:
+  - `StreamItem V := .value (v : V) | .parseError (msg : String)`
+  - `InputStream V := List (StreamItem V)` (one shared cursor threaded sequentially — never copied per branch)
+  - `StreamOutcome V := { outcome : Outcome V, rest : InputStream V }`
+- **Entry points**:
+  - `evalStreamFuel (fuel : Nat) env e v s` / `evalStream env e v s` (uses `defaultCallFuel := 64`)
+  - `runCompiledStream (c : Compiled) v s (env := Env.empty)` (intended CLI bridge seam)
+  - `runStream (src : String) v s (env := Env.empty) : Except ParseError (StreamOutcome V)` (e.g., `-n` passes `v := .null`)
+  - `runStreamLoop (c : Compiled) s (env := Env.empty)` (top-level non-`-n` consumption loop, bounded by `s.length` steps)
+- **Cursor & error semantics**:
+  - `input` pops one item: `.value x :: rest` → `StreamOutcome.pure x rest`; `.parseError msg :: rest` →
+    `StreamOutcome.fail (.inputParseError msg) rest`; `[]` → `StreamOutcome.fail .inputEof []`
+    (`EvalError.inputEof.render = "break"`, matching `jq` 1.8.1).
+  - `inputs | rhs` (and `reduce` / `foreach` over `inputs`) pulls **lazily** one item at a time, so
+    early `break` leaves unpulled items in `rest` for later `input` calls.
+  - Non-piped `inputs` (e.g. `[inputs]`, `try inputs catch .`) pulls remaining `.value` items until
+    EOF or the first `.parseError` (preserving prior values and leaving items after the error in `rest`).
+  - Core laws in `Silmaril.Formats.Jq.Stream`: `evalStream_identity`, `evalStream_empty`,
+    `evalStream_input_value`, `evalStream_input_eof`, `evalStream_input_parseError`, and
+    `evalStream_comma_threads_cursor`.
+- **Limitations & CLI status**:
+  - **CLI wiring not yet merged**: `Silmaril.Apps.Jq.queryEngine` still sets
+    `runFilterStream := none` (`queryEngine_runFilterStream_none` / `backend_runFilterStream_none`).
+    Default CLI calls (`Silmaril.Apps.Jq.runJq`) do **not** yet wire `runCompiledStream` into
+    `input`/`inputs` pull mode.
+  - **Pure-lifted subexpressions**: path LHS expressions (`path(p)`, `del(p)`, `lhs |= ...` /
+    `lhs = ...` path resolution) and `recurse(f)` / `recurse(f; cond)` step filters currently
+    delegate to pure `evalPathsWith` / `evalWithCall`, so `input`/`inputs` inside those positions is
+    not cursor-threaded.
+
+```lean
+open Silmaril.Formats.Jq.Stream
+
+-- Shared cursor across `,`, binary `+`, constructors, and `try/catch`:
+#guard match runStream "input, input" (.null : Lean.Json)
+    [.value (jNum 1), .value (jNum 2), .value (jNum 3)] with
+  | .ok r => r == StreamOutcome.ok [jNum 1, jNum 2] [.value (jNum 3)]
+  | .error _ => false
+
+#guard match runStream "input + input" (.null : Lean.Json)
+    [.value (jNum 1), .value (jNum 2), .value (jNum 3)] with
+  | .ok r => r == StreamOutcome.ok [jNum 3] [.value (jNum 3)]
+  | .error _ => false
+
+-- Lazy `inputs | ...` with `label`/`break` leaves unpulled `4` in the shared cursor:
+#guard match runStream
+    "([label $out | inputs | if . > 2 then break $out else . end]), input"
+    (.null : Lean.Json)
+    [.value (jNum 1), .value (jNum 2), .value (jNum 3), .value (jNum 4)] with
+  | .ok r => r == StreamOutcome.ok [jArr [jNum 1, jNum 2], jNum 4] []
+  | .error _ => false
+
+-- EOF (`inputEof` renders `"break"`) and `.parseError` tail preservation:
+#guard match runStream "try input catch ." (.null : Lean.Json) [] with
+  | .ok r => r == StreamOutcome.ok [.str "break"] []
+  | .error _ => false
+
+#guard match runStream "try inputs catch ." (.null : Lean.Json)
+    [.value (jNum 1), .parseError "bad token", .value (jNum 2)] with
+  | .ok r => r == StreamOutcome.ok [jNum 1, .str "bad token"] [.value (jNum 2)]
+  | .error _ => false
+
+-- Top-level non-`-n` consumption loop (`runStreamLoop`):
+#guard match compile "[., input]" with
+  | .ok c =>
+    runStreamLoop c [.value (jNum 1), .value (jNum 2), .value (jNum 3), .value (jNum 4)] ==
+      StreamOutcome.ok [jArr [jNum 1, jNum 2], jArr [jNum 3, jNum 4]] []
+  | .error _ => false
 ```
 
 ```lean
