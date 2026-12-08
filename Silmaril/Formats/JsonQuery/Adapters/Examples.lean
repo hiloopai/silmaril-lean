@@ -111,7 +111,7 @@ private def sampleBoundedBytes : BoundedRfcTextBytes where
             .objNil))) := by cbv
     rw [hparse] at h
     cases h
-    exact ⟨by decide, by decide⟩
+    exact ⟨of_decide_eq_true (by cbv), of_decide_eq_true (by cbv)⟩
 
 example (q : JsonPathProfile.ReadPath) :
     strictJsonbFormat.query (boundedTextToJsonbHom.onBytes sampleBoundedBytes) q =

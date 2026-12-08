@@ -49,10 +49,10 @@ theorem denoteSqlitePathWire_treeToWireAst (t : Json.Tree.Rfc) (q : Sqlite.JsonP
 /-! ## 2. Empty-byte decode failure -/
 
 theorem decodeRfcText_empty : decodeRfcText Bytes.empty = none := by
-  decide
+  cbv
 
 theorem decodeStrictJsonb_empty : decodeStrictJsonb Bytes.empty = none := by
-  decide
+  cbv
 
 /-! ## 3. Round-trip and cross-format agreement on `WireAst` -/
 
