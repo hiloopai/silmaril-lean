@@ -25,8 +25,10 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamGlobalConstExpSource
 
 **Premises.** `n ≠ "run"` is required by validation (export names are distinct). It is the
 only premise of decompile; render and parse need none. Encoder success
-(`gConstI32Exp_some_encode_ok`) needs the name's UTF-8 size `L` to satisfy `L + 14 < 2 ^ 32`.
-The encoder writes `L` and the export section's length `L + |encU L| + 9` as `u32`s.
+(`gConstI32Exp_some_encode_ok`) is proved under the **sufficient** bound `L + 14 < 2 ^ 32` on
+the name's UTF-8 size `L`. The exact requirement is `L < 2 ^ 32` and `L + |encU L| + 9 < 2 ^ 32`,
+because the encoder writes `L` and the export section's length as `u32`s; the stated bound
+implies both through `encU_length_le_five`. Necessity of the stated bound is not proved.
 
 **Export order.** Only the order `[n ↦ global 0, "run" ↦ func 0]` is covered. Production
 decompile rejects a module whose export section lists `"run"` first. -/
@@ -49,7 +51,8 @@ theorem gConstI32Exp_withinLocalsLimit (b : BitVec 32) (exp : Option String) :
     Silmaril.Wasm.Binary.Core.WithinLocalsLimit (gConstI32Exp b exp) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.GlobalConstExp.withinLocalsLimit b exp
 
-/-- **Encoder success** for a name whose UTF-8 size `L` has `L + 14 < 2 ^ 32`. -/
+/-- **Encoder success** under the sufficient bound `L + 14 < 2 ^ 32` on the name's UTF-8 size
+`L`. -/
 theorem gConstI32Exp_some_encode_ok (b : BitVec 32) (n : String)
     (hsz : n.toUTF8.data.toList.length + 14 < 2 ^ 32) :
     ∃ bs, Silmaril.Wasm.Binaryen.Exe.encodeModule? (gConstI32Exp b (some n)) = .ok bs :=

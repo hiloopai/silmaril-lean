@@ -17,10 +17,11 @@ public import Silmaril.Wasm.Binaryen.Exe.EncodeModuleGlobalsThms
   - the export-order check, which compares the field-order export list with the export section.
     Both are the same list (`lowered_eq`), so the `==` is `beq_self_eq_true`.
   The rest is definitional unfolding, as for `gConstI32`.
-* `encodeModule_ok`: the encoder succeeds when the name's UTF-8 size `L` has
-  `L + 14 < 2 ^ 32`. The export section body is `2`, `encU L`, the name, `03 00`, then
-  `"run"`'s export, so it has `L + |encU L| + 9` bytes, and both `L` and that length must fit
-  in `u32`. Every other section is closed by kernel evaluation, as for `gConstI32`. -/
+* `encodeModule_ok`: the encoder succeeds under the sufficient bound `L + 14 < 2 ^ 32` on the
+  name's UTF-8 size `L`. The export section body is `2`, `encU L`, the name, `03 00`, then
+  `"run"`'s export, so it has `L + |encU L| + 9` bytes. The exact requirement is that `L` and
+  that length fit in `u32`; `encU_length_le_five` derives both from the stated bound, whose
+  necessity is not proved. Every other section is closed by kernel evaluation, as for `gConstI32`. -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.GlobalConstExp
 

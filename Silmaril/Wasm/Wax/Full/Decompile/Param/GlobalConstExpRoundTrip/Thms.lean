@@ -22,11 +22,15 @@ on the fixed point. `gConstI32Exp_bytesClosed_encoded` adds encoder success: the
 returns some `bs`, and every decoder-accepted encoding goes through the production stages back
 to the module. It re-encodes to exactly `.ok bs` and has `canonical? = some bs`.
 
-**Premises.** Both are genuine:
-* `exp ≠ some "run"`: export names must be distinct. Validation inside production decompile
-  and the module check inside production lowering both reject the duplicate;
-* for encoder success only, a name of UTF-8 size `L` needs `L + 14 < 2 ^ 32`. The encoder
-  writes `L` and the export section's byte length `L + |encU L| + 9` as `u32`s.
+**Premises.**
+* `exp ≠ some "run"` is genuine: export names must be distinct. Validation inside production
+  decompile and the module check inside production lowering both reject the duplicate. The
+  pipeline and `BytesClosed` theorems need nothing else.
+* Encoder success takes `L + 14 < 2 ^ 32` for the name's UTF-8 size `L`. This is a
+  **sufficient** condition, not an exact one. The encoder writes `L` and the export section's
+  byte length `L + |encU L| + 9` as `u32`s, so the exact requirement is `L < 2 ^ 32` and
+  `L + |encU L| + 9 < 2 ^ 32`. The stated bound implies both through `encU_length_le_five`
+  (`|encU L| ≤ 5`). Necessity of the stated bound is not proved.
 
 **Domain.** Only the export order `[n ↦ global 0, "run" ↦ func 0]` is covered. Production
 decompile rejects the order `["run" ↦ func 0, n ↦ global 0]`. -/
@@ -45,7 +49,8 @@ theorem gConstI32Exp_pipeline (b : BitVec 32) (exp : Option String) (hexp : exp 
     RoundTrip.pipeline (gConstI32Exp b exp) = .ok (gConstI32Exp b exp) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.GlobalConstExpRoundTrip.pipeline b exp hexp
 
-/-- **Encoder success**, for an export name of UTF-8 size `L` with `L + 14 < 2 ^ 32`. -/
+/-- **Encoder success** under the sufficient bound `L + 14 < 2 ^ 32` on the export name's UTF-8
+size `L` (it implies the exact `u32` requirements via `encU_length_le_five`). -/
 theorem gConstI32Exp_encode_ok (b : BitVec 32) (exp : Option String)
     (hsz : ∀ n, exp = some n → n.utf8ByteSize + 14 < 2 ^ 32) :
     ∃ bs, Silmaril.Wasm.Binaryen.Exe.encodeModule? (gConstI32Exp b exp) = .ok bs :=

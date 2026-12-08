@@ -2257,8 +2257,11 @@ unfolds the lowering dispatcher's internal cap. The premises are genuine product
 requirements:
 * `n ≠ "run"`: validation inside decompile requires distinct export names, and lowering's
   module check rejects a duplicate export;
-* `L + 14 < 2 ^ 32`, for the name's UTF-8 size `L`, is needed only for encoder success. The
-  encoder writes `L` and the export section's byte length `L + |encU L| + 9` as `u32`s.
+* `L + 14 < 2 ^ 32`, for the name's UTF-8 size `L`, is a **sufficient** condition for encoder
+  success, used only there. The exact requirement is `L < 2 ^ 32` and
+  `L + |encU L| + 9 < 2 ^ 32`, since the encoder writes `L` and the export section's byte length
+  as `u32`s. The stated bound implies both through `encU_length_le_five` (`|encU L| ≤ 5`).
+  Necessity is not proved.
 
 **Domain restriction.** The global's export comes first. Production decompile rejects the
 order `["run" ↦ func 0, n ↦ global 0]`, and that order is not covered.
