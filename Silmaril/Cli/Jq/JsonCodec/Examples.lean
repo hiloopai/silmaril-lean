@@ -134,9 +134,97 @@ private def outText (r : Outcome) : Option String :=
 -- Documented policy: `Lean.Json.parse` rejects duplicate object keys (unlike jq 1.8.1 last-wins).
 #guard (runId ["-c", "."] "{\"a\":1,\"a\":2}").exit == 5
 
--- Unsupported modes (`--stream`, `--stream-errors`) still fail explicitly with exit 2.
-#guard (runId ["--stream", "."] "[1,2]").exit == 2
-#guard (runId ["--stream-errors", "."] "[1,2]").exit == 2
+/-! ## Streaming JSON (`--stream` / `--stream-errors`) against pinned `jq-1.8.1` -/
+
+-- Scalars and empty containers.
+#guard (outText (runId ["--stream", "-c", "."] "42"), (runId ["--stream", "-c", "."] "42").exit) ==
+  (some "[[],42]\n", 0)
+#guard outText (runId ["--stream", "-c", "."] "null") == some "[[],null]\n"
+#guard outText (runId ["--stream", "-c", "."] "[]") == some "[[],[]]\n"
+#guard outText (runId ["--stream", "-c", "."] "{}") == some "[[],{}]\n"
+
+-- Arrays, nested arrays, empty nested containers, and closing [path] end-markers.
+#guard outText (runId ["--stream", "-c", "."] "[1,2]") ==
+  some "[[0],1]\n[[1],2]\n[[1]]\n"
+
+#guard outText (runId ["--stream", "-c", "."] "[[1]]") ==
+  some "[[0,0],1]\n[[0,0]]\n[[0]]\n"
+
+#guard outText (runId ["--stream", "-c", "."] "[[]]") ==
+  some "[[0],[]]\n[[0]]\n"
+
+#guard outText (runId ["--stream", "-c", "."] "[1,[2,3],[]]") ==
+  some "[[0],1]\n[[1,0],2]\n[[1,1],3]\n[[1,1]]\n[[2],[]]\n[[2]]\n"
+
+-- Source member order and duplicate object keys are preserved in streaming mode.
+#guard outText (runId ["--stream", "-c", "."] "{\"b\":1,\"a\":2}") ==
+  some "[[\"b\"],1]\n[[\"a\"],2]\n[[\"a\"]]\n"
+
+#guard outText (runId ["--stream", "-c", "."] "{\"a\":1,\"a\":2}") ==
+  some "[[\"a\"],1]\n[[\"a\"],2]\n[[\"a\"]]\n"
+
+#guard outText (runId ["--stream", "-c", "."] "{\"a\":{},\"b\":[]}") ==
+  some "[[\"a\"],{}]\n[[\"b\"],[]]\n[[\"b\"]]\n"
+
+#guard outText (runId ["--stream", "-c", "."] "{\"a\":{\"b\":{}}}") ==
+  some "[[\"a\",\"b\"],{}]\n[[\"a\",\"b\"]]\n[[\"a\"]]\n"
+
+#guard outText (runId ["--stream", "-c", "."] "{\"a\":[1],\"b\":{\"c\":2}}") ==
+  some "[[\"a\",0],1]\n[[\"a\",0]]\n[[\"b\",\"c\"],2]\n[[\"b\",\"c\"]]\n[[\"b\"]]\n"
+
+-- Multi-value streaming.
+#guard outText (runId ["--stream", "-c", "."] "1 [2]") ==
+  some "[[],1]\n[[0],2]\n[[0]]\n"
+
+-- Partial events before parse errors: `--stream` emits prefix + exit 5;
+-- `--stream-errors` emits prefix + [errMsg, path] + exit 0.
+#guard
+  let r := runId ["--stream", "-c", "."] "[1,bad]"
+  (outText r, r.exit) == (some "[[0],1]\n", 5)
+
+#guard
+  let r := runId ["--stream-errors", "-c", "."] "[1,bad]"
+  let evs := parseStreamValues true "[1,bad]"
+  (r.exit, evs.length, match evs with
+    | [.value (.arr #[.arr #[.num _], .num _]), .value (.arr #[.str _, p])] => p == .arr #[.num 1]
+    | _ => false) == (0, 2, true)
+
+#guard
+  let r := runId ["--stream-errors", "-c", "."] "{\"a\":1,\"b\":bad}"
+  let evs := parseStreamValues true "{\"a\":1,\"b\":bad}"
+  (r.exit, evs.length, match evs with
+    | [.value _, .value (.arr #[.str _, p])] => p == .arr #[.str "b"]
+    | _ => false) == (0, 2, true)
+
+#guard
+  let r := runId ["--stream-errors", "-c", "."] "[1,2"
+  let evs := parseStreamValues true "[1,2"
+  (r.exit, evs.length, match evs with
+    | [.value _, .value (.arr #[.str _, p])] => p == .arr #[.num 1]
+    | _ => false) == (0, 2, true)
+
+#guard
+  let r := runId ["--stream-errors", "-c", "."] "{\"a\":1,\"b\""
+  let evs := parseStreamValues true "{\"a\":1,\"b\""
+  (r.exit, evs.length, match evs with
+    | [.value _, .value (.arr #[.str _, p])] => p == .arr #[.null]
+    | _ => false) == (0, 2, true)
+
+#guard
+  let r := runId ["--stream-errors", "-c", "."] "bad"
+  let evs := parseStreamValues true "bad"
+  (r.exit, evs.length, match evs with
+    | [.value (.arr #[.str _, p])] => p == .arr #[]
+    | _ => false) == (0, 1, true)
+
+-- `--stream -s` slurps streaming events; `--stream --seq` resyncs across RS records.
+#guard outText (runId ["--stream", "-s", "-c", "."] "[1,2]") ==
+  some "[[[0],1],[[1],2],[[1]]]\n"
+
+#guard
+  let r := runId ["--stream", "--seq", "-c", "."] (String.ofList [Char.ofNat 0x1e] ++ "[1,2]\n")
+  let rsStr := String.ofList [Char.ofNat 0x1e]
+  (outText r, r.exit) == (some (rsStr ++ "[[0],1]\n" ++ rsStr ++ "[[1],2]\n" ++ rsStr ++ "[[1]]\n"), 0)
 
 /-! ## RFC 7464 `--seq` resynchronization, truncation, and exit/diagnostics (pinned `jq-1.8.1`) -/
 

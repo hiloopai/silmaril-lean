@@ -9,11 +9,11 @@ public import Silmaril.Cli.Jq.Thms
 PROVED (standard axioms):
 
 * **Backend carrier & truthiness laws**: `mkBackend_val`, `mkBackend_isFalsy_*`.
-* **Unsupported-mode honesty laws**: `readJsonInputs_stream_unsupported`,
-  `readJsonInputs_streamSlurp_unsupported` (confirming `--stream` and `--stream-errors` remain
-  explicitly rejected until implemented).
 * **RFC 7464 `--seq` laws**: `parseSeqValues_empty`, `parseSeqRecord_empty`,
   `slurpSeqEvents_empty`, `slurpSeqEvents_preserves_error_and_slurps`.
+* **Streaming JSON (`--stream` / `--stream-errors`) laws**: `pathOfStack_nil`,
+  `streamErrEvent_false`, `streamErrEvent_true`, `parseStreamChars_empty`,
+  `parseStreamSeqValues_empty`.
 * **Input & output structural laws**: `splitRawLines_empty`, `slurpEvents_empty`,
   `slurpEvents_parseError`, `renderJson_null`, `renderJson_bool_true`,
   `renderJson_bool_false`, `renderJson_empty_arr`, `renderJson_empty_obj`.
@@ -55,16 +55,6 @@ theorem slurpEvents_empty : slurpEvents [] = [.value (.arr #[])] := rfl
 theorem slurpEvents_parseError (msg : String) (rest : List (InputEvent Lean.Json)) :
     slurpEvents (.parseError msg :: rest) = [.parseError msg] := rfl
 
-/-! ## Unsupported-mode rejection laws -/
-
-theorem readJsonInputs_stream_unsupported (se seq : Bool) (sources : List (String × Bytes)) :
-    ∃ msg, readJsonInputs (.jsonStream se seq) sources = .error msg :=
-  ⟨_, rfl⟩
-
-theorem readJsonInputs_streamSlurp_unsupported (se seq : Bool) (sources : List (String × Bytes)) :
-    ∃ msg, readJsonInputs (.jsonStreamSlurp se seq) sources = .error msg :=
-  ⟨_, rfl⟩
-
 /-! ## RFC 7464 `--seq` laws -/
 
 theorem parseSeqValues_empty :
@@ -76,6 +66,22 @@ theorem slurpSeqEvents_empty : slurpSeqEvents [] = [.value (.arr #[])] := rfl
 
 theorem slurpSeqEvents_preserves_error_and_slurps (msg : String) (v : Lean.Json) :
     slurpSeqEvents [.parseError msg, .value v] = [.parseError msg, .value (.arr #[v])] := rfl
+
+/-! ## Streaming JSON (`--stream` / `--stream-errors`) laws -/
+
+theorem pathOfStack_nil : pathOfStack [] = .arr #[] := rfl
+
+theorem streamErrEvent_false (stack : List StreamFrame) (msg : String) :
+    streamErrEvent false stack msg = .parseError msg := rfl
+
+theorem streamErrEvent_true (stack : List StreamFrame) (msg : String) :
+    streamErrEvent true stack msg = .value (.arr #[.str msg, pathOfStack stack]) := rfl
+
+theorem parseStreamChars_empty (se seqRec : Bool) :
+    parseStreamChars se seqRec [] = [] := rfl
+
+theorem parseStreamSeqValues_empty (se : Bool) :
+    parseStreamSeqValues se "" = [.parseError "Unfinished abandoned text at EOF"] := rfl
 
 /-! ## Output rendering structural laws -/
 
