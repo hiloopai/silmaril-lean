@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Proofs.Machine.BNIL.VeIRActivationInvoke
-public import Silmaril.Proofs.Machine.BNIL.VeIRActivationSound
 
 public section
 
@@ -13,12 +12,12 @@ open Silmaril.Machine.BNIL VeIRCore
     actual expanded function, then simulates `BNIL.run` through return or
     the first semantic or capacity trap. -/
 theorem veir_compiledInvocation_steps {p : Program} {setup body s t : VeIR.Output} {blocks : Blocks}
-    {layout : MemoryLayout} {mod : VeIRModule} {trap access : VeIRCore.Block}
+    {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity index : Nat} {next : String} {call : Invocation} {remaining : List Invocation}
     {src : RunResult} {start : VeIRCore.Frame}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
     (phiEnv : PhiEnvironment setup layout slots first mod)
-    (accessRuntime : AccessRuntime blocks setup layout mod.returnCount slots first capacity body.resumes access)
+    (accessRuntime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots first capacity body.resumes)
     (boundary : InvocationsAt blocks setup layout slots first capacity index (call :: remaining) src start)
     (verified : p.validate = .ok ()) (validLayout : layout.valid = true)
     (slotsFit : body.nextSlot ≤ slots) (reserved : VeIR.memoryResultSlot < first)
@@ -31,18 +30,31 @@ theorem veir_compiledInvocation_steps {p : Program} {setup body s t : VeIR.Outpu
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match run p layout call.tag call.target call.args src.state sourceFuel with
       | .ok (word, state) => if state.trace.size ≤ capacity then
-          ActivationReturned setup blocks layout slots first capacity (VeIR.firstReturnSlot + index) next word state out
+          ActivationReturned setup blocks layout slots first capacity (VeIR.firstReturnSlot + index) next word state out ∧
+            ReturnSlotsFramed first (VeIR.firstReturnSlot + index) start.state out.state
         else AtTrap blocks out
       | .error _ => AtTrap blocks out := by
   have invocationBelow := Nat.lt_trans (show VeIR.invocationSlot < VeIR.memoryResultSlot by decide) reserved
   have traceBelow := Nat.lt_trans (show VeIR.traceCountSlot < VeIR.memoryResultSlot by decide) reserved
   have traceNotResult : VeIR.traceCountSlot < VeIR.firstReturnSlot := by decide
   have resultNotTrace : VeIR.firstReturnSlot + index ≠ VeIR.traceCountSlot := by omega
-  obtain ⟨source, _, entered, sourceEntry, begins, ready, _⟩ := veir_invokeEntry_steps env boundary verified slotsFit
+  obtain ⟨source, _, entered, sourceEntry, begins, ready, retained⟩ := veir_invokeEntry_steps env boundary verified slotsFit
     invocationBelow traceBelow allocatedFirst pool frontier emitted extension
   obtain ⟨_, out, executed, result⟩ := veir_lowerActivation_run_steps env phiEnv accessRuntime verified validLayout
     slotsFit reserved resultReserved resultNotTrace destination mapped noArgs call src.state sourceFuel
     source entered sourceEntry ready nonBudget
-  exact ⟨_, out, begins.trans executed, result⟩
+  refine ⟨_, out, begins.trans executed, ?_⟩
+  cases ran : run p layout call.tag call.target call.args src.state sourceFuel with
+  | error _ => rw [ran] at result; exact result
+  | ok value =>
+    obtain ⟨word, state⟩ := value
+    rw [ran] at result
+    by_cases fits : state.trace.size ≤ capacity
+    · simp only [ite_eq_left fits] at result ⊢
+      refine ⟨result.1, ReturnSlotsFramed.trans ?_ result.2⟩
+      intro i lo hi _
+      have runtimeBelow : VeIR.invocationSlot < VeIR.firstReturnSlot := by decide
+      exact retained i hi (by omega)
+    · simpa only [ite_eq_right fits] using result
 
 end Silmaril.Proofs.Machine.BNIL.VeIRSound

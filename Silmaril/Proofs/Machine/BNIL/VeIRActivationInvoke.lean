@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Proofs.Machine.BNIL.VeIRActivationTransitions
+public import Silmaril.Proofs.Machine.BNIL.VeIRActivationSound
 import all Silmaril.Proofs.Machine.BNIL.VeIRActivationTransitions
 import all Silmaril.Proofs.Machine.BNIL.VeIRActivationLowering
 import all Silmaril.Proofs.Machine.BNIL.VeIRExpr
@@ -368,16 +368,8 @@ theorem veir_runtime_finish_boundary {p : Program} {setup body : VeIR.Output} {m
     obtain ⟨⟨_, afterAccess⟩, _, tail⟩ := veir_except_bind_ok tail
     exact returnBoundary assembly afterAccess layout calls.length cap refs tail
 
-/-- Successful calls preserve every earlier invocation result. Those cells
-    lie below the active local slots and are distinct from runtime scratch
-    bookkeeping cells. -/
-@[expose] def PreviousResultsPreserved (index : Nat) (before after : VeIRCore.State) : Prop :=
-  ∀ i < index, backingCell after .arena (VeIR.firstReturnSlot + i) =
-    backingCell before .arena (VeIR.firstReturnSlot + i)
-
-/-- The emitted invocation list simulates `runInvocations` given the framed
-    activation simulation. This connects exact compiler output and source
-    entry to invocation chaining; the premise retains prior result slots. -/
+/-- The emitted invocation list simulates `runInvocations`, including
+    preservation of the prior return slots, using the shared access runtime. -/
 theorem veir_runtime_invocations_steps {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
     {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots capacity sourceFuel : Nat} (calls : List Invocation) (wire : List Ref)
@@ -385,18 +377,9 @@ theorem veir_runtime_invocations_steps {p : Program} {setup body : VeIR.Output} 
     (valid : layout.valid = true) (validated : p.validate = .ok ()) (slotsFit : body.nextSlot ≤ slots)
     (emitted : (VeIR.runtime p layout calls capacity).run
       {firstLocalSlot := VeIR.firstReturnSlot + calls.length, nextSlot := VeIR.firstReturnSlot + calls.length} = .ok (wire, body))
-    (activation : ∀ index tag cfg (start : VeIRCore.Frame) label (dest : VeIRCore.Block), index < calls.length →
-      blocks[label]? = some dest → dest.args = [] →
-      ActivationRelated p setup body blocks layout slots (VeIR.firstReturnSlot + calls.length) capacity index
-        (VeIR.firstReturnSlot + index) label cfg start →
-      sourceRun p layout tag sourceFuel cfg ≠ .error "instruction budget exhausted" →
-      ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
-        match sourceRun p layout tag sourceFuel cfg with
-        | .ok (word, state) => if state.trace.size ≤ capacity then
-            ActivationReturned setup blocks layout slots (VeIR.firstReturnSlot + calls.length) capacity
-              (VeIR.firstReturnSlot + index) label word state out ∧ PreviousResultsPreserved index start.state out.state
-          else AtTrap blocks out
-        | .error _ => AtTrap blocks out)
+    (phiEnv : PhiEnvironment setup layout slots (VeIR.firstReturnSlot + calls.length) mod)
+    (accessRuntime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots (VeIR.firstReturnSlot + calls.length)
+      capacity body.resumes)
     (initial : Silmaril.Machine.BNIL.State) (start : VeIRCore.Frame)
     (boundary : InvocationsAt blocks setup layout slots (VeIR.firstReturnSlot + calls.length) capacity 0 calls ⟨#[], initial⟩ start)
     (nonBudget : runInvocations p layout calls initial sourceFuel ≠ .error "instruction budget exhausted") :
@@ -449,7 +432,13 @@ theorem veir_runtime_invocations_steps {p : Program} {setup body : VeIR.Output} 
     rw [veir_run_eq_sourceRun]
     simp only [valid, ite_true, entered, bind, Except.bind, cfg]
   rw [evaluated] at budget ⊢
-  obtain ⟨actFuel, out, ranActivation, observed⟩ := activation index call.tag cfg started label dest indexBound mapped noArgs ready budget
+  have reserved : VeIR.memoryResultSlot < first := Nat.lt_of_lt_of_le (by decide) (Nat.le_add_right _ _)
+  have resultReserved : VeIR.firstReturnSlot + index < first := Nat.add_lt_add_left indexBound _
+  have resultNotTrace : VeIR.firstReturnSlot + index ≠ VeIR.traceCountSlot := by
+    have runtimeBelow : VeIR.traceCountSlot < VeIR.firstReturnSlot := by decide
+    omega
+  obtain ⟨actFuel, out, ranActivation, observed⟩ := veir_lowerActivation_steps env phiEnv accessRuntime validated
+    slotsFit reserved resultReserved resultNotTrace dest mapped noArgs sourceFuel cfg started ready budget
   refine ⟨entryFuel + actFuel, out, ranEntry.trans ranActivation, ?_⟩
   cases result : sourceRun p layout call.tag sourceFuel cfg with
   | error _ => rw [result] at observed; exact observed
@@ -470,7 +459,9 @@ theorem veir_runtime_invocations_steps {p : Program} {setup body : VeIR.Output} 
           have other : VeIR.firstReturnSlot + i ≠ VeIR.invocationSlot := by
             have h : VeIR.invocationSlot < VeIR.firstReturnSlot := by decide
             omega
-          exact (prior i already).trans ((retained _ priorBound other).trans (matched.results i v ((Array.getElem?_eq_getElem earlier).trans looked)))
+          have framed := prior (VeIR.firstReturnSlot + i) (Nat.le_add_right _ _) priorBound (by omega)
+          exact framed.trans ((retained _ priorBound other).trans
+            (matched.results i v ((Array.getElem?_eq_getElem earlier).trans looked)))
         · have bound := (Array.getElem?_eq_some_iff.mp looked).1
           rw [Array.size_push, matched.count] at bound
           have eq : i = index := by omega

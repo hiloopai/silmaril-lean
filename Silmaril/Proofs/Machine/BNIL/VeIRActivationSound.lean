@@ -14,40 +14,44 @@ open Silmaril.Machine.BNIL VeIRCore
     relation. A memory instruction may instead stop at capacity. -/
 @[expose] def ActivationStepOutcome (p : Program) (setup body : VeIR.Output) (blocks : Blocks)
     (layout : MemoryLayout) (slots first capacity invocation rootResult : Nat) (rootLabel : String)
-    (out : VeIRCore.Frame) (stepResult : Except String SourceStep) : Prop :=
+    (start out : VeIRCore.Frame) (stepResult : Except String SourceStep) : Prop :=
   match stepResult with
   | .error _ => AtTrap blocks out
-  | .ok (.returned word state) => ActivationReturned setup blocks layout slots first capacity rootResult rootLabel word state out
+  | .ok (.returned word state) => ActivationReturned setup blocks layout slots first capacity rootResult rootLabel word state out ∧
+      ReturnSlotsFramed first rootResult start.state out.state
   | .ok (.next next) => if next.state.trace.size ≤ capacity then
-      ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out
+      ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
+        ReturnSlotsFramed first rootResult start.state out.state
     else AtTrap blocks out
 
 private theorem nonMemoryStepOutcome {p : Program} {setup body : VeIR.Output} {blocks : Blocks} {layout : MemoryLayout}
-    {slots first capacity invocation rootResult : Nat} {rootLabel : String} {out : VeIRCore.Frame}
+    {slots first capacity invocation rootResult : Nat} {rootLabel : String} {start out : VeIRCore.Frame}
     {effect : Except String SourceStep}
     (observed : match effect with
       | .error _ => AtTrap blocks out
-      | .ok (.returned word state) => ActivationReturned setup blocks layout slots first capacity rootResult rootLabel word state out
-      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out) :
-    ActivationStepOutcome p setup body blocks layout slots first capacity invocation rootResult rootLabel out effect := by
+      | .ok (.returned word state) => ActivationReturned setup blocks layout slots first capacity rootResult rootLabel word state out ∧
+        ReturnSlotsFramed first rootResult start.state out.state
+      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
+        ReturnSlotsFramed first rootResult start.state out.state) :
+    ActivationStepOutcome p setup body blocks layout slots first capacity invocation rootResult rootLabel start out effect := by
   cases effect with
   | error _ => exact observed
   | ok step =>
     cases step with
     | returned _ _ => exact observed
     | next next =>
-      obtain ⟨position, saved, trace, vars, related⟩ := observed
+      obtain ⟨⟨position, saved, trace, vars, related⟩, framed⟩ := observed
       have bounded : next.state.trace.size ≤ capacity := by
         rw [← related.sourceEvents, Array.size_map]
         exact related.events.1
       simp only [ActivationStepOutcome, ite_eq_left bounded]
-      exact ⟨position, saved, trace, vars, related⟩
+      exact ⟨⟨position, saved, trace, vars, related⟩, framed⟩
 
 private theorem memoryStepOutcome {p : Program} {setup body : VeIR.Output} {blocks : Blocks} {layout : MemoryLayout}
-    {slots first capacity invocation rootResult : Nat} {rootLabel : String} {out : VeIRCore.Frame}
+    {slots first capacity invocation rootResult : Nat} {rootLabel : String} {start out : VeIRCore.Frame}
     {saved : List (CallContinuation blocks first)} {effect : Except String SourceStep}
-    (observed : MemoryStepOutcome p setup body blocks layout slots first capacity rootResult invocation rootLabel saved out effect.toOption) :
-    ActivationStepOutcome p setup body blocks layout slots first capacity invocation rootResult rootLabel out effect := by
+    (observed : MemoryStepOutcome p setup body blocks layout slots first capacity rootResult invocation rootLabel saved start out effect.toOption) :
+    ActivationStepOutcome p setup body blocks layout slots first capacity invocation rootResult rootLabel start out effect := by
   cases effect with
   | error _ => exact observed
   | ok step =>
@@ -56,26 +60,26 @@ private theorem memoryStepOutcome {p : Program} {setup body : VeIR.Output} {bloc
     | next next =>
       by_cases bounded : next.state.trace.size ≤ capacity
       · simp only [MemoryStepOutcome, Except.toOption, ite_eq_left bounded] at observed
-        obtain ⟨position, trace, vars, related⟩ := observed
+        obtain ⟨position, trace, vars, related, framed⟩ := observed
         simp only [ActivationStepOutcome, ite_eq_left bounded]
-        exact ⟨position, saved, trace, vars, related⟩
+        exact ⟨⟨position, saved, trace, vars, related⟩, framed⟩
       · simpa only [ActivationStepOutcome, MemoryStepOutcome, Except.toOption, ite_eq_right bounded] using observed
 
 /-- Execute one complete source transition at its actual emitted cursor.
     Only the shared load/store runtime is a simulation premise. -/
 theorem veir_activationTransition_steps {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
-    {layout : MemoryLayout} {mod : VeIRModule} {trap access : VeIRCore.Block}
+    {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity invocation rootResult : Nat} {rootLabel : String} {tag : UInt64}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
     (phiEnv : PhiEnvironment setup layout slots first mod)
-    (accessRuntime : AccessRuntime blocks setup layout mod.returnCount slots first capacity body.resumes access)
+    (accessRuntime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots first capacity body.resumes)
     (verified : p.validate = .ok ()) (slotsFit : body.nextSlot ≤ slots) (reserved : VeIR.memoryResultSlot < first)
     (rootReserved : rootResult < first) (rootNotTrace : rootResult ≠ VeIR.traceCountSlot)
     (dest : VeIRCore.Block) (mapped : blocks[rootLabel]? = some dest) (noArgs : dest.args = [])
     (cfg : SourceConfig) (start : VeIRCore.Frame)
     (related : ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel cfg start) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
-      ActivationStepOutcome p setup body blocks layout slots first capacity invocation rootResult rootLabel out
+      ActivationStepOutcome p setup body blocks layout slots first capacity invocation rootResult rootLabel start out
         (sourceStep p layout tag cfg) := by
   obtain ⟨position, saved, trace, vars, before⟩ := related
   have fnMember : position.plan.fn ∈ p.functions := Array.mem_iff_getElem.mpr
@@ -153,13 +157,14 @@ theorem veir_activationTransition_steps {p : Program} {setup body : VeIR.Output}
 
 /-- Execute the real lowered activation from a matched compiled cursor.
     The source-fuel induction stops at its result continuation, at a
-    semantic trap, or at the first memory event beyond the wire capacity. -/
+    semantic trap, or at the first memory event beyond the wire capacity.
+    A successful return preserves every other invocation's arena slot. -/
 theorem veir_lowerActivation_steps {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
-    {layout : MemoryLayout} {mod : VeIRModule} {trap access : VeIRCore.Block}
+    {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity invocation rootResult : Nat} {rootLabel : String} {tag : UInt64}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
     (phiEnv : PhiEnvironment setup layout slots first mod)
-    (accessRuntime : AccessRuntime blocks setup layout mod.returnCount slots first capacity body.resumes access)
+    (accessRuntime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots first capacity body.resumes)
     (verified : p.validate = .ok ()) (slotsFit : body.nextSlot ≤ slots) (reserved : VeIR.memoryResultSlot < first)
     (rootReserved : rootResult < first) (rootNotTrace : rootResult ≠ VeIR.traceCountSlot)
     (dest : VeIRCore.Block) (mapped : blocks[rootLabel]? = some dest) (noArgs : dest.args = [])
@@ -169,7 +174,8 @@ theorem veir_lowerActivation_steps {p : Program} {setup body : VeIR.Output} {blo
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceRun p layout tag sourceFuel cfg with
       | .ok (word, state) => if state.trace.size ≤ capacity then
-          ActivationReturned setup blocks layout slots first capacity rootResult rootLabel word state out
+          ActivationReturned setup blocks layout slots first capacity rootResult rootLabel word state out ∧
+            ReturnSlotsFramed first rootResult start.state out.state
         else AtTrap blocks out
       | .error _ => AtTrap blocks out := by
   have transition := veir_activationTransition_steps (tag := tag) (invocation := invocation) env phiEnv accessRuntime verified slotsFit
@@ -179,23 +185,25 @@ theorem veir_lowerActivation_steps {p : Program} {setup body : VeIR.Output} {blo
     rw [← matched.sourceEvents, Array.size_map]
     exact matched.events.1
   refine veir_activation_of_sourceStep blocks mod.returnCount capacity sourceFuel
-    (ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel)
-    (ActivationReturned setup blocks layout slots first capacity rootResult rootLabel) ?_ ?_ ?_ ?_
-    cfg start related bounded nonBudget
+    (fun src target => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel src target ∧
+      ReturnSlotsFramed first rootResult start.state target.state)
+    (fun word state target => ActivationReturned setup blocks layout slots first capacity rootResult rootLabel word state target ∧
+      ReturnSlotsFramed first rootResult start.state target.state) ?_ ?_ ?_ ?_
+    cfg start ⟨related, fun _ _ _ _ => rfl⟩ bounded nonBudget
   · intro src next target step matched fits
-    obtain ⟨fuel, out, ran, observed⟩ := transition src target matched
+    obtain ⟨fuel, out, ran, observed⟩ := transition src target matched.1
     simp only [step, ActivationStepOutcome, ite_eq_left fits] at observed
-    exact ⟨fuel, out, ran, observed⟩
+    exact ⟨fuel, out, ran, observed.1, matched.2.trans observed.2⟩
   · intro src word state target step matched
-    obtain ⟨fuel, out, ran, observed⟩ := transition src target matched
+    obtain ⟨fuel, out, ran, observed⟩ := transition src target matched.1
     rw [step] at observed
-    exact ⟨fuel, out, ran, observed⟩
+    exact ⟨fuel, out, ran, observed.1, matched.2.trans observed.2⟩
   · intro src msg target step matched
-    obtain ⟨fuel, out, ran, observed⟩ := transition src target matched
+    obtain ⟨fuel, out, ran, observed⟩ := transition src target matched.1
     rw [step] at observed
     exact ⟨fuel, out, ran, observed⟩
   · intro src next target step matched _ overflow
-    obtain ⟨fuel, out, ran, observed⟩ := transition src target matched
+    obtain ⟨fuel, out, ran, observed⟩ := transition src target matched.1
     have exceeds : ¬next.state.trace.size ≤ capacity := by omega
     simp only [step, ActivationStepOutcome, ite_eq_right exceeds] at observed
     exact ⟨fuel, out, ran, observed⟩
@@ -203,11 +211,11 @@ theorem veir_lowerActivation_steps {p : Program} {setup body : VeIR.Output} {blo
 /-- Specialize the activation simulation to the public BNIL `run` function
     once invocation entry has installed its parameters and active cursor. -/
 theorem veir_lowerActivation_run_steps {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
-    {layout : MemoryLayout} {mod : VeIRModule} {trap access : VeIRCore.Block}
+    {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity invocation rootResult : Nat} {rootLabel : String}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
     (phiEnv : PhiEnvironment setup layout slots first mod)
-    (accessRuntime : AccessRuntime blocks setup layout mod.returnCount slots first capacity body.resumes access)
+    (accessRuntime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots first capacity body.resumes)
     (verified : p.validate = .ok ()) (validLayout : layout.valid = true)
     (slotsFit : body.nextSlot ≤ slots) (reserved : VeIR.memoryResultSlot < first)
     (rootReserved : rootResult < first) (rootNotTrace : rootResult ≠ VeIR.traceCountSlot)
@@ -220,7 +228,8 @@ theorem veir_lowerActivation_run_steps {p : Program} {setup body : VeIR.Output} 
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match run p layout call.tag call.target call.args state sourceFuel with
       | .ok (word, next) => if next.trace.size ≤ capacity then
-          ActivationReturned setup blocks layout slots first capacity rootResult rootLabel word next out
+          ActivationReturned setup blocks layout slots first capacity rootResult rootLabel word next out ∧
+            ReturnSlotsFramed first rootResult start.state out.state
         else AtTrap blocks out
       | .error _ => AtTrap blocks out := by
   rw [veir_run_eq_sourceRun] at nonBudget ⊢

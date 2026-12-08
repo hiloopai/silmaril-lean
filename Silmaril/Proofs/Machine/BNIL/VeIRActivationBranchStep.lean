@@ -123,7 +123,8 @@ theorem veir_branchTransition_steps {p : Program} {setup body : VeIR.Output} {bl
     (pc : Nat) (endOfBody : position.block.body[cfg.frame.index]? = none) (term : position.block.term = .br pc) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out
+      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
+          ReturnSlotsFramed first rootResult start.state out.state
       | _ => False := by
   have code := position.terminatorAt endOfBody
   rw [term, position.labelAt] at code
@@ -145,7 +146,7 @@ theorem veir_branchTransition_steps {p : Program} {setup body : VeIR.Output} {bl
   have phi := veir_sourceJump_locals (cfg := cfg) destination.toActivationSuccessor
   have same : norm = applyPhiSlots vars destination.pairs vars := Except.ok.inj (normalized.symm.trans phi)
   exact ⟨fuel, out, executed, branchRelated before pc destination compiled output (same ▸ ready) callers memory events
-    ((still .arena _ invocationBelow).trans before.invocationCell)⟩
+    ((still .arena _ invocationBelow).trans before.invocationCell), fun i _ hi _ => still .arena i hi⟩
 
 /-- The conditional source branch executes only the selected edge and
     reconstructs the same relation, or traps on an undefined condition. -/
@@ -165,7 +166,8 @@ theorem veir_condBranchTransition_steps {p : Program} {setup body : VeIR.Output}
       match sourceStep p layout tag cfg with
       | .error _ => AtTrap blocks out
       | .ok (.returned _ _) => False
-      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out := by
+      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
+          ReturnSlotsFramed first rootResult start.state out.state := by
   have code := position.terminatorAt endOfBody
   rw [term, position.labelAt] at code
   obtain ⟨ifTrue, trueBlock, trueOutput⟩ := destinationAt position env.assembly verified yes vars.size before.localCount
@@ -200,12 +202,14 @@ theorem veir_condBranchTransition_steps {p : Program} {setup body : VeIR.Output}
         (foreign : ∀ b : Buffer, b ≠ .arena → b ≠ .localInit → out.state.memory[b]? = start.state.memory[b]?)
         (outside : ∀ b i, i < position.instance_.base ∨ position.instance_.base + vars.size ≤ i →
           backingCell out.state b i = backingCell start.state b i) :
-        ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel (sourceJump cfg vars pc) out :=
-      branchRelated before pc dest compiled output (dest.ready landed index fixed locals)
+        ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel (sourceJump cfg vars pc) out ∧
+          ReturnSlotsFramed first rootResult start.state out.state :=
+      ⟨branchRelated before pc dest compiled output (dest.ready landed index fixed locals)
         (before.stackSlots.ofSlotsBelow (fun b i h => outside b i (.inl h)))
         (before.memory.ofUnchangedBuffers foreign)
         (before.events.ofUnchangedBuffers (foreign .trace (by decide) (by decide)) (outside .arena _ (.inl (Nat.lt_of_lt_of_le traceBelow before.localStart))))
-        ((outside .arena _ (.inl (Nat.lt_of_lt_of_le invocationBelow before.localStart))).trans before.invocationCell)
+        ((outside .arena _ (.inl (Nat.lt_of_lt_of_le invocationBelow before.localStart))).trans before.invocationCell),
+        fun i _ hi _ => outside .arena i (.inl (Nat.lt_of_lt_of_le hi before.localStart))⟩
     by_cases zero : bit = 0
     · have taken : (bit != 0) = false := by simp [zero]
       simp only [ite_eq_right (fun h : bit ≠ 0 => h zero)] at observed

@@ -188,12 +188,10 @@ private theorem continuationExtends {dst : Option Nat} {entered out : VeIR.Outpu
     obtain ⟨writeExt, writeOpen⟩ := openWriteLocal slot word _ _ _ loadOpen write
     exact ⟨loadExt.trans writeExt, writeOpen⟩
 
-/-- A memory site closes its current block and opens a fresh continuation.
-    Resume indices and previous blocks remain stable as code is appended. -/
-theorem veir_emitMemory_mono (dst : Option Nat) (width : Nat) (endian : Endian) (address data : Ref) :
-    EmitMono OpenPoint (VeIR.emitMemory dst width endian address data) (fun _ => OpenPoint) := by
-  intro before result after ready built
-  cases result
+private theorem emitMemory_reserves (dst : Option Nat) (width : Nat) (endian : Endian) (address data : Ref)
+    (before after : VeIR.Output) (ready : OpenPoint before)
+    (built : (VeIR.emitMemory dst width endian address data).run before = .ok ((), after)) :
+    OutputExtends (reserveAccess before) after ∧ OpenPoint after := by
   obtain ⟨size, little, op, resume, s1, s2, s3, edge, closed, entered,
     sizeRun, littleRun, opRun, resumeRun, edgeRun, beginRun, rest⟩ :=
     veir_emitMemory_emitted before after dst width endian address data built
@@ -207,8 +205,16 @@ theorem veir_emitMemory_mono (dst : Option Nat) (width : Nat) (endian : Endian) 
   obtain ⟨beginExt, entryOpen⟩ := veir_begin_mono (accessLabel before) [] _ _ _ trivial beginRun
   have continues : AccessContinuation dst entered after := by cases dst <;> exact rest
   obtain ⟨suffix, stillOpen⟩ := continuationExtends entryOpen continues
-  exact ⟨(reserveAccess_extends before).trans (sizeExt.trans (littleExt.trans (opExt.trans
-    (resumeExt.trans (edgeExt.trans (beginExt.trans suffix)))))), stillOpen⟩
+  exact ⟨sizeExt.trans (littleExt.trans (opExt.trans (resumeExt.trans (edgeExt.trans (beginExt.trans suffix))))), stillOpen⟩
+
+/-- A memory site closes its current block and opens a fresh continuation.
+    Resume indices and previous blocks remain stable as code is appended. -/
+theorem veir_emitMemory_mono (dst : Option Nat) (width : Nat) (endian : Endian) (address data : Ref) :
+    EmitMono OpenPoint (VeIR.emitMemory dst width endian address data) (fun _ => OpenPoint) := by
+  intro before result after ready built
+  cases result
+  obtain ⟨extension, opened⟩ := emitMemory_reserves dst width endian address data before after ready built
+  exact ⟨(reserveAccess_extends before).trans extension, opened⟩
 
 private theorem litValue {setup : VeIR.Output} {blocks : Blocks} {s t : VeIR.Output} {frame : VeIRCore.Frame}
     {n : Nat} {r : Ref}
@@ -475,6 +481,12 @@ structure AccessRuntime (blocks : Blocks) (setup : VeIR.Output) (layout : Memory
      | .ok (_, next) => capacity < next.trace.size) →
     ∃ fuel after, Steps blocks returns ⟨access, 0, (request.words resume).install before⟩ fuel after ∧ AtTrap blocks after
 
+/-- The compiler emits the access block only when some instruction reserves
+    a continuation. Memory-free modules have no access contract to supply. -/
+@[expose] def AccessRuntimeAvailable (blocks : Blocks) (setup : VeIR.Output) (layout : MemoryLayout)
+    (returns slots first capacity : Nat) (resumes : Array String) : Prop :=
+  0 < resumes.size → ∃ access, AccessRuntime blocks setup layout returns slots first capacity resumes access
+
 private theorem AccessMatches.afterWrite {layout : MemoryLayout} {capacity invocation first slot : Nat}
     {word : UInt64} {src : Silmaril.Machine.BNIL.State} {before after : VeIRCore.State}
     (matching : AccessMatches layout capacity invocation src before)
@@ -507,10 +519,10 @@ structure AccessStatementFrame (slot : Option Nat) (before after : VeIRCore.Stat
     evaluated operand refs, using only the shared runtime's two contracts.
     Failed or overflowing accesses reach the trap before the continuation. -/
 theorem veir_memory_suffix_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
-    {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap access : VeIRCore.Block}
+    {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap : VeIRCore.Block}
     {vars : Array (Option UInt64)} {s t : VeIR.Output} {start : VeIRCore.Frame}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (runtime : AccessRuntime blocks setup layout mod.returnCount slots first capacity body.resumes access)
+    (runtime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots first capacity body.resumes)
     (ready : ExprFrameReady blocks setup layout slots first capacity base vars s start)
     (slice : first ≤ base) (fits : base + vars.size ≤ slots) (reserved : VeIR.memoryResultSlot < first)
     (dst : Option Nat) (bound : ∀ i, dst = some i → i < vars.size) (request : AccessRequest)
@@ -529,6 +541,13 @@ theorem veir_memory_suffix_steps {blocks : Blocks} {setup body : VeIR.Output} {m
           AccessMatches layout capacity invocation next out.state ∧
           AccessStatementFrame (dst.map (base + ·)) start.state out.state
         else AtTrap blocks out := by
+  have allocated := (emitMemory_reserves _ _ _ _ _ s t ready.openBlock built).1.trans extension
+  have notEmpty : 0 < body.resumes.size := by
+    obtain ⟨tail, eq⟩ := allocated.resumes
+    have sizes := congrArg List.length eq
+    simp only [List.length_append, Array.length_toList, reserveAccess, Array.size_push] at sizes
+    omega
+  obtain ⟨access, runtime⟩ := runtime notEmpty
   obtain ⟨entered, join, ran, resume, mapped, args, atJoin, empty, pool, firstSlot, opened, _, continuation⟩ :=
     veir_emitMemory_enter_steps env.assembly s t start (dst.map (base + ·)) request.width request.endian
       address payload request.address (request.payload.getD 0) access ready.point ready.openBlock extension ready.pool
@@ -604,10 +623,10 @@ theorem veir_memory_suffix_steps {blocks : Blocks} {setup body : VeIR.Output} {m
 /-- Compose operand evaluation with the runtime and the continuation. A
     store payload that traps never reaches the access runtime. -/
 theorem veir_access_operands_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
-    {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap access : VeIRCore.Block}
+    {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap : VeIRCore.Block}
     {vars : Array (Option UInt64)} {s mid readyForAccess t : VeIR.Output} {start : VeIRCore.Frame}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (runtime : AccessRuntime blocks setup layout mod.returnCount slots first capacity body.resumes access)
+    (runtime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots first capacity body.resumes)
     (ready : ExprFrameReady blocks setup layout slots first capacity base vars s start)
     (slice : first ≤ base) (fits : base + vars.size ≤ slots) (reserved : VeIR.memoryResultSlot < first)
     (dst : Option Nat) (bound : ∀ i, dst = some i → i < vars.size)
@@ -859,10 +878,10 @@ private theorem load_payload_zero (base : Nat) (width : Nat) :
 /-- Execute a compiled load with the actual BNIL `sourceStep` as its
     observation. On success the continuation installs the loaded word. -/
 theorem veir_activationLoad_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
-    {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap access : VeIRCore.Block}
+    {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap : VeIRCore.Block}
     {vars : Array (Option UInt64)} {s t : VeIR.Output} {start : VeIRCore.Frame}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (runtime : AccessRuntime blocks setup layout mod.returnCount slots first capacity body.resumes access)
+    (runtime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots first capacity body.resumes)
     (ready : ExprFrameReady blocks setup layout slots first capacity base vars s start)
     (slice : first ≤ base) (fits : base + vars.size ≤ slots) (reserved : VeIR.memoryResultSlot < first)
     (dst width : Nat) (endian : Endian) (addr : Expr) (dstBound : dst < vars.size)
@@ -892,10 +911,10 @@ theorem veir_activationLoad_steps {blocks : Blocks} {setup body : VeIR.Output} {
     observation. A store updates the byte and trace buffers and keeps the
     source local values. -/
 theorem veir_activationStore_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
-    {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap access : VeIRCore.Block}
+    {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap : VeIRCore.Block}
     {vars : Array (Option UInt64)} {s t : VeIR.Output} {start : VeIRCore.Frame}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (runtime : AccessRuntime blocks setup layout mod.returnCount slots first capacity body.resumes access)
+    (runtime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots first capacity body.resumes)
     (ready : ExprFrameReady blocks setup layout slots first capacity base vars s start)
     (slice : first ≤ base) (fits : base + vars.size ≤ slots) (reserved : VeIR.memoryResultSlot < first)
     (width : Nat) (endian : Endian) (addr value : Expr)

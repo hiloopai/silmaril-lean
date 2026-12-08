@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Proofs.Machine.BNIL.VeIRActivationPositions
 public import Silmaril.Proofs.Machine.BNIL.VeIRActivationMemoryStack
+public import Silmaril.Proofs.Machine.BNIL.VeIRActivationTransitions
 import all Silmaril.Proofs.Machine.BNIL.VeIRActivationState
 
 public section
@@ -13,14 +14,14 @@ open Silmaril.Machine.BNIL VeIRCore
 /-- Continuation or clean trap for a concrete memory operation. -/
 @[expose] def MemoryStepOutcome (p : Program) (setup body : VeIR.Output) (blocks : Blocks)
     (layout : MemoryLayout) (slots first capacity rootResult invocation : Nat) (rootLabel : String)
-    (saved : List (CallContinuation blocks first)) (out : VeIRCore.Frame) (stepped : Option SourceStep) : Prop :=
+    (saved : List (CallContinuation blocks first)) (start out : VeIRCore.Frame) (stepped : Option SourceStep) : Prop :=
     match stepped with
     | none => AtTrap blocks out
     | some (.returned _ _) => False
     | some (.next next) => if next.state.trace.size ≤ capacity then
         ∃ nextPos nextTrace nextVars,
           ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
-            next out nextPos saved nextTrace nextVars
+            next out nextPos saved nextTrace nextVars ∧ ReturnSlotsFramed first rootResult start.state out.state
       else AtTrap blocks out
 
 /-- The source step after a successful access has a successor at the next
@@ -40,7 +41,7 @@ theorem veir_accessStep_matched {p : Program} {setup body : VeIR.Output} {blocks
     (observed : AccessStepMatches blocks setup layout slots first capacity position.instance_.base invocation dst
       t start out cfg stepped)
     (reserved : VeIR.memoryResultSlot < first) :
-    MemoryStepOutcome p setup body blocks layout slots first capacity rootResult invocation rootLabel saved out stepped := by
+    MemoryStepOutcome p setup body blocks layout slots first capacity rootResult invocation rootLabel saved start out stepped := by
   subst stepped
   have after := observed.withCallers before.stackSlots reserved
   cases effect with
@@ -65,8 +66,18 @@ theorem veir_accessStep_matched {p : Program} {setup body : VeIR.Output} {blocks
       have normalized : sourceBlockLocals nextFrame nextPos.block = .ok nextVars := by
         simp [sourceBlockLocals, nextFrame]
       obtain ⟨events, tagged, traceMatch⟩ := agreement.trace
-      exact ⟨nextPos, events, nextVars, ⟨normalized, size, ready, before.localStart, before.localEnd,
-        before.stackCursors, savedCallers, agreement.memory, traceMatch, tagged, agreement.invocationSlot⟩⟩
+      refine ⟨nextPos, events, nextVars, ⟨normalized, size, ready, before.localStart, before.localEnd,
+        before.stackCursors, savedCallers, agreement.memory, traceMatch, tagged, agreement.invocationSlot⟩, ?_⟩
+      change (if state.trace.size ≤ capacity then _ else AtTrap blocks out) at observed
+      rw [ite_eq_left fits] at observed
+      intro i lo hi _
+      have traceBelow : VeIR.traceCountSlot < VeIR.firstReturnSlot := by decide
+      have resultBelow : VeIR.memoryResultSlot < VeIR.firstReturnSlot := by decide
+      have localStart := before.localStart
+      apply observed.2.2.2.arena i (by omega) (by omega)
+      cases dst with
+      | none => simp
+      | some j => simp only [Option.map_some, ne_eq, Option.some.injEq]; omega
     · change (if state.trace.size ≤ capacity then _ else AtTrap blocks out) at after
       simpa only [ite_eq_right fits] using after
 
@@ -89,19 +100,19 @@ private theorem memoryStatementChecked {p : Program} {body : VeIR.Output} {block
 /-- A load at a matched source position executes the exact compiled code,
     including the operand read, the abstract runtime, and the result copy. -/
 theorem veir_activationLoad_at {p : Program} {setup body : VeIR.Output} {blocks : Blocks} {layout : MemoryLayout}
-    {mod : VeIRModule} {trap access : VeIRCore.Block}
+    {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity rootResult invocation : Nat} {rootLabel : String} {cfg : SourceConfig}
     {start : VeIRCore.Frame} {position : ActivationPosition p body blocks first cfg.frame}
     {saved : List (CallContinuation blocks first)} {trace : Array (Nat × MemEvent)} {vars : Array (Option UInt64)}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (runtime : AccessRuntime blocks setup layout mod.returnCount slots first capacity body.resumes access)
+    (runtime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots first capacity body.resumes)
     (before : ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
       cfg start position saved trace vars) (tag : UInt64) (verified : p.validate = .ok ())
     (reserved : VeIR.memoryResultSlot < first)
     (dst width : Nat) (endian : Endian) (addr : Expr)
     (found : position.block.body[cfg.frame.index]? = some (.load dst width endian addr)) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
-      MemoryStepOutcome p setup body blocks layout slots first capacity rootResult invocation rootLabel saved out
+      MemoryStepOutcome p setup body blocks layout slots first capacity rootResult invocation rootLabel saved start out
         (sourceStep p layout tag cfg).toOption := by
   have checked := memoryStatementChecked position verified _ found
   change dst < _ ∧ addr.validate _ = .ok () ∧ addr.width = 64 ∧ 0 < width ∧ width ≤ 8 at checked
@@ -121,19 +132,19 @@ theorem veir_activationLoad_at {p : Program} {setup body : VeIR.Output} {blocks 
 /-- A store at a matched source position preserves caller locals and
     advances the frame through the runtime's exact resume continuation. -/
 theorem veir_activationStore_at {p : Program} {setup body : VeIR.Output} {blocks : Blocks} {layout : MemoryLayout}
-    {mod : VeIRModule} {trap access : VeIRCore.Block}
+    {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity rootResult invocation : Nat} {rootLabel : String} {cfg : SourceConfig}
     {start : VeIRCore.Frame} {position : ActivationPosition p body blocks first cfg.frame}
     {saved : List (CallContinuation blocks first)} {trace : Array (Nat × MemEvent)} {vars : Array (Option UInt64)}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (runtime : AccessRuntime blocks setup layout mod.returnCount slots first capacity body.resumes access)
+    (runtime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots first capacity body.resumes)
     (before : ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
       cfg start position saved trace vars) (tag : UInt64) (verified : p.validate = .ok ())
     (reserved : VeIR.memoryResultSlot < first)
     (width : Nat) (endian : Endian) (addr value : Expr)
     (found : position.block.body[cfg.frame.index]? = some (.store width endian addr value)) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
-      MemoryStepOutcome p setup body blocks layout slots first capacity rootResult invocation rootLabel saved out
+      MemoryStepOutcome p setup body blocks layout slots first capacity rootResult invocation rootLabel saved start out
         (sourceStep p layout tag cfg).toOption := by
   have checked := memoryStatementChecked position verified _ found
   change addr.validate _ = .ok () ∧ addr.width = 64 ∧ 0 < width ∧ width ≤ 8 ∧
