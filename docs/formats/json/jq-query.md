@@ -75,9 +75,9 @@ structure Outcome (V : Type) where
   pipe `|`, array/object iterators `.[]`, and object Cartesian products where the rightmost key
   varies fastest).
 - **Error short-circuiting with prefix preservation**: if a runtime error (`EvalError.typeError`,
-  `unboundVar`, `unknownBuiltin`, `userError`, `callDepthExceeded`) occurs after earlier outputs
-  were emitted, evaluation stops at the error while keeping all prior outputs in `outputs` —
-  matching `jq`'s streaming semantics and `Silmaril.Cli.Jq.FilterOutcome`.
+  `unboundVar`, `unknownBuiltin`, `userError`, `callDepthExceeded`, `breakLabel`) occurs after
+  earlier outputs were emitted, evaluation stops at the error while keeping all prior outputs in
+  `outputs` — matching `jq`'s streaming semantics and `Silmaril.Cli.Jq.FilterOutcome`.
 - **Error handling**: postfix `?` (`Outcome.suppressError`) clears `error?` while keeping prior
   outputs; `try body catch handler` passes the error message string to `handler` after prior
   outputs.
@@ -175,8 +175,9 @@ rather than binary64 rounding).
 | Path tracking & updates (`JqPath`, `path`, `getpath`, `setpath`, `delpaths`, `del`, `\|=`, `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `//=`) | Diverges | Typed `JqPath := List PathSeg` (`PathSeg.field` / `PathSeg.index`), `getPath` / `setPath` / `delPath` / `delPaths`, auto-vivification, null-padding, reverse-index multi-deletion, `\|= empty` deletion, and original-root RHS for `=`/`+=`/`-=`/`*=`/`/=`/`%=`/`//=`. **Limit:** slice path segments (`{"start","end"}`) are deferred |
 | Recursive descent (`..`, `recurse`, `recurse(f)`, `recurse(f; cond)`) with path tracking | Diverges | Pre-order DFS over containers integrated with `path(..)`, `.. \|= ...`, and `del(.. \| ...)`. Explicitly bounded by `defaultValueDepth` (`256`) for `..`/`recurse` (`recursePaths`/`recurseValues`) and `defaultCallFuel` (`64`) for `recurse(f)`/`recurse(f; cond)` (exceeding fuel returns `EvalError.callDepthExceeded`) |
 | String interpolation (`"...\(expr)..."`, `@fmt "...\(expr)..."`) & `@format` filters | Diverges | Supports `@text`, `@json`, `@base64`, `@base64d`, `@uri`, `@urid`, `@html`, `@csv`, `@tsv`, `@sh`, arbitrary nesting, and multi-output stream expansion. **Divergences:** `@base64d`/`@urid` enforce strict UTF-8 (`String.fromUTF8?`), and `@json` (and `@text` on non-strings) renders exact `Num` decimals |
+| Non-local labeled break (`label $x \| body`, `break $x`) | Diverges | Matches `jq` 1.8.1 stream truncation, nested labels, `foreach`/`reduce` break, and `try`/`catch`/`?` interaction (`EvalError.breakLabel`). **Divergence:** unbound `break $missing` is reported at runtime (`EvalError.breakLabel "missing"`, rendered as `"$*label-missing is not defined"`) rather than as a compile-time error |
 | Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`; `/` caps non-terminating quotients at `defaultDivPrecision := 16` fractional digits; `%` truncates toward zero with arbitrary-precision `Int`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
-| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `label`/`break`, `$__loc__`, regexes, math/date/I/O builtins, `input`/`inputs` |
+| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `$__loc__`, regexes, math/date/I/O builtins, `input`/`inputs` |
 
 ### Typed `JqPath` API, path builtins, and update/assignment operators
 
@@ -407,6 +408,53 @@ example :
   jq_eval
 ```
 
+### Non-local labeled break (`label $x | body`, `break $x`)
+
+- **Early stream termination**: `label $x | body` evaluates `body` and intercepts
+  `EvalError.breakLabel "x"`, returning all outputs emitted before the `break` and discarding the
+  remainder of the stream (`[label $out | (1, 2, break $out, 3)]` → `[1, 2]`). Works inside
+  `foreach` and `reduce` as well as `try ... catch ...` and `?` (matching `jq` 1.8.1: `try` catches
+  `break` and `?` suppresses it while preserving prior outputs).
+- **Nested scoping**: breaking to an outer label unwinds through inner `label` scopes that do not
+  match the target name (`[label $a | (1, (label $b | (2, break $a, 3)), 4)]` → `[1, 2]`).
+  `Silmaril.Formats.Jq.Thms.eval_label_break_self` proves `eval env (.label name (.breakLabel name)) v = Outcome.empty`.
+- **Compile-time vs. runtime unbound-break divergence**: upstream `jq` 1.8.1 rejects an unbound
+  `break $missing` at **compile time** (exit 3). `Silmaril.Formats.Jq` parses `break $missing` to
+  `.breakLabel "missing"` and reports it at **runtime** as `EvalError.breakLabel "missing"`
+  (rendered as `"$*label-missing is not defined"`).
+
+```lean
+-- Labelled early termination, `foreach`/`reduce` break, nested labels, and `try`/`?` interaction:
+#guard match run "[label $out | (1, 2, break $out, 3)]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 2]]
+  | .error _ => false
+#guard match run
+    "[label $out | foreach [1,2,3,4][] as $x (0; . + $x; if . > 4 then break $out else . end)]"
+    (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 3]]
+  | .error _ => false
+#guard match run "[label $a | (1, (label $b | (2, break $a, 3)), 4)]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 2]]
+  | .error _ => false
+#guard match run "[label $out | try (1, break $out, 2) catch \"caught\"]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, .str "caught"]]
+  | .error _ => false
+
+-- Unbound `break $missing` is a runtime `EvalError.breakLabel` (divergence from jq 1.8.1 compile error):
+#guard match run "break $missing" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.breakLabel "missing") } => true
+  | _ => false
+
+-- Kernel-checked `[label $out | (1, 2, break $out, 3)]` via `jq_eval`:
+example :
+    eval Env.empty jq"[label $out | (1, 2, break $out, 3)]"
+      (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 1),
+        JsonCarrier.mkNumber (Num.ofNat 2) ]) := by
+  jq_eval
+```
+
 ```lean
 -- Generator + lexical binding (`as`) and alternative destructuring (`?//`):
 #guard match run "(1, 2) as $x | $x * 10" (.null : Lean.Json) with
@@ -462,8 +510,8 @@ example :
   | .ok out => out == Outcome.ok [.bool true]
   | .error _ => false
 
-#guard match parse "label $x | break $x" with
-  | .error (.unsupported "label/break") => true
+#guard match parse "include \"m\"; ." with
+  | .error (.unsupported "include directive") => true
   | _ => false
 #guard match parse ".a |= . + 1" with
   | .error (.unsupported "update/assignment operator (|=)") => true

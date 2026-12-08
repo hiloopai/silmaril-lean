@@ -458,4 +458,45 @@ example :
 
 end DivModSplit
 
+/-! ## 13. Non-local labeled break (`label $x | body`, `break $x`) -/
+
+section LabelBreak
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+-- Labelled early termination, `foreach` break, nested scoping, and `try`/`catch`:
+#guard match run "[label $out | (1, 2, break $out, 3)]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 2]]
+  | .error _ => false
+
+#guard match run
+    "[label $out | foreach [1,2,3,4][] as $x (0; . + $x; if . > 4 then break $out else . end)]"
+    (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 3]]
+  | .error _ => false
+
+#guard match run "[label $a | (1, (label $b | (2, break $a, 3)), 4)]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 2]]
+  | .error _ => false
+
+#guard match run "[label $out | try (1, break $out, 2) catch \"caught\"]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, .str "caught"]]
+  | .error _ => false
+
+-- Unbound `break $missing` is reported at runtime as `EvalError.breakLabel`:
+#guard match run "break $missing" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.breakLabel "missing") } => true
+  | _ => false
+
+-- Kernel-checked `[label $out | (1, 2, break $out, 3)]` via `jq_eval`:
+example :
+    eval Env.empty jq"[label $out | (1, 2, break $out, 3)]"
+      (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 1),
+        JsonCarrier.mkNumber (Num.ofNat 2) ]) := by
+  jq_eval
+
+end LabelBreak
+
 end Silmaril.Formats.Jq.DocExamples
