@@ -148,8 +148,8 @@ instance instSemilatticeInf [DecidableEq O] : SemilatticeInf (PartialInterp B Q 
   inf := meet
   inf_le_left f g := (meet_isGLB f g).1 (Set.mem_insert f {g})
   inf_le_right f g := (meet_isGLB f g).1 (Set.mem_insert_of_mem f rfl)
-  le_inf f g h hfh hgh :=
-    (meet_isGLB f g).2 (by rintro x (rfl | rfl) <;> assumption)
+  le_inf f g h hfg hfh :=
+    (meet_isGLB g h).2 (by rintro x (rfl | rfl) <;> assumption)
 
 @[simp] theorem inf_eq_meet [DecidableEq O] (f g : PartialInterp B Q O) :
     f ⊓ g = f.meet g :=
@@ -210,15 +210,22 @@ theorem sSupPartial_isLUB {S : Set (PartialInterp B Q O)} (h : PairwiseCompatibl
 theorem restrict_le (f : PartialInterp B Q O) (P : B → Q → Prop) : f.restrict P ≤ f :=
   Silmaril.Proofs.Formats.JsonQuery.Interpreter.restrict_le f P
 
+theorem ofFunctional_mem_iic (f : PartialInterp B Q O) (R : Set.Iic f.graph) :
+    ofFunctional R.1 ≤ f :=
+  Silmaril.Proofs.Formats.JsonQuery.Interpreter.ofFunctional_mem_iic f R
+
+theorem graph_ofFunctional_iic (f : PartialInterp B Q O) (R : Set.Iic f.graph) :
+    (ofFunctional R.1).graph = R.1 :=
+  Silmaril.Proofs.Formats.JsonQuery.Interpreter.graph_ofFunctional_iic f R
+
 /-- Restrictions of a fixed partial interpreter `f` are order-isomorphic to relational
 interpreters below `f.graph`. -/
 noncomputable def iicEquivGraph (f : PartialInterp B Q O) :
     Set.Iic f ≃o Set.Iic f.graph where
   toFun g := ⟨g.1.graph, g.2⟩
-  invFun R := ⟨ofFunctional R.1,
-    Silmaril.Proofs.Formats.JsonQuery.Interpreter.ofFunctional_mem_iic f R⟩
+  invFun R := ⟨ofFunctional R.1, ofFunctional_mem_iic f R⟩
   left_inv g := Subtype.ext (ofFunctional_graph g.1)
-  right_inv R := Subtype.ext (Silmaril.Proofs.Formats.JsonQuery.Interpreter.graph_ofFunctional_iic f R)
+  right_inv R := Subtype.ext (graph_ofFunctional_iic f R)
   map_rel_iff' := Iff.rfl
 
 /-- The restrictions `Set.Iic f` of any fixed partial interpreter `f` form a complete
