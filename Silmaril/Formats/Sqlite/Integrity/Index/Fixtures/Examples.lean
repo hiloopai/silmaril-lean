@@ -153,4 +153,32 @@ example : virtualFamilies.length = 4 := by decide
 -- idx_plain_a, idx_plain_bc, idx_binary, idx_null_uniq, idx_null_comp
 example : restrictedIndexes.length = 5 := by decide
 
+/-! ## splitRecord: key/locator partitioning -/
+
+-- idx_plain_a has 1 key + 1 tail = 2 columns; split a 2-element record
+example : idx_plain_a.splitRecord (α := String) ["x", "rowid"] =
+    some ⟨["x"], ["rowid"]⟩ := by decide
+
+-- idx_plain_bc has 2 keys + 1 tail = 3 columns
+example : idx_plain_bc.splitRecord (α := String) ["b", "c", "rid"] =
+    some ⟨["b", "c"], ["rid"]⟩ := by decide
+
+-- idx_wro_z on WITHOUT ROWID: 1 key + 2 PK tail columns = 3 columns
+example : idx_wro_z.splitRecord (α := String) ["z", "x", "y"] =
+    some ⟨["z"], ["x", "y"]⟩ := by decide
+
+-- Too-short record returns none
+example : idx_plain_a.splitRecord (α := String) ["x"] = none := by decide
+
+-- keyArity / locatorArity
+example : idx_plain_a.keyArity = 1 := by decide
+example : idx_plain_a.locatorArity = 1 := by decide
+example : idx_plain_bc.keyArity = 2 := by decide
+example : idx_plain_bc.locatorArity = 1 := by decide
+example : idx_wro_z.keyArity = 1 := by decide
+example : idx_wro_z.locatorArity = 2 := by decide
+example : auto_t_wro_1.keyArity = 2 := by decide
+-- Clustered table-key: auto_t_wro_1 has 2 key + 1 tail (the remaining column)
+example : auto_t_wro_1.locatorArity = 1 := by decide
+
 end Silmaril.Formats.Sqlite.Integrity.Index.Fixtures

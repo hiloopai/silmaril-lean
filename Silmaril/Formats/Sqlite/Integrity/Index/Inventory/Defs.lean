@@ -188,6 +188,43 @@ def toRestricted? (d : Descriptor) : Option IndexDef :=
   else
     none
 
+/-! ## Record splitting: key vs locator -/
+
+/-- An index record split into its key portion and its row-locator
+    (tail) portion. Polymorphic in the value type so that callers at
+    different layers (physical `CellPayload` fields, logical `Value`,
+    etc.) can use the same split.
+
+    The key fields are the values at positions where `isKey = true` in
+    `index_xinfo` order; the locator fields are where `isKey = false`.
+    For a rowid-table secondary index the locator is a single rowid;
+    for a WITHOUT ROWID secondary index it is the PK column values. -/
+structure IndexEntry (α : Type) where
+  key     : List α
+  locator : List α
+  deriving DecidableEq, Repr
+
+/-- Split a decoded record's fields into key and locator portions
+    according to the descriptor's `isKey` flags. Returns `none` when
+    the record has fewer fields than the descriptor has columns (the
+    record is too short to split).
+
+    The fields list is zipped positionally with `Descriptor.columns`:
+    field `i` corresponds to `columns[i]`. -/
+def splitRecord {α : Type} (d : Descriptor) (fields : List α) : Option (IndexEntry α) :=
+  if fields.length < d.columns.length then none
+  else
+    let pairs := d.columns.zip (fields.take d.columns.length)
+    let key     := pairs.filterMap fun (col, v) => if col.isKey then some v else none
+    let locator := pairs.filterMap fun (col, v) => if !col.isKey then some v else none
+    some ⟨key, locator⟩
+
+/-- The number of key fields the descriptor expects. -/
+def keyArity (d : Descriptor) : Nat := d.keyColumns.length
+
+/-- The number of locator (tail) fields the descriptor expects. -/
+def locatorArity (d : Descriptor) : Nat := d.tailColumns.length
+
 end Descriptor
 
 /-! ## Virtual-table family classification -/
