@@ -23,11 +23,12 @@ holds given:
 * `lcCallsOk fs`: every call target exists and has the caller's width. This is the source-level
   typing condition: elaboration checks each call against the callee's signature `(t, t) → t`;
 * `lcDepth fs + 3 ≤ Elab.dispatchFuel`, a structural depth bound. This is **the remaining
-  production dispatch-fuel bound, to drop when 87f27c86's fuel-free entry lands**: production
-  runs both its elaboration and lowering dispatchers at the fixed `100000`, one unit per operator
-  level, two per call level, `litDepth` per literal, and three for a write's statement, check
-  and value levels. Lowering needs `depth + 2 ≤ Lower.dispatchFuel`, implied as
-  `depth ≤ elabDepth`. There is no caller fuel parameter and no cap of our own.
+  production dispatch-fuel bound, to drop when a fuel-free production dispatcher entry
+  lands**: production runs both its elaboration and lowering dispatchers at the fixed
+  `100000`, one unit per operator level, two per call level, `litDepth` per literal, and three
+  for a write's statement, check and value levels. Lowering needs
+  `depth + 2 ≤ Lower.dispatchFuel`, implied as `depth ≤ elabDepth`. There is no caller fuel
+  parameter and no cap of our own.
 
 Per function, the located body (relocating to `lcWax f`) splits into `let` declarations, writes
 and the value. Production `elabFuncWith` gives the typed declarations, writes and value
@@ -63,14 +64,15 @@ theorem LCTree.lowTyped_typedAt {t : Silmaril.Wasm.IntType} {m : Nat} (T : Typin
   Proofs.Wasm.Wax.Full.Decompile.Param.LCallBody.lowTyped_typedAt T base hi hs hh k hbase hsize
 
 /-- **`Task.lcFnBodies`**, from well-typed calls and the structural depth bound. `hd` is the
-remaining production dispatch-fuel bound, to drop when 87f27c86's fuel-free entry lands. -/
+remaining production dispatch-fuel bound, to drop when a fuel-free production dispatcher entry
+lands. -/
 theorem lcFnBodies_of (fs : List (String × LCFn)) (hc : lcCallsOk fs = true)
     (hd : lcDepth fs + 3 ≤ Elab.dispatchFuel) : Task.lcFnBodies fs :=
   Proofs.Wasm.Wax.Full.Decompile.Param.LCallBody.lcFnBodies_of fs hc hd
 
 /-- **Production lowering of `lcAst fs`**, at every location, from distinct export names,
 well-typed calls and the structural depth bound. `hd` is the remaining production
-dispatch-fuel bound, to drop when 87f27c86's fuel-free entry lands. -/
+dispatch-fuel bound, to drop when a fuel-free production dispatcher entry lands. -/
 theorem lowerModule_lcAst (fs : List (String × LCFn)) (hnd : (fs.map Prod.fst).Nodup)
     (hc : lcCallsOk fs = true) (hd : lcDepth fs + 3 ≤ Elab.dispatchFuel) :
     ∀ p, SameUpToLoc p (lcAst fs) → Lower.lowerModule p = .ok (multiLowered (lcFns fs)) :=
