@@ -7,11 +7,12 @@ trees, compile-time certified fixtures, streaming events, JSON Lines, and JSON S
 All runnable snippets in this guide are compiled in
 [`Silmaril.Formats.Json.DocExamples`](../../../Silmaril/Formats/Json/DocExamples.lean),
 [`Silmaril.Formats.JsonPointer.DocExamples`](../../../Silmaril/Formats/JsonPointer/DocExamples.lean),
-and [`Silmaril.Cli.Jq.DocExamples`](../../../Silmaril/Cli/Jq/DocExamples.lean).
+[`Silmaril.Formats.Jq.DocExamples`](../../../Silmaril/Formats/Jq/DocExamples.lean), and
+[`Silmaril.Cli.Jq.DocExamples`](../../../Silmaril/Cli/Jq/DocExamples.lean).
 
 ```sh
 lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Formats.JsonPointer.DocExamples \
-  +Silmaril.Cli.Jq.DocExamples
+  +Silmaril.Formats.Jq.DocExamples +Silmaril.Cli.Jq.DocExamples
 ```
 
 ## Guide map
@@ -23,6 +24,7 @@ lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Formats.JsonPoin
 | [Loading JSON and using macros](loading-and-macros.md) | `json%`, `json_data`, `dasl_json`, runtime/pure parsing from `String`/`Bytes`/`KLBytes`, and printing |
 | [Querying, path lookup, and manipulation](querying-and-manipulation.md) | Single-value paths (`Lean.Json`, `JsonWire.Path`, `RawJsonPath`, `JsonPathProfile`, `dasl_path%`), validation/profiles, tree transforms, and current gaps |
 | [RFC 6901 JSON Pointer](json-pointer.md) | `Silmaril.Formats.JsonPointer`: plain (§3), JSON-string (§5), and URI-fragment (§6) syntax, UTF-8 byte APIs, `JsonPointerView`, `OrderedJson` vs. `Lean.Json`, and the `application/json` fragment caveat |
+| [`jq` 1.8.1 query language (core slice)](jq-query.md) | `Silmaril.Formats.Jq`: `parse`/`compile`/`eval`/`run`, ordered `Outcome`, direct `Expr` constructors, `Lean.Json` & `Json.Tree.Rfc` carriers, exact `Num` decimals, and unsupported syntax |
 | [`jq` 1.8.1 CLI institution specification](jq-cli.md) | `Silmaril.Cli.Jq`: option parsing/normalization, exit codes, pure `Backend` (`runFilter` & optional `runFilterStream`), `JsonCodec` reference codec, and `L1`/`L2`/`L3` levels |
 
 ### Planned sibling pages (not yet on `main`)
@@ -30,9 +32,10 @@ lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Formats.JsonPoin
 The layout under `docs/formats/json/` is structured so concrete pages for separate, in-flight work
 can land alongside the pages above without reorganizing existing links:
 
-- **jq queries, macros, and evaluation** *(planned — not yet on `main`; owned by a separate task)*
+- **`jq` surface macros and tactics** *(planned follow-up to `Silmaril.Formats.Jq`; not yet on `main`)*
+- **RFC 6901 JSON Pointer theorems and tactics** *(planned follow-up to `Silmaril.Formats.JsonPointer`; not yet on `main`)*
 
-Nothing in this directory documents unmerged jq query APIs as existing.
+Nothing in this directory documents unmerged macro or tactic APIs as existing.
 
 ## Quick chooser: which JSON flavor should I use?
 

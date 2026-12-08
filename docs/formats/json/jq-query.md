@@ -1,0 +1,190 @@
+# The `jq` 1.8.1 Query Language (Core Slice)
+
+`Silmaril.Formats.Jq` formalizes a total, carrier-generic core slice of the `jq` 1.8.1 query
+language (pinned to upstream `jqlang/jq` tag `jq-1.8.1`, `src/parser.y` and `src/lexer.l`).
+Because evaluation is parameterized by the `JsonCarrier` typeclass, the same parser, AST,
+evaluator, and algebraic laws work over both `Lean.Json` and `Silmaril.Formats.Json.Tree.Rfc`.
+
+All runnable snippets below are verified via `#guard` in
+[`Silmaril.Formats.Jq.DocExamples`](../../../Silmaril/Formats/Jq/DocExamples.lean); a broader
+cross-checked test suite lives in
+[`Silmaril.Formats.Jq.Examples`](../../../Silmaril/Formats/Jq/Examples.lean).
+
+```sh
+lake build --wfail +Silmaril.Formats.Jq.DocExamples +Silmaril.Formats.Jq.Examples +Silmaril.Formats.Jq.Thms
+```
+
+*(Note: `jq` surface macros and tactics are planned follow-ups and are not yet on `main`.)*
+
+---
+
+## 1. The `parse` / `compile` / `eval` / `run` pipeline
+
+| Entry point | Type | Purpose |
+| --- | --- | --- |
+| `parse` | `String → Except ParseError Expr` | Lex and parse a `jq` 1.8.1 filter string into the carrier-independent AST |
+| `compile` | `String → Except ParseError Compiled` | Parse and bundle `{ source, expr }` for reuse across inputs |
+| `eval` | `[JsonCarrier V] → Env V → Expr → V → Outcome V` | Evaluate an `Expr` directly on one JSON value under variable environment `Env V` |
+| `runCompiled` | `[JsonCarrier V] → Compiled → V → Env V := Env.empty → Outcome V` | Evaluate a `Compiled` filter on one JSON value |
+| `run` | `[JsonCarrier V] → String → V → Env V := Env.empty → Except ParseError (Outcome V)` | Parse, compile, and evaluate in one step |
+
+```lean
+import Silmaril.Formats.Jq.Thms
+
+open Silmaril.Formats.Jq
+
+private def jNum (n : Int) : Lean.Json := Lean.Json.num (Lean.JsonNumber.fromInt n)
+private def jArr (xs : List Lean.Json) : Lean.Json := Lean.Json.arr xs.toArray
+private def jObj (kvs : List (String × Lean.Json)) : Lean.Json := Lean.Json.mkObj kvs
+
+private def sample : Lean.Json :=
+  jObj [("items", jArr [jNum 1, jNum 2, jNum 3, jNum 4])]
+
+-- Compile once, run on an input value:
+#guard match compile ".items[] | select(. > 2)" with
+  | .ok prog => runCompiled prog sample == Outcome.ok [jNum 3, jNum 4]
+  | .error _ => false
+
+-- One-shot parse + evaluate:
+#guard match run ".items | map(. * 10)" sample with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 20, jNum 30, jNum 40]]
+  | .error _ => false
+
+-- External `$var` bindings via `Env`:
+#guard match run "\"hi \" + $who" (.null : Lean.Json) { bindings := [("who", .str "silmaril")] } with
+  | .ok out => out == Outcome.ok [.str "hi silmaril"]
+  | .error _ => false
+```
+
+---
+
+## 2. Ordered results and runtime errors (`Outcome`, `EvalError`)
+
+Evaluating a filter produces an `Outcome V`:
+
+```lean
+structure Outcome (V : Type) where
+  outputs : List V := []
+  error? : Option EvalError := none
+```
+
+- **Ordered multi-value streams**: `outputs` preserves exact `jq` emission order (comma `,`,
+  pipe `|`, array/object iterators `.[]`, and object Cartesian products where the rightmost key
+  varies fastest).
+- **Error short-circuiting with prefix preservation**: if a runtime error (`EvalError.typeError`,
+  `unboundVar`, `unknownBuiltin`, `userError`) occurs after earlier outputs were emitted,
+  evaluation stops at the error while keeping all prior outputs in `outputs` — matching `jq`'s
+  streaming semantics and `Silmaril.Cli.Jq.FilterOutcome`.
+- **Error handling**: postfix `?` (`Outcome.suppressError`) clears `error?` while keeping prior
+  outputs; `try body catch handler` passes the error message string to `handler` after prior
+  outputs.
+
+```lean
+-- `1` is preserved before `error("boom")`; `2` is not evaluated:
+#guard match run "1, error(\"boom\"), 2" (.null : Lean.Json) with
+  | .ok { outputs := xs, error? := some (.userError "boom") } => xs == [jNum 1]
+  | _ => false
+
+-- `try ... catch` keeps prior outputs and feeds the error message to the handler:
+#guard match run "[try (1, error(\"boom\")) catch .]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, .str "boom"]]
+  | .error _ => false
+```
+
+---
+
+## 3. Direct AST constructors (`Expr`)
+
+You can construct `Expr` directly without invoking the string parser — useful in verified code
+and algebraic proofs:
+
+```lean
+private def gtTwo : Expr :=
+  .pipe (.iter .identity false)
+    (.select (.binOp .gt .identity (.lit (.number (Num.ofNat 2)))))
+
+#guard eval Env.empty gtTwo (jArr [jNum 1, jNum 3, jNum 2, jNum 5]) ==
+  Outcome.ok [jNum 3, jNum 5]
+```
+
+`Silmaril.Formats.Jq.Thms` proves the core algebraic laws directly on `Expr` and `Outcome`
+(`Outcome.append_assoc`, `Outcome.bind_assoc`, `Outcome.bind_append`, `eval_pipe_identity_left`,
+`eval_pipe_identity_right`, `eval_pipe_assoc`, `eval_comma_assoc`, `eval_pipe_comma_left`,
+`eval_optional_error_none`, `eval_optional_outputs`, `eval_field_null`, `eval_select_true`,
+`eval_select_false`, `eval_select_null`).
+
+---
+
+## 4. Generic `JsonCarrier` and concrete instances
+
+`JsonCarrier V` abstracts over any JSON representation via `view : V → JsonView V` and the
+six constructors `mkNull`, `mkBool`, `mkNumber`, `mkString`, `mkArray`, `mkObject`. Two
+instances ship on `main`:
+
+| Carrier | Instance | Key-order & string policy |
+| --- | --- | --- |
+| **`Lean.Json`** | `instJsonCarrierLeanJson` (also `LawfulJsonCarrier Lean.Json`) | `Lean.Json.obj` stores keys in sorted `Ord String` tree order, so `.[]` and `keys_unsorted` emit sorted order on `Lean.Json`. Compatible with `Silmaril.Cli.Jq.JsonCodec.QueryEngine`. |
+| **`Silmaril.Formats.Json.Tree.Rfc`** (`Tree Decimal`) | `instJsonCarrierJsonTreeRfc` | Preserves object key insertion order for `keys_unsorted` (with last-wins deduplication on `mkObject`), while `keys` sorts. Unpaired UTF-16 surrogates in `Units` map to `U+FFFD` via `unitsToStringLossy`; scalar Unicode strings round-trip exactly. |
+
+```lean
+private def rfcDoc : Silmaril.Formats.Json.Tree.Rfc :=
+  JsonCarrier.mkObject
+    [ ("b", JsonCarrier.mkNumber (Num.ofNat 1)),
+      ("a", JsonCarrier.mkNumber (Num.ofNat 2)) ]
+
+-- `keys` sorts, while `keys_unsorted` preserves insertion order on `Json.Tree.Rfc`:
+#guard match run "[keys, keys_unsorted]" rfcDoc with
+  | .ok { outputs := [out], error? := none } =>
+    eqVal out
+      (JsonCarrier.mkArray
+        [ JsonCarrier.mkArray [JsonCarrier.mkString "a", JsonCarrier.mkString "b"],
+          JsonCarrier.mkArray [JsonCarrier.mkString "b", JsonCarrier.mkString "a"] ])
+  | _ => false
+```
+
+---
+
+## 5. Exact decimal policy (`Num`) and supported vs. unsupported syntax
+
+### Exact decimal numbers (`Num`)
+
+Numbers are represented as exact arbitrary-precision finite decimals `Num := { mantissa : Int,
+exponent : Int }` (`mantissa * 10^exponent`), with exact comparison (`Num.cmp`), arithmetic
+(`add`, `sub`, `mul`, `neg`), truncation toward zero (`truncInt`, for array indexing `.[n]`),
+and floor/ceiling (`floorInt`/`ceilInt`, for slicing `.[a:b]`). There is no IEEE-754 binary64
+truncation, `NaN`, or `Infinity` in this slice (`0.1 + 0.2 == 0.3` evaluates to `true`).
+Division (`/`) and modulo (`%`) are deferred and rejected at parse time.
+
+### Feature scope (`featureChecklist`)
+
+| Category | Status | Details |
+| --- | --- | --- |
+| Path & stream basics | Supported | `.`, `.foo`, `."foo"`, `.[q]`, `.[a:b]` / `.[a:]` / `.[:b]`, `.[]`, `?`, chained postfix forms, null propagation, negative indices, string slicing |
+| Composition & precedence | Supported | `\|` (right-assoc) < `,` (left-assoc) < `//` (right-assoc) < `or` < `and` < comparisons < `+ -` < `*` < unary `-` < postfix |
+| Literals & constructors | Supported | `null`, `true`, `false`, numbers, JSON strings (`\uXXXX` + surrogate pairs), `[q]` / `[]`, `{...}` (shorthand `{a}`/`{"a"}`, computed keys `{(e): v}`, `DictExpr` `\|` in values, Cartesian product, last-wins duplicate keys) |
+| Control flow, comparisons & arithmetic | Supported | `empty`, `select(f)`, `if ... then ... elif ... else ... end` (optional `else` defaults to `.`), `//`, short-circuit `and`/`or`, `not`, `try ... catch ...`, total order `== != < <= > >=` (`null < false < true < number < string < array < object`), overloaded `+ - *` and unary `-` |
+| Core builtins & variables | Supported | `not`, `type`, `length`, `keys`, `keys_unsorted`, `values`, `has(k)`, `map(f)`, `first(f)`, `last(f)`, `reverse`, `error` / `error(msg)`, external `$name` lookup via `Env` |
+| Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
+| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `def`, `module`/`import`/`include`, `as` / `?//` destructuring, `reduce`, `foreach`, `label`/`break`, update/assignment (`=`, `\|=`, `+=`, `-=`, `*=`, `/=`, `%=`, `//=`), recursive descent `..`, format strings (`@text`/`@json`/…), string interpolation `\(...)`, `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
+
+```lean
+#guard match run "0.1 + 0.2 == 0.3" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [.bool true]
+  | .error _ => false
+
+#guard parse "def f: .; f" == .error (.unsupported "function definition (def)")
+#guard parse ".a |= . + 1" == .error (.unsupported "update/assignment operator (|=)")
+#guard parse ".." == .error (.unsupported "recursive descent (..)")
+#guard parse "1 / 2" == .error (.unsupported "division operator (/)")
+```
+
+---
+
+## 6. Public API summary
+
+| Module | Key declarations |
+| --- | --- |
+| [`Silmaril.Formats.Jq.Defs`](../../../Silmaril/Formats/Jq/Defs.lean) | `jqVersion`, `featureChecklist`, `Num` (`ofInt`, `ofNat`, `cmp`, `equiv`, `add`, `sub`, `mul`, `truncInt`, `floorInt`, `ceilInt`, `toLeanJsonNumber`, `ofLeanJsonNumber`, `toDecimal`, `ofDecimal`), `JsonView`, `JsonCarrier`, `LawfulJsonCarrier`, `instJsonCarrierLeanJson`, `instJsonCarrierJsonTreeRfc`, `typeName`, `isFalsy`, `compareVal`, `eqVal`, `Literal`, `BinOp`, `ObjKey`, `ObjEntry`, `Expr`, `Token`, `ParseError`, `tokenize`, `parse`, `EvalError`, `Outcome` (`ok`, `pure`, `empty`, `fail`, `append`, `flatMapList`, `bind`, `suppressError`), `Env`, `eval`, `Compiled`, `compile`, `runCompiled`, `run` |
+| [`Silmaril.Formats.Jq.Thms`](../../../Silmaril/Formats/Jq/Thms.lean) | `Outcome.*` monoid/bind laws, `eval_*` algebraic laws, `instLawfulJsonCarrierLeanJson`, `treeRfc_view_*`, `parse_*` precedence and explicit `ParseError.unsupported` theorems |
+| [`Silmaril.Formats.Jq.Examples`](../../../Silmaril/Formats/Jq/Examples.lean) | Executable `#guard` `jq` 1.8.1 examples on `Lean.Json` and `Json.Tree.Rfc` |
+| [`Silmaril.Formats.Jq.DocExamples`](../../../Silmaril/Formats/Jq/DocExamples.lean) | Runnable examples backing this page |
