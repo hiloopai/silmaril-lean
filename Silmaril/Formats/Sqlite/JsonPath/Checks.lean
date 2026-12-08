@@ -87,9 +87,14 @@ example : parsePath "$.\"a\"x" = .error (.unexpectedChar 5 'x') := by cbv
 
 -- Render -> parse round-trips
 example : parsePath (renderPath [.bareLabel "a", .quotedLabel "b.c", .index 0, .fromEnd 1, .append]) =
-    .ok [.bareLabel "a", .quotedLabel "b.c", .index 0, .fromEnd 1, .append] := by cbv
+    .ok [.bareLabel "a", .quotedLabel "b.c", .index 0, .fromEnd 1, .append] := by
+  simp only [renderPath, renderStep, escapeQuotedLabel, escapeQuotedChar, validBareLabel,
+    String.join]
+  cbv
 example : parsePath (renderPath [.quotedLabel "q\"x\\y\nz"]) =
-    .ok [.quotedLabel "q\"x\\y\nz"] := by cbv
+    .ok [.quotedLabel "q\"x\\y\nz"] := by
+  simp only [renderPath, renderStep, escapeQuotedLabel, escapeQuotedChar, String.join]
+  cbv
 
 /-! ## Reads, `[#]`, `[#-0]`, `[#-N]`, duplicate keys, and lazy quirks -/
 
