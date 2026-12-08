@@ -258,7 +258,9 @@ def evalBinopRealReal (ops : RealOps) (op : BinOp) (a b : Real) : EvalResult :=
 NULL propagates. Mixed int/real promotes the integer to real. -/
 def evalBinopChecked (ops : RealOps) (op : BinOp) (lhs rhs : NumericValue) : EvalResult :=
   match lhs, rhs with
-  | .null, _ | _, .null => .value .null
+  | .null, _ => .value .null
+  | .integer _, .null => .value .null
+  | .real _, .null => .value .null
   | .integer a, .integer b =>
     match op with
     | .add => match checkedAdd a b with
@@ -303,7 +305,8 @@ def Expr.evalChecked (ops : RealOps) (env : FunEnv) : Expr → EvalResult
   | .binop op lhs rhs =>
     match lhs.evalChecked ops env, rhs.evalChecked ops env with
     | .value lv, .value rv => evalBinopChecked ops op lv rv
-    | .error e, _ | _, .error e => .error e
+    | .error e, _ => .error e
+    | .value _, .error e => .error e
   | .neg operand =>
     match operand.evalChecked ops env with
     | .value v => evalNegChecked ops v
@@ -326,7 +329,9 @@ This is SQLite's documented behavior: "Integer overflow causes the result to spi
 over into floating point." -/
 def evalBinopSqlite (ops : RealOps) (op : BinOp) (lhs rhs : NumericValue) : EvalResult :=
   match lhs, rhs with
-  | .null, _ | _, .null => .value .null
+  | .null, _ => .value .null
+  | .integer _, .null => .value .null
+  | .real _, .null => .value .null
   | .integer a, .integer b =>
     match op with
     | .add => match checkedAdd a b with
@@ -417,7 +422,8 @@ def Expr.evalSqlite (ops : RealOps) (env : FunEnv) : Expr → EvalResult
   | .binop op lhs rhs =>
     match lhs.evalSqlite ops env, rhs.evalSqlite ops env with
     | .value lv, .value rv => evalBinopSqlite ops op lv rv
-    | .error e, _ | _, .error e => .error e
+    | .error e, _ => .error e
+    | .value _, .error e => .error e
   | .neg operand =>
     match operand.evalSqlite ops env with
     | .value v => evalNegSqlite ops v

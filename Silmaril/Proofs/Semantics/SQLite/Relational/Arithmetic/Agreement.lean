@@ -15,7 +15,12 @@ and mixed-type promotion cases, so agreement on those branches is definitional.
 The main expression agreement theorem (`eval_agree_of_noOverflow`) uses a term-mode
 proof (pattern matching) rather than the `induction` tactic, because `Expr` is a
 nested inductive type (`List Expr` in the `.call` constructor) which the `induction`
-tactic does not support. -/
+tactic does not support.
+
+**Note on proof strategy:** these functions live inside `@[expose] public section`, and
+`unfold` does not perform iota-reduction on the resulting match trees. We use
+`simp only [f]` with equation lemmas (available after splitting or-patterns in Defs.lean)
+or direct `rfl` through the kernel reducer which does full normalization. -/
 
 namespace Silmaril.SQLite.Relational.Arithmetic.Proofs.Arithmetic
 
@@ -29,11 +34,11 @@ private theorem int_int_add_agree (ops : RealOps) (a b : Int64)
     evalBinopSqlite ops .add (.integer a) (.integer b) := by
   simp only [evalBinopChecked, evalBinopSqlite]
   cases hc : checkedAdd a b with
-  | some r => rfl
+  | some r => simp [hc]
   | none =>
     exfalso
     have : evalBinopChecked ops .add (.integer a) (.integer b) = .error .overflow := by
-      simp only [evalBinopChecked, hc]
+      simp only [evalBinopChecked]; simp [hc]
     exact h .overflow this
 
 private theorem int_int_sub_agree (ops : RealOps) (a b : Int64)
@@ -42,11 +47,11 @@ private theorem int_int_sub_agree (ops : RealOps) (a b : Int64)
     evalBinopSqlite ops .sub (.integer a) (.integer b) := by
   simp only [evalBinopChecked, evalBinopSqlite]
   cases hc : checkedSub a b with
-  | some r => rfl
+  | some r => simp [hc]
   | none =>
     exfalso
     have : evalBinopChecked ops .sub (.integer a) (.integer b) = .error .overflow := by
-      simp only [evalBinopChecked, hc]
+      simp only [evalBinopChecked]; simp [hc]
     exact h .overflow this
 
 private theorem int_int_mul_agree (ops : RealOps) (a b : Int64)
@@ -55,11 +60,11 @@ private theorem int_int_mul_agree (ops : RealOps) (a b : Int64)
     evalBinopSqlite ops .mul (.integer a) (.integer b) := by
   simp only [evalBinopChecked, evalBinopSqlite]
   cases hc : checkedMul a b with
-  | some r => rfl
+  | some r => simp [hc]
   | none =>
     exfalso
     have : evalBinopChecked ops .mul (.integer a) (.integer b) = .error .overflow := by
-      simp only [evalBinopChecked, hc]
+      simp only [evalBinopChecked]; simp [hc]
     exact h .overflow this
 
 private theorem int_int_div_agree (ops : RealOps) (a b : Int64)
@@ -72,20 +77,16 @@ private theorem int_int_div_agree (ops : RealOps) (a b : Int64)
     next hb =>
     exfalso
     have : evalBinopChecked ops .div (.integer a) (.integer b) = .error .divisionByZero := by
-      simp only [evalBinopChecked, checkedDiv, hb]
+      simp only [evalBinopChecked, checkedDiv]; simp [hb]
     exact h .divisionByZero this
   · -- b ≠ 0
     next hb =>
     split
     · -- fitsInt64: checked returns .value
       next hf =>
-      -- Need to show the minValue/-1 special case doesn't apply.
-      -- When fitsInt64 (a.toInt.tdiv b.toInt), the quotient fits in Int64.
-      -- But minValue / -1 = 2^63 which does NOT fit, so fitsInt64 is false
-      -- for that case — contradiction with hf.
       cases hm : a == Int64.minValue && b == Int64.ofInt (-1)
       · -- not minValue/-1: normal division path, both modes agree
-        rfl
+        simp [hb, hm]
       · -- minValue/-1: contradicts fitsInt64
         exfalso
         have ha := (Bool.and_eq_true_iff.mp hm).1
@@ -97,7 +98,7 @@ private theorem int_int_div_agree (ops : RealOps) (a b : Int64)
       next hf =>
       exfalso
       have : evalBinopChecked ops .div (.integer a) (.integer b) = .error .overflow := by
-        simp only [evalBinopChecked, checkedDiv, hb, hf]
+        simp only [evalBinopChecked, checkedDiv]; simp [hb, hf]
       exact h .overflow this
 
 private theorem int_int_rem_agree (ops : RealOps) (a b : Int64)
@@ -110,11 +111,11 @@ private theorem int_int_rem_agree (ops : RealOps) (a b : Int64)
     next hb =>
     exfalso
     have : evalBinopChecked ops .rem (.integer a) (.integer b) = .error .divisionByZero := by
-      simp only [evalBinopChecked, checkedRem, hb]
+      simp only [evalBinopChecked, checkedRem]; simp [hb]
     exact h .divisionByZero this
   · -- b ≠ 0: both modes return the same integer
     next hb =>
-    rfl
+    simp [hb]
 
 /-! ## Main agreement theorems -/
 
@@ -126,10 +127,9 @@ theorem evalBinop_agree_of_no_overflow (ops : RealOps) (op : BinOp)
     (h : ∀ e, evalBinopChecked ops op lhs rhs ≠ .error e) :
     evalBinopChecked ops op lhs rhs = evalBinopSqlite ops op lhs rhs := by
   match lhs, rhs with
-  | .null, _ =>
-    simp only [evalBinopChecked, evalBinopSqlite]
-  | .integer _, .null | .real _, .null =>
-    simp only [evalBinopChecked, evalBinopSqlite]
+  | .null, _ => rfl
+  | .integer _, .null => rfl
+  | .real _, .null => rfl
   | .integer a, .integer b =>
     cases op with
     | add => exact int_int_add_agree ops a b h
@@ -137,38 +137,32 @@ theorem evalBinop_agree_of_no_overflow (ops : RealOps) (op : BinOp)
     | mul => exact int_int_mul_agree ops a b h
     | div => exact int_int_div_agree ops a b h
     | rem => exact int_int_rem_agree ops a b h
-  | .real _, .real _ =>
-    -- Both modes call evalBinopRealReal
-    simp only [evalBinopChecked, evalBinopSqlite]
-  | .integer _, .real _ =>
-    -- Both modes promote then call evalBinopRealReal
-    simp only [evalBinopChecked, evalBinopSqlite]
-  | .real _, .integer _ =>
-    -- Both modes promote then call evalBinopRealReal
-    simp only [evalBinopChecked, evalBinopSqlite]
+  | .real _, .real _ => rfl
+  | .integer _, .real _ => rfl
+  | .real _, .integer _ => rfl
 
 theorem evalNeg_agree_of_no_overflow (ops : RealOps) (v : NumericValue)
     (h : ∀ e, evalNegChecked ops v ≠ .error e) :
     evalNegChecked ops v = evalNegSqlite ops v := by
   match v with
-  | .null => simp only [evalNegChecked, evalNegSqlite]
+  | .null => rfl
   | .integer a =>
     simp only [evalNegChecked, evalNegSqlite]
     cases hc : checkedNeg a with
-    | some r => rfl
+    | some r => simp [hc]
     | none =>
       exfalso
       have : evalNegChecked ops (.integer a) = .error .overflow := by
-        simp only [evalNegChecked, hc]
+        simp only [evalNegChecked]; simp [hc]
       exact h .overflow this
-  | .real _ => simp only [evalNegChecked, evalNegSqlite]
+  | .real _ => rfl
 
 /-- Full expression mode agreement. Uses term-mode pattern matching instead of
 the `induction` tactic because `Expr` is a nested inductive type. -/
 theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
     (expr : Expr) → expr.noOverflow ops env →
     expr.evalChecked ops env = expr.evalSqlite ops env
-  | .lit _, _ => by simp only [Expr.evalChecked, Expr.evalSqlite]
+  | .lit _, _ => rfl
   | .binop op lhs rhs, h => by
     have ⟨h_lhs, h_rhs, h_op⟩ := h
     simp only [Expr.evalChecked, Expr.evalSqlite]
