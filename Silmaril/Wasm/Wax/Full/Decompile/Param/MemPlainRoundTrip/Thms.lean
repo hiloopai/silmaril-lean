@@ -20,17 +20,20 @@ For every Core memory type `mt` with `mt.Valid` (Core's `Mem_ok`), the module `m
   decompile equation with `MemPlainLower.render_parse_compile_memPlain`.
 * **Bytes** (`bytesClosed_memPlain`): `RoundTrip.bytesClosed_of_pipeline`. Every byte string the
   decoder accepts as `memPlainMod mt` goes through production decompile, render, parse and
-  compile back to `memPlainMod mt`; re-encoding agrees with the encoder on `memPlainMod mt` and
-  with `canonical?`.
+  compile back to `memPlainMod mt`. Re-encoding the compiled module agrees with
+  `encodeModule? (memPlainMod mt)`, and `canonical?` agrees with its `toOption`. As in
+  `PipelineBytes.Defs`, these are agreements, not success claims: when the encoder fails on
+  `memPlainMod mt`, both sides are the same error, and `canonical?` is `none`.
 
 The only premise is `mt.Valid`. There is no fuel premise and no `Elab`/`Lower` dispatch cap.
 
 **Not covered here.** Each stays open; none is claimed:
 * **Encoder success:** that production `encodeModule? (memPlainMod mt)` returns some bytes. This
   needs facts about the LEB128 encoders on the limits and the section length.
-* **An accepted encoding exists:** that some byte string decodes to `memPlainMod mt`. Without it
-  `BytesClosed` is not shown to be inhabited, and the positive byte round trip
-  (`encode`, then `decode`, then the pipeline, then `encode` again) is not stated.
+* **A decoder-accepted byte string:** `BytesClosed (memPlainMod mt)` is proved, but no byte
+  string `b` with `decodeModule b = .ok (memPlainMod mt)` is exhibited to instantiate it. So the
+  positive byte round trip (`encode`, then `decode`, then the pipeline, then `encode` again) is
+  not stated.
 * The converse: that production rejects `memPlainMod mt` when `mt` is not valid. It is only
   evaluated in the tests.
 * Exported or imported memories, data segments, memory instructions, shared memories and

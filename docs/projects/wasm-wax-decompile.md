@@ -505,8 +505,10 @@ not proved.
 Still open (byte side):
 - production `encodeModule?` succeeds on `memPlainMod mt` (LEB128 facts on the limits and the
   section length);
-- some byte string decodes to `memPlainMod mt`, so the positive encode → decode → pipeline →
-  encode round trip is not yet stated.
+- a decoder-accepted byte string for `memPlainMod mt`. `BytesClosed` is proved, but no such
+  string is exhibited to instantiate it, so the positive encode → decode → pipeline → encode round
+  trip is not yet stated. `BytesClosed`'s encoder agreement holds even when the encoder fails: both
+  sides are then the same error.
 
 ### Evidence
 
