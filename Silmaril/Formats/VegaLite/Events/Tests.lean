@@ -13,7 +13,11 @@ Executable tests for the pure trace semantics, exercising:
 4. Timer event generation
 5. Embedding/projection round-trips
 6. Equal-timestamp ordering
-7. Gate state transitions
+7. Gate state transitions (handler-registration order)
+8. Throttle strict `>` with init `-1` semantics (Vega v5.30.0)
+9. Debounce explicit scheduler with delivery at deadline (finite horizon)
+10. Consume effect generation (preventDefault + stopPropagation)
+11. Selector string parser with typed errors
 
 Each test constructs concrete traces and evaluates streams against them,
 verifying the expected output.
@@ -25,6 +29,7 @@ use `example ... := rfl` (kernel-verified).  Tests that involve:
 - `evalStream` (well-founded recursion, not kernel-reducible)
 - `EventSelector.print` with numeric `toString` (`Nat.repr` is `@[extern]`)
 - `generateTimerEvents` (fuel-based iteration)
+- `EventStream.parse` (string processing)
 
 use `#guard` (interpreter-verified at elaboration time).
 
@@ -37,7 +42,7 @@ key codes, etc.
 ## Datetime bridge
 
 Timestamps use `DatetimeInterop.Nanoseconds`.  Test values are constructed
-as epoch milliseconds × 1_000_000 for readability.
+as epoch milliseconds x 1_000_000 for readability.
 -/
 
 namespace Silmaril.Formats.VegaLite.Events.Tests
@@ -77,6 +82,10 @@ def mkKeydown (ms : Int) : RawEvent Unit :=
 
 /-- A trivial filter evaluator that accepts all events. -/
 def trivialFilter : String → RawEvent Unit → Bool := fun _ _ => true
+
+/-- Construct a timed event with immediate delivery (ms). -/
+def mkTimed (evt : RawEvent Unit) : TimedEvent Unit :=
+  TimedEvent.immediate evt
 
 /-! ## 1. Event type string round-trips -/
 
@@ -173,33 +182,62 @@ proofs.  These tests use `#guard` (interpreter evaluation). -/
     let merged := EventStream.merge [clickStream, downStream]
     (evalStream merged trace trivialFilter).length == 3
 
-/-! ## 5. Stream evaluation: throttle -/
+/-! ## 5. Stream evaluation: throttle (Vega v5.30.0 strict >, init -1)
 
-/-- Throttle with 150ms window suppresses the second click (at 200ms, within
-150ms of the first at 100ms) but allows the third (at 300ms). -/
-example :
-    let events : List (RawEvent Unit) := [mkClick 100, mkClick 200, mkClick 300]
+Throttle with strict `>` and init `-1`.  For realistic (epoch-scale)
+timestamps, the first event always passes because
+`timestamp - (-1) = timestamp + 1 >> window`.  For small test
+timestamps, the init behavior matches Vega's Date.now() contract. -/
+
+-- Throttle with realistic timestamps: 1000000ms, 1000100ms, 1000300ms, window 150ms.
+-- First: 1e12 - (-1) > 1.5e8 → passes
+-- Second: 1.0001e12 - 1e12 = 1e8 > 1.5e8 → suppressed
+-- Third: 1.0003e12 - 1e12 = 3e8 > 1.5e8 → passes
+#guard
+    let events : List (TimedEvent Unit) := [
+      mkTimed (mkClick 1000000),
+      mkTimed (mkClick 1000100),
+      mkTimed (mkClick 1000300)
+    ]
     let throttled := applyThrottle events (150 * 1000000)
-    throttled.length = 2 := rfl
+    throttled.length == 2
 
 /-- Zero throttle window is the identity. -/
 example :
-    let events := [mkClick 100, mkClick 200]
+    let events : List (TimedEvent Unit) := [mkTimed (mkClick 100), mkTimed (mkClick 200)]
     applyThrottle events 0 = events := rfl
 
-/-! ## 6. Stream evaluation: debounce -/
+/-! ## 6. Stream evaluation: debounce (explicit scheduler)
 
-/-- Debounce with 150ms window: event at 100ms is suppressed (next at 200ms
-is within 150ms), event at 200ms passes (next at 400ms is 200ms away > 150ms),
-event at 400ms passes (last in list). -/
-example :
-    let events := [mkClick 100, mkClick 200, mkClick 400]
+Debounce with explicit scheduler: each event schedules delivery at
+deadline = deliveryTime + window.  If next event arrives before
+deadline, pending is cancelled.  Last event delivers at deadline
+(finite horizon). -/
+
+-- Debounce with 150ms window: events at 1000000ms, 1000100ms, 1000400ms.
+-- First: deadline 1000150ms, next at 1000100ms < 1000150ms → cancelled.
+-- Second: deadline 1000250ms, next at 1000400ms > 1000250ms → delivers.
+-- Third: last → delivers at deadline 1000550ms (finite horizon).
+#guard
+    let events : List (TimedEvent Unit) := [
+      mkTimed (mkClick 1000000),
+      mkTimed (mkClick 1000100),
+      mkTimed (mkClick 1000400)
+    ]
     let debounced := applyDebounce events (150 * 1000000)
-    debounced.length = 2 := rfl
+    debounced.length == 2
 
-/-! ## 7. Stream evaluation: between/gate -/
+-- Debounce delivery time is at the deadline, not the event time.
+#guard
+    let events : List (TimedEvent Unit) := [mkTimed (mkClick 1000000)]
+    let debounced := applyDebounce events (150 * 1000000)
+    debounced.length == 1 &&
+    match debounced.head? with
+    | some te => te.deliveryTime.ticks == 1000150 * 1000000
+    | none => false
 
--- Between mousedown and mouseup, mousemove events pass through.
+/-! ## 7. Stream evaluation: between/gate (handler registration) -/
+
 -- Trace: mousedown@100, mousemove@200, mousemove@300, mouseup@400, mousemove@500.
 -- Expected: only mousemove@200 and mousemove@300 pass.
 #guard
@@ -240,7 +278,6 @@ example :
 #guard
     let trace : EventTrace Unit := ⟨[mkClick 0, mkClick 1000]⟩
     let timerEvents := generateTimerEvents trace 500 (fun _ => ())
-    -- Interval 500ms in a 0–1000ms span: events at 0, 500, 1000
     timerEvents.length == 3
 
 -- Timer with zero interval generates no events.
@@ -257,13 +294,13 @@ example :
 
 /-! ## 10. Embedding/projection round-trips -/
 
-/-- Simple selection → extended → simple is the identity. -/
+/-- Simple selection -> extended -> simple is the identity. -/
 example :
     let simple : Silmaril.Formats.VegaLite.SelectionDef String :=
       { name := "brush", select := .interval, fields := some ["x", "y"] }
     (SelectionDefExt.ofSimple simple).toSimple = simple := rfl
 
-/-- Extended selection → simple → extended preserves simple fields. -/
+/-- Extended selection -> simple -> extended preserves simple fields. -/
 example :
     let ext : SelectionDefExt String := {
       name := "pts", select := .point, fields := some ["color"],
@@ -302,7 +339,6 @@ example :
     let cond := SelectionCondition.param (F := String) "brush"
     let negated := SelectionCondition.not cond
     let combined := SelectionCondition.and cond negated
-    -- Structural identity: the combined condition is what we constructed
     combined = .and (.param "brush") (.not (.param "brush")) := rfl
 
 /-! ## 14. Selector print (string form)
@@ -356,10 +392,158 @@ example :
        filter := ["event.shiftKey", "event.button === 0"] : EventSelector String })
     = "click[event.shiftKey][event.button === 0]" := rfl
 
-/-! ## 15. Selection state machine -/
+/-! ## 15. Consume effect generation
 
-/-- Initial selection state is empty. -/
-example : (SelectionState.initial .point).isEmpty = true := rfl
-example : (SelectionState.initial .interval).isEmpty = true := rfl
+Consume produces explicit effects (both preventDefault and stopPropagation)
+for every delivered event, after downstream receives. -/
+
+-- Consuming a stream generates one ConsumeEffect per delivered event.
+#guard
+    let trace : EventTrace Unit := ⟨[mkClick 100, mkClick 200]⟩
+    let inner : EventStream String := .selector { eventType := .pointer .click }
+    let consumed := EventStream.consumeStream inner
+    let out := evalStream consumed trace trivialFilter
+    out.consumeEffects.length == 2
+
+-- Consume effects have both preventDefault and stopPropagation true.
+#guard
+    let trace : EventTrace Unit := ⟨[mkClick 100]⟩
+    let inner : EventStream String := .selector { eventType := .pointer .click }
+    let consumed := EventStream.consumeStream inner
+    let out := evalStream consumed trace trivialFilter
+    match out.consumeEffects.head? with
+    | some eff => eff.preventDefault && eff.stopPropagation
+    | none => false
+
+-- Deliveries pass through unchanged by consume.
+#guard
+    let trace : EventTrace Unit := ⟨[mkClick 100, mkClick 200]⟩
+    let inner : EventStream String := .selector { eventType := .pointer .click }
+    let consumed := EventStream.consumeStream inner
+    let out := evalStream consumed trace trivialFilter
+    out.length == 2
+
+/-! ## 16. Delivery time visibility
+
+Downstream operators see delivery time independently of payload time.
+Debounce shifts delivery time to the deadline. -/
+
+-- After debounce, delivery time differs from payload time.
+#guard
+    let trace : EventTrace Unit := ⟨[mkClick 1000000]⟩
+    let stream : EventStream String := .selector {
+      eventType := .pointer .click,
+      throttleParams := { debounce := 200 }
+    }
+    let out := evalStream stream trace trivialFilter
+    match out.deliveries.head? with
+    | some te =>
+      -- Payload time: 1000000ms in nanos
+      let payloadNs := te.event.timestamp.ticks
+      -- Delivery time: 1000000ms + 200ms in nanos
+      let deliveryNs := te.deliveryTime.ticks
+      payloadNs == 1000000 * 1000000 &&
+      deliveryNs == (1000000 + 200) * 1000000
+    | none => false
+
+/-! ## 17. Throttle strict > with init -1 boundary
+
+The init -1 semantics means the first event passes when
+`timestamp - (-1) > window`, i.e., `timestamp + 1 > window`.
+For small test timestamps this may suppress the first event,
+matching Vega's Date.now() contract (epoch-ms timestamps). -/
+
+-- With a small timestamp and large window, the first event is suppressed.
+#guard
+    let events : List (TimedEvent Unit) := [mkTimed (mkClick 0)]
+    let throttled := applyThrottle events (100 * 1000000)
+    -- 0 - (-1) = 1, 1 > 100000000? No -> suppressed
+    throttled.length == 0
+
+-- With a large timestamp, init -1 passes the first event.
+#guard
+    let events : List (TimedEvent Unit) := [mkTimed (mkClick 1000000)]
+    let throttled := applyThrottle events (100 * 1000000)
+    -- 1e12 - (-1) > 1e8? Yes -> passes
+    throttled.length == 1
+
+/-! ## 18. Selector string parser -/
+
+-- Parse a simple event type.
+#guard
+    match EventStream.parse "click" with
+    | .ok (.selector sel) => decide (sel.eventType = .pointer .click)
+    | _ => false
+
+-- Parse a window-sourced selector.
+#guard
+    match EventStream.parse "window:keydown" with
+    | .ok (.selector sel) =>
+      decide (sel.eventType = .keyboard .keydown) &&
+      decide (sel.source = some .window)
+    | _ => false
+
+-- Parse a mark-targeted selector.
+#guard
+    match EventStream.parse "@points:click" with
+    | .ok (.selector sel) =>
+      decide (sel.eventType = .pointer .click) &&
+      decide (sel.source = some (.markName "points"))
+    | _ => false
+
+-- Parse a filtered selector.
+#guard
+    match EventStream.parse "click[event.shiftKey]" with
+    | .ok (.selector sel) =>
+      decide (sel.eventType = .pointer .click) &&
+      decide (sel.filter = ["event.shiftKey"])
+    | _ => false
+
+-- Parse with throttle params.
+#guard
+    match EventStream.parse "click{100}" with
+    | .ok (.selector sel) =>
+      decide (sel.eventType = .pointer .click) &&
+      decide (sel.throttleParams.throttle = 100)
+    | _ => false
+
+-- Parse with throttle and debounce.
+#guard
+    match EventStream.parse "click{100, 50}" with
+    | .ok (.selector sel) =>
+      decide (sel.throttleParams.throttle = 100) &&
+      decide (sel.throttleParams.debounce = 50)
+    | _ => false
+
+-- Unknown event type returns typed error.
+#guard
+    match EventStream.parse "nonexistent" with
+    | .error (.unknownEventType "nonexistent") => true
+    | _ => false
+
+-- Empty input returns typed error.
+#guard
+    match EventStream.parse "" with
+    | .error .emptyInput => true
+    | _ => false
+
+-- Merge bracket syntax returns unsupported error.
+#guard
+    match EventStream.parse "[click, keydown]" with
+    | .error (.unsupportedSyntax _) => true
+    | _ => false
+
+/-! ## 19. StreamOutput helpers -/
+
+-- StreamOutput.events extracts raw events.
+#guard
+    let trace : EventTrace Unit := ⟨[mkClick 100, mkClick 200]⟩
+    let stream : EventStream String := .selector { eventType := .pointer .click }
+    let out := evalStream stream trace trivialFilter
+    out.events.length == 2
+
+-- StreamOutput.empty has no deliveries.
+#guard
+    (StreamOutput.empty Unit).length == 0
 
 end Silmaril.Formats.VegaLite.Events.Tests

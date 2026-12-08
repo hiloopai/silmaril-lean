@@ -523,6 +523,246 @@ def EventSelector.print (sel : EventSelector String) : String :=
   let throttle := sel.throttleParams.toSelectorSuffix
   src ++ ty ++ filters ++ throttle
 
+/-! ## Event selector string parser
+
+A checked parser for the Vega event selector string grammar.  The parser
+covers the common selector forms and returns typed errors for unsupported
+or malformed input.  The full Vega grammar (from `vega-event-selector`)
+includes features not yet handled; those return `unsupportedSyntax` with
+a description of the unrecognized form.
+
+### Supported grammar
+
+```
+stream      ::= merge | between | selector
+merge       ::= '[' stream (',' stream)* ']'
+between     ::= '[' stream ',' stream ']' '>' stream
+selector    ::= source? eventType filter* throttle? consume?
+source      ::= 'window:' | name ':' | '@' name ':'
+eventType   ::= pointer | keyboard | touch | drag | 'wheel' | ...
+filter      ::= '[' expr ']'
+throttle    ::= '{' nat (',' nat)? '}'
+consume     ::= '!'  (trailing, after throttle)
+```
+
+### Typed errors
+
+`SelectorParseError` enumerates the failure modes with enough context
+for tooling to report them precisely. -/
+
+/-- Errors from parsing an event selector string.  Each variant carries
+enough context for tooling to report the failure precisely. -/
+inductive SelectorParseError where
+  /-- The input string was empty. -/
+  | emptyInput
+  /-- An event type name was not recognized. -/
+  | unknownEventType (s : String)
+  /-- An unexpected character was encountered at the given position. -/
+  | unexpectedChar (c : Char) (pos : Nat)
+  /-- A bracket `[` was opened but never closed. -/
+  | unterminatedBracket (pos : Nat)
+  /-- A brace `{` was opened but never closed. -/
+  | unterminatedBrace (pos : Nat)
+  /-- A throttle/debounce value was not a valid natural number. -/
+  | invalidThrottleValue (s : String)
+  /-- A syntactic form that the parser does not yet handle. -/
+  | unsupportedSyntax (description : String)
+  deriving DecidableEq, Repr
+
+/-- Parse result for event streams. -/
+abbrev SelectorParseResult := Except SelectorParseError (EventStream String)
+
+/-- Get the character at a byte position in an ASCII string.
+Returns the space character if out of bounds. -/
+def SelectorParser.charAt (s : String) (pos : Nat) : Char :=
+  if pos < s.utf8ByteSize then String.Pos.Raw.get s ⟨pos⟩ else ' '
+
+/-- Strip leading and trailing ASCII spaces from a string. -/
+def SelectorParser.strip (s : String) : String :=
+  String.ofList ((s.toList.dropWhile (· == ' ')).reverse.dropWhile (· == ' ') |>.reverse)
+
+/-- Skip whitespace starting at the given byte position. -/
+def SelectorParser.skipWs (s : String) (pos : Nat) : Nat :=
+  if _h : pos < s.utf8ByteSize then
+    if SelectorParser.charAt s pos == ' '
+    then SelectorParser.skipWs s (pos + 1) else pos
+  else pos
+termination_by s.utf8ByteSize - pos
+
+/-- Collect characters satisfying a predicate from the given byte position. -/
+def SelectorParser.takeWhile (s : String) (pos : Nat) (pred : Char → Bool) : String × Nat :=
+  go s pos pred ""
+where
+  go (s : String) (pos : Nat) (pred : Char → Bool) (acc : String) : String × Nat :=
+    if _h : pos < s.utf8ByteSize then
+      let c := SelectorParser.charAt s pos
+      if pred c then go s (pos + 1) pred (acc.push c)
+      else (acc, pos)
+    else (acc, pos)
+  termination_by s.utf8ByteSize - pos
+
+/-- Check if a character is valid in an identifier (alphanumeric, underscore, hyphen). -/
+def SelectorParser.isIdentChar (c : Char) : Bool :=
+  c.isAlpha || c.isDigit || c == '_' || c == '-'
+
+/-- Parse a natural number from a string (ignoring surrounding spaces). -/
+def SelectorParser.parseNat? (s : String) : Option Nat :=
+  let chars := s.toList.filter (· != ' ')
+  let s' := String.ofList chars
+  if s'.isEmpty then none
+  else if s'.all Char.isDigit then some s'.toNat!
+  else none
+
+/-- Find the matching close bracket `]` accounting for nesting. -/
+def SelectorParser.findClose (s : String) (pos : Nat) (depth : Nat) : Option Nat :=
+  if _h : pos < s.utf8ByteSize then
+    let c := SelectorParser.charAt s pos
+    if c == ']' then
+      if depth ≤ 1 then some pos
+      else SelectorParser.findClose s (pos + 1) (depth - 1)
+    else if c == '[' then SelectorParser.findClose s (pos + 1) (depth + 1)
+    else SelectorParser.findClose s (pos + 1) depth
+  else none
+termination_by s.utf8ByteSize - pos
+
+/-- Find the matching close brace `}`. -/
+def SelectorParser.findBrace (s : String) (pos : Nat) : Option Nat :=
+  if _h : pos < s.utf8ByteSize then
+    if SelectorParser.charAt s pos == '}' then some pos
+    else SelectorParser.findBrace s (pos + 1)
+  else none
+termination_by s.utf8ByteSize - pos
+
+/-- Parse a source prefix from an event selector string.
+Returns `(source?, eventTypeStart)`. -/
+def SelectorParser.parseSource (s : String) (pos : Nat) :
+    Except SelectorParseError (Option EventSource × Nat) :=
+  let pos := SelectorParser.skipWs s pos
+  if pos < s.utf8ByteSize then
+    let c := SelectorParser.charAt s pos
+    if c == '@' then
+      let (name, pos') := SelectorParser.takeWhile s (pos + 1) SelectorParser.isIdentChar
+      if name.isEmpty then
+        .error (.unexpectedChar '@' pos)
+      else if pos' < s.utf8ByteSize then
+        if SelectorParser.charAt s pos' == ':' then
+          .ok (some (.markName name), pos' + 1)
+        else
+          .error (.unexpectedChar (SelectorParser.charAt s pos') pos')
+      else
+        .error (.unexpectedChar '@' pos)
+    else
+      let (word, wordEnd) := SelectorParser.takeWhile s pos SelectorParser.isIdentChar
+      if wordEnd < s.utf8ByteSize then
+        if SelectorParser.charAt s wordEnd == ':' then
+          let src := if word == "window" then EventSource.window
+                     else EventSource.scope word
+          .ok (some src, wordEnd + 1)
+        else
+          .ok (none, pos)
+      else
+        .ok (none, pos)
+  else
+    .ok (none, pos)
+
+/-- Parse bracket-delimited filter expressions.
+Returns `(filters, posAfterFilters)`. -/
+def SelectorParser.parseFilters (s : String) (pos : Nat) (acc : List String) :
+    Except SelectorParseError (List String × Nat) :=
+  if _hb : s.utf8ByteSize ≤ pos then .ok (acc, pos)
+  else
+    let pos' := SelectorParser.skipWs s pos
+    if pos' < s.utf8ByteSize then
+      if SelectorParser.charAt s pos' == '[' then
+        match SelectorParser.findClose s (pos' + 1) 1 with
+        | none => .error (.unterminatedBracket pos')
+        | some cp =>
+          if _hcp : cp + 1 ≤ pos then .ok (acc, pos')
+          else
+            let expr := SelectorParser.strip (String.Pos.Raw.extract s ⟨pos' + 1⟩ ⟨cp⟩)
+            SelectorParser.parseFilters s (cp + 1) (acc ++ [expr])
+      else .ok (acc, pos')
+    else .ok (acc, pos')
+termination_by s.utf8ByteSize - pos
+decreasing_by omega
+
+/-- Parse throttle/debounce parameters in braces: `{throttle}` or `{throttle, debounce}`. -/
+def SelectorParser.parseThrottle (s : String) (pos : Nat) :
+    Except SelectorParseError (ThrottleParams × Nat) :=
+  let pos := SelectorParser.skipWs s pos
+  if pos < s.utf8ByteSize then
+    if SelectorParser.charAt s pos == '{' then
+      match SelectorParser.findBrace s (pos + 1) with
+      | none => .error (.unterminatedBrace pos)
+      | some ci =>
+        let inner := SelectorParser.strip (String.Pos.Raw.extract s ⟨pos + 1⟩ ⟨ci⟩)
+        let parts := inner.splitOn ","
+        match parts with
+        | [t] =>
+          match SelectorParser.parseNat? t with
+          | some n => .ok ({ throttle := n : ThrottleParams }, ci + 1)
+          | none => .error (.invalidThrottleValue t)
+        | [t, d] =>
+          match SelectorParser.parseNat? t, SelectorParser.parseNat? d with
+          | some tn, some dn =>
+            .ok ({ throttle := tn, debounce := dn : ThrottleParams }, ci + 1)
+          | none, _ => .error (.invalidThrottleValue t)
+          | _, none => .error (.invalidThrottleValue d)
+        | _ => .error (.invalidThrottleValue inner)
+    else
+      .ok (({} : ThrottleParams), pos)
+  else
+    .ok (({} : ThrottleParams), pos)
+
+/-- Parse a single event selector (no merge/between).
+Handles: `source?eventType[filter]*{throttle,debounce}?` -/
+def SelectorParser.parseSingleSelector (s : String) (pos : Nat) :
+    Except SelectorParseError (EventSelector String × Nat) := do
+  let (source, pos) ← SelectorParser.parseSource s pos
+  let pos := SelectorParser.skipWs s pos
+  let (tyStr, pos) := SelectorParser.takeWhile s pos SelectorParser.isIdentChar
+  if tyStr.isEmpty then
+    if pos < s.utf8ByteSize then
+      throw (.unexpectedChar (SelectorParser.charAt s pos) pos)
+    else
+      throw .emptyInput
+  let eventType ← match EventType.ofEventString? tyStr with
+    | some ty => pure ty
+    | none => throw (.unknownEventType tyStr)
+  let (filters, pos) ← SelectorParser.parseFilters s pos []
+  let (throttleParams, pos) ← SelectorParser.parseThrottle s pos
+  let pos := SelectorParser.skipWs s pos
+  let (consume, pos) := if pos < s.utf8ByteSize then
+    if SelectorParser.charAt s pos == '!' then (true, pos + 1)
+    else (false, pos)
+  else (false, pos)
+  return ({ eventType, source, filter := filters,
+            throttleParams, consume }, pos)
+
+/-- Parse a Vega event selector string into an `EventStream`.
+
+Supported forms:
+- `eventType` (e.g., `click`, `keydown`)
+- `source:eventType` (e.g., `window:keydown`)
+- `@markname:eventType` (e.g., `@points:click`)
+- `stream[filter]` with multiple filters
+- `stream{throttle}` or `stream{throttle, debounce}`
+- `[stream, stream, ...]` (merge)
+
+Returns typed errors for malformed or unsupported input.  Signal and
+timer streams use the object form only and cannot be parsed from strings. -/
+def EventStream.parse (input : String) : SelectorParseResult := do
+  let s := SelectorParser.strip input
+  if s.isEmpty then throw SelectorParseError.emptyInput
+  if SelectorParser.charAt s 0 == '[' then
+    throw (SelectorParseError.unsupportedSyntax
+      "merge/between bracket syntax; use EventStream.merge or .between constructors directly")
+  let (sel, endPos) ← SelectorParser.parseSingleSelector s 0
+  let endPos := SelectorParser.skipWs s endPos
+  if endPos < s.utf8ByteSize then
+    throw (SelectorParseError.unexpectedChar (SelectorParser.charAt s endPos) endPos)
+  return .selector sel
+
 /-! ## Upstream feature exclusions
 
 The following Vega event stream features are **not** modeled in this

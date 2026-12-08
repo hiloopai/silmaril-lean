@@ -10,8 +10,9 @@ The event selector grammar follows
 [`vega-event-selector` v3.0.1](https://github.com/vega/vega/tree/main/packages/vega-event-selector).
 
 **Scope.** The formalization captures the **declarative event stream grammar**
-(both structured-object and string selector forms) and **pure trace semantics**
-(evaluation of streams against ordered event traces with no host effects).
+(both structured-object and string selector forms, with a checked string parser)
+and **pure trace semantics** (evaluation of streams against ordered event traces
+with explicit delivery times, no host effects).
 
 **Relationship to core PR #9654.** This module is a new subtree that does
 **not** modify any existing `VegaLite` AST, JSON, or Catalog files.  It
@@ -24,11 +25,11 @@ for the core `SelectionDef` and `SelectionType` types.
 
 | Module | Header | Role |
 | --- | --- | --- |
-| Event grammar | [`Events.Defs`](../Silmaril/Formats/VegaLite/Events/Defs.lean) | Event types, sources, selectors, streams, signals, selection conditions |
+| Event grammar | [`Events.Defs`](../Silmaril/Formats/VegaLite/Events/Defs.lean) | Event types, sources, selectors, streams, signals, selection conditions, **selector string parser** |
 | Event theorems | [`Events.Thms`](../Silmaril/Formats/VegaLite/Events/Thms.lean) | String round-trips, injectivity, throttle invariants |
-| Trace semantics | [`Events.Trace.Defs`](../Silmaril/Formats/VegaLite/Events/Trace/Defs.lean) | Raw events, traces, stream evaluation, selection state machine |
+| Trace semantics | [`Events.Trace.Defs`](../Silmaril/Formats/VegaLite/Events/Trace/Defs.lean) | Raw events, **timed events**, traces, stream evaluation with **delivery times**, **consume effects** |
 | Trace theorems | [`Events.Trace.Thms`](../Silmaril/Formats/VegaLite/Events/Trace/Thms.lean) | Order preservation, empty-trace identity, embedding agreement |
-| Trace tests | [`Events.Tests`](../Silmaril/Formats/VegaLite/Events/Tests.lean) | 15 test groups with worked trace examples |
+| Trace tests | [`Events.Tests`](../Silmaril/Formats/VegaLite/Events/Tests.lean) | 19 test groups with worked trace examples |
 
 All modules are in the `Formats` region
 ([`regions.toml`](../regions.toml): deps `Prelude`, `Semantics`, `Numeric`,
@@ -79,15 +80,18 @@ Mark types (`MarkType`) match Vega's mark type strings: `arc`, `area`,
 ### String form
 
 ```
-selector := source? eventType filter* throttle?
+selector := source? eventType filter* throttle? consume?
 source   := "window:" | "view:" | name ":" | "@" name ":"
 filter   := "[" expr "]"
 throttle := "{" ms ("," ms)? "}"
+consume  := "!"
 ```
 
 **Print coverage:** `EventSelector.print` renders the full string form.
-**Parse coverage:** Deferred (requires a string parser; the structured
-object form is the primary API).
+**Parse coverage:** `EventStream.parse` parses the core grammar with
+typed errors (`SelectorParseError`).  Merge/between bracket syntax
+returns `unsupportedSyntax`; use the `EventStream.merge`/`.between`
+constructors directly for those forms.
 
 ### Object form (Vega JSON)
 
@@ -118,8 +122,8 @@ Captured by `EventSelector` with all fields.
 | **Filter** | `click[event.shiftKey]` | `{"filter": "..."}` | `EventStream.filterStream` |
 | **Throttle** | `click{100}` | `{"throttle": 100}` | `EventStream.throttleStream` |
 | **Consume** | (via consume flag) | `{"consume": true}` | `EventStream.consumeStream` |
-| **Signal** | — | `{"signal": "name"}` | `EventStream.signal` |
-| **Timer** | — | `{"type": "timer", "throttle": ms}` | `EventStream.timerStream` |
+| **Signal** | -- | `{"signal": "name"}` | `EventStream.signal` |
+| **Timer** | -- | `{"type": "timer", "throttle": ms}` | `EventStream.timerStream` |
 
 ---
 
@@ -130,8 +134,8 @@ datetime formalization.  This bridges naturally to the VL datetime system:
 
 | Concern | Vega runtime | Formalization |
 | --- | --- | --- |
-| Timestamp precision | JavaScript `Date.now()` → millisecond | `DatetimeInterop.Nanoseconds` (nanosecond) |
-| Throttle/debounce intervals | Milliseconds | Stored as `Nat` (ms); bridge via `× 1_000_000` to nanos |
+| Timestamp precision | JavaScript `Date.now()` -> millisecond | `DatetimeInterop.Nanoseconds` (nanosecond) |
+| Throttle/debounce intervals | Milliseconds | Stored as `Nat` (ms); bridge via `* 1_000_000` to nanos |
 | Timer intervals | Milliseconds | Same bridge |
 | Pre-epoch events | Supported | Negative tick values; `checkPreEpoch` from Datetime module |
 
@@ -152,17 +156,56 @@ An **event trace** (`EventTrace`) is a finite, time-ordered sequence of
 - Optional mark name and type
 - Payload: parametric (concrete tests use `Unit`)
 
+### Delivery time vs payload time
+
+A **timed event** (`TimedEvent`) pairs a raw event with a **delivery time**.
+The delivery time is when the event reaches downstream operators:
+- **Immediate delivery:** `deliveryTime = timestamp` (selector, filter, merge)
+- **Debounced delivery:** `deliveryTime = timestamp + debounceWindow` (deadline)
+
+Downstream operators (throttle, gate) use delivery times for timing decisions,
+not payload times.
+
 ### Stream evaluation
 
-`evalStream : EventStream → EventTrace → (evalFilter) → List RawEvent`
+`evalStream : EventStream -> EventTrace -> (evalFilter) -> StreamOutput`
 
-Single-pass evaluation with:
-- **Selector matching:** type + source + markname + marktype + filters
-- **Between/gate:** count opens > closes at each event's timestamp
-- **Throttle:** suppress events within `windowNanos` of last emission
-- **Debounce:** emit only after `windowNanos` of quiet (look-ahead)
-- **Merge:** union of sub-streams, re-sorted by timestamp (stable)
-- **Timer generation:** `generateTimerEvents` injects synthetic events
+Returns a `StreamOutput` containing:
+- `deliveries : List (TimedEvent P)` -- events with delivery times
+- `consumeEffects : List (ConsumeEffect P)` -- host-side effects
+
+### Throttle semantics (Vega v5.30.0)
+
+Matches `packages/vega-dataflow/src/EventStream.js`:
+- **Strict `>`:** `(deliveryTime - lastEmitTime) > pause`
+- **Init `-1`:** `lastEmitTime` starts at -1 (first event always passes
+  for realistic epoch-ms timestamps)
+- Throttle does not delay events; it filters them in place
+
+### Debounce semantics (explicit scheduler)
+
+Replaces the look-ahead filter with an explicit scheduler model:
+- Each event schedules delivery at `deliveryTime + debounceWindow`
+- If a new event arrives before the deadline, the timer is cancelled
+- The final event fires at its deadline (**finite horizon**)
+- Delivery time reflects the actual deadline, not the payload time
+
+### Between/gate semantics (handler registration)
+
+Gates use handler-registration order, matching Vega's runtime model:
+- The start handler is registered before the end handler
+- At equal timestamps, the start handler fires first (gate opens before close)
+- An inner event passes only if the gate is open at its delivery time
+- The gate starts closed
+
+### Consume semantics
+
+Consume produces explicit `ConsumeEffect` outputs for every delivered event:
+- `preventDefault : Bool := true`
+- `stopPropagation : Bool := true`
+
+Both effects are invoked **after** the downstream handler receives the event
+(Vega v5.30.0 semantics).
 
 ### Equal-timestamp semantics
 
@@ -172,7 +215,7 @@ runtime (which processes events in received order).
 
 ---
 
-## 7. Selection conditions and state machine
+## 7. Selection conditions and extended definitions
 
 ### Selection conditions
 
@@ -195,19 +238,15 @@ runtime (which processes events in received order).
 
 | Direction | Function | Property |
 | --- | --- | --- |
-| Simple → Extended | `SelectionDefExt.ofSimple` | Adds default (none) event bindings |
-| Extended → Simple | `SelectionDefExt.toSimple` | Forgets event bindings |
-| Round-trip | `roundtrip_simple` | `toSimple ∘ ofSimple = id` (proved) |
+| Simple -> Extended | `SelectionDefExt.ofSimple` | Adds default (none) event bindings |
+| Extended -> Simple | `SelectionDefExt.toSimple` | Forgets event bindings |
+| Round-trip | `roundtrip_simple` | `toSimple . ofSimple = id` (proved) |
 
 ### Selection state machine
 
-| Selection type | State type | Initial | Update events |
-| --- | --- | --- | --- |
-| Point | `PointSelectionState` (set of IDs) | Empty | Click adds/toggles |
-| Interval | `IntervalSelectionState` (ranges per channel) | Empty | Drag updates ranges |
-
-The state machine is **declarative**: it models the state shape and
-transition structure but does not evaluate against actual data points.
+**Not in this module.** Selection state (`SelectionState`, `PointSelectionState`,
+`IntervalSelectionState`) is owned by a separate worker and is not
+duplicated here.  This module provides the event delivery pipeline only.
 
 ---
 
@@ -215,23 +254,28 @@ transition structure but does not evaluate against actual data points.
 
 | # | Test group | Count | Key assertion |
 | --- | --- | --- | --- |
-| 1 | Event type string round-trips | 11 | Parse ∘ print = id |
+| 1 | Event type string round-trips | 11 | Parse . print = id |
 | 2 | Selector matching | 6 | Type, source, mark name matching |
 | 3 | Basic stream evaluation | 2 | Filter to matching events |
 | 4 | Merge stream | 1 | Union of two event types |
-| 5 | Throttle | 2 | 150ms window suppresses close events |
-| 6 | Debounce | 1 | Quiet-window filtering |
-| 7 | Between/gate | 2 | Open/close gate transitions |
+| 5 | Throttle (strict >, init -1) | 2 | Vega v5.30.0 semantics, epoch-scale timestamps |
+| 6 | Debounce (explicit scheduler) | 2 | Delivery at deadline, finite horizon |
+| 7 | Between/gate (handler registration) | 2 | Open/close gate transitions |
 | 8 | Equal-timestamp ordering | 2 | Input order preserved |
 | 9 | Timer generation | 3 | Interval, zero, empty trace |
 | 10 | Embedding/projection | 3 | Round-trip identity |
-| 11 | Mark type round-trips | 3 | Parse ∘ print for mark types |
-| 12 | Throttle param bridge | 4 | Millisecond → nanosecond conversion |
+| 11 | Mark type round-trips | 3 | Parse . print for mark types |
+| 12 | Throttle param bridge | 4 | Millisecond -> nanosecond conversion |
 | 13 | Selection condition structure | 1 | Boolean combinator construction |
 | 14 | Selector print | 6 | String form rendering |
-| 15 | Selection state machine | 2 | Initial state is empty |
+| 15 | Consume effects | 3 | preventDefault + stopPropagation generation |
+| 16 | Delivery time visibility | 1 | Debounce shifts delivery time vs payload time |
+| 17 | Throttle init -1 boundary | 2 | Small vs large timestamp behavior |
+| 18 | Selector string parser | 9 | Parse with typed errors |
+| 19 | StreamOutput helpers | 2 | events extraction, empty output |
 
-Total: 49 assertions, all checked by `#eval` or `example` (kernel reduction).
+Total: 65+ assertions, all checked by `example` (kernel reduction) or
+`#guard` (interpreter evaluation).
 
 ---
 
@@ -245,20 +289,22 @@ Total: 49 assertions, all checked by `#eval` or `example` (kernel reduction).
 | **Event sources** (view, window, scope, mark) | **Current** | 5 source constructors |
 | **Mark targeting** (`@markname:`, marktype) | **Current** | In selector and matching |
 | **Expression filters** (`[expr]`) | **Current** (structural) | Opaque string; no expression parser |
-| **Throttle** (`{ms}`) | **Current** | Trace evaluation with nanosecond bridge |
-| **Debounce** (`{0, ms}`) | **Current** | Look-ahead trace evaluation |
+| **Throttle** (`{ms}`) | **Current** | Strict `>`, init `-1` (Vega v5.30.0) |
+| **Debounce** (`{0, ms}`) | **Current** | Explicit scheduler, delivery at deadline |
 | **Merge** (`[s1, s2]`) | **Current** | Stable merge-sort of sub-traces |
-| **Between/gate** (`[start, end] > stream`) | **Current** | Open/close counting |
-| **Consume** (`consume: true`) | **Current** (structural) | No-op in pure trace; documented |
+| **Between/gate** (`[start, end] > stream`) | **Current** | Handler-registration order, tie-breaking |
+| **Consume** (`consume: true`) | **Current** | Explicit `ConsumeEffect` (preventDefault + stopPropagation) |
 | **Timer** (`type: timer`) | **Current** | `generateTimerEvents` with interval |
-| **Signal streams** (`signal: name`) | **Current** (structural) | Returns `[]` in pure trace; documented |
+| **Signal streams** (`signal: name`) | **Current** (structural) | Returns empty in pure trace; documented |
 | **Scale references** | **Current** (structural) | `ScaleRef` type |
 | **Selection conditions** | **Current** | param, not, and, or, paramWithEmpty |
-| **Selection state machine** | **Current** | Point and interval state types |
+| **Selection state machine** | **Separate worker** | Not in this module; avoids duplication |
 | **Extended selection definition** | **Current** | All VL selection options |
 | **Embedding/projection** | **Current** | Proved round-trip |
 | **Selector string print** | **Current** | Full grammar coverage |
-| **Selector string parse** | **Deferred** | Requires string parser |
+| **Selector string parse** | **Current** | Core grammar with typed errors |
+| **Delivery time model** | **Current** | `TimedEvent` with separate delivery time |
+| **Stream output model** | **Current** | `StreamOutput` with deliveries + effects |
 | **Vega expression evaluation** | **Deferred** | No expression parser |
 | **Nested view scope resolution** | **Deferred** | Requires composition tree |
 | **Data-aware selection membership** | **Deferred** | Requires data layer |
@@ -283,22 +329,30 @@ Total: 49 assertions, all checked by `#eval` or `example` (kernel reduction).
 ### Module API
 
 The Events subtree exposes:
-- `Silmaril.Formats.VegaLite.Events.Defs`: core types and selectors
+- `Silmaril.Formats.VegaLite.Events.Defs`: core types, selectors, **string parser**
 - `Silmaril.Formats.VegaLite.Events.Thms`: structural properties
-- `Silmaril.Formats.VegaLite.Events.Trace.Defs`: trace evaluation
+- `Silmaril.Formats.VegaLite.Events.Trace.Defs`: trace evaluation with
+  **timed events**, **stream output**, **consume effects**
 - `Silmaril.Formats.VegaLite.Events.Trace.Thms`: trace properties
 - `Silmaril.Formats.VegaLite.Events.Tests`: executable tests
 
 ### Downstream consumers
 
 - **Selection semantics worker:** Can import `Events.Trace.Defs` for
-  normalized event/trace types without depending on this branch's
-  selection state machine.  The `RawEvent`, `EventTrace`, and
+  normalized event/trace types without depending on this module's
+  selection state machine (which was removed to avoid duplication).
+  The `RawEvent`, `TimedEvent`, `EventTrace`, `StreamOutput`, and
   `evalStream` types are stable interfaces.
 
 - **JSON encoding:** A future `Events.Json` module can encode
   `EventSelector` and `EventStream` to JSON AST using the patterns
   from `VegaLite.Json.Defs`.
+
+- **Wire grammar interop (#9769):** The public encoded AST from
+  `VegaLite.Event.Defs` (wire grammar) maps to `Events.Defs` (semantic
+  grammar) through adapter functions on `EventType` and `EventSource`.
+  The trace evaluator (`evalStream`) runs against models emitted by
+  the wire grammar encoder.
 
 - **Conditional encoding:** The `SelectionCondition` and
   `ConditionalChannelDef` types connect to the deferred `condition`
@@ -307,11 +361,11 @@ The Events subtree exposes:
 ### Dependencies
 
 ```
-Events.Defs ← VegaLite.Datetime.Defs ← VegaLite.Defs
-Events.Thms ← Events.Defs
-Events.Trace.Defs ← Events.Defs
-Events.Trace.Thms ← Events.Trace.Defs
-Events.Tests ← Events.Trace.Defs
+Events.Defs <- VegaLite.Datetime.Defs <- VegaLite.Defs
+Events.Thms <- Events.Defs
+Events.Trace.Defs <- Events.Defs
+Events.Trace.Thms <- Events.Trace.Defs
+Events.Tests <- Events.Trace.Defs
 ```
 
 No circular dependencies.  No imports from outside the `Formats` region.
@@ -327,4 +381,4 @@ No circular dependencies.  No imports from outside the `Formats` region.
 - [Vega-Lite conditions](https://vega.github.io/vega-lite/docs/condition.html)
 - [`vega-event-selector` source](https://github.com/vega/vega/tree/main/packages/vega-event-selector)
 - Core PR: [#9654](https://github.com/hiloopai/silmaril-lean/pull/9654)
-  (`otto/vega-lite-core` → `main`)
+  (`otto/vega-lite-core` -> `main`)
