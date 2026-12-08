@@ -4,10 +4,10 @@ public import Silmaril.Prelude.Bytes.Defs
 
 /-! Feather V1 is a separate legacy dialect.
 
-This first V1 profile covers ordered, null-free PLAIN primitive arrays. It
-records the legacy CTable/Column/PrimitiveArray metadata and exact data spans.
-The FlatBuffers metadata decoder and dictionary/null-bearing extensions remain
-open follow-up profiles. -/
+This first V1 slice records only bounded FEA1 framing and the legacy CTable,
+Column, and PrimitiveArray metadata AST. It does not relate an AST to the
+metadata bytes. Primitive array decoding and table validity are follow-up
+profiles. -/
 
 @[expose] public section
 
@@ -54,47 +54,35 @@ structure Table where
   metadata : String
   deriving DecidableEq, Repr
 
+/- Arrow 0.16's legacy FEA1 writer emits CTable.version = 2. This is a
+   metadata version and does not identify the IPC Feather V2 container. -/
+def metadataVersion : Nat := 2
+
 def magic : Nat := 0x31414546
 
-def AbstractTable.rowWidth (table : AbstractTable) : Prop :=
-  ∀ row ∈ table.rows, row.length = table.fields.length
+structure MetadataAst where
+  table : Table
+  deriving DecidableEq, Repr
 
-instance (table : AbstractTable) : Decidable table.rowWidth := by
-  unfold AbstractTable.rowWidth
-  infer_instance
-
-def PlainArrayWire (input : KBytes) (array : PrimitiveArray)
-    (values : List (Option (List UInt8))) : Prop :=
-  array.encoding = .plain ∧ array.nullCount = 0 ∧
-    values.length = array.length ∧ values.all Option.isSome = true ∧
-    array.offset + array.totalBytes ≤ input.len ∧
-    (input.toList.drop array.offset).take array.totalBytes =
-      (values.map (·.getD [])).flatten
-
-instance (input : KBytes) (array : PrimitiveArray)
-    (values : List (Option (List UInt8))) : Decidable (PlainArrayWire input array values) := by
-  unfold PlainArrayWire
-  infer_instance
-
-structure WholeWire (input : KBytes) (table : AbstractTable) where
-  metadata : Table
+/- The bounded carrier for this structural judgment includes the exact
+   metadata window selected by the trailer. No parser is applied to it. -/
+structure LegacyFraming (input : KBytes) where
   metadataStart : Nat
   metadataLength : Nat
+  metadataBytes : KBytes
+  minimumSize : 12 ≤ input.len
+  metadataPositive : 0 < metadataLength
+  metadataStartBound : 8 ≤ metadataStart
   metadataBounds : metadataStart + metadataLength + 8 = input.len
+  metadataDisjoint : metadataStart + metadataLength ≤ input.len - 8
+  metadataWf : metadataBytes.wf = true
+  metadataExact : metadataBytes.toList =
+    (input.toList.drop metadataStart).take metadataLength
   metadataLengthWord : input.read (input.len - 8) 4 = metadataLength
   header : input.read 0 4 = magic
   footer : input.read (input.len - 4) 4 = magic
-  version : metadata.version = 1
-  rows : metadata.numRows = table.rows.length
-  fields : metadata.columns.map Column.name = table.fields
-  shape : table.rowWidth
-  arrays : List (Column × List (Option (List UInt8)))
-  arrayCount : arrays.length = metadata.columns.length
-  arraysMatch : arrays.map (fun item => item.1.name) = metadata.columns.map Column.name
-  arraysValid : ∀ item ∈ arrays, PlainArrayWire input item.1.values item.2
 
-def Rel (input : KBytes) (table : AbstractTable) : Prop :=
-  Nonempty (WholeWire input table)
+def framing (input : KBytes) : Prop := Nonempty (LegacyFraming input)
 
 structure LegacyEvidence where
   idlRevision : String
@@ -102,15 +90,11 @@ structure LegacyEvidence where
   fixtureSha256 : String
   deriving DecidableEq, Repr
 
-/- A V1 candidate carries the evidence needed to identify the legacy dialect
-   while the pinned legacy implementation references are assembled. -/
+/- A V1 candidate carries provenance while the metadata parser and table
+   relation are assembled. -/
 structure Candidate where
   input : KBytes
   table : AbstractTable
   evidence : LegacyEvidence
-
-theorem Rel.intro {input : KBytes} {table : AbstractTable}
-    (wire : WholeWire input table) : Rel input table :=
-  ⟨wire⟩
 
 end Silmaril.Formats.Feather.V1
