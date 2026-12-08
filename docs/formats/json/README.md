@@ -26,6 +26,7 @@ lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Formats.JsonPoin
 | [RFC 6901 JSON Pointer](json-pointer.md) | `Silmaril.Formats.JsonPointer`: plain (§3), JSON-string (§5), and URI-fragment (§6) syntax, UTF-8 byte APIs, `JsonPointerView`, `OrderedJson` vs. `Lean.Json`, scoped `jptr*` literals, `json_pointer_eval`, cache/hook seams, and observational extensionality |
 | [`jq` 1.8.1 query language (core, macros & `jq_eval`)](jq-query.md) | `Silmaril.Formats.Jq`: `parse`/`compile`/`eval`/`run`, ordered `Outcome`, direct `Expr`, `Lean.Json` & `Json.Tree.Rfc` carriers, exact `Num`, scoped `jq"..."`/`jq_cert"..."`, `jq_eval`, cache reuse, and `@[jq_eval]` hooks |
 | [`jq` 1.8.1 CLI institution specification](jq-cli.md) | `Silmaril.Cli.Jq` & `Silmaril.Apps.Jq`: option parsing/normalization, exit codes, pure `Backend` (`runFilter` & optional `runFilterStream`), `JsonCodec` reference codec, concrete `Apps.Jq` bridge, and `L1`/`L2`/`L3` levels |
+| [Unified JSON & SQLite JSONB querying](sqlite-json-and-jsonb.md) | `Silmaril.Formats.JsonQuery` (`.SqlitePath`, `.Jsonb`): RFC 6901, SQLite 3.54.1 JSON path, and `jq` 1.8.1 over RFC 8259 JSON and SQLite JSONB, checked commutation theorems, examples, and documented parity limits |
 
 ## Quick chooser: which JSON flavor should I use?
 
