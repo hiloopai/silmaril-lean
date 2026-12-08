@@ -9,7 +9,9 @@ public import Silmaril.Wasm.Wax.Full.Compile.Binary.Encode.Defs
 `Frag.instr` and `Frag.list` pick out the instructions for which `CoreGrammar.Thms` proves that the
 Wax writer's bytes are in the Core binary grammar at the instruction's bridge projection:
 * local and global variable access;
-* `br`, `br_if` and `call`;
+* `br`, `br_if`, `call` and `return_call`;
+* untyped `select`, and the conversions `i32.wrap_i64`, `i64.extend_i32_s/u`,
+  `f32.demote_f64` and `f64.promote_f32`;
 * `nop`, `unreachable`, `drop` and `return`;
 * constants (`i32.const`, `i64.const`, `f32.const`, `f64.const`), at every bit pattern;
 * every numeric binary operator, and every unary operator the writer has an opcode for;
@@ -41,7 +43,9 @@ def Frag.instr : BInstr → Bool
   | .loop _ bt b => Frag.blockType bt && Frag.list b
   | .if _ bt t e => Frag.blockType bt && Frag.list t && Frag.list e
   | .localGet _ | .localSet _ | .localTee _ | .globalGet _ | .globalSet _ => true
-  | .br _ | .brIf _ | .call _ => true
+  | .br _ | .brIf _ | .call _ | .returnCall _ => true
+  | .select none => true
+  | .i32WrapI64 | .i64ExtendI32 _ | .f32DemoteF64 | .f64PromoteF32 => true
   | .nop | .unreachable | .drop | .return => true
   | .const _ => true
   | .binOp _ => true

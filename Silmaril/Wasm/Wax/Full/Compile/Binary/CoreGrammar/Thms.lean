@@ -15,7 +15,9 @@ expression and its `end` (`expr_core`).
 
 * **Fragment** (`Frag`):
   * `local.get/set/tee` and `global.get/set`;
-  * `br`, `br_if` and `call`;
+  * `br`, `br_if`, `call` and `return_call`;
+  * untyped `select`, and the conversions `i32.wrap_i64`, `i64.extend_i32_s/u`,
+    `f32.demote_f64` and `f64.promote_f32`;
   * constants `i32.const`, `i64.const`, `f32.const` and `f64.const`, at every bit pattern;
   * `nop`, `unreachable`, `drop` and `return`;
   * every numeric binary operator, and every unary operator the writer has an opcode for;
@@ -32,7 +34,7 @@ expression and its `end` (`expr_core`).
 body bytes reduces to `Frag.list` and the bridge projection of its body. This replaces per-model
 grammar inductions such as `itBodyBytes_grammar` and `stBody_grammar`.
 
-**Not covered:** memory instructions, `select` with types, `br_table`, `try_table`,
+**Not covered:** memory instructions, typed `select`, `br_table`, `try_table`,
 references, SIMD, and type-index block types.
 -/
 

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Full.Compile.Binary.CoreGrammar.Thms
+public import Silmaril.Wasm.Verify.Kernel.Defs
 
 @[expose] public section
 
@@ -58,5 +59,33 @@ theorem grammar_body3 : ∃ is b, Decode.Emits (Binary.expr body3) b ∧
     Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all b is := by
   obtain ⟨b, he, hg⟩ := expr_core (is := _) frag_body3 rfl
   exact ⟨_, b, he, hg⟩
+
+/-- Untyped `select`, the four numeric conversions and `return_call`. -/
+def body4 : List BInstr :=
+  [.const (.i64 7), .i32WrapI64, .const (.i32 1), .const (.i32 0), .select none,
+   .i64ExtendI32 .signed, .i32WrapI64, .i64ExtendI32 .unsigned, .drop,
+   .const (.f64 0), .f32DemoteF64, .f64PromoteF32, .drop, .returnCall 0]
+
+theorem frag_body4 : Frag.list body4 = true := by decide
+
+/-- The production writer's exact bytes for `body4`. -/
+theorem bytes_body4 : (Binary.run (Binary.expr body4)).map (·.bytes.toList) =
+    .ok [0x42, 7, 0xA7, 0x41, 1, 0x41, 0, 0x1B, 0xAC, 0xA7, 0xAD, 0x1A,
+      0x44, 0, 0, 0, 0, 0, 0, 0, 0, 0xB6, 0xBB, 0x1A, 0x12, 0, 0x0B] := by
+  kernel_rfl
+
+/-- Those bytes are in the Core expression grammar at `body4`'s projection. -/
+theorem grammar_body4 : ∃ is, Bridge.toCoreInstrs body4 = .ok is ∧
+    Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all
+      [0x42, 7, 0xA7, 0x41, 1, 0x41, 0, 0x1B, 0xAC, 0xA7, 0xAD, 0x1A,
+        0x44, 0, 0, 0, 0, 0, 0, 0, 0, 0xB6, 0xBB, 0x1A, 0x12, 0, 0x0B] is := by
+  obtain ⟨b, he, hg⟩ := expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all) (is := _) frag_body4 rfl
+  have hb : b = [0x42, 7, 0xA7, 0x41, 1, 0x41, 0, 0x1B, 0xAC, 0xA7, 0xAD, 0x1A,
+      0x44, 0, 0, 0, 0, 0, 0, 0, 0, 0xB6, 0xBB, 0x1A, 0x12, 0, 0x0B] := by
+    have h := bytes_body4
+    unfold Binary.run at h
+    rw [he {}] at h
+    simpa [Except.map] using h
+  exact ⟨_, rfl, hb ▸ hg⟩
 
 end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar.Tests

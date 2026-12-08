@@ -280,6 +280,21 @@ theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
   | .call x, _, ci, h => by
     obtain ⟨y, hy, rfl⟩ := bind_ok1 h
     simp only [Binary.instr]; exact idx_instr hy .call
+  | .returnCall x, _, ci, h => by
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    simp only [Binary.instr]; exact idx_instr hy .returnCall
+  | .select none, _, ci, h => by
+    cases h; exact ⟨[0x1B], by simp only [Binary.instr]; exact emits_byte 0x1B, .plain .rx1B⟩
+  | .i32WrapI64, _, ci, h => by
+    cases h; exact ⟨[0xA7], by simp only [Binary.instr]; exact emits_byte 0xA7, .plain .rxA7⟩
+  | .i64ExtendI32 .signed, _, ci, h => by
+    cases h; exact ⟨[0xAC], by simp only [Binary.instr]; exact emits_byte 0xAC, .plain .rxAC⟩
+  | .i64ExtendI32 .unsigned, _, ci, h => by
+    cases h; exact ⟨[0xAD], by simp only [Binary.instr]; exact emits_byte 0xAD, .plain .rxAD⟩
+  | .f32DemoteF64, _, ci, h => by
+    cases h; exact ⟨[0xB6], by simp only [Binary.instr]; exact emits_byte 0xB6, .plain .rxB6⟩
+  | .f64PromoteF32, _, ci, h => by
+    cases h; exact ⟨[0xBB], by simp only [Binary.instr]; exact emits_byte 0xBB, .plain .rxBB⟩
   | .nop, _, ci, h => by
     cases h; exact ⟨[0x01], emits_byte 0x01, .plain .rx01⟩
   | .unreachable, _, ci, h => by
@@ -345,10 +360,9 @@ theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
   | .brOnCastDescEqFail _ _ _, hf, _, _
   | .callRef _, hf, _, _
   | .callIndirect _ _, hf, _, _
-  | .returnCall _, hf, _, _
   | .returnCallRef _, hf, _, _
   | .returnCallIndirect _ _, hf, _, _
-  | .select _, hf, _, _
+  | .select (some _), hf, _, _
   | .load _ _ _, hf, _, _
   | .loadS _ _ _ _ _, hf, _, _
   | .store _ _ _, hf, _, _
@@ -418,10 +432,6 @@ theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
   | .vecReplace _ _, hf, _, _
   | .vecSplat _, hf, _, _
   | .vecShuffle _, hf, _, _
-  | .i32WrapI64, hf, _, _
-  | .i64ExtendI32 _, hf, _, _
-  | .f32DemoteF64, hf, _, _
-  | .f64PromoteF32, hf, _, _
   | .externConvertAny, hf, _, _
   | .anyConvertExtern, hf, _, _
   | .hinted _ _, hf, _, _
