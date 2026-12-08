@@ -874,52 +874,140 @@ def checkSemanticBound (metric : Option Nat) (bound : WithTop ℕ) : Bool :=
   | some n, some b => n ≤ b
 
 -- ============================================================
--- § 3h  Expression-Depth Runtime Setter Seam
+-- § 3h  Expression-Depth Effective Assignment and sqlite3_limit Seam
 -- ============================================================
 
-/-- Semantic effect of `sqlite3_limit(db, SQLITE_LIMIT_EXPR_DEPTH, val)`
-    at runtime, when the build has expression-depth checking compiled in.
+/-- Assign an already-clamped effective expression depth to a semantic
+    profile. The caller asserts that `val` is the post-capping value
+    **and** that checking is compiled in (`SQLITE_MAX_EXPR_DEPTH > 0`).
 
-    The runtime setter stores `val` directly in `db->aLimit[]`. The
-    runtime check in `sqlite3ExprCheckHeight` is `nHeight > mxHeight`
-    with **no zero guard**: setting `val = 0` makes the check trigger on
-    any expression of depth > 0, i.e., finite 0 is the most restrictive.
+    `val = 0` produces `↑0` (most restrictive), NOT `⊤` (disabled).
+    This is the semantic meaning in a build where `sqlite3ExprCheckHeight`
+    exists: `if(nHeight > mxHeight)` with no runtime zero guard.
 
-    This setter is specific to `exprDepth`. Other zero-disabled fields
-    (`compoundSelect`, `vdbeOp`, `triggerDepth`) may have different
-    runtime behavior in different SQLite versions; this model does not
-    generalize to them without per-field source verification.
+    This function does NOT model the `sqlite3_limit()` API call itself —
+    it does not cap at the hard limit or handle query mode. Use
+    `exprDepthLimitRequest` for the full API model.
+
+    Specific to `exprDepth`; other zero-disabled fields are not
+    generalized without per-field source verification.
 
     Ref: SQLite 3.51.0 `src/expr.c` `sqlite3ExprCheckHeight`:
          `#if SQLITE_MAX_EXPR_DEPTH>0` → `if(nHeight>mxHeight)` -/
-def SemanticProfile.setRuntimeExprDepth (s : SemanticProfile) (val : ℕ) :
+def SemanticProfile.applyClampedExprDepth (s : SemanticProfile) (val : ℕ) :
     SemanticProfile :=
   { s with exprDepth := ↑val }
 
-/-- A runtime-set exprDepth of 0 produces `↑0`, which is NOT in the
-    compile-time image. This is the representational gap: compile-time
-    0 means disabled (⊤), runtime 0 means most restrictive (↑0). -/
-theorem SemanticProfile.setRuntimeExprDepth_zero_not_compileImage
+/-- Applying clamped depth 0 produces `↑0` (NOT in compile image). -/
+theorem SemanticProfile.applyClampedExprDepth_zero_not_compileImage
     (s : SemanticProfile) :
-    ¬ IsCompileImage (s.setRuntimeExprDepth 0).exprDepth :=
+    ¬ IsCompileImage (s.applyClampedExprDepth 0).exprDepth :=
   not_isCompileImage_coe_zero
 
-/-- A runtime-set exprDepth of `n+1` IS in the compile-time image. -/
-theorem SemanticProfile.setRuntimeExprDepth_pos_compileImage
+/-- Applying clamped depth `n+1` IS in the compile-time image. -/
+theorem SemanticProfile.applyClampedExprDepth_pos_compileImage
     (s : SemanticProfile) (n : ℕ) :
-    IsCompileImage (s.setRuntimeExprDepth (n+1)).exprDepth :=
+    IsCompileImage (s.applyClampedExprDepth (n+1)).exprDepth :=
   Or.inr ⟨n+1, Nat.succ_pos n, rfl⟩
 
-/-- The runtime exprDepth setter is monotone: larger val → more permissive.
-    `setRuntimeExprDepth b` relaxes `setRuntimeExprDepth a` when `a ≤ b`. -/
-theorem SemanticProfile.setRuntimeExprDepth_mono {s : SemanticProfile}
+/-- Clamped depth assignment is monotone: larger → more permissive. -/
+theorem SemanticProfile.applyClampedExprDepth_mono {s : SemanticProfile}
     {a b : ℕ} (h : a ≤ b) :
-    (s.setRuntimeExprDepth b).Relaxes (s.setRuntimeExprDepth a) := by
+    (s.applyClampedExprDepth b).Relaxes (s.applyClampedExprDepth a) := by
   refine ⟨le_refl _, le_refl _, le_refl _, ?_, le_refl _, le_refl _,
     le_refl _, le_refl _, le_refl _, le_refl _, le_refl _, le_refl _, le_refl _⟩
-  -- exprDepth: show ↑a ≤ ↑b in WithTop ℕ
   show (↑a : WithTop ℕ) ≤ ↑b
   exact WithTop.coe_le_iff.mpr (fun c hc => by norm_cast at hc; omega)
+
+/-- Model `sqlite3_limit(db, SQLITE_LIMIT_EXPR_DEPTH, newLimit)` for its
+    effect on the semantic expression-depth bound.
+
+    Parameters:
+    * `compileMax`: the `SQLITE_MAX_EXPR_DEPTH` compile-time value.
+      This is `aHardLimit[SQLITE_LIMIT_EXPR_DEPTH]` in `src/main.c`.
+      `compileMax = 0` means checking is disabled at compile time.
+    * `s`: current semantic profile.
+    * `request`: the `newLimit` argument to `sqlite3_limit()`.
+      `none` models a negative value (query, no state change).
+      `some v` models a nonnegative value (set, capped at `compileMax`).
+
+    Returns the updated semantic profile.
+
+    Behavior per SQLite 3.51.0 `src/main.c` `sqlite3_limit`:
+
+    1. **Query** (`request = none`): no state change. The C API returns
+       the prior `db->aLimit[id]` value, but this model does not return
+       it — it is a raw encoding and would require `compileDecode` to
+       interpret, which conflates runtime-set-zero with compile-disabled.
+       See `exprDepthLimitPriorRaw` for the raw return value.
+
+    2. **Set** (`request = some v`): caps `v` at the positive compile-time
+       maximum: `db->aLimit[id] = min v compileMax`. The effective depth
+       becomes `↑(min v compileMax)`.
+
+    3. **Disabled build** (`compileMax = 0`): effective value stays `⊤`
+       regardless. The `sqlite3ExprCheckHeight` function is not compiled
+       (`#if SQLITE_MAX_EXPR_DEPTH>0`), so the `aLimit[]` slot exists
+       but is never read by any enforcement code. `sqlite3_limit()` still
+       updates it, but the semantic effect is nil.
+
+    **Return value caveat:** `sqlite3_limit()` returns the *prior* raw
+    `db->aLimit[id]`, NOT the effective semantic value. In a disabled
+    build, the return is `0` but the effective value is `⊤`. After
+    `sqlite3_limit(db, .., 0)` in an enabled build, the return is the
+    *previous* raw value, and the new effective value is `↑0`.
+
+    Specific to `exprDepth`; not generalized to other zero-disabled fields.
+
+    Ref: SQLite 3.51.0 `src/main.c`:
+         `oldLimit = db->aLimit[limitId];`
+         `if(newLimit>=0){ if(newLimit>aHardLimit[limitId]) newLimit=aHardLimit[limitId]; db->aLimit[limitId]=newLimit; }`
+         `return oldLimit;` -/
+def exprDepthLimitRequest (compileMax : ℕ) (s : SemanticProfile)
+    (request : Option ℕ) : SemanticProfile :=
+  if compileMax = 0 then
+    -- Disabled build: effective value stays ⊤ regardless of request.
+    -- The raw aLimit[] slot is updated but never read.
+    s
+  else match request with
+    | none => s                -- Query: no state change
+    | some v =>
+      -- Set: cap at compile-time max, then apply
+      s.applyClampedExprDepth (min v compileMax)
+
+-- **Return value note:** `sqlite3_limit()` returns the *prior* raw
+-- `db->aLimit[id]`, not the effective semantic value. That prior raw
+-- value is `compileDecode s.exprDepth` in the current encoding. The
+-- caller must NOT re-interpret it through `compileEncode` — that
+-- conflates runtime-set-zero with compile-time-disabled. We document
+-- this but do not model the return as a separate function.
+
+/-- Disabled build: `sqlite3_limit` has no effect on effective depth. -/
+theorem exprDepthLimitRequest_disabled (s : SemanticProfile) (req : Option ℕ) :
+    exprDepthLimitRequest 0 s req = s := by
+  simp [exprDepthLimitRequest]
+
+/-- Query mode: no state change regardless of compile-time max. -/
+theorem exprDepthLimitRequest_query (compileMax : ℕ) (s : SemanticProfile) :
+    exprDepthLimitRequest compileMax s none = s := by
+  unfold exprDepthLimitRequest
+  split <;> rfl
+
+/-- Set mode in enabled build: effective depth = ↑(min v compileMax). -/
+theorem exprDepthLimitRequest_set {compileMax v : ℕ} (hc : 0 < compileMax)
+    (s : SemanticProfile) :
+    (exprDepthLimitRequest compileMax s (some v)).exprDepth
+    = ↑(min v compileMax) := by
+  simp only [exprDepthLimitRequest, show compileMax ≠ 0 from by omega, ite_false,
+    SemanticProfile.applyClampedExprDepth]
+
+/-- Set mode caps at compile-time max: cannot exceed `compileMax`. -/
+theorem exprDepthLimitRequest_le_compileMax {compileMax v : ℕ}
+    (hc : 0 < compileMax) (s : SemanticProfile) :
+    (exprDepthLimitRequest compileMax s (some v)).exprDepth
+    ≤ ↑compileMax := by
+  rw [exprDepthLimitRequest_set hc]
+  exact WithTop.coe_le_iff.mpr (fun c hc' => by norm_cast at hc'; omega)
 
 -- ============================================================
 -- § 4  Source-Documented Compile-Time Bounds

@@ -344,29 +344,29 @@ example : checkSemanticBound (some 0) (↑(0 : ℕ) : WithTop ℕ) = true := rfl
 
 -- Runtime set to 0 gives finite 0, NOT ⊤
 example (s : SemanticProfile) :
-    (s.setRuntimeExprDepth 0).exprDepth = ↑(0 : ℕ) := rfl
+    (s.applyClampedExprDepth 0).exprDepth = ↑(0 : ℕ) := rfl
 example (s : SemanticProfile) :
-    (s.setRuntimeExprDepth 0).exprDepth ≠ (⊤ : WithTop ℕ) := by
-  simp [SemanticProfile.setRuntimeExprDepth]
+    (s.applyClampedExprDepth 0).exprDepth ≠ (⊤ : WithTop ℕ) := by
+  simp [SemanticProfile.applyClampedExprDepth]
 
 -- Runtime set to 10 gives finite 10
 example (s : SemanticProfile) :
-    (s.setRuntimeExprDepth 10).exprDepth = ↑(10 : ℕ) := rfl
+    (s.applyClampedExprDepth 10).exprDepth = ↑(10 : ℕ) := rfl
 
 -- Runtime 0 is NOT compile-time representable
 example (s : SemanticProfile) :
-    ¬ IsCompileImage (s.setRuntimeExprDepth 0).exprDepth :=
-  s.setRuntimeExprDepth_zero_not_compileImage
+    ¬ IsCompileImage (s.applyClampedExprDepth 0).exprDepth :=
+  s.applyClampedExprDepth_zero_not_compileImage
 
 -- Runtime positive IS compile-time representable
 example (s : SemanticProfile) :
-    IsCompileImage (s.setRuntimeExprDepth 10).exprDepth :=
-  s.setRuntimeExprDepth_pos_compileImage 9
+    IsCompileImage (s.applyClampedExprDepth 10).exprDepth :=
+  s.applyClampedExprDepth_pos_compileImage 9
 
 -- Setter monotone: 5 relaxes 3
 example (s : SemanticProfile) :
-    (s.setRuntimeExprDepth 5).Relaxes (s.setRuntimeExprDepth 3) :=
-  SemanticProfile.setRuntimeExprDepth_mono (by omega)
+    (s.applyClampedExprDepth 5).Relaxes (s.applyClampedExprDepth 3) :=
+  SemanticProfile.applyClampedExprDepth_mono (by omega)
 
 -- ---- SemanticWithinLimits ----
 
@@ -400,17 +400,60 @@ example (m : FragmentMetrics) :
 -- Runtime-modified profile: depth 0 rejects expr height > 0
 example : ¬ SemanticWithinLimits
     { FragmentMetrics.empty with exprHeight := some 1 }
-    (LimitProfile.default.toSemantic.setRuntimeExprDepth 0) := by
+    (LimitProfile.default.toSemantic.applyClampedExprDepth 0) := by
   intro ⟨h, _⟩
-  simp [checkSemanticBound, SemanticProfile.setRuntimeExprDepth] at h
+  simp [checkSemanticBound, SemanticProfile.applyClampedExprDepth] at h
 
 -- Runtime-modified profile: depth 10 accepts expr height ≤ 10
 example : SemanticWithinLimits
     { FragmentMetrics.empty with exprHeight := some 10 }
-    (LimitProfile.default.toSemantic.setRuntimeExprDepth 10) := by
+    (LimitProfile.default.toSemantic.applyClampedExprDepth 10) := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-  simp [checkSemanticBound, checkMetric, SemanticProfile.setRuntimeExprDepth,
+  simp [checkSemanticBound, checkMetric, SemanticProfile.applyClampedExprDepth,
     LimitProfile.toSemantic, compileEncode, LimitProfile.default,
     FragmentMetrics.empty]
+
+-- ---- exprDepthLimitRequest (sqlite3_limit API model) ----
+
+-- Disabled build: no effect regardless of request
+example (s : SemanticProfile) :
+    exprDepthLimitRequest 0 s (some 500) = s :=
+  exprDepthLimitRequest_disabled s (some 500)
+
+example (s : SemanticProfile) :
+    exprDepthLimitRequest 0 s none = s :=
+  exprDepthLimitRequest_disabled s none
+
+-- Query mode: no state change
+example (s : SemanticProfile) :
+    exprDepthLimitRequest 1000 s none = s :=
+  exprDepthLimitRequest_query 1000 s
+
+-- Set mode: effective = ↑(min v compileMax)
+-- Request below compile max: uses request
+example (s : SemanticProfile) :
+    (exprDepthLimitRequest 1000 s (some 500)).exprDepth = ↑(500 : ℕ) := by
+  simp [exprDepthLimitRequest_set (by omega : 0 < 1000)]
+
+-- Request above compile max: capped at compile max
+example (s : SemanticProfile) :
+    (exprDepthLimitRequest 1000 s (some 2000)).exprDepth = ↑(1000 : ℕ) := by
+  simp [exprDepthLimitRequest_set (by omega : 0 < 1000)]
+
+-- Request of 0 in enabled build: ↑0, most restrictive (NOT disabled)
+example (s : SemanticProfile) :
+    (exprDepthLimitRequest 1000 s (some 0)).exprDepth = ↑(0 : ℕ) := by
+  simp [exprDepthLimitRequest_set (by omega : 0 < 1000)]
+
+-- Cap proof: effective never exceeds compile max
+example (s : SemanticProfile) (v : ℕ) :
+    (exprDepthLimitRequest 1000 s (some v)).exprDepth ≤ ↑(1000 : ℕ) :=
+  exprDepthLimitRequest_le_compileMax (by omega) s
+
+-- Prior raw return is NOT the effective value:
+-- In disabled build, raw return is 0 but effective is ⊤
+example : compileDecode (⊤ : WithTop ℕ) = 0 := rfl
+-- After set-to-0 in enabled build, effective is ↑0 (most restrictive)
+-- but the return value would be the PRIOR raw value (not modeled here)
 
 end ConfigChecks
