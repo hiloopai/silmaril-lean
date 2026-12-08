@@ -205,10 +205,13 @@ Where events originate.  Vega dispatches events from:
 § <https://vega.github.io/vega/docs/event-streams/#source> -/
 
 /-- Mark type names for mark targeting in event selectors.
-Matches Vega's mark type strings. -/
+Matches Vega's mark type strings.  The `any` variant represents the
+`"*"` wildcard from Vega v5.30.0's `DEFAULT_MARKS`, matching any mark. -/
 inductive MarkType where
   | arc | area | group | image | line | path | rect
   | rule | shape | symbol | text | trail
+  /-- Wildcard `*`: matches any mark type. -/
+  | any
   deriving DecidableEq, Repr
 
 /-- The Vega mark type string. -/
@@ -217,14 +220,16 @@ def MarkType.toVegaString : MarkType → String
   | .image => "image" | .line => "line" | .path => "path"
   | .rect => "rect" | .rule => "rule" | .shape => "shape"
   | .symbol => "symbol" | .text => "text" | .trail => "trail"
+  | .any => "*"
 
-/-- Parse a Vega mark type string. -/
+/-- Parse a Vega mark type string.  `"*"` is the wildcard. -/
 def MarkType.ofVegaString? (s : String) : Option MarkType :=
   match s with
   | "arc" => some .arc | "area" => some .area | "group" => some .group
   | "image" => some .image | "line" => some .line | "path" => some .path
   | "rect" => some .rect | "rule" => some .rule | "shape" => some .shape
   | "symbol" => some .symbol | "text" => some .text | "trail" => some .trail
+  | "*" => some .any
   | _ => none
 
 /-- The source of an event in the Vega event stream grammar.
@@ -682,11 +687,21 @@ def SelectorParser.parseSource (s : String) (pos : Nat) :
       else
         .error (.unexpectedChar '@' pos)
     else
+      -- Vega v5.30.0 also allows `*:` as a mark-type source prefix.
+      if c == '*' then
+        if pos + 1 < s.utf8ByteSize && SelectorParser.charAt s (pos + 1) == ':' then
+          .ok (some (.markType .any), pos + 2)
+        else
+          .ok (none, pos)
+      else
       let (word, wordEnd) := SelectorParser.takeWhile s pos SelectorParser.isIdentChar
       if wordEnd < s.utf8ByteSize then
         if SelectorParser.charAt s wordEnd == ':' then
+          -- Check: window, known mark type, or named scope.
           let src := if word == "window" then EventSource.window
-                     else EventSource.scope word
+                     else match MarkType.ofVegaString? word with
+                       | some mt => EventSource.markType mt
+                       | none => EventSource.scope word
           .ok (some src, wordEnd + 1)
         else
           .ok (none, pos)

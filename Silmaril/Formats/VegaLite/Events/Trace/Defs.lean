@@ -271,9 +271,12 @@ def EventSelector.matches
   (match sel.markname with
    | none => true
    | some name => decide (evt.markName = some name)) &&
-  -- Mark type filter
+  -- Mark type filter: wildcard `*` matches any mark but NOT no-mark
+  -- background (Vega v5.30.0 `DEFAULT_MARKS` semantics: `*:click`
+  -- requires the event to come from some mark, not the view background).
   (match sel.marktype with
    | none => true
+   | some .any => evt.markType.isSome
    | some ty => decide (evt.markType = some ty)) &&
   -- Expression filters (all must pass)
   sel.filter.all (evalFilter · evt)

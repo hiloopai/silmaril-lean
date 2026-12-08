@@ -126,6 +126,7 @@ def elaborateMarkType : Event.MarkTypeFilter → Events.MarkType
   | .image => .image | .line => .line | .path => .path
   | .rect => .rect | .rule => .rule | .shape => .shape
   | .symbol => .symbol | .text => .text | .trail => .trail
+  | .any => .any
 
 /-! ## Modifier field accessors -/
 

@@ -97,10 +97,15 @@ inductive EventSource where
   | view | scope
   deriving DecidableEq, Repr
 
-/-- Mark type filter for event streams. -/
+/-- Mark type filter for event streams.
+The `any` variant represents the `"*"` wildcard from Vega v5.30.0's
+`DEFAULT_MARKS` in `vega-event-selector`, matching any mark type. -/
 inductive MarkTypeFilter where
   | arc | area | group | image | line | path | rect | rule
   | shape | symbol | text | trail
+  /-- Wildcard `*`: matches any mark type.  Vega v5.30.0
+  `vega-event-selector/src/event-selector.js` supports `*:click` etc. -/
+  | any
   deriving DecidableEq, Repr
 
 mutual
@@ -173,16 +178,27 @@ def EventStream.ofString (s : String) : EventStream :=
   | none => .shorthand s
 
 /-- An event stream reference: either a structured stream or `false`
-to disable the event entirely (used for `clear`). -/
+to disable the event entirely (used for `clear`).
+
+VL v5.21.0 `selection.ts`: the `on`/`clear` properties accept
+`Stream | string` (always a stream reference) or specific `false`
+for disable.  The schema does not define `true` as a valid value;
+`true` in user JSON is a schema violation that must not be silently
+converted to disabled (that would suppress the selection entirely). -/
 inductive EventStreamOrDisabled where
   | stream (s : EventStream)
   | disabled
 
-/-- Convert a `Bool` to `EventStreamOrDisabled`. `false` → `.disabled`;
-`true` is not a valid stream (VL does not use `true` for event streams). -/
-def EventStreamOrDisabled.ofBool : Bool → EventStreamOrDisabled
-  | false => .disabled
-  | true => .disabled  -- `true` is non-standard; treat as disabled
+/-- Convert a `Bool` to `EventStreamOrDisabled`.
+- `false` → `.disabled` (standard: explicitly disable the event)
+- `true` → typed error (VL v5.21.0 schema violation: `true` is not
+  a valid event stream value; use the selection-type-specific default
+  or omit the property) -/
+def EventStreamOrDisabled.ofBool : Bool → Except String EventStreamOrDisabled
+  | false => .ok .disabled
+  | true => .error "EventStreamOrDisabled: `true` is not a valid event \
+      stream value in VL v5.21.0; use the type-specific default stream \
+      or omit the property"
 
 /-- The default click event stream. -/
 def defaultClick : EventStream := .ofType .click
