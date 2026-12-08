@@ -7,6 +7,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesBodyGrammar.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesSpaces.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.MultiFnResolve.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.MultiFnWriter.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesEncode.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesParse.Thms
 
 /-! Proofs for `Param/SourceKTreesBytes`. Only public headers are imported. -/
 
@@ -153,5 +155,27 @@ theorem decode_render (fs : List (String × KFn))
   have : o = o' := by rw [hr] at hr'; exact Except.ok.inj hr'
   subst this
   exact ⟨txt, p, o, b, ht, hp, ho, hb, hdec⟩
+
+theorem decompileBytes_parseBytes (fs : List (String × KFn))
+    (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
+    (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99999 ∧ p.2.2.depth + 2 ≤ Lower.dispatchFuel)
+    (hlen : fs.length < 2 ^ 32)
+    (hfun : (funcContent (ktreesPayload fs)).length < 2 ^ 32)
+    (hexp : (exportContent (ktreesPayload fs)).length < 2 ^ 32)
+    (hcode : ∀ bbs, List.Forall₂ (fun c bb => Emits (Binary.expr c.body) bb)
+      (ktreesPayload fs).code bbs →
+        (Binary.MultiFnFrame.codeContent (ktreesPayload fs) bbs).length < 2 ^ 32)
+    (hname : (nameContentBytes (multiNames (kfs fs)) true).length + 5 < 2 ^ 32) :
+    ∃ p o b, parseBytes (ktreesText fs).toUTF8 = .ok p ∧ SameUpToLoc p (ktreesAst fs) ∧
+      Pipeline.toOutput {} p = .ok o ∧ Binary.outputBytes o = .ok b ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod fs) ∧
+      Convert.decompileBytes b = .ok (ktreesAst fs) := by
+  obtain ⟨p, o, b, hp, ho, hb, hdec⟩ :=
+    decode_parseBytes fs hnd hcalls hd hlen hfun hexp hcode hname
+  obtain ⟨p', hp', hs⟩ := parseBytes_ktreesText fs
+  have : p' = p := by rw [hp] at hp'; exact (Except.ok.inj hp').symm
+  subst this
+  exact ⟨p', o, b, hp, hs, ho, hb, hdec,
+    decompileBytes_ktreesMod_of_decode fs hlen hnd hcalls hdec⟩
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.SourceKTreesBytes

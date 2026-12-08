@@ -14,6 +14,14 @@ production writer returns `Binary.outputBytes o = .ok b`, and the certified Core
 `decode_render_ktreesAst` is the same from `Render.render (ktreesAst fs)`. `resolve_decode` is the
 resolver-to-decoder step alone.
 
+**`decompileBytes_parseBytes_ktreesText`** closes the cycle on the same premises. The parsed `p`
+is `SameUpToLoc p (ktreesAst fs)` (`KTreesParse.parseBytes_ktreesText`), and production
+`Convert.decompileBytes b` on the written bytes returns exactly `ktreesAst fs`
+(`KTreesEncode.decompileBytes_ktreesMod_of_decode`, #9241). The decompiler side is an exact
+equality; the source side holds up to locations. No export-order or other normalization is
+involved: the family exports in field order. The decoded module's validity is
+`ktreesMod_valid` (`KTrees.Thms`), not restated here.
+
 **Composition, no new body lemmas.**
 * The source half is `SourceKTrees.toOutput_parseBytes_ktreesText` (#9937).
 * Resolution is `resolve_ktreesLowered_bcode` (#9973) at `ktreesLowered_eq_multi`. Because
@@ -38,9 +46,10 @@ resolver-to-decoder step alone.
   here.
 
 **Not claimed.**
-* Validation of the decoded module. The pipeline's own validation is part of `toOutput`, and no
-  separate decoded-module validity theorem is stated.
-* That `Convert.decompile` returns `ktreesAst fs` (**not a `Convert.decompile` theorem**).
+* A new validation result. The pipeline's own validation is part of `toOutput`; the decoded
+  module's validity is the existing `ktreesMod_valid`.
+* A general decompile theorem. `decompileBytes_parseBytes_ktreesText` is about
+  `Convert.decompileBytes` only on the bytes this chain writes for the family.
 * Name resolution beyond the round-trip spellings, or grammar coverage beyond the family.
 * The `LCall` analogue (owned by other lanes).
 -/
@@ -103,5 +112,26 @@ theorem decode_render_ktreesAst (fs : List (String × KFn))
       Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod fs) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.SourceKTreesBytes.decode_render fs hnd hcalls hd hlen
     hfun hexp hcode hname
+
+/-- **Source text, bytes, and back to WAX.** The chain of `decode_parseBytes_ktreesText`, with
+the parsed module equal to `ktreesAst fs` up to locations, and production
+`Convert.decompileBytes` on the written bytes returning exactly `ktreesAst fs`
+(`decompileBytes_ktreesMod_of_decode`, #9241). -/
+theorem decompileBytes_parseBytes_ktreesText (fs : List (String × KFn))
+    (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
+    (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99999 ∧ p.2.2.depth + 2 ≤ Lower.dispatchFuel)
+    (hlen : fs.length < 2 ^ 32)
+    (hfun : (funcContent (ktreesPayload fs)).length < 2 ^ 32)
+    (hexp : (exportContent (ktreesPayload fs)).length < 2 ^ 32)
+    (hcode : ∀ bbs, List.Forall₂ (fun c bb => Emits (Binary.expr c.body) bb)
+      (ktreesPayload fs).code bbs →
+        (Binary.MultiFnFrame.codeContent (ktreesPayload fs) bbs).length < 2 ^ 32)
+    (hname : (nameContentBytes (multiNames (kfs fs)) true).length + 5 < 2 ^ 32) :
+    ∃ p o b, parseBytes (ktreesText fs).toUTF8 = .ok p ∧ SameUpToLoc p (ktreesAst fs) ∧
+      Pipeline.toOutput {} p = .ok o ∧ Binary.outputBytes o = .ok b ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod fs) ∧
+      Convert.decompileBytes b = .ok (ktreesAst fs) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.SourceKTreesBytes.decompileBytes_parseBytes fs hnd hcalls
+    hd hlen hfun hexp hcode hname
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.SourceKTreesBytes

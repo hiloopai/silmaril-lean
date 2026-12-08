@@ -13,9 +13,12 @@ A kernel-checked instance of `decode_parseBytes_ktreesText` on #9937's two mutua
 * the code-section size after pinning the body bytes by `Emits` determinism, following
   `MultiFnWriter/Tests`.
 
+`decompile_good` is the same instance of `decompileBytes_parseBytes_ktreesText`: production
+`Convert.decompileBytes` of the written bytes returns exactly `ktreesAst good`.
+
 `#guard` (interpreter only) also runs the whole chain on the text: production `parseBytes`,
-`Pipeline.toOutput {}`, `Binary.outputBytes` and `Core.Decode.decodeModule`. It compares the
-result with `ktreesMod good`. -/
+`Pipeline.toOutput {}`, `Binary.outputBytes`, then `Core.Decode.decodeModule` (compared with
+`ktreesMod good`) and `Convert.decompileBytes` (compared with `ktreesAst good`). -/
 
 @[expose] public section
 
@@ -59,15 +62,11 @@ theorem multiNames_good : multiNames (kfs good) = namesGood := by
     List.nil_append, List.cons_append, repr_zero, repr_one]
   rfl
 
-/-- **The general theorem at this instance**, every premise discharged. -/
-theorem decode_good : ∃ p o b, parseBytes (ktreesText good).toUTF8 = .ok p ∧
-    Pipeline.toOutput {} p = .ok o ∧ Binary.outputBytes o = .ok b ∧
-    Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod good) := by
-  refine decode_parseBytes_ktreesText good (by decide) (by decide) (by decide) (by decide)
-    (by rw [show (funcContent (ktreesPayload good)).length = 3 by kernel_rfl]; decide)
-    (by rw [show (exportContent (ktreesPayload good)).length = 9 by kernel_rfl]; decide) ?_
-    (by rw [multiNames_good, show (nameContentBytes namesGood true).length = 53 by kernel_rfl]
-        decide)
+/-- The code-section size premise at this instance: the body bytes are pinned by `Emits`
+determinism, then the kernel computes the length. -/
+theorem hcode_good : ∀ bbs, List.Forall₂ (fun c bb => Binary.Decode.Emits (Binary.expr c.body) bb)
+    (ktreesPayload good).code bbs →
+      (Binary.MultiFnFrame.codeContent (ktreesPayload good) bbs).length < 2 ^ 32 := by
   intro bbs he
   cases he with
   | cons h₀ he =>
@@ -78,6 +77,30 @@ theorem decode_good : ∃ p o b, parseBytes (ktreesText good).toUTF8 = .ok p ∧
       rw [show (Binary.MultiFnFrame.codeContent (ktreesPayload good) [b₀, b₁]).length = 22 by
         kernel_rfl]
       decide
+
+/-- **The general theorem at this instance**, every premise discharged. -/
+theorem decode_good : ∃ p o b, parseBytes (ktreesText good).toUTF8 = .ok p ∧
+    Pipeline.toOutput {} p = .ok o ∧ Binary.outputBytes o = .ok b ∧
+    Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod good) :=
+  decode_parseBytes_ktreesText good (by decide) (by decide) (by decide) (by decide)
+    (by rw [show (funcContent (ktreesPayload good)).length = 3 by kernel_rfl]; decide)
+    (by rw [show (exportContent (ktreesPayload good)).length = 9 by kernel_rfl]; decide) hcode_good
+    (by rw [multiNames_good, show (nameContentBytes namesGood true).length = 53 by kernel_rfl]
+        decide)
+
+/-- **Source text to bytes and back to WAX** at this instance: production `decompileBytes` of the
+written bytes returns exactly `ktreesAst good`, and the parsed module agrees with it up to
+locations. -/
+theorem decompile_good : ∃ p o b, parseBytes (ktreesText good).toUTF8 = .ok p ∧
+    SameUpToLoc p (ktreesAst good) ∧ Pipeline.toOutput {} p = .ok o ∧
+    Binary.outputBytes o = .ok b ∧
+    Silmaril.Wasm.Binary.Core.Decode.decodeModule b = .ok (ktreesMod good) ∧
+    Convert.decompileBytes b = .ok (ktreesAst good) :=
+  decompileBytes_parseBytes_ktreesText good (by decide) (by decide) (by decide) (by decide)
+    (by rw [show (funcContent (ktreesPayload good)).length = 3 by kernel_rfl]; decide)
+    (by rw [show (exportContent (ktreesPayload good)).length = 9 by kernel_rfl]; decide) hcode_good
+    (by rw [multiNames_good, show (nameContentBytes namesGood true).length = 53 by kernel_rfl]
+        decide)
 
 /-- Production parse, pipeline, writer and decoder on the rendered text. -/
 def decoded (fs : List (String × KFn)) : Option Silmaril.Wasm.Module :=
@@ -90,5 +113,17 @@ def decoded (fs : List (String × KFn)) : Option Silmaril.Wasm.Module :=
       | .ok b => (Silmaril.Wasm.Binary.Core.Decode.decodeModule b).toOption
 
 #guard (decoded good).map (fun m => reprStr m) == some (reprStr (ktreesMod good))
+
+/-- The same chain, then production `Convert.decompileBytes` on the written bytes. -/
+def decompiled (fs : List (String × KFn)) : Option (Module Loc) :=
+  match parseBytes (ktreesText fs).toUTF8 with
+  | .error _ => none
+  | .ok p => match Pipeline.toOutput {} p with
+    | .error _ => none
+    | .ok o => match Binary.outputBytes o with
+      | .error _ => none
+      | .ok b => (Convert.decompileBytes b).toOption
+
+#guard (decompiled good).map (fun m => reprStr m) == some (reprStr (ktreesAst good))
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.SourceKTreesBytesTests
