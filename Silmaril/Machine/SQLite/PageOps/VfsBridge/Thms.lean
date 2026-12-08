@@ -127,16 +127,71 @@ theorem write_missingFile :
 
 /-- Page count of an 8-byte file with page size 4 is 2. -/
 theorem pageCount_ok :
-    ((exampleCfg.pageCount : StateM (Store String) _) exampleVfsStore).1
+    ((exampleCfg.pageCount 4 : StateM (Store String) _) exampleVfsStore).1
     = .ok 2 :=
   _root_.Silmaril.Proofs.Machine.SQLite.PageOps.VfsBridge.pageCount_ok
+
+/-- Page count with wrong pageSize yields `wrongPageSize`. -/
+theorem pageCount_wrongSize :
+    ((exampleCfg.pageCount 8 : StateM (Store String) _) exampleVfsStore).1
+    = .error .wrongPageSize :=
+  _root_.Silmaril.Proofs.Machine.SQLite.PageOps.VfsBridge.pageCount_wrongSize
+
+/-- Page count with pageSize = 0 yields `invalidPage`. -/
+theorem pageCount_zero :
+    ((exampleCfg.pageCount 0 : StateM (Store String) _) exampleVfsStore).1
+    = .error .invalidPage :=
+  _root_.Silmaril.Proofs.Machine.SQLite.PageOps.VfsBridge.pageCount_zero
 
 /-- Page count of a missing file yields `io .invalidHandle`. -/
 theorem pageCount_missingFile :
     let badCfg : VfsPageConfig String :=
       { vfsName := "main", filePath := "missing.db", pageSize := 4, pageSizePos := by decide }
-    ((badCfg.pageCount : StateM (Store String) _) exampleVfsStore).1
+    ((badCfg.pageCount 4 : StateM (Store String) _) exampleVfsStore).1
     = .error (.io .invalidHandle) :=
   _root_.Silmaril.Proofs.Machine.SQLite.PageOps.VfsBridge.pageCount_missingFile
+
+/-! ## Floor-division semantics -/
+
+/-- A 10-byte file with page size 4 has page count 2 (floor: 10/4 = 2). -/
+theorem pageCount_floor :
+    let partialStore : Store String :=
+      fun n p => if n = "main" ∧ p = "test.db"
+        then some [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        else none
+    ((exampleCfg.pageCount 4 : StateM (Store String) _) partialStore).1
+    = .ok 2 :=
+  _root_.Silmaril.Proofs.Machine.SQLite.PageOps.VfsBridge.pageCount_floor
+
+/-! ## Bundled capability (`toMonadPageOps`) -/
+
+/-- Write then read via the bundled capability. -/
+theorem bundled_writeReadPoly :
+    let ops := exampleCfg.toMonadPageOps (m := StateM (Store String))
+    ((@writeReadPoly _ _ ops page1 testContent) exampleVfsStore).1
+    = .ok testContent :=
+  _root_.Silmaril.Proofs.Machine.SQLite.PageOps.VfsBridge.bundled_writeReadPoly
+
+/-- Page count via the bundled capability with matching size. -/
+theorem bundled_pageCount_ok :
+    let ops := exampleCfg.toMonadPageOps (m := StateM (Store String))
+    ((@MonadPageOps.pageCount _ ops 4) exampleVfsStore).1
+    = .ok 2 :=
+  _root_.Silmaril.Proofs.Machine.SQLite.PageOps.VfsBridge.bundled_pageCount_ok
+
+/-- Page count via the bundled capability with wrong size: the `pageSize`
+argument is passed through and the mismatch is rejected. -/
+theorem bundled_pageCount_wrongSize :
+    let ops := exampleCfg.toMonadPageOps (m := StateM (Store String))
+    ((@MonadPageOps.pageCount _ ops 8) exampleVfsStore).1
+    = .error .wrongPageSize :=
+  _root_.Silmaril.Proofs.Machine.SQLite.PageOps.VfsBridge.bundled_pageCount_wrongSize
+
+/-- Short read via the bundled capability. -/
+theorem bundled_read_beyond :
+    let ops := exampleCfg.toMonadPageOps (m := StateM (Store String))
+    ((@MonadPageOps.pageRead _ ops beyondPage) exampleVfsStore).1
+    = .error .shortRead :=
+  _root_.Silmaril.Proofs.Machine.SQLite.PageOps.VfsBridge.bundled_read_beyond
 
 end Silmaril.Machine.SQLite.PageOps.VfsBridge

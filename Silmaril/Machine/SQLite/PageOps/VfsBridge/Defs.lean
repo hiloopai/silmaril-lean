@@ -101,21 +101,38 @@ def VfsPageConfig.pageWrite {N : Type} {m : Type → Type} [Monad m] [MonadVfs N
     let r ← vfsWrite cfg.vfsName cfg.filePath addr.offset content
     pure (r.mapError .io)
 
-/-- Query the page count: file size ÷ page size. -/
+/-- Query the page count: file size ÷ page size (floor division).
+
+The caller passes the page size they expect; if it doesn't match the
+config's `pageSize`, the call is rejected with `.wrongPageSize` before
+any VFS I/O. A zero page size yields `.invalidPage`.
+
+**Floor-division semantics:** the result is `fileSize / pageSize`,
+rounding down. A partial trailing page (file size not a multiple of
+page size) is *not* counted — only complete pages contribute to the
+count. For a conforming SQLite file the file size is always a multiple
+of the page size, so floor and ceiling agree; the floor convention is
+the safe default for a non-conforming file. -/
 def VfsPageConfig.pageCount {N : Type} {m : Type → Type} [Monad m] [MonadVfs N m]
-    (cfg : VfsPageConfig N) : m (Except Error Nat) := do
-  let r ← vfsFileSize cfg.vfsName cfg.filePath
-  pure (r.map (· / cfg.pageSize) |>.mapError .io)
+    (cfg : VfsPageConfig N) (pageSize : Nat) : m (Except Error Nat) :=
+  if pageSize = 0 then pure (.error .invalidPage)
+  else if pageSize ≠ cfg.pageSize then pure (.error .wrongPageSize)
+  else do
+    let r ← vfsFileSize cfg.vfsName cfg.filePath
+    pure (r.map (· / cfg.pageSize) |>.mapError .io)
 
 /-- Bundle the three VFS-backed operations into a `MonadPageOps`-compatible
 record. Not registered as a typeclass instance (see design note above);
-intentionally semireducible so it can be unfolded in proofs. -/
+intentionally semireducible so it can be unfolded in proofs.
+
+The bundled `pageCount` passes the caller's page-size argument through
+to `cfg.pageCount`, which rejects mismatches with `.wrongPageSize`. -/
 @[instance_reducible] def VfsPageConfig.toMonadPageOps
     {N : Type} {m : Type → Type} [Monad m] [MonadVfs N m]
     (cfg : VfsPageConfig N) : MonadPageOps m where
   pageRead := cfg.pageRead
   pageWrite := cfg.pageWrite
-  pageCount _ := cfg.pageCount
+  pageCount := cfg.pageCount
 
 /-! ## Checked examples over the VFS file-state model
 
