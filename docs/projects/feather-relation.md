@@ -781,8 +781,37 @@ unbounded `Task.CompressedBlockComplete` quantifies over every prior state and
 output size. It is no longer used, is stronger than the reader needs, and
 stays open.
 
-Completeness is proved for the frame reader only. It is not yet lifted to the
-Arrow ZSTD buffer, body and record readers, or to Feather V2 files.
+At the Arrow BUFFER level, descriptor planning and per-buffer ZSTD expansion
+are complete (`BodyCompression.Internal.planBuffers_complete`,
+`expandBuffer_complete`, `expandBuffers_complete`). The empty, `-1`
+passthrough and announced-size branches are each read with the same plan and
+logical bytes. The expanded trees are well formed but may differ from the
+witness's.
+
+The witness discharges these guards:
+
+* the frame reader's input guard, since the frame input is the payload;
+* its window guard, since `BufferWire` bounds the window;
+* the frame's per-block budgets;
+* the declared-length check;
+* the aggregate expansion budget, from `BuffersWire.expandedBound`
+  (`checkExpansion_of_buffersWire`).
+
+The remaining preflight budgets are reader caps the relation does not
+mention. They must stay explicit for the body and batch lift:
+
+* the per-buffer charge (compressed wire payload plus expanded length) within
+  `bufferBytes`, and the total compressed wire payload within
+  `compressedBytes`. These are characterized declaratively by
+  `measureBufferBytes_complete`;
+* the frame-work budgets of `measureFrameWork`: block count, history work and
+  entropy work. They are not yet characterized;
+* the caller-level checks of `readBuffers`: the body-size and
+  descriptor-count caps, the declared body length and alignment, and the
+  `compactSource 32` rope guard.
+
+Body, record and Feather V2 file completeness for the Zstd point are not yet
+proved.
 
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
 `Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The

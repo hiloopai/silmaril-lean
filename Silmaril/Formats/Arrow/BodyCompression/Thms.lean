@@ -4,6 +4,7 @@ public import Silmaril.Formats.Arrow.BodyCompression.Defs
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Readback
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Unique
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Complete
+import Silmaril.Proofs.Formats.Arrow.BodyCompression.BufferComplete
 
 public section
 
@@ -136,5 +137,70 @@ theorem Internal.readColumnsUsing_complete {Buffer : Type} {bytes : Buffer → K
     (wire : ColumnsWireUsing bytes fields nodes buffers columns) :
     Internal.readColumnsUsing bytes index fields nodes buffers = .ok columns :=
   Proofs.Formats.Arrow.BodyCompression.Complete.readColumnsUsing_complete index wire
+
+/-! ## Completeness of the BUFFER/ZSTD buffer stage
+
+Descriptor planning and per-buffer expansion accept every buffer of the
+relation with the same plans and logical bytes; the expanded byte trees are
+well formed but may differ from the witness's. The ZSTD frame reader's input
+guard (the payload length) and window guard (`BufferWire` bounds the window)
+follow from the witness, and so do the frame's per-block budgets and the
+declared-length check (`decode_complete` and `bytes.len = declared`). The
+aggregate expansion budget follows from `BuffersWire.expandedBound`
+(`checkExpansion_of_buffersWire`). The buffer-byte and compressed-byte
+budgets are reader caps that the relation does not mention: they are
+characterized declaratively (`measureBufferBytes_complete`). The
+frame-work budgets (`measureFrameWork`: block count, history work and
+entropy work) are reader caps too, and are not characterized here. -/
+
+theorem Internal.readLengthPrefix_complete {body : KBytes} {wire : Buffer} {mode : LengthPrefix}
+    (wired : mode.Wire body wire) : Internal.readLengthPrefix body wire = .ok mode :=
+  Proofs.Formats.Arrow.BodyCompression.BufferComplete.readLengthPrefix_complete wired
+
+theorem Internal.planBuffers_complete {body : KBytes} {index : Nat} {plans : List BufferPlan}
+    (wired : ∀ plan ∈ plans, EncodingWire body plan.wire plan.encoding) :
+    Internal.planBuffers body index (plans.map (·.wire)) = .ok plans :=
+  Proofs.Formats.Arrow.BodyCompression.BufferComplete.planBuffers_complete wired
+
+theorem Internal.checkExpansion_of_buffersWire {limits : Limits} {body : KBytes}
+    {wires : List Buffer} {buffers : List ExpandedBuffer}
+    (wire : BuffersWire limits body wires buffers) :
+    Internal.checkExpansion limits.expandedBytes (buffers.map (·.plan)) = .ok () :=
+  Proofs.Formats.Arrow.BodyCompression.BufferComplete.checkExpansion_of_buffersWire wire
+
+/-- The wire payload a buffer charges against the compressed-byte budget, as
+`measureBufferBytes` computes it: the payload after the length word of a
+compressed buffer, and nothing for empty or `-1` passthrough buffers. -/
+@[expose] def Internal.wireCharge (plan : BufferPlan) : Nat :=
+  match plan.encoding with
+  | .zstd _ => (payloadSpan plan.wire).length
+  | _ => 0
+
+theorem Internal.measureBufferBytes_complete {limits : Limits} {plans : List BufferPlan}
+    (perBuffer : ∀ plan ∈ plans,
+      Internal.wireCharge plan + plan.expandedLength ≤ limits.bufferBytes)
+    (aggregate : (plans.map Internal.wireCharge).sum ≤ limits.compressedBytes) :
+    Internal.measureBufferBytes limits plans = .ok (plans.map Internal.wireCharge).sum :=
+  Proofs.Formats.Arrow.BodyCompression.BufferComplete.measureBufferBytes_complete perBuffer
+    aggregate
+
+theorem Internal.expandBuffer_complete {limits : Limits} {body : KBytes}
+    {buffer : ExpandedBuffer} (source : body.wf = true)
+    (inside : buffer.plan.wire.offset + buffer.plan.wire.length ≤ body.len)
+    (wire : BufferWire limits body buffer) :
+    ∃ out, Internal.expandBuffer limits body buffer.plan = .ok out ∧ out.plan = buffer.plan ∧
+      out.bytes.wf = true ∧ out.bytes.toList = buffer.bytes.toList :=
+  Proofs.Formats.Arrow.BodyCompression.BufferComplete.expandBuffer_complete source inside wire
+
+theorem Internal.expandBuffers_complete {limits : Limits} {body : KBytes}
+    (source : body.wf = true) {index : Nat} {buffers : List ExpandedBuffer}
+    (valid : ∀ buffer ∈ buffers,
+      buffer.plan.wire.offset + buffer.plan.wire.length ≤ body.len ∧
+      BufferWire limits body buffer) :
+    ∃ out, Internal.expandBuffers limits body index (buffers.map (·.plan)) = .ok out ∧
+      out.map (·.plan) = buffers.map (·.plan) ∧
+      out.map (·.bytes.toList) = buffers.map (·.bytes.toList) ∧
+      ∀ buffer ∈ out, buffer.bytes.wf = true :=
+  Proofs.Formats.Arrow.BodyCompression.BufferComplete.expandBuffers_complete source valid
 
 end Silmaril.Formats.Arrow.BodyCompression
