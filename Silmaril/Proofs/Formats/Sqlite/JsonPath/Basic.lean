@@ -214,7 +214,7 @@ private theorem editNonRootBy_insert_existing (encodeKey : String → Key)
               (fun c => editNonRootBy encodeKey .insert (some val) false c rest)
               entries.toEntries found hfind hchild
             left
-            simp [editNonRootBy, hed, KeyedRawJson.mapOf]
+            simp [editNonRootBy, beq_iff_eq, hed, KeyedRawJson.mapOf]
         | scalar _ | list _ => simp [resolveStepBy] at hstep
       | index i =>
         cases node with
@@ -230,7 +230,8 @@ private theorem editNonRootBy_insert_existing (encodeKey : String → Key)
             (fun c => editNonRootBy encodeKey .insert (some val) true c rest)
             i elems.toList child hstep hchild
           left
-          simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed, KeyedRawJson.listOf]
+          simp [editNonRootBy, resolveArrayEditIndex, beq_iff_eq, hle, hlt, hed,
+            KeyedRawJson.listOf]
         | scalar _ | map _ => simp [resolveStepBy] at hstep
       | fromEnd n =>
         cases n with
@@ -247,7 +248,8 @@ private theorem editNonRootBy_insert_existing (encodeKey : String → Key)
                 (fun c => editNonRootBy encodeKey .insert (some val) true c rest)
                 (elems.toList.length - (k + 1)) elems.toList child hstep hchild
               left
-              simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed, KeyedRawJson.listOf]
+              simp [editNonRootBy, resolveArrayEditIndex, beq_iff_eq, hle, hlt, hed,
+                KeyedRawJson.listOf]
             · cases hstep
           | scalar _ | map _ => simp [resolveStepBy] at hstep
       | append => simp [resolveStepBy] at hstep
@@ -299,11 +301,10 @@ private theorem editNonRootBy_noCreate_missing (encodeKey : String → Key)
             have hlt' : i < elems.toList.length := Nat.lt_of_not_le hlt
             simp [List.getElem?_eq_getElem hlt'] at hstep
           right
-          simp only [editNonRootBy, resolveArrayEditIndex]
-          split
+          by_cases hle : i ≤ elems.toList.length
           · have hnotlt : ¬ i < elems.toList.length := by omega
-            simp [hnotlt, hnc]
-          · rfl
+            simp [editNonRootBy, resolveArrayEditIndex, hle, hnotlt, hnc]
+          · simp [editNonRootBy, resolveArrayEditIndex, hle]
         | scalar _ | map _ => right; rfl
       | fromEnd n =>
         cases node with
@@ -444,7 +445,7 @@ private theorem editNonRootBy_set_eq_replace_of_some (encodeKey : String → Key
             obtain ⟨res, hres'⟩ := editObjEntries_find_some (encodeKey name)
               (fun c => editNonRootBy encodeKey .replace (some val) false c rest)
               false entries.toEntries found hfind
-            simp [editNonRootBy, hed, hres']
+            simp [editNonRootBy, beq_iff_eq, hed, hres']
         | scalar _ | list _ => simp [resolveStepBy] at hstep
       | index i =>
         cases node with
@@ -460,7 +461,7 @@ private theorem editNonRootBy_set_eq_replace_of_some (encodeKey : String → Key
             (fun c => editNonRootBy encodeKey .set (some val) true c rest)
             (fun c => editNonRootBy encodeKey .replace (some val) true c rest)
             false none i elems.toList child hstep hchild
-          simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed]
+          simp [editNonRootBy, resolveArrayEditIndex, beq_iff_eq, hle, hlt, hed]
         | scalar _ | map _ => simp [resolveStepBy] at hstep
       | fromEnd n =>
         cases n with
@@ -477,7 +478,7 @@ private theorem editNonRootBy_set_eq_replace_of_some (encodeKey : String → Key
                 (fun c => editNonRootBy encodeKey .set (some val) true c rest)
                 (fun c => editNonRootBy encodeKey .replace (some val) true c rest)
                 false none (elems.toList.length - (k + 1)) elems.toList child hstep hchild
-              simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed]
+              simp [editNonRootBy, resolveArrayEditIndex, beq_iff_eq, hle, hlt, hed]
             · cases hstep
           | scalar _ | map _ => simp [resolveStepBy] at hstep
       | append => simp [resolveStepBy] at hstep
@@ -540,7 +541,7 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
             have h2 := editObjEntries_find_none (encodeKey name)
               (fun c => editNonRootBy encodeKey .insert (some val) false c rest)
               false entries.toEntries hfind
-            simp [editNonRootBy, h1, h2, EditMode.createsMissing,
+            simp [editNonRootBy, beq_iff_eq, h1, h2, EditMode.createsMissing,
               createSubstructureBy_set_eq_insert]
           | some _ => simp [hfind] at hstep
         | scalar _ | list _ => rfl
@@ -552,11 +553,11 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
             by_contra hlt
             have hlt' : i < elems.toList.length := Nat.lt_of_not_le hlt
             simp [List.getElem?_eq_getElem hlt'] at hstep
-          simp only [editNonRootBy, resolveArrayEditIndex]
-          split
+          by_cases hle : i ≤ elems.toList.length
           · have hnotlt : ¬ i < elems.toList.length := by omega
-            simp [hnotlt, EditMode.createsMissing, createSubstructureBy_set_eq_insert]
-          · rfl
+            simp [editNonRootBy, resolveArrayEditIndex, hle, hnotlt, EditMode.createsMissing,
+              createSubstructureBy_set_eq_insert]
+          · simp [editNonRootBy, resolveArrayEditIndex, hle]
         | scalar _ | map _ => rfl
       | fromEnd n =>
         cases node with
@@ -600,7 +601,7 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
             obtain ⟨res, hres'⟩ := editObjEntries_find_some (encodeKey name)
               (fun c => editNonRootBy encodeKey .insert (some val) false c rest)
               false entries.toEntries found hfind
-            simp [editNonRootBy, hed, hres']
+            simp [editNonRootBy, beq_iff_eq, hed, hres']
         | scalar _ | list _ => simp [resolveStepBy] at hstep
       | index i =>
         cases node with
@@ -616,7 +617,7 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
             (fun c => editNonRootBy encodeKey .set (some val) true c rest)
             (fun c => editNonRootBy encodeKey .insert (some val) true c rest)
             false none i elems.toList child hstep hchild
-          simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed]
+          simp [editNonRootBy, resolveArrayEditIndex, beq_iff_eq, hle, hlt, hed]
         | scalar _ | map _ => simp [resolveStepBy] at hstep
       | fromEnd n =>
         cases n with
@@ -633,7 +634,7 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
                 (fun c => editNonRootBy encodeKey .set (some val) true c rest)
                 (fun c => editNonRootBy encodeKey .insert (some val) true c rest)
                 false none (elems.toList.length - (k + 1)) elems.toList child hstep hchild
-              simp [editNonRootBy, resolveArrayEditIndex, hle, hlt, hed]
+              simp [editNonRootBy, resolveArrayEditIndex, beq_iff_eq, hle, hlt, hed]
             · cases hstep
           | scalar _ | map _ => simp [resolveStepBy] at hstep
       | append => simp [resolveStepBy] at hstep
