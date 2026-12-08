@@ -181,4 +181,44 @@ example {V : Type} [JsonCarrier V] [LawfulJsonCarrier V] (rec : V)
 
 end MacrosAndTactic
 
+/-! ## 7. Lexical binding (`as`), destructuring (`[...]`, `{...}`, `?//`), `reduce`, and `foreach` -/
+
+section BindingAndFolds
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+-- Generator + lexical binding: `(1, 2) as $x | $x * 10` runs the body for each generated value.
+#guard match run "(1, 2) as $x | $x * 10" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jNum 10, jNum 20]
+  | .error _ => false
+
+-- Alternative destructuring (`?//`): matching branch binds its vars; unbound branch vars default to `null`.
+#guard match run ". as {a: $x} ?// [$x, $y] | [$x, $y]" (jObj [("a", jNum 9)]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 9, .null]]
+  | .error _ => false
+
+-- Stateful stream folds (`reduce` and `foreach`), kernel-checked via `jq_eval`:
+example :
+    eval Env.empty jq"reduce .[] as $x (0; . + $x)"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 6)) := by
+  jq_eval
+
+example :
+    eval Env.empty jq"[foreach .[] as $x (0; . + $x)]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 1),
+        JsonCarrier.mkNumber (Num.ofNat 3),
+        JsonCarrier.mkNumber (Num.ofNat 6) ]) := by
+  jq_eval
+
+end BindingAndFolds
+
 end Silmaril.Formats.Jq.DocExamples

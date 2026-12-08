@@ -166,11 +166,43 @@ Division (`/`) and modulo (`%`) are deferred and rejected at parse time.
 | Composition & precedence | Supported | `\|` (right-assoc) < `,` (left-assoc) < `//` (right-assoc) < `or` < `and` < comparisons < `+ -` < `*` < unary `-` < postfix |
 | Literals & constructors | Supported | `null`, `true`, `false`, numbers, JSON strings (`\uXXXX` + surrogate pairs), `[q]` / `[]`, `{...}` (shorthand `{a}`/`{"a"}`, computed keys `{(e): v}`, `DictExpr` `\|` in values, Cartesian product, last-wins duplicate keys) |
 | Control flow, comparisons & arithmetic | Supported | `empty`, `select(f)`, `if ... then ... elif ... else ... end` (optional `else` defaults to `.`), `//`, short-circuit `and`/`or`, `not`, `try ... catch ...`, total order `== != < <= > >=` (`null < false < true < number < string < array < object`), overloaded `+ - *` and unary `-` |
-| Core builtins & variables | Supported | `not`, `type`, `length`, `keys`, `keys_unsorted`, `values`, `has(k)`, `map(f)`, `first(f)`, `last(f)`, `reverse`, `error` / `error(msg)`, external `$name` lookup via `Env` |
+| Core builtins, variables & destructuring | Supported | `not`, `type`, `length`, `keys`, `keys_unsorted`, `values`, `has(k)`, `map(f)`, `first(f)`, `last(f)`, `reverse`, `error` / `error(msg)`, external `$name` lookup via `Env`, lexical binding & destructuring (`E as $x \| B`, `[...]`, `{...}`, `{$a}`, `{$a: pat}`, `{(k): pat}`, alternative destructuring `?//` with `null` defaults, lexical shadowing) |
+| Stateful stream folds | Supported | `reduce E as P (init; update)` and `foreach E as P (init; update [; extract])` with full destructuring, multi-output updates/extracts, and `empty`-update `null` reset |
 | Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
-| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `def`, `module`/`import`/`include`, `as` / `?//` destructuring, `reduce`, `foreach`, `label`/`break`, update/assignment (`=`, `\|=`, `+=`, `-=`, `*=`, `/=`, `%=`, `//=`), recursive descent `..`, format strings (`@text`/`@json`/…), string interpolation `\(...)`, `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
+| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `def`, `module`/`import`/`include`, `label`/`break`, update/assignment (`=`, `\|=`, `+=`, `-=`, `*=`, `/=`, `%=`, `//=`), recursive descent `..`, format strings (`@text`/`@json`/…), string interpolation `\(...)`, `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
 
 ```lean
+-- Generator + lexical binding (`as`) and alternative destructuring (`?//`):
+#guard match run "(1, 2) as $x | $x * 10" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jNum 10, jNum 20]
+  | .error _ => false
+
+#guard match run ". as {a: $x} ?// [$x, $y] | [$x, $y]" (jObj [("a", jNum 9)]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 9, .null]]
+  | .error _ => false
+
+-- Stateful stream folds (`reduce` and `foreach`), kernel-checked with `jq_eval`:
+example :
+    eval Env.empty jq"reduce .[] as $x (0; . + $x)"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 6)) := by
+  jq_eval
+
+example :
+    eval Env.empty jq"[foreach .[] as $x (0; . + $x)]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 1),
+        JsonCarrier.mkNumber (Num.ofNat 3),
+        JsonCarrier.mkNumber (Num.ofNat 6) ]) := by
+  jq_eval
+
 #guard match run "0.1 + 0.2 == 0.3" (.null : Lean.Json) with
   | .ok out => out == Outcome.ok [.bool true]
   | .error _ => false
