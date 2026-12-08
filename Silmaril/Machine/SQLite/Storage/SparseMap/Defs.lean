@@ -164,12 +164,17 @@ abbrev UInt64State (V : Type v) := SparseState UInt64 V
 `StoreM K V` is `StateM (SparseState K V)`: a lawful state monad whose state is the
 sparse map. The standard library's `LawfulMonad (StateM σ)` instance applies. -/
 
-/-- The state monad over a sparse store. Inherits `LawfulMonad` from `StateM`. -/
-abbrev StoreM (K : Type u) (V : Type v) := StateM (SparseState K V)
+/-- The state monad over a sparse store. Inherits `LawfulMonad` from `StateM`.
+The monadic seam is intentionally at `Type 0`: `StateM` requires the state and
+return types to share a universe, and standard return types (`Unit`, `Option V`)
+must all live there. The core `SparseState`, transport and frame API retains full
+`universe u v` polymorphism; all SQLite key and value types (`Nat`, `UInt64`,
+`String`, `BTree.Tree …`) are `Type 0`. -/
+abbrev StoreM (K : Type) (V : Type) := StateM (SparseState K V)
 
 section MonadicOps
 
-variable {K : Type u} {V : Type v} [DecidableEq K]
+variable {K : Type} {V : Type} [DecidableEq K]
 
 /-- Read the value at key `k` from the sparse state. -/
 def readM (k : K) : StoreM K V (Option V) :=

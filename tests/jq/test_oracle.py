@@ -39,7 +39,7 @@ class TestJqOracleSuite(unittest.TestCase):
         for r in codec_id:
             self.assertEqual(r["suite"], "cli")
             self.assertEqual(r["lean_claims"]["exec_tier"], "codec_identity")
-            self.assertEqual(r["lean_claims"]["verification_status"], "unverified_until_lean_diff")
+            self.assertEqual(r["lean_claims"]["verification_status"], "verified_against_lean_diff")
 
         codec_stream = oracle.load_selected_records("lean-cli-codec-stream-identity", None, None)
         self.assertEqual(len(codec_stream), len(codec_id) + 2)
@@ -50,12 +50,12 @@ class TestJqOracleSuite(unittest.TestCase):
         for r in q_recs:
             self.assertEqual(r["suite"], "query")
             self.assertEqual(r["lean_claims"]["query_core"], "claimed")
-            self.assertEqual(r["lean_claims"]["verification_status"], "unverified_until_lean_diff")
+            self.assertEqual(r["lean_claims"]["verification_status"], "verified_against_lean_diff")
 
         e2e_recs = oracle.load_selected_records("lean-e2e-apps-jq", None, None)
         self.assertGreater(len(e2e_recs), 120)
         for r in e2e_recs:
-            self.assertIn(r["lean_claims"]["exec_tier"], ("codec_identity", "e2e_apps_jq"))
+            self.assertIn(r["lean_claims"]["exec_tier"], ("codec_identity", "codec_stream_identity", "e2e_apps_jq"))
             self.assertNotEqual(r["lean_claims"]["query_core"], "diverges")
             self.assertNotEqual(r["lean_claims"]["query_core"], "unsupported")
             self.assertNotEqual(r["lean_claims"]["cli_jsoncodec"], "diverges")
@@ -132,10 +132,11 @@ for line in sys.stdin:
                 check=False,
             )
             self.assertEqual(p_ok.returncode, 0, msg=p_ok.stderr + p_ok.stdout)
-            self.assertIn("failed=0", p_ok.stdout)
+            self.assertIn("unexpected_mismatches=0", p_ok.stdout)
             self.assertIn("not a proof of full CLI or language conformance", p_ok.stdout)
 
-            # Failing run detects stdout mismatch cleanly.
+            # Failing run detects stdout mismatch cleanly and emits structured JSON report.
+            report_path = Path(td) / "report.json"
             p_fail = subprocess.run(
                 [
                     sys.executable,
@@ -145,6 +146,8 @@ for line in sys.stdin:
                     "lean-query-core",
                     "--stderr-mode",
                     "class",
+                    "--report-json",
+                    str(report_path),
                     "--runner",
                     sys.executable,
                     str(runner_py),
@@ -157,6 +160,13 @@ for line in sys.stdin:
             )
             self.assertEqual(p_fail.returncode, 1)
             self.assertIn("FAIL q.id.null", p_fail.stderr)
+            rep = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(rep["schema"], "silmaril.jq.diff.report.v1")
+            self.assertEqual(rep["mismatch_count"], 1)
+            self.assertEqual(rep["unexpected_mismatch_count"], 1)
+            self.assertEqual(rep["unsupported_gap_count"], 0)
+            self.assertEqual(rep["mismatches"][0]["id"], "q.id.null")
+            self.assertEqual(rep["passed_count"], rep["total"] - 1)
 
 
 if __name__ == "__main__":

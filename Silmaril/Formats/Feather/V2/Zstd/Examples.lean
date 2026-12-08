@@ -4,6 +4,7 @@ public import Silmaril.Formats.Feather.V2.Zstd.Fixture
 import Silmaril.Formats.Feather.V2.Zstd.Thms
 import Silmaril.Proofs.Formats.Feather.V2.ZstdFixture
 import Silmaril.Proofs.Formats.Feather.V2.ZstdObservation
+import Silmaril.Proofs.Formats.Feather.V2.ZstdReadback
 public meta import Silmaril.Formats.Feather.V2.Zstd.Fixture
 
 public section
@@ -52,6 +53,26 @@ theorem feather_rel : Rel {} feather expected :=
 
 theorem feather_flat : flattenRel {} feather expected.flatten :=
   ⟨expected, feather_rel, rfl⟩
+
+/-- Readback from the declarative completeness theorem
+`readFile_complete_of_charge`, without running `readFile` or the frame-work
+scanner. The admission premises are discharged as follows:
+
+* kernel-evaluated rope guards on the Schema, record and body bytes;
+* arithmetic on the expected field names and on the planned descriptors;
+* one explicit `PlansCharge` derivation, with `PlansCharge.unique`.
+
+Component parses, evaluated by the kernel, pin the witness:
+
+* `readIndex`, which fixes the footer and the schema size;
+* `readEnvelope` at the record, and `readMetadata`;
+* `planBuffers`, the payload bytes of each frame, and `parseHeader` on each
+  frame.
+
+The relation witness `feather_rel` is itself assembled from kernel-evaluated
+component reader steps (`ZstdObservation`). -/
+theorem feather_readback : readFile {} feather = .ok expected :=
+  Proofs.Formats.Feather.V2.ZstdReadback.readback
 
 /-- The checker run returns exactly the expected ordered table. -/
 theorem feather_read : readAsExpected (readFile {} feather) = true :=

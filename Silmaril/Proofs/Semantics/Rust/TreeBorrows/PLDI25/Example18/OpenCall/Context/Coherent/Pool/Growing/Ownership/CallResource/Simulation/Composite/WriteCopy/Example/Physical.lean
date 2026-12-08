@@ -329,6 +329,27 @@ theorem ready_framed_active_step {q : Example18.Pool} {i : Nat}
   apply framed_active_step rfl rfl canonical pointer_safe
   simpa only [empty_ready_framed] using step
 
+/-- Binding the framed return uses the actual caller binder and tail, without
+changing the state. This is the Activation edge paired by the guarded proof. -/
+theorem activation_final_bind_iff {i : Nat} {q : Example18.Pool} :
+    Concurrent.PoolStep (Activation.Step (Program.denote table))
+      (fillPool [callerFrame] 0 done) i q ↔ i = 0 ∧ q = done := by
+  have bind : Concurrent.PoolStep (Activation.Step (Program.denote table))
+      (fillPool [callerFrame] 0 done) 0 q ↔ q = done := by
+    simpa [callerFrame, Expr.bindResult, Expr.subst, Result.toExpr, asThread, Expr.toResult,
+      fillPool, fillThread, Concurrent.Pool.replace, done] using
+      (Guarded.External.Frame.selected_return_iff (program := Program.denote table) callerFrame []
+        (p := done) (next := q) (i := 0) (r := .val [.integer 0]) rfl)
+  constructor
+  · intro step
+    have index : i = 0 := by
+      cases step with
+      | run found _ => exact Nat.lt_one_iff.mp (List.getElem?_eq_some_iff.mp found).1
+    subst i
+    exact ⟨rfl, bind.mp step⟩
+  · rintro ⟨rfl, h⟩
+    exact bind.mpr h
+
 theorem framed_pointer_physical_run :
     Concurrent.PoolSteps (Activation.Step (Program.denote table))
       (fillPool [callerFrame] 0 pointerStart) [0, 0, 0, 0, 0, 0, 0]

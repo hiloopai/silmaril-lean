@@ -150,16 +150,70 @@ theorem eval_bind_preserves_dot (env : Env V) (e : Expr) (name : String) (v : V)
     eval env (.bind e [.var name] .identity) v =
       (eval env e v).bind (fun _ => Outcome.pure v) := rfl
 
-theorem eval_reduce_empty_source (env : Env V) (pats : List (Pattern Expr))
+theorem eval_reduce_var_eq (env : Env V) (source : Expr) (name : String)
     (init update : Expr) (v : V) :
-    eval env (.reduce .empty pats init update) v = eval env init v := by
-  change (eval env init v).bind Outcome.pure = eval env init v
+    eval env (.reduce source [.var name] init update) v =
+      (eval env init v).bind (fun acc0 =>
+        let srcRes := eval env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          runReduceLoop (fun u => Outcome.pure (env.bind name u))
+            (fun env' acc => eval env' update acc) srcRes.outputs acc0) := rfl
+
+theorem eval_reduce_empty_source (env : Env V) (name : String)
+    (init update : Expr) (v : V) :
+    eval env (.reduce .empty [.var name] init update) v = eval env init v := by
+  rw [eval_reduce_var_eq, eval_empty]
   exact Outcome.bind_pure_right (eval env init v)
 
-theorem eval_foreach_empty_source (env : Env V) (pats : List (Pattern Expr))
+theorem eval_foreach_var_none_eq (env : Env V) (source : Expr) (name : String)
     (init update : Expr) (v : V) :
-    eval env (.foreach .empty pats init update none) v =
-      (eval env init v).bind (fun _ => Outcome.empty) := rfl
+    eval env (.foreach source [.var name] init update none) v =
+      (eval env init v).bind (fun acc0 =>
+        let srcRes := eval env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          runForeachLoop (fun u => Outcome.pure (env.bind name u))
+            (fun env' acc => eval env' update acc)
+            (fun _ acc' => Outcome.pure acc') srcRes.outputs acc0) := rfl
+
+theorem eval_foreach_empty_source (env : Env V) (name : String)
+    (init update : Expr) (v : V) :
+    eval env (.foreach .empty [.var name] init update none) v =
+      (eval env init v).bind (fun _ => Outcome.empty) := by
+  rw [eval_foreach_var_none_eq, eval_empty]
+  rfl
+
+theorem getPath_nil (v : V) : getPath v [] = Outcome.pure v := rfl
+
+theorem setPath_nil (v newVal : V) : setPath v [] newVal = Outcome.pure newVal := rfl
+
+theorem delPath_nil (v : V) : delPath v [] = Outcome.pure JsonCarrier.mkNull := rfl
+
+theorem delPaths_nil (v : V) : delPaths v [] = Outcome.pure v := rfl
+
+theorem getPath_slice_null [LawfulJsonCarrier V] (s? e? : Option Num) :
+    getPath (JsonCarrier.mkNull (V := V)) [.slice s? e?] = Outcome.pure JsonCarrier.mkNull := by
+  simp [getPath, LawfulJsonCarrier.view_mkNull]
+
+theorem setPath_slice_string_err [LawfulJsonCarrier V] (s : String) (s? e? : Option Num)
+    (newVal : V) :
+    setPath (JsonCarrier.mkString (V := V) s) [.slice s? e?] newVal =
+      Outcome.fail (.typeError "Cannot update string slices") := by
+  simp [setPath, LawfulJsonCarrier.view_mkString]
+
+theorem delPath_slice_string_err [LawfulJsonCarrier V] (s : String) (s? e? : Option Num) :
+    delPath (JsonCarrier.mkString (V := V) s) [.slice s? e?] =
+      Outcome.fail (.typeError "Cannot delete fields from string") := by
+  simp [delPath, LawfulJsonCarrier.view_mkString]
+
+theorem eval_label_break_self (env : Env V) (name : String) (v : V) :
+    eval env (.label name (.breakLabel name)) v = Outcome.empty := by
+  change (if (name == name) = true then Outcome.ok [] else Outcome.fail (.breakLabel name)) =
+    Outcome.empty
+  simp [Outcome.ok, Outcome.empty]
 
 end EvalLaws
 
@@ -214,8 +268,23 @@ theorem parse_object_dictExpr_pipe :
                      ⟨.lit "b", .field .identity "z" false⟩ ]) := rfl
 
 /-- Unsupported `jq` 1.8.1 constructs are explicitly rejected with `ParseError.unsupported`. -/
-theorem parse_unsupported_def :
-    parse "def f: .; f" = .error (.unsupported "function definition (def)") := rfl
+theorem parse_def_nullary :
+    parse "def inc: . + 1; inc" =
+      .ok (.defFunc "inc" []
+            (.binOp .add .identity (.lit (.number (Num.ofNat 1))))
+            (.builtin "inc" [])) := rfl
+
+theorem parse_def_params :
+    parse "def addn($n): . + $n; addn(3)" =
+      .ok (.defFunc "addn" [.val "n"]
+            (.binOp .add .identity (.var "n"))
+            (.builtin "addn" [.lit (.number (Num.ofNat 3))])) := rfl
+
+theorem parse_label_break :
+    parse "label $out | (1, break $out, 2)" =
+      .ok (.label "out"
+            (.comma (.comma (.lit (.number (Num.ofNat 1))) (.breakLabel "out"))
+              (.lit (.number (Num.ofNat 2))))) := rfl
 
 theorem parse_as_binding :
     parse ". as $x | $x + 1" =
@@ -242,16 +311,45 @@ theorem parse_foreach :
             (.binOp .add .identity (.var "x"))
             (some (.array (some (.comma .identity (.var "x")))))) := rfl
 
-theorem parse_unsupported_update :
-    parse ".a |= . + 1" = .error (.unsupported "update/assignment operator (|=)") := rfl
+theorem parse_update_pipe :
+    parse ".a |= . + 1" =
+      .ok (.update .pipe (.field .identity "a" false)
+            (.binOp .add .identity (.lit (.number (Num.ofNat 1))))) := rfl
 
-theorem parse_unsupported_rec :
-    parse ".." = .error (.unsupported "recursive descent (..)") := rfl
+theorem parse_update_set :
+    parse ".a = .b" =
+      .ok (.update .set (.field .identity "a" false) (.field .identity "b" false)) := rfl
 
-theorem parse_unsupported_format :
-    parse "@json" = .error (.unsupported "format string (@json)") := rfl
+theorem parse_div_mod :
+    parse "10 / 4 + 10 % 3" =
+      .ok (.binOp .add
+            (.binOp .div (.lit (.number (Num.ofNat 10))) (.lit (.number (Num.ofNat 4))))
+            (.binOp .mod (.lit (.number (Num.ofNat 10))) (.lit (.number (Num.ofNat 3))))) := rfl
 
-theorem parse_unsupported_interp :
-    parse "\"hello \\(.name)\"" = .error (.unsupported "string interpolation \\(...)") := rfl
+theorem parse_div_mod_assign :
+    parse ".a /= 2" =
+      .ok (.update .div (.field .identity "a" false) (.lit (.number (Num.ofNat 2)))) := rfl
+
+theorem parse_recurse_dotdot :
+    parse ".." = .ok (.builtin "recurse" []) := rfl
+
+theorem parse_unsupported_module :
+    parse "module {}; ." = .error (.unsupported "module directive") := rfl
+
+theorem parse_format_json :
+    parse "@json" = .ok (.builtin "@json" []) := rfl
+
+theorem parse_string_interp :
+    parse "\"x=\\(.a)\"" =
+      .ok (.binOp .add (.lit (.string "x="))
+            (.pipe (.field .identity "a" false) (.builtin "@text" []))) := rfl
+
+theorem parse_format_interp :
+    parse "@uri \"q=\\(.a)\"" =
+      .ok (.binOp .add (.lit (.string "q="))
+            (.pipe (.field .identity "a" false) (.builtin "@uri" []))) := rfl
+
+theorem parse_unsupported_loc :
+    parse "$__loc__" = .error (.unsupported "$__loc__") := rfl
 
 end Silmaril.Formats.Jq

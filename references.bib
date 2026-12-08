@@ -1626,3 +1626,90 @@
   url          = {https://github.com/web-platform-tests/wpt/tree/82a2575035700f90c46bdb9cbea4db20a53ac150/html/syntax/parsing/resources},
   commit       = {82a2575035700f90c46bdb9cbea4db20a53ac150}
 }
+
+@manual{unicode-16-ch03,
+  author       = {{The Unicode Consortium}},
+  title        = {The {Unicode} Standard, Version 16.0.0, Chapter 3: Conformance},
+  organization = {The Unicode Consortium},
+  year         = {2024},
+  note         = {\S 3.4 D9--D10, \S 3.8 D71--D75, \S 3.9 D76, D90--D92 and Tables 3-4 to 3-7, \S 3.10 D94--D101; HTML edition retrieved 2026-12-08},
+  url          = {https://www.unicode.org/versions/Unicode16.0.0/core-spec/chapter-3/},
+  sha256       = {5f74c3cd794f207693d70ed239d285548557dfe4d474fd707c0d70994e708f5b}
+}
+
+@misc{wtf8-spec,
+  author       = {Sapin, Simon},
+  title        = {The {WTF-8} encoding},
+  howpublished = {Git repository},
+  note         = {\S 4 potentially ill-formed UTF-16, \S 5 generalized UTF-8, \S 6 WTF-8; now published at \url{https://wtf-8.codeberg.page/} with the same normative text},
+  url          = {https://github.com/SimonSapin/wtf-8/blob/5c48b9fc4040e0055beb5afe669d6a4c0bcbc51d/index.html},
+  commit       = {5c48b9fc4040e0055beb5afe669d6a4c0bcbc51d},
+  sha256       = {78107a06db1255528aaa36525d3570c8b668eaa3d4719c3365e09c1f9846652b}
+}
+
+@misc{component-model-canonical-abi,
+  author       = {{WebAssembly Community Group}},
+  title        = {Component Model: Canonical {ABI} ({\texttt{design/mvp/CanonicalABI.md}} and {\texttt{design/mvp/canonical-abi/definitions.py}})},
+  howpublished = {Git repository},
+  note         = {String loading and storing, \texttt{utf16\_tag}; sha256 of \texttt{CanonicalABI.md} f963ec2b21ea2514b713e33600246ddb4f3595e88d40c0cd1f83730a5876a0a2, of \texttt{definitions.py} below},
+  url          = {https://github.com/WebAssembly/component-model/tree/a25fc0b372dd21f07f0242c46e98bd0f1ea0c0e1/design/mvp},
+  commit       = {a25fc0b372dd21f07f0242c46e98bd0f1ea0c0e1},
+  sha256       = {f87de79414e859ff6af911abf8d58610a42b93a0b890f96048a35467d957d078}
+}
+
+@techreport{rfc3492,
+  author      = {Costello, Adam M.},
+  title       = {Punycode: A Bootstring encoding of {Unicode} for Internationalized Domain Names in Applications ({IDNA})},
+  institution = {RFC Editor},
+  type        = {RFC},
+  number      = {3492},
+  year        = {2003},
+  doi         = {10.17487/RFC3492},
+  url         = {https://www.rfc-editor.org/rfc/rfc3492.txt},
+  sha256      = {d1848b1b4f01e20708a64f42394e5f4b840141935bed7f09ad7baeb6693b8772}
+}
+
+@misc{unicode-mappings-iso8859,
+  author       = {Whistler, Ken},
+  title        = {{ISO/IEC} 8859 to {Unicode} mapping tables (8859-1 \ldots 8859-16)},
+  organization = {The Unicode Consortium},
+  howpublished = {\texttt{Public/MAPPINGS/ISO8859/8859-N.TXT}},
+  note         = {Table versions 1.0 to 3.0, headers updated 2015-12-02; per-file SHA-256 in \texttt{scripts/charsets/generate.py}},
+  url          = {https://www.unicode.org/Public/MAPPINGS/ISO8859/}
+}
+
+@misc{unicode-mappings-microsoft-1998,
+  author       = {{Microsoft Corporation}},
+  title        = {cp1252\_WinLatin1 and cp932\_WinJapanese to {Unicode} tables},
+  organization = {The Unicode Consortium},
+  howpublished = {\texttt{Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1252.TXT}, \texttt{CP932.TXT}},
+  note         = {Table version 2.01, 1998-04-15; SHA-256 f607ae32\ldots{} and c9bc0b0c\ldots{} (full digests in \texttt{scripts/charsets/generate.py})},
+  url          = {https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/},
+  year         = {1998}
+}
+
+@misc{unicode-mappings-shiftjis,
+  author       = {{The Unicode Consortium}},
+  title        = {Shift-JIS to {Unicode} ({SHIFTJIS.TXT}) and {JIS X} 0208 to {Unicode} ({JIS0208.TXT})},
+  howpublished = {\texttt{Public/MAPPINGS/OBSOLETE/EASTASIA/JIS/}},
+  note         = {Table version 2.0 (data of 1994, Unicode 1.1), marked obsolete by the Consortium; SHA-256 52d64673\ldots{} and 1c571870\ldots{}},
+  url          = {https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/JIS/}
+}
+
+@manual{utr16-8,
+  author       = {Umamaheswaran, V. S.},
+  title        = {{UTF-EBCDIC}},
+  organization = {The Unicode Consortium},
+  note         = {Unicode Technical Report \#16, version 8; Tables 1--4},
+  year         = {2002},
+  url          = {https://www.unicode.org/reports/tr16/tr16-8.html},
+  sha256       = {6470689b1f2d7ba372dc18c5b4c6b48d328badf66cfd07a3af9d1d4100ffac21}
+}
+
+@misc{icu-79.1-ibm-mappings,
+  author       = {{Unicode, Inc. and others}},
+  title        = {{ICU} conversion tables for {IBM} {EBCDIC} code pages (\texttt{ibm-*.ucm}, from {IBM} {CDRA})},
+  howpublished = {\texttt{icu4c/source/data/mappings}, tag \texttt{release-79.1}},
+  url          = {https://github.com/unicode-org/icu/tree/ddc6b66926bfac6036144ca9902992a0d6d50af9/icu4c/source/data/mappings},
+  commit       = {ddc6b66926bfac6036144ca9902992a0d6d50af9}
+}

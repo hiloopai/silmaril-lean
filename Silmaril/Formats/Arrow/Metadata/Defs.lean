@@ -1138,6 +1138,28 @@ public def readLz4Metadata (limits : Limits) (fields : List Field) (bytes : KByt
     Except MetadataError Metadata :=
   readMetadataFor 0 limits fields bytes
 
+/-- Read the original nodes and descriptors of a flat V5 BUFFER record whose
+`BodyCompression.codec` is `codec`. Ids 0 and 1 give `readLz4Metadata` and
+`readMetadata`. -/
+public def readMetadataWith (codec : Nat) (limits : Limits) (fields : List Field)
+    (bytes : KBytes) : Except MetadataError Metadata :=
+  readMetadataFor codec limits fields bytes
+
+/-- The body codec named by a RecordBatch message: `none` when its
+`compression` slot (field 3) is absent, otherwise the `codec` id of that
+table. Message.fbs defaults an omitted codec to LZ4_FRAME (0) and an omitted
+method to BUFFER (0); other methods are rejected. The id is not checked
+against any collection here. -/
+public def readBodyCodec (limits : Limits) (bytes : KBytes) :
+    Except MetadataError (Option Nat) := do
+  let (tag, payload, _) ← (compressedMessageParts limits bytes).mapError .metadata
+  if tag ≠ 3 then throw (.metadata (.unsupported (.messageKind tag)))
+  let some compression ← (bodyCompression bytes payload).mapError .metadata | return none
+  let codec ← (scalar bytes compression 0 1).mapError .metadata
+  let method ← (scalar bytes compression 1 1).mapError .metadata
+  if method ≠ 0 then throw (.unsupportedMethod method)
+  return some codec
+
 end BodyCompression
 
 namespace RecursiveSchema.Wire

@@ -1748,18 +1748,25 @@ heaps. This covers finite singleton, no-fork schedules. Arbitrary
 contexts, divergence, concurrency, program ghost ownership, and
 the full frozen `state_interp` remain open here.
 
-`Composite.WriteCopy.Example.finite_return_refinement` packages this result
-as a pure finite-return theorem over every actual target schedule with a
-returned slot. `Guarded.Adequacy.finite_allocated` eliminates the guarded
-simulation that starts with the empty-main Iris allocation, scheduled
-prologue and installed writer. Its postcondition supplies the source suffix,
-related public result, endpoint well-formedness and dead issued-protector
-evidence, so the theorem does not conjoin an independent writer-return
-witness with a separate canonical replay. The endpoint is the physical
-EndCall/public return. Deallocation, arbitrary contexts, divergence,
-concurrency and the complete frozen interpretation remain open.
+`Composite.WriteCopy.Example.finite_return_refinement` starts at the
+initialized, unframed call to `f`. The separate
+`Composite.WriteCopy.Example.Combined.finite_return_refinement` starts at the
+installed empty `main` and accepts any physical schedule whose slot zero
+returns. The first nine selections reach the actual caller-framed pointer
+call. Exact phase inversion transfers the remaining selections into the
+framed guarded Iris simulation. Its postcondition is bound to a continuation
+that pairs the caller's final `let`, so finite extraction sees the physical
+return, not a running `let` with a returned right-hand side.
 
-The exported `finite_sample` applies the same theorem to the checked eighteen-selection target schedule.
+The source suffix is the replay from that extraction. It transfers to the
+installed source without changing its count or endpoint and is appended to
+the source's nine-step prologue. The theorem gives the public integer-zero
+observation, both well-formed endpoints, and absence of the issued protector
+on both sides. This fixed program does not deallocate its cell. The theorem
+does not cover arbitrary programs or contexts, divergence, concurrency, or
+paper-level adequacy.
+
+[Lean combined finite return](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Composite/WriteCopy/Example/Combined/Thms.lean)
 
 [Lean cleanup rules](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Cleanup/Thms.lean)
 [Lean empty-main cleanup](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Cleanup/EmptyMain/Thms.lean)

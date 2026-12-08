@@ -3,7 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesBodyElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesPipeline.Thms
-import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamKTreesBodyElab
+import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesElabTotal.Thms
 
 @[expose] public section
 
@@ -137,38 +137,26 @@ theorem noHints_of_body (c : KTree t) (ib : Instr Loc) (hsh : c.Shaped ib)
   simp only [relocInstrs, List.cons.injEq, and_true] at h
   exact noHints_of_reloc Loc.dummy hsh (by rw [h, KTree.relocInstr_dummy_wax c])
 
-/-- **The elaboration premise of the whole profile.** -/
-theorem ktreesElabsTo_of_depth (fs : List (String × KFn)) (hcalls : callsOk fs = true)
-    (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99999) :
+/-- Well-typed calls suffice for body elaboration at every parser location. -/
+theorem ktreesElabsTo_of_callsOk (fs : List (String × KFn)) (hcalls : callsOk fs = true) :
     KTreesElabsTo fs := by
   intro T0 T1 Ls hlen hB y hy
-  have hz := KTreesBodyElab.mem_zip_of_mem_zipIdx_zip fs Ls 0 y hy
-  have hmem : y.1.1 ∈ fs := (List.of_mem_zip hz).1
+  have hz : (y.1.1, y.2) ∈ fs.zip Ls := by
+    rw [← List.zipIdx_map_fst 0 fs, List.zip_map_left]
+    exact List.mem_map_of_mem hy
   obtain ⟨ib, st, hbody, hsh, hel, hsz, hinv, -⟩ :=
-    kfnElabs_all (Lower.funcRefsOf (ktreesAstAt fs T0 T1 Ls) false) fs T0 T1 Ls hlen hB hcalls hd
-      y hy
+    kfnElabs_all_total (Lower.funcRefsOf (ktreesAstAt fs T0 T1 Ls) false)
+      fs T0 T1 Ls hlen hB hcalls y hy
   have hh : y.1.1.2.2.NoHints ib :=
     noHints_of_body _ ib hsh (hbody ▸ hB _ hz)
-  refine ⟨_, st, hel, lowTyped_typedAt ⟨st, _⟩ 3 hinv hsh hh 3 le_rfl ?_⟩
-  show 3 + _ ≤ st.nodes.size
-  omega
+  exact ⟨_, st, hel, lowTyped_typedAt ⟨st, _⟩ 3 hinv hsh hh 3 le_rfl hsz.ge⟩
 
+/-- Comparison used by downstream statements with explicit depth bounds. -/
 theorem depth_le_elabDepth (c : KTree t) : c.depth ≤ c.elabDepth := by
   induction c with
   | param _ => simp [KTree.depth, KTree.elabDepth]
   | lit _ => simp [KTree.depth, KTree.elabDepth]
   | bin _ a b iha ihb => simp only [KTree.depth, KTree.elabDepth]; omega
   | call _ a b iha ihb => simp only [KTree.depth, KTree.elabDepth]; omega
-
-/-- **Compile-back of the profile**, from bounds alone. -/
-theorem pipeline_ktreesMod_of_depth (fs : List (String × KFn)) (hlen : fs.length < 2 ^ 32)
-    (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
-    (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99998) :
-    RoundTrip.pipeline (ktreesMod fs) = .ok (ktreesMod fs) :=
-  pipeline_ktreesMod_of_elabsTo fs hlen hnd hcalls
-    (fun p hm => by
-      have := depth_le_elabDepth p.2.2; have := hd p hm
-      simp only [Lower.dispatchFuel]; omega)
-    (ktreesElabsTo_of_depth fs hcalls fun p hm => Nat.le_succ_of_le (hd p hm))
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge

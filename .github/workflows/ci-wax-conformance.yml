@@ -34,8 +34,12 @@ jobs:
         run: python3 -I tests/wax-full/harness.py lint
       - name: The coverage report in docs/projects/wasm-wax-conformance.md is current
         run: python3 -I tests/wax-full/harness.py report --check
-      - name: The comparisons detect altered records and expectations
+      - name: The comparisons detect altered records and expectations (no tool needed)
         run: python3 -I tests/wax-full/harness.py selftest
+      # The controls of the separate wat_datacount_normalized observation that need a real
+      # validator: the pinned wasm-tools, fetched above, is required here and never skipped.
+      - name: DataCount observation controls with the pinned wasm-tools
+        run: python3 -I tests/wax-full/harness.py selftest --with-wasm-tools
       - name: Reference baseline; fail on any difference from the committed records
         run: python3 -I tests/wax-full/harness.py baseline
       # Exercises the candidate path end to end: every listed expected failure must still fail

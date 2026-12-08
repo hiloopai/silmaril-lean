@@ -222,6 +222,14 @@ theorem codeContent_length_lt {bb : List UInt8} (h : bb.length + 7 < 2 ^ 32) :
     (codeContent bb).length < 2 ^ 32 :=
   Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.codeContent_length_lt h
 
+/-- **The compile seam.** With default options, on source bytes that parse to a module with no open
+conditions, production `Pipeline.compile` is `toOutput` followed by the writer. -/
+theorem compile_of_parse {src : ByteArray} {p : Module Loc} (hp : parseBytes src = .ok p)
+    (hc : Pipeline.openConds p = []) :
+    Pipeline.compile {} src =
+      (Pipeline.toOutput {} p >>= fun out => (Binary.outputBytes out).mapError .encode) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.compile_of_parse hp hc
+
 /-- **Production `Pipeline.compile`**, from any source bytes that parse to the model up to
 locations. -/
 theorem compile_ite_of_parse {c a b : BTree} (hr : iNoRot c a b = true)
@@ -331,5 +339,59 @@ theorem localGet_gram_lt {F : Silmaril.Wasm.Binary.Core.Forms} {k : Nat} (hk : k
 theorem binOp_gram_all {F : Silmaril.Wasm.Binary.Core.Forms} (o : Silmaril.Wasm.IntBinOp) :
     Silmaril.Wasm.Binary.Core.Instr F [(Binary.binOpCode (tnum .i32 o)).toUInt8]
       (.intBinOp .i32 o) := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.binOp_gram_all o
+
+/-! ## With one memory: memory32 profile
+
+`oneFuncMemOut n mx body` adds one `i32`-addressed, unshared, default-page-size memory with
+`u32` limits. The writer's bytes are `frameMemBytes n mx bb`, with the memory section between
+the function and export sections. They are in the Core grammar at `memMod n mx code`, and the
+certified decoder returns exactly that module.
+
+**Encoding grammar and Core read-back only.** Static validity of the module is not claimed: for
+example, the limits' `min ≤ max` and range constraints, that memory indices are in bounds, and
+the typing of addresses and operands. Run-time address bounds are a dynamic matter and are not
+part of static validity either. Decompilation is not claimed. memory64, shared memory, custom
+page sizes and multiple memories are outside this profile. -/
+
+/-- **Writer equation with one memory.** -/
+theorem outputBytes_oneFuncMemOut (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32)))
+    {body : List Target.BInstr} {bb : List UInt8}
+    (he : Binary.Decode.Emits (Binary.expr body) bb) (hh : Binary.hasHints body = false)
+    (ha : Target.attachHints [] body = .ok body) (hlen : (codeContent bb).length < 2 ^ 32) :
+    Binary.outputBytes (oneFuncMemOut n mx body) = .ok ⟨(frameMemBytes n mx bb).toArray⟩ :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.outputBytes_oneFuncMemOut n mx he hh ha hlen
+
+/-- **The memory frame in the Core grammar**, `name` section included. -/
+theorem frameMemBytes_encodes (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32))) {bb : List UInt8}
+    {code : Silmaril.Wasm.Expr}
+    (hg : Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all bb code)
+    (hd : Silmaril.Wasm.Binary.Core.Expr.dataIdxs code = [])
+    (hlen : (codeContent bb).length < 2 ^ 32) :
+    Silmaril.Wasm.Binary.Core.Encodes (frameMemBytes n mx bb) (memMod n mx code) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.frameMem_encodes n mx hg hd hlen
+
+/-- **Exact Core read-back of the memory frame.** -/
+theorem decodeModule_frameMemBytes (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32)))
+    {bb : List UInt8} {code : Silmaril.Wasm.Expr}
+    (hg : Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all bb code)
+    (hd : Silmaril.Wasm.Binary.Core.Expr.dataIdxs code = [])
+    (hlen : (codeContent bb).length < 2 ^ 32) :
+    Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameMemBytes n mx bb).toArray⟩ =
+      .ok (memMod n mx code) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.decode_frameMem n mx hg hd hlen
+
+/-- **Production writer, then the certified decoder.** The writer's result for `oneFuncMemOut`,
+fed to `Decode.decodeModule`, is exactly `memMod n mx code`. -/
+theorem decodeModule_outputBytes_oneFuncMemOut (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32)))
+    {body : List Target.BInstr} {bb : List UInt8} {code : Silmaril.Wasm.Expr}
+    (he : Binary.Decode.Emits (Binary.expr body) bb) (hh : Binary.hasHints body = false)
+    (ha : Target.attachHints [] body = .ok body) (hlen : (codeContent bb).length < 2 ^ 32)
+    (hg : Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all bb code)
+    (hd : Silmaril.Wasm.Binary.Core.Expr.dataIdxs code = []) :
+    (Binary.outputBytes (oneFuncMemOut n mx body) >>= fun b =>
+        (Silmaril.Wasm.Binary.Core.Decode.decodeModule b).mapError toString) =
+      .ok (memMod n mx code) := by
+  simp [outputBytes_oneFuncMemOut n mx he hh ha hlen, decodeModule_frameMemBytes n mx hg hd hlen,
+    bind, Except.bind, Except.mapError]
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter

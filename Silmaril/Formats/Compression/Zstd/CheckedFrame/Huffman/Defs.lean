@@ -93,6 +93,21 @@ def Task.CompressedBlockDeterminate (profile : TreeDescription.Limits) : Prop :=
     CompressedBlock.Huffman.BlockWire limits prior body result →
     CompressedBlock.Huffman.BlockWire limits prior body result' → result = result'
 
+/-- An open goal, stated but not proved: the compressed-block reader accepts
+every block of the relation whose body fits the block's input capacity, and
+returns that block's result, from any prior state and for any output size.
+`decode_complete_of` reduces frame-reader completeness to it. Frame-reader
+completeness no longer needs it: `decode_complete` uses the bounded
+`CompressedBlock.Task.CompressedBlockCompleteBounded`, which is proved, with
+a frame-level invariant on history and repeat offsets. This unbounded form
+is stronger than the reader needs and stays open. -/
+def Task.CompressedBlockComplete (profile : TreeDescription.Limits) : Prop :=
+  ∀ (limits : CompressedBlock.Limits) (prior : State profile) (body : List UInt8)
+    (result : CompressedBlock.Huffman.Result profile),
+    CompressedBlock.Huffman.BlockWire limits prior body result →
+    body.length ≤ limits.inputCapacity →
+    CompressedBlock.Huffman.decode limits prior body.length body = .ok result
+
 namespace Internal
 
 def envelopeError (input : List UInt8) : CheckedFrame.Error → Error

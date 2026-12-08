@@ -240,6 +240,169 @@ specification's rule with the nullability variable instantiated. A bottom operan
 a non-null result (`InstrB.externConvertAnyBot`, `anyConvertExternBot`), as the checker
 does.
 
+### The type section, declaratively (`TypeSection`)
+
+`checkTypes_ok_iff` states `checkTypes gs = .ok () ↔ TypeSectionOk gs`. `TypeSectionOk`
+reads the groups, names erased, in the environment `TypeEnv.ofGroups gs`: every member of
+the group at `base` satisfies `TypeDefOk` (the type indices it mentions end with its group;
+its supertype comes earlier, is defined and matches; `ContDefOk`; `SuperExtOk`), and every
+group satisfies `RecGroupDescriptorsOk`. Two leaves are stated as `Bool`s:
+- `coreSuperOk`, the Core 3.0 matching of `func`/`struct`/`array` types. `TypeDefOk` still
+  uses the Boolean, but `CoreSuper.coreSuperOk_iff` (#9905) now characterizes it
+  declaratively, as `CoreSuperOk` over the existing value subtyping `E.valSub`.
+- `TypeEnv.defSub`, the subtyping of defined types itself.
+
+The run-time `checkWf` drops out by `checkTypes_eq_checkTypeDefs`. The layers have their own statements
+(`checkTypeDef_ok_iff`, `checkMembers_ok_iff`, `checkGroups_ok_iff`). `checkDecls` is
+characterized separately (`DeclSection`, below). The module statements are unchanged.
+`TypeSection/Tests` derives the judgement from the checker on a descriptor group, the
+checker from a hand-proved judgement, and rejects a later supertype and a non-reciprocal
+descriptor clause.
+
+### The type section with declarative supertype matching (`TypeSectionCore`)
+
+`TypeSectionCore` restates `TypeDefOk`, `GroupsOk` and `TypeSectionOk` as `TypeDefOkC`,
+`GroupsOkC` and `TypeSectionOkC`. The only difference is `superMatch`, which uses the
+declarative `CoreSuperOk` (#9905) in place of `coreSuperOk … = true`. The value and
+defined-type subtypings `E.valSub` and `E.defSub` stay Boolean here (`TypeSectionDecl`
+replaces them). `typeDefOk_iff_core`,
+`groupsOk_iff_core` and `typeSectionOk_iff_core` prove the two versions equivalent, and
+`checkTypes_ok_iff_core` gives `checkTypes gs = .ok () ↔ TypeSectionOkC gs`, with no fuel and
+no side condition. `TypeSectionCore/Tests` derives `TypeSectionOkC` for a descriptor group and
+for a struct subtype that adds a field (reading its supertype match as `CoreSuperOk`), and
+refutes it for a dropped field and for an unrelated field type.
+
+### Heap, value and defined-type subtyping, declaratively (`SubtypeDecl`)
+
+`absSub_iff` proves that the abstract heap-type table `absSub` decides `AbsSub`: the
+specification's direct edges, closed under reflexivity and transitivity. It holds for all heap
+types, with no premise. For defined types, `defSub_iff_of_descends` gives
+`E.defSub x y = true ↔ ∃ z, Up E x z ∧ E.eqv z y = true`, the declared-supertype traversal
+(`SubLaws`' `Up`: reflexivity and declared-edge extension, no explicit transitivity
+constructor, no intermediate equivalence substitution) to a type the checker's `eqv` relates
+to `y`. Its premise `Descends E x` is
+scoped to the chain from `x`: every declared parent is smaller. It is sufficient.
+`descends_of_checkTypes` shows a passing `checkTypes gs` gives it for every type of
+`TypeEnv.ofGroups gs`. It cannot be dropped in general: `SubtypeDecl/Tests` takes a type
+section with an increasing chain, which `checkTypes` rejects, and shows in its environment
+that the path exists while `defSub` is `false` (kernel-checked). This does not show the
+premise is necessary for every `x` and `y`.
+
+`HeapSub E a b` has one constructor per arm of `heapSub`: abstract types by `AbsSub`;
+`type x`/`exact x` to `type y` by the path above; `exact x` to `exact y` by `eqv`; a declared
+defined type to an abstract type its kind (`compHeap`) is below; an abstract type to a
+declared `type y`/`exact y` whose hierarchy's bottom (`compBottom`) it is. `type x` never
+matches `exact y`. `RefSub` adds nullability, and `ValSub` relates each numeric or vector
+type to itself and references by `RefSub`. `heapSub_sound` needs no premise; `heapSub_iff`,
+`refSub_iff` and `valSub_iff` need `Descends` only for a defined type on the left
+(`HeapDescends`, `ValDescends`), and `heapSub_iff_of_checkTypes`/`valSub_iff_of_checkTypes`
+discharge it for a passing type section. Transitivity stays `SubLaws`'.
+
+### The type section, with no Boolean subtyping (`TypeSectionDecl`)
+
+`TypeSectionDecl` restates `TypeSectionCore`'s judgements with both remaining Boolean
+subtypings replaced: `ValSub` for `E.valSub` (in `FieldSubOkD`, `CoreSuperOkD`), and
+`DefSubD E x y := ∃ z, Up E x z ∧ E.eqv z y = true` for `E.defSub` (in `ClauseSubD`,
+`SuperExtOkD`). `TypeDefOkD`, `GroupsOkD` and `TypeSectionOkD` are otherwise field for field
+`TypeSectionOkC`'s. `checkTypes_ok_iff_decl` gives `checkTypes gs = .ok () ↔ TypeSectionOkD gs`
+for every type section, with no premise and no fuel: the forward direction gets `Descends`
+from `descends_of_checkTypes`; the backward one from `superLt_of_typeSectionOkD`, which reads
+it off the judgement's own `superBefore` fields (`descends_of_superLt`). `E.eqv`, the checker's
+canonical-class test, is kept as written: this is not an independent specification of
+recursive type equivalence, and it covers type-section acceptance only, not full module
+validation. `TypeSectionDecl/Tests` accepts an immutable
+covariant field and rejects the same field mutable, and accepts a continuation subtype over a
+function subtype (reading its `cont` rule as `DefSubD`) and rejects it over an unrelated one.
+
+### Declarations, declaratively (`DeclSection`)
+
+`DeclSection.Defs` gives judgements for the declaration check `checkDecls`, and
+`DeclSection.Thms` proves that the checker decides them:
+
+* `ConstOk C rs e`: every instruction of `e` is a constant instruction (`constInstr`), every
+  `global.get x` in `e` names a global of `C` that is immutable, and `e` is
+  `BodyB`-typed with no locals and result type `rs`. `checkConst_ok_iff`: in a context
+  satisfying `SubLaws`, `RefUp`, `NullLaws` and `DescLaws`, `checkConst C rs e = .ok ()`
+  exactly when `ConstOk C rs e`. Constant instructions are in `fragF3`
+  (`fragF3L_of_const`), so `CompleteTry`'s `checkBody_ok_iff_bodyB` applies.
+* `ImportOk C d`, with `checkImport_ok_iff`.
+* `TableOk`, `GlobalOk`, `ElemOk` and `DataOk` for one definition each, and `DeclsOk m C`
+  with one field per loop of `checkDecls`: imports, function types, the code count,
+  tables (initializer `ConstOk`, or nullable without one), memories, tags, globals (each
+  initializer sees the imported globals and the defined globals before it), element
+  segments, data segments, exports in range, distinct export names and the start
+  function's signature.
+* `checkDecls_ok_iff_of_laws`: in a lawful context, `checkDecls m C = .ok ()` exactly when
+  `DeclsOk m C`. Restricting a context's globals keeps the laws (`subLaws_globals` and
+  siblings). `checkDecls_ok_iff`: for a module context, the laws follow from
+  `checkTypes m.types = .ok ()`, the only hypothesis.
+
+The limits leaves are the judgements `TableLimitsOk` and `MemLimitsOk`. These leaves are
+stated as Boolean functions of the context, as their definitions give them, with no
+propositional counterpart in this module: `constInstr` (a syntactic class of instructions),
+`C.valOk` and `C.heapOk` (type indices in range), `(C.funcType? t).isSome` (`t` defines a
+function type) and `C.sub` (subtyping). The type section (`checkTypes`) is characterized
+separately (`TypeSection`, above). The module theorems are unchanged: they still state
+`checkTypes` and `checkDecls` as executable conditions. `DeclSection/Tests` derives
+`DeclsOk` for a module with an imported global, a table with an initializer, a memory, a
+global whose initializer reads the import, active element and data segments, exports and
+a start function. It proves two `ConstOk` facts by hand, with their `BodyB` derivations, and
+obtains the checker's acceptance from them. Two negative controls are not `DeclsOk`: a
+global initializer that reads a mutable import, and duplicate export names.
+
+### The module verdict over the declarative sections (`ModuleDecl`)
+
+`checkModule_ok_iff_decl_noHint` restates `CompleteTry`'s module equivalence with the two
+executable conjuncts replaced by their judgements: `checkModule m cd = .ok` holds exactly
+when the proposal gate passes, `TypeSectionOkD m.types` (the type section with no Boolean
+subtyping, `TypeSectionDecl`; `E.eqv` is still the production canonical-class test),
+`DeclsOk m (moduleCtx m cd)`, and every body is `CodeTypedB`. Its one hypothesis is that the bodies are hint-free. The same
+holds for detached bodies (`checkModule_ok_iff_decl_detached`), for the metadata-erased
+payload of any module with no hypothesis (`checkModule_eraseMetadata_ok_iff_decl`), and
+for the payload of an output that `checkMetadata` accepts
+(`checkModule_ok_iff_decl_of_checkMetadata`), and for the payload of any text-resolver
+output (`checkModule_ok_iff_decl_of_resolve`, from `ProducerDetached`'s
+`resolve_payload_detached`) or binary-decoder output (`checkModule_ok_iff_decl_of_decode`, in the sibling header
+`ModuleDeclDecode`, from `DecodedDetached`'s `decodeModule_payload_detached`). There is no further fragment
+condition, no fuel and no size bound. The producer forms rest only on the producers'
+detached bodies: they claim nothing about metadata acceptance or decoding completeness. `ModuleDecl/Tests` reads `TypeSectionOkD` and `DeclsOk` off the verdict of a
+small module, and refutes the declarative side for duplicate export names.
+
+### Iso-recursive type equality, declaratively (`CanonDecl`)
+
+`E.eqv` decides type equivalence by comparing the canonical classes that `canonTable`
+assigns. `CanonDecl` gives it a specification that does not mention `canonTable`, `eqv`
+or canonical keys. `TypeEq gs x y` (`CanonDecl.Defs`) holds when `x` and `y` sit at the same
+position of two recursion groups of `gs` with the same size, and the groups' members are
+pairwise structurally equal (`SubRel`). Inside that comparison, a reference to an earlier
+group must be `TypeEq` to the matching reference, and a reference into the group itself
+must be at the same relative position. The definition is well-founded on `x`, with no fuel.
+
+- `eqv_iff_typeEq`: `(TypeEnv.ofGroups gs).eqv x y = true ↔ TypeEq gs x y` for every `x`
+  and `y`, given `RefsInScope gs`: every reference points before the end of its own group.
+  Out of range, both sides are false.
+- `refsInScope_of_checkTypes` discharges that premise for any section `checkTypes`
+  accepts, and `eqv_iff_typeEq_of_checkTypes` combines the two.
+
+The proof reads `canonTable`'s invariant through the restated header `Canon.Thms`
+(`canonTable_size`, `canonTable_group`, `canonTable_locate`). Those facts only associate each
+group with some stored key. Completeness also needs stored keys to be distinct, which does
+not follow from them; `CanonDecl` proves it separately from `canonStep`.
+
+`CanonDecl/Tests` covers:
+- equal groups under different names;
+- groups that differ in a field;
+- unequal positions;
+- unequal group sizes;
+- references to equivalent and to inequivalent earlier groups;
+- a self-reference;
+- two size-2 mutually recursive groups (equal at matching positions), and a size-2 group
+  whose members refer to themselves instead (not equal);
+- an index past the end of the section (not equal, even to itself).
+
+This specifies `E.eqv`; the type-section and module judgements above still state
+equivalence through `E.eqv`, and no statement there changes.
+
 ### Module completeness on reachable structured code (`Complete`)
 
 On `fragF2`, the module verdict is characterized by the declarative judgement `BodyT`, which
@@ -276,10 +439,177 @@ These proofs are structural too, with no fuel and no size bound. `CompleteTail/T
 derives the verdict of a module with `local.get 0; return` and `unreachable` bodies from
 explicit `BodyB` derivations.
 
-**Not proved yet:**
-- code after a terminator (dead code), where bottom operands flow into later instructions;
-- terminators nested inside structured instructions;
-- `br_table`, `return_call*`, `br_on_*` and legacy `try`.
+### Terminators nested in blocks (`CompleteNest`)
+
+`fragNT` widens `fragF2T`: every `block`, `loop`, `if` arm and `try_table` body may also end
+in a terminator, at any depth. A structured instruction whose body ends in a terminator
+still yields its declared results on a reachable stack. On `fragNT`:
+- `checkBody_completeN`: a `BodyB`-typed body is accepted under `Ctx.SubLaws`. One mutual
+  structural induction over instructions and sequences shows that the checker ends a
+  sequence either on a reachable stack matching value results or on a polymorphic stack.
+  `finish` accepts both.
+- `checkModule_ok_iff_bodyN`: when every body is in `fragNT`, acceptance is exactly the
+  proposal gate, `checkTypes` and `checkDecls` passing, and every body `CodeTypedB`.
+  Soundness is `checkBody_sound`, via `fragF3L_of_fragNT`. `fragNT_of_fragF2T` gives the
+  inclusion of the previous fragment.
+
+There is no fuel and no size or depth bound. `CompleteNest/Tests` derives the verdict of a
+module whose bodies end blocks with `return` and `unreachable`.
+
+### Dead code after terminators (`CompleteDead`)
+
+`fragDL` is `fragF2` plus the terminators at any position and nesting depth, including dead
+code after them, where the checker's stack is polymorphic and bottom operands flow into later
+instructions (for example `unreachable; select; ref.is_null`). On `fragDL`:
+- `checkBody_completeD`: a `BodyB`-typed body is accepted under `Ctx.SubLaws` and
+  `Ctx.RefUp` (only reference types are above reference types; `moduleCtx_refUp`). The
+  proof relates the checker's state to the declarative operand types: the checker's operands
+  are pointwise at least as precise, and extra operand types are allowed only below a
+  polymorphic stack. Every `fragDL` instruction and sequence preserves the relation, by one
+  mutual structural induction.
+- `checkModule_ok_iff_bodyD`: when every body is in `fragDL`, acceptance is exactly the
+  proposal gate, `checkTypes` and `checkDecls` passing, and every body `CodeTypedB`.
+  Soundness is `checkBody_sound`, via `fragF3L_of_fragDL`. `fragDL_of_fragNT` gives the
+  inclusion of the previous fragment.
+
+There is no fuel and no size or depth bound. `CompleteDead/Tests` derives the verdict of a
+module with the bodies `unreachable; select; ref.is_null` and
+`local.get 0; return; drop; local.get 0`.
+
+### `br_table` and tail calls (`CompletePoly`)
+
+`fragPL` is `fragDL` plus `br_table`, `return_call`, `return_call_ref` and
+`return_call_indirect`, anywhere, dead code included. The proof abstracts `CompleteDead`'s
+induction over its flat steps: for any predicate `p` whose instructions preserve the state
+relation, the closure `fragC p` under `block`, `loop`, `if` and `try_table` is complete
+(`checkBody_completeC`, proofs). `br_table` is accepted when its operands match every
+label; for its `InstrT` rule, the operands match the shared label type `L` and so, by
+subtyping, every target label. The tail calls are accepted when the operands match the
+callee's parameters.
+- `checkBody_completeP`: a `BodyB`-typed `fragPL` body is accepted under `Ctx.SubLaws` and
+  `Ctx.RefUp`.
+- `checkModule_ok_iff_bodyP`: the module-level equivalence on `fragPL`, with soundness via
+  `fragF3L_of_fragPL`. `fragPL_of_fragDL` gives the inclusion of the previous fragment.
+
+As before, `checkTypes` and `checkDecls` stay executable checks; these results are about
+body acceptance only. `CompletePoly/Tests` derives the verdict of a module with the bodies
+`local.get 0; local.get 0; br_table 0` and `unreachable; return_call 0`.
+
+### `br_on_null` and `br_on_non_null` (`CompleteBrNull`)
+
+`fragBL` is `fragPL` plus `br_on_null` and `br_on_non_null`, anywhere, dead code included.
+Both are covered for their `InstrT` rules and their bottom rules (`brOnNullBot`,
+`brOnNonNullBot`): on a bottom operand the checker pops no reference and pushes the bottom
+reference type, or skips the label test. `checkBody_completeBL` and
+`checkModule_ok_iff_bodyBL` are the body and module statements, and `fragBL_of_fragPL` and
+`fragF3L_of_fragBL` give the fragment inclusions, through generic monotonicity lemmas for
+`fragC`. The state relation (`OLe`, `Rel`) and the step interface (`StepRel`, `FlatOk`)
+are exposed so that each follow-up only proves its own steps. As before, this is body
+acceptance only; `checkTypes` and `checkDecls` stay executable checks.
+`CompleteBrNull/Tests` derives the verdict of a module with the bodies
+`unreachable; br_on_null 0; drop` and `unreachable; br_on_non_null 0; unreachable`.
+
+### The extern/any conversions (`CompleteConv`)
+
+`fragVL` is `fragBL` plus `extern.convert_any` and `any.convert_extern`, anywhere, dead
+code included. The conversions keep their operand's nullability, so the proof also uses
+`Ctx.NullLaws` (a nullable reference type is only below nullable ones; the non-null
+`extern` and `any` references are below their nullable versions), proved for module
+contexts (`moduleCtx_nullLaws`). `CompletePoly`'s closure now carries a context invariant
+kept when the labels change (`checkBody_completeCP`); the earlier statements are its
+instances. `checkBody_completeVL` and `checkModule_ok_iff_bodyVL` are the body and module
+statements. As before, this is body acceptance only; `checkTypes` and `checkDecls` stay
+executable checks. `CompleteConv/Tests` derives the verdict of a module with both
+conversions (`InstrT` and bottom rules) and a reachable `br_on_null` by its `InstrT` rule.
+
+### Annotated casts (`CompleteCast`)
+
+`fragKL` is `fragVL` plus `br_on_cast`, `br_on_cast_fail`, `br_on_cast_desc_eq`,
+`br_on_cast_desc_eq_fail` and `ref.cast_desc_eq`, anywhere, dead code included. Their
+annotations fix the operand and result types, so one lemma (`brCast_rel`) covers the four
+branching casts, on typed and bottom operands. `checkBody_completeKL` and
+`checkModule_ok_iff_bodyKL` are the body and module statements, under the same laws as
+`CompleteConv`. As before, this is body acceptance only; `checkTypes` and `checkDecls` stay
+executable checks. `CompleteCast/Tests` derives the verdict of a module with reachable
+`br_on_cast` and `br_on_cast_fail` and a dead `br_on_cast`; the descriptor variants are
+proved but not tested on a concrete module.
+
+### `ref.get_desc` (`CompleteDesc`)
+
+`fragGL` is `fragKL` plus `ref.get_desc`, anywhere, dead code included. The checker infers
+the descriptor's exactness from the operand, so it may push `(ref (exact d))` where a
+derivation chose `(ref d)`. The proof therefore uses `Ctx.DescLaws`: an exact type is below
+the inexact one, and descriptor indices are type indices. `moduleCtx_descLaws` proves both
+for module contexts once `checkTypes` passes: the first by reflexivity of the canonical
+classes, the second from the descriptor clauses. `checkBody_completeGL` and
+`checkModule_ok_iff_bodyGL` are the body and module statements. At module level the context
+laws are discharged; the fragment hypothesis and the proposal gate, `checkTypes` and
+`checkDecls` remain. As before, this is body acceptance only. `CompleteDesc/Tests` is a
+descriptor fixture: a module with a described struct and its descriptor, and
+`ref.get_desc` on an inexact operand, an exact operand and a `bot` operand.
+
+### Legacy `try` and the whole fragment (`CompleteTry`)
+
+`fragC` (`CompletePoly`) now descends into legacy `try`: its body, each `catch` handler
+(from the tag's parameters) and the `catch_all` (from an empty stack). Every fragment built
+with `fragC` gains legacy `try`; the existing statements keep their names and become
+stronger. `fragGL` then equals the soundness fragment `fragF3` (`fragGL_iff_fragF3L`),
+which contains every hint-free body (`fragF3L_of_noHint`). So:
+
+* `checkBody_ok_iff_bodyB`: on `fragF3`, in a context satisfying `SubLaws`, `RefUp`,
+  `NullLaws` and `DescLaws`, the checker accepts a body exactly when it is `BodyB`-typed.
+* `checkModule_ok_iff_bodyB_noHint`: for every module with hint-free bodies, the verdict is
+  `.ok` exactly when the proposal gate, `checkTypes` and `checkDecls` pass and every body
+  is `CodeTypedB`.
+
+This is **full instruction-body coverage**. It is not completeness of the type and
+declaration checks: `checkTypes` and `checkDecls` remain executable conditions, without a
+declarative characterization here. Bodies with `hinted` wrappers are outside `fragF3`.
+`CompleteTry/Tests` derives the verdict of a module with a legacy `try` that has a `catch`
+and a `catch_all`, and one with dead code in the `try` body.
+
+### Detached payloads (`HintFree`)
+
+Payload bodies are stored after `detachHints`, which moves every `hinted` wrapper into the
+code metadata (the text resolver and the binary decoder both do this). `detachHints_noHint`
+and `eraseHints_noHint` show those bodies are hint-free, so `CompleteTry`'s module
+equivalence applies: `checkModule_ok_iff_bodyB_detached` takes "every body is a detached
+body" as its hypothesis, and `checkModule_eraseMetadata_ok_iff` holds for the
+metadata-erased payload of any module, with no hypothesis. For checked outputs,
+`checkModule_ok_iff_bodyB_of_checkMetadata` needs only `checkMetadata o = .ok ()`, which
+rejects hinted payload bodies (`payload_noHint_of_checkMetadata`). `checkTypes` and
+`checkDecls` stay executable conditions. The detached-body hypothesis is
+discharged for the text resolver in `ProducerDetached` and for the binary decoder in
+`DecodedDetached` (both below). `HintFree/Tests` validates the erased view of a
+module with a branch hint, and the same payload as a checked output with the hint in its
+metadata, from a `BodyB` derivation.
+
+### Resolved payloads (`ProducerDetached`)
+
+`resolve_payload_detached` shows that for every options value and every input that
+`Resolve.module_` accepts, each payload body is `(detachHints b).1`: the resolver's code
+loop is the only writer of `code`, and the proof carries that invariant through the loop
+(`forIn`) and the binds after it. `checkModule_ok_iff_bodyB_of_resolve` is then the module
+equivalence for a resolved payload, with no hypothesis beyond the resolver's success. The
+resolver is unchanged, and there is no fuel or size bound. `checkTypes` and `checkDecls`
+stay executable conditions on its right. The binary decoder is covered separately, in
+`DecodedDetached`.
+`ProducerDetached/Tests` runs a source with `#[unlikely]` on an `if` through the
+production parser, lowering and resolver. The hint is in the code metadata, the payload
+body is hint-free, and the payload validates.
+
+### Decoded payloads (`DecodedDetached`)
+
+`decodeModule_payload_detached` shows that for every byte string that
+`Binary.Decode.decodeModule` accepts, each payload body is `(detachHints b).1`.
+`decodeBodies` is the only writer of the payload's `code`, and `decodeBodies_detached`
+carries that invariant through its loop (`forIn`). `checkModule_ok_iff_bodyB_of_decode` is
+then the module equivalence for a decoded payload, with no hypothesis beyond the decoder's
+success. The decoder is unchanged, and there is no fuel or size bound. `checkTypes` and
+`checkDecls` stay executable conditions on its right. `DecodedDetached/Tests` compiles a
+source with `#[unlikely]` on an `if` to bytes through the production pipeline and decodes
+them. The hint is in the decoded code metadata, the payload body is hint-free, and the
+payload validates.
 
 ## Metadata, separate from validity
 
@@ -410,12 +740,12 @@ yet; → delegated.
 | Stack switching: `cont` definitions, all instructions, `on` handlers | ✓ | |
 | Custom descriptors: clauses, supertype agreement, exact heap types, `struct.new_desc*`, `ref.get_desc`, `ref.cast_desc_eq`, `br_on_cast_desc_eq*`, exact allocation and `ref.func` | ✓ | |
 | `br_on_cast` relaxation under custom descriptors (same hierarchy) | ✓ | `Ctx.castOk` |
-| Iso-recursive type equivalence and subtyping | ✓ | `canonTable` relies on `typeRefsOk`, which `checkTypes` checks first. |
+| Iso-recursive type equivalence and subtyping | ✓ | `canonTable` relies on `typeRefsOk`, which `checkTypes` checks first. `eqv` equals the declarative `TypeEq` (`CanonDecl`). |
 | Ordinary 3.0 instructions inside extended bodies | ✓ | `Plain` and `Body`; not proved equal to the Core validator (→ T7). |
 | Operand stack, labels, unreachable code, local initialization | ✓ | Algorithmic; no declarative soundness theorem yet. |
 | Legacy `try`/`catch`/`catch_all` | ✓ | `rethrow` and `delegate` are not in the target syntax. |
 | Constant expressions | ✓ | Extended constants, GC allocation, conversions, immutable earlier globals. |
-| Module structure: imports, tables, globals, segments, exports, start | ✓ | |
+| Module structure: imports, tables, globals, segments, exports, start | ✓ | Decided `DeclsOk` (`DeclSection`). |
 | Declarative typing of sequences, with soundness and completeness of `checkSeq` | ◐ | Structured code, including `try_table`: sound and principal-complete. With unreachable code and the bottom types, including `br_table`: sound, linked to `checkModule`. Module verdict characterized by `BodyT` on `fragF2` (`checkModule_ok_iff_bodyT`) and by `BodyB` on `fragF2T`, which allows a final terminator (`checkModule_ok_iff_bodyB`). Completeness on unreachable code and legacy `try` are next. |
 | Agreement with `Validation.Check.validate?` on the common profile | ◐ | Checked differential (`CoreDiff`), with 0 disagreements on 140 modules; no theorem. |
 | `metadata.code.*` hints (placement, `call_targets` ≤ 100 %, ordinals) | ✓ | `checkMetadata`, kept separate from validity. |

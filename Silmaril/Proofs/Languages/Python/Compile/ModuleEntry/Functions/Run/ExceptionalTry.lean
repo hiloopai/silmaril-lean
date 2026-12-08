@@ -153,6 +153,9 @@ theorem ordinary_reached_carriers {scope : Source.Scope} (session : Session)
       split at done <;> simp [Except.mapError] at done
       subst reached
       exact kept
+    | assertExceptionClass _ =>
+      simp only [exceptionalStep] at done
+      split at done <;> simp_all
     | scalar action =>
       change Compile.ModuleEntry.Functions.Run.scalarStep initial action = .ok reached at done
       cases action with
@@ -188,6 +191,9 @@ theorem seeded_reached_builtins {scope : Source.Scope} (space : Namespace)
       split at done <;> simp at done
       subst reached
       exact kept
+    | assertExceptionClass _ =>
+      simp only [Seeded.exceptionalStep] at done
+      split at done <;> simp_all
     | scalar action =>
       change Seeded.scalarStep initial action heap = .ok reached at done
       cases binding : Seeded.scalarBinding initial heap action with

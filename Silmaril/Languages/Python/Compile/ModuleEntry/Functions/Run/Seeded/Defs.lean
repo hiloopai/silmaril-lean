@@ -3221,6 +3221,15 @@ def exceptionalStep {scope : Scope} (heap : Heap) (space : Namespace) : Exceptio
     .error ((call.error space.lookupGlobal raiseValue raiseText?).elim .unsupported (.raised ∘ .runtime))
   | .raiseInactive => .error (.raised (.runtime .noActiveException))
   | .deleteName name _ => deleteModuleName space name
+  | .assertExceptionClass test =>
+    let read name := (space.lookupGlobal name).elim
+      (.error (ModuleFailure.raised (.runtime (.nameError name)))) Except.ok
+    match test.evaluate read
+        (fun | .exceptionInstance value => some value.classify | _ => none)
+        (fun | .exceptionClass kind => some kind | _ => none) .unsupported with
+    | .ok true => .ok space
+    | .ok false => .error (.raised (.assertionError .empty))
+    | .error error => .error error
 
 def handlerClass : Value → ExceptionalTry.HandlerClass
   | .exceptionClass kind => .stock kind

@@ -18,6 +18,7 @@ Recognising UB and choosing a UB value are separate, as `HasDefinedness` and `Ha
 
 On `UB α` itself, `IsUB x` is `x = .ub` and the chosen value is `.ub`.
 
+* `UB.map` is also the `Functor UB` instance (lawful, `Thms`); there is no `Monad` instance.
 * `UB.flatten : UB (UB α) → UB α` collapses a nested tag (the join).
 * `UB.fold : UB α → α`, given `HasUB α`: `.ok a ↦ a` and an outer `.ub ↦ HasUB.ub`. It is an
   algebra for `flatten` (`UB.fold_ok`, `UB.fold_flatten` in `Thms`) and on `UB (UB β)` it is
@@ -91,6 +92,11 @@ instance : HasUB (UB α) := ⟨ub, rfl⟩
 def map (f : α → β) : UB α → UB β
   | ok a => ok (f a)
   | ub => ub
+
+/-- `map` as a `Functor` instance, so that UB-tagged steps can be framed with `<$>`. The laws are
+`UB.instLawfulFunctor` in `Thms`. No `Monad` instance is given here. -/
+instance instFunctor : Functor UB where
+  map := map
 
 /-- Collapse a nested tag: an inner result is kept, either `.ub` gives `.ub`. -/
 def flatten : UB (UB α) → UB α

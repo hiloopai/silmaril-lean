@@ -17,6 +17,7 @@ import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coh
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Activation.Aliases.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.External.Frame.Thms
+import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.External.Thms
 
 public section
 namespace Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Example
@@ -45,13 +46,16 @@ variable {GF : BundledGFunctors.{0, 0, 0}} [CallResource.Resource GF] [TagView.R
 
 local bi (IProp GF)
 
-private theorem paired_code {names : Composite.Names} {a b : Example18.Pool} (phase : Phase)
+private theorem paired_step {names : Composite.Names} {a b : Example18.Pool}
+    {afterPost : Assertion GF Phase} (phase : Phase)
     (legal : ∀ {i next}, Concurrent.PoolStep (Activation.Step (Program.denote table)) a i next ↔
       i = 0 ∧ next = b) (present : (b.threads[0]?).isSome = true)
     (same : b.state = a.state) :
-    ⊢ ▷ simulation (GF := GF) names (position phase b) -∗ simulation names (position phase a) := by
+    let sim := Sim (Activation.Step (Program.denote table)) (Activation.Step (Program.denote table))
+      (world names) (localResources names) afterPost;
+    ⊢ ▷ sim (position phase b) -∗ sim (position phase a) := by
+  dsimp only
   iintro continuation
-  iunfold simulation
   iapply intro_step
   iintro input
   iunfold Input at input
@@ -88,8 +92,13 @@ private theorem paired_code {names : Composite.Names} {a b : Example18.Pool} (ph
         dsimp only [Position.after, position]
         iframe %ready world owned
       · dsimp only [Position.after, position]
-        isimp only [simulation, position] at continuation
         iexact continuation
+
+private theorem paired_code {names : Composite.Names} {a b : Example18.Pool} (phase : Phase)
+    (legal : ∀ {i next}, Concurrent.PoolStep (Activation.Step (Program.denote table)) a i next ↔
+      i = 0 ∧ next = b) (present : (b.threads[0]?).isSome = true) (same : b.state = a.state) :
+    ⊢ ▷ simulation (GF := GF) names (position phase b) -∗ simulation names (position phase a) :=
+  paired_step phase legal present same
 
 private theorem done_sim (names : Composite.Names) (dead : CallResource.Public.Dead done.state done.state protector) :
     ⊢ Results (GF := GF) names.borrow.tags names.publicCalls [.integer 0] [.integer 0] -∗
@@ -104,7 +113,7 @@ private theorem done_sim (names : Composite.Names) (dead : CallResource.Public.D
   isimp only [localResources, position] at owned
   dsimp only [post, position]
   iframe world results owned
-  exact pure_intro ⟨rfl, rfl, rfl, Cleanup.EmptyMain.closed_wf, Cleanup.EmptyMain.closed_wf, dead⟩
+  exact pure_intro ⟨rfl, rfl, rfl, rfl, Cleanup.EmptyMain.closed_wf, Cleanup.EmptyMain.closed_wf, dead⟩
 
 private theorem close_sim (names : Composite.Names) :
     ⊢ Results (GF := GF) names.borrow.tags names.publicCalls [.integer 0] [.integer 0] -∗
@@ -375,7 +384,7 @@ private theorem pointer_frame_projection (names : Composite.Names) (p : Position
   iintro input
   icases input with ⟨%facts, results, #caller⟩
   iunfold framedPost
-  rcases facts with ⟨slotEq, targetEq, sourceEq, wfT, wfS, dead⟩
+  rcases facts with ⟨phaseEq, slotEq, targetEq, sourceEq, wfT, wfS, dead⟩
   iframe results caller
   ipureintro
   have targetFilled :
@@ -390,7 +399,7 @@ private theorem pointer_frame_projection (names : Composite.Names) (p : Position
     dsimp only [fillPosition, Position.after]
     rw [sourceEq]
     rw [slotEq]
-  exact ⟨slotEq, targetFilled, sourceFilled, wfT, wfS, dead⟩
+  exact ⟨phaseEq, slotEq, targetFilled, sourceFilled, wfT, wfS, dead⟩
 
 private theorem pointer_canonical : Canonical pointerStart 0 := by
   intro code found
@@ -412,6 +421,38 @@ theorem framed_pointer_sequence (names : Composite.Names) :
     exact pointer_canonical
   · exact pointer_guarded_sequence names
 
+/-- Resume the existing framed simulation at its own postcondition, pairing
+  the actual caller bind before returning the final observation. `bind_post`
+  retains the replay accumulated by that simulation. -/
+theorem framed_pointer_return (names : Composite.Names) :
+    ⊢ simulation (GF := GF) names (framedPosition .ready pointerStart) := by
+  iunfold simulation
+  iapply (Guarded.External.bind_post
+    (targetStep := Activation.Step (Program.denote table))
+    (sourceStep := Activation.Step (Program.denote table))
+    (world := world names) (localResources := localResources names)
+    (bodyPost := framedPost names) (post := post names)) $$
+    %(framedPosition .ready pointerStart) [] []
+  · exact framed_pointer_sequence names
+  · iintro %q result
+    iunfold framedPost at result
+    icases result with ⟨%facts, results, #keep⟩
+    rcases q with ⟨phase, slot, target, source⟩
+    obtain ⟨phaseEq, slotEq, targetEq, sourceEq, _, _, dead⟩ := facts
+    dsimp at phaseEq slotEq targetEq sourceEq dead
+    subst phase slot target source
+    isplitr [results]
+    · dsimp only [localResources]
+      iexact keep
+    · have paired := paired_step (GF := GF) (names := names) (afterPost := post names) .closed
+        activation_final_bind_iff rfl rfl
+      simp only [position] at paired
+      iapply paired
+      inext
+      have finish := done_sim (GF := GF) names dead
+      simp only [simulation, position] at finish
+      iapply finish $$ results
+
 theorem scheduled_prologue :
     Concurrent.PoolSteps (Entry.Scheduled.Step (Guarded.EmptyMain.program 0))
         Guarded.EmptyMain.start (List.replicate 9 0) Guarded.EmptyMain.ready ∧
@@ -420,13 +461,17 @@ theorem scheduled_prologue :
   ⟨Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.EmptyMain.reach_ready 0,
     Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.EmptyMain.reach_ready 10⟩
 
-/-- The actual initialized protected writer and the installed tables own one
-input to the guarded sequence, with the spare public-root fragment. -/
-theorem initialized_sequence :
+/-- Allocate the initialized write/copy world. Code at the handoff may
+already carry the caller frame; safety and presence refer to those actual pools. -/
+theorem initialize_ready {p : Position Phase} (phase : p.phase = .ready)
+    (targetState : p.target.state = protectedState)
+    (sourceState : p.source.state = protectedState)
+    (safe : Concurrent.PoolSafe (Activation.Step (Program.denote table)) p.source)
+    (targetPresent : (p.target.threads[p.slot]?).isSome = true)
+    (sourcePresent : (p.source.threads[p.slot]?).isSome = true) :
     ⊢ |==> ∃ names : Composite.Names,
       Input (Activation.Step (Program.denote table)) (world (GF := GF) names)
-        (localResources names) (position .ready start) ∗
-      simulation names (position .ready start) := by
+        (localResources names) p := by
   imod (Guarded.EmptyMain.entry_initializes (GF := GF)) with ⟨%borrow, _, input, #root⟩
   isimp only [Input, writeWorld, writerResources, Guarded.EmptyMain.position, Guarded.EmptyMain.ready] at input
   icases input with ⟨_, world, call, writer⟩
@@ -462,14 +507,28 @@ theorem initialized_sequence :
       exact pure_intro True.intro
   imodintro
   iexists names
-  isplitl [world registry taint call writer]
-  · dsimp only [Input, position, world, localResources, WithPublicHeap, Interp, caller, names,
-      start, WriteCopy.Example.singleton, preMaps, writerMaps, base, Maps.empty]
-    try isimp only [preMaps, writerMaps, base, Maps.empty] at world
-    try isimp only [preMaps, writerMaps, base, Maps.empty] at heap
-    iframe tables world registry taint heap call writer root
-    exact pure_intro ⟨source_safe, rfl, rfl⟩
-  · iapply guarded_sequence
+  dsimp only [Input, world, localResources]
+  simp only [phase, targetState, sourceState, WithPublicHeap, Interp, caller, names,
+    preMaps, writerMaps, base, Maps.empty]
+  try isimp only [preMaps, writerMaps, base, Maps.empty] at world
+  try isimp only [preMaps, writerMaps, base, Maps.empty] at heap
+  iframe tables world registry taint heap call writer root
+  exact pure_intro ⟨safe, targetPresent, sourcePresent⟩
+
+/-- The actual initialized protected writer and the installed tables own one
+input to the guarded sequence, with the spare public-root fragment. -/
+theorem initialized_sequence :
+    ⊢ |==> ∃ names : Composite.Names,
+      Input (Activation.Step (Program.denote table)) (world (GF := GF) names)
+        (localResources names) (position .ready start) ∗
+      simulation names (position .ready start) := by
+  imod (initialize_ready (GF := GF) (p := position .ready start) rfl rfl rfl
+    source_safe rfl rfl) with ⟨%names, input⟩
+  imodintro
+  iexists names
+  isplitl [input]
+  · iexact input
+  · exact guarded_sequence names
 
 private def finite_observation : Adequacy.Observation :=
   fun slot target source =>
@@ -491,9 +550,42 @@ private theorem finite_projection (names : Composite.Names) (p : Position Phase)
     post (GF := GF) names p ⊢ ⌜finite_observation p.slot p.target p.source⌝ := by
   dsimp only [post, finite_observation]
   iintro ⟨%facts, _, _⟩
-  rcases facts with ⟨slot, target, source, wfT, wfS, dead⟩
+  rcases facts with ⟨_, slot, target, source, wfT, wfS, dead⟩
   ipureintro
   exact ⟨slot, target ▸ rfl, source ▸ rfl, wfT, wfS, dead⟩
+
+theorem framed_replay (GF : BundledGFunctors.{0, 0, 0})
+    [CallResource.Resource GF] [TagView.Resource GF] [HeapView.Resource GF]
+    [Program.Resource GF] [CallResource.Public.Resource GF] [Taint.Resource GF]
+    (safe : Concurrent.PoolSafe (Activation.Step (Program.denote table))
+      (fillPool [callerFrame] 0 pointerStart))
+    {n : Nat} {last : Example18.Pool} {value : Source.Result}
+    (run : Concurrent.PoolSteps (Activation.Step (Program.denote table))
+      (fillPool [callerFrame] 0 pointerStart) (List.replicate n 0) last)
+    (returned : last.threads[0]? = some (.inr value)) :
+    ∃ sourceEnd, Replay (Activation.Step (Program.denote table)) 0
+        (fillPool [callerFrame] 0 pointerStart) sourceEnd ∧
+      sourceEnd.threads[0]? = some (.inr (.val [.integer 0])) ∧
+      Source.StateWF last.state ∧ Source.StateWF sourceEnd.state ∧
+      CallResource.Public.Dead last.state sourceEnd.state protector := by
+  have init : ⊢ |==> ∃ names : Composite.Names,
+      Input (Activation.Step (Program.denote table)) (world (GF := GF) names)
+        (localResources names) (framedPosition .ready pointerStart) ∗
+      simulation names (framedPosition .ready pointerStart) := by
+    imod (initialize_ready (GF := GF) (p := framedPosition .ready pointerStart) rfl rfl rfl
+      safe rfl rfl) with ⟨%names, input⟩
+    imodintro
+    iexists names
+    isplitl [input]
+    · iexact input
+    · exact framed_pointer_return names
+  obtain ⟨sourceEnd, replay, progress | observed⟩ := finite_allocated
+    (p := framedPosition .ready pointerStart) (observe := finite_observation)
+    finite_terminal (fun names p => finite_projection names p) run init
+  · obtain ⟨_, edge⟩ := progress
+    exact (returned_stuck returned edge).elim
+  · obtain ⟨_, _, sourceReturned, wfT, wfS, dead⟩ := observed
+    exact ⟨sourceEnd, replay, sourceReturned, wfT, wfS, dead⟩
 
 /-- Finite adequacy eliminates the same installed store/copy/EndCall
 simulation. The observed target value is quantified and the guarded postcondition

@@ -292,6 +292,25 @@ entered child frame in this pin. Run the
 [CPython differential](../../scripts/check-python-try-delete-name.py) with
 `--corpus /path/to/pinned/rigorous --output /path/to/evidence.json`.
 
+## Exact stock exception-class assertions in a module `try`
+
+A checked suite can assert `caught.__class__ == expected` without a
+message, where both names resolve in the module. The runner reads the
+receiver first and takes the exact class of the reached stock exception
+instance, not the handler's filter. It then reads the expected name and
+compares two classified stock classes. Either lookup can deliver a
+`NameError`. An unclassified receiver or expected value gives a model
+refusal, not an inferred attribute error or a false comparison. No
+context or cause chains, custom descriptors, or rich comparisons are
+added by this rule.
+
+The unchanged `testtry4.py` (`raise Exception`) and `testtry5.py`
+(`raise Exception()`) complete with the existing broad stock module
+supplies. Empty, legacy and narrow recipes still miss `Exception`
+before entering the handler. The [`CPython comparison`](../../scripts/check-python-exception-class-test.py)
+checks both whole inputs, the exact subclass of a caught instance,
+lookup order, and the reached namespace through handler cleanup.
+
 ## Linked return in a bare handler’s `else`
 
 For a single bare arm and a straight-line `else` containing a return,

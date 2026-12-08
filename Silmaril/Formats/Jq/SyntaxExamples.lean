@@ -209,4 +209,129 @@ theorem eval_foreach_running_sum_lean :
         JsonCarrier.mkNumber (Num.ofNat 6) ]) := by
   jq_eval
 
+/-! ## 8. Kernel-checked scoped `def` filters with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `def inc: . + 1; inc` on `5` (pinned `jq-1.8.1`: `6`). -/
+theorem eval_def_inc_lean :
+    eval Env.empty jq"def inc: . + 1; inc"
+      (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 5)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 6)) := by
+  jq_eval
+
+/-- Kernel-checked `def addn($n): . + $n; addn(3)` on `5` (pinned `jq-1.8.1`: `8`). -/
+theorem eval_def_addn_lean :
+    eval Env.empty jq"def addn($n): . + $n; addn(3)"
+      (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 5)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 8)) := by
+  jq_eval
+
+/-! ## 9. Kernel-checked path tracking and `|=` update with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `path(.[] )` on `[10, 20]` (pinned `jq-1.8.1`: `[0]`, `[1]`). -/
+theorem eval_path_iter_lean :
+    eval Env.empty jq"path(.[])"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 10),
+          JsonCarrier.mkNumber (Num.ofNat 20) ]) =
+    Outcome.ok
+      [ JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 0)],
+        JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 1)] ] := by
+  jq_eval
+
+/-- Kernel-checked `.[] |= . + 1` on `[1, 2, 3]` (pinned `jq-1.8.1`: `[2, 3, 4]`). -/
+theorem eval_update_iter_lean :
+    eval Env.empty jq".[] |= . + 1"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 2),
+        JsonCarrier.mkNumber (Num.ofNat 3),
+        JsonCarrier.mkNumber (Num.ofNat 4) ]) := by
+  jq_eval
+
+/-! ## 10. Kernel-checked recursive descent (`..`, `path(..)`) with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `[..]` on `[1, 2]` (pinned `jq-1.8.1`: `[[1, 2], 1, 2]`). -/
+theorem eval_recurse_array_lean :
+    eval Env.empty jq"[..]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkArray (V := Lean.Json)
+          [ JsonCarrier.mkNumber (Num.ofNat 1),
+            JsonCarrier.mkNumber (Num.ofNat 2) ],
+        JsonCarrier.mkNumber (Num.ofNat 1),
+        JsonCarrier.mkNumber (Num.ofNat 2) ]) := by
+  jq_eval
+
+/-- Kernel-checked `[path(..)]` on `[1, 2]` (pinned `jq-1.8.1`: `[[], [0], [1]]`). -/
+theorem eval_path_recurse_array_lean :
+    eval Env.empty jq"[path(..)]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkArray (V := Lean.Json) [],
+        JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 0)],
+        JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 1)] ]) := by
+  jq_eval
+
+/-! ## 11. Kernel-checked string interpolation and `@format` with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `"hi \(.)"` on `"jq"` (pinned `jq-1.8.1`: `"hi jq"`). -/
+theorem eval_string_interp_lean :
+    eval Env.empty jq"\"hi \\(.)\"" (JsonCarrier.mkString (V := Lean.Json) "jq") =
+    Outcome.pure (JsonCarrier.mkString (V := Lean.Json) "hi jq") := by
+  jq_eval
+
+/-- Kernel-checked `@html` on `"<a>&b"` (pinned `jq-1.8.1`: `"&lt;a&gt;&amp;b"`). -/
+theorem eval_format_html_lean :
+    eval Env.empty jq"@html" (JsonCarrier.mkString (V := Lean.Json) "<a>&b") =
+    Outcome.pure (JsonCarrier.mkString (V := Lean.Json) "&lt;a&gt;&amp;b") := by
+  jq_eval
+
+/-! ## 12. Kernel-checked `/` and `%` with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `10 / 4` (pinned `jq-1.8.1`: `2.5`). -/
+theorem eval_div_exact_lean :
+    eval Env.empty jq"10 / 4" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) ⟨25, -1⟩) := by
+  jq_eval
+
+/-- Kernel-checked `10 % 3` (pinned `jq-1.8.1`: `1`). -/
+theorem eval_mod_exact_lean :
+    eval Env.empty jq"10 % 3" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 1)) := by
+  jq_eval
+
+/-! ## 13. Kernel-checked `label`/`break` with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `[label $out | (1, 2, break $out, 3)]` (pinned `jq-1.8.1`: `[1, 2]`). -/
+theorem eval_label_break_lean :
+    eval Env.empty jq"[label $out | (1, 2, break $out, 3)]"
+      (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 1),
+        JsonCarrier.mkNumber (Num.ofNat 2) ]) := by
+  jq_eval
+
+/-! ## 14. Kernel-checked slice path update with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `.[1:3] = [99]` on `[10, 20, 30, 40]` (pinned `jq-1.8.1`: `[10, 99, 40]`). -/
+theorem eval_slice_set_lean :
+    eval Env.empty jq".[1:3] = [99]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 10),
+          JsonCarrier.mkNumber (Num.ofNat 20),
+          JsonCarrier.mkNumber (Num.ofNat 30),
+          JsonCarrier.mkNumber (Num.ofNat 40) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 10),
+        JsonCarrier.mkNumber (Num.ofNat 99),
+        JsonCarrier.mkNumber (Num.ofNat 40) ]) := by
+  jq_eval
+
 end Silmaril.Formats.Jq.SyntaxExamples

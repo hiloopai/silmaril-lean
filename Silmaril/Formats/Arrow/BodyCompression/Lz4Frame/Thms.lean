@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Defs
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Lz4Frame.Readback
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.Lz4Frame.Unique
+import Silmaril.Proofs.Formats.Arrow.BodyCompression.Lz4Frame.Complete
 
 public section
 
@@ -54,5 +55,21 @@ theorem BodyWire.unique {limits : Limits} {declared : Nat} {body body' : KBytes}
     (wire' : BodyWire limits declared body' wires buffers') (same : body ≈ body') :
     SameExpanded buffers buffers' :=
   Proofs.Formats.Arrow.BodyCompression.Lz4Frame.Unique.bodyWire_unique wire wire' same
+
+/-- Completeness of the body reader. Every body of the relation is read
+successfully, provided its rope passes the reader's representation guard
+`Internal.compactSource 32` (bounded leaves and depth). The relation does not
+mention that guard: it is a canonicality assumption about the `KBytes` tree,
+not about the bytes. The reader's buffers have the same plans and logical
+bytes as the witness's, in well-formed ropes. -/
+theorem readBody_complete {limits : Limits} {declared : Nat} {body : KBytes}
+    {wires : List Buffer} {buffers : List Expanded}
+    (wire : BodyWire limits declared body wires buffers)
+    (compact : BodyCompression.Internal.compactSource 32 body = true) :
+    ∃ out, readBody limits declared body wires = .ok out ∧
+      out.map (·.plan) = buffers.map (·.plan) ∧
+      out.map (·.bytes.toList) = buffers.map (·.bytes.toList) ∧
+      ∀ buffer ∈ out, buffer.bytes.wf = true :=
+  Proofs.Formats.Arrow.BodyCompression.Lz4Frame.Complete.readBody_complete wire compact
 
 end Silmaril.Formats.Arrow.BodyCompression.Lz4Frame

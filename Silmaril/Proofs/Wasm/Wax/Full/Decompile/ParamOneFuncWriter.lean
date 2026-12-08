@@ -667,6 +667,183 @@ theorem itBodyBytes_grammar (c a b : BTree) :
 
 end BodyGrammar
 
+section MemWriter
+
+/-! The writer with one memory (memory32 profile). -/
+
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Binary Silmaril.Wasm.Wax.Full.Binary.Decode
+open Silmaril.Wasm.Wax.Full.Target
+open Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
+
+theorem emits_pure' : Emits (pure () : Enc Unit) [] := fun s => by simp; rfl
+
+theorem emits_vec_single {α : Type} {f : α → Enc Unit} {x : α} {b : List UInt8}
+    (h : Emits (f x) b) :
+    Emits (Binary.vec f [x]) ([1] ++ b) := by
+  intro s
+  have hv : Binary.vec f [x] = (do Binary.u32 1 "vector length"; f x; pure ()) := rfl
+  rw [hv, StateT.run_bind, emits_u32 _ (by decide) s]
+  simp only [bind, Except.bind]
+  show (f x >>= fun _ => pure ()).run _ = _
+  rw [StateT.run_bind, h]
+  simp only [bind, Except.bind, uleb_one]
+  show Except.ok ((), _) = _
+  simp
+
+theorem emits_u64' {n : Nat} (w : String) (h : n < 2 ^ 64) : Emits (Binary.u64 n w) (uleb n) := by
+  intro s
+  have h' : n < 18446744073709551616 := h
+  simp only [Binary.u64, Binary.u64?, h', ↓reduceIte]
+  rfl
+
+theorem emits_limits (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32))) :
+    Emits (Binary.limits (memLimits n mx)) (limBytes n mx) := by
+  cases mx with
+  | none =>
+    simp only [Binary.limits, memLimits, limBytes, Option.map_none, Option.isSome_none,
+      Option.getD_none]
+    show Emits (do Binary.bytes [0]; Binary.u64 n.val "limit"; pure ()) ([0] ++ uleb n.val ++ [])
+    have := emits_bind (emits_bytes [0])
+      (emits_bind (emits_u64' (n := n.val) "limit" (by omega)) emits_pure')
+    simpa using this
+  | some m =>
+    simp only [Binary.limits, memLimits, limBytes, Option.map_some, Option.isSome_some,
+      Option.getD_some]
+    show Emits (do Binary.bytes [1]; Binary.u64 n.val "limit"; Binary.u64 m.val "limit"; pure ())
+      ([1] ++ uleb n.val ++ uleb m.val)
+    have := emits_bind (emits_bytes [1]) (emits_bind (emits_u64' (n := n.val) "limit" (by omega))
+      (emits_bind (emits_u64' (n := m.val) "limit" (by omega)) emits_pure'))
+    simpa using this
+
+theorem emits_memSec (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32))) :
+    Emits (sect 5 (Binary.vec Binary.limits [memLimits n mx])) (memSecBytes n mx) := by
+  have hv := emits_vec_single (emits_limits n mx)
+  have hr : Binary.run (Binary.vec Binary.limits [memLimits n mx]) =
+      .ok { bytes := ([1] ++ limBytes n mx).toArray } := by
+    unfold Binary.run; rw [hv]; simp; rfl
+  have hlen : ([1] ++ limBytes n mx).length < 2 ^ 32 := by
+    have h1 := uleb_length_le 4 n.val (by omega)
+    cases mx with
+    | none => simp [limBytes]; omega
+    | some m =>
+      have h2 := uleb_length_le 4 m.val (by omega)
+      simp [limBytes]; omega
+  have := emits_sect (id := 5) hr (by simpa using hlen)
+  simpa [memSecBytes] using this
+
+theorem outputBytes_oneFuncMemOut (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32)))
+    {body : List BInstr} {bb : List UInt8} (he : Emits (expr body) bb)
+    (hh : hasHints body = false) (ha : attachHints [] body = .ok body)
+    (hlen : (codeContent bb).length < 2 ^ 32) :
+    outputBytes (oneFuncMemOut n mx body) = .ok ⟨(frameMemBytes n mx bb).toArray⟩ := by
+  have e0 := emits_bytes [0, 97, 115, 109, 1, 0, 0, 0]
+  have e1 := emits_typeSec
+  have e3 := emits_funcSec
+  have e5 := emits_memSec n mx
+  have e7 := emits_exportSec
+  have e10 := emits_codeSec hlen
+  have en := emits_nameSec
+  unfold Emits at e0 e1 e3 e5 e7 e10 en
+  unfold outputBytes Binary.run output
+  simp [oneFuncMemOut, oneFuncPayload, hh, ha, codeBody_eq he, codeMetadataSection, hintPayloads,
+    e0, e1, e3, e5, e7, e10, en, frameMemBytes, headBytes, nameSecBytes]
+  simp only [bind, Except.bind, Except.map, Except.ok.injEq, ByteArray.mk.injEq]
+  apply Array.ext'
+  simp
+
+end MemWriter
+
+section MemGrammar
+
+open Silmaril.Wasm Silmaril.Wasm.Binary Silmaril.Wasm.Binary.Core
+open Silmaril.Wasm.Binaryen.Exe
+open Silmaril.Wasm.Wax.Full.Decompile.Param
+open Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
+open Silmaril.Wasm.Wax.Full.Binary (uleb)
+
+theorem memSec_grammar {F : Forms} (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32))) :
+    MemSec F (memSecBytes n mx) (memMod n mx []).memories := by
+  have hn := Silmaril.Wasm.Wax.Full.Bridge.uleb_U32 n.isLt
+  have hmt : MemType F (limBytes n mx)
+      ⟨.i32, ⟨⟨n.val, by omega⟩, mx.map fun m => ⟨m.val, by omega⟩⟩⟩ := by
+    cases mx with
+    | none =>
+      have := MemType.mk (F := F) (Limits.i32 (Bound.u32 (F := F) (n := ⟨n.val, by omega⟩) hn))
+      simpa [limBytes] using this
+    | some m =>
+      have := MemType.mk (F := F)
+        (Limits.i32Max (Bound.u32 (F := F) (n := ⟨n.val, by omega⟩) hn)
+        (Bound.u32 (n := ⟨m.val, by omega⟩) (Silmaril.Wasm.Wax.Full.Bridge.uleb_U32 m.isLt)))
+      simpa [limBytes] using this
+  have hlen : ([1] ++ limBytes n mx).length < 2 ^ 32 := by
+    have h1 := uleb_length_le 4 n.val (by omega)
+    cases mx with
+    | none => simp [limBytes]; omega
+    | some m =>
+      have h2 := uleb_length_le 4 m.val (by omega)
+      simp [limBytes]; omega
+  have hseq : Seq (Mem F) (limBytes n mx ++ [])
+      [⟨.i32, ⟨⟨n.val, by omega⟩, mx.map fun m => ⟨m.val, by omega⟩⟩⟩] :=
+    Seq.cons hmt Seq.nil
+  rw [List.append_nil] at hseq
+  exact Section.mk (Silmaril.Wasm.Wax.Full.Bridge.uleb_U32 hlen) rfl (Vec.mk u32_1 hseq)
+
+/-- **The memory frame in the Core grammar**, custom `name` section included. -/
+theorem frameMem_encodes (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32)))
+    {bb : List UInt8} {code : Silmaril.Wasm.Expr} (hg : Core.Expr Forms.all bb code)
+    (hd : Core.Expr.dataIdxs code = []) (hlen : (codeContent bb).length < 2 ^ 32) :
+    Encodes (frameMemBytes n mx bb) (memMod n mx code) := by
+  have hTy : TypeSec Forms.all [1, 7, 1, 0x60, 2, 0x7F, 0x7F, 1, 0x7F] (treeMod .i32 code).types :=
+    encSection_sound (fun _ => encVec_sound_id (fun _ _ _ hr => encRecType_sound hr) hty)
+      (fun h0 => absurd h0 (by decide)) hs1
+  have hFn : FuncSec [3, 2, 1, 0] ((treeMod .i32 code).funcs.map fun f => f.type) :=
+    encSection_sound
+      (fun _ => encVec_sound (g := fun f => f.type)
+        (fun f _ b hb => by cases Except.ok.inj hb; exact encIdx_sound f.type) hfn)
+      (fun h0 => absurd h0 (by decide)) hs3
+  have hEx : ExportSec [7, 7, 1, 3, 114, 117, 110, 0, 0] (treeMod .i32 code).exports :=
+    encSection_sound (fun _ => encVec_sound_id (fun _ _ _ he => encExport_sound he) hex)
+      (fun h0 => absurd h0 (by decide)) hs7
+  have hMe := memSec_grammar (F := Forms.all) n mx
+  have hbl : bb.length + 1 < 2 ^ 32 := by
+    simp [codeContent] at hlen; omega
+  have hFunc : Func Forms.all ([0] ++ bb) (([] : List (List ValType)).flatten, code) :=
+    Core.Func.mk (Vec.mk (n := [0]) (b := []) u32_0 Seq.nil) hg (by simp)
+  have hCode : Code Forms.all (uleb (bb.length + 1) ++ ([0] ++ bb)) ([], code) :=
+    Code.mk (Silmaril.Wasm.Wax.Full.Bridge.uleb_U32 hbl) (by simp) hFunc
+  have hseq : Seq (Code Forms.all) (uleb (bb.length + 1) ++ ([0] ++ bb) ++ []) [([], code)] :=
+    Seq.cons hCode Seq.nil
+  rw [List.append_nil] at hseq
+  have hcc : codeContent bb = [1] ++ (uleb (bb.length + 1) ++ ([0] ++ bb)) := by
+    simp [codeContent]
+  have hCo : CodeSec Forms.all ([10] ++ uleb (codeContent bb).length ++ codeContent bb)
+      [([], code)] := by
+    refine Section.mk (Silmaril.Wasm.Wax.Full.Bridge.uleb_U32 hlen) rfl ?_
+    rw [hcc]
+    exact Vec.mk (n := [1]) u32_1 hseq
+  have hM := Core.Module.mk (F := Forms.all) Customs.nil hTy Customs.nil
+    (empty_section (G := Vec (Core.Import Forms.all))) Customs.nil hFn
+    Customs.nil (empty_section (G := Vec (Core.Table Forms.all))) Customs.nil
+    hMe Customs.nil TagSec.absent
+    Customs.nil (empty_section (G := Vec (Core.Global Forms.all))) Customs.nil hEx
+    Customs.nil (startSec_sound (st := none) encSection_zero) Customs.nil
+    (empty_section (G := Vec (Core.Elem Forms.all))) Customs.nil DataCntSec.absent
+    Customs.nil hCo Customs.nil (empty_section (G := Vec (Core.Data Forms.all))) name_custom
+    (fun n hn => by cases hn) (Or.inr (by simp [codesDataIdxs, hd])) (by simp [treeMod])
+  convert hM using 1
+  · simp [frameMemBytes, headBytes, magic, version]
+  · simp [memMod, treeMod, zipFuncs]
+
+/-- The certified Core decoder reads the memory frame back as exactly `memMod n mx code`. -/
+theorem decode_frameMem (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32))) {bb : List UInt8}
+    {code : Silmaril.Wasm.Expr} (hg : Core.Expr Forms.all bb code)
+    (hd : Core.Expr.dataIdxs code = []) (hlen : (codeContent bb).length < 2 ^ 32) :
+    Decode.decodeModule ⟨(frameMemBytes n mx bb).toArray⟩ = .ok (memMod n mx code) :=
+  Decode.decodeModule_complete (frameMem_encodes n mx hg hd hlen) (by
+    intro f hf; simp [memMod, treeMod] at hf; subst hf; simp)
+
+end MemGrammar
+
 section Compose
 
 open Silmaril.Wasm Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Decompile

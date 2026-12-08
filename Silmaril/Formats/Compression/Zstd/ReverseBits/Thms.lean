@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Compression.Zstd.ReverseBits.Defs
+import Silmaril.Proofs.Formats.Compression.Zstd.ReverseBits.Complete
 import Silmaril.Proofs.Formats.Compression.Zstd.ReverseBits.Contracts
 import Silmaril.Proofs.Formats.Compression.Zstd.ReverseBits.Unique
 
@@ -34,5 +35,17 @@ cursor: the last byte, the marker position and the earlier bytes. -/
 theorem StartWire.unique {input : List UInt8} {cursor cursor' : Cursor}
     (wire : StartWire input cursor) (wire' : StartWire input cursor') : cursor = cursor' :=
   Proofs.Formats.Compression.Zstd.ReverseBits.Unique.startWire_unique wire wire'
+
+/-- The reader finds the end marker of the relation. -/
+theorem start_complete {input : List UInt8} {cursor : Cursor} (wire : StartWire input cursor) :
+    start input = some cursor :=
+  Proofs.Formats.Compression.Zstd.ReverseBits.Complete.start_complete wire
+
+/-- A field that is a prefix of the unread bits is read, leaving exactly the
+rest. -/
+theorem read_complete {cursor : Cursor} {field tail : List Bit}
+    (bits : cursor.bits = field ++ tail) :
+    ∃ rest, read field.length cursor = some (Bit.bitsToNatMSB field, rest) ∧ rest.bits = tail :=
+  Proofs.Formats.Compression.Zstd.ReverseBits.Complete.read_complete bits
 
 end Silmaril.Formats.Compression.Zstd.ReverseBits

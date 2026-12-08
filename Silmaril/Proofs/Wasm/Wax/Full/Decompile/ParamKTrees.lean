@@ -278,13 +278,15 @@ theorem decompile_ktrees (fs : List (String × KFn)) (hlen : fs.length < 2 ^ 32)
   have htypes : (ktreesMod fs).types.zipIdx.mapM (fun (r, i) => Convert.typeField i r) =
       .ok [binTypeField .i32, binTypeField .i64] := by
     with_unfolding_all rfl
-  have hempty : ((ktreesMod fs).memories.isEmpty && (ktreesMod fs).tables.isEmpty &&
+  have hmem : (ktreesMod fs).memories = [] := rfl
+  have hempty : ((ktreesMod fs).tables.isEmpty &&
       (ktreesMod fs).data.isEmpty && (ktreesMod fs).elems.isEmpty &&
       (ktreesMod fs).tags.isEmpty) = true := rfl
   unfold Convert.decompile
   simp only [hv, foldModule_ktrees fs hlen hcalls, hnfi, himp, hglob, hstart, List.length_nil,
-    List.filter_nil, hlow, beq_self_eq_true, htypes, hempty]
-  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.zipIdx_nil, List.mapM_nil]
+    List.filter_nil, hlow, beq_self_eq_true, htypes, hempty,
+    hmem, List.zipIdx_nil, List.map_nil, List.append_nil]
+  simp only [bind, Except.bind, pure, Except.pure, List.foldlM_nil, List.mapM_nil]
   rw [funcs_ktrees fs hlen hcalls]
   rfl
 

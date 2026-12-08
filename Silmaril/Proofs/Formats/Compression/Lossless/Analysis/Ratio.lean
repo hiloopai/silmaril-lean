@@ -52,4 +52,43 @@ theorem someWithin_not_allWithin :
     have := all [0, 0] [0] rfl ⟨rfl, Or.inr rfl⟩
     simp [Within] at this
 
+theorem rat_lt_iff {a b c d : Nat} (hb : 0 < b) (hd : 0 < d) :
+    (a : Rat) / b < (c : Rat) / d ↔ a * d < c * b := by
+  have hb' : (0 : Rat) < b := by exact_mod_cast hb
+  have hd' : (0 : Rat) < d := by exact_mod_cast hd
+  rw [Rat.div_lt_iff hb', Rat.div_def, Rat.mul_assoc, Rat.mul_comm _ (b : Rat), ← Rat.mul_assoc, ← Rat.div_def,
+    Rat.lt_div_iff hd']
+  rw [← Rat.natCast_mul, ← Rat.natCast_mul]
+  exact Rat.natCast_lt_natCast
+
+theorem rat_le_iff {a b c d : Nat} (hb : 0 < b) (hd : 0 < d) :
+    (a : Rat) / b ≤ (c : Rat) / d ↔ a * d ≤ c * b := by
+  rw [← Decidable.not_iff_not, Rat.not_le, Nat.not_le, rat_lt_iff hd hb]
+
+theorem within_iff_rat {measure : α → Nat} {p q : Nat} {stored : Bytes} {x : α} (hq : 0 < q)
+    (hm : 0 < measure x) :
+    Within measure p q stored x ↔ (stored.length : Rat) / measure x ≤ (p : Rat) / q := by
+  rw [rat_le_iff hm hq]
+  constructor
+  · intro h; exact h.2
+  · intro h; exact ⟨hq, h⟩
+
+theorem q_zero_not_within (measure : α → Nat) (p : Nat) (stored : Bytes) (x : α) : ¬ Within measure p 0 stored x :=
+  fun h => Nat.lt_irrefl 0 h.1
+
+theorem q_zero_regression :
+    (List.replicate 100 (0 : UInt8)).length * 0 ≤ 1 * (fun _ : Bytes => 1) [] ∧
+      ¬ Within (fun _ : Bytes => 1) 1 0 (List.replicate 100 0) [] := by
+  exact ⟨Nat.zero_le _, q_zero_not_within _ _ _ _⟩
+
+theorem allWithin_vacuous {R : Rel α} {measure : α → Nat} {scope : α → Prop}
+    (none : ∀ stored x, scope x → ¬ R stored x) (p q : Nat) : AllWithin R measure scope p q :=
+  fun stored x hx h => absurd h (none stored x hx)
+
+theorem someWithin_q_zero {R : Rel α} {measure : α → Nat} {scope : α → Prop} {x : α} (hx : scope x) (p : Nat) :
+    ¬ SomeWithin R measure scope p 0 := by
+  intro h
+  obtain ⟨_, _, w⟩ := h x hx
+  exact Nat.lt_irrefl 0 w.1
+
 end Silmaril.Proofs.Formats.Compression.Lossless.Analysis.Ratio

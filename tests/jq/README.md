@@ -40,6 +40,7 @@ in normal CI.
 | `manifest.json` | Pinned upstream provenance, official release checksums, fixture SHA-256s, and profile counts. |
 | `coverage-matrix.md` | Generated family-by-family coverage and gap matrix across `query` and `cli` suites. |
 | `oracle.py` | Zero-dependency Python 3 stdlib CLI: `verify-fixtures`, `verify-oracle`, `generate`, `select`, and `diff`. |
+| `DiffDriver.lean` | Thin Lean runner (`lake env lean --run tests/jq/DiffDriver.lean`) wired to `Silmaril.Apps.Jq.exec` and `JsonCodec.identityBackend` / `identityStreamBackend`. |
 | `test_oracle.py` | Offline `unittest` suite exercising fixture integrity, profile selectors, and the differential bridge protocol. |
 
 ## Running Offline Checks (Normal CI — No `jq` Required)
@@ -102,17 +103,26 @@ coordinated with `Silmaril.Apps.Jq` (PR #9690, stacked on #9676) and
 `Silmaril.Cli.Jq.JsonCodec` (#9667, #9673, #9679):
 
 ```sh
-# End-to-end bridged runner (Silmaril.Apps.Jq.exec)
+# Build the Apps.Jq bridge
+lake build --wfail +Silmaril.Apps.Jq.Defs
+
+# End-to-end bridged runner (Silmaril.Apps.Jq.exec) with structured JSON report
 python3 tests/jq/oracle.py diff \
   --profile lean-e2e-apps-jq \
   --stderr-mode class \
-  --runner lake exe jq-diff-driver
+  --report-json /tmp/jq-e2e-report.json \
+  --runner lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/jq/DiffDriver.lean e2e
 
-# Codec-only runner (Silmaril.Cli.Jq.JsonCodec.identityBackend)
+# Codec-only runners (JsonCodec.identityBackend / identityStreamBackend)
 python3 tests/jq/oracle.py diff \
   --profile lean-cli-codec-identity \
   --stderr-mode class \
-  --runner lake exe jq-codec-diff-driver
+  --runner lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/jq/DiffDriver.lean codec-identity
+
+python3 tests/jq/oracle.py diff \
+  --profile lean-cli-codec-stream-identity \
+  --stderr-mode class \
+  --runner lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/jq/DiffDriver.lean codec-stream-identity
 ```
 
 ### Request Envelope (`silmaril.jq.diff.req.v1`, one JSON object per line on runner `stdin`)

@@ -4,7 +4,7 @@ public import Silmaril.Formats.Compression.Lossless.Analysis.Compare.Defs
 import Silmaril.Proofs.Formats.Compression.Lossless.Analysis.Compare
 
 /-! Comparison laws. Swapping the codecs swaps the verdict. Both comparison laws
-keep total weight. A probability is undefined exactly for an empty law. A code
+keep total weight. A probability is undefined exactly when the total weight is zero. A code
 with more encodings than another is never intrinsically worse on plaintexts
 it covers. Mathlib-free. -/
 
@@ -31,7 +31,7 @@ theorem total_intrinsic (policy : MissingPolicy) (R S : Rel α) (law : Law α) :
     (intrinsic policy R S law).total = law.total := by
   apply Proofs.Formats.Compression.Lossless.Analysis.Compare.total_intrinsic
 
-/-- A probability is undefined exactly for an empty law. -/
+/-- A probability is undefined exactly when the total weight is zero. -/
 theorem probability_eq_none_iff {β : Type u} (law : Law β) (P : β → Prop) [DecidablePred P] :
     law.probability P = none ↔ law.total = 0 := by
   apply Proofs.Formats.Compression.Lossless.Analysis.Compare.probability_eq_none_iff

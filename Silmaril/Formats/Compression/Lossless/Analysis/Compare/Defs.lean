@@ -22,8 +22,9 @@ Missing encodings need an explicit `MissingPolicy`:
 - `presentWins`: a present encoding beats a missing one, and two missing sides
   are `undefined`.
 
-Probabilities are mass divided by total, as an `Option Rat` that is `none` for
-an empty law. Mathlib-free. -/
+Probabilities are mass divided by total weight, as an `Option Rat` that is
+`none` exactly when the total weight is zero. This includes a nonempty law
+whose entries all have weight zero. Mathlib-free. -/
 
 @[expose] public section
 
@@ -75,7 +76,7 @@ def realized (policy : MissingPolicy) (joint : JointLaw α) : Law Comparison :=
 noncomputable def intrinsic (policy : MissingPolicy) (R S : Rel α) (law : Law α) : Law Comparison :=
   law.map fun x => compareLengths policy (minLength R x) (minLength S x)
 
-/-- Mass over total, `none` for an empty law. -/
+/-- Mass over total weight, `none` when the total weight is zero. -/
 def Law.probability {β : Type u} (law : Law β) (P : β → Prop) [DecidablePred P] : Option Rat :=
   if law.total = 0 then none else some ((law.mass P : Rat) / (law.total : Rat))
 

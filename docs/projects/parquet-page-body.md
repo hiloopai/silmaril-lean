@@ -131,3 +131,45 @@ conditions stay in `Holds`.
 `gzip_encodable` and `gzipZstd_gzip_encodable` show that every byte string has
 a GZIP stored form, via the existing encoder's round trip. `uncompressed_encodable`
 does the same for codec 0.
+
+## Page bodies over a codec collection
+
+[`PageBody/Collection`](../../Silmaril/Formats/Parquet/PageBody/Collection/Defs.lean)
+states the page-body relation for any collection of abstract extensions
+`t : Lossless.Table Bytes Int`, and keeps checked implementations separate.
+
+- **Relation.** `SliceWith t` and `HoldsWith t` keep `Holds`'s V1/V2 byte
+  framing, exact sizes and uncompressed V2 suffix (`v2Codec`) verbatim.
+- **Defaults agree.** `holdsWith_table_iff`: `HoldsWith table` is `Holds` for
+  every codec id. Ids `t` does not bind relate nothing (`sliceWith_missing`);
+  LZO and Brotli stay unsupported (`table_lzo`, `table_brotli`). Collections are
+  monotone (`holdsWith_mono`).
+- **Checked dispatch.** `Checked t` is a slice decoder with a soundness
+  witness, generic in its error type. `payload : Checked table Payload.Error`
+  is the existing `Payload.decode`, which succeeds on codecs 0, 1, 2 and 7.
+  `checked zstd lz4Budget : Checked table DispatchError`
+  ([`Collection/Dispatch`](../../Silmaril/Formats/Parquet/PageBody/Collection/Dispatch/Defs.lean))
+  covers every supported codec. ZSTD uses the existing
+  `FlatColumn.Zstd.decodePayload`, unchanged (`dispatch_zstd`). Legacy LZ4 uses
+  `Lz4Hadoop.decode` with exact-size checks. Other ids use `Payload.decode`
+  (`dispatch_other`). `dispatch_sound` shows every success is a slice of
+  `table` at the declared sizes. Completeness is not part of `Checked`.
+
+### Checked page bodies
+
+[`Collection/Body`](../../Silmaril/Formats/Parquet/PageBody/Collection/Body/Defs.lean)
+lifts any checked slice decoder `C : Checked t ε` to a whole page body,
+`bodyWith C limits codecId sizes version stored`.
+
+- **V1.** One slice under `codecId` at the declared sizes.
+- **V2.** It checks that the level prefix fits both sizes and that the stored
+  length is exact. The prefix stays raw. The suffix is one slice under
+  `v2Codec codecId isCompressed` at the reduced sizes.
+- **Soundness.** `bodyWith_sound`: every success satisfies `HoldsWith t`.
+  Completeness is not claimed.
+- **Scope.** Level decoding and masks stay with the profile readers, which are
+  unchanged.
+- **Examples.** `Body/Examples` checks in the kernel a GZIP V2 page body (the
+  GNU `hello` member behind a raw level prefix) and its `is_compressed = false`
+  variant through the default `payload`, both carried to `Holds`, and rejects a
+  wrong stored length.

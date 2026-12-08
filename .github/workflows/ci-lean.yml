@@ -38,6 +38,7 @@ env:
     "tests/wax-full/text/**" "tests/wax-full/harness.py"
     ".github/workflows/json-partition.yml" "tools/json-partition/**"
     "tests/tools/json-partition/**"
+    ".github/workflows/jq-oracle.yml" "tests/jq/**"
   # These inputs run through the explicit Python integration target selection
   # and have no Lake module dependencies of their own.
   PYTHON_SOURCE_CHECK_INPUTS: >-
@@ -67,6 +68,7 @@ env:
     scripts/check-python-sequence-length.py
     scripts/check-python-stock-exception-raise.py
     scripts/check-python-try-delete-name.py
+    scripts/check-python-exception-class-test.py
     scripts/check-python-stock-object.py
     scripts/check-python-text-conversions.py
     scripts/check-python-tuple-chain.py

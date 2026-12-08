@@ -6,8 +6,9 @@ import Silmaril.Proofs.Formats.Compression.Lossless.Analysis.Length
 /-! Laws of stored lengths. The minimum is `none` exactly when there is no
 stored form, and otherwise the unique least stored length. Under the identity
 codec it is the ordinary length. For a composite, stored lengths go through
-the intermediate bytes; a counterexample shows that the minimum is not a
-function of the intermediate length. Mathlib-free. -/
+the intermediate bytes. A counterexample shows that the minimum is not a
+function of the intermediate length: two intermediates of equal length get
+`some 0` and `none`. Mathlib-free. -/
 
 public section
 
@@ -58,7 +59,8 @@ theorem isMinLength_mono {R S : Rel α} (le : ∀ stored x, R stored x → S sto
     (hr : IsMinLength R x n) (hs : IsMinLength S x m) : m ≤ n := by
   apply Proofs.Formats.Compression.Lossless.Analysis.Length.isMinLength_mono <;> assumption
 
-/-- Intermediates of equal length can have different minimum stored lengths. -/
+/-- Intermediates of equal length need not have the same minimum: here one has minimum `some 0`
+and the other has no stored form (`none`). -/
 theorem minLength_not_of_length :
     ∃ C : Rel Bytes, C.Lawful ∧ ([0] : Bytes).length = ([1] : Bytes).length ∧
       minLength C [0] = some 0 ∧ minLength C [1] = none :=

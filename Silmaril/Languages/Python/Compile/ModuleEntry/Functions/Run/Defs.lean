@@ -1584,6 +1584,16 @@ def exceptionalStep {scope : Scope} (session : Session) : ExceptionalTry.Step sc
   | .raiseCall call => .error ((call.error session.globals raiseValue raiseText?).elim .scalarProfile .raised)
   | .raiseInactive => .error (.raised .noActiveException)
   | .deleteName name _ => (session.deleteGlobal name).mapError .raised
+  | .assertExceptionClass test =>
+    let read name := (session.readLiveName name).mapError fun
+      | .defined error => Completion.raised error
+      | _ => .scalarProfile
+    match test.evaluate read
+        (fun | .exceptionInstance value => some value.classify | _ => none)
+        (fun | .exceptionClass kind => some kind | _ => none) .scalarProfile with
+    | .ok true => .ok session
+    | .ok false => .error .assertionError
+    | .error error => .error error
 
 abbrev handlerClass := Core.Closure.Exception.handlerClass
 

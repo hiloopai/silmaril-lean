@@ -13,8 +13,11 @@ public import Silmaril.Formats.Compression.Lossless.Rel.Defs
 
 For a composite `R.andThen C`, stored lengths are characterized through the
 intermediate bytes (`Thms.storedLength_andThen`), never by composing scalar
-sizes. Two intermediates of equal length can have different minimum stored
-lengths under the second codec. Mathlib-free. -/
+sizes. The minimum is not a function of the intermediate length: under a
+lawful second codec, one intermediate can have minimum `some 0` while another
+of the same length has no stored form at all (`none`). This distinguishes a
+defined minimum from an undefined one. It does not exhibit two different
+defined minima. Mathlib-free. -/
 
 @[expose] public section
 

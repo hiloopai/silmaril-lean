@@ -34,7 +34,7 @@ This root only re-exports the format-independent layer in
 - `Category`: the named-family category and its exact (renaming) subcategory;
 - `Reindex`: pushforward and pullback of relations along plaintext maps;
   pushforward keeps lawfulness, pullback only along injective maps;
-- `Carrier`: the carrier-varying category `Coded` of `⟨α, R⟩` with
+- `Carrier`: the **raw** carrier-varying category `Coded` of `⟨α, R⟩` (relations may be ambiguous; lawful codes are `LawfulCoded`) with
   byte-preserving plaintext maps, its forgetful functor, and the fibre
   embedding of each fixed-carrier inclusion poset;
 - `Parser`: lawful codes as a category (`LawfulCoded`, the full subcategory

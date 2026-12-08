@@ -27,8 +27,10 @@ hard error (exit 2), never a skip. See docs/projects/wasm-wax-conformance.md.
 """
 
 import argparse
+import contextlib
 import copy
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -148,6 +150,100 @@ def section_diff(a, b):
     x, y = by_id(a), by_id(b)
     ids = sorted(i for i in set(x) | set(y) if x.get(i) != y.get(i))
     return "differs: section ids " + ",".join(map(str, ids))
+
+
+# ---------------------------------------------------------------------------------------------
+# A separate observation, never a check: WAT that reassembles to the candidate's module minus a
+# DataCount section. The exact `wat` check is unchanged; this only records, apart from it, the
+# cases where the one difference is a DataCount section that wasm-tools does not write because
+# no instruction needs it (WAT has no syntax to ask for one).
+
+DATACOUNT_OBS = "wat_datacount_normalized"
+
+
+def u32_at(data, pos, end):
+    """(value, next) for a u32 LEB128 of at most 5 bytes inside [pos, end), or None."""
+    value = 0
+    for i in range(5):
+        if pos + i >= end:
+            return None
+        byte = data[pos + i]
+        if i == 4 and byte & 0x70:  # beyond 32 bits, or a sixth byte
+            return None
+        value |= (byte & 0x7F) << (7 * i)
+        if byte < 0x80:
+            return value, pos + i + 1
+    return None
+
+
+def may_use_data_index(code):
+    """Whether the bytes could contain `memory.init` or `data.drop`: the prefix 0xFC followed by
+    sub-opcode 8 or 9 as a u32 LEB128 of any length. Every such instruction has this pattern at its
+    first byte, and every position is scanned, so none is missed. A match elsewhere (inside an
+    immediate) only makes the observation not hold: the scan can refuse, never accept wrongly."""
+    for i, byte in enumerate(code):
+        if byte == 0xFC:
+            r = u32_at(code, i + 1, len(code))
+            if r is not None and r[0] in (8, 9):
+                return True
+    return False
+
+
+def strict_sections(data):
+    """(id, start, end, payload_start) of every section, with each size read as a Wasm u32
+    (`u32_at`: at most 5 bytes, value below 2^32) and every section inside the module; None when
+    the magic, version, any size or any boundary is malformed. Stricter than `sections`, whose
+    `leb` bounds neither the length of a size nor its value."""
+    if data[:8] != b"\x00asm\x01\x00\x00\x00":
+        return None
+    out, pos = [], 8
+    while pos < len(data):
+        r = u32_at(data, pos + 1, len(data))
+        if r is None:
+            return None
+        size, body = r
+        if body + size > len(data):
+            return None
+        out.append((data[pos], pos, body + size, body))
+        pos = body + size
+    return out
+
+
+def datacount_observation(cand, back, validates):
+    """'holds', or 'no: <reason>'. It holds only when all of these hold:
+    - both modules have strict section framing (`strict_sections`): magic and version, every
+      section size a u32 of at most 5 bytes, every section inside the module;
+    - the candidate has exactly one DataCount section (id 12), whose payload is exactly one u32
+      equal to the count of its single data section (id 11), and the reassembled module has none;
+    - every other non-custom section is byte-identical, in the same order;
+    - no code section may use a data index (`may_use_data_index`);
+    - the candidate without its DataCount section validates (`validates(bytes)`)."""
+    cs, bs = strict_sections(cand), strict_sections(back)
+    if cs is None or bs is None:
+        return f"no: malformed section framing in the {'candidate' if cs is None else 'reassembled module'}"
+    if any(sid == 12 for sid, *_ in bs):
+        return "no: the reassembled module has a DataCount section"
+    dcs = [x for x in cs if x[0] == 12]
+    if len(dcs) != 1:
+        return f"no: {len(dcs)} DataCount sections in the candidate"
+    _, dstart, dend, dbody = dcs[0]
+    r = u32_at(cand, dbody, dend)
+    if r is None or r[1] != dend:
+        return "no: malformed DataCount payload"
+    datas = [x for x in cs if x[0] == 11]
+    if len(datas) != 1:
+        return f"no: {len(datas)} data sections in the candidate"
+    n = u32_at(cand, datas[0][3], datas[0][2])
+    if n is None or n[0] != r[0]:
+        return "no: DataCount differs from the data section's count"
+    rest = [cand[a:b] for sid, a, b, _ in cs if sid not in (0, 12)]
+    if rest != [back[a:b] for sid, a, b, _ in bs if sid != 0]:
+        return "no: other sections differ"
+    if any(may_use_data_index(cand[body:end]) for sid, _, end, body in cs if sid == 10):
+        return "no: a code section may use a data index"
+    if not validates(cand[:dstart] + cand[dend:]):
+        return "no: the module without its DataCount section does not validate"
+    return "holds"
 
 
 def same_core(a, b):
@@ -563,12 +659,28 @@ def tally(tag, res, checks, xfail, used, counts, problems):
             problems.append(f"FAIL {tag} {check}: {msg}")
 
 
+def case_class(before, after):
+    """The per-family class of one tested case, from the check counts before and after `tally`.
+
+    `partly-unchecked`: at least one check is unchecked (a recorded reference crash, nothing to
+    compare). Its other checks may still have failed or be expected failures; those stay in the
+    check-level counts. `agree`: every check the case reached passed. `disagree`: otherwise (a
+    failure, an expected failure or an XPASS). Unchecked checks and expected failures are never
+    counted as agreement."""
+    if after["unchecked"] > before["unchecked"]:
+        return "partly-unchecked"
+    if all(after[k] == before[k] for k in ("fail", "xfail", "xpass")):
+        return "agree"
+    return "disagree"
+
+
 CANDIDATE_CHECKS = ("accept", "core", "metadata", "validate", "wat")
 NA = "n/a"  # no reference output to compare with (a recorded reference crash)
 UNSUPPORTED = "unsupported"  # the candidate declined the input as outside its profile
 
 
-def candidate_checks(exe, wt, d, case, rec, tmp, want_wat, wat_args, strict_metadata, unsupported=None):
+def candidate_checks(exe, wt, d, case, rec, tmp, want_wat, wat_args, strict_metadata, unsupported=None,
+                     observe_datacount=False):
     """{check: None (pass) | message (fail)} for one case, or {UNSUPPORTED: message} when the
     candidate declines the input as outside its profile (see --unsupported)."""
     src = d / case["file"]
@@ -625,7 +737,14 @@ def candidate_checks(exe, wt, d, case, rec, tmp, want_wat, wat_args, strict_meta
             if p.returncode != 0:
                 res["wat"] = "wasm-tools parse: " + first_line(p.stderr)
             else:
-                res["wat"] = None if split_custom(back.read_bytes())[0] == core else "WAT reassembles to other sections"
+                back_bytes = back.read_bytes()
+                res["wat"] = None if split_custom(back_bytes)[0] == core else "WAT reassembles to other sections"
+                if observe_datacount and res["wat"] is not None:  # recorded apart; not a check, never a pass
+                    def validates(b):
+                        stripped = tmp / "cand.nodatacount.wasm"
+                        stripped.write_bytes(b)
+                        return wt_validate(wt, stripped, case.get("features")) == "ok"
+                    res["obs:" + DATACOUNT_OBS] = datacount_observation(data, back_bytes, validates)
     return res
 
 
@@ -641,15 +760,16 @@ def cmd_candidate(args):
     problems, used = [], set()
     profile = {}  # per case: "unsupported: <line>" or {check: "pass" | "xfail" | "fail: …"}
     fam_rows = []
+    observed = []  # (case, outcome) of the DataCount observation; never part of the counts
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         for d, meta in fams:
             rec = json.loads((d / "baseline.json").read_text())
-            row = {"cases": 0, "unsupported": 0, "tested": 0, "agree": 0}
+            row = {"cases": 0, "unsupported": 0, "tested": 0, "agree": 0, "unchecked": 0}
             for case in meta["case"]:
                 tag = f"{d.name}/{case['file']}"
                 res = candidate_checks(exe, wt, d, case, rec[case["file"]], tmp, args.wat, args.wat_arg or [],
-                                       args.strict_metadata, unsupported)
+                                       args.strict_metadata, unsupported, args.observe_datacount)
                 checks = CANDIDATE_CHECKS if args.wat else tuple(c for c in CANDIDATE_CHECKS if c != "wat")
                 row["cases"] += 1
                 if UNSUPPORTED in res:
@@ -660,9 +780,14 @@ def cmd_candidate(args):
                     problems += [f"XFAIL-UNSUPPORTED {k[0]} {k[1]}: listed, but the candidate declines the case" for k in listed]
                     continue
                 row["tested"] += 1
-                before = counts["fail"] + counts["xfail"]
+                if "obs:" + DATACOUNT_OBS in res:
+                    observed.append((tag, res["obs:" + DATACOUNT_OBS]))
+                before = dict(counts)
                 tally(tag, res, checks, xfail, used, counts, problems)
-                if counts["fail"] + counts["xfail"] == before:
+                cls = case_class(before, counts)
+                if cls == "partly-unchecked":
+                    row["unchecked"] += 1
+                elif cls == "agree":
                     row["agree"] += 1
                 profile[tag] = {c: ("pass" if res[c] is None else "n/a" if res[c] == NA else "fail: " + res[c])
                                 for c in checks if c in res}
@@ -674,12 +799,19 @@ def cmd_candidate(args):
         print(p)
     if unsupported is not None:
         # The overlap the candidate is actually tested on, apart from what it declines.
-        print("family              cases  unsupported  tested  agree-on-all-checks")
+        print("family              cases  unsupported  tested  agree-on-all-checks  partly-unchecked")
         for name, r in fam_rows:
-            print(f"{name:<20}{r['cases']:>5}{r['unsupported']:>13}{r['tested']:>8}{r['agree']:>21}")
-        tot = {k: sum(r[k] for _, r in fam_rows) for k in ("cases", "unsupported", "tested", "agree")}
-        print(f"{'total':<20}{tot['cases']:>5}{tot['unsupported']:>13}{tot['tested']:>8}{tot['agree']:>21}")
+            print(f"{name:<20}{r['cases']:>5}{r['unsupported']:>13}{r['tested']:>8}{r['agree']:>21}{r['unchecked']:>18}")
+        tot = {k: sum(r[k] for _, r in fam_rows) for k in ("cases", "unsupported", "tested", "agree", "unchecked")}
+        print(f"{'total':<20}{tot['cases']:>5}{tot['unsupported']:>13}{tot['tested']:>8}{tot['agree']:>21}{tot['unchecked']:>18}")
         counts["unsupported-cases"] = tot["unsupported"]
+    if observed:
+        # Separate from every check above: the exact `wat` results and their counts stand as they are.
+        for tag, outcome in observed:
+            print(f"observation {DATACOUNT_OBS} {tag}: {outcome}")
+        held = sum(o == "holds" for _, o in observed)
+        print(f"observation {DATACOUNT_OBS}: holds on {held} of {len(observed)} cases whose `wat` check "
+              "failed; this is not a `wat` pass and changes no count")
     if args.profile_out:
         pathlib.Path(args.profile_out).write_text(json.dumps(profile, indent=1, sort_keys=True) + "\n")
     print(" ".join(f"{k}={v}" for k, v in counts.items()))
@@ -690,7 +822,7 @@ def cmd_candidate(args):
 # Self test: the comparisons must notice wrong records and wrong expectations.
 
 
-def cmd_selftest(_args):
+def cmd_selftest(args):
     fams = load_families()
     checked = 0
     for d, meta in fams:
@@ -729,8 +861,136 @@ def cmd_selftest(_args):
     sample = b"\x00asm\x01\x00\x00\x00" + b"\x00\x05\x04name" + b"\x01\x04\x01\x60\x00\x00"
     core, custom = split_custom(sample)
     assert core == b"\x00asm\x01\x00\x00\x00\x01\x04\x01\x60\x00\x00" and custom[0][0] == "name"
-    print(f"selftest ok: {checked} cases")
+    # Per-case classification: tally, then case_class, on synthetic candidate results.
+    def classify(res, xf):
+        counts = {"pass": 0, "xfail": 0, "fail": 0, "xpass": 0, "unchecked": 0}
+        with contextlib.redirect_stdout(io.StringIO()):
+            tally("f/c.wax", res, CANDIDATE_CHECKS, xf, set(), counts, [])
+        return case_class(dict.fromkeys(counts, 0), counts), counts
+    ok = dict.fromkeys(CANDIDATE_CHECKS)
+    wat_listed = {("f/c.wax", "wat"): "limit"}
+    for name, res, xf, want_cls, want in [
+        ("all pass", ok, {}, "agree", {"pass": 5}),
+        ("expected failure", dict(ok, wat="differs"), wat_listed, "disagree", {"pass": 4, "xfail": 1}),
+        ("XPASS", ok, wat_listed, "disagree", {"pass": 4, "xpass": 1}),
+        ("failure", dict(ok, core="differs"), {}, "disagree", {"pass": 4, "fail": 1}),
+        ("unchecked", dict(ok, core=NA, metadata=NA, wat=NA), {}, "partly-unchecked", {"pass": 2, "unchecked": 3}),
+        ("unchecked and failure", dict(ok, core=NA, validate="invalid"), {}, "partly-unchecked",
+         {"pass": 3, "fail": 1, "unchecked": 1}),
+        ("unchecked and expected failure", dict(ok, core=NA, wat="differs"), wat_listed, "partly-unchecked",
+         {"pass": 3, "xfail": 1, "unchecked": 1}),
+        ("not reached", {"accept": "differs"}, {}, "disagree", {"fail": 1}),
+    ]:
+        cls, counts = classify(res, xf)
+        got = {k: v for k, v in counts.items() if v}
+        if (cls, got) != (want_cls, want):
+            print(f"FAIL selftest: classification of '{name}': {cls} {got}, expected {want_cls} {want}")
+            return 1
+    n_obs = selftest_datacount()
+    if n_obs is None:
+        return 1
+    msg = f"selftest ok: {checked} cases, 8 classification cases, {n_obs} DataCount controls"
+    if args.with_wasm_tools:
+        n_wt = selftest_datacount_wasm_tools()
+        if n_wt is None:
+            return 1
+        msg += f", {n_wt} DataCount controls with the pinned wasm-tools"
+    print(msg)
     return 0
+
+
+def dc_sec(sid, payload, size=None):
+    """A section; its size is `payload`'s length unless `size` (raw LEB128 bytes) is given."""
+    return bytes([sid]) + (size if size is not None else bytes([len(payload)])) + payload
+
+
+def dc_module(code=b"", datacount=(1,), types=b"\x01\x60\x00\x00", type_size=None):
+    """A () -> () function with body `code`, one memory, one passive data segment "a", and one
+    DataCount section per entry of `datacount` (a count, or a raw payload as bytes). Written byte
+    by byte; every payload here is under 128 bytes."""
+    body = b"\x00" + code + b"\x0b"
+    dcs = b"".join(dc_sec(12, d if isinstance(d, bytes) else bytes([d])) for d in datacount)
+    return (b"\x00asm\x01\x00\x00\x00" + dc_sec(1, types, type_size) + dc_sec(3, b"\x01\x00")
+            + dc_sec(5, b"\x01\x00\x01") + dcs + dc_sec(10, b"\x01" + bytes([len(body)]) + body)
+            + dc_sec(11, b"\x01\x01\x01a"))
+
+
+def selftest_datacount():
+    """Positive and negative controls for `datacount_observation`, without any tool: the
+    validator is a stub, so these test the structural conditions only. The number of controls, or
+    None after printing the first failure."""
+    yes, no = (lambda b: True), (lambda b: False)
+    plain, stripped = dc_module(), dc_module(datacount=())
+    drop = b"\xfc\x09\x00"
+    controls = [
+        # (name, candidate, reassembled, validator, expected outcome prefix)
+        ("positive: only an unneeded DataCount differs", plain, stripped, yes, "holds"),
+        ("positive: a type section size padded to 5 bytes (a valid u32)",
+         dc_module(type_size=b"\x84\x80\x80\x80\x00"), dc_module(datacount=(), type_size=b"\x84\x80\x80\x80\x00"),
+         yes, "holds"),
+        ("candidate section size in 6 bytes (overlong u32)", dc_module(type_size=b"\x84\x80\x80\x80\x80\x00"),
+         stripped, yes, "no: malformed section framing in the candidate"),
+        ("reassembled section size in 6 bytes (overlong u32)", plain,
+         dc_module(datacount=(), type_size=b"\x84\x80\x80\x80\x80\x00"), yes,
+         "no: malformed section framing in the reassembled module"),
+        ("candidate section size past the end", dc_module(type_size=b"\x7f"), stripped, yes,
+         "no: malformed section framing in the candidate"),
+        ("truncated candidate", plain[:-1], stripped, yes, "no: malformed section framing in the candidate"),
+        ("bad magic", b"\x00asn" + plain[4:], stripped, yes, "no: malformed section framing in the candidate"),
+        ("data.drop", dc_module(drop), dc_module(drop, datacount=()), yes, "no: a code section may use"),
+        ("data.drop, sub-opcode in 3 bytes", dc_module(b"\xfc\x89\x80\x00\x00"),
+         dc_module(b"\xfc\x89\x80\x00\x00", datacount=()), yes, "no: a code section may use"),
+        ("memory.init", dc_module(b"\x41\x00\x41\x00\x41\x00\xfc\x08\x00\x00"),
+         dc_module(b"\x41\x00\x41\x00\x41\x00\xfc\x08\x00\x00", datacount=()), yes, "no: a code section may use"),
+        ("two DataCount sections", dc_module(datacount=(1, 1)), stripped, yes, "no: 2 DataCount"),
+        ("DataCount payload with a trailing byte", dc_module(datacount=(b"\x01\x00",)), stripped, yes,
+         "no: malformed DataCount payload"),
+        ("DataCount payload overlong", dc_module(datacount=(b"\x81\x80\x80\x80\x80\x00",)), stripped, yes,
+         "no: malformed DataCount payload"),
+        ("DataCount not equal to the data count", dc_module(datacount=(2,)), stripped, yes, "no: DataCount differs"),
+        ("another section differs", plain, dc_module(datacount=(), types=b"\x01\x60\x00\x01\x7f"), yes,
+         "no: other sections differ"),
+        ("reassembled module keeps a DataCount", plain, plain, yes, "no: the reassembled module has"),
+        ("candidate without a DataCount", stripped, stripped, yes, "no: 0 DataCount"),
+        ("validator refuses the stripped module", plain, stripped, no,
+         "no: the module without its DataCount section does not validate"),
+    ]
+    for name, cand, back, val, want in controls:
+        got = datacount_observation(cand, back, val)
+        if not got.startswith(want):
+            print(f"FAIL selftest: DataCount control '{name}': {got!r}, expected {want!r}")
+            return None
+    return len(controls)
+
+
+def selftest_datacount_wasm_tools():
+    """The controls that need the pinned wasm-tools (`selftest --with-wasm-tools`; required there,
+    never skipped): the validator side condition is real. The number of controls, or None after
+    printing the first failure."""
+    _, wt_sha, wt = wasm_tools_pin()
+    wt = require_tool(wt, wt_sha, "tools/wasm-tools/tests/fetch-pins.sh wasm-tools")
+
+    def validates(b):
+        with tempfile.TemporaryDirectory() as t:
+            f = pathlib.Path(t) / "m.wasm"
+            f.write_bytes(b)
+            return wt_validate(wt, f, None) == "ok"
+
+    drop = b"\xfc\x09\x00"
+    controls = [
+        ("the positive control holds with the real validator",
+         datacount_observation(dc_module(), dc_module(datacount=()), validates) == "holds"),
+        ("the positive module validates with its DataCount", validates(dc_module())),
+        ("data.drop validates with its DataCount", validates(dc_module(drop))),
+        ("data.drop without DataCount is refused", not validates(dc_module(drop, datacount=()))),
+        ("memory.init without DataCount is refused",
+         not validates(dc_module(b"\x41\x00\x41\x00\x41\x00\xfc\x08\x00\x00", datacount=()))),
+    ]
+    for name, ok in controls:
+        if not ok:
+            print(f"FAIL selftest: DataCount control with wasm-tools: {name}")
+            return None
+    return len(controls)
 
 
 DOC = REPO / "docs/projects/wasm-wax-conformance.md"
@@ -788,7 +1048,9 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("fetch")
     sub.add_parser("lint")
-    sub.add_parser("selftest")
+    st = sub.add_parser("selftest")
+    st.add_argument("--with-wasm-tools", action="store_true",
+                    help="also run the DataCount controls that need the pinned wasm-tools validator")
     rp = sub.add_parser("report")
     rp.add_argument("--check", action="store_true", help="fail when the doc's generated block is stale")
     rp.add_argument("--write", action="store_true", help="rewrite the doc's generated block")
@@ -806,6 +1068,10 @@ def main():
                    help="a candidate that exits non-zero with a stderr line matching REGEX declines the case "
                         "as outside its profile: counted as unsupported, never as a pass or an agreeing rejection")
     c.add_argument("--profile-out", metavar="FILE", help="write each case's outcome (unsupported or per check) as JSON")
+    c.add_argument("--observe-datacount", action="store_true",
+                   help=f"with --wat, also print the separate {DATACOUNT_OBS} observation for each case whose "
+                        "WAT reassembles to other sections; it is not a check and changes no count, profile "
+                        "or exit status")
     args = ap.parse_args()
     try:
         if args.cmd == "report" and args.write:

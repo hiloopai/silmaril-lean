@@ -11,6 +11,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.PwLowerAt.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.DLowerAt.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LFnLower.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BTreePipeline.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.GlobalConstRoundTrip.Thms
 
 @[expose] public section
 
@@ -80,5 +81,22 @@ theorem bytesClosed_lMod (f : LFn) (hwr : ∀ w ∈ f.ws, w.2.NoRot)
 theorem bytesClosed_bMod (t : Silmaril.Wasm.IntType) (e : BTree) (hr : e.NoRot = true)
     (hd : e.depth ≤ 99998) : BytesClosed (bMod t e) :=
   bytesClosed_of_pipeline (pipeline_bt t e hr (by unfold Lower.dispatchFuel; omega))
+
+/-- The exported `i32` function reading one immutable `i32` constant global. No premise. -/
+theorem bytesClosed_gConstI32 (b : BitVec 32) : BytesClosed (gConstI32 b) :=
+  bytesClosed_of_pipeline (gConstI32_pipeline b)
+
+/-- **Positive byte closure** for the global-constant module: the production encoder succeeds
+with some `bs`, and every decoder-accepted encoding compiles back and re-encodes to exactly
+`.ok bs`, its canonical form `some bs`. No premise. -/
+theorem gConstI32_bytesClosed_encoded (b : BitVec 32) :
+    ∃ bs, Silmaril.Wasm.Binaryen.Exe.encodeModule? (gConstI32 b) = .ok bs ∧
+      ∀ bytes : ByteArray, Silmaril.Wasm.Binary.Core.Decode.decodeModule bytes = .ok (gConstI32 b) →
+        ∃ d s p, Convert.decompileBytes bytes = .ok d ∧ Render.render d = .ok s ∧
+          parseString s = .ok p ∧ compileCore p = .ok (gConstI32 b) ∧
+          (compileCore p >>= Silmaril.Wasm.Binaryen.Exe.encodeModule?) = .ok bs ∧
+          Silmaril.Wasm.Binary.Core.canonical? bytes = some bs :=
+  let ⟨bs, _, _, he, _⟩ := gConstI32_bytes_roundTrip b
+  ⟨bs, he, fun _ hb => bytesClosed_encoded (bytesClosed_gConstI32 b) hb he⟩
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

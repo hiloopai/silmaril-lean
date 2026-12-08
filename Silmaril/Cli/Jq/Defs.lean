@@ -754,6 +754,10 @@ structure Backend : Type 1 where
   engine invokes `runFilter` per value and excludes `input`/`inputs` pull. -/
   runFilterStream : Option
     (Compiled → Val → List (InputEvent Val) → FilterOutcome Val × List (InputEvent Val)) := none
+  /-- Conservative predicate returning `false` only when the compiled filter is guaranteed
+  not to invoke `input`/`inputs`. Under `-n`, when `false`, input files/stdin are not
+  loaded or decoded (preserving lazy `-n` behavior for plain non-pulling filters). -/
+  usesStreamPull : Compiled → Bool := fun _ => true
   /-- Format one output value into bytes under the normalized `OutputMode`
   (including raw string emission, `--raw-output0` NUL check, `--seq` RS prefix, and separator). -/
   formatValue : OutputMode → Val → Except String Bytes
@@ -959,23 +963,29 @@ def execRunPlanWith (B : Backend) (read : String → Option Bytes) (jqColors : O
           match plan.inputMode with
           | .nullInput _ _ _ _ _ =>
             match B.runFilterStream with
+            | some f =>
+              if B.usesStreamPull compiled then
+                match loadInputSources read stdinBytes plan.inputSources with
+                | .error msg => { stderr := colorWarn ++ utf8 msg, exit := 2 }
+                | .ok sources =>
+                  match B.readInputs plan.inputMode.pullMode sources with
+                  | .error msg => { stderr := colorWarn ++ utf8 msg, exit := 2 }
+                  | .ok events =>
+                    let (res, _) := f compiled B.nullVal events
+                    let (outB, errB, ret, _) := processOutcome B plan.outputMode res
+                    { stdout := outB
+                      stderr := colorWarn ++ errB
+                      exit := computeExitCode plan.exitStatus ret .none }
+              else
+                let (outB, errB, ret, _) := processOne B plan.outputMode compiled B.nullVal
+                { stdout := outB
+                  stderr := colorWarn ++ errB
+                  exit := computeExitCode plan.exitStatus ret .none }
             | none =>
               let (outB, errB, ret, _) := processOne B plan.outputMode compiled B.nullVal
               { stdout := outB
                 stderr := colorWarn ++ errB
                 exit := computeExitCode plan.exitStatus ret .none }
-            | some f =>
-              match loadInputSources read stdinBytes plan.inputSources with
-              | .error msg => { stderr := colorWarn ++ utf8 msg, exit := 2 }
-              | .ok sources =>
-                match B.readInputs plan.inputMode.pullMode sources with
-                | .error msg => { stderr := colorWarn ++ utf8 msg, exit := 2 }
-                | .ok events =>
-                  let (res, _) := f compiled B.nullVal events
-                  let (outB, errB, ret, _) := processOutcome B plan.outputMode res
-                  { stdout := outB
-                    stderr := colorWarn ++ errB
-                    exit := computeExitCode plan.exitStatus ret .none }
           | _ =>
             match loadInputSources read stdinBytes plan.inputSources with
             | .error msg => { stderr := colorWarn ++ utf8 msg, exit := 2 }

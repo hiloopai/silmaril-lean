@@ -273,6 +273,14 @@ variable {V : Type} [JsonCarrier V]
     eval env (.binOp .mul lhs rhs) v =
       (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .mul a b)) := rfl
 
+@[jq_eval] theorem eval_binOp_div_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .div lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .div a b)) := rfl
+
+@[jq_eval] theorem eval_binOp_mod_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.binOp .mod lhs rhs) v =
+      (eval env lhs v).bind (fun a => (eval env rhs v).bind (fun b => evalBinOpVal .mod a b)) := rfl
+
 @[jq_eval] theorem eval_neg_step (env : Env V) (inner : Expr) (v : V) :
     eval env (.neg inner) v =
       (eval env inner v).bind (fun x =>
@@ -284,10 +292,54 @@ variable {V : Type} [JsonCarrier V]
     eval env (.select pred) v =
       (eval env pred v).bind (fun b => if isFalsy b then Outcome.empty else Outcome.pure v) := rfl
 
-@[jq_eval] theorem eval_builtin_0_step (env : Env V) (name : String) (v : V) :
-    eval env (.builtin name []) v = evalNullaryBuiltin name v := rfl
+@[jq_eval] theorem eval_defFunc_step (env : Env V) (name : String) (params : List Param)
+    (body rest : Expr) (v : V) :
+    eval env (.defFunc name params body rest) v =
+      eval (env.bindFunc name params body) rest v := rfl
 
-@[jq_eval] theorem eval_builtin_map_step (env : Env V) (arg : Expr) (v : V) :
+@[jq_eval] theorem eval_breakLabel_step (env : Env V) (name : String) (v : V) :
+    eval env (.breakLabel name) v = Outcome.fail (.breakLabel name) := rfl
+
+@[jq_eval] theorem eval_label_step (env : Env V) (name : String) (body : Expr) (v : V) :
+    eval env (.label name body) v =
+      let res := eval env body v
+      match res.error? with
+      | some (.breakLabel bname) =>
+        if bname == name then Outcome.ok res.outputs else res
+      | _ => res := rfl
+
+theorem eval_builtin_0_eq (env : Env V) (name : String) (v : V) :
+    eval env (.builtin name []) v =
+      match env.lookupFunc? name 0 with
+      | some (.mk fnName [] body capVars capFuncs) =>
+        let selfClosure := FuncClosure.mk fnName [] body capVars capFuncs
+        evalFuel (defaultCallFuel - 1)
+          { bindings := capVars, funcs := selfClosure :: capFuncs } body v
+      | _ =>
+        if name == "recurse" then Outcome.ok (recurseValues v)
+        else evalNullaryBuiltin name v := rfl
+
+@[jq_eval] theorem eval_builtin_0_step (env : Env V) (name : String) (v : V)
+    (h : env.funcs = []) :
+    eval env (.builtin name []) v =
+      if name == "recurse" then Outcome.ok (recurseValues v)
+      else evalNullaryBuiltin name v := by
+  cases env with
+  | mk bs fs =>
+    simp only at h
+    subst h
+    rfl
+
+@[jq_eval] theorem eval_userFunc_0_step (env : Env V) (name fnName : String) (body : Expr)
+    (capVars : List (String × V)) (capFuncs : List (FuncClosure V)) (v : V)
+    (h : env.lookupFunc? name 0 = some (.mk fnName [] body capVars capFuncs)) :
+    eval env (.builtin name []) v =
+      evalFuel (defaultCallFuel - 1)
+        { bindings := capVars, funcs := .mk fnName [] body capVars capFuncs :: capFuncs } body v := by
+  rw [eval_builtin_0_eq, h]
+
+@[jq_eval] theorem eval_builtin_map_step (env : Env V) (arg : Expr) (v : V)
+    (h : env.funcs = []) :
     eval env (.builtin "map" [arg]) v =
       let elems := evalIterVal v false
       match elems.error? with
@@ -296,9 +348,15 @@ variable {V : Type} [JsonCarrier V]
         let mapped := Outcome.flatMapList (eval env arg) elems.outputs
         match mapped.error? with
         | some e => Outcome.fail e
-        | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs) := rfl
+        | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs) := by
+  cases env with
+  | mk bs fs =>
+    simp only at h
+    subst h
+    rfl
 
-@[jq_eval] theorem eval_builtin_has_step (env : Env V) (arg : Expr) (v : V) :
+@[jq_eval] theorem eval_builtin_has_step (env : Env V) (arg : Expr) (v : V)
+    (h : env.funcs = []) :
     eval env (.builtin "has" [arg]) v =
       (eval env arg v).bind (fun k =>
         match JsonCarrier.view v, JsonCarrier.view k with
@@ -308,15 +366,260 @@ variable {V : Type} [JsonCarrier V]
           let ok := idx ≥ 0 && idx < Int.ofNat xs.length
           Outcome.pure (JsonCarrier.mkBool ok)
         | _, _ =>
-          Outcome.fail (.typeError s!"Cannot check whether {typeName v} has a {typeName k} key")) :=
-  rfl
+          Outcome.fail (.typeError s!"Cannot check whether {typeName v} has a {typeName k} key")) := by
+  cases env with
+  | mk bs fs =>
+    simp only at h
+    subst h
+    rfl
 
-@[jq_eval] theorem eval_builtin_error1_step (env : Env V) (arg : Expr) (v : V) :
+@[jq_eval] theorem eval_builtin_error1_step (env : Env V) (arg : Expr) (v : V)
+    (h : env.funcs = []) :
     eval env (.builtin "error" [arg]) v =
       (eval env arg v).bind (fun msgVal =>
         match JsonCarrier.view msgVal with
         | .string s => Outcome.fail (.userError s)
-        | _ => Outcome.fail (.userError (typeName msgVal))) := rfl
+        | _ => Outcome.fail (.userError (typeName msgVal))) := by
+  cases env with
+  | mk bs fs =>
+    simp only at h
+    subst h
+    rfl
+
+theorem eval_builtin_1_eq (env : Env V) (name : String) (arg : Expr) (v : V) :
+    eval env (.builtin name [arg]) v =
+      match env.lookupFunc? name 1 with
+      | some (.mk fnName [.val vname] body capVars capFuncs) =>
+        let selfClosure := FuncClosure.mk fnName [.val vname] body capVars capFuncs
+        let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
+        (eval env arg v).bind fun u =>
+          evalFuel (defaultCallFuel - 1) (calleeBase.bind vname u) body v
+      | some (.mk fnName [.filter pname] body capVars capFuncs) =>
+        let selfClosure := FuncClosure.mk fnName [.filter pname] body capVars capFuncs
+        let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
+        evalFuel (defaultCallFuel - 1) (calleeBase.bindFilterParam pname arg env) body v
+      | some _ => Outcome.fail (.typeError "function arity mismatch")
+      | none =>
+        match name with
+        | "has" =>
+          (eval env arg v).bind fun k =>
+            match JsonCarrier.view v, JsonCarrier.view k with
+            | .object kvs, .string s => Outcome.pure (JsonCarrier.mkBool (hasAssoc kvs s))
+            | .array xs, .number n =>
+              let idx := Num.truncInt n
+              let ok := idx ≥ 0 && idx < Int.ofNat xs.length
+              Outcome.pure (JsonCarrier.mkBool ok)
+            | _, _ =>
+              Outcome.fail (.typeError s!"Cannot check whether {typeName v} has a {typeName k} key")
+        | "map" =>
+          let elems := evalIterVal v false
+          match elems.error? with
+          | some e => Outcome.fail e
+          | none =>
+            let mapped := Outcome.flatMapList (eval env arg) elems.outputs
+            match mapped.error? with
+            | some e => Outcome.fail e
+            | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs)
+        | "first" =>
+          let res := eval env arg v
+          match res.outputs with
+          | x :: _ => Outcome.pure x
+          | [] =>
+            match res.error? with
+            | some e => Outcome.fail e
+            | none => Outcome.empty
+        | "last" =>
+          let res := eval env arg v
+          match res.error? with
+          | some e => Outcome.fail e
+          | none =>
+            match res.outputs.getLast? with
+            | some x => Outcome.pure x
+            | none => Outcome.empty
+        | "error" =>
+          (eval env arg v).bind fun msgVal =>
+            match JsonCarrier.view msgVal with
+            | .string s => Outcome.fail (.userError s)
+            | _ => Outcome.fail (.userError (typeName msgVal))
+        | "path" =>
+          let res := evalPathsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val) env arg v
+          match res.error? with
+          | some e => { outputs := res.outputs.map (fun (p, _) => jqPathToJson p), error? := some e }
+          | none => Outcome.ok (res.outputs.map (fun (p, _) => jqPathToJson p))
+        | "del" =>
+          let res := evalPathsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val) env arg v
+          match res.error? with
+          | some e => Outcome.fail e
+          | none => delPaths v (res.outputs.map Prod.fst)
+        | "getpath" =>
+          (eval env arg v).bind fun pVal =>
+            match jqPathOfJson? pVal with
+            | some p => getPath v p
+            | none => Outcome.fail (.typeError "Path must be specified as an array")
+        | "delpaths" =>
+          (eval env arg v).bind fun psVal =>
+            match JsonCarrier.view psVal with
+            | .array items =>
+              match items.mapM jqPathOfJson? with
+              | some ps => delPaths v ps
+              | none => Outcome.fail (.typeError "Paths must be specified as an array of arrays")
+            | _ => Outcome.fail (.typeError "Paths must be specified as an array")
+        | "recurse" =>
+          runRecurse1 (eval env arg) defaultCallFuel v
+        | _ => Outcome.fail (.unknownBuiltin name 1) := rfl
+
+@[jq_eval] theorem eval_userFunc_val1_step (env : Env V) (name fnName vname : String)
+    (body argExpr : Expr) (capVars : List (String × V)) (capFuncs : List (FuncClosure V)) (v : V)
+    (h : env.lookupFunc? name 1 = some (.mk fnName [.val vname] body capVars capFuncs)) :
+    eval env (.builtin name [argExpr]) v =
+      (eval env argExpr v).bind (fun u =>
+        evalFuel (defaultCallFuel - 1)
+          ((Env.mk capVars (.mk fnName [.val vname] body capVars capFuncs :: capFuncs)).bind vname u)
+          body v) := by
+  rw [eval_builtin_1_eq, h]
+
+@[jq_eval] theorem eval_userFunc_filter1_step (env : Env V) (name fnName pname : String)
+    (body argExpr : Expr) (capVars : List (String × V)) (capFuncs : List (FuncClosure V)) (v : V)
+    (h : env.lookupFunc? name 1 = some (.mk fnName [.filter pname] body capVars capFuncs)) :
+    eval env (.builtin name [argExpr]) v =
+      evalFuel (defaultCallFuel - 1)
+        ((Env.mk capVars (.mk fnName [.filter pname] body capVars capFuncs :: capFuncs)).bindFilterParam
+          pname argExpr env)
+        body v := by
+  rw [eval_builtin_1_eq, h]
+
+@[jq_eval] theorem eval_update_pipe_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.update .pipe lhs rhs) v =
+      let pathRes :=
+        evalPathsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val) env lhs v
+      match pathRes.error? with
+      | some e => Outcome.fail e
+      | none =>
+        applyPipeUpdates (fun cur => eval env rhs cur) v (pathRes.outputs.map Prod.fst) [] := rfl
+
+@[jq_eval] theorem eval_update_set_step (env : Env V) (lhs rhs : Expr) (v : V) :
+    eval env (.update .set lhs rhs) v =
+      let pathRes :=
+        evalPathsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val) env lhs v
+      match pathRes.error? with
+      | some e => Outcome.fail e
+      | none =>
+        (eval env rhs v).bind fun newVal =>
+          applySetPaths v (pathRes.outputs.map Prod.fst) newVal := rfl
+
+@[jq_eval] theorem evalPathsWith_identity_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (env : Env V) (v : V) :
+    evalPathsWith invokeFn env .identity v = Outcome.pure ([], v) := rfl
+
+@[jq_eval] theorem evalPathsWith_field_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+    (env : Env V) (target : Expr) (name : String) (opt : Bool) (v : V) :
+    evalPathsWith invokeFn env (.field target name opt) v =
+      (evalPathsWith invokeFn env target v).bind (fun (p, t) =>
+        (indexField t name opt).bind (fun child => Outcome.pure (p ++ [.field name], child))) := rfl
+
+@[jq_eval] theorem evalPathsWith_slice_some_some_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+    (env : Env V) (target s e : Expr) (opt : Bool) (v : V) :
+    evalPathsWith invokeFn env (.slice target (some s) (some e) opt) v =
+      (evalPathsWith invokeFn env target v).bind (fun (p, t) =>
+        (evalWithCall invokeFn env s v).bind (fun sv =>
+          (evalWithCall invokeFn env e v).bind (fun ev =>
+            let sNum? := match JsonCarrier.view sv with
+              | .null => some none
+              | .number n => some (some n)
+              | _ => none
+            let eNum? := match JsonCarrier.view ev with
+              | .null => some none
+              | .number n => some (some n)
+              | _ => none
+            match sNum?, eNum? with
+            | some sn?, some en? =>
+              (evalSliceVals t (some sv) (some ev) opt).bind (fun sliced =>
+                Outcome.pure (p ++ [.slice sn? en?], sliced))
+            | _, _ =>
+              if opt then Outcome.empty
+              else Outcome.fail (.typeError "Start and end indices of a slice must be numbers")))) :=
+  rfl
+
+@[jq_eval] theorem evalPathsWith_iter_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V)
+    (env : Env V) (target : Expr) (opt : Bool) (v : V) :
+    evalPathsWith invokeFn env (.iter target opt) v =
+      (evalPathsWith invokeFn env target v).bind (fun (p, t) =>
+        match JsonCarrier.view t with
+        | .array elems => Outcome.ok (iterArrayPaths p 0 elems)
+        | .object kvs =>
+          Outcome.ok ((normalizeEntries kvs).map fun (k, val) => (p ++ [.field k], val))
+        | _ =>
+          if opt then Outcome.empty
+          else Outcome.fail (.typeError s!"Cannot iterate over {typeName t}")) := rfl
+
+@[jq_eval] theorem evalPathsWith_recurse_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (env : Env V) (v : V) :
+    evalPathsWith invokeFn env (.builtin "recurse" []) v = Outcome.ok (recursePaths v) := rfl
+
+@[jq_eval] theorem eval_builtin_path_step (env : Env V) (arg : Expr) (v : V)
+    (h : env.funcs = []) :
+    eval env (.builtin "path" [arg]) v =
+      let res :=
+        evalPathsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val) env arg v
+      match res.error? with
+      | some e => { outputs := res.outputs.map (fun (p, _) => jqPathToJson p), error? := some e }
+      | none => Outcome.ok (res.outputs.map (fun (p, _) => jqPathToJson p)) := by
+  cases env with
+  | mk bs fs =>
+    simp only at h
+    subst h
+    rfl
+
+@[jq_eval] theorem evalFuel_identity_step (fuel : Nat) (env : Env V) (v : V) :
+    evalFuel fuel env .identity v = Outcome.pure v := by
+  cases fuel <;> rfl
+
+@[jq_eval] theorem evalFuel_lit_step (fuel : Nat) (env : Env V) (l : Literal) (v : V) :
+    evalFuel fuel env (.lit l) v = Outcome.pure (evalLiteral l) := by
+  cases fuel <;> rfl
+
+@[jq_eval] theorem evalFuel_var_step (fuel : Nat) (env : Env V) (name : String) (v : V) :
+    evalFuel fuel env (.var name) v =
+      match env.lookup? name with
+      | some val => Outcome.pure val
+      | none => Outcome.fail (.unboundVar name) := by
+  cases fuel <;> rfl
+
+@[jq_eval] theorem evalFuel_pipe_step (fuel : Nat) (env : Env V) (lhs rhs : Expr) (v : V) :
+    evalFuel fuel env (.pipe lhs rhs) v =
+      (evalFuel fuel env lhs v).bind (evalFuel fuel env rhs) := by
+  cases fuel <;> rfl
+
+@[jq_eval] theorem evalFuel_binOp_add_step (fuel : Nat) (env : Env V) (lhs rhs : Expr) (v : V) :
+    evalFuel fuel env (.binOp .add lhs rhs) v =
+      (evalFuel fuel env lhs v).bind (fun a =>
+        (evalFuel fuel env rhs v).bind (fun b => evalBinOpVal .add a b)) := by
+  cases fuel <;> rfl
+
+@[jq_eval] theorem bindFuncArgsWith_nil_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (callerEnv calleeEnv : Env V) (v : V) :
+    bindFuncArgsWith invokeFn callerEnv [] [] calleeEnv v = Outcome.pure calleeEnv := rfl
+
+@[jq_eval] theorem bindFuncArgsWith_val_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (callerEnv calleeEnv : Env V)
+    (vname : String) (ps : List Param) (argExpr : Expr) (rest : List Expr) (v : V) :
+    bindFuncArgsWith invokeFn callerEnv (.val vname :: ps) (argExpr :: rest) calleeEnv v =
+      (evalWithCall invokeFn callerEnv argExpr v).bind (fun u =>
+        bindFuncArgsWith invokeFn callerEnv ps rest (calleeEnv.bind vname u) v) := rfl
+
+@[jq_eval] theorem bindFuncArgsWith_filter_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (callerEnv calleeEnv : Env V)
+    (pname : String) (ps : List Param) (argExpr : Expr) (rest : List Expr) (v : V) :
+    bindFuncArgsWith invokeFn callerEnv (.filter pname :: ps) (argExpr :: rest) calleeEnv v =
+      bindFuncArgsWith invokeFn callerEnv ps rest
+        (calleeEnv.bindFilterParam pname argExpr callerEnv) v := rfl
+
+@[jq_eval] theorem evalWithCall_lit_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (env : Env V) (l : Literal) (v : V) :
+    evalWithCall invokeFn env (.lit l) v = Outcome.pure (evalLiteral l) := rfl
 
 @[jq_eval] theorem evalObjEntries_nil_step (env : Env V) (v : V)
     (partials : List (List (String × V))) :
@@ -354,8 +657,17 @@ end EvalSteps
 attribute [jq_eval]
   Outcome.ok Outcome.pure Outcome.empty Outcome.fail
   Outcome.append Outcome.flatMapList Outcome.bind Outcome.suppressError
-  Env.empty Env.lookup? Env.bind Env.extend
+  Env.empty Env.lookup? Env.bind Env.extend Env.bindFunc Env.bindFilterParam Env.lookupFunc?
   runReduceEnvs runReduceLoop runForeachEnvs runForeachLoop
+  PathSeg.toJson PathSeg.ofJson? PathSeg.cmp PathSeg.cmpOptNum jqPathToJson jqPathOfJson?
+  sliceBounds spliceList
+  cmpJqPath insertPathDesc sortPathsDesc setListAt removeListAt removeAssoc
+  getPath setPath delPath delPaths delPaths.go
+  applyPipeUpdates applySetPaths applyBinUpdatePaths applyDefinedOrPaths iterArrayPaths
+  recursePathsFuel recurseArrayPathsFuel recurseObjPathsFuel recursePaths recurseValues
+  runRecurse1 runRecurse2
+  evalFormat formatText formatJson formatJsonFuel formatJsonListFuel formatJsonObjFuel
+  formatNum formatJsonString htmlEscape
   Option.getD
   evalLiteral isFalsy typeName typeRank
   indexField indexInt indexByValue evalIterVal evalSliceVals evalBinOpVal evalNullaryBuiltin
@@ -364,7 +676,9 @@ attribute [jq_eval]
   sortStrings insertStringSorted sortEntries insertEntrySorted
   compareVal compareValFuel compareListFuel compareStringLists eqVal defaultValueDepth
   Num.ofInt Num.ofNat Num.neg Num.abs Num.scalePow10 Num.cmp Num.equiv
-  Num.add Num.sub Num.mul Num.truncInt Num.floorInt Num.ceilInt
+  Num.add Num.sub Num.mul Num.div? Num.divFracLoop Num.defaultDivPrecision Num.mod?
+  Num.truncInt Num.floorInt Num.ceilInt
+  splitStringOn splitStringOn.go dropPrefixChars
   LawfulJsonCarrier.view_mkNull LawfulJsonCarrier.view_mkBool
   LawfulJsonCarrier.view_mkString LawfulJsonCarrier.view_mkArray
 

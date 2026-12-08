@@ -99,7 +99,7 @@ def localResources (names : Composite.Names) : Assertion GF Phase :=
   | .closed => caller names
 
 def post (names : Composite.Names) : Assertion GF Phase :=
-  fun pos => iprop(⌜pos.slot = 0 ∧ pos.target = done ∧ pos.source = done ∧
+  fun pos => iprop(⌜pos.phase = .closed ∧ pos.slot = 0 ∧ pos.target = done ∧ pos.source = done ∧
       Source.StateWF pos.target.state ∧ Source.StateWF pos.source.state ∧
       CallResource.Public.Dead pos.target.state pos.source.state protector⌝ ∗
     Results names.borrow.tags names.publicCalls [.integer 0] [.integer 0] ∗ caller names)
@@ -114,7 +114,7 @@ def framedPosition (phase : Phase) (pool : Example18.Pool) : Position Phase :=
   fillPosition [callerFrame] [callerFrame] (position phase pool)
 
 def framedPost (names : Composite.Names) : Assertion GF Phase :=
-  fun pos => iprop(⌜pos.slot = 0 ∧ pos.target = fillPool [callerFrame] 0 done ∧
+  fun pos => iprop(⌜pos.phase = .closed ∧ pos.slot = 0 ∧ pos.target = fillPool [callerFrame] 0 done ∧
       pos.source = fillPool [callerFrame] 0 done ∧
       Source.StateWF pos.target.state ∧ Source.StateWF pos.source.state ∧
       CallResource.Public.Dead pos.target.state pos.source.state protector⌝ ∗

@@ -8,7 +8,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeCode.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.LowerLitI64.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Literal.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeEntry.Thms
-import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeCode
+import Silmaril.Wasm.Wax.Full.Compile.Lower.Total.Thms
 
 @[expose] public section
 
@@ -209,6 +209,15 @@ theorem lowerAt_lowTyped (L : GC.LEnv) (T : Typing) (st : LState)
       StateT.bind, Except.bind, pure, ReaderT.pure, StateT.pure, Except.pure, ea, eb, Except.map,
       KTree.tcode]
 
+theorem lowerWith_lowTyped_total (L : GC.LEnv) (T : Typing) (st : LState)
+    (hloc : ∀ k : Fin 2,
+      st.locals.lookup (Convert.localName k.val) = some (Convert.localName k.val))
+    (hremap : ∀ x, T.info.remap x = x) {t : Silmaril.Wasm.IntType} {c : KTree t}
+    {ti : TypedInstr} (hty : KTree.LowTyped T t c ti) :
+    ((lowerWith (lanesWith L) ti).run T).run st = .ok (c.tcode, st) := by
+  rw [← Lower.Total.lowerAt_lanesWith L (c.depth + 2) ti]
+  exact lowerAt_lowTyped L T st hloc hremap hty _ le_rfl
+
 /-! ## From the driver's entry state to `KFnLowers` -/
 
 /-- The lowering entry state of a located two-parameter signature. -/
@@ -230,14 +239,16 @@ theorem kEntry_allocated (t : Silmaril.Wasm.IntType) (L : KFnLocs) :
 /-- The singleton typed body, run from the entry state. -/
 theorem mapM_lowTyped (L' : GC.LEnv) (T : Typing) (hremap : ∀ x, T.info.remap x = x)
     {t : Silmaril.Wasm.IntType} {c : KTree t} {ti : TypedInstr} (hty : KTree.LowTyped T t c ti)
-    (L : KFnLocs) (hd : c.depth + 2 ≤ Lower.dispatchFuel) :
+    (L : KFnLocs) :
     (([ti].mapM (lowerWith (lanesWith L'))).run T).run (kEntry t L) =
-      .ok ([c.tcode], kEntry t L) :=
-  Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeCode.mapM_singleton _ _ _ _ _
-    (lowerAt_lowTyped L' T _ (kEntry_lookup t L) hremap hty _ hd)
+      .ok ([c.tcode], kEntry t L) := by
+  have h := lowerWith_lowTyped_total L' T _ (kEntry_lookup t L) hremap hty
+  simp only [ReaderT.run, StateT.run] at h
+  simp [List.mapM_cons, List.mapM_nil, ReaderT.run, StateT.run, bind, ReaderT.bind, StateT.bind,
+    Except.bind, pure, ReaderT.pure, StateT.pure, Except.pure, h]
 
 /-- **`KFnLowers` from elaboration to a `LowTyped` body.** -/
-theorem kFnLowers_of_lowTyped (C : Lower.FieldCtx) (E : Elab.ModuleEnv) (i : Nat)
+theorem kFnLowers_of_lowTyped_total (C : Lower.FieldCtx) (E : Elab.ModuleEnv) (i : Nat)
     (t : Silmaril.Wasm.IntType) (c : KTree t) (name : String) (L : KFnLocs) (L' : GC.LEnv)
     (hl : C.lanes = lanesWith L') (hremap : ∀ n, C.info.remap n = n) (ti : TypedInstr)
     (store : Elab.Store)
@@ -246,29 +257,25 @@ theorem kFnLowers_of_lowTyped (C : Lower.FieldCtx) (E : Elab.ModuleEnv) (i : Nat
         [(some ⟨Convert.localName 0, L.x0⟩, Convert.numType (.int t)),
          (some ⟨Convert.localName 1, L.x1⟩, Convert.numType (.int t))]
         [Convert.numType (.int t)] L.body L.field none) = .ok ([ti], store))
-    (hty : KTree.LowTyped ⟨store, { C.info with sideRemap := fun _ _ => none }⟩ t c ti)
-    (hd : c.depth + 2 ≤ Lower.dispatchFuel) :
+    (hty : KTree.LowTyped ⟨store, { C.info with sideRemap := fun _ _ => none }⟩ t c ti) :
     KFnLowers C E i ⟨t, c⟩ name L :=
   kFnLowers_of C E i t c name L hremap [ti] store [c.tcode] (kEntry t L) hel
-    (hl ▸ mapM_lowTyped L' _ hremap hty L hd) (by simp) (kEntry_allocated t L)
+    (hl ▸ mapM_lowTyped L' _ hremap hty L) (by simp) (kEntry_allocated t L)
 
-theorem kFnLowers_of_elabsTo (C : Lower.FieldCtx) (E : Elab.ModuleEnv) (i : Nat) (f : KFn)
+theorem kFnLowers_of_elabsTo_total (C : Lower.FieldCtx) (E : Elab.ModuleEnv) (i : Nat) (f : KFn)
     (name : String) (L : KFnLocs) (L' : GC.LEnv) (hl : C.lanes = lanesWith L')
-    (hremap : ∀ n, C.info.remap n = n) (hE : KFnElabsTo C E f L)
-    (hd : f.2.depth + 2 ≤ Lower.dispatchFuel) : KFnLowers C E i f name L := by
+    (hremap : ∀ n, C.info.remap n = n) (hE : KFnElabsTo C E f L) : KFnLowers C E i f name L := by
   obtain ⟨t, c⟩ := f
   obtain ⟨ti, store, hel, hty⟩ := hE
-  exact kFnLowers_of_lowTyped C E i t c name L L' hl hremap ti store hel hty hd
+  exact kFnLowers_of_lowTyped_total C E i t c name L L' hl hremap ti store hel hty
 
-theorem lowerKTrees_of_elabsTo (fs : List (String × KFn)) (hnd : (fs.map Prod.fst).Nodup)
-    (hd : ∀ p ∈ fs, p.2.2.depth + 2 ≤ Lower.dispatchFuel)
+theorem lowerKTrees_of_elabsTo_total (fs : List (String × KFn)) (hnd : (fs.map Prod.fst).Nodup)
     (hE : ∀ T0 T1 Ls, Ls.length = fs.length → BodiesOk fs Ls →
       ∀ y ∈ fs.zipIdx.zip Ls,
         KFnElabsTo (kFieldCtxAt fs T0 T1 Ls) (kEnvAt fs T0 T1 Ls) y.1.1.2 y.2) :
     Task.lowerKTrees fs :=
   lowerKTrees_of fs hnd fun T0 T1 Ls hlen hB y hy =>
-    kFnLowers_of_elabsTo _ _ _ _ _ _ _ rfl (remap_kFieldCtxAt fs T0 T1 Ls)
+    kFnLowers_of_elabsTo_total _ _ _ _ _ _ _ rfl (remap_kFieldCtxAt fs T0 T1 Ls)
       (hE T0 T1 Ls hlen hB y hy)
-      (hd _ (List.fst_mem_of_mem_zipIdx (List.of_mem_zip hy).1))
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.KTreesLowerBody

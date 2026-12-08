@@ -340,3 +340,224 @@ lake build --wfail \
   +Silmaril.Formats.Parquet.WholeFile.Ordered.Gzip.Reader.Tests \
   +Silmaril.Formats.Parquet.WholeFile.MixedV1.Thms
 ```
+
+## The two-leaf PLAIN profile over a codec collection
+
+[`WholeFile/CodecCollection`](../../Silmaril/Formats/Parquet/WholeFile/CodecCollection/Defs.lean)
+is additive. `valid`, `OrderedFlat` and the profile readers are unchanged.
+
+- **Result.** `valid_pagesWith`: every page of both selected column chunks, in
+  every row group of a `valid` file, is a codec-0 page body under
+  `PageBody.HoldsWith t`. This holds for every collection `t` whose codec-0
+  relation contains the identity (`ColumnPagesWith`).
+  `valid_pagesWith_table` is the default `PageBody.table` case.
+- **Strength.** This is soundness (a refinement), not an equivalence. No new
+  validity relation is defined.
+- **Obstacles to threading `t` into the relation itself.**
+  - The profile is codec-0 only: `FlatColumn.ColumnWire` is
+    `ColumnWireFor .uncompressed`.
+  - Its page premises are reader-callback successes (`CallbackWire`), which
+    expand the body and decode PLAIN values and levels in one step, with no
+    declarative value relation to pair with `HoldsWith`.
+  - `Derivation` is stated by reader success.
+
+  Threading `t` would need a declarative page relation in the shared
+  `FlatColumn` module, or a copy of the model.
+- **Routing the reader.** Routing the existing reader through
+  `PageBody.bodyWith` would change the INT32 and BYTE_ARRAY page callbacks,
+  which interleave expansion with value decoding, so it is not done here.
+
+### Expanded PLAIN INT32 pages (prerequisite)
+
+[`FlatColumn/Expanded`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Defs.lean)
+is the declarative page relation that the codec-collection bridge above lacked,
+starting with one shape: flat REQUIRED V2 PLAIN INT32.
+
+- **The relation.** `RequiredV2Int32 counts levels values slots` relates an
+  already expanded page to its slots, with no reader in the relation. It keeps
+  level counts, input sizes and value arity apart. The value region is
+  `PlainInt32`: one 4-byte little-endian two's-complement word per value.
+- **Laws.**
+  - `plainInt32_iff_decode`: the existing PLAIN decoder agrees with the
+    relation.
+  - `check_iff`: the small post-expansion checker `checkRequiredV2Int32` is
+    exact for the relation.
+  - `values_length` and `required_unique`.
+- **Not covered.** Optional columns, which need definition levels from
+  `Hybrid.Wire`, are not covered yet.
+
+#### Over a codec collection
+
+[`FlatColumn/Expanded/Collection`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Collection/Defs.lean)
+composes the codec framing (`PageBody.HoldsWith t`) with the expanded page
+meaning (`RequiredV2Int32`).
+
+- **Relation.** `RequiredV2PageWith t` contains no reader.
+- **Readable form.** `readRequiredV2 C` runs `bodyWith C` and then the exact
+  checker. `readRequiredV2_sound` proves its successes satisfy the relation.
+- **Extents.** `extents`: the stored body has the declared compressed size, the
+  declared uncompressed size is `4 · numValues`, and there are `numValues`
+  slots.
+- **Completeness.** Not claimed, because `Checked` has none.
+- **Example.** `Collection/Examples` reads a GZIP (fixed-Huffman) page through
+  the default `payload` in the kernel.
+
+### Expanded optional PLAIN INT32 pages
+
+[`FlatColumn/Expanded/Optional`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Optional/Defs.lean)
+covers the flat OPTIONAL V2 shape. `OptionalV2Int32` relates the expanded page
+to its slots, with no reader.
+
+- **Level counts.** No repetition bytes, `rows = numValues`, and
+  `numValues < 2^31`.
+- **Definition levels.** A definition section of exactly `definitionBytes`
+  bytes forms a `Hybrid.Wire 1 numValues` stream of levels at most 1.
+- **Nulls and values.** `nulls` is the number of level-0 slots. The PLAIN
+  region holds one value per level-1 slot and is consumed exactly.
+- **Assembly.** `Assemble` fills the slots.
+- **Laws.**
+  - `checkOptional_iff`: the checker `checkOptionalV2Int32` is exact.
+  - `optional_counts`: `numValues` slots, `nulls` absent slots, and
+    `4 · (numValues − nulls)` PLAIN bytes.
+  - `optional_unique`.
+- **Fixture.** A kernel-checked mixed-null page, plus rejections of a wrong null
+  count and of a trailing PLAIN byte.
+- **Not covered.** Repetition and nesting, and chunk or file lifts.
+
+#### Optional pages over a codec collection
+
+[`FlatColumn/Expanded/Optional/Collection`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Optional/Collection/Defs.lean)
+composes the codec framing (`PageBody.HoldsWith t`) with `OptionalV2Int32`.
+
+- **Relation.** `OptionalV2PageWith t` contains no reader. The level prefix
+  stays raw, and only the value suffix is a codec slice of `t`.
+- **Readable form.** `readOptionalV2 C` runs `bodyWith C` and then the exact
+  optional checker. `readOptionalV2_sound` proves its successes satisfy the
+  relation.
+- **Extents.** `optional_extents`: a raw prefix of `definitionBytes` bytes, a
+  suffix of `compressed − definitionBytes` bytes,
+  `uncompressed = definitionBytes + 4 · (numValues − nulls)`, `numValues` slots
+  and `nulls` absent ones.
+- **Example.** `Optional/Collection/Examples` reads, in the kernel, a GZIP page
+  with mixed nulls through the default `payload`, and rejects a wrong declared
+  expanded size.
+
+#### Completeness of the optional page reader
+
+[`PageBody/Collection/Complete`](../../Silmaril/Formats/Parquet/PageBody/Collection/Complete/Defs.lean)
+states completeness as a separate caller contract.
+
+- **Contract.** `Checked.CompleteOn C admit`: every admitted `SliceWith t` pair
+  is accepted.
+- **Admission.** `BodyAdmits` names the one slice `bodyWith` decodes. For V2
+  that is the suffix after the raw prefix, under `v2Codec`, which is
+  UNCOMPRESSED when `is_compressed` is false.
+- **Body completeness.** `bodyWith_complete` holds with no premise of reader
+  success.
+- **Default decoder.** `payload_completeOn`: `payload` is complete for
+  UNCOMPRESSED and LZ4_RAW within its byte caps.
+- **Optional page.** [`Optional/Collection/Complete`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Optional/Collection/Complete/Thms.lean)
+  gives `readOptionalV2_complete` and the exact `readOptionalV2_iff`, plus
+  `readOptionalV2_payload_iff` for pages within their limits with a codec-0 or
+  codec-7 suffix. Its example derives the default reader's result for an
+  `is_compressed = false` page in a GZIP column from the relation alone.
+- **Not claimed.** Completeness for compressed GZIP, Snappy, ZSTD and legacy
+  LZ4 suffixes.
+
+#### Optional column chunks
+
+[`Optional/Chunk`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Optional/Chunk/Defs.lean)
+lifts `OptionalV2PageWith` to one column chunk.
+
+- **Relation.** `ChunkPages t … frames …` is stated for given frames, because
+  the page layer has no declarative header-bytes relation. It requires
+  `Page.Chain` framing in the source, pages related in order through their
+  projected V2 PLAIN metadata, and the concatenated nullable slots numbering the
+  admitted rows.
+- **Laws.**
+  - `read_sound` ties the relation to the frames `Page.readChunk` produced.
+  - `read_complete`: given that framing outcome, a slice-decoder completeness
+    contract and page admissions, every related chunk is read.
+  - `chunk_counts`: rows = Σ values, absent slots = Σ nulls.
+- **Example.** A kernel-only two-page example at the relation level.
+
+#### Declarative V2 page header bytes
+
+[`Page/Header/Wire`](../../Silmaril/Formats/Parquet/Page/Header/Wire/Defs.lean)
+relates serialized header bytes to a typed `Page.Header`. It does not use the
+header reader, `Page.readChunk` or parser success.
+
+- **Relation.** `HeaderV2Wire limits bytes header` holds when `bytes` is one
+  Compact `PageHeader` struct (`FieldsWire`) within the traversal limits.
+  Its fields must project to a data page V2 header under the checked
+  projection's rules:
+  - type code 3;
+  - nonnegative `i32` sizes and counts;
+  - optional `crc`;
+  - only detail field 8 present;
+  - `num_nulls, num_rows ≤ num_values`;
+  - level bytes within both sizes;
+  - equal sizes when uncompressed;
+  - `is_compressed` defaulting to true.
+
+  Unknown field IDs, such as `statistics`, are ignored as the reader skips them.
+  Duplicated or mistyped fields are outside the relation.
+- **Laws.**
+  - `readHeaderPrefix_wire`: on `bytes ++ rest`, the checked reader returns
+    `header` and consumes exactly `bytes`.
+  - `HeaderV2Wire.unique`: a window starts with at most one related header.
+- **Example.** The first page header of the required V2 GZIP fixture: 24
+  actual bytes, including an empty `statistics` struct. It is related by
+  construction, read back through the theorem and cross-checked by kernel
+  evaluation.
+- **Converse** ([`Converse/Thms`](../../Silmaril/Formats/Parquet/Page/Header/Wire/Converse/Thms.lean)).
+  - `readHeaderPrefix_converse`: when the reader returns a V2 header, and the
+    window reaches no unsupported Compact field type
+    (`ThriftCompact.Wire.ReachesUnsupported`), the consumed prefix is in
+    `HeaderV2Wire` with that header.
+  - `readHeaderPrefix_supported_iff`: on accepted V2 headers, the condition is
+    also necessary.
+  - The example shows a header with an `i8` field inside `statistics`. The
+    reader accepts it, but it reaches an unsupported type, so it is not covered.
+- **Not claimed.** Accepted headers that reach unsupported field types, and
+  V1, dictionary or index headers.
+
+#### Byte-bound V2 frame chains
+
+[`Page/Header/Wire/Chain`](../../Silmaril/Formats/Parquet/Page/Header/Wire/Chain/Defs.lean)
+binds each frame's header span to the source bytes.
+
+- **Relation.**
+  - `WireFrame limits source chunk cursor frame` combines three conditions:
+    - `Page.FrameWithin` spans;
+    - `HeaderV2Wire` on the exact slice `[header.start, header.stop)` of the
+      source, with the frame's typed header;
+    - a header no longer than `limits.maxHeaderBytes`.
+  - `WireChain` chains such frames contiguously.
+  - `ChunkFrames` covers the whole chunk. It adds that the chunk lies in the
+    source and that the frames fit `limits.maxPages`.
+- **Laws.**
+  - `readPage_wire`: `Page.readPage` returns the bound frame at its cursor.
+  - `readChunk_wire`: `Page.readChunk` returns exactly the bound frames, in order.
+  - `ChunkFrames.unique`: the source determines the frames.
+  - `WireChain.toChain`: forgetting the header bytes leaves a `Page.Chain`.
+  - All of these are directional: reader success does not imply the relation.
+- **Example.** The whole required V2 GZIP fixture (226 bytes, from #9977's
+  generator). Three actual 24-byte headers are bound in chunk `[4, 100)`, and
+  `Page.readChunk` is checked both through the theorem and by kernel evaluation.
+
+[`Optional/Chunk/Bytes`](../../Silmaril/Formats/Parquet/FlatColumn/Expanded/Optional/Chunk/Bytes/Defs.lean)
+lifts the optional chunk relation to bytes.
+
+- **Relation.** `ChunkBytes … framing source chunk numRows slots` is
+  `ChunkPages` over byte-bound frames, with no frames argument.
+- **Laws.**
+  - `read_complete_wire` and `read_complete_bytes` need a decoder completeness
+    contract and page admissions. They have no premise of framing, page or
+    chunk success.
+  - `ChunkBytes.framed` gives the `Page.readChunk` outcome.
+- **Example.** Two optional pages with real 21-byte Compact headers,
+  `is_compressed` omitted, read through the default `payload` decoder.
+- **Not claimed.** `read_sound` stays at the framing level: a successful read
+  does not imply `ChunkBytes`. Binding the required chunk relation of #9977 is
+  the remaining follow-up.

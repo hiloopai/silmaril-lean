@@ -125,3 +125,6 @@ types, which Lean neither proves nor refutes, so no claim is made.
 - Whole-string transformations such as Punycode
   (`Silmaril.Encoding.Punycode`) are string decoders, not character decoders.
   They are not catalogued here.
+- Concrete alphabets are catalogued in [the alphabet catalog](alphabets.md), each as
+  an `InjCharDecoder` or `InjDecoder String` with coverage witnesses and renamings.
+  These cover radix digits, Latin, CLDR exemplars, kana, abjads, IPA, extIPA and VoQS.

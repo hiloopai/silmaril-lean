@@ -3,6 +3,8 @@ module
 public import Silmaril.Formats.Compression.Zstd.CheckedFrame.Huffman.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.CheckedFrame.Huffman.Contracts
 import Silmaril.Proofs.Formats.Compression.Zstd.CheckedFrame.Huffman.Unique
+import Silmaril.Proofs.Formats.Compression.Zstd.CheckedFrame.Huffman.Complete
+import Silmaril.Proofs.Formats.Compression.Zstd.CheckedFrame.Huffman.Bounded
 import Silmaril.Formats.Compression.Zstd.CompressedBlock.Huffman.Thms
 
 public section
@@ -89,5 +91,51 @@ theorem FrameWire.unique {limits : Limits} {input output output' : List UInt8}
     {header header' : Header} (wire : FrameWire limits input output header)
     (wire' : FrameWire limits input output' header') : output = output' ∧ header = header' :=
   FrameWire.unique_of (Task.compressedBlockDeterminate limits.tree) wire wire'
+
+/-- A raw or RLE block of the relation, within the output budget, is read by
+the plain-block reader with its last flag, output and remainder. -/
+theorem plainBlock_complete {header : Header} {remaining : Nat} {first second third : UInt8}
+    {body : List UInt8} {last : Bool} {out rest : List UInt8}
+    (plain : (BlockHeader.ofBytes first second third).kind ≠ 2)
+    (wire : CheckedFrame.BlockWire header (first :: second :: third :: body) last out rest)
+    (budget : out.length ≤ remaining) :
+    CheckedFrame.Internal.readBlock header remaining (first :: second :: third :: body) =
+      .ok (last, out, rest) :=
+  Proofs.Formats.Compression.Zstd.CheckedFrame.Huffman.Complete.plainBlock_complete plain wire
+    budget
+
+/-- Conditional frame-reader completeness. If the compressed-block reader is
+complete (`Task.CompressedBlockComplete`, open), the frame reader accepts
+every frame of the relation and returns its output, under two reader bounds
+that `FrameWire` does not mention: the frame input limit and the window
+limit. The magic, header, block chain (with fuel `input.length / 3`), raw and
+RLE blocks, output concatenation, content size and checksum trailer are
+proved here, unconditionally. -/
+theorem decode_complete_of {limits : Limits}
+    (complete : Task.CompressedBlockComplete limits.tree) {input output : List UInt8}
+    {header : Header} (wire : FrameWire limits input output header)
+    (inputBound : input.length ≤ limits.frame.input)
+    (windowBound : header.windowSize ≤ limits.frame.window) :
+    decode limits input = .ok output :=
+  Proofs.Formats.Compression.Zstd.CheckedFrame.Huffman.Complete.decode_complete complete wire
+    inputBound windowBound
+
+/-- Frame-reader completeness on the dictionary-free Huffman profile, with no
+compressed-block hypothesis. The reader accepts every frame of the relation
+and returns its output, under the two reader bounds that `FrameWire` does not
+mention: the frame input limit and the window limit.
+
+Along the block chain, every prior state has history within the frame window
+and valid repeat offsets. That invariant starts at the dictionary-free
+initial state and is preserved by raw, RLE and compressed blocks. Together
+with the per-block output bound in `BlockWire` and the block-size bound, it
+discharges the premises of `CompressedBlock.compressedBlockCompleteBounded`. -/
+theorem decode_complete {limits : Limits} {input output : List UInt8} {header : Header}
+    (wire : FrameWire limits input output header)
+    (inputBound : input.length ≤ limits.frame.input)
+    (windowBound : header.windowSize ≤ limits.frame.window) :
+    decode limits input = .ok output :=
+  Proofs.Formats.Compression.Zstd.CheckedFrame.Huffman.Bounded.decode_complete wire inputBound
+    windowBound
 
 end Silmaril.Formats.Compression.Zstd.CheckedFrame.Huffman
