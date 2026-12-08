@@ -43,7 +43,10 @@ open Silmaril.SQLite.Relational.Arithmetic
 -- The `allowUnsafeReducibility` option permits overriding the reducibility annotation
 -- for functions already compiled into simp/typeclass term-indexing data structures.
 -- This is sound: it only controls unfolding aggressiveness, not logical content.
-set_option allowUnsafeReducibility true in
+-- Note: `set_option ... in` would scope the attribute to that single command and discard
+-- the `local reducible` when the temporary scope ends; we need the option to persist so
+-- that the subsequent proofs see the increased reducibility.
+set_option allowUnsafeReducibility true
 attribute [local reducible] Expr.evalChecked Expr.evalSqlite Expr.noOverflow
 
 /-! ## Equation lemmas for recursive functions
