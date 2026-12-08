@@ -15,7 +15,8 @@ public import Silmaril.Formats.Transport.Thms
   (`pushPER_eq_pullPER`).
 * Transported formats: the generated parser PER is the direct pullback of the
   format's PER (`transportFixed_per`, `ParserFormat.transport_per`, from #9616's
-  `generated_eq_direct`); transport is fully faithful at a fixed name
+  `generated_eq_direct`), so `generatedPullPER ≅ directPullPER` along both object
+  codecs (`generatedDirectIso`, `pullComparison`); transport is fully faithful at a fixed name
   (`transportFixedFullyFaithful`) and faithful with varying names; the represented
   quotient is unchanged (`transportPERIso`, #9616's `pullPERIso`).
 * Renaming is natural for erasure on the general carriers
@@ -45,6 +46,17 @@ theorem codec_total : codec.Total := fun _ _ => ⟨_, rfl⟩
 
 theorem codec_canonical : codec.Canonical := fun _ _ h _ => by
   rw [codec_encode, toValue_of_ofValue? h]
+
+instance codec_pullComparison_isIso (X : Silmaril.EncCat ValueObject) :
+    IsIso ((pullComparison ValueObject.codec.decode).app X) :=
+  Transport.pullComparison_isIso _ X (ValueObject.codec.generated_eq_direct X.rel fun _ _ =>
+    ValueObject.codec.covers_of_encodesOn ValueObject.codec_total trivial)
+
+/-- `generatedPullPER` and `directPullPER` are isomorphic along the unnamed object codec. -/
+noncomputable def generatedDirectIso :
+    generatedPullPER ValueObject.codec.decode ≅ directPullPER ValueObject.codec.decode :=
+  NatIso.ofComponents (fun X => asIso ((pullComparison ValueObject.codec.decode).app X))
+    fun f => (pullComparison ValueObject.codec.decode).naturality f
 
 end ValueObject
 
@@ -131,6 +143,18 @@ theorem transportFixed_per (X : FixedParserFormat Name) :
     ((ParseAST.CarrierObj.perFunctor _).obj ((transportFixed Name).obj X)).toPER =
       (codec Name).pullPER (ParseAST.perOf X.rel).toPER :=
   (codec Name).generated_eq_direct X.rel fun _ _ => codec_covers trivial
+
+/-- Along the object codec, the PER generated after reindexing and the direct
+pullback agree for every format: `pullComparison` is an isomorphism. -/
+instance codec_pullComparison_isIso (X : Silmaril.EncCat (NamedObject Name)) :
+    IsIso ((pullComparison (codec Name).decode).app X) :=
+  Transport.pullComparison_isIso _ X ((codec Name).generated_eq_direct X.rel fun _ _ => codec_covers trivial)
+
+/-- Hence `generatedPullPER` and `directPullPER` are isomorphic along the object codec. -/
+noncomputable def generatedDirectIso (Name : Type) :
+    generatedPullPER (codec Name).decode ≅ directPullPER (codec Name).decode :=
+  NatIso.ofComponents (fun X => asIso ((pullComparison (codec Name).decode).app X))
+    fun f => (pullComparison (codec Name).decode).naturality f
 
 /-- Transport at a fixed name is fully faithful (#9616, through #9613's isomorphisms). -/
 def transportFixedFullyFaithful (Name : Type) : (transportFixed Name).FullyFaithful :=
