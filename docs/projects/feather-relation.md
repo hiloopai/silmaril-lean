@@ -856,14 +856,26 @@ The Zstd point's admission premises are now all declarative: rope guards
 and arithmetic limits. `Zstd/Complete/Defs.lean` inventories them, together
 with the parse relations that the wire witnesses state as reader equations.
 
-The pinned fixture's readback is not yet derived from
-`readFile_complete_of_charge`. Doing so would need three determinacy results:
+The pinned fixture's readback is derived from `readFile_complete_of_charge`
+(`Zstd.Examples.feather_readback`), without running `readFile` or the
+frame-work scanner. It uses three determinacy results:
 
-* `PlansCharge`/`HeaderChain` determinacy, to evaluate the fit;
-* the record witness's buffers, to evaluate the byte budgets;
-* the footer blocks.
+* `HeaderChain.unique` and `PlansCharge.unique`, both relational, so one
+  explicit charge derivation settles the frame-work fit for every witness;
+* `BuffersWire.plans_of_planBuffers`, which pins the witness's plans, so the
+  byte budgets are arithmetic on them;
+* the footer equations of the witness, compared with a kernel-evaluated
+  `readIndex`.
 
-The existing `feather_read` still runs the checker.
+Component parses and guard computations still evaluated by the kernel:
+
+* `readIndex`, `readEnvelope` and `readMetadata`;
+* `planBuffers`, each frame's payload bytes and `parseHeader`;
+* `compactSource` on three slices.
+
+The relation witness itself (`feather_rel`) is assembled from
+kernel-evaluated component reader steps. `feather_read` still runs the full
+checker, as a separate check.
 
 The record reader is complete over `BatchWire` too
 (`BodyCompression.readBatch_complete`). It returns the witness's fields,
