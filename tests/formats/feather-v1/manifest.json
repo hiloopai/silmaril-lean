@@ -37,5 +37,15 @@
       "low",
       "mid"
     ]
+  },
+  "categoryWidths": {
+    "file": "category-widths.feather",
+    "bytes": 520,
+    "sha256": "0ca70ca0c92701700711728890a14e62c780d5123bceef89717b47791e02235d",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "level:dictionary<values=utf8, indices=int8, ordered=0>",
+      "wide:dictionary<values=utf8, indices=int64, ordered=1>"
+    ]
   }
 }

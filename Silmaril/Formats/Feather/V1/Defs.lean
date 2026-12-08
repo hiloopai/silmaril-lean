@@ -19,9 +19,15 @@ public structure AbstractTable where
   rows : List (List (Option (List UInt8)))
   deriving DecidableEq, Repr
 
+/-- The legacy `Type` values this dialect models: `INT8` (1), `INT16` (2),
+`INT32` (3), `INT64` (4) and `UTF8` (11). The other IDL types are not
+modelled. -/
 public inductive ValueType where
   | int32
   | utf8
+  | int8
+  | int16
+  | int64
   deriving DecidableEq, Repr
 
 public inductive Encoding where
@@ -200,7 +206,10 @@ def vector (bytes : KBytes) (table : FBTable) (index stride : Nat) :
   return (first, count)
 
 def decodeType : Nat → Except Error ValueType
+  | 1 => pure .int8
+  | 2 => pure .int16
   | 3 => pure .int32
+  | 4 => pure .int64
   | 11 => pure .utf8
   | value => throw (.unsupportedType value)
 

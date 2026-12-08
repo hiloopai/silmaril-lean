@@ -85,8 +85,9 @@ theorem column_of_int32 {input : KBytes} {n start : Nat}
     simp [Plain.bitmapLength, wire.nullFree]
   have valid : ∀ i, Plain.validAt input column.values start i = true := by
     intro i; simp [Plain.validAt, wire.nullFree]
-  refine ⟨⟨wire.encoding, wire.length, wire.offset, wire.aligned, ?_, ?_, ?_, ?_⟩, wire.type, ?_⟩
-  · simp [Plain.totalBytesOf, wire.type, bitmap, wire.totalBytes, wire.length]
+  refine ⟨⟨by simp [Plain.admitted, wire.type], wire.encoding, wire.length, wire.offset,
+    wire.aligned, ?_, ?_, ?_, ?_⟩, wire.type, ?_⟩
+  · simp [Plain.totalBytesOf, Plain.intWidth, wire.type, bitmap, wire.totalBytes, wire.length]
   · intro isUtf8; rw [wire.type] at isUtf8; cases isUtf8
   · rw [wire.values]
     simp only [Int32.columnValues, List.map_map]

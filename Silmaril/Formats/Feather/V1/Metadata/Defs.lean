@@ -39,7 +39,10 @@ open Silmaril Silmaril.Formats.Feather.V1.FlatBuffers
 
 /-- The legacy `Type` codes this profile admits. -/
 def typeOfCode : Nat → Option ValueType
+  | 1 => some .int8
+  | 2 => some .int16
   | 3 => some .int32
+  | 4 => some .int64
   | 11 => some .utf8
   | _ => none
 

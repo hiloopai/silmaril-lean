@@ -44,9 +44,11 @@ theorem checkColumn_sound {input : KBytes} {numRows index cursor : Nat}
     (checked : checkColumn input numRows index cursor column = .ok cells) :
     ColumnWire input numRows cursor column cells := by
   simp only [checkColumn, bind_ok, ensure_ok, exists_const] at checked
-  obtain ⟨encoding, length, ⟨offset, aligned⟩, total, u, text, nulls, hCells⟩ := checked
+  obtain ⟨admittedType, encoding, length, ⟨offset, aligned⟩, total, u, text, nulls, hCells⟩ :=
+    checked
   simp only [pure, Except.pure, Except.ok.injEq] at hCells
-  exact ⟨encoding, length, offset, aligned, total, checkText_sound text, hCells.symm, nulls⟩
+  exact ⟨admittedType, encoding, length, offset, aligned, total, checkText_sound text,
+    hCells.symm, nulls⟩
 
 theorem checkColumns_sound {input : KBytes} {limit numRows : Nat} :
     ∀ {index cursor : Nat} {columns : List Silmaril.Formats.Feather.V1.Column}

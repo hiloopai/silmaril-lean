@@ -25,9 +25,11 @@ witnesses:
 * every column has union tag `NONE` (both slots absent, a PLAIN column) or
   `CategoryMetadata` (tag 1, with a `CategoryMetadata` table whose `ordered`
   byte is 0 or 1). Tags 2–4 and any other tag have no witness;
-* a CATEGORY column's `values` are `int32` indices, PLAIN, with a validity
-  bitmap exactly when `null_count > 0`. Every valid index is non-negative,
-  below 2^31 and less than the number of levels;
+* a CATEGORY column's `values` are signed integer indices (`INT8`, `INT16`,
+  `INT32` or `INT64`, width `w` bytes), PLAIN, with a validity bitmap exactly
+  when `null_count > 0` and `paddedLength (w * length)` bytes of values. Every
+  valid index, read as `w` little-endian bytes, is non-negative (below
+  `2^(8w-1)`) and less than the number of levels;
 * its `levels` are a PLAIN `utf8` array with no nulls, placed directly after
   the indices. They obey the same offset and UTF-8 obligations as a PLAIN
   `utf8` column;
@@ -39,9 +41,11 @@ PrimitiveArray and the `ordered` flag, so the physical category metadata is
 kept. The table view projects each valid slot to the `utf8` level it names
 and each null slot to `none`; the field is a nullable `utf8` field.
 
-Not admitted: index types other than `int32`, level types other than `utf8`,
-levels with nulls, any other levels placement, and timestamp, date and time
-metadata. The `ordered` flag is not reflected in the table view. -/
+Not admitted: unsigned index types (`UINT8`–`UINT64`, which the IDL defines
+and Arrow's reader accepts), level types other than `utf8`, levels with nulls,
+any other levels placement, an explicit `NONE` union tag stored in the vtable
+(only the elided default is admitted), and timestamp, date and time metadata.
+The `ordered` flag is not reflected in the table view. -/
 
 namespace Silmaril.Formats.Feather.V1.Category
 
@@ -111,8 +115,16 @@ def MetadataAt {input : KBytes} (framing : LegacyFraming input) (table : Table)
 
 /-! ## Physical layout -/
 
+/-- The signed integer index types CATEGORY indices may use: `INT8`, `INT16`,
+`INT32` and `INT64`. -/
+def indexType : ValueType → Bool
+  | .int8 | .int16 | .int32 | .int64 => true
+  | .utf8 => false
+
+def indexWidth (array : PrimitiveArray) : Nat := Plain.intWidth array.type
+
 def indexAt (input : KBytes) (array : PrimitiveArray) (start index : Nat) : Nat :=
-  input.read (start + Plain.bitmapLength array + 4 * index) 4
+  input.read (start + Plain.bitmapLength array + indexWidth array * index) (indexWidth array)
 
 def levelsStart (array : PrimitiveArray) (start : Nat) : Nat := start + array.totalBytes
 
@@ -125,7 +137,7 @@ def categoryCell (input : KBytes) (indices : PrimitiveArray) (levels : Primitive
 
 structure CategoryColumnWire (input : KBytes) (numRows start : Nat) (column : Column)
     (metadata : Levels) (cells : List (Option Value)) : Prop where
-  indexType : column.values.type = .int32
+  indexType : indexType column.values.type = true
   encoding : column.values.encoding = .plain
   length : column.values.length = numRows
   offset : column.values.offset = start
@@ -134,7 +146,7 @@ structure CategoryColumnWire (input : KBytes) (numRows start : Nat) (column : Co
   nullCount : column.values.nullCount =
     ((List.range numRows).filter fun index => !Plain.validAt input column.values start index).length
   indices : ∀ index, index < numRows → Plain.validAt input column.values start index = true →
-    indexAt input column.values start index < 2 ^ 31 ∧
+    indexAt input column.values start index < 2 ^ (8 * indexWidth column.values - 1) ∧
       indexAt input column.values start index < metadata.levels.length
   levelsType : metadata.levels.type = .utf8
   levelsEncoding : metadata.levels.encoding = .plain
@@ -266,14 +278,14 @@ def checkCategoryColumn (input : KBytes) (numRows index cursor : Nat) (column : 
   let array := column.values
   let levels := metadata.levels
   let levelStart := levelsStart array cursor
-  ensure (array.type = .int32 ∧ array.encoding = .plain ∧ array.length = numRows ∧
+  ensure (indexType array.type = true ∧ array.encoding = .plain ∧ array.length = numRows ∧
     array.offset = cursor ∧ cursor % 8 = 0 ∧
     array.totalBytes = Plain.totalBytesOf input array cursor ∧
     array.nullCount =
       ((List.range numRows).filter fun i => !Plain.validAt input array cursor i).length)
     (.category index)
   ensure ((List.range numRows).all fun i => !Plain.validAt input array cursor i ||
-    (decide (indexAt input array cursor i < 2 ^ 31) &&
+    (decide (indexAt input array cursor i < 2 ^ (8 * indexWidth array - 1)) &&
       decide (indexAt input array cursor i < levels.length))) (.category index)
   ensure (levels.type = .utf8 ∧ levels.encoding = .plain ∧ levels.nullCount = 0 ∧
     levels.offset = levelStart ∧ levels.totalBytes = Plain.totalBytesOf input levels levelStart)

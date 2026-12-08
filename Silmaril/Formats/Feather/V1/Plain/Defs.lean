@@ -65,20 +65,40 @@ def utf8Text (input : KBytes) (array : PrimitiveArray) (start index : Nat) : Opt
 def utf8Cell (input : KBytes) (array : PrimitiveArray) (start index : Nat) : Option Value :=
   if validAt input array start index then (utf8Text input array start index).map .utf8 else none
 
-def fieldType : ValueType → FieldType
-  | .int32 => .int32
-  | .utf8 => .utf8
+/-- The byte width of a modelled integer type. `utf8` has no fixed width. -/
+def intWidth : ValueType → Nat
+  | .int8 => 1
+  | .int16 => 2
+  | .int32 => 4
+  | .int64 => 8
+  | .utf8 => 0
 
+/-- The types this profile admits as PLAIN columns. The shared carrier has
+cells only for `int32` and `utf8`; `int8`, `int16` and `int64` occur only as
+CATEGORY indices (`V1.Category`). -/
+def admitted : ValueType → Bool
+  | .int32 | .utf8 => true
+  | _ => false
+
+/-- The table field type of an admitted column. It is only used for admitted
+types; the other integer types have no carrier cells. -/
+def fieldType : ValueType → FieldType
+  | .utf8 => .utf8
+  | _ => .int32
+
+/-- The padded size of a PLAIN array: bitmap, then fixed-width values or
+`utf8` offsets and data. -/
 def totalBytesOf (input : KBytes) (array : PrimitiveArray) (start : Nat) : Nat :=
   match array.type with
-  | .int32 => bitmapLength array + paddedLength (4 * array.length)
   | .utf8 => bitmapLength array + paddedLength (4 * (array.length + 1)) +
       paddedLength (offsetAt input array start array.length)
+  | type => bitmapLength array + paddedLength (intWidth type * array.length)
 
 def cellAt (input : KBytes) (array : PrimitiveArray) (start index : Nat) : Option Value :=
   match array.type with
   | .int32 => int32Cell input array start index
   | .utf8 => utf8Cell input array start index
+  | _ => none
 
 /-- The `utf8` offset and text obligations of one column. -/
 structure Utf8Wire (input : KBytes) (array : PrimitiveArray) (start : Nat) : Prop where
@@ -92,6 +112,7 @@ structure Utf8Wire (input : KBytes) (array : PrimitiveArray) (start : Nat) : Pro
 /-- One column buffer at `start`, holding `cells`. -/
 structure ColumnWire (input : KBytes) (numRows start : Nat) (column : Column)
     (cells : List (Option Value)) : Prop where
+  admittedType : admitted column.values.type = true
   encoding : column.values.encoding = .plain
   length : column.values.length = numRows
   offset : column.values.offset = start
@@ -127,6 +148,7 @@ structure Wire {input : KBytes} (framing : LegacyFraming input) (table : Table)
 inductive ProfileError where
   | metadata (error : Error)
   | headerPadding
+  | unsupportedType (column : Nat)
   | unsupportedEncoding (column : Nat)
   | length (column : Nat)
   | offset (column : Nat)
@@ -158,6 +180,7 @@ def checkText (input : KBytes) (array : PrimitiveArray) (start index : Nat) :
 def checkColumn (input : KBytes) (numRows index cursor : Nat) (column : Column) :
     Except ProfileError (List (Option Value)) := do
   let array := column.values
+  ensure (admitted array.type = true) (.unsupportedType index)
   ensure (array.encoding = .plain) (.unsupportedEncoding index)
   ensure (array.length = numRows) (.length index)
   ensure (array.offset = cursor ∧ cursor % 8 = 0) (.offset index)
