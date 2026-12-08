@@ -300,6 +300,42 @@ private def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
   | .ok { outputs := [], error? := some (.typeError _) } => true
   | _ => false
 
+/-! ## Recursive descent (`..`, `recurse`, `recurse(f)`, `recurse(f; cond)`) -/
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean "[.. | select(type == \"number\")]"
+  (jObj [("a", jArr [jNum 1, jObj [("b", jNum 2)]])]) ==
+  some [jArr [jNum 1, jNum 2]]
+#guard runOkLean "[..]" (jObj [("a", jArr [jNum 1, jNum 2])]) ==
+  some [jArr [jObj [("a", jArr [jNum 1, jNum 2])], jArr [jNum 1, jNum 2], jNum 1, jNum 2]]
+#guard runOkLean "[recurse]" (jObj [("a", jNum 1)]) == some [jArr [jObj [("a", jNum 1)], jNum 1]]
+#guard runOkLean "[..]" (jNum 42) == some [jArr [jNum 42]]
+
+-- Path tracking integration: `path(..)`, `(.. | select(...)) |= ...`, `del(.. | select(...))`.
+#guard runOkLean "[path(..)]" (jObj [("a", jArr [jNum 1, jNum 2])]) ==
+  some [jArr [jArr [], jArr [.str "a"], jArr [.str "a", jNum 0], jArr [.str "a", jNum 1]]]
+#guard runOkLean "[path(..)]" (jNum 42) == some [jArr [jArr []]]
+#guard runOkLean "(.. | select(type == \"number\")) |= . * 10"
+  (jObj [("a", jArr [jNum 1, jObj [("b", jNum 2)]])]) ==
+  some [jObj [("a", jArr [jNum 10, jObj [("b", jNum 20)]])]]
+#guard runOkLean "del(.. | select(. == null))"
+  (jObj [("a", jNum 1), ("b", .null), ("c", jObj [("d", .null), ("e", jNum 2)])]) ==
+  some [jObj [("a", jNum 1), ("c", jObj [("e", jNum 2)])]]
+
+-- `recurse(f)` and `recurse(f; cond)` (bounded by `defaultCallFuel := 64`).
+#guard runOkLean "[recurse(.a? // .b? | select(. != null))]"
+  (jObj [("a", jObj [("b", jNum 1)])]) ==
+  some [jArr [jObj [("a", jObj [("b", jNum 1)])], jObj [("b", jNum 1)], jNum 1]]
+#guard runOkLean "[recurse(. + 1; . <= 4)]" (jNum 1) ==
+  some [jArr [jNum 1, jNum 2, jNum 3, jNum 4]]
+#guard runOkLean "[recurse(. + 1; . <= 4)]" (jNum 5) == some [jArr [jNum 5]]
+
+-- Explicit bounded-fuel limit on non-terminating `recurse(. + 1)`.
+#guard
+  match run "recurse(. + 1)" (jNum 0) with
+  | .ok { outputs := _, error? := some (.callDepthExceeded "recurse" 1) } => true
+  | _ => false
+
 /-! ## Carrier agreement and key-order fidelity on `Silmaril.Formats.Json.Tree.Rfc` -/
 
 private def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=

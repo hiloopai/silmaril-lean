@@ -299,8 +299,11 @@ theorem parse_update_set :
 theorem parse_unsupported_div_assign :
     parse ".a /= 2" = .error (.unsupported "update/assignment operator (/=)") := rfl
 
-theorem parse_unsupported_rec :
-    parse ".." = .error (.unsupported "recursive descent (..)") := rfl
+theorem parse_recurse_dotdot :
+    parse ".." = .ok (.builtin "recurse" []) := rfl
+
+theorem parse_unsupported_module :
+    parse "module {}; ." = .error (.unsupported "module directive") := rfl
 
 theorem parse_unsupported_format :
     parse "@json" = .error (.unsupported "format string (@json)") := rfl

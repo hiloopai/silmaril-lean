@@ -251,4 +251,32 @@ theorem eval_update_iter_lean :
         JsonCarrier.mkNumber (Num.ofNat 4) ]) := by
   jq_eval
 
+/-! ## 10. Kernel-checked recursive descent (`..`, `path(..)`) with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `[..]` on `[1, 2]` (pinned `jq-1.8.1`: `[[1, 2], 1, 2]`). -/
+theorem eval_recurse_array_lean :
+    eval Env.empty jq"[..]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkArray (V := Lean.Json)
+          [ JsonCarrier.mkNumber (Num.ofNat 1),
+            JsonCarrier.mkNumber (Num.ofNat 2) ],
+        JsonCarrier.mkNumber (Num.ofNat 1),
+        JsonCarrier.mkNumber (Num.ofNat 2) ]) := by
+  jq_eval
+
+/-- Kernel-checked `[path(..)]` on `[1, 2]` (pinned `jq-1.8.1`: `[[], [0], [1]]`). -/
+theorem eval_path_recurse_array_lean :
+    eval Env.empty jq"[path(..)]"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkArray (V := Lean.Json) [],
+        JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 0)],
+        JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 1)] ]) := by
+  jq_eval
+
 end Silmaril.Formats.Jq.SyntaxExamples

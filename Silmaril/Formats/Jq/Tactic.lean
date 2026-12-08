@@ -296,11 +296,15 @@ theorem eval_builtin_0_eq (env : Env V) (name : String) (v : V) :
         let selfClosure := FuncClosure.mk fnName [] body capVars capFuncs
         evalFuel (defaultCallFuel - 1)
           { bindings := capVars, funcs := selfClosure :: capFuncs } body v
-      | _ => evalNullaryBuiltin name v := rfl
+      | _ =>
+        if name == "recurse" then Outcome.ok (recurseValues v)
+        else evalNullaryBuiltin name v := rfl
 
 @[jq_eval] theorem eval_builtin_0_step (env : Env V) (name : String) (v : V)
     (h : env.lookupFunc? name 0 = none) :
-    eval env (.builtin name []) v = evalNullaryBuiltin name v := by
+    eval env (.builtin name []) v =
+      if name == "recurse" then Outcome.ok (recurseValues v)
+      else evalNullaryBuiltin name v := by
   rw [eval_builtin_0_eq, h]
 
 @[jq_eval] theorem eval_userFunc_0_step (env : Env V) (name fnName : String) (body : Expr)
@@ -437,6 +441,8 @@ theorem eval_builtin_1_eq (env : Env V) (name : String) (arg : Expr) (v : V) :
               | some ps => delPaths v ps
               | none => Outcome.fail (.typeError "Paths must be specified as an array of arrays")
             | _ => Outcome.fail (.typeError "Paths must be specified as an array")
+        | "recurse" =>
+          runRecurse1 (eval env arg) defaultCallFuel v
         | _ => Outcome.fail (.unknownBuiltin name 1) := rfl
 
 @[jq_eval] theorem eval_userFunc_val1_step (env : Env V) (name fnName vname : String)
@@ -501,6 +507,10 @@ theorem eval_builtin_1_eq (env : Env V) (name : String) (arg : Expr) (v : V) :
         | _ =>
           if opt then Outcome.empty
           else Outcome.fail (.typeError s!"Cannot iterate over {typeName t}")) := rfl
+
+@[jq_eval] theorem evalPathsWith_recurse_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (env : Env V) (v : V) :
+    evalPathsWith invokeFn env (.builtin "recurse" []) v = Outcome.ok (recursePaths v) := rfl
 
 @[jq_eval] theorem eval_builtin_path_step (env : Env V) (arg : Expr) (v : V)
     (h : env.funcs = []) :
@@ -606,6 +616,8 @@ attribute [jq_eval]
   cmpJqPath insertPathDesc sortPathsDesc setListAt removeListAt removeAssoc
   getPath setPath delPath delPaths delPaths.go
   applyPipeUpdates applySetPaths applyBinUpdatePaths applyDefinedOrPaths iterArrayPaths
+  recursePathsFuel recurseArrayPathsFuel recurseObjPathsFuel recursePaths recurseValues
+  runRecurse1 runRecurse2
   Option.getD
   evalLiteral isFalsy typeName typeRank
   indexField indexInt indexByValue evalIterVal evalSliceVals evalBinOpVal evalNullaryBuiltin

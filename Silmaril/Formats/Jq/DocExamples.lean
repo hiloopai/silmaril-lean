@@ -85,8 +85,8 @@ private def rfcDoc : Silmaril.Formats.Json.Tree.Rfc :=
 #guard match parse ".a /= 2" with
   | .error (.unsupported "update/assignment operator (/=)") => true
   | _ => false
-#guard match parse ".." with
-  | .error (.unsupported "recursive descent (..)") => true
+#guard match parse "module {}; ." with
+  | .error (.unsupported "module directive") => true
   | _ => false
 #guard match parse "1 / 2" with
   | .error (.unsupported "division operator (/)") => true

@@ -103,6 +103,9 @@ def featureChecklist : List FeatureEntry :=
     ⟨"Path tracking and update/assignment (path, getpath, setpath, delpaths, del, |=, =, +=, -=, *=, //=)",
       .diverges,
       "Typed JqPath (field/index segments), auto-vivification, null-padding, reverse-index multi-deletion, |= empty deletion, and original-root RHS for =/+=/-=/*=//=. Slice path segments ({\"start\",\"end\"}) and /=, %= are deferred."⟩,
+    ⟨"Recursive descent (.., recurse, recurse(f), recurse(f; cond)) with path tracking",
+      .diverges,
+      "Pre-order DFS over containers integrated with path(..), .. |= ..., and del(.. | ...). Bounded by defaultValueDepth (256) for ../recurse and defaultCallFuel (64) for recurse(f)/recurse(f; cond) (exceeding fuel returns EvalError.callDepthExceeded)."⟩,
     ⟨"Numeric representation", .diverges,
       "Uses exact arbitrary-precision finite decimals (Num); no IEEE-754 float64 truncation, NaN, or Infinity. Division (/) and modulo (%) are deferred."⟩,
     ⟨"Lean.Json carrier object key order", .diverges,
@@ -115,7 +118,7 @@ def featureChecklist : List FeatureEntry :=
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
     ⟨"Division/modulo assignment (/=, %=)", .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
-    ⟨"Recursive descent (..), format strings (@text/@json/...), string interpolation (\\(...)), $__loc__",
+    ⟨"Format strings (@text/@json/...), string interpolation (\\(...)), $__loc__",
       .unsupported,
       "Explicitly rejected by parser with ParseError.unsupported."⟩,
     ⟨"Division (/), modulo (%), regexes, math/date/I/O builtins, input/inputs", .unsupported,
@@ -1234,7 +1237,7 @@ mutual
       | .dot :: .str name :: .question :: rest => .ok (.field .identity name true, rest)
       | .dot :: .str name :: rest => .ok (.field .identity name false, rest)
       | .dot :: rest => .ok (.identity, rest)
-      | .recDotDot :: _ => .error (.unsupported "recursive descent (..)")
+      | .recDotDot :: rest => .ok (.builtin "recurse" [], rest)
       | .format name :: _ => .error (.unsupported s!"format string (@{name})")
       | .num n :: rest => .ok (.lit (.number n), rest)
       | .str s :: rest => .ok (.lit (.string s), rest)
@@ -2028,6 +2031,55 @@ def iterArrayPaths {V : Type} (base : JqPath) : Nat → List V → List (JqPath 
   | _, [] => []
   | i, x :: xs => (base ++ [.index (Int.ofNat i)], x) :: iterArrayPaths base (i + 1) xs
 
+mutual
+  /-- Pre-order DFS collecting `(JqPath, value)` pairs for `..` / `recurse` up to `depth`. -/
+  def recursePathsFuel {V : Type} [JsonCarrier V] : Nat → JqPath → V → List (JqPath × V)
+    | 0, base, v => [(base, v)]
+    | depth + 1, base, v =>
+      (base, v) ::
+        match JsonCarrier.view v with
+        | .array elems => recurseArrayPathsFuel depth base 0 elems
+        | .object kvs => recurseObjPathsFuel depth base (normalizeEntries kvs)
+        | _ => []
+
+  def recurseArrayPathsFuel {V : Type} [JsonCarrier V] :
+      Nat → JqPath → Nat → List V → List (JqPath × V)
+    | _, _, _, [] => []
+    | depth, base, i, x :: xs =>
+      recursePathsFuel depth (base ++ [.index (Int.ofNat i)]) x ++
+        recurseArrayPathsFuel depth base (i + 1) xs
+
+  def recurseObjPathsFuel {V : Type} [JsonCarrier V] :
+      Nat → JqPath → List (String × V) → List (JqPath × V)
+    | _, _, [] => []
+    | depth, base, (k, val) :: rest =>
+      recursePathsFuel depth (base ++ [.field k]) val ++
+        recurseObjPathsFuel depth base rest
+end
+
+/-- Collect all `(JqPath, value)` pairs in pre-order DFS up to `defaultValueDepth` (256). -/
+def recursePaths {V : Type} [JsonCarrier V] (v : V) : List (JqPath × V) :=
+  recursePathsFuel defaultValueDepth [] v
+
+/-- Collect all values in pre-order DFS up to `defaultValueDepth` (256) (`..` / `recurse`). -/
+def recurseValues {V : Type} [JsonCarrier V] (v : V) : List V :=
+  (recursePaths v).map Prod.snd
+
+/-- Bounded pre-order recursion loop for `recurse(f)` (bounded by `fuel`). -/
+def runRecurse1 {V : Type} (step : V → Outcome V) : Nat → V → Outcome V
+  | 0, _ => Outcome.fail (.callDepthExceeded "recurse" 1)
+  | fuel + 1, v => (Outcome.pure v).append ((step v).bind (runRecurse1 step fuel))
+
+/-- Bounded pre-order recursion loop for `recurse(f; cond)` (bounded by `fuel`). -/
+def runRecurse2 {V : Type} [JsonCarrier V]
+    (step : V → Outcome V) (checkCond : V → Outcome V) : Nat → V → Outcome V
+  | 0, _ => Outcome.fail (.callDepthExceeded "recurse" 2)
+  | fuel + 1, v =>
+    let filtered := (step v).bind fun u =>
+      (checkCond u).bind fun b =>
+        if isFalsy b then Outcome.empty else Outcome.pure u
+    (Outcome.pure v).append (filtered.bind (runRecurse2 step checkCond fuel))
+
 /-- Default call-depth fuel for user-defined `def` filter invocations.
 Explicitly bounded (NOT unbounded recursion); exceeding this limit returns
 `EvalError.callDepthExceeded`. -/
@@ -2222,7 +2274,9 @@ mutual
       | some (.mk fnName [] body capVars capFuncs) =>
         let selfClosure := FuncClosure.mk fnName [] body capVars capFuncs
         invokeFn name 0 { bindings := capVars, funcs := selfClosure :: capFuncs } body v
-      | _ => evalNullaryBuiltin name v
+      | _ =>
+        if name == "recurse" then Outcome.ok (recurseValues v)
+        else evalNullaryBuiltin name v
     | .builtin name [arg], v =>
       match env.lookupFunc? name 1 with
       | some (.mk fnName [.val vname] body capVars capFuncs) =>
@@ -2300,6 +2354,8 @@ mutual
               | some ps => delPaths v ps
               | none => Outcome.fail (.typeError "Paths must be specified as an array of arrays")
             | _ => Outcome.fail (.typeError "Paths must be specified as an array")
+        | "recurse" =>
+          runRecurse1 (evalWithCall invokeFn env arg) defaultCallFuel v
         | _ => Outcome.fail (.unknownBuiltin name 1)
     | .builtin "setpath" [pExpr, vExpr], v =>
       match env.lookupFunc? "setpath" 2 with
@@ -2315,6 +2371,16 @@ mutual
           | some p =>
             (evalWithCall invokeFn env vExpr v).bind fun newVal =>
               setPath v p newVal
+    | .builtin "recurse" [fExpr, condExpr], v =>
+      match env.lookupFunc? "recurse" 2 with
+      | some (.mk fnName params body capVars capFuncs) =>
+        let selfClosure := FuncClosure.mk fnName params body capVars capFuncs
+        let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
+        (bindFuncArgsWith invokeFn env params [fExpr, condExpr] calleeBase v).bind fun calleeEnv =>
+          invokeFn "recurse" 2 calleeEnv body v
+      | none =>
+        runRecurse2 (evalWithCall invokeFn env fExpr) (evalWithCall invokeFn env condExpr)
+          defaultCallFuel v
     | .builtin name args, v =>
       match env.lookupFunc? name args.length with
       | some (.mk fnName params body capVars capFuncs) =>
@@ -2501,6 +2567,8 @@ mutual
           evalPathsWith invokeFn ((env.extend nullDefaults).extend bs) body v
     | .defFunc name params body rest, v =>
       evalPathsWith invokeFn (env.bindFunc name params body) rest v
+    | .builtin "recurse" [], v =>
+      Outcome.ok (recursePaths v)
     | _, _ =>
       Outcome.fail (.typeError "Invalid path expression")
 end
