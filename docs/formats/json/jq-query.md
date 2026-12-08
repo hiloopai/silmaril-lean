@@ -75,9 +75,9 @@ structure Outcome (V : Type) where
   pipe `|`, array/object iterators `.[]`, and object Cartesian products where the rightmost key
   varies fastest).
 - **Error short-circuiting with prefix preservation**: if a runtime error (`EvalError.typeError`,
-  `unboundVar`, `unknownBuiltin`, `userError`) occurs after earlier outputs were emitted,
-  evaluation stops at the error while keeping all prior outputs in `outputs` — matching `jq`'s
-  streaming semantics and `Silmaril.Cli.Jq.FilterOutcome`.
+  `unboundVar`, `unknownBuiltin`, `userError`, `callDepthExceeded`) occurs after earlier outputs
+  were emitted, evaluation stops at the error while keeping all prior outputs in `outputs` —
+  matching `jq`'s streaming semantics and `Silmaril.Cli.Jq.FilterOutcome`.
 - **Error handling**: postfix `?` (`Outcome.suppressError`) clears `error?` while keeping prior
   outputs; `try body catch handler` passes the error message string to `handler` after prior
   outputs.
@@ -168,8 +168,9 @@ Division (`/`) and modulo (`%`) are deferred and rejected at parse time.
 | Control flow, comparisons & arithmetic | Supported | `empty`, `select(f)`, `if ... then ... elif ... else ... end` (optional `else` defaults to `.`), `//`, short-circuit `and`/`or`, `not`, `try ... catch ...`, total order `== != < <= > >=` (`null < false < true < number < string < array < object`), overloaded `+ - *` and unary `-` |
 | Core builtins, variables & destructuring | Supported | `not`, `type`, `length`, `keys`, `keys_unsorted`, `values`, `has(k)`, `map(f)`, `first(f)`, `last(f)`, `reverse`, `error` / `error(msg)`, external `$name` lookup via `Env`, lexical binding & destructuring (`E as $x \| B`, `[...]`, `{...}`, `{$a}`, `{$a: pat}`, `{(k): pat}`, alternative destructuring `?//` with `null` defaults, lexical shadowing) |
 | Stateful stream folds | Supported | `reduce E as P (init; update)` and `foreach E as P (init; update [; extract])` with full destructuring, multi-output updates/extracts, and `empty`-update `null` reset |
+| Scoped user-defined filters (`def`) | Diverges | `def f: ...; ...` and `def f(a; $b): ...; ...`: supports arity overloading, lexical closures, shadowing, call-by-name filter params (`f`), call-by-value params (`$x`), and bounded recursion with explicit call-depth fuel (`defaultCallFuel := 64`; **not** unbounded recursion — exceeding fuel returns `EvalError.callDepthExceeded`) |
 | Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
-| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `def`, `module`/`import`/`include`, `label`/`break`, update/assignment (`=`, `\|=`, `+=`, `-=`, `*=`, `/=`, `%=`, `//=`), recursive descent `..`, format strings (`@text`/`@json`/…), string interpolation `\(...)`, `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
+| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `label`/`break`, update/assignment (`=`, `\|=`, `+=`, `-=`, `*=`, `/=`, `%=`, `//=`), recursive descent `..`, format strings (`@text`/`@json`/…), string interpolation `\(...)`, `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
 
 ```lean
 -- Generator + lexical binding (`as`) and alternative destructuring (`?//`):
@@ -203,12 +204,31 @@ example :
         JsonCarrier.mkNumber (Num.ofNat 6) ]) := by
   jq_eval
 
+-- Scoped `def` (filter param, bounded recursion within `defaultCallFuel` = 64, and `jq_eval`):
+#guard match run "def apply(f): f | f; apply(. + 1)" (jNum 5) with
+  | .ok out => out == Outcome.ok [jNum 7]
+  | .error _ => false
+
+#guard match run "def fact: if . <= 1 then 1 else . * ((. - 1) | fact) end; fact" (jNum 5) with
+  | .ok out => out == Outcome.ok [jNum 120]
+  | .error _ => false
+
+#guard match run "def loop: loop; loop" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.callDepthExceeded "loop" 0) } => true
+  | _ => false
+
+example :
+    eval Env.empty jq"def addn($n): . + $n; addn(3)"
+      (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 5)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 8)) := by
+  jq_eval
+
 #guard match run "0.1 + 0.2 == 0.3" (.null : Lean.Json) with
   | .ok out => out == Outcome.ok [.bool true]
   | .error _ => false
 
-#guard match parse "def f: .; f" with
-  | .error (.unsupported "function definition (def)") => true
+#guard match parse "label $x | break $x" with
+  | .error (.unsupported "label/break") => true
   | _ => false
 #guard match parse ".a |= . + 1" with
   | .error (.unsupported "update/assignment operator (|=)") => true

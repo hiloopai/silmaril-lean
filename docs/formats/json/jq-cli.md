@@ -363,7 +363,7 @@ private def outText (r : Silmaril.Cli.Jq.Outcome) : Option String :=
   let r := runJq ["-c", "1, 2, error(\"boom\"), 3"] "null"
   (outText r, r.exit) == (some "1\n2\n", 5)
 
-#guard (runJq ["-c", "def f: .; f"] "null").exit == 3
+#guard (runJq ["-c", "label $x | break $x"] "null").exit == 3
 ```
 
 ---

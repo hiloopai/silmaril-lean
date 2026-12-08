@@ -221,4 +221,33 @@ example :
 
 end BindingAndFolds
 
+/-! ## 8. Scoped user-defined filters (`def`) and explicit `defaultCallFuel` (64) limit -/
+
+section ScopedDef
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+-- Filter parameter (call-by-name) and bounded recursion within `defaultCallFuel` (64):
+#guard match run "def apply(f): f | f; apply(. + 1)" (jNum 5) with
+  | .ok out => out == Outcome.ok [jNum 7]
+  | .error _ => false
+
+#guard match run "def fact: if . <= 1 then 1 else . * ((. - 1) | fact) end; fact" (jNum 5) with
+  | .ok out => out == Outcome.ok [jNum 120]
+  | .error _ => false
+
+-- Unbounded recursion terminates explicitly with `EvalError.callDepthExceeded` at `defaultCallFuel` (64):
+#guard match run "def loop: loop; loop" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.callDepthExceeded "loop" 0) } => true
+  | _ => false
+
+-- Kernel-checked `def` with value parameter (`$n`) via `jq_eval`:
+example :
+    eval Env.empty jq"def addn($n): . + $n; addn(3)"
+      (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 5)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 8)) := by
+  jq_eval
+
+end ScopedDef
+
 end Silmaril.Formats.Jq.DocExamples
