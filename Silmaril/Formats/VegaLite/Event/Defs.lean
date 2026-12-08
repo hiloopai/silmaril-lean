@@ -128,7 +128,6 @@ structure EventStreamModifiers (S : Type) where
   markname : Option String := none
   /-- Mark type selector. -/
   marktype : Option MarkTypeFilter := none
-  deriving Repr
 
 /-- A Vega event stream.  Three forms following the v5 schema:
 - `event`: a base DOM/Vega event with a type and optional source
@@ -150,7 +149,6 @@ inductive EventStream where
   | merge (streams : List EventStream)
           (modifiers : EventStreamModifiers EventStream := {})
   | shorthand (expr : String)
-  deriving Repr
 
 /-- Shorthand event stream from a string expression. -/
 def EventStream.ofString (s : String) : EventStream :=
@@ -163,7 +161,6 @@ to disable the event entirely (used for `clear`). -/
 inductive EventStreamOrDisabled where
   | stream (s : EventStream)
   | disabled
-  deriving Repr
 
 /-- Convert a `Bool` to `EventStreamOrDisabled`. `false` → `.disabled`;
 `true` is not a valid stream (VL does not use `true` for event streams). -/
