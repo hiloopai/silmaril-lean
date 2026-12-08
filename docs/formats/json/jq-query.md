@@ -177,7 +177,7 @@ rather than binary64 rounding).
 | Recursive descent (`..`, `recurse`, `recurse(f)`, `recurse(f; cond)`) with path tracking | Diverges | Pre-order DFS over containers integrated with `path(..)`, `.. \|= ...`, and `del(.. \| ...)`. Explicitly bounded by `defaultValueDepth` (`256`) for `..`/`recurse` (`recursePaths`/`recurseValues`) and `defaultCallFuel` (`64`) for `recurse(f)`/`recurse(f; cond)` (exceeding fuel returns `EvalError.callDepthExceeded`) |
 | String interpolation (`"...\(expr)..."`, `@fmt "...\(expr)..."`) & `@format` filters | Diverges | Supports `@text`, `@json`, `@base64`, `@base64d`, `@uri`, `@urid`, `@html`, `@csv`, `@tsv`, `@sh`, arbitrary nesting, and multi-output stream expansion. **Divergences:** `@base64d`/`@urid` enforce strict UTF-8 (`String.fromUTF8?`), and `@json` (and `@text` on non-strings) renders exact `Num` decimals |
 | Non-local labeled break (`label $x \| body`, `break $x`) | Diverges | Matches `jq` 1.8.1 stream truncation, nested labels, `foreach`/`reduce` break, and `try`/`catch`/`?` interaction (`EvalError.breakLabel`). **Divergence:** unbound `break $missing` is reported at runtime (`EvalError.breakLabel "missing"`, rendered as `"$*label-missing is not defined"`) rather than as a compile-time error |
-| Shared-cursor stream pull (`input`, `inputs` via `Silmaril.Formats.Jq.Stream`) | Diverges | Pure cursor-threading API (`evalStream`, `runCompiledStream`, `runStream`, `runStreamLoop`) over `InputStream V := List (StreamItem V)` without importing `Silmaril.Cli`. Pure per-value `eval` keeps `input`/`inputs` as `unknownBuiltin`, and **`Silmaril.Apps.Jq` CLI wiring is not yet merged** (`runFilterStream := none`) |
+| Shared-cursor stream pull (`input`, `inputs` via `Silmaril.Formats.Jq.Stream`) | Diverges | Pure cursor-threading API (`evalStream`, `runCompiledStream`, `runStream`, `runStreamLoop`) over `InputStream V := List (StreamItem V)` without importing `Silmaril.Cli`; wired into the CLI via `Silmaril.Apps.Jq.runFilterStream`. Pure per-value `eval` keeps `input`/`inputs` as `unknownBuiltin` |
 | Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`; `/` caps non-terminating quotients at `defaultDivPrecision := 16` fractional digits; `%` truncates toward zero with arbitrary-precision `Int`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
 | Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `$__loc__`, regexes, math/date/I/O builtins |
 
@@ -543,10 +543,12 @@ as `EvalError.unknownBuiltin`. Stream-pull evaluation lives in a separate pure m
     `evalStream_input_value`, `evalStream_input_eof`, `evalStream_input_parseError`, and
     `evalStream_comma_threads_cursor`.
 - **Limitations & CLI status**:
-  - **CLI wiring not yet merged**: `Silmaril.Apps.Jq.queryEngine` still sets
-    `runFilterStream := none` (`queryEngine_runFilterStream_none` / `backend_runFilterStream_none`).
-    Default CLI calls (`Silmaril.Apps.Jq.runJq`) do **not** yet wire `runCompiledStream` into
-    `input`/`inputs` pull mode.
+  - **CLI bridge (`Silmaril.Apps.Jq`)**: `Silmaril.Apps.Jq.queryEngine` wires
+    `runFilterStream := some runFilterStream` (`queryEngine_runFilterStream_some` /
+    `backend_runFilterStream_some`), enabling `input`/`inputs` across `-n`, `-R`, `-Rs`, `-s`,
+    multi-file, and non-`-n` runs. See [`jq-cli.md` Section 5](jq-cli.md#5-end-to-end-concrete-bridge-silmarilappsjq)
+    for the current `-n` eager-load limitation on unreadable/missing files and invalid `-n -R` UTF-8
+    (whereas invalid JSON stdin under `-n` without `-R` is deferred and ignored if unpulled).
   - **Pure-lifted subexpressions**: path LHS expressions (`path(p)`, `del(p)`, `lhs |= ...` /
     `lhs = ...` path resolution) and `recurse(f)` / `recurse(f; cond)` step filters currently
     delegate to pure `evalPathsWith` / `evalWithCall`, so `input`/`inputs` inside those positions is
