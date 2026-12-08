@@ -68,4 +68,29 @@ theorem readFileWith_standard_complete {limits : Limits} {input : KBytes}
     readFileWith (standardChecked limits) limits.observation input = .ok (table, slots) :=
   Proofs.Formats.Feather.V2.MixedCollectionComplete.readFileWith_standard_complete wire lz4 zstd
 
+/-- The ZSTD admission with the computed schema-name charge is the one with
+the declarative bound. -/
+theorem zstdAdmitted_iff (limits : Limits) (input : KBytes) (schemaSize : Nat)
+    (fields : List Field) (block : FileBlock) (rows : List Row) :
+    zstdAdmitted limits input schemaSize fields block rows ↔
+      zstdFitted limits input schemaSize fields block rows :=
+  Proofs.Formats.Feather.V2.MixedCollectionComplete.zstdAdmitted_iff limits input schemaSize
+    fields block rows
+
+theorem zstdChecked_complete_of_fits (limits : Limits) :
+    (zstdChecked limits).CompleteOn (zstdFitted limits) :=
+  Proofs.Formats.Feather.V2.MixedCollectionComplete.zstdChecked_complete_of_fits limits
+
+theorem readFileWith_standard_complete_of_fits {limits : Limits} {input : KBytes}
+    {table : AbstractTable} {slots : List (Option Nat)}
+    (wire : WholeWireWith (standardRecordCodecs limits) limits.observation input table slots)
+    (lz4 : ∀ block ∈ wire.footer.blocks, ∀ rows,
+      (lz4Record limits).Wire input wire.schema.size wire.footer.fields block rows →
+      lz4Admitted input wire.schema.size wire.footer.fields block rows)
+    (zstd : ∀ block ∈ wire.footer.blocks, ∀ rows,
+      zstdFitted limits input wire.schema.size wire.footer.fields block rows) :
+    readFileWith (standardChecked limits) limits.observation input = .ok (table, slots) :=
+  Proofs.Formats.Feather.V2.MixedCollectionComplete.readFileWith_standard_complete_of_fits wire
+    lz4 zstd
+
 end Silmaril.Formats.Feather.V2.Mixed

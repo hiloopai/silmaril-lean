@@ -281,4 +281,34 @@ theorem readBatch_complete {limits : Limits} {schema record body : KBytes}
   Proofs.Formats.Arrow.BodyCompression.BatchComplete.readBatch_complete wire compactSchema
     compactRecord compactBody names perBuffer compressed frameWork
 
+/-- For a record of the relation, the computed schema-name admission is the
+declarative bound on the total UTF-8 size of the field names. -/
+theorem BatchWire.names_iff {limits : Limits} {schema record body : KBytes}
+    {observed : Observed} (wire : BatchWire limits schema record body observed) :
+    (∃ charged, schemaNameBytes limits.observation.ipc schema = .ok charged ∧
+        charged ≤ limits.schemaNameBytes) ↔
+      (observed.fields.map (·.name.utf8ByteSize)).sum ≤ limits.schemaNameBytes :=
+  Proofs.Formats.Arrow.BodyCompression.BatchComplete.names_iff wire
+
+/-- `readBatch_complete` with the declarative schema-name bound. -/
+theorem readBatch_complete_of_names {limits : Limits} {schema record body : KBytes}
+    {observed : Observed} (wire : BatchWire limits schema record body observed)
+    (compactSchema : Internal.compactSource 32 schema = true)
+    (compactRecord : Internal.compactSource 32 record = true)
+    (compactBody : Internal.compactSource 32 body = true)
+    (names : (observed.fields.map (·.name.utf8ByteSize)).sum ≤ limits.schemaNameBytes)
+    (perBuffer : ∀ buffer ∈ observed.buffers,
+      Internal.wireCharge buffer.plan + buffer.bytes.len ≤ limits.bufferBytes)
+    (compressed : (observed.buffers.map (Internal.wireCharge ·.plan)).sum ≤
+      limits.compressedBytes)
+    (frameWork : ∃ work,
+      Internal.measureFrameWork limits body (observed.buffers.map (·.plan)) = .ok work) :
+    ∃ out, readBatch limits schema record body = .ok out ∧ out.fields = observed.fields ∧
+      out.metadata = observed.metadata ∧
+      out.buffers.map (·.plan) = observed.buffers.map (·.plan) ∧
+      out.buffers.map (·.bytes.toList) = observed.buffers.map (·.bytes.toList) ∧
+      out.columns = observed.columns :=
+  readBatch_complete wire compactSchema compactRecord compactBody (wire.names_iff.2 names)
+    perBuffer compressed frameWork
+
 end Silmaril.Formats.Arrow.BodyCompression

@@ -67,6 +67,13 @@ def zstdAdmitted (limits : Limits) : RecordAdmission := fun input schemaSize fie
     Zstd.SchemaAdmitted limits.zstdBatch input schemaSize ∧
       Zstd.RecordAdmitted limits.zstdBatch input block record.metadataSize record.observed
 
+/-- The ZSTD guards with the declarative schema-name bound, for every record
+witness. Equivalent to `zstdAdmitted` (`zstdAdmitted_iff`). -/
+def zstdFitted (limits : Limits) : RecordAdmission := fun input schemaSize fields block rows =>
+  ∀ record : Zstd.RecordWire limits.zstdBatch input schemaSize fields block rows,
+    Zstd.SchemaFits limits.zstdBatch input schemaSize fields ∧
+      Zstd.RecordAdmitted limits.zstdBatch input block record.metadataSize record.observed
+
 /-- The admission of each default entry. -/
 def standardAdmitted (limits : Limits) (checked : CheckedRecordCodec) : RecordAdmission :=
   if checked.record.codec = 0 then lz4Admitted else zstdAdmitted limits

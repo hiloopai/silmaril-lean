@@ -849,7 +849,15 @@ The remaining premises are the reader guards the relation does not
 mention, collected in `Zstd/Complete/Defs.lean`:
 
 * file level (`SchemaAdmitted`): the rope guard on the Schema message at
-  offset 16, and its schema-name charge, which is computational;
+  offset 16, and its schema-name charge. For any record,
+  `BodyCompression.schemaNameBytes_of_readSchema` shows that the charge on a
+  parsed schema is the sum of the UTF-8 byte sizes of the field names. An
+  unnamed field is `""` and is charged nothing, and a shared name span is
+  charged once per field. So `SchemaFits` states the guard declaratively
+  (`schemaAdmitted_iff`). `readFile_complete_of_fits`,
+  `BodyCompression.readBatch_complete_of_names` and
+  `Mixed.readFileWith_standard_complete_of_fits` (through `zstdFitted`) use
+  it;
 * per record witness (`RecordAdmitted`):
   * the rope guards on the record metadata and body;
   * the declarative buffer-byte and compressed-byte budgets;

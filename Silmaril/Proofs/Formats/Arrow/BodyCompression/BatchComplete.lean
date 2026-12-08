@@ -265,4 +265,17 @@ theorem readBatch_complete {limits : BodyCompression.Limits} {schema record body
   simp [readBatch, sizes, opened, recordOk, prepared, decodePrepared, expanded, columnsOk, bind,
     Except.bind, pure, Except.pure]
 
+theorem names_iff {limits : BodyCompression.Limits} {schema record body : KBytes}
+    {observed : Observed} (wire : BatchWire limits schema record body observed) :
+    (∃ charged, schemaNameBytes limits.observation.ipc schema = .ok charged ∧
+        charged ≤ limits.schemaNameBytes) ↔
+      (observed.fields.map (·.name.utf8ByteSize)).sum ≤ limits.schemaNameBytes := by
+  rw [schemaNameBytes_of_readSchema wire.schemaExact]
+  constructor
+  · rintro ⟨charged, same, fits⟩
+    cases same
+    exact fits
+  · intro fits
+    exact ⟨_, rfl, fits⟩
+
 end Silmaril.Proofs.Formats.Arrow.BodyCompression.BatchComplete
