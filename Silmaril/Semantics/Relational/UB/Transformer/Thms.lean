@@ -98,7 +98,7 @@ theorem Reader.bind_not_right_absorbing :
   refine ⟨fun _ => ⊥, fun _ _ => ⊤, ?_, fun _ _ => rfl⟩
   intro h
   have h1 := congr_fun h ()
-  simp only [Reader.bind, Catastrophic.bind_bot, Pi.top_apply] at h1
+  simp only [Reader.bind, Catastrophic.bind_bot] at h1
   exact bot_ne_top h1
 
 /-- `lift ⊤ = fun _ => ⊤`: base UB lifts to Reader ⊤. -/
@@ -174,7 +174,7 @@ theorem State.lift_bot : State.lift (σ := σ) (⊥ : Catastrophic α) = fun _ =
 /-- `lift` is monotone for State. -/
 theorem State.lift_mono {x y : Catastrophic α} (h : x ≤ y) :
     State.lift (σ := σ) x ≤ State.lift y :=
-  fun s => Catastrophic.bind_mono h (fun _ => le_refl _)
+  fun _ => Catastrophic.bind_mono h (fun _ => le_refl _)
 
 /-! ### State: bind monotonicity
 
@@ -192,7 +192,7 @@ result-state pairs `(a, s')`, not just for all results `a`. -/
 theorem State.bind_mono_right {x : σ → Catastrophic (α × σ)}
     {k l : α → σ → Catastrophic (β × σ)} (hkl : ∀ a s', k a s' ≤ l a s') :
     State.bind x k ≤ State.bind x l :=
-  fun s => Catastrophic.bind_mono (le_refl _) (fun p => hkl p.1 p.2)
+  fun _ => Catastrophic.bind_mono (le_refl _) (fun p => hkl p.1 p.2)
 
 /-- Bind is jointly monotone for State. -/
 theorem State.bind_mono {x y : σ → Catastrophic (α × σ)}
@@ -334,9 +334,9 @@ theorem Except.wp_bind_iff (x : Catastrophic (_root_.Except ε α))
       | .ok a    => Catastrophic.wp Q (k a)
       | .error e => Q (.error e) := by
     funext e
-    rcases e with a | e
-    · rfl
-    · simp only [Catastrophic.wp_pure]
+    cases e with
+    | error a => simp only [Catastrophic.wp_pure]
+    | ok a => rfl
   rw [heq]
 
 /-! ### Except: WP separates native errors from lifted UB (iii) -/

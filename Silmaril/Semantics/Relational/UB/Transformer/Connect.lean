@@ -52,12 +52,12 @@ variable {α β ρ σ ε : Type*}
 These are **not** global `instance`s. -/
 
 /-- The `Bind` structure backed by `Catastrophic.bind`. NOT a global instance. -/
-noncomputable def Catastrophic.coreBind : Bind Catastrophic := ⟨@Catastrophic.bind⟩
+@[reducible] noncomputable def Catastrophic.coreBind : Bind Catastrophic := ⟨@Catastrophic.bind⟩
 
 /-- A `Monad` structure for `Catastrophic` backed by `Catastrophic.{pure,bind}`.
 Lean derives `map`, `seq` etc. from the defaults `map f x := bind x (pure ∘ f)`.
 NOT a global instance. -/
-noncomputable def Catastrophic.monadCore : Monad Catastrophic where
+@[reducible] noncomputable def Catastrophic.monadCore : Monad Catastrophic where
   pure  := Catastrophic.pure
   bind  := Catastrophic.bind
 
@@ -91,12 +91,8 @@ instances.  Task 4c0b73bb may supply the global instance via its typeclass layer
 
 /-- The `MonadLift` from `Catastrophic` to `ReaderT ρ Catastrophic`
 induced by `Reader.lift`. NOT a global instance. -/
-def Reader.liftInst : MonadLift Catastrophic (ReaderT ρ Catastrophic) where
+@[reducible] def Reader.liftInst : MonadLift Catastrophic (ReaderT ρ Catastrophic) where
   monadLift := Reader.lift
-
-/-- `Reader.liftInst.monadLift x r` is `x`: the constant lift ignores the reader environment. -/
-theorem Reader.liftInst_eq (x : Catastrophic α) (r : ρ) :
-    (Reader.liftInst (ρ := ρ)).monadLift x r = x := rfl
 
 /-! ### State shape ↔ `StateT σ Catastrophic`
 

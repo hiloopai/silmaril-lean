@@ -115,15 +115,18 @@ maps `⊤ : m α` to `fun _ => ⊤ = ⊤ : ReaderT ρ m α` (the Pi-top).
 This is a closed theorem (no extra hypothesis) because `monadLift` for
 `ReaderT ρ m` is `fun x _ => x` by definition, and `⊤ : ρ → m α = fun _ => ⊤`
 by `Pi.instTop`. -/
+omit [Monad m] in
 theorem readerT_monadLift_top [Top (m α)] :
     (monadLift (⊤ : m α) : ReaderT ρ m α) = fun _ => ⊤ := rfl
 
 /-- **`monadLift` preserves ⊥ for `ReaderT ρ m`**. -/
+omit [Monad m] in
 theorem readerT_monadLift_bot [Bot (m α)] :
     (monadLift (⊥ : m α) : ReaderT ρ m α) = fun _ => ⊥ := rfl
 
 /-- **`monadLift` is monotone for `ReaderT ρ m`**: if `x ≤ y` in `m α`, then
 `monadLift x r ≤ monadLift y r` for all `r`. -/
+omit [Monad m] in
 theorem readerT_monadLift_mono [Preorder (m α)] {x y : m α} (h : x ≤ y) :
     ∀ r : ρ, (monadLift x : ReaderT ρ m α) r ≤ (monadLift y : ReaderT ρ m α) r :=
   fun _ => h
