@@ -22,39 +22,23 @@ For non-recursive functions (`evalBinopChecked`, `evalBinopSqlite`, etc.), `simp
 with the auto-generated equation lemmas works, and `rfl` works after `cases` splits.
 
 The recursive functions `Expr.evalChecked`, `Expr.evalSqlite`, and `Expr.noOverflow`
-use WF-recursion, so the equation lemma compiler only generates the fixpoint unfolding.
-With default (`semireducible`) reducibility, the kernel doesn't unfold the function name
-inside recursive-call subterms, breaking `rfl` / `change` for branches with recursive
-calls (the `.lit` branch works because its result has no recursive references).
-We mark these three functions `local reducible` so the kernel fully unfolds them during
-definitional equality checks. This enables `rfl` for per-constructor equation lemmas
-and `change` for `noOverflow` decomposition, while keeping the increased reducibility
-scoped to this proof file. The `allowUnsafeReducibility` option is required because Lean
-rejects `attribute [local reducible]` for functions already indexed in simp/typeclass
-data structures; this override is safe — it controls unfolding strategy, not logical
-content. -/
+use WF-recursion, so the auto-generated equation lemma is a single fixpoint unfolding.
+Direct `rfl` and `change` fail because the kernel cannot reduce WF-fixpoint terms
+involving recursive calls within its heartbeat budget. We use the `unfold` tactic
+instead: it applies the equation lemma as a rewrite step and then WHNF-normalizes
+(including iota-reduction on constructor arguments), giving the per-constructor form
+without requiring kernel-level definitional equality checks. -/
 
 namespace Silmaril.SQLite.Relational.Arithmetic.Proofs.Arithmetic
 
 open Silmaril.SQLite.Relational.Arithmetic
 
--- Make WF-recursive functions fully reducible within this proof file,
--- so the kernel can establish definitional equalities involving recursive calls.
--- The `allowUnsafeReducibility` option permits overriding the reducibility annotation
--- for functions already compiled into simp/typeclass term-indexing data structures.
--- This is sound: it only controls unfolding aggressiveness, not logical content.
--- Note: `set_option ... in` would scope the attribute to that single command and discard
--- the `local reducible` when the temporary scope ends; we need the option to persist so
--- that the subsequent proofs see the increased reducibility.
-set_option allowUnsafeReducibility true
-attribute [local reducible] Expr.evalChecked Expr.evalSqlite Expr.noOverflow
-
 /-! ## Equation lemmas for recursive functions
 
-These are proved by `rfl` / `Iff.rfl` via the kernel, now that the functions are
-`local reducible`. The auto-generated equation lemmas only give the WF-fixpoint
-unfolding, which `simp` cannot reduce; these per-constructor versions are what
-the structured proofs need. -/
+These are proved using the `unfold` tactic, which applies the auto-generated equation
+lemma and then WHNF-normalizes. For constructor arguments (e.g. `.binop op lhs rhs`),
+the outer match iota-reduces to the specific branch. The resulting goal has recursive
+calls expressed using the function name (not the fixpoint), matching the RHS exactly. -/
 
 private theorem evalChecked_binop {ops : RealOps} {env : FunEnv}
     {op : BinOp} {lhs rhs : Expr} :
@@ -62,7 +46,8 @@ private theorem evalChecked_binop {ops : RealOps} {env : FunEnv}
     match lhs.evalChecked ops env, rhs.evalChecked ops env with
     | .value lv, .value rv => evalBinopChecked ops op lv rv
     | .error e, _ => .error e
-    | .value _, .error e => .error e := rfl
+    | .value _, .error e => .error e := by
+  unfold Expr.evalChecked
 
 private theorem evalSqlite_binop {ops : RealOps} {env : FunEnv}
     {op : BinOp} {lhs rhs : Expr} :
@@ -70,19 +55,22 @@ private theorem evalSqlite_binop {ops : RealOps} {env : FunEnv}
     match lhs.evalSqlite ops env, rhs.evalSqlite ops env with
     | .value lv, .value rv => evalBinopSqlite ops op lv rv
     | .error e, _ => .error e
-    | .value _, .error e => .error e := rfl
+    | .value _, .error e => .error e := by
+  unfold Expr.evalSqlite
 
 private theorem evalChecked_neg {ops : RealOps} {env : FunEnv} {operand : Expr} :
     Expr.evalChecked ops env (.neg operand) =
     match operand.evalChecked ops env with
     | .value v => evalNegChecked ops v
-    | .error e => .error e := rfl
+    | .error e => .error e := by
+  unfold Expr.evalChecked
 
 private theorem evalSqlite_neg {ops : RealOps} {env : FunEnv} {operand : Expr} :
     Expr.evalSqlite ops env (.neg operand) =
     match operand.evalSqlite ops env with
     | .value v => evalNegSqlite ops v
-    | .error e => .error e := rfl
+    | .error e => .error e := by
+  unfold Expr.evalSqlite
 
 private theorem evalChecked_call {ops : RealOps} {env : FunEnv}
     {name : String} {args : List Expr} :
@@ -94,7 +82,8 @@ private theorem evalChecked_call {ops : RealOps} {env : FunEnv}
       let values := results.filterMap (fun r => match r with | .value v => some v | _ => none)
       match env.lookup name values.length with
       | some impl => impl.eval values
-      | none => .error (.unknownFunction name values.length) := rfl
+      | none => .error (.unknownFunction name values.length) := by
+  unfold Expr.evalChecked
 
 private theorem evalSqlite_call {ops : RealOps} {env : FunEnv}
     {name : String} {args : List Expr} :
@@ -106,7 +95,8 @@ private theorem evalSqlite_call {ops : RealOps} {env : FunEnv}
       let values := results.filterMap (fun r => match r with | .value v => some v | _ => none)
       match env.lookup name values.length with
       | some impl => impl.eval values
-      | none => .error (.unknownFunction name values.length) := rfl
+      | none => .error (.unknownFunction name values.length) := by
+  unfold Expr.evalSqlite
 
 /-! ## Helpers for integer-integer binary operations -/
 
@@ -231,11 +221,9 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
     expr.evalChecked ops env = expr.evalSqlite ops env
   | .lit _, _ => rfl
   | .binop op lhs rhs, h => by
-    -- Decompose noOverflow via kernel reduction (works with local reducible)
-    change lhs.noOverflow ops env ∧ rhs.noOverflow ops env ∧
-      (∀ lv rv, lhs.evalChecked ops env = .value lv →
-                rhs.evalChecked ops env = .value rv →
-                ∀ e, evalBinopChecked ops op lv rv ≠ .error e) at h
+    -- Decompose noOverflow via `unfold` (applies the equation lemma + WHNF iota-reduces
+    -- on the `.binop` constructor, giving the conjunction form)
+    unfold Expr.noOverflow at h
     obtain ⟨h_lhs, h_rhs, h_op⟩ := h
     -- Unfold evalChecked/evalSqlite using equation lemmas
     rw [evalChecked_binop, evalSqlite_binop,
@@ -255,10 +243,8 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
     · rfl
     · rfl
   | .neg operand, h => by
-    -- Decompose noOverflow via kernel reduction
-    change operand.noOverflow ops env ∧
-      (∀ v, operand.evalChecked ops env = .value v →
-            ∀ e, evalNegChecked ops v ≠ .error e) at h
+    -- Decompose noOverflow via `unfold`
+    unfold Expr.noOverflow at h
     obtain ⟨h_op, h_neg⟩ := h
     -- Unfold evalChecked/evalSqlite using equation lemmas
     rw [evalChecked_neg, evalSqlite_neg,
@@ -272,8 +258,8 @@ theorem eval_agree_of_noOverflow (ops : RealOps) (env : FunEnv) :
       exact h_neg v hv_checked e
     · rfl
   | .call _name args, h => by
-    -- Decompose noOverflow via kernel reduction
-    change (∀ arg, arg ∈ args → arg.noOverflow ops env) ∧ True at h
+    -- Decompose noOverflow via `unfold`
+    unfold Expr.noOverflow at h
     obtain ⟨h_args, _⟩ := h
     -- Unfold evalChecked/evalSqlite using equation lemmas
     rw [evalChecked_call, evalSqlite_call]
