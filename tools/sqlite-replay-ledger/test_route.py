@@ -89,6 +89,7 @@ class Repo:
 
 # The alerted #7613 shape: a new module under a SQLite directory that the replay does not read.
 NEW = {"Silmaril/Elf/SqliteNew/Thms.lean": "module\n"}
+README = "Silmaril/Elf/SqliteNew/README.md"
 
 
 class RouteTest(unittest.TestCase):
@@ -110,9 +111,32 @@ class RouteTest(unittest.TestCase):
                                                  "Silmaril/Other/Unrelated.lean": "module\n-- x\n",
                                                  "data/other.csv": "c\n"}), [])
 
-    def test_change_without_new_filtered_module_runs(self):
-        self.assertFull(self.repo.change(write={"docs/notes.md": "more\n"}), "no new module under the filter")
-        self.assertFull(self.repo.change(), "no new module under the filter")
+    def test_new_unread_readme_skips_alone_or_with_new_modules(self):
+        self.assertEqual(self.repo.change(write={README: "guide\n"}), [])
+        self.assertEqual(self.repo.change(write={**NEW, README: "guide\n", "docs/notes.md": "more\n"}), [])
+
+    def test_readme_consumed_by_closure_or_driver_runs(self):
+        reasons = self.repo.change(write={README: "guide\n", "Silmaril/Core/Dep.lean":
+                                          'module\ndef guide := include_str "../Elf/SqliteNew/README.md"\n'})
+        self.assertFull(reasons, README + ": read by a module")
+        reasons = self.repo.change(write={README: "guide\n", "tools/sqlite-propose/run.sh":
+                                          "ls Silmaril/Elf/SqliteNew\n"})
+        self.assertFull(reasons, README + ": named by a replay driver")
+
+    def test_only_new_regular_module_readmes_qualify(self):
+        for path in ("Silmaril/Elf/SqliteNew/notes.md", "Silmaril/Elf/Sqlite-New/README.md",
+                     "tools/sqlite-propose/README.md"):
+            self.assertFull(self.repo.change(write={**NEW, path: "guide\n"}), path)
+        self.assertFull(self.repo.change(symlink=[(README, "Thms.lean")]), README)
+        self.assertFull(self.repo.change(write={README: "guide\n"}, executable=[README]), README)
+        self.repo.change(write={README: "guide\n"})
+        self.repo.base = self.repo.git("rev-parse", "HEAD")
+        self.assertFull(self.repo.change(write={README: "edit\n"}), README)
+        self.assertFull(self.repo.change(remove=[README]), README)
+
+    def test_change_without_filtered_addition_runs(self):
+        self.assertFull(self.repo.change(write={"docs/notes.md": "more\n"}), "no new module or README.md")
+        self.assertFull(self.repo.change(), "no new module or README.md")
 
     def test_new_module_mixed_with_any_replay_input_runs(self):
         for path, text in (("lakefile.toml", LAKEFILE + "\n"), ("lean-toolchain", "x\n"),
@@ -122,7 +146,7 @@ class RouteTest(unittest.TestCase):
                            ("tests/cfront/word-diamond/check.sh", "x\n"), ("tools/sqlite-other/x.sh", "x\n"),
                            ("Silmaril/Elf/SqliteOld/Thms.lean", "module\n-- x\n"),
                            ("Silmaril/Elf/SqliteNew/data.bin", "x\n")):
-            self.assertFull(self.repo.change(write={**NEW, path: text}), path)
+            self.assertFull(self.repo.change(write={**NEW, README: "guide\n", path: text}), path)
 
     def test_irregular_new_files_under_the_filter_run(self):
         self.assertFull(self.repo.change(write=NEW, executable=NEW), "SqliteNew/Thms.lean")
@@ -226,7 +250,7 @@ class RouteTest(unittest.TestCase):
         self.repo.write({route.ROOTS: "# none\n"})
         head = self.repo.commit()
         with self.assertRaisesRegex(ValueError, "names no module"):
-            route.decide([], route.Tree(head, self.repo.root), route.Tree(head, self.repo.root))
+            route.route(head, head, self.repo.root)
 
     def test_skip_writes_false(self):
         self.repo.change(write=NEW)
