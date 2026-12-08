@@ -33,7 +33,7 @@ theorem toLosslessPoint_spec {T : Type} {point : KBytes → T → Prop}
     {stored : List UInt8} {table : T} :
     (toLosslessPoint point lawful).rel stored table ↔
       ∃ input : KBytes, input.toList = stored ∧ point input table := by
-  rfl
+  simp [toLosslessPoint, FormatRelation.toLossless, onOctets]
 
 /-- A V1 point witness remains an explicit physical source witness after the
 shared byte conversion. Metadata, physical cells and the logical table are
