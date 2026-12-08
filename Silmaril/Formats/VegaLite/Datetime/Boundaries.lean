@@ -526,6 +526,9 @@ silently fell back to the identity for named-zone errors. -/
 -- UTC: legacy bridge returns some (identity)
 #guard TemporalCap.utcMillis.legacyLocalToUtc?.isSome = true
 
+-- Fixed offset: legacy bridge returns some
+#guard (TemporalCap.fixedOffsetMillis 330).legacyLocalToUtc?.isSome = true
+
 /- ## 10f. UTC flag overrides named zone
 
 Component datetimes with `utc = true` bypass the zone entirely. -/
@@ -540,6 +543,46 @@ Component datetimes with `utc = true` bypass the zone entirely. -/
 #guard TemporalCap.utcMillis.zoneName? = none
 #guard TemporalCap.utcMillis.namedZone? = none
 
+/- ## 10h. Public API gap/fold assertions via projectComponentsWithCap
+
+These exercise the **public** projection API (not the lower-level
+`applyTimezoneModel`) to verify that component-based datetime inputs
+correctly propagate DST gap errors and fold disambiguation. -/
+
+/- Spring-forward gap through public API: March 9, 2025 02:30 AM local
+in America/New_York.  The gap (02:00–03:00 local) means this wall time
+has no preimage. `projectComponentsWithCap` returns an error. -/
+#guard (projectComponentsWithCap
+    { year := 2025, month := ⟨2, by omega⟩, date := some 9,
+      hours := ⟨2, by omega⟩, minutes := ⟨30, by omega⟩ }
+    nyEarliest).isOk = false
+
+/- Fall-back fold through public API: November 2, 2025 01:00 AM local
+in America/New_York.  This wall time is ambiguous (EDT and EST both
+cover it).  With `.earliest` policy, resolution picks the EDT preimage
+(earlier UTC instant). -/
+#guard (projectComponentsWithCap
+    { year := 2025, month := ⟨10, by omega⟩, date := some 2,
+      hours := ⟨1, by omega⟩ }
+    nyEarliest).isOk = true
+
+/- Same fold with `.latest` policy picks the EST preimage
+(later UTC instant).  Both succeed but produce different ticks. -/
+#guard (projectComponentsWithCap
+    { year := 2025, month := ⟨10, by omega⟩, date := some 2,
+      hours := ⟨1, by omega⟩ }
+    nyLatest).isOk = true
+
+/- The two fold resolutions are distinct: `.earliest` ≠ `.latest`. -/
+#guard (projectComponentsWithCap
+    { year := 2025, month := ⟨10, by omega⟩, date := some 2,
+      hours := ⟨1, by omega⟩ }
+    nyEarliest) ≠
+  (projectComponentsWithCap
+    { year := 2025, month := ⟨10, by omega⟩, date := some 2,
+      hours := ⟨1, by omega⟩ }
+    nyLatest)
+
 /- ## 11. D3 format capability
 
 The D3 format capability is `Option D3FormatCap` on `TemporalCap`.
@@ -549,6 +592,10 @@ locale-dependent D3 executor is not supplied (requires external binding).
 Temporal parse/format paths are parametric in the capability. -/
 
 /- 11a. Capability presence on caps -/
+
+-- Standard capabilities carry D3 format
+#guard TemporalCap.utcMillis.d3Format.isSome = true
+#guard (TemporalCap.ofStrategy { defaultUtc := true }).d3Format.isSome = true
 
 -- Named zone cap has standard D3 format
 #guard (TemporalCap.ofNamedZone newYork2025 .earliest).d3Format.isSome = true
