@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Machine.SQLite.Storage.SparseMap.Defs
+public import Silmaril.Machine.SQLite.Storage.SparseMap.Defs
 
 /-! # Logical sparse-map state: theorems
 
@@ -40,6 +40,7 @@ theorem read_delete_ne (s : SparseState K V) {k k' : K} (h : k' ≠ k) :
     (s.delete k) k' = s k' := by
   simp [SparseState.delete, h]
 
+omit [DecidableEq K] in
 @[simp]
 theorem read_empty (k : K) :
     (SparseState.empty : SparseState K V) k = none := rfl
@@ -145,7 +146,9 @@ representations. This is the injectivity witness for the transport between `UInt
 and `NatState`. -/
 theorem uint64_toNat_injective : Function.Injective UInt64.toNat := by
   intro a b h
-  exact Fin.val_injective h
+  cases a; cases b
+  simp [UInt64.toNat] at h
+  exact congrArg UInt64.ofBitVec (BitVec.eq_of_toNat_eq h)
 
 /-- Write transport for `UInt64.toNat`: writing at `k.toNat` in a `NatState`, then
 pulling back along `UInt64.toNat`, equals pulling back first and writing at `k` in the
@@ -177,7 +180,7 @@ theorem write_finite_support [DecidableEq K] {s : SparseState K V} {k : K} {v : 
   obtain ⟨keys, hkeys⟩ := hs
   refine ⟨k :: keys, fun k' hk' => ?_⟩
   by_cases h : k' = k
-  · exact h ▸ List.mem_cons_self k keys
+  · exact h ▸ List.mem_cons_self
   · have heq : (s.write k v) k' = s k' := read_write_ne s v h
     rw [heq] at hk'
     exact List.mem_cons_of_mem k (hkeys k' hk')
@@ -234,7 +237,7 @@ section Examples
 
 /-- Write to key 42, then read it back: the written value is returned. -/
 example : (SparseState.empty.write 42 "hello" : SparseState Nat String) 42 = some "hello" := by
-  simp [SparseState.empty, SparseState.write]
+  simp [SparseState.write]
 
 /-- Write to key 42, read a different key 7: the original `none` is preserved. -/
 example : (SparseState.empty.write 42 "hello" : SparseState Nat String) 7 = none := by
@@ -243,7 +246,7 @@ example : (SparseState.empty.write 42 "hello" : SparseState Nat String) 7 = none
 /-- Write then delete: the key reads as `none`. -/
 example : ((SparseState.empty.write 42 "hello").delete 42 :
     SparseState Nat String) 42 = none := by
-  simp [SparseState.empty, SparseState.write, SparseState.delete]
+  simp [SparseState.delete]
 
 /-- **Composed monadic write/read**: write "hello" at key 42, then read it back via the
 `StoreM` state monad. The result is `some "hello"` and the final state retains the
@@ -252,7 +255,7 @@ example :
     (do writeM 42 "hello"; readM 42 : StoreM Nat String (Option String))
       SparseState.empty =
     (some "hello", SparseState.empty.write 42 "hello") := by
-  simp [writeM, readM, bind, StateT.bind, SparseState.empty, SparseState.write]
+  simp [writeM, readM, bind, StateT.bind, SparseState.write]
 
 /-- **UInt64 transport**: write at `Nat` key 100, pull back along `UInt64.toNat` to get
 a `UInt64`-keyed state, read at `(100 : UInt64)`—the value round-trips through the
@@ -261,7 +264,7 @@ example :
     ((SparseState.empty : NatState String).write 100 "world").pullback UInt64.toNat
       (100 : UInt64) =
     some "world" := by
-  simp [SparseState.pullback, SparseState.write, SparseState.empty]
+  simp [SparseState.pullback, SparseState.write]
 
 end Examples
 

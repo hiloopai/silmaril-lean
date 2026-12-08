@@ -1,7 +1,8 @@
 module
 
-import Silmaril.Machine.SQLite.Storage.SparseMap.Thms
+public import Silmaril.Machine.SQLite.Storage.SparseMap.Thms
 public import Silmaril.Semantics.BTree.Defs
+import Mathlib.Data.Nat.Basic  -- LinearOrder Nat for Tree.Valid examples
 
 /-! # Sparse-map instantiation over logical B-trees
 
@@ -96,7 +97,7 @@ example :
       SparseState.empty =
     (some "five", SparseState.empty.write 1 singleLeaf) := by
   simp [writeM, readM, bind, StateT.bind, pure, StateT.pure,
-        SparseState.empty, SparseState.write,
+        SparseState.write,
         singleLeaf, Tree.lookup?, Node.lookup?]
 
 /-- **UInt64 B-tree transport round-trip**: write a valid tree at `Nat` key 1, pull back
@@ -105,7 +106,7 @@ example :
     ((SparseState.empty : NatBTreeStore Nat String).write 1 singleLeaf).pullback
       UInt64.toNat (1 : UInt64) =
     some singleLeaf := by
-  simp [SparseState.pullback, SparseState.write, SparseState.empty, singleLeaf]
+  simp [SparseState.pullback, SparseState.write, singleLeaf]
 
 end BTreeExamples
 
