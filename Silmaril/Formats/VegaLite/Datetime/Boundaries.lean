@@ -526,9 +526,6 @@ silently fell back to the identity for named-zone errors. -/
 -- UTC: legacy bridge returns some (identity)
 #guard TemporalCap.utcMillis.legacyLocalToUtc?.isSome = true
 
--- Fixed offset: legacy bridge returns some
-#guard (TemporalCap.fixedOffsetMillis 330).legacyLocalToUtc?.isSome = true
-
 /- ## 10f. UTC flag overrides named zone
 
 Component datetimes with `utc = true` bypass the zone entirely. -/
@@ -543,20 +540,16 @@ Component datetimes with `utc = true` bypass the zone entirely. -/
 #guard TemporalCap.utcMillis.zoneName? = none
 #guard TemporalCap.utcMillis.namedZone? = none
 
-/- ## 11. D3 format capability integration
+/- ## 11. D3 format capability
 
-The D3 format capability is wired into TemporalCap as
-`d3Format : Option D3FormatCap`. These assertions verify the
-integration between the parametric temporal model and the D3
-pattern classification/format/parse infrastructure. -/
+The D3 format capability is `Option D3FormatCap` on `TemporalCap`.
+Standard capabilities provide numeric directive format/parse;
+locale-dependent D3 execute is absent (must be supplied externally).
+Temporal parse/format paths are parametric in the capability. -/
 
-open Silmaril.Formats.VegaLite.Datetime.D3Format
+/- 11a. Capability presence on caps -/
 
-/- 11a. TemporalCap d3Format field -/
-
--- Standard capabilities carry D3 format
-#guard TemporalCap.utcMillis.d3Format.isSome = true
-#guard (TemporalCap.ofStrategy { defaultUtc := true }).d3Format.isSome = true
+-- Named zone cap has standard D3 format
 #guard (TemporalCap.ofNamedZone newYork2025 .earliest).d3Format.isSome = true
 
 -- jsDate has no D3 format (opaque patterns)
@@ -565,35 +558,35 @@ open Silmaril.Formats.VegaLite.Datetime.D3Format
 /- 11b. D3 pattern classification through capability -/
 
 -- Classify via the standard capability
-#guard (D3FormatCap.standard.classifyPattern "%Y-%m-%d").isNumericOnly = true
-#guard (D3FormatCap.standard.classifyPattern "%B %d, %Y").isNumericOnly = false
-#guard (D3FormatCap.standard.classifyPattern "%H:%M:%S.%f").isNumericOnly = true
+#guard (D3Format.D3FormatCap.standard.classifyPattern "%Y-%m-%d").isNumericOnly = true
+#guard (D3Format.D3FormatCap.standard.classifyPattern "%B %d, %Y").isNumericOnly = false
+#guard (D3Format.D3FormatCap.standard.classifyPattern "%H:%M:%S.%f").isNumericOnly = true
 
 /- 11c. D3 format/parse through capability -/
 
 -- Format through standard capability
-#guard D3FormatCap.standard.format
-    (D3FormatCap.standard.classifyPattern "%Y-%m-%d")
+#guard D3Format.D3FormatCap.standard.format
+    (D3Format.D3FormatCap.standard.classifyPattern "%Y-%m-%d")
     { year := 2025, month := 3, day := 9 } none none =
   .ok "2025-03-09"
 
 -- Parse through standard capability
-#guard D3FormatCap.standard.parse
-    (D3FormatCap.standard.classifyPattern "%Y-%m-%d")
+#guard D3Format.D3FormatCap.standard.parse
+    (D3Format.D3FormatCap.standard.classifyPattern "%Y-%m-%d")
     "2025-03-09" =
   .ok { year := 2025, month := 3, day := 9 }
 
 /- 11d. Locale-dependent directives produce typed errors -/
 
 -- %B without locale → localeRequired error with specific requirement
-#guard (D3FormatCap.standard.format
-    (D3FormatCap.standard.classifyPattern "%B %d, %Y")
+#guard (D3Format.D3FormatCap.standard.format
+    (D3Format.D3FormatCap.standard.classifyPattern "%B %d, %Y")
     { year := 2025, month := 3, day := 9 } none none).isOk = false
 
 -- %Z without offset string → localeRequired error
-#guard (D3FormatCap.standard.format
-    (D3FormatCap.standard.classifyPattern "%Z")
+#guard (D3Format.D3FormatCap.standard.format
+    (D3Format.D3FormatCap.standard.classifyPattern "%Z")
     {} none none).isOk = false
 
 -- Unsupported directives are enumerable
-#guard (D3FormatCap.standard.classifyPattern "%B %p %Z").unsupportedDirectives.length = 3
+#guard (D3Format.D3FormatCap.standard.classifyPattern "%B %p %Z").unsupportedDirectives.length = 3

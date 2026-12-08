@@ -46,9 +46,15 @@ classifies wall times as:
 - **noSolution**: the wall time falls in a gap (spring-forward) or
   outside the zone's support interval
 
-The failable path (`applyTimezoneModel`) returns a `DatetimeError` for
-gaps and out-of-range inputs. The total bridge (`localToUtcTotal`) uses
-an identity fallback for the TemporalConfig interface.
+The failable path (`applyTimezoneModel`) is preferred for correctness:
+it distinguishes gaps, folds, and out-of-range inputs. The total path
+below is the compatibility bridge for callers that need `Int → Int`.
+
+**Named zones are excluded from the total bridge.** `legacyLocalToUtc?`
+returns `none` for named zones, forcing callers to use the failable
+`applyTimezoneModel` path which produces typed errors. The previous
+`localToUtcTotal` silently returned unresolved wall ticks for gaps
+and out-of-range inputs, which was confusing.
 
 ## D3 format capability
 
@@ -62,6 +68,12 @@ directives supply a `D3Locale` or an alternative implementation.
 `TemporalCap.d3Format` is `Option D3FormatCap`: `none` means
 patterns are opaque (passed through without validation or execution);
 `some cap` provides concrete format/parse capability.
+
+**D3 execute is absent.** The repo does not contain a D3
+time-format parse executor. `D3FormatCap.standard` provides numeric
+format/parse; actual locale-dependent D3 execution (e.g. wrapping
+`d3-time-format`) is not formalized and must be supplied externally.
+Temporal parse/format paths are parametric in the capability.
 -/
 
 @[expose] public section
@@ -516,17 +528,12 @@ The enumerated `TemporalCap` supersedes it: each `TimezoneModel`
 constructor determines a concrete `localToUtc` function for the
 legacy specialization.
 
-**Named zones are excluded.** The previous `localToUtcTotal` function
-provided a total `Int → Int` bridge that silently fell back to the
-identity function for named-zone gaps and out-of-range inputs. This
-was confusing: callers could not distinguish "UTC" from "resolution
-failed" in the output. For named zones, use the failable
-`applyTimezoneModel` path which produces typed errors.
-
-`legacyLocalToUtc?` returns `some f` only for timezone models where
-a total `Int → Int` conversion is well-defined (utcOnly, fixedOffset,
-unknownLocal). For namedZone it returns `none`, forcing callers to
-use the failable path.
+**Named zones are excluded.** `legacyLocalToUtc?` returns `none` for
+named zones, forcing callers to use the failable `applyTimezoneModel`
+path which produces typed errors. The previous `localToUtcTotal`
+function silently fell back to the identity for named-zone gaps and
+out-of-range inputs, which was confusing: callers could not
+distinguish "UTC" from "resolution failed" in the output.
 
 See `Datetime/CONSOLIDATION.md` for the full consolidation plan. -/
 
