@@ -417,6 +417,22 @@ stay executable conditions. **Not proved yet:** that the resolver's and decoder'
 satisfy the detached-body hypothesis. `HintFree/Tests` validates the erased view of a
 module with a branch hint from a `BodyB` derivation.
 
+### The type section, declaratively (`TypeSection`)
+
+`checkTypes_ok_iff` states `checkTypes gs = .ok () ↔ TypeSectionOk gs`. `TypeSectionOk`
+reads the groups, names erased, in the environment `TypeEnv.ofGroups gs`: every member of
+the group at `base` satisfies `TypeDefOk` (the type indices it mentions end with its group;
+its supertype comes earlier, is defined and matches; `ContDefOk`; `SuperExtOk`), and every
+group satisfies `RecGroupDescriptorsOk`. Two leaves stay `Bool`: `coreSuperOk`, the Core
+3.0 matching of `func`/`struct`/`array` types, which has no `Prop` counterpart yet, and
+`TypeEnv.defSub`, the subtyping of defined types itself. The run-time `checkWf` drops out
+by `checkTypes_eq_checkTypeDefs`. The layers have their own statements
+(`checkTypeDef_ok_iff`, `checkMembers_ok_iff`, `checkGroups_ok_iff`). `checkDecls` is not
+characterized: it stays an executable check, and the module statements are unchanged.
+`TypeSection/Tests` derives the judgement from the checker on a descriptor group, the
+checker from a hand-proved judgement, and rejects a later supertype and a non-reciprocal
+descriptor clause.
+
 ## Metadata, separate from validity
 
 `Metadata.checkMetadata` checks `Target.Metadata` against the payload, with upstream's
