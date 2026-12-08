@@ -7,11 +7,13 @@ public import Silmaril.Wasm.Wax.Full.Compile.Validate.TypeSectionCore.Thms
 Each section is decided by the production `checkTypes` (kernel-evaluated) and turned into,
 or refuted as, `TypeSectionOkC` by `checkTypes_ok_iff_core`:
 * a descriptor group (`$s` with descriptor `$d`) beside a function type: accepted;
-* a struct subtype that adds a field to its supertype: accepted, and its `superMatch` field
-  read as `CoreSuperOk`;
-* a struct subtype that drops a field of its supertype (width), and one that changes an
-  immutable field to an unrelated type (depth): rejected, and the declarative
-  `CoreSuperOk` refuted directly. -/
+* the struct subtype `{i32, i64}` of `{i32}` (width): accepted, and its `superMatch` field
+  read as `CoreSuperOk` for that concrete subtype (`widen_superMatch`);
+* the struct subtype `{i32}` of `{i32, i64}` (a dropped field) and `{f64}` of `{i32}` (an
+  unrelated immutable field type): both rejected, i.e. `¬ TypeSectionOkC`.
+
+Only the dropped-field (width) case is also refuted directly at the declarative rule
+`CoreSuperOk` (the final `example`); the depth case is refuted at `TypeSectionOkC` only. -/
 
 namespace Silmaril.Wasm.Wax.Full.Validate.TypeSectionCoreTests
 
@@ -57,13 +59,17 @@ theorem descTypes_ok : TypeSectionOkC descTypes :=
 theorem widen_ok : TypeSectionOkC widen :=
   (checkTypes_ok_iff_core _).mp (ok_of_toBool (by decide +kernel))
 
-/-- The supertype field of the subtype in `widen`, read declaratively: its composite type
-matches type 0's under `CoreSuperOk`. -/
+/-- The supertype field of the subtype `{i32, i64}` in `widen`, read declaratively: its
+composite type matches type 0's under `CoreSuperOk`. -/
 theorem widen_superMatch :
-    ∃ s t, (TypeEnv.ofGroups widen).types[0]? = some t ∧ CoreSuperOk (TypeEnv.ofGroups widen) s t := by
+    ∃ t, (TypeEnv.ofGroups widen).types[0]? = some t ∧
+      CoreSuperOk (TypeEnv.ofGroups widen) (stSub [fld .i32, fld .i64]) t := by
   have h := widen_ok.2.2.1 0 (by decide +kernel)
   obtain ⟨t, ht, hc⟩ := h.superMatch 0 (by decide +kernel)
-  exact ⟨_, t, ht, hc⟩
+  have hm : ((eraseRec #[(none, stSub [fld .i32, fld .i64])])[0]'(by decide +kernel)).2 =
+      stSub [fld .i32, fld .i64] := by
+    decide +kernel
+  exact ⟨t, ht, hm ▸ hc⟩
 
 theorem narrow_not : ¬ TypeSectionOkC narrow := fun h => by
   have := toBool_of_ok ((checkTypes_ok_iff_core _).mpr h)
