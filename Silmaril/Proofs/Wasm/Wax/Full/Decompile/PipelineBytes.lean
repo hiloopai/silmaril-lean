@@ -89,6 +89,17 @@ theorem pipeline_of_bytesClosed {m : Wasm.Module} {b : ByteArray} (h : BytesClos
   obtain ⟨d, s, p, hd, hr, hp, hc, -⟩ := h b hb
   exact pipeline_of_bytes hb ⟨d, s, p, hd, hr, hp, hc⟩
 
+theorem bytesClosed_encoded {m : Wasm.Module} {b : ByteArray} {bs : List UInt8}
+    (h : BytesClosed m) (hb : Binary.Core.Decode.decodeModule b = .ok m)
+    (henc : Binaryen.Exe.encodeModule? m = .ok bs) :
+    ∃ d s p, Convert.decompileBytes b = .ok d ∧ Render.render d = .ok s ∧
+      parseString s = .ok p ∧ compileCore p = .ok m ∧
+      (compileCore p >>= Binaryen.Exe.encodeModule?) = .ok bs ∧
+      Binary.Core.canonical? b = some bs := by
+  obtain ⟨d, s, p, hd, hr, hp, hc, hre, hcan⟩ := h b hb
+  refine ⟨d, s, p, hd, hr, hp, hc, hre.trans henc, ?_⟩
+  rw [hcan, henc]; rfl
+
 theorem bytesFixpoint {m : Wasm.Module} {bs : List UInt8} (h : BytesClosed m)
     (henc : Binaryen.Exe.encodeModule? m = .ok bs) (hmax : Binary.Core.WithinLocalsLimit m) :
     Binary.Core.Decode.decodeModule ⟨bs.toArray⟩ = .ok m ∧

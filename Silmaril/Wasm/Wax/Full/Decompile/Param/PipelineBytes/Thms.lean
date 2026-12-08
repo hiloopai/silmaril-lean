@@ -19,16 +19,21 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.BTreePipeline.Thms
 Each theorem is `RoundTrip.bytesClosed_of_pipeline` applied to the family's existing Core-level
 fixed point, so every accepted byte encoding of the family's module (not only the encoder's
 output) goes through production decompile, render, parse and `compileCore` back to the module,
-and re-encodes to its canonical form `Binary.Core.canonical? b`.
+and re-encoding agrees with `Binary.Core.canonical? b` (both fail if the encoder fails on the
+module; `RoundTrip.bytesClosed_encoded` gives `some bs` from encoder success).
 
-The premises are exactly those of the family's Core theorem. They are syntactic (`NoRot`, the
-`callsOk` call discipline, distinct names) or genuine size bounds: elaboration and lowering
-dispatch stop at depth `100000` (`Lower.dispatchFuel`), and a `KTree` module has fewer than
-`2 ^ 32` functions. For `BTree` the bound `e.depth + 2 ≤ Lower.dispatchFuel` is restated as
-`e.depth ≤ 99998`. No caller-chosen fuel appears.
+The premises are exactly those of the family's Core theorem, in three kinds:
+* syntactic: `NoRot`, the `callsOk` call discipline, distinct export names;
+* **genuine Wasm limits**: fewer than `2 ^ 32` functions (`KTree`);
+* **inherited dispatch-fuel restrictions**: the `99997`/`99998`/`99999` depth caps (and
+  `elabDepth ≤ 99998`). These are the production dispatchers' fuel `Lower.dispatchFuel = 100000`
+  written in terms of tree depth, not a property of Wasm. They are inherited from the families'
+  Core theorems and tracked for removal with the production dispatch-fuel work; once the Core
+  theorems drop them, these instances drop them too. For `BTree`, `e.depth + 2 ≤
+  Lower.dispatchFuel` is restated as `e.depth ≤ 99998`; it is the same fuel restriction.
 
-Encoder success and the locals limit, needed only for the encoder-bytes fixpoint
-(`RoundTrip.bytesFixpoint`), stay with each family's encoder lane.
+Encoder success and the locals limit, needed for `some bs` (`RoundTrip.bytesClosed_encoded`,
+`RoundTrip.bytesFixpoint`), stay with each family's encoder lane.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Param
@@ -71,6 +76,7 @@ theorem bytesClosed_lMod (f : LFn) (hwr : ∀ w ∈ f.ws, w.2.NoRot)
     BytesClosed (lMod f) :=
   bytesClosed_of_pipeline (pipeline_l f hwr hwd her hed)
 
+/-- `hd` is the inherited dispatch-fuel restriction `e.depth + 2 ≤ Lower.dispatchFuel`. -/
 theorem bytesClosed_bMod (t : Silmaril.Wasm.IntType) (e : BTree) (hr : e.NoRot = true)
     (hd : e.depth ≤ 99998) : BytesClosed (bMod t e) :=
   bytesClosed_of_pipeline (pipeline_bt t e hr (by unfold Lower.dispatchFuel; omega))

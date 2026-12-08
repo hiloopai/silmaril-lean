@@ -26,6 +26,15 @@ example : pipeline (ktreesMod ktreesSample) = .ok (ktreesMod ktreesSample) :=
     (bytesClosed_ktreesMod _ (by decide) (by decide) (by decide +kernel) (by decide))
     ktreesSamplePadded_decodeModule
 
+/-- With encoder success, an accepted encoding of a `BTree` module has canonical form `some bs`. -/
+example (t : Silmaril.Wasm.IntType) (e : BTree) (hr : e.NoRot = true) (hd : e.depth ≤ 99998)
+    {b : ByteArray} {bs : List UInt8}
+    (hb : Binary.Core.Decode.decodeModule b = .ok (bMod t e))
+    (henc : Binaryen.Exe.encodeModule? (bMod t e) = .ok bs) :
+    Binary.Core.canonical? b = some bs := by
+  obtain ⟨-, -, -, -, -, -, -, -, h⟩ := bytesClosed_encoded (bytesClosed_bMod t e hr hd) hb henc
+  exact h
+
 /-- Statement checks for the instances. -/
 example (b : BitVec 32) : BytesClosed (constI32 b) := bytesClosed_constI32 b
 example (b : BitVec 64) : BytesClosed (constI64 b) := bytesClosed_constI64 b

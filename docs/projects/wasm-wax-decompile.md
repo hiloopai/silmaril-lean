@@ -2126,10 +2126,16 @@ The theorems are:
 * `pipeline_iff_bytes`, `pipeline_of_bytesClosed`: for any accepted encoding `b` of `m`,
   `pipeline m = .ok m'` holds exactly when the production stages from `b` compile back to `m'`.
   So the Core and certified-byte entry points are equivalent.
+* `bytesClosed_encoded`: given encoder success `encodeModule? m = .ok bs`, every accepted
+  encoding re-encodes to exactly `.ok bs`, and `canonical? b = some bs`.
 * `bytesFixpoint`: given encoder success and the locals limit, the encoder's own bytes decode
   as `m`, round-trip to `m`, and re-encode to themselves, which are canonical.
 
-None of these has a fuel or size premise. Equal canonical outputs for two encodings correspond
+`BytesClosed` states agreement, not success. If the encoder fails on `m` (for example a size
+past the `u32` range), re-encoding fails too and `canonical? b = none`. Positive bytes come only
+with encoder-success evidence, as in `bytesClosed_encoded` and `bytesFixpoint`.
+
+None of these generic theorems has a fuel or size premise. Equal canonical outputs for two encodings correspond
 exactly to equal decoded modules, by `Binary.Core.canonical?_eq_iff`. Raw byte equality is not
 claimed.
 
@@ -2140,8 +2146,13 @@ claimed.
 * `pwMod`, `dMod` and `lMod` (parameter writes, declared locals, local operands);
 * rotation-free `BTree`.
 
-Each instance keeps its family's premises, which are syntactic or genuine size bounds. The
-dispatchers stop at depth `100000`; for `BTree` the bound is stated as `e.depth ≤ 99998`.
+Each instance keeps its family's premises. Some are syntactic (`NoRot`, `callsOk`, distinct
+names), and the function count below `2 ^ 32` is a genuine Wasm limit. The depth caps
+(`≤ 99997`, `≤ 99998`, `≤ 99999`, `elabDepth ≤ 99998`, and `BTree`'s `e.depth ≤ 99998`) are
+**not** genuine size bounds. They are the production dispatch fuel (`Lower.dispatchFuel =
+100000`) written in terms of depth, inherited from the families' Core theorems. They are tracked
+for removal with the production dispatch-fuel work, and the instances lose them when the Core
+theorems do.
 `PipelineBytes.Tests` checks the closure on the padded, non-canonical `KTree` sample, and recovers
 the Core fixed point from that one encoding.
 
@@ -2149,8 +2160,11 @@ the Core fixed point from that one encoding.
 The open work is to get those fixed points:
 * **Rotations.** Every tree family still assumes `NoRot`; `Task.lowerTree` with rotations is open
   work.
-* **The all-`i32` `if` model.** I0–I4, R, V and W are proved separately; a `pipeline` theorem
-  composing them is still missing.
+* **The all-`i32` `if` model.** I0–I4, R, V and W are proved separately. #9746 (merged) gives the
+  single-`if` lowering driver with rotations (`lowerIT_of_all`). #9761 (open) composes it into
+  production compile and a decoded-byte round trip without `iNoRot`, still with the fuel bound
+  `iDepth + 2 ≤ Lower.dispatchFuel`. Neither is a `RoundTrip.compileCore`/`pipeline` fixed point,
+  so the model is not yet an instance of `BytesClosed`.
 * **Partial families.** `XTrees` (calls with `local.tee`/`local.set`) and `ETrees`
   (numeric-signature modules with mixed-type calls, value blocks/`if` and float operators) prove
   decompile, source and encoder stages, but have no unconditional Core fixed point. Neither do

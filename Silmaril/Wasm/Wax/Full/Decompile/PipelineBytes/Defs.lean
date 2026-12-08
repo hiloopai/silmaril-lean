@@ -16,6 +16,11 @@ certified decoder reads as `m`, not just one fixture encoding:
 * re-encoding the compiled module is the production encoder on `m`, and the existing byte normal
   form `Binary.Core.canonical? b` is that encoder output.
 
+**The encoder may fail.** These last two equations relate results; they do not assert success.
+If `encodeModule? m` is an error (for example a size field past the `u32` range), then
+re-encoding is that same error and `canonical? b = none`. Positive bytes need encoder-success
+evidence: see `RoundTrip.bytesClosed_encoded` and `RoundTrip.bytesFixpoint`.
+
 Different accepted encodings of `m` (padded LEB128s, custom sections, …) all compile back to the
 same `m` and the same canonical bytes. Raw equality with `b` is not claimed. The predicate is a
 property of the module only; `PipelineBytes/Thms.lean` derives it from the Core-level equation
@@ -27,7 +32,8 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
 open Silmaril.Wasm
 
 /-- Every decoder-accepted encoding of `m` goes through production decompile, render, parse and
-compile back to `m`, and re-encodes to its canonical form. -/
+compile back to `m`; re-encoding agrees with the encoder on `m` and with `canonical? b`, both of
+which are `none`/an error when the encoder fails on `m`. -/
 def BytesClosed (m : Wasm.Module) : Prop :=
   ∀ b : ByteArray, Binary.Core.Decode.decodeModule b = .ok m →
     ∃ d s p, Convert.decompileBytes b = .ok d ∧ Render.render d = .ok s ∧

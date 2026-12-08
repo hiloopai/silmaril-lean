@@ -13,8 +13,11 @@ separately and family by family, byte entry, encoder fixpoints and canonicalizat
 composes the first with the certified decoder once, for **every** Core module:
 
 * `bytesClosed_of_pipeline`: a Core fixed point is closed under all decoder-accepted encodings
-  (`BytesClosed`): decompile, render, parse and `compileCore` return `m`, and re-encoding is
-  the canonical form `Binary.Core.canonical? b`;
+  (`BytesClosed`): decompile, render, parse and `compileCore` return `m`, and re-encoding agrees
+  with `encodeModule? m` and with `Binary.Core.canonical? b`. This is agreement only: when the
+  encoder fails on `m`, both are failures (`canonical? b = none`);
+* `bytesClosed_encoded`: with encoder success `encodeModule? m = .ok bs`, every accepted
+  encoding `b` re-encodes to exactly `.ok bs`, and `canonical? b = some bs`;
 * `pipeline_of_bytesClosed`, `pipeline_iff_bytes`: conversely, one accepted encoding that goes
   through the production stages back to `m` gives the Core fixed point. The Core and the
   certified-byte entry points are therefore equivalent;
@@ -22,8 +25,8 @@ composes the first with the certified decoder once, for **every** Core module:
   decoder's locals limit, the encoder's own bytes are decoded as `m`, round-trip to `m`, and
   re-encode to exactly `bs`, which is canonical.
 
-There are no fuel or size premises here: any such bound belongs to the family's Core theorem
-(`Param/PipelineBytes` instantiates them). Equal canonical outputs for two encodings are exactly
+These generic theorems have no fuel or size premises. Whatever premises a family's Core theorem
+has are inherited by its instance (`Param/PipelineBytes`). Equal canonical outputs for two encodings are exactly
 equal decoded modules (`Binary.Core.canonical?_eq_iff`); nothing here relates canonical bytes to
 the raw input beyond that. The claims are structural, through production's own stages; there is
 no semantic claim.
@@ -51,6 +54,17 @@ theorem pipeline_iff_bytes {m m' : Wasm.Module} {b : ByteArray}
       Full.parseString s = .ok p ∧ compileCore p = .ok m' :=
   ⟨fun h => Proofs.Wasm.Wax.Full.Decompile.PipelineBytes.bytes_of_pipeline h hb,
     Proofs.Wasm.Wax.Full.Decompile.PipelineBytes.pipeline_of_bytes hb⟩
+
+/-- **Accepted input with encoder success**: every accepted encoding of a closed module re-encodes
+to exactly the encoder's bytes `bs`, which are its canonical form. -/
+theorem bytesClosed_encoded {m : Wasm.Module} {b : ByteArray} {bs : List UInt8}
+    (h : BytesClosed m) (hb : Binary.Core.Decode.decodeModule b = .ok m)
+    (henc : Binaryen.Exe.encodeModule? m = .ok bs) :
+    ∃ d s p, Convert.decompileBytes b = .ok d ∧ Render.render d = .ok s ∧
+      Full.parseString s = .ok p ∧ compileCore p = .ok m ∧
+      (compileCore p >>= Binaryen.Exe.encodeModule?) = .ok bs ∧
+      Binary.Core.canonical? b = some bs :=
+  Proofs.Wasm.Wax.Full.Decompile.PipelineBytes.bytesClosed_encoded h hb henc
 
 /-- **Encoder-produced bytes** of a closed module are decoded as it, round-trip to it, and
 re-encode to themselves, which are canonical. -/
