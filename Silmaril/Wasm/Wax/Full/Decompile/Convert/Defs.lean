@@ -43,13 +43,13 @@ not just an equivalent one. It therefore never relies on a peephole fusion or re
   to one constant. Floats are written in exact hexadecimal, with `inf` and `nan:0x…` for
   their payloads.
 * **Names.** Names are generated from indices, in disjoint shapes:
-  - types `t_i`, functions `f_i`, globals `g_i`, locals and parameters `x_i`;
+  - types `t_i`, functions `f_i`, memories `m_i`, globals `g_i`, locals and parameters `x_i`;
   - labels `l_d`, where `d` is the nesting depth.
 
   None of these shapes is a keyword or a built-in type name. The `name` section is not
   used yet.
 * **Locals** are declared up front, one `let x_i: t;` each, in index order.
-* **Fields.** The order is types, then imports, then globals, then functions. Each part
+* **Fields.** The order is types, imports, memories, globals and functions. Each part
   keeps its index order. Exports are attributes, so their order in the export section is
   this field order. A module whose export section is in a different order is
   out of domain (`exportOrder`).
@@ -60,21 +60,20 @@ The following are converted:
 
 - Types: function types, one per recursion group, final, with no supertypes.
 - Imports and exports of functions and globals.
-- Defined memories, as plain `memory` fields with their limits and exports, placed after the
-  imports and before the globals. Memory imports, data segments and memory instructions are
-  not supported.
+- Defined memories, as plain `memory` fields with their limits and exports.
 - Globals.
 - Functions.
 - The start function.
 - Instructions:
   - numeric scalar instructions;
   - locals and globals;
+  - `memory.size` and `memory.grow` on defined memories;
   - `drop`, `nop`, `unreachable`, and untyped `select`;
   - `block`, `loop` and `if`, with an empty or single-value block type;
   - `br`, `br_if`, `br_table` and `return`, carrying at most one value;
   - `call`.
 
-Everything else is rejected with `outOfDomain`. This covers memory imports, memory
+Everything else is rejected with `outOfDomain`. This covers memory imports, other memory
 instructions, tables, data, element segments, tags, GC types and instructions, references, SIMD, exceptions, typed `select`,
 and block types with parameters. Later slices extend the domain.
 -/
@@ -314,6 +313,16 @@ def node (tys : List Wasm.SubType) (d : Nat) (h : Wasm.Instr) (ops : List (Instr
   | .localTee x => pure (mk (.tee (ident (localName x.toNat)) (op 0)), [])
   | .globalGet x => pure (mk (.get (ident (globalName x.toNat))), [])
   | .globalSet x => pure (mk (.set (ident (globalName x.toNat)) none (op 0)), [])
+  -- Validation checks the index and address width. Since importField rejects memory imports,
+  -- this index also names the corresponding defined memory in memField.
+  | .memorySize x =>
+    match ops, bs with
+    | [], [] => pure (method "size" (mk (.get (ident (memName x.toNat)))) [], [])
+    | _, _ => unsupported "malformed memory.size node"
+  | .memoryGrow x =>
+    match ops, bs with
+    | [delta], [] => pure (method "grow" (mk (.get (ident (memName x.toNat)))) [delta], [])
+    | _, _ => unsupported "malformed memory.grow node"
   | .call f => pure (mk (.call (mk (.get (ident (funcName f.toNat)))) ops), [])
   | .intConst t b => pure (intLit t b, [])
   | .floatConst t b => pure (floatLit t b, [])
