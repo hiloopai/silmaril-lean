@@ -206,4 +206,27 @@ theorem values_second_no_native (p q : Values) (hne : p ++ q ≠ []) :
     ¬ ∃ n r, V1.Execution.Instantiation (runtimeHost p True True false (.values q) False False)
       HostTransport.nativeStore sourceModule [.func ⟨0⟩] n prepared.module r := Proofs.values_second_no_native p q hne
 
+/-- Existing actual call inversion, reusable with an arbitrary caller continuation. -/
+theorem call_continuation_inv (s : Store Unit) (p : List Val) (tail : List Admin)
+    (hf : s.funcs[0]? = some HostTransport.hostFunction) {d : Config Unit}
+    (h : Step .spec host (wrap s (vals p ++ call :: tail)) d) :
+    d = wrap s (vals p ++ (invoke ++ tail)) := Proofs.call_inv s p tail hf h
+
+/-- Exact host outcome/context inversion; the values below the void call stay outside its arguments. -/
+theorem host_continuation_inv (s : Store Unit) (p : List Val) (tail : List Admin)
+    (hf : s.funcs[0]? = some HostTransport.hostFunction) {d : Config Unit}
+    (h : Step .spec host (wrap s (vals p ++ (invoke ++ tail))) d) :
+    (∃ t r, host () s [] (.returned t r) ∧ d = wrap t (vals p ++ (r.toAdmin ++ tail))) ∨
+    (host () s [] .diverged ∧ d = wrap s (vals p ++ (invoke ++ tail))) := Proofs.host_inv s p tail hf h
+
+theorem host_continuation_return (s t : Store Unit) (p : List Val) (tail : List Admin) (r : Result)
+    (hf : s.funcs[0]? = some HostTransport.hostFunction) (hh : host () s [] (.returned t r)) :
+    Step .spec host (wrap s (vals p ++ (invoke ++ tail))) (wrap t (vals p ++ (r.toAdmin ++ tail))) :=
+  Proofs.host_return s t p tail r hf hh
+
+theorem host_continuation_div (s : Store Unit) (p : List Val) (tail : List Admin)
+    (hf : s.funcs[0]? = some HostTransport.hostFunction) (hh : host () s [] .diverged) :
+    Step .spec host (wrap s (vals p ++ (invoke ++ tail))) (wrap s (vals p ++ (invoke ++ tail))) :=
+  Proofs.host_div s p tail hf hh
+
 end Silmaril.Wasm.V1.SOS.SequentialRaw

@@ -161,6 +161,10 @@ example : behavioursOf .spec (coreHost [word] True False true (.values []) False
   simp [Returned, firstSuccess, firstTrap, SequentialStart.firstTrap, Divergent,
     CallerStart.VoidResult, Silmaril.Wasm.Execution.Runtime.Result.toCore]
 
+#print axioms call_continuation_inv
+#print axioms host_continuation_inv
+#print axioms host_continuation_return
+#print axioms host_continuation_div
 #print axioms void_append
 #print axioms native_second_reached
 #print axioms native_raw_two

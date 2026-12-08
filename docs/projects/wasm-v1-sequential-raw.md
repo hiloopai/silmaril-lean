@@ -227,7 +227,8 @@ lake build --wfail Silmaril.Wasm.V1.SOS.SequentialRaw.Tests
 make check CHECK_TARGETS='+Silmaril.Wasm.V1.SOS.SequentialRaw.Tests'
 ```
 
-The tests print **46 public theorem axiom closures**, restricted to
+The tests print **50 public theorem axiom closures** (including four subsequently
+exposed unchanged arbitrary-tail continuation lemmas), restricted to
 `propext`, `Classical.choice`, `Quot.sound`. Retain SequentialStart and its sixteen
 predecessor test roots for the promotion. No sorry, new axiom, native_decide,
 private dependency or bundled paper is introduced.
