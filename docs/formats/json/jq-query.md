@@ -171,8 +171,9 @@ Division (`/`) and modulo (`%`) are deferred and rejected at parse time.
 | Scoped user-defined filters (`def`) | Diverges | `def f: ...; ...` and `def f(a; $b): ...; ...`: supports arity overloading, lexical closures, shadowing, call-by-name filter params (`f`), call-by-value params (`$x`), and bounded recursion with explicit call-depth fuel (`defaultCallFuel := 64`; **not** unbounded recursion — exceeding fuel returns `EvalError.callDepthExceeded`) |
 | Path tracking & updates (`JqPath`, `path`, `getpath`, `setpath`, `delpaths`, `del`, `\|=`, `=`, `+=`, `-=`, `*=`, `//=`) | Diverges | Typed `JqPath := List PathSeg` (`PathSeg.field` / `PathSeg.index`), `getPath` / `setPath` / `delPath` / `delPaths`, auto-vivification, null-padding, reverse-index multi-deletion, `\|= empty` deletion, and original-root RHS for `=`/`+=`/`-=`/`*=`/`//=`. **Limits:** slice path segments (`{"start","end"}`) and `/=`, `%=` are deferred (`ParseError.unsupported` for `/=`, `%=`) |
 | Recursive descent (`..`, `recurse`, `recurse(f)`, `recurse(f; cond)`) with path tracking | Diverges | Pre-order DFS over containers integrated with `path(..)`, `.. \|= ...`, and `del(.. \| ...)`. Explicitly bounded by `defaultValueDepth` (`256`) for `..`/`recurse` (`recursePaths`/`recurseValues`) and `defaultCallFuel` (`64`) for `recurse(f)`/`recurse(f; cond)` (exceeding fuel returns `EvalError.callDepthExceeded`) |
+| String interpolation (`"...\(expr)..."`, `@fmt "...\(expr)..."`) & `@format` filters | Diverges | Supports `@text`, `@json`, `@base64`, `@base64d`, `@uri`, `@urid`, `@html`, `@csv`, `@tsv`, `@sh`, arbitrary nesting, and multi-output stream expansion. **Divergences:** `@base64d`/`@urid` enforce strict UTF-8 (`String.fromUTF8?`), and `@json` (and `@text` on non-strings) renders exact `Num` decimals |
 | Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
-| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `label`/`break`, division/modulo assignment (`/=`, `%=`), format strings (`@text`/`@json`/…), string interpolation `\(...)`, `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
+| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `label`/`break`, division/modulo assignment (`/=`, `%=`), `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
 
 ### Typed `JqPath` API, path builtins, and update/assignment operators
 
@@ -284,6 +285,62 @@ example :
       [ JsonCarrier.mkArray (V := Lean.Json) [],
         JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 0)],
         JsonCarrier.mkArray (V := Lean.Json) [JsonCarrier.mkNumber (Num.ofNat 1)] ]) := by
+  jq_eval
+```
+
+### String interpolation (`\(...)`) and `@format` filters
+
+- **Supported format filters**: `@text`, `@json`, `@base64`, `@base64d`, `@uri`, `@urid`, `@html`,
+  `@csv`, `@tsv`, and `@sh`. Unknown `@name` filters return `EvalError.typeError "<name> is not a
+  valid format"` at evaluation time.
+- **Nesting and stream semantics**:
+  - `"...\(expr)..."` desugars to string `+` over literal parts and `expr | @text` (or `expr | @fmt`
+    when prefixed as `@fmt "...\(expr)..."`). Literal text outside `\(...)` is left unescaped
+    (e.g. `@uri "a b"` evaluates to `"a b"`, while `@uri "q=\(.q)"` URI-encodes only `.q`).
+  - Interpolated expressions can be arbitrarily nested (`"a=\("b=\(.x)")"`) and multi-output
+    expressions expand as a stream (`["x=\(1, 2)"]` → `["x=1", "x=2"]`).
+- **Explicit divergences from upstream `jq` 1.8.1**:
+  - **Strict UTF-8 decoding**: `@base64d` and `@urid` decode bytes with Lean's `String.fromUTF8?`
+    and return a runtime `typeError` on invalid UTF-8 byte sequences.
+  - **Exact decimal & carrier rendering**: `@json` (and `@text` on non-strings) renders exact `Num`
+    decimals without IEEE-754 float64 rounding, and follows the carrier's object key order (sorted
+    on `Lean.Json`, insertion order on `Json.Tree.Rfc`).
+
+```lean
+-- String interpolation (multi-output stream expansion, nesting, and `@fmt "..."` prefix):
+#guard match run "[\"x=\\(1, 2)\"]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [.str "x=1", .str "x=2"]]
+  | .error _ => false
+#guard match run "\"a=\\(\"b=\\(.x)\")\"" (jObj [("x", jNum 1)]) with
+  | .ok out => out == Outcome.ok [.str "a=b=1"]
+  | .error _ => false
+#guard match run "@uri \"https://example.com/?q=\\(.q)\"" (jObj [("q", .str "a b&c")]) with
+  | .ok out => out == Outcome.ok [.str "https://example.com/?q=a%20b%26c"]
+  | .error _ => false
+#guard match run "@uri \"a b\"" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [.str "a b"]
+  | .error _ => false
+
+-- Representative `@format` filters (`@json`, `@base64`/`@base64d`, `@html`, `@csv`, `@tsv`, `@sh`):
+#guard match run "@base64 | @base64d" (.str "hi") with
+  | .ok out => out == Outcome.ok [.str "hi"]
+  | .error _ => false
+#guard match run "@csv" (jArr [jNum 1, .str "a,b", .str "c\"d", .null, .bool true]) with
+  | .ok out => out == Outcome.ok [.str "1,\"a,b\",\"c\"\"d\",,true"]
+  | .error _ => false
+#guard match run "@sh" (jArr [jNum 1, .str "a b", .str "it's"]) with
+  | .ok out => out == Outcome.ok [.str "1 'a b' 'it'\\''s'"]
+  | .error _ => false
+
+-- Kernel-checked interpolation and `@html` via `jq_eval`:
+example :
+    eval Env.empty jq"\"hi \\(.)\"" (JsonCarrier.mkString (V := Lean.Json) "jq") =
+    Outcome.pure (JsonCarrier.mkString (V := Lean.Json) "hi jq") := by
+  jq_eval
+
+example :
+    eval Env.empty jq"@html" (JsonCarrier.mkString (V := Lean.Json) "<a>&b") =
+    Outcome.pure (JsonCarrier.mkString (V := Lean.Json) "&lt;a&gt;&amp;b") := by
   jq_eval
 ```
 

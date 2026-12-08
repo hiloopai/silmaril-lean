@@ -350,4 +350,53 @@ example :
 
 end RecursiveDescent
 
+/-! ## 11. String interpolation (`\(...)`) and `@format` filters -/
+
+section InterpAndFormats
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+-- Multi-output stream expansion, arbitrary nesting, and `@fmt "..."` prefix:
+#guard match run "[\"x=\\(1, 2)\"]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [.str "x=1", .str "x=2"]]
+  | .error _ => false
+
+#guard match run "\"a=\\(\"b=\\(.x)\")\"" (jObj [("x", jNum 1)]) with
+  | .ok out => out == Outcome.ok [.str "a=b=1"]
+  | .error _ => false
+
+#guard match run "@uri \"https://example.com/?q=\\(.q)\"" (jObj [("q", .str "a b&c")]) with
+  | .ok out => out == Outcome.ok [.str "https://example.com/?q=a%20b%26c"]
+  | .error _ => false
+
+#guard match run "@uri \"a b\"" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [.str "a b"]
+  | .error _ => false
+
+-- Representative `@format` filters:
+#guard match run "@base64 | @base64d" (.str "hi") with
+  | .ok out => out == Outcome.ok [.str "hi"]
+  | .error _ => false
+
+#guard match run "@csv" (jArr [jNum 1, .str "a,b", .str "c\"d", .null, .bool true]) with
+  | .ok out => out == Outcome.ok [.str "1,\"a,b\",\"c\"\"d\",,true"]
+  | .error _ => false
+
+#guard match run "@sh" (jArr [jNum 1, .str "a b", .str "it's"]) with
+  | .ok out => out == Outcome.ok [.str "1 'a b' 'it'\\''s'"]
+  | .error _ => false
+
+-- Kernel-checked interpolation and `@html` via `jq_eval`:
+example :
+    eval Env.empty jq"\"hi \\(.)\"" (JsonCarrier.mkString (V := Lean.Json) "jq") =
+    Outcome.pure (JsonCarrier.mkString (V := Lean.Json) "hi jq") := by
+  jq_eval
+
+example :
+    eval Env.empty jq"@html" (JsonCarrier.mkString (V := Lean.Json) "<a>&b") =
+    Outcome.pure (JsonCarrier.mkString (V := Lean.Json) "&lt;a&gt;&amp;b") := by
+  jq_eval
+
+end InterpAndFormats
+
 end Silmaril.Formats.Jq.DocExamples
