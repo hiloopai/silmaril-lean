@@ -78,6 +78,16 @@ def parseHex4 : List Char → Option (Nat × List Char)
     | _, _, _, _ => none
   | _ => none
 
+theorem parseHex4_length_lt {cs : List Char} {v : Nat} {tail : List Char}
+    (h : parseHex4 cs = some (v, tail)) : tail.length < cs.length := by
+  match cs with
+  | _ :: _ :: _ :: _ :: rest =>
+    simp only [parseHex4] at h
+    split at h
+    · cases h; simp
+    · cases h
+  | [] | [_] | [_, _] | [_, _, _] => cases h
+
 /-- Parse a 2-hex-digit `\xXX` byte value. -/
 def parseHex2 : List Char → Option (Nat × List Char)
   | h1 :: h2 :: rest =>
@@ -85,6 +95,16 @@ def parseHex2 : List Char → Option (Nat × List Char)
     | some d1, some d2 => some (d1 * 16 + d2, rest)
     | _, _ => none
   | _ => none
+
+theorem parseHex2_length_lt {cs : List Char} {v : Nat} {tail : List Char}
+    (h : parseHex2 cs = some (v, tail)) : tail.length < cs.length := by
+  match cs with
+  | _ :: _ :: rest =>
+    simp only [parseHex2] at h
+    split at h
+    · cases h; simp
+    · cases h
+  | [] | [_] => cases h
 
 /-- Decode one backslash escape inside a SQLite quoted member label, following
 `jsonUnescapeOneChar` in SQLite 3.54.1 (`src/json.c`).
@@ -139,80 +159,68 @@ theorem parseQuotedEscape_length_lt {pos : Nat} {cs : List Char} {ch : Char}
     {pos' : Nat} {tail : List Char}
     (h : parseQuotedEscape pos cs = .ok (ch, pos', tail)) :
     tail.length < cs.length := by
-  unfold parseQuotedEscape at h
-  split at h
-  · cases h
-  · cases h; exact Nat.lt_succ_self _
-  · cases h; exact Nat.lt_succ_self _
-  · cases h; exact Nat.lt_succ_self _
-  · cases h; exact Nat.lt_succ_self _
-  · cases h; exact Nat.lt_succ_self _
-  · cases h; exact Nat.lt_succ_self _
-  · cases h; exact Nat.lt_succ_self _
-  · cases h; exact Nat.lt_succ_self _
-  · cases h; exact Nat.lt_succ_self _
-  · cases h; exact Nat.lt_succ_self _
-  · -- '0' :: rest
-    split at h
-    · split at h
-      · cases h
-      · cases h; exact Nat.lt_succ_self _
-    · cases h; exact Nat.lt_succ_self _
-  · -- 'x' :: rest
-    rename_i rest
+  match cs with
+  | [] => cases h
+  | '"' :: rest | '\\' :: rest | '/' :: rest | '\'' :: rest
+  | 'b' :: rest | 'f' :: rest | 'n' :: rest | 'r' :: rest
+  | 't' :: rest | 'v' :: rest =>
+    cases h; exact Nat.lt_succ_self _
+  | '0' :: rest =>
+    simp only [parseQuotedEscape] at h
     cases rest with
-    | nil => simp [parseHex2] at h
-    | cons h1 r1 =>
-      cases r1 with
-      | nil => simp [parseHex2] at h
-      | cons h2 r2 =>
-        simp only [parseHex2] at h
-        split at h
-        · cases h; omega
-        · cases h
-  · -- 'u' :: rest
-    rename_i rest
-    cases rest with
-    | nil => simp [parseHex4] at h
-    | cons h1 r1 =>
-      cases r1 with
-      | nil => simp [parseHex4] at h
-      | cons h2 r2 =>
-        cases r2 with
-        | nil => simp [parseHex4] at h
-        | cons h3 r3 =>
-          cases r3 with
-          | nil => simp [parseHex4] at h
-          | cons h4 r4 =>
-            simp only [parseHex4] at h
+    | nil => cases h; simp
+    | cons d rest' =>
+      by_cases hd : isAsciiDigit d = true
+      · simp [hd] at h
+      · simp [hd] at h; rcases h with ⟨_, _, rfl⟩; simp
+  | 'x' :: rest =>
+    simp only [parseQuotedEscape] at h
+    cases hhex : parseHex2 rest with
+    | none => simp [hhex] at h
+    | some res =>
+      rcases res with ⟨v, t⟩
+      simp only [hhex, Except.ok.injEq, Prod.mk.injEq] at h
+      rcases h with ⟨_, _, rfl⟩
+      have hlt := parseHex2_length_lt hhex
+      simp; omega
+  | 'u' :: rest =>
+    simp only [parseQuotedEscape] at h
+    cases hhex : parseHex4 rest with
+    | none => simp [hhex] at h
+    | some res =>
+      rcases res with ⟨v, t⟩
+      simp only [hhex] at h
+      have hlt1 := parseHex4_length_lt hhex
+      by_cases hhi : (0xD800 ≤ v && v ≤ 0xDBFF) = true
+      · simp only [hhi, ↓reduceIte] at h
+        cases t with
+        | nil => cases h
+        | cons c1 t1 =>
+          cases c1 with
+          | mk _ _ =>
             split at h
-            · split at h
-              · split at h
-                · rename_i tail2
-                  cases tail2 with
-                  | nil => simp [parseHex4] at h
-                  | cons a1 b1 =>
-                    cases b1 with
-                    | nil => simp [parseHex4] at h
-                    | cons a2 b2 =>
-                      cases b2 with
-                      | nil => simp [parseHex4] at h
-                      | cons a3 b3 =>
-                        cases b3 with
-                        | nil => simp [parseHex4] at h
-                        | cons a4 b4 =>
-                          simp only [parseHex4] at h
-                          split at h
-                          · split at h
-                            · cases h; omega
-                            · cases h
-                          · cases h
-                · cases h
-              · split at h
-                · cases h
-                · cases h; omega
+            · rename_i tail2
+              cases hhex2 : parseHex4 tail2 with
+              | none => simp [hhex2] at h
+              | some res2 =>
+                rcases res2 with ⟨vlo, t3⟩
+                simp only [hhex2] at h
+                have hlt2 := parseHex4_length_lt hhex2
+                by_cases hlo : (0xDC00 ≤ vlo && vlo ≤ 0xDFFF) = true
+                · simp only [hlo, ↓reduceIte, Except.ok.injEq, Prod.mk.injEq] at h
+                  rcases h with ⟨_, _, rfl⟩
+                  simp at hlt1 ⊢; omega
+                · simp [hlo] at h
             · cases h
-  · cases h
+      · simp only [hhi, Bool.false_eq_true, ↓reduceIte] at h
+        by_cases hlo : (0xDC00 ≤ v && v ≤ 0xDFFF) = true
+        · simp [hlo] at h
+        · simp only [hlo, Bool.false_eq_true, ↓reduceIte, Except.ok.injEq, Prod.mk.injEq] at h
+          rcases h with ⟨_, _, rfl⟩
+          simp; omega
+  | c :: rest =>
+    simp only [parseQuotedEscape] at h
+    split at h <;> cases h
 
 /-- Parse the body of a quoted member label after the opening `'"'`. -/
 def parseQuotedBody (pos : Nat) (cs : List Char) :
@@ -239,42 +247,60 @@ theorem parseQuotedBody_length_lt {pos : Nat} {cs : List Char} {chs : List Char}
     {pos' : Nat} {tail : List Char}
     (h : parseQuotedBody pos cs = .ok (chs, pos', tail)) :
     tail.length < cs.length := by
-  induction hn : cs.length using Nat.strong_induction_on generalizing pos cs chs pos' tail with
-  | h len ih =>
-    subst hn
-    cases cs with
-    | nil => simp [parseQuotedBody] at h
-    | cons c rest =>
-      unfold parseQuotedBody at h
-      split at h
-      · cases h
-      · cases h
-      · cases h; exact Nat.lt_succ_self _
-      · rename_i rest'
-        cases hesc : parseQuotedEscape (pos + 1) rest' with
-        | error e => simp [hesc] at h
-        | ok res =>
-          rcases res with ⟨ch, pos1, tail1⟩
-          simp only [hesc] at h
-          have hlt1 : tail1.length < rest'.length := parseQuotedEscape_length_lt hesc
-          cases hbody : parseQuotedBody pos1 tail1 with
-          | error e => simp [hbody] at h
-          | ok res2 =>
-            rcases res2 with ⟨chs2, pos2, tail2⟩
-            simp only [hbody, Except.ok.injEq, Prod.mk.injEq] at h
-            rcases h with ⟨_, _, rfl⟩
-            have hlt2 : tail2.length < tail1.length :=
-              ih tail1.length (Nat.lt_trans hlt1 (Nat.lt_succ_self _)) hbody rfl
-            omega
-      · rename_i c' rest' _ _ _
-        cases hbody : parseQuotedBody (pos + 1) rest' with
+  match cs with
+  | [] => simp [parseQuotedBody] at h
+  | '\x00' :: _ => simp [parseQuotedBody] at h
+  | '"' :: rest =>
+    simp only [parseQuotedBody, Except.ok.injEq, Prod.mk.injEq] at h
+    rcases h with ⟨_, _, rfl⟩
+    exact Nat.lt_succ_self _
+  | '\\' :: rest =>
+    rw [parseQuotedBody] at h
+    cases hesc : parseQuotedEscape (pos + 1) rest with
+    | error e => simp [hesc] at h
+    | ok res =>
+      rcases res with ⟨ch, pos1, tail1⟩
+      simp only [hesc] at h
+      have hlt1 : tail1.length < rest.length := parseQuotedEscape_length_lt hesc
+      cases hbody : parseQuotedBody pos1 tail1 with
+      | error e => simp [hbody] at h
+      | ok res2 =>
+        rcases res2 with ⟨chs2, pos2, tail2⟩
+        simp only [hbody, Except.ok.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨_, _, rfl⟩
+        have hlt2 : tail2.length < tail1.length := parseQuotedBody_length_lt hbody
+        simp; omega
+  | c :: rest =>
+    rw [parseQuotedBody] at h
+    split at h
+    · cases h
+    · cases h
+    · cases h; exact Nat.lt_succ_self _
+    · rename_i rest'
+      cases hesc : parseQuotedEscape (pos + 1) rest' with
+      | error e => simp [hesc] at h
+      | ok res =>
+        rcases res with ⟨ch, pos1, tail1⟩
+        simp only [hesc] at h
+        have hlt1 : tail1.length < rest'.length := parseQuotedEscape_length_lt hesc
+        cases hbody : parseQuotedBody pos1 tail1 with
         | error e => simp [hbody] at h
-        | ok res =>
-          rcases res with ⟨chs2, pos2, tail2⟩
+        | ok res2 =>
+          rcases res2 with ⟨chs2, pos2, tail2⟩
           simp only [hbody, Except.ok.injEq, Prod.mk.injEq] at h
           rcases h with ⟨_, _, rfl⟩
-          have hlt := ih rest'.length (Nat.lt_succ_self _) hbody rfl
-          omega
+          have hlt2 : tail2.length < tail1.length := parseQuotedBody_length_lt hbody
+          simp; omega
+    · rename_i _ rest' _ _ _
+      cases hbody : parseQuotedBody (pos + 1) rest' with
+      | error e => simp [hbody] at h
+      | ok res2 =>
+        rcases res2 with ⟨chs2, pos2, tail2⟩
+        simp only [hbody, Except.ok.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨_, _, rfl⟩
+        have hlt2 : tail2.length < rest'.length := parseQuotedBody_length_lt hbody
+        simp; omega
+termination_by cs.length
 
 /-- Parse one `.` step starting immediately after `'.'`. -/
 def parseDotStep (pos : Nat) : List Char → Except PathError (Step × Nat × List Char)
@@ -295,9 +321,20 @@ theorem parseDotStep_length_lt {pos : Nat} {cs : List Char} {step : Step}
     {pos' : Nat} {tail : List Char}
     (h : parseDotStep pos cs = .ok (step, pos', tail)) :
     tail.length < cs.length := by
-  cases cs with
-  | nil => simp [parseDotStep] at h
-  | cons c rest =>
+  match cs with
+  | [] => cases h
+  | '\x00' :: _ => cases h
+  | '"' :: rest =>
+    simp only [parseDotStep] at h
+    cases hbody : parseQuotedBody (pos + 1) rest with
+    | error e => simp [hbody] at h
+    | ok res =>
+      rcases res with ⟨chs, pos1, tail1⟩
+      simp only [hbody, Except.ok.injEq, Prod.mk.injEq] at h
+      rcases h with ⟨_, _, rfl⟩
+      have hlt := parseQuotedBody_length_lt hbody
+      simp; omega
+  | c :: rest =>
     unfold parseDotStep at h
     split at h
     · cases h
@@ -310,14 +347,14 @@ theorem parseDotStep_length_lt {pos : Nat} {cs : List Char} {step : Step}
         simp only [hbody, Except.ok.injEq, Prod.mk.injEq] at h
         rcases h with ⟨_, _, rfl⟩
         have hlt := parseQuotedBody_length_lt hbody
-        omega
+        simp; omega
     · rename_i c' rest' _ _
-      split at h
-      · cases h
-      · simp only [Except.ok.injEq, Prod.mk.injEq] at h
+      by_cases hbad : (c' == '.' || c' == '[') = true
+      · simp [hbad] at h
+      · simp only [hbad, Bool.false_eq_true, ↓reduceIte, Except.ok.injEq, Prod.mk.injEq] at h
         rcases h with ⟨_, _, rfl⟩
         have hle := takeBareLabel_length_le (pos + 1) rest'
-        omega
+        simp; omega
 
 /-- Consume one or more ASCII decimal digits into a `Nat`. -/
 def parseDigitsAux (pos acc : Nat) : List Char → Nat × Nat × List Char
@@ -373,30 +410,40 @@ theorem parseBracketStep_length_lt {pos : Nat} {cs : List Char} {step : Step}
   split at h
   · cases h
   · cases h
-  · cases h; simp
+  · cases h; simp; omega
   · rename_i d rest'
-    split at h
-    · have hle := parseDigitsAux_length_le (pos + 3) (d.toNat - '0'.toNat) rest'
+    by_cases hd : isAsciiDigit d = true
+    · simp only [hd, ↓reduceIte] at h
+      have hle := parseDigitsAux_length_le (pos + 3) (d.toNat - '0'.toNat) rest'
       generalize parseDigitsAux (pos + 3) (d.toNat - '0'.toNat) rest' = res at h hle
       rcases res with ⟨n, pos1, tail1⟩
-      split at h
-      · cases h; simp at hle; omega
-      · cases h
-      · cases h
-      · cases h
-    · cases h
+      match tail1 with
+      | ']' :: after =>
+        simp only [Except.ok.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨_, _, rfl⟩
+        simp at hle ⊢; omega
+      | [] | '\x00' :: _ => cases h
+      | c :: after =>
+        simp only at h
+        split at h <;> cases h
+    · simp [hd] at h
   · cases h
   · rename_i d rest' _ _ _ _
-    split at h
-    · have hle := parseDigitsAux_length_le (pos + 1) (d.toNat - '0'.toNat) rest'
+    by_cases hd : isAsciiDigit d = true
+    · simp only [hd, ↓reduceIte] at h
+      have hle := parseDigitsAux_length_le (pos + 1) (d.toNat - '0'.toNat) rest'
       generalize parseDigitsAux (pos + 1) (d.toNat - '0'.toNat) rest' = res at h hle
       rcases res with ⟨n, pos1, tail1⟩
-      split at h
-      · cases h; simp at hle; omega
-      · cases h
-      · cases h
-      · cases h
-    · cases h
+      match tail1 with
+      | ']' :: after =>
+        simp only [Except.ok.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨_, _, rfl⟩
+        simp at hle ⊢; omega
+      | [] | '\x00' :: _ => cases h
+      | c :: after =>
+        simp only at h
+        split at h <;> cases h
+    · simp [hd] at h
 
 /-! ## Declared strict path parser -/
 
