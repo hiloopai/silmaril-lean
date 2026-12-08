@@ -129,6 +129,29 @@ open Silmaril.Wasm.V1.Validation
   rw [he, run, advance]
   exact body_return n n extra
 
+ theorem body_prefix (n used remaining : Nat) :
+    run n used (.body (used + remaining)) = (.body remaining, .fuelLimit) := by
+  induction used with
+  | zero => simp [run]
+  | succ used ih =>
+    have he : used + 1 + remaining = (used + remaining) + 1 := by omega
+    rw [he, run, advance]
+    exact ih
+
+ theorem run_prefix (n used : Nat) (hu : used ≤ n) :
+    run n (used + 1) .invoke = (.body (n - used), .fuelLimit) := by
+  rw [run, advance]
+  have h := body_prefix n used (n - used)
+  simpa [Nat.add_sub_of_le hu] using h
+
+ theorem body_limit (n k : Nat) : run n (k + 2) (.body k) = (.done, .fuelLimit) := by
+  induction k with
+  | zero => rfl
+  | succ k ih => exact ih
+
+ theorem run_limit (n : Nat) : run n (n + 3) .invoke = (.done, .fuelLimit) :=
+  body_limit n n
+
  theorem instantiated {H : Type} (host : HostSemantics H) (s : Store H) (n : Nat) :
     Instantiation host s (sourceModule n) [] (prepared s n).store (prepared s n).module
       (.values []) := by
