@@ -519,6 +519,16 @@ Composed with `bytesClosed_memPlain` through `bytesClosed_encoded`:
 
 No fuel premise. The converse (rejection of invalid memories) is not claimed.
 
+**Exported memory, source side (`Param/MemExp`).** `memExpMod mt name` is one defined memory
+exported once as `name` (memory index `0`). Production `Convert.memField` writes it as
+`memExpModTarget mt name`: the `MemPlain` field with the attribute `#[export = "name"]`, carrying
+`name` verbatim (`memField_memExpMod`). The field has the `FieldRT` contract (`fieldRT_memExp`),
+and production render then `parseString` give it back up to locations
+(`parseString_render_memExpMod`). This holds for every Core memory type and **every** export name:
+the string literal escapes what it must, so there is no name premise. No fuel premise. Validation,
+lowering, the pipeline fixed point and bytes for this family, several exports of one memory,
+imported memories, memory instructions and data segments are not covered yet.
+
 ### Evidence
 
 - `Decompile.Convert.Tests` holds goldens of the rendered Wax and the out-of-domain and
