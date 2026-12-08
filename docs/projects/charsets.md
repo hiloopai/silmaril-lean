@@ -18,7 +18,7 @@ provided as separate profiles.
 | `utr16-8` | Unicode Technical Report #16 UTF-EBCDIC, version 8 (Tables 1–4) | SHA-256 `6470689b1f2d7ba372dc18c5b4c6b48d328badf66cfd07a3af9d1d4100ffac21` |
 
 All are in [references.bib](../../references.bib); licenses and attributions are in
-[NOTICES/legacy-charsets](../../NOTICES/legacy-charsets/README). The Unicode Consortium keeps the
+[NOTICES/legacy-charsets](../../NOTICES/legacy-charsets/README.md). The Unicode Consortium keeps the
 `MAPPINGS` directory for historical and archival purposes and points implementers to ICU and
 WHATWG; the tables here are the published ones, not a statement of any platform's practice. The
 ISO/IEC 8859 and JIS X 0208 standards themselves were not consulted.
