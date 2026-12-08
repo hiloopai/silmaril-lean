@@ -12,6 +12,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallValid.Thms
   to `f_1 : (i64, i64) → i64`. The call index is below the function count, so it **resolves**,
   but it is not typed, and production `checkModule` rejects the payload for either value of the
   custom descriptors flag (`decide +kernel` on the production checker, not on the theorems).
+  This is a single negative fixture, not a general converse: no theorem says every untyped
+  family is rejected.
 -/
 
 @[expose] public section

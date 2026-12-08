@@ -36,12 +36,21 @@ calls. This file characterizes what production resolution returns for its lowere
    * `fragF2T_lcBcode`: every body is in `fragF2T`, the fragment of
      `CompleteTail.checkModule_ok_iff_bodyB`.
 4. **Module acceptance**, composed from 1–3 through `checkModule_ok_iff_bodyB`:
-   * `checkModule_lcPayload`: for typed `fs`, the verdict is `ok` **exactly when the export names
-     are distinct**, for either value of the custom descriptors flag `cd`. The payload has no
-     proposals, so no custom descriptors occur.
-   * `validate_lcOutput`: the same for production `Pipeline.validate`;
-   * `checkModule_lcFns`: the same for any output `o` that production resolution returns;
+   * `checkModule_lcPayload`: **assuming `LCTyped fs`**, the verdict is `ok` **exactly when the
+     export names are distinct**, for either value of the custom descriptors flag `cd`. The
+     payload has no proposals, so no custom descriptors occur.
+   * `validate_lcOutput`: the same for production `Pipeline.validate`, also assuming `LCTyped fs`;
+   * `checkModule_lcFns`: the same for any output `o` that production resolution returns, also
+     assuming `LCTyped fs`;
    * `resolve_validate_lcFns`: typed functions with distinct names resolve and validate.
+
+**Scope of the acceptance iff.** The distinct-export iff is stated **only under `LCTyped fs`**.
+It is not a characterization of every resolved `LCall` module. Resolution needs only that calls
+are below the function count, so untyped families with a cross-width call also resolve (layer 1).
+For those, **no general statement is proved**: there is no theorem that every untyped family is
+rejected, and no iff of the form `checkModule … = .ok ↔ LCTyped fs ∧ Nodup`. The `bad` instance
+in `Tests` (`reject_bad`) is **only a negative fixture**. It shows one cross-width call that
+resolves but is rejected, checked by `decide +kernel` on the production checker.
 
 **No fuel, no size bound, no validator-success premise.** The only bound is `LCFn.bounded`
 (`2 + nl < 2 ^ 32`), carried by the family.
@@ -124,13 +133,15 @@ theorem fragF2T_lcBcode (f : LCFn) : fragF2T (lcBcode f) = true :=
 
 /-! ## 4. Module acceptance -/
 
-/-- **Wax's validator on the resolved payload**: for typed `fs`, `ok` exactly when the export
-names are distinct, for either value of the custom descriptors flag. -/
+/-- **Wax's validator on the resolved payload**: assuming `LCTyped fs`, `ok` exactly when the
+export names are distinct, for either value of the custom descriptors flag. Nothing is stated
+for untyped `fs`. -/
 theorem checkModule_lcPayload (fs : List (String × LCFn)) (ht : LCTyped fs) (cd : Bool) :
     checkModule (lcPayload fs) cd = .ok ↔ (fs.map Prod.fst).Nodup :=
   Proofs.Wasm.Wax.Full.Decompile.Param.LCallValidP.checkModule_lc fs ht cd
 
-/-- **Production validation** of the resolver's output, characterized the same way. -/
+/-- **Production validation** of the resolver's output, characterized the same way (assuming
+`LCTyped fs`). -/
 theorem validate_lcOutput (fs : List (String × LCFn)) (ht : LCTyped fs) (cd : Bool) :
     Pipeline.validate cd (lcOutput fs) = .ok () ↔ (fs.map Prod.fst).Nodup :=
   Proofs.Wasm.Wax.Full.Decompile.Param.LCallValidP.validate_lc fs ht cd
