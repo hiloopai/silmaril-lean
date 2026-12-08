@@ -26,3 +26,14 @@ independent Parquet bytes-to-AST relation, does not erase footer, page,
 row-group or codec witnesses, and does not claim uniqueness for arbitrary
 reader limits or arbitrary framing witnesses. The AST composition can consume
 it as a lawful table view once its source-bound wire derivation is available.
+
+## Feather V1 handoff
+
+`Silmaril.Formats.Feather.Lattice.Lossless` provides the matching KBytes-side
+adapter. `toLosslessPoint` packages an existing `KBytes → table → Prop` point
+only after a whole-byte lawfulness proof is supplied. `v1Point_witness` keeps
+the framing, metadata, CATEGORY kinds, physical cells and logical table in the
+underlying `V1.Category.Wire` witness. The adapter does not infer structural
+KBytes equality from equal octets. The current V1 bare-input uniqueness result
+is therefore a prerequisite for a future unconditional `v1Lossless`; this
+slice leaves that proof obligation explicit.
