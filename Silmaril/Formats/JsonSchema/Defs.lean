@@ -45,19 +45,20 @@ Implemented (each by `plan`):
 * Core §10.2 `allOf`, `anyOf`, `oneOf`, `not`, `if`/`then`/`else`, `dependentSchemas`;
   §10.3 `prefixItems`, `items`, `contains`, `properties`, `patternProperties`,
   `additionalProperties`, `propertyNames`; boolean schemas (§4.3.2).
-* Core §8.2.3.1 `$ref` as a lookup of a named target in `Document.defs`. `Load` names each
-  same-document JSON Pointer reference (`#`, `#/$defs/a`, `#/properties/x/items`, …) by its
-  decoded pointer and stores the loaded target.
+* Core §8.2.3.1 `$ref` as a lookup of a named target in `Document.defs`. `Load` resolves each
+  reference against its base URI (resources from `$id`, anchors from `$anchor` and
+  `$dynamicAnchor`, JSON Pointer fragments, given external documents) and names the target by
+  its absolute URI and fragment.
 * Every annotation-only keyword (`title`, `description`, `default`, `deprecated`, `readOnly`,
   `writeOnly`, `examples`, `$comment`, `format` under the default format-annotation vocabulary
   (Validation §7.2.1), `contentEncoding`, `contentMediaType`, `contentSchema`) and every unknown
   keyword (Core §4.3.1) is `annotation`, which asserts nothing.
 
 Not implemented: `unevaluatedItems`, `unevaluatedProperties` (they need annotation results),
-`$dynamicRef`/`$dynamicAnchor`, `$anchor`, embedded resources (`$id` below the root), references
-to other resources, `$vocabulary` processing, the format-assertion vocabulary, and output formats
-(Core §12). ECMA-262 regular expressions are a parameter, not a model. `Load` rejects documents
-that use any of these, instead of treating them as unknown keywords.
+`$dynamicRef` (dynamic scope), retrieval of resources not given to `Load`, `$vocabulary`
+processing, the format-assertion vocabulary, and output formats (Core §12). ECMA-262 regular
+expressions are a parameter, not a model. `Load` rejects documents that use any of these,
+instead of treating them as unknown keywords.
 -/
 
 @[expose] public section

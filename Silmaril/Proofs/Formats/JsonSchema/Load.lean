@@ -10,19 +10,20 @@ namespace Silmaril.Proofs.Formats.JsonSchema.Load
 
 open Silmaril.Formats Silmaril.Formats.JsonSchema Silmaril.Formats.JsonSchema.Load
 
-theorem loadJson_closed {o : Options} {v : Json} {doc : Document} (h : loadJson o v = .ok doc) :
+theorem loadWith_closed {o : Options} {base : String} {externals : List (String × Json)}
+    {v : Json} {doc : Document} (h : loadWith o base externals v = .ok doc) :
     doc.closed = true := by
-  unfold loadJson at h
-  split at h
-  · cases h
-  · simp only [bind, Except.bind] at h
+  unfold loadWith at h
+  cases hp : loadParts o base externals v with
+  | error e => simp [hp, Except.bind] at h
+  | ok p =>
+    simp only [hp, Except.bind, closedDocument] at h
     split at h
+    · cases h; assumption
     · cases h
-    · split at h
-      · cases h
-      · split at h
-        · cases h; assumption
-        · cases h
+
+theorem loadJson_closed {o : Options} {v : Json} {doc : Document} (h : loadJson o v = .ok doc) :
+    doc.closed = true := loadWith_closed h
 
 theorem validateJsonText_sound {o : Options} {regex : String → String → Option Bool} {fuel : Nat}
     {s i : Bytes} {r : Outcome} (h : validateJsonText o regex fuel s i = .outcome r) :

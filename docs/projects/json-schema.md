@@ -27,8 +27,9 @@ last changed on 2026-08-06, before the dates these pages show.
 | --- | --- |
 | `Silmaril/Formats/JsonSchema/Defs.lean` | `Inst Leaf`, `Json`, `Schema`/`Keyword`, `Document`, `Dialect`, `Verdict` (`total`, `strict`, `early`, `Completes`), `Plan`, `plan`, `stepWith`, `evalWith`, `eval`, `evalStrict`, `Decides`, `Valid`, `Invalid`, `validate`, `Dialect.Embeds`, `prefixRegex` |
 | `Silmaril/Formats/JsonSchema/Thms.lean` | `eval_mono`, `decides_unique`, `not_valid_and_invalid`, `early_sound`, `early_total`, `evalStrict_le_eval`, `validate_sound`, `eval_map`, `decides_map_iff`, `valid_map_iff`, `invalid_map_iff` |
-| `Silmaril/Formats/JsonSchema/Load/Defs.lean` | `Error`, `ErrorKind`, `Options`, `UnknownPolicy`, `loadJson`, `loadBytes`, `readJson`, JSON Pointer helpers, `Document.closed`, `Outcome`, `Report`, `check`, `checkJson`, `validateJsonText`, `validateDrisl` |
-| `Silmaril/Formats/JsonSchema/Load/Thms.lean` | `loadJson_closed`, `validateJsonText_valid`, `validateJsonText_invalid` |
+| `Silmaril/Formats/JsonSchema/Uri/Defs.lean` | `Uri`, `Uri.parse`, `Uri.resolve`, `Uri.removeDots`, `Uri.render`, `resolveUri` (RFC 3986 §5); `Uri/Examples.lean`: the RFC 3986 §5.4 examples |
+| `Silmaril/Formats/JsonSchema/Load/Defs.lean` | `Error`, `ErrorKind`, `Options`, `UnknownPolicy`, `loadJson`, `loadBytes`, `readJson`, JSON Pointer helpers, `Document.closed`, `Registry`, `collect`, `refKey?`, `target?`, `loadWith`, `loadBytesWith`, `defaultBase`, `Outcome`, `Report`, `check`, `checkJson`, `validateJsonText`, `validateJsonTextWith`, `validateDrisl` |
+| `Silmaril/Formats/JsonSchema/Load/Thms.lean` | `loadWith_closed`, `loadJson_closed`, `validateJsonText_valid`, `validateJsonText_invalid` |
 | `Silmaril/Formats/JsonSchema/Load/Examples.lean` | bad schema documents of every error class, exact numbers, pointer references, unknown-keyword policies, short-circuit cases, and a proof that eager evaluation never decides one of them |
 | `Silmaril/Formats/JsonSchema/Dasl/Defs.lean` | `Dasl.Atom`, `Dasl.Value`, `Dasl.dialect`, `embedsJson`, `decimalRat`, `numberRat`, `ofRaw?`, `ofJsonWire?`, `ofDrisl?`, `validateJsonBytes`, `validateDrislBytes` |
 | `Silmaril/Formats/JsonSchema/Dasl/Thms.lean` | `eval_ofJson`, `valid_dasl_iff_json`, `invalid_dasl_iff_json`, `hasType_link`, `hasType_bytes`, `ofDrisl_isSome` |
@@ -99,8 +100,8 @@ one of:
 | Kind | Errors | Examples |
 | --- | --- | --- |
 | `malformed` | `notJson`, `duplicateName` | not one JSON text; a string with an unpaired surrogate; a repeated member name |
-| `invalid` | `invalid`, `badReference` | a schema that is not an object or boolean; `"minLength": -1` or `1.5`; `"type": "text"` or repeated type names; `"multipleOf": 0`; an empty `allOf`; repeated `required` names; a mistyped annotation (`"title": 3`); `$schema` below the root; a root `$id` with a non-empty fragment; a `$ref` whose target is missing or is not a schema |
-| `unsupported` | `unsupported`, `unknownKeyword` | `$anchor`, `$dynamicRef`, `$dynamicAnchor`, `$vocabulary`, `unevaluatedItems`, `unevaluatedProperties`, `$id` below the root, a `$schema` naming another dialect, a `$ref` to another resource or to an anchor; unknown keywords under `UnknownPolicy.reject` |
+| `invalid` | `invalid`, `badReference`, `duplicateIdentifier` | a schema that is not an object or boolean; `"minLength": -1` or `1.5`; `"type": "text"` or repeated type names; `"multipleOf": 0`; an empty `allOf`; repeated `required` names; a mistyped annotation (`"title": 3`); `$schema` below a resource root; a `$id` with a non-empty fragment; an `$anchor` that is not a plain name; two locations with one URI or anchor; a `$ref` into a known resource whose pointer or anchor names nothing, or whose target is not a schema |
+| `unsupported` | `unsupported`, `unknownKeyword`, `unresolvedResource` | `$dynamicRef`, `$vocabulary`, `unevaluatedItems`, `unevaluatedProperties`, a `$schema` naming another dialect; a `$ref` to a resource that is neither in the document nor given as an external document (nothing is retrieved); unknown keywords under `UnknownPolicy.reject` |
 
 **Unsupported standard keywords are rejected**, never turned into unknown keywords. Ignoring
 `unevaluatedProperties: false`, for example, would accept instances the specification rejects.
@@ -112,15 +113,25 @@ or draft-07's `definitions`, `dependencies` and `additionalItems`.
 * `UnknownPolicy.reject` makes them an `unsupported` error.
 * Neither policy gives draft-07 keywords their draft-07 meaning.
 
-**References.** Every same-document JSON Pointer fragment is supported: `#`, `#/$defs/a`,
-`#/properties/x`, `#/allOf/0`, nested `$defs`, `%XX` (UTF-8) and `~0`/`~1` escapes. Each target
-is loaded as a schema and stored in `Document.defs` under its decoded pointer. A root `$id`
-without a fragment is accepted. It sets the base URI, but no other resource exists, so
-references still resolve within the document. `loadJson_closed` proves that every reference of a
-loaded document resolves.
+**Resources, anchors and references** (Core §8.2, RFC 3986).
+* `Uri` implements RFC 3986 reference resolution: Appendix B parsing, §5.2.2 resolution, §5.2.4
+  dot-segment removal and §5.3 recomposition. The examples of RFC 3986 §5.4, normal and abnormal,
+  are kernel-checked in `Uri/Examples.lean`.
+* The main document has a retrieval URI (`defaultBase`, `https://silmaril.invalid/root.json`,
+  unless the caller gives one). `loadWith`, `loadBytesWith` and `validateJsonTextWith` also take
+  external documents with their retrieval URIs. Nothing is fetched.
+* A keyword-aware walk records every schema location's base URI, every resource and every anchor:
+  * a resource is a `$id` at any depth, resolved against the enclosing base;
+  * an anchor is an `$anchor`, or a `$dynamicAnchor`, which `$ref` treats as a plain anchor;
+  * a `$id` inside an `enum` or `const` value, or inside an unknown keyword, is not an identifier.
+* Each `$ref` resolves against the base of its schema object to an absolute URI plus a JSON
+  Pointer fragment (`%XX`, `~0`/`~1`) or an anchor. The target is loaded with its own base and
+  stored in `Document.defs` under that absolute key.
+* `loadWith_closed` proves that every reference of a loaded document resolves.
 
 **Entrypoints.**
-* `validateJsonText opts regex fuel schemaBytes instanceBytes` returns a `Report`: `schemaError e`,
+* `validateJsonText opts regex fuel schemaBytes instanceBytes`, and `validateJsonTextWith` with a
+  retrieval URI and external documents, return a `Report`: `schemaError e`,
   `instanceMalformed reason` (not JSON, an unpaired surrogate, a repeated name), or
   `outcome .valid / .invalid / .undecided`.
 * `validateDrisl profile regex fuel schemaBytes drislBytes` does the same for a DRISL instance in
@@ -137,46 +148,67 @@ Implemented 2020-12 keywords: `type` (with `integer`), `enum`, `const`, `multipl
 `maxProperties`, `minProperties`, `required`, `dependentRequired`, `allOf`, `anyOf`, `oneOf`,
 `not`, `if`/`then`/`else`, `dependentSchemas`, `prefixItems`, `items`, `contains`,
 `properties`, `patternProperties`, `additionalProperties`, `propertyNames`, boolean schemas,
-same-document JSON Pointer `$ref`, root `$id`, `$schema` (2020-12 only), `$defs`, `$comment`,
+`$ref` with RFC 3986 resolution, `$id` (embedded resources at any depth), `$anchor`,
+`$dynamicAnchor` (as a plain anchor for `$ref`), external documents given by the caller,
+`$schema` (2020-12 only, at resource roots), `$defs`, `$comment`,
 and the annotation-only meta-data, format-annotation and content keywords.
 
-This is **not** a complete 2020-12 implementation. Remaining scope:
-* **Resources and identifiers:** embedded resources (`$id` below the root), `$anchor`, and
-  references to other documents (no retrieval, no URI resolution beyond the document itself).
-* **Dynamic scope:** `$dynamicRef` and `$dynamicAnchor`.
-* **Annotation effects:** `unevaluatedItems` and `unevaluatedProperties` need annotation
-  collection, which is not modelled. Annotation output and the output formats (Core §12) are
-  not produced.
-* **Vocabularies:** `$vocabulary` and custom meta-schemas, and the format-assertion vocabulary.
-* **Regular expressions:** ECMA-262 is an oracle parameter (`Dialect.regex`). The bundled
-  `prefixRegex` decides only `^` followed by literal characters (escaped syntax characters
-  allowed). Its `none` answers make the
-  verdicts that need such a pattern `undecided`, never wrong.
-* **Data model:** strings with unpaired surrogates are reported as malformed. Schemas cannot
-  contain DASL literals (no `const` link).
+This is **not** a complete or conformant 2020-12 implementation. Gap matrix:
+
+| Area | Status | What a document gets |
+| --- | --- | --- |
+| Assertion keywords (validation and applicator vocabularies, except `unevaluated*`) | implemented | evaluated |
+| `$ref`, `$id`, `$anchor`, JSON Pointer fragments, external documents given by the caller | implemented | resolved |
+| `$dynamicAnchor` | partial: a plain anchor for `$ref` | resolved by `$ref` (sound, because only `$dynamicRef` consults dynamic scope) |
+| `$dynamicRef`, dynamic scope (Core §8.2.3.2) | not implemented | `unsupported` |
+| Retrieval of resources not given (network, file system, the meta-schemas) | not implemented, by design | `unresolvedResource` (`unsupported`) |
+| URI normalisation beyond dot segments (case, percent-encoding, ports; RFC 3986 §6.2.2), IRIs | not implemented | URIs that differ only so are different resources |
+| `unevaluatedItems`, `unevaluatedProperties` (need annotation results, Core §11) | not implemented | `unsupported` |
+| Annotation collection and output formats (Core §7.7, §12) | not implemented | annotations assert nothing; no output units |
+| `$vocabulary`, custom meta-schemas, dialects other than 2020-12 | not implemented | `unsupported` |
+| Format assertion vocabulary (Validation §7.2.2) | not implemented | `format` is an annotation, as in the default 2020-12 dialect; the suite's `format-assertion` cases are not emitted |
+| ECMA-262 regular expressions (`pattern`, `patternProperties`) | oracle parameter; bundled `prefixRegex` decides `^literal` (escaped syntax characters allowed) | other patterns: `undecided` where the verdict needs them, never a wrong verdict |
+| Unpaired surrogates in strings | outside the code-point data model | `malformed` |
+| DASL literals inside schemas (`const` link) | not modelled | — |
+
+The next landable slices, in order of test-suite value:
+1. `unevaluatedItems` / `unevaluatedProperties`: 200 suite tests, needing annotation semantics.
+2. `$dynamicRef` with dynamic scope: 42 tests.
+3. A verified ECMA-262 regex fragment, as a sound `Dialect.regex`: 126 `undecided` tests.
+4. Format assertion as an opt-in vocabulary: 789 not-emitted tests.
 
 ### Official test suite over bytes
 
 `scripts/json-schema/suite.py` writes every 2020-12-compatible test case of the pinned suite as
-JSON text for the schema and for each instance. It states the `Report` that `validateJsonText`
-must produce, and the kernel checks every statement:
+JSON text: the schema, each instance, and the case's `externalSchemas` with their retrieval URIs.
+It states the `Report` that `validateJsonTextWith` must produce (main retrieval URI
+`defaultBase`), and the kernel checks every statement. To predict which cases the loader rejects,
+the script ports `Uri` and the identifier walk; a wrong prediction fails the build.
 
-* **996** tests get the suite's verdict (`valid`/`invalid`).
+* **1075** tests get the suite's verdict (`valid`/`invalid`). This includes all 996 of the
+  previous version, now with all of `anchor.json`, 48 of 52 `id.json`, 51 of 52 `ref.json`, all
+  of `optional/non-schemas.json`, and the 2 `dynamicRef.json` tests that need only `$ref` to a
+  `$dynamicAnchor`.
 * **126** tests are `undecided`, because their verdict needs a pattern outside `prefixRegex`.
   They are listed in `scripts/json-schema/undecided.json`, and each one is checked to be exactly
   `undecided`.
-* **341** tests are in test cases whose schema is rejected as `unsupported` (anchors, dynamic
-  references, embedded resources, `unevaluated*`, `$vocabulary`, remote references). This is
-  checked once per test case.
+* **262** tests are in test cases whose schema is rejected as `unsupported`, checked once per
+  test case:
+
+  | Reason | Tests |
+  | --- | --- |
+  | `unevaluatedProperties` | 134 |
+  | `unevaluatedItems` | 71 |
+  | `$dynamicRef` | 42 |
+  | `$schema` of another dialect | 11 |
+  | a `$ref` to a resource that is not given, such as the 2020-12 meta-schema | 4 |
+
 * **36** tests (`optional/dependencies-compatibility.json`) ask for draft-07 `dependencies`.
   Their schemas are rejected under `UnknownPolicy.reject`.
 * **789** tests are not emitted. They are the test cases tagged `format-assertion`, which the
   suite's tag rule reserves for implementations that provide format assertion.
 
-None of the 1122 emitted verdict and `undecided` tests contradicts the suite. All 938 tests of the
-earlier AST-level translation are among the 996. Every test of `ref.json` that stays in the
-document is now included, as are `id.json`'s pointer-under-root-`$id` cases, `non-bmp-regex`,
-`non-schemas` and parts of `pattern.json` and `ecmascript-regex.json`.
+None of the 1201 emitted verdict and `undecided` tests contradicts the suite.
 
 ## MASL Bundle Mode and Web Tiles
 
@@ -234,6 +266,9 @@ is #9486's `OrderedATProto`; this layer does not check it.
 * The bridge to #9462's `Masl.validate` and `Masl.tileManifest` is
   `Silmaril.Formats.Dasl.MaslSchema` (see [the MASL notes](../dasl-masl.md#the-masl-json-schemas)):
   `bundle` and `tile` with `authoringChecks` agree with the processor up to named side conditions.
+  It imports only `JsonSchema.MaslBundle` and `Dasl.Masl` and restates neither semantics. The
+  resource and reference work in `Load` does not change the `MaslBundle` documents, which use
+  named `defs` directly.
 
 This work does not touch `Silmaril.Semantics.WebTiles` (#9458) or any MASL, query or parser
 modules.

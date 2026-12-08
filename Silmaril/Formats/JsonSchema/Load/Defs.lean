@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.JsonSchema.Dasl.Defs
+public import Silmaril.Formats.JsonSchema.Uri.Defs
 
 /-!
 # Loading 2020-12 schema documents from JSON bytes
@@ -15,19 +16,24 @@ an `Error` in one of three classes (`Error.kind`):
   §4.2.1 leaves its meaning undefined);
 * **invalid**: the JSON is not a 2020-12 schema in the implemented fragment. A schema is not an
   object or boolean, a keyword value violates the 2020-12 meta-schema (`"minLength": -1`,
-  `"type": "text"`, `"multipleOf": 0`, an empty `allOf`, non-unique `required`), `$schema`
-  appears below the root, or a `$ref` names no location;
-* **unsupported**: the document uses a standard 2020-12 keyword or form outside this slice.
-  These are `$anchor`, `$dynamicRef`, `$dynamicAnchor`, `$vocabulary`, `unevaluatedItems`,
-  `unevaluatedProperties`, `$id` below the root, a `$schema` naming another dialect, and a
-  `$ref` that is not a same-document JSON Pointer. They are rejected, never treated as unknown
-  keywords: ignoring them would accept instances the specification rejects.
+  `"type": "text"`, `"multipleOf": 0`, an empty `allOf`, non-unique `required`, a `$id` with a
+  non-empty fragment, an `$anchor` that is not a plain name), `$schema` appears below a resource
+  root, two locations claim one URI or anchor, or a `$ref` into a known resource names nothing;
+* **unsupported**: the document uses a standard 2020-12 keyword or form outside this slice:
+  `$dynamicRef`, `$vocabulary`, `unevaluatedItems`, `unevaluatedProperties`, a `$schema` naming
+  another dialect, or a `$ref` to a resource that is neither in the document nor among the given
+  external documents (`unresolvedResource`; nothing is retrieved). These are rejected, never
+  treated as unknown keywords: ignoring them would accept instances the specification rejects.
 
-**References.** `$ref` accepts every same-document JSON Pointer fragment (RFC 6901 in URI form,
-Core §8.2.3.1): `#`, `#/$defs/a`, `#/properties/x/items`, `#/allOf/0`, with `%XX` (UTF-8)
-and `~0`/`~1` escapes. A root `$id` without a fragment sets the base URI and is accepted; since
-no other resource exists, references still resolve within the document. Each target is loaded
-as a schema and stored in `Document.defs` under its decoded pointer.
+**Resources and references** (Core §8.2). The main document has a retrieval URI (`base`,
+`defaultBase` when none is given) and the caller may pass external documents with their
+retrieval URIs. A keyword-aware walk (`collect`) finds every schema location, its base URI, the
+resources (`$id`, resolved against the enclosing base with RFC 3986, `Uri`) and the anchors
+(`$anchor`, and `$dynamicAnchor`, which `$ref` treats as a plain anchor). `$id` inside an `enum`
+or `const` value or an unknown keyword is not an identifier. Each `$ref` is resolved against
+the base of its schema object to an absolute URI with a JSON Pointer or anchor fragment
+(`refKey?`), the target is located (`target?`), loaded with its own base, and stored in
+`Document.defs` under that key.
 
 **Unknown keywords** (no 2020-12 vocabulary defines them, e.g. `x-origin`, or draft-07's
 `definitions`, `dependencies` and `additionalItems`). Under `UnknownPolicy.annotate`, the
@@ -58,8 +64,13 @@ inductive Error where
   | duplicateName (path name : String)
   /-- The value of `keyword` (empty: the schema itself) violates the 2020-12 meta-schema. -/
   | invalid (path keyword reason : String)
-  /-- A `$ref` whose target (a decoded JSON Pointer) does not exist or is not a schema. -/
+  /-- A `$ref` into a known resource whose JSON Pointer or anchor names nothing. -/
   | badReference (target : String)
+  /-- Two different locations claim the same resource URI or anchor. -/
+  | duplicateIdentifier (uri : String)
+  /-- A `$ref` to a resource that is neither in the document nor among the given external
+  documents; nothing is retrieved. -/
+  | unresolvedResource (uri : String)
   /-- A standard 2020-12 keyword or form outside the implemented slice. -/
   | unsupported (path keyword : String)
   /-- A keyword no 2020-12 vocabulary defines, under `UnknownPolicy.reject`. -/
@@ -68,8 +79,8 @@ inductive Error where
 
 def Error.kind : Error → ErrorKind
   | .notJson _ | .duplicateName _ _ => .malformed
-  | .invalid _ _ _ | .badReference _ => .invalid
-  | .unsupported _ _ | .unknownKeyword _ _ => .unsupported
+  | .invalid _ _ _ | .badReference _ | .duplicateIdentifier _ => .invalid
+  | .unsupported _ _ | .unknownKeyword _ _ | .unresolvedResource _ => .unsupported
 
 inductive UnknownPolicy where
   | annotate | reject
@@ -96,8 +107,18 @@ def boolAnnotations : List String := ["deprecated", "readOnly", "writeOnly"]
 
 /-- Standard 2020-12 keywords outside the slice. -/
 def unsupportedKeywords : List String :=
-  ["$anchor", "$dynamicRef", "$dynamicAnchor", "$vocabulary", "unevaluatedItems",
-    "unevaluatedProperties"]
+  ["$dynamicRef", "$vocabulary", "unevaluatedItems", "unevaluatedProperties"]
+
+/-- Keywords whose value is a subschema, an array of subschemas, or an object of subschemas. -/
+def schemaKeywords : List String :=
+  ["not", "if", "then", "else", "items", "contains", "additionalProperties", "propertyNames",
+    "contentSchema"]
+def arrayKeywords : List String := ["allOf", "anyOf", "oneOf", "prefixItems"]
+def mapKeywords : List String := ["properties", "patternProperties", "dependentSchemas", "$defs"]
+
+/-- The base URI used when the caller gives none (Core §9.1.1 lets implementations choose). The
+`.invalid` top-level domain is reserved, so it names no real resource. -/
+def defaultBase : String := "https://silmaril.invalid/root.json"
 
 /-! ## JSON Pointer -/
 
@@ -105,6 +126,16 @@ def escapeToken (k : String) : String :=
   String.ofList (k.toList.flatMap fun | '~' => ['~', '0'] | '/' => ['~', '1'] | c => [c])
 
 def child (path k : String) : String := path ++ "/" ++ escapeToken k
+
+/-- Decimal digits of a natural number (an array index token). -/
+def decimal (n : Nat) : String :=
+  String.ofList (go (n + 1) n [])
+where
+  go : Nat → Nat → List Char → List Char
+    | 0, _, acc => acc
+    | fuel + 1, m, acc =>
+      let acc' := Char.ofNat ('0'.toNat + m % 10) :: acc
+      if m < 10 then acc' else go fuel (m / 10) acc' 
 
 def unescapeToken? : List Char → Option (List Char)
   | [] => some []
@@ -168,24 +199,6 @@ def utf8Decode? : List UInt8 → Option (List Char)
           | [] => none
       | [] => none
 
-/-- The decoded JSON Pointer of a same-document `$ref`, or `none` if the reference is not a
-JSON Pointer fragment (an anchor, or another resource). `""` and `"#"` are the root. -/
-def localPointer? (ref : String) : Option String :=
-  match ref.toList with
-  | [] => some ""
-  | '#' :: frag => do
-    let bytes ← percentDecode? frag
-    match ← utf8Decode? bytes with
-    | [] => some ""
-    | '/' :: cs => some (String.ofList ('/' :: cs))
-    | _ => none
-  | _ => none
-
-def isFragment (ref : String) : Bool :=
-  match ref.toList with
-  | '#' :: _ => true
-  | _ => false
-
 /-- Split at every `/`. -/
 def splitSlash : List Char → List (List Char)
   | [] => [[]]
@@ -247,13 +260,126 @@ def duplicate? (path : String) : Json → Option (String × String)
 
 def duplicateItems? (path : String) : Nat → List Json → Option (String × String)
   | _, [] => none
-  | i, x :: xs => (duplicate? (child path (toString i)) x).orElse fun _ =>
+  | i, x :: xs => (duplicate? (child path (decimal i)) x).orElse fun _ =>
       duplicateItems? path (i + 1) xs
 
 def duplicateMembers? (path : String) : List (String × Json) → Option (String × String)
   | [] => none
   | (k, x) :: ms => (duplicate? (child path k) x).orElse fun _ => duplicateMembers? path ms
 end
+
+/-! ## Identifiers -/
+
+/-- The `$id` member of a schema object, when it is a string. -/
+def idOf? (ms : List (String × Json)) : Option String :=
+  match Inst.lookup ms "$id" with
+  | some (.string s) => some s
+  | _ => none
+
+/-- The base URI inside a schema object with members `ms`, whose enclosing base is `base`. -/
+def baseOf (base : String) (ms : List (String × Json)) : String :=
+  match idOf? ms with
+  | some s => (resolveUri base s).withoutFragment.render
+  | none => base
+
+def isLetter (c : Char) : Bool := ('A' ≤ c && c ≤ 'Z') || ('a' ≤ c && c ≤ 'z')
+def isDigitChar (c : Char) : Bool := '0' ≤ c && c ≤ '9'
+
+/-- `^[A-Za-z_][-A-Za-z0-9._]*$`, the anchor syntax of the 2020-12 meta-schema. -/
+def anchorName (s : String) : Bool :=
+  match s.toList with
+  | c :: cs => (isLetter c || c == '_') &&
+      cs.all fun d => isLetter d || isDigitChar d || d == '-' || d == '.' || d == '_'
+  | [] => false
+
+/-- The name of the target of `$ref` value `r` under base `base`: the absolute resource URI,
+`#`, and either the decoded JSON Pointer (empty or starting with `/`) or the anchor name.
+`none` for a malformed percent-encoding. -/
+def refKey? (base r : String) : Option String :=
+  let u := resolveUri base r
+  let res := u.withoutFragment.render
+  match u.fragment with
+  | none => some (res ++ "#")
+  | some f => match f.toList with
+    | [] => some (res ++ "#")
+    | '/' :: _ => (percentDecode? f.toList).bind fun bytes =>
+        (utf8Decode? bytes).map fun cs => res ++ "#" ++ String.ofList cs
+    | _ => some (res ++ "#" ++ f)
+
+/-- A location: a document index and a JSON Pointer in it. -/
+abbrev Loc := Nat × String
+
+/-- What the identifier walk finds: resources (absolute URI ↦ location), anchors
+(`uri#name` ↦ location), and the base URI of every schema location. -/
+structure Registry where
+  resources : List (String × Loc) := []
+  anchors : List (String × Loc) := []
+  bases : List (Loc × String) := []
+
+def Registry.append (a b : Registry) : Registry :=
+  ⟨a.resources ++ b.resources, a.anchors ++ b.anchors, a.bases ++ b.bases⟩
+
+def anchorsOf (base : String) (loc : Loc) (ms : List (String × Json)) : List (String × Loc) :=
+  ["$anchor", "$dynamicAnchor"].filterMap fun k => match Inst.lookup ms k with
+    | some (.string a) => some (base ++ "#" ++ a, loc)
+    | _ => none
+
+mutual
+/-- Walk the schema locations of document `doc` (keyword-aware: values of unknown keywords,
+`enum` and `const` are not schemas), recording identifiers and bases. -/
+def collect (doc : Nat) (base path : String) : Json → Registry
+  | .object ms =>
+    let b := baseOf base ms
+    let here : Registry := ⟨if (idOf? ms).isSome then [(b, (doc, path))] else [],
+      anchorsOf b (doc, path) ms, [((doc, path), b)]⟩
+    here.append (collectMembers doc b path ms)
+  | _ => ⟨[], [], [((doc, path), base)]⟩
+
+def collectMembers (doc : Nat) (base path : String) : List (String × Json) → Registry
+  | [] => {}
+  | m :: rest => (collectKeyword doc base path m).append (collectMembers doc base path rest)
+
+def collectKeyword (doc : Nat) (base path : String) : String × Json → Registry
+  | (k, v) =>
+    if schemaKeywords.contains k then collect doc base (child path k) v
+    else if arrayKeywords.contains k then
+      match v with
+      | .array xs => collectItems doc base (child path k) 0 xs
+      | _ => {}
+    else if mapKeywords.contains k then
+      match v with
+      | .object ms => collectNamed doc base (child path k) ms
+      | _ => {}
+    else {}
+
+def collectItems (doc : Nat) (base path : String) : Nat → List Json → Registry
+  | _, [] => {}
+  | i, x :: xs => (collect doc base (child path (decimal i)) x).append
+      (collectItems doc base path (i + 1) xs)
+
+def collectNamed (doc : Nat) (base path : String) : List (String × Json) → Registry
+  | [] => {}
+  | (k, x) :: ms => (collect doc base (child path k) x).append (collectNamed doc base path ms)
+end
+
+/-- A name bound to two different locations. -/
+def conflict? : List (String × Loc) → Option String
+  | [] => none
+  | (k, l) :: rest => if rest.any (fun e => e.1 == k && e.2 != l) then some k else conflict? rest
+
+/-- `p` is `q` or an ancestor of it, as JSON Pointers. -/
+def ancestor (p q : String) : Bool := p == q || (p ++ "/").toList.isPrefixOf q.toList
+
+/-- The base URI at a location: recorded, or else that of the nearest recorded ancestor. -/
+def baseAt (reg : Registry) (loc : Loc) : Option String :=
+  match reg.bases.lookup loc with
+  | some b => some b
+  | none => (reg.bases.foldl (fun best e =>
+      if e.1.1 == loc.1 && ancestor e.1.2 loc.2 then
+        match best with
+        | some (p, _) => if p.length < e.1.2.length then some (e.1.2, e.2) else best
+        | none => some (e.1.2, e.2)
+      else best) none).map (·.2)
 
 /-! ## Schemas -/
 
@@ -265,18 +391,20 @@ def require (ok : Bool) (path keyword reason : String) : Except Error Unit :=
   if ok then pure () else throw (.invalid path keyword reason)
 
 mutual
-/-- Load the schema at JSON Pointer `path`; `root` is whether it is the document root. -/
-def schema (path : String) (root : Bool) : Json → Except Error Schema
+/-- Load the schema at `path` under base URI `base`; `root` is whether it is a resource root. A
+schema object with `$id` is a resource root, and its `$id` is the base of its keywords. -/
+def schema (base path : String) (root : Bool) : Json → Except Error Schema
   | .bool b => pure (.bool b)
-  | .object ms => Schema.obj <$> keywords path root ms
+  | .object ms => Schema.obj <$> keywords (baseOf base ms) path (root || (idOf? ms).isSome) ms
   | _ => throw (.invalid path "" "a schema is an object or a boolean")
 
-def keywords (path : String) (root : Bool) : List (String × Json) → Except Error (List Keyword)
+def keywords (base path : String) (root : Bool) :
+    List (String × Json) → Except Error (List Keyword)
   | [] => pure []
-  | m :: rest => return (← keyword path root m) ++ (← keywords path root rest)
+  | m :: rest => return (← keyword base path root m) ++ (← keywords base path root rest)
 
-/-- Load one member `k : v` of the schema object at `path`. -/
-def keyword (path : String) (root : Bool) : String × Json → Except Error (List Keyword)
+/-- Load one member `k : v` of the schema object at `path`, whose base URI is `base`. -/
+def keyword (base path : String) (root : Bool) : String × Json → Except Error (List Keyword)
   | (k, v) =>
     let here := child path k
     let bad {α : Type} (reason : String) : Except Error α := throw (.invalid here k reason)
@@ -284,29 +412,29 @@ def keyword (path : String) (root : Bool) : String × Json → Except Error (Lis
     if k == "$schema" then
       match v with
       | .string s =>
-        if !root then bad "$schema below the document root"
+        if !root then bad "$schema below a resource root"
         else if s == metaSchema then pure [] else throw (.unsupported here k)
       | _ => bad "not a string"
     else if k == "$id" then
       match v with
       | .string s =>
-        if !root then throw (.unsupported here k)
-        else if (s.toList.dropWhile (· ≠ '#')).length ≤ 1 then pure []
+        if (s.toList.dropWhile (· ≠ '#')).length ≤ 1 then pure []
         else bad "a non-empty fragment"
+      | _ => bad "not a string"
+    else if k == "$anchor" || k == "$dynamicAnchor" then
+      match v with
+      | .string a => if anchorName a then pure [] else bad "not a plain-name anchor"
       | _ => bad "not a string"
     else if k == "$ref" then
       match v with
       | .string r =>
-        match localPointer? r with
-        | some p => pure [.ref p]
-        | none =>
-          if isFragment r && (percentDecode? (r.toList.drop 1)).isNone then
-            bad "a malformed percent-encoding"
-          else throw (.unsupported here k)
+        match refKey? base r with
+        | some key => pure [.ref key]
+        | none => bad "a malformed percent-encoding"
       | _ => bad "not a string"
     else if k == "$defs" then
       match v with
-      | .object ms => do let _ ← named here ms; pure []
+      | .object ms => do let _ ← named base here ms; pure []
       | _ => bad "not an object"
     -- applicators
     else if k == "allOf" || k == "anyOf" || k == "oneOf" || k == "prefixItems" then
@@ -314,24 +442,24 @@ def keyword (path : String) (root : Bool) : String × Json → Except Error (Lis
       | .array xs =>
         if xs.isEmpty then bad "an empty array"
         else do
-          let ss ← items here 0 xs
+          let ss ← items base here 0 xs
           pure [if k == "allOf" then .allOf ss else if k == "anyOf" then .anyOf ss
             else if k == "oneOf" then .oneOf ss else .prefixItems ss]
       | _ => bad "not an array of schemas"
-    else if k == "not" then (fun s => [.not s]) <$> schema here false v
-    else if k == "if" then (fun s => [.ifSchema s]) <$> schema here false v
-    else if k == "then" then (fun s => [.thenSchema s]) <$> schema here false v
-    else if k == "else" then (fun s => [.elseSchema s]) <$> schema here false v
-    else if k == "items" then (fun s => [.items s]) <$> schema here false v
-    else if k == "contains" then (fun s => [.contains s]) <$> schema here false v
+    else if k == "not" then (fun s => [.not s]) <$> schema base here false v
+    else if k == "if" then (fun s => [.ifSchema s]) <$> schema base here false v
+    else if k == "then" then (fun s => [.thenSchema s]) <$> schema base here false v
+    else if k == "else" then (fun s => [.elseSchema s]) <$> schema base here false v
+    else if k == "items" then (fun s => [.items s]) <$> schema base here false v
+    else if k == "contains" then (fun s => [.contains s]) <$> schema base here false v
     else if k == "additionalProperties" then
-      (fun s => [.additionalProperties s]) <$> schema here false v
-    else if k == "propertyNames" then (fun s => [.propertyNames s]) <$> schema here false v
-    else if k == "contentSchema" then do let _ ← schema here false v; pure [.annotation k v]
+      (fun s => [.additionalProperties s]) <$> schema base here false v
+    else if k == "propertyNames" then (fun s => [.propertyNames s]) <$> schema base here false v
+    else if k == "contentSchema" then do let _ ← schema base here false v; pure [.annotation k v]
     else if k == "properties" || k == "patternProperties" || k == "dependentSchemas" then
       match v with
       | .object ms => do
-        let ps ← named here ms
+        let ps ← named base here ms
         pure [if k == "properties" then .properties ps
           else if k == "patternProperties" then .patternProperties ps else .dependentSchemas ps]
       | _ => bad "not an object of schemas"
@@ -408,13 +536,14 @@ def keyword (path : String) (root : Bool) : String × Json → Except Error (Lis
       | .annotate => pure [.annotation k v]
       | .reject => throw (.unknownKeyword here k)
 
-def items (path : String) : Nat → List Json → Except Error (List Schema)
+def items (base path : String) : Nat → List Json → Except Error (List Schema)
   | _, [] => pure []
-  | i, x :: xs => return (← schema (child path (toString i)) false x) :: (← items path (i + 1) xs)
+  | i, x :: xs =>
+    return (← schema base (child path (decimal i)) false x) :: (← items base path (i + 1) xs)
 
-def named (path : String) : List (String × Json) → Except Error (List (String × Schema))
+def named (base path : String) : List (String × Json) → Except Error (List (String × Schema))
   | [] => pure []
-  | (k, x) :: ms => return (k, ← schema (child path k) false x) :: (← named path ms)
+  | (k, x) :: ms => return (k, ← schema base (child path k) false x) :: (← named base path ms)
 end
 
 end
@@ -464,29 +593,82 @@ where
     | [] => 0
     | (_, x) :: ms => Json.size x + sizeMembers ms
 
+/-- Where errors in document `doc` are reported: the main document by JSON Pointer, others by
+retrieval URI and fragment. -/
+def pathOf (docs : List (String × Json)) (loc : Loc) : String :=
+  if loc.1 == 0 then loc.2 else ((docs[loc.1]?).map (·.1)).getD "" ++ "#" ++ loc.2
+
+/-- The location and value named by a reference key (`refKey?`). -/
+def target? (docs : List (String × Json)) (reg : Registry) (key : String) :
+    Except Error (Loc × Json) :=
+  let (res, frag) := Uri.splitFirst '#' key.toList
+  let res := String.ofList res
+  let frag := frag.getD []
+  match reg.resources.lookup res with
+  | none => throw (.unresolvedResource res)
+  | some (doc, root) =>
+    let loc : Option Loc := match frag with
+      | [] => some (doc, root)
+      | '/' :: _ => some (doc, root ++ String.ofList frag)
+      | _ => reg.anchors.lookup key
+    match loc with
+    | none => throw (.badReference key)
+    | some loc =>
+      match ((docs[loc.1]?).map (·.2)).bind fun j => (tokens? loc.2).bind (resolve? j) with
+      | none => throw (.badReference key)
+      | some j => pure (loc, j)
+
 /-- Load the target of every reference reachable from `pending`, `fuel` steps at most. -/
-def closeRefs (o : Options) (doc : Json) :
+def closeRefs (o : Options) (docs : List (String × Json)) (reg : Registry) :
     Nat → List (String × Schema) → List String → Except Error (List (String × Schema))
   | _, defs, [] => pure defs
   | 0, _, p :: _ => throw (.badReference p)
   | n + 1, defs, p :: ps =>
-    if defs.any (·.1 == p) then closeRefs o doc n defs ps
-    else match (tokens? p).bind (resolve? doc) with
-      | none => throw (.badReference p)
-      | some target => do
-        let s ← schema o p (p == "") target |>.mapError fun
-          | .invalid _ _ _ => .badReference p
-          | e => e
-        closeRefs o doc n (defs ++ [(p, s)]) (schemaRefs s ++ ps)
+    if defs.any (·.1 == p) then closeRefs o docs reg n defs ps
+    else do
+      let (loc, j) ← target? docs reg p
+      let base := (baseAt reg loc).getD p
+      let s ← schema o base (pathOf docs loc) (loc.2 == "") j
+      closeRefs o docs reg n (defs ++ [(p, s)]) (schemaRefs s ++ ps)
 
-/-- Load a schema document from a JSON value. -/
-def loadJson (o : Options) (v : Json) : Except Error Document := do
-  if let some (path, name) := duplicate? "" v then throw (.duplicateName path name)
-  let root ← schema o "" true v
-  let n := Json.size v
-  let defs ← closeRefs o v (n * n + n + 1) [] (schemaRefs root)
+/-- Register and walk documents `docs`, numbered from `i`. -/
+def collectDocs : Nat → List (String × Json) → Registry
+  | _, [] => {}
+  | i, (u, j) :: rest =>
+    let here : Registry := ⟨[(u, (i, ""))], [], []⟩
+    (here.append (collect i u "" j)).append (collectDocs (i + 1) rest)
+
+/-- The root schema and the loaded reference targets of document `v` with retrieval URI `base`
+and external documents `externals`. -/
+def loadParts (o : Options) (base : String) (externals : List (String × Json)) (v : Json) :
+    Except Error (List (String × Schema) × Schema) := do
+  let norm (u : String) : String := (Uri.parse u).withoutFragment.render
+  let docs := (norm base, v) :: externals.map fun e => (norm e.1, e.2)
+  for (i, d) in (List.range docs.length).zip docs do
+    if let some (path, name) := duplicate? (if i == 0 then "" else d.1 ++ "#") d.2 then
+      throw (.duplicateName path name)
+  let reg := collectDocs 0 docs
+  if let some u := conflict? reg.resources then throw (.duplicateIdentifier u)
+  if let some u := conflict? reg.anchors then throw (.duplicateIdentifier u)
+  let root ← schema o (norm base) "" true v
+  let n := (docs.map fun d => Json.size d.2).sum
+  let defs ← closeRefs o docs reg (n * n + n + 1) [] (schemaRefs root)
+  pure (defs, root)
+
+/-- A document whose references all resolve, or an error. -/
+def closedDocument (defs : List (String × Schema)) (root : Schema) : Except Error Document :=
   let doc : Document := ⟨defs, root⟩
   if doc.closed then pure doc else throw (.badReference "")
+
+/-- Load the schema document `v` with retrieval URI `base`, together with external documents
+`externals` (retrieval URI ↦ JSON) that references may name. Nothing is retrieved: a reference to
+any other resource is `unresolvedResource`. -/
+def loadWith (o : Options) (base : String) (externals : List (String × Json)) (v : Json) :
+    Except Error Document :=
+  (loadParts o base externals v).bind fun p => closedDocument p.1 p.2
+
+/-- Load a schema document with the default base URI and no external documents. -/
+def loadJson (o : Options) (v : Json) : Except Error Document := loadWith o defaultBase [] v
 
 /-- Read RFC 8259 bytes as a JSON value with code-point strings. -/
 def readJson (bytes : Bytes) : Except String Json :=
@@ -499,6 +681,12 @@ def readJson (bytes : Bytes) : Except String Json :=
 /-- Load a schema document from RFC 8259 bytes. -/
 def loadBytes (o : Options) (bytes : Bytes) : Except Error Document := do
   loadJson o (← readJson bytes |>.mapError .notJson)
+
+/-- Load schema bytes with retrieval URI `base` and external documents given as bytes. -/
+def loadBytesWith (o : Options) (base : String) (externals : List (String × Bytes))
+    (bytes : Bytes) : Except Error Document := do
+  let ext ← externals.mapM fun e => (e.1, ·) <$> (readJson e.2 |>.mapError .notJson)
+  loadWith o base ext (← readJson bytes |>.mapError .notJson)
 
 /-! ## Entrypoints -/
 
@@ -530,6 +718,17 @@ def checkJson (D : Dialect Empty) (doc : Document) (fuel : Nat) (v : Json) : Rep
   match duplicate? "" v with
   | some (path, name) => .instanceMalformed s!"repeated member name {name} at {path}"
   | none => .outcome (check D doc fuel v)
+
+/-- Validate JSON instance bytes against JSON schema bytes with retrieval URI `base` and
+external documents `externals`. -/
+def validateJsonTextWith (o : Options) (regex : String → String → Option Bool) (fuel : Nat)
+    (base : String) (externals : List (String × Bytes)) (schemaBytes instanceBytes : Bytes) :
+    Report :=
+  match loadBytesWith o base externals schemaBytes with
+  | .error e => .schemaError e
+  | .ok doc => match readJson instanceBytes with
+    | .error reason => .instanceMalformed reason
+    | .ok v => checkJson (Dialect.json regex) doc fuel v
 
 /-- Validate JSON instance bytes against JSON schema bytes. -/
 def validateJsonText (o : Options) (regex : String → String → Option Bool) (fuel : Nat)

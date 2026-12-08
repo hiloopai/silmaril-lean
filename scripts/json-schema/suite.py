@@ -26,6 +26,7 @@ not provide format assertion).
 
 import decimal
 import json
+import urllib.parse
 import pathlib
 import subprocess
 import sys
@@ -35,8 +36,7 @@ OUT = pathlib.Path("Silmaril/Formats/JsonSchema/Suite.lean")
 FUEL = 64
 META = "https://json-schema.org/draft/2020-12/schema"
 
-UNSUPPORTED = {"$anchor", "$dynamicRef", "$dynamicAnchor", "$vocabulary", "unevaluatedItems",
-               "unevaluatedProperties"}
+UNSUPPORTED = {"$dynamicRef", "$vocabulary", "unevaluatedItems", "unevaluatedProperties"}
 SCHEMA_ONE = {"not", "if", "then", "else", "items", "contains", "additionalProperties",
               "propertyNames", "contentSchema"}
 SCHEMA_MANY = {"allOf", "anyOf", "oneOf", "prefixItems"}
@@ -48,29 +48,189 @@ UNDECIDED = {tuple(k) for k in json.loads(
     (pathlib.Path(__file__).parent / "undecided.json").read_text(encoding="utf-8"))}
 
 
-def unsupported(s, root=True):
-    """The first reason the loader rejects `s` as unsupported, or None."""
-    if not isinstance(s, dict):
-        return None
-    for k, v in s.items():
-        if k in UNSUPPORTED:
-            return k
-        if k == "$id" and not root:
-            return "$id below the root"
-        if k == "$schema" and root and v != META:
-            return "$schema of another dialect"
-        if k == "$ref" and isinstance(v, str) and not (v == "" or v == "#" or v.startswith("#/")):
-            return "$ref to another resource or an anchor"
-        if k in SCHEMA_ONE:
-            r = unsupported(v, False)
-        elif k in SCHEMA_MANY and isinstance(v, list):
-            r = next((x for x in (unsupported(i, False) for i in v) if x), None)
-        elif k in SCHEMA_NAMED and isinstance(v, dict):
-            r = next((x for x in (unsupported(i, False) for i in v.values()) if x), None)
+DEFAULT_BASE = "https://silmaril.invalid/root.json"
+SCHEMA_KEYWORDS = SCHEMA_ONE
+ARRAY_KEYWORDS = SCHEMA_MANY
+MAP_KEYWORDS = SCHEMA_NAMED
+
+
+# A port of `Silmaril.Formats.JsonSchema.Uri` (RFC 3986 Appendix B parsing, §5.2 resolution) and
+# of the identifier walk of `Load`, used only to predict which test cases the loader rejects as
+# unsupported. The kernel checks every prediction.
+def uri_parse(s):
+    frag = query = scheme = auth = None
+    if "#" in s:
+        s, frag = s.split("#", 1)
+    if "?" in s:
+        s, query = s.split("?", 1)
+    for i, c in enumerate(s):
+        if c in "/?#":
+            break
+        if c == ":":
+            if i > 0:
+                scheme, s = s[:i], s[i + 1:]
+            break
+    if s.startswith("//"):
+        rest = s[2:]
+        j = rest.find("/")
+        auth, s = (rest, "") if j < 0 else (rest[:j], rest[j:])
+    return [scheme, auth, s, query, frag]
+
+
+def remove_dots(path):
+    absolute = path.startswith("/")
+    segs = (path[1:] if absolute else path).split("/")
+    out = []
+    for i, seg in enumerate(segs):
+        last = i == len(segs) - 1
+        if seg == ".":
+            if last:
+                out.append("")
+        elif seg == "..":
+            if out:
+                out.pop()
+            if last:
+                out.append("")
         else:
-            r = None
-        if r:
-            return r
+            out.append(seg)
+    return ("/" if absolute else "") + "/".join(out)
+
+
+def uri_resolve(base, ref):
+    b, r = uri_parse(base), uri_parse(ref)
+    if r[0] is not None:
+        return [r[0], r[1], remove_dots(r[2]), r[3], r[4]]
+    if r[1] is not None:
+        return [b[0], r[1], remove_dots(r[2]), r[3], r[4]]
+    if r[2] == "":
+        return [b[0], b[1], b[2], r[3] if r[3] is not None else b[3], r[4]]
+    if r[2].startswith("/"):
+        return [b[0], b[1], remove_dots(r[2]), r[3], r[4]]
+    if b[1] is not None and b[2] == "":
+        merged = "/" + r[2]
+    else:
+        merged = b[2][: b[2].rfind("/") + 1] + r[2]
+    return [b[0], b[1], remove_dots(merged), r[3], r[4]]
+
+
+def uri_render(u, fragment=True):
+    out = (u[0] + ":" if u[0] is not None else "") + ("//" + u[1] if u[1] is not None else "") + u[2]
+    out += "?" + u[3] if u[3] is not None else ""
+    if fragment and u[4] is not None:
+        out += "#" + u[4]
+    return out
+
+
+def base_of(base, obj):
+    if isinstance(obj.get("$id"), str):
+        return uri_render(uri_resolve(base, obj["$id"]), fragment=False)
+    return base
+
+
+def ref_key(base, ref):
+    u = uri_resolve(base, ref)
+    res = uri_render(u, fragment=False)
+    f = u[4] or ""
+    if f.startswith("/"):
+        f = urllib.parse.unquote(f)
+    return res + "#" + f
+
+
+def esc(k):
+    return k.replace("~", "~0").replace("/", "~1")
+
+
+def children(path, obj):
+    for k, v in obj.items():
+        if k in SCHEMA_KEYWORDS:
+            yield path + "/" + esc(k), v
+        elif k in ARRAY_KEYWORDS and isinstance(v, list):
+            for i, x in enumerate(v):
+                yield path + "/" + esc(k) + "/" + str(i), x
+        elif k in MAP_KEYWORDS and isinstance(v, dict):
+            for n, x in v.items():
+                yield path + "/" + esc(k) + "/" + esc(n), x
+
+
+def collect(doc, base, path, j, reg):
+    if isinstance(j, dict):
+        b = base_of(base, j)
+        if isinstance(j.get("$id"), str):
+            reg["resources"].setdefault(b, (doc, path))
+        for k in ("$anchor", "$dynamicAnchor"):
+            if isinstance(j.get(k), str):
+                reg["anchors"].setdefault(b + "#" + j[k], (doc, path))
+        reg["bases"][(doc, path)] = b
+        for p, x in children(path, j):
+            collect(doc, b, p, x, reg)
+    else:
+        reg["bases"][(doc, path)] = base
+
+
+def navigate(j, pointer):
+    if pointer == "":
+        return True, j
+    for t in pointer[1:].split("/"):
+        t = t.replace("~1", "/").replace("~0", "~")
+        if isinstance(j, dict) and t in j:
+            j = j[t]
+        elif isinstance(j, list) and t.isdigit() and int(t) < len(j):
+            j = j[int(t)]
+        else:
+            return False, None
+    return True, j
+
+
+def base_at(reg, loc):
+    if loc in reg["bases"]:
+        return reg["bases"][loc]
+    best = None
+    for (d, p), b in reg["bases"].items():
+        if d == loc[0] and (loc[1] == p or loc[1].startswith(p + "/")):
+            if best is None or len(p) > len(best[0]):
+                best = (p, b)
+    return best[1] if best else None
+
+
+def unsupported(schema, externals):
+    """The first reason `Load.loadWith` rejects the case as unsupported, or None."""
+    docs = [(DEFAULT_BASE, schema)] + [(uri_render(uri_parse(u), False), j) for u, j in externals]
+    reg = {"resources": {}, "anchors": {}, "bases": {}}
+    for i, (u, j) in enumerate(docs):
+        reg["resources"].setdefault(u, (i, ""))
+        collect(i, u, "", j, reg)
+    pending, done = [(DEFAULT_BASE, (0, ""), schema, True)], set()
+    while pending:
+        base, loc, j, root = pending.pop()
+        stack = [(base, loc[1], j, root)]
+        while stack:
+            b, path, x, rt = stack.pop()
+            if not isinstance(x, dict):
+                continue
+            b = base_of(b, x)
+            rt = rt or isinstance(x.get("$id"), str)
+            for k, v in x.items():
+                if k in UNSUPPORTED:
+                    return k
+                if k == "$schema" and rt and v != META:
+                    return "$schema of another dialect"
+                if k == "$ref" and isinstance(v, str):
+                    key = ref_key(b, v)
+                    if key in done:
+                        continue
+                    done.add(key)
+                    res, frag = key.split("#", 1)
+                    if res not in reg["resources"]:
+                        return "$ref to a resource that is not given"
+                    d, rp = reg["resources"][res]
+                    tloc = (d, rp + frag) if frag == "" or frag.startswith("/") else reg["anchors"].get(key)
+                    if tloc is None:
+                        continue
+                    ok, tj = navigate(docs[tloc[0]][1], tloc[1])
+                    if ok:
+                        pending.append((base_at(reg, tloc) or res, tloc, tj, tloc[1] == ""))
+            for p, c in children(path, x):
+                stack.append((b, p, c, False))
     return None
 
 
@@ -148,14 +308,18 @@ def translate(root):
             body.append("")
             body.append("-- %s: %s" % (rel, one_line(c["description"])))
             body.append("private def %s : Bytes := %s" % (name, lean_bytes(c["schema"])))
+            externals = list(c.get("externalSchemas", {}).items())
+            ext = "e" + name[1:]
+            body.append("private def %s : List (String × Bytes) := [%s]" % (ext, ", ".join(
+                '(%s, %s)' % (json.dumps(u), lean_bytes(j)) for u, j in externals)))
             if rel == "optional/dependencies-compatibility.json":
                 body.append("example : rejectKind %s = some .unsupported := by decide +kernel" % name)
                 counts["rejected"] += n
                 continue
-            why = unsupported(c["schema"])
+            why = unsupported(c["schema"], externals)
             if why:
-                body.append("example : schemaKind %s = some .unsupported := by decide +kernel -- %s"
-                            % (name, why))
+                body.append("example : schemaKind %s %s = some .unsupported := by decide +kernel -- %s"
+                            % (ext, name, why))
                 counts["unsupported"] += n
                 continue
             for t in c["tests"]:
@@ -167,8 +331,8 @@ def translate(root):
                 else:
                     expected = ".outcome .%s" % ("valid" if t["valid"] else "invalid")
                     kind = "verdict"
-                body.append("example : run %s %s = %s := by decide +kernel -- %s" % (
-                    name, lean_bytes(t["data"]), expected, one_line(t["description"])))
+                body.append("example : run %s %s %s = %s := by decide +kernel -- %s" % (
+                    ext, name, lean_bytes(t["data"]), expected, one_line(t["description"])))
                 counts[kind] += 1
         for k in totals:
             totals[k] += counts[k]
@@ -186,7 +350,9 @@ def translate(root):
         "https://github.com/json-schema-org/JSON-Schema-Test-Suite at",
         "`%s` (`validation/tests` and `validation/tests/optional`, test cases" % COMMIT,
         "compatible with 2020-12). Schemas and instances are their JSON texts; every example is",
-        "what `Load.validateJsonText` reports, checked by the kernel, with fuel %d." % FUEL,
+        "what `Load.validateJsonTextWith` reports, checked by the kernel, with fuel %d. The main" % FUEL,
+        "schema has retrieval URI `Load.defaultBase`; a case's `externalSchemas` are passed as",
+        "external documents under their retrieval URIs. Nothing is retrieved.",
         "",
         "Tests by expected report:",
         "* %d with the suite's verdict (`valid`/`invalid`);" % totals["verdict"],
@@ -211,11 +377,13 @@ def translate(root):
         "",
         "private def u (text : String) : Bytes := ⟨text.toUTF8⟩",
         "",
-        "private def run (schema inst : Bytes) : Report :=",
-        "  validateJsonText {} prefixRegex %d schema inst" % FUEL,
+        "private def run (ext : List (String × Bytes)) (schema inst : Bytes) : Report :=",
+        "  validateJsonTextWith {} prefixRegex %d defaultBase ext schema inst" % FUEL,
         "",
-        "private def schemaKind (schema : Bytes) : Option ErrorKind :=",
-        "  match loadBytes {} schema with | .error e => some e.kind | .ok _ => none",
+        "private def schemaKind (ext : List (String × Bytes)) (schema : Bytes) : Option ErrorKind :=",
+        "  match loadBytesWith {} defaultBase ext schema with",
+        "  | .error e => some e.kind",
+        "  | .ok _ => none",
         "",
         "private def rejectKind (schema : Bytes) : Option ErrorKind :=",
         "  match loadBytes { unknown := .reject } schema with | .error e => some e.kind | .ok _ => none",
