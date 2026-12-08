@@ -192,4 +192,69 @@ theorem of_category {input : KBytes} {framing : LegacyFraming input} {table : Ta
   refine ⟨cells, hKinds, ?_, wire.headerPadding, layout, rfl⟩
   rw [hKinds]; exact wire.metadata
 
+theorem not_fixed_and_variable {type : ValueType} (fixed : Fixed.fixedWidth type = true)
+    (variableType : Binary.variableWidth type = true) : False := by
+  cases type <;> simp_all [Fixed.fixedWidth, Binary.variableWidth, Binary.offsetWidth]
+
+/-- At a fixed position, a column and its kind determine its cells. -/
+theorem columnWire_unique {input : KBytes} {numRows start : Nat}
+    {column : Silmaril.Formats.Feather.V1.Column} {cells cells' : Cells}
+    (wire : Physical.ColumnWire input numRows start column cells)
+    (wire' : Physical.ColumnWire input numRows start column cells')
+    (kind : cells.kind = cells'.kind) : cells = cells' := by
+  cases wire with
+  | fixed first =>
+    cases wire' with
+    | fixed second => rw [first.cells, second.cells]
+    | «variable» second => exact (not_fixed_and_variable first.fixed second.variableType).elim
+    | category _ => simp [Cells.kind] at kind
+    | temporal _ _ _ => simp [Cells.kind] at kind
+  | «variable» first =>
+    cases wire' with
+    | fixed second => exact (not_fixed_and_variable second.fixed first.variableType).elim
+    | «variable» second => rw [first.cells, second.cells]
+    | category _ => simp [Cells.kind] at kind
+    | temporal _ _ _ => simp [Cells.kind] at kind
+  | category first =>
+    cases wire' with
+    | category second =>
+      simp only [Cells.kind, Category.Kind.category.injEq] at kind
+      subst kind; rfl
+    | _ => simp [Cells.kind] at kind
+  | temporal type written first =>
+    cases wire' with
+    | temporal type' written' second =>
+      simp only [Cells.kind, Category.Kind.temporal.injEq] at kind
+      subst kind
+      rw [first.cells, second.cells]
+    | _ => simp [Cells.kind] at kind
+
+/-- For given columns and kinds, the layout determines the cells. -/
+theorem columnsWire_unique {input : KBytes} {numRows : Nat} :
+    ∀ {cursor stop stop' : Nat} {columns : List Silmaril.Formats.Feather.V1.Column}
+      {cells cells' : List Cells},
+      Physical.ColumnsWire input numRows cursor columns cells stop →
+      Physical.ColumnsWire input numRows cursor columns cells' stop' →
+      cells.map Cells.kind = cells'.map Cells.kind → cells = cells'
+  | _, _, _, _, _, _, .nil _, .nil _, _ => rfl
+  | _, _, _, _, _, _, .cons first rest, .cons first' rest', kinds => by
+    simp only [List.map_cons, List.cons.injEq] at kinds
+    have head := columnWire_unique first first' kinds.1
+    subst head
+    rw [columnsWire_unique rest rest' kinds.2]
+
+/-- For a fixed framing, the mixed physical relation is functional: the bytes
+determine the table, the tagged cells and the physical columns. -/
+theorem wire_unique {input : KBytes} {framing : LegacyFraming input} {table table' : Table}
+    {cells cells' : List Cells} {observation observation' : List PhysicalColumn}
+    (wire : Physical.Wire framing table cells observation)
+    (wire' : Physical.Wire framing table' cells' observation') :
+    table = table' ∧ cells = cells' ∧ observation = observation' := by
+  obtain ⟨tables, kinds⟩ := Category.MetadataAt.unique wire.metadata wire'.metadata
+  subst tables
+  have layout := wire'.layout
+  have same := columnsWire_unique wire.layout layout kinds
+  subst same
+  exact ⟨rfl, rfl, wire.observed.trans wire'.observed.symm⟩
+
 end Silmaril.Proofs.Formats.Feather.V1.Physical

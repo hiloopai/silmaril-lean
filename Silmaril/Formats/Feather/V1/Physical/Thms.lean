@@ -51,4 +51,13 @@ theorem of_category {input : KBytes} {framing : LegacyFraming input} {table : Ta
       Wire framing table cells (physical table.columns cells) :=
   Proofs.Formats.Feather.V1.Physical.of_category wire
 
+/-- For a fixed framing, the mixed physical relation is functional: the bytes
+determine the table, the tagged cells and the physical columns. -/
+theorem Wire.unique {input : KBytes} {framing : LegacyFraming input} {table table' : Table}
+    {cells cells' : List Cells} {observation observation' : List PhysicalColumn}
+    (wire : Wire framing table cells observation)
+    (wire' : Wire framing table' cells' observation') :
+    table = table' ∧ cells = cells' ∧ observation = observation' :=
+  Proofs.Formats.Feather.V1.Physical.wire_unique wire wire'
+
 end Silmaril.Formats.Feather.V1.Physical

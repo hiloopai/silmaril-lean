@@ -532,7 +532,11 @@ Its physical cells are:
   buffer.
 
 The checker sends each column to the existing checker of its kind, and
-`readFile_sound` is proved from their soundness theorems. Every
+`readFile_sound` is proved from their soundness theorems. For a fixed framing
+the relation is functional (`Physical.Wire.unique`): the bytes determine the
+table, the tagged cells and the physical columns. The proof uses
+`Category.MetadataAt.unique` and the fact that each per-column relation fixes
+its cells. Every
 `Fixed.Wire`, `Binary.Wire` and `Category.Wire` is a mixed `Wire`, with the
 same columns in the same order (`of_fixed`, `of_binary`, `of_category`).
 `of_category` sends the CATEGORY profile's PLAIN `int32` and `utf8` columns to
@@ -613,9 +617,10 @@ Results:
   same physical columns (`bitmapPad_physical`), and the canonical check
   rejects them at that span.
 
-That distinction is shown for the checker. A relation-level exclusion would
-need the CATEGORY metadata relation to be deterministic, which is not proved
-yet. The older `V1.Int32` profile already requires zero value padding for its
+The distinction also holds for the relation. Every canonical witness passes
+`paddingChecked` (`paddingChecked_of_wire`), because the CATEGORY metadata
+reader is complete. So both mutations have no canonical witness for their
+framing (`bitmapPad_excluded`, `dataPad_excluded`). The older `V1.Int32` profile already requires zero value padding for its
 null-free `int32` columns.
 
 ## Coverage
@@ -660,8 +665,8 @@ to `Lz4.readFile` is not proved yet.
 | V1 fixed-width PLAIN `INT8`–`INT64`, `UINT8`–`UINT64`, `FLOAT`, `DOUBLE`, bit-packed `BOOL`, nullable, to physical scalars (float bits kept) | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture with extremes) | `V1.Fixed.Wire`, `Fixed.readFile_sound`, `Fixed.Examples.fixture_wire`; no table carrier yet |
 | V1 nullable PLAIN `int32` and `utf8` (validity bitmap, offsets, UTF-8 data), canonical writer layout | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture) | `V1.Plain.Wire`, `readPlain_sound`, `V1.Plain.Examples.fixture_wire` |
 | V1 PLAIN `UTF8`, `BINARY`, `LARGE_UTF8`, `LARGE_BINARY` at offset width 4 or 8 (validity bitmap, signed offsets read at full width, raw data bytes; UTF-8 validation only for the `UTF8` types), canonical writer layout, variable-width-only files (mixed files: `V1.Physical`) | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixtures with invalid UTF-8, empty vs null and embedded NUL; negative and wide-offset mutations rejected and excluded; adapter to PLAIN `utf8`) | `V1.Binary.Wire`, `Binary.readFile_sound`, `Binary.Examples.fixture_wire`, `LargeExamples.largeUtf8_wire`, `largeBinary_wire`, `negative_excluded`, `wideLast_excluded`, `Binary.utf8_adapter`; no table carrier yet |
-| V1 files mixing fixed-width, variable-width and CATEGORY columns, to tagged physical columns in metadata order (CATEGORY as indices, levels and metadata) | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation reusing the per-column relations and the CATEGORY metadata walk, checker soundness, embeddings of the fixed-width, variable-width and CATEGORY relations, two fixtures) | `V1.Physical.Wire`, `Physical.readFile_sound`, `of_fixed`, `of_binary`, `of_category`, `Physical.Examples.fixture_wire`, `Physical.CategoryExamples.fixture_wire`; no table carrier yet |
-| V1 canonical writer padding: zero bytes after each column buffer's content up to its 8-byte padded length (bitmap, values, offsets, data, CATEGORY levels), as a refinement of `Physical.Wire` | [feather.cc][v1cc] | Proof (refinement entails `Physical.Wire`, checker soundness, all physical fixtures accepted, padding mutations keep `Physical.Wire` and fail the canonical check) | `V1.Canonical.Wire`, `physical_of_wire`, `Canonical.readFile_sound`, `Canonical.Examples`, `bitmapPad_physical`, `bitmapPad_checked`, `dataPad_checked` |
+| V1 files mixing fixed-width, variable-width and CATEGORY columns, to tagged physical columns in metadata order (CATEGORY as indices, levels and metadata) | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation reusing the per-column relations and the CATEGORY metadata walk, checker soundness, functionality for a fixed framing, embeddings of the fixed-width, variable-width and CATEGORY relations, two fixtures) | `V1.Physical.Wire`, `Physical.readFile_sound`, `Physical.Wire.unique`, `of_fixed`, `of_binary`, `of_category`, `Physical.Examples.fixture_wire`, `Physical.CategoryExamples.fixture_wire`; no table carrier yet |
+| V1 canonical writer padding: zero bytes after each column buffer's content up to its 8-byte padded length (bitmap, values, offsets, data, CATEGORY levels), as a refinement of `Physical.Wire` | [feather.cc][v1cc] | Proof (refinement entails `Physical.Wire`, checker soundness, all physical fixtures accepted, padding mutations keep `Physical.Wire` and have no canonical witness) | `V1.Canonical.Wire`, `physical_of_wire`, `Canonical.readFile_sound`, `paddingChecked_of_wire`, `Canonical.Examples`, `bitmapPad_physical`, `bitmapPad_excluded`, `dataPad_excluded` |
 | V1 dictionary encoding, other types, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError` in both V1 profiles |
 | V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |
 | V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, completeness under the aggregate budget, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.readRows_complete`, `V2.feather_readRows`, `V2.feather_rel` |

@@ -56,4 +56,22 @@ theorem readFile_sound {input : KBytes} {framing : LegacyFraming input}
   · rw [hKinds]; exact Category.readMetadata_sound hMeta
   · rw [hKinds]; exact checkPadding_sound hPadding
 
+theorem zeroPadded_complete {input : KBytes} {buffer : Nat × Nat}
+    (padded : ZeroPadded input buffer) : zeroPadded input buffer = true := by
+  simp only [zeroPadded, List.all_eq_true, List.mem_range, beq_iff_eq]
+  intro k hk
+  have := padded (buffer.2 + k) (by omega) (by omega)
+  rwa [show buffer.1 + (buffer.2 + k) = buffer.1 + buffer.2 + k by omega] at this
+
+/-- Every canonical witness passes the padding check on the reader's metadata:
+the metadata reader is complete, so it returns this witness's table. -/
+theorem paddingChecked_of_wire {input : KBytes} {framing : LegacyFraming input} {table : Table}
+    {cells : List Physical.Cells} {observation : List Physical.PhysicalColumn}
+    (wire : Canonical.Wire framing table cells observation) : paddingChecked framing = true := by
+  unfold paddingChecked
+  rw [Category.readMetadata_complete wire.physical.metadata]
+  simp only [List.all_eq_true]
+  intro buffer member
+  exact zeroPadded_complete (wire.padding buffer member)
+
 end Silmaril.Proofs.Formats.Feather.V1.Canonical

@@ -89,6 +89,12 @@ def zeroPadded (input : KBytes) (buffer : Nat × Nat) : Bool :=
   (List.range (paddedLength buffer.2 - buffer.2)).all fun k =>
     input.read (buffer.1 + buffer.2 + k) 1 == 0
 
+/-- The padding check on the buffers of the metadata the reader returns. -/
+def paddingChecked {input : KBytes} (framing : LegacyFraming input) : Bool :=
+  match Category.readMetadata framing with
+  | .ok (table, kinds) => (fileBuffers input dataStart table.columns kinds).all (zeroPadded input)
+  | .error _ => false
+
 inductive ProfileError where
   | physical (error : Physical.ProfileError)
   | padding (position : Nat)
