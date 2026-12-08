@@ -42,7 +42,7 @@ theorem v1Point_witness {input : KBytes} {table : Table}
     (valid : V1Point input table) :
     ∃ framing : V1.LegacyFraming input, ∃ metadata : V1.Table,
       ∃ kinds : List V1.Category.Kind,
-      ∃ columns : List (List (Option V1.Value)),
+      ∃ columns,
         V1.Category.Wire framing metadata kinds columns table := by
   exact valid
 
