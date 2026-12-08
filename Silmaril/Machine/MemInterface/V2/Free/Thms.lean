@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.MemInterface.V2.Free.Defs
+public import Mathlib.CategoryTheory.Limits.Shapes.Terminal
 
 /-!
 # Initiality of the free request tree
@@ -18,7 +19,7 @@ We state initiality in two equivalent forms:
 
 namespace Silmaril.Machine.MemInterface.V2.Free
 
-open MemInterface MonadImpl
+open CategoryTheory MemInterface MonadImpl
 
 variable {I : Interface}
 
@@ -110,5 +111,20 @@ theorem freeInterpHom_unique {A : MonadImpl I} (f : ImplHom (freeMonadImpl I) A)
         simp only [freeMonadImpl] at this
         exact this)
     m
+
+/-! ## Categorical initiality -/
+
+/-- There is a unique `ImplHom` from the free implementation to any implementation.
+This witnesses `freeMonadImpl I` as the initial object in `MonadImplCat I`. -/
+instance freeInterpHom_instUnique {I : Interface} (A : MonadImpl I) :
+    Unique (ImplHom (freeMonadImpl I) A) where
+  default := freeInterpHom A
+  uniq f  := freeInterpHom_unique f
+
+/-- `freeMonadImpl I` is the **initial object** in the category of lawful monadic
+`I`-implementations. -/
+def freeMonadImpl_isInitial {I : Interface} :
+    CategoryTheory.Limits.IsInitial (freeMonadImpl I : MonadImpl I) :=
+  CategoryTheory.Limits.IsInitial.ofUnique _
 
 end Silmaril.Machine.MemInterface.V2.Free

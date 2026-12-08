@@ -3,6 +3,7 @@ module
 public import Silmaril.Machine.MemInterface.V2.Restrict.Defs
 public import Silmaril.Machine.MemInterface.V2.StepCat.Thms
 public import Silmaril.Machine.MemInterface.V2.MonadImpl.Thms
+public import Mathlib.CategoryTheory.NatIso
 
 /-!
 # Coherence of restriction functors
@@ -92,6 +93,68 @@ with the same underlying map. -/
 @[simp]
 theorem restrictHom_map (φ : I ⟶ J) {A B : MonadImpl J} (f : ImplHom A B) (R : Type) :
     (restrictHom φ f).map R = f.map R := rfl
+
+/-! ## Natural isomorphisms -/
+
+/-- `restrictFunctor (𝟙 I)` is naturally isomorphic to the identity functor.
+
+The component at `A` has underlying map `id`; the nontrivial direction is the
+`perform_comm` proof which uses `bind_pure_comp` / `id_map`. -/
+def restrictFunctor_id_natIso {I : Interface} :
+    MonadImpl.restrictFunctor (𝟙 I) ≅ 𝟭 (MonadImpl I) :=
+  NatIso.ofComponents
+    (fun A =>
+      { hom :=
+          { map             := fun _ x => x
+            isMonadMorphism := { pure_comm := fun _ => rfl; bind_comm := fun _ _ => rfl }
+            perform_comm    := fun c => by
+              simp only [restrictFunctor, restrictHom, restrict,
+                         Interface.id_cmdMap, Interface.id_replyMap, id]
+              letI := A.instMonad; letI := A.instLawful
+              simp [bind_pure_comp, id_map] }
+        inv :=
+          { map             := fun _ x => x
+            isMonadMorphism := { pure_comm := fun _ => rfl; bind_comm := fun _ _ => rfl }
+            perform_comm    := fun c => by
+              simp only [restrictFunctor, restrictHom, restrict,
+                         Interface.id_cmdMap, Interface.id_replyMap, id]
+              letI := A.instMonad; letI := A.instLawful
+              simp [bind_pure_comp, id_map] }
+        hom_inv_id := ImplHom.ext (fun _ => rfl)
+        inv_hom_id := ImplHom.ext (fun _ => rfl) })
+    (fun _ => ImplHom.ext (fun _ => rfl))
+
+/-- `restrictFunctor (φ ≫ ψ)` is naturally isomorphic to
+`restrictFunctor ψ ⋙ restrictFunctor φ`.
+
+The underlying map at every component is `id`; the `perform_comm` proof uses
+`bind_assoc` / `pure_bind`. -/
+def restrictFunctor_comp_natIso {I J K : Interface} (φ : I ⟶ J) (ψ : J ⟶ K) :
+    MonadImpl.restrictFunctor (φ ≫ ψ) ≅
+      MonadImpl.restrictFunctor ψ ⋙ MonadImpl.restrictFunctor φ :=
+  NatIso.ofComponents
+    (fun A =>
+      { hom :=
+          { map             := fun _ x => x
+            isMonadMorphism := { pure_comm := fun _ => rfl; bind_comm := fun _ _ => rfl }
+            perform_comm    := fun c => by
+              simp only [restrictFunctor, restrictHom, restrict,
+                         Interface.comp_cmdMap, Interface.comp_replyMap,
+                         Functor.comp_obj, Functor.comp_map]
+              letI := A.instMonad; letI := A.instLawful
+              simp [bind_assoc, pure_bind] }
+        inv :=
+          { map             := fun _ x => x
+            isMonadMorphism := { pure_comm := fun _ => rfl; bind_comm := fun _ _ => rfl }
+            perform_comm    := fun c => by
+              simp only [restrictFunctor, restrictHom, restrict,
+                         Interface.comp_cmdMap, Interface.comp_replyMap,
+                         Functor.comp_obj, Functor.comp_map]
+              letI := A.instMonad; letI := A.instLawful
+              simp [bind_assoc, pure_bind] }
+        hom_inv_id := ImplHom.ext (fun _ => rfl)
+        inv_hom_id := ImplHom.ext (fun _ => rfl) })
+    (fun _ => ImplHom.ext (fun _ => rfl))
 
 end MonadImpl
 

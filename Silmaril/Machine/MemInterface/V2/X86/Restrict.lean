@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.MemInterface.V2.X86.Defs
+public import Silmaril.Machine.MemInterface.V2.X86.Thms
 public import Silmaril.Machine.MemInterface.V2.Restrict.Defs
 
 /-!
@@ -36,17 +36,21 @@ def noFenceStepRestrict : StepModel x86Interface ⥤ StepModel noFenceInterface 
 def noFenceImplRestrict : MonadImpl x86Interface ⥤ MonadImpl noFenceInterface :=
   MonadImpl.restrictFunctor noFenceToX86
 
-/-! ## No barrier commands in the no-fence interface -/
+/-! ## Commands in the no-fence interface -/
 
-/-- The no-fence interface has no barrier commands: any barrier command requires
-a value of type `PEmpty`, which is uninhabited. -/
-theorem noFenceInterface_no_barrier (c : noFenceInterface.Cmd) :
+-- The fact that no barrier `k : PEmpty` is reachable is `noFenceInterface_no_barrier`
+-- from C1's `V2/X86/Thms.lean` (already in scope via the `public import` above):
+--   `∀ (k : PEmpty), (V2.Cmd.barrier k : V2.Cmd noFenceConfig) = V2.Cmd.barrier k`
+
+/-- Every command of `noFenceInterface` is either a read or a write.
+(Barrier commands cannot arise because the barrier type `PEmpty` is uninhabited.) -/
+theorem noFenceInterface_read_or_write (c : noFenceInterface.Cmd) :
     (∃ n nt req, c = V2.Cmd.read n nt req) ∨
     (∃ n nt req d t, c = V2.Cmd.write n nt req d t) := by
   match c with
-  | V2.Cmd.read n nt req    => exact Or.inl ⟨n, nt, req, rfl⟩
+  | V2.Cmd.read n nt req      => exact Or.inl ⟨n, nt, req, rfl⟩
   | V2.Cmd.write n nt req d t => exact Or.inr ⟨n, nt, req, d, t, rfl⟩
-  | V2.Cmd.barrier k          => exact k.elim
+  | V2.Cmd.barrier k           => exact k.elim
 
 /-! ## Step of a restricted model -/
 
