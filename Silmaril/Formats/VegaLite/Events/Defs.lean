@@ -258,42 +258,59 @@ Stream modifiers that control event rate.
 
 **Datetime parametrization.** Throttle and debounce intervals are expressed
 in milliseconds in the Vega runtime (JavaScript `Date.now()` precision).
-Our formalization stores them as `Nat` (milliseconds) and provides a
-bridge to `DatetimeInterop.Nanoseconds` for trace evaluation. -/
+Our formalization stores them as `Option Nat` (milliseconds) and provides a
+bridge to `DatetimeInterop.Nanoseconds` for trace evaluation.
+
+**No-modifier vs explicit zero.**  `none` means "not specified" (identity —
+the operator is absent from the pipeline).  `some 0` means the user wrote
+`{0}` or `{0, 0}`: the operator IS in the pipeline and uses strict `> 0`,
+which suppresses same-time events.  Vega's `Date.now()` has millisecond
+precision; our nanosecond timestamps are a precision refinement.
+
+**Init `-1`.**  Vega's throttle initialises `lastEmitTime = -1` in the same
+unit as `Date.now()` (milliseconds).  Our trace model uses `-1` in the
+nanosecond tick space.  For realistic epoch-scale timestamps the difference
+is negligible (both ensure the first event passes); the `-1` means "before
+any possible event time" in both models. -/
 
 /-- Throttle/debounce parameters for an event stream.
-- `throttle ms`: emit at most once per `ms` milliseconds
-- `debounce ms`: emit only after `ms` milliseconds of quiet -/
+- `throttle (some ms)`: emit at most once per `ms` milliseconds
+  (`some 0` = explicit throttle with strict `> 0`)
+- `debounce (some ms)`: emit only after `ms` milliseconds of quiet
+  (`some 0` = explicit scheduled callback at delay 0)
+- `none`: no modifier (identity; operator absent from pipeline) -/
 structure ThrottleParams where
   /-- Minimum inter-event interval in milliseconds (throttle).
-  Zero means no throttle. -/
-  throttle : Nat := 0
+  `none` = not specified (identity).  `some 0` = explicit strict-`>0`. -/
+  throttle : Option Nat := none
   /-- Quiet period in milliseconds before emitting (debounce).
-  Zero means no debounce. -/
-  debounce : Nat := 0
+  `none` = not specified (identity).  `some 0` = explicit scheduled callback. -/
+  debounce : Option Nat := none
   deriving DecidableEq, Repr
 
 /-- Convert a throttle interval from milliseconds to nanoseconds
-for bridge to `DatetimeInterop.Nanoseconds`. -/
-def ThrottleParams.throttleNanos (p : ThrottleParams) : Int :=
-  (p.throttle : Int) * 1000000
+for bridge to `DatetimeInterop.Nanoseconds`.  Returns `none` when
+no throttle is specified (the operator is absent). -/
+def ThrottleParams.throttleNanos (p : ThrottleParams) : Option Int :=
+  p.throttle.map (fun n => (n : Int) * 1000000)
 
-/-- Convert a debounce interval from milliseconds to nanoseconds. -/
-def ThrottleParams.debounceNanos (p : ThrottleParams) : Int :=
-  (p.debounce : Int) * 1000000
+/-- Convert a debounce interval from milliseconds to nanoseconds.
+Returns `none` when no debounce is specified. -/
+def ThrottleParams.debounceNanos (p : ThrottleParams) : Option Int :=
+  p.debounce.map (fun n => (n : Int) * 1000000)
 
-/-- Whether any rate-limiting is active. -/
+/-- Whether any rate-limiting is specified (including explicit zero). -/
 def ThrottleParams.isActive (p : ThrottleParams) : Bool :=
-  p.throttle > 0 || p.debounce > 0
+  p.throttle.isSome || p.debounce.isSome
 
 /-- The string form `{throttle, debounce}` used in the event selector grammar.
-Omits the debounce if zero. -/
+`none` produces no suffix.  `some 0` prints `{0}`. -/
 def ThrottleParams.toSelectorSuffix (p : ThrottleParams) : String :=
-  if p.debounce > 0 then
-    "{" ++ toString p.throttle ++ ", " ++ toString p.debounce ++ "}"
-  else if p.throttle > 0 then
-    "{" ++ toString p.throttle ++ "}"
-  else ""
+  match p.throttle, p.debounce with
+  | some t, some d => "{" ++ toString t ++ ", " ++ toString d ++ "}"
+  | some t, none   => "{" ++ toString t ++ "}"
+  | none,   some d => "{0, " ++ toString d ++ "}"
+  | none,   none   => ""
 
 /-! ## Event stream grammar
 
@@ -700,12 +717,12 @@ def SelectorParser.parseThrottle (s : String) (pos : Nat) :
         match parts with
         | [t] =>
           match SelectorParser.parseNat? t with
-          | some n => .ok ({ throttle := n : ThrottleParams }, ci + 1)
+          | some n => .ok ({ throttle := some n : ThrottleParams }, ci + 1)
           | none => .error (.invalidThrottleValue t)
         | [t, d] =>
           match SelectorParser.parseNat? t, SelectorParser.parseNat? d with
           | some tn, some dn =>
-            .ok ({ throttle := tn, debounce := dn : ThrottleParams }, ci + 1)
+            .ok ({ throttle := some tn, debounce := some dn : ThrottleParams }, ci + 1)
           | none, _ => .error (.invalidThrottleValue t)
           | _, none => .error (.invalidThrottleValue d)
         | _ => .error (.invalidThrottleValue inner)
@@ -739,6 +756,79 @@ def SelectorParser.parseSingleSelector (s : String) (pos : Nat) :
   return ({ eventType, source, filter := filters,
             throttleParams, consume }, pos)
 
+/-- Split a string range on top-level commas (not inside nested `[...]`).
+Returns `(start, end)` byte positions of each segment within the range. -/
+def SelectorParser.splitTopLevel (s : String) (startPos endPos : Nat) : List (Nat × Nat) :=
+  go s startPos endPos 0 startPos []
+where
+  go (s : String) (pos endPos depth segStart : Nat)
+     (acc : List (Nat × Nat)) : List (Nat × Nat) :=
+    if _h : pos < endPos then
+      let c := SelectorParser.charAt s pos
+      if c == '[' then go s (pos + 1) endPos (depth + 1) segStart acc
+      else if c == ']' then go s (pos + 1) endPos (depth - 1) segStart acc
+      else if c == ',' && depth == 0 then
+        go s (pos + 1) endPos depth (pos + 1) (acc ++ [(segStart, pos)])
+      else go s (pos + 1) endPos depth segStart acc
+    else acc ++ [(segStart, endPos)]
+  termination_by endPos - pos
+
+/-- Fuel-bounded recursive parser for event selector strings with bracket
+support.  The fuel prevents non-termination for pathological inputs; it
+is set to the input string length by `EventStream.parse`, which is always
+sufficient since each recursive call operates on a strict substring. -/
+def EventStream.parseAux (fuel : Nat) (input : String) : SelectorParseResult := do
+  match fuel with
+  | 0 => throw (.unsupportedSyntax "parse recursion depth exceeded")
+  | fuel + 1 =>
+    let s := SelectorParser.strip input
+    if s.isEmpty then throw SelectorParseError.emptyInput
+    if SelectorParser.charAt s 0 == '[' then
+      -- Bracket form: merge or between
+      match SelectorParser.findClose s 1 1 with
+      | none => throw (.unterminatedBracket 0)
+      | some closePos =>
+        -- Split contents on top-level commas
+        let segments := SelectorParser.splitTopLevel s 1 closePos
+        -- Parse each segment recursively
+        let streams ← segments.mapM fun (start, stop) =>
+          let sub := SelectorParser.strip (String.Pos.Raw.extract s ⟨start⟩ ⟨stop⟩)
+          EventStream.parseAux fuel sub
+        -- After ], check for ` > stream` (between form)
+        let afterClose := SelectorParser.skipWs s (closePos + 1)
+        if afterClose < s.utf8ByteSize && SelectorParser.charAt s afterClose == '>' then
+          match streams with
+          | [startStream, endStream] =>
+            let innerSub := SelectorParser.strip
+              (String.Pos.Raw.extract s ⟨afterClose + 1⟩ ⟨s.utf8ByteSize⟩)
+            let innerStream ← EventStream.parseAux fuel innerSub
+            return .between startStream endStream innerStream
+          | _ => throw (.unsupportedSyntax
+              "between requires exactly [start, end] > stream")
+        else if afterClose < s.utf8ByteSize then
+          throw (.unexpectedChar (SelectorParser.charAt s afterClose) afterClose)
+        else
+          return .merge streams
+    else
+      -- Single selector
+      let (sel, endPos) ← SelectorParser.parseSingleSelector s 0
+      let endPos := SelectorParser.skipWs s endPos
+      if endPos < s.utf8ByteSize then
+        throw (.unexpectedChar (SelectorParser.charAt s endPos) endPos)
+      -- Build pipeline: selector → throttle/debounce → consume
+      -- (Vega v5.30.0 stream.js order: source(filter) → between → filter
+      -- → throttle → debounce → consume)
+      let baseSel : EventSelector String :=
+        { sel with throttleParams := {}, consume := false }
+      let stream : EventStream String := .selector baseSel
+      let stream := if sel.throttleParams.isActive then
+        EventStream.throttleStream stream sel.throttleParams
+      else stream
+      let stream := if sel.consume then
+        EventStream.consumeStream stream
+      else stream
+      return stream
+
 /-- Parse a Vega event selector string into an `EventStream`.
 
 Supported forms:
@@ -747,28 +837,17 @@ Supported forms:
 - `@markname:eventType` (e.g., `@points:click`)
 - `stream[filter]` with multiple filters
 - `stream{throttle}` or `stream{throttle, debounce}`
+- `stream!` (consume: `preventDefault` + `stopPropagation`)
 - `[stream, stream, ...]` (merge)
+- `[start, end] > stream` (between/gate)
+
+Bracket-aware recursive parsing: commas inside nested `[...]` do not
+split the outer level.  Between requires exactly two elements before `>`.
 
 Returns typed errors for malformed or unsupported input.  Signal and
 timer streams use the object form only and cannot be parsed from strings. -/
-def EventStream.parse (input : String) : SelectorParseResult := do
-  let s := SelectorParser.strip input
-  if s.isEmpty then throw SelectorParseError.emptyInput
-  if SelectorParser.charAt s 0 == '[' then
-    throw (SelectorParseError.unsupportedSyntax
-      "merge/between bracket syntax; use EventStream.merge or .between constructors directly")
-  let (sel, endPos) ← SelectorParser.parseSingleSelector s 0
-  let endPos := SelectorParser.skipWs s endPos
-  if endPos < s.utf8ByteSize then
-    throw (SelectorParseError.unexpectedChar (SelectorParser.charAt s endPos) endPos)
-  -- Build pipeline: selector → throttle/debounce (Vega v5.30.0 stream.js order).
-  -- Throttle/debounce are separated into .throttleStream so evalStream applies
-  -- them as pipeline stages, not inside the selector.
-  if sel.throttleParams.isActive then
-    let baseSel : EventSelector String := { sel with throttleParams := {} }
-    return .throttleStream (.selector baseSel) sel.throttleParams
-  else
-    return .selector sel
+def EventStream.parse (input : String) : SelectorParseResult :=
+  EventStream.parseAux (input.utf8ByteSize + 1) input
 
 /-! ## Upstream feature exclusions
 

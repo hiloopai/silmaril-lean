@@ -13,9 +13,12 @@ event streams.
    function (no hidden state).
 2. **Embedding-projection agreement:** the round-trip through
    `SelectionDefExt.ofSimple` and `.toSimple` is the identity.
-3. **Throttle/debounce identity:** zero or negative windows are the identity.
+3. **Throttle/debounce identity for negatives:** strictly negative windows
+   are the identity.  Zero windows are NOT the identity (explicit zero
+   enters the pipeline with strict `> 0`).
 4. **Throttle init semantics:** the first event always passes (init -1).
-5. **Debounce finite horizon:** the last event in a burst is always delivered.
+5. **Debounce finite horizon:** the last event in a burst is always
+   delivered (flush-all policy, the default).
 
 ## Open goals (Task namespace)
 
@@ -60,28 +63,25 @@ theorem projection_embedding_simple_agree {F : Type} (ext : SelectionDefExt F) :
 
 /-! ## Throttle window semantics (Vega v5.30.0)
 
-Throttle uses strict `>` with init `-1`.  Zero/negative windows
-are the identity. -/
+Throttle uses strict `>` with init `-1`.
 
-/-- With a zero window, throttle is the identity. -/
-theorem applyThrottle_zero {P : Type} (events : List (TimedEvent P)) :
-    applyThrottle events 0 = events := by
-  simp [applyThrottle]
+**Explicit zero is NOT identity.**  With `windowNanos = 0`, the throttle
+operator IS in the pipeline: strict `> 0` suppresses same-delivery-time
+events after the first.  This matches Vega's behavior with `{0}`.
 
-/-- With a zero window, debounce is the identity. -/
-theorem applyDebounce_zero {P : Type} (events : List (TimedEvent P)) :
-    applyDebounce events 0 = events := by
-  simp [applyDebounce]
+Only strictly negative windows are the identity (operator absent). -/
 
-/-- With a negative window, throttle is the identity. -/
-theorem applyThrottle_neg {P : Type} (events : List (TimedEvent P)) (w : Int) (hw : w ≤ 0) :
+/-- With a strictly negative window, throttle is the identity. -/
+theorem applyThrottle_neg {P : Type} (events : List (TimedEvent P)) (w : Int) (hw : w < 0) :
     applyThrottle events w = events := by
   simp only [applyThrottle]
   split <;> [rfl; omega]
 
-/-- With a negative window, debounce is the identity. -/
-theorem applyDebounce_neg {P : Type} (events : List (TimedEvent P)) (w : Int) (hw : w ≤ 0) :
-    applyDebounce events w = events := by
+/-- With a strictly negative window, debounce is the identity
+(for any policy). -/
+theorem applyDebounce_neg {P : Type} (events : List (TimedEvent P)) (w : Int) (hw : w < 0)
+    (policy : DebouncePolicy) :
+    applyDebounce events w policy = events := by
   simp only [applyDebounce]
   split <;> [rfl; omega]
 
