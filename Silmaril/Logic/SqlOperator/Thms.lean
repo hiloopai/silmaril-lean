@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Logic.SqlOperator.Defs
-import Silmaril.Proofs.Logic.SqlOperator.Laws
 
 /-!
 # SQL operator institution: room functor
@@ -63,29 +62,25 @@ variable (BaseSorts : Type u)
 /-- The room of the SQL operator institution at a signature `S`: sentences are
 universally quantified formulas over typed contexts, models are interpretations
 (discrete category), satisfaction is `Sentence.valid`. -/
-def room (S : SqlOpSig BaseSorts) : Room.{u, u + 1, u + 1} :=
+def room (S : SqlOpSig BaseSorts) : Room.{u, 0, u + 1} :=
   ⟨Sentence S,
-   Cat.of (Discrete (Interp S)),
-   fun M φ => φ.valid (Discrete.as M)⟩
+   Cat.of (Interp S),
+   fun (M : Interp S) φ => φ.valid M⟩
 
 /-- The corridor of a signature morphism `σ : S ⟶ T`. -/
 def corridor {S T : SqlOpSig BaseSorts} (σ : S ⟶ T) :
     room BaseSorts S ⟶ room BaseSorts T :=
   ⟨Sentence.translate σ,
-   Discrete.functor fun M => Discrete.mk (Interp.reduct σ (Discrete.as M)),
-   fun M φ => Sentence.valid_translate σ (Discrete.as M) φ⟩
+   Interp.reductFunctor σ,
+   fun (M : Interp T) φ => Sentence.valid_translate σ M φ⟩
 
 theorem corridor_id (S : SqlOpSig BaseSorts) :
     corridor BaseSorts (𝟙 S) = 𝟙 (room BaseSorts S) := by
-  apply Room.hom_ext (funext Sentence.translate_id)
-  exact Proofs.discreteFunctor_ext fun M =>
-    congrArg Discrete.mk (Interp.reduct_id (Discrete.as M))
+  exact Room.hom_ext (funext Sentence.translate_id) rfl
 
 theorem corridor_comp {S T U : SqlOpSig BaseSorts} (σ : S ⟶ T) (τ : T ⟶ U) :
     corridor BaseSorts (σ ≫ τ) = corridor BaseSorts σ ≫ corridor BaseSorts τ := by
-  apply Room.hom_ext (funext (Sentence.translate_comp σ τ))
-  exact Proofs.discreteFunctor_ext fun M =>
-    congrArg Discrete.mk (Interp.reduct_comp σ τ (Discrete.as M))
+  exact Room.hom_ext (funext (Sentence.translate_comp σ τ)) rfl
 
 /-- **The SQL operator institution**: a functor `SqlOpSig BaseSorts ⥤ Room`.
 
@@ -95,14 +90,14 @@ discrete category.  Satisfaction means that the formula body holds for every
 variable assignment.  The satisfaction condition (`Sentence.valid_translate`)
 ensures truth is invariant under change of notation, as required by
 Goguen–Burstall, Definition 1. -/
-def institution : SqlOpSig BaseSorts ⥤ Room.{u, u + 1, u + 1} where
+def institution : SqlOpSig BaseSorts ⥤ Room.{u, 0, u + 1} where
   obj := room BaseSorts
   map := corridor BaseSorts
   map_id := corridor_id BaseSorts
   map_comp := corridor_comp BaseSorts
 
 /-- The SQL operator institution as a bundled `Inst`. -/
-def inst : Inst.{u + 1, u, u, u + 1, u + 1} :=
+def inst : Inst.{u + 1, u, u, 0, u + 1} :=
   ⟨SqlOpSig BaseSorts, institution BaseSorts⟩
 
 end Silmaril.Logic.SqlOperator

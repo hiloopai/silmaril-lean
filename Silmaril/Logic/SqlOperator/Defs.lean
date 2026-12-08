@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Logic.Institution.Morphism
-public import Mathlib.CategoryTheory.Discrete.Basic
 
 /-!
 # SQL operator signatures and the operator institution
@@ -260,6 +259,32 @@ def Interp.reduct (σ : S ⟶ T) (M : Interp T) : Interp S where
 
 theorem Interp.reduct_comp {U : SqlOpSig BaseSorts} (σ : S ⟶ T) (τ : T ⟶ U)
     (M : Interp U) : M.reduct (σ ≫ τ) = (M.reduct τ).reduct σ := rfl
+
+/-- Interpretations form a discrete category: the only morphisms are
+equalities, with no non-trivial model homomorphisms.  This follows the EQ
+pattern (`Category.{0} (Algebra Sg)` in `Equational.lean`) rather than
+wrapping in `Discrete`, avoiding Lean's `def`-transparency issues with
+`Discrete.as`/`Discrete.mk` at polymorphic universe levels. -/
+instance (S : SqlOpSig BaseSorts) : Category.{0} (Interp S) where
+  Hom A B := PLift (A = B)
+  id _ := ⟨rfl⟩
+  comp ⟨h₁⟩ ⟨h₂⟩ := ⟨h₁.trans h₂⟩
+  id_comp _ := rfl
+  comp_id _ := rfl
+  assoc _ _ _ := rfl
+
+/-- The reduct functor `Interp(σ) : Interp T ⥤ Interp S`.
+
+Contravariant: a morphism `σ : S ⟶ T` induces a functor from `T`-models
+to `S`-models.  `map_id` and `map_comp` are `rfl` by proof irrelevance
+on the PLift equality morphisms.
+
+Source: Goguen–Burstall, App. A1, Definition 54 (for EQ). -/
+def Interp.reductFunctor (σ : S ⟶ T) : Interp T ⥤ Interp S where
+  obj M := M.reduct σ
+  map ⟨h⟩ := ⟨congrArg (Interp.reduct σ) h⟩
+  map_id _ := rfl
+  map_comp _ _ := rfl
 
 /-! ### Evaluation -/
 

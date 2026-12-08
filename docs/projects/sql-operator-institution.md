@@ -74,8 +74,8 @@ which is proved by the chain `eval_translate → holds_translate → valid_trans
 
 The room at each signature `S` has:
   * Sentences: `Sentence S`.
-  * Models: `Discrete (Interp S)` (discrete category — no non-trivial model
-    morphisms in this fragment).
+  * Models: `Interp S` with a discrete `Category.{0}` instance (no non-trivial
+    model morphisms in this fragment), following the EQ pattern.
   * Satisfaction: `Sentence.valid`.
 
 The corridor of a morphism translates sentences forwards and reduces models
