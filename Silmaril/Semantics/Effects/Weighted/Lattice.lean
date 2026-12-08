@@ -43,31 +43,10 @@ universe u
 def ObsMap (m : Type u → Type u) : Type (u + 1) :=
   ∀ (α : Type u), m α → Set α
 
+/-- `ObsMap m` inherits its complete lattice pointwise from the Pi/Set lattice:
+`sSup s = fun α x ↦ ⋃ o ∈ s, o α x`, `sInf s = fun α x ↦ ⋂ o ∈ s, o α x`. -/
 instance instObsMapCompleteLattice {m : Type u → Type u} :
-    CompleteLattice (ObsMap m) where
-  le o1 o2 := ∀ α x, o1 α x ⊆ o2 α x
-  le_refl _ _ _ := Set.Subset.refl _
-  le_trans _ _ _ h1 h2 α x := Set.Subset.trans (h1 α x) (h2 α x)
-  le_antisymm o1 o2 h1 h2 := funext fun α ↦ funext fun x ↦
-    Set.Subset.antisymm (h1 α x) (h2 α x)
-  top _ _ := Set.univ
-  bot _ _ := ∅
-  sup o1 o2 α x := o1 α x ∪ o2 α x
-  inf o1 o2 α x := o1 α x ∩ o2 α x
-  sSup s α x := ⋃ o ∈ s, o α x
-  sInf s α x := ⋂ o ∈ s, o α x
-  le_sup_left _ _ _ _ := Set.subset_union_left
-  le_sup_right _ _ _ _ := Set.subset_union_right
-  sup_le _ _ _ h1 h2 α x := Set.union_subset (h1 α x) (h2 α x)
-  inf_le_left _ _ _ _ := Set.inter_subset_left
-  inf_le_right _ _ _ _ := Set.inter_subset_right
-  le_inf _ _ _ h1 h2 α x := Set.subset_inter (h1 α x) (h2 α x)
-  isLUB_sSup s := ⟨fun o ho α x ↦ Set.subset_biUnion_of_mem ho,
-                   fun o ho α x ↦ Set.iUnion₂_subset fun o' ho' ↦ ho o' ho' α x⟩
-  isGLB_sInf s := ⟨fun o ho α x ↦ Set.iInter₂_subset o ho,
-                   fun o ho α x ↦ Set.subset_iInter₂ fun o' ho' ↦ ho o' ho' α x⟩
-  le_top _ _ _ _ := Set.subset_univ _
-  bot_le _ _ _ _ := Set.empty_subset _
+    CompleteLattice (ObsMap m) := inferInstance
 
 /-! ## Lax-compatible observers -/
 
@@ -403,15 +382,8 @@ private def overApproxObs_sInf {m : Type u → Type u} [Monad m]
     intro o ho
     exact o.bind_lower α β x f (Set.mem_iUnion₂.mpr ⟨a, ha o ho, hba o ho⟩)
 
-/-- **Complete lattice** on `OverApproxObs m`.
-
-This is the standard **closure system** (Moore family) construction:
-the collection of all `OverApproxObs` observers is closed under arbitrary
-meets in `ObsMap m`, so it inherits a complete lattice structure where
-`sInf = pointwise ∩` and `sSup S = sInf {upper bounds of S}`. -/
-noncomputable instance instOverApproxObsCompleteLattice
-    {m : Type u → Type u} [Monad m] :
-    CompleteLattice (OverApproxObs m) where
+instance instOverApproxObsPartialOrder {m : Type u → Type u} [Monad m] :
+    PartialOrder (OverApproxObs m) where
   le o1 o2 := ∀ α x, o1.obs α x ⊆ o2.obs α x
   le_refl _ _ _ := Set.Subset.refl _
   le_trans _ _ _ h1 h2 α x := Set.Subset.trans (h1 α x) (h2 α x)
@@ -419,42 +391,20 @@ noncomputable instance instOverApproxObsCompleteLattice
     cases o1; cases o2
     congr 1; funext α x
     exact Set.Subset.antisymm (h1 α x) (h2 α x)
-  /- ⊤: the Set.univ observer -/
-  top := topOverApproxObs m
-  le_top _ _ _ _ := Set.subset_univ _
-  /- ⊥: intersection of all OverApproxObs -/
-  bot := overApproxObs_sInf Set.univ
-  bot_le o α x := Set.iInter₂_subset o (Set.mem_univ o)
-  /- Binary inf -/
-  inf o1 o2 := {
-    obs     := fun α x ↦ o1.obs α x ∩ o2.obs α x
-    pure_lower := fun α a ↦ ⟨o1.pure_lower α a, o2.pure_lower α a⟩
-    bind_lower := fun α β x f b hb ↦ by
-      simp only [Set.mem_iUnion₂, Set.mem_inter_iff] at hb ⊢
-      obtain ⟨a, ⟨ha1, ha2⟩, hba1, hba2⟩ := hb
-      exact ⟨o1.bind_lower α β x f (Set.mem_iUnion₂.mpr ⟨a, ha1, hba1⟩),
-             o2.bind_lower α β x f (Set.mem_iUnion₂.mpr ⟨a, ha2, hba2⟩)⟩
-  }
-  inf_le_left  _ _ _ _ := Set.inter_subset_left
-  inf_le_right _ _ _ _ := Set.inter_subset_right
-  le_inf _ _ _ h1 h2 α x := Set.subset_inter (h1 α x) (h2 α x)
-  /- sInf: pointwise set-indexed intersection -/
-  sInf := overApproxObs_sInf
-  isGLB_sInf s := ⟨fun o ho α x ↦ Set.iInter₂_subset o ho,
-                   fun o ho α x ↦ Set.subset_iInter₂ fun o' ho' ↦ ho o' ho' α x⟩
-  /- Binary sup: inf of all upper bounds -/
-  sup o1 o2 := overApproxObs_sInf { u | (∀ α x, o1.obs α x ⊆ u.obs α x) ∧
-                                        (∀ α x, o2.obs α x ⊆ u.obs α x) }
-  le_sup_left o1 o2 α x :=
-    Set.subset_iInter₂ fun u ⟨h, _⟩ ↦ h α x
-  le_sup_right o1 o2 α x :=
-    Set.subset_iInter₂ fun u ⟨_, h⟩ ↦ h α x
-  sup_le o1 o2 o3 h1 h2 α x :=
-    Set.iInter₂_subset o3 ⟨h1, h2⟩
-  /- sSup: inf of all upper bounds -/
-  sSup s := overApproxObs_sInf { u | ∀ o ∈ s, ∀ α x, o.obs α x ⊆ u.obs α x }
-  isLUB_sSup s := ⟨fun o ho α x ↦ Set.subset_iInter₂ fun u hu ↦ hu o ho α x,
-                   fun o ho α x ↦ Set.iInter₂_subset o (fun o' ho' α' x' ↦ ho o' ho' α' x')⟩
+
+noncomputable instance instOverApproxObsInfSet {m : Type u → Type u} [Monad m] :
+    InfSet (OverApproxObs m) := ⟨overApproxObs_sInf⟩
+
+/-- **Complete lattice** on `OverApproxObs m` via the **closure system** (Moore family)
+construction: the collection is closed under arbitrary meets, so `completeLatticeOfInf`
+derives all structure from the GLB proof alone.
+`sInf = pointwise ∩`,  `sSup S = sInf {upper bounds of S}`. -/
+noncomputable instance instOverApproxObsCompleteLattice
+    {m : Type u → Type u} [Monad m] :
+    CompleteLattice (OverApproxObs m) :=
+  completeLatticeOfInf (OverApproxObs m) fun s ↦
+    ⟨fun o ho α x ↦ Set.iInter₂_subset o ho,
+     fun o ho α x ↦ Set.subset_iInter₂ fun o' ho' ↦ ho o' ho' α x⟩
 
 /-- Under exact-pure, `obs(f <$> x) ⊆ f '' obs x`.
 
