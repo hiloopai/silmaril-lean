@@ -1,0 +1,468 @@
+module
+
+public import Lean.Data.Json
+public import Silmaril.Cli.Jq.Defs
+
+/-!
+# Reference `Lean.Json` input/output codec for `Silmaril.Cli.Jq.Backend`
+
+Provides a concrete, total JSON and raw-text input/output codec over `Lean.Json` using only
+imports permitted by the `Cli` region (`Lean.Data.Json` and `Silmaril.Cli.Jq.Defs`).
+
+Query compilation and evaluation remain injectable via `QueryEngine`, so the separate `jq`
+query parser/evaluator lane can instantiate `mkBackend` directly without modifying this module.
+A minimal `identityEngine` (and `identityStreamEngine`) is included for end-to-end CLI
+round-trip tests.
+
+## Supported modes and explicit policies (`codecPolicy`)
+
+* **Input modes supported**: `nullInput`, `rawLines` (`-R`), `rawSlurp` (`-R -s`),
+  `jsonValues false` (multi-value JSON stream), `jsonSlurp false` (`-s`), plus `--argjson`,
+  `--jsonargs`, `--rawfile`, and `--slurpfile`.
+* **Input modes NOT supported (rejected with `.error`)**: `jsonStream`, `jsonStreamSlurp`
+  (`--stream` / `--stream-errors`), and `seq = true` (`--seq` RFC 7464 input resync).
+* **Output modes supported**: `compact` (`-c`), `spaces 0..7` (default `2`, `--indent 0..7`),
+  `tab` (`--tab` / `--indent -1`), `StringMode.json`/`raw`/`rawAscii` (`-r`, `-r -a`),
+  `Separator.newline`/`none`/`nul` (`-j`, `--raw-output0` with NUL-byte rejection),
+  `asciiOutput` (`-a`, with `\uXXXX` and UTF-16 surrogate pairs), and `sortKeys` (`-S`).
+  `colorOutput` (`-C`) ANSI escapes are not emitted.
+* **Numeric policy**: inherits `Lean.JsonNumber` (exact arbitrary-precision decimal); no
+  IEEE-754 binary64 truncation.
+* **Byte / UTF-8 policy**: strict UTF-8 decoding (`String.fromUTF8?`); invalid UTF-8 fails with
+  a read error (differs from `jq` 1.8.1's U+FFFD replacement in `-R`).
+* **Duplicate-key & key-order policy**: `Lean.Json.parse` rejects duplicate object keys
+  (differs from `jq` 1.8.1's last-wins); `Lean.Json.obj` stores entries in `Ord String` tree
+  order, so emitted object keys are always sorted regardless of `-S`.
+
+Cross-checked against the official `jq-1.8.1` release binary.
+
+A Silmaril addition.
+-/
+
+@[expose] public section
+
+namespace Silmaril.Cli.Jq.JsonCodec
+
+open Silmaril.Cli
+open Silmaril.Cli.Jq
+
+/-! ## Explicit codec policy and capability matrix -/
+
+/-- Support status of a codec feature in `Silmaril.Cli.Jq.JsonCodec`. -/
+inductive SupportStatus where
+  | supported
+  | unsupported
+  | diverges
+deriving DecidableEq, Repr, Inhabited
+
+/-- One documented capability or policy entry for `JsonCodec`. -/
+structure PolicyEntry where
+  topic : String
+  status : SupportStatus
+  detail : String
+deriving DecidableEq, Repr, Inhabited
+
+/-- Explicit policy inventory for the `Lean.Json` reference codec. -/
+def codecPolicy : List PolicyEntry :=
+  [ ⟨"Input: nullInput (-n), rawLines (-R), rawSlurp (-Rs)", .supported,
+      "Matches jq 1.8.1 line splitting on '\\n' (preserving '\\r'); empty -R yields 0 values, empty -Rs yields \"\"."⟩,
+    ⟨"Input: multi-value JSON stdin/files and -s slurp", .supported,
+      "Preserves exact value order; stops at first parse error; empty -s yields []."⟩,
+    ⟨"Input: --stream / --stream-errors", .unsupported,
+      "Explicitly rejected by readJsonInputs with an error; not claimed in this slice."⟩,
+    ⟨"Input: --seq (RFC 7464 application/json-seq)", .unsupported,
+      "Explicitly rejected by readJsonInputs with an error; not claimed in this slice."⟩,
+    ⟨"Output: compact (-c), pretty (--indent 0..7, --tab / --indent -1)", .supported,
+      "Matches jq 1.8.1: empty [] and {} stay single-line; --indent 0 keeps newlines with 0 spaces."⟩,
+    ⟨"Output: -r, -a, -ra, -j, --raw-output0", .supported,
+      "Matches jq 1.8.1: -r -a emits JSON-quoted ASCII; -a emits lowercase \\uXXXX + UTF-16 surrogates; --raw-output0 rejects NUL."⟩,
+    ⟨"Output: -C / colorOutput ANSI escapes", .unsupported,
+      "ANSI color sequences are not emitted; plain JSON is rendered."⟩,
+    ⟨"Numeric representation", .diverges,
+      "Uses Lean.JsonNumber (exact arbitrary-precision decimal); does not truncate to IEEE-754 float64."⟩,
+    ⟨"UTF-8 byte decoding", .diverges,
+      "Strict UTF-8 via String.fromUTF8?; invalid UTF-8 fails instead of U+FFFD replacement in -R."⟩,
+    ⟨"Duplicate object keys & key order", .diverges,
+      "Lean.Json.parse rejects duplicate keys (jq 1.8.1 uses last-wins); Lean.Json.obj stores keys in sorted Ord String order regardless of -S."⟩ ]
+
+/-! ## Injectable query engine seam -/
+
+/-- **Injectable `jq` query compiler and evaluator** over `Lean.Json`.
+The separate `jq` query parser/evaluator lane instantiates this structure and passes it to
+`mkBackend` to obtain a complete `Silmaril.Cli.Jq.Backend`. -/
+structure QueryEngine : Type 1 where
+  /-- Carrier type of compiled `jq` filters. -/
+  Compiled : Type
+  /-- Compile a `jq` filter source string with resolved `$ARGS` bindings and `-L` paths. -/
+  compile : String → EnvBindings Lean.Json → List String → Except String Compiled
+  /-- Evaluate a compiled filter on one `Lean.Json` value (pure per-value seam). -/
+  runFilter : Compiled → Lean.Json → FilterOutcome Lean.Json
+  /-- Optional stream-aware evaluator for `input`/`inputs` pull (including under `-n`). -/
+  runFilterStream : Option
+    (Compiled → Lean.Json → List (InputEvent Lean.Json) →
+      FilterOutcome Lean.Json × List (InputEvent Lean.Json)) := none
+  /-- Build configuration string printed by `--build-configuration`. -/
+  buildConfig : String := ""
+  /-- Validate `$JQ_COLORS`; `false` emits `"Failed to set $JQ_COLORS\n"` on stderr. -/
+  validateJqColors : Option String → Bool := fun _ => true
+
+/-- Minimal identity query engine supporting only `"."` (for CLI round-trip verification). -/
+def identityEngine : QueryEngine where
+  Compiled := Unit
+  compile src _ _ :=
+    if src == "." then .ok ()
+    else .error ("jq: error: identityEngine supports only '.', got: " ++ src)
+  runFilter _ v := { outputs := [v] }
+
+/-- Minimal stream-aware identity engine supporting `"."` and `"inputs"` (for `-n inputs`). -/
+def identityStreamEngine : QueryEngine where
+  Compiled := Bool
+  compile src _ _ :=
+    if src == "." then .ok false
+    else if src == "inputs" then .ok true
+    else .error ("jq: error: identityStreamEngine supports only '.' or 'inputs', got: " ++ src)
+  runFilter isInputs v :=
+    if isInputs then { outputs := [] } else { outputs := [v] }
+  runFilterStream := some fun isInputs v rem =>
+    if isInputs then
+      let pulled := rem.filterMap fun
+        | .value x => some x
+        | .parseError _ => none
+      ({ outputs := pulled }, [])
+    else
+      ({ outputs := [v] }, rem)
+
+/-! ## Raw input line splitting (`-R` / `-R -s`) -/
+
+/-- Split raw text into lines matching `jq` 1.8.1 `-R` on POSIX:
+splits on `'\n'` only (preserving `'\r'`), `""` yields `[]`, and a trailing `'\n'` terminates
+the last line without creating an extra empty line. -/
+def splitRawLines (s : String) : List String :=
+  match s.toList with
+  | [] => []
+  | cs => go cs [] []
+where
+  go : List Char → List Char → List String → List String
+    | [], cur, acc =>
+      if cur.isEmpty then acc.reverse else (String.ofList cur.reverse :: acc).reverse
+    | '\n' :: rest, cur, acc =>
+      go rest [] (String.ofList cur.reverse :: acc)
+    | c :: rest, cur, acc =>
+      go rest (c :: cur) acc
+
+/-! ## Multi-value JSON stream scanner (backed by `Lean.Json.parse`) -/
+
+/-- JSON whitespace predicate (RFC 8259). -/
+def isJsonWs (c : Char) : Bool :=
+  c == ' ' || c == '\t' || c == '\n' || c == '\r'
+
+/-- Delimiters that terminate a primitive JSON token (`true`, `false`, `null`, numbers). -/
+def isJsonDelim (c : Char) : Bool :=
+  isJsonWs c || c == '{' || c == '}' || c == '[' || c == ']' || c == ',' || c == ':' || c == '"'
+
+/-- Drop leading JSON whitespace. -/
+def skipJsonWs : List Char → List Char
+  | [] => []
+  | c :: cs => if isJsonWs c then skipJsonWs cs else c :: cs
+
+/-- Scan a JSON string literal starting after the opening `'"'`.
+Returns `some (revCharsIncludingClosingQuote, rest)` or `none` on unterminated string. -/
+def scanJsonString : List Char → Bool → List Char → Option (List Char × List Char)
+  | [], _, _ => none
+  | c :: cs, true, acc => scanJsonString cs false (c :: acc)
+  | '\\' :: cs, false, acc => scanJsonString cs true ('\\' :: acc)
+  | '"' :: cs, false, acc => some ('"' :: acc, cs)
+  | c :: cs, false, acc => scanJsonString cs false (c :: acc)
+
+/-- Scan a balanced JSON `{...}` or `[...]` container starting after the opening delimiter
+(at `depth = 1`). Tracks nested `{`/`[` and string literals with `\` escapes. -/
+def scanBalanced : List Char → Nat → Bool → Bool → List Char → Option (List Char × List Char)
+  | [], _, _, _, _ => none
+  | c :: cs, depth, true, true, acc => scanBalanced cs depth true false (c :: acc)
+  | '\\' :: cs, depth, true, false, acc => scanBalanced cs depth true true ('\\' :: acc)
+  | '"' :: cs, depth, true, false, acc => scanBalanced cs depth false false ('"' :: acc)
+  | c :: cs, depth, true, false, acc => scanBalanced cs depth true false (c :: acc)
+  | '"' :: cs, depth, false, _, acc => scanBalanced cs depth true false ('"' :: acc)
+  | '{' :: cs, depth, false, _, acc => scanBalanced cs (depth + 1) false false ('{' :: acc)
+  | '[' :: cs, depth, false, _, acc => scanBalanced cs (depth + 1) false false ('[' :: acc)
+  | '}' :: cs, depth, false, _, acc =>
+    if depth ≤ 1 then some ('}' :: acc, cs)
+    else scanBalanced cs (depth - 1) false false ('}' :: acc)
+  | ']' :: cs, depth, false, _, acc =>
+    if depth ≤ 1 then some (']' :: acc, cs)
+    else scanBalanced cs (depth - 1) false false (']' :: acc)
+  | c :: cs, depth, false, _, acc => scanBalanced cs depth false false (c :: acc)
+
+/-- Scan a primitive JSON token until the next JSON delimiter or EOF. -/
+def scanPrimitive : List Char → List Char → List Char × List Char
+  | [], acc => (acc, [])
+  | c :: cs, acc =>
+    if isJsonDelim c then (acc, c :: cs)
+    else scanPrimitive cs (c :: acc)
+
+/-- Parse a stream of whitespace-separated or self-delimiting JSON values in order using
+`Lean.Json.parse` for each value. Stops immediately on the first parse error, emitting
+`InputEvent.parseError` at that position (matching `jq` 1.8.1). -/
+def parseJsonValues (s : String) : List (InputEvent Lean.Json) :=
+  let cs := s.toList
+  go cs.length cs []
+where
+  go : Nat → List Char → List (InputEvent Lean.Json) → List (InputEvent Lean.Json)
+    | 0, _, acc => acc.reverse
+    | fuel + 1, cs, acc =>
+      match skipJsonWs cs with
+      | [] => acc.reverse
+      | c :: rest =>
+        let sliceRes : Except String (String × List Char) :=
+          match c with
+          | '{' =>
+            match scanBalanced rest 1 false false ['{'] with
+            | some (revTok, rem) => .ok (String.ofList revTok.reverse, rem)
+            | none => .error "unexpected end of input in object"
+          | '[' =>
+            match scanBalanced rest 1 false false ['['] with
+            | some (revTok, rem) => .ok (String.ofList revTok.reverse, rem)
+            | none => .error "unexpected end of input in array"
+          | '"' =>
+            match scanJsonString rest false ['"'] with
+            | some (revTok, rem) => .ok (String.ofList revTok.reverse, rem)
+            | none => .error "unterminated string literal"
+          | _ =>
+            if isJsonDelim c then
+              .error ("unexpected token '" ++ String.ofList [c] ++ "'")
+            else
+              let (revTok, rem) := scanPrimitive rest [c]
+              .ok (String.ofList revTok.reverse, rem)
+        match sliceRes with
+        | .error msg => (InputEvent.parseError msg :: acc).reverse
+        | .ok (tok, rem) =>
+          match Lean.Json.parse tok with
+          | .ok v => go fuel rem (InputEvent.value v :: acc)
+          | .error msg => (InputEvent.parseError msg :: acc).reverse
+
+/-- Decode bytes strictly as UTF-8. -/
+def decodeUtf8Strict (label : String) (bs : Bytes) : Except String String :=
+  match String.fromUTF8? ⟨bs.toArray⟩ with
+  | some s => .ok s
+  | none => .error ("invalid UTF-8 in " ++ label)
+
+/-- Collect all events from `parseJsonValues` across multiple sources, stopping at the first
+parse error. -/
+def parseSourcesEvents : List (String × Bytes) → Except String (List (InputEvent Lean.Json))
+  | [] => .ok []
+  | (name, bs) :: rest => do
+    let text ← decodeUtf8Strict name bs
+    let evs := parseJsonValues text
+    if evs.any (fun | .parseError _ => true | .value _ => false) then
+      .ok evs
+    else
+      let more ← parseSourcesEvents rest
+      .ok (evs ++ more)
+
+/-- Slurp a list of `InputEvent Lean.Json` into a single `Lean.Json.arr` event,
+or return the first `InputEvent.parseError` if one occurred (matching `jq -s`). -/
+def slurpEvents (evs : List (InputEvent Lean.Json)) : List (InputEvent Lean.Json) :=
+  go evs []
+where
+  go : List (InputEvent Lean.Json) → List Lean.Json → List (InputEvent Lean.Json)
+    | [], acc => [.value (.arr acc.reverse.toArray)]
+    | .value v :: rest, acc => go rest (v :: acc)
+    | .parseError msg :: _, _ => [.parseError msg]
+
+/-- Read input sources under a normalized `InputMode`.
+Explicitly rejects unsupported modes (`jsonStream`, `jsonStreamSlurp`, and `seq = true`). -/
+def readJsonInputs (mode : InputMode) (sources : List (String × Bytes)) :
+    Except String (List (InputEvent Lean.Json)) :=
+  match mode with
+  | .nullInput _ _ _ _ _ => readJsonInputs mode.pullMode sources
+  | .jsonStream _ _ | .jsonStreamSlurp _ _ =>
+    .error "streaming JSON codec (--stream/--stream-errors) is not implemented in JsonCodec"
+  | .jsonValues true | .jsonSlurp true =>
+    .error "RFC 7464 JSON-seq codec (--seq) is not implemented in JsonCodec"
+  | .rawLines => do
+    let texts ← sources.mapM fun (name, bs) => decodeUtf8Strict name bs
+    let lines := texts.flatMap splitRawLines
+    .ok (lines.map fun line => .value (.str line))
+  | .rawSlurp => do
+    let texts ← sources.mapM fun (name, bs) => decodeUtf8Strict name bs
+    .ok [.value (.str (String.join texts))]
+  | .jsonValues false => parseSourcesEvents sources
+  | .jsonSlurp false => do
+    let evs ← parseSourcesEvents sources
+    .ok (slurpEvents evs)
+
+/-- Load a `--slurpfile` into a `Lean.Json.arr` (failing on invalid UTF-8 or JSON parse error). -/
+def loadJsonSlurpFile (bs : Bytes) : Except String Lean.Json := do
+  let text ← decodeUtf8Strict "--slurpfile" bs
+  match slurpEvents (parseJsonValues text) with
+  | [.value arr] => .ok arr
+  | [.parseError msg] => .error msg
+  | _ => .error "unexpected slurpfile state"
+
+/-! ## Output formatting (`-c`, `--indent`, `--tab`, `-r`, `-a`, `-j`, `--raw-output0`) -/
+
+/-- Lowercase hexadecimal digit for `0..15`. -/
+def hexDigitLower (n : Nat) : Char :=
+  match n % 16 with
+  | 0 => '0' | 1 => '1' | 2 => '2' | 3 => '3'
+  | 4 => '4' | 5 => '5' | 6 => '6' | 7 => '7'
+  | 8 => '8' | 9 => '9' | 10 => 'a' | 11 => 'b'
+  | 12 => 'c' | 13 => 'd' | 14 => 'e' | _ => 'f'
+
+/-- Render a 16-bit code unit as `\uxxxx` (lowercase hex). -/
+def hexEscape16 (u : Nat) : String :=
+  String.ofList
+    ['\\', 'u',
+     hexDigitLower (u / 4096),
+     hexDigitLower ((u / 256) % 16),
+     hexDigitLower ((u / 16) % 16),
+     hexDigitLower (u % 16)]
+
+/-- Escape one character for JSON string output, matching `jq` 1.8.1 (including UTF-16
+surrogate pairs when `asciiOnly = true` and `c.toNat > 0xFFFF`). -/
+def escapeJsonChar (asciiOnly : Bool) (c : Char) : String :=
+  let n := c.toNat
+  if c == '"' then "\\\""
+  else if c == '\\' then "\\\\"
+  else if n == 0x08 then "\\b"
+  else if n == 0x0c then "\\f"
+  else if n == 0x0a then "\\n"
+  else if n == 0x0d then "\\r"
+  else if n == 0x09 then "\\t"
+  else if n < 0x20 then hexEscape16 n
+  else if asciiOnly && n > 0x7f then
+    if n ≤ 0xFFFF then
+      hexEscape16 n
+    else
+      let cp := n - 0x10000
+      let hi := 0xD800 + (cp / 1024)
+      let lo := 0xDC00 + (cp % 1024)
+      hexEscape16 hi ++ hexEscape16 lo
+  else
+    String.ofList [c]
+
+/-- Escape a string for JSON output (without surrounding quotes). -/
+def escapeJsonString (asciiOnly : Bool) (s : String) : String :=
+  String.join (s.toList.map (escapeJsonChar asciiOnly))
+
+/-- Indentation prefix for `depth` levels under `IndentMode`. -/
+def indentPrefix (indent : IndentMode) (depth : Nat) : String :=
+  match indent with
+  | .compact => ""
+  | .spaces n => String.ofList (List.replicate (depth * n.val) ' ')
+  | .tab => String.ofList (List.replicate depth '\t')
+
+/-- Key-value separator (`":"` in compact mode, `": "` in pretty modes). -/
+def kvSeparator : IndentMode → String
+  | .compact => ":"
+  | .spaces _ | .tab => ": "
+
+/-- Total structural JSON renderer matching `jq` 1.8.1 formatting (`-c`, `--indent 0..7`,
+`--tab`, `-a`, and empty `[]`/`{}` preservation). Object keys are traversed in `Lean.Json.obj`'s
+sorted `Ord String` tree order. -/
+mutual
+  def renderJsonAt (indent : IndentMode) (asciiOnly : Bool) (depth : Nat) : Lean.Json → String
+    | .null => "null"
+    | .bool true => "true"
+    | .bool false => "false"
+    | .num n => n.toString
+    | .str s => "\"" ++ escapeJsonString asciiOnly s ++ "\""
+    | .arr elems =>
+      if elems.isEmpty then "[]"
+      else
+        let items := renderArrayItems indent asciiOnly (depth + 1) elems.toList
+        match indent with
+        | .compact => "[" ++ ",".intercalate items ++ "]"
+        | .spaces _ | .tab =>
+          let childPad := indentPrefix indent (depth + 1)
+          let closePad := indentPrefix indent depth
+          let body := (",\n" ++ childPad).intercalate items
+          "[\n" ++ childPad ++ body ++ "\n" ++ closePad ++ "]"
+    | .obj kvs =>
+      let entries := renderObjTree indent asciiOnly (depth + 1) kvs.inner.inner
+      if entries.isEmpty then "{}"
+      else
+        match indent with
+        | .compact => "{" ++ ",".intercalate entries ++ "}"
+        | .spaces _ | .tab =>
+          let childPad := indentPrefix indent (depth + 1)
+          let closePad := indentPrefix indent depth
+          let body := (",\n" ++ childPad).intercalate entries
+          "{\n" ++ childPad ++ body ++ "\n" ++ closePad ++ "}"
+
+  def renderArrayItems (indent : IndentMode) (asciiOnly : Bool) (depth : Nat) :
+      List Lean.Json → List String
+    | [] => []
+    | x :: xs => renderJsonAt indent asciiOnly depth x :: renderArrayItems indent asciiOnly depth xs
+
+  def renderObjTree (indent : IndentMode) (asciiOnly : Bool) (depth : Nat) :
+      Std.DTreeMap.Internal.Impl String (fun _ => Lean.Json) → List String
+    | .leaf => []
+    | .inner _ k v l r =>
+      let entry :=
+        "\"" ++ escapeJsonString asciiOnly k ++ "\"" ++ kvSeparator indent ++
+          renderJsonAt indent asciiOnly depth v
+      renderObjTree indent asciiOnly depth l ++ [entry] ++ renderObjTree indent asciiOnly depth r
+end
+
+/-- Render a `Lean.Json` value at depth 0 under `indent` and `asciiOnly`. -/
+def renderJson (indent : IndentMode) (asciiOnly : Bool) (v : Lean.Json) : String :=
+  renderJsonAt indent asciiOnly 0 v
+
+/-- Format one `Lean.Json` output value into `Bytes` under `OutputMode` (handling `-r`, `-r -a`,
+`-j`, `--raw-output0` NUL rejection, `--seq` RS prefix, and record separator). -/
+def formatJsonValue (outMode : OutputMode) (v : Lean.Json) : Except String Bytes :=
+  let sep : Bytes :=
+    match outMode.separator with
+    | .newline => [10]
+    | .none => []
+    | .nul => [0]
+  match v with
+  | .str s =>
+    match outMode.stringMode with
+    | .raw =>
+      if outMode.separator == .nul && s.toList.contains (Char.ofNat 0) then
+        .error "Cannot dump a string containing NUL with --raw-output0 option"
+      else
+        .ok (utf8 s ++ sep)
+    | .rawAscii =>
+      .ok (utf8 ("\"" ++ escapeJsonString true s ++ "\"") ++ sep)
+    | .json =>
+      let rs : Bytes := if outMode.seqOutput then [0x1e] else []
+      .ok (rs ++ utf8 (renderJson outMode.indent outMode.asciiOutput (.str s)) ++ sep)
+  | other =>
+    let rs : Bytes := if outMode.seqOutput then [0x1e] else []
+    .ok (rs ++ utf8 (renderJson outMode.indent outMode.asciiOutput other) ++ sep)
+
+/-! ## Concrete `Backend` construction -/
+
+/-- Construct a `Silmaril.Cli.Jq.Backend` from any `QueryEngine` using the `Lean.Json` codec. -/
+def mkBackend (E : QueryEngine) : Backend where
+  Val := Lean.Json
+  Compiled := E.Compiled
+  nullVal := .null
+  isFalsy
+    | .null | .bool false => true
+    | _ => false
+  ofString := Lean.Json.str
+  loadRawFile bs :=
+    match String.fromUTF8? ⟨bs.toArray⟩ with
+    | some s => .str s
+    | none => .str ""
+  parseJson := Lean.Json.parse
+  loadSlurpFile := loadJsonSlurpFile
+  readInputs := readJsonInputs
+  compile := E.compile
+  runFilter := E.runFilter
+  runFilterStream := E.runFilterStream
+  formatValue := formatJsonValue
+  buildConfig := E.buildConfig
+  validateJqColors := E.validateJqColors
+
+/-- Ready-to-use `Backend` with the `"."` identity filter. -/
+def identityBackend : Backend := mkBackend identityEngine
+
+/-- Ready-to-use stream-aware `Backend` with `"."` and `"inputs"`. -/
+def identityStreamBackend : Backend := mkBackend identityStreamEngine
+
+end Silmaril.Cli.Jq.JsonCodec

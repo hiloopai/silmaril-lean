@@ -1,0 +1,102 @@
+module
+
+public import Silmaril.Cli.Jq.JsonCodec.Defs
+public import Silmaril.Cli.Jq.Thms
+
+/-!
+# Reference `Lean.Json` codec: laws and CLI institution corollaries
+
+PROVED (standard axioms):
+
+* **Backend carrier & truthiness laws**: `mkBackend_val`, `mkBackend_isFalsy_*`.
+* **Unsupported-mode honesty laws**: `readJsonInputs_stream_unsupported`,
+  `readJsonInputs_streamSlurp_unsupported`, `readJsonInputs_seq_unsupported`,
+  `readJsonInputs_slurp_seq_unsupported` (confirming `--stream`, `--stream-errors`, and
+  `--seq` are explicitly rejected rather than silently mis-parsed).
+* **Input & output structural laws**: `splitRawLines_empty`, `slurpEvents_empty`,
+  `slurpEvents_parseError`, `renderJson_null`, `renderJson_bool_true`,
+  `renderJson_bool_false`, `renderJson_empty_arr`, `renderJson_empty_obj`.
+* **CLI institution transfer**: `mkBackend_spec_le_lift_cmd`, `mkBackend_spec_le_lift_stdin`.
+
+A Silmaril addition.
+-/
+
+@[expose] public section
+
+namespace Silmaril.Cli.Jq.JsonCodec
+
+open Silmaril.Cli
+open Silmaril.Cli.Jq
+open Silmaril.Cli.Institution (Level)
+
+/-! ## Backend carrier and truthiness laws -/
+
+theorem mkBackend_val (E : QueryEngine) : (mkBackend E).Val = Lean.Json := rfl
+
+theorem mkBackend_isFalsy_null (E : QueryEngine) : (mkBackend E).isFalsy .null = true := rfl
+theorem mkBackend_isFalsy_false (E : QueryEngine) : (mkBackend E).isFalsy (.bool false) = true := rfl
+theorem mkBackend_isFalsy_true (E : QueryEngine) : (mkBackend E).isFalsy (.bool true) = false := rfl
+theorem mkBackend_isFalsy_num (E : QueryEngine) (n : Lean.JsonNumber) :
+    (mkBackend E).isFalsy (.num n) = false := rfl
+theorem mkBackend_isFalsy_str (E : QueryEngine) (s : String) :
+    (mkBackend E).isFalsy (.str s) = false := rfl
+theorem mkBackend_isFalsy_arr (E : QueryEngine) (a : Array Lean.Json) :
+    (mkBackend E).isFalsy (.arr a) = false := rfl
+theorem mkBackend_isFalsy_obj (E : QueryEngine) (o : Std.TreeMap.Raw String Lean.Json compare) :
+    (mkBackend E).isFalsy (.obj o) = false := rfl
+
+/-! ## Raw lines and slurp laws -/
+
+theorem splitRawLines_empty : splitRawLines "" = [] := rfl
+
+theorem slurpEvents_empty : slurpEvents [] = [.value (.arr #[])] := rfl
+
+theorem slurpEvents_parseError (msg : String) (rest : List (InputEvent Lean.Json)) :
+    slurpEvents (.parseError msg :: rest) = [.parseError msg] := rfl
+
+/-! ## Unsupported-mode rejection laws -/
+
+theorem readJsonInputs_stream_unsupported (se seq : Bool) (sources : List (String × Bytes)) :
+    ∃ msg, readJsonInputs (.jsonStream se seq) sources = .error msg :=
+  ⟨_, rfl⟩
+
+theorem readJsonInputs_streamSlurp_unsupported (se seq : Bool) (sources : List (String × Bytes)) :
+    ∃ msg, readJsonInputs (.jsonStreamSlurp se seq) sources = .error msg :=
+  ⟨_, rfl⟩
+
+theorem readJsonInputs_seq_unsupported (sources : List (String × Bytes)) :
+    ∃ msg, readJsonInputs (.jsonValues true) sources = .error msg :=
+  ⟨_, rfl⟩
+
+theorem readJsonInputs_slurp_seq_unsupported (sources : List (String × Bytes)) :
+    ∃ msg, readJsonInputs (.jsonSlurp true) sources = .error msg :=
+  ⟨_, rfl⟩
+
+/-! ## Output rendering structural laws -/
+
+theorem renderJson_null (indent : IndentMode) (asciiOnly : Bool) :
+    renderJson indent asciiOnly .null = "null" := rfl
+
+theorem renderJson_bool_true (indent : IndentMode) (asciiOnly : Bool) :
+    renderJson indent asciiOnly (.bool true) = "true" := rfl
+
+theorem renderJson_bool_false (indent : IndentMode) (asciiOnly : Bool) :
+    renderJson indent asciiOnly (.bool false) = "false" := rfl
+
+theorem renderJson_empty_arr (indent : IndentMode) (asciiOnly : Bool) :
+    renderJson indent asciiOnly (.arr #[]) = "[]" := rfl
+
+theorem renderJson_empty_obj (indent : IndentMode) (asciiOnly : Bool) :
+    renderJson indent asciiOnly (.obj ∅) = "{}" := rfl
+
+/-! ## CLI institution level transfers -/
+
+theorem mkBackend_spec_le_lift_cmd (E : QueryEngine) (tty : TtyCtx) (conv : PathConv) :
+    spec (mkBackend E) tty conv Dom.all ≤ Level.lift (cmd (mkBackend E) tty) :=
+  spec_le_lift_cmd (mkBackend E) tty conv
+
+theorem mkBackend_spec_le_lift_stdin (E : QueryEngine) (tty : TtyCtx) (conv : PathConv) :
+    spec (mkBackend E) tty conv Dom.stdin ≤ Level.lift (stdin (mkBackend E) tty) :=
+  spec_le_lift_stdin (mkBackend E) tty conv
+
+end Silmaril.Cli.Jq.JsonCodec
