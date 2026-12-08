@@ -182,11 +182,16 @@ private def outStr (r : Outcome) : Option String :=
     { args := ["--seq", "-c", "."], stdin := [0x1e] ++ utf8 "bad\n" ++ [0x1e] ++ utf8 "1\n" }
   (r.stdout, r.exit) == ([0x1e] ++ utf8 "1\n", 0)
 
--- `--stream` emits `[path, leaf]` and closing `[path]` events; non-streaming duplicate keys fail with exit 5.
+-- `--stream` emits `[path, leaf]` and closing `[path]` events; `--stream-errors` emits `[msg, path]`.
 #guard
   let r := exec identityBackend TtyCtx.pipes rootConv
     { args := ["--stream", "-c", "."], stdin := utf8 "[1,2]" }
   (outStr r, r.exit) == (some "[[0],1]\n[[1],2]\n[[1]]\n", 0)
+#guard
+  let r := exec identityBackend TtyCtx.pipes rootConv
+    { args := ["--stream-errors", "-c", "."], stdin := utf8 "[1," }
+  r.exit == 0 && (outStr r).any (fun s => s.startsWith "[[0],1]\n[")
+-- Non-streaming duplicate keys fail with exit 5.
 #guard (exec identityBackend TtyCtx.pipes rootConv
   { args := ["-c", "."], stdin := utf8 "{\"a\":1,\"a\":2}" }).exit == 5
 
