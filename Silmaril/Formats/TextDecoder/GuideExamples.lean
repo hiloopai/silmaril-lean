@@ -6,6 +6,7 @@ public import Silmaril.Formats.Unicode.TextDecoder.Thms
 public import Silmaril.Formats.Alphabets.Latin.Thms
 public import Silmaril.Formats.Alphabets.Semitic.Thms
 public import Silmaril.Formats.Charsets.TextDecoder.Thms
+public import Silmaril.Formats.Binary.CanonicalULEB128.Defs
 
 /-!
 # Text-encoding guide examples
@@ -61,5 +62,16 @@ example : ¬ PDec.of asciiDec ≤ PDec.of (Ebcdic.table .ibm037).toByteTextDecod
 open Silmaril.Formats.Charsets in
 example : Iso8859.decode .p15 [0xA4] = some "€" ∧ Iso8859.decode .p1 [0xA4] = some "¤" := by
   decide +kernel
+
+-- Same characters, one codeword each: an isomorphism on the valid inputs.
+open Silmaril.Formats.Unicode in
+example : Decoders.utf8WordInj ≅ Decoders.scalarInj := Decoders.utf8ScalarIso
+-- Widening a unit is a renaming.
+example : uint16CharDec ⟶ uint32CharDec := uint16ToUInt32
+-- Different byte formats for the same number.
+open Silmaril.Formats.Unicode in
+example : UTF8.encodeNat 0x80 = [0xC2, 0x80] := by decide +kernel
+open Silmaril.Formats.Binary in
+example : (CanonicalULEB128.encode 0x80).toList = [0x80, 0x01] := by decide +kernel
 
 end Silmaril.Formats.TextDecoder.GuideExamples

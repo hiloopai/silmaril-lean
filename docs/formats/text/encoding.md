@@ -24,13 +24,14 @@ sources:
 
 1. [Quick start](#quick-start)
 2. [Decoders point from codes to text](#decoders-point-from-codes-to-text)
-3. [Comparing decoders: renamings and extension](#comparing-decoders-renamings-and-extension)
-4. [Concatenation](#concatenation)
-5. [Coverage: ranges, density, NUL and uniqueness](#coverage-ranges-density-nul-and-uniqueness)
-6. [Feature and variant matrix](#feature-and-variant-matrix)
-7. [What the evidence is](#what-the-evidence-is)
-8. [Residual gaps](#residual-gaps)
-9. [Checking](#checking)
+3. [Numbers, widths and byte formats](#numbers-widths-and-byte-formats)
+4. [Comparing decoders: renamings and extension](#comparing-decoders-renamings-and-extension)
+5. [Concatenation](#concatenation)
+6. [Coverage: ranges, density, NUL and uniqueness](#coverage-ranges-density-nul-and-uniqueness)
+7. [Feature and variant matrix](#feature-and-variant-matrix)
+8. [What the evidence is](#what-the-evidence-is)
+9. [Residual gaps](#residual-gaps)
+10. [Checking](#checking)
 
 ## Quick start
 
@@ -146,6 +147,52 @@ potentially ill-formed UTF-16 (JavaScript strings, Windows file names) needs the
 family's `CodePoint` (any number below `0x110000`), WTF-8 and WTF-16. Their scalar views are
 named separately: `toScalars?` fails on a surrogate, and `toScalarsLossy` replaces it with
 `U+FFFD` and is not injective.
+
+## Numbers, widths and byte formats
+
+Every character decoder can be compared with the code-point decoder `natChar : ℕ → Option Char`,
+which accepts exactly the scalar values. The relations are renamings of *inputs that decode to
+the same character*. They do not say that two encodings use the same bytes.
+
+- **Fixed-width units.** `uint8Latin1`, `uint16Char`, `uint32Char` and `bitVecChar n` read one
+  unsigned unit as a code point. Widening is a renaming: `uint16ToUInt32`, `latin1ToUInt32`,
+  `uint32ToNat`, and `width8To21`, which zero-extends with `BitVec.setWidth`
+  (`bitVecChar_setWidth`). Narrowing is not: `uint16Char` misses every supplementary character.
+- **UTF codewords.** Strict UTF-8, UTF-16 and UTF-32 codewords rename to and from `natCharDec`
+  (`utf8CodewordToNat`, `natToUtf8Codeword`, `utf16CodewordToNat`, `natToUtf16Codeword`,
+  `natToUInt32`, `uint32ToNat`). Outside the valid inputs these send rejected inputs to rejected
+  inputs, such as an encoded surrogate or the sentinel `0x110000`. Restricted to the valid inputs
+  they are isomorphisms of injective decoders (`utf8ScalarIso`, `utf16ScalarIso`,
+  `utf32ScalarIso`, all with `scalarInj`). So the three forms decode exactly the same characters,
+  one codeword each.
+- **Widths differ, and the width is chosen by value.** A code point is 1–4 UTF-8 bytes
+  (`UTF8.encodeNat`, Table 3-6), 1–2 UTF-16 code units, or one UTF-32 unit. Byte order is a
+  separate renaming (`utf16UnitsToBytes e`, `utf32UnitToBytes e`).
+- **UTF-8 is not a varint.** UTF-8 and unsigned LEB128
+  (`Silmaril.Formats.Binary.CanonicalULEB128`) are both prefix codes for numbers, but in different
+  formats. In UTF-8 the lead byte announces the length, continuation bytes are `80..BF`, values
+  stop at `0x10FFFF` and overlong forms are ill-formed. In LEB128 every byte carries a "more
+  follows" bit, the low 7-bit group comes first, and values go up to 64 bits. `0x80` is `C2 80` in
+  UTF-8 and `80 01` in ULEB128. No theorem relates the two codecs; the only bridge between UTF
+  codewords and numbers is through `natChar`, as above.
+
+```lean
+public import Silmaril.Formats.Unicode.TextDecoder.Thms
+public import Silmaril.Formats.Binary.CanonicalULEB128.Defs
+
+open Silmaril.Formats.TextDecoder CategoryTheory
+
+-- Same characters, one codeword each: an isomorphism on the valid inputs.
+open Silmaril.Formats.Unicode in
+example : Decoders.utf8WordInj ≅ Decoders.scalarInj := Decoders.utf8ScalarIso
+-- Widening a unit is a renaming.
+example : uint16CharDec ⟶ uint32CharDec := uint16ToUInt32
+-- Different byte formats for the same number.
+open Silmaril.Formats.Unicode in
+example : UTF8.encodeNat 0x80 = [0xC2, 0x80] := by decide +kernel
+open Silmaril.Formats.Binary in
+example : (CanonicalULEB128.encode 0x80).toList = [0x80, 0x01] := by decide +kernel
+```
 
 ## Comparing decoders: renamings and extension
 
@@ -358,10 +405,23 @@ lists all 42 by name.
 | --- | --- | --- | --- |
 | ordered alphabet of *n* characters | `Ordered` | `toCharDecoder : CharDecoder` on `Fin n`, `toInj`, `toPChar`, `valueDec` | inclusions and prefixes are renamings (`sub`, `prefixHom`) |
 | graphemic alphabet | `Graphemic` | `toStrDecoder`, `toInj : InjDecoder String`; `textDec : ListHomDecoder String`; `segmentDec` on `String` | digraphs and marked letters; greedy `segment?` is a section of `textDec` (`textDec_segmentDec`) |
-| radix digit tables | `Radix.*` | ordered | base32 (6 variants), base45, base58 (3), base64 (5), base85 (3); `toRadix` and `toBase64` reuse the RFC 4648 codecs |
-| exemplar sets | `Cldr.*` | ordered or graphemic | CLDR 49: 34 European locales, Arabic, Hebrew; main, auxiliary, index |
-| scripts | `Latin`, `Japanese`, `Arabic`, `Hebrew` | ordered | with traditional orders (gojūon, iroha, hijāʾī, abjadī) and values |
-| phonetic | `Phonetic` | ordered or graphemic | IPA (2015 chart); extIPA from the ICPLA 2025 chart, complete for its closed inventories; VoQS from a **secondary** transcription |
+| radix digit tables | `Radix.*` | ordered | see the codec table below |
+| exemplar sets | `Cldr.*` | ordered or graphemic | CLDR 49, main, auxiliary and index sets for `en fr de nl ga cy es ca eu pt it mt el sq da no is sv fi et lv lt pl cs sk sl hr hu ro bg sr uk ru tr` (34 European locales) and `ar he` |
+| scripts | `Latin`, `Japanese`, `Arabic`, `Hebrew` | ordered | `Latin`: `upper lower cased binary octal decimal hexUpper hexLower alnumUpper alnumLower alnum`. `Japanese`: `hiraganaLetters hiraganaMarks katakanaLetters katakanaMarks gojuon gojuonHistorical iroha gojuonKatakana halfwidthKatakana halfwidthWide`. `Arabic`: `hijai abjadi basicLetters`, with abjad values. `Hebrew`: `letters withFinals finals`, with gematria values |
+| phonetic | `Phonetic` | ordered or graphemic | IPA (2015 chart): `pulmonicSymbols vowelSymbols nonPulmonic otherSymbols ipaLetters ipaMarks diacritics suprasegmentals toneDiacritics toneLetters ties`. extIPA from the ICPLA 2025 chart, complete for its closed inventories: `extIpaLetters extIpaDiacritics extIpaConsonants extIpaExamples extIpaOtherSounds extIpaNotation extIpaSpeechLabels`, plus `extIpa2015Diacritics`. `voqs` from a **secondary** transcription |
+
+Radix tables and the codecs that run on them. "Same table" means a theorem that the catalog table
+equals, digit by digit, the table the existing codec already uses.
+
+| Table | Codec namespace | Status |
+| --- | --- | --- |
+| `base32Rfc4648`, `base32Hex` | `Silmaril.Base32` (RFC 4648) | same table (`toRadix`) |
+| `hexUpper`, `hexLower` | `Silmaril.Base16` | same table (`toRadix`) |
+| `base64Std`, `base64Url` | `Silmaril.Base64` | same table (`toBase64`) |
+| `base58Bitcoin` | `Silmaril.Base58.Internal.alphabet` | same table (`base58Bitcoin_internal`) |
+| `base32Crockford`, `zBase32`, `bech32` | `Silmaril.Base32` | new codec objects `crockfordRadix`, `zBase32Radix`, `bech32Radix`. Bech32 checksums and Crockford check symbols are not implemented |
+| `base64Imap`, `base64Bcrypt` | `Silmaril.Base64` | new codec objects `imapBase64`, `bcryptBase64` |
+| `geohash`, `base45`, `base58Flickr`, `base58Ripple`, `base64Crypt`, `ascii85`, `base85Rfc1924`, `z85` | none | digit tables only. `z85` uses `=` as a digit, so it has no `toRadix` object |
 
 ## What the evidence is
 
@@ -389,6 +449,27 @@ The pages make four kinds of claims. Keep them apart when citing results.
 Sources and hashes are listed on each family page and in [references.bib](../../../references.bib).
 
 ## Residual gaps
+
+These limitations are part of the design. They are not missing work:
+
+- **Lone surrogates, and strict vs lossy WTF-8.** `Char` and `String` cannot hold a lone
+  surrogate, so every text-valued decoder chooses a projection. `wtf8StrictDec` rejects any
+  surrogate and equals strict UTF-8 (`wtf8StrictDec_eq`). `wtf8LossyDec` replaces each surrogate
+  with `U+FFFD`, so it extends UTF-8 but is not uniquely representing. Exact round trips need the
+  code-point decoders `wtf8Dec` and `wtf16Dec`. Even there, `wtf16Dec` is total while `wtf8Dec`
+  is not, so the renaming WTF-8 → WTF-16 is only lax (`isEmpty_wtf8Dec_hom_wtf16Dec`). Encoding
+  code points as UTF-16 is injective only on `PairFree` lists.
+- **No deterministic joins of conflicting decoders.** Two decoders have a common deterministic
+  extension only if they agree wherever both succeed (`compatible_of_le`). Their least extension
+  is then `orElse` (`orElse_isLUB`). UTF-8 and Latin-1, or Latin-1 and WHATWG windows-1252, have no
+  common extension, and there is no greatest decoder at all (`not_exists_top`). The join of their
+  graphs exists in `EncRel`, but it is not functional. Total decoders are maximal, so nothing
+  strictly extends Latin-1, an EBCDIC page or WHATWG windows-1252. Meets (`meet_isGLB`) need
+  decidable equality of values.
+- **Validation is not proof.** `#guard` lines are evaluations of compiled code: the Shift_JIS
+  table digests, the UTF-EBCDIC round trip and the charset bridge `Tests`. The generators' SHA-256
+  pins and `--check` runs are Python. `decide +kernel` over a generated table proves facts about
+  the Lean table, not about its source. Only kernel-checked theorems are claims about all inputs.
 
 Across families:
 
