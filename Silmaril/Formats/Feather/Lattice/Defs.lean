@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Feather.V1.Int32.Defs
 public import Silmaril.Formats.Feather.V1.Plain.Defs
+public import Silmaril.Formats.Feather.V1.Category.Defs
 public import Silmaril.Formats.Feather.V2.Mixed.Defs
 
 /-! # Feather version lattice over one ordered table carrier
@@ -13,8 +14,12 @@ introduced.
 
 Current profiles. These are not full Feather coverage:
 
-* `V1Point`: the V1 nullable PLAIN `int32`/`utf8` profile (`V1.Plain.Wire`),
-  whose observation is already a table on this carrier;
+* `V1Point`: the V1 CATEGORY profile (`V1.Category.Wire`). Its columns are
+  nullable PLAIN `int32`/`utf8` columns, or CATEGORY columns with `int32`
+  indices and `utf8` levels, projected to `utf8` values;
+* `V1PlainPoint`: the V1 nullable PLAIN profile (`V1.Plain.Wire`). Every PLAIN
+  witness is a CATEGORY witness in which every column has kind `plain`
+  (`plain_le_v1`);
 * `V1Int32Point`: the narrower V1 null-free INT32 profile (`V1.Int32.Wire`),
   carried to the table by `v1Table`. That adapter gives each column an Arrow
   `int32` field with `nullable := true`, matching how Arrow readers expose V1
@@ -50,9 +55,13 @@ def V1Int32Point (input : KBytes) (table : Table) : Prop :=
     (observation : V1.Int32.Observation),
     V1.Int32.Wire framing metadata columns observation ∧ v1Table observation = table
 
-def V1Point (input : KBytes) (table : Table) : Prop :=
+def V1PlainPoint (input : KBytes) (table : Table) : Prop :=
   ∃ (framing : V1.LegacyFraming input) (metadata : V1.Table)
     (columns : List (List (Option Value))), V1.Plain.Wire framing metadata columns table
+
+def V1Point (input : KBytes) (table : Table) : Prop :=
+  ∃ (framing : V1.LegacyFraming input) (metadata : V1.Table) (kinds : List V1.Category.Kind)
+    (columns : List (List (Option Value))), V1.Category.Wire framing metadata kinds columns table
 
 def V2Point (limits : V2.Mixed.Limits) (input : KBytes) (table : Table) : Prop :=
   ∃ batches : V2.AbstractTable, V2.Mixed.Rel limits input batches ∧ batches.flatten = table

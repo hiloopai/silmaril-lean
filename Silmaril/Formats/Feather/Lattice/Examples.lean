@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Feather.Lattice.Thms
 public import Silmaril.Formats.Feather.V1.Int32.Examples
 public import Silmaril.Formats.Feather.V1.Plain.Examples
+public import Silmaril.Formats.Feather.V1.Category.Examples
 public import Silmaril.Formats.Feather.V2.Lz4.Fixture
 public import Silmaril.Formats.Feather.V2.Mixed.Fixture
 import Silmaril.Formats.Feather.V2.Lz4.Examples
@@ -30,11 +31,23 @@ theorem v1_fixture :
       (v1Table { fields := ["a", "b"], rows := [[1, 3], [2, 4]] }) :=
   .inl (int32_le_v1 v1_int32_fixture)
 
-/-- The PyArrow V1 nullable fixture enters the union through the V1 injection. -/
-theorem v1_nullable_fixture :
-    EitherPoint {} V1.Plain.Examples.fixture V1.Plain.Examples.expected := by
+/-- The PyArrow V1 nullable fixture is in the PLAIN subprofile, and so enters
+the union through the V1 injection. -/
+theorem v1_nullable_plain :
+    V1PlainPoint V1.Plain.Examples.fixture V1.Plain.Examples.expected := by
   obtain ⟨table, columns, wire⟩ := V1.Plain.Examples.fixture_wire
-  exact .inl ⟨_, table, columns, wire⟩
+  exact ⟨_, table, columns, wire⟩
+
+theorem v1_nullable_fixture :
+    EitherPoint {} V1.Plain.Examples.fixture V1.Plain.Examples.expected :=
+  .inl (plain_le_v1 v1_nullable_plain)
+
+/-- The PyArrow V1 CATEGORY fixture enters the union through the V1 injection,
+with its projected `utf8` table. -/
+theorem v1_category_fixture :
+    EitherPoint {} V1.Category.Examples.fixture V1.Category.Examples.expected := by
+  obtain ⟨table, columns, wire⟩ := V1.Category.Examples.fixture_wire
+  exact .inl ⟨_, table, _, columns, wire⟩
 
 /-- The PyArrow V2 LZ4_FRAME fixture enters the union through the V2 injection. -/
 theorem v2_lz4_fixture :

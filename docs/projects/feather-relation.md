@@ -248,12 +248,17 @@ file.
 and V2 points on one ordered table carrier, `V2.FlatTable`. That carrier is the
 existing V2 default row view; no rival carrier is introduced. The points are:
 
-* `V1Point`: the V1 nullable PLAIN `int32`/`utf8` profile;
+* `V1Point`: the V1 CATEGORY profile. Columns are nullable PLAIN
+  `int32`/`utf8`, or CATEGORY with `int32` indices and `utf8` levels projected
+  to `utf8`;
+* `V1PlainPoint`: the V1 nullable PLAIN `int32`/`utf8` profile. Every PLAIN
+  witness is a CATEGORY witness with every column of kind `plain`, for the same
+  metadata and table (`plain_le_v1`);
 * `V1Int32Point`: the earlier V1 INT32 profile, carried to the table by
   `v1Table`. Each column becomes an Arrow `int32` field with
   `nullable := true`, and each value a present cell. Every INT32 witness is a
   nullable PLAIN witness for the same metadata and the adapted table
-  (`int32_le_v1`), so this point is a subprofile of `V1Point`;
+  (`int32_le_plain`), so `V1Int32Point ≤ V1PlainPoint ≤ V1Point`;
 * `V2Point`: the per-record codec policy, with record cuts forgotten. It
   contains the uncompressed, LZ4_FRAME and ZSTD points;
 * `V2HomogeneousPoint`: the union of the three single-codec points;
@@ -355,8 +360,10 @@ that is a statement about the checker.
 
 Not admitted: index types other than `int32`, level types other than `utf8`,
 null levels, other placements, and timestamp, date and time metadata. The
-version lattice's `V1Point` is still the nullable PLAIN profile. CATEGORY
-files are not in the lattice yet.
+`plain` kind requires both union slots to be absent from the vtable. A writer
+that stores an explicit `NONE` tag (0) is valid under the IDL but is not
+admitted. The version lattice's `V1Point` is this profile, and the CATEGORY
+fixture enters `EitherPoint` with its projected table.
 
 ## Coverage
 

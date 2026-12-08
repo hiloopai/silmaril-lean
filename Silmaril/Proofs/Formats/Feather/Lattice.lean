@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Feather.Lattice.Defs
 import Silmaril.Formats.Feather.V2.Mixed.Thms
 import Silmaril.Proofs.Formats.Feather.V1.PlainOfInt32
+import Silmaril.Proofs.Formats.Feather.V1.CategoryOfPlain
 import Silmaril.Formats.Arrow.FileReader.Thms
 import Silmaril.Prelude.Bytes.Thms
 import Init.Omega
@@ -98,9 +99,19 @@ theorem homogeneous_le {limits : V2.Mixed.Limits} {input : KBytes} {table : Tabl
   obtain ⟨batches, join, flat⟩ := point
   exact ⟨batches, V2.Mixed.join_le join, flat⟩
 
-theorem int32_le_v1 {input : KBytes} {table : Table} (point : V1Int32Point input table) :
-    V1Point input table := by
+theorem int32_le_plain {input : KBytes} {table : Table} (point : V1Int32Point input table) :
+    V1PlainPoint input table := by
   obtain ⟨framing, metadata, columns, observation, wire, rfl⟩ := point
   exact ⟨framing, metadata, _, Proofs.Formats.Feather.V1.PlainOfInt32.wire_of_int32 wire⟩
+
+theorem plain_le_v1 {input : KBytes} {table : Table} (point : V1PlainPoint input table) :
+    V1Point input table := by
+  obtain ⟨framing, metadata, columns, wire⟩ := point
+  exact ⟨framing, metadata, _, columns,
+    Proofs.Formats.Feather.V1.CategoryOfPlain.wire_of_plain wire⟩
+
+theorem int32_le_v1 {input : KBytes} {table : Table} (point : V1Int32Point input table) :
+    V1Point input table :=
+  plain_le_v1 (int32_le_plain point)
 
 end Silmaril.Proofs.Formats.Feather.Lattice
