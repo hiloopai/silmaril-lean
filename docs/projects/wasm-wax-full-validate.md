@@ -295,6 +295,20 @@ a start function. It proves two `ConstOk` facts by hand, with their `BodyB` deri
 obtains the checker's acceptance from them. Two negative controls are not `DeclsOk`: a
 global initializer that reads a mutable import, and duplicate export names.
 
+### The module verdict over the declarative sections (`ModuleDecl`)
+
+`checkModule_ok_iff_decl_noHint` restates `CompleteTry`'s module equivalence with the two
+executable conjuncts replaced by their judgements: `checkModule m cd = .ok` holds exactly
+when the proposal gate passes, `TypeSectionOk m.types`, `DeclsOk m (moduleCtx m cd)`, and
+every body is `CodeTypedB`. Its one hypothesis is that the bodies are hint-free. The same
+holds for detached bodies (`checkModule_ok_iff_decl_detached`), for the metadata-erased
+payload of any module with no hypothesis (`checkModule_eraseMetadata_ok_iff_decl`), and
+for the payload of an output that `checkMetadata` accepts
+(`checkModule_ok_iff_decl_of_checkMetadata`). There is no further fragment condition, no
+fuel and no size bound. Not covered: that the resolver's and decoder's outputs have
+detached bodies. `ModuleDecl/Tests` reads `TypeSectionOk` and `DeclsOk` off the verdict of a
+small module, and refutes the declarative side for duplicate export names.
+
 ### Module completeness on reachable structured code (`Complete`)
 
 On `fragF2`, the module verdict is characterized by the declarative judgement `BodyT`, which
