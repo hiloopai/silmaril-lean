@@ -433,7 +433,7 @@ theorem mapTotal_monotone (f : α → β) :
 theorem mapUBPartial_ok (sem : UBOutcome α Reason) :
     mapUBPartial Except.ok sem = sem :=
   Prod.ext
-    (Set.ext fun b => ⟨fun ⟨a, ha, hinj⟩ => Except.ok.inj hinj ▸ ha,
+    (Set.ext fun b => ⟨fun ⟨_, ha, hinj⟩ => Except.ok.inj hinj ▸ ha,
                        fun hb => ⟨b, hb, rfl⟩⟩)
     (Set.union_eq_left.mpr fun _ ⟨_, _, habs⟩ => nomatch habs)
 

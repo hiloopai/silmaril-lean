@@ -101,6 +101,8 @@ public section
 
 namespace Silmaril.Relational.Outcome
 
+open Silmaril.Relational.UB
+
 variable {Error Value Reason : Type*}
 
 /-! ## Galois connections -/
