@@ -347,9 +347,11 @@ theorem binOp_gram_all {F : Silmaril.Wasm.Binary.Core.Forms} (o : Silmaril.Wasm.
 the function and export sections. They are in the Core grammar at `memMod n mx code`, and the
 certified decoder returns exactly that module.
 
-**Encoding grammar and Core read-back only.** Validity of the module (for example, that a body's
-memory accesses are in bounds or typed) and decompilation are not claimed. memory64, shared
-memory, custom page sizes and multiple memories are outside this profile. -/
+**Encoding grammar and Core read-back only.** Static validity of the module is not claimed: for
+example, the limits' `min ≤ max` and range constraints, that memory indices are in bounds, and
+the typing of addresses and operands. Run-time address bounds are a dynamic matter and are not
+part of static validity either. Decompilation is not claimed. memory64, shared memory, custom
+page sizes and multiple memories are outside this profile. -/
 
 /-- **Writer equation with one memory.** -/
 theorem outputBytes_oneFuncMemOut (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32)))
@@ -377,5 +379,19 @@ theorem decodeModule_frameMemBytes (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32)
     Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameMemBytes n mx bb).toArray⟩ =
       .ok (memMod n mx code) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.decode_frameMem n mx hg hd hlen
+
+/-- **Production writer, then the certified decoder.** The writer's result for `oneFuncMemOut`,
+fed to `Decode.decodeModule`, is exactly `memMod n mx code`. -/
+theorem decodeModule_outputBytes_oneFuncMemOut (n : Fin (2 ^ 32)) (mx : Option (Fin (2 ^ 32)))
+    {body : List Target.BInstr} {bb : List UInt8} {code : Silmaril.Wasm.Expr}
+    (he : Binary.Decode.Emits (Binary.expr body) bb) (hh : Binary.hasHints body = false)
+    (ha : Target.attachHints [] body = .ok body) (hlen : (codeContent bb).length < 2 ^ 32)
+    (hg : Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all bb code)
+    (hd : Silmaril.Wasm.Binary.Core.Expr.dataIdxs code = []) :
+    (Binary.outputBytes (oneFuncMemOut n mx body) >>= fun b =>
+        (Silmaril.Wasm.Binary.Core.Decode.decodeModule b).mapError toString) =
+      .ok (memMod n mx code) := by
+  simp [outputBytes_oneFuncMemOut n mx he hh ha hlen, decodeModule_frameMemBytes n mx hg hd hlen,
+    bind, Except.bind, Except.mapError]
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter

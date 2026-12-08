@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.Thms
 public import Silmaril.Wasm.Verify.Kernel.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.CoreGrammar.Thms
 public import Silmaril.Wasm.Wax.Full.Compile.Binary.Decode.Readback.Thms
 
 @[expose] public section
@@ -103,5 +104,22 @@ theorem decodeModule_mem : Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨memB
       [.localGet ⟨0⟩, .intLoad .i32 none ⟨0⟩ ⟨⟨2, by decide⟩, 8⟩, .localGet ⟨1⟩,
         .intBinOp .i32 .add]) := by
   kernel_rfl
+
+/-- The whole chain at the fixture: the production writer's result, fed to the certified
+decoder, is the Core module with the memory and the load. Body grammar comes from the merged
+`CoreGrammar.expr_core`, with the bytes identified by `emits_det`. -/
+theorem decodeModule_outputBytes_mem :
+    (Binary.outputBytes (oneFuncMemOut 1 (some 2) memBody) >>= fun b =>
+        (Silmaril.Wasm.Binary.Core.Decode.decodeModule b).mapError toString) =
+      .ok (memMod 1 (some 2)
+        [.localGet ⟨0⟩, .intLoad .i32 none ⟨0⟩ ⟨⟨2, by decide⟩, 8⟩, .localGet ⟨1⟩,
+          .intBinOp .i32 .add]) := by
+  obtain ⟨b, he, hg⟩ := Binary.CoreGrammar.expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all)
+    (l := memBody) (by decide) rfl
+  rw [emits_det he emits_memBody] at hg
+  exact decodeModule_outputBytes_oneFuncMemOut 1 (some 2) emits_memBody (by kernel_rfl)
+    (by kernel_rfl) (by rw [show (codeContent memBb).length = 12 by kernel_rfl]; decide) hg
+    (by simp [Silmaril.Wasm.Binary.Core.Expr.dataIdxs,
+      Silmaril.Wasm.Binary.Core.Instr.dataIdxs])
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.Tests
