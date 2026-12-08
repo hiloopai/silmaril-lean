@@ -22,10 +22,10 @@ theorem uInt8ToByte_byteToUInt8 (b : Byte) : uInt8ToByte (byteToUInt8 b) = b := 
 theorem byteToUInt8_uInt8ToByte (u : UInt8) : byteToUInt8 (uInt8ToByte u) = u := rfl
 
 theorem readResultToBytes_length (n : Nat) (r : V2.ReadResult n 0) :
-    (readResultToBytes n r).length = n := List.length_ofFn _
+    (readResultToBytes n r).length = n := List.length_ofFn
 
 theorem dataToBytes_length (n : Nat) (data : Fin n → UInt8) :
-    (dataToBytes n data).length = n := List.length_ofFn _
+    (dataToBytes n data).length = n := List.length_ofFn
 
 /-- `bytesToReadResult` and `readResultToBytes` are mutually inverse at `nt = 0`. -/
 theorem readResult_roundtrip (n : Nat) (r : V2.ReadResult n 0) :
@@ -42,7 +42,9 @@ theorem readResult_roundtrip (n : Nat) (r : V2.ReadResult n 0) :
 /-- On the `xembed` state (all buffers empty), the TSO read view equals memory. -/
 theorem readView_xembed {Tid : Type} (m : Mem) (t : Tid) (a n : Nat) :
     readView (xembed m) t a n = readMem m a n := by
-  simp [readView, viewMem, xembed, readBufByte, Option.or]
+  have hvm : viewMem (xembed m : XState Tid) t = m := by
+    funext x; simp [viewMem, xembed, readBufByte]
+  simp [readView, hvm]
 
 /-! ## Helper: TSO step on empty buffers -/
 
@@ -58,7 +60,7 @@ theorem xembed_store_flush {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a
   simp only [xembed, XState.mk.injEq]
   constructor
   · -- memory: writeMem m a bs = writeMem (enqueue ...).memory a bs
-    simp [enqueue, xembed]
+    simp [enqueue]
   · -- buffer: fun _ => [] = Function.update (Function.update (fun _ => []) t [(a,bs)]) t []
     funext x
     by_cases hx : x = t <;> simp [Function.update, hx]
@@ -113,7 +115,7 @@ theorem scHandler_mfence {Tid : Type} (t : Tid) (m m' : Mem) :
     scHandler t (.barrier .mfence) m () m' ↔ m' = m := by
   constructor
   · intro h; cases h; rfl
-  · intro h; subst h; exact .fence m t
+  · intro h; exact h ▸ .fence m t
 
 /-! ## x86-TSO handler unfoldings -/
 
@@ -164,7 +166,7 @@ theorem sc_to_tso_handler {Tid : Type} [DecidableEq Tid] (t : Tid)
   match cmd with
   | .read n 0 req =>
       obtain ⟨hm', hstand, hdata⟩ := h
-      subst hm'
+      rw [hm']
       match reply with
       | .ok r =>
           exact ⟨hstand, xWeakStep_load_xembed m t req.address.toNat _
