@@ -1,13 +1,14 @@
 module
 
-import Silmaril.Machine.MemInterface.V2.X86.Bridge.Defs
-import Silmaril.X86.MemoryModel.Tso.Thms
+public import Silmaril.Machine.MemInterface.V2.X86.Bridge.Defs
 
 /-!
 # V2 × x86-TSO per-command bridge: proofs
 
 Proofs backing `Silmaril.Machine.MemInterface.V2.X86.Bridge.Thms`.
 -/
+
+public section
 
 namespace Silmaril.Machine.MemInterface.V2.X86.Bridge.Proofs
 
@@ -27,7 +28,6 @@ theorem readResultToBytes_length (n : Nat) (r : V2.ReadResult n 0) :
 theorem dataToBytes_length (n : Nat) (data : Fin n → UInt8) :
     (dataToBytes n data).length = n := List.length_ofFn
 
-/-- `bytesToReadResult` and `readResultToBytes` are mutually inverse at `nt = 0`. -/
 theorem readResult_roundtrip (n : Nat) (r : V2.ReadResult n 0) :
     bytesToReadResult (readResultToBytes n r) (readResultToBytes_length n r) = r := by
   simp only [bytesToReadResult, readResultToBytes]
@@ -41,7 +41,7 @@ theorem readResult_roundtrip (n : Nat) (r : V2.ReadResult n 0) :
 /-! ## x86-TSO read-view on the embedded state -/
 
 /-- On the `xembed` state (all buffers empty), the TSO read view equals memory. -/
-theorem readView_xembed {Tid : Type} (m : Mem) (t : Tid) (a n : Nat) :
+private theorem readView_xembed {Tid : Type} (m : Mem) (t : Tid) (a n : Nat) :
     readView (xembed m) t a n = readMem m a n := by
   have hvm : viewMem (xembed m : XState Tid) t = m := by
     funext x; simp [viewMem, xembed, readBufByte]
@@ -50,7 +50,7 @@ theorem readView_xembed {Tid : Type} (m : Mem) (t : Tid) (a n : Nat) :
 /-! ## Helper: TSO step on empty buffers -/
 
 /-- After a TSO store from an empty-buffer state, flushing once restores to `xembed (writeMem m a bs)`. -/
-theorem xembed_store_flush {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a : Nat)
+private theorem xembed_store_flush {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a : Nat)
     (bs : List Byte) :
     XFlushes (enqueue (xembed m) t a bs) (xembed (writeMem m a bs)) := by
   apply Relation.ReflTransGen.single
@@ -70,7 +70,7 @@ theorem xembed_store_flush {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a
     · simp [Function.update_of_ne hx]
 
 /-- A TSO store from `xembed m` reaches `xembed (writeMem m a bs)` via `XWeakStep`. -/
-theorem xWeakStep_store_xembed {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a : Nat)
+private theorem xWeakStep_store_xembed {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a : Nat)
     (bs : List Byte) :
     XWeakStep (xembed m) (.store t a bs) (xembed (writeMem m a bs)) :=
   ⟨xembed m, enqueue (xembed m) t a bs,
@@ -78,7 +78,7 @@ theorem xWeakStep_store_xembed {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid
    xembed_store_flush m t a bs⟩
 
 /-- A TSO load from `xembed m` succeeds when memory holds the bytes. -/
-theorem xWeakStep_load_xembed {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a : Nat)
+private theorem xWeakStep_load_xembed {Tid : Type} [DecidableEq Tid] (m : Mem) (t : Tid) (a : Nat)
     (bs : List Byte) (h : readMem m a bs.length = some bs) :
     XWeakStep (xembed m) (.load t a bs) (xembed m) :=
   ⟨xembed m, xembed m,

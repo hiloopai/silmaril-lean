@@ -25,19 +25,21 @@ Both handlers support (with thread `t`):
 
 - **Ordinary reads** `V2.Cmd.read n 0 req` where `req.accessKind.isStandalone = true`
   (non-atomic, non-fetch, explicit data access, `nt = 0`).
-  Reply `.ok r` witnesses that the memory held the read bytes; reply `.error ()` witnesses
-  a memory hole.
+  SC reads memory directly. Successful TSO loads use the thread's read view and may
+  include flushes. An error witnesses a hole in the initial memory or read view.
 - **Ordinary writes** `V2.Cmd.write n 0 req data _` where `req.accessKind.isStandalone`.
   Reply is always `.ok ()` (no aborts in the flat user-mode x86 model for writes).
 - **MFENCE** `V2.Cmd.barrier X86FenceKind.mfence`.
   Reply is `()`.
 
+The command determines the direction of access. `isStandalone` checks `.rw` and
+`atomicop = false` independently of the descriptor's `read` and `write` flags.
+
 ## Unsupported operations (relation is empty)
 
 - Commands with `nt ≥ 1` (CHERI capability tags).
-- Non-standalone access descriptors (atomic-half, instruction-fetch, page-table-walk).
-- **LFENCE** and **SFENCE**: the byte-granular TSO model has no corresponding step;
-  leaving them unsupported is strictly honest.  An overriding caller may add them separately.
+- Non-standalone access descriptors (atomic halves and instruction fetches).
+- **LFENCE** and **SFENCE**, which have no corresponding byte-granular TSO step.
 
 ## Byte/UInt8 conversions
 
@@ -50,9 +52,7 @@ isomorphism.
 
 `scHandler` and `xTsoHandler` share the same interface but differ in state.
 The key theorem `sc_to_tso_handler` (in `Thms.lean`) shows that an SC handler step
-embeds into a TSO handler step from the `xembed`-lifted state.  Conversely,
-`sb_mfence_forbidden` from `Silmaril.X86.MemoryModel.Tso.Thms` witnesses that TSO
-fence steps cannot freely erase — sharpening the asymmetry between the two handlers.
+embeds into a TSO handler step with empty buffers at both endpoints.
 -/
 
 @[expose] public section

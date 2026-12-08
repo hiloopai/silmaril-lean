@@ -29,9 +29,8 @@ PROVED (standard axioms only; proofs in
 - `xTsoHandler_mfence`: MFENCE iff `XWeakStep s (.fence t) s'`.
 
 **SC → x86-TSO embedding**
-- `sc_to_tso_handler`: any SC handler step embeds into a TSO handler step from the
-  `xembed`-lifted state.  Together with `sb_mfence_forbidden`, this sharpens the contrast
-  between SC and TSO at the per-command level.
+- `sc_to_tso_handler` embeds each SC handler step into a TSO handler step
+  with the same command and reply and empty buffers at both endpoints.
 -/
 
 @[expose] public section
@@ -59,7 +58,7 @@ theorem dataToBytes_length (n : Nat) (data : Fin n → UInt8) :
     (dataToBytes n data).length = n :=
   Proofs.dataToBytes_length n data
 
-/-- `bytesToReadResult` and `readResultToBytes` are mutually inverse at `nt = 0`. -/
+/-- Converting a tag-free read result to bytes and back recovers the original result. -/
 theorem readResult_roundtrip (n : Nat) (r : V2.ReadResult n 0) :
     bytesToReadResult (readResultToBytes n r) (readResultToBytes_length n r) = r :=
   Proofs.readResult_roundtrip n r
@@ -133,12 +132,9 @@ theorem xTsoHandler_mfence (t : Tid) (s s' : XState Tid) :
 
 /-- Any SC handler step embeds into an x86-TSO handler step from the `xembed`-lifted state.
 
-This is the per-command analogue of `of_sc_x`: for every command and reply the SC model
-supports, the TSO model (from the embedded state) supports it too.  The `xembed` map
-threads all buffers empty; stores are flushed immediately in the proof.
-
-**Contrast**: `sb_mfence_forbidden` from `Silmaril.X86.MemoryModel.Tso.Thms` shows that
-TSO can admit executions the SC handler cannot, sharpening the asymmetry. -/
+The proof flushes each store immediately. In the MFENCE case, `h` supplies
+an SC fence step that preserves memory, and `xembed` gives the issuing thread
+the empty buffer required by `XStep.fence`. -/
 theorem sc_to_tso_handler (t : Tid)
     (cmd : V2.Cmd x86Config) (m m' : Mem) (reply : V2.Reply x86Config cmd)
     (h : scHandler t cmd m reply m') :
