@@ -309,7 +309,43 @@ QUERY_CASES: list[CaseSpec] = [
     qcase("q.upd.compound_ops", "paths_updates", "Compound assignment +=, -=, *=, //= (#9836)", "(.a += 2) | (.b -= 1) | (.c *= 3) | (.d //= 9)", '{"a":1,"b":5,"c":2,"d":null}'),
     qcase("q.upd.non_path_err", "paths_updates", "Non-path expression in path(...) raises runtime error (#9836)", "path(. + 1)", "1"),
 
+    # --- recursive_descent (#9848; bounded by defaultValueDepth := 256 and defaultCallFuel := 64) ---
+    qcase("q.rec.dotdot_select", "recursive_descent", "Recursive descent .. with select (#9848)", '[.. | select(type == "number")]', '{"a":[1,{"b":2}]}'),
+    qcase("q.rec.preorder", "recursive_descent", "Pre-order DFS traversal [..] (#9848)", "[..]", '{"a":[1,2]}'),
+    qcase("q.rec.path_dotdot", "recursive_descent", "path(..) enumerates pre-order container/leaf paths (#9848)", "[path(..)]", '{"a":[1,2]}'),
+    qcase("q.rec.update_select", "recursive_descent", "(.. | select(...)) |= ... recursive update (#9848)", '(.. | select(type == "number")) |= . + 10', '{"a":[1,{"b":2}],"c":"hi"}'),
+    qcase("q.rec.del_select", "recursive_descent", "del(.. | select(. == null)) recursive deletion (#9848)", "del(.. | select(. == null))", '{"a":1,"b":null,"c":[1,null,2]}'),
+    qcase("q.rec.recurse_1", "recursive_descent", "recurse(f) linked-structure traversal (#9848)", "[recurse(.next? | select(. != null)) | .v]", '{"v":1,"next":{"v":2,"next":{"v":3}}}'),
+    qcase("q.rec.recurse_2", "recursive_descent", "recurse(f; cond) conditional iteration (#9848)", "[recurse(. + 1; . <= 4)]", "1"),
+    qcase(
+        "q.rec.call_fuel_diverge",
+        "recursive_descent",
+        "recurse(f; cond) depth > 64 exceeds Lean defaultCallFuel := 64 (diverges from jq 1.8.1)",
+        "[recurse(. + 1; . <= 70)] | length",
+        "1",
+        query_core="diverges",
+        divergence_reason="recurse(f)/recurse(f; cond) is bounded by defaultCallFuel := 64 for total evaluation; exceeding fuel returns EvalError.callDepthExceeded.",
+    ),
+    qcase(
+        "q.rec.depth_bound_diverge",
+        "recursive_descent",
+        ".. container nesting > 256 exceeds Lean defaultValueDepth := 256 (diverges from jq 1.8.1)",
+        '[.. | select(type == "number")]',
+        "[" * 260 + "42" + "]" * 260,
+        query_core="diverges",
+        divergence_reason=".. / recurse container DFS is bounded by defaultValueDepth := 256 for total evaluation; deeper leaves are not visited.",
+    ),
+
     # --- unsupported_query (explicitly deferred in Formats.Jq) ---
+    qcase(
+        "q.unsup.module_decl",
+        "unsupported_query",
+        "Module declaration module {};",
+        "module {}; .",
+        "1",
+        query_core="unsupported",
+        divergence_reason="module/import/include are explicitly rejected with ParseError.unsupported in Formats.Jq.",
+    ),
     qcase(
         "q.unsup.label_break",
         "unsupported_query",
@@ -345,15 +381,6 @@ QUERY_CASES: list[CaseSpec] = [
         '{"a":10}',
         query_core="unsupported",
         divergence_reason="/= and %= remain explicitly rejected with ParseError.unsupported (#9836).",
-    ),
-    qcase(
-        "q.unsup.recurse_dotdot",
-        "unsupported_query",
-        "Recursive descent ..",
-        "[.. | select(type == \"number\")]",
-        '{"a":[1,{"b":2}]}',
-        query_core="unsupported",
-        divergence_reason="Recursive descent (..) is deferred in Formats.Jq core slice.",
     ),
     qcase(
         "q.unsup.string_interp",
