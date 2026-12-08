@@ -7,6 +7,7 @@
 | `Silmaril.Markup.Html` | `htmlRel`, `htmlParserObj`: the single `ParserObj` for the bounded HTML parser `Silmaril.Parse.Html.parse?` |
 | `Silmaril.Markup.WebTiles` | `htmlResourceParser`: the HTML instance of the generic Web Tiles typed-resource API in `Formats` |
 | `Silmaril.Markup.Compare` | The XML/HTML comparison below |
+| `Silmaril.Markup.Compare.Portable` | A portable HTML fragment subset on which the bounded and browser parsers provably agree |
 
 Neither `Formats` nor `Parse` imports the other, and no region imports `Markup`.
 
@@ -76,6 +77,55 @@ implicit browser nodes diverging from XML, bounded HTML agreeing in a `body`
 fragment, and unsupported table, raw-text, foreign-content, and fragment
 contexts.
 
+## A portable fragment subset: parametric HTML/browser agreement
+
+`Silmaril.Markup.Compare.Portable` proves agreement between the bounded parser
+`Silmaril.Parse.Html.parse?` and the modelled browser parser
+`Silmaril.Parse.Html.Browser.parseBytes (.fragment ctx)` for a whole grammar,
+not for listed inputs. Neither parser is changed and no parser is added.
+
+The grammar is a `Tree` (text, or an element with a name and children, no
+attributes) with a syntactic membership test `Fragment`, which mentions
+neither parser:
+
+* element names are `SafeTag`s: an ASCII lowercase letter, then ASCII lowercase
+  letters, digits or `-`, and not one of `bodyRuleNames`, the names the
+  modelled "in body" insertion mode treats with a rule of its own (taken from
+  the browser parser's own lists: `p`, `div`, `li`, formatting, void, heading,
+  raw-text, table, `select`, `template`, `html`, `body` and the rest). `span`,
+  `abbr`, `kbd` and custom elements such as `x-card` qualify;
+* text is non-empty and contains no `<`, `&`, CR or U+0000;
+* no two texts are adjacent siblings.
+
+`render` writes every element as `<name>…</name>` and `serialize` encodes the
+result as UTF-8. For every `Fragment ts` and every context `ctx` with
+`Browser.fragmentContextSupported ctx` (the "in body" contexts, `body` among
+them), `Portable.Thms` proves
+
+* `html_parse?_serialize` and `browser_parseBytes_serialize`: the exact parser
+  outputs `htmlNodes ts` and `browserNodes ts`;
+* `htmlProj_eq`, `browserProj_eq`: both project to `plainList ts`;
+* `fragmentMeet_serialize_iff`: `fragmentMeet ctx` has exactly the result
+  `plainList ts` on `serialize ts`, hence `fragmentMeet_supports`,
+  `sameResultAt_serialize` and `fragmentMeet_deterministic`;
+* `htmlBrowserComparison_serialize`: the comparison reports `.agree`.
+
+The proofs follow the parsers' code: the bounded parser's fuel, the browser's
+UTF-8 decoding, newline preprocessing and tokenizer (tag-name states, data
+state), and its tree builder through the node arena (insertion into the current
+node, text merging, "any other start tag" and "any other end tag" steps, an
+empty list of active formatting elements). An invariant that children have
+larger arena ids than their parent makes the read-back fuel irrelevant.
+
+Scope. This is a statement about the two parsers in this repository. It is not
+a conformance proof for real browsers, for the full HTML syntax, for the
+document context or for XHTML. Outside `Fragment` the parsers do differ
+(case folding, character references, attributes, misnesting repair, void and
+special elements, adjacent text in the source). The document context is not
+covered because the browser adds `html`, `head` and `body` and drops leading
+whitespace there, while the bounded parser has no document mode; XHTML would
+need a separate proof about the XML parser.
+
 ## Proved
 
 * `agree_iff_agree?`: an executable check decides agreement.
@@ -105,8 +155,9 @@ contexts.
 
 ## Limits
 
-Agreement is not proved for a syntactic class of byte strings. It is decided
-per input (`agree?`) and witnessed on the inputs above. Neither parser is a
+XML/HTML agreement is not proved for a syntactic class of byte strings. It is
+decided per input (`agree?`) and witnessed on the inputs above. HTML/browser
+agreement is proved for the portable subset above. Neither parser is a
 conforming HTML parser: there is no tree builder, no insertion modes, no
 character references, and no foreign-content (SVG/MathML) integration in HTML.
 SVG is read only as XML (`Xml.Adapter.svgRel_eq_relMap`).
