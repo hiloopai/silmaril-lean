@@ -316,14 +316,35 @@ inductive GateState where
   | open
   deriving DecidableEq, Repr
 
+/-- Policy for the final pending event in a debounce window.
+
+- `flushAll`: the last pending event always delivers at its deadline
+  (default; matches Vega v5.30.0 `vega-util/debounce.js` where
+  `setTimeout` fires before the trace ends)
+- `noFlush`: pending events at trace end are discarded (models a strict
+  online stream that never reaches a quiescent state) -/
+inductive DebouncePolicy where
+  /-- Last pending event delivers at deadline (Vega default). -/
+  | flushAll
+  /-- Pending events at trace end are discarded. -/
+  | noFlush
+  deriving DecidableEq, Repr
+
 variable {P : Type} in
 /-- Apply throttle to timed events.
 
 Matches Vega v5.30.0 `EventStream.js`: strict `(t - last) > pause`
 comparison with initial `lastEmitTime = -1`, ensuring the first event
-always passes.  Uses delivery times for timing decisions. -/
+always passes.  Uses delivery times for timing decisions.
+
+**Explicit zero.**  With `windowNanos = 0`, the strict `> 0` comparison
+suppresses same-delivery-time events after the first.  This matches
+Vega's behavior when the user writes `{0}` explicitly: the throttle
+operator IS in the pipeline with `Date.now()` strict `> 0`.
+
+Negative windows are the identity (operator is effectively absent). -/
 def applyThrottle (events : List (TimedEvent P)) (windowNanos : Int) : List (TimedEvent P) :=
-  if windowNanos ≤ 0 then events
+  if windowNanos < 0 then events
   else go events (-1 : Int) []
 where
   go : List (TimedEvent P) → Int → List (TimedEvent P) → List (TimedEvent P)
@@ -339,21 +360,37 @@ variable {P : Type} in
 
 Each event schedules a delivery at `deliveryTime + windowNanos`.
 If a new event arrives (by delivery time) before the scheduled deadline,
-the pending delivery is cancelled and a new one is scheduled.  The final
-pending event fires at its deadline (finite horizon).
+the pending delivery is cancelled and a new one is scheduled.  The
+`policy` parameter controls the final pending event:
+
+- `flushAll` (default): the last pending event delivers at its deadline
+  (finite horizon; matches Vega's `setTimeout` semantics)
+- `noFlush`: pending events at trace end are discarded
+
+**Explicit zero.**  With `windowNanos = 0`, the debounce operator IS
+in the pipeline: each event schedules delivery at `deliveryTime + 0`
+(a scheduled callback at delay 0).  Successive events at the same
+delivery time cancel each other; only the last event in a burst with
+a gap of `> 0` to the next delivers.
+
+Negative windows are the identity (operator is effectively absent).
 
 The delivered events have their delivery times set to the debounce
 deadline, so downstream operators see the delayed delivery. -/
-def applyDebounce (events : List (TimedEvent P)) (windowNanos : Int) : List (TimedEvent P) :=
-  if windowNanos ≤ 0 then events
+def applyDebounce (events : List (TimedEvent P)) (windowNanos : Int)
+    (policy : DebouncePolicy := .flushAll) : List (TimedEvent P) :=
+  if windowNanos < 0 then events
   else go events []
 where
   go : List (TimedEvent P) → List (TimedEvent P) → List (TimedEvent P)
   | [], acc => acc.reverse
   | [te], acc =>
-    -- Last event: deliver at deadline (finite horizon)
-    let deadline := te.deliveryTime.ticks + windowNanos
-    (⟨te.event, ⟨deadline⟩⟩ :: acc).reverse
+    -- Last event: apply policy
+    match policy with
+    | .flushAll =>
+      let deadline := te.deliveryTime.ticks + windowNanos
+      (⟨te.event, ⟨deadline⟩⟩ :: acc).reverse
+    | .noFlush => acc.reverse
   | te :: next :: rest, acc =>
     let deadline := te.deliveryTime.ticks + windowNanos
     -- Next event arrives strictly after deadline → timer fires, deliver
@@ -451,8 +488,12 @@ def evalStream
     ⟨filtered, out.consumeEffects⟩
   | .throttleStream inner params =>
     let out := evalStream inner trace evalFilter
-    let throttled := applyThrottle out.deliveries params.throttleNanos
-    let debounced := applyDebounce throttled params.debounceNanos
+    let throttled := match params.throttleNanos with
+      | some w => applyThrottle out.deliveries w
+      | none => out.deliveries
+    let debounced := match params.debounceNanos with
+      | some w => applyDebounce throttled w
+      | none => throttled
     ⟨debounced, out.consumeEffects⟩
   | .consumeStream inner =>
     let out := evalStream inner trace evalFilter

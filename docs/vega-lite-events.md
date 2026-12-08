@@ -29,7 +29,7 @@ for the core `SelectionDef` and `SelectionType` types.
 | Event theorems | [`Events.Thms`](../Silmaril/Formats/VegaLite/Events/Thms.lean) | String round-trips, injectivity, throttle invariants |
 | Trace semantics | [`Events.Trace.Defs`](../Silmaril/Formats/VegaLite/Events/Trace/Defs.lean) | Raw events, **timed events**, traces, stream evaluation with **delivery times**, **consume effects** |
 | Trace theorems | [`Events.Trace.Thms`](../Silmaril/Formats/VegaLite/Events/Trace/Thms.lean) | Order preservation, empty-trace identity, embedding agreement |
-| Trace tests | [`Events.Tests`](../Silmaril/Formats/VegaLite/Events/Tests.lean) | 21 test groups with worked trace examples |
+| Trace tests | [`Events.Tests`](../Silmaril/Formats/VegaLite/Events/Tests.lean) | 25 test groups with worked trace examples |
 
 All modules are in the `Formats` region
 ([`regions.toml`](../regions.toml): deps `Prelude`, `Semantics`, `Numeric`,
@@ -88,10 +88,14 @@ consume  := "!"
 ```
 
 **Print coverage:** `EventSelector.print` renders the full string form.
-**Parse coverage:** `EventStream.parse` parses the core grammar with
-typed errors (`SelectorParseError`).  Merge/between bracket syntax
-returns `unsupportedSyntax`; use the `EventStream.merge`/`.between`
-constructors directly for those forms.
+**Parse coverage:** `EventStream.parse` parses the full string grammar
+with typed errors (`SelectorParseError`), including:
+- Bracket-aware recursive merge: `[click, keydown, mousemove]`
+- Between/gate: `[mousedown, mouseup] > mousemove`
+- Consume wrapping: `click!` → `.consumeStream (.selector ...)`
+- VL interval default: `[pointerdown, window:pointerup] > window:pointermove!`
+- Throttle/debounce pipeline: `click{100}` → `.throttleStream (.selector ...)`
+- Nested brackets (recursive descent with fuel bound)
 
 ### Object form (Vega JSON)
 
@@ -134,13 +138,21 @@ datetime formalization.  This bridges naturally to the VL datetime system:
 
 | Concern | Vega runtime | Formalization |
 | --- | --- | --- |
-| Timestamp precision | JavaScript `Date.now()` -> millisecond | `DatetimeInterop.Nanoseconds` (nanosecond) |
-| Throttle/debounce intervals | Milliseconds | Stored as `Nat` (ms); bridge via `* 1_000_000` to nanos |
+| Timestamp precision | JavaScript `Date.now()` → millisecond | `DatetimeInterop.Nanoseconds` (nanosecond) |
+| Throttle/debounce intervals | Milliseconds | Stored as `Option Nat` (ms); bridge via `* 1_000_000` to nanos |
 | Timer intervals | Milliseconds | Same bridge |
 | Pre-epoch events | Supported | Negative tick values; `checkPreEpoch` from Datetime module |
+| **No modifier vs explicit 0** | Absent vs `{0}` | `none` = identity (operator absent); `some 0` = strict `> 0` |
+| **Init `-1`** | ms in `Date.now()` space | Nanos in tick space; `-1` means "before any event" in both models |
 
 The `ThrottleParams.throttleNanos` and `.debounceNanos` conversions
-bridge millisecond intervals to nanosecond differences for trace evaluation.
+return `Option Int`: `none` when no modifier was specified (operator absent
+from pipeline), `some nanos` when explicitly set (including explicit 0).
+
+**DebouncePolicy.** The `applyDebounce` function accepts a `DebouncePolicy`
+parameter (default `.flushAll`): `.flushAll` delivers the last pending event
+at its deadline (matches Vega's `setTimeout`); `.noFlush` discards pending
+events at trace end (strict online model).
 
 ---
 
@@ -282,18 +294,25 @@ duplicated here.  This module provides the event delivery pipeline only.
 | 9 | Timer generation | 3 | Interval, zero, empty trace |
 | 10 | Embedding/projection | 3 | Round-trip identity |
 | 11 | Mark type round-trips | 3 | Parse . print for mark types |
-| 12 | Throttle param bridge | 4 | Millisecond -> nanosecond conversion |
+| 12 | Throttle param bridge (Option) | 8 | `Option Nat` → `Option Int` nanos; `none` vs `some 0` |
 | 13 | Selection condition structure | 1 | Boolean combinator construction |
-| 14 | Selector print | 6 | String form rendering |
+| 14 | Selector print | 8 | String form rendering; explicit zero `{0}` |
 | 15 | Consume effects | 3 | preventDefault + stopPropagation generation |
 | 16 | Delivery time visibility | 1 | Debounce shifts delivery time via .throttleStream wrapper |
 | 17 | Throttle init -1 boundary | 2 | Small vs large timestamp behavior |
-| 18 | Selector string parser | 9 | Parse with typed errors; throttle→.throttleStream pipeline |
+| 18 | Selector string parser | 10 | Typed errors; throttle→.throttleStream; explicit zero `{0}` |
+| 18a | Bracket parser: merge | 2 | `[click, keydown]` → `.merge`; three-way merge |
+| 18b | Bracket parser: between | 2 | `[mousedown, mouseup] > mousemove`; VL interval default |
+| 18c | Bracket parser: consume | 2 | `click!` → `.consumeStream`; `click{100}!` pipeline |
 | 19 | Merge (no dedup) | 2 | Same event via two branches → 2 deliveries |
 | 20 | Explicit tie fixtures | 4 | Per-construct registration order; open-before-close at ties |
 | 21 | StreamOutput helpers | 2 | events extraction, empty output |
+| 22 | DebouncePolicy | 4 | `.flushAll` vs `.noFlush`; burst with gap |
+| 23 | Explicit zero debounce | 2 | `windowNanos = 0` suppresses same-time, passes distinct |
+| 24 | Independent between constructs | 1 | Two independent gates don't interfere |
+| 25 | Parsed between + evalStream | 1 | VL interval default parse → eval integration |
 
-Total: 75+ assertions, all checked by `example` (kernel reduction) or
+Total: 90+ assertions, all checked by `example` (kernel reduction) or
 `#guard` (interpreter evaluation).
 
 ---
@@ -321,7 +340,7 @@ Total: 75+ assertions, all checked by `example` (kernel reduction) or
 | **Extended selection definition** | **Current** | All VL selection options |
 | **Embedding/projection** | **Current** | Proved round-trip |
 | **Selector string print** | **Current** | Full grammar coverage |
-| **Selector string parse** | **Current** | Core grammar with typed errors |
+| **Selector string parse** | **Current** | Full grammar: bracket merge/between, consume, recursive |
 | **Delivery time model** | **Current** | `TimedEvent` with separate delivery time |
 | **Stream output model** | **Current** | `StreamOutput` with deliveries + effects |
 | **Vega expression evaluation** | **Deferred** | No expression parser |
