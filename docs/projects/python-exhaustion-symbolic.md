@@ -44,7 +44,8 @@ The exhausted example keeps an actual heap/global write, an undefined target
 slot 99, a resume slot, and an outer `whileSuffix`. The existing runner consumes
 the exhaustion reply, finishes the outer suffix, retests its guard, then yields
 the retained outer value. The nested-resumption theorem is kernel reflexivity,
-not native evaluation. Controls reject invalid and live cursors, show that the
+not native evaluation. It concerns the explicitly constructed suspended frame;
+it does not prove that this frame is reachable from compiler/admission output. Controls reject invalid and live cursors, show that the
 slot write would fail even though exhaustion succeeds without writing it, and
 show the actual invalid-cursor performer error remains a runner failure.
 
