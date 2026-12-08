@@ -34,6 +34,17 @@ theorem exists_entry (host : HostSemantics Unit) : Instantiate .spec host coreSt
 theorem instantiate_inv {host : HostSemantics Unit} {c : Config Unit}
     (h : Instantiate .spec host coreStore source [.func 0] c) : c = entry := Proofs.instantiate_inv h
 
+/-- Local callout inversion also applies at a defined caller's allocated store. -/
+theorem callout_step_iff (R : NativeResult → Prop) (D : Prop) (s : Store Unit) (f : Frame)
+    (hf : s.funcs[0]? = some hostFunction) (d : Config Unit) :
+    Step .spec (coreHost R D) (callout s f) d ↔
+      (∃ r, R r ∧ d = resultAt s f r.toCore) ∨ (D ∧ d = callout s f) := Proofs.callout_step_iff R D s f hf d
+
+theorem result_admin_inj {a b : Result} (h : a.toAdmin = b.toAdmin) : a = b := Proofs.result_admin_inj h
+
+theorem runtime_result_inj : Function.Injective Silmaril.Wasm.Execution.Runtime.Result.toCore :=
+  Proofs.runtime_result_inj
+
 /-- Retains real host-divergence self-steps and every admitted raw numeric reply. -/
 theorem parked_step_iff (R : NativeResult → Prop) (D : Prop) (d : Config Unit) :
     Step .spec (coreHost R D) parked d ↔

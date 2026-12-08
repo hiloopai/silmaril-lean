@@ -29,9 +29,9 @@ open Silmaril.Wasm.Execution.Core Silmaril.Wasm.SingleThreaded.Det
     exact hd
   · exact False.elim (quiet_frame_exit ha hx)
 
- theorem frame_label_inv {H : Type} {s : Store H} {f : Frame} {body : List Admin} {d : Config H}
-    (h : Step .spec Reflection.targetHost ⟨s, f, [.frame 0 f [.label 0 [] body]]⟩ d) :
-    ∃ s' f' code, Step .spec Reflection.targetHost ⟨s, f, [.label 0 [] body]⟩ ⟨s', f', code⟩ ∧
+ theorem frame_label_inv {H : Type} {host : HostSemantics H} {s : Store H} {f : Frame} {body : List Admin} {d : Config H}
+    (h : Step .spec host ⟨s, f, [.frame 0 f [.label 0 [] body]]⟩ d) :
+    ∃ s' f' code, Step .spec host ⟨s, f, [.label 0 [] body]⟩ ⟨s', f', code⟩ ∧
       d = ⟨s', f, [.frame 0 f' code]⟩ := by
   rcases h.frame_inv with hi | ⟨out, hx, _⟩
   · exact hi

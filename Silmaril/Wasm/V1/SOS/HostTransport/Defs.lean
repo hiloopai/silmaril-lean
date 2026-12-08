@@ -20,6 +20,12 @@ def coreHost (R : NativeResult → Prop) (D : Prop) : HostSemantics Unit := fun 
   | .returned after r => after = s ∧ ∃ q, R q ∧ r = q.toCore
   | .diverged => D
 
+/-- The same imported host function can occur in an extended allocated store. -/
+def hostFunction : FuncInst Unit := ⟨V1.FuncType.toDefType ⟨[], []⟩, {}, .host ()⟩
+def callout (s : Store Unit) (f : Frame) : Config Unit :=
+  ⟨s, f, [.ref (.func 0), .callRefType (V1.FuncType.toDefType ⟨[], []⟩)]⟩
+def resultAt (s : Store Unit) (f : Frame) (r : Result) : Config Unit := ⟨s, f, r.toAdmin⟩
+
 /-- The input store genuinely contains the supplied imported host, at address zero. -/
 def nativeStore : V1.Execution.Store Unit := { funcs := [.host ⟨[], []⟩ ()] }
 def limeStore : Silmaril.Wasm.Lime1.Execution.Store Unit := nativeStore.mapCode V1.Func.toLime

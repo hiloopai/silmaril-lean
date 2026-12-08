@@ -93,6 +93,25 @@ open Silmaril.Wasm.Execution.Core
     · exact .callRefHostDiv (vs := []) (ps := .nil) (rs := .nil) (by trivial) rfl
         (Validation.Expand.iff.mpr (V1.FuncType.toDefType_expand ⟨[], []⟩)) rfl rfl ⟨rfl, hd⟩
 
+ theorem callout_step_iff (R : NativeResult → Prop) (D : Prop) (s : Store Unit) (f : Frame)
+    (hf : s.funcs[0]? = some hostFunction) (d : Config Unit) :
+    Step .spec (coreHost R D) (callout s f) d ↔
+      (∃ r, R r ∧ d = resultAt s f r.toCore) ∨ (D ∧ d = callout s f) := by
+  constructor
+  · intro h
+    obtain ⟨vs₁, vs₂, ps, rs, hv, _, _, ho⟩ := h.callRef_host_inv (vs := [])
+      (a := 0) (fi := hostFunction) (hh := ()) (by trivial) hf rfl
+    obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hv.symm
+    rcases ho with ⟨s', res, ⟨_, hstore, r, hr, he⟩, hd⟩ | ⟨⟨_, hd⟩, he⟩
+    · subst s' res
+      exact .inl ⟨r, hr, hd⟩
+    · exact .inr ⟨hd, he⟩
+  · rintro (⟨r, hr, rfl⟩ | ⟨hd, rfl⟩)
+    · exact .callRefHost (vs := []) (ps := .nil) (rs := .nil) (by trivial) hf
+        (Validation.Expand.iff.mpr (V1.FuncType.toDefType_expand ⟨[], []⟩)) rfl rfl ⟨rfl, rfl, r, hr, rfl⟩
+    · exact .callRefHostDiv (vs := []) (ps := .nil) (rs := .nil) (by trivial) hf
+        (Validation.Expand.iff.mpr (V1.FuncType.toDefType_expand ⟨[], []⟩)) rfl rfl ⟨rfl, hd⟩
+
  theorem result_admin_inj {a b : Result} (h : a.toAdmin = b.toAdmin) : a = b := by
   have hf := congrArg Silmaril.Wasm.SingleThreaded.Det.fnv h
   cases a <;> cases b <;>
