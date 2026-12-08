@@ -295,7 +295,8 @@ theorem eval_builtin_eq (env : Env V) (name : String) (args : List Expr) (v : V)
       | some (.mk fnName params body capVars capFuncs) =>
         let selfClosure := FuncClosure.mk fnName params body capVars capFuncs
         let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
-        (bindFuncArgsFuel defaultCallFuel env params args calleeBase v).bind fun calleeEnv =>
+        (bindFuncArgsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val)
+          env params args calleeBase v).bind fun calleeEnv =>
           evalFuel (defaultCallFuel - 1) calleeEnv body v
       | none =>
         match args with
@@ -403,7 +404,8 @@ theorem eval_builtin_eq (env : Env V) (name : String) (args : List Expr) (v : V)
     eval env (.builtin name args) v =
       let selfClosure := FuncClosure.mk fnName params body capVars capFuncs
       let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
-      (bindFuncArgsFuel defaultCallFuel env params args calleeBase v).bind
+      (bindFuncArgsWith (fun _ _ cEnv b val => evalFuel (defaultCallFuel - 1) cEnv b val)
+        env params args calleeBase v).bind
         (fun calleeEnv => evalFuel (defaultCallFuel - 1) calleeEnv body v) := by
   rw [eval_builtin_eq, h]
 
@@ -433,23 +435,27 @@ theorem eval_builtin_eq (env : Env V) (name : String) (args : List Expr) (v : V)
         (evalFuel fuel env rhs v).bind (fun b => evalBinOpVal .add a b)) := by
   cases fuel <;> rfl
 
-@[jq_eval] theorem bindFuncArgsFuel_nil_step (fuel : Nat) (callerEnv calleeEnv : Env V) (v : V) :
-    bindFuncArgsFuel fuel callerEnv [] [] calleeEnv v = Outcome.pure calleeEnv := by
-  cases fuel <;> rfl
+@[jq_eval] theorem bindFuncArgsWith_nil_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (callerEnv calleeEnv : Env V) (v : V) :
+    bindFuncArgsWith invokeFn callerEnv [] [] calleeEnv v = Outcome.pure calleeEnv := rfl
 
-@[jq_eval] theorem bindFuncArgsFuel_val_step (fuel : Nat) (callerEnv calleeEnv : Env V)
+@[jq_eval] theorem bindFuncArgsWith_val_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (callerEnv calleeEnv : Env V)
     (vname : String) (ps : List Param) (argExpr : Expr) (rest : List Expr) (v : V) :
-    bindFuncArgsFuel fuel callerEnv (.val vname :: ps) (argExpr :: rest) calleeEnv v =
-      (evalFuel fuel callerEnv argExpr v).bind (fun u =>
-        bindFuncArgsFuel fuel callerEnv ps rest (calleeEnv.bind vname u) v) := by
-  cases fuel <;> rfl
+    bindFuncArgsWith invokeFn callerEnv (.val vname :: ps) (argExpr :: rest) calleeEnv v =
+      (evalWithCall invokeFn callerEnv argExpr v).bind (fun u =>
+        bindFuncArgsWith invokeFn callerEnv ps rest (calleeEnv.bind vname u) v) := rfl
 
-@[jq_eval] theorem bindFuncArgsFuel_filter_step (fuel : Nat) (callerEnv calleeEnv : Env V)
+@[jq_eval] theorem bindFuncArgsWith_filter_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (callerEnv calleeEnv : Env V)
     (pname : String) (ps : List Param) (argExpr : Expr) (rest : List Expr) (v : V) :
-    bindFuncArgsFuel fuel callerEnv (.filter pname :: ps) (argExpr :: rest) calleeEnv v =
-      bindFuncArgsFuel fuel callerEnv ps rest
-        (calleeEnv.bindFilterParam pname argExpr callerEnv) v := by
-  cases fuel <;> rfl
+    bindFuncArgsWith invokeFn callerEnv (.filter pname :: ps) (argExpr :: rest) calleeEnv v =
+      bindFuncArgsWith invokeFn callerEnv ps rest
+        (calleeEnv.bindFilterParam pname argExpr callerEnv) v := rfl
+
+@[jq_eval] theorem evalWithCall_lit_step
+    (invokeFn : String → Nat → Env V → Expr → V → Outcome V) (env : Env V) (l : Literal) (v : V) :
+    evalWithCall invokeFn env (.lit l) v = Outcome.pure (evalLiteral l) := rfl
 
 @[jq_eval] theorem evalObjEntries_nil_step (env : Env V) (v : V)
     (partials : List (List (String × V))) :
