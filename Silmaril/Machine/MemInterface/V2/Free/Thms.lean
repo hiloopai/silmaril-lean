@@ -110,8 +110,12 @@ theorem freeInterpHom_unique {A : MonadImpl I} (f : ImplHom (freeMonadImpl I) A)
     letI : MonadInterface I A.Monad := ⟨A.perform⟩
     @interp_unique_monad I A.Monad A.instMonad A.instLawful ⟨A.perform⟩
       (η := fun R m => f.map R m)
-      (h_pure := fun a => f.isMonadMorphism.pure_comm a)
-      (h_bind := fun m g => f.isMonadMorphism.bind_comm m g)
+      (h_pure := fun a =>
+          @IsMonadMorphism.pure_comm (freeMonadImpl I).Monad A.Monad
+            (freeMonadImpl I).instMonad A.instMonad f.map f.isMonadMorphism _ a)
+      (h_bind := fun m g =>
+          @IsMonadMorphism.bind_comm (freeMonadImpl I).Monad A.Monad
+            (freeMonadImpl I).instMonad A.instMonad f.map f.isMonadMorphism _ _ m g)
       (h_perform := fun c => by
           have := f.perform_comm c
           simp only [freeMonadImpl] at this
