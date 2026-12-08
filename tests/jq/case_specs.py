@@ -279,15 +279,32 @@ QUERY_CASES: list[CaseSpec] = [
         divergence_reason="Lean.Json.parse rejects duplicate object keys (exit 5) instead of jq 1.8.1 last-wins.",
     ),
 
-    # --- unsupported_query (explicitly deferred in Formats.Jq PR #9676) ---
+    # --- def_scoped (limited scoped def, #9757; bounded call-depth fuel := 64) ---
+    qcase("q.def.basic", "def_scoped", "Zero-arity scoped def (#9757)", "def inc: . + 1; inc", "5"),
+    qcase("q.def.arity_overload", "def_scoped", "Arity overloading f/0 vs f/1 (#9757)", "def f: . + 1; def f($x): . + $x; [f, f(10)]", "5"),
+    qcase("q.def.closure_lexical", "def_scoped", "Lexical closure captures outer binding across shadowing (#9757)", "10 as $k | def addk: . + $k; 99 as $k | addk", "5"),
+    qcase("q.def.filter_param", "def_scoped", "Call-by-name filter parameter f (#9757)", "def twice(f): f | f; twice(. * 2)", "3"),
+    qcase("q.def.val_param_stream", "def_scoped", "Call-by-value generator parameter $x (#9757)", "def add($x): . + $x; [add(1, 2)]", "10"),
+    qcase("q.def.bounded_recursion", "def_scoped", "Bounded recursion within defaultCallFuel := 64 (#9757)", "def fact: if . <= 1 then 1 else . * ((. - 1) | fact) end; fact", "5"),
     qcase(
-        "q.unsup.def",
+        "q.def.fuel_limit_diverge",
+        "def_scoped",
+        "Recursion depth > 64 exceeds Lean bounded defaultCallFuel (diverges from upstream jq 1.8.1)",
+        "def countdown: if . <= 0 then 0 else (. - 1) | countdown end; countdown",
+        "70",
+        query_core="diverges",
+        divergence_reason="Scoped def uses bounded call-depth fuel (defaultCallFuel := 64) for total evaluation; depth > 64 returns EvalError.callDepthExceeded instead of upstream jq 1.8.1 recursion.",
+    ),
+
+    # --- unsupported_query (explicitly deferred in Formats.Jq) ---
+    qcase(
+        "q.unsup.label_break",
         "unsupported_query",
-        "User-defined filter def",
-        "def inc: . + 1; inc",
-        "5",
+        "Non-local control flow label/break",
+        "label $out | (1, break $out, 2)",
+        "null",
         query_core="unsupported",
-        divergence_reason="def is explicitly rejected with ParseError.unsupported in Formats.Jq core slice.",
+        divergence_reason="label/break is explicitly rejected with ParseError.unsupported in Formats.Jq.",
     ),
     qcase(
         "q.unsup.update_assign",
