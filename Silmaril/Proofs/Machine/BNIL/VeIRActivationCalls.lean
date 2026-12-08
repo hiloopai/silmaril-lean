@@ -75,7 +75,7 @@ private theorem ExprFrameReady.atEmptyEntry {blocks : Blocks} {setup : VeIR.Outp
     {slots first cap base : Nat} {vars : Array (Option UInt64)} {out : VeIR.Output} {frame : VeIRCore.Frame}
     (point : AtPoint blocks out frame) (opened : OpenPoint out) (pool : ConstantsDeclared out)
     (firstSlot : out.firstLocalSlot = first) (cache : out.localValues = {})
-    (fixed : RuntimeFixed setup layout slots first cap frame.state)
+    (fixed : ActivationFixed setup layout slots first cap frame.state)
     (locals : LocalsMatch frame.state base vars) :
     ExprFrameReady blocks setup layout slots first cap base vars out frame :=
   ⟨point, opened, pool, firstSlot, fixed, locals, emptyCacheMatches cache, emptyCacheOlder cache⟩
@@ -234,7 +234,7 @@ theorem veir_enterExpanded_steps {blocks : Blocks} {setup body : VeIR.Output} {m
     (argPoint : AtPoint blocks s start) (pool : ConstantsDeclared s) (firstSlot : s.firstLocalSlot = first)
     (allocatedPool : ConstantsDeclared allocated) (allocatedFirst : allocated.firstLocalSlot = first)
     (constantPrefix : body.constantDecls.toList <+: setup.constantDecls.toList)
-    (fixed : RuntimeFixed setup layout slots first capacity start.state)
+    (fixed : ActivationFixed setup layout slots first capacity start.state)
     (emitted : (VeIR.enter activation refs).run s = .ok ((), t)) :
     ∃ sourceFrame opened dest fuel out, entry p id words = .ok sourceFrame ∧
       Steps blocks mod.returnCount start fuel ⟨dest, 0, out⟩ ∧
@@ -293,13 +293,13 @@ theorem veir_directCall_steps {blocks : Blocks} {setup body : VeIR.Output} {mod 
     (phi : sourceBlockLocals cfg.frame block = .ok vars)
     (statement : block.body[cfg.frame.index]? = some (.call dst child args))
     (saved : List (CallContinuation blocks first)) (stack : CallStackMatches blocks first start.state base cfg.stack saved)
-    (memory : MemoryMatches layout cfg.state.memory start.state)
-    (trace : Array (Nat × MemEvent)) (events : TraceMatches capacity trace start.state)
+    (memory : ActivationMemory layout cfg.state.memory start.state)
+    (trace : Array (Nat × MemEvent)) (events : ActivationTrace capacity trace start.state)
     (built : (activationStatement p id base depth ancestors (.call dst child args)).run s = .ok (PUnit.unit, t))
     (extension : OutputExtends t body) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (.returned _ _) => False
       | .ok (.next next) => ∃ (activation : VeIR.Instance) (entryOutput named lowered : VeIR.Output)
           (continuation : CallContinuation blocks first),
@@ -308,7 +308,7 @@ theorem veir_directCall_steps {blocks : Blocks} {setup body : VeIR.Output} {mod 
         continuation.base = base ∧ continuation.output = t ∧
         ExprFrameReady blocks setup layout slots first capacity activation.base next.frame.vars entryOutput out ∧
         CallStackMatches blocks first out.state activation.base next.stack (continuation :: saved) ∧
-        MemoryMatches layout next.state.memory out.state ∧ TraceMatches capacity trace out.state ∧
+        ActivationMemory layout next.state.memory out.state ∧ ActivationTrace capacity trace out.state ∧
         (∀ (b : Buffer) (i : Nat), i < first → backingCell out.state b i = backingCell start.state b i) ∧
         first ≤ activation.base ∧ activation.base + activation.locals ≤ slots ∧
         Nonempty (ActivationEntryPlan p child (base + dst) continuation.label (id :: ancestors) body first
@@ -416,18 +416,18 @@ theorem veir_returnToCaller_steps {blocks : Blocks} {setup body : VeIR.Output} {
     (isReturn : cfg.stack = (caller, dst) :: rest)
     (continuation : CallContinuation blocks first) (saved : List (CallContinuation blocks first))
     (stack : CallStackMatches blocks first start.state base cfg.stack (continuation :: saved))
-    (memory : MemoryMatches layout cfg.state.memory start.state)
-    (trace : Array (Nat × MemEvent)) (events : TraceMatches capacity trace start.state)
+    (memory : ActivationMemory layout cfg.state.memory start.state)
+    (trace : Array (Nat × MemEvent)) (events : ActivationTrace capacity trace start.state)
     (built : (activationTerminator p fn id base (continuation.base + dst) depth ancestors site continuation.label
       cfg.frame.pc (.ret e)).run s = .ok (PUnit.unit, t)) (extension : OutputExtends t body) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (.returned _ _) => False
       | .ok (.next next) =>
         ExprFrameReady blocks setup layout slots first capacity continuation.base next.frame.vars continuation.output out ∧
         CallStackMatches blocks first out.state continuation.base next.stack saved ∧
-        MemoryMatches layout next.state.memory out.state ∧ TraceMatches capacity trace out.state ∧
+        ActivationMemory layout next.state.memory out.state ∧ ActivationTrace capacity trace out.state ∧
         ∀ (b : Buffer) (i : Nat), i < first → backingCell out.state b i = backingCell start.state b i := by
   have stackHead : CallStackMatches blocks first start.state base ((caller, dst) :: rest) (continuation :: saved) :=
     isReturn ▸ stack
@@ -478,19 +478,19 @@ theorem veir_tailCall_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : 
     (phi : sourceBlockLocals cfg.frame block = .ok vars)
     (endOfBody : block.body[cfg.frame.index]? = none) (term : block.term = .tailCall child args)
     (saved : List (CallContinuation blocks first)) (stack : CallStackMatches blocks first start.state base cfg.stack saved)
-    (memory : MemoryMatches layout cfg.state.memory start.state)
-    (trace : Array (Nat × MemEvent)) (events : TraceMatches capacity trace start.state)
+    (memory : ActivationMemory layout cfg.state.memory start.state)
+    (trace : Array (Nat × MemEvent)) (events : ActivationTrace capacity trace start.state)
     (built : (activationTerminator p fn id base result depth ancestors site ret cfg.frame.pc (.tailCall child args)).run s =
       .ok (PUnit.unit, t)) (extension : OutputExtends t body) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (.returned _ _) => False
       | .ok (.next next) => ∃ (activation : VeIR.Instance) (entryOutput lowered : VeIR.Output),
         (VeIR.lowerActivation p child result ret (id :: ancestors) depth).run s = .ok (activation, lowered) ∧
         ExprFrameReady blocks setup layout slots first capacity activation.base next.frame.vars entryOutput out ∧
         CallStackMatches blocks first out.state activation.base next.stack saved ∧
-        MemoryMatches layout next.state.memory out.state ∧ TraceMatches capacity trace out.state ∧
+        ActivationMemory layout next.state.memory out.state ∧ ActivationTrace capacity trace out.state ∧
         (∀ (b : Buffer) (i : Nat), i < first → backingCell out.state b i = backingCell start.state b i) ∧
         first ≤ activation.base ∧ activation.base + activation.locals ≤ slots ∧
         Nonempty (ActivationEntryPlan p child result ret (id :: ancestors) body first activation blocks next.frame
@@ -561,19 +561,19 @@ theorem veir_rootReturn_steps {blocks : Blocks} {setup body : VeIR.Output} {mod 
     (found : cfg.frame.func.blocks.find? (·.label == cfg.frame.pc) = some block)
     (phi : sourceBlockLocals cfg.frame block = .ok vars)
     (endOfBody : block.body[cfg.frame.index]? = none) (term : block.term = .ret e) (root : cfg.stack = [])
-    (memory : MemoryMatches layout cfg.state.memory start.state)
-    (trace : Array (Nat × MemEvent)) (events : TraceMatches capacity trace start.state)
+    (memory : ActivationMemory layout cfg.state.memory start.state)
+    (trace : Array (Nat × MemEvent)) (events : ActivationTrace capacity trace start.state)
     (built : (activationTerminator p fn id base result depth ancestors site ret cfg.frame.pc (.ret e)).run s =
       .ok (PUnit.unit, t)) (extension : OutputExtends t body)
     (dest : VeIRCore.Block) (mapped : blocks[ret]? = some dest) (noArgs : dest.args = []) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (.next _) => False
       | .ok (.returned word state) => out.block = dest ∧ out.index = 0 ∧
-          RuntimeFixed setup layout slots first capacity out.state ∧
-          backingCell out.state .arena result = some word ∧ MemoryMatches layout state.memory out.state ∧
-          TraceMatches capacity trace out.state ∧
+          ActivationFixed setup layout slots first capacity out.state ∧
+          backingCell out.state .arena result = some word ∧ ActivationMemory layout state.memory out.state ∧
+          ActivationTrace capacity trace out.state ∧
           ∀ (b : Buffer) (i : Nat), i ≠ result → backingCell out.state b i = backingCell start.state b i := by
   have resultFits : result < slots := by omega
   obtain ⟨fuel, out, ran, observed⟩ := veir_activationRet_steps env ready slice fits e valid p fn id depth cfg.frame.pc

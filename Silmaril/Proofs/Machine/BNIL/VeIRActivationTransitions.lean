@@ -13,17 +13,17 @@ open Silmaril.Machine.BNIL VeIRCore
 
 /-- An activation boundary packages its static cursor and the state it
     describes so that the source-fuel induction can change both. -/
-@[expose] def ActivationRelated (p : Program) (setup body : VeIR.Output) (blocks : Blocks)
+@[expose] def ActivationRelated (p : Program) (calls : List Invocation) (setup body : VeIR.Output) (blocks : Blocks)
     (layout : MemoryLayout) (slots first capacity invocation rootResult : Nat) (rootLabel : String)
     (src : SourceConfig) (target : VeIRCore.Frame) : Prop :=
   ∃ position saved trace vars,
-    ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
+    ActivationStateMatches p calls setup body blocks layout slots first capacity invocation rootResult rootLabel
       src target position saved trace vars
 
-/-- The return slots occupy the interval between runtime bookkeeping and
-    the first local slot. Only the current invocation may write its result. -/
+/-- Successful activation steps frame the trap flag and the other invocation
+    results, including when the memory runtime updates its own arena cells. -/
 @[expose] def ReturnSlotsFramed (first result : Nat) (before after : VeIRCore.State) : Prop :=
-  ∀ i, VeIR.firstReturnSlot ≤ i → i < first → i ≠ result →
+  ∀ i, (i = VeIR.trapSlot ∨ VeIR.firstReturnSlot ≤ i) → i < first → i ≠ result →
     backingCell after .arena i = backingCell before .arena i
 
 theorem ReturnSlotsFramed.trans {first result : Nat} {a b c : VeIRCore.State}
@@ -33,22 +33,22 @@ theorem ReturnSlotsFramed.trans {first result : Nat} {a b c : VeIRCore.State}
 
 /-- Reconstruct the exact source successor after an assignment at the current
     cursor, including normalization of locals at the next instruction. -/
-theorem veir_assignmentTransition_steps {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
+theorem veir_assignmentTransition_steps {calls : List Invocation} {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
     {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity invocation rootResult : Nat} {rootLabel : String} {tag : UInt64}
     {cfg : SourceConfig} {start : VeIRCore.Frame} {position : ActivationPosition p body blocks first cfg.frame}
     {saved : List (CallContinuation blocks first)} {trace : Array (Nat × MemEvent)} {vars : Array (Option UInt64)}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (before : ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
+    (before : ActivationStateMatches p calls setup body blocks layout slots first capacity invocation rootResult rootLabel
       cfg start position saved trace vars)
     (dst : Nat) (e : Expr) (statement : position.block.body[cfg.frame.index]? = some (.assign dst e))
     (bound : dst < vars.size) (valid : e.validate vars.size = .ok ())
     (traceBelow : VeIR.traceCountSlot < first) (invocationBelow : VeIR.invocationSlot < first) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (.returned _ _) => False
-      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
+      | .ok (.next next) => ActivationRelated p calls setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
           ReturnSlotsFramed first rootResult start.state out.state := by
   obtain ⟨t, built, cursor, extension, _, _⟩ := position.statementAt _ statement before.ready.openBlock
   have fits : position.instance_.base + vars.size ≤ slots := before.localCount ▸ before.localEnd
@@ -69,7 +69,7 @@ theorem veir_assignmentTransition_steps {p : Program} {setup body : VeIR.Output}
     have normalized : sourceBlockLocals nextFrame next.block = .ok nextVars := by
       simp [sourceBlockLocals, nextFrame]
     exact ⟨⟨next, saved, trace, nextVars, ⟨normalized, size, ready, before.localStart, before.localEnd,
-      before.stackCursors, callers, memory, events, before.sourceEvents,
+      before.stackCursors, callers, memory, events, before.sourceEvents, before.traceTags,
       (reserved .arena _ invocationBelow).trans before.invocationCell⟩⟩, fun i _ hi _ => reserved .arena i hi⟩
 
 /-- The active locals lie below the current allocation frontier, including
@@ -82,7 +82,7 @@ theorem ActivationPosition.frontier {p : Program} {body : VeIR.Output} {blocks :
     position.blockPlan.openBlock position.cursor
   exact Nat.le_trans position.blockPlan.frontier extension.nextSlot
 
-private theorem ActivationEntryPlan.related
+private theorem ActivationEntryPlan.related {calls : List Invocation}
     {p : Program} {setup body : VeIR.Output} {blocks : Blocks} {layout : MemoryLayout}
     {slots first capacity invocation rootResult id result : Nat} {rootLabel ret : String} {ancestors : List Nat}
     {instance_ : VeIR.Instance} {cfg : SourceConfig} {opened : VeIR.Output} {out : VeIRCore.Frame}
@@ -93,15 +93,15 @@ private theorem ActivationEntryPlan.related
     (lower : first ≤ instance_.base) (upper : instance_.base + instance_.locals ≤ slots)
     (cursors : ActivationPositions p body blocks first rootResult rootLabel result ret cfg.stack saved)
     (callers : CallStackMatches blocks first out.state instance_.base cfg.stack saved)
-    (memory : MemoryMatches layout cfg.state.memory out.state) (events : TraceMatches capacity trace out.state)
-    (sourceEvents : trace.map Prod.snd = cfg.state.trace)
+    (memory : ActivationMemory layout cfg.state.memory out.state) (events : ActivationTrace capacity trace out.state)
+    (sourceEvents : trace.map Prod.snd = cfg.state.trace) (traceTags : IndexedTraceTags calls trace)
     (invocationCell : backingCell out.state .arena VeIR.invocationSlot = some invocation.toUInt64) :
-    ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel cfg out := by
+    ActivationRelated p calls setup body blocks layout slots first capacity invocation rootResult rootLabel cfg out := by
   obtain ⟨position, _, resultEq, retEq, _, instanceEq, outputEq, blockEq⟩ := entry.position entry.lookupFirst
   have count : cfg.frame.vars.size = position.plan.fn.locals := position.localCount
   have sameLocals : position.plan.fn.locals = instance_.locals := by
     rw [← count, entry.localCount, ← entry.activation.localCount]
-  refine ⟨position, saved, trace, cfg.frame.vars, ⟨?_, count, ?_, ?_, ?_, ?_, ?_, memory, events, sourceEvents, invocationCell⟩⟩
+  refine ⟨position, saved, trace, cfg.frame.vars, ⟨?_, count, ?_, ?_, ?_, ?_, ?_, memory, events, sourceEvents, traceTags, invocationCell⟩⟩
   · rw [blockEq]
     exact entry.normalizedLocals validated
   · simpa only [instanceEq, outputEq] using ready
@@ -112,13 +112,13 @@ private theorem ActivationEntryPlan.related
 
 /-- Enter the actual emitted direct callee and save the caller cursor that
     resumes at the instruction after the call. -/
-theorem veir_directCallTransition_steps {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
+theorem veir_directCallTransition_steps {calls : List Invocation} {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
     {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity invocation rootResult : Nat} {rootLabel : String} {tag : UInt64}
     {cfg : SourceConfig} {start : VeIRCore.Frame} {position : ActivationPosition p body blocks first cfg.frame}
     {saved : List (CallContinuation blocks first)} {trace : Array (Nat × MemEvent)} {vars : Array (Option UInt64)}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (before : ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
+    (before : ActivationStateMatches p calls setup body blocks layout slots first capacity invocation rootResult rootLabel
       cfg start position saved trace vars)
     (dst callee : Nat) (args : List Expr) (statement : position.block.body[cfg.frame.index]? = some (.call dst callee args))
     (bound : dst < vars.size) (valid : ∀ e ∈ args, e.validate vars.size = .ok ())
@@ -126,9 +126,9 @@ theorem veir_directCallTransition_steps {p : Program} {setup body : VeIR.Output}
     (traceBelow : VeIR.traceCountSlot < first) (invocationBelow : VeIR.invocationSlot < first) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (.returned _ _) => False
-      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
+      | .ok (.next next) => ActivationRelated p calls setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
           ReturnSlotsFramed first rootResult start.state out.state := by
   obtain ⟨t, built, cursor, extension, _, _⟩ := position.statementAt _ statement before.ready.openBlock
   have frontier : position.instance_.base + vars.size ≤ position.output.nextSlot := before.localCount ▸ position.frontier
@@ -150,7 +150,7 @@ theorem veir_directCallTransition_steps {p : Program} {setup body : VeIR.Output}
         ready, stack, memory, events, reserved, lower, upper, ⟨childEntry⟩⟩ := after
       let caller : Silmaril.Machine.BNIL.Frame := {cfg.frame with index := cfg.frame.index + 1, vars := vars}
       let savedPos := position.advance (next := caller) t rfl rfl rfl (before.localCount.trans position.localCount.symm) cursor
-      refine ⟨childEntry.related validated ready lower upper ?_ stack memory events before.sourceEvents
+      refine ⟨childEntry.related validated ready lower upper ?_ stack memory events before.sourceEvents before.traceTags
         ((reserved .arena _ invocationBelow).trans before.invocationCell), fun i _ hi _ => reserved .arena i hi⟩
       have cursors := ActivationPositions.cons (dst := dst) (continuation := continuation) savedPos
         baseEq.symm outputEq.symm (by change cfg.frame.index + 1 ≠ 0; omega) before.stackCursors
@@ -158,13 +158,13 @@ theorem veir_directCallTransition_steps {p : Program} {setup body : VeIR.Output}
 
 /-- Enter a tail callee while retaining the caller stack and original return
     destination. -/
-theorem veir_tailCallTransition_steps {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
+theorem veir_tailCallTransition_steps {calls : List Invocation} {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
     {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity invocation rootResult : Nat} {rootLabel : String} {tag : UInt64}
     {cfg : SourceConfig} {start : VeIRCore.Frame} {position : ActivationPosition p body blocks first cfg.frame}
     {saved : List (CallContinuation blocks first)} {trace : Array (Nat × MemEvent)} {vars : Array (Option UInt64)}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (before : ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
+    (before : ActivationStateMatches p calls setup body blocks layout slots first capacity invocation rootResult rootLabel
       cfg start position saved trace vars)
     (callee : Nat) (args : List Expr) (last : position.block.body[cfg.frame.index]? = none)
     (term : position.block.term = .tailCall callee args)
@@ -173,9 +173,9 @@ theorem veir_tailCallTransition_steps {p : Program} {setup body : VeIR.Output} {
     (invocationBelow : VeIR.invocationSlot < first) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (.returned _ _) => False
-      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
+      | .ok (.next next) => ActivationRelated p calls setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
           ReturnSlotsFramed first rootResult start.state out.state := by
   have built := position.terminatorAt last
   have pcEq : position.block.label = cfg.frame.pc :=
@@ -198,7 +198,7 @@ theorem veir_tailCallTransition_steps {p : Program} {setup body : VeIR.Output} {
     | ok child =>
       simp only [evaluated, bind, Except.bind, entered, pure, Except.pure] at after ⊢
       obtain ⟨activation, opened, lowered, _, ready, stack, memory, events, reserved, lower, upper, ⟨childEntry⟩⟩ := after
-      exact ⟨childEntry.related validated ready lower upper before.stackCursors stack memory events before.sourceEvents
+      exact ⟨childEntry.related validated ready lower upper before.stackCursors stack memory events before.sourceEvents before.traceTags
         ((reserved .arena _ invocationBelow).trans before.invocationCell), fun i _ hi _ => reserved .arena i hi⟩
 
 /-- Returning updates the suspended frame's local array without changing its
@@ -250,26 +250,26 @@ private theorem CallStackMatches.topBounds {blocks : Blocks} {first base dst : N
 
 /-- A completed root activation reaches the designated continuation with
     the result, byte memory and ordered trace of the source execution. -/
-structure ActivationReturned (setup : VeIR.Output) (blocks : Blocks) (layout : MemoryLayout)
+structure ActivationReturned (calls : List Invocation) (setup : VeIR.Output) (blocks : Blocks) (layout : MemoryLayout)
     (slots first capacity rootResult : Nat) (rootLabel : String)
     (word : UInt64) (state : Silmaril.Machine.BNIL.State) (out : VeIRCore.Frame) : Prop where
   block : blocks[rootLabel]? = some out.block
   index : out.index = 0
-  fixed : RuntimeFixed setup layout slots first capacity out.state
+  fixed : ActivationFixed setup layout slots first capacity out.state
   value : backingCell out.state .arena rootResult = some word
-  memory : MemoryMatches layout state.memory out.state
-  events : ∃ trace, trace.map Prod.snd = state.trace ∧ TraceMatches capacity trace out.state
+  memory : ActivationMemory layout state.memory out.state
+  events : ∃ trace, trace.map Prod.snd = state.trace ∧ ActivationTrace capacity trace out.state ∧ IndexedTraceTags calls trace
 
 /-- Simulate a return at a concrete source cursor. A root return is observed
     at its invocation continuation. A nested return pops the exact caller
     cursor and restores its defined locals plus the callee's result. -/
-theorem veir_returnTransition_steps {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
+theorem veir_returnTransition_steps {calls : List Invocation} {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
     {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity invocation rootResult : Nat} {rootLabel : String} {tag : UInt64}
     {cfg : SourceConfig} {start : VeIRCore.Frame} {position : ActivationPosition p body blocks first cfg.frame}
     {saved : List (CallContinuation blocks first)} {trace : Array (Nat × MemEvent)} {vars : Array (Option UInt64)}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (before : ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
+    (before : ActivationStateMatches p calls setup body blocks layout slots first capacity invocation rootResult rootLabel
       cfg start position saved trace vars)
     (e : Expr) (last : position.block.body[cfg.frame.index]? = none) (term : position.block.term = .ret e)
     (valid : e.validate vars.size = .ok ()) (traceBelow : VeIR.traceCountSlot < first)
@@ -278,10 +278,10 @@ theorem veir_returnTransition_steps {p : Program} {setup body : VeIR.Output} {bl
     (dest : VeIRCore.Block) (mapped : blocks[rootLabel]? = some dest) (noArgs : dest.args = []) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .error _ => AtTrap blocks out
-      | .ok (.returned word state) => ActivationReturned setup blocks layout slots first capacity rootResult rootLabel word state out ∧
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
+      | .ok (.returned word state) => ActivationReturned calls setup blocks layout slots first capacity rootResult rootLabel word state out ∧
           ReturnSlotsFramed first rootResult start.state out.state
-      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
+      | .ok (.next next) => ActivationRelated p calls setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
           ReturnSlotsFramed first rootResult start.state out.state := by
   have built := position.terminatorAt last
   have pcEq : position.block.label = cfg.frame.pc :=
@@ -307,7 +307,7 @@ theorem veir_returnTransition_steps {p : Program} {setup body : VeIR.Output} {bl
     | ok word =>
       rw [value] at after
       obtain ⟨label, index, fixed, read, memory, events, other⟩ := after
-      exact ⟨⟨label.symm ▸ mapped, index, fixed, read, memory, trace, before.sourceEvents, events⟩,
+      exact ⟨⟨label.symm ▸ mapped, index, fixed, read, memory, trace, before.sourceEvents, events, before.traceTags⟩,
         fun i _ _ distinct => other .arena i distinct⟩
   | cons head rest =>
     obtain ⟨caller, dst⟩ := head
@@ -340,7 +340,7 @@ theorem veir_returnTransition_steps {p : Program} {setup body : VeIR.Output} {bl
         rw [← sliceEq, callerPos.localCount] at lower
         exact Nat.le_trans lower (by have := before.localEnd; omega)
       refine ⟨⟨nextPos, tail, trace, nextVars, ⟨normalized, nextCount, ?_, ?_, callerFit, tailCursors,
-        ?_, memory, events, before.sourceEvents, (reserved .arena _ invocationBelow).trans before.invocationCell⟩⟩,
+        ?_, memory, events, before.sourceEvents, before.traceTags, (reserved .arena _ invocationBelow).trans before.invocationCell⟩⟩,
         fun i _ hi _ => reserved .arena i hi⟩
       · simpa only [nextPos, ActivationPosition.replaceLocals, sliceEq, outputEq] using ready
       · simpa only [nextPos, ActivationPosition.replaceLocals, sliceEq] using callerSlots.1
@@ -348,22 +348,23 @@ theorem veir_returnTransition_steps {p : Program} {setup body : VeIR.Output} {bl
 
 /-- The actual explicit-trap terminator takes one target step to the trap
     block and reports the corresponding source semantic error. -/
-theorem veir_explicitTrapTransition_steps {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
+theorem veir_explicitTrapTransition_steps {calls : List Invocation} {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
     {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity invocation rootResult : Nat} {rootLabel : String} {tag : UInt64}
     {cfg : SourceConfig} {start : VeIRCore.Frame} {position : ActivationPosition p body blocks first cfg.frame}
     {saved : List (CallContinuation blocks first)} {trace : Array (Nat × MemEvent)} {vars : Array (Option UInt64)}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (before : ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
+    (before : ActivationStateMatches p calls setup body blocks layout slots first capacity invocation rootResult rootLabel
       cfg start position saved trace vars)
     (last : position.block.body[cfg.frame.index]? = none) (term : position.block.term = .trap) :
     sourceStep p layout tag cfg = .error "explicit trap" ∧
-      Steps blocks mod.returnCount start 1 ⟨trap, 0, start.state⟩ ∧ AtTrap blocks ⟨trap, 0, start.state⟩ := by
+      Steps blocks mod.returnCount start 1 ⟨trap, 0, start.state⟩ ∧ ActivationTrap blocks setup layout slots first capacity ⟨trap, 0, start.state⟩ := by
   have built := position.terminatorAt last
   rw [term] at built
-  exact ⟨veir_sourceStep_explicitTrap p layout tag cfg position.block vars position.lookup before.normalized last term,
-    veir_explicitTrap_steps env.assembly position.output position.blockPlan.after start p position.plan.fn position.id
+  refine ⟨veir_sourceStep_explicitTrap p layout tag cfg position.block vars position.lookup before.normalized last term, ?_⟩
+  obtain ⟨steps, stopped⟩ := veir_explicitTrap_steps env.assembly position.output position.blockPlan.after start p position.plan.fn position.id
       position.instance_.base position.result position.plan.bodyDepth position.ancestors position.plan.site position.ret
-      position.block.label built before.ready.point position.blockPlan.afterExt trap env.trapBlock env.trapArgs⟩
+      position.block.label built before.ready.point position.blockPlan.afterExt trap env.trapBlock env.trapArgs
+  exact ⟨steps, stopped, before.ready.fixed⟩
 
 end Silmaril.Proofs.Machine.BNIL.VeIRSound

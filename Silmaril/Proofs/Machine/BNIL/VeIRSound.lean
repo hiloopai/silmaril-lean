@@ -279,4 +279,47 @@ theorem veir_follow_sourceSteps {p : Program} {layout : MemoryLayout} {tag : UIn
 theorem veir_disjoint_slots (base count caller callee : Nat) (h : caller < count) :
     base + caller < (base + count) + callee := by omega
 
+/-- Static data from successful lowering. The front-end bounds and the
+    actual builder outputs are shared by the entry, activation and exit proofs. -/
+structure LoweringPlan (p : Program) (layout : MemoryLayout) (calls : List Invocation) (capacity : Nat)
+    (m : VeIRModule) (setup body : VeIR.Output) (refs : List Ref) : Prop where
+  layoutValid : layout.valid = true
+  programValid : p.validate = .ok ()
+  bytesFit : layout.totalSize < 2 ^ 63
+  traceFits : capacity * 3 < 2 ^ 60
+  callsFit : calls.length < 2 ^ 55
+  slotsFit : body.nextSlot < 2 ^ 60
+  resumesFit : body.resumes.size < 2 ^ 64
+  runtime : (VeIR.runtime p layout calls capacity).run
+    {firstLocalSlot := VeIR.firstReturnSlot + calls.length, nextSlot := VeIR.firstReturnSlot + calls.length} = .ok (refs, body)
+  header : (VeIR.header layout body.nextSlot capacity (if calls.isEmpty then "finish" else "invoke0")).run
+    {body with blocks := #[], localValues := {}} = .ok ((), setup)
+  assembly : VeIR.finishModule setup body refs.length = .ok m
+
+theorem veir_lower_plan (p : Program) (layout : MemoryLayout) (calls : List Invocation) (capacity : Nat)
+    (m : VeIRModule) (lowered : VeIR.lower p layout calls capacity = .ok m) :
+    ∃ setup body refs, LoweringPlan p layout calls capacity m setup body refs := by
+  unfold VeIR.lower at lowered
+  by_cases valid : layout.valid = true
+  · simp only [valid, ite_true] at lowered
+    by_cases fits : (decide (layout.totalSize < 2 ^ 63) && decide (capacity * 3 < 2 ^ 60) &&
+        decide (calls.length < 2 ^ 55)) = true
+    · simp only [fits, ite_true] at lowered
+      obtain ⟨unitValue, checked, todo⟩ := veir_except_bind_ok lowered
+      cases unitValue
+      obtain ⟨⟨refs, body⟩, runtime, todo⟩ := veir_except_bind_ok todo
+      by_cases small : (decide (body.nextSlot < 2 ^ 60) && decide (body.resumes.size < 2 ^ 64)) = true
+      · simp only [small, ite_true] at todo
+        obtain ⟨⟨headerValue, setup⟩, header, finished⟩ := veir_except_bind_ok todo
+        cases headerValue
+        obtain ⟨⟨bytes, trace⟩, invocations⟩ := by simpa only [Bool.and_eq_true, decide_eq_true_eq] using fits
+        obtain ⟨slots, resumes⟩ := by simpa only [Bool.and_eq_true, decide_eq_true_eq] using small
+        exact ⟨setup, body, refs, valid, checked, bytes, trace, invocations, slots, resumes, runtime, header, finished⟩
+      · simp only [small] at todo
+        cases todo
+    · simp only [fits] at lowered
+      cases lowered
+  · simp only [valid] at lowered
+    cases lowered
+
 end Silmaril.Proofs.Machine.BNIL.VeIRSound

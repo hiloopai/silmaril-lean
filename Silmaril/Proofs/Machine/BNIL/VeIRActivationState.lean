@@ -48,7 +48,7 @@ inductive ActivationPositions (p : Program) (body : VeIR.Output) (blocks : Block
 
 /-- The active and suspended source frames and the observable trial state
     agree with the flattened target at a source instruction boundary. -/
-structure ActivationStateMatches (p : Program) (setup body : VeIR.Output) (blocks : Blocks) (layout : MemoryLayout)
+structure ActivationStateMatches (p : Program) (calls : List Invocation) (setup body : VeIR.Output) (blocks : Blocks) (layout : MemoryLayout)
     (slots first capacity invocation rootResult : Nat) (rootLabel : String) (cfg : SourceConfig) (target : VeIRCore.Frame)
     (position : ActivationPosition p body blocks first cfg.frame) (saved : List (CallContinuation blocks first))
     (trace : Array (Nat × MemEvent)) (vars : Array (Option UInt64)) : Prop where
@@ -59,9 +59,10 @@ structure ActivationStateMatches (p : Program) (setup body : VeIR.Output) (block
   localEnd : position.instance_.base + position.plan.fn.locals ≤ slots
   stackCursors : ActivationPositions p body blocks first rootResult rootLabel position.result position.ret cfg.stack saved
   stackSlots : CallStackMatches blocks first target.state position.instance_.base cfg.stack saved
-  memory : MemoryMatches layout cfg.state.memory target.state
-  events : TraceMatches capacity trace target.state
+  memory : ActivationMemory layout cfg.state.memory target.state
+  events : ActivationTrace capacity trace target.state
   sourceEvents : trace.map Prod.snd = cfg.state.trace
+  traceTags : IndexedTraceTags calls trace
   invocationCell : backingCell target.state .arena VeIR.invocationSlot = some invocation.toUInt64
 
 /-- A newly entered activation starts at the exact emitted prefix for its

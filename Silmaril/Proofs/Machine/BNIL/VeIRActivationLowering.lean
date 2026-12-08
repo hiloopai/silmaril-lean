@@ -319,7 +319,7 @@ theorem veir_condEdge_suffix_steps {setup body : VeIR.Output} {mod : VeIRModule}
     (opensFalse : (VeIR.begin onFalse).run yesOut = .ok ((), noIn))
     (falseEdge : (VeIR.edge site fn base prev no).run noIn = .ok ((), t))
     (live : start.state.integer w1 cond = .ok bit)
-    (fixed : RuntimeFixed setup layout slots first capacity start.state)
+    (fixed : ActivationFixed setup layout slots first capacity start.state)
     (locals : LocalsMatch start.state base old) (isLocal : first ≤ base) (fits : base + old.size ≤ slots)
     (seen : Std.HashSet String) (checked : checkDefinitions mod.blocks = .ok seen)
     (header : VeIRCore.Block) (headerAt : mod.blocks[0]? = some header)
@@ -330,7 +330,7 @@ theorem veir_condEdge_suffix_steps {setup body : VeIR.Output} {mod : VeIRModule}
     let dest := if bit ≠ 0 then ifTrue.targetBlock else ifFalse.targetBlock
     let pairs := if bit ≠ 0 then ifTrue.pairs else ifFalse.pairs
     ∃ fuel out, Steps blocks mod.returnCount start fuel ⟨dest, 0, out⟩ ∧
-      LocalsMatch out base (applyPhiSlots old pairs old) ∧ RuntimeFixed setup layout slots first capacity out ∧
+      LocalsMatch out base (applyPhiSlots old pairs old) ∧ ActivationFixed setup layout slots first capacity out ∧
       (∀ (b : Buffer), b ≠ .arena → b ≠ .localInit → out.memory[b]? = start.state.memory[b]?) ∧
       ∀ (b : Buffer) (i : Nat), i < base ∨ base + old.size ≤ i → backingCell out b i = backingCell start.state b i := by
   obtain ⟨openFalseExt, openFalse⟩ := veir_begin_mono onFalse [] _ _ _ trivial opensFalse
@@ -378,6 +378,7 @@ private theorem word_open (base : Nat) (expr : Expr) : OpenEmit (VeIR.word base 
 theorem veir_callArgs_steps (blocks : Blocks) (returns base : Nat)
     (locals : Array (Option UInt64)) (body : VeIR.Output)
     (ready : VeIR.Output → VeIRCore.Frame → Prop) (liveBefore : VeIR.Output → Ref → Prop)
+    (trapped : VeIRCore.Frame → Prop)
     (opened : ∀ s frame, ready s frame → OpenPoint s)
     (liveMono : ∀ (s t : VeIR.Output), OutputExtends s t → ∀ r, liveBefore s r → liveBefore t r)
     (wordSteps : ∀ e s t r frame, e.validate locals.size = .ok () →
@@ -386,7 +387,7 @@ theorem veir_callArgs_steps (blocks : Blocks) (returns base : Nat)
         (∀ ref, liveBefore s ref → last.state.values[ref.name]? = frame.state.values[ref.name]?) ∧
         match eval locals e with
         | .ok v => ready t last ∧ last.state.integer w64 r = .ok v ∧ liveBefore t r
-        | .error _ => AtTrap blocks last)
+        | .error _ => trapped last)
     (args : List Expr) (refs : List Ref) (s t : VeIR.Output) (start : VeIRCore.Frame)
     (wellTyped : ∀ e ∈ args, e.validate locals.size = .ok ())
     (built : (args.mapM (VeIR.word base)).run s = .ok (refs, t))
@@ -395,7 +396,7 @@ theorem veir_callArgs_steps (blocks : Blocks) (returns base : Nat)
       (∀ ref, liveBefore s ref → out.state.values[ref.name]? = start.state.values[ref.name]?) ∧
       match args.mapM (eval locals) with
       | .ok words => ready t out ∧ refs.mapM (out.state.integer w64) = .ok words
-      | .error _ => AtTrap blocks out := by
+      | .error _ => trapped out := by
   induction args generalizing refs s start with
   | nil =>
     cases Except.ok.inj built
@@ -449,7 +450,7 @@ theorem veir_callEntry_steps {setup body : VeIR.Output} {mod : VeIRModule} {bloc
     (built : (VeIR.enter activation args).run s = .ok ((), t))
     (pool : ConstantsDeclared s) (constantPrefix : t.constantDecls.toList <+: setup.constantDecls.toList)
     (firstInBuilder : s.firstLocalSlot = first)
-    (fixed : RuntimeFixed setup layout slots first capacity start.state)
+    (fixed : ActivationFixed setup layout slots first capacity start.state)
     (isLocal : first ≤ activation.base) (fits : activation.base + activation.locals ≤ slots)
     (function : p.functions[target]? = some fn) (initialized : entry p target words = .ok sourceFrame)
     (params : activation.params = fn.params.map (activation.base + ·)) (size : activation.locals = fn.locals)
@@ -457,7 +458,7 @@ theorem veir_callEntry_steps {setup body : VeIR.Output} {mod : VeIRModule} {bloc
     (dest : VeIRCore.Block) (resolved : blocks[activation.entryBlock]? = some dest) (noArgs : dest.args = []) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel ⟨dest, 0, out⟩ ∧
       LocalsMatch out activation.base sourceFrame.vars ∧
-      RuntimeFixed setup layout slots first capacity out ∧ out.values = start.state.values ∧
+      ActivationFixed setup layout slots first capacity out ∧ out.values = start.state.values ∧
       (∀ (b : Buffer), b ≠ .arena → b ≠ .localInit → out.memory[b]? = start.state.memory[b]?) ∧
       ∀ (b : Buffer) (i : Nat), i < activation.base ∨ activation.base + activation.locals ≤ i →
         backingCell out b i = backingCell start.state b i := by
@@ -475,10 +476,10 @@ theorem veir_callEntry_steps {setup body : VeIR.Output} {mod : VeIRModule} {bloc
 
 /-- The logical source memory depends only on the byte buffers and their
     initialization cells. Slot stores do not affect it. -/
-theorem MemoryMatches.ofUnchangedBuffers {layout : MemoryLayout} {memory : Memory} {before after : VeIRCore.State}
-    (matching : MemoryMatches layout memory before)
+theorem ActivationMemory.ofUnchangedBuffers {layout : MemoryLayout} {memory : Memory} {before after : VeIRCore.State}
+    (matching : ActivationMemory layout memory before)
     (preserves : ∀ b : Buffer, b ≠ .arena → b ≠ .localInit → after.memory[b]? = before.memory[b]?) :
-    MemoryMatches layout memory after := by
+    ActivationMemory layout memory after := by
   intro i region found off bound
   have flags := preserves .byteInit (by decide) (by decide)
   have bytes := preserves (.region i) (by intro h; cases h) (by intro h; cases h)
@@ -486,11 +487,11 @@ theorem MemoryMatches.ofUnchangedBuffers {layout : MemoryLayout} {memory : Memor
 
 /-- A slot-only fragment preserves the trace when it leaves the reserved
     trace-count cell undisturbed. -/
-theorem TraceMatches.ofUnchangedBuffers {capacity : Nat} {tr : Array (Nat × MemEvent)} {before after : VeIRCore.State}
-    (matching : TraceMatches capacity tr before)
+theorem ActivationTrace.ofUnchangedBuffers {capacity : Nat} {tr : Array (Nat × MemEvent)} {before after : VeIRCore.State}
+    (matching : ActivationTrace capacity tr before)
     (trace : after.memory[Buffer.trace]? = before.memory[Buffer.trace]?)
     (count : backingCell after .arena VeIR.traceCountSlot = backingCell before .arena VeIR.traceCountSlot) :
-    TraceMatches capacity tr after := by
+    ActivationTrace capacity tr after := by
   refine ⟨matching.1, count.trans matching.2.1, ?_⟩
   intro k invocation ev entry
   simpa only [backingCell, trace] using matching.2.2 k invocation ev entry
@@ -569,7 +570,7 @@ theorem veir_assignment_steps {blocks : Blocks} {setup body : VeIR.Output} {mod 
           (∀ (b : Buffer), b ≠ .arena → b ≠ .localInit → out.state.memory[b]? = start.state.memory[b]?) ∧
           ∀ (b : Buffer) (i : Nat), i ≠ base + dst → backingCell out.state b i = backingCell start.state b i
       | .ok (.returned _ _) => False
-      | .error _ => AtTrap blocks out := by
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out := by
   simp only [activationStatement, StateT.run_bind] at built
   obtain ⟨⟨arg, evaluated⟩, emitted, writeRun⟩ := veir_except_bind_ok built
   obtain ⟨_, openEval⟩ := word_open base e _ _ _ ready.openBlock emitted
@@ -581,7 +582,7 @@ theorem veir_assignment_steps {blocks : Blocks} {setup body : VeIR.Output} {mod 
   | error _ =>
     rw [value] at result
     obtain ⟨label, index⟩ := result
-    exact ⟨fuel, atWrite, ran.steps, label ▸ env.trapBlock, index⟩
+    exact ⟨fuel, atWrite, ran.steps, ⟨label ▸ env.trapBlock, index⟩, env.fixedAfter ready.fixed ran memory⟩
   | ok word =>
     rw [value] at result
     obtain ⟨atResult, olderArg, w, width, live⟩ := result
@@ -626,10 +627,11 @@ theorem veir_callArgs_expression_steps {blocks : Blocks} {setup body : VeIR.Outp
       match args.mapM (eval vars) with
       | .ok words => ExprFrameReady blocks setup layout slots first capacity base vars t out ∧
           refs.mapM (out.state.integer w64) = .ok words
-      | .error _ => AtTrap blocks out := by
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out := by
   refine veir_callArgs_steps blocks mod.returnCount base vars body
     (ExprFrameReady blocks setup layout slots first capacity base vars)
-    (fun state ref => ExprNameBefore ref.name state.nextName) (fun _ _ ready => ready.openBlock)
+    (fun state ref => ExprNameBefore ref.name state.nextName)
+    (ActivationTrap blocks setup layout slots first capacity) (fun _ _ ready => ready.openBlock)
     (fun _ _ extension _ old => old.mono extension.nextName) ?_ args refs s t start valid built extension initial
   intro e before after ref frame valid emitted ext ready
   obtain ⟨fuel, out, ran, memory, observed⟩ := veir_word_steps env slice fits e valid ready ext emitted
@@ -638,7 +640,7 @@ theorem veir_callArgs_expression_steps {blocks : Blocks} {setup body : VeIR.Outp
   | error _ =>
     rw [evaluated] at observed
     obtain ⟨block, index⟩ := observed
-    exact ⟨block ▸ env.trapBlock, index⟩
+    exact ⟨⟨block ▸ env.trapBlock, index⟩, env.fixedAfter ready.fixed ran memory⟩
   | ok word =>
     rw [evaluated] at observed
     obtain ⟨next, older, w, bits, read⟩ := observed
@@ -679,12 +681,12 @@ theorem veir_activationCond_steps {setup body : VeIR.Output} {mod : VeIRModule} 
     (ifFalse : ActivationSuccessor fn site prev no blocks vars.size) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match eval vars test with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok bit =>
         let dest := if bit ≠ 0 then ifTrue.targetBlock else ifFalse.targetBlock
         let pairs := if bit ≠ 0 then ifTrue.pairs else ifFalse.pairs
         out.block = dest ∧ out.index = 0 ∧ LocalsMatch out.state base (applyPhiSlots vars pairs vars) ∧
-          RuntimeFixed setup layout slots first capacity out.state ∧
+          ActivationFixed setup layout slots first capacity out.state ∧
           (∀ (b : Buffer), b ≠ .arena → b ≠ .localInit → out.state.memory[b]? = start.state.memory[b]?) ∧
           ∀ (b : Buffer) (i : Nat), i < base ∨ base + vars.size ≤ i →
             backingCell out.state b i = backingCell start.state b i := by
@@ -710,7 +712,7 @@ theorem veir_activationCond_steps {setup body : VeIR.Output} {mod : VeIRModule} 
   | error _ =>
     rw [evaluated] at observed
     obtain ⟨label, index⟩ := observed
-    exact ⟨fuel, afterCond, ran.steps, label ▸ env.trapBlock, index⟩
+    exact ⟨fuel, afterCond, ran.steps, ⟨label ▸ env.trapBlock, index⟩, env.fixedAfter startTest.fixed ran memory⟩
   | ok bit =>
     rw [evaluated] at observed
     obtain ⟨atBranch, _, w, bits, read⟩ := observed
@@ -783,9 +785,9 @@ theorem veir_activationRet_steps {setup body : VeIR.Output} {mod : VeIRModule} {
     (destination : VeIRCore.Block) (mapped : blocks[ret]? = some destination) (noArgs : destination.args = []) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match eval vars e with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok word => out.block = destination ∧ out.index = 0 ∧
-          RuntimeFixed setup layout slots first capacity out.state ∧
+          ActivationFixed setup layout slots first capacity out.state ∧
           backingCell out.state .arena result = some word ∧
           (first ≤ result → backingCell out.state .localInit result = some 1) ∧
           (∀ (b : Buffer), b ≠ .arena → b ≠ .localInit → out.state.memory[b]? = start.state.memory[b]?) ∧
@@ -803,7 +805,7 @@ theorem veir_activationRet_steps {setup body : VeIR.Output} {mod : VeIRModule} {
   | error _ =>
     rw [evaluated] at observed
     obtain ⟨trapBlock, trapIndex⟩ := observed
-    exact ⟨fuel, atWrite, ran.steps, trapBlock ▸ env.trapBlock, trapIndex⟩
+    exact ⟨fuel, atWrite, ran.steps, ⟨trapBlock ▸ env.trapBlock, trapIndex⟩, env.fixedAfter ready.fixed ran memory⟩
   | ok word =>
     rw [evaluated] at observed
     obtain ⟨atResult, _, w, width, read⟩ := observed

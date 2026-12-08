@@ -416,22 +416,55 @@ structure AccessRequest where
     return (word, ⟨storeBytes src.memory request.address request.width request.endian word,
       src.trace.push ⟨tag, .store, request.address, request.width, word⟩⟩)
 
+theorem AccessRequest.effect_event {request : AccessRequest} {layout : MemoryLayout} {tag : UInt64}
+    {src next : Silmaril.Machine.BNIL.State} {word : UInt64} {event : MemEvent}
+    (ran : request.effect layout tag src = .ok (word, next)) (appended : next.trace = src.trace.push event) :
+    event.tag = tag ∧ event.width = request.width := by
+  unfold AccessRequest.effect at ran
+  simp only [bind, Except.bind, pure, Except.pure] at ran
+  cases check : checkAccess layout request.address request.width with
+  | error _ => simp [check] at ran
+  | ok _ =>
+    rw [check] at ran
+    cases payload : request.payload with
+    | none =>
+      simp only [payload] at ran
+      cases read : loadBytes src.memory request.address request.width request.endian with
+      | error _ => simp [read] at ran
+      | ok loaded =>
+        rw [read] at ran
+        have state := (Prod.mk.inj (Except.ok.inj ran)).2
+        rw [← state] at appended
+        have same := congrArg (fun tr : Array MemEvent => tr[src.trace.size]?) appended
+        simp only [Array.getElem?_push_size, Option.some.injEq] at same
+        rw [← same]
+        exact ⟨rfl, rfl⟩
+    | some value =>
+      simp only [payload] at ran
+      have state := (Prod.mk.inj (Except.ok.inj ran)).2
+      rw [← state] at appended
+      have same := congrArg (fun tr : Array MemEvent => tr[src.trace.size]?) appended
+      simp only [Array.getElem?_push_size, Option.some.injEq] at same
+      rw [← same]
+      exact ⟨rfl, rfl⟩
+
 /-- Agreement at a source instruction boundary, including the invocation
     index stored in the arena and attached to each encoded event. -/
-structure AccessMatches (layout : MemoryLayout) (capacity invocation : Nat)
+structure AccessMatches (calls : List Invocation) (layout : MemoryLayout) (capacity invocation : Nat)
     (src : Silmaril.Machine.BNIL.State) (st : VeIRCore.State) : Prop where
-  memory : MemoryMatches layout src.memory st
-  trace : ∃ events, events.map Prod.snd = src.trace ∧ TraceMatches capacity events st
+  memory : ActivationMemory layout src.memory st
+  trace : ∃ events, events.map Prod.snd = src.trace ∧ ActivationTrace capacity events st ∧ IndexedTraceTags calls events
   invocationSlot : backingCell st .arena VeIR.invocationSlot = some invocation.toUInt64
 
-private theorem AccessMatches.ofMemoryEq {layout : MemoryLayout} {capacity invocation : Nat}
+private theorem AccessMatches.ofMemoryEq {calls : List Invocation} {layout : MemoryLayout} {capacity invocation : Nat}
     {src : Silmaril.Machine.BNIL.State} {before after : VeIRCore.State}
-    (matching : AccessMatches layout capacity invocation src before) (same : after.memory = before.memory) :
-    AccessMatches layout capacity invocation src after := by
+    (matching : AccessMatches calls layout capacity invocation src before) (same : after.memory = before.memory) :
+    AccessMatches calls layout capacity invocation src after := by
   have cell (buf : Buffer) (i : Nat) : backingCell after buf i = backingCell before buf i := by
     simp only [backingCell, same]
-  obtain ⟨events, sourceTrace, bounded, count, trace⟩ := matching.trace
-  refine ⟨?_, ⟨events, sourceTrace, bounded, (cell _ _).trans count, ?_⟩, (cell _ _).trans matching.invocationSlot⟩
+  obtain ⟨events, sourceTrace, ⟨bounded, count, trace⟩, tags⟩ := matching.trace
+  refine ⟨?_, ⟨events, sourceTrace, ⟨bounded, (cell _ _).trans count, ?_⟩, tags⟩,
+    (cell _ _).trans matching.invocationSlot⟩
   · intro i region found off valid
     simpa only [cell] using matching.memory i region found off valid
   · intro k index ev found
@@ -460,26 +493,26 @@ structure AccessRuntime (blocks : Blocks) (setup : VeIR.Output) (layout : Memory
     (returns slots first capacity : Nat) (resumes : Array String) (access : VeIRCore.Block) : Prop where
   mapped : blocks["access"]? = some access
   signature : access.args = accessArguments
-  access_ok : ∀ (request : AccessRequest) resume label join invocation tag src next (before : VeIRCore.State) word
+  access_ok : ∀ (calls : List Invocation) (request : AccessRequest) resume label join invocation tag src next (before : VeIRCore.State) word
     (history : Array (Nat × MemEvent)),
     0 < request.width → request.width ≤ 8 →
     resumes[resume]? = some label → blocks[label]? = some join → join.args = [] →
-    RuntimeFixed setup layout slots first capacity before → AccessMatches layout capacity invocation src before →
-    history.map Prod.snd = src.trace → TraceMatches capacity history before →
+    ActivationFixed setup layout slots first capacity before → AccessMatches calls layout capacity invocation src before →
+    history.map Prod.snd = src.trace → ActivationTrace capacity history before →
     request.effect layout tag src = .ok (word, next) → next.trace.size ≤ capacity →
     ∃ fuel after, Steps blocks returns ⟨access, 0, (request.words resume).install before⟩ fuel ⟨join, 0, after⟩ ∧
-      RuntimeFixed setup layout slots first capacity after ∧ MemoryMatches layout next.memory after ∧
+      ActivationFixed setup layout slots first capacity after ∧ ActivationMemory layout next.memory after ∧
       backingCell after .arena VeIR.invocationSlot = some invocation.toUInt64 ∧
-      (∃ event, next.trace = src.trace.push event ∧ TraceMatches capacity (history.push (invocation, event)) after) ∧
+      (∃ event, next.trace = src.trace.push event ∧ ActivationTrace capacity (history.push (invocation, event)) after) ∧
       AccessSlotFrame before after ∧ backingCell after .arena VeIR.memoryResultSlot = some word
-  access_trap : ∀ (request : AccessRequest) resume label join invocation tag src (before : VeIRCore.State),
+  access_trap : ∀ (calls : List Invocation) (request : AccessRequest) resume label join invocation tag src (before : VeIRCore.State),
     0 < request.width → request.width ≤ 8 →
     resumes[resume]? = some label → blocks[label]? = some join → join.args = [] →
-    RuntimeFixed setup layout slots first capacity before → AccessMatches layout capacity invocation src before →
+    ActivationFixed setup layout slots first capacity before → AccessMatches calls layout capacity invocation src before →
     (match request.effect layout tag src with
      | .error _ => True
      | .ok (_, next) => capacity < next.trace.size) →
-    ∃ fuel after, Steps blocks returns ⟨access, 0, (request.words resume).install before⟩ fuel after ∧ AtTrap blocks after
+    ∃ fuel after, Steps blocks returns ⟨access, 0, (request.words resume).install before⟩ fuel after ∧ ActivationTrap blocks setup layout slots first capacity after
 
 /-- The compiler emits the access block only when some instruction reserves
     a continuation. Memory-free modules have no access contract to supply. -/
@@ -487,15 +520,15 @@ structure AccessRuntime (blocks : Blocks) (setup : VeIR.Output) (layout : Memory
     (returns slots first capacity : Nat) (resumes : Array String) : Prop :=
   0 < resumes.size → ∃ access, AccessRuntime blocks setup layout returns slots first capacity resumes access
 
-private theorem AccessMatches.afterWrite {layout : MemoryLayout} {capacity invocation first slot : Nat}
+private theorem AccessMatches.afterWrite {calls : List Invocation} {layout : MemoryLayout} {capacity invocation first slot : Nat}
     {word : UInt64} {src : Silmaril.Machine.BNIL.State} {before after : VeIRCore.State}
-    (matching : AccessMatches layout capacity invocation src before)
+    (matching : AccessMatches calls layout capacity invocation src before)
     (changed : WriteLocalMatches first slot word before after) (ordinary : VeIR.traceCountSlot < slot)
-    (aboveInvocation : VeIR.invocationSlot < slot) : AccessMatches layout capacity invocation src after := by
+    (aboveInvocation : VeIR.invocationSlot < slot) : AccessMatches calls layout capacity invocation src after := by
   have buffers (b : Buffer) (i : Nat) (arena : b ≠ .arena) (init : b ≠ .localInit) :
       backingCell after b i = backingCell before b i := by simp only [backingCell, changed.foreign b arena init]
-  obtain ⟨events, same, bounded, count, trace⟩ := matching.trace
-  refine ⟨?_, ⟨events, same, bounded, ?_, ?_⟩, ?_⟩
+  obtain ⟨events, same, ⟨bounded, count, trace⟩, tags⟩ := matching.trace
+  refine ⟨?_, ⟨events, same, ⟨bounded, ?_, ?_⟩, tags⟩, ?_⟩
   · intro i region found off bound
     have flags := buffers .byteInit ((layout.regions.take i).foldl (fun n r => n + r.size) 0 + off)
       (by decide) (by decide)
@@ -518,7 +551,7 @@ structure AccessStatementFrame (slot : Option Nat) (before after : VeIRCore.Stat
 /-- The projection simulates the access suffix of a load or store from its
     evaluated operand refs, using only the shared runtime's two contracts.
     Failed or overflowing accesses reach the trap before the continuation. -/
-theorem veir_memory_suffix_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+theorem veir_memory_suffix_steps {calls : List Invocation} {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
     {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap : VeIRCore.Block}
     {vars : Array (Option UInt64)} {s t : VeIR.Output} {start : VeIRCore.Frame}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
@@ -529,18 +562,19 @@ theorem veir_memory_suffix_steps {blocks : Blocks} {setup body : VeIR.Output} {m
     (kind : request.payload.isSome = !dst.isSome) (widthPos : 0 < request.width) (widthMax : request.width ≤ 8)
     (address payload : Ref) (addressValue : start.state.integer w64 address = .ok request.address)
     (dataValue : start.state.integer w64 payload = .ok (request.payload.getD 0))
-    (tag : UInt64) (src : Silmaril.Machine.BNIL.State) (agreement : AccessMatches layout capacity invocation src start.state)
+    (tag : UInt64) (tagAt : InvocationTag calls invocation tag)
+    (src : Silmaril.Machine.BNIL.State) (agreement : AccessMatches calls layout capacity invocation src start.state)
     (built : (VeIR.emitMemory (dst.map (base + ·)) request.width request.endian address payload).run s = .ok ((), t))
     (extension : OutputExtends t body) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match request.effect layout tag src with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (word, next) => if next.trace.size ≤ capacity then
           ExprFrameReady blocks setup layout slots first capacity base
             (dst.elim vars (fun i => vars.set! i (some word))) t out ∧
-          AccessMatches layout capacity invocation next out.state ∧
+          AccessMatches calls layout capacity invocation next out.state ∧
           AccessStatementFrame (dst.map (base + ·)) start.state out.state
-        else AtTrap blocks out := by
+        else ActivationTrap blocks setup layout slots first capacity out := by
   have allocated := (emitMemory_reserves _ _ _ _ _ s t ready.openBlock built).1.trans extension
   have notEmpty : 0 < body.resumes.size := by
     obtain ⟨tail, eq⟩ := allocated.resumes
@@ -560,8 +594,8 @@ theorem veir_memory_suffix_steps {blocks : Blocks} {setup body : VeIR.Output} {m
   have failure (bad : match request.effect layout tag src with
       | .error _ => True
       | .ok (_, next) => capacity < next.trace.size) :
-      ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧ AtTrap blocks out := by
-    obtain ⟨_, after, steps, trapped⟩ := runtime.access_trap request s.resumes.size (accessLabel s) join invocation tag
+      ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧ ActivationTrap blocks setup layout slots first capacity out := by
+    obtain ⟨_, after, steps, trapped⟩ := runtime.access_trap calls request s.resumes.size (accessLabel s) join invocation tag
       src start.state widthPos widthMax resume mapped args ready.fixed agreement bad
     exact ⟨_, after, enter.trans steps, trapped⟩
   have traceReserved : VeIR.traceCountSlot < VeIR.memoryResultSlot := by decide
@@ -572,12 +606,17 @@ theorem veir_memory_suffix_steps {blocks : Blocks} {setup body : VeIR.Output} {m
   | ok value =>
     obtain ⟨word, next⟩ := value
     by_cases enough : next.trace.size ≤ capacity
-    · obtain ⟨history, sourceTrace, traceMatch⟩ := agreement.trace
+    · obtain ⟨history, sourceTrace, traceMatch, tags⟩ := agreement.trace
       obtain ⟨_, after, stepped, fixed, memory, liveInvocation, ⟨event, appended, emitted⟩, frame, payload⟩ :=
-        runtime.access_ok request s.resumes.size (accessLabel s) join invocation tag src next start.state word history
+        runtime.access_ok calls request s.resumes.size (accessLabel s) join invocation tag src next start.state word history
           widthPos widthMax resume mapped args ready.fixed agreement sourceTrace traceMatch effect enough
-      have matching : AccessMatches layout capacity invocation next after :=
-        ⟨memory, ⟨history.push (invocation, event), by simp [sourceTrace, appended], emitted⟩, liveInvocation⟩
+      obtain ⟨actualTag, actualWidth⟩ := AccessRequest.effect_event effect appended
+      obtain ⟨call, looked, expectedTag⟩ := tagAt
+      have eventTag : IndexedEventTag calls invocation event :=
+        ⟨call, looked, actualTag.trans expectedTag, actualWidth ▸ widthPos, actualWidth ▸ widthMax⟩
+      have matching : AccessMatches calls layout capacity invocation next after :=
+        ⟨memory, ⟨history.push (invocation, event), by simp [sourceTrace, appended], emitted, tags.push eventTag⟩,
+          liveInvocation⟩
       have arrived : ExprFrameReady blocks setup layout slots first capacity base vars entered ⟨join, 0, after⟩ :=
         ⟨atJoin after, opened, pool, firstSlot.trans ready.firstSlot, fixed,
           frame.locals ready.locals ⟨by omega, by omega⟩,
@@ -622,7 +661,7 @@ theorem veir_memory_suffix_steps {blocks : Blocks} {setup body : VeIR.Output} {m
 
 /-- Compose operand evaluation with the runtime and the continuation. A
     store payload that traps never reaches the access runtime. -/
-theorem veir_access_operands_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+theorem veir_access_operands_steps {calls : List Invocation} {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
     {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap : VeIRCore.Block}
     {vars : Array (Option UInt64)} {s mid readyForAccess t : VeIR.Output} {start : VeIRCore.Frame}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
@@ -634,20 +673,21 @@ theorem veir_access_operands_steps {blocks : Blocks} {setup body : VeIR.Output} 
     (kind : value.isSome = !dst.isSome) (widthPos : 0 < width) (widthMax : width ≤ 8)
     (address payload : Ref) (addressValid : addr.validate vars.size = .ok ())
     (payloadValid : (accessPayloadExpr width value).validate vars.size = .ok ())
-    (tag : UInt64) (src : Silmaril.Machine.BNIL.State) (agreement : AccessMatches layout capacity invocation src start.state)
+    (tag : UInt64) (tagAt : InvocationTag calls invocation tag)
+    (src : Silmaril.Machine.BNIL.State) (agreement : AccessMatches calls layout capacity invocation src start.state)
     (addressRun : (VeIR.word base addr).run s = .ok (address, mid))
     (payloadRun : (VeIR.word base (accessPayloadExpr width value)).run mid = .ok (payload, readyForAccess))
     (built : (VeIR.emitMemory (dst.map (base + ·)) width endian address payload).run readyForAccess = .ok ((), t))
     (extension : OutputExtends t body) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match accessWithOperands layout tag width endian addr value vars src with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (word, next) => if next.trace.size ≤ capacity then
           ExprFrameReady blocks setup layout slots first capacity base
             (dst.elim vars (fun i => vars.set! i (some word))) t out ∧
-          AccessMatches layout capacity invocation next out.state ∧
+          AccessMatches calls layout capacity invocation next out.state ∧
           AccessStatementFrame (dst.map (base + ·)) start.state out.state
-        else AtTrap blocks out := by
+        else ActivationTrap blocks setup layout slots first capacity out := by
   obtain ⟨_, midOpen⟩ := word_open base addr s address mid ready.openBlock addressRun
   obtain ⟨fromMid, canAccess⟩ := word_open base (accessPayloadExpr width value) mid payload readyForAccess midOpen payloadRun
   obtain ⟨accessExt, _⟩ := veir_emitMemory_mono (dst.map (base + ·)) width endian address payload
@@ -658,7 +698,8 @@ theorem veir_access_operands_steps {blocks : Blocks} {setup body : VeIR.Output} 
   cases evaluateAddr : eval vars addr with
   | error _ =>
     rw [evaluateAddr] at addrObs
-    have stopped : AtTrap blocks atAddress := ⟨addrObs.1 ▸ env.trapBlock, addrObs.2⟩
+    have stopped : ActivationTrap blocks setup layout slots first capacity atAddress :=
+      ⟨⟨addrObs.1 ▸ env.trapBlock, addrObs.2⟩, env.fixedAfter ready.fixed addrSteps addrMemory⟩
     exact ⟨fuel, atAddress, addrSteps.steps, by
       simpa only [accessWithOperands, evaluateAddr, bind, Except.bind] using stopped⟩
   | ok a =>
@@ -673,7 +714,8 @@ theorem veir_access_operands_steps {blocks : Blocks} {setup body : VeIR.Output} 
     cases evaluatePayload : eval vars (accessPayloadExpr width value) with
     | error _ =>
       rw [evaluatePayload] at payloadObs
-      have stopped : AtTrap blocks atPayload := ⟨payloadObs.1 ▸ env.trapBlock, payloadObs.2⟩
+      have stopped : ActivationTrap blocks setup layout slots first capacity atPayload :=
+        ⟨⟨payloadObs.1 ▸ env.trapBlock, payloadObs.2⟩, env.fixedAfter addrReady.fixed payloadSteps payloadMemory⟩
       exact ⟨_, atPayload, prefixSteps, by
         simpa only [accessWithOperands, evaluateAddr, evaluatePayload, bind, Except.bind] using stopped⟩
     | ok b =>
@@ -691,7 +733,7 @@ theorem veir_access_operands_steps {blocks : Blocks} {setup body : VeIR.Output} 
           simp [← Except.ok.inj evaluatePayload]
       obtain ⟨_, out, accessed, outcome⟩ := veir_memory_suffix_steps env runtime payloadReady slice fits reserved dst bound
         ⟨a, width, endian, value.map (fun _ => b)⟩ (by simpa only [Option.isSome_map] using kind) widthPos widthMax
-        address payload gotAddress (data.symm ▸ payloadLive) tag src (agreement.ofMemoryEq prefixMemory) built extension
+        address payload gotAddress (data.symm ▸ payloadLive) tag tagAt src (agreement.ofMemoryEq prefixMemory) built extension
       refine ⟨_, out, prefixSteps.trans accessed, ?_⟩
       simp only [accessWithOperands, evaluateAddr, evaluatePayload, bind, Except.bind]
       cases done : (AccessRequest.mk a width endian (value.map fun _ => b)).effect layout tag src with
@@ -837,30 +879,30 @@ theorem veir_sourceStep_store (p : Program) (layout : MemoryLayout) (tag : UInt6
 
 /-- The frame after a memory source step. The only local change is the load
     destination. The wire trace and shared memory advance together. -/
-@[expose] def AccessStepMatches (blocks : Blocks) (setup : VeIR.Output) (layout : MemoryLayout)
+@[expose] def AccessStepMatches (calls : List Invocation) (blocks : Blocks) (setup : VeIR.Output) (layout : MemoryLayout)
     (slots first capacity base invocation : Nat) (dst : Option Nat) (t : VeIR.Output)
     (start out : VeIRCore.Frame) (before : SourceConfig) (stepped : Option SourceStep) : Prop :=
   match stepped with
-  | none => AtTrap blocks out
+  | none => ActivationTrap blocks setup layout slots first capacity out
   | some (.returned _ _) => False
   | some (.next next) => if next.state.trace.size ≤ capacity then
       next.stack = before.stack ∧
       ExprFrameReady blocks setup layout slots first capacity base next.frame.vars t out ∧
-      AccessMatches layout capacity invocation next.state out.state ∧
+      AccessMatches calls layout capacity invocation next.state out.state ∧
       AccessStatementFrame (dst.map (base + ·)) start.state out.state
-    else AtTrap blocks out
+    else ActivationTrap blocks setup layout slots first capacity out
 
-private theorem accessStepMatches_of_observation {blocks : Blocks} {setup : VeIR.Output} {layout : MemoryLayout}
+private theorem accessStepMatches_of_observation {calls : List Invocation} {blocks : Blocks} {setup : VeIR.Output} {layout : MemoryLayout}
     {slots first cap base invocation : Nat} {dst : Option Nat} {t : VeIR.Output} {start out : VeIRCore.Frame}
     (cfg : SourceConfig) (vars : Array (Option UInt64)) (effect : Except String (UInt64 × Silmaril.Machine.BNIL.State))
     (observed : match effect with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first cap out
       | .ok (word, next) => if next.trace.size ≤ cap then
           ExprFrameReady blocks setup layout slots first cap base (dst.elim vars (fun i => vars.set! i (some word))) t out ∧
-          AccessMatches layout cap invocation next out.state ∧
+          AccessMatches calls layout cap invocation next out.state ∧
           AccessStatementFrame (dst.map (base + ·)) start.state out.state
-        else AtTrap blocks out) :
-    AccessStepMatches blocks setup layout slots first cap base invocation dst t start out
+        else ActivationTrap blocks setup layout slots first cap out) :
+    AccessStepMatches calls blocks setup layout slots first cap base invocation dst t start out
       cfg (effect.map (afterSourceAccess cfg vars dst)).toOption := by
   cases effect with
   | error _ => exact observed
@@ -877,7 +919,7 @@ private theorem load_payload_zero (base : Nat) (width : Nat) :
 
 /-- Execute a compiled load with the actual BNIL `sourceStep` as its
     observation. On success the continuation installs the loaded word. -/
-theorem veir_activationLoad_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+theorem veir_activationLoad_steps {calls : List Invocation} {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
     {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap : VeIRCore.Block}
     {vars : Array (Option UInt64)} {s t : VeIR.Output} {start : VeIRCore.Frame}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
@@ -886,16 +928,16 @@ theorem veir_activationLoad_steps {blocks : Blocks} {setup body : VeIR.Output} {
     (slice : first ≤ base) (fits : base + vars.size ≤ slots) (reserved : VeIR.memoryResultSlot < first)
     (dst width : Nat) (endian : Endian) (addr : Expr) (dstBound : dst < vars.size)
     (widthPos : 0 < width) (widthMax : width ≤ 8) (addressValid : addr.validate vars.size = .ok ())
-    (p : Program) (id depth : Nat) (ancestors : List Nat) (tag : UInt64) (cfg : SourceConfig)
+    (p : Program) (id depth : Nat) (ancestors : List Nat) (tag : UInt64) (tagAt : InvocationTag calls invocation tag) (cfg : SourceConfig)
     (block : Silmaril.Machine.BNIL.Block)
     (found : cfg.frame.func.blocks.find? (·.label == cfg.frame.pc) = some block)
     (phi : sourceBlockLocals cfg.frame block = .ok vars)
     (statement : block.body[cfg.frame.index]? = some (.load dst width endian addr))
-    (agreement : AccessMatches layout capacity invocation cfg.state start.state)
+    (agreement : AccessMatches calls layout capacity invocation cfg.state start.state)
     (built : (activationStatement p id base depth ancestors (.load dst width endian addr)).run s = .ok (PUnit.unit, t))
     (extension : OutputExtends t body) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
-      AccessStepMatches blocks setup layout slots first capacity base invocation (some dst) t start out cfg
+      AccessStepMatches calls blocks setup layout slots first capacity base invocation (some dst) t start out cfg
         (sourceStep p layout tag cfg).toOption := by
   simp only [activationStatement, StateT.run_bind] at built
   obtain ⟨⟨address, mid⟩, addressRun, rest⟩ := veir_except_bind_ok built
@@ -903,14 +945,14 @@ theorem veir_activationLoad_steps {blocks : Blocks} {setup body : VeIR.Output} {
   rw [← load_payload_zero base width] at payloadRun
   obtain ⟨fuel, out, ran, outcome⟩ := veir_access_operands_steps env runtime ready slice fits reserved
     (some dst) (fun _ h => Option.some.inj h ▸ dstBound) width endian addr none rfl widthPos widthMax
-    address payload addressValid (by rfl) tag cfg.state agreement addressRun payloadRun memRun extension
+    address payload addressValid (by rfl) tag tagAt cfg.state agreement addressRun payloadRun memRun extension
   rw [veir_sourceStep_load p layout tag cfg block vars dst width endian addr found phi statement]
   exact ⟨fuel, out, ran, accessStepMatches_of_observation cfg vars _ outcome⟩
 
 /-- Execute a compiled store with the actual BNIL `sourceStep` as its
     observation. A store updates the byte and trace buffers and keeps the
     source local values. -/
-theorem veir_activationStore_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+theorem veir_activationStore_steps {calls : List Invocation} {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
     {layout : MemoryLayout} {slots first capacity base invocation : Nat} {trap : VeIRCore.Block}
     {vars : Array (Option UInt64)} {s t : VeIR.Output} {start : VeIRCore.Frame}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
@@ -920,16 +962,16 @@ theorem veir_activationStore_steps {blocks : Blocks} {setup body : VeIR.Output} 
     (width : Nat) (endian : Endian) (addr value : Expr)
     (widthPos : 0 < width) (widthMax : width ≤ 8) (addressValid : addr.validate vars.size = .ok ())
     (valueValid : value.validate vars.size = .ok ()) (valueWidth : value.width = 8 * width)
-    (p : Program) (id depth : Nat) (ancestors : List Nat) (tag : UInt64) (cfg : SourceConfig)
+    (p : Program) (id depth : Nat) (ancestors : List Nat) (tag : UInt64) (tagAt : InvocationTag calls invocation tag) (cfg : SourceConfig)
     (block : Silmaril.Machine.BNIL.Block)
     (found : cfg.frame.func.blocks.find? (·.label == cfg.frame.pc) = some block)
     (phi : sourceBlockLocals cfg.frame block = .ok vars)
     (statement : block.body[cfg.frame.index]? = some (.store width endian addr value))
-    (agreement : AccessMatches layout capacity invocation cfg.state start.state)
+    (agreement : AccessMatches calls layout capacity invocation cfg.state start.state)
     (built : (activationStatement p id base depth ancestors (.store width endian addr value)).run s = .ok (PUnit.unit, t))
     (extension : OutputExtends t body) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
-      AccessStepMatches blocks setup layout slots first capacity base invocation none t start out cfg
+      AccessStepMatches calls blocks setup layout slots first capacity base invocation none t start out cfg
         (sourceStep p layout tag cfg).toOption := by
   simp only [activationStatement, VeIR.emitStore, StateT.run_bind] at built
   obtain ⟨⟨address, mid⟩, addressRun, rest⟩ := veir_except_bind_ok built
@@ -943,7 +985,7 @@ theorem veir_activationStore_steps {blocks : Blocks} {setup body : VeIR.Output} 
       pure, Except.pure]
   obtain ⟨fuel, out, ran, outcome⟩ := veir_access_operands_steps env runtime ready slice fits reserved
     none (fun _ h => by cases h) width endian addr (some value) rfl widthPos widthMax
-    address payload addressValid checkedPayload tag cfg.state agreement addressRun emittedPayload memRun extension
+    address payload addressValid checkedPayload tag tagAt cfg.state agreement addressRun emittedPayload memRun extension
   rw [veir_sourceStep_store p layout tag cfg block vars width endian addr value found phi statement]
   exact ⟨fuel, out, ran, accessStepMatches_of_observation cfg vars _ outcome⟩
 

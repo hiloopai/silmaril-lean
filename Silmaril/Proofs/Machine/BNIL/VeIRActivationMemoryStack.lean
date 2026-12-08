@@ -28,19 +28,19 @@ theorem CallStackMatches.ofLocalCells {blocks : Blocks} {first base : Nat} {befo
 
 /-- A load or store keeps all suspended callers, even when it writes the
     byte allocation or changes the trace counter. -/
-theorem AccessStepMatches.withCallers {blocks : Blocks} {setup : VeIR.Output} {layout : MemoryLayout}
+theorem AccessStepMatches.withCallers {calls : List Invocation} {blocks : Blocks} {setup : VeIR.Output} {layout : MemoryLayout}
     {slots first capacity base invocation : Nat} {dst : Option Nat} {t : VeIR.Output} {start out : VeIRCore.Frame}
     {cfg : SourceConfig} {step : Option SourceStep} {saved : List (CallContinuation blocks first)}
-    (observation : AccessStepMatches blocks setup layout slots first capacity base invocation dst t start out cfg step)
+    (observation : AccessStepMatches calls blocks setup layout slots first capacity base invocation dst t start out cfg step)
     (stack : CallStackMatches blocks first start.state base cfg.stack saved) (reserved : VeIR.memoryResultSlot < first) :
     match step with
-    | none => AtTrap blocks out
+    | none => ActivationTrap blocks setup layout slots first capacity out
     | some (.returned _ _) => False
     | some (.next next) => if next.state.trace.size ≤ capacity then
         ExprFrameReady blocks setup layout slots first capacity base next.frame.vars t out ∧
-        AccessMatches layout capacity invocation next.state out.state ∧
+        AccessMatches calls layout capacity invocation next.state out.state ∧
         CallStackMatches blocks first out.state base next.stack saved
-      else AtTrap blocks out := by
+      else ActivationTrap blocks setup layout slots first capacity out := by
   cases step with
   | none => exact observation
   | some result =>

@@ -15,7 +15,7 @@ open Silmaril.Machine.BNIL VeIRCore
 
 /-- The allocated buffers, their addressing SSA definitions, and the hoisted
     constants. Local initialization bytes become defined on activation entry. -/
-structure RuntimeFixed (setup : VeIR.Output) (layout : MemoryLayout)
+structure ActivationFixed (setup : VeIR.Output) (layout : MemoryLayout)
     (slots firstLocalSlot traceCapacity : Nat) (st : VeIRCore.State) : Prop where
   constants : ConstantsLive setup st
   arenaBase : st.values["%arena"]? = some (.ptr ⟨.arena, 0⟩)
@@ -39,7 +39,7 @@ structure RuntimeFixed (setup : VeIR.Output) (layout : MemoryLayout)
 
 /-- Agreement of the source byte map with each region and its portion of
     the parallel initialization allocation. -/
-@[expose] def MemoryMatches (layout : MemoryLayout) (mem : Memory) (st : VeIRCore.State) : Prop :=
+@[expose] def ActivationMemory (layout : MemoryLayout) (mem : Memory) (st : VeIRCore.State) : Prop :=
   ∀ (index : Nat) (region : MemRegion), layout.regions[index]? = some region →
     ∀ (off : Nat), off < region.size →
       let initOffset := (layout.regions.take index).foldl (fun n r => n + r.size) 0
@@ -49,15 +49,82 @@ structure RuntimeFixed (setup : VeIR.Output) (layout : MemoryLayout)
 
 /-- The wire stores invocation indices while the source events store source
     tags. The trace pairs each source event with its invocation index. -/
-@[expose] def TraceMatches (traceCapacity : Nat) (tr : Array (Nat × MemEvent)) (st : VeIRCore.State) : Prop :=
+@[expose] def ActivationTrace (traceCapacity : Nat) (tr : Array (Nat × MemEvent)) (st : VeIRCore.State) : Prop :=
   tr.size ≤ traceCapacity ∧ backingCell st .arena VeIR.traceCountSlot = some tr.size.toUInt64 ∧
     ∀ (k invocation : Nat) (event : MemEvent), tr[k]? = some (invocation, event) →
       backingCell st .trace (3 * k) =
         some ((invocation.toUInt64 <<< 9) ||| ((event.op.code <<< 8) ||| event.width.toUInt64)) ∧
       backingCell st .trace (3 * k + 1) = some event.addr ∧ backingCell st .trace (3 * k + 2) = some event.value
 
+/-- Resolve the runtime invocation index to the tag given to the source run. -/
+@[expose] def InvocationTag (calls : List Invocation) (i : Nat) (tag : UInt64) : Prop :=
+  ∃ call, calls[i]? = some call ∧ tag = call.tag
+
+/-- An indexed event records the invocation used to recover its source tag. -/
+@[expose] def IndexedEventTag (calls : List Invocation) (i : Nat) (event : MemEvent) : Prop :=
+  ∃ call, calls[i]? = some call ∧ event.tag = call.tag ∧ 0 < event.width ∧ event.width ≤ 8
+
+/-- The packed trace witness carries the index and its original event together. -/
+@[expose] def IndexedTraceTags (calls : List Invocation) (trace : Array (Nat × MemEvent)) : Prop :=
+  ∀ (k i : Nat) (event : MemEvent), trace[k]? = some (i, event) → IndexedEventTag calls i event
+
+theorem indexedTraceTags_empty (calls : List Invocation) : IndexedTraceTags calls #[] := by
+  intro k _ _ found
+  simp at found
+
+theorem IndexedTraceTags.push {calls : List Invocation} {trace : Array (Nat × MemEvent)}
+    {i : Nat} {event : MemEvent} (prior : IndexedTraceTags calls trace) (added : IndexedEventTag calls i event) :
+    IndexedTraceTags calls (trace.push (i, event)) := by
+  intro k index ev found
+  by_cases earlier : k < trace.size
+  · rw [Array.getElem?_push_lt earlier] at found
+    exact prior k index ev ((Array.getElem?_eq_getElem earlier).trans found)
+  · have within := (Array.getElem?_eq_some_iff.mp found).1
+    rw [Array.size_push] at within
+    have endIndex : k = trace.size := by omega
+    subst k
+    rw [Array.getElem?_push_size] at found
+    cases Option.some.inj found
+    exact added
+
+/-- Read an index and its event from their parallel arrays. -/
+theorem IndexedTraceTags.resolve {calls : List Invocation} {trace : Array (Nat × MemEvent)}
+    (tags : IndexedTraceTags calls trace) {k i : Nat} {ev : MemEvent}
+    (index : (trace.map Prod.fst)[k]? = some i) (event : (trace.map Prod.snd)[k]? = some ev) :
+    IndexedEventTag calls i ev := by
+  cases h : trace[k]? with
+  | none => simp [h] at index
+  | some pair =>
+    obtain ⟨j, e⟩ := pair
+    simp only [Array.getElem?_map, h, Option.map_some, Option.some.injEq] at index event
+    subst i
+    subst ev
+    exact tags _ _ _ h
+
+/-- Decode the actual backing words at one indexed event, recovering the
+    full source tag through the invocation list. -/
+theorem ActivationTrace.decodeLookup {calls : List Invocation} {trace : Array (Nat × MemEvent)}
+    {capacity : Nat} {st : VeIRCore.State} {k i : Nat} {ev : MemEvent}
+    (packed : ActivationTrace capacity trace st) (tags : IndexedTraceTags calls trace)
+    (callsFit : calls.length < 2^55) (found : trace[k]? = some (i, ev)) :
+    (do
+      let header ← backingCell st .trace (3 * k)
+      let address ← backingCell st .trace (3 * k + 1)
+      let word ← backingCell st .trace (3 * k + 2)
+      (decodeEvent calls.toArray header address word).toOption) = some ev := by
+  obtain ⟨call, listed, tag, pos, width⟩ := tags _ _ _ found
+  have bound := Nat.lt_trans (List.getElem?_eq_some_iff.mp listed).1 callsFit
+  obtain ⟨header, address, word⟩ := packed.2.2 k i ev found
+  rw [header, address, word]
+  have resolved := veir_decode_emitted_event calls i ev.width ev.op call ev.addr ev.value
+    (by simpa only [← Array.getElem?_toList, List.toList_toArray] using listed) bound ⟨pos, width⟩
+  change (decodeEvent calls.toArray _ _ _).toOption = _
+  rw [resolved]
+  cases ev
+  simp_all only [Except.toOption]
+
 /-- The init flag gives an optional local its meaning. The backing word is
-    still defined by `RuntimeFixed` when the source local has no value. -/
+    still defined by `ActivationFixed` when the source local has no value. -/
 @[expose] def SlotMatches (st : VeIRCore.State) (slot : Nat) (value : Option UInt64) : Prop :=
   backingCell st .localInit slot = some (truth value.isSome) ∧
   ∀ word, value = some word → backingCell st .arena slot = some word
@@ -90,8 +157,8 @@ theorem veir_pointer_of_value {st : VeIRCore.State} {name : String} {p : Pointer
 
 /-- Both pointer operands needed to read a local are live at every boundary
     satisfying the fixed runtime invariant. -/
-theorem RuntimeFixed.localPointers {setup : VeIR.Output} {layout : MemoryLayout}
-    {slots first cap : Nat} {st : VeIRCore.State} (fixed : RuntimeFixed setup layout slots first cap st)
+theorem ActivationFixed.localPointers {setup : VeIR.Output} {layout : MemoryLayout}
+    {slots first cap : Nat} {st : VeIRCore.State} (fixed : ActivationFixed setup layout slots first cap st)
     (slot : Nat) (start : first ≤ slot) (bound : slot < slots) :
     st.pointer (VeIR.ptrRef s!"%slot{slot}") = .ok ⟨.arena, slot⟩ ∧
     st.pointer (VeIR.ptrRef s!"%slot_init{slot}") = .ok ⟨.localInit, slot⟩ :=
@@ -99,7 +166,7 @@ theorem RuntimeFixed.localPointers {setup : VeIR.Output} {layout : MemoryLayout}
 
 /-- Instantiating the source option determines the exact i8 flag load. -/
 theorem veir_local_flag_eval {setup : VeIR.Output} {layout : MemoryLayout}
-    {slots first cap : Nat} {st : VeIRCore.State} (fixed : RuntimeFixed setup layout slots first cap st)
+    {slots first cap : Nat} {st : VeIRCore.State} (fixed : ActivationFixed setup layout slots first cap st)
     (slot : Nat) (start : first ≤ slot) (bound : slot < slots) (value : Option UInt64)
     (matching : SlotMatches st slot value) :
     evalOp st (.load .i8 (VeIR.ptrRef s!"%slot_init{slot}")) = .ok (.int w8 (truth value.isSome), st) := by
@@ -110,7 +177,7 @@ theorem veir_local_flag_eval {setup : VeIR.Output} {layout : MemoryLayout}
 
 /-- The guarded path can read this word directly while retaining arena identity. -/
 theorem veir_local_word_eval {setup : VeIR.Output} {layout : MemoryLayout}
-    {slots first cap : Nat} {st : VeIRCore.State} (fixed : RuntimeFixed setup layout slots first cap st)
+    {slots first cap : Nat} {st : VeIRCore.State} (fixed : ActivationFixed setup layout slots first cap st)
     (slot : Nat) (bound : slot < slots) (word : UInt64) (matching : SlotMatches st slot (some word)) :
     evalOp st (.load .i64 (VeIR.ptrRef s!"%slot{slot}")) = .ok (.int w64 word, st) := by
   obtain ⟨a, allocated, elem, size, _⟩ := fixed.arena
@@ -320,7 +387,7 @@ theorem ScopedSteps.monoWrites {blocks : Blocks} {returns fuel : Nat}
     and the trap block reuse the frame's fixed pointers and constants. -/
 theorem veir_local_guard_steps {setup : VeIR.Output} {layout : MemoryLayout}
     {slots first cap : Nat} (blocks : Blocks) (returns : Nat) (frame : VeIRCore.Frame)
-    (fixed : RuntimeFixed setup layout slots first cap frame.state)
+    (fixed : ActivationFixed setup layout slots first cap frame.state)
     (slot : Nat) (start : first ≤ slot) (bound : slot < slots) (value : Option UInt64)
     (matching : SlotMatches frame.state slot value) (one flag test : Ref) (ready : String) (dst : VeIRCore.Block)
     (flagTy : flag.ty = .int w8) (testTy : test.ty = .int w1)
@@ -526,7 +593,7 @@ theorem veir_condition_suffix_steps {blocks : Blocks} {returns : Nat} (e : Expr)
     LLVM UB and only the three local-read SSA results enter the footprint. -/
 theorem veir_defined_local_guarded_steps {setup : VeIR.Output} {layout : MemoryLayout}
     {slots first cap : Nat} (blocks : Blocks) (returns : Nat) (frame : VeIRCore.Frame)
-    (fixed : RuntimeFixed setup layout slots first cap frame.state)
+    (fixed : ActivationFixed setup layout slots first cap frame.state)
     (slot : Nat) (start : first ≤ slot) (bound : slot < slots) (word : UInt64)
     (matching : SlotMatches frame.state slot (some word)) (one flag test ref : Ref)
     (ready : String) (dst : VeIRCore.Block)
@@ -625,13 +692,13 @@ theorem veir_condBranch_steps {blocks : Blocks} {setup body : VeIR.Output} {mod 
 
 /-- A memory-preserving fragment whose SSA writes avoid fixed names
     retains all runtime allocations, pointers, and constants. -/
-theorem RuntimeFixed.ofScopedSteps {setup : VeIR.Output} {layout : MemoryLayout} {slots first cap : Nat}
+theorem ActivationFixed.ofScopedSteps {setup : VeIR.Output} {layout : MemoryLayout} {slots first cap : Nat}
     {blocks : Blocks} {returns fuel : Nat} {before after : VeIRCore.Frame} {writes : String → Prop}
-    (fixed : RuntimeFixed setup layout slots first cap before.state)
+    (fixed : ActivationFixed setup layout slots first cap before.state)
     (memory : after.state.memory = before.state.memory)
     (steps : ScopedSteps blocks returns writes before fuel after)
     (disjoint : ∀ name, RuntimeName setup layout slots first name → ¬writes name) :
-    RuntimeFixed setup layout slots first cap after.state := by
+    ActivationFixed setup layout slots first cap after.state := by
   have keep (name : String) (required : RuntimeName setup layout slots first name) :
       after.state.values[name]? = before.state.values[name]? := steps.frame name (disjoint name required)
   have base (name : String) (required : name ∈ ["%arena", "%local_init", "%trace", "%byte_init"]) :=
@@ -882,14 +949,14 @@ private theorem veir_uncached_local_steps {blocks : Blocks} {setup body : VeIR.O
     (layout : MemoryLayout) (slots first cap slot : Nat) (ref : Ref) (value : Option UInt64)
     (point : AtPoint blocks s frame) (extension : OutputExtends t body)
     (pool : ConstantsDeclared s) (constantPrefix : t.constantDecls.toList <+: setup.constantDecls.toList)
-    (fixed : RuntimeFixed setup layout slots first cap frame.state)
+    (fixed : ActivationFixed setup layout slots first cap frame.state)
     (names : ∀ name, RuntimeName setup layout slots first name → name.toList[1]? ≠ some 'v')
     (matching : SlotMatches frame.state slot value) (start : first ≤ slot) (bound : slot < slots)
     (localSlot : s.firstLocalSlot ≤ slot) (uncached : s.localValues[slot]? = none)
     (built : (VeIR.readLocal slot).run s = .ok (ref, t))
     (trap : VeIRCore.Block) (trapTarget : blocks["trap"]? = some trap) (trapArgs : trap.args = []) :
     ∃ fuel after, ScopedSteps blocks mod.returnCount (NewInst s.nextName t.nextName) frame fuel after ∧
-      after.state.memory = frame.state.memory ∧ RuntimeFixed setup layout slots first cap after.state ∧ ReadMeta s t ref ∧
+      after.state.memory = frame.state.memory ∧ ActivationFixed setup layout slots first cap after.state ∧ ReadMeta s t ref ∧
       (match value with
       | none => after.block = trap ∧ after.index = 0
       | some word => AtPoint blocks t after ∧ after.state.integer w64 ref = .ok word ∧
@@ -984,14 +1051,14 @@ theorem veir_uncached_variable_steps {blocks : Blocks} {setup body : VeIR.Output
     (vars : Array (Option UInt64)) (value : Option UInt64) (source : vars[slot]? = some value)
     (point : AtPoint blocks s frame) (openBlock : OpenPoint s) (extension : OutputExtends t body)
     (pool : ConstantsDeclared s) (constantPrefix : t.constantDecls.toList <+: setup.constantDecls.toList)
-    (fixed : RuntimeFixed setup layout slots first cap frame.state)
+    (fixed : ActivationFixed setup layout slots first cap frame.state)
     (names : ∀ name, RuntimeName setup layout slots first name → name.toList[1]? ≠ some 'v')
     (matching : LocalsMatch frame.state base vars) (start : first ≤ base + slot) (bound : base + slot < slots)
     (localSlot : s.firstLocalSlot ≤ base + slot) (uncached : s.localValues[base + slot]? = none)
     (built : (VeIR.expression base (.var w.bits slot)).run s = .ok (ref, t))
     (trap : VeIRCore.Block) (trapTarget : blocks["trap"]? = some trap) (trapArgs : trap.args = []) :
     ∃ fuel after, Steps blocks mod.returnCount frame fuel after ∧ after.state.memory = frame.state.memory ∧
-      RuntimeFixed setup layout slots first cap after.state ∧
+      ActivationFixed setup layout slots first cap after.state ∧
       (match eval vars (.var w.bits slot) with
       | .error _ => after.block = trap ∧ after.index = 0
       | .ok word => AtPoint blocks t after ∧ after.state.integer w ref = .ok word) := by
@@ -1151,14 +1218,14 @@ theorem veir_variable_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : 
     (vars : Array (Option UInt64)) (value : Option UInt64) (source : vars[slot]? = some value)
     (point : AtPoint blocks s frame) (openBlock : OpenPoint s) (extension : OutputExtends t body)
     (pool : ConstantsDeclared s) (constantPrefix : t.constantDecls.toList <+: setup.constantDecls.toList)
-    (fixed : RuntimeFixed setup layout slots first cap frame.state)
+    (fixed : ActivationFixed setup layout slots first cap frame.state)
     (names : ∀ name, RuntimeName setup layout slots first name → name.toList[1]? ≠ some 'v')
     (matching : LocalsMatch frame.state base vars) (cache : CacheMatches s frame.state base vars)
     (start : first ≤ base + slot) (bound : base + slot < slots) (localSlot : s.firstLocalSlot ≤ base + slot)
     (built : (VeIR.expression base (.var w.bits slot)).run s = .ok (ref, t))
     (trap : VeIRCore.Block) (trapTarget : blocks["trap"]? = some trap) (trapArgs : trap.args = []) :
     ∃ fuel after, Steps blocks mod.returnCount frame fuel after ∧ after.state.memory = frame.state.memory ∧
-      RuntimeFixed setup layout slots first cap after.state ∧
+      ActivationFixed setup layout slots first cap after.state ∧
       (match eval vars (.var w.bits slot) with
       | .error _ => after.block = trap ∧ after.index = 0
       | .ok word => AtPoint blocks t after ∧ after.state.integer w ref = .ok word) := by
@@ -2086,7 +2153,7 @@ structure ExprFrameReady (blocks : Blocks) (setup : VeIR.Output) (layout : Memor
   openBlock : OpenPoint out
   pool : ConstantsDeclared out
   firstSlot : out.firstLocalSlot = first
-  fixed : RuntimeFixed setup layout slots first capacity frame.state
+  fixed : ActivationFixed setup layout slots first capacity frame.state
   locals : LocalsMatch frame.state base vars
   cache : CacheMatches out frame.state base vars
   olderCache : ∀ (i : Nat) (ref : Ref), out.localValues[i]? = some ref → ExprNameBefore ref.name out.nextName
@@ -2108,12 +2175,12 @@ private theorem ExprEnvironment.constantKind {blocks : Blocks} {setup body : VeI
     (name : String) (w : Width) (v : UInt64) (decl : Instruction.bind name (.const w v) ∈ setup.constantDecls.toList) :
     name.toList[1]? ≠ some 'v' := env.fixedKind _ (.inr (.inr (.inr (.inr ⟨w, v, decl⟩))))
 
-private theorem ExprEnvironment.fixedAfter {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+theorem ExprEnvironment.fixedAfter {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
     {layout : MemoryLayout} {slots first cap fuel lo hi : Nat} {trap : VeIRCore.Block} {start finish : VeIRCore.Frame}
     (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
-    (fixed : RuntimeFixed setup layout slots first cap start.state)
+    (fixed : ActivationFixed setup layout slots first cap start.state)
     (ran : ScopedSteps blocks mod.returnCount (ExprWrites lo hi) start fuel finish)
-    (memory : finish.state.memory = start.state.memory) : RuntimeFixed setup layout slots first cap finish.state :=
+    (memory : finish.state.memory = start.state.memory) : ActivationFixed setup layout slots first cap finish.state :=
   fixed.ofScopedSteps memory ran fun name required => ((env.fixedOlder name required).mono (Nat.zero_le _)).excludes
 
 private theorem ExprFrameReady.advance {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}

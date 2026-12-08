@@ -54,19 +54,19 @@ private theorem invokeConstantsRead (setup s t : VeIR.Output) (blocks : Blocks) 
 
 /-- The emitted invocation writes its index, enters the lowered root function
     at its exact first source cursor, and leaves prior return values intact. -/
-theorem veir_invokeEntry_steps {p : Program} {setup body s t : VeIR.Output} {blocks : Blocks}
+theorem veir_invokeEntry_steps {calls : List Invocation} {p : Program} {setup body s t : VeIR.Output} {blocks : Blocks}
     {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity index : Nat} {next : String} {call : Invocation} {remaining : List Invocation}
     {src : RunResult} {start : VeIRCore.Frame}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
-    (boundary : InvocationsAt blocks setup layout slots first capacity index (call :: remaining) src start)
+    (boundary : InvocationsAt calls blocks setup layout slots first capacity index (call :: remaining) src start)
     (validated : p.validate = .ok ()) (slotsFit : body.nextSlot ≤ slots)
     (invocationBelow : VeIR.invocationSlot < first) (traceBelow : VeIR.traceCountSlot < first) (allocatedFirst : s.firstLocalSlot = first)
     (pool : ConstantsDeclared s) (frontier : first ≤ s.nextSlot)
     (emitted : (emitInvocation p call index next).run s = .ok ((), t)) (extension : OutputExtends t body) :
     ∃ (source : Silmaril.Machine.BNIL.Frame) (fuel : Nat) (out : VeIRCore.Frame), Silmaril.Machine.BNIL.entry p call.target call.args = .ok source ∧
       Steps blocks mod.returnCount start fuel out ∧
-      ActivationRelated p setup body blocks layout slots first capacity index (VeIR.firstReturnSlot + index) next
+      ActivationRelated p calls setup body blocks layout slots first capacity index (VeIR.firstReturnSlot + index) next
         ⟨source, [], src.state⟩ out ∧
       ∀ i < first, i ≠ VeIR.invocationSlot → backingCell out.state .arena i = backingCell start.state .arena i := by
   unfold emitInvocation at emitted
@@ -141,10 +141,10 @@ theorem veir_invokeEntry_steps {p : Program} {setup body s t : VeIR.Output} {blo
     exact writeEffect.frameCell .arena _ (by decide)
   have keptIndex : backingCell state .arena VeIR.invocationSlot = some index.toUInt64 := by
     rw [outside .arena _ (.inl (by omega)), writeEffect.wordCells, ite_eq_left rfl]
-  obtain ⟨trace, sourceEvents, events⟩ := boundary.trace
+  obtain ⟨trace, sourceEvents, events, tags⟩ := boundary.trace
   refine ⟨source, writeFuel + enterFuel, ⟨dest, 0, state⟩, sourceEntry, writeSteps.trans enterSteps, ?_, ?_⟩
   · exact plan.related validated entered low high .nil (.nil _) (boundary.memory.ofUnchangedBuffers unchangedBuffers)
-      (events.ofUnchangedBuffers (unchangedBuffers .trace (by decide) (by decide)) keepCount) sourceEvents keptIndex
+      (events.ofUnchangedBuffers (unchangedBuffers .trace (by decide) (by decide)) keepCount) sourceEvents tags keptIndex
   · intro i below other
     exact (outside .arena i (.inl (by omega))).trans (writeEffect.frameCell .arena i other)
 
@@ -381,14 +381,14 @@ theorem veir_runtime_invocations_steps {p : Program} {setup body : VeIR.Output} 
     (accessRuntime : AccessRuntimeAvailable blocks setup layout mod.returnCount slots (VeIR.firstReturnSlot + calls.length)
       capacity body.resumes)
     (initial : Silmaril.Machine.BNIL.State) (start : VeIRCore.Frame)
-    (boundary : InvocationsAt blocks setup layout slots (VeIR.firstReturnSlot + calls.length) capacity 0 calls ⟨#[], initial⟩ start)
+    (boundary : InvocationsAt calls blocks setup layout slots (VeIR.firstReturnSlot + calls.length) capacity 0 calls ⟨#[], initial⟩ start)
     (nonBudget : runInvocations p layout calls initial sourceFuel ≠ .error "instruction budget exhausted") :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match runInvocations p layout calls initial sourceFuel with
       | .ok result => if result.state.trace.size ≤ capacity then
-          InvocationsAt blocks setup layout slots (VeIR.firstReturnSlot + calls.length) capacity calls.length [] result out
-        else AtTrap blocks out
-      | .error _ => AtTrap blocks out := by
+          InvocationsAt calls blocks setup layout slots (VeIR.firstReturnSlot + calls.length) capacity calls.length [] result out
+        else ActivationTrap blocks setup layout slots (VeIR.firstReturnSlot + calls.length) capacity out
+      | .error _ => ActivationTrap blocks setup layout slots (VeIR.firstReturnSlot + calls.length) capacity out := by
   let first := VeIR.firstReturnSlot + calls.length
   let initialOutput : VeIR.Output := {firstLocalSlot := first, nextSlot := first}
   have pool : ConstantsDeclared initialOutput := by
@@ -438,7 +438,8 @@ theorem veir_runtime_invocations_steps {p : Program} {setup body : VeIR.Output} 
     have runtimeBelow : VeIR.traceCountSlot < VeIR.firstReturnSlot := by decide
     omega
   obtain ⟨actFuel, out, ranActivation, observed⟩ := veir_lowerActivation_steps env phiEnv accessRuntime validated
-    slotsFit reserved resultReserved resultNotTrace dest mapped noArgs sourceFuel cfg started ready budget
+    slotsFit reserved resultReserved resultNotTrace dest mapped noArgs sourceFuel cfg started
+    ⟨call, List.mk_mem_zipIdx_iff_getElem?.mp member, rfl⟩ ready budget
   refine ⟨entryFuel + actFuel, out, ranEntry.trans ranActivation, ?_⟩
   cases result : sourceRun p layout call.tag sourceFuel cfg with
   | error _ => rw [result] at observed; exact observed
@@ -448,8 +449,16 @@ theorem veir_runtime_invocations_steps {p : Program} {setup body : VeIR.Output} 
     by_cases fits : state.trace.size ≤ capacity
     · simp only [ite_eq_left fits] at observed ⊢
       obtain ⟨returned, prior⟩ := observed
-      refine ⟨returned.block, returned.index, ?_, returned.fixed, returned.memory, returned.events, ?_⟩
+      refine ⟨returned.block, returned.index, ?_, returned.fixed, returned.memory, returned.events, ?_, ?_⟩
       · simp only [Array.size_push, matched.count]
+      · have below : VeIR.trapSlot < first := by
+          have h : VeIR.trapSlot < VeIR.memoryResultSlot := by decide
+          omega
+        have different : VeIR.trapSlot ≠ VeIR.firstReturnSlot + index := by
+          have h : VeIR.trapSlot < VeIR.firstReturnSlot := by decide
+          omega
+        exact (prior VeIR.trapSlot (.inl rfl) below different).trans
+          ((retained VeIR.trapSlot below (by decide)).trans matched.trapClear)
       · intro i v looked
         change (partialResult.returns.push word)[i]? = some v at looked
         by_cases already : i < index
@@ -459,7 +468,7 @@ theorem veir_runtime_invocations_steps {p : Program} {setup body : VeIR.Output} 
           have other : VeIR.firstReturnSlot + i ≠ VeIR.invocationSlot := by
             have h : VeIR.invocationSlot < VeIR.firstReturnSlot := by decide
             omega
-          have framed := prior (VeIR.firstReturnSlot + i) (Nat.le_add_right _ _) priorBound (by omega)
+          have framed := prior (VeIR.firstReturnSlot + i) (.inr (Nat.le_add_right _ _)) priorBound (by omega)
           exact framed.trans ((retained _ priorBound other).trans
             (matched.results i v ((Array.getElem?_eq_getElem earlier).trans looked)))
         · have bound := (Array.getElem?_eq_some_iff.mp looked).1

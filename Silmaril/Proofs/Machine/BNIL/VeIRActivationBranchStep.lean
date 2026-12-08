@@ -75,19 +75,19 @@ private theorem ActivationPosition.labelAt {p : Program} {body : VeIR.Output} {b
     {cfg : SourceConfig} (position : ActivationPosition p body blocks first cfg.frame) : position.block.label = cfg.frame.pc :=
   beq_iff_eq.mp (Array.find?_eq_some_iff_getElem.mp position.lookup).1
 
-private theorem branchRelated {p : Program} {setup body : VeIR.Output} {blocks : Blocks} {layout : MemoryLayout}
+private theorem branchRelated {calls : List Invocation} {p : Program} {setup body : VeIR.Output} {blocks : Blocks} {layout : MemoryLayout}
     {slots first capacity invocation rootResult : Nat} {rootLabel : String} {cfg : SourceConfig}
     {start out : VeIRCore.Frame} {position : ActivationPosition p body blocks first cfg.frame}
     {saved : List (CallContinuation blocks first)} {trace : Array (Nat × MemEvent)} {vars : Array (Option UInt64)}
-    (before : ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
+    (before : ActivationStateMatches p calls setup body blocks layout slots first capacity invocation rootResult rootLabel
       cfg start position saved trace vars) (pc : Nat)
     (branch : BranchEntry position.plan.fn position.plan.site cfg.frame.pc pc blocks first vars.size)
     (block : ActivationBlockPlan position.plan blocks branch.source) (output : branch.output = block.opened)
     (ready : ExprFrameReady blocks setup layout slots first capacity position.instance_.base (applyPhiSlots vars branch.pairs vars) branch.output out)
     (callers : CallStackMatches blocks first out.state position.instance_.base cfg.stack saved)
-    (memory : MemoryMatches layout cfg.state.memory out.state) (events : TraceMatches capacity trace out.state)
+    (memory : ActivationMemory layout cfg.state.memory out.state) (events : ActivationTrace capacity trace out.state)
     (invocationCell : backingCell out.state .arena VeIR.invocationSlot = some invocation.toUInt64) :
-    ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel (sourceJump cfg vars pc) out := by
+    ActivationRelated p calls setup body blocks layout slots first capacity invocation rootResult rootLabel (sourceJump cfg vars pc) out := by
   let next : ActivationPosition p body blocks first (sourceJump cfg vars pc).frame :=
     position.jump vars before.localCount branch block
   have normalized : sourceBlockLocals (sourceJump cfg vars pc).frame branch.source =
@@ -95,7 +95,7 @@ private theorem branchRelated {p : Program} {setup body : VeIR.Output} {blocks :
   have count := (applyPhiSlots_size vars branch.pairs vars).trans before.localCount
   rw [output] at ready
   exact ⟨next, saved, trace, _, ⟨normalized, count, ready, before.localStart, before.localEnd,
-    before.stackCursors, callers, memory, events, before.sourceEvents, invocationCell⟩⟩
+    before.stackCursors, callers, memory, events, before.sourceEvents, before.traceTags, invocationCell⟩⟩
 
 private theorem destinationAt {p : Program} {setup body : VeIR.Output} {mod : VeIRModule} {blocks : Blocks}
     {first : Nat} {cfg : SourceConfig} (position : ActivationPosition p body blocks first cfg.frame)
@@ -110,20 +110,20 @@ private theorem destinationAt {p : Program} {setup body : VeIR.Output} {mod : Ve
 
 /-- The unconditional source branch executes the emitted phi edge and
     re-establishes the source relation at the compiled successor cursor. -/
-theorem veir_branchTransition_steps {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
+theorem veir_branchTransition_steps {calls : List Invocation} {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
     {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity invocation rootResult : Nat} {rootLabel : String} {tag : UInt64}
     {cfg : SourceConfig} {start : VeIRCore.Frame} {position : ActivationPosition p body blocks first cfg.frame}
     {saved : List (CallContinuation blocks first)} {trace : Array (Nat × MemEvent)} {vars : Array (Option UInt64)}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
     (phiEnv : PhiEnvironment setup layout slots first mod)
-    (before : ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
+    (before : ActivationStateMatches p calls setup body blocks layout slots first capacity invocation rootResult rootLabel
       cfg start position saved trace vars) (verified : p.validate = .ok ())
     (traceBelow : VeIR.traceCountSlot < first) (invocationBelow : VeIR.invocationSlot < first)
     (pc : Nat) (endOfBody : position.block.body[cfg.frame.index]? = none) (term : position.block.term = .br pc) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
+      | .ok (.next next) => ActivationRelated p calls setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
           ReturnSlotsFramed first rootResult start.state out.state
       | _ => False := by
   have code := position.terminatorAt endOfBody
@@ -150,23 +150,23 @@ theorem veir_branchTransition_steps {p : Program} {setup body : VeIR.Output} {bl
 
 /-- The conditional source branch executes only the selected edge and
     reconstructs the same relation, or traps on an undefined condition. -/
-theorem veir_condBranchTransition_steps {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
+theorem veir_condBranchTransition_steps {calls : List Invocation} {p : Program} {setup body : VeIR.Output} {blocks : Blocks}
     {layout : MemoryLayout} {mod : VeIRModule} {trap : VeIRCore.Block}
     {slots first capacity invocation rootResult : Nat} {rootLabel : String} {tag : UInt64}
     {cfg : SourceConfig} {start : VeIRCore.Frame} {position : ActivationPosition p body blocks first cfg.frame}
     {saved : List (CallContinuation blocks first)} {trace : Array (Nat × MemEvent)} {vars : Array (Option UInt64)}
     (env : ExprEnvironment blocks setup body mod layout slots first capacity trap)
     (phiEnv : PhiEnvironment setup layout slots first mod)
-    (before : ActivationStateMatches p setup body blocks layout slots first capacity invocation rootResult rootLabel
+    (before : ActivationStateMatches p calls setup body blocks layout slots first capacity invocation rootResult rootLabel
       cfg start position saved trace vars) (verified : p.validate = .ok ())
     (traceBelow : VeIR.traceCountSlot < first) (invocationBelow : VeIR.invocationSlot < first)
     (test : Expr) (yes no : Nat) (valid : test.validate vars.size = .ok ()) (boolean : test.width = 1)
     (endOfBody : position.block.body[cfg.frame.index]? = none) (term : position.block.term = .condBr test yes no) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (.returned _ _) => False
-      | .ok (.next next) => ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
+      | .ok (.next next) => ActivationRelated p calls setup body blocks layout slots first capacity invocation rootResult rootLabel next out ∧
           ReturnSlotsFramed first rootResult start.state out.state := by
   have code := position.terminatorAt endOfBody
   rw [term, position.labelAt] at code
@@ -198,11 +198,11 @@ theorem veir_condBranchTransition_steps {p : Program} {setup body : VeIR.Output}
         (compiled : ActivationBlockPlan position.plan blocks dest.source) (output : dest.output = compiled.opened)
         (landed : out.block = dest.targetBlock) (index : out.index = 0)
         (locals : LocalsMatch out.state position.instance_.base (applyPhiSlots vars dest.pairs vars))
-        (fixed : RuntimeFixed setup layout slots first capacity out.state)
+        (fixed : ActivationFixed setup layout slots first capacity out.state)
         (foreign : ∀ b : Buffer, b ≠ .arena → b ≠ .localInit → out.state.memory[b]? = start.state.memory[b]?)
         (outside : ∀ b i, i < position.instance_.base ∨ position.instance_.base + vars.size ≤ i →
           backingCell out.state b i = backingCell start.state b i) :
-        ActivationRelated p setup body blocks layout slots first capacity invocation rootResult rootLabel (sourceJump cfg vars pc) out ∧
+        ActivationRelated p calls setup body blocks layout slots first capacity invocation rootResult rootLabel (sourceJump cfg vars pc) out ∧
           ReturnSlotsFramed first rootResult start.state out.state :=
       ⟨branchRelated before pc dest compiled output (dest.ready landed index fixed locals)
         (before.stackSlots.ofSlotsBelow (fun b i h => outside b i (.inl h)))

@@ -91,7 +91,7 @@ private theorem BranchEntry.ready {blocks : Blocks} {setup : VeIR.Output} {layou
     {vars : Array (Option UInt64)} {out : VeIRCore.Frame}
     (destination : BranchEntry fn site cfg.frame.pc target blocks first vars.size)
     (eq : out.block = destination.targetBlock) (zero : out.index = 0)
-    (fixed : RuntimeFixed setup layout slots first capacity out.state)
+    (fixed : ActivationFixed setup layout slots first capacity out.state)
     (locals : LocalsMatch out.state base (applyPhiSlots vars destination.pairs vars)) :
     ExprFrameReady blocks setup layout slots first capacity base
       (applyPhiSlots vars destination.pairs vars) destination.output out := by
@@ -117,8 +117,8 @@ theorem veir_unconditionalBranch_steps {blocks : Blocks} {setup body : VeIR.Outp
     (phi : sourceBlockLocals cfg.frame block = .ok vars)
     (endOfBody : block.body[cfg.frame.index]? = none) (term : block.term = .br target)
     (saved : List (CallContinuation blocks first)) (stack : CallStackMatches blocks first start.state base cfg.stack saved)
-    (memory : MemoryMatches layout cfg.state.memory start.state)
-    (trace : Array (Nat × MemEvent)) (events : TraceMatches capacity trace start.state)
+    (memory : ActivationMemory layout cfg.state.memory start.state)
+    (trace : Array (Nat × MemEvent)) (events : ActivationTrace capacity trace start.state)
     (seen : Std.HashSet String) (checked : checkDefinitions mod.blocks = .ok seen)
     (header : VeIRCore.Block) (headerAt : mod.blocks[0]? = some header) (notHeader : start.block.label ≠ header.label)
     (fixedInHeader : ∀ name, RuntimeName setup layout slots first name → name ∈ header.definitions)
@@ -132,7 +132,7 @@ theorem veir_unconditionalBranch_steps {blocks : Blocks} {setup body : VeIR.Outp
           sourceBlockLocals next.frame destination.source = .ok normalized ∧
           ExprFrameReady blocks setup layout slots first capacity base normalized destination.output out ∧
           CallStackMatches blocks first out.state base next.stack saved ∧
-          MemoryMatches layout next.state.memory out.state ∧ TraceMatches capacity trace out.state ∧
+          ActivationMemory layout next.state.memory out.state ∧ ActivationTrace capacity trace out.state ∧
           ∀ (b : Buffer) (i : Nat), i < first → backingCell out.state b i = backingCell start.state b i
       | _ => False := by
   change (VeIR.edge site fn base cfg.frame.pc target).run s = .ok ((), t) at built
@@ -168,8 +168,8 @@ theorem veir_conditionalBranch_steps {blocks : Blocks} {setup body : VeIR.Output
     (test : Expr) (valid : test.validate vars.size = .ok ()) (boolean : test.width = 1)
     (endOfBody : block.body[cfg.frame.index]? = none) (term : block.term = .condBr test yes no)
     (saved : List (CallContinuation blocks first)) (stack : CallStackMatches blocks first start.state base cfg.stack saved)
-    (memory : MemoryMatches layout cfg.state.memory start.state)
-    (trace : Array (Nat × MemEvent)) (events : TraceMatches capacity trace start.state)
+    (memory : ActivationMemory layout cfg.state.memory start.state)
+    (trace : Array (Nat × MemEvent)) (events : ActivationTrace capacity trace start.state)
     (seen : Std.HashSet String) (checked : checkDefinitions mod.blocks = .ok seen)
     (header : VeIRCore.Block) (headerAt : mod.blocks[0]? = some header)
     (armLabels : ∀ n : Nat, s!"onTrue{n}" ≠ header.label ∧ s!"onFalse{n}" ≠ header.label)
@@ -180,14 +180,14 @@ theorem veir_conditionalBranch_steps {blocks : Blocks} {setup body : VeIR.Output
       .ok (PUnit.unit, t)) (extension : OutputExtends t body) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (.returned _ _) => False
       | .ok (.next next) => ∃ (destination : BranchEntry fn site cfg.frame.pc next.frame.pc blocks first vars.size) (normalized : Array (Option UInt64)),
           next.frame.func.blocks.find? (·.label == next.frame.pc) = some destination.source ∧
           sourceBlockLocals next.frame destination.source = .ok normalized ∧
           ExprFrameReady blocks setup layout slots first capacity base normalized destination.output out ∧
           CallStackMatches blocks first out.state base next.stack saved ∧
-          MemoryMatches layout next.state.memory out.state ∧ TraceMatches capacity trace out.state ∧
+          ActivationMemory layout next.state.memory out.state ∧ ActivationTrace capacity trace out.state ∧
           ∀ (b : Buffer) (i : Nat), i < first → backingCell out.state b i = backingCell start.state b i := by
   obtain ⟨fuel, out, ran, observed⟩ := veir_activationCond_steps env ready slice fits test valid boolean p fn id result depth
     ancestors site ret built extension seen checked header headerAt armLabels fixedInHeader ifTrue.toActivationSuccessor
@@ -202,7 +202,7 @@ theorem veir_conditionalBranch_steps {blocks : Blocks} {setup body : VeIR.Output
     have landed {label : Nat} (dest : BranchEntry fn site cfg.frame.pc label blocks first vars.size)
         (map : out.block = dest.targetBlock) (index : out.index = 0)
         (locals : LocalsMatch out.state base (applyPhiSlots vars dest.pairs vars))
-        (fixed : RuntimeFixed setup layout slots first capacity out.state)
+        (fixed : ActivationFixed setup layout slots first capacity out.state)
         (foreign : ∀ b : Buffer, b ≠ .arena → b ≠ .localInit → out.state.memory[b]? = start.state.memory[b]?)
         (outside : ∀ (b : Buffer) (i : Nat), i < base ∨ base + vars.size ≤ i →
           backingCell out.state b i = backingCell start.state b i) :
@@ -212,7 +212,7 @@ theorem veir_conditionalBranch_steps {blocks : Blocks} {setup body : VeIR.Output
           sourceBlockLocals (sourceJump cfg vars label).frame dest.source = .ok normalized ∧
           ExprFrameReady blocks setup layout slots first capacity base normalized dest.output out ∧
           CallStackMatches blocks first out.state base cfg.stack saved ∧
-          MemoryMatches layout cfg.state.memory out.state ∧ TraceMatches capacity trace out.state ∧
+          ActivationMemory layout cfg.state.memory out.state ∧ ActivationTrace capacity trace out.state ∧
           ∀ (b : Buffer) (i : Nat), i < first → backingCell out.state b i = backingCell start.state b i := by
       exact ⟨dest, _, by simpa only [sourceJump, sameFunction] using dest.found,
         veir_sourceJump_locals dest.toActivationSuccessor, dest.ready map index fixed locals,
@@ -243,17 +243,17 @@ theorem veir_assignmentStack_steps {blocks : Blocks} {setup body : VeIR.Output} 
     (phi : sourceBlockLocals cfg.frame block = .ok vars)
     (statement : block.body[cfg.frame.index]? = some (.assign dst e))
     (saved : List (CallContinuation blocks first)) (stack : CallStackMatches blocks first start.state base cfg.stack saved)
-    (memory : MemoryMatches layout cfg.state.memory start.state)
-    (trace : Array (Nat × MemEvent)) (events : TraceMatches capacity trace start.state)
+    (memory : ActivationMemory layout cfg.state.memory start.state)
+    (trace : Array (Nat × MemEvent)) (events : ActivationTrace capacity trace start.state)
     (built : (activationStatement p id base depth ancestors (.assign dst e)).run s = .ok (PUnit.unit, t))
     (extension : OutputExtends t body) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel out ∧
       match sourceStep p layout tag cfg with
-      | .error _ => AtTrap blocks out
+      | .error _ => ActivationTrap blocks setup layout slots first capacity out
       | .ok (.returned _ _) => False
       | .ok (.next next) => ExprFrameReady blocks setup layout slots first capacity base next.frame.vars t out ∧
           CallStackMatches blocks first out.state base next.stack saved ∧
-          MemoryMatches layout next.state.memory out.state ∧ TraceMatches capacity trace out.state ∧
+          ActivationMemory layout next.state.memory out.state ∧ ActivationTrace capacity trace out.state ∧
           ∀ (b : Buffer) (i : Nat), i < first → backingCell out.state b i = backingCell start.state b i := by
   obtain ⟨fuel, out, executed, observed⟩ := veir_assignment_steps env ready slice fits bound e valid p id depth ancestors
     tag cfg block found phi statement built extension

@@ -482,15 +482,15 @@ private theorem matches_to_locals {base : Nat} {vars : Array (Option UInt64)} {s
     fun value eq => matching.word i value (eq ▸ read)⟩
 
 private theorem activationStorage_fixed {setup : VeIR.Output} {layout : MemoryLayout}
-    {slots first capacity : Nat} {s : VeIRCore.State} (fixed : RuntimeFixed setup layout slots first capacity s) :
+    {slots first capacity : Nat} {s : VeIRCore.State} (fixed : ActivationFixed setup layout slots first capacity s) :
     ActivationStorage slots first s :=
   ⟨fixed.arena, fixed.localInit, fixed.slotPtrs, fixed.initPtrs⟩
 
 private theorem restore_fixed {setup : VeIR.Output} {layout : MemoryLayout} {slots first capacity : Nat}
-    {s t : VeIRCore.State} (fixed : RuntimeFixed setup layout slots first capacity s)
+    {s t : VeIRCore.State} (fixed : ActivationFixed setup layout slots first capacity s)
     (allocated : ActivationStorage slots first t) (ssa : t.values = s.values)
     (foreign : ∀ (b : Buffer), b ≠ .arena → b ≠ .localInit → t.memory[b]? = s.memory[b]?) :
-    RuntimeFixed setup layout slots first capacity t := by
+    ActivationFixed setup layout slots first capacity t := by
   refine ⟨?_, ssa ▸ fixed.arenaBase, allocated.arena, allocated.wordPointer, ssa ▸ fixed.initBase,
     allocated.flags, allocated.flagPointer, ssa ▸ fixed.traceBase, ?_, ssa ▸ fixed.byteInitBase, ?_, ?_⟩
   · intro name width word declared
@@ -514,14 +514,14 @@ theorem veir_enter_steps {setup body : VeIR.Output} {mod : VeIRModule} {blocks :
     (built : (VeIR.enter entry args).run s = .ok ((), t))
     (pool : ConstantsDeclared s) (constantPrefix : t.constantDecls.toList <+: setup.constantDecls.toList)
     (firstInBuilder : s.firstLocalSlot = first)
-    (fixed : RuntimeFixed setup layout slots first capacity start.state)
+    (fixed : ActivationFixed setup layout slots first capacity start.state)
     (isLocal : first ≤ entry.base) (fits : entry.base + entry.locals ≤ slots)
     (params : ∀ i ∈ entry.params, entry.base ≤ i ∧ i < entry.base + entry.locals)
     (argsRead : args.mapM (start.state.integer w64) = .ok words)
     (dest : VeIRCore.Block) (resolved : blocks[entry.entryBlock]? = some dest) (noArgs : dest.args = []) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel ⟨dest, 0, out⟩ ∧
       LocalsMatch out entry.base (enteredVars entry words) ∧
-      RuntimeFixed setup layout slots first capacity out ∧ out.values = start.state.values ∧
+      ActivationFixed setup layout slots first capacity out ∧ out.values = start.state.values ∧
       (∀ (b : Buffer), b ≠ .arena → b ≠ .localInit → out.memory[b]? = start.state.memory[b]?) ∧
       ∀ (b : Buffer) (i : Nat), i < entry.base ∨ entry.base + entry.locals ≤ i →
         backingCell out b i = backingCell start.state b i := by
@@ -932,7 +932,7 @@ private theorem match_from_locals {base : Nat} {vars : Array (Option UInt64)} {s
 
 private theorem captureCopy {setup : VeIR.Output} {layout : MemoryLayout} {slots first cap : Nat}
     (blocks : Blocks) (returns base : Nat) (curr : VeIRCore.Frame) (old : Array (Option UInt64)) (c : PhiCopy)
-    (fixed : RuntimeFixed setup layout slots first cap curr.state) (localBase : first ≤ base)
+    (fixed : ActivationFixed setup layout slots first cap curr.state) (localBase : first ≤ base)
     (bounded : base + old.size ≤ slots) (fits : c.src < old.size)
     (locals : LocalsMatch curr.state base old) (types : c.word.ty = .int w64 ∧ c.flag.ty = .int w8)
     (different : c.flag.name ≠ c.word.name)
@@ -941,7 +941,7 @@ private theorem captureCopy {setup : VeIR.Output} {layout : MemoryLayout} {slots
     (wordAt : curr.block.body[curr.index + 1]? = some (.bind c.word.name (.load .i64 (slotRef (base + c.src))))) :
     ∃ next, ScopedSteps blocks returns (fun name => name = c.flag.name ∨ name = c.word.name) curr 2 next ∧
       next.block = curr.block ∧ next.index = curr.index + 2 ∧ next.state.memory = curr.state.memory ∧
-      RuntimeFixed setup layout slots first cap next.state ∧
+      ActivationFixed setup layout slots first cap next.state ∧
       LocalsMatch next.state base old ∧ CaptureMatches old next.state c := by
   let i := base + c.src
   have hi : i < slots := by dsimp [i]; omega
@@ -977,7 +977,7 @@ private theorem captureCopy {setup : VeIR.Output} {layout : MemoryLayout} {slots
 private theorem captureSteps {setup : VeIR.Output} {layout : MemoryLayout} {slots first cap : Nat}
     (blocks : Blocks) (returns base : Nat) (start : VeIRCore.Frame) (old : Array (Option UInt64))
     (copies : List PhiCopy) (tail : List Instruction)
-    (fixed : RuntimeFixed setup layout slots first cap start.state) (locals : LocalsMatch start.state base old)
+    (fixed : ActivationFixed setup layout slots first cap start.state) (locals : LocalsMatch start.state base old)
     (localBase : first ≤ base) (fits : base + old.size ≤ slots)
     (sources : ∀ c ∈ copies, c.src < old.size)
     (types : ∀ c ∈ copies, c.word.ty = .int w64 ∧ c.flag.ty = .int w8)
@@ -986,7 +986,7 @@ private theorem captureSteps {setup : VeIR.Output} {layout : MemoryLayout} {slot
     (atStart : ∀ j, start.block.body[start.index + j]? = ((copies.flatMap (PhiCopy.capture · base)) ++ tail)[j]?) :
     ∃ out, ScopedSteps blocks returns (· ∈ phiCaptureNames copies) start (2 * copies.length) out ∧
       out.block = start.block ∧ out.index = start.index + 2 * copies.length ∧
-      out.state.memory = start.state.memory ∧ RuntimeFixed setup layout slots first cap out.state ∧
+      out.state.memory = start.state.memory ∧ ActivationFixed setup layout slots first cap out.state ∧
       (∀ c ∈ copies, CaptureMatches old out.state c) := by
   induction copies generalizing start with
   | nil => exact ⟨start, .refl _, rfl, (by simp), rfl, fixed, by simp⟩
@@ -1107,14 +1107,14 @@ theorem veir_edge_steps {setup body : VeIR.Output} {mod : VeIRModule} {blocks : 
     (found : fn.blocks.find? (·.label == target) = some dst)
     (pairs : List (Nat × Nat)) (sources : phiSources (some prev) dst.phis = .ok pairs)
     (unique : (pairs.map Prod.fst).Nodup) (bounded : ∀ p ∈ pairs, p.1 < old.size ∧ p.2 < old.size)
-    (fixed : RuntimeFixed setup layout slots first capacity start.state)
+    (fixed : ActivationFixed setup layout slots first capacity start.state)
     (locals : LocalsMatch start.state base old) (isLocal : first ≤ base) (fits : base + old.size ≤ slots)
     (seen : Std.HashSet String) (checked : checkDefinitions mod.blocks = .ok seen)
     (header : VeIRCore.Block) (headerAt : mod.blocks[0]? = some header) (notHeader : start.block.label ≠ header.label)
     (fixedInHeader : ∀ name, RuntimeName setup layout slots first name → name ∈ header.definitions)
     (endBlock : VeIRCore.Block) (resolve : blocks[VeIR.blockName site target]? = some endBlock) (noArgs : endBlock.args = []) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel ⟨endBlock, 0, out⟩ ∧
-      LocalsMatch out base (applyPhiSlots old pairs old) ∧ RuntimeFixed setup layout slots first capacity out ∧
+      LocalsMatch out base (applyPhiSlots old pairs old) ∧ ActivationFixed setup layout slots first capacity out ∧
       (∀ (b : Buffer), b ≠ .arena → b ≠ .localInit → out.memory[b]? = start.state.memory[b]?) ∧
       ∀ (b : Buffer) (i : Nat), i < base ∨ base + old.size ≤ i → backingCell out b i = backingCell start.state b i := by
   obtain ⟨before, current, inMap, startIndex⟩ := point
@@ -1228,15 +1228,15 @@ theorem veir_writeLocal_steps {setup body : VeIR.Output} {mod : VeIRModule} {blo
     (point : AtPoint blocks s start) (extension : OutputExtends t body)
     (pool : ConstantsDeclared s) (constantPrefix : t.constantDecls.toList <+: setup.constantDecls.toList)
     (firstSlot : s.firstLocalSlot = first) (bounded : slot < slots)
-    (fixed : RuntimeFixed setup layout slots first capacity start.state) (live : start.state.integer w64 arg = .ok word)
+    (fixed : ActivationFixed setup layout slots first capacity start.state) (live : start.state.integer w64 arg = .ok word)
     (built : (VeIR.writeLocal slot arg).run s = .ok ((), t)) :
     ∃ fuel after, Steps blocks mod.returnCount start fuel after ∧ AtPoint blocks t after ∧
-      RuntimeFixed setup layout slots first capacity after.state ∧ WriteLocalMatches first slot word start.state after.state := by
+      ActivationFixed setup layout slots first capacity after.state ∧ WriteLocalMatches first slot word start.state after.state := by
   have conclude (ops : List Instruction) (out : VeIRCore.State)
       (emitted : InlineEmission s t ops) (executed : execBody start.state ops = .ok out)
       (storage : ActivationStorage slots first out) (related : WriteLocalMatches first slot word start.state out) :
       ∃ fuel after, Steps blocks mod.returnCount start fuel after ∧ AtPoint blocks t after ∧
-        RuntimeFixed setup layout slots first capacity after.state ∧ WriteLocalMatches first slot word start.state after.state := by
+        ActivationFixed setup layout slots first capacity after.state ∧ WriteLocalMatches first slot word start.state after.state := by
     obtain ⟨before, found, mapped, index⟩ := point
     let draft : VeIR.DraftBlock := {before with body := before.body ++ ops.toArray}
     have foundDraft : t.blocks[t.point]? = some draft := emitted.block _ found
@@ -1331,12 +1331,12 @@ theorem veir_assignment_suffix_steps {setup body : VeIR.Output} {mod : VeIRModul
     (point : AtPoint blocks s start) (extension : OutputExtends t body)
     (pool : ConstantsDeclared s) (constantPrefix : t.constantDecls.toList <+: setup.constantDecls.toList)
     (firstSlot : s.firstLocalSlot = first) (slice : first ≤ base) (fits : base + vars.size ≤ slots)
-    (bound : dst < vars.size) (fixed : RuntimeFixed setup layout slots first capacity start.state)
+    (bound : dst < vars.size) (fixed : ActivationFixed setup layout slots first capacity start.state)
     (localsMatch : LocalsMatch start.state base vars) (cache : CacheMatches s start.state base vars)
     (live : start.state.integer w64 arg = .ok word)
     (built : (VeIR.writeLocal (base + dst) arg).run s = .ok ((), t)) :
     ∃ fuel after, Steps blocks mod.returnCount start fuel after ∧ AtPoint blocks t after ∧
-      RuntimeFixed setup layout slots first capacity after.state ∧
+      ActivationFixed setup layout slots first capacity after.state ∧
       LocalsMatch after.state base (vars.set! dst (some word)) ∧
       CacheMatches t after.state base (vars.set! dst (some word)) ∧
       WriteLocalMatches first (base + dst) word start.state after.state := by
@@ -1406,11 +1406,11 @@ theorem veir_return_suffix_steps {setup body : VeIR.Output} {mod : VeIRModule} {
     (extension : OutputExtends t body) (pool : ConstantsDeclared s)
     (constantPrefix : t.constantDecls.toList <+: setup.constantDecls.toList)
     (firstSlot : s.firstLocalSlot = first) (bounded : slot < slots)
-    (fixed : RuntimeFixed setup layout slots first capacity start.state) (live : start.state.integer w64 arg = .ok word)
+    (fixed : ActivationFixed setup layout slots first capacity start.state) (live : start.state.integer w64 arg = .ok word)
     (built : ((do VeIR.writeLocal slot arg; VeIR.branch label : VeIR.Emit Unit).run s) = .ok ((), t))
     (mapped : blocks[label]? = some dest) (noArgs : dest.args = []) :
     ∃ fuel out, Steps blocks mod.returnCount start fuel ⟨dest, 0, out⟩ ∧
-      RuntimeFixed setup layout slots first capacity out ∧ WriteLocalMatches first slot word start.state out := by
+      ActivationFixed setup layout slots first capacity out ∧ WriteLocalMatches first slot word start.state out := by
   rw [StateT.run_bind] at built
   obtain ⟨⟨⟨⟩, written⟩, writeRun, branchRun⟩ := veir_except_bind_ok built
   obtain ⟨_, stillOpen⟩ := openWriteLocal slot arg _ _ _ opened writeRun
@@ -1425,6 +1425,12 @@ theorem veir_return_suffix_steps {setup body : VeIR.Output} {mod : VeIRModule} {
     triggering an error in the target interpreter. -/
 @[expose] def AtTrap (blocks : Blocks) (f : VeIRCore.Frame) : Prop :=
   blocks["trap"]? = some f.block ∧ f.index = 0
+
+/-- The trap continuation can safely execute the finish block using the
+    same allocated buffers, initialized backing cells and hoisted constants. -/
+@[expose] def ActivationTrap (blocks : Blocks) (setup : VeIR.Output) (layout : MemoryLayout)
+    (slots first capacity : Nat) (f : VeIRCore.Frame) : Prop :=
+  AtTrap blocks f ∧ ActivationFixed setup layout slots first capacity f.state
 
 private theorem firstOverflow {p : Program} {layout : MemoryLayout} {tag : UInt64}
     {start final : SourceConfig} {fuel cap : Nat} (steps : SourceSteps p layout tag start fuel final)
@@ -1455,6 +1461,7 @@ theorem veir_activation_of_sourceStep {p : Program} {layout : MemoryLayout} {tag
     (blocks : Blocks) (returns capacity sourceFuel : Nat)
     (related : SourceConfig → VeIRCore.Frame → Prop)
     (returned : UInt64 → Silmaril.Machine.BNIL.State → VeIRCore.Frame → Prop)
+    (trapped : VeIRCore.Frame → Prop)
     (advance : ∀ src next target,
       sourceStep p layout tag src = .ok (.next next) → related src target →
       next.state.trace.size ≤ capacity →
@@ -1464,22 +1471,22 @@ theorem veir_activation_of_sourceStep {p : Program} {layout : MemoryLayout} {tag
       ∃ fuel last, Steps blocks returns target fuel last ∧ returned word state last)
     (semanticTrap : ∀ src msg target,
       sourceStep p layout tag src = .error msg → related src target →
-      ∃ fuel last, Steps blocks returns target fuel last ∧ AtTrap blocks last)
+      ∃ fuel last, Steps blocks returns target fuel last ∧ trapped last)
     (overflowTrap : ∀ src next target,
       sourceStep p layout tag src = .ok (.next next) → related src target →
       src.state.trace.size = capacity → next.state.trace.size = capacity + 1 →
-      ∃ fuel last, Steps blocks returns target fuel last ∧ AtTrap blocks last)
+      ∃ fuel last, Steps blocks returns target fuel last ∧ trapped last)
     (src : SourceConfig) (target : VeIRCore.Frame) (matched : related src target)
     (before : src.state.trace.size ≤ capacity)
     (nonBudget : sourceRun p layout tag sourceFuel src ≠ .error "instruction budget exhausted") :
     ∃ fuel last, Steps blocks returns target fuel last ∧
       match sourceRun p layout tag sourceFuel src with
-      | .ok (word, state) => if state.trace.size ≤ capacity then returned word state last else AtTrap blocks last
-      | .error _ => AtTrap blocks last := by
+      | .ok (word, state) => if state.trace.size ≤ capacity then returned word state last else trapped last
+      | .error _ => trapped last := by
   have overflow {last next : SourceConfig} {n : Nat}
       (steps : SourceSteps p layout tag src n last) (full : last.state.trace.size = capacity)
       (append : sourceStep p layout tag last = .ok (.next next)) (excess : next.state.trace.size = capacity + 1) :
-      ∃ fuel out, Steps blocks returns target fuel out ∧ AtTrap blocks out := by
+      ∃ fuel out, Steps blocks returns target fuel out ∧ trapped out := by
     obtain ⟨_, atAppend, ran, matchedAppend⟩ :=
       veir_follow_sourceSteps blocks returns capacity related advance target steps (by omega) matched
     obtain ⟨_, out, stopped, trapped⟩ := overflowTrap last next atAppend append matchedAppend full excess
@@ -1534,24 +1541,66 @@ private theorem invocation_list_trace_mono (p : Program) (layout : MemoryLayout)
 
 /-- The boundary between invocations carries the already written return
     slots, source memory, and the full trace indexed by invocation. -/
-structure InvocationsAt (blocks : Blocks) (setup : VeIR.Output) (layout : MemoryLayout)
+structure InvocationsAt (calls : List Invocation) (blocks : Blocks) (setup : VeIR.Output) (layout : MemoryLayout)
     (slots first capacity index : Nat) (remaining : List Invocation) (src : RunResult) (target : VeIRCore.Frame) : Prop where
   position : blocks[if remaining.isEmpty then "finish" else s!"invoke{index}"]? = some target.block
   start : target.index = 0
   count : src.returns.size = index
-  fixed : RuntimeFixed setup layout slots first capacity target.state
-  memory : MemoryMatches layout src.state.memory target.state
-  trace : ∃ tagged, tagged.map Prod.snd = src.state.trace ∧ TraceMatches capacity tagged target.state
+  fixed : ActivationFixed setup layout slots first capacity target.state
+  memory : ActivationMemory layout src.state.memory target.state
+  trace : ∃ tagged, tagged.map Prod.snd = src.state.trace ∧ ActivationTrace capacity tagged target.state ∧ IndexedTraceTags calls tagged
+  trapClear : backingCell target.state .arena VeIR.trapSlot = some 0
   results : ∀ (i : Nat) (word : UInt64), src.returns[i]? = some word →
     backingCell target.state .arena (VeIR.firstReturnSlot + i) = some word
 
-private theorem InvocationsAt.traceFits {blocks : Blocks} {setup : VeIR.Output} {layout : MemoryLayout}
+/-- Entry initialization starts the invocation chain with no source events. -/
+theorem InvocationsAt.startEmpty {calls : List Invocation} {blocks : Blocks} {setup : VeIR.Output}
+    {layout : MemoryLayout} {slots first capacity : Nat} {target : VeIRCore.Frame}
+    (mapped : blocks[if calls.isEmpty then "finish" else "invoke0"]? = some target.block)
+    (atStart : target.index = 0) (fixed : ActivationFixed setup layout slots first capacity target.state)
+    (memory : ActivationMemory layout {} target.state) (trace : ActivationTrace capacity #[] target.state)
+    (flag : backingCell target.state .arena VeIR.trapSlot = some 0) :
+    InvocationsAt calls blocks setup layout slots first capacity 0 calls ⟨#[], {}⟩ target := by
+  refine ⟨?_, atStart, rfl, fixed, memory, ⟨#[], by simp, trace, indexedTraceTags_empty calls⟩, flag, ?_⟩
+  · have zeroName : s!"invoke{(0 : Nat)}" = "invoke0" := by
+      apply String.toList_injective
+      change ("invoke" ++ toString (0 : Nat)).toList = _
+      simp only [String.toList_append, Nat.toString_eq_ofList_toDigits, String.toList_ofList, Nat.toDigits_zero]
+      rfl
+    simpa only [zeroName] using mapped
+  · intro i word found
+    simp at found
+
+/-- The successful finish block can read every source result from its reserved slot. -/
+theorem InvocationsAt.returnCells {calls : List Invocation} {blocks : Blocks} {setup : VeIR.Output}
+    {layout : MemoryLayout} {slots first capacity : Nat} {src : RunResult} {target : VeIRCore.Frame}
+    (matched : InvocationsAt calls blocks setup layout slots first capacity calls.length [] src target) :
+    ∀ i < calls.length, backingCell target.state .arena (VeIR.firstReturnSlot + i) = src.returns[i]? := by
+  intro i bound
+  have valid : i < src.returns.size := by simpa only [matched.count] using bound
+  rw [Array.getElem?_eq_getElem valid]
+  exact matched.results i src.returns[i] (Array.getElem?_eq_getElem valid)
+
+/-- Expose the invocation indices in the same order as the source events. -/
+theorem InvocationsAt.traceIndices {calls : List Invocation} {blocks : Blocks} {setup : VeIR.Output}
+    {layout : MemoryLayout} {slots first capacity index : Nat} {remaining : List Invocation}
+    {src : RunResult} {target : VeIRCore.Frame}
+    (matched : InvocationsAt calls blocks setup layout slots first capacity index remaining src target) :
+    ∃ indices : Array Nat, indices.size = src.state.trace.size ∧
+      ∀ (k i : Nat) (event : MemEvent), indices[k]? = some i → src.state.trace[k]? = some event →
+        IndexedEventTag calls i event := by
+  obtain ⟨trace, source, _, tags⟩ := matched.trace
+  refine ⟨trace.map Prod.fst, by rw [← source, Array.size_map, Array.size_map], ?_⟩
+  intro k i event atIndex atEvent
+  exact tags.resolve atIndex (by simpa only [source] using atEvent)
+
+private theorem InvocationsAt.traceFits {calls : List Invocation} {blocks : Blocks} {setup : VeIR.Output} {layout : MemoryLayout}
     {slots first capacity index : Nat} {remaining : List Invocation} {src : RunResult} {target : VeIRCore.Frame}
-    (matched : InvocationsAt blocks setup layout slots first capacity index remaining src target) :
+    (matched : InvocationsAt calls blocks setup layout slots first capacity index remaining src target) :
     src.state.trace.size ≤ capacity := by
   obtain ⟨tagged, same, fits, _⟩ := matched.trace
   rw [← same, Array.size_map]
-  exact fits
+  exact fits.1
 
 /-- Compose the invocation blocks through the shared arena. The per-call
     premise starts at the actual `invoke` boundary and includes activation
@@ -1560,25 +1609,25 @@ private theorem invocationSuffixSteps {p : Program} {layout : MemoryLayout} {set
     (blocks : Blocks) (returnCount slots first capacity sourceFuel : Nat) (calls : List Invocation)
     (callSteps : ∀ index call remaining partialResult start,
       calls.drop index = call :: remaining →
-      InvocationsAt blocks setup layout slots first capacity index (call :: remaining) partialResult start →
+      InvocationsAt calls blocks setup layout slots first capacity index (call :: remaining) partialResult start →
       run p layout call.tag call.target call.args partialResult.state sourceFuel ≠ .error "instruction budget exhausted" →
       ∃ fuel after, Steps blocks returnCount start fuel after ∧
         match run p layout call.tag call.target call.args partialResult.state sourceFuel with
         | .ok (word, state) => if state.trace.size ≤ capacity then
-            InvocationsAt blocks setup layout slots first capacity (index + 1) remaining
+            InvocationsAt calls blocks setup layout slots first capacity (index + 1) remaining
               ⟨partialResult.returns.push word, state⟩ after
-          else AtTrap blocks after
-        | .error _ => AtTrap blocks after)
+          else ActivationTrap blocks setup layout slots first capacity after
+        | .error _ => ActivationTrap blocks setup layout slots first capacity after)
     (index : Nat) (remaining : List Invocation) (partialResult : RunResult) (target : VeIRCore.Frame)
     (suffix : calls.drop index = remaining)
-    (matched : InvocationsAt blocks setup layout slots first capacity index remaining partialResult target)
+    (matched : InvocationsAt calls blocks setup layout slots first capacity index remaining partialResult target)
     (nonBudget : sourceInvocations p layout sourceFuel remaining partialResult ≠ .error "instruction budget exhausted") :
     ∃ fuel last, Steps blocks returnCount target fuel last ∧
       match sourceInvocations p layout sourceFuel remaining partialResult with
       | .ok result => if result.state.trace.size ≤ capacity then
-          InvocationsAt blocks setup layout slots first capacity (index + remaining.length) [] result last
-        else AtTrap blocks last
-      | .error _ => AtTrap blocks last := by
+          InvocationsAt calls blocks setup layout slots first capacity (index + remaining.length) [] result last
+        else ActivationTrap blocks setup layout slots first capacity last
+      | .error _ => ActivationTrap blocks setup layout slots first capacity last := by
   induction remaining generalizing index partialResult target with
   | nil =>
     refine ⟨0, target, .refl _, ?_⟩
@@ -1608,13 +1657,13 @@ private theorem invocationSuffixSteps {p : Program} {layout : MemoryLayout} {set
       rw [active] at outcome
       rw [continued]
       by_cases fits : state.trace.size ≤ capacity
-      · have boundary : InvocationsAt blocks setup layout slots first capacity (index + 1) remaining next out :=
+      · have boundary : InvocationsAt calls blocks setup layout slots first capacity (index + 1) remaining next out :=
           by simpa only [ite_eq_left fits] using outcome
         have tailSuffix : calls.drop (index + 1) = remaining := by
           simp only [← List.drop_drop, suffix, List.drop_succ_cons, List.drop_zero]
         obtain ⟨_, last, tail, result⟩ := ih (index + 1) next out tailSuffix boundary (continued ▸ nonBudget)
         exact ⟨_, last, steps.trans tail, by simpa only [List.length_cons, Nat.add_right_comm, Nat.add_assoc] using result⟩
-      · have trapped : AtTrap blocks out := by simpa only [ite_eq_right fits] using outcome
+      · have trapped : ActivationTrap blocks setup layout slots first capacity out := by simpa only [ite_eq_right fits] using outcome
         refine ⟨fuel, out, steps, ?_⟩
         cases tail : sourceInvocations p layout sourceFuel remaining next with
         | error _ => exact trapped
@@ -1631,25 +1680,25 @@ theorem veir_invocations_steps {p : Program} {layout : MemoryLayout} {setup : Ve
     (blocks : Blocks) (returnCount slots first capacity sourceFuel : Nat) (calls : List Invocation)
     (callSteps : ∀ index call remaining partialResult start,
       calls.drop index = call :: remaining →
-      InvocationsAt blocks setup layout slots first capacity index (call :: remaining) partialResult start →
+      InvocationsAt calls blocks setup layout slots first capacity index (call :: remaining) partialResult start →
       run p layout call.tag call.target call.args partialResult.state sourceFuel ≠ .error "instruction budget exhausted" →
       ∃ fuel after, Steps blocks returnCount start fuel after ∧
         match run p layout call.tag call.target call.args partialResult.state sourceFuel with
         | .ok (word, state) => if state.trace.size ≤ capacity then
-            InvocationsAt blocks setup layout slots first capacity (index + 1) remaining
+            InvocationsAt calls blocks setup layout slots first capacity (index + 1) remaining
               ⟨partialResult.returns.push word, state⟩ after
-          else AtTrap blocks after
-        | .error _ => AtTrap blocks after)
+          else ActivationTrap blocks setup layout slots first capacity after
+        | .error _ => ActivationTrap blocks setup layout slots first capacity after)
     (initial : Silmaril.Machine.BNIL.State) (target : VeIRCore.Frame)
     (valid : layout.valid = true)
-    (matched : InvocationsAt blocks setup layout slots first capacity 0 calls ⟨#[], initial⟩ target)
+    (matched : InvocationsAt calls blocks setup layout slots first capacity 0 calls ⟨#[], initial⟩ target)
     (nonBudget : runInvocations p layout calls initial sourceFuel ≠ .error "instruction budget exhausted") :
     ∃ fuel last, Steps blocks returnCount target fuel last ∧
       match runInvocations p layout calls initial sourceFuel with
       | .ok result => if result.state.trace.size ≤ capacity then
-          InvocationsAt blocks setup layout slots first capacity calls.length [] result last
-        else AtTrap blocks last
-      | .error _ => AtTrap blocks last := by
+          InvocationsAt calls blocks setup layout slots first capacity calls.length [] result last
+        else ActivationTrap blocks setup layout slots first capacity last
+      | .error _ => ActivationTrap blocks setup layout slots first capacity last := by
   have source : runInvocations p layout calls initial sourceFuel =
       sourceInvocations p layout sourceFuel calls ⟨#[], initial⟩ := by
     rw [veir_runInvocations_eq_sourceInvocations]
