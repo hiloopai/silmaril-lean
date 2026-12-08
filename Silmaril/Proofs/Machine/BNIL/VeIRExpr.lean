@@ -488,7 +488,7 @@ theorem veir_constant_at_point (blocks : Blocks) (s t setup : VeIR.Output) (fram
 
 /-- Finish a compiled `word` after the expression prefix has provided its
     canonical result. This includes narrow values and the i64 identity case. -/
-theorem veir_word_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+theorem veir_word_suffix_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
     (assembly : BodyAssembly setup body mod blocks) (s mid t : VeIR.Output) (base : Nat)
     (e : Expr) (w : Width) (arg ref : Ref) (word : UInt64) (before afterExpr : VeIRCore.Frame)
     (exprFuel : Nat) (prefixSteps : Steps blocks mod.returnCount before exprFuel afterExpr)
@@ -509,7 +509,7 @@ theorem veir_word_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIR
 
 /-- A validated one-bit condition emits the expression itself. Taking this
     path adds no comparison and reuses the whole expression execution. -/
-theorem veir_condition_steps {blocks : Blocks} {returns : Nat} (e : Expr) (base fuel : Nat)
+theorem veir_condition_suffix_steps {blocks : Blocks} {returns : Nat} (e : Expr) (base fuel : Nat)
     (s t : VeIR.Output) (arg ref : Ref) (start after : VeIRCore.Frame) (word : UInt64)
     (boolean : e.width = 1) (builtExpr : (VeIR.expression base e).run s = .ok (arg, t))
     (built : (VeIR.condition base e).run s = .ok (ref, t))
@@ -659,6 +659,73 @@ theorem RuntimeFixed.ofScopedSteps {setup : VeIR.Output} {layout : MemoryLayout}
     rw [keep _ (.inr (.inr (.inr (.inl ⟨i, bound, rfl⟩)))), memory]
     exact fixed.regions i r found
 
+/-- A live input whose name cannot be assigned by a later `inst`. -/
+private def BeforeInst (name : String) (stamp : Nat) : Prop :=
+  ∀ n, stamp ≤ n → name ≠ s!"%v{n}"
+
+private def NewInst (lo hi : Nat) (name : String) : Prop :=
+  ∃ n, lo ≤ n ∧ n < hi ∧ name = s!"%v{n}"
+
+private theorem BeforeInst.mono {name : String} {lo hi : Nat} (old : BeforeInst name lo) (le : lo ≤ hi) :
+    BeforeInst name hi := fun n hn => old n (Nat.le_trans le hn)
+
+private theorem BeforeInst.fresh (n : Nat) : BeforeInst s!"%v{n}" (n + 1) := by
+  intro m later equal
+  change String.append "%v" (Nat.repr n) = String.append "%v" (Nat.repr m) at equal
+  have := Nat.repr_injective ((String.append_right_inj "%v").mp equal)
+  omega
+
+private theorem BeforeInst.exclude {name : String} {lo hi : Nat} (old : BeforeInst name lo) : ¬NewInst lo hi name := by
+  rintro ⟨n, start, _, named⟩
+  exact old n start named
+
+private theorem BeforeInst.other {name : String} (other : name.toList[1]? ≠ some 'v') (lo : Nat) : BeforeInst name lo := by
+  intro n _ eq
+  apply other
+  rw [eq]
+  change ("%v" ++ (Nat.repr n)).toList[1]? = some 'v'
+  rw [String.toList_append]
+  rfl
+
+private theorem inst_stamp {s t : VeIR.Output} {op : Op} {ref : Ref}
+    (built : (VeIR.inst op).run s = .ok (ref, t)) :
+    ref.name = s!"%v{s.nextName}" ∧ t.nextName = s.nextName + 1 := by
+  rw [veir_inst] at built
+  cases Except.ok.inj built
+  exact ⟨rfl, rfl⟩
+
+private theorem constant_metadata {s t : VeIR.Output} {width : Nat} {word : UInt64} {ref : Ref}
+    (built : (VeIR.constant word width).run s = .ok (ref, t)) :
+    s.nextName ≤ t.nextName ∧ t.firstLocalSlot = s.firstLocalSlot ∧ t.localValues = s.localValues := by
+  unfold VeIR.constant at built
+  rw [StateT.run_bind, StateT.run_get] at built
+  simp only [pure, Except.pure, bind, Except.bind] at built
+  cases found : s.constants[(width, word)]? with
+  | some known =>
+    rw [found] at built
+    cases Except.ok.inj built
+    exact ⟨Nat.le_refl _, rfl, rfl⟩
+  | none =>
+    rw [found] at built
+    cases checked : Width.checked width with
+    | error _ => rw [checked] at built; cases built
+    | ok w =>
+      rw [checked] at built
+      cases Except.ok.inj built
+      exact ⟨Nat.le_succ _, rfl, rfl⟩
+
+private structure GuardMeta (s t : VeIR.Output) (flag test : Ref) : Prop where
+  declared : ConstantsDeclared t
+  first : t.firstLocalSlot = s.firstLocalSlot
+  flagNew : NewInst s.nextName t.nextName flag.name
+  testNew : NewInst s.nextName t.nextName test.name
+
+private structure ReadMeta (s t : VeIR.Output) (ref : Ref) : Prop where
+  declared : ConstantsDeclared t
+  first : t.firstLocalSlot = s.firstLocalSlot
+  earlier : BeforeInst ref.name t.nextName
+  kind : ref.name.toList[1]? = some 'v'
+
 private theorem guard_emission (s t : VeIR.Output) (ptr : Ref) (before : VeIR.DraftBlock)
     (pool : ConstantsDeclared s) (current : s.blocks[s.point]? = some before)
     (built : (VeIR.requireInitialized ptr).run s = .ok ((), t)) :
@@ -669,7 +736,7 @@ private theorem guard_emission (s t : VeIR.Output) (ptr : Ref) (before : VeIR.Dr
       t.blocks[s.point]? = some {before with
         body := before.body.push (.bind flag.name (.load .i8 ptr)) |>.push (.bind test.name (.icmp .eq w8 flag one))
         term := some (.condBr test ⟨label, []⟩ ⟨"trap", []⟩)} ∧
-      t.blocks[t.point]? = some ⟨label, [], #[], none⟩ := by
+      t.blocks[t.point]? = some ⟨label, [], #[], none⟩ ∧ GuardMeta s t flag test := by
   unfold VeIR.requireInitialized VeIR.load at built
   simp only [StateT.run_bind] at built
   obtain ⟨⟨flag, loaded⟩, loadRun, rest⟩ := veir_except_bind_ok built
@@ -697,6 +764,26 @@ private theorem guard_emission (s t : VeIR.Output) (ptr : Ref) (before : VeIR.Dr
   obtain ⟨w, bits, oneType, decl⟩ := newPool _ _ _ oneIndexed
   have w8Eq : w = w8 := by cases w; cases bits; rfl
   subst w
+  obtain ⟨flagStamped, loadedStamp⟩ := inst_stamp loadRun
+  obtain ⟨testStamped, testedStamp⟩ := inst_stamp testRun
+  obtain ⟨oneAdvance, oneFirst, _⟩ := constant_metadata oneRun
+  change loaded.nextName = s.nextName + 1 at loadedStamp
+  change tested.nextName = withOne.nextName + 1 at testedStamp
+  change loaded.nextName ≤ withOne.nextName at oneAdvance
+  have testedPool : ConstantsDeclared tested := by
+    rw [veir_inst] at testRun
+    cases Except.ok.inj testRun
+    exact newPool
+  have testedFirst : tested.firstLocalSlot = s.firstLocalSlot := by
+    have a : loaded.firstLocalSlot = s.firstLocalSlot := by
+      rw [veir_inst] at loadRun
+      cases Except.ok.inj loadRun
+      rfl
+    have b : tested.firstLocalSlot = withOne.firstLocalSlot := by
+      rw [veir_inst] at testRun
+      cases Except.ok.inj testRun
+      rfl
+    exact b.trans (oneFirst.trans a)
   have testedConsts : tested.constantDecls = withOne.constantDecls := by
     rw [veir_inst] at testRun
     cases Except.ok.inj testRun
@@ -719,7 +806,7 @@ private theorem guard_emission (s t : VeIR.Output) (ptr : Ref) (before : VeIR.Dr
     · rw [Array.getElem?_eq_none (Nat.le_of_not_gt h)] at testBody
       cases testBody
   have samePoint : tested.point = s.point := tp.trans (op.trans lp)
-  refine ⟨flag, one, test, s!"initialized{tested.nextName}", flagType, testType, ?_, oneType, ?_, flagName, testName, ?_, ?_⟩
+  refine ⟨flag, one, test, s!"initialized{tested.nextName}", flagType, testType, ?_, oneType, ?_, flagName, testName, ?_, ?_, ?_⟩
   · change (tested.blocks.modify _ _).size ≠ s.point
     rw [Array.size_modify, ← samePoint]
     omega
@@ -731,6 +818,13 @@ private theorem guard_emission (s t : VeIR.Output) (ptr : Ref) (before : VeIR.Dr
     rw [Array.getElem?_push_lt (by simpa using bound), ← Array.getElem?_eq_getElem (by simpa using bound)]
     simp [Array.getElem?_modify, testBody]
   · exact Array.getElem?_push_size
+  · refine ⟨testedPool, testedFirst, ⟨s.nextName, Nat.le_refl _, ?_, flagStamped⟩,
+      ⟨withOne.nextName, ?_, ?_, testStamped⟩⟩
+    · change s.nextName < tested.nextName + 1
+      omega
+    · omega
+    · change withOne.nextName < tested.nextName + 1
+      omega
 
 private theorem uncached_read_emission (s t : VeIR.Output) (slot : Nat) (r : Ref)
     (pool : ConstantsDeclared s) (before : VeIR.DraftBlock) (current : s.blocks[s.point]? = some before)
@@ -745,7 +839,9 @@ private theorem uncached_read_emission (s t : VeIR.Output) (slot : Nat) (r : Ref
           |>.push (.bind test.name (.icmp .eq w8 flag one))
         term := some (.condBr test ⟨label, []⟩ ⟨"trap", []⟩)} ∧
       t.blocks[t.point]? = some ⟨label, [], #[.bind r.name (.load .i64 (VeIR.ptrRef s!"%slot{slot}"))], none⟩ ∧
-      t.localValues = s.localValues.insert slot r := by
+      t.localValues = s.localValues.insert slot r ∧
+      NewInst s.nextName t.nextName flag.name ∧ NewInst s.nextName t.nextName test.name ∧
+      NewInst s.nextName t.nextName r.name ∧ ReadMeta s t r := by
   unfold VeIR.readLocal at built
   rw [StateT.run_bind, StateT.run_get] at built
   simp only [pure_bind, uncached] at built
@@ -753,7 +849,7 @@ private theorem uncached_read_emission (s t : VeIR.Output) (slot : Nat) (r : Ref
   simp only [pure_bind, ge_iff_le, localSlot, ite_true] at built
   rw [StateT.run_bind, StateT.run_get, pure_bind, StateT.run_bind] at built
   obtain ⟨⟨_, checked⟩, guard, rest⟩ := veir_except_bind_ok built
-  obtain ⟨flag, one, test, label, htFlag, htTest, points, oneType, oneDecl, flagName, testName, old, ready⟩ :=
+  obtain ⟨flag, one, test, label, htFlag, htTest, points, oneType, oneDecl, flagName, testName, old, ready, guardMeta⟩ :=
     guard_emission s checked _ before pool current guard
   simp only [StateT.run_bind, StateT.run_modify, pure_bind, StateT.run_pure] at rest
   change ((VeIR.load (VeIR.ptrRef s!"%slot{slot}")).run {checked with localValues := s.localValues} >>= _) = _ at rest
@@ -766,14 +862,22 @@ private theorem uncached_read_emission (s t : VeIR.Output) (slot : Nat) (r : Ref
   cases Except.ok.inj loadRun
   cases Except.ok.inj final
   refine ⟨flag, one, test, label, htFlag, htTest, typed, points, oneType, oneDecl, flagName, testName,
-    ?_, ?_, afterLoad, rfl⟩
+    ?_, ?_, afterLoad, rfl, ?_, ?_, ?_, ?_⟩
   · simp [String.toList_append, show (toString "%v").toList = ['%', 'v'] from by decide]
   · simpa [Array.getElem?_modify, points] using old
+  · obtain ⟨n, lo, hi, name⟩ := guardMeta.flagNew
+    exact ⟨n, lo, Nat.lt_trans hi (Nat.lt_succ_self _), name⟩
+  · obtain ⟨n, lo, hi, name⟩ := guardMeta.testNew
+    exact ⟨n, lo, Nat.lt_trans hi (Nat.lt_succ_self _), name⟩
+  · obtain ⟨n, lo, hi, _⟩ := guardMeta.flagNew
+    exact ⟨checked.nextName, Nat.le_trans lo (Nat.le_of_lt hi), Nat.lt_succ_self _, rfl⟩
+  · refine ⟨guardMeta.declared, guardMeta.first, BeforeInst.fresh _, ?_⟩
+    simp [String.toList_append, show (toString "%v").toList = ['%', 'v'] from by decide]
 
 /-- An uncached read executes the emitted initialization guard and, for a
     defined slot, the emitted word load. The undefined case reaches the
     application's trap block without loading the slot's backing word. -/
-theorem veir_uncached_local_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+private theorem veir_uncached_local_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
     (assembly : BodyAssembly setup body mod blocks) (s t : VeIR.Output) (frame : VeIRCore.Frame)
     (layout : MemoryLayout) (slots first cap slot : Nat) (ref : Ref) (value : Option UInt64)
     (point : AtPoint blocks s frame) (extension : OutputExtends t body)
@@ -784,15 +888,15 @@ theorem veir_uncached_local_steps {blocks : Blocks} {setup body : VeIR.Output} {
     (localSlot : s.firstLocalSlot ≤ slot) (uncached : s.localValues[slot]? = none)
     (built : (VeIR.readLocal slot).run s = .ok (ref, t))
     (trap : VeIRCore.Block) (trapTarget : blocks["trap"]? = some trap) (trapArgs : trap.args = []) :
-    ∃ fuel after, Steps blocks mod.returnCount frame fuel after ∧ after.state.memory = frame.state.memory ∧
-      RuntimeFixed setup layout slots first cap after.state ∧
+    ∃ fuel after, ScopedSteps blocks mod.returnCount (NewInst s.nextName t.nextName) frame fuel after ∧
+      after.state.memory = frame.state.memory ∧ RuntimeFixed setup layout slots first cap after.state ∧ ReadMeta s t ref ∧
       (match value with
       | none => after.block = trap ∧ after.index = 0
       | some word => AtPoint blocks t after ∧ after.state.integer w64 ref = .ok word ∧
           t.localValues = s.localValues.insert slot ref) := by
   obtain ⟨before, found, inMap, index⟩ := point
   obtain ⟨flag, one, test, ready, flagTy, testTy, refTy, _, oneTy, oneDecl,
-    flagName, testName, loadName, guard, success, cached⟩ :=
+    flagName, testName, loadName, guard, success, cached, flagNew, testNew, loadNew, readInfo⟩ :=
     uncached_read_emission s t slot ref pool before found uncached localSlot built
   obtain ⟨guardBlock, guardMap, _, _, guardEq⟩ :=
     veir_finish_body_prefix t setup body mod mod.returnCount s.point _ blocks assembly.header extension guard
@@ -835,7 +939,10 @@ theorem veir_uncached_local_steps {blocks : Blocks} {setup body : VeIR.Output} {
       rintro (same | same)
       · exact names _ required (same.symm ▸ flagName)
       · exact names _ required (same.symm ▸ testName)
-    exact ⟨3, ⟨trap, 0, out⟩, steps.steps, memory, fixed.ofScopedSteps memory steps preserve, rfl, rfl⟩
+    refine ⟨3, ⟨trap, 0, out⟩, steps.monoWrites ?_, memory, fixed.ofScopedSteps memory steps preserve, readInfo, rfl, rfl⟩
+    rintro name (rfl | rfl)
+    · exact flagNew
+    · exact testNew
   | some word =>
     obtain ⟨readyBlock, mapped, noArgs, atReady, _⟩ :=
       veir_finish_body_prefix t setup body mod mod.returnCount t.point _ blocks assembly.header extension success
@@ -850,9 +957,13 @@ theorem veir_uncached_local_steps {blocks : Blocks} {setup body : VeIR.Output} {
       · exact names _ required (same.symm ▸ flagName)
       · exact names _ required (same.symm ▸ testName)
       · exact names _ required (same.symm ▸ loadName)
-    refine ⟨4, after, steps.steps, memory, fixed.ofScopedSteps memory steps preserve,
+    refine ⟨4, after, steps.monoWrites ?_, memory, fixed.ofScopedSteps memory steps preserve, readInfo,
       ⟨_, success, ?_, next⟩, result, cached⟩
-    simpa only [blockEq] using mapped
+    · rintro name (rfl | rfl | rfl)
+      · exact flagNew
+      · exact testNew
+      · exact loadNew
+    · simpa only [blockEq] using mapped
 
 private theorem convert_writes_v (s t : VeIR.Output) (src dst : Width) (arg ref : Ref) (signed : Bool)
     (built : (VeIR.convert arg src.bits dst.bits signed).run s = .ok (ref, t)) (names : src.bits ≠ dst.bits) :
@@ -889,13 +1000,13 @@ theorem veir_uncached_variable_steps {blocks : Blocks} {setup body : VeIR.Output
   have cast : (VeIR.convert arg w64.bits w.bits false).run mid = .ok (ref, t) := convert
   obtain ⟨_, openMid⟩ := openReadLocal (base + slot) s arg mid openBlock load
   obtain ⟨extendsMid, _⟩ := openConvert arg w64.bits w.bits false mid ref t openMid cast
-  obtain ⟨fuel, after, steps, memSame, afterFixed, outcome⟩ := veir_uncached_local_steps assembly s mid frame
+  obtain ⟨fuel, after, steps, memSame, afterFixed, _, outcome⟩ := veir_uncached_local_steps assembly s mid frame
     layout slots first cap (base + slot) arg value point (extendsMid.trans extension) pool
     (extendsMid.constants.trans constantPrefix) fixed names (matching slot value source)
     start bound localSlot uncached load trap trapTarget trapArgs
   rw [eval, source]
   cases value with
-  | none => exact ⟨fuel, after, steps, memSame, afterFixed, outcome⟩
+  | none => exact ⟨fuel, after, steps.steps, memSame, afterFixed, outcome⟩
   | some word =>
     obtain ⟨atLoad, read, _⟩ := outcome
     obtain ⟨_, done, projected, atEnd, same, result⟩ := veir_convert_steps assembly mid t after w64 w false arg ref
@@ -904,7 +1015,7 @@ theorem veir_uncached_variable_steps {blocks : Blocks} {setup body : VeIR.Output
         ¬ (w64.bits ≠ w.bits ∧ name = ref.name) := by
       rintro ⟨different, rfl⟩
       exact names _ need (convert_writes_v mid t w64 w arg ref false cast different)
-    exact ⟨_, done, steps.trans projected.steps, same.trans memSame, afterFixed.ofScopedSteps same projected preserve,
+    exact ⟨_, done, steps.steps.trans projected.steps, same.trans memSame, afterFixed.ofScopedSteps same projected preserve,
       atEnd, result⟩
 
 private theorem mask_same_width_signExtend (bits : Nat) (value : UInt64) :
@@ -1070,15 +1181,242 @@ theorem veir_variable_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : 
     rw [evaluated]
     exact ⟨reached, result⟩
 
+/-- An expression can define instruction results or the block argument at
+    a select join. Both draw their indices from the builder's counter. -/
+@[expose] def ExprWrites (lo hi : Nat) (name : String) : Prop :=
+  ∃ n, lo ≤ n ∧ n < hi ∧ (name = s!"%v{n}" ∨ name = s!"%selected{n}")
+
+/-- A value already available at this counter will survive later expression
+    fragments, even when they branch and join. -/
+@[expose] def ExprNameBefore (name : String) (fence : Nat) : Prop :=
+  ∀ n, fence ≤ n → name ≠ s!"%v{n}" ∧ name ≠ s!"%selected{n}"
+
+theorem ExprNameBefore.mono {name : String} {lo hi : Nat} (h : ExprNameBefore name lo) (order : lo ≤ hi) :
+    ExprNameBefore name hi := fun n bound => h n (Nat.le_trans order bound)
+
+private theorem ExprNameBefore.excludes {name : String} {lo hi : Nat} (h : ExprNameBefore name lo) :
+    ¬ ExprWrites lo hi name := by
+  rintro ⟨n, lo, _, eq | eq⟩
+  · exact (h n lo).1 eq
+  · exact (h n lo).2 eq
+
+private theorem stamped_kind (tag : String) (c : Char) (kind : tag.toList[1]? = some c) (n : Nat) :
+    (tag ++ Nat.repr n).toList[1]? = some c := by
+  rw [String.toList_append, List.getElem?_append_left]
+  · exact kind
+  · exact (List.getElem?_eq_some_iff.mp kind).1
+
+private theorem ExprNameBefore.ofKind {name : String} (notV : name.toList[1]? ≠ some 'v')
+    (notSelect : name.toList[1]? ≠ some 's') (fence : Nat) : ExprNameBefore name fence := by
+  intro n _
+  constructor <;> intro eq
+  · exact notV (eq ▸ stamped_kind "%v" 'v' (by decide) n)
+  · exact notSelect (eq ▸ stamped_kind "%selected" 's' (by decide) n)
+
+private theorem ExprNameBefore.ofInst {name : String} {fence : Nat} (older : BeforeInst name fence)
+    (kind : name.toList[1]? = some 'v') : ExprNameBefore name fence := by
+  intro n h
+  refine ⟨older n h, ?_⟩
+  intro eq
+  have other := stamped_kind "%selected" 's' (by decide) n
+  rw [eq] at kind
+  change ("%selected" ++ Nat.repr n).toList[1]? = some 'v' at kind
+  rw [other] at kind
+  cases kind
+
+private theorem ExprNameBefore.ofJoin (n : Nat) : ExprNameBefore s!"%selected{n}" (n + 1) := by
+  intro m later
+  constructor
+  · intro eq
+    have left := stamped_kind "%selected" 's' (by decide) n
+    have right := stamped_kind "%v" 'v' (by decide) m
+    change "%selected" ++ Nat.repr n = "%v" ++ Nat.repr m at eq
+    rw [eq, right] at left
+    cases left
+  · intro eq
+    change "%selected" ++ Nat.repr n = "%selected" ++ Nat.repr m at eq
+    have := Nat.repr_injective ((String.append_right_inj "%selected").mp eq)
+    omega
+
+private theorem newInst_exprWrites {lo hi : Nat} {name : String} (h : NewInst lo hi name) : ExprWrites lo hi name := by
+  obtain ⟨n, low, high, named⟩ := h
+  exact ⟨n, low, high, Or.inl named⟩
+
+private theorem ExprWrites.widen {lo hi lo' hi' : Nat} {name : String}
+    (h : ExprWrites lo hi name) (left : lo' ≤ lo) (right : hi ≤ hi') : ExprWrites lo' hi' name := by
+  obtain ⟨n, low, high, named⟩ := h
+  exact ⟨n, Nat.le_trans left low, Nat.lt_of_lt_of_le high right, named⟩
+
+private theorem scopedExprTrans {blocks : Blocks} {returns f g lo mid hi : Nat}
+    {first middle last : VeIRCore.Frame}
+    (a : ScopedSteps blocks returns (ExprWrites lo mid) first f middle)
+    (b : ScopedSteps blocks returns (ExprWrites mid hi) middle g last)
+    (start : lo ≤ mid) (stop : mid ≤ hi) : ScopedSteps blocks returns (ExprWrites lo hi) first (f + g) last :=
+  (a.monoWrites fun _ h => h.widen (Nat.le_refl _) stop).trans
+    (b.monoWrites fun _ h => h.widen start (Nat.le_refl _))
+
+/-- Metadata needed at expression boundaries is independent of which part of
+    the compiled CFG executes. In particular even an untaken select arm can
+    contribute to the constant pool. -/
+private def KeepsExprMetadata (s t : VeIR.Output) : Prop :=
+  t.firstLocalSlot = s.firstLocalSlot ∧ (ConstantsDeclared s → ConstantsDeclared t)
+
+private def MetaEmit {α : Type} (m : VeIR.Emit α) : Prop :=
+  ∀ s r t, m.run s = .ok (r, t) → KeepsExprMetadata s t
+
+private theorem metaSame (s : VeIR.Output) : KeepsExprMetadata s s := ⟨rfl, id⟩
+
+private theorem metaBind {α β : Type} {m : VeIR.Emit α} {k : α → VeIR.Emit β}
+    (hm : MetaEmit m) (hk : ∀ a, MetaEmit (k a)) : MetaEmit (m >>= k) := by
+  intro s r t built
+  rw [StateT.run_bind] at built
+  obtain ⟨⟨a, mid⟩, first, second⟩ := veir_except_bind_ok built
+  have x := hm s a mid first
+  have y := hk a mid r t second
+  exact ⟨y.1.trans x.1, y.2 ∘ x.2⟩
+
+private theorem metaPure {α : Type} (a : α) : MetaEmit (pure a) := by
+  intro s r t built
+  cases Except.ok.inj built
+  exact metaSame _
+
+private theorem metaGet : MetaEmit (get : VeIR.Emit VeIR.Output) := by
+  intro s r t built
+  cases Except.ok.inj built
+  exact metaSame _
+
+private theorem metaLift {α : Type} (a : Except String α) : MetaEmit (liftM a) := by
+  intro s r t built
+  cases a with
+  | error _ => cases built
+  | ok _ => cases Except.ok.inj built; exact metaSame _
+
+private theorem metaConst (v : UInt64) (w : Nat) : MetaEmit (VeIR.constant v w) := by
+  intro s r t built
+  exact ⟨(constant_metadata built).2.1, fun pool => (veir_constant_declared _ _ _ _ _ pool built).1⟩
+
+private theorem metaInst (op : Op) : MetaEmit (VeIR.inst op) := by
+  intro s r t built
+  rw [veir_inst] at built
+  cases Except.ok.inj built
+  exact ⟨rfl, id⟩
+
+private theorem metaBegin (label : String) (args : List Ref) : MetaEmit (VeIR.begin label args) := by
+  intro s r t built
+  cases Except.ok.inj built
+  exact ⟨rfl, id⟩
+
+private theorem metaTerm (term : Terminator) : MetaEmit (VeIR.terminate term) := by
+  intro s r t built
+  cases Except.ok.inj built
+  exact ⟨rfl, id⟩
+
+private theorem metaFresh (tag : String) : MetaEmit (VeIR.fresh tag) := by
+  intro s r t built
+  rw [veir_fresh] at built
+  cases Except.ok.inj built
+  exact ⟨rfl, id⟩
+
+private theorem metaCache (f : Std.HashMap Nat Ref → Std.HashMap Nat Ref) :
+    MetaEmit (modify fun s : VeIR.Output => {s with localValues := f s.localValues}) := by
+  intro s r t built
+  cases Except.ok.inj built
+  exact ⟨rfl, id⟩
+
+private theorem metaBin (op : BinOp) (a b : Ref) (w : Nat) : MetaEmit (VeIR.bin op a b w) :=
+  metaBind (metaLift _) fun _ => metaInst _
+
+private theorem metaCmp (op : Pred) (a b : Ref) (w : Nat) : MetaEmit (VeIR.cmp op a b w) :=
+  metaBind (metaLift _) fun _ => metaInst _
+
+private theorem metaSelect (test a b : Ref) (w : Nat) : MetaEmit (VeIR.select test a b w) :=
+  metaBind (metaLift _) fun _ => metaInst _
+
+private theorem metaConvert (a : Ref) (w w' : Nat) (signed : Bool) : MetaEmit (VeIR.convert a w w' signed) := by
+  unfold VeIR.convert
+  split
+  · exact metaPure _
+  · exact metaBind (metaLift _) fun _ => metaBind (metaLift _) fun _ => metaInst _
+
+private theorem metaRead (slot : Nat) : MetaEmit (VeIR.readLocal slot) := by
+  unfold VeIR.readLocal
+  apply metaBind metaGet
+  intro s
+  split
+  · exact metaPure _
+  · apply metaBind metaGet
+    intro state
+    split
+    · refine metaBind metaGet fun _ => metaBind ?_ fun _ => metaBind (metaCache (fun _ => _)) fun _ =>
+        metaBind (metaInst _) fun _ => metaBind (metaCache (·.insert ..)) fun _ => metaPure _
+      unfold VeIR.requireInitialized
+      exact metaBind (metaInst _) fun _ => metaBind (metaConst _ _) fun _ => metaBind (metaCmp _ _ _ _) fun _ =>
+        metaBind (metaFresh _) fun _ => metaBind (metaTerm _) fun _ => metaBegin _ _
+    · exact metaBind (metaInst _) fun _ => metaBind (metaCache (·.insert ..)) fun _ => metaPure _
+
+private theorem metaShift (op : BinOp) (w rw : Nat) (a b : Ref) : MetaEmit (VeIR.emitShift op w rw a b) := by
+  unfold VeIR.emitShift
+  split
+  · exact metaBind (metaConvert _ _ _ _) fun _ => metaBin _ _ _ _
+  · refine metaBind (metaConvert _ _ _ _) fun _ => metaBind (metaConst _ _) fun _ => metaBind (metaCmp _ _ _ _) fun _ =>
+      metaBind (metaConst _ _) fun _ => metaBind (metaSelect _ _ _ _) fun _ => metaBind (metaConvert _ _ _ _) fun _ =>
+      metaBind (metaBin _ _ _ _) fun _ => metaBind (metaConst _ _) fun _ => ?_
+    split
+    · exact metaBind (metaCmp _ _ _ _) fun _ => metaBind (metaConst _ _) fun _ =>
+        metaBind (metaSelect _ _ _ _) fun _ => metaSelect _ _ _ _
+    · exact metaBind (metaPure _) fun _ => metaSelect _ _ _ _
+
+private theorem metaExpr (base : Nat) (e : Expr) : MetaEmit (VeIR.expression base e) := by
+  induction e with
+  | literal width value => exact metaConst _ _
+  | var width slot => exact metaBind (metaRead _) fun _ => metaConvert _ _ _ _
+  | unary op arg ih =>
+    cases op
+    exact metaBind ih fun _ => metaBind (metaConst _ _) fun _ => metaBin _ _ _ _
+  | cast op width arg ih => exact metaBind ih fun _ => metaConvert _ _ _ _
+  | binary op lhs rhs leftIH rightIH =>
+    rw [VeIR.expression]
+    refine metaBind leftIH fun _ => metaBind rightIH fun _ => ?_
+    split
+    · exact metaShift _ _ _ _ _
+    · split
+      · exact metaCmp _ _ _ _
+      · exact metaBin _ _ _ _
+  | select cond yes no condIH yesIH noIH =>
+    have rest (choice : Ref) : MetaEmit (do
+      let onTrue ← VeIR.fresh "select_true"
+      let onFalse ← VeIR.fresh "select_false"
+      let join ← VeIR.fresh "select_join"
+      let result := VeIR.intRef ("%" ++ (← VeIR.fresh "selected")) (← Width.checked yes.width)
+      VeIR.condBranch choice onTrue onFalse
+      VeIR.begin onTrue
+      VeIR.branch join [← VeIR.expression base yes]
+      VeIR.begin onFalse
+      VeIR.branch join [← VeIR.expression base no]
+      VeIR.begin join [result]
+      return result) :=
+        metaBind (metaFresh _) fun _ => metaBind (metaFresh _) fun _ => metaBind (metaFresh _) fun _ =>
+        metaBind (metaFresh _) fun _ => metaBind (metaLift _) fun _ => metaBind (metaTerm _) fun _ =>
+        metaBind (metaBegin _ _) fun _ => metaBind yesIH fun _ => metaBind (metaTerm _) fun _ =>
+        metaBind (metaBegin _ _) fun _ => metaBind noIH fun _ => metaBind (metaTerm _) fun _ =>
+        metaBind (metaBegin _ _) fun _ => metaPure _
+    rw [VeIR.expression]
+    refine metaBind condIH fun _ => ?_
+    split
+    · exact metaBind (metaPure _) rest
+    · exact metaBind (metaConst _ _) fun _ => metaBind (metaCmp _ _ _ _) rest
+
 /-- A validated select emits two separately entered arms and an SSA join.
     The live condition ends its block before either arm begins. -/
-theorem veir_select_emits_arms (base : Nat) (cond yes no : Expr) (s t : VeIR.Output) (result : Ref)
+private theorem veir_select_emits_arms (base : Nat) (cond yes no : Expr) (s t : VeIR.Output) (result : Ref)
     (boolean : cond.width = 1) (built : (VeIR.expression base (.select cond yes no)).run s = .ok (result, t)) :
     ∃ (condRef yesRef noRef : Ref) (trueLabel falseLabel join : String)
       (condOut branchIn branchOut yesIn yesOut yesEnd noIn noOut noEnd : VeIR.Output),
       (VeIR.expression base cond).run s = .ok (condRef, condOut) ∧
       (VeIR.condBranch condRef trueLabel falseLabel).run branchIn = .ok ((), branchOut) ∧
       condOut.blocks = branchIn.blocks ∧ condOut.point = branchIn.point ∧
+      result.name = s!"%selected{condOut.nextName + 3}" ∧ branchIn.nextName = condOut.nextName + 4 ∧
+      KeepsExprMetadata condOut branchIn ∧ OutputExtends condOut branchIn ∧
       ∃ w : Width, w.bits = yes.width ∧ result.ty = .int w ∧
       (VeIR.begin trueLabel).run branchOut = .ok ((), yesIn) ∧
       (VeIR.expression base yes).run yesIn = .ok (yesRef, yesOut) ∧
@@ -1115,17 +1453,27 @@ theorem veir_select_emits_arms (base : Nat) (cond yes no : Expr) (s t : VeIR.Out
     obtain ⟨⟨⟨⟩, joinOut⟩, joinRun, more⟩ := veir_except_bind_ok more
     change (Except.ok (VeIR.intRef ("%" ++ name) w, joinOut) : Except String _) = .ok (result, t) at more
     cases more
-    have unchanged : condOut.blocks = s4.blocks ∧ condOut.point = s4.point := by
-      simp only [veir_fresh, Except.ok.injEq, Prod.mk.injEq] at nameTrue nameFalse nameJoin nameResult
+    have e1 := (veir_fresh_mono "select_true" (fun _ => True) (fun _ h => h)) _ _ _ trivial nameTrue |>.1
+    have e2 := (veir_fresh_mono "select_false" (fun _ => True) (fun _ h => h)) _ _ _ trivial nameFalse |>.1
+    have e3 := (veir_fresh_mono "select_join" (fun _ => True) (fun _ h => h)) _ _ _ trivial nameJoin |>.1
+    have e4 := (veir_fresh_mono "selected" (fun _ => True) (fun _ h => h)) _ _ _ trivial nameResult |>.1
+    simp only [veir_fresh, Except.ok.injEq, Prod.mk.injEq] at nameTrue nameFalse nameJoin nameResult
+    have unchanged : condOut.blocks = s4.blocks ∧ condOut.point = s4.point ∧
+        s4.nextName = condOut.nextName + 4 ∧ KeepsExprMetadata condOut s4 := by
       rw [← nameResult.2, ← nameJoin.2, ← nameFalse.2, ← nameTrue.2]
-      exact ⟨rfl, rfl⟩
+      exact ⟨rfl, rfl, rfl, rfl, id⟩
+    have named : (VeIR.intRef ("%" ++ name) w).name = s!"%selected{condOut.nextName + 3}" := by
+      rw [← nameResult.1, ← nameJoin.2, ← nameFalse.2, ← nameTrue.2]
+      change "%" ++ ("selected" ++ Nat.repr (condOut.nextName + 3)) = "%selected" ++ Nat.repr (condOut.nextName + 3)
+      rw [← String.append_assoc]
+      rfl
     have bits : w.bits = yes.width := by
       by_cases pos : 0 < yes.width <;> by_cases bound : yes.width ≤ 64
       · simp [Width.checked, pos, bound] at typeCheck
         exact congrArg Width.bits typeCheck.symm
       all_goals simp [Width.checked, pos, bound] at typeCheck
     exact ⟨condRef, yesRef, noRef, trueLabel, falseLabel, join, condOut, s4, branchOut,
-      yesIn, yesOut, yesEnd, noIn, noOut, noEnd, condRun, branchRun, unchanged.1, unchanged.2,
+      yesIn, yesOut, yesEnd, noIn, noOut, noEnd, condRun, branchRun, unchanged.1, unchanged.2.1, named, unchanged.2.2.1, unchanged.2.2.2, e1.trans (e2.trans (e3.trans e4)),
       w, bits, rfl, trueRun, yesRun, yesBranch, falseRun, noRun, noBranch, joinRun⟩
 
 /-- Resolve a fresh builder block in the assembled map. It starts at index
@@ -1183,34 +1531,39 @@ theorem veir_branch_value_steps {blocks : Blocks} {setup body : VeIR.Output} {mo
 /-- When the condition has been evaluated, the compiled select executes just
     the selected arm and joins with exactly that arm's result. The arm
     hypothesis is the recursive expression simulation at a fresh block. -/
-theorem veir_select_after_condition_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+private theorem veir_select_after_condition_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
     (assembly : BodyAssembly setup body mod blocks) (base : Nat) (cond yes no : Expr)
-    (s t : VeIR.Output) (result : Ref) (frame : VeIRCore.Frame) (vars : Array (Option UInt64))
+    (s evaluated t : VeIR.Output) (condRef result : Ref) (frame : VeIRCore.Frame) (vars : Array (Option UInt64))
     (boolean : cond.width = 1) (widths : no.width = yes.width) (extension : OutputExtends t body)
     (openBlock : OpenPoint s) (built : (VeIR.expression base (.select cond yes no)).run s = .ok (result, t))
     (bit : UInt64) (tested : eval vars cond = .ok bit)
-    (condition : ∀ ref out, (VeIR.expression base cond).run s = .ok (ref, out) →
-      AtPoint blocks out frame ∧ frame.state.integer w1 ref = .ok bit)
+    (emitted : (VeIR.expression base cond).run s = .ok (condRef, evaluated))
+    (atCond : AtPoint blocks evaluated frame) (condVal : frame.state.integer w1 condRef = .ok bit)
     (trap : VeIRCore.Block)
     (executeArm : ∀ (arm : Expr), (arm = yes ∨ arm = no) →
       ∀ (armIn armOut : VeIR.Output) (arg : Ref) (entry : VeIRCore.Frame),
         (VeIR.expression base arm).run armIn = .ok (arg, armOut) → OutputExtends armOut body →
-        AtPoint blocks armIn entry → armIn.localValues = {} → entry.state = frame.state →
-        ∃ fuel after, Steps blocks mod.returnCount entry fuel after ∧ after.state.memory = entry.state.memory ∧
+        AtPoint blocks armIn entry → OpenPoint armIn → KeepsExprMetadata evaluated armIn →
+        armIn.localValues = {} → entry.state = frame.state →
+        ∃ fuel after, ScopedSteps blocks mod.returnCount (ExprWrites armIn.nextName armOut.nextName) entry fuel after ∧
+          after.state.memory = entry.state.memory ∧
           match eval vars arm with
           | .error _ => after.block = trap ∧ after.index = 0
           | .ok word => AtPoint blocks armOut after ∧ ∀ w : Width, w.bits = arm.width →
               after.state.integer w arg = .ok word) :
-    ∃ fuel after, Steps blocks mod.returnCount frame fuel after ∧ after.state.memory = frame.state.memory ∧
+    ∃ fuel after, ScopedSteps blocks mod.returnCount (ExprWrites evaluated.nextName t.nextName) frame fuel after ∧
+      after.state.memory = frame.state.memory ∧
       match eval vars (.select cond yes no) with
       | .error _ => after.block = trap ∧ after.index = 0
-      | .ok word => AtPoint blocks t after ∧ t.localValues = {} ∧
+      | .ok word => AtPoint blocks t after ∧ t.localValues = {} ∧ ExprNameBefore result.name t.nextName ∧
           ∃ w : Width, w.bits = yes.width ∧ after.state.integer w result = .ok word := by
-  obtain ⟨condRef, yesRef, noRef, yesLabel, noLabel, joinLabel, condOut, branchIn, branchOut,
-    yesIn, yesOut, yesEnd, noIn, noOut, noEnd, condRun, condBranch, sameBlocks, samePoint,
+  obtain ⟨foundRef, yesRef, noRef, yesLabel, noLabel, joinLabel, condOut, branchIn, branchOut,
+    yesIn, yesOut, yesEnd, noIn, noOut, noEnd, condRun, condBranch, sameBlocks, samePoint, resultName, branchStamp, branchInfo, _,
     w, bits, typed, beginYes, runYes, endYes, beginNo, runNo, endNo, beginJoin⟩ :=
     veir_select_emits_arms base cond yes no s t result boolean built
-  obtain ⟨atCond, condVal⟩ := condition condRef condOut condRun
+  obtain ⟨refEq, outEq⟩ := Prod.mk.inj (Except.ok.inj (condRun.symm.trans emitted))
+  subst foundRef
+  subst condOut
   have atBranch : AtPoint blocks branchIn frame := by
     unfold AtPoint at *
     rwa [← sameBlocks, ← samePoint]
@@ -1218,6 +1571,7 @@ theorem veir_select_after_condition_steps {blocks : Blocks} {setup body : VeIR.O
     have h := (veir_expression_mono base cond) _ _ _ openBlock condRun |>.2
     unfold OpenPoint at *
     rwa [← sameBlocks, ← samePoint]
+  obtain ⟨closedBranch, _⟩ := veir_terminate_mono (.condBr condRef ⟨yesLabel, []⟩ ⟨noLabel, []⟩) _ _ _ branchOpen condBranch
   obtain ⟨beginYesExt, yesOpen⟩ := veir_begin_mono yesLabel [] _ _ _ trivial beginYes
   obtain ⟨runYesExt, yesOutOpen⟩ := veir_expression_mono base yes _ _ _ yesOpen runYes
   obtain ⟨endYesExt, _⟩ := veir_terminate_mono (.br ⟨joinLabel, [yesRef]⟩) _ _ _ yesOutOpen endYes
@@ -1232,6 +1586,23 @@ theorem veir_select_after_condition_steps {blocks : Blocks} {setup body : VeIR.O
   have yesOutExt := endYesExt.trans yesEndExt
   have yesInExt := runYesExt.trans yesOutExt
   have branchExt := beginYesExt.trans yesInExt
+  have closedInfo := metaTerm (.condBr condRef ⟨yesLabel, []⟩ ⟨noLabel, []⟩) _ _ _ condBranch
+  have yesInfo := metaBegin yesLabel [] _ _ _ beginYes
+  have trueInfo : KeepsExprMetadata evaluated yesIn :=
+    ⟨yesInfo.1.trans (closedInfo.1.trans branchInfo.1), yesInfo.2 ∘ closedInfo.2 ∘ branchInfo.2⟩
+  have noPrefix := metaExpr base yes _ _ _ runYes
+  have noEdgeInfo := metaTerm (.br ⟨joinLabel, [yesRef]⟩) _ _ _ endYes
+  have noInfo := metaBegin noLabel [] _ _ _ beginNo
+  have falseInfo : KeepsExprMetadata evaluated noIn :=
+    ⟨noInfo.1.trans (noEdgeInfo.1.trans (noPrefix.1.trans trueInfo.1)), noInfo.2 ∘ noEdgeInfo.2 ∘ noPrefix.2 ∘ trueInfo.2⟩
+  have throughYes : OutputExtends branchIn yesIn := closedBranch.trans beginYesExt
+  have throughNo : OutputExtends branchIn noIn := throughYes.trans (runYesExt.trans (endYesExt.trans beginNoExt))
+  have throughJoin : OutputExtends branchIn t := throughNo.trans (runNoExt.trans (endNoExt.trans joinExt))
+  have bound : evaluated.nextName + 4 ≤ t.nextName := branchStamp ▸ throughJoin.nextName
+  have joinWrite : ExprWrites evaluated.nextName t.nextName result.name :=
+    ⟨evaluated.nextName + 3, by omega, by omega, Or.inr resultName⟩
+  have prior : ExprNameBefore result.name t.nextName :=
+    resultName ▸ (ExprNameBefore.ofJoin (evaluated.nextName + 3)).mono (by omega)
   obtain ⟨join, joinMapped, joinArgs, joinCache, joinPoint⟩ :=
     veir_begin_in_map assembly noEnd t joinLabel [result] beginJoin extension
   have selected (arm : Expr) (isArm : arm = yes ∨ arm = no) (armBits : w.bits = arm.width)
@@ -1240,21 +1611,26 @@ theorem veir_select_after_condition_steps {blocks : Blocks} {setup body : VeIR.O
       (openArm : (VeIR.begin label).run armStart = .ok ((), armIn))
       (runArm : (VeIR.expression base arm).run armIn = .ok (arg, armOut))
       (closeArm : (VeIR.branch joinLabel [arg]).run armOut = .ok ((), armEnd))
-      (inExt : OutputExtends armIn body) (outExt : OutputExtends armOut body) (endExt : OutputExtends armEnd body) :
-      ∃ fuel after, Steps blocks mod.returnCount frame fuel after ∧ after.state.memory = frame.state.memory ∧
+      (inExt : OutputExtends armIn body) (outExt : OutputExtends armOut body) (endExt : OutputExtends armEnd body)
+      (atLeast : evaluated.nextName ≤ armIn.nextName) (atMost : armOut.nextName ≤ t.nextName)
+      (armOpen : OpenPoint armIn) (armInfo : KeepsExprMetadata evaluated armIn) :
+      ∃ fuel after, ScopedSteps blocks mod.returnCount (ExprWrites evaluated.nextName t.nextName) frame fuel after ∧
+        after.state.memory = frame.state.memory ∧
         match eval vars arm with
         | .error _ => after.block = trap ∧ after.index = 0
-        | .ok word => AtPoint blocks t after ∧ t.localValues = {} ∧
+        | .ok word => AtPoint blocks t after ∧ t.localValues = {} ∧ ExprNameBefore result.name t.nextName ∧
             ∃ w : Width, w.bits = yes.width ∧ after.state.integer w result = .ok word := by
     obtain ⟨entry, mapped, empty, cache, point⟩ := veir_begin_in_map assembly armStart armIn label [] openArm inExt
     have entered := veir_condBranch_steps assembly branchIn branchOut frame atBranch branchExt condRef yesLabel
       noLabel bit entry condBranch condVal (chosen ▸ mapped) empty
     obtain ⟨fuel, after, ran, memory, outcome⟩ := executeArm arm isArm armIn armOut arg ⟨entry, 0, frame.state⟩
-      runArm outExt (point _) cache rfl
+      runArm outExt (point _) armOpen armInfo cache rfl
+    have prefixRun := (entered.monoWrites (writes' := ExprWrites evaluated.nextName t.nextName) (fun _ h => h.elim)).trans
+      (ran.monoWrites fun _ h => h.widen atLeast atMost)
     cases read : eval vars arm with
     | error _ =>
       rw [read] at outcome
-      exact ⟨_, after, entered.steps.trans ran, memory, outcome⟩
+      exact ⟨_, after, prefixRun, memory, outcome⟩
     | ok word =>
       rw [read] at outcome
       obtain ⟨joined, stepped, blockEq, indexEq, unchanged, value⟩ :=
@@ -1265,8 +1641,8 @@ theorem veir_select_after_condition_steps {blocks : Blocks} {setup body : VeIR.O
         cases blockEq
         cases indexEq
         exact joinPoint _
-      exact ⟨_, joined, (entered.steps.trans ran).trans stepped.steps, unchanged.trans memory,
-        point, joinCache, w, bits, value⟩
+      exact ⟨_, joined, prefixRun.trans (stepped.monoWrites (fun _ h => h.symm ▸ joinWrite)), unchanged.trans memory,
+        point, joinCache, prior, w, bits, value⟩
   rw [eval, tested]
   by_cases zero : bit = 0
   · have chosen : (if bit != 0 then yesLabel else noLabel) = noLabel := by simp [zero]
@@ -1275,40 +1651,16 @@ theorem veir_select_after_condition_steps {blocks : Blocks} {setup body : VeIR.O
     rw [source]
     exact selected no (Or.inr rfl) (bits.trans widths.symm) yesEnd noIn noOut noEnd noRef noLabel chosen
       beginNo runNo endNo noInExt noOutExt noEndExt
+      (Nat.le_trans (by omega : evaluated.nextName ≤ branchIn.nextName) throughNo.nextName)
+      (endNoExt.trans joinExt).nextName noOpen falseInfo
   · have chosen : (if bit != 0 then yesLabel else noLabel) = yesLabel := by simp [zero]
     have source : (do let b ← (Except.ok bit : Except String UInt64); if b != 0 then eval vars yes else eval vars no) =
         eval vars yes := by simp [zero, bind, Except.bind]
     rw [source]
     exact selected yes (Or.inl rfl) bits branchOut yesIn yesOut yesEnd yesRef yesLabel chosen
       beginYes runYes endYes yesInExt yesOutExt yesEndExt
-
-/-- A live input whose name cannot be assigned by a later `inst`. -/
-private def BeforeInst (name : String) (stamp : Nat) : Prop :=
-  ∀ n, stamp ≤ n → name ≠ s!"%v{n}"
-
-private def NewInst (lo hi : Nat) (name : String) : Prop :=
-  ∃ n, lo ≤ n ∧ n < hi ∧ name = s!"%v{n}"
-
-private theorem BeforeInst.mono {name : String} {lo hi : Nat} (old : BeforeInst name lo) (le : lo ≤ hi) :
-    BeforeInst name hi := fun n hn => old n (Nat.le_trans le hn)
-
-private theorem BeforeInst.fresh (n : Nat) : BeforeInst s!"%v{n}" (n + 1) := by
-  intro m later equal
-  change String.append "%v" (Nat.repr n) = String.append "%v" (Nat.repr m) at equal
-  have := Nat.repr_injective ((String.append_right_inj "%v").mp equal)
-  omega
-
-private theorem BeforeInst.exclude {name : String} {lo hi : Nat} (old : BeforeInst name lo) : ¬NewInst lo hi name := by
-  rintro ⟨n, start, _, named⟩
-  exact old n start named
-
-private theorem BeforeInst.other {name : String} (other : name.toList[1]? ≠ some 'v') (lo : Nat) : BeforeInst name lo := by
-  intro n _ eq
-  apply other
-  rw [eq]
-  change ("%v" ++ (Nat.repr n)).toList[1]? = some 'v'
-  rw [String.toList_append]
-  rfl
+      (Nat.le_trans (by omega : evaluated.nextName ≤ branchIn.nextName) throughYes.nextName)
+      (endYesExt.trans ((beginNoExt.trans runNoExt).trans (endNoExt.trans joinExt))).nextName yesOpen trueInfo
 
 private structure InlineView (blocks : Blocks) (setup : VeIR.Output) (s : VeIR.Output) (f : VeIRCore.Frame) : Prop where
   point : AtPoint blocks s f
@@ -1321,6 +1673,7 @@ private structure InlineExec (blocks : Blocks) (returns : Nat) (setup : VeIR.Out
   order : s.nextName ≤ t.nextName
   memory : g.state.memory = f.state.memory
   view : InlineView blocks setup t g
+  cacheSame : t.localValues = s.localValues
 
 private theorem InlineExec.read {blocks : Blocks} {returns fuel : Nat} {setup s t : VeIR.Output}
     {f g : VeIRCore.Frame} (h : InlineExec blocks returns setup s t f g fuel)
@@ -1335,7 +1688,7 @@ private theorem InlineExec.trans {blocks : Blocks} {returns m n : Nat} {setup s 
     ⟨i, lo, Nat.lt_of_lt_of_le hi b.order, eq⟩
   have right := b.steps.monoWrites (writes' := NewInst s.nextName u.nextName) fun _ ⟨i, lo, hi, eq⟩ =>
     ⟨i, Nat.le_trans a.order lo, hi, eq⟩
-  exact ⟨left.trans right, Nat.le_trans a.order b.order, b.memory.trans a.memory, b.view⟩
+  exact ⟨left.trans right, Nat.le_trans a.order b.order, b.memory.trans a.memory, b.view, b.cacheSame.trans a.cacheSame⟩
 
 private theorem executeInst {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
     (assembly : BodyAssembly setup body mod blocks)
@@ -1350,16 +1703,16 @@ private theorem executeInst {blocks : Blocks} {setup body : VeIR.Output} {mod : 
   obtain ⟨after, steps, atEnd, memory, result, kind⟩ :=
     veir_inst_steps assembly s t frame op ref (.int w value) view.point extension emit eval
   have facts : ref.name = s!"%v{s.nextName}" ∧ t.nextName = s.nextName + 1 ∧
-      t.constants = s.constants ∧ t.constantDecls = s.constantDecls := by
+      t.constants = s.constants ∧ t.constantDecls = s.constantDecls ∧ t.localValues = s.localValues := by
     rw [veir_inst] at emit
     cases Except.ok.inj emit
-    exact ⟨rfl, rfl, rfl, rfl⟩
-  refine ⟨after, ⟨steps.monoWrites ?_, by omega, memory, atEnd, ?_, ?_⟩,
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  refine ⟨after, ⟨steps.monoWrites ?_, by omega, memory, ⟨atEnd, ?_, ?_⟩, facts.2.2.2.2⟩,
     veir_integer_of_value (kind.trans typed) result, ?_⟩
   · intro name equal
     exact ⟨s.nextName, Nat.le_refl _, by omega, equal.trans facts.1⟩
   · unfold ConstantsDeclared
-    rw [facts.2.2.1, facts.2.2.2]
+    rw [facts.2.2.1, facts.2.2.2.1]
     exact view.pool
   · intro name width word decl
     have kept := steps.frame name (by
@@ -1385,7 +1738,7 @@ private theorem executeConvert {blocks : Blocks} {setup body : VeIR.Output} {mod
     subst dst
     simp only [VeIR.convert, beq_self_eq_true, ite_true, StateT.run_pure] at emit
     cases Except.ok.inj emit
-    exact ⟨0, frame, ⟨.refl _, Nat.le_refl _, rfl, view⟩, by simpa only [veir_mask_small _ _ canonical] using value, past⟩
+    exact ⟨0, frame, ⟨.refl _, Nat.le_refl _, rfl, view, rfl⟩, by simpa only [veir_mask_small _ _ canonical] using value, past⟩
   · have added : (VeIR.inst (conversionOp src dst false arg)).run s = .ok (ref, t) := by
       unfold VeIR.convert at emit
       simp only [beq_iff_eq, eq, ite_false, checked_width] at emit
@@ -1413,7 +1766,7 @@ private theorem executeConstant {blocks : Blocks} {setup body : VeIR.Output} {re
     included view.constants emit
   obtain ⟨pool, hit⟩ := veir_constant_declared _ _ _ _ _ view.pool emit
   obtain ⟨_, _, _, decl⟩ := pool _ _ _ hit
-  exact ⟨⟨.refl _, mono.nextName, rfl, point, pool, view.constants⟩, value,
+  exact ⟨⟨.refl _, mono.nextName, rfl, ⟨point, pool, view.constants⟩, (constant_metadata emit).2.2⟩, value,
     BeforeInst.other (fixedNames _ _ _ (included.subset decl)) _⟩
 
 private theorem executeCompare {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
@@ -1509,7 +1862,7 @@ private theorem overshiftSteps {blocks : Blocks} {setup body : VeIR.Output} {mod
     simpa only [arithmetic, true_and] using value
   · simp only [arithmetic, ite_false, StateT.run_pure] at emit
     cases Except.ok.inj emit
-    exact ⟨0, frame, ⟨.refl _, Nat.le_refl _, rfl, view⟩, by simpa only [arithmetic, false_and, ite_false] using zeroValue,
+    exact ⟨0, frame, ⟨.refl _, Nat.le_refl _, rfl, view, rfl⟩, by simpa only [arithmetic, false_and, ite_false] using zeroValue,
       pastZero⟩
 
 /-- Execute the emitted guarded shift in the assembled CFG. The wide guard
@@ -1532,7 +1885,9 @@ theorem veir_guarded_shift_steps {blocks : Blocks} {setup body : VeIR.Output} {m
     ∃ fuel after, ScopedSteps blocks mod.returnCount
       (fun name => ∃ n, s.nextName ≤ n ∧ n < t.nextName ∧ name = s!"%v{n}") frame fuel after ∧
       AtPoint blocks t after ∧ after.state.memory = frame.state.memory ∧
-      after.state.integer w result = .ok (shift op w.bits left count) := by
+      after.state.integer w result = .ok (shift op w.bits left count) ∧
+      t.localValues = s.localValues ∧ (∀ n, t.nextName ≤ n → result.name ≠ s!"%v{n}") ∧
+      result.name.toList[1]? = some 'v' := by
   unfold VeIR.emitShift at built
   simp only [slow, Bool.false_eq_true, ite_false, StateT.run_bind] at built
   obtain ⟨⟨wide, widened⟩, widenRun, more⟩ := veir_except_bind_ok built
@@ -1635,11 +1990,21 @@ theorem veir_guarded_shift_steps {blocks : Blocks} {setup body : VeIR.Output} {m
   have tailSteps := zeroStep.trans fallbackStep
   have guardStill := (((wideZeroStep.trans selectStep).trans narrowStep).trans (shiftStep.trans tailSteps)).read
     guardVal guardOld
-  obtain ⟨after, resultStep, value, _⟩ := executeSelect assembly (w := w)
+  obtain ⟨after, resultStep, value, old⟩ := executeSelect assembly (w := w)
     fallbackStep.view extension fixedNames resultRun guardStill (tailSteps.read shiftedValue rawOld) fallbackVal
   have chain := (throughShift.trans tailSteps).trans resultStep
   rw [truth_select] at value
-  exact ⟨_, after, chain.steps, chain.view.point, chain.memory, value.trans (congrArg Except.ok picked)⟩
+  have lastInst : (VeIR.inst (.select guard raw fallback w)).run withFallback = .ok (result, t) := by
+    unfold VeIR.select at resultRun
+    rw [checked_width] at resultRun
+    exact resultRun
+  have name := (inst_stamp lastInst).1
+  refine ⟨_, after, chain.steps, chain.view.point, chain.memory, value.trans (congrArg Except.ok picked),
+    chain.cacheSame, old, ?_⟩
+  rw [name]
+  change ("%v" ++ Nat.repr withFallback.nextName).toList[1]? = some 'v'
+  rw [String.toList_append]
+  rfl
 
 /-- A lowered source shift finishes with its BNIL value once both operand
     expressions have produced their canonical words. The footprint is limited
@@ -1664,7 +2029,9 @@ theorem veir_shift_after_operands_steps {blocks : Blocks} {setup body : VeIR.Out
     ∃ fuel after, ScopedSteps blocks mod.returnCount
       (fun name => ∃ n, operands.nextName ≤ n ∧ n < t.nextName ∧ name = s!"%v{n}") frame fuel after ∧
       AtPoint blocks t after ∧ after.state.memory = frame.state.memory ∧
-      after.state.integer w result = .ok (evalBinary op w.bits left count) := by
+      after.state.integer w result = .ok (evalBinary op w.bits left count) ∧
+      t.localValues = operands.localValues ∧ (∀ n, t.nextName ≤ n → result.name ≠ s!"%v{n}") ∧
+      result.name.toList[1]? = some 'v' := by
   have choice : (op == .shl || op == .lshr || op == .ashr) = true := by
     rcases shiftOp with rfl | rfl | rfl <;> rfl
   have algebra : evalBinary op w.bits left count = shift op w.bits left count := by
@@ -1698,9 +2065,720 @@ theorem veir_shift_after_operands_steps {blocks : Blocks} {setup body : VeIR.Out
     have executed : evalBin (VeIR.opcode op) w left count = .ok (shift op w.bits left count) := by
       simpa only [veir_mask_small countWidth count rightCanonical] using
         veir_shift_fast_sound op w countWidth left count shiftOp mode
-    obtain ⟨after, shiftedSteps, value, _⟩ := executeBin assembly convertedSteps.view extension fixedNames shiftRun
+    obtain ⟨after, shiftedSteps, value, old⟩ := executeBin assembly convertedSteps.view extension fixedNames shiftRun
       (convertedSteps.read leftValue leftLive) operand executed
     have combined := convertedSteps.trans shiftedSteps
-    exact ⟨_, after, combined.steps, combined.view.point, combined.memory, value⟩
+    have lastInst : (VeIR.inst (.binop (VeIR.opcode op) w a arg)).run converted = .ok (result, t) := by
+      unfold VeIR.bin at shiftRun
+      rw [checked_width] at shiftRun
+      exact shiftRun
+    refine ⟨_, after, combined.steps, combined.view.point, combined.memory, value, combined.cacheSame, old, ?_⟩
+    rw [(inst_stamp lastInst).1]
+    change ("%v" ++ Nat.repr converted.nextName).toList[1]? = some 'v'
+    rw [String.toList_append]
+    rfl
+
+/-- The expression frame at one boundary in the builder's output. The
+    runtime memory and local map are shared with the activation proof. -/
+structure ExprFrameReady (blocks : Blocks) (setup : VeIR.Output) (layout : MemoryLayout)
+    (slots first capacity base : Nat) (vars : Array (Option UInt64)) (out : VeIR.Output) (frame : VeIRCore.Frame) : Prop where
+  point : AtPoint blocks out frame
+  openBlock : OpenPoint out
+  pool : ConstantsDeclared out
+  firstSlot : out.firstLocalSlot = first
+  fixed : RuntimeFixed setup layout slots first capacity frame.state
+  locals : LocalsMatch frame.state base vars
+  cache : CacheMatches out frame.state base vars
+  olderCache : ∀ (i : Nat) (ref : Ref), out.localValues[i]? = some ref → ExprNameBefore ref.name out.nextName
+
+/-- Assembled control flow, the hoisted constants and the trap destination
+    needed to execute compiler fragments independently of whole modules. -/
+structure ExprEnvironment (blocks : Blocks) (setup body : VeIR.Output) (mod : VeIRModule)
+    (layout : MemoryLayout) (slots first capacity : Nat) (trap : VeIRCore.Block) : Prop where
+  assembly : BodyAssembly setup body mod blocks
+  constantPrefix : body.constantDecls.toList <+: setup.constantDecls.toList
+  fixedOlder : ∀ name, RuntimeName setup layout slots first name → ExprNameBefore name 0
+  fixedKind : ∀ name, RuntimeName setup layout slots first name → name.toList[1]? ≠ some 'v'
+  trapBlock : blocks["trap"]? = some trap
+  trapArgs : trap.args = []
+
+private theorem ExprEnvironment.constantKind {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap : Nat} {trap : VeIRCore.Block}
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (name : String) (w : Width) (v : UInt64) (decl : Instruction.bind name (.const w v) ∈ setup.constantDecls.toList) :
+    name.toList[1]? ≠ some 'v' := env.fixedKind _ (.inr (.inr (.inr (.inr ⟨w, v, decl⟩))))
+
+private theorem ExprEnvironment.fixedAfter {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap fuel lo hi : Nat} {trap : VeIRCore.Block} {start finish : VeIRCore.Frame}
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (fixed : RuntimeFixed setup layout slots first cap start.state)
+    (ran : ScopedSteps blocks mod.returnCount (ExprWrites lo hi) start fuel finish)
+    (memory : finish.state.memory = start.state.memory) : RuntimeFixed setup layout slots first cap finish.state :=
+  fixed.ofScopedSteps memory ran fun name required => ((env.fixedOlder name required).mono (Nat.zero_le _)).excludes
+
+private theorem ExprFrameReady.advance {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap base fuel : Nat} {trap : VeIRCore.Block} {vars : Array (Option UInt64)}
+    {s t : VeIR.Output} {start finish : VeIRCore.Frame}
+    (ready : ExprFrameReady blocks setup layout slots first cap base vars s start)
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (ran : ScopedSteps blocks mod.returnCount (ExprWrites s.nextName t.nextName) start fuel finish)
+    (memory : finish.state.memory = start.state.memory) (point : AtPoint blocks t finish) (opened : OpenPoint t)
+    (order : s.nextName ≤ t.nextName) (info : KeepsExprMetadata s t)
+    (cacheEq : t.localValues = s.localValues) : ExprFrameReady blocks setup layout slots first cap base vars t finish := by
+  refine ⟨point, opened, info.2 ready.pool, info.1.trans ready.firstSlot, env.fixedAfter ready.fixed ran memory,
+    ready.locals.ofMemoryEq memory, ready.cache.ofScopedSteps cacheEq ran (fun i r h => (ready.olderCache i r h).excludes), ?_⟩
+  intro i r h
+  rw [cacheEq] at h
+  exact (ready.olderCache i r h).mono order
+
+private theorem emptyCacheMatches {out : VeIR.Output} {state : VeIRCore.State} {base : Nat} {vars : Array (Option UInt64)}
+    (empty : out.localValues = {}) : CacheMatches out state base vars := by
+  intro i word r slot hit
+  simp [empty] at hit
+
+private theorem emptyCacheOlder {out : VeIR.Output} (empty : out.localValues = {}) :
+    ∀ (i : Nat) (r : Ref), out.localValues[i]? = some r → ExprNameBefore r.name out.nextName := by
+  intro i r hit
+  simp [empty] at hit
+
+private theorem advanceReadCache {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap base fuel index : Nat} {trap : VeIRCore.Block}
+    {vars : Array (Option UInt64)} {s t : VeIR.Output} {start finish : VeIRCore.Frame} {ref : Ref} {word : UInt64}
+    (ready : ExprFrameReady blocks setup layout slots first cap base vars s start)
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (ran : ScopedSteps blocks mod.returnCount (ExprWrites s.nextName t.nextName) start fuel finish)
+    (memory : finish.state.memory = start.state.memory) (point : AtPoint blocks t finish) (opened : OpenPoint t)
+    (order : s.nextName ≤ t.nextName) (info : KeepsExprMetadata s t)
+    (inserted : t.localValues = s.localValues.insert (base + index) ref)
+    (source : vars[index]? = some (some word)) (value : finish.state.integer w64 ref = .ok word)
+    (older : ExprNameBefore ref.name t.nextName) : ExprFrameReady blocks setup layout slots first cap base vars t finish := by
+  refine ⟨point, opened, info.2 ready.pool, info.1.trans ready.firstSlot, env.fixedAfter ready.fixed ran memory,
+    ready.locals.ofMemoryEq memory, ?_, ?_⟩
+  · intro i v r src hit
+    by_cases same : i = index
+    · subst i
+      rw [source] at src
+      cases Option.some.inj src
+      have eq : ref = r := by simpa [inserted] using hit
+      exact ⟨word, rfl, eq ▸ value⟩
+    · have keep : s.localValues[base + i]? = some r := by
+        simpa [inserted, Std.HashMap.getElem?_insert, same, Ne.symm same] using hit
+      obtain ⟨v', someVal, old⟩ := ready.cache i v r src keep
+      have stayed := ran.frame r.name (ready.olderCache _ _ keep).excludes
+      exact ⟨v', someVal, (veir_integer_congr _ _ stayed).trans old⟩
+  · intro i r hit
+    by_cases equal : i = base + index
+    · subst i
+      have eq : ref = r := by simpa [inserted] using hit
+      exact eq ▸ older
+    · have keep : s.localValues[i]? = some r := by simpa [inserted, Std.HashMap.getElem?_insert, equal, Ne.symm equal] using hit
+      exact (ready.olderCache _ _ keep).mono order
+
+private theorem exprConvert {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap base : Nat} {trap : VeIRCore.Block} {vars : Array (Option UInt64)}
+    {s t : VeIR.Output} {start : VeIRCore.Frame} {src dst : Width} {ref result : Ref} {word : UInt64} {signed : Bool}
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (ready : ExprFrameReady blocks setup layout slots first cap base vars s start)
+    (extension : OutputExtends t body)
+    (run : (VeIR.convert ref src.bits dst.bits signed).run s = .ok (result, t))
+    (value : start.state.integer src ref = .ok word) (canonical : word.toNat < 2^src.bits)
+    (older : ExprNameBefore ref.name s.nextName) :
+    ∃ fuel finish, ScopedSteps blocks mod.returnCount (ExprWrites s.nextName t.nextName) start fuel finish ∧
+      finish.state.memory = start.state.memory ∧ ExprFrameReady blocks setup layout slots first cap base vars t finish ∧
+      finish.state.integer dst result = .ok (convertedWord src dst signed word) ∧ ExprNameBefore result.name t.nextName := by
+  obtain ⟨extensionInfo, opened⟩ := openConvert ref src.bits dst.bits signed s result t ready.openBlock run
+  obtain ⟨fuel, finish, ran, point, memory, resultValue⟩ := veir_convert_steps env.assembly s t start src dst signed
+    ref result word ready.point extension run value canonical
+  have metadata := metaConvert ref src.bits dst.bits signed s result t run
+  by_cases same : src.bits = dst.bits
+  · have build : (Except.ok (ref, s) : Except String _) = .ok (result, t) := by
+      simp only [VeIR.convert, beq_iff_eq, same, ite_true, StateT.run_pure] at run
+      exact run
+    cases Except.ok.inj build
+    have footprint := ran.monoWrites (writes' := ExprWrites s.nextName s.nextName) (fun _ h => (h.1 same).elim)
+    exact ⟨fuel, finish, footprint, memory, ready.advance env footprint memory point opened extensionInfo.nextName metadata rfl,
+      resultValue, older⟩
+  · have single : (VeIR.inst (conversionOp src dst signed ref)).run s = .ok (result, t) := by
+      unfold VeIR.convert at run
+      simp only [beq_iff_eq, same, ite_false, checked_width] at run
+      exact run
+    obtain ⟨name, stamp⟩ := inst_stamp single
+    have written : ExprWrites s.nextName t.nextName result.name := ⟨s.nextName, Nat.le_refl _, by omega, Or.inl name⟩
+    have footprint := ran.monoWrites (writes' := ExprWrites s.nextName t.nextName) (fun _ h => h.2.symm ▸ written)
+    have unchanged : t.localValues = s.localValues := by
+      rw [veir_inst] at single
+      cases Except.ok.inj single
+      rfl
+    have kind : result.name.toList[1]? = some 'v' := name ▸ stamped_kind "%v" 'v' (by decide) s.nextName
+    have available : BeforeInst result.name t.nextName := by
+      rw [name, stamp]
+      exact BeforeInst.fresh _
+    exact ⟨fuel, finish, footprint, memory, ready.advance env footprint memory point opened extensionInfo.nextName metadata unchanged,
+      resultValue, ExprNameBefore.ofInst available kind⟩
+
+private theorem exprConstant {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap base : Nat} {trap : VeIRCore.Block} {vars : Array (Option UInt64)}
+    {s t : VeIR.Output} {start : VeIRCore.Frame} {w : Width} {result : Ref} {word : UInt64}
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (ready : ExprFrameReady blocks setup layout slots first cap base vars s start)
+    (extension : OutputExtends t body)
+    (run : (VeIR.constant word w.bits).run s = .ok (result, t)) :
+    ExprFrameReady blocks setup layout slots first cap base vars t start ∧
+      start.state.integer w result = .ok (mask w.bits word) ∧ ExprNameBefore result.name t.nextName := by
+  obtain ⟨extensionInfo, opened⟩ := veir_constant_mono word w.bits s result t ready.openBlock run
+  obtain ⟨stepInfo, value, _⟩ := executeConstant (returns := mod.returnCount) (w := w)
+    ⟨ready.point, ready.pool, ready.fixed.constants⟩ ready.openBlock env.constantPrefix extension env.constantKind run
+  obtain ⟨declared, indexed⟩ := veir_constant_declared _ _ _ _ _ ready.pool run
+  obtain ⟨width, _, _, decl⟩ := declared _ _ _ indexed
+  have fixed : RuntimeName setup layout slots first result.name :=
+    .inr (.inr (.inr (.inr ⟨width, _, (extension.constants.trans env.constantPrefix).subset decl⟩)))
+  have footprint := stepInfo.steps.monoWrites fun _ h => newInst_exprWrites h
+  exact ⟨ready.advance env footprint rfl stepInfo.view.point opened extensionInfo.nextName
+    (metaConst word w.bits s result t run) stepInfo.cacheSame, value,
+    (env.fixedOlder _ fixed).mono (Nat.zero_le _)⟩
+
+private theorem exprInst {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap base : Nat} {trap : VeIRCore.Block} {vars : Array (Option UInt64)}
+    {s t : VeIR.Output} {start : VeIRCore.Frame} {w : Width} {result : Ref} {word : UInt64} {op : Op}
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (ready : ExprFrameReady blocks setup layout slots first cap base vars s start)
+    (extension : OutputExtends t body)
+    (run : (VeIR.inst op).run s = .ok (result, t)) (typed : op.resultType = .int w)
+    (value : evalOp start.state op = .ok (.int w word, start.state)) :
+    ∃ finish, ScopedSteps blocks mod.returnCount (ExprWrites s.nextName t.nextName) start 1 finish ∧
+      finish.state.memory = start.state.memory ∧ ExprFrameReady blocks setup layout slots first cap base vars t finish ∧
+      finish.state.integer w result = .ok word ∧ ExprNameBefore result.name t.nextName := by
+  obtain ⟨extensionInfo, opened⟩ := veir_inst_mono op s result t ready.openBlock run
+  obtain ⟨finish, compiled, resultValue, older⟩ := executeInst env.assembly
+    ⟨ready.point, ready.pool, ready.fixed.constants⟩ extension env.constantKind run typed value
+  have footprint := compiled.steps.monoWrites fun _ h => newInst_exprWrites h
+  have refKind : result.name.toList[1]? = some 'v' :=
+    (inst_stamp run).1 ▸ stamped_kind "%v" 'v' (by decide) s.nextName
+  exact ⟨finish, footprint, compiled.memory, ready.advance env footprint compiled.memory compiled.view.point opened
+    extensionInfo.nextName (metaInst op s result t run) compiled.cacheSame, resultValue, ExprNameBefore.ofInst older refKind⟩
+
+private theorem exprBin {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap base : Nat} {trap : VeIRCore.Block} {vars : Array (Option UInt64)}
+    {s t : VeIR.Output} {start : VeIRCore.Frame} {w : Width} {a b result : Ref} {left right word : UInt64} {op : BinOp}
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (ready : ExprFrameReady blocks setup layout slots first cap base vars s start)
+    (extension : OutputExtends t body)
+    (run : (VeIR.bin op a b w.bits).run s = .ok (result, t))
+    (lhs : start.state.integer w a = .ok left) (rhs : start.state.integer w b = .ok right)
+    (evaluates : evalBin op w left right = .ok word) :
+    ∃ finish, ScopedSteps blocks mod.returnCount (ExprWrites s.nextName t.nextName) start 1 finish ∧
+      finish.state.memory = start.state.memory ∧ ExprFrameReady blocks setup layout slots first cap base vars t finish ∧
+      finish.state.integer w result = .ok word ∧ ExprNameBefore result.name t.nextName := by
+  have emitted : (VeIR.inst (.binop op w a b)).run s = .ok (result, t) := by
+    unfold VeIR.bin at run
+    rw [checked_width] at run
+    exact run
+  exact exprInst env ready extension emitted rfl (by simp [evalOp, lhs, rhs, evaluates, bind, Except.bind, pure, Except.pure])
+
+private theorem exprCmp {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap base : Nat} {trap : VeIRCore.Block} {vars : Array (Option UInt64)}
+    {s t : VeIR.Output} {start : VeIRCore.Frame} {w : Width} {a b result : Ref} {left right : UInt64} {op : Pred}
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (ready : ExprFrameReady blocks setup layout slots first cap base vars s start)
+    (extension : OutputExtends t body)
+    (run : (VeIR.cmp op a b w.bits).run s = .ok (result, t))
+    (lhs : start.state.integer w a = .ok left) (rhs : start.state.integer w b = .ok right) :
+    ∃ finish, ScopedSteps blocks mod.returnCount (ExprWrites s.nextName t.nextName) start 1 finish ∧
+      finish.state.memory = start.state.memory ∧ ExprFrameReady blocks setup layout slots first cap base vars t finish ∧
+      finish.state.integer w1 result = .ok (truth (evalPred op w left right)) ∧ ExprNameBefore result.name t.nextName := by
+  have emitted : (VeIR.inst (.icmp op w a b)).run s = .ok (result, t) := by
+    unfold VeIR.cmp at run
+    rw [checked_width] at run
+    exact run
+  exact exprInst env ready extension emitted rfl (by simp [evalOp, lhs, rhs, bind, Except.bind, pure, Except.pure])
+
+private theorem readVar {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap base index : Nat} {trap : VeIRCore.Block} {vars : Array (Option UInt64)}
+    {s t : VeIR.Output} {start : VeIRCore.Frame} {result : Ref} {value : Option UInt64}
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (ready : ExprFrameReady blocks setup layout slots first cap base vars s start)
+    (extension : OutputExtends t body) (source : vars[index]? = some value)
+    (isLocal : first ≤ base + index) (bounded : base + index < slots)
+    (run : (VeIR.readLocal (base + index)).run s = .ok (result, t)) :
+    ∃ fuel finish, ScopedSteps blocks mod.returnCount (ExprWrites s.nextName t.nextName) start fuel finish ∧
+      finish.state.memory = start.state.memory ∧
+      match value with
+      | none => finish.block = trap ∧ finish.index = 0
+      | some word => ExprFrameReady blocks setup layout slots first cap base vars t finish ∧
+          finish.state.integer w64 result = .ok word ∧ ExprNameBefore result.name t.nextName := by
+  cases hit : s.localValues[base + index]? with
+  | some ref =>
+    rw [veir_readLocal_cacheHit _ _ _ hit] at run
+    cases Except.ok.inj run
+    obtain ⟨word, eq, live⟩ := ready.cache index value result source hit
+    cases eq
+    exact ⟨0, start, .refl _, rfl, ready, live, ready.olderCache _ _ hit⟩
+  | none =>
+    obtain ⟨extensionInfo, opened⟩ := openReadLocal (base + index) s result t ready.openBlock run
+    have sourceReady : s.firstLocalSlot ≤ base + index := ready.firstSlot ▸ isLocal
+    obtain ⟨fuel, finish, ran, memory, _, info, outcome⟩ := veir_uncached_local_steps env.assembly s t start
+      layout slots first cap (base + index) result value ready.point extension ready.pool
+      (extension.constants.trans env.constantPrefix) ready.fixed env.fixedKind (ready.locals _ _ source)
+      isLocal bounded sourceReady hit run trap env.trapBlock env.trapArgs
+    have footprint := ran.monoWrites fun _ h => newInst_exprWrites h
+    refine ⟨fuel, finish, footprint, memory, ?_⟩
+    cases value with
+    | none => exact outcome
+    | some word =>
+      obtain ⟨point, live, inserted⟩ := outcome
+      have older := ExprNameBefore.ofInst info.earlier info.kind
+      exact ⟨advanceReadCache ready env footprint memory point opened extensionInfo.nextName
+        ⟨info.first, fun _ => info.declared⟩ inserted source live older, live, older⟩
+
+private theorem literalWidth (n w : Nat) (v : UInt64) (valid : (Expr.literal w v).validate n = .ok ()) :
+    0 < w ∧ w ≤ 64 := by
+  by_cases range : 0 < w ∧ w ≤ 64
+  · exact range
+  · simp [Expr.validate, range] at valid
+
+private theorem variableBounds (n w i : Nat) (valid : (Expr.var w i).validate n = .ok ()) :
+    (0 < w ∧ w ≤ 64) ∧ i < n := by
+  by_cases range : (0 < w ∧ w ≤ 64) ∧ i < n
+  · exact range
+  · simp [Expr.validate, range, Bool.and_eq_true] at valid
+
+private theorem castBounds (n w : Nat) (kind : Cast) (arg : Expr)
+    (valid : (Expr.cast kind w arg).validate n = .ok ()) :
+    arg.validate n = .ok () ∧ (0 < w ∧ w ≤ 64) ∧ (kind = .sext → arg.width ≤ w) := by
+  rw [Expr.validate] at valid
+  obtain ⟨⟨⟩, checked, tail⟩ := veir_except_bind_ok valid
+  by_cases range : 0 < w ∧ w ≤ 64
+  · refine ⟨checked, range, ?_⟩
+    intro sext
+    subst kind
+    by_cases up : arg.width ≤ w
+    · exact up
+    · simp [range.1, range.2, up, show (Cast.sext == Cast.trunc) = false from rfl] at tail
+  · simp [range, Bool.and_eq_true] at tail
+    cases tail
+
+private theorem binaryBounds (n : Nat) (op : Binary) (lhs rhs : Expr)
+    (valid : (Expr.binary op lhs rhs).validate n = .ok ()) :
+    lhs.validate n = .ok () ∧ rhs.validate n = .ok () ∧
+      ((op == .shl || op == .lshr || op == .ashr) = false → lhs.width = rhs.width) := by
+  rw [Expr.validate] at valid
+  obtain ⟨⟨⟩, a, valid⟩ := veir_except_bind_ok valid
+  obtain ⟨⟨⟩, b, valid⟩ := veir_except_bind_ok valid
+  refine ⟨a, b, ?_⟩
+  intro plain
+  by_cases same : lhs.width = rhs.width
+  · exact same
+  · simp [plain, same] at valid
+
+private theorem selectBounds (n : Nat) (test yes no : Expr)
+    (valid : (Expr.select test yes no).validate n = .ok ()) :
+    test.validate n = .ok () ∧ yes.validate n = .ok () ∧ no.validate n = .ok () ∧
+      test.width = 1 ∧ yes.width = no.width := by
+  rw [Expr.validate] at valid
+  obtain ⟨⟨⟩, a, valid⟩ := veir_except_bind_ok valid
+  obtain ⟨⟨⟩, b, valid⟩ := veir_except_bind_ok valid
+  obtain ⟨⟨⟩, c, valid⟩ := veir_except_bind_ok valid
+  refine ⟨a, b, c, ?_⟩
+  by_cases boolean : test.width = 1 <;> by_cases same : yes.width = no.width
+  · exact ⟨boolean, same⟩
+  all_goals simp [boolean, same] at valid
+
+private theorem width_eq {a b : Width} (same : a.bits = b.bits) : a = b := by
+  cases a
+  cases b
+  congr
+
+private theorem shift_kind (op : Binary) (yes : (op == .shl || op == .lshr || op == .ashr) = true) :
+    op = .shl ∨ op = .lshr ∨ op = .ashr := by
+  cases op <;> first | (cases yes; done) | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl)
+
+private theorem plain_binop (op : Binary) (no : (op == .shl || op == .lshr || op == .ashr) = false) :
+    (VeIR.opcode op).isShift = false := by
+  cases op <;> first | rfl | cases no
+
+/-- Observable expression outcomes. Undefined source locals take the
+    generated trap edge. A successful result is typed at the exact width
+    of the expression and the builder can continue using the live cache. -/
+@[expose] def ExprObservation (blocks : Blocks) (setup : VeIR.Output) (layout : MemoryLayout)
+    (slots first capacity base : Nat) (vars : Array (Option UInt64)) (trap : VeIRCore.Block)
+    (out : VeIR.Output) (frame : VeIRCore.Frame) (ref : Ref) (bits : Nat) (result : Except String UInt64) : Prop :=
+  match result with
+  | .error _ => frame.block = trap ∧ frame.index = 0
+  | .ok word => ExprFrameReady blocks setup layout slots first capacity base vars out frame ∧
+      ExprNameBefore ref.name out.nextName ∧ ∃ w : Width, w.bits = bits ∧ frame.state.integer w ref = .ok word
+
+private theorem locateSelectCondition {base : Nat} {cond yes no : Expr} {s evaluated t : VeIR.Output}
+    {ref result : Ref} (openBlock : OpenPoint s) (boolean : cond.width = 1)
+    (condRun : (VeIR.expression base cond).run s = .ok (ref, evaluated))
+    (run : (VeIR.expression base (.select cond yes no)).run s = .ok (result, t)) :
+    OutputExtends evaluated t := by
+  obtain ⟨other, yesRef, noRef, yesLabel, noLabel, join, condOut, branchIn, branchOut, yesIn, yesOut, yesEnd,
+    noIn, noOut, noEnd, testRun, branchRun, sameBlocks, samePoint, _, _, _, condition, _, _, _, beginYes, runYes, endYes,
+    beginNo, runNo, endNo, beginJoin⟩ := veir_select_emits_arms base cond yes no s t result boolean run
+  obtain ⟨eqRef, eqOut⟩ := Prod.mk.inj (Except.ok.inj (testRun.symm.trans condRun))
+  subst other
+  subst condOut
+  have openCondition := (veir_expression_mono base cond) _ _ _ openBlock condRun |>.2
+  have branchOpen : OpenPoint branchIn := by
+    unfold OpenPoint at *
+    rwa [← sameBlocks, ← samePoint]
+  obtain ⟨closeTest, _⟩ := veir_terminate_mono (.condBr ref ⟨yesLabel, []⟩ ⟨noLabel, []⟩) _ _ _ branchOpen branchRun
+  obtain ⟨trueEntry, trueOpen⟩ := veir_begin_mono yesLabel [] _ _ _ trivial beginYes
+  obtain ⟨trueExpr, trueEnd⟩ := veir_expression_mono base yes _ _ _ trueOpen runYes
+  obtain ⟨trueExit, _⟩ := veir_terminate_mono (.br ⟨join, [yesRef]⟩) _ _ _ trueEnd endYes
+  obtain ⟨falseEntry, falseOpen⟩ := veir_begin_mono noLabel [] _ _ _ trivial beginNo
+  obtain ⟨falseExpr, falseEnd⟩ := veir_expression_mono base no _ _ _ falseOpen runNo
+  obtain ⟨falseExit, _⟩ := veir_terminate_mono (.br ⟨join, [noRef]⟩) _ _ _ falseEnd endNo
+  obtain ⟨joined, _⟩ := veir_begin_mono join [result] _ _ _ trivial beginJoin
+  exact condition.trans (closeTest.trans (trueEntry.trans (trueExpr.trans (trueExit.trans
+    (falseEntry.trans (falseExpr.trans (falseExit.trans joined)))))))
+
+/-- Execute the lowering of a validated expression in the assembled CFG.
+    All backing cells survive, and only freshly allocated SSA names can
+    change. Success returns the source word at its declared width. A source
+    undefined-local read reaches the clean trap edge. -/
+theorem veir_expression_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap base : Nat} {trap : VeIRCore.Block} {vars : Array (Option UInt64)}
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (localStart : first ≤ base) (localEnd : base + vars.size ≤ slots)
+    (e : Expr) (valid : e.validate vars.size = .ok ())
+    {s t : VeIR.Output} {start : VeIRCore.Frame} {result : Ref}
+    (ready : ExprFrameReady blocks setup layout slots first cap base vars s start)
+    (extension : OutputExtends t body) (built : (VeIR.expression base e).run s = .ok (result, t)) :
+    ∃ fuel finish, ScopedSteps blocks mod.returnCount (ExprWrites s.nextName t.nextName) start fuel finish ∧
+      finish.state.memory = start.state.memory ∧
+      ExprObservation blocks setup layout slots first cap base vars trap t finish result e.width (eval vars e) := by
+  induction e generalizing s t start result with
+  | literal bits word =>
+    obtain ⟨pos, bounded⟩ := literalWidth vars.size bits word valid
+    let w : Width := ⟨bits, pos, bounded⟩
+    have constant : (VeIR.constant (mask bits word) w.bits).run s = .ok (result, t) := built
+    obtain ⟨finished, value, older⟩ := exprConstant env ready extension constant
+    have canonical : mask w.bits (mask bits word) = mask bits word := veir_mask_small w _ (veir_mask_bound bits word)
+    exact ⟨0, start, .refl _, rfl, finished, older, w, rfl, canonical ▸ value⟩
+  | var bits index =>
+    obtain ⟨⟨pos, bounded⟩, validIndex⟩ := variableBounds vars.size bits index valid
+    let w : Width := ⟨bits, pos, bounded⟩
+    rw [VeIR.expression, StateT.run_bind] at built
+    obtain ⟨⟨arg, mid⟩, read, tail⟩ := veir_except_bind_ok built
+    have convert : (VeIR.convert arg w64.bits w.bits false).run mid = .ok (result, t) := tail
+    obtain ⟨readExt, readOpen⟩ := openReadLocal (base + index) _ _ _ ready.openBlock read
+    obtain ⟨castExt, _⟩ := openConvert arg 64 w.bits false _ _ _ readOpen convert
+    let word := vars[index]'validIndex
+    have entry : vars[index]? = some word := Array.getElem?_eq_getElem validIndex
+    rw [eval, entry]
+    cases option : word with
+    | none =>
+      have noneAt : vars[index]? = some none := entry.trans (congrArg some option)
+      obtain ⟨fuel, after, ran, memory, localRead⟩ := readVar env ready (castExt.trans extension) noneAt
+        (by omega) (by omega) read
+      exact ⟨fuel, after, ran.monoWrites (fun _ h => h.widen (Nat.le_refl _) castExt.nextName), memory, localRead⟩
+    | some raw =>
+      have someAt : vars[index]? = some (some raw) := entry.trans (congrArg some option)
+      obtain ⟨_, after, ran, memory, localRead⟩ := readVar env ready (castExt.trans extension) someAt
+        (by omega) (by omega) read
+      obtain ⟨readReady, value, older⟩ := localRead
+      obtain ⟨_, finish, castSteps, castMem, castReady, castValue, resultOlder⟩ := exprConvert env readReady extension convert
+        value (UInt64.toNat_lt _) older
+      have canonical : convertedWord w64 w false raw = mask bits raw := rfl
+      exact ⟨_, finish, scopedExprTrans ran castSteps readExt.nextName castExt.nextName, castMem.trans memory,
+        castReady, resultOlder, w, rfl, canonical ▸ castValue⟩
+  | unary op arg ih =>
+    cases op
+    rw [VeIR.expression, StateT.run_bind] at built
+    obtain ⟨⟨ref, mid⟩, argRun, tail⟩ := veir_except_bind_ok built
+    have finishRun : ((VeIR.constant (mask arg.width (~~~0)) arg.width >>= fun ones =>
+        VeIR.bin .xor ref ones arg.width).run mid) = .ok (result, t) := tail
+    rw [StateT.run_bind] at finishRun
+    obtain ⟨⟨ones, withOnes⟩, onesRun, xorRun⟩ := veir_except_bind_ok finishRun
+    obtain ⟨argExt, argOpen⟩ := veir_expression_mono base arg _ _ _ ready.openBlock argRun
+    obtain ⟨onesExt, onesOpen⟩ := veir_constant_mono _ arg.width _ _ _ argOpen onesRun
+    obtain ⟨xorExt, _⟩ := openBin .xor ref ones arg.width _ _ _ onesOpen xorRun
+    have fromArg := onesExt.trans xorExt
+    obtain ⟨fuel, after, ran, memory, observed⟩ := ih valid ready (fromArg.trans extension) argRun
+    cases evaluated : eval vars arg with
+    | error msg =>
+      rw [evaluated] at observed
+      refine ⟨fuel, after, ran.monoWrites (fun _ h => h.widen (Nat.le_refl _) fromArg.nextName), memory, ?_⟩
+      simp only [eval, evaluated, bind, Except.bind, ExprObservation]
+      exact observed
+    | ok word =>
+      rw [evaluated] at observed
+      obtain ⟨atArg, _, w, width, argVal⟩ := observed
+      have canonical : word.toNat < 2^w.bits := by
+        rw [width]
+        exact veir_source_eval_canonical _ _ _ _ valid evaluated
+      have constRun : (VeIR.constant (mask w.bits (~~~0)) w.bits).run mid = .ok (ones, withOnes) := by rwa [width]
+      obtain ⟨constReady, constValue, _⟩ := exprConstant env atArg (xorExt.trans extension) constRun
+      rw [veir_mask_small w _ (veir_mask_bound w.bits (~~~0))] at constValue
+      have equation : evalBin .xor w word (mask w.bits (~~~0)) = .ok (mask w.bits (~~~word)) := by
+        have identity := masked_complement word (2^w.bits - 1).toUInt64
+        change mask w.bits (~~~word) = mask w.bits word ^^^ mask w.bits (~~~0) at identity
+        rw [veir_mask_small w word canonical] at identity
+        rw [identity]
+        rfl
+      have xorOp : (VeIR.bin .xor ref ones w.bits).run withOnes = .ok (result, t) := by rwa [width]
+      obtain ⟨finish, xorSteps, unchanged, completed, resultValue, older⟩ := exprBin env constReady extension xorOp
+        argVal constValue equation
+      have finalSteps := xorSteps.monoWrites (writes' := ExprWrites mid.nextName t.nextName)
+        fun _ h => h.widen onesExt.nextName (Nat.le_refl _)
+      refine ⟨_, finish, scopedExprTrans ran finalSteps argExt.nextName fromArg.nextName, unchanged.trans memory, ?_⟩
+      simp only [eval, evaluated, bind, Except.bind, pure, Except.pure, ExprObservation]
+      exact ⟨completed, older, w, width, width ▸ resultValue⟩
+  | cast kind bits arg ih =>
+    obtain ⟨argValid, ⟨pos, bounded⟩, direction⟩ := castBounds vars.size bits kind arg valid
+    let dst : Width := ⟨bits, pos, bounded⟩
+    rw [VeIR.expression, StateT.run_bind] at built
+    obtain ⟨⟨ref, mid⟩, argRun, tail⟩ := veir_except_bind_ok built
+    have castRun : (VeIR.convert ref arg.width bits (kind == .sext)).run mid = .ok (result, t) := tail
+    obtain ⟨argExt, argOpen⟩ := veir_expression_mono base arg _ _ _ ready.openBlock argRun
+    obtain ⟨castExt, _⟩ := openConvert ref arg.width bits (kind == .sext) _ _ _ argOpen castRun
+    obtain ⟨fuel, after, ran, memory, observed⟩ := ih argValid ready (castExt.trans extension) argRun
+    cases evaluated : eval vars arg with
+    | error msg =>
+      rw [evaluated] at observed
+      refine ⟨fuel, after, ran.monoWrites (fun _ h => h.widen (Nat.le_refl _) castExt.nextName), memory, ?_⟩
+      simp only [eval, evaluated, bind, Except.bind, ExprObservation]
+      exact observed
+    | ok word =>
+      rw [evaluated] at observed
+      obtain ⟨atArg, older, src, width, argVal⟩ := observed
+      have canonical : word.toNat < 2^src.bits := by
+        rw [width]
+        exact veir_source_eval_canonical _ _ _ _ argValid evaluated
+      have convert : (VeIR.convert ref src.bits dst.bits (kind == .sext)).run mid = .ok (result, t) := by rwa [width]
+      obtain ⟨_, finish, suffixSteps, unchanged, completed, resultValue, resultOlder⟩ :=
+        exprConvert env atArg extension convert argVal canonical older
+      have semantic := cast_result kind src dst word (fun sext => width.symm ▸ direction sext)
+      refine ⟨_, finish, scopedExprTrans ran suffixSteps argExt.nextName castExt.nextName, unchanged.trans memory, ?_⟩
+      simp only [eval, evaluated, bind, Except.bind, pure, Except.pure, ExprObservation]
+      rw [width] at semantic
+      exact ⟨completed, resultOlder, dst, rfl, semantic ▸ resultValue⟩
+  | binary op lhs rhs leftIH rightIH =>
+    obtain ⟨leftValid, rightValid, sameBits⟩ := binaryBounds vars.size op lhs rhs valid
+    have whole := built
+    rw [VeIR.expression, StateT.run_bind] at built
+    obtain ⟨⟨a, mid⟩, leftRun, tail⟩ := veir_except_bind_ok built
+    let operation (b : Ref) : VeIR.Emit Ref :=
+      if op == .shl || op == .lshr || op == .ashr then VeIR.emitShift (VeIR.opcode op) lhs.width rhs.width a b
+      else if op.comparison then VeIR.cmp (VeIR.predicate op) a b lhs.width else VeIR.bin (VeIR.opcode op) a b lhs.width
+    have afterLeft : ((VeIR.expression base rhs >>= operation).run mid) = .ok (result, t) := tail
+    rw [StateT.run_bind] at afterLeft
+    obtain ⟨⟨b, operands⟩, rightRun, finalOp⟩ := veir_except_bind_ok afterLeft
+    obtain ⟨leftExt, leftOpen⟩ := veir_expression_mono base lhs _ _ _ ready.openBlock leftRun
+    obtain ⟨rightExt, rightOpen⟩ := veir_expression_mono base rhs _ _ _ leftOpen rightRun
+    have operatorOpen : OpenEmit (operation b) := by
+      unfold operation
+      split
+      · exact openShift _ _ _ _ _
+      · split
+        · exact openCmp _ _ _ _
+        · exact openBin _ _ _ _
+    obtain ⟨opExt, opOpen⟩ := operatorOpen _ _ _ rightOpen finalOp
+    have fromLeft := rightExt.trans opExt
+    obtain ⟨leftFuel, afterLeft, leftSteps, leftMem, leftObs⟩ :=
+      leftIH leftValid ready (fromLeft.trans extension) leftRun
+    cases valueLeft : eval vars lhs with
+    | error msg =>
+      rw [valueLeft] at leftObs
+      refine ⟨leftFuel, afterLeft, leftSteps.monoWrites (fun _ h => h.widen (Nat.le_refl _) fromLeft.nextName), leftMem, ?_⟩
+      simp only [eval, valueLeft, bind, Except.bind, ExprObservation]
+      exact leftObs
+    | ok left =>
+      rw [valueLeft] at leftObs
+      obtain ⟨leftReady, leftOlder, w, width, leftVal⟩ := leftObs
+      obtain ⟨_, afterRight, rightSteps, rightMem, rightObs⟩ :=
+        rightIH rightValid leftReady (opExt.trans extension) rightRun
+      have prefixRun := scopedExprTrans leftSteps rightSteps leftExt.nextName rightExt.nextName
+      have prefixMem := rightMem.trans leftMem
+      cases valueRight : eval vars rhs with
+      | error msg =>
+        rw [valueRight] at rightObs
+        refine ⟨_, afterRight, prefixRun.monoWrites (fun _ h => h.widen (Nat.le_refl _) opExt.nextName), prefixMem, ?_⟩
+        simp only [eval, valueLeft, valueRight, bind, Except.bind, ExprObservation]
+        exact rightObs
+      | ok right =>
+        rw [valueRight] at rightObs
+        obtain ⟨rightReady, rightOlder, rw, rhsWidth, rightVal⟩ := rightObs
+        have keepLeft := (veir_integer_congr a w (rightSteps.frame _ leftOlder.excludes)).trans leftVal
+        have lhsCanonical : left.toNat < 2^w.bits := by
+          rw [width]
+          exact veir_source_eval_canonical _ _ _ _ leftValid valueLeft
+        have rhsCanonical : right.toNat < 2^rw.bits := by
+          rw [rhsWidth]
+          exact veir_source_eval_canonical _ _ _ _ rightValid valueRight
+        have conclude (fuel : Nat) (after : VeIRCore.Frame) (outWidth : Width)
+            (outBits : outWidth.bits = (Expr.binary op lhs rhs).width)
+            (ran : ScopedSteps blocks mod.returnCount (ExprWrites operands.nextName t.nextName) afterRight fuel after)
+            (memory : after.state.memory = afterRight.state.memory)
+            (completed : ExprFrameReady blocks setup layout slots first cap base vars t after)
+            (out : after.state.integer outWidth result = .ok (evalBinary op w.bits left right))
+            (older : ExprNameBefore result.name t.nextName) :
+            ∃ fuel finish, ScopedSteps blocks mod.returnCount (ExprWrites s.nextName t.nextName) start fuel finish ∧
+              finish.state.memory = start.state.memory ∧
+              ExprObservation blocks setup layout slots first cap base vars trap t finish result
+                (Expr.binary op lhs rhs).width (eval vars (.binary op lhs rhs)) := by
+          refine ⟨_, after, scopedExprTrans prefixRun ran (leftExt.trans rightExt).nextName opExt.nextName,
+            memory.trans prefixMem, ?_⟩
+          simp only [eval, valueLeft, valueRight, bind, Except.bind, pure, Except.pure, ExprObservation]
+          exact ⟨completed, older, outWidth, outBits, width ▸ out⟩
+        cases isShift : (op == .shl || op == .lshr || op == .ashr) with
+        | true =>
+          have shiftOp := shift_kind op isShift
+          have leftAtOp : BeforeInst a.name operands.nextName := fun n hn => (leftOlder.mono rightExt.nextName n hn).1
+          have rightAtOp : BeforeInst b.name operands.nextName := fun n hn => (rightOlder n hn).1
+          obtain ⟨fuel, after, ran, point, memory, value, sameCache, older, kind⟩ :=
+            veir_shift_after_operands_steps env.assembly s mid operands t afterRight base op lhs rhs w rw a b result
+              left right rightReady.point rightOpen extension rightReady.pool rightReady.fixed.constants env.constantPrefix
+              env.constantKind width rhsWidth shiftOp keepLeft rightVal lhsCanonical rhsCanonical leftAtOp rightAtOp
+              leftRun rightRun whole
+          have footprint := ran.monoWrites fun _ h => newInst_exprWrites h
+          have poolInfo : KeepsExprMetadata operands t := by
+            unfold operation at finalOp
+            simp only [isShift, ite_true] at finalOp
+            exact metaShift _ _ _ _ _ _ _ _ finalOp
+          have completed := rightReady.advance env footprint memory point opOpen opExt.nextName poolInfo sameCache
+          have outBits : w.bits = (Expr.binary op lhs rhs).width := by
+            rcases shiftOp with rfl | rfl | rfl <;> exact width
+          exact conclude fuel after w outBits footprint memory completed value (ExprNameBefore.ofInst older kind)
+        | false =>
+          have wEq : rw = w := width_eq (rhsWidth.trans ((sameBits isShift).symm.trans width.symm))
+          subst rw
+          cases compares : op.comparison with
+          | true =>
+            have cmp : (VeIR.cmp (VeIR.predicate op) a b w.bits).run operands = .ok (result, t) := by
+              rw [width]
+              simpa only [operation, isShift, Bool.false_eq_true, ite_false, compares, ite_true] using finalOp
+            obtain ⟨after, ran, memory, completed, value, older⟩ := exprCmp env rightReady extension cmp keepLeft rightVal
+            have outBits : w1.bits = (Expr.binary op lhs rhs).width := by simp [w1, Expr.width, compares]
+            exact conclude 1 after w1 outBits ran memory completed ((veir_icmp_sound _ _ _ _ compares) ▸ value) older
+          | false =>
+            have bin : (VeIR.bin (VeIR.opcode op) a b w.bits).run operands = .ok (result, t) := by
+              rw [width]
+              simpa only [operation, isShift, compares, Bool.false_eq_true, ite_false] using finalOp
+            obtain ⟨after, ran, memory, completed, value, older⟩ := exprBin env rightReady extension bin keepLeft rightVal
+              (veir_nonshift_binop _ _ _ _ compares (plain_binop op isShift))
+            have outBits : w.bits = (Expr.binary op lhs rhs).width := by simp [Expr.width, compares, width]
+            exact conclude 1 after w outBits ran memory completed value older
+  | select cond yes no condIH yesIH noIH =>
+    obtain ⟨condValid, yesValid, noValid, boolean, sameWidth⟩ := selectBounds vars.size cond yes no valid
+    have unfolded := built
+    rw [VeIR.expression, StateT.run_bind] at unfolded
+    obtain ⟨⟨condRef, evaluated⟩, condRun, _⟩ := veir_except_bind_ok unfolded
+    obtain ⟨condExt, _⟩ := veir_expression_mono base cond _ _ _ ready.openBlock condRun
+    have fromCond := locateSelectCondition ready.openBlock boolean condRun built
+    obtain ⟨condFuel, afterCond, condSteps, condMem, tested⟩ :=
+      condIH condValid ready (fromCond.trans extension) condRun
+    cases condValue : eval vars cond with
+    | error msg =>
+      rw [condValue] at tested
+      refine ⟨condFuel, afterCond, condSteps.monoWrites (fun _ h => h.widen (Nat.le_refl _) fromCond.nextName), condMem, ?_⟩
+      simp only [eval, condValue, bind, Except.bind, ExprObservation]
+      exact tested
+    | ok bit =>
+      rw [condValue] at tested
+      obtain ⟨atCond, _, w, width, condVal⟩ := tested
+      have same : w = w1 := width_eq (width.trans boolean)
+      subst w
+      have arm (expr : Expr) (which : expr = yes ∨ expr = no)
+          (armIn armOut : VeIR.Output) (arg : Ref) (entry : VeIRCore.Frame)
+          (run : (VeIR.expression base expr).run armIn = .ok (arg, armOut)) (ext : OutputExtends armOut body)
+          (point : AtPoint blocks armIn entry) (opened : OpenPoint armIn) (armInfo : KeepsExprMetadata evaluated armIn)
+          (empty : armIn.localValues = {}) (entryState : entry.state = afterCond.state) :
+          ∃ fuel after, ScopedSteps blocks mod.returnCount (ExprWrites armIn.nextName armOut.nextName) entry fuel after ∧
+            after.state.memory = entry.state.memory ∧ match eval vars expr with
+              | .error _ => after.block = trap ∧ after.index = 0
+              | .ok word => AtPoint blocks armOut after ∧ ∀ w : Width, w.bits = expr.width →
+                  after.state.integer w arg = .ok word := by
+        have startArm : ExprFrameReady blocks setup layout slots first cap base vars armIn entry :=
+          ⟨point, opened, armInfo.2 atCond.pool, armInfo.1.trans atCond.firstSlot, entryState.symm ▸ atCond.fixed,
+            entryState.symm ▸ atCond.locals, emptyCacheMatches empty, emptyCacheOlder empty⟩
+        have simulated : ∃ fuel after, ScopedSteps blocks mod.returnCount (ExprWrites armIn.nextName armOut.nextName) entry fuel after ∧
+            after.state.memory = entry.state.memory ∧ ExprObservation blocks setup layout slots first cap base vars trap
+              armOut after arg expr.width (eval vars expr) := by
+          rcases which with rfl | rfl
+          · exact yesIH yesValid startArm ext run
+          · exact noIH noValid startArm ext run
+        obtain ⟨fuel, after, steps, memory, outcome⟩ := simulated
+        refine ⟨fuel, after, steps, memory, ?_⟩
+        cases done : eval vars expr with
+        | error _ => rw [done] at outcome; exact outcome
+        | ok word =>
+          rw [done] at outcome
+          obtain ⟨completed, _, measured, measuredWidth, actual⟩ := outcome
+          exact ⟨completed.point, fun w equality => (width_eq (measuredWidth.trans equality.symm)) ▸ actual⟩
+      obtain ⟨_, after, ran, memory, outcome⟩ := veir_select_after_condition_steps env.assembly base cond yes no
+        s evaluated t condRef result afterCond vars boolean sameWidth.symm extension ready.openBlock built bit
+        condValue condRun atCond.point condVal trap arm
+      have allSteps := scopedExprTrans condSteps ran condExt.nextName fromCond.nextName
+      have allMemory := memory.trans condMem
+      refine ⟨_, after, allSteps, allMemory, ?_⟩
+      cases value : eval vars (.select cond yes no) with
+      | error _ => rw [value] at outcome; exact outcome
+      | ok word =>
+        rw [value] at outcome
+        obtain ⟨point, empty, older, w, bits, exactValue⟩ := outcome
+        obtain ⟨_, opened⟩ := veir_expression_mono base (.select cond yes no) _ _ _ ready.openBlock built
+        have info := metaExpr base (.select cond yes no) s result t built
+        exact ⟨⟨point, opened, info.2 ready.pool, info.1.trans ready.firstSlot, env.fixedAfter ready.fixed allSteps allMemory,
+          ready.locals.ofMemoryEq allMemory, emptyCacheMatches empty, emptyCacheOlder empty⟩,
+          older, w, bits, exactValue⟩
+
+/-- Evaluate a compiled word from the original source expression, including
+    trapping expressions. Successful values are widened to i64. -/
+theorem veir_word_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap base : Nat} {trap : VeIRCore.Block} {vars : Array (Option UInt64)}
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (localStart : first ≤ base) (localEnd : base + vars.size ≤ slots)
+    (e : Expr) (valid : e.validate vars.size = .ok ())
+    {s t : VeIR.Output} {start : VeIRCore.Frame} {result : Ref}
+    (ready : ExprFrameReady blocks setup layout slots first cap base vars s start)
+    (extension : OutputExtends t body) (built : (VeIR.word base e).run s = .ok (result, t)) :
+    ∃ fuel finish, ScopedSteps blocks mod.returnCount (ExprWrites s.nextName t.nextName) start fuel finish ∧
+      finish.state.memory = start.state.memory ∧
+      ExprObservation blocks setup layout slots first cap base vars trap t finish result 64 (eval vars e) := by
+  rw [VeIR.word, StateT.run_bind] at built
+  obtain ⟨⟨arg, mid⟩, emitted, remaining⟩ := veir_except_bind_ok built
+  have cast : (VeIR.convert arg e.width w64.bits false).run mid = .ok (result, t) := remaining
+  obtain ⟨exprExt, exprOpen⟩ := veir_expression_mono base e _ _ _ ready.openBlock emitted
+  obtain ⟨castExt, _⟩ := openConvert arg e.width w64.bits false _ _ _ exprOpen cast
+  obtain ⟨fuel, middle, prefixSteps, preMem, observed⟩ := veir_expression_steps env localStart localEnd e valid ready
+    (castExt.trans extension) emitted
+  cases value : eval vars e with
+  | error _ =>
+    rw [value] at observed
+    exact ⟨fuel, middle, prefixSteps.monoWrites (fun _ h => h.widen (Nat.le_refl _) castExt.nextName), preMem, observed⟩
+  | ok word =>
+    rw [value] at observed
+    obtain ⟨exprReady, older, w, bits, read⟩ := observed
+    have canonical : word.toNat < 2^w.bits := bits.symm ▸ veir_source_eval_canonical _ _ _ _ valid value
+    have emittedCast : (VeIR.convert arg w.bits w64.bits false).run mid = .ok (result, t) := bits.symm ▸ cast
+    obtain ⟨_, after, ran, memory, wordReady, resultValue, resultOlder⟩ :=
+      exprConvert env exprReady extension emittedCast read canonical older
+    have full : convertedWord w w64 false word = word := by
+      simpa only [convertedWord, Bool.false_and, Bool.false_eq_true, ite_false] using veir_mask_small w64 word (UInt64.toNat_lt word)
+    exact ⟨_, after, scopedExprTrans prefixSteps ran exprExt.nextName castExt.nextName, memory.trans preMem,
+      wordReady, resultOlder, w64, rfl, full ▸ resultValue⟩
+
+/-- A validated conditional-branch test is a one-bit expression. Its lowering
+    preserves the exact value or takes the same trap edge as the expression. -/
+theorem veir_condition_steps {blocks : Blocks} {setup body : VeIR.Output} {mod : VeIRModule}
+    {layout : MemoryLayout} {slots first cap base : Nat} {trap : VeIRCore.Block} {vars : Array (Option UInt64)}
+    (env : ExprEnvironment blocks setup body mod layout slots first cap trap)
+    (localStart : first ≤ base) (localEnd : base + vars.size ≤ slots)
+    (e : Expr) (valid : e.validate vars.size = .ok ()) (boolean : e.width = 1)
+    {s t : VeIR.Output} {start : VeIRCore.Frame} {result : Ref}
+    (ready : ExprFrameReady blocks setup layout slots first cap base vars s start)
+    (extension : OutputExtends t body) (built : (VeIR.condition base e).run s = .ok (result, t)) :
+    ∃ fuel finish, ScopedSteps blocks mod.returnCount (ExprWrites s.nextName t.nextName) start fuel finish ∧
+      finish.state.memory = start.state.memory ∧
+      ExprObservation blocks setup layout slots first cap base vars trap t finish result 1 (eval vars e) := by
+  rw [VeIR.condition, StateT.run_bind] at built
+  obtain ⟨⟨arg, mid⟩, emitted, remaining⟩ := veir_except_bind_ok built
+  have same : (Except.ok (arg, mid) : Except String _) = .ok (result, t) := by
+    simp only [boolean, beq_self_eq_true, ite_true] at remaining
+    exact remaining
+  cases Except.ok.inj same
+  simpa only [boolean] using veir_expression_steps env localStart localEnd e valid ready extension emitted
 
 end Silmaril.Proofs.Machine.BNIL.VeIRSound
