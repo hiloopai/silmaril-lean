@@ -66,4 +66,11 @@ theorem execute_complete {limits : Limits} {history : Array UInt8} {literals : L
   Proofs.Formats.Compression.Zstd.Sequence.Complete.execute_complete wire historyFits valid
     outputFits
 
+/-- A run from valid repeat offsets ends at valid repeat offsets. -/
+theorem Runs.next_valid {window : Nat} {commands : List Command}
+    {history literals emitted suffix : List UInt8} {offsets next : RepeatOffsets}
+    (wire : Runs window commands history literals offsets emitted suffix next)
+    (valid : offsets.Valid) : next.Valid :=
+  (Proofs.Formats.Compression.Zstd.Sequence.runs_account wire valid).2.2.2
+
 end Silmaril.Formats.Compression.Zstd.Sequence

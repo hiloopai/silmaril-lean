@@ -701,11 +701,12 @@ witnesses are arbitrary. The proof has three steps:
   empty, `-1` passthrough and announced-size cases are disjoint, and a Zstd
   payload is one dictionary-free Huffman frame under `zstdLimits`.
 
-The Zstd point has no completeness theorem yet. At the frame level,
-`CheckedFrame.Huffman.decode_complete_of` reduces reader completeness to one
-open obligation, `Task.CompressedBlockComplete`: the compressed-block reader
-accepts every block of the relation that fits its input capacity. It needs
-two reader bounds that `FrameWire` does not mention:
+The Zstd point has no whole-file completeness theorem yet; its frame reader
+does (see below). `CheckedFrame.Huffman.decode_complete_of` first reduced
+frame-reader completeness to `Task.CompressedBlockComplete`: the
+compressed-block reader accepts every block of the relation that fits its
+input capacity. Both it and the unconditional `decode_complete` need two
+reader bounds that `FrameWire` does not mention:
 
 * the frame input limit;
 * the window limit.
@@ -763,12 +764,25 @@ outright.
 
 Those three execution bounds are reader-specific: the block relation does not
 carry them, so they are explicit premises of
-`Task.CompressedBlockCompleteBounded`. The frame relation bounds each block's
-output by the remaining budget. The history and offset bounds still have to
-be shown invariant along the frame's block chain before the bounded task can
-replace `Task.CompressedBlockComplete` in `decode_complete_of`. The unbounded
-task quantifies over every prior state and output size, so it stays open, and
-it is stronger than these reductions establish.
+`Task.CompressedBlockCompleteBounded`. At the frame level all three hold:
+
+* `BlockWire` bounds each compressed block's output by the remaining frame
+  budget and the block maximum, which is the block's execution capacity;
+* along the block chain, every prior state has history within the frame
+  window and valid repeat offsets. That invariant starts at the
+  dictionary-free initial state and is preserved by raw, RLE and compressed
+  blocks: `History.advance` keeps the window suffix, and `Runs` keeps the
+  offsets valid.
+
+So `CheckedFrame.Huffman.decode_complete` holds with no compressed-block
+hypothesis. Every frame of the relation is read to its output, under the frame
+input limit and the window limit, which `FrameWire` does not mention. The
+unbounded `Task.CompressedBlockComplete` quantifies over every prior state and
+output size. It is no longer used, is stronger than the reader needs, and
+stays open.
+
+Completeness is proved for the frame reader only. It is not yet lifted to the
+Arrow ZSTD buffer, body and record readers, or to Feather V2 files.
 
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
 `Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The
