@@ -58,20 +58,20 @@ theorem addBinding_first_wins (bs : List VarBinding) (b : VarBinding)
 theorem parseArgs_help_early (rest : List String) : parseArgs ("-h" :: rest) = .help := rfl
 theorem parseArgs_help_long_early (rest : List String) :
     parseArgs ("--help" :: rest) = .help := by
-  rw [parseArgs, parseLoop]
+  unfold parseArgs parseLoop
   have h1 : isOptish "--help" = true := rfl
   have h2 : "--help".toList = ['-', '-', 'h', 'e', 'l', 'p'] := rfl
   simp [h1, h2]
 theorem parseArgs_version_early (rest : List String) : parseArgs ("-V" :: rest) = .version := rfl
 theorem parseArgs_version_long_early (rest : List String) :
     parseArgs ("--version" :: rest) = .version := by
-  rw [parseArgs, parseLoop]
+  unfold parseArgs parseLoop
   have h1 : isOptish "--version" = true := rfl
   have h2 : "--version".toList = ['-', '-', 'v', 'e', 'r', 's', 'i', 'o', 'n'] := rfl
   simp [h1, h2]
 theorem parseArgs_buildConfig_early (rest : List String) :
     parseArgs ("--build-configuration" :: rest) = .buildConfiguration := by
-  rw [parseArgs, parseLoop]
+  unfold parseArgs parseLoop
   have h1 : isOptish "--build-configuration" = true := rfl
   have h2 : "--build-configuration".toList =
       ['-', '-', 'b', 'u', 'i', 'l', 'd', '-', 'c', 'o', 'n', 'f', 'i', 'g', 'u', 'r', 'a', 't',
@@ -79,7 +79,7 @@ theorem parseArgs_buildConfig_early (rest : List String) :
   simp [h1, h2]
 theorem parseArgs_runTests_early (rest : List String) :
     parseArgs ("--run-tests" :: rest) = .runTests rest := by
-  rw [parseArgs, parseLoop]
+  unfold parseArgs parseLoop
   have h1 : isOptish "--run-tests" = true := rfl
   have h2 : "--run-tests".toList = ['-', '-', 'r', 'u', 'n', '-', 't', 'e', 's', 't', 's'] := rfl
   simp [h1, h2]
