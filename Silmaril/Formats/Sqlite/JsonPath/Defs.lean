@@ -87,7 +87,6 @@ def EditMode.createsMissing : EditMode → Bool
 inductive UpdateOutcome (Key : Type v) (Scalar : Type u) where
   | value (doc : KeyedRawJson Key Scalar)
   | removedRoot
-  deriving DecidableEq, Repr
 
 /-! ## Single-path resolution (first-match semantics) -/
 
