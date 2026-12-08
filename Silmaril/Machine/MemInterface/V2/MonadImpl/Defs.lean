@@ -48,10 +48,15 @@ class MonadInterface (I : Interface) (M : Type → Type) [Monad M] : Type where
 
 /-! ## Bundled implementation -/
 
+-- `structure MonadImpl` lives in module namespace `V2.MonadImpl`, so its full
+-- name is `V2.MonadImpl.MonadImpl` (last segment duplicated).  The same applies
+-- to every auto-generated field and to `toInstance` inside `namespace MonadImpl`.
+-- Suppress the warning for the whole module with a file-level set_option.
+set_option linter.dupNamespace false
+
 /-- A bundled monadic implementation of interface `I`.
 
 This is the object type of `MonadImplCat I`. -/
-set_option linter.dupNamespace false in
 structure MonadImpl (I : Interface) : Type 2 where
   /-- The underlying monad functor. -/
   Monad : Type → Type
@@ -67,7 +72,6 @@ namespace MonadImpl
 variable {I : Interface}
 
 /-- Extract a `MonadInterface` typeclass instance from a bundled `MonadImpl`. -/
-set_option linter.dupNamespace false in
 @[reducible] def toInstance (A : MonadImpl I) : @MonadInterface I A.Monad A.instMonad := by
   letI := A.instMonad; exact ⟨A.perform⟩
 
@@ -132,15 +136,13 @@ instance instCategory (I : Interface) : Category.{1, 2} (MonadImpl I) where
       perform_comm     := fun _ => rfl }
   comp {A B C} f g :=
     { map             := fun R a => g.map R (f.map R a)
-      isMonadMorphism :=
-        { pure_comm := by
-            letI := A.instMonad; letI := B.instMonad; letI := C.instMonad
-            intro R a
-            rw [f.isMonadMorphism.pure_comm, g.isMonadMorphism.pure_comm]
-          bind_comm := by
-            letI := A.instMonad; letI := B.instMonad; letI := C.instMonad
-            intro R S ma mf
-            rw [f.isMonadMorphism.bind_comm, g.isMonadMorphism.bind_comm] }
+      isMonadMorphism := by
+        letI := A.instMonad; letI := B.instMonad; letI := C.instMonad
+        refine { pure_comm := ?_, bind_comm := ?_ }
+        · intro R a
+          rw [f.isMonadMorphism.pure_comm, g.isMonadMorphism.pure_comm]
+        · intro R S ma mf
+          rw [f.isMonadMorphism.bind_comm, g.isMonadMorphism.bind_comm]
       perform_comm := by
         intro c
         rw [f.perform_comm, g.perform_comm] }
