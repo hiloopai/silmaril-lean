@@ -162,11 +162,12 @@ theorem nset_pure_not_maximal :
   constructor
   · exact le_sup_left
   · intro heq
-    -- heq : NSet.singleton (ULift.up false) = NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true)
-    -- The right singleton is ≤ the left after rewriting, so true ∈ {false} as sets.
+    -- heq : NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true) ≤ NSet.singleton (ULift.up false)
+    -- (constructor on `a < b` splits into `a ≤ b` and `¬(b ≤ a)`; intro heq captures the LE in the ¬-goal)
+    -- The right singleton is ≤ the left singleton via transitivity, so true ∈ {false} as sets.
     have hcoe : (NSet.singleton (ULift.up true : ULift Bool) : Set _) ⊆
         NSet.singleton (ULift.up false) :=
-      SetLike.coe_subset_coe.mpr (heq ▸ le_sup_right)
+      SetLike.coe_subset_coe.mpr (le_trans le_sup_right heq)
     have hmem : (ULift.up true : ULift Bool) ∈ ({ULift.up false} : Set _) :=
       NSet.coe_singleton (ULift.up false) ▸
         hcoe (NSet.coe_singleton (ULift.up true) ▸ Set.mem_singleton _)
