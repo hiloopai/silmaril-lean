@@ -2,6 +2,7 @@ module
 
 import Silmaril.Semantics.SQLite.Limits.Thms
 import Silmaril.Semantics.SQLite.Limits.Adapter.Compile.Thms
+import Silmaril.Semantics.SQLite.Limits.Adapter.HostParam.Defs
 
 /-!
 # Build checks for the SQLite Limits module
@@ -72,3 +73,46 @@ example (p : LimitProfile) : WithinLimits (measureScript []) p :=
   WithinLimits.empty p
 
 end CompileAdapterChecks
+
+section HostParamAdapterChecks
+
+open Silmaril.SQLite.Limits
+open Silmaril.SQLite.Limits.Adapter.HostParam
+
+-- Max slot 1 (point-read) is within default limits
+example : WithinLimits (fromMaxSlot 1) LimitProfile.default :=
+  fromMaxSlot_within (by decide)
+
+-- Max slot at the default variable-number limit
+example : WithinLimits (fromMaxSlot 32766) LimitProfile.default :=
+  fromMaxSlot_within (by decide)
+
+-- Max slot above the default variable-number limit is rejected
+example : ¬ WithinLimits (fromMaxSlot 32767) LimitProfile.default :=
+  fromMaxSlot_exceeds (by decide)
+
+-- No params always within limits
+example (p : LimitProfile) : WithinLimits noParams p :=
+  noParams_within p
+
+-- Monotonicity: slot 5 within limits if slot 10 is
+example (p : LimitProfile) (h : WithinLimits (fromMaxSlot 10) p) :
+    WithinLimits (fromMaxSlot 5) p :=
+  fromMaxSlot_mono (by omega) h
+
+-- Unbound invocation always within limits
+example {Ref : Type} (s : Silmaril.SQLite.Relational.Statement Ref) (p : LimitProfile) :
+    WithinLimits (measureInvocation ⟨s, none⟩) p :=
+  unbound_within p
+
+-- Point-read invocation (?1) within default limits
+example {Ref : Type} (s : Silmaril.SQLite.Relational.Statement Ref) (k : Int64) :
+    WithinLimits (measureInvocation ⟨s, some (1, k)⟩) LimitProfile.default :=
+  pointRead_within (by decide)
+
+-- Executable checker agrees
+example (n : Nat) (p : LimitProfile) :
+    maxSlotWithinLimits n p = true ↔ WithinLimits (fromMaxSlot n) p :=
+  maxSlotWithinLimits_iff n p
+
+end HostParamAdapterChecks
