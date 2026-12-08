@@ -1,0 +1,139 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.MultiFnFrame.Thms
+public import Silmaril.Wasm.Verify.Kernel.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.Decode.Readback.Thms
+
+@[expose] public section
+
+/-! # A three-function shell through the production writer
+
+The payload `P3` has two types (`[i32] → [i32]` and `[] → [i64]`), three functions (types
+`0, 1, 0`), two exports and declared locals in several runs: none, `[i64]` and
+`[i32, i32, i64, i64, i64]`. Every body is `local.get 0`.
+* `shell_P3`, `fits_P3`: the premises `Shell` and `Fits` hold, so the general theorems apply to a
+  module with several functions and declared locals.
+* `moduleBytes_P3`: the general writer equation `moduleBytes_shell` at `P3`, and `shellBytes_P3`
+  lists the bytes.
+* `decodeModule_P3`: the certified decoder returns exactly the bridged module. This is checked by
+  the kernel, independently of the general `shell_encodes`. -/
+
+namespace Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame.Tests
+
+open Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.Target Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame
+
+/-- `local.get 0`. -/
+def body : List BInstr := [.localGet 0]
+
+/-- The payload. -/
+def P3 : Target.Module where
+  types := [shellRec [.i32] [.i32], shellRec [] [.i64]]
+  functions := [0, 1, 0]
+  exports := [⟨"id", .func, 0⟩, ⟨"mix", .func, 2⟩]
+  code := [⟨[], body⟩, ⟨[.i64], body⟩, ⟨[.i32, .i32, .i64, .i64, .i64], body⟩]
+
+/-- The body bytes: `local.get 0`, `end`. -/
+def bb : List UInt8 := [0x20, 0, 0x0B]
+
+/-- The production writer's bytes. -/
+def bytes3 : List UInt8 :=
+  [0, 97, 115, 109, 1, 0, 0, 0,
+   1, 10, 2, 0x60, 1, 0x7F, 1, 0x7F, 0x60, 0, 1, 0x7E,
+   3, 4, 3, 0, 1, 0,
+   7, 12, 2, 2, 105, 100, 0, 0, 3, 109, 105, 120, 0, 2,
+   10, 22, 3, 4, 0, 0x20, 0, 0x0B, 6, 1, 1, 0x7E, 0x20, 0, 0x0B,
+   8, 2, 2, 0x7F, 3, 0x7E, 0x20, 0, 0x0B]
+
+theorem emits_body : Binary.Decode.Emits (Binary.expr body) bb := by
+  have hf : Binary.Decode.Fits.instrs body := by
+    simp [body, Binary.Decode.Fits.instrs, Binary.Decode.Fits.instr]
+  obtain ⟨bs, he, -⟩ := Binary.Decode.rb_expr body hf
+  have hrun : ((Binary.expr body).run {}).map (·.2.bytes.toList) = .ok bb := by kernel_rfl
+  rw [he {}] at hrun
+  have : bs = bb := by simpa [Except.map] using hrun
+  exact this ▸ he
+
+theorem shell_P3 : Shell P3 where
+  imports := rfl
+  tables := rfl
+  memories := rfl
+  tags := rfl
+  globals := rfl
+  start := rfl
+  elem := rfl
+  data := rfl
+  types := by
+    intro r hr
+    simp only [P3, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact ⟨[.i32], [.i32], rfl, by decide, by decide⟩
+    · exact ⟨[], [.i64], rfl, by decide, by decide⟩
+  exports := by
+    intro e he
+    simp only [P3, List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl <;> rfl
+  locals := by
+    intro c hc
+    simp only [P3, List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl | rfl <;> decide
+
+theorem fits_P3 : Fits P3 [bb, bb, bb] where
+  types_len := by decide
+  arity := by
+    intro r hr s hs ft hft
+    simp only [P3, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl <;>
+    · simp only [shellRec, List.toList_toArray, List.mem_cons, List.not_mem_nil, or_false] at hs
+      subst hs
+      cases hft
+      decide
+  functions_len := by decide
+  fun_idx := by decide
+  exports_len := by decide
+  names := by
+    intro e he
+    simp only [P3, List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl
+    · rw [show "id".toUTF8.size = 2 by kernel_rfl]; decide
+    · rw [show "mix".toUTF8.size = 3 by kernel_rfl]; decide
+  export_idx := by decide
+  code_len := by decide
+  locals := by decide
+  bodies := by
+    intro p hp
+    simp only [P3, List.zip_cons_cons, List.zip_nil_right, List.mem_cons, List.not_mem_nil,
+      or_false] at hp
+    rcases hp with rfl | rfl | rfl
+    · rw [show (funcBytes [] bb).length = 4 by kernel_rfl]; decide
+    · rw [show (funcBytes [.i64] bb).length = 6 by kernel_rfl]; decide
+    · rw [show (funcBytes [.i32, .i32, .i64, .i64, .i64] bb).length = 8 by kernel_rfl]; decide
+  type_sec := by rw [show (typeContent P3).length = 10 by kernel_rfl]; decide
+  func_sec := by rw [show (funcContent P3).length = 4 by kernel_rfl]; decide
+  export_sec := by rw [show (exportContent P3).length = 12 by kernel_rfl]; decide
+  code_sec := by rw [show (codeContent P3 [bb, bb, bb]).length = 22 by kernel_rfl]; decide
+
+theorem shellBytes_P3 : shellBytes P3 [bb, bb, bb] = bytes3 := by
+  kernel_rfl
+
+/-- The general writer equation at `P3`. -/
+theorem moduleBytes_P3 : Binary.moduleBytes P3 = .ok ⟨bytes3.toArray⟩ := by
+  rw [← shellBytes_P3]
+  refine moduleBytes_shell shell_P3 (.cons emits_body (.cons emits_body (.cons emits_body .nil)))
+    ?_ fits_P3
+  intro c hc
+  simp only [P3, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl <;> exact ⟨by kernel_rfl, by kernel_rfl⟩
+
+/-- The bridged Core module of `P3`. -/
+def m3 : Silmaril.Wasm.Module :=
+  match Bridge.toCoreModule P3 with
+  | .ok p => p.1
+  | .error _ => {}
+
+theorem toCoreModule_P3 : (Bridge.toCoreModule P3).map Prod.fst = .ok m3 := by
+  kernel_rfl
+
+theorem decodeModule_P3 : Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨bytes3.toArray⟩ = .ok m3 := by
+  kernel_rfl
+
+end Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame.Tests
