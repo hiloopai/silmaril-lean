@@ -75,10 +75,27 @@ order are those of format version 4 (the default since SQLite 3.3.0).
 
 ## Coordination notes
 
+* **Reuse of existing Integrity types:**
+  - `PageConfig.ofHeader` bridges `Integrity.Header` + `GeometryValid` to avoid
+    duplicating the header representation.
+  - `TableInteriorPage.ofInteriorNode` converts `Interior.Node` to this module's
+    page type, reusing the existing byte-level decoding.
+  - `IndexInteriorPage.ofInteriorNode` does the same for index pages, with a
+    caller-supplied overflow assembler.
+  - `CellPayload.ofOnPageKey` handles the common case of on-page payloads from
+    `Interior.Key.onPage`.
+  - The existing `Integrity.Index` module on main (`indexEntries`, `IndexOrdered`,
+    etc.) works at the flat leaf-cell level and does **not** include interior
+    entries. `IndexTree.allEntries` is the structural extension that walks the
+    tree and includes interior entries in their traversal position. The flat
+    `leafEntryPayloads` accessor is provided for compatibility.
 * Typed KV ordered contents/provenance: the `IndexTree.allEntries` list gives
   the index's ordered contents as `CellPayload` values. The semantic index
-  worker owns catalog/constraint interpretation; this module provides the
-  physical tree contents for that worker to interpret.
+  worker (#9847) owns catalog/constraint interpretation; this module provides
+  the physical tree contents for that worker to interpret.
+* The inventory (#9841) classifies index metadata via `Descriptor`; its
+  `keyColumns`/`tailColumns` split tells the decode step which record fields
+  are key vs locator.
 * The `PageConfig` type intentionally does not carry schema information —
   schema-dependent invariants (column types, collation sequences, foreign
   keys) belong to the catalog layer.
@@ -109,6 +126,18 @@ structure PageConfig where
   /-- Minimum usable size. -/
   usable_ge : 480 ≤ usableSize
   deriving DecidableEq
+
+/-- Extract a `PageConfig` from an `Integrity.Header` whose geometry is valid.
+This reuses the existing `Integrity.Header` representation rather than
+duplicating its fields. -/
+def PageConfig.ofHeader (header : Integrity.Header) {fileLength : Nat}
+    (hGeo : header.GeometryValid fileLength) : PageConfig where
+  pageSize := header.pageSize
+  usableSize := header.usableSize
+  pageCount := header.pageCount
+  reserved := header.reserved
+  usable_eq := by unfold Integrity.Header.usableSize Integrity.Header.pageSize; omega
+  usable_ge := hGeo.usable
 
 /-! ## Cell payloads -/
 
@@ -502,5 +531,59 @@ structure IndexTree.WellFormed (tree : IndexTree) (cfg : PageConfig)
   reachable : Reachable (.index tree) cfg
   /-- Index key ordering is correct. -/
   ordered : tree.Ordered lt
+
+/-! ## Bridges to existing Integrity types
+
+The `Integrity.Interior` module provides byte-level page decoding:
+`Interior.Node` and `Interior.Cell` with `Interior.Key`. This module
+(Physical) provides the decoded logical tree. The conversions below
+connect them without duplicating the existing representation.
+
+The `Integrity.Tree.BTree` ↔ `Physical.TableTree` bridge is in a
+separate module to avoid pulling the decoder and physical-layout chains
+into these definitions. -/
+
+/-- Convert a byte-decoded `Interior.Node` (table kind) to a
+`TableInteriorPage`. Reuses the existing decoded interior-page
+representation. -/
+def TableInteriorPage.ofInteriorNode (number : Nat) (node : Interior.Node) :
+    TableInteriorPage where
+  number := number
+  cells := node.cells.filterMap fun cell =>
+    match cell.key with
+    | .rowid value => some ⟨cell.leftChild, value⟩
+    | _ => none
+  rightChild := node.rightChild
+
+/-- Convert a byte-decoded `Interior.Node` (index kind) to an
+`IndexInteriorPage`. Requires a function to reassemble spilled payloads
+from their `Overflow.PayloadAt` data. For on-page payloads, the bytes
+are taken directly; spilled payloads need an assembler that the caller
+(walker/decoder) provides.
+
+`assemblePayload` takes the `Interior.Cell` and returns the full
+`CellPayload` or `none` when the payload cannot be recovered (e.g. the
+overflow chain is broken). -/
+def IndexInteriorPage.ofInteriorNode (number : Nat) (node : Interior.Node)
+    (assemblePayload : Interior.Cell → Option CellPayload) : Option IndexInteriorPage := do
+  let cells ← node.cells.mapM fun cell => do
+    let payload ← assemblePayload cell
+    pure ⟨cell.leftChild, payload⟩
+  pure ⟨number, cells, node.rightChild⟩
+
+/-- Convert an on-page `Interior.Cell` to a `CellPayload` (no overflow).
+This handles the common case where the payload fits on the page. -/
+def CellPayload.ofOnPageKey (key : Interior.Key) : Option CellPayload :=
+  match key with
+  | .onPage payload => some ⟨payload, []⟩
+  | _ => none
+
+/-- The index entries reachable from an `IndexTree`, as the flat list that
+the existing `Integrity.Index.indexEntries` computes from leaf cells only.
+This is intentionally different from `allEntries`: it shows what the
+existing flat model sees, for compatibility checks. -/
+def IndexTree.leafEntryPayloads : IndexTree → List (List UInt8)
+  | .leaf page => page.cells.map (·.payload.bytes)
+  | .node _ children => (children.map leafEntryPayloads).flatten
 
 end Silmaril.Formats.Sqlite.BTree.Physical
