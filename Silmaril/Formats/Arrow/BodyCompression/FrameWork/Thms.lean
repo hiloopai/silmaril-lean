@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Arrow.BodyCompression.FrameWork.Defs
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.FrameWork
 import Silmaril.Proofs.Formats.Arrow.BodyCompression.MeasureFrameWork
+import Silmaril.Proofs.Formats.Arrow.BodyCompression.FrameWorkUnique
 
 /-! # The scanner computes the declarative frame-work charge
 
@@ -81,5 +82,17 @@ theorem frameWork_iff {limits : Limits} {body : KBytes} {wires : List Buffer}
     (∃ work, Internal.measureFrameWork limits body (buffers.map (·.plan)) = .ok work) ↔
       ∀ work, PlansCharge limits body (buffers.map (·.plan)) {} work → work.Fits limits :=
   Proofs.Formats.Arrow.BodyCompression.MeasureFrameWork.frameWork_iff wire
+
+/-- The bytes determine their framed block-header chain. -/
+theorem HeaderChain.unique {header : Header} {bytes : List UInt8}
+    {blocks blocks' : List BlockHeader} (chain : HeaderChain header bytes blocks)
+    (chain' : HeaderChain header bytes blocks') : blocks = blocks' :=
+  Proofs.Formats.Arrow.BodyCompression.FrameWorkUnique.headerChain_unique chain chain'
+
+/-- The plans and the starting work determine the plan charge. -/
+theorem PlansCharge.unique {limits : Limits} {body : KBytes} {plans : List BufferPlan}
+    {work final final' : FrameWork} (charge : PlansCharge limits body plans work final)
+    (charge' : PlansCharge limits body plans work final') : final = final' :=
+  Proofs.Formats.Arrow.BodyCompression.FrameWorkUnique.plansCharge_unique charge charge'
 
 end Silmaril.Formats.Arrow.BodyCompression

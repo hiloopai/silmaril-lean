@@ -285,4 +285,18 @@ theorem readBuffers_complete {limits : BodyCompression.Limits} {declared : Nat} 
     checkBodySource_complete source, layout, prepareBuffers, planned, expansion, measured,
     charged, expanded, Except.mapError, bind, Except.bind, pure, Except.pure]
 
+theorem plans_of_planBuffers {limits : BodyCompression.Limits} {body : KBytes}
+    {wires : List Buffer} {buffers : List ExpandedBuffer}
+    (wire : BuffersWire limits body wires buffers) {plans : List BufferPlan}
+    (planned : planBuffers body 0 wires = .ok plans) : buffers.map (·.plan) = plans := by
+  have complete := planBuffers_complete (body := body) (index := 0)
+    (plans := buffers.map (·.plan)) (by
+      intro plan member
+      obtain ⟨buffer, member', rfl⟩ := List.mem_map.mp member
+      exact (wire.exact buffer member').1)
+  have wiresEq : (buffers.map (·.plan)).map (·.wire) = wires := by
+    rw [List.map_map]; exact wire.descriptors
+  rw [wiresEq, planned] at complete
+  exact (Except.ok.inj complete).symm
+
 end Silmaril.Proofs.Formats.Arrow.BodyCompression.BufferComplete
