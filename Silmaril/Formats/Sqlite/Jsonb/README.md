@@ -85,6 +85,38 @@ SQLite exposes two JSONB validity levels via `json_valid(X, flags)`:
   `decodeCanonical` additionally requires every element header to use
   `SizeForm.canonical`.
 
+## Faithful JSON tree projection and primitive policy
+
+`Silmaril.Formats.Sqlite.Jsonb.Json.{Defs,Thms}` connects `Jsonb.Node` to the
+existing faithful JSON tree `Silmaril.Formats.Json.Tree.Rfc`
+(`Silmaril.Formats.Json.Tree Silmaril.Formats.Json.Decimal`, convertible to
+`Silmaril.Formats.Json.Ast` via `Tree.toAst` / `Tree.ofAst`), without any lossy
+`Lean.Json` projection:
+
+* `ofJsonTree : Json.Tree.Rfc → Node`
+* `toJsonTree? : Node → Option Json.Tree.Rfc`
+* `renderJson? : Node → Option String`
+* Proved left-inverse: `toJsonTree?_ofJsonTree : toJsonTree? (ofJsonTree t) = some t`
+  and end-to-end `decode_encode_ofJsonTree`.
+
+Primitive and structural policy:
+* **Object member order & duplicate keys:** preserved verbatim in both `Node`
+  (`List (Key × Node)`) and `Json.Tree.Rfc` (`List (Json.Units × Tree.Rfc)`).
+* **Strings (`TEXT`, `TEXTJ`, `TEXTRAW`):** projected to UTF-16 `Json.Units`
+  (preserving lone surrogates in `TEXTJ`; invalid UTF-8 returns `none`). Wire
+  text sub-tag (`TEXT` vs `TEXTJ` vs `TEXTRAW`) and escape spellings (`"a"` vs
+  `"\u0061"`) are forgotten by `toJsonTree?`; `ofJsonTree` emits canonical
+  `TEXTJ` (`\uXXXX` per code unit).
+* **Numbers (`INT`, `FLOAT`):** projected to exact `Json.Decimal` (preserving
+  `-0`, arbitrary-precision coefficients, and exponents without binary64
+  rounding). Wire number spellings (leading zeros in `JSONB_INT`, `1.25` vs
+  `125e-2`, `'e'` vs `'E'`, `'+'` in exponent) are forgotten by `toJsonTree?`;
+  `ofJsonTree` emits `INT` when `exponent = 0` and `FLOAT` (`<coeff>e<exp>`)
+  otherwise.
+* **JSON5-only tags (`INT5`, `FLOAT5`, `TEXT5`):** validated and round-tripped
+  at the `Jsonb.Node` binary layer, and explicitly return `none` under
+  `toJsonTree?` and `renderJson?`.
+
 ## Scope and material gaps
 
 * **Owned here:** SQLite JSONB binary wire model (`Tag`, `SizeForm`, `Header`,
