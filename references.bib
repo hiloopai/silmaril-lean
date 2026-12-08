@@ -1626,3 +1626,48 @@
   url          = {https://github.com/web-platform-tests/wpt/tree/82a2575035700f90c46bdb9cbea4db20a53ac150/html/syntax/parsing/resources},
   commit       = {82a2575035700f90c46bdb9cbea4db20a53ac150}
 }
+
+@misc{unicode-mappings-iso8859,
+  author       = {Whistler, Ken},
+  title        = {{ISO/IEC} 8859 to {Unicode} mapping tables (8859-1 \ldots 8859-16)},
+  organization = {The Unicode Consortium},
+  howpublished = {\texttt{Public/MAPPINGS/ISO8859/8859-N.TXT}},
+  note         = {Table versions 1.0 to 3.0, headers updated 2015-12-02; per-file SHA-256 in \texttt{scripts/charsets/generate.py}},
+  url          = {https://www.unicode.org/Public/MAPPINGS/ISO8859/}
+}
+
+@misc{unicode-mappings-microsoft-1998,
+  author       = {{Microsoft Corporation}},
+  title        = {cp1252\_WinLatin1 and cp932\_WinJapanese to {Unicode} tables},
+  organization = {The Unicode Consortium},
+  howpublished = {\texttt{Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1252.TXT}, \texttt{CP932.TXT}},
+  note         = {Table version 2.01, 1998-04-15; SHA-256 f607ae32\ldots{} and c9bc0b0c\ldots{} (full digests in \texttt{scripts/charsets/generate.py})},
+  url          = {https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/},
+  year         = {1998}
+}
+
+@misc{unicode-mappings-shiftjis,
+  author       = {{The Unicode Consortium}},
+  title        = {Shift-JIS to {Unicode} ({SHIFTJIS.TXT}) and {JIS X} 0208 to {Unicode} ({JIS0208.TXT})},
+  howpublished = {\texttt{Public/MAPPINGS/OBSOLETE/EASTASIA/JIS/}},
+  note         = {Table version 2.0 (data of 1994, Unicode 1.1), marked obsolete by the Consortium; SHA-256 52d64673\ldots{} and 1c571870\ldots{}},
+  url          = {https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/JIS/}
+}
+
+@manual{utr16-8,
+  author       = {Umamaheswaran, V. S.},
+  title        = {{UTF-EBCDIC}},
+  organization = {The Unicode Consortium},
+  note         = {Unicode Technical Report \#16, version 8; Tables 1--4},
+  year         = {2002},
+  url          = {https://www.unicode.org/reports/tr16/tr16-8.html},
+  sha256       = {6470689b1f2d7ba372dc18c5b4c6b48d328badf66cfd07a3af9d1d4100ffac21}
+}
+
+@misc{icu-79.1-ibm-mappings,
+  author       = {{Unicode, Inc. and others}},
+  title        = {{ICU} conversion tables for {IBM} {EBCDIC} code pages (\texttt{ibm-*.ucm}, from {IBM} {CDRA})},
+  howpublished = {\texttt{icu4c/source/data/mappings}, tag \texttt{release-79.1}},
+  url          = {https://github.com/unicode-org/icu/tree/ddc6b66926bfac6036144ca9902992a0d6d50af9/icu4c/source/data/mappings},
+  commit       = {ddc6b66926bfac6036144ca9902992a0d6d50af9}
+}
