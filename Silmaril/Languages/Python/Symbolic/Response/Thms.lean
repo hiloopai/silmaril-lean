@@ -30,6 +30,10 @@ theorem actual_continuation {frame residual : Frame} {active : Loop} {value : Lo
     ∃ next, Core.Closure.Generator.decide frame = .ok (.request (.pull active.iterator) next) ∧
       next (.value value) = .ok residual := Proofs.actual_continuation suspended waiting defined
 
+theorem check_iff_valid (service : Service) (before : Memory) (candidate : Candidate) :
+    check service before candidate = true ↔ Valid service before candidate := by
+  simp [check]
+
 /-- Coverage requires that the schedule actually presents the complete answer,
 including its substitution-like value and residual, not merely the rule shape. -/
 theorem answer_coverage (service : Service) (before : Memory) (candidate : Candidate)

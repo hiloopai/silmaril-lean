@@ -39,6 +39,10 @@ theorem no_bad_certificate : ¬ (Derives (rules service)
   fun h => (by decide : ¬ Valid service badSource badAnswer)
     ((valid_iff_derivation service badSource badAnswer).mpr h)
 
+theorem no_bad_derivation : ¬ Derives (rules service)
+    (.step badSource (.value badAnswer.value) ⟨badSource.heap, badAnswer.residual⟩) :=
+  fun h => no_bad_certificate ⟨h, by decide, by decide⟩
+
 /-- Repeating another candidate forever does not cover this valid answer. -/
 theorem starvation_control (tick : Nat) :
     answer ∉ answers service suspended ((fun _ : Nat => [badAnswer]) tick) := by
@@ -48,6 +52,6 @@ theorem starvation_control (tick : Nat) :
 theorem covered : answer ∈ answers service suspended [badAnswer, answer] := by decide
 
 #print axioms response_derives
-#print axioms no_bad_certificate
+#print axioms no_bad_derivation
 #print axioms answer_coverage
 end Silmaril.Languages.Python.Symbolic.Response.Examples
