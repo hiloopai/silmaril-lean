@@ -46,7 +46,7 @@ open Silmaril.Cli.Institution (Level Sen Out1 In2)
 structure CompiledFilter where
   compiled : Silmaril.Formats.Jq.Compiled
   env : Silmaril.Formats.Jq.Env Lean.Json
-deriving Repr, Inhabited
+deriving Inhabited
 
 /-- Construct the `$ARGS` JSON object (`{"positional": [...], "named": {...}}`). -/
 def argsObject (b : EnvBindings Lean.Json) : Lean.Json :=
