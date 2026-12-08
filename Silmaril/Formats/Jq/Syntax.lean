@@ -146,7 +146,7 @@ meta def elabJqLit : TermElab := fun stx expectedType? => do
   | .error err => throwErrorAt lit m!"{err.render}"
   | .ok c =>
     let wantCompiled ← match expectedType? with
-      | some ty => Lean.Meta.withoutModifyingState <|
+      | some ty => Lean.withoutModifyingState <|
           Lean.Meta.isDefEq ty (Lean.mkConst ``Compiled)
       | none => pure false
     if wantCompiled then
