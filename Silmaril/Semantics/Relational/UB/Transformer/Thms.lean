@@ -48,9 +48,10 @@ error passes `wp` for a suitable postcondition.
 
 ## Coordination
 
-Base ordered-monad typeclasses and abstract atomicity are owned by task 9836a9a1.
+Base ordered-monad typeclasses and abstract atomicity are owned by task 4c0b73bb
+(replacement for the failed Codex task 9836a9a1).
 These theorems use the concrete `Catastrophic` carrier and are checkable
-independently.
+independently of that task; integration will follow once 4c0b73bb is merged.
 -/
 
 @[expose] public section
