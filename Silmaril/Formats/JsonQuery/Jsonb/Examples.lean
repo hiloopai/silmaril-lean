@@ -108,9 +108,10 @@ example : querySqlitePathStrOnJsonbBytes arrJsonbBytes "$[bad]" =
 example : queryPointerStrOnJsonbBytes arrJsonbBytes "0" =
     .error (.query (.plain (.missingLeadingSlash '0'))) := by cbv
 
-/-- Unsupported `jq` operator on valid JSONB fails at query stage. -/
-example : queryJqOnJsonbBytes "1 / 2" arrJsonbBytes =
-    .error (.query (.unsupported "division operator (/)")) := by cbv
+-- Unsupported `jq` operator on valid JSONB fails at query stage.
+#guard match queryJqOnJsonbBytes "1 / 2" arrJsonbBytes with
+  | .error (.query (.unsupported "division operator (/)")) => true
+  | _ => false
 
 /-! ## 5. End-to-end JSON → JSONB encode → query correspondence -/
 
