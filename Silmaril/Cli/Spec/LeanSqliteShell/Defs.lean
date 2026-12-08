@@ -9,7 +9,7 @@ namespace Silmaril.Cli.Spec.LeanSqliteShell
 
 def command : Command := Command.withHelp {
   name := "sqlite_lean"
-  about := "Read or create a fixed SQLite sample file, or run a multi-table in-memory session."
+  about := "Read or create a fixed SQLite sample file, or run a multi-table SQL session."
   exits := [(0, "success"), (1, "SQL, database or I/O error"), (2, "usage error")]
   subs := [
     {
@@ -30,7 +30,7 @@ def command : Command := Command.withHelp {
     {
       name := "session"
       about := "Execute a SQL script from UTF-8 stdin through EOF. Emit JSON per statement."
-      pos := [arg "database" .str .one ":memory: only. File sessions are unsupported."] }]
+      pos := [arg "database" .str .one ":memory: or an exclusively owned STRICT packed 512-byte leaf file (Linux)."] }]
 }
 
 /-- Existing spellings keep their original argument roles, including signed

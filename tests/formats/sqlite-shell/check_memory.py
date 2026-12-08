@@ -69,6 +69,41 @@ def check_atomicity(directory):
     assert lines[7]["detail"]["rows"] == [[-(2**63), 9], [2**63 - 1, 10]]
 
 
+def check_insert_priority(directory):
+    for suffix in ("", " STRICT"):
+        lines = session(directory, f"""
+        CREATE TABLE t(i INTEGER PRIMARY KEY, v TEXT NOT NULL){suffix};
+        INSERT INTO t VALUES (1, 'keep');
+        INSERT INTO t VALUES (2, 'undo'), (1, NULL);
+        INSERT INTO t VALUES (1, 'duplicate'), (2, NULL);
+        INSERT INTO t VALUES (2, NULL), (1, 'duplicate');
+        SELECT * FROM t ORDER BY i;""", "ok changed error error error rows")
+        assert [line["detail"] for line in lines[2:5]] == [
+            "NOT NULL constraint failed: t.v",
+            "UNIQUE constraint failed: t.i",
+            "NOT NULL constraint failed: t.v",
+        ], lines
+        assert lines[-1]["detail"]["rows"] == [[1, "keep"]]
+
+    # A NULL alias allocates a key. Invalid keys precede NOT NULL, which
+    # follows declaration order even with reordered or omitted columns.
+    lines = session(directory, """
+    CREATE TABLE t(b BLOB, v TEXT NOT NULL, i INTEGER PRIMARY KEY NOT NULL, w TEXT NOT NULL) STRICT;
+    INSERT INTO t VALUES (NULL, 'keep', NULL, 'w');
+    INSERT INTO t(w, i, b) VALUES (NULL, 1, 4);
+    INSERT INTO t VALUES (4, NULL, 'bad', NULL);
+    INSERT INTO t VALUES (4, 'v', 1, 'w');
+    INSERT INTO t VALUES (4, 'v', 2, 'w');
+    SELECT * FROM t;""", "ok changed error error error error rows")
+    assert [line["detail"] for line in lines[2:6]] == [
+        "NOT NULL constraint failed: t.v",
+        "expected integer primary key",
+        "UNIQUE constraint failed: t.i",
+        "expected BLOB: b",
+    ], lines
+    assert lines[-1]["detail"]["rows"] == [[None, "keep", 1, "w"]]
+
+
 def check_refusals(directory):
     bad = [
         "CREATE TABLE t(x TEXT)", "CREATE TABLE u(x TEXT, X INTEGER)",
@@ -91,17 +126,30 @@ def check_refusals(directory):
     assert not (directory / "file.db").exists()
 
 
+def check_framing(directory):
+    lines = session(directory, "\ufeffBEGIN; CREATE TABLE t(v TEXT); ROLLBACK;"
+                    "CREATE TABLE t(v TEXT); INSERT INTO t VALUES ('\ufeff;λ'); SELECT * FROM t;",
+                    "ok ok ok ok changed rows")
+    assert lines[0]["sql"] == "BEGIN;" and lines[-1]["detail"]["rows"] == [["\ufeff;λ"]]
+    lines = session(directory, "\ufeff/* ; */ EXPLAIN QUERY PLAN CREATE TEMPORARY TRIGGER tr "
+                    "AFTER INSERT ON t BEGIN SELECT 1; DELETE FROM t WHERE rowid=1; END;", "error")
+    assert lines[0]["detail"] == "triggers are unsupported, batch stopped"
+    session(directory, "\ufeff", "")
+
+
 def check_entry(directory):
     assert b":memory:" in run(directory, "--help").stdout
     assert run(directory).returncode == 2
-    for script in (b"\xff", b"CREATE TABLE t(v TEXT);\x00"):
+    for script in (b"\xff", b"CREATE TABLE t(v TEXT);\x00",
+                   ("\ufeff\ufeffBEGIN; CREATE TABLE t(v TEXT);").encode(),
+                   ("CREATE TABLE t(v TEXT); \ufeffBEGIN;").encode()):
         result = run(directory, ":memory:", script=script)
         assert result.returncode == 1 and not result.stdout and result.stderr, result
     old = directory / "existing.sqlite"
     old.write_bytes(b"untouched")
-    for path in ("new.sqlite", old.name, "./:memory:", "file::memory:"):
+    for path in (old.name, "./:memory:", "file::memory:"):
         result = run(directory, path, script=b"CREATE TABLE t(v INTEGER);")
-        assert result.returncode == 1 and b"file sessions are unsupported" in result.stderr, result
+        assert result.returncode == 1 and result.stderr, result
         assert not result.stdout
     assert old.read_bytes() == b"untouched"
     assert list(directory.iterdir()) == [old]
@@ -112,6 +160,8 @@ if __name__ == "__main__":
         directory = Path(tmp)
         check_tables(directory)
         check_atomicity(directory)
+        check_insert_priority(directory)
         check_refusals(directory)
+        check_framing(directory)
         check_entry(directory)
     print("Native in-memory catalog, typed CRUD, atomic errors and file refusals passed.")

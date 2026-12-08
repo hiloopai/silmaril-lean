@@ -14,15 +14,15 @@ open Silmaril.Formats.Sqlite (Value)
 open Silmaril.Formats.Sqlite.File
 open Silmaril.Machine.SQLite.VirtualMachine.Writable (Row Rows)
 
-private def edit (db : Database) (sql : String) : Except String Database :=
-  (frames sql).foldlM (init := db) fun state f => do
+private def edit (db : Database) (sql : String) : Except String Database := do
+  (← frames sql).foldlM (init := db) fun state f => do
     let (next, _) ← execute state (← f.parse)
     return next
 
 private abbrev Answer := List String × List Row
 
-private def query (db : Database) (sql : String) : Except String (List Answer) :=
-  (frames sql).toList.mapM fun f => do
+private def query (db : Database) (sql : String) : Except String (List Answer) := do
+  (← frames sql).toList.mapM fun f => do
     let (_, .rows names rows) ← execute db (← f.parse) | throw "expected SELECT"
     return (names, rows)
 
@@ -105,7 +105,7 @@ public def main (args : List String) : IO Unit := do
   let native ← IO.ofExcept (LeafSnapshot.decode (← load dir "native"))
   let metadata := native.metadata
   let fresh ← IO.ofExcept (edit {} setup)
-  let first :: rest := (frames setup).toList | throw (IO.userError "empty setup")
+  let first :: rest := (← IO.ofExcept (frames setup)).toList | throw (IO.userError "empty setup")
   let gap ← IO.ofExcept (edit {} (first.sql ++ "CREATE TABLE gone(x TEXT) STRICT;" ++
     String.join (rest.map Frame.sql) ++ "DROP TABLE gone"))
   check (gap.tables.map (·.root) == [4, 2] && gap.nextRoot == 5) "missing logical root gap"

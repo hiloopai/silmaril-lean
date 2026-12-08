@@ -30,24 +30,36 @@ private inductive Mode where
 private def finish (frames : Array Frame) (sql body : String) : Array Frame :=
   if body.toList.all isSpace then frames else frames.push ⟨sql.trimAscii.toString, body⟩
 
-private def scan (frames : Array Frame) (sql body : String) : Mode → List Char → Array Frame
-  | _, [] => finish frames sql body
-  | .line, c :: cs => scan frames (sql.push c) body (if c == '\n' then .plain else .line) cs
-  | .block, '*' :: '/' :: rest => scan frames (sql ++ "*/") body .plain rest
-  | .block, c :: cs => scan frames (sql.push c) body .block cs
+private def scan (frames : Array Frame) (sql body : String) (depth : Nat) :
+    Mode → List Char → Except String (Array Frame)
+  | _, [] => .ok (finish frames sql body)
+  | .line, c :: cs =>
+    scan frames (sql.push c) body depth (if c == '\n' then .plain else .line) cs
+  | .block, '*' :: '/' :: rest => scan frames (sql ++ "*/") body depth .plain rest
+  | .block, c :: cs => scan frames (sql.push c) body depth .block cs
   | .quote q, c :: cs =>
     -- A doubled delimiter leaves and immediately re-enters quoted mode.
-    scan frames (sql.push c) (body.push c) (if c == q then .plain else .quote q) cs
-  | .plain, ';' :: cs => scan (finish frames (sql.push ';') body) "" "" .plain cs
-  | .plain, '-' :: '-' :: rest => scan frames (sql ++ "--") (body.push ' ') .line rest
-  | .plain, '/' :: '*' :: rest => scan frames (sql ++ "/*") (body.push ' ') .block rest
+    scan frames (sql.push c) (body.push c) depth (if c == q then .plain else .quote q) cs
+  | .plain, ';' :: cs =>
+    if depth != 0 then .error "semicolon inside parentheses"
+    else scan (finish frames (sql.push ';') body) "" "" 0 .plain cs
+  | .plain, '-' :: '-' :: rest => scan frames (sql ++ "--") (body.push ' ') depth .line rest
+  | .plain, '/' :: '*' :: rest =>
+    if rest.isEmpty then .error "incomplete SQL comment"
+    else scan frames (sql ++ "/*") (body.push ' ') depth .block rest
   | .plain, c :: cs =>
-    let next := if c == '[' then Mode.quote ']' else
-      if ['\'', '"', '`'].contains c then Mode.quote c else Mode.plain
-    scan frames (sql.push c) (body.push c) next cs
-
-public def frames (input : String) : Array Frame :=
-  scan #[] "" "" .plain input.toList
+    -- SQLite can consume U+FEFF or vertical tab as layout in some
+    -- positions. Never let a lexical mismatch hide BEGIN or CREATE TRIGGER.
+    if c == '\uFEFF' then .error "unexpected BOM in SQL input"
+    else if !isSpace c && (c < ' ' || c > '~') then
+      .error "unsupported unquoted character in SQL input"
+    -- SQLite named parameters can enclose semicolons and quote characters.
+    else if ['$', ':', '@', '#'].contains c then .error "unsupported SQL parameter syntax"
+    else
+      let next := if c == '[' then Mode.quote ']' else
+        if ['\'', '"', '`'].contains c then Mode.quote c else Mode.plain
+      let depth := if c == '(' then depth + 1 else if c == ')' then depth - 1 else depth
+      scan frames (sql.push c) (body.push c) depth next cs
 
 private def spaces : Parser Unit := discard (many (satisfy isSpace))
 private def symbol (c : Char) : Parser Unit := skipChar c *> spaces
@@ -217,10 +229,19 @@ private def beginMode : Parser TransactionMode := do
 
 private def target : Parser String := discard (accept "savepoint") *> savepointName
 
+private def sessionVerb : Parser String := spaces *> (String.toLower <$> word)
+
+/-- Recognize an opener even when its arguments fail to parse. Use the
+same whole, unquoted first word and comment-stripped body as dispatch. -/
+public def Frame.startsWithOpener (f : Frame) : Bool :=
+  match sessionVerb.run f.body with
+  | .ok "begin" | .ok "savepoint" => true
+  | _ => false
+
 -- Dispatch on the first word only. A malformed control never falls back
 -- to an ordinary statement, and eof is required before either can execute.
 private def sessionStatement : Parser (Control ⊕ Statement) := do
-  match (← word).toLower with
+  match ← sessionVerb with
   | "begin" =>
     let mode ← beginMode
     discard (accept "transaction")
@@ -237,7 +258,7 @@ private def sessionStatement : Parser (Control ⊕ Statement) := do
   | verb => return .inr (← statement verb)
 
 public def Frame.parseSession (f : Frame) : Except String (Control ⊕ Statement) :=
-  (spaces *> sessionStatement <* eof).run f.body
+  (sessionStatement <* eof).run f.body
 
 -- An unsupported trigger body can contain complete DML statements between
 -- semicolons. Stop the batch rather than executing those fragments.
@@ -251,5 +272,18 @@ private def triggerStart : Parser Unit := do
 
 public def Frame.startsTrigger (f : Frame) : Bool :=
   (triggerStart.run f.body).isOk
+
+/-- Strip one UTF-8 signature at byte zero. Reject ambiguous framing for the
+entire script before exposing any statement. Quoted text and comments keep
+their spelling, including any literal U+FEFF. A trigger header is the
+last frame returned, so no consumer can dispatch its body fragments. -/
+public def frames (input : String) : Except String (Array Frame) := do
+  if input.contains '\x00' then throw "NUL in SQL input"
+  let chars := input.toList
+  let chars := if chars.head? == some '\uFEFF' then chars.tail else chars
+  let batch ← scan #[] "" "" 0 .plain chars
+  match batch.findIdx? Frame.startsTrigger with
+  | some i => return batch.extract 0 (i + 1)
+  | none => return batch
 
 end SqliteSession
