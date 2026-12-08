@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Wax.Desugar.Defs
+public import Silmaril.Wasm.Wax.Elab.Fuel.Defs
 public import Silmaril.Wasm.Modules
 public import Silmaril.Wasm.Text.ValuesExamplesLemmas
 
@@ -695,7 +696,10 @@ def value (fuel : Nat) (ctx : FCtx) (e : Instr) (exp : Option Wasm.ValType) :
     | .ref src =>
       return (c ++ [.brOnCastFail (← idx d) src tgt], .ref ⟨src.nullable && tgt.nullable, tgt.heap⟩)
     | _ => fail "br_on_cast_fail applies to references"
-  | _ =>
+  -- Delegate only forms that `stmt` handles without sending the same node back.
+  | .call (.get _) _ | .tailCall .. | .nop | .unreachable | .set .. | .structSet ..
+  | .arraySet .. | .br .. | .brIf .. | .brTable .. | .brOnNonNull .. | .return_ ..
+  | .sequence .. | .block .. | .loop .. | .while_ .. | .if_ .. =>
     let (c, ts, poly) ← stmt fuel ctx e (exp.map ([·]))
     match ts with
     | [t] => return (c, t)
@@ -707,6 +711,8 @@ def value (fuel : Nat) (ctx : FCtx) (e : Instr) (exp : Option Wasm.ValType) :
         | some t => return (c, t)
         | none => fail "cannot infer the type of a diverging expression"
       else fail "this expression must produce exactly one value"
+  | .call .. => fail "unsupported: calls through references (call_ref) are outside the fragment"
+  | .let_ .. => fail "a let binding must occur in a statement list"
 
 /-- `e as t_s/_u` that is not a packed read. -/
 def castValue (fuel : Nat) (ctx : FCtx) (a : Instr) (dst : Wasm.ValType) (k : NumKind)
@@ -1158,7 +1164,7 @@ def lowerCore (m : Module) : Except String Wasm.Module := do
         checkAttrs attrs ["export"]
         let exp ← ty.mapM valType
         let (code, t) ← withReader (fun e => { e with funcs := funcs, globals := globals })
-          (value 10000 {} init exp)
+          (value (instrFuel init) {} init exp)
         let t ← match exp with
           | some a => do expectSub t a; pure a
           | none => pure t
@@ -1184,7 +1190,7 @@ def lowerCore (m : Module) : Except String Wasm.Module := do
         set { st with locals := #[], numParams := ft.params.length }
         let ctx : FCtx := { vars := vars, labels := [⟨lbl, ft.results⟩], results := ft.results }
         let (code, ts, poly) ← withReader (fun e => { e with funcs := funcs, globals := globals })
-          (stmts 10000 ctx body (some ft.results))
+          (stmts (bodyFuel body) ctx body (some ft.results))
         if !poly then
           if ts.length != ft.results.length then
             fail s!"the function body leaves {ts.length} value(s) but {ft.results.length} are expected"
