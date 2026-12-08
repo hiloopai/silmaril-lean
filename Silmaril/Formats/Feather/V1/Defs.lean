@@ -8,9 +8,9 @@ import Init.Omega
 /-! Feather V1 is a separate legacy dialect.
 
 This first V1 slice records only bounded FEA1 framing and the legacy CTable,
-Column, and PrimitiveArray metadata AST. It does not relate an AST to the
-metadata bytes. Primitive array decoding and table validity are follow-up
-profiles. -/
+Column, and PrimitiveArray metadata AST. The metadata parser binds that AST to
+the exact framed bytes. Primitive array decoding and table validity are
+follow-up profiles. -/
 
 namespace Silmaril.Formats.Feather.V1
 
@@ -248,7 +248,7 @@ public def readTableMetadata {input : KBytes} (framing : LegacyFraming input) : 
   let (first, count) ← vector bytes table 2 4
   return {
     description := ← optionalString bytes table 0
-    numRows := ← scalar bytes table 1 8
+    numRows := ← signedScalar bytes table 1 8
     columns := ← readColumns bytes first 0 count
     version := version
     metadata := ← optionalString bytes table 4 }
