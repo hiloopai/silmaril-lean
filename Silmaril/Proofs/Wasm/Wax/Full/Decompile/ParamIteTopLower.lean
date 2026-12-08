@@ -20,6 +20,17 @@ private theorem mapM_loop_one_run (f : TypedInstr → LowerM (List Target.TInstr
     ((List.mapM.loop f [x] []).run T).run σ = .ok ([ys], σ') := by
   simp [mapM_loop_one, h]
 
+private theorem inside_none_run_self {α : Type} (k : LowerM α) (T : Typing)
+    (st : LState) (hret : st.retLabel = none) (x : α)
+    (h : (k.run T).run st = .ok (x, st)) :
+    ((inside none k).run T).run st = .ok (x, st) := by
+  cases st with
+  | mk ns locals allocated retLabel labels =>
+    simp only at hret
+    subst retLabel
+    simp [inside, pushLabel, h, ReaderT.run, StateT.run, modify, modifyGet,
+      MonadStateOf.modifyGet, StateT.modifyGet]
+
 theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
     {c a b : BTree} {ci ai bi : TypedInstr}
     (hc : BTree.LowTyped T .i32 c ci)
@@ -50,6 +61,8 @@ theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
     mapM_loop_one_run _ _ _ _ _ (btTcode .i32 b) hb'
   have hseqA := ha'
   have hseqB := hb'
+  have hinsA := inside_none_run_self _ T st hret _ hseqA
+  have hinsB := inside_none_run_self _ T st hret _ hseqB
   let I : TypedInstr := .mk (.if_ none ⟨[], [Convert.numType (.int .i32)]⟩
     ci ⟨[ai], la⟩ (some ⟨[bi], lb⟩)) info {}
   have hm (h : LowerHooks) : ((Methods.lane.run h I).run T).run st = .ok (none, st) := by
@@ -84,7 +97,7 @@ theorem lowerAt_i32_if (L : GC.LEnv) (T : Typing)
     MonadStateOf.modifyGet, StateT.modifyGet, hc', ha', hb', btTcode, tval,
     Convert.numType, attachHintsLast, hret, hR, lanesWith, forIn, ForIn.forIn, List.forIn_cons,
     List.forIn_nil, List.mapM, List.mapM_cons, List.mapM_nil, Option.map, mapM_loop_one,
-    mapM_loop_one_run, haLoop, hbLoop, hseqA, hseqB, howns, hpush, hm, hmem, hsimd, hgc, hh,
+    mapM_loop_one_run, haLoop, hbLoop, hseqA, hseqB, hinsA, hinsB, howns, hpush, hm, hmem, hsimd, hgc, hh,
     hcalls]
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.IteTopLower
