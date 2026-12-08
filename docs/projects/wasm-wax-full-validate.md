@@ -470,10 +470,24 @@ body" as its hypothesis, and `checkModule_eraseMetadata_ok_iff` holds for the
 metadata-erased payload of any module, with no hypothesis. For checked outputs,
 `checkModule_ok_iff_bodyB_of_checkMetadata` needs only `checkMetadata o = .ok ()`, which
 rejects hinted payload bodies (`payload_noHint_of_checkMetadata`). `checkTypes` and
-`checkDecls` stay executable conditions. **Not proved yet:** that the resolver's and decoder's outputs
-satisfy the detached-body hypothesis. `HintFree/Tests` validates the erased view of a
+`checkDecls` stay executable conditions. For the text resolver, the detached-body
+hypothesis is discharged in `ProducerDetached` (below). **Not proved yet:** the same for the
+binary decoder's output. `HintFree/Tests` validates the erased view of a
 module with a branch hint, and the same payload as a checked output with the hint in its
 metadata, from a `BodyB` derivation.
+
+### Resolved payloads (`ProducerDetached`)
+
+`resolve_payload_detached` shows that for every options value and every input that
+`Resolve.module_` accepts, each payload body is `(detachHints b).1`: the resolver's code
+loop is the only writer of `code`, and the proof carries that invariant through the loop
+(`forIn`) and the binds after it. `checkModule_ok_iff_bodyB_of_resolve` is then the module
+equivalence for a resolved payload, with no hypothesis beyond the resolver's success. The
+resolver is unchanged, and there is no fuel or size bound. `checkTypes` and `checkDecls`
+stay executable conditions on its right. The binary decoder is not covered.
+`ProducerDetached/Tests` runs a source with `#[unlikely]` on an `if` through the
+production parser, lowering and resolver. The hint is in the code metadata, the payload
+body is hint-free, and the payload validates.
 
 ## Metadata, separate from validity
 
