@@ -59,10 +59,10 @@ def encodeMarkTypeFilter : MarkTypeFilter → Ast
   | .shape => jsonString "shape" | .symbol => jsonString "symbol"
   | .text => jsonString "text" | .trail => jsonString "trail"
 
-/-- Encode a Vega event stream to JSON.  The `between` modifier
-creates mutual recursion between `encodeEventStream` and
-`encodeModEntries`, matching the mutual inductive structure. -/
 mutual
+/-- Encode a Vega event stream to JSON.  The `between` modifier
+creates mutual recursion with `encodeModEntries`, matching the
+mutual inductive structure of `EventStream`/`EventStreamModifiers`. -/
 def encodeEventStream : EventStream → Ast
   | .event ty source mods =>
       jsonObject ([("type", some (encodeEventType ty)),
@@ -72,14 +72,23 @@ def encodeEventStream : EventStream → Ast
       jsonObject ([("stream", some (encodeEventStream inner))] ++
                   encodeModEntries mods)
   | .merge streams mods =>
-      jsonObject ([("merge", some (jsonArray (streams.map encodeEventStream)))] ++
+      jsonObject ([("merge", some (jsonArray (encodeEventStreamList streams)))] ++
                   encodeModEntries mods)
   | .shorthand expr => jsonString expr
 
+/-- Encode a list of event streams.  Explicit recursion rather than
+`List.map` so the structural termination checker can track the
+sub-term relationship through the mutual inductive. -/
+def encodeEventStreamList : List EventStream → List Ast
+  | [] => []
+  | s :: ss => encodeEventStream s :: encodeEventStreamList ss
+
+/-- Encode event stream modifiers as JSON object entries. -/
 def encodeModEntries : EventStreamModifiers → List (String × Option Ast)
   | .mk between consume debounce throttle filter markname marktype =>
-    [("between", between.map fun bs =>
-        jsonArray (bs.map encodeEventStream)),
+    [("between", match between with
+        | none => none
+        | some bs => some (jsonArray (encodeEventStreamList bs))),
      ("consume", consume.map jsonBool),
      ("debounce", debounce.map fun n => jsonNumber n),
      ("throttle", throttle.map fun n => jsonNumber n),
