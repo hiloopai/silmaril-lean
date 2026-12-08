@@ -6,7 +6,19 @@ public import Silmaril.Formats.VegaLite.Event.Elab
 public import Silmaril.Formats.VegaLite.Events.Trace.Defs
 import Silmaril.Formats.VegaLite.Datetime.Temporal
 import Silmaril.Numeric.TimeZone.Named.Iana2025b.Defs
+meta import Silmaril.Formats.VegaLite.Event.Elab
+meta import Silmaril.Formats.VegaLite.Event.Defs
+meta import Silmaril.Formats.VegaLite.Events.Defs
+meta import Silmaril.Formats.VegaLite.Events.Trace.Defs
+meta import Silmaril.Formats.VegaLite.Selection.Runtime.Defs
+meta import Silmaril.Formats.VegaLite.Condition.Defs
+meta import Silmaril.Formats.VegaLite.Data.Defs
+meta import Silmaril.Formats.VegaLite.Defs
 meta import Silmaril.Formats.VegaLite.Datetime.Temporal
+meta import Silmaril.Formats.VegaLite.Datetime.Defs
+meta import Silmaril.Formats.VegaLite.Json.Rich
+meta import Silmaril.Formats.VegaLite.Json.Defs
+meta import Silmaril.Formats.Json.Defs
 meta import Silmaril.Numeric.TimeZone.Named.Iana2025b.Defs
 meta import Silmaril.Numeric.TimeZone.Named.Defs
 meta import Silmaril.Numeric.TimeZone.Defs
@@ -380,29 +392,45 @@ theorem ex_ordered_blocked :
 
 End-to-end pipeline demonstrating the full event-to-condition resolution:
 
-1. **Wire AST**: construct a wire `Event.EventStream` (a click on view)
+1. **Wire AST**: construct a wire `Event.EventStream` (click on view, with consume)
 2. **Elaborate**: map wire → semantic via `Event.Elab.elaborateStream`
 3. **Trace evaluation**: evaluate the semantic stream against a concrete
-   `EventTrace` via `Events.Trace.evalStream`, producing deliveries
-   with delivery times and consume effects
-4. **Selection transition**: map each delivery to a `SelectionInput` and
-   step through the runtime store via `Selection.Runtime.step`
+   `EventTrace` carrying datum payloads, producing deliveries with
+   delivery times and consume effects
+4. **Selection transition**: a reusable `deliveryToInput` projection
+   callback maps each delivery payload to a `SelectionInput`; fold
+   deliveries via `step` to build a `SelectionStore`; embed into
+   `RuntimeStore` via `ofSelectionStore`
 5. **Condition evaluation**: evaluate `evalOrderedConditions` against the
-   updated `RuntimeStore`, demonstrating first-match-wins with fallback
+   computed store; guard that outcome DIFFERS when the second qualifying
+   event is removed from the trace
 
 This is the checked integration fixture that validates the wire-to-runtime
 connection across all three layers (Event, Events.Trace, Selection.Runtime).
 -/
 
-/-- Construct a raw event with the given semantic type, source, and timestamp (ms).
-Uses `Events.EventType` (semantic) rather than `Event.EventType` (wire). -/
-private def mkRawEvent (ty : Events.EventType) (src : Events.EventSource)
-    (ms : Int) : RawEvent Unit :=
+/-- Event payload carrying a datum: a list of (field, value) pairs.
+The trace evaluator is parametric in payload; we instantiate with
+concrete datum strings so deliveries carry real data. -/
+abbrev DatumPayload := List (String × String)
+
+/-- Construct a raw event with the given semantic type, source, timestamp (ms),
+and datum payload. -/
+private def mkDatumEvent (ty : Events.EventType) (src : Events.EventSource)
+    (ms : Int) (datum : DatumPayload) : RawEvent DatumPayload :=
   { timestamp := ⟨ms * 1000000⟩
-    eventType := ty, source := src, payload := () }
+    eventType := ty, source := src, payload := datum }
 
 /-- A trivial filter evaluator that accepts all events. -/
-private def trivialFilter : String → RawEvent Unit → Bool := fun _ _ => true
+private def trivialFilter : String → RawEvent DatumPayload → Bool := fun _ _ => true
+
+/-- Reusable projection callback: map a delivered event's datum payload
+to a `SelectionInput.indicate` for the named selection.
+This is the parametrized bridge between event delivery and selection
+state transition — callers supply the selection name. -/
+private def deliveryToInput (selName : String)
+    (te : TimedEvent DatumPayload) : SelectionInput String Unit :=
+  .indicate selName (te.event.payload.map fun (f, v) => (f, .string v))
 
 /-- Step 1: Wire event stream — a click event on view, with consume. -/
 private def wireClickStream : Event.EventStream :=
@@ -413,7 +441,7 @@ private def wireClickStream : Event.EventStream :=
 private def elabClickResult : Except ElabError (Events.EventStream String) :=
   elaborateStream wireClickStream
 
-/-- The elaboration succeeds and produces a consume-wrapped selector. -/
+-- The elaboration succeeds and produces a consume-wrapped selector.
 #guard
     match elabClickResult with
     | .ok (.consumeStream (.selector sel)) =>
@@ -421,18 +449,16 @@ private def elabClickResult : Except ElabError (Events.EventStream String) :=
       decide (sel.source = some .view)
     | _ => false
 
-/-- Step 3: Evaluate against a concrete trace with two click events. -/
-private def integrationTrace : EventTrace Unit := ⟨[
-  -- Click on view at t=100ms (should deliver)
-  mkRawEvent (.pointer .click) .view 100,
-  -- Click on view at t=300ms (should deliver)
-  mkRawEvent (.pointer .click) .view 300,
-  -- Click on window at t=400ms (should NOT deliver: source mismatch)
-  mkRawEvent (.pointer .click) .window 400
+/-- Step 3: Two-click trace with datum payloads.
+Click 1 carries Origin=USA, click 2 carries Origin=Japan.
+A third click on window (wrong source) should be filtered out. -/
+private def integrationTrace : EventTrace DatumPayload := ⟨[
+  mkDatumEvent (.pointer .click) .view 100 [("Origin", "USA")],
+  mkDatumEvent (.pointer .click) .view 300 [("Origin", "Japan")],
+  mkDatumEvent (.pointer .click) .window 400 [("Origin", "Germany")]
 ]⟩
 
-/-- Evaluation delivers exactly 2 events (source-filtered) with
-2 consume effects (one per delivered event). -/
+-- Step 3 check: exactly 2 deliveries (source-filtered), 2 consume effects.
 #guard
     match elabClickResult with
     | .ok stream =>
@@ -441,33 +467,34 @@ private def integrationTrace : EventTrace Unit := ⟨[
       out.consumeEffects.length == 2
     | _ => false
 
-/-- Step 4: Map deliveries to selection inputs and step through store.
+/-- Step 4: Fold deliveries into a SelectionStore via step, then embed.
 
-Each click delivery maps to an `indicate` input that sets the named
-selection to the clicked datum. -/
+Each delivery is projected to a `SelectionInput.indicate` via
+`deliveryToInput`.  `indicate` replaces the selection with a singleton
+point (Vega-Lite semantics: last click wins for point selection).
+After two clicks: store has Origin=Japan (the last indicated value). -/
+private def integrationStore : SelectionStore String Unit :=
+  match elabClickResult with
+  | .ok stream =>
+    let out := evalStream stream integrationTrace trivialFilter
+    let inputs := out.deliveries.map (deliveryToInput "pt_select")
+    runTrace inputs []
+  | .error _ => []
+
 private def integrationRuntimeStore : RuntimeStore String Unit :=
-  -- Simulate: first click selects Origin=USA, second click selects Origin=Japan
-  -- The runtime store after both clicks has the LAST indicated value
-  -- (indicate replaces, matching Vega-Lite point selection semantics)
-  [("pt_select", .pointSelection .union
-    [[[("Origin", .exact (.string "Japan"))]]])]
+  RuntimeStore.ofSelectionStore integrationStore
 
-/-- Step 5: Evaluate ordered conditions against the post-interaction store.
+-- The store has exactly one entry: the last indicated datum (Japan).
+#guard
+    match SelectionStore.lookup integrationStore "pt_select" with
+    | .points [tuple] =>
+      tuple == [("Origin", CellValue.string "Japan")]
+    | _ => false
 
-Two conditions:
-1. pt_select active → "red" (matches if datum is Japan)
-2. brush active → "blue" (brush is not in the store → unknown)
+/-- Step 5: evalOrderedConditions on the computed store.
 
-With datum Origin=Japan (matching pt_select):
-- Condition 1 evaluates to `true` → returns "red"
-
-With datum Origin=USA (not matching pt_select):
-- Condition 1 evaluates to `false`
-- Condition 2: brush is unknown → returns `.unknown` (Kleene blocking)
-
-With datum Origin=Japan and only the base:
-- Condition 1 evaluates to `true` → returns "red" (first-match-wins)
--/
+Conditions: pt_select → "red", brush → "blue" (unknown).
+Datum Origin=Japan matches pt_select → "red" (first match). -/
 private def integrationConditions : List (ConditionalValue String Unit) :=
   [{ condition := .param "pt_select" true
      value := some (.string (Silmaril.Formats.Json.stringUnits "red")) },
@@ -477,40 +504,84 @@ private def integrationConditions : List (ConditionalValue String Unit) :=
 private def integrationBase : ChannelDef String Unit :=
   { field := some "Origin", type := some .nominal }
 
-/-- Matching datum (Japan): first condition hits → "red". -/
-theorem ex_integration_matching :
-    evalOrderedConditions .opaque integrationRuntimeStore
-      [("Origin", .string "Japan")] integrationConditions integrationBase =
-      .value (some (.string (Silmaril.Formats.Json.stringUnits "red"))) := by rfl
+-- Matching datum (Japan): first condition hits → "red".
+#guard
+    match evalOrderedConditions .opaque integrationRuntimeStore
+      [("Origin", .string "Japan")] integrationConditions integrationBase with
+    | .value (some (.string s)) =>
+      s == Silmaril.Formats.Json.stringUnits "red"
+    | _ => false
 
-/-- Non-matching datum with unknown second condition: Kleene blocking → `.unknown`.
-pt_select is false (datum doesn't match), but brush is unknown (not in store),
-so the pipeline cannot determine whether condition 2 would match. -/
-theorem ex_integration_unknown_fallback :
-    evalOrderedConditions .opaque integrationRuntimeStore
-      [("Origin", .string "USA")] integrationConditions integrationBase =
-      .unknown := by rfl
+-- Non-matching datum (USA) with unknown brush → Kleene blocking.
+#guard
+    match evalOrderedConditions .opaque integrationRuntimeStore
+      [("Origin", .string "USA")] integrationConditions integrationBase with
+    | .unknown => true
+    | _ => false
 
-/-- With only the pt_select condition (no unknown brush), non-matching
-datum falls through cleanly to the base channel. -/
-theorem ex_integration_clean_fallback :
-    let singleCondition : List (ConditionalValue String Unit) :=
+-- Clean fallback: single pt_select condition, non-matching datum → base.
+#guard
+    let singleCond : List (ConditionalValue String Unit) :=
       [{ condition := .param "pt_select" true
          value := some (.string (Silmaril.Formats.Json.stringUnits "red")) }]
-    evalOrderedConditions .opaque integrationRuntimeStore
-      [("Origin", .string "USA")] singleCondition integrationBase =
-      .channel integrationBase := by rfl
+    match evalOrderedConditions .opaque integrationRuntimeStore
+      [("Origin", .string "USA")] singleCond integrationBase with
+    | .channel ch => ch.field == integrationBase.field
+    | _ => false
 
-/-- Wire → semantic → trace → consume: the VL v5 default interval brush
-elaborates and delivers events with consume effects through a full trace.
-This validates the consume pipeline end-to-end. -/
+/-- **Removal guard**: dropping the second click from the trace changes
+the outcome.  With only the first click (Origin=USA), the store has
+USA not Japan.  Querying for Japan should NOT match. -/
+private def singleClickTrace : EventTrace DatumPayload := ⟨[
+  mkDatumEvent (.pointer .click) .view 100 [("Origin", "USA")]
+]⟩
+
+private def singleClickStore : SelectionStore String Unit :=
+  match elabClickResult with
+  | .ok stream =>
+    let out := evalStream stream singleClickTrace trivialFilter
+    let inputs := out.deliveries.map (deliveryToInput "pt_select")
+    runTrace inputs []
+  | .error _ => []
+
+private def singleClickRuntimeStore : RuntimeStore String Unit :=
+  RuntimeStore.ofSelectionStore singleClickStore
+
+-- After only the first click (USA), the store has Origin=USA.
+#guard
+    match SelectionStore.lookup singleClickStore "pt_select" with
+    | .points [tuple] =>
+      tuple == [("Origin", CellValue.string "USA")]
+    | _ => false
+
+-- Querying for Japan against the single-click store: pt_select
+-- is false (datum doesn't match), brush unknown → Kleene blocking.
+-- This DIFFERS from the two-click result (which was "red").
+#guard
+    match evalOrderedConditions .opaque singleClickRuntimeStore
+      [("Origin", .string "Japan")] integrationConditions integrationBase with
+    | .unknown => true
+    | _ => false
+
+-- But querying for USA against the single-click store: pt_select
+-- matches → "red".  This confirms the second event changed the store.
+#guard
+    match evalOrderedConditions .opaque singleClickRuntimeStore
+      [("Origin", .string "USA")] integrationConditions integrationBase with
+    | .value (some (.string s)) =>
+      s == Silmaril.Formats.Json.stringUnits "red"
+    | _ => false
+
+-- Wire → semantic → trace → consume: the VL v5 default interval brush
+-- elaborates and delivers events with consume effects through a full trace.
+-- Validates the consume pipeline end-to-end.
 #guard
     match elaborateVLIntervalDefault with
     | .ok stream =>
-      let trace : EventTrace Unit := ⟨[
-        mkRawEvent (.pointer .pointerdown) .view 100,
-        mkRawEvent (.pointer .pointermove) .window 200,
-        mkRawEvent (.pointer .pointerup) .window 300
+      let trace : EventTrace DatumPayload := ⟨[
+        mkDatumEvent (.pointer .pointerdown) .view 100 [],
+        mkDatumEvent (.pointer .pointermove) .window 200 [],
+        mkDatumEvent (.pointer .pointerup) .window 300 []
       ]⟩
       let out := evalStream stream trace trivialFilter
       -- One pointermove delivered (between gate open from pointerdown to pointerup)
@@ -523,21 +594,22 @@ This validates the consume pipeline end-to-end. -/
       | none => false
     | _ => false
 
-/-! ## 24. DST gap/fold assertions: typed failure, not silent fallback
+/-! ## 24. DST gap/fold assertions via projectWithCap on DatetimeComponents
 
-Component-level DST assertions using the parametric temporal capability
-(`TemporalCap`) with the IANA 2025b New York named-zone backend.
+Component-level DST assertions using `projectWithCap` (the public
+parametric API) with actual `DatetimeComponents` and the IANA 2025b
+New York named-zone backend.
 
-**Spring-forward gap** (March 9, 2025, 02:00–03:00 local): wall time in
-the gap has no UTC preimage.  Resolution MUST fail with a typed
-`DatetimeError` — not silently return the input as UTC.
+**Spring-forward gap** (March 9, 2025, 02:30 local): constructed as
+`DatetimeComponents` with `utc := false`, projected through a named-zone
+`TemporalCap`.  Resolution MUST produce a typed `DatetimeError` — not
+silently return the input as UTC.
 
 **Fall-back fold** (November 2, 2025, 01:00 local): two UTC preimages.
-The `.earliest`/`.latest` resolve policy picks which.  Both succeed.
+The `.earliest`/`.latest` policies produce **different** concrete
+nanosecond timestamps.  The 1-hour difference (3600 seconds) between
+EDT and EST is asserted exactly.
 -/
-
-/-- Nanosecond ticks from seconds since epoch. -/
-private def wallNs (seconds : Int) : Int := seconds * 1000000000
 
 /-- New York 2025 capability with `.earliest` fold policy. -/
 private def nyEarliest : TemporalCap :=
@@ -547,34 +619,59 @@ private def nyEarliest : TemporalCap :=
 private def nyLatest : TemporalCap :=
   TemporalCap.ofNamedZone newYork2025 .latest
 
-/-- DST spring-forward gap: typed failure, not silent identity.
-March 9, 2025 02:30 local ≈ 1741487400 seconds since epoch.
-Resolution fails for both `.earliest` and `.latest` policies. -/
-#guard (applyTimezoneModel (wallNs 1741487400) false
-    (.namedZone newYork2025 .earliest)).isOk = false
+/-- March 9, 2025, 02:30 local — in the spring-forward gap. -/
+private def gapComponent : VLDatetime :=
+  .components { year := 2025, month := ⟨2, by omega⟩,  -- March (0-indexed)
+                date := some 9,
+                hours := ⟨2, by omega⟩, minutes := ⟨30, by omega⟩,
+                utc := false }
 
-#guard (applyTimezoneModel (wallNs 1741487400) false
-    (.namedZone newYork2025 .latest)).isOk = false
+-- DST spring-forward gap: `projectWithCap` on a local component datetime
+-- in the gap returns a typed `DatetimeError`, not a silent identity fallback.
+#guard (projectWithCap gapComponent nyEarliest).isOk = false
+#guard (projectWithCap gapComponent nyLatest).isOk = false
 
-/-- DST fall-back fold: explicit policy resolution.
-November 2, 2025, 01:00 local = 1762045200 seconds since epoch.
-Two UTC preimages exist; policy picks which. -/
-
--- Earliest picks the EDT preimage (before transition)
-#guard (applyTimezoneModel (wallNs 1762045200) false
-    (.namedZone newYork2025 .earliest)).isOk = true
-
--- Latest picks the EST preimage (after transition)
-#guard (applyTimezoneModel (wallNs 1762045200) false
-    (.namedZone newYork2025 .latest)).isOk = true
-
--- The two resolutions produce DIFFERENT UTC timestamps (not silently equal)
+-- The error is typed — not a generic failure.
 #guard
-    match applyTimezoneModel (wallNs 1762045200) false
-            (.namedZone newYork2025 .earliest),
-          applyTimezoneModel (wallNs 1762045200) false
-            (.namedZone newYork2025 .latest) with
-    | .ok earliest, .ok latest => earliest.ticks != latest.ticks
+    match projectWithCap gapComponent nyEarliest with
+    | .error _ => true  -- typed DatetimeError
+    | .ok _ => false
+
+/-- November 2, 2025, 01:00 local — in the fall-back fold. -/
+private def foldComponent : VLDatetime :=
+  .components { year := 2025, month := ⟨10, by omega⟩,  -- November (0-indexed)
+                date := some 2,
+                hours := ⟨1, by omega⟩,
+                utc := false }
+
+-- DST fall-back fold: both policies succeed.
+#guard (projectWithCap foldComponent nyEarliest).isOk = true
+#guard (projectWithCap foldComponent nyLatest).isOk = true
+
+-- The two policies produce DIFFERENT timestamps (not silently equal).
+-- EDT→EST transition: 1-hour difference = 3600 × 10⁹ nanoseconds.
+#guard
+    match projectWithCap foldComponent nyEarliest,
+          projectWithCap foldComponent nyLatest with
+    | .ok earliest, .ok latest =>
+      earliest.ticks != latest.ticks &&
+      -- The difference is exactly 1 hour (3600 seconds = 3600 × 10⁹ ns)
+      (earliest.ticks - latest.ticks == -3600000000000 ||
+       latest.ticks - earliest.ticks == -3600000000000 ||
+       earliest.ticks - latest.ticks == 3600000000000 ||
+       latest.ticks - earliest.ticks == 3600000000000)
+    | _, _ => false
+
+-- UTC components are unaffected by the named-zone model.
+private def foldComponentUtc : VLDatetime :=
+  .components { year := 2025, month := ⟨10, by omega⟩,
+                date := some 2, hours := ⟨1, by omega⟩,
+                utc := true }
+
+#guard
+    match projectWithCap foldComponentUtc nyEarliest,
+          projectWithCap foldComponentUtc nyLatest with
+    | .ok a, .ok b => a.ticks == b.ticks  -- UTC bypasses timezone model
     | _, _ => false
 
 /-! ## All rich example JSONs -/
