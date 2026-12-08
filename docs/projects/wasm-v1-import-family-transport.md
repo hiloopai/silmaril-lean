@@ -125,6 +125,18 @@ bodies, token carriers, input stores/profiles, import alias/reordering or
 unrestricted Wasm/W2 theorem. Return, trap, unsupported raw arity, blocking,
 admission failure, D and fuel exhaustion remain distinct.
 
+The [native divergence/existing-observer successor](wasm-v1-import-family-native-divergence.md)
+now closes the checked-family native D and existing-observer deferral under both
+forward contracts, precise lookups, this consistent returned ReplyLift and a
+SEPARATE DLift at every SAME already-selected actual native endpoint/head token/
+store. It combines actual native prefixes/infinite suffixes and both infinite
+adapters with the independent Core classifier. Existing native/Core behavioursOf
+mapped equality applies to every actual admitted entry. Inhabited k3 success+D,
+wrong-token/same-store, completed/post-trap D and no-response controls, and
+both-forward+ReplyLift/failed-DLift independence are formal. Existential native
+site reconstruction is not original raw-trace extraction; native raw necessity,
+raw cross-language equality and arbitrary Wasm remain unclaimed.
+
 ## Reproduce
 
 Use pinned public Lean/dependencies (`lake-manifest.json`):

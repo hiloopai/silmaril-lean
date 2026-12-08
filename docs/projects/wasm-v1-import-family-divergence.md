@@ -120,6 +120,18 @@ Native D, raw native necessity, adapter reflection/reverse lifts, native/Core
 public-observation equality, other bodies/carriers/initial stores/profiles,
 import alias/reordering and unrestricted Wasm/W2 remain outside this slice.
 
+The [portable finite bridge](wasm-v1-import-family-transport.md) subsequently
+adds consistent returned lifting and erased-store finite reflection through both
+finite adapters. The [native divergence/existing-observer successor](wasm-v1-import-family-native-divergence.md)
+now closes the scoped native D and existing native/Core observer deferral under
+both forward contracts, precise lookups, consistent ReplyLift and SEPARATE DLift
+at every SAME already-selected actual native history endpoint/head token/store.
+It constructs actual native prefixes/infinite traces and uses both infinite
+adapters plus this independent Core classifier for necessity. Native eligible
+sites are existential reconstructions, not original raw-trace extraction.
+Native raw necessity, raw cross-language equality and arbitrary Wasm remain
+unclaimed.
+
 ## Reproduce
 
 With repository-pinned public dependencies/toolchain:

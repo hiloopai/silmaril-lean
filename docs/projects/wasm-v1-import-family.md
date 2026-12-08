@@ -125,8 +125,19 @@ It preserves arbitrary related erased-store predicates and reconstructs actual
 native Instantiation, including inhabited changing-store k3 return/trap models.
 It does not provide standalone native raw-state necessity or original-trace extraction.
 
-Still deferred: arbitrary native raw-state/finite necessity, native D, consistent
-reverse D lifts and generalized existing native/Core public-observer agreement.
+The [native divergence/existing-observer successor](wasm-v1-import-family-native-divergence.md)
+now constructs actual native pending prefixes/infinite traces, uses both existing
+infinite adapters and the Core classifier, and proves scoped native D iff and
+mapped equality of the existing native/Core observers for every admitted entry.
+The converse requires consistent returned ReplyLift and SEPARATE DLift at the
+SAME already-selected actual native endpoint/head token/store; precise lookups
+and both forward contracts remain separate. Inhabited k3 controls include
+success+D, wrong-token/same-store D, final/post-trap/no-response exclusions and
+both-forward+ReplyLift/failed-DLift independence. Reconstructed eligible native
+sites are existential, not original raw-trace extraction.
+
+Still deferred: arbitrary native raw-state/finite necessity, original native
+raw-trace extraction, raw cross-language equality and broader-domain agreement.
 The installed two-import results remain unchanged; they do not automatically
 supply these remaining generalized theorems. No arbitrary import alias/reordering,
 opaque token-carrier generalization, other Wasm bodies/profiles/original stores,
