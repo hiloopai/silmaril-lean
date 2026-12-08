@@ -279,6 +279,144 @@ theorem veir_trace_index_bound (count capacity field : Nat)
     (room : count < capacity) (fieldBound : field < 3) : 3 * count + field < 3 * capacity := by
   omega
 
+private theorem header_toNat (i width : Nat) (op : MemOp)
+    (hi : i < 2^55) (hw : width ≤ 8) :
+    ((i.toUInt64 <<< 9) ||| ((op.code <<< 8) ||| width.toUInt64)).toNat =
+      i * 512 + op.code.toNat * 256 + width := by
+  have hi64 : i < 2^64 := by omega
+  have hw64 : width < 2^64 := by omega
+  have hop : op.code.toNat ≤ 1 := by cases op <;> decide
+  simp only [UInt64.toNat_or, UInt64.toNat_shiftLeft, toNat_of_lt hi64, toNat_of_lt hw64]
+  have leftFits : i <<< 9 < 2^64 := by rw [Nat.shiftLeft_eq]; omega
+  have opFits : op.code.toNat <<< 8 < 2^64 := by rw [Nat.shiftLeft_eq]; omega
+  change ((i <<< 9) % 2^64) ||| (((op.code.toNat <<< 8) % 2^64) ||| width) = _
+  rw [Nat.mod_eq_of_lt leftFits, Nat.mod_eq_of_lt opFits]
+  rw [← Nat.shiftLeft_add_eq_or_of_lt (show width < 2^8 by omega)]
+  have lowFits : op.code.toNat <<< 8 + width < 2^9 := by rw [Nat.shiftLeft_eq]; omega
+  rw [← Nat.shiftLeft_add_eq_or_of_lt lowFits, Nat.shiftLeft_eq, Nat.shiftLeft_eq]
+  omega
+
+/-- The three-word trace record reconstructs the invocation tag, operation,
+    width, address, and payload. The wire stores the invocation index so it
+    does not have to truncate the caller-supplied tag. -/
+theorem veir_decode_emitted_event (calls : List Invocation) (i width : Nat) (op : MemOp)
+    (inv : Invocation) (addr value : UInt64)
+    (installed : calls.toArray[i]? = some inv) (hi : i < 2^55) (hw : 0 < width ∧ width ≤ 8) :
+    decodeEvent calls.toArray ((i.toUInt64 <<< 9) ||| ((op.code <<< 8) ||| width.toUInt64)) addr value =
+      .ok ⟨inv.tag, op, addr, width, value⟩ := by
+  let header : UInt64 := (i.toUInt64 <<< 9) ||| ((op.code <<< 8) ||| width.toUInt64)
+  have packed : header.toNat = i * 512 + op.code.toNat * 256 + width := header_toNat i width op hi hw.2
+  have hop : op.code.toNat ≤ 1 := by cases op <;> decide
+  have callIndex : (header >>> 9).toNat = i := by
+    rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow, packed]
+    change (i * 512 + op.code.toNat * 256 + width) / 512 = i
+    omega
+  have operand : (((header >>> 8) &&& 1) : UInt64).toNat = op.code.toNat := by
+    rw [UInt64.toNat_and, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow, packed]
+    change ((i * 512 + op.code.toNat * 256 + width) / 256) &&& 1 = op.code.toNat
+    rw [Nat.and_one_is_mod]
+    omega
+  have valWidth : (header &&& 255).toNat = width := by
+    rw [UInt64.toNat_and, packed]
+    change (i * 512 + op.code.toNat * 256 + width) &&& (2^8 - 1) = width
+    rw [Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  have opField : (header >>> 8) &&& 1 = op.code := UInt64.toNat_inj.mp operand
+  change decodeEvent calls.toArray header addr value = _
+  cases op <;> simp [decodeEvent, callIndex, installed, valWidth, opField, hw, MemOp.code,
+    pure, Except.pure]
+
+/-- Each snapshot cell is either an initialized byte or the sentinel 256. -/
+def snapshotWord : Option UInt8 → UInt64
+  | none => 256
+  | some byte => byte.toUInt64
+
+private theorem decode_snapshotWord (byte : Option UInt8) : decodeByte (snapshotWord byte) = .ok byte := by
+  cases byte with
+  | none => rfl
+  | some byte =>
+    have bound := UInt8.toNat_lt byte
+    have fits : byte.toUInt64 ≤ 255 := by
+      rw [UInt64.le_iff_toNat_le, UInt8.toNat_toUInt64]
+      change byte.toNat ≤ 255
+      omega
+    have nonSentinel : byte.toUInt64 ≠ 256 := by
+      intro eq
+      have n := congrArg UInt64.toNat eq
+      rw [UInt8.toNat_toUInt64] at n
+      change byte.toNat = 256 at n
+      omega
+    have narrow : byte.toUInt64.toUInt8 = byte := by
+      apply UInt8.toNat_inj.mp
+      simp
+    simp [snapshotWord, decodeByte, nonSentinel, fits, narrow]
+
+private theorem mapM_pointwise_ok {α β : Type} (xs : List α) (f : α → Except String β) (g : α → β)
+    (h : ∀ x ∈ xs, f x = .ok (g x)) : xs.mapM f = .ok (xs.map g) := by
+  induction xs with
+  | nil => rfl
+  | cons x rest ih =>
+    rw [List.mapM_cons, h x List.mem_cons_self, ih (fun y mem => h y (List.mem_cons_of_mem _ mem))]
+    rfl
+
+/-- The return-wire invariant at the exit block. Unused trace cells do not
+    constrain decoding. Each used header has a witness for its invocation
+    index, which determines the full-width event tag. -/
+structure WireMatches (layout : MemoryLayout) (calls : List Invocation) (capacity : Nat)
+    (wire : List UInt64) (trapped : Bool) (returns : Array UInt64)
+    (snapshot : List (Option UInt8)) (trace : Array MemEvent) : Prop where
+  length : wire.length = 1 + calls.length + layout.totalSize + 1 + 3 * capacity
+  flag : wire.toArray[0]! = truth trapped
+  results : wire.toArray.extract 1 (1 + calls.length) = returns
+  bytes : (wire.toArray.extract (1 + calls.length) (1 + calls.length + layout.totalSize)).toList =
+    snapshot.map snapshotWord
+  count : wire.toArray[1 + calls.length + layout.totalSize]!.toNat = trace.size
+  fits : trace.size ≤ capacity
+  events : ∀ n < trace.size,
+    let offset := 1 + calls.length + layout.totalSize + 1 + 3 * n
+    let event := trace[n]!
+    ∃ (i : Nat) (inv : Invocation), calls.toArray[i]? = some inv ∧ i < 2^55 ∧ event.tag = inv.tag ∧
+      0 < event.width ∧ event.width ≤ 8 ∧
+      wire.toArray[offset]! = ((i.toUInt64 <<< 9) ||| ((event.op.code <<< 8) ||| event.width.toUInt64)) ∧
+      wire.toArray[offset + 1]! = event.addr ∧ wire.toArray[offset + 2]! = event.value
+
+/-- Decode a wire satisfying the exit invariant into the corresponding source
+    observations. Each trace record is decoded in order. -/
+theorem veir_decodeWire_of_matches (layout : MemoryLayout) (calls : List Invocation) (capacity : Nat)
+    (wire : List UInt64) (trapped : Bool) (returns : Array UInt64)
+    (snapshot : List (Option UInt8)) (trace : Array MemEvent)
+    (h : WireMatches layout calls capacity wire trapped returns snapshot trace) :
+    decodeWire layout calls capacity wire = .ok (trapped, returns, snapshot, trace) := by
+  let offset := 1 + calls.length + layout.totalSize + 1
+  let eventAt := fun n : Nat =>
+    decodeEvent calls.toArray wire.toArray[offset + 3 * n]!
+      wire.toArray[offset + 3 * n + 1]! wire.toArray[offset + 3 * n + 2]!
+  have perEvent (n : Nat) (mem : n ∈ List.range trace.size) : eventAt n = .ok trace[n]! := by
+    obtain ⟨i, inv, installed, bound, tag, pos, width, header, addr, value⟩ := h.events n (List.mem_range.mp mem)
+    dsimp only [eventAt]
+    rw [header, addr, value, veir_decode_emitted_event calls _ _ _ inv _ _ installed bound ⟨pos, width⟩]
+    cases eventEq : trace[n]! with
+    | mk _ _ _ _ _ => simp_all only
+  have collected : (Array.range trace.size).mapM eventAt = .ok trace := by
+    rw [Array.mapM_eq_mapM_toList, Array.toList_range, mapM_pointwise_ok _ _ (fun n => trace[n]!) perEvent]
+    have ext : ((List.range trace.size).map (fun n => trace[n]!)).toArray = trace := by
+      apply Array.ext (by simp)
+      intro i left right
+      simp [getElem!_pos trace i right]
+    change Except.ok (((List.range trace.size).map (fun n => trace[n]!)).toArray) = _
+    rw [ext]
+  have bytes : (snapshot.map snapshotWord).mapM decodeByte = .ok snapshot := by
+    rw [List.mapM_map, mapM_pointwise_ok _ (decodeByte ∘ snapshotWord) id (fun x _ => decode_snapshotWord x), List.map_id]
+  have len : wire.toArray.size = offset + 3 * capacity := h.length
+  have cutoff : truth trapped ≤ 1 := by cases trapped <;> decide
+  have flag : (truth trapped != 0) = trapped := by cases trapped <;> decide
+  have events := collected
+  dsimp only [eventAt, offset] at events len
+  unfold decodeWire
+  dsimp only
+  rw [len, h.flag, h.results, h.bytes, h.count]
+  simp only [beq_self_eq_true, ite_true, cutoff, bytes, h.fits, events, flag, bind, Except.bind, pure, Except.pure]
+
 theorem veir_dispatchTree_sound (resumes : Array String) (lo hi : Nat) (key : UInt64)
     (hlo : lo ≤ key.toNat) (hhi : key.toNat < hi) (hsize : hi ≤ resumes.size)
     (h64 : hi < 2^64) :
@@ -298,6 +436,425 @@ theorem veir_dispatchTree_sound (resumes : Array String) (lo hi : Nat) (key : UI
       simpa [mid, hkey] using h₂
 termination_by hi - lo
 decreasing_by all_goals omega
+
+private theorem insertBlock_result (blocks : Blocks) (b : VeIRCore.Block) (out : Blocks)
+    (h : insertBlock blocks b = .ok out) : blocks[b.label]? = none ∧ out = blocks.insert b.label b := by
+  unfold insertBlock at h
+  rw [Std.HashMap.contains_eq_isSome_getElem?] at h
+  cases looked : blocks[b.label]? with
+  | none =>
+    rw [looked] at h
+    exact ⟨rfl, (Except.ok.inj h).symm⟩
+  | some b' =>
+    rw [looked] at h
+    change Except.error _ = Except.ok _ at h
+    contradiction
+
+private theorem insertBlock_fresh (blocks : Blocks) (b : VeIRCore.Block) (h : blocks[b.label]? = none) :
+    insertBlock blocks b = .ok (blocks.insert b.label b) := by
+  unfold insertBlock
+  rw [Std.HashMap.contains_eq_isSome_getElem?, h]
+  rfl
+
+private theorem foldBlocks_preserves (input out : Blocks) (todo : List VeIRCore.Block) (name : String) (b : VeIRCore.Block)
+    (lookup : input[name]? = some b) (h : todo.foldlM insertBlock input = .ok out) :
+    out[name]? = some b := by
+  induction todo generalizing input with
+  | nil =>
+    have equal : input = out := Except.ok.inj h
+    subst out
+    exact lookup
+  | cons first rest ih =>
+    rw [List.foldlM_cons] at h
+    cases q : insertBlock input first with
+    | error msg => simp [q, bind, Except.bind] at h
+    | ok next =>
+      obtain ⟨empty, rfl⟩ := insertBlock_result _ _ _ q
+      have ne : first.label ≠ name := by
+        intro he
+        rw [he, lookup] at empty
+        contradiction
+      apply ih (input.insert first.label first)
+      · simp [Std.HashMap.getElem?_insert, ne, lookup]
+      · simpa [q, bind, Except.bind] using h
+
+private theorem foldBlocks_member (input out : Blocks) (todo : List VeIRCore.Block) (b : VeIRCore.Block)
+    (mem : b ∈ todo) (h : todo.foldlM insertBlock input = .ok out) :
+    out[b.label]? = some b := by
+  induction todo generalizing input with
+  | nil => contradiction
+  | cons first rest ih =>
+    rw [List.foldlM_cons] at h
+    cases q : insertBlock input first with
+    | error msg => simp [q, bind, Except.bind] at h
+    | ok next =>
+      have cont : rest.foldlM insertBlock next = .ok out := by
+        simpa [q, bind, Except.bind] using h
+      rcases List.mem_cons.mp mem with rfl | hmem
+      · obtain ⟨_, rfl⟩ := insertBlock_result _ _ _ q
+        exact foldBlocks_preserves _ _ _ _ _ (by simp) cont
+      · exact ih next hmem cont
+
+private theorem foldBlocks_none (input out : Blocks) (todo : List VeIRCore.Block) (key : String)
+    (lookup : input[key]? = none) (absent : key ∉ todo.map (·.label))
+    (h : todo.foldlM insertBlock input = .ok out) : out[key]? = none := by
+  induction todo generalizing input with
+  | nil =>
+    have equal : input = out := Except.ok.inj h
+    subst out
+    exact lookup
+  | cons first rest ih =>
+    rw [List.foldlM_cons] at h
+    cases q : insertBlock input first with
+    | error msg => simp [q, bind, Except.bind] at h
+    | ok next =>
+      obtain ⟨_, rfl⟩ := insertBlock_result _ _ _ q
+      have ne : first.label ≠ key := fun he => absent (by simp [he])
+      apply ih (input.insert first.label first)
+      · simp [Std.HashMap.getElem?_insert, ne, lookup]
+      · exact fun hmem => absent (by simp [hmem])
+      · simpa [q, bind, Except.bind] using h
+
+private theorem foldBlocks_success (input : Blocks) (todo : List VeIRCore.Block)
+    (unique : (todo.map (·.label)).Nodup)
+    (unused : ∀ b ∈ todo, input[b.label]? = none) :
+    ∃ out, todo.foldlM insertBlock input = .ok out := by
+  induction todo generalizing input with
+  | nil => exact ⟨input, rfl⟩
+  | cons first rest ih =>
+    obtain ⟨ne, tail⟩ := List.nodup_cons.mp unique
+    have avail (b : VeIRCore.Block) (mem : b ∈ rest) : (input.insert first.label first)[b.label]? = none := by
+      have different : first.label ≠ b.label := by
+        intro h
+        exact ne (List.mem_map.mpr ⟨b, mem, h.symm⟩)
+      simp [Std.HashMap.getElem?_insert, different, unused b (List.mem_cons_of_mem _ mem)]
+    obtain ⟨out, builds⟩ := ih (input.insert first.label first) tail avail
+    have firstFree := unused first List.mem_cons_self
+    exact ⟨out, by simp [List.foldlM_cons, insertBlock_fresh _ _ firstFree, builds, bind, Except.bind]⟩
+
+private theorem foldBlocks_old_unused (input out : Blocks) (todo : List VeIRCore.Block) (name : String) (b : VeIRCore.Block)
+    (lookup : input[name]? = some b) (h : todo.foldlM insertBlock input = .ok out) :
+    name ∉ todo.map (·.label) := by
+  induction todo generalizing input with
+  | nil => simp
+  | cons first rest ih =>
+    rw [List.foldlM_cons] at h
+    cases q : insertBlock input first with
+    | error msg => simp [q, bind, Except.bind] at h
+    | ok next =>
+      obtain ⟨empty, rfl⟩ := insertBlock_result _ _ _ q
+      have ne : first.label ≠ name := by
+        intro he
+        rw [he, lookup] at empty
+        contradiction
+      have keep : (input.insert first.label first)[name]? = some b := by
+        simp [Std.HashMap.getElem?_insert, ne, lookup]
+      exact fun hmem => (List.mem_cons.mp hmem).elim (fun eq => ne eq.symm)
+        (ih _ keep (by simpa [q, bind, Except.bind] using h))
+
+private theorem foldBlocks_unique (input out : Blocks) (todo : List VeIRCore.Block)
+    (h : todo.foldlM insertBlock input = .ok out) : (todo.map (·.label)).Nodup := by
+  induction todo generalizing input with
+  | nil => simp
+  | cons first rest ih =>
+    rw [List.foldlM_cons] at h
+    cases q : insertBlock input first with
+    | error msg => simp [q, bind, Except.bind] at h
+    | ok next =>
+      obtain ⟨_, rfl⟩ := insertBlock_result _ _ _ q
+      have cont := (show rest.foldlM insertBlock (input.insert first.label first) = .ok out by
+        simpa [q, bind, Except.bind] using h)
+      exact List.nodup_cons.mpr ⟨foldBlocks_old_unused _ _ _ _ first (by simp) cont, ih _ cont⟩
+
+/-- Successful construction of the interpreter's block map implies unique
+    labels. Every original block keeps its body and terminator. -/
+theorem veir_buildBlockMap_sound (source : Array VeIRCore.Block) (out : Blocks)
+    (h : buildBlockMap source = .ok out) :
+    (source.toList.map (·.label)).Nodup ∧
+    (∀ b ∈ source.toList, out[b.label]? = some b) ∧
+    (∀ name ∉ source.toList.map (·.label), out[name]? = none) :=
+  ⟨foldBlocks_unique {} _ _ h, fun b mem => foldBlocks_member {} _ _ b mem h,
+    fun name absent => foldBlocks_none {} _ _ name (by simp) absent h⟩
+
+theorem veir_buildBlockMap_complete (source : Array VeIRCore.Block)
+    (unique : (source.toList.map (·.label)).Nodup) :
+    ∃ out, buildBlockMap source = .ok out :=
+  foldBlocks_success {} _ unique (fun _ _ => by simp)
+
+private theorem insertDefinition_fresh {seen out : Std.HashSet String} {name : String}
+    (added : insertDefinition seen name = .ok out) : name ∉ seen ∧ out = seen.insert name := by
+  by_cases duplicate : name ∈ seen
+  · simp [insertDefinition, duplicate] at added
+  · exact ⟨duplicate, (by simpa [insertDefinition, duplicate, eq_comm] using added)⟩
+
+private theorem foldDefinitions_sound (names : List String) (seen out : Std.HashSet String)
+    (added : names.foldlM insertDefinition seen = .ok out) :
+    names.Nodup ∧ ∀ name ∈ names, name ∉ seen := by
+  induction names generalizing seen with
+  | nil => simp
+  | cons first rest ih =>
+    rw [List.foldlM_cons] at added
+    cases addedFirst : insertDefinition seen first with
+    | error msg => simp [addedFirst, bind, Except.bind] at added
+    | ok next =>
+      obtain ⟨fresh, rfl⟩ := insertDefinition_fresh addedFirst
+      obtain ⟨unique, unused⟩ := ih _ (by simpa [addedFirst, bind, Except.bind] using added)
+      refine ⟨List.nodup_cons.mpr ⟨fun mem => unused first mem Std.HashSet.mem_insert_self, unique⟩, ?_⟩
+      intro name mem
+      rcases List.mem_cons.mp mem with rfl | later
+      · exact fresh
+      · exact fun used => unused name later (Std.HashSet.mem_insert.mpr (.inr used))
+
+theorem veir_checkDefinitions_sound (blocks : Array VeIRCore.Block) (out : Std.HashSet String)
+    (checked : checkDefinitions blocks = .ok out) :
+    (blocks.toList.flatMap VeIRCore.Block.definitions).Nodup :=
+  (foldDefinitions_sound _ _ _ checked).1
+
+private theorem except_bind_ok {α β : Type} {x : Except String α} {k : α → Except String β} {y : β}
+    (h : (x >>= k) = .ok y) : ∃ v, x = .ok v ∧ k v = .ok y := by
+  cases x with
+  | error msg => cases h
+  | ok v => exact ⟨v, rfl, h⟩
+
+private theorem mask_bound (bits : Nat) (v : UInt64) : (mask bits v).toNat < 2^bits := by
+  by_cases positive : 0 < bits
+  · by_cases small : bits ≤ 64
+    · rw [mask_toNat ⟨bits, positive, small⟩ v]
+      exact Nat.mod_lt _ (Nat.two_pow_pos _)
+    · exact Nat.lt_of_lt_of_le (UInt64.toNat_lt _) (Nat.pow_le_pow_right (by decide) (by omega))
+  · have zero : bits = 0 := by omega
+    subst bits
+    simp [mask]
+
+private theorem rightShift_bound {bits : Nat} {a : UInt64} (b : UInt64) (fits : a.toNat < 2^bits) :
+    (a >>> b).toNat < 2^bits := by
+  rw [UInt64.toNat_shiftRight]
+  exact Nat.lt_of_le_of_lt (Nat.shiftRight_le _ _) fits
+
+private theorem shift_bound (op : Binary) (width : Nat) (a b : UInt64) (fits : a.toNat < 2^width) :
+    (shift op width a b).toNat < 2^width := by
+  unfold shift
+  split
+  · split
+    · exact mask_bound _ _
+    · exact Nat.two_pow_pos _
+  · cases op <;> first | exact mask_bound _ _ | exact rightShift_bound _ fits
+
+private theorem truth_bound (bit : Bool) : (truth bit).toNat < 2^1 := by cases bit <;> decide
+
+private theorem binary_bound (op : Binary) (width : Nat) (a b : UInt64)
+    (left : a.toNat < 2^width)
+    (right : (op == .shl || op == .lshr || op == .ashr) = false → b.toNat < 2^width) :
+    (evalBinary op width a b).toNat < 2^(if op.comparison then 1 else width) := by
+  cases op
+  case add | sub => exact mask_bound _ _
+  case shl | lshr | ashr => exact shift_bound _ _ _ _ left
+  case and =>
+    change (a &&& b).toNat < 2^width
+    rw [UInt64.toNat_and]
+    exact Nat.lt_of_le_of_lt Nat.and_le_left left
+  case or =>
+    change (a ||| b).toNat < 2^width
+    rw [UInt64.toNat_or]
+    exact Nat.or_lt_two_pow left (right rfl)
+  case xor =>
+    change (a ^^^ b).toNat < 2^width
+    rw [UInt64.toNat_xor]
+    exact Nat.xor_lt_two_pow left (right rfl)
+  all_goals exact truth_bound _
+
+/-- Successful source evaluation gives the canonical unsigned representative
+    at the expression's own width, including narrow shift counts. -/
+theorem veir_source_eval_canonical (locals : Nat) (vars : Array (Option UInt64)) (e : Expr) (v : UInt64)
+    (valid : e.validate locals = .ok ()) (evaluated : eval vars e = .ok v) : v.toNat < 2^e.width := by
+  induction e generalizing v with
+  | literal bits n =>
+    change Except.ok (mask bits n) = Except.ok v at evaluated
+    cases Except.ok.inj evaluated
+    exact mask_bound _ _
+  | var width slot =>
+    change (match vars[slot]? with
+      | some (some raw) => Except.ok (mask width raw)
+      | _ => Except.error s!"read of undefined local {slot}") = .ok v at evaluated
+    split at evaluated <;> try contradiction
+    cases Except.ok.inj evaluated
+    exact mask_bound _ _
+  | unary code arg ih =>
+    cases code
+    rw [eval] at evaluated
+    obtain ⟨w, _, eq⟩ := except_bind_ok evaluated
+    change Except.ok (mask arg.width (~~~w)) = .ok v at eq
+    cases Except.ok.inj eq
+    exact mask_bound _ _
+  | cast kind width arg ih =>
+    rw [eval] at evaluated
+    obtain ⟨w, _, eq⟩ := except_bind_ok evaluated
+    change Except.ok (mask width (if kind == .sext then signExtend arg.width w else w)) = .ok v at eq
+    cases Except.ok.inj eq
+    exact mask_bound _ _
+  | binary op lhs rhs leftIH rightIH =>
+    rw [Expr.validate] at valid
+    obtain ⟨⟨⟩, leftValid, valid⟩ := except_bind_ok valid
+    obtain ⟨⟨⟩, rightValid, valid⟩ := except_bind_ok valid
+    rw [eval] at evaluated
+    obtain ⟨a, left, evaluated⟩ := except_bind_ok evaluated
+    obtain ⟨b, right, eq⟩ := except_bind_ok evaluated
+    change Except.ok (evalBinary op lhs.width a b) = .ok v at eq
+    cases Except.ok.inj eq
+    apply binary_bound _ _ _ _ (leftIH _ leftValid left)
+    intro nonshift
+    simp only [nonshift, Bool.false_or] at valid
+    have widths : lhs.width = rhs.width := by
+      by_cases equal : lhs.width = rhs.width
+      · exact equal
+      · simp [equal] at valid
+    exact widths ▸ rightIH _ rightValid right
+  | select cond yes no condIH yesIH noIH =>
+    rw [Expr.validate] at valid
+    obtain ⟨⟨⟩, _, valid⟩ := except_bind_ok valid
+    obtain ⟨⟨⟩, yesValid, valid⟩ := except_bind_ok valid
+    obtain ⟨⟨⟩, noValid, valid⟩ := except_bind_ok valid
+    have widths : yes.width = no.width := by
+      by_cases equal : yes.width = no.width
+      · exact equal
+      · simp [equal] at valid
+    rw [eval] at evaluated
+    obtain ⟨_, _, evaluated⟩ := except_bind_ok evaluated
+    split at evaluated
+    · exact yesIH _ yesValid evaluated
+    · exact widths ▸ noIH _ noValid evaluated
+
+private theorem mapIdxM_go_at {α β : Type} (f : Nat → α → Except String β)
+    (xs : List α) (acc : Array β) (out : List β) (h : List.mapIdxM.go f xs acc = .ok out) :
+    (∀ i < acc.size, out[i]? = acc[i]?) ∧
+    (∀ j x, xs[j]? = some x → ∃ y, f (acc.size + j) x = .ok y ∧ out[acc.size + j]? = some y) := by
+  induction xs generalizing acc with
+  | nil =>
+    have eq : acc.toList = out := Except.ok.inj h
+    subst out
+    exact ⟨fun _ _ => Array.getElem?_toList, by simp⟩
+  | cons x xs ih =>
+    rw [List.mapIdxM.go] at h
+    obtain ⟨y, hy, rest⟩ := except_bind_ok h
+    obtain ⟨keep, later⟩ := ih (acc.push y) rest
+    refine ⟨fun i small => ?_, fun j a lookup => ?_⟩
+    · rw [keep i (by simp; omega), Array.getElem?_push_lt small, Array.getElem?_eq_getElem small]
+    · cases j with
+      | zero =>
+        cases Option.some.inj lookup
+        exact ⟨y, hy, by rw [Nat.add_zero, keep _ (by simp), Array.getElem?_push_size]⟩
+      | succ j =>
+        rw [List.getElem?_cons_succ] at lookup
+        obtain ⟨w, eval, look⟩ := later j a lookup
+        rw [Array.size_push] at eval look
+        refine ⟨w, ?_⟩
+        simpa only [show acc.size + 1 + j = acc.size + (j + 1) by omega] using And.intro eval look
+
+private theorem mapIdxM_at {α β : Type} (f : Nat → α → Except String β) (xs : Array α) (out : Array β)
+    (h : xs.mapIdxM f = .ok out) (i : Nat) (x : α) (lookup : xs[i]? = some x) :
+    ∃ y, f i x = .ok y ∧ out[i]? = some y := by
+  have hList : xs.toList.mapIdxM f = .ok out.toList := by
+    rw [← Array.toList_mapIdxM, h]
+    rfl
+  obtain ⟨y, hy, indexed⟩ := (mapIdxM_go_at f xs.toList #[] out.toList hList).2 i x
+    (by simpa only [Array.getElem?_toList] using lookup)
+  exact ⟨y, by simpa only [Array.size_empty, Nat.zero_add] using hy, by simpa only [Array.getElem?_toList, Array.size_empty, Nat.zero_add] using indexed⟩
+
+/-- Assembly preserves block order and instructions. Entry constant hoisting
+    is the only change to an existing block body. -/
+theorem veir_finishModule_block (setup body : VeIR.Output) (m : VeIRModule) (n i : Nat)
+    (b : VeIR.DraftBlock) (term : Terminator)
+    (finished : VeIR.finishModule setup body n = .ok m)
+    (lookup : (setup.blocks ++ body.blocks)[i]? = some b) (terminated : b.term = some term) :
+    m.blocks[i]? = some ⟨b.label, b.args, if i == 0 then setup.constantDecls ++ b.body else b.body, term⟩ := by
+  unfold VeIR.finishModule at finished
+  obtain ⟨source, assembled, rest⟩ := except_bind_ok finished
+  obtain ⟨_, _, rest⟩ := except_bind_ok rest
+  obtain ⟨_, _, finalized⟩ := except_bind_ok rest
+  change Except.ok (⟨source, n⟩ : VeIRModule) = .ok m at finalized
+  cases Except.ok.inj finalized
+  obtain ⟨result, eval, found⟩ := mapIdxM_at _ _ _ assembled i b lookup
+  rw [terminated] at eval
+  cases Except.ok.inj eval
+  exact found
+
+/-- Every block contributed by the dispatch emitter is retained verbatim
+    in the module's block map once assembly succeeds. -/
+theorem veir_finishModule_dispatch (setup body : VeIR.Output) (before after : Array VeIR.DraftBlock)
+    (n : Nat) (m : VeIRModule) (label : String) (tree : VeIR.Dispatch) (blocks : Blocks)
+    (header : 0 < setup.blocks.size)
+    (emitted : body.blocks = before ++ tree.draftBlocks label ++ after)
+    (finished : VeIR.finishModule setup body n = .ok m) (mapped : buildBlockMap m.blocks = .ok blocks) :
+    ∀ b ∈ tree.blocks label, blocks[b.label]? = some b := by
+  intro b mem
+  obtain ⟨i, bound, atIndex⟩ := List.mem_iff_getElem.mp mem
+  let draft := (⟨b.label, b.args, b.body, some b.term⟩ : VeIR.DraftBlock)
+  have draftAt : (tree.draftBlocks label)[i]? = some draft := by
+    rw [VeIR.Dispatch.draftBlocks, Array.getElem?_map, List.getElem?_toArray,
+      List.getElem?_eq_getElem bound, atIndex]
+    rfl
+  let index := setup.blocks.size + (before.size + i)
+  have inPrefix : before.size + i < (before ++ tree.draftBlocks label).size := by
+    have count : (tree.draftBlocks label).size = (tree.blocks label).length := by
+      simp [VeIR.Dispatch.draftBlocks]
+    rw [Array.size_append, count]
+    omega
+  have inBody : (setup.blocks ++ body.blocks)[index]? = some draft := by
+    rw [Array.getElem?_append_right (by dsimp [index]; omega)]
+    rw [show index - setup.blocks.size = before.size + i by dsimp [index]; omega, emitted]
+    rw [Array.getElem?_append_left inPrefix, Array.getElem?_append_right (by omega)]
+    simpa using draftAt
+  have exactBlock := veir_finishModule_block setup body m n index draft b.term finished inBody rfl
+  have nonzero : index ≠ 0 := by dsimp [index]; omega
+  have kept : m.blocks[index]? = some b := by
+    cases b
+    simpa [nonzero, draft] using exactBlock
+  have mem := List.mem_of_getElem? (Array.getElem?_toList.trans kept)
+  exact (veir_buildBlockMap_sound _ _ mapped).2.1 b mem
+
+/-- A successfully lowered module has unique labels and SSA definitions. Its
+    executable block map resolves each label to precisely the emitted block. -/
+theorem veir_finishModule_namespace (setup body : VeIR.Output) (returnCount : Nat) (m : VeIRModule)
+    (finished : VeIR.finishModule setup body returnCount = .ok m) :
+    ∃ blocks, buildBlockMap m.blocks = .ok blocks ∧
+      (m.blocks.toList.map (·.label)).Nodup ∧
+      (m.blocks.toList.flatMap VeIRCore.Block.definitions).Nodup ∧
+      (∀ b ∈ m.blocks.toList, blocks[b.label]? = some b) := by
+  unfold VeIR.finishModule at finished
+  obtain ⟨source, _, rest⟩ := except_bind_ok finished
+  obtain ⟨blocks, build, rest⟩ := except_bind_ok rest
+  obtain ⟨names, checked, finalized⟩ := except_bind_ok rest
+  change Except.ok (⟨source, returnCount⟩ : VeIRModule) = .ok m at finalized
+  cases Except.ok.inj finalized
+  exact ⟨blocks, build, (veir_buildBlockMap_sound _ _ build).1,
+    veir_checkDefinitions_sound _ names checked, (veir_buildBlockMap_sound _ _ build).2.1⟩
+
+/-- This property applies to the CFG used by both the printer and `exec`,
+    after hoisting entry constants and appending all runtime blocks. -/
+theorem veir_lower_namespace (p : Program) (layout : MemoryLayout) (calls : List Invocation)
+    (capacity : Nat) (m : VeIRModule) (lowered : VeIR.lower p layout calls capacity = .ok m) :
+    ∃ blocks, buildBlockMap m.blocks = .ok blocks ∧
+      (m.blocks.toList.map (·.label)).Nodup ∧
+      (m.blocks.toList.flatMap VeIRCore.Block.definitions).Nodup ∧
+      (∀ b ∈ m.blocks.toList, blocks[b.label]? = some b) := by
+  unfold VeIR.lower at lowered
+  by_cases valid : layout.valid = true
+  · simp only [valid, ite_true] at lowered
+    by_cases fits : (decide (layout.totalSize < 2 ^ 63) && decide (capacity * 3 < 2 ^ 60) &&
+        decide (calls.length < 2 ^ 55)) = true
+    · simp only [fits, ite_true] at lowered
+      obtain ⟨_, _, todo⟩ := except_bind_ok lowered
+      obtain ⟨⟨result, body⟩, _, todo⟩ := except_bind_ok todo
+      by_cases small : (decide (body.nextSlot < 2 ^ 60) && decide (body.resumes.size < 2 ^ 64)) = true
+      · simp only [small, ite_true] at todo
+        obtain ⟨⟨_, setup⟩, _, finished⟩ := except_bind_ok todo
+        exact veir_finishModule_namespace setup body result.length m finished
+      · simp only [small] at todo
+        cases todo
+    · simp only [fits] at lowered
+      cases lowered
+  · simp only [valid] at lowered
+    cases lowered
 
 /-- Returning the same wire is stable under increasing the evaluator's fuel. -/
 theorem veir_execFrom_moreFuel (blocks : Blocks) (n fuel extra : Nat) (frame : VeIRCore.Frame)
@@ -326,6 +883,202 @@ theorem veir_condBr_selected (blocks : Blocks) (n : Nat) (frame : VeIRCore.Frame
       (transfer blocks frame.state (if bit != 0 then yes else no)).map Step.next := by
   simp [step, endOfBody, term, condition, bind, Except.bind]
   cases transfer blocks frame.state (if bit != 0 then yes else no) <;> rfl
+
+/-- A finite CFG prefix consisting entirely of successful evaluator steps. -/
+inductive Steps (blocks : Blocks) (returns : Nat) : VeIRCore.Frame → Nat → VeIRCore.Frame → Prop
+  | refl (frame : VeIRCore.Frame) : Steps blocks returns frame 0 frame
+  | next {frame mid last : VeIRCore.Frame} {fuel : Nat}
+      (stepOk : step blocks returns frame = .ok (.next mid))
+      (rest : Steps blocks returns mid fuel last) : Steps blocks returns frame (fuel + 1) last
+
+theorem Steps.trans {blocks : Blocks} {returns f g : Nat} {first mid last : VeIRCore.Frame}
+    (prefixSteps : Steps blocks returns first f mid) (suffixSteps : Steps blocks returns mid g last) :
+    Steps blocks returns first (f + g) last := by
+  induction prefixSteps with
+  | refl => simpa using suffixSteps
+  | next one _ ih =>
+    rw [Nat.succ_add]
+    exact .next one (ih suffixSteps)
+
+theorem Steps.execFrom {blocks : Blocks} {returns fuel rest : Nat} {first last : VeIRCore.Frame}
+    (prefixSteps : Steps blocks returns first fuel last) {wire : List UInt64}
+    (finish : execFrom blocks returns rest last = .ok wire) :
+    execFrom blocks returns (fuel + rest) first = .ok wire := by
+  induction prefixSteps with
+  | refl => simpa using finish
+  | next one more ih =>
+    rw [Nat.succ_add, VeIRCore.execFrom]
+    simpa [one, bind, Except.bind] using ih finish
+
+/-- Compose a UB-free CFG prefix and its return with the module entry point. -/
+theorem veir_exec_of_steps (m : VeIRModule) (blocks : Blocks) (entry : VeIRCore.Block)
+    (initial terminal : VeIRCore.Frame) (fuel : Nat) (wire : List UInt64)
+    (mapped : buildBlockMap m.blocks = .ok blocks) (first : m.blocks[0]? = some entry)
+    (entered : transfer blocks {} ⟨entry.label, []⟩ = .ok initial)
+    (steps : Steps blocks m.returnCount initial fuel terminal)
+    (finished : step blocks m.returnCount terminal = .ok (.done wire)) :
+    exec m (fuel + 1) = .ok wire := by
+  have lastStep : execFrom blocks m.returnCount 1 terminal = .ok wire := by
+    simp [execFrom, finished, bind, Except.bind]
+    rfl
+  simp [exec, mapped, first, entered, bind, Except.bind]
+  exact steps.execFrom lastStep
+
+private theorem step_at_instruction {blocks : Blocks} {returns : Nat} {frame : VeIRCore.Frame}
+    {instr : Instruction} {state : VeIRCore.State} (look : frame.block.body[frame.index]? = some instr)
+    (executes : execInstruction frame.state instr = .ok state) :
+    step blocks returns frame = .ok (.next {frame with index := frame.index + 1, state}) := by
+  simp [step, look, executes, bind, Except.bind]
+  rfl
+
+private theorem step_br_empty {blocks : Blocks} {returns : Nat} {frame : VeIRCore.Frame}
+    {target : String} {block : VeIRCore.Block} (endBody : frame.block.body[frame.index]? = none)
+    (term : frame.block.term = .br ⟨target, []⟩) (defined : blocks[target]? = some block)
+    (args : block.args = []) : step blocks returns frame = .ok (.next ⟨block, 0, frame.state⟩) := by
+  simp [step, endBody, term, transfer, defined, args, bind, Except.bind]
+  rfl
+
+private theorem transfer_empty (blocks : Blocks) (s : VeIRCore.State)
+    (label : String) (b : VeIRCore.Block) (defined : blocks[label]? = some b) (args : b.args = []) :
+    transfer blocks s ⟨label, []⟩ = .ok ⟨b, 0, s⟩ := by
+  simp [transfer, defined, args, bind, Except.bind]
+  rfl
+
+private def assignSSA (s : VeIRCore.State) (name : String) (value : Value) : VeIRCore.State :=
+  {s with values := s.values.insert name value}
+
+private theorem integer_assigned (s : VeIRCore.State) (r : Ref) (w : Width) (v : UInt64)
+    (typed : r.ty = .int w) : (assignSSA s r.name (.int w v)).integer w r = .ok v := by
+  simp [assignSSA, VeIRCore.State.integer, VeIRCore.State.lookup, typed,
+    Value.ty, bind, Except.bind, pure, Except.pure]
+
+private theorem integer_unaffected (s : VeIRCore.State) (name : String) (value : Value)
+    (r : Ref) (w : Width) (distinct : name ≠ r.name) :
+    (assignSSA s name value).integer w r = s.integer w r := by
+  unfold VeIRCore.State.integer VeIRCore.State.lookup
+  simp [assignSSA, Std.HashMap.getElem?_insert, distinct]
+
+private theorem dispatch_pivot_not_resume (label : String) :
+    (VeIR.Dispatch.pivotRef label).name ≠ "%resume" := by
+  intro equal
+  have h := congrArg (fun name : String => name.toList[2]?) equal
+  simp [VeIR.Dispatch.pivotRef, VeIR.intRef, String.toList_append] at h
+
+private theorem dispatch_test_not_resume (label : String) :
+    (VeIR.Dispatch.testRef label).name ≠ "%resume" := by
+  intro equal
+  have h := congrArg (fun name : String => name.toList[2]?) equal
+  simp [VeIR.Dispatch.testRef, VeIR.intRef, String.toList_append] at h
+
+/-- Execute the exact continuation blocks used by `emitDispatch`. With the
+    emitted blocks and destination in the block map, the selected continuation
+    is reached without changing memory or evaluating the untaken CFG edge. -/
+theorem veir_dispatch_steps (blocks : Blocks) (returns : Nat) (tree : VeIR.Dispatch)
+    (label : String) (s : VeIRCore.State) (key : UInt64) (dest : VeIRCore.Block)
+    (present : ∀ b ∈ tree.blocks label, blocks[b.label]? = some b)
+    (resume : s.integer w64 (VeIR.intRef "%resume") = .ok key)
+    (destination : blocks[tree.route key]? = some dest) (destArgs : dest.args = []) :
+    ∃ fuel after, Steps blocks returns ⟨tree.entryBlock label, 0, s⟩ fuel ⟨dest, 0, after⟩ ∧
+      after.memory = s.memory := by
+  induction tree generalizing label s with
+  | leaf target =>
+    exact ⟨1, s, .next (step_br_empty rfl rfl destination destArgs) (.refl _), rfl⟩
+  | split pivot left right ihLeft ihRight =>
+    let pivotRef := VeIR.Dispatch.pivotRef label
+    let testRef := VeIR.Dispatch.testRef label
+    let condition := evalPred .ult w64 key pivot.toUInt64
+    let afterConst := assignSSA s pivotRef.name (.int w64 pivot.toUInt64)
+    let afterTest := assignSSA afterConst testRef.name (.int w1 (truth condition))
+    let entry := (VeIR.Dispatch.split pivot left right).entryBlock label
+    have firstStep : step blocks returns ⟨entry, 0, s⟩ = .ok (.next ⟨entry, 1, afterConst⟩) := by
+      apply step_at_instruction rfl
+      have canonical := mask_small w64 pivot.toUInt64 (UInt64.toNat_lt _)
+      change execInstruction s (.bind pivotRef.name (.const w64 pivot.toUInt64)) = .ok afterConst
+      simp [execInstruction, evalOp, afterConst, assignSSA, canonical, bind, Except.bind, pure, Except.pure]
+    have resumeAfterConst : afterConst.integer w64 (VeIR.intRef "%resume") = .ok key :=
+      (integer_unaffected s _ _ _ _ (dispatch_pivot_not_resume label)).trans resume
+    have readPivot : afterConst.integer w64 pivotRef = .ok pivot.toUInt64 :=
+      integer_assigned s pivotRef w64 pivot.toUInt64 rfl
+    have secondStep : step blocks returns ⟨entry, 1, afterConst⟩ = .ok (.next ⟨entry, 2, afterTest⟩) := by
+      apply step_at_instruction rfl
+      change execInstruction afterConst (.bind testRef.name (.icmp .ult w64 (VeIR.intRef "%resume") pivotRef)) =
+        .ok afterTest
+      simp [execInstruction, evalOp, resumeAfterConst, readPivot, bind, Except.bind, afterTest,
+        assignSSA, condition, pure, Except.pure]
+    have readTest : afterTest.integer w1 testRef = .ok (truth condition) :=
+      integer_assigned afterConst testRef w1 (truth condition) rfl
+    have resumeAfterTest : afterTest.integer w64 (VeIR.intRef "%resume") = .ok key :=
+      (integer_unaffected afterConst _ _ _ _ (dispatch_test_not_resume label)).trans resumeAfterConst
+    have branchStep := veir_condBr_selected blocks returns ⟨entry, 2, afterTest⟩ testRef
+      ⟨VeIR.Dispatch.leftLabel label, []⟩ ⟨VeIR.Dispatch.rightLabel label, []⟩ _ rfl rfl readTest
+    have presentLeft : ∀ b ∈ left.blocks (VeIR.Dispatch.leftLabel label), blocks[b.label]? = some b := by
+      intro b mem
+      apply present
+      simp [VeIR.Dispatch.blocks, mem]
+    have presentRight : ∀ b ∈ right.blocks (VeIR.Dispatch.rightLabel label), blocks[b.label]? = some b := by
+      intro b mem
+      apply present
+      simp [VeIR.Dispatch.blocks, mem]
+    cases decision : condition with
+    | false =>
+      let rightLabel := VeIR.Dispatch.rightLabel label
+      have rightFound : blocks[rightLabel]? = some (right.entryBlock rightLabel) := by
+        have labelEq : (right.entryBlock rightLabel).label = rightLabel := by cases right <;> rfl
+        have found := presentRight (right.entryBlock rightLabel) (by rw [VeIR.Dispatch.blocks.eq_def]; exact List.mem_cons_self)
+        simpa only [labelEq] using found
+      have noArgs : (right.entryBlock rightLabel).args = [] := by cases right <;> rfl
+      simp [decision, truth] at branchStep
+      change _ = (transfer blocks afterTest ⟨rightLabel, []⟩).map Step.next at branchStep
+      rw [transfer_empty _ _ _ _ rightFound noArgs] at branchStep
+      have destRight : blocks[right.route key]? = some dest := by
+        have outcome : evalPred .ult w64 key pivot.toUInt64 = false := decision
+        simpa [VeIR.Dispatch.route, outcome] using destination
+      obtain ⟨fuel, after, shorter, mem⟩ := ihRight rightLabel afterTest presentRight resumeAfterTest destRight
+      exact ⟨fuel + 3, after, .next firstStep (.next secondStep (.next branchStep shorter)), mem⟩
+    | true =>
+      let leftLabel := VeIR.Dispatch.leftLabel label
+      have leftFound : blocks[leftLabel]? = some (left.entryBlock leftLabel) := by
+        have labelEq : (left.entryBlock leftLabel).label = leftLabel := by cases left <;> rfl
+        have found := presentLeft (left.entryBlock leftLabel) (by rw [VeIR.Dispatch.blocks.eq_def]; exact List.mem_cons_self)
+        simpa only [labelEq] using found
+      have noArgs : (left.entryBlock leftLabel).args = [] := by cases left <;> rfl
+      simp [decision, truth] at branchStep
+      change _ = (transfer blocks afterTest ⟨leftLabel, []⟩).map Step.next at branchStep
+      rw [transfer_empty _ _ _ _ leftFound noArgs] at branchStep
+      have destLeft : blocks[left.route key]? = some dest := by
+        have outcome : evalPred .ult w64 key pivot.toUInt64 = true := decision
+        simpa [VeIR.Dispatch.route, outcome] using destination
+      obtain ⟨fuel, after, shorter, mem⟩ := ihLeft leftLabel afterTest presentLeft resumeAfterTest destLeft
+      exact ⟨fuel + 3, after, .next firstStep (.next secondStep (.next branchStep shorter)), mem⟩
+
+/-- A valid resume index reaches its block using the actual emitted LLVM
+    comparisons and branches. -/
+theorem veir_dispatch_resume (blocks : Blocks) (returns : Nat) (resumes : Array String)
+    (label : String) (s : VeIRCore.State) (key : UInt64) (target : String) (dest : VeIRCore.Block)
+    (limit : resumes.size < 2^64)
+    (present : ∀ b ∈ (VeIR.Dispatch.build resumes 0 resumes.size).blocks label, blocks[b.label]? = some b)
+    (resume : s.integer w64 (VeIR.intRef "%resume") = .ok key)
+    (index : resumes[key.toNat]? = some target)
+    (found : blocks[target]? = some dest) (args : dest.args = []) :
+    ∃ fuel after, Steps blocks returns
+      ⟨(VeIR.Dispatch.build resumes 0 resumes.size).entryBlock label, 0, s⟩ fuel ⟨dest, 0, after⟩ ∧
+       after.memory = s.memory := by
+  have valid : key.toNat < resumes.size := by
+    by_cases inside : key.toNat < resumes.size
+    · exact inside
+    · rw [Array.getElem?_eq_none (by omega)] at index
+      contradiction
+  have chosen := veir_dispatchTree_sound resumes 0 resumes.size key (Nat.zero_le _) valid (Nat.le_refl _) limit
+  rw [index] at chosen
+  exact veir_dispatch_steps blocks returns _ label s key dest present resume (by rw [chosen]; exact found) args
+
+/-- The continuation emitter appends precisely the blocks used in the
+    execution theorem. Neither allocation counter advances. -/
+theorem veir_emitDispatch_blocks (s : VeIR.Output) (label : String) (tree : VeIR.Dispatch) :
+    let blocks := s.blocks ++ tree.draftBlocks label
+    (VeIR.emitDispatch label tree).run s =
+      .ok ((), {s with blocks, point := blocks.size - 1, localValues := {}}) := by
+  rfl
 
 /-- An absent definition produces an error before the operation can proceed. -/
 theorem llvm_undefined_ssa (s : VeIRCore.State) (r : Ref) (h : s.values[r.name]? = none) :
@@ -368,6 +1121,64 @@ theorem veir_begin_clears_cache (s : VeIR.Output) (label : String) (args : List 
 theorem veir_reserveLocals (s : VeIR.Output) (size : Nat) :
     (VeIR.reserveLocals size).run s = .ok (s.nextSlot, {s with nextSlot := s.nextSlot + size}) := by
   rfl
+
+theorem veir_fresh (s : VeIR.Output) (tag : String) :
+    (VeIR.fresh tag).run s = .ok (s!"{tag}{s.nextName}", {s with nextName := s.nextName + 1}) := by
+  rfl
+
+/-- A cache hit that is already at the word width needs no target steps. The
+    cached SSA value must agree with the source slot in the current frame. -/
+theorem veir_cached_word (s : VeIR.Output) (target : VeIRCore.State) (locals : Array (Option UInt64))
+    (base slot : Nat) (ref : Ref) (value : UInt64)
+    (cached : s.localValues[base + slot]? = some ref)
+    (related : target.integer w64 ref = .ok value)
+    (source : locals[slot]? = some (some value)) :
+    (VeIR.expression base (.var 64 slot)).run s = .ok (ref, s) ∧
+    (target.integer w64 ref = eval locals (.var 64 slot)) := by
+  constructor
+  · rw [VeIR.expression, StateT.run_bind, veir_readLocal_cacheHit _ _ _ cached]
+    rfl
+  · have canonical := mask_small w64 value (UInt64.toNat_lt value)
+    change mask 64 value = value at canonical
+    rw [eval, source]
+    change target.integer w64 ref = Except.ok (mask 64 value)
+    rw [canonical]
+    exact related
+
+/-- Emitting an instruction binds one fresh SSA name at the active block. -/
+theorem veir_inst (s : VeIR.Output) (op : Op) :
+    let name := s!"%v{s.nextName}"
+    (VeIR.inst op).run s = .ok (⟨name, op.resultType⟩, {s with
+      nextName := s.nextName + 1
+      blocks := s.blocks.modify s.point fun b => {b with body := b.body.push (.bind name op)}}) := by
+  rfl
+
+/-- For a narrow cached read, the emitted truncation produces precisely the
+    source's masked slot value. The associated builder adds exactly that
+    binding and leaves the cache and allocated slots intact. -/
+theorem veir_cached_narrow (s : VeIR.Output) (target : VeIRCore.State) (locals : Array (Option UInt64))
+    (base slot : Nat) (w : Width) (ref : Ref) (value : UInt64) (small : w.bits < 64)
+    (cached : s.localValues[base + slot]? = some ref)
+    (related : target.integer w64 ref = .ok value)
+    (source : locals[slot]? = some (some value)) :
+    let name := s!"%v{s.nextName}"
+    let op := Op.trunc w64 w ref
+    (VeIR.expression base (.var w.bits slot)).run s = (VeIR.inst op).run s ∧
+    (match eval locals (.var w.bits slot) with
+      | .ok emitted => execInstruction target (.bind name op) =
+          .ok {target with values := target.values.insert name (.int w emitted)}
+      | .error _ => False) := by
+  constructor
+  · rw [VeIR.expression, StateT.run_bind, veir_readLocal_cacheHit _ _ _ cached]
+    have checked : Width.checked w.bits = .ok w := by
+      cases w with
+      | mk bits pos le => simp [Width.checked, pos, le]
+    have other : ¬64 = w.bits := by omega
+    have checked64 : Width.checked 64 = .ok w64 := rfl
+    simp only [VeIR.convert, other, Bool.false_eq_true, beq_iff_eq, checked64, checked, small, ite_false, ite_true]
+    rfl
+  · have larger : w.bits < w64.bits := small
+    simp [eval, source, execInstruction, evalOp, related, larger, bind, Except.bind, pure, Except.pure]
 
 theorem veir_disjoint_slots (base count caller callee : Nat) (h : caller < count) :
     base + caller < (base + count) + callee := by omega

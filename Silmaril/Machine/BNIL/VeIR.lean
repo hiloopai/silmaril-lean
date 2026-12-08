@@ -396,16 +396,34 @@ def Dispatch.route (resume : UInt64) : Dispatch → String
   | .split pivot left right =>
     if evalPred .ult w64 resume pivot.toUInt64 then left.route resume else right.route resume
 
-def emitDispatch (label : String) (tree : Dispatch) : Emit Unit := do
-  begin label
-  match tree with
-  | .leaf target => branch target
-  | .split pivot lt ge =>
-    let left ← fresh "dl"
-    let right ← fresh "dr"
-    condBranch (← cmp .ult (intRef "%resume") (← lit pivot)) left right
-    emitDispatch left lt
-    emitDispatch right ge
+/-- Child labels and node-local SSA names are derived from the path below
+    the dispatch root. The rest of the builder never allocates these names. -/
+def Dispatch.leftLabel (label : String) : String := label ++ "_l"
+def Dispatch.rightLabel (label : String) : String := label ++ "_r"
+def Dispatch.pivotRef (label : String) : Ref := intRef ("%dp_" ++ label)
+def Dispatch.testRef (label : String) : Ref := intRef ("%dt_" ++ label) w1
+
+def Dispatch.entryBlock (label : String) : Dispatch → VeIRCore.Block
+  | .leaf target => ⟨label, [], #[], .br ⟨target, []⟩⟩
+  | .split pivot _ _ =>
+    let bound := pivotRef label
+    let test := testRef label
+    ⟨label, [], #[.bind bound.name (.const w64 pivot.toUInt64),
+      .bind test.name (.icmp .ult w64 (intRef "%resume") bound)],
+      .condBr test ⟨leftLabel label, []⟩ ⟨rightLabel label, []⟩⟩
+
+def Dispatch.blocks (label : String) (tree : Dispatch) : List VeIRCore.Block :=
+  tree.entryBlock label :: match tree with
+    | .leaf _ => []
+    | .split _ left right => left.blocks (leftLabel label) ++ right.blocks (rightLabel label)
+
+def Dispatch.draftBlocks (label : String) (tree : Dispatch) : Array DraftBlock :=
+  (tree.blocks label).toArray.map fun block => ⟨block.label, block.args, block.body, some block.term⟩
+
+def emitDispatch (label : String) (tree : Dispatch) : Emit Unit :=
+  modify fun s =>
+    let blocks := s.blocks ++ tree.draftBlocks label
+    {s with blocks, point := blocks.size - 1, localValues := {}}
 
 def dispatchTree (label : String) (resumes : Array String) (low high : Nat) : Emit Unit :=
   emitDispatch label (Dispatch.build resumes low high)
@@ -492,6 +510,16 @@ def header (layout : MemoryLayout) (slots traceCapacity : Nat) (start : String) 
   let index ← bin .add (intRef "%clearIndex") (← lit 1)
   branch "clear" [index]
 
+/-- Assemble the CFG and check its global label and SSA namespaces. -/
+def finishModule (setup body : Output) (returnCount : Nat) : Except String VeIRModule := do
+  let blocks ← (setup.blocks ++ body.blocks).mapIdxM fun i block => do
+    let some term := block.term | throw s!"missing terminator for {block.label}"
+    let instrs := if i == 0 then setup.constantDecls ++ block.body else block.body
+    return (⟨block.label, block.args, instrs, term⟩ : VeIRCore.Block)
+  let _ ← buildBlockMap blocks
+  let _ ← checkDefinitions blocks
+  return ⟨blocks, returnCount⟩
+
 /-- Lower one trial to the CFG shared by the MLIR printer and the interpreter.
     The profile uses nonnegative i64 GEP byte offsets and records invocation
     indices in 55 bits. An i64 allocation element contributes eight bytes. -/
@@ -509,11 +537,7 @@ def lower (p : Program) (layout : MemoryLayout) (calls : List Invocation)
   let start := if calls.isEmpty then "finish" else "invoke0"
   let (_, setup) ← (header layout body.nextSlot traceCapacity start).run
     {body with blocks := #[], localValues := {}}
-  let blocks ← (setup.blocks ++ body.blocks).mapIdxM fun i block => do
-    let some term := block.term | throw s!"missing terminator for {block.label}"
-    let instrs := if i == 0 then setup.constantDecls ++ block.body else block.body
-    return (⟨block.label, block.args, instrs, term⟩ : VeIRCore.Block)
-  return ⟨blocks, result.length⟩
+  finishModule setup body result.length
 
 def printType : Ty → String
   | .int w => s!"i{w.bits}"

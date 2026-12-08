@@ -110,6 +110,19 @@ structure Block where
   term : Terminator
   deriving Repr, Inhabited
 
+/-- Block arguments and instruction results share a single SSA namespace. -/
+def Block.definitions (block : Block) : List String :=
+  block.args.map (·.name) ++ block.body.toList.filterMap fun
+    | .bind name _ => some name
+    | .store .. => none
+
+def insertDefinition (seen : Std.HashSet String) (name : String) : Except String (Std.HashSet String) :=
+  if name ∈ seen then .error s!"duplicate VeIR SSA definition {name}"
+  else .ok (seen.insert name)
+
+def checkDefinitions (blocks : Array Block) : Except String (Std.HashSet String) :=
+  (blocks.toList.flatMap Block.definitions).foldlM insertDefinition {}
+
 structure VeIRModule where
   /-- The first block is the entry block, as in the printed region. -/
   blocks : Array Block
@@ -247,6 +260,13 @@ def execInstruction (s : State) : Instruction → Except String State
 
 abbrev Blocks := Std.HashMap String Block
 
+def insertBlock (blocks : Blocks) (block : Block) : Except String Blocks := do
+  if blocks.contains block.label then throw s!"LLVM UB: duplicate block {block.label}"
+  return blocks.insert block.label block
+
+def buildBlockMap (blocks : Array Block) : Except String Blocks :=
+  blocks.toList.foldlM insertBlock {}
+
 structure Frame where
   block : Block
   index : Nat := 0
@@ -294,9 +314,7 @@ def execFrom (blocks : Blocks) (returns : Nat) : Nat → Frame → Except String
     wire. The SSA environment carries values across edges, as required by
     dominating definitions. MLIR dominance checking is separate from execution. -/
 def exec (m : VeIRModule) (fuel : Nat) : Except String (List UInt64) := do
-  let blocks : Blocks ← m.blocks.foldlM (fun blocks b => do
-    if blocks.contains b.label then throw s!"LLVM UB: duplicate block {b.label}"
-    return blocks.insert b.label b) {}
+  let blocks ← buildBlockMap m.blocks
   let some entry := m.blocks[0]? | throw "LLVM UB: missing entry block"
   let frame ← transfer blocks {} ⟨entry.label, []⟩
   execFrom blocks m.returnCount fuel frame
@@ -305,6 +323,18 @@ abbrev WireResult := Bool × Array UInt64 × List (Option UInt8) × Array MemEve
 
 def expectedSnapshot (layout : MemoryLayout) (memory : Memory) : List (Option UInt8) :=
   layout.regions.flatMap fun r => (List.range r.size).map fun i => memory[r.base + i.toUInt64]?
+
+def decodeEvent (invocations : Array Invocation) (header addr value : UInt64) : Except String MemEvent := do
+  let some invocation := invocations[(header >>> 9).toNat]? | throw "invalid VeIR trace invocation"
+  let op := if ((header >>> 8) &&& 1) == 0 then MemOp.load else MemOp.store
+  let width := (header &&& 255).toNat
+  unless 0 < width && width ≤ 8 do throw "invalid VeIR trace width"
+  return ⟨invocation.tag, op, addr, width, value⟩
+
+def decodeByte (byte : UInt64) : Except String (Option UInt8) :=
+  if byte == 256 then .ok none
+  else if byte ≤ 255 then .ok (some byte.toUInt8)
+  else .error "invalid VeIR snapshot byte"
 
 /-- Decode the emitted all-i64 wire. The invocation index in each header
     resolves to its full-width caller-supplied tag. -/
@@ -318,23 +348,13 @@ def decodeWire (layout : MemoryLayout) (calls : List Invocation) (traceCapacity 
   let flag := words[0]!
   unless flag ≤ 1 do throw "invalid VeIR trap flag"
   let returns := words.extract 1 snapshotStart
-  let snapshot ← (words.extract snapshotStart countSlot).toList.mapM fun byte =>
-    if byte == 256 then pure none
-    else if byte ≤ 255 then pure (some byte.toUInt8)
-    else throw "invalid VeIR snapshot byte"
+  let snapshot ← (words.extract snapshotStart countSlot).toList.mapM decodeByte
   let count := words[countSlot]!.toNat
   unless count ≤ traceCapacity do throw "invalid VeIR trace length"
-  let mut trace := #[]
   let invocations := calls.toArray
-  for n in [:count] do
+  let trace ← (Array.range count).mapM fun n =>
     let i := traceStart + 3 * n
-    let header := words[i]!
-    let some invocation := invocations[(header >>> 9).toNat]? |
-      throw "invalid VeIR trace invocation"
-    let op := if ((header >>> 8) &&& 1) == 0 then MemOp.load else MemOp.store
-    let width := (header &&& 255).toNat
-    unless 0 < width && width ≤ 8 do throw "invalid VeIR trace width"
-    trace := trace.push ⟨invocation.tag, op, words[i + 1]!, width, words[i + 2]!⟩
+    decodeEvent invocations words[i]! words[i + 1]! words[i + 2]!
   return (flag != 0, returns, snapshot, trace)
 
 end Silmaril.Machine.BNIL.VeIRCore
