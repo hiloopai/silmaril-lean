@@ -13,9 +13,9 @@ sources:
 | [Legacy charsets](../../projects/charsets.md) | ISO/IEC 8859, windows-1252, EBCDIC, UTF-EBCDIC, Shift_JIS | `Silmaril.Formats.Charsets` |
 
 > **Status.** The foundation ([#9723](https://github.com/hiloopai/silmaril-lean/pull/9723)) is on
-> `main`. Unicode ([#9743](https://github.com/hiloopai/silmaril-lean/pull/9743)) is on `main` too. Its decoder
-> adapters ([#9793](https://github.com/hiloopai/silmaril-lean/pull/9793)), the alphabet catalog
-> ([#9762](https://github.com/hiloopai/silmaril-lean/pull/9762)) and the legacy charsets
+> `main`, as are Unicode ([#9743](https://github.com/hiloopai/silmaril-lean/pull/9743)) and the
+> alphabet catalog ([#9762](https://github.com/hiloopai/silmaril-lean/pull/9762)). The Unicode decoder
+> adapters ([#9793](https://github.com/hiloopai/silmaril-lean/pull/9793)) and the legacy charsets
 > ([#9764](https://github.com/hiloopai/silmaril-lean/pull/9764)) are open pull requests. Until
 > they merge, the links to their pages and modules do not resolve on `main`, and names may still
 > change. Sections that depend on them say so.
@@ -323,11 +323,11 @@ All are strict (no replacement mode) and have type `List UInt8 → Option String
 | Kind | Lean | Decoder | Notes |
 | --- | --- | --- | --- |
 | ordered alphabet of *n* characters | `Ordered` | `toCharDecoder : CharDecoder` on `Fin n`, `toInj`, `toPChar`, `valueDec` | inclusions and prefixes are renamings (`sub`, `prefixHom`) |
-| graphemic alphabet | `Graphemic` | `toStrDecoder`, `toInj : InjDecoder String` | digraphs and marked letters; greedy `segment?` |
+| graphemic alphabet | `Graphemic` | `toStrDecoder`, `toInj : InjDecoder String`; `textDec : ListHomDecoder String`; `segmentDec` on `String` | digraphs and marked letters; greedy `segment?` is a section of `textDec` (`textDec_segmentDec`) |
 | radix digit tables | `Radix.*` | ordered | base32 (6 variants), base45, base58 (3), base64 (5), base85 (3); `toRadix` and `toBase64` reuse the RFC 4648 codecs |
 | exemplar sets | `Cldr.*` | ordered or graphemic | CLDR 49: 34 European locales, Arabic, Hebrew; main, auxiliary, index |
 | scripts | `Latin`, `Japanese`, `Arabic`, `Hebrew` | ordered | with traditional orders (gojūon, iroha, hijāʾī, abjadī) and values |
-| phonetic | `Phonetic` | ordered or graphemic | IPA (2015 chart); extIPA **representative**; VoQS from a **secondary** transcription |
+| phonetic | `Phonetic` | ordered or graphemic | IPA (2015 chart); extIPA from the ICPLA 2025 chart, complete for its closed inventories; VoQS from a **secondary** transcription |
 
 ## What the evidence is
 
@@ -345,10 +345,12 @@ The pages make four kinds of claims. Keep them apart when citing results.
 3. **Executable checks (`#guard`).** Evaluated by the compiler at build time, not proved:
    the Shift_JIS whole-table digests and variant differences, and the UTF-EBCDIC round trip.
    These are observational checks against the generator's output.
-4. **Transcriptions from secondary sources.** The extIPA letter encodings rely on a Wikipedia
-   revision, and VoQS on a Wikipedia transcription checked against a chart image. The primary
-   VoQS article was not consulted. The Lean statements are exact about the tables; whether the
-   tables match the standards rests on those sources.
+4. **Transcriptions from charts and secondary sources.** extIPA is transcribed from the ICPLA
+   2025 chart and matched against its Unicode text layer; a few 2015 encodings rest on UCD
+   NamesList annotations. VoQS rests on a Wikipedia transcription, compared with the ICPLA chart
+   only where that chart uses Unicode fonts; the primary VoQS article was not consulted. The Lean
+   statements are exact about the tables; whether the tables match the standards rests on those
+   sources.
 
 Sources and hashes are listed on each family page and in [references.bib](../../../references.bib).
 
@@ -381,12 +383,12 @@ bytes written by the in-place inflate and deflate store loops are not proved equ
 `CompactString.payload`; the definitions are list-based specifications, not fast
 implementations.
 
-Alphabets (#9762): extIPA is a representative subset that is still being extended (no composite
-cells, connected-speech notation, partial-voicing diacritics U+1ABB–U+1AC4 or 2024 revision),
-and its letter encodings rely on a secondary source; VoQS uses a secondary transcription with a
-recorded, unresolved inconsistency (`voqs_pharyngeal_marks`); no Maghrebi abjad, no CLDR
-collation, no halfwidth katakana; no string-decoder adapter for `Graphemic.segment?` and no
-proof that `Graphemic.spell` equals `concatFunctor String`.
+Alphabets (#9762): extIPA (2025) omits the chart's open-ended notation (timed pauses, free
+labels, the content of bracketed spans), and lookup is by code points, so non-NFC input misses;
+VoQS uses a secondary transcription with a recorded, unresolved inconsistency
+(`voqs_pharyngeal_marks`); no Maghrebi abjad, no CLDR collation, no Katakana Phonetic
+Extensions; greedy segmentation is proved sound (`textDec_segmentDec`) but not complete: a text
+some item sequence spells may still be rejected.
 
 Legacy (#9764): Shift_JIS is decode-only; the Shift_JIS tables and UTF-EBCDIC round trip are
 executable checks, not kernel theorems; the `jisX0208` profile's C0/DEL bytes are a stated
