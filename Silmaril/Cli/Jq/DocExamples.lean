@@ -176,11 +176,15 @@ private def outStr (r : Outcome) : Option String :=
     { args := ["-n", "-c", "inputs"], stdin := utf8 "1 2 3" }
   (outStr r, r.exit) == (some "1\n2\n3\n", 0)
 
--- Unsupported `--stream` and `--seq` modes are rejected with exit 2; duplicate keys fail with exit 5.
+-- RFC 7464 `--seq` resynchronizes on RS (0x1e), skips bad records non-fatally, and emits RS-prefixed output.
+#guard
+  let r := exec identityBackend TtyCtx.pipes rootConv
+    { args := ["--seq", "-c", "."], stdin := [0x1e] ++ utf8 "bad\n" ++ [0x1e] ++ utf8 "1\n" }
+  (r.stdout, r.exit) == ([0x1e] ++ utf8 "1\n", 0)
+
+-- Unsupported `--stream` mode is rejected with exit 2; duplicate keys fail with exit 5.
 #guard (exec identityBackend TtyCtx.pipes rootConv
   { args := ["--stream", "."], stdin := utf8 "[1,2]" }).exit == 2
-#guard (exec identityBackend TtyCtx.pipes rootConv
-  { args := ["--seq", "."], stdin := utf8 "1" }).exit == 2
 #guard (exec identityBackend TtyCtx.pipes rootConv
   { args := ["-c", "."], stdin := utf8 "{\"a\":1,\"a\":2}" }).exit == 5
 
