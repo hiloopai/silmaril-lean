@@ -274,6 +274,10 @@ def stuck : UBOutcome Value Reason := (∅, ∅)
 /-- An empty result set with UB: undefined behaviour with no ordinary outcomes. -/
 def ub (reason : Reason) : UBOutcome Value Reason := UB.Explicit.undefined reason
 
+/-- Nondeterministic empty: the set of possible outcomes is literally empty,
+and there is no UB. This is `⊥` in the standard Explicit order. -/
+theorem stuck_eq_bot : (stuck : UBOutcome Value Reason) = ⊥ := rfl
+
 end Distinguished
 
 /-! ### Pointwise evaluator lift -/
@@ -287,15 +291,12 @@ variable {Stmt State : Type*}
 def Eval.le [LE Outcome] (impl spec : Eval Stmt State Outcome) : Prop :=
   ∀ s σ, impl s σ ≤ spec s σ
 
-/-- The pointwise preorder on evaluators. -/
-instance Eval.instPreorder [Preorder Outcome] : Preorder (Eval Stmt State Outcome) where
-  le := Eval.le
-  le_refl f s σ := le_refl _
-  le_trans f g h fg gh s σ := le_trans (fg s σ) (gh s σ)
-
 /-- The pointwise partial order on evaluators. -/
 instance Eval.instPartialOrder [PartialOrder Outcome] :
     PartialOrder (Eval Stmt State Outcome) where
+  le := Eval.le
+  le_refl f s σ := le_refl _
+  le_trans f g h fg gh s σ := le_trans (fg s σ) (gh s σ)
   le_antisymm f g fg gf := funext fun s => funext fun σ => le_antisymm (fg s σ) (gf s σ)
 
 end Pointwise

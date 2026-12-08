@@ -39,12 +39,11 @@ recovers the original UB outcome. -/
 theorem eraseError_toMixed (sem : UBOutcome Value Reason) :
     eraseError (UBOutcome.toMixed (Error := Error) sem) = sem := by
   simp only [eraseError, UBOutcome.toMixed, Explicit.results, Explicit.reasons]
-  constructor
-  · ext v
+  exact Prod.ext (by
+    ext v
     simp only [Set.mem_preimage, Set.mem_image]
     exact ⟨fun ⟨_, hv, hinj⟩ => Except.ok.inj hinj ▸ hv,
-           fun hv => ⟨v, hv, rfl⟩⟩
-  · rfl
+           fun hv => ⟨v, hv, rfl⟩⟩) rfl
 
 /-- `toMixed ∘ eraseError` on the results side is a subset of the original
 results (errors are dropped). -/
@@ -214,7 +213,15 @@ theorem bind_not_safety_monotone :
       (Set.mem_singleton ())
   have hgood : () ∉ (a.bind k).reasons := by
     show () ∉ (∅ : Set Unit) ∪ ⋃ x ∈ ({Except.ok 0} : Set _), (k x).reasons
-    simp [k]
+    intro hm
+    rcases hm with hm | hm
+    · exact Set.not_mem_empty _ hm
+    · simp only [Set.mem_iUnion] at hm
+      obtain ⟨x, hx, hxm⟩ := hm
+      rw [Set.mem_singleton_iff] at hx
+      subst hx
+      -- k (.ok 0) = ({.ok true}, ∅), so reasons = ∅
+      exact Set.not_mem_empty _ hxm
   exact hgood (hmono.2 hbad)
 
 /-! ## Deterministic embedding preserves safety order -/
@@ -229,8 +236,8 @@ theorem detOk_safety_le_iff {v w : Value} :
     Explicit.results, Explicit.reasons]
   constructor
   · intro ⟨hr, _⟩
-    have := hr (Set.mem_singleton _)
-    exact Set.mem_singleton_iff.mp this
+    have hmem := hr (Set.mem_singleton _)
+    exact Except.ok.inj (Set.mem_singleton_iff.mp hmem)
   · rintro rfl
     exact ⟨le_refl _, le_refl _⟩
 
