@@ -48,7 +48,8 @@ theorem offsetAt_same {a b : KBytes} (same : Same a b) (index : Nat) :
   simp [Body.offsetAt, same.readLE]
 
 def SameBuffers : Body.ColumnBuffers → Body.ColumnBuffers → Prop
-  | .int32 validity values, .int32 validity' values' => Same validity validity' ∧ Same values values'
+  | .int32 validity values, .int32 validity' values' =>
+    Same validity validity' ∧ Same values values'
   | .utf8 validity offsets data, .utf8 validity' offsets' data' =>
     Same validity validity' ∧ Same offsets offsets' ∧ Same data data'
   | _, _ => False
