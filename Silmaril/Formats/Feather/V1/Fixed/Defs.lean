@@ -92,11 +92,11 @@ def scalarOf : ValueType → Nat → Option Scalar
   | .float32, word => some (.float32 (UInt32.ofNat word))
   | .float64, word => some (.float64 (UInt64.ofNat word))
   | .bool, word => some (.bool (word % 2 == 1))
-  | .utf8, _ => none
+  | .utf8, _ | .binary, _ => none
 
-/-- The types of this layer: every modelled type except `utf8`. -/
+/-- The types of this layer: every modelled type except `utf8` and `binary`. -/
 def fixedWidth : ValueType → Bool
-  | .utf8 => false
+  | .utf8 | .binary => false
   | _ => true
 
 /-- For `bool`, the value bit of slot `index`: bit `index % 8` of byte

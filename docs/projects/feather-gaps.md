@@ -39,7 +39,8 @@ does.
 | `INT8`, `INT16`, `INT64` | Modelled in metadata; CATEGORY indices (#9621); physical fixed-width layer to Lean `IntN` scalars (#9631) | carrier cells for the table view |
 | `UINT8`–`UINT64` | Physical fixed-width layer to Lean `UIntN` scalars (#9631); not admitted as CATEGORY indices | carrier cells; no upstream evidence yet for unsigned indices |
 | `BOOL`, `FLOAT`, `DOUBLE` | Not modelled | carrier cells |
-| `BINARY`, `LARGE_UTF8`, `LARGE_BINARY` | Not modelled | binary carrier; 64-bit offsets |
+| `BINARY` | Physical layer to raw bytes (`V1.Binary`), sharing the `UTF8` offsets and buffers as `feather.cc` does (`is_binary_like`); no UTF-8 validation; `BINARY`-only files | binary carrier cells; files mixing `BINARY` with other types |
+| `LARGE_UTF8`, `LARGE_BINARY` | Not modelled | 64-bit offsets (`is_large_binary_like` in `feather.cc`) |
 | `CATEGORY` (`CategoryMetadata`) with `utf8` levels | Proof (`V1.Category`), signed index widths in #9621 | — |
 | CATEGORY with null levels or non-`utf8` levels | Not admitted | carrier cells for other level types |
 | `TIMESTAMP` / `DATE` / `TIME` metadata | Not admitted (no `UnionWire` case) | temporal carrier |

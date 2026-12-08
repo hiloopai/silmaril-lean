@@ -432,6 +432,30 @@ the nullable PLAIN profile's cells. These columns are not in the version
 lattice: the shared carrier has no cells for the other widths. Padding bytes
 and the explicit `NONE` tag are not constrained or admitted here.
 
+## Feather V1 BINARY columns (physical layer)
+
+[`V1/Binary/Defs.lean`](../../Silmaril/Formats/Feather/V1/Binary/Defs.lean)
+relates framed `FEA1` files whose columns are all PLAIN `BINARY` (code 12) to
+physical columns of raw bytes, with no table carrier. Arrow 0.16.0's
+`feather.cc` writes and loads `UTF8` and `BINARY` through the same
+`is_binary_like` branches of `WriteArray` and `LoadValues`, so the layer reuses
+`V1.Plain`'s offset and buffer layout: an optional validity bitmap, then
+`length + 1` 32-bit offsets (starting at 0, non-decreasing, below 2^31), then
+the data, each padded to 8 bytes. A valid slot holds exactly the bytes between
+its offsets. Nothing checks UTF-8, so invalid sequences and NUL bytes are kept,
+and an empty value differs from a null only in the bitmap.
+
+The kernel proves that the PyArrow 26.0.1 fixture
+[`binary.feather`](../../tests/formats/feather-v1/binary.feather) yields
+`ff fe`, the empty value, a null, `61 00 62` and `c3 a9`
+([`Binary/Examples.lean`](../../Silmaril/Formats/Feather/V1/Binary/Examples.lean)).
+`readFile` is proved sound. The adapter boundary is `utf8_adapter`: a `utf8`
+cell of the nullable PLAIN profile is the byte cell at the same offsets,
+decoded by `String.fromUTF8?`. `offsets_of_utf8` shows the PLAIN `utf8`
+obligations include this layer's offset obligations. Files mixing `BINARY` with
+other types, `LARGE_BINARY` and `LARGE_UTF8` (64-bit offsets) and padding
+bytes are not covered, and `BINARY` columns are not in the version lattice.
+
 ## Coverage
 
 Status key:
@@ -472,6 +496,7 @@ to `Lz4.readFile` is not proved yet.
 | V1 null-free PLAIN `int32` buffers, canonical writer layout | [feather.cc][v1cc] | Proof | `Int32.Wire`, `readPlainInt32_eq_ok_iff`, `fixture_wire_explicit` |
 | V1 fixed-width PLAIN `INT8`–`INT64`, `UINT8`–`UINT64`, `FLOAT`, `DOUBLE`, bit-packed `BOOL`, nullable, to physical scalars (float bits kept) | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture with extremes) | `V1.Fixed.Wire`, `Fixed.readFile_sound`, `Fixed.Examples.fixture_wire`; no table carrier yet |
 | V1 nullable PLAIN `int32` and `utf8` (validity bitmap, offsets, UTF-8 data), canonical writer layout | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture) | `V1.Plain.Wire`, `readPlain_sound`, `V1.Plain.Examples.fixture_wire` |
+| V1 PLAIN `BINARY` (validity bitmap, 32-bit offsets, raw data bytes without UTF-8 validation), canonical writer layout, `BINARY`-only files | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture with invalid UTF-8, empty vs null and embedded NUL; adapter to PLAIN `utf8`) | `V1.Binary.Wire`, `Binary.readFile_sound`, `Binary.Examples.fixture_wire`, `Binary.utf8_adapter`; no table carrier yet |
 | V1 dictionary encoding, other types, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError` in both V1 profiles |
 | V2 footer, Schema, contiguous blocks, EOS | [Columnar.rst][ipcfile], [File.fbs][filefbs] | Proof | `V2.WholeWire` outer fields, `FileReader.readIndex_exact` |
 | V2 uncompressed flat `Int32`/`Utf8` with nulls | [Columnar.rst][ipcfile] | Proof (soundness, completeness under the aggregate budget, fixture observation and `Rel`), Test (UTF-8 corruption) | `V2.readRows_sound`, `V2.readRows_complete`, `V2.feather_readRows`, `V2.feather_rel` |

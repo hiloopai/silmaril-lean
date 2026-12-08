@@ -82,5 +82,21 @@
       "f64:double"
     ],
     "rows": 5
+  },
+  "binary": {
+    "file": "binary.feather",
+    "bytes": 192,
+    "sha256": "2b85b9660739356810e556a01489e52823cd8b276f30582924e61a9424257bff",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "blob:binary (one null)"
+    ],
+    "values": [
+      "ff fe",
+      "",
+      null,
+      "61 00 62",
+      "c3 a9"
+    ]
   }
 }
