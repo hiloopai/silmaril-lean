@@ -126,8 +126,7 @@ instance : BindMonoComp NSet where
 
 /-- `NSet.bind` is pointwise monotone in the right argument (`BindMonoCont`). -/
 instance : BindMonoCont NSet where
-  bind_mono_cont x hfg :=
-    NSet.bind_mono (le_refl x) hfg
+  bind_mono_cont := fun {_ _} x {_ _} hfg => NSet.bind_mono (le_refl x) hfg
 
 /-- `NSet.bind` distributes over binary sup in the left argument (`BindSupComp`). -/
 instance : BindSupComp NSet where
@@ -160,12 +159,18 @@ theorem nset_pure_not_maximal :
   intro ⟨h⟩
   apply h (ULift.up false : ULift Bool)
       (NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true))
-  refine lt_of_le_of_ne le_sup_left ?_
-  intro heq
-  have hmem : ULift.up true ∈
-      NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true) := by simp
-  rw [← heq] at hmem
-  simp at hmem
+  constructor
+  · exact le_sup_left
+  · intro heq
+    -- heq : NSet.singleton (ULift.up false) = NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true)
+    -- The right singleton is ≤ the left after rewriting, so true ∈ {false} as sets.
+    have hcoe : (NSet.singleton (ULift.up true : ULift Bool) : Set _) ⊆
+        NSet.singleton (ULift.up false) :=
+      SetLike.coe_subset_coe.mpr (heq ▸ le_sup_right)
+    have hmem : (ULift.up true : ULift Bool) ∈ ({ULift.up false} : Set _) :=
+      NSet.coe_singleton (ULift.up false) ▸
+        hcoe (NSet.coe_singleton (ULift.up true) ▸ Set.mem_singleton _)
+    exact absurd (Set.mem_singleton_iff.mp hmem) (by decide)
 
 /-!
 `NSet` does NOT satisfy `PureCoatomicFiber`: on `ℕ` the chain
