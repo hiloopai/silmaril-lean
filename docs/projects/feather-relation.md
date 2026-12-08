@@ -324,6 +324,40 @@ regenerates the file and checks that PyArrow reopens it. The profile does not
 constrain padding bytes. It does not admit dictionary encoding or other types,
 and it has no completeness theorem yet.
 
+## Feather V1 CATEGORY profile
+
+[`Feather.V1.Category`](../../Silmaril/Formats/Feather/V1/Category/Defs.lean)
+extends the nullable PLAIN profile with CATEGORY columns. It is pinned to the
+Arrow 0.16.0 `feather.fbs` (`union TypeMetadata`, `table CategoryMetadata
+{ levels: PrimitiveArray; ordered: bool = false; }`) and to `feather.cc`. That
+writer emits the dictionary indices as the column's values and the levels
+directly after them.
+
+* **Metadata:** `MetadataAt framing table kinds` records each column's `Kind`.
+  A column either has both union slots absent (`plain`), or union tag 1 with a
+  `CategoryMetadata` table (`category ⟨levels, ordered⟩`) whose `ordered` byte
+  is 0 or 1. No other tag has a witness.
+* **Physical layout:** CATEGORY indices are nullable `int32`. Each valid index
+  is non-negative and below the number of levels. The levels are a null-free
+  `utf8` array starting at the indices' end, and the column occupies both
+  arrays.
+* **Table view:** each valid slot projects to its level string, each null slot
+  to `none`, and the field is a nullable `utf8` field. The `ordered` flag and
+  the levels array stay in the relation's `kinds` index; the table view does
+  not show them.
+
+`readMetadata` and `readFile` are proved sound. The PyArrow 26.0.1 fixture
+[`category-utf8.feather`](../../tests/formats/feather-v1/category-utf8.feather)
+has a kernel-checked witness with exactly
+`kinds = [category ⟨utf8 levels at 40, length 3, 32 bytes⟩, ordered = false]`
+and the projected table. The checker rejects union tag 2 with a typed error;
+that is a statement about the checker.
+
+Not admitted: index types other than `int32`, level types other than `utf8`,
+null levels, other placements, and timestamp, date and time metadata. The
+version lattice's `V1Point` is still the nullable PLAIN profile. CATEGORY
+files are not in the lattice yet.
+
 ## Coverage
 
 Status key:
@@ -359,7 +393,8 @@ to `Lz4.readFile` is not proved yet.
 | V1 `FEA1` framing: magic, metadata length trailer, bounds | [feather.cc][v1cc] | Proof | `V1.LegacyFraming`; fixture framing by `decide` |
 | V1 `CTable`/`Column`/`PrimitiveArray` from the metadata bytes; vector order | [feather.fbs][v1fbs] | Proof | `Metadata.MetadataAt`, `readTableMetadata_ok_iff`, fixture `fixture_metadata` |
 | V1 signed scalars are non-negative | [feather.fbs][v1fbs] | Proof | `NonnegativeField`; negative `num_rows` mutation has no `MetadataAt` |
-| V1 Column union metadata (category, timestamp, date, time) | [feather.fbs][v1fbs] | Unsupported | `FieldAbsent` slots 2 and 3 |
+| V1 CATEGORY columns: union tag 1, `CategoryMetadata` (levels, `ordered`), int32 indices, nullable, `utf8` levels after the indices | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, metadata and checker soundness, fixture with physical kinds), checker rejection of tag 2 | `V1.Category.Wire`, `readMetadata_sound`, `readFile_sound`, `Category.Examples.fixture_wire`, `timestampTag_rejected` |
+| V1 timestamp, date and time union metadata; CATEGORY with other index or level types, null levels or other placements | [feather.fbs][v1fbs] | Unsupported | no `UnionWire` case; the `Category` profile restrictions |
 | V1 null-free PLAIN `int32` buffers, canonical writer layout | [feather.cc][v1cc] | Proof | `Int32.Wire`, `readPlainInt32_eq_ok_iff`, `fixture_wire_explicit` |
 | V1 nullable PLAIN `int32` and `utf8` (validity bitmap, offsets, UTF-8 data), canonical writer layout | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, checker soundness, fixture) | `V1.Plain.Wire`, `readPlain_sound`, `V1.Plain.Examples.fixture_wire` |
 | V1 dictionary encoding, other types, padding/gap variants | [feather.cc][v1cc] | Unsupported | typed `ProfileError` in both V1 profiles |

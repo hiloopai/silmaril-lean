@@ -119,8 +119,8 @@ def levelsStart (array : PrimitiveArray) (start : Nat) : Nat := start + array.to
 def categoryCell (input : KBytes) (indices : PrimitiveArray) (levels : PrimitiveArray)
     (start index : Nat) : Option Value :=
   if Plain.validAt input indices start index then
-    (Plain.utf8Text input levels (levelsStart indices start) (indexAt input indices start index)).map
-      .utf8
+    (Plain.utf8Text input levels (levelsStart indices start)
+      (indexAt input indices start index)).map .utf8
   else none
 
 structure CategoryColumnWire (input : KBytes) (numRows start : Nat) (column : Column)

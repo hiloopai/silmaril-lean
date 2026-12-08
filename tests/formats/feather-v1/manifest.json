@@ -21,5 +21,21 @@
       "text:utf8 (one null)"
     ],
     "rows": 4
+  },
+  "category": {
+    "file": "category-utf8.feather",
+    "bytes": 296,
+    "sha256": "216bca6c367e0371420edd76006433ac57161020b5d8cf7f9c1110a5ced27dde",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "level:dictionary<values=utf8, indices=int32, ordered=0>"
+    ],
+    "values": [
+      "low",
+      "high",
+      null,
+      "low",
+      "mid"
+    ]
   }
 }
