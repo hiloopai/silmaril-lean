@@ -47,8 +47,10 @@ variable {Tid Addr Val : Type u} [DecidableEq Tid] [DecidableEq Addr]
 Every SC-reachable event list is TSO-reachable from the same heap embedded
 with empty buffers.  Refinement direction: `scBehSet ≤ tsoBehSet`. -/
 theorem sc_refines_tso :
-    -- Named-arg form names Tid without suppressing [DecidableEq Addr] synthesis.
-    BehSet.Refines (scBehSet (Tid := Tid)) (tsoBehSet (Tid := Tid)) := by
+    -- Name all three type params so the variable block auto-binds Tid/Addr/Val
+    -- and DecidableEq Addr can be synthesised from the variable block.
+    BehSet.Refines (scBehSet (Tid := Tid) (Addr := Addr) (Val := Val))
+                  (tsoBehSet (Tid := Tid) (Addr := Addr) (Val := Val)) := by
   intro es ⟨h, h', hsc⟩
   exact ⟨embed h, embed h', of_sc_execution hsc⟩
 
