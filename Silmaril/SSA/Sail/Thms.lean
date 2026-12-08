@@ -45,7 +45,7 @@ theorem ex_add_xor_denote (x y z : BitVec 64) :
 theorem ex_add_xor_toLambdaSSA_eval (x y z : BitVec 64) :
     Semantics.Region.Eval instr
       (Env.cons x (Env.cons y (Env.cons z .nil))).toLambdaSSA
-      ex_add_xor.toLambdaSSA () 0 (word ((x + y) ^^^ z)) () :=
+      ex_add_xor.toLambdaSSA () 0 (word (w := w64) ((x + y) ^^^ z)) () :=
   (toLambdaSSA_eval_iff ex_add_xor _ 0 _).mpr ⟨rfl, rfl⟩
 
 /-- The concat block packs two 32-bit halves into a 64-bit word. -/
