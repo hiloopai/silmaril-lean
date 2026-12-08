@@ -173,8 +173,7 @@ private def outText (r : Silmaril.Cli.Jq.Outcome) : Option String :=
 
 -- Multi-file shared cursor under both `-n` and non-`-n`.
 #guard
-  let fs : Fs :=
-    (Fs.empty.insert ⟨".", ["f1.json"]⟩ (utf8 "1\n2\n")).insert ⟨".", ["f2.json"]⟩ (utf8 "3\n4\n")
+  let fs := Fs.ofList [(⟨".", ["f1.json"]⟩, utf8 "1\n2\n"), (⟨".", ["f2.json"]⟩, utf8 "3\n4\n")]
   let r1 := runJq ["-n", "-c", "[inputs]", "f1.json", "f2.json"] "" fs
   let r2 := runJq ["-c", "[., input]", "f1.json", "f2.json"] "" fs
   (outText r1, r1.exit, outText r2, r2.exit) ==
