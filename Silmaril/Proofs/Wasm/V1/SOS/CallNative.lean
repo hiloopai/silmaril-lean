@@ -1,5 +1,6 @@
 module
 public import Silmaril.Wasm.V1.SOS.CallNative.Defs
+import Silmaril.Proofs.Wasm.V1.SOS.CallNativeContinuation
 @[expose] public section
 namespace Silmaril.Wasm.V1.SOS.CallNative.Proofs
 open Silmaril.Wasm.Execution.Runtime Silmaril.Wasm.V1.Execution
@@ -8,40 +9,26 @@ variable {host : NativeHost} {n : Nat}
 theorem call_step (s : NativeStore) (p : Values) (tail : List Admin) :
     Step host (wrap s (values p ++ .source (.call ⟨0⟩) :: tail))
       (wrap s (values p ++ .invoke ⟨0⟩ :: tail)) := by
-  simpa only [wrap, List.append_assoc, List.singleton_append] using
-    (Step.frame (Step.label (Step.context (Step.call s frame ⟨0⟩ ⟨0⟩ rfl) p tail) 0 []) 0 frame)
+  exact generic_call_step s frame p tail ⟨0⟩ ⟨0⟩ rfl
 
 theorem host_return (s t : NativeStore) (p : Values) (tail : List Admin) (r : NativeResult)
     (hf : s.funcs[0]? = some (.host ⟨[], []⟩ ())) (hh : host () s [] (.returned t r)) :
     Step host (wrap s (values p ++ .invoke ⟨0⟩ :: tail)) (wrap t (values p ++ result r ++ tail)) := by
-  simpa only [wrap, values, List.map_nil, List.nil_append, List.append_assoc, List.singleton_append] using
-    (Step.frame (Step.label (Step.context (Step.invokeHost s t frame ⟨0⟩ ⟨[], []⟩ () [] r hf rfl hh) p tail) 0 []) 0 frame)
+  exact generic_host_return s t frame p tail ⟨0⟩ () r hf hh
 
 theorem continuation_values (s t : NativeStore) (p q : Values) (tail : List Admin)
     (hf : s.funcs[0]? = some (.host ⟨[], []⟩ ())) (hh : host () s [] (.returned t (.values q))) :
     Steps host (wrap s (values p ++ .source (.call ⟨0⟩) :: tail)) (wrap t (values (p++q) ++ tail)) := by
-  have hs := (Relation.ReflTransGen.single (call_step (host := host) s p tail)).trans
-    (Relation.ReflTransGen.single (host_return s t p tail (.values q) hf hh))
-  simpa only [result, values, List.map_append, List.append_assoc] using hs
+  exact generic_continuation_values s t frame p q tail ⟨0⟩ ⟨0⟩ () rfl hf hh
 
 theorem clear_trap (t : NativeStore) (p : Values) (tail : List Admin) :
     Steps host (wrap t (values p ++ .trap :: tail)) (wrap t [.trap]) := by
-  cases p with
-  | cons v vs =>
-    apply Relation.ReflTransGen.single
-    simpa only [wrap, List.append_assoc, List.singleton_append] using
-      (Step.frame (Step.label (Step.pure (host := host) t frame (.trapValues v vs tail)) 0 []) 0 frame)
-  | nil =>
-    cases tail with
-    | nil => exact .refl
-    | cons i rest => exact Relation.ReflTransGen.single (.frame (.label (.pure _ _ (.trapTail i rest)) 0 []) 0 frame)
+  exact generic_clear_trap t frame p tail
 
 theorem continuation_trap (s t : NativeStore) (p : Values) (tail : List Admin)
     (hf : s.funcs[0]? = some (.host ⟨[], []⟩ ())) (hh : host () s [] (.returned t .trap)) :
     Steps host (wrap s (values p ++ .source (.call ⟨0⟩) :: tail)) (wrap t [.trap]) :=
-  (Relation.ReflTransGen.single (call_step (host := host) s p tail)).trans
-    ((Relation.ReflTransGen.single (host_return s t p tail .trap hf hh)).trans
-      (by simpa only [result, List.append_assoc, List.singleton_append] using clear_trap (host := host) t p tail))
+  generic_continuation_trap s t frame p tail ⟨0⟩ ⟨0⟩ () rfl hf hh
 
 theorem segment_remaining_le {a b : Nat} {p q : Values} {s t : NativeStore}
     (h : Segment host a p s b q t) : b ≤ a := by

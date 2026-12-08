@@ -2,6 +2,7 @@ module
 public import Silmaril.Wasm.V1.SOS.CallNative.Defs
 import Silmaril.Proofs.Wasm.V1.SOS.CallNative
 import Silmaril.Proofs.Wasm.V1.SOS.CallNativeBridge
+import Silmaril.Proofs.Wasm.V1.SOS.CallNativeContinuation
 import Silmaril.Proofs.Wasm.V1.SOS.CallNativeInstances
 import Silmaril.Proofs.Wasm.V1.SOS.CallNativeTransport
 import Silmaril.Proofs.Wasm.V1.SOS.CallNativeWitness
@@ -216,4 +217,39 @@ theorem transported_three_word : ∃ d,
     Transport.CoreRelated (CallerStart.config HostTransport.nativeStore ⟨0⟩
       (.frameResult (bump (bump (bump (CallSequence.prepared 3).store))) (.values [.int .i32 7, .int .i32 8, .int .i32 9]))) d := Proofs.transported_three_word
 
+theorem generic_call_step {H : Type} {host : HostSemantics H}
+    (s : Store H) (f : Frame) (p : Values) (tail : List Admin) (x : FuncIdx) (a : FuncAddr)
+    (hm : f.module.funcs[x.toNat]? = some a) :
+    Step host ⟨s, f, [.frame 0 f [.label 0 [] (values p ++ .source (.call x) :: tail)]]⟩
+      ⟨s, f, [.frame 0 f [.label 0 [] (values p ++ .invoke a :: tail)]]⟩ :=
+  Proofs.generic_call_step s f p tail x a hm
+
+theorem generic_host_return {H : Type} {host : HostSemantics H}
+    (s t : Store H) (f : Frame) (p : Values) (tail : List Admin) (a : FuncAddr) (hh : H) (r : NativeResult)
+    (hf : s.funcs[a.value]? = some (.host ⟨[], []⟩ hh)) (ho : host hh s [] (.returned t r)) :
+    Step host ⟨s, f, [.frame 0 f [.label 0 [] (values p ++ .invoke a :: tail)]]⟩
+      ⟨t, f, [.frame 0 f [.label 0 [] (values p ++ result r ++ tail)]]⟩ :=
+  Proofs.generic_host_return s t f p tail a hh r hf ho
+
+theorem generic_continuation_values {H : Type} {host : HostSemantics H}
+    (s t : Store H) (f : Frame) (p q : Values) (tail : List Admin)
+    (x : FuncIdx) (a : FuncAddr) (hh : H) (hm : f.module.funcs[x.toNat]? = some a)
+    (hf : s.funcs[a.value]? = some (.host ⟨[], []⟩ hh)) (ho : host hh s [] (.returned t (.values q))) :
+    Steps host ⟨s, f, [.frame 0 f [.label 0 [] (values p ++ .source (.call x) :: tail)]]⟩
+      ⟨t, f, [.frame 0 f [.label 0 [] (values (p++q) ++ tail)]]⟩ :=
+  Proofs.generic_continuation_values s t f p q tail x a hh hm hf ho
+
+theorem generic_clear_trap {H : Type} {host : HostSemantics H}
+    (t : Store H) (f : Frame) (p : Values) (tail : List Admin) :
+    Steps host ⟨t, f, [.frame 0 f [.label 0 [] (values p ++ .trap :: tail)]]⟩
+      ⟨t, f, [.frame 0 f [.label 0 [] [.trap]]]⟩ :=
+  Proofs.generic_clear_trap t f p tail
+
+theorem generic_continuation_trap {H : Type} {host : HostSemantics H}
+    (s t : Store H) (f : Frame) (p : Values) (tail : List Admin)
+    (x : FuncIdx) (a : FuncAddr) (hh : H) (hm : f.module.funcs[x.toNat]? = some a)
+    (hf : s.funcs[a.value]? = some (.host ⟨[], []⟩ hh)) (ho : host hh s [] (.returned t .trap)) :
+    Steps host ⟨s, f, [.frame 0 f [.label 0 [] (values p ++ .source (.call x) :: tail)]]⟩
+      ⟨t, f, [.frame 0 f [.label 0 [] [.trap]]]⟩ :=
+  Proofs.generic_continuation_trap s t f p tail x a hh hm hf ho
 end Silmaril.Wasm.V1.SOS.CallNative

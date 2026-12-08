@@ -157,4 +157,9 @@ example : (HostSemantics.Compatible (H := Unit) V1.Func.toLime (fun _ _ _ _ => F
 #print axioms word_no_instantiation
 #print axioms three_word_terminal
 #print axioms transported_three_word
+#print axioms generic_call_step
+#print axioms generic_host_return
+#print axioms generic_continuation_values
+#print axioms generic_clear_trap
+#print axioms generic_continuation_trap
 end Silmaril.Wasm.V1.SOS.CallNative.Tests
