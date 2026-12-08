@@ -199,20 +199,24 @@ def vector (bytes : KBytes) (table : FBTable) (index stride : Nat) :
   check (position % 4 = 0 && first + count * stride ≤ bytes.len)
   return (first, count)
 
+def decodeType : Nat → Except Error ValueType
+  | 3 => pure .int32
+  | 11 => pure .utf8
+  | value => throw (.unsupportedType value)
+
+def decodeEncoding : Nat → Except Error Encoding
+  | 0 => pure .plain
+  | 1 => pure .dictionary
+  | value => throw (.unsupportedEncoding value)
+
 def readPrimitiveArray (bytes : KBytes) (position : Nat) :
     Except Error PrimitiveArray := do
   let table ← readFBTable bytes position
   tableShape table 6
   let typeCode ← scalar bytes table 0 1
   let encodingCode ← scalar bytes table 1 1
-  let type ← match typeCode with
-    | 3 => pure .int32
-    | 11 => pure .utf8
-    | value => throw (.unsupportedType value)
-  let encoding ← match encodingCode with
-    | 0 => pure .plain
-    | 1 => pure .dictionary
-    | value => throw (.unsupportedEncoding value)
+  let type ← decodeType typeCode
+  let encoding ← decodeEncoding encodingCode
   return {
     type := type
     encoding := encoding
