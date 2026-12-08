@@ -29,7 +29,10 @@ The source side holds up to locations. No export-order or other normalization is
 **Premises**, exactly those of `decode_render_lcAst`, all explicit:
 * typing `LCTyped fs` and distinct export names;
 * `hd : lcDepth fs + 3 ≤ Elab.dispatchFuel`, inherited verbatim. It is production's internal
-  `Elab`/`Lower` dispatch cap, not caller fuel, and it goes when the uncapped lowering is restated;
+  `Elab`/`Lower` dispatch cap, not caller fuel. This is a conditional intermediate, not the
+  no-fuel endpoint: `hd` can be removed only after **both** uncapped production entry points
+  (`Elab` and `Lower`) are on `main` **and** the forward theorem `LCallBody.lowerModule_lcAst`
+  (with `LCallPipeline`/`LCallBytes` above it) is restated without it;
 * the `u32` format sizes `hlen`, `hfun`, `hexp`, `hcode`, `hname`;
 * the decoder's implementation limit `hnl` (declared locals at most `Core.Decode.maxLocals`), kept
   separate from the format sizes.

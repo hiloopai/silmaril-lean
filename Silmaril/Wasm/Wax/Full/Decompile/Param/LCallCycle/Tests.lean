@@ -11,9 +11,9 @@ meta import Silmaril.Wasm.Wax.Full.Decompile.Param.LCallBytes.Tests
 * `decompile_good`: a kernel-checked instance of `decompileBytes_render_lcAst` with every premise
   discharged, the same way as `LCallBytesTests.decode_render_good` (whose `hcode_good` and
   `multiNames_good` are reused).
-* `#guard` (interpreter only): the full production chain on the rendered text (render,
-  `parseBytes`, `toOutput`, `outputBytes`, `decompileBytes`) returns a module whose `repr` equals
-  `lcAst good`'s. -/
+* `#guard` (interpreter only; evidence on the sample, not a proof): the full production chain on
+  the rendered text (render, `parseBytes`, `toOutput`, `outputBytes`, `decompileBytes`) returns an
+  AST equal to `lcAst good` by the AST's structural `==`, as in `LCallDecompile/Tests`. -/
 
 @[expose] public section
 
@@ -37,18 +37,21 @@ theorem decompile_good : ∃ s p b, Render.render (lcAst good) = .ok s ∧
     (by rw [multiNames_good, show (nameContentBytes namesGood true).length = 58 by kernel_rfl]
         decide)
 
-/-- Production render, parse, pipeline and writer, then `Convert.decompileBytes`. -/
-def decompiled (fs : List (String × LCFn)) : Option (Module Loc) :=
+/-- Production render, parse, pipeline and writer, then `Convert.decompileBytes`; `true` when the
+decompiled AST is `lcAst fs` by the AST's structural `==`. -/
+def cycles (fs : List (String × LCFn)) : Bool :=
   match Render.render (lcAst fs) with
-  | .error _ => none
+  | .error _ => false
   | .ok s => match parseBytes s.toUTF8 with
-    | .error _ => none
+    | .error _ => false
     | .ok p => match Pipeline.toOutput {} p with
-      | .error _ => none
+      | .error _ => false
       | .ok o => match Binary.outputBytes o with
-        | .error _ => none
-        | .ok b => (Convert.decompileBytes b).toOption
+        | .error _ => false
+        | .ok b => match Convert.decompileBytes b with
+          | .ok a => a == lcAst fs
+          | .error _ => false
 
-#guard (decompiled good).map (fun m => reprStr m) == some (reprStr (lcAst good))
+#guard cycles good
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.LCallCycleTests
