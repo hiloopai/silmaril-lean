@@ -29,7 +29,10 @@ calls (the `.lit` branch works because its result has no recursive references).
 We mark these three functions `local reducible` so the kernel fully unfolds them during
 definitional equality checks. This enables `rfl` for per-constructor equation lemmas
 and `change` for `noOverflow` decomposition, while keeping the increased reducibility
-scoped to this proof file. -/
+scoped to this proof file. The `allowUnsafeReducibility` option is required because Lean
+rejects `attribute [local reducible]` for functions already indexed in simp/typeclass
+data structures; this override is safe — it controls unfolding strategy, not logical
+content. -/
 
 namespace Silmaril.SQLite.Relational.Arithmetic.Proofs.Arithmetic
 
@@ -37,6 +40,10 @@ open Silmaril.SQLite.Relational.Arithmetic
 
 -- Make WF-recursive functions fully reducible within this proof file,
 -- so the kernel can establish definitional equalities involving recursive calls.
+-- The `allowUnsafeReducibility` option permits overriding the reducibility annotation
+-- for functions already compiled into simp/typeclass term-indexing data structures.
+-- This is sound: it only controls unfolding aggressiveness, not logical content.
+set_option allowUnsafeReducibility true in
 attribute [local reducible] Expr.evalChecked Expr.evalSqlite Expr.noOverflow
 
 /-! ## Equation lemmas for recursive functions
