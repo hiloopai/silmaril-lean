@@ -182,9 +182,11 @@ private def outStr (r : Outcome) : Option String :=
     { args := ["--seq", "-c", "."], stdin := [0x1e] ++ utf8 "bad\n" ++ [0x1e] ++ utf8 "1\n" }
   (r.stdout, r.exit) == ([0x1e] ++ utf8 "1\n", 0)
 
--- Unsupported `--stream` mode is rejected with exit 2; duplicate keys fail with exit 5.
-#guard (exec identityBackend TtyCtx.pipes rootConv
-  { args := ["--stream", "."], stdin := utf8 "[1,2]" }).exit == 2
+-- `--stream` emits `[path, leaf]` and closing `[path]` events; non-streaming duplicate keys fail with exit 5.
+#guard
+  let r := exec identityBackend TtyCtx.pipes rootConv
+    { args := ["--stream", "-c", "."], stdin := utf8 "[1,2]" }
+  (outStr r, r.exit) == (some "[[0],1]\n[[1],2]\n[[1]]\n", 0)
 #guard (exec identityBackend TtyCtx.pipes rootConv
   { args := ["-c", "."], stdin := utf8 "{\"a\":1,\"a\":2}" }).exit == 5
 
