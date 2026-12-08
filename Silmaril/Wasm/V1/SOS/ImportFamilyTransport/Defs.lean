@@ -21,4 +21,8 @@ def extraHost {k : Nat} : Silmaril.Wasm.Execution.Core.HostSemantics (Fin k) :=
   fun i s args out => updatingHost wordReply i s args out ∨ updatingHost emptyReply i s args out
 def extraReplies (k : Nat) : CoreReplies k :=
   fun i s r t => updatingReplies wordReply i s r t ∨ updatingReplies emptyReply i s r t
+/-- Names of the actual callback post-stores, not an evaluator. -/
+def mixedFirst := bump (⟨0, by decide⟩ : Fin 3) (store threeBound mixed)
+def mixedSecond := bump (⟨2, by decide⟩ : Fin 3) mixedFirst
+def mixedTrap := bump (⟨1, by decide⟩ : Fin 3) mixedSecond
 end Silmaril.Wasm.V1.SOS.ImportFamilyTransport

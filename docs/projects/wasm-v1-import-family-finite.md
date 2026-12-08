@@ -113,7 +113,12 @@ reaches the actual pending token/store permitting D: actual infinite-trace
 unfolding with a single cardinal-independent lexicographic rank, and separate
 actual-prefix/host-D infinite-suffix construction. A finite invariant, local
 terminality, successful trace, strict cleanup residue, or finite impossibility
-alone was not used to infer it. Native D and adapter reflection remain separate.
+alone was not used to infer it. The [portable finite bridge](wasm-v1-import-family-transport.md)
+now combines this exact classifier with both finite adapters and separately
+threaded same-selected-native-endpoint ReplyLift, preserving erased-store
+predicates and reconstructing actual native Instantiation. It is not standalone
+native raw-state necessity or original-trace extraction. Native D and generalized
+native/Core public-observer equality remain separate.
 
 ## Reproduce
 

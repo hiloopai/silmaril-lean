@@ -118,11 +118,17 @@ also supplies an independent actual-infinite-trace all-k divergence iff,
 with precise positive pending-token/store eligibility and genuine prefix/suffix
 construction, not an inference from this finite slice.
 
-Still deferred: arbitrary native raw-state/finite necessity and native D,
-consistent reverse reply/D lifts,
-adapter reflection and existing public-observer agreement for this new family.
+The [portable finite bridge](wasm-v1-import-family-transport.md) now uses both
+finite adapters and that exact Core classifier, with a separate consistent
+returned ReplyLift threaded through the same already-selected native endpoints.
+It preserves arbitrary related erased-store predicates and reconstructs actual
+native Instantiation, including inhabited changing-store k3 return/trap models.
+It does not provide standalone native raw-state necessity or original-trace extraction.
+
+Still deferred: arbitrary native raw-state/finite necessity, native D, consistent
+reverse D lifts and generalized existing native/Core public-observer agreement.
 The installed two-import results remain unchanged; they do not automatically
-supply these generalized theorems. No arbitrary import alias/reordering,
+supply these remaining generalized theorems. No arbitrary import alias/reordering,
 opaque token-carrier generalization, other Wasm bodies/profiles/original stores,
 raw cross-language store equality, or unrestricted W2 result is asserted.
 
