@@ -21,7 +21,8 @@ public import Silmaril.Wasm.Binaryen.Exe.EncodeModuleGlobalsThms
   name's UTF-8 size `L`. The export section body is `2`, `encU L`, the name, `03 00`, then
   `"run"`'s export, so it has `L + |encU L| + 9` bytes. The exact requirement is that `L` and
   that length fit in `u32`; `encU_length_le_five` derives both from the stated bound, whose
-  necessity is not proved. Every other section is closed by kernel evaluation, as for `gConstI32`. -/
+  necessity is not proved. Every other section is closed by kernel evaluation, as for
+  `gConstI32`. -/
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.GlobalConstExp
 
