@@ -61,4 +61,44 @@ inductive Outcome (R : Replies) (schedule : List Bool) : Store Bool → NativeRe
   | values {p : Values} {t : Store Bool} (history : History R schedule [] p t) : Outcome R schedule t (.values p)
   | trap {b : Bool} {remaining : List Bool} {p : Values} {s t : Store Bool}
       (history : History R schedule (b :: remaining) p s) (reply : R b s .trap t) : Outcome R schedule t .trap
+inductive Control where
+  | body (remaining : List Bool) (p : Values) (s : Store Bool)
+  | parked (b : Bool) (remaining : List Bool) (p : Values) (s : Store Bool)
+  | trapped (w : List Val) (tail : List Admin) (s : Store Bool)
+  | frame (s : Store Bool) (r : NativeResult)
+  | done (s : Store Bool) (r : NativeResult)
+def config : Control → Config Bool
+  | .body remaining p s => body remaining p s
+  | .parked b remaining p s => parked b remaining p s
+  | .trapped w tail s => trapped w tail s
+  | .frame s r => resultFrame s r
+  | .done s r => done s r
+def Admitted (R : Replies) (schedule : List Bool) : Control → Prop
+  | .body remaining p s => History R schedule remaining p s
+  | .parked b remaining p s => History R schedule (b :: remaining) p s
+  | .trapped _ _ s => Outcome R schedule s .trap
+  | .frame s r => Outcome R schedule s r
+  | .done s r => Outcome R schedule s r ∧ CallerStart.VoidResult r
+def Terminal (host : HostSemantics Bool) (c : Config Bool) : Prop := ∀ d, ¬ Step .spec host c d
+/-- Distinct host tokens add distinct fresh mutable numeric globals. -/
+def global (b : Bool) : GlobalInst := if b then ⟨⟨.var, .num (.int .i32)⟩, .i32 17⟩ else HostMutation.global.toCore
+def bump (b : Bool) (s : Store Bool) : Store Bool := {s with globals := s.globals ++ [global b]}
+def updatingReplies (reply : Bool → Store Bool → NativeResult) : Replies :=
+  fun b s r t => r = reply b s ∧ t = bump b s
+def updatingHost (reply : Bool → Store Bool → NativeResult) : HostSemantics Bool :=
+  fun b s args out => args = [] ∧ out = .returned (bump b s) (reply b s).toCore
+def emptyReply (_ : Bool) (_ : Store Bool) : NativeResult := .values []
+def wordReply (b : Bool) (s : Store Bool) : NativeResult :=
+  .values [.int .i32 (BitVec.ofNat 32 ((if b then 100 else 7) + s.globals.length))]
+def rightTrapReply (b : Bool) (s : Store Bool) : NativeResult :=
+  if b && s.globals.length == 1 then .trap else wordReply b s
+def mixed : List Bool := [false, true, false]
+/-- A local Core control: corrupt the already-used import0, then restore0/remove1,
+then remove all functions after the final reply. No adapter/frontier assertion. -/
+def switchStore (b : Bool) (s : Store Bool) : Store Bool :=
+  if b then {bump b s with funcs := [hostFunction false]}
+  else if s.globals.isEmpty then {bump b s with funcs := [hostFunction true, hostFunction true]}
+  else {bump b s with funcs := []}
+def switchHost : HostSemantics Bool :=
+  fun b s args out => args = [] ∧ out = .returned (switchStore b s) (.values [])
 end Silmaril.Wasm.V1.SOS.CallSchedule

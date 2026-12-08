@@ -232,3 +232,8 @@ Unconditional native raw-state/path inversion or native-only independent rank,
 arbitrary bodies/carriers/input stores/profiles, foreign Core reference/throw
 replies and unrestricted W2 remain open. Nothing here derives either reverse
 lifting contract from asymmetric forward compatibility.
+
+Beyond the repeated-call0 body, the [two-import scheduled-start successor](wasm-v1-call-schedule.md)
+proves actual preparation/admission and compositional Core finite classification
+for arbitrary schedules over distinct void imports0/1. It does not yet extend
+this native divergence/observation agreement to those programs.
