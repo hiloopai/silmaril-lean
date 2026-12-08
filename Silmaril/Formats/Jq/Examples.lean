@@ -215,6 +215,34 @@ private def arr102030 : Lean.Json := jArr [jNum 10, jNum 20, jNum 30]
 #guard runOkLean "[foreach .[] as $x (10; if $x == 2 then empty else . + $x end; .)]"
   (jArr [jNum 1, jNum 2, jNum 3]) == some [jArr [jNum 11, jNum 3]]
 
+/-! ## Scoped user-defined filters (`def`, bounded call-depth fuel) -/
+
+-- Cross-checked against pinned `jq-1.8.1` (`jq-linux-amd64`).
+#guard runOkLean "def inc: . + 1; inc" (jNum 5) == some [jNum 6]
+#guard runOkLean "def addn($n): . + $n; addn(3)" (jNum 5) == some [jNum 8]
+#guard runOkLean "def apply(f): f | f; apply(. + 1)" (jNum 5) == some [jNum 7]
+#guard runOkLean "def add2(f; g): f + g; add2(. + 1; . * 2)" (jNum 5) == some [jNum 16]
+#guard runOkLean "def pair(a; b): a, b; pair(10; 20)" (jNum 1) == some [jNum 10, jNum 20]
+
+-- Arity overloading, lexical closures, shadowing, and call-by-value generator params.
+#guard runOkLean "def f: 1; def f($x): $x + 10; [f, f(2)]" (jNum 5) ==
+  some [jArr [jNum 1, jNum 12]]
+#guard runOkLean "def outer: 10; def inner: outer + 1; inner" (jNum 1) == some [jNum 11]
+#guard runOkLean ". as $k | def addk: . + $k; 5 | addk" (jNum 10) == some [jNum 15]
+#guard runOkLean "def shadow: 1; (def shadow: 2; shadow), shadow" (jNum 1) ==
+  some [jNum 2, jNum 1]
+#guard runOkLean "def twice($x): $x + $x; twice(10, 20)" (jNum 1) == some [jNum 20, jNum 40]
+
+-- Bounded recursion within `defaultCallFuel` (64): factorial of 5 = 120.
+#guard runOkLean "def fact: if . <= 1 then 1 else . * ((. - 1) | fact) end; fact" (jNum 5) ==
+  some [jNum 120]
+
+-- Explicit bounded-fuel limit: unbounded recursion terminates with `EvalError.callDepthExceeded`.
+#guard
+  match run "def loop: loop; loop" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.callDepthExceeded "loop" 0) } => true
+  | _ => false
+
 /-! ## Carrier agreement and key-order fidelity on `Silmaril.Formats.Json.Tree.Rfc` -/
 
 private def rfcObj : Silmaril.Formats.Json.Tree.Rfc :=

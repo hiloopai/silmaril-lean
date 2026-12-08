@@ -209,4 +209,20 @@ theorem eval_foreach_running_sum_lean :
         JsonCarrier.mkNumber (Num.ofNat 6) ]) := by
   jq_eval
 
+/-! ## 8. Kernel-checked scoped `def` filters with `jq"..."` and `jq_eval` -/
+
+/-- Kernel-checked `def inc: . + 1; inc` on `5` (pinned `jq-1.8.1`: `6`). -/
+theorem eval_def_inc_lean :
+    eval Env.empty jq"def inc: . + 1; inc"
+      (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 5)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 6)) := by
+  jq_eval
+
+/-- Kernel-checked `def addn($n): . + $n; addn(3)` on `5` (pinned `jq-1.8.1`: `8`). -/
+theorem eval_def_addn_lean :
+    eval Env.empty jq"def addn($n): . + $n; addn(3)"
+      (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 5)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 8)) := by
+  jq_eval
+
 end Silmaril.Formats.Jq.SyntaxExamples

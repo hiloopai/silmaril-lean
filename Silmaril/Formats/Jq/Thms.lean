@@ -214,8 +214,20 @@ theorem parse_object_dictExpr_pipe :
                      ⟨.lit "b", .field .identity "z" false⟩ ]) := rfl
 
 /-- Unsupported `jq` 1.8.1 constructs are explicitly rejected with `ParseError.unsupported`. -/
-theorem parse_unsupported_def :
-    parse "def f: .; f" = .error (.unsupported "function definition (def)") := rfl
+theorem parse_def_nullary :
+    parse "def inc: . + 1; inc" =
+      .ok (.defFunc "inc" []
+            (.binOp .add .identity (.lit (.number (Num.ofNat 1))))
+            (.builtin "inc" [])) := rfl
+
+theorem parse_def_params :
+    parse "def addn($n): . + $n; addn(3)" =
+      .ok (.defFunc "addn" [.val "n"]
+            (.binOp .add .identity (.var "n"))
+            (.builtin "addn" [.lit (.number (Num.ofNat 3))])) := rfl
+
+theorem parse_unsupported_label :
+    parse "label $x | break $x" = .error (.unsupported "label/break") := rfl
 
 theorem parse_as_binding :
     parse ". as $x | $x + 1" =

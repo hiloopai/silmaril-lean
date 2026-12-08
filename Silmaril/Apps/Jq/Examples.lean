@@ -90,7 +90,7 @@ private def outText (r : Silmaril.Cli.Jq.Outcome) : Option String :=
 
 -- Parse/syntax error and unsupported core construct both yield CLI exit 3.
 #guard (runJq ["-c", "1 +"] "null").exit == 3
-#guard (runJq ["-c", "def f: .; f"] "null").exit == 3
+#guard (runJq ["-c", "label $x | break $x"] "null").exit == 3
 
 /-! ## Exit status (`-e`), `--stream`, and `--seq` with real query filters -/
 

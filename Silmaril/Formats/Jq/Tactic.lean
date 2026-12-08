@@ -284,10 +284,21 @@ variable {V : Type} [JsonCarrier V]
     eval env (.select pred) v =
       (eval env pred v).bind (fun b => if isFalsy b then Outcome.empty else Outcome.pure v) := rfl
 
-@[jq_eval] theorem eval_builtin_0_step (env : Env V) (name : String) (v : V) :
-    eval env (.builtin name []) v = evalNullaryBuiltin name v := rfl
+@[jq_eval] theorem eval_defFunc_step (env : Env V) (name : String) (params : List Param)
+    (body rest : Expr) (v : V) :
+    eval env (.defFunc name params body rest) v =
+      eval (env.bindFunc name params body) rest v := rfl
 
-@[jq_eval] theorem eval_builtin_map_step (env : Env V) (arg : Expr) (v : V) :
+@[jq_eval] theorem eval_builtin_0_step (env : Env V) (name : String) (v : V)
+    (h : env.lookupFunc? name 0 = none) :
+    eval env (.builtin name []) v = evalNullaryBuiltin name v := by
+  change (match env.lookupFunc? name 0 with
+    | some _ => _
+    | none => evalNullaryBuiltin name v) = evalNullaryBuiltin name v
+  rw [h]
+
+@[jq_eval] theorem eval_builtin_map_step (env : Env V) (arg : Expr) (v : V)
+    (h : env.lookupFunc? "map" 1 = none) :
     eval env (.builtin "map" [arg]) v =
       let elems := evalIterVal v false
       match elems.error? with
@@ -296,9 +307,14 @@ variable {V : Type} [JsonCarrier V]
         let mapped := Outcome.flatMapList (eval env arg) elems.outputs
         match mapped.error? with
         | some e => Outcome.fail e
-        | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs) := rfl
+        | none => Outcome.pure (JsonCarrier.mkArray mapped.outputs) := by
+  change (match env.lookupFunc? "map" 1 with
+    | some _ => _
+    | none => _) = _
+  rw [h]
 
-@[jq_eval] theorem eval_builtin_has_step (env : Env V) (arg : Expr) (v : V) :
+@[jq_eval] theorem eval_builtin_has_step (env : Env V) (arg : Expr) (v : V)
+    (h : env.lookupFunc? "has" 1 = none) :
     eval env (.builtin "has" [arg]) v =
       (eval env arg v).bind (fun k =>
         match JsonCarrier.view v, JsonCarrier.view k with
@@ -308,15 +324,74 @@ variable {V : Type} [JsonCarrier V]
           let ok := idx ≥ 0 && idx < Int.ofNat xs.length
           Outcome.pure (JsonCarrier.mkBool ok)
         | _, _ =>
-          Outcome.fail (.typeError s!"Cannot check whether {typeName v} has a {typeName k} key")) :=
-  rfl
+          Outcome.fail (.typeError s!"Cannot check whether {typeName v} has a {typeName k} key")) := by
+  change (match env.lookupFunc? "has" 1 with
+    | some _ => _
+    | none => _) = _
+  rw [h]
 
-@[jq_eval] theorem eval_builtin_error1_step (env : Env V) (arg : Expr) (v : V) :
+@[jq_eval] theorem eval_builtin_error1_step (env : Env V) (arg : Expr) (v : V)
+    (h : env.lookupFunc? "error" 1 = none) :
     eval env (.builtin "error" [arg]) v =
       (eval env arg v).bind (fun msgVal =>
         match JsonCarrier.view msgVal with
         | .string s => Outcome.fail (.userError s)
-        | _ => Outcome.fail (.userError (typeName msgVal))) := rfl
+        | _ => Outcome.fail (.userError (typeName msgVal))) := by
+  change (match env.lookupFunc? "error" 1 with
+    | some _ => _
+    | none => _) = _
+  rw [h]
+
+@[jq_eval] theorem eval_userFunc_step (env : Env V) (name : String) (args : List Expr) (v : V)
+    (fnName : String) (params : List Param) (body : Expr)
+    (capVars : List (String × V)) (capFuncs : List (FuncClosure V))
+    (h : env.lookupFunc? name args.length = some (.mk fnName params body capVars capFuncs)) :
+    eval env (.builtin name args) v =
+      let selfClosure := FuncClosure.mk fnName params body capVars capFuncs
+      let calleeBase : Env V := { bindings := capVars, funcs := selfClosure :: capFuncs }
+      (bindFuncArgsFuel defaultCallFuel env params args calleeBase v).bind
+        (fun calleeEnv => evalFuel (defaultCallFuel - 1) calleeEnv body v) := by
+  change (match env.lookupFunc? name args.length with
+    | some _ => _
+    | none => _) = _
+  rw [h]
+  rfl
+
+@[jq_eval] theorem evalFuel_identity_step (fuel : Nat) (env : Env V) (v : V) :
+    evalFuel fuel env .identity v = Outcome.pure v := rfl
+
+@[jq_eval] theorem evalFuel_lit_step (fuel : Nat) (env : Env V) (l : Literal) (v : V) :
+    evalFuel fuel env (.lit l) v = Outcome.pure (evalLiteral l) := rfl
+
+@[jq_eval] theorem evalFuel_var_step (fuel : Nat) (env : Env V) (name : String) (v : V) :
+    evalFuel fuel env (.var name) v =
+      match env.lookup? name with
+      | some val => Outcome.pure val
+      | none => Outcome.fail (.unboundVar name) := rfl
+
+@[jq_eval] theorem evalFuel_pipe_step (fuel : Nat) (env : Env V) (lhs rhs : Expr) (v : V) :
+    evalFuel fuel env (.pipe lhs rhs) v =
+      (evalFuel fuel env lhs v).bind (evalFuel fuel env rhs) := rfl
+
+@[jq_eval] theorem evalFuel_binOp_add_step (fuel : Nat) (env : Env V) (lhs rhs : Expr) (v : V) :
+    evalFuel fuel env (.binOp .add lhs rhs) v =
+      (evalFuel fuel env lhs v).bind (fun a =>
+        (evalFuel fuel env rhs v).bind (fun b => evalBinOpVal .add a b)) := rfl
+
+@[jq_eval] theorem bindFuncArgsFuel_nil_step (fuel : Nat) (callerEnv calleeEnv : Env V) (v : V) :
+    bindFuncArgsFuel fuel callerEnv [] [] calleeEnv v = Outcome.pure calleeEnv := rfl
+
+@[jq_eval] theorem bindFuncArgsFuel_val_step (fuel : Nat) (callerEnv calleeEnv : Env V)
+    (vname : String) (ps : List Param) (argExpr : Expr) (rest : List Expr) (v : V) :
+    bindFuncArgsFuel fuel callerEnv (.val vname :: ps) (argExpr :: rest) calleeEnv v =
+      (evalFuel fuel callerEnv argExpr v).bind (fun u =>
+        bindFuncArgsFuel fuel callerEnv ps rest (calleeEnv.bind vname u) v) := rfl
+
+@[jq_eval] theorem bindFuncArgsFuel_filter_step (fuel : Nat) (callerEnv calleeEnv : Env V)
+    (pname : String) (ps : List Param) (argExpr : Expr) (rest : List Expr) (v : V) :
+    bindFuncArgsFuel fuel callerEnv (.filter pname :: ps) (argExpr :: rest) calleeEnv v =
+      bindFuncArgsFuel fuel callerEnv ps rest
+        (calleeEnv.bindFilterParam pname argExpr callerEnv) v := rfl
 
 @[jq_eval] theorem evalObjEntries_nil_step (env : Env V) (v : V)
     (partials : List (List (String × V))) :
@@ -354,7 +429,7 @@ end EvalSteps
 attribute [jq_eval]
   Outcome.ok Outcome.pure Outcome.empty Outcome.fail
   Outcome.append Outcome.flatMapList Outcome.bind Outcome.suppressError
-  Env.empty Env.lookup? Env.bind Env.extend
+  Env.empty Env.lookup? Env.bind Env.extend Env.bindFunc Env.bindFilterParam Env.lookupFunc?
   runReduceEnvs runReduceLoop runForeachEnvs runForeachLoop
   Option.getD
   evalLiteral isFalsy typeName typeRank
