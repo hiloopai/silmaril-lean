@@ -211,6 +211,47 @@ inductive Expr where
   /-- A scalar function call. -/
   | call (name : String) (args : List Expr)
 
+/-- Custom induction principle for `Expr`. The standard `induction` tactic does not
+support `Expr` because it is a nested inductive type (`List Expr` in `.call`). This
+principle provides membership-based inductive hypotheses for the `.call` case, following
+the pattern used by `Ty.induction_on` and `Tree.induction` elsewhere in the library. -/
+@[elab_as_elim]
+theorem Expr.inductionOn {motive : Expr → Prop}
+    (lit : ∀ v, motive (.lit v))
+    (binop : ∀ op lhs rhs, motive lhs → motive rhs → motive (.binop op lhs rhs))
+    (neg : ∀ operand, motive operand → motive (.neg operand))
+    (call : ∀ name args, (∀ arg, arg ∈ args → motive arg) → motive (.call name args)) :
+    ∀ e, motive e
+  | .lit v => lit v
+  | .binop op lhs rhs =>
+    binop op lhs rhs (Expr.inductionOn lit binop neg call lhs)
+                     (Expr.inductionOn lit binop neg call rhs)
+  | .neg operand => neg operand (Expr.inductionOn lit binop neg call operand)
+  | .call name args =>
+    call name args (fun arg _ => Expr.inductionOn lit binop neg call arg)
+
+/-! ## Evaluation: real-real helper -/
+
+/-- Binary operation on two real operands. This helper is shared by both checked and SQLite
+modes for real-real operations and mixed-type promotion cases. The factoring eliminates
+recursion in the evaluators (integer promotions call this directly instead of recursing
+with promoted operands). -/
+def evalBinopRealReal (ops : RealOps) (op : BinOp) (a b : Real) : EvalResult :=
+  match op with
+  | .add => match ops.add a b with
+    | some r => .value (.real r)
+    | none => .value .null  -- NaN → NULL
+  | .sub => match ops.sub a b with
+    | some r => .value (.real r)
+    | none => .value .null
+  | .mul => match ops.mul a b with
+    | some r => .value (.real r)
+    | none => .value .null
+  | .div => match ops.div a b with
+    | some r => .value (.real r)
+    | none => .value .null  -- real div by 0.0 → NULL in SQLite
+  | .rem => .value .null  -- real % real: not modeled (SQLite casts to int; see Limitations)
+
 /-! ## Evaluation: checked mode -/
 
 /-- Evaluate a binary operation in checked mode. Integer overflow is UB (returns `overflow`).
@@ -235,30 +276,15 @@ def evalBinopChecked (ops : RealOps) (op : BinOp) (lhs rhs : NumericValue) : Eva
     | .rem => match checkedRem a b with
       | some r => .value (.integer r)
       | none => .error .divisionByZero
-  | .real a, .real b =>
-    match op with
-    | .add => match ops.add a b with
-      | some r => .value (.real r)
-      | none => .value .null  -- NaN → NULL
-    | .sub => match ops.sub a b with
-      | some r => .value (.real r)
-      | none => .value .null
-    | .mul => match ops.mul a b with
-      | some r => .value (.real r)
-      | none => .value .null
-    | .div => match ops.div a b with
-      | some r => .value (.real r)
-      | none => .value .null  -- real div by 0.0 → NULL in SQLite
-    | .rem => .value .null  -- real % real: not modeled (SQLite casts to int; see Limitations)
+  | .real a, .real b => evalBinopRealReal ops op a b
   | .integer a, .real b =>
     match ops.ofInt64 a with
-    | some ra => evalBinopChecked ops op (.real ra) (.real b)
+    | some ra => evalBinopRealReal ops op ra b
     | none => .value .null  -- promotion failed (cannot happen for lawful ops)
   | .real a, .integer b =>
     match ops.ofInt64 b with
-    | some rb => evalBinopChecked ops op (.real a) (.real rb)
+    | some rb => evalBinopRealReal ops op a rb
     | none => .value .null
-termination_by (match lhs with | .integer _ => 1 | _ => 0) + (match rhs with | .integer _ => 1 | _ => 0)
 
 /-- Evaluate a unary negation in checked mode. -/
 def evalNegChecked (ops : RealOps) (v : NumericValue) : EvalResult :=
@@ -353,30 +379,15 @@ def evalBinopSqlite (ops : RealOps) (op : BinOp) (lhs rhs : NumericValue) : Eval
       -- minValue % -1 = 0 (normal INTEGER path, no promotion needed).
       if b == 0 then .value .null
       else .value (.integer (Int64.ofInt (a.toInt.tmod b.toInt)))
-  | .real a, .real b =>
-    match op with
-    | .add => match ops.add a b with
-      | some r => .value (.real r)
-      | none => .value .null
-    | .sub => match ops.sub a b with
-      | some r => .value (.real r)
-      | none => .value .null
-    | .mul => match ops.mul a b with
-      | some r => .value (.real r)
-      | none => .value .null
-    | .div => match ops.div a b with
-      | some r => .value (.real r)
-      | none => .value .null
-    | .rem => .value .null  -- real % real: not modeled (SQLite casts to int; see Limitations)
+  | .real a, .real b => evalBinopRealReal ops op a b
   | .integer a, .real b =>
     match ops.ofInt64 a with
-    | some ra => evalBinopSqlite ops op (.real ra) (.real b)
+    | some ra => evalBinopRealReal ops op ra b
     | none => .value .null
   | .real a, .integer b =>
     match ops.ofInt64 b with
-    | some rb => evalBinopSqlite ops op (.real a) (.real rb)
+    | some rb => evalBinopRealReal ops op a rb
     | none => .value .null
-termination_by (match lhs with | .integer _ => 1 | _ => 0) + (match rhs with | .integer _ => 1 | _ => 0)
 
 /-- Evaluate a unary negation in SQLite mode. SQLite compiles unary negation as
 `OP_Subtract(0, x)`, so minValue negation goes through the overflow-to-REAL promotion

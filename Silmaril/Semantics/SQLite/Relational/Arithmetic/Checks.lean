@@ -18,12 +18,14 @@ open Silmaril.SQLite.Relational.Arithmetic
 #check FunEnv
 #check FunEnv.empty
 #check Expr
+#check evalBinopRealReal
 #check evalBinopChecked
 #check evalBinopSqlite
 #check evalNegChecked
 #check evalNegSqlite
 #check Expr.evalChecked
 #check Expr.evalSqlite
+#check Expr.inductionOn
 #check Expr.noOverflow
 
 -- Theorems
