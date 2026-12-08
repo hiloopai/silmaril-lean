@@ -39,6 +39,12 @@ def kindOf (x : Nat) : Option Nat := E.types[x]?.map (compKind ·.typ)
 
 def sup? (x : Nat) : Option Nat := E.types[x]? >>= (·.supertype)
 
+/-- Following declared supertypes: `Up E x z` when `z` is reached from `x` by zero or
+more declared-supertype edges (`E.sup? x = some s`). -/
+inductive Up (E : TypeEnv) : Nat → Nat → Prop
+  | refl (x : Nat) : Up E x x
+  | step {x s z : Nat} (h : E.sup? x = some s) (r : Up E s z) : Up E x z
+
 /-- Equivalence of two optional supertypes. -/
 def supEqv : Option Nat → Option Nat → Bool
   | none, none => true
