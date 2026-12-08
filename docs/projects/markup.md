@@ -8,6 +8,7 @@
 | `Silmaril.Markup.WebTiles` | `htmlResourceParser`: the HTML instance of the generic Web Tiles typed-resource API in `Formats` |
 | `Silmaril.Markup.Compare` | The XML/HTML comparison below |
 | `Silmaril.Markup.Compare.Portable` | A portable HTML fragment subset on which the bounded and browser parsers provably agree |
+| `Silmaril.Markup.Compare.Portable.Document` | Portable XHTML documents on which the XML parser, the XHTML profile and the browser's document mode provably agree |
 
 Neither `Formats` nor `Parse` imports the other, and no region imports `Markup`.
 
@@ -118,13 +119,88 @@ empty list of active formatting elements). An invariant that children have
 larger arena ids than their parent makes the read-back fuel irrelevant.
 
 Scope. This is a statement about the two parsers in this repository. It is not
-a conformance proof for real browsers, for the full HTML syntax, for the
-document context or for XHTML. Outside `Fragment` the parsers do differ
-(case folding, character references, attributes, misnesting repair, void and
-special elements, adjacent text in the source). The document context is not
-covered because the browser adds `html`, `head` and `body` and drops leading
-whitespace there, while the bounded parser has no document mode; XHTML would
-need a separate proof about the XML parser.
+a conformance proof for real browsers or for the full HTML syntax. Outside
+`Fragment` the parsers do differ (case folding, character references,
+attributes, misnesting repair, void and special elements, adjacent text in the
+source). The bounded parser has no document mode, so the document context is
+compared with XML and XHTML instead, below.
+
+## Portable XHTML documents: XML, XHTML and browser agreement
+
+`Silmaril.Markup.Compare.Portable.Document` carries the portable subset to
+documents read by the XML parser `Silmaril.Formats.Xml.parse?` (the bytes
+endpoint of `xmlRel` and of `Xhtml.bytesRelation`, hence of `xmlCommon` and
+`xhtmlCommon`) and by the browser parser in document mode
+(`Browser.parseBytes .document`, hence `browserDocumentCommon`). Neither parser
+nor the XHTML profile is changed.
+
+The source of a payload `ts` is the fixed skeleton
+
+```
+<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body>PAYLOAD</body></html>
+```
+
+with `renderList ts` as the payload, and `serializeDocument ts` is its UTF-8
+encoding. Membership is `Payload ts`, decided from the tree alone. It is
+`Fragment` strengthened where XML and XHTML need it.
+
+* **Syntax.** Element names must also be in the XHTML 1.0 vocabulary, which
+  with `SafeTag` leaves `abbr`, `acronym`, `bdo`, `cite`, `del`, `dfn`, `ins`,
+  `isindex`, `kbd`, `label`, `legend`, `map`, `q`, `samp`, `span`, `sub`, `sup`
+  and `var`. Text characters must be XML `Char`s and not `>`, so `]]>` cannot
+  occur. Excluded: attributes, comments, character and entity references, CDATA,
+  processing instructions, a doctype, an XML declaration, whitespace outside
+  `body`, and custom elements.
+* **Encoding.** UTF-8 only. The bytes start with `<h`, so there is no byte order
+  mark and no XML declaration. XML decodes as UTF-8, and the browser decodes with
+  `String.fromUTF8?`.
+* **Namespaces.** The root's default namespace declaration puts every element in
+  the XHTML namespace. XML namespace processing keeps the declaration in the
+  root's namespace list (not its attributes). The browser keeps `xmlns` as an
+  ordinary attribute of `html`, which `browserProj` drops (`browserAttribute`).
+  `xmlProj` uses names as written.
+* **Normalization.** The source has no CR, so line-end normalization is the
+  identity in both parsers. The explicit `head` and `body` are exactly what the
+  browser's `beforeHtml` to `afterHead` insertion modes build, so its document
+  tree has the same shape as the XML tree.
+* **Bounds.** Payload nesting is at most `maxPayloadDepth = 254`, so that with
+  `html` and `body` the XML parser's default depth limit (256) is not reached.
+  Namespace processing's fuel `2 * length + 2` and the browser's tokenizer fuel
+  are shown to suffice.
+
+For every `Payload ts`, `Portable.Document.Thms` proves
+
+* `xml_parse?_serializeDocument`: XML returns `xmlDocument ts`, and
+  `xhtml_documentValid` with `xhtmlRel_serializeDocument_iff`: the XHTML bytes
+  relation relates the bytes to exactly that document;
+* `browser_parseBytes_serializeDocument`: the browser returns
+  `browserDocument ts`;
+* `xmlProj_eq`, `browserProj_document_eq`: both project to `documentPlain ts`
+  (`html` holding an empty `head` and a `body` with `plainList ts`);
+* `documentMeet_serializeDocument_iff`: `documentMeet` (XML ⊓ XHTML ⊓ browser
+  document) has exactly that result, hence `documentMeet_supports`,
+  `documentMeet_deterministic` and `sameResultAt_xhtml_browser`;
+* `browserComparison_serializeDocument`: the comparison reports `.agree`;
+* `fragment_of_payload` and `documentMeet_body_fragmentMeet`: a payload is a
+  `Fragment`, and the document result's `body` is the single
+  `fragmentMeet "body"` result on the payload's own bytes `serialize ts`.
+
+Kernel-checked instances cover a nested payload, a concrete document and its
+meet result, and the exclusions (a custom element, `>` in text, a C0 control,
+nesting depth 255).
+
+The XML proof follows the raw pass through the parser's state monad and
+namespace processing with its fuel; raw-node offsets, used only in error
+reports, are erased before comparison. The browser proof computes the first four
+tree-builder steps on the concrete arena and reuses the fragment proof for the
+payload under `body`. The closing `body` and `html` tags and end of file change
+only the insertion mode.
+
+Scope. This is agreement on this syntax-defined family of documents between
+the parsers in this repository. It is not XHTML or HTML conformance. Documents
+with a doctype, an XML declaration, attributes, references, whitespace between
+skeleton tags or an implied `head`/`body` are outside it, and on several of
+those the parsers do differ.
 
 ## Proved
 
@@ -157,7 +233,8 @@ need a separate proof about the XML parser.
 
 XML/HTML agreement is not proved for a syntactic class of byte strings. It is
 decided per input (`agree?`) and witnessed on the inputs above. HTML/browser
-agreement is proved for the portable subset above. Neither parser is a
+agreement is proved for the portable fragment subset above, and
+XML/XHTML/browser-document agreement for the portable documents above. Neither parser is a
 conforming HTML parser: there is no tree builder, no insertion modes, no
 character references, and no foreign-content (SVG/MathML) integration in HTML.
 SVG is read only as XML (`Xml.Adapter.svgRel_eq_relMap`).

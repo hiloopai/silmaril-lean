@@ -13,7 +13,7 @@ builder is followed through its node arena: `Good` says children have larger
 ids than their parent, which makes the fuel of `State.toNodes` irrelevant and
 lets a subtree be read independently of later insertions elsewhere. -/
 
-public section
+@[expose] public section
 
 namespace Silmaril.Proofs.Markup.Compare.Portable.Browser
 
