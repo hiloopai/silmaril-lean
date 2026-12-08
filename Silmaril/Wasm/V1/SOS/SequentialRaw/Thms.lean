@@ -2,6 +2,7 @@ module
 public import Silmaril.Wasm.V1.SOS.SequentialRaw.Defs
 import Silmaril.Proofs.Wasm.V1.SOS.SequentialRaw
 import Silmaril.Proofs.Wasm.V1.SOS.SequentialRawNative
+import Silmaril.Proofs.Wasm.V1.SOS.SequentialRawContinuation
 import Silmaril.Proofs.Wasm.V1.SOS.SequentialRawInstances
 import Silmaril.Proofs.Wasm.V1.SOS.SequentialRawWitness
 
@@ -228,5 +229,41 @@ theorem host_continuation_div (s : Store Unit) (p : List Val) (tail : List Admin
     (hf : s.funcs[0]? = some HostTransport.hostFunction) (hh : host () s [] .diverged) :
     Step .spec host (wrap s (vals p ++ (invoke ++ tail))) (wrap s (vals p ++ (invoke ++ tail))) :=
   Proofs.host_div s p tail hf hh
+
+theorem generic_call_inv {H : Type} {host : HostSemantics H} (s : Store H) (f : Frame)
+    (p : List Val) (tail : List Admin) (x : FuncIdx) (a : Nat) (hh : H)
+    (hm : f.module.funcs[x.toNat]? = some a)
+    (hf : s.funcs[a]? = some (Silmaril.Wasm.Execution.Runtime.FuncInst.toCore
+      (.host ⟨[], []⟩ hh : Silmaril.Wasm.Execution.Runtime.FuncInst Lime1.Func H))) {d : Config H}
+    (h : Step .spec host ⟨s, f, [.frame 0 f [.label 0 [] (vals p ++ .plain (.call x) :: tail)]]⟩ d) :
+    d = ⟨s, f, [.frame 0 f [.label 0 [] (vals p ++ ([.ref (.func a), .callRefType (V1.FuncType.toDefType ⟨[], []⟩)] ++ tail))]]⟩ :=
+  Proofs.generic_call_inv s f p tail x a hh hm hf h
+
+theorem generic_host_inv {H : Type} {host : HostSemantics H} (s : Store H) (f : Frame)
+    (p : List Val) (tail : List Admin) (a : Nat) (hh : H)
+    (hf : s.funcs[a]? = some (Silmaril.Wasm.Execution.Runtime.FuncInst.toCore
+      (.host ⟨[], []⟩ hh : Silmaril.Wasm.Execution.Runtime.FuncInst Lime1.Func H))) {d : Config H}
+    (h : Step .spec host ⟨s, f, [.frame 0 f [.label 0 [] (vals p ++ ([.ref (.func a), .callRefType (V1.FuncType.toDefType ⟨[], []⟩)] ++ tail))]]⟩ d) :
+    (∃ t r, host hh s [] (.returned t r) ∧ d = ⟨t, f, [.frame 0 f [.label 0 [] (vals p ++ (r.toAdmin ++ tail))]]⟩) ∨
+    (host hh s [] .diverged ∧ d = ⟨s, f, [.frame 0 f [.label 0 [] (vals p ++ ([.ref (.func a), .callRefType (V1.FuncType.toDefType ⟨[], []⟩)] ++ tail))]]⟩) :=
+  Proofs.generic_host_inv s f p tail a hh hf h
+
+theorem generic_host_return {H : Type} {host : HostSemantics H} (s t : Store H) (f : Frame)
+    (p : List Val) (tail : List Admin) (a : Nat) (hh : H) (r : Result)
+    (hf : s.funcs[a]? = some (Silmaril.Wasm.Execution.Runtime.FuncInst.toCore
+      (.host ⟨[], []⟩ hh : Silmaril.Wasm.Execution.Runtime.FuncInst Lime1.Func H)))
+    (ho : host hh s [] (.returned t r)) :
+    Step .spec host ⟨s, f, [.frame 0 f [.label 0 [] (vals p ++ ([.ref (.func a), .callRefType (V1.FuncType.toDefType ⟨[], []⟩)] ++ tail))]]⟩
+      ⟨t, f, [.frame 0 f [.label 0 [] (vals p ++ (r.toAdmin ++ tail))]]⟩ :=
+  Proofs.generic_host_return s t f p tail a hh r hf ho
+
+theorem generic_host_div {H : Type} {host : HostSemantics H} (s : Store H) (f : Frame)
+    (p : List Val) (tail : List Admin) (a : Nat) (hh : H)
+    (hf : s.funcs[a]? = some (Silmaril.Wasm.Execution.Runtime.FuncInst.toCore
+      (.host ⟨[], []⟩ hh : Silmaril.Wasm.Execution.Runtime.FuncInst Lime1.Func H)))
+    (ho : host hh s [] .diverged) :
+    Step .spec host ⟨s, f, [.frame 0 f [.label 0 [] (vals p ++ ([.ref (.func a), .callRefType (V1.FuncType.toDefType ⟨[], []⟩)] ++ tail))]]⟩
+      ⟨s, f, [.frame 0 f [.label 0 [] (vals p ++ ([.ref (.func a), .callRefType (V1.FuncType.toDefType ⟨[], []⟩)] ++ tail))]]⟩ :=
+  Proofs.generic_host_div s f p tail a hh hf ho
 
 end Silmaril.Wasm.V1.SOS.SequentialRaw

@@ -211,4 +211,9 @@ example : behavioursOf .spec (coreHost [word] True False true (.values []) False
 #print axioms values_second_observations
 #print axioms trap_second_observations
 #print axioms values_second_no_native
+#print axioms generic_call_inv
+#print axioms generic_host_inv
+#print axioms generic_host_return
+#print axioms generic_host_div
+
 end Silmaril.Wasm.V1.SOS.SequentialRaw

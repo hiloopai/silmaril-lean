@@ -1,6 +1,7 @@
 module
 public import Silmaril.Wasm.V1.SOS.SequentialRaw.Defs
 import Silmaril.Proofs.Wasm.V1.SOS.SequentialRawExit
+import Silmaril.Proofs.Wasm.V1.SOS.SequentialRawContinuation
 import Silmaril.Proofs.Wasm.V1.SOS.SequentialRawNative
 @[expose] public section
 namespace Silmaril.Wasm.V1.SOS.SequentialRaw.Proofs
@@ -22,60 +23,24 @@ variable {host : HostSemantics Unit} {F : Values → Store Unit → Prop} {T : S
  theorem call_inv (s : Store Unit) (p : List Val) (tail : List Admin)
     (hf : s.funcs[0]? = some HostTransport.hostFunction) {d : Config Unit}
     (h : Step .spec host (wrap s (vals p ++ call :: tail)) d) : d = wrap s (vals p ++ (invoke ++ tail)) := by
-  obtain ⟨t, f, code, hi, hd⟩ := busy_inv (p := p) (b := false) (tail := tail) h
-  obtain ⟨a, fi, hm, hf', he⟩ := hi.call_vals_inv_seq
-  have ha : a = 0 := by
-    change some 0 = some a at hm
-    exact (Option.some.inj hm).symm
-  subst a
-  rw [hf] at hf'
-  cases hf'
-  cases he
-  simpa [frame, SequentialStart.frame, wrap, SequentialStart.wrap, invoke, SequentialStart.invoke,
-    HostTransport.hostFunction] using hd
+  exact generic_call_inv s frame p tail ⟨0⟩ 0 () rfl hf h
 
  theorem host_inv (s : Store Unit) (p : List Val) (tail : List Admin)
     (hf : s.funcs[0]? = some HostTransport.hostFunction) {d : Config Unit}
     (h : Step .spec host (wrap s (vals p ++ (invoke ++ tail))) d) :
     (∃ t r, host () s [] (.returned t r) ∧ d = wrap t (vals p ++ (r.toAdmin ++ tail))) ∨
     (host () s [] .diverged ∧ d = wrap s (vals p ++ (invoke ++ tail))) := by
-  obtain ⟨t, f, code, hi, hd⟩ := busy_inv (p := p) (b := true) (tail := tail) h
-  obtain ⟨vs₁, vs₂, ps, rs, hv, he, hn, ho⟩ := hi.callRef_host_inv_seq (vs := p) (a := 0)
-    (fi := HostTransport.hostFunction) (hh := ()) (by trivial) hf rfl
-  have hx := Validation.Expand.iff.mp he
-  change (V1.FuncType.toDefType ⟨[], []⟩).expand? = some (.func ps rs) at hx
-  rw [V1.FuncType.toDefType_expand] at hx
-  cases hx
-  have hz : vs₂ = [] := by
-    change vs₂.length = 0 at hn
-    simpa using hn
-  subst vs₂
-  simp only [List.append_nil] at hv
-  subst vs₁
-  rcases ho with ⟨t, r, hh, he⟩ | ⟨hh, he⟩
-  · cases he
-    refine .inl ⟨t, r, hh, ?_⟩
-    simpa [frame, SequentialStart.frame, wrap, SequentialStart.wrap, List.append_assoc] using hd
-  · cases he
-    refine .inr ⟨hh, ?_⟩
-    simpa [frame, SequentialStart.frame, wrap, SequentialStart.wrap, invoke, SequentialStart.invoke,
-      vals, List.append_assoc] using hd
+  exact generic_host_inv s frame p tail 0 () hf h
 
  theorem host_return (s t : Store Unit) (p : List Val) (tail : List Admin) (r : Result)
     (hf : s.funcs[0]? = some HostTransport.hostFunction) (hh : host () s [] (.returned t r)) :
     Step .spec host (wrap s (vals p ++ (invoke ++ tail))) (wrap t (vals p ++ (r.toAdmin ++ tail))) := by
-  have hb : Step .spec host ⟨s, frame, invoke⟩ ⟨t, frame, r.toAdmin⟩ :=
-    .callRefHost (vs := []) (ps := .nil) (rs := .nil) (fi := HostTransport.hostFunction)
-      (by trivial) hf (Validation.Expand.iff.mpr (V1.FuncType.toDefType_expand ⟨[], []⟩)) rfl rfl hh
-  exact .ctxtFrame (.ctxtLabel (Sim.Step.vals_left (Sim.Step.append_right hb tail) p))
+  exact generic_host_return s t frame p tail 0 () r hf hh
 
  theorem host_div (s : Store Unit) (p : List Val) (tail : List Admin)
     (hf : s.funcs[0]? = some HostTransport.hostFunction) (hh : host () s [] .diverged) :
     Step .spec host (wrap s (vals p ++ (invoke ++ tail))) (wrap s (vals p ++ (invoke ++ tail))) := by
-  have hb : Step .spec host ⟨s, frame, invoke⟩ ⟨s, frame, invoke⟩ :=
-    .callRefHostDiv (vs := []) (ps := .nil) (rs := .nil) (fi := HostTransport.hostFunction)
-      (by trivial) hf (Validation.Expand.iff.mpr (V1.FuncType.toDefType_expand ⟨[], []⟩)) rfl rfl hh
-  exact .ctxtFrame (.ctxtLabel (Sim.Step.vals_left (Sim.Step.append_right hb tail) p))
+  exact generic_host_div s frame p tail 0 () hf hh
 
  theorem trap_inv (w : List Val) (t : Store Unit) {d : Config Unit}
     (h : Step .spec host (config (.trap w t)) d) :
