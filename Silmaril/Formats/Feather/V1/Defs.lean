@@ -70,7 +70,8 @@ structure LegacyFraming (input : KBytes) where
   metadataStart : Nat
   metadataLength : Nat
   metadataBytes : KBytes
-  minimumSize : 12 ≤ input.len
+  minimumSize : 17 ≤ input.len
+  inputWf : input.wf = true
   metadataPositive : 0 < metadataLength
   metadataStartBound : 8 ≤ metadataStart
   metadataBounds : metadataStart + metadataLength + 8 = input.len
