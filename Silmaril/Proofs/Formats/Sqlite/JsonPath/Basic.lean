@@ -458,7 +458,7 @@ private theorem editNonRootBy_set_eq_replace_of_some (encodeKey : String → Key
             obtain ⟨res, hres'⟩ := editObjEntries_find_some (encodeKey name)
               (fun c => editNonRootBy encodeKey .replace (some val) false c rest)
               false entries.toEntries found hfind
-            simp [editNonRootBy, hed, hres']
+            cases res <;> simp [editNonRootBy, hed, hres']
         | scalar _ | list _ => simp [resolveStepBy] at hstep
       | index i =>
         cases node with
@@ -614,7 +614,7 @@ private theorem editNonRootBy_set_eq_insert_of_none (encodeKey : String → Key)
             obtain ⟨res, hres'⟩ := editObjEntries_find_some (encodeKey name)
               (fun c => editNonRootBy encodeKey .insert (some val) false c rest)
               false entries.toEntries found hfind
-            simp [editNonRootBy, hed, hres']
+            cases res <;> simp [editNonRootBy, hed, hres']
         | scalar _ | list _ => simp [resolveStepBy] at hstep
       | index i =>
         cases node with
