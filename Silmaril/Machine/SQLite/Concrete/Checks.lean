@@ -151,6 +151,14 @@ example :
 private def readOnlyPolicy : Footprint := Footprint.ofList
   [.db mainDb .read, .table users .read, .table audit .read]
 
+/-- Extract committed table state from a successful (halted) run, or `none`
+if the run faulted or exhausted.  Projecting through this function makes the
+comparison meaningful: a denied fault yields no committed state rather than a
+different singleton (two singletons of distinct ordinary observations need
+not be ordered by inclusion). -/
+private def committedOnSuccess (out : Outcome) (table : TableId) : Option Rows :=
+  if out.result = .halted then out.config.committed table else none
+
 /-- Under a read-only policy the INSERT faults (denied). -/
 example :
     (run readOnlyPolicy cat insertAudit 10 (Config.initial testStore)).result =
@@ -161,15 +169,27 @@ example :
     (run writePolicy cat insertAudit 10 (Config.initial testStore)).result =
       .halted := by decide
 
-/-- **More admitted outcomes.** The write policy admits an outcome (committed
-INSERT) that the read-only policy does not (denied fault).
+/-- Read-only projection: no successful committed state (the INSERT faults). -/
+example :
+    committedOnSuccess (run readOnlyPolicy cat insertAudit 10 (Config.initial testStore)) audit =
+      none := by decide
 
-Domain: `{INSERT INTO audit VALUES (42)}` on the test store.
-No changes outside this domain. -/
+/-- Write projection: the INSERT commits the new row. -/
+example :
+    committedOnSuccess (run writePolicy cat insertAudit 10 (Config.initial testStore)) audit =
+      some [(1, [.integer 42])] := by decide
+
+/-- **More admitted outcomes (projected).**  On the domain
+`{INSERT INTO audit VALUES (42)}` with the test store, projecting to
+committed audit state from successful (halted) runs: the read-only policy
+yields `none` (the INSERT is denied) while the write policy yields
+`some [(1, [.integer 42])]`.  The projected outcomes satisfy `none < some _`:
+the read-only policy admits no successful commits on this program, the write
+policy admits one.  No changes outside this domain. -/
 theorem moreAdmitted :
-    (run writePolicy cat insertAudit 10 (Config.initial testStore)).result = .halted ∧
-    (run readOnlyPolicy cat insertAudit 10 (Config.initial testStore)).result =
-      .fault (.denied (.db mainDb .write)) :=
+    committedOnSuccess (run readOnlyPolicy cat insertAudit 10 (Config.initial testStore)) audit = none ∧
+    committedOnSuccess (run writePolicy cat insertAudit 10 (Config.initial testStore)) audit =
+      some [(1, [.integer 42])] :=
   ⟨by decide, by decide⟩
 
 -- ============================================================
@@ -203,22 +223,37 @@ example : scanOnly (.insert audit [.integer 42]) = none := by decide
 example : scanInsert (.insert audit [.integer 42]) =
     some (.insert audit [.integer 42]) := by decide
 
-/-- **Less UB.**  In the catastrophic model, the wider recognizer is at most
-the narrower at an INSERT input: the wider gives a defined (non-`⊤`) outcome
-while the narrower gives catastrophic UB (`⊤`).  `Catastrophic.defined s ≤ ⊤`
-by `le_top`.
+/-- Assign catastrophic UB level to a statement under a recognizer: recognized
+statements get a defined (non-`⊤`) result set, unrecognized ones get `⊤`
+(catastrophic UB). -/
+private def catastrophicOf {α : Type} (recognize : Stmt → Option Stmt)
+    (eval : Stmt → α) (s : Stmt) : Catastrophic α :=
+  match recognize s with
+  | some s' => Catastrophic.defined {eval s'}
+  | none => ⊤
 
-Domain: `Stmt.insert audit [.integer 42]`.
-No changes outside this domain. -/
-theorem widerLessUB {α : Type} (eval : Stmt → α) :
-    let s := Stmt.insert audit (values := [.integer 42])
-    (match scanInsert s with
-     | some s => (Catastrophic.defined {eval s} : Catastrophic α)
-     | none => ⊤) ≤
-    (match scanOnly s with
-     | some s => (Catastrophic.defined {eval s} : Catastrophic α)
-     | none => ⊤) :=
-  le_top
+/-- **Less UB (pointwise).**  For every statement, the wider recognizer
+(`scanInsert`) assigns at most the catastrophic UB of the narrower
+(`scanOnly`).  When `scanOnly` recognizes a statement, `scanInsert` does too
+(by `scanInsert_wider`), giving the same defined result (`le_refl`).  When
+`scanOnly` does not recognize a statement, it assigns `⊤`, and anything is
+`≤ ⊤` by `le_top`.
+
+Domain: all of `Stmt`.  No changes outside this domain. -/
+theorem widerLessUB {α : Type} (eval : Stmt → α) (s : Stmt) :
+    catastrophicOf scanInsert eval s ≤ catastrophicOf scanOnly eval s := by
+  simp only [catastrophicOf]
+  match h : scanOnly s with
+  | none => exact le_top
+  | some r => simp [scanInsert_wider s r h]
+
+/-- Concrete witness: at the INSERT input, `scanInsert` is defined where
+`scanOnly` gives `⊤`. -/
+example : catastrophicOf scanInsert (fun _ => (42 : Nat)) (.insert audit [.integer 42]) =
+    Catastrophic.defined {42} := rfl
+
+example : catastrophicOf scanOnly (fun _ => (42 : Nat)) (.insert audit [.integer 42]) =
+    (⊤ : Catastrophic Nat) := rfl
 
 -- ============================================================
 -- § 8. Axiom checks

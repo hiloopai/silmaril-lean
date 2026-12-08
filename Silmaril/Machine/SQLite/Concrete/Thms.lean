@@ -69,8 +69,18 @@ theorem flatten_singleTable_other_key {db : DbId} {key otherKey : TableKey}
   simp [flatten, singleTable, DbCollectionState.singleton, DatabaseState.singleton, ite_eq_right h]
 
 -- ============================================================
--- § 4. Framing
+-- § 4. Map-level framing
 -- ============================================================
+
+/-! **Map-level framing** concerns the partial-map operations `set` and
+`singleton`: updating one key does not affect other keys.  This is distinct
+from **evaluator commutation** (how the VDBE `run` commutes with store
+restriction / footprint scope), which is provided by the existing `run_frame`
+and `trace_frame` theorems in `Writable.Thms`.  Map framing is a prerequisite
+for evaluator commutation proofs at the state-model level; the evaluator
+theorems assert that `run` preserves committed-store entries outside the
+footprint's write set, which ultimately rests on the fact that `Store` (a
+function) is pointwise unaffected at keys the executor does not touch. -/
 
 /-- Changing one table in a database does not affect other tables. -/
 theorem DatabaseState.set_ne {ds : DatabaseState} {key other : TableKey} (h : other ≠ key)
