@@ -214,6 +214,8 @@ structure Interp (S : SqlOpSig BaseSorts) where
   evalAggregate : ∀ {si so : BaseSorts},
     S.Aggregate si so → List (carrier si) → Option (carrier so)
 
+variable {S T : SqlOpSig BaseSorts} {k : ℕ} {Ctx : Fin k → BaseSorts}
+
 /-- The reduct of an interpretation along a signature morphism `σ : S ⟶ T`.
 Contravariant: a `T`-interpretation restricts to an `S`-interpretation by
 composing with the symbol maps.
