@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.JsonQuery.Thms
+meta import Silmaril.Formats.JsonQuery.Defs
 
 /-!
 # Checked examples for `Silmaril.Formats.JsonQuery`
@@ -41,11 +42,16 @@ private def rfcNum (n : Nat) : Json.Tree.Rfc :=
 example : queryPointerStrOnWireBytes sampleBytes "/a~1b/2" = .ok (wireNum 30) := by cbv
 example : queryPointerStrOnRfcBytes sampleBytes "/a~1b/2" = .ok (rfcNum 30) := by cbv
 
-example : queryJqOnWireBytes ".\"a/b\"[-1]" sampleBytes =
-    .ok (Jq.Outcome.pure (wireNum 30)) := by cbv
+#guard match queryJqOnWireBytes ".\"a/b\"[-1]" sampleBytes with
+  | .ok { outputs := [v], error? := none } => v == wireNum 30
+  | _ => false
 
-example : queryJqOnRfcBytes ".\"a/b\"[-1]" sampleBytes =
-    .ok (Jq.Outcome.pure (rfcNum 30)) := by cbv
+#guard match queryJqOnRfcBytes ".\"a/b\"[-1]" sampleBytes with
+  | .ok { outputs := [v], error? := none } =>
+    match v with
+    | .scalar (some (.number d)) => d == ⟨false, 30, 0⟩
+    | _ => false
+  | _ => false
 
 example : querySqliteSingularOnWireBytes sampleBytes
     [.quotedLabel "a/b", .fromEnd 1] = .ok (some (wireNum 30)) := by cbv
@@ -69,10 +75,9 @@ example : queryJqOnWireBytes "1 / 2" sampleBytes =
 
 /-- `jq` runtime errors remain inside `.ok outcome`, preserving outputs emitted
 before the error. -/
-example :
-    (match queryJqOnLeanJsonStr ".z, .z.bad" "{\"z\":1}" with
-    | .ok out => out.outputs == [.num 1] && out.error?.isSome
-    | .error _ => false) = true := by cbv
+#guard match queryJqOnLeanJsonStr ".z, .z.bad" "{\"z\":1}" with
+  | .ok out => out.outputs == [.num 1] && out.error?.isSome
+  | .error _ => false
 
 /-! ## 3. Meaningful semantic distinctions across query languages and carriers -/
 
@@ -83,8 +88,9 @@ example : queryPointerStrOnWireBytes dupBytes "/k" =
 example : querySqliteSingularOnWireBytes dupBytes [.bareLabel "k"] =
     .error (.lookup (.duplicateKey "k")) := by cbv
 
-example : queryJqOnWireBytes ".k" dupBytes =
-    .ok (Jq.Outcome.pure (wireNum 2)) := by cbv
+#guard match queryJqOnWireBytes ".k" dupBytes with
+  | .ok { outputs := [v], error? := none } => v == wireNum 2
+  | _ => false
 
 /-- Present JSON `null` vs. missing key: RFC 6901 and `JsonPathProfile` distinguish them;
 `jq` yields `null` for both. -/
@@ -100,32 +106,34 @@ example : querySqliteSingularOnWireBytes sampleBytes [.bareLabel "empty"] =
 example : querySqliteSingularOnWireBytes sampleBytes [.bareLabel "missing"] =
     .ok none := by cbv
 
-example : queryJqOnWireBytes ".empty, .missing" sampleBytes =
-    .ok (Jq.Outcome.ok [.scalar none, .scalar none]) := by cbv
+#guard match queryJqOnWireBytes ".empty, .missing" sampleBytes with
+  | .ok { outputs := [.scalar none, .scalar none], error? := none } => true
+  | _ => false
 
 /-- Object key `"0"` vs. array index `0`: RFC 6901 `"/0"` dispatches by container kind,
 while `jq` `.[0]` requires an array and fails on an object. -/
 example : queryPointerStrOnWireBytes zeroKeyBytes "/0" = .ok (wireNum 42) := by cbv
 
-example : queryJqOnWireBytes ".[\"0\"]" zeroKeyBytes =
-    .ok (Jq.Outcome.pure (wireNum 42)) := by cbv
+#guard match queryJqOnWireBytes ".[\"0\"]" zeroKeyBytes with
+  | .ok { outputs := [v], error? := none } => v == wireNum 42
+  | _ => false
 
-example :
-    (match queryJqOnWireBytes ".[0]" zeroKeyBytes with
-    | .ok out => out.outputs.isEmpty && out.error?.isSome
-    | .error _ => false) = true := by cbv
+#guard match queryJqOnWireBytes ".[0]" zeroKeyBytes with
+  | .ok out => out.outputs.isEmpty && out.error?.isSome
+  | .error _ => false
 
 /-- Object key order: `JsonWire.Ast` / `Json.Tree.Rfc` preserve insertion order
 (`["z", "a/b", "empty"]`), while `Lean.Json` stores keys in sorted `Ord String` order
 (`["a/b", "empty", "z"]`). -/
-example :
-    queryJqOnLeanJsonStr "keys_unsorted" "{\"z\":1,\"a/b\":[10,20,30],\"empty\":null}" =
-      .ok (Jq.Outcome.pure (.arr #[.str "a/b", .str "empty", .str "z"])) := by cbv
+#guard match queryJqOnLeanJsonStr "keys_unsorted" "{\"z\":1,\"a/b\":[10,20,30],\"empty\":null}" with
+  | .ok { outputs := [.arr #[.str "a/b", .str "empty", .str "z"]], error? := none } => true
+  | _ => false
 
-example :
-    queryJqOnWireBytes "keys_unsorted" sampleBytes =
-      .ok (Jq.Outcome.pure (.list (.cons (.scalar (some (.string (JsonWire.stringUnits "z"))))
-        (.cons (.scalar (some (.string (JsonWire.stringUnits "a/b"))))
-          (.cons (.scalar (some (.string (JsonWire.stringUnits "empty")))) .nil))))) := by cbv
+#guard match queryJqOnWireBytes "keys_unsorted" sampleBytes with
+  | .ok { outputs := [v], error? := none } =>
+    v == .list (.cons (.scalar (some (.string (JsonWire.stringUnits "z"))))
+      (.cons (.scalar (some (.string (JsonWire.stringUnits "a/b"))))
+        (.cons (.scalar (some (.string (JsonWire.stringUnits "empty")))) .nil)))
+  | _ => false
 
 end Silmaril.Formats.JsonQuery.Examples
