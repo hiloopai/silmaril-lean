@@ -37,10 +37,11 @@ private theorem parseBracketStep_isArrayStep {pos : Nat} {cs : List Char} {step 
               | cons d after2 =>
                 by_cases hd : isAsciiDigit d = true
                 · simp only [hd, ↓reduceIte] at h
-                  cases parseDigitsAux (pos + 3) (d.toNat - '0'.toNat) after2 with
+                  cases hdig : parseDigitsAux (pos + 3) (d.toNat - '0'.toNat) after2 with
                   | mk n r1 =>
                     cases r1 with
                     | mk pos1 tail1 =>
+                      simp only [hdig] at h
                       cases tail1 with
                       | nil => cases h
                       | cons close after3 =>
@@ -54,10 +55,11 @@ private theorem parseBracketStep_isArrayStep {pos : Nat} {cs : List Char} {step 
       · simp only [hh, Bool.false_eq_true, ↓reduceIte] at h
         by_cases hd : isAsciiDigit c = true
         · simp only [hd, ↓reduceIte] at h
-          cases parseDigitsAux (pos + 1) (c.toNat - '0'.toNat) rest with
+          cases hdig : parseDigitsAux (pos + 1) (c.toNat - '0'.toNat) rest with
           | mk n r1 =>
             cases r1 with
             | mk pos1 tail1 =>
+              simp only [hdig] at h
               cases tail1 with
               | nil => cases h
               | cons close after =>
@@ -139,7 +141,7 @@ theorem resolveCharsLazyAux_eq_resolveBy_of_parseStepsAux {Key : Type v} {Scalar
                 have harr := parseBracketStep_isArrayStep hbr
                 cases root with
                 | list elems =>
-                  simp only [hbr, resolveBy]
+                  simp only [resolveBy]
                   cases hstep : resolveStepBy encodeKey (.list elems) step with
                   | none => rfl
                   | some child =>
