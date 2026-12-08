@@ -51,13 +51,13 @@ theorem v1Relation_magic {bytes : Silmaril.Formats.Bytes} {table : Table}
     (valid : v1Relation bytes table) : v1Magic bytes table := by
   obtain ⟨input, rfl, point⟩ := valid
   have := v1_magic point
-  simpa [v1Magic, octets_toList] using this
+  simpa [v1Magic, V1Magic, octets_toList] using this
 
 theorem v2Relation_magic {limits : V2.Mixed.Limits} {bytes : Silmaril.Formats.Bytes}
     {table : Table} (valid : v2Relation limits bytes table) : v2Magic bytes table := by
   obtain ⟨input, rfl, point⟩ := valid
   have := v2_magic point
-  simpa [v2Magic, octets_toList] using this
+  simpa [v2Magic, V2Magic, octets_toList] using this
 
 theorem magic_exclusive {bytes : Silmaril.Formats.Bytes} {left right : Table}
     (v1 : v1Magic bytes left) (v2 : v2Magic bytes right) : False := by
