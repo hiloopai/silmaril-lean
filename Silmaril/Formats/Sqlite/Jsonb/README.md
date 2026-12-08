@@ -114,8 +114,15 @@ Primitive and structural policy:
   `ofJsonTree` emits `INT` when `exponent = 0` and `FLOAT` (`<coeff>e<exp>`)
   otherwise.
 * **JSON5-only tags (`INT5`, `FLOAT5`, `TEXT5`):** validated and round-tripped
-  at the `Jsonb.Node` binary layer, and explicitly return `none` under
-  `toJsonTree?` and `renderJson?`.
+  at the `Jsonb.Node` binary layer, and explicitly return `none` under the
+  strict RFC projection `Json.toJsonTree?` and `Json.renderJson?`. An opt-in,
+  feature-gated JSON5-to-RFC normalization projection is provided separately in
+  `Silmaril.Formats.Sqlite.Jsonb.Json5.{Defs,Thms}` (`ProjectionMode`,
+  `toJsonTreeWith?`, `toJsonTreeJson5`, `NormalizeError`), proved to
+  conservatively extend `Json.toJsonTree?` on the entire RFC subset while
+  explicitly rejecting `INT5` `≥ 2^64` overflow (`.int5Overflow`), leading-zero
+  `FLOAT5` (`.nonRfcFloat5`), and non-hex `\x??` / `\0<digit>` `TEXT5` escapes
+  (`.invalidText5Escape`).
 
 ## Scope and material gaps
 
