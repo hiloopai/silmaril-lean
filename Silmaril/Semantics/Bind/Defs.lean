@@ -105,7 +105,7 @@ Requires only `[Bind m]`; does not require `[Monad m]` or `[Pure m]`. -/
 class BindMonoComp (m : Type u → Type v) [Bind m]
     [∀ α : Type u, Preorder (m α)] : Prop where
   /-- Bind is monotone in the left argument. -/
-  bind_mono_comp : ∀ {α β : Type u} {x y : m α} (hxy : x ≤ y) (f : α → m β),
+  bind_mono_comp : ∀ {α β : Type u} {x y : m α} (_ : x ≤ y) (f : α → m β),
     (x >>= f) ≤ (y >>= f)
 
 /-- Bind is pointwise monotone in the continuation (right argument):
@@ -115,7 +115,7 @@ class BindMonoCont (m : Type u → Type v) [Bind m]
     [∀ α : Type u, Preorder (m α)] : Prop where
   /-- Bind is monotone in the right argument pointwise. -/
   bind_mono_cont : ∀ {α β : Type u} (x : m α) {f g : α → m β}
-    (hfg : ∀ a, f a ≤ g a), (x >>= f) ≤ (x >>= g)
+    (_ : ∀ a, f a ≤ g a), (x >>= f) ≤ (x >>= g)
 
 /-- Bind is jointly monotone: bundles `BindMonoComp` and `BindMonoCont`.
 The joint law `bindMono` is in `Thms`.
@@ -161,7 +161,7 @@ Requires an `OrderBot` on each fiber. `Set` singletons satisfy this (atoms by in
 **Not coatomic for `Set`**: there are sets strictly between `{a}` and `Set.univ`, so
 do not register `PureCoatomicFiber Set`. -/
 class PureAtomicFiber (m : Type u → Type v) [Pure m]
-    [∀ α : Type u, OrderBot (m α)] : Prop where
+    [∀ α : Type u, PartialOrder (m α)] [∀ α : Type u, OrderBot (m α)] : Prop where
   /-- `pure a` is an atom: nothing lies strictly between `⊥` and `pure a`. -/
   pure_isAtom : ∀ {α : Type u} (a : α), IsAtom (pure a : m α)
 
@@ -182,7 +182,7 @@ strictly between `{a}` and `Set.univ` (any set containing `a` and at least one o
 element). Similarly, `NSet` singletons are minimal, not coatomic.
 Provide instances only where verified. -/
 class PureCoatomicFiber (m : Type u → Type v) [Pure m]
-    [∀ α : Type u, OrderTop (m α)] : Prop where
+    [∀ α : Type u, PartialOrder (m α)] [∀ α : Type u, OrderTop (m α)] : Prop where
   /-- `pure a` is a coatom: nothing lies strictly between `pure a` and `⊤`. -/
   pure_isCoatom : ∀ {α : Type u} (a : α), IsCoatom (pure a : m α)
 
