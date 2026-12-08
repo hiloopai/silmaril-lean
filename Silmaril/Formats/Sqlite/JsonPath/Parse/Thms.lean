@@ -40,7 +40,7 @@ theorem lazy_bracket_on_object_diverges :
     parsePath "$[bad]" = .error (.invalidArrayIndex 2) ∧
     resolveTextLazy (RawJson.mapOf ([] : List (String × RawJson Nat))) "$[bad]" = .ok none := by
   constructor
-  · decide
+  · cbv
   · simp [resolveTextLazy, resolveTextLazyBy, resolveCharsLazyAux, RawJson.mapOf,
       KeyedRawJson.mapOf]
 
@@ -51,7 +51,7 @@ theorem lazy_tail_after_missing_key_diverges :
     parsePath "$.a[bad]" = .error (.invalidArrayIndex 4) ∧
     resolveTextLazy (RawJson.mapOf ([] : List (String × RawJson Nat))) "$.a[bad]" = .ok none := by
   constructor
-  · decide
+  · cbv
   · simp [resolveTextLazy, resolveTextLazyBy, resolveCharsLazyAux, parseDotStep, takeBareLabel,
       resolveStepBy, RawJson.mapOf, KeyedRawJson.mapOf]
 
@@ -62,7 +62,7 @@ theorem lazy_trailing_after_quoted_miss_diverges :
     parsePath "$.\"a\"x" = .error (.unexpectedChar 5 'x') ∧
     resolveTextLazy (RawJson.mapOf [("b", (.scalar 1 : RawJson Nat))]) "$.\"a\"x" = .ok none := by
   constructor
-  · decide
+  · cbv
   · simp [resolveTextLazy, resolveTextLazyBy, resolveCharsLazyAux, parseDotStep, parseQuotedBody,
       parseQuotedBodyAux, resolveStepBy, RawJson.mapOf, KeyedRawJson.mapOf]
 
