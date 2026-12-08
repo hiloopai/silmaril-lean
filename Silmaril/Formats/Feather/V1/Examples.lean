@@ -90,4 +90,27 @@ private def corruptFraming : LegacyFraming corrupt := {
   | .error .malformed => true
   | _ => false
 
+private def negativeCount : KBytes :=
+  fixture.slice 0 52 ++ .leaf 8 0xffffffffffffffff ++ fixture.slice 60 (fixture.len - 60)
+
+private def negativeCountFraming : LegacyFraming negativeCount := {
+  metadataStart := 24
+  metadataLength := 200
+  metadataBytes := negativeCount.slice 24 200
+  minimumSize := by decide
+  inputWf := by rfl
+  metadataPositive := by decide
+  metadataStartBound := by decide
+  metadataBounds := by decide
+  metadataDisjoint := by decide
+  metadataWf := by rfl
+  metadataExact := by decide
+  metadataLengthWord := by decide
+  header := by decide
+  footer := by decide }
+
+#guard match readTableMetadata negativeCountFraming with
+  | .error .malformed => true
+  | _ => false
+
 end Silmaril.Formats.Feather.V1
