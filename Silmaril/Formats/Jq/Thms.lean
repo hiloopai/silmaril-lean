@@ -150,16 +150,41 @@ theorem eval_bind_preserves_dot (env : Env V) (e : Expr) (name : String) (v : V)
     eval env (.bind e [.var name] .identity) v =
       (eval env e v).bind (fun _ => Outcome.pure v) := rfl
 
+theorem eval_reduce_var_eq (env : Env V) (source : Expr) (name : String)
+    (init update : Expr) (v : V) :
+    eval env (.reduce source [.var name] init update) v =
+      (eval env init v).bind (fun acc0 =>
+        let srcRes := eval env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          runReduceLoop (fun u => Outcome.pure (env.bind name u))
+            (fun env' acc => eval env' update acc) srcRes.outputs acc0) := rfl
+
 theorem eval_reduce_empty_source (env : Env V) (name : String)
     (init update : Expr) (v : V) :
     eval env (.reduce .empty [.var name] init update) v = eval env init v := by
-  change (eval env init v).bind Outcome.pure = eval env init v
+  rw [eval_reduce_var_eq, eval_empty]
   exact Outcome.bind_pure_right (eval env init v)
+
+theorem eval_foreach_var_none_eq (env : Env V) (source : Expr) (name : String)
+    (init update : Expr) (v : V) :
+    eval env (.foreach source [.var name] init update none) v =
+      (eval env init v).bind (fun acc0 =>
+        let srcRes := eval env source v
+        match srcRes.error? with
+        | some e => Outcome.fail e
+        | none =>
+          runForeachLoop (fun u => Outcome.pure (env.bind name u))
+            (fun env' acc => eval env' update acc)
+            (fun _ acc' => Outcome.pure acc') srcRes.outputs acc0) := rfl
 
 theorem eval_foreach_empty_source (env : Env V) (name : String)
     (init update : Expr) (v : V) :
     eval env (.foreach .empty [.var name] init update none) v =
-      (eval env init v).bind (fun _ => Outcome.empty) := rfl
+      (eval env init v).bind (fun _ => Outcome.empty) := by
+  rw [eval_foreach_var_none_eq, eval_empty]
+  rfl
 
 end EvalLaws
 
