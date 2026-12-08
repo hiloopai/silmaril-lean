@@ -687,18 +687,35 @@ def cmd_diff(args: argparse.Namespace) -> int:
 
         if errs:
             failed.append(f"{rec['id']}: " + "; ".join(errs))
+            claims = rec["lean_claims"]
+            is_gap = (
+                "diverges" in (claims["query_core"], claims["cli_jsoncodec"])
+                or "unsupported" in (claims["query_core"], claims["cli_jsoncodec"])
+                or claims["cli_spec"] == "not_modeled"
+                or claims["cli_jsoncodec"] == "parameterized"
+            )
+            gap_kind = (
+                "divergent"
+                if "diverges" in (claims["query_core"], claims["cli_jsoncodec"])
+                else ("unsupported" if is_gap else "unexpected_mismatch")
+            )
             mismatches.append(
                 {
                     "id": rec["id"],
                     "suite": rec["suite"],
                     "family": rec["family"],
-                    "exec_tier": rec["lean_claims"]["exec_tier"],
+                    "exec_tier": claims["exec_tier"],
+                    "classification": gap_kind,
                     "errors": errs,
                 }
             )
         else:
             passed_ids.append(rec["id"])
             passed_by_family[rec["family"]] += 1
+
+    unexpected_mismatches = [m for m in mismatches if m["classification"] == "unexpected_mismatch"]
+    divergent_mismatches = [m for m in mismatches if m["classification"] == "divergent"]
+    unsupported_mismatches = [m for m in mismatches if m["classification"] == "unsupported"]
 
     report = {
         "schema": "silmaril.jq.diff.report.v1",
@@ -707,11 +724,17 @@ def cmd_diff(args: argparse.Namespace) -> int:
         "runner": args.runner,
         "total": len(selected),
         "passed_count": len(passed_ids),
-        "unsupported_count": len(unsupported_ids),
+        "unsupported_reported_count": len(unsupported_ids),
         "mismatch_count": len(mismatches),
+        "unexpected_mismatch_count": len(unexpected_mismatches),
+        "divergent_gap_count": len(divergent_mismatches),
+        "unsupported_gap_count": len(unsupported_mismatches),
         "passed_by_family": dict(sorted(passed_by_family.items())),
         "passed_ids": passed_ids,
-        "unsupported_ids": unsupported_ids,
+        "unsupported_reported_ids": unsupported_ids,
+        "unexpected_mismatches": unexpected_mismatches,
+        "divergent_gaps": divergent_mismatches,
+        "unsupported_gaps": unsupported_mismatches,
         "mismatches": mismatches,
         "conformance_disclaimer": (
             "Oracle differential pass counts are evidence against pinned jq-1.8.1 fixtures "
@@ -725,7 +748,11 @@ def cmd_diff(args: argparse.Namespace) -> int:
 
     print(
         f"Differential report (profile={args.profile}, stderr_mode={args.stderr_mode}): "
-        f"passed={len(passed_ids)} unsupported={len(unsupported_ids)} failed={len(failed)} total={len(selected)}"
+        f"passed={len(passed_ids)} unsupported_reported={len(unsupported_ids)} "
+        f"unexpected_mismatches={len(unexpected_mismatches)} "
+        f"divergent_gaps={len(divergent_mismatches)} "
+        f"unsupported_gaps={len(unsupported_mismatches)} "
+        f"total={len(selected)}"
     )
     print(
         "Note: Oracle differential pass counts are evidence against pinned jq-1.8.1 fixtures "

@@ -183,6 +183,8 @@ QUERY_CASES: list[CaseSpec] = [
     qcase("q.ctrl.alt_empty", "control_flow", "Defined-or // falls back on empty", 'empty // "fallback"', "null"),
     qcase("q.ctrl.and_or_short_circuit", "control_flow", "and/or short-circuit before error", '(false and error("no")), (true or error("no"))', "null"),
     qcase("q.ctrl.not", "control_flow", "not on falsy and truthy values", "[null, false, true, 0, \"\", []] | map(not)", "null"),
+    qcase("q.ctrl.reduce", "control_flow", "reduce aggregation (#9744)", "reduce .[] as $x (0; . + $x)", "[1,2,3,4]"),
+    qcase("q.ctrl.foreach", "control_flow", "foreach stateful stream fold with extract (#9744)", "[foreach .[] as $x (0; . + $x; [., $x])]", "[1,2,3]"),
 
     # --- comparisons ---
     qcase("q.cmp.type_order", "comparisons", "jq total order across JSON types", '[null < false, false < true, true < 0, 0 < "", "" < [], [] < {}]', "null"),
@@ -226,6 +228,12 @@ QUERY_CASES: list[CaseSpec] = [
         extra_argv=["--argjson", "n", "41"],
         query_env={"n": 41},
     ),
+    qcase("q.var.as_binding", "variables", "Lexical variable binding via as (#9736)", ". as $x | $x + 1", "5"),
+    qcase("q.var.as_array_destr", "variables", "Array destructuring pattern (#9736)", ". as [$a, $b] | [$b, $a]", "[10,20,30]"),
+    qcase("q.var.as_obj_destr", "variables", "Object key and shorthand destructuring (#9736)", ". as {a: $x, $b} | [$x, $b]", '{"a":1,"b":2,"c":3}'),
+    qcase("q.var.as_nested_destr", "variables", "Nested object/array destructuring (#9736)", ". as {a: [$x, $y]} | $x + $y", '{"a":[3,4]}'),
+    qcase("q.var.as_alt_destr", "variables", "Alternative destructuring ?// fallback (#9736)", ". as [$a, $b] ?// {a: $a, b: $b} | [$a, $b]", '{"a":7,"b":8}'),
+    qcase("q.var.as_shadow", "variables", "Lexical shadowing with as (#9736)", "1 as $x | (2 as $x | $x), $x", "null"),
 
     # --- numbers_ieee754 (explicitly divergent from exact decimal) ---
     qcase(
@@ -280,20 +288,6 @@ QUERY_CASES: list[CaseSpec] = [
         "5",
         query_core="unsupported",
         divergence_reason="def is explicitly rejected with ParseError.unsupported in Formats.Jq core slice.",
-    ),
-    qcase(
-        "q.unsup.as_binding",
-        "variables",
-        "Variable binding via as (#9736)",
-        ". as $x | $x + 1",
-        "5",
-    ),
-    qcase(
-        "q.unsup.reduce",
-        "control_flow",
-        "reduce aggregation (#9744)",
-        "reduce .[] as $x (0; . + $x)",
-        "[1,2,3,4]",
     ),
     qcase(
         "q.unsup.update_assign",

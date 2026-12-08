@@ -17,11 +17,11 @@ Generated from `tests/jq/fixtures/query.jsonl` and `tests/jq/fixtures/cli.jsonl`
 | --- | ---: | --- | --- |
 | `lean-cli-codec-identity` | 53 | `verified-lean-diff` | Codec-only CLI cases runnable on Silmaril.Cli.Jq.JsonCodec.identityBackend alone (filter '.' or early-exit flags; includes --seq #9673 and --stream/--stream-errors #9679). |
 | `lean-cli-codec-stream-identity` | 55 | `verified-lean-diff` | Codec-only CLI cases runnable on Silmaril.Cli.Jq.JsonCodec.identityStreamBackend alone (identityBackend + -n inputs / -n -R inputs). |
-| `lean-query-core` | 72 | `verified-lean-diff` | Pure query-suite cases claimed by Silmaril.Formats.Jq (#9676, #9736, #9744). |
-| `lean-e2e-apps-jq` | 136 | `verified-lean-diff` | End-to-end cases runnable via Silmaril.Apps.Jq (#9690: Cli.Jq + JsonCodec + Formats.Jq; excludes input/inputs, halt, custom validateJqColors, divergences, and unsupported features). |
+| `lean-query-core` | 78 | `verified-lean-diff` | Pure query-suite cases claimed by Silmaril.Formats.Jq (#9676, #9736, #9744). |
+| `lean-e2e-apps-jq` | 142 | `verified-lean-diff` | End-to-end cases runnable via Silmaril.Apps.Jq (#9690: Cli.Jq + JsonCodec + Formats.Jq; excludes input/inputs, halt, custom validateJqColors, divergences, and unsupported features). |
 | `upstream-divergent` | 6 | `tracked-gap` | Cases where Lean intentionally diverges from upstream jq 1.8.1 (exact decimal, non-streaming sorted keys / duplicate keys, strict UTF-8 in -R). |
 | `upstream-unsupported` | 15 | `tracked-gap` | Cases exercising upstream jq 1.8.1 features explicitly deferred/unsupported/parameterized in Lean. |
-| `all` | 157 | `pinned-oracle` | All query and CLI fixture cases. |
+| `all` | 163 | `pinned-oracle` | All query and CLI fixture cases. |
 
 ## Query Suite (`fixtures/query.jsonl`)
 
@@ -31,7 +31,7 @@ Generated from `tests/jq/fixtures/query.jsonl` and `tests/jq/fixtures/cli.jsonl`
 | `builtins_core` | 8 | 0 | 0 | 8 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
 | `comparisons` | 4 | 0 | 0 | 4 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
 | `constructors` | 8 | 0 | 0 | 8 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
-| `control_flow` | 9 | 0 | 0 | 9 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
+| `control_flow` | 10 | 0 | 0 | 10 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
 | `error_handling` | 8 | 0 | 0 | 8 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
 | `identity_indexing` | 21 | 0 | 0 | 21 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
 | `key_order_dup` | 2 | 0 | 0 | 0 | 2 | 0 | Lean.Json.obj sorts keys in Ord String tree order; Json.Tree.Rfc preserves insertion order.; Lean.Json.parse rejects duplicate object keys (exit 5) instead of jq 1.8.1 last-wins. |
@@ -39,7 +39,7 @@ Generated from `tests/jq/fixtures/query.jsonl` and `tests/jq/fixtures/cli.jsonl`
 | `numbers_ieee754` | 2 | 0 | 0 | 0 | 2 | 0 | jq 1.8.1 binary64 yields 0.30000000000000004; Formats.Jq exact decimal yields 0.3.; jq 1.8.1 uses IEEE-754 binary64 for arithmetic; Formats.Jq Num and Lean.JsonNumber use exact decimal. |
 | `pipe_comma_precedence` | 4 | 0 | 0 | 4 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
 | `unsupported_query` | 7 | 0 | 0 | 0 | 0 | 7 | @format strings are deferred in Formats.Jq core slice.; Division (/) is deferred in Formats.Jq core slice.; Modulo (%) is deferred in Formats.Jq core slice.; Recursive descent (..) is deferred in Formats.Jq core slice.; String interpolation is deferred in Formats.Jq core slice.; Update/assignment operators are deferred in Formats.Jq core slice.; def is explicitly rejected with ParseError.unsupported in Formats.Jq core slice. |
-| `variables` | 3 | 0 | 0 | 3 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
+| `variables` | 8 | 0 | 0 | 8 | 0 | 0 | Verified via Lean diff (DiffDriver.lean). |
 
 ## CLI Suite (`fixtures/cli.jsonl`)
 

@@ -132,7 +132,7 @@ for line in sys.stdin:
                 check=False,
             )
             self.assertEqual(p_ok.returncode, 0, msg=p_ok.stderr + p_ok.stdout)
-            self.assertIn("failed=0", p_ok.stdout)
+            self.assertIn("unexpected_mismatches=0", p_ok.stdout)
             self.assertIn("not a proof of full CLI or language conformance", p_ok.stdout)
 
             # Failing run detects stdout mismatch cleanly and emits structured JSON report.
@@ -163,6 +163,8 @@ for line in sys.stdin:
             rep = json.loads(report_path.read_text(encoding="utf-8"))
             self.assertEqual(rep["schema"], "silmaril.jq.diff.report.v1")
             self.assertEqual(rep["mismatch_count"], 1)
+            self.assertEqual(rep["unexpected_mismatch_count"], 1)
+            self.assertEqual(rep["unsupported_gap_count"], 0)
             self.assertEqual(rep["mismatches"][0]["id"], "q.id.null")
             self.assertEqual(rep["passed_count"], rep["total"] - 1)
 
