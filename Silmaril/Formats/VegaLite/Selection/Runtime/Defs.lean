@@ -743,6 +743,43 @@ def evalConditionalValue [BEq F] [BEq (CellValue Temporal)]
     (cv : ConditionalValue F Temporal) : Option Bool :=
   evalConditionTest store datum cv.condition
 
+/-! ## Earliest-success fold for ordered conditions
+
+VL v5's conditional encoding evaluates conditions in array order
+(first match wins).  `firstGuardMatch` is a reusable fold that
+respects unknown (unresolved) guards: if an earlier guard returns
+`none`, later branches are NOT examined.  This prevents silently
+taking a later branch when an earlier guard contains an opaque
+expression or unresolved selection.
+
+`RichChannelDef.condition` from `Condition.Defs` is now
+`Option (List (ConditionalValue ...))` — the array form with
+first-match-wins semantics.  `firstGuardMatch` implements the
+early-unknown-blocking fold used by `evalOrderedConditions`. -/
+
+variable {α : Type} in
+/-- Earliest-success fold over an ordered guard list.
+
+Evaluates guards in order and returns the first element whose guard
+evaluates to `some true`, or signals that all guards evaluated to
+`some false` (fall through) or that an earlier guard was unresolved.
+
+- `some (some a)` — first guard returned `some true`
+- `some none` — all guards returned `some false` (fall through)
+- `none` — an earlier guard returned `none` (unresolved); later
+  elements are NOT examined
+
+**Key invariant:** an unresolved guard stops evaluation.  This
+prevents silently taking a later branch when an earlier guard cannot
+be evaluated. -/
+def firstGuardMatch (eval : α → Option Bool) : List α → Option (Option α)
+  | [] => some none
+  | a :: rest =>
+    match eval a with
+    | some true => some (some a)
+    | some false => firstGuardMatch eval rest
+    | none => none
+
 variable {F : Type} {Temporal : Type} in
 /-- Evaluate a `RichChannelDef` from `Condition.Defs` against
 selection state.  Evaluates conditions in array order (first-match-wins)
@@ -942,43 +979,6 @@ def evalParamConditionExplicit [BEq F] [BEq (CellValue Temporal)]
   | .variable value => some (isTruthy value)
   | .selection state =>
     some (if state.isEmpty then pp.empty else matchesState datum state)
-
-/-! ## Earliest-success fold for ordered conditions
-
-VL v5's conditional encoding evaluates conditions in array order
-(first match wins).  `firstGuardMatch` is a reusable fold that
-respects unknown (unresolved) guards: if an earlier guard returns
-`none`, later branches are NOT examined.  This prevents silently
-taking a later branch when an earlier guard contains an opaque
-expression or unresolved selection.
-
-`RichChannelDef.condition` from `Condition.Defs` is now
-`Option (List (ConditionalValue ...))` — the array form with
-first-match-wins semantics.  `firstGuardMatch` implements the
-early-unknown-blocking fold used by `evalOrderedConditions`. -/
-
-variable {α : Type} in
-/-- Earliest-success fold over an ordered guard list.
-
-Evaluates guards in order and returns the first element whose guard
-evaluates to `some true`, or signals that all guards evaluated to
-`some false` (fall through) or that an earlier guard was unresolved.
-
-- `some (some a)` — first guard returned `some true`
-- `some none` — all guards returned `some false` (fall through)
-- `none` — an earlier guard returned `none` (unresolved); later
-  elements are NOT examined
-
-**Key invariant:** an unresolved guard stops evaluation.  This
-prevents silently taking a later branch when an earlier guard cannot
-be evaluated. -/
-def firstGuardMatch (eval : α → Option Bool) : List α → Option (Option α)
-  | [] => some none
-  | a :: rest =>
-    match eval a with
-    | some true => some (some a)
-    | some false => firstGuardMatch eval rest
-    | none => none
 
 /-! ## Unified runtime evaluation
 
