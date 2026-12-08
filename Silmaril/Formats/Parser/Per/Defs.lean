@@ -73,6 +73,9 @@ irrelevant to the PER.  On canonical spans `ParseCST.per (ofRel R) = ParseAST.pe
 `PerObj` is the category of carriers with a PER and relation-preserving functions.
 For `S : Type`, `CarrierPER.rel` is a `Silmaril.IsPartialEquivalence`, and
 `ParseAST.per` agrees with `Silmaril.EncRel.per` (`ParseAST.per_eq_encRel_per`).
+`Silmaril.Formats.Parser.Per.Category` relates `CarrierPER` to `Silmaril.Formats.PER`
+and `PerObj` to the existing extensional category `Silmaril.Formats.PerCat`, and proves
+`ParseAST.perFunctor` compatible with `Silmaril.Formats.relationsToPER`.
 -/
 
 namespace Silmaril.Formats.Parser
