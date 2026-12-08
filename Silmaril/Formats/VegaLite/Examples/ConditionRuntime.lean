@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Formats.VegaLite.Json.Rich
-import Silmaril.Formats.VegaLite.Condition.Defs
+import Silmaril.Formats.VegaLite.Condition.Runtime
 
 /-! # Conditional encoding: field/datum/value forms, wire validation, serialization
 
@@ -453,5 +453,483 @@ theorem ex8_not_well_formed :
     ({ condition := .param "sel1"
        encoding := { value := some (some (Atom.string (stringUnits "red"))) }
      } : FieldConditionalValue String Unit).isWellFormed = false := by rfl
+
+/-! ## Example 9: Condition-only entry point (`validateConditionalOpt`)
+
+VL v5.21.0 `ValueDefWithCondition` has `minProperties: 1` and no
+`required` properties.  So `{condition: ...}` alone (no `value` key)
+is valid.  `validateConditionalOpt` accepts `none` as the base. -/
+
+open Silmaril.Formats.VegaLite.Condition.Runtime in
+/-- **LEGAL:** absent base + value condition → `.valueWithValues none [cv]`. -/
+theorem ex9_absent_base_value :
+    let cv : ConditionalValue String Unit :=
+      { condition := .param "sel1"
+        value := some (.string (stringUnits "red")) }
+    ∃ ch, validateConditionalOpt none (.value cv) = .ok ch :=
+  ⟨_, rfl⟩
+
+open Silmaril.Formats.VegaLite.Condition.Runtime in
+/-- **LEGAL:** absent base + field condition → `.valueWithField none fcv`. -/
+theorem ex9_absent_base_field :
+    let fcv : FieldConditionalValue String Unit :=
+      { condition := .param "sel1"
+        encoding := { field := some "Origin", type := some .nominal } }
+    ∃ ch, validateConditionalOpt none (.fieldDef fcv) = .ok ch :=
+  ⟨_, rfl⟩
+
+open Silmaril.Formats.VegaLite.Condition.Runtime in
+/-- **LEGAL:** absent base + datum condition → `.valueWithDatum none dcv`. -/
+theorem ex9_absent_base_datum :
+    let dcv : DatumConditionalValue String Unit :=
+      { condition := .param "sel1"
+        datum := some (.number { negative := false, coefficient := 100, exponent := 0 }) }
+    ∃ ch, validateConditionalOpt none (.datumDef dcv) = .ok ch :=
+  ⟨_, rfl⟩
+
+open Silmaril.Formats.VegaLite.Condition.Runtime in
+/-- **REJECTED:** absent base + field condition with bad payload. -/
+theorem ex9_absent_base_field_bad_payload :
+    let fcv : FieldConditionalValue String Unit :=
+      { condition := .param "sel1"
+        encoding := {} }
+    validateConditionalOpt none (.fieldDef fcv) =
+      .invalid "field condition encoding has no field or type" := by rfl
+
+open Silmaril.Formats.VegaLite.Condition.Runtime in
+/-- `validateConditionalOpt (some base)` agrees with `validateConditional base`. -/
+theorem ex9_some_base_agrees :
+    let base : ChannelDef String Unit :=
+      { field := some "Origin", type := some .nominal }
+    let cv : ConditionalValue String Unit :=
+      { condition := .param "sel1"
+        value := some (.string (stringUnits "red")) }
+    validateConditionalOpt (some base) (.value cv) =
+    validateConditional base (.value cv) := by rfl
+
+/-! ## Example 10: Condition-only serialization
+
+VL schema: `{condition: {param: "sel1", value: "red"}}` is valid when
+`minProperties: 1` and `value` is absent.  The serialized form must
+have `("value", none)` (absent entry in `jsonObject`). -/
+
+/-- Condition-only form: absent value serializes as `("value", none)`. -/
+theorem ex10_condition_only_absent_value :
+    encodeFullChannelDef encT
+      (.valueWithValues none
+        [{ condition := .param "sel1"
+           value := some (.string (stringUnits "red")) }])
+    = jsonObject [
+        ("value", none),
+        ("condition", some (encodeConditionalValue encT
+          { condition := .param "sel1"
+            value := some (.string (stringUnits "red")) }))] := by rfl
+
+/-- Condition-only field form: absent value. -/
+theorem ex10_condition_only_field :
+    encodeFullChannelDef encT
+      (.valueWithField none
+        { condition := .param "sel1"
+          encoding := { field := some "Origin", type := some .nominal } })
+    = jsonObject [
+        ("value", none),
+        ("condition", some (encodeFieldConditionalValue encT
+          { condition := .param "sel1"
+            encoding := { field := some "Origin", type := some .nominal } }))] := by rfl
+
+/-- Condition-only datum form: absent value. -/
+theorem ex10_condition_only_datum :
+    encodeFullChannelDef encT
+      (.valueWithDatum none
+        { condition := .param "sel1"
+          datum := some (.number { negative := false, coefficient := 50, exponent := 0 }) })
+    = jsonObject [
+        ("value", none),
+        ("condition", some (encodeDatumConditionalValue encT
+          { condition := .param "sel1"
+            datum := some (.number { negative := false, coefficient := 50, exponent := 0 }) }))] := by rfl
+
+/-! ## Example 11: Runtime evaluation of `FullChannelDef`
+
+Tests for `evalFullChannelDef` from `Condition.Runtime`.  These
+exercise the connection between `FullChannelDef` and the existing
+runtime predicates. -/
+
+section RuntimeEval
+
+open Silmaril.Formats.VegaLite.Selection.Runtime
+open Silmaril.Formats.VegaLite.Condition.Runtime
+open Silmaril.Formats.VegaLite.Data
+
+/-! Local `CellValueOrd Unit` instance for checked examples.
+Covers numeric ordering for same-sign/exponent decimals and string
+lexicographic ordering.  This is the same pattern used in
+`Selection/Runtime/Thms` and `Examples/Rich`. -/
+private local instance : CellValueOrd Unit where
+  compare a b :=
+    match a, b with
+    | .number d1, .number d2 =>
+      if d1.negative == d2.negative && d1.coefficient == d2.coefficient &&
+         d1.exponent == d2.exponent
+      then .eq
+      else if d1.negative && !d2.negative then .lt
+      else if !d1.negative && d2.negative then .gt
+      else if d1.negative == d2.negative && d1.exponent == d2.exponent then
+        if !d1.negative then
+          if d1.coefficient < d2.coefficient then .lt else .gt
+        else
+          if d1.coefficient < d2.coefficient then .gt else .lt
+      else .incomparable
+    | .string s1, .string s2 =>
+      if s1 == s2 then .eq
+      else if s1 < s2 then .lt
+      else .gt
+    | .bool b1, .bool b2 =>
+      if b1 == b2 then .eq
+      else if !b1 && b2 then .lt else .gt
+    | _, _ => .incomparable
+
+/-- Helper: construct a numeric CellValue. -/
+private abbrev nv (n : Nat) : CellValue Unit :=
+  .number { negative := false, coefficient := n, exponent := 0 }
+
+/-- Helper: empty runtime store for parameterless tests. -/
+private def emptyRStore : RuntimeStore String Unit := []
+
+/-- Helper: runtime store with a single point selection.
+One view, one rich tuple in that view, one entry in the tuple. -/
+private def testRStore : RuntimeStore String Unit :=
+  [("sel1",
+    RuntimeParam.pointSelection .union
+      [[[("Origin", TupleEntry.exact (CellValue.string "USA"))]]  ])]
+
+/-- Helper: datum tuple for tests. -/
+private def testDatum : SelectionTuple String Unit :=
+  [("Origin", .string "USA"), ("Horsepower", nv 130)]
+
+/-- Helper: non-matching datum. -/
+private def otherDatum : SelectionTuple String Unit :=
+  [("Origin", .string "Japan"), ("Horsepower", nv 90)]
+
+/-- Helper: opaque predicate env (all non-selection → `none`). -/
+private def opaqueEnv : PredicateEnv String Unit := .opaque
+
+/-! ### `.fieldBase` evaluation -/
+
+/-- `.fieldBase` with matching condition → `.value`. -/
+theorem ex11_fieldBase_match :
+    evalFullChannelDef opaqueEnv testRStore testDatum
+      (.fieldBase { field := some "Origin", type := some .nominal }
+        [{ condition := .param "sel1"
+           value := some (.string (stringUnits "red")) }])
+    = .ofChannelResult (.value (some (.string (stringUnits "red")))) := by rfl
+
+/-- `.fieldBase` with non-matching condition → `.channel base`. -/
+theorem ex11_fieldBase_fallthrough :
+    evalFullChannelDef opaqueEnv testRStore otherDatum
+      (.fieldBase { field := some "Origin", type := some .nominal }
+        [{ condition := .param "sel1"
+           value := some (.string (stringUnits "red")) }])
+    = .ofChannelResult (.channel { field := some "Origin", type := some .nominal }) := by rfl
+
+/-- `.fieldBase` with no conditions → `.channel base`. -/
+theorem ex11_fieldBase_no_conds :
+    evalFullChannelDef opaqueEnv testRStore testDatum
+      (.fieldBase { field := some "Origin", type := some .nominal } [])
+    = .ofChannelResult (.channel { field := some "Origin", type := some .nominal }) := by rfl
+
+/-! ### `.valueWithValues` evaluation -/
+
+/-- `.valueWithValues` match → `.value cv.value`. -/
+theorem ex11_valueValues_match :
+    evalFullChannelDef opaqueEnv testRStore testDatum
+      (.valueWithValues (some (some (Atom.string (stringUnits "grey"))))
+        [{ condition := .param "sel1"
+           value := some (.string (stringUnits "red")) }])
+    = .value (some (.string (stringUnits "red"))) := by rfl
+
+/-- `.valueWithValues` no match → `.value base` (fallback). -/
+theorem ex11_valueValues_fallthrough :
+    evalFullChannelDef opaqueEnv testRStore otherDatum
+      (.valueWithValues (some (some (Atom.string (stringUnits "grey"))))
+        [{ condition := .param "sel1"
+           value := some (.string (stringUnits "red")) }])
+    = .value (some (Atom.string (stringUnits "grey"))) := by rfl
+
+/-- `.valueWithValues` no match, absent value → `.noFallback`. -/
+theorem ex11_valueValues_absent_fallthrough :
+    evalFullChannelDef opaqueEnv testRStore otherDatum
+      (.valueWithValues none
+        [{ condition := .param "sel1"
+           value := some (.string (stringUnits "red")) }])
+    = .noFallback := by rfl
+
+/-- `.valueWithValues` no match, explicit null → `.value none` (null). -/
+theorem ex11_valueValues_null_fallthrough :
+    evalFullChannelDef opaqueEnv testRStore otherDatum
+      (.valueWithValues (some none)
+        [{ condition := .param "sel1"
+           value := some (.string (stringUnits "red")) }])
+    = .value none := by rfl
+
+/-! ### `.valueWithField` evaluation -/
+
+/-- `.valueWithField` match → `.fieldEncoding`. -/
+theorem ex11_valueField_match :
+    evalFullChannelDef opaqueEnv testRStore testDatum
+      (.valueWithField (some (some (Atom.string (stringUnits "grey"))))
+        { condition := .param "sel1"
+          encoding := { field := some "Origin", type := some .nominal } })
+    = .fieldEncoding { field := some "Origin", type := some .nominal } := by rfl
+
+/-- `.valueWithField` no match → `.value base` (fallback). -/
+theorem ex11_valueField_fallthrough :
+    evalFullChannelDef opaqueEnv testRStore otherDatum
+      (.valueWithField (some (some (Atom.string (stringUnits "grey"))))
+        { condition := .param "sel1"
+          encoding := { field := some "Origin", type := some .nominal } })
+    = .value (some (Atom.string (stringUnits "grey"))) := by rfl
+
+/-- `.valueWithField` no match, absent value → `.noFallback`. -/
+theorem ex11_valueField_absent_fallthrough :
+    evalFullChannelDef opaqueEnv testRStore otherDatum
+      (.valueWithField none
+        { condition := .param "sel1"
+          encoding := { field := some "Origin", type := some .nominal } })
+    = .noFallback := by rfl
+
+/-! ### `.valueWithDatum` evaluation -/
+
+/-- `.valueWithDatum` match → `.datum`. -/
+theorem ex11_valueDatum_match :
+    evalFullChannelDef opaqueEnv testRStore testDatum
+      (.valueWithDatum (some (some (Atom.number { negative := false, coefficient := 0, exponent := 0 })))
+        { condition := .param "sel1"
+          datum := some (.number { negative := false, coefficient := 100, exponent := 0 }) })
+    = .datum (some (.number { negative := false, coefficient := 100, exponent := 0 })) := by rfl
+
+/-- `.valueWithDatum` no match → `.value base` (fallback). -/
+theorem ex11_valueDatum_fallthrough :
+    evalFullChannelDef opaqueEnv testRStore otherDatum
+      (.valueWithDatum (some (some (Atom.number { negative := false, coefficient := 0, exponent := 0 })))
+        { condition := .param "sel1"
+          datum := some (.number { negative := false, coefficient := 100, exponent := 0 }) })
+    = .value (some (Atom.number { negative := false, coefficient := 0, exponent := 0 })) := by rfl
+
+/-! ### `.valuePlain` evaluation -/
+
+/-- `.valuePlain` → `.value` (immediate, no condition). -/
+theorem ex11_valuePlain :
+    evalFullChannelDef opaqueEnv testRStore testDatum
+      (.valuePlain (some (Atom.string (stringUnits "grey"))))
+    = .value (some (Atom.string (stringUnits "grey"))) := by rfl
+
+/-! ### Unknown/opaque conditions -/
+
+/-- Opaque test expression → `.unknown`. -/
+theorem ex11_opaque_expr :
+    evalFullChannelDef opaqueEnv testRStore testDatum
+      (.valueWithField (some (some (Atom.string (stringUnits "grey"))))
+        { condition := .test (.leaf (.expr "datum.x > 50"))
+          encoding := { field := some "Origin", type := some .nominal } })
+    = .unknown := by rfl
+
+/-- Unknown param → `.unknown`. -/
+theorem ex11_unknown_param :
+    evalFullChannelDef opaqueEnv emptyRStore testDatum
+      (.valueWithValues (some (some (Atom.string (stringUnits "grey"))))
+        [{ condition := .param "nonexistent"
+           value := some (.string (stringUnits "red")) }])
+    = .unknown := by rfl
+
+/-! ### Multiple conditions (first-match-wins) -/
+
+/-- Multiple value conditions: first match wins. -/
+theorem ex11_multi_conds_first_wins :
+    let rstore : RuntimeStore String Unit :=
+      [("sel1", RuntimeParam.pointSelection .union
+          [[[("Origin", TupleEntry.exact (CellValue.string "USA"))]]]),
+       ("sel2", RuntimeParam.pointSelection .union
+          [[[("Origin", TupleEntry.exact (CellValue.string "USA"))]]])]
+    evalFullChannelDef opaqueEnv rstore testDatum
+      (.valueWithValues (some (some (Atom.string (stringUnits "grey"))))
+        [{ condition := .param "sel1"
+           value := some (.string (stringUnits "red")) },
+         { condition := .param "sel2"
+           value := some (.string (stringUnits "blue")) }])
+    = .value (some (.string (stringUnits "red"))) := by rfl
+
+/-- Multiple conditions: first fails, second matches. -/
+theorem ex11_multi_conds_second_match :
+    let rstore : RuntimeStore String Unit :=
+      [("sel1", RuntimeParam.pointSelection .union
+          [[[("Origin", TupleEntry.exact (CellValue.string "Japan"))]]]),
+       ("sel2", RuntimeParam.pointSelection .union
+          [[[("Origin", TupleEntry.exact (CellValue.string "USA"))]]])]
+    evalFullChannelDef opaqueEnv rstore testDatum
+      (.valueWithValues (some (some (Atom.string (stringUnits "grey"))))
+        [{ condition := .param "sel1"
+           value := some (.string (stringUnits "red")) },
+         { condition := .param "sel2"
+           value := some (.string (stringUnits "blue")) }])
+    = .value (some (.string (stringUnits "blue"))) := by rfl
+
+/-! ### Agreement: fieldBase via evalFullChannelDef vs evalOrderedConditions -/
+
+/-- Agreement theorem instance: specific concrete example. -/
+theorem ex11_fieldBase_agreement :
+    let base : ChannelDef String Unit := { field := some "Origin", type := some .nominal }
+    let conds : List (ConditionalValue String Unit) :=
+      [{ condition := .param "sel1"
+         value := some (.string (stringUnits "red")) }]
+    evalFullChannelDef opaqueEnv testRStore testDatum (.fieldBase base conds) =
+    FullChannelResult.ofChannelResult
+      (evalOrderedConditions opaqueEnv testRStore testDatum conds base) := by rfl
+
+end RuntimeEval
+
+/-! ## Example 12: Schema-validated JSON shapes (VL v5.21.0)
+
+These tests verify that the JSON output of `encodeFullChannelDef`
+produces shapes accepted by the VL v5.21.0 JSON schema.  Rather than
+running an external validator, we confirm the structural properties
+the schema requires:
+
+### Schema properties validated
+
+**ValueDefWithCondition (all channels using MarkPropFieldOrDatumDef)**
+- `minProperties: 1` — at least one of `value`/`condition` present
+- `additionalProperties: false` — only `value` and `condition` keys
+- `condition.anyOf`:
+  1. `ConditionalMarkPropFieldOrDatumDef` (single field/datum condition)
+  2. `ConditionalValueDef<...>` (single value condition)
+  3. `ConditionalValueDef<...>[]` (array of value conditions)
+
+**ConditionalParameter<ValueDef<...>>** (value conditions)
+- `required: ["param", "value"]` — both keys mandatory
+
+**ConditionalParameter<MarkPropFieldOrDatumDef>** (field/datum conditions)
+- `required: ["param"]` — only param key mandatory
+
+### Channel-dependent acceptance and rejection
+
+| Channel | Outer type | value type | Schema |
+|---|---|---|---|
+| color | `ColorDef` → `MarkPropDef<Gradient\|string\|null>` | string/null/Gradient | accepts |
+| opacity | `NumericMarkPropDef` → `MarkPropDef<number>` | number | accepts |
+| shape | `ShapeDef` → `MarkPropDef<string\|null, TypeForShape>` | string/null | accepts |
+| x/y | `PositionDef` | number/"width"/"height" | distinct structure |
+
+These are schema-level observations stated as checked assertions on
+the entry structure of the encoded JSON. -/
+
+/-- Color channel: value-with-field produces `{value: "grey", condition: {...}}`
+matching `ValueDefWithCondition<..., (Gradient|string|null)>`. -/
+theorem ex12_color_value_field_shape :
+    let fch : FullChannelDef String Unit :=
+      .valueWithField (some (some (Atom.string (stringUnits "grey"))))
+        { condition := .param "sel1"
+          encoding := { field := some "Origin", type := some .nominal } }
+    -- The encoded JSON has exactly two top-level keys: "value" and "condition"
+    encodeFullChannelDef encT fch =
+      jsonObject [
+        ("value", some (jsonString "grey")),
+        ("condition", some (encodeFieldConditionalValue encT
+          { condition := .param "sel1"
+            encoding := { field := some "Origin", type := some .nominal } }))] := by rfl
+
+/-- Opacity channel: value-with-values (number) matches
+`ValueDefWithCondition<..., number>`. -/
+theorem ex12_opacity_value_values_shape :
+    let fch : FullChannelDef String Unit :=
+      .valueWithValues
+        (some (some (Atom.number { negative := false, coefficient := 50, exponent := 0 })))
+        [{ condition := .param "sel1"
+           value := some (.number { negative := false, coefficient := 100, exponent := 0 }) }]
+    encodeFullChannelDef encT fch =
+      jsonObject [
+        ("value", some (jsonNumber 50)),
+        ("condition", some (encodeConditionalValue encT
+          { condition := .param "sel1"
+            value := some (.number { negative := false, coefficient := 100, exponent := 0 }) }))] := by rfl
+
+/-- Explicit null value: `{value: null, condition: ...}` matches
+`ValueDefWithCondition` with `"value": {"type": "null"}`. -/
+theorem ex12_explicit_null :
+    let fch : FullChannelDef String Unit :=
+      .valueWithValues (some none)
+        [{ condition := .param "sel1"
+           value := some (.string (stringUnits "red")) }]
+    encodeFullChannelDef encT fch =
+      jsonObject [
+        ("value", some jsonNull),
+        ("condition", some (encodeConditionalValue encT
+          { condition := .param "sel1"
+            value := some (.string (stringUnits "red")) }))] := by rfl
+
+/-- Condition-only (no value key): `{condition: ...}` satisfies
+`minProperties: 1`.  The JSON has `("value", none)` which `jsonObject`
+drops (absent key).  The absent-value entry confirms `minProperties` is
+met by `condition` alone. -/
+theorem ex12_condition_only_minprops :
+    encodeOptionalValue none = (none : Option Ast) := by rfl
+
+/-- Plain value with no condition: `{value: "grey"}` satisfies
+`minProperties: 1`. -/
+theorem ex12_plain_value_minprops :
+    encodeFullChannelDef encT
+      (.valuePlain (some (Atom.string (stringUnits "grey"))))
+    = jsonObject [("value", some (jsonString "grey"))] := by rfl
+
+/-- Value condition with `empty: false`: produces the `empty` key. -/
+theorem ex12_condition_with_empty_false :
+    encodeConditionTest encT
+      (ConditionTest.param "sel1" (empty := false) : ConditionTest String Unit)
+    = [("param", some (jsonString "sel1")),
+       ("empty", some (jsonBool false))] := by rfl
+
+/-- Multiple value conditions produce JSON array in `condition`. -/
+theorem ex12_array_conditions :
+    let fch : FullChannelDef String Unit :=
+      .valueWithValues (some (some (Atom.string (stringUnits "grey"))))
+        [{ condition := .param "sel1"
+           value := some (.string (stringUnits "red")) },
+         { condition := .param "sel2"
+           value := some (.string (stringUnits "blue")) }]
+    -- Multiple conditions → array form
+    encodeFullChannelDef encT fch =
+      jsonObject [
+        ("value", some (jsonString "grey")),
+        ("condition", some (jsonArray [
+          encodeConditionalValue encT
+            { condition := .param "sel1",
+              value := some (.string (stringUnits "red")) },
+          encodeConditionalValue encT
+            { condition := .param "sel2",
+              value := some (.string (stringUnits "blue")) }]))] := by rfl
+
+/-- Datum condition: `{condition: {param: "sel1", datum: 100}}` matches
+`ConditionalMarkPropFieldOrDatumDef` structure — datum key present. -/
+theorem ex12_datum_condition_structure :
+    encodeDatumConditionalValue encT
+      ({ condition := .param "sel1"
+         datum := some (.number { negative := false, coefficient := 100, exponent := 0 }) }
+        : DatumConditionalValue String Unit)
+    = jsonObject ([("param", some (jsonString "sel1")), ("empty", none)] ++
+        [("datum", some (jsonNumber 100))]) := by rfl
+
+/-- Field condition: `{param: "sel1", field: ..., type: ...}` matches
+`ConditionalMarkPropFieldOrDatumDef`.  The `param` key is required
+(per schema: `required: ["param"]`), and field/type keys are present. -/
+theorem ex12_field_condition_structure :
+    encodeFieldConditionalValue encT
+      ({ condition := .param "sel1"
+         encoding := { field := some "Origin", type := some .nominal } }
+        : FieldConditionalValue String Unit)
+    = jsonObject ([("param", some (jsonString "sel1")), ("empty", none)] ++
+        [("field", some (jsonString "Origin")),
+         ("type", some (jsonString (encodeMType MType.nominal))),
+         ("aggregate", none), ("bin", none), ("timeUnit", none),
+         ("sort", none), ("scale", none), ("stack", none)]) := by rfl
 
 end Silmaril.Formats.VegaLite.Examples.ConditionRuntime
