@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Feather.V1.Category.Defs
 import Silmaril.Proofs.Formats.Feather.V1.Category
 import Silmaril.Proofs.Formats.Feather.V1.CategoryOfPlain
+import Silmaril.Proofs.Formats.Feather.V1.CategoryComplete
 
 public section
 
@@ -57,5 +58,27 @@ theorem metadata_of_plain {input : KBytes} {framing : LegacyFraming input} {tabl
     (plain : Metadata.MetadataAt framing table) :
     MetadataAt framing table (table.columns.map fun _ => .plain) :=
   Proofs.Formats.Feather.V1.CategoryOfPlain.metadata plain
+
+/-- The metadata reader is complete: every witness of the declarative metadata
+relation is its output. -/
+theorem readMetadata_complete {input : KBytes} {framing : LegacyFraming input} {table : Table}
+    {kinds : List Kind} (rel : MetadataAt framing table kinds) :
+    readMetadata framing = .ok (table, kinds) :=
+  Proofs.Formats.Feather.V1.CategoryComplete.readMetadata_complete rel
+
+theorem readMetadata_ok_iff {input : KBytes} (framing : LegacyFraming input) (table : Table)
+    (kinds : List Kind) :
+    readMetadata framing = .ok (table, kinds) ↔ MetadataAt framing table kinds :=
+  ⟨readMetadata_sound, readMetadata_complete⟩
+
+/-- For a fixed framing, the metadata bytes determine the table and the
+per-column kinds. -/
+theorem MetadataAt.unique {input : KBytes} {framing : LegacyFraming input}
+    {table table' : Table} {kinds kinds' : List Kind}
+    (rel : MetadataAt framing table kinds) (rel' : MetadataAt framing table' kinds') :
+    table = table' ∧ kinds = kinds' := by
+  have h := (readMetadata_complete rel).symm.trans (readMetadata_complete rel')
+  simp only [Except.ok.injEq, Prod.mk.injEq] at h
+  exact h
 
 end Silmaril.Formats.Feather.V1.Category

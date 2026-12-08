@@ -36,4 +36,17 @@ theorem MetadataAt.unique {input : KBytes} {framing : LegacyFraming input} {tabl
   Except.ok.inj (((readTableMetadata_ok_iff framing table).mpr rel).symm.trans
     ((readTableMetadata_ok_iff framing table').mpr rel'))
 
+/-- Two framings of the same bytes agree on the metadata position and length,
+and their metadata bytes have the same contents. (They may differ in how the
+`KBytes` tree is built; the relations are stated for one fixed framing.) -/
+theorem LegacyFraming.layout_unique {input : KBytes} (framing framing' : LegacyFraming input) :
+    framing.metadataStart = framing'.metadataStart ∧
+      framing.metadataLength = framing'.metadataLength ∧
+      framing.metadataBytes.toList = framing'.metadataBytes.toList := by
+  have length : framing.metadataLength = framing'.metadataLength :=
+    framing.metadataLengthWord.symm.trans framing'.metadataLengthWord
+  have start : framing.metadataStart = framing'.metadataStart := by
+    have := framing.metadataBounds; have := framing'.metadataBounds; omega
+  exact ⟨start, length, by rw [framing.metadataExact, framing'.metadataExact, start, length]⟩
+
 end Silmaril.Formats.Feather.V1.Metadata

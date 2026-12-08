@@ -356,7 +356,14 @@ directly after them.
   the levels array stay in the relation's `kinds` index; the table view does
   not show them.
 
-`readMetadata` and `readFile` are proved sound. The PyArrow 26.0.1 fixture
+`readMetadata` and `readFile` are proved sound. `readMetadata` is also
+complete (`readMetadata_complete`, `readMetadata_ok_iff`). So for a fixed
+framing, `MetadataAt` determines the table and the per-column kinds
+(`MetadataAt.unique`). Two framings of the same bytes agree on the metadata
+position, length and contents (`Metadata.LegacyFraming.layout_unique`). The
+relations are stated for one fixed framing.
+
+The PyArrow 26.0.1 fixture
 [`category-utf8.feather`](../../tests/formats/feather-v1/category-utf8.feather)
 has a kernel-checked witness with exactly
 `kinds = [category ⟨utf8 levels at 40, length 3, 32 bytes⟩, ordered = false]`
@@ -646,7 +653,7 @@ to `Lz4.readFile` is not proved yet.
 | V1 `FEA1` framing: magic, metadata length trailer, bounds | [feather.cc][v1cc] | Proof | `V1.LegacyFraming`; fixture framing by `decide` |
 | V1 `CTable`/`Column`/`PrimitiveArray` from the metadata bytes; vector order | [feather.fbs][v1fbs] | Proof | `Metadata.MetadataAt`, `readTableMetadata_ok_iff`, fixture `fixture_metadata` |
 | V1 signed scalars are non-negative | [feather.fbs][v1fbs] | Proof | `NonnegativeField`; negative `num_rows` mutation has no `MetadataAt` |
-| V1 CATEGORY columns: union tag 1, `CategoryMetadata` (levels, `ordered`), signed `INT8`/`INT16`/`INT32`/`INT64` indices, nullable, `utf8` levels after the indices | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, metadata and checker soundness, fixture with physical kinds), checker rejection of a malformed tag-2 value and of tag 5 | `V1.Category.Wire`, `readMetadata_sound`, `readFile_sound`, `Category.Examples.fixture_wire`, `timestampTag_rejected`, `unknownTag_rejected` |
+| V1 CATEGORY columns: union tag 1, `CategoryMetadata` (levels, `ordered`), signed `INT8`/`INT16`/`INT32`/`INT64` indices, nullable, `utf8` levels after the indices | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (relation, metadata soundness and completeness, metadata uniqueness for a fixed framing, checker soundness, fixture with physical kinds), checker rejection of a malformed tag-2 value and of tag 5 | `V1.Category.Wire`, `readMetadata_sound`, `readMetadata_ok_iff`, `MetadataAt.unique`, `readFile_sound`, `Category.Examples.fixture_wire`, `timestampTag_rejected`, `unknownTag_rejected` |
 | V1 timestamp, date and time union metadata (`unit`, `timezone`) with raw stored `INT64`/`INT32` cells, writer's stored types, `time32` units only | [feather.fbs][v1fbs], [feather.cc][v1cc] | Proof (metadata and checker soundness, fixture with UTC and naive timestamps, date and time); no logical conversion | `Category.TemporalTable`, `Physical.ColumnWire.temporal`, `Physical.TemporalExamples.fixture_wire` |
 | V1 CATEGORY with unsigned indices, non-`utf8` levels, null levels or other placements; explicit `NONE` in the PLAIN and INT32 subprofiles; temporal columns in the CATEGORY profile | [feather.fbs][v1fbs] | Unsupported | the `Category` profile restrictions |
 | V1 null-free PLAIN `int32` buffers, canonical writer layout | [feather.cc][v1cc] | Proof | `Int32.Wire`, `readPlainInt32_eq_ok_iff`, `fixture_wire_explicit` |
