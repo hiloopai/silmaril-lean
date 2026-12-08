@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Compile.Binary.CoreGrammar.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Binary.Decode.Readback.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Encodes.Thms
+public import Silmaril.Wasm.Binaryen.Exe.EncodeBaseSound
 
 @[expose] public section
 
@@ -103,6 +104,63 @@ theorem bt_case {F : Forms} {bt : Option (BlockType Spelling.binary)} {t : Silma
     · exact ⟨[0x7D], emits_byte 0x7D, .value (.num .f32)⟩
     · exact ⟨[0x7C], emits_byte 0x7C, .value (.num .f64)⟩
 
+theorem sleb_eq_encS (i : Int) : Binary.sleb i = Silmaril.Wasm.Binaryen.Exe.encS i := by
+  induction h : i.natAbs using Nat.strongRecOn generalizing i with
+  | _ n ih =>
+    rw [Binary.sleb, Silmaril.Wasm.Binaryen.Exe.encS]
+    split <;> rename_i hs
+    · simp
+    · rw [ih (i / 128).natAbs (by omega) (i / 128) rfl]
+      congr 1
+      have : 0 ≤ i % 128 := Int.emod_nonneg _ (by decide)
+      show (128 + (i % 128).toNat).toUInt8 = UInt8.ofNat (i % 128 + 128).toNat
+      have e : (i % 128 + 128).toNat = 128 + (i % 128).toNat := by omega
+      rw [e]
+
+theorem signedOf_range {N b : Nat} (hN : 0 < N) (hb : b < 2 ^ N) :
+    -(2 ^ (N - 1) : Int) ≤ Binary.signedOf N b ∧ Binary.signedOf N b < 2 ^ (N - 1) := by
+  obtain ⟨P, hP⟩ : ∃ P, 2 ^ (N - 1) = P := ⟨_, rfl⟩
+  have h2 : (2 : Nat) ^ N = 2 * P := by
+    rw [← hP, ← Nat.pow_succ']; congr 1; omega
+  have hc : ((2 : Int) ^ (N - 1)) = (P : Int) := by rw [← hP]; push_cast; rfl
+  have hc2 : ((2 : Int) ^ N) = 2 * (P : Int) := by exact_mod_cast h2
+  unfold Binary.signedOf
+  rw [hP] at *
+  split <;> rename_i h <;> simp only [hc, hc2] <;> constructor <;> omega
+
+theorem ofInt_signedOf {N b : Nat} (hb : b < 2 ^ N) :
+    BitVec.ofInt N (Binary.signedOf N b) = BitVec.ofNat N b := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ofInt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hb]
+  obtain ⟨M, hM⟩ : ∃ M, 2 ^ N = M := ⟨_, rfl⟩
+  have hMi : ((2 : Int) ^ N) = (M : Int) := by rw [← hM]; push_cast; rfl
+  rw [hM] at hb ⊢
+  have hlt : (b : Int) < M := by exact_mod_cast hb
+  unfold Binary.signedOf
+  split
+  · rw [Int.emod_eq_of_lt (by omega) hlt]; simp
+  · rw [hMi, show ((b : Int) - M) = b + (M : Int) * (-1) by omega, Int.add_mul_emod_self_left,
+      Int.emod_eq_of_lt (by omega) hlt]
+    simp
+
+theorem toBitVec_ofNat32 (b : UInt32) : BitVec.ofNat 32 b.toNat = b.toBitVec := by
+  apply BitVec.eq_of_toNat_eq; simp
+
+theorem toBitVec_ofNat64 (b : UInt64) : BitVec.ofNat 64 b.toNat = b.toBitVec := by
+  apply BitVec.eq_of_toNat_eq; simp
+
+/-- A signed constant: the writer's `sN` and the Core `iN` production at its bit pattern. -/
+theorem const_case {N b : Nat} {w : String} (hN : 0 < N) (hb : b < 2 ^ N) :
+    Emits (Binary.sN N (Binary.signedOf N b) w) (Silmaril.Wasm.Binaryen.Exe.encS (Binary.signedOf N b)) ∧
+      Silmaril.Wasm.Binary.IN N (Silmaril.Wasm.Binaryen.Exe.encS (Binary.signedOf N b)) (BitVec.ofNat N b) := by
+  obtain ⟨h1, h2⟩ := signedOf_range hN hb
+  refine ⟨?_, ?_⟩
+  · intro s
+    simp only [Binary.sN, Binary.sN?, h1, h2, and_self, ↓reduceIte, sleb_eq_encS]
+    rfl
+  · have := Silmaril.Wasm.Binary.IN.mk (Silmaril.Wasm.Binaryen.Exe.encS_sound h1 h2 hN)
+    rwa [ofInt_signedOf hb] at this
+
 open Silmaril.Wasm.Binary.Core in
 /-- An index instruction: an opcode byte and a `u32`. -/
 theorem idx_instr {F : Forms} {k : Silmaril.Wasm.IndexKind} {op : Nat} {w w' : String} {x : Nat}
@@ -198,6 +256,16 @@ theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
     cases h; exact ⟨[0x1A], emits_byte 0x1A, .plain .rx1A⟩
   | .return, _, ci, h => by
     cases h; exact ⟨[0x0F], emits_byte 0x0F, .plain .rx0F⟩
+  | .const (.i32 b), _, ci, h => by
+    cases h
+    obtain ⟨he, hg⟩ := const_case (N := 32) (w := "i32 constant") (by decide) b.toNat_lt
+    refine ⟨_, ?_, Silmaril.Wasm.Binary.Core.Instr.i32Const (toBitVec_ofNat32 b ▸ hg)⟩
+    simp only [Binary.instr]; exact emits_bind (emits_byte 0x41) he
+  | .const (.i64 b), _, ci, h => by
+    cases h
+    obtain ⟨he, hg⟩ := const_case (N := 64) (w := "i64 constant") (by decide) b.toNat_lt
+    refine ⟨_, ?_, Silmaril.Wasm.Binary.Core.Instr.i64Const (toBitVec_ofNat64 b ▸ hg)⟩
+    simp only [Binary.instr]; exact emits_bind (emits_byte 0x42) he
   | .binOp op, _, ci, h => by
     cases h
     have he : Emits (Binary.instr (.binOp op)) [(Binary.binOpCode op).toUInt8] := by
@@ -288,7 +356,8 @@ theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
   | .arrayInitElem _ _, hf, _, _
   | .refI31, hf, _, _
   | .i31Get _, hf, _, _
-  | .const _, hf, _, _
+  | .const (.f32 _), hf, _, _
+  | .const (.f64 _), hf, _, _
   | .add128, hf, _, _
   | .sub128, hf, _, _
   | .mulWide _, hf, _, _

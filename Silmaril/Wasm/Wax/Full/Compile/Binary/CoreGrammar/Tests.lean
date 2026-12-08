@@ -36,4 +36,16 @@ theorem grammar_body1 : ∃ is b, Decode.Emits (Binary.expr body1) b ∧
   obtain ⟨b, he, hg⟩ := expr_core frag_body1 h
   exact ⟨is, b, he, hg⟩
 
+/-- Constants, including the all-ones `i32` pattern (signed `-1`) and an `i64` above `2 ^ 63`. -/
+def body2 : List BInstr :=
+  [.const (.i32 0xFFFFFFFF), .const (.i32 64), .binOp (.i32 .add), .drop,
+   .const (.i64 0x8000000000000001), .drop]
+
+theorem frag_body2 : Frag.list body2 = true := by decide
+
+theorem grammar_body2 : ∃ is b, Decode.Emits (Binary.expr body2) b ∧
+    Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all b is := by
+  obtain ⟨b, he, hg⟩ := expr_core (is := _) frag_body2 rfl
+  exact ⟨_, b, he, hg⟩
+
 end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar.Tests
