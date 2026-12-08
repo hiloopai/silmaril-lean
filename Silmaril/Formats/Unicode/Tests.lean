@@ -6,6 +6,7 @@ public import Silmaril.Formats.Unicode.UTF32.Thms
 public import Silmaril.Formats.Unicode.WTF8.Thms
 public import Silmaril.Formats.Unicode.Compact.Thms
 public import Silmaril.Formats.Unicode.Punycode.Thms
+public import Silmaril.Formats.Unicode.TextDecoder.Thms
 
 /-!
 # Unicode encodings: pinned test vectors
@@ -229,6 +230,33 @@ example : Punycode.encodeChars ['b', 'ü', 'c', 'h', 'e', 'r'] =
   decide +kernel
 example : Punycode.decodeChars? ['b', 'c', 'h', 'e', 'r', '-', 'k', 'v', 'a'] =
     some ['b', 'ü', 'c', 'h', 'e', 'r'] := by decide +kernel
+
+/-! ### As `Formats.TextDecoder` decoders -/
+
+section Decoders
+open Silmaril.Formats.Unicode.Decoders
+
+/-- D98: under the UTF-16 scheme `FF FE` is a mark and is removed; under UTF-16LE (and the
+foundation's `utf16Dec false`) it is the text `U+FEFF`. -/
+example : (utf16SchemeDec [0xFF, 0xFE, 0x41, 0x00]).map String.toList = some ['A'] := by
+  decide +kernel
+example : (utf16BytesDec .little [0xFF, 0xFE, 0x41, 0x00]).map String.toList =
+    some [ch 0xFEFF, 'A'] := by decide +kernel
+/-- D101: a big-endian UTF-32 mark. -/
+example : (utf32SchemeDec [0x00, 0x00, 0xFE, 0xFF, 0x00, 0x00, 0x00, 0x41]).map String.toList =
+    some ['A'] := by decide +kernel
+/-- An encoded lone surrogate: rejected by strict UTF-8, `U+FFFD` under lossy WTF-8. -/
+example : utf8StrictDec [0xED, 0xA0, 0x80] = none := by decide +kernel
+example : (wtf8LossyDec [0xED, 0xA0, 0x80]).map String.toList = some [ch 0xFFFD] := by
+  decide +kernel
+/-- Codeword decoders: exactly one codeword (Table 3-4, `U+10302`). -/
+example : utf8Codeword [0xF0, 0x90, 0x8C, 0x82] = some (ch 0x10302) := by decide +kernel
+example : utf8Codeword [0xF0, 0x90, 0x8C, 0x82, 0x41] = none := by decide +kernel
+example : utf16Codeword [0xD800, 0xDF02] = some (ch 0x10302) := by decide +kernel
+example : utf16Codeword [0xD800] = none := by decide +kernel
+example : utf32UnitDec.dec (0xD800 : UInt32) = none := by decide +kernel
+
+end Decoders
 
 end Silmaril.Formats.Unicode.Tests
 
