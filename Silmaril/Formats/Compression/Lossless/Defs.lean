@@ -1,5 +1,7 @@
 module
 
+public import Silmaril.Formats.Compression.Lossless.Rel.Defs
+
 /-! # Finite codec tables: ids to decoder-independent extensions
 
 A **codec extension** relates stored bytes to the plain bytes they denote. It
@@ -34,8 +36,8 @@ some stored form under `id`. It is monotone in the table and antitone in `n`. -/
 
 namespace Silmaril.Formats.Compression.Lossless
 
-/-- Stored bytes related to the plain bytes they denote. -/
-abbrev Extension := List UInt8 → List UInt8 → Prop
+/-- Stored bytes related to the plain bytes they denote: the byte instance of `Rel`. -/
+abbrev Extension := Rel Bytes
 
 namespace Extension
 

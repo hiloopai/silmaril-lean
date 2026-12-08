@@ -692,6 +692,19 @@ theorem effect_conditionalAssert {scope : Source.Scope} (space : Namespace) (con
       (⟨(checked.map fun _ => none).mapError ModuleFailure.ofCall, [], none⟩, context.heap) := by
   simp only [effect, scalarBinding, assertOperand, evaluateScalar_conditionalResult]
 
+theorem nullaryInvocation_uncaptured (space : Namespace) (context : CallContext) (closure : Function)
+    (unowned : context.frameBuiltins = none) :
+    nullaryInvocation space context closure = callbackInvocation space context.heap closure := by
+  simp [nullaryInvocation, unowned]
+
+/-- A module binding wins; on its absence the raw function lookup cannot
+consult the ambient Seeded builtin table. -/
+theorem nullaryInvocation_capturedGlobals (space : Namespace) (context : CallContext) (closure : Function)
+    (owner : Core.Module.Dictionary.Object) (captured : context.frameBuiltins = some owner) (name : String) :
+    (nullaryInvocation space context closure).globals name =
+      (capturedNativeRead space context.heap owner name).toOption.bind ordinaryValue? := by
+  simp [nullaryInvocation, captured, Core.Module.Functions.Session.prepareCall]
+
 theorem callback_path (space : Namespace) (context : CallContext) (closure : Function) :
     let invocation := callbackInvocation space context.heap closure
     let (events, residual) := invocation.runPrefix context.table context.fuel
@@ -706,7 +719,7 @@ theorem callback_delivers {space : Namespace} {expectation : Expectation}
       Delivers expectation inner observation.result ∧
         observation.caught = expectation.caught? inner ∧ residual = heap := by
   cases observation
-  simp [observeCallback, Expectation.delivers_iff.symm, eq_comm, and_assoc]
+  simp [observeCallback, observeCallbackWith, Expectation.delivers_iff.symm, eq_comm, and_assoc]
 
 theorem invokeCall_published {space : Namespace} {context : CallContext} {closure : Function}
     (expectation : Expectation)
@@ -1028,13 +1041,13 @@ theorem run_directDiscard {scope : Source.Scope} {space : Namespace} {context : 
     (admitted : context.acceptsPublishedCall closure = true)
     (nonTuple : capturedTupleFlat context name = false) :
     runInstructionsIn space context (.call .discard name [] :: rest) =
-      let invocation := callbackInvocation space context.heap closure
+      let invocation := nullaryInvocation space context closure
       match (invocation.runPrefix context.table context.fuel).2.state with
       | .finished heap (.ok value) =>
         let tail := runInstructionsIn (applyGlobalWrites space heap) { context with heap := heap.clearGlobalWrites } rest
         { tail with calls := ⟨name, ⟨.ok (seededValue value), none⟩⟩ :: tail.calls }
       | .finished heap (.error error) =>
-        let failure := callbackError (applyGlobalWrites space heap) error
+        let failure := nullaryError space context heap error
         ⟨applyGlobalWrites space heap, .error (.ofCall failure), [⟨name, ⟨.error failure, none⟩⟩], heap.clearGlobalWrites, Core.Module.ListHeap.empty⟩
       | .faulted heap _ fault => ⟨applyGlobalWrites space heap, .error (.directCallFault fault), [], heap.clearGlobalWrites, Core.Module.ListHeap.empty⟩
       | .running heap .. | .delivering heap .. | .receiving heap .. =>

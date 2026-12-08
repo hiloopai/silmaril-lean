@@ -92,6 +92,11 @@ def XEvent.thread {Tid : Type} : XEvent Tid → Tid
   | .rmw t _ _ _ => t
   | .fence t => t
 
+/-- Whether an event is a fence. -/
+def XEvent.isFence {Tid : Type} : XEvent Tid → Bool
+  | .fence _ => true
+  | _ => false
+
 /-- Byte-granular TSO state. Buffers are oldest first. -/
 structure XState (Tid : Type) where
   memory : Mem

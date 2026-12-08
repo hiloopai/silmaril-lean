@@ -506,14 +506,18 @@ def callbackError (space : Namespace) (error : Core.Closure.RuntimeError) : Fail
 
 /-- Deliver only a completed ordinary callback to the existing expectation.
 All ordinary states carry the exact heap at that point in execution. -/
-def observeCallback (space : Namespace) (expectation : Expectation) :
+def observeCallbackWith (classify : Heap → Core.Closure.RuntimeError → Failure) (expectation : Expectation) :
     Core.Closure.Executor.State → Except ModuleFailure CallObservation × Heap
   | .finished heap result =>
-    let inner := (result.map seededValue).mapError (callbackError (applyGlobalWrites space heap))
+    let inner := (result.map seededValue).mapError (classify heap)
     (.ok ⟨expectation.deliver inner, expectation.caught? inner⟩, heap)
   | .faulted heap _ fault => (.error (.callbackFault fault), heap)
   | .running heap .. | .delivering heap .. | .receiving heap .. =>
     (.error .callbackFuelExhausted, heap)
+
+def observeCallback (space : Namespace) (expectation : Expectation) :
+    Core.Closure.Executor.State → Except ModuleFailure CallObservation × Heap :=
+  observeCallbackWith (fun heap => callbackError (applyGlobalWrites space heap)) expectation
 
 structure CallContext where
   table : CodeTable
@@ -711,11 +715,6 @@ def CallContext.acceptsFactory (context : CallContext) (closure : Function) (ari
 
 def CallContext.acceptsEscapedArgument (context : CallContext) (closure : Function) (arity : Nat := 1) : Bool :=
   context.acceptsCallFrom context.escaped closure arity
-
-def invokeCallback (space : Namespace) (context : CallContext)
-    (expectation : Expectation) (closure : Function) : Except ModuleFailure CallObservation × Heap :=
-  let invocation := callbackInvocation space context.heap closure
-  observeCallback space expectation (invocation.runPrefix context.table context.fuel).2.state
 
 def functionGeneratorHandle (heap : Heap) : Value → Bool
   | .liveIterator id => match Core.Closure.Iterator.liveCursor? heap id with
@@ -933,16 +932,6 @@ def moduleSession (space : Namespace) (context : CallContext) : Core.Module.Func
     globals := generatorGlobals space context
     moduleGlobals := some (moduleNamespace space (builtinNames space context.frameBuiltins)) }
 
-def invokeCall (space : Namespace) (context : CallContext) (callee : Value) (arguments : List Value) :
-    Except ModuleFailure CallObservation × Heap :=
-  match Core.Module.SeededCall.Request.decode callee arguments with
-  | .expect expectation (.function closure) [] _ =>
-    if context.acceptsPublishedCall closure then invokeCallback space context expectation closure
-    else (.ok ⟨.error .unsupported, none⟩, context.heap)
-  | _ => let (result, heap) := invokeDescriptor context.heap callee arguments context.frameBuiltins
-          (generatorGlobals space context) context.table
-         (.ok result, heap)
-
 /-- Only a finished invocation issues a receipt. Faults and live prefixes
 carry the exact heap reached by ordinary execution. -/
 def capturedCallbackError (space : Namespace) (object : Core.Module.Dictionary.Object)
@@ -954,6 +943,50 @@ def capturedCallbackError (space : Namespace) (object : Core.Module.Dictionary.O
     | .ok binding => if (ordinaryValue? binding).isNone then .unsupported else .raised (.runtime error)
     | _ => .raised (.runtime error)
   | _ => callbackError space error
+
+def capturedFrameBuilder (heap : Heap) (object : Core.Module.Dictionary.Object) : Core.Closure.Class.Builder :=
+  match heap.namespaceDictionaryEntries? object with
+  | none => .unsupported
+  | some entries =>
+    match Core.Module.Dictionary.namespaceLookup entries (Core.Closure.Class.attributeKey "__build_class__") with
+    | none => .missing
+    | some .buildClass => .stock
+    | some (.atom _) => .nonCallable
+    | some _ => .unsupported
+
+/-- Enter the already selected nullary publication with the function frame's
+provider, not the provider used to prepare the module call. Non-projectable
+names are rejected by the terminal classifier rather than passed as `None`. -/
+def nullaryInvocation (space : Namespace) (context : CallContext) (closure : Function) :
+    Core.Module.Functions.Invocation :=
+  match context.frameBuiltins with
+  | none => callbackInvocation space context.heap closure
+  | some object =>
+    let session := { moduleSession space context with
+      globals := fun name => (capturedNativeRead space context.heap object name).toOption.bind ordinaryValue?
+      classBuilder := capturedFrameBuilder context.heap object }
+    session.prepareCall .discard (.literal (.function closure)) []
+
+def nullaryError (space : Namespace) (context : CallContext) (heap : Heap)
+    (error : Core.Closure.RuntimeError) : Failure :=
+  match context.frameBuiltins with
+  | none => callbackError (applyGlobalWrites space heap) error
+  | some object => capturedCallbackError space object heap error
+
+def invokeCallback (space : Namespace) (context : CallContext)
+    (expectation : Expectation) (closure : Function) : Except ModuleFailure CallObservation × Heap :=
+  let state := ((nullaryInvocation space context closure).runPrefix context.table context.fuel).2.state
+  observeCallbackWith (nullaryError space context) expectation state
+
+def invokeCall (space : Namespace) (context : CallContext) (callee : Value) (arguments : List Value) :
+    Except ModuleFailure CallObservation × Heap :=
+  match Core.Module.SeededCall.Request.decode callee arguments with
+  | .expect expectation (.function closure) [] _ =>
+    if context.acceptsPublishedCall closure then invokeCallback space context expectation closure
+    else (.ok ⟨.error .unsupported, none⟩, context.heap)
+  | _ => let (result, heap) := invokeDescriptor context.heap callee arguments context.frameBuiltins
+          (generatorGlobals space context) context.table
+         (.ok result, heap)
 
 def observeDirectCallWith (classify : Heap → Core.Closure.RuntimeError → Failure) :
     Core.Closure.Executor.State → Except ModuleFailure CallObservation × Heap
@@ -1240,8 +1273,8 @@ def invokeFlatCall (space : Namespace) (context : CallContext)
   match destination, callee, arguments with
   | .discard, .function closure, [] =>
     if context.acceptsPublishedCall closure then
-      let invocation := callbackInvocation space context.heap closure
-      observeDirectCall space (invocation.runPrefix context.table context.fuel).2.state
+      let invocation := nullaryInvocation space context closure
+      observeDirectCallWith (nullaryError space context) (invocation.runPrefix context.table context.fuel).2.state
     else (.ok ⟨.error .unsupported, none⟩, context.heap)
   | .bindGlobal _, .function closure, values =>
     match factoryOperands values with
