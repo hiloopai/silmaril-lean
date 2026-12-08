@@ -279,6 +279,8 @@ SQLITE_SEAM_CHECK_TARGETS := \
 	+Silmaril.Elf.Corpus.SqliteMutex.Checks \
 	+Silmaril.Machine.SQLite.CommandProcessor.Checks \
 	+Silmaril.Machine.SQLite.CommandProcessor.Execute.Checks \
+	+Silmaril.Machine.SQLite.Session.Thms \
+	+Silmaril.Machine.SQLite.Session.WriteAdapter.Checks \
 	+Silmaril.Elf.BindEq.Thms
 CHECK_TARGETS += $(SQLITE_SEAM_CHECK_TARGETS)
 
