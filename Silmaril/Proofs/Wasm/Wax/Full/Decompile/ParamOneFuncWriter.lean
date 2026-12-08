@@ -521,6 +521,30 @@ theorem emits_if {t e : List BInstr} {bt be : List UInt8}
     (emits_bind (emits_bind (emits_byte 0x05) he) (emits_byte 0x0B))))
   simpa using this
 
+theorem emits_localGet_lt {k : Nat} (hk : k < 128) :
+    Binary.Decode.Emits (Binary.instr (.localGet k)) [0x20, k.toUInt8] := by
+  have hu : Binary.uleb k = [k.toUInt8] := by rw [Binary.uleb]; simp [hk]
+  have hu32 := emits_u32 (n := k) "local index" (by omega)
+  rw [hu] at hu32
+  simp only [Binary.instr]
+  exact emits_bind (emits_byte 0x20) hu32
+
+theorem emits_expr {l : List BInstr} {b : List UInt8}
+    (h : Binary.Decode.Emits (Binary.instrs l) b) :
+    Binary.Decode.Emits (Binary.expr l) (b ++ [0x0B]) := by
+  unfold Binary.expr; exact emits_bind h (emits_byte 0x0B)
+
+theorem instrs_append_eq : ∀ (l₁ l₂ : List BInstr),
+    Binary.instrs (l₁ ++ l₂) = (do Binary.instrs l₁; Binary.instrs l₂)
+  | [], l₂ => by rw [List.nil_append, Binary.instrs, pure_bind]
+  | i :: is, l₂ => by
+    rw [List.cons_append, Binary.instrs, Binary.instrs, instrs_append_eq is l₂, bind_assoc]
+
+theorem emits_instrs_append {l₁ l₂ : List BInstr} {b₁ b₂ : List UInt8}
+    (h₁ : Binary.Decode.Emits (Binary.instrs l₁) b₁) (h₂ : Binary.Decode.Emits (Binary.instrs l₂) b₂) :
+    Binary.Decode.Emits (Binary.instrs (l₁ ++ l₂)) (b₁ ++ b₂) := by
+  rw [instrs_append_eq]; exact emits_bind h₁ h₂
+
 theorem emits_itBcode (c a b : BTree) :
     Binary.Decode.Emits (Binary.expr (itBcode c a b)) (itBodyBytes c a b) := by
   have ha := emits_bcode32_app a emits_instrs_nil
@@ -584,6 +608,26 @@ theorem localGet_gram (k : Fin 2) :
     rcases k with ⟨_ | _ | _, hk⟩ <;> first | rfl | omega
   refine Core.Instr.localGet (b := [k.val.toUInt8]) ?_
   unfold Index; rw [this]; exact hu
+
+theorem localGet_gram_lt {F : Forms} {k : Nat} (hk : k < 128) :
+    Core.Instr F [0x20, k.toUInt8] (.localGet ⟨Wax.Full.Decompile.Convert.idx k⟩) := by
+  have hu : U32 [k.toUInt8] k := by
+    have h := Wax.Full.Bridge.uleb_U32 (n := k) (by omega)
+    have he : Wax.Full.Binary.uleb k = [k.toUInt8] := by
+      rw [Wax.Full.Binary.uleb]; simp [hk]
+    rwa [he] at h
+  have : (⟨Wax.Full.Decompile.Convert.idx k⟩ : LocalIdx).toNat = k := by
+    show k % 2 ^ 32 = k; omega
+  refine Core.Instr.localGet (b := [k.toUInt8]) ?_
+  unfold Index; rw [this]; exact hu
+
+theorem binOp_gram_all {F : Forms} (o : IntBinOp) :
+    Core.Instr F [(Wax.Full.Binary.binOpCode (tnum .i32 o)).toUInt8] (.intBinOp .i32 o) := by
+  have h := Wax.Full.Bridge.binOp_encodes (F := F) (op := tnum .i32 o)
+    (bs := [(Wax.Full.Binary.binOpCode (tnum .i32 o)).toUInt8]) (by rfl)
+  have hc : Wax.Full.Bridge.toCoreBinOp (tnum .i32 o) = .intBinOp .i32 o := by
+    cases o <;> first | rfl | (rename_i s; cases s <;> rfl)
+  rwa [hc] at h
 
 theorem binOp_gram (o : IntBinOp) :
     Core.Instr Forms.all [(Wax.Full.Binary.binOpCode (tnum .i32 o)).toUInt8] (.intBinOp .i32 o) := by

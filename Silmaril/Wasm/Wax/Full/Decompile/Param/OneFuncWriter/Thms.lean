@@ -259,4 +259,77 @@ theorem compile_roundTrip_ite {c a b : BTree} (hr : iNoRot c a b = true)
         Silmaril.Wasm.Binary.Core.Decode.decodeModule bytes₀ :=
   Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.compile_roundTrip_ite hr hd hsz he
 
+/-! ## Writer and Core-grammar helpers for `i32` structured bodies
+
+These are the instruction-level facts used above, stated for any bodies. They are reusable by
+models with nested `block`/`if`. They cover only `local.get`, the `i32` binary operators, and
+`block` and `if … else …` with block type `i32`; they are not the bridge's general writer
+grammar. -/
+
+theorem emits_instrs_nil : Binary.Decode.Emits (Binary.instrs []) [] := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.emits_instrs_nil
+
+theorem emits_instrs_cons {i : Target.BInstr} {l : List Target.BInstr} {b₁ b₂ : List UInt8}
+    (h₁ : Binary.Decode.Emits (Binary.instr i) b₁) (h₂ : Binary.Decode.Emits (Binary.instrs l) b₂) :
+    Binary.Decode.Emits (Binary.instrs (i :: l)) (b₁ ++ b₂) := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.emits_instrs_cons h₁ h₂
+
+/-- `instrs` of a concatenation emits the two halves' bytes in turn. -/
+theorem emits_instrs_append {l₁ l₂ : List Target.BInstr} {b₁ b₂ : List UInt8}
+    (h₁ : Binary.Decode.Emits (Binary.instrs l₁) b₁) (h₂ : Binary.Decode.Emits (Binary.instrs l₂) b₂) :
+    Binary.Decode.Emits (Binary.instrs (l₁ ++ l₂)) (b₁ ++ b₂) := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.emits_instrs_append h₁ h₂
+
+theorem emits_expr {l : List Target.BInstr} {b : List UInt8}
+    (h : Binary.Decode.Emits (Binary.instrs l) b) :
+    Binary.Decode.Emits (Binary.expr l) (b ++ [0x0B]) := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.emits_expr h
+
+/-- What a writer emits is determined. -/
+theorem emits_det {e : Binary.Enc Unit} {b₁ b₂ : List UInt8} (h₁ : Binary.Decode.Emits e b₁)
+    (h₂ : Binary.Decode.Emits e b₂) : b₁ = b₂ := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.emits_det h₁ h₂
+
+theorem emits_localGet_lt {k : Nat} (hk : k < 128) :
+    Binary.Decode.Emits (Binary.instr (.localGet k)) [0x20, k.toUInt8] := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.emits_localGet_lt hk
+
+theorem emits_binOp (o : Silmaril.Wasm.IntBinOp) :
+    Binary.Decode.Emits (Binary.instr (.binOp (tnum .i32 o)))
+      [(Binary.binOpCode (tnum .i32 o)).toUInt8] := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.emits_binOp o
+
+theorem emits_block {body : List Target.BInstr} {bb : List UInt8}
+    (h : Binary.Decode.Emits (Binary.instrs body) bb) :
+    Binary.Decode.Emits (Binary.instr (.block () (some (.valType .i32)) body))
+      ([0x02, 0x7F] ++ bb ++ [0x0B]) := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.emits_block h
+
+/-- An `if` with a non-empty else branch writes `else`. -/
+theorem emits_if {t e : List Target.BInstr} {bt be : List UInt8}
+    (ht : Binary.Decode.Emits (Binary.instrs t) bt) (he : Binary.Decode.Emits (Binary.instrs e) be)
+    (hne : e.isEmpty = false) :
+    Binary.Decode.Emits (Binary.instr (.if () (some (.valType .i32)) t e))
+      ([0x04, 0x7F] ++ bt ++ [0x05] ++ be ++ [0x0B]) := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.emits_if ht he hne
+
+theorem hasHints_append (l₁ l₂ : List Target.BInstr) :
+    Binary.hasHints (l₁ ++ l₂) = (Binary.hasHints l₁ || Binary.hasHints l₂) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.hasHints_append l₁ l₂
+
+theorem attachList_append (hs : List (Nat × Target.Hints Nat)) (l₁ l₂ : List Target.BInstr)
+    (n : Nat) : (Target.attachList hs (l₁ ++ l₂) n).1 =
+      (Target.attachList hs l₁ n).1 ++
+        (Target.attachList hs l₂ (Target.attachList hs l₁ n).2).1 :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.attachList_append hs l₁ l₂ n
+
+theorem fits_append {l₁ l₂ : List Target.BInstr} (h₁ : Binary.Decode.Fits.instrs l₁)
+    (h₂ : Binary.Decode.Fits.instrs l₂) : Binary.Decode.Fits.instrs (l₁ ++ l₂) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.fits_append h₁ h₂
+
+theorem instrs_append {F : Silmaril.Wasm.Binary.Core.Forms} {b₁ b₂ : List UInt8}
+    {is₁ is₂ : List Silmaril.Wasm.Instr} (h₁ : Silmaril.Wasm.Binary.Core.Instrs F b₁ is₁)
+    (h₂ : Silmaril.Wasm.Binary.Core.Instrs F b₂ is₂) :
+    Silmaril.Wasm.Binary.Core.Instrs F (b₁ ++ b₂) (is₁ ++ is₂) := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.instrs_append h₁ h₂
+
+theorem localGet_gram_lt {F : Silmaril.Wasm.Binary.Core.Forms} {k : Nat} (hk : k < 128) :
+    Silmaril.Wasm.Binary.Core.Instr F [0x20, k.toUInt8] (.localGet ⟨Convert.idx k⟩) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.localGet_gram_lt hk
+
+/-- The `i32` operator opcodes, through the bridge's merged `binOp_encodes`. -/
+theorem binOp_gram_all {F : Silmaril.Wasm.Binary.Core.Forms} (o : Silmaril.Wasm.IntBinOp) :
+    Silmaril.Wasm.Binary.Core.Instr F [(Binary.binOpCode (tnum .i32 o)).toUInt8]
+      (.intBinOp .i32 o) := Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.binOp_gram_all o
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter
