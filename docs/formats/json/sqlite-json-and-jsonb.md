@@ -128,10 +128,14 @@ JSON and JSONB or between non-minimal and canonical JSONB headers:
   (which enforces unique matching keys, container match, and in-bounds indices),
   `SqlitePath.queryOnWireAst`, `JsonWire.Path.resolve`, `JsonPointer.resolve`, and `Jq.eval`
   all select `target`.
-- **End-relative path correspondence** (`SqlitePath.sqlitePath_and_jq_of_profile_resolve_some`):
+- **End-relative & typed `Jq.JqPath` correspondence**
+  (`SqlitePath.sqlitePath_and_jq_of_profile_resolve_some`,
+  `JsonQuery.jq_getPath_of_wirePath_reaches`, `JsonQuery.jq_getPath_of_readPath_resolve_some`):
   Whenever a `JsonPathProfile.SQLite` read path (including `$[#-d]`) admits and resolves to
-  `.ok (some target)` on a scalar-Unicode `JsonWire.Ast`, both `Sqlite.JsonPath` and `jq`
-  (`.[-d]`) select `target`.
+  `.ok (some target)` on a scalar-Unicode `JsonWire.Ast`, `Sqlite.JsonPath`, `Jq.eval`, and
+  typed `Jq.getPath` (`readPathToJqPath` / `jsonPathToJqPath`) all select `target` (while
+  still preserving each language's distinct null/missing/duplicate/error behavior outside the
+  common fragment).
 - **JSONB encode/decode/query commutation** (`Jsonb.query*OnJsonbBytes_encode`):
   For every `n : Sqlite.Jsonb.Node` with `n.WellFormed Sqlite.Jsonb.maxDepth`, querying
   `Sqlite.Jsonb.encode n` agrees with querying `n` directly across RFC 6901, SQLite JSON path,

@@ -937,6 +937,110 @@ theorem jq_eval_of_readPath_resolve_some
         rw [eval_foldl_readStep, hjqStep, Jq.Outcome.bind_pure_left]
         exact ih hchildSc hres
 
+/-! ## 8b. Typed `Jq.JqPath` / `Jq.getPath` correspondence -/
+
+private theorem jq_getPath_step_of_stepReaches
+    {root child : JsonWire.Ast JsonWire.Decimal} {step : JsonStep}
+    (hsc : AllKeysScalarUnicode root)
+    (hreach : JsonWire.Path.StepReaches root step child)
+    (rest : Jq.JqPath) :
+    Jq.getPath root (jsonStepToJqPathSeg step :: rest) = Jq.getPath child rest := by
+  cases hreach with
+  | index hget =>
+    rename_i items i
+    have hnotneg : ¬ (Int.ofNat i < 0) := Int.not_lt.mpr (Int.natCast_nonneg i)
+    have htoNat : (Int.ofNat i).toNat = i := rfl
+    simp only [jsonStepToJqPathSeg, Jq.getPath, Jq.JsonCarrier.view, Jq.indexInt,
+      hnotneg, ↓reduceIte, htoNat, hget]
+  | key hfilt =>
+    rename_i entries name units
+    have hlookup :
+        JsonPointer.lookupMembers
+          (entries.toEntries.map fun (k, v) => (Jq.unitsToStringLossy k, v)) name =
+        .unique child := by
+      unfold JsonPointer.lookupMembers
+      rw [filter_entries_scalarUnicode entries name hsc, hfilt]
+      rfl
+    simp only [jsonStepToJqPathSeg, Jq.getPath, Jq.indexField, Jq.JsonCarrier.view,
+      lookupMembers_unique_imp_lookupAssoc hlookup, Jq.Outcome.bind_pure_left]
+
+theorem jq_getPath_of_wirePath_reaches
+    {root target : JsonWire.Ast JsonWire.Decimal} {path : JsonPath}
+    (hsc : AllKeysScalarUnicode root)
+    (hreach : JsonWire.Path.Reaches root path target) :
+    Jq.getPath root (jsonPathToJqPath path) = Jq.Outcome.pure target := by
+  induction hreach with
+  | nil _ => rfl
+  | cons edge _ ih =>
+    rename_i r0 child t0 step rest
+    have hchildSc := (stepReaches_implies_pointer_and_jq hsc edge 0 Jq.Env.empty).1
+    simp only [jsonPathToJqPath, List.map_cons]
+    rw [jq_getPath_step_of_stepReaches hsc edge]
+    exact ih hchildSc
+
+private theorem jq_getPath_readStep_of_resolve_some
+    {root child : JsonWire.Ast JsonWire.Decimal} {rstep : JsonPathProfile.ReadStep}
+    (hsc : AllKeysScalarUnicode root)
+    (hres : JsonPathProfile.resolveStep root rstep = .ok (some child))
+    (rest : Jq.JqPath) :
+    Jq.getPath root (readStepToJqPathSeg rstep :: rest) = Jq.getPath child rest := by
+  cases rstep with
+  | absolute step =>
+    have hstep : RawJsonPath.resolveStepBy JsonWire.stringUnits
+        JsonWire.Path.LookupError.duplicateKey root step = .ok (some child) := by
+      simpa [JsonPathProfile.resolveStep, JsonWire.Path.resolveStep] using hres
+    have h1 : JsonWire.Path.resolve root [step] = .ok (some child) := by
+      simp [JsonWire.Path.resolve, RawJsonPath.resolveBy, hstep]
+    have hreaches := JsonWire.Path.resolve_eq_ok_some_iff.mp h1
+    cases hreaches with
+    | cons edge tail =>
+      cases tail
+      exact jq_getPath_step_of_stepReaches hsc edge rest
+  | fromEnd d =>
+    cases root with
+    | scalar _ => simp [JsonPathProfile.resolveStep] at hres
+    | map _ => simp [JsonPathProfile.resolveStep] at hres
+    | list elems =>
+      simp only [JsonPathProfile.resolveStep] at hres
+      split at hres
+      · rename_i hle
+        have hget : elems.toList[elems.toList.length - d.val]? = some child :=
+          Except.ok.inj hres
+        have hneg : (-Int.ofNat d.val) < 0 := by
+          rw [Int.ofNat_eq_natCast]; have := d.property; omega
+        have hnormNonneg : ¬ (Int.ofNat elems.toList.length + -Int.ofNat d.val < 0) := by
+          rw [Int.ofNat_eq_natCast, Int.ofNat_eq_natCast]; omega
+        have htoNat : (Int.ofNat elems.toList.length + -Int.ofNat d.val).toNat =
+            elems.toList.length - d.val := by
+          rw [Int.ofNat_eq_natCast, Int.ofNat_eq_natCast]; omega
+        simp only [readStepToJqPathSeg, Jq.getPath, Jq.JsonCarrier.view, Jq.indexInt,
+          hneg, ↓reduceIte, hnormNonneg, htoNat, hget]
+      · simp at hres
+
+theorem jq_getPath_of_readPath_resolve_some
+    {root target : JsonWire.Ast JsonWire.Decimal} {rpath : JsonPathProfile.ReadPath}
+    (hsc : AllKeysScalarUnicode root)
+    (hres : JsonPathProfile.resolve root rpath = .ok (some target)) :
+    Jq.getPath root (readPathToJqPath rpath) = Jq.Outcome.pure target := by
+  induction rpath generalizing root with
+  | nil =>
+    simp [JsonPathProfile.resolve] at hres
+    subst hres
+    rfl
+  | cons rstep rest ih =>
+    simp only [JsonPathProfile.resolve] at hres
+    cases hstep : JsonPathProfile.resolveStep root rstep with
+    | error e => simp [hstep] at hres
+    | ok opt =>
+      cases opt with
+      | none => simp [hstep] at hres
+      | some child =>
+        simp only [hstep] at hres
+        have hchildSc := (readStep_resolve_implies_jq hsc hstep Jq.Env.empty).1
+        simp only [readPathToJqPath, List.map_cons]
+        rw [jq_getPath_readStep_of_resolve_some hsc hstep]
+        exact ih hchildSc hres
+
 /-! ## 9. Encode / decode / query correspondence on RFC 8259 bytes -/
 
 theorem parseWireBytes_encode (a : JsonWire.Ast JsonWire.Decimal) :
