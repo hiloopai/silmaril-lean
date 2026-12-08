@@ -159,21 +159,6 @@ variable {V : Type} [JsonCarrier V]
 @[jq_eval] theorem eval_optional_step (env : Env V) (inner : Expr) (v : V) :
     eval env (.optional inner) v = (eval env inner v).suppressError := rfl
 
-@[jq_eval] theorem eval_tryCatch_none_step (env : Env V) (body : Expr) (v : V) :
-    eval env (.tryCatch body none) v =
-      let res := eval env body v
-      match res.error? with
-      | none => res
-      | some _ => Outcome.ok res.outputs := rfl
-
-@[jq_eval] theorem eval_tryCatch_some_step (env : Env V) (body h : Expr) (v : V) :
-    eval env (.tryCatch body (some h)) v =
-      let res := eval env body v
-      match res.error? with
-      | none => res
-      | some err =>
-        (Outcome.ok res.outputs).append (eval env h (JsonCarrier.mkString err.render)) := rfl
-
 @[jq_eval] theorem eval_array_none_step (env : Env V) (v : V) :
     eval env (.array none) v = Outcome.pure (JsonCarrier.mkArray []) := rfl
 
