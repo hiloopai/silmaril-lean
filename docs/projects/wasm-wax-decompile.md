@@ -2108,6 +2108,64 @@ the encoder's soundness (`encodeModule?_sound`). Not claimed:
 `OpTreeBytes.Tests` runs the encoder and the byte front end on complete enumerations, as
 executable regressions.
 
+### Every accepted byte encoding, from the Core round trip (`PipelineBytes`)
+
+`Silmaril.Wasm.Wax.Full.Decompile.PipelineBytes` composes the Core round trip with the certified
+decoder once, for every Core module. Before this, each family proved byte entry, encoder
+fixpoints and canonicalization separately (`KTreesCanon`, `BTreeBytesFixpoint`,
+`ConstBytesSourceCompile`, …).
+
+`RoundTrip.BytesClosed m` says the following for **every** `b` with
+`decodeModule b = .ok m`:
+* production `decompileBytes`, render and `parseString` give a source module `p`;
+* `compileCore p = .ok m`;
+* re-encoding equals `encodeModule? m`, which is `Binary.Core.canonical? b`.
+
+The theorems are:
+* `bytesClosed_of_pipeline`: `pipeline m = .ok m` implies `BytesClosed m`.
+* `pipeline_iff_bytes`, `pipeline_of_bytesClosed`: for any accepted encoding `b` of `m`,
+  `pipeline m = .ok m'` holds exactly when the production stages from `b` compile back to `m'`.
+  So the Core and certified-byte entry points are equivalent.
+* `bytesFixpoint`: given encoder success and the locals limit, the encoder's own bytes decode
+  as `m`, round-trip to `m`, and re-encode to themselves, which are canonical.
+
+None of these has a fuel or size premise. Equal canonical outputs for two encodings correspond
+exactly to equal decoded modules, by `Binary.Core.canonical?_eq_iff`. Raw byte equality is not
+claimed.
+
+`Param.PipelineBytes` instantiates the closure for every family with a Core fixed point:
+* the `i32`, `i64` and `f32` constants;
+* `treeMod` operator and constant trees;
+* `KTree` modules with calls (any number of functions);
+* `pwMod`, `dMod` and `lMod` (parameter writes, declared locals, local operands);
+* rotation-free `BTree`.
+
+Each instance keeps its family's premises, which are syntactic or genuine size bounds. The
+dispatchers stop at depth `100000`; for `BTree` the bound is stated as `e.depth ≤ 99998`.
+`PipelineBytes.Tests` checks the closure on the padded, non-canonical `KTree` sample, and recovers
+the Core fixed point from that one encoding.
+
+**Remaining feature families.** The closure applies as soon as a family has a Core fixed point.
+The open work is to get those fixed points:
+* **Rotations.** Every tree family still assumes `NoRot`; `Task.lowerTree` with rotations is open
+  work.
+* **The all-`i32` `if` model.** I0–I4, R, V and W are proved separately; a `pipeline` theorem
+  composing them is still missing.
+* **Partial families.** `XTrees` (calls with `local.tee`/`local.set`) and `ETrees`
+  (numeric-signature modules with mixed-type calls, value blocks/`if` and float operators) prove
+  decompile, source and encoder stages, but have no unconditional Core fixed point. Neither do
+  integer unary operators (`IntUn`), conversions (`Cvt`), `f64` bodies, or a trailing `return`.
+* **Globals.** `gConstI32_pipeline` exists, but `GlobalConstRoundTrip` cannot be imported together
+  with `LowerDriverConst`: both `LowerFuncOwner.Defs` and `LowerConstOut.Defs` define
+  `Param.constFuncField`. Renaming one of them would let its instance join `Param.PipelineBytes`.
+* **Module shape.** Apart from `KTree`/`CTree`, the families are one exported `run` function with
+  no imports, memories, tables, data, element segments or start function. Composing over function
+  lists or other sections is not done.
+* **Control flow.** Branches (`br`, `br_if`, `br_table`), `loop`, `select`, memory instructions,
+  reference/GC instructions and SIMD have no decompile round trip.
+* **Outside the decoder and AST.** Names and other custom sections, threads, stack switching, and
+  the other features listed under *What the target decoder and AST do not cover*.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
