@@ -687,11 +687,23 @@ witnesses are arbitrary. The proof has three steps:
   empty, `-1` passthrough and announced-size cases are disjoint, and a Zstd
   payload is one dictionary-free Huffman frame under `zstdLimits`.
 
-The Zstd point has no completeness theorem. The mixed point has neither
-completeness nor uniqueness, because it would need the per-record codec
-readers to be disjoint. The Zstd point's buffers use the dictionary-free
-Huffman frame relation `CheckedFrame.Huffman.FrameWire`, and that relation is
-now determinate:
+The Zstd point has no completeness theorem.
+
+The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
+`Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The
+table and the per-record codecs are determined, under any codec policy. One
+record admits one codec, because the three metadata readers read the same
+RecordBatch `compression` slot (field 3):
+
+* the uncompressed `readMessage` requires it absent;
+* `readLz4Metadata` and `readMetadata` require it present with `codec` 0 and
+  1 (`BodyCompression.plain_not_lz4`, `plain_not_zstd`, `lz4_not_zstd`).
+
+Within a codec, the record's rows are fixed by the uncompressed, LZ4 and
+Zstd record lemmas. The mixed point has no completeness theorem.
+
+The Zstd point's buffers use the dictionary-free Huffman frame relation
+`CheckedFrame.Huffman.FrameWire`, and that relation is now determinate:
 `FrameWire.unique` says the limits and the input fix a frame's output and
 header. `FrameWire.unique_of` reduces this to
 `Task.CompressedBlockDeterminate` (a single compressed block's result is
