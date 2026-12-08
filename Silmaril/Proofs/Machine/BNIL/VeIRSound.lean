@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Machine.BNIL.VeIR
+public import Silmaril.Proofs.Machine.BNIL.VeIRBuilder
+public import Silmaril.Proofs.Machine.BNIL.VeIRMemory
 
 public section
 
@@ -724,6 +725,61 @@ theorem veir_source_eval_canonical (locals : Nat) (vars : Array (Option UInt64))
     · exact yesIH _ yesValid evaluated
     · exact widths ▸ noIH _ noValid evaluated
 
+private theorem except_bind_error {α β : Type} {x : Except String α} {f : α → Except String β} {msg : String}
+    (h : (x >>= f) = .error msg) : x = .error msg ∨ ∃ v, x = .ok v ∧ f v = .error msg := by
+  cases x with
+  | ok v => exact .inr ⟨v, rfl, h⟩
+  | error err =>
+    have same : err = msg := Except.error.inj (show (Except.error err : Except String β) = .error msg from h)
+    exact .inl (congrArg Except.error same)
+
+/-- All source expression failures come from a read of an undefined local.
+    The select case only recurses into the branch chosen by the condition. -/
+theorem veir_source_eval_error (vars : Array (Option UInt64)) (e : Expr) (msg : String)
+    (failed : eval vars e = .error msg) :
+    ∃ slot : Nat, (∀ v, vars[slot]? ≠ some (some v)) ∧ msg = s!"read of undefined local {slot}" := by
+  induction e with
+  | literal width value => cases failed
+  | var width slot =>
+    rw [eval] at failed
+    cases look : vars[slot]? with
+    | none =>
+      rw [look] at failed
+      exact ⟨slot, by simp [look], (Except.error.inj (show (Except.error _ : Except String UInt64) = Except.error msg from failed)).symm⟩
+    | some inner =>
+      cases inner with
+      | none =>
+        rw [look] at failed
+        exact ⟨slot, by simp [look], (Except.error.inj (show (Except.error _ : Except String UInt64) = Except.error msg from failed)).symm⟩
+      | some value =>
+        rw [look] at failed
+        cases failed
+  | unary op arg ih =>
+    cases op
+    rw [eval] at failed
+    rcases except_bind_error failed with err | ⟨_, _, impossible⟩
+    · exact ih err
+    · cases impossible
+  | cast kind width arg ih =>
+    rw [eval] at failed
+    rcases except_bind_error failed with err | ⟨_, _, impossible⟩
+    · exact ih err
+    · cases impossible
+  | binary op lhs rhs leftIH rightIH =>
+    rw [eval] at failed
+    rcases except_bind_error failed with err | ⟨_, _, failed⟩
+    · exact leftIH err
+    · rcases except_bind_error failed with err | ⟨_, _, impossible⟩
+      · exact rightIH err
+      · cases impossible
+  | select cond yes no condIH yesIH noIH =>
+    rw [eval] at failed
+    rcases except_bind_error failed with err | ⟨_, _, failed⟩
+    · exact condIH err
+    · split at failed
+      · exact yesIH failed
+      · exact noIH failed
+
 private theorem mapIdxM_go_at {α β : Type} (f : Nat → α → Except String β)
     (xs : List α) (acc : Array β) (out : List β) (h : List.mapIdxM.go f xs acc = .ok out) :
     (∀ i < acc.size, out[i]? = acc[i]?) ∧
@@ -924,6 +980,209 @@ theorem veir_exec_of_steps (m : VeIRModule) (blocks : Blocks) (entry : VeIRCore.
   simp [exec, mapped, first, entered, bind, Except.bind]
   exact steps.execFrom lastStep
 
+private theorem evalOp_preserves_values (s : VeIRCore.State) (op : Op) (v : Value) (next : VeIRCore.State)
+    (executed : evalOp s op = .ok (v, next)) : next.values = s.values := by
+  cases op <;> simp only [evalOp] at executed
+  all_goals repeat' first
+    | (obtain ⟨_, _, executed⟩ := except_bind_ok executed)
+    | (split at executed <;> try contradiction)
+  all_goals cases Except.ok.inj executed; rfl
+
+def instructionDefinitions : Instruction → List String
+  | .bind name _ => [name]
+  | .store .. => []
+
+/-- A store changes only memory. A binding changes only its named result,
+    including when the underlying operation also updates an allocation. -/
+theorem veir_execInstruction_frame (s next : VeIRCore.State) (instr : Instruction) (name : String)
+    (executed : execInstruction s instr = .ok next) (outside : name ∉ instructionDefinitions instr) :
+    next.values[name]? = s.values[name]? := by
+  cases instr with
+  | bind dst op =>
+    rw [execInstruction] at executed
+    obtain ⟨⟨v, state⟩, run, result⟩ := except_bind_ok executed
+    cases Except.ok.inj result
+    simp only [instructionDefinitions, List.mem_singleton] at outside
+    rw [Std.HashMap.getElem?_insert, evalOp_preserves_values s op v state run]
+    simp [Ne.symm outside]
+  | store elem value ptr =>
+    rw [execInstruction] at executed
+    obtain ⟨_, _, executed⟩ := except_bind_ok executed
+    obtain ⟨_, _, executed⟩ := except_bind_ok executed
+    obtain ⟨_, _, result⟩ := except_bind_ok executed
+    cases Except.ok.inj result
+    rfl
+
+private def bindOne (values : Std.HashMap String Value) (binding : Ref × Value) :
+    Except String (ForInStep (Std.HashMap String Value)) := do
+  let (arg, value) := binding
+  unless arg.ty = value.ty do throw "LLVM UB: block argument type mismatch"
+  return .yield (values.insert arg.name value)
+
+private theorem bindArguments_frame (bindings : List (Ref × Value)) (values out : Std.HashMap String Value)
+    (executed : forIn bindings values (fun pair vals => bindOne vals pair) = .ok out)
+    (name : String) (outside : ∀ binding ∈ bindings, binding.1.name ≠ name) :
+    out[name]? = values[name]? := by
+  induction bindings generalizing values with
+  | nil => cases Except.ok.inj executed; rfl
+  | cons binding rest ih =>
+    rw [List.forIn_cons] at executed
+    obtain ⟨result, run, tail⟩ := except_bind_ok executed
+    have one := outside binding List.mem_cons_self
+    rcases binding with ⟨arg, value⟩
+    by_cases typed : arg.ty = value.ty
+    · have eq : result = .yield (values.insert arg.name value) := by
+        simpa [bindOne, typed, pure, Except.pure, eq_comm] using run
+      subst result
+      have keep := ih _ tail (fun pair mem => outside pair (List.mem_cons_of_mem _ mem))
+      simpa [Std.HashMap.getElem?_insert, one] using keep
+    · simp [bindOne, typed, bind, Except.bind] at run
+
+/-- Edge operands are read from the predecessor state. Only the selected
+    destination's block arguments can subsequently change SSA lookups. -/
+theorem veir_transfer_frame (blocks : Blocks) (s : VeIRCore.State) (edge : Edge) (next : VeIRCore.Frame)
+    (entered : transfer blocks s edge = .ok next) (name : String) (outside : name ∉ next.block.args.map (·.name)) :
+    next.state.values[name]? = s.values[name]? := by
+  unfold transfer at entered
+  split at entered <;> try contradiction
+  obtain ⟨args, _, tail⟩ := except_bind_ok entered
+  split at tail <;> try contradiction
+  obtain ⟨values, installed, final⟩ := except_bind_ok tail
+  cases Except.ok.inj final
+  apply bindArguments_frame _ _ _ installed name
+  intro binding mem same
+  exact outside (List.mem_map.mpr ⟨binding.1, (List.of_mem_zip mem).1, same⟩)
+
+/-- Names that can be bound by one successful nonterminal step. A block transfer
+    can rebind the target's arguments on each traversal of a loop. -/
+def stepDefinitions (before after : VeIRCore.Frame) : List String :=
+  match before.block.body[before.index]? with
+  | some instr => instructionDefinitions instr
+  | none => after.block.args.map (·.name)
+
+theorem veir_step_frame (blocks : Blocks) (returns : Nat) (before after : VeIRCore.Frame)
+    (executed : step blocks returns before = .ok (.next after)) (name : String)
+    (outside : name ∉ stepDefinitions before after) : after.state.values[name]? = before.state.values[name]? := by
+  unfold step at executed
+  by_cases active : before.block.body[before.index]?.isSome
+  · have body := Option.isSome_iff_exists.mp active
+    obtain ⟨instr, actual⟩ := body
+    simp only [actual] at executed
+    obtain ⟨newState, run, result⟩ := except_bind_ok executed
+    cases Step.next.inj (Except.ok.inj result)
+    exact veir_execInstruction_frame _ _ _ name run (by simpa [stepDefinitions, actual] using outside)
+  · have absent : before.block.body[before.index]? = none := by
+      cases found : before.block.body[before.index]?
+      · rfl
+      · simp [found] at active
+    simp only [absent] at executed
+    have different : name ∉ after.block.args.map (·.name) := by simpa [stepDefinitions, absent] using outside
+    cases term : before.block.term with
+    | br edge =>
+      rw [term] at executed
+      obtain ⟨frame, run, result⟩ := except_bind_ok executed
+      cases Step.next.inj (Except.ok.inj result)
+      exact veir_transfer_frame _ _ _ _ run name different
+    | condBr cond yes no =>
+      rw [term] at executed
+      obtain ⟨_, _, rest⟩ := except_bind_ok executed
+      obtain ⟨frame, run, result⟩ := except_bind_ok rest
+      cases Step.next.inj (Except.ok.inj result)
+      exact veir_transfer_frame _ _ _ _ run name different
+    | ret refs =>
+      rw [term] at executed
+      by_cases arity : refs.length = returns
+      · simp only [arity, beq_self_eq_true, ite_true] at executed
+        obtain ⟨_, _, result⟩ := except_bind_ok executed
+        cases result
+      · simp [arity, bind, Except.bind] at executed
+
+/-- A prefix of successful evaluator steps with a declared upper bound on all
+    SSA names it can bind. The bound counts edge arguments as well as binds. -/
+inductive ScopedSteps (blocks : Blocks) (returns : Nat) (writes : String → Prop) :
+    VeIRCore.Frame → Nat → VeIRCore.Frame → Prop
+  | refl (frame : VeIRCore.Frame) : ScopedSteps blocks returns writes frame 0 frame
+  | next {first mid last : VeIRCore.Frame} {fuel : Nat}
+      (stepOk : step blocks returns first = .ok (.next mid))
+      (allowed : ∀ name ∈ stepDefinitions first mid, writes name)
+      (rest : ScopedSteps blocks returns writes mid fuel last) :
+      ScopedSteps blocks returns writes first (fuel + 1) last
+
+theorem ScopedSteps.steps {blocks : Blocks} {returns fuel : Nat} {writes : String → Prop}
+    {first last : VeIRCore.Frame} (prefixSteps : ScopedSteps blocks returns writes first fuel last) :
+    Steps blocks returns first fuel last := by
+  induction prefixSteps with
+  | refl => exact .refl _
+  | next ok _ _ ih => exact .next ok ih
+
+theorem ScopedSteps.trans {blocks : Blocks} {returns f g : Nat} {writes : String → Prop}
+    {first mid last : VeIRCore.Frame} (prefixSteps : ScopedSteps blocks returns writes first f mid)
+    (suffixSteps : ScopedSteps blocks returns writes mid g last) :
+    ScopedSteps blocks returns writes first (f + g) last := by
+  induction prefixSteps with
+  | refl => simpa using suffixSteps
+  | next ok allowed _ ih =>
+    rw [Nat.succ_add]
+    exact .next ok allowed (ih suffixSteps)
+
+theorem ScopedSteps.frame {blocks : Blocks} {returns fuel : Nat} {writes : String → Prop}
+    {first last : VeIRCore.Frame} (prefixSteps : ScopedSteps blocks returns writes first fuel last)
+    (name : String) (outside : ¬writes name) : last.state.values[name]? = first.state.values[name]? := by
+  induction prefixSteps with
+  | refl => rfl
+  | next ok allowed _ ih =>
+    exact ih.trans (veir_step_frame _ _ _ _ ok name (fun mem => outside (allowed name mem)))
+
+theorem ScopedSteps.lookup {blocks : Blocks} {returns fuel : Nat} {writes : String → Prop}
+    {first last : VeIRCore.Frame} (prefixSteps : ScopedSteps blocks returns writes first fuel last)
+    (ref : Ref) (outside : ¬writes ref.name) : last.state.lookup ref = first.state.lookup ref := by
+  unfold VeIRCore.State.lookup
+  rw [prefixSteps.frame ref.name outside]
+
+/-- Two different blocks in a successfully lowered module cannot define the
+    same SSA name. This is a static fact; a loop can execute one definition
+    again, so the dynamic footprint must still record that binding. -/
+theorem veir_namespace_disjoint (p : Program) (layout : MemoryLayout) (calls : List Invocation)
+    (cap : Nat) (m : VeIRModule) (lowered : VeIR.lower p layout calls cap = .ok m)
+    (i j : Nat) (left right : VeIRCore.Block) (atLeft : m.blocks[i]? = some left)
+    (atRight : m.blocks[j]? = some right) (different : i ≠ j) (name : String)
+    (protect : name ∈ left.definitions) : name ∉ right.definitions := by
+  obtain ⟨_, _, _, unique, _⟩ := veir_lower_namespace p layout calls cap m lowered
+  have pairs := (List.pairwise_flatMap.mp (List.nodup_iff_pairwise_ne.mp unique)).2
+  rw [← Array.getElem?_toList] at atLeft atRight
+  have bounds {k : Nat} {b : VeIRCore.Block} (h : m.blocks.toList[k]? = some b) : k < m.blocks.toList.length := by
+    by_cases valid : k < m.blocks.toList.length
+    · exact valid
+    · rw [List.getElem?_eq_none_iff.mpr (Nat.le_of_not_gt valid)] at h
+      cases h
+  have li := bounds atLeft
+  have rj := bounds atRight
+  rw [List.getElem?_eq_getElem li] at atLeft
+  rw [List.getElem?_eq_getElem rj] at atRight
+  have eql := Option.some.inj atLeft
+  have eqr := Option.some.inj atRight
+  intro redefined
+  rcases Nat.lt_or_gt_of_ne different with lt | gt
+  · have pair := List.pairwise_iff_getElem.mp pairs i j li rj lt
+    rw [eql, eqr] at pair
+    exact pair name protect name redefined rfl
+  · have pair := List.pairwise_iff_getElem.mp pairs j i rj li gt
+    rw [eqr, eql] at pair
+    exact pair name redefined name protect rfl
+
+/-- A prefix scoped to one lowered block preserves every lookup of names
+    defined in a distinct block. Phis that bind other blocks' arguments must
+    be counted in the scope if they execute during the prefix. -/
+theorem veir_scoped_block_lookup (p : Program) (layout : MemoryLayout) (calls : List Invocation)
+    (cap : Nat) (m : VeIRModule) (lowered : VeIR.lower p layout calls cap = .ok m)
+    (i j : Nat) (left right : VeIRCore.Block) (atLeft : m.blocks[i]? = some left)
+    (atRight : m.blocks[j]? = some right) (different : i ≠ j)
+    (blocks : Blocks) (fuel : Nat) (before after : VeIRCore.Frame)
+    (prefixSteps : ScopedSteps blocks m.returnCount (· ∈ right.definitions) before fuel after)
+    (ref : Ref) (protect : ref.name ∈ left.definitions) : after.state.lookup ref = before.state.lookup ref :=
+  prefixSteps.lookup ref (veir_namespace_disjoint p layout calls cap m lowered i j left right atLeft atRight different
+    ref.name protect)
+
 private theorem step_at_instruction {blocks : Blocks} {returns : Nat} {frame : VeIRCore.Frame}
     {instr : Instruction} {state : VeIRCore.State} (look : frame.block.body[frame.index]? = some instr)
     (executes : execInstruction frame.state instr = .ok state) :
@@ -957,6 +1216,51 @@ private theorem integer_unaffected (s : VeIRCore.State) (name : String) (value :
     (assignSSA s name value).integer w r = s.integer w r := by
   unfold VeIRCore.State.integer VeIRCore.State.lookup
   simp [assignSSA, Std.HashMap.getElem?_insert, distinct]
+
+/-- Execute the three operations used by the initialization guard. Backing
+    flags are defined cells even when the corresponding data is unwritten.
+    The false continuation can therefore be reached through a successful
+    LLVM execution of the check. -/
+theorem veir_initialized_prefix (blocks : Blocks) (returns : Nat) (frame : VeIRCore.Frame)
+    (ptr one flag test : Ref) (buffer : Buffer) (idx : Nat) (alloc : Allocation) (value : UInt64)
+    (ready trap : String) (target : VeIRCore.Block)
+    (flagTyped : flag.ty = .int w8) (testTyped : test.ty = .int w1)
+    (distinct : flag.name ≠ one.name) (oneValue : frame.state.integer w8 one = .ok 1)
+    (pointer : frame.state.pointer ptr = .ok ⟨buffer, (idx : Int)⟩)
+    (allocated : frame.state.memory[buffer]? = some alloc) (elem : alloc.elem = .i8) (bound : idx < alloc.size)
+    (cell : backingCell frame.state buffer idx = some value)
+    (loadFlag : frame.block.body[frame.index]? = some (.bind flag.name (.load .i8 ptr)))
+    (testFlag : frame.block.body[frame.index + 1]? = some (.bind test.name (.icmp .eq w8 flag one)))
+    (endOfBody : frame.block.body[frame.index + 2]? = none)
+    (branch : frame.block.term = .condBr test ⟨ready, []⟩ ⟨trap, []⟩)
+    (destination : blocks[if value = 1 then ready else trap]? = some target) (noArgs : target.args = []) :
+    ∃ after, Steps blocks returns frame 3 ⟨target, 0, after⟩ ∧ after.memory = frame.state.memory := by
+  let loaded := assignSSA frame.state flag.name (.int w8 value)
+  let good := truth (evalPred .eq w8 value 1)
+  let tested := assignSSA loaded test.name (.int w1 good)
+  let afterLoad := {frame with index := frame.index + 1, state := loaded}
+  let afterCompare := {frame with index := frame.index + 2, state := tested}
+  have evaluation := veir_load_backingCell frame.state ptr .i8 buffer idx alloc pointer allocated elem bound
+  rw [cell] at evaluation
+  have loadedStep : step blocks returns frame = .ok (.next afterLoad) := by
+    apply step_at_instruction loadFlag
+    simp [execInstruction, evaluation, loaded, assignSSA, Element.width, bind, Except.bind, pure, Except.pure]
+  have readFlag : loaded.integer w8 flag = .ok value := integer_assigned _ _ _ _ flagTyped
+  have readOne : loaded.integer w8 one = .ok 1 :=
+    (integer_unaffected _ _ _ _ _ distinct).trans oneValue
+  have testStep : step blocks returns afterLoad = .ok (.next afterCompare) := by
+    apply step_at_instruction testFlag
+    change execInstruction loaded (.bind test.name (.icmp .eq w8 flag one)) = .ok tested
+    simp [execInstruction, evalOp, readFlag, readOne, tested, assignSSA, good, bind, Except.bind, pure, Except.pure]
+  have readTest : tested.integer w1 test = .ok good := integer_assigned _ _ _ _ testTyped
+  have branchStep := veir_condBr_selected blocks returns afterCompare test ⟨ready, []⟩ ⟨trap, []⟩ good
+    endOfBody branch readTest
+  have selected : (if (good != 0) = true then (⟨ready, []⟩ : Edge) else ⟨trap, []⟩) =
+      ⟨if value = 1 then ready else trap, []⟩ := by
+    by_cases h : value = 1 <;> simp [good, evalPred, truth, h]
+  change _ = Except.map Step.next (transfer blocks tested _) at branchStep
+  rw [selected, transfer_empty blocks tested _ _ destination noArgs] at branchStep
+  exact ⟨tested, .next loadedStep (.next testStep (.next branchStep (.refl _))), rfl⟩
 
 private theorem dispatch_pivot_not_resume (label : String) :
     (VeIR.Dispatch.pivotRef label).name ≠ "%resume" := by
@@ -1179,6 +1483,111 @@ theorem veir_cached_narrow (s : VeIR.Output) (target : VeIRCore.State) (locals :
     rfl
   · have larger : w.bits < w64.bits := small
     simp [eval, source, execInstruction, evalOp, related, larger, bind, Except.bind, pure, Except.pure]
+
+private theorem veir_constant_blocks (s t : VeIR.Output) (n : UInt64) (w : Nat) (r : Ref)
+    (h : (VeIR.constant n w).run s = .ok (r, t)) : t.blocks = s.blocks ∧ t.point = s.point := by
+  unfold VeIR.constant at h
+  rw [StateT.run_bind, StateT.run_get] at h
+  simp only [pure, Except.pure, bind, Except.bind] at h
+  cases hit : s.constants[(w, n)]? with
+  | some _ =>
+    rw [hit] at h
+    cases Except.ok.inj h
+    exact ⟨rfl, rfl⟩
+  | none =>
+    rw [hit] at h
+    cases checked : Width.checked w with
+    | error _ => rw [checked] at h; cases h
+    | ok _ =>
+      rw [checked] at h
+      cases Except.ok.inj h
+      exact ⟨rfl, rfl⟩
+
+private theorem veir_instance_current_block (s t : VeIR.Output) (op : Op) (r : Ref)
+    (before : VeIR.DraftBlock) (openBlock : s.blocks[s.point]? = some before)
+    (run : (VeIR.inst op).run s = .ok (r, t)) :
+    t.point = s.point ∧ r.ty = op.resultType ∧
+    t.blocks[t.point]? = some {before with body := before.body.push (.bind r.name op)} := by
+  rw [veir_inst] at run
+  cases Except.ok.inj run
+  refine ⟨rfl, rfl, ?_⟩
+  simp [Array.getElem?_modify, openBlock]
+
+/-- The initialization builder emits exactly a flag load, its test, and the
+    branch to a fresh empty continuation or the shared trap block. -/
+theorem veir_initialized_emitted (s t : VeIR.Output) (ptr : Ref) (before : VeIR.DraftBlock)
+    (current : s.blocks[s.point]? = some before)
+    (built : (VeIR.requireInitialized ptr).run s = .ok ((), t)) :
+    ∃ (flag one test : Ref) (label : String),
+      flag.ty = .int w8 ∧ test.ty = .int w1 ∧ t.point ≠ s.point ∧
+      t.blocks[s.point]? = some {before with
+        body := before.body.push (.bind flag.name (.load .i8 ptr)) |>.push (.bind test.name (.icmp .eq w8 flag one))
+        term := some (.condBr test ⟨label, []⟩ ⟨"trap", []⟩)} ∧
+      t.blocks[t.point]? = some ⟨label, [], #[], none⟩ := by
+  unfold VeIR.requireInitialized VeIR.load at built
+  simp only [StateT.run_bind] at built
+  obtain ⟨⟨flag, loaded⟩, loadRun, rest⟩ := except_bind_ok built
+  obtain ⟨⟨one, withOne⟩, oneRun, rest⟩ := except_bind_ok rest
+  have cmp : VeIR.cmp .eq flag one 8 = VeIR.inst (.icmp .eq w8 flag one) := rfl
+  rw [cmp] at rest
+  obtain ⟨⟨test, tested⟩, testRun, rest⟩ := except_bind_ok rest
+  obtain ⟨⟨label, named⟩, nameRun, rest⟩ := except_bind_ok rest
+  obtain ⟨⟨_, terminated⟩, closeRun, opened⟩ := except_bind_ok rest
+  obtain ⟨lp, flagType, loadBody⟩ := veir_instance_current_block _ _ _ _ _ current loadRun
+  obtain ⟨ob, op⟩ := veir_constant_blocks _ _ _ _ _ oneRun
+  have loadInPlace : withOne.blocks[withOne.point]? =
+      some {before with body := before.body.push (.bind flag.name (.load .i8 ptr))} := by
+    rwa [ob, op]
+  obtain ⟨tp, testType, testBody⟩ := veir_instance_current_block _ _ _ _ _ loadInPlace testRun
+  rw [veir_fresh] at nameRun
+  cases Except.ok.inj nameRun
+  cases Except.ok.inj closeRun
+  cases Except.ok.inj opened
+  have bound : tested.point < tested.blocks.size := by
+    by_cases h : tested.point < tested.blocks.size
+    · exact h
+    · rw [Array.getElem?_eq_none (Nat.le_of_not_gt h)] at testBody
+      cases testBody
+  have samePoint : tested.point = s.point := tp.trans (op.trans lp)
+  refine ⟨flag, one, test, s!"initialized{tested.nextName}", flagType, testType, ?_, ?_, ?_⟩
+  · change (tested.blocks.modify _ _).size ≠ s.point
+    rw [Array.size_modify, ← samePoint]
+    omega
+  · rw [← samePoint]
+    change ((tested.blocks.modify tested.point _).push _)[tested.point]? = _
+    rw [Array.getElem?_push_lt (by simpa using bound), ← Array.getElem?_eq_getElem (by simpa using bound)]
+    simp [Array.getElem?_modify, testBody]
+  · exact Array.getElem?_push_size
+
+/-- Runtime values for hoisted constants after the entry code has executed. -/
+def ConstantsLive (out : VeIR.Output) (state : VeIRCore.State) : Prop :=
+  ∀ (name : String) (w : Width) (word : UInt64),
+    Instruction.bind name (.const w word) ∈ out.constantDecls.toList →
+    state.integer w ⟨name, .int w⟩ = .ok (mask w.bits word)
+
+/-- Literal lowering contributes no runtime expression instructions. It
+    produces a reference to the appropriately masked entry constant. -/
+theorem veir_expression_literal_sound (s t : VeIR.Output) (target : VeIRCore.State)
+    (vars : Array (Option UInt64)) (base bits : Nat) (value : UInt64) (ref : Ref)
+    (pool : ConstantsDeclared s) (live : ConstantsLive t target)
+    (lowered : (VeIR.expression base (.literal bits value)).run s = .ok (ref, t)) :
+    t.blocks = s.blocks ∧ t.point = s.point ∧
+      ∃ w : Width, w.bits = bits ∧ ref.ty = .int w ∧ target.integer w ref = eval vars (.literal bits value) := by
+  change (VeIR.constant (mask bits value) bits).run s = .ok (ref, t) at lowered
+  have unchanged := veir_constant_blocks _ _ _ _ _ lowered
+  obtain ⟨pool', indexed⟩ := veir_constant_declared _ _ _ _ _ pool lowered
+  obtain ⟨w, width, typed, bindRef⟩ := pool' _ _ _ indexed
+  refine ⟨unchanged.1, unchanged.2, w, width, typed, ?_⟩
+  have word := live _ _ _ bindRef
+  cases ref with
+  | mk name typ =>
+    change typ = .int w at typed
+    subst typ
+    rw [width] at word
+    have idempotent : mask bits (mask bits value) = mask bits value := by
+      rw [← width]
+      exact mask_small w _ (mask_bound _ _)
+    simpa only [eval, pure, Except.pure, idempotent] using word
 
 theorem veir_disjoint_slots (base count caller callee : Nat) (h : caller < count) :
     base + caller < (base + count) + callee := by omega
