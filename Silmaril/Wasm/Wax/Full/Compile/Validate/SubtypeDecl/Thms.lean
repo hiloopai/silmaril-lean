@@ -18,9 +18,10 @@ public section
 `Up` and the premise-free soundness `TypeEnv.defSubN_sound` are `SubLaws`'; this topic adds
 only the scoped premise and its completeness direction. `SubLaws.defSub_iff` states the same
 equivalence under the module-wide `E.Wf`; `Descends E x` asks only for the chain the
-traversal visits. The premise is needed: `SubtypeDecl.Tests` gives a (type-invalid)
-environment with an increasing supertype chain where the path exists and `defSub` is
-`false`. Proofs in
+traversal visits. It is sufficient, and it cannot be dropped in general: `SubtypeDecl.Tests`
+gives a type section that `checkTypes` rejects, with an increasing supertype chain, in whose
+environment the path exists and `defSub` is `false` (kernel-checked). That is not a claim
+that the premise is necessary for every `x` and `y`. Proofs in
 `Silmaril.Proofs.Wasm.Wax.Full.Compile.Validate.SubtypeDecl`.
 -/
 

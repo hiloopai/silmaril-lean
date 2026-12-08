@@ -49,18 +49,24 @@ theorem not_sub01 : ¬ ∃ z, TypeEnv.Up (TypeEnv.ofGroups subTypes) 0 z ∧
 
 /-! ## Dropping `Descends`: an executable counterexample
 
-Type 0 declares supertype 1 and type 1 declares supertype 2: an increasing chain, which
-`checkTypes` rejects. The path `0 → 1 → 2` exists, but `defSub 0 2` stops after
-`0 + 1` steps and is `false`. -/
+`cycGroups` is a type section whose type 0 declares supertype 1 and type 1 declares
+supertype 2: an increasing chain. `checkTypes` rejects it (`cycGroups_rejected`). In its own
+environment `TypeEnv.ofGroups cycGroups` the path `0 → 1 → 2` exists, but `defSub 0 2` stops
+after `0 + 1` steps and is `false`. So `Descends` cannot be dropped from
+`defSub_iff_of_descends` in general; this does not say it is necessary for every `x` and `y`. -/
 
-def cyc : TypeEnv :=
-  { types := #[fnT (some 1) false, fnT (some 2) false, fnT none false],
-    canon := #[(0, 0), (1, 0), (2, 0)] }
+def cycGroups : List BRecType :=
+  [#[(none, fnT (some 1) false)], #[(none, fnT (some 2) false)], #[(none, fnT none false)]]
+
+abbrev cyc : TypeEnv := TypeEnv.ofGroups cycGroups
+
+theorem cycGroups_rejected : (checkTypes cycGroups).toBool = false := by decide +kernel
 
 theorem cyc_path : ∃ z, TypeEnv.Up cyc 0 z ∧ cyc.eqv z 2 = true :=
-  ⟨2, .step rfl (.step rfl (.refl 2)), by decide⟩
+  ⟨2, .step (s := 1) (by decide +kernel) (.step (s := 2) (by decide +kernel) (.refl 2)),
+    by decide +kernel⟩
 
-theorem cyc_defSub : cyc.defSub 0 2 = false := by decide
+theorem cyc_defSub : cyc.defSub 0 2 = false := by decide +kernel
 
 theorem cyc_not_descends : ¬ Descends cyc 0 := fun h => by
   have := (defSub_iff_of_descends h).mpr cyc_path

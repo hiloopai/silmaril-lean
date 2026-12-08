@@ -25,18 +25,20 @@ edges, closed under reflexivity and transitivity.
 `TypeEnv.defSub x y` runs `defSubN (x + 1) x y`: `x` is equivalent to `y` (`E.eqv`, the
 canonical-class test, exactly as the checker writes it), or else `x` has a declared supertype
 `s` and `s` is a subtype of `y` in turn, for at most `x + 1` steps. Without the step bound this
-is `SubLaws`' `TypeEnv.Up` (declared-supertype edges only, no substitution of equivalent types
-and no transitivity rule) followed by `E.eqv`.
+is `SubLaws`' `TypeEnv.Up` followed by `E.eqv`. `Up` has two constructors, reflexivity and
+extension by one declared-supertype edge (`E.sup?`); it has no explicit transitivity
+constructor (paths can still be concatenated), and it never substitutes an equivalent type at
+an intermediate step: `E.eqv` is tested only against the target.
 
 * `Descends E x`: from `x`, every declared supertype up the chain is a smaller index. It is
-  scoped to the types the traversal visits, and is exactly what makes the `x + 1` bound
-  harmless.
+  scoped to the types the traversal visits, and is sufficient for the `x + 1` bound to lose
+  nothing.
 
 `SubtypeDecl.Thms` proves `E.defSub x y = true ↔ ∃ z, Up E x z ∧ E.eqv z y = true` under
 `Descends E x` (`defSub_iff_of_descends`), with soundness from `SubLaws`' premise-free
 `defSubN_sound`, and shows a passing `checkTypes gs` gives `Descends` for every type of its
-own environment (`descends_of_checkTypes`). The tests give an executable counterexample to
-dropping the premise.
+own environment (`descends_of_checkTypes`). The tests give a kernel-checked counterexample
+showing the premise cannot be dropped in general (not that it is necessary for every `x`, `y`).
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Validate
