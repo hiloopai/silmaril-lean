@@ -103,6 +103,7 @@ inductive MarkTypeFilter where
   | shape | symbol | text | trail
   deriving DecidableEq, Repr
 
+mutual
 /-- Common stream modifiers shared by the `event`, `derived`, and
 `merge` constructors of `EventStream`.
 
@@ -112,8 +113,6 @@ nested inductive compilation.  Lean 4's kernel cannot apply `optParam`
 (default values) to fields whose type involves the enclosing inductive
 through nested containers like `Option (List T)`, so the modifier
 fields are grouped here with their own defaults. -/
-
-mutual
 inductive EventStreamModifiers where
   | mk (between : Option (List EventStream) := none)
        (consume : Option Bool := none)
