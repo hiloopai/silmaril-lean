@@ -276,9 +276,25 @@ These proofs are structural too, with no fuel and no size bound. `CompleteTail/T
 derives the verdict of a module with `local.get 0; return` and `unreachable` bodies from
 explicit `BodyB` derivations.
 
+### Terminators nested in blocks (`CompleteNest`)
+
+`fragNT` widens `fragF2T`: every `block`, `loop`, `if` arm and `try_table` body may also end
+in a terminator, at any depth. A structured instruction whose body ends in a terminator
+still yields its declared results on a reachable stack. On `fragNT`:
+- `checkBody_completeN`: a `BodyB`-typed body is accepted under `Ctx.SubLaws`. One mutual
+  structural induction over instructions and sequences shows that the checker ends a
+  sequence either on a reachable stack matching value results or on a polymorphic stack.
+  `finish` accepts both.
+- `checkModule_ok_iff_bodyN`: when every body is in `fragNT`, acceptance is exactly the
+  proposal gate, `checkTypes` and `checkDecls` passing, and every body `CodeTypedB`.
+  Soundness is `checkBody_sound`, via `fragF3L_of_fragNT`. `fragNT_of_fragF2T` gives the
+  inclusion of the previous fragment.
+
+There is no fuel and no size or depth bound. `CompleteNest/Tests` derives the verdict of a
+module whose bodies end blocks with `return` and `unreachable`.
+
 **Not proved yet:**
 - code after a terminator (dead code), where bottom operands flow into later instructions;
-- terminators nested inside structured instructions;
 - `br_table`, `return_call*`, `br_on_*` and legacy `try`.
 
 ## Metadata, separate from validity
