@@ -169,8 +169,65 @@ Division (`/`) and modulo (`%`) are deferred and rejected at parse time.
 | Core builtins, variables & destructuring | Supported | `not`, `type`, `length`, `keys`, `keys_unsorted`, `values`, `has(k)`, `map(f)`, `first(f)`, `last(f)`, `reverse`, `error` / `error(msg)`, external `$name` lookup via `Env`, lexical binding & destructuring (`E as $x \| B`, `[...]`, `{...}`, `{$a}`, `{$a: pat}`, `{(k): pat}`, alternative destructuring `?//` with `null` defaults, lexical shadowing) |
 | Stateful stream folds | Supported | `reduce E as P (init; update)` and `foreach E as P (init; update [; extract])` with full destructuring, multi-output updates/extracts, and `empty`-update `null` reset |
 | Scoped user-defined filters (`def`) | Diverges | `def f: ...; ...` and `def f(a; $b): ...; ...`: supports arity overloading, lexical closures, shadowing, call-by-name filter params (`f`), call-by-value params (`$x`), and bounded recursion with explicit call-depth fuel (`defaultCallFuel := 64`; **not** unbounded recursion — exceeding fuel returns `EvalError.callDepthExceeded`) |
+| Path tracking & updates (`JqPath`, `path`, `getpath`, `setpath`, `delpaths`, `del`, `\|=`, `=`, `+=`, `-=`, `*=`, `//=`) | Diverges | Typed `JqPath := List PathSeg` (`PathSeg.field` / `PathSeg.index`), `getPath` / `setPath` / `delPath` / `delPaths`, auto-vivification, null-padding, reverse-index multi-deletion, `\|= empty` deletion, and original-root RHS for `=`/`+=`/`-=`/`*=`/`//=`. **Limits:** slice path segments (`{"start","end"}`) and `/=`, `%=` are deferred (`ParseError.unsupported` for `/=`, `%=`) |
 | Numbers, `Lean.Json` key order, `Tree.Rfc` surrogates | Diverges | Exact `Num` decimals (no float64/`NaN`/`Infinity`); `Lean.Json` keys are always sorted; `Tree.Rfc` maps unpaired UTF-16 surrogates to `U+FFFD` |
-| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `label`/`break`, update/assignment (`=`, `\|=`, `+=`, `-=`, `*=`, `/=`, `%=`, `//=`), recursive descent `..`, format strings (`@text`/`@json`/…), string interpolation `\(...)`, `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
+| Unsupported `jq` 1.8.1 syntax | **Explicitly rejected** (`ParseError.unsupported`) | `module`/`import`/`include`, `label`/`break`, division/modulo assignment (`/=`, `%=`), recursive descent `..`, format strings (`@text`/`@json`/…), string interpolation `\(...)`, `$__loc__`, division `/`, modulo `%`, regexes, math/date/I/O builtins, `input`/`inputs` |
+
+### Typed `JqPath` API, path builtins, and update/assignment operators
+
+`Silmaril.Formats.Jq.Defs` exposes a typed path representation alongside the `jq` builtins and update
+operators:
+
+- **Typed path model**: `PathSeg` (`.field (key : String)` | `.index (idx : Int)`), `JqPath := List PathSeg`,
+  JSON conversions `PathSeg.toJson` / `PathSeg.ofJson?` and `jqPathToJson` / `jqPathOfJson?`, and carrier-generic
+  operations `getPath`, `setPath`, `delPath`, `delPaths` (with base laws `getPath_nil`, `setPath_nil`,
+  `delPath_nil`, `delPaths_nil` in `Silmaril.Formats.Jq.Thms`).
+- **Path builtins**: `path(p)`, `getpath(p)`, `setpath(p; v)` (with object/array auto-vivification,
+  null-padding, and negative index updates), `delpaths(ps)` (reverse-order multi-index deletion), and `del(p)`.
+- **Update and assignment**:
+  - `p |= f` evaluates `f` on each target value at `p`; when `f` yields `empty`, that path is **deleted**
+    (matching `jq` 1.8.1 `.a |= empty` and `.[] |= (if ... then empty else ... end)`).
+  - `p = rhs` and compound `+=`, `-=`, `*=`, `//=` evaluate `rhs` against the **original root** input
+    (and support multi-output `rhs` streams for `=`).
+- **Limits**: slice path segments (`{"start": ..., "end": ...}`) are not yet supported; `/=` and `%=`
+  remain explicitly rejected with `ParseError.unsupported`.
+
+```lean
+-- Typed `JqPath` API directly on `Lean.Json`:
+#guard getPath (jObj [("a", jArr [jNum 10, jNum 20])]) [.field "a", .index 1] ==
+  Outcome.pure (jNum 20)
+#guard setPath (jObj []) [.field "a", .index 0] (jNum 7) ==
+  Outcome.pure (jObj [("a", jArr [jNum 7])])
+#guard delPaths (jArr [jNum 10, jNum 20, jNum 30]) [[.index 0], [.index 2]] ==
+  Outcome.pure (jArr [jNum 20])
+
+-- `path`, `getpath`, `setpath`, `delpaths`, `del`:
+#guard match run "path(.a[1])" (jObj [("a", jArr [jNum 10, jNum 20])]) with
+  | .ok out => out == Outcome.ok [jArr [.str "a", jNum 1]]
+  | .error _ => false
+#guard match run "setpath([\"a\", 1]; 9)" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jObj [("a", jArr [.null, jNum 9])]]
+  | .error _ => false
+#guard match run "del(.[0], .[2])" (jArr [jNum 10, jNum 20, jNum 30]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 20]]
+  | .error _ => false
+
+-- Update `|=` (including `|= empty` deletion) and original-root `=` / `+=` / `//=`:
+#guard match run ".[] |= (if . == 2 then empty else . * 10 end)" (jArr [jNum 1, jNum 2, jNum 3]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 30]]
+  | .error _ => false
+#guard match run ".a = .b" (jObj [("a", jNum 1), ("b", jNum 2)]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jNum 2), ("b", jNum 2)]]
+  | .error _ => false
+#guard match run ".a //= .b" (jObj [("a", .null), ("b", jNum 5)]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jNum 5), ("b", jNum 5)]]
+  | .error _ => false
+
+-- Unsupported `/=` and `%=` remain rejected at parse time:
+#guard match parse ".a /= 2" with
+  | .error (.unsupported "update/assignment operator (/=)") => true
+  | _ => false
+```
 
 ```lean
 -- Generator + lexical binding (`as`) and alternative destructuring (`?//`):

@@ -250,4 +250,55 @@ example :
 
 end ScopedDef
 
+/-! ## 9. Typed `JqPath` API, `path`/`getpath`/`setpath`/`delpaths`/`del`, and updates (`|=`, `=`, `//=`) -/
+
+section PathsAndUpdates
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+-- Typed `JqPath` API directly on `Lean.Json`:
+#guard getPath (jObj [("a", jArr [jNum 10, jNum 20])]) [.field "a", .index 1] ==
+  Outcome.pure (jNum 20)
+#guard setPath (jObj []) [.field "a", .index 0] (jNum 7) ==
+  Outcome.pure (jObj [("a", jArr [jNum 7])])
+#guard delPaths (jArr [jNum 10, jNum 20, jNum 30]) [[.index 0], [.index 2]] ==
+  Outcome.pure (jArr [jNum 20])
+
+-- `path`, `setpath`, `del`:
+#guard match run "path(.a[1])" (jObj [("a", jArr [jNum 10, jNum 20])]) with
+  | .ok out => out == Outcome.ok [jArr [.str "a", jNum 1]]
+  | .error _ => false
+#guard match run "setpath([\"a\", 1]; 9)" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jObj [("a", jArr [.null, jNum 9])]]
+  | .error _ => false
+#guard match run "del(.[0], .[2])" (jArr [jNum 10, jNum 20, jNum 30]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 20]]
+  | .error _ => false
+
+-- `|= empty` deletion and original-root `=` / `//=`:
+#guard match run ".[] |= (if . == 2 then empty else . * 10 end)" (jArr [jNum 1, jNum 2, jNum 3]) with
+  | .ok out => out == Outcome.ok [jArr [jNum 10, jNum 30]]
+  | .error _ => false
+#guard match run ".a = .b" (jObj [("a", jNum 1), ("b", jNum 2)]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jNum 2), ("b", jNum 2)]]
+  | .error _ => false
+#guard match run ".a //= .b" (jObj [("a", .null), ("b", jNum 5)]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jNum 5), ("b", jNum 5)]]
+  | .error _ => false
+
+-- Kernel-checked `.[] |= . + 1` via `jq_eval`:
+example :
+    eval Env.empty jq".[] |= . + 1"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 2),
+        JsonCarrier.mkNumber (Num.ofNat 3),
+        JsonCarrier.mkNumber (Num.ofNat 4) ]) := by
+  jq_eval
+
+end PathsAndUpdates
+
 end Silmaril.Formats.Jq.DocExamples
