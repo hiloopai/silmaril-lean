@@ -191,8 +191,8 @@ abbrev Parameter.erase := @Parameter.restrict
 /-- Lifting a simple def and restricting it back is the identity. -/
 theorem restrict_lift (s : SelectionDef F) :
     (lift s).restrict = s := by
-  simp [lift, Parameter.restrict, SelectionConfig.toSimpleType, SelectionConfig.simpleFields]
-  cases s.select <;> simp
+  cases s with | mk name select fields =>
+  cases select <;> rfl
 
 /-- The name is preserved by restrict. -/
 theorem Parameter.restrict_name (p : Parameter F) :
