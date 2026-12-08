@@ -103,18 +103,63 @@ inductive MarkTypeFilter where
   | shape | symbol | text | trail
   deriving DecidableEq, Repr
 
-/-- Common stream modifiers shared by all three stream forms.
-Expression filters are carried as opaque strings (Vega expression
-syntax is not parsed).
+/-- A Vega event stream.  Three forms following the v5 schema:
+- `event`: a base DOM/Vega event with a type and optional source
+- `derived`: wraps another stream with additional modifiers
+- `merge`: merges several streams into one
+- `shorthand`: the compact string notation (e.g. `"click"`,
+  `"rect:mouseover[event.shiftKey]"`)
 
-Parametrized over the stream type `S` to break the mutual dependency:
-`EventStreamModifiers S` is defined before `EventStream`, then `EventStream`
-instantiates it as `EventStreamModifiers EventStream` (a standard Lean 4 nested
-inductive pattern). -/
-structure EventStreamModifiers (S : Type) where
+The shorthand form preserves string event-stream expressions used in
+VL selection `on`/`clear` properties.  Parsing shorthands into
+structured `event`/`derived`/`merge` forms is a separate concern (the
+Vega runtime does it; this formalization does not claim to).
+
+Stream modifiers (`between`, `consume`, `debounce`, `throttle`, `filter`,
+`markname`, `marktype`) are inlined as default-valued fields on each
+constructor rather than factored into a parametric structure, because
+Lean 4's kernel does not support custom parametric structures as nested
+inductive containers.  The convenience `EventStreamModifiers` record
+below provides a bundled view for encoding and other operations. -/
+inductive EventStream where
+  | event (type : EventType)
+          (source : Option EventSource := none)
+          (between : Option (List EventStream) := none)
+          (consume : Option Bool := none)
+          (debounce : Option Nat := none)
+          (throttle : Option Nat := none)
+          (filter : List String := [])
+          (markname : Option String := none)
+          (marktype : Option MarkTypeFilter := none)
+  | derived (inner : EventStream)
+            (between : Option (List EventStream) := none)
+            (consume : Option Bool := none)
+            (debounce : Option Nat := none)
+            (throttle : Option Nat := none)
+            (filter : List String := [])
+            (markname : Option String := none)
+            (marktype : Option MarkTypeFilter := none)
+  | merge (streams : List EventStream)
+          (between : Option (List EventStream) := none)
+          (consume : Option Bool := none)
+          (debounce : Option Nat := none)
+          (throttle : Option Nat := none)
+          (filter : List String := [])
+          (markname : Option String := none)
+          (marktype : Option MarkTypeFilter := none)
+  | shorthand (expr : String)
+
+/-- Convenience record bundling the modifier fields shared by the
+`event`, `derived`, and `merge` constructors of `EventStream`.
+
+Not used in the inductive definition itself — Lean 4's kernel does not
+support custom parametric structures as nested inductive containers —
+but useful for encoding and other operations that treat modifiers
+uniformly. -/
+structure EventStreamModifiers where
   /-- Bracket streams: the event fires only while between the two
   bracketing streams' most recent events. -/
-  between : Option (List S) := none
+  between : Option (List EventStream) := none
   /-- Whether the event's default action is consumed (prevented). -/
   consume : Option Bool := none
   /-- Debounce delay in milliseconds. -/
@@ -129,26 +174,15 @@ structure EventStreamModifiers (S : Type) where
   /-- Mark type selector. -/
   marktype : Option MarkTypeFilter := none
 
-/-- A Vega event stream.  Three forms following the v5 schema:
-- `event`: a base DOM/Vega event with a type and optional source
-- `derived`: wraps another stream with additional modifiers
-- `merge`: merges several streams into one
-- `shorthand`: the compact string notation (e.g. `"click"`,
-  `"rect:mouseover[event.shiftKey]"`)
-
-The shorthand form preserves string event-stream expressions used in
-VL selection `on`/`clear` properties.  Parsing shorthands into
-structured `event`/`derived`/`merge` forms is a separate concern (the
-Vega runtime does it; this formalization does not claim to). -/
-inductive EventStream where
-  | event (type : EventType)
-          (source : Option EventSource := none)
-          (modifiers : EventStreamModifiers EventStream := {})
-  | derived (inner : EventStream)
-            (modifiers : EventStreamModifiers EventStream := {})
-  | merge (streams : List EventStream)
-          (modifiers : EventStreamModifiers EventStream := {})
-  | shorthand (expr : String)
+/-- Extract the modifier fields from an event stream as a bundled record. -/
+def EventStream.getModifiers : EventStream → EventStreamModifiers
+  | .event _ _ between consume debounce throttle filter markname marktype =>
+    ⟨between, consume, debounce, throttle, filter, markname, marktype⟩
+  | .derived _ between consume debounce throttle filter markname marktype =>
+    ⟨between, consume, debounce, throttle, filter, markname, marktype⟩
+  | .merge _ between consume debounce throttle filter markname marktype =>
+    ⟨between, consume, debounce, throttle, filter, markname, marktype⟩
+  | .shorthand _ => {}
 
 /-- Shorthand event stream from a string expression. -/
 def EventStream.ofString (s : String) : EventStream :=

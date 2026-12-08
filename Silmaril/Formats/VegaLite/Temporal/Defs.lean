@@ -160,7 +160,14 @@ theorem projectComponentsT_utc_agrees (dt : DatetimeComponents) (config : Tempor
     projectComponentsT dt config = projectComponents dt (config.toStrategy) := by
   simp only [projectComponentsT, projectComponents, TemporalConfig.toStrategy]
   dsimp only [bind, Bind.bind, Except.bind, pure, Pure.pure, Except.pure,
-    Functor.map, Except.map, throw, MonadExceptOf.throw]
-  simp [hutc]
+    Functor.map, Except.map, throw, MonadExceptOf.throw, throwThe, Throw.throw]
+  simp only [hutc, Bool.true_or, ↓reduceIte]
+  -- Both sides now have identical match structures; split to close each branch
+  cases dt.validateDateDay with
+  | error _ => rfl
+  | ok _ =>
+    cases dt.toCivilDate.toEpochDay? with
+    | none => rfl
+    | some _ => rfl
 
 end Silmaril.Formats.VegaLite.Temporal
