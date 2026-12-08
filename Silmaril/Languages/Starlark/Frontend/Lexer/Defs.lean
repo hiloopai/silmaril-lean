@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Frontend.Identifier.Defs
+public import Silmaril.Languages.Starlark.Frontend.Location.Defs
 public meta import Silmaril.Languages.Starlark.Frontend.Identifier.Defs
 public meta import Silmaril.Languages.Starlark.Frontend.Lexer.Quoted.Bytes.Defs
 public meta import Silmaril.Languages.Starlark.Frontend.Lexer.Indentation.Defs
@@ -15,19 +16,6 @@ import Silmaril.Numeric.DecimalText
 public section
 
 namespace Silmaril.Languages.Starlark.Frontend
-
-/-- Zero-based byte offset and one-based line and Unicode scalar column. -/
-structure Position where
-  byte : Nat := 0
-  line : Nat := 1
-  column : Nat := 1
-  deriving DecidableEq, Repr, Inhabited
-
-/-- A half-open range in the original input. -/
-structure Span where
-  start : Position
-  stop : Position
-  deriving DecidableEq, Repr, Inhabited
 
 inductive Feature where
   | nonAsciiName

@@ -66,4 +66,20 @@ theorem elabFuncWith_bTree_lowTyped (fr : List (String × String × Bool)) (cd :
   Proofs.Wasm.Wax.Full.Decompile.ParamBTreeLowBridge.elabFuncWith_bTree_lowTyped fr cd fenv t e
     he hd loc l i hi x0 x1 hx0 hx1
 
+/-- **Function level, every tree** (rotations included): the elaborated body is `LowTyped`. -/
+theorem elabFuncWith_bTree_lowTyped_all (fr : List (String × String × Bool)) (cd : Bool)
+    (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType) (e : BTree)
+    (hd : e.depth ≤ 99999) (loc l : Loc) (i : Instr Loc)
+    (hi : relocInstr l i = relocInstr l (e.wax t))
+    (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
+    ∃ st, Elab.run fenv (elabFuncWith (configWith fr cd)
+        [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
+        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) ∧
+      st.nodes.size = 3 + e.cells ∧ StoreInv st 3 ⟨Convert.numType (.int t), none⟩ ∧
+      (∀ j, j < 3 →
+        st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩))) ∧
+      ∀ info : TypeInfo, BTree.LowTyped ⟨st, info⟩ t e (e.typedAt i 3) :=
+  Proofs.Wasm.Wax.Full.Decompile.ParamBTreeLowBridge.elabFuncWith_bTree_lowTyped_all fr cd fenv t
+    e hd loc l i hi x0 x1 hx0 hx1
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param

@@ -6,8 +6,6 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeElab.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BTreeElabFunc.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeCode.Defs
 
-set_option linter.unusedSimpArgs false
-
 @[expose] public section
 
 /-! # Proofs: from elaboration's typed `BTree` to `BTree.LowTyped`
@@ -42,6 +40,11 @@ theorem noHints_of_reloc (l : Loc) {t : Silmaril.Wasm.IntType} {e : BTree} {i : 
     simp only [BTree.wax, binBody, hop, Convert.mk, Instr.noLoc, Instr.ofDesc, relocInstr,
       relocDesc, Instr.mk.injEq, InstrDesc.binOp.injEq] at h
     exact ⟨isEmpty_of_relocHints l hints h.2.2, iha h.1.2.1, ihb h.1.2.2⟩
+  | rot o a b m finfo fhints ia ib info hints hop hm ha hb iha ihb =>
+    simp only [BTree.wax, binBody, hop, Convert.method, Convert.mk, Instr.noLoc, Instr.ofDesc,
+      relocInstr, relocDesc, relocInstrs, Instr.mk.injEq, InstrDesc.call.injEq,
+      InstrDesc.structGet.injEq, List.cons.injEq] at h
+    exact ⟨iha h.1.1.1.1, ihb h.1.2.1⟩
   | blk e ie bl info hints he ihe =>
     simp only [BTree.wax, Convert.mk, Convert.L, Located.noLoc, Instr.noLoc, Instr.ofDesc,
       relocInstr, relocDesc, relocBlock, relocInstrs, Instr.mk.injEq, InstrDesc.block.injEq,
@@ -72,6 +75,13 @@ theorem lowTyped_typedAt (T : Typing) (t : Silmaril.Wasm.IntType) (base : Nat)
     exact .bin o a b op _ _ _ hints hop hh0
       (valType_cell T t base hi _ (a.cell k) (BTree.typedAt_cells ha k) (by omega) (by omega))
       (iha hha k hbase (by omega)) (ihb hhb (k + a.cells) (by omega) (by omega))
+  | rot o a b m finfo fhints ia ib info hints hop hm ha hb iha ihb =>
+    obtain ⟨hha, hhb⟩ := hh
+    simp only [BTree.cells] at hsize
+    have hr := BTree.cell_range a k
+    exact .rot o a b m _ _ _ _ {} {} hop hm rfl
+      (valType_cell T t base hi _ (a.cell k) (BTree.typedAt_cells ha k) (by omega) (by omega))
+      (iha hha k hbase (by omega)) (ihb hhb (k + a.cells) (by omega) (by omega))
   | blk e ie bl info hints he ihe =>
     obtain ⟨hh0, hhe⟩ := hh
     simp only [BTree.cells] at hsize
@@ -92,6 +102,26 @@ theorem elabFuncWith_bTree_lowTyped (fr : List (String × String × Bool)) (cd :
         st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩))) ∧
       ∀ info : TypeInfo, BTree.LowTyped ⟨st, info⟩ t e (e.typedAt i 3) := by
   have hsh := BTree.shaped_of_reloc l t e he i hi
+  obtain ⟨st, hrun, hsz, hinv, hpre⟩ :=
+    elabFuncWith_bTree fr cd fenv t hsh hd loc x0 x1 hx0 hx1
+  exact ⟨st, hrun, hsz, hinv, hpre, fun info =>
+    lowTyped_typedAt ⟨st, info⟩ t 3 hinv hsh (noHints_of_reloc l hsh hi) 3 (Nat.le_refl _)
+      (by simp only; omega)⟩
+
+/-- **Function level, every tree** (rotations included). -/
+theorem elabFuncWith_bTree_lowTyped_all (fr : List (String × String × Bool)) (cd : Bool)
+    (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType) (e : BTree)
+    (hd : e.depth ≤ 99999) (loc l : Loc) (i : Instr Loc)
+    (hi : relocInstr l i = relocInstr l (e.wax t))
+    (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
+    ∃ st, Elab.run fenv (elabFuncWith (configWith fr cd)
+        [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
+        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) ∧
+      st.nodes.size = 3 + e.cells ∧ StoreInv st 3 ⟨Convert.numType (.int t), none⟩ ∧
+      (∀ j, j < 3 →
+        st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩))) ∧
+      ∀ info : TypeInfo, BTree.LowTyped ⟨st, info⟩ t e (e.typedAt i 3) := by
+  have hsh := BTree.shaped_of_reloc_all l t e i hi
   obtain ⟨st, hrun, hsz, hinv, hpre⟩ :=
     elabFuncWith_bTree fr cd fenv t hsh hd loc x0 x1 hx0 hx1
   exact ⟨st, hrun, hsz, hinv, hpre, fun info =>

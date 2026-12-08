@@ -222,24 +222,6 @@ theorem elabCheckedAt_ite (fr : List (String × String × Bool)) (cd : Bool) (n 
 theorem append_filter_self (l : List Cell) : l ++ l.filter (· ∉ l) = l := by
   simp
 
-theorem classify_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
-    (h : BTree.Shaped t e i) : classifyTrailing i.desc = e.isBlk := by
-  cases h <;> rfl
-
-theorem holeEvents_shaped {t : Silmaril.Wasm.IntType} {e : BTree} {i : Instr Loc}
-    (hsh : BTree.Shaped t e i) : (holeEvents i).filter (·.1) = [] := by
-  induction hsh with
-  | «local» k x info hints hx =>
-    rw [holeEvents_eq]
-    simp [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children]
-  | bin o a b op ia ib info hints hop ha hb iha ihb =>
-    rw [holeEvents_eq]
-    simp [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children, List.filter_append,
-      iha, ihb]
-  | blk e ie bl info hints he ih =>
-    rw [holeEvents_eq]
-    simp [Instr.desc, Instr.info, holeEvents.prefix, holeEvents.children]
-
 /-- A branch body `[i]` for a shaped tree, at dispatcher fuel `m + 1` with trailing type `T`: a
 block is checked, anything else synthesized (`elab_bTree`). -/
 theorem seqWith_bTreeAt (fr : List (String × String × Bool)) (cd : Bool) (env : ModuleEnv)
@@ -258,11 +240,11 @@ theorem seqWith_bTreeAt (fr : List (String × String × Bool)) (cd : Bool) (env 
       ⟨Convert.numType (.int t), none⟩ := fun k => hs k
   obtain ⟨st', su, hE, hEc, hsz, hinv, hag⟩ := elab_bTree fr cd env t hsh m hd
     { X with reachable := true, holes := [], blockArgs := #[] } hs' hds rfl rfl
-  have hh := holeEvents_shaped hsh
-  have hcl := classify_shaped hsh
-  have hargs : statementArgs 0 i.desc = 0 := by cases hsh <;> rfl
-  have hpoly : stackPolymorphic i.desc = false := by cases hsh <;> rfl
-  have hinl : inlineStatement i.desc = false := by cases hsh <;> rfl
+  have hh := BTree.holeEvents_shaped hsh
+  have hcl := BTree.classifyTrailing_shaped hsh
+  have hargs := BTree.statementArgs_shaped hsh
+  have hpoly := BTree.stackPolymorphic_shaped hsh
+  have hinl := BTree.inlineStatement_shaped hsh
   refine ⟨st', ?_, hsz, hinv, hag⟩
   rcases Bool.eq_false_or_eq_true e.isBlk with hk | hk
   · rw [seqWith_single_checked _ i _ _ env X _ _ _ hh hargs (by rw [hcl, hk]) hpoly hinl

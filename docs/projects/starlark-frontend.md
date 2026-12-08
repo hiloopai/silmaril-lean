@@ -102,7 +102,7 @@ With the identifier and postfix opt-ins, the original `bytes.star` parses
 (97 commands), resolves, and reaches the line-3 load without running a field
 call. The prefix through line 9 reaches the same load.
 
-## Plain field stores: opt-in AST only
+## Plain field stores: opt-in AST and lexical elaboration
 
 `parseFileUtf8WithFieldStores` admits `receiver.field = rhs` at module level
 and in function suites, under the supplied lexical and postfix profile. Use
@@ -112,11 +112,19 @@ receiver and RHS once each and the original dot and name token spans; the
 final selector is not a field read. Field augmentation, grouped whole targets,
 and field targets inside destructuring are not admitted by this option.
 
-`Frontend.Module.parseUtf8WithFieldStores` exposes the placement boundary:
-normalization refuses a field-store node at its dot, without lowering either
-operand. This is not lexical resolution or a runtime fault. No default parser
-or loader selects this option, and it supplies neither a writable object
-protocol nor the Go test harness's `hasfields` binding.
+`Frontend.Module.parseUtf8WithFieldStores` places the RHS and receiver as
+separate expressions and retains their original spans, along with the whole
+statement, dot, and selector spans. A field-store node contributes no local or
+global binding. The lexical elaborator checks the RHS then the receiver, once
+each in the same lexical context, threading the declaration table in that
+order. It never looks up the selector as a variable. Ordinary operand lexical
+errors are returned unchanged. Once both operands resolve, module and suite
+compilers refuse `unsupportedFieldStore` with the original site. No code is
+emitted, not even a no-op, and neither loading nor source execution begins.
+[Field-assignment theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/FieldAssignment/Thms.lean)
+state the operand sequence and static rejection. No default parser or loader
+selects this option, and it supplies neither a writable object protocol nor
+the Go test harness's `hasfields` binding.
 
 Pinned Go evaluates the RHS before the receiver for a plain field store. It
 then dispatches `HasSetField` on the resulting value; unlike a field read,
@@ -126,12 +134,14 @@ aliases; a list receiver is not settable and the test provider can reject a
 name even on a settable receiver. These are Go observations, not behavior of
 Lean's AST option.
 
-The unchanged first separator-aware `function.star` chunk now has a 50-command
-raw tree on this opt-in path. Command 36 is `hf.x = [len]`; placement refuses
-at its dot (`85:3`). No command executes on this path. The default path still
-stops at `85:6`. Go completes the chunk with its test harness and rejects the
-unbound `hasfields` name without it. The eighth chunk's Go recursion option
-is independent and is not implemented here.
+On the unchanged first separator-aware `function.star` chunk, the opt-in
+path parses and places all 50 commands, including command 36 `hf.x = [len]`.
+The resolver checks 34 preceding commands, then fails on the unbound
+`hasfields` in command 35 at line 84, before reaching the store. Zero commands
+execute. The default path still stops at `85:6`. Go completes the chunk with
+its test harness and rejects the unbound `hasfields` name at `84:6` without
+that provider. The eighth chunk's Go recursion option is independent and is
+not implemented here.
 
 ## Opt-in pinned Go indentation
 

@@ -61,4 +61,18 @@ theorem elabFuncWith_bTree_of_reloc (fr : List (String × String × Bool)) (cd :
         st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
   elabFuncWith_bTree fr cd fenv t (BTree.shaped_of_reloc l t e he i hi) hd loc x0 x1 hx0 hx1
 
+/-- **Function level, up to locations, every tree** (rotations included). -/
+theorem elabFuncWith_bTree_of_reloc_all (fr : List (String × String × Bool)) (cd : Bool)
+    (fenv : ModuleEnv) (t : Silmaril.Wasm.IntType) (e : BTree)
+    (hd : e.depth ≤ 99999) (loc l : Loc) (i : Instr Loc)
+    (hi : relocInstr l i = relocInstr l (e.wax t))
+    (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
+    ∃ st, Elab.run fenv (elabFuncWith (configWith fr cd)
+        [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
+        [Convert.numType (.int t)] [i] loc none) = .ok ([e.typedAt i 3], st) ∧
+      st.nodes.size = 3 + e.cells ∧ StoreInv st 3 ⟨Convert.numType (.int t), none⟩ ∧
+      ∀ j, j < 3 →
+        st.nodes[j]? = some (.root (.valtype ⟨Convert.numType (.int t), none⟩)) :=
+  elabFuncWith_bTree fr cd fenv t (BTree.shaped_of_reloc_all l t e i hi) hd loc x0 x1 hx0 hx1
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param

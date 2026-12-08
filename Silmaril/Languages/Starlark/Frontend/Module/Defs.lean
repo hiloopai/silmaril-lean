@@ -771,6 +771,15 @@ def lowerIndexedAssignment {Assignment : Type}
   let subscript ← lowerPlacement subscript
   return finishIndexedAssignment plain placed receiver subscript rhs
 
+/-- Place the two plain-store operands in RHS-before-receiver order. The
+application metadata stays in source order, like indexed assignment. -/
+def lowerFieldAssignment (span : Span) (target : FieldStoreTarget) (rhs : CallOperand) :
+    Except Diagnostic (Modules.Resolve.FieldAssignment Modules.Resolve.CompExpr × List ApplicationSpans) := do
+  let value ← lowerPlacement rhs
+  let receiver ← lowerPlacement target.receiver
+  let site := ⟨target.field.text, span, target.dot, target.field.span, rhs.span, target.receiver.span⟩
+  return (⟨site, placedExpr value, placedExpr receiver⟩, receiver.2 ++ value.2)
+
 open Modules.Resolve in
 /-- Lower augmented target operands before the RHS. -/
 def lowerIndexedAugmentation {Assignment : Type}
@@ -909,7 +918,9 @@ def lowerBodyStmt (span : Span) (source : FunctionStmt) : Except Diagnostic Lowe
       lowerBodyStmt stmt.span stmt.stmt
     return ⟨.define fn.name signature (LoweredBody.sequence suite),
       applications ++ suite.flatMap LoweredBody.applications⟩
-  | .setField target _ => throw ⟨.unsupported .fieldStore, target.dot⟩
+  | .setField target rhs => do
+    let (assignment, calls) ← lowerFieldAssignment span target rhs
+    return ⟨.setField assignment, calls⟩
 termination_by sizeOf source
 decreasing_by all_goals (simp_all <;> omega)
 
@@ -1084,7 +1095,9 @@ def lowerCommand (source : LocatedFileCommand) :
   | .assignMixedTarget target value =>
     let (pattern, rhs, calls) ← lowerMixedAssignment target value
     return some ⟨source.span, .assignTargetCompExpr pattern rhs, calls⟩
-  | .setField target _ => throw ⟨.unsupported .fieldStore, target.dot⟩
+  | .setField target rhs => do
+    let (assignment, calls) ← lowerFieldAssignment source.span target rhs
+    return some ⟨source.span, .setField assignment, calls⟩
   | .setIndex receiver subscript value =>
     let (command, calls) ← lowerIndexedAssignment .setIndex .setIndexCompExpr receiver subscript value
     return some ⟨source.span, command, calls⟩
@@ -1180,9 +1193,8 @@ def parseUtf8WithFields (identifiers : IdentifierProfile) (source : ByteArray) :
 def parseUtf8WithProfile (profile : FileProfile) (source : ByteArray) : Except Diagnostic ParsedModule := do
   lowerCommands (← parseFileUtf8WithProfile profile source)
 
-/-- Inspect the placement boundary after opt-in plain field-store parsing.
-A reached field-store AST is explicitly rejected, before lexical resolution,
-loading, operand evaluation, or any runtime store. -/
+/-- Normalize opt-in plain field stores into two-operand statements. The
+resolver checks both operands but cannot emit executable field-store code. -/
 def parseUtf8WithFieldStores (profile : FileProfile) (source : ByteArray) : Except Diagnostic ParsedModule := do
   lowerCommands (← parseFileUtf8WithFieldStores profile source)
 
@@ -1192,16 +1204,17 @@ theorem parseUtf8WithFieldStores_retains {profile : FileProfile} {source : ByteA
     parseUtf8WithFieldStores profile source = parseUtf8WithProfile profile source := by
   simp [parseUtf8WithFieldStores, parseUtf8WithProfile, parseFileUtf8WithFieldStores_retains accepted, accepted]
 
-/-- Neither operand is lowered or evaluated at a field-store site. -/
 theorem lowerCommand_setField (span : Span) (target : FieldStoreTarget) (value : CallOperand) :
-    lowerCommand ⟨span, .setField target value⟩ = .error ⟨.unsupported .fieldStore, target.dot⟩ := by
+    lowerCommand ⟨span, .setField target value⟩ = (do
+      let (assignment, calls) ← lowerFieldAssignment span target value
+      return some ⟨span, .setField assignment, calls⟩) := by
   simp only [lowerCommand]
-  rfl
 
 theorem lowerBodyStmt_setField (span : Span) (target : FieldStoreTarget) (value : CallOperand) :
-    lowerBodyStmt span (.setField target value) = .error ⟨.unsupported .fieldStore, target.dot⟩ := by
+    lowerBodyStmt span (.setField target value) = (do
+      let (assignment, calls) ← lowerFieldAssignment span target value
+      return ⟨.setField assignment, calls⟩) := by
   rw [lowerBodyStmt.eq_16]
-  rfl
 
 /-- Normalize with the directly quoted named-definition default opt-in. -/
 def parseUtf8WithQuotedDefaults (profile : FileProfile) (source : ByteArray) : Except Diagnostic ParsedModule := do
