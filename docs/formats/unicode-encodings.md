@@ -123,10 +123,31 @@ The vectors in `Tests.lean` come from these sources: Unicode Table 3-4 in all th
 the D98 and D101 scheme serializations, the Table 3-6/3-7 boundaries, RFC 3629 §7, and WTF-8
 §4.2, §6, §6.4 and §6.5.
 
+## As `Formats.TextDecoder` decoders
+
+`Silmaril.Formats.Unicode.TextDecoder` (namespace `Silmaril.Formats.Unicode.Decoders`) states
+these encodings in the interface of [text-decoders.md](text-decoders.md) and ties the foundation's
+decoders to them:
+
+| foundation | equals | note |
+|---|---|---|
+| `utf8Dec` | `utf8StrictDec` | strict UTF-8 via `String.fromUTF8?` |
+| `utf8Codeword` | `Decoders.utf8Codeword` | exactly one strict codeword |
+| `utf16Dec be` | `utf16BytesDec (if be then .big else .little)` | no byte-order-mark handling: `FF FE` is `U+FEFF` |
+| `uint32Char` | `UTF32.decodeUnit?` | |
+| `natChar n` | `(CodePoint.ofNat? n).bind CodePoint.toChar?` | codespace, then the scalar projection |
+
+The new decoders are `utf16SchemeDec` and `utf32SchemeDec` (BOM schemes, D98/D101),
+`utf32BytesDec`, `utf16Codeword`/`utf16CodewordDec`, `utf32UnitDec`, `wtf8StrictDec` (which equals
+`utf8StrictDec`) and `wtf8LossyDec` (where `PDec.of utf8Dec ≤ PDec.of wtf8LossyDec`). Punycode is
+a whole-string transformation, so it stays the string adapter `Formats.Unicode.Punycode`, built
+on `Silmaril.Encoding.Punycode`.
+
 ## Checking
 
 ```sh
 lake build --wfail Silmaril.Formats.Unicode.Tests \
+  Silmaril.Formats.Unicode.TextDecoder.Thms \
   Silmaril.Wasm.Component.Reference.ABI.String.Unicode.Thms
 scripts/check-layout.sh
 ```
