@@ -133,6 +133,112 @@ theorem liftErrorToUB_safe_of_no_errors {inject : Error → Reason}
   rw [Set.image_eq_empty]
   exact Set.eq_empty_of_forall_not_mem noErr
 
+/-- `liftErrorToUB inject` is monotone in the standard `Explicit` order. -/
+theorem liftErrorToUB_monotone {inject : Error → Reason} :
+    Monotone (liftErrorToUB inject (Error := Error) (Value := Value) (Reason := Reason)) :=
+  fun _ _ ⟨hr, hq⟩ =>
+    ⟨fun _ hv => hr hv,
+     Set.union_subset_union hq (Set.image_subset _ (fun _ he => hr he))⟩
+
+/-- `liftErrorToUB inject` retracts `UBOutcome.toMixed`: when there are no
+error results to lift, the round trip is the identity. -/
+theorem liftErrorToUB_toMixed {inject : Error → Reason} (sem : UBOutcome Value Reason) :
+    liftErrorToUB inject (UBOutcome.toMixed (Error := Error) sem) = sem := by
+  simp only [liftErrorToUB, UBOutcome.toMixed, Explicit.results, Explicit.reasons]
+  refine Prod.ext ?_ ?_
+  · -- results: {v | .ok v ∈ .ok '' sem.1} = sem.1
+    ext v
+    constructor
+    · intro hv
+      simp only [Set.mem_setOf_eq, Set.mem_image] at hv
+      obtain ⟨w, hw, hinj⟩ := hv
+      exact Except.ok.inj hinj ▸ hw
+    · intro hv
+      show Except.ok v ∈ Except.ok '' sem.1
+      exact Set.mem_image_of_mem _ hv
+  · -- reasons: sem.2 ∪ inject '' {e | .error e ∈ .ok '' sem.1} = sem.2
+    rw [Set.union_eq_left]
+    rintro _ ⟨e, he, rfl⟩
+    exfalso
+    simp only [Set.mem_setOf_eq, Set.mem_image] at he
+    obtain ⟨_, _, habs⟩ := he
+    exact Except.noConfusion habs
+
+/-- `eraseError sem ≤ liftErrorToUB inject sem`: erasing errors discards the
+error-derived UB reasons that lifting preserves. The results component is
+identical; the difference is only in reasons. -/
+theorem eraseError_le_liftErrorToUB {inject : Error → Reason}
+    (sem : MixedOutcome Error Value Reason) :
+    eraseError sem ≤ liftErrorToUB inject sem :=
+  ⟨le_refl _, Set.subset_union_left⟩
+
+/-! ## collapseUBToError: not monotone, retraction on safe inputs -/
+
+/-- `collapseUBToError` is **not** monotone.
+
+Witness: `a = ({.ok 0}, ∅)` (safe, results = {.ok 0}),
+`b = ({.ok 0}, {()})` (unsafe, collapse = {.error e}).
+`a ≤ b` in the standard Explicit order, but
+`collapseUBToError e a = {.ok 0}` while
+`collapseUBToError e b = {.error e}`, so `a`'s image is not ⊆ `b`'s. -/
+theorem collapseUBToError_not_monotone :
+    ¬ Monotone (fun sem => collapseUBToError (Error := Bool) (Value := Nat) (Reason := Unit)
+      true sem) := by
+  classical
+  intro h
+  let a : MixedOutcome Bool Nat Unit := ({Except.ok 0}, ∅)
+  let b : MixedOutcome Bool Nat Unit := ({Except.ok 0}, {()})
+  have hab : a ≤ b := ⟨le_refl _, Set.empty_subset _⟩
+  have ha_safe : a.Safe := rfl
+  have hb_unsafe : ¬ b.Safe := by
+    intro h
+    have : () ∈ (∅ : Set Unit) := h ▸ Set.mem_singleton ()
+    exact Set.not_mem_empty _ this
+  have hca : collapseUBToError true a = ({Except.ok 0} : Set _) :=
+    collapseUBToError_of_safe ha_safe
+  have hcb : collapseUBToError true b = ({Except.error true} : Set _) :=
+    collapseUBToError_of_unsafe hb_unsafe
+  have hmono := h hab
+  rw [hca, hcb] at hmono
+  have : Except.ok 0 ∈ ({Except.error true} : Set (Except Bool Nat)) :=
+    hmono (Set.mem_singleton _)
+  simp at this
+
+/-- `collapseUBToError` retracts `ErrorSet.toMixed` (which embeds with empty
+UB reasons, hence is always safe). -/
+theorem collapseUBToError_errorSet_toMixed (ubError : Error)
+    (s : Set (Except Error Value)) :
+    collapseUBToError (Reason := Reason) ubError (ErrorSet.toMixed s) = s := by
+  classical
+  have hsafe : (ErrorSet.toMixed (Reason := Reason) s).Safe := rfl
+  exact collapseUBToError_of_safe hsafe
+
+/-! ## Deterministic outcomes: not closed under joins -/
+
+/-- The join of two distinct deterministic values is **not** deterministic.
+The nondeterministic carrier is the free join-completion of deterministic
+observations; singleton embeddings are atoms. -/
+theorem detOk_sup_not_det :
+    ∃ (v w : Nat), v ≠ w ∧
+      ¬ ∃ x, detOk (Error := Bool) (Reason := Unit) v ⊔
+              detOk (Error := Bool) (Reason := Unit) w =
+              detOk (Error := Bool) (Reason := Unit) x := by
+  refine ⟨0, 1, Nat.zero_ne_one, ?_⟩
+  intro ⟨x, hx⟩
+  -- The sup of two singletons {.ok 0} and {.ok 1} is {.ok 0, .ok 1}
+  -- which has two elements, but detOk x = {.ok x} has one
+  simp only [detOk, Explicit.defined] at hx
+  -- hx : ({.ok 0} ∪ {.ok 1}, ∅ ∪ ∅) = ({.ok x}, ∅)
+  have hresults : ({Except.ok 0} ∪ {Except.ok 1} : Set _) = {Except.ok x} :=
+    congrArg Prod.fst hx
+  have h0 : Except.ok 0 ∈ ({Except.ok x} : Set (Except Bool Nat)) :=
+    hresults ▸ Set.mem_union_left _ (Set.mem_singleton _)
+  have h1 : Except.ok 1 ∈ ({Except.ok x} : Set (Except Bool Nat)) :=
+    hresults ▸ Set.mem_union_right _ (Set.mem_singleton _)
+  have : (0 : Nat) = x := Except.ok.inj (Set.mem_singleton_iff.mp h0)
+  have : (1 : Nat) = x := Except.ok.inj (Set.mem_singleton_iff.mp h1)
+  omega
+
 /-! ## Safety order: not behaviour inclusion, not catastrophic refinement -/
 
 /-- The safety order is **not** the standard `Explicit` order.

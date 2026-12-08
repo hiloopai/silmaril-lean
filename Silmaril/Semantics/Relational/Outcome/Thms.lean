@@ -18,8 +18,9 @@ standard `Explicit` order and catastrophic refinement.
   `Explicit` order. Embedding error-free UB outcomes into the mixed carrier
   is left adjoint to erasing errors.
 
-* `errorSet_toMixed_dropUB_gc`: `ErrorSet.toMixed ⊣ dropUB`. Embedding a
-  pure error set (no UB) is left adjoint to dropping UB reasons.
+* `errorSet_toMixed_dropUB_gc`: `ErrorSet.toMixed ⊣ dropUB` in the standard
+  `Explicit` order. Embedding a pure error set (no UB) into the mixed
+  carrier is left adjoint to dropping UB reasons.
 
 ## Safety order
 
@@ -37,14 +38,32 @@ standard `Explicit` order and catastrophic refinement.
 
 * Bind is **not** monotone in the safety order without side conditions
   (`bind_not_safety_monotone`): the larger model's extra results can
-  reach continuations that introduce UB. Condition: the continuation
-  must be safe at every result the larger model adds. Condition for monotonicity:
+  reach continuations that introduce UB. Condition for monotonicity:
   the continuation must be safe at every result the larger model adds.
+
+## Collapse and lift preservation laws
+
+* `collapseUBToError` is **not** monotone (`collapseUBToError_not_monotone`):
+  adding a UB reason replaces all results with the single error.
+* `collapseUBToError_errorSet_toMixed`: retracts `ErrorSet.toMixed` on safe
+  inputs.
+* `liftErrorToUB_monotone`: monotone in the standard Explicit order.
+* `liftErrorToUB_toMixed`: retracts `UBOutcome.toMixed` (no errors to lift).
+* `eraseError_le_liftErrorToUB`: erasing errors is below lifting them, since
+  lifting preserves the error-derived UB reasons that erasing discards.
+
+Neither `collapseUBToError` nor `liftErrorToUB` forms a Galois connection
+with its corresponding embedding: `collapseUBToError` is not monotone, and
+`liftErrorToUB` satisfies the unit `liftErrorToUB ∘ toMixed = id` but the
+counit `toMixed ∘ liftErrorToUB ≤ id` holds only for error-free outcomes.
 
 ## Deterministic embedding
 
 * `detOk_safety_le_iff`: singleton embeddings are comparable in the safety
   order exactly when equal.
+* `detOk_sup_not_det`: the join of two distinct deterministic values is
+  **not** deterministic. The nondeterministic carrier is the free
+  join-completion of the deterministic singletons.
 
 ## Pointwise evaluator lift
 
@@ -142,6 +161,48 @@ theorem collapseUBToError_of_unsafe {ubError : Error}
     {sem : MixedOutcome Error Value Reason} (unsafe : ¬ sem.Safe) :
     collapseUBToError ubError sem = {Except.error ubError} :=
   Proofs.Relational.Outcome.collapseUBToError_of_unsafe unsafe
+
+/-- `collapseUBToError` is **not** monotone. -/
+theorem collapseUBToError_not_monotone :
+    ¬ Monotone (fun sem => collapseUBToError (Error := Bool) (Value := Nat) (Reason := Unit)
+      true sem) :=
+  Proofs.Relational.Outcome.collapseUBToError_not_monotone
+
+/-- `collapseUBToError` retracts `ErrorSet.toMixed` (which is always safe). -/
+theorem collapseUBToError_errorSet_toMixed (ubError : Error)
+    (s : Set (Except Error Value)) :
+    collapseUBToError (Reason := Reason) ubError (ErrorSet.toMixed s) = s :=
+  Proofs.Relational.Outcome.collapseUBToError_errorSet_toMixed ubError s
+
+/-! ## liftErrorToUB preservation laws -/
+
+/-- `liftErrorToUB inject` is monotone. -/
+theorem liftErrorToUB_monotone {inject : Error → Reason} :
+    Monotone (liftErrorToUB inject (Error := Error) (Value := Value) (Reason := Reason)) :=
+  Proofs.Relational.Outcome.liftErrorToUB_monotone
+
+/-- `liftErrorToUB inject` retracts `UBOutcome.toMixed`. -/
+theorem liftErrorToUB_toMixed {inject : Error → Reason} (sem : UBOutcome Value Reason) :
+    liftErrorToUB inject (UBOutcome.toMixed (Error := Error) sem) = sem :=
+  Proofs.Relational.Outcome.liftErrorToUB_toMixed sem
+
+/-- `eraseError sem ≤ liftErrorToUB inject sem`: erasing errors is below
+lifting them in the standard Explicit order. -/
+theorem eraseError_le_liftErrorToUB {inject : Error → Reason}
+    (sem : MixedOutcome Error Value Reason) :
+    eraseError sem ≤ liftErrorToUB inject sem :=
+  Proofs.Relational.Outcome.eraseError_le_liftErrorToUB sem
+
+/-! ## Deterministic embedding: not closed under joins -/
+
+/-- The join of two distinct deterministic values is not deterministic.
+The nondeterministic carrier is the free join-completion. -/
+theorem detOk_sup_not_det :
+    ∃ (v w : Nat), v ≠ w ∧
+      ¬ ∃ x, detOk (Error := Bool) (Reason := Unit) v ⊔
+              detOk (Error := Bool) (Reason := Unit) w =
+              detOk (Error := Bool) (Reason := Unit) x :=
+  Proofs.Relational.Outcome.detOk_sup_not_det
 
 /-! ## Safety order counterexamples -/
 

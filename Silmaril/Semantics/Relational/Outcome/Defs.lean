@@ -86,7 +86,16 @@ abbrev CatOutcome (Value : Type*) := UB.Catastrophic Value
 abbrev CatMixedOutcome (Error Value : Type*) :=
   UB.Catastrophic (Except Error Value)
 
-/-! ### Deterministic embedding -/
+/-! ### Deterministic embedding
+
+Deterministic (singleton) outcomes embed into the nondeterministic carriers
+via `detOk`, `detErr`, `det` and `ErrorOutcome.toMixed`. The nondeterministic
+carrier's lattice is their free join-completion: the join of two distinct
+deterministic observations is a two-element set, which is **not** itself
+deterministic. See `detOk_sup_not_det` for the formal statement.
+
+Singleton embeddings are comparable in the safety order exactly when equal
+(`detOk_safety_le_iff`). -/
 
 section Embedding
 
@@ -161,28 +170,53 @@ section Conversions
 variable {Error Value Reason : Type*}
 
 /-- Drop UB: project away UB reasons, keeping only the ordinary result set.
-This forgets all UB information. Pairs with `ErrorSet.toMixed` as a
-Galois connection (`dropUB_toMixed_gc`). -/
+This forgets all UB information. Right adjoint of `ErrorSet.toMixed`:
+`ErrorSet.toMixed ⊣ dropUB` (`errorSet_toMixed_dropUB_gc`). -/
 def dropUB (sem : MixedOutcome Error Value Reason) : Set (Except Error Value) :=
   sem.results
 
 /-- Collapse UB into error: if any UB reason is present, replace the entire
 outcome with a single distinguished error. Otherwise keep the results.
 Requires a chosen error value to represent "UB occurred".
-Analogous to `UB.Explicit.collapse` but targets `Error` rather than `⊤`. -/
+Analogous to `UB.Explicit.collapse` but targets `Error` rather than `⊤`.
+
+**Not** monotone (`collapseUBToError_not_monotone`): adding a UB reason to
+a model with results replaces all results with the single error, so a
+larger model in the standard order can produce a smaller collapsed set.
+
+Retracts `ErrorSet.toMixed` on safe inputs:
+`collapseUBToError e (ErrorSet.toMixed s) = s` (`collapseUBToError_errorSet_toMixed`).
+On safe inputs agrees with `dropUB`: `collapseUBToError_of_safe`.
+Does **not** form a Galois connection with any embedding because it is not
+monotone. -/
 noncomputable def collapseUBToError (ubError : Error)
     (sem : MixedOutcome Error Value Reason) : Set (Except Error Value) := by
   classical
   exact if sem.Safe then sem.results else {Except.error ubError}
 
 /-- Erase errors: project `Except Error Value` results to just the successful
-values, discarding error outcomes. UB reasons are kept. -/
+values, discarding error outcomes. UB reasons are kept.
+Right adjoint of `UBOutcome.toMixed`: `UBOutcome.toMixed ⊣ eraseError`
+(`toMixed_eraseError_gc`). -/
 def eraseError (sem : MixedOutcome Error Value Reason) : UBOutcome Value Reason :=
   ({v | Except.ok v ∈ sem.results}, sem.reasons)
 
 /-- Lift errors into UB: treat every error value in the result set as a fresh UB
 reason. Requires an injection from errors to reasons. Keeps successful values
-as results and adds error-derived reasons to the UB reason set. -/
+as results and adds error-derived reasons to the UB reason set.
+
+Monotone in the standard Explicit order (`liftErrorToUB_monotone`).
+Retracts `UBOutcome.toMixed`: `liftErrorToUB inject (UBOutcome.toMixed sem) = sem`
+(`liftErrorToUB_toMixed`), since toMixed introduces no errors to lift.
+Strictly above `eraseError`: `eraseError sem ≤ liftErrorToUB inject sem`
+(`eraseError_le_liftErrorToUB`) — erasing discards the error reasons that
+lifting preserves.
+
+Does **not** form a Galois connection with `UBOutcome.toMixed` in either
+direction: in the `toMixed ⊣ liftErrorToUB` direction, the round trip
+`liftErrorToUB inject (UBOutcome.toMixed b) = b` holds but the counit
+`UBOutcome.toMixed (liftErrorToUB inject a) ≤ a` requires `a` to have no
+error results. -/
 def liftErrorToUB (inject : Error → Reason)
     (sem : MixedOutcome Error Value Reason) : UBOutcome Value Reason :=
   ({v | Except.ok v ∈ sem.results},

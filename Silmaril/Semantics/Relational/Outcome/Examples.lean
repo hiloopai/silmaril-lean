@@ -75,6 +75,31 @@ example : dropUB (ErrorSet.toMixed (Reason := Bool) ({Except.ok 1} : Set (Except
     = {Except.ok 1} :=
   dropUB_errorSet_toMixed _
 
+-- collapseUBToError retracts ErrorSet.toMixed (safe inputs)
+example : collapseUBToError (Reason := Bool) "ub!"
+    (ErrorSet.toMixed ({Except.ok 1} : Set (Except String Nat))) = {Except.ok 1} :=
+  collapseUBToError_errorSet_toMixed _ _
+
+-- liftErrorToUB retracts UBOutcome.toMixed (no errors to lift)
+example : liftErrorToUB (Error := String) id
+    (UBOutcome.toMixed (UB.Explicit.defined {42} : UBOutcome Nat Bool)) =
+    UB.Explicit.defined {42} :=
+  liftErrorToUB_toMixed _
+
+-- eraseError is below liftErrorToUB (lifting preserves more)
+example : eraseError (UB.Explicit.defined {Except.ok 42} : MixedOutcome Bool Nat Unit) ≤
+    liftErrorToUB id (UB.Explicit.defined {Except.ok 42} : MixedOutcome Bool Nat Unit) :=
+  eraseError_le_liftErrorToUB _
+
+/-! ## Deterministic non-closure -/
+
+-- The join of distinct det values is not det (nondeterministic completion)
+example : ∃ (v w : Nat), v ≠ w ∧
+    ¬ ∃ x, detOk (Error := Bool) (Reason := Unit) v ⊔
+            detOk (Error := Bool) (Reason := Unit) w =
+            detOk (Error := Bool) (Reason := Unit) x :=
+  detOk_sup_not_det
+
 /-! ## Safety order examples -/
 
 -- An outcome with more results and fewer UB reasons is higher in the safety order
