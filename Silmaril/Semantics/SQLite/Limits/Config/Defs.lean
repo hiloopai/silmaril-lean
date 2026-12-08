@@ -2,54 +2,64 @@ module
 
 public import Mathlib.Order.Lattice
 public import Mathlib.Order.BoundedOrder.Basic
+public import Mathlib.Order.WithBot
 public import Silmaril.Semantics.SQLite.Limits.Defs
 
 /-!
-# SQLite Limit Configuration: Lattice, Bounds, Effective Semantics and Security
+# SQLite Limit Configuration: Semantic Lattice, Compile-Time Encoding and Security
 
-Registers `LimitProfile` with the Mathlib order hierarchy:
+## Two representations
 
-* `PartialOrder` — componentwise `≤` via `Relaxes`
-* `Lattice` — `⊓` = pointwise `min`, `⊔` = pointwise `max`
-* `DistribLattice` — each coordinate is `Nat` (a linear order)
-* `OrderBot` — `⊥` = all-zeros profile (most restrictive raw bound)
-* No `OrderTop` / `CompleteLattice` — `Nat` has no top
+* **`LimitProfile`** — raw `Nat` encoding: compile-time macro values as
+  stored in `sqlite3_limit()` / `src/sqliteLimit.h`. The ordinary numeric
+  order on `Nat` does **not** reflect restrictiveness for the 4
+  zero-disabled fields (`exprDepth`, `compoundSelect`, `vdbeOp`,
+  `triggerDepth`), where compile-time 0 means "checking code not compiled"
+  = no limit. Registered with `PartialOrder` only (no `Lattice` / `⊓`/`⊔`);
+  `meet`/`join`/`zero` are plain functions, not typeclass notation.
 
-Additional modules:
+* **`SemanticProfile`** — the **main Mathlib lattice**. Zero-disabled
+  fields use `WithTop ℕ` where `⊤` = no limit (most permissive). The
+  lattice order on `SemanticProfile` correctly reflects restrictiveness:
+  - `PartialOrder` — componentwise `≤`
+  - `Lattice` — `⊓` = componentwise min, `⊔` = componentwise max
+  - `DistribLattice` — each coordinate is linear
+  - `OrderBot` — `⊥` = all-zeros / `some 0` (most restrictive)
+  - No `OrderTop` / `CompleteLattice` — `Nat` fields have no top
+
+## Compile-time encoding
+
+`compileEncode : Nat → WithTop ℕ` maps `0 ↦ ⊤`, `n+1 ↦ ↑(n+1)`.
+`compileDecode : WithTop ℕ → Nat` maps `⊤ ↦ 0`, `↑n ↦ n`.
+
+Roundtrip: `decode ∘ encode = id` on all of `ℕ`.
+`encode ∘ decode = id` on `{⊤} ∪ {↑n | 0 < n}` — the image of `encode`.
+`encode ∘ decode (↑0) = ⊤ ≠ ↑0`: finite 0 is a valid **runtime** limit
+in a build with checking enabled, but cannot be produced by compile-time
+encoding (compile 0 means disabled). Encode is NOT monotone:
+`0 ≤ 1` but `encode(0) = ⊤ > ↑1 = encode(1)`.
+
+## Expr depth: compile-time vs runtime
+
+SQLite 3.51.0 `src/expr.c` `sqlite3ExprCheckHeight` is compiled only
+when `SQLITE_MAX_EXPR_DEPTH > 0` (`#if SQLITE_MAX_EXPR_DEPTH>0`). Inside
+the function, the check is `if(nHeight > mxHeight)` with **no** zero guard.
+Consequences:
+- Compile-time 0 → function not compiled → no enforcement → `⊤`
+- Compile-time n > 0 → function exists → runtime limit is `sqlite3_limit()`
+  value, where runtime 0 = finite 0 = most restrictive (not disabled)
+- Cannot enable checking at runtime in a compile-time-disabled build
+
+The same `#if>0` / no-runtime-guard pattern applies to `compoundSelect`
+(`src/select.c`), `vdbeOp` (`src/vdbe.c`), `triggerDepth` (`src/vdbeaux.c`).
+
+## Other modules
+
 * **Source-admissibility** — documented `#if` compile-time bounds
-* **Zero-disabled semantics** — `effectiveBound` for 0-means-disabled fields
+* **Zero-disabled semantics** — `effectiveBound`/`checkEffective`
 * **Security hardening** — partial `RuntimeOverride` from
-  <https://www.sqlite.org/security.html>; materialized as
-  `LimitProfile.security3461` via `securityRuntimeLimits.apply .default`
-* **`BoundedConfig`** — subtype closed under `⊓`/`⊔`, with `Lattice` instance
-
-## Raw vs effective
-
-The **raw lattice** is the componentwise Nat order: `a ≤ b` iff
-`a.field ≤ b.field` for every field. Meet is pointwise min, join is
-pointwise max.
-
-The **effective semantics** accounts for fields where 0 means "limit
-disabled" (no enforcement). For these fields, 0 is effectively ∞ (top),
-so raw `a ≤ b` does NOT imply effective permissiveness ordering. The
-`ZeroPolicy` type classifies each field, and `effectiveBound` normalizes
-raw values to `Option Nat` where `none` = no limit.
-
-**Do not claim `WithinLimits` monotonicity in the raw `≤` when
-0-disabled fields are involved.** Use `EffectiveRelaxes` instead (see
-`Config/Thms.lean`).
-
-## Compile-time admissibility
-
-`SourceBounds` captures the documented `#if` constraints from
-`src/sqliteLimit.h` for SQLite 3.46.1 and 3.51.0. Not all fields have
-documented upper bounds; those without are left unconstrained rather
-than assigned an invented maximum.
-
-**Cross-field constraint**: `SQLITE_MAX_SQL_LENGTH ≤ SQLITE_MAX_LENGTH`
-is enforced by `#if` / `#undef` / `#define` in `src/sqliteLimit.h`.
-This is an inequality of the form `x ≤ y` between profile fields,
-which is preserved by pointwise min/max (lattice closure).
+  <https://www.sqlite.org/security.html>
+* **`BoundedConfig`** — raw subtype closed under meet/join
 
 ## Reference
 
@@ -57,10 +67,9 @@ which is preserved by pointwise min/max (lattice closure).
 * SQLite security: <https://www.sqlite.org/security.html>
 * `src/sqliteLimit.h`: compile-time defaults and `#if` bounds
 * `src/main.c`: `aHardLimit[]`, `sqlite3_limit()` clipping behavior
-* `src/expr.c` `exprCheckHeight`: `mxHeight>0` check (expr depth 0-disabled)
-* `src/select.c`: compound select `>0` check (0-disabled)
-* `src/vdbe.c`: VDBE op `>0` check (0-disabled)
-* `src/vdbeaux.c`: trigger depth `>0` check (0-disabled)
+* `src/expr.c` `sqlite3ExprCheckHeight`: `#if SQLITE_MAX_EXPR_DEPTH>0`,
+  then `if(nHeight>mxHeight)` — no runtime zero guard
+* `src/select.c`, `src/vdbe.c`, `src/vdbeaux.c`: same `#if>0` pattern
 -/
 
 @[expose] public section
@@ -182,158 +191,135 @@ instance : PartialOrder LimitProfile where
   le_trans _ _ _ := LimitProfile.le_trans
   le_antisymm _ _ := LimitProfile.le_antisymm
 
-/-- `LimitProfile` is a distributive lattice with `⊓` = componentwise min
-    and `⊔` = componentwise max. Each coordinate is `Nat` (a linear order,
-    hence distributive). `min`/`max` and `⊓`/`⊔` are interchangeable. -/
-instance : Lattice LimitProfile where
-  sup := LimitProfile.join
-  le_sup_left _ _ :=
-    show (LimitProfile.join _ _).Relaxes _ from ⟨
-      Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
-      Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
-      Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
-      Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
-      Nat.le_max_left ..⟩
-  le_sup_right _ _ :=
-    show (LimitProfile.join _ _).Relaxes _ from ⟨
-      Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
-      Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
-      Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
-      Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
-      Nat.le_max_right ..⟩
-  sup_le _ _ _ hac hbc :=
-    show LimitProfile.Relaxes _ (LimitProfile.join _ _) from ⟨
-      Nat.max_le_of_le_of_le hac.length hbc.length,
-      Nat.max_le_of_le_of_le hac.sqlLength hbc.sqlLength,
-      Nat.max_le_of_le_of_le hac.column hbc.column,
-      Nat.max_le_of_le_of_le hac.exprDepth hbc.exprDepth,
-      Nat.max_le_of_le_of_le hac.compoundSelect hbc.compoundSelect,
-      Nat.max_le_of_le_of_le hac.vdbeOp hbc.vdbeOp,
-      Nat.max_le_of_le_of_le hac.functionArg hbc.functionArg,
-      Nat.max_le_of_le_of_le hac.attached hbc.attached,
-      Nat.max_le_of_le_of_le hac.likePatternLength hbc.likePatternLength,
-      Nat.max_le_of_le_of_le hac.variableNumber hbc.variableNumber,
-      Nat.max_le_of_le_of_le hac.triggerDepth hbc.triggerDepth,
-      Nat.max_le_of_le_of_le hac.workerThreads hbc.workerThreads,
-      Nat.max_le_of_le_of_le hac.joinTableCap hbc.joinTableCap⟩
-  inf := LimitProfile.meet
-  inf_le_left _ _ :=
-    show LimitProfile.Relaxes _ (LimitProfile.meet _ _) from ⟨
-      Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
-      Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
-      Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
-      Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
-      Nat.min_le_left ..⟩
-  inf_le_right _ _ :=
-    show LimitProfile.Relaxes _ (LimitProfile.meet _ _) from ⟨
-      Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
-      Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
-      Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
-      Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
-      Nat.min_le_right ..⟩
-  le_inf _ _ _ hca hcb :=
-    show (LimitProfile.meet _ _).Relaxes _ from ⟨
-      Nat.le_min_of_le_of_le hca.length hcb.length,
-      Nat.le_min_of_le_of_le hca.sqlLength hcb.sqlLength,
-      Nat.le_min_of_le_of_le hca.column hcb.column,
-      Nat.le_min_of_le_of_le hca.exprDepth hcb.exprDepth,
-      Nat.le_min_of_le_of_le hca.compoundSelect hcb.compoundSelect,
-      Nat.le_min_of_le_of_le hca.vdbeOp hcb.vdbeOp,
-      Nat.le_min_of_le_of_le hca.functionArg hcb.functionArg,
-      Nat.le_min_of_le_of_le hca.attached hcb.attached,
-      Nat.le_min_of_le_of_le hca.likePatternLength hcb.likePatternLength,
-      Nat.le_min_of_le_of_le hca.variableNumber hcb.variableNumber,
-      Nat.le_min_of_le_of_le hca.triggerDepth hcb.triggerDepth,
-      Nat.le_min_of_le_of_le hca.workerThreads hcb.workerThreads,
-      Nat.le_min_of_le_of_le hca.joinTableCap hcb.joinTableCap⟩
-
-instance : DistribLattice LimitProfile where
-  le_sup_inf _ _ _ := by
-    show (LimitProfile.join _ (LimitProfile.meet _ _)).Relaxes
-         ((LimitProfile.join _ _).meet (LimitProfile.join _ _))
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    simp only [LimitProfile.meet, LimitProfile.join] <;> omega
+instance : Min LimitProfile where min := LimitProfile.meet
+instance : Max LimitProfile where max := LimitProfile.join
 
 /-- The all-zeros profile: every field is 0, `hard.joinTableCap = 0`.
-    Bottom of the raw componentwise lattice (most restrictive). -/
+    **Raw encoding minimum.** For the 4 zero-disabled fields, compile-time
+    0 means "disabled" (no enforcement), which is semantically ⊤ (most
+    permissive). See `SemanticProfile` for the correct restrictiveness order.
+    Not registered as `⊥`: raw `Nat` 0 ≠ semantic bottom. -/
 def LimitProfile.zero : LimitProfile where
   length := 0; sqlLength := 0; column := 0; exprDepth := 0
   compoundSelect := 0; vdbeOp := 0; functionArg := 0; attached := 0
   likePatternLength := 0; variableNumber := 0; triggerDepth := 0
   workerThreads := 0; hard := { joinTableCap := 0 }
 
-instance : Bot LimitProfile where bot := LimitProfile.zero
-
-instance : OrderBot LimitProfile where
-  bot_le _ := show LimitProfile.Relaxes _ LimitProfile.zero from
-    ⟨Nat.zero_le _, Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
-     Nat.zero_le _, Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
-     Nat.zero_le _, Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
-     Nat.zero_le _⟩
-
 -- ============================================================
--- § 2b  Backward-Compatible Aliases
+-- § 2b  Raw Meet/Join Properties
 -- ============================================================
 
-/-- Alias for `inf_le_left`. -/
-theorem LimitProfile.meet_le_left (a b : LimitProfile) : a ⊓ b ≤ a := inf_le_left
+/-- Componentwise min is a lower bound on the left. -/
+theorem LimitProfile.meet_le_left (a b : LimitProfile) : a.meet b ≤ a :=
+  show a.Relaxes (a.meet b) from ⟨
+    Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
+    Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
+    Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
+    Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
+    Nat.min_le_left ..⟩
 
-/-- Alias for `inf_le_right`. -/
-theorem LimitProfile.meet_le_right (a b : LimitProfile) : a ⊓ b ≤ b := inf_le_right
+/-- Componentwise min is a lower bound on the right. -/
+theorem LimitProfile.meet_le_right (a b : LimitProfile) : a.meet b ≤ b :=
+  show b.Relaxes (a.meet b) from ⟨
+    Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
+    Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
+    Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
+    Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
+    Nat.min_le_right ..⟩
 
-/-- Alias for `le_inf`. -/
+/-- Componentwise min is the greatest lower bound. -/
 theorem LimitProfile.le_meet {c a b : LimitProfile}
-    (hca : c ≤ a) (hcb : c ≤ b) : c ≤ a ⊓ b := le_inf hca hcb
+    (hca : c ≤ a) (hcb : c ≤ b) : c ≤ a.meet b :=
+  show (a.meet b).Relaxes c from ⟨
+    Nat.le_min_of_le_of_le hca.length hcb.length,
+    Nat.le_min_of_le_of_le hca.sqlLength hcb.sqlLength,
+    Nat.le_min_of_le_of_le hca.column hcb.column,
+    Nat.le_min_of_le_of_le hca.exprDepth hcb.exprDepth,
+    Nat.le_min_of_le_of_le hca.compoundSelect hcb.compoundSelect,
+    Nat.le_min_of_le_of_le hca.vdbeOp hcb.vdbeOp,
+    Nat.le_min_of_le_of_le hca.functionArg hcb.functionArg,
+    Nat.le_min_of_le_of_le hca.attached hcb.attached,
+    Nat.le_min_of_le_of_le hca.likePatternLength hcb.likePatternLength,
+    Nat.le_min_of_le_of_le hca.variableNumber hcb.variableNumber,
+    Nat.le_min_of_le_of_le hca.triggerDepth hcb.triggerDepth,
+    Nat.le_min_of_le_of_le hca.workerThreads hcb.workerThreads,
+    Nat.le_min_of_le_of_le hca.joinTableCap hcb.joinTableCap⟩
 
-/-- Alias for `le_sup_left`. -/
-theorem LimitProfile.le_max_left (a b : LimitProfile) : a ≤ a ⊔ b := le_sup_left
+/-- Componentwise max is an upper bound on the left. -/
+theorem LimitProfile.le_max_left (a b : LimitProfile) : a ≤ a.join b :=
+  show (a.join b).Relaxes a from ⟨
+    Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
+    Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
+    Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
+    Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
+    Nat.le_max_left ..⟩
 
-/-- Alias for `le_sup_right`. -/
-theorem LimitProfile.le_max_right (a b : LimitProfile) : b ≤ a ⊔ b := le_sup_right
+/-- Componentwise max is an upper bound on the right. -/
+theorem LimitProfile.le_max_right (a b : LimitProfile) : b ≤ a.join b :=
+  show (a.join b).Relaxes b from ⟨
+    Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
+    Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
+    Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
+    Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
+    Nat.le_max_right ..⟩
 
-/-- Alias for `sup_le`. -/
+/-- Componentwise max is the least upper bound. -/
 theorem LimitProfile.max_le {a b c : LimitProfile}
-    (hac : a ≤ c) (hbc : b ≤ c) : a ⊔ b ≤ c := sup_le hac hbc
+    (hac : a ≤ c) (hbc : b ≤ c) : a.join b ≤ c :=
+  show c.Relaxes (a.join b) from ⟨
+    Nat.max_le_of_le_of_le hac.length hbc.length,
+    Nat.max_le_of_le_of_le hac.sqlLength hbc.sqlLength,
+    Nat.max_le_of_le_of_le hac.column hbc.column,
+    Nat.max_le_of_le_of_le hac.exprDepth hbc.exprDepth,
+    Nat.max_le_of_le_of_le hac.compoundSelect hbc.compoundSelect,
+    Nat.max_le_of_le_of_le hac.vdbeOp hbc.vdbeOp,
+    Nat.max_le_of_le_of_le hac.functionArg hbc.functionArg,
+    Nat.max_le_of_le_of_le hac.attached hbc.attached,
+    Nat.max_le_of_le_of_le hac.likePatternLength hbc.likePatternLength,
+    Nat.max_le_of_le_of_le hac.variableNumber hbc.variableNumber,
+    Nat.max_le_of_le_of_le hac.triggerDepth hbc.triggerDepth,
+    Nat.max_le_of_le_of_le hac.workerThreads hbc.workerThreads,
+    Nat.max_le_of_le_of_le hac.joinTableCap hbc.joinTableCap⟩
 
 -- ============================================================
--- § 2c  Fieldwise Simp Lemmas
+-- § 2c  Fieldwise Simp Lemmas (raw meet/join/zero)
 -- ============================================================
 
-@[simp] theorem LimitProfile.inf_length (a b : LimitProfile) : (a ⊓ b).length = min a.length b.length := rfl
-@[simp] theorem LimitProfile.inf_sqlLength (a b : LimitProfile) : (a ⊓ b).sqlLength = min a.sqlLength b.sqlLength := rfl
-@[simp] theorem LimitProfile.inf_column (a b : LimitProfile) : (a ⊓ b).column = min a.column b.column := rfl
-@[simp] theorem LimitProfile.inf_exprDepth (a b : LimitProfile) : (a ⊓ b).exprDepth = min a.exprDepth b.exprDepth := rfl
-@[simp] theorem LimitProfile.inf_compoundSelect (a b : LimitProfile) : (a ⊓ b).compoundSelect = min a.compoundSelect b.compoundSelect := rfl
-@[simp] theorem LimitProfile.inf_vdbeOp (a b : LimitProfile) : (a ⊓ b).vdbeOp = min a.vdbeOp b.vdbeOp := rfl
-@[simp] theorem LimitProfile.inf_functionArg (a b : LimitProfile) : (a ⊓ b).functionArg = min a.functionArg b.functionArg := rfl
-@[simp] theorem LimitProfile.inf_attached (a b : LimitProfile) : (a ⊓ b).attached = min a.attached b.attached := rfl
-@[simp] theorem LimitProfile.inf_likePatternLength (a b : LimitProfile) : (a ⊓ b).likePatternLength = min a.likePatternLength b.likePatternLength := rfl
-@[simp] theorem LimitProfile.inf_variableNumber (a b : LimitProfile) : (a ⊓ b).variableNumber = min a.variableNumber b.variableNumber := rfl
-@[simp] theorem LimitProfile.inf_triggerDepth (a b : LimitProfile) : (a ⊓ b).triggerDepth = min a.triggerDepth b.triggerDepth := rfl
-@[simp] theorem LimitProfile.inf_workerThreads (a b : LimitProfile) : (a ⊓ b).workerThreads = min a.workerThreads b.workerThreads := rfl
-@[simp] theorem LimitProfile.inf_joinTableCap (a b : LimitProfile) : (a ⊓ b).hard.joinTableCap = min a.hard.joinTableCap b.hard.joinTableCap := rfl
+@[simp] theorem LimitProfile.meet_length (a b : LimitProfile) : (a.meet b).length = min a.length b.length := rfl
+@[simp] theorem LimitProfile.meet_sqlLength (a b : LimitProfile) : (a.meet b).sqlLength = min a.sqlLength b.sqlLength := rfl
+@[simp] theorem LimitProfile.meet_column (a b : LimitProfile) : (a.meet b).column = min a.column b.column := rfl
+@[simp] theorem LimitProfile.meet_exprDepth (a b : LimitProfile) : (a.meet b).exprDepth = min a.exprDepth b.exprDepth := rfl
+@[simp] theorem LimitProfile.meet_compoundSelect (a b : LimitProfile) : (a.meet b).compoundSelect = min a.compoundSelect b.compoundSelect := rfl
+@[simp] theorem LimitProfile.meet_vdbeOp (a b : LimitProfile) : (a.meet b).vdbeOp = min a.vdbeOp b.vdbeOp := rfl
+@[simp] theorem LimitProfile.meet_functionArg (a b : LimitProfile) : (a.meet b).functionArg = min a.functionArg b.functionArg := rfl
+@[simp] theorem LimitProfile.meet_attached (a b : LimitProfile) : (a.meet b).attached = min a.attached b.attached := rfl
+@[simp] theorem LimitProfile.meet_likePatternLength (a b : LimitProfile) : (a.meet b).likePatternLength = min a.likePatternLength b.likePatternLength := rfl
+@[simp] theorem LimitProfile.meet_variableNumber (a b : LimitProfile) : (a.meet b).variableNumber = min a.variableNumber b.variableNumber := rfl
+@[simp] theorem LimitProfile.meet_triggerDepth (a b : LimitProfile) : (a.meet b).triggerDepth = min a.triggerDepth b.triggerDepth := rfl
+@[simp] theorem LimitProfile.meet_workerThreads (a b : LimitProfile) : (a.meet b).workerThreads = min a.workerThreads b.workerThreads := rfl
+@[simp] theorem LimitProfile.meet_joinTableCap (a b : LimitProfile) : (a.meet b).hard.joinTableCap = min a.hard.joinTableCap b.hard.joinTableCap := rfl
 
-@[simp] theorem LimitProfile.sup_length (a b : LimitProfile) : (a ⊔ b).length = max a.length b.length := rfl
-@[simp] theorem LimitProfile.sup_sqlLength (a b : LimitProfile) : (a ⊔ b).sqlLength = max a.sqlLength b.sqlLength := rfl
-@[simp] theorem LimitProfile.sup_column (a b : LimitProfile) : (a ⊔ b).column = max a.column b.column := rfl
-@[simp] theorem LimitProfile.sup_exprDepth (a b : LimitProfile) : (a ⊔ b).exprDepth = max a.exprDepth b.exprDepth := rfl
-@[simp] theorem LimitProfile.sup_compoundSelect (a b : LimitProfile) : (a ⊔ b).compoundSelect = max a.compoundSelect b.compoundSelect := rfl
-@[simp] theorem LimitProfile.sup_vdbeOp (a b : LimitProfile) : (a ⊔ b).vdbeOp = max a.vdbeOp b.vdbeOp := rfl
-@[simp] theorem LimitProfile.sup_functionArg (a b : LimitProfile) : (a ⊔ b).functionArg = max a.functionArg b.functionArg := rfl
-@[simp] theorem LimitProfile.sup_attached (a b : LimitProfile) : (a ⊔ b).attached = max a.attached b.attached := rfl
-@[simp] theorem LimitProfile.sup_likePatternLength (a b : LimitProfile) : (a ⊔ b).likePatternLength = max a.likePatternLength b.likePatternLength := rfl
-@[simp] theorem LimitProfile.sup_variableNumber (a b : LimitProfile) : (a ⊔ b).variableNumber = max a.variableNumber b.variableNumber := rfl
-@[simp] theorem LimitProfile.sup_triggerDepth (a b : LimitProfile) : (a ⊔ b).triggerDepth = max a.triggerDepth b.triggerDepth := rfl
-@[simp] theorem LimitProfile.sup_workerThreads (a b : LimitProfile) : (a ⊔ b).workerThreads = max a.workerThreads b.workerThreads := rfl
-@[simp] theorem LimitProfile.sup_joinTableCap (a b : LimitProfile) : (a ⊔ b).hard.joinTableCap = max a.hard.joinTableCap b.hard.joinTableCap := rfl
+@[simp] theorem LimitProfile.join_length (a b : LimitProfile) : (a.join b).length = max a.length b.length := rfl
+@[simp] theorem LimitProfile.join_sqlLength (a b : LimitProfile) : (a.join b).sqlLength = max a.sqlLength b.sqlLength := rfl
+@[simp] theorem LimitProfile.join_column (a b : LimitProfile) : (a.join b).column = max a.column b.column := rfl
+@[simp] theorem LimitProfile.join_exprDepth (a b : LimitProfile) : (a.join b).exprDepth = max a.exprDepth b.exprDepth := rfl
+@[simp] theorem LimitProfile.join_compoundSelect (a b : LimitProfile) : (a.join b).compoundSelect = max a.compoundSelect b.compoundSelect := rfl
+@[simp] theorem LimitProfile.join_vdbeOp (a b : LimitProfile) : (a.join b).vdbeOp = max a.vdbeOp b.vdbeOp := rfl
+@[simp] theorem LimitProfile.join_functionArg (a b : LimitProfile) : (a.join b).functionArg = max a.functionArg b.functionArg := rfl
+@[simp] theorem LimitProfile.join_attached (a b : LimitProfile) : (a.join b).attached = max a.attached b.attached := rfl
+@[simp] theorem LimitProfile.join_likePatternLength (a b : LimitProfile) : (a.join b).likePatternLength = max a.likePatternLength b.likePatternLength := rfl
+@[simp] theorem LimitProfile.join_variableNumber (a b : LimitProfile) : (a.join b).variableNumber = max a.variableNumber b.variableNumber := rfl
+@[simp] theorem LimitProfile.join_triggerDepth (a b : LimitProfile) : (a.join b).triggerDepth = max a.triggerDepth b.triggerDepth := rfl
+@[simp] theorem LimitProfile.join_workerThreads (a b : LimitProfile) : (a.join b).workerThreads = max a.workerThreads b.workerThreads := rfl
+@[simp] theorem LimitProfile.join_joinTableCap (a b : LimitProfile) : (a.join b).hard.joinTableCap = max a.hard.joinTableCap b.hard.joinTableCap := rfl
 
-@[simp] theorem LimitProfile.bot_length : (⊥ : LimitProfile).length = 0 := rfl
-@[simp] theorem LimitProfile.bot_sqlLength : (⊥ : LimitProfile).sqlLength = 0 := rfl
-@[simp] theorem LimitProfile.bot_column : (⊥ : LimitProfile).column = 0 := rfl
-@[simp] theorem LimitProfile.bot_exprDepth : (⊥ : LimitProfile).exprDepth = 0 := rfl
-@[simp] theorem LimitProfile.bot_compoundSelect : (⊥ : LimitProfile).compoundSelect = 0 := rfl
-@[simp] theorem LimitProfile.bot_functionArg : (⊥ : LimitProfile).functionArg = 0 := rfl
-@[simp] theorem LimitProfile.bot_variableNumber : (⊥ : LimitProfile).variableNumber = 0 := rfl
+@[simp] theorem LimitProfile.zero_length : LimitProfile.zero.length = 0 := rfl
+@[simp] theorem LimitProfile.zero_sqlLength : LimitProfile.zero.sqlLength = 0 := rfl
+@[simp] theorem LimitProfile.zero_column : LimitProfile.zero.column = 0 := rfl
+@[simp] theorem LimitProfile.zero_exprDepth : LimitProfile.zero.exprDepth = 0 := rfl
+@[simp] theorem LimitProfile.zero_compoundSelect : LimitProfile.zero.compoundSelect = 0 := rfl
+@[simp] theorem LimitProfile.zero_functionArg : LimitProfile.zero.functionArg = 0 := rfl
+@[simp] theorem LimitProfile.zero_variableNumber : LimitProfile.zero.variableNumber = 0 := rfl
 
 -- ============================================================
 -- § 3  Zero-Disabled Semantics
@@ -383,6 +369,421 @@ def checkEffective : Option Nat → Option Nat → Bool
   | _, none => true
   | none, _ => true
   | some n, some b => n ≤ b
+
+-- ============================================================
+-- § 3a  Compile-Time Encoding: Nat ↔ WithTop ℕ
+-- ============================================================
+
+/-- Compile-time encoding for zero-disabled limit fields.
+    `0 ↦ ⊤` (checking code not compiled, no enforcement),
+    `n+1 ↦ ↑(n+1)` (finite limit).
+
+    This is NOT monotone: `0 ≤ 1` in `ℕ` but `⊤ > ↑1` in `WithTop ℕ`.
+    That non-monotonicity is exactly why the raw `ℕ` order on these fields
+    does not reflect restrictiveness. -/
+def compileEncode (n : ℕ) : WithTop ℕ := if n = 0 then ⊤ else ↑n
+
+/-- Decode from semantic to raw compile-time representation.
+    `⊤ ↦ 0` (disabled), `↑n ↦ n`. -/
+def compileDecode : WithTop ℕ → ℕ
+  | none => 0        -- ⊤ → 0
+  | some n => n      -- ↑n → n
+
+/-- `decode ∘ encode = id` on all of `ℕ`: every raw value roundtrips. -/
+theorem compileDecode_encode (n : ℕ) : compileDecode (compileEncode n) = n := by
+  simp only [compileEncode]
+  split
+  · next h => simp only [compileDecode]; exact h.symm
+  · simp [compileDecode]
+
+/-- `encode ∘ decode = id` for `⊤`. -/
+theorem compileEncode_decode_top : compileEncode (compileDecode ⊤) = ⊤ := by
+  simp [compileEncode, compileDecode]
+
+/-- `encode ∘ decode = id` for positive finite values (the image of `encode`). -/
+theorem compileEncode_decode_pos {n : ℕ} (hn : 0 < n) :
+    compileEncode (compileDecode (↑n : WithTop ℕ)) = ↑n := by
+  unfold compileDecode compileEncode
+  simp only [ite_eq_right_iff]
+  omega
+
+/-- `encode(decode(↑0)) = ⊤ ≠ ↑0`: finite 0 is a valid runtime limit
+    in a build with checking enabled, but `compile 0` means disabled.
+    This is the excluded case in the roundtrip. -/
+theorem compileEncode_decode_zero :
+    compileEncode (compileDecode (↑(0 : ℕ) : WithTop ℕ)) = ⊤ := by
+  simp [compileEncode, compileDecode]
+
+/-- `compileEncode` is NOT monotone: `0 ≤ 1` but `encode(0) = ⊤ > ↑1`. -/
+theorem compileEncode_not_monotone :
+    ¬ ∀ a b : ℕ, a ≤ b → compileEncode a ≤ compileEncode b := by
+  intro h
+  have := h 0 1 (Nat.zero_le 1)
+  simp [compileEncode] at this
+
+-- ============================================================
+-- § 3b  Semantic Limit Profile
+-- ============================================================
+
+/-- Semantic limit profile where the lattice order reflects restrictiveness.
+
+    The 4 zero-disabled fields (`exprDepth`, `compoundSelect`, `vdbeOp`,
+    `triggerDepth`) use `WithTop ℕ`:
+    * `⊤` = no limit (compile-time disabled, most permissive)
+    * `↑n` = finite limit `n` (smaller = more restrictive)
+
+    All other fields use plain `ℕ` with the natural order.
+
+    This is the **main Mathlib lattice**: its `⊓`/`⊔`/`≤` correctly model
+    restrictiveness. `LimitProfile` is the raw encoding; convert with
+    `LimitProfile.toSemantic` / `SemanticProfile.toRaw`. -/
+structure SemanticProfile where
+  length : ℕ
+  sqlLength : ℕ
+  column : ℕ
+  exprDepth : WithTop ℕ
+  compoundSelect : WithTop ℕ
+  vdbeOp : WithTop ℕ
+  functionArg : ℕ
+  attached : ℕ
+  likePatternLength : ℕ
+  variableNumber : ℕ
+  triggerDepth : WithTop ℕ
+  workerThreads : ℕ
+  hard : HardLimits
+  deriving DecidableEq, Repr
+
+/-- Componentwise `≤` reflecting restrictiveness: `a ≤ b` means `b` is
+    at least as permissive as `a` for every field. -/
+structure SemanticProfile.Relaxes (wider stricter : SemanticProfile) : Prop where
+  length : stricter.length ≤ wider.length
+  sqlLength : stricter.sqlLength ≤ wider.sqlLength
+  column : stricter.column ≤ wider.column
+  exprDepth : stricter.exprDepth ≤ wider.exprDepth
+  compoundSelect : stricter.compoundSelect ≤ wider.compoundSelect
+  vdbeOp : stricter.vdbeOp ≤ wider.vdbeOp
+  functionArg : stricter.functionArg ≤ wider.functionArg
+  attached : stricter.attached ≤ wider.attached
+  likePatternLength : stricter.likePatternLength ≤ wider.likePatternLength
+  variableNumber : stricter.variableNumber ≤ wider.variableNumber
+  triggerDepth : stricter.triggerDepth ≤ wider.triggerDepth
+  workerThreads : stricter.workerThreads ≤ wider.workerThreads
+  joinTableCap : stricter.hard.joinTableCap ≤ wider.hard.joinTableCap
+
+instance : LE SemanticProfile where le a b := b.Relaxes a
+
+instance (a b : SemanticProfile) : Decidable (b.Relaxes a) :=
+  if h1 : a.length ≤ b.length then
+  if h2 : a.sqlLength ≤ b.sqlLength then
+  if h3 : a.column ≤ b.column then
+  if h4 : a.exprDepth ≤ b.exprDepth then
+  if h5 : a.compoundSelect ≤ b.compoundSelect then
+  if h6 : a.vdbeOp ≤ b.vdbeOp then
+  if h7 : a.functionArg ≤ b.functionArg then
+  if h8 : a.attached ≤ b.attached then
+  if h9 : a.likePatternLength ≤ b.likePatternLength then
+  if h10 : a.variableNumber ≤ b.variableNumber then
+  if h11 : a.triggerDepth ≤ b.triggerDepth then
+  if h12 : a.workerThreads ≤ b.workerThreads then
+  if h13 : a.hard.joinTableCap ≤ b.hard.joinTableCap then
+    .isTrue ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
+  else .isFalse (fun r => h13 r.joinTableCap)
+  else .isFalse (fun r => h12 r.workerThreads)
+  else .isFalse (fun r => h11 r.triggerDepth)
+  else .isFalse (fun r => h10 r.variableNumber)
+  else .isFalse (fun r => h9 r.likePatternLength)
+  else .isFalse (fun r => h8 r.attached)
+  else .isFalse (fun r => h7 r.functionArg)
+  else .isFalse (fun r => h6 r.vdbeOp)
+  else .isFalse (fun r => h5 r.compoundSelect)
+  else .isFalse (fun r => h4 r.exprDepth)
+  else .isFalse (fun r => h3 r.column)
+  else .isFalse (fun r => h2 r.sqlLength)
+  else .isFalse (fun r => h1 r.length)
+
+instance (a b : SemanticProfile) : Decidable (a ≤ b) :=
+  inferInstanceAs (Decidable (b.Relaxes a))
+
+instance : PartialOrder SemanticProfile where
+  le_refl a := ⟨le_refl _, le_refl _, le_refl _, le_refl _, le_refl _,
+    le_refl _, le_refl _, le_refl _, le_refl _, le_refl _, le_refl _,
+    le_refl _, le_refl _⟩
+  le_trans _ _ _ hab hbc := ⟨le_trans hab.length hbc.length,
+    le_trans hab.sqlLength hbc.sqlLength, le_trans hab.column hbc.column,
+    le_trans hab.exprDepth hbc.exprDepth,
+    le_trans hab.compoundSelect hbc.compoundSelect,
+    le_trans hab.vdbeOp hbc.vdbeOp, le_trans hab.functionArg hbc.functionArg,
+    le_trans hab.attached hbc.attached,
+    le_trans hab.likePatternLength hbc.likePatternLength,
+    le_trans hab.variableNumber hbc.variableNumber,
+    le_trans hab.triggerDepth hbc.triggerDepth,
+    le_trans hab.workerThreads hbc.workerThreads,
+    le_trans hab.joinTableCap hbc.joinTableCap⟩
+  le_antisymm a b hab hba := by
+    have e1 := le_antisymm hab.length hba.length
+    have e2 := le_antisymm hab.sqlLength hba.sqlLength
+    have e3 := le_antisymm hab.column hba.column
+    have e4 := le_antisymm hab.exprDepth hba.exprDepth
+    have e5 := le_antisymm hab.compoundSelect hba.compoundSelect
+    have e6 := le_antisymm hab.vdbeOp hba.vdbeOp
+    have e7 := le_antisymm hab.functionArg hba.functionArg
+    have e8 := le_antisymm hab.attached hba.attached
+    have e9 := le_antisymm hab.likePatternLength hba.likePatternLength
+    have e10 := le_antisymm hab.variableNumber hba.variableNumber
+    have e11 := le_antisymm hab.triggerDepth hba.triggerDepth
+    have e12 := le_antisymm hab.workerThreads hba.workerThreads
+    have e13 := le_antisymm hab.joinTableCap hba.joinTableCap
+    rcases a with ⟨_, _, _, _, _, _, _, _, _, _, _, _, ⟨_⟩⟩
+    rcases b with ⟨_, _, _, _, _, _, _, _, _, _, _, _, ⟨_⟩⟩
+    simp_all
+
+/-- Componentwise min. For `WithTop ℕ` fields, `min ⊤ x = x`. -/
+def SemanticProfile.meet (a b : SemanticProfile) : SemanticProfile where
+  length := min a.length b.length
+  sqlLength := min a.sqlLength b.sqlLength
+  column := min a.column b.column
+  exprDepth := min a.exprDepth b.exprDepth
+  compoundSelect := min a.compoundSelect b.compoundSelect
+  vdbeOp := min a.vdbeOp b.vdbeOp
+  functionArg := min a.functionArg b.functionArg
+  attached := min a.attached b.attached
+  likePatternLength := min a.likePatternLength b.likePatternLength
+  variableNumber := min a.variableNumber b.variableNumber
+  triggerDepth := min a.triggerDepth b.triggerDepth
+  workerThreads := min a.workerThreads b.workerThreads
+  hard := ⟨min a.hard.joinTableCap b.hard.joinTableCap⟩
+
+/-- Componentwise max. For `WithTop ℕ` fields, `max ⊤ x = ⊤`. -/
+def SemanticProfile.join (a b : SemanticProfile) : SemanticProfile where
+  length := max a.length b.length
+  sqlLength := max a.sqlLength b.sqlLength
+  column := max a.column b.column
+  exprDepth := max a.exprDepth b.exprDepth
+  compoundSelect := max a.compoundSelect b.compoundSelect
+  vdbeOp := max a.vdbeOp b.vdbeOp
+  functionArg := max a.functionArg b.functionArg
+  attached := max a.attached b.attached
+  likePatternLength := max a.likePatternLength b.likePatternLength
+  variableNumber := max a.variableNumber b.variableNumber
+  triggerDepth := max a.triggerDepth b.triggerDepth
+  workerThreads := max a.workerThreads b.workerThreads
+  hard := ⟨max a.hard.joinTableCap b.hard.joinTableCap⟩
+
+instance : Lattice SemanticProfile where
+  sup := SemanticProfile.join
+  inf := SemanticProfile.meet
+  le_sup_left _ _ :=
+    show (SemanticProfile.join _ _).Relaxes _ from
+    ⟨le_max_left .., le_max_left .., le_max_left ..,
+     le_max_left .., le_max_left .., le_max_left ..,
+     le_max_left .., le_max_left .., le_max_left ..,
+     le_max_left .., le_max_left .., le_max_left ..,
+     le_max_left ..⟩
+  le_sup_right _ _ :=
+    show (SemanticProfile.join _ _).Relaxes _ from
+    ⟨le_max_right .., le_max_right .., le_max_right ..,
+     le_max_right .., le_max_right .., le_max_right ..,
+     le_max_right .., le_max_right .., le_max_right ..,
+     le_max_right .., le_max_right .., le_max_right ..,
+     le_max_right ..⟩
+  sup_le _ _ _ hac hbc :=
+    show SemanticProfile.Relaxes _ (SemanticProfile.join _ _) from
+    ⟨max_le hac.length hbc.length,
+     max_le hac.sqlLength hbc.sqlLength,
+     max_le hac.column hbc.column,
+     max_le hac.exprDepth hbc.exprDepth,
+     max_le hac.compoundSelect hbc.compoundSelect,
+     max_le hac.vdbeOp hbc.vdbeOp,
+     max_le hac.functionArg hbc.functionArg,
+     max_le hac.attached hbc.attached,
+     max_le hac.likePatternLength hbc.likePatternLength,
+     max_le hac.variableNumber hbc.variableNumber,
+     max_le hac.triggerDepth hbc.triggerDepth,
+     max_le hac.workerThreads hbc.workerThreads,
+     max_le hac.joinTableCap hbc.joinTableCap⟩
+  inf_le_left _ _ :=
+    show SemanticProfile.Relaxes _ (SemanticProfile.meet _ _) from
+    ⟨min_le_left .., min_le_left .., min_le_left ..,
+     min_le_left .., min_le_left .., min_le_left ..,
+     min_le_left .., min_le_left .., min_le_left ..,
+     min_le_left .., min_le_left .., min_le_left ..,
+     min_le_left ..⟩
+  inf_le_right _ _ :=
+    show SemanticProfile.Relaxes _ (SemanticProfile.meet _ _) from
+    ⟨min_le_right .., min_le_right .., min_le_right ..,
+     min_le_right .., min_le_right .., min_le_right ..,
+     min_le_right .., min_le_right .., min_le_right ..,
+     min_le_right .., min_le_right .., min_le_right ..,
+     min_le_right ..⟩
+  le_inf _ _ _ hca hcb :=
+    show (SemanticProfile.meet _ _).Relaxes _ from
+    ⟨le_min hca.length hcb.length,
+     le_min hca.sqlLength hcb.sqlLength,
+     le_min hca.column hcb.column,
+     le_min hca.exprDepth hcb.exprDepth,
+     le_min hca.compoundSelect hcb.compoundSelect,
+     le_min hca.vdbeOp hcb.vdbeOp,
+     le_min hca.functionArg hcb.functionArg,
+     le_min hca.attached hcb.attached,
+     le_min hca.likePatternLength hcb.likePatternLength,
+     le_min hca.variableNumber hcb.variableNumber,
+     le_min hca.triggerDepth hcb.triggerDepth,
+     le_min hca.workerThreads hcb.workerThreads,
+     le_min hca.joinTableCap hcb.joinTableCap⟩
+
+instance : DistribLattice SemanticProfile where
+  le_sup_inf _ _ _ := by
+    show (SemanticProfile.join _ (SemanticProfile.meet _ _)).Relaxes
+         (SemanticProfile.meet (SemanticProfile.join _ _) (SemanticProfile.join _ _))
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    simp only [SemanticProfile.meet, SemanticProfile.join] <;>
+    first | omega | exact le_sup_inf
+
+/-- Most restrictive semantic profile. `Nat` fields are 0;
+    `WithTop ℕ` fields are `↑0 = some 0` (finite zero, most restrictive). -/
+def SemanticProfile.bottom : SemanticProfile where
+  length := 0; sqlLength := 0; column := 0
+  exprDepth := (0 : ℕ); compoundSelect := (0 : ℕ); vdbeOp := (0 : ℕ)
+  functionArg := 0; attached := 0; likePatternLength := 0
+  variableNumber := 0; triggerDepth := (0 : ℕ); workerThreads := 0
+  hard := ⟨0⟩
+
+instance : Bot SemanticProfile where bot := SemanticProfile.bottom
+
+theorem SemanticProfile.coe_zero_le (x : WithTop ℕ) : (0 : ℕ) ≤ x :=
+  WithTop.coe_le_iff.mpr (fun _ h => by subst h; exact Nat.zero_le _)
+
+instance : OrderBot SemanticProfile where
+  bot_le a := show a.Relaxes SemanticProfile.bottom from
+    ⟨Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
+     SemanticProfile.coe_zero_le _, SemanticProfile.coe_zero_le _,
+     SemanticProfile.coe_zero_le _,
+     Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
+     Nat.zero_le _, SemanticProfile.coe_zero_le _,
+     Nat.zero_le _, Nat.zero_le _⟩
+
+-- ============================================================
+-- § 3c  Fieldwise Simp Lemmas (SemanticProfile)
+-- ============================================================
+
+@[simp] theorem SemanticProfile.inf_exprDepth (a b : SemanticProfile) : (a ⊓ b).exprDepth = min a.exprDepth b.exprDepth := rfl
+@[simp] theorem SemanticProfile.sup_exprDepth (a b : SemanticProfile) : (a ⊔ b).exprDepth = max a.exprDepth b.exprDepth := rfl
+@[simp] theorem SemanticProfile.inf_compoundSelect (a b : SemanticProfile) : (a ⊓ b).compoundSelect = min a.compoundSelect b.compoundSelect := rfl
+@[simp] theorem SemanticProfile.sup_compoundSelect (a b : SemanticProfile) : (a ⊔ b).compoundSelect = max a.compoundSelect b.compoundSelect := rfl
+@[simp] theorem SemanticProfile.inf_vdbeOp (a b : SemanticProfile) : (a ⊓ b).vdbeOp = min a.vdbeOp b.vdbeOp := rfl
+@[simp] theorem SemanticProfile.sup_vdbeOp (a b : SemanticProfile) : (a ⊔ b).vdbeOp = max a.vdbeOp b.vdbeOp := rfl
+@[simp] theorem SemanticProfile.inf_triggerDepth (a b : SemanticProfile) : (a ⊓ b).triggerDepth = min a.triggerDepth b.triggerDepth := rfl
+@[simp] theorem SemanticProfile.sup_triggerDepth (a b : SemanticProfile) : (a ⊔ b).triggerDepth = max a.triggerDepth b.triggerDepth := rfl
+@[simp] theorem SemanticProfile.inf_column (a b : SemanticProfile) : (a ⊓ b).column = min a.column b.column := rfl
+@[simp] theorem SemanticProfile.sup_column (a b : SemanticProfile) : (a ⊔ b).column = max a.column b.column := rfl
+@[simp] theorem SemanticProfile.bottom_exprDepth : SemanticProfile.bottom.exprDepth = ↑(0 : ℕ) := rfl
+@[simp] theorem SemanticProfile.bottom_column : SemanticProfile.bottom.column = 0 := rfl
+
+-- ============================================================
+-- § 3d  Conversion: Raw ↔ Semantic
+-- ============================================================
+
+/-- Lift raw `LimitProfile` to semantic. Zero-disabled fields are
+    compile-time-encoded: `0 ↦ ⊤`, `n+1 ↦ ↑(n+1)`. -/
+def LimitProfile.toSemantic (p : LimitProfile) : SemanticProfile where
+  length := p.length
+  sqlLength := p.sqlLength
+  column := p.column
+  exprDepth := compileEncode p.exprDepth
+  compoundSelect := compileEncode p.compoundSelect
+  vdbeOp := compileEncode p.vdbeOp
+  functionArg := p.functionArg
+  attached := p.attached
+  likePatternLength := p.likePatternLength
+  variableNumber := p.variableNumber
+  triggerDepth := compileEncode p.triggerDepth
+  workerThreads := p.workerThreads
+  hard := p.hard
+
+/-- Project semantic profile back to raw. `⊤ ↦ 0`, `↑n ↦ n`. -/
+def SemanticProfile.toRaw (s : SemanticProfile) : LimitProfile where
+  length := s.length
+  sqlLength := s.sqlLength
+  column := s.column
+  exprDepth := compileDecode s.exprDepth
+  compoundSelect := compileDecode s.compoundSelect
+  vdbeOp := compileDecode s.vdbeOp
+  functionArg := s.functionArg
+  attached := s.attached
+  likePatternLength := s.likePatternLength
+  variableNumber := s.variableNumber
+  triggerDepth := compileDecode s.triggerDepth
+  workerThreads := s.workerThreads
+  hard := s.hard
+
+/-- Raw → semantic → raw is the identity. -/
+theorem SemanticProfile.toRaw_toSemantic (p : LimitProfile) :
+    p.toSemantic.toRaw = p := by
+  simp [LimitProfile.toSemantic, SemanticProfile.toRaw,
+        compileDecode_encode]
+
+-- ============================================================
+-- § 3e  WithTop Lattice Examples
+-- ============================================================
+
+section SemanticExamples
+
+/-- `x ⊓ ⊤ = x` for depth: meet with "no limit" = the original limit. -/
+example (x : WithTop ℕ) : x ⊓ ⊤ = x := by simp
+example (x : WithTop ℕ) : ⊤ ⊓ x = x := by simp
+
+/-- `x ⊔ ⊤ = ⊤` for depth: join with "no limit" = "no limit". -/
+example (x : WithTop ℕ) : x ⊔ ⊤ = ⊤ := by simp
+example (x : WithTop ℕ) : ⊤ ⊔ x = ⊤ := by simp
+
+/-- ↑n ≤ ⊤: every finite limit is below "no limit". -/
+example (n : ℕ) : (↑n : WithTop ℕ) ≤ ⊤ := le_top
+
+/-- ⊥ of SemanticProfile has finite-zero depth, not ⊤. -/
+example : SemanticProfile.bottom.exprDepth = ↑(0 : ℕ) := rfl
+example : SemanticProfile.bottom.exprDepth ≠ (⊤ : WithTop ℕ) := by
+  simp [SemanticProfile.bottom]
+
+/-- Meet on SemanticProfile is below each argument. -/
+example (a b : SemanticProfile) : a.Relaxes (a.meet b) :=
+  ⟨min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left ..⟩
+
+/-- Join on SemanticProfile is above each argument. -/
+example (a b : SemanticProfile) : (a.join b).Relaxes a :=
+  ⟨le_max_left .., le_max_left .., le_max_left ..,
+   le_max_left .., le_max_left .., le_max_left ..,
+   le_max_left .., le_max_left .., le_max_left ..,
+   le_max_left .., le_max_left .., le_max_left ..,
+   le_max_left ..⟩
+
+/-- Bot of SemanticProfile is below everything. -/
+example (a : SemanticProfile) : a.Relaxes SemanticProfile.bottom :=
+  ⟨Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
+   SemanticProfile.coe_zero_le _, SemanticProfile.coe_zero_le _,
+   SemanticProfile.coe_zero_le _,
+   Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
+   Nat.zero_le _, SemanticProfile.coe_zero_le _,
+   Nat.zero_le _, Nat.zero_le _⟩
+
+/-- Default profile has finite depth (exprDepth = 1000). -/
+example : LimitProfile.default.toSemantic.exprDepth = ↑(1000 : ℕ) := by
+  simp [LimitProfile.toSemantic, compileEncode, LimitProfile.default]
+
+/-- A compile-time-disabled profile has ⊤ depth. -/
+example : ({ exprDepth := 0 } : LimitProfile).toSemantic.exprDepth = ⊤ := by
+  simp [LimitProfile.toSemantic, compileEncode]
+
+/-- Finite depth in the semantic profile stays finite after roundtrip. -/
+example (n : ℕ) (hn : 0 < n) :
+    ({ exprDepth := n } : LimitProfile).toSemantic.exprDepth = ↑n := by
+  simp [LimitProfile.toSemantic, compileEncode]
+  omega
+
+end SemanticExamples
 
 -- ============================================================
 -- § 4  Source-Documented Compile-Time Bounds
@@ -560,7 +961,7 @@ def BoundedConfig.join {sb : SourceBounds}
 private def _sourceAdmissible_not_downward_closed_docs := ()
 
 -- ============================================================
--- § 6b  BoundedConfig Lattice
+-- § 6b  BoundedConfig Order (raw, no Lattice registration)
 -- ============================================================
 
 instance (sb : SourceBounds) : LE (BoundedConfig sb) where
@@ -575,75 +976,6 @@ instance (sb : SourceBounds) : PartialOrder (BoundedConfig sb) where
     have := LimitProfile.le_antisymm hab hba
     cases ‹BoundedConfig sb›; cases ‹BoundedConfig sb›
     simp_all
-
-instance (sb : SourceBounds) : Lattice (BoundedConfig sb) where
-  sup := BoundedConfig.join
-  inf := BoundedConfig.meet
-  le_sup_left a b :=
-    show (BoundedConfig.join a b).config.Relaxes a.config from ⟨
-      Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
-      Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
-      Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
-      Nat.le_max_left .., Nat.le_max_left .., Nat.le_max_left ..,
-      Nat.le_max_left ..⟩
-  le_sup_right a b :=
-    show (BoundedConfig.join a b).config.Relaxes b.config from ⟨
-      Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
-      Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
-      Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
-      Nat.le_max_right .., Nat.le_max_right .., Nat.le_max_right ..,
-      Nat.le_max_right ..⟩
-  sup_le _ _ _ hac hbc :=
-    show LimitProfile.Relaxes _ (BoundedConfig.join _ _).config from ⟨
-      Nat.max_le_of_le_of_le hac.length hbc.length,
-      Nat.max_le_of_le_of_le hac.sqlLength hbc.sqlLength,
-      Nat.max_le_of_le_of_le hac.column hbc.column,
-      Nat.max_le_of_le_of_le hac.exprDepth hbc.exprDepth,
-      Nat.max_le_of_le_of_le hac.compoundSelect hbc.compoundSelect,
-      Nat.max_le_of_le_of_le hac.vdbeOp hbc.vdbeOp,
-      Nat.max_le_of_le_of_le hac.functionArg hbc.functionArg,
-      Nat.max_le_of_le_of_le hac.attached hbc.attached,
-      Nat.max_le_of_le_of_le hac.likePatternLength hbc.likePatternLength,
-      Nat.max_le_of_le_of_le hac.variableNumber hbc.variableNumber,
-      Nat.max_le_of_le_of_le hac.triggerDepth hbc.triggerDepth,
-      Nat.max_le_of_le_of_le hac.workerThreads hbc.workerThreads,
-      Nat.max_le_of_le_of_le hac.joinTableCap hbc.joinTableCap⟩
-  inf_le_left a b :=
-    show LimitProfile.Relaxes _ (BoundedConfig.meet a b).config from ⟨
-      Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
-      Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
-      Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
-      Nat.min_le_left .., Nat.min_le_left .., Nat.min_le_left ..,
-      Nat.min_le_left ..⟩
-  inf_le_right a b :=
-    show LimitProfile.Relaxes _ (BoundedConfig.meet a b).config from ⟨
-      Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
-      Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
-      Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
-      Nat.min_le_right .., Nat.min_le_right .., Nat.min_le_right ..,
-      Nat.min_le_right ..⟩
-  le_inf _ _ _ hca hcb :=
-    show (BoundedConfig.meet _ _).config.Relaxes _ from ⟨
-      Nat.le_min_of_le_of_le hca.length hcb.length,
-      Nat.le_min_of_le_of_le hca.sqlLength hcb.sqlLength,
-      Nat.le_min_of_le_of_le hca.column hcb.column,
-      Nat.le_min_of_le_of_le hca.exprDepth hcb.exprDepth,
-      Nat.le_min_of_le_of_le hca.compoundSelect hcb.compoundSelect,
-      Nat.le_min_of_le_of_le hca.vdbeOp hcb.vdbeOp,
-      Nat.le_min_of_le_of_le hca.functionArg hcb.functionArg,
-      Nat.le_min_of_le_of_le hca.attached hcb.attached,
-      Nat.le_min_of_le_of_le hca.likePatternLength hcb.likePatternLength,
-      Nat.le_min_of_le_of_le hca.variableNumber hcb.variableNumber,
-      Nat.le_min_of_le_of_le hca.triggerDepth hcb.triggerDepth,
-      Nat.le_min_of_le_of_le hca.workerThreads hcb.workerThreads,
-      Nat.le_min_of_le_of_le hca.joinTableCap hcb.joinTableCap⟩
-
-instance (sb : SourceBounds) : DistribLattice (BoundedConfig sb) where
-  le_sup_inf _ _ _ := by
-    show (BoundedConfig.join _ (BoundedConfig.meet _ _)).config.Relaxes
-         ((BoundedConfig.join _ _).meet (BoundedConfig.join _ _)).config
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    simp [BoundedConfig.join, BoundedConfig.meet] <;> omega
 
 -- ============================================================
 -- § 7  Security Hardening Profile
@@ -848,46 +1180,34 @@ example : LimitProfile.security3461.workerThreads = 0 := rfl
 /-- joinTableCap is hard, not adjustable → inherits (64). -/
 example : LimitProfile.security3461.hard.joinTableCap = 64 := rfl
 
--- ---- Lattice notation and simp examples ----
+-- ---- Raw meet/join examples ----
 
-/-- `⊓` is pointwise min; `⊔` is pointwise max. -/
-example (a b : LimitProfile) : a ⊓ b ≤ a := inf_le_left
-example (a b : LimitProfile) : a ≤ a ⊔ b := le_sup_left
+/-- Raw meet is a lower bound. -/
+example (a b : LimitProfile) : a.meet b ≤ a := LimitProfile.meet_le_left a b
 
-/-- `⊥` is the all-zeros profile. -/
-example (a : LimitProfile) : ⊥ ≤ a := bot_le
-example : (⊥ : LimitProfile).column = 0 := rfl
+/-- Raw join is an upper bound. -/
+example (a b : LimitProfile) : a ≤ a.join b := LimitProfile.le_max_left a b
 
 /-- LE and Relaxes correspond. -/
 example (a b : LimitProfile) (h : a ≤ b) : b.Relaxes a := h
 example (a b : LimitProfile) (h : b.Relaxes a) : a ≤ b := h
 
-/-- Lattice commutativity (from Mathlib). -/
-example (a b : LimitProfile) : a ⊓ b = b ⊓ a := @inf_comm LimitProfile _ a b
-example (a b : LimitProfile) : a ⊔ b = b ⊔ a := @sup_comm LimitProfile _ a b
+/-- Fieldwise simp: meet projections reduce to Nat.min. -/
+example (a b : LimitProfile) (h : a.column ≤ 100) : (a.meet b).column ≤ 100 := by simp; omega
 
-/-- Lattice associativity (from Mathlib). -/
-example (a b c : LimitProfile) : a ⊓ b ⊓ c = a ⊓ (b ⊓ c) :=
-  @inf_assoc LimitProfile _ a b c
-example (a b c : LimitProfile) : a ⊔ b ⊔ c = a ⊔ (b ⊔ c) :=
-  @sup_assoc LimitProfile _ a b c
+/-- Security meet default = security (security is rawly below default). -/
+example : (LimitProfile.security3461.meet .default) = .security3461 := by
+  have h := LimitProfile.security_le_default
+  apply LimitProfile.le_antisymm (LimitProfile.meet_le_left ..)
+  exact LimitProfile.le_meet (le_refl _) h
 
-/-- Distributivity (from Mathlib). -/
-example (a b c : LimitProfile) : a ⊓ (b ⊔ c) = a ⊓ b ⊔ a ⊓ c :=
-  @inf_sup_left LimitProfile _ a b c
-
-/-- Fieldwise simp: ⊓ projections reduce to Nat.min. -/
-example (a b : LimitProfile) (h : a.column ≤ 100) : (a ⊓ b).column ≤ 100 := by simp; omega
-
-/-- Security ⊓ default = security (security is below default). -/
-example : LimitProfile.security3461 ⊓ .default = .security3461 :=
-  inf_eq_left.mpr LimitProfile.security_le_default
-
-/-- BoundedConfig lattice: meet preserves the tighter profile. -/
+/-- BoundedConfig meet preserves the tighter profile. -/
 example : (BoundedConfig.meet .security3461 .default).config
     = LimitProfile.security3461 := by
-  simp [BoundedConfig.meet]
-  exact inf_eq_left.mpr LimitProfile.security_le_default
+  simp only [BoundedConfig.meet]
+  have h := LimitProfile.security_le_default
+  apply LimitProfile.le_antisymm (LimitProfile.meet_le_left ..)
+  exact LimitProfile.le_meet (le_refl _) h
 
 end Examples
 

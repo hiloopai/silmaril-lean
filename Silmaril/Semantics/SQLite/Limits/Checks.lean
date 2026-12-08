@@ -189,42 +189,29 @@ example (m : FragmentMetrics) (s w : LimitProfile)
 -- for effective semantics too (host-param effective = raw)
 example : LimitId.variableNumber.zeroPolicy = .zeroIsLiteral := rfl
 
--- ---- Mathlib Order Hierarchy ----
+-- ---- LimitProfile: PartialOrder + Min/Max ----
 
 -- Typeclass instances resolve
 #check (inferInstance : PartialOrder LimitProfile)
-#check (inferInstance : Lattice LimitProfile)
-#check (inferInstance : DistribLattice LimitProfile)
-#check (inferInstance : OrderBot LimitProfile)
 
--- ⊓/⊔/⊥ notation works
-example (a b : LimitProfile) : a ⊓ b ≤ a := inf_le_left
-example (a b : LimitProfile) : a ≤ a ⊔ b := le_sup_left
-example (a : LimitProfile) : ⊥ ≤ a := bot_le
+-- Meet/join as min/max
+example (a b : LimitProfile) : min a b ≤ a := LimitProfile.meet_le_left a b
+example (a b : LimitProfile) : min a b ≤ b := LimitProfile.meet_le_right a b
+example (a b : LimitProfile) : a ≤ max a b := LimitProfile.le_max_left a b
+example (a b : LimitProfile) : b ≤ max a b := LimitProfile.le_max_right a b
 
--- Fieldwise simp: ⊓/⊔ projections reduce to Nat min/max
-example (a b : LimitProfile) : (a ⊓ b).column = min a.column b.column := by simp
-example (a b : LimitProfile) : (a ⊔ b).exprDepth = max a.exprDepth b.exprDepth := by simp
-example : (⊥ : LimitProfile).column = 0 := by simp
+-- Fieldwise simp on meet/join
+example (a b : LimitProfile) : (a.meet b).column = min a.column b.column := by simp [LimitProfile.meet]
+example (a b : LimitProfile) : (a.join b).exprDepth = max a.exprDepth b.exprDepth := by simp [LimitProfile.join]
+example : LimitProfile.zero.column = 0 := by simp [LimitProfile.zero]
 
 -- Fieldwise simp closes arithmetic goals
-example (a b : LimitProfile) (h : a.column ≤ 100) : (a ⊓ b).column ≤ 100 := by simp; omega
-
--- Lattice laws (from Mathlib)
-example (a b : LimitProfile) : a ⊓ b = b ⊓ a := @inf_comm LimitProfile _ a b
-example (a b : LimitProfile) : a ⊔ b = b ⊔ a := @sup_comm LimitProfile _ a b
-example (a b c : LimitProfile) : a ⊓ b ⊓ c = a ⊓ (b ⊓ c) := @inf_assoc LimitProfile _ a b c
-example (a b c : LimitProfile) : a ⊔ b ⊔ c = a ⊔ (b ⊔ c) := @sup_assoc LimitProfile _ a b c
-example (a b c : LimitProfile) : a ⊓ (b ⊔ c) = a ⊓ b ⊔ a ⊓ c :=
-  @inf_sup_left LimitProfile _ a b c
+example (a b : LimitProfile) (h : a.column ≤ 100) : (a.meet b).column ≤ 100 := by
+  simp [LimitProfile.meet]; omega
 
 -- Relaxes ↔ ≤ interop
 example (a b : LimitProfile) (h : a ≤ b) : b.Relaxes a := h
 example (a b : LimitProfile) (h : b.Relaxes a) : a ≤ b := h
-
--- No OrderTop (Nat has no top): commented proof of absence
--- example : ¬ (∃ t : LimitProfile, ∀ p, p ≤ t) := by ...
--- (not provable: ∀ t, ∃ p with p.length = t.length + 1)
 
 -- ---- Security Profile ----
 
@@ -258,29 +245,61 @@ example : LimitProfile.security3461.SourceAdmissible .sqlite3510 :=
 -- Security as BoundedConfig
 #check BoundedConfig.security3461
 
--- Security ⊓ default = security (security is below default)
-example : LimitProfile.security3461 ⊓ .default = .security3461 :=
-  inf_eq_left.mpr LimitProfile.security_le_default
+-- Security meet with default = security (security is below default)
+example : LimitProfile.security3461.meet .default = .security3461 := by
+  decide
 
 -- 0-disabled security fields are positive: no ambiguity
 example : 0 < LimitProfile.security3461.exprDepth := by decide
 example : 0 < LimitProfile.security3461.compoundSelect := by decide
 
--- ---- BoundedConfig Lattice ----
+-- ---- BoundedConfig PartialOrder ----
 
 -- Typeclass instances resolve on BoundedConfig
 #check (inferInstance : PartialOrder (BoundedConfig .sqlite3461))
-#check (inferInstance : Lattice (BoundedConfig .sqlite3461))
-#check (inferInstance : DistribLattice (BoundedConfig .sqlite3461))
 
--- BoundedConfig lattice operations
-example (a b : BoundedConfig .sqlite3461) : a ⊓ b ≤ a := inf_le_left
-example (a b : BoundedConfig .sqlite3461) : a ≤ a ⊔ b := le_sup_left
+-- Meet and join preserve source-admissibility
+example (a b : BoundedConfig .sqlite3461) : BoundedConfig .sqlite3461 :=
+  a.meet b
+example (a b : BoundedConfig .sqlite3461) : BoundedConfig .sqlite3461 :=
+  a.join b
 
--- Meet of security and default configs
-example : (BoundedConfig.security3461 ⊓ .default).config
-    = LimitProfile.security3461 :=
-  show (BoundedConfig.meet .security3461 .default).config = _ from
-  inf_eq_left.mpr LimitProfile.security_le_default
+-- ---- SemanticProfile: Full Mathlib Lattice ----
+
+-- Typeclass instances resolve
+#check (inferInstance : PartialOrder SemanticProfile)
+#check (inferInstance : Lattice SemanticProfile)
+#check (inferInstance : DistribLattice SemanticProfile)
+#check (inferInstance : OrderBot SemanticProfile)
+
+-- ⊓/⊔/⊥ notation works
+example (a b : SemanticProfile) : a.Relaxes (a.meet b) :=
+  ⟨min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left .., min_le_left .., min_le_left ..,
+   min_le_left ..⟩
+
+-- WithTop ℕ depth: x ⊓ ⊤ = x, x ⊔ ⊤ = ⊤
+example (x : WithTop ℕ) : x ⊓ ⊤ = x := by simp
+example (x : WithTop ℕ) : x ⊔ ⊤ = ⊤ := by simp
+
+-- toSemantic/toRaw roundtrip
+example (p : LimitProfile) : p.toSemantic.toRaw = p :=
+  SemanticProfile.toRaw_toSemantic p
+
+-- Compile-time encoding
+example : compileEncode 0 = ⊤ := by simp [compileEncode]
+example : compileEncode 1000 = ↑(1000 : ℕ) := by simp [compileEncode]
+example (n : ℕ) : compileDecode (compileEncode n) = n :=
+  compileDecode_encode n
+
+-- Default profile depth
+example : LimitProfile.default.toSemantic.exprDepth = ↑(1000 : ℕ) := by
+  simp [LimitProfile.toSemantic, compileEncode, LimitProfile.default]
+
+-- Disabled depth → ⊤
+example : ({ exprDepth := 0 } : LimitProfile).toSemantic.exprDepth = ⊤ := by
+  simp [LimitProfile.toSemantic, compileEncode]
 
 end ConfigChecks
