@@ -157,6 +157,10 @@ private meta partial def quoteExpr : Silmaril.Formats.Jq.Expr → Lean.Expr
   | .update op lhs rhs =>
     Lean.mkApp3 (Lean.mkConst ``Silmaril.Formats.Jq.Expr.update)
       (quoteAssignOp op) (quoteExpr lhs) (quoteExpr rhs)
+  | .label name body =>
+    Lean.mkApp2 (Lean.mkConst ``Silmaril.Formats.Jq.Expr.label) (Lean.toExpr name) (quoteExpr body)
+  | .breakLabel name =>
+    Lean.mkApp (Lean.mkConst ``Silmaril.Formats.Jq.Expr.breakLabel) (Lean.toExpr name)
   | .builtin name args =>
     Lean.mkApp2 (Lean.mkConst ``Silmaril.Formats.Jq.Expr.builtin)
       (Lean.toExpr name) (quoteList jqExprTy quoteExpr args)

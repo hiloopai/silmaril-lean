@@ -685,10 +685,11 @@ end
 def encode (node : Node) : Bytes := Bytes.ofList node.encodeList
 
 mutual
-  /-- Exact well-formedness predicate for `Node` at nesting depth `depth` under `depthLimit`:
-  every scalar payload satisfies SQLite 3.54.1's `jsonbValidityCheck` syntax, every payload
-  byte length fits in `u32` (`< 2^32`), and every node (including object keys) has depth
-  `≤ depthLimit`. -/
+  /-- Well-formedness predicate characterizing the checked decoder's (`decodeWith`)
+  accepted domain at nesting depth `depth` under `depthLimit`: every scalar payload
+  satisfies our `validScalarPayload` model of SQLite 3.54.1's `jsonbValidityCheck`,
+  every payload byte length fits in `u32` (`< 2^32`), and every node (including
+  object keys) has depth `≤ depthLimit`. -/
   def WellFormedAt (depth depthLimit : Nat) : Node → Prop
     | .null => depth ≤ depthLimit
     | .bool _ => depth ≤ depthLimit

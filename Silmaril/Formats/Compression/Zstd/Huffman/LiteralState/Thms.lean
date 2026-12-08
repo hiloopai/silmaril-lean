@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Compression.Zstd.Huffman.LiteralState.Defs
+import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.LiteralState.Complete
 import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.LiteralState.Contracts
 import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.LiteralState.Unique
 
@@ -88,5 +89,17 @@ theorem Wire.unique {limits : Limits} {prior : State limits.tree} {input : List 
     {result result' : Result limits.tree} (wire : Wire limits prior input result)
     (wire' : Wire limits prior input result') : result = result' :=
   Wire.unique_of (Task.checkedTablesDeterminate limits.tree) wire wire'
+
+/-- Completeness of one literal-section step: raw, RLE, new-tree and treeless
+sections of the relation are read with the same result. The reader-specific
+bounds, which the relation does not mention, are the caps on the consumed
+bytes (`inputCap`) and on the regenerated size (`outputCap`). -/
+theorem read_complete {limits : Limits} {prior : State limits.tree} {input : List UInt8}
+    {result : Result limits.tree} (wire : Wire limits prior input result)
+    (inputCap : result.consumed ≤ limits.inputCap)
+    (outputCap : result.literals.size ≤ limits.outputCap) :
+    read limits prior input = .ok result :=
+  Proofs.Formats.Compression.Zstd.Huffman.LiteralState.Complete.read_complete wire inputCap
+    outputCap
 
 end Silmaril.Formats.Compression.Zstd.Huffman.LiteralState

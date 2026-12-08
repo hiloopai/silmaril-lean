@@ -41,6 +41,9 @@ def mods : Module Loc :=
      [iStmt b0 (.blk b1) b0, gStmt .i32 (.letTree 2 (.param 1)),
       cStmt (.call 1 [.var 0, .call 2 []]),
       eStmt (.bin .add (.call 1 (.var 0) []) (.var 1)),
+      eStmt (.bin .mul (.nil 2) (.call 1 (.nil 3) [])),
+      eStmt (.bin .add (.lit .i32 0xFFFFFFFF)
+        (.call 1 (.lit .i64 5) [.bin .rotr (.lit .i32 9) (.var 0)])),
       ctStmt .i32 (.bin .add (.lit 0xFFFFFFFF) (.bin .rotl (.lit 7) (.param 1))),
       ctStmt .i32 (.lit 0x80000000)]).target,
    (fnSeg none "f_1" "t_0" .i64 (cStmt (.call 0 [.var 1, .var 0]))

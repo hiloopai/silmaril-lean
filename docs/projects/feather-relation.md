@@ -720,6 +720,20 @@ unconditionally:
 * raw and RLE blocks (`plainBlock_complete`);
 * the output, content size and checksum trailer.
 
+Below the frame, the literal-section reader is complete
+(`Huffman.LiteralState.read_complete`). Raw, RLE, new-tree and treeless
+sections of the relation are read with the same result, under the reader's
+caps on the consumed bytes and on the regenerated size. The proof rests on:
+
+* `ReverseBits.start_complete` and `read_complete`;
+* `SingleStream.readStream_complete`. The first matching entry of a canonical
+  table is the wire's entry, by prefix-freeness;
+* `FourStream.split_complete` and `decodeTable_complete`;
+* the header and envelope readers.
+
+The sequence-section readers are not yet complete, so
+`Task.CompressedBlockComplete` stays open.
+
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
 `Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The
 table and the per-record codecs are determined, under any codec policy. One
@@ -811,6 +825,7 @@ to `Lz4.readFile` is not proved yet.
 | V2 BUFFER/ZSTD | [Message.fbs][msgfbs] | Proof (soundness, fixture checker run and `Rel` with the exact table, metadata, block header, checker rejections) | `Zstd.readFile_sound`, `Zstd.Examples.feather_read`, `feather_rel`, `corruptSequence_rejected`, `corruptMagic_rejected` |
 | V2 `-1` passthrough buffer | [Message.fbs][msgfbs] | Proof (admitted by the relations; arrow-rs fixture in `Lz4.Rel`, branch per descriptor), Test (PyArrow reopen and buffer comparison) | `Lz4.Passthrough.Examples.feather_rel`, `every_witness`; `passthrough.py` |
 | V2 per-record codec choice | [Message.fbs][msgfbs] | Proof | `Mixed.join_le`, `join_lt`, `denying_uncompressed_excludes` |
+| V2 BUFFER codec entries (first collection seam, buffer level only) | [Message.fbs][msgfbs] | Proof (entry soundness; checked expansion under any sound entry realizes the entry relation with the shared length-word and framing checks; the existing LZ4_FRAME and ZSTD buffer relations and expanders equal those of the concrete entries; ids other than 0 and 1 have no entry) | `CodecEntry`, `EntryBufferWire`, `expandWith_sound`, `lz4_bufferWire_iff`, `zstd_bufferWire_iff`, `lz4_expand_iff`, `zstd_expand_iff`, `lookup_unsupported`; body descriptor lists, the RecordBatch codec field and `Mixed.RelWith` still use the fixed allowlist |
 | V2 schema features, dictionaries, nested types, big-endian | [Schema.fbs][schemafbs] | Unsupported | not admitted by any point |
 | V2 multi-block or linked LZ4 frames, Zstd dictionaries | [Message.fbs][msgfbs] | Unsupported | outside `Lz4Frame.Wire` and `Huffman.FrameWire` |
 

@@ -79,8 +79,8 @@ private def rfcDoc : Silmaril.Formats.Json.Tree.Rfc :=
   | .error _ => false
 
 -- Unsupported `jq` 1.8.1 constructs fail explicitly with `ParseError.unsupported`.
-#guard match parse "label $x | break $x" with
-  | .error (.unsupported "label/break") => true
+#guard match parse "include \"m\"; ." with
+  | .error (.unsupported "include directive") => true
   | _ => false
 #guard match parse "$__loc__" with
   | .error (.unsupported "$__loc__") => true
@@ -398,5 +398,105 @@ example :
   jq_eval
 
 end InterpAndFormats
+
+/-! ## 12. Division (`/`), modulo (`%`), string splitting, and `/=`, `%=` assignments -/
+
+section DivModSplit
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+-- Exact terminating division, capped non-terminating division (`defaultDivPrecision := 16`), and zero divisor:
+#guard match run "[10 / 4, 1 / 8, -7 / 2]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [.num ⟨25, 1⟩, .num ⟨125, 3⟩, .num ⟨-35, 1⟩]]
+  | .error _ => false
+
+#guard match run "1 / 3" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [.num ⟨3333333333333333, 16⟩]
+  | .error _ => false
+
+#guard match run "1 / 0" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+
+-- Truncated integer modulo (`%`), zero divisor, string splitting (`/`), and `/=`, `%=`:
+#guard match run "[10 % 3, -10 % 3, 5.9 % 2.1]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum (-1), jNum 1]]
+  | .error _ => false
+
+#guard match run "10 % 0" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.typeError _) } => true
+  | _ => false
+
+#guard match run "[\"a,b,c\" / \",\", \"abc\" / \"\", \"\" / \",\"]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jArr [.str "a", .str "b", .str "c"],
+                                        jArr [.str "a", .str "b", .str "c"],
+                                        jArr []]]
+  | .error _ => false
+
+#guard match run ".a /= 4" (jObj [("a", jNum 10)]) with
+  | .ok out => out == Outcome.ok [jObj [("a", .num ⟨25, 1⟩)]]
+  | .error _ => false
+
+#guard match run ".a %= 3" (jObj [("a", jNum 10)]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jNum 1)]]
+  | .error _ => false
+
+#guard match run ".a /= \",\"" (jObj [("a", .str "x,y")]) with
+  | .ok out => out == Outcome.ok [jObj [("a", jArr [.str "x", .str "y"])]]
+  | .error _ => false
+
+-- Kernel-checked `10 / 4` and `10 % 3` via `jq_eval`:
+example :
+    eval Env.empty jq"10 / 4" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) ⟨25, -1⟩) := by
+  jq_eval
+
+example :
+    eval Env.empty jq"10 % 3" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 1)) := by
+  jq_eval
+
+end DivModSplit
+
+/-! ## 13. Non-local labeled break (`label $x | body`, `break $x`) -/
+
+section LabelBreak
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+-- Labelled early termination, `foreach` break, nested scoping, and `try`/`catch`:
+#guard match run "[label $out | (1, 2, break $out, 3)]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 2]]
+  | .error _ => false
+
+#guard match run
+    "[label $out | foreach [1,2,3,4][] as $x (0; . + $x; if . > 4 then break $out else . end)]"
+    (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 3]]
+  | .error _ => false
+
+#guard match run "[label $a | (1, (label $b | (2, break $a, 3)), 4)]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, jNum 2]]
+  | .error _ => false
+
+#guard match run "[label $out | try (1, break $out, 2) catch \"caught\"]" (.null : Lean.Json) with
+  | .ok out => out == Outcome.ok [jArr [jNum 1, .str "caught"]]
+  | .error _ => false
+
+-- Unbound `break $missing` is reported at runtime as `EvalError.breakLabel`:
+#guard match run "break $missing" (.null : Lean.Json) with
+  | .ok { outputs := [], error? := some (.breakLabel "missing") } => true
+  | _ => false
+
+-- Kernel-checked `[label $out | (1, 2, break $out, 3)]` via `jq_eval`:
+example :
+    eval Env.empty jq"[label $out | (1, 2, break $out, 3)]"
+      (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 1),
+        JsonCarrier.mkNumber (Num.ofNat 2) ]) := by
+  jq_eval
+
+end LabelBreak
 
 end Silmaril.Formats.Jq.DocExamples
