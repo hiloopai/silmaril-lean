@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify tests/formats/sqlite-jsonpath/fixtures.json against pinned SQLite 3.54.1.
+"""Verify scripts/sqlite-jsonpath/fixtures.json against pinned SQLite 3.54.1.
 
 Builds the vendored amalgamation at corpus/sqlite/upstream/sqlite-amalgamation-3540100
 if --sqlite-bin is not supplied, checks sqlite_version() and sqlite_source_id(),
@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures.json"
 NULL_SENTINEL = "__SQLITE_NULL_SENTINEL__"
 

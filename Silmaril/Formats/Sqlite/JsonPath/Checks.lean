@@ -7,7 +7,7 @@ import Silmaril.Formats.JsonWire.Defs
 
 /-! # Kernel-checked differential examples for `Sqlite.JsonPath`
 
-Mirrors `tests/formats/sqlite-jsonpath/fixtures.json`, verified against pinned
+Mirrors `scripts/sqlite-jsonpath/fixtures.json`, verified against pinned
 SQLite 3.54.1 (`corpus/sqlite/upstream/sqlite-amalgamation-3540100`).
 -/
 
