@@ -185,7 +185,7 @@ example (m : FragmentMetrics) (s w : LimitProfile)
     EffectiveWithinLimits m w :=
   h.mono_of_relaxes_pos rel he hc
 
--- c33eb46a: variableNumber is zeroIsLiteral, so raw adapter suffices
+-- variableNumber is zeroIsLiteral, so raw adapter suffices
 -- for effective semantics too (host-param effective = raw)
 example : LimitId.variableNumber.zeroPolicy = .zeroIsLiteral := rfl
 
@@ -412,6 +412,19 @@ example : SemanticWithinLimits
   simp [checkSemanticBound, checkMetric, SemanticProfile.applyClampedExprDepth,
     LimitProfile.toSemantic, compileEncode, LimitProfile.default,
     FragmentMetrics.empty]
+
+-- Literal limits remain finite when their raw value is zero.
+example : LimitId.vdbeOp.zeroPolicy = .zeroIsLiteral := rfl
+example : LimitId.triggerDepth.zeroPolicy = .zeroIsLiteral := rfl
+
+-- Any request in a correctly initialized disabled build keeps unlimited depth.
+example (req : Option ℕ) :
+    (exprDepthLimitRequest 0 ({ exprDepth := 0 } : LimitProfile).toSemantic req).exprDepth = ⊤ :=
+  exprDepthLimitRequest_valid (exprDepthValid_initial ({ exprDepth := 0 } : LimitProfile)) req
+
+-- Setting zero in an enabled build rejects positive heights.
+example : checkSemanticBound (some 1)
+    (exprDepthLimitRequest 1000 LimitProfile.default.toSemantic (some 0)).exprDepth = false := rfl
 
 -- ---- exprDepthLimitRequest (sqlite3_limit API model) ----
 

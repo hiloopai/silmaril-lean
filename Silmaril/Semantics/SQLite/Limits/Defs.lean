@@ -42,11 +42,9 @@ predicate. See `Metrics/Defs.lean` for the AST-decidable fragment.
 
 ### Zero and unbounded conventions
 
-For `SQLITE_LIMIT_WORKER_THREADS`, zero means "no worker threads"
-(the default). For all other limits, zero is a valid restrictive value
-(e.g. `SQLITE_LIMIT_FUNCTION_ARG = 0` forbids all function calls with
-arguments). `sqlite3_limit(db, id, -1)` queries without changing; we
-model only nonneg values.
+This profile records raw numbers. In particular, the expression-depth
+slot alone cannot distinguish a disabled build from a runtime limit
+of zero. See `Config/Defs.lean` for the build-dependent interpretation.
 -/
 
 @[expose] public section
@@ -134,8 +132,7 @@ structure LimitProfile where
       Default 1000. Runtime execution, not AST-decidable. -/
   triggerDepth : Nat := 1000
   /-- `SQLITE_LIMIT_WORKER_THREADS`: max worker threads.
-      Default 0 (no workers). Connection config. Zero means none,
-      unlike other limits where zero is restrictive. -/
+      Default 0 (no workers). Connection config. Zero means none. -/
   workerThreads : Nat := 0
   /-- Hard-coded structural limits (not adjustable). -/
   hard : HardLimits := {}
@@ -179,15 +176,8 @@ def LimitProfile.set (p : LimitProfile) (id : LimitId) (val : Nat) : LimitProfil
 /-- Raw numeric ordering: `wider.Relaxes stricter` holds when every field
     in `wider` is `≥` the corresponding field in `stricter`.
 
-    **This is NOT the restrictiveness order** for zero-disabled fields
-    (`exprDepth`, `compoundSelect`, `vdbeOp`, `triggerDepth`), where
-    compile-time 0 means "checking code not compiled" = no limit
-    (most permissive), yet `0 ≤ 1000` in `ℕ`. Use `SemanticProfile.Relaxes`
-    for the restrictiveness-correct lattice order on those fields.
-
-    The parameter names `wider`/`stricter` are accurate only when all
-    zero-disabled fields are positive; they are retained as a boundary
-    utility for contract checking. -/
+    Use `SemanticProfile.Relaxes` when zero denotes an unlimited bound
+    (compiled expression depth or runtime compound SELECT term count). -/
 structure LimitProfile.Relaxes (wider stricter : LimitProfile) : Prop where
   length : stricter.length ≤ wider.length
   sqlLength : stricter.sqlLength ≤ wider.sqlLength

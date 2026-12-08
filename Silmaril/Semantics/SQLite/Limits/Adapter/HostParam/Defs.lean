@@ -11,10 +11,8 @@ and checks it against `SQLITE_LIMIT_VARIABLE_NUMBER` in a `LimitProfile`.
 
 ## Design
 
-The host parameter worker (c33eb46a) owns parameter allocation. It
-produces `n : Nat`, the maximum resolved SQLite slot index including
-gaps from explicit `?NNN` numbering. This adapter consumes that `n`
-directly:
+The adapter takes the maximum resolved SQLite slot index, including
+gaps from explicit `?NNN` numbering.
 
 * It does **not** count placeholder occurrences.
 * It does **not** count distinct parameter names or strings.
@@ -41,7 +39,7 @@ indices 1–998 are used.
 The existing `Invocation.binding` carries `Option (Int32 × Int64)`:
 the bind index is at most 1 in the point-read profile. This adapter
 provides `measureInvocation` for existing code and the general
-`fromMaxSlot` for the future worker output.
+`fromMaxSlot` for a resolved slot index.
 
 ## Reference
 
@@ -139,7 +137,6 @@ theorem maxSlotWithinLimits_iff (n : Nat) (p : LimitProfile) :
 theorem fromMaxSlot_mono {a b : Nat} {p : LimitProfile}
     (hab : a ≤ b) (hb : WithinLimits (fromMaxSlot b) p) :
     WithinLimits (fromMaxSlot a) p := by
-  have hbn := fromMaxSlot_within (n := b) (p := p)
   unfold fromMaxSlot WithinLimits checkMetric at hb ⊢
   simp only [decide_eq_true_eq, and_true, true_and] at hb ⊢
   exact Nat.le_trans hab hb

@@ -12,11 +12,9 @@ documented SQLite limit category or hard-coded constant.
 ## Metric classification
 
 **AST-decidable** (measured here):
-* `exprHeight` — maximum expression tree depth. Caveat: SQLite counts
-  depth *after* parenthesis removal and expression rewrites during
-  name resolution (`src/resolve.c`). The raw AST height is an upper
-  bound on the post-resolution depth, not an exact match. The checked
-  predicate names this "raw expression height".
+* `exprHeight` measures the supplied expression tree. SQLite may
+  rewrite expressions during resolution. No bound on the resulting
+  height is proved here.
 * `compoundSelectTerms` — number of SELECT terms in a compound
   (UNION / INTERSECT / EXCEPT / UNION ALL). Exactly matches
   `SQLITE_LIMIT_COMPOUND_SELECT`.

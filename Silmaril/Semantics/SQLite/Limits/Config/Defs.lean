@@ -10,13 +10,9 @@ public import Silmaril.Semantics.SQLite.Limits.Defs
 
 ## Two representations
 
-* **`LimitProfile`** — raw `Nat` encoding: compile-time macro values as
-  stored in `sqlite3_limit()` / `src/sqliteLimit.h`. The ordinary numeric
-  order on `Nat` does **not** reflect restrictiveness for the 4
-  zero-disabled fields (`exprDepth`, `compoundSelect`, `vdbeOp`,
-  `triggerDepth`), where compile-time 0 means "checking code not compiled"
-  = no limit. Registered with `PartialOrder` only (no `Lattice` / `⊓`/`⊔`);
-  `meet`/`join`/`zero` are plain functions, not typeclass notation.
+* **`LimitProfile`** holds raw numbers. Its order compares them
+  numerically. Zero can denote an unlimited expression-depth or
+  compound SELECT bound, depending on where the number came from.
 
 * **`SemanticProfile`** — the **main Mathlib lattice**. Zero-disabled
   fields use `WithTop ℕ` where `⊤` = no limit (most permissive). The
@@ -50,8 +46,9 @@ Consequences:
   value, where runtime 0 = finite 0 = most restrictive (not disabled)
 - Cannot enable checking at runtime in a compile-time-disabled build
 
-The same `#if>0` / no-runtime-guard pattern applies to `compoundSelect`
-(`src/select.c`), `vdbeOp` (`src/vdbe.c`), `triggerDepth` (`src/vdbeaux.c`).
+The compound SELECT parser checks its **runtime** limit only when
+positive. Both versions require a compile-time compound limit of at
+least two. Trigger depth and VDBE opcode allocation use literal bounds.
 
 ## Other modules
 
@@ -65,11 +62,13 @@ The same `#if>0` / no-runtime-guard pattern applies to `compoundSelect`
 
 * SQLite 3.46.1 / 3.51.0 limits: <https://www.sqlite.org/limits.html>
 * SQLite security: <https://www.sqlite.org/security.html>
-* `src/sqliteLimit.h`: compile-time defaults and `#if` bounds
+* `src/sqliteLimit.h` supplies defaults. `src/main.c` checks build bounds.
 * `src/main.c`: `aHardLimit[]`, `sqlite3_limit()` clipping behavior
 * `src/expr.c` `sqlite3ExprCheckHeight`: `#if SQLITE_MAX_EXPR_DEPTH>0`,
   then `if(nHeight>mxHeight)` — no runtime zero guard
-* `src/select.c`, `src/vdbe.c`, `src/vdbeaux.c`: same `#if>0` pattern
+* [Compound SELECT parser](https://github.com/sqlite/sqlite/blob/version-3.51.0/src/parse.y#L561)
+* [Opcode allocation](https://github.com/sqlite/sqlite/blob/version-3.51.0/src/vdbeaux.c#L185)
+* [Trigger depth](https://github.com/sqlite/sqlite/blob/version-3.51.0/src/vdbe.c#L7445)
 -/
 
 @[expose] public section
@@ -195,10 +194,7 @@ instance : Min LimitProfile where min := LimitProfile.meet
 instance : Max LimitProfile where max := LimitProfile.join
 
 /-- The all-zeros profile: every field is 0, `hard.joinTableCap = 0`.
-    **Raw encoding minimum.** For the 4 zero-disabled fields, compile-time
-    0 means "disabled" (no enforcement), which is semantically ⊤ (most
-    permissive). See `SemanticProfile` for the correct restrictiveness order.
-    Not registered as `⊥`: raw `Nat` 0 ≠ semantic bottom. -/
+    This numeric minimum differs from `SemanticProfile.bottom`. -/
 def LimitProfile.zero : LimitProfile where
   length := 0; sqlLength := 0; column := 0; exprDepth := 0
   compoundSelect := 0; vdbeOp := 0; functionArg := 0; attached := 0
@@ -325,21 +321,11 @@ theorem LimitProfile.max_le {a b c : LimitProfile}
 -- § 3  Zero-Disabled Semantics
 -- ============================================================
 
-/-- Policy for how a raw limit value of 0 is interpreted at runtime.
-
-    SQLite enforces some limits only when their value is `> 0`;
-    setting such a limit to 0 **disables** enforcement entirely.
-    This breaks raw-lattice monotonicity: 0 is rawly minimal but
-    effectively maximal (most permissive).
-
-    Ref: SQLite 3.46.1 source; each `zeroDisables` citation is the
-    `>0` guard in the enforcing function. -/
+/-- Interpretation of zero for `LimitProfile.toSemantic`. Expression
+    depth uses the compile-time maximum. For an enabled build, a
+    runtime change of depth must go through `exprDepthLimitRequest`. -/
 inductive ZeroPolicy where
-  /-- 0 means no limit is enforced (the check is skipped).
-      * `exprDepth`: `src/expr.c exprCheckHeight` — `mxHeight>0`
-      * `compoundSelect`: `src/select.c` — `aLimit[…]>0`
-      * `vdbeOp`: `src/vdbe.c` — `aLimit[…]>0`
-      * `triggerDepth`: `src/vdbeaux.c` — `aLimit[…]>0` -/
+  /-- No bound for compiled expression depth or runtime compound terms. -/
   | zeroDisables
   /-- 0 means the literal bound is 0 (highly restrictive or the natural
       default, as with `workerThreads = 0` = no worker threads). -/
@@ -350,8 +336,6 @@ inductive ZeroPolicy where
 def LimitId.zeroPolicy : LimitId → ZeroPolicy
   | .exprDepth      => .zeroDisables
   | .compoundSelect => .zeroDisables
-  | .vdbeOp         => .zeroDisables
-  | .triggerDepth   => .zeroDisables
   | _               => .zeroIsLiteral
 
 /-- Compute the effective bound from a raw limit value.
@@ -427,9 +411,8 @@ theorem compileEncode_not_monotone :
 
 /-- Semantic limit profile where the lattice order reflects restrictiveness.
 
-    The 4 zero-disabled fields (`exprDepth`, `compoundSelect`, `vdbeOp`,
-    `triggerDepth`) use `WithTop ℕ`:
-    * `⊤` = no limit (compile-time disabled, most permissive)
+    The fields `exprDepth` and `compoundSelect` use `WithTop ℕ`.
+    * `⊤` = unlimited
     * `↑n` = finite limit `n` (smaller = more restrictive)
 
     All other fields use plain `ℕ` with the natural order.
@@ -443,12 +426,12 @@ structure SemanticProfile where
   column : ℕ
   exprDepth : WithTop ℕ
   compoundSelect : WithTop ℕ
-  vdbeOp : WithTop ℕ
+  vdbeOp : ℕ
   functionArg : ℕ
   attached : ℕ
   likePatternLength : ℕ
   variableNumber : ℕ
-  triggerDepth : WithTop ℕ
+  triggerDepth : ℕ
   workerThreads : ℕ
   hard : HardLimits
   deriving DecidableEq, Repr
@@ -657,9 +640,9 @@ instance : OrderBot SemanticProfile where
   bot_le a := show a.Relaxes SemanticProfile.bottom from
     ⟨Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
      SemanticProfile.coe_zero_le _, SemanticProfile.coe_zero_le _,
-     SemanticProfile.coe_zero_le _,
+     Nat.zero_le _,
      Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
-     Nat.zero_le _, SemanticProfile.coe_zero_le _,
+     Nat.zero_le _, Nat.zero_le _,
      Nat.zero_le _, Nat.zero_le _⟩
 
 -- ============================================================
@@ -691,12 +674,12 @@ def LimitProfile.toSemantic (p : LimitProfile) : SemanticProfile where
   column := p.column
   exprDepth := compileEncode p.exprDepth
   compoundSelect := compileEncode p.compoundSelect
-  vdbeOp := compileEncode p.vdbeOp
+  vdbeOp := p.vdbeOp
   functionArg := p.functionArg
   attached := p.attached
   likePatternLength := p.likePatternLength
   variableNumber := p.variableNumber
-  triggerDepth := compileEncode p.triggerDepth
+  triggerDepth := p.triggerDepth
   workerThreads := p.workerThreads
   hard := p.hard
 
@@ -707,12 +690,12 @@ def SemanticProfile.toRaw (s : SemanticProfile) : LimitProfile where
   column := s.column
   exprDepth := compileDecode s.exprDepth
   compoundSelect := compileDecode s.compoundSelect
-  vdbeOp := compileDecode s.vdbeOp
+  vdbeOp := s.vdbeOp
   functionArg := s.functionArg
   attached := s.attached
   likePatternLength := s.likePatternLength
   variableNumber := s.variableNumber
-  triggerDepth := compileDecode s.triggerDepth
+  triggerDepth := s.triggerDepth
   workerThreads := s.workerThreads
   hard := s.hard
 
@@ -764,9 +747,9 @@ example (a b : SemanticProfile) : (a.join b).Relaxes a :=
 example (a : SemanticProfile) : a.Relaxes SemanticProfile.bottom :=
   ⟨Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
    SemanticProfile.coe_zero_le _, SemanticProfile.coe_zero_le _,
-   SemanticProfile.coe_zero_le _,
+   Nat.zero_le _,
    Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
-   Nat.zero_le _, SemanticProfile.coe_zero_le _,
+   Nat.zero_le _, Nat.zero_le _,
    Nat.zero_le _, Nat.zero_le _⟩
 
 /-- Default profile has finite depth (exprDepth = 1000). -/
@@ -887,7 +870,7 @@ def checkSemanticBound (metric : Option Nat) (bound : WithTop ℕ) : Bool :=
 
     This function does NOT model the `sqlite3_limit()` API call itself —
     it does not cap at the hard limit or handle query mode. Use
-    `exprDepthLimitRequest` for the full API model.
+    `exprDepthLimitRequest` for the state update.
 
     Specific to `exprDepth`; other zero-disabled fields are not
     generalized without per-field source verification.
@@ -919,68 +902,35 @@ theorem SemanticProfile.applyClampedExprDepth_mono {s : SemanticProfile}
   show (↑a : WithTop ℕ) ≤ ↑b
   exact WithTop.coe_le_iff.mpr (fun c hc => by norm_cast at hc; omega)
 
-/-- Model `sqlite3_limit(db, SQLITE_LIMIT_EXPR_DEPTH, newLimit)` for its
-    effect on the semantic expression-depth bound.
+/-- Valid semantic expression-depth bounds for a fixed build. Disabled
+    builds have unlimited depth. Enabled builds permit any finite bound
+    from zero through the compile-time maximum. -/
+def ExprDepthValid (compileMax : ℕ) (s : SemanticProfile) : Prop :=
+  if compileMax = 0 then s.exprDepth = ⊤ else s.exprDepth ≤ ↑compileMax
 
-    Parameters:
-    * `compileMax`: the `SQLITE_MAX_EXPR_DEPTH` compile-time value.
-      This is `aHardLimit[SQLITE_LIMIT_EXPR_DEPTH]` in `src/main.c`.
-      `compileMax = 0` means checking is disabled at compile time.
-    * `s`: current semantic profile.
-    * `request`: the `newLimit` argument to `sqlite3_limit()`.
-      `none` models a negative value (query, no state change).
-      `some v` models a nonnegative value (set, capped at `compileMax`).
+theorem exprDepthValid_initial (p : LimitProfile) :
+    ExprDepthValid p.exprDepth p.toSemantic := by
+  by_cases h : p.exprDepth = 0 <;> simp [ExprDepthValid, LimitProfile.toSemantic, compileEncode, h]
 
-    Returns the updated semantic profile.
+/-- State update for `sqlite3_limit(db, SQLITE_LIMIT_EXPR_DEPTH, newLimit)`
+    on profiles satisfying `ExprDepthValid compileMax s`. A negative
+    argument is a query (`none`). A nonnegative request is capped at
+    the build maximum. In a disabled build the slot stays zero and
+    the semantic bound stays unlimited. Queries and disabled builds
+    preserve the input profile, so they cannot repair an invalid input.
 
-    Behavior per SQLite 3.51.0 `src/main.c` `sqlite3_limit`:
+    SQLite also returns the prior raw slot. On valid states this is
+    `compileDecode s.exprDepth`, which loses the distinction between
+    finite zero and unlimited depth. This function models the update only.
 
-    1. **Query** (`request = none`): no state change. The C API returns
-       the prior `db->aLimit[id]` value, but this model does not return
-       it — it is a raw encoding and would require `compileDecode` to
-       interpret, which conflates runtime-set-zero with compile-disabled.
-       See `exprDepthLimitPriorRaw` for the raw return value.
-
-    2. **Set** (`request = some v`): caps `v` at the positive compile-time
-       maximum: `db->aLimit[id] = min v compileMax`. The effective depth
-       becomes `↑(min v compileMax)`.
-
-    3. **Disabled build** (`compileMax = 0`): effective value stays `⊤`
-       regardless. The `sqlite3ExprCheckHeight` function is not compiled
-       (`#if SQLITE_MAX_EXPR_DEPTH>0`), so the `aLimit[]` slot exists
-       but is never read by any enforcement code. `sqlite3_limit()` still
-       updates it, but the semantic effect is nil.
-
-    **Return value caveat:** `sqlite3_limit()` returns the *prior* raw
-    `db->aLimit[id]`, NOT the effective semantic value. In a disabled
-    build, the return is `0` but the effective value is `⊤`. After
-    `sqlite3_limit(db, .., 0)` in an enabled build, the return is the
-    *previous* raw value, and the new effective value is `↑0`.
-
-    Specific to `exprDepth`; not generalized to other zero-disabled fields.
-
-    Ref: SQLite 3.51.0 `src/main.c`:
-         `oldLimit = db->aLimit[limitId];`
-         `if(newLimit>=0){ if(newLimit>aHardLimit[limitId]) newLimit=aHardLimit[limitId]; db->aLimit[limitId]=newLimit; }`
-         `return oldLimit;` -/
+    See [sqlite3_limit](https://github.com/sqlite/sqlite/blob/version-3.51.0/src/main.c#L2978)
+    and [sqlite3ExprCheckHeight](https://github.com/sqlite/sqlite/blob/version-3.51.0/src/expr.c#L786). -/
 def exprDepthLimitRequest (compileMax : ℕ) (s : SemanticProfile)
     (request : Option ℕ) : SemanticProfile :=
-  if compileMax = 0 then
-    -- Disabled build: effective value stays ⊤ regardless of request.
-    -- The raw aLimit[] slot is updated but never read.
-    s
+  if compileMax = 0 then s
   else match request with
-    | none => s                -- Query: no state change
-    | some v =>
-      -- Set: cap at compile-time max, then apply
-      s.applyClampedExprDepth (min v compileMax)
-
--- **Return value note:** `sqlite3_limit()` returns the *prior* raw
--- `db->aLimit[id]`, not the effective semantic value. That prior raw
--- value is `compileDecode s.exprDepth` in the current encoding. The
--- caller must NOT re-interpret it through `compileEncode` — that
--- conflates runtime-set-zero with compile-time-disabled. We document
--- this but do not model the return as a separate function.
+    | none => s
+    | some v => s.applyClampedExprDepth (min v compileMax)
 
 /-- Disabled build: `sqlite3_limit` has no effect on effective depth. -/
 theorem exprDepthLimitRequest_disabled (s : SemanticProfile) (req : Option ℕ) :
@@ -1013,16 +963,9 @@ theorem exprDepthLimitRequest_le_compileMax {compileMax v : ℕ}
 -- § 4  Source-Documented Compile-Time Bounds
 -- ============================================================
 
-/-- Documented compile-time constraints from `#if` checks in
-    `src/sqliteLimit.h`. Each field records a bound enforced by an
-    explicit `#if` / `#error` guard. Parameterized by version: defaults
-    are the common bounds shared by SQLite 3.46.1 and 3.51.0.
-
-    **exprDepth** has no documented `#if` bound in `sqliteLimit.h`; its
-    practical cap is C `int` representation, which we do not model.
-
-    Ref: `src/sqliteLimit.h` in SQLite 3.46.1 and 3.51.0
-    (`src/main.c` for `aHardLimit[]`, `sqlite3_limit()` clipping). -/
+/-- Build constraints from `src/main.c` in SQLite 3.46.1 and 3.51.0.
+    The parameter-slot minimum is configurable. C integer representation
+    limits are outside this model. -/
 structure SourceBounds where
   /-- `#if SQLITE_MAX_LENGTH<100`. -/
   lengthMin : Nat := 100
@@ -1043,8 +986,8 @@ structure SourceBounds where
   attachedMax : Nat := 125
   /-- `#if SQLITE_MAX_LIKE_PATTERN_LENGTH<1`. -/
   likePatternLengthMin : Nat := 1
-  /-- `#if SQLITE_MAX_VARIABLE_NUMBER<1`. -/
-  variableNumberMin : Nat := 1
+  /-- Optional lower bound. Neither version checks a minimum in `src/main.c`. -/
+  variableNumberMin : Nat := 0
   /-- `#if SQLITE_MAX_TRIGGER_DEPTH<1`. -/
   triggerDepthMin : Nat := 1
   /-- `#if SQLITE_MAX_WORKER_THREADS>50`
@@ -1064,7 +1007,7 @@ def SourceBounds.sqlite3510 : SourceBounds where
 
     Checks all documented `#if` bounds plus the cross-field constraint
     `sqlLength ≤ length` (from `#if SQLITE_MAX_SQL_LENGTH >
-    SQLITE_MAX_LENGTH` → `#undef`/`#define` in `src/sqliteLimit.h`).
+    SQLITE_MAX_LENGTH` in `src/main.c`).
 
     Every conjunct is either a pointwise upper/lower bound or the
     cross-field inequality `x ≤ y` between two profile fields. Both
@@ -1209,9 +1152,9 @@ instance (sb : SourceBounds) : PartialOrder (BoundedConfig sb) where
     Each `none` field means "not specified; use the base profile's value."
     Fields that ARE specified replace the base value.
 
-    This is the right representation for security or deployment
-    configurations that deliberately tighten some limits while leaving
-    others at their compile-time defaults.
+    This records raw values only. It neither caps requests nor retains
+    the compile-time maximum. For expression-depth requests, use
+    `exprDepthLimitRequest` on the semantic profile.
 
     Note: `hard` limits (joinTableCap/BMS) are not adjustable at runtime
     and are not part of this structure. -/

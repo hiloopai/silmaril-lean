@@ -7,7 +7,7 @@ public import Silmaril.Semantics.SQLite.Limits.Thms
 # Effective Semantics and WithinLimits Connection
 
 Connects the raw `WithinLimits` predicate (which checks `m.field ≤ p.bound`)
-to the effective runtime semantics where 0-disabled fields impose no limit.
+to the effective semantics of compile-time profiles where 0-disabled fields impose no limit.
 
 ## Key results
 
@@ -25,20 +25,9 @@ to the effective runtime semantics where 0-disabled fields impose no limit.
 *might* exceed a limit if the field were set to its literal value. This is
 correct for contract checking where limits are always positive.
 
-`EffectiveWithinLimits` is the **accurate runtime** check: it matches what
-SQLite 3.46.1 actually enforces, including the `>0` guards that skip
-enforcement for zero-valued limits.
-
-For fields with `zeroPolicy = .zeroIsLiteral` (column, functionArg, attached,
-likePatternLength, variableNumber, workerThreads, length, sqlLength), the
-effective and raw semantics are identical.
-
-## c33eb46a coordination
-
-The host-parameter adapter (`Adapter/HostParam/Defs.lean`) checks
-`maxHostParamIndex` against `variableNumber`, which has `zeroIsLiteral`
-policy. The effective and raw bounds coincide for this field, so the
-existing `fromMaxSlot_within` theorem works for both predicates.
+`EffectiveWithinLimits` interprets expression depth as the build
+maximum. Use `SemanticWithinLimits` on the updated profile after an
+expression-depth request. The raw depth alone loses build information.
 
 ## Semantic acceptance
 
@@ -51,7 +40,7 @@ profiles, it is equivalent to `EffectiveWithinLimits` via `toSemantic`.
 
 * `src/expr.c` `sqlite3ExprCheckHeight`: `#if SQLITE_MAX_EXPR_DEPTH>0`
   (compile-time guard), then `if(nHeight>mxHeight)` — no runtime zero guard
-* `src/select.c`: compound select enforcement with compile-time `#if>0` guard
+* `src/parse.y` checks compound terms when the runtime bound is positive.
 -/
 
 @[expose] public section
@@ -292,8 +281,8 @@ theorem effectiveWithinLimits_iff_default (m : FragmentMetrics) :
 
     For the two AST-checked zero-disabled fields (`exprDepth`,
     `compoundSelect`), the bound is `WithTop ℕ`:
-    * `⊤` → passes everything (no limit compiled)
-    * `↑b` → metric must be `≤ b` (including `↑0` = rejects all)
+    * `⊤` → passes everything (unlimited)
+    * `↑b` → metric must be `≤ b` (including `↑0` = rejects positive measurements)
 
     For all other AST-checked fields, the bound is plain `ℕ`, checked
     with `checkMetric` as in `WithinLimits`.
@@ -427,5 +416,16 @@ theorem semanticWithinLimits_iff_effective (m : FragmentMetrics)
   unfold SemanticWithinLimits EffectiveWithinLimits
   dsimp only [LimitProfile.toSemantic]
   simp only [checkSemanticBound_compileEncode]
+
+/-- Repeated queries and updates preserve the bound for the same build. -/
+theorem exprDepthLimitRequest_valid {compileMax : ℕ} {s : SemanticProfile}
+    (h : ExprDepthValid compileMax s) (req : Option ℕ) :
+    ExprDepthValid compileMax (exprDepthLimitRequest compileMax s req) := by
+  cases compileMax with
+  | zero => exact h
+  | succ n =>
+    cases req with
+    | none => exact h
+    | some v => exact exprDepthLimitRequest_le_compileMax (Nat.succ_pos n) s
 
 end Silmaril.SQLite.Limits

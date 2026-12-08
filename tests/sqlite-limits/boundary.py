@@ -70,7 +70,7 @@ class TestDefaults(unittest.TestCase):
         (SQLITE_LIMIT_LENGTH, 1_000_000_000, False),
         (SQLITE_LIMIT_SQL_LENGTH, 1_000_000_000, False),
         (SQLITE_LIMIT_COLUMN, 2000, False),
-        (SQLITE_LIMIT_EXPR_DEPTH, 1000, False),
+        (SQLITE_LIMIT_EXPR_DEPTH, 1000, True),
         (SQLITE_LIMIT_COMPOUND_SELECT, 500, False),
         (SQLITE_LIMIT_VDBE_OP, 250_000_000, False),
         (SQLITE_LIMIT_FUNCTION_ARG, 127, True),
@@ -183,7 +183,23 @@ class TestExprDepth(unittest.TestCase):
 
     def setUp(self):
         self.conn = sqlite3.connect(":memory:")
-        setlimit(self.conn, SQLITE_LIMIT_EXPR_DEPTH, self.LIMIT)
+        self.compile_max = setlimit(self.conn, SQLITE_LIMIT_EXPR_DEPTH, self.LIMIT)
+
+    def test_request(self):
+        # Use a fresh SQL statement after each change to avoid cached bytecode.
+        category = SQLITE_LIMIT_EXPR_DEPTH
+        prior = min(self.compile_max, self.LIMIT)
+        self.assertEqual(setlimit(self.conn, category, -1), prior)
+        self.assertEqual(setlimit(self.conn, category, 0), prior)
+        self.assertEqual(self.conn.getlimit(category), 0)
+        if self.compile_max:
+            with self.assertRaisesRegex(sqlite3.OperationalError, "depth"):
+                self.conn.execute("SELECT 1")
+        else:
+            self.assertEqual(self.conn.execute("SELECT 1").fetchone(), (1,))
+        self.assertEqual(setlimit(self.conn, category, 2**31 - 1), 0)
+        self.assertEqual(self.conn.getlimit(category), self.compile_max)
+        self.assertEqual(self.conn.execute("SELECT 2").fetchone(), (2,))
 
     def tearDown(self):
         self.conn.close()
@@ -198,11 +214,13 @@ class TestExprDepth(unittest.TestCase):
     def test_shallow_at_limit(self):
         """A shallow expression at the limit succeeds.
         With limit 50, nesting 10 levels is well within bounds."""
-        expr = self._nested_expr(10)
+        expr = self._nested_expr(min(10, max(0, self.compile_max - 1)))
         self.conn.execute(f"SELECT {expr}")
 
     def test_over_limit(self):
         """Expression well above LIMIT fails."""
+        if not self.compile_max:
+            self.skipTest("expression depth checking is compiled out")
         # Use a generous margin to ensure we exceed the post-resolution depth
         expr = self._nested_expr(self.LIMIT * 3)
         with self.assertRaises(sqlite3.OperationalError) as ctx:
