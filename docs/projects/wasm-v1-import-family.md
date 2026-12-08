@@ -113,8 +113,13 @@ now supplies exhaustive **Core** finite necessity and exact-store finite iff
 from every admitted entry by inversion of arbitrary actual steps. It retains
 this history/Outcome interface and constructive sufficiency.
 
-Still deferred: arbitrary native raw-state/finite necessity,
-independent global divergence/no-divergence, consistent reverse reply/D lifts,
+The [Core global divergence successor](wasm-v1-import-family-divergence.md)
+also supplies an independent actual-infinite-trace all-k divergence iff,
+with precise positive pending-token/store eligibility and genuine prefix/suffix
+construction, not an inference from this finite slice.
+
+Still deferred: arbitrary native raw-state/finite necessity and native D,
+consistent reverse reply/D lifts,
 adapter reflection and existing public-observer agreement for this new family.
 The installed two-import results remain unchanged; they do not automatically
 supply these generalized theorems. No arbitrary import alias/reordering,

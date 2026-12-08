@@ -11,6 +11,11 @@ def DivergenceAdequate {k : Nat} (host : HostSemantics (Fin k)) (R : CoreReplies
 def ReachedD {k : Nat} (R : CoreReplies k) (D : Fin k → Store (Fin k) → Prop) (hk : Bound k) (schedule : List (Fin k)) : Prop :=
   ∃ i remaining p s, History R hk schedule (i :: remaining) p s ∧ D i s
 
+/-- Eligibility at THIS actual control, not a D fact at another token/store. -/
+def EligibleD {k : Nat} (R : CoreReplies k) (D : Fin k → Store (Fin k) → Prop) (hk : Bound k) (schedule : List (Fin k)) : Control k → Prop
+  | .parked i remaining p s => History R hk schedule (i :: remaining) p s ∧ D i s
+  | _ => False
+
 /-- One rank for every k, including genuine startup and unbounded trap residue. -/
 def stage {k : Nat} (schedule : List (Fin k)) : Control k → Nat
   | .entry => 2 * schedule.length + 4

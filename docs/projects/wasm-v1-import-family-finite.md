@@ -107,10 +107,13 @@ and final-deletion local control. New regressions add:
 
 No unrestricted host, alias/reorder, other body/carrier/input/profile,
 native raw necessity, adapter reflection or public-observer equality claim is
-made. Independent global divergence/no-divergence remains open for this family
-until an actual infinite-trace proof is supplied. A finite invariant, local
+made. The [all-cardinality Core divergence successor](wasm-v1-import-family-divergence.md)
+now supplies independent global divergence iff a positive successful history
+reaches the actual pending token/store permitting D: actual infinite-trace
+unfolding with a single cardinal-independent lexicographic rank, and separate
+actual-prefix/host-D infinite-suffix construction. A finite invariant, local
 terminality, successful trace, strict cleanup residue, or finite impossibility
-alone does not supply it.
+alone was not used to infer it. Native D and adapter reflection remain separate.
 
 ## Reproduce
 
