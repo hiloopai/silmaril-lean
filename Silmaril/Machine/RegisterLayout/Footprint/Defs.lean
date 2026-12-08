@@ -72,7 +72,7 @@ def widen {F G : Footprint S} (h : F ≤ G) : RegisterFrame (Local V G) (Local V
 
 /-- Widening to the same footprint frames everything. -/
 theorem widen_refl (F : Footprint S) : widen V (le_refl F) = RegisterFrame.id (Local V F) :=
-  RegisterFrame.ext rfl (funext fun _ => funext fun _ => funext fun _ => by simp [widen]; rfl)
+  RegisterFrame.ext rfl (funext fun _ => funext fun _ => funext fun _ => by simp [widen])
 
 /-- Widening twice is widening once. -/
 theorem widen_trans {F G H : Footprint S} (h₁ : F ≤ G) (h₂ : G ≤ H) :
