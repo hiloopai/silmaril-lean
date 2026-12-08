@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.Jq.Thms
+import Silmaril.Formats.Jq.Tactic
 meta import Silmaril.Formats.Jq.Defs
 
 /-! # Runnable examples for `docs/formats/json/jq-query.md`
@@ -90,5 +91,93 @@ private def rfcDoc : Silmaril.Formats.Json.Tree.Rfc :=
 #guard match parse "1 / 2" with
   | .error (.unsupported "division operator (/)") => true
   | _ => false
+
+/-! ## 6. Scoped `jq"..."`, `jq_cert"..."`, `jq_eval`, cache reuse, and `@[jq_eval]` hooks -/
+
+section MacrosAndTactic
+
+open scoped Silmaril.Formats.Jq.Syntax
+
+-- Compile-time `jq"..."` elaborates to `Expr` (default) or `Compiled` (when expected).
+private def compiledPipe : Compiled := jq".a, .b | .x"
+
+example : compiledPipe.source = ".a, .b | .x" := rfl
+
+-- `jq_cert"..."` bundles `Compiled` with a kernel-checked `rfl` parse certificate (`ParsedQuery`).
+private def certMapAdd : ParsedQuery := jq_cert"map(. + 10)"
+
+example : parse "map(. + 10)" = .ok certMapAdd.compiled.expr := certMapAdd.parse_eq
+
+-- Kernel-checked evaluation via `jq_eval` (standard axioms only).
+private theorem eval_map_add :
+    eval Env.empty jq"map(. + 10)"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 11),
+        JsonCarrier.mkNumber (Num.ofNat 12),
+        JsonCarrier.mkNumber (Num.ofNat 13) ]) := by
+  jq_eval
+
+-- Parse-cache reuse: `ParsedQuery.run_eq` turns `run "map(. + 10)"` into `eval` without re-parsing.
+example :
+    run "map(. + 10)"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    .ok (Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 11),
+        JsonCarrier.mkNumber (Num.ofNat 12),
+        JsonCarrier.mkNumber (Num.ofNat 13) ])) := by
+  rw [certMapAdd.run_eq]
+  exact congrArg Except.ok eval_map_add
+
+-- Sub-filter eval-cache reuse via `eval_pipe_cached` + `jq_eval`.
+private theorem cached_gt_one :
+    eval Env.empty jq".[] | select(. > 1)"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.ok
+      [ JsonCarrier.mkNumber (Num.ofNat 2),
+        JsonCarrier.mkNumber (Num.ofNat 3) ] := by
+  jq_eval
+
+example :
+    eval Env.empty jq"(.[] | select(. > 1)) | . + 10"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.ok
+      [ JsonCarrier.mkNumber (Num.ofNat 12),
+        JsonCarrier.mkNumber (Num.ofNat 13) ] := by
+  rw [eval_pipe_cached cached_gt_one]
+  jq_eval
+
+-- Opt-in extension via `@[jq_eval]` attribute and local `jq_eval [h1, h2]` lemmas.
+@[jq_eval] private theorem cached_const_seven :
+    eval Env.empty jq"1 + 2 * 3" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 7)) := by
+  jq_eval
+
+example :
+    eval Env.empty jq"(1 + 2 * 3) | . + 1" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 8)) := by
+  jq_eval
+
+example {V : Type} [JsonCarrier V] [LawfulJsonCarrier V] (rec : V)
+    (hView : JsonCarrier.view rec =
+      .object [("a", JsonCarrier.mkNumber (Num.ofNat 4))])
+    (hNum : ∀ n, JsonCarrier.view (JsonCarrier.mkNumber (V := V) n) = .number n) :
+    eval (Env.empty (V := V)) jq".a + 1" rec =
+    Outcome.pure (JsonCarrier.mkNumber (V := V) (Num.ofNat 5)) := by
+  jq_eval [hView, hNum]
+
+end MacrosAndTactic
 
 end Silmaril.Formats.Jq.DocExamples

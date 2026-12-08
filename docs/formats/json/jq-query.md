@@ -5,18 +5,19 @@ language (pinned to upstream `jqlang/jq` tag `jq-1.8.1`, `src/parser.y` and `src
 Because evaluation is parameterized by the `JsonCarrier` typeclass, the same parser, AST,
 evaluator, and algebraic laws work over both `Lean.Json` and `Silmaril.Formats.Json.Tree.Rfc`.
 
-All runnable snippets below are verified via `#guard` in
-[`Silmaril.Formats.Jq.DocExamples`](../../../Silmaril/Formats/Jq/DocExamples.lean); a broader
-cross-checked test suite lives in
-[`Silmaril.Formats.Jq.Examples`](../../../Silmaril/Formats/Jq/Examples.lean).
+All runnable snippets below are verified in
+[`Silmaril.Formats.Jq.DocExamples`](../../../Silmaril/Formats/Jq/DocExamples.lean); broader
+test suites live in
+[`Silmaril.Formats.Jq.Examples`](../../../Silmaril/Formats/Jq/Examples.lean) and
+[`Silmaril.Formats.Jq.SyntaxExamples`](../../../Silmaril/Formats/Jq/SyntaxExamples.lean).
 
 ```sh
-lake build --wfail +Silmaril.Formats.Jq.DocExamples +Silmaril.Formats.Jq.Examples +Silmaril.Formats.Jq.Thms
+lake build --wfail +Silmaril.Formats.Jq.DocExamples +Silmaril.Formats.Jq.Examples \
+  +Silmaril.Formats.Jq.SyntaxExamples +Silmaril.Formats.Jq.Thms +Silmaril.Formats.Jq.Tactic
 ```
 
-*(Note: `jq` surface macros and tactics are planned follow-ups and are not yet on `main`. To
-run `Silmaril.Formats.Jq` filters end-to-end through the `jq` 1.8.1 CLI and `Lean.Json` codec,
-see [`Silmaril.Apps.Jq` in `jq-cli.md`](jq-cli.md#5-end-to-end-concrete-bridge-silmarilappsjq).)*
+*(To run `Silmaril.Formats.Jq` filters end-to-end through the `jq` 1.8.1 CLI and `Lean.Json`
+codec, see [`Silmaril.Apps.Jq` in `jq-cli.md`](jq-cli.md#5-end-to-end-concrete-bridge-silmarilappsjq).)*
 
 ---
 
@@ -190,11 +191,122 @@ Division (`/`) and modulo (`%`) are deferred and rejected at parse time.
 
 ---
 
-## 6. Public API summary
+## 6. Scoped macros (`jq"..."`, `jq_cert"..."`), `jq_eval` tactic, caching, and `@[jq_eval]`
+
+Import `Silmaril.Formats.Jq.Tactic` (which re-exports `Syntax`, `Simp`, and `Thms`) and open the
+scoped syntax with `open scoped Silmaril.Formats.Jq.Syntax`:
+
+- **`jq"<filter>"`**: parses `<filter>` at elaboration time using `Silmaril.Formats.Jq.compile`,
+  reporting lex/syntax/unsupported errors at the string literal. Elaborates to `Expr` by default,
+  or `Compiled` when `Compiled` is expected. No whitespace is allowed between `jq` and `"`.
+- **`jq_cert"<filter>"`**: elaborates to a `ParsedQuery := { compiled : Compiled, parse_eq :
+  parse compiled.source = .ok compiled.expr }` whose `parse_eq` proof is kernel-checked by `rfl`.
+- **`jq_eval` / `jq_eval [h1, h2, ...]`**: kernel-checked evaluation tactic (standard axioms
+  only) backed by the extensible `@[jq_eval]` simp set.
+- **Reusable cache theorems**:
+  - *Parse cache*: `ParsedQuery.run_eq` / `run_of_parse` rewrite `run src v` to `.ok (eval ...)`
+    without re-parsing in the kernel.
+  - *Sub-filter evaluation cache*: `eval_pipe_cached`, `eval_pipe_cached_pure`,
+    `eval_comma_cached_left`, `eval_array_cached`, `eval_select_cached_true`, and
+    `eval_select_cached_false` reuse an already-proved sub-filter equation in larger queries.
+- **Opt-in extension hooks**:
+  - Tag reusable cached evaluation theorems or custom `JsonCarrier` view equations with
+    `@[jq_eval]` so plain `jq_eval` applies them automatically.
+  - Pass local hypotheses or custom carrier view lemmas on the fly via `jq_eval [hView, hNum]`.
+
+```lean
+import Silmaril.Formats.Jq.Tactic
+
+open Silmaril.Formats.Jq
+open scoped Silmaril.Formats.Jq.Syntax
+
+-- Scoped `jq"..."` (`Expr` by default, `Compiled` when expected) and `jq_cert"..."`:
+private def compiledPipe : Compiled := jq".a, .b | .x"
+private def certMapAdd : ParsedQuery := jq_cert"map(. + 10)"
+
+example : compiledPipe.source = ".a, .b | .x" := rfl
+example : parse "map(. + 10)" = .ok certMapAdd.compiled.expr := certMapAdd.parse_eq
+
+-- Kernel-checked evaluation via `jq_eval`:
+private theorem eval_map_add :
+    eval Env.empty jq"map(. + 10)"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 11),
+        JsonCarrier.mkNumber (Num.ofNat 12),
+        JsonCarrier.mkNumber (Num.ofNat 13) ]) := by
+  jq_eval
+
+-- Parse-cache reuse (`ParsedQuery.run_eq`) avoids re-parsing in `run`:
+example :
+    run "map(. + 10)"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    .ok (Outcome.pure (JsonCarrier.mkArray (V := Lean.Json)
+      [ JsonCarrier.mkNumber (Num.ofNat 11),
+        JsonCarrier.mkNumber (Num.ofNat 12),
+        JsonCarrier.mkNumber (Num.ofNat 13) ])) := by
+  rw [certMapAdd.run_eq]
+  exact congrArg Except.ok eval_map_add
+
+-- Sub-filter eval-cache reuse (`eval_pipe_cached` + `jq_eval`):
+private theorem cached_gt_one :
+    eval Env.empty jq".[] | select(. > 1)"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.ok
+      [ JsonCarrier.mkNumber (Num.ofNat 2),
+        JsonCarrier.mkNumber (Num.ofNat 3) ] := by
+  jq_eval
+
+example :
+    eval Env.empty jq"(.[] | select(. > 1)) | . + 10"
+      (JsonCarrier.mkArray (V := Lean.Json)
+        [ JsonCarrier.mkNumber (Num.ofNat 1),
+          JsonCarrier.mkNumber (Num.ofNat 2),
+          JsonCarrier.mkNumber (Num.ofNat 3) ]) =
+    Outcome.ok
+      [ JsonCarrier.mkNumber (Num.ofNat 12),
+        JsonCarrier.mkNumber (Num.ofNat 13) ] := by
+  rw [eval_pipe_cached cached_gt_one]
+  jq_eval
+
+-- Opt-in global hook (`@[jq_eval]`) and local hook (`jq_eval [hView, hNum]`):
+@[jq_eval] private theorem cached_const_seven :
+    eval Env.empty jq"1 + 2 * 3" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 7)) := by
+  jq_eval
+
+example :
+    eval Env.empty jq"(1 + 2 * 3) | . + 1" (JsonCarrier.mkNull (V := Lean.Json)) =
+    Outcome.pure (JsonCarrier.mkNumber (V := Lean.Json) (Num.ofNat 8)) := by
+  jq_eval
+
+example {V : Type} [JsonCarrier V] [LawfulJsonCarrier V] (rec : V)
+    (hView : JsonCarrier.view rec =
+      .object [("a", JsonCarrier.mkNumber (Num.ofNat 4))])
+    (hNum : ∀ n, JsonCarrier.view (JsonCarrier.mkNumber (V := V) n) = .number n) :
+    eval (Env.empty (V := V)) jq".a + 1" rec =
+    Outcome.pure (JsonCarrier.mkNumber (V := V) (Num.ofNat 5)) := by
+  jq_eval [hView, hNum]
+```
+
+---
+
+## 7. Public API summary
 
 | Module | Key declarations |
 | --- | --- |
 | [`Silmaril.Formats.Jq.Defs`](../../../Silmaril/Formats/Jq/Defs.lean) | `jqVersion`, `featureChecklist`, `Num` (`ofInt`, `ofNat`, `cmp`, `equiv`, `add`, `sub`, `mul`, `truncInt`, `floorInt`, `ceilInt`, `toLeanJsonNumber`, `ofLeanJsonNumber`, `toDecimal`, `ofDecimal`), `JsonView`, `JsonCarrier`, `LawfulJsonCarrier`, `instJsonCarrierLeanJson`, `instJsonCarrierJsonTreeRfc`, `typeName`, `isFalsy`, `compareVal`, `eqVal`, `Literal`, `BinOp`, `ObjKey`, `ObjEntry`, `Expr`, `Token`, `ParseError`, `tokenize`, `parse`, `EvalError`, `Outcome` (`ok`, `pure`, `empty`, `fail`, `append`, `flatMapList`, `bind`, `suppressError`), `Env`, `eval`, `Compiled`, `compile`, `runCompiled`, `run` |
 | [`Silmaril.Formats.Jq.Thms`](../../../Silmaril/Formats/Jq/Thms.lean) | `Outcome.*` monoid/bind laws, `eval_*` algebraic laws, `instLawfulJsonCarrierLeanJson`, `treeRfc_view_*`, `parse_*` precedence and explicit `ParseError.unsupported` theorems |
-| [`Silmaril.Formats.Jq.Examples`](../../../Silmaril/Formats/Jq/Examples.lean) | Executable `#guard` `jq` 1.8.1 examples on `Lean.Json` and `Json.Tree.Rfc` |
+| [`Silmaril.Formats.Jq.Syntax`](../../../Silmaril/Formats/Jq/Syntax.lean) | `ParsedQuery`, scoped `jq"..."` and `jq_cert"..."` compile-time query macros (`open scoped Silmaril.Formats.Jq.Syntax`) |
+| [`Silmaril.Formats.Jq.Simp`](../../../Silmaril/Formats/Jq/Simp.lean) & [`Tactic`](../../../Silmaril/Formats/Jq/Tactic.lean) | `@[jq_eval]` extensible simp set, `jq_eval` / `jq_eval [...]` kernel tactic, parse/eval cache theorems (`run_of_parse`, `ParsedQuery.run_eq`, `eval_pipe_cached`, `eval_pipe_cached_pure`, `eval_comma_cached_left`, `eval_array_cached`, `eval_select_cached_true`, `eval_select_cached_false`) |
+| [`Silmaril.Formats.Jq.Examples`](../../../Silmaril/Formats/Jq/Examples.lean) & [`SyntaxExamples`](../../../Silmaril/Formats/Jq/SyntaxExamples.lean) | Executable `#guard` query examples and kernel-checked `jq"..."`/`jq_cert"..."`/`jq_eval`/cache/hook examples |
 | [`Silmaril.Formats.Jq.DocExamples`](../../../Silmaril/Formats/Jq/DocExamples.lean) | Runnable examples backing this page |
