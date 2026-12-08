@@ -29,11 +29,12 @@ import Silmaril.Proofs.Semantics.Bind.Defs
    already establish top/bot absorption. If a `Bind (Catastrophic ·)` instance is
    added, `TopAbsorbingBind` and `BotAbsorbingBind` instances follow directly.
 
-6. **Set instances**: `BotAbsorbingBind Set`, `PureAtomicFiber Set`.
-   Longer proofs use Mathlib's `Set.biUnion_empty` and subset lemmas.
+6. **Set order facts**: `set_singleton_isAtom` — `{a}` is an atom in `Set α` under inclusion.
+   This is a pure lattice fact that does not require a monad instance for `Set`.
 
 7. **Counterexample**: inf/meet preservation fails for `Set` and `NSet`.
-   `BindInfComp` does not hold for the standard `Set` monad bind.
+   The standard `Set` monad bind `s >>= f = ⋃ a ∈ s, f a` does not preserve binary
+   inf; a concrete witness is described in the prose below.
 
 ## Inf/meet preservation does NOT hold in general
 
@@ -120,13 +121,13 @@ variable {α β : Type u}
 
 /-- `NSet.bind` is monotone in the left argument (`BindMonoComp`). -/
 instance : BindMonoComp NSet where
-  bind_mono_comp hxy f :=
+  bind_mono_comp hxy _f :=
     NSet.bind_mono hxy (fun _ => le_refl _)
 
 /-- `NSet.bind` is pointwise monotone in the right argument (`BindMonoCont`). -/
 instance : BindMonoCont NSet where
   bind_mono_cont x hfg :=
-    NSet.bind_mono (le_refl _) hfg
+    NSet.bind_mono (le_refl x) hfg
 
 /-- `NSet.bind` distributes over binary sup in the left argument (`BindSupComp`). -/
 instance : BindSupComp NSet where
@@ -149,16 +150,20 @@ theorem nset_singleton_minimal (a : α) (x : NSet α) : ¬ (x < NSet.singleton a
   PureMinimalFiber.pure_minimal a x
 
 /-- `NSet` does NOT satisfy `PureMaximalFiber` on carriers with ≥ 2 elements:
-`NSet.singleton false ⊔ NSet.singleton true` is strictly above `NSet.singleton false`.
+`NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true)` is strictly above
+`NSet.singleton (ULift.up false)`.
 
-We instantiate at `Bool` to avoid universe-variable complications with the section's `α`. -/
+We use `ULift Bool` as the witness type so that it lives at the module's universe `u`,
+avoiding the `Bool : Type 0 ≠ Type u` mismatch that arises with a bare `Bool`. -/
 theorem nset_pure_not_maximal :
     ¬ PureMaximalFiber NSet := by
   intro ⟨h⟩
-  apply h (false : Bool) (NSet.singleton false ⊔ NSet.singleton true)
+  apply h (ULift.up false : ULift Bool)
+      (NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true))
   refine lt_of_le_of_ne le_sup_left ?_
   intro heq
-  have hmem : (true : Bool) ∈ NSet.singleton false ⊔ NSet.singleton true := by simp
+  have hmem : ULift.up true ∈
+      NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true) := by simp
   rw [← heq] at hmem
   simp at hmem
 
@@ -250,64 +255,43 @@ theorem catastrophic_top_ne_bot {α : Type u} :
   top_ne_bot
 
 -- ============================================================
--- § 6. Set instances
+-- § 6. Set order facts (pure lattice; no monad instance needed)
 -- ============================================================
 
 /-!
-## `Set` monad instances
+## `Set` order facts
 
-The standard `Monad (Set ·)` from Mathlib has `s >>= f = ⋃ a ∈ s, f a`.
-Bot (∅) is absorbing, and pure ({a}) is atomic; sup preservation holds in both directions.
-Inf/meet preservation fails; a concrete counterexample is provided below.
+The downstream Lean fork used by this library (`leanprover/downstream-lean4`) does not
+provide a `Bind Set` or `Monad Set` instance (only `Functor Set` is available via
+`Mathlib.Data.Set.Functor`). Accordingly, `BotAbsorbingBind Set` and `PureAtomicFiber Set`
+cannot be registered here.
+
+The atom fact below is a pure order statement: it does not require any monad structure.
+
+If upstream Mathlib's `Monad (Set ·)` becomes available in this fork (with
+`s >>= f = ⋃ a ∈ s, f a`), `BotAbsorbingBind Set` follows from `Set.biUnion_empty`,
+and `PureAtomicFiber Set` follows directly from `set_singleton_isAtom` below.
+
+### Inf/meet preservation fails for `Set` (prose counterexample)
+
+`BindInfComp` does not hold for the standard `Set` monad bind.
+Witness: `s = {false}`, `t = {true}`, `f _ = Set.univ`.
+- `(s ∩ t) >>= f = ∅ >>= f = ∅`
+- `(s >>= f) ∩ (t >>= f) = Set.univ ∩ Set.univ = Set.univ`
+So the LHS and RHS differ on `Bool`.
+
+Similarly, `NSet.no_inf` rules out any binary meet on `NSet` with two distinct elements.
 -/
 
-/-- `∅ >>= k = ∅` for the standard `Set` monad bind.
-`Set.∅` is the bottom element and absorbs any continuation. -/
-instance : BotAbsorbingBind Set where
-  bot_bind k := by simp [bind]
-
-/-- `{a}` is an atom in `Set α` under inclusion. The only strict subset of a singleton
-is the empty set. Set singletons are atoms by inclusion, NOT coatoms. -/
-instance : PureAtomicFiber Set where
-  pure_isAtom a := by
-    refine ⟨Set.singleton_ne_empty a, fun s hs => ?_⟩
-    rcases Set.eq_empty_or_nonempty s with rfl | ⟨x, hx⟩
-    · rfl
-    · exact absurd
-        (Set.singleton_subset_iff.mpr
-          ((Set.mem_singleton_iff.mp (hs.le hx)) ▸ hx))
-        hs.2
-
-/-- Restatement: `{a}` is an atom in `Set α`. -/
-theorem set_singleton_isAtom (a : α) : IsAtom ({a} : Set α) :=
-  PureAtomicFiber.pure_isAtom a
-
-/-!
-### Inf/meet preservation fails for `Set`
-
-`BindInfComp` does not hold for the `Set` monad: `(s ∩ t) >>= f` can strictly differ
-from `(s >>= f) ∩ (t >>= f)`.
-
-Counterexample (using `Bool` as the carrier):
-- `s = {false}`, `t = {true}` (disjoint)
-- `f _ = Set.univ` (everything maps to the full set)
-- `s ∩ t = ∅`, so `(s ∩ t) >>= f = ∅`
-- `s >>= f = Set.univ`, `t >>= f = Set.univ`
-- `(s >>= f) ∩ (t >>= f) = Set.univ ≠ ∅`
-
-This shows that meet/inf preservation for bind requires stronger hypotheses
-(e.g., `f` being a semilattice homomorphism).
--/
-theorem set_bindInfComp_fails :
-    ∃ (s t : Set Bool) (f : Bool → Set Bool),
-      (s ∩ t) >>= f ≠ (s >>= f) ∩ (t >>= f) := by
-  refine ⟨{false}, {true}, fun _ => Set.univ, ?_⟩
-  intro heq
-  -- {false} ∩ {true} is empty (false ≠ true), so LHS = ∅.
-  -- Each singleton binds to Set.univ, so RHS = Set.univ ∩ Set.univ = Set.univ.
-  -- Contradiction: ∅ ≠ Set.univ for a Nonempty type.
-  have hmem : (false : Bool) ∉ ({false} ∩ {true} : Set Bool) >>= (fun _ => Set.univ) := by
-    simp [bind]
-  exact hmem (heq ▸ by simp [bind])
+/-- `{a}` is an atom in `Set α` under inclusion: the only strict subset is the empty set.
+This is a pure order fact about `Set α`; no monad instance is required. -/
+theorem set_singleton_isAtom {α : Type u} (a : α) : IsAtom ({a} : Set α) := by
+  refine ⟨Set.singleton_ne_empty a, fun s hs => ?_⟩
+  rcases Set.eq_empty_or_nonempty s with rfl | ⟨x, hx⟩
+  · rfl
+  · exact absurd
+      (Set.singleton_subset_iff.mpr
+        ((Set.mem_singleton_iff.mp (hs.le hx)) ▸ hx))
+      hs.2
 
 end Silmaril.Semantics.Bind

@@ -37,7 +37,8 @@ No class implies another without additional proof. In particular:
 - `PureMaximalFiber m`  — `pure a` is maximal; no `Top` required; order-dual of minimal
 
 **Instances and counterexamples** in `Thms`:
-- `Set` singletons are atoms by inclusion (NOT coatoms: sets between {a} and univ exist)
+- `Set` singletons are atoms by inclusion (`set_singleton_isAtom`, pure lattice fact;
+  no `Bind Set` / `Monad Set` instance is available in this Lean fork)
 - `NSet` singletons are minimal (not maximal: `NSet.univ` ≥ singleton when α is Nonempty)
 - `PureCoatomicFiber` and `PureMaximalFiber` have no instances for Set or NSet
 
