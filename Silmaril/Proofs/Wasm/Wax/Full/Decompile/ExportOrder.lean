@@ -265,4 +265,146 @@ theorem withFieldOrderExports_eq_self_iff (m : Wasm.Module) :
     simp only [withFieldOrderExports] at h ⊢
     rw [h]
 
+/-! ## Index-space bounds
+
+`fieldTargets m` is, up to reordering, the function targets `idx 0, …, idx (nfi m + F - 1)`
+followed by the global targets `idx 0, …, idx (ngi m + G - 1)`, where `F` and `G` count the
+defined functions and globals (`fieldTargets_perm`). It has no duplicates exactly when both
+counts are at most `2^32`, so that `Convert.idx` does not wrap. -/
+
+/-- The function target of a raw index. -/
+abbrev funcT (n : Nat) : ExternIdx := .func ⟨Convert.idx n⟩
+
+/-- The global target of a raw index. -/
+abbrev globalT (n : Nat) : ExternIdx := .global ⟨Convert.idx n⟩
+
+/-- The step of the `importTargets` fold. -/
+def importStep (acc : List ExternIdx × Nat × Nat) (im : Import) : List ExternIdx × Nat × Nat :=
+  let (xs, nf, ng) := acc
+  match im.type with
+  | .func _ => (xs ++ [.func ⟨Convert.idx nf⟩], nf + 1, ng)
+  | .global _ => (xs ++ [.global ⟨Convert.idx ng⟩], nf, ng + 1)
+  | _ => (xs, nf, ng)
+
+/-- Whether an import is a function import. -/
+def isFuncImport (im : Import) : Bool := match im.type with | .func _ => true | _ => false
+
+/-- Whether an import is a global import (the predicate `ngi` counts). -/
+def isGlobalImport (im : Import) : Bool := match im.type with | .global _ => true | _ => false
+
+theorem importTargets_eq (m : Wasm.Module) :
+    importTargets m = (m.imports.foldl importStep ([], 0, 0)).1 := rfl
+
+/-- `nfi` counts exactly the function imports, the imports the fold numbers as functions. -/
+theorem nfi_eq (m : Wasm.Module) : nfi m = (m.imports.filter isFuncImport).length := by
+  unfold nfi Wasm.Module.importedFunctions
+  induction m.imports with
+  | nil => rfl
+  | cons im l ih =>
+    rcases im with ⟨_, _, t⟩
+    cases t <;> simp [List.filter_cons, isFuncImport, ih]
+
+theorem ngi_eq (m : Wasm.Module) : ngi m = (m.imports.filter isGlobalImport).length := rfl
+
+theorem foldl_importStep : ∀ (l : List Import) (xs : List ExternIdx) (nf ng : Nat),
+    ∃ ys, l.foldl importStep (xs, nf, ng) =
+        (xs ++ ys, nf + (l.filter isFuncImport).length, ng + (l.filter isGlobalImport).length) ∧
+      ys.Perm ((List.range' nf (l.filter isFuncImport).length).map funcT ++
+        (List.range' ng (l.filter isGlobalImport).length).map globalT)
+  | [], xs, nf, ng => ⟨[], by simp⟩
+  | im :: l, xs, nf, ng => by
+    rcases im with ⟨mn, nm, t⟩
+    cases t with
+    | func t =>
+      obtain ⟨ys, h, hp⟩ := foldl_importStep l (xs ++ [funcT nf]) (nf + 1) ng
+      refine ⟨funcT nf :: ys, ?_, ?_⟩
+      · simp only [List.foldl_cons, importStep, List.filter_cons, isFuncImport, isGlobalImport,
+          ↓reduceIte, List.length_cons] at h ⊢
+        simp only [Bool.false_eq_true, ↓reduceIte] at h ⊢
+        rw [h]
+        simp only [List.append_assoc, List.cons_append, List.nil_append, Prod.mk.injEq,
+          true_and, and_true]
+        omega
+      · simp only [List.filter_cons, isFuncImport, isGlobalImport, ↓reduceIte,
+          Bool.false_eq_true, List.length_cons, List.range'_succ, List.map_cons,
+          List.cons_append] at hp ⊢
+        exact hp.cons _
+    | global t =>
+      obtain ⟨ys, h, hp⟩ := foldl_importStep l (xs ++ [globalT ng]) nf (ng + 1)
+      refine ⟨globalT ng :: ys, ?_, ?_⟩
+      · simp only [List.foldl_cons, importStep, List.filter_cons, isFuncImport, isGlobalImport,
+          ↓reduceIte, List.length_cons] at h ⊢
+        simp only [Bool.false_eq_true, ↓reduceIte] at h ⊢
+        rw [h]
+        simp only [List.append_assoc, List.cons_append, List.nil_append, Prod.mk.injEq,
+          true_and]
+        omega
+      · simp only [List.filter_cons, isFuncImport, isGlobalImport, ↓reduceIte,
+          Bool.false_eq_true, List.length_cons, List.range'_succ, List.map_cons] at hp ⊢
+        exact (hp.cons _).trans List.perm_middle.symm
+    | tag t | memory t | table t =>
+      obtain ⟨ys, h, hp⟩ := foldl_importStep l xs nf ng
+      exact ⟨ys, by simpa [importStep, isFuncImport, isGlobalImport] using h,
+        by simpa [isFuncImport, isGlobalImport] using hp⟩
+
+theorem importTargets_perm (m : Wasm.Module) :
+    (importTargets m).Perm
+      ((List.range (nfi m)).map funcT ++ (List.range (ngi m)).map globalT) := by
+  obtain ⟨ys, h, hp⟩ := foldl_importStep m.imports [] 0 0
+  rw [importTargets_eq, h, nfi_eq, ngi_eq, List.range_eq_range', List.range_eq_range']
+  simpa using hp
+
+/-- `fieldTargets m` up to reordering: all function targets, then all global targets. -/
+theorem fieldTargets_perm (m : Wasm.Module) :
+    (fieldTargets m).Perm ((List.range (nfi m + m.funcs.length)).map funcT ++
+      (List.range (ngi m + m.globals.length)).map globalT) := by
+  have hf : (List.range (nfi m + m.funcs.length)).map funcT =
+      (List.range (nfi m)).map funcT ++
+        (List.range m.funcs.length).map fun i => funcT (nfi m + i) := by
+    rw [List.range_add, List.map_append, List.map_map]
+    rfl
+  have hg : (List.range (ngi m + m.globals.length)).map globalT =
+      (List.range (ngi m)).map globalT ++
+        (List.range m.globals.length).map fun i => globalT (ngi m + i) := by
+    rw [List.range_add, List.map_append, List.map_map]
+    rfl
+  rw [hf, hg]
+  unfold fieldTargets
+  refine (((importTargets_perm m).append_right _).append_right _).trans ?_
+  simp only [List.append_assoc]
+  refine List.Perm.append_left _ ?_
+  refine (List.perm_append_comm.append_left _).trans ?_
+  simp only [← List.append_assoc]
+  exact List.perm_append_comm.append_right _
+
+/-- Raw indices `0, …, n - 1` stay distinct under `Convert.idx` exactly when `n ≤ 2^32`. -/
+theorem nodup_map_range_iff {k : Nat → ExternIdx}
+    (hk : ∀ a b, k a = k b ↔ a % 2 ^ 32 = b % 2 ^ 32) (n : Nat) :
+    ((List.range n).map k).Nodup ↔ n ≤ 2 ^ 32 := by
+  rw [List.nodup_map_iff_inj_on List.nodup_range]
+  simp only [List.mem_range, hk]
+  constructor
+  · intro h
+    by_contra hn
+    have := h 0 (by omega) (2 ^ 32) (by omega) (by simp)
+    omega
+  · intro h a ha b hb hab
+    rwa [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at hab
+
+theorem funcT_eq_iff (a b : Nat) : funcT a = funcT b ↔ a % 2 ^ 32 = b % 2 ^ 32 := by
+  simp [funcT, Convert.idx, Fin.ext_iff, Idx.mk.injEq]
+
+theorem globalT_eq_iff (a b : Nat) : globalT a = globalT b ↔ a % 2 ^ 32 = b % 2 ^ 32 := by
+  simp [globalT, Convert.idx, Fin.ext_iff, Idx.mk.injEq]
+
+theorem fieldTargets_nodup_iff (m : Wasm.Module) :
+    (fieldTargets m).Nodup ↔
+      nfi m + m.funcs.length ≤ 2 ^ 32 ∧ ngi m + m.globals.length ≤ 2 ^ 32 := by
+  rw [(fieldTargets_perm m).nodup_iff, List.nodup_append,
+    nodup_map_range_iff funcT_eq_iff, nodup_map_range_iff globalT_eq_iff]
+  constructor
+  · exact fun h => ⟨h.1, h.2.1⟩
+  · refine fun h => ⟨h.1, h.2, ?_⟩
+    simp
+
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.ExportOrder

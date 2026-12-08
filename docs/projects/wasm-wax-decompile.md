@@ -2307,9 +2307,20 @@ The proved statements are:
   (`withFieldOrderExports_inFieldOrder`), and its section is a permutation of `m`'s.
   `withFieldOrderExports_eq_self_iff` shows it equals `m` exactly when `m` passes.
 
-`(fieldTargets m).Nodup` is a hypothesis, decided on concrete modules. The rationale for expecting
-it in general is that `Convert.idx` reduces modulo `2^32`, so it should hold when the function
-and global index spaces fit in `2^32`. That lemma is not proved; it is a follow-up target.
+* **When the `Nodup` hypothesis holds (iff, no premise).** `fieldTargets_nodup_iff`:
+  `(fieldTargets m).Nodup` iff `nfi m + m.funcs.length ≤ 2^32` and
+  `ngi m + m.globals.length ≤ 2^32`. Up to reordering, `fieldTargets m` is the function targets
+  `idx 0, …, idx (nfi m + m.funcs.length - 1)` followed by the global targets
+  `idx 0, …, idx (ngi m + m.globals.length - 1)` (`fieldTargets_perm`). `nfi` and `ngi` count
+  exactly the imports the fold numbers as functions and globals, and `Convert.idx` reduces modulo
+  `2^32`, so a larger index space repeats a target. The corollaries
+  `exportsInFieldOrder_iff_sorted_of_bounds`, `loweredExports_perm_iff_of_bounds`,
+  `withFieldOrderExports_inFieldOrder_of_bounds` and `withFieldOrderExports_perm_of_bounds` take
+  these two bounds in place of `(fieldTargets m).Nodup`.
+
+The bounds are not derived from validation or decompile success. `Validation.ModuleOk` checks
+each import, function and global separately and has no premise on their number, and `decompile`
+adds no count check, so no `Nodup` statement for every decompilable module is made.
 
 **Scope.** When the check fails, the reordered module is a **different Core module**
 (`withFieldOrderExports_eq_self_iff`). Different encoder bytes are established only for the
@@ -2319,8 +2330,9 @@ Passing the export check is necessary but not sufficient for `decompile`: input 
 imported-start check, the memory/table/data/element/tag check and per-instruction conversion
 still apply. The exact representation results (Core fixed points, `BytesClosed`) stay limited
 to modules already in field order. `ExportOrder.Tests` checks this on two modules. Both are
-`gConstI32 b` with two exports, defined locally, so they do not depend on #9889:
-* `[g ↦ global 0, run ↦ func 0]` passes, and `decompile` accepts it at `b = 7`;
+`gConstI32 b` with two exports:
+* `[g ↦ global 0, run ↦ func 0]`, which is #9889's `gConstI32Exp b (some "g")`, passes, and
+  `decompile` accepts it at `b = 7`;
 * `[run, g]` is rejected for every `b`, with production's exact error;
 * its reordering is the first module, and the two encode to different bytes at `b = 7`.
 

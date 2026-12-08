@@ -33,10 +33,19 @@ What production `Convert.decompile` does with the export section, stated exactly
   function, memories, tables, data, element segments, tags, unsupported instructions) still
   apply.
 
-`(fieldTargets m).Nodup` is a hypothesis here, decided on concrete modules. The expected reason it
-holds in general is that `Convert.idx` reduces modulo `2^32`, so it should follow when the
-function and global index spaces fit in `2^32`; that lemma is not proved here and is a target for
-a follow-up. -/
+**When `fieldTargets m` has no duplicates.** Up to reordering, `fieldTargets m` is the function
+targets `idx 0, …, idx (nfi m + m.funcs.length - 1)` followed by the global targets
+`idx 0, …, idx (ngi m + m.globals.length - 1)` (`fieldTargets_perm`): `nfi` and `ngi` count
+exactly the function and global imports that `importTargets` numbers. Since `Convert.idx`
+reduces modulo `2^32`, `(fieldTargets m).Nodup` holds iff both index spaces fit:
+`nfi m + m.funcs.length ≤ 2^32` and `ngi m + m.globals.length ≤ 2^32`
+(`fieldTargets_nodup_iff`). The `_of_bounds` corollaries restate the sortedness, permutation and
+representative theorems with these bounds in place of the `Nodup` hypothesis.
+
+The bounds are not derived from validation or decompile success. `Validation.ModuleOk` (which
+`Input.ofModule` decides) constrains each import, function and global separately and has no
+premise on their number, and `decompile` adds no count check, so no statement of the form
+`decompile m = .ok d → (fieldTargets m).Nodup` is made here. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.ExportOrder
 
@@ -96,5 +105,48 @@ theorem withFieldOrderExports_perm (m : Wasm.Module) (hT : (fieldTargets m).Nodu
 theorem withFieldOrderExports_eq_self_iff (m : Wasm.Module) :
     withFieldOrderExports m = m ↔ ExportsInFieldOrder m :=
   Proofs.Wasm.Wax.Full.Decompile.ExportOrder.withFieldOrderExports_eq_self_iff m
+
+/-! ## Index-space bounds -/
+
+/-- `fieldTargets m` up to reordering: all function targets, then all global targets. -/
+theorem fieldTargets_perm (m : Wasm.Module) :
+    (fieldTargets m).Perm
+      ((List.range (nfi m + m.funcs.length)).map (fun n => ExternIdx.func ⟨Convert.idx n⟩) ++
+        (List.range (ngi m + m.globals.length)).map
+          (fun n => ExternIdx.global ⟨Convert.idx n⟩)) :=
+  Proofs.Wasm.Wax.Full.Decompile.ExportOrder.fieldTargets_perm m
+
+/-- **No duplicate targets** exactly when the function and global index spaces fit in `2^32`. -/
+theorem fieldTargets_nodup_iff (m : Wasm.Module) :
+    (fieldTargets m).Nodup ↔
+      nfi m + m.funcs.length ≤ 2 ^ 32 ∧ ngi m + m.globals.length ≤ 2 ^ 32 :=
+  Proofs.Wasm.Wax.Full.Decompile.ExportOrder.fieldTargets_nodup_iff m
+
+theorem fieldTargets_nodup_of_bounds (m : Wasm.Module) (hF : nfi m + m.funcs.length ≤ 2 ^ 32)
+    (hG : ngi m + m.globals.length ≤ 2 ^ 32) : (fieldTargets m).Nodup :=
+  (fieldTargets_nodup_iff m).mpr ⟨hF, hG⟩
+
+theorem exportsInFieldOrder_iff_sorted_of_bounds (m : Wasm.Module)
+    (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32) :
+    ExportsInFieldOrder m ↔ (∀ e ∈ m.exports, e.index ∈ fieldTargets m) ∧
+      m.exports.Pairwise fun a b => targetRank m a.index ≤ targetRank m b.index :=
+  exportsInFieldOrder_iff_sorted m (fieldTargets_nodup_of_bounds m hF hG)
+
+theorem loweredExports_perm_iff_of_bounds (m : Wasm.Module)
+    (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32) :
+    (Convert.loweredExports m (nfi m) (ngi m)).Perm m.exports ↔
+      ∀ e ∈ m.exports, e.index ∈ fieldTargets m :=
+  loweredExports_perm_iff m (fieldTargets_nodup_of_bounds m hF hG)
+
+theorem withFieldOrderExports_inFieldOrder_of_bounds (m : Wasm.Module)
+    (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32) :
+    ExportsInFieldOrder (withFieldOrderExports m) :=
+  withFieldOrderExports_inFieldOrder m (fieldTargets_nodup_of_bounds m hF hG)
+
+theorem withFieldOrderExports_perm_of_bounds (m : Wasm.Module)
+    (hF : nfi m + m.funcs.length ≤ 2 ^ 32) (hG : ngi m + m.globals.length ≤ 2 ^ 32)
+    (hE : ∀ e ∈ m.exports, e.index ∈ fieldTargets m) :
+    (withFieldOrderExports m).exports.Perm m.exports :=
+  withFieldOrderExports_perm m (fieldTargets_nodup_of_bounds m hF hG) hE
 
 end Silmaril.Wasm.Wax.Full.Decompile.ExportOrder
