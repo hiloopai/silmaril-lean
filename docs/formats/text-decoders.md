@@ -14,6 +14,8 @@ for everything plus regression examples.
 | [`Coverage`](../../Silmaril/Formats/TextDecoder/Coverage/Defs.lean) | `codes`, `CoversNul`, `CoversText`, `CoversCodeRange`, `CoversAllChars`, density predicates on `Set ℕ` |
 | [`Instances`](../../Silmaril/Formats/TextDecoder/Instances/Defs.lean) | `natChar`, `uint8Latin1`, `uint16Char`, `uint32Char`, `bitVecChar n`, `ascii7`, `utf8Codeword`, `singletonToken`, `nulAlias`, and renamings between them |
 | [`String`](../../Silmaril/Formats/TextDecoder/String/Defs.lean) | decoders into any target monoid (`String`, `ByteString`), `ListDecoder`, `MonDecoder`, the homomorphism subcategories, and `concat` |
+| [`Pipeline`](../../Silmaril/Formats/TextDecoder/Pipeline/Defs.lean) | `charsToText`, `charsToUtf8`, `concatOpt`, `partialCharsToText` |
+| [`Subcategory`](../../Silmaril/Formats/TextDecoder/Subcategory/Defs.lean) | `ObjectProperty`s on `PCharDecoder`: `IsTotalP`, `IsInjOnSuccess`, `HasSrc`, `HasSrcIso`, `IsWidthImage` |
 | [`Bytes`](../../Silmaril/Formats/TextDecoder/Bytes/Defs.lean) | `ByteTextDecoder = List UInt8 → Option String`, `asciiDec`, `utf8Dec`, `utf16Dec`, `latin1Dec`, adapters for `Formats.Bytes` and `ByteArray` |
 
 ## Conventions
@@ -67,6 +69,39 @@ injective, but `concat abCode [0, 1] = concat abCode [2]`; `abBytes` gives the
 same counterexample over byte strings. Concatenation is injective when every
 codeword is non-empty and the code is prefix-free. This includes injective
 fixed-length codes, such as injective character decoders.
+
+## End-to-end pipelines
+
+`charsToText : CharDecoder ⥤ ListHomDecoder String` sends each character to a
+one-character string and concatenates, so a sequence decodes to
+`String.ofList (l.map X.dec)`. `charsToUtf8 : CharDecoder ⥤ ListHomDecoder ByteString`
+uses the UTF-8 bytes of each character instead, and its output is the UTF-8
+encoding of that text. For partial decoders,
+`partialCharsToText : PCharDecoder ⥤ ListDecoder (Option String)` returns
+`none` exactly when some symbol is rejected, and it agrees with `charsToText`
+on total decoders. It is a functor for strict renamings only. A lax renaming
+can turn a rejected symbol into an accepted one, which only gives graph
+extension (`concatOpt_extends_of_lax`); `concatOpt_lax_not_natural` shows that
+equality fails.
+
+## One ambient category for the inclusion lattice
+
+The decoder kinds are `ObjectProperty`s of `PCharDecoder`, so they live in
+Mathlib's complete lattice of object properties. Each has a full and faithful
+full-subcategory inclusion, and so does each `ιOfLE`.
+
+- `IsTotalP` is exactly the image of `totalToPartial`. `IsTotalP ⊓ IsInjOnSuccess`
+  receives `InjCharDecoder` through a full and faithful lift.
+- `IsWidthImage` is `∃ n, HasSrc (BitVec n)`.
+- Strict and incomparable pairs, with witnesses:
+  `IsTotalP ⊓ IsInjOnSuccess < IsTotalP`; `IsTotalP` and `IsInjOnSuccess` are
+  incomparable; `IsTotalP < IsTotalP ⊔ HasSrc ℕ`.
+- Latin-1 lies in `IsTotalP ⊓ IsInjOnSuccess ⊓ HasSrc UInt8`.
+
+The named kinds are not claimed to be closed under `⊓`/`⊔`. `IsTotalP`,
+`IsInjOnSuccess` and `HasSrcIso α` are closed under isomorphisms. For
+`HasSrc α` and `IsWidthImage`, closure would need equality of equivalent
+types, which Lean neither proves nor refutes, so no claim is made.
 
 ## The lattice of byte-to-text decoders
 

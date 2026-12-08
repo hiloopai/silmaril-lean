@@ -6,6 +6,8 @@ public import Silmaril.Formats.TextDecoder.Coverage.Thms
 public import Silmaril.Formats.TextDecoder.Instances.Thms
 public import Silmaril.Formats.TextDecoder.String.Thms
 public import Silmaril.Formats.TextDecoder.Bytes.Thms
+public import Silmaril.Formats.TextDecoder.Pipeline.Thms
+public import Silmaril.Formats.TextDecoder.Subcategory.Thms
 
 /-!
 # Text decoder regression examples
@@ -83,5 +85,25 @@ example : ¬ Function.Injective (concat abCode) := not_injective_concat_abCode
 example : Function.Injective (concat fun c : Char => String.singleton c) :=
   concat_injective_of_char Function.injective_id
 example : ((concatFunctor String).obj ⟨Fin 3, abCode⟩).dec [(2 : Fin 3), (0 : Fin 3)] = "aba" := by decide
+
+/-! ## End-to-end pipelines -/
+
+example : (charsToText.obj latin1CharDec).obj.dec ([0x48, 0xE9] : List UInt8) = "Hé" :=
+  (charsToText_dec latin1CharDec ([0x48, 0xE9] : List UInt8)).trans (by decide)
+example : ((charsToUtf8.obj latin1CharDec).obj.dec ([0xE9] : List UInt8)).toList = [0xC3, 0xA9] :=
+  (charsToUtf8_dec latin1CharDec ([0xE9] : List UInt8)).trans (by decide)
+example : (partialCharsToText.obj natCharDec).dec ([0x41, 0x42] : List ℕ) = some "AB" := by
+  decide
+example : (partialCharsToText.obj natCharDec).dec ([0x41, 0xD800] : List ℕ) = none :=
+  (partialCharsToText_eq_none_iff natCharDec ([0x41, 0xD800] : List ℕ)).mpr
+    ⟨(0xD800 : ℕ), List.Mem.tail _ (List.Mem.head _), by decide⟩
+
+/-! ## Subcategories of `PCharDecoder` -/
+
+example : (ObjectProperty.ιOfLE (inf_le_left : IsTotalP ⊓ IsInjOnSuccess ≤ IsTotalP)).Full :=
+  inferInstance
+example : injToTotalInjP.Full := inferInstance
+example : injToTotalInjP.Faithful := inferInstance
+example : IsTotalP ⊓ IsInjOnSuccess < IsTotalP := totalInj_lt_total
 
 end Silmaril.Formats.TextDecoder.Examples
