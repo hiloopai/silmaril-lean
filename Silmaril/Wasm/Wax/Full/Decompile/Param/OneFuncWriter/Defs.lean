@@ -20,9 +20,8 @@ This topic concerns the production Wasm writer `Binary.outputBytes`, the writer 
   function `f_0`, locals `x_0` and `x_1`, and type `t_0`;
 * the encoding is the default one: no import groups, so the framing is core.
 
-This shape is a **proposal for the resolve stage (R)**, not a proved fact.
-`Resolve.module_ (Pipeline.resolveOptions {}) (itLowered c a b)` was compared with
-`oneFuncOut` field by field, by evaluation, on sample trees. It is not proved here.
+R's published resolved output `itOutput c a b` (#9558) is `oneFuncOut (itBcode c a b)` by
+`rfl`; `OneFuncWriter.Thms` states this as `itOutput_eq`.
 
 The writer's bytes for this output are `frameBytes bb`, where `bb` is what the expression writer
 emits for the body:

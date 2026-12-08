@@ -4,6 +4,8 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTree.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteBytes.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteResolve.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteTargetValid.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOneFuncWriter
 
 /-! # The production writer's bytes are in the Core grammar, custom `name` section included
@@ -45,9 +47,14 @@ tree triple (`dataIdxs_ite`).
   writer theorem (`docs/projects/wasm-wax-full-bridge.md`), and is not duplicated here. The writer
   side of it (`Emits`) is the merged `rb_expr` (`Fits.instrs`). Empty hint attachment holds for
   every body, but that lemma is not public yet.
-* R, the resolve stage: `Resolve.module_ (Pipeline.resolveOptions {}) (itLowered c a b) =
-  .ok (oneFuncOut body)`, with `toCoreModule` of the payload giving `iMod c a b`. `oneFuncOut` is
-  the proposed target shape for that statement.
+
+**On the production resolved output.** R (#9558) proves `Resolve.module_ … (itLowered c a b) =
+.ok (itOutput c a b)` and `toCoreModule (itPayload c a b) = .ok (iMod c a b, {})`. V (#9560) proves
+`Pipeline.toOutput po m = .ok (itOutput c a b)` from lowering. `itOutput c a b` is
+`oneFuncOut (itBcode c a b)` by `rfl` (`itOutput_eq`). So the writer theorems apply to it directly:
+* `itOutput_writer_of`: writer bytes, derived `encodeChecked` success, exact Core read-back, and
+  decompilation;
+* `toOutput_writer_of`: the same after production `toOutput`, still under the lowering premise.
 -/
 
 @[expose] public section
@@ -113,5 +120,31 @@ theorem iMod_writer_of {c a b : BTree} {body : List Target.BInstr} (h : Task.ite
       Silmaril.Wasm.Binary.Core.decode? ⟨(frameBytes bb).toArray⟩ = some (iMod c a b) ∧
       Convert.decompileBytes ⟨(frameBytes bb).toArray⟩ = .ok (iAst c a b) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.iMod_writer_of h
+
+/-- R's resolved output (#9558) is the one-function output around `itBcode c a b`. -/
+theorem itOutput_eq (c a b : BTree) : itOutput c a b = oneFuncOut (itBcode c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.itOutput_eq c a b
+
+/-- **W on the production resolved output**, under the body obligation. The writer's bytes for
+`itOutput c a b` are `frameBytes bb`. `encodeChecked` succeeds on them; this is derived, not
+assumed. They decode to exactly `iMod c a b` and decompile to `iAst c a b`. -/
+theorem itOutput_writer_of {c a b : BTree} (h : Task.iteBody c a b (itBcode c a b)) :
+    ∃ bb, Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes bb).toArray⟩ ∧
+      Bridge.encodeChecked (itOutput c a b) = .ok ⟨(frameBytes bb).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes bb).toArray⟩ = .ok (iMod c a b) ∧
+      Silmaril.Wasm.Binary.Core.decode? ⟨(frameBytes bb).toArray⟩ = some (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes bb).toArray⟩ = .ok (iAst c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.itOutput_writer_of h
+
+/-- **Production `toOutput`, then the writer**, under the lowering premise and the body
+obligation. -/
+theorem toOutput_writer_of (po : Options) {m : Module Loc} {c a b : BTree}
+    (hL : Lower.lowerModule m (Pipeline.moduleOptions po) = .ok (itLowered c a b))
+    (h : Task.iteBody c a b (itBcode c a b)) :
+    ∃ bb, Pipeline.toOutput po m = .ok (itOutput c a b) ∧
+      Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes bb).toArray⟩ ∧
+      Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨(frameBytes bb).toArray⟩ = .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes bb).toArray⟩ = .ok (iAst c a b) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.OneFuncWriter.toOutput_writer_of po hL h
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param.OneFuncWriter

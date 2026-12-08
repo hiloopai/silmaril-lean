@@ -8,6 +8,8 @@ public import Silmaril.Wasm.Binary.Core.Readback.Thms
 public import Silmaril.Wasm.Verify.Kernel.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Codec.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteBytes.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteResolve.Thms
+public import Silmaril.Wasm.Wax.Full.Decompile.Param.IteTargetValid.Thms
 import Mathlib.Tactic.Convert
 
 @[expose] public section
@@ -415,6 +417,29 @@ theorem iMod_writer_of {c a b : BTree} {body : List Target.BInstr} (h : Task.ite
   obtain ⟨hh, ha, bb, he, hg, hlen⟩ := h
   obtain ⟨hw, hE, hD, hd⟩ := writer_core he hh ha hlen hg (dataIdxs_ite c a b)
   exact ⟨bb, hw, hE, hD, hd, decompileBytes_iMod_of_encodes (toList_frame bb ▸ hE)⟩
+
+theorem itOutput_eq (c a b : BTree) : itOutput c a b = oneFuncOut (itBcode c a b) := rfl
+
+theorem itOutput_writer_of {c a b : BTree} (h : Task.iteBody c a b (itBcode c a b)) :
+    ∃ bb, Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes bb).toArray⟩ ∧
+      Bridge.encodeChecked (itOutput c a b) = .ok ⟨(frameBytes bb).toArray⟩ ∧
+      Binary.Core.Decode.decodeModule ⟨(frameBytes bb).toArray⟩ = .ok (iMod c a b) ∧
+      Binary.Core.decode? ⟨(frameBytes bb).toArray⟩ = some (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes bb).toArray⟩ = .ok (iAst c a b) := by
+  obtain ⟨hh, ha, bb, he, hg, hlen⟩ := h
+  obtain ⟨hw, hE, hD, hd⟩ := writer_core he hh ha hlen hg (dataIdxs_ite c a b)
+  exact ⟨bb, hw, encodeChecked_oneFuncOut he hh ha hlen hg (dataIdxs_ite c a b)
+    (toCoreModule_itPayload c a b), hD, hd, decompileBytes_iMod_of_encodes (toList_frame bb ▸ hE)⟩
+
+theorem toOutput_writer_of (po : Options) {m : Module Loc} {c a b : BTree}
+    (hL : Lower.lowerModule m (Pipeline.moduleOptions po) = .ok (itLowered c a b))
+    (h : Task.iteBody c a b (itBcode c a b)) :
+    ∃ bb, Pipeline.toOutput po m = .ok (itOutput c a b) ∧
+      Binary.outputBytes (itOutput c a b) = .ok ⟨(frameBytes bb).toArray⟩ ∧
+      Binary.Core.Decode.decodeModule ⟨(frameBytes bb).toArray⟩ = .ok (iMod c a b) ∧
+      Convert.decompileBytes ⟨(frameBytes bb).toArray⟩ = .ok (iAst c a b) := by
+  obtain ⟨bb, hw, -, hD, -, hdc⟩ := itOutput_writer_of h
+  exact ⟨bb, toOutput_of_lower po hL, hw, hD, hdc⟩
 
 end Compose
 

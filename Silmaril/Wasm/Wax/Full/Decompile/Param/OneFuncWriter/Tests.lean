@@ -48,6 +48,9 @@ theorem emits_body0 : Binary.Decode.Emits (Binary.expr body0) bb0 := by
   have : bs = bb0 := by simpa [Except.map] using hrun
   exact this ▸ he
 
+/-- `body0` is R's resolved body (#9558) of the instance. -/
+theorem body0_eq : itBcode (.local 0) (.local 1) (.bin .add (.local 0) (.local 1)) = body0 := rfl
+
 theorem frameBytes_bb0 : frameBytes bb0 = bytes0 := by
   kernel_rfl
 
