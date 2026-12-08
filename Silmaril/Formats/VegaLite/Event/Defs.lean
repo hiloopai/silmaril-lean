@@ -108,10 +108,10 @@ Expression filters are carried as opaque strings (Vega expression
 syntax is not parsed).
 
 Parametrized over the stream type `S` to break the mutual dependency:
-`StreamModifiers S` is defined before `Stream`, then `Stream`
-instantiates it as `StreamModifiers Stream` (a standard Lean 4 nested
+`EventStreamModifiers S` is defined before `EventStream`, then `EventStream`
+instantiates it as `EventStreamModifiers EventStream` (a standard Lean 4 nested
 inductive pattern). -/
-structure StreamModifiers (S : Type) where
+structure EventStreamModifiers (S : Type) where
   /-- Bracket streams: the event fires only while between the two
   bracketing streams' most recent events. -/
   between : Option (List S) := none
@@ -141,46 +141,46 @@ The shorthand form preserves string event-stream expressions used in
 VL selection `on`/`clear` properties.  Parsing shorthands into
 structured `event`/`derived`/`merge` forms is a separate concern (the
 Vega runtime does it; this formalization does not claim to). -/
-inductive Stream where
+inductive EventStream where
   | event (type : EventType)
           (source : Option EventSource := none)
-          (modifiers : StreamModifiers Stream := {})
-  | derived (inner : Stream)
-            (modifiers : StreamModifiers Stream := {})
-  | merge (streams : List Stream)
-          (modifiers : StreamModifiers Stream := {})
+          (modifiers : EventStreamModifiers EventStream := {})
+  | derived (inner : EventStream)
+            (modifiers : EventStreamModifiers EventStream := {})
+  | merge (streams : List EventStream)
+          (modifiers : EventStreamModifiers EventStream := {})
   | shorthand (expr : String)
   deriving Repr
 
 /-- Shorthand event stream from a string expression. -/
-def Stream.ofString (s : String) : Stream :=
+def EventStream.ofString (s : String) : EventStream :=
   match EventType.ofWireString? s with
   | some ty => .event ty
   | none => .shorthand s
 
 /-- An event stream reference: either a structured stream or `false`
 to disable the event entirely (used for `clear`). -/
-inductive StreamOrDisabled where
-  | stream (s : Stream)
+inductive EventStreamOrDisabled where
+  | stream (s : EventStream)
   | disabled
   deriving Repr
 
-/-- Convert a `Bool` to `StreamOrDisabled`. `false` → `.disabled`;
+/-- Convert a `Bool` to `EventStreamOrDisabled`. `false` → `.disabled`;
 `true` is not a valid stream (VL does not use `true` for event streams). -/
-def StreamOrDisabled.ofBool : Bool → StreamOrDisabled
+def EventStreamOrDisabled.ofBool : Bool → EventStreamOrDisabled
   | false => .disabled
   | true => .disabled  -- `true` is non-standard; treat as disabled
 
 /-- The default click event stream. -/
-def defaultClick : Stream := .event .click
+def defaultClick : EventStream := .event .click
 
 /-- The default dblclick event stream (used for `clear`). -/
-def defaultDblClick : Stream := .event .dblclick
+def defaultDblClick : EventStream := .event .dblclick
 
 /-- The default mouseover event stream (used for point `on`). -/
-def defaultMouseover : Stream := .event .mouseover
+def defaultMouseover : EventStream := .event .mouseover
 
 /-- The default pointer event for interval selections (mousedown). -/
-def defaultMousedown : Stream := .event .mousedown
+def defaultMousedown : EventStream := .event .mousedown
 
 end Silmaril.Formats.VegaLite.Event

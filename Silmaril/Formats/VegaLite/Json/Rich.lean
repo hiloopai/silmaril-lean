@@ -61,22 +61,22 @@ def encodeMarkTypeFilter : MarkTypeFilter → Ast
 /-- Encode a Vega event stream to JSON.  The `between` modifier
 creates mutual recursion; we use a `where` clause to keep the
 definition self-contained. -/
-def encodeStream : Stream → Ast
+def encodeEventStream : EventStream → Ast
   | .event ty source mods =>
       jsonObject ([("type", some (encodeEventType ty)),
                    ("source", source.map encodeEventSource)] ++
                   modEntries mods)
   | .derived inner mods =>
-      jsonObject ([("stream", some (encodeStream inner))] ++
+      jsonObject ([("stream", some (encodeEventStream inner))] ++
                   modEntries mods)
   | .merge streams mods =>
-      jsonObject ([("merge", some (jsonArray (streams.map encodeStream)))] ++
+      jsonObject ([("merge", some (jsonArray (streams.map encodeEventStream)))] ++
                   modEntries mods)
   | .shorthand expr => jsonString expr
 where
-  modEntries (mods : StreamModifiers Stream) : List (String × Option Ast) :=
+  modEntries (mods : EventStreamModifiers EventStream) : List (String × Option Ast) :=
     [("between", mods.between.map fun bs =>
-        jsonArray (bs.map encodeStream)),
+        jsonArray (bs.map encodeEventStream)),
      ("consume", mods.consume.map jsonBool),
      ("debounce", mods.debounce.map fun n => jsonNumber n),
      ("throttle", mods.throttle.map fun n => jsonNumber n),
@@ -88,8 +88,8 @@ where
      ("marktype", mods.marktype.map encodeMarkTypeFilter)]
 
 /-- Encode a stream-or-disabled value.  `disabled` → `false`. -/
-def encodeStreamOrDisabled : StreamOrDisabled → Ast
-  | .stream s => encodeStream s
+def encodeEventStreamOrDisabled : EventStreamOrDisabled → Ast
+  | .stream s => encodeEventStream s
   | .disabled => jsonBool false
 
 /-! ## Selection encoding -/
@@ -162,7 +162,7 @@ def encodeBindingSpec : BindingSpec String → Ast
   | .scales => jsonString "scales"
   | .legend stream => match stream with
       | none => jsonString "legend"
-      | some s => jsonObject [("legend", some (encodeStream s))]
+      | some s => jsonObject [("legend", some (encodeEventStream s))]
   | .input binding => encodeInputBinding binding
   | .fields bindings =>
       jsonObject (bindings.map fun (f, b) => (f, some (encodeInputBinding b)))
@@ -171,8 +171,8 @@ def encodeBindingSpec : BindingSpec String → Ast
 def encodePointConfig (pc : PointConfig String) : Ast :=
   jsonObject [
     ("type", some (jsonString "point")),
-    ("on", pc.on.map encodeStreamOrDisabled),
-    ("clear", pc.clear.map encodeStreamOrDisabled),
+    ("on", pc.on.map encodeEventStreamOrDisabled),
+    ("clear", pc.clear.map encodeEventStreamOrDisabled),
     ("toggle", pc.toggle.map encodeBoolOrString),
     ("nearest", pc.nearest.map jsonBool),
     ("encodings", pc.encodings.map fun cs =>
@@ -185,8 +185,8 @@ def encodePointConfig (pc : PointConfig String) : Ast :=
 def encodeIntervalConfig (ic : IntervalConfig String) : Ast :=
   jsonObject [
     ("type", some (jsonString "interval")),
-    ("on", ic.on.map encodeStreamOrDisabled),
-    ("clear", ic.clear.map encodeStreamOrDisabled),
+    ("on", ic.on.map encodeEventStreamOrDisabled),
+    ("clear", ic.clear.map encodeEventStreamOrDisabled),
     ("translate", ic.translate.map encodeBoolOrString),
     ("zoom", ic.zoom.map encodeBoolOrString),
     ("mark", ic.mark.map encodeBrushConfig),

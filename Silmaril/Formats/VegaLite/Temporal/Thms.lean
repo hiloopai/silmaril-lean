@@ -63,7 +63,8 @@ theorem projectComponentsT_utc (dt : DatetimeComponents) (config : TemporalConfi
     (hutc : dt.utc = true) :
     projectComponentsT dt config =
     projectComponents dt { defaultUtc := true } := by
-  simp [projectComponentsT, projectComponents, hutc]
+  simp only [projectComponentsT, projectComponents]
+  simp only [hutc, Bool.true_or, Bool.or_true, ite_true]
 
 /-! ## ofStrategy round-trip
 
