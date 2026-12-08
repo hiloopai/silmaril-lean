@@ -359,8 +359,20 @@ statements. As before, this is body acceptance only; `checkTypes` and `checkDecl
 executable checks. `CompleteConv/Tests` derives the verdict of a module with both
 conversions (`InstrT` and bottom rules) and a reachable `br_on_null` by its `InstrT` rule.
 
-**Not proved yet:** `br_on_cast*`, `ref.get_desc`, `ref.cast_desc_eq`,
-`br_on_cast_desc_eq*` and legacy `try`.
+### Annotated casts (`CompleteCast`)
+
+`fragKL` is `fragVL` plus `br_on_cast`, `br_on_cast_fail`, `br_on_cast_desc_eq`,
+`br_on_cast_desc_eq_fail` and `ref.cast_desc_eq`, anywhere, dead code included. Their
+annotations fix the operand and result types, so one lemma (`brCast_rel`) covers the four
+branching casts, on typed and bottom operands. `checkBody_completeKL` and
+`checkModule_ok_iff_bodyKL` are the body and module statements, under the same laws as
+`CompleteConv`. As before, this is body acceptance only; `checkTypes` and `checkDecls` stay
+executable checks. `CompleteCast/Tests` derives the verdict of a module with reachable
+`br_on_cast` and `br_on_cast_fail` and a dead `br_on_cast`; the descriptor variants are
+proved but not tested on a concrete module.
+
+**Not proved yet:** `ref.get_desc` (the exactness of its result follows the operand) and
+legacy `try`.
 
 ## Metadata, separate from validity
 
