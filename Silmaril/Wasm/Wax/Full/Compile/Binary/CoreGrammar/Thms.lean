@@ -18,6 +18,8 @@ expression and its `end` (`expr_core`).
   * `br`, `br_if`, `call` and `return_call`;
   * `br_table`, when its label vector's length fits the writer's `u32` (the one encoding bound
     in `Frag`);
+  * memory 0 loads and stores, plain and narrow, with an offset below `2 ^ 32`, and memory 0
+    `memory.size`/`memory.grow` (the multi-memory and 64-bit-offset forms need form flags);
   * untyped `select`, and the conversions `i32.wrap_i64`, `i64.extend_i32_s/u`,
     `f32.demote_f64` and `f64.promote_f32`;
   * constants `i32.const`, `i64.const`, `f32.const` and `f64.const`, at every bit pattern;
@@ -25,9 +27,9 @@ expression and its `end` (`expr_core`).
   * every numeric binary operator, and every unary operator the writer has an opcode for;
   * `block`, `loop` and `if`, with no block type or a numeric value type, nested arbitrarily.
     `if` is covered both with and without an else branch.
-* **Premises.** There is no fuel premise. The only size condition is `br_table`'s label-vector
-  length, inside `Frag`. Index bounds come from the projection's
-  success (`toCoreIdx`). The proof is structural recursion on the nested instruction lists.
+* **Premises.** There is no fuel premise. The size conditions, inside `Frag`, are `br_table`'s
+  label-vector length and the memory offset bound; both are encoding bounds. Index bounds come
+  from the projection's success (`toCoreIdx`). The proof is structural recursion on the nested instruction lists.
 * **Reuse.** The operator opcodes come from the bridge's merged stage-1 lemmas `binOp_encodes`
   and `unOp_encodes`, through `instrBytes_of_emits`. Integer constants use the certified
   encoder's `encS_sound`, through `sleb_eq_encS`. Float constants use the Core `fN` rule,
@@ -37,7 +39,7 @@ expression and its `end` (`expr_core`).
 body bytes reduces to `Frag.list` and the bridge projection of its body. This replaces per-model
 grammar inductions such as `itBodyBytes_grammar` and `stBody_grammar`.
 
-**Not covered:** memory instructions, typed `select`, `try_table`,
+**Not covered:** other memories, offsets of `2 ^ 32` or more, bulk memory, typed `select`, `try_table`,
 references, SIMD, and type-index block types.
 -/
 

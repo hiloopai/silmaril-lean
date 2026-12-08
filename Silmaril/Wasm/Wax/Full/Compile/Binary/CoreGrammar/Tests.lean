@@ -111,4 +111,35 @@ theorem grammar_body5 : ∃ is, Bridge.toCoreInstrs body5 = .ok is ∧
     simpa [Except.map] using h
   exact ⟨_, rfl, hb ▸ hg⟩
 
+/-- Memory 0: a plain load, a narrow signed load, a plain store, a narrow store, `memory.size` and
+`memory.grow`. -/
+def body6 : List BInstr :=
+  [.localGet 0, .load 0 { align := 4, offset := 8 } .i32,
+   .localGet 0, .loadS 0 { align := 1, offset := 0 } .i64 .w8 .signed, .drop,
+   .store 0 { align := 4, offset := 200 } .i32,
+   .localGet 0, .localGet 1, .storeS 0 { align := 2, offset := 0 } .i32 .w16,
+   .memorySize 0, .memoryGrow 0, .drop]
+
+theorem frag_body6 : Frag.list body6 = true := by decide
+
+/-- The production writer's exact bytes for `body6`. -/
+theorem bytes_body6 : (Binary.run (Binary.expr body6)).map (·.bytes.toList) =
+    .ok [0x20, 0, 0x28, 2, 8, 0x20, 0, 0x30, 0, 0, 0x1A, 0x36, 2, 0xC8, 0x01,
+      0x20, 0, 0x20, 1, 0x3B, 1, 0, 0x3F, 0, 0x40, 0, 0x1A, 0x0B] := by
+  kernel_rfl
+
+/-- Those bytes are in the Core expression grammar at `body6`'s projection. -/
+theorem grammar_body6 : ∃ is, Bridge.toCoreInstrs body6 = .ok is ∧
+    Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all
+      [0x20, 0, 0x28, 2, 8, 0x20, 0, 0x30, 0, 0, 0x1A, 0x36, 2, 0xC8, 0x01,
+        0x20, 0, 0x20, 1, 0x3B, 1, 0, 0x3F, 0, 0x40, 0, 0x1A, 0x0B] is := by
+  obtain ⟨b, he, hg⟩ := expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all) (is := _) frag_body6 rfl
+  have hb : b = [0x20, 0, 0x28, 2, 8, 0x20, 0, 0x30, 0, 0, 0x1A, 0x36, 2, 0xC8, 0x01,
+      0x20, 0, 0x20, 1, 0x3B, 1, 0, 0x3F, 0, 0x40, 0, 0x1A, 0x0B] := by
+    have h := bytes_body6
+    unfold Binary.run at h
+    rw [he {}] at h
+    simpa [Except.map] using h
+  exact ⟨_, rfl, hb ▸ hg⟩
+
 end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar.Tests

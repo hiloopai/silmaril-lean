@@ -11,6 +11,8 @@ Wax writer's bytes are in the Core binary grammar at the instruction's bridge pr
 * local and global variable access;
 * `br`, `br_if`, `call` and `return_call`;
 * `br_table`, when its label vector's length fits the writer's `u32`;
+* memory 0 loads and stores (plain and narrow) with an offset below `2 ^ 32`, and memory 0
+  `memory.size`/`memory.grow`;
 * untyped `select`, and the conversions `i32.wrap_i64`, `i64.extend_i32_s/u`,
   `f32.demote_f64` and `f64.promote_f32`;
 * `nop`, `unreachable`, `drop` and `return`;
@@ -46,6 +48,9 @@ def Frag.instr : BInstr → Bool
   | .localGet _ | .localSet _ | .localTee _ | .globalGet _ | .globalSet _ => true
   | .br _ | .brIf _ | .call _ | .returnCall _ => true
   | .select none => true
+  | .load mem m _ | .store mem m _ | .loadS mem m _ _ _ | .storeS mem m _ _ =>
+      mem == 0 && decide (m.offset < 2 ^ 32)
+  | .memorySize x | .memoryGrow x => x == 0
   | .brTable ls _ => decide (ls.length < 2 ^ 32)
   | .i32WrapI64 | .i64ExtendI32 _ | .f32DemoteF64 | .f64PromoteF32 => true
   | .nop | .unreachable | .drop | .return => true

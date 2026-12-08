@@ -218,6 +218,53 @@ theorem labels_case : ∀ {ls : List Nat} {ys : List Silmaril.Wasm.LabelIdx},
     exact ⟨uleb x ++ b, by simp only [List.forM]; exact emits_bind he hb, .cons hi hs,
       by simp [hl]⟩
 
+theorem emits_u64 {n : Nat} (w : String) (h : n < 2 ^ 64) : Emits (Binary.u64 n w) (uleb n) := by
+  intro s
+  have h' : n < 18446744073709551616 := h
+  simp only [Binary.u64, Binary.u64?, h', ↓reduceIte]
+  rfl
+
+theorem memarg_case {F : Silmaril.Wasm.Binary.Core.Forms} {m : MemArg} {ao : Silmaril.Wasm.MemArg}
+    (hoff : m.offset < 2 ^ 32) (h : Bridge.toCoreMemArg m = .ok ao) :
+    ∃ b, Emits (Binary.memArg m 0) b ∧ Silmaril.Wasm.Binary.Core.Memarg F b (⟨0⟩, ao) := by
+  unfold Bridge.toCoreMemArg at h
+  simp only at h
+  split at h
+  · rename_i hc
+    obtain ⟨off, hoffr, rfl⟩ := bind_ok1 h
+    unfold Bridge.toCoreFin at hoffr
+    split at hoffr
+    · cases hoffr
+      have he : Nat.log2 m.align < 64 := hc.2.2
+      have hcond : (m.align ≠ 0 && 2 ^ Nat.log2 m.align == m.align) = true := by
+        simp [hc.1, hc.2.1]
+      refine ⟨uleb (Nat.log2 m.align) ++ uleb m.offset, ?_, ?_⟩
+      · simp only [Binary.memArg, hcond, ↓reduceIte]
+        rw [ite_eq_left_of_eq_true _ _ (by decide)]
+        exact emits_bind (emits_u32 _ (by omega)) (emits_u64 _ (by omega))
+      · exact .mem0 (Bridge.uleb_U32 (by omega)) (by simpa using he)
+          (.u32 (Bridge.uleb_U32 hoff))
+    · cases hoffr
+  · cases h
+
+theorem idx0 {k : Silmaril.Wasm.IndexKind} {w : String} {y : Silmaril.Wasm.Idx k}
+    (h : Bridge.toCoreIdx w 0 = .ok y) : y = ⟨0⟩ := by
+  unfold Bridge.toCoreIdx at h
+  simp at h
+  cases h; rfl
+
+/-- A memory instruction at memory 0: its opcode byte and its `memarg`. -/
+theorem mem_instr {F : Silmaril.Wasm.Binary.Core.Forms} {op : UInt8}
+    {mk : Silmaril.Wasm.MemIdx → Silmaril.Wasm.MemArg → Silmaril.Wasm.Instr} {m : MemArg}
+    {ao : Silmaril.Wasm.MemArg} (hop : Silmaril.Wasm.Binary.Core.MemOp op mk)
+    (hoff : m.offset < 2 ^ 32) (h : Bridge.toCoreMemArg m = .ok ao) :
+    ∃ b, Emits (do Binary.byte op.toNat; Binary.memArg m 0) b ∧
+      Silmaril.Wasm.Binary.Core.Instr F b (mk ⟨0⟩ ao) := by
+  obtain ⟨b, he, hm⟩ := memarg_case (F := F) hoff h
+  refine ⟨[op] ++ b, ?_, .mem hop hm⟩
+  have := emits_bind (emits_byte op.toNat) he
+  simpa using this
+
 open Silmaril.Wasm.Binary.Core in
 mutual
 
@@ -309,6 +356,81 @@ theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
     simp only [Binary.instr, Binary.vec]
     simpa [List.append_assoc] using
       emits_bind (emits_byte 0x0E) (emits_bind (emits_bind (emits_u32 _ hf) hb) he)
+  | .load mem m t, hf, ci, h => by
+    simp only [Frag.instr, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hf
+    obtain ⟨rfl, hoff⟩ := hf
+    obtain ⟨y, a, hy, ha, rfl⟩ := bind_ok2 h
+    obtain rfl := idx0 hy
+    simp only [Binary.instr]
+    cases t
+    · exact mem_instr (op := 0x28) .rx28 hoff ha
+    · exact mem_instr (op := 0x29) .rx29 hoff ha
+    · exact mem_instr (op := 0x2A) .rx2A hoff ha
+    · exact mem_instr (op := 0x2B) .rx2B hoff ha
+  | .store mem m t, hf, ci, h => by
+    simp only [Frag.instr, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hf
+    obtain ⟨rfl, hoff⟩ := hf
+    obtain ⟨y, a, hy, ha, rfl⟩ := bind_ok2 h
+    obtain rfl := idx0 hy
+    simp only [Binary.instr]
+    cases t
+    · exact mem_instr (op := 0x36) .rx36 hoff ha
+    · exact mem_instr (op := 0x37) .rx37 hoff ha
+    · exact mem_instr (op := 0x38) .rx38 hoff ha
+    · exact mem_instr (op := 0x39) .rx39 hoff ha
+  | .loadS mem m t w sg, hf, ci, h => by
+    simp only [Frag.instr, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hf
+    obtain ⟨rfl, hoff⟩ := hf
+    obtain ⟨y, a, p, hy, ha, hp, rfl⟩ := bind_ok3 h
+    obtain rfl := idx0 hy
+    simp only [Binary.instr]
+    cases t <;> cases w <;> cases sg <;> simp only [Bridge.toCoreNarrow] at hp <;> cases hp <;>
+      simp only [Binary.loadSCode, Binary.opt, pure_bind, Bridge.toCoreIntKind, Bridge.toCoreSign]
+    · exact mem_instr (op := 0x2C) .rx2C hoff ha
+    · exact mem_instr (op := 0x2D) .rx2D hoff ha
+    · exact mem_instr (op := 0x2E) .rx2E hoff ha
+    · exact mem_instr (op := 0x2F) .rx2F hoff ha
+    · exact mem_instr (op := 0x30) .rx30 hoff ha
+    · exact mem_instr (op := 0x31) .rx31 hoff ha
+    · exact mem_instr (op := 0x32) .rx32 hoff ha
+    · exact mem_instr (op := 0x33) .rx33 hoff ha
+    · exact mem_instr (op := 0x34) .rx34 hoff ha
+    · exact mem_instr (op := 0x35) .rx35 hoff ha
+  | .storeS mem m t w, hf, ci, h => by
+    simp only [Frag.instr, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hf
+    obtain ⟨rfl, hoff⟩ := hf
+    obtain ⟨y, a, p, hy, ha, hp, rfl⟩ := bind_ok3 h
+    obtain rfl := idx0 hy
+    simp only [Binary.instr]
+    cases t <;> cases w <;> simp only [Bridge.toCoreNarrow] at hp <;> cases hp <;>
+      simp only [Binary.storeSCode, Binary.opt, pure_bind, Bridge.toCoreIntKind]
+    · exact mem_instr (op := 0x3A) .rx3A hoff ha
+    · exact mem_instr (op := 0x3B) .rx3B hoff ha
+    · exact mem_instr (op := 0x3C) .rx3C hoff ha
+    · exact mem_instr (op := 0x3D) .rx3D hoff ha
+    · exact mem_instr (op := 0x3E) .rx3E hoff ha
+  | .memorySize x, hf, ci, h => by
+    simp only [Frag.instr, beq_iff_eq] at hf
+    subst hf
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    obtain rfl := idx0 hy
+    refine ⟨[0x3F, 0x00], ?_, .memorySize .zero⟩
+    simp only [Binary.instr]
+    have hz : uleb 0 = [0x00] := by rw [Binary.uleb]; rfl
+    have := emits_bind (emits_byte 0x3F) (emits_u32 (n := 0) "memory index" (by decide))
+    rw [hz] at this
+    exact this
+  | .memoryGrow x, hf, ci, h => by
+    simp only [Frag.instr, beq_iff_eq] at hf
+    subst hf
+    obtain ⟨y, hy, rfl⟩ := bind_ok1 h
+    obtain rfl := idx0 hy
+    refine ⟨[0x40, 0x00], ?_, .memoryGrow .zero⟩
+    simp only [Binary.instr]
+    have hz : uleb 0 = [0x00] := by rw [Binary.uleb]; rfl
+    have := emits_bind (emits_byte 0x40) (emits_u32 (n := 0) "memory index" (by decide))
+    rw [hz] at this
+    exact this
   | .select none, _, ci, h => by
     cases h; exact ⟨[0x1B], by simp only [Binary.instr]; exact emits_byte 0x1B, .plain .rx1B⟩
   | .i32WrapI64, _, ci, h => by
@@ -388,14 +510,8 @@ theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
   | .returnCallRef _, hf, _, _
   | .returnCallIndirect _ _, hf, _, _
   | .select (some _), hf, _, _
-  | .load _ _ _, hf, _, _
-  | .loadS _ _ _ _ _, hf, _, _
-  | .store _ _ _, hf, _, _
-  | .storeS _ _ _ _, hf, _, _
   | .atomic _ _ _, hf, _, _
   | .atomicFence, hf, _, _
-  | .memorySize _, hf, _, _
-  | .memoryGrow _, hf, _, _
   | .memoryFill _, hf, _, _
   | .memoryCopy _ _, hf, _, _
   | .memoryInit _ _, hf, _, _
