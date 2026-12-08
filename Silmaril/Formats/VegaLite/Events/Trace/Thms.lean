@@ -63,20 +63,17 @@ theorem projection_embedding_simple_agree {F : Type} (ext : SelectionDefExt F) :
 
 /-! ## Throttle window semantics (Vega v5.30.0)
 
-Throttle uses strict `>` with init `-1` in clock units.
+Throttle uses strict `>` with init `-1`.
 
 **Explicit zero is NOT identity.**  With `windowNanos = 0`, the throttle
-operator IS in the pipeline: strict `> 0` suppresses same-clock-unit
-events after the first.
+operator IS in the pipeline: strict `> 0` suppresses same-delivery-time
+events after the first.  This matches Vega's behavior with `{0}`.
 
-Only strictly negative windows are the identity (operator absent).
-This holds for BOTH clock modes. -/
+Only strictly negative windows are the identity (operator absent). -/
 
-/-- With a strictly negative window, throttle is the identity
-(for any clock mode). -/
-theorem applyThrottle_neg {P : Type} (events : List (TimedEvent P)) (w : Int) (hw : w < 0)
-    (clock : ThrottleClock) :
-    applyThrottle events w clock = events := by
+/-- With a strictly negative window, throttle is the identity. -/
+theorem applyThrottle_neg {P : Type} (events : List (TimedEvent P)) (w : Int) (hw : w < 0) :
+    applyThrottle events w = events := by
   simp only [applyThrottle]
   split <;> [rfl; omega]
 

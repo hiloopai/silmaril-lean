@@ -205,12 +205,12 @@ Where events originate.  Vega dispatches events from:
 § <https://vega.github.io/vega/docs/event-streams/#source> -/
 
 /-- Mark type names for mark targeting in event selectors.
-Matches Vega's mark type strings.  The `any` variant represents the
-`"*"` wildcard from Vega v5.30.0's `DEFAULT_MARKS`, matching any mark. -/
+Matches Vega's mark type strings.  The `any` wildcard represents
+`"*"` from Vega v5.30.0's `vega-event-selector`. -/
 inductive MarkType where
   | arc | area | group | image | line | path | rect
   | rule | shape | symbol | text | trail
-  /-- Wildcard `*`: matches any mark type. -/
+  /-- Wildcard `*`: matches any mark type (Vega v5.30.0). -/
   | any
   deriving DecidableEq, Repr
 
@@ -222,7 +222,7 @@ def MarkType.toVegaString : MarkType → String
   | .symbol => "symbol" | .text => "text" | .trail => "trail"
   | .any => "*"
 
-/-- Parse a Vega mark type string.  `"*"` is the wildcard. -/
+/-- Parse a Vega mark type string. -/
 def MarkType.ofVegaString? (s : String) : Option MarkType :=
   match s with
   | "arc" => some .arc | "area" => some .area | "group" => some .group
@@ -269,27 +269,14 @@ bridge to `DatetimeInterop.Nanoseconds` for trace evaluation.
 **No-modifier vs explicit zero.**  `none` means "not specified" (identity —
 the operator is absent from the pipeline).  `some 0` means the user wrote
 `{0}` or `{0, 0}`: the operator IS in the pipeline and uses strict `> 0`,
-which suppresses same-clock-unit events after the first.
+which suppresses same-time events.  Vega's `Date.now()` has millisecond
+precision; our nanosecond timestamps are a precision refinement.
 
-**Clock projection.**  Vega's throttle compares `Date.now()` timestamps
-in integer **milliseconds**.  The trace evaluator (`applyThrottle`) defaults
-to `ThrottleClock.millisecond`, which quantizes nanosecond delivery times
-to ms before comparison.  A `.nanosecond` mode is available as a simpler
-model that agrees when all timestamps are ms-aligned but diverges at
-sub-ms boundaries (see `ThrottleClock` in `Trace.Defs`).
-
-**Init `-1`.**  Vega initialises `lastEmitTime = -1` in milliseconds.
-The trace model's init is `-1` in the clock's own unit: `-1` ms for
-`.millisecond` mode, `-1` ns for `.nanosecond` mode.  These are NOT
-the same physical instant (`-1 ms = -1 000 000 ns ≠ -1 ns`), but both
-serve the same purpose: ensuring the first event passes when its
-delivery time is ≥ 0 and the window is ≥ 0, since `t − (−1) = t + 1 > 0`
-when `t ≥ 0`.
-
-**Debounce clock.**  `applyDebounce` currently operates in raw nanoseconds.
-Millisecond quantization for debounce is a remaining limitation; in
-practice `setTimeout` has ms precision, so sub-ms timestamps may produce
-slightly different deadline timing.  See `ThrottleClock` doc. -/
+**Init `-1`.**  Vega's throttle initialises `lastEmitTime = -1` in the same
+unit as `Date.now()` (milliseconds).  Our trace model uses `-1` in the
+nanosecond tick space.  For realistic epoch-scale timestamps the difference
+is negligible (both ensure the first event passes); the `-1` means "before
+any possible event time" in both models. -/
 
 /-- Throttle/debounce parameters for an event stream.
 - `throttle (some ms)`: emit at most once per `ms` milliseconds
@@ -686,18 +673,16 @@ def SelectorParser.parseSource (s : String) (pos : Nat) :
           .error (.unexpectedChar (SelectorParser.charAt s pos') pos')
       else
         .error (.unexpectedChar '@' pos)
-    else
-      -- Vega v5.30.0 also allows `*:` as a mark-type source prefix.
-      if c == '*' then
-        if pos + 1 < s.utf8ByteSize && SelectorParser.charAt s (pos + 1) == ':' then
-          .ok (some (.markType .any), pos + 2)
-        else
-          .ok (none, pos)
+    else if c == '*' then
+      -- Wildcard mark prefix: *:click etc. (Vega v5.30.0)
+      if pos + 1 < s.utf8ByteSize && SelectorParser.charAt s (pos + 1) == ':' then
+        .ok (some (.markType .any), pos + 2)
       else
+        .ok (none, pos)
+    else
       let (word, wordEnd) := SelectorParser.takeWhile s pos SelectorParser.isIdentChar
       if wordEnd < s.utf8ByteSize then
         if SelectorParser.charAt s wordEnd == ':' then
-          -- Check: window, known mark type, or named scope.
           let src := if word == "window" then EventSource.window
                      else match MarkType.ofVegaString? word with
                        | some mt => EventSource.markType mt
@@ -829,31 +814,8 @@ def EventStream.parseAux (fuel : Nat) (input : String) : SelectorParseResult := 
           | [startStream, endStream] =>
             let innerSub := SelectorParser.strip
               (String.Pos.Raw.extract s ⟨afterClose + 1⟩ ⟨s.utf8ByteSize⟩)
-            if innerSub.isEmpty then throw SelectorParseError.emptyInput
-            else if SelectorParser.charAt innerSub 0 == '[' then
-              -- Bracket inner: parse recursively (no modifiers to hoist)
-              let innerStream ← EventStream.parseAux fuel innerSub
-              return .between startStream endStream innerStream
-            else
-              -- Single selector: hoist modifiers OUTSIDE between to match
-              -- Vega v5.30.0 stream.js pipeline order:
-              --   source → between → filter → throttle → debounce → consume
-              -- The base selector goes inside between; throttle/debounce/consume
-              -- wrap the between from outside.
-              let (sel, selEnd) ← SelectorParser.parseSingleSelector innerSub 0
-              let selEnd := SelectorParser.skipWs innerSub selEnd
-              if selEnd < innerSub.utf8ByteSize then
-                throw (.unexpectedChar (SelectorParser.charAt innerSub selEnd) selEnd)
-              let baseSel : EventSelector String :=
-                { sel with throttleParams := {}, consume := false }
-              let stream := EventStream.between startStream endStream (.selector baseSel)
-              let stream := if sel.throttleParams.isActive then
-                EventStream.throttleStream stream sel.throttleParams
-              else stream
-              let stream := if sel.consume then
-                EventStream.consumeStream stream
-              else stream
-              return stream
+            let innerStream ← EventStream.parseAux fuel innerSub
+            return .between startStream endStream innerStream
           | _ => throw (.unsupportedSyntax
               "between requires exactly [start, end] > stream")
         else if afterClose < s.utf8ByteSize then
