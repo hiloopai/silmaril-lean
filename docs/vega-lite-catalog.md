@@ -697,7 +697,7 @@ produce schema-valid JSON; example 5 is a raw construction.
 - [ ] **GeoJSON measurement type** and geographic channels
 - [ ] **Parse directive:** per-field type coercion (`"number"`, `"boolean"`, `"date"`, custom date formats)
 - [x] **IANA zone-aware temporal capability:** `TemporalCap` with `ofNamedZone` (Datetime/Temporal.lean): named-zone resolution via `NamedZone.resolveLocal`, typed `DatetimeError` for gaps, explicit `.earliest`/`.latest` policy for folds.  Exercised in `Examples/TemporalRuntime` and `Examples/Rich` §24.
-- [x] **Selection runtime:** executable state machine with store, matching, Kleene evaluation, ordered conditions, pluggable expression evaluation (`PredicateEnv`), legacy embedding, 23+ checked examples.  Provisional: `.global` first-list convention, disjoint union/cross-unit fixtures pending.
+- [x] **Selection runtime:** executable state machine with store, matching, Kleene evaluation, ordered conditions, pluggable expression evaluation (`PredicateEnv`), legacy embedding, 23+ checked examples.  Single-condition/one-view legacy agreement proved (match/miss/empty + divergence witness for unknown names).  Provisional: `.global` first-list convention, disjoint union/cross-unit fixtures pending.  Refined Task goals identify exact remaining boundaries: name-in-store hypothesis for legacy specialization, unique-datum-fields for `richTupleMatches`/`tupleMatches` equivalence.
 - [x] **Field/datum conditional forms:** `FullChannelDef` with field/datum/value constructors, `evalFullChannelDef`, condition-only validation, absent≠null, 70+ checked assertions.
 
 ### Long-term (semantic layers, explicitly out of current scope)
