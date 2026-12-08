@@ -70,6 +70,18 @@ def parseLabel (s : String) : Except String Nat :=
 def opSize (j : Json) : Except String (String × Nat) :=
   return (← str (← atJ j 0), ← nat (← atJ j 1))
 
+def tierOpcode (tier : Tier) (j : Json) : Except String (String × Nat) := do
+  let (op, size) ← opSize j
+  let excluded := if tier == .llil then
+    ["LOAD_SSA", "STORE_SSA", "VAR_SSA", "VAR_SSA_FIELD", "VAR_ALIASED",
+     "SET_VAR_ALIASED", "SET_VAR_SSA", "VAR_PHI", "MEM_PHI", "CALL_SSA",
+     "TAILCALL_SSA", "ADDRESS_OF"]
+  else
+    ["LOAD", "STORE", "REG", "SET_REG", "FLAG", "SET_FLAG", "CALL", "TAILCALL", "POP"]
+  if excluded.contains op then
+    throw s!"opcode {op} is not admitted in {tier.name}"
+  return (op, size)
+
 def parseReg (env : ImportEnv) (j : Json) : Except String RegisterSlice := do
   let reg ← str j
   requireSome (env.registers[reg]?) s!"unknown register slice {reg}"
@@ -93,7 +105,7 @@ def slice (id offset width : Nat) : Expr :=
 abbrev ExprM := StateT (Array Stmt) ImportM
 
 partial def expression (env : ImportEnv) (j : Json) : ExprM Expr := do
-  let (op, size) ← liftM (opSize j)
+  let (op, size) ← liftM (tierOpcode env.tier j)
   let bits := scalarWidth size
   let arg i := liftM (atJ j i)
   let operand i := do expression env (← arg i)
@@ -146,7 +158,7 @@ def target (env : ImportEnv) (j : Json) : Except String Nat := do
   requireSome (env.targets[address]?) s!"unknown direct target {address}"
 
 def lowerStmt (env : ImportEnv) (j : Json) : ExprM Stmt := do
-  let (op, size) ← liftM (opSize j)
+  let (op, size) ← liftM (tierOpcode env.tier j)
   let arg i := liftM (atJ j i)
   match op with
   | "SET_REG" =>
@@ -167,7 +179,7 @@ def lowerStmt (env : ImportEnv) (j : Json) : ExprM Stmt := do
   | _ => throw s!"unsupported {env.tier.name} statement {op}"
 
 def lowerTerm (env : ImportEnv) (j : Json) : ExprM Silmaril.Machine.BNIL.Term := do
-  let (op, _) ← liftM (opSize j)
+  let (op, _) ← liftM (tierOpcode env.tier j)
   let arg i := liftM (atJ j i)
   match op with
   | "GOTO" => return .br (← liftM (nat (← arg 2)))

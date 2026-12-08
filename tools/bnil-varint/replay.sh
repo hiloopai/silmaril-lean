@@ -27,9 +27,27 @@ find_bin() {
   fi
 }
 
+require_command() {
+  if ! command -v "$1" >/dev/null; then
+    printf 'Missing prerequisite: %s. %s\n' "$1" "$2" >&2
+    exit 1
+  fi
+}
+
+for tool in lean lake python3 sha256sum realpath mktemp; do
+  require_command "$tool" 'Install the host tools listed in tools/bnil-varint/README.md.'
+done
+require_command "${CC:-gcc}" 'Install GCC and its GMP and zlib development libraries, or set CC.'
+if [[ $bootstrap == true ]]; then
+  require_command elan 'Install Elan to bootstrap the pinned Lean toolchains.'
+fi
+
 nix_install() {
   local nix_bin
-  nix_bin=$(find_bin "${NIX_BIN:-}" /tmp/bnil-nix/bin/nix nix)
+  if ! nix_bin=$(find_bin "${NIX_BIN:-}" /tmp/bnil-nix/bin/nix nix); then
+    echo 'Missing prerequisite: Nix. Install Nix or set SAIL_BIN and VEIR_BIN to pre-installed tools and put z3 on PATH.' >&2
+    exit 1
+  fi
   "$nix_bin" --extra-experimental-features 'nix-command flakes' build "$pin#$1" --out-link "$2"
 }
 
@@ -61,6 +79,7 @@ fi
 
 if ! veir=$(find_bin "${VEIR_BIN:-}" /tmp/veir-tools/.lake/build/bin/veir-interpret veir-interpret); then
   if [[ $bootstrap == true && -z ${VEIR_BIN:-} ]]; then
+    require_command git 'Install Git or set VEIR_BIN to a pre-installed pinned VeIR interpreter.'
     if [[ ! -d /tmp/veir-tools/.git ]]; then
       git clone https://github.com/opencompl/veir.git /tmp/veir-tools
     fi
@@ -73,6 +92,7 @@ if ! veir=$(find_bin "${VEIR_BIN:-}" /tmp/veir-tools/.lake/build/bin/veir-interp
   fi
 fi
 if [[ $veir == /tmp/veir-tools/.lake/build/bin/veir-interpret ]]; then
+  require_command git 'Git is needed to verify the VeIR checkout pin.'
   test "$(git -C /tmp/veir-tools rev-parse HEAD)" = "$veir_pin"
 fi
 sail=$(realpath "$sail")
@@ -86,7 +106,7 @@ fi
 cd "$here"
 lake build --wfail bnil-varint +Silmaril.Machine.BNIL.Thms
 for source in "$repo"/Silmaril/Machine/BNIL/*.lean; do
-  lake env lean -DwarningAsError=true "$source"
+  lake env lean -DautoImplicit=false -DwarningAsError=true "$source"
 done
 out=$(mktemp -d "${BNIL_ARTIFACT_DIR:-${TMPDIR:-/tmp}}/bnil-varint.XXXXXXXX")
 if [[ -z ${BNIL_ARTIFACT_DIR:-} ]]; then

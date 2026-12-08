@@ -12,6 +12,11 @@ def hex (word : UInt64) : String :=
 
 def localName (slot : Nat) : String := s!"v{slot}"
 
+def localInit (slot : Nat) : String := s!"init{slot}"
+
+def assignLocal (dst : Nat) (value : String) : String :=
+  s!"{localName dst} = {value}; {localInit dst} = true;"
+
 def maskWith (width : Nat) (text : String) : String :=
   if width == 64 then text else s!"(({text}) & {hex (mask width (~~~0))})"
 
@@ -21,7 +26,7 @@ def sext (width : Nat) (text : String) : String :=
 
 def expr : Expr → String
   | .literal width value => hex (mask width value)
-  | .var width slot => maskWith width (localName slot)
+  | .var width slot => maskWith width s!"read_local({localName slot}, {localInit slot})"
   | .unary .not arg => maskWith arg.width s!"not_vec({expr arg})"
   | .cast op width arg => maskWith width (if op == .sext then sext arg.width (expr arg) else expr arg)
   | .select cond yes no => s!"(if {expr cond} != {hex 0} then {expr yes} else {expr no})"
@@ -66,12 +71,12 @@ def endianCode : Endian → String
   | .big => "false"
 
 def statement : Stmt → String
-  | .assign dst value => s!"{localName dst} = {expr value};"
+  | .assign dst value => assignLocal dst (expr value)
   | .load dst width endian addr =>
-    s!"{localName dst} = mem_load({expr addr}, {width}, {endianCode endian});"
+    assignLocal dst s!"mem_load({expr addr}, {width}, {endianCode endian})"
   | .store width endian addr value =>
     s!"mem_store({expr addr}, {width}, {endianCode endian}, {maskWith (width * 8) (expr value)});"
-  | .call dst id args => s!"{localName dst} = {call id (args.map expr)};"
+  | .call dst id args => assignLocal dst (call id (args.map expr))
 
 def terminator : Term → String
   | .br dst => s!"pc = {dst}"
@@ -80,14 +85,19 @@ def terminator : Term → String
   | .tailCall id args => s!"ret_value = {call id (args.map expr)}; pc = -1"
   | .trap => "assert(false, \"BNIL trap\"); pc = -1"
 
-def phiExpression (phi : Phi) : String :=
-  let arms := phi.incoming.map fun (pred, src) => s!"{pred} => {localName src}"
+def phiExpression (phi : Phi) (render : Nat → String) (fallback : String) : String :=
+  let arms := phi.incoming.map fun (pred, src) => s!"{pred} => {render src}"
   "match prev { " ++ String.intercalate ", " (arms ++ ["_ => { assert(false, \"bad phi edge\"); " ++
-    hex 0 ++ " }"]) ++ " }"
+    fallback ++ " }"]) ++ " }"
 
 def block (b : Block) : String :=
-  let read := b.phis.map fun phi => s!"let phi{phi.dst} : bits(64) = {phiExpression phi};"
-  let save := b.phis.map fun phi => s!"{localName phi.dst} = phi{phi.dst};"
+  -- Like Lean's phi, an edge moves the optional value. An undefined incoming
+  -- slot stays undefined until an expression actually reads it.
+  let read := b.phis.flatMap fun phi =>
+    [s!"let phi{phi.dst} : bits(64) = {phiExpression phi localName (hex 0)};",
+     s!"let phi_init{phi.dst} : bool = {phiExpression phi localInit "false"};"]
+  let save := b.phis.map fun phi =>
+    s!"{localName phi.dst} = phi{phi.dst}; {localInit phi.dst} = phi_init{phi.dst};"
   let lines := read ++ save ++ b.body.map statement ++ [s!"prev = {b.label};", terminator b.term]
   s!"    {b.label} => " ++ "{\n      " ++ String.intercalate "\n      " lines ++ "\n    }"
 
@@ -99,13 +109,16 @@ def signature (id : Nat) (f : Function) : String :=
 def function (id : Nat) (f : Function) : String :=
   let params := f.params.map fun loc => s!"arg{loc}"
   let args := String.intercalate ", " params
-  let vars := (List.range f.locals).map fun i =>
-    let initial := if f.params.contains i then s!"arg{i}" else hex 0
+  let vars := (List.range f.locals).flatMap fun i =>
+    let parameter := f.params.contains i
+    let initial := if parameter then s!"arg{i}" else hex 0
     let assigned := f.blocks.any fun block =>
       block.phis.any (·.dst == i) || block.body.any fun
         | .assign slot _ | .load slot _ _ _ | .call slot _ _ => slot == i
         | .store _ _ _ _ => false
-    s!"  {if assigned then "var" else "let"} {localName i} : bits(64) = {initial};"
+    let decl := if assigned then "var" else "let"
+    [s!"  {decl} {localName i} : bits(64) = {initial};",
+     s!"  {decl} {localInit i} : bool = {if parameter then "true" else "false"};"]
   s!"function bnil_{id}({args}) = " ++ "{\n" ++ String.intercalate "\n" vars ++ "\n" ++
     s!"  var pc : int = {f.blocks[0]!.label};\n" ++
     "  var prev : int = -1;\n  var ret_value : bits(64) = 0x0000000000000000;\n" ++
@@ -130,10 +143,17 @@ $include <prelude.sail>
 
 val emit_trace = impure "print_endline" : string -> unit
 register memory : vector(TOTAL_SIZE, bits(8))
+register byte_init : vector(TOTAL_SIZE, bool)
 register phase : int
 register count_write : int
 register min_write : int
 register max_write : int
+
+val read_local : (bits(64), bool) -> bits(64)
+function read_local(value, initialized) = {
+  assert(initialized, "BNIL read of undefined local");
+  value
+}
 
 val memory_index : (bits(64), int) -> int
 function memory_index(addr, width) = {
@@ -142,14 +162,20 @@ REGION_CHECKS
   { assert(false, "BNIL address outside its memory region"); 0 }
 }
 
+val read_init : int -> bool
+function read_init(i) = if i >= 0 & i < TOTAL_SIZE then byte_init[i] else false
+
 val read_byte : int -> bits(8)
 function read_byte(i) =
-  if i >= 0 & i < TOTAL_SIZE then memory[i]
+  if i >= 0 & i < TOTAL_SIZE then {
+    assert(read_init(i), "BNIL read of uninitialized byte");
+    memory[i]
+  }
   else { assert(false, "invalid byte index"); 0x00 }
 
-val write_byte : (int, bits(8)) -> unit
-function write_byte(i, v) =
-  if i >= 0 & i < TOTAL_SIZE then { memory[i] = v }
+val set_byte : (int, bits(8), bool) -> unit
+function set_byte(i, v, initialized) =
+  if i >= 0 & i < TOTAL_SIZE then { memory[i] = v; byte_init[i] = initialized }
   else assert(false, "invalid byte index")
 
 val csv_field : (string, string) -> string
@@ -188,7 +214,7 @@ function mem_store(addr, width, little, value) = {
   let i = memory_index(addr, width);
   foreach (offset from 0 to (width - 1)) {
     let shift = (if little then offset else width - 1 - offset) * 8;
-    write_byte(i + offset, truncate(sail_shiftright(value, shift), 8));
+    set_byte(i + offset, truncate(sail_shiftright(value, shift), 8), true);
   };
   if phase == 0 & i < BUFFER_SIZE then {
     if count_write == 0 | i < min_write then min_write = i;
@@ -208,7 +234,7 @@ def harness (layout : MemoryLayout) (abi : VarintABI) (cases : List (UInt64 × B
   let code := r#"
 val trial : (bits(64), bool) -> unit
 function trial(word, direct) = {
-  foreach (i from 0 to LAST_BYTE) { write_byte(i, 0x00) };
+  foreach (i from 0 to LAST_BYTE) { set_byte(i, 0x00, false) };
   count_write = 0;
   min_write = 0;
   max_write = 0;

@@ -20,7 +20,7 @@ with core Lean libraries. Replay requires Elan, Python 3.10+, GCC, GMP and
 zlib development libraries, Sail 0.20.0 with `z3` on PATH, and the pinned
 `veir-interpret`. The command looks for `SAIL_BIN` or `VEIR_BIN` first,
 then the usual `/tmp/sail-tool` and `/tmp/veir-tools` installations, then
-PATH. With Elan and Nix installed, `--bootstrap` fetches missing backend
+PATH. With Elan, Nix and Git installed, `--bootstrap` fetches missing backend
 tools from the pins below. Set `BNIL_JOBS` to adjust VeIR parallelism or
 `BNIL_ARTIFACT_DIR` to an existing directory to retain the generated sources,
 reference JSON and raw results. [Fixture and tool pins](fixtures/PROVENANCE.md)
@@ -34,7 +34,9 @@ exported forms. The LLIL adapter lowers each x86 register slice and writes a
 32-bit result as a zero-extended backing word. The SSA adapters check scalar
 phi edge coverage and propagate current memory version labels over every
 reachable CFG edge before replacing memory versions with explicit effects.
-Scalar header phis read all selected sources before updating any destination.
+Both import paths reject opcodes from the other tier family. Scalar header
+phis capture all selected values and their initialization states before
+updating any destination.
 Each load embedded in the exported expression is emitted as a separate effect
 in operand evaluation order.
 
@@ -44,9 +46,12 @@ buffer `[0x1000, 0x1009)`, result `[0x2000, 0x2008)` and scratch
 memory. The observation includes explicit codec data loads and stores,
 including accesses to the scratch array. Instruction fetch and the implicit
 return-address pop fall outside the observation. The replay corpus contains
-only valid, initialized reads. The Lean interpreter rejects uninitialized
-reads. The emitters initialize their backing byte buffers for the test
-harness and require writes to establish any byte read by the codec.
+only valid, initialized reads. Lean, Sail and VeIR each reject reads of
+unwritten bytes, including multi-byte loads that cross an unwritten byte.
+Each call starts with fresh local initialization state. Parameters and
+assignments establish defined values, and a phi copies the selected value
+together with its definedness. Reading an undefined local in an expression
+traps in each backend.
 
 For each of the first eight encoded lengths, replay uses the minimum,
 midpoint, and maximum. For nine-byte encodings it uses:
@@ -69,12 +74,14 @@ events for the selected cases.
 
 Sail emits a function per imported function, with a CFG loop and simultaneous
 edge phis. The native binary writes CSV records via the C runtime
-`print_endline` binding. A bounds violation fails a Sail assertion.
+`print_endline` binding. An out-of-bounds or undefined read fails a Sail
+assertion.
 
 VeIR uses allocation-backed LLVM pointers for the buffers and logs the
 synthetic address separately. Its shared memory loop checks the entire access
 against each region, uses alignment 1, and assembles and scatters bytes in the
-stated byte order. It returns a trap flag, counts, decoded word, write bounds,
+stated byte order. It checks the initialized-byte flags on each load and
+returns a trap flag, counts, decoded word, write bounds,
 encoded bytes, and 48 trace slots. Each trace slot holds a header, full
 64-bit address and full 64-bit payload. The comparator requires the exact
 `Program output: #[...]` format with i64 values and rejects undefined
