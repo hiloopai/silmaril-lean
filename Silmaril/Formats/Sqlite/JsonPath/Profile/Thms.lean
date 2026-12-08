@@ -116,6 +116,6 @@ theorem nonEquiv_large_index_rfc :
       .error (.indexOutOfRange 9007199254740992) ∧
     resolveWire (KeyedRawJson.listOf ([] : List (JsonWire.Ast JsonWire.Decimal)))
       [.index 9007199254740992] = none := by
-  exact ⟨by decide, rfl⟩
+  exact ⟨by cbv, rfl⟩
 
 end Silmaril.Formats.Sqlite.JsonPath.Profile
