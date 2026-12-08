@@ -82,14 +82,14 @@ one of the anchored readings). There are two ways to use it.
   `R s (u ++ v) t` into `R s u m ∧ R m v t` for some midpoint `m`; `Compatible R s tr`
   is `∃ t, R s tr t`. A deterministic model has at most one end
   (`replay_ofFun_unique`).
-* **start → Set end, by collecting.** `post R T s` is the set of ends reachable from
-  `s` along some trace of `T`. It preserves unions (`post_iUnion`), turns
-  concatenation into composition (`post_seq`), and is left adjoint to `traceWlp`
-  (`gc_post_traces`). `wlp R T Q` is its universal dual over *end states*: every end
-  reachable from the start along a trace of `T` lies in `Q`. It quantifies over
-  reachable ends, not over run histories, and says nothing about intermediate states.
-  For deterministic models `post` and `wlp` agree on compatible starts
-  (`exists_iff_wlp_of_unique`).
+* **Collecting reachable ends.** `post R T s` is the set of ends reachable from
+  `s` along some trace of `T`. It preserves unions (`post_iUnion`) and, for a fixed
+  start, is left adjoint to `traceWlp` (`gc_post_traces`). If `R` is compositional,
+  concatenation of trace sets becomes composition of reachable ends (`post_seq`).
+  Membership in `wlp R T Q` requires every reachable end to lie in `Q`. It places
+  no condition on intermediate states. For a deterministic model and **one** trace
+  `tr` compatible with `s`, an end in `Q` exists exactly when `s ∈ wlp R {tr} Q`
+  (`exists_iff_wlp_of_unique`). Different traces can reach different ends.
 
 `Trace.Models.Free.run_fold_storeHandler_iff_post` connects programs to collected ends;
 `Free.run_foldTrace_storeHandler_iff_replay` connects logged store runs to closed
