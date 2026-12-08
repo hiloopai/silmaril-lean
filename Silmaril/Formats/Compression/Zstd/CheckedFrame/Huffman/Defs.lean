@@ -84,10 +84,9 @@ def FrameWire (limits : Limits) (input output : List UInt8) (header : Header) : 
 
 /-- An open goal, stated but not proved: one compressed block's result
 (output bytes and successor literal and sequence state) is determined by the
-block limits, the prior state and the block body. It would follow from
-determinacy of `LiteralState.Wire` (whose Huffman tree and FSE weight steps
-already have `TreeDescription.tree_unique` and `FseWeights.emits_unique`) and
-of `CompressedBlock.Huffman.Internal.SequenceWire` (sequence tables and
+block limits, the prior state and the block body. The literal section is
+determinate (`LiteralState.Wire.unique`). What remains is determinacy of
+`CompressedBlock.Huffman.Internal.SequenceWire` (sequence tables and
 execution). `FrameWire.unique_of` reduces frame determinacy to it. -/
 def Task.CompressedBlockDeterminate (profile : TreeDescription.Limits) : Prop :=
   ∀ (limits : CompressedBlock.Limits) (prior : State profile) (body : List UInt8)

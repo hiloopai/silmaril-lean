@@ -75,4 +75,18 @@ theorem Wire.unique_of {limits : Limits} {prior : State limits.tree} {input : Li
     result = result' :=
   Proofs.Formats.Compression.Zstd.Huffman.LiteralState.Unique.wire_unique determinate wire wire'
 
+/-- The chunk obligation holds: every table that `readTable` can produce is
+laid out canonically (`TableWire`), so its code is prefix-free, and the end
+marker fixes each stream's start. -/
+theorem Task.checkedTablesDeterminate (profile : TreeDescription.Limits) :
+    Task.CheckedTablesDeterminate profile :=
+  Proofs.Formats.Compression.Zstd.Huffman.LiteralState.Unique.checkedTablesDeterminate profile
+
+/-- One literal-section step is determined by its limits, prior state and
+input. -/
+theorem Wire.unique {limits : Limits} {prior : State limits.tree} {input : List UInt8}
+    {result result' : Result limits.tree} (wire : Wire limits prior input result)
+    (wire' : Wire limits prior input result') : result = result' :=
+  Wire.unique_of (Task.checkedTablesDeterminate limits.tree) wire wire'
+
 end Silmaril.Formats.Compression.Zstd.Huffman.LiteralState

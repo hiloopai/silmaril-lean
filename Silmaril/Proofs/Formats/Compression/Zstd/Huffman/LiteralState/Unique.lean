@@ -2,6 +2,9 @@ module
 
 public import Silmaril.Formats.Compression.Zstd.Huffman.LiteralState.Defs
 import Init.Omega
+import Silmaril.Formats.Compression.Zstd.Huffman.SingleStream.Thms
+import Silmaril.Formats.Compression.Zstd.ReverseBits.Thms
+import Silmaril.Formats.Compression.Zstd.Huffman.TreeDescription.Thms
 
 public section
 
@@ -248,5 +251,24 @@ theorem wire_unique {limits : LiteralSection.Limits} {prior : LiteralState.State
       subst held'
       obtain ⟨body, description, checked⟩ := prior.provenance _ held
       rw [streams_unique (determinate _ _ _ checked) streams streams']
+
+/-! ## Discharging the chunk obligation -/
+
+/-- Over a canonical table, a stream chunk decodes in at most one way. -/
+theorem chunkDeterminate_of_table {tree : Weights.Tree} {table : SingleStream.Table}
+    (layout : SingleStream.TableWire tree table) : LiteralState.Task.ChunkDeterminate table := by
+  intro chunk out out' wire wire'
+  obtain ⟨_, cursor, start, stream⟩ := wire
+  obtain ⟨_, cursor', start', stream'⟩ := wire'
+  have := ReverseBits.StartWire.unique start start'
+  subst this
+  exact SingleStream.StreamWire.unique_of_table layout stream stream'
+
+/-- Every table that `readTable` can produce decodes chunks in at most one
+way. -/
+theorem checkedTablesDeterminate (profile : TreeDescription.Limits) :
+    LiteralState.Task.CheckedTablesDeterminate profile := by
+  intro body description table read
+  exact chunkDeterminate_of_table (TreeDescription.readTable_sound read).2.2
 
 end Silmaril.Proofs.Formats.Compression.Zstd.Huffman.LiteralState.Unique

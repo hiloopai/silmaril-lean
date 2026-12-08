@@ -71,16 +71,15 @@ inductive Wire (limits : Limits) (prior : State limits.tree) (input : List UInt8
       out.length = part.header.regenerated →
       Wire limits prior input ⟨.raw out, part.header.extent, part.rest, prior⟩
 
-/-- An open goal, stated but not proved: one Huffman stream chunk decodes to
-at most one output under `table`. This needs the canonical table's codes to
-be prefix-free (from `SingleStream.TableWire`) and the reverse-bit start
-marker (`ReverseBits.StartWire`) to be determinate. It fails for arbitrary
-entry lists with repeated codes, so it is only required of checked tables. -/
+/-- One Huffman stream chunk decodes to at most one output under `table`.
+This fails for arbitrary entry lists with repeated codes. It holds for every
+checked table (`Task.checkedTablesDeterminate` in `LiteralState.Thms`). -/
 @[expose] def Task.ChunkDeterminate (table : SingleStream.Table) : Prop :=
   ∀ (chunk : FourStream.Chunk) (out out' : List UInt8),
     FourStream.ChunkWire table chunk out → FourStream.ChunkWire table chunk out' → out = out'
 
-/-- The open goal for every table a new-tree section can install. -/
+/-- Chunk determinacy for every table a new-tree section can install; proved
+as `Task.checkedTablesDeterminate`. -/
 @[expose] def Task.CheckedTablesDeterminate (profile : TreeDescription.Limits) : Prop :=
   ∀ (body : List UInt8) (description : TreeDescription.Prefix) (table : SingleStream.Table),
     TreeDescription.readTable profile body = .ok (description, table) →
