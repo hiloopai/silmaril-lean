@@ -838,7 +838,25 @@ descriptor list are:
 * the buffer-byte and compressed-byte budgets and the frame-work premise,
   as above.
 
-Feather V2 file completeness for the Zstd point is not yet proved.
+The Feather V2 Zstd file reader is complete for its relation
+(`Zstd.readFile_complete`). Every `Zstd.WholeWire` witness is read with
+exactly its table. The witness discharges:
+
+* the index, footer and record framing;
+* every record-level check that `BatchWire` covers.
+
+The remaining premises are the reader guards the relation does not
+mention, collected in `Zstd/Complete/Defs.lean`:
+
+* file level (`SchemaAdmitted`): the rope guard on the Schema message at
+  offset 16, and its schema-name charge, which is computational;
+* per record witness (`RecordAdmitted`):
+  * the rope guards on the record metadata and body;
+  * the declarative buffer-byte and compressed-byte budgets;
+  * the frame-work preflight result, which is computational.
+
+The relation does not mention reader success. Completeness for an arbitrary
+codec collection is not proved.
 
 The mixed per-record-codec point is functional too (`Mixed.WholeWire.unique`,
 `Mixed.RelWith.unique`, `Mixed.Rel.unique`, `Mixed.flatten_unique`). The
