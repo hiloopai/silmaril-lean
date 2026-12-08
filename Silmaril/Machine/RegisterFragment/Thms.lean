@@ -58,6 +58,13 @@ instance : (Frag.toOp (M := M)).Faithful := Frag.toOpFullyFaithful.faithful
 
 variable {N : Type u → Type u} [Functor N] [LawfulFunctor N]
 
+/-- Arrows between propositionally equal fragments are equal when their reindexing and frame
+are. -/
+theorem Frag.Hom.hext {X X' Y Y' : Frag M} (hX : X = X') (hY : Y = Y') (f : X ⟶ Y)
+    (g : X' ⟶ Y') (hr : f.reindex ≍ g.reindex) (hf : f.frame ≍ g.frame) : f ≍ g := by
+  subst hX hY
+  exact heq_of_eq (Frag.hom_ext (eq_of_heq hr) (eq_of_heq hf))
+
 /-- Every arrow out of `X` lands in a pull-back of `X`. -/
 theorem Frag.Hom.eq_pull {X Y : Frag M} (f : X ⟶ Y) : Y = X.pull f.reindex f.frame :=
   congrArg (Frag.mk Y.Inst Y.State) (funext f.sem_eq)

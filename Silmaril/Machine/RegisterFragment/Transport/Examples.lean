@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Machine.RegisterFragment.Transport.Thms
 public import Silmaril.Machine.RegisterFragment.OpControl.Thms
+public import Silmaril.Machine.RegisterFragment.Control.Thms
 
 /-!
 # Examples: relational transport, relators along embeddings, opcode-partial control
@@ -190,6 +191,10 @@ example (L : Relator Option) : (OpCFrag Option)ᵒᵖ ⥤ SimCat L :=
 /-- info: 'Silmaril.Machine.RegisterFragment.CFrag.toOp_comp_forget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms CFrag.toOp_comp_forget
+
+/-- info: 'Silmaril.Machine.RegisterFragment.CFrag.mapEffect_comp_forget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms CFrag.mapEffect_comp_forget
 
 /-- info: 'Silmaril.Machine.RegisterFragment.CFrag.toOpFullyFaithful' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

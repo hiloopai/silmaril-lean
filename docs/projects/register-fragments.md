@@ -298,7 +298,10 @@ depends on its own address (PC-relative branches and loads, `auipc`, a call that
 address), put the PC in the state, for example `State := Regs × Addr`, and read it there.
 
 * `CFrag.forget : CFrag M ⥤ Frag M` drops the address. `CFrag.mapEffect` changes the outcome
-  kind.
+  kind. The two commute: `CFrag.mapEffect_comp_forget` states
+  `CFrag.mapEffect η ⋙ CFrag.forget = CFrag.forget ⋙ Frag.mapEffect η`. This is a functor
+  equality, but the objects agree only by naturality of `η` (`CFrag.forget_mapEffect_obj`),
+  not by `rfl`.
 * `CFrag.reifyObj X : Frag M` stores the output address in a register. The state becomes
   `X.State × X.Addr`, and each step overwrites the address register. **No step reads it**:
   `reifyObj` ignores the incoming address. The register records where control went; it is not
@@ -361,8 +364,7 @@ works through one example of each:
   relation beyond `CFrag.Hom.reifySim`.
 * Joins of whole fragments. Joins are stated for steps on a fixed carrier and for opcode
   tables, not as joins of fragments with reindexing and frames, nor as (co)limits in `Frag M`.
-* `CFrag.mapEffect` is not related to `forget` (they commute only up to naturality of `η`) and
-  `OpFrag.mapEffect` satisfies its functor laws only objectwise.
+* `OpFrag.mapEffect` satisfies its functor laws only objectwise.
 
 ## Checking
 
