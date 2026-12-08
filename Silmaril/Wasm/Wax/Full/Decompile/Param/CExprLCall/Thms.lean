@@ -21,11 +21,12 @@ conditions are `LCFn`'s own fields (`2 + nl < 2 ^ 32`, local indices in range by
 
 **Lowering seam** (`lowerModule_of_task`). Given `Task.lowerLC fs`, the parsed module lowers to
 `multiLowered (lcFns fs)`, the model that `LCallResolve`/`LCallValid` and `LCallWat` start from.
-`Task.lowerLC` is stated, not proved: no lane has claimed it (see #8720).
+`Task.lowerLC` is stated here, not proved; its proof is the lowering lane's claimed
+`Param/LCallLower` (2e134656, see #8720), which states its theorem against the same `lcAst`.
 
-**Not claimed.** The lowering itself; that `lcAst fs` is what `Convert.decompile` returns (there is
-no `LCall` decompile theorem; the shape follows `LFn`'s `lStmts`/`LStmt.wax` and `ktreesAst`'s
-fields); name resolution beyond the re-read spellings; `f()` and other arities inside `LCTree` (the
+**Not claimed.** The lowering itself. **This is not a `Convert.decompile` theorem**: nothing here
+says the decompiler returns `lcAst fs` (there is no `LCall` decompile theorem; the shape follows
+`LFn`'s `lStmts`/`LStmt.wax` and `ktreesAst`'s fields); name resolution beyond the re-read spellings; `f()` and other arities inside `LCTree` (the
 `CExpr` statements accept them, the family does not have them). This is a source round trip up to
 locations, not full grammar coverage.
 -/
