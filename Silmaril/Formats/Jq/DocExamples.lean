@@ -78,9 +78,17 @@ private def rfcDoc : Silmaril.Formats.Json.Tree.Rfc :=
   | .error _ => false
 
 -- Unsupported `jq` 1.8.1 constructs fail explicitly with `ParseError.unsupported`.
-#guard parse "def f: .; f" == .error (.unsupported "function definition (def)")
-#guard parse ".a |= . + 1" == .error (.unsupported "update/assignment operator (|=)")
-#guard parse ".." == .error (.unsupported "recursive descent (..)")
-#guard parse "1 / 2" == .error (.unsupported "division operator (/)")
+#guard match parse "def f: .; f" with
+  | .error (.unsupported "function definition (def)") => true
+  | _ => false
+#guard match parse ".a |= . + 1" with
+  | .error (.unsupported "update/assignment operator (|=)") => true
+  | _ => false
+#guard match parse ".." with
+  | .error (.unsupported "recursive descent (..)") => true
+  | _ => false
+#guard match parse "1 / 2" with
+  | .error (.unsupported "division operator (/)") => true
+  | _ => false
 
 end Silmaril.Formats.Jq.DocExamples
