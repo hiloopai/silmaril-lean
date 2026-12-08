@@ -88,4 +88,27 @@ theorem grammar_body4 : ∃ is, Bridge.toCoreInstrs body4 = .ok is ∧
     simpa [Except.map] using h
   exact ⟨_, rfl, hb ▸ hg⟩
 
+/-- `br_table` with a three-label vector and a default, inside two blocks. -/
+def body5 : List BInstr :=
+  [.block () none [.block () none [.localGet 0, .brTable [0, 1, 1] 0]]]
+
+theorem frag_body5 : Frag.list body5 = true := by decide
+
+/-- The production writer's exact bytes for `body5`. -/
+theorem bytes_body5 : (Binary.run (Binary.expr body5)).map (·.bytes.toList) =
+    .ok [0x02, 0x40, 0x02, 0x40, 0x20, 0, 0x0E, 3, 0, 1, 1, 0, 0x0B, 0x0B, 0x0B] := by
+  kernel_rfl
+
+/-- Those bytes are in the Core expression grammar at `body5`'s projection. -/
+theorem grammar_body5 : ∃ is, Bridge.toCoreInstrs body5 = .ok is ∧
+    Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all
+      [0x02, 0x40, 0x02, 0x40, 0x20, 0, 0x0E, 3, 0, 1, 1, 0, 0x0B, 0x0B, 0x0B] is := by
+  obtain ⟨b, he, hg⟩ := expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all) (is := _) frag_body5 rfl
+  have hb : b = [0x02, 0x40, 0x02, 0x40, 0x20, 0, 0x0E, 3, 0, 1, 1, 0, 0x0B, 0x0B, 0x0B] := by
+    have h := bytes_body5
+    unfold Binary.run at h
+    rw [he {}] at h
+    simpa [Except.map] using h
+  exact ⟨_, rfl, hb ▸ hg⟩
+
 end Silmaril.Wasm.Wax.Full.Binary.CoreGrammar.Tests

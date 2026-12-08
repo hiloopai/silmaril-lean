@@ -202,6 +202,22 @@ theorem idx_instr {F : Forms} {k : Silmaril.Wasm.IndexKind} {op : Nat} {w w' : S
   obtain ⟨he, hi⟩ := idx_case (w' := w') h
   exact ⟨_, emits_bind (emits_byte op) he, hg hi⟩
 
+/-- A successfully projected label vector: the writer's `u32`s and the Core `Index` sequence. -/
+theorem labels_case : ∀ {ls : List Nat} {ys : List Silmaril.Wasm.LabelIdx},
+    Bridge.mapRes (Bridge.toCoreIdx "label") ls = .ok ys →
+      ∃ b, Emits (ls.forM fun x => Binary.u32 x "label") b ∧
+        Silmaril.Wasm.Binary.Seq Silmaril.Wasm.Binary.Index b ys ∧ ys.length = ls.length
+  | [], ys, h => by
+    cases h
+    exact ⟨[], by simp only [List.forM]; exact emits_pure, .nil, rfl⟩
+  | x :: xs, ys, h => by
+    simp only [Bridge.mapRes] at h
+    obtain ⟨y, ys', hy, hys, rfl⟩ := bind_ok2 h
+    obtain ⟨he, hi⟩ := idx_case (w' := "label") hy
+    obtain ⟨b, hb, hs, hl⟩ := labels_case hys
+    exact ⟨uleb x ++ b, by simp only [List.forM]; exact emits_bind he hb, .cons hi hs,
+      by simp [hl]⟩
+
 open Silmaril.Wasm.Binary.Core in
 mutual
 
@@ -283,6 +299,16 @@ theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
   | .returnCall x, _, ci, h => by
     obtain ⟨y, hy, rfl⟩ := bind_ok1 h
     simp only [Binary.instr]; exact idx_instr hy .returnCall
+  | .brTable ls d, hf, ci, h => by
+    simp only [Frag.instr, decide_eq_true_eq] at hf
+    obtain ⟨ys, y, hys, hy, rfl⟩ := bind_ok2 h
+    obtain ⟨b, hb, hs, hl⟩ := labels_case hys
+    obtain ⟨he, hi⟩ := idx_case (w' := "label") hy
+    refine ⟨[0x0E] ++ (uleb ls.length ++ b) ++ uleb d, ?_,
+      .brTable (.mk (by rw [hl]; exact Bridge.uleb_U32 hf) hs) hi⟩
+    simp only [Binary.instr, Binary.vec]
+    simpa [List.append_assoc] using
+      emits_bind (emits_byte 0x0E) (emits_bind (emits_bind (emits_u32 _ hf) hb) he)
   | .select none, _, ci, h => by
     cases h; exact ⟨[0x1B], by simp only [Binary.instr]; exact emits_byte 0x1B, .plain .rx1B⟩
   | .i32WrapI64, _, ci, h => by
@@ -351,7 +377,6 @@ theorem instr_core {F : Forms} : ∀ (i : BInstr), Frag.instr i = true →
   | .resumeThrow _ _ _, hf, _, _
   | .resumeThrowRef _ _, hf, _, _
   | .switch _ _, hf, _, _
-  | .brTable _ _, hf, _, _
   | .brOnNull _, hf, _, _
   | .brOnNonNull _, hf, _, _
   | .brOnCast _ _ _, hf, _, _

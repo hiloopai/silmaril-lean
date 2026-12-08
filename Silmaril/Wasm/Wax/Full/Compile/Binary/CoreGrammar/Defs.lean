@@ -10,6 +10,7 @@ public import Silmaril.Wasm.Wax.Full.Compile.Binary.Encode.Defs
 Wax writer's bytes are in the Core binary grammar at the instruction's bridge projection:
 * local and global variable access;
 * `br`, `br_if`, `call` and `return_call`;
+* `br_table`, when its label vector's length fits the writer's `u32`;
 * untyped `select`, and the conversions `i32.wrap_i64`, `i64.extend_i32_s/u`,
   `f32.demote_f64` and `f64.promote_f32`;
 * `nop`, `unreachable`, `drop` and `return`;
@@ -45,6 +46,7 @@ def Frag.instr : BInstr → Bool
   | .localGet _ | .localSet _ | .localTee _ | .globalGet _ | .globalSet _ => true
   | .br _ | .brIf _ | .call _ | .returnCall _ => true
   | .select none => true
+  | .brTable ls _ => decide (ls.length < 2 ^ 32)
   | .i32WrapI64 | .i64ExtendI32 _ | .f32DemoteF64 | .f64PromoteF32 => true
   | .nop | .unreachable | .drop | .return => true
   | .const _ => true
