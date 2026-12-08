@@ -2,15 +2,18 @@ module
 
 public import Silmaril.Formats.Parser.Defs
 public import Silmaril.Formats.Dasl.Masl.Tile
-public import Silmaril.Parse.Html.Defs
 public import Silmaril.Semantics.WebTiles.Defs
 
 /-!
 # Web Tiles parser adapters
 
-This module composes the relational parser interface with the MASL Bundle Mode and the bounded
-HTML parser. Resource acquisition is an explicit caller-supplied CID lookup. No CAR, AT, or CID
-integrity implementation is hidden behind this boundary.
+This module composes the relational parser interface with the MASL Bundle Mode. Resource
+acquisition is an explicit caller-supplied CID lookup. No CAR, AT, or CID integrity
+implementation is hidden behind this boundary.
+
+The HTML instance (`htmlResourceParser`, `htmlParserObj`) is in the `Markup` leaf region
+(`Silmaril.Markup.WebTiles`, `Silmaril.Markup.Html`): the bounded HTML parser is in `Parse`,
+which `Formats` does not import.
 -/
 
 @[expose] public section
@@ -118,13 +121,5 @@ def adaptResource {Ast : Type u} (mode : ResourceMode Ast) (resource : RawResour
         | none => .error (.parseFailed resource.declaration.path parser.mediaType)
       else .error (.mediaTypeMismatch resource.declaration.path (some parser.mediaType)
         resource.mediaType)
-
-def htmlResourceParser : TypedResourceParser Silmaril.Parse.Html.Document :=
-  { mediaType := "text/html"
-    parse := Silmaril.Parse.Html.parse? }
-
-def htmlParserObj : ParserObj where
-  AST := Silmaril.Parse.Html.Document
-  parse := ofPartial Silmaril.Parse.Html.parse?
 
 end Silmaril.Formats.WebTiles

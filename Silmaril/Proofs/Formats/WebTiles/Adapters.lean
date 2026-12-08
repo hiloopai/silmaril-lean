@@ -16,10 +16,6 @@ theorem raw_parser_functional (lookup : ResourceLookup) :
     Functional (rawParserObj lookup).parse := by
   exact partial_functional (fun bytes => (parseRawTile lookup bytes).toOption)
 
-theorem html_parser_functional :
-    Functional htmlParserObj.parse := by
-  exact partial_functional Silmaril.Parse.Html.parse?
-
 theorem typed_failure_is_rejection {Ast : Type u}
     (parser : TypedResourceParser Ast) (resource : RawResource)
     (hmedia : resource.mediaType = some parser.mediaType)

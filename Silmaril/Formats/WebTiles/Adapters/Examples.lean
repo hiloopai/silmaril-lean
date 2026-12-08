@@ -53,15 +53,11 @@ def fixtureRawResource : RawResource :=
     bytes := fixtureHtml
     mediaType := some "text/html" }
 
-#guard (adaptResource (.parseTyped htmlResourceParser) fixtureRawResource).isOk
-#guard (adaptResource (.preserveRaw : ResourceMode Silmaril.Parse.Html.Document)
-    fixtureRawResource).isOk
+#guard (adaptResource (.preserveRaw : ResourceMode Unit) fixtureRawResource).isOk
 
 def malformedHtmlResource : RawResource :=
   { fixtureRawResource with bytes := "<main>".toUTF8.data.toList }
 
-#guard match adaptResource (.parseTyped htmlResourceParser) malformedHtmlResource with
-  | .error _ => true
-  | .ok _ => false
+-- The typed HTML checks over these fixtures are in `Silmaril.Markup.WebTiles.Examples`.
 
 end Silmaril.Formats.WebTiles
