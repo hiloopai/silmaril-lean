@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Wax.Full.Compile.Binary.MultiFnFrame.Thms
 public import Silmaril.Wasm.Verify.Kernel.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Binary.Decode.Readback.Thms
+public import Silmaril.Wasm.Wax.Full.Compile.Binary.CoreGrammar.Thms
 
 @[expose] public section
 
@@ -15,8 +16,11 @@ The payload `P3` has two types (`[i32] → [i32]` and `[] → [i64]`), three fun
   module with several functions and declared locals.
 * `moduleBytes_P3`: the general writer equation `moduleBytes_shell` at `P3`, and `shellBytes_P3`
   lists the bytes.
-* `decodeModule_P3`: the certified decoder returns exactly the bridged module. This is checked by
-  the kernel, independently of the general `shell_encodes`. -/
+* `decodeModule_P3`: the certified decoder returns exactly the bridged module `m3`. This is
+  checked by the kernel, independently of the general theorems.
+* `encodes_P3`, `decode_moduleBytes_P3`: the general `shell_encodes` and
+  `decode_moduleBytes_shell` at `P3`. The per-body grammar premise comes from the public
+  `CoreGrammar.expr_core` (#9842); determinism of `Emits` identifies its bytes with `bb`. -/
 
 namespace Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame.Tests
 
@@ -135,5 +139,52 @@ theorem toCoreModule_P3 : (Bridge.toCoreModule P3).map Prod.fst = .ok m3 := by
 
 theorem decodeModule_P3 : Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨bytes3.toArray⟩ = .ok m3 := by
   kernel_rfl
+
+theorem toCoreModule_P3' : Bridge.toCoreModule P3 = .ok (m3, { tableInit := [] }) := by
+  kernel_rfl
+
+/-- Two byte strings emitted by the same writer step are equal. -/
+theorem emits_det {e : Binary.Enc Unit} {b₁ b₂ : List UInt8} (h₁ : Binary.Decode.Emits e b₁)
+    (h₂ : Binary.Decode.Emits e b₂) : b₁ = b₂ := by
+  have h := (h₁ {}).symm.trans (h₂ {})
+  simpa using h
+
+/-- The per-body grammar premise, from the public `CoreGrammar.expr_core`. -/
+theorem body_core : ∀ e, Bridge.toCoreInstrs body = .ok e →
+    Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all bb e := by
+  intro e h
+  obtain ⟨b, he, hg⟩ := CoreGrammar.expr_core (F := Silmaril.Wasm.Binary.Core.Forms.all)
+    (l := body) (by decide) h
+  exact emits_det he emits_body ▸ hg
+
+theorem hb_P3 : List.Forall₂ (fun c bb' => ∀ e, Bridge.toCoreInstrs c.body = .ok e →
+    Silmaril.Wasm.Binary.Core.Expr Silmaril.Wasm.Binary.Core.Forms.all bb' e) P3.code [bb, bb, bb] :=
+  .cons body_core (.cons body_core (.cons body_core .nil))
+
+theorem hd_P3 : ∀ f ∈ m3.funcs, Silmaril.Wasm.Binary.Core.Expr.dataIdxs f.body = [] := by
+  have h : m3.funcs.all (fun f => (Silmaril.Wasm.Binary.Core.Expr.dataIdxs f.body).isEmpty) = true := by
+    kernel_rfl
+  intro f hf
+  exact List.isEmpty_iff.mp (List.all_eq_true.mp h f hf)
+
+theorem hmax_P3 : ∀ c ∈ P3.code, c.locals.length ≤ Silmaril.Wasm.Binary.Core.Decode.maxLocals := by
+  intro c hc
+  simp only [P3, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl <;> decide
+
+/-- The general Core grammar theorem at `P3`. -/
+theorem encodes_P3 : Silmaril.Wasm.Binary.Core.Encodes bytes3 m3 := by
+  rw [← shellBytes_P3]
+  exact shell_encodes shell_P3 fits_P3 toCoreModule_P3' hb_P3 hd_P3
+
+/-- The general writer-to-decoder theorem at `P3`. -/
+theorem decode_moduleBytes_P3 :
+    Silmaril.Wasm.Binary.Core.Decode.decodeModule ⟨bytes3.toArray⟩ = .ok m3 := by
+  refine decode_moduleBytes_shell shell_P3
+    (.cons emits_body (.cons emits_body (.cons emits_body .nil))) ?_ fits_P3 toCoreModule_P3' hb_P3
+    hd_P3 hmax_P3 moduleBytes_P3
+  intro c hc
+  simp only [P3, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl <;> exact ⟨by kernel_rfl, by kernel_rfl⟩
 
 end Silmaril.Wasm.Wax.Full.Binary.MultiFnFrame.Tests

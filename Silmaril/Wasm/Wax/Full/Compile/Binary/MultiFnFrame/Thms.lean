@@ -24,8 +24,11 @@ name length, entry size and section size below `2 ^ 32`. The decoder's local lim
 2. **Core grammar** (`shell_encodes`): when `Bridge.toCoreModule P = .ok (m, L)`, the frame is in
    `Binary.Core.Encodes` at `m`, provided each body's bytes are in the Core expression grammar
    at its bridged instructions and no body mentions a data index. Indices are written with the
-   signed writer, so they are generally not the minimal `u32` encoding. The grammar's `U32`
-   accepts them anyway (any LEB128 of at most five bytes).
+   signed writer (`sleb`), so they are generally not the minimal `u32` encoding (64 is written
+   `[0xC0, 0x00]`). The grammar's `U32` is not just a length bound. It also requires the encoding
+   to terminate within five bytes, with the final byte's unused high bits zero, and to denote the
+   index. The proof module's `sleb_U32` proves all of this for the signed writer on every
+   `n < 2 ^ 32`.
 3. **Read-back** (`decode_shell`, `decode_moduleBytes_shell`): the certified Core decoder returns
    exactly `m` on those bytes, and therefore on whatever `Binary.moduleBytes P` returns.
 
