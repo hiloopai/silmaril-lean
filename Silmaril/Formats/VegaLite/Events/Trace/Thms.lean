@@ -140,4 +140,25 @@ theorem evalStream_empty_of (h : Task.evalStream_empty) {P : Type}
     (evalStream stream (EventTrace.empty (P := P)) evalFilter).deliveries = [] :=
   h P stream evalFilter
 
+/-! ## Consume guard: timer events are not DOM-sourced -/
+
+/-- Timer events are not DOM-sourced: they are synthetic objects with no
+`preventDefault` / `stopPropagation` interface.
+
+This is the structural reason why `evalStreamWith` with `consumeGuard = true`
+skips `ConsumeEffect` generation for timer-sourced events. -/
+theorem isDOMSourced_timer {P : Type} (evt : RawEvent P)
+    (h : evt.eventType = .timer) :
+    evt.isDOMSourced = false := by
+  simp [RawEvent.isDOMSourced, h]
+
+/-- All non-timer event types are DOM-sourced. -/
+theorem isDOMSourced_nonTimer {P : Type} (evt : RawEvent P)
+    (h : evt.eventType ≠ .timer) :
+    evt.isDOMSourced = true := by
+  unfold RawEvent.isDOMSourced
+  split
+  · exact absurd ‹_› h
+  · rfl
+
 end Silmaril.Formats.VegaLite.Events.Trace
