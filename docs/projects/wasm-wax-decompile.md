@@ -2206,6 +2206,38 @@ The open work is to get those fixed points:
 * **Outside the decoder and AST.** Names and other custom sections, threads, stack switching, and
   the other features listed under *What the target decoder and AST do not cover*.
 
+### One immutable `i64` constant global (`GlobalConstI64*`)
+
+`gConstI64 b` is the `i64` twin of `gConstI32 b`: one `() → i64` type, one immutable `i64`
+global initialized by `i64.const b`, and one exported `run` whose body is `global.get 0`. For
+every `b : BitVec 64` (both signs, the signed minimum included) and with **no premise**, in
+particular no fuel premise:
+* `gConstI64_pipeline`: production `RoundTrip.pipeline (gConstI64 b) = .ok (gConstI64 b)`;
+* `bytesClosed_gConstI64` (`bytesClosed_of_pipeline` on that fixed point) and
+  `gConstI64_bytesClosed_encoded`: the encoder returns some `bs`, and every decoder-accepted
+  encoding goes through decompile, render, parse and `compileCore` back to the module,
+  re-encodes to exactly `.ok bs`, and has `canonical? = some bs`;
+* `gConstI64_bytes_roundTrip`: the encoder's own bytes, with every stage named.
+
+The decompiled initializer is the unascribed literal, `const g_0: i64 = <digits>;`, as for
+`i32`; the text differs from the `i32` one only in the two type names. The stages are:
+* `Param/GlobalConstI64/Thms`: decompile, encoder success, byte entry, render, parse and the
+  located source prefix (`sourcePrefix_gConstI64_located`);
+* `LexInt/GConstI64/Thms`: production `lex` of the rendered text. The `i32` chunk-step lemmas
+  are reused;
+* `Param/GlobalConstI64Lower/Thms`: checked elaboration of the initializer against `i64`, the
+  `.global` step at `i64` (`lowerField_global_i64`), the body `g_0` against `() → i64`, both
+  field passes, `lowerModuleAll`, and `resolveToCore`;
+* `Param/GlobalConstI64RoundTrip/Thms`: the compositions above. `Tests` checks the statements,
+  including at `±2⁶³`-range values, and that a non-canonical encoding of `gConstI64 42`
+  (canonical bytes plus an empty custom section) has the canonical bytes as its `canonical?`.
+
+The only step that differs in kind from `i32` is elaboration: a magnitude above `0xFFFFFFFF`
+is a `.largeInt` literal, not `.number`, and `check` settles both to `i64`. Not covered:
+mutable, untyped or exported globals, `f32`/`f64` globals, and initializers other than one
+literal. The instance lives in `GlobalConstI64RoundTrip`, not `Param.PipelineBytes`; the two
+modules can be imported together.
+
 ## Input stage
 
 `Input.ofModule` and `Input.ofBytes` define what the decompiler accepts. Their errors are separate:
