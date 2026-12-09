@@ -7,9 +7,21 @@ branch to the middle of a block is a simple way for that converse to fail.
 
 ## From instruction names to paths
 
-An [instruction family][arch] selects operation keys, including operands.
-Joining families adds supported keys. It gives no execution order. A **decoded
-occurrence** adds an image, an instruction start (PC), a decoded key and a
+Write `Family Key Op := Key → Op` for a family of operations.
+
+- An [instruction family][arch] maps each `InstId` (including operands) to
+  a step `State → M State`.
+- A proposed block family maps each `BlockId` to a checked path expansion,
+  which defines an operation on admitted entry states. If state or exit
+  types vary by key, use `Op : Key → Type` and `(k : Key) → Op k`.
+
+For partial support, use `PMap Key Op` or restrict the key type to supported
+keys, as in [`Arch.familyMap` and `Arch.restrict`][families]. An unsupported
+key has no operation to dispatch. A supported step may block, fault or
+exhibit undefined behavior (UB). Joining compatible families combines their
+supported keys without specifying an execution order.
+
+A **decoded occurrence** adds an image, an instruction start (PC), a decoded key and a
 length. Two occurrences of the same key can have different successors.
 [`CFrag`][control] returns a next address, but even its reified address
 register does not select the next instruction. Supply a dispatch rule that
@@ -19,8 +31,10 @@ Give a block a nonempty ordered path of occurrences, an entry and typed normal
 exits. A port at label `ℓ` carries a state with `pc = ℓ` satisfying the
 port's invariant. For multiple entries, index the allowed paths by entry.
 Within a straight-line path, continue only on successful retirement to the
-expected fallthrough PC and prove the next entry invariant. Route other transfers to
-declared exits or reject the block certificate. A fault or stop returns the
+expected fallthrough PC and prove the next entry invariant. Normal fallthrough
+may resume at the next instruction or an admitted suffix. Grouping instructions
+into a block does not make the whole path atomic. Route other transfers to declared
+exits or reject the block certificate. A fault or stop returns the
 observations of the executed prefix and the terminal outcome, with only the
 state information promised by the machine. Never run the remaining suffix.
 
@@ -133,6 +147,7 @@ or fairness. These categorical laws and the path comparison remain to be
 formalized.
 
 [arch]: arch-fragments.md#the-generic-api
+[families]: ../../../Silmaril/Machine/ArchFragment/Arch/Defs.lean
 [control]: ../../../Silmaril/Machine/RegisterFragment/Control/Defs.lean
 [block]: ../../../Silmaril/Machine/Block.lean
 [rv]: ../../../Silmaril/Machine/ArchFragment/RiscV/Thms.lean
