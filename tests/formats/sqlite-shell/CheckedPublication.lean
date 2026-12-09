@@ -91,6 +91,16 @@ private def checkCreation (path : FilePath) : IO Unit := do
   let .installed ← p.publish bytes | throw (IO.userError "creation retry failed")
   check ((← IO.FS.readBinFile path) == bytes) "wrong image on retry"
 
+-- Run as a user without permission to override file access checks.
+private def checkReadOnly (path : FilePath) : IO Unit := do
+  let bytes := image 512 3
+  IO.FS.writeBinFile path bytes
+  IO.setAccessRights path { user := { read := true } }
+  let (original, p) ← connect path
+  check (original == some bytes) "read-only open failed"
+  let .refused _ ← p.publish (image 512 4) | throw (IO.userError "read-only install")
+  check ((← IO.FS.readBinFile path) == bytes) "changed read-only target"
+
 private def checkObserverFailure (path : FilePath) : IO Unit := do
   let bytes := image 512 3
   let (_, p) ← connect path (some fun
@@ -106,8 +116,9 @@ public def main (args : List String) : IO Unit := IO.FS.withTempDir fun d => do
   | [] =>
     checkGate (d / "db")
     checkObserverFailure (d / "other")
+  | ["--readonly"] => checkReadOnly (d / "db")
   | ["--enosys"] => checkCreation (d / "db")
   | ["--eio"] => checkUnknown (d / "db") false
   | ["--cleanup"] => checkUnknown (d / "db") true
-  | _ => throw (IO.userError "expected no arguments, --enosys, --eio or --cleanup")
+  | _ => throw (IO.userError "expected no arguments, --readonly, --enosys, --eio or --cleanup")
   IO.println "Checked publication passed."
