@@ -212,6 +212,47 @@ private def checkLabels (obj : Json) : Except String Unit := do
   for (key, _) in ← items obj do
     unless key.toNat?.map toString == some key do throw s!"noncanonical label {key}"
 
+/-- The JSON gives no width on a phi. Follow every input of a *read* phi
+    back to its defining assignments or ABI arguments. Ignore cycles already
+    visited, but require at least one concrete origin. Dead phis may transport
+    undefined or mixed-width values without observing them. -/
+private def checkWidths (blocks : Array SsaBlock) (params : Array Json) : Except String Unit := do
+  let mut defs : Std.HashMap String Nat := {}
+  for p in params do defs := defs.insert (← str p) 64
+  let mut joins : Std.HashMap String (List String) := {}
+  let mut edgeCount := 0
+  for b in blocks do
+    for (name, phi) in ← items b.phis do
+      let inputs ← (← items phi).mapM fun (_, j) => str j
+      joins := joins.insert name inputs
+      edgeCount := edgeCount + inputs.length
+    for j in b.body do
+      let (op, size) ← opSize j
+      if op == "SET_VAR_SSA" then
+        defs := defs.insert (← str (← atJ j 2)) (scalarWidth size)
+  for b in blocks do
+    for stmt in b.body do
+      checkNodes stmt fun op j => do
+        unless op == "VAR_SSA" || op == "VAR_SSA_FIELD" do return
+        let name ← str (← atJ j 2)
+        let width := scalarWidth (← nat (← atJ j 1))
+        let mut work := [name]
+        let mut seen := []
+        let mut concrete := false
+        for _ in [:edgeCount + 1] do
+          let x :: xs := work | break
+          work := xs
+          if seen.contains x then continue
+          seen := x :: seen
+          if let some inputs := joins[x]? then
+            work := inputs ++ work
+          else
+            let some bits := defs[x]? | throw s!"unbound SSA input {x} for {name}"
+            unless (if op == "VAR_SSA" then bits == width else bits >= width) do
+              throw s!"SSA read width mismatch for {name} from {x}"
+            concrete := true
+        unless concrete && work.isEmpty do throw s!"unresolved SSA width for {name}"
+
 /-- Memory versions are single-image annotations in this profile. Require
     exact phi shape, then check the current version at all reads, writes,
     joins and tail transfers before forgetting the annotations. -/
@@ -228,10 +269,11 @@ private def cfg (env : ImportEnv) (il : Json) : ImportM (List Nat × Array Basic
       liftM (checkLabels inputs)
   liftM (validateSSA blocks)
   let params ← liftM (arr (← liftM (field il "params")))
-  let params ← params.toList.mapM fun j => do
+  let ids ← params.toList.mapM fun j => do
     let name ← liftM (str j)
     unless name.endsWith "#0" do throw "expected incoming SSA parameter"
     ssaSlot name
+  liftM (checkWidths blocks params)
   let frame ← slot "rsp"
   let decoded ← blocks.mapM fun b => do
     let phis ← (← liftM (items b.phis)).mapM fun (name, incoming) => do
@@ -242,7 +284,7 @@ private def cfg (env : ImportEnv) (il : Json) : ImportM (List Nat × Array Basic
     let some last := b.body.back? | throw "empty SSA block"
     let body ← b.body.pop.toList.mapM (instruction env)
     return (⟨b.label, phis, body, ← terminator env last⟩ : Basic)
-  return (params ++ [frame], decoded)
+  return (ids ++ [frame], decoded)
 
 /-- Some dead phi inputs are incoming version-zero variables with no ABI
     binding. Propagate their undefined value until overwritten or observed. -/

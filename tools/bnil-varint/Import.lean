@@ -100,11 +100,26 @@ def slice (id offset width : Nat) : Expr :=
 
 abbrev ExprM := StateT (Array Stmt) ImportM
 
-partial def expression (env : ImportEnv) (j : Json) : ExprM Expr := do
+/-- Recursive operand lookup carries the strict subtree proof. Like `atJ`,
+    it reports malformed arrays and missing operands to the caller. -/
+def child (j : Json) (i : Nat) : Except String { x : Json // sizeOf x < sizeOf j } :=
+  match j with
+  | .arr a =>
+    match h : a[i]? with
+    | some x => .ok ⟨x, by
+        have := Array.sizeOf_lt_of_mem (Array.mem_of_getElem? h)
+        simp
+        omega⟩
+    | none => .error s!"index out of bounds: {i}"
+  | _ => .error "array expected"
+
+def expression (env : ImportEnv) (j : Json) : ExprM Expr := do
   let (op, size) ← liftM (tierOpcode env.tier j)
   let bits := scalarWidth size
   let arg i := liftM (atJ j i)
-  let operand i := do expression env (← arg i)
+  let operand i := do
+    let sub ← liftM (child j i)
+    expression env sub.val
   match op with
   | "CONST" | "CONST_PTR" => return .literal bits (← liftM (number (← arg 2)))
   | "REG" =>
@@ -139,6 +154,8 @@ partial def expression (env : ImportEnv) (j : Json) : ExprM Expr := do
       throw s!"inconsistent operand widths in {op}: {lhs.width} and {rhs.width}"
     unless bin.comparison || lhs.width == bits do throw s!"inconsistent output width in {op}"
     return .binary bin lhs rhs
+termination_by sizeOf j
+decreasing_by exact sub.property
 
 def lowerExpr (env : ImportEnv) (j : Json) : ImportM (Expr × Array Stmt) :=
   (expression env j).run #[]
@@ -223,15 +240,26 @@ def readBlocks (j : Json) : Except String (Array SsaBlock) := do
 def edges (j : Json) : Except String (List (Nat × Json)) := do
   (← items j).mapM fun (label, value) => return (← parseLabel label, value)
 
-partial def validateReads (node : Json) (current : Nat) : Except String Unit := do
-  if let .ok values := arr node then
-    if let .ok op := str (values[0]?.getD .null) then
-      if ["LOAD_SSA", "VAR_ALIASED"].contains op then
-        let version ← nat (← atJ node 3)
-        unless version == current do
-          throw s!"read uses memory version {version} but current version is {current}"
-    for value in values do
-      validateReads value current
+/-- Visit all exported operations, descending through operand lists as well
+    as instruction nodes. JSON object fields are outside the operand grammar. -/
+def checkNodes (node : Json) (check : String → Json → Except String Unit) :
+    Except String Unit := do
+  if let .arr values := node then
+    if let .ok op := str (values[0]?.getD .null) then check op node
+    for _h : value in values do
+      checkNodes value check
+termination_by sizeOf node
+decreasing_by
+  have := Array.sizeOf_lt_of_mem _h
+  simp_all
+  omega
+
+def validateReads (node : Json) (current : Nat) : Except String Unit :=
+  checkNodes node fun op j => do
+    if ["LOAD_SSA", "VAR_ALIASED"].contains op then
+      let version ← nat (← atJ j 3)
+      unless version == current do
+        throw s!"read uses memory version {version} but current version is {current}"
 
 def checkMemBody (block : SsaBlock) (incoming : Nat) : Except String Nat := do
   let mut current := incoming

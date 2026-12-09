@@ -109,8 +109,12 @@ private def mutations (root : Lean.Json) : Except String Unit := do
   for tier in [Tier.mlilSSA, .hlilSSA] do
     reject tier root r#"["LOAD_SSA",1,["VAR_SSA",8,"1729382257020370944#0"],0]"#
       r#"["LOAD_SSA",1,["VAR_SSA",8,"1729382257020370944#0"],99]"# "read uses memory version"
+    reject tier root r#"["VAR_SSA",4,"1729382257013030916#3"]"#
+      r#"["VAR_SSA",8,"1729382257013030916#3"]"# "SSA read width mismatch"
     reject tier root r#""params":["1729382257020370944#0"]"# r#""params":["$load1"]"#
       "incoming SSA parameter"
+  reject .llil root r#"["LSR",8,["REG",8,"rdi"],["CONST",1,7]]"#
+    r#"["LSR",8,["REG",8,"rdi"],["CONST",1,64]]"# "shift count out of range"
   reject .mlilSSA root r#""memory_phi":[2,{"3":1,"35":3}]"#
     r#""memory_phi":[2,{"3":3,"35":1}]"# "wrong incoming memory version"
 
