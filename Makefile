@@ -91,6 +91,7 @@ CHECK_TARGETS += +Silmaril.Wasm.Link.Relational.Checks +Silmaril.Wasm.Link.JcoRe
 CHECK_TARGETS += PEGIRBridgeTests PEGForwardCFGTests
 CHECK_TARGETS += DuoidalTests
 CHECK_TARGETS += +Silmaril.Semantics.MaurerExamples.Tests
+CHECK_TARGETS += +Silmaril.Semantics.MaurerControl.Audits
 CHECK_TARGETS += BLCTuringExperiment
 CHECK_TARGETS += PeggyDialectTests
 CHECK_TARGETS += PeggyEggTests PeggySimpleValidationTests

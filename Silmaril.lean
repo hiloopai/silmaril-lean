@@ -105,6 +105,7 @@ public import Silmaril.Semantics.Accept.Thms
 public import Silmaril.Semantics.Acceptors.Thms
 public import Silmaril.Semantics.Behaviour.Thms
 public import Silmaril.Semantics.Categories.Thms
+public import Silmaril.Semantics.MaurerControl.Thms
 public import Silmaril.Semantics.MaurerExamples.Thms
 public import Silmaril.Semantics.Elgot.Thms
 public import Silmaril.Semantics.ElgotMonads.Thms
