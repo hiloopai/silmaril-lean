@@ -1,0 +1,4 @@
+// Rejects an alignment larger than the natural alignment of the access.
+memory m: i32 [1];
+#[export = "f"]
+fn f(p: i32) -> i32 { m.load32(p, align: 8) }

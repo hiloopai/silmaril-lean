@@ -1,0 +1,65 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -573,6 +573,31 @@
+         | _,_,[a;z] when !co_sign && op e Z3enums.OP_LE && co_operand a && numeral_is 0 z ->
+             Some ("co-clock-le-zero",a,z)
+         | _ -> None in
++      let pnvi_index = ref false in
++      let pnvi_index_head = lazy (match List.nth_opt p.queue 406 with
++        | Some r -> (match eq r with
++          | Some (a,_) -> (match Datatype.get_accessors (Expr.get_sort a) with
++              | [[d]] -> Some d | _ -> None)
++          | _ -> None)
++        | _ -> None) in
++      let pnvi_index_args e =
++        let index x = base_has x && op x Z3enums.OP_DT_ACCESSOR &&
++          Sort.equal (Expr.get_sort x) integer_sort && (match Lazy.force pnvi_index_head with
++            | Some d -> FuncDecl.equal d (Expr.get_func_decl x) | _ -> false) in
++        let mul x = match Expr.get_args x with
++          | [m;y] when op x Z3enums.OP_MUL && numeral_is (-1) m && index y -> Some (m,y)
++          | _ -> None in
++        let add x = match Expr.get_args x with
++          | [a;b] when op x Z3enums.OP_ADD && index a && Stdlib.Option.is_some (mul b) -> Some (a,b)
++          | _ -> None in
++        if not !pnvi_index then None else match mul e, add e, Expr.get_args e with
++        | Some (a,b),_,_ -> Some ("pnvi-index-mul",a,b)
++        | _,Some (a,b),_ -> Some ("pnvi-index-add",a,b)
++        | _,_,[d;z] when numeral_is 0 z && Stdlib.Option.is_some (add d) ->
++            if op e Z3enums.OP_LE then Some ("pnvi-index-le",d,z)
++            else if op e Z3enums.OP_GE then Some ("pnvi-index-ge",d,z) else None
++        | _ -> None in
++      let linear_args e = match co_args e with None -> pnvi_index_args e | r -> r in
+       let bool_congr = ref (Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_BOOL_CONGR" = Some "1") in
+       let structural = ref false in
+       let bool_congr_args c =
+@@ -672,7 +697,7 @@
+         else None in
+       let rec representable e = base_has e || proof_null e || Stdlib.Option.is_some (proof_getter e) ||
+         Stdlib.Option.is_some (event_tester e) || Stdlib.Option.is_some (clock_args Z3enums.OP_LE e) ||
+-        Stdlib.Option.is_some (co_args e) ||
++        Stdlib.Option.is_some (linear_args e) ||
+         Boolean.is_bool e && (match eq e with
+         | Some (l,r) -> if !scope then representable l && representable r else base_has l && base_has r
+         | None -> Stdlib.Option.is_some (connective e) && List.for_all representable (Expr.get_args e)) in
+@@ -682,7 +707,7 @@
+           | Some (k,x) when Expr.equal x e -> k
+           | None ->
+               let tag, children = if proof_null e then "pnvi-null", [] else
+-                match event_tester e, clock_args Z3enums.OP_LE e, co_args e with
++                match event_tester e, clock_args Z3enums.OP_LE e, linear_args e with
+                 | Some (i,x), _, _ -> "event-test", [i;term x]
+                 | _, Some (l,r), _ -> let x = term l in let y = term r in "clock-le", [x;y]
+                 | _, _, Some (tag,l,r) -> let x = term l in let y = term r in tag, [x;y]
+@@ -1007,7 +1032,11 @@
+                      select 132;
+                      if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_CO_CLOCK_131" = Some "1" then begin
+                        co_join := true;
+-                       select 131
++                       select 131;
++                       if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_83" = Some "1" then begin
++                         pnvi_index := true;
++                         List.iter select [83;88;90;92;82]
++                       end
+                      end
+                    end
+                  end

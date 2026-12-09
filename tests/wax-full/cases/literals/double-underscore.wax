@@ -1,0 +1,2 @@
+// Digit separators must sit between digits: 1__0 is not a literal.
+#[export = "f"] fn f() -> i32 { 1__0; }

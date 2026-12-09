@@ -167,7 +167,7 @@ private theorem positional_total (varargs : Option Binding) (caller : State) (bo
   | none =>
     exact ⟨bound.named, caller, .ordinary _ _, ⟨rfl, fun _ _ _ h => h⟩, rfl, rfl⟩
   | some slot =>
-    let key := (bound.surplusPositional.mapM fun value => (caller.keyOf value).toOption).map
+    let key := (bound.surplusPositional.mapM caller.tupleFieldKey).map
       (fun parts => .openTuple :: parts.flatten ++ [.closeTuple])
     let packed : State := {caller with heap := caller.heap.push ⟨.tuple bound.surplusPositional key, false⟩}
     have allocated : allocateTuple bound.surplusPositional caller = .ok (.tuple caller.heap.size) packed := rfl
@@ -279,7 +279,7 @@ theorem prepare_exact {parent : LexicalBlock} {formals : List PlainKeywordParame
     {defining state : State} {address : Nat} (record : ClosureAt site id defining state address)
     (actual : Actual) {result : Except Error BoundArguments} (binding : SiteBinding site record.defaults actual result) :
     match result with
-    | .error error => prepareExpanded program available actual (.function address) state = .error error state
+    | .error error => prepareExpanded program available actual (.function address) state = .error (site.declaration.bindingError error) state
     | .ok bound => ∃ assigned packed, Packs site.declaration.signature.varargs site.declaration.signature.kwargs state bound assigned packed ∧
         Body.Keeps state.heap.size state packed ∧ packed.bindings = state.bindings ∧
         prepareExpanded program available actual (.function address) state =
@@ -293,13 +293,14 @@ theorem prepare_exact {parent : LexicalBlock} {formals : List PlainKeywordParame
     binding_exact site.declaration.signature binding
   cases result with
   | error error =>
-    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, permitted, dite_true, boundExact, fromExcept]
+    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, activationPermit_of_mem _ permitted,
+      Declaration.bind, Except.mapError, boundExact, fromExcept, pure, EStateM.pure]
     rfl
   | ok bound =>
     obtain ⟨assigned, packed, packing, kept, bindings, exactPack⟩ := packs_total site.declaration.signature state bound
     refine ⟨assigned, packed, packing, kept, bindings, ?_⟩
-    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, permitted, dite_true, boundExact, fromExcept,
-      pure, EStateM.pure, exactPack]
+    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, activationPermit_of_mem _ permitted,
+      Declaration.bind, Except.mapError, boundExact, fromExcept, pure, EStateM.pure, exactPack]
 
 
 end Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Nested.Sequence.Recursive.Call.Named

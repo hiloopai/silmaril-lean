@@ -120,7 +120,7 @@ private theorem run_preserves {state failure action : Type}
   have pendingKeeps : property
       (Compile.ModuleEntry.Functions.ExceptionalTry.afterBody (runSuite step) isPythonError operations
         (runSuite step initial plan.body) plan.handlers plan.otherwise).reached := by
-    unfold Compile.ModuleEntry.Functions.ExceptionalTry.afterBody
+    unfold Compile.ModuleEntry.Functions.ExceptionalTry.afterBody Compile.ModuleEntry.Functions.ExceptionalTry.afterBodyWith
     split
     · exact suiteKeeps _ afterBodyKeeps
     · split
@@ -140,12 +140,22 @@ private theorem run_preserves {state failure action : Type}
 theorem ordinary_reached_carriers {scope : Source.Scope} (session : Session)
     (plan : Plan (Step scope)) :
     let outcome := Compile.ModuleEntry.Functions.Run.runExceptionalTry session plan
-    outcome.reached.heap = session.heap ∧ outcome.reached.lists = session.lists := by
+    outcome.reached.heap.clearGlobalWrites = session.heap.clearGlobalWrites ∧
+      outcome.reached.lists = session.lists := by
   refine run_preserves exceptionalStep Completion.isPythonError handlerOperations
-    (fun reached => reached.heap = session.heap ∧ reached.lists = session.lists) ?_ ?_ ?_ session plan ⟨rfl, rfl⟩
+    (fun reached => reached.heap.clearGlobalWrites = session.heap.clearGlobalWrites ∧
+      reached.lists = session.lists) ?_ ?_ ?_ session plan ⟨rfl, rfl⟩
   · intro initial reached step done kept
     cases step with
     | raiseName _ | raiseCall _ | raiseInactive => simp [exceptionalStep] at done
+    | deleteName _ _ =>
+      simp only [exceptionalStep, Session.deleteGlobal] at done
+      split at done <;> simp [Except.mapError] at done
+      subst reached
+      exact kept
+    | assertExceptionClass _ =>
+      simp only [exceptionalStep] at done
+      split at done <;> simp_all
     | scalar action =>
       change Compile.ModuleEntry.Functions.Run.scalarStep initial action = .ok reached at done
       cases action with
@@ -163,7 +173,10 @@ theorem ordinary_reached_carriers {scope : Source.Scope} (session : Session)
     subst reached
     exact kept
   · intro initial name kept
-    exact kept
+    change (clearHandlerTarget initial name).heap.clearGlobalWrites = session.heap.clearGlobalWrites ∧
+      (clearHandlerTarget initial name).lists = session.lists
+    simp only [clearHandlerTarget, Session.deleteGlobal]
+    split <;> exact kept
 
 theorem seeded_reached_builtins {scope : Source.Scope} (space : Namespace)
     (plan : Plan (Step scope)) (heap : Core.Closure.Heap) :
@@ -173,6 +186,14 @@ theorem seeded_reached_builtins {scope : Source.Scope} (space : Namespace)
   · intro initial reached step done kept
     cases step with
     | raiseName _ | raiseCall _ | raiseInactive => simp [Seeded.exceptionalStep] at done
+    | deleteName _ _ =>
+      simp only [Seeded.exceptionalStep, Seeded.deleteModuleName] at done
+      split at done <;> simp at done
+      subst reached
+      exact kept
+    | assertExceptionClass _ =>
+      simp only [Seeded.exceptionalStep] at done
+      split at done <;> simp_all
     | scalar action =>
       change Seeded.scalarStep initial action heap = .ok reached at done
       cases binding : Seeded.scalarBinding initial heap action with

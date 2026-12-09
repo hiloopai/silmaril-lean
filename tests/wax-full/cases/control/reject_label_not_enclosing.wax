@@ -1,0 +1,6 @@
+// A label is only in scope inside its own construct: branching to a sibling block's label is rejected.
+#[export = "f"]
+fn f() {
+    'first: do { nop; }
+    'second: do { br 'first; }
+}

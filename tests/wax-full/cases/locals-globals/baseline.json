@@ -1,0 +1,320 @@
+{
+ "assign_holes.wax": {
+  "core_bytes": 75,
+  "core_sha256": "12f963064d15c0c33d749e4455327dac33dd4e22293957fc2aaca33ef7e837a9",
+  "custom": [
+   [
+    "name",
+    "fb21532ff4391c691e5e9c8edee399402bd369bab96311371a9bfe2d73c4533c"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "assign_tee.wax": {
+  "core_bytes": 56,
+  "core_sha256": "5a874ac57026e695f53ad6a7ca401b4dc4963cc32cedfa8c16b4c27793279d36",
+  "custom": [
+   [
+    "name",
+    "9eff6cb7a8a4f61b8c49357ede160016b12f3d28b2b186ce32474ffc9138928a"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "call_callee_after_args.wax": {
+  "core_bytes": 59,
+  "core_sha256": "af68d67e39cdfa79913967b9d83883d8daf7cd26eff42b95999b8106660e742f",
+  "custom": [
+   [
+    "name",
+    "dbf00ed676557bc678f4067c5b65e7da45c20ca97c49061be3fda02d1bd6c471"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "call_indirect_index_after_args.wax": {
+  "core_bytes": 74,
+  "core_sha256": "2189bc4c6f9fbea9892de8e49eedada240537858f9f8b40b59951a22b00961d0",
+  "custom": [
+   [
+    "name",
+    "08f2ea353787e43aa7d8b08d8c9c50605f108e31e1b5eb75bf758c8808e90e25"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "compound_assign.wax": {
+  "core_bytes": 286,
+  "core_sha256": "5f6c42453a6f7affbc13feb6d65b25e55a62243fd5844219966de30b83cc5d57",
+  "custom": [
+   [
+    "name",
+    "d07acb75e9d62b08cefe284a1cb723e9d5f6fcc6f44d9b0f53a51aecc7b79590"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "compound_hole_block.wax": {
+  "core_bytes": 61,
+  "core_sha256": "144adeef9d5b0ea0bd75a32b61240bae919c901a1c1b74ad7d6ff8fcc44d3125",
+  "custom": [
+   [
+    "name",
+    "7cb0412319f6c7c3d90397dece97ddc3f44433caaa02a5b914ee72db5d745dd4"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "crash_let_untyped.wax": {
+  "diagnostic": "internal error: Invalid_argument(\"option is None\")",
+  "exit": 125
+ },
+ "default_init.wax": {
+  "core_bytes": 90,
+  "core_sha256": "330ffe1b5666e3a312c838608095516390b4039c6cf16ad43215193bb727e49e",
+  "custom": [
+   [
+    "name",
+    "c9d0be6e294b4aeb315a923a31573230972a85f35efd4a785330e9532db8b06d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "destructure.wax": {
+  "core_bytes": 110,
+  "core_sha256": "35d3a199a23ce0796ed241128efb0893253ca8556dd04b33270ec990edaed415",
+  "custom": [
+   [
+    "name",
+    "a24973ce0e7427844fb09134699e358ab2bfc88eade1816eede25c0783293693"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "discard.wax": {
+  "core_bytes": 60,
+  "core_sha256": "906bdbb273b6717e5fb75fa56423fa49d8c0dd74f1b984649fd4b3150a008f0d",
+  "custom": [
+   [
+    "name",
+    "fb08f243d4dc01ebeb704a08c2d7c70206aa640d45132794514a2f2f196642f8"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "globals.wax": {
+  "core_bytes": 153,
+  "core_sha256": "19c4c82cc3f9a25ab30074930c34c9d349dcf8636b5826cae6164fa2eda4b362",
+  "custom": [
+   [
+    "name",
+    "a766a472887db979343e180d23816b6f69dc57698ec9018e68faabc567a04c9e"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "holes.wax": {
+  "core_bytes": 39,
+  "core_sha256": "0750729a44b50729b6d89f018a2cf36bfc25cb51915607a29004c7bb1656d35c",
+  "custom": [
+   [
+    "name",
+    "4070d77120d52758d94283ddb2d0e585fad1cb8bc8d0ccb3f87b8ed17b9eadcd"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "let_forms.wax": {
+  "core_bytes": 85,
+  "core_sha256": "2e3e6084e7daf4f97f23100eae6a5735cb592a1e28903c876cc7fe9736df157f",
+  "custom": [
+   [
+    "name",
+    "501789102c6b9b4b7c40a0ee87302bf2d1309239679f7745ec9744e5c9ae309b"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "nonnull_init.wax": {
+  "core_bytes": 67,
+  "core_sha256": "03a7d328627488db969aabea71ff9213707b69c74966f81ebfb63ed09596a2bb",
+  "custom": [
+   [
+    "name",
+    "7f4fa38dd985a4f7eb4c64fff0acaaeb29b14743702671cf31250a10da13c17c"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "reject_assign_const.wax": {
+  "diagnostic": "This global is immutable and cannot be assigned.",
+  "exit": 128
+ },
+ "reject_assign_imported_const.wax": {
+  "diagnostic": "This global is immutable and cannot be assigned.",
+  "exit": 128
+ },
+ "reject_assign_mismatch.wax": {
+  "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_call_arg_order.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
+  "exit": 128
+ },
+ "reject_call_callee_write.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
+  "exit": 128
+ },
+ "reject_call_indirect_index_write.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
+  "exit": 128
+ },
+ "reject_compound_float_s.wax": {
+  "diagnostic": "This operator cannot be applied to operands of types 'f64' and 'float'.",
+  "exit": 128
+ },
+ "reject_compound_hole.wax": {
+  "diagnostic": "This expression occurs before a hole '_'.",
+  "exit": 128
+ },
+ "reject_compound_hole_ascribed.wax": {
+  "diagnostic": "This expression occurs before a hole '_'.",
+  "exit": 128
+ },
+ "reject_compound_hole_global.wax": {
+  "diagnostic": "This expression occurs before a hole '_'.",
+  "exit": 128
+ },
+ "reject_compound_hole_nested.wax": {
+  "diagnostic": "This expression occurs before a hole '_'.",
+  "exit": 128
+ },
+ "reject_destructure_arity.wax": {
+  "diagnostic": "This instruction provides 2 value(s) but 3 was/were expected.",
+  "exit": 128
+ },
+ "reject_global_nonconst_init.wax": {
+  "diagnostic": "Only constant expressions are allowed here.",
+  "exit": 128
+ },
+ "reject_init_mismatch.wax": {
+  "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_nonnull_branch_init.wax": {
+  "diagnostic": "The local variable 'p' has not been initialized.",
+  "exit": 128
+ },
+ "reject_nonnull_uninit.wax": {
+  "diagnostic": "The local variable 'p' has not been initialized.",
+  "exit": 128
+ },
+ "reject_out_of_scope.wax": {
+  "diagnostic": "The variable 'inner' is not bound.",
+  "exit": 128
+ },
+ "reject_tee_global.wax": {
+  "diagnostic": "'g' cannot be assigned.",
+  "exit": 128
+ },
+ "reject_unbound.wax": {
+  "diagnostic": "The variable 'y' is not bound.",
+  "exit": 128
+ },
+ "shadowing.wax": {
+  "core_bytes": 90,
+  "core_sha256": "84684bf753a7e0df9b2d06a18ef5e73bde785a86b217f2f8579f83e9171cdeba",
+  "custom": [
+   [
+    "name",
+    "ee6288eef6104670b132a861255c9aaa3cbc26e5fe48082cc0dc6ab1939a8770"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ }
+}

@@ -39,13 +39,17 @@ def value (names : Names V n) : Val V → Option (Tm Empty F n)
   | .unit => some .unit
   | .pair left right => (value names left).bind fun a => (value names right).map (.pair a)
 
-/-- The fragment uses variables, products, unit and primitives, including
-primitives that return a sum for a case. Explicit injections and abort are
+/-- The fragment uses variables, products, unit, primitives (including
+primitives that return a sum for a case) and injections. An injection is
+emitted unannotated: its sum type is not synthesized, and a typing of the
+elaborated term must check it against an expected sum type. `abort` is
 reserved for an interface with type annotations. -/
 def operand (names : Names V n) : Op V F → Option (Tm Empty F n)
   | .val v => value names v
   | .app f a => (value names a).map (.op f)
-  | .inl _ | .inr _ | .abort _ => none
+  | .inl v => (value names v).map .inl
+  | .inr v => (value names v).map .inr
+  | .abort _ => none
 
 variable [DecidableEq V]
 

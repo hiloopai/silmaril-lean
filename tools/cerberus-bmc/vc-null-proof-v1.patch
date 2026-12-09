@@ -1,0 +1,179 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 2378dce8..4f839cdc 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -282,6 +282,116 @@ let initialise_solver (solver: Solver.solver) =
+   Params.add_bool params (mk_sym "macro_finder") g_macro_finder;
+   Solver.set_parameters solver params
+
++(* Project exactly one supported theory node. All other proof nodes are
++   inventoried only; this is not an OCaml proof replay. *)
++module NullProofCapture = struct
++  let write path f =
++    let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++    Fun.protect ~finally:(fun () -> close_out out) (fun () -> f out)
++
++  let project path solver base queue tracker (alias_ref, tracked_ref, tracker_ref) =
++    let fail label = failwith ("null proof projection: " ^ label) in
++    let require b label = if not b then fail label in
++    let same xs ys = List.length xs = List.length ys && List.for_all2 Expr.equal xs ys in
++    require (List.length base = 1315 && List.length queue = 1316 &&
++             same queue (Solver.get_assertions solver)) "later query identity";
++    let sort = PointerSort.mk_sort in
++    let ctor, rec_null, rec_fn =
++      match Datatype.get_constructors sort, Datatype.get_recognizers sort with
++      | [pc;n;f], [_;rn;rf] when FuncDecl.get_domain_size pc = 2 &&
++          FuncDecl.get_domain_size n = 0 && FuncDecl.get_domain_size f = 0 -> n,rn,rf
++      | _ -> fail "actual PNVI datatype declaration" in
++    let ast e = Expr.ast_of_expr e in
++    let decl e = Expr.get_func_decl e in
++    let kind e = FuncDecl.get_decl_kind (decl e) in
++    let is_op e op = AST.get_ast_kind (ast e) = Z3enums.APP_AST && kind e = op in
++    let op e k = if is_op e k then Expr.get_args e else [] in
++    let ptr = match op (List.nth base 173) Z3enums.OP_EQ with
++      | [x;y] when Sort.equal (Expr.get_sort x) sort && Sort.equal (Expr.get_sort y) sort -> x
++      | _ -> fail "typed alias slot 173" in
++    require (FuncDecl.equal ctor (decl PointerSort.mk_null) &&
++             FuncDecl.equal rec_null (decl (PointerSort.is_null ptr)) &&
++             not (FuncDecl.equal rec_null rec_fn)) "PNVI constructor/recognizer pairing";
++    let proof = match Solver.get_proof solver with
++      | Some p -> p | None -> fail "no proof from the original later check" in
++    require (match List.rev (Expr.get_args proof) with q::_ -> Boolean.is_false q | _ -> false)
++      "proof does not conclude false";
++    let proof_sort = Expr.get_sort proof in
++    let seen = Hashtbl.create 8192 and rules = Hashtbl.create 64 and theories = Hashtbl.create 8 in
++    let index = ref 0 and selected = ref None and leaves = ref 0 and assumption = ref 0 in
++    let tracked = List.nth queue 1315 in
++    let tracked_leaves = ref 0 in
++    let bump table k =
++      Hashtbl.replace table k (1 + Stdlib.Option.value (Hashtbl.find_opt table k) ~default:0) in
++    let recognize d e =
++      AST.get_ast_kind (ast e) = Z3enums.APP_AST && Boolean.is_bool e &&
++      FuncDecl.equal (decl e) d &&
++      match Expr.get_args e with [y] -> Sort.equal (Expr.get_sort y) sort && Expr.equal ptr y | _ -> false in
++    let select n = function
++      | [clause] ->
++        (match op clause Z3enums.OP_OR with
++         | [lhs;rhs] ->
++           (match op lhs Z3enums.OP_EQ, op rhs Z3enums.OP_NOT with
++            | [null;x], [test] when Sort.equal (Expr.get_sort null) sort && Sort.equal (Expr.get_sort x) sort &&
++                AST.get_ast_kind (ast null) = Z3enums.APP_AST &&
++                FuncDecl.equal (decl null) ctor && Expr.get_args null = [] &&
++                Expr.equal x ptr && recognize rec_null test ->
++                  require (not (recognize rec_fn test)) "swapped live recognizer control";
++                  if Stdlib.Option.is_none !selected then selected := Some n
++            | _ -> ())
++         | _ -> ())
++      | _ -> () in
++    let rec walk e =
++      let id = AST.get_id (ast e) in
++      if not (Hashtbl.mem seen id) then begin
++        Hashtbl.add seen id ();
++        match AST.get_ast_kind (ast e) with
++        | Z3enums.APP_AST ->
++            let children = Expr.get_args e in
++            if Sort.equal (Expr.get_sort e) proof_sort then begin
++              let n = !index in incr index;
++              bump rules (Z3.Symbol.to_string (FuncDecl.get_name (decl e)));
++              (match kind e, children with
++               | Z3enums.OP_PR_ASSERTED, [q] ->
++                   incr leaves;
++                   if Expr.equal q tracker then incr assumption
++                   else if Expr.equal q tracked then incr tracked_leaves
++                   else require (List.exists (Expr.equal q) base) "unmatched asserted leaf"
++               | Z3enums.OP_PR_ASSERTED, _ -> fail "malformed asserted leaf"
++               | Z3enums.OP_PR_TH_LEMMA, _ ->
++                   let params = FuncDecl.get_parameters (decl e) in
++                   let family = match params with FuncDecl.Parameter.P_Sym s :: _ -> Z3.Symbol.to_string s
++                     | _ -> "unclassified" in
++                   let label = match params with
++                     | _ :: FuncDecl.Parameter.P_Sym s :: _ -> family ^ "/" ^ Z3.Symbol.to_string s
++                     | _ -> family in
++                   bump theories label;
++                   (match family, params with "datatype", [_] -> select n children | _ -> ())
++               | _ -> ())
++            end;
++            List.iter walk children
++        | Z3enums.QUANTIFIER_AST -> walk (Quantifier.get_body (Quantifier.quantifier_of_expr e))
++        | _ -> ()
++      end in
++    walk proof;
++    let node = match !selected with Some n -> n | None -> fail "no matching emitted null inversion node" in
++    require (!assumption = 1 && !tracked_leaves = 1) "expected both tracking roots among asserted leaves";
++    write path (fun out ->
++      fprintf out "(vc-null-proof-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n";
++      fprintf out "(query (prefix 1315) (alias 173 %d 0) (tracked 1315 %d) (effective-tracker %d))\n"
++        alias_ref tracked_ref tracker_ref;
++      fprintf out "(proof (nodes %d) (selected %d) (asserted %d) (assumptions %d))\n"
++        !index node !leaves !assumption;
++      fprintf out "(th-lemma datatype (or (eq (pnvi-constructor 1) (operand 0)) (not (pnvi-recognizer 1 (operand 0))))))\n");
++    write (path ^ ".audit") (fun out ->
++      let print tag table = Hashtbl.to_seq table |> List.of_seq |> List.sort compare |>
++        List.iter (fun (name,count) -> fprintf out "%s %s %d\n" tag name count) in
++      print "rule" rules; print "theory" theories);
++    write (path ^ ".proof") (fun out -> fprintf out "%s\n" (Expr.to_string proof));
++    write (path ^ ".query.smt2") (fun out ->
++      fprintf out "%s\n(check-sat-assuming (%s))\n" (Solver.to_string solver) (Expr.to_string tracker))
++end
++
+ let bmc_file (file              : unit typed_file)
+              (fn_to_check       : sym_ty)
+              (ail_opt: GenTypes.genTypeCategory AilSyntax.ail_program option) =
+@@ -415,13 +525,20 @@ let bmc_file (file              : unit typed_file)
+     let ret_value = Model.eval model (Option.get final_state.ret_expr) false in
+     (* Snapshot only the real concurrent, all-executions caller. The callee
+        owns push/pop; this observer neither checks nor mutates the solver. *)
++    let proof_wire = Sys.getenv_opt "SILMARIL_BMC_VC_NULL_PROOF_V1" in
++    let proof_query = ref None in
+     let typed_wire = Sys.getenv_opt "SILMARIL_BMC_RESTORED_TYPED_V1" in
+     let restored_wire = match typed_wire with
+       | Some _ -> typed_wire
+       | None -> Sys.getenv_opt "SILMARIL_BMC_RESTORED_MODEL_V1" in
+-    let checked_wire = match restored_wire with
+-      | Some _ -> restored_wire
+-      | None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" in
++    let checked_wire = match proof_wire, restored_wire with
++      | Some path, None when Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" = None &&
++                            Sys.getenv_opt "SILMARIL_BMC_BODY_VC1_V1" = None &&
++                            Sys.getenv_opt "SILMARIL_BMC_BODY_VC3_V1" = None -> Some (path ^ ".install")
++      | Some _, None -> failwith "null proof projection requires its own install capture"
++      | Some _, Some _ -> failwith "null proof projection must not retain a SAT witness"
++      | None, Some _ -> restored_wire
++      | None, None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" in
+     let observe_vc = match checked_wire with
+       | Some _ -> checked_wire
+       | None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_V1" in
+@@ -535,6 +652,10 @@ let bmc_file (file              : unit typed_file)
+               let pay = intern payload in
+               let tr = intern tracker in
+               let root = intern installed in
++              Stdlib.Option.iter (fun path ->
++                assert_or_fail (constraints = [] && bool_constants = [] && List.length post = 1315)
++                  "expected the pinned prefix and only the effective VC tracker";
++                proof_query := Some (path,post,after,tracker,(List.nth post_refs 173,root,tr))) proof_wire;
+               let refs xs = String.concat " " (List.map string_of_int xs) in
+               let term e =
+                 if Expr.equal e conjunction then "(bool and (" ^ refs (body_refs @ mem_refs) ^ "))"
+@@ -821,6 +942,8 @@ let bmc_file (file              : unit typed_file)
+         `Satisfiable (output, dots)
+         end
+       | UNSATISFIABLE ->
++          Stdlib.Option.iter (fun (path, base, queue, tracker, refs) ->
++            NullProofCapture.project path g_solver base queue tracker refs) !proof_query;
+           print_endline "No errors found. :)";
+           assert (is_some ret_value);
+           (* TODO: there could be multiple return values ... *)
+diff --git a/backend/bmc/bmc_globals.ml b/backend/bmc/bmc_globals.ml
+index 0b1d0ddf..93cbb174 100644
+--- a/backend/bmc/bmc_globals.ml
++++ b/backend/bmc/bmc_globals.ml
+@@ -6,7 +6,8 @@ open Z3
+ (* Z3 context config *)
+ let g_z3_ctx_cfg =
+   let base_cfg = [ ("model", "true")  (* Generate model *)
+-                 ; ("proof", "false") (* Disable proof generation *)
++                 ; ("proof", (match Sys.getenv_opt "SILMARIL_BMC_VC_NULL_PROOF_V1" with
++                                 | None -> "false" | Some _ -> "true"))
+                  ; ("auto_config", "true")
+                  (*; ("model_compress", "false")*)
+                  ] in

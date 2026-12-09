@@ -1,0 +1,8 @@
+// A shared memory64: atomic accesses take i64 addresses.
+memory big: i64 [1, 2] shared;
+#[export = "bump"]
+fn bump(p: i64) -> i64 {
+    big.atomic_store32(p, 1);
+    _ = big.atomic_notify(p, 0);
+    big.atomic_rmw_add64(p + 8 as i64, 1 as i64)
+}

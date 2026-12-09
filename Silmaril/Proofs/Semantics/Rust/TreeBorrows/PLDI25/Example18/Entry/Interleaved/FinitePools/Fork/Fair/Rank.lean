@@ -75,6 +75,57 @@ theorem source_active {m : Model} {fs : List Footprint} {t s : Pool}
 
 /-- The rank bound ranges over slots present at the start. An index born
 later can acquire its initial rank, and any matched birth takes a source step. -/
+theorem match_indexed_steps {tp sp : OpenCall.Program} {t s t' : Pool} {is : List Nat}
+    (sim : IndexedSteps tp sp) {r : Nat → Nat} (related : sim.related r t s)
+    (guard : sim.sourceGuard s) (run : Finite.Steps tp t is t') :
+    ∃ js r' s', MatchesSchedule is js ∧ Finite.Steps sp s js s' ∧ sim.related r' t' s' ∧
+      (js = [] → t'.threads.length = t.threads.length) ∧
+      ∀ j, j < t.threads.length → j ∉ js → r' j ≤ r j ∧
+        (j ∈ is → r' j < r j) := by
+  induction run generalizing s r with
+  | refl =>
+    exact ⟨[], r, s, .nil, .refl, related, fun _ => rfl, fun _ _ _ => ⟨Nat.le_refl _, by simp⟩⟩
+  | @cons t mid t' i spawned is edge tail ih =>
+    obtain ⟨n, rank, midS, first, nextRelated, stutter, firstRanks⟩ := sim.step related guard edge
+    obtain ⟨js, r', s', aligned, rest, lastRelated, noGrowth, ranks⟩ :=
+      ih nextRelated (sim.after guard first)
+    refine ⟨_, r', s', .cons n aligned, Finite.append first rest, lastRelated, ?_, ?_⟩
+    · intro empty
+      obtain ⟨firstEmpty, tailEmpty⟩ := List.append_eq_nil_iff.mp empty
+      have zero : n = 0 := by simpa using firstEmpty
+      rw [noGrowth tailEmpty, step_length edge, stutter zero]
+      rfl
+    · intro j old omitted
+      have midBound : j < mid.threads.length := by rw [step_length edge]; omega
+      have tailRank := ranks j midBound (fun h => omitted (List.mem_append_right _ h))
+      have firstRank := firstRanks j old (fun h => omitted (List.mem_append_left _ h))
+      refine ⟨Nat.le_trans tailRank.1 firstRank.1, ?_⟩
+      intro mem
+      rcases List.mem_cons.mp mem with first | later
+      · exact Nat.lt_of_le_of_lt tailRank.1 (firstRank.2 first)
+      · exact Nat.lt_of_lt_of_le (tailRank.2 later) firstRank.1
+
+@[expose] def indexed_of_physical {tp sp : OpenCall.Program} (sim : RankedSimulation tp sp) :
+    IndexedSimulation tp sp where
+  related r t s := r = physicalRank t ∧ sim.related t s
+  active := fun held => sim.active held.2
+  sourceGuard := Finite.Safe sp
+  after := by
+    intro _ _ _ safe run
+    exact Finite.reachable_safe safe run
+  step := by
+    rintro _ t s t' i spawned ⟨rfl, held⟩ safe edge
+    obtain ⟨n, s', run, related, smaller⟩ := sim.step held safe edge
+    refine ⟨n, physicalRank t', s', run, ⟨rfl, related⟩, fun h => (smaller h).1, ?_⟩
+    intro j old omitted
+    by_cases selected : j = i
+    · subst j
+      have zero : n = 0 := by simpa using omitted
+      exact ⟨Nat.le_of_lt (smaller zero).2, fun _ => (smaller zero).2⟩
+    · have same : physicalRank t' j = physicalRank t j := by
+        simp only [physicalRank, step_other edge old selected]
+      exact ⟨Nat.le_of_eq same, fun h => (selected h).elim⟩
+
 theorem match_ranked_steps_for {tp sp : OpenCall.Program} {t s t' : Pool} {is : List Nat}
     (sim : RankedSimulation tp sp) (related : sim.related t s)
     (safe : Finite.Safe sp s) (run : Finite.Steps tp t is t') :
@@ -82,40 +133,9 @@ theorem match_ranked_steps_for {tp sp : OpenCall.Program} {t s t' : Pool} {is : 
       (js = [] → t'.threads.length = t.threads.length) ∧
       ∀ j, j < t.threads.length → j ∉ js → physicalRank t' j ≤ physicalRank t j ∧
         (j ∈ is → physicalRank t' j < physicalRank t j) := by
-  induction run generalizing s with
-  | refl =>
-    exact ⟨[], s, .nil, .refl, related, fun _ => rfl, fun _ _ _ => ⟨Nat.le_refl _, by simp⟩⟩
-  | @cons t mid t' i spawned is edge tail ih =>
-    obtain ⟨n, midS, first, nextRelated, stutter⟩ := sim.step related safe edge
-    obtain ⟨js, s', aligned, rest, lastRelated, noGrowth, ranks⟩ :=
-      ih nextRelated (Finite.reachable_safe safe first)
-    refine ⟨_, s', .cons n aligned, Finite.append first rest, lastRelated, ?_, ?_⟩
-    · intro empty
-      obtain ⟨firstEmpty, tailEmpty⟩ := List.append_eq_nil_iff.mp empty
-      have zero : n = 0 := by simpa using firstEmpty
-      rw [noGrowth tailEmpty, step_length edge, (stutter zero).1]
-      rfl
-    · intro j old omitted
-      have midBound : j < mid.threads.length := by rw [step_length edge]; omega
-      have tailRank := ranks j midBound (fun h => omitted (List.mem_append_right _ h))
-      have firstRank : physicalRank mid j ≤ physicalRank t j ∧
-          (j = i → physicalRank mid j < physicalRank t j) := by
-        by_cases selected : j = i
-        · subst j
-          have zero : n = 0 := by
-            cases n with
-            | zero => rfl
-            | succ n => exact (omitted (List.mem_append_left js (by simp))).elim
-          exact ⟨Nat.le_of_lt ((stutter zero).2), fun _ => (stutter zero).2⟩
-        · have same : physicalRank mid j = physicalRank t j := by
-            simp only [physicalRank, step_other edge old selected]
-          exact ⟨Nat.le_of_eq same, fun h => (selected h).elim⟩
-      refine ⟨Nat.le_trans tailRank.1 firstRank.1, ?_⟩
-      intro mem
-      rcases List.mem_cons.mp mem with first | later
-      · exact Nat.lt_of_le_of_lt tailRank.1 (firstRank.2 first)
-      · exact Nat.lt_of_lt_of_le (tailRank.2 later) firstRank.1
-
+  obtain ⟨js, _, s', aligned, steps, ⟨rfl, held⟩, growth, ranks⟩ :=
+    match_indexed_steps (indexed_of_physical sim).toIndexedSteps (r := physicalRank t) ⟨rfl, related⟩ safe run
+  exact ⟨js, s', aligned, steps, held, growth, ranks⟩
 
 @[expose] def finite_ranked {m : Model} (programs : RelatedPrograms m) :
     RankedSimulation m.targetProgram m.sourceProgram where

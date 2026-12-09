@@ -1,0 +1,5 @@
+// \xNN escapes in an i16 string are bytes of UTF-8 text, decoded to UTF-16 units.
+type wide = [i16];
+
+#[export = "w"]
+fn w() -> &wide { wide # "\xc3\xa9t\xc3\xa9"; }

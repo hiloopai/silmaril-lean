@@ -14,6 +14,36 @@ private theorem decodeHexChar_iff {hi lo out : Char} :
     decodeHexChar hi lo = some out ↔ ExternAbiHexChar hi lo out := by
   simp [decodeHexChar, ExternAbiHexChar, Bool.and_eq_true, and_assoc]
 
+private theorem decodeUnicodeChar_iff {digits : List Char} {out : Char} :
+    decodeUnicodeChar digits = some out ↔ ExternAbiUnicodeChar digits out := by
+  simp [decodeUnicodeChar, ExternAbiUnicodeChar, Bool.and_eq_true, and_assoc]
+
+private theorem takeWhile_exact {p : Char → Bool} {xs ys : List Char} (all : xs.all p)
+    (stop : ys.head?.any p = false) : (xs ++ ys).takeWhile p = xs := by
+  cases ys with
+  | nil => simpa [List.all_eq_true] using (List.takeWhile_append_of_pos (l₂ := []) (List.all_eq_true.mp all))
+  | cons c rest =>
+    simp [List.takeWhile_append_of_pos (List.all_eq_true.mp all), show ¬ p c from by simpa using stop]
+
+private theorem dropWhileStop {p : Char → Bool} (xs : List Char) :
+    (xs.dropWhile p).head?.any p = false := by
+  cases h : (xs.dropWhile p).head? with
+  | none => rfl
+  | some c =>
+    have notP := List.head?_dropWhile_not p xs
+    simp [h] at notP
+    simpa [h] using notP
+
+private theorem decodeContinuation_complete {skipped written decoded : List Char}
+    (spaces : skipped.all externAbiContinuationSpace)
+    (stop : written.head?.any externAbiContinuationSpace = false)
+    (tail : decodeOrdinaryPayload written = some decoded) :
+    decodeOrdinaryPayload ((skipped ++ written).dropWhile externAbiContinuationSpace) = some decoded := by
+  rw [List.dropWhile_append_of_pos (List.all_eq_true.mp spaces)]
+  cases written with
+  | nil => exact tail
+  | cons c rest => simpa [List.dropWhile_cons_of_neg (show ¬ externAbiContinuationSpace c from by simpa using stop)]
+
 private theorem decodeOrdinaryPayload_sound {written decoded : List Char}
     (h : decodeOrdinaryPayload written = some decoded) :
     ExternAbiOrdinaryPayload written decoded := by
@@ -30,17 +60,35 @@ private theorem decodeOrdinaryPayload_sound {written decoded : List Char}
         simp only [hex, tail, bind, Option.bind] at h
         cases h
         exact .hex (decodeHexChar_iff.mp hex) (decodeOrdinaryPayload_sound tail)
-  · rename_i hi lo rest
-    cases hex : decodeHexChar hi lo with
-    | none => simp [hex, bind, Option.bind] at h
-    | some c =>
-      cases tail : decodeOrdinaryPayload rest with
-      | none => simp [hex, tail, bind, Option.bind] at h
-      | some body =>
-        simp only [hex, tail, bind, Option.bind] at h
-        cases h
-        exact .unicode (decodeHexChar_iff.mp hex) (decodeOrdinaryPayload_sound tail)
-  · rename_i c rest _ _ _
+  · rename_i input
+    split at h
+    · rename_i rest splitAtBrace
+      have shorter := (List.dropWhile_suffix (l := input) abiUnicodeChar).length_le
+      have joined := List.takeWhile_append_dropWhile (p := abiUnicodeChar) (l := input)
+      rw [splitAtBrace] at shorter joined
+      cases hex : decodeUnicodeChar (input.takeWhile abiUnicodeChar) with
+      | none => simp [hex, bind, Option.bind] at h
+      | some c =>
+        cases tail : decodeOrdinaryPayload rest with
+        | none => simp [hex, tail, bind, Option.bind] at h
+        | some body =>
+          simp only [hex, tail, bind, Option.bind] at h
+          cases h
+          have body := decodeOrdinaryPayload_sound tail
+          rw [← joined]
+          exact .unicodeDigits (decodeUnicodeChar_iff.mp hex) body
+    · contradiction
+  · rename_i rest
+    have shorter := (List.dropWhile_suffix (l := rest) externAbiContinuationSpace).length_le
+    have body := decodeOrdinaryPayload_sound h
+    rw [← List.takeWhile_append_dropWhile (p := externAbiContinuationSpace) (l := rest)]
+    exact .continuation List.all_takeWhile (dropWhileStop rest) body
+  · rename_i rest
+    have shorter := (List.dropWhile_suffix (l := rest) externAbiContinuationSpace).length_le
+    have body := decodeOrdinaryPayload_sound h
+    rw [← List.takeWhile_append_dropWhile (p := externAbiContinuationSpace) (l := rest)]
+    exact .continuationCrLf List.all_takeWhile (dropWhileStop rest) body
+  · rename_i c rest _ _ _ _ _
     split at h
     · rename_i plain
       cases tail : decodeOrdinaryPayload rest with
@@ -52,18 +100,43 @@ private theorem decodeOrdinaryPayload_sound {written decoded : List Char}
     · contradiction
   · contradiction
 termination_by written.length
+decreasing_by all_goals (simp_wf <;> (try simp_all only [List.length_cons]) <;> omega)
+
+private theorem decodeUnicodePayload_complete {digits written decoded : List Char} {out : Char}
+    (digit : ExternAbiUnicodeChar digits out) (tail : decodeOrdinaryPayload written = some decoded) :
+    decodeOrdinaryPayload ('\\' :: 'u' :: '{' :: (digits ++ '}' :: written)) = some (out :: decoded) := by
+  have take := takeWhile_exact (p := abiUnicodeChar) (xs := digits) digit.2.1 (ys := '}' :: written) rfl
+  have drop : (digits ++ '}' :: written).dropWhile abiUnicodeChar = '}' :: written := by
+    rw [List.dropWhile_append_of_pos (List.all_eq_true.mp digit.2.1)]
+    rfl
+  rw [decodeOrdinaryPayload]
+  split
+  · rename_i rest eq
+    have r : rest = written := by simpa [drop, eq] using congrArg List.tail (eq.symm.trans drop)
+    subst rest
+    simp [take, decodeUnicodeChar_iff.mpr digit, tail, bind, Option.bind]
+  · rename_i notClose
+    exact False.elim (notClose written drop)
 
 private theorem decodeOrdinaryPayload_complete {written decoded : List Char}
     (h : ExternAbiOrdinaryPayload written decoded) :
     decodeOrdinaryPayload written = some decoded := by
   induction h with
-  | close => rfl
+  | close => simp [decodeOrdinaryPayload]
   | plain printable notQuote notEscape _ ih =>
     simp [decodeOrdinaryPayload, printable, notQuote, notEscape, ih]
   | hex digit _ ih =>
     simp [decodeOrdinaryPayload, decodeHexChar_iff.mpr digit, ih, bind, Option.bind]
-  | unicode digit _ ih =>
-    simp [decodeOrdinaryPayload, decodeHexChar_iff.mpr digit, ih, bind, Option.bind]
+  | @unicode hi lo out written decoded digit _ ih =>
+    have extended : ExternAbiUnicodeChar [hi, lo] out := by
+      obtain ⟨h, l, print, result⟩ := digit
+      simpa [ExternAbiUnicodeChar, abiUnicodeChar, h, l] using And.intro print result
+    exact decodeUnicodePayload_complete extended ih
+  | unicodeDigits digit _ ih => exact decodeUnicodePayload_complete digit ih
+  | continuation spaces stop _ ih =>
+    simpa only [decodeOrdinaryPayload] using decodeContinuation_complete spaces stop ih
+  | continuationCrLf spaces stop _ ih =>
+    simpa only [decodeOrdinaryPayload] using decodeContinuation_complete spaces stop ih
 
 private theorem decodeRawPayload_sound {hashes : Nat} {written decoded : List Char}
     (h : decodeRawPayload hashes written = some decoded) :

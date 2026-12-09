@@ -1,0 +1,211 @@
+{
+ "comment-only.wax": {
+  "core_bytes": 8,
+  "core_sha256": "93a44bbb96c751218e4c00d479e4c14358122a389acca16205b1e4d0dc5f9476",
+  "custom": [],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "parse-error: error: expected at least one module field",
+  "wat_metadata": "blocked by wat",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "comment-unterminated-nested.wax": {
+  "diagnostic": "Malformed comment.",
+  "exit": 128
+ },
+ "comment-unterminated.wax": {
+  "diagnostic": "Malformed comment.",
+  "exit": 128
+ },
+ "comments-line-and-block.wax": {
+  "core_bytes": 38,
+  "core_sha256": "8e9d6e6df3d5abb04eaa1b0c3babcff252a78eb91b95be9dd49909b30aa22d4c",
+  "custom": [
+   [
+    "name",
+    "e180f2ac1e75c123652798ce37dc55b70794cf7da12edafd68e2d7c20d935208"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "comments-nested.wax": {
+  "core_bytes": 34,
+  "core_sha256": "f995246154cc5ec943f049ae4b2d35e56517653cb8a34eef326c33eda5e49a63",
+  "custom": [
+   [
+    "name",
+    "53f7edd3d4f327e345250ea6847195be04fcbbec46b5641411c74ed9fc6ecfc5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "form-feed.wax": {
+  "diagnostic": "Unexpected character '",
+  "exit": 128
+ },
+ "identifiers-ascii.wax": {
+  "core_bytes": 57,
+  "core_sha256": "e03fbab45931a3a36c43824fe7c3d39e4387b6553f7bd045048911f9ead61463",
+  "custom": [
+   [
+    "name",
+    "9ff7d6b414584c1ce787d4d10b70e7567df1c83599e704a50c53cfeab3855b8f"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "keyword-function-name.wax": {
+  "diagnostic": "Expecting a function name.",
+  "exit": 128
+ },
+ "keyword-local-name.wax": {
+  "diagnostic": "Expecting '(' or a binding name.",
+  "exit": 128
+ },
+ "labels-keyword-names.wax": {
+  "core_bytes": 95,
+  "core_sha256": "d21b77450e3f5ab1ecb414439b83fe705778f08c054b73cbaca94ba591d7990a",
+  "custom": [
+   [
+    "name",
+    "4b0d7c4c73260dbbff5249ec6a3063ef1554ec93b37093c735d8fcc3741853b8"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "module-name-after-field.wax": {
+  "core_bytes": 34,
+  "core_sha256": "5a9722fe6067e5a2dab1195f5875cbdcc684f8956457e5d02d28c8e7cbdc19d6",
+  "custom": [
+   [
+    "name",
+    "e6afd269ae3144371547de1b49a5c5edbae7571afcb0ced2bc3192472c77060f"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "module-name-duplicate.wax": {
+  "diagnostic": "A module can have at most one name annotation.",
+  "exit": 128
+ },
+ "module-name-empty.wax": {
+  "core_bytes": 34,
+  "core_sha256": "5a9722fe6067e5a2dab1195f5875cbdcc684f8956457e5d02d28c8e7cbdc19d6",
+  "custom": [
+   [
+    "name",
+    "1cdb9b49db04c270457daf1c6326257608279c6df57b01d0f6c5bf31d63acf61"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "parse-error: error: empty identifier",
+  "wat_metadata": "blocked by wat",
+  "wat_self": "compile-error: Error: An identifier cannot be the empty string",
+  "wat_sugar": "compile-error: Error: An identifier cannot be the empty string",
+  "wax_fmt": "ok"
+ },
+ "module-name-not-string.wax": {
+  "diagnostic": "The module annotation expects a string.",
+  "exit": 128
+ },
+ "module-name.wax": {
+  "core_bytes": 34,
+  "core_sha256": "5a9722fe6067e5a2dab1195f5875cbdcc684f8956457e5d02d28c8e7cbdc19d6",
+  "custom": [
+   [
+    "name",
+    "c6924f1929f865e896bb7b9ae6c5de6d399b8e11b95e176219eb1840a6dc6dcb"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "reserved-type-name.wax": {
+  "diagnostic": "'i32' is a reserved built-in type name.",
+  "exit": 128
+ },
+ "stray-backtick.wax": {
+  "diagnostic": "Unexpected character '`'.",
+  "exit": 128
+ },
+ "stray-dollar.wax": {
+  "diagnostic": "Unexpected character '$'.",
+  "exit": 128
+ },
+ "trailing-commas.wax": {
+  "core_bytes": 85,
+  "core_sha256": "bd32a63db0c422b92dd129748b2150813044a6db763c52ee4701fc8541e895a2",
+  "custom": [
+   [
+    "name",
+    "efb2c5b22706b7ffcc44a2c1c923ee1a495210dc39355cafd2a4b660b5655148"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "underscore-parameter.wax": {
+  "diagnostic": "Expecting ')' or a function parameter.",
+  "exit": 128
+ },
+ "whitespace-crlf-tabs.wax": {
+  "core_bytes": 39,
+  "core_sha256": "041aaf5e0dd9f3be6e7a1368dfb478e39aa44ff667f28942d1a8d9c10a6e679a",
+  "custom": [
+   [
+    "name",
+    "4070d77120d52758d94283ddb2d0e585fad1cb8bc8d0ccb3f87b8ed17b9eadcd"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ }
+}

@@ -1,0 +1,2 @@
+// A character literal is always i32, never i64.
+#[export = "f"] fn f() -> i64 { 'A'; }

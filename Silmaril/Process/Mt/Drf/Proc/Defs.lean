@@ -6,8 +6,9 @@ public import Silmaril.Process.Mt.X86.Defs
 # Towards the memory-model bridge: statements (open)
 
 The multithreaded process model `MtStep` is parametric in its memory system. This file states,
-as **open goals** (`Task` definitions, not assumed anywhere), the first two facts the bridge from
-x86-TSO to SC needs; nothing here is proved.
+as `Task` definitions (not assumed anywhere), the first two facts the bridge from x86-TSO to SC
+needs; nothing here is proved. `Task.x86Acc` is proved in `Mt/X86/Acc/Thms` (`X86.x86Acc`);
+`Task.drfSc` is false (`Drf/Sync/Counter`: `not_drfSc`).
 
 It lives under `Process/Mt/Drf/Proc` beside the generic bridge `Silmaril.Process.Mt.Drf`
 (store-buffer machines over an abstract thread system `Drf.Sys`, with ownership certificates);
@@ -18,10 +19,10 @@ names only the bridge's namespace.
 * `EvLocal U`: the access lists of `U`'s plain steps are exact (`MemEvent`'s locality): the
   outcome depends only on the read set, and the step changes exactly the write set. This is
   what lets `tso` run a plain step on the thread's buffered view.
-* `Task.x86Acc`: `Str9FsXN` has such access lists, one per decoded instruction (`MemEvent`
-  has them today for `Open9`, `Atomic9` and `Sse9`, not for the string, FS and narrow forms).
-  The instruction fetch must be among the loads: under TSO a thread could otherwise see code
-  bytes another thread has not yet flushed.
+* `Task.x86Acc`: `Str9FsXN` has such access lists, one per decoded instruction. The
+  instruction fetch must be among the loads: under TSO a thread could otherwise see code bytes
+  another thread has not yet flushed. **Proved** (`Mt/X86/Acc/Thms`: `X86.x86Acc`) with
+  `X86.accOfF`, the extracted data access lists behind a load of the 15-byte fetch window.
 * `Race`, `RaceFree`: in some SC-reachable configuration, two different threads have possible next
   actions that conflict on a byte (one may write it, the other may read or write it), and at
   least one of them is a **buffered** plain step (known access list, not locked or fencing).
@@ -57,7 +58,8 @@ def EvLocal (U : UIsa γ) : Prop :=
     ∀ n, Agree (readSet es) m n → ∃ n', U.step t s n g (.step s' (some es) n') ∧
       Patched (writeSet es) m m' n n'
 
-/-- **Open**: `Str9FsXN` has exact access lists, one for every instruction it decodes. -/
+/-- `Str9FsXN` has exact access lists, one for every instruction it decodes (proved:
+`Mt/X86/Acc/Thms.x86Acc`). -/
 def Task.x86Acc : Prop :=
   ∀ (X : X86.Env γ), ∃ acc : X86.Core → Memory → Option (List Event),
     EvLocal (X86.mtX { X with acc := acc }) ∧
@@ -124,7 +126,9 @@ def MtCfg.Drained {σ : Type} (C : MtCfg σ γ tso.S) : Prop := ∀ t, C.ms.buf 
 /-- A TSO configuration as an SC one (its shared memory). -/
 def MtCfg.ofTso {σ : Type} (C : MtCfg σ γ tso.S) : MtCfg σ γ sc.S := { C with ms := C.ms.mem }
 
-/-- **Open: DRF-SC for the process model.** -/
+/-- **DRF-SC for the process model, as first stated: false.** `Drf/Sync/Counter` refutes it
+(`not_drfSc`); `Drf/Sync`'s `Task.drfScSync` adds two premises and is false too
+(`not_drfScSync`); `Task.drfScPrim` adds two more and is false too (`not_drfScPrim`). -/
 def Task.drfSc : Prop :=
   ∀ {γ : Type} (U : UIsa γ) (P : PrimTable γ) (base : Base γ) (C0 : MtCfg U.St γ sc.S)
     (C : MtCfg U.St γ tso.S),

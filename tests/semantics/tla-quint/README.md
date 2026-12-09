@@ -90,6 +90,67 @@ of enablement uses the explicit successor `3` in the full typed state space.
   and the selected behaviors. General translation correctness remains open.
   [Pinned interpreter dispatch](https://github.com/informalsystems/quint/blob/95141d4691cce7e60104bdfcbc1d1b074f1cb789/quint/src/runtime/impl/builtins.ts#L750-L765)
 
+## Authored call-operand fixture
+
+[CallSpec.tla](CallSpec.tla) is an authored standalone module, not Quint
+output, and is not listed in `SHA256SUMS`. Its safety specifications write
+`Init` and `Next` as direct calls, as in
+`spec == Start(0, 0) /\ [][Step(0, 1)]_<<x, y>>`. [CallSpec.lean](CallSpec.lean)
+compares its parse with the authored trees, certifies the compiled formulas
+and shows that the actuals and the subscript change which behaviors are safe.
+[Scope and limits](../../../docs/projects/tla-pass-reference.md#calls-as-the-specifications-operands)
+
+[CallSpecFair.tla](CallSpecFair.tla) is also authored, not Quint output, and
+not listed in `SHA256SUMS`. Each of its specifications is one definition with
+call operands and fairness clauses, infix or bulleted, as in
+`fair == Start(0, 0) /\ [][Step(0, 1)]_<<x, y>> /\ WF_<<x, y>>(Step(0, 1))`.
+[CallSpecFair.lean](CallSpecFair.lean) compares its parse with the authored
+trees and certifies the compiled formulas. It also shows that a behavior can
+satisfy the safety part and violate the fairness clause.
+[Scope and limits](../../../docs/projects/tla-pass-reference.md#one-specification-with-call-operands-and-fairness)
+
+## Exported parameterized actions with fairness
+
+[CallFair.qnt](CallFair.qnt) declares a state predicate `start(a, b)` and an
+action `move(u, v)` with parameters, and two whole specifications,
+`fair = start(0, 0) and always(move(0, 1).orKeep((x, y))) and weakFair(move(0, 1), (x, y))`
+and the same with `strongFair`. [CallFair.tla](CallFair.tla) is its
+byte-for-byte output from the pinned pipeline. The exporter keeps the
+parameterized definitions, renaming their parameters (`start(a_17, b_17)`,
+`move(u_34, v_34)`), and prints
+
+```
+fair ==
+  (start(0, 0) /\ []([move(0, 1)]_(<<x, y>>))) /\ WF_(<<x, y>>)(move(0, 1))
+```
+
+Its hashes are in [CallFair.sha256](CallFair.sha256), separate from
+`SHA256SUMS`, which is unchanged. [CallFair.lean](CallFair.lean) shows that the
+parser reads these bytes as the admitted infix shape of the call-operand
+fairness certificate, certifies `fair` and `strong`, and relates them to a
+typed reference over `Nat × Nat`. The native importer also reads this export,
+and the kernel shows that its `fair` and `strong` agree with the typed
+reference and the certified formulas. The tool check
+has TLC check `fair` and `strong` against each other and requires a stuttering
+violation of `fair` under `INIT q_init NEXT q_step`.
+[Scope and limits](../../../docs/projects/tla-quint-import.md#a-genuine-export-with-parameterized-actions-and-fairness)
+
+## SQLite per-file commit
+
+[SqliteFileCommit.qnt](SqliteFileCommit.qnt) is one file of the existing
+`Silmaril.Formats.Sqlite.Commit.FileStep` model. Its three variables encode
+`FState Unit`. [SqliteEarlyWrite.qnt](SqliteEarlyWrite.qnt) is the same module
+without the hot-journal guard on `writeDb`. It is a negative control.
+[SqliteFileCommit.lean](SqliteFileCommit.lean) proves that the imported
+relation equals `FileStep` on all 18 represented states. It also proves that
+the imported formulas never leave those states and carries `file_atomic` to
+the imported reachable states. [SqliteFileCommit.json](SqliteFileCommit.json)
+lists the represented states, the initial state and the 10 raw steps. The
+regression checks it against the `FileStep` lists. The tool check compares it
+with TLC. [SqliteRepresented.tla](SqliteRepresented.tla) is an authored TLC
+driver that starts from every represented state. These files do not modify
+the SQLite model. [Scope and limits](../../../docs/projects/tla-quint-import.md#sqlite-per-file-rollback-commit)
+
 ## Provenance and opt-in checks
 
 The Quint sources and oracle are original Silmaril fixtures under the
@@ -130,9 +191,18 @@ tests/semantics/tla-quint/check.sh --check "$tools_dir/quint" "$tools_dir/apalac
 The checker requires archive SHA-256
 `8ac8488422c30d552735bae11b92a2d014d8e02e8608702acc08f9a2d8a9abb2`.
 It runs Quint's `compile --target=tlaplus` with explicit module, init, step
-and backend flags. It compares the export bytes and verifies [SHA256SUMS](SHA256SUMS).
+and backend flags. It compares the export bytes and verifies [SHA256SUMS](SHA256SUMS) and
+[CallFair.sha256](CallFair.sha256).
 Use `--write` in place of `--check` to refresh the exports and hashes after
 the semantic checks pass. The oracle is maintained as explicit expected values.
+
+For the SQLite fixtures, TLC dumps the `q_step` graph from every represented
+state and from `q_init`. It also dumps the reachable graph of the early-write
+control. [check-sqlite.cjs](check-sqlite.cjs) requires the complete relation
+and the reachable subgraph to match [SqliteFileCommit.json](SqliteFileCommit.json).
+It also requires the control to reach a torn database with no journal. The
+Quint interpreter is not used for these fixtures, because `any` and `oneOf`
+would need draw-driven replay.
 
 The semantic checker evaluates `init` in the pinned Quint TypeScript
 interpreter, then injects each listed source valuation into the interpreter

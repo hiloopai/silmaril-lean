@@ -99,7 +99,7 @@ private meta def quoteProposition (p : Proposition) : Elab.Term.TermElabM Lean.E
 
 private meta def quoteObligation (text : String) : Elab.Term.TermElabM Lean.Expr := do
   let input ← ofExcept (parseObligation text)
-  let .leaf .missing := input.proof | throwError "expected a theorem with no source proof"
+  let .leaf .missing _ _ := input.proof | throwError "expected a theorem with no source proof"
   let locals ← input.hypotheses.mapM fun hyp => do
     return mkApp2 (mkConst ``LocalHypothesis.mk) (toExpr hyp.label) (← quoteProposition hyp.proposition)
   let globals ← input.moduleAssumptions.mapM fun assumption => do
@@ -107,7 +107,8 @@ private meta def quoteObligation (text : String) : Elab.Term.TermElabM Lean.Expr
       (← quoteProposition assumption.proposition)
   let statement := mkAppN (mkConst ``TheoremStatement.mk) #[toExpr input.unit, toExpr input.name,
     ← Meta.mkListLit (mkConst ``LocalHypothesis) locals, ← quoteProposition input.goal,
-    mkApp (mkConst ``FormulaProof.leaf) (mkConst ``Unresolved.missing)]
+    mkApp3 (mkConst ``FormulaProof.leaf) (mkConst ``Unresolved.missing) (mkConst ``Usable.empty)
+      (mkConst ``LeafViews.empty)]
   return mkApp2 (mkConst ``Obligation.mk) statement (← Meta.mkListLit (mkConst ``Assumption) globals)
 
 private meta def quoteLines (assertions : List SE) (trace : String) : Elab.Term.TermElabM Lean.Expr := do
@@ -235,13 +236,6 @@ private meta def quoteRigidLines (assertions : List SE) (trace : String) :
   let lines ← ofExcept ((Alethe.RigidEquality.readProof assertions trace.toUTF8.toList).mapError reprStr)
   return toExpr lines
 
--- The pinned trace defines the conclusion of t1 in its third assumption.
--- Keep those three assumptions and t1, and resolve the unit equality against a2.
-private meta def transitivitySlice (trace : String) : Except String String := do
-  let "unsat" :: "(" :: a0 :: a1 :: a2 :: _ :: t1 :: _ := trace.splitOn "\n"
-    | throw "expected the pinned cvc5 proof layout"
-  let close := "(step close (cl) :rule resolution :premises (t1 a2) :args (@p_3 true))"
-  return String.intercalate "\n" [a0, a1, a2, t1, close]
 
 end
 
@@ -250,8 +244,10 @@ private def lines : List (Line RigidRule Clause) := by_elab quoteRigidLines prob
 private def contextLines : List (Line RigidRule Clause) :=
   by_elab quoteRigidLines contextProblem.assertions contextTrace
 
-private def transitivityLines : List (Line RigidRule Clause) := by_elab do
-  quoteRigidLines transitivityProblem.assertions (← Lean.ofExcept (transitivitySlice transitivityTrace))
+-- The unchanged pinned trace: equiv_pos2, trans, refl, cong, rare_rewrite "eq-refl",
+-- evaluate and resolution, all checked.
+private def transitivityLines : List (Line RigidRule Clause) :=
+  by_elab quoteRigidLines transitivityProblem.assertions transitivityTrace
 
 private theorem certify {V : Type} (model : Interpretation V) (admitted : Smt.RigidEquality.Admitted)
     (proof : List (Line RigidRule Clause))
@@ -302,25 +298,64 @@ private meta def replaySource (source trace : String) : Except String Unit := do
 #guard (replaySource source swapTrace).isOk
 #guard (replaySource contextSource contextTrace).isOk
 
-private meta def replayTransitivity (source trace : String) : Except String Unit := do
-  replaySource source (← transitivitySlice trace)
+private def transitivityRules : List RigidRule := transitivityLines.filterMap fun
+  | .infer r _ _ => some r
+  | .assume _ => none
 
-#guard (replayTransitivity transitivitySource transitivityTrace).isOk
-#guard replaySource transitivitySource transitivityTrace =
-  .error (reprStr (Alethe.AletheError.syntax "the proof is not S-expressions"))
-#guard replaySource transitivitySource
-    (String.intercalate "\n" (((transitivityTrace.splitOn "\n").drop 2).take 4)) =
-  .error (reprStr (Alethe.AletheError.unsupportedRule "t0" "equiv_pos2"))
-#guard replayTransitivity transitivitySource (transitivityTrace.replace ":premises (a0 a1)" ":premises (a1 a0)") =
-  .error (reprStr Alethe.AletheError.rejected)
-#guard replayTransitivity transitivitySource (transitivityTrace.replace ":rule trans" ":rule trans :args (r0)") =
+example : transitivityLines.length = 16 ∧ transitivityRules.length = 13 := by decide
+
+-- Every step of the unchanged trace, with string literal and symbol kept apart.
+#guard (replaySource transitivitySource transitivityTrace).isOk
+
+private meta def mutateTrace (source trace old new : String) : Except String Unit :=
+  replaySource source (trace.replace old new)
+
+local macro "transitivityMutant " old:term:max new:term:max : term =>
+  `(mutateTrace transitivitySource transitivityTrace $old $new)
+
+#guard transitivityMutant ":premises (a0 a1)" ":premises (a1 a0)" = .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant ":rule trans" ":rule trans :args (r0)" =
   .error (reprStr (Alethe.AletheError.badArgs "t1" "trans takes no arguments"))
-#guard replayTransitivity (transitivitySource.replace "ASSUME First ==" "Unused ==") transitivityTrace =
+#guard replaySource (transitivitySource.replace "ASSUME First ==" "Unused ==") transitivityTrace =
   .error (reprStr (Alethe.AletheError.notAnAssertion "a1"))
-#guard replayTransitivity (transitivitySource.replace "ASSUME b = c PROVE " "") transitivityTrace =
+#guard replaySource (transitivitySource.replace "ASSUME b = c PROVE " "") transitivityTrace =
   .error (reprStr (Alethe.AletheError.notAnAssertion "a1"))
-#guard replayTransitivity (transitivitySource.replace "PROVE a = c" "PROVE c = a") transitivityTrace =
+#guard replaySource (transitivitySource.replace "PROVE a = c" "PROVE c = a") transitivityTrace =
   .error (reprStr (Alethe.AletheError.notAnAssertion "a2"))
+-- The rewrite name must be a string literal; the symbol of the same spelling is a term.
+#guard transitivityMutant "(\"eq-refl\" r2)" "(eq-refl r2)" =
+  .error (reprStr (Alethe.AletheError.badArgs "t5" "rare_rewrite needs a rewrite name string first"))
+#guard transitivityMutant "\"eq-refl\"" "\"eq-symm\"" =
+  .error (reprStr (Alethe.AletheError.unsupportedRule "t5" "rare_rewrite eq-symm"))
+#guard transitivityMutant "(\"eq-refl\" r2)" "(\"eq-refl\" r1)" = .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant "(\"eq-refl\" r2)" "(\"eq-refl\" \"r2\")" =
+  .error (reprStr (Alethe.AletheError.badArgs "t5" "a string literal where a term is expected"))
+#guard transitivityMutant "(\"eq-refl\" r2)" "(\"eq-refl r2)" =
+  .error (reprStr (Alethe.AletheError.syntax "the proof is not S-expressions"))
+#guard transitivityMutant "(step t1 (cl @p_3)" "(step t1 (cl \"@p_3\")" =
+  .error (reprStr (Alethe.AletheError.syntax "t1: a string literal outside :args"))
+-- Wrong conclusions, premises and pivots in the newly checked steps.
+#guard transitivityMutant "(not @p_4) false) :rule equiv_pos2" "@p_4 false) :rule equiv_pos2" =
+  .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant ":rule equiv_pos2" ":rule equiv_pos1" = .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant ":rule cong :premises (t1 t2)" ":rule cong :premises (t2 t1)" =
+  .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant ":rule cong :premises (t1 t2)" ":rule cong :premises (t1)" =
+  .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant ":rule cong :premises (t3)" ":rule cong :premises (t1)" =
+  .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant "(cl (! (= r2 r2) :named @p_6)) :rule refl" "(cl (! (= r1 r2) :named @p_6)) :rule refl" =
+  .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant "(cl (= @p_8 false)) :rule evaluate" "(cl (= @p_8 true)) :rule evaluate" =
+  .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant ":premises (t6 t7)" ":premises (t7 t6)" = .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant ":args (@p_5 false @p_4 false)" ":args (@p_5 true @p_4 false)" =
+  .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant ":args (@p_5 false @p_4 false)" ":args (@p_4 false @p_5 false)" =
+  .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant ":premises (t0 t9 a2)" ":premises (t0 t8 a2)" = .error (reprStr Alethe.AletheError.rejected)
+#guard transitivityMutant ":rule rare_rewrite" ":rule trust" =
+  .error (reprStr (Alethe.AletheError.unsupportedRule "t5" "trust"))
 
 -- Source spellings can even exchange the names used by the emitted SMT problem.
 #guard (replaySource (source.replace "CONSTANT a, b" "CONSTANT r1, r0" |>.replace

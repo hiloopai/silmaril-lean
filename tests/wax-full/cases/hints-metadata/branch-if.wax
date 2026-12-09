@@ -1,0 +1,14 @@
+// #[likely] on an `if` and #[unlikely] on a `br_if` produce a metadata.code.branch_hint section.
+#[export = "pick"]
+fn pick(x: i32) -> i32 {
+    #[likely] if x { return 1; } else { return 2; }
+}
+
+#[export = "countdown"]
+fn countdown(n: i32) -> i32 {
+    'next: loop {
+        n = n - 1;
+        #[unlikely] br_if 'next n;
+    }
+    return n;
+}

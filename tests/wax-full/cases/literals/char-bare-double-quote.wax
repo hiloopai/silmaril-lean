@@ -1,0 +1,2 @@
+// A double quote cannot appear bare in a character literal; it must be escaped as '\"'.
+#[export = "f"] fn f() -> i32 { '"'; }

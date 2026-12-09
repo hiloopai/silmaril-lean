@@ -1,0 +1,12 @@
+// String equality and inequality conditions, resolved by -D target=wasi (a string value).
+#[if(target = "wasi")]
+{
+    import "wasi_snapshot_preview1" { fn proc_exit(code: i32); }
+    #[export = "exit"]
+    fn exit(c: i32) { proc_exit(c); }
+}
+#[if(target != "wasi")]
+{
+    #[export = "exit"]
+    fn exit(c: i32) { unreachable; }
+}

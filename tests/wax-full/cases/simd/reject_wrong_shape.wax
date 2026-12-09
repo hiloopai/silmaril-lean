@@ -1,0 +1,3 @@
+// A splat_f32x4 needs an f32 operand, not an i32.
+#[export = "f"]
+fn f(x: i32) -> v128 { x.splat_f32x4(); }

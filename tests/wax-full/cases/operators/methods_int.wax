@@ -1,0 +1,9 @@
+// Integer method-style operations: clz, ctz, popcnt, extend8_s, extend16_s, rotl, rotr.
+#[export = "i32"]
+fn f(a: i32, b: i32) -> i32 {
+    a.clz() + a.ctz() + a.popcnt() + a.extend8_s() + a.extend16_s() + a.rotl(b) + a.rotr(b);
+}
+#[export = "i64"]
+fn g(a: i64, b: i64) -> i64 {
+    a.clz() + a.ctz() + a.popcnt() + a.extend8_s() + a.extend16_s() + a.rotl(b) + a.rotr(b);
+}

@@ -1,0 +1,15 @@
+type full = fn(&cont, &cont, i64, f32);
+type src = cont full;
+type partial = fn(&cont, i64, f32);
+type mid = cont partial;
+type tail = fn(f32);
+type dst = cont tail;
+fn nested(g: &src) -> &dst {
+    let k: &src;
+    dst::bind(k := g, do { do { 7 } }, mid::bind(k, k))
+}
+fn write_after(g: &src) -> &src {
+    let k: &src;
+    let _ = mid::bind(g, k := g);
+    k
+}

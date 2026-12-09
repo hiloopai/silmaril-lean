@@ -1,0 +1,546 @@
+[
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\D matches everything but ascii digits",
+  "ASCII zero does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\D matches everything but ascii digits",
+  "NKO DIGIT ZERO (as \\u escape) matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\D matches everything but ascii digits",
+  "NKO DIGIT ZERO matches (unlike e.g. Python)"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\S matches everything but whitespace",
+  "ASCII space does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\S matches everything but whitespace",
+  "Character tabulation does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\S matches everything but whitespace",
+  "EM SPACE does not match (Space_Separator)"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\S matches everything but whitespace",
+  "Form feed does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\S matches everything but whitespace",
+  "Line tabulation does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\S matches everything but whitespace",
+  "Non-whitespace control matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\S matches everything but whitespace",
+  "Non-whitespace matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\S matches everything but whitespace",
+  "latin-1 non-breaking-space does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\S matches everything but whitespace",
+  "line feed does not match (line terminator)"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\S matches everything but whitespace",
+  "paragraph separator does not match (line terminator)"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\S matches everything but whitespace",
+  "zero-width whitespace does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\W matches everything but ascii letters",
+  "ASCII 'a' does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\W matches everything but ascii letters",
+  "latin-1 e-acute matches (unlike e.g. Python)"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\d matches ascii digits only",
+  "ASCII zero matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\d matches ascii digits only",
+  "NKO DIGIT ZERO (as \\u escape) does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\d matches ascii digits only",
+  "NKO DIGIT ZERO does not match (unlike e.g. Python)"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\s matches whitespace",
+  "ASCII space matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\s matches whitespace",
+  "Character tabulation matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\s matches whitespace",
+  "EM SPACE matches (Space_Separator)"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\s matches whitespace",
+  "Form feed matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\s matches whitespace",
+  "Line tabulation matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\s matches whitespace",
+  "Non-whitespace control does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\s matches whitespace",
+  "Non-whitespace does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\s matches whitespace",
+  "latin-1 non-breaking-space matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\s matches whitespace",
+  "line feed matches (line terminator)"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\s matches whitespace",
+  "paragraph separator matches (line terminator)"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\s matches whitespace",
+  "zero-width whitespace matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\w matches ascii letters only",
+  "ASCII 'a' matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 \\w matches ascii letters only",
+  "latin-1 e-acute does not match (unlike e.g. Python)"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 regex $ does not match trailing newline",
+  "matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 regex $ does not match trailing newline",
+  "matches in Python, but not in ECMA 262"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 regex converts \\t to horizontal tab",
+  "does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 regex converts \\t to horizontal tab",
+  "matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 regex escapes control codes with \\c and lower letter",
+  "does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 regex escapes control codes with \\c and lower letter",
+  "matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 regex escapes control codes with \\c and upper letter",
+  "does not match"
+ ],
+ [
+  "optional/ecmascript-regex.json: ECMA 262 regex escapes control codes with \\c and upper letter",
+  "matches"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\d in pattern matches [0-9], not unicode digits",
+  "ascii digits"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\d in pattern matches [0-9], not unicode digits",
+  "ascii non-digits"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\d in pattern matches [0-9], not unicode digits",
+  "non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\d in patternProperties matches [0-9], not unicode digits",
+  "ascii digits"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\d in patternProperties matches [0-9], not unicode digits",
+  "ascii non-digits"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\d in patternProperties matches [0-9], not unicode digits",
+  "non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\w in patternProperties matches [A-Za-z0-9_], not unicode letters",
+  "ascii character in json string"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\w in patternProperties matches [A-Za-z0-9_], not unicode letters",
+  "literal unicode character in json string"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\w in patternProperties matches [A-Za-z0-9_], not unicode letters",
+  "unicode character in hex format in string"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\w in patternProperties matches [A-Za-z0-9_], not unicode letters",
+  "unicode matching is case-sensitive"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\w in patterns matches [A-Za-z0-9_], not unicode letters",
+  "ascii character in json string"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\w in patterns matches [A-Za-z0-9_], not unicode letters",
+  "literal unicode character in json string"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\w in patterns matches [A-Za-z0-9_], not unicode letters",
+  "unicode character in hex format in string"
+ ],
+ [
+  "optional/ecmascript-regex.json: \\w in patterns matches [A-Za-z0-9_], not unicode letters",
+  "unicode matching is case-sensitive"
+ ],
+ [
+  "optional/ecmascript-regex.json: pattern with ASCII ranges",
+  "ascii characters match"
+ ],
+ [
+  "optional/ecmascript-regex.json: pattern with ASCII ranges",
+  "literal unicode character in json string"
+ ],
+ [
+  "optional/ecmascript-regex.json: pattern with ASCII ranges",
+  "unicode character in hex format in string"
+ ],
+ [
+  "optional/ecmascript-regex.json: pattern with non-ASCII digits",
+  "ascii digits"
+ ],
+ [
+  "optional/ecmascript-regex.json: pattern with non-ASCII digits",
+  "ascii non-digits"
+ ],
+ [
+  "optional/ecmascript-regex.json: pattern with non-ASCII digits",
+  "non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)"
+ ],
+ [
+  "optional/ecmascript-regex.json: patternProperties with ASCII ranges",
+  "ascii characters match"
+ ],
+ [
+  "optional/ecmascript-regex.json: patternProperties with ASCII ranges",
+  "literal unicode character in json string"
+ ],
+ [
+  "optional/ecmascript-regex.json: patternProperties with ASCII ranges",
+  "unicode character in hex format in string"
+ ],
+ [
+  "optional/ecmascript-regex.json: patternProperties with non-ASCII digits",
+  "ascii digits"
+ ],
+ [
+  "optional/ecmascript-regex.json: patternProperties with non-ASCII digits",
+  "ascii non-digits"
+ ],
+ [
+  "optional/ecmascript-regex.json: patternProperties with non-ASCII digits",
+  "non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)"
+ ],
+ [
+  "optional/ecmascript-regex.json: patterns always use unicode semantics with pattern",
+  "ascii character in json string"
+ ],
+ [
+  "optional/ecmascript-regex.json: patterns always use unicode semantics with pattern",
+  "literal unicode character in json string"
+ ],
+ [
+  "optional/ecmascript-regex.json: patterns always use unicode semantics with pattern",
+  "unicode character in hex format in string"
+ ],
+ [
+  "optional/ecmascript-regex.json: patterns always use unicode semantics with pattern",
+  "unicode matching is case-sensitive"
+ ],
+ [
+  "optional/ecmascript-regex.json: patterns always use unicode semantics with patternProperties",
+  "ascii character in json string"
+ ],
+ [
+  "optional/ecmascript-regex.json: patterns always use unicode semantics with patternProperties",
+  "literal unicode character in json string"
+ ],
+ [
+  "optional/ecmascript-regex.json: patterns always use unicode semantics with patternProperties",
+  "unicode character in hex format in string"
+ ],
+ [
+  "optional/ecmascript-regex.json: patterns always use unicode semantics with patternProperties",
+  "unicode matching is case-sensitive"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: pattern",
+  "doesn't match one"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: pattern",
+  "doesn't match one ASCII"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: pattern",
+  "doesn't match two"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: pattern",
+  "doesn't match two ASCII"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: pattern",
+  "matches empty"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: pattern",
+  "matches single"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: pattern",
+  "matches two"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: patternProperties",
+  "doesn't match one"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: patternProperties",
+  "doesn't match two"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: patternProperties",
+  "matches empty"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: patternProperties",
+  "matches single"
+ ],
+ [
+  "optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: patternProperties",
+  "matches two"
+ ],
+ [
+  "pattern.json: pattern is not anchored",
+  "matches a substring"
+ ],
+ [
+  "pattern.json: pattern validation",
+  "a matching pattern is valid"
+ ],
+ [
+  "pattern.json: pattern validation",
+  "a non-matching pattern is invalid"
+ ],
+ [
+  "pattern.json: pattern with Unicode property escape",
+  "a valid case with a Unicode letter"
+ ],
+ [
+  "pattern.json: pattern with Unicode property escape",
+  "an invalid case where the string contains digits"
+ ],
+ [
+  "pattern.json: pattern with Unicode property escape",
+  "another valid case with multiple Unicode letters"
+ ],
+ [
+  "pattern.json: pattern with Unicode property escape requires unicode mode",
+  "ASCII letters match"
+ ],
+ [
+  "pattern.json: pattern with Unicode property escape requires unicode mode",
+  "Digits do not match"
+ ],
+ [
+  "pattern.json: pattern with Unicode property escape requires unicode mode",
+  "Non-ASCII letters match"
+ ],
+ [
+  "patternProperties.json: multiple simultaneous patternProperties are validated",
+  "a simultaneous match is valid"
+ ],
+ [
+  "patternProperties.json: multiple simultaneous patternProperties are validated",
+  "a single valid match is valid"
+ ],
+ [
+  "patternProperties.json: multiple simultaneous patternProperties are validated",
+  "an invalid due to both is invalid"
+ ],
+ [
+  "patternProperties.json: multiple simultaneous patternProperties are validated",
+  "an invalid due to one is invalid"
+ ],
+ [
+  "patternProperties.json: multiple simultaneous patternProperties are validated",
+  "an invalid due to the other is invalid"
+ ],
+ [
+  "patternProperties.json: multiple simultaneous patternProperties are validated",
+  "multiple matches is valid"
+ ],
+ [
+  "patternProperties.json: patternProperties validates properties matching a regex",
+  "a single invalid match is invalid"
+ ],
+ [
+  "patternProperties.json: patternProperties validates properties matching a regex",
+  "a single valid match is valid"
+ ],
+ [
+  "patternProperties.json: patternProperties validates properties matching a regex",
+  "multiple invalid matches is invalid"
+ ],
+ [
+  "patternProperties.json: patternProperties validates properties matching a regex",
+  "multiple valid matches is valid"
+ ],
+ [
+  "patternProperties.json: patternProperties with Unicode property escape",
+  "Non-letter property name does not match pattern"
+ ],
+ [
+  "patternProperties.json: patternProperties with Unicode property escape",
+  "Unicode letter property name matches"
+ ],
+ [
+  "patternProperties.json: patternProperties with Unicode property escape",
+  "Unicode letter property name matches but value type is incorrect"
+ ],
+ [
+  "patternProperties.json: patternProperties with boolean schemas",
+  "object with a property matching both true and false is invalid"
+ ],
+ [
+  "patternProperties.json: patternProperties with boolean schemas",
+  "object with both properties is invalid"
+ ],
+ [
+  "patternProperties.json: patternProperties with boolean schemas",
+  "object with property matching schema false is invalid"
+ ],
+ [
+  "patternProperties.json: patternProperties with boolean schemas",
+  "object with property matching schema true is valid"
+ ],
+ [
+  "patternProperties.json: patternProperties with null valued instance properties",
+  "allows null values"
+ ],
+ [
+  "patternProperties.json: regexes are not anchored by default and are case sensitive",
+  "non recognized members are ignored"
+ ],
+ [
+  "patternProperties.json: regexes are not anchored by default and are case sensitive",
+  "recognized members are accounted for"
+ ],
+ [
+  "patternProperties.json: regexes are not anchored by default and are case sensitive",
+  "regexes are case sensitive"
+ ],
+ [
+  "patternProperties.json: regexes are not anchored by default and are case sensitive",
+  "regexes are case sensitive, 2"
+ ],
+ [
+  "properties.json: properties, patternProperties, additionalProperties interaction",
+  "additionalProperty ignores property"
+ ],
+ [
+  "properties.json: properties, patternProperties, additionalProperties interaction",
+  "additionalProperty invalidates others"
+ ],
+ [
+  "properties.json: properties, patternProperties, additionalProperties interaction",
+  "additionalProperty validates others"
+ ],
+ [
+  "properties.json: properties, patternProperties, additionalProperties interaction",
+  "patternProperty invalidates nonproperty"
+ ],
+ [
+  "properties.json: properties, patternProperties, additionalProperties interaction",
+  "patternProperty invalidates property"
+ ],
+ [
+  "properties.json: properties, patternProperties, additionalProperties interaction",
+  "patternProperty validates nonproperty"
+ ],
+ [
+  "properties.json: properties, patternProperties, additionalProperties interaction",
+  "property validates property"
+ ],
+ [
+  "propertyNames.json: propertyNames validation with pattern",
+  "matching property names valid"
+ ],
+ [
+  "propertyNames.json: propertyNames validation with pattern",
+  "non-matching property name is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: Evaluated properties collection needs to consider instance location with patternProperties",
+  "with only the nested evaluated property"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + a is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + b is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + c is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + d is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + foo is invalid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx + foox is valid"
+ ],
+ [
+  "unevaluatedProperties.json: dynamic evaluation inside nested refs",
+  "xx is valid"
+ ],
+ [
+  "unevaluatedProperties.json: unevaluatedProperties can see annotations from if without then and else",
+  "invalid in case if is evaluated"
+ ],
+ [
+  "unevaluatedProperties.json: unevaluatedProperties can see annotations from if without then and else",
+  "valid in case if is evaluated"
+ ]
+]

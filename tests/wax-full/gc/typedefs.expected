@@ -1,0 +1,22 @@
+ok
+This type is not a valid subtype of 'a'.
+This type is not a valid subtype of 'a'.
+ok
+This type is not a valid subtype of 'a'.
+The type 'a' is final and cannot be extended; declare it 'open'.
+This type is not a valid subtype of 'a'.
+ok
+This type is not a valid subtype of 'a'.
+This type is not a valid subtype of 'a'.
+This type is not a valid subtype of 'a'.
+The type 'a' is not bound.
+ok
+Expected function type.
+The descriptor of this type does not describe it back.
+A descriptor type must be a struct type.
+A type and its descriptor must both be 'open', or neither.
+This type is not a valid subtype of 'a'.
+This type is not a valid subtype of 'a'.
+ok
+The descriptor type must be in the same recursion group.
+A described type must be declared before its descriptor.

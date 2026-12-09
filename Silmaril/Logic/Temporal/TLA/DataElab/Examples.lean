@@ -153,7 +153,8 @@ private meta partial def quoteTerm (term : Term fixtureSignature) : Elab.Term.Te
     let expected ← Meta.mkEq (mkApp sig key) (toExpr (some arity))
     let admitted ← Elab.Term.elabTerm (← `(by simp [fixtureSignature])) (some expected)
     return node ``Term.external #[key, toExpr arity, admitted, ← list args]
-  | .setUnion enabled .. | .function enabled .. | .functionSet enabled ..
+  | .setUnion enabled .. | .setInter enabled .. | .setDiff enabled ..
+  | .subsetEq enabled .. | .powerset enabled .. | .function enabled .. | .functionSet enabled ..
   | .record enabled .. | .recordSet enabled .. =>
     nomatch enabled
 

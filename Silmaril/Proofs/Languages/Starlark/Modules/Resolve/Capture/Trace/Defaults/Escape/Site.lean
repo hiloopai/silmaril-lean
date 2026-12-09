@@ -133,19 +133,20 @@ theorem wrap_emission (wrapper : Spec) (admitted : WrapperNames wrapper) (global
       ∃ name ∈ (wrapper.parameter :: additional) ++ wrapper.locals updates additional (leading.map Prod.fst),
         binding = fileSlot name)
     (childStep : ∀ program, compileBody
-        ⟨⟨(wrapper.parameter :: additional) ++ wrapper.locals updates additional (leading.map Prod.fst), globals⟩, .local⟩
+        ⟨⟨(wrapper.parameter :: additional) ++ wrapper.locals updates additional (leading.map Prod.fst),
+          globals, {}⟩, .local⟩
         (.define wrapper.childName wrapper.child.parameters.source childBody) program =
       .ok (⟨.define (fileSlot wrapper.childName) program.size, defaultReads ++ childReads⟩, program.push child))
     (program : Program) :
     let frame := wrapper.frame program.size additional updates (leading.map Prod.fst)
-    elaborateCommand ⟨⟨[], globals⟩, .global⟩ (wrapper.commandWith childBody additional updates leading) program =
+    elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩ (wrapper.commandWith childBody additional updates leading) program =
       .ok (.exec (.define wrapper.name (program.size + 1)),
         (program.push child).push ({ frame with free := leadingFree, code := Defaults.Body.prependCode leadingCode frame.code } :
           Forwarding.Frame).declaration) := by
   let parameters := wrapper.parameter :: additional
   let locals := wrapper.locals updates additional (leading.map Prod.fst)
-  let outer : BlockContext := ⟨⟨[], globals⟩, .global⟩
-  let context : BlockContext := ⟨⟨parameters ++ locals, globals⟩, .local⟩
+  let outer : BlockContext := ⟨⟨[], globals, {}⟩, .global⟩
+  let context : BlockContext := ⟨⟨parameters ++ locals, globals, {}⟩, .local⟩
   let parentLayout : FunctionLayout := ⟨locals, context⟩
   let source := Defaults.Body.prependSource leading (wrapper.bodyWith childBody updates)
   have parameterNames : (SourceSignature.required parameters).parameterNames = parameters := by
@@ -201,11 +202,11 @@ theorem wrap_emission (wrapper : Spec) (admitted : WrapperNames wrapper) (global
     Operand.code, Operand.reads, captures, source] using root
 
 theorem emission (wrapper : Spec) (admitted : Admitted wrapper) (globals : List String) (program : Program) :
-    elaborateCommand ⟨⟨[], globals⟩, .global⟩ wrapper.command program =
+    elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩ wrapper.command program =
       .ok (.exec (.define wrapper.name (program.size + 1)),
         (program.push (wrapper.child.emitted wrapper.codes)).push (wrapper.frame program.size).declaration) := by
-  let context : BlockContext := ⟨⟨[wrapper.parameter] ++ wrapper.locals [], globals⟩, .local⟩
-  let inner : BlockContext := ⟨⟨wrapper.child.parameters.names ++ context.reads.locals, globals⟩, .local⟩
+  let context : BlockContext := ⟨⟨[wrapper.parameter] ++ wrapper.locals [], globals, {}⟩, .local⟩
+  let inner : BlockContext := ⟨⟨wrapper.child.parameters.names ++ context.reads.locals, globals, {}⟩, .local⟩
   let childLayout : FunctionLayout := ⟨[], inner⟩
   let defaults := wrapper.planned
   have signature : wrapper.child.parameters.source = {

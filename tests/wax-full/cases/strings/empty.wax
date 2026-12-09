@@ -1,0 +1,5 @@
+// The empty string is a zero-length array.
+type chars = [i8];
+
+#[export = "empty"]
+fn empty() -> i32 { (chars # "").length(); }

@@ -26,7 +26,7 @@ private theorem mapError_ok {ε δ α : Type} {x : Except ε α} {f : ε → δ}
     (success : x.mapError f = .ok a) : x = .ok a := by
   cases x <;> simp_all [Except.mapError]
 
-private theorem prepare_order {limits : Values.Replacement.Limits} {input : Input}
+theorem prepare_order {limits : Values.Replacement.Limits} {input : Input}
     {ordered : List (Int × ColumnValues)} {cursor : Cursor input.fields}
     (prepared : prepare limits input = .ok (ordered, cursor)) :
     orderBases input.baseOrder input.bases = some ordered := by
@@ -75,7 +75,7 @@ private theorem check_steps_cons {limits : Values.Replacement.Limits} {fields : 
   cases exactEvents
   exact ⟨prepared, next, rest, advanced, checked, rfl⟩
 
-private theorem follows {limits : Values.Replacement.Limits} {fields : List MixedValueField}
+theorem follows {limits : Values.Replacement.Limits} {fields : List MixedValueField}
     {cursor : Cursor fields} {steps : List Step} {checked : List (Event × FramePlan)} {budget : Budget}
     (success : checkSteps limits cursor steps = .ok (checked, budget)) : Follows steps (checked.map Prod.fst) := by
   induction steps generalizing cursor checked with
@@ -106,7 +106,7 @@ theorem emit_roundtrip {limits : Values.Replacement.Limits} {input : Input} {wir
     exact ids
   exact ⟨_, _, permutation.map observeBase, observedIds, follows valid, parsed, Values.Replacement.read_wire parsed⟩
 
-private theorem steps_prefix {limits : Values.Replacement.Limits} {fields : List MixedValueField}
+theorem steps_prefix {limits : Values.Replacement.Limits} {fields : List MixedValueField}
     {cursor : Cursor fields} {steps suffix : List Step} {earlier later : List (Event × FramePlan)}
     {earlyBudget laterBudget : Budget}
     (short : checkSteps limits cursor steps = .ok (earlier, earlyBudget))

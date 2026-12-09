@@ -1,0 +1,11 @@
+// Integer comparisons: sign-agnostic == and != plus signed and unsigned orderings, for i32 and i64.
+#[export = "i32"]
+fn f(a: i32, b: i32) -> i32 {
+    (a == b) + (a != b) + (a <s b) + (a <u b) + (a <=s b) + (a <=u b)
+        + (a >s b) + (a >u b) + (a >=s b) + (a >=u b);
+}
+#[export = "i64"]
+fn g(a: i64, b: i64) -> i32 {
+    (a == b) + (a != b) + (a <s b) + (a <u b) + (a <=s b) + (a <=u b)
+        + (a >s b) + (a >u b) + (a >=s b) + (a >=u b);
+}

@@ -1,0 +1,30 @@
+type ft = fn(&cont);
+type ct = cont ft;
+type back_ft = fn();
+type back_ct = cont back_ft;
+type to_ft = fn(&cont, &?back_ct);
+type to_ct = cont to_ft;
+tag err(&cont);
+tag hop();
+fn ex(v: &cont) -> &?exn { null }
+fn plain(g: &ct) {
+    let k: &ct;
+    k.resume(k := g);
+}
+fn with_tag(g: &ct) {
+    let k: &ct;
+    k.resume_throw(err(k := g)) on [hop -> switch];
+}
+fn with_ref(g: &ct) {
+    let k: &ct;
+    k.resume_throw_ref(ex(k := g));
+}
+fn transfer(g: &to_ct) {
+    let k: &to_ct;
+    k.switch(k := g, tag: hop);
+}
+fn write_after(g: &ct) -> &ct {
+    let k: &ct;
+    (k := g).resume(do { g });
+    k
+}

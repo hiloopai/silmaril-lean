@@ -1,0 +1,10 @@
+// An import block with a function and a renamed global, plus a one-line import.
+import "env" {
+    fn log(x: i32);
+    #[import = "base_value"]
+    const base: i32;
+}
+import "env" fn trace(x: i32) -> i32;
+
+#[export = "run"]
+fn run() { log(trace(base)); }

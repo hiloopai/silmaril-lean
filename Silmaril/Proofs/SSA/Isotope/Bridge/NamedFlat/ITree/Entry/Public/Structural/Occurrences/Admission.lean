@@ -63,10 +63,25 @@ private theorem value_checked {old : Names Register n} {new : Names Register m}
       exact ⟨.pair l'' r'', by simp [value, el, er], by simp [infer, il, ir],
         congrArg₂ LambdaSSA.Tm.pair rl rr⟩
 
+-- The program compiler emits no injection operands; the elaborator now
+-- accepts injections, but `infer` synthesizes no type for them.
+private def opNoInj : Op Register F → Bool
+  | .inl _ | .inr _ => false
+  | _ => true
+
+private def termNoInj {K : Type 1} : CFG.Term Register K F → Bool
+  | .br _ _ => true
+  | .case o _ t _ u => opNoInj o && termNoInj t && termNoInj u
+
+private def bodyNoInj {K : Type 1} : CFG.Body Register K F → Bool
+  | .let1 _ o b => opNoInj o && bodyNoInj b
+  | .let2 _ _ o b => opNoInj o && bodyNoInj b
+  | .term t => termNoInj t
+
 private theorem operand_checked {old : Names Register n} {new : Names Register m}
     {ctx : BoundCtx PacketType n} {next : BoundCtx PacketType m}
-    (scope : Scope old new ctx next) (op : Op Register F) {a : Tm Empty F n} {ty : PacketType}
-    (read : operand old op = some a) (typed : HasType F .nil ctx a ty) :
+    (scope : Scope old new ctx next) (op : Op Register F) (hni : opNoInj op = true) {a : Tm Empty F n}
+    {ty : PacketType} (read : operand old op = some a) (typed : HasType F .nil ctx a ty) :
     ∃ b : Tm Empty F m, operand new op = some b ∧ infer next b = some ty ∧
       Morphism.CaseSSA.erase b = Morphism.CaseSSA.erase a := by
   cases op with
@@ -79,11 +94,13 @@ private theorem operand_checked {old : Names Register n} {new : Names Register m
       obtain ⟨b, hb, checked, same⟩ := value_checked scope v ha typed
       exact ⟨.op f b, by simp [operand, hb], by simp [infer, checked],
         congrArg (LambdaSSA.Tm.op f) same⟩
-  | inl | inr | abort => cases read
+  | inl | inr => simp [opNoInj] at hni
+  | abort => cases read
 
 variable {K : Type 1} (index : K → Option (Fin labels)) (types : Fin labels → PacketType)
 
-private theorem term_checked (tail : CFG.Term Register K F) {old : Names Register n} {new : Names Register m}
+private theorem term_checked (tail : CFG.Term Register K F) (hni : termNoInj tail = true)
+    {old : Names Register n} {new : Names Register m}
     {ctx : BoundCtx PacketType n} {next : BoundCtx PacketType m} (scope : Scope old new ctx next)
     {a : Flat F labels n} (read : term index old tail = some a) (typed : a.HasType types ctx) :
     ∃ b, term index new tail = some b ∧ checkBody types next b = true ∧ b.erase = a.erase := by
@@ -99,37 +116,40 @@ private theorem term_checked (tail : CFG.Term Register K F) {old : Names Registe
   | case op x l y r ihl ihr =>
     simp only [term, Option.bind_eq_some_iff, Option.map_eq_some_iff] at read
     obtain ⟨a, ha, l', hl, r', hr, rfl⟩ := read
+    simp only [termNoInj, Bool.and_eq_true] at hni
     cases typed with
     | case test left right =>
-      obtain ⟨b, hb, cb, eb⟩ := operand_checked scope op ha test
-      obtain ⟨l'', hL, cL, eL⟩ := ihl (scope.bind x _) hl left
-      obtain ⟨r'', hR, cR, eR⟩ := ihr (scope.bind y _) hr right
+      obtain ⟨b, hb, cb, eb⟩ := operand_checked scope op hni.1.1 ha test
+      obtain ⟨l'', hL, cL, eL⟩ := ihl hni.1.2 (scope.bind x _) hl left
+      obtain ⟨r'', hR, cR, eR⟩ := ihr hni.2 (scope.bind y _) hr right
       exact ⟨.case b l'' r'', by simp [term, hb, hL, hR], by simp [checkBody, cb, cL, cR],
         by simp only [Flat.erase, eb, eL, eR]⟩
 
-private theorem body_checked (block : CFG.Body Register K F)
+private theorem body_checked (block : CFG.Body Register K F) (hni : bodyNoInj block = true)
     {old : Names Register n} {new : Names Register m}
     {ctx : BoundCtx PacketType n} {next : BoundCtx PacketType m} (scope : Scope old new ctx next)
     {a : Flat F labels n} (read : body index old block = some a) (typed : a.HasType types ctx) :
     ∃ b, body index new block = some b ∧ checkBody types next b = true ∧ b.erase = a.erase := by
   induction block generalizing n m with
-  | term tail => exact term_checked index types tail scope read typed
+  | term tail => exact term_checked index types tail hni scope read typed
   | let1 x op rest ih =>
     simp only [body, Option.bind_eq_some_iff, Option.map_eq_some_iff] at read
     obtain ⟨a, ha, rest', hr, rfl⟩ := read
+    simp only [bodyNoInj, Bool.and_eq_true] at hni
     cases typed with
     | let₁ opType restType =>
-      obtain ⟨b, hb, cb, eb⟩ := operand_checked scope op ha opType
-      obtain ⟨rest'', hR, cR, eR⟩ := ih (scope.bind x _) hr restType
+      obtain ⟨b, hb, cb, eb⟩ := operand_checked scope op hni.1 ha opType
+      obtain ⟨rest'', hR, cR, eR⟩ := ih hni.2 (scope.bind x _) hr restType
       exact ⟨.let₁ b rest'', by simp [body, hb, hR], by simp [checkBody, cb, cR],
         by simp only [Flat.erase, eb, eR]⟩
   | let2 x y op rest ih =>
     simp only [body, Option.bind_eq_some_iff, Option.map_eq_some_iff] at read
     obtain ⟨a, ha, rest', hr, rfl⟩ := read
+    simp only [bodyNoInj, Bool.and_eq_true] at hni
     cases typed with
     | let₂ opType restType =>
-      obtain ⟨b, hb, cb, eb⟩ := operand_checked scope op ha opType
-      obtain ⟨rest'', hR, cR, eR⟩ := ih ((scope.bind x _).bind y _) hr restType
+      obtain ⟨b, hb, cb, eb⟩ := operand_checked scope op hni.1 ha opType
+      obtain ⟨rest'', hR, cR, eR⟩ := ih hni.2 ((scope.bind x _).bind y _) hr restType
       exact ⟨.let₂ b rest'', by simp [body, hb, hR], by simp [checkBody, cb, cR],
         by simp only [Flat.erase, eb, eR]⟩
 
@@ -198,6 +218,19 @@ private theorem infer_occurrence {V : Type 1} {k : Nat} {seed : Val (Fin k)} {ty
         Nat.add_sub_cancel_left])
     exact ⟨.pair a b, by simp [StructuralSeed.occurrenceOperand, value, ha, hb], by simp [infer, ca, cb]⟩
 
+omit [HasTy F PacketType] in
+private theorem branch_noInj {L' : Type} {types : L' → PacketType} :
+    ∀ {Γ : List PacketType} (b : Branch types Γ), termNoInj (Branch.compile (F := F) b) = true
+  | _, .jump _ _ => rfl
+  | _, .case _ l r => by simp [Branch.compile, termNoInj, opNoInj, branch_noInj l, branch_noInj r]
+
+omit [HasTy F PacketType] in
+private theorem code_noInj {L' : Type} {signature : PrimitiveSignature F} {types : L' → PacketType} :
+    ∀ {Γ : List PacketType} (c : Code signature types Γ), bodyNoInj c.compile = true
+  | _, .term b => branch_noInj b
+  | _, .unpack _ tail => by simp [Code.compile, bodyNoInj, opNoInj, code_noInj tail]
+  | _, .apply _ _ _ _ => rfl
+
 variable {V L : Type 1} [DecidableEq V] [DecidableEq L]
   {signature : PrimitiveSignature F} {source : CFG V L F} {exits : List L} {fields : L → List V}
   {ty : PacketType} {outputs : Fin exits.length → PacketType}
@@ -228,6 +261,12 @@ theorem reconstruct (packetType : entry.entry.context.get entry.provenance.slot 
       ∀ i, (code.block i).erase = (entry.entry.target.block i).erase := by
   let _ := signature.typing
   let graph := entry.program.compile 0
+  have graph_noInj : ∀ i : Fin graph.blocks.length, bodyNoInj graph.blocks[i].2.body = true := by
+    have all : ∀ x ∈ graph.blocks, bodyNoInj x.2.body = true := by
+      simp only [graph, Program.compile, List.mem_map]
+      rintro _ ⟨j, -, rfl⟩
+      exact code_noInj _
+    exact fun i => all _ (List.getElem_mem _)
   let index := labelIndex graph.blocks entry.program.exits
   let types := SSA.FiniteSum.append entry.entry.blocks entry.entry.exits
   have admitted := entry.entry.accepted
@@ -251,7 +290,7 @@ theorem reconstruct (packetType : entry.entry.context.get entry.provenance.slot 
     | br argType =>
       exact (bv_type argType).symm.trans ((congrArg entry.entry.context.get (Fin.ext destination.2)).trans packetType)
   have checkedRows (i : Fin graph.blocks.length) := body_checked index types graph.blocks[i].2.body
-    (packet_scope graph.blocks[i].2.param entry.entry.context entry.occurrenceContext (entry.entry.blocks i))
+    (graph_noInj i) (packet_scope graph.blocks[i].2.param entry.entry.context entry.occurrenceContext (entry.entry.blocks i))
     ((tabulate_at table i).trans (congrArg some (congrFun rowsEq i)).symm) (entry.entry.typed.block i)
   choose newRows newRead newCheck sameRows using checkedRows
   obtain ⟨packet, packetRead, packetChecked⟩ := compile_operand entry

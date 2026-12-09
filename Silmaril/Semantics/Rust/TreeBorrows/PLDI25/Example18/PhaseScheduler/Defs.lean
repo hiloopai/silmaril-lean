@@ -89,37 +89,39 @@ inductive ActivationExpr (cell : Sparse.Place) (rest : Source.Expr) : Nat → Th
 
 /-- Phase evidence for one slot. Publication keeps the runtime protector
 and an owned empty payload. The actual exit removes the call token. -/
-inductive Phase (m : Model) : Slot → Slot → Prop where
+inductive PhaseUsing (m : Model) (pending : Source.Expr → Source.Expr → Prop) : Slot → Slot → Prop where
   | reserved {eT eS : Source.Expr} {t s : Sparse.State} :
-      Callee.Pending m.allowed m.scalarRel m.resultRel eT eS →
+      pending eT eS →
       Callee.World m.allowed m.scalarRel m.view m.owners m.call m.tag m.cell.location
         m.loc (.reserved false) t s →
       Activation.Site m.cell m.loc m.root m.via m.call t s →
-      Phase m (.inl (seq eT m.restFT), t) (.inl (seq eS m.restFS), s)
+      PhaseUsing m pending (.inl (seq eT m.restFT), t) (.inl (seq eS m.restFS), s)
   | activating {n : Nat} {t s : Slot} {endT endS : Sparse.State} :
       ActivationExpr m.cell m.atGT (n + 1) t.1 →
       Concurrent.LocalSteps (Activation.TraceStep m.targetProgram m.cell m.loc) (n + 1) t.1 t.2 (.inl m.atGT) endT →
       Concurrent.LocalSteps (Activation.TraceStep m.sourceProgram m.cell m.loc) (n + 1) s.1 s.2 (.inl m.atGS) endS →
-      Active m endT endS → Phase m t s
+      Active m endT endS → PhaseUsing m pending t s
   | active {eT eS : Source.Expr} {t s : Sparse.State} :
-      Callee.Pending m.allowed m.scalarRel m.resultRel eT eS →
-      Active m t s → Phase m (.inl (seq eT m.restGT), t) (.inl (seq eS m.restGS), s)
+      pending eT eS →
+      Active m t s → PhaseUsing m pending (.inl (seq eT m.restGT), t) (.inl (seq eS m.restGS), s)
   | cleanup {t s : Sparse.State} :
-      Active m t s → Phase m (asThread m.restGT, t) (asThread m.restGS, s)
+      Active m t s → PhaseUsing m pending (asThread m.restGT, t) (asThread m.restGS, s)
   | published {t s : Sparse.State} :
       StateRel m.scalarRel m.publicView (m.owners.emptyPayload m.call) t s →
       Published m.scalarRel (m.owners.emptyPayload m.call) t s m.call m.loc →
       Source.StateWF s → ActivatedRetag s m.call m.tag m.loc →
-      Phase m (.inl (afterFree m.call), t) (.inl (afterFree m.call), s)
+      PhaseUsing m pending (.inl (afterFree m.call), t) (.inl (afterFree m.call), s)
   | exit {t s : Sparse.State} :
       StateRel m.scalarRel m.publicView (m.owners.emptyPayload m.call) t s →
       Published m.scalarRel (m.owners.emptyPayload m.call) t s m.call m.loc →
       Source.StateWF s → ActivatedRetag s m.call m.tag m.loc →
-      Phase m (.inl (Example18.exit m.call), t) (.inl (Example18.exit m.call), s)
+      PhaseUsing m pending (.inl (Example18.exit m.call), t) (.inl (Example18.exit m.call), s)
   | ended {t s : Sparse.State} :
-      PostExit m t s → Phase m (.inl afterExit, t) (.inl afterExit, s)
+      PostExit m t s → PhaseUsing m pending (.inl afterExit, t) (.inl afterExit, s)
   | returned {t s : Sparse.State} :
-      PostExit m t s → Phase m (.inr (.val []), t) (.inr (.val []), s)
+      PostExit m t s → PhaseUsing m pending (.inr (.val []), t) (.inr (.val []), s)
+
+abbrev Phase (m : Model) := PhaseUsing m (Callee.Pending m.allowed m.scalarRel m.resultRel)
 
 /-- The call-free publication, cleanup and return phases. Their steps
 are independent of any certification of the installed callees. -/

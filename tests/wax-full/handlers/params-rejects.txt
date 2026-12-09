@@ -1,0 +1,10 @@
+fn t2(x: i32) -> i32 { x; try (i32) -> i32 { _ + 1; } catch { e0 => { 0; } }; }
+fn s1(x: i32) { x; try (i32) -> () { _ = _; } catch { e0 => { } }; }
+fn r1(x: i32) -> i32 { x; try (i32) { _ + 1; } catch []; }
+fn r3(x: i32) -> i32 { x; try_legacy (i32) { _ + 1; } catch { e0 => { 0; } }; _; }
+fn r4(x: i32) -> i32 { x; let y = try (i32) -> i32 { _ + 1; } catch []; y; }
+fn r7(x: i64) -> i32 { x; try (i32) -> i32 { _ + 1; } catch []; }
+fn r8() -> i32 { try (i32) -> i32 { _ + 1; } catch []; }
+fn r9(x: i32) -> i32 { x; x; try (i32) -> i32 { _ + 1; } catch []; }
+fn r11(x: i32) -> i32 { x; try (i32) -> i32 { 1; } catch []; }
+fn r13(x: i32) -> i32 { x; try_legacy (i32) -> i32 { _ + 1; } catch { e0 => { _; } }; }

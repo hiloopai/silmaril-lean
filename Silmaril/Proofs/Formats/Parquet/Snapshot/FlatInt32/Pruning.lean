@@ -15,7 +15,7 @@ open Footer.Statistics.Int32 (Bounds)
 
 variable {schema : Scan.Schema String Unit} {Failure : Type}
 
-private theorem test_false (query : Query) (bounds : Bounds) (value : Int32)
+theorem test_false_of_contains (query : Query) (bounds : Bounds) (value : Int32)
     (within : bounds.Contains value) (excluded : query.excludes bounds = true) :
     query.comparison.test value query.value = false := by
   obtain ⟨lower, upper⟩ := within
@@ -33,7 +33,7 @@ theorem predicate_rejected (query : Query) (bounds : Bounds) (rows : Scan.Table 
     cases cell : row ⟨query.column, valid⟩ with
     | none => rfl
     | some value =>
-      simp [test_false query bounds value (covers row mem ⟨query.column, valid⟩ rfl value cell)
+      simp [test_false_of_contains query bounds value (covers row mem ⟨query.column, valid⟩ rfl value cell)
         excluded]
   · rfl
 

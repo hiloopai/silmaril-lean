@@ -546,14 +546,18 @@ Applying it to an artifact can still fail earlier, when the bytes do not decode;
     }
     if (t.has("consequence_interpretations")) {
       const d = await hasColumn(ctx, "consequence_interpretations", "definedness");
-      for (const r of await ctx.q("SELECT i.name, i.decl, i.input, i.contexts, i.conclusions, i.abi, i.environment, i.doc, " +
+      for (const r of await ctx.q(
+          "WITH counts AS (SELECT c.interpretation, " +
+          "count(DISTINCT CASE WHEN cp.summary = 'THM' THEN cp.problem END) AS n_est, " +
+          "count(DISTINCT CASE WHEN cp.summary IN ('CSA','UNS','contingent') THEN cp.problem END) AS n_counter, " +
+          "count(DISTINCT CASE WHEN coalesce(cp.summary,'OPN') IN ('OPN','UNK') THEN cp.problem END) AS n_unknown " +
+          "FROM consequence_problems cp JOIN consequence_systems c ON c.name = cp.system " +
+          "WHERE c.interpretation IS NOT NULL GROUP BY c.interpretation) " +
+          "SELECT i.name, i.decl, i.input, i.contexts, i.conclusions, i.abi, i.environment, i.doc, " +
           (d ? "i.definedness, i.env, " : "") +
           "(SELECT group_concat(c.name, ' ') FROM consequence_systems c WHERE c.interpretation = i.name) AS users, " +
-          // distinct problems about its systems, by standing (no duplicates across roles)
-          "(SELECT count(DISTINCT cp.problem) FROM consequence_problems cp JOIN consequence_systems c ON c.name = cp.system WHERE c.interpretation = i.name AND cp.summary = 'THM') AS n_est, " +
-          "(SELECT count(DISTINCT cp.problem) FROM consequence_problems cp JOIN consequence_systems c ON c.name = cp.system WHERE c.interpretation = i.name AND cp.summary IN ('CSA','UNS','contingent')) AS n_counter, " +
-          "(SELECT count(DISTINCT cp.problem) FROM consequence_problems cp JOIN consequence_systems c ON c.name = cp.system WHERE c.interpretation = i.name AND coalesce(cp.summary,'OPN') IN ('OPN','UNK')) AS n_unknown " +
-          "FROM consequence_interpretations i ORDER BY i.name LIMIT 500"))
+          "coalesce(counts.n_est, 0) AS n_est, coalesce(counts.n_counter, 0) AS n_counter, coalesce(counts.n_unknown, 0) AS n_unknown " +
+          "FROM consequence_interpretations i LEFT JOIN counts ON counts.interpretation = i.name ORDER BY i.name LIMIT 500"))
         rows.push(Object.assign(r, { kind: "system", output: r.definedness === "partial"
           ? `(e : ${r.env}) → Option (System (${family(r.contexts)}) (${family(r.conclusions)}))` : `System (${r.contexts}) (${r.conclusions})` }));
     }

@@ -1,0 +1,14 @@
+// A frequency hint on a let initialiser, inside parentheses as one operand, and stacked with a branch hint.
+fn twice(x: i32) -> i32 { x * 2; }
+
+#[export = "f"]
+fn f(c: i32, x: i32) -> i32 {
+    let y = #[freq = 4] twice(x);
+    let z = (#[freq = 2] twice(y)) + 1;
+    #[likely]
+    #[freq = 8]
+    if c {
+        z = z + 1;
+    }
+    return z;
+}

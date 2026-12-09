@@ -34,10 +34,9 @@ instructions:
 
 `Region.LoadedIn` is stated as "every span inside the region fetches to the
 corresponding bytes" rather than as the single span `fetchBytes base
-bytes.length = some bytes`. The two are equivalent for a well-formed memory,
-but the span form is what every use needs, and deriving it from the single
-span would require sub-span lemmas about `Memory.readBacking` that are not
-otherwise needed here.
+bytes.length = some bytes`. `Region.loadedIn_of_fetchBytes` derives the span
+form from a single-span fetch when the region ends strictly below
+`Process.addressLimit`.
 
 Addresses are plain `Nat`, not `BitVec 64`. A region whose bytes run past
 `2^64` is not excluded by the type; `Decoded.next` takes the wrap into account
@@ -164,6 +163,23 @@ theorem Region.loadedIn_load (r : Region) (h : r.base + r.bytes.length < Process
   rw [hget]
   congr 1
   simp [List.getElem_take, List.getElem_drop]
+
+/-- A single-span executable fetch of the full region implies `Region.LoadedIn`,
+provided the end of the region stays strictly below `Process.addressLimit` (so
+the empty trailing span at `offset = r.bytes.length` also passes `checkSpan`). -/
+theorem Region.loadedIn_of_fetchBytes {r : Region} {memory : Memory}
+    (fits : r.base + r.bytes.length < Process.addressLimit)
+    (fetched : memory.fetchBytes r.base r.bytes.length = some r.bytes) :
+    r.LoadedIn memory := by
+  intro offset length hle
+  by_cases hstart : offset < r.bytes.length
+  · exact Memory.readWith_sub_range fetched hstart hle
+  · have hlen0 : length = 0 := by omega
+    subst hlen0
+    have hspan : memory.checkSpan .execute (r.base + offset) 0 = true := by
+      rw [Memory.checkSpan_iff]
+      exact ⟨by omega, by omega, fun _ h => absurd h (Nat.not_lt_zero _)⟩
+    simp [Memory.fetchBytes, Memory.readWith, hspan, Memory.readBacking]
 
 /-! ## What a successful listing says -/
 

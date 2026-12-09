@@ -52,7 +52,9 @@ widths and the full payload of each active miniblock. `Header.first` and
 `Block.minimum` read the signed interpretations of the stored ZigZag codes.
 The API takes a bounded slice with a known expected count. Page layout,
 compression, scanner integration, DELTA_BYTE_ARRAY,
-logical annotations, and a Lean writer remain outside this reader.
+and logical annotations are separate layers. The bounded signed INT64
+[scalar writer](parquet-int64-delta-writer.md) uses this exact reader for
+checked readback.
 The [DELTA_LENGTH_BYTE_ARRAY reader](parquet-delta-length-byte-array.md)
 uses `parsePrefix` to split the length substream from its value suffix.
 The byte cap covers the whole input, including the suffix.

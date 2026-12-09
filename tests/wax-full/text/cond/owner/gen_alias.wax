@@ -1,0 +1,3 @@
+type w = i32;
+#[if(p)] { fn mk(a: w) -> w { return a; } const g = mk; }
+#[else] { fn nk(a: i64) -> i64 { return a; } const g = nk; }

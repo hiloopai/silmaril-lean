@@ -1,0 +1,9 @@
+fn r1() -> (i32, i32) { do { unreachable; } }
+fn r2() -> (i32, i32) { loop { return (1, 2); } }
+fn r3(k: i32) -> (i32, i32) { if k { return (1, 2); } else { unreachable; } }
+fn r4() -> (i32, i32) { do { return (1, 2); } }
+fn r5() -> (i32, f32) { do { unreachable; } }
+fn r6() -> (i32, i32) { try_legacy { throw c(); } catch { _ => { unreachable; } } }
+fn r7() -> (i32, i32) { try { throw c(); } catch [] }
+fn r8() -> (i32, i32) { 'l: do { br 'l; } }
+fn r9() -> (i32, i32) { do { do { unreachable; } } }

@@ -1,0 +1,6 @@
+// Default creation {..} needs every field defaultable; a non-null reference field is not.
+type inner = { v: i32 };
+type outer = { r: &inner };
+
+#[export = "mk"]
+fn mk() -> &outer { {outer| ..}; }

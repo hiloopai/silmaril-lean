@@ -1,0 +1,5 @@
+// Non-ASCII source text in an i8 string becomes its UTF-8 bytes (2, 3 and 4 byte sequences).
+type chars = [i8];
+
+#[export = "s"]
+fn s() -> i32 { (chars # "é€😀").length(); }

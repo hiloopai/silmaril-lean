@@ -122,7 +122,9 @@ private def factorySuccess (source : Source.Module) : Bool := Id.run do
       return run.completion == completion && returned run.calls == receipts &&
         run.calls.all (fun call => call.observation.caught.isNone) &&
         run.residual.moduleGlobals == bindings.moduleGlobals && run.residual.builtins == bindings.builtins &&
-        saved.captures.toList.map (·.address) == [1] && first.captures.toList.map (·.address) == [2] &&
+        saved.captures.toList.map (·.address) == [1] && first.captures.toList.map (·.address) == [3] &&
+        saved.closureTuple == some ⟨2⟩ && first.closureTuple == some ⟨4⟩ &&
+        run.heap.closureCells? ⟨2⟩ == some [⟨1⟩] && run.heap.closureCells? ⟨4⟩ == some [⟨3⟩] &&
         heapInts run.heap == [some 37, some 4, some 20]
 
 private def factoryStops (source : Source.Module) : Bool := Id.run do

@@ -146,11 +146,11 @@ theorem overwrite_cleanup {m : Model} {p : Sparse.Place} {t s : Slot} {v w oldT 
   | returned before => exact .returned (postExit sep values allocatedT allocatedS before)
 
 
-theorem overwrite_phase {m : Model} {p : Sparse.Place} {t s : Slot} {v w oldT oldS : Sparse.Scalar}
+theorem overwrite_phase {m : Model} {pending : Source.Expr → Source.Expr → Prop} {p : Sparse.Place} {t s : Slot} {v w oldT oldS : Sparse.Scalar}
     (sep : Separate m p) (values : m.scalarRel v w)
     (allocatedT : t.2.heap p.location = some oldT) (allocatedS : s.2.heap p.location = some oldS)
-    (phase : Phase m t s) :
-    Phase m (t.1, overwrite t.2 p.location v) (s.1, overwrite s.2 p.location w) := by
+    (phase : PhaseUsing m pending t s) :
+    PhaseUsing m pending (t.1, overwrite t.2 p.location v) (s.1, overwrite s.2 p.location w) := by
   cases phase with
   | reserved pending before site =>
     have kept := retains (v := v) (w := w) (protected_ne sep) sep.publicByte allocatedT allocatedS

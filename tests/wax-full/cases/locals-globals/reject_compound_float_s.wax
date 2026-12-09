@@ -1,0 +1,3 @@
+// A signed-division compound assignment is not available on floats.
+#[export = "f"]
+fn f(x: f64) -> f64 { x /s= 2.0; x; }

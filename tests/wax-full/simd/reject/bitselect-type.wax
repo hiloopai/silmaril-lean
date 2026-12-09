@@ -1,0 +1,1 @@
+fn f(a: v128, x: i32) -> v128 { v128::bitselect(a, a, x); }

@@ -1,0 +1,128 @@
+title = "Threads, atomics and wide arithmetic"
+scope = "Shared memories (i32, i64, imported), atomic loads, stores, read-modify-write, compare-and-exchange, wait/notify and atomic::fence, and the i64:: wide-arithmetic intrinsics (add128, sub128, mul_wide_s/u). wasm-tools 1.262 enables threads and wide-arithmetic by default."
+
+[[case]]
+file = "atomic_loads_stores.wax"
+expect = "accept"
+covers = ["shared-memory", "atomic-load", "atomic-store", "offset-align"]
+note = "Atomic loads of every width with zero-extending casts, and atomic stores typed by their i32/i64 operand."
+
+[[case]]
+file = "atomic_rmw.wax"
+expect = "accept"
+covers = ["atomic-rmw", "shared-memory"]
+note = "add/sub/and/or/xor/xchg read-modify-write ops at 8, 16, 32 and 64 bits with i32 and i64 operands."
+
+[[case]]
+file = "cmpxchg_wait_notify.wax"
+expect = "accept"
+covers = ["atomic-cmpxchg", "atomic-wait", "atomic-notify", "atomic-fence"]
+note = "A spin lock with cmpxchg and wait32, a fence, a 16-bit i64 cmpxchg, wait64 and notify."
+
+[[case]]
+file = "shared_memory64.wax"
+expect = "accept"
+covers = ["shared-memory", "memory64", "atomic-store", "atomic-rmw", "atomic-notify"]
+note = "Atomics on a shared i64 memory take i64 addresses."
+
+[[case]]
+file = "shared_import.wax"
+expect = "accept"
+covers = ["shared-memory", "memory-import", "atomic-store", "atomic-notify"]
+note = "An imported shared memory used by atomics next to an exported unshared memory."
+
+[[case]]
+file = "atomic_unshared.wax"
+expect = "accept"
+covers = ["atomic-load", "atomic-store", "atomic-rmw", "atomic-notify"]
+note = "Atomic accesses on an unshared memory are valid and accepted."
+
+[[case]]
+file = "wide_arith.wax"
+expect = "accept"
+covers = ["wide-add128", "wide-sub128", "wide-mul", "multi-value"]
+note = "add128/sub128/mul_wide_s/mul_wide_u with multi-value let bindings and a directly returned pair."
+
+[[case]]
+file = "reject_shared_no_max.wax"
+expect = "reject"
+covers = ["shared-memory", "limits"]
+error = "A shared memory must have a maximum size"
+note = "A shared memory without a maximum is rejected."
+
+[[case]]
+file = "reject_atomic_signed_load.wax"
+expect = "reject"
+covers = ["atomic-load"]
+error = "An atomic load zero-extends"
+note = "as i32_s on a narrow atomic load is rejected."
+
+[[case]]
+file = "reject_atomic_store64_i32.wax"
+expect = "reject"
+covers = ["atomic-store", "type-error"]
+error = "has type 'i32' but is expected to have type 'i64'"
+note = "A 64-bit atomic store of an i32 value is rejected."
+
+[[case]]
+file = "reject_atomic_align.wax"
+expect = "reject"
+covers = ["atomic-load", "offset-align"]
+error = "alignment of an atomic access must be its natural alignment 4"
+note = "An atomic access with an alignment below its natural alignment is rejected."
+
+[[case]]
+file = "reject_cmpxchg_mixed.wax"
+expect = "reject"
+covers = ["atomic-cmpxchg", "type-error"]
+error = "cannot be applied to operands of types 'i32' and 'i64'"
+note = "cmpxchg mixing an i32 expected value with an i64 replacement is rejected."
+
+[[case]]
+file = "reject_wait32_i64_expected.wax"
+expect = "reject"
+covers = ["atomic-wait", "type-error"]
+error = "has type 'i64' but is expected to have type 'i32'"
+note = "wait32 with an i64 expected value is rejected."
+
+[[case]]
+file = "reject_fence_operand.wax"
+expect = "reject"
+covers = ["atomic-fence"]
+error = "expects 0 operand(s) but 1 was/were provided"
+note = "atomic::fence takes no operands."
+
+[[case]]
+file = "reject_wide_operand_type.wax"
+expect = "reject"
+covers = ["wide-mul", "type-error"]
+error = "has type 'i32' but is expected to have type 'i64'"
+note = "An i32 operand to i64::mul_wide_s is rejected."
+
+[[case]]
+file = "reject_add128_arity.wax"
+expect = "reject"
+covers = ["wide-add128"]
+error = "expects 4 operand(s) but 3 was/were provided"
+note = "i64::add128 with three operands is rejected."
+
+[[case]]
+file = "reject_unknown_wide.wax"
+expect = "reject"
+covers = ["wide-mul"]
+error = "There is no 'i64::mul128' intrinsic"
+note = "An unknown i64:: intrinsic is rejected."
+
+[[case]]
+file = "reject_wide_single_result.wax"
+expect = "reject"
+covers = ["wide-add128", "multi-value"]
+error = "Some values remain on the stack: i64"
+note = "Returning add128's two results where one i64 is expected is rejected."
+
+[[case]]
+file = "reject_hint_on_fence.wax"
+expect = "reject"
+error = "An instruction-frequency hint may only prefix a call or a control instruction."
+covers = ["hint-placement", "atomic-fence"]
+note = "A #[freq] hint on atomic::fence() is rejected: the fence is not a call or control instruction."

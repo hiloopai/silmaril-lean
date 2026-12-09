@@ -32,6 +32,53 @@ structure RankedSimulation (targetProgram sourceProgram : OpenCall.Program) wher
       (n = 0 → spawned = [] ∧
         PhaseScheduler.Peer.Adapter.physicalRank t' i < PhaseScheduler.Peer.Adapter.physicalRank t i)
 
+/-- The round matcher can carry ranks from successive local witnesses.
+The source guard is stable under actual reachable steps. A matcher which
+supplies its own local progress can use the trivial guard. -/
+structure IndexedSteps (targetProgram sourceProgram : OpenCall.Program) where
+  related : (Nat → Nat) → Pool → Pool → Prop
+  sourceGuard : Pool → Prop
+  after : ∀ {s s' js}, sourceGuard s → Finite.Steps sourceProgram s js s' → sourceGuard s'
+  step : ∀ {r t s t' i spawned}, related r t s → sourceGuard s →
+    Step targetProgram t i spawned t' →
+    ∃ n r' s', Finite.Steps sourceProgram s (List.replicate n i) s' ∧ related r' t' s' ∧
+      (n = 0 → spawned = []) ∧
+      ∀ j, j < t.threads.length → j ∉ List.replicate n i →
+        r' j ≤ r j ∧ (j = i → r' j < r j)
+
+/-- The original synchronous coverage interface. -/
+structure IndexedSimulation (targetProgram sourceProgram : OpenCall.Program)
+    extends IndexedSteps targetProgram sourceProgram where
+  active : ∀ {r t s i}, related r t s → activeAt s i → activeAt t i
+
+/-- At a source-live slot, either the target is still selectable or a
+positive source-only replay can finish that slot. In the latter case the
+same target boundary is related to the new source state. -/
+structure CompletingSimulation (targetProgram sourceProgram : OpenCall.Program) (finishEnabled : Bool)
+    extends IndexedSteps targetProgram sourceProgram where
+  cover : ∀ {r t s i}, related r t s → sourceGuard s → activeAt s i →
+    activeAt t i ∨ (finishEnabled = true ∧
+      ∃ v w n r' s', t.threads[i]? = some (.inr v) ∧ n ≠ 0 ∧
+        Concurrent.PoolSteps (Scheduled.Step sourceProgram) s (List.replicate n i) s' ∧
+        s'.threads[i]? = some (.inr w) ∧ related r' t s')
+
+/-- A source interval comprises matched target rounds and optional
+source-only finishes at their actual target boundary. The finish
+records its physical schedule and returned source slot. -/
+inductive Segment {tp sp : OpenCall.Program} {target : Pool} (run : Run tp target) (finishEnabled : Bool) :
+    Nat → Pool → Nat → Pool → List Nat → Prop where
+  | nil {k s} : Segment run finishEnabled k s k s []
+  | round {k l s mid last js rest} :
+      PhaseScheduler.Peer.Adapter.MatchesSchedule (run.schedule k) js →
+      Finite.Steps sp s js mid →
+      Segment run finishEnabled (k + 1) mid l last rest →
+      Segment run finishEnabled k s l last (js ++ rest)
+  | finish {k l i n s mid last rest} {v w : Source.Result} :
+      finishEnabled = true → (run.pool k).threads[i]? = some (.inr v) → n ≠ 0 →
+      Concurrent.PoolSteps (Scheduled.Step sp) s (List.replicate n i) mid → mid.threads[i]? = some (.inr w) →
+      Segment run finishEnabled k mid l last rest →
+      Segment run finishEnabled k s l last (List.replicate n i ++ rest)
+
 /-- The first selection of the pending parent splits the round at the
 actual birth. Prefix and suffix align independently around one source
 fork. The appended child uses the old pool length as its physical index. -/

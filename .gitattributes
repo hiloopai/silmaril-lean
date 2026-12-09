@@ -1,5 +1,7 @@
 # Exact upstream SpecTec sources (specs/spectec/src/README.md).
 specs/spectec/src/** -whitespace
+# Multipart concordance fixture with an intentional CRLF and an unterminated final line.
+examples/multipart-jsonl/source.jsonl -text whitespace=cr-at-eol
 # Exact upstream SQLite grammar bytes embedded as Lean raw strings.
 Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Input.lean -whitespace linguist-generated
 Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Native.lean linguist-generated
@@ -34,3 +36,11 @@ Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Extended.lean linguist-generate
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Default.lean linguist-generated
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Extended.lean linguist-generated
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/*/DiscoveryData.lean linguist-generated
+# The Explorer shell's build (tools/silmaril-project/explore-app: `npm run build`; CI rebuilds it and
+# fails on any difference), the recorded statements explore precomputes, and the pinned libraries
+# the explorer writes next to its page (explore/vendor/README.md has their versions and hashes).
+tools/silmaril-project/explore-app/dist/** linguist-generated -diff
+tools/silmaril-project/explore-app/package-lock.json linguist-generated
+tools/silmaril-project/src/project/explore/hot-queries.json linguist-generated
+tools/silmaril-project/src/project/explore/vendor/**/*.js linguist-vendored -diff
+tools/silmaril-project/src/project/explore/vendor/**/*.wasm linguist-vendored -diff

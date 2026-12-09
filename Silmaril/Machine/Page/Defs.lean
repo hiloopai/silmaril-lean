@@ -86,6 +86,10 @@ namespace Silmaril.Machine.Page
 
 /-! ## Core type -/
 
+-- `Page` is both this namespace and the type: the full names `Silmaril.Machine.Page.Page.*`
+-- are kept for compatibility and so dot notation (`p.read`) resolves, as in
+-- `Silmaril.Machine.Page.Packed.Defs`.
+set_option linter.dupNamespace false in
 /-- A height-`h` page representing `2^h` bytes.
 - `uniform b` compresses all `2^h` bytes to the single value `b`.
 - `branch left right` splits the page into two halves, each a `Page h`. -/
@@ -98,6 +102,7 @@ inductive Page : Nat → Type where
 
 /-! ## Smart constructor -/
 
+set_option linter.dupNamespace false in
 /-- Build a `Page (h + 1)` from two halves. Collapses two identical uniform
 halves into a single uniform (the normalization rule). -/
 def Page.mkBranch {h : Nat} (l r : Page h) : Page (h + 1) :=
@@ -107,6 +112,7 @@ def Page.mkBranch {h : Nat} (l r : Page h) : Page (h + 1) :=
 
 /-! ## Read -/
 
+set_option linter.dupNamespace false in
 /-- Byte at Nat index `i` (meaningful when `i < 2^h`; out-of-range reads are
 unspecified but total). -/
 def Page.read : {h : Nat} → Page h → Nat → UInt8
@@ -114,12 +120,14 @@ def Page.read : {h : Nat} → Page h → Nat → UInt8
   | h + 1, .branch l r, i =>
     if i < 2 ^ h then l.read i else r.read (i - 2 ^ h)
 
+set_option linter.dupNamespace false in
 /-- Public `Fin`-indexed read. -/
 def Page.readFin {h : Nat} (p : Page h) (i : Fin (2 ^ h)) : UInt8 :=
   p.read i.val
 
 /-! ## Update (copy-on-write) -/
 
+set_option linter.dupNamespace false in
 /-- Set byte `i` to `v`. Copies only the path from root to the updated leaf,
 splitting uniform nodes lazily. Returns a normalised page. -/
 def Page.update : {h : Nat} → Page h → Nat → UInt8 → Page h
@@ -133,58 +141,66 @@ def Page.update : {h : Nat} → Page h → Nat → UInt8 → Page h
       then Page.mkBranch (l.update i v) r
       else Page.mkBranch l (r.update (i - 2 ^ h) v)
 
+set_option linter.dupNamespace false in
 /-- Public `Fin`-indexed update. -/
 def Page.updateFin {h : Nat} (p : Page h) (i : Fin (2 ^ h)) (v : UInt8) : Page h :=
   p.update i.val v
 
 /-! ## Logical operations (no eager traversal) -/
 
+set_option linter.dupNamespace false in
 /-- Bitwise NOT: flips every byte. Preserves uniform compression.
 Uses `mkBranch` on `branch` pages to restore normalization after recursion
 (e.g. NOT(branch (uniform b) (uniform b)) folds back to uniform (~~~b)). -/
 def Page.not : {h : Nat} → Page h → Page h
   | _, .uniform b => .uniform (~~~b)
-  | h + 1, .branch l r => Page.mkBranch l.not r.not
+  | h + 1, .branch l r => Page.mkBranch (h := h) l.not r.not
 
+set_option linter.dupNamespace false in
 /-- Bitwise XOR of two pages. Uniform × Uniform compresses immediately;
 mixed cases use `mkBranch` to re-normalise after recursion. -/
 def Page.xor : {h : Nat} → Page h → Page h → Page h
   | _, .uniform a, .uniform b => .uniform (a ^^^ b)
   | h + 1, .uniform a, .branch l r =>
-      Page.mkBranch (Page.xor (.uniform a) l) (Page.xor (.uniform a) r)
+      Page.mkBranch (h := h) (Page.xor (.uniform a) l) (Page.xor (.uniform a) r)
   | h + 1, .branch l r, .uniform b =>
-      Page.mkBranch (Page.xor l (.uniform b)) (Page.xor r (.uniform b))
+      Page.mkBranch (h := h) (Page.xor l (.uniform b)) (Page.xor r (.uniform b))
   | h + 1, .branch l r, .branch l' r' =>
-      Page.mkBranch (Page.xor l l') (Page.xor r r')
+      Page.mkBranch (h := h) (Page.xor l l') (Page.xor r r')
 
+set_option linter.dupNamespace false in
 /-- Bitwise AND of two pages. -/
 def Page.and : {h : Nat} → Page h → Page h → Page h
   | _, .uniform a, .uniform b => .uniform (a &&& b)
   | h + 1, .uniform a, .branch l r =>
-      Page.mkBranch (Page.and (.uniform a) l) (Page.and (.uniform a) r)
+      Page.mkBranch (h := h) (Page.and (.uniform a) l) (Page.and (.uniform a) r)
   | h + 1, .branch l r, .uniform b =>
-      Page.mkBranch (Page.and l (.uniform b)) (Page.and r (.uniform b))
+      Page.mkBranch (h := h) (Page.and l (.uniform b)) (Page.and r (.uniform b))
   | h + 1, .branch l r, .branch l' r' =>
-      Page.mkBranch (Page.and l l') (Page.and r r')
+      Page.mkBranch (h := h) (Page.and l l') (Page.and r r')
 
+set_option linter.dupNamespace false in
 /-- Bitwise OR of two pages. -/
 def Page.or : {h : Nat} → Page h → Page h → Page h
   | _, .uniform a, .uniform b => .uniform (a ||| b)
   | h + 1, .uniform a, .branch l r =>
-      Page.mkBranch (Page.or (.uniform a) l) (Page.or (.uniform a) r)
+      Page.mkBranch (h := h) (Page.or (.uniform a) l) (Page.or (.uniform a) r)
   | h + 1, .branch l r, .uniform b =>
-      Page.mkBranch (Page.or l (.uniform b)) (Page.or r (.uniform b))
+      Page.mkBranch (h := h) (Page.or l (.uniform b)) (Page.or r (.uniform b))
   | h + 1, .branch l r, .branch l' r' =>
-      Page.mkBranch (Page.or l l') (Page.or r r')
+      Page.mkBranch (h := h) (Page.or l l') (Page.or r r')
 
 /-! ## Common utilities -/
 
+set_option linter.dupNamespace false in
 /-- Zero page (all bytes 0). Valid at any height. -/
 def Page.zero {h : Nat} : Page h := .uniform 0
 
+set_option linter.dupNamespace false in
 /-- Zero-out a page, returning `uniform 0`. -/
 def Page.clear {h : Nat} (_ : Page h) : Page h := .zero
 
+set_option linter.dupNamespace false in
 /-- Structural node count: the number of `uniform` and `branch` constructors.
 A `uniform` page costs 1; a `branch` page costs 1 + left + right.
 A sparse update from a `uniform` page at height `h` creates at most `2*h + 1` nodes
@@ -264,17 +280,20 @@ instance : Complement Page1G where complement := Page.not
 
 /-! ## Decompose and recompose -/
 
+set_option linter.dupNamespace false in
 /-- Left half of a `Page (h + 1)` as a `Page h`. A uniform page yields a
 uniform half (no splitting). -/
 def Page.left : {h : Nat} → Page (h + 1) → Page h
   | _, .uniform b => .uniform b
   | _, .branch l _ => l
 
+set_option linter.dupNamespace false in
 /-- Right half of a `Page (h + 1)` as a `Page h`. -/
 def Page.right : {h : Nat} → Page (h + 1) → Page h
   | _, .uniform b => .uniform b
   | _, .branch _ r => r
 
+set_option linter.dupNamespace false in
 /-- Recompose two halves. Uses `mkBranch` to restore normalization. -/
 def Page.compose {h : Nat} (l r : Page h) : Page (h + 1) :=
   Page.mkBranch l r

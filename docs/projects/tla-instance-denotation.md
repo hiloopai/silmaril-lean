@@ -45,6 +45,15 @@ prime whose expanded operand reads `@` from an enclosing EXCEPT reports
 `primeCrossesOldValue`, including when a WITH replacement introduces the read.
 [Lamport, *Specifying Systems*, §17.8](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=352)
 
+A nullary LET instance binds its members in the lowering context of the LET
+body. Each member call replays the plan with the LET declaration's lexical
+context and the enclosing instance frame as its host. A replacement such as
+`c <- x` therefore denotes the caller's `x`, even when the home body binds its
+own `x` around the use of `c`. Temporal formula lowering reaches LET instances
+only inside data expressions. A temporal-level LET still reports
+`unsupportedFormula`.
+[LET INSTANCE scope](tla-module-instantiation.md#nullary-let-instance)
+
 Unsupported syntax and expansion exhaustion report source sites. An expanded
 term needs a mathematical value interpretation, including the caller's
 ID-keyed external primitives. Direct selection of a generated member,
@@ -63,8 +72,12 @@ An existential `\EE` in a home definition introduces a lexical flexible
 coordinate. Substituted reads retain the coordinate they had in the caller,
 including reads under prime and same-spelled binders from different modules.
 The resulting formula uses the existing stutter-equivalent projection
-semantics. Flexible universal quantification, ENABLED and fairness remain
-outside definition replay. Modal arguments and LET expansion of modal
+semantics. Flexible universal quantification replays the same way only with the
+`universalReplay` opt-in ([`\AA` under INSTANCE](tla-data-temporal.md#aa-under-instance)). A direct ENABLED replays only with the `enabledReplay` opt-in
+([ENABLED under INSTANCE](tla-data-temporal.md#enabled-under-instance)). WF replays
+only with the `weakFairReplay` opt-in
+([WF under INSTANCE](tla-data-temporal.md#wf-under-instance)), and SF only with
+`strongFairReplay` ([SF under INSTANCE](tla-data-temporal.md#sf-under-instance)). Modal arguments and LET expansion of modal
 operators also remain outside the temporal selector.
 [Temporal quantifiers](tla-data-temporal.md) ·
 [Level replay profile](tla-module-instantiation.md#scope-and-checks)
@@ -111,7 +124,7 @@ equations, with arbitrary `InitMemInt`, fixed adapter policies and behaviors.
 
 Parsed controls check same-spelled binders, a union that reads both the
 caller coordinate and a primed captured replacement, and rejection of
-universal hiding and bare actions.
+universal hiding without its opt-in and of bare actions.
 [Pinned boundary](tla-named-functions.md#whole-module-limits) ·
 [Behavior and action equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
@@ -125,6 +138,7 @@ lake build --wfail +Silmaril.Logic.Temporal.TLA.DataElab.Instances.Examples \
   +Silmaril.Logic.Temporal.TLA.DataElab.Examples
 python3 -I tests/semantics/tla-collection-binders/check.py
 python3 -I tests/semantics/tla-temporal-source/check.py
+python3 -I tests/semantics/tla-let-instance/check.py --sany
 scripts/check-layout.sh
 ```
 
@@ -142,6 +156,19 @@ kernel checks the source and target values for their lowered definitions.
 The fixture includes ENABLED in a home theorem and an unproved FALSE
 statement. Both stay outside definition replay.
 [Theorem and assumption scope](tla-module-instantiation.md#theorem-and-assumption-scope)
+
+The LET INSTANCE fixture instantiates `Read == \A x : c = x`. The kernel
+checks that `LET I == INSTANCE Lib WITH c <- x IN I!Read` equals
+`\A a : x = a` for the host constant `x` in every value model. It checks the
+same equation for a state variable, a second LET instance reading `I!Val`, and
+a LET instance in a home body replayed through a module-level instance. It also
+checks a primed replacement at the target endpoint and an enclosing rigid
+binder `x`, both explicit and through implicit `c <- c`. A same-named binder
+around the call does not reach the home body. Over Booleans the results are
+false, where a capturing substitution would give true. The staged harness
+compares accepted levels and rejections with pinned SANY.
+[LET INSTANCE equations](../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Examples.lean) ·
+[Staged cases](../../tests/semantics/tla-let-instance/check.py)
 
 A nested operator-valued WITH fixture replaces an inherited operator with a
 LOCAL host definition and replaces a shared constant in the same WITH.

@@ -9,7 +9,9 @@ public section
 namespace Silmaril.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Infer
 
 open PEG
+open PEG.Reindex.Automatic (refIds)
 open PEG.Simple.Revert.While
+open EPEG (Classes)
 open EPEG.Saturation
 open EPEG.Saturation.Extension
 
@@ -18,15 +20,15 @@ universe u v w
 variable {Data : Type u} {P : InstructionSet.{u,v} Data}
 variable {params rest : List (Ty Data)} {result : Ty Data} {n : Nat}
 variable {g : Graph P params (result :: rest) n 1}
-variable {body rows : List (Fin n)} {leaf : Fin n} {site : Use g}
+variable {body carried prior rows : List (Fin n)} {leaf : Fin n} {site : Use g}
 
 theorem mem_uses :
     site ∈ uses g body leaf ↔ site.1 ∈ body ∧ ((g.node site.1).arg site.2).id = leaf :=
   Silmaril.Proofs.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Infer.mem_uses
 
 theorem copySite_iff :
-    copySite g body leaf = some site ↔ nullaryPrimitive g leaf = true ∧ (uses g body leaf)[1]? = some site := by
-  cases h : nullaryPrimitive g leaf <;> simp [copySite, h]
+    copySite g body leaf = some site ↔ primitive g leaf = true ∧ (uses g body leaf)[1]? = some site := by
+  cases h : primitive g leaf <;> simp [copySite, h]
 
 theorem duplicateAt_spec {layout : Multi.Layout g}
     (found : duplicateAt g rows leaf site = some layout) :
@@ -39,31 +41,42 @@ theorem duplicateAt_exists (retained : site.1 ∈ rows) :
     ∃ layout, duplicateAt g rows leaf site = some layout :=
   Silmaril.Proofs.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Infer.duplicateAt_exists retained
 
-theorem mem_fromSlice {layout : Multi.Layout g} :
-    layout ∈ fromSlice g rows body ↔ layout = shared g rows ∨
-      ∃ leaf ∈ body, ∃ site, copySite g body leaf = some site ∧ duplicateAt g rows leaf site = some layout := by
-  simp only [fromSlice, List.mem_cons, List.mem_filterMap, Option.bind_eq_some_iff]
-
 theorem update_mem_sharedRows (cert : Region.Bundle.Certificate g)
     (live : leaf ∈ scheduledRows cert.scalar.update) : leaf ∈ sharedRows cert := by
   simp [sharedRows, List.mem_eraseDups, live]
 
-/-- Each recognized copy site in the checked update contributes a layout. -/
-theorem checkedSlice_has_copy {cached : Graph P params (result :: rest) n 1}
-    (cert : Region.Bundle.Certificate cached)
-    (live : leaf ∈ scheduledRows cert.scalar.update)
-    (found : copySite g (scheduledRows cert.scalar.update) leaf = some site) :
-    ∃ layout ∈ fromSlice g (sharedRows cert) (scheduledRows cert.scalar.update),
-      duplicateAt g (sharedRows cert) leaf site = some layout := by
-  have retained := update_mem_sharedRows cert (mem_uses.mp (List.mem_of_getElem? (copySite_iff.mp found).2)).1
-  obtain ⟨layout, copied⟩ := duplicateAt_exists (leaf := leaf) retained
-  exact ⟨layout, mem_fromSlice.mpr (.inr ⟨leaf, live, site, found, copied⟩), copied⟩
+variable [DecidableEq Data] {classes : Classes n} {layout : Multi.Layout g}
 
-variable [DecidableEq Data] [∀ ins out, DecidableEq (P ins out)]
+theorem copyAt_iff : copyAt classes rows prior leaf site = some layout ↔
+    duplicateAt g rows leaf site = some layout ∧ site.1 ≠ leaf ∧
+      dependenciesReady classes layout prior leaf = true :=
+  Silmaril.Proofs.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Infer.copyAt_iff
 
-theorem mem_layouts {layout : Multi.Layout g} :
-    layout ∈ layouts g ↔ ∃ cert, Region.Bundle.extract (Reindex.Automatic.cacheRows g) = some cert ∧
-      layout ∈ fromSlice g (sharedRows cert) (scheduledRows cert.scalar.update) := by
+/-- Every ordered port of either instance of the producer is wired to
+the exact source operand from the earlier update scope. -/
+theorem copyOperand_resolves (copied : copyAt classes rows prior leaf site = some layout)
+    {assignment : List layout.Binding} (valid : Multi.ValidAssignment classes layout assignment)
+    {i : Fin layout.size} (rep : layout.rep i = leaf)
+    (slot : Fin (g.node (layout.rep i)).inputs.length) :
+    let required := (g.node (layout.rep i)).arg slot
+    ∃ ref, Multi.resolve classes layout assignment i slot.val required = some ref ∧
+      layout.rep ref.id = required.id ∧ required.id ∈ prior :=
+  Silmaril.Proofs.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Infer.copyOperand_resolves
+    copied valid rep slot
+
+theorem mem_fromSlice :
+    layout ∈ fromSlice g classes rows carried body ↔ layout = shared g rows ∨
+      ∃ producer ∈ body, ∃ site, copySite g body producer = some site ∧
+        duplicateAt g rows producer site = some layout ∧ site.1 ≠ producer ∧
+        dependenciesReady classes layout (carried ++ body.takeWhile (· != producer)) producer = true := by
+  simp only [fromSlice, List.mem_cons, List.mem_filterMap, Option.bind_eq_some_iff, copyAt_iff]
+
+variable [∀ ins out, DecidableEq (P ins out)]
+
+theorem mem_layouts :
+    layout ∈ layouts g classes ↔ ∃ cert, Region.Bundle.extract (Reindex.Automatic.cacheRows g) = some cert ∧
+      layout ∈ fromSlice g classes (sharedRows cert) (refIds cert.scalar.descriptor.theta)
+        (scheduledRows cert.scalar.update) := by
   cases h : Region.Bundle.extract (Reindex.Automatic.cacheRows g) <;> simp [layouts, h]
 
 variable {Action : Type w} {fuel : Nat}
@@ -74,12 +87,14 @@ variable {cost : Candidate receipt.endpoint.2.graph → Nat}
 variable {chosen : Bundle.Accepted receipt.endpoint.2.graph receipt.endpoint.2.classes}
 
 theorem select_admitted (found : select receipt cost = some chosen) :
-    chosen.candidate ∈ Multi.pool receipt.endpoint.2.classes (layouts receipt.endpoint.2.graph) ∧
+    chosen.candidate ∈ Multi.pool receipt.endpoint.2.classes
+      (layouts receipt.endpoint.2.graph receipt.endpoint.2.classes) ∧
       Bundle.check receipt.endpoint.2.classes chosen.candidate = some chosen :=
   Multi.select_admitted found
 
 theorem select_min (found : select receipt cost = some chosen)
-    {layout : Multi.Layout receipt.endpoint.2.graph} (listed : layout ∈ layouts receipt.endpoint.2.graph)
+    {layout : Multi.Layout receipt.endpoint.2.graph}
+    (listed : layout ∈ layouts receipt.endpoint.2.graph receipt.endpoint.2.classes)
     {assignment : List layout.Binding} (valid : Multi.ValidAssignment receipt.endpoint.2.classes layout assignment)
     {other : Candidate receipt.endpoint.2.graph}
     (generated : Multi.materialize receipt.endpoint.2.classes layout assignment = some other)

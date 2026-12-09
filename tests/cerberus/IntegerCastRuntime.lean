@@ -1,3 +1,4 @@
+import tests.cerberus.BmcGlobalReaderWrapper
 import Silmaril.Cerberus.Elaboration.Conversion.Defs
 import Silmaril.Cerberus.Codec.WellFormed.Defs
 import Silmaril.Cerberus.Core.Outcome.Defs
@@ -62,4 +63,7 @@ def main (args : List String) : IO UInt32 := do
     (.basic (.integer (.unsigned .ichar))))
   unspecifiedCase document signedInt (.mk [.std "preserved bool destination"]
     (.basic (.integer .bool)))
+  unless document.commit == "b3e11ea334e95359907d4abf9194f0e7fedc6c6a" do
+    throw <| IO.userError "unexpected Cerberus runtime pin"
+  Tests.Cerberus.GlobalReaderWrapper.checkCaptured document.file
   return 0

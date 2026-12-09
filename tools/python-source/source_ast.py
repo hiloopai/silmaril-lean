@@ -69,7 +69,7 @@ def literal(node):
     if isinstance(value, str):
         return constructor("text", lean_list(str(ord(character)) for character in value))
     if isinstance(value, bytes):
-        return constructor("unsupported", ".bytesLiteral")
+        return constructor("bytes", lean_list(str(octet) for octet in value))
     raise UnsupportedSyntax(node)
 
 
@@ -120,6 +120,8 @@ def expression(node):
         case ast.List(elts=elements) | ast.Tuple(elts=elements):
             kind = "list_" if isinstance(node, ast.List) else "tuple"
             return constructor(kind, lean_list(map(expression, elements)))
+        case ast.Set(elts=elements):
+            return constructor("set_", lean_list(map(expression, elements)))
         case ast.Dict(keys=keys, values=values):
             entries = (pair(option(key, expression), expression(value)) for key, value in zip(keys, values))
             return constructor("dictionary", lean_list(entries))
@@ -143,6 +145,13 @@ def expression(node):
             return constructor("attribute", expression(value), quote(name))
         case ast.Subscript():
             return subscript(node)
+        case (ast.GeneratorExp(elt=ast.Name(id=element), generators=[
+            ast.comprehension(target=ast.Name(id=target), iter=outer, ifs=[], is_async=0),
+        ]) | ast.ListComp(elt=ast.Name(id=element), generators=[
+            ast.comprehension(target=ast.Name(id=target), iter=outer, ifs=[], is_async=0),
+        ])) if element == target:
+            kind = "identityGenerator" if isinstance(node, ast.GeneratorExp) else "identityList"
+            return constructor(kind, quote(target), expression(outer))
         case ast.Yield(value=value):
             return constructor("yield_", option(value, expression))
         case ast.Lambda(args=args, body=body):
@@ -166,23 +175,67 @@ def binding_target(node):
     raise UnsupportedSyntax(node)
 
 
-def suite(nodes):
-    return lean_list(map(statement, nodes))
+def signed_integer_literal(node):
+    match node:
+        case ast.Constant(value=value) if type(value) is int:
+            return value
+        case ast.UnaryOp(op=ast.USub(), operand=ast.Constant(value=value)) if type(value) is int:
+            return -value
+    return None
 
 
-def handler(node):
+def module_assignment_target(target):
+    # Only one flat starred name in a single module assignment target is
+    # represented here. Other target forms retain the old intake boundary.
+    if isinstance(target, (ast.Tuple, ast.List)):
+        elements = target.elts
+        if sum(isinstance(item, ast.Starred) for item in elements) == 1 and all(
+            isinstance(item, ast.Name) or isinstance(item, ast.Starred) and isinstance(item.value, ast.Name)
+            for item in elements
+        ):
+            kind = "tuple" if isinstance(target, ast.Tuple) else "list_"
+            return constructor(kind, lean_list(
+                constructor("starredName", quote(item.value.id)) if isinstance(item, ast.Starred) else binding_target(item)
+                for item in elements))
+    return binding_target(target)
+
+
+def suite(nodes, *, function_body=False, loop_body=False, module_scope=False, protected_module=False):
+    return lean_list(statement(node, function_body=function_body, loop_body=loop_body,
+                               module_scope=module_scope, protected_module=protected_module) for node in nodes)
+
+
+def handler(node, *, module_scope=False, protected_module=False):
     return ("{ condition := " + option(node.type, expression)
-            + ", target := " + option(node.name, quote) + ", body := " + suite(node.body) + " }")
+            + ", target := " + option(node.name, quote) + ", body := "
+            + suite(node.body, module_scope=module_scope, protected_module=protected_module) + " }")
 
 
 def import_name(alias):
     return f"{{ member := {quote(alias.name)}, «alias» := {option(alias.asname, quote)} }}"
 
 
-def statement(node):
+def statement(node, *, module_body=False, function_body=False, loop_body=False,
+              module_scope=False, protected_module=False):
+    module_scope = module_scope or module_body
+    nested = dict(module_scope=module_scope, protected_module=protected_module)
     match node:
         case ast.Assign(targets=targets, value=value):
-            return constructor("assignTargets", lean_list(map(binding_target, targets)), expression(value))
+            lower_target = module_assignment_target if module_body and len(targets) == 1 else binding_target
+            return constructor("assignTargets", lean_list(map(lower_target, targets)), expression(value))
+        case ast.AugAssign(target=ast.Name(id=name), op=op, value=value) if (
+            (module_body and type(op) is not ast.MatMult)
+            or (function_body and type(op) in (ast.Add, ast.Sub))
+            or ((loop_body or protected_module) and type(op) in (ast.Add, ast.Sub)
+                and (delta := signed_integer_literal(value)) is not None and abs(delta) <= 64)
+        ):
+            return constructor("augAssign", quote(name), BINARY[type(op)], expression(value))
+        case ast.AugAssign(target=ast.Subscript(value=ast.Name(id=name), slice=key), op=op, value=value) if (
+            module_body and type(op) in (ast.Add, ast.Sub)
+            and (index := signed_integer_literal(key)) is not None and abs(index) <= 64
+            and signed_integer_literal(value) is not None
+        ):
+            return constructor("augAssignItem", quote(name), expression(key), BINARY[type(op)], expression(value))
         case ast.Delete(targets=targets):
             return constructor("deleteTargets", lean_list(map(binding_target, targets)))
         case ast.Expr(value=value):
@@ -204,21 +257,37 @@ def statement(node):
             return constructor(kind, lean_list(map(quote, names)))
         case ast.If(test=test, body=body, orelse=otherwise) | ast.While(test=test, body=body, orelse=otherwise):
             kind = "if_" if isinstance(node, ast.If) else "while_"
-            return constructor(kind, expression(test), suite(body), suite(otherwise))
+            return constructor(kind, expression(test), suite(body, loop_body=loop_body or kind == "while_", **nested),
+                               suite(otherwise, loop_body=loop_body, **nested))
         case ast.For(target=target, iter=iterator, body=body, orelse=otherwise):
-            return constructor("for_", binding_target(target), expression(iterator), suite(body), suite(otherwise))
+            return constructor("for_", binding_target(target), expression(iterator), suite(body, loop_body=True, **nested),
+                               suite(otherwise, loop_body=loop_body, **nested))
         case ast.Try(body=body, handlers=handlers, orelse=otherwise, finalbody=cleanup):
-            return constructor("try_", suite(body), lean_list(map(handler, handlers)), suite(otherwise), suite(cleanup))
+            # The bounded module cursor checks finally-only or one unbound named filter.
+            checked = (not handlers and bool(cleanup) or len(handlers) == 1
+                       and isinstance(handlers[0].type, ast.Name) and handlers[0].name is None)
+            protected = dict(module_scope=module_scope, protected_module=module_scope and checked)
+            return constructor("try_", suite(body, **protected), lean_list(handler(h, **protected) for h in handlers),
+                               suite(otherwise, **protected), suite(cleanup, **protected))
+        case ast.Import(names=[name]):
+            return constructor("importModule", import_name(name))
+        case ast.ImportFrom(module=module, level=level, names=[ast.alias(name="*", asname=None)]):
+            path = [] if module is None else module.split(".")
+            return constructor("importStar", lean_list(map(quote, path)), str(level))
         case ast.ImportFrom(module=module, level=level, names=names):
             path = [] if module is None else module.split(".")
             return constructor("importFrom", lean_list(map(quote, path)), str(level), lean_list(map(import_name, names)))
         case ast.FunctionDef(name=name, args=args, body=body, decorator_list=decorators, returns=returns):
-            return constructor("functionDef", quote(name), parameters(args), suite(body),
+            if getattr(node, 'type_params', []):
+                raise UnsupportedSyntax(node)
+            return constructor("functionDef", quote(name), parameters(args), suite(body, function_body=True),
                                lean_list(map(expression, decorators)), option(returns, expression))
         case ast.ClassDef(name=name, bases=bases, keywords=keywords, body=body, decorator_list=decorators):
+            if getattr(node, 'type_params', []):
+                raise UnsupportedSyntax(node)
             keywords = (pair(option(keyword.arg, quote), expression(keyword.value)) for keyword in keywords)
             return constructor("classDef", quote(name), lean_list(map(expression, bases)), suite(body),
-                               lean_list(map(expression, decorators)), lean_list(keywords))
+                               lean_list(map(expression, decorators)), lean_list(keywords), str(node.lineno))
     raise UnsupportedSyntax(node)
 
 
@@ -242,6 +311,19 @@ def decimal_literal(token):
                        f"({hex(power - len(fraction))})")
 
 
+def located_class_body(module, name):
+    """Render one unambiguous direct class declaration with its AST source line.
+
+    This is a body input, not an evaluated header or a prepared namespace.
+    The separate Lean checker validates the supported body fragment.
+    """
+    matches = [node for node in module.body if isinstance(node, ast.ClassDef) and node.name == name]
+    if len(matches) != 1:
+        raise ValueError(f"expected one module-level class {name!r}")
+    node = matches[0]
+    return f"{{ declaration := {statement(node)}, firstLine := {node.lineno} }}"
+
+
 def emit(module, source):
     """Render the AST with decimal tokens taken from its original source."""
     for node in ast.walk(module):
@@ -250,7 +332,7 @@ def emit(module, source):
             if token is None:
                 raise UnsupportedSyntax(node)
             node.silmaril_decimal = decimal_literal(token)
-    body = ",\n    ".join(map(statement, module.body))
+    body = ",\n    ".join(statement(node, module_body=True) for node in module.body)
     return ("module\n\n"
             "public import Silmaril.Languages.Python.Source.Syntax.Defs\n\n"
             "open Silmaril.Languages.Python.Source\n\n"

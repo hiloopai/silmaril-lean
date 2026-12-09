@@ -1,0 +1,11 @@
+// `is` type tests and `as` downcasts (ref.test / ref.cast), nullable and non-null.
+type shape = open { kind: i32 };
+type circle : shape = { kind: i32, radius: f64 };
+
+#[export = "radius_or"]
+fn radius_or(s: &?shape, d: f64) -> f64 {
+    if s is &circle => f64 { (s as &circle).radius; } else { d; }
+}
+
+#[export = "maybe"]
+fn maybe(a: &?any) -> i32 { (a is &?circle) + ((a as &?shape) is &shape); }

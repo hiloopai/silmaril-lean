@@ -1,0 +1,4 @@
+#[if(p)] { fn h() -> &?any { null; } }
+#[else] { fn h() -> &?eq { null; } }
+#[export = "f"]
+fn f() { let y = h(); }

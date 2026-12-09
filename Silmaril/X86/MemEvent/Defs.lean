@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.X86.Atomic9.Defs
+public import Silmaril.X86.Str9Fs.Defs
+public import Silmaril.X86.Narrow9.Defs
 public import Silmaril.X86.Sep.Spec.Defs
 public import Silmaril.X86.Open.Thms
 
@@ -32,12 +34,16 @@ store buffer. Sequential proofs never mention events.
 * `Local view exec es`: **locality** of an executor (a function of the memory) for the events
   `es`;
 * the access lists `extAccesses`, `ext8NewAccesses`, `ext8Accesses`, `ext9NewAccesses`,
-  `ext9Accesses`, `atomic9NewAccesses`, `atomic9Accesses` (using `Atomic9.tag`) and
-  `sse9Accesses`, and the result views `extView`, `sse9View`.
+  `ext9Accesses`, `atomic9NewAccesses`, `atomic9Accesses` (using `Atomic9.tag`),
+  `sse9Accesses`, and for the forms after `Sse9` in `Str9FsXN`'s fetch chain `strAccesses`
+  (`Str9`'s string forms, one element per step), `stosdAccesses` (`rep stosd`),
+  `str9FsNewAccesses` (`Str9Fs`'s atomic and FS forms) and `narrowAccesses` (`Narrow9`);
+  the result views `extView`, `sse9View`;
+* `fetchEv a`: the instruction fetch at `a` as a load of the 15-byte fetch window.
 
 Read sets may over-approximate (they cost only extra `load` events); write sets are exact.
-String instructions (`rep movs/stos`) are not decoded today;
-when they are, they become multi-event, iteration-indexed access lists.
+The string forms execute one element per step, so their access lists are those of one
+element.
 
 The theorems (`ext_local`, `ext8_local`, `ext9_local`, `atomic9_local`, `sse9_local`,
 `open9_step_sc`, `triple_step_of_local`) are in `MemEvent/Thms.lean`.
@@ -47,7 +53,7 @@ The theorems (`ext_local`, `ext8_local`, `ext9_local`, `atomic9_local`, `sse9_lo
 
 namespace Silmaril.X86.MemEvent
 
-open Silmaril.X86 (State Word Reg)
+open Silmaril.X86 (State Word Reg maxInstrLength)
 open Silmaril.X86.Ext (RM Mem Sz Narrow)
 open Silmaril.Process (Memory)
 
@@ -72,7 +78,7 @@ def Kind.writes : Kind → Bool
   | _ => false
 
 /-- A memory event: kind, first byte address, size in bytes (`0` for fences; 1, 2, 4, 8 or
-16 otherwise) and the `locked` tag (from `Atomic9.tag`). -/
+16 for data accesses; `maxInstrLength` for the instruction fetch `fetchEv`) and the `locked` tag (from `Atomic9.tag`). -/
 structure Event where
   kind : Kind
   addr : Nat
@@ -330,6 +336,52 @@ def sse9Accesses (i : Sse9.Instr) (s : State) (next : Word) : List Event :=
   | .punpcklqdq _ src => xrmEv .load 16 src s next
   | .punpckldq _ src => xrmEv .load 16 src s next
 
+/-- The access list of one step of a string form (`Str9`): `movsb` loads a byte at `rsi` and
+stores one at `rdi`; one element of `rep movsq` (`rcx ≠ 0`) loads eight bytes at `rsi` and
+stores eight at `rdi`; one element of `rep stosq` stores eight bytes at `rdi`. With `rcx = 0`
+the `rep` forms only advance `rip`. -/
+def strAccesses (i : Str9.Str) (s : State) : List Event :=
+  match i with
+  | .movsb => [⟨.load, (s.read .rsi).toNat, 1, false⟩, ⟨.store, (s.read .rdi).toNat, 1, false⟩]
+  | .repMovsq =>
+    if s.read .rcx = 0 then []
+    else [⟨.load, (s.read .rsi).toNat, 8, false⟩, ⟨.store, (s.read .rdi).toNat, 8, false⟩]
+  | .repStosq => if s.read .rcx = 0 then [] else [⟨.store, (s.read .rdi).toNat, 8, false⟩]
+
+/-- The access list of one element of `rep stosd` (`Str9FsX.execStosd`): four bytes stored at
+`rdi` (`rcx ≠ 0`). -/
+def stosdAccesses (s : State) : List Event :=
+  if s.read .rcx = 0 then [] else [⟨.store, (s.read .rdi).toNat, 4, false⟩]
+
+/-- The access list of a `Str9Fs` new form executed with length `len`: an atomic form's
+(locked tags from `Atomic9.tag`), or the `Ext9` instruction's on the core whose `fsBase` is the
+linear address of the FS-relative operand (as `Str9Fs.execFs` runs it). -/
+def str9FsNewAccesses (i : Str9Fs.New) (s : State) (len : Nat) : List Event :=
+  match i with
+  | .atomic i => atomic9NewAccesses i s (s.rip + BitVec.ofNat 64 len)
+  | .fs i m =>
+    ext9Accesses i { s with fsBase := s.fsBase + m.addr s (s.rip + BitVec.ofNat 64 len) } len
+
+/-- The access list of a `Narrow9` form. A shift or rotate by a masked count of `0` reads its
+destination and writes nothing; otherwise it is a read-modify-write. ADC/SBB read-modify-write
+their destination and load a memory source. -/
+def narrowAccesses (i : Narrow9.New) (s : State) (next : Word) : List Event :=
+  match i with
+  | .shift16 _ dst count =>
+    if Narrow9.maskedCount count s = 0 then rmEv .load false 2 dst s next
+    else rmEv .rmw false 2 dst s next
+  | .rot8 _ dst count =>
+    if Narrow9.maskedCount count s = 0 then rm8Ev .load false dst s next
+    else rm8Ev .rmw false dst s next
+  | .adc8 _ dst _ => rm8Ev .rmw false dst s next
+  | .adc8R _ _ src => rm8Ev .load false src s next
+  | .adc8A .. => []
+  | .adc8I _ dst _ => rm8Ev .rmw false dst s next
+  | .adc16 _ dst _ => rmEv .rmw false 2 dst s next
+  | .adc16R _ _ src => rmEv .load false 2 src s next
+  | .adc16A .. => []
+  | .adc16I _ dst _ => rmEv .rmw false 2 dst s next
+
 /-! ## Fetch, as the first half of a step
 
 Each open machine's step is "fetch, then execute the decoded instruction on the one memory"
@@ -365,6 +417,15 @@ def atomic9Fetch (memory : Memory) (addr : Nat) : Option (Atomic9.Instr × Nat) 
       | some (some (i, n)) => some (.new i, n)
       | _ => none
   | _ => (openFetch memory addr).map fun p => (.open9 (.ext8 p.1), p.2)
+
+/-- **The instruction fetch** at `a`, as an event: a plain load of the fetch window, the
+`maxInstrLength` (15) bytes from `a`. Every decoder of the fetch chains above reads memory only
+through `fetchWindow memory maxInstrLength a` and the mapping list (`Thms.fetchWindow_agree`), so
+this is the fetch's whole byte footprint (the window stops early at an unfetchable byte; the
+event over-approximates that, as read sets may). It is not part of any data access list; an
+access list that must make the fetch visible (a thread may not see code bytes another thread has
+not yet flushed) lists it explicitly (`Process.Mt.X86.accOfF`). -/
+def fetchEv (a : Nat) : Event := ⟨.load, a, maxInstrLength, false⟩
 
 /-! ## Footprints of one step, for the `Sep` frame rule -/
 

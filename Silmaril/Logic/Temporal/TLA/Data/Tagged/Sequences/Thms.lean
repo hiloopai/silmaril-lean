@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Sequences.Defs
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Thms
 import Silmaril.Proofs.Logic.Temporal.TLA.Data.Tagged.Sequences
+import Silmaril.Proofs.Logic.Temporal.TLA.Data.Tagged.SequenceSlices
 
 public section
 
@@ -127,5 +128,97 @@ theorem Value.selectSeq_reference (test : Value.{u} → Value.{u}) (keep : Value
     (xs : List Value.{u}) (agrees : ∀ x ∈ xs, test x = boolean (keep x)) :
     (tuple xs).selectSeq test = some (tuple (selectSeqPrefix keep xs)) := by
   rw [selectSeqPrefix_eq_filter, selectSeq_tuple test keep xs agrees]
+
+
+/-! ### Reference `Len`, `\o` and `SubSeq` bodies
+
+These equations describe the pinned bodies on tagged values. The numeric
+policy supplies every `DOMAIN`, application, arithmetic and interval result
+outside the integer and function cases. -/
+
+namespace Value
+
+variable (policy : Unspecified.{u})
+
+/-- Application of a tuple at an in-range integer key. -/
+theorem apply_tuple_of_mem (xs : List Value.{u}) {k : Int} (lo : 1 ≤ k) (hi : k ≤ xs.length) :
+    apply policy (tuple xs) (integer k) = xs[(k - 1).toNat]'(by omega) :=
+  SequenceSliceProofs.apply_tuple_of_mem policy xs lo hi
+
+/-- Application of a tuple outside `1..Len(s)` uses the fixed application policy. -/
+theorem apply_tuple_of_not_mem (xs : List Value.{u}) {k : Int} (h : ¬ (1 ≤ k ∧ k ≤ xs.length)) :
+    apply policy (tuple xs) (integer k) = policy .apply [tuple xs, integer k] :=
+  SequenceSliceProofs.apply_tuple_of_not_mem policy xs h
+
+/-- On a tuple the reference `Len` choice is the tuple length, for every choice policy. -/
+theorem lenChoice_tuple (choice : Data.ChoicePolicy Value.{u}) (xs : List Value.{u}) :
+    lenChoice policy choice (tuple xs) = integer xs.length :=
+  SequenceSliceProofs.lenChoice_tuple policy choice xs
+
+/-- When no `1..n` is the operand's `DOMAIN`, `Len` is the shared no-witness choice. -/
+theorem lenChoice_of_no_length (choice : Data.ChoicePolicy Value.{u}) {s : Value.{u}}
+    (h : ∀ n : Nat, s.domain policy ≠ interval policy (integer 1) (integer n)) :
+    lenChoice policy choice s = choice.noWitness :=
+  SequenceSliceProofs.lenChoice_of_no_length policy choice h
+
+/-- Concatenation of two tuples at their lengths. -/
+theorem concatBody_tuple (xs ys : List Value.{u}) :
+    concatBody policy (tuple xs) (tuple ys) xs.length ys.length = tuple (xs ++ ys) :=
+  SequenceSliceProofs.concatBody_tuple policy xs ys
+
+/-- Every slice with `n < m` is `<<>>`, including `n = m - 1`, whatever `s` is. -/
+theorem subSeq_of_lt (s : Value.{u}) {m n : Int} (h : n < m) : subSeq policy s m n = tuple [] :=
+  SequenceSliceProofs.subSeq_of_lt policy s h
+
+/-- Position `i` of `SubSeq(s, m, n)` is the reference application `s[i + m - 1]`. -/
+theorem apply_subSeq (outer : Unspecified.{u}) (s : Value.{u}) {m n i : Int}
+    (lo : 1 ≤ i) (hi : i ≤ 1 + (n - m)) :
+    apply outer (subSeq policy s m n) (integer i) = apply policy s (integer (i + m - 1)) :=
+  SequenceSliceProofs.apply_subSeq policy outer s lo hi
+
+/-- A position whose source index lies outside `DOMAIN s` takes the fixed application policy. -/
+theorem apply_subSeq_outside (outer : Unspecified.{u}) (xs : List Value.{u}) {m n i : Int}
+    (lo : 1 ≤ i) (hi : i ≤ 1 + (n - m)) (outside : ¬ (1 ≤ i + m - 1 ∧ i + m - 1 ≤ xs.length)) :
+    apply outer (subSeq policy (tuple xs) m n) (integer i) =
+      policy .apply [tuple xs, integer (i + m - 1)] := by
+  rw [apply_subSeq policy outer _ lo hi, apply_tuple_of_not_mem policy xs outside]
+
+/-- In-domain slices `1 ≤ m ≤ n + 1 ≤ Len(s) + 1` are the corresponding list slices. -/
+theorem subSeq_tuple (xs : List Value.{u}) {m n : Int} (lo : 1 ≤ m) (hi : n ≤ xs.length)
+    (ordered : m ≤ n + 1) :
+    subSeq policy (tuple xs) m n = tuple ((xs.drop (m - 1).toNat).take (n + 1 - m).toNat) :=
+  SequenceSliceProofs.subSeq_tuple policy xs lo hi ordered
+
+theorem subSeq_prefix (xs : List Value.{u}) {k : Nat} (h : k ≤ xs.length) :
+    subSeq policy (tuple xs) 1 k = tuple (xs.take k) := by
+  rw [subSeq_tuple policy xs le_rfl (by omega) (by omega)]; simp
+
+theorem subSeq_suffix (xs : List Value.{u}) {k : Nat} (h : k ≤ xs.length) :
+    subSeq policy (tuple xs) (k + 1) xs.length = tuple (xs.drop k) := by
+  rw [subSeq_tuple policy xs (by omega) le_rfl (by omega), show ((k : Int) + 1 - 1).toNat = k by omega,
+    List.take_of_length_le (by simp; omega)]
+
+theorem subSeq_whole (xs : List Value.{u}) : subSeq policy (tuple xs) 1 xs.length = tuple xs := by
+  simpa using subSeq_prefix policy xs le_rfl
+
+/-- Adjacent slices at any split point `k` concatenate back to the sequence. -/
+theorem concatBody_subSeq_adjacent (xs : List Value.{u}) {k : Nat} (h : k ≤ xs.length) :
+    concatBody policy (subSeq policy (tuple xs) 1 k) (subSeq policy (tuple xs) (k + 1) xs.length)
+      k (xs.length - k : Nat) = tuple xs := by
+  have := concatBody_tuple policy (xs.take k) (xs.drop k)
+  rwa [List.length_take_of_le h, List.length_drop, List.take_append_drop, ← subSeq_prefix policy xs h,
+    ← subSeq_suffix policy xs h] at this
+
+/-- The `Tail` arm at an integer length is `SubSeq(s, 2, n)`, for every `s`. -/
+theorem tailBody_eq_subSeq (s : Value.{u}) (n : Int) : tailBody policy s n = subSeq policy s 2 n := by
+  simp only [tailBody, subSeq, sub_integer, show (1 : Int) + (n - 2) = n - 1 by omega]
+  rfl
+
+/-- On a nonempty tuple at its length, the `Tail` arm drops the first element. -/
+theorem tailBody_cons (x : Value.{u}) (xs : List Value.{u}) :
+    tailBody policy (tuple (x :: xs)) (x :: xs).length = tuple xs := by
+  simpa using tailBody_eq_subSeq policy _ _ ▸ subSeq_suffix policy (x :: xs) (k := 1) (by simp)
+
+end Value
 
 end Silmaril.Logic.Temporal.TLA.Data.Tagged

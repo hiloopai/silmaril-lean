@@ -36,10 +36,20 @@ structure StructField where
   commaSpan : Option Span
   deriving Repr
 
-/-- The two admitted struct forms. Braces are retained even for an empty field list. -/
+/-- An unnamed field shared by structs and enum variants. Its span covers
+its type; decoration and the following comma are separate. -/
+structure TupleField where
+  span : Span
+  ty : Ty
+  commaSpan : Option Span
+  deriving Repr
+
+/-- The admitted nongeneric struct forms. Empty braces, empty parentheses and
+an unadorned semicolon remain distinct. -/
 inductive StructBody where
   | named (openSpan closeSpan : Span) (fields : List (Decorated StructField))
   | unit (semiSpan : Span)
+  | tuple (openSpan closeSpan : Span) (fields : List (Decorated TupleField)) (semiSpan : Span)
   deriving Repr
 
 /-- A struct with neither a generic parameter list nor a `where` clause, from
@@ -64,11 +74,15 @@ structure GenericStructItem where
   fields : List (Decorated StructField)
   deriving Repr
 
-/-- An unnamed field. The span covers its type and the following comma is separate. -/
-structure TupleField where
+/-- A unit struct with a written generic parameter list, a `where` clause, or
+both. Its span runs from `struct` through its mandatory semicolon. -/
+structure GenericUnitStructItem where
   span : Span
-  ty : Ty
-  commaSpan : Option Span
+  keywordSpan : Span
+  name : Ident
+  generics : Option GenericParams
+  whereClause : Option WhereClause
+  semiSpan : Span
   deriving Repr
 
 /-- Parentheses and braces distinguish empty tuple and named variants from a unit variant. -/
@@ -116,6 +130,19 @@ structure UnionItem where
   span : Span
   keywordSpan : Span
   name : Ident
+  openSpan : Span
+  closeSpan : Span
+  fields : List (Decorated StructField)
+  deriving Repr
+
+/-- A brace-bodied union with a written generic parameter list, a `where`
+clause, or both. The span runs from `union` through the closing brace. -/
+structure GenericUnionItem where
+  span : Span
+  keywordSpan : Span
+  name : Ident
+  generics : Option GenericParams
+  whereClause : Option WhereClause
   openSpan : Span
   closeSpan : Span
   fields : List (Decorated StructField)
@@ -330,6 +357,8 @@ inductive Item where
   | genericImplItem (item : GenericImplItem)
   | genericTraitImplItem (item : GenericTraitImplItem)
   | parameterizedImplItem (item : ParameterizedImplItem)
+  | genericUnitStructItem (item : GenericUnitStructItem)
+  | genericUnionItem (item : GenericUnionItem)
 
 def Item.span : Item → Span
   | .fnItem item => item.span
@@ -350,6 +379,8 @@ def Item.span : Item → Span
   | .genericImplItem item => item.span
   | .genericTraitImplItem item => item.span
   | .parameterizedImplItem item => item.span
+  | .genericUnitStructItem item => item.span
+  | .genericUnionItem item => item.span
 
 /-- A complete source file. Its span includes trivia. Inner attributes precede
 every item and all lists retain source order. -/

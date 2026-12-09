@@ -93,26 +93,28 @@ def probeTable (heap : Heap) (table : Table) (key : Value) (hash : UInt32) :
     (fun item => Comparison.equalAt heap Comparison.defaultDepth key item.2.key)
     (table.candidates hash)).mapError .runtime
 
-def lookupWithHash (heap : Heap) (table : Table) (key : Value) :
+def lookupWithHash (heap : Heap) (table : Table) (key : Value) (seed : Option TextHash.Seed := none) :
     Except Error (UInt32 × Option (Address × Row)) := do
-  let raw ← hashKey heap key
+  let raw ← hashKey heap key seed
   let hash := storedHash raw
   let hit ← probeTable heap table key hash
   pure (hash, hit)
 
-def get (heap : Heap) (table : Table) (key : Value) : Except Error (Option Value) :=
-  (lookupWithHash heap table key).map fun (_, hit) => hit.map fun item => item.2.value
+def get (heap : Heap) (table : Table) (key : Value) (seed : Option TextHash.Seed := none) : Except Error (Option Value) :=
+  (lookupWithHash heap table key seed).map fun (_, hit) => hit.map fun item => item.2.value
 
 /-- The admitted table is initialized and has no active iterators or freeze.
 Only a hit clears its slot and unlinks that address. -/
-def delete (heap : Heap) (table : Table) (key : Value) : Except Error (Option Value × Table) := do
-  let (_, hit) ← lookupWithHash heap table key
+def delete (heap : Heap) (table : Table) (key : Value) (seed : Option TextHash.Seed := none) : Except Error (Option Value × Table) := do
+  let (_, hit) ← lookupWithHash heap table key seed
   match hit with
   | none => pure (none, table)
   | some item => pure (some item.2.value, table.unlink item.1)
 
-def set (heap : Heap) (table : Table) (key value : Value) : Except Error Table := do
-  let (hash, hit) ← lookupWithHash heap table key
+/-- Insert using a candidate scan already performed with the supplied stored
+hash. Both entry points still check the rehashed table on growth. -/
+@[simp] def setAfterProbe (heap : Heap) (table : Table) (key value : Value) (hash : UInt32)
+    (hit : Option (Address × Row)) : Except Error Table := do
   let row : Row := ⟨hash, key, value⟩
   match hit with
   | some item => pure (table.replace item value)
@@ -124,14 +126,28 @@ def set (heap : Heap) (table : Table) (key value : Value) : Except Error Table :
       | some item => pure (expanded.replace item value)
       | none => pure (expanded.append row)
 
-def contains (heap : Heap) (table : Table) (key : Value) : Except Error Bool :=
-  Option.isSome <$> observeLookup (get heap table key)
+def set (heap : Heap) (table : Table) (key value : Value) (seed : Option TextHash.Seed := none) : Except Error Table := do
+  let (hash, hit) ← lookupWithHash heap table key seed
+  setAfterProbe heap table key value hash hit
 
-def equalWith (heap : Heap) (compare : Nat → Value → Value → Except Error Bool) :
-    Nat → Table → Table → Except Error Bool
-  | 0, _, _ => .error (.runtime .comparisonDepth)
-  | depth + 1, left, right =>
-    if left.order.length = right.order.length then compareRows (get heap right) (compare depth) left.entries
-    else .ok false
+/-- A caller with a separate checked key profile can supply its own raw word.
+The dictionary `set`/`get`/`delete` paths retain their original hash admission. -/
+def setRawHash (heap : Heap) (table : Table) (key value : Value) (raw : UInt32) : Except Error Table := do
+  let hash := storedHash raw
+  let hit ← probeTable heap table key hash
+  setAfterProbe heap table key value hash hit
+
+def contains (heap : Heap) (table : Table) (key : Value) (seed : Option TextHash.Seed := none) : Except Error Bool :=
+  Option.isSome <$> observeLookup (get heap table key seed)
+
+def equalWith (heap : Heap) (compare : Nat → Value → Value → Except Error Bool)
+    (depth : Nat) (left right : Table) (seed : Option TextHash.Seed := none) : Except Error Bool :=
+  match depth with
+  | 0 => .error (.runtime .comparisonDepth)
+  | depth + 1 =>
+    if left.order.length = right.order.length then
+      compareRows (fun key => get heap right key seed) (compare depth) left.entries
+    else
+      .ok false
 
 end Silmaril.Languages.Starlark.Lists.GoDictionary.Deletion

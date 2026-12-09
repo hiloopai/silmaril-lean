@@ -152,6 +152,14 @@ private def hasYield (path : BlockPath) : Option Bool :=
         emit(source, destination, "[item for item in entries]\n")
         check_lean(destination, """
 #guard (match analyze pythonSource with
+  | .ok tree => tree.scope.access "item" == none && tree.scope.access "entries" == some .moduleName
+  | .error _ => false)
+""")
+        for unsupported in ("[other for item in entries]", "[item for item in entries if item]",
+                            "[item for item in entries for other in more]"):
+            emit(source, destination, unsupported + "\n")
+            check_lean(destination, """
+#guard (match analyze pythonSource with
   | .error diagnostic => diagnostic.error == .unsupportedExpression .listComprehension
   | .ok _ => false)
 """)
@@ -159,6 +167,31 @@ private def hasYield (path : BlockPath) : Option Bool :=
         rejected = emit(source, destination, "with resource: pass\n", check=False)
         assert rejected.returncode == 1 and "unsupported With" in rejected.stderr, rejected
         assert not destination.exists()
+        emit(source, destination, "x += y\ndef f():\n    x += y\n    x -= 1\n")
+        check_lean(destination, """
+private def augUses (scope : Scope) :=
+  (scope.occurrences.filter (fun use => use.occurrence.name != "f")).map
+    (fun use => (use.occurrence.name, use.occurrence.use))
+#guard match analyze pythonSource with
+  | .ok tree => augUses tree.scope == [("x", .read), ("y", .read), ("x", .assign)]
+  | .error _ => false
+#guard match (analyze pythonSource).toOption.bind (·.atPath [0]) with
+  | some scope => augUses scope == [("x", .read), ("y", .read), ("x", .assign), ("x", .read), ("x", .assign)]
+  | none => false
+""")
+        emit(source, destination, "x[-1] -= -2\n")
+        check_lean(destination, """
+#guard match analyze pythonSource with
+  | .ok tree => tree.scope.occurrences.map (fun item => (item.occurrence.name, item.occurrence.use)) == [("x", .read)]
+  | .error _ => false
+""")
+        destination.unlink()
+        for outside in ("x[0] += y\n", "x[i] -= 1\n", "x[65] += 1\n", "x[True] += 1\n",
+                        "def f():\n    x[0] += 1\n", "x.value += 1\n", "x @= y\n", "def f():\n    x *= 2\n",
+                        "def f():\n    if x:\n        x += 1\n"):
+            rejected = emit(source, destination, outside, check=False)
+            assert rejected.returncode == 1 and "unsupported AugAssign" in rejected.stderr, rejected
+            assert not destination.exists()
 
 
 # Original MIT-licensed fixtures. Run only the successful intersection on CPython.

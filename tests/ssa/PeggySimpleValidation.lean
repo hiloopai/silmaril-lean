@@ -178,6 +178,7 @@ private inductive Op : InstructionSet Unit where
   | one : Op [] .count
   | sub : Op [.count, .count] .count
   | subTwice : Op [.count, .count, .count] .count
+  | partialStep : Op [.count, .count] .count
   | aboveTwo : Op [.count] .bool
   | not : Op [.bool] .bool
   deriving DecidableEq
@@ -189,6 +190,7 @@ private def model : Interpretation Op where
     | .one, .nil => some ⟨1⟩
     | .sub, .cons n (.cons k .nil) => some ⟨n.down - k.down⟩
     | .subTwice, .cons n (.cons a (.cons b .nil)) => some ⟨n.down - a.down - b.down⟩
+    | .partialStep, .cons n (.cons k .nil) => if n.down = 4 then none else some k
     | .aboveTwo, .cons n .nil => some ⟨decide (n.down > 2)⟩
     | .not, .cons b .nil => some ⟨!b.down⟩
 
@@ -751,7 +753,7 @@ open EPEG.Saturation.Extension Cost.Bundle.Worklist.Generate in
 private def runInferred : Option (List Nat × List Nat × List (Option (Nat × Nat)) × Nat × List Nat) := do
   let report := (Dedup.Worklist.run Op.zero 1 inferenceSource).report
   let receipt ← Cost.Bundle.Worklist.check Op.zero 1 inferenceSource report
-  let layouts := Infer.layouts receipt.endpoint.2.graph
+  let layouts := Infer.layouts receipt.endpoint.2.graph receipt.endpoint.2.classes
   let pool := Multi.pool receipt.endpoint.2.classes layouts
   let admitted := pool.map fun c => do
     let a ← Cost.Bundle.check receipt.endpoint.2.classes c
@@ -767,7 +769,7 @@ private def runInferred : Option (List Nat × List Nat × List (Option (Nat × N
 -- Read the repeated occurrence in the checked live update. The copied
 -- layout includes a wiring with both constant computations live.
 #guard runInferred == some ([13], [11, 12], [some (4, 2), some (5, 2), some (5, 3)], 4, [2, 17, 2])
-#guard (Cost.Bundle.Worklist.Generate.Infer.layouts splitPass.graph).isEmpty
+#guard (Cost.Bundle.Worklist.Generate.Infer.layouts splitPass.graph bundleClasses).isEmpty
 
 private theorem inferenceSourceWF : WellFounded inferenceSource.2.graph.Demand :=
   taggedSample.demandWellFounded (taggedZero.demandWellFounded doubleStepWF)
@@ -780,6 +782,80 @@ example (receipt : Cost.Bundle.Worklist.CheckedReceipt Op.zero 1 inferenceSource
       .cons (some ⟨2⟩) (.cons (some ⟨17⟩) (.cons (some ⟨2⟩) .nil)) :=
   receipt.observe_of_exec chosen inferenceSourceWF EPEG.Classes.discrete_valid rfl neg idx
     (chosen.reversion.runFuel_exec 3 ran)
+
+open EPEG.Saturation.Extension in
+private def partialRow : Row bundleGraph :=
+  ⟨[.count, .count], .count, .op .partialStep, evalArgs ⟨2, rfl⟩ ⟨4, rfl⟩⟩
+
+private def partialUpdate : Graph Op bundleParams bundleResults 13 1 :=
+  { partialRow.append with
+    node := fun i =>
+      if atUpdate : i = 5 then
+        atUpdate.symm ▸ (Node.ofLabel (.op .subTwice)
+          (.cons (partialRow.liftRef ⟨2, rfl⟩) (.cons partialRow.fresh (.cons partialRow.fresh .nil))) :
+            Node Op bundleParams (Fin 1) partialRow.append.sort (partialRow.append.sort 5))
+      else partialRow.append.node i }
+
+open EPEG.Saturation.Extension in
+private def partialSource : Output Op bundleParams bundleResults 1 :=
+  ⟨13, ⟨partialUpdate, EPEG.Classes.discrete⟩⟩
+
+private def partialInput : Tuple model.Value bundleParams := .cons ⟨7⟩ (.cons ⟨17⟩ .nil)
+
+private def isPartialStep {ins : List (Ty Unit)} {out : Ty Unit} : Op ins out → Bool
+  | .partialStep => true
+  | _ => false
+
+open EPEG.Saturation.Extension Cost.Bundle.Worklist in
+private def runInferredPartial : Option (List Nat × List (Option (Nat × Nat × List (List Nat))) × Nat × List Nat) := do
+  let receipt ← check Op.zero 0 partialSource ⟨[], .fixed⟩
+  let classes := receipt.endpoint.2.classes
+  let layouts := Generate.Infer.layouts receipt.endpoint.2.graph classes
+  let pool := Generate.Multi.pool classes layouts
+  let details := pool.map fun c => do
+    let a ← Cost.Bundle.check classes c
+    let out ← a.reversion.runFuel model 3 partialInput
+    if returnedCounts out != [1, 17, 1] || (a.reversion.runFuel model 3 taggedInput).isSome then none else
+      let bindings := Generate.Infer.scheduledRows a.reversion.scalar.update
+      let partials := bindings.filterMap fun i =>
+        match a.candidate.graph.node i with
+        | ⟨_, .op op, args⟩ =>
+          if isPartialStep op then
+            some ((PEG.Reindex.Automatic.refIds args).map (fun arg => (a.candidate.selection.representative arg).id.val))
+          else none
+        | _ => none
+      some (c.primitiveRows, bindings.length, partials)
+  let chosen ← Generate.Infer.select receipt Cost.Candidate.primitiveRows
+  let out ← chosen.reversion.runFuel model 3 partialInput
+  return (layouts.map Generate.Multi.Layout.size, details, chosen.candidate.primitiveRows, returnedCounts out)
+
+-- Both instances read the ordered IDs [theta, constant]. Input 8 reaches
+-- theta = 4, where the primitive fails, in all three admitted schedules.
+#guard runInferredPartial == some ([12, 13],
+  [some (5, 3, [[2, 4]]), some (6, 3, [[2, 4]]), some (6, 4, [[2, 4], [2, 4]])], 5, [1, 17, 1])
+
+open Cost.Bundle.Worklist.Generate in
+private def missingCopyDependency : Option (Bool × Bool × Bool) := do
+  let site ← Infer.copySite partialUpdate [4, 12, 5] 12
+  let available := List.finRange 13
+  let omitted := available.filter (· != 4)
+  return ((Infer.copyAt EPEG.Classes.discrete available [2, 4] 12 site).isSome,
+    (Infer.copyAt EPEG.Classes.discrete omitted [2, 4] 12 site).isNone,
+    (Infer.copyAt EPEG.Classes.discrete available [2] 12 site).isNone)
+
+#guard missingCopyDependency == some (true, true, true)
+
+set_option maxHeartbeats 1000000 in
+private theorem partialUpdateWF : WellFounded partialUpdate.Demand :=
+  partialUpdate.demandWellFounded_of_check (PEG.Simple.Revert.While.Region.Automatic.inferDemandRank partialUpdate)
+    (by decide)
+
+example (receipt : Cost.Bundle.Worklist.CheckedReceipt Op.zero 0 partialSource)
+    (chosen : Cost.Bundle.Accepted receipt.endpoint.2.graph receipt.endpoint.2.classes) (idx : Index 1) :
+    partialUpdate.observe model (partialUpdate.denote model taggedInput partialUpdateWF) idx =
+      chosen.candidate.graph.observe model
+        (chosen.candidate.graph.denote model taggedInput chosen.reversion.demandWellFounded) idx :=
+  receipt.observe_eq chosen partialUpdateWF EPEG.Classes.discrete_valid rfl idx
 
 end Silmaril.SSA.Peggy.SimpleValidation.Cyclic.Tests
 

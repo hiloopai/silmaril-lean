@@ -1,0 +1,12 @@
+// array.new_elem and array.init_elem from a passive element segment into a GC array of funcrefs.
+type thunk = fn() -> i32;
+type handlers = [mut &?func];
+fn a() -> i32 { 1 }
+fn b() -> i32 { 2 }
+elem pool: &?func = [a, b, a];
+#[export = "pick"]
+fn pick(i: i32) -> i32 {
+    let hs = [handlers| pool @ 0; 3];
+    hs.init(pool, 0, 1, 2);
+    (hs[i] as &?thunk)()
+}

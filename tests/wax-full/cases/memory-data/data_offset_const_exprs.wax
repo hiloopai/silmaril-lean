@@ -1,0 +1,17 @@
+// Data-segment offsets as constant expressions: an immutable global, an imported
+// immutable global, and extended-const arithmetic, on a 32-bit and a 64-bit memory. A
+// separate passive segment is dropped by code, so the module needs its DataCount section
+// for every printer and the WAT reassembles to the same sections.
+import "env" { const imported: i32; }
+memory a: i32 [1];
+memory b: i64 [1];
+const base: i32 = 16;
+const base64: i64 = 16;
+data from_global @ a[base] = "g";
+data from_import @ a[imported] = "i";
+data from_arith @ a[base * 2 - 4] = "x";
+data from_mul @ a[2 * 8] = "m";
+data on_i64 @ b[base64 + 1] = "w";
+data spare = "p";
+#[export = "release"]
+fn release() { spare.drop(); }

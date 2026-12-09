@@ -1,0 +1,4 @@
+// A multi-value `let` with more names than the initializer has results is rejected.
+fn two() -> (i32, i32) { 1; 2; }
+#[export = "f"]
+fn f() -> i32 { let (a, b, c) = two(); a + b + c; }

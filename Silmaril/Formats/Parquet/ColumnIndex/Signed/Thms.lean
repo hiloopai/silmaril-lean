@@ -63,6 +63,23 @@ theorem read_ok_iff {limits : Limits} {snapshot : Snapshot.Checked}
       result.index = diagnose limits binding group result.rows :=
   Proofs.Formats.Parquet.ColumnIndex.Signed.read_ok_iff
 
+/-- Bind decoded page slots and checked signed bounds to this exact index,
+original snapshot and full column decoder. -/
+theorem verified_of_checks {limits : Limits} {snapshot : Snapshot.Checked}
+    {name : String} {layout : FlatColumn.Layout}
+    {binding : FlatColumn.Binding snapshot ⟨name, .int32, layout⟩} {group : Nat}
+    {slots : Slots} {index : Index} {bounds : List (Option Bounds)}
+    (full : readFull limits binding group = .ok slots)
+    (indexed : ColumnIndex.validate limits.indexFraming snapshot group binding.columnOrdinal = .ok (some index))
+    (checked : check index (splitPages index.offsetIndex.pages slots) = .ok bounds) :
+    ∃ selected column chunk offsetBytes bytes pages,
+      ColumnIndex.Evidence limits.indexFraming snapshot group binding.columnOrdinal
+        index selected column chunk offsetBytes bytes ∧
+      List.Forall₂ (FlatColumn.CallbackWire (decodePage limits.scalar layout) binding.leaf
+        column.metadata snapshot.bytes) (index.offsetIndex.pages.map OffsetIndex.Entry.frame) pages ∧
+      slots = pages.flatten ∧ Verified index pages bounds :=
+  Proofs.Formats.Parquet.ColumnIndex.Signed.verified_of_checks full indexed checked
+
 theorem read_verified {limits : Limits} {snapshot : Snapshot.Checked}
     {name : String} {layout : FlatColumn.Layout}
     {binding : FlatColumn.Binding snapshot ⟨name, .int32, layout⟩} {group : Nat}

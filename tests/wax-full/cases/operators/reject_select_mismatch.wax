@@ -1,0 +1,3 @@
+// The two arms of `?:` must have a common type.
+#[export = "f"]
+fn f(c: i32, a: i32, b: i64) -> i32 { c ? a : b; }

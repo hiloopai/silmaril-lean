@@ -1,0 +1,174 @@
+{
+  "producer": "PyArrow 26.0.1",
+  "writer": "pyarrow.feather.write_feather",
+  "version": 1,
+  "compression": "uncompressed",
+  "file": "two-int32.feather",
+  "bytes": 232,
+  "sha256": "d2d427e329f8e6f52c8b2a2aa16d929901ff1bef9675b2c2eb784931d1903c6c",
+  "schema": [
+    "a:int32",
+    "b:int32"
+  ],
+  "rows": 2,
+  "nullable": {
+    "file": "nullable-int32-utf8.feather",
+    "bytes": 304,
+    "sha256": "37e7c16b944ff6eb2fcbe933838f1f5b521657258a6efe42fff457868f55ec54",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "n:int32 (one null)",
+      "text:utf8 (one null)"
+    ],
+    "rows": 4
+  },
+  "category": {
+    "file": "category-utf8.feather",
+    "bytes": 296,
+    "sha256": "216bca6c367e0371420edd76006433ac57161020b5d8cf7f9c1110a5ced27dde",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "level:dictionary<values=utf8, indices=int32, ordered=0>"
+    ],
+    "values": [
+      "low",
+      "high",
+      null,
+      "low",
+      "mid"
+    ]
+  },
+  "categoryWidths": {
+    "file": "category-widths.feather",
+    "bytes": 520,
+    "sha256": "0ca70ca0c92701700711728890a14e62c780d5123bceef89717b47791e02235d",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "level:dictionary<values=utf8, indices=int8, ordered=0>",
+      "wide:dictionary<values=utf8, indices=int64, ordered=1>"
+    ]
+  },
+  "explicitNone": {
+    "file": "explicit-none.feather",
+    "bytes": 256,
+    "sha256": "2cc79726c3b5a2b12114d7f450b0a60ca26c78dfa48786d3c4975301971a86dc",
+    "producer": "scripts/feather-v1-oracle/explicit_none.py: data bytes 8-23 from two-int32.feather (PyArrow 26.0.1); metadata built with the flatbuffers 25.12.19 Python builder, ForceDefaults(True), metadata_type = NONE stored for each column",
+    "check": "PyArrow 26.0.1 reopens it as the two-int32 table"
+  },
+  "fixedWidth": {
+    "file": "fixed-width.feather",
+    "bytes": 728,
+    "sha256": "0cb01efb2b074f640fb5f92c1986b43e7c41fe486c57675d87d41e9eb4e31221",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "i8:int8",
+      "i16:int16",
+      "i64:int64",
+      "u8:uint8",
+      "u16:uint16",
+      "u32:uint32",
+      "u64:uint64"
+    ],
+    "rows": 3
+  },
+  "boolFloat": {
+    "file": "bool-float.feather",
+    "bytes": 400,
+    "sha256": "cf5527b606571eba5b20748d9d11814af4b3b9c8edc0c5895bf4b77d8bb9d376",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "flag:bool",
+      "f32:float",
+      "f64:double"
+    ],
+    "rows": 5
+  },
+  "binary": {
+    "file": "binary.feather",
+    "bytes": 192,
+    "sha256": "2b85b9660739356810e556a01489e52823cd8b276f30582924e61a9424257bff",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "blob:binary (one null)"
+    ],
+    "values": [
+      "ff fe",
+      "",
+      null,
+      "61 00 62",
+      "c3 a9"
+    ]
+  },
+  "largeUtf8": {
+    "file": "large-utf8.feather",
+    "bytes": 216,
+    "sha256": "75d864f28a14808539a9a73ec07ef5760d9452e03af28e301cb2d4eb8b13c23e",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "text:large_utf8 (one null)"
+    ],
+    "values": [
+      "",
+      null,
+      "a\u0000b",
+      "é",
+      "xyz"
+    ]
+  },
+  "largeBinary": {
+    "file": "large-binary.feather",
+    "bytes": 216,
+    "sha256": "3f44da2088cc6a03eb8f63ac7b6691e722fa69034f40edcc7e8d0a52c68fbbba",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "blob:large_binary (one null)"
+    ],
+    "values": [
+      "ff fe",
+      "",
+      null,
+      "61 00 62",
+      "c3 a9"
+    ]
+  },
+  "mixed": {
+    "file": "mixed.feather",
+    "bytes": 624,
+    "sha256": "cf03a627d9f7be3af7ad4da5d92248163fa4264a65ba5976b87eebfba420f5ac",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "n:int16 (one null)",
+      "flag:bool (one null)",
+      "s:large_utf8 (one null)",
+      "x:double (one null)",
+      "b:binary (one null)"
+    ],
+    "rows": 4
+  },
+  "mixedCategory": {
+    "file": "mixed-category.feather",
+    "bytes": 544,
+    "sha256": "be661b2275735721b51255e9d45ff0d3d3b5aabcce1e410a7ac2957960f0c914",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "x:int64 (one null)",
+      "level:dictionary<values=utf8, indices=int8, ordered=0> (one null)",
+      "blob:large_binary (one null)"
+    ],
+    "rows": 4
+  },
+  "temporal": {
+    "file": "temporal.feather",
+    "bytes": 720,
+    "sha256": "e8070990d0a9b88dd0311fbf599d28560dff4fe80addc23b139b4096da999173",
+    "writer": "pyarrow.feather.write_feather(version=1)",
+    "schema": [
+      "at:timestamp[ns, tz=UTC] (one null)",
+      "naive:timestamp[s] (one null)",
+      "day:date32 (one null)",
+      "clock:time32[ms] (one null)",
+      "note:large_utf8 (one null)"
+    ],
+    "rows": 3
+  }
+}

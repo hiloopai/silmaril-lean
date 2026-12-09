@@ -1,0 +1,4 @@
+// An import block of several items under a declared #![feature = "compact-import-section"]:
+// one compact group entry, as with -X compact-import-section.
+#![feature = "compact-import-section"]
+import "env" { memory m: i32 [1]; table t: &?func [1]; fn f(); }

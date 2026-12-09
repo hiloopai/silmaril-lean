@@ -1,0 +1,6 @@
+// Rejects an i64:: wide-arithmetic intrinsic that does not exist.
+#[export = "f"]
+fn f(a: i64) -> i64 {
+    let (lo, _) = i64::mul128(a, a);
+    lo
+}

@@ -2811,7 +2811,9 @@ example : Bridge.NamedFlat.check demFlat older (fun _ => tok) exitTypes = false 
 /-! ## Outside the fragment
 
 A φ graph with an explicit injection is accepted by the existing check
-and is not in the fragment; its lowering does not elaborate. -/
+and is not in the plain φ fragment. Its lowering elaborates: the elaborator
+emits the injection unannotated, and only a typing check against an
+expected sum type can type it. -/
 
 private def injected : Silmaril.SSA.LambdaRTL.CFG.Cyclic.Phi.Graph PhiReg Lbl Op :=
   ⟨.let1 .x (.inl (.var .later)) (.term (.br (some .done) (.var .x))), []⟩
@@ -2819,7 +2821,7 @@ private def injected : Silmaril.SSA.LambdaRTL.CFG.Cyclic.Phi.Graph PhiReg Lbl Op
 example : Silmaril.SSA.LambdaRTL.CFG.Cyclic.Phi.OrderedExits.check injected phiExits [.later] [] = true ∧
     Bridge.NamedFlat.Phi.plain injected = false ∧
     (Bridge.NamedFlat.compile (Silmaril.SSA.LambdaRTL.CFG.Cyclic.Phi.OrderedExits.lower injected) phiExits
-      (![some .later] : Fin 1 → Option PhiReg)).isSome = false := by
+      (![some .later] : Fin 1 → Option PhiReg)).isSome = true := by
   decide +kernel
 
 /-! ## A typing certificate on the φ source

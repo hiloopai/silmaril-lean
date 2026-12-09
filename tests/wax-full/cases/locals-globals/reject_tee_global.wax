@@ -1,0 +1,4 @@
+// `:=` (local.tee) on a global is rejected: there is no global.tee.
+let g: i32 = 0;
+#[export = "f"]
+fn f() -> i32 { g := 2; }

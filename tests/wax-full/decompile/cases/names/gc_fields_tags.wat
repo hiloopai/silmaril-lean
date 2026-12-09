@@ -1,0 +1,15 @@
+(module
+  (type $point (struct (field $x (mut f64)) (field $y (mut f64))))
+  (type $vec (array (mut i32)))
+  (tag $overflow (param i32))
+  (func $norm2 (export "norm2") (param $p (ref $point)) (result f64)
+    (f64.add
+      (f64.mul (struct.get $point $x (local.get $p)) (struct.get $point $x (local.get $p)))
+      (f64.mul (struct.get $point $y (local.get $p)) (struct.get $point $y (local.get $p)))))
+  (func $scale (param $p (ref $point)) (param $k f64)
+    (struct.set $point $x (local.get $p) (f64.mul (local.get $k) (struct.get $point $x (local.get $p))))
+    (struct.set $point $y (local.get $p) (f64.mul (local.get $k) (struct.get $point $y (local.get $p)))))
+  (func $checked_len (param $v (ref $vec)) (result i32)
+    (if (i32.gt_u (array.len (local.get $v)) (i32.const 1000))
+      (then (throw $overflow (array.len (local.get $v)))))
+    (array.len (local.get $v))))

@@ -1,0 +1,4 @@
+// A built-in value type name cannot be redefined as a type alias.
+type i32 = i64;
+#[export = "f"]
+fn f() -> i64 { 1; }

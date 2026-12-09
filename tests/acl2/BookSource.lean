@@ -23,6 +23,7 @@ private def primitives : Primitives where
   Value := Value
   nil := .nil
   truth := .truth
+  integer _ := .nil
   cons := .pair
   car := fun | .pair x _ => x | _ => .nil
   cdr := fun | .pair _ y => y | _ => .nil

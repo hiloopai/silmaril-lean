@@ -48,8 +48,8 @@ are immediate roots.
 | `ENABLE-PERIPHERALS/1` | Boolean | Persistent reader checked and installed |
 | `HANDLE-EXCEPTIONS/1` | Boolean | Persistent reader checked and installed |
 | `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` | Boolean | Persistent reader checked and installed |
-| `!INHIBIT-INTERRUPTS-ONE-INSTRUCTION/2` | Boolean | Sparse setter and fix checked. Outer writer composition remains |
-| `!MS/2` | Unrestricted object missing | Persistent writer |
+| `!INHIBIT-INTERRUPTS-ONE-INSTRUCTION/2` | Boolean | Total persistent writer checked and installed |
+| `!MS/2` | Unrestricted object missing | Total persistent writer checked and installed |
 | `RIP/1` | Signed 48-bit scalar missing | Persistent reader |
 
 The schema report records the earlier MS and FAULT reader agreement and
@@ -198,16 +198,80 @@ T and a write of NIL removes that entry.
 The separately exported `X86REC-SET1` receives a key, an already fixed
 value and an entry spine. Its Lean equation holds for arbitrary
 objects at all three parameters, including atomic tails. It uses the
-existing total order and field-default dispatch. The public updater
-still requires composition of XW's literal scalar call, the
-`X86-ELEM-FIX-TOP` specialization and `X86REC-SET`'s outer repair and
-bad-tail rebuild. The SET1 theorem alone gives no whole-record writer
-equation. [Setter equation][setter-thms] · [Pinned inhibit reader and setter][inhibit-fixture]
+existing total order and field-default dispatch. Installing the unary
+reader reduced the frontier from 21 to 20.
+[Setter equation][setter-thms] · [Pinned inhibit reader and setter][inhibit-fixture]
 
-Installing the unary reader removes exactly one binding from the
-21-root frontier. The public updater remains among the 20 bindings.
-The step and run equations and `X86-RUN-HALTED` keep their all-object
-domain. [Frontier theorems][frontier]
+### Interrupt-inhibition writer
+
+The public arity-two wrapper calls its `$A` method, which supplies the
+literal interrupt-inhibition keyword and NIL index to XW. The checked
+XW and `X86REC-SET` equations preserve that key through the translated
+lambda bindings, with `X86-ELEM-FIX-TOP` dispatching on its CAR.
+The selected fix branch is the pinned total `BOOL-FIX$INLINE` equation.
+`writeA_equation_of_fix` proves that the lifted evaluation only depends
+on the fix at this keyword. The installed operation supplies that fix
+for every value, including off-guard values.
+
+`X86REC-SET` feeds the fixed value and repaired entry spine into the
+checked `X86REC-SET1` recursion. It then returns the original bad part
+if the updated spine is empty, or reattaches it to the updated spine.
+For a rejected input a NIL write returns the original object. Native
+observations include inserting into a malformed record, replacing the
+empty entry spine, preserving a bad tail, and removing the default.
+The equations range over arbitrary standard objects.
+[Writer equations][writer-thms] · [Pinned writer bodies and observations][writer-fixture]
+
+The frontier moves from 20 to 19 by installing exactly the public
+writer. The two defining equations and `X86-RUN-HALTED` continue
+to hold on the all-object domain. The element-fix cases for other
+fields, the other supplied bindings, and raw stobj correspondence
+are outside the installed writer slice. [Frontier theorems][frontier]
+
+### Persistent MS writer
+
+The pinned public `!MS/2` calls `!MS$A`, which calls XW with the
+literal key `:MS` and NIL scalar index. The first translated
+`X86-ELEM-FIX` arm tests EQL against `:MS` and returns the value
+formal. The default dispatcher returns NIL. These facts follow from
+the certified world bodies. The MS value type accepts any standard
+object, so zero, strings and dotted pairs remain as supplied.
+
+Lean lowers both wrappers and proves their equations with the
+already-checked XW, record repair, sparse setter and bad-tail
+reconstruction. The fix locality proof requires agreement only at
+`:MS`, and the selected native arm discharges that case. NIL deletes
+the default entry. In a rejected record, writing NIL returns the
+original object. Native observations cover malformed records,
+preservation of a bad tail, and deletion from a dotted record.
+
+The additional installation removes exactly `X86ISA::!MS/2`,
+taking the frontier from 19 to 18. Both defining equations and
+`X86-RUN-HALTED` keep the all-object domain. This is the logical
+persistent writer; the remaining bindings and raw stobj
+correspondence are outside this admission.
+[Writer equations][ms-writer-thms] · [Native fixture][ms-writer-fixture]
+
+### Persistent RIP reader
+
+`RIP/1` calls `RIP$A/1`, whose logical body is `XR :RIP NIL X86$A`.
+The checked field predicate accepts integers in `[-2^47, 2^47)`.
+The reader uses the existing ordered lookup and record repair, with
+integer zero as the default. Native and Lean observations cover both
+signed endpoints, out-of-range and noninteger entries, and a valid
+entry spine with an improper tail that still reads its stored value.
+
+The native `X86-ELEM-FIX` branch for writes is `LOGEXT 48 (IFIX X)`.
+The selected fix expands to the low 47 bits combined with the sign
+selected by bit 47. The typed equations cover `IFIX`, `LOGEXT`,
+and `LOGAPP`, reusing the standard bit operations. The fix sends every
+noninteger to zero. Native comparisons cover both signed wrap points,
+multiples of `2^48`, and off-guard inputs. The read equation itself
+uses record repair and lookup. Only public `X86ISA::RIP/1` is installed,
+leaving 17 roots. The step and run equations and `X86-RUN-HALTED` retain
+their all-object domain. This slice checks the persistent logical reader
+and selected fix, with raw stobj correspondence outside its scope.
+[Reader and fix equations][rip-thms] · [Native fixture][rip-fixture]
 
 ## Reproduce
 
@@ -240,6 +304,18 @@ python3 -I tools/acl2-x86isa/check_boolean_readers.py --inhibit --checkout "$acl
 python3 -I tools/acl2-x86isa/check_boolean_readers.py --inhibit --checkout "$acl2_source" --emit "$work/inhibit-second.json"
 cmp "$work/inhibit-first.json" "$work/inhibit-second.json"
 cmp "$work/inhibit-first.json" corpus/acl2/x86-logical-schema/inhibit-reader-8.7.json
+python3 -I tools/acl2-x86isa/check_inhibit_writer.py --checkout "$acl2_source" --emit "$work/writer-first.json"
+python3 -I tools/acl2-x86isa/check_inhibit_writer.py --checkout "$acl2_source" --emit "$work/writer-second.json"
+cmp "$work/writer-first.json" "$work/writer-second.json"
+cmp "$work/writer-first.json" corpus/acl2/x86-logical-schema/inhibit-writer-8.7.json
+python3 -I tools/acl2-x86isa/check_ms_writer.py --checkout "$acl2_source" --emit "$work/ms-writer-first.json"
+python3 -I tools/acl2-x86isa/check_ms_writer.py --checkout "$acl2_source" --emit "$work/ms-writer-second.json"
+cmp "$work/ms-writer-first.json" "$work/ms-writer-second.json"
+cmp "$work/ms-writer-first.json" corpus/acl2/x86-logical-schema/ms-writer-8.7.json
+python3 -I tools/acl2-x86isa/check_rip_reader.py --checkout "$acl2_source" --emit "$work/rip-first.json"
+python3 -I tools/acl2-x86isa/check_rip_reader.py --checkout "$acl2_source" --emit "$work/rip-second.json"
+cmp "$work/rip-first.json" "$work/rip-second.json"
+cmp "$work/rip-first.json" corpus/acl2/x86-logical-schema/rip-reader-8.7.json
 python3 -I tests/acl2/check_logical_schema.py
 lake build --wfail +Silmaril.Logic.ACL2.X86Schema.Tests +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 ```
@@ -274,3 +350,9 @@ the repository's three-axiom ceiling.
 [boolean-reader-fixture]: ../../corpus/acl2/x86-logical-schema/boolean-readers-8.7.json
 [setter-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/RecordUpdate/Thms.lean
 [inhibit-fixture]: ../../corpus/acl2/x86-logical-schema/inhibit-reader-8.7.json
+[writer-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/InhibitWriter/Thms.lean
+[writer-fixture]: ../../corpus/acl2/x86-logical-schema/inhibit-writer-8.7.json
+[ms-writer-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/MsWriter/Thms.lean
+[ms-writer-fixture]: ../../corpus/acl2/x86-logical-schema/ms-writer-8.7.json
+[rip-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/Rip/Thms.lean
+[rip-fixture]: ../../corpus/acl2/x86-logical-schema/rip-reader-8.7.json

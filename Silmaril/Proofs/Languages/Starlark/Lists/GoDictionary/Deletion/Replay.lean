@@ -7,6 +7,8 @@ import Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.Agreement
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Deletion
 
 open Silmaril.Languages.Starlark
@@ -15,10 +17,10 @@ open Silmaril.Languages.Starlark.Lists.GoDictionary (Row hashKey storedHash)
 open Silmaril.Languages.Starlark.Lists.GoDictionary.Deletion
 open Silmaril.Languages.Starlark.Lists.GoDictionary.Growth (Width Replayable Reinserts)
 
-theorem delete_replayable (heap : Heap) (table next : Table) (key : Lists.Value) (removed : Option Lists.Value)
-    (wf : WellFormed table) (valid : Replayable heap table.entries)
-    (ran : delete heap table key = .ok (removed, next)) :
-    Replayable heap next.entries :=
+theorem delete_replayable {seed : Option Seed} (heap : Heap) (table next : Table) (key : Lists.Value) (removed : Option Lists.Value)
+    (wf : WellFormed table) (valid : Replayable heap table.entries seed)
+    (ran : delete heap table key seed = .ok (removed, next)) :
+    Replayable heap next.entries seed :=
   Languages.Starlark.Lists.GoDictionary.Growth.replayable_sublist heap valid (delete_survivors heap table next key removed wf ran).2
 
 private theorem append_all (table : Table) (rows : List Row) (wf : WellFormed table)
@@ -55,11 +57,11 @@ private theorem entries_length (table : Table) (wf : WellFormed table) :
   change table.entries.length = (table.order.filter (fun address => (table.cells address).isSome)).length at lengths
   rwa [full] at lengths
 
-private theorem replay_steps (heap : Heap) (width : Width) (earlier remaining : List Row)
-    (steps : Reinserts heap width earlier remaining) (table : Table) (wf : WellFormed table)
+private theorem replay_steps {seed : Option Seed} (heap : Heap) (width : Width) (earlier remaining : List Row)
+    (steps : Reinserts heap width seed earlier remaining) (table : Table) (wf : WellFormed table)
     (sameWidth : table.width = width) (sameRows : table.entries = earlier) :
     remaining.foldlM (fun current row =>
-      Languages.Starlark.Lists.GoDictionary.Deletion.set heap current row.key row.value) table =
+      Languages.Starlark.Lists.GoDictionary.Deletion.set heap current row.key row.value seed) table =
     .ok (remaining.foldl Table.append table) := by
   induction steps generalizing table with
   | done => rfl
@@ -70,9 +72,9 @@ private theorem replay_steps (heap : Heap) (width : Width) (earlier remaining : 
     have raw : probeTable heap table row.key row.hash = .ok none :=
       (probe_miss heap table row.key row.hash wf).mpr
         (sameRows ▸ (Languages.Starlark.Lists.GoDictionary.Growth.probe_miss ..).mp missed)
-    have read : lookupWithHash heap table row.key = .ok (row.hash, none) := by
+    have read : lookupWithHash heap table row.key seed = .ok (row.hash, none) := by
       simp [lookupWithHash, hashed, stored, bind, Except.bind, pure, Except.pure, raw]
-    have write : Languages.Starlark.Lists.GoDictionary.Deletion.set heap table row.key row.value =
+    have write : Languages.Starlark.Lists.GoDictionary.Deletion.set heap table row.key row.value seed =
         .ok (table.append row) := by
       unfold Languages.Starlark.Lists.GoDictionary.Deletion.set
       rw [read]
@@ -83,10 +85,10 @@ private theorem replay_steps (heap : Heap) (width : Width) (earlier remaining : 
     exact ih (table.append row) (append_wellFormed table row wf enough)
       ((append_width ..).trans sameWidth) (by rw [append_entries table row wf, sameRows])
 
-theorem grow_replay (heap : Heap) (table : Table) (wf : WellFormed table)
-    (valid : Replayable heap table.entries) :
+theorem grow_replay {seed : Option Seed} (heap : Heap) (table : Table) (wf : WellFormed table)
+    (valid : Replayable heap table.entries seed) :
     table.entries.foldlM (fun current row =>
-      Languages.Starlark.Lists.GoDictionary.Deletion.set heap current row.key row.value)
+      Languages.Starlark.Lists.GoDictionary.Deletion.set heap current row.key row.value seed)
       (Table.emptyAt table.width.double) = .ok table.grow := by
   have prior := Languages.Starlark.Lists.GoDictionary.Growth.reinserts_of_replayable heap table.width [] table.entries valid
     (by simpa [entries_length table wf] using wf.bounded)
@@ -94,11 +96,11 @@ theorem grow_replay (heap : Heap) (table : Table) (wf : WellFormed table)
     (Languages.Starlark.Lists.GoDictionary.Growth.reinserts_double heap table.width [] table.entries prior)
     _ (empty_wellFormed _) rfl rfl
 
-theorem set_grows (heap : Heap) (table : Table) (key value : Lists.Value) (hash : UInt32)
+theorem set_grows {seed : Option Seed} (heap : Heap) (table : Table) (key value : Lists.Value) (hash : UInt32)
     (wf : WellFormed table)
     (full : table.width.limit ≤ table.order.length)
-    (missing : lookupWithHash heap table key = .ok (hash, none)) :
-    Languages.Starlark.Lists.GoDictionary.Deletion.set heap table key value =
+    (missing : lookupWithHash heap table key seed = .ok (hash, none)) :
+    Languages.Starlark.Lists.GoDictionary.Deletion.set heap table key value seed =
       .ok (table.grow.append ⟨hash, key, value⟩) := by
   obtain ⟨_, _, _, probed⟩ := lookup_miss_parts heap table key hash missing
   have ⟨_, entries, nextWf⟩ := grow_wellFormed table wf
@@ -110,11 +112,11 @@ theorem set_grows (heap : Heap) (table : Table) (key value : Lists.Value) (hash 
   rw [missing]
   simp [bind, Except.bind, Nat.not_lt.mpr full, same, pure, Except.pure]
 
-theorem set_valid (heap : Heap) (table next : Table) (key value : Lists.Value)
-    (wf : WellFormed table) (valid : Replayable heap table.entries)
-    (ran : Languages.Starlark.Lists.GoDictionary.Deletion.set heap table key value = .ok next) :
-    WellFormed next ∧ Replayable heap next.entries := by
-  cases found : lookupWithHash heap table key with
+theorem set_valid {seed : Option Seed} (heap : Heap) (table next : Table) (key value : Lists.Value)
+    (wf : WellFormed table) (valid : Replayable heap table.entries seed)
+    (ran : Languages.Starlark.Lists.GoDictionary.Deletion.set heap table key value seed = .ok next) :
+    WellFormed next ∧ Replayable heap next.entries seed := by
+  cases found : lookupWithHash heap table key seed with
   | error error => simp [Languages.Starlark.Lists.GoDictionary.Deletion.set, found, bind, Except.bind] at ran
   | ok data =>
     obtain ⟨hash, hit⟩ := data
@@ -131,7 +133,7 @@ theorem set_valid (heap : Heap) (table next : Table) (key value : Lists.Value)
     | none =>
       obtain ⟨word, hashed, stored, probed⟩ := lookup_miss_parts heap table key hash found
       let row : Row := ⟨hash, key, value⟩
-      have after : Replayable heap (table.entries ++ [row]) :=
+      have after : Replayable heap (table.entries ++ [row]) seed :=
         Languages.Starlark.Lists.GoDictionary.Growth.replayable_append heap table.entries row word valid hashed stored
           ((probe_miss heap table key hash wf).mp probed)
       by_cases room : table.order.length < table.width.limit

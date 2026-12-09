@@ -17,7 +17,7 @@ theorem ordinary_call_derived : MainDerivation "return" ordinaryCallBody := by
   apply Body.new (n := 2) (by decide)
   apply Body.letFunction #v["input"] (.fixed moveBoxSignature) (by decide) (by decide) (by decide)
   · intro _ κ
-    simp [moveBoxSignature, FunctionSignature.slots, FunctionScheme.instantiate, FunctionArgument.contents, argumentContext]
+    simp [moveBoxSignature, Signature.slots, SignatureScheme.instantiate, SignatureArgument.contents, argumentContext]
     unfold moveBoxFunctionBody
     apply Body.new (n := 1) (by decide)
     apply Body.move (dst := "moved") (src := "input") (ty := .initialized (.sum [.unit]))
@@ -26,7 +26,7 @@ theorem ordinary_call_derived : MainDerivation "return" ordinaryCallBody := by
     exact Body.returnBox (by decide) (by decide) (.perm (.refl _))
   · apply Body.newLifetime [parent]
     intro child
-    apply Body.letCall
+    apply Body.letCall (declared := call_outlives_nil _ _)
       (rest := [(.var "moveBox", .function (.fixed moveBoxSignature)), (.var "frame", .whole (.uninit 2))])
       (.fixed moveBoxSignature) () #v["arg"] (by decide) (by decide) (by decide)
       (by simp) (by simp) List.mem_cons_self
@@ -40,8 +40,8 @@ theorem ordinary_call_derived : MainDerivation "return" ordinaryCallBody := by
         cases List.mem_singleton.mp member
         exact parentLive
       · exact parentLive
-    · simp [moveBoxSignature, FunctionSignature.borrowLifetimes, FunctionScheme.instantiate, FunctionArgument.lifetime]
-    · simpa [moveBoxSignature, FunctionSignature.slots, FunctionScheme.instantiate, FunctionArgument.contents, argumentContext] using
+    · simp [moveBoxSignature, Signature.borrowLifetimes, SignatureScheme.instantiate, SignatureArgument.lifetime]
+    · simpa [moveBoxSignature, Signature.slots, SignatureScheme.instantiate, SignatureArgument.contents, argumentContext] using
         (ExtractInputs.cons (.perm ((List.Perm.cons _ (.swap _ _ _)).trans (.swap _ _ _))) .nil :
           ExtractInputs _ [(.var "arg", .whole (.initialized (.sum [.unit])))] _)
     · apply Body.endLifetime
@@ -62,7 +62,7 @@ theorem borrowed_call_derived : MainDerivation "return" borrowedCallBody := by
   let sig := borrowedBoxSignature child
   apply Body.letFunction #v["input"] (.fixed sig) (by decide) (by decide) (by decide)
   · intro _ call
-    simp [sig, borrowedBoxSignature, FunctionSignature.slots, FunctionScheme.instantiate, FunctionArgument.contents, argumentContext]
+    simp [sig, borrowedBoxSignature, Signature.slots, SignatureScheme.instantiate, SignatureArgument.contents, argumentContext]
     unfold borrowedBoxFunctionBody
     apply Body.unpackUnique (κ := child) (ty := .sum [.unit]) (by decide) (by decide) (.perm (.refl _))
     apply Body.delete (ty := .uninit 1) (by decide) (.perm (.swap _ _ _))
@@ -88,7 +88,7 @@ theorem borrowed_call_derived : MainDerivation "return" borrowedCallBody := by
         (.var "readBox", .function (.fixed sig)), (.var "frame", .whole (.uninit 2))]) (l₂ := [])))
     apply Body.packUnique (κ := child) (ty := .sum [.unit]) (by decide) (by decide)
       ((List.Perm.cons _ (.swap _ _ _)).trans (.swap _ _ _))
-    apply Body.letCall
+    apply Body.letCall (declared := call_outlives_nil _ _)
       (rest := [(.var "owner", .blockedBox child (.sum [.unit])), (.var "readBox", .function (.fixed sig)),
         (.var "frame", .whole (.uninit 2))])
       (.fixed sig) () #v["argument"] (by decide) (by decide) (by decide) (by simp) (by simp) (by simp)
@@ -97,8 +97,8 @@ theorem borrowed_call_derived : MainDerivation "return" borrowedCallBody := by
       rcases found with rfl | rfl
       · exact .fromParents List.mem_cons_self (by simp)
       · exact .fromParents (List.mem_cons_of_mem _ List.mem_cons_self) (by simp)
-    · simp [sig, borrowedBoxSignature, FunctionSignature.borrowLifetimes, FunctionScheme.instantiate, FunctionArgument.lifetime]
-    · simpa [sig, borrowedBoxSignature, FunctionSignature.slots, FunctionScheme.instantiate, FunctionArgument.contents, argumentContext] using
+    · simp [sig, borrowedBoxSignature, Signature.borrowLifetimes, SignatureScheme.instantiate, SignatureArgument.lifetime]
+    · simpa [sig, borrowedBoxSignature, Signature.slots, SignatureScheme.instantiate, SignatureArgument.contents, argumentContext] using
         (ExtractInputs.cons (.perm (.refl _)) .nil :
           ExtractInputs _ [(.var "argument", .whole (.unique child (.sum [.unit])))] _)
     · apply Body.endLifetime
@@ -122,7 +122,7 @@ theorem returned_borrow_derived : MainDerivation "return" returnedBorrowBody := 
   let sig := returnedBorrowSignature child
   apply Body.letFunction #v["input"] (.fixed sig) (by decide) (by decide) (by decide)
   · intro _ call
-    simp [sig, returnedBorrowSignature, FunctionSignature.slots, FunctionScheme.instantiate, FunctionArgument.contents, argumentContext]
+    simp [sig, returnedBorrowSignature, Signature.slots, SignatureScheme.instantiate, SignatureArgument.contents, argumentContext]
     unfold returnedBorrowFunctionBody
     apply Body.unpackUnique (κ := child) (ty := .sum [.unit]) (by decide) (by decide) (.perm (.refl _))
     apply Body.delete (ty := .uninit 1) (by decide) (.perm (.swap _ _ _))
@@ -135,7 +135,7 @@ theorem returned_borrow_derived : MainDerivation "return" returnedBorrowBody := 
         (.var "roundTrip", .function (.fixed sig)), (.var "frame", .whole (.uninit 2))]) (l₂ := [])))
     apply Body.packUnique (κ := child) (ty := .sum [.unit]) (by decide) (by decide)
       ((List.Perm.cons _ (.swap _ _ _)).trans (.swap _ _ _))
-    apply Body.letCall
+    apply Body.letCall (declared := call_outlives_nil _ _)
       (rest := [(.var "owner", .blockedBox child (.sum [.unit])), (.var "roundTrip", .function (.fixed sig)),
         (.var "frame", .whole (.uninit 2))])
       (.fixed sig) () #v["argument"] (by decide) (by decide) (by decide) (by simp) (by simp) (by simp)
@@ -144,8 +144,8 @@ theorem returned_borrow_derived : MainDerivation "return" returnedBorrowBody := 
       rcases found with rfl | rfl
       · exact .fromParents List.mem_cons_self (by simp)
       · exact .fromParents (List.mem_cons_of_mem _ List.mem_cons_self) (by simp)
-    · simp [sig, returnedBorrowSignature, FunctionSignature.borrowLifetimes, FunctionScheme.instantiate, FunctionArgument.lifetime]
-    · simpa [sig, returnedBorrowSignature, FunctionSignature.slots, FunctionScheme.instantiate, FunctionArgument.contents, argumentContext] using
+    · simp [sig, returnedBorrowSignature, Signature.borrowLifetimes, SignatureScheme.instantiate, SignatureArgument.lifetime]
+    · simpa [sig, returnedBorrowSignature, Signature.slots, SignatureScheme.instantiate, SignatureArgument.contents, argumentContext] using
         (ExtractInputs.cons (.perm (.refl _)) .nil :
           ExtractInputs _ [(.var "argument", .whole (.unique child (.sum [.unit])))] _)
     · apply Body.unpackUnique (κ := child) (ty := .sum [.unit]) (by decide) (by decide) (.perm (.refl _))
@@ -186,8 +186,8 @@ theorem lifetime_instantiation_derived : MainDerivation "return" lifetimeInstant
   apply Body.letFunction #v["input"] lifetimeRoundTrip (by decide) (by decide) (by decide)
   · intro selected call
     change Vector Lft 1 at selected
-    simp [lifetimeRoundTrip, FunctionScheme.instantiate, FunctionArgument.mapLifetime, LifetimeRef.resolve, FunctionSignature.slots,
-      FunctionArgument.contents, argumentContext]
+    simp [lifetimeRoundTrip, SignatureScheme.instantiate, SignatureArgument.mapLifetime, LifetimeRef.resolve, Signature.slots,
+      SignatureArgument.contents, argumentContext]
     unfold returnedBorrowFunctionBody
     apply Body.unpackUnique (κ := selected[0]) (ty := .sum [.unit]) (by decide) (by decide) (.perm (.refl _))
     apply Body.delete (ty := .uninit 1) (by decide) (.perm (.swap _ _ _))
@@ -227,7 +227,8 @@ theorem lifetime_instantiation_derived : MainDerivation "return" lifetimeInstant
       .fromParents (List.mem_cons_of_mem _ List.mem_cons_self) (by simp)
     have rightLive : CallLifetime [(right, [left]), (left, []), (parent, [])] right :=
       .fromParents List.mem_cons_self (by simpa using leftLive)
-    apply Body.letCall (rest := [rightBlocked, leftInput, leftBlocked, fn])
+    apply Body.letCall (declared := by simp [lifetimeRoundTrip, SignatureScheme.instantiate, SignatureArgument.mapLifetime, call_outlives_nil])
+      (rest := [rightBlocked, leftInput, leftBlocked, fn])
       lifetimeRoundTrip #v[right] #v["rightArg"] (by decide) (by decide) (by decide) (by simp) (by simp) (by simp [fn])
     · intro κ member
       have found : κ = right ∨ κ = left ∨ κ = parent := by simpa using member
@@ -235,10 +236,10 @@ theorem lifetime_instantiation_derived : MainDerivation "return" lifetimeInstant
       · exact rightLive
       · exact leftLive
       · exact .fromParents (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) (by simp)
-    · simp [lifetimeRoundTrip, FunctionScheme.instantiate, FunctionArgument.mapLifetime, LifetimeRef.resolve,
-        FunctionSignature.borrowLifetimes, FunctionArgument.lifetime, right]
-    · simpa [lifetimeRoundTrip, FunctionScheme.instantiate, FunctionArgument.mapLifetime, LifetimeRef.resolve,
-        FunctionSignature.slots, FunctionArgument.contents, argumentContext, tag] using
+    · simp [lifetimeRoundTrip, SignatureScheme.instantiate, SignatureArgument.mapLifetime, LifetimeRef.resolve,
+        Signature.borrowLifetimes, SignatureArgument.lifetime, right]
+    · simpa [lifetimeRoundTrip, SignatureScheme.instantiate, SignatureArgument.mapLifetime, LifetimeRef.resolve,
+        Signature.slots, SignatureArgument.contents, argumentContext, tag] using
         (ExtractInputs.cons (.perm (.refl _)) .nil : ExtractInputs _
           [(.var "rightArg", .whole (.unique right (.sum [.unit])))] _)
     · unfold useInstantiatedResult
@@ -254,17 +255,18 @@ theorem lifetime_instantiation_derived : MainDerivation "return" lifetimeInstant
         apply Body.endLifetime
         simp [unblockContext, Slot.unblock, rightBlocked, leftInput, leftBlocked, fn, distinctKeys]
         apply Body.delete (ty := .initialized tag) (by decide) (.perm (.refl _))
-        apply Body.letCall (rest := [leftBlocked, fn])
+        apply Body.letCall (declared := by simp [lifetimeRoundTrip, SignatureScheme.instantiate, SignatureArgument.mapLifetime, call_outlives_nil])
+          (rest := [leftBlocked, fn])
           lifetimeRoundTrip #v[left] #v["leftArg"] (by decide) (by decide) (by decide) (by simp) (by simp) (by simp)
         · intro κ member
           have found : κ = left ∨ κ = parent := by simpa using member
           rcases found with rfl | rfl
           · exact .fromParents List.mem_cons_self (by simp)
           · exact .fromParents (List.mem_cons_of_mem _ List.mem_cons_self) (by simp)
-        · simp [lifetimeRoundTrip, FunctionScheme.instantiate, FunctionArgument.mapLifetime, LifetimeRef.resolve,
-            FunctionSignature.borrowLifetimes, FunctionArgument.lifetime]
-        · simpa [lifetimeRoundTrip, FunctionScheme.instantiate, FunctionArgument.mapLifetime, LifetimeRef.resolve,
-            FunctionSignature.slots, FunctionArgument.contents, argumentContext, tag, leftBlocked, fn] using
+        · simp [lifetimeRoundTrip, SignatureScheme.instantiate, SignatureArgument.mapLifetime, LifetimeRef.resolve,
+            Signature.borrowLifetimes, SignatureArgument.lifetime]
+        · simpa [lifetimeRoundTrip, SignatureScheme.instantiate, SignatureArgument.mapLifetime, LifetimeRef.resolve,
+            Signature.slots, SignatureArgument.contents, argumentContext, tag, leftBlocked, fn] using
             (ExtractInputs.cons (.perm (.refl _)) .nil : ExtractInputs _
               [(.var "leftArg", .whole (.unique left (.sum [.unit])))] _)
         · apply Body.unpackUnique (κ := left) (ty := tag) (by decide) (by decide) (.perm (.refl _))
@@ -293,11 +295,11 @@ theorem indexed_borrow_call_derived : MainDerivation "return" indexedBorrowCallB
     change Vector Lft 2 at selected
     have otherLive : CallLifetime [(call, [])] selected[1] ((indexedBorrowScheme.instantiate selected).external call) :=
       .fromExternal (κ := call)
-        (by simp [indexedBorrowScheme, indexedBorrowSignature, FunctionScheme.instantiate, FunctionArgument.mapLifetime,
-          LifetimeRef.resolve, FunctionSignature.external, FunctionSignature.borrowLifetimes, FunctionArgument.lifetime])
+        (by simp [indexedBorrowScheme, indexedBorrowSignature, SignatureScheme.instantiate, SignatureArgument.mapLifetime,
+          LifetimeRef.resolve, Signature.external, SignatureArgument.lifetime])
         (.fromParents List.mem_cons_self (by simp))
-    simp [indexedBorrowScheme, indexedBorrowSignature, FunctionScheme.instantiate, FunctionArgument.mapLifetime,
-      LifetimeRef.resolve, FunctionSignature.slots, FunctionArgument.contents, argumentContext] at otherLive ⊢
+    simp [indexedBorrowScheme, indexedBorrowSignature, SignatureScheme.instantiate, SignatureArgument.mapLifetime,
+      LifetimeRef.resolve, Signature.slots, SignatureArgument.contents, argumentContext] at otherLive ⊢
     unfold indexedBorrowFunctionBody useInstantiatedResult
     apply Body.unpackUnique (κ := selected[1]) (ty := .sum [.unit]) (by decide) (by decide) (.perm (.swap _ _ _))
     apply Body.delete (ty := .uninit 1) (by decide) (.perm (.swap _ _ _))
@@ -345,7 +347,9 @@ theorem indexed_borrow_call_derived : MainDerivation "return" indexedBorrowCallB
       .fromParents (List.mem_cons_of_mem _ List.mem_cons_self) (by simp)
     have rightLive : CallLifetime [(right, [left]), (left, []), (parent, [])] right :=
       .fromParents List.mem_cons_self (by simpa using leftLive)
-    apply Body.letCall (rest := [rightBlocked, leftBlocked, fn])
+    apply Body.letCall (declared := by
+      simp [indexedBorrowScheme, indexedBorrowSignature, SignatureScheme.instantiate,
+        SignatureArgument.mapLifetime, call_outlives_nil]) (rest := [rightBlocked, leftBlocked, fn])
       indexedBorrowScheme #v[left, right] #v["leftArg", "rightArg"]
       (by decide) (by decide) (by decide) (by simp) (by simp) (by simp [fn])
     · intro κ member
@@ -354,14 +358,14 @@ theorem indexed_borrow_call_derived : MainDerivation "return" indexedBorrowCallB
       · exact rightLive
       · exact leftLive
       · exact .fromParents (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) (by simp)
-    · simp [indexedBorrowScheme, indexedBorrowSignature, FunctionScheme.instantiate, FunctionArgument.mapLifetime,
-        LifetimeRef.resolve, FunctionSignature.borrowLifetimes, FunctionArgument.lifetime, right]
+    · simp [indexedBorrowScheme, indexedBorrowSignature, SignatureScheme.instantiate, SignatureArgument.mapLifetime,
+        LifetimeRef.resolve, Signature.borrowLifetimes, SignatureArgument.lifetime, right]
     · have take : ExtractInputs [rightInput, rightBlocked, leftInput, leftBlocked, fn]
           [leftInput, rightInput] [rightBlocked, leftBlocked, fn] :=
         .cons (.perm (List.perm_middle (l₁ := [rightInput, rightBlocked]) (l₂ := [leftBlocked, fn])))
           (.cons (.perm (.refl _)) .nil)
-      simpa [indexedBorrowScheme, indexedBorrowSignature, FunctionScheme.instantiate, FunctionArgument.mapLifetime,
-        LifetimeRef.resolve, FunctionSignature.slots, FunctionArgument.contents, argumentContext,
+      simpa [indexedBorrowScheme, indexedBorrowSignature, SignatureScheme.instantiate, SignatureArgument.mapLifetime,
+        LifetimeRef.resolve, Signature.slots, SignatureArgument.contents, argumentContext,
         leftInput, rightInput, tag] using take
     · unfold useInstantiatedResult
       apply Body.unpackUnique (κ := left) (ty := tag) (by decide) (by decide) (.perm (.refl _))

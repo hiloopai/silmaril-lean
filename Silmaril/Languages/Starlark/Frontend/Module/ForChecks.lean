@@ -11,6 +11,7 @@ import all Silmaril.Languages.Starlark.Functions.Lowering.Resolve.Defs
 import all Silmaril.Languages.Starlark.Functions.Denotation.Defs
 meta import Lean.Elab.Tactic.Cbv
 meta import Silmaril.Languages.Starlark.Frontend.Defs
+meta import Silmaril.Languages.Starlark.Frontend.InlineSuite.Defs
 meta import Silmaril.Languages.Starlark.Modules.Resolve.Defs
 meta import Silmaril.Languages.Starlark.Modules.Defs
 meta import Silmaril.Languages.Starlark.Functions.Denotation.Defs
@@ -179,17 +180,39 @@ private def failedBindings (item : String) (error : Lists.Error) (a : Int) (sing
     | _ => false
   | _ => false
 
+-- The failed second bind keeps the reached function-slot write and indexed
+-- update, skips the body and leaves the caller's enclosing iterator active.
+#guard match runBody ("def f():\n  xs=[0]\n" ++
+    "  for a,xs[0],[b,c] in [(1,7,[2,3]),(5,8,[6]),(9,10,[11,12])]:\n" ++
+    "    seen=[a]\n  return 99") with
+  | some (.error (.unpackArity 2 1) final) =>
+    let value := final.bindingValue ∘ Modules.fileSlot
+    final.iterators == activeCaller.iterators && (value "a").toOption == some (int 5) &&
+      (value "b").toOption == some (int 2) && (value "c").toOption == some (int 3) &&
+      (final.bindings Functions.Comprehensions.generatorItem).isNone &&
+      (final.bindings Functions.Comprehensions.expressionSlot).isNone &&
+      match value "xs", value "seen" with
+      | .ok (.list xs), .ok (.list seen) =>
+        final.heap[xs]? == some ⟨.list [int 8], false⟩ &&
+          final.heap[seen]? == some ⟨.list [int 1], false⟩
+      | _, _ => false
+  | _ => false
+
+public def topLevelMixedFor := "xs=[0]\nfor xs[0] in [1]:\n  pass"
+
 /-- The last field records pinned Go parse acceptance. -/
-public def forSyntaxControls : List (String × String × DiagnosticKind × Bool) := [
-  ("for-bare-trailing-comma", "def f():\n  for a,b, in []:\n    pass", .expected "a loop target pattern", false),
-  ("for-pattern-double-comma", "def f():\n  for [a,,b] in []:\n    pass", .expected "a loop target pattern", false),
-  ("for-literal-leaf", "def f():\n  for [a,1] in []:\n    pass", .expected "a loop target pattern", true),
-  ("for-index-store-outside-profile", "def f(xs):\n  for [a,xs[0]] in []:\n    pass", .unsupported .subscript, true),
-  ("for-field-store-outside-profile", "def f(xs):\n  for xs.field in []:\n    pass", .unsupported .attribute, true),
-  ("for-inline-outside-profile", "def f():\n  for x in [1]: pass", .unsupported .inlineSuite, true),
-  ("for-top-level-outside-profile", "for x in [1]:\n  pass", .unsupported .compoundStatement, true)]
+public def forSyntaxControls : List (String × String × Option DiagnosticKind × Bool) := [
+  ("for-bare-trailing-comma", "def f():\n  for a,b, in []:\n    pass", some (.expected "a loop target pattern"), false),
+  ("for-pattern-double-comma", "def f():\n  for [a,,b] in []:\n    pass", some (.expected "a loop target pattern"), false),
+  ("for-literal-leaf", "def f():\n  for [a,1] in []:\n    pass", some (.expected "a loop target pattern"), true),
+  ("for-index-store", "def f(xs):\n  for [a,xs[0]] in []:\n    pass", none, true),
+  ("for-field-store-outside-profile", "def f(xs):\n  for xs.field in []:\n    pass", some (.unsupported .attribute), true),
+  ("for-inline-outside-profile", "def f():\n  for x in [1]: pass", none, true), -- Keep the oracle case ID.
+  ("for-top-level-index-store-outside-profile", topLevelMixedFor,
+    some (.unsupported .compoundStatement), true),
+  ("for-top-level-outside-profile", "for x in [1]:\n  pass", some (.unsupported .compoundStatement), true)]
 
 #guard forSyntaxControls.all fun (_, source, expected, _) =>
-  (frontendDiagnostic source).map Diagnostic.kind == some expected
+  (frontendDiagnostic source).map Diagnostic.kind == expected
 
 end Silmaril.Languages.Starlark.Frontend.Module

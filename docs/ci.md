@@ -16,6 +16,7 @@ development-environment checks, but defer the full Lean build until ready.
 | CI helpers | Cache credential/path tests and timing tests | 2 minutes |
 | CI | Require every selected check to pass | 1 minute |
 | CI time budget | Enforce the timing limits below after correctness checks finish | 2 minutes |
+| SQLite strict replay | Cold rebuild and kernel replay of the pinned SQLite ledger, on the paths in its workflow or by hand | 75 minutes |
 
 `make check` builds the full Lean library and native tools with `--wfail`. It runs
 the layout, process facts, header, SHA artifact, x86 catalogue and offline LPS
@@ -40,6 +41,8 @@ the probe and its two Python helpers. Lake scope can then exclude those three
 files and includes `Silmaril.Servers.Redis.Data.Arrays.Grep.Checks` when present.
 A full Lake build covers that module through the `Silmaril` library. The
 separate probe job still runs when another file triggers the full Lake fallback.
+Changes under `tests/servers/redis-data/` select Lean even when they touch
+none of the three Python inputs, so an unknown input there still checks every target.
 
 Run the ARGREP fixtures with `python3 -m unittest discover -s scripts -p
 'test_ci_redis_argrep.py'`. The CI helpers run the same tests and exercise the
@@ -58,6 +61,33 @@ git -C "$scratch" checkout -q --detach FETCH_HEAD
 ARGREP_PATHS_FILTER="$scratch/dist/index.js" \
   python3 -m unittest discover -s scripts -p 'test_ci_redis_argrep.py' -v
 ```
+
+## SQLite strict replay
+
+[`sqlite-replay-ledger.yml`](../.github/workflows/sqlite-replay-ledger.yml) rebuilds the pinned
+SQLite artifacts and replays the ledger from a cold Lean build, about 40–65 minutes. It runs
+by hand, or on a ready pull request that changes a path in its `paths` filter. On a pull
+request, the `route` job (about a minute) can skip the replay. The skip needs all of:
+
+- the filtered changes consist entirely of added Lean modules or `README.md` files
+  (mode `100644`, valid module paths) under `*Sqlite*`, `LeafBundle`, `PureLeaf`
+  or `TranslationRecord` in `Silmaril/`
+- neither the import closure of [`roots.txt`](../tools/sqlite-replay-ledger/roots.txt)
+  nor the drivers use these files
+- no other changed path anywhere in the diff is a replay input. That rules out drivers,
+  pins, Lake configuration, the toolchain, closure modules, the files they read, and the
+  paths the drivers name.
+
+[`route.py`](../tools/sqlite-replay-ledger/route.py) reads both trees through Git, so no limit
+applies to the number of changed files. A rename counts as both of its names. The base's copy of
+the router decides, in a clean environment, before the pull request's code runs. Any error, or
+any diff entry it cannot parse, runs the replay. After each replay, `route.py --check-built`
+fails if Lake built a workspace module outside the closure of `roots.txt`.
+
+The `paths` filter has known gaps; the skip rule does not change them. The replay does not run
+for edits that are only to `lakefile.*`, to closure modules outside its globs, or to paths the
+drivers name outside them, such as `tests/cfront/word-diamond`. GitHub also applies `paths` to
+at most 300 changed files.
 
 ## CI time budget
 
@@ -94,11 +124,25 @@ variance.
    and archive tool, so the build compiles only what changed since that commit.
 2. Lake checks the current input traces. Cache presence never counts as a
    passing test, and all native regression suites still run.
-3. On every main push the Lake pool workflow (`lake-publish.yml`) builds and publishes
-   main's commit on the prove worker (`hiloop-prove publish-build`), beside CI and outside
-   its time budget: a recorded build of every `make check` target, with a seed for hosts
-   that never installed silmaril-lean. The prove service refuses `workflow_run` tokens,
-   so it cannot wait for CI; it publishes only a build that passes with `--wfail`. The
+3. Once a main push's CI passed (`result` and `lean` succeeded), CI's `publications` job
+   dispatches the Lake pool workflow (`lake-publish.yml`) for its exact commit and sends the
+   source CI run ID (`scripts/ci-lake-publication.py`). The publisher verifies that the
+   main-push run checked the requested SHA. When run by hand without a commit input, it
+   publishes the dispatch's main SHA. Publication stays a
+   workflow of its own, so the CI attempt that the time budget and hiloop's CI duration
+   breaker measure holds none. The prove worker builds and publishes the commit
+   (`hiloop-prove publish-build`): a recorded build of every `make check` target, with a seed
+   for hosts that never installed silmaril-lean. Only a publish step that succeeded counts as
+   a publication. Every publishing attempt checks the receipts again under the workflow's
+   concurrency lock. A commit that is published, or being published, is not dispatched again,
+   nor is an older one once a newer one is, since the pool's host seeds are replaced by
+   publish time. When main has moved on, the commit is published only if no publication is
+   running and none succeeded in the last 30 minutes, because the newer commit's CI starts
+   right after and would share the worker with it. A main push is compared with the newest
+   commit main's CI checked and published, so a docs-only push that replaced an unpublished
+   Lean change still selects `lean`. If the publications can't be read, the push is compared
+   with the previous tip and selects `lean`. Pages stays on `push`, beside CI: the Hosted CAS publish
+   admits only `push` tokens from `pages.yml`. The
    runner assumes the one pool role, `gha-lean-cas`, which reads the client and puts the
    commit's source tree in the pool. Fork pull requests get no OIDC token: they build on
    a free runner without the pool, which does not fit the automatic limit.

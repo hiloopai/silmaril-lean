@@ -1,0 +1,26 @@
+fn a() -> i32 { 'h: do i32 { 't: try i32 { 0; } catch [e0 -> 't]; } }
+fn a() { throw myexn(); }
+fn a() { throw myexn(1, 2); }
+fn a(x: i64) { throw myexn(x); }
+fn a() { 'h: do { try { nop; } catch [myexn -> 'h]; } }
+fn a() { throw yield(1); }
+fn a(x: i32) -> i32 { (x + 1) on [sw -> switch]; }
+fn a(c: &?cont) -> i32 { c.resume(); }
+fn a(c: &k0) -> i32 { c.switch(); }
+fn a(c: &k0, x: i32) -> i32 { c.resume_throw(x); }
+fn a(c: &k0) -> &k1 { k1::bind(c); }
+fn a(c: &k0) -> i32 { 'h: do i32 { c.resume() on [yield -> 'h]; } }
+fn a(c: &k0) -> i32 { c.resume() on [myexn -> switch]; }
+fn a(k: i32) -> i32 { try i32 { k; } catch { myexn => { } e0 => { 0; } }; }
+fn a(k: i32) -> i32 { try_legacy i32 { k; } catch { e0 => { } }; }
+fn a(x: i32) { throw_ref x; }
+fn a(c: &k1) -> &k1 { k1::renew(c); }
+fn a(c: &k1) -> i32 { c.resume(); }
+fn a() -> &exn { 'h: do &exn { try { throw e0(); } catch [_ -> 'h]; throw e0(); } }
+fn a() { throw nope(); }
+fn a() { 'h: do { try { nop; } catch [e0 -> 'nope]; } }
+fn a(c: &k0) -> i32 { c.resume() on [sw -> 'nope]; }
+fn a(f: &ft0) -> &k1 { k1::new(f); }
+fn a(c: &k2) -> &k2 { c.switch(tag: yield); }
+fn a() { try { nop; } catch { yield => { } }; }
+fn op_throw(k: i32) { throw myexn(try { return; } catch []); }

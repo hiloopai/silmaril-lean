@@ -56,6 +56,10 @@ inductive BinderMap where
 /-- The additional denotations required for the collection fragment. -/
 structure CollectionOperations (V : Type u) extends DataOperations V where
   setUnion : V → V → V
+  setInter : V → V → V
+  setDiff : V → V → V
+  subsetEq : V → V → V
+  powerset : V → V
   sUnion : V → V
   function : V → (V → V) → V
   record : List (String × V) → V
@@ -193,6 +197,10 @@ inductive Term (signature : ExternalSignature) (fragment : Fragment := .core) wh
       (other : Option (Term signature fragment))
   | enum (items : List (Term signature fragment))
   | setUnion (enabled : fragment = .collections) (left right : Term signature fragment)
+  | setInter (enabled : fragment = .collections) (left right : Term signature fragment)
+  | setDiff (enabled : fragment = .collections) (left right : Term signature fragment)
+  | subsetEq (enabled : fragment = .collections) (left right : Term signature fragment)
+  | powerset (enabled : fragment = .collections) (operand : Term signature fragment)
   | sUnion (enabled : fragment = .collections) (operand : Term signature fragment)
   | cartesian (enabled : fragment = .collections) (factors : List (Term signature fragment))
   | filter (slot : Nat) (bound body : Term signature fragment)
@@ -246,9 +254,10 @@ def Term.checkScope (term : Term signature fragment) (scope : WitnessScope) : Bo
   | .rigid _ | .flexible _ | .numeral _ | .boolean _ | .booleanSet | .string .. => true
   | .witness slot => scope.allowFreeOrdinary || scope.ordinary.contains slot
   | .oldValue _ slot => scope.oldValues.contains slot
-  | .eq _ l r | .mem _ l r | .logic _ l r | .setUnion _ l r | .functionSet _ _ l r | .index _ l r =>
+  | .eq _ l r | .mem _ l r | .logic _ l r | .setUnion _ l r | .setInter _ l r
+  | .setDiff _ l r | .subsetEq _ l r | .functionSet _ _ l r | .index _ l r =>
     l.checkScope scope && r.checkScope scope
-  | .not arg | .sUnion _ arg | .graphDomain _ arg => arg.checkScope scope
+  | .not arg | .sUnion _ arg | .powerset _ arg | .graphDomain _ arg => arg.checkScope scope
   | .prime _ arg => arg.checkScope { scope with oldValues := [] }
   | .ite c y n => c.checkScope scope && y.checkScope scope && n.checkScope scope
   | .cases arms other =>
@@ -349,9 +358,10 @@ def Term.firstPrime (term : Term signature fragment) : Option Site :=
   | .prime site _ => some site
   | .rigid _ | .flexible _ | .witness _ | .numeral _ | .boolean _ | .booleanSet
   | .oldValue .. | .string .. => none
-  | .eq _ l r | .mem _ l r | .logic _ l r | .setUnion _ l r | .functionSet _ _ l r | .index _ l r =>
+  | .eq _ l r | .mem _ l r | .logic _ l r | .setUnion _ l r | .setInter _ l r
+  | .setDiff _ l r | .subsetEq _ l r | .functionSet _ _ l r | .index _ l r =>
     l.firstPrime.or r.firstPrime
-  | .not arg | .sUnion _ arg | .graphDomain _ arg => arg.firstPrime
+  | .not arg | .sUnion _ arg | .powerset _ arg | .graphDomain _ arg => arg.firstPrime
   | .ite c y n => c.firstPrime.or (y.firstPrime.or n.firstPrime)
   | .cases arms other =>
     (firstPrimeInCaseArms arms).or (match other with | none => none | some term => term.firstPrime)
@@ -581,6 +591,17 @@ noncomputable def Term.eval (ops : Operations V fragment) (B : Booleans V)
   | .setUnion enabled l r =>
     (Operations.collection ops enabled).setUnion (eval ops B external valuation l witnesses target)
       (eval ops B external valuation r witnesses target)
+  | .setInter enabled l r =>
+    (Operations.collection ops enabled).setInter (eval ops B external valuation l witnesses target)
+      (eval ops B external valuation r witnesses target)
+  | .setDiff enabled l r =>
+    (Operations.collection ops enabled).setDiff (eval ops B external valuation l witnesses target)
+      (eval ops B external valuation r witnesses target)
+  | .subsetEq enabled l r =>
+    (Operations.collection ops enabled).subsetEq (eval ops B external valuation l witnesses target)
+      (eval ops B external valuation r witnesses target)
+  | .powerset enabled operand =>
+    (Operations.collection ops enabled).powerset (eval ops B external valuation operand witnesses target)
   | .sUnion enabled operand =>
     (Operations.collection ops enabled).sUnion (eval ops B external valuation operand witnesses target)
   | .cartesian enabled factors =>

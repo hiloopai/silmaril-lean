@@ -33,6 +33,17 @@ theorem append_slot {bases : Bases} {id : Int} {base : TypedColumn} {row : Nat}
   exact ⟨{ base with cells := base.cells ++ added }, by simp [lookup_append, found],
     rfl, List.getElem?_append_left within⟩
 
+theorem replay_append (bases : Bases) (earlier later : List Event) :
+    replay bases (earlier ++ later) = replay (replay bases earlier) later :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.replay_append bases earlier later
+
+/-- Later appends preserve the interpretation of all original logical slots. -/
+theorem columns_using_after_replay {β : Type} {bases : Bases} {bytes : β → KBytes}
+    {fields : List MixedValueField} {nodes : List FieldNode} {logical : List β} {batch : Batch}
+    (wire : ColumnsWireUsing bases bytes fields nodes logical batch) (later : List Event) :
+    ColumnsWireUsing (replay bases later) bytes fields nodes logical batch :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.columns_using_after_replay wire later
+
 /-- An absent index and a live index into a null cell have the same expanded
 cell and distinct original index observations. -/
 theorem null_routes {cells : Column} {index : Int} (nonnegative : 0 ≤ index)

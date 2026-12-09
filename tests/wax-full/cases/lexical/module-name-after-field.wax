@@ -1,0 +1,5 @@
+// An inner module-name attribute is accepted even after a module field, not only at the top.
+#[export = "f"]
+fn f() -> i32 { 1; }
+
+#![module = "late_name"]

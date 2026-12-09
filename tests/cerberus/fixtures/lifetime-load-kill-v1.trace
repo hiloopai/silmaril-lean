@@ -1,0 +1,22 @@
+cerberus-pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a
+LIFETIME initialise slot=0 load=5 kill=4
+LIFETIME term 5 4 event.load "|#E_5|"
+LIFETIME term 5 4 event.kill "|#E_4|"
+LIFETIME term 5 4 guard.load "(guard!115 |#E_5|)"
+LIFETIME term 5 4 guard.kill "(guard!115 |#E_4|)"
+LIFETIME term 5 4 pointer.load "_490_509!86"
+LIFETIME term 5 4 pointer.kill "_486_502!79"
+LIFETIME term 5 4 hb.forward "(hb!98 |#E_5| |#E_4|)"
+LIFETIME term 5 4 provenance.intersection "(or (= (get_prov _490_509!86) (get_prov _486_502!79)))"
+LIFETIME term 5 4 vc "(let ((a!1 (and (guard!115 |#E_5|)\n                (guard!115 |#E_4|)\n                (not (= |#E_5| |#E_4|))\n                (not (hb!98 |#E_5| |#E_4|))\n                (or (= (get_prov _490_509!86) (get_prov _486_502!79))))))\n  (not a!1))"
+LIFETIME preblock-model 5 4 event.load "|#E_5|"
+LIFETIME preblock-model 5 4 event.kill "|#E_4|"
+LIFETIME preblock-model 5 4 guard.load "true"
+LIFETIME preblock-model 5 4 guard.kill "true"
+LIFETIME preblock-model 5 4 pointer.load "(ptr_pnvi 1 (addr_pnvi 32288))"
+LIFETIME preblock-model 5 4 pointer.kill "(ptr_pnvi 2 (addr_pnvi 32284))"
+LIFETIME preblock-model 5 4 hb.forward "false"
+LIFETIME preblock-model 5 4 provenance.intersection "false"
+LIFETIME preblock-model 5 4 vc "true"
+LIFETIME tracked-assertion last-slot=1273 matches=true
+LIFETIME installed-input slot=13 load=5 kill=4 tracker="negated_vcs!143"

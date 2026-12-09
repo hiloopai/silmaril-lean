@@ -1,0 +1,4 @@
+// #[optimization = n] needs a #[priority = n] on the same function.
+#[export = "f"]
+#[optimization = 3]
+fn f() {}

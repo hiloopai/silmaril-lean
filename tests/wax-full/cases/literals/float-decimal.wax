@@ -1,0 +1,10 @@
+// Decimal float literals: fraction, exponent forms, trailing dot, separators and negative zero.
+#[export = "a"] fn a() -> f64 { 3.14; }
+#[export = "b"] fn b() -> f64 { 1.0e10; }
+#[export = "c"] fn c() -> f64 { 1e-3; }
+#[export = "d"] fn d() -> f64 { 2.; }
+#[export = "e"] fn e() -> f64 { 1_000.000_1E+1_0; }
+#[export = "f"] fn f() -> f64 { -0.0; }
+#[export = "g"] fn g() -> f64 { 1.7976931348623157e308; }
+#[export = "h"] fn h() -> f32 { 3.4028234e38; }
+#[export = "i"] fn i() -> f32 { 1e-50; }

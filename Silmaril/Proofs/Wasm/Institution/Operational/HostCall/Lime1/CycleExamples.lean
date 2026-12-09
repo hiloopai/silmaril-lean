@@ -420,7 +420,7 @@ private theorem GuardPath.step {bytes nextBytes : ByteArray} {p q : MemoryCallee
   path.tail (.continuation (.memory move))
 
 private theorem atBlock (guard : BitVec 32) :
-    GuardPath beforeGuard (.ifBlock [i32 guard] guardSaved armType
+    GuardPath beforeGuard (.ifBlock [i32 guard] guardSaved (.unindexed armType)
       (MemoryCallee.selectArm guard callArm baseArm) guardTail) := by
   have invocation : GuardPath empty (.invoke [i32 guard]) :=
     (atDispatch guard 2).tail (.continuation (.callIndirect (saved := saved) (args := [i32 guard]) rfl
@@ -432,14 +432,14 @@ private theorem atBlock (guard : BitVec 32) :
     entered.step (.store (saved := guardSaved) (MemoryWrite.fact_at (.write 0 word beforeGuard (by decide))))
   have tested : GuardPath beforeGuard (.body [i32 guard] (guardSaved ++ [i32 guard])
       (.if_ armType callArm baseArm :: guardTail)) := stored.step (.get (v := i32 guard) rfl)
-  exact tested.step .ifSelect
+  exact tested.step (.ifSelect (type := .unindexed armType))
 
 private def inGuard (guard : BitVec 32) (phase : MemoryCallee.Phase Nat) : MemoryCallee.Phase Nat :=
-  .arm [i32 guard] guardSaved armType phase guardTail
+  .arm [i32 guard] guardSaved (.unindexed armType) phase guardTail
 
 private theorem guardOpen (guard : BitVec 32) :
     GuardPath beforeGuard (inGuard guard (.body [i32 guard] [] (MemoryCallee.selectArm guard callArm baseArm))) :=
-  (atBlock guard).step .ifEnter
+  (atBlock guard).step (.ifEnter (saved := guardSaved) (params := []) (type := .unindexed armType) rfl)
 
 -- The native prefix ends after selection and still contains a source block.
 example : Steps host launch ⟨mem.store beforeGuard, caller, program.functionCode 7
@@ -546,7 +546,7 @@ private theorem BranchPath.step {target : MemoryTarget} {bytes nextBytes : ByteA
   path.tail (.continuation (.memory move))
 
 private def inBranchArm (guard : BitVec 32) (phase : MemoryCallee.Phase Nat) : MemoryCallee.Phase Nat :=
-  .arm [i32 guard] [i32 4] armType phase branchTail
+  .arm [i32 guard] [i32 4] (.unindexed armType) phase branchTail
 
 private theorem atBranch (guard : BitVec 32) :
     BranchPath beforeGuard (inBranchArm guard (.body [i32 guard] [i32 0, i32 word, i32 guard]
@@ -558,14 +558,14 @@ private theorem atBranch (guard : BitVec 32) :
   have stored : BranchPath beforeGuard (.body [i32 guard] [i32 4, i32 1]
       (.if_ armType branchArm [getZero] :: branchTail)) :=
     entered.step (.store (saved := [i32 4, i32 1]) (MemoryWrite.fact_at (.write 0 word beforeGuard (by decide))))
-  have selected : BranchPath beforeGuard (.ifBlock [i32 guard] [i32 4] armType
+  have selected : BranchPath beforeGuard (.ifBlock [i32 guard] [i32 4] (.unindexed armType)
       (MemoryCallee.selectArm 1 branchArm [getZero]) branchTail) :=
-    stored.step (.ifSelect (saved := [i32 4]) (type := armType) (left := branchArm)
+    stored.step (.ifSelect (stack := [i32 4]) (type := .unindexed armType) (left := branchArm)
       (right := [getZero]) (rest := branchTail) (guard := 1))
   have chosen : MemoryCallee.selectArm 1 branchArm [getZero] = branchArm := rfl
   have opened : BranchPath beforeGuard (inBranchArm guard (.body [i32 guard] [] branchArm)) :=
-    (show BranchPath beforeGuard (.ifBlock [i32 guard] [i32 4] armType branchArm branchTail) from
-      chosen ▸ selected).step .ifEnter
+    (show BranchPath beforeGuard (.ifBlock [i32 guard] [i32 4] (.unindexed armType) branchArm branchTail) from
+      chosen ▸ selected).step (.ifEnter (saved := [i32 4]) (params := []) (type := .unindexed armType) rfl)
   have scratch : BranchPath beforeGuard (inBranchArm guard (.body [i32 guard] [i32 0]
       ([getZero, .load 5, getSelector, .ranked (.brIf ⟨0⟩ [.int .i32])] ++ branchSuffix))) :=
     opened.step (.armStep rfl (.get (v := i32 0) rfl))
@@ -630,10 +630,10 @@ private abbrev OuterPath (bytes : ByteArray) (phase : MemoryCallee.Phase Nat) :=
   BranchPath bytes phase outerBranching
 
 private def inOuter (guard : BitVec 32) (phase : MemoryCallee.Phase Nat) : MemoryCallee.Phase Nat :=
-  .arm [i32 guard] [i32 4] armType phase branchTail
+  .arm [i32 guard] [i32 4] (.unindexed armType) phase branchTail
 
 private def inInner (guard : BitVec 32) (phase : MemoryCallee.Phase Nat) : MemoryCallee.Phase Nat :=
-  inOuter guard (.arm [i32 guard] [i32 guard] none phase outerSuffix)
+  inOuter guard (.arm [i32 guard] [i32 guard] (.unindexed none) phase outerSuffix)
 
 private def innerBranch : Graph.Memory32.Op := .ranked (.brIf ⟨1⟩ [.int .i32])
 private def innerArm : List Graph.Memory32.Op := branchPrefix ++ [innerBranch, .store 1]
@@ -647,22 +647,22 @@ private theorem atOuterBranch (guard : BitVec 32) :
   have stored : OuterPath beforeGuard (.body [i32 guard] [i32 4, i32 1]
       (.if_ armType (outerArm ⟨1⟩ [.int .i32]) [getZero] :: branchTail)) :=
     entered.step (.store (saved := [i32 4, i32 1]) (MemoryWrite.fact_at (.write 0 word beforeGuard (by decide))))
-  have block : OuterPath beforeGuard (.ifBlock [i32 guard] [i32 4] armType (outerArm ⟨1⟩ [.int .i32]) branchTail) :=
-    stored.step (.ifSelect (saved := [i32 4]) (type := armType) (left := outerArm ⟨1⟩ [.int .i32])
+  have block : OuterPath beforeGuard (.ifBlock [i32 guard] [i32 4] (.unindexed armType) (outerArm ⟨1⟩ [.int .i32]) branchTail) :=
+    stored.step (.ifSelect (stack := [i32 4]) (type := .unindexed armType) (left := outerArm ⟨1⟩ [.int .i32])
       (right := [getZero]) (rest := branchTail) (guard := 1))
   have outer : OuterPath beforeGuard (inOuter guard (.body [i32 guard] [] (outerArm ⟨1⟩ [.int .i32]))) :=
-    block.step .ifEnter
+    block.step (.ifEnter (saved := [i32 4]) (params := []) (type := .unindexed armType) rfl)
   have withSaved : OuterPath beforeGuard (inOuter guard
       (.body [i32 guard] [i32 guard] (getZero :: .if_ none [] innerArm :: outerSuffix))) :=
     outer.step (.armStep rfl (.get (v := i32 guard) rfl))
   have test : OuterPath beforeGuard (inOuter guard
       (.body [i32 guard] [i32 guard, i32 0] (.if_ none [] innerArm :: outerSuffix))) :=
     withSaved.step (.armStep rfl (.get (v := i32 0) rfl))
-  have innerBlock : OuterPath beforeGuard (inOuter guard (.ifBlock [i32 guard] [i32 guard] none innerArm outerSuffix)) :=
-    test.step (.armStep rfl (.ifSelect (saved := [i32 guard]) (type := none) (left := [])
+  have innerBlock : OuterPath beforeGuard (inOuter guard (.ifBlock [i32 guard] [i32 guard] (.unindexed none) innerArm outerSuffix)) :=
+    test.step (.armStep rfl (.ifSelect (stack := [i32 guard]) (type := .unindexed none) (left := [])
       (right := innerArm) (rest := outerSuffix) (guard := 0)))
   have opened : OuterPath beforeGuard (inInner guard (.body [i32 guard] [] innerArm)) :=
-    innerBlock.step (.armStep rfl .ifEnter)
+    innerBlock.step (.armStep rfl (.ifEnter (saved := [i32 guard]) (params := []) (type := .unindexed none) rfl))
   have scratch : OuterPath beforeGuard
       (inInner guard (.body [i32 guard] [i32 0] [getZero, .load 5, getSelector, innerBranch, .store 1])) :=
     opened.step (.armStep rfl (.armStep rfl (.get (v := i32 0) rfl)))

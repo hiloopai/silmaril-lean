@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import importlib.util
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -15,6 +16,18 @@ WRITER = ROOT / ".lake/build/bin/sqlite_image_lean"
 LOGICAL = ROOT / ".lake/build/bin/sqlite_write_profile_tests"
 SCHEMA = "CREATE TABLE sample(id INTEGER PRIMARY KEY, amount INTEGER NOT NULL) STRICT"
 SELECT_ROWS = "SELECT id, amount FROM sample ORDER BY id;"
+
+
+def load_adjacent(name):
+    path = Path(__file__).with_name(name + ".py")
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+check_memory = load_adjacent("check_memory")
 
 
 def run(binary, *args, env=None, stdin=None):
@@ -305,12 +318,22 @@ def main():
         assert not any(Path(str(database) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
         check_create(native, directory)
         check_cell_frame(native, directory)
+    with tempfile.TemporaryDirectory() as temp:
+        memory_directory = Path(temp)
+        check_memory.check_tables(memory_directory)
+        check_memory.check_non_strict_affinity(memory_directory)
+        check_memory.check_atomicity(memory_directory)
+        check_memory.check_insert_priority(memory_directory)
+        check_memory.check_refusals(memory_directory)
+        check_memory.check_framing(memory_directory)
+        check_memory.check_entry(memory_directory)
     print(f"SQLite 3.54.1 and the Lean executable agreed on {len(queries)} typed SELECTs.")
     print("Framework help, argv/stdin queries, schema, exit statuses and canonical create passed.")
     print("Malformed images, unsupported SQL and sidecars were refused; the database was preserved.")
     print("sqlite_lean --create images passed integrity_check and both readers. "
           "Exact leaf capacity, invalid inputs, existing paths, symlinks and concurrent creation were checked.")
     print("Both readers preserved rows across leaf-gap changes in native- and Lean-created images.")
+    print("Native in-memory catalog, typed CRUD, atomic errors and file refusals passed.")
 
 
 def writer():
@@ -364,3 +387,5 @@ if __name__ == "__main__":
     else:
         assert not sys.argv[1:]
         main()
+        for suite in ("check_transactions.py", "check_file.py"):
+            subprocess.run([sys.executable, "-I", Path(__file__).with_name(suite)], check=True)

@@ -1,0 +1,12 @@
+// Version comparisons `<` and `=` on a version variable set to 4.14.2.
+#[export = "kind"]
+fn kind() -> i32 {
+    let k: i32 = 0;
+    #[if(ocaml_version < (5, 0, 0))]
+    { k = 4; }
+    #[if(ocaml_version = (4, 14, 2))]
+    { k = k + 10; }
+    #[if(ocaml_version > (4, 14, 2))]
+    { k = 99; }
+    return k;
+}

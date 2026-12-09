@@ -119,6 +119,12 @@ theorem denote_encode_proof {L : LCtx τ} {n : Nat} {β : BoundCtx τ n}
     rw [same_region J M e _ hp, denote_linkSingleton_proof J M ha hb hp,
       denote_linkSingleton_proof J M ha b.toSSA_hasType (FiniteExit.join a b).toSSA_hasType, ih]
     simp only [LetIter.ProofRelevant.Semantics.Categorical.bind, Category.assoc]
+  | let₂ a b ih =>
+    let da := denote_spec J M (erase_hasType a.2.toHasType)
+    rw [← (RegionDenotes.let₂ da (denoteRegion_spec J M
+      (b.encode.toSSA_hasType (L := [packedExitType L]) (exit := 0) rfl))).eq_denote J M]
+    rw [← (RegionDenotes.let₂ da (denoteRegion_spec J M b.toSSA_hasType)).eq_denote J M, ih]
+    simp only [LetIter.ProofRelevant.Semantics.Categorical.bind, Category.assoc]
 
 omit [RegionTypingCoherent (Φ := Φ) J M] in
 private theorem decodeBody_denotes {K : LCtx τ} {j : Nat} {D : τ} (fallback : At K j D)

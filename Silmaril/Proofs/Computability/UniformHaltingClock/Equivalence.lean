@@ -191,17 +191,29 @@ theorem hasClockedRecognizer_of_hasTimeDecider {kind encoding language}
     obtain ⟨steps, returns, time⟩ := onMember n member
     exact ⟨steps, (firstHaltAcceptOnly p encoding n steps).mpr returns, time⟩
 
+theorem clockedSimulation_returns {kind encoding source clock}
+    (compiled : ClockedSimulation source encoding kind clock) :
+    ∃ runtime : PolynomialClock, ∀ n, ∃ result steps,
+      compiled.decider.Returns encoding n result steps ∧
+      steps ≤ kind.budget runtime (encoding.size n) ∧
+      (result = true ↔
+        (source.machine encoding).haltCost.HaltsWithin n (kind.budget clock (encoding.size n))) := by
+  obtain ⟨resultClock, runningTime⟩ := overheadBound kind clock compiled.overhead
+  refine ⟨resultClock, fun n => ?_⟩
+  obtain ⟨setup, simulation, ready, final, prep, _, _, finish, terminal, result, time⟩ := compiled.runs n
+  exact ⟨_, setup + simulation, ⟨final, stepsAppend prep finish, terminal, rfl⟩,
+    time.trans (runningTime (encoding.size n)),
+    by rw [result, (source.machine encoding).simulator.run_eq_true_iff]⟩
+
 theorem hasTimeDecider_of_clockedSimulation {kind encoding language source clock}
     (compiled : ClockedSimulation source encoding kind clock)
     (recognizes : (inputFamily encoding language).Recognizes (source.machine encoding).haltCost)
     (bound : (inputFamily encoding language).BoundedBy (source.machine encoding).haltCost (kind.budget clock)) :
     HasTimeDecider kind encoding language := by
-  obtain ⟨resultClock, runningTime⟩ := overheadBound kind clock compiled.overhead
-  have correct := (MeasuredFamily.clocked_correct_iff (source.machine encoding).simulator
-    recognizes).mpr bound
+  obtain ⟨resultClock, decides⟩ := clockedSimulation_returns compiled
   refine ⟨compiled.decider, resultClock, fun n => ?_⟩
-  obtain ⟨setup, simulation, ready, final, prep, _, _, finish, terminal, result, time⟩ := compiled.runs n
-  exact ⟨_, setup + simulation, ⟨final, stepsAppend prep finish, terminal, result⟩,
-    time.trans (runningTime (encoding.size n)), correct n⟩
+  obtain ⟨result, steps, returns, time, correct⟩ := decides n
+  exact ⟨result, steps, returns, time, correct.trans
+    ⟨fun ⟨steps, halt, _⟩ => (recognizes n).mp ⟨steps, halt⟩, bound n⟩⟩
 
 end Silmaril.Proofs.Computability.UniformHaltingClock

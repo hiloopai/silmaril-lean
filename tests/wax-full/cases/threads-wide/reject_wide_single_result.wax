@@ -1,0 +1,3 @@
+// Rejects using the two results of i64::add128 as a single i64.
+#[export = "f"]
+fn f(a: i64) -> i64 { i64::add128(a, a, a, a) }

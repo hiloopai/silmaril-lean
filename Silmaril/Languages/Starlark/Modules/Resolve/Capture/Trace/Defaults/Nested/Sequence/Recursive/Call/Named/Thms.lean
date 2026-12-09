@@ -55,7 +55,7 @@ theorem prepare_exact {parent : LexicalBlock} {formals : List PlainKeywordParame
     {defining state : State} {address : Nat} (record : ClosureAt site id defining state address)
     (actual : Actual) {result : Except Error BoundArguments} (binding : SiteBinding site record.defaults actual result) :
     match result with
-    | .error error => prepareExpanded program available actual (.function address) state = .error error state
+    | .error error => prepareExpanded program available actual (.function address) state = .error (site.declaration.bindingError error) state
     | .ok bound =>
       ∃ assigned packed, Packs site.declaration.signature.varargs site.declaration.signature.kwargs state bound assigned packed ∧
         Body.Keeps state.heap.size state packed ∧ packed.bindings = state.bindings ∧

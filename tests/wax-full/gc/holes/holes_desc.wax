@@ -1,0 +1,10 @@
+// Stack holes in descriptor allocations (`holes.sh` compares them with wax v0.3.0,
+// with -X custom-descriptors).
+rec {
+  type o = descriptor od {x: i32, y: f64};
+  type od = describes o {};
+}
+// Fields reordered; the descriptor is not a hole.
+fn fields(d: &!od) -> &o { 1; 2.5; let v = {descriptor(d)| y: _, x: _}; v; }
+// The descriptor is a hole too: it takes the last value, after the fields.
+fn desc_hole(d: &!od) -> &o { 1; 2.5; d; let v = {descriptor(_)| y: _, x: _}; v; }

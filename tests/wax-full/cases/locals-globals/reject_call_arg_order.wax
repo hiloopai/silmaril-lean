@@ -1,0 +1,7 @@
+// Arguments run in order: the first cannot read a local the second initializes.
+type ft = fn(&ft, &ft);
+#[export = "f"]
+fn f(g: &ft) {
+    let k: &ft;
+    k(k, (k := g));
+}

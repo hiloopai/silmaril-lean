@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.X86.SqliteGetters.Guarded.Stock35401.Recipes
+public import Silmaril.X86.SqliteGetters.Guarded.Stock35401.Field.Thms
 import Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401
 
 /-! Actual final-ELF extents with kernel-checked recipe gates. -/
@@ -11,13 +12,19 @@ namespace Silmaril.X86.SqliteGetters.Guarded.Stock35401
 
 def gcc_sqlite3_stmt_readonly_body : Body := ⟨0x27470, [0xb8, 0x01, 0x00, 0x00, 0x00, 0x48, 0x85, 0xff, 0x74, 0x0d, 0x0f, 0xb6, 0x87, 0xc8, 0x00, 0x00, 0x00, 0xc0, 0xe8, 0x06, 0x83, 0xe0, 0x01, 0xc3]⟩
 
+theorem gcc_sqlite3_stmt_readonly_observation : FieldQuery.stmtReadonly.Executes .gcc gcc_sqlite3_stmt_readonly_body :=
+  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.stmtReadonlyExecutes .gcc (by decide +kernel)
+
 theorem gcc_sqlite3_stmt_readonly : Query.stmtReadonly.Correct .gcc gcc_sqlite3_stmt_readonly_body :=
-  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.stmtReadonlySound .gcc (by decide +kernel)
+  FieldQuery.stmtReadonly.correct gcc_sqlite3_stmt_readonly_observation
 
 def gcc_sqlite3_stmt_isexplain_body : Body := ⟨0x27490, [0x31, 0xc0, 0x48, 0x85, 0xff, 0x74, 0x0d, 0x0f, 0xb6, 0x87, 0xc8, 0x00, 0x00, 0x00, 0xc0, 0xe8, 0x02, 0x83, 0xe0, 0x03, 0xc3]⟩
 
+theorem gcc_sqlite3_stmt_isexplain_observation : FieldQuery.stmtIsExplain.Executes .gcc gcc_sqlite3_stmt_isexplain_body :=
+  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.stmtIsExplainExecutes .gcc (by decide +kernel)
+
 theorem gcc_sqlite3_stmt_isexplain : Query.stmtIsExplain.Correct .gcc gcc_sqlite3_stmt_isexplain_body :=
-  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.stmtIsExplainSound .gcc (by decide +kernel)
+  FieldQuery.stmtIsExplain.correct gcc_sqlite3_stmt_isexplain_observation
 
 def gcc_sqlite3_stmt_busy_body : Body := ⟨0x274b0, [0x31, 0xc0, 0x48, 0x85, 0xff, 0x74, 0x0c, 0x31, 0xc0, 0x80, 0xbf, 0xc7, 0x00, 0x00, 0x00, 0x02, 0x0f, 0x94, 0xc0, 0xc3]⟩
 
@@ -36,23 +43,35 @@ theorem gcc_sqlite3_value_subtype : Query.valueSubtype.Correct .gcc gcc_sqlite3_
 
 def gcc_sqlite3_value_frombind_body : Body := ⟨0x26e10, [0x0f, 0xb6, 0x47, 0x14, 0xc0, 0xe8, 0x06, 0x83, 0xe0, 0x01, 0xc3]⟩
 
+theorem gcc_sqlite3_value_frombind_observation : FieldQuery.valueFromBind.Executes .gcc gcc_sqlite3_value_frombind_body :=
+  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.valueFromBindExecutes .gcc (by decide +kernel)
+
 theorem gcc_sqlite3_value_frombind : Query.valueFromBind.Correct .gcc gcc_sqlite3_value_frombind_body :=
-  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.valueFromBindSound .gcc (by decide +kernel)
+  FieldQuery.valueFromBind.correct gcc_sqlite3_value_frombind_observation
 
 def gcc_sqlite3_value_nochange_body : Body := ⟨0x26df0, [0x0f, 0xb7, 0x47, 0x14, 0xf7, 0xd0, 0x66, 0xa9, 0x01, 0x04, 0x0f, 0x94, 0xc0, 0x0f, 0xb6, 0xc0, 0xc3]⟩
 
+theorem gcc_sqlite3_value_nochange_observation : FieldQuery.valueNoChange.Executes .gcc gcc_sqlite3_value_nochange_body :=
+  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.valueNoChangeExecutes .gcc (by decide +kernel)
+
 theorem gcc_sqlite3_value_nochange : Query.valueNoChange.Correct .gcc gcc_sqlite3_value_nochange_body :=
-  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.valueNoChangeSound .gcc (by decide +kernel)
+  FieldQuery.valueNoChange.correct gcc_sqlite3_value_nochange_observation
 
 def clang_sqlite3_stmt_readonly_body : Body := ⟨0x1aae0, [0x48, 0x85, 0xff, 0x74, 0x0d, 0x8b, 0x87, 0xc8, 0x00, 0x00, 0x00, 0xc1, 0xe8, 0x06, 0x83, 0xe0, 0x01, 0xc3, 0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3]⟩
 
+theorem clang_sqlite3_stmt_readonly_observation : FieldQuery.stmtReadonly.Executes .clang clang_sqlite3_stmt_readonly_body :=
+  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.stmtReadonlyExecutes .clang (by decide +kernel)
+
 theorem clang_sqlite3_stmt_readonly : Query.stmtReadonly.Correct .clang clang_sqlite3_stmt_readonly_body :=
-  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.stmtReadonlySound .clang (by decide +kernel)
+  FieldQuery.stmtReadonly.correct clang_sqlite3_stmt_readonly_observation
 
 def clang_sqlite3_stmt_isexplain_body : Body := ⟨0x1ab00, [0x48, 0x85, 0xff, 0x74, 0x0d, 0x8b, 0x87, 0xc8, 0x00, 0x00, 0x00, 0xc1, 0xe8, 0x02, 0x83, 0xe0, 0x03, 0xc3, 0x31, 0xc0, 0xc3]⟩
 
+theorem clang_sqlite3_stmt_isexplain_observation : FieldQuery.stmtIsExplain.Executes .clang clang_sqlite3_stmt_isexplain_body :=
+  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.stmtIsExplainExecutes .clang (by decide +kernel)
+
 theorem clang_sqlite3_stmt_isexplain : Query.stmtIsExplain.Correct .clang clang_sqlite3_stmt_isexplain_body :=
-  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.stmtIsExplainSound .clang (by decide +kernel)
+  FieldQuery.stmtIsExplain.correct clang_sqlite3_stmt_isexplain_observation
 
 def clang_sqlite3_stmt_busy_body : Body := ⟨0x1ac20, [0x31, 0xc0, 0x48, 0x85, 0xff, 0x74, 0x0a, 0x80, 0xbf, 0xc7, 0x00, 0x00, 0x00, 0x02, 0x0f, 0x94, 0xc0, 0xc3]⟩
 
@@ -71,13 +90,19 @@ theorem clang_sqlite3_value_subtype : Query.valueSubtype.Correct .clang clang_sq
 
 def clang_sqlite3_value_frombind_body : Body := ⟨0x17fb0, [0x8b, 0x47, 0x14, 0xc1, 0xe8, 0x06, 0x83, 0xe0, 0x01, 0xc3]⟩
 
+theorem clang_sqlite3_value_frombind_observation : FieldQuery.valueFromBind.Executes .clang clang_sqlite3_value_frombind_body :=
+  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.valueFromBindExecutes .clang (by decide +kernel)
+
 theorem clang_sqlite3_value_frombind : Query.valueFromBind.Correct .clang clang_sqlite3_value_frombind_body :=
-  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.valueFromBindSound .clang (by decide +kernel)
+  FieldQuery.valueFromBind.correct clang_sqlite3_value_frombind_observation
 
 def clang_sqlite3_value_nochange_body : Body := ⟨0x17f90, [0x8b, 0x4f, 0x14, 0xf7, 0xd1, 0x31, 0xc0, 0xf7, 0xc1, 0x01, 0x04, 0x00, 0x00, 0x0f, 0x94, 0xc0, 0xc3]⟩
 
+theorem clang_sqlite3_value_nochange_observation : FieldQuery.valueNoChange.Executes .clang clang_sqlite3_value_nochange_body :=
+  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.valueNoChangeExecutes .clang (by decide +kernel)
+
 theorem clang_sqlite3_value_nochange : Query.valueNoChange.Correct .clang clang_sqlite3_value_nochange_body :=
-  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.valueNoChangeSound .clang (by decide +kernel)
+  FieldQuery.valueNoChange.correct clang_sqlite3_value_nochange_observation
 
 theorem stmtReadonly_both : Query.stmtReadonly.Agree gcc_sqlite3_stmt_readonly_body clang_sqlite3_stmt_readonly_body :=
   Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.agree gcc_sqlite3_stmt_readonly clang_sqlite3_stmt_readonly

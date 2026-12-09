@@ -39,6 +39,11 @@ theorem Program.eval_result (p : Program) (arg : BitVec 32) (flags : Flags) :
     (p.eval arg flags).rax.setWidth 32 = p.result arg :=
   Proofs.X86.PureLeaf.eval_result p arg flags
 
+/-- Forget the per-instruction fetch and data-access trace, yielding an `Ext.Returns` run. -/
+theorem FirstReturn.returns {exit : Word} {slot n : Nat} {m final : MState}
+    (trace : FirstReturn exit slot n m final) : Ext.Returns exit m final :=
+  Proofs.X86.PureLeaf.firstReturn_returns trace
+
 /-- Forget the trace and ABI frame, retaining termination, result and memory. -/
 theorem Correct.observational {f : FunctionObject} {p : Program} (h : Correct f p) :
     Observational f p :=

@@ -1,0 +1,5 @@
+#[if(a)] { fn g() -> i32 { 1; } }
+#[if(b)] { const k: i32 = 2; }
+#[export]
+#[export = "alias", if(not(a))]
+fn h() -> i32 { 3; }

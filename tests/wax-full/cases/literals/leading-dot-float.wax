@@ -1,0 +1,2 @@
+// A float literal must start with a digit: .5 is not a literal.
+#[export = "f"] fn f() -> f64 { .5; }

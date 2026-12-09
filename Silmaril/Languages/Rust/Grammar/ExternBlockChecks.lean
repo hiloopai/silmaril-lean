@@ -248,7 +248,7 @@ private def isParseError (source : String) : Bool :=
 
 #guard isParseError "unsafe extern \"Rust\" { fn f(#[cfg(any())] ...); }"
 
-#guard ["\"system\"", "\"stdcall\"", "\"sysv64\"", "\"\\u{043}\"", "r#\"\\x43\"#",
+#guard ["\"system\"", "\"stdcall\"", "\"sysv64\"", "\"\\u{052}ust\"", "r#\"\\x43\"#",
     "r#\"Rust\"#", "\"unknown\""].all fun abi =>
   ["x: i32, ...", "...", "x: i32, args: ...", "r#mut: ...,"].all fun params =>
     isParseError ("unsafe extern " ++ abi ++ " { fn f(" ++ params ++ "); }")
@@ -259,7 +259,8 @@ private def isParseError (source : String) : Bool :=
   | _ => false
 
 #guard ["\"\\x43\"", "\"\\u{43}\"", "\"C\\u{2D}unwind\"", "\"\\x63de\\u{63}l\"",
-    "r#\"cdecl\"#", "\"cdecl-unwind\"", "r#\"cdecl-unwind\"#"].all fun abi =>
+    "r#\"cdecl\"#", "\"cdecl-unwind\"", "r#\"cdecl-unwind\"#",
+    "\"\\u{0_043_}\\\n \t\\x2dunwind\"", "\"c\\\r\n \tdecl\\u{00002D}unwind\""].all fun abi =>
   ["x: i32, args: ...,", "...", "x: i32"].all fun params =>
     match blockPrefix ("/*é*/ unsafe extern " ++ abi ++ " { fn f(" ++ params ++ "); } next") with
     | .ok (⟨_, _, _, some written, _, _, [.declaration ⟨_, _, _, .function header, _, _⟩], []⟩, [.leaf _ (.word "next")]) =>
@@ -270,6 +271,18 @@ private def isParseError (source : String) : Bool :=
 #guard ["\"\\x4G\"", "\"\\x4\"", "\"\\xC3\"", "\"\\u{D800}\"", "\"\\q\""].all fun abi =>
   match blockPrefix ("unsafe extern " ++ abi ++ " { fn f(...); }") with
   | .error d => d.phase == .lex && d.code == .invalidLexeme
+  | _ => false
+
+private def composedAbi := "\"\\u{0_043_}\\\n \t\\x2dunwind\""
+
+-- No change to member ordering, semicolon ownership or outer siblings after decoding.
+#guard match blockPrefix ("unsafe extern " ++ composedAbi ++ " { fn f(...); static X: u8; } next") with
+  | .ok (block, [.leaf suffix (.word "next")]) =>
+    match block.abi, block.members with
+    | some abi, [.declaration f, .declaration x] =>
+      abi.spelling == composedAbi && abi.span == ⟨14, 14 + composedAbi.utf8ByteSize⟩ &&
+        f.semiSpan == ⟨52, 53⟩ && x.semiSpan == ⟨66, 67⟩ && suffix == ⟨70, 74⟩
+    | _, _ => false
   | _ => false
 
 private def correspondenceSource := "unsafe extern r#\"C\"# { pub(crate) safe fn f(_: u8,); } z"

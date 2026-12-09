@@ -1,0 +1,7 @@
+// A compound assignment whose right-hand side is a block with its own private stack holes: they take values pushed inside the block, not the target read.
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    x += do i32 { 1; _ + 2; };
+    x -= do i32 { 3; 4; _ - _; };
+    x
+}

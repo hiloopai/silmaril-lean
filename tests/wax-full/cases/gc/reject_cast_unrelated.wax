@@ -1,0 +1,5 @@
+// Casting a function reference to a struct type crosses hierarchies and is rejected.
+type box = { v: i32 };
+
+#[export = "f"]
+fn f(r: &func) -> &box { r as &box; }

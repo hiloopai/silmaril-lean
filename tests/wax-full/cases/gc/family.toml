@@ -1,0 +1,191 @@
+title = "GC references, structs, arrays and subtyping"
+scope = "Reference types over declared and abstract heap types, null handling, i31, structs and arrays (creation forms, packed fields, access, bulk ops), recursive groups, subtyping, type tests, casts, match and br_on_cast, with rejections of mutability, subtyping, cast and nullability errors."
+
+[[case]]
+file = "struct_basic.wax"
+expect = "accept"
+covers = ["struct", "struct-mut", "struct-new", "punning", "struct-get", "struct-set"]
+note = "Named struct creation with a punned field, and reads and writes of mut fields."
+
+[[case]]
+file = "struct_default_infer.wax"
+expect = "accept"
+covers = ["struct", "struct-new-default", "struct-infer", "null"]
+note = "{T| ..} lowers to struct.new_default; the type comes from an annotation or the unique field set."
+
+[[case]]
+file = "packed_fields.wax"
+expect = "accept"
+covers = ["struct", "packed", "struct-get-s", "struct-get-u"]
+note = "i8/i16 fields store without a cast and read back with as i32_s / as i32_u."
+
+[[case]]
+file = "arrays.wax"
+expect = "accept"
+covers = ["array", "array-new", "array-new-default", "array-new-fixed", "array-get", "array-set", "array-len", "array-fill", "array-copy", "packed"]
+note = "Repeat, default and fixed array creation, element access, length, fill and copy, packed i8 reads."
+
+[[case]]
+file = "null_ref.wax"
+expect = "accept"
+covers = ["nullable", "null", "ref-is-null", "ref-as-non-null"]
+note = "!b lowers to ref.is_null and b! to ref.as_non_null; null takes its type from the result."
+
+[[case]]
+file = "i31.wax"
+expect = "accept"
+covers = ["i31", "ref-i31", "i31-get"]
+note = "`as &i31` boxes to ref.i31 and `as i32_s`/`as i32_u` unbox; &i31 flows into &eq."
+
+[[case]]
+file = "abstract_heap.wax"
+expect = "accept"
+covers = ["abstract-heap", "bottom-types", "upcast"]
+note = "Locals of every non-exn abstract heap type and bottom type, with implicit upcasts."
+
+[[case]]
+file = "extern_any.wax"
+expect = "accept"
+covers = ["extern", "any-convert-extern", "extern-convert-any"]
+note = "`as &?extern` and `as &any` lower to extern.convert_any and any.convert_extern."
+
+[[case]]
+file = "rec_group.wax"
+expect = "accept"
+covers = ["rec-group", "struct", "array", "array-new-fixed"]
+note = "A rec group of a struct and an array referring to each other."
+
+[[case]]
+file = "subtyping.wax"
+expect = "accept"
+covers = ["subtyping", "open-type", "final-type", "inherit-fields", "upcast"]
+note = "Open types, explicit and `..` subtype field lists, a two-level chain and implicit upcasts."
+
+[[case]]
+file = "test_cast.wax"
+expect = "accept"
+covers = ["ref-test", "ref-cast", "nullable"]
+note = "`is` and `as` against nullable and non-null targets lower to ref.test / ref.cast."
+
+[[case]]
+file = "match_types.wax"
+expect = "accept"
+covers = ["match", "br-on-cast", "br-on-null"]
+note = "A match with binding, non-binding, null and default arms lowers to a br_on_cast ladder."
+
+[[case]]
+file = "match_null_first.wax"
+expect = "accept"
+covers = ["match", "br-on-cast", "br-on-null", "nullable"]
+note = "A null test and a nullable cast can each precede a binding cast. Later casts recover the scrutinee, including a polymorphic source after an explicit null branch."
+
+[[case]]
+file = "reject_match_nullable_target.wax"
+expect = "reject"
+covers = ["match", "br-on-cast", "br-on-null", "subtyping"]
+error = "Type mismatch: the first type must be a supertype of the second one."
+note = "After the null test, the nullable cast target is outside the non-null scrutinee's source type."
+
+[[case]]
+file = "br_on_cast.wax"
+expect = "accept"
+covers = ["br-on-cast", "br-on-cast-fail"]
+note = "Explicit br_on_cast and br_on_cast_fail to typed blocks."
+
+[[case]]
+file = "reject_set_immutable.wax"
+expect = "reject"
+covers = ["struct-set", "struct-mut"]
+error = "This field is immutable and cannot be assigned"
+note = "Assigning a non-mut struct field is rejected."
+
+[[case]]
+file = "reject_immutable_array.wax"
+expect = "reject"
+covers = ["array-set"]
+error = "This array is immutable and cannot be assigned"
+note = "Assigning an element of a non-mut array type is rejected."
+
+[[case]]
+file = "reject_extend_final.wax"
+expect = "reject"
+covers = ["subtyping", "final-type"]
+error = "is final and cannot be extended"
+note = "Declaring a subtype of a final (non-open) type is rejected."
+
+[[case]]
+file = "reject_width_subtype.wax"
+expect = "reject"
+covers = ["subtyping", "width-subtyping"]
+error = "This type is not a valid subtype of 'base'"
+note = "A subtype that drops a supertype field is rejected."
+
+[[case]]
+file = "reject_depth_subtype.wax"
+expect = "reject"
+covers = ["subtyping", "depth-subtyping"]
+error = "This type is not a valid subtype of 'base'"
+note = "A subtype whose field type does not refine the supertype field is rejected."
+
+[[case]]
+file = "reject_unrelated_struct.wax"
+expect = "reject"
+covers = ["subtyping", "nominal"]
+error = "This expression has type '&b' but is expected to have type '&a'"
+note = "A wider struct not declared as a subtype is not accepted as the narrower one."
+
+[[case]]
+file = "reject_cast_unrelated.wax"
+expect = "reject"
+covers = ["ref-cast", "hierarchy"]
+error = "This value of type '&func' cannot be cast to the target type"
+note = "Casting a func reference to a struct type (another hierarchy) is rejected."
+
+[[case]]
+file = "reject_default_non_defaultable.wax"
+expect = "reject"
+covers = ["struct-new-default", "defaultable"]
+error = "This type has no default value for all its fields"
+note = "{..} for a struct with a non-null reference field is rejected."
+
+[[case]]
+file = "reject_nullable_to_nonnull.wax"
+expect = "reject"
+covers = ["nullable", "non-null"]
+error = "This expression has type '&?box' but is expected to have type '&box'"
+note = "Passing a nullable reference to a non-null parameter is rejected."
+
+[[case]]
+file = "reject_packed_no_cast.wax"
+expect = "reject"
+covers = ["packed", "struct-get"]
+error = "This expression has type 'i8' but is expected to have type 'i32'"
+note = "A packed field read needs an explicit extension cast."
+
+[[case]]
+file = "reject_dup_type.wax"
+expect = "reject"
+error = "A type named 'point' is already bound"
+covers = ["type-names", "struct"]
+note = "Two type definitions named point."
+
+[[case]]
+file = "reject_dup_alias.wax"
+expect = "reject"
+error = "A type alias named 'word' is already bound"
+covers = ["type-names", "type-alias"]
+note = "Two value-type aliases named word."
+
+[[case]]
+file = "reject_dup_alias_type.wax"
+expect = "reject"
+error = "A type named 'word' is already bound"
+covers = ["type-names", "type-alias"]
+note = "An alias and a type named word: one namespace, reported at the alias."
+
+[[case]]
+file = "reject_dup_rec_member.wax"
+expect = "reject"
+error = "A type named 'node' is already bound"
+covers = ["type-names", "rec-group"]
+note = "A rec group member named like an earlier type."

@@ -99,40 +99,40 @@ def probeTable (heap : Heap) (table : Table) (key : Value) (hash : UInt32) :
     Except Error (Option (Row × Nat)) :=
   probeRows heap table.width table.entries key hash
 
-def lookupWithHash (heap : Heap) (table : Table) (key : Value) :
+def lookupWithHash (heap : Heap) (table : Table) (key : Value) (seed : Option TextHash.Seed := none) :
     Except Error (UInt32 × Option (Row × Nat)) := do
-  let word ← hashKey heap key
+  let word ← hashKey heap key seed
   let hash := storedHash word
   let hit ← probeTable heap table key hash
   pure (hash, hit)
 
 /-- Replay only depends on the stored hash and original key. Each later
 key must miss every earlier key with the same full hash. -/
-def Replayable (heap : Heap) (entries : List Row) : Prop :=
+def Replayable (heap : Heap) (entries : List Row) (seed : Option TextHash.Seed := none) : Prop :=
   let keys := entries.map fun row => (row.hash, row.key)
-  (∀ item ∈ keys, ∃ word, hashKey heap item.2 = .ok word ∧ storedHash word = item.1) ∧
+  (∀ item ∈ keys, ∃ word, hashKey heap item.2 seed = .ok word ∧ storedHash word = item.1) ∧
     keys.Pairwise (fun earlier later => earlier.1 = later.1 →
       Comparison.equalAt heap Comparison.defaultDepth later.2 earlier.2 = .ok false)
 
 /-- Each replay step recomputes its stored hash and probes the already
 reinserted prefix before appending to the insertion list. -/
-inductive Reinserts (heap : Heap) (width : Width) : List Row → List Row → Prop where
-  | done (prefixRows : List Row) : Reinserts heap width prefixRows []
+inductive Reinserts (heap : Heap) (width : Width) (seed : Option TextHash.Seed) : List Row → List Row → Prop where
+  | done (prefixRows : List Row) : Reinserts heap width seed prefixRows []
   | next {prefixRows : List Row} {row : Row} {remaining : List Row} {word : UInt32} :
-      hashKey heap row.key = .ok word →
+      hashKey heap row.key seed = .ok word →
       storedHash word = row.hash →
       probeRows heap width prefixRows row.key row.hash = .ok none →
       prefixRows.length < width.limit →
-      Reinserts heap width (prefixRows ++ [row]) remaining →
-      Reinserts heap width prefixRows (row :: remaining)
+      Reinserts heap width seed (prefixRows ++ [row]) remaining →
+      Reinserts heap width seed prefixRows (row :: remaining)
 
-def get (heap : Heap) (table : Table) (key : Value) : Except Error (Option Value) :=
-  (lookupWithHash heap table key).map fun (_, hit) => hit.map fun item => item.1.value
+def get (heap : Heap) (table : Table) (key : Value) (seed : Option TextHash.Seed := none) : Except Error (Option Value) :=
+  (lookupWithHash heap table key seed).map fun (_, hit) => hit.map fun item => item.1.value
 
 /-- Probe before checking overload. Retry with the same hash after growing.
 The old count fits the doubled width, so a retry can append without growing. -/
-def set (heap : Heap) (table : Table) (key value : Value) : Except Error Table := do
-  let (hash, hit) ← lookupWithHash heap table key
+def set (heap : Heap) (table : Table) (key value : Value) (seed : Option TextHash.Seed := none) : Except Error Table := do
+  let (hash, hit) ← lookupWithHash heap table key seed
   let row : Row := ⟨hash, key, value⟩
   match hit with
   | some item => pure (table.replace item value)
@@ -145,14 +145,17 @@ def set (heap : Heap) (table : Table) (key value : Value) : Except Error Table :
       | some item => pure (expanded.replace item value)
       | none => pure (expanded.insert row (Nat.lt_of_le_of_lt table.bounded table.width.limit_lt_double))
 
-def contains (heap : Heap) (table : Table) (key : Value) : Except Error Bool :=
-  Option.isSome <$> observeLookup (get heap table key)
+def contains (heap : Heap) (table : Table) (key : Value) (seed : Option TextHash.Seed := none) : Except Error Bool :=
+  Option.isSome <$> observeLookup (get heap table key seed)
 
-def equalWith (heap : Heap) (compare : Nat → Value → Value → Except Error Bool) :
-    Nat → Table → Table → Except Error Bool
-  | 0, _, _ => .error (.runtime .comparisonDepth)
-  | depth + 1, left, right =>
-    if left.entries.length = right.entries.length then compareRows (get heap right) (compare depth) left.entries
-    else .ok false
+def equalWith (heap : Heap) (compare : Nat → Value → Value → Except Error Bool)
+    (depth : Nat) (left right : Table) (seed : Option TextHash.Seed := none) : Except Error Bool :=
+  match depth with
+  | 0 => .error (.runtime .comparisonDepth)
+  | depth + 1 =>
+    if left.entries.length = right.entries.length then
+      compareRows (fun key => get heap right key seed) (compare depth) left.entries
+    else
+      .ok false
 
 end Silmaril.Languages.Starlark.Lists.GoDictionary.Growth

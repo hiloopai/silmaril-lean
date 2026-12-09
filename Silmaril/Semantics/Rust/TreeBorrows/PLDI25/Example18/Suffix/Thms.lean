@@ -3,6 +3,8 @@ module
 public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Suffix.Defs
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Suffix
 
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Suffix.Close
+
 public section
 namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18
 
@@ -23,6 +25,30 @@ protected call-exit steps of `Example18.Step`. -/
 theorem suffix_step_exit_iff {s s' : Sparse.State} {call : CallId} {next : Thread} :
     SuffixStep s (exit call) next s' ↔ Step s (exit call) next s' :=
   Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Suffix.suffix_step_exit_iff
+
+/-- The physical close preserves the heap and counters and removes only the
+selected live call ID after applying the snapshot's block patches. -/
+theorem exit_effect {s next : Sparse.State} {c : CallId} {out : Thread}
+    (actual : SuffixStep s (exit c) out next) :
+    out = .inl afterExit ∧ next.heap = s.heap ∧ next.nextTag = s.nextTag ∧
+      next.nextCall = s.nextCall ∧ next.calls = s.calls.filter (· != c) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Suffix.Close.exit_effect (suffix_step_exit_iff.mp actual)
+
+/-- A covering fold that preserves the explicit block map characterizes the
+block component of every actual close, regardless of the enumerated plan. -/
+theorem exit_preserves_blocks {s next : Sparse.State} {c : CallId} {out : Thread} {plan : ProtectorEnd.EndPlan}
+    (cover : plan.Covers s.blocks c)
+    (stable : ProtectorEnd.accessAll s.blocks s.calls c plan = some s.blocks)
+    (actual : SuffixStep s (exit c) out next) :
+    next.blocks = s.blocks :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Suffix.Close.exit_preserves_blocks cover stable (suffix_step_exit_iff.mp actual)
+
+/-- In a block-preserving close, physical WF follows by weakening protector
+liveness along the actual removal. This uses stability of the explicit block map. -/
+theorem exit_preserves_stable_wf {s next : Sparse.State} {c : CallId} {out : Thread}
+    (wf : Source.StateWF s) (actual : SuffixStep s (exit c) out next)
+    (sameBlocks : next.blocks = s.blocks) : Source.StateWF next :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Suffix.Close.exit_preserves_stable_wf wf (suffix_step_exit_iff.mp actual) sameBlocks
 
 /-- Every target step of the literal post-g suffix has a source match. The
 source uses three steps for the target free and one each for the pending free

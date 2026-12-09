@@ -141,25 +141,24 @@ private theorem from_alloc {s next : Sparse.State} {v : Sparse.Scalar} {ref bloc
     have ne : l ≠ (block, 0) := fun eq => hb (congrArg Prod.fst eq)
     simp [Allocation.withCell, ne]
 
-theorem literal_prefixes {programT programS : OpenCall.Program} {allowed : Sparse.Place → Prop}
+theorem literal_prefixes_core {programT programS : OpenCall.Program} {allowed : Sparse.Place → Prop}
     {scalarRel : OpenCall.ScalarRel} {resultRel : OpenCall.ResultRel} {view : HeapletView}
     {owners : CallMap} {t s : Sparse.State} {loc : Location} {old : Sparse.NumericTag}
     {argFT argFS argGT argGS : Source.Result}
     (related : StateRel scalarRel view owners t s) (wfT : Source.StateWF t) (wfS : Source.StateWF s)
     (rootT : RootReferent t loc old) (rootS : RootReferent s loc old)
     (publicByte : PublicAt scalarRel t.heap s.heap loc) (bound : OwnersBelow owners s.nextTag)
-    (tables : Callee.ProgramRel programT programS allowed scalarRel resultRel)
-    (argsF : resultRel argFT argFS) (argsG : resultRel argGT argGS)
     (writes : ∀ p, allowed p → Callee.PublicStore view owners loc t s p)
-    (otherBlocks : ∀ p, allowed p → p.location.1 ≠ loc.1)
-    (zeroRel : scalarRel (.integer 0) (.integer 0)) :
+    (otherBlocks : ∀ p, allowed p → p.location.1 ≠ loc.1) :
     ∃ block atFT atFS,
       let m := Scheduled.model programT programS allowed scalarRel resultRel view owners s loc old block
         argFT argFS argGT argGS
       Allocation.FreshBlock s.heap block ∧
       Prefix programT loc.1 block 12 (Scheduled.initial t loc old argFT argGT true) (entryT m atFT) ∧
       Prefix programS loc.1 block 12 (Scheduled.initial s loc old argFS argGS false) (entryS m atFS) ∧
-      Scheduled.Reserved m atFT atFS := by
+      Callee.World m.allowed m.scalarRel m.view m.owners m.call m.tag m.cell.location
+        m.loc (.reserved false) atFT atFS ∧
+      Activation.Site m.cell m.loc m.root m.via m.call atFT atFS := by
   obtain ⟨_, _, openedT, openedS, linked, opened, bounded⟩ :=
     start_entry_call (programT := programT) (programS := programS) related wfT wfS bound
   obtain ⟨block, freshS, freshT, allocT, allocS, allocated, wfAT, wfAS, pointer, refT, refS, publicA,
@@ -180,10 +179,35 @@ theorem literal_prefixes {programT programS : OpenCall.Program} {allowed : Spars
     (Certify.retag_run pointer.size pointer.sourcePointer rawS)
   rw [callSame] at target
   refine ⟨block, atFT, atFS, freshS, to_prefix rfl target, to_prefix rfl source,
-    ⟨⟨tables, argsF, argsG, otherBlocks, zeroRel⟩, ⟨framed, ?_⟩, site⟩⟩
+    ⟨⟨framed, ?_⟩, site⟩⟩
   intro p allowed
   exact Entry.public_store_after_entry wfT wfS freshS (from_alloc outT) (from_alloc outS)
     (otherBlocks p allowed) (writes p allowed)
+
+theorem literal_prefixes {programT programS : OpenCall.Program} {allowed : Sparse.Place → Prop}
+    {scalarRel : OpenCall.ScalarRel} {resultRel : OpenCall.ResultRel} {view : HeapletView}
+    {owners : CallMap} {t s : Sparse.State} {loc : Location} {old : Sparse.NumericTag}
+    {argFT argFS argGT argGS : Source.Result}
+    (related : StateRel scalarRel view owners t s) (wfT : Source.StateWF t) (wfS : Source.StateWF s)
+    (rootT : RootReferent t loc old) (rootS : RootReferent s loc old)
+    (publicByte : PublicAt scalarRel t.heap s.heap loc) (bound : OwnersBelow owners s.nextTag)
+    (tables : Callee.ProgramRel programT programS allowed scalarRel resultRel)
+    (argsF : resultRel argFT argFS) (argsG : resultRel argGT argGS)
+    (writes : ∀ p, allowed p → Callee.PublicStore view owners loc t s p)
+    (otherBlocks : ∀ p, allowed p → p.location.1 ≠ loc.1)
+    (zeroRel : scalarRel (.integer 0) (.integer 0)) :
+    ∃ block atFT atFS,
+      let m := Scheduled.model programT programS allowed scalarRel resultRel view owners s loc old block
+        argFT argFS argGT argGS
+      Allocation.FreshBlock s.heap block ∧
+      Prefix programT loc.1 block 12 (Scheduled.initial t loc old argFT argGT true) (entryT m atFT) ∧
+      Prefix programS loc.1 block 12 (Scheduled.initial s loc old argFS argGS false) (entryS m atFS) ∧
+      Scheduled.Reserved m atFT atFS := by
+  obtain ⟨b, t', s', fresh, runT, runS, world, site⟩ :=
+    literal_prefixes_core (programT := programT) (programS := programS)
+      (argFT := argFT) (argFS := argFS) (argGT := argGT) (argGS := argGS)
+      related wfT wfS rootT rootS publicByte bound writes otherBlocks
+  exact ⟨b, t', s', fresh, runT, runS, ⟨⟨tables, argsF, argsG, otherBlocks, zeroRel⟩, world, site⟩⟩
 
 theorem literal_alias_prefixes_bounded {programT programS : OpenCall.Program} {allowed : Sparse.Place → Prop}
     {scalarRel : OpenCall.ScalarRel} {resultRel : OpenCall.ResultRel} {view : HeapletView}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Split a Lake target list into arguments for the prove worker.
+"""Transport ordered Lake targets to prove and optionally run their CI checks.
 
 RunRequest caps each argument at 4096 characters (silmaril-lean#752).
 Keep target boundaries and order so the worker can reconstruct CHECK_TARGETS.
@@ -9,6 +9,13 @@ import argparse
 import sys
 
 LIMIT = 4096
+HDD_KERNEL_TARGET = "+Silmaril.Machine.HDD.Thms"
+PROVE_CHECK_MAKEFILE = "check: private override CHECK_BUILD_TARGETS :=\n"
+PROVE_CHECK_COMMAND = """set -e
+jobs=$1; shift
+make -f Makefile -f - check "CHECK_TARGETS=$*" "CHECK_JOBS=$jobs" <<'MAKE'
+""" + PROVE_CHECK_MAKEFILE + "MAKE\n"
+PROVE_CHECK_COMMAND += "lake env python3 tests/tools/lean-hdd/test_lean_hdd.py --kernel\n"
 
 
 def chunks(targets, limit=LIMIT):
@@ -28,12 +35,61 @@ def chunks(targets, limit=LIMIT):
         yield " ".join(chunk)
 
 
+def run_prove_checks(targets, jobs):
+    if not targets:
+        raise ValueError("an empty scope must use the source-only make check")
+    parts = list(chunks(targets))
+    # The HDD kernel check runs after every nonempty scope and imports this module
+    # from generated sources. Provision it without expanding the make check scope.
+    build_targets = tuple(targets)
+    if HDD_KERNEL_TARGET not in build_targets:
+        build_targets += (HDD_KERNEL_TARGET,)
+    from hiloop_common.prove import client
+
+    submit_job = client.submit_job
+
+    def submit(session, submission, wait=client.WAIT_SECONDS):
+        if not isinstance(submission.request, client.RunRequest):
+            return submit_job(session, submission, wait)
+
+        # The pinned client retries the whole chain on JobLostError. Stop a retry
+        # on the transport boundary, before it can POST checks to a new session.
+        opened, prefix = session.opened, session.prefix
+
+        def require_built_session(_request):
+            if session.opened != opened or session.prefix != prefix:
+                raise client.JobLostError(prefix)
+
+        hooks = session.client.event_hooks["request"]
+        hooks.append(require_built_session)
+        try:
+            return submit_job(session, submission, wait)
+        finally:
+            hooks.remove(require_built_session)
+
+    client.submit_job = submit
+    try:
+        client.run(
+            "bash", "-c", PROVE_CHECK_COMMAND, "check", str(jobs), *parts,
+            build=build_targets,
+            out=("build/wasm-checks.json",) if "wasm-opt" in targets else (),
+        )
+    finally:
+        client.submit_job = submit_job
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("targets", help="space-separated targets from make scope")
+    parser.add_argument("--prove-check-jobs", type=int, choices=(2, 3, 4),
+                        help="build and check these targets on prove with this many check slots")
     args = parser.parse_args()
+    targets = args.targets.split()
     try:
-        parts = list(chunks(args.targets.split()))
+        if args.prove_check_jobs is not None:
+            run_prove_checks(targets, args.prove_check_jobs)
+            return
+        parts = list(chunks(targets))
     except ValueError as error:
         parser.error(str(error))
     for part in parts:

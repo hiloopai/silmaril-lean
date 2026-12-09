@@ -1,0 +1,98 @@
+title = "Name section"
+scope = "Which name-section names survive decompilation: every name kind, names that are not Wax identifiers (punctuation, leading digits, spaces, reserved words), duplicates, non-ASCII names, clashes with generated names, and export names that are not identifiers."
+
+[[case]]
+file = "core_kinds.wat"
+input = "valid"
+expect = "accept"
+covers = ["module-name", "func-names", "local-names", "label-names", "type-names", "table-names", "memory-names", "global-names", "elem-names", "data-names", "import-names"]
+roundtrip = "normalized"
+faithful = "normalized"
+note = "A $name on every core index space, the module included; all 21 names survive at their indices, normalized only because the reference adds a data count section that no instruction needs."
+
+[[case]]
+file = "gc_fields_tags.wat"
+input = "valid"
+expect = "accept"
+covers = ["field-names", "tag-names", "type-names", "struct", "array"]
+note = "Struct field names and a tag name, which survive with the type, function and local names."
+
+[[case]]
+file = "hyphen_names.wat"
+input = "valid"
+expect = "accept"
+covers = ["invalid-identifier", "hyphen", "punctuation", "label-names"]
+names = "limit: names with -, ., :: or * cannot be written as Wax identifiers; the reference replaces function, global and local names with generated ones (portable-int -> f, stack-pointer -> g, in-val -> x) without a naming warning, but sanitizes the label loop-exit to loop_exit, so all 7 names differ"
+note = "LLVM- and Rust-style names with hyphens, dots, :: and *, on functions, a global, locals and a label."
+
+[[case]]
+file = "digit_names.wat"
+input = "valid"
+expect = "accept"
+covers = ["invalid-identifier", "leading-digit"]
+names = "limit: names that start with a digit ($1x, $42, $0, $2nd) cannot be written as Wax identifiers; the reference replaces all four with generated names (f, f_2, x, x_2) rather than a sanitized form"
+note = "Function and parameter names that start with a digit."
+
+[[case]]
+file = "quoted_names.wat"
+input = "valid"
+expect = "accept"
+covers = ["invalid-identifier", "quoted-name", "space-in-name", "export-name"]
+names = "limit: quoted names with a space or a double quote cannot be written as Wax identifiers and are replaced by generated names (quoted name -> f, with\"quote -> f_2, locals -> x, x_2); the quoted name that is a valid identifier ($\"plain\") survives, and the export name \"quoted name\" is kept"
+note = "WAT quoted identifiers, two not expressible in Wax and one that is."
+
+[[case]]
+file = "keyword_names.wat"
+input = "valid"
+expect = "accept"
+covers = ["reserved-word", "keyword-names", "label-names"]
+names = "limit: Wax reserved words (loop, fn, br, let, if, return, dispatch) cannot name Wax items or locals; the reference renames them with a _2 suffix (reserved-word-rename warning); the type name i32 and the label do are accepted as written and survive"
+note = "Functions, parameters, locals, a global and a table named after Wax keywords, plus a local named i32 and a label named do."
+
+[[case]]
+file = "duplicate_names.wat"
+input = "valid"
+expect = "accept"
+covers = ["duplicate-names", "name-annotation", "local-names"]
+names = "limit: Wax requires distinct names where the name section allows duplicates; the second function helper becomes helper_1 and the second local v becomes v_1, without a naming-conflict warning"
+note = "Two functions and a parameter and local that share a name through (@name) annotations."
+
+[[case]]
+file = "nonascii_names.wat"
+input = "valid"
+expect = "accept"
+covers = ["non-ascii", "unicode-identifier", "export-name"]
+note = "Non-ASCII names (café, π, λ, 名前, δx), all valid Wax identifiers that survive."
+
+[[case]]
+file = "export_names.wat"
+input = "valid"
+expect = "accept"
+covers = ["export-names", "import-names", "empty-name", "unicode-export", "multiple-exports"]
+roundtrip = "limit: the export whose name equals the item's Wax name (f) is printed as a bare #[export] ahead of the item's other export attributes, so it moves from fifth to first among f's exports in the export section"
+faithful = "limit: same as roundtrip: --faithful also hoists the bare #[export] ahead of the other export attributes"
+note = "Import and export names that are not identifiers (empty, kebab-case, a space, a leading digit, a keyword, an emoji, a quote), several exports of one function; all strings are kept."
+
+[[case]]
+file = "generated_clash.wat"
+input = "valid"
+expect = "accept"
+covers = ["name-clash", "generated-names", "shadowing", "data-names"]
+roundtrip = "normalized"
+faithful = "normalized"
+names = "limit: real loss for the function d, renamed d_2 although data segments have their own namespace (language.md, Names and Scope) and Wax accepts fn d beside data d; the renames of the parameters x and m to x_2 and m_2 are justified, since they would shadow the global x and memory m that the bodies use"
+note = "Input names that collide with the reference's generated names and with each other across namespaces; normalized only because the reference adds a data count section that no instruction needs."
+
+[[case]]
+file = "partial_names.wat"
+input = "valid"
+expect = "accept"
+covers = ["partial-names", "generated-names", "unnamed-params"]
+note = "Some functions and locals named and some not; the reference generates names only for the unnamed ones and keeps every input name."
+
+[[case]]
+file = "label_names.wat"
+input = "valid"
+expect = "accept"
+covers = ["label-names", "if-label", "block-result"]
+note = "Labels on blocks, a loop and an if, all kept."

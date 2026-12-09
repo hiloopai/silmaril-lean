@@ -39,4 +39,21 @@ private def result (items : List (TupleItem calleeLayout)) : List Closure.Execut
       (match residual.rows.lookup 0 with | some (.int 12) => true | _ => false)
   | _ => false
 
+#guard
+  let captured : Function := { code := ⟨4, calleeLayout⟩, captures := #v[⟨0⟩] }
+  let other : Function := { code := ⟨9, callerLayout⟩, captures := #v[] }
+  let frame := { callee with locals := fun _ => some (.function captured) }
+  let items := [TupleItem.read (.local 0), .global "peer", .read (.local 0)]
+  let globals : Closure.Executor.GlobalLookup := fun name =>
+    if name = "peer" then some (.function other) else none
+  match runPrefixIn (∅ : CodeRows) globals 8
+      (.running ⟨heap, frame⟩ (.ret (.tuple items)) [caller]) with
+  | ([.resume (.ok (.functionTuple first rest)), .complete (.ok (.functionTuple final tail))],
+      .finished reached (.ok (.functionTuple saved members))) =>
+    first == captured && rest == [other, captured] &&
+      final == first && saved == first && tail == rest && members == rest &&
+      reached.next == 1 &&
+      (Closure.Executor.prepareSequenceUnpack reached.project 3 (.functionTuple saved members)).isOk
+  | _ => false
+
 end Silmaril.Languages.Python.Core.Closure.Finite.Executor

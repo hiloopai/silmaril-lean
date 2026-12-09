@@ -1,0 +1,10 @@
+// resume_throw raises an exception tag inside a suspended continuation; resume_throw_ref rethrows an exnref.
+type ft0 = fn() -> i32;
+type k0 = cont ft0;
+tag myexn(i32);
+
+#[export = "t"]
+fn t(c: &k0) -> i32 { c.resume_throw(myexn(8)); }
+
+#[export = "tr"]
+fn tr(c: &k0, e: &?exn) -> i32 { c.resume_throw_ref(e); }

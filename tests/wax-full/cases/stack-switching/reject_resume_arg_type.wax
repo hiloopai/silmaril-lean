@@ -1,0 +1,5 @@
+// Resuming a continuation with an argument of the wrong type is rejected.
+type ft = fn(i32) -> i32;
+type k = cont ft;
+#[export = "f"]
+fn f(c: &k) -> i32 { c.resume(1.5); }

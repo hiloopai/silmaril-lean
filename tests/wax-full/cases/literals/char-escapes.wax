@@ -1,0 +1,10 @@
+// Character literals with every simple escape and a \x byte escape are i32 code points.
+#[export = "a"] fn a() -> i32 { 'A'; }
+#[export = "t"] fn t() -> i32 { '\t'; }
+#[export = "n"] fn n() -> i32 { '\n'; }
+#[export = "r"] fn r() -> i32 { '\r'; }
+#[export = "q"] fn q() -> i32 { '\''; }
+#[export = "dq"] fn dq() -> i32 { '\"'; }
+#[export = "bs"] fn bs() -> i32 { '\\'; }
+#[export = "x"] fn x() -> i32 { '\x41'; }
+#[export = "del"] fn del() -> i32 { '\x7f'; }

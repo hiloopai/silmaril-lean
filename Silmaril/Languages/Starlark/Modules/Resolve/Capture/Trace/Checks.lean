@@ -152,7 +152,7 @@ private def caller : State := {
 -- With no operand error, the missing argument skips the leaf as well.
 #guard
   match runModule (rootCommand :: suffix true []) (fun _ => none) caller with
-  | .ok (.error (.runtime (.missingArguments ["idx"])) final) =>
+  | .ok (.error (.runtime (.namedMissingArguments _ ["idx"])) final) =>
     final.heap.any (fun cell => cell == ⟨.list [.scalar (.int 3)], false⟩) && final.iterators == [42]
   | _ => false
 

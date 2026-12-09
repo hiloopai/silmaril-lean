@@ -134,19 +134,27 @@ scalar and `Endpoints` entry points use the core fragment.
 - `S \cup T` lowers through the resolved binary union builtin. Both operands
   contribute to its level and may reach action level. For two tagged sets,
   membership in the result is membership in either operand.
+- `S \cap T` and `S \ T` lower to tagged intersection and difference.
+  Membership requires membership in `S`, with membership in `T` for
+  intersection and nonmembership in `T` for difference.
+- `S \subseteq T` returns the tagged Boolean for extensional inclusion.
+  `SUBSET S` contains exactly the tagged sets included in `S`, including the
+  empty set. These laws apply to arbitrary tagged sets, including infinite ones.
 - `UNION F` lowers through the resolved unary builtin. For a tagged set of
   tagged sets, membership is membership in some member of `F`.
 - `S \X T \X U` contains flat triples with one component from each set.
   `(S \X T) \X U` contains pairs whose first component is itself a pair.
+  `S \X (T \X U)` contains pairs whose second component is itself a pair.
   Lowering preserves the parsed factor sites and grouping.
 - The tagged adapter uses a fixed `CollectionPolicy` for an unrecognized
-  union operand, function bound, function-set operand or malformed record
-  schema. Union passes both evaluated operands to `.setUnion` in source order
-  if either fails to decode as a set. Unary union reports its entire operand
-  through `.sUnion` if it or one of its members lacks the set tag. A source
-  product passes all evaluated factors, in order, to `.cartesian` if one
-  lacks the set tag. The record-set error identifies the
-  first non-set field in source order.
+  set algebra operand, function bound, function-set operand or malformed record
+  schema. If either binary operand fails to decode as a set, `.setUnion`,
+  `.setInter`, `.setDiff` or `.subsetEq` receives both evaluated operands in
+  source order. `.powerset` receives the operand of `SUBSET` when it lacks
+  the set tag. Unary union reports its entire operand through `.sUnion` if it
+  or one of its members lacks the set tag. A source product passes all
+  evaluated factors, in order, to `.cartesian` if one lacks the set tag. The
+  record-set error identifies the first non-set field in source order.
 
 `Collections.lowerAction` also lowers `UNCHANGED e` to equality of the
 primed and current values of `e`. It uses the same expanded-operand

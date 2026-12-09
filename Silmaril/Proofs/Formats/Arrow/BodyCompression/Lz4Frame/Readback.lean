@@ -129,11 +129,9 @@ private theorem bodyExtent_sound {declared actual : Nat}
   · rename_i exact
     simpa using exact
 
-theorem readBody_sound {limits : Limits} {declared : Nat} {body : KBytes} {wires : List Buffer}
-    {buffers : List Expanded} (success : Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.readBody limits declared body wires = .ok buffers) :
-    BodyWire limits declared body wires buffers := by
-  unfold Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.readBody at success
-  obtain ⟨planned, prepared, decoded⟩ := bind_ok success
+theorem prepare_sound {limits : Limits} {declared : Nat} {body : KBytes} {wires : List Buffer}
+    {plans : List Plan} (prepared : Internal.prepare limits declared body wires = .ok plans) :
+    PreparedWire limits declared body wires plans := by
   unfold Internal.prepare at prepared
   split at prepared
   · contradiction
@@ -152,7 +150,7 @@ theorem readBody_sound {limits : Limits} {declared : Nat} {body : KBytes} {wires
   · contradiction
   rename_i sourceOk
   have source : body.wf = true := by simpa using sourceOk
-  obtain ⟨plans, scanned, prepared⟩ := bind_ok prepared
+  obtain ⟨scannedPlans, scanned, prepared⟩ := bind_ok prepared
   obtain ⟨_, bytesOk, prepared⟩ := bind_ok prepared
   have within := bufferBytes_sound bytesOk
   obtain ⟨layout, descriptors, encodings⟩ := scan_sound scanned
@@ -164,27 +162,38 @@ theorem readBody_sound {limits : Limits} {declared : Nat} {body : KBytes} {wires
   · contradiction
   rename_i expanded
   have same := Except.ok.inj prepared
-  subst planned
+  subst plans
+  exact ⟨source, extent, aligned, Nat.le_of_not_gt bodyBound, countBound, layout, descriptors,
+    Nat.le_of_not_gt compressed, Nat.le_of_not_gt expanded,
+    fun plan member => ⟨encodings plan member, within plan member⟩⟩
+
+theorem readBody_sound {limits : Limits} {declared : Nat} {body : KBytes} {wires : List Buffer}
+    {buffers : List Expanded} (success : Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.readBody limits declared body wires = .ok buffers) :
+    BodyWire limits declared body wires buffers := by
+  unfold Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.readBody at success
+  obtain ⟨plans, prepared, decoded⟩ := bind_ok success
+  obtain ⟨source, extent, aligned, bodyBound, countBound, layout, descriptors, compressed, expanded, exactPlans⟩ :=
+    prepare_sound prepared
   have valid : ∀ plan ∈ plans, plan.wire.offset + plan.wire.length ≤ body.len ∧
       plan.lengthPrefix.Wire body plan.wire := by
     intro plan member
     have inWires : plan.wire ∈ wires := descriptors ▸ List.mem_map_of_mem member
-    exact ⟨(BuffersFit.mem_fits layout inWires).2.2, encodings plan member⟩
+    exact ⟨(BuffersFit.mem_fits layout inWires).2.2, (exactPlans plan member).1⟩
   obtain ⟨planEq, exact⟩ := expand_sound source valid decoded
   have lengthEq : buffers.map (·.bytes.len) = plans.map Plan.expandedLength := by
     rw [← planEq, List.map_map, Function.comp_def]
     apply List.map_congr_left
     intro buffer member
     exact (exact buffer member).2.2.1
-  refine ⟨source, extent, aligned, Nat.le_of_not_gt bodyBound, countBound, layout, ?_, ?_, ?_, ?_⟩
+  refine ⟨source, extent, aligned, bodyBound, countBound, layout, ?_, ?_, ?_, ?_⟩
   · rw [← descriptors, ← planEq, List.map_map]
     rfl
-  · simpa only [← planEq, List.map_map, Function.comp_def] using Nat.le_of_not_gt compressed
-  · exact lengthEq ▸ Nat.le_of_not_gt expanded
+  · simpa only [← planEq, List.map_map, Function.comp_def] using compressed
+  · exact lengthEq ▸ expanded
   · intro buffer member
     have wire := exact buffer member
     have inPlans : buffer.plan ∈ plans := planEq ▸ List.mem_map_of_mem member
-    exact ⟨wire, wire.2.2.1 ▸ within buffer.plan inPlans⟩
+    exact ⟨wire, wire.2.2.1 ▸ (exactPlans buffer.plan inPlans).2⟩
 
 theorem buffer_at {limits : Limits} {declared : Nat} {body : KBytes} {wires : List Buffer}
     {buffers : List Expanded} (checked : BodyWire limits declared body wires buffers)

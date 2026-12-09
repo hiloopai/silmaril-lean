@@ -1,0 +1,9 @@
+// A `let` inside a statement branch is rejected unresolved, but once -D splices the branch the binding is in scope after it.
+#[export = "f"]
+fn f() -> i32 {
+    #[if(debug)]
+    { let s: i32 = 16; }
+    #[else]
+    { let s: i32 = 20; }
+    return s;
+}

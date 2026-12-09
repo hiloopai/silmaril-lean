@@ -1,0 +1,6 @@
+// String escapes, \x bytes above 0x7F, and the `T #` type prefix on a string literal.
+type bytes = [mut i8];
+type chars = [i8];
+#[export = "a"] fn a() -> &bytes { "tab\t nl\n cr\r q\' dq\" bs\\"; }
+#[export = "b"] fn b() -> &chars { chars # "\x00\xff\x7F"; }
+#[export = "c"] fn c() -> &bytes { ""; }

@@ -54,6 +54,42 @@ The writer does not search for copies. The decoder's budget is a bound on
 logical output length. Allocation overhead and execution time are outside
 the theorem contract.
 
+## Independent grammar and denotation
+
+[`Snappy.Wire`](../../Silmaril/Formats/Compression/Snappy/Wire/Defs.lean)
+states the raw block format of the pinned `format_description.txt`
+(SHA-256 `66e33c4190e7be39477864d58ad7b581ca0e65e9aca4e97e91db45256ee9a203`)
+without mentioning the reader or any resource limit:
+
+- `Preamble` is the §1 varint: at most five base-128 little-endian bytes, value
+  at most `2^32 - 1`. Non-minimal forms are admitted.
+- `Element` covers the §2.1 short and long literal forms (1–4 little-endian
+  length bytes storing `len - 1`) and the §2.2.1–§2.2.3 copy forms, with their
+  exact length and offset fields.
+- `Elements` consumes the stored bytes exactly.
+- `Block.Wire` is a preamble followed by elements whose lengths sum to the
+  declared length.
+- `Decodes stored out` is `Block.Wire` together with the existing decoder-free
+  `Snappy.Denotes`. A copy needs `0 < offset ≤` the output produced so far and
+  may overlap its own output.
+
+The reader's output budget and its rejection of the framed-stream identifier
+are operational policy, kept outside these definitions.
+
+[`Snappy.Wire.Thms`](../../Silmaril/Formats/Compression/Snappy/Wire/Thms.lean)
+proves soundness:
+
+- `parseMember_wire`: every block the reader parses with no unread suffix
+  satisfies `Block.Wire`, within the budget.
+- `decode_decodes`: a successful `decode` yields `Decodes`.
+- `decodes_length`: the output has the declared length.
+
+Completeness is not yet stated.
+
+[`Snappy.Wire.Examples`](../../Silmaril/Formats/Compression/Snappy/Wire/Examples.lean)
+kernel-checks `Decodes` for the pinned writer's `repeat-70` block (an
+overlapping 2-byte-offset copy) and `binary-80` block.
+
 ## Checked laws and interoperability
 
 Lean proves AST size equals declared size within the budget

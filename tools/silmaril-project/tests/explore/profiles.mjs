@@ -299,10 +299,20 @@ with sqlite3.connect(db) as c:
   await settle(desktop, "summary");
   assert.equal(await desktop.locator(".project-description").count(), 0);
   assert.equal(await desktop.locator(".index-docs").count(), 0);
-  // Verify oversized DB problem counts do not display "0" in the stats strip when problemIndex() returns tooLarge
-  const oversizedFact = await desktop.evaluate(() => projectFactsBar([], { deprecated: [], "expected-open": [] }, 0, 5, 12, 60000));
-  assert.match(oversizedFact, /<dt>Problems<\/dt><dd><b>60000<\/b>/);
-  assert.ok(!oversizedFact.includes("<b>0</b>"));
+  // A database with more problems than the runtime indexes (problemIndex() returns tooLarge): the
+  // Summary's facts show the problem count, never "0". Lower the limit to this fixture's size and
+  // open another file by `?db=` (so its index is the runtime's, not explore-data/'s).
+  const oversized = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await oversized.route("**/explore-assets/legacy.js", async (route) => {
+    const body = (await (await route.fetch()).text()).replace("const PINDEX_MAX = 50000;", "const PINDEX_MAX = 3;");
+    await route.fulfill({ body, contentType: "text/javascript" });
+  });
+  await oversized.goto(`http://127.0.0.1:${port}/bare-site/index.html?db=../silmaril-lean/nodoc.sqlite#/summary`);
+  await oversized.waitForFunction(() => window.explore?.ready && !window.explore.busy && document.querySelector(".project-facts .fact-item"), null, { timeout: 60000 });
+  const oversizedFact = await oversized.locator(".project-facts .fact-item").first().innerText();
+  assert.match(oversizedFact, /^Problems\s+(\d[\d,]*)\s+use Problems & SQL \(above index limit\)/);
+  assert.ok(Number(/^Problems\s+(\d[\d,]*)/.exec(oversizedFact)[1].replace(/,/g, "")) > 3, oversizedFact);
+  await oversized.close();
   await desktop.click("#help-btn");
   await desktop.waitForSelector("dialog.dlg[open]");
   assert.equal(await desktop.locator("dialog.dlg [data-project-help]").count(), 0);

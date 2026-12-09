@@ -1,0 +1,16 @@
+type ft0 = fn() -> i32;
+type k0 = cont ft0;
+type ft1 = fn(i32) -> i32;
+type k1 = cont ft1;
+rec {
+  type fsw = fn(&k2) -> i32;
+  type k2 = cont fsw;
+}
+tag yield(i32) -> i32;
+tag myexn(i32);
+tag e0();
+tag sw() -> i32;
+fn trailing(x: i32) -> i32 { 'h: do i32 { x; throw e0(); } }
+fn dead(x: i32) -> i32 { 'h: do i32 { throw e0(); x; } }
+fn handler_diverges(k: i32) -> i32 { try_legacy i32 { k; } catch { myexn => { throw e0(); } } }
+fn inferred(x: i32) -> i32 { try { x; } catch []; }

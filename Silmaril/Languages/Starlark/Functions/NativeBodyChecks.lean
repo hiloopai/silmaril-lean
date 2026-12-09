@@ -20,7 +20,7 @@ private def program : Program :=
   let parameter : Binding := ⟨.local, "n"⟩
   #[⟨{ positional := [⟨parameter, none⟩] }, [], [⟨events, events⟩],
     .seq (.total (.atomic (.eval (.append (read events) (read parameter)))))
-      (.returnExpr (.atom (read parameter)))⟩]
+      (.returnExpr (.atom (read parameter))), none, false⟩]
 
 private def visit (value : Int) : Lowering.Expr :=
   .callPos (.atom (read mark)) [.atom (int value)]

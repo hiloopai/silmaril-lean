@@ -1,0 +1,11 @@
+# commit dc8c978dc5; Lean (version 4.37.0-nightly-2026-11-05, x86_64-unknown-linux-gnu, commit 67dafde474fbaf278d6d7f822068549bf6e532fa, Release); Linux x86_64; 18 cpus; AuthenticAMD family 25 model 17 (unknown)
+group	case	mode	median_ms	min_ms	heartbeats_k	runs_ms
+setup	Wide.scatter/spread 1 chunks (transpose only)	decide	0.486480	0.462040	5	[0.889370,
+setup	Wide.scatter/spread 4 chunks (transpose only)	decide	1.245770	1.218389	8	[1.549780,
+setup	Wide.scatter/spread 16 chunks (transpose only)	decide	7.407119	7.320829	21	[25.635966,
+setup	Wide.scatter/spread 64 chunks (transpose only)	decide	75.500920	70.280499	78	[319.307957,
+setup	Wide.scatter/spread 2 CVs (transpose only)	decide	0.277060	0.259340	3	[0.413580,
+setup	Wide.scatter/spread 4 CVs (transpose only)	decide	0.356510	0.336910	4	[0.593450,
+setup	Wide.scatter/spread 16 CVs (transpose only)	decide	1.132149	1.030300	12	[1.249190,
+setup	Wide.scatter/spread 64 CVs (transpose only)	decide	3.961249	3.939849	52	[4.437289,
+setup	Wide.scatter/spread 256 CVs (transpose only)	decide	44.947723	44.683893	231	[48.100953,

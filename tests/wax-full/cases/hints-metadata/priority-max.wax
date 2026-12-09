@@ -1,0 +1,4 @@
+// The largest u32 priority value is accepted.
+#[export = "f"]
+#[priority = 4294967295]
+fn f() {}

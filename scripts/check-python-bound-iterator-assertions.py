@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Check bound tuple iterator calls in module assertions against CPython."""
+"""Compare bound iterator calls and checked exception context with CPython."""
 
 import argparse
 import json
@@ -29,9 +29,41 @@ private def boundPinCheck (source : Source.Module) : Bool :=
   verifyIteratorIn boundPinSeed source .normal
     [("iter", .ok (.tupleIterator ⟨1⟩)), ("x.__next__", .ok (.int 5)),
      ("x.__next__", .ok (.int 6)), ("x.__next__", thrown stop)] 4
-    [.tupleIteratorData []] [("x", .tupleIterator ⟨1⟩), ("y", .int 6), ("z", .int 7)] ["e"]
+    [.tupleIteratorData [], .exceptionInstance (.unchainedStopIteration ⟨2⟩)]
+    [("x", .tupleIterator ⟨1⟩), ("y", .int 6), ("z", .int 7)] ["e"]
 
-private def fixedPrefix (source : Source.Module) : Bool := Id.run do
+private def contextSpace (placement : Seeded.SeedPlacement) : Namespace :=
+  let space := boundPinSeed placement
+  match placement with
+  | .builtin => { space with builtins := ("RuntimeError", .exceptionClass .runtimeError) :: space.builtins }
+  | .preamble => space.bindGlobal "RuntimeError" (.exceptionClass .runtimeError)
+
+private def witnessed : Core.Closure.ExceptionInstance := .unchainedStopIteration ⟨2⟩
+
+open Core.Closure in
+#guard match Executor.readValueAttribute startingHeap (.exceptionInstance (.empty .stopIteration)) "__context__" with
+  | .error .unsupportedExceptionContext => true
+  | _ => false
+
+open Core.Closure in
+#guard match Executor.readValueAttribute startingHeap (.exceptionInstance (.unchainedStopIteration ⟨0⟩)) "__context__" with
+  | .error .unsupportedExceptionContext => true
+  | _ => false
+
+private def untrackedRejected (source : Source.Module) : Bool := Id.run do
+  let .ok compiled := compile source | return false
+  return [Seeded.SeedPlacement.builtin, .preamble].all fun placement => Id.run do
+    let space := contextSpace placement
+    let (_, ordinary) := runPrefix compiled.table 512 (.ready (Seeded.callbackSession space startingHeap) compiled.instructions)
+    let .finished reached (.executorFault .unsupportedExceptionContext) := ordinary | return false
+    let seeded := Seeded.run space compiled startingHeap
+    return seeded.completion == .error .unsupported && reached.heap.next == startingHeap.next &&
+      seeded.heap.next == startingHeap.next && (reached.globals "e").isNone &&
+      (seeded.residual.lookupGlobal "e").isNone &&
+      (reached.globals "saved").map Seeded.seededValue == some (.exceptionInstance (.empty .stopIteration)) &&
+      seeded.residual.lookupGlobal "saved" == some (.exceptionInstance (.empty .stopIteration))
+
+private def fixedBoundPin (source : Source.Module) : Bool := Id.run do
   let .ok compiled := compile source | return false
   let (_, state) := runPrefix compiled.table 512 (.ready (seed .empty) compiled.instructions)
   let .finished ordinary (.raised (.nameError "StopIteration")) := state | return false
@@ -48,10 +80,10 @@ open Core.Closure in
 """
 
 
-def execute(source, preamble, *, pin=False):
+def execute(source, preamble, *, pin=False, exception_object=False):
     supplied = {"iter": iter, "StopIteration": StopIteration}
     if not pin:
-        supplied.update(next=next, AssertionError=AssertionError)
+        supplied.update(next=next, AssertionError=AssertionError, RuntimeError=RuntimeError)
     env = {"__builtins__": {}}
     (env if preamble else env["__builtins__"]).update(supplied)
     filename = "<bound iterator assertions>"
@@ -82,7 +114,7 @@ def execute(source, preamble, *, pin=False):
     try:
         exec(compile(source, filename, "exec", dont_inherit=True, optimize=0), env)
     except Exception as caught:
-        outcome = (type(caught), caught.args)
+        outcome = caught if exception_object else (type(caught), caught.args)
     else:
         outcome = None
     finally:
@@ -103,12 +135,84 @@ def pin_cases(upstream):
             outcome, scope, calls, errors, contexts = execute(source, preamble, pin=True)
             assert outcome is None and "e" not in scope and (scope["y"], scope["z"]) == (6, 7)
             assert calls == ["iter", "__next__", "__next__", "__next__"]
-            assert errors == [(6, StopIteration, ())]
+            assert errors == [(6, StopIteration, ())] and list(scope["x"]) == []
             if source == raw:
                 assert (10, None) in contexts
-    yield raw, "#guard !(compile pythonSource).isOk"
-    yield prefix, "#guard boundPinCheck pythonSource\n#guard fixedPrefix pythonSource"
+    yield raw, "#guard boundPinCheck pythonSource\n#guard fixedBoundPin pythonSource"
+    yield prefix, "#guard boundPinCheck pythonSource\n#guard fixedBoundPin pythonSource"
     yield derivative, "#guard boundPinCheck pythonSource"
+
+
+def context_controls():
+    reraise = dedent("""
+        x = iter((5,))
+        try:
+            assert x.__next__() == 5
+            assert x.__next__() and False
+        except StopIteration as e:
+            saved = e
+            assert saved.__context__ is None
+            raise
+        finally:
+            cleaned = 1
+        """)
+    for preamble in (False, True):
+        raised, scope, calls, _, _ = execute(reraise, preamble, exception_object=True)
+        assert type(raised) is StopIteration and raised is scope["saved"] and raised.__context__ is None
+        assert "e" not in scope and scope["cleaned"] == 1 and list(scope["x"]) == []
+        assert calls == ["iter", "__next__", "__next__"]
+    yield reraise, """
+#guard verifyIteratorIn contextSpace pythonSource (.raised (.raisedInstance witnessed))
+  [("iter", .ok (.tupleIterator ⟨1⟩)), ("x.__next__", .ok (.int 5)), ("x.__next__", thrown stop)] 3
+  [.tupleIteratorData [], .exceptionInstance witnessed]
+  [("saved", .exceptionInstance witnessed), ("cleaned", .int 1)] ["e"]
+"""
+
+    inactive = dedent("""
+        try:
+            raise
+        except RuntimeError as e:
+            saved = e
+        """)
+    for preamble in (False, True):
+        raised, scope, calls, _, _ = execute(inactive, preamble, exception_object=True)
+        assert raised is None and calls == [] and "e" not in scope
+        assert type(scope["saved"]) is RuntimeError and str(scope["saved"]) == "No active exception to reraise"
+        assert scope["saved"].__context__ is None
+    yield inactive, """
+#guard verifyIteratorIn contextSpace pythonSource .normal [] 0 []
+  [("saved", .exceptionInstance (.message .runtimeError (Core.Text.ofString "No active exception to reraise")))] ["e"]
+"""
+
+    untracked = dedent("""
+        try:
+            raise StopIteration()
+        except StopIteration as e:
+            saved = e
+            assert e.__context__ is None
+        """)
+    for preamble in (False, True):
+        raised, scope, _, _, _ = execute(untracked, preamble, exception_object=True)
+        assert raised is None and scope["saved"].__context__ is None and "e" not in scope
+    yield untracked, "#guard untrackedRejected pythonSource"
+
+    nested = dedent("""
+        x = iter(())
+        try:
+            assert x.__next__() and False
+        except StopIteration as e:
+            outer = e
+            try:
+                assert x.__next__() and False
+            except StopIteration as nested:
+                newer = nested
+                assert nested.__context__ is outer
+        """)
+    for preamble in (False, True):
+        raised, scope, calls, _, _ = execute(nested, preamble, exception_object=True)
+        assert raised is None and calls == ["iter", "__next__", "__next__"]
+        assert scope["newer"].__context__ is scope["outer"] and "e" not in scope and "nested" not in scope
+    yield nested, "#guard !(compile pythonSource).isOk"
 
 
 def controls():
@@ -221,16 +325,15 @@ def main():
     assert sys.version_info[:3] == (3, 13, 5)
     assert subprocess.check_output(["git", "-C", str(args.upstream), "rev-parse", "HEAD"],
                                    text=True).strip() == STOCK["SUITE"]["UPSTREAM_REVISION"]
-    cases = list(controls())
+    cases = [*controls(), *context_controls()]
     finite = "Silmaril.Languages.Python.Core.Closure.Finite.Executor.Defs"
     imports = (*STOCK["IMPORTS"], f"import {finite}", f"meta import {finite}")
     with tempfile.TemporaryDirectory() as temporary:
         fixture = Path(temporary) / "Fixture.py"
         STOCK["INTAKE"]["check_lean_batch"](fixture, fixture.with_suffix(".lean"),
                                             [*pin_cases(args.upstream), *cases], LEAN, extra_imports=imports)
-    print(json.dumps({"cpython": "3.13.5", "pin": PIN, "sha256": SHA, "checked_prefix_through": 9,
-                      "whole_pin_cpython": "normal", "whole_pin_admitted": False,
-                      "remaining_cutoff": "line 10: e.__context__ is None",
+    print(json.dumps({"cpython": "3.13.5", "pin": PIN, "sha256": SHA, "whole_pin_cpython": "normal", "whole_pin_admitted": True,
+                      "checked_through": 11,
                       "supplemental_placements": ["builtin", "preamble"], "controls": len(cases)}))
 
 

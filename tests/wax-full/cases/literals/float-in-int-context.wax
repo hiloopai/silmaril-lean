@@ -1,0 +1,2 @@
+// A float literal is never an integer.
+#[export = "f"] fn f() -> i32 { 1.0; }

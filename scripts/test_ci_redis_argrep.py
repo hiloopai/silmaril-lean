@@ -105,7 +105,7 @@ class RedisArgrepTests(unittest.TestCase):
     def test_selected_failure_blocks_aggregate_result(self):
         # Run the literal shell block in CI with synthetic GitHub needs data.
         workflow = (WORKFLOWS / "ci.yml").read_text()
-        result_job = workflow.split("\n  result:\n", 1)[1].split("\n  time-budget:\n", 1)[0]
+        result_job = re.split(r"(?m)^  \S", workflow.split("\n  result:\n", 1)[1], maxsplit=1)[0]
         needs = re.search(r"(?m)^    needs: \[([^\n]+)\]$", result_job)[1].split(", ")
         gate = textwrap.dedent(result_job.split("\n        run: |\n", 1)[1])
         self.assertIn("redis-argrep", needs)
@@ -146,6 +146,7 @@ class RedisArgrepTests(unittest.TestCase):
         cases = [([path], True, [TARGET]) for path in declared]
         cases += [
             ([UNKNOWN], False, FULL),
+            ([UNKNOWN_PROBE_INPUT], False, FULL),
             ([PROBE, PROOF, UNKNOWN], True, FULL),
             ([PROBE, UNKNOWN_PROBE_INPUT], True, FULL),
         ]
@@ -159,5 +160,7 @@ class RedisArgrepTests(unittest.TestCase):
                     "INPUT_BASE": "HEAD", "INPUT_FILTERS": filter_file, "GITHUB_OUTPUT": str(output),
                 })
                 self.assertRegex(output.read_text(), rf"(?m)^redis-argrep<<[^\n]+\n{str(selected).lower()}$")
+                if not selected:
+                    self.assertRegex(output.read_text(), r"(?m)^lean<<[^\n]+\ntrue$")
                 self.assertEqual(self.scope(selected), targets)
                 self.command("git", "restore", "--", *paths)

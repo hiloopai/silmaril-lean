@@ -1,0 +1,5 @@
+// Rejects table.init of a funcref table from an externref segment.
+table t: &?func [1];
+elem e: &?extern = [null];
+#[export = "f"]
+fn f() { t.init(e, 0, 0, 1); }

@@ -1,0 +1,5 @@
+// Writing an element of an immutable array type is rejected.
+type ints = [i32];
+
+#[export = "f"]
+fn f(a: &ints) { a[0] = 1; }

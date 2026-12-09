@@ -1,0 +1,172 @@
+diff --git a/backend/bmc/bmc_incremental.ml b/backend/bmc/bmc_incremental.ml
+index 54cb5f1..d608516 100644
+--- a/backend/bmc/bmc_incremental.ml
++++ b/backend/bmc/bmc_incremental.ml
+@@ -4855,9 +4855,11 @@ module BmcConcActions = struct
+                             (aid_of_bmcaction action) action) actions >>
+     return actions
+
+-  let rec do_actions_e (Expr(annots, expr_) as expr)
++  let rec do_actions_e observe path (Expr(annots, expr_) as expr)
+                        : (bmc_action list) eff =
+     let uid = get_id_expr expr in
++    let descend i = do_actions_e observe (Option.map (fun p -> i :: p) path) in
++    let descend_list es = mapM (fun (i,e) -> descend i e) (List.mapi (fun i e -> (i,e)) es) in
+     (match expr_ with
+     | Epure pe ->
+         return []
+@@ -4879,20 +4881,22 @@ module BmcConcActions = struct
+     | Ememop (memop, _) ->
+         failwith (sprintf "TODO: support %s"
+                           (pp_to_string (Pp_mem.pp_memop memop)))
+-    | Eaction (Paction(pol, action)) ->
++    | Eaction (Paction(pol, Action (loc, _, op))) ->
+         get_action uid >>= fun interm_action ->
+-        intermediate_to_bmc_actions interm_action pol uid
++        intermediate_to_bmc_actions interm_action pol uid >>= fun emitted ->
++        observe path uid loc op interm_action emitted;
++        return emitted
+     | Ecase (pe, cases) ->
+-        mapM do_actions_e (List.map snd cases) >>= fun case_actions ->
++        descend_list (List.map snd cases) >>= fun case_actions ->
+         get_case_guards uid            >>= fun case_guards ->
+         return (List.concat (
+           List.map2 (fun guard actions -> List.map (guard_action guard) actions)
+                     case_guards case_actions))
+     | Elet (pat, pe, e) ->
+-        do_actions_e e
++        do_actions_e observe None e
+     | Eif (cond, e1, e2) ->
+-        do_actions_e e1 >>= fun e1_actions ->
+-        do_actions_e e2 >>= fun e2_actions ->
++        descend 0 e1 >>= fun e1_actions ->
++        descend 1 e2 >>= fun e2_actions ->
+         (* TODO: do this more nicely *)
+         get_case_guards uid >>= fun guards ->
+         let (guard1, guard2) = (
+@@ -4903,37 +4907,39 @@ module BmcConcActions = struct
+                 (List.map (guard_action guard2) e2_actions))
+     | Eccall _ ->
+         get_inline_expr uid >>= fun inline_expr ->
+-        do_actions_e inline_expr
++        do_actions_e observe None inline_expr
+     | Eproc _       -> assert false
+     | Eunseq es ->
+-        mapM do_actions_e es >>= fun es_actions ->
++        descend_list es >>= fun es_actions ->
+         return (List.concat es_actions)
+     | Ewseq (pat, e1, e2) (* fall through *)
+     | Esseq (pat, e1, e2) ->
+-        do_actions_e e1 >>= fun e1_actions ->
+-        do_actions_e e2 >>= fun e2_actions ->
++        descend 0 e1 >>= fun e1_actions ->
++        descend 1 e2 >>= fun e2_actions ->
+         get_drop_cont (get_id_expr e1) >>= fun e1_drop_cont ->
+         let e2_guard = mk_not e1_drop_cont in
+         return (e1_actions @ (List.map (guard_action e2_guard) e2_actions))
+     | Ebound e ->
+-        do_actions_e e
++        descend 0 e
+     | End es ->
+-        mapM do_actions_e es        >>= fun es_actions ->
++        descend_list es >>= fun es_actions ->
+         get_case_guards uid >>= fun es_guards ->
+         return (List.concat (
+           List.map2 (fun guard actions -> List.map (guard_action guard) actions)
+                     es_guards es_actions))
+-    | Esave _       (* fall through *)
+-    | Erun _        ->
++    | Esave _ ->
+         get_inline_expr uid >>= fun inline_expr ->
+-        do_actions_e inline_expr
++        descend 0 inline_expr
++    | Erun _ ->
++        get_inline_expr uid >>= fun inline_expr ->
++        do_actions_e observe None inline_expr
+     | Epar elist ->
+         get_tid >>= fun old_tid ->
+         mapM (fun e ->
+           get_fresh_tid >>= fun tid ->
+           put_tid tid   >>
+           add_parent_tid tid old_tid >>
+-          do_actions_e e) elist >>= fun elist_actions ->
++          do_actions_e observe None e) elist >>= fun elist_actions ->
+         put_tid old_tid >>
+         return (List.concat elist_actions)
+     | Eannot _ | Eexcluded _ | Ewait _ ->
+@@ -4943,9 +4949,9 @@ module BmcConcActions = struct
+     add_aids_to_bmc_actions uid aids >>
+     return actions
+
+-  let do_actions_globs(gname, glb) =
++  let do_actions_globs observe (gname, glb) =
+     match glb with
+-    | GlobalDef(_, e) -> do_actions_e e
++    | GlobalDef(_, e) -> do_actions_e (observe "global" gname) (Some []) e
+     | GlobalDecl _ -> return []
+
+   let do_actions_param ((sym,cbt): (sym_ty * core_base_type))
+@@ -5569,16 +5575,53 @@ module BmcConcActions = struct
+       let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
+       Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out text)
+
++  (* The callback is attached to the leaf call that emits rows, not to the
++     transitive uid-to-aids table (which also contains all enclosing scopes). *)
++  let provenance path =
++    let open Typed_profile_export in
++    let seen = Hashtbl.create 8 in
++    let reject what = failwith ("skeleton provenance v1: " ^ what) in
++    let observe scope root effect_path uid l op intermediate emitted = match path with
++      | None -> ()
++      | Some _ ->
++        let tag = match op, intermediate with
++          | Create _, BmcZ3.ICreate _ -> "from-create"
++          | Store0 _, BmcZ3.IStore _ -> "store"
++          | Load0 _, BmcZ3.ILoad _ -> "load"
++          | _ -> reject "unsupported action origin" in
++        let a = match emitted with [a] -> a | _ -> reject "expected one emission" in
++        let aid = aid_of_bmcaction a in
++        if Hashtbl.mem seen aid then reject "duplicate emission id";
++        let effect_path = match effect_path with
++          | Some p -> List.rev p
++          | None -> reject "emission under unsupported traversal" in
++        Hashtbl.add seen aid (node "site" [nat aid; nat uid; leaf scope; sym root;
++          list nat effect_path; leaf tag; loc l]) in
++    let capture actions = match path with
++      | None -> ()
++      | Some path ->
++        if Hashtbl.length seen <> List.length actions then reject "emission coverage";
++        let sites = List.map (fun a ->
++          match Hashtbl.find_opt seen (aid_of_bmcaction a) with
++          | Some s -> s | None -> reject "row without a source action") actions in
++        let text = node "$bmc_skeleton_provenance" [nat 1;
++          str "b3e11ea334e95359907d4abf9194f0e7fedc6c6a"; list (fun x -> x) sites] ^ "\n" in
++        if String.length text > 128 * 1024 then reject "size";
++        let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
++        Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out text) in
++    (observe, capture)
++
+   let do_file (file: unit typed_file) (fn_to_check: sym_ty)
+               : (preexec * Expr.expr list * bmc_vc list * 't option) eff =
+-    mapM do_actions_globs file.globs >>= fun globs_actions ->
++    let observe, capture = provenance (Sys.getenv_opt "SILMARIL_BMC_PROVENANCE_V1") in
++    mapM (do_actions_globs observe) file.globs >>= fun globs_actions ->
+     mapM do_po_globs file.globs      >>= fun globs_po ->
+     mapM do_taint_globs file.globs   >>
+
+     (match Pmap.lookup fn_to_check file.funs with
+      | Some (Proc(annot, _, bTy, params, e)) ->
+          do_actions_params params fn_to_check >>= fun actions_params ->
+-         do_actions_e e >>= fun actions ->
++         do_actions_e (observe "reader" fn_to_check) (Some []) e >>= fun actions ->
+          do_taint_e e   >>= fun (_, deps) ->
+          do_po_e e      >>= fun po ->
+          return (actions @ actions_params,
+@@ -5594,6 +5637,7 @@ module BmcConcActions = struct
+     get_assertions >>= fun assertions ->
+     mk_preexec actions po fn_deps >>= fun preexec ->
+     capture_skeleton fn_to_check actions po fn_deps preexec;
++    capture actions;
+     bmc_debug_print 6 (pp_preexec preexec);
+
+     (* TODO *)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check pinned sequence denotations, BoundedQueue safety, SelectSeq and CASE."""
+"""Check pinned sequence denotations, BoundedQueue safety and its proof tree, SelectSeq and CASE."""
 
 import os
 from pathlib import Path
@@ -30,7 +30,8 @@ def main():
          "+Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms",
          "+Silmaril.Logic.Temporal.TLA.DataElab.Sequences.SelectSeq.Thms",
          "+Silmaril.Logic.Temporal.TLA.DataElab.Tagged.Thms",
-         "+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms"],
+         "+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms",
+         "+Silmaril.Logic.Temporal.TLA.ProofFrontEnd.TemporalInvariant.Thms"],
         cwd=ROOT,
         check=True,
     )

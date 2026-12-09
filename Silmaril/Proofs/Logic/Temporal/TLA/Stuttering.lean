@@ -236,6 +236,15 @@ theorem hide_map_iff {T : Type w} (f : T → S) {p : Behavior (S × V) → Prop}
       rw [mapped]
       exact (hp (stutter_retime τ t)).mp hτ
 
+/-- The universal dual of `hide_map_iff`, through the negated operand. -/
+theorem forall_hide_map_iff {T : Type w} (f : T → S) {p : Behavior (S × V) → Prop}
+    (hp : StutterInvariant p) (σ : Behavior T) :
+    (∀ τ : Behavior (T × V), StutterEquiv σ (τ.map Prod.fst) → p (τ.map fun z => (f z.1, z.2))) ↔
+      ∀ τ : Behavior (S × V), StutterEquiv (σ.map f) (τ.map Prod.fst) → p τ := by
+  classical
+  have h := not_congr (hide_map_iff f (p := fun τ => ¬ p τ) (fun _ _ e => not_congr (hp e)) σ)
+  simpa only [hide, not_exists, not_and, Classical.not_not] using h
+
 /-- Lamport's full-state, two-witness clause for hiding on product states. -/
 theorem hide_iff_lamport {p : Behavior (S × V) → Prop} (hp : StutterInvariant p)
     (σ : Behavior (S × V)) :

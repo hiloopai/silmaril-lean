@@ -1,0 +1,227 @@
+title = "Locals and globals"
+scope = "Local `let` bindings (annotated, inferred, defaulted, destructured), shadowing and scope, assignment forms (`=`, `:=`, compound, `_ =`), holes, and const/mutable/imported/exported globals."
+
+[[case]]
+file = "let_forms.wax"
+expect = "accept"
+covers = ["let", "let-annotation", "let-inference", "type-ascription"]
+note = "Locals with annotation only, initializer only, and both; literal defaults i32/f64."
+
+[[case]]
+file = "default_init.wax"
+expect = "accept"
+covers = ["let", "default-init", "nullable-ref"]
+note = "Uninitialised numeric, v128 and nullable reference locals are defaultable."
+
+[[case]]
+file = "nonnull_init.wax"
+expect = "accept"
+covers = ["let", "non-null-ref", "local-init"]
+note = "Non-null reference locals are accepted when initialised before use, by initializer or by assignment."
+
+[[case]]
+file = "destructure.wax"
+expect = "accept"
+covers = ["let-destructure", "multi-value", "discard"]
+note = "Multi-value let binds call results left to right, with annotations and `_` components."
+
+[[case]]
+file = "assign_tee.wax"
+expect = "accept"
+covers = ["assign", "assign-tee"]
+note = "`=` lowers to local.set and `:=` to local.tee, usable inside an expression."
+
+[[case]]
+file = "compound_assign.wax"
+expect = "accept"
+covers = ["compound-assign", "global-assign"]
+note = "All fourteen compound assignment operators on i32, plus i64/f32/f64 locals and a mutable global."
+
+[[case]]
+file = "discard.wax"
+expect = "accept"
+covers = ["discard", "drop"]
+note = "`_ = e` and `_: t = e` evaluate and drop a value."
+
+[[case]]
+file = "globals.wax"
+expect = "accept"
+covers = ["const-global", "mut-global", "import-global", "export-global", "global-inference"]
+note = "Const and mutable globals, an inferred global type, imported const/mutable globals and exported globals."
+
+[[case]]
+file = "shadowing.wax"
+expect = "accept"
+covers = ["shadowing", "scope", "block-scope"]
+note = "A local shadows a global of the same name; redeclaration and inner-block declarations shadow earlier locals."
+
+[[case]]
+file = "holes.wax"
+expect = "accept"
+covers = ["holes", "operand-stack"]
+note = "Two holes consume the values pushed by two preceding statements, in order."
+
+[[case]]
+file = "reject_assign_const.wax"
+expect = "reject"
+covers = ["const-global", "assign"]
+error = "This global is immutable and cannot be assigned."
+note = "Assigning a const global is rejected."
+
+[[case]]
+file = "reject_assign_imported_const.wax"
+expect = "reject"
+covers = ["import-global", "assign"]
+error = "This global is immutable and cannot be assigned."
+note = "Assigning an imported immutable global is rejected."
+
+[[case]]
+file = "reject_tee_global.wax"
+expect = "reject"
+covers = ["assign-tee", "mut-global"]
+error = "'g' cannot be assigned."
+note = "`:=` on a (mutable) global is rejected since Wasm has no global.tee."
+
+[[case]]
+file = "reject_unbound.wax"
+expect = "reject"
+covers = ["scope", "unbound-name"]
+error = "The variable 'y' is not bound."
+note = "Use of an undeclared name is rejected."
+
+[[case]]
+file = "reject_out_of_scope.wax"
+expect = "reject"
+covers = ["block-scope", "unbound-name"]
+error = "The variable 'inner' is not bound."
+note = "A block-local name is out of scope after the block."
+
+[[case]]
+file = "reject_init_mismatch.wax"
+expect = "reject"
+covers = ["let-annotation", "type-mismatch"]
+error = "This expression has type 'i64' but is expected to have type 'i32'."
+note = "An initializer must agree with the local's annotation."
+
+[[case]]
+file = "reject_assign_mismatch.wax"
+expect = "reject"
+covers = ["assign", "type-mismatch"]
+error = "This expression has type 'i64' but is expected to have type 'i32'."
+note = "Assignment of a value of the wrong type is rejected."
+
+[[case]]
+file = "reject_nonnull_uninit.wax"
+expect = "reject"
+covers = ["non-null-ref", "local-init"]
+error = "The local variable 'p' has not been initialized."
+note = "A non-defaultable (non-null reference) local read before initialisation is rejected."
+
+[[case]]
+file = "reject_nonnull_branch_init.wax"
+expect = "reject"
+covers = ["non-null-ref", "local-init"]
+error = "The local variable 'p' has not been initialized."
+note = "Initialisation inside both branches of an if does not reach past it, as in Wasm's local-initialisation rule."
+
+[[case]]
+file = "reject_compound_float_s.wax"
+expect = "reject"
+covers = ["compound-assign", "type-mismatch"]
+error = "This operator cannot be applied to operands of types 'f64'"
+note = "The signed-division compound assignment `/s=` does not apply to floats."
+
+[[case]]
+file = "reject_destructure_arity.wax"
+expect = "reject"
+covers = ["let-destructure", "multi-value"]
+error = "This instruction provides 2 value(s) but 3 was/were expected."
+note = "Destructuring more names than the initializer provides is rejected."
+
+[[case]]
+file = "reject_global_nonconst_init.wax"
+expect = "reject"
+covers = ["const-global", "const-expr"]
+error = "Only constant expressions are allowed here."
+note = "A global initializer that calls a function is not a constant expression."
+
+[[case]]
+file = "crash_let_untyped.wax"
+expect = "crash"
+intended = "reject"
+error = 'Invalid_argument("option is None")'
+covers = ["let", "reference-crash"]
+note = "let x; with neither type nor initializer: the reference exits 125 with an internal error where a type error is due; a candidate must reject it."
+
+[[case]]
+file = "assign_holes.wax"
+expect = "accept"
+covers = ["holes", "assign", "compound-assign", "global-assign"]
+note = "Holes in plain assignments (bare, ascribed, first operand of the value) take earlier values; hole-free compound assignments to a local and a global."
+
+[[case]]
+file = "reject_compound_hole.wax"
+expect = "reject"
+error = "occurs before a hole"
+covers = ["holes", "compound-assign"]
+note = "`x -= _`: the compound assignment reads `x` before the hole, so the hole would take the value below it; rejected at `x`."
+
+[[case]]
+file = "reject_compound_hole_global.wax"
+expect = "reject"
+error = "occurs before a hole"
+covers = ["holes", "compound-assign", "global-assign"]
+note = "`g -= _` on a mutable global: rejected at `g` like the local form."
+
+[[case]]
+file = "reject_compound_hole_nested.wax"
+expect = "reject"
+error = "occurs before a hole"
+covers = ["holes", "compound-assign"]
+note = "`x *= _ + 1`: a hole nested in the right-hand side is below the target's read."
+
+[[case]]
+file = "reject_compound_hole_ascribed.wax"
+expect = "reject"
+error = "occurs before a hole"
+covers = ["holes", "compound-assign", "type-ascription"]
+note = "`x <<= (_ : i32)`: an ascribed hole is rejected like a bare one."
+
+[[case]]
+file = "compound_hole_block.wax"
+expect = "accept"
+covers = ["holes", "compound-assign", "block"]
+note = "A compound assignment whose right-hand side is a block with its own holes: they take the block's own values, so the target read before the block does not make them out of order."
+
+[[case]]
+file = "call_callee_after_args.wax"
+expect = "accept"
+covers = ["non-null", "local-init", "call-ref", "assign-tee"]
+note = "A call_ref callee reads a local its argument tees (direct and nested call): the callee is emitted after the arguments."
+
+[[case]]
+file = "reject_call_callee_write.wax"
+expect = "reject"
+error = "has not been initialized"
+covers = ["non-null", "local-init", "call-ref", "assign-tee"]
+note = "A tee in the callee is not visible to the arguments, which run first."
+
+[[case]]
+file = "reject_call_arg_order.wax"
+expect = "reject"
+error = "has not been initialized"
+covers = ["non-null", "local-init", "call-ref"]
+note = "An argument cannot read a local a later argument initializes."
+
+[[case]]
+file = "call_indirect_index_after_args.wax"
+expect = "accept"
+covers = ["non-null", "local-init", "call-indirect", "assign-tee"]
+note = "A call_indirect table index reads a local its argument tees: the index is emitted after the arguments."
+
+[[case]]
+file = "reject_call_indirect_index_write.wax"
+expect = "reject"
+error = "has not been initialized"
+covers = ["non-null", "local-init", "call-indirect", "assign-tee"]
+note = "A tee in the table index is not visible to the arguments, which run first."

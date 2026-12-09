@@ -1,0 +1,5 @@
+// A continuation type must wrap a function type, not a struct type.
+type s = { x: i32 };
+type k = cont s;
+#[export = "f"]
+fn f() {}

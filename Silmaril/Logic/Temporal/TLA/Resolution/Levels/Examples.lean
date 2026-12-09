@@ -172,6 +172,28 @@ private def importedAssumption (instantiate : Bool) : Bool := Id.run do
 #guard failsAt "VARIABLE v\nP == {[]v}" [.unit 1, .body, .operand 0] [.unit 1, .body, .operand 0]
   (.atMost (.fixed .temporal) .action)
 
+-- Pinned SANY gives `\cdot` level 2 with operand ceilings 2 and weights 0.
+#guard match checkText "VARIABLE v\nC == TRUE \\cdot TRUE\nA == (v' = v) \\cdot v\n\
+    E == ENABLED ((v' = v) \\cdot (v' = v))" with
+  | some (.ok result) => bodyHas result 1 .action && bodyHas result 2 .action && bodyHas result 3 .state
+  | _ => false
+#guard failsAt "VARIABLE v\nP == ([]v) \\cdot (v' = v)" [.unit 1, .body, .operand 0]
+  [.unit 1, .body, .operand 0] (.atMost (.fixed .temporal) .action)
+#guard failsAt "VARIABLE v\nP == ((v' = v) \\cdot (v' = v))'" [.unit 1, .body, .operand 0]
+  [.unit 1, .body, .operand 0] (.atMost (.fixed .action) .state)
+#guard failsAt "VARIABLE v\nP == []((v' = v) \\cdot (v' = v))" [.unit 1, .body, .operand 0]
+  [.unit 1, .body, .operand 0] (.nonAction (.fixed .action))
+
+-- Pinned SANY gives `-+->` level 3 with operand ceilings 3 and weights 0, like `~>`,
+-- and rejects an action-level operand on either side.
+#guard match checkText "VARIABLE v\nC == TRUE -+-> TRUE\nG == v -+-> []v\nU == TRUE ⇸ v" with
+  | some (.ok checked) => [1, 2, 3].all fun unit => bodyHas checked unit .temporal
+  | _ => false
+#guard failsAt "VARIABLE v\nP == (v' = v) -+-> v" [.unit 1, .body, .operand 0]
+  [.unit 1, .body, .operand 0] (.nonAction (.fixed .action))
+#guard failsAt "VARIABLE v\nP == v -+-> (v' = v)" [.unit 1, .body, .operand 1]
+  [.unit 1, .body, .operand 1] (.nonAction (.fixed .action))
+
 #guard match checkText
     "VARIABLE v\nA == ENABLED (v' = v)\nB == UNCHANGED v\nC == <><<v' = v>>_v\n\
      D == \\E q \\in {v}: []TRUE" with

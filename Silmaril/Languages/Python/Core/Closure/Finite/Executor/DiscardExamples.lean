@@ -12,14 +12,15 @@ private abbrev callerLayout : Layout := ⟨1, 1, 0⟩
 private abbrev calleeLayout : Layout := ⟨2, 0, 1⟩
 private def cell : CellId := ⟨0⟩
 private def heap : HeapTable := HeapTable.empty.reserve 1
-private def residual : HeapTable := heap.bind cell (.int 7) (by decide)
+private def residual : HeapTable :=
+  (preparation.allocate heap (.closureTupleData [cell])).bind cell (.int 7) (by decide)
 private def frame : Frame callerLayout := ⟨fun _ => some (.int 41), fun _ => cell, Fin.elim0⟩
 private def observedCell : Slot callerLayout := .owned 0
 private def next : Closure.Executor.Body callerLayout := .ret (.read observedCell)
 private def caller : Call.Saved Continuation := ⟨callerLayout, frame, some (.discard, next)⟩
 private def ref : CodeRef := ⟨17, calleeLayout⟩
 private def selected : Fin calleeLayout.captures → CaptureSlot callerLayout := fun _ => .owned 0
-private def callee : Value := .function (frame.closure ref selected)
+private def callee : Value := .function { frame.closure ref selected with closureTuple := some ⟨1⟩ }
 
 private def code (body : Closure.Executor.Body calleeLayout) : CodeRows :=
   (∅ : CodeRows).insert ref.key

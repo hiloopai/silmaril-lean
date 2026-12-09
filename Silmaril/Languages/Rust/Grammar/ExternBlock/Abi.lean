@@ -29,8 +29,28 @@ private def decodeHexChar (hi lo : Char) : Option Char :=
     some (Char.ofNat value)
   else none
 
-/-- The ordinary payload, including its closing quote. Each escape writes
-exactly two hexadecimal digits and decodes to printable ASCII. -/
+private def abiUnicodeChar (c : Char) : Bool := c.isHexDigit || c == '_'
+
+/-- A printable Unicode escape has one to six digits, with underscores only
+following the first digit. Only printable ASCII results enter the ABI profile. -/
+def ExternAbiUnicodeChar (digits : List Char) (out : Char) : Prop :=
+  let value := (digits.filter Char.isHexDigit).foldl (fun n c => n * 16 + externAbiHexValue c) 0
+  digits.head?.any Char.isHexDigit ∧ digits.all abiUnicodeChar ∧
+    (digits.filter Char.isHexDigit).length ≤ 6 ∧ ExternAbiPrintable value ∧ Char.ofNat value = out
+
+private def decodeUnicodeChar (digits : List Char) : Option Char :=
+  let hex := digits.filter Char.isHexDigit
+  let value := hex.foldl (fun n c => n * 16 + externAbiHexValue c) 0
+  if digits.head?.any Char.isHexDigit && digits.all abiUnicodeChar &&
+      decide (hex.length ≤ 6) && decide (ExternAbiPrintable value) then some (Char.ofNat value)
+  else none
+
+/-- Rust's ASCII whitespace skipped after a string continuation. -/
+def externAbiContinuationSpace (c : Char) : Bool :=
+  c == ' ' || c == '\t' || c == '\n' || c == '\r'
+
+/-- The ordinary payload, including its closing quote. Hexadecimal/Unicode
+escapes emit one printable character; line continuations emit nothing. -/
 inductive ExternAbiOrdinaryPayload : List Char → List Char → Prop where
   | close : ExternAbiOrdinaryPayload ['"'] []
   | plain {c : Char} {written decoded : List Char}
@@ -44,19 +64,48 @@ inductive ExternAbiOrdinaryPayload : List Char → List Char → Prop where
       (digit : ExternAbiHexChar hi lo out) (tail : ExternAbiOrdinaryPayload written decoded) :
       ExternAbiOrdinaryPayload ('\\' :: 'u' :: '{' :: hi :: lo :: '}' :: written) (out :: decoded)
 
+  | unicodeDigits {digits written decoded : List Char} {out : Char}
+      (digit : ExternAbiUnicodeChar digits out) (tail : ExternAbiOrdinaryPayload written decoded) :
+      ExternAbiOrdinaryPayload ('\\' :: 'u' :: '{' :: (digits ++ '}' :: written)) (out :: decoded)
+  | continuation {skipped written decoded : List Char}
+      (spaces : skipped.all externAbiContinuationSpace)
+      (stop : written.head?.any externAbiContinuationSpace = false)
+      (tail : ExternAbiOrdinaryPayload written decoded) :
+      ExternAbiOrdinaryPayload ('\\' :: '\n' :: (skipped ++ written)) decoded
+  | continuationCrLf {skipped written decoded : List Char}
+      (spaces : skipped.all externAbiContinuationSpace)
+      (stop : written.head?.any externAbiContinuationSpace = false)
+      (tail : ExternAbiOrdinaryPayload written decoded) :
+      ExternAbiOrdinaryPayload ('\\' :: '\r' :: '\n' :: (skipped ++ written)) decoded
+
 private def decodeOrdinaryPayload : List Char → Option (List Char)
   | ['"'] => some []
   | '\\' :: 'x' :: hi :: lo :: rest => do
     let c ← decodeHexChar hi lo
     return c :: (← decodeOrdinaryPayload rest)
-  | '\\' :: 'u' :: '{' :: hi :: lo :: '}' :: rest => do
-    let c ← decodeHexChar hi lo
-    return c :: (← decodeOrdinaryPayload rest)
+  | '\\' :: 'u' :: '{' :: input => do
+    match h : input.dropWhile abiUnicodeChar with
+    | '}' :: rest =>
+      have _shorter : ('}' :: rest).length ≤ input.length :=
+        h ▸ (List.dropWhile_suffix (l := input) abiUnicodeChar).length_le
+      let c ← decodeUnicodeChar (input.takeWhile abiUnicodeChar)
+      return c :: (← decodeOrdinaryPayload rest)
+    | _ => none
+  | '\\' :: '\n' :: rest =>
+    have := (List.dropWhile_suffix (l := rest) externAbiContinuationSpace).length_le
+    decodeOrdinaryPayload (rest.dropWhile externAbiContinuationSpace)
+  | '\\' :: '\r' :: '\n' :: rest =>
+    have := (List.dropWhile_suffix (l := rest) externAbiContinuationSpace).length_le
+    decodeOrdinaryPayload (rest.dropWhile externAbiContinuationSpace)
   | c :: rest =>
     if ExternAbiPrintable c.toNat ∧ c ≠ '"' ∧ c ≠ '\\' then
       (decodeOrdinaryPayload rest).map (c :: ·)
     else none
   | [] => none
+termination_by written => written.length
+decreasing_by
+  all_goals simp_wf
+  all_goals (try simp_all only [List.length_cons]); all_goals omega
 
 /-- A raw payload preserves each printable character verbatim, except the
 closing quote, which must be followed by exactly the opening hash count. -/
@@ -101,9 +150,9 @@ private def decodeAbiChars : List Char → Option String
   | 'r' :: rest => (decodeRawOpening 0 rest).map String.ofList
   | _ => none
 
-/-- Decode ordinary printable ASCII, including two-digit `\xNN` and
-`\u{NN}` escapes that produce printable ASCII, or a printable ASCII raw
-payload without interior quotes. The whole spelling must match. -/
+/-- Decode ordinary printable ASCII, printable `\xNN` and `\u{...}` escapes,
+and LF/CRLF continuations, or a printable ASCII raw payload without interior
+quotes. The whole spelling must match. -/
 def decodeExternAbiSpelling (spelling : String) : Option String :=
   decodeAbiChars spelling.toList
 

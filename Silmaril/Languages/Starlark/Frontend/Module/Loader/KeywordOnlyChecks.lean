@@ -74,7 +74,7 @@ private def observeKeyword (wrapper source : String) (defaults : List (String ×
         session.runtime.heap.any (fun cell =>
           match cell.contents with | .binding (some (.scalar (.int 99))) => true | _ => false) then none
     else match error with
-      | .missingArguments [name] => some (.missing name)
+      | .namedMissingArguments _ [name] => some (.missing name)
       | .arity capacity count => some (.positionalOverflow capacity count)
       | _ => none
   | _ => none

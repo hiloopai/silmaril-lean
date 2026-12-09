@@ -1,9 +1,12 @@
 // Written by sil project explore. Store exact, validated ranges across visits.
 "use strict";
 const CACHE = "silmaril-explore-db-pages-v3";
+const pruned = new Map();
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith("silmaril-explore-db-pages-") && k !== CACHE) await caches.delete(k);
+  try {
+    for (const k of await caches.keys()) if (k.startsWith("silmaril-explore-db-pages-") && k !== CACHE) await caches.delete(k);
+  } catch { /* Cache Storage may be unavailable. Claim clients anyway. */ }
   await self.clients.claim();
 })()));
 
@@ -19,6 +22,26 @@ function sourceKey(url) {
   for (const p of ["__sil_v", "__sil_part", "__sil_range"]) u.searchParams.delete(p);
   return u.href;
 }
+
+async function prunePreviousVersions(cache, key, version) {
+  const source = sourceKey(key);
+  const previous = pruned.get(source);
+  if (previous?.version === version) return previous.done;
+  // A version has already been validated against the fetched response. Share
+  // its first pruning pass across concurrent reads and serialize version changes.
+  const done = Promise.resolve(previous?.done).catch(() => {}).then(async () => {
+    for (const k of await cache.keys()) {
+      if (sourceKey(k.url) === source && new URL(k.url).searchParams.get("__sil_v") !== version) await cache.delete(k);
+    }
+  });
+  const current = { version, done };
+  pruned.set(source, current);
+  try { await done; }
+  catch (error) {
+    if (pruned.get(source) === current) pruned.delete(source);
+    throw error;
+  }
+}
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
@@ -30,7 +53,10 @@ self.addEventListener("fetch", (e) => {
   key.searchParams.set("__sil_range", range);
 
   e.respondWith((async () => {
-    const cache = await caches.open(CACHE).catch(() => null);
+    // Immutable release URLs already have HTTP caching. Avoid persisting a
+    // separate Cache Storage entry for every range of every published release.
+    const pinned = /^\/_cas\/releases\/[a-z0-9]+\//.test(key.pathname);
+    const cache = pinned ? null : await caches.open(CACHE).catch(() => null);
     const hit = cache && await cache.match(key.href).catch(() => null);
     if (hit) {
       const h = new Headers(hit.headers);
@@ -59,10 +85,7 @@ self.addEventListener("fetch", (e) => {
           const headers = { "x-content-range": cr[0], "content-type": r.headers.get("content-type") || "application/octet-stream", etag };
           // Cache.put refuses 206 responses. Store as 200 and reconstruct on a hit.
           await cache.put(key.href, new Response(body, { headers }));
-          const source = sourceKey(key);
-          for (const k of await cache.keys()) {
-            if (sourceKey(k.url) === source && new URL(k.url).searchParams.get("__sil_v") !== version) await cache.delete(k);
-          }
+          await prunePreviousVersions(cache, key, version);
         }
       } catch {
         // Quota or cache failures leave the validated network response usable.

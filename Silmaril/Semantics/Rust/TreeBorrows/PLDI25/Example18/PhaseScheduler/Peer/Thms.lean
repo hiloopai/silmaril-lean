@@ -29,11 +29,11 @@ theorem transport_activation {program : Program} {m : Model} {p : Sparse.Place}
 
 /-- Paired overwrites of the separated public byte transport the actual
 phase evidence, including unfinished activation traces. -/
-theorem overwrite_phase {m : Model} {p : Sparse.Place} {t s : Slot} {v w oldT oldS : Sparse.Scalar}
+theorem overwrite_phase {m : Model} {pending : Source.Expr → Source.Expr → Prop} {p : Sparse.Place} {t s : Slot} {v w oldT oldS : Sparse.Scalar}
     (sep : Separate m p) (values : m.scalarRel v w)
     (allocatedT : t.2.heap p.location = some oldT) (allocatedS : s.2.heap p.location = some oldS)
-    (phase : Phase m t s) :
-    Phase m (t.1, overwrite t.2 p.location v) (s.1, overwrite s.2 p.location w) :=
+    (phase : PhaseUsing m pending t s) :
+    PhaseUsing m pending (t.1, overwrite t.2 p.location v) (s.1, overwrite s.2 p.location w) :=
   Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.overwrite_phase sep values allocatedT allocatedS phase
 
 /-- The literal peer write takes a concrete step to the poison let and

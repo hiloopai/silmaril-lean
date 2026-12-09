@@ -78,8 +78,10 @@ unconsumed.
 `Frontend.parseItemFile` and `Grammar.parseItemPrefix` use the same struct
 production at file scope and in inline modules. After the name it calls
 `parseGenericParamsPrefix`, then calls `parseWhereClausePrefix` on that
-suffix. If either clause was written, the next sibling must be the field
-brace group. `Item.genericStructItem` stores the two optional ASTs, the struct
+suffix. If either clause was written, a field brace group selects
+`Item.genericStructItem`, while a semicolon selects
+[`Item.genericUnitStructItem`](rust-generic-unit-structs.md). The named-field
+carrier stores the two optional ASTs, the struct
 keyword and name, both brace spans and the decorated named fields. The item
 decoration carries the outer attributes and visibility. `Item.span` runs
 from the keyword through the closing brace. The prefix returns the original
@@ -88,8 +90,9 @@ each count as a written clause. Rust 1.85.0 also parses a populated `where`
 clause without angle parameters.
 
 `Item.structItem` still represents the existing named and unit forms without
-either clause. Tuple and generic unit structs and generic unions are outside
-the shared item fragment. The existing free-function productions still accept
+either clause. Tuple structs with either clause are outside the shared item
+fragment. Brace-bodied [generic unions](rust-generic-unions.md) reuse the same
+header delegates. The existing free-function productions still accept
 their bare type parameter lists. The legacy `Frontend.parseFile` remains a
 free-function parser, and
 the Cell and Borrow lowering adapters still consume their existing function
@@ -120,14 +123,14 @@ struct W where {}
 struct Q<T> where Box<<T as Tr>::Assoc>: Tr { f: Box<<T as Tr>::Assoc> }
 mod m { #[a] pub struct S<'a, T, const N: usize> where T: 'a { f: &'a T } }
 struct S<T> {} fn f<T>() {}
+struct S<T>;
+struct S where u8: Copy;
+union U<T> { f: T }
 RS
 
 # Rustc parses these forms, which the shared Lean item grammar defers.
 while IFS= read -r source; do probe "$source" >/dev/null; done <<'RS'
 struct S<T>(T);
-struct S<T>;
-struct S where u8: Copy;
-union U<T> { f: T }
 fn f<T: Tr>() {}
 fn f<T>() where T: Tr {}
 fn f() { struct S<T> { f: T } }

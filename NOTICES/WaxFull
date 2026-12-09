@@ -1,0 +1,10 @@
+The full Wax lowering (Silmaril/Wasm/Wax/Full/Compile, Silmaril/Proofs/Wasm/Wax/Full/Compile,
+tests/wax-full, docs/projects/wasm-wax-full-lowering.md) transcribes the WebAssembly target
+syntax, opcode tables and binary encoder of Wax from
+
+  ocsigen/wax, tag v0.3.0, commit a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047
+  https://github.com/ocsigen/wax
+  (src/lib-wasm/ast.mli, src/lib-wasm/atomics.ml, src/lib-wasm/hints.ml,
+   src/lib-wasm/wasm_output.ml)
+  Licensed under the Apache License, Version 2.0
+  (https://www.apache.org/licenses/LICENSE-2.0).

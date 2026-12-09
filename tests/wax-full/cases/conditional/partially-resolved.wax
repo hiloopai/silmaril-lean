@@ -1,0 +1,8 @@
+// -D resolves only `debug`; the condition simplifies to a test on `target`, which stays unresolved.
+#[export = "f"]
+fn f() -> i32 {
+    let r: i32 = 0;
+    #[if(all(debug, target = "wasi"))]
+    { r = 1; }
+    return r;
+}

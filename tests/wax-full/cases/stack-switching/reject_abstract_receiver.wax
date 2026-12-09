@@ -1,0 +1,3 @@
+// An abstract &cont receiver cannot supply the resume type immediate.
+#[export = "f"]
+fn f(c: &?cont) -> i32 { c.resume(); }

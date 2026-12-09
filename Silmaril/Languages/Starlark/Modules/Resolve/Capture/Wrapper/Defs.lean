@@ -52,7 +52,7 @@ inductive Walk (seed : Program) : State → Chain → List Forwarding.Frame → 
       {values : List Value} {remaining : List (List Value)} {error : Lists.Error} :
       Entry.Binds frame.parameters values (.error error) →
       Walk seed state (.wrapper name params child) (frame :: childFrame :: rest) address captures
-        (values :: remaining) (.error error state)
+        (values :: remaining) (.error (frame.declaration.bindingError error) state)
   | step {state next : State} {name : String} {params : List String} {child : Chain}
       {frame childFrame : Forwarding.Frame} {rest : List Forwarding.Frame} {address nextAddress : Address}
       {captures selected : List Capture} {values : List Value} {assigned : List (Binding × Value)}

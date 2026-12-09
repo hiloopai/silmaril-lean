@@ -1,0 +1,16 @@
+// Tail calls with become: a direct return_call and a return_call_ref through a reference.
+type unop = fn(i32) -> i32;
+
+fn neg(x: i32) -> i32 { 0 - x; }
+
+fn loop_sum(n: i32, acc: i32) -> i32 {
+    if n == 0 => i32 { acc; } else { become loop_sum(n - 1, acc + n); }
+}
+
+#[export = "tail_ref"]
+fn tail_ref(f: &?func, x: i32) -> i32 {
+    become (f as &?unop)(loop_sum(x, 0));
+}
+
+#[export = "neg_ref"]
+fn neg_ref() -> &func { neg; }

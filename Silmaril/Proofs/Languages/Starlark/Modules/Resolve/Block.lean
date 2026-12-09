@@ -76,7 +76,7 @@ theorem function_layout (parent : Context) {signature : SourceSignature} {body :
     (parameterDecls : ParameterBinders signature parameters) (bodyDecls : BodyBinders body occurrences)
     (localDecls : LocalBinders parameters occurrences locals) :
     collectFunctionLayout parent signature body =
-      .ok ⟨locals, ⟨(LexicalBlock.mk (parameters ++ locals) parent.locals parent.globals).context, .local⟩⟩ := by
+      .ok ⟨locals, ⟨(LexicalBlock.mk (parameters ++ locals) parent.locals parent.globals).context parent.profile, .local⟩⟩ := by
   simp only [collectFunctionLayout, body_names bodyDecls, functionLayout, parameter_names parameterDecls,
     local_names localDecls, LexicalBlock.context, Except.map]
 
@@ -194,7 +194,8 @@ theorem function_assignment (parent : Context) (signature : SourceSignature) (bo
     AssignmentResolves ⟨parameters ++ locals, parent.locals, parent.globals⟩ .local target rhs result ∧
       result.names ⊆ parameters ++ locals ∧ next = program := by
   rw [function_layout parent parameterDecls bodyDecls localDecls] at ran
-  obtain ⟨related, table⟩ := assignment_sound _ _ target rhs program next result targetProfile rhsProfile ran
+  obtain ⟨related, table⟩ := assignment_sound ⟨parameters ++ locals, parent.locals, parent.globals⟩
+    .local target rhs program next result targetProfile rhsProfile (dialect := parent.profile) ran
   obtain ⟨_, shape, _⟩ := related.targetResolves
   obtain ⟨names, declared, memberOf⟩ := body_site bodyDecls site
   have equal := target_binders_unique ⟨_, shape⟩ declared

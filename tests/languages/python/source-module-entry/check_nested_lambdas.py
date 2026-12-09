@@ -82,8 +82,10 @@ private def chain (source : Source.Module) : Bool := Id.run do
         let wanted := (wanted.bindGlobal "other" (.function other)).bindGlobal "bias" (.int 7)
         let wanted := if enabled then wanted.bindGlobal "after" (.int 9) else wanted
         return a.code == b.code && [first.code, second.code, other.code] == [leaf, leaf, leaf] &&
-          addresses a == [1] && addresses b == [2] &&
-          addresses first == [1, 3] && addresses second == [1, 4] && addresses other == [2, 5] &&
+          addresses a == [1] && addresses b == [3] &&
+          a.closureTuple == some ⟨2⟩ && b.closureTuple == some ⟨4⟩ &&
+          run.heap.closureCells? ⟨2⟩ == some [⟨1⟩] && run.heap.closureCells? ⟨4⟩ == some [⟨3⟩] &&
+          addresses first == [1, 5] && addresses second == [1, 6] && addresses other == [3, 7] &&
           run.completion == completion && heapInts run.heap == ([37, 5, 5, 2, 2, 2] : List Int).map some &&
           run.calls.map (fun call => (call.callee, call.observation.result)) == factories ++ calls &&
           run.calls.all (fun call => call.observation.caught.isNone) &&
@@ -106,7 +108,7 @@ private def immediate (source : Source.Module) : Bool := Id.run do
     runPrefix compiled.table 128 compiled.start | return false
   let some (.function ca) := ordinary.globals "a" | return false
   let some (.function cb) := ordinary.globals "b" | return false
-  let ordinaryOK := addresses ca == [0, 1] && addresses cb == [2, 3] &&
+  let ordinaryOK := addresses ca == [0, 2] && addresses cb == [3, 5] &&
     ca.code == cb.code && heapInts ordinary.heap == [some 4, some 7, some 4, some 7]
   let seededOK := [Namespace.empty, seed .builtin, seed .preamble].all fun initial => Id.run do
     let run := Seeded.run initial compiled initialHeap
@@ -123,7 +125,7 @@ private def immediate (source : Source.Module) : Bool := Id.run do
     let calls : List (String × Result) := if enabled then
       [("a", .ok (.int 12)), ("___assertEqual", .ok .none),
        ("b", .ok (.int 13)), ("___assertEqual", .ok .none)] else []
-    return a.code == b.code && addresses a == [1, 2] && addresses b == [3, 4] &&
+    return a.code == b.code && addresses a == [1, 3] && addresses b == [4, 6] &&
       run.completion == completion && heapInts run.heap == [some 37, some 4, some 7, some 4, some 7] &&
       run.residual.moduleGlobals == expected.moduleGlobals && run.residual.builtins == expected.builtins &&
       run.calls.map (fun call => (call.callee, call.observation.result)) == factories ++ calls &&

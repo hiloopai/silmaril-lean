@@ -1,0 +1,17 @@
+(module
+  (type $handler (func (param i32) (result i32)))
+  (elem declare func $square $negate)
+  (func $square (type $handler) (i32.mul (local.get 0) (local.get 0)))
+  (func $negate (type $handler) (i32.sub (i32.const 0) (local.get 0)))
+  (func $choose (param $neg i32) (result (ref $handler))
+    (if (result (ref $handler)) (local.get $neg)
+      (then (ref.func $negate))
+      (else (ref.func $square))))
+  (func $apply (export "apply") (param $neg i32) (param $x i32) (result i32)
+    (local $f (ref null $handler))
+    (local.set $f (call $choose (local.get $neg)))
+    (call_ref $handler (local.get $x) (local.get $f)))
+  (func (export "twice") (param $x i32) (result i32)
+    (call_ref $handler
+      (call_ref $handler (local.get $x) (ref.func $square))
+      (ref.func $square))))

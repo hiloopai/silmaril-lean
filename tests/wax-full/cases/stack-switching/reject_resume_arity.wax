@@ -1,0 +1,5 @@
+// Resuming a unary continuation with no argument is rejected.
+type ft = fn(i32) -> i32;
+type k = cont ft;
+#[export = "f"]
+fn f(c: &k) -> i32 { c.resume(); }

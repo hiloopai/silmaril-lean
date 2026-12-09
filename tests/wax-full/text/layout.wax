@@ -1,0 +1,40 @@
+#![module = "layout"]
+type shape = open { kind: i32 };
+type colored_square: shape = { kind: i32, side: f64, rgb: i32 };
+type box = { v: i32 };
+type thunk = fn() -> i32;
+import "wasi_snapshot_preview1" { fn proc_exit(code: i32); }
+table first: &?func [1];
+table second: &?func [4, 4];
+elem boot: &?func @ second[1] = [one, two];
+elem pool: &?func = [one, two, three];
+fn one() -> i32 { 1 }
+fn two() -> i32 { 2 }
+fn three() -> i32 { 3 }
+#[export = "a_function_with_a_long_name"]
+fn a_function_with_a_long_name(first_argument: i32, second_argument: i64) -> i64 {
+    let a: i32; let b: i64; let c: f64; let d: f32; let e: i32; let f: i64; let g: f64;
+    a = first_argument; b = second_argument; c = 1.0; d = 2.0; e = a; f = b; g = c;
+    second_argument
+}
+#[export = "unbox"]
+fn unbox(r: &?any) -> i32 {
+    'none: do {
+        'boxed: do &box {
+            #[likely] br_on_cast 'boxed &box (#[unlikely] br_on_null 'none r);
+            return -1;
+        }
+        return _.v;
+    }
+    return 0;
+}
+#[export = "load"]
+fn load(dst: i32) -> i32 {
+    second.init(pool, dst, 0, 3);
+    pool.drop();
+    boot.drop();
+    first[0] = three;
+    (second[dst] as &?thunk)() + (first[0] as &?thunk)()
+}
+#[export = "kind"]
+fn kind(s: &colored_square) -> i32 { s.kind }

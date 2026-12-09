@@ -28,6 +28,7 @@ theorem FiniteExit.toSSA_hasType_proof {L : LCtx τ} {n : Nat} {β : BoundCtx τ
     cases i with
     | zero => cases Option.some.inj h; exact hb
     | succ i => simp [At] at h
+  | let₂ a _ hb => exact .let₂ (erase_hasType a.2.toHasType) hb
 
 theorem FiniteExit.exits_ne_nil_proof {L : LCtx τ} {n : Nat} {β : BoundCtx τ n}
     (c : FiniteExit Φ L β) : L ≠ [] := by
@@ -35,6 +36,7 @@ theorem FiniteExit.exits_ne_nil_proof {L : LCtx τ} {n : Nat} {β : BoundCtx τ 
   | br h _ => intro e; simp [e, At] at h
   | case _ _ _ left _ => exact left
   | join _ _ body => exact body
+  | let₂ _ _ body => exact body
 
 theorem TwoExit.toSSA_toFinite_proof {A B : τ} {n : Nat} {β : BoundCtx τ n}
     (c : TwoExit Φ A B β) : c.toFinite.toSSA = c.toSSA := by

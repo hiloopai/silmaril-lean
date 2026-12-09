@@ -43,7 +43,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--base', type=Path, help='optional existing project database; disclosure restrictions carry over')
-    p.add_argument('--source-rev', help='public Git commit for immutable artifact/source links (Pages passes GITHUB_SHA)')
+    p.add_argument('--source-rev', help='public Git commit for immutable artifact/source links (the Explorer workflow passes GITHUB_SHA)')
     a = p.parse_args()
     if a.source_rev and not re.fullmatch(r'[0-9a-f]{40}', a.source_rev):
         p.error('--source-rev must be a full lowercase Git commit SHA')
@@ -143,6 +143,23 @@ CREATE TABLE corpus_timings(run_id TEXT PRIMARY KEY, build_id TEXT, stage TEXT N
             run = json.loads(metadata)
             db.execute('INSERT INTO corpus_timing_summary VALUES(?,?,?,?,?,?)',
                        (run_id, build_id, stage, run.get('wall_seconds'), run.get('peak_rss_kib'), run.get('exit_code')))
+    # Systems and Languages drill-downs join small registries to tens of thousands
+    # of edges and arguments. Collect cardinalities on both sides in the published copy.
+    if a.base:
+        registry_tables = ('edges', 'instance_args', 'consequence_systems', 'consequence_shape_roles',
+                           'languages', 'language_shape_roles', 'problems')
+        present = {name for (name,) in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+        with db:
+            # Artifact details look up non-null CIDs and return problem and position.
+            # Most arguments have no CID, so statistics on the full CID index can
+            # otherwise make SQLite read the entire argument table over HTTP.
+            arg_columns = {row[1] for row in db.execute('PRAGMA table_info(instance_args)')}
+            if {'cid', 'problem', 'pos'} <= arg_columns:
+                db.execute('CREATE INDEX IF NOT EXISTS instance_args_by_artifact '
+                           'ON instance_args(cid, problem, pos) WHERE cid IS NOT NULL')
+            for table in registry_tables:
+                if table in present:
+                    db.execute(f'ANALYZE {table}')
     assert db.execute('PRAGMA quick_check').fetchall() == [('ok',)]
     print(json.dumps({'artifacts': data['artifact_rows'], 'unique_content_hashes': data['unique_content_hashes'],
                       'function_rows': db.execute('SELECT count(*) FROM corpus_functions').fetchone()[0],

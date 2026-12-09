@@ -1,0 +1,4 @@
+// A suspend payload must match the tag parameters.
+tag yield(i32) -> i32;
+#[export = "f"]
+fn f(x: f32) -> i32 { suspend yield(x); }

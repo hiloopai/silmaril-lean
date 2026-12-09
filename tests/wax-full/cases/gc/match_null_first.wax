@@ -1,0 +1,32 @@
+type box = { x: i32 };
+#[export = "make"]
+fn make(x: i32) -> &box { {box | x} }
+#[export = "f"]
+fn f(v: &?any) -> i32 {
+    match v {
+        null => { return 0; }
+        b: &box => { return b.x; }
+        &i31 => { return 1; }
+        _ => { return 2; }
+    }
+}
+#[export = "cast_first"]
+fn cast_first(v: &?any) -> i32 {
+    match v {
+        &?i31 => { return 1; }
+        null => { return 0; }
+        b: &box => { return b.x; }
+        _ => { return 2; }
+    }
+}
+#[export = "escape"]
+fn escape() -> i32 {
+    'nil: do {
+        match (br_on_null 'nil null) {
+            null => { return 0; }
+            &i31 => { return 1; }
+            _ => { return 2; }
+        }
+    }
+    7
+}

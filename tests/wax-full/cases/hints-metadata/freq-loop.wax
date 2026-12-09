@@ -1,0 +1,13 @@
+// #[freq = n], #[never_opt] and #[always_opt] on a loop and calls produce metadata.code.instr_freq.
+fn slow() {}
+fn fast() -> i32 { 1; }
+
+#[export = "run"]
+fn run(n: i32) -> i32 {
+    #[freq = 16] 'l: loop {
+        #[never_opt] slow();
+        n = n - 1;
+        br_if 'l n;
+    }
+    #[always_opt] fast();
+}

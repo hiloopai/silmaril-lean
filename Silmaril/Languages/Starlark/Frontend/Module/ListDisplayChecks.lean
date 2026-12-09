@@ -46,7 +46,7 @@ private def successTrace : Option (List (List (Option Int))) :=
 
 private def failureTrace : Option (List (List (Option Int))) :=
   match runUtf8 failure.toUTF8 with
-  | .ok (.error (.runtime (.missingArguments ["required"])) state) =>
+  | .ok (.error (.runtime (.namedMissingArguments _ ["required"])) state) =>
     if state.heap.any (fun cell =>
       match cell.contents with | .binding (some (.scalar (.int 99))) => true | _ => false)
     then none
@@ -106,8 +106,6 @@ public def listSyntaxControls : List (String × String × DiagnosticKind × Bool
   ("list-missing-comma", "out=[f() g()]", .expected "',' or ']'", false),
   ("list-double-comma", "out=[f(),, g()]", .expected "an expression", false),
   ("list-semicolon", "out=[f(); g()]", .expected "',' or ']'", false),
-  ("list-comprehension-outside-profile", "out=[f(x) for x in xs]", .unsupported .collection, true),
-  ("dict-computed-key-outside-profile", "out={f(): 1}", .unsupported .spreadKey, true),
   ("list-default-outside-profile", "def f(x=[g()]):\n  return x", .unsupported .collection, true)]
 
 #guard listSyntaxControls.all fun (_, source, expected, _) =>

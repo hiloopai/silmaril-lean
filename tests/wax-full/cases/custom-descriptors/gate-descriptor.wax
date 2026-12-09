@@ -1,0 +1,5 @@
+// Without -X custom-descriptors, descriptor/describes clauses are rejected.
+rec {
+    type obj = descriptor obj_desc { x: i32 };
+    type obj_desc = describes obj { };
+}

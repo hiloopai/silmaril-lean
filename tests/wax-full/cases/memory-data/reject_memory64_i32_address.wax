@@ -1,0 +1,4 @@
+// Rejects an i32 address on an i64 (memory64) memory.
+memory big: i64 [1];
+#[export = "f"]
+fn f(p: i32) -> i32 { big.load32(p) }

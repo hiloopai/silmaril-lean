@@ -1,0 +1,171 @@
+title = "Operators and conversions"
+scope = "Numeric binary and unary operators per type (i32, i64, f32, f64), precedence and associativity, method-style numeric operations, `as` conversions, type ascription and the `?:` select expression."
+
+[[case]]
+file = "int_arith_i32.wax"
+expect = "accept"
+covers = ["arith-int", "bitwise", "shift", "signed-unsigned", "i32"]
+note = "Every i32 arithmetic, bitwise and shift binary operator."
+
+[[case]]
+file = "int_arith_i64.wax"
+expect = "accept"
+covers = ["arith-int", "bitwise", "shift", "signed-unsigned", "i64"]
+note = "Every i64 arithmetic, bitwise and shift binary operator."
+
+[[case]]
+file = "float_arith.wax"
+expect = "accept"
+covers = ["arith-float", "unary-neg", "unary-plus", "f32", "f64"]
+note = "f32/f64 + - * / and unary - / + operators."
+
+[[case]]
+file = "compare_int.wax"
+expect = "accept"
+covers = ["compare-int", "signed-unsigned", "i32", "i64"]
+note = "All ten integer comparison operators for i32 and i64, each yielding i32."
+
+[[case]]
+file = "compare_float.wax"
+expect = "accept"
+covers = ["compare-float", "f32", "f64"]
+note = "All six float comparison operators for f32 and f64."
+
+[[case]]
+file = "unary.wax"
+expect = "accept"
+covers = ["unary-neg", "unary-plus", "unary-not", "eqz"]
+note = "Integer and float negation, unary plus, and `!` as i32/i64 eqz."
+
+[[case]]
+file = "precedence.wax"
+expect = "accept"
+covers = ["precedence", "associativity", "select"]
+note = "`a & b == c`, `1 << n - 1`, left-assoc `-`, right-assoc `?:`, `-a.popcnt()` and `| ^ &` layering parse as documented."
+
+[[case]]
+file = "methods_int.wax"
+expect = "accept"
+covers = ["method-ops", "clz", "rotate", "sign-extend", "i32", "i64"]
+note = "Integer method operations on i32 and i64 receivers."
+
+[[case]]
+file = "methods_float.wax"
+expect = "accept"
+covers = ["method-ops", "float-unops", "min-max", "copysign", "f32", "f64"]
+note = "Float method operations on f32 and f64 receivers."
+
+[[case]]
+file = "conversions.wax"
+expect = "accept"
+covers = ["as-conversion", "wrap", "extend", "demote", "promote", "int-to-float"]
+note = "Wrap, sign/zero extension, demote, promote and signed/unsigned int-to-float conversions."
+
+[[case]]
+file = "truncations.wax"
+expect = "accept"
+covers = ["as-conversion", "trunc-sat", "trunc-strict"]
+note = "`as iN_s/u` from floats lowers to trunc_sat (not trunc, as the correspondence table suggests); `_strict` lowers to trapping trunc."
+
+[[case]]
+file = "reinterpret.wax"
+expect = "accept"
+covers = ["reinterpret", "to-bits", "from-bits"]
+note = "to_bits()/from_bits() reinterpret between f32/i32 and f64/i64."
+
+[[case]]
+file = "select_ascription.wax"
+expect = "accept"
+covers = ["select", "type-ascription"]
+note = "`?:` on i64 and f32 operands and on flexible literals, and a literal pinned to i64 by ascription."
+
+[[case]]
+file = "reject_int_slash.wax"
+expect = "reject"
+covers = ["arith-int", "operator-type"]
+error = "This operator cannot be applied to operands of types 'i32' and 'i32'."
+note = "`/` is float-only; integers need /s or /u."
+
+[[case]]
+file = "reject_int_unsuffixed_lt.wax"
+expect = "reject"
+covers = ["compare-int", "operator-type"]
+error = "This operator cannot be applied to operands of types 'i32' and 'i32'."
+note = "Unsuffixed `<` is float-only; integers need <s or <u."
+
+[[case]]
+file = "reject_float_signed_lt.wax"
+expect = "reject"
+covers = ["compare-float", "operator-type"]
+error = "This operator cannot be applied to operands of types 'f32' and 'f32'."
+note = "`<s` does not apply to floats."
+
+[[case]]
+file = "reject_mixed_types.wax"
+expect = "reject"
+covers = ["operator-type", "type-mismatch"]
+error = "This operator cannot be applied to operands of types 'i32' and 'i64'."
+note = "No implicit widening between i32 and i64 operands."
+
+[[case]]
+file = "reject_as_precedence.wax"
+expect = "reject"
+covers = ["precedence", "as-conversion"]
+error = "This operator cannot be applied to operands of types 'i32' and 'i64'."
+note = "`as` binds tighter than `+`, so only `r` is widened and the addition mixes types."
+
+[[case]]
+file = "reject_chained_compare.wax"
+expect = "reject"
+covers = ["associativity", "compare-int"]
+error = "Expecting an operator, a postfix operator"
+note = "Comparisons are non-associative, so chaining two is a parse error."
+
+[[case]]
+file = "reject_sqrt_int.wax"
+expect = "reject"
+covers = ["method-ops", "method-receiver"]
+error = "This operation cannot be applied to a value of type 'i32'."
+note = "A float-only method on an integer receiver is rejected."
+
+[[case]]
+file = "reject_clz_float.wax"
+expect = "reject"
+covers = ["method-ops", "method-receiver"]
+error = "This operation cannot be applied to a value of type 'f32'."
+note = "An integer-only method on a float receiver is rejected."
+
+[[case]]
+file = "reject_bad_conversion.wax"
+expect = "reject"
+covers = ["as-conversion", "extend"]
+error = "This value of type 'i32' cannot be cast to the target type."
+note = "Widening i32 to i64 requires the _s or _u target."
+
+[[case]]
+file = "reject_float_as_plain_int.wax"
+expect = "reject"
+covers = ["as-conversion", "trunc-sat"]
+error = "This value of type 'f32' cannot be cast to the target type."
+note = "Float-to-int conversion requires a signed or unsigned target."
+
+[[case]]
+file = "reject_not_float.wax"
+expect = "reject"
+covers = ["unary-not", "operator-type"]
+error = "This expression has type 'f32' but is expected to have type 'int'."
+note = "`!` has no float form."
+
+[[case]]
+file = "reject_select_mismatch.wax"
+expect = "reject"
+covers = ["select", "type-mismatch"]
+error = "The two branches of this select have no common supertype"
+note = "`?:` arms of type i32 and i64 have no common type."
+
+[[case]]
+file = "reject_ascription_mismatch.wax"
+expect = "reject"
+covers = ["type-ascription", "type-mismatch"]
+error = "This expression has type 'i32' but is expected to have type 'i64'."
+note = "An ascription never converts: an i32 value cannot be ascribed i64."

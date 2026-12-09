@@ -232,7 +232,11 @@ termination_by cursor.fuel
 
 def baseCapacity (limits : Limits) : Nat := min limits.many.stream.entries limits.decodedEntries
 
-def entriesUsed {α : Type} (limits : Limits) (pass : BasePass α) : Nat := baseCapacity limits - pass.entries
+def entriesUsedWith {α σ ε : Type} (limits : Limits) (pass : BasePass α σ ε) : Nat :=
+  baseCapacity limits - pass.entries
+
+def entriesUsed {α : Type} (limits : Limits) (pass : BasePass α) : Nat :=
+  entriesUsedWith limits pass
 
 def baseError (limits : Limits) (cause : Many.Error) : Error :=
   if cause = .frame .entryLimit && limits.decodedEntries < limits.many.stream.entries then .baseDecodeLimit

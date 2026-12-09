@@ -18,14 +18,16 @@ private theorem enterMatch {s t : State} (same : StateMatch 0 s t) (guard : Opti
   cases guard with
   | none => exact same
   | some address =>
-    exact ⟨same.heap, congrArg (address :: ·) same.iterators, same.slots, same.bindings⟩
+    exact ⟨same.heap, congrArg (address :: ·) same.iterators, same.slots, same.reports, same.printTrace,
+      same.callableRender, same.frozenListIndexDiagnostic, same.recursiveCallDiagnostic, same.boundSearchIdentity, same.setCardinality, same.bindings⟩
 
 private theorem restoreMatch {source lowered : Outcome Flow} (same : OutcomeMatch 0 source lowered)
     {original saved : List Address} (stack : original = saved) :
     OutcomeMatch 0 (restoreIterators original source) (restoreIterators saved lowered) := by
   cases same with
-  | ok related => exact .ok ⟨related.heap, stack, related.slots, related.bindings⟩
-  | error related => exact .error ⟨related.heap, stack, related.slots, related.bindings⟩
+  | ok related => exact .ok ⟨related.heap, stack, related.slots, related.reports, related.printTrace, related.callableRender, related.frozenListIndexDiagnostic, related.recursiveCallDiagnostic, related.boundSearchIdentity, related.setCardinality, related.bindings⟩
+  | error related => exact .error ⟨related.heap, stack, related.slots, related.reports, related.printTrace,
+      related.callableRender, related.frozenListIndexDiagnostic, related.recursiveCallDiagnostic, related.boundSearchIdentity, related.setCardinality, related.bindings⟩
 
 private theorem resumeMatch {α β : Type} {source lowered : Outcome α}
     {sourceNext loweredNext : α → Meaning β} (same : OutcomeMatch 0 source lowered)
@@ -123,7 +125,7 @@ theorem preservesAssignTarget {program : Program} {available : List DeclarationI
 
 private theorem cursorMatch (sourceBody loweredBody : Meaning Flow)
     (bodyMatch : ∀ s t, StateMatch 0 s t → OutcomeMatch 0 (sourceBody s) (loweredBody t))
-    (target : LoopTarget) (cursor : Cursor) (s t : State) (same : StateMatch 0 s t) :
+    (target : LoopTarget) (cursor : SequentialCursor) (s t : State) (same : StateMatch 0 s t) :
     OutcomeMatch 0 (denoteCursor target sourceBody cursor s) (denoteCursor target loweredBody cursor t) := by
   rw [denoteCursor.eq_def target sourceBody cursor s, denoteCursor.eq_def target loweredBody cursor t]
   cases step : cursor.advance with
@@ -150,19 +152,19 @@ private theorem cursorMatch (sourceBody loweredBody : Meaning Flow)
         | next | continueLoop => exact cursorMatch sourceBody loweredBody bodyMatch target rest s' t' next
         | breakLoop | returned _ => exact .ok next
       | error next => exact .error next
-termination_by cursor.remaining
-decreasing_by all_goals exact Cursor.advance_decreases step
+termination_by cursor.measure
+decreasing_by all_goals exact SequentialCursor.advance_decreases step
 
 private theorem forInMatch (sourceBody loweredBody : Meaning Flow)
     (bodyMatch : ∀ s t, StateMatch 0 s t → OutcomeMatch 0 (sourceBody s) (loweredBody t))
     (target : LoopTarget) (value : Value) {s t : State} (same : StateMatch 0 s t) :
     OutcomeMatch 0 (denoteForIn target sourceBody (.ok value s))
       (denoteForIn target loweredBody (.ok value t)) := by
-  have acquired := frameRun (acquireAction value).1 same
-  have kept := (acquireAction value).2 s
+  have acquired := frameRun (acquireForAction value).1 same
+  have kept := (acquireForAction value).2 s
   simp only [denoteForIn, Outcome.resume]
   rw [acquired]
-  cases read : acquireIterator value s with
+  cases read : acquireForIn value s with
   | error error next =>
     rw [read] at kept
     exact .error (scopeTransport same kept)
@@ -258,7 +260,7 @@ end
 
 private theorem cursor_exact (target : LoopTarget) (source lowered : Meaning Flow)
     (body : ∀ s, ScratchFree s → source s = lowered s ∧ (finishState (source s)).slots = s.slots)
-    (cursor : Cursor) (state : State) (free : ScratchFree state) :
+    (cursor : SequentialCursor) (state : State) (free : ScratchFree state) :
     denoteCursor target source cursor state = denoteCursor target lowered cursor state ∧
       (finishState (denoteCursor target source cursor state)).slots = state.slots := by
   rw [denoteCursor.eq_def target source cursor state, denoteCursor.eq_def target lowered cursor state]
@@ -290,8 +292,8 @@ private theorem cursor_exact (target : LoopTarget) (source lowered : Meaning Flo
             (fun index => (congrFun finalSlots (temporary index)).trans (free index))
           exact ⟨out, after.trans finalSlots⟩
         | breakLoop | returned => exact ⟨rfl, finalSlots⟩
-termination_by cursor.remaining
-decreasing_by all_goals exact Cursor.advance_decreases step
+termination_by cursor.measure
+decreasing_by all_goals exact SequentialCursor.advance_decreases step
 
 theorem forIn_exact (target : LoopTarget) (source lowered : Meaning Flow)
     (body : ∀ s, ScratchFree s → source s = lowered s ∧ (finishState (source s)).slots = s.slots)
@@ -301,9 +303,9 @@ theorem forIn_exact (target : LoopTarget) (source lowered : Meaning Flow)
   cases operand with
   | error => exact ⟨rfl, rfl⟩
   | ok value state =>
-    have kept := (acquireAction value).2 state
+    have kept := (acquireForAction value).2 state
     simp only [denoteForIn, Outcome.resume]
-    cases ran : acquireIterator value state with
+    cases ran : acquireForIn value state with
     | error error stopped =>
       rw [ran] at kept
       exact ⟨rfl, kept.2⟩

@@ -1,0 +1,3 @@
+// A while condition must be an i32.
+#[export = "f"]
+fn f(x: i64) { while x { x -= 1; } }

@@ -1,0 +1,18 @@
+rec {
+  type obj = descriptor obj_desc { x: i32 };
+  type obj_desc = describes obj { };
+}
+rec {
+  type dobj = descriptor dobj_desc { y: mut i64 };
+  type dobj_desc = describes dobj { };
+}
+fn mk(d: &!obj_desc, v: i32) -> &obj { {descriptor(d) | x: v}; }
+fn mk_default(d: &!dobj_desc) -> &dobj { {descriptor(d) | ..}; }
+fn mk_exact(d: &!obj_desc) -> &!obj { {descriptor(d) | x: 1}; }
+fn desc_of(o: &obj) -> &obj_desc { o.descriptor; }
+fn desc_of_exact(o: &!obj) -> &!obj_desc { o.descriptor; }
+fn cast_eq(a: &any, d: &obj_desc) -> &obj { a as descriptor(d); }
+fn cast_eq_null(a: &?any, d: &!obj_desc) -> &?!obj { a as ?descriptor(d); }
+fn exact_cast(a: &any) -> &!obj { a as &!obj; }
+fn exact_test(a: &any) -> i32 { a is &?!obj; }
+fn alloc(v: i32) -> &dobj { {descriptor({dobj_desc| }) | y: 5}; }

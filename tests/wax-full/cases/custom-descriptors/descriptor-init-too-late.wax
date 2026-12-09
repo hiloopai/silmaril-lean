@@ -1,0 +1,9 @@
+rec {
+    type o = descriptor od { x: &od };
+    type od = describes o {};
+}
+
+fn f(g: &!od) -> &o {
+    let k: &!od;
+    {descriptor(k := g) | x: k}
+}

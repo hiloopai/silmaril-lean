@@ -1,0 +1,3 @@
+// Character literals are i32 code points, including escapes and astral code points.
+#[export = "sum"]
+fn sum() -> i32 { 'A' + '\n' + '\x41' + '\u{1F600}' + 'é' + '\''; }

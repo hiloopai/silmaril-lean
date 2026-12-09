@@ -20,12 +20,17 @@ def run(*command):
     return subprocess.check_output(command, cwd=ROOT)
 
 
-def build_reference(work):
+def checkout_reference(work):
     source = work / "lz4"
     run("git", "init", "-q", source)
     run("git", "-C", source, "fetch", "-q", "--depth=1", "https://github.com/lz4/lz4.git", PIN)
     run("git", "-C", source, "checkout", "-q", "--detach", "FETCH_HEAD")
     require(run("git", "-C", source, "rev-parse", "HEAD").decode().strip() == PIN, "unexpected liblz4 pin")
+    return source
+
+
+def build_reference(work):
+    source = checkout_reference(work)
     library = work / "liblz4.so"
     run("cc", "-std=c99", "-O2", "-fPIC", "-shared", source / "lib/lz4.c", "-o", library)
     lib = CDLL(str(library))

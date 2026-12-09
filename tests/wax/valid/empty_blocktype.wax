@@ -1,0 +1,9 @@
+// `()` as a block type is the omitted block type (parser.mly `blocktype`).
+fn f() -> i32 {
+  do () { 1 }
+}
+fn g(c: i32) -> i32 {
+  let x = if c => () { 2; } else { 3; };
+  let y = loop () { 4; };
+  x + y;
+}

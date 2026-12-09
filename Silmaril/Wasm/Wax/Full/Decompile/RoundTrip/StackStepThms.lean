@@ -1,0 +1,28 @@
+module
+
+public import Silmaril.Wasm.Wax.Full.Decompile.RoundTrip.PrefixThms
+import Silmaril.Proofs.Wasm.Wax.Full.Decompile.RoundTrip.StackStep
+
+@[expose] public section
+
+namespace Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
+
+open Silmaril.Wasm
+open Silmaril.Wasm.Wax.Full.Decompile
+open Silmaril.Wasm.Wax.Full.Decompile.Fold
+
+theorem singleI32Const_step_arity :
+    (match Stack.moduleContext? singleI32Const, singleI32Const.funcs with
+    | some C, [f] =>
+        match f.body, Stack.funcState? C f with
+        | [i], some s => (Stack.step s i).1 == ⟨0, 1⟩
+        | _, _ => false
+    | _, _ => false) = true :=
+  Proofs.Wasm.Wax.Full.Decompile.RoundTrip.singleI32Const_step_arity
+
+theorem singleI32Const_fold_shape :
+    ∃ tss, Stack.foldModule? singleI32Const = some tss ∧
+      tss.map Fold.flattenList = singleI32Const.funcs.map Wasm.Func.body :=
+  Stack.foldModule_of_valid singleI32Const_valid
+
+end Silmaril.Wasm.Wax.Full.Decompile.RoundTrip

@@ -1,0 +1,4 @@
+// Rejects an i32 index on an i64 (table64) table.
+table t: i64 &?func [1];
+#[export = "f"]
+fn f(i: i32) -> &?func { t[i] }

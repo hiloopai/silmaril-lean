@@ -31,6 +31,17 @@ theorem ClockKind.overhead_bound (kind : ClockKind) (clock overhead : Polynomial
     ∃ result : PolynomialClock, ∀ n, overhead.budget (n + kind.budget clock n) ≤ kind.budget result n :=
   Proofs.Computability.UniformHaltingClock.overheadBound kind clock overhead
 
+/-- The compiled program decides first halt within the inclusive deadline.
+Its clock pays for setup and simulation on every input. -/
+theorem ClockedSimulation.returns {kind encoding source clock}
+    (compiled : ClockedSimulation source encoding kind clock) :
+    ∃ runtime : PolynomialClock, ∀ n, ∃ result steps,
+      compiled.decider.Returns encoding n result steps ∧
+      steps ≤ kind.budget runtime (encoding.size n) ∧
+      (result = true ↔
+        (source.machine encoding).haltCost.HaltsWithin n (kind.budget clock (encoding.size n))) :=
+  Proofs.Computability.UniformHaltingClock.clockedSimulation_returns compiled
+
 theorem hasClockedRecognizer_of_hasTimeDecider {kind encoding language}
     (decides : HasTimeDecider kind encoding language) : HasClockedRecognizer kind encoding language :=
   Proofs.Computability.UniformHaltingClock.hasClockedRecognizer_of_hasTimeDecider decides

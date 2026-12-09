@@ -8,6 +8,8 @@ public import Silmaril.SSA.Isotope.LetIter.Categorical.Context.Naturality.Thms
 public import Mathlib.CategoryTheory.Category.ULift
 public import Mathlib.CategoryTheory.Category.Basic
 public import Mathlib.CategoryTheory.Limits.Preserves.Finite
+public import Silmaril.SSA.Isotope.LetIter.Categorical.Syntactic.AbortSequence.Ordered.Thms
+public import Silmaril.SSA.Isotope.LetIter.Categorical.Ordered.Separation.Defs
 
 /-! # Admitting the repaired LetIter model with larger objects and small homs -/
 
@@ -837,5 +839,112 @@ public theorem abortEquiv_iff_repairedLocallySmallValidity :
     exact (repairedDenoteInSyntax_eq_iff pe da db).mp ((denote_eq_iff Jq m da db).mp eq)
 
 end Repaired
+
+/-! ## The refinement order along the lift
+
+The lifted category has the same homs, so a hom preorder on `K` is read
+directly on `Obj K` (`liftOrder`). Composition and left whiskering are those
+of `K`. Copairing and iteration differ from those of `K` by the comparison
+`coprodIso` (`coprodIso_desc`, `iterate_map`), so their monotonicity uses
+monotone composition with that comparison. Denotations differ by the
+context comparison `cmpEnv` (`denoteDown`), an isomorphism, so the order on
+denotations is preserved and reflected. -/
+
+section OrderedLift
+open Silmaril Silmaril.Isotope
+open Silmaril.Isotope.LetIter.Semantics.Categorical
+open Silmaril.Isotope.LetIter.Semantics.Categorical.Syntactic
+open Silmaril.Isotope.LetIter.LocallyNameless (Derivation Refinement Tm TypedRelation)
+
+/-- A hom preorder on `K`, read on the lifted category with the same homs. -/
+@[instance_reducible] def liftOrder {K : Type} [Category.{0} K] (ord : ∀ X Y : K, Preorder (X ⟶ Y)) :
+    ∀ X Y : Obj K, Preorder (X ⟶ Y) :=
+  fun X Y => ord X.down Y.down
+
+theorem liftLaws {K : Type} [Category.{0} K] [PremonoidalCategory K] [HasFiniteCoproducts K]
+    [Iteration K] (ord : ∀ X Y : K, Preorder (X ⟶ Y)) (hL : letI := ord; Ordered.Laws K) :
+    letI := liftOrder ord; Ordered.Laws (Obj K) := by
+  let _ := ord
+  let _ := liftOrder ord
+  exact
+    { comp_mono := fun hf hg => hL.comp_mono hf hg
+      whiskerLeft_mono := fun X _ _ _ _ h => hL.whiskerLeft_mono X.down h
+      desc_mono := fun {X Y Z f f' g g'} hf hg => by
+        change (ord _ _).le ((CategoryTheory.ULift.downFunctor : Obj K ⥤ K).map (coprod.desc f g))
+          ((CategoryTheory.ULift.downFunctor : Obj K ⥤ K).map (coprod.desc f' g'))
+        rw [coprodIso_desc, coprodIso_desc]
+        exact hL.comp_mono le_rfl (hL.desc_mono hf hg)
+      iterate_mono := fun {X Y f g} h => by
+        change (ord _ _).le ((CategoryTheory.ULift.downFunctor : Obj K ⥤ K).map (CategoryTheory.iterate f))
+          ((CategoryTheory.ULift.downFunctor : Obj K ⥤ K).map (CategoryTheory.iterate g))
+        rw [iterate_map, iterate_map]
+        exact hL.iterate_mono (hL.comp_mono h le_rfl) }
+
+variable {V C : Type} [Category.{0} V] [Category.{0} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V] [PremonoidalCategory C]
+  [SymmetricPremonoidalCategory C] [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C] [Iteration C]
+  [ElgotCategory C] (J : V ⥤ C) [StrongElgotFreydCategory J]
+
+attribute [local instance] liftInstructions
+
+variable {τ Φ : Type} [TypeFormers τ] [HasTy Φ τ] (M : TypeModel τ V) [InstructionModel J M Φ]
+
+/-- Lifted denotations are ordered exactly when the original ones are. -/
+theorem denote_le_iff_lift (ord : ∀ X Y : C, Preorder (X ⟶ Y)) (hL : letI := ord; Ordered.Laws C)
+    {Γ : Ctx Empty τ} {n : Nat} {β : BoundCtx τ n} {a b : Tm Empty Φ n} {A : τ}
+    (da : Derivation Φ Γ β a A) (db : Derivation Φ Γ β b A) :
+    (liftOrder ord _ _).le (denote (liftFunctor J) (liftTypeModel M) da)
+        (denote (liftFunctor J) (liftTypeModel M) db) ↔
+      (ord _ _).le (denote J M da) (denote J M db) := by
+  let _ := ord
+  have : IsIso (cmpEnv M Γ β) := by unfold cmpEnv; infer_instance
+  change (ord _ _).le ((CategoryTheory.ULift.downFunctor : Obj C ⥤ C).map (denote (liftFunctor J) (liftTypeModel M) da))
+    ((CategoryTheory.ULift.downFunctor : Obj C ⥤ C).map (denote (liftFunctor J) (liftTypeModel M) db)) ↔ _
+  rw [denoteDown J M da, denoteDown J M db]
+  constructor
+  · intro h
+    have := hL.comp_mono (le_refl (J.map (inv (cmpEnv M Γ β)))) h
+    simpa only [← Category.assoc, ← J.map_comp, IsIso.inv_hom_id, J.map_id, Category.id_comp] using this
+  · intro h
+    exact hL.comp_mono le_rfl h
+
+end OrderedLift
+
+section OrderedRepaired
+open Silmaril Silmaril.Isotope
+open Silmaril.Isotope.LetIter.Semantics.Categorical
+open Silmaril.Isotope.LetIter.Semantics.Categorical.Syntactic
+open Silmaril.Isotope.LetIter.LocallyNameless (Derivation Refinement Tm TypedRelation)
+
+attribute [local instance] liftInstructions
+
+variable {τ Φ ε : Type} [TypeFormers τ] [HasTy Φ τ] [HasEff Φ ε] (pe : ε)
+  {R : TypedRelation Empty Φ τ}
+  {n : Nat} {β : BoundCtx τ n} {a b : Tm Empty Φ n} {A : τ}
+
+/-- **Completeness at the locally small class**: the lifted repaired syntactic
+model, with the lifted refinement order, separates. -/
+public theorem orderedLocallySmall_complete (hR : SubstClosed pe R)
+    (da : Derivation Φ (Ctx.nil : Ctx Empty τ) β a A)
+    (db : Derivation Φ (Ctx.nil : Ctx Empty τ) β b A)
+    (h : Ordered.OrderedLocallySmallValidity pe R da db) :
+    Refinement pe (Ctx.nil : Ctx Empty τ) (repairedTheory R) β a b A := by
+  let := repairedInstructionModel (τ := τ) (Φ := Φ) pe
+  let Jq := repairedValues (τ := τ) (Φ := Φ) pe
+  let m := typeModel (τ := τ) (Φ := Φ) pe
+  have : FreydCategory.CentralUnit Jq := repairedCentralUnit pe
+  have : FreydCategory.CentralUnit (liftFunctor Jq) := liftedCentralUnit Jq
+  have hle := h (liftFunctor Jq) (liftTypeModel m) (liftOrder (repairedOrder pe R))
+    (liftLaws _ (repairedOrder_laws pe hR))
+    (liftCoherence Jq m (repairedTypingCoherent_empty pe))
+    (liftSharedTensor Jq (repairedValues_sharedTensor pe))
+    (liftPure Jq m pe (repairedInstructionModel_pure pe))
+    (fun r dx dy => (denote_le_iff_lift Jq m (repairedOrder pe R) (repairedOrder_laws pe hR) dx dy).2
+      (repairedPrimitive_sound pe hR r dx dy))
+  exact (repairedDenoteInSyntax_le_iff pe hR da db).1
+    ((denote_le_iff_lift Jq m (repairedOrder pe R) (repairedOrder_laws pe hR) da db).1 hle)
+
+end OrderedRepaired
 
 end Silmaril.Isotope.LetIter.Semantics.Categorical.Syntactic.LocallySmallValidityProofs

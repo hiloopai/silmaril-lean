@@ -1,0 +1,14 @@
+// Active segments (block and top-level form), a passive segment, memory.init and data.drop.
+memory mem: i32 [1] {
+    data _ @ [0x100] = "hello world";
+    data greeting @ [0x200] = "hi";
+}
+data seg = "raw\x00bytes";
+data init @ mem [16] = "\x41\x42";
+#[export = "load"]
+fn load(dst: i32) -> i32 {
+    mem.init(seg, dst, 0, 9);
+    seg.drop();
+    mem.init(greeting, dst, 0, 2);
+    mem.load8(dst) as i32_u;
+}

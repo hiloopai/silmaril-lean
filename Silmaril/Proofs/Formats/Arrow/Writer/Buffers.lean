@@ -169,4 +169,29 @@ theorem packBuffers_count (offset : Nat) (pieces : List KBytes) :
   | nil => rfl
   | cons head tail ih => simp [packBuffers, ih]
 
+theorem packed_piece_at {bytes : List UInt8} {start : Nat} {pieces : List KBytes}
+    {descriptors : List Buffer} (packed : PackedWire bytes start pieces descriptors)
+    {ordinal : Nat} {piece : KBytes} (selected : pieces[ordinal]? = some piece) :
+    ∃ descriptor, descriptors[ordinal]? = some descriptor ∧ descriptor.length = piece.len ∧
+      (bytes.drop descriptor.offset).take descriptor.length = piece.toList := by
+  induction ordinal generalizing start pieces descriptors with
+  | zero =>
+    cases pieces with
+    | nil => simp at selected
+    | cons first rest =>
+      cases descriptors with
+      | nil => contradiction
+      | cons descriptor tail =>
+        have equal : first = piece := Option.some.inj selected
+        subst first
+        obtain ⟨rfl, exact, _⟩ := packed
+        exact ⟨_, rfl, rfl, exact⟩
+  | succ ordinal ih =>
+    cases pieces with
+    | nil => simp at selected
+    | cons first rest =>
+      cases descriptors with
+      | nil => contradiction
+      | cons descriptor tail => exact ih packed.2.2 selected
+
 end Silmaril.Proofs.Formats.Arrow.Writer

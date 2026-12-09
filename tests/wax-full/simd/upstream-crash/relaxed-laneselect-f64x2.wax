@@ -1,0 +1,1 @@
+fn f(a: v128, b: v128, c: v128) -> v128 { a.relaxed_laneselect_f64x2(b, c); }

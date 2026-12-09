@@ -1,0 +1,10 @@
+// Locals shadow globals; a later `let` and a `let` in an inner block shadow earlier ones.
+let x: i32 = 100;
+#[export = "f"]
+fn f(y: i32) -> i32 {
+    let x: i64 = 5;
+    let r = do i32 { let x: f32 = 1.0; x as i32_s; };
+    let s = x as i32;
+    let x: i32 = 7;
+    x + r + s + y;
+}

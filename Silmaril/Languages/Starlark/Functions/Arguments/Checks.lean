@@ -43,7 +43,7 @@ private def signature : Signature :=
 private def invoke (args : Arguments) : Body := .call (some (slot "out")) (name "f") args
 
 private def packed : Program :=
-  #[⟨signature, [], [], ret (tup (["a", "b", "rest", "c", "d", "kw"].map name))⟩]
+  #[⟨signature, [], [], ret (tup (["a", "b", "rest", "c", "d", "kw"].map name)), none, false⟩]
 
 private def invokePacked (args : Arguments) : Outcome Flow :=
   run packed (.seq (.define (slot "f") 0) (invoke args)) (frame ["f", "out"])
@@ -118,7 +118,7 @@ private def bare : Signature :=
 
 private def defaulted : Program := #[⟨
   { positional := [param "xs" (list []), param "stamp" (append "counter" (int 4))] },
-  [], [], .total (.seq (.atomic (.eval (append "xs" (int 1)))) (.ret (name "xs")))⟩]
+  [], [], .total (.seq (.atomic (.eval (append "xs" (int 1)))) (.ret (name "xs"))), none, false⟩]
 
 -- The counter default runs at definition. Both calls share the same list default.
 #guard

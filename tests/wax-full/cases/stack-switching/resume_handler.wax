@@ -1,0 +1,15 @@
+// resume with an on-label handler receiving the tag payload and the continuation.
+type ft = fn(i32) -> i32;
+type ct = cont ft;
+tag yield(i32) -> i32;
+
+fn gen(x: i32) -> i32 { suspend yield(x); }
+
+#[export = "handle"]
+fn handle(x: i32) -> i32 {
+    'h: do () -> (i32, &ct) {
+        return ct::new(gen).resume(x) on [yield -> 'h];
+    }
+    _ = _;
+    return _;
+}

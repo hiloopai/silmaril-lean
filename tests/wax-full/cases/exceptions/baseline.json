@@ -1,0 +1,233 @@
+{
+ "exnref_values.wax": {
+  "core_bytes": 49,
+  "core_sha256": "105c53a884a17cddfa39421c9a409c4fc9dd5b2f8621c37bb3999f90e8e590d6",
+  "custom": [
+   [
+    "name",
+    "fb5883a8298949874572b5434e4709c07858f10cc042435699fe0826085dfe75"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "reject_arm_fallthrough.wax": {
+  "diagnostic": "This value remains on the stack.",
+  "exit": 128
+ },
+ "reject_catch_all_not_last.wax": {
+  "diagnostic": "Expecting '}'.",
+  "exit": 128
+ },
+ "reject_catch_label_arity.wax": {
+  "diagnostic": "This instruction provides 1 value(s) but 0 was/were expected.",
+  "exit": 128
+ },
+ "reject_catch_ref_label.wax": {
+  "diagnostic": "This instruction provides 2 value(s) but 1 was/were expected.",
+  "exit": 128
+ },
+ "reject_legacy_ref_arm.wax": {
+  "diagnostic": "Expecting '=>'.",
+  "exit": 128
+ },
+ "reject_payload_arity.wax": {
+  "diagnostic": "This instruction expects 2 operand(s) but 1 was/were provided.",
+  "exit": 128
+ },
+ "reject_payload_type.wax": {
+  "diagnostic": "This expression has type 'f64' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_rethrow.wax": {
+  "diagnostic": "Assuming that the statement is complete, expecting ';' or '}'.",
+  "exit": 128
+ },
+ "reject_tag_result_throw.wax": {
+  "diagnostic": "An exception tag cannot have result values.",
+  "exit": 128
+ },
+ "reject_throw_ref_type.wax": {
+  "diagnostic": "This expression has type '&?extern' but is expected to have type '&?exn'.",
+  "exit": 128
+ },
+ "reject_unknown_tag.wax": {
+  "diagnostic": "The tag 'missing' is not bound.",
+  "exit": 128
+ },
+ "structured_try.wax": {
+  "core_bytes": 110,
+  "core_sha256": "42f4a3441f4bdbc737218cb9fccbfae3cc2cd82feeb42f90008c7b256b4626d2",
+  "custom": [
+   [
+    "name",
+    "749edf2a96982846231b8f507d799d000520ae8ba1714cc47d2a3150331de572"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "differs: section ids 1,3,13",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "tag_decls.wax": {
+  "core_bytes": 113,
+  "core_sha256": "ecfa315ff72ef201a124745bc88aea1f5417d84c73126005ab8b89c129132962",
+  "custom": [
+   [
+    "name",
+    "c0e177de0bec481746f2a3d30dc8024495bf8def0a34c92580919b4fcaee560c"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "differs: section ids 1,3,13",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "tag_forward_ref.wax": {
+  "core_bytes": 91,
+  "core_sha256": "72923371fefe9da79c946006c3bc9ad79f7f9f3a194aa31cbd21e96ed095615a",
+  "custom": [
+   [
+    "name",
+    "4f531a29591901f52cdb5e9ed334d4229ac6061ddf6291d4de1ab5f5e87b2f2f"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "tag_import.wax": {
+  "core_bytes": 92,
+  "core_sha256": "d8ed529a66a32791b77f7a91603ff1710b8102c1d519beb245151bc88823a595",
+  "custom": [
+   [
+    "name",
+    "b15ee4255d12aab75c750dce5b7f5f13d012be40fb837010cae4f15f56f1c535"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "tag_result.wax": {
+  "core_bytes": 52,
+  "core_sha256": "4784a0d266b882e0a27c9292d0bcdbd40908e70d87390b28637bbad129c5a094",
+  "custom": [
+   [
+    "name",
+    "b0f3d5676b4e8248806b6afde2975241849085ab94f8e57cf4d5644a8e351c09"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "differs: section ids 1,3,13",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "throw_ref.wax": {
+  "core_bytes": 83,
+  "core_sha256": "18ec36c569411149c32963ec8862604d736c90a0ec8e26931c702b3336ccfd80",
+  "custom": [
+   [
+    "name",
+    "4f531a29591901f52cdb5e9ed334d4229ac6061ddf6291d4de1ab5f5e87b2f2f"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "differs: section ids 1,3,13",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "try_fallthrough.wax": {
+  "core_bytes": 106,
+  "core_sha256": "1e23cd2de139a84b37494e02f0f7a0155ffa5bb0d04a0a2206ebdfdad444dd2a",
+  "custom": [
+   [
+    "name",
+    "f80543d256d195ff0fb67638954eca26c5be3e8e651481ec5cc887229e76bcd9"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "differs: section ids 1,3,13",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "try_legacy.wax": {
+  "core_bytes": 72,
+  "core_sha256": "83aae7c63b02e3dd646329cf4f8def20d27a92ff1a2c60f126ea7ffa6041dd9c",
+  "custom": [
+   [
+    "name",
+    "b31f95490777122599df5291d3eec1c14c351a7d81dddf7f23774ec3adbd8b37"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "parse-error: error: unknown operator or unexpected token",
+  "wat_metadata": "blocked by wat",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "try_table_branch.wax": {
+  "core_bytes": 106,
+  "core_sha256": "b27bbfc440a4caaf8fdf28179e6a74d61363602665df306fe3f33b7cbf64df83",
+  "custom": [
+   [
+    "name",
+    "85e74efeac1bc6f426fe56b6aa2c81dc6995a1b1ab5a03c33916b285d0a53798"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "differs: section ids 1,3,13",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "try_void_propagate.wax": {
+  "core_bytes": 93,
+  "core_sha256": "afc8626d8e043346e3288e461c527ad8451ab9be199d9ba1cd12b87f033c567b",
+  "custom": [
+   [
+    "name",
+    "d12c643f0c539b9d48f450af5b74d8c112b1aa1c512de4c9147938ab1967d4c1"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "differs: section ids 1,3,13",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ }
+}

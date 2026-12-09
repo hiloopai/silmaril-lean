@@ -31,6 +31,7 @@ def primitives : Primitives where
   Value := Tree
   nil := .nil
   truth := .truth
+  integer _ := .nil
   cons := .cons
   car := car
   cdr := cdr

@@ -1,0 +1,7 @@
+fn f(x: i32) -> i32 {
+    dispatch x [ 'last, else 'first ] {
+        'first: { let y = 7; }
+        'last: { }
+    }
+    y
+}

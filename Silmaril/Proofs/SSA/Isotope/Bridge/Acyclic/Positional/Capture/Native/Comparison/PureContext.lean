@@ -56,7 +56,7 @@ private theorem unit_expand (hr : HasType (Ty.unit :: Γ) r L) :
   let k := r.renameVars (lift Nat.succ)
   have hk := hr.renameVars ((Ren.wk Γ Ty.unit).lift Ty.unit)
   have slot : Tm.BranchValue (Ty.unit :: Γ) (.var 0 : Tm Φ) Ty.unit := .var rfl
-  have plugged := Extension.Eqv.lsubstPost (K := L) (σ := fun _ => k) (unit_branch (pe := pe) slot)
+  have plugged := Extension.Eqv.lsubstPost (K := L) (σ := fun _ => k) (unit_branch (RS := ReplaySeed pe) slot)
     (.br (ℓ := 0) rfl .unit) (.br (ℓ := 0) rfl slot)
     (fun _ _ had => (List.mem_singleton.mp (List.mem_of_getElem? had)).symm ▸ hk)
   change ReplayEqv pe (Ty.unit :: Γ) (k.substVars (Tm.singleSubst .unit))

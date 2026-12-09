@@ -1167,11 +1167,14 @@ The plain graph stays an over-approximation, and claims about it say so.
                `evRun_pendXP`, `evRun_wasmEvFunDXP_div`, `coreInf_wasmEvInfNXP`, and
                (`Abstract/BackInv`) `coreBehSXP_mem`, `coreCallout_mem`, `coreInf_mem` (Core behaviours,
                callouts and productive runs are session behaviours).
-             - `through` for invariants whose store is not `StoreOk`: `BackInv.diverges_through_of`
-               (invariant kept by host-free steps, stores with closed-valid principal types `StoreTy`, code
-               with the interpreter's cast side conditions); the interpreter's exactness reads `StoreOk`
-               only through `Ref.type?_tyOk` (`interpHead_exact'`, `refOk?_complete'`,
-               `referenceStep?_complete'` in `Proofs/Wasm/Abstract/BackInv/Through`).
+             - `BackInv.diverges_through_of` applies to any invariant preserved by host-free steps
+               that implies `StoreTy` and the interpreter's cast conditions (`DeepAll IHeadInv`).
+               `StoreTy` says that every type returned by `Ref.type?` is valid in the empty context.
+               The proof uses `SingleThreaded.Exec.interpHead_exact_of_ty` and
+               `interpHead_complete_of_ty` directly. The reference and control cases use
+               `referenceStep?_complete_of_ty` and `refOk?_iff_of_ty` for valid cast targets.
+               The Core checker validates the target itself, so `Execution.Core.refOk?_iff_of_ty`
+               needs only `StoreTy`. The original `StoreOk` theorems retain their statements.
              - Relaxed instance `DanglingBack.backD`: `ConfigOkD` against `HostTypedD` hosts. Fields:
                `ConfigOkD.suffix`/`label`/`handler`/`frameHole` (the hole of a supported context is
                supported), `ConfigOkD.step`, `ConfigOkD.wit` (`refOk_gst_iff`: defined-type casts are
@@ -1229,20 +1232,8 @@ The plain graph stays an over-approximation, and claims about it say so.
              - What follows: the raw instance session only (`instSession`). `core3SemD` does not feed
                host throws to instance sessions (#995), so there is no `core3SemD`/`cfgSemD` corollary.
                `cfgInstSessionU` is a root of `CfgClosureAudit`.
-             - Ledger: `HostEval` and `FullObsNative` still use the old typing
-          Open technical debt, not accepted duplication: `Proofs/Wasm/Abstract/BackInv/Through.lean` still copies
-          about 100 lines of `interpHead_exact`, `refOk?_complete` and `referenceStep?_complete`, at closed-valid
-          types. Their in-place generalization (#1074, Part A) is blocked by `CI time budget`. Editing the widely
-          imported `SingleThreaded/Exec` and `Execution/Core/Exec/ValCheck` headers puts the compiler-explorer
-          closure in scope. Its selected post-build checks then exceed the 240 s non-compile limit, measured at
-          370.5 s:
-          - 9 `leanchecker` replays, about 148 s;
-          - process gates and the Cerberus oracle, about 82 s.
-
-          Parallel replay was measured and rejected. Over the same 9 targets, sequential takes 448/450 s,
-          4-way 400 s and 2-way 503 s, with peak RSS of 1.5 to 7.9 GiB per replay. The work is bound by I/O, not
-          CPU. No budget exception has been granted.
-               (`Sim.ContextTyped`/`HostTyped`) and are not on the instance path.
+             - `HostEval` and `FullObsNative` still use `Sim.ContextTyped` and `HostTyped`.
+               The instance session proofs do not use them.
 
              **Stage 3c: every numeric profile** (`Wasm/Cfg/ProfileFree`, `Wasm/Cfg/DanglingProfile`,
              `cfg/profile-indep`). The backward results of `CfgInst`, `CfgLegal`, `CfgLegalComp`,

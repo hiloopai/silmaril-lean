@@ -1,0 +1,15 @@
+// `as` conversions: wrap, extend_s/u, demote, promote, int-to-float convert_s/u.
+#[export = "f"]
+fn f(a: i32, b: i64, c: f32, d: f64) -> f64 {
+    let w = b as i32;
+    let es = a as i64_s;
+    let eu = a as i64_u;
+    let dm = d as f32;
+    let pr = c as f64;
+    let c1 = a as f32_s;
+    let c2 = a as f64_u;
+    let c3 = b as f32_u;
+    let c4 = b as f64_s;
+    (w as f64_s) + (es as f64_s) + (eu as f64_u) + (dm as f64) + pr
+        + (c1 as f64) + c2 + (c3 as f64) + c4;
+}

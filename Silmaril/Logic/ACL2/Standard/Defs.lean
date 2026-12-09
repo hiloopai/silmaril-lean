@@ -30,6 +30,7 @@ def term {S : Signature} {n : Nat} : Term S n → String
   | .app f args => form (symbol f.val) (List.ofFn fun i => term (args i))
   | .nil => "nil"
   | .truth => "t"
+  | .int value => toString value
   | .cons x y => form "cons" [term x, term y]
   | .car x => form "car" [term x]
   | .cdr x => form "cdr" [term x]

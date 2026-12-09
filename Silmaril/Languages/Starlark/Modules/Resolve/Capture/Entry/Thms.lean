@@ -106,7 +106,7 @@ theorem checked_prepare {commands : List Command} {linked : Program} {resolved :
     prepareExpanded resolved.program available ⟨values, []⟩ (.function address) state =
       match result with
       | .ok assigned => .ok (.closure ⟨id, permitted, frame.code⟩) (activate state frame.declaration captures assigned)
-      | .error error => .error error state :=
+      | .error error => .error (frame.declaration.bindingError error) state :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.Entry.checked_prepare
     checked available frame id permitted state address captures frozen values result stored found binds
 
@@ -147,7 +147,7 @@ theorem checked_root_dispatch {commands : List Command} {globals : List String}
         match result with
         | .ok assigned =>
           .ok (.closure ⟨id, permitted, head.code⟩) (activate next head.declaration captures assigned)
-        | .error error => .error error next :=
+        | .error error => .error (head.declaration.bindingError error) next :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.Entry.checked_root_dispatch
     declares checked emitted site caller id found binds
 

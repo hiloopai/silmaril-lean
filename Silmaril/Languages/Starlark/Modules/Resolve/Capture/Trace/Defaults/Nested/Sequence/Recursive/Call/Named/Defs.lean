@@ -184,6 +184,12 @@ inductive ExpandsPositionals (state : State) : Option Value → Lists.Outcome (L
   | range {span : Lists.RangeValue} {values : List Value} :
       Lists.Iteration.CursorCollects (Lists.Iteration.Cursor.ofRange span) values →
       ExpandsPositionals state (some (.range span)) (.ok values state)
+  | stringElems {bytes : Array UInt8} {values : List Value} :
+      Lists.Iteration.CursorCollects (.stringElems bytes 0) values →
+      ExpandsPositionals state (some (.stringElems bytes)) (.ok values state)
+  | stringElemOrds {bytes : Array UInt8} {values : List Value} :
+      Lists.Iteration.CursorCollects (.stringElemOrds bytes 0) values →
+      ExpandsPositionals state (some (.stringElemOrds bytes)) (.ok values state)
   | invalid {value : Value} : ¬ Builtins.IsCollection value →
       ExpandsPositionals state (some value) (.error .invalidStar state)
 

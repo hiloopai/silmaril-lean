@@ -1,0 +1,109 @@
+{
+  "schema": "silmaril.trust-core.v1",
+  "toolchain": "leanprover/lean4:test",
+  "producer": {
+    "tool": "Silmaril.Prelude.Trust.Export (#trust_export)",
+    "profile": "default",
+    "ceiling": "local",
+    "main_module": "Demo"
+  },
+  "inputs": {
+    "policy_toml_sha256": "1ba50c6153507ca14d67322021395d6524cf313ab1e4a66c75e42156ec1d6b12",
+    "policy_pin": "0294950de3d882b2",
+    "exclusions_sha256": null
+  },
+  "procedures": [
+    {
+      "name": "demo.bytes",
+      "kind": "decider",
+      "implemented": true,
+      "module": "Demo",
+      "backends": [
+        {
+          "role": "kernel",
+          "function": "Demo.decide"
+        }
+      ]
+    }
+  ],
+  "sets": [
+    {
+      "name": "default",
+      "all": false,
+      "members": [
+        {
+          "kind": "procedure",
+          "name": "demo.bytes"
+        }
+      ]
+    }
+  ],
+  "policies": [
+    {
+      "scope": "root",
+      "name": "Demo",
+      "allow": [
+        "default"
+      ],
+      "max": [
+        "default"
+      ],
+      "deps": [
+        "default"
+      ],
+      "axioms": [
+        "standard"
+      ],
+      "origin": {
+        "file": "policy.toml",
+        "pin": "0294950de3d882b2"
+      }
+    }
+  ],
+  "modules": [
+    {
+      "name": "Demo",
+      "source": "Demo.lean",
+      "imports": []
+    },
+    {
+      "name": "Demo.Support",
+      "source": "Demo/Support.lean",
+      "imports": []
+    }
+  ],
+  "uses": [
+    {
+      "module": "Demo",
+      "decl": "Demo.thm",
+      "procedure": "demo.bytes",
+      "backend": "kernel",
+      "profile": "default",
+      "axiom": null,
+      "verified": null
+    }
+  ],
+  "declarations": [
+    {
+      "decl": "Demo.thm",
+      "module": "Demo",
+      "axioms": [
+        "propext"
+      ],
+      "native_axioms": [],
+      "own_native": [],
+      "dep_native": [],
+      "unverified_native": [],
+      "violations": []
+    }
+  ],
+  "unresolved": [],
+  "excluded": [
+    {
+      "module": "Demo.ProfileTests",
+      "coverage": "excluded",
+      "profile": "default",
+      "reason": "profile-negative tests"
+    }
+  ]
+}

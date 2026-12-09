@@ -20,6 +20,10 @@ universe u
 /-- Inputs to the fixed policy for malformed collection operands. -/
 inductive InvalidCollection where
   | setUnion (left right : Value.{u})
+  | setInter (left right : Value.{u})
+  | setDiff (left right : Value.{u})
+  | subsetEq (left right : Value.{u})
+  | powerset (operand : Value.{u})
   | sUnion (operand : Value.{u})
   | cartesian (factors : List Value.{u})
   | function (bound : Value.{u})
@@ -30,7 +34,7 @@ inductive InvalidCollection where
 
 abbrev CollectionPolicy := InvalidCollection.{u} → Value.{u}
 
-/-- Fix `invalid` with `policy` across valuations. Union operands and domain,
+/-- Fix `invalid` with `policy` across valuations. Set algebra operands and domain,
 range and field bounds must decode as sets. A malformed collection invokes `invalid` with its
 original operands in source order. Graph operations use `unspecified`, with
 the same operand and path policies as the mathematical tagged operations. -/
@@ -42,6 +46,22 @@ noncomputable def Policy.collectionOperations (policy : Policy.{u})
     match left.asSet, right.asSet with
     | some s, some t => Value.set (s.union t)
     | _, _ => invalid (.setUnion left right)
+  setInter := fun left right =>
+    match left.asSet, right.asSet with
+    | some s, some t => Value.set (s.inter t)
+    | _, _ => invalid (.setInter left right)
+  setDiff := fun left right =>
+    match left.asSet, right.asSet with
+    | some s, some t => Value.set (s.diff t)
+    | _, _ => invalid (.setDiff left right)
+  subsetEq := fun left right =>
+    match left.asSet, right.asSet with
+    | some s, some t => Value.ofProp (s.subset t)
+    | _, _ => invalid (.subsetEq left right)
+  powerset := fun operand =>
+    match operand.asSet with
+    | some s => Value.set s.powerset
+    | none => invalid (.powerset operand)
   sUnion := fun operand =>
     open Classical in
     match operand.asSet with
@@ -83,6 +103,46 @@ theorem Policy.setUnion_of_asSet_none (policy : Policy.{u}) (invalid : Collectio
     {left right : Value.{u}} (h : left.asSet = none ∨ right.asSet = none) :
     (policy.collectionOperations invalid).setUnion left right = invalid (.setUnion left right) := by
   rcases h with h | h <;> simp [Policy.collectionOperations, h]
+
+@[simp] theorem Policy.setInter_set (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
+    (s t : SetData.{u}) :
+    (policy.collectionOperations invalid).setInter (.set s) (.set t) = .set (s.inter t) := by
+  simp [Policy.collectionOperations]
+
+theorem Policy.setInter_of_asSet_none (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
+    {left right : Value.{u}} (h : left.asSet = none ∨ right.asSet = none) :
+    (policy.collectionOperations invalid).setInter left right = invalid (.setInter left right) := by
+  rcases h with h | h <;> simp [Policy.collectionOperations, h]
+
+@[simp] theorem Policy.setDiff_set (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
+    (s t : SetData.{u}) :
+    (policy.collectionOperations invalid).setDiff (.set s) (.set t) = .set (s.diff t) := by
+  simp [Policy.collectionOperations]
+
+theorem Policy.setDiff_of_asSet_none (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
+    {left right : Value.{u}} (h : left.asSet = none ∨ right.asSet = none) :
+    (policy.collectionOperations invalid).setDiff left right = invalid (.setDiff left right) := by
+  rcases h with h | h <;> simp [Policy.collectionOperations, h]
+
+@[simp] theorem Policy.subsetEq_set (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
+    (s t : SetData.{u}) :
+    (policy.collectionOperations invalid).subsetEq (.set s) (.set t) = Value.ofProp (s.subset t) := by
+  simp [Policy.collectionOperations]
+
+theorem Policy.subsetEq_of_asSet_none (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
+    {left right : Value.{u}} (h : left.asSet = none ∨ right.asSet = none) :
+    (policy.collectionOperations invalid).subsetEq left right = invalid (.subsetEq left right) := by
+  rcases h with h | h <;> simp [Policy.collectionOperations, h]
+
+@[simp] theorem Policy.powerset_set (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
+    (s : SetData.{u}) :
+    (policy.collectionOperations invalid).powerset (.set s) = .set s.powerset := by
+  simp [Policy.collectionOperations]
+
+theorem Policy.powerset_of_asSet_none (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
+    {operand : Value.{u}} (h : operand.asSet = none) :
+    (policy.collectionOperations invalid).powerset operand = invalid (.powerset operand) := by
+  simp [Policy.collectionOperations, h]
 
 theorem Policy.sUnion_set (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
     (graph : Unspecified.{u}) (s : SetData.{u})

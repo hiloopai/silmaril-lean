@@ -66,8 +66,8 @@ private theorem fieldHashes_iff {next : Lists.Value → UInt32 → Prop}
           subst words
           exact .field ((agree ..).mpr h) (ih hashes tail)
 
-theorem hashesAt_iff (heap : Heap) (depth : Nat) (key : Lists.Value) (out : UInt32) :
-    HashesAt heap depth key out ↔ hashAt heap depth key = .ok out := by
+theorem hashesAt_iff {seed : Option TextHash.Seed} (heap : Heap) (depth : Nat) (key : Lists.Value) (out : UInt32) :
+    HashesAt heap depth key out seed ↔ hashAt heap depth key seed = .ok out := by
   induction depth generalizing key out with
   | zero => simp [HashesAt, hashAt]
   | succ depth ih =>
@@ -77,6 +77,7 @@ theorem hashesAt_iff (heap : Heap) (depth : Nat) (key : Lists.Value) (out : UInt
       cases ran with
       | none | boolean | integer => simp [hashAt, scalarHash]
       | floating decoded => simp [hashAt, scalarHash, (Binary64.decodes_iff_decode ..).mp decoded]
+      | text text selected available => simp [hashAt, available]
       | tuple read fields mixed =>
         simp [hashAt, read, (fieldHashes_iff ih ..).mp fields, tupleHash, (mixes_iff ..).mp mixed,
           bind, Except.bind, Except.mapError, pure, Except.pure]
@@ -90,11 +91,18 @@ theorem hashesAt_iff (heap : Heap) (depth : Nat) (key : Lists.Value) (out : UInt
         | bool flag => exact .boolean flag
         | int value => exact .integer value
         | float bits => exact .floating ((Binary64.decodes_iff_decode ..).mpr rfl)
+      | string text =>
+        cases selected : seed with
+        | none => simp [hashAt, selected] at ran
+        | some chosen =>
+          simp [hashAt, selected] at ran
+          subst out
+          exact .text text chosen rfl
       | tuple address =>
         cases cell : heap.tupleFields address with
         | error error => simp [hashAt, cell, bind, Except.bind, Except.mapError] at ran
         | ok fields =>
-          cases done : fields.mapM (hashAt heap depth) with
+          cases done : fields.mapM (fun field => hashAt heap depth field seed) with
           | error error => simp [hashAt, cell, done, bind, Except.bind, Except.mapError] at ran
           | ok words =>
             simp [hashAt, cell, done, bind, Except.bind, Except.mapError, pure, Except.pure] at ran

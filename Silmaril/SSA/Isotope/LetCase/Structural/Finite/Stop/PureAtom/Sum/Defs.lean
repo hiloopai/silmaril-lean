@@ -40,6 +40,12 @@ def SumTy : Ty α → Prop
 def PureSum (pe : ε) : Prop :=
   ∀ f : Φ, IsPure pe f → SumTy (instrTrg (τ := Ty α) f)
 
+/-- Every declared-pure primitive returns an inhabited type: its result has a
+shape. Results may contain `empty` where it is avoidable, e.g.
+`atom + empty` or `unit + atom × empty`; `PureSum` results are inhabited. -/
+def PureInhabited (pe : ε) : Prop :=
+  ∀ f : Φ, IsPure pe f → Nonempty (Shape (instrTrg (τ := Ty α) f))
+
 /-- A branch oracle: for an operator and a tagged argument code, whether the
 sum node takes its left summand. -/
 abbrev Oracle (Φ : Type) := Φ → Code Φ → Bool

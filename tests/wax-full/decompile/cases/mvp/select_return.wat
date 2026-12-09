@@ -1,0 +1,13 @@
+(module
+  (func $max (export "max") (param i32 i32) (result i32)
+    (select (local.get 0) (local.get 1) (i32.gt_s (local.get 0) (local.get 1))))
+  (func $fmin (export "fmin") (param f64 f64) (result f64)
+    (select (result f64) (local.get 0) (local.get 1) (f64.lt (local.get 0) (local.get 1))))
+  (func $pick_ref (param funcref funcref i32) (result funcref)
+    (select (result funcref) (local.get 0) (local.get 1) (local.get 2)))
+  (func $check (export "check") (param i32) (result i32)
+    (if (i32.eqz (local.get 0)) (then (unreachable)))
+    (if (i32.lt_u (local.get 0) (i32.const 10)) (then (return (i32.const 1))))
+    (drop (i32.const 5))
+    (nop)
+    (i32.const 0)))

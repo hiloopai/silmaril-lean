@@ -38,14 +38,17 @@ theorem checked : checkWire checker manifest exportWire = some record := by
   rw [checkWire, export_decodes]
   rfl
 
+theorem threadsafe_codeAt :
+    ElfBind.CodeAt Og.file threadsafeDecl.extent.va.toNat (code threadsafeDecl) :=
+  DynElf.Rd.run_mono (sub_kbytes Og.bytes.wf_true Og.bytes.toByteArray_eq) _ _ (by decide +kernel)
+
 theorem actual_binding (invoke : Decl → Invocation) (digest : DigestMatches) :
     (machine invoke).Binding record := by
   intro row entry
   simp only [record, List.mem_cons, List.not_mem_nil, or_false] at entry
   rcases entry with rfl | rfl
-  · refine ⟨digest, ?_, ?_⟩
-    · exact DynElf.Rd.run_mono (sub_kbytes Og.bytes.wf_true Og.bytes.toByteArray_eq) _ _ (by decide +kernel)
-    · exact DynElf.Rd.run_mono (sub_kbytes Og.bytes.wf_true Og.bytes.toByteArray_eq) _ _ (by decide +kernel)
+  · refine ⟨digest, threadsafe_codeAt, ?_⟩
+    exact DynElf.Rd.run_mono (sub_kbytes Og.bytes.wf_true Og.bytes.toByteArray_eq) _ _ (by decide +kernel)
   · refine ⟨digest, og_get4.layout.code, ?_⟩
     exact DynElf.Rd.run_mono (sub_kbytes Og.bytes.wf_true Og.bytes.toByteArray_eq) _ _ (by decide +kernel)
 

@@ -1,0 +1,5 @@
+// f32 and f64 arithmetic, including `/` (float division) and unary negation.
+#[export = "f32"]
+fn g(a: f32, b: f32) -> f32 { a + b - a * b / -a + +b; }
+#[export = "f64"]
+fn h(a: f64, b: f64) -> f64 { a + b - a * b / -a + +b; }

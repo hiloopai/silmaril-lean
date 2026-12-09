@@ -1,0 +1,13 @@
+The text layer of the full Wax lowering (Silmaril/Wasm/Wax/Full/Compile/Text,
+Silmaril/Wasm/Wax/Full/Compile/Wat, Silmaril/Proofs/Wasm/Wax/Full/Compile/Text,
+tests/wax-full/text, docs/projects/wasm-wax-full-text.md) transcribes the WAT printer,
+string and identifier spellings, and text-to-binary resolution of Wax from
+
+  ocsigen/wax, tag v0.3.0, commit a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047
+  https://github.com/ocsigen/wax
+  (src/lib-wasm/output.ml, src/lib-wasm/text_to_binary.ml, src/lib-wasm/simd.ml,
+   src/lib-wasm/lexer.ml, src/lib-wasm/hints.ml, src/lib-wasm/parser.mly,
+   src/lib-wasm/declare_refs.ml, src/lib-wasm/ast_utils.ml,
+   src/lib-utils/unicode.ml, src/lib-utils/v128.ml, src/lib-utils/printer.ml)
+  Licensed under the Apache License, Version 2.0
+  (https://www.apache.org/licenses/LICENSE-2.0).

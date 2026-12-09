@@ -1,0 +1,3 @@
+// Rejects a function reference listed in an externref element segment.
+fn f() {}
+elem e: &?extern = [f];

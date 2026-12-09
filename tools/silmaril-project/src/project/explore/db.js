@@ -1,4 +1,20 @@
 // ---------- loading ----------
+// Keep the pinned SQL and graph libraries off the first-data critical path. Inserting
+// classic scripts with async=false preserves the dependency order of cytoscape-dagre.
+let runtimeReady;
+function loadRuntime() {
+  return runtimeReady ??= Promise.all([...document.querySelectorAll("script[data-runtime-src]")].map(config =>
+    new Promise(resolve => {
+      const script = document.createElement("script");
+      script.async = false;
+      script.integrity = config.integrity;
+      script.crossOrigin = config.crossOrigin;
+      script.src = config.dataset.runtimeSrc;
+      // Each backend handles its own missing dependency, including fallback to sql.js.
+      script.onload = script.onerror = resolve;
+      document.head.append(script);
+    })));
+}
 function isSqlite(buf) { return buf.length >= 16 && new TextDecoder().decode(buf.slice(0, 15)) === "SQLite format 3"; }
 // Worker and WASM assets are verified before they are run from same-origin blobs.
 async function sriAsset(url, integrity) {
@@ -9,6 +25,9 @@ async function sriAsset(url, integrity) {
 let sqlJs = null;
 function loadSqlJs() {
   return sqlJs || (sqlJs = (async () => {
+    // A page opened from a file cannot fetch its neighbours: the shell loads the same WASM from a
+    // script next to the page (explore-assets/vendor/sql.js/sql-wasm.wasm.js) instead.
+    if (location.protocol === "file:") return initSqlJs({ wasmBinary: await window.ExploreApp.sqlJsWasm() });
     const r = await sriAsset(SQLJS + "sql-wasm.wasm", SQLJS_WASM_SRI);
     return initSqlJs({ wasmBinary: await r.arrayBuffer() });
   })());
@@ -86,7 +105,7 @@ async function openUrl(u, opts) {
       }
       const cached = await registerPageCache();
       try {
-        const b = await lazyBackend(url, pageSize, meta);
+        const b = await lazyBackend(url, snapshotUrl(url, r), pageSize, meta);
         b.mode += (cached ? "; ranges cached across reloads" : "") + metaNote(u, meta.size);
         return b;
       } catch (e) {
@@ -177,43 +196,62 @@ function wireFilePickers(root, done) {
     if (f) { if (done) done(); openFile(f); }
   });
 }
+// Re-probe from scratch if a publish races either the worker's open or the
+// first view. Each rejected backend is closed before the next attempt.
+async function openWithRetry(label, make, tok) {
+  const backoff = [500, 1500, 3000];
+  for (let attempt = 0; tok === openTok; attempt++) {
+    try {
+      const b = await make();
+      if (tok !== openTok) { b.close?.(); return false; }
+      await useDb(b, label, tok);
+      return true;
+    } catch (e) {
+      if (tok !== openTok || e instanceof Superseded) return false;
+      if (!(e instanceof SourceChanged) || attempt === backoff.length) throw e;
+      ExplorerShards.disable();
+      $("#main").innerHTML = `<div id="msg">Opening ${esc(label)}…</div>`;
+      await new Promise(resolve => setTimeout(resolve, backoff[attempt] + Math.random() * 200));
+    }
+  }
+  return false;
+}
 // Open what `make()` returns under `label`; false when a later attempt superseded this one.
 async function openSource(label, make) {
+  ExplorerShards.disable();
   const tok = ++openTok;
   disposeRoute();
   routeTok++;   // the current view stops here: its late queries are superseded
+  window.explore.ready = false;
+  window.ExploreApp.snapshotUpdate(null);
   $("#main").innerHTML = `<div id="msg">Opening ${esc(label)}…</div>`;
   try {
-    const b = await make();
-    if (tok !== openTok) { if (b.close) b.close(); return false; }
-    await useDb(b, label);
-    return true;
+    await loadRuntime();
+    if (tok !== openTok) return false;
+    return await openWithRetry(label, make, tok);
   } catch (e) {
     if (tok !== openTok || e instanceof Superseded) return false;
     window.explore.failed = unreadable(e);
+    if (e instanceof SourceChanged) { showSnapshotUpdate(true); return false; }
     $("#main").innerHTML = `<div id="msg">${pickHelp(`<p class="err">could not open ${esc(label)}: ${esc(unreadable(e))}</p>` + tooLargeOffer(e))}</div>`;
     wireFilePickers($("#main"));
     wireTooLarge($("#main"));
     return false;
   }
 }
-// The open database changed on the server: say so in the source button and dialog (for the
-// database that is open now only; an old backend's late report is ignored).
+// Keep the last rendered view in place when a later read finds a new snapshot.
 function noteChanged(e) {
-  if (!be || !be.changed || be.changed() !== e) return;
+  if (!window.explore.ready || be?.changed?.() !== e) return;
   source.problem = e.message;
   renderSource();
   window.explore.changed = { was: e.was, now: e.now || null, why: e.why || null };
+  showSnapshotUpdate();
 }
-// What a view shows instead when its database changed: the way to the new version.
-function changedNotice(e) {
-  return `<div class="note" role="alert"><p><b>The database changed.</b> ${esc(e.message)}</p>` +
-    '<p><button type="button" id="reopen">Open the new version</button> <button type="button" id="pickother">Choose another database…</button></p></div>';
-}
-function wireChangedNotice(root) {
-  const r = root.querySelector("#reopen"), o = root.querySelector("#pickother");
-  if (r) r.addEventListener("click", () => { const u = source.label; openSource(u, () => openUrl(u)); });
-  if (o) o.addEventListener("click", () => sourceDialog());
+function showSnapshotUpdate(duringOpen = false) {
+  ExplorerShards.disable();
+  // The shell draws the banner above its layout (explore-app App.tsx), with its Reload button.
+  window.ExploreApp.snapshotUpdate(duringOpen ? "open" : "read");
+  if (duringOpen) $("#main").replaceChildren();
 }
 async function boot() {
   renderNav();
@@ -226,23 +264,24 @@ async function boot() {
     return;
   }
   const tok = ++openTok, tried = [];
+  let changed = false;
   for (const u of urls) {
     $("#msg") && ($("#msg").textContent = `Opening ${u}…`);
-    let b;
-    try { b = await openUrl(u); }
-    catch (e) { tried.push(`<li><code>${esc(u)}</code>: ${esc(e.message || e)}${tooLargeOffer(e)}</li>`); continue; }
-    if (tok !== openTok) { if (b.close) b.close(); return; }   // the reader chose a file meanwhile
-    try { return await useDb(b, u); } catch (e) {
-      if (e instanceof Superseded) return;
-      // the file opened but cannot be read (e.g. its schema pages are damaged): try the next
-      tried.push(`<li><code>${esc(u)}</code>: ${esc(unreadable(e))}</li>`);
+    try { return await openWithRetry(u, () => openUrl(u), tok); }
+    catch (e) {
+      changed ||= e instanceof SourceChanged;
+      tried.push(`<li><code>${esc(u)}</code>: ${esc(unreadable(e))}${tooLargeOffer(e)}</li>`);
     }
   }
   if (tok !== openTok) return;
   window.explore.failed = tried.length ? tried.join(" ") : null;
+  if (changed) { showSnapshotUpdate(true); return; }
   $("#main").innerHTML = `<div id="msg">${pickHelp(`<p>No database could be opened from:</p><ul>${tried.join("")}</ul>`)}</div>`;
   wireFilePickers($("#main"));
   wireTooLarge($("#main"));
+  // The shell's views drawn from explore-data/ stay usable; the source button says what failed.
+  source.problem = "Live SQLite unavailable";
+  renderSource();
 }
 // A database too large to read whole by default: the reader may still ask for it.
 // A database that opened but whose first queries fail: SQLite's own words, and what they mean.
@@ -260,14 +299,18 @@ function wireTooLarge(root) {
     openSource(u, () => openUrl(u, { whole: true }));
   });
 }
-async function useDb(b, label) {
+async function useDb(b, label, tok) {
+  if (label !== DB_META?.url || b.size !== DB_META?.size || b.mode.includes("differs")) ExplorerShards.disable();
   if (be && be.close) try { be.close(); } catch (e) { /* ignore */ }
-  be = b;
+  // The shell wraps the backend with its query cache and scheduler (explore-app data/query.ts).
+  const opened = window.ExploreApp.wrapBackend(b, label);
+  be = opened;
   if (b.profile) window.explore.vfsProfile = b.profile;
   else delete window.explore.vfsProfile;
   disposeRoute();
   routeTok++;   // whatever the old database's route still awaits is superseded
   known = Object.fromEntries(KINDS.map((k) => [k, new Map()]));
+  knownComplete = new Set();
   verdictOf = new Map(); summaryOf = new Map(); statusOf = new Map();
   let ts, ix, metaRows = [];
   try {
@@ -275,31 +318,39 @@ async function useDb(b, label) {
     ix = await q("SELECT name FROM sqlite_master WHERE type = 'index'");
     if (ts.some((r) => r.name === "meta")) metaRows = await q("SELECT value FROM meta WHERE key = 'schema'");
     else if (ts.some((r) => r.name === "corpus_meta")) metaRows = await q("SELECT value FROM corpus_meta WHERE key = 'schema'");
+    tables = new Set(ts.map((r) => r.name));
+    // Precomputed name lists and statuses for this exact snapshot (explore-data/), when the shell
+    // has them: cross-links and badges then need no lookups.
+    window.ExploreApp.dbOpened({ label, tables, prefill });
+    $("#title").textContent = tables.has("corpus_artifacts") && !tables.has("projects") ? "Silmaril corpus explorer" : originalTitle;
+    renderNav();
+    indexes = new Set(ix.map((r) => r.name));
+    const schema = (metaRows[0] || {}).value || "?";
+    Object.assign(source, { label, mode: b.mode, schema, problem: null });
+    renderSource();
+    Object.assign(window.explore, { mode: b.mode, source: label, changed: null, failed: null });
+    await route(true);
+    if (be !== opened || tok !== openTok) throw new Superseded();
+    if (b.changed?.()) throw b.changed();
   } catch (e) {
-    // not readable: no database stays open (the caller says why)
-    if (!(e instanceof Superseded) && be === b) {
-      be = null; window.explore.ready = false;
+    // Errors from the first view count as open failures too.
+    if (be === opened) {
+      be = null;
+      Object.assign(window.explore, { ready: false, busy: false });
       delete window.explore.vfsProfile;
-      try { if (b.close) b.close(); } catch (x) { /* ignore */ }
+      try { b.close?.(); } catch { /* ignore */ }
       Object.assign(source, { label: null, mode: null, schema: null, problem: null }); renderSource();
     }
     throw e;
   }
-  tables = new Set(ts.map((r) => r.name));
-  $("#title").textContent = tables.has("corpus_artifacts") && !tables.has("projects") ? "Silmaril corpus explorer" : originalTitle;
-  renderNav();
-  indexes = new Set(ix.map((r) => r.name));
-  const schema = (metaRows[0] || {}).value || "?";
-  Object.assign(source, { label, mode: b.mode, schema, problem: null });
-  renderSource();
-  Object.assign(window.explore, { ready: true, mode: b.mode, source: label, opened: (window.explore.opened || 0) + 1, changed: null, failed: null });
-  await route();
+  Object.assign(window.explore, { ready: true, opened: (window.explore.opened || 0) + 1 });
+  if (window.explore.hash !== location.hash) await route();
 }
-async function updateStats() {
-  if (!be) return;
-  const s = await be.stats();
-  if (s) {
-    $("#stats").textContent = be.mode === "local file" ? `${kB(s.totalBytes)} in memory`
+async function updateStats(db = be, tok = routeTok) {
+  if (!db) return;
+  const s = await db.stats().catch(() => null);
+  if (s && db === be && tok === routeTok) {
+    $("#stats").textContent = db.mode === "local file" ? `${kB(s.totalBytes)} in memory`
       : `read ${kB(s.totalFetchedBytes)} of ${kB(s.totalBytes)}`;
     window.explore.stats = s;
   }

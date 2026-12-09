@@ -1,0 +1,6 @@
+// A data segment with v128 lane runs, read back with a v128 load.
+memory m: i32 [1];
+data vectors @ m [0] = [v128: i32x4(1, 2, 3, 4), f64x2(1.0, 2.0)];
+
+#[export = "first"]
+fn first() -> v128 { m.loadv128(0); }

@@ -1,0 +1,8 @@
+// Allocation with a descriptor needs an exact descriptor reference.
+rec {
+    type obj = descriptor obj_desc { x: i32 };
+    type obj_desc = describes obj { };
+}
+
+#[export = "make"]
+fn make(d: &obj_desc) -> &obj { {descriptor(d)| x: 1}; }

@@ -1,0 +1,14 @@
+// #[priority], #[optimization] and #[run_once] produce metadata.code.compilation_priority.
+let ready: i32 = 0;
+
+#[export = "init"]
+#[priority = 1] #[run_once]
+fn init() { ready = 1; }
+
+#[export = "hot"]
+#[priority = 5] #[optimization = 10]
+fn hot(x: i32) -> i32 { x * ready; }
+
+#[export = "plain"]
+#[priority = 3]
+fn plain() -> i32 { ready; }

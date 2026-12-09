@@ -1,0 +1,22 @@
+// caml_string_equal, as decompiled by wax in the Tarides announcement (2026-11-26).
+type bytes = [mut i8];
+
+#[export]
+fn caml_string_equal(p1: &eq, p2: &eq) -> &eq {
+    if p1 == p2 {
+        return 1 as &i31;
+    }
+    let s1 = p1 as &bytes;
+    let s2 = p2 as &bytes;
+    let len = s1.length();
+    if len != s2.length() {
+        return 0 as &i31;
+    }
+    let i = 0;
+    while i <s len : (i += 1) {
+        if s1[i] as i32_u != s2[i] as i32_u {
+            return 0 as &i31;
+        }
+    }
+    1 as &i31;
+}

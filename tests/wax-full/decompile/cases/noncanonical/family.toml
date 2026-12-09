@@ -1,0 +1,66 @@
+title = "Valid non-canonical encodings"
+scope = "Modules another producer may legally emit with non-minimal encodings: padded LEB128 sizes, counts, indices and immediates, split local runs, a block type given by index, padded memory arguments, empty sections. Written byte by byte by binaries.py, without Wax or wasm-tools."
+
+[[case]]
+file = "padded_sizes.wasm"
+input = "valid"
+expect = "accept"
+covers = ["overlong-leb128", "section-size", "vector-count", "index"]
+note = "Every section size, vector count, index and body size padded to 5 bytes."
+roundtrip = "normalized"
+faithful = "normalized"
+
+[[case]]
+file = "padded_immediates.wasm"
+input = "valid"
+expect = "accept"
+covers = ["overlong-leb128", "immediate"]
+note = "The local index and the i32.const immediate padded to 5 bytes."
+roundtrip = "normalized"
+faithful = "normalized"
+
+[[case]]
+file = "padded_signed.wasm"
+input = "valid"
+expect = "accept"
+covers = ["overlong-leb128", "signed-leb128", "i64-const"]
+note = "i32.const -1 in 5 bytes and two i64.const in 10 bytes, the maximum lengths."
+roundtrip = "normalized"
+faithful = "normalized"
+
+[[case]]
+file = "split_local_runs.wasm"
+input = "valid"
+expect = "accept"
+covers = ["local-runs", "empty-local-run"]
+note = "Locals declared as runs (1 i32) (0 i64) (1 i32) (2 f64) instead of merged runs."
+roundtrip = "limit: the decompiler sinks local declarations to their first use, so the recompiled locals come in another order (i32 f64 f64 i32 for i32 i32 f64 f64); the input encoding itself (split runs, an empty run) is decoded correctly"
+faithful = "limit: local order is not preserved by --faithful (upstream documents it)"
+
+[[case]]
+file = "blocktype_index.wasm"
+input = "valid"
+expect = "accept"
+covers = ["blocktype"]
+note = "A block whose [] -> [i32] type is given by a type index rather than the value-type form."
+roundtrip = "limit: the block type given by index comes back in the value-type short form (block (result i32)); equivalent, but N keeps the indexed form, so the code sections differ"
+faithful = "limit: as for roundtrip, --faithful also re-encodes the block type in short form"
+
+[[case]]
+file = "padded_memarg.wasm"
+input = "valid"
+expect = "accept"
+covers = ["memarg", "overlong-leb128", "alignment"]
+note = "An i32.load whose alignment (2^0, below natural) and offset 16 are padded to 5 bytes."
+roundtrip = "normalized"
+faithful = "normalized"
+
+[[case]]
+file = "empty_sections.wasm"
+input = "valid"
+expect = "accept"
+covers = ["empty-section"]
+note = "Present but empty import, table, global and element sections."
+roundtrip = "normalized"
+faithful = "normalized"
+

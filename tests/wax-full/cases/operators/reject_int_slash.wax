@@ -1,0 +1,3 @@
+// `/` is float division only; on integers it is rejected (use /s or /u).
+#[export = "f"]
+fn f(a: i32, b: i32) -> i32 { a / b; }

@@ -32,7 +32,7 @@ theorem lift_run {a b : Pool} {is : List Nat}
     cases first with
     | run lookup effect => exact .cons (.run lookup (of_activation effect)) ih
 
-private theorem restrict_run {a b : Pool} {is : List Nat}
+theorem restrict_run {a b : Pool} {is : List Nat}
     (safe : PoolSafe (Example18.Activation.Step program) a) (run : PoolSteps (Step program) a is b) :
     PoolSteps (Example18.Activation.Step program) a is b ∧
       PoolSafe (Example18.Activation.Step program) b := by
@@ -45,7 +45,7 @@ private theorem restrict_run {a b : Pool} {is : List Nat}
       obtain ⟨rest, after⟩ := ih (by intro schedule final later index expr atSlot; exact safe (.cons one later) atSlot)
       exact ⟨.cons one rest, after⟩
 
-private theorem lift_safe {a : Pool} (safe : PoolSafe (Example18.Activation.Step program) a) :
+theorem lift_safe {a : Pool} (safe : PoolSafe (Example18.Activation.Step program) a) :
     PoolSafe (Step program) a := by
   intro is b run i expr lookup
   obtain ⟨next, state, effect⟩ := (restrict_run safe run).2 .refl lookup
@@ -92,7 +92,7 @@ theorem prefix_run {n : Nat} {a b : Slot} (p : Prefix program n a b) :
   | advance first _ _ ih =>
     exact .cons (.run rfl first) ih
 
-private theorem prefix_safe {n : Nat} {a b : Slot}
+theorem prefix_safe {n : Nat} {a b : Slot}
     (p : Prefix program n a b) (safe : PoolSafe (Step program) (runtimePool b)) :
     PoolSafe (Step program) (runtimePool a) := by
   induction p with

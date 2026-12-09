@@ -1,0 +1,261 @@
+title = "Control flow"
+scope = "Blocks (typed, labelled, parameterised, multi-value), if/else, loop, while with continue-expression, br/br_if/br_table, br_on_null/br_on_non_null, dispatch, return, become, unreachable/nop and dead code."
+
+[[case]]
+file = "blocks.wax"
+expect = "accept"
+covers = ["block", "block-typed", "block-inferred", "label", "br-if"]
+note = "Void, typed and inferred blocks, and a labelled block exited by a value-carrying br_if whose pass-through value is dropped."
+
+[[case]]
+file = "block_params.wax"
+expect = "accept"
+covers = ["block-params", "holes", "operand-stack"]
+note = "A statement-level `do (i32, i32) -> i32` block consumes stack operands; a hole picks up its result."
+
+[[case]]
+file = "multi_value_block.wax"
+expect = "accept"
+covers = ["block-multi-value", "br", "let-destructure"]
+note = "A `do () -> (i32, i64)` block, exited early by `br 'b (1, 2)`, bound with a multi-value let."
+
+[[case]]
+file = "if_forms.wax"
+expect = "accept"
+covers = ["if", "if-else", "if-expr", "if-inferred"]
+note = "`if` as a statement with and without else, and as a value with `=> i64` and with an inferred type."
+
+[[case]]
+file = "loops.wax"
+expect = "accept"
+covers = ["loop", "br", "br-if", "label", "nested-labels"]
+note = "A trailing-test loop via back br_if, and a loop left by branching to an enclosing block."
+
+[[case]]
+file = "while_loops.wax"
+expect = "accept"
+covers = ["while", "while-step", "continue", "label"]
+note = "Plain while, and a labelled while with a `: (step)` continue-expression and a continue branch."
+
+[[case]]
+file = "while_step_scope.wax"
+expect = "accept"
+covers = ["while-step", "scope", "label", "continue"]
+note = "An unlabelled step sees body locals, while a labelled stepped body restores its scope before the step and after the while."
+
+[[case]]
+file = "while_step_residual.wax"
+expect = "accept"
+covers = ["while-step", "stack"]
+note = "Reachable values from a body or value-producing step are discarded by the synthetic zero-arity back branch, as in the reference lowering."
+
+[[case]]
+file = "reject_while_label_step_scope.wax"
+expect = "reject"
+covers = ["while-step", "scope", "label"]
+error = "variable 'inner' is not bound"
+note = "A labelled stepped while does not expose body locals to its step expression."
+
+[[case]]
+file = "reject_while_label_step_label.wax"
+expect = "reject"
+covers = ["while-step", "scope", "label", "br"]
+error = "The label 'l' is not bound"
+note = "A labelled stepped while does not expose its body label to its step expression."
+
+[[case]]
+file = "br_table.wax"
+expect = "accept"
+covers = ["br-table", "label", "return"]
+note = "br_table with repeated labels and a default, and a value-carrying br_table between two i32 blocks."
+
+[[case]]
+file = "br_on_null.wax"
+expect = "accept"
+covers = ["br-on-null", "br-on-non-null", "nullable-ref"]
+note = "br_on_null yields the non-null value on fall-through; br_on_non_null passes the value to its target."
+
+[[case]]
+file = "dispatch.wax"
+expect = "accept"
+covers = ["dispatch", "fall-through", "br"]
+note = "dispatch with a label used twice, an else default, fall-through between arms and an exit to an enclosing label."
+
+[[case]]
+file = "return_become.wax"
+expect = "accept"
+covers = ["return", "become", "tail-call", "if-expr"]
+note = "Early return, return from inside a loop, and tail calls with `become` (return_call)."
+
+[[case]]
+file = "unreachable_nop.wax"
+expect = "accept"
+covers = ["unreachable", "nop", "stack-polymorphic"]
+note = "`unreachable` satisfies a block's i32 result; `nop` is a no-op statement."
+
+[[case]]
+file = "dead_code.wax"
+expect = "accept"
+covers = ["dead-code", "stack-polymorphic", "holes"]
+note = "Statements after br and return are dead code; a hole there consumes from the polymorphic stack."
+
+[[case]]
+file = "reject_unknown_label.wax"
+expect = "reject"
+covers = ["label", "br"]
+error = "The label 'nowhere' is not bound."
+note = "A branch to an undeclared label is rejected."
+
+[[case]]
+file = "reject_label_not_enclosing.wax"
+expect = "reject"
+covers = ["label", "br"]
+error = "The label 'first' is not bound."
+note = "A branch to the label of a sibling (non-enclosing) block is rejected."
+
+[[case]]
+file = "reject_block_result_mismatch.wax"
+expect = "reject"
+covers = ["block-typed", "type-mismatch"]
+error = "This expression has type 'i64' but is expected to have type 'i32'."
+note = "A `do i32` block body leaving an i64 is rejected."
+
+[[case]]
+file = "reject_void_block_leftover.wax"
+expect = "reject"
+covers = ["block", "operand-stack"]
+error = "This value remains on the stack."
+note = "A void block that leaves a value on the stack is rejected."
+
+[[case]]
+file = "reject_if_value_no_else.wax"
+expect = "reject"
+covers = ["if-expr", "if-else"]
+error = "requires an 'else' branch"
+note = "A value-producing if without else is rejected."
+
+[[case]]
+file = "reject_if_branch_mismatch.wax"
+expect = "reject"
+covers = ["if-expr", "type-mismatch"]
+error = "This expression has type 'i64' but is expected to have type 'i32'."
+note = "An else branch producing i64 for an `=> i32` if is rejected."
+
+[[case]]
+file = "reject_br_table_arity.wax"
+expect = "reject"
+covers = ["br-table", "branch-arity"]
+error = "This branch target expects 0 value(s), while branch target 'v' expects 1 value(s)."
+note = "br_table targets with different arities are rejected."
+
+[[case]]
+file = "reject_br_value_mismatch.wax"
+expect = "reject"
+covers = ["br", "type-mismatch"]
+error = "This expression has type 'float' but is expected to have type 'i32'."
+note = "A branch carrying a float to an i32 block is rejected."
+
+[[case]]
+file = "reject_while_cond_type.wax"
+expect = "reject"
+covers = ["while", "type-mismatch"]
+error = "This expression has type 'i64' but is expected to have type 'i32'."
+note = "A while condition of type i64 is rejected."
+
+[[case]]
+file = "reject_dispatch_missing_arm.wax"
+expect = "reject"
+covers = ["dispatch", "label"]
+error = "The label 'other' is not bound."
+note = "A dispatch bracket label without a matching arm is rejected."
+
+[[case]]
+file = "reject_return_type.wax"
+expect = "reject"
+covers = ["return", "type-mismatch"]
+error = "This expression has type 'i64' but is expected to have type 'i32'."
+note = "Returning an i64 from an i32 function is rejected."
+
+[[case]]
+file = "reject_become_mismatch.wax"
+expect = "reject"
+covers = ["become", "tail-call", "type-mismatch"]
+error = "This expression has type 'i64' but is expected to have type 'i32'."
+note = "A tail call whose callee returns i64 from an i32 function is rejected."
+
+[[case]]
+file = "reject_unreachable_operand.wax"
+expect = "reject"
+covers = ["unreachable"]
+error = "Expecting an expression."
+note = "`unreachable` is a statement and cannot be used as an operand."
+
+[[case]]
+file = "reject_br_on_null_numeric.wax"
+expect = "reject"
+covers = ["br-on-null"]
+error = "Expected reference."
+note = "br_on_null on an i32 operand is rejected."
+
+[[case]]
+file = "dispatch_trailing_value.wax"
+expect = "accept"
+covers = ["dispatch", "fall-through", "inline-statement"]
+note = "A statement-level dispatch whose trailing arm leaves the function's result."
+
+[[case]]
+file = "dispatch_stack_entry.wax"
+expect = "accept"
+covers = ["dispatch", "holes", "operand-stack", "inline-statement"]
+note = "A statement-level dispatch continues on the enclosing stack: a hole in its trailing arm takes an earlier value, and later holes take what it leaves."
+
+[[case]]
+file = "match_trailing_value.wax"
+expect = "accept"
+covers = ["match", "fall-through", "inline-statement"]
+note = "A statement-level match whose default arm leaves the function's result."
+
+[[case]]
+file = "reject_dispatch_operand_value.wax"
+expect = "reject"
+error = "This value remains on the stack"
+covers = ["dispatch", "operand-position"]
+note = "A dispatch used as a let initializer is checked in isolation, so its trailing value is an error."
+
+[[case]]
+file = "dispatch_trailing_init.wax"
+expect = "accept"
+covers = ["dispatch", "non-null", "local-init", "inline-statement"]
+note = "A non-null local assigned in the trailing arm of a statement-level dispatch is initialized for the statements after it."
+
+[[case]]
+file = "dispatch_trailing_let.wax"
+expect = "accept"
+covers = ["dispatch", "scope", "holes", "operand-stack"]
+note = "The last written arm binds y from the enclosing stack and leaves both the binding and a value for the next statement."
+
+[[case]]
+file = "match_default_let.wax"
+expect = "accept"
+covers = ["match", "scope", "shadowing", "block"]
+note = "The default shadows an i32 parameter with an i64 until the enclosing block ends."
+
+[[case]]
+file = "nested_trailing_let.wax"
+expect = "accept"
+covers = ["dispatch", "match", "scope", "non-null", "local-init"]
+note = "A declaration in a nested match default is assigned in the trailing dispatch arm and read after the dispatch."
+
+[[case]]
+file = "reject_dispatch_earlier_let.wax"
+expect = "reject"
+error = "The variable 'y' is not bound."
+covers = ["dispatch", "scope"]
+note = "The earlier arm is inside a block even when it is the table's default target."
+
+[[case]]
+file = "reject_match_uninitialized_let.wax"
+expect = "reject"
+error = "The local variable 'y' has not been initialized."
+covers = ["match", "scope", "non-null", "local-init", "block"]
+note = "A match default declares y in the enclosing scope, but an assignment inside a nested block does not initialize it there."

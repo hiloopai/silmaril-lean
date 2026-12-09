@@ -19,7 +19,7 @@ open Silmaril.Languages.Starlark.Lists (State Outcome)
 local notation "ResolvedExpr" => Silmaril.Languages.Starlark.Functions.Lowering.Expr
 local notation "Value" => Silmaril.Languages.Starlark.Lists.Value
 
-private def context (globals : List String) : Context := ⟨[], globals⟩
+private def context (globals : List String) : Context := ⟨[], globals, {}⟩
 
 private theorem resolve_operand {globals : List String} {source : SourceExpr} {code : ResolvedExpr}
     (related : Operand globals source code) (initial : List Binding) :
@@ -44,9 +44,9 @@ private theorem resolve_operand {globals : List String} {source : SourceExpr} {c
 
 theorem resolves_operand {globals : List String} {source : SourceExpr} {code : ResolvedExpr}
     (related : Operand globals source code) :
-    ∃ reads, resolveTracked ⟨[], globals⟩ source = .ok (code, reads) := by
+    ∃ reads, resolveTracked ⟨[], globals, {}⟩ source = .ok (code, reads) := by
   obtain ⟨final, step⟩ := resolve_operand related []
-  exact ⟨final.reverse, by simp [resolveTracked, ← show context globals = ⟨[], globals⟩ from rfl, step, Except.map]⟩
+  exact ⟨final.reverse, by simp [resolveTracked, ← show context globals = ⟨[], globals, {}⟩ from rfl, step, Except.map]⟩
 
 private theorem resolve_actuals {globals : List String} {source : List SourceExpr} {codes : List ResolvedExpr}
     (related : InOrder (Operand globals) source codes) (initial : List Binding) :
@@ -61,8 +61,8 @@ private theorem resolve_actuals {globals : List String} {source : List SourceExp
 
 theorem resolves_display {globals : List String} {items : List SourceExpr} {codes : List ResolvedExpr}
     (related : InOrder (Operand globals) items codes) :
-    ∃ reads, resolveTracked ⟨[], globals⟩ (.list items) = .ok (.list codes, reads) ∧
-      resolveTracked ⟨[], globals⟩ (.tuple items) = .ok (.tuple codes, reads) := by
+    ∃ reads, resolveTracked ⟨[], globals, {}⟩ (.list items) = .ok (.list codes, reads) ∧
+      resolveTracked ⟨[], globals, {}⟩ (.tuple items) = .ok (.tuple codes, reads) := by
   obtain ⟨final, resolved⟩ := resolve_actuals related []
   have spine : (items.attach.mapM fun arg => resolveExpr (context globals) arg.val) =
       items.mapM (resolveExpr (context globals)) := by
@@ -78,7 +78,7 @@ theorem resolves_display {globals : List String} {items : List SourceExpr} {code
 theorem resolves_call {globals : List String} {callee : SourceExpr} {positional : List SourceExpr}
     {function : ResolvedExpr} {actuals : List ResolvedExpr} (related : Operand globals callee function)
     (arguments : InOrder (Operand globals) positional actuals) :
-    ∃ reads, resolveTracked ⟨[], globals⟩ (.call callee positional [] none none) =
+    ∃ reads, resolveTracked ⟨[], globals, {}⟩ (.call callee positional [] none none) =
       .ok (.call function actuals [] none none, reads) := by
   obtain ⟨middle, first⟩ := resolve_operand related []
   obtain ⟨final, rest⟩ := resolve_actuals arguments middle
@@ -164,8 +164,8 @@ private theorem fixed_project {α : Type} (address : Address) (projection : Cont
 open Silmaril.Languages.Starlark.Lists in
 private theorem fixed_read_index (receiver index : Value) : Fixed (readIndex receiver index) := by
   cases receiver with
-  | scalar | function | builtin => intro state; rfl
-  | string | range => exact fixed_from_except _
+  | scalar | function | moduleObj | builtin | set | stringCodepoints | bytesElems => intro state; rfl
+  | string | rawString | bytes | stringElems | stringElemOrds | range => exact fixed_from_except _
   | list | tuple =>
     apply fixed_bind (fixed_project _ _)
     intro elements

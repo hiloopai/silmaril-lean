@@ -145,7 +145,7 @@ def colorText (cfg : Print.Config) (b : ByteArray) (plain : String) : String :=
 
 /-- `Wat.parseSupported?` with `moduleFast?`. -/
 def parseSupportedFast? (k : Nat) (x : SExp) : Option Wasm.Module :=
-  match Binaryen.Toolkit.Wat.parseCanonical? x with
+  match Binaryen.Toolkit.Wat.parseCanonicalWith? .extended x with
   | some m => some m
   | none => moduleFast? k x
 

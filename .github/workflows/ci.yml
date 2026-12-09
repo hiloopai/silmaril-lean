@@ -27,27 +27,58 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
+      # Main pushes read the Lake pool's publications to choose what to compare against.
+      actions: read
       contents: read
       pull-requests: read
     outputs:
-      lean: ${{ steps.paths.outputs.lean }}
+      # A main push with no checked and published commit in view selects Lean regardless.
+      lean: ${{ steps.paths.outputs.lean == 'true' || steps.paths.outputs.wax-full-text == 'true' || steps.base.outputs.force == 'true' }}
       probes: ${{ steps.paths.outputs.probes }}
       redis-argrep: ${{ steps.paths.outputs.redis-argrep }}
       environments: ${{ steps.paths.outputs.environments }}
       rust: ${{ steps.paths.outputs.rust }}
       project: ${{ steps.paths.outputs.project }}
       wast-oracle: ${{ steps.paths.outputs.wast-oracle }}
+      wax-conformance: ${{ steps.paths.outputs.wax-conformance }}
+      wax-full-text: ${{ steps.paths.outputs.wax-full-text }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # On PRs, paths-filter reads the rules locally and lists changed files via the API.
-          sparse-checkout: ${{ github.event_name == 'pull_request' && '/.github/paths-filter.yml' || '' }}
+          # paths-filter reads the rules locally. On PRs it lists changed files via the API; on
+          # pushes it fetches the previous tip and diffs the two commits' trees
+          # (`git diff --no-renames --name-status`), which needs neither blobs nor a working
+          # tree. A sparse checkout is a blobless partial clone, so this job skips writing the
+          # whole tree (about 22 s on main).
+          sparse-checkout: |
+            /.github/paths-filter.yml
+            /tests/ci/wax-path-filter.py
+            /scripts/ci-lake-publication.py
           sparse-checkout-cone-mode: false
+      # GitHub keeps only the newest waiting CI run on main, so a push can replace pushes whose CI
+      # never ran, and comparing with the previous tip alone would miss their changes: a docs-only
+      # push that replaced a Lean change would skip Lean, and so the publication. A main push is
+      # compared with the newest commit main's CI checked and published, when the previous tip
+      # descends from it.
+      - name: Choose what this push is compared with
+        id: base
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: >-
+          python3 scripts/ci-lake-publication.py --repo "$GITHUB_REPOSITORY" --base-for "$BEFORE"
+          --output "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@15192bc058cc28a13dbf6cde61f19e18988b7af6 # v3
         id: paths
         with:
           filters: .github/paths-filter.yml
+          # Empty except on main's pushes, where paths-filter then diffs base..main.
+          base: ${{ steps.base.outputs.base }}
+          ref: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || '' }}
+      - name: Check the Wax path-filter cases
+        run: python3 tests/ci/wax-path-filter.py
 
   helpers:
     uses: ./.github/workflows/ci-helpers.yml
@@ -65,6 +96,7 @@ jobs:
     with:
       seed: ${{ github.event_name == 'workflow_dispatch' && inputs.seed }}
       redis-argrep: ${{ needs.changes.outputs.redis-argrep == 'true' || github.event_name == 'workflow_dispatch' }}
+      wax-full-text: ${{ needs.changes.outputs.wax-full-text == 'true' }}
 
   probes:
     needs: changes
@@ -96,9 +128,14 @@ jobs:
     if: needs.changes.outputs.wast-oracle == 'true' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/ci-wast-oracle.yml
 
+  wax-conformance:
+    needs: changes
+    if: needs.changes.outputs.wax-conformance == 'true' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/ci-wax-conformance.yml
+
   result:
     name: CI
-    needs: [changes, helpers, lean, probes, redis-argrep, environments, rust, project, wast-oracle]
+    needs: [changes, helpers, lean, probes, redis-argrep, environments, rust, project, wast-oracle, wax-conformance]
     if: always() && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 1
@@ -111,13 +148,43 @@ jobs:
           jq -e '
             . as $jobs |
             .changes.result == "success" and .helpers.result == "success" and
-            all(["lean", "probes", "redis-argrep", "environments", "rust", "project", "wast-oracle"][]; . as $name |
+            all(["lean", "probes", "redis-argrep", "environments", "rust", "project", "wast-oracle", "wax-conformance"][]; . as $name |
               if $jobs.changes.outputs[$name] == "true" or env.FORCE_ALL == "true" or
                 ($name == "lean" and $jobs.changes.outputs["redis-argrep"] == "true")
               then $jobs[$name].result == "success"
               else $jobs[$name].result == "skipped" or $jobs[$name].result == "success"
               end)
           ' <<< "$RESULTS"
+
+  # Main's Lake pool publication runs in its own workflow (lake-publish.yml), so this attempt, which
+  # the time budget and hiloop's CI duration breaker measure, holds none. Once correctness passed
+  # for this commit (`result`: every selected check; `lean`: main's full Lake suite), this job
+  # dispatches a publication of exactly this commit, never a newer head that no CI has checked:
+  # scripts/ci-lake-publication.py says when. This runs beside the time budget.
+  publications:
+    name: Start main's Lake pool publication
+    needs: [result, lean]
+    if: >-
+      always() && needs.result.result == 'success' && needs.lean.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'hiloopai/silmaril-lean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /scripts/ci-lake-publication.py
+          sparse-checkout-cone-mode: false
+      - name: Start a publication of this checked commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 scripts/ci-lake-publication.py --repo "$GITHUB_REPOSITORY" --dispatch "$GITHUB_SHA"
+          --checked-run "$GITHUB_RUN_ID"
 
   time-budget:
     name: CI time budget

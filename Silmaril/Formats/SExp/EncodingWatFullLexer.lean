@@ -297,4 +297,14 @@ theorem sexpWat_of_fullExec {p : Profile} {s : String} {tree : SExp}
       simp only [hl, Option.bind_some] at h
       exact ⟨tokens, lexGoFull_sound p _ _ _ hl, bracketExec?_sound h⟩
 
+/-- An annotation whose payload holds nested groups is whitespace in Core 3.0, and the
+checked lexer constructs that derivation. -/
+theorem sexpWat3_nestedAnnotation : sexpWat .core3 "(@a (b \"c\") ())" (doc []) :=
+  sexpWat_of_fullExec (by decide)
+
+/-- A nested annotation inside an annotation payload is whitespace too. -/
+theorem sexpWat3_nestedAnnotationInAnnotation :
+    sexpWat .core3 "(@if (@then (f)))" (doc []) :=
+  sexpWat_of_fullExec (by decide)
+
 end Silmaril.Formats.SExpEncoding.Wat

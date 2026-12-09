@@ -1,0 +1,10 @@
+// i32 arithmetic and bitwise binary operators, including signed/unsigned division, remainder and shifts.
+#[export = "f"]
+fn f(a: i32, b: i32) -> i32 {
+    let r = a + b;
+    r = r - a * b;
+    r = r + a /s b + a /u b + a %s b + a %u b;
+    r = r + (a & b) + (a | b) + (a ^ b);
+    r = r + (a << b) + (a >>s b) + (a >>u b);
+    r;
+}

@@ -1,4 +1,4 @@
-// Pages exports the existing read-only compiler API as immutable JSON files.
+// `make pages` exports the existing read-only compiler API as immutable JSON files.
 registerView({id:"compiler", title:"Compiler", nav:18, render:async()=>{
   let snapshot="", corpusLinks="";
   try {

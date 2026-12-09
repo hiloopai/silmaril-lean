@@ -1,0 +1,8 @@
+// Atomic accesses on an unshared memory are accepted, as the threads proposal allows.
+memory m: i32 [1];
+#[export = "f"]
+fn f(p: i32) -> i32 {
+    m.atomic_store32(p, 5);
+    _ = m.atomic_notify(p, 1);
+    m.atomic_rmw_add32(p, 1) + m.atomic_load32(p)
+}

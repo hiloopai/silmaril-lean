@@ -8,6 +8,112 @@ namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee
 
 open OpenCall (Program ResultRel ScalarRel PreservesCaller seq callExpr)
 
+/-- The installed body relation contains the physical copy and let rules and
+admits the standard head inversion. -/
+theorem bounds (program : Program) : Source.HeadBounds (BodyHead program) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.bounds program
+
+/-- The callee body heads present exactly the post-entry leaf reductions. -/
+theorem prim_iff {program : Program} {s s' : Sparse.State} {e : Source.Expr} {next : Thread} :
+    Activation.Step program s e next s' ↔
+      ∃ e', Source.PrimStep (BodyHead program) e s e' s' [] ∧ next = asThread e' :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.prim_iff
+
+/-- Admitted bodies reduce at each non-result using their checked world. -/
+theorem body_progress {program : Program} {allowed : Sparse.Place → Prop}
+    {scalarRel : ScalarRel} {resultRel : ResultRel} {view : HeapletView} {owners : CallMap}
+    {call : CallId} {tag : Tag} {cell loc : Location} {phase : Permission}
+    {eT eS : Source.Expr} {t s : Sparse.State}
+    (related : Body allowed scalarRel resultRel eT eS)
+    (world : World allowed scalarRel view owners call tag cell loc phase t s)
+    (running : eT.toResult = none) :
+    ∃ e' t', Source.PrimStep (BodyHead program) eT t e' t' [] :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.body_progress related world running
+
+/-- At a target result, the admitted source completes without changing state. -/
+theorem body_finish {program : Program} {allowed : Sparse.Place → Prop}
+    {scalarRel : ScalarRel} {resultRel : ResultRel} {eT eS : Source.Expr} {s : Sparse.State}
+    {rt : Source.Result}
+    (related : Body allowed scalarRel resultRel eT eS) (returns : eT.toResult = some rt) :
+    ∃ n rs, Source.Steps (BodyHead program) n eS s rs.toExpr s ∧ resultRel rt rs :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.body_finish related returns
+
+/-- Match an actual admitted body step and retain the caller frame with a decreasing rank. -/
+theorem body_match_ranked {programT programS : Program} {allowed : Sparse.Place → Prop}
+    {scalarRel : ScalarRel} {resultRel : ResultRel} {view : HeapletView} {owners : CallMap}
+    {call : CallId} {tag : Tag} {cell loc : Location} {phase : Permission}
+    {eT eS e' : Source.Expr} {t s t' : Sparse.State}
+    (related : Body allowed scalarRel resultRel eT eS)
+    (world : World allowed scalarRel view owners call tag cell loc phase t s)
+    (step : Source.PrimStep (BodyHead programT) eT t e' t' []) :
+    ∃ n peer s', Source.Steps (BodyHead programS) n eS s peer s' ∧
+      Body allowed scalarRel resultRel e' peer ∧
+      World allowed scalarRel view owners call tag cell loc phase t' s' ∧
+      PreservesCaller view owners loc t s t' s' ∧ exprRank e' < exprRank eT :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.body_match_ranked related world step
+
+/-- The identity state change retains the caller frame. -/
+theorem keep_pure (view : HeapletView) (owners : CallMap) (loc : Location)
+    (t s : Sparse.State) : PreservesCaller view owners loc t s t s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.keep_pure view owners loc t s
+
+/-- Compose two caller frame preservations. -/
+theorem keep_trans {view : HeapletView} {owners : CallMap} {loc : Location}
+    {t s t' s' t'' s'' : Sparse.State}
+    (first : PreservesCaller view owners loc t s t' s')
+    (next : PreservesCaller view owners loc t' s' t'' s'') :
+    PreservesCaller view owners loc t s t'' s'' :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.keep_trans first next
+
+/-- Invert a literal call at the callee body's physical head relation. -/
+theorem call_inv {program : Program} {s s' : Sparse.State} {name : String} {arg : Source.Result}
+    {e' : Source.Expr} (prim : Source.PrimStep (BodyHead program) (callExpr name arg) s e' s' []) :
+    ∃ fn, program name = some fn ∧ e' = fn.apply arg ∧ s' = s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.call_inv prim
+
+/-- Actual runtime steps start at non-result expressions. -/
+theorem step_running {program : Program} {s s' : Sparse.State} {e : Source.Expr} {next : Thread}
+    (step : Activation.Step program s e next s') : e.toResult = none :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.step_running step
+
+/-- Invert and lift all steps under a running let RHS. -/
+theorem let_rhs_step_iff {program : Program} {s s' : Sparse.State} {rhs rest : Source.Expr}
+    {binder : Option String} {next : Thread} (running : rhs.toResult = none) :
+    Activation.Step program s (.letE binder rhs rest) next s' ↔
+      ∃ out : Source.Expr, Activation.Step program s rhs (asThread out) s' ∧
+        next = asThread (.letE binder out rest) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.let_rhs_step_iff running
+
+/-- Invert and lift selections under a running let RHS with a fixed residual shape. -/
+theorem running_let_step_iff {program : Program} {s s' : Sparse.State} {rhs out rest : Source.Expr}
+    {binder : Option String} {next : Thread} (running : rhs.toResult = none)
+    (shape : ∀ {s s' next}, Activation.Step program s rhs next s' → next = asThread out) :
+    Activation.Step program s (.letE binder rhs rest) next s' ↔
+      next = asThread (.letE binder out rest) ∧ Activation.Step program s rhs (asThread out) s' :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.running_let_step_iff running shape
+
+/-- A literal filled call dispatches the actual installed body, preserving state. -/
+theorem call_let_step_iff {program : Program} {s s' : Sparse.State} {name : String}
+    {arg : Source.Result} {binder : Option String} {rest : Source.Expr} {next : Thread} :
+    Activation.Step program s (.letE binder (callExpr name arg) rest) next s' ↔
+      ∃ fn, program name = some fn ∧ next = asThread (.letE binder (fn.apply arg) rest) ∧ s' = s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.call_let_step_iff
+
+/-- Lift or invert the actual EndCall under an anonymous let in the installed
+runtime. The reduct binds the physical poison result at the original tail. -/
+theorem literal_end_call_iff {program : Program} {s s' : Sparse.State} {call : CallId}
+    {tail : Source.Expr} {next : Thread} :
+    Activation.Step program s (seq (.endCall (.val [.callId call])) tail) next s' ↔
+      SuffixStep s (exit call) (.inl afterExit) s' ∧ next = .inl (seq (.val [.poison]) tail) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.literal_end_call_iff
+
+/-- Returning a result to the frozen let frame performs its physical binding. -/
+theorem result_let_step_iff {program : Program} {s s' : Sparse.State} {r : Source.Result}
+    {binder : Option String} {rest : Source.Expr} {next : Thread} :
+    Activation.Step program s (.letE binder r.toExpr rest) next s' ↔
+      next = asThread (rest.bindResult binder r) ∧ s' = s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.result_let_step_iff
+
 /-- Source reducibility at the filled call supplies source table lookup.
 The matching installed target and admitted bodies give target progress. -/
 theorem framed_callee_progress {programT programS : Program} {allowed : Sparse.Place → Prop}

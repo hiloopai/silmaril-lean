@@ -1,0 +1,5 @@
+// The #![module = "..."] inner attribute names the module (name section).
+#![module = "lexical_module"]
+
+#[export = "f"]
+fn f() -> i32 { 1; }

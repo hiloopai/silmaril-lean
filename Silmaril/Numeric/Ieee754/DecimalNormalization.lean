@@ -15,10 +15,6 @@ case `10^p`, which becomes shorter after its first trimming step.
 
 namespace Silmaril.Numeric.Ieee754.Decimal
 
-/-- The same normalization used by the formatter's layout function. -/
-def Number.normalize (number : Number) : Number :=
-  trim (toString number.coefficient).length number
-
 /-- A positive decimal coefficient without redundant trailing zeros. -/
 def Number.Normalized (number : Number) : Prop :=
   0 < number.coefficient ∧ number.coefficient % 10 ≠ 0

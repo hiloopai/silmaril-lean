@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Formats.Compression.Zstd.Huffman.SingleStream.Defs
+import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.SingleStream.Complete
 import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.SingleStream.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.SingleStream.Unique
 
 public section
 
@@ -42,5 +44,27 @@ theorem decode_sound {limits : Limits} {tree : DirectWeights.Tree} {expected : N
     ∃ table cursor, TableWire tree table ∧ ReverseBits.StartWire input cursor ∧
       StreamWire table.entries cursor.bits out :=
   Proofs.Formats.Compression.Zstd.Huffman.SingleStream.decode_sound success
+
+/-- Over a table laid out by `TableWire`, a bit string decodes to at most one
+symbol sequence: the left-aligned code intervals are disjoint, so the code is
+prefix-free. -/
+theorem StreamWire.unique_of_table {tree : Weights.Tree} {table : Table}
+    (layout : TableWire tree table)
+    {bits : List Bit} {out out' : List UInt8} (wire : StreamWire table.entries bits out)
+    (wire' : StreamWire table.entries bits out') : out = out' :=
+  Proofs.Formats.Compression.Zstd.Huffman.SingleStream.Unique.stream_unique
+    (Proofs.Formats.Compression.Zstd.Huffman.SingleStream.Unique.canonical_of_table layout)
+    wire wire'
+
+/-- Over a table laid out by `TableWire`, a stream of the relation is read
+with its exact output: the end marker is found, and at each step the symbol
+reader's first matching entry is the wire's entry, by prefix-freeness. -/
+theorem readStream_complete {tree : Weights.Tree} {table : Table}
+    (layout : TableWire tree table) {input out : List UInt8} {cursor : ReverseBits.Cursor}
+    (start : ReverseBits.StartWire input cursor)
+    (stream : StreamWire table.entries cursor.bits out) :
+    Internal.readStream table out.length input = .ok out :=
+  Proofs.Formats.Compression.Zstd.Huffman.SingleStream.Complete.readStream_complete layout start
+    stream
 
 end Silmaril.Formats.Compression.Zstd.Huffman.SingleStream

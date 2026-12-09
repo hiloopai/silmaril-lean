@@ -25,6 +25,9 @@ public def defaultWrapper :=
   "def relay(select=False, first=make(11), *, second=make(22)):\n" ++
   "  return second if select else first"
 
+public def comprehensionDefaultWrapper :=
+  defaultWrapper.replace "first=make(11)" "first=[item[0] for item in [make(11)]]"
+
 public def failingDefaultWrapper :=
   "# 鍵\nload('pkg:defaults', make='make', fail='fail')\n" ++
   "def relay(first=make(11), middle=fail(22), *, last=make(33)):\n  return first\nmarker=99"
@@ -66,8 +69,25 @@ private def success : Bool := Id.run do
 
 #guard success
 
+-- The staged header reads the file-local import and publishes a frozen
+-- default whose original address is returned on both omitted calls.
+#guard (Id.run do
+  let .ok (.ok published session) := loadUtf8 (graph comprehensionDefaultWrapper defaultConsumer) 2 |
+    return false
+  let state := session.runtime
+  let some wrapper := session.cache.lookup 1 | return false
+  let some (.function fn) := wrapper.exports.lookup "relay" | return false
+  let .ok closure _ := Functions.getClosure fn state | return false
+  let [(_, _), (first, .list saved), (_, .list second)] := closure.defaults | return false
+  let some (.tuple result) := published.exports.lookup "out" | return false
+  let some ⟨.tuple [.list a, .list b, .list c, .list d, .list _, .list _] _, true⟩ := state.heap[result]? |
+    return false
+  return first == Modules.fileSlot "first" && a == saved && b == saved && c == second && d == second &&
+    state.heap[saved]? == some ⟨.list [.scalar (.int 11)], true⟩ &&
+    state.heap[second]? == some ⟨.list [.scalar (.int 22)], true⟩ : Bool)
+
 private def failure : Bool := Id.run do
-  let .ok (.error (.initialization 1 (.runtime (.missingArguments ["required"]))) session) :=
+  let .ok (.error (.initialization 1 (.runtime (.namedMissingArguments _ ["required"]))) session) :=
     loadUtf8 (graph failingDefaultWrapper failingDefaultConsumer) 2 | return false
   let state := session.runtime
   return session.cache.map Prod.fst == [0] && listTags state == [11, 22] &&
@@ -122,6 +142,7 @@ public def defaultCallHeaderControls : List HeaderControl := [
   ⟨"default-spread-outside-profile", "def f(x=g(*xs)):\n  pass", .unsupported .callArguments, true, none⟩,
   ⟨"default-computed-callee-outside-profile", "def f(x=g()()):\n  pass", .unsupported .call, true, none⟩,
   ⟨"default-conditional-call-outside-profile", "def f(x=0 if g() else 1):\n  pass", .unsupported .call, true, none⟩,
+  ⟨"default-string-for-is-not-comprehension", "def f(x=g('for')):\n  pass", .unsupported .callArguments, true, none⟩,
   ⟨"default-call-malformed-arguments", "def f(x=g(1 2)):\n  pass", .expected "',' or ')'", false, none⟩]
 
 #guard defaultCallHeaderControls.all fun control =>

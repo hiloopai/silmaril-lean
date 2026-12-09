@@ -1,0 +1,10 @@
+// #![feature = "custom-descriptors"] enables the proposal without any -X flag.
+#![feature = "custom-descriptors"]
+
+rec {
+    type node = descriptor node_meta { v: i32 };
+    type node_meta = describes node { code: i32 };
+}
+
+#[export = "meta_code"]
+fn meta_code(n: &node) -> i32 { n.descriptor.code; }

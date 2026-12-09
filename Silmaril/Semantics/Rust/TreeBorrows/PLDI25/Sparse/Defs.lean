@@ -134,6 +134,11 @@ structure State where
   nextTag : Nat
   nextCall : CallId
 
+/-- The frozen Tree Borrows initial state. The memory and trees are empty,
+and the distinguished runtime call zero is live. -/
+@[expose] def empty : State :=
+  ⟨fun _ => none, fun _ => none, [0], 0, 1⟩
+
 @[expose] def State.project (s : State) : AddressedState :=
   ⟨fun loc => (s.heap loc).map (Scalar.project s.blocks.layout),
     s.blocks.project, s.calls, s.nextTag, s.nextCall⟩

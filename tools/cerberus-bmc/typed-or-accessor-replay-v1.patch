@@ -1,0 +1,92 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 036f39ae..93676086 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -528,13 +528,40 @@ module TypedOrCapture = struct
+       let extension = Hashtbl.create 16 and ext_rows = ref [] in
+       let base_has e = Stdlib.Option.is_some (lookup e) in
+       let scope = ref false and prop = ref false in
++      let accessor_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_ACCESSOR_CUT" = Some "1" in
++      (* Anchor the bounded cut at the actual installed LHS of 689, not at a
++         reconstructed expression or at an integer declaration with a similar name. *)
++      let accessor_head = lazy (Hashtbl.to_seq_values proof_refs |> List.of_seq |> List.find_map (fun (n,e) ->
++        if n <> 689 then None else match List.rev (Expr.get_args e) with
++        | c::_ -> (match eq c with
++          | Some (l,r) when op l Z3enums.OP_DT_ACCESSOR ->
++              (match lookup l, Expr.get_args l with
++              | Some k, [x] -> (match Datatype.get_accessors (Expr.get_sort x) with
++                | (head::_)::_ when FuncDecl.equal head (Expr.get_func_decl l) &&
++                    Sort.equal (Expr.get_sort l) integer_sort -> Some (k,head,r)
++                | _ -> None)
++              | _ -> None)
++          | _ -> None)
++        | _ -> None)) in
++      let getter e =
++        if not (accessor_cut && !scope && op e Z3enums.OP_DT_ACCESSOR) then None
++        else match Lazy.force accessor_head, Expr.get_args e with
++        | Some (k,head,_), [x] when FuncDecl.equal head (Expr.get_func_decl e) -> Some (k,x)
++        | _ -> None in
++      let proof_getter e = match getter e with
++        | Some (k,x) when (match Lazy.force accessor_head with
++            | Some (_,_,rhs) -> Expr.equal e rhs | _ -> false) && base_has x && op x Z3enums.OP_DT_CONSTRUCTOR ->
++            (match Datatype.get_constructors (Expr.get_sort x) with
++            | ctor::_ when FuncDecl.equal ctor (Expr.get_func_decl x) -> Some (k,x)
++            | _ -> None)
++        | _ -> None in
+       let connective e =
+         if !scope && op e Z3enums.OP_NOT then Some "not"
+         else if !prop && op e Z3enums.OP_AND then Some "and"
+         else if !prop && op e Z3enums.OP_OR then Some "or"
+         else if !prop && op e Z3enums.OP_IMPLIES then Some "implies"
+         else None in
+-      let rec representable e = base_has e || Boolean.is_bool e && (match eq e with
++      let rec representable e = base_has e || Stdlib.Option.is_some (proof_getter e) || Boolean.is_bool e && (match eq e with
+         | Some (l,r) -> if !scope then representable l && representable r else base_has l && base_has r
+         | None -> Stdlib.Option.is_some (connective e) && List.for_all representable (Expr.get_args e)) in
+       let rec term e = match lookup e with
+@@ -542,9 +569,10 @@ module TypedOrCapture = struct
+         | None -> match Hashtbl.find_opt extension (id e) with
+           | Some (k,x) when Expr.equal x e -> k
+           | None ->
+-              let tag, children = match eq e with
+-                | Some (l,r) -> let l = term l in let r = term r in "eq", [l;r]
+-                | None -> match connective e with
++              let tag, children = match proof_getter e, eq e with
++                | Some (head,x), _ -> "get-int", [head;term x]
++                | _, Some (l,r) -> let l = term l in let r = term r in "eq", [l;r]
++                | _, None -> match connective e with
+                     | Some k -> k, List.map term (Expr.get_args e)
+                     | None -> fail "unsupported proof term" in
+               let k = base_size + Hashtbl.length extension in
+@@ -570,7 +598,7 @@ module TypedOrCapture = struct
+                 let selected = match FuncDecl.get_decl_kind (Expr.get_func_decl e), parents with
+                   | (Z3enums.OP_PR_REWRITE | Z3enums.OP_PR_DEF_AXIOM | Z3enums.OP_PR_UNIT_RESOLUTION |
+                      Z3enums.OP_PR_MODUS_PONENS | Z3enums.OP_PR_MONOTONICITY | Z3enums.OP_PR_TRANSITIVITY), ps
+-                       when !prop && FuncDecl.get_parameters (Expr.get_func_decl e) = [] ->
++                       when !prop && not (accessor_cut && ord = 689) && FuncDecl.get_parameters (Expr.get_func_decl e) = [] ->
+                       let rec collect = function
+                         | [] -> Some ""
+                         | p::ps -> match accept p, collect ps with
+@@ -601,6 +629,22 @@ module TypedOrCapture = struct
+                                 Some (sprintf "(trans-two %d %d)" k j)
+                             | _ -> None)
+                        | _ -> None)
++                  | Z3enums.OP_PR_TH_LEMMA, [] when accessor_cut && !scope && ord = 687 ->
++                      (match eq c, FuncDecl.get_parameters (Expr.get_func_decl e) with
++                       | Some (l,r), [FuncDecl.Parameter.P_Sym s] when Z3.Symbol.to_string s = "datatype" ->
++                           (match proof_getter r with
++                            | Some (_,x) -> (match Expr.get_args x with
++                               | [z] when same z l -> Some "(get-int-reduce)"
++                               | _ -> None)
++                            | _ -> None)
++                       | _ -> None)
++                  | Z3enums.OP_PR_MONOTONICITY, [p] when accessor_cut && !scope && ord = 689 ->
++                      (match eq c, accept p with
++                       | Some (l,r), Some (690,t) -> (match getter l, proof_getter r, eq t with
++                           | Some (_,x), Some (_,y), Some (a,b) when same a x && same b y ->
++                               Some "(get-int-congr 690)"
++                           | _ -> None)
++                       | _ -> None)
+                   | Z3enums.OP_PR_HYPOTHESIS, [] when !scope -> Some "(hypothesis)"
+                   | Z3enums.OP_PR_MONOTONICITY, [p] when !scope -> one "recognizer-congr" p
+                   | Z3enums.OP_PR_TH_LEMMA, [hyp;known] when !scope ->

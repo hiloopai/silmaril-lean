@@ -339,16 +339,16 @@ theorem prepare_required (program : Program) (available : List DeclarationId) (f
     prepareExpanded program available ⟨values, []⟩ (.function address) state =
       match result with
       | .ok assigned => .ok (.closure ⟨id, permitted, frame.code⟩) (activate state frame.declaration captures assigned)
-      | .error error => .error error state := by
+      | .error error => .error (frame.declaration.bindingError error) state := by
   have binding : bindArguments frame.declaration.signature [] ⟨values, []⟩ =
       result.map (fun assigned => ⟨assigned, [], []⟩) := required_binds checked binds
   have loaded : getClosure address state = .ok ⟨id, captures, []⟩ state := by
     simp [getClosure, Silmaril.Languages.Starlark.Lists.projectCell, Silmaril.Languages.Starlark.Lists.getCell,
       bind, EStateM.bind, stored]
     rfl
-  cases result <;>
-    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, permitted, dite_true,
-      binding, Except.map, Silmaril.Languages.Starlark.Lists.fromExcept] <;> rfl
+  cases binds <;>
+    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, activationPermit_of_mem _ permitted, Declaration.bind,
+      Except.mapError, binding, Except.map, Silmaril.Languages.Starlark.Lists.fromExcept, pure, EStateM.pure] <;> rfl
 
 private theorem good_signatures (program : Program) (body : Body) (checked : validate program body = .ok ())
     (declaration : Declaration) (index : Nat) (found : program[index]? = some declaration) :
@@ -408,7 +408,7 @@ theorem checked_prepare {commands : List Command} {linked : Program} {resolved :
     prepareExpanded resolved.program available ⟨values, []⟩ (.function address) state =
       match result with
       | .ok assigned => .ok (.closure ⟨id, permitted, frame.code⟩) (activate state frame.declaration captures assigned)
-      | .error error => .error error state :=
+      | .error error => .error (frame.declaration.bindingError error) state :=
   prepare_required resolved.program available frame id permitted state address captures frozen values result
     stored found (checked_signature checked _ _ found) binds
 
@@ -477,7 +477,7 @@ theorem checked_root_dispatch {commands : List Command} {globals : List String}
         match result with
         | .ok assigned =>
           .ok (.closure ⟨id, permitted, head.code⟩) (activate next head.declaration captures assigned)
-        | .error error => .error error next := by
+        | .error error => .error (head.declaration.bindingError error) next := by
   obtain ⟨next, captures, installed, ran, binding, stored⟩ :=
     checked_root_definition declares checked emitted site caller id found
   have permitted : id ∈ List.range resolved.program.size :=

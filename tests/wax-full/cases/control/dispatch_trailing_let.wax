@@ -1,0 +1,8 @@
+fn f(x: i32) -> i32 {
+    5;
+    dispatch x [ 'last, else 'first ] {
+        'first: { let y: i64 = 0; }
+        'last: { let y: i32 = _; 6; }
+    }
+    _ + y
+}

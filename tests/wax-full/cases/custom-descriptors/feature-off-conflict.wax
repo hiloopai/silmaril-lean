@@ -1,0 +1,7 @@
+// -X custom-descriptors=off conflicts with a module that declares the feature.
+#![feature = "custom-descriptors"]
+
+type p = { x: i32 };
+
+#[export = "x"]
+fn x(q: &!p) -> i32 { q.x; }

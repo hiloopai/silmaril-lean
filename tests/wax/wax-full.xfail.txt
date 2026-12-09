@@ -1,0 +1,12 @@
+# Expected failures of wax-lean (the Wax Core Fragment) on the tests/wax-full corpus (Wax 0.3.0).
+# Run from the repository root, after `lake build wax-lean`:
+#   python3 -I tests/wax-full/harness.py candidate --compiler .lake/build/bin/wax-lean --wat \
+#     --unsupported 'unsupported|^usage: wax-lean' --xfail tests/wax/wax-full.xfail.txt
+# Constructs outside the fragment are reported as `unsupported:` and counted apart. A listed
+# check that starts passing is an error (XPASS), so entries are removed as they are fixed.
+
+literals/float-f64-overflow.wax accept the reference encodes an out-of-range f64 literal as inf (reference defect recorded in the corpus); wax-lean rejects it
+literals/int-huge-to-f64-overflow.wax accept the reference encodes an out-of-range f64 literal as inf (reference defect recorded in the corpus); wax-lean rejects it
+literals/nan-payload-overflow.wax accept the reference accepts a NaN payload wider than the f64 significand; wax-lean rejects it (as WAT does)
+literals/nan-zero-payload.wax accept the reference accepts nan:0x0, which is not a NaN; wax-lean rejects it (as WAT does)
+utf8/identifiers-unicode.wax accept non-ASCII identifiers are rejected (documented divergence: no XID tables)

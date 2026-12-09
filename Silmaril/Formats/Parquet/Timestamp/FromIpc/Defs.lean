@@ -112,27 +112,39 @@ structure PagePlan where
 
 def PagePlan.size (page : PagePlan) : Nat := page.header.length + page.bodySize
 
-def planPage (limits : Leaf.Limits) (binding : Arrow.TimestampBatch.Binding)
-    (batch : Arrow.TimestampBatch.Column binding) (index : Nat) : Except Error PagePlan := do
+def measureBody (limits : Leaf.Limits) (binding : Arrow.TimestampBatch.Binding)
+    (batch : Arrow.TimestampBatch.Column binding) (index : Nat) : Except Error Nat := do
   if !binding.nullable && batch.any Option.isNone then throw (.requiredNull index)
   let rows := batch.length
   let definitions := if binding.nullable then 2 * rows else 0
   let size := (if binding.nullable then 4 else 0) + definitions + 8 * batch.countP Option.isSome
   if rows > min limits.maxRows limits.page.levels.values || rows ≥ Hybrid.runLimit ||
       definitions > limits.page.levels.bytes || size ≥ 2^31 ||
-      size > min limits.page.compressedBytes limits.page.uncompressedBytes ||
+      size > limits.page.uncompressedBytes ||
       limits.framing.maxPages = 0 then throw (.pageLimit index)
-  let some header := PlainV1Writer.encodeHeader rows size | throw (.pageLimit index)
-  if header.length > limits.framing.maxHeaderBytes then throw (.pageLimit index)
-  let slots ← (batch.mapM (Option.mapM binding.metadata.encode)).mapError (.payload index)
-  return ⟨slots, header, size⟩
+  return size
 
-def emitPage (nullable : Bool) (page : PagePlan) : Except Error Bytes := do
-  let values := Plain.encodeInt64 (page.slots.filterMap id)
-  let body := if nullable then
-    let definitions := PlainV1Writer.definitionOctets page.slots
+def encodeSlots (binding : Arrow.TimestampBatch.Binding) (batch : Arrow.TimestampBatch.Column binding)
+    (index : Nat) : Except Error (List (Option Int64)) :=
+  (batch.mapM (Option.mapM binding.metadata.encode)).mapError (.payload index)
+
+def planPage (limits : Leaf.Limits) (binding : Arrow.TimestampBatch.Binding)
+    (batch : Arrow.TimestampBatch.Column binding) (index : Nat) : Except Error PagePlan := do
+  let size ← measureBody limits binding batch index
+  if size > limits.page.compressedBytes then throw (.pageLimit index)
+  let some header := PlainV1Writer.encodeHeader batch.length size | throw (.pageLimit index)
+  if header.length > limits.framing.maxHeaderBytes then throw (.pageLimit index)
+  return ⟨← encodeSlots binding batch index, header, size⟩
+
+def plainBody (nullable : Bool) (slots : List (Option Int64)) : Bytes :=
+  let values := Plain.encodeInt64 (slots.filterMap id)
+  if nullable then
+    let definitions := PlainV1Writer.definitionOctets slots
     (Bytes.ofList (KBytes.unpack 4 definitions.length ++ definitions)).append values
   else values
+
+def emitPage (nullable : Bool) (page : PagePlan) : Except Error Bytes := do
+  let body := plainBody nullable page.slots
   if body.length ≠ page.bodySize then throw .extent
   return page.header.append body
 

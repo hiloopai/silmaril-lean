@@ -4,11 +4,16 @@ lean:
   - '*.lean'
   - 'benchmarks/**'
   - 'tools/**'
+  - 'tests/tools/lean-hdd/**'
   - 'tests/calculi/blc_turing/**'
   - 'tests/calculi/duoidal/**'
   - 'tests/languages/python/source-scope/check_intake.py'
   - 'tests/semantics/tla-acp-source-acceptance/**'
+  - 'tests/semantics/tla-integer-source/**'
+  - 'tests/semantics/tla-real-source/**'
   - 'tests/semantics/tla-temporal-source/**'
+  # Send unknown Redis data inputs to Lake's full-suite fallback.
+  - 'tests/servers/redis-data/**'
   - 'tests/formats/arrow-ipc/**'
   - 'tests/numeric/datetime-falsehoods/Zone.lean'
   - 'tests/formats/sqlite-lemon/**'
@@ -106,3 +111,20 @@ wast-oracle:
   - 'tools/wasm-tools/tests/fetch-pins.sh'
   - 'tools/wasm-jco/tests/pins.sh'
   - '.github/**'
+
+# The Wax conformance baseline (docs/projects/wasm-wax-conformance.md): the corpus and harness,
+# and the wasm-tools pin it reads.
+wax-conformance:
+  - 'tests/wax-full/**'
+  - 'docs/projects/wasm-wax-conformance.md'
+  - 'docs/projects/wasm-wax-decompile.md'
+  - 'tools/wasm-tools/tests/pins.sh'
+  - 'tools/wasm-tools/tests/fetch-pins.sh'
+  - '.github/**'
+
+# The stitched text lane builds wax-full-lean and compares it with the pinned
+# reference for every conditional text fixture. Keep this narrower than the
+# baseline filter so documentation-only changes do not start a Lean build.
+wax-full-text:
+  - 'tests/wax-full/text/**'
+  - 'tests/wax-full/harness.py'

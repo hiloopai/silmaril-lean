@@ -31,10 +31,10 @@ private def program (bad : Bool) : Program :=
   let params := ["a", "b", "c"].map localName
   #[
     ⟨{ positional := [⟨n, none⟩] }, [], [⟨events, events⟩],
-      .seq (.total (.atomic (.eval (.append (read events) (read n))))) (.returnExpr (.atom (read n)))⟩,
+      .seq (.total (.atomic (.eval (.append (read events) (read n))))) (.returnExpr (.atom (read n))), none, false⟩,
     ⟨{ positional := params.map fun slot => ⟨slot, none⟩ }, [], [],
-      .returnExpr (.atom (.tuple (operandList (params.map read))))⟩,
-    ⟨{}, [], [⟨mark, mark⟩, ⟨pick, pick⟩, ⟨events, events⟩], .returnExpr (driverValue bad)⟩
+      .returnExpr (.atom (.tuple (operandList (params.map read)))), none, false⟩,
+    ⟨{}, [], [⟨mark, mark⟩, ⟨pick, pick⟩, ⟨events, events⟩], .returnExpr (driverValue bad), none, false⟩
   ]
 
 private def execute (bad : Bool) :=
@@ -80,7 +80,7 @@ private def hasEvents (state : Lists.State) (expected : List Int) : Bool :=
 #guard
   let self := global "self"
   let value := Lowering.Expr.callPos (.atom (read self)) []
-  let recursive : Program := #[⟨{}, [], [⟨self, self⟩], .returnExpr value⟩]
+  let recursive : Program := #[⟨{}, [], [⟨self, self⟩], .returnExpr value, none, false⟩]
   let code := Body.seq (.define self 0) (.call none (read self) {})
   match runChecked recursive code (({} : Lists.State).allocateSlot self) with
   | .ok (.error (.recursiveCall 0) _) => true
@@ -91,7 +91,7 @@ private def hasEvents (state : Lists.State) (expected : List Int) : Bool :=
   let invalid := Lowering.Expr.call (.atom (.builtin .len)) []
     [("x", .atom (int 1)), ("x", .atom (int 2))] none none
   let value := Lowering.Expr.logical .or (.atom (int 1)) invalid
-  let declarations : Program := #[⟨{}, [], [], .returnExpr value⟩]
+  let declarations : Program := #[⟨{}, [], [], .returnExpr value, none, false⟩]
   match runChecked declarations (.total (.atomic .pass)) with
   | .error (.duplicateExplicitKeyword "x") => true
   | _ => false

@@ -1,0 +1,11 @@
+// Code after an unconditional branch or return is dead; the stack there is polymorphic, so a hole may consume it.
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    let r = 'b: do i32 {
+        br 'b x;
+        x = x + 1;
+    };
+    if r { return r; nop; }
+    return 0;
+    _ * 2;
+}

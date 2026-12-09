@@ -1,0 +1,10 @@
+// Multi-value `let (a, b) = ...` with inferred, annotated and discarded components.
+fn divmod(a: i32, b: i32) -> (i32, i32) { a /s b; a %s b; }
+fn stats() -> (i64, f32) { 7; 1.5; }
+#[export = "f"]
+fn f(a: i32) -> i64 {
+    let (q, r) = divmod(a, 5);
+    let (n: i64, _) = stats();
+    let (_, m: f32) = stats();
+    n + ((q + r) as i64_s) + (m as i64_s);
+}

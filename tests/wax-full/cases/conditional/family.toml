@@ -1,0 +1,224 @@
+title = "Conditional compilation"
+scope = "#[if(...)]/#[else] on module items and statements, `if` guards on #[export] and #[start], boolean, version and string conditions combined with all/any/not, per-branch type aliases, and their resolution with -D; unresolved conditionals cannot be emitted as a binary."
+
+[[case]]
+file = "items-then.wax"
+expect = "accept"
+args = ["-D", "debug"]
+covers = ["cond-item", "cond-else", "define-bool"]
+note = "A bare -D NAME sets a boolean true and keeps the then-branch; the same name may be defined in both branches."
+
+[[case]]
+file = "items-else.wax"
+expect = "accept"
+args = ["-D", "debug=false"]
+covers = ["cond-item", "cond-else", "define-bool"]
+note = "-D NAME=false keeps the else-branch, which groups several items."
+
+[[case]]
+file = "version-ge.wax"
+expect = "accept"
+args = ["-D", "ocaml_version=5.1.0"]
+covers = ["cond-version", "define-version"]
+note = "-D NAME=N.N.N sets a version; `>=` with an equal version holds."
+
+[[case]]
+file = "version-lt.wax"
+expect = "accept"
+args = ["-D", "ocaml_version=4.14.2"]
+covers = ["cond-version", "cond-stmt", "define-version"]
+note = "Version comparisons `<`, `=` and `>` guard statements; the first two hold for 4.14.2."
+
+[[case]]
+file = "string-eq.wax"
+expect = "accept"
+args = ["-D", "target=wasi"]
+covers = ["cond-string", "cond-item", "define-string", "import"]
+note = "-D NAME=str sets a string; `=` and `!=` on it select the import-using variant."
+
+[[case]]
+file = "combinators.wax"
+expect = "accept"
+args = ["-D", "debug", "-D", "target=wasi"]
+covers = ["cond-stmt", "cond-all", "cond-any", "cond-not", "cond-nested"]
+note = "Nested all/not/any conditions on statements resolve to the outer then-branch."
+
+[[case]]
+file = "combinators-else.wax"
+expect = "accept"
+args = ["-D", "debug", "-D", "target=wasm32", "-D", "fast"]
+covers = ["cond-stmt", "cond-all", "cond-any", "cond-not", "cond-nested"]
+note = "The outer condition fails through not(...) and the nested any(...) holds through its second operand."
+
+[[case]]
+file = "export-guard.wax"
+expect = "accept"
+args = ["-D", "bootstrap=false"]
+covers = ["cond-export-guard", "cond-not"]
+note = "An `if` guard on one #[export] adds a second export name only when not(bootstrap)."
+
+[[case]]
+file = "start-guard.wax"
+expect = "accept"
+args = ["-D", "debug"]
+covers = ["cond-start-guard"]
+note = "#[start, if(debug)] makes the function the start function under -D debug."
+
+[[case]]
+file = "alias-wide.wax"
+expect = "accept"
+args = ["-D", "portable_int"]
+covers = ["cond-type-alias", "type-alias", "cond-stmt"]
+note = "A per-branch alias resolves to i64 in signatures, locals and the arithmetic."
+
+[[case]]
+file = "alias-narrow.wax"
+expect = "accept"
+args = ["-D", "portable_int=false"]
+covers = ["cond-type-alias", "type-alias", "struct"]
+note = "A per-branch alias resolves to i32 inside a struct field type."
+
+[[case]]
+file = "keyword-var.wax"
+expect = "accept"
+args = ["-D", "loop"]
+covers = ["cond-keyword-var", "define-bool"]
+note = "A keyword (`loop`) is a valid condition variable and -D name."
+
+[[case]]
+file = "pruned-type-error.wax"
+expect = "accept"
+args = ["-D", "debug"]
+covers = ["cond-stmt", "cond-pruned"]
+note = "A type error only in the discarded branch is not reported once -D resolves the conditional."
+
+[[case]]
+file = "let-resolved.wax"
+expect = "accept"
+args = ["-D", "debug"]
+covers = ["cond-stmt", "cond-let"]
+note = "Recorded upstream behaviour: after -D splices a branch, a `let` inside it is accepted and stays in scope after the branch."
+
+[[case]]
+file = "priority-guard-resolved.wax"
+expect = "accept"
+args = ["-D", "debug"]
+covers = ["cond-guard-resolved", "compilation-priority"]
+note = "Recorded upstream behaviour: an `if` guard on #[priority] is accepted once -D resolves it, keeping the hint."
+wat_metadata = "limit: wasm-tools 1.262 parse drops the compilation-priority annotation"
+
+[[case]]
+file = "unresolved-binary.wax"
+expect = "reject"
+covers = ["cond-unresolved", "cond-item"]
+error = "Conditional annotations cannot be emitted to the WebAssembly binary format."
+note = "Binary output with no -D for a conditional variable is refused (text output would keep the conditional)."
+
+[[case]]
+file = "partially-resolved.wax"
+expect = "reject"
+args = ["-D", "debug"]
+covers = ["cond-unresolved", "cond-all", "cond-stmt"]
+error = "Conditional annotations cannot be emitted to the WebAssembly binary format."
+note = "A partially resolved condition is simplified but stays a conditional, so binary output is refused."
+
+[[case]]
+file = "type-error-one-config.wax"
+expect = "reject"
+covers = ["cond-validation", "cond-stmt"]
+error = "This expression has type 'float' but is expected to have type 'i32'."
+note = "Each configuration is type checked; an error reachable only when not(debug) is reported."
+
+[[case]]
+file = "bad-operator.wax"
+expect = "reject"
+covers = ["cond-syntax"]
+error = "Expecting '(', ')', ',', or a comparison operator."
+note = "`&&` is not part of condition syntax."
+
+[[case]]
+file = "unknown-combinator.wax"
+expect = "reject"
+covers = ["cond-syntax"]
+error = "Expected 'all', 'any', or 'not(<cond>)' in a condition."
+note = "Only all/any/not combine conditions."
+
+[[case]]
+file = "missing-braces.wax"
+expect = "reject"
+covers = ["cond-syntax", "cond-item"]
+error = "Expecting a field group."
+note = "The items guarded by #[if] must be braced."
+
+[[case]]
+file = "version-kind-mismatch.wax"
+expect = "reject"
+args = ["-D", "ocaml_version=5.2"]
+covers = ["cond-version", "define-string"]
+error = "is not set to a version but compared with one here."
+note = "A two-component -D value is a string, which cannot be compared with a version tuple."
+
+[[case]]
+file = "version-short-tuple.wax"
+expect = "reject"
+covers = ["cond-version", "cond-syntax"]
+error = "Expecting ','."
+note = "A version literal has exactly three components."
+
+[[case]]
+file = "let-in-branch.wax"
+expect = "reject"
+covers = ["cond-stmt", "cond-let"]
+error = "A let binding is not allowed inside a conditional annotation"
+note = "An unresolved statement branch cannot introduce a local."
+
+[[case]]
+file = "two-starts.wax"
+expect = "reject"
+covers = ["cond-start-guard", "cond-validation"]
+error = "A module can have at most one start function."
+note = "Two guarded start functions whose conditions can hold together are rejected."
+
+[[case]]
+file = "unbound-guarded.wax"
+expect = "reject"
+args = ["-D", "debug=false"]
+covers = ["cond-item", "define-bool"]
+error = "The variable 'g' is not bound."
+note = "A function defined only under debug is unbound once -D debug=false removes it."
+
+[[case]]
+file = "attr-not-guardable.wax"
+expect = "reject"
+covers = ["cond-guard-resolved", "compilation-priority"]
+error = "A conditional guard is only allowed on an export or start annotation, not on priority."
+note = "An unresolved `if` guard on #[priority] is rejected."
+
+[[case]]
+file = "reject_dup_type_branch.wax"
+expect = "reject"
+error = "A type named 'shape' is already bound"
+covers = ["type-names", "cond-item", "cond-validation"]
+note = "Unresolved, every configuration is checked: the one selecting the branch defines shape twice."
+
+[[case]]
+file = "dup_type_branch_off.wax"
+expect = "accept"
+args = ["-D", "wide=false"]
+covers = ["type-names", "cond-item", "define-bool"]
+note = "With the branch deselected, the name is defined once."
+
+[[case]]
+file = "reject_dup_type_overlap.wax"
+expect = "reject"
+args = ["-D", "p", "-D", "q"]
+error = "A type named 't' is already bound"
+covers = ["type-names", "cond-item", "define-bool"]
+note = "Both independent branches selected: t is defined twice."
+
+[[case]]
+file = "dup_type_disjoint.wax"
+expect = "accept"
+args = ["-D", "p=false", "-D", "q"]
+covers = ["type-names", "cond-else", "cond-not", "type-alias"]
+note = "Disjoint arms and complementary guards reuse a type and an alias name."

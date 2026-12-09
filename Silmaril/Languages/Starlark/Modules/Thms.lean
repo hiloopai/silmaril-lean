@@ -31,4 +31,20 @@ theorem initializes_iff_initialize (program : Program) (host : Catalog) (source 
   ⟨Proofs.Languages.Starlark.Modules.eq_initialize_of_initializes,
     fun h => h ▸ Proofs.Languages.Starlark.Modules.initializes_initialize program host source caller⟩
 
+/-- Module completion preserves reached reports on either outcome, even
+while restoring the caller's direct bindings (including scratch), slots and guards. -/
+theorem finish_report_scope (source : Source) (caller : State) (out : Result Unit) :
+    let reached := match out with | .ok _ state | .error _ state => state
+    let final := match finish source caller out with | .ok _ state | .error _ state => state
+    final.reports = reached.reports ∧ final.bindings = caller.bindings ∧
+      final.slots = caller.slots ∧ final.iterators = caller.iterators := by
+  cases out <;> exact ⟨rfl, rfl, rfl, rfl⟩
+
+/-- Print events belong to the reached thread, not the restored module frame. -/
+theorem finish_printTrace (source : Source) (caller : State) (out : Result Unit) :
+    let reached := match out with | .ok _ state | .error _ state => state
+    let final := match finish source caller out with | .ok _ state | .error _ state => state
+    final.printTrace = reached.printTrace := by
+  cases out <;> rfl
+
 end Silmaril.Languages.Starlark.Modules

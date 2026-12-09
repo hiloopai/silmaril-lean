@@ -115,8 +115,9 @@ not axioms. Reuse the workflow by recording the source/API and candidate law,
 independently pinning and locating bytes, then checking the cut and fixtures.
 
 ```sh
-lake build --wfail Silmaril.Elf.Corpus.SqliteRead.Checks
-make check CHECK_TARGETS=Silmaril.Elf.Corpus.SqliteRead.Checks
+lake build --wfail +Silmaril.Elf.Corpus.SqliteRead.Checks
+make check CHECK_TARGETS=+Silmaril.Elf.Corpus.SqliteRead.Checks
+make check-sqlite-seams
 ```
 
 ## What composition with mutex release needs

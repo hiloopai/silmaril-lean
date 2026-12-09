@@ -51,6 +51,24 @@ theorem type_call'_paths {A : Type} (E : ExternalCtx) (L : LocalCtx)
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.type_call'_paths
     E L κs T p ps fp k x alive env
 
+/-- Compose frozen `type_call'` (`function.v:324–341`) with the context
+adaptations of `type_call` (`function.v:345–362`). The selected loan list
+may be any list of live lifetimes, as in appendix F-call. -/
+theorem type_call_with_lifetimes {A : Type} {n : Nat} (x : A) (E : ExternalCtx) (L : LocalCtx) (C : ContCtx GF)
+    (T rest : TypeCtx GF) (p : Expr) (ps : List Expr) (fp : A → FunctionParams GF n)
+    (arity : ps.length = n) (lent : List Lft)
+    (k : Value) (out : Vector Value 1 → TypeCtx GF)
+    (memFn : .hasty p (functionOwnership fp) ∈ T)
+    (alive : ∀ κ ∈ lent, LocalLifetimeAlive (GF := GF) E L κ)
+    (env : ∀ κ, ExternalCtxSat (GF := GF) (callExternal E lent κ) L ((fp x).external κ))
+    (extract : TypeCtxExtractCtx E L (callPathInputs (fp x) ps) T rest)
+    (memK : (⟨k, L, 1, out⟩ : ContCtxEntry GF) ∈ C)
+    (result : ∀ r : Value, TypeCtxIncl E L (.hasty r.toExpr (packedBox (fp x).result) :: rest)
+      (out (Vector.singleton r))) :
+    ⊢ typedBody E L C T (callPaths p ps k) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.type_call_with_lifetimes
+    x E L C T rest p ps fp arity lent k out memFn alive env extract memK result
+
 /-- Frozen `type_call` (`function.v:345–362`).
 Retain the persistent function entry, extract argument entries, borrow the caller’s local lifetime list, and apply the result inclusion before the original continuation. -/
 theorem type_call {A : Type} (x : A) (E : ExternalCtx) (L : LocalCtx) (C : ContCtx GF)
@@ -64,7 +82,7 @@ theorem type_call {A : Type} (x : A) (E : ExternalCtx) (L : LocalCtx) (C : ContC
     (result : ∀ r : Value, TypeCtxIncl E L (.hasty r.toExpr (packedBox (fp x).result) :: rest)
       (out (Vector.singleton r))) :
     ⊢ typedBody E L C T (callPaths p ps k) :=
-  Proofs.Semantics.Rust.RustBelt.CPS.Typing.type_call
-    x E L C T rest p ps fp k out memFn alive env extract memK result
+  type_call_with_lifetimes
+    x E L C T rest p ps fp rfl (L.map Prod.fst) k out memFn alive env extract memK result
 
 end Silmaril.Semantics.Rust.RustBelt.CPS.Typing

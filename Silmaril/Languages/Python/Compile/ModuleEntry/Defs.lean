@@ -82,8 +82,7 @@ def literalSequence? : Expr → Option (List Int)
 
 /-- A negative index counts once from the end of the literal sequence. -/
 def literalIndex? (values : List Int) (index : Int) : Option Int :=
-  let offset := if index < 0 then (values.length : Int) + index else index
-  if offset < 0 then none else values[offset.toNat]?
+  Core.Module.sequenceItem? values index
 
 def literalSubscript? (source index : Expr) : Option Int := do
   let values ← literalSequence? source

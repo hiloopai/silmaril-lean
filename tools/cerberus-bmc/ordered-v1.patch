@@ -1,0 +1,104 @@
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -777,6 +777,7 @@
+ module EnumeratorCapture = struct
+   let enabled () = Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_V1" <> None
+   let probing () = Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_PROBE" <> None
++  let ordering () = Sys.getenv_opt "SILMARIL_BMC_ORDERED_V1" <> None
+   let projecting () = Sys.getenv_opt "SILMARIL_BMC_PROJECTED_V1" <> None
+   let projection_probing () = Sys.getenv_opt "SILMARIL_BMC_PROJECTED_PROBE" <> None
+   let fail what = failwith ("enumerator receipt v1: " ^ what)
+@@ -796,7 +797,8 @@
+   type state = { solver : Solver.solver; function_key : int; mutable batches : roots list;
+                  mutable source : return_source option; mutable track : (Expr.expr * Expr.expr * Expr.expr) list;
+                  mutable sample : sample option; mutable models : observation list;
+-                 mutable checkpoint : Model.model option; mutable projected : string list }
++                 mutable checkpoint : Model.model option; mutable projected : string list;
++                 mutable ordered : string list }
+   let state : state option ref = ref None
+   let original s = List.concat_map (fun r -> r.observed) s.batches
+   let blocks s = List.rev_map (fun r -> r.block) s.models
+@@ -814,7 +816,7 @@
+       let initial = Solver.get_assertions solver in
+       state := Some {solver; function_key = symbol_to_int fn;
+         batches = [{role="initial";input=initial;observed=initial}];
+-        source=None; track=[]; sample=None; models=[]; checkpoint=None; projected=[]}
++        source=None; track=[]; sample=None; models=[]; checkpoint=None; projected=[]; ordered=[]}
+     end
+   let added solver role input =
+     if enabled () then begin
+@@ -891,6 +893,9 @@
+   let number_projection model =
+     ignore (active model);
+     match !state with Some s -> s.function_key,List.length s.models | None -> fail "projection iteration"
++  let note_ordered model form =
++    ignore (active model);
++    match !state with Some s -> s.ordered <- form :: s.ordered | None -> fail "ordered state"
+   let note_ret model expr value =
+     if enabled () then begin
+       let m = active model in
+@@ -948,13 +953,13 @@
+       List.iter (fun (e,v) -> match Model.eval model e true with
+         | Some completed -> require (Expr.equal v completed) "extractor readout differs with completion"
+         | None -> fail "extractor readout missing with completion") m.reads;
+-      (if projecting () then match m.projection with
++      (if projecting () || ordering () then match m.projection with
+        | Some (same_block,wire) ->
+          require (Expr.equal same_block block_input) "projection/execution blocker input provenance";
+          List.iter (fun (e,v) -> match Model.eval model e true with
+            | Some completed -> require (Expr.equal v completed) "projected readout differs with completion"
+            | None -> fail "projected readout missing with completion") m.projection_reads;
+-         s.projected <- wire :: s.projected
++         if projecting () then s.projected <- wire :: s.projected
+        | None -> fail "missing projected execution");
+       require (true_value model block_input false) "execution blocker input is not true in its model";
+       (match FuncDecl.get_decl_kind (Expr.get_func_decl block), Expr.get_args block with
+@@ -1038,6 +1043,17 @@
+          require (String.length wire <= 256 * 1024) "projected receipt size";
+          let f = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
+          Fun.protect ~finally:(fun () -> close_out f) (fun () -> output_string f wire));
++      (match Sys.getenv_opt "SILMARIL_BMC_ORDERED_V1" with
++       | None -> ()
++       | Some path ->
++         require (List.length s.ordered = List.length s.models) "ordered receipt count";
++         let wire = String.concat "\n" ("(ordered-v1" ::
++           "(stage generic-model-before-block)" ::
++           "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)" ::
++           tack "function-key" [num s.function_key] :: List.rev s.ordered @ [")\n"]) in
++         require (String.length wire <= 64 * 1024) "ordered receipt size";
++         let f = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++         Fun.protect ~finally:(fun () -> close_out f) (fun () -> output_string f wire));
+       state := None
+     end
+ end
+@@ -3310,7 +3326,20 @@
+       tack "threads" [packed num execution.preexec.threads];tack "sc" ["()"];relation_wire;block;
+       tack "return" [term ret_value;term execution.ret];tack "race-free" [if execution.race_free then "true" else "false"]] in
+     let form = tack "execution" ([num iteration;num fn;num initial_tid] @ outputs @ tables ()) in
+-    note_projection model execution.z3_asserts form
++    note_projection model execution.z3_asserts form;
++    if ordering () then begin
++      let action_wire xs = packed (fun (a,e) -> tack (num (aid_of_action a)) [term e]) xs in
++      let projected_events = List.map (fun a -> a,Pmap.find (aid_of_action a) mem.event_map)
++        execution.preexec.actions in
++      let edge_wire xs = packed (fun (a,b) -> packed num [a;b]) xs in
++      let relation_wire = packed (fun (name,xs) -> tack name [edge_wire xs]) reported in
++      let ordered = tack "execution" ([num iteration;num fn;num initial_tid;
++        tack "events" [action_wire action_events];
++        tack "projected-events" [action_wire projected_events];
++        tack "relations" [relation_wire];
++        tack "race-free" [if execution.race_free then "true" else "false"]]) in
++      note_ordered model ordered
++    end
+ 
+   (* TODO: code duplication here with C11MemoryModel
+    * !!!! deduplicate!!!! *)
+@@ -3499,7 +3528,7 @@
+       0)*)
+     ; loc_pprinting = loc_pprinting
+     } in
+-    if EnumeratorCapture.projecting () then begin
++    if EnumeratorCapture.projecting () || EnumeratorCapture.ordering () then begin
+       let reported xs = List.map (fun (a,b) -> aid_of_action (fst a),aid_of_action (fst b)) xs in
+       capture_projection mem model ret_value action_events
+         ["po",reported po;"asw",reported asw;"rf",reported rf;"co",reported co]

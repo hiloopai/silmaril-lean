@@ -52,6 +52,27 @@ Working rules for agents in silmaril-lean. The design is in [docs/design.md](doc
 - Run `make check` for the library, native tools, proof roots and regressions.
   A library-only build does not exercise the executable tests.
 
+## The Explorer and its site (Hosted CAS)
+- The live Explorer is on **Hosted CAS** at <https://silmaril.autoresearch.inc/> (staging:
+  <https://silmaril.staging.hiloop.ai/>), never GitHub Pages.
+  [.github/workflows/pages.yml](.github/workflows/pages.yml) builds `_site` (`make pages`) and
+  publishes it on every push to `main`. Keep that file's name and path: hiloop authz
+  (`release_publisher`) pins `hiloopai/silmaril-lean/.github/workflows/pages.yml@refs/heads/main`.
+- Publication: `silmaril-project cas pack-site` packs `_site` as a `vc.hiloop.site.v1` record.
+  `cas publish-site --cas-current` uploads it, compare-and-swaps `refs/site`, and verifies the ref
+  reads back as the record's raw BLAKE3 CID (`cas ref-cid` prints it). The gateway serves every
+  release immutably under `/_cas/releases/<cid>/` and names it in `x-cas-release-root`; the page
+  pins its SQLite range reads to that release. `tests/explore/cas-smoke.sh` checks each publication.
+- The page (`sil project explore --out SITE/index.html`, or any name such as `explore.html`) is
+  self-contained: no CDN, system fonts, the canonical `admin.hiloop` / `otto` workspace tokens.
+  Its assets sit next to it under relative URLs. Build-time precomputed data (`explore-data/`,
+  `data/`) draws first views in ≤300 ms; everything else range-reads `project.sqlite`.
+- UI changes go through the Preact shell (`tools/silmaril-project/explore-app`; commit its
+  rebuilt `dist/`) or a registered view (`Explorer.registerView`). They must pass the Playwright
+  gates in `tools/silmaril-project/tests/explore`: `walkthrough.mjs`, `perf.mjs` (≤300 ms at
+  30 ms per request), `theme.mjs` (both themes, WCAG AA) and `entry.mjs`.
+  See [docs/projects/silmaril-projects-explore.md](docs/projects/silmaril-projects-explore.md).
+
 ## Main stays strict
 - **Nothing incomplete on main:** no `sorry`, no new `axiom`, and no warnings
   (CI builds with `--wfail`).

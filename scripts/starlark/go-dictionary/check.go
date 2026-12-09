@@ -3,6 +3,7 @@ package main
 
 import (
 	"fmt"
+	"hash/maphash"
 	"math"
 	"math/big"
 	"slices"
@@ -582,6 +583,130 @@ func checkAssignmentOperandOrder() {
 	fmt.Println("PASS assignment evaluates RHS, receiver and key before guarding the mutation")
 }
 
+func checkBoundedTupleAbstraction() {
+	nest := func(key starlark.Value, levels int) starlark.Value {
+		for range levels {
+			key = starlark.Tuple{key}
+		}
+		return key
+	}
+	zero := starlark.MakeInt(0)
+	negativeZero := fromBits(0x8000000000000000)
+	large := starlark.MakeInt64(1 << 32)
+	key := starlark.Tuple{nest(zero, 8), starlark.False, starlark.Tuple{}}
+	alias := starlark.Tuple{nest(negativeZero, 8), starlark.False, starlark.Tuple{}}
+	collision := starlark.Tuple{nest(large, 8), starlark.False, starlark.Tuple{}}
+	booleanDistinct := starlark.Tuple{nest(zero, 8), zero, starlark.Tuple{}}
+	hash, err := key.Hash()
+	require(err == nil, "bounded tuple hash failed")
+	for _, other := range []starlark.Tuple{alias, collision} {
+		raw, err := other.Hash()
+		require(err == nil && raw == hash, "bounded tuple alias/collision hash differs")
+	}
+	dict := starlark.NewDict(0)
+	require(dict.SetKey(key, starlark.MakeInt(7)) == nil &&
+		dict.SetKey(collision, starlark.MakeInt(8)) == nil &&
+		dict.SetKey(booleanDistinct, starlark.MakeInt(9)) == nil, "bounded tuple insertion failed")
+	require(dict.SetKey(alias, starlark.MakeInt(10)) == nil, "bounded alias replacement failed")
+	require(dict.Len() == 3, "alias replacement changed tuple row count")
+	keys := dict.Keys()
+	for i, original := range []starlark.Tuple{key, collision, booleanDistinct} {
+		stored := keys[i].(starlark.Tuple)
+		require(&stored[0] == &original[0], "original tuple identity or order changed")
+	}
+	for _, tc := range []struct {
+		key   starlark.Value
+		value int
+	}{
+		{alias, 10}, {collision, 8}, {booleanDistinct, 9},
+	} {
+		got, found, err := dict.Get(tc.key)
+		require(err == nil && found && got == starlark.MakeInt(tc.value), "wrong bounded tuple lookup")
+	}
+	bad := starlark.Tuple{starlark.NewList(nil)}
+	iterator := dict.Iterate()
+	err = dict.SetKey(bad, starlark.None)
+	require(err != nil && strings.Contains(err.Error(), "during iteration"), "iterator guard must beat tuple hash error")
+	iterator.Done()
+	dict.Freeze()
+	err = dict.SetKey(alias, starlark.None)
+	require(err != nil && strings.Contains(err.Error(), "frozen") && dict.Len() == 3, "frozen tuple replacement changed table")
+	_, _, err = dict.Get(bad)
+	require(err != nil && strings.Contains(err.Error(), "unhashable"), "tuple hash error control failed")
+	fmt.Println("PASS nine tuple levels, numeric aliases, unequal collisions, original keys, and mutation guards")
+}
+
+func checkTextAbstraction() {
+	for _, tc := range []struct {
+		text starlark.String
+		hash uint32
+	}{
+		{"", 0x811c9dc5}, {"abcdefghijk", 0xfa682adb}, {"éééééx", 0x289ba08b},
+		{"a\x00b", 0x10f3abd2}, {"costarring", 0x5e4daa9d}, {"liquid", 0x5e4daa9d},
+	} {
+		hash, err := tc.text.Hash()
+		require(err == nil && hash == tc.hash, fmt.Sprintf("%q: short hash %08x, want %08x", tc.text, hash, tc.hash))
+	}
+	fmt.Println("PASS pinned short-string FNV-1a vectors and real collision")
+
+	const long starlark.String = "éééééé" // 12 bytes, six code points.
+	alias := starlark.String(strings.Clone(string(long)))
+	hash, err := long.Hash()
+	aliasHash, aliasErr := alias.Hash()
+	require(err == nil && aliasErr == nil && hash == aliasHash, "equal long text must hash alike within this process")
+	bytesHash, err := starlark.Bytes(long).Hash()
+	require(err == nil && bytesHash == hash, "Go Bytes and String should share the hash function")
+
+	key := starlark.Tuple{long, starlark.MakeInt(0)}
+	replacement := starlark.Tuple{alias, fromBits(0x8000000000000000)}
+	dict := starlark.NewDict(0)
+	// The four integer keys force the first growth after inserting the text keys.
+	malformed := starlark.String("\xff")
+	for i, stored := range []starlark.Value{starlark.String("costarring"), starlark.String("liquid"),
+		long, key, starlark.Bytes(long), malformed, starlark.MakeInt(20), starlark.MakeInt(21), starlark.MakeInt(22), starlark.MakeInt(23)} {
+		require(dict.SetKey(stored, starlark.MakeInt(i)) == nil, "text dictionary insert failed")
+	}
+	require(dict.SetKey(alias, starlark.MakeInt(5)) == nil &&
+		dict.SetKey(replacement, starlark.MakeInt(6)) == nil && dict.Len() == 10, "text replacement changed row count")
+	keys := dict.Keys()
+	storedTuple := keys[3].(starlark.Tuple)
+	require(keys[0] == starlark.String("costarring") && keys[1] == starlark.String("liquid") &&
+		keys[2] == long && &storedTuple[0] == &key[0] && keys[4] == starlark.Bytes(long) && keys[5] == malformed, "text key order or tuple identity changed")
+	for _, tc := range []struct {
+		key  starlark.Value
+		want int
+	}{
+		{starlark.String("costarring"), 0}, {starlark.String("liquid"), 1}, {alias, 5},
+		{replacement, 6}, {starlark.Bytes(long), 4}, {malformed, 5}, {starlark.String("e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301"), -1},
+	} {
+		value, found, err := dict.Get(tc.key)
+		require(err == nil && found == (tc.want >= 0), "wrong text dictionary lookup result")
+		if found {
+			require(value == starlark.MakeInt(tc.want), "wrong text dictionary value")
+		}
+	}
+	it := dict.Iterate()
+	err = dict.SetKey(replacement, starlark.None)
+	require(err != nil && strings.Contains(err.Error(), "during iteration"), "active iterator should reject text tuple replacement")
+	it.Done()
+	dict.Freeze()
+	err = dict.SetKey(alias, starlark.None)
+	require(err != nil && strings.Contains(err.Error(), "frozen"), "freeze should reject text replacement")
+	value, found, err := dict.Get(replacement)
+	require(err == nil && found && value == starlark.MakeInt(6), "guard rejection changed the value")
+	deep := starlark.NewDict(0)
+	require(deep.SetKey(wrap(long), starlark.None) == nil, "deep text tuple should hash")
+	_, _, err = deep.Get(wrap(alias))
+	require(err != nil && strings.Contains(err.Error(), "comparison exceeded"), "deep text tuple should reach the Go comparison limit")
+	fmt.Println("PASS pinned long-text same-process lookup, tuple aliases, byte carrier distinction, guards, and depth boundary")
+
+	// This public seed cannot be used to predict Starlark's private seed.
+	seed := maphash.MakeSeed()
+	word := maphash.String(seed, string(long))
+	require(word == maphash.Bytes(seed, []byte(long)), "maphash String and Bytes must use the same bytes")
+	fmt.Println("PASS public maphash byte/string consistency (independent seed)")
+}
+
 func main() {
 	require(starlark.CompareLimit == 10, "pinned default comparison limit changed")
 	checkHashes()
@@ -593,6 +718,8 @@ func main() {
 	checkDeletionSlots()
 	checkDeletionErrors()
 	checkScalarAbstraction()
+	checkBoundedTupleAbstraction()
+	checkTextAbstraction()
 	checkMutationGuards()
 	checkAssignmentOperandOrder()
 }

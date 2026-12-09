@@ -59,7 +59,7 @@ the heap update. It starts after the name leaf has been assigned. -/
 @[expose] def store (plan : Plan) (value : Value) (state : State) : Outcome Unit :=
   (state.read (.bound plan.receiver)).resume fun receiver middle =>
     (middle.read (.bound plan.index)).resume fun index next =>
-      Lists.writeIndex receiver index value next
+      Lists.writePlainIndex receiver index value next
 
 /-- Independent execution of the bounded mixed assignment and return.
 An unpack is checked before writes. Later failure keeps completed writes. -/
@@ -162,7 +162,7 @@ inductive Step (resolved : ResolvedModule) (globals : List String) :
       resolved.program[id]? = some frame.declaration →
       Entry.Binds frame.parameters values binding →
       (match binding with
-       | .error error => out = .error error state
+       | .error error => out = .error (frame.declaration.bindingError error) state
        | .ok assigned => BodyRuns resolved.program state frame captures assigned out) →
       Step resolved globals index state (.assign destination (.call (.scalar (.read name)) positional [] none none))
         (assignResult destination out)
@@ -177,17 +177,35 @@ inductive Globals (state : State) : List String → List (String × Value) → P
       state.bindingValue (globalSlot name) = .error error → Globals state names rest →
       Globals state (name :: names) rest
 
-/-- Failure restores the caller with the exact residual heap and has
-no publication. Success exports public initialized names and freezes
-everything reachable from all initialized globals. -/
+/-- Failure restores the caller with the exact residual heap and report trace
+and has no publication. Success keeps the trace, exports public initialized
+names and freezes everything reachable from all initialized globals. -/
 inductive Finishes (names : List String) (caller : State) :
     Modules.Result Unit → Modules.Result Modules.Published → Prop where
   | failed {state : State} {error : Modules.Error} :
-      Finishes names caller (.error error state) (.error error { caller with heap := state.heap })
+      Finishes names caller (.error error state)
+        (.error error { caller with
+          heap := state.heap
+          reports := state.reports
+          printTrace := state.printTrace
+          callableRender := state.callableRender
+          frozenListIndexDiagnostic := state.frozenListIndexDiagnostic
+          recursiveCallDiagnostic := state.recursiveCallDiagnostic
+          boundSearchIdentity := state.boundSearchIdentity
+          setCardinality := state.setCardinality })
   | published {state : State} {values : List (String × Value)} {heap : Lists.Heap} :
       Globals state names values →
       Lists.Freezes state.heap (values.filterMap fun (_, value) => value.address?) heap →
       Finishes names caller (.ok () state)
-        (.ok ⟨values.filter (fun (name, _) => Modules.isPublic name)⟩ { caller with heap })
+        (.ok ⟨values.filter (fun (name, _) => Modules.isPublic name)⟩
+          { caller with
+            heap
+            reports := state.reports
+            printTrace := state.printTrace
+            callableRender := state.callableRender
+            frozenListIndexDiagnostic := state.frozenListIndexDiagnostic
+            recursiveCallDiagnostic := state.recursiveCallDiagnostic
+            boundSearchIdentity := state.boundSearchIdentity
+            setCardinality := state.setCardinality })
 
 end Silmaril.Languages.Starlark.Modules.Resolve.Capture.Leaf

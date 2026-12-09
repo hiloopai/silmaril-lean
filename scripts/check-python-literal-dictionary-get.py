@@ -24,7 +24,7 @@ open Silmaril.Languages.Python
 open Core.Module.SeededCall
 open Compile.ModuleEntry.Functions.Run (Completion compile runPrefix seed)
 
-private def heap : Core.Closure.Heap := ⟨1, fun address => if address = 0 then some (.int 23) else none⟩
+private def heap : Core.Closure.Heap := ⟨1, fun address => if address = 0 then some (.int 23) else none, [], []⟩
 private def lists : Core.Module.ListHeap := ⟨#[[.int 31]]⟩
 
 private def retains (reached : Core.Closure.Heap) : Bool :=

@@ -40,6 +40,13 @@ inductive PureHead (program : Program) : Source.Expr → Source.Expr → Prop wh
       PureHead program (callExpr name arg) (fn.apply arg)
   | letPS {binder rhs rest r} : Expr.toResult rhs = some r →
       PureHead program (.letE binder rhs rest) (rest.bindResult binder r)
+  /-- Frozen `expr_semantics.v:456–457`. Take the pointer to a result place. -/
+  | refPS (p : Sparse.Place) :
+      PureHead program (.ref (.place p)) (.val [.pointer p.location p.tag])
+  /-- Frozen `expr_semantics.v:464–467`. Dispatch takes the actual
+  nonnegative integer scrutinee, preserves state and spawns no threads. -/
+  | casePS {i : Int} {branches : List Source.Expr} {out : Source.Expr} :
+      0 ≤ i → branches[i.toNat]? = some out → PureHead program (.caseE (.val [.integer i]) branches) out
 
 /-- The write combines the existing byte-range borrow update with the heap
 overwrite of one allocated scalar. The full head rule allows a changed tree. -/

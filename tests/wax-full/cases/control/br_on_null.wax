@@ -1,0 +1,14 @@
+// br_on_null and br_on_non_null on a nullable struct reference.
+type s = { x: i32 };
+#[export = "f"]
+fn f(p: &?s) -> i32 {
+    'isnull: do {
+        let q: &s = br_on_null 'isnull p;
+        return q.x;
+    }
+    let got = 'nn: do &s {
+        br_on_non_null 'nn p;
+        return -1;
+    };
+    got.x;
+}

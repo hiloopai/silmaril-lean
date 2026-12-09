@@ -24,6 +24,17 @@ theorem Session.unbind_other (session : Session) {name query : GlobalName} (diff
     (session.unbindGlobal name).globals query = session.globals query := by
   simp [Session.unbindGlobal, different]
 
+theorem Session.deleteGlobal_missing (session : Session) (name : GlobalName)
+    (missing : session.hasGlobal name = false) :
+    session.deleteGlobal name = .error (.nameError name) := by
+  simp [Session.deleteGlobal, missing]
+
+theorem Session.deleteGlobal_fallback (session reached : Session) (name : GlobalName)
+    (deleted : session.deleteGlobal name = .ok reached) :
+    reached.globals name = session.moduleGlobals.bind
+      (fun space => (space.fallback session.heap.clearGlobalWrites name).toOption.getD none) :=
+  Proofs.Languages.Python.Core.Module.Functions.deleteGlobal_fallback session reached name deleted
+
 theorem Session.publish_iff {session updated : Session} {table : Executor.CodeTable} {name : GlobalName}
     {function : TopFunction} : session.publish table name function = .ok updated ↔
       (∃ definition, Dispatch.Resolves table function.ref definition) ∧
@@ -48,7 +59,8 @@ theorem Invocation.run_path (invocation : Invocation) (table : Executor.CodeTabl
 
 theorem Invocation.finish_iff {invocation : Invocation} {observation : Observation} :
     invocation.finish? = some observation ↔
-      Settles invocation.globals invocation.lists invocation.classBuilder invocation.destination invocation.state observation :=
+      Settles invocation.globals invocation.lists invocation.classBuilder invocation.moduleGlobals
+        invocation.destination invocation.state observation :=
   Proofs.Languages.Python.Core.Module.Functions.finish_iff
 
 theorem Invocation.finish_lists {invocation : Invocation} {observation : Observation}

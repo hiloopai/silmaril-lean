@@ -1,0 +1,14 @@
+// A flexible integer literal takes i32, i64, f32 or f64 from its context, and defaults by magnitude.
+#[export = "f"]
+fn f() -> f64 {
+    let a = 42;                         // defaults to i32
+    let b = 5_000_000_000;              // too big for i32: defaults to i64
+    let c = 100000000000000000000000;   // too big for 64 bits: defaults to f64
+    let d: i64 = 7;
+    let e: f32 = 16777217;
+    let g = (3 : f64);
+    _ = a + 1;
+    _ = b + d;
+    _ = e;
+    c + g;
+}

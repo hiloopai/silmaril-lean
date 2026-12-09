@@ -1,0 +1,4 @@
+// \x needs exactly two hex digits.
+type chars = [i8];
+#[export = "f"]
+fn f() -> &chars { chars # "\x4"; }

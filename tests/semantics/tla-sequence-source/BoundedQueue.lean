@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms
 import Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms
+public import Silmaril.Logic.Temporal.TLA.ProofFrontEnd.TemporalInvariant.Thms
 import all Silmaril.Logic.Temporal.TLA.DataElab.Defs
 import all Silmaril.Logic.Temporal.TLA.DataElab.Collections.Defs
 import all Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Defs
@@ -9,6 +10,7 @@ public import Lean
 meta import Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs
 meta import Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Defs
 meta import Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Defs
+meta import Silmaril.Logic.Temporal.TLA.ProofFrontEnd.TemporalInvariant.Defs
 public meta import Lean
 
 /-! Checked denotations and safety of the original BoundedQueue fixture. -/
@@ -111,6 +113,8 @@ deriving instance ToExpr for Surface.Quantifier
 deriving instance ToExpr for BinderMap
 deriving instance ToExpr for BinderPattern
 deriving instance ToExpr for Bounded
+deriving instance ToExpr for Logic
+deriving instance ToExpr for Surface.ActionBracket
 
 private partial def quoteTerm (term : Term Sequences.signature .collections) : TermElabM Lean.Expr := do
   let signature := mkConst ``Sequences.signature
@@ -168,6 +172,10 @@ private partial def quotePredicate : Predicate Sequences.signature .collections 
     let type := mkApp2 (mkConst ``Predicate) (mkConst ``Sequences.signature) (mkConst ``Fragment.collections)
     let items ← Meta.mkListLit type (← items.mapM quotePredicate)
     Meta.mkAppM ``Predicate.junction #[toExpr kind, items]
+  | .binary op p q => do
+    Meta.mkAppM ``Predicate.binary #[toExpr op, ← quotePredicate p, ← quotePredicate q]
+  | .bracket kind p obs => do
+    Meta.mkAppM ``Predicate.bracket #[toExpr kind, ← quotePredicate p, ← quoteObservation obs]
   | _ => throwError "unexpected BoundedQueue predicate"
 
 private partial def quoteForm : Form Sequences.signature .collections → TermElabM Lean.Expr
@@ -508,5 +516,394 @@ run_cmd do
     unless axioms.all (· ∈ allowed) do
       throwError "unexpected axioms for {name}: {axioms}"
   logInfo m!"Axiom audit passed for {declarations.length} sequence and queue theorems"
+
+/-! ## The original QueueSafety proof tree
+
+The sections above strip the proof and characterize the statement by hand.
+Here `TemporalInvariant.extract` reads the original tree: `<1>1. Init => TypeOK`
+(`OBVIOUS`), `<1>2. TypeOK /\ [Next]_q => TypeOK'` (`PROOF OMITTED`) and
+`<1>3. QED BY <1>1, <1>2 DEF Spec`. The projection appends both assertions as
+units 10 and 11 and keeps units 0–9. The statement and both steps are lowered
+from that registry and quoted; the kernel checks one shared decomposition.
+
+The intact tree keeps its `OMITTED` leaf: it has a decomposition but no
+certificate, and `original_of_preservation` states exactly that leaf's
+obligation as the remaining premise. The proof-complete variant replaces only
+that leaf with `BY DEF TypeOK, Next, Enqueue, Dequeue`. The certificate for it
+gets Lean evidence for its two admitted leaves from the queue facts above, not
+from `queueSafety`, and the generic invariant rule gives the statement. -/
+
+open ProofFrontEnd.TemporalInvariant in
+private structure ProofSource where
+  leaves : List (String × Leaf)
+  statement : Form Sequences.signature .collections
+  initialStep : Form Sequences.signature .collections
+  preserveStep : Predicate Sequences.signature .collections
+  init : Predicate Sequences.signature .collections
+  invariant : Predicate Sequences.signature .collections
+  next : Predicate Sequences.signature .collections
+  observation : Observation Sequences.signature .collections
+  live : List (Form Sequences.signature .collections)
+  primed : Predicate Sequences.signature .collections
+
+private inductive TreeSource where
+  | original
+  | variant
+
+meta section
+
+open Lean
+open Elab.Term (TermElabM)
+open ProofFrontEnd.TemporalInvariant
+
+deriving instance ToExpr for Leaf
+
+/-- Replace the single occurrence of `old`. -/
+private def editOnce (text old new : String) : TermElabM String := do
+  let [before, after] := text.splitOn old | throwError "expected one occurrence of {repr old}"
+  return before ++ new ++ after
+
+private def originalText : TermElabM String := do
+  let some fixture ← IO.getEnv "SILMARIL_TLA_QUEUE_FIXTURE"
+    | throwError "stage the BoundedQueue fixture with tla-sequence-source/check.py"
+  IO.FS.readFile fixture
+
+/-- The proof-complete variant differs from the pinned bytes only in `<1>2`'s leaf. -/
+private def variantText : TermElabM String := do
+  editOnce (← originalText) "  PROOF OMITTED\n" "  BY DEF TypeOK, Next, Enqueue, Dequeue\n"
+
+private def parseText (text : String) : TermElabM Surface.Module := do
+  match Surface.Parser.parseModule text with
+  | .ok source => return source
+  | .error error => throwError "BoundedQueue variant: {reprStr error}"
+
+private def extractText (text : String) : TermElabM (Except ProofFrontEnd.TemporalInvariant.Diagnostic Plan) :=
+  return extract (← parseText text) "QueueSafety"
+
+/-- Resolve the projected module: the original units at their indices, with the
+assumption in the resolver's anonymous theorem form as above, and the two
+step assertions at units 10 and 11. -/
+private def proofRegistry (text : String) (preservation : Option Surface.Expr) :
+    TermElabM (Plan × CheckedRegistry) := do
+  let some library ← IO.getEnv "SILMARIL_TLA_SEQUENCE_FIXTURES"
+    | throwError "stage the pinned standard library with tla-sequence-source/check.py"
+  verifyLibrary library
+  let source ← parseText text
+  let plan ← match extract source "QueueSafety" with
+    | .ok plan => pure plan
+    | .error error => throwError "QueueSafety extraction: {reprStr error}"
+  unless plan.theoremUnit = 9 ∧ plan.specUnit = 8 ∧ plan.initial.unit = 10 ∧ plan.preserve.unit = 11 ∧
+      plan.initial.label = "1" ∧ plan.preserve.label = "2" ∧ plan.qedLabel = "3" ∧
+      plan.init = "Init" ∧ plan.invariant = "TypeOK" ∧ plan.next = "Next" ∧
+      plan.subscript = ["q"] ∧ plan.live = 1 do
+    throwError "unexpected QueueSafety plan: {reprStr plan}"
+  -- A lowering control substitutes another assertion without the name checks.
+  let plan := match preservation with
+    | some assertion => { plan with preserve := { plan.preserve with assertion } }
+    | none => plan
+  let projected := plan.project source
+  let some (Surface.ModuleUnit.assumption none assumption) := projected.units[2]? | throwError "expected the ASSUME unit"
+  let selected := { projected with units := projected.units.set 2 (.theoremDecl ⟨none, .expr assumption, none⟩) }
+  let imports := [("Naturals", Sequences.naturalsId), ("Sequences", Sequences.sequencesId)]
+  let inputs := (root, ModuleInput.parsed selected imports) :: Sequences.inputs
+  let registry ← match resolveWith .levelSyntax inputs root with
+    | .ok registry => pure registry
+    | .error error => throwError "projected BoundedQueue resolution: {reprStr error}"
+  let some checked := registry.moduleAt root | throwError "missing projected registry entry"
+  for (name, id) in [("Init", declaration 3), ("Next", declaration 6), ("TypeOK", declaration 7),
+      ("Spec", declaration 8), ("q", queueId)] do
+    unless (checked.bindingAt (.ident name)).map (·.id) = some id do
+      throwError "unexpected projected declaration for {name}"
+  return (plan, registry)
+
+/-- Lower the statement and both projected step assertions and compare their
+shared parts. A difference is returned; anything else unexpected throws. -/
+private def lowerTree (text : String) (preservation : Option Surface.Expr := none) :
+    TermElabM (Except String Lean.Expr) := do
+  let (plan, registry) ← proofRegistry text preservation
+  let statement := fun site =>
+    Temporal.lowerStatement registry Sequences.levels Sequences.signature 24 site .collections
+  let theorem_ ← lowerOrThrow "QueueSafety statement" (statement (unitSite plan.theoremUnit))
+  let initial ← lowerOrThrow "<1>1 assertion" (statement (unitSite plan.initial.unit))
+  let preserve ← lowerOrThrow "<1>2 assertion"
+    (Temporal.lowerActionStatement registry Sequences.levels Sequences.signature 24
+      (unitSite plan.preserve.unit) .collections)
+  -- Executable decomposition; the kernel rechecks each equation by `rfl` below.
+  let .binary .implies (.junction .conjunction (.state init :: .alwaysBracket next observation :: live))
+      (.always (.state invariant)) := theorem_.form
+    | throwError "QueueSafety does not lower to Spec => []Inv"
+  let .state (.binary .implies initialInit initialInvariant) := initial.form
+    | throwError "<1>1 does not lower to Init => Inv"
+  let .binary .implies (.binary .and preserveInvariant (.bracket .square preserveNext preserveObservation))
+      primed := preserve.predicate
+    | throwError "<1>2 does not lower to Inv /\\ [Next]_v => Inv'"
+  let q := quotePredicate
+  for (label, left, right) in [("<1>1 Init", ← q initialInit, ← q init),
+      ("<1>1 TypeOK", ← q initialInvariant, ← q invariant),
+      ("<1>2 TypeOK", ← q preserveInvariant, ← q invariant),
+      ("<1>2 Next", ← q preserveNext, ← q next),
+      ("<1>2 subscript", ← quoteObservation preserveObservation, ← quoteObservation observation)] do
+    unless left == right do return .error label
+  let formType := mkApp2 (mkConst ``Form) (mkConst ``Sequences.signature) (mkConst ``Fragment.collections)
+  logInfo m!"QueueSafety {plan.theoremUnit}: extracted <1>{plan.initial.label}, <1>{plan.preserve.label} and QED <1>{plan.qedLabel}; unresolved leaves {plan.unresolved}"
+  return .ok (← Meta.mkAppM ``ProofSource.mk #[toExpr plan.leaves, ← quoteForm theorem_.form,
+    ← quoteForm initial.form, ← q preserve.predicate, ← q init, ← q invariant, ← q next,
+    ← quoteObservation observation, ← Meta.mkListLit formType (← live.mapM quoteForm), ← q primed])
+
+private def emitProof (tree : TreeSource) : TermElabM Lean.Expr := do
+  let text ← match tree with
+    | .original => originalText
+    | .variant => variantText
+  match ← lowerTree text with
+  | .ok source => return source
+  | .error label => throwError "{label} differs from the lowered statement"
+
+/-- The second assertion of an edited tree, lowered in place of `<1>2` without
+the extractor's name checks. The lowered comparison must catch each change. -/
+private def preservationAssertion (text : String) : TermElabM Surface.Expr := do
+  let source ← parseText text
+  let some (Surface.ModuleUnit.theoremDecl ⟨_, _, some (.steps steps _ _)⟩) := source.units[9]?
+    | throwError "expected the QueueSafety proof"
+  let some (Surface.ProofStep.mk _ (.assert (.expr assertion) _)) := steps[1]? | throwError "expected <1>2"
+  return assertion
+
+private def loweringControls : List (String × String × String) := [
+  ("[Next]_q => TypeOK'", "[Next]_Capacity => TypeOK'", "<1>2 subscript"),
+  ("[Next]_q => TypeOK'", "[Dequeue]_q => TypeOK'", "<1>2 Next"),
+  ("<1>2. TypeOK /\\", "<1>2. Init /\\", "<1>2 TypeOK")]
+
+/-- Source edits of the pinned tree and the extraction verdict each must get. -/
+private def treeControls : List (String × List (String × String) × (Except ProofFrontEnd.TemporalInvariant.Diagnostic Plan → Bool)) := [
+  ("missing preservation step",
+    [("<1>2. TypeOK /\\ [Next]_q => TypeOK'\n  PROOF OMITTED\n", ""), ("BY <1>1, <1>2 DEF", "BY <1>1 DEF")],
+    fun | .error .missingPreservationStep => true | _ => false),
+  ("missing initial step",
+    [("<1>1. Init => TypeOK\n  OBVIOUS\n", ""), ("BY <1>1, <1>2 DEF", "BY <1>2 DEF")],
+    fun | .error .missingInitialStep => true | _ => false),
+  ("unprimed preservation",
+    [("[Next]_q => TypeOK'", "[Next]_q => TypeOK")],
+    fun | .error (.preservationShape "2") => true | _ => false),
+  ("preservation of another action",
+    [("[Next]_q => TypeOK'", "[Dequeue]_q => TypeOK'")],
+    fun | .error (.actionMismatch "2" "Next" "Dequeue") => true | _ => false),
+  ("preservation under another subscript",
+    [("[Next]_q => TypeOK'", "[Next]_Capacity => TypeOK'")],
+    fun | .error (.subscriptMismatch "2" ["q"] ["Capacity"]) => true | _ => false),
+  ("preservation from another predicate",
+    [("<1>2. TypeOK /\\", "<1>2. Init /\\")],
+    fun | .error (.invariantMismatch "2") => true | _ => false),
+  ("preservation of another primed predicate",
+    [("[Next]_q => TypeOK'", "[Next]_q => Init'")],
+    fun | .error (.invariantMismatch "2") => true | _ => false),
+  ("wrong initial predicate",
+    [("<1>1. Init => TypeOK", "<1>1. TypeOK => TypeOK")],
+    fun | .error (.initialMismatch "1") => true | _ => false),
+  ("QED without DEF Spec",
+    [("BY <1>1, <1>2 DEF Spec", "BY <1>1, <1>2")],
+    fun | .error (.qedDefinition "Spec") => true | _ => false),
+  ("QED without the preservation step",
+    [("BY <1>1, <1>2 DEF Spec", "BY <1>1 DEF Spec")],
+    fun | .error (.qedCitation ["<1>2"]) => true | _ => false),
+  ("QED by OBVIOUS",
+    [("BY <1>1, <1>2 DEF Spec", "OBVIOUS")],
+    fun | .error (.qedCitation ["<1>1", "<1>2"]) => true | _ => false),
+  ("duplicated initial step",
+    [("<1>2. TypeOK", "<1>4. Init => TypeOK\n  OBVIOUS\n<1>2. TypeOK")],
+    fun | .error (.extraStep "4") => true | _ => false),
+  ("nested proof of preservation",
+    [("  PROOF OMITTED\n", "  <2>1. QED OBVIOUS\n")],
+    fun | .ok plan => plan.unresolved = ["2"] && plan.preserve.leaf == .structured | _ => false),
+  ("swapped steps",
+    [("<1>1. Init => TypeOK\n  OBVIOUS\n", ""), ("<1>3. QED", "<1>1. Init => TypeOK\n  OBVIOUS\n<1>3. QED")],
+    fun | .ok plan => plan.unresolved = ["2"] && plan.leaves.map Prod.fst = ["2", "1"] | _ => false),
+  ("proof-complete by OBVIOUS",
+    [("  PROOF OMITTED\n", "  OBVIOUS\n")],
+    fun | .ok plan => plan.unresolved = [] | _ => false)]
+
+end
+
+run_cmd Lean.Elab.Command.liftTermElabM do
+  let original ← originalText
+  let .ok plan ← extractText original | throwError "the pinned QueueSafety tree must extract"
+  unless plan.unresolved = ["2"] ∧ plan.leaves = [("1", .obvious), ("2", .omitted)] ∧
+      plan.qed = .byFacts false ["<1>1", "<1>2"] ["Spec"] do
+    throwError "unexpected pinned leaves: {reprStr plan.leaves}"
+  let .ok variant ← extractText (← variantText) | throwError "the variant must extract"
+  unless variant.unresolved = [] ∧
+      variant.leaves = [("1", .obvious), ("2", .byFacts false [] ["TypeOK", "Next", "Enqueue", "Dequeue"])] do
+    throwError "unexpected variant leaves: {reprStr variant.leaves}"
+  for (name, edits, expected) in treeControls do
+    let mut text := original
+    for (old, new) in edits do
+      text ← editOnce text old new
+    let verdict ← extractText text
+    unless expected verdict do
+      throwError "tree control {name}: {match verdict with | .ok plan => reprStr plan.leaves | .error e => reprStr e}"
+  for (old, new, expected) in loweringControls do
+    let edited ← editOnce original old new
+    match ← lowerTree original (some (← preservationAssertion edited)) with
+    | .error label => unless label = expected do throwError "lowering control {new}: {label}"
+    | .ok _ => throwError "lowering control {new} was accepted"
+  Lean.logInfo m!"QueueSafety tree: pinned <1>2 stays OMITTED, the variant is admitted, {treeControls.length} tree and {loweringControls.length} lowering controls passed"
+
+private noncomputable def original : ProofSource := by_elab emitProof .original
+private noncomputable def variant : ProofSource := by_elab emitProof .variant
+
+open ProofFrontEnd.TemporalInvariant
+
+/-- The intact tree's lowered statement and steps decompose; its leaves include `OMITTED`. -/
+private noncomputable def originalDecomposition :
+    Decomposition original.statement original.initialStep original.preserveStep where
+  init := original.init
+  invariant := original.invariant
+  next := original.next
+  observation := original.observation
+  live := original.live
+  primed := original.primed
+  statement_eq := rfl
+  initial_eq := rfl
+  preserve_eq := rfl
+
+private theorem original_leaves : original.leaves = [("1", .obvious), ("2", .omitted)] := rfl
+
+/-- No certificate can be formed for the intact tree. -/
+private theorem original_not_admitted :
+    (original.leaves.all fun leaf => !leaf.2.unresolved) = false := rfl
+
+private noncomputable def variantCertificate :
+    Certificate variant.statement variant.initialStep variant.preserveStep where
+  init := variant.init
+  invariant := variant.invariant
+  next := variant.next
+  observation := variant.observation
+  live := variant.live
+  primed := variant.primed
+  statement_eq := rfl
+  initial_eq := rfl
+  preserve_eq := rfl
+  leaves := variant.leaves
+  admitted := rfl
+
+/-- The variant certifies the same lowered statement as the pinned tree, and
+that is the statement characterized by `safety_denotation`. -/
+private theorem variant_statement : variant.statement = original.statement := rfl
+private theorem original_statement : original.statement = lowered.safety := rfl
+
+/-- `TypeOK` holding forces a tuple queue: its first conjunct is sequence membership. -/
+private theorem typeOK_tuple (profile : Profile) (env : Valuation V) (alphabet : SetData.{0})
+    (capacity : Nat) (messages : env.rigid messagesId = Value.set alphabet)
+    (bound : env.rigid capacityId = Value.integer capacity)
+    (holds : profile.holds lowered.typeOK env) :
+    QueueInvariant alphabet capacity (env.flexible queueId) := by
+  classical
+  have original := holds
+  simp only [Profile.holds, lowered, CheckedExpr.eval, Term.eval, Term.evalList,
+    Bool.false_eq_true, ite_false] at holds
+  simp only [Sequences.external_apply profile.tagged profile.invalidSequence (arity := 1)
+      seqSelected (by rfl),
+    Sequences.external_apply profile.tagged profile.invalidSequence (arity := 1)
+      lenSelected (by rfl),
+    Sequences.external_apply profile.tagged profile.invalidSequence (arity := 2)
+      leSelected (by rfl)] at holds
+  rw [messages, bound] at holds
+  simp only [Operations.base, DataElab.Tagged.Policy.collectionOperations, DataElab.Tagged.Policy.mem_value,
+    Sequences.seq_apply, Value.seq_set, Value.mem_set] at holds
+  by_cases member : alphabet.sequences.mem (env.flexible queueId)
+  · obtain ⟨xs, tuple, _⟩ := SetData.mem_sequences_iff_tuple.mp member
+    exact ⟨xs, tuple.symm,
+      (typeOK_iff profile env alphabet capacity xs messages bound tuple.symm).mp original⟩
+  · simp [Booleans.ofProp, member] at holds
+    exact absurd holds profile.tagged.booleans.not_holds_false
+
+private theorem prime_iff (profile : Profile) (ρ : RigidEnv V) (s t : QueueState) :
+    variant.primed.toAction profile.interpretation ρ s t ↔ typeOK profile ρ t := Iff.rfl
+
+private theorem initial_obligation (profile : Profile) (ρ : RigidEnv V) (alphabet : SetData.{0})
+    (capacity : Nat) (messages : ρ messagesId = Value.set alphabet)
+    (bound : ρ capacityId = Value.integer capacity) (s : QueueState)
+    (init : variant.init.toStatePred profile.interpretation ρ s) :
+    variant.invariant.toStatePred profile.interpretation ρ s :=
+  invariant_typeOK profile ⟨ρ, s⟩ alphabet capacity messages bound
+    (init_establishes profile ⟨ρ, s⟩ alphabet capacity init)
+
+private theorem preserve_obligation (profile : Profile) (ρ : RigidEnv V) (alphabet : SetData.{0})
+    (capacity : Nat) (messages : ρ messagesId = Value.set alphabet)
+    (bound : ρ capacityId = Value.integer capacity) (s t : QueueState)
+    (source : variant.invariant.toStatePred profile.interpretation ρ s)
+    (step : (variant.next.toAction profile.interpretation ρ).bracket
+      (variant.observation.eval profile.interpretation ρ) s t) :
+    variant.primed.toAction profile.interpretation ρ s t := by
+  apply invariant_typeOK profile ⟨ρ, t⟩ alphabet capacity messages bound
+  apply next_preserves profile ⟨ρ, s, t⟩ alphabet capacity messages bound
+    (typeOK_tuple profile ⟨ρ, s⟩ alphabet capacity messages bound source)
+  rcases step with action | same
+  · exact Or.inl action
+  · have same : [t queueId] = [s queueId] := same
+    exact Or.inr (List.cons.inj same).1
+
+private theorem variant_obligations (profile : Profile) (ρ : RigidEnv V) (alphabet : SetData.{0})
+    (capacity : Nat) (messages : ρ messagesId = Value.set alphabet)
+    (bound : ρ capacityId = Value.integer capacity) :
+    Obligations profile.interpretation ρ variantCertificate.init variantCertificate.invariant
+      variantCertificate.next variantCertificate.primed variantCertificate.observation where
+  initial := initial_obligation profile ρ alphabet capacity messages bound
+  preserve := preserve_obligation profile ρ alphabet capacity messages bound
+  prime _ _ primed := primed
+
+/-- The proof-complete variant, certified by the generic invariant rule from
+its two admitted leaves. The hypotheses are those of `queueSafety`. -/
+private theorem certifiedQueueSafety (profile : Profile) (ρ : RigidEnv V) (alphabet : SetData.{0})
+    (messages : ρ messagesId = Value.set alphabet) (σ : Behavior QueueState)
+    (capacityAssumption : (lowered.capacity.toFormula profile.interpretation ρ).Sat σ) :
+    (variant.statement.toFormula profile.interpretation ρ).Sat σ := by
+  obtain ⟨capacity, bound⟩ := (capacity_iff profile ρ σ).mp capacityAssumption
+  exact variantCertificate.sound profile.interpretation ρ
+    (variant_obligations profile ρ alphabet capacity messages bound.symm) σ
+
+/-- The intact tree reduces exactly to its `OMITTED` leaf: given the `<1>2`
+obligation, the `OBVIOUS` leaf's evidence and the generic rule give the
+statement. -/
+private theorem original_of_preservation (profile : Profile) (ρ : RigidEnv V)
+    (alphabet : SetData.{0}) (messages : ρ messagesId = Value.set alphabet) (σ : Behavior QueueState)
+    (capacityAssumption : (lowered.capacity.toFormula profile.interpretation ρ).Sat σ)
+    (omitted : ∀ s t, originalDecomposition.invariant.toStatePred profile.interpretation ρ s →
+      (originalDecomposition.next.toAction profile.interpretation ρ).bracket
+        (originalDecomposition.observation.eval profile.interpretation ρ) s t →
+      originalDecomposition.primed.toAction profile.interpretation ρ s t) :
+    (original.statement.toFormula profile.interpretation ρ).Sat σ := by
+  obtain ⟨capacity, bound⟩ := (capacity_iff profile ρ σ).mp capacityAssumption
+  exact originalDecomposition.sound profile.interpretation ρ
+    ⟨initial_obligation profile ρ alphabet capacity messages bound.symm, omitted,
+      fun _ _ primed => primed⟩ σ
+
+open Lean in
+run_cmd do
+  let declarations := [``Decomposition.sound, ``Certificate.sound, ``original_leaves,
+    ``original_not_admitted, ``variant_statement, ``original_statement, ``typeOK_tuple,
+    ``prime_iff, ``initial_obligation, ``preserve_obligation, ``variant_obligations,
+    ``certifiedQueueSafety, ``original_of_preservation]
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for name in declarations do
+    let axioms ← collectAxioms name
+    unless axioms.all (· ∈ allowed) do
+      throwError "unexpected axioms for {name}: {axioms}"
+  -- Follow this file's declarations transitively: the certificate must not reach
+  -- the manual statement proofs.
+  let env ← getEnv
+  let mut seen : NameSet := {}
+  let mut pending := [``certifiedQueueSafety]
+  while !pending.isEmpty do
+    let name := pending.head!
+    pending := pending.tail!
+    if seen.contains name then continue
+    seen := seen.insert name
+    if env.getModuleIdxFor? name |>.isNone then
+      let some info := env.find? name | throwError "missing {name}"
+      pending := info.getUsedConstantsAsSet.toList ++ pending
+  for reused in [``next_preserves, ``init_establishes, ``typeOK_iff, ``Certificate.sound] do
+    unless seen.contains reused do throwError "the walk did not reach {reused}"
+  for manual in [``queueSafety, ``spec_entails_typeOK] do
+    if seen.contains manual then throwError "certifiedQueueSafety reaches {manual}"
+  logInfo m!"Axiom audit passed for {declarations.length} QueueSafety tree declarations; certifiedQueueSafety reaches neither queueSafety nor spec_entails_typeOK"
 
 end Silmaril.Logic.Temporal.TLA.SourceAcceptance.BoundedQueue

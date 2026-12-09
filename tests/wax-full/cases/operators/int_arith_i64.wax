@@ -1,0 +1,9 @@
+// i64 arithmetic and bitwise binary operators.
+#[export = "f"]
+fn f(a: i64, b: i64) -> i64 {
+    let r = a + b - a * b;
+    r = r + a /s b + a /u b + a %s b + a %u b;
+    r = r + (a & b) + (a | b) + (a ^ b);
+    r = r + (a << b) + (a >>s b) + (a >>u b);
+    r;
+}

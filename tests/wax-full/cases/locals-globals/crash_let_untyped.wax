@@ -1,0 +1,6 @@
+// A local with neither a type nor an initializer: the reference crashes (exit 125) instead of rejecting it.
+#[export = "f"]
+fn f() -> i32 {
+    let x;
+    0
+}

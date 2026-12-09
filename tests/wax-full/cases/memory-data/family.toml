@@ -1,0 +1,209 @@
+title = "Memories and data segments"
+scope = "Memory declarations (i32/i64 address types, limits, custom page sizes, multiple, imported and exported memories), scalar loads and stores, bulk memory operations, and active/passive data segments with string and typed numeric-run contents."
+
+[[case]]
+file = "load_store_widths.wax"
+expect = "accept"
+covers = ["load", "store", "sign-extension", "offset-align"]
+note = "Every scalar load/store width with i32/i64 signed and unsigned extension casts and labelled offset/align arguments."
+
+[[case]]
+file = "declarations.wax"
+expect = "accept"
+covers = ["memory-decl", "memory64", "limits", "data-derived-limits"]
+wat = "limit: the reference always emits a DataCount section when data segments exist; wasm-tools 1.262 parse emits it only when code uses a data index, so the non-custom sections differ"
+note = "Memories with min/max limits, an i64 memory, and a memory whose size is derived from its data segment extent."
+
+[[case]]
+file = "memory64.wax"
+expect = "accept"
+covers = ["memory64", "memory-size", "memory-grow", "memory-fill", "memory-copy"]
+note = "Loads, stores, size, grow, fill and copy on an i64-addressed memory take i64 addresses and lengths."
+
+[[case]]
+file = "pagesize.wax"
+expect = "accept"
+features = "custom-page-sizes"
+covers = ["pagesize", "limits"]
+note = "pagesize 1 memories count limits in bytes (beyond 65536 pages); an explicit pagesize 65536 is accepted."
+
+[[case]]
+file = "multi_memory.wax"
+expect = "accept"
+covers = ["multi-memory", "memory-copy"]
+note = "Two memories, accesses naming their memory, and memory.copy from one memory into another."
+
+[[case]]
+file = "mixed_copy.wax"
+expect = "accept"
+covers = ["multi-memory", "memory64", "memory-copy"]
+note = "memory.copy between an i32 and an i64 memory in both directions, each address typed by its memory."
+
+[[case]]
+file = "import_export.wax"
+expect = "accept"
+covers = ["memory-import", "memory-export"]
+note = "Imported memory, imported memory re-exported, and an exported i64 memory."
+
+[[case]]
+file = "bulk_ops.wax"
+expect = "accept"
+covers = ["memory-size", "memory-grow", "memory-fill", "memory-copy"]
+note = "memory.grow result checks, fill and copy within one memory, and memory.size."
+
+[[case]]
+file = "data_active_passive.wax"
+expect = "accept"
+covers = ["data-active", "data-passive", "memory-init", "data-drop"]
+note = "Active segments in a memory block and at top level, a passive segment, memory.init from both, and data.drop."
+
+[[case]]
+file = "numeric_runs.wax"
+expect = "accept"
+covers = ["data-numeric-run", "data-string", "v128-run"]
+note = "Typed numeric runs of every scalar type, nan/inf and v128 lane groups, each segment starting with a string."
+
+[[case]]
+file = "numeric_run_leading.wax"
+expect = "accept"
+covers = ["data-numeric-run", "data-passive", "data-drop"]
+wat = "limit: the reference prints a passive segment starting with a numeric run as `(data $words (i32 1 2 3) ...)`, which wasm-tools 1.262 parses as an active segment's folded offset expression and rejects (unknown operator)"
+note = "A passive segment whose contents start with a numeric run, followed by a string."
+
+[[case]]
+file = "gc_array_data.wax"
+expect = "accept"
+covers = ["array-new-data", "array-init-data", "data-numeric-run"]
+note = "array.new_data and array.init_data from passive segments into i8 and i32 GC arrays."
+
+[[case]]
+file = "reject_store_wrong_type.wax"
+expect = "reject"
+covers = ["store", "type-error"]
+error = "has type 'f32' but is expected to have type 'int'"
+note = "store32 of an f32 value is rejected."
+
+[[case]]
+file = "reject_load_width_mismatch.wax"
+expect = "reject"
+covers = ["load", "type-error"]
+error = "has type 'i32' but is expected to have type 'i64'"
+note = "A load32 result used as i64 without a widening cast is rejected."
+
+[[case]]
+file = "reject_memory64_i32_address.wax"
+expect = "reject"
+covers = ["memory64", "type-error"]
+error = "has type 'i32' but is expected to have type 'i64'"
+note = "An i32 address on an i64 memory is rejected."
+
+[[case]]
+file = "reject_align_too_large.wax"
+expect = "reject"
+covers = ["offset-align"]
+error = "alignment is larger than the natural alignment 4"
+note = "align: 8 on a 32-bit load is rejected."
+
+[[case]]
+file = "reject_data_missing_memory.wax"
+expect = "reject"
+covers = ["data-active", "unbound-name"]
+error = "The memory 'nomem' is not bound"
+note = "An active data segment for an undeclared memory is rejected."
+
+[[case]]
+file = "reject_run_out_of_range.wax"
+expect = "reject"
+covers = ["data-numeric-run"]
+error = "out of range for the data run's element type 'i8'"
+note = "A numeric run value outside the element type's range is rejected."
+
+[[case]]
+file = "reject_pagesize.wax"
+expect = "reject"
+covers = ["pagesize"]
+error = "custom page size must be 1 or 65536"
+note = "A page size other than 1 or 65536 is rejected."
+
+[[case]]
+file = "reject_limits_order.wax"
+expect = "reject"
+covers = ["limits"]
+error = "maximum size should be larger than the minimal size"
+note = "A maximum below the minimum is rejected."
+
+[[case]]
+file = "reject_memory_too_large.wax"
+expect = "reject"
+covers = ["limits"]
+error = "memory size is too large"
+note = "An i32 memory of more than 65536 default-size pages is rejected."
+
+[[case]]
+file = "crash_drop_block_segment.wax"
+expect = "crash"
+intended = "accept"
+error = 'to_wasm.ml", line 223'
+covers = ["data-drop", "reference-crash"]
+note = "data.drop of a segment declared in a memory block: the reference fails an assertion (exit 125) on a valid program; a candidate should accept it, so this is an expected candidate disagreement."
+
+[[case]]
+file = "lane_fixture.wax"
+expect = "accept"
+covers = ["multi-memory", "memory64", "atomics", "bulk-memory", "table-ops", "simd-memory", "nonzero-indices"]
+note = "Every memory, table and segment used is at a nonzero index (four memories, three tables, two data and two element segments): scalar, narrow-cast, atomic and SIMD lane accesses with offset/align/lane immediates (memory64 offset 2^32, `_` and hex immediates), a store8 of a literal too large for i32, cross-memory and cross-table copy/init, drops, and a local shadowing a memory."
+
+[[case]]
+file = "reject_hint_on_load.wax"
+expect = "reject"
+error = "An instruction-frequency hint may only prefix a call or a control instruction."
+covers = ["hint-placement", "load-store"]
+note = "A #[freq] hint on a memory load is rejected (Validation.check_hints): a load is not a call or control instruction."
+
+[[case]]
+file = "reject_segment_attr_export.wax"
+expect = "reject"
+error = "The export annotation is not allowed here."
+covers = ["segment-attributes", "data-active"]
+note = "A data segment accepts no annotation (check_attributes): a known one is 'not allowed here' (issue #8272)."
+
+[[case]]
+file = "reject_segment_attr_value.wax"
+expect = "reject"
+error = "The priority annotation expects an integer in the u32 range."
+covers = ["segment-attributes", "data-active"]
+note = "A known annotation with a malformed value on a data segment: the value error is reported before the placement error."
+
+[[case]]
+file = "reject_segment_attr_unknown_guard.wax"
+expect = "reject"
+args = ["-D", "a=true"]
+error = "Unknown annotation 'foo'."
+covers = ["segment-attributes", "data-active", "conditional-guard"]
+note = "A guarded unknown annotation on a data segment is rejected as unknown, also with the guard's variable defined: specialization does not walk segments."
+
+[[case]]
+file = "data_active_nondefault_mem64.wax"
+expect = "accept"
+covers = ["data-active", "multi-memory", "memory64", "data-in-memory"]
+note = "Active data segments on a second memory and on an i64 memory, and a segment declared inside an i64 memory block (literal offsets). A separate passive segment is dropped by code, so the DataCount section is needed and the WAT check compares directly."
+
+[[case]]
+file = "data_offset_const_exprs.wax"
+expect = "accept"
+covers = ["data-active", "constant-offset", "extended-const", "memory64"]
+note = "Data offsets read an immutable global and an imported immutable global, and use extended-const arithmetic (+, -, *), on an i32 and an i64 memory. A separate passive segment is dropped by code, so the DataCount section is needed and the WAT check compares directly."
+
+[[case]]
+file = "reject_data_offset_i64_on_i32.wax"
+expect = "reject"
+error = "This expression has type 'i64' but is expected to have type 'i32'."
+covers = ["data-active", "offset-width"]
+note = "An i64 offset on an i32 memory is rejected (the offset has the memory's address type)."
+
+[[case]]
+file = "reject_data_offset_i32_on_i64.wax"
+expect = "reject"
+error = "This expression has type 'i32' but is expected to have type 'i64'."
+covers = ["data-active", "offset-width", "memory64"]
+note = "An i32 offset on an i64 memory is rejected."

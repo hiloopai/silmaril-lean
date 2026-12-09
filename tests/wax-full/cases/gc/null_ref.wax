@@ -1,0 +1,10 @@
+// Nullable references, null, the !ref null test and the ref! non-null assertion.
+type box = { v: i32 };
+
+#[export = "get"]
+fn get(b: &?box) -> i32 {
+    if !b => i32 { -1; } else { b!.v; }
+}
+
+#[export = "none"]
+fn none() -> &?box { null; }

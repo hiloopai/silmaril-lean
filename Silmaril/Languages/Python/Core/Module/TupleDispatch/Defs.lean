@@ -9,10 +9,12 @@ public import Silmaril.Languages.Python.Core.Text.Defs
 
 namespace Silmaril.Languages.Python.Core.Module.TupleDispatch
 
-/-- Flat tuple payloads retain scalar tags and exact text contents. -/
+/-- Tuple elements retain scalar tags and exact text contents. The bounded
+integer child descriptor carries its original identity, if allocated. -/
 inductive Element where
   | scalar (value : Core.Module.Value)
   | text (value : Core.Text)
+  | intTuple (address : Option Nat) (values : List Int)
   deriving DecidableEq, Repr
 
 @[match_pattern] def Element.int (value : Int) : Element := .scalar (.int value)
@@ -22,6 +24,7 @@ inductive Element where
 def Element.equal : Element → Element → Bool
   | .scalar left, .scalar right => left.equal right
   | .text left, .text right => decide (left.points = right.points)
+  | .intTuple _ left, .intTuple _ right => left == right
   | _, _ => false
 
 /-- An absent address represents the canonical empty tuple. Other addresses
@@ -42,10 +45,16 @@ def Heap.materialize (heap : Heap) (contents : List Element) : Object × Heap :=
   | [] => (⟨none, []⟩, heap)
   | _ :: _ => (⟨some heap.objects.size, contents⟩, ⟨heap.objects.push contents⟩)
 
+/-- Select the reused operand before allocating the result of concatenation. -/
+def concatWith {α : Type} (left right : List Element) (reuseLeft reuseRight : α)
+    (fresh : List Element → List Element → α) : α :=
+  if left.isEmpty then reuseRight
+  else if right.isEmpty then reuseLeft
+  else fresh left right
+
 def concat (heap : Heap) (left right : Object) : Object × Heap :=
-  if left.contents.isEmpty then (right, heap)
-  else if right.contents.isEmpty then (left, heap)
-  else heap.materialize (left.contents ++ right.contents)
+  concatWith left.contents right.contents (left, heap) (right, heap)
+    (fun lhs rhs => heap.materialize (lhs ++ rhs))
 
 def equalContents (left right : List Element) : Bool :=
   left.isEqv right Element.equal

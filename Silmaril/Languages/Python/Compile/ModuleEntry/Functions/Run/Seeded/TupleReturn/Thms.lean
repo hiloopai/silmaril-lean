@@ -16,21 +16,28 @@ theorem run_tuple_result {scope : Source.Scope} {space : Core.Module.SeededCall.
       (arguments.map lowerCallOperand) = .ok (.function closure, values))
     (profile : factoryOperands values = some operands)
     (notFactory : context.acceptsFactory closure operands.length = false)
-    (admitted : context.acceptsTupleResult closure operands.length = true) :
+    (admitted : context.acceptsTupleResult closure operands.length = true)
+    (nonTuple : capturedTupleFlat context name = false) :
     runInstructionsIn space context (.call (.bindGlobal target) name arguments :: rest) lists =
       match ordinaryCall space context closure operands with
       | .finished heap (.ok (.tuple items)) =>
-        let tail := runInstructionsIn (space.bindGlobal target (.returnedTuple items)) { context with heap } rest lists
+        let tail := runInstructionsIn ((applyGlobalWrites space heap).bindGlobal target (.returnedTuple items))
+          { context with heap := heap.clearGlobalWrites } rest lists
         { tail with calls := ⟨name, ⟨.ok (.returnedTuple items), none⟩⟩ :: tail.calls }
+      | .finished heap (.ok (.functionTuple first others)) =>
+        let value := Core.Module.SeededCall.Value.functionTuple first others
+        let tail := runInstructionsIn ((applyGlobalWrites space heap).bindGlobal target value)
+          { context with heap := heap.clearGlobalWrites, escaped := first :: (others ++ context.escaped) } rest lists
+        { tail with calls := ⟨name, ⟨.ok value, none⟩⟩ :: tail.calls }
       | .finished heap (.ok _) =>
-        ⟨space, .error .unsupported, [⟨name, ⟨.error .unsupported, none⟩⟩], heap, lists⟩
+        ⟨applyGlobalWrites space heap, .error .unsupported, [⟨name, ⟨.error .unsupported, none⟩⟩], heap.clearGlobalWrites, lists⟩
       | .finished heap (.error error) =>
-        let failure := callbackError space error
-        ⟨space, .error (.ofCall failure), [⟨name, ⟨.error failure, none⟩⟩], heap, lists⟩
-      | .faulted heap _ fault => ⟨space, .error (.directCallFault fault), [], heap, lists⟩
+        let failure := callbackError (applyGlobalWrites space heap) error
+        ⟨applyGlobalWrites space heap, .error (.ofCall failure), [⟨name, ⟨.error failure, none⟩⟩], heap.clearGlobalWrites, lists⟩
+      | .faulted heap _ fault => ⟨applyGlobalWrites space heap, .error (.directCallFault fault), [], heap.clearGlobalWrites, lists⟩
       | .running heap .. | .delivering heap .. | .receiving heap .. =>
-        ⟨space, .error .directCallFuelExhausted, [], heap, lists⟩ :=
+        ⟨applyGlobalWrites space heap, .error .directCallFuelExhausted, [], heap.clearGlobalWrites, lists⟩ :=
   Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.TupleReturn.run_result
-    resolved profile notFactory admitted
+    resolved profile notFactory admitted nonTuple
 
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded

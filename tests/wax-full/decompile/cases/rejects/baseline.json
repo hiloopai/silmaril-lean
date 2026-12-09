@@ -1,0 +1,50 @@
+{
+ "bad_version.wasm": {
+  "diagnostic": "unknown binary version",
+  "exit": 128,
+  "input_sha256": "d9dbffe6734fbe77da43176947bbe154220c8ca16f38efee933bf8f2e3396d0d",
+  "input_validate": "fail: error: unknown binary version:        0x2 (at offset 0x4)"
+ },
+ "count_mismatch.wasm": {
+  "diagnostic": "function and code section have inconsistent lengths",
+  "exit": 128,
+  "input_sha256": "7290c817a69be3892bc50422edbd2aa11b8d7e1bb7a4c9283085284cec27aaf7",
+  "input_validate": "fail: error: function and code section have inconsistent lengths (at offset 0x17)"
+ },
+ "export_name_not_utf8.wasm": {
+  "diagnostic": "malformed UTF-8 encoding",
+  "exit": 128,
+  "input_sha256": "1b48720de101f4d12b073fefc2996003265260b6003eb11a6d25f517d6b52674",
+  "input_validate": "fail: error: malformed UTF-8 encoding (at offset 0x19)"
+ },
+ "leb_too_long.wasm": {
+  "diagnostic": "integer representation too long",
+  "exit": 128,
+  "input_sha256": "e4d86db74af446a5f786ee53af8aa39bce95dbcc50b52705c3065bed662b4fe6",
+  "input_validate": "fail: error: func 0 failed to validate"
+ },
+ "local_out_of_range.wasm": {
+  "diagnostic": "error: This reference resolves to nothing: it is out of range or names an undeclared entity.",
+  "exit": 128,
+  "input_sha256": "f43d4320775126cbb5e4e7198b15d02022ca980644415d51859ea78365ba6bd4",
+  "input_validate": "fail: error: func 0 failed to validate"
+ },
+ "section_overrun.wasm": {
+  "diagnostic": "unexpected end",
+  "exit": 128,
+  "input_sha256": "cf0335233130d0dd58744e54c94662bc65d0ca470d01308fe6d42726515c31ce",
+  "input_validate": "fail: error: unexpected end-of-file (at offset 0x21)"
+ },
+ "type_mismatch.wasm": {
+  "diagnostic": "This operator cannot be applied to operands of types 'i32' and 'float'.",
+  "exit": 128,
+  "input_sha256": "557c7785362d49d6614427fdc66071ef354dee00ca0c15a535db4d2f8672886a",
+  "input_validate": "fail: error: func 0 failed to validate"
+ },
+ "unknown_section.wasm": {
+  "diagnostic": "malformed section id 32",
+  "exit": 128,
+  "input_sha256": "c5866945b7052d9ff8a6ae6294f879fcc8ee96d18aba9f571034661b45319f3a",
+  "input_validate": "fail: error: malformed section id: 32 (at offset 0x2a)"
+ }
+}

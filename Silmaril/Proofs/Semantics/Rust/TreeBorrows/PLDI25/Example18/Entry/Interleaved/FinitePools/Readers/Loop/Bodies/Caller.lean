@@ -85,7 +85,7 @@ theorem caller {m : Model} {depth : Bool} {placesF placesG : Sparse.Place → Pr
       (Scheduled.Read.after_f_codeAt depth _ _ _ false) rfl rfl held.held.world.framed.related held.f held.held.world.writes held
       (fun {p} _ _ _ _ allowed values atT atS =>
         Readers.overwrite_reserved_sites (programs.storeSite p allowed) values atT atS held) pending
-  · intro _ _ _ _ held pending
+  · intro _ _ _ _ held pending _
     exact advance (Or.inr rfl) programs.g programs.childG (Scheduled.Read.after_g_codeAt depth _ _ true)
       (Scheduled.Read.after_g_codeAt depth _ _ false) rfl rfl held.held.world.framed.related held.g held.held.world.writes held
       (fun {p} _ _ _ _ allowed values atT atS =>

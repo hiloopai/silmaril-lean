@@ -46,7 +46,7 @@ at most four bytes into a `ByteArray`, then delegates to Lean's
 
 ## Span API
 
-Each significant token is a `KToken { kind : TokenKind, span : Span.Absolute }`.
+Each significant token is a `KToken { kind : TokenKind, span : Span }`.
 The span `[span.start, span.stop)` is recorded as:
 
 ```

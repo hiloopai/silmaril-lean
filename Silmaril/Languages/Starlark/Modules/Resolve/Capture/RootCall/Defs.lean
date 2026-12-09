@@ -24,13 +24,13 @@ inductive Segment (globals : List String) : List Command → Prop where
       (∀ program : Program, Accepted globals program [] chain) → Segment globals rest →
       Segment globals (.define chain.name (.required chain.parameters) chain.body :: rest)
   | emit {name : String} {signature : SourceSignature} {body : Statement} {rest : List Command} :
-      (∃ declaration, ∀ program, elaborateCommand ⟨⟨[], globals⟩, .global⟩
+      (∃ declaration, ∀ program, elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩
         (.define name signature body) program = .ok (.exec (.define name program.size), program.push declaration)) →
       Segment globals rest → Segment globals (.define name signature body :: rest)
 
   | emitPair {name : String} {signature : SourceSignature} {body : Statement} {rest : List Command} :
       (∃ (child : Declaration) (parent : Nat → Declaration), ∀ program,
-        elaborateCommand ⟨⟨[], globals⟩, .global⟩ (.define name signature body) program =
+        elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩ (.define name signature body) program =
           .ok (.exec (.define name (program.size + 1)), (program.push child).push (parent program.size))) →
       Segment globals rest → Segment globals (.define name signature body :: rest)
 

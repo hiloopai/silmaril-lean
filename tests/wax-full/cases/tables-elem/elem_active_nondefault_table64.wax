@@ -1,0 +1,11 @@
+// Active element segments on a second table and on a 64-bit table, with literal and
+// constant-expression offsets.
+table a: &?func [1];
+table b: &?func [2];
+table c: i64 &?func [4];
+const k: i64 = 1;
+fn f() {}
+fn g() {}
+elem on_b: &?func @ b[1] = [f];
+elem on_c: &?func @ c[1] = [f, g];
+elem on_c_expr: &?func @ c[k + 1] = [g];

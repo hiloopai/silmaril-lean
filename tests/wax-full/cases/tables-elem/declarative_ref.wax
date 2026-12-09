@@ -1,0 +1,7 @@
+// A ref.func of a function in no segment: the reference adds a declarative element segment.
+type thunk = fn() -> i32;
+fn hidden() -> i32 { 42 }
+#[export = "get"]
+fn get() -> &?func { hidden }
+#[export = "call"]
+fn call() -> i32 { (hidden as &thunk)() }

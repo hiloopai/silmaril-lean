@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Arrow.BodyCompression.Defs
 public import Silmaril.Formats.Compression.Lz4Frame.Defs
+public import Silmaril.Prelude.Bytes.Equiv.Defs
 
 /-! Bounded expansion of one Arrow IPC BUFFER/LZ4_FRAME body. The caller
 selects the codec and supplies the original descriptors from a RecordBatch or
@@ -86,6 +87,29 @@ structure BodyWire (limits : Limits) (declared : Nat) (body : KBytes)
   expandedBound : (buffers.map (·.bytes.len)).sum ≤ limits.expandedBytes
   exact : ∀ buffer ∈ buffers, BufferWire limits body buffer ∧
     buffer.plan.compressedLength + buffer.bytes.len ≤ limits.bufferBytes
+
+/-- Two lists of expanded buffers with the same plans and the same logical
+bytes, in order. The byte trees may differ (`≈` compares contents). -/
+def SameExpanded : List Expanded → List Expanded → Prop
+  | [], [] => True
+  | buffer :: buffers, buffer' :: buffers' =>
+    buffer.plan = buffer'.plan ∧ buffer.bytes ≈ buffer'.bytes ∧ SameExpanded buffers buffers'
+  | _, _ => False
+
+/-- The bounded physical layout and length words, before codec expansion. -/
+structure PreparedWire (limits : Limits) (declared : Nat) (body : KBytes)
+    (wires : List Buffer) (plans : List Plan) : Prop where
+  source : body.wf = true
+  extent : declared = body.len
+  aligned : body.len % 8 = 0
+  bodyBound : body.len ≤ limits.bodyBytes
+  countBound : wires.length ≤ limits.buffers
+  layout : BuffersFit body.len 0 wires
+  descriptors : plans.map Plan.wire = wires
+  compressedBound : (plans.map Plan.compressedLength).sum ≤ limits.compressedBytes
+  expandedBound : (plans.map Plan.expandedLength).sum ≤ limits.expandedBytes
+  exact : ∀ plan ∈ plans, plan.lengthPrefix.Wire body plan.wire ∧
+    plan.compressedLength + plan.expandedLength ≤ limits.bufferBytes
 
 namespace Internal
 

@@ -1,0 +1,19 @@
+// v128 loads and stores: full width, extending, zero-filling, splat and lane accesses.
+memory buf: i32 [1];
+
+#[export = "copy"]
+fn copy(p: i32) -> v128 {
+    let v = buf.loadv128(p);
+    let w = buf.load32x2_s(p, offset: 16);
+    buf.storev128(p, v, align: 4);
+    v.add_i64x2(w);
+}
+
+#[export = "misc"]
+fn misc(p: i32) -> v128 {
+    let z = buf.load32_zero(p);
+    let s = buf.load8_splat(p);
+    let l = buf.load16_lane(p, z, lane: 3);
+    buf.store64_lane(p, l, lane: 1, offset: 8);
+    s.or_v128(l);
+}

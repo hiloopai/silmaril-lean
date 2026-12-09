@@ -10,7 +10,7 @@ namespace Silmaril.Languages.Starlark.Modules.Resolve.Assignment
 
 open Functions (Program DeclarationId Exec denoteBody)
 open Functions.Comprehensions (AssignmentPattern assignPatternCode directStages loweredStages)
-open Functions.Lowering.Resolve (resolveTracked)
+open Functions.Lowering.Resolve (Context Profile resolveReadValue resolveTracked)
 open Lists (Outcome State)
 open Lists.Iteration (Flow)
 
@@ -30,10 +30,20 @@ theorem parseAssignmentPattern_complete (scope : Scope) (target : SourceOperand)
     parseAssignmentPattern (fun name => ⟨scope, name⟩) target = .ok result :=
   Proofs.Languages.Starlark.Modules.Resolve.Assignment.shape_complete scope target result related
 
+/-- Lexical slots win even in the opt-in profile. Only a stock read resolves to the
+constructor identity and contributes no lexical capture. -/
+theorem resolveReadValue_set (context : Context) :
+    resolveReadValue context "set" =
+      if "set" ∈ context.locals then .ok (.atom (.read (.bound ⟨.local, "set"⟩)), some ⟨.local, "set"⟩)
+      else if "set" ∈ context.globals then .ok (.atom (.read (.bound ⟨.global, "set"⟩)), some ⟨.global, "set"⟩)
+      else if context.profile.set then .ok (.atom (.builtin .set), none)
+      else .error (.lexical (.undefinedName "set")) :=
+  Proofs.Languages.Starlark.Modules.Resolve.Assignment.read_set context
+
 /-- Successful bounded operand resolution gives exactly the ordered binding reads. -/
 theorem resolveOperand_sound (block : LexicalBlock) {source : SourceOperand}
     (profile : OperandInProfile source) {value : ResolvedOperand} {reads : List Binding}
-    (ran : resolveTracked block.context source = .ok (value, reads)) :
+    {dialect : Profile} (ran : resolveTracked (block.context dialect) source = .ok (value, reads)) :
     OperandResolves block source value reads :=
   Proofs.Languages.Starlark.Modules.Resolve.Assignment.operand_sound block profile ran
 
@@ -53,7 +63,7 @@ theorem assignment_sound (block : LexicalBlock) (scope : Scope) (target : Source
     (program next : Program) (result : ResolvedPatternAssignment)
     (targetProfile : TargetInProfile scope target)
     (rhsProfile : RhsInProfile rhs)
-    (ran : elaboratePatternAssignment block.context scope target rhs program = .ok (result, next)) :
+    {dialect : Profile} (ran : elaboratePatternAssignment (block.context dialect) scope target rhs program = .ok (result, next)) :
     AssignmentResolves block scope target rhs result ∧ next = program :=
   Proofs.Languages.Starlark.Modules.Resolve.Assignment.assignment_sound block scope target rhs program next result
     targetProfile rhsProfile ran

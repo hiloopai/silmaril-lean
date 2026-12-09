@@ -1,8 +1,12 @@
 // HTTP reads for a single SQLite snapshot. The no-store GET probe supplies both
 // the raw length and the strong validator of the identity representation.
 const DB_HEADER_RANGE = "bytes=0-99";
+const RELEASE_ROOT = /^\/_cas\/releases\/[a-z0-9]+\/$/;
 function fetchDbHeader(url) {
-  return fetch(url, { headers: { Range: DB_HEADER_RANGE }, cache: "no-store" });
+  // The shell probes the default database while the page loads (to check explore-data/ against
+  // it); the first open takes that response instead of requesting the same 100 bytes again.
+  const early = globalThis.ExploreApp?.takeProbe(url);
+  return early || fetch(url, { headers: { Range: DB_HEADER_RANGE }, cache: "no-store" });
 }
 function strongETag(value) {
   return /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(value || "") ? value : null;
@@ -20,6 +24,17 @@ function dbHeaderMetadata(response) {
     etag: strongETag(response.headers.get("etag")),
     identity: !enc || enc === "identity",
   };
+}
+function snapshotUrl(url, response) {
+  const root = response.headers.get("x-cas-release-root");
+  if (!RELEASE_ROOT.test(root || "")) return url;
+  const source = new URL(response.url || url);
+  if (new URL(url).origin !== location.origin || source.origin !== location.origin ||
+      source.pathname.startsWith("/_cas/releases/")) return url;
+  // The release root is relative to the host. Keep the full original path
+  // within that release, including any site subdirectory and database query.
+  source.pathname = root + source.pathname.slice(1);
+  return source.href;
 }
 async function probeVersion(url) {
   try {
@@ -107,15 +122,18 @@ function guardVfsRanges(snapshot, strongETag, versionOf, emit) {
 // without service workers. Its cache survives beyond a single VFS instance.
 async function registerPageCache() {
   if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol) || PARAMS.get("cache") === "off") return false;
-  try {
-    await navigator.serviceWorker.register("explore-sw.js");
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) await new Promise((resolve) => {
-      navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
-      setTimeout(resolve, 1500);
-    });
-    return !!navigator.serviceWorker.controller;
-  } catch {
-    return false;
-  }
+  const workers = navigator.serviceWorker;
+  // A successful registration can still fail to activate or claim this page.
+  // Cache Storage is optional, so bound the total wait for a controller.
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      workers.removeEventListener("controllerchange", done);
+      resolve(!!workers.controller);
+    };
+    const timer = setTimeout(done, 1500);
+    workers.addEventListener("controllerchange", done);
+    Promise.resolve().then(() => workers.register("explore-sw.js")).catch(done);
+    if (workers.controller) done();
+  });
 }

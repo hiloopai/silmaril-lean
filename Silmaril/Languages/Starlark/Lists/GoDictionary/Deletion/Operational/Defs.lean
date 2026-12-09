@@ -14,21 +14,21 @@ def Probes (heap : Heap) (table : Table) (key : Value) (hash : UInt32)
 
 /-- A miss or error leaves the input table intact. On a hit the selected
 physical cell is cleared and the same address is removed from iteration. -/
-inductive Deletes (heap : Heap) (table : Table) (key : Value) :
+inductive Deletes (heap : Heap) (table : Table) (key : Value) (seed : Option TextHash.Seed) :
     Except Error (Option Value × Table) → Prop where
-  | hashError {error : Error} : hashKey heap key = .error error →
-      Deletes heap table key (.error error)
+  | hashError {error : Error} : hashKey heap key seed = .error error →
+      Deletes heap table key seed (.error error)
   | probeError {word : UInt32} {error : Lists.Error} :
-      HashesAt heap (heap.size + 1) key word →
+      HashesAt heap (heap.size + 1) key word seed →
       Probes heap table key (storedHash word) (.error error) →
-      Deletes heap table key (.error (.runtime error))
+      Deletes heap table key seed (.error (.runtime error))
   | miss {word : UInt32} :
-      HashesAt heap (heap.size + 1) key word →
+      HashesAt heap (heap.size + 1) key word seed →
       Probes heap table key (storedHash word) (.ok none) →
-      Deletes heap table key (.ok (none, table))
+      Deletes heap table key seed (.ok (none, table))
   | hit {word : UInt32} {address : Address} {row : Row} :
-      HashesAt heap (heap.size + 1) key word →
+      HashesAt heap (heap.size + 1) key word seed →
       Probes heap table key (storedHash word) (.ok (some (address, row))) →
-      Deletes heap table key (.ok (some row.value, table.unlink address))
+      Deletes heap table key seed (.ok (some row.value, table.unlink address))
 
 end Silmaril.Languages.Starlark.Lists.GoDictionary.Deletion

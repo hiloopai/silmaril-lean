@@ -1,0 +1,28 @@
+# Expected failures of the reference compiler wax 0.3.0 run as a candidate:
+#   python3 -I tests/wax-full/harness.py candidate --compiler WAX --wat --wat-arg=--desugar \
+#     --xfail tests/wax-full/xfail/wax-0.3.0.txt
+# One line per failing check: CASE CHECK REASON. A listed check that passes is an error (XPASS).
+# The wat entries are exactly the declared `wat` limits of family.toml.
+
+exceptions/tag_decls.wax wat the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted
+exceptions/tag_result.wax wat the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted
+exceptions/structured_try.wax wat the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted
+exceptions/try_fallthrough.wax wat the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted
+exceptions/try_void_propagate.wax wat the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted
+exceptions/throw_ref.wax wat the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted
+exceptions/try_table_branch.wax wat the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted
+exceptions/try_legacy.wax wat wasm-tools 1.262 cannot parse the folded legacy form (try (result i32) (do ...) (catch $t) ...) that the reference prints (unknown operator at `do`); the flat try/catch/end form does parse
+functions/compact_imports_shared.wax wat the reference prints the shared-type compact group (binary form 0x7E) as per-item (item "f1" (func ...)) entries, which wasm-tools 1.262 encodes in the per-item-type form 0x7F, so the import section bytes differ
+lexical/comment-only.wax wat the reference prints an empty module as WAT with no module fields (only comments), which wasm-tools 1.262 parse rejects with 'expected at least one module field'
+lexical/module-name-empty.wax wat the reference prints the empty name as the WAT identifier $"", which wasm-tools 1.262 rejects as an empty identifier
+literals/float-f64-overflow.wax wat the reference prints the literal unchanged as (f64.const 1.8e308), which wasm-tools 1.262 rejects as 'constant out of range' (the WAT spec makes an overflowing float literal malformed)
+literals/int-huge-to-f64-overflow.wax wat the reference prints the literal unchanged as an f64.const, which wasm-tools 1.262 rejects as 'constant out of range'
+literals/nan-zero-payload.wax wat the reference prints (f64.const nan:0x0), which wasm-tools 1.262 rejects as 'constant out of range' (a NaN payload must be non-zero)
+literals/nan-payload-overflow.wax wat the reference prints (f64.const nan:0x10_0000_0000_0000), which wasm-tools 1.262 rejects as 'constant out of range' (payload wider than 52 bits)
+memory-data/declarations.wax wat the reference always emits a DataCount section when data segments exist; wasm-tools 1.262 parse emits it only when code uses a data index, so the non-custom sections differ
+memory-data/numeric_run_leading.wax wat the reference prints a passive segment starting with a numeric run as `(data $words (i32 1 2 3) ...)`, which wasm-tools 1.262 parses as an active segment's folded offset expression and rejects (unknown operator)
+memory-data/crash_drop_block_segment.wax accept reference crash (exit 125) on a valid module: data.drop of a segment declared in a memory block: the reference fails an assertion (exit 125) on a valid program; a candidate should accept it, so this is an expected candidate disagreement.
+simd/data_v128.wax wat the reference always emits a data count section when the module has data segments, while wasm-tools 1.262 emits it only when memory.init or data.drop needs it, so the module parsed from the printed WAT lacks that section
+stack-switching/resume_throw.wax wat the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares a tag before the functions, so the parsed type section is permuted
+stack-switching/switch.wax wat the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares a tag before the functions, so the parsed type section is permuted
+tables-elem/call_indirect.wax wat the reference encodes an active funcref segment on table 0 in the implicit-table form (flag 4) but prints it with an explicit `(table $ops)`, which wasm-tools 1.262 encodes in the explicit-table form (flag 6), so the element sections differ

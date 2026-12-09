@@ -1,0 +1,9 @@
+// A non-ASCII char stored into an i8 element is truncated to its low byte, as any i32 store.
+type chars = [mut i8];
+
+#[export = "f"]
+fn f() -> i32 {
+    let a = chars # "a";
+    a[0] = 'é';
+    a[0] as i32_u;
+}

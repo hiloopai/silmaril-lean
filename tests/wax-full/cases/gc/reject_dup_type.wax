@@ -1,0 +1,4 @@
+// Two type definitions with the same name.
+type point = { x: i32 };
+type point = { x: i64 };
+#[export = "f"] fn f() {}

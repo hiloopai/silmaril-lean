@@ -33,9 +33,9 @@ private def compareTryInvocations {scope : Source.Scope} (table : Core.Closure.E
   | fuel + 1, .calling invocation rest => do
     let saved ← compareInvocation rows table invocation
     (compareTryInvocations table rows fuel (advance table (.calling saved rest)).2).map (· + 1)
-  | fuel + 1, .trying (.calling invocation steps phase) rest => do
+  | fuel + 1, .trying (.calling invocation steps phase fresh) rest => do
     let saved ← compareInvocation rows table invocation
-    let residual := (advance table (.trying (.calling saved steps phase) rest)).2
+    let residual := (advance table (.trying (.calling saved steps phase fresh) rest)).2
     (compareTryInvocations table rows fuel residual).map (· + 1)
   | fuel + 1, state => compareTryInvocations table rows fuel (advance table state).2
 
@@ -294,9 +294,9 @@ tail = 9
     for helpers, preamble in placements:
         error, scope, allocations, _ = execute(source, helpers, preamble)
         assert error is None and allocations == 0 and scope["tail"] == 9 and "wrong" not in scope
-    yield source, """#guard tryRun pythonSource .normal 2 3
+    yield source, """#guard tryRun pythonSource .normal 3 3
   ["factory", "called", "___assertEqual", "called", "___assertEqual"] []
-  [(1, .int 4)] [("tail", .int 9)] ["wrong"]"""
+  [(1, .int 4), (2, .closureTupleData [⟨1⟩])] [("tail", .int 9)] ["wrong"]"""
 
 
 def main():

@@ -1,0 +1,11 @@
+// An imported shared memory used by atomics, alongside an exported unshared memory.
+import "env" {
+    memory heap: i32 [1, 16] shared;
+}
+#[export = "plain"]
+memory plain: i32 [1];
+#[export = "publish"]
+fn publish(p: i32) -> i32 {
+    heap.atomic_store32(p, plain.load32(p));
+    heap.atomic_notify(p, -1)
+}

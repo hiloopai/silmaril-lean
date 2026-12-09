@@ -1,0 +1,19 @@
+// br_table to several enclosing blocks with a default, and a value-carrying br_table.
+#[export = "f"]
+fn f(i: i32) -> i32 {
+    'c: do {
+        'b: do {
+            'a: do {
+                br_table ['a, 'b, 'a, else 'c] i;
+            }
+            return 10;
+        }
+        return 20;
+    }
+    'v: do i32 {
+        'w: do i32 {
+            br_table ['v, else 'w] (5, i);
+        };
+        _ + 1;
+    };
+}

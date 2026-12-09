@@ -90,6 +90,41 @@ theorem child_at_boundary {m : Model} {fs : List Footprint} {j : Nat} {parent ch
   Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Fair.child_at_boundary
     round omittedT
 
+/-- A source index picked even though the covered target rounds never
+select it must have finished. That result persists across later births. -/
+theorem Segment.finish_of_omission {tp sp : OpenCall.Program} {initial : Pool}
+    {target : Run tp initial} {enabled : Bool} {k l i : Nat} {s last : Pool} {js : List Nat}
+    (part : Segment (sp := sp) target enabled k s l last js) (picked : i ∈ js)
+    (omitted : ∀ j, k ≤ j → j < l → i ∉ target.schedule j) :
+    ∃ value, last.threads[i]? = some (.inr value) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Fair.Segment.finish_of_omission part picked omitted
+
+/-- Reblock growing rounds, inserting actual source-only completions at their
+target boundaries. The target boundary index strictly advances each round. -/
+theorem match_completing_rounds {tp sp : OpenCall.Program} {t s : Pool} {enabled : Bool}
+    (sim : CompletingSimulation tp sp enabled) {r : Nat → Nat} (related : sim.related r t s)
+    (guard : sim.sourceGuard s) (target : Run tp t) (fair : target.Fair) :
+    ∃ source : Run sp s, source.Fair ∧
+      ∃ (index : Nat → Nat) (ranks : Nat → Nat → Nat), index 0 = 0 ∧ ranks 0 = r ∧
+        (∀ n, sim.related (ranks n) (target.pool (index n)) (source.pool n)) ∧
+        ∀ n, index n < index (n + 1) ∧
+          Segment (sp := sp) target enabled (index n) (source.pool n)
+            (index (n + 1)) (source.pool (n + 1)) (source.schedule n) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Fair.match_completing_rounds
+    sim related guard target fair
+
+/-- Reblock fair physical rounds using successive independently indexed witness ranks. -/
+theorem match_indexed_rounds {tp sp : OpenCall.Program} {t s : Pool}
+    (sim : IndexedSimulation tp sp) {r : Nat → Nat} (related : sim.related r t s)
+    (guard : sim.sourceGuard s) (target : Run tp t) (fair : target.Fair) :
+    ∃ source : Run sp s, source.Fair ∧
+      ∃ (index : Nat → Nat) (ranks : Nat → Nat → Nat), index 0 = 0 ∧ ranks 0 = r ∧
+        (∀ n, sim.related (ranks n) (target.pool (index n)) (source.pool n)) ∧
+        ∀ n, ∃ count, count ≠ 0 ∧ index (n + 1) = index n + count ∧
+          MatchesSchedule (roundSchedule target.schedule (index n) count) (source.schedule n) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Fair.match_indexed_rounds
+    sim related guard target fair
+
 /-- Reblock the actual round sequence for any checked ranked match on
 the existing growing-pool primitive. -/
 theorem match_rounds_for {tp sp : OpenCall.Program} {t s : Pool}

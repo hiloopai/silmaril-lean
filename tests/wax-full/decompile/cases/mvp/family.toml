@@ -1,0 +1,132 @@
+title = "Core 1.0 modules"
+scope = "Numeric code, locals, blocks, loops and branches, memories and data, globals, imports, exports, start."
+
+[[case]]
+file = "factorial.wat"
+input = "valid"
+expect = "accept"
+covers = ["loop", "br-if", "locals", "memory", "data"]
+roundtrip = "normalized"
+faithful = "normalized"
+note = "A named factorial loop with a memory and an active data segment; normalized only because the reference adds a data count section that no instruction needs."
+
+[[case]]
+file = "arith_conv.wat"
+input = "valid"
+expect = "accept"
+covers = ["i32", "i64", "f32", "f64", "conversions", "reinterpret", "rotl", "copysign", "multi-value-results"]
+note = "Integer and float arithmetic, comparisons and every family of numeric conversion across four functions, one unexported."
+
+[[case]]
+file = "locals_mixed.wat"
+input = "valid"
+expect = "accept"
+covers = ["locals", "unused-locals", "local-tee", "unnamed-module", "externref-local", "funcref-local"]
+roundtrip = "limit: locals are renumbered: the reference declares each Wax local at its binding, so the recompiled local declarations come out in a different order (round_trip.md divergence 1); the opcode stream is otherwise identical"
+faithful = "limit: locals are renumbered: the reference declares each Wax local at its binding, so the recompiled local declarations come out in a different order (round_trip.md divergence 1); the opcode stream is otherwise identical"
+note = "Ten locals of mixed types with no names, some never used, plus a function whose only body is unused locals; the reference reorders the local declarations."
+
+[[case]]
+file = "blocks_params.wat"
+input = "valid"
+expect = "accept"
+covers = ["if-result", "nested-if", "loop-params", "block-params", "block-type-index", "multi-value-blocks"]
+note = "if with results, a loop and blocks that take parameters, one through a declared function type."
+
+[[case]]
+file = "br_table.wat"
+input = "valid"
+expect = "accept"
+covers = ["br-table", "br-table-value", "return", "nested-blocks"]
+note = "A C-style switch through br_table with a repeated target, and a br_table that carries a value."
+
+[[case]]
+file = "select_return.wat"
+input = "valid"
+expect = "accept"
+covers = ["select", "typed-select", "select-funcref", "return", "unreachable", "nop", "drop"]
+roundtrip = "limit: the numeric typed select (select (result f64)) recompiles as an untyped select (round_trip.md divergence 5); the funcref typed select keeps its immediate"
+faithful = "limit: --faithful does not gate divergence 5, so the numeric typed select loses its (result f64) immediate as well"
+note = "Untyped and typed select, early return, unreachable, nop and drop."
+
+[[case]]
+file = "memory_ops.wat"
+input = "valid"
+expect = "accept"
+covers = ["memory", "memory-export", "load-store-offset", "alignment", "narrow-loads", "narrow-stores", "memory-size", "memory-grow"]
+roundtrip = "limit: the export section order changes: the memory export, first in the input as an LLVM-style producer emits it, is attached to the memory item, which the reference prints after the functions, so it moves to the end of the export section"
+faithful = "limit: same as roundtrip: --faithful also prints the memory item after the functions, so the memory export moves to the end of the export section"
+note = "A word copy loop and a mix of narrow loads and stores with explicit offsets and alignments, memory.size and memory.grow, with the memory exported first."
+
+[[case]]
+file = "data_segments.wat"
+input = "valid"
+expect = "accept"
+covers = ["active-data", "passive-data", "data-global-offset", "memory-init", "data-drop", "imported-global"]
+note = "Active data at a constant and at an imported-global offset, passive data initialized and dropped; the input already needs its data count section."
+
+[[case]]
+file = "globals.wat"
+input = "valid"
+expect = "accept"
+covers = ["globals", "mutable-global", "immutable-global", "imported-global", "exported-global", "global-init-expr"]
+note = "Mutable and immutable, imported and exported globals, one initialized from an imported global."
+
+[[case]]
+file = "imports_start.wat"
+input = "valid"
+expect = "accept"
+covers = ["function-import", "memory-import", "table-import", "start", "reexport-import", "export-alias"]
+roundtrip = "limit: the export section order cannot be kept: Wax exports are attributes of the items, printed in index order (abort_alias on import 1, _initialize on func 2, write on func 3), while the input lists write, _initialize, abort_alias"
+faithful = "limit: same as roundtrip: the export order follows the item order in --faithful output too"
+note = "A WASI-style module importing functions, a memory and a table, with a start function, a re-exported import and a second export of the start function."
+
+[[case]]
+file = "multivalue.wat"
+input = "valid"
+expect = "accept"
+covers = ["multi-value", "multi-value-call", "drop"]
+roundtrip = "limit: locals are renumbered: the reference declares each Wax local at its binding (`let (q, r) = divmod(...)`), so the recompiled local declarations come out in a different order (round_trip.md divergence 1); the opcode stream is otherwise identical"
+faithful = "limit: same local renumbering as roundtrip"
+names = "limit: the local names q and r move with their locals, which the reference renumbers (q becomes local 3, r local 2), so they are not at their input indices"
+note = "Functions returning two values, consumed by local.set pairs and drops."
+
+[[case]]
+file = "bulk_memory.wat"
+input = "valid"
+expect = "accept"
+covers = ["memory-copy", "memory-fill", "bulk-memory"]
+note = "memcpy and memset as memory.copy and memory.fill."
+
+[[case]]
+file = "signext_sat.wat"
+input = "valid"
+expect = "accept"
+covers = ["sign-extension", "saturating-conversions", "i64-extend32-s"]
+note = "All sign-extension operators, i64.extend32_s included, and all eight saturating truncations."
+
+[[case]]
+file = "unnamed.wat"
+input = "valid"
+expect = "accept"
+covers = ["unnamed-module", "no-name-section", "function-import", "loop", "globals", "active-data"]
+roundtrip = "normalized"
+faithful = "normalized"
+note = "A module with no $ids at all, so no name section; normalized only because the reference adds a data count section that no instruction needs."
+
+[[case]]
+file = "unnamed_float.wat"
+input = "valid"
+expect = "accept"
+covers = ["unnamed-module", "no-name-section", "f32", "f64", "float-rounding"]
+note = "Two float functions with no $ids, exported by index."
+
+[[case]]
+file = "deep_nesting.wat"
+input = "valid"
+expect = "accept"
+covers = ["deep-nesting", "if-else", "loop", "br-to-outer", "br-if"]
+roundtrip = "limit: locals are renumbered: the reference declares each Wax local at its binding (acc at the function top, i inside the outer block), so the recompiled local declarations come out in a different order (round_trip.md divergence 1); the opcode stream is otherwise identical"
+faithful = "limit: same local renumbering as roundtrip"
+names = "limit: the local names i and acc move with their locals, which the reference renumbers, so they are not at their input indices"
+note = "Loops within blocks within if/else within loops, with branches to outer labels five levels up."

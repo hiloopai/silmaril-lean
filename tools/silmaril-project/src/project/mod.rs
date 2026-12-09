@@ -12,9 +12,12 @@
 //!
 //! Formats are defined once, in [`schema`].
 
+mod cas;
 mod check;
 mod edges;
 mod explore;
+mod explore_data;
+mod explore_index;
 mod hash;
 mod query;
 pub mod schema;
@@ -37,6 +40,9 @@ use std::{
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Pack and verify immutable project snapshots
+    #[command(subcommand)]
+    Cas(cas::cli::Command),
     /// Start a project: write `silmaril.toml` (a fresh project sid), an empty artifact registry
     /// and a commented records file
     Init {
@@ -95,7 +101,7 @@ pub enum Command {
         #[arg(long, default_value = ".lake/silmaril/project.sqlite")]
         db: PathBuf,
         /// Tune the file for lazy reads over HTTP (`sil project explore`): set the page size and
-        /// `journal_mode = DELETE` (the content and indexes are the canonical ones)
+        /// `journal_mode = DELETE` and collect edge statistics
         #[arg(long)]
         httpvfs: bool,
         /// The SQLite page size with `--httpvfs` (one HTTP Range request reads at least a page)
@@ -112,6 +118,9 @@ pub enum Command {
         /// The page
         #[arg(long, default_value = ".lake/silmaril/explore.html")]
         out: PathBuf,
+        /// HTTP Range chunk size in bytes for the default database
+        #[arg(long, value_parser = clap::value_parser!(u32).range(512..=4194304))]
+        vfs_chunk: Option<u32>,
         /// The GitHub repository of the project's sources (https://github.com/<owner>/<repo>):
         /// problems and answers link to their modules there, at `--source-rev`
         #[arg(long, requires = "source_rev")]
@@ -119,6 +128,12 @@ pub enum Command {
         /// The commit the links are pinned to (7 to 40 hex digits)
         #[arg(long, requires = "source_url")]
         source_rev: Option<String>,
+        /// Header link to the host site's home page (a relative path or an HTTPS URL)
+        #[arg(long, value_parser = explore::home_href)]
+        home_href: Option<String>,
+        /// Label of the header link (defaults to Home)
+        #[arg(long)]
+        home_label: Option<String>,
     },
     /// List the findings (classified refutations) of the database `sqlite` wrote
     Findings {
@@ -1379,6 +1394,7 @@ fn lake_messages(text: &str) -> String {
 
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::Cas(command) => cas::cli::run(command),
         Command::Init {
             dir: DirArg { dir },
         } => init(&dir),
@@ -1545,8 +1561,11 @@ pub fn run(command: Command) -> Result<()> {
             dir: DirArg { dir },
             db,
             out,
+            vfs_chunk,
             source_url,
             source_rev,
+            home_href,
+            home_label,
         } => {
             let p = Project::load(&dir)?;
             let out_dir = out.parent().unwrap_or(Path::new(""));
@@ -1556,12 +1575,6 @@ pub fn run(command: Command) -> Result<()> {
             if !urls.iter().any(|u| u == "project.sqlite") {
                 urls.push("project.sqlite".into());
             }
-            // The size and SHA-256 of the default database, when it exists now: the page checks
-            // the served file against them.
-            let meta = fs::read(dir.join(&db)).ok().map(|bytes| explore::DbMeta {
-                size: bytes.len() as u64,
-                sha256: hash::Digests::of(&bytes).sha256,
-            });
             let source = match (source_url, source_rev) {
                 (Some(repo), Some(rev)) => {
                     if !explore::source_repo_ok(&repo) {
@@ -1605,27 +1618,64 @@ pub fn run(command: Command) -> Result<()> {
                 help_doc,
                 docs_index,
                 docs_dirs,
+                home: home_href.map(|href| explore::HomeLink {
+                    href,
+                    label: home_label.unwrap_or_else(|| "Home".into()),
+                }),
             };
-            let page = explore::page(
+            let meta = explore_index::for_page(
+                &dir.join(&db),
+                out_parent,
+                &project_meta,
+                source.as_ref().map(|s| s.rev.as_str()),
+            )?;
+            // What the first views show, answered now from the database the page opens first
+            // (explore-data/; the page checks the file's header and length before using it).
+            let pre = match (&meta, urls.first()) {
+                (Some(m), Some(url)) => {
+                    let mut header = [0u8; 100];
+                    let read = fs::File::open(dir.join(&db))
+                        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut header));
+                    match read {
+                        Ok(()) => explore_data::precompute(
+                            &dir.join(&db),
+                            &explore_data::DbIdentity {
+                                url,
+                                size: m.size,
+                                sha256: &m.sha256,
+                                header: &header,
+                            },
+                            explore_data::HOT_QUERIES,
+                        )
+                        .map_err(|e| eprintln!("note: no precomputed data ({e})"))
+                        .ok(),
+                        Err(_) => None,
+                    }
+                }
+                _ => None,
+            };
+            let data = pre.as_ref().map(|p| p.files.as_slice()).unwrap_or_default();
+            for note in pre.iter().flat_map(|p| &p.notes) {
+                eprintln!("note: {note}");
+            }
+            let names: Vec<&str> = data.iter().map(|(n, _)| n.as_str()).collect();
+            let page = explore::page_with_data(
                 &format!("{} · silmaril project", p.name),
                 &urls,
+                vfs_chunk,
                 meta.as_ref(),
                 source.as_ref(),
                 Some(&project_meta),
+                &names,
             );
             explore::write_regular_file_bounded(out_parent, &out_path, page.as_bytes())
                 .into_diagnostic()?;
-            let sw = out_path.with_file_name(explore::SERVICE_WORKER_NAME);
-            explore::write_regular_file_bounded(
-                out_parent,
-                &sw,
-                explore::SERVICE_WORKER.as_bytes(),
-            )
-            .into_diagnostic()?;
-            let mmd = out_path.with_file_name(explore::MERMAID_BUNDLE_NAME);
-            explore::write_regular_file_bounded(out_parent, &mmd, explore::MERMAID_BUNDLE)
-                .into_diagnostic()?;
-            eprintln!("wrote {shown}; it opens {}", urls.join(", then "));
+            explore::write_site(out_parent, &out_path, source.as_ref(), data).into_diagnostic()?;
+            eprintln!(
+                "wrote {shown}, explore-assets/ and explore-data/ ({} precomputed files); it opens {}",
+                data.len(),
+                urls.join(", then ")
+            );
             if !dir.join(&db).exists() {
                 eprintln!(
                     "note: {} does not exist yet; run `sil project sqlite`",

@@ -42,17 +42,27 @@ rank descent. Direct resolution uses the checked function index to leave a
 pending invocation. Indirect lookup also consumes the live selector and can
 trap with the current bytes. Both host paths share a pending phase that uses
 the embedding contract to recover the returned store, with a self-step for
-declared divergence. Parameterless conditionals select a source block and
-enter its arm label in distinct native steps. The arm uses its own result
-signature and the same live frame and store. A checked `br_if` can target
-an explicit arm label or the implicit function result label. Zero consumes
-only the guard. A nonzero guard leaves a pending native branch. Each
-crossed label lowers the depth and skips its own suffix, keeping the live
-operands for the next step. The target label
-then delivers the typed payload. An explicit label resumes above its
-saved operands. The function label leaves the payload inside the frame
-until a separate frame exit restores the caller's saved operands and
-continuation. A child's frame exit can also expose a trap for cleanup. -/
+declared divergence. A conditional selects a source block before a separate
+entry step moves the typed inputs into its label. Indexed blocks use the
+same entry rule and resolve their signature in the active module. The
+label's branch arity comes from the declared results. A zero `br_if` consumes
+only the guard. A nonzero guard leaves a pending native branch. Every
+explicit target is checked against its own signature. Each intervening
+label discards its tail and lowers the branch by one, with its saved
+operands prepended to the pending stack. At depth zero an explicit exit
+label discards the active scratch and tail and delivers the results above
+its saved operands. A branch through any explicit labels to the function
+label delivers the callee's ordered results inside the current frame.
+A separate frame exit restores the caller's saved operands, delivered
+results, live store, and exactly one copy of the checked continuation.
+Any subsequent host outcome uses the embedding contract for that site.
+A loop opens a label with the declared input arity. Indexed loops resolve
+their signatures in the live frame's module. At a loop target, including
+one reached by unwinding other labels, the depth-zero step keeps the
+parameter suffix and restores the source loop above its saved prefix.
+A separate entry step reopens it. Normal fallthrough delivers the loop's
+declared results. Branch steps preserve the active frame and live memory.
+A child's frame exit can also expose a trap for cleanup. -/
 theorem step_iff (linked : site.MemoryLinked mem host .recursive)
     (registered : site.memoryLookup callee.address = some callee.fn) (allocated : callee.Allocated base)
     (ready : Ready mem host site callee phase) (live : mem.Live bytes) (notDone : ∀ out, phase ≠ .done out) :

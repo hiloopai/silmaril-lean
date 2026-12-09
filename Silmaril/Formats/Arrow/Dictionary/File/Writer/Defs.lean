@@ -83,21 +83,27 @@ def footerSize (field : Field) (dictionaries records : Nat) : Nat :=
 
 /-- The DictionaryBatch table starts at 64. A base omits isDelta, and a
 delta stores true at byte 68. The nested batch uses the record encoding. -/
-def dictionaryMetadata (id : Int) (delta : Bool) (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
+def dictionaryMetadataWith (id : Int) (delta : Bool) (payload : KBytes) (bodyLength : Nat) : KBytes :=
   messagePrefix 2 64 bodyLength ++
     (words [halfwords 10 24, halfwords 8 16, if delta then 4 else 0, 0, 16, if delta then 1 else 0] ++
-      (longs [idWord id] ++ (words [24, 0] ++ batchPayload batch)))
+      (longs [idWord id] ++ (words [24, 0] ++ payload)))
+
+def dictionaryMetadata (id : Int) (delta : Bool) (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
+  dictionaryMetadataWith id delta (batchPayload batch) bodyLength
 
 /-- The dictionary Block array starts at byte 40. The record vector follows
 it, and the Schema follows the record array. Both vectors retain input order. -/
-def footerMetadataWith (schema : KBytes) (dictionaries records : List FileBlock) : KBytes :=
+def footerMetadataUsing (schemaTable : Nat) (schema : KBytes) (dictionaries records : List FileBlock) : KBytes :=
   let dictionaryBytes := 24 * dictionaries.length
-  let schemaRef := 32 + dictionaryBytes + 24 * records.length
+  let schemaRef := 24 + schemaTable + dictionaryBytes + 24 * records.length
   let blocks := fun descriptors : List FileBlock =>
     longs (descriptors.flatMap fun block => [block.offset, block.metadataLength, block.bodyLength])
   words [16, halfwords 12 20, halfwords 4 8, halfwords 12 16, 12, 4,
     schemaRef, 8, 12 + dictionaryBytes, dictionaries.length] ++
     (blocks dictionaries ++ (words [0, records.length] ++ (blocks records ++ schema)))
+
+def footerMetadataWith (schema : KBytes) (dictionaries records : List FileBlock) : KBytes :=
+  footerMetadataUsing 8 schema dictionaries records
 
 def footerMetadata (field : Field) (dictionaries records : List FileBlock) : KBytes :=
   footerMetadataWith (schemaPayload field) dictionaries records

@@ -1,0 +1,14 @@
+// A match over reference types with binding arms, a null arm and the default.
+type point = { x: i32, y: i32 };
+type bytes = [i8];
+
+#[export = "classify"]
+fn classify(v: &?eq) -> i32 {
+    match v {
+        p: &point => { return p.x + p.y; }
+        a: &bytes => { return a.length(); }
+        &i31      => { return 31; }
+        null      => { return -1; }
+        _         => { return 0; }
+    }
+}

@@ -1,0 +1,7 @@
+// An unresolved statement-level branch cannot introduce a local with `let`.
+#[export = "f"]
+fn f() -> i32 {
+    #[if(debug)]
+    { let s: i32 = 16; }
+    return 0;
+}

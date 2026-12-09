@@ -1,0 +1,3 @@
+fn f() -> i32 { 1.5; }
+memory m: i32 [1];
+data d @ m[x] = "a";

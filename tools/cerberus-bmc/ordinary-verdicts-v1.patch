@@ -1,0 +1,100 @@
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -466,6 +466,8 @@
+   let rf_pairs = [0,2;0,5;1,5;3,2;4,2;1,2;3,5;4,5]
+   let eco_rows () = Sys.getenv_opt "SILMARIL_BMC_ECO_ROWS" = Some "1"
+   let eco_grid = List.concat_map (fun a -> List.init 6 (fun b -> a,b)) (List.init 6 Fun.id)
++  let verdict_rows () = Sys.getenv_opt "SILMARIL_BMC_VERDICT_READOUT" <> None
++  let verdict_terms = Hashtbl.create 256
+   let keep_cat kind a b =
+     let rows = Sys.getenv_opt "SILMARIL_BMC_HB_ROWS" = Some "1" &&
+       List.mem a [0;1;2;3;4;5] && List.mem b [0;1;2;3;4;5] in
+@@ -482,7 +484,9 @@
+     | "coh" -> a = b &&
+         (List.mem a [1;3;4] ||
+          (Sys.getenv_opt "SILMARIL_BMC_COH_ALL_DIAGONALS" = Some "1" && List.mem a [0;2;5]))
+-    | "sb_rf" -> List.mem (a,b) [2,3;3,2;2,4;4,2]
++    | "sb_rf" -> (verdict_rows () && List.mem (a,b) eco_grid) || List.mem (a,b) [2,3;3,2;2,4;4,2]
++    | "atomic1" | "atomic2" -> verdict_rows () && a = b && List.mem (a,b) eco_grid
++    | "sc" | "psc" | "psc_base" | "psc_f" -> verdict_rows () && List.mem (a,b) eco_grid
+     | "apart" -> List.mem (a,b) [1,3;1,4]
+     | "clock" -> a = b && List.mem a [0;1;2;3;4;5]
+     | _ -> false
+@@ -634,7 +638,9 @@
+         let index = prefix + slot in
+         if (common && slot >= common_count) || index >= Array.length queue || ast_id queue.(index) <> ast_id e
+         then reject "mem_bindings queue identity";
+-        [string_of_int slot; string_of_int index; ref_term e] in
++        let term = ref_term e in
++        (match cat with Some _ when verdict_rows () -> Hashtbl.replace verdict_terms (ast_id e) term | _ -> ());
++        [string_of_int slot; string_of_int index; term] in
+       let rows_wire = tack "rows" [packed row rows] in
+       let groups_wire groups = packed (fun (name, xs) -> tack name [packed (fun (aid,e) ->
+         packed Fun.id (string_of_int aid :: assertion e)) xs]) groups in
+@@ -756,7 +762,9 @@
+                   let admission = Sys.getenv_opt "SILMARIL_BMC_ADMISSION_V1" <> None in
+          let admission_roots = if not admission then [] else
+            List.concat_map (fun (_,xs) -> List.map snd xs) groups @ List.map (fun (_,_,e) -> e) locations @
+-           List.map (fun (_,_,_,_,e) -> e) attached in
++           List.filter_map (fun (k,a,b,_,e) ->
++             if verdict_rows () && (List.mem k ["atomic1";"atomic2";"sc";"psc";"psc_f";"psc_base"] ||
++               k = "sb_rf" && not (List.mem (a,b) [2,3;3,2;2,4;4,2])) then None else Some e) attached in
+          let admission_maps = if not admission then [] else
+            List.filter_map (fun (_,_,_,e,installed) -> if installed then None else Some e) cat in
+          installed_slice := Some {queue;prefix;common=common_count;generic=List.length generic;rows;
+@@ -930,6 +938,47 @@
+       (match List.find_opt (fun (_,_,_,_,_,_,v,r) -> v = "unassigned" || r <> "true") bits with
+        | None -> ()
+        | Some (k,a,b,_,_,q,v,r) -> fail (sprintf "first strict hb hole %s(%d,%d) ordinal %d lhs=%s root=%s" k a b q v r))
++  let observe_verdict s model queue =
++    match Sys.getenv_opt "SILMARIL_BMC_VERDICT_READOUT" with
++    | None -> ()
++    | Some path ->
++      let slice = match !(MemoryAssertionCapture.installed_slice) with
++        | Some slice -> slice | None -> fail "verdict readout missing memory slice" in
++      let rec mem_offset offset = function
++        | [] -> fail "verdict readout missing memory batch"
++        | r::rs -> if r.role = "memory" then offset,r.observed
++          else mem_offset (offset + List.length r.observed) rs in
++      let offset, memory = mem_offset 0 s.batches in
++      require (same slice.queue memory) "verdict memory batch identity";
++      let value e = match Model.eval model e false with Some v -> v | None -> fail "unassigned verdict readout" in
++      let bool e = match Boolean.get_bool_value (value e) with
++        | L_TRUE -> "true" | L_FALSE -> "false" | _ -> fail "non-Boolean verdict readout" in
++      let integer e = match Model.eval model e false with
++        | Some v when Arithmetic.is_int v && AST.get_ast_kind (Expr.ast_of_expr v) = Z3enums.NUMERAL_AST -> Expr.to_string v
++        | _ -> "unassigned" in
++      let wanted = ["coh";"atomic1";"atomic2";"sc";"sb_rf";"psc";"psc_f";"psc_base"] in
++      let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
++      Fun.protect ~finally:(fun () -> close_out out) (fun () ->
++        Printf.fprintf out "function %d iteration %d\n" s.function_key (List.length s.models);
++        List.iter (fun (k,a,b,g,e) -> if List.mem k wanted then begin
++          let q = slice.prefix+g in let i = offset+q in
++          require (Expr.equal e (List.nth memory q) && Expr.equal e (List.nth queue i)) "verdict AST identity";
++          let root = bool e in
++          let term = Hashtbl.find MemoryAssertionCapture.verdict_terms (MemoryAssertionCapture.ast_id e) in
++          Printf.fprintf out "%s %d %d %d %d %d %s %s" k a b g q i term root;
++          match k, Expr.get_args e with
++          | ("sc" | "sb_rf"), [ant;lt] ->
++            (match Expr.get_args lt with
++             | [l;r] ->
++               let premise, lc, rc = bool ant, integer l, integer r in
++               require (premise = "false" || (lc <> "unassigned" && rc <> "unassigned")) "missing live verdict rank";
++               Printf.fprintf out " %s %s %s\n" premise lc rc
++             | _ -> fail "invalid verdict rank syntax")
++          | ("psc" | "psc_f" | "psc_base"), [lhs;rhs] ->
++            Printf.fprintf out " %s %s\n" (bool lhs) (bool rhs)
++          | ("coh" | "atomic1" | "atomic2"), [bad] ->
++            Printf.fprintf out " %s\n" (bool bad)
++          | _ -> fail "bad verdict root shape" end) slice.cat)
+   let open_model solver model ret =
+     if enabled () then begin
+       let s = get solver in
+@@ -942,6 +991,7 @@
+       let queue = check_snapshot solver (original s @ blocks s) in
+       require (List.length queue < 4096) "assertion count";
+       observe_hb_before_completion s model queue;
++      observe_verdict s model queue;
+       s.sample <- Some {owner=model;queue;reads=[];extractor_return=None;projection_reads=[];projection=None;return_guard=None}
+     end
+   let active model = match !state with

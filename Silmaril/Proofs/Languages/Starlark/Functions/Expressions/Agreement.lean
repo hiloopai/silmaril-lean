@@ -67,7 +67,7 @@ private theorem denote_scalarOp (program : Program) (available : List Declaratio
   rw [denoteExprWith]
   rw [List.mapM_subtype (g := denoteExprWith program available bodyMeaning) (fun _ _ => rfl), List.unattach_attach]
 
-private theorem denote_dict (program : Program) (available : List DeclarationId)
+theorem denote_dict (program : Program) (available : List DeclarationId)
     (bodyMeaning : ClosureMeaning available) (state : State) (entries : List (Lowering.Expr × Lowering.Expr)) :
     let meaning := denoteExprWith program available bodyMeaning
     denoteExprWith program available bodyMeaning (.dict entries) state =
@@ -158,7 +158,7 @@ theorem denote_eq_of_evaluates {program : Program} {available : List Declaration
     simp only [denoteExprWith, leftIH, Outcome.resume, rightIH]
   | compareLeftError _ ih => simp only [denoteExprWith, ih, Outcome.resume]
   | slice ran ih => rw [denote_slice, ih]
-  | scalarOp ran ih => rw [denote_scalarOp, ih]
+  | scalarOp _ applied ih => rw [denote_scalarOp, ih, (ScalarOp.runs_iff_apply ..).mp applied]
   | call operands applied ih =>
     rw [denote_call, ih, Outcome.resume]
     exact application_eq closureEq applied
@@ -313,6 +313,7 @@ theorem evaluates_denote (program : Program) (available : List DeclarationId)
   | @scalarOp op operands _ ih =>
     rw [denote_scalarOp]
     exact .scalarOp (operands_denote program available calls bodyMeaning operands ih state)
+      ((ScalarOp.runs_iff_apply ..).mpr rfl)
   | @compare op left right _ _ leftIH rightIH =>
     rw [denoteExprWith]
     have ran := leftIH state

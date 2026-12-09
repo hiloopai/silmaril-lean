@@ -73,6 +73,7 @@ def primitives : Primitives where
   Value := Value
   nil := .nil
   truth := .atom 0
+  integer _ := .nil
   cons := .cons
   car := fun | .cons x _ => x | _ => .nil
   cdr := fun | .cons _ y => y | _ => .nil

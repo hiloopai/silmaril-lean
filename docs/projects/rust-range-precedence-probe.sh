@@ -7,7 +7,7 @@ version=$("${compiler[@]}" --version --verbose)
 [[ $version == *'commit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688'* ]]
 printf '%s\n' "$version"
 probe() {
- local label=$1 source=$2 expected=$3 stage status results=()
+ local label=$1 source=$2 expected=$3 metadata_error=${4-} stage status results=()
  printf '\n%s | %s\n' "$label" "$source"
  printf '%s\n' "$source" >"$temp/probe.rs"
  for stage in parse early metadata; do
@@ -21,6 +21,9 @@ probe() {
   awk '/^error/ && ++n <= 3 { print }' "$temp/log"
  done
  [[ "${results[*]}" == "$expected" ]]
+ if [[ -n $metadata_error ]]; then
+  grep -Fq "error[$metadata_error]" "$temp/log"
+ fi
 }
 probe borrow_binds_inside 'fn f(x: i32, y: i32) { let _: std::ops::Range<&i32> = &x..&y; }' '0 0 0'
 probe mutable_borrow 'fn f(mut x: i32, mut y: i32) { let _: std::ops::Range<&mut i32> = &mut x..&mut y; }' '0 0 0'
@@ -83,6 +86,14 @@ probe call_chain 'fn f(_: std::ops::Range<i32>) {} fn t() { f(1..2..3); }' '1 1 
 probe call_ellipsis 'fn f(_: std::ops::Range<i32>) {} fn t() { f(1...2); }' '1 1 1'
 probe call_mismatched_delimiter 'fn f(_: std::ops::Range<i32>) {} fn t() { f(1..2]; }' '1 1 1'
 probe brackets_are_indexing 'fn f(_: std::ops::Range<i32>) {} fn t() { let _ = f[1..2]; }' '0 0 1'
+
+# CellLowering handoff: parse/early acceptance alone says nothing about Cell
+# admission or the type of an argument. Methods/qualified calls are Rust-valid controls.
+cell_setup='use std::cell::Cell; fn put(c: &Cell<i32>, n: i32) { c.set(n) }'
+probe cell_bare_call "$cell_setup fn t(c: &Cell<i32>, n: i32) { put(c, n,); }" '0 0 0'
+probe cell_marked_wrong_sort "$cell_setup fn t(c: &Cell<i32>) { put(c, 1..2,); }" '0 0 1' E0308
+probe cell_method_excluded "$cell_setup fn t(c: &Cell<i32>, n: i32) { c.set(n); }" '0 0 0'
+probe cell_qualified_excluded "$cell_setup fn t(c: &Cell<i32>, n: i32) { <Cell<i32>>::set(c, n); }" '0 0 0'
 
 # Explicit trait-qualified calls with marked range arguments.
 qualified_setup='struct T; trait Tr { fn f(_: std::ops::Range<i32>) -> i32; } impl Tr for T { fn f(_: std::ops::Range<i32>) -> i32 { 0 } }'

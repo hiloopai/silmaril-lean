@@ -1,5 +1,9 @@
 module
 
+public import Silmaril.Formats.Compression.Zstd.FseTable.Sort.Defs
+-- Supplies the `@[csimp]` lemma: compiled code orders placements by merge sort.
+import Silmaril.Formats.Compression.Zstd.FseTable.Sort.Thms
+
 /-! # Zstandard FSE decoding tables
 
 RFC 8878 §4.1.1 and §3.1.1.3.2.2. Construct bounded decoding tables
@@ -115,7 +119,7 @@ def validate (limits : Limits) (dist : Distribution) : Except Error Unit :=
   else .ok ()
 
 def assemble (dist : Distribution) : Except Error Table :=
-  let ordered := (placements dist).mergeSort fun left right => left.1 ≤ right.1
+  let ordered := sortByState (placements dist)
   if ordered.map Prod.fst ≠ List.range dist.size then .error .invalidLayout
   else
     let symbols := ordered.map Prod.snd

@@ -1,0 +1,14 @@
+// array.new_data and array.init_data from passive segments into GC byte and i32 arrays.
+memory m: i32 [1];
+type bytes = [mut i8];
+type ints = [mut i32];
+data text = "hello, world";
+data nums = "" ++ [i32: 10, 20, 30, 40];
+#[export = "make"]
+fn make() -> i32 {
+    let b = [bytes| text @ 0; 5];
+    let n = [ints| nums @ 4; 3];
+    b.init(text, 0, 7, 5);
+    n.init(nums, 0, 0, 2);
+    n[2] + b[0] as i32_u;
+}

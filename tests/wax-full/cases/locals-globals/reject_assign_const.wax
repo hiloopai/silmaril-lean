@@ -1,0 +1,4 @@
+// Assigning to an immutable (`const`) global is rejected.
+const k: i32 = 1;
+#[export = "f"]
+fn f() { k = 2; }

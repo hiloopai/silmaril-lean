@@ -9,7 +9,7 @@ private abbrev callerLayout : Layout := ⟨1, 1, 0⟩
 private abbrev ownerLayout : Layout := ⟨0, 1, 1⟩
 private abbrev forwardingLayout : Layout := ⟨0, 0, 1⟩
 private def captured : CellId := ⟨0⟩
-private def heap : Heap := ⟨1, fun _ => some (.int 7)⟩
+private def heap : Heap := ⟨1, fun _ => some (.int 7), [], []⟩
 private def owner (key : Nat) : Value := .function ⟨⟨key, ownerLayout⟩, #v[captured]⟩
 private def forwarding : Value := .function ⟨⟨2, forwardingLayout⟩, #v[captured]⟩
 private def aliasSlot : Slot callerLayout := .local 0

@@ -1,0 +1,15 @@
+// const and mutable globals, inferred global types, imported and exported globals.
+import "env" { let imp_mut: i32; const imp_c: i64; }
+const PI: f64 = 3.14159;
+const answer = 42;
+const derived: i64 = imp_c;
+let counter: i32 = 0;
+#[export = "pi"] const exported_pi: f64 = 3.0;
+#[export = "cnt"] let exported_cnt: i32 = 5;
+#[export = "f"]
+fn f() -> i32 {
+    counter = counter + answer;
+    imp_mut = counter;
+    exported_cnt += 1;
+    (PI + exported_pi) as i32_s + (derived as i32) + counter;
+}

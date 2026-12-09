@@ -1,0 +1,4 @@
+type ti = fn() -> i32;
+type tl = fn() -> i64;
+#[if(p)] { import "m" { fn get() -> i32; } const f = get; }
+#[else] { fn get() -> i64 { 2; } const f = get; }

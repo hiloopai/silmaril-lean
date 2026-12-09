@@ -54,7 +54,7 @@ theorem edge_agrees {origin seed finalSeed : Program} {manifest : Manifest} {exp
       Modules.Loader.Runs whole.program manifest active (.initialize id) caller
         (Modules.Loader.finish id consumer.source caller.runtime out) := by
     rw [← entry] at valid ran ⊢
-    apply Modules.Loader.Runs.initialize bound permitted cold valid
+    apply Modules.Loader.RunsWith.initialize bound permitted cold valid
     rwa [← code, ← entry] at ran
   cases dependency with
   | error error reached =>

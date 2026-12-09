@@ -1,6 +1,10 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Languages.Starlark.Frontend.Module.ComprehensionChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.ComprehensionChecks
+import Silmaril.Languages.Starlark.Frontend.Module.DictionaryDisplayChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.DictionaryDisplayChecks
 import Silmaril.Languages.Starlark.Frontend.Checks
 meta import Silmaril.Languages.Starlark.Frontend.Checks
 import Silmaril.Languages.Starlark.Frontend.Module.Checks
@@ -29,6 +33,48 @@ import Silmaril.Languages.Starlark.Frontend.Module.BranchCallChecks
 meta import Silmaril.Languages.Starlark.Frontend.Module.BranchCallChecks
 import Silmaril.Languages.Starlark.Frontend.Module.ForChecks
 meta import Silmaril.Languages.Starlark.Frontend.Module.ForChecks
+import Silmaril.Languages.Starlark.Frontend.Module.BoundMethodChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.BoundMethodChecks
+import Silmaril.Languages.Starlark.Frontend.Module.ListPopChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.ListPopChecks
+import Silmaril.Languages.Starlark.Frontend.Module.ListInsertChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.ListInsertChecks
+import Silmaril.Languages.Starlark.Frontend.Module.ListSearchChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.ListSearchChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringAffixChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringAffixChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringSearchChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringSearchChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringCaseConversionChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringCaseConversionChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringCaseChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringCaseChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringCharacterChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringCharacterChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringIsSpaceChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringIsSpaceChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringJoinChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringJoinChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringPartitionChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringPartitionChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringRemoveAffixChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringRemoveAffixChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringReplaceChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringReplaceChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringSplitChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringSplitChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringSplitLinesChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringSplitLinesChecks
+import Silmaril.Languages.Starlark.Frontend.Module.StringStripChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.StringStripChecks
+import Silmaril.Languages.Starlark.Frontend.Module.DictionaryMethodChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.DictionaryMethodChecks
+import Silmaril.Languages.Starlark.Frontend.Module.DictionarySnapshotChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.DictionarySnapshotChecks
+import Silmaril.Languages.Starlark.Frontend.Module.DictionaryMutationChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.DictionaryMutationChecks
+import Silmaril.Languages.Starlark.Frontend.Module.DictionaryUpdateChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.DictionaryUpdateChecks
 import Silmaril.Languages.Starlark.Frontend.Module.ListDisplayChecks
 meta import Silmaril.Languages.Starlark.Frontend.Module.ListDisplayChecks
 import Silmaril.Languages.Starlark.Frontend.Module.TupleDisplayChecks
@@ -47,18 +93,46 @@ import Silmaril.Languages.Starlark.Frontend.Module.Loader.LiveSpreadChecks
 meta import Silmaril.Languages.Starlark.Frontend.Module.Loader.LiveSpreadChecks
 
 open Lean Silmaril.Languages.Starlark.Frontend
+open Silmaril.Languages.Starlark.Lists (DictSnapshot)
 open Silmaril.Languages.Starlark.Frontend.Module
   (Observation controls spreadControls computedCallControls returnCallControls assignmentCallControls callStatementControls logicalCallControls
     conditionalCallControls branchCallControls branchSyntaxControls branchSpanSource branchTestSpans
     listDisplayControls listSyntaxControls listSpanSource listDisplaySpans
-    tupleDisplayControls tupleSyntaxControls tupleSpanSource tupleDisplaySpans forControls forSyntaxControls
+    dictionaryDisplayControls dictionaryDisplaySyntax
+    comprehensionControls recursiveComprehensionControls placedOperandControls comprehensionStatementControls comprehensionDefaultControls
+    comprehensionSyntax
+    tupleDisplayControls tupleSyntaxControls tupleSpanSource tupleDisplaySpans forControls forSyntaxControls topLevelMixedFor
+    MethodControl appendControls extendClearControls FrozenMethodControl frozenExtendClearControls dictionaryClearSource
+    listPopControls frozenListPopControls listPopSimpleSource
+    listInsertControls frozenListInsertControls
+    listSearchControls frozenListRemoveControls frozenListIndexProducer frozenListIndexSource rangeListIndexSource
+    stringAffixControls stringSearchControls stringCountControls stringPartitionControls partitionRawByteControl
+    stringRemoveAffixControls removeAffixRawByteControl
+    stringReplaceControls replaceSizeControl stringSplitControls splitSizeControl splitCapacityControl
+    stringJoinControls joinSizeControl joinReleaseControl joinOuterGuardControl
+    stringIsSpaceControls isSpaceInputLabel isSpaceInputs stringCharacterControls stringCaseControls stringCaseConversionControls
+    caseConversionSizeControls caseConversionShrinkControl caseConversionInputLabel caseConversionInputs
+    stringStripControls splitLinesLabel splitLinesInputs splitLinesOverLimit splitLinesControls splitLinesSizeControl
+    appendProducerLabel appendProducer appendFrozenConsumer appendIdentitySource appendKeySource
+    DictMethodControl FrozenDictControl dictionaryMethodControls frozenDictControls
+    dictionaryMethodProducerLabel dictionaryDeepGetSource dictMutationVerb
+    dictMutationControls frozenDictMutationControls emptyPopSource deepPopSource
+    dictPopItemControls frozenDictPopItemControls frozenEmptyPopItemProducer frozenEmptyPopItemSource deepPopItemSource
+    DictUpdateControl dictUpdateControls frozenDictUpdateControls
+    snapshotControls snapshotViewSource snapshotProducerLabel snapshotProducer snapshotFrozenSource
+    snapshotSelfProducer snapshotSelfSource
     patternAssignmentControls patternAssignmentSyntax globalPatternControls globalPatternSyntax
     PatternLoadControl patternProducerLabel patternProducer patternLoadControls patternLoadCollision
     StoreControl StoreResult subscriptControls frozenStoreControls addIndexControls frozenAddIndexControls
+    comprehensionStoreControls comprehensionAugmentControls frozenComprehensionAugmentControls
+    mixedPatternControls frozenMixedPatternControls
+    comprehensionGeneratorStoreControls frozenComprehensionGeneratorStoreControls mixedForControls frozenMixedForControls
     indexedArithmeticControls frozenIndexedArithmeticControls
     nameAugmentControls frozenNameAugmentControls
     moduleIndexedControls loadedModuleIndexedControls numericAugmentControls loadedNumericAugmentControls
     numericAugmentProfileControls
+    immutableAugmentControls immutableAugmentProfileControls frozenImmutableAugmentControls
+    frozenImmutableLabel frozenImmutableSource
     subscriptReadControls subscriptReadProfileControls
     sliceReadControls sliceReadProfileControls sliceTargetControls
     comparisonControls comparisonProfileControls comparisonSyntaxControls
@@ -128,7 +202,7 @@ open Silmaril.Languages.Starlark.Frontend.Module.Loader
     requiredOnlyWrapper requiredOnlyControls requiredOnlyFormalSpans
     CollectorControl collectorProducerLabel collectorWrapperLabel collectorProducer collectorWrapper
     collectorControls collectorHeaderControls collectorModuleControls collectorFormalSpans
-    defaultProducerLabel defaultWrapperLabel defaultProducer tracedDefaultProducer defaultWrapper failingDefaultWrapper
+    defaultProducerLabel defaultWrapperLabel defaultProducer tracedDefaultProducer defaultWrapper comprehensionDefaultWrapper failingDefaultWrapper
     defaultConsumer failingDefaultConsumer defaultHeaderSource defaultFormalSpans defaultCallHeaderControls
     KwargsControl kwargsProducerLabel kwargsWrapperLabel kwargsProducer kwargsWrapper
     kwargsControls kwargsHeaderControls kwargsModuleControls kwargsFormalSpans
@@ -162,7 +236,7 @@ private def collectorLoaderFixture (control : CollectorControl) : Json :=
   Json.mkObj [("name", toJson control.name), ("source", toJson control.source),
     ("accepts", toJson true), ("loader", loader)]
 
-private def defaultLoaderFixture (name : String) (fail trace : Bool) : Json :=
+private def defaultLoaderFixture (name : String) (fail trace : Bool) (wrapperOverride : Option String := none) : Json :=
   let (phase, want, wrapper, consumer, published) := if fail then
     ("runtime", "missing 1 argument (required)", failingDefaultWrapper, failingDefaultConsumer, [defaultProducerLabel])
   else
@@ -173,7 +247,7 @@ private def defaultLoaderFixture (name : String) (fail trace : Bool) : Json :=
   let effects := if trace then [("prints", toJson (["11", "22"] : List String))] else []
   let producer := if trace then tracedDefaultProducer else defaultProducer
   let loader := loaderObservation phase want "" ""
-    [(defaultProducerLabel, producer), (defaultWrapperLabel, wrapper)]
+    [(defaultProducerLabel, producer), (defaultWrapperLabel, wrapperOverride.getD wrapper)]
     [defaultWrapperLabel, defaultProducerLabel] ([("published", toJson published)] ++ aliases ++ effects)
   Json.mkObj [("name", toJson name), ("source", toJson consumer), ("accepts", toJson true), ("loader", loader)]
 
@@ -234,7 +308,11 @@ private def storeExpected : StoreResult → String × String
   | .invalidReceiver => ("runtime", "int value does not support item assignment")
   | .indexType => ("runtime", "got list, want int")
   | .unhashableKey => ("runtime", "unhashable type: list")
+  | .bounds index 0 => ("runtime", s!"index {index} out of range")
   | .bounds index _ => ("runtime", s!"list index {index} out of range")
+  | .unpackArity want got =>
+    let quantity := if got < want then "few" else "many"
+    ("runtime", s!"too {quantity} values to unpack (got {got}, want {want})")
   | .sliceTarget => ("runtime", "invalid slice operand dict")
   | .sliceStartType => ("runtime", "invalid start index: got bool, want int")
   | .sliceStopType => ("runtime", "invalid end index: got bool, want int")
@@ -281,6 +359,7 @@ private def storeObservation (control : StoreControl) : Json :=
     | .numericDict entries => (dict number entries, false, true)
     | .listValue values => ("[" ++ list (values.map item) ++ "]", true, false)
     | .dictValue key values => ("{" ++ reprStr key ++ ": " ++ list (values.map item) ++ "}", true, false)
+    | .sequenceContents text => (text, false, false)
   Json.mkObj [("trace", toJson ("[" ++ trace ++ "]")), ("contents", toJson contents),
     ("released", toJson control.released), ("valueAlias", toJson valueAlias), ("numeric", toJson numeric)]
 
@@ -295,15 +374,18 @@ private def simpleStoreFixture (control : StoreControl) : Json :=
     ("module", Json.mkObj ([("phase", toJson phase), ("want", toJson want), ("store", storeObservation control)] ++
       storeResultFields control.expected))]
 
-private def frozenStoreFixture (control : StoreControl) (preload : Bool := false) : Json :=
+private def frozenStoreFixtureWith (label producer : String) (control : StoreControl) (preload : Bool := false) : Json :=
   let (phase, want) := storeExpected control.expected
-  let requests := if preload then [frozenStoreLabel, frozenStoreLabel] else [frozenStoreLabel]
-  let loader := loaderObservation phase want "" "" [(frozenStoreLabel, frozenStoreSource)] requests
-    ([("published", toJson [frozenStoreLabel]), ("store", storeObservation control),
-      ("preload", toJson (if preload then frozenStoreLabel else ""))] ++ storeResultFields control.expected)
+  let requests := if preload then [label, label] else [label]
+  let loader := loaderObservation phase want "" "" [(label, producer)] requests
+    ([("published", toJson [label]), ("store", storeObservation control),
+      ("preload", toJson (if preload then label else ""))] ++ storeResultFields control.expected)
   let name := if preload then control.name ++ "-preloaded" else control.name
   Json.mkObj [("name", toJson name), ("source", toJson control.source), ("accepts", toJson true),
     ("loader", loader)]
+
+private def frozenStoreFixture (control : StoreControl) (preload : Bool := false) : Json :=
+  frozenStoreFixtureWith frozenStoreLabel frozenStoreSource control preload
 
 private def headerFixture (control : HeaderControl) : Json :=
   let fields := [("name", toJson control.name), ("source", toJson control.source),
@@ -312,6 +394,101 @@ private def headerFixture (control : HeaderControl) : Json :=
   | none => Json.mkObj fields
   | some message => Json.mkObj (fields ++ [("module",
       Json.mkObj [("phase", toJson "validation"), ("want", toJson message)])])
+
+private def methodFixtureWith (extra : List (String × Json)) (control : MethodControl)
+    (probeRelease : Bool := false) : Json :=
+  let (phase, want) := match control.expected with
+    | .ok value => ("publication", toString value)
+    | .error error => ("runtime", error.goMessage)
+  let target := "[" ++ String.intercalate ", " (control.target.map toString) ++ "]"
+  let events := toJson s!"[{control.effects}]"
+  let reached := if probeRelease then
+    ("store", Json.mkObj [("trace", events), ("contents", toJson target), ("released", toJson true)])
+  else
+    ("bindings", Json.mkObj [("target", toJson target), ("alias", toJson target)])
+  Json.mkObj [("name", toJson control.name), ("source", toJson control.source), ("accepts", toJson true),
+    ("module", Json.mkObj ([("phase", toJson phase), ("want", toJson want),
+      reached, ("events", events)] ++ extra))]
+
+private def methodFixture (control : MethodControl) : Json := methodFixtureWith [] control
+
+private def stringInputsFixture (label : String) (inputs : List (String × String))
+    (control : MethodControl) : Json :=
+  methodFixtureWith [("stringLoads", Json.mkObj [(label,
+    Json.mkObj (inputs.map fun (name, value) => (name, toJson value)))])] control
+
+private def appendFrozenFixture : Json :=
+  let loader := loaderObservation "runtime" "cannot append to frozen list" "" ""
+    [(appendProducerLabel, appendProducer)] [appendProducerLabel]
+    [("published", toJson [appendProducerLabel])]
+  Json.mkObj [("name", toJson "append-frozen-through-bound-export"), ("source", toJson appendFrozenConsumer),
+    ("accepts", toJson true), ("loader", loader)]
+
+private def frozenMethodFixture (control : FrozenMethodControl) : Json :=
+  let loader := loaderObservation "runtime" control.goMessage "" ""
+    [(appendProducerLabel, control.producer)] [appendProducerLabel]
+    [("published", toJson [appendProducerLabel]), ("events", toJson "[1]")]
+  Json.mkObj [("name", toJson control.name), ("source", toJson control.source),
+    ("accepts", toJson true), ("loader", loader)]
+
+private def dictMethodFixture (control : DictMethodControl) : Json :=
+  let (phase, want) := match control.expected with
+    | .ok value => ("publication", toString value)
+    | .error error => ("runtime", error.goMessage)
+  let rows := control.entries.map fun (key, value) => s!"{key}: {value}"
+  let target := "{" ++ String.intercalate ", " rows ++ "}"
+  let bindings := Json.mkObj [("target", toJson target), ("alias", toJson target)]
+  Json.mkObj [("name", toJson control.name), ("source", toJson control.source), ("accepts", toJson true),
+    ("module", Json.mkObj [("phase", toJson phase), ("want", toJson want),
+      ("bindings", bindings), ("events", toJson s!"[{control.effects}]")])]
+
+private def frozenDictFixture (control : FrozenDictControl) : Json :=
+  let (phase, want, observations) := match control.expected with
+    | .published value => ("publication", toString value, [])
+    | .frozen selector =>
+      ("runtime", s!"cannot {dictMutationVerb selector} frozen hash table", [("events", toJson "[1]")])
+    | .rejected failure => ("runtime", failure.goMessage, [("events", toJson "[1]")])
+  let label := dictionaryMethodProducerLabel
+  let loader := loaderObservation phase want "" "" [(label, control.producer)] [label]
+    ([("published", toJson [label])] ++ observations)
+  Json.mkObj [("name", toJson control.name), ("source", toJson control.source),
+    ("accepts", toJson true), ("loader", loader)]
+
+private def dictUpdateFixture (control : DictUpdateControl) : Json :=
+  let (phase, want) := match control.expected with
+    | .ok value => ("publication", toString value)
+    | .error error => ("runtime", error.goMessage)
+  let rows := control.entries.map fun (key, value) =>
+    let shown := match key with | .inl n => toString n | .inr text => (toJson text).compress
+    s!"{shown}: {value}"
+  let target := "{" ++ String.intercalate ", " rows ++ "}"
+  Json.mkObj [("name", toJson control.name), ("source", toJson control.source), ("accepts", toJson true),
+    ("module", Json.mkObj [("phase", toJson phase), ("want", toJson want),
+      ("bindings", Json.mkObj [("target", toJson target), ("alias", toJson target)]),
+      ("events", toJson s!"[{control.effects}]")])]
+
+private def deepDictGetFixture : Json :=
+  Json.mkObj [("name", toJson "go-dict-get-deep-candidate"), ("source", toJson dictionaryDeepGetSource),
+    ("accepts", toJson true), ("module", Json.mkObj [("phase", toJson "runtime"),
+      ("want", toJson "comparison exceeded maximum recursion depth")])]
+
+private def methodGoOnly (name source : String) (value : Int) : Json :=
+  Json.mkObj [("name", toJson name), ("source", toJson source), ("accepts", toJson true),
+    ("module", moduleObservation (.exportedInt value))]
+
+private def frozenSnapshotFixture (kind : DictSnapshot) : Json :=
+  let label := snapshotProducerLabel
+  let loader := loaderObservation "publication" "3" "" "run" [(label, snapshotProducer kind)] [label]
+    [("published", toJson [label])]
+  Json.mkObj [("name", toJson s!"dict-snapshot-frozen-{kind.name}"), ("source", toJson snapshotFrozenSource),
+    ("accepts", toJson true), ("loader", loader)]
+
+private def frozenSnapshotSelfFixture : Json :=
+  let label := snapshotProducerLabel
+  let loader := loaderObservation "runtime" "cannot clear frozen hash table" "" ""
+    [(label, snapshotSelfProducer)] [label] [("published", toJson [label])]
+  Json.mkObj [("name", toJson "dict-snapshot-items-freezes-receiver"), ("source", toJson snapshotSelfSource),
+    ("accepts", toJson true), ("loader", loader)]
 
 public def main (args : List String) : IO Unit := do
   let [output] := args | throw (IO.userError "expected one fixture output path")
@@ -328,10 +505,12 @@ public def main (args : List String) : IO Unit := do
   let stores := subscriptControls ++ addIndexControls ++ indexedArithmeticControls ++ nameAugmentControls ++
     moduleIndexedControls ++ subscriptReadControls ++ sliceReadControls ++ comparisonControls ++
     stringRangeMembershipControls ++ sequenceOrderingControls ++ arithmeticExpressionControls ++ bitwiseExpressionControls ++
-    floatExpressionControls ++ numericAugmentControls ++ sequenceArithmeticControls ++ dictionaryUnionControls
+    floatExpressionControls ++ numericAugmentControls ++ sequenceArithmeticControls ++ dictionaryUnionControls ++
+    immutableAugmentControls ++ comprehensionStoreControls ++ comprehensionAugmentControls ++ mixedPatternControls ++
+    comprehensionGeneratorStoreControls ++ mixedForControls
   let profiles := subscriptReadProfileControls ++ sliceReadProfileControls ++ comparisonProfileControls ++
     arithmeticExpressionProfileControls ++ numericAugmentProfileControls ++
-    sequenceArithmeticProfileControls ++ dictionaryUnionProfileControls
+    sequenceArithmeticProfileControls ++ dictionaryUnionProfileControls ++ immutableAugmentProfileControls
   let profileFixtures := profiles.toArray.map fun (name, source, phase, want) =>
     Json.mkObj [("name", toJson name), ("source", toJson source), ("accepts", toJson true),
       ("module", Json.mkObj [("phase", toJson phase), ("want", toJson want)])]
@@ -340,13 +519,32 @@ public def main (args : List String) : IO Unit := do
       ("module", Json.mkObj [("phase", toJson "validation"), ("want", toJson "can't assign to sliceexpr")])]
   let modules := modules.push patternLoadCollisionFixture ++ stores.toArray.map simpleStoreFixture ++
     profileFixtures ++ sliceTargets
+  let modules := modules.push (Json.mkObj [("name", toJson "mixed-for-top-level-validation"),
+    ("source", toJson topLevelMixedFor), ("accepts", toJson true),
+    ("module", Json.mkObj [("phase", toJson "validation"), ("want", toJson "for loop not within a function")])])
+  let modules := modules ++ (dictionaryDisplayControls ++ comprehensionControls ++
+      recursiveComprehensionControls ++ placedOperandControls).toArray.map
+      fun (name, source, phase, want, events) =>
+    Json.mkObj [("name", toJson name), ("source", toJson source), ("accepts", toJson true),
+      ("module", Json.mkObj
+        [("phase", toJson phase), ("want", toJson want),
+          ("events", toJson (if events.isEmpty then "" else "[" ++ events ++ "]"))])]
+  let modules := modules ++ (comprehensionStatementControls ++ comprehensionDefaultControls).toArray.map
+    fun (name, source, phase, want, events, bindings) =>
+      Json.mkObj [("name", toJson name), ("source", toJson source), ("accepts", toJson true),
+        ("module", Json.mkObj [("phase", toJson phase), ("want", toJson want), ("events", toJson ("[" ++ events ++ "]")),
+          ("bindings", Json.mkObj (bindings.map fun (key, value) => (key, toJson (value.map toString))))])]
   let frozenStores :=
-    frozenStoreControls ++ frozenAddIndexControls ++ frozenIndexedArithmeticControls ++ frozenNameAugmentControls
+    frozenStoreControls ++ frozenAddIndexControls ++ frozenIndexedArithmeticControls ++ frozenNameAugmentControls ++
+    frozenComprehensionAugmentControls ++ frozenMixedPatternControls ++ frozenComprehensionGeneratorStoreControls ++
+    frozenMixedForControls
   let loaders := Silmaril.Languages.Starlark.Frontend.Module.Loader.controls.toArray.map loaderFixture ++
     keywordOnlyControls.toArray.map (keywordLoaderFixture keywordWrapper) ++
     requiredOnlyControls.toArray.map (keywordLoaderFixture requiredOnlyWrapper) ++
     collectorControls.toArray.map collectorLoaderFixture ++ #[
       defaultLoaderFixture "imported-default-call-reuse-and-override" false false,
+      defaultLoaderFixture "imported-comprehension-default-reuse-and-override" false false
+        (some comprehensionDefaultWrapper),
       defaultLoaderFixture "imported-default-call-failure-preempts-publication" true false,
       defaultLoaderFixture "go-default-call-effects-once-in-source-order" false true,
       defaultLoaderFixture "go-default-call-failure-retains-prefix-effects" true true] ++
@@ -354,12 +552,19 @@ public def main (args : List String) : IO Unit := do
     liveSpreadControls.toArray.flatMap (fun control => #[liveSpreadLoaderFixture control false, liveSpreadLoaderFixture control true]) ++
     patternLoadControls.toArray.flatMap (fun control => #[patternLoadFixture control false, patternLoadFixture control true]) ++
     frozenStores.toArray.map (fun control => frozenStoreFixture control) ++
+    frozenImmutableAugmentControls.toArray.map (fun control =>
+      frozenStoreFixtureWith frozenImmutableLabel frozenImmutableSource control) ++
     (loadedModuleIndexedControls ++ loadedNumericAugmentControls ++ loadedSequenceArithmeticControls ++
       loadedDictionaryUnionControls).toArray.flatMap
       (fun control => #[frozenStoreFixture control, frozenStoreFixture control true])
-  let moduleSyntax := (branchSyntaxControls ++ listSyntaxControls ++ tupleSyntaxControls ++ forSyntaxControls)
-    |>.map fun (name, source, _, accepts) => (name, source, accepts)
-  let moduleSyntax := (moduleSyntax ++ patternAssignmentSyntax ++ globalPatternSyntax ++ subscriptAssignmentSyntax).toArray.map
+  let moduleSyntax := (branchSyntaxControls.map fun (name, source, _, accepts) => (name, source, accepts)) ++
+    ((listSyntaxControls ++ tupleSyntaxControls ++ dictionaryDisplaySyntax).map fun (name, source, _, accepts) =>
+      (name, source, accepts))
+  let moduleSyntax := moduleSyntax ++ comprehensionSyntax.map fun (name, source, _, accepts) => (name, source, accepts)
+  let moduleSyntax := moduleSyntax ++ forSyntaxControls.map fun (name, source, _, accepts) => (name, source, accepts)
+  let patternSyntax := (patternAssignmentSyntax ++ globalPatternSyntax ++ subscriptAssignmentSyntax).map fun (name, source, accepts, _) =>
+    (name, source, accepts)
+  let moduleSyntax := (moduleSyntax ++ patternSyntax).toArray.map
     fun (name, source, accepts) =>
       Json.mkObj [("name", toJson name), ("source", toJson source), ("accepts", toJson accepts)]
   let moduleSyntax := moduleSyntax ++ comparisonSyntaxControls.toArray.map fun (name, source) =>
@@ -391,8 +596,70 @@ public def main (args : List String) : IO Unit := do
   let requiredOnly := Json.mkObj [("name", toJson "required-only-bare-star-without-positionals"),
     ("source", toJson requiredOnlySource), ("accepts", toJson true),
     ("module", moduleObservation (.exportedInt 7))]
+  let methods := (appendControls ++ extendClearControls ++ listPopControls ++ listInsertControls).toArray.map
+    methodFixture ++
+    (frozenExtendClearControls ++ frozenListPopControls ++ frozenListInsertControls).toArray.map frozenMethodFixture ++ #[
+      methodGoOnly "list-pop-direct-singleton" listPopSimpleSource 7,
+    appendFrozenFixture,
+    methodGoOnly "go-bound-append-fresh-identity" appendIdentitySource 0,
+    methodGoOnly "go-bound-append-fresh-keys" appendKeySource 33,
+    methodGoOnly "go-bound-dictionary-clear" dictionaryClearSource 0]
+  let listSearches := listSearchControls.toArray.map methodFixture ++
+    frozenListRemoveControls.toArray.map frozenMethodFixture ++ #[
+      methodGoOnly "go-list-index-range-equality" rangeListIndexSource 0,
+      Json.mkObj [("name", toJson "list-index-frozen-read"), ("source", toJson frozenListIndexSource),
+        ("accepts", toJson true), ("loader", loaderObservation "publication" "1" "" ""
+          [(appendProducerLabel, frozenListIndexProducer)] [appendProducerLabel]
+          [("published", toJson [appendProducerLabel])])]]
+  let stringMethods := (stringAffixControls ++ stringSearchControls ++ stringCountControls).toArray.map methodFixture
+  let partitions := stringPartitionControls.toArray.map methodFixture ++
+    #[methodFixture { partitionRawByteControl with expected := .ok 3, effects := 12 }]
+  let affixRemovals := stringRemoveAffixControls.toArray.map methodFixture ++
+    #[methodFixture { removeAffixRawByteControl with expected := .ok 3 }]
+  let replacements := stringReplaceControls.toArray.map methodFixture ++
+    #[methodFixture { replaceSizeControl with expected := .ok 65538 }]
+  let splits := stringSplitControls.toArray.map methodFixture ++
+    #[methodFixture { splitSizeControl with expected := .ok 65537 },
+      Json.mkObj [("name", toJson splitCapacityControl.name), ("source", toJson splitCapacityControl.source),
+        ("accepts", toJson true)]]
+  let strips := stringStripControls.toArray.map methodFixture
+  let joins := stringJoinControls.toArray.map methodFixture ++
+    #[methodFixture { joinSizeControl with expected := .ok 65537 },
+      methodFixtureWith [] joinReleaseControl true, methodFixtureWith [] joinOuterGuardControl true]
+  let lineSplits := splitLinesControls.toArray.map (stringInputsFixture splitLinesLabel splitLinesInputs) ++
+    #[stringInputsFixture splitLinesLabel splitLinesOverLimit { splitLinesSizeControl with expected := .ok 65537 }]
+  let spaces := stringIsSpaceControls.toArray.map (stringInputsFixture isSpaceInputLabel isSpaceInputs)
+  let characterClasses := stringCharacterControls.toArray.map methodFixture
+  let casePredicates := stringCaseControls.toArray.map methodFixture
+  let caseConversions := stringCaseConversionControls.toArray.map methodFixture ++
+    (caseConversionSizeControls.toArray.map fun control => methodFixture { control with expected := .ok 7 }) ++
+    #[stringInputsFixture caseConversionInputLabel caseConversionInputs caseConversionShrinkControl]
+  let dictionaries := dictionaryMethodControls.toArray.map dictMethodFixture ++
+    frozenDictControls.toArray.map frozenDictFixture ++ #[deepDictGetFixture]
+  let snapshots := snapshotControls.toArray.map dictMethodFixture ++
+    (#[.keys, .values, .items] : Array DictSnapshot).map frozenSnapshotFixture ++ #[
+      frozenSnapshotSelfFixture, methodGoOnly "dict-snapshot-versus-python-views" snapshotViewSource 222]
+  let mutations := dictMutationControls.toArray.map dictMethodFixture ++
+    frozenDictMutationControls.toArray.map frozenDictFixture ++ #[
+      methodGoOnly "go-dict-pop-uninitialized-skips-hash" emptyPopSource 42,
+      Json.mkObj [("name", toJson "go-dict-pop-deep-candidate"), ("source", toJson deepPopSource),
+        ("accepts", toJson true), ("module", Json.mkObj [("phase", toJson "runtime"),
+          ("want", toJson "comparison exceeded maximum recursion depth")])]]
+  let popItems := dictPopItemControls.toArray.map dictMethodFixture ++
+    frozenDictPopItemControls.toArray.map frozenDictFixture ++ #[
+      Json.mkObj [("name", toJson "dict-popitem-empty-before-frozen-guard"),
+        ("source", toJson frozenEmptyPopItemSource), ("accepts", toJson true),
+        ("loader", loaderObservation "runtime" "popitem: empty dict" "" ""
+          [(dictionaryMethodProducerLabel, frozenEmptyPopItemProducer)] [dictionaryMethodProducerLabel]
+          [("published", toJson [dictionaryMethodProducerLabel]), ("events", toJson "[1]")])],
+      Json.mkObj [("name", toJson "go-dict-popitem-deep-candidate"), ("source", toJson deepPopItemSource),
+        ("accepts", toJson true), ("module", Json.mkObj [("phase", toJson "runtime"),
+          ("want", toJson "comparison exceeded maximum recursion depth")])]]
+  let updates := dictUpdateControls.toArray.map dictUpdateFixture ++ frozenDictUpdateControls.toArray.map frozenDictFixture
   IO.FS.writeFile output
-    (Json.arr (entries ++ modules ++ loaders ++ moduleSyntax ++
+    (Json.arr (entries ++ modules ++ loaders ++ moduleSyntax ++ methods ++ listSearches ++ stringMethods ++ partitions ++
+      affixRemovals ++ replacements ++ splits ++ strips ++ lineSplits ++ joins ++ spaces ++ characterClasses ++ casePredicates ++ caseConversions ++ dictionaries ++ snapshots ++ mutations ++
+      popItems ++ updates ++
       (headerControls ++ collectorHeaderControls ++ defaultCallHeaderControls ++ kwargsHeaderControls).toArray.map headerFixture ++
       #[branchSpans, listSpans, tupleSpans, headerSpans, requiredOnlySpans, collectorSpans, defaultSpans,
         kwargsSpans, requiredOnly])).compress

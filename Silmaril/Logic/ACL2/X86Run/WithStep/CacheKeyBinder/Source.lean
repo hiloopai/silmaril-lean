@@ -1,0 +1,87 @@
+-- Generated from the pinned IA32E-LA-TO-PA key binder.
+module
+
+public import Silmaril.Logic.ACL2.X86Run.WithStep.CacheLookup.Source
+public import Mathlib.Data.Fin.VecNotation
+
+@[expose] public section
+
+namespace Silmaril.Logic.ACL2.X86Run.WithStep.CacheKeyBinder.Source
+
+open Standard Translated
+
+def accessCodeFormals : List Name := [⟨"X86ISA", "R-W-X"⟩]
+def accessCode : Raw :=
+  .ite
+    (.call ⟨"COMMON-LISP", "EQL"⟩
+      (RawArgs.ofList [
+        .var ⟨"X86ISA", "R-W-X"⟩,
+        .quote (.symbol ⟨"KEYWORD", "R"⟩)]))
+    (.quote (.integer (0)))
+    (.ite
+      (.call ⟨"COMMON-LISP", "EQL"⟩
+        (RawArgs.ofList [
+          .var ⟨"X86ISA", "R-W-X"⟩,
+          .quote (.symbol ⟨"KEYWORD", "W"⟩)]))
+      (.quote (.integer (1)))
+      (.ite
+        (.call ⟨"COMMON-LISP", "EQL"⟩
+          (RawArgs.ofList [
+            .var ⟨"X86ISA", "R-W-X"⟩,
+            .quote (.symbol ⟨"KEYWORD", "X"⟩)]))
+        (.quote (.integer (2)))
+        (.quote (.symbol ⟨"COMMON-LISP", "NIL"⟩))))
+
+def keyFormals : List Name := [⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "VPN"⟩]
+def key : Raw :=
+  .call ⟨"X86ISA", "TLB-KEY-FAST"⟩
+    (RawArgs.ofList [
+      .var ⟨"X86ISA", "WP"⟩,
+      .var ⟨"X86ISA", "SMEP"⟩,
+      .var ⟨"X86ISA", "SMAP"⟩,
+      .var ⟨"X86ISA", "AC"⟩,
+      .var ⟨"X86ISA", "NXE"⟩,
+      .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
+      .ite
+        (.call ⟨"COMMON-LISP", "EQL"⟩
+          (RawArgs.ofList [
+            .var ⟨"X86ISA", "R-W-X"⟩,
+            .quote (.symbol ⟨"KEYWORD", "R"⟩)]))
+        (.quote (.integer (0)))
+        (.ite
+          (.call ⟨"COMMON-LISP", "EQL"⟩
+            (RawArgs.ofList [
+              .var ⟨"X86ISA", "R-W-X"⟩,
+              .quote (.symbol ⟨"KEYWORD", "W"⟩)]))
+          (.quote (.integer (1)))
+          (.ite
+            (.call ⟨"COMMON-LISP", "EQL"⟩
+              (RawArgs.ofList [
+                .var ⟨"X86ISA", "R-W-X"⟩,
+                .quote (.symbol ⟨"KEYWORD", "X"⟩)]))
+            (.quote (.integer (2)))
+            (.quote (.symbol ⟨"COMMON-LISP", "NIL"⟩)))),
+      .var ⟨"X86ISA", "CPL"⟩,
+      .var ⟨"X86ISA", "VPN"⟩])
+
+def selectFormals : List Name := [⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "VPN"⟩, ⟨"X86ISA", "X86"⟩, ⟨"ACL2", "C3-CACHE-MISS-RESULT"⟩]
+def select : Raw :=
+  .lambda CacheLookup.Source.selectFormals CacheLookup.Source.select
+    (RawArgs.ofList [.var ⟨"X86ISA", "LIN-ADDR"⟩, key, .var ⟨"X86ISA", "X86"⟩,
+      .var ⟨"ACL2", "C3-CACHE-MISS-RESULT"⟩])
+
+def observations : List (Object × (Fin 9 → Object) × Object × Object × Object × Object × Object) := [
+  (Object.integer (17), ![Object.integer (1), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "R"⟩).get (by decide)), Object.integer (0), Object.integer (0)], Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]], Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)), Object.integer (0), Object.integer (1), Object.ofList [Object.nil, Object.integer (17), Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]]]),
+  (Object.integer (17), ![Object.integer (1), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "W"⟩).get (by decide)), Object.integer (0), Object.integer (0)], Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]], Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)), Object.integer (1), Object.integer (65), Object.ofList [Object.nil, Object.integer (12305), Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]]]),
+  (Object.integer (17), ![Object.integer (1), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "X"⟩).get (by decide)), Object.integer (0), Object.integer (0)], Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]], Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)), Object.integer (2), Object.integer (129), Object.ofList [Object.nil, Object.integer (20497), Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]]]),
+  (Object.integer (17), ![Object.integer (1), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "BAD"⟩).get (by decide)), Object.integer (0), Object.integer (0)], Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]], Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)), Object.nil, Object.integer (1), Object.ofList [Object.nil, Object.integer (17), Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]]]),
+  (Object.integer (17), ![Object.integer (1), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.nil, Object.integer (0), Object.integer (0)], Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]], Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)), Object.nil, Object.integer (1), Object.ofList [Object.nil, Object.integer (17), Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]]]),
+  (Object.integer (17), ![Object.integer (1), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.symbol ((Symbol.ofName? ⟨"ACL2", "R"⟩).get (by decide)), Object.integer (0), Object.integer (0)], Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]], Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)), Object.nil, Object.integer (1), Object.ofList [Object.nil, Object.integer (17), Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]]]),
+  (Object.integer (17), ![Object.integer (1), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (2), Object.integer (0), Object.integer (0)], Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]], Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)), Object.nil, Object.integer (1), Object.ofList [Object.nil, Object.integer (17), Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]]]),
+  (Object.integer (17), ![Object.integer (1), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.rational (Rat.divInt (1) 2), Object.integer (0), Object.integer (0)], Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]], Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)), Object.nil, Object.integer (1), Object.ofList [Object.nil, Object.integer (17), Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]]]),
+  (Object.integer (-1), ![Object.integer (0), Object.integer (1), Object.integer (0), Object.integer (1), Object.integer (0), Object.integer (1), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "X"⟩).get (by decide)), Object.integer (2), Object.integer (3)], Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]], Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)), Object.integer (2), Object.integer (3754), Object.ofList [Object.nil, Object.integer (32767), Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]]]),
+  (Object.integer (17), ![Object.integer (0), Object.integer (1), Object.integer (0), Object.integer (1), Object.integer (0), Object.integer (1), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "X"⟩).get (by decide)), Object.integer (3), Object.integer (3)], Object.ofList [Object.ofList [Object.cons (Object.ofList [Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide))]) (Object.cons (Object.cons (Object.integer (1)) (Object.integer (0))) (Object.cons (Object.cons (Object.integer (65)) (Object.integer (3))) (Object.cons (Object.cons (Object.integer (129)) (Object.integer (5))) (Object.cons (Object.cons (Object.integer (3754)) (Object.integer (7))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TLB"⟩).get (by decide)))))))]], Object.cons (Object.symbol ((Symbol.ofName? ⟨"ACL2", "MISS"⟩).get (by decide))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TAIL"⟩).get (by decide))), Object.integer (2), Object.integer (4010), Object.cons (Object.symbol ((Symbol.ofName? ⟨"ACL2", "MISS"⟩).get (by decide))) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TAIL"⟩).get (by decide)))),
+  (Object.integer (17), ![Object.integer (-1), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "BIT"⟩).get (by decide)), Object.rational (Rat.divInt (1) 2), Object.integer (1), Object.nil, Object.cons (Object.integer (1)) (Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "TAIL"⟩).get (by decide))), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "W"⟩).get (by decide)), Object.integer (-1), Object.integer (-1)], Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "BAD"⟩).get (by decide)), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)), Object.integer (1), Object.integer (70368744177480), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide))),
+  (Object.integer (17), ![Object.integer (1), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.integer (0), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "R"⟩).get (by decide)), Object.integer (0), Object.integer (0)], Object.nil, Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)), Object.integer (0), Object.integer (1), Object.symbol ((Symbol.ofName? ⟨"KEYWORD", "MISS"⟩).get (by decide)))]
+
+end Silmaril.Logic.ACL2.X86Run.WithStep.CacheKeyBinder.Source

@@ -52,11 +52,13 @@ def Policy.booleans (policy : Policy.{u}) : Booleans Value.{u} where
 
 inductive NumericPrimitive where
   | interval | add | sub | modulo | le | lt | gt | naturals | integers
+  | intNeg | mul | pow | quotient | ge
   deriving DecidableEq, Repr
 
 def NumericPrimitive.arity : NumericPrimitive → Nat
   | .naturals | .integers => 0
-  | .interval | .add | .sub | .modulo | .le | .lt | .gt => 2
+  | .intNeg => 1
+  | .interval | .add | .sub | .mul | .pow | .quotient | .modulo | .le | .lt | .gt | .ge => 2
 
 /-- The caller selects the admitted declarations by resolved identity. -/
 def numericSignature (table : BindingId → Option NumericPrimitive) : ExternalSignature :=
@@ -77,6 +79,13 @@ private def integerBinary (run : Value.{u} → Value.{u} → Value.{u})
     cases h
     exact sound a b
 
+private noncomputable def integerNegation (policy : Unspecified.{u}) : Primitive Value.{u} 1 where
+  apply
+    | [a] => Value.intNeg policy a
+    | _ => Value.set SetData.empty
+  spec args result := ∀ a, args = [Value.integer a] → result = Value.integer (-a)
+  sound := fun _ _ a h => h ▸ Value.intNeg_integer policy a
+
 private def constant (value : Value.{u}) : Primitive Value.{u} 0 where
   apply := fun _ => value
   spec := fun _ result => result = value
@@ -85,8 +94,8 @@ private def constant (value : Value.{u}) : Primitive Value.{u} 0 where
 public section
 
 /-- Reuse the tagged operators and their integer contracts. Checked calls
-supply exactly the indicated arity. The modulo equation assumes a positive
-divisor. -/
+supply exactly the indicated arity. Quotient and remainder require a positive
+divisor, and powers require a natural exponent with at least one nonzero operand. -/
 noncomputable def Policy.primitive (policy : Policy.{u}) :
     (op : NumericPrimitive) → Primitive Value.{u} op.arity
   | .interval => integerBinary (Value.interval policy.numeric)
@@ -96,10 +105,20 @@ noncomputable def Policy.primitive (policy : Policy.{u}) :
       (fun a b result => result = Value.integer (a + b)) (Value.add_integer policy.numeric)
   | .sub => integerBinary (Value.sub policy.numeric)
       (fun a b result => result = Value.integer (a - b)) (Value.sub_integer policy.numeric)
+  | .intNeg => integerNegation policy.numeric
+  | .mul => integerBinary (Value.mul policy.numeric)
+      (fun a b result => result = Value.integer (a * b)) (Value.mul_integer policy.numeric)
+  | .pow => integerBinary (Value.pow policy.numeric)
+      (fun a b result => 0 ≤ b ∧ (a ≠ 0 ∨ b ≠ 0) → result = Value.integer (a ^ b.toNat))
+      (Value.pow_integer policy.numeric)
+  | .quotient => integerBinary (Value.quotient policy.numeric)
+      (fun a b result => 0 < b → result = Value.integer (a / b)) (Value.quotient_integer policy.numeric)
   | .modulo => integerBinary (Value.modulo policy.numeric)
       (fun a b result => 0 < b → result = Value.integer (a % b)) (Value.modulo_integer policy.numeric)
   | .le => integerBinary (Value.le policy.numeric)
       (fun a b result => result = Value.ofProp (a ≤ b)) (Value.le_integer policy.numeric)
+  | .ge => integerBinary (fun x y => Value.le policy.numeric y x)
+      (fun a b result => result = Value.ofProp (b ≤ a)) (fun a b => Value.le_integer policy.numeric b a)
   | .lt => integerBinary (Value.lt policy.numeric)
       (fun a b result => result.isTrue ↔ a < b) (Value.lt_integer policy.numeric)
   | .gt => integerBinary (fun x y => Value.lt policy.numeric y x)

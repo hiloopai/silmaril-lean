@@ -22,7 +22,7 @@ open OpenCall (overwrite)
 open PhaseScheduler.Peer.Adapter (MatchesSchedule Observes physicalRank roundSchedule)
 open Example18.Entry (RootWithAliases OwnersBelow)
 open Example18.Entry.Scheduled (initial model)
-open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (installed Programs)
+open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (installed Programs FrameTransport)
 
 /-- A fork counts itself plus the complete parent and child subplans. -/
 theorem births_split (plan : Plan) :
@@ -388,6 +388,18 @@ theorem returns_for {m : Model} {framedRel : List Footprint → Pool → Pool �
     (found : t.threads[i]? = some (.inr v)) :
     ∃ w, s.threads[i]? = some (.inr w) ∧ Observes (installed m site) i t v s w :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.returns_for ops rel found
+
+/-- Match a physical non-caller tree selection and expose its certified memory effect and footprint update. -/
+theorem match_peer_effect {m : Model} {framedRel : List Footprint → Pool → Pool → Prop}
+    {fs : List Footprint} {plans : Plans} {t s t' : Pool} {j : Nat} {spawned : List Source.Expr}
+    (transport : FrameTransport m framedRel) (policy : Policy m fs)
+    (rel : RelatedFor m framedRel none fs plans t s)
+    (actual : Step m.targetProgram t (j + 1) spawned t') :
+    ∃ sourceSpawned fs' plans' s', Step m.sourceProgram s (j + 1) sourceSpawned s' ∧
+      Policy m fs' ∧ RelatedFor m framedRel none fs' plans' t' s' ∧
+      PeerChange m j fs plans t.state s.state fs' plans' t'.state s'.state ∧
+      t'.threads.length + remaining plans' = t.threads.length + remaining plans :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.match_peer_effect transport policy rel actual
 
 /-- Match a tree selection with or without the designated legacy spin slot. -/
 theorem ranked_match_step_in {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Option Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}

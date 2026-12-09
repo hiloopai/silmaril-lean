@@ -1,0 +1,7 @@
+// A string literal as a global initializer: array.new_fixed in a constant expression.
+type chars = [i8];
+
+const greeting: &chars = "hi!";
+
+#[export = "greeting_len"]
+fn greeting_len() -> i32 { greeting.length(); }

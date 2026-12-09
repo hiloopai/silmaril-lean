@@ -1,0 +1,12 @@
+// Call-target frequencies must add up to at most 1.
+type ft = fn(i32) -> i32;
+#[export = "a"]
+fn a(x: i32) -> i32 { x; }
+#[export = "b"]
+fn b(x: i32) -> i32 { 0; }
+
+#[export = "go"]
+fn go(p: &?ft, x: i32) -> i32 {
+    #[targets(a: 0.6, b: 0.6)]
+    p(x);
+}

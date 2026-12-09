@@ -1,0 +1,4 @@
+// A string literal cannot build an array of references.
+type rs = [&?any];
+#[export = "f"]
+fn f() -> &rs { rs # "a"; }

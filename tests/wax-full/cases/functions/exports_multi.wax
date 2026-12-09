@@ -1,0 +1,16 @@
+// Bare and named exports, one function under several names, and a re-exported import.
+import "host" {
+    #[export = "host_now"]
+    fn now() -> i64;
+}
+
+#[export]
+#[export = "plus"]
+#[export = "sum"]
+fn add(x: i32, y: i32) -> i32 { x + y; }
+
+#[export = "PI"]
+const PI: f64 = 3.14159;
+
+#[export]
+let hits: i32 = 0;

@@ -96,6 +96,13 @@ def step (now : UInt64) (store : Store) (command : Command) : Response × Store 
   | .ok (reply, next) => (.ok reply, next)
   | .error reason => (.error reason, store)
 
+/-- The clock-free handler for `<ms>-*`. Its result is independent of the logical time
+argument because the milliseconds form derives its sequence from the supplied milliseconds
+and the stream's retained last-generated ID. -/
+def millisecondsStep (store : Store) (key : Key) (ms : UInt64) (fieldValue : Bytes × Bytes)
+    (more : List (Bytes × Bytes) := []) (noMkstream : Bool := false) : Response × Store :=
+  step 0 store (.xadd key (.milliseconds ms) fieldValue more noMkstream)
+
 /-- A step paired with its logical command time. -/
 def timedStep (store : Store) (request : UInt64 × Command) : Response × Store :=
   step request.1 store request.2

@@ -1,0 +1,3 @@
+// \x needs exactly two hex digits.
+type bytes = [mut i8];
+#[export = "f"] fn f() -> &bytes { "\x4"; }

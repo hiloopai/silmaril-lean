@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Defs
+public import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Compressed.Defs
 public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Defs
 
 /-! Indexed V5 typed dictionary files using the same BUFFER/LZ4_FRAME body
@@ -31,15 +31,15 @@ inductive OpenError where
   | body (role : Many.BlockRole) (offset : Nat) (cause : Stream.Mixed.Values.Lz4.Error)
   deriving DecidableEq, Repr
 
-structure BatchError where
-  offset : Nat
-  cause : Stream.Mixed.Values.Lz4.Error
-  deriving DecidableEq, Repr
+abbrev BatchError := Compressed.BatchError Stream.Mixed.Values.Lz4.Error
+abbrev BatchError.mk := @Compressed.BatchError.mk Stream.Mixed.Values.Lz4.Error
+abbrev BatchError.offset (result : BatchError) := Compressed.BatchError.offset result
+abbrev BatchError.cause (result : BatchError) := Compressed.BatchError.cause result
 
-structure Observation where
-  batches : List Batch
-  failure : Option BatchError
-  deriving DecidableEq, Repr
+abbrev Observation := Compressed.Observation Stream.Mixed.Values.Lz4.Error
+abbrev Observation.mk := @Compressed.Observation.mk Stream.Mixed.Values.Lz4.Error
+abbrev Observation.batches (result : Observation) := Compressed.Observation.batches result
+abbrev Observation.failure (result : Observation) := Compressed.Observation.failure result
 
 abbrev BaseBlock (limits : File.Limits) (input : KBytes) :=
   Many.BaseBlock limits input readLz4BatchMessage
@@ -49,13 +49,9 @@ abbrev RecordBlock (limits : File.Limits) (input : KBytes) :=
 
 namespace Internal
 
-open Stream.Mixed.Values.Lz4.Internal (State openBody expandBody workBeforeExpansion)
+open Stream.Mixed.Values.Lz4.Internal (State openBody expandBody)
 
-def readSchema (expected : Bool) (ipc : Arrow.Limits) (bytes : KBytes) :
-    Except Arrow.Error (List MixedValueField) := do
-  let (advertised, fields) ← readMixedValueLz4Schema ipc bytes
-  if advertised ≠ expected then throw (.malformed .schemaOrder)
-  return fields
+abbrev readSchema := Compressed.Internal.readSchema readMixedValueLz4Schema
 
 structure Budget where
   physical : Nat
@@ -83,11 +79,9 @@ def reserve (limits : Limits) (ipc : Arrow.Limits) (input : KBytes) (fields : Li
     Except OpenError (Except Stream.Mixed.Values.Lz4.Error Allowance × Budget) := do
   let refuse := OpenError.budget role descriptor.offset
   let size := descriptor.metadataLength - 8
-  let work := workBeforeExpansion 0 size message
+  let work ← Compressed.Internal.reserveFixed (refuse .physicalBytes) (refuse .work)
+    descriptor message budget.physical budget.work
   let fixed := 2 * work
-  if descriptor.bodyLength > budget.physical then
-    throw (refuse .physicalBytes descriptor.bodyLength budget.physical)
-  if fixed > budget.work then throw (refuse .work fixed budget.work)
   let bodyLimits := { limits.body with expandedBytes := min budget.expanded (budget.work - fixed) }
   let planned : Except Stream.Mixed.Values.Lz4.Error (List Plan) := do
     let body ← openBody ipc input fields (descriptor.offset + 8 + size) message
@@ -102,152 +96,71 @@ def reserve (limits : Limits) (ipc : Arrow.Limits) (input : KBytes) (fields : Li
     let expanded := (plans.map Plan.expandedLength).sum
     return (.ok ⟨expanded, work + expanded⟩, budget.debit descriptor.bodyLength expanded (fixed + expanded))
 
-structure PlannedBase (kinds : List (Int × Arrow.FieldType)) (limits : File.Limits) (input : KBytes) where
-  original : BaseBlock limits input
-  kind : Arrow.FieldType
-  declared : kinds.lookup original.id = some kind
-  allowance : Allowance
-
-structure PlannedRecord (limits : File.Limits) (input : KBytes) where
-  original : RecordBlock limits input
-  allowance : Except Stream.Mixed.Values.Lz4.Error Allowance
-
-def reserveBases {frameLimits : File.Limits} {input : KBytes} (limits : Limits)
-    (kinds : List (Int × Arrow.FieldType)) (ordinal : Nat) (budget : Budget) :
-    (blocks : List (BaseBlock frameLimits input)) →
-      Except OpenError ({plans : List (PlannedBase kinds frameLimits input) //
-        plans.map (·.original) = blocks} × Budget)
-  | [] => .ok (⟨[], rfl⟩, budget)
-  | base :: rest => do
-    let role := Many.BlockRole.dictionary ordinal
-    match declared : kinds.lookup base.id with
-    | none => throw (.file (.block role base.descriptor.offset (.unknownId base.id)))
-    | some kind =>
-      let (prepared, next) ← reserve limits frameLimits.ipc input [baseField kind] role
-        base.descriptor base.block.message budget
-      let allowance ← prepared.mapError (.body role base.descriptor.offset)
-      let (tail, remaining) ← reserveBases limits kinds (ordinal + 1) next rest
-      return (⟨⟨base, kind, declared, allowance⟩ :: tail.val, congrArg (base :: ·) tail.property⟩, remaining)
-
-def reserveRecords {frameLimits : File.Limits} {input : KBytes} (limits : Limits) (fields : List Arrow.Field)
-    (ordinal : Nat) (budget : Budget) :
-    (blocks : List (RecordBlock frameLimits input)) →
-      Except OpenError {plans : List (PlannedRecord frameLimits input) // plans.map (·.original) = blocks}
-  | [] => .ok ⟨[], rfl⟩
-  | record :: rest => do
-    let (prepared, next) ← reserve limits frameLimits.ipc input fields (.record ordinal)
-      record.descriptor record.block.message budget
-    let tail ← reserveRecords limits fields (ordinal + 1) next rest
-    return ⟨⟨record, prepared⟩ :: tail.val, congrArg (record :: ·) tail.property⟩
-
 def expandBlock (limits : Limits) (ipc : Arrow.Limits) (input : KBytes) (fields : List Arrow.Field)
     (descriptor : FileBlock) (message : BatchMessage) (allowance : Allowance) :
     Except Stream.Mixed.Values.Lz4.Error (List Expanded) :=
   expandBody (streamLimits limits) ipc input fields (allowance.state descriptor) 0
     (descriptor.metadataLength - 8) message
 
-def readBase {frameLimits : File.Limits} {input : KBytes} {kinds : List (Int × Arrow.FieldType)}
-    (limits : Limits) (base : PlannedBase kinds frameLimits input) : Except Stream.Mixed.Values.Lz4.Error TypedColumn := do
-  let message := base.original.block.message
-  let buffers ← expandBlock limits frameLimits.ipc input [baseField base.kind]
-    base.original.descriptor message base.allowance
-  Stream.Mixed.Values.Lz4.Internal.decodeBase base.kind message.metadata.nodes buffers
+def profile (limits : Limits) : Compressed.Profile Allowance Expanded Stream.Mixed.Values.Lz4.Error where
+  schema := readMixedValueLz4Schema
+  footer := readLz4MixedValueFileFooter
+  parse := readLz4BatchMessage
+  expand := expandBlock limits
+  bytes := Expanded.bytes
+  typedError := .typed
 
-inductive BasesDecoded (limits : Limits) {kinds : List (Int × Arrow.FieldType)}
-    {frameLimits : File.Limits} {input : KBytes} :
-    List (PlannedBase kinds frameLimits input) → Bases → Prop where
-  | nil : BasesDecoded limits [] []
-  | cons {base rest values tail} (decoded : readBase limits base = .ok values)
-      (suffix : BasesDecoded limits rest tail) :
-      BasesDecoded limits (base :: rest) ((base.original.id, values) :: tail)
+def reservation (limits : Limits) : Compressed.Reservation Allowance Stream.Mixed.Values.Lz4.Error Budget OpenError where
+  initial := fun work => ⟨limits.physicalBytes, limits.body.expandedBytes, work⟩
+  fileError := .file
+  bodyError := .body
+  reserve := reserve limits
 
-def loadBases {frameLimits : File.Limits} {input : KBytes} {kinds : List (Int × Arrow.FieldType)}
-    (limits : Limits) (ordinal : Nat) :
-    (plans : List (PlannedBase kinds frameLimits input)) →
-      Except OpenError {bases : Bases // BasesDecoded limits plans bases}
-  | [] => .ok ⟨[], .nil⟩
-  | base :: rest =>
-    match decoded : readBase limits base with
-    | .error cause => .error (.body (.dictionary ordinal) base.original.descriptor.offset cause)
-    | .ok column => do
-      let tail ← loadBases limits (ordinal + 1) rest
-      return ⟨(base.original.id, column) :: tail.val, .cons decoded tail.property⟩
+abbrev PlannedBase := Compressed.Internal.PlannedBase readLz4BatchMessage Allowance
+abbrev PlannedRecord :=
+  Compressed.Internal.PlannedRecord readLz4BatchMessage Allowance Stream.Mixed.Values.Lz4.Error
+
+abbrev reserveBases {frameLimits : File.Limits} {input : KBytes} (limits : Limits) :=
+  @Compressed.Internal.reserveBases Allowance Stream.Mixed.Values.Lz4.Error Budget OpenError
+    readLz4BatchMessage frameLimits input (reservation limits)
+abbrev reserveRecords {frameLimits : File.Limits} {input : KBytes} (limits : Limits) :=
+  @Compressed.Internal.reserveRecords Allowance Stream.Mixed.Values.Lz4.Error Budget OpenError
+    readLz4BatchMessage frameLimits input (reservation limits)
+
+abbrev readBase {frameLimits : File.Limits} {input : KBytes}
+    {kinds : List (Int × Arrow.FieldType)} (limits : Limits) :=
+  Compressed.Internal.readBase (frameLimits := frameLimits) (input := input)
+    (kinds := kinds) (profile limits)
+abbrev BasesDecoded (limits : Limits) := @Compressed.Internal.BasesDecoded _ _ _ (profile limits)
+abbrev loadBases {frameLimits : File.Limits} {input : KBytes}
+    {kinds : List (Int × Arrow.FieldType)} (limits : Limits) :=
+  Compressed.Internal.loadBases (frameLimits := frameLimits) (input := input)
+    (kinds := kinds) (profile limits) OpenError.body
 
 end Internal
 
-structure Index (limits : Limits) (input : KBytes) where
-  wireBound : input.len ≤ limits.typed.file.wireBytes
-  span : FileReader.FooterSpan input
-  footer : Lz4MixedValueFileFooter
-  footerRead : readLz4MixedValueFileFooter limits.typed.file.ipc (input.slice span.start span.length) = .ok footer
-  layout : Many.Internal.LayoutFor (Internal.readSchema footer.compressedBody) limits.typed input span footer.fields
-    footer.dictionaries footer.records
-  basePlans : List (Internal.PlannedBase (Values.Internal.declarations footer.fields)
-    (narrow limits.typed footer.fields.length) input)
-  baseOrder : basePlans.map (·.original.descriptor) = footer.dictionaries
-  bases : Bases
-  decoded : Internal.BasesDecoded limits basePlans bases
-  bindings : {bindings : List (Stream.Mixed.Values.Internal.Binding bases) //
-    bindings.map Stream.Mixed.Values.Internal.Binding.field = footer.fields}
-  records : List (Internal.PlannedRecord (narrow limits.typed footer.fields.length) input)
-  recordOrder : records.map (·.original.descriptor) = footer.records
-  rowBudget : (records.map (·.original.block.message.metadata.rowCount)).sum ≤ limits.typed.file.totalRows
+abbrev Index (limits : Limits) := Compressed.Index (Internal.profile limits) limits.typed
 
 /-- Check original footer extents and budgets, reserve bounded LZ4 expansion,
 then load the typed bases. Selected records use their own reserved body. -/
-def readIndex (limits : Limits) (input : KBytes) : Except OpenError (Index limits input) := do
-  let ⟨span, wireBound⟩ ← (File.Internal.openFooter limits.typed.file input).mapError (.file ∘ .file)
-  match footerRead : readLz4MixedValueFileFooter limits.typed.file.ipc (input.slice span.start span.length) with
-  | .error cause => throw (.file (.file (.footer cause)))
-  | .ok footer =>
-    let dictionaries := dictionaryFields footer.fields
-    let layout ← (Many.Internal.checkLayoutFor (Internal.readSchema footer.compressedBody) limits.typed
-      input span footer.fields dictionaries footer.dictionaries footer.records).mapError .file
-    let (frames, work) ← (Many.Internal.checkFrameHeadersUsing readLz4BatchMessage limits.typed input
-      footer.fields.length (rowWork footer.fields) dictionaries layout.work footer.dictionaries
-      footer.records).mapError .file
-    let budget : Internal.Budget := ⟨limits.physicalBytes, limits.body.expandedBytes, work⟩
-    let (plans, remaining) ← Internal.reserveBases limits (Values.Internal.declarations footer.fields)
-      0 budget frames.baseBlocks
-    let records ← Internal.reserveRecords limits (Stream.Mixed.Values.Lz4.Internal.layoutFields footer.fields)
-      0 remaining frames.recordBlocks
-    let bases ← Internal.loadBases limits 0 plans.val
-    let bindings ← (Stream.Mixed.Values.Internal.bindFields bases.val footer.fields).mapError fun
-      | .stream (.missingBase id) => .file (.missingBase id)
-      | _ => .file (.file (.schema (.malformed .batchLayout)))
-    return ⟨wireBound, span, footer, footerRead, layout, plans.val,
-      by
-        simpa only [List.map_map, Function.comp_def] using
-          (congrArg (List.map (·.descriptor)) plans.property).trans frames.baseOrder,
-      bases.val, bases.property, bindings, records.val,
-      by
-        simpa only [List.map_map, Function.comp_def] using
-          (congrArg (List.map (·.descriptor)) records.property).trans frames.recordOrder,
-      by
-        simpa only [← records.property, List.map_map, Function.comp_def] using frames.rowBudget⟩
+def readIndex (limits : Limits) (input : KBytes) : Except OpenError (Index limits input) :=
+  Compressed.readIndex (Internal.profile limits) (Internal.reservation limits) limits.typed input
 
 def Internal.decodeRecord {limits : Limits} {input : KBytes} (index : Index limits input)
     (record : Internal.PlannedRecord (narrow limits.typed index.footer.fields.length) input) :
-    Except Stream.Mixed.Values.Lz4.Error Batch := do
-  let descriptor := record.original.descriptor
-  let message := record.original.block.message
-  let allowance ← record.allowance
-  let logical ← Internal.expandBlock limits (narrow limits.typed index.footer.fields.length).ipc input
-    (Stream.Mixed.Values.Lz4.Internal.layoutFields index.footer.fields) descriptor message allowance
-  (Stream.Mixed.Values.Internal.readColumnsUsing Expanded.bytes 0 index.bindings.val message.metadata.nodes logical)
-    |>.mapError .typed
+    Except Stream.Mixed.Values.Lz4.Error Batch :=
+  Compressed.Internal.decodeRecord index record
 
 def Index.readRecord {limits : Limits} {input : KBytes} (index : Index limits input)
     (record : Internal.PlannedRecord (narrow limits.typed index.footer.fields.length) input) : Except BatchError Batch :=
-  (Internal.decodeRecord index record).mapError (BatchError.mk record.original.descriptor.offset)
+  Compressed.Index.readRecord index record
 
 def Index.readBatchAt {limits : Limits} {input : KBytes} (index : Index limits input) (ordinal : Nat) :
     Except BatchError (Option Batch) :=
-  index.records[ordinal]?.mapM index.readRecord
+  Compressed.Index.readBatchAt index ordinal
 
 def Index.observe {limits : Limits} {input : KBytes} (index : Index limits input) : Observation :=
-  let (batches, failure) := File.Internal.observePrefix index.readRecord index.records
-  ⟨batches, failure⟩
+  Compressed.Index.observe index
 
 /-- Body interpretation at the physical extent of a checked footer block.
 The same codec relation is used by the checked stream reader. -/
@@ -257,22 +170,85 @@ abbrev BodyWire (limits : Limits) (input : KBytes) (fields : List Arrow.Field)
   Stream.Mixed.Values.Lz4.BodyWire (Internal.streamLimits limits) input fields
     (allowance.state descriptor) 0 (descriptor.metadataLength - 8) message logical
 
-structure BaseWire (limits : Limits) {frameLimits : File.Limits} {input : KBytes}
-    {kinds : List (Int × Arrow.FieldType)} (base : Internal.PlannedBase kinds frameLimits input)
-    (values : TypedColumn) : Prop where
-  kind : values.kind = base.kind
-  body : ∃ logical,
-    BodyWire limits input [baseField base.kind] base.original.descriptor base.original.block.message
-      base.allowance logical ∧
-    Stream.Mixed.Values.Lz4.BaseColumnWire base.kind base.original.block.message.metadata.nodes logical values.cells
+abbrev BaseWire (limits : Limits) {frameLimits : File.Limits} {input : KBytes}
+    {kinds : List (Int × Arrow.FieldType)} :=
+  Compressed.BaseWire (Internal.profile limits) (BodyWire limits)
+    (frameLimits := frameLimits) (input := input) (kinds := kinds)
 
-structure RecordWire {limits : Limits} {input : KBytes} (index : Index limits input)
-    (record : Internal.PlannedRecord (narrow limits.typed index.footer.fields.length) input) (batch : Batch) : Prop where
-  body : ∃ allowance logical,
-    record.allowance = .ok allowance ∧
-    BodyWire limits input (Stream.Mixed.Values.Lz4.Internal.layoutFields index.footer.fields)
-      record.original.descriptor record.original.block.message allowance logical ∧
-    Stream.Mixed.Values.ColumnsWireUsing index.bases Expanded.bytes index.footer.fields
-      record.original.block.message.metadata.nodes logical batch
+abbrev RecordWire {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.RecordWire (BodyWire limits) index
+
+abbrev Internal.PlannedBase.mk := @Compressed.Internal.PlannedBase.mk readLz4BatchMessage Allowance
+
+abbrev Internal.PlannedRecord.mk := @Compressed.Internal.PlannedRecord.mk readLz4BatchMessage Allowance Stream.Mixed.Values.Lz4.Error
+
+abbrev Internal.BasesDecoded.nil (limits : Limits) := @Compressed.Internal.BasesDecoded.nil _ _ _ (Internal.profile limits)
+abbrev Internal.BasesDecoded.cons (limits : Limits) := @Compressed.Internal.BasesDecoded.cons _ _ _ (Internal.profile limits)
+
+
+-- Keep qualified constructor and projection names for the LZ4 interface.
+abbrev Index.mk (limits : Limits) (input : KBytes) :=
+  @Compressed.Index.mk _ _ _ (Internal.profile limits) limits.typed input
+
+abbrev BaseWire.mk (limits : Limits) {frameLimits : File.Limits} {input : KBytes}
+    {kinds : List (Int × Arrow.FieldType)} :=
+  @Compressed.BaseWire.mk _ _ _ (Internal.profile limits) (BodyWire limits) frameLimits input kinds
+
+abbrev BaseWire.kind {limits : Limits} {frameLimits : File.Limits} {input : KBytes}
+    {kinds : List (Int × Arrow.FieldType)} {base : Internal.PlannedBase kinds frameLimits input}
+    {values : TypedColumn} (wire : BaseWire limits base values) :=
+  Compressed.BaseWire.kind wire
+
+abbrev BaseWire.body {limits : Limits} {frameLimits : File.Limits} {input : KBytes}
+    {kinds : List (Int × Arrow.FieldType)} {base : Internal.PlannedBase kinds frameLimits input}
+    {values : TypedColumn} (wire : BaseWire limits base values) :=
+  Compressed.BaseWire.body wire
+
+abbrev RecordWire.mk {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  @Compressed.RecordWire.mk _ _ _ (Internal.profile limits) limits.typed input (BodyWire limits) index
+
+abbrev RecordWire.body {limits : Limits} {input : KBytes} {index : Index limits input}
+    {record : Internal.PlannedRecord (narrow limits.typed index.footer.fields.length) input}
+    {batch : Batch} (wire : RecordWire index record batch) :=
+  Compressed.RecordWire.body wire
+
+abbrev Index.wireBound {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.wireBound index
+
+abbrev Index.span {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.span index
+
+abbrev Index.footer {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.footer index
+
+abbrev Index.footerRead {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.footerRead index
+
+abbrev Index.layout {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.layout index
+
+abbrev Index.basePlans {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.basePlans index
+
+abbrev Index.baseOrder {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.baseOrder index
+
+abbrev Index.bases {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.bases index
+
+abbrev Index.decoded {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.decoded index
+
+abbrev Index.bindings {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.bindings index
+
+abbrev Index.records {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.records index
+
+abbrev Index.recordOrder {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.recordOrder index
+
+abbrev Index.rowBudget {limits : Limits} {input : KBytes} (index : Index limits input) :=
+  Compressed.Index.rowBudget index
 
 end Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4

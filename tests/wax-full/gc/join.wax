@@ -1,0 +1,7 @@
+type point = open {x: i32, y: mut i32};
+type point3: point = {x: i32, y: mut i32, z: i64};
+type other = open {q: i32};
+fn j1(c: i32, a: &point3, b: &?other) { let x = if c { a; } else { b; }; }
+fn j2(c: i32, a: &point3, b: &point) { let x = if c { a; } else { b; }; }
+fn j3(c: i32, a: &point3) { let x = if c { a; } else { null; }; }
+fn j4(c: i32, a: &point3, b: &i31) { let x = if c { a; } else { b; }; }

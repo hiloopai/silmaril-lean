@@ -1,0 +1,3 @@
+// A combining mark is XID_Continue but not XID_Start, so it cannot start an identifier.
+#[export = "f"]
+fn ́x() -> i32 { 1; }

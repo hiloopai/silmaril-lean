@@ -1,0 +1,130 @@
+release = "8.12.0"
+commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+reference = "docs/projects/redis-c1/reference.json"
+scope = "wire-exec-replay"
+extends = "docs/projects/redis-c1/experimental/stream-clocked-exec.toml"
+observation = [
+  "clean MULTI/EXEC transaction prefix: MULTI frame, N generated-XADD frames, EXEC frame",
+  "both inline and RESP2 encoding accepted in any position within the prefix",
+  "decoded FIFO forms a nonempty Batch (0 < n guard), fed to ClockedExec.execBatch with one shared snapshot",
+  "n must exactly match the XADD count: EXEC early (n too large) or extra XADD (n too small) both fail",
+  "exact wire suffix retained after EXEC frame",
+  "returns EXEC inner slot replies only, not the +OK/+QUEUED/array frame envelope",
+  "relational PrefixSpec: MultiFrame ∧ DecodeLogSpec ∧ ExecFrame compose in order",
+  "end-to-end iff: wireExecReplay ↔ WireExecSpec (PrefixSpec + nonempty FIFO + ExecResult)",
+  "TypedExec.atomicWith corollary: wire replay implies a single atomic outer EXEC step",
+  "FIFO-origin corollary: successful replay yields decoded FIFO + legal BatchResult with originIndex ops i = fifo[i]? for all i",
+  "both-encoding same-trace: inline and RESP2 of same XADD produce identical typed results",
+  "clock-independent slot: <ms>-* batch gives same result at any snapshot",
+  "rejected prefixes: missing MULTI, bad XADD, empty FIFO, mismatched n (both directions) all return none",
+]
+
+[sources."src/server.c"]
+sha256 = "7f30ba83792e79bbb7d76a493cb33e8b4fcaa60b20add9ae5b23d7cb074fdd9e"
+lines = ["263-277", "1450-1462", "4222-4290"]
+notes = [
+  "commandTimeSnapshot() (line 263): returns server.cmd_time_snapshot, the per-command-execution cached millisecond time",
+  "enterExecutionUnit (line 1450): guards the snapshot with server.execution_nesting; only nesting 0→1 takes a new snapshot",
+  "call() (lines 4222–4290): calls enterExecutionUnit(1, call_timer) at ~line 4285 before executing the handler",
+  "Inside EXEC, outer call() transitions nesting 0→1 (taking snapshot); inner call()s transition 1→2 (skipping snapshot)",
+]
+
+[sources."src/multi.c"]
+sha256 = "a7c912855c0956e7b530862d353d21188b3d889b4d775aea17d050ec4bda7fff"
+lines = ["127-257"]
+notes = [
+  "execCommand (line 127): iterates c->mstate.commands[j] and calls call(c, CMD_CALL_FULL) for each",
+  "The FIFO ordering is exactly the queue submission order: j = 0, 1, …, c->mstate.count - 1",
+]
+
+[sources."src/t_stream.c"]
+sha256 = "d3d669c39a13a8914ab97ad60e850fb4f279314e4acb09573f13712ce2d3f453"
+lines = ["349-358"]
+notes = [
+  "streamNextID (lines 349–358): implements bare-* ID derivation using commandTimeSnapshot()",
+  "In EXEC, commandTimeSnapshot() returns the outer snapshot (nesting guard prevents refresh)",
+]
+
+[sources."src/networking.c"]
+sha256 = "f1f85a68dcb9c5d14bcdb84d6a30fcc3e1c0d99d81fc67c76d0ae234e0f46012"
+lines = ["1690-1760", "1850-1950"]
+notes = [
+  "processInlineBuffer (line 1690): parses inline commands terminated by \\r\\n",
+  "processMultibulkBuffer (line 1850): parses RESP2 multibulk commands (*N\\r\\n$len\\r\\n...)",
+  "Both paths produce the same argv representation; MULTI/EXEC framing is encoding-agnostic",
+]
+
+[exec_time_sharing]
+mechanism = "enterExecutionUnit nesting guard"
+effect = "All EXEC slots share one commandTimeSnapshot()"
+standalone = "Each standalone command gets its own snapshot via call() → enterExecutionUnit at nesting 0"
+implemented = true
+reason = "This tranche adds wire-level MULTI/EXEC framing over the typed ClockedExec profile"
+
+[lean]
+definitions = "Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Thms.lean"
+proofs = "Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedExec/Wire/Basic.lean"
+checks = "lake build --wfail +Silmaril.Servers.Redis.Data.Stream.Generated.ClockedExec.Wire.Checks"
+axiom_audit = "lake env lean tests/servers/redis-data/WireClockedExecGeneratedAxioms.lean"
+checked = [
+  "readMulti_iff (readMulti succeeds ↔ bytes begin with MultiFrame)",
+  "readExec_iff (readExec succeeds ↔ bytes begin with ExecFrame)",
+  "decodePrefix_iff (decodePrefix ↔ PrefixSpec: MULTI + N XADD + EXEC)",
+  "wireExecReplay_iff (end-to-end: wireExecReplay ↔ WireExecSpec)",
+  "wireExec_atomicWith (wire replay implies TypedExec.atomicWith outer EXEC step)",
+  "wireExec_fifoOrigin (wire replay yields decoded FIFO + legal BatchResult with originIndex recovery)",
+]
+witnesses = [
+  "inline bare-* two-command MULTI/EXEC: consecutive IDs at shared snapshot, suffix retained",
+  "RESP2 bare-* one-command MULTI/EXEC: correct ID and empty suffix",
+  "mixed inline/RESP2 with <ms>-* and NOMKSTREAM: clock-independent ID, null for missing key",
+  "nonempty suffix retained: bytes after EXEC are exact",
+  "rejected prefix: missing MULTI returns none",
+  "rejected prefix: bad XADD (GET inside transaction) returns none",
+  "rejected prefix: empty FIFO (MULTI immediately followed by EXEC) returns none",
+  "mismatched n: EXEC early (n=2 but 1 XADD) returns none",
+  "mismatched n: extra XADD (n=1 but 2 XADDs before EXEC) returns none",
+  "end-to-end iff at concrete trace (Iff.rfl)",
+  "TypedExec.atomicWith corollary at concrete trace (wireExec_atomicWith applied)",
+  "both-encoding same-trace: inline and RESP2 of same XADD produce same slot replies",
+  "clock-independent slot: <ms>-* batch gives same result at snapshot 0 and 999",
+]
+
+[lean.axiom_audit]
+readMulti_iff = "propext, Classical.choice, Quot.sound"
+readExec_iff = "propext, Classical.choice, Quot.sound"
+decodePrefix_iff = "propext, Classical.choice, Quot.sound"
+wireExecReplay_iff = "propext, Classical.choice, Quot.sound"
+wireExec_atomicWith = "propext, Classical.choice, Quot.sound"
+wireExec_fifoOrigin = "propext, Classical.choice, Quot.sound"
+note = "All theorems use only the standard Lean axioms. No sorry, no native_decide, no custom axioms."
+
+[runtime_probes]
+reference = "tests/servers/redis-data/probe_stream_clocked_exec_wire.py"
+docker_image = "docker.io/library/redis@sha256:29f0fcb48d8fe958e80767ca3f92d30aae798f940f257764620be3eec1b2fce5"
+run = "cd tests/servers/redis-data && python3 -B probe_stream_clocked_exec_wire.py"
+scenarios = [
+  "inline_multi_exec (inline-framed MULTI/EXEC around two bare-* XADD: shared ms, both seq 0)",
+  "resp2_multi_exec (RESP2-framed MULTI/EXEC around one bare-* XADD)",
+  "mixed_framing (RESP2 MULTI + inline XADD + inline EXEC: interoperability)",
+  "nomkstream_wire (NOMKSTREAM on missing key via wire MULTI/EXEC: null in array)",
+  "ms_star_wire (<ms>-* via wire MULTI/EXEC: uses supplied ms)",
+  "both_encoding_same_trace (inline and RESP2 same XADD: same structural result)",
+]
+observation = "New wire behavior: inline and RESP2 MULTI/EXEC framing around generated XADD commands produces encoding-agnostic results"
+
+[excluded]
+forms = [
+  "WATCH/dirty queue abort",
+  "DISCARD",
+  "queue-time admission errors (arity, ACL)",
+  "expiry integration (ClockedStore.Database)",
+  "generated trim (MAXLEN/MINID)",
+  "explicit-ID XADD inside EXEC",
+  "concurrent client interleaving across EXEC boundaries",
+  "general transaction refactor",
+  "script/EVAL atomicity",
+  "non-XADD queued commands",
+  "full connection machine (multi-client, pipeline)",
+]

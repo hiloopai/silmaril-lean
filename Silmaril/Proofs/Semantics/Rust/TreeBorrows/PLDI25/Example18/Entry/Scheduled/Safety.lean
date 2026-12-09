@@ -107,6 +107,8 @@ private theorem head_grammar {m : Model} {a b : Source.Expr} {s next : Sparse.St
           cases pureRule with
           | callPS lookup => exact call_grammar programs lookup input
           | letPS => exact let_grammar input
+          | refPS => exact input.elim
+          | casePS => exact input.elim
         | write => trivial
   · cases rule with
     | letPS => exact let_grammar input

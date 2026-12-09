@@ -1,0 +1,5 @@
+// Escapes in string literals: \t \n \r \' \" \\ \xNN and \u{...}.
+type chars = [i8];
+
+#[export = "esc"]
+fn esc() -> &chars { chars # "a\tb\nc\rd\'e\"f\\g\x41h\u{263A}"; }

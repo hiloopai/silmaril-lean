@@ -1,0 +1,128 @@
+release = "8.12.0"
+commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+reference = "docs/projects/redis-c1/reference.json"
+scope = "typed-exec-replay"
+extends = "docs/projects/redis-c1/experimental/stream-clocked-replay.toml"
+observation = [
+  "shared commandTimeSnapshot() across all EXEC FIFO slots (enterExecutionUnit nesting guard)",
+  "nonempty FIFO batch of Generated.Command family (bare-*, <ms>-*, optional NOMKSTREAM)",
+  "one atomic batch with one explicit UInt64 snapshot replicated to all slots",
+  "inner command errors preserved as replies, batch continues",
+  "queued origin (FIFO index) distinguished from execution time (shared snapshot)",
+  "reuses ClockedReplay.replayTrace with uniform sharedTrace; bridge proves ExecResult ↔ TypedExec.atomicWith outer EXEC step",
+  "executable runner iff clean FIFO relational result with one snapshot and exact reply list/store",
+  "origin indexing: slot position recovers queued command from operation request",
+  "clock erasure for clock-insensitive batches (ms-* only: shared snapshot irrelevant)",
+  "counterexample: two independently assigned slot times allow a result disallowed by shared-snapshot model",
+]
+
+[sources."src/server.c"]
+sha256 = "7f30ba83792e79bbb7d76a493cb33e8b4fcaa60b20add9ae5b23d7cb074fdd9e"
+lines = ["263-277", "1450-1462", "4222-4290"]
+notes = [
+  "commandTimeSnapshot() (line 263): returns server.cmd_time_snapshot, the per-command-execution cached millisecond time",
+  "enterExecutionUnit (line 1450): guards the snapshot with server.execution_nesting; only nesting 0→1 takes a new snapshot",
+  "call() (lines 4222–4290): calls enterExecutionUnit(1, call_timer) at ~line 4285 before executing the handler",
+  "Inside EXEC, outer call() transitions nesting 0→1 (taking snapshot); inner call()s transition 1→2 (skipping snapshot)",
+  "All queued XADD commands therefore share the same commandTimeSnapshot() — verified by runtime probes",
+]
+
+[sources."src/multi.c"]
+sha256 = "a7c912855c0956e7b530862d353d21188b3d889b4d775aea17d050ec4bda7fff"
+lines = ["127-257"]
+notes = [
+  "execCommand (line 127): iterates c->mstate.commands[j] and calls call(c, CMD_CALL_FULL) for each",
+  "The FIFO ordering is exactly the queue submission order: j = 0, 1, …, c->mstate.count - 1",
+  "Errors from individual handlers (e.g. WRONGTYPE) are stored in the reply array and do not abort the batch",
+]
+
+[sources."src/t_stream.c"]
+sha256 = "d3d669c39a13a8914ab97ad60e850fb4f279314e4acb09573f13712ce2d3f453"
+lines = ["349-358"]
+notes = [
+  "streamNextID (lines 349–358): implements bare-* ID derivation using commandTimeSnapshot()",
+  "In EXEC, commandTimeSnapshot() returns the outer snapshot (nesting guard prevents refresh)",
+]
+
+[exec_time_sharing]
+mechanism = "enterExecutionUnit nesting guard"
+effect = "All EXEC slots share one commandTimeSnapshot()"
+standalone = "Each standalone command gets its own snapshot via call() → enterExecutionUnit at nesting 0"
+implemented = true
+reason = "This tranche implements typed-only clean-EXEC shared-snapshot replay for Generated.Command"
+
+[exec_time_sharing.nesting_audit]
+outer_call = "call() at nesting 0 → enterExecutionUnit(1, call_timer) → nesting 0→1 → takes snapshot"
+inner_call = "call() at nesting 1 → enterExecutionUnit(1, call_timer) → nesting 1→2 → skips snapshot"
+guard = "if (server.execution_nesting == 0) { ... }"
+verified_by = "runtime probe: all bare-* IDs in one EXEC share same millisecond"
+narrowing = "The nesting audit is specific to the stream XADD path; other handlers reading commandTimeSnapshot() (e.g. expiry) also share the snapshot but are not modelled here"
+
+[lean]
+definitions = "Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/Stream/Generated/ClockedExec/Thms.lean"
+proofs = "Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedExec/Basic.lean"
+checks = "lake build --wfail +Silmaril.Servers.Redis.Data.Stream.Generated.ClockedExec.Checks"
+axiom_audit = "lake env lean --run tests/servers/redis-data/ClockedExecAxioms.lean"
+checked = [
+  "execBatch_sound (executable replay satisfies relational BatchResult)",
+  "execBatch_iff (ExecResult ↔ execResponses + execBatch store)",
+  "execResponses_length (reply count = batch length)",
+  "clockInsensitive_batch (insensitive batches: any two shared snapshots give same result)",
+  "execResult_iff_atomicWith (ExecResult ↔ TypedExec.atomicWith outer EXEC step)",
+  "originIndex_eq (general origin corollary: position i recovers batch.toList[i]?)",
+]
+witnesses = [
+  "same empty stream, sequential bare-* at one time → same-ms consecutive IDs",
+  "two bare-* at same time from empty: (t, 0) and (t, 1) via successor",
+  "two fresh different keys show same time directly: both (now, 0)",
+  "inner runtime error (WRONGTYPE) continues: error preserved, batch proceeds",
+  "error preserves store: string key survives WRONGTYPE slot",
+  "successful slot writes stream: key₂ has new entry after error on key₁",
+  "counterexample: shared model at time 5 → (5,0),(5,1); independent [5,10] → (5,0),(10,0)",
+  "counterexample IDs differ: (5,1) ≠ (10,0)",
+  "no single shared time matches independent [5,10]: time 10 → (10,0),(10,1) differs",
+  "clock erasure: ms-* batch produces same result at snapshot 0 and 999",
+  "batch clock insensitivity decidable: ms-*-only batch is insensitive",
+  "nonempty invariant: batch length > 0",
+  "response count: reply list length = batch length",
+  "origin indexing: slot position recovers queued command",
+  "origin out-of-bounds: index past batch returns none",
+  "NOMKSTREAM missing-key null in EXEC: null slot, batch continues",
+  "bridge forward: ExecResult → atomicWith at concrete batch",
+  "bridge backward: atomicWith → ExecResult at concrete batch",
+  "bridge iff: ExecResult ↔ atomicWith at concrete two-command batch",
+  "origin corollary: positions 0, 1 of sound ops = batch.toList[0]?, [1]?",
+  "origin corollary: mixed batch position 1 is cmd₂",
+  "origin corollary: out-of-bounds returns none",
+]
+
+[runtime_probes]
+reference = "tests/servers/redis-data/probe_stream_clocked_exec.py"
+docker_image = "docker.io/library/redis@sha256:29f0fcb48d8fe958e80767ca3f92d30aae798f940f257764620be3eec1b2fce5"
+run = "cd tests/servers/redis-data && python3 -B probe_stream_clocked_exec.py"
+scenarios = [
+  "shared_snapshot_bare_auto (5 bare-* to same key: all share one ms, consecutive seqs)",
+  "shared_snapshot_two_keys (bare-* to 2 keys: both (now, 0), same ms)",
+  "inner_error_continues (WRONGTYPE + ok: error preserved, batch completes)",
+  "nomkstream_in_exec (NOMKSTREAM on missing key: null, ok continues)",
+  "ms_star_in_exec (ms-* far-future seeds, bare-* compensates via successor)",
+  "deterministic_replay (3 independent trials: consistent structural pattern)",
+]
+compensation = "ms-* far-future (99999999999999) seeds stream past current time; bare-* compensates via successor; no wall-clock sleeps"
+wall_clock_observation = "shared_snapshot_bare_auto: brackets EXEC with TIME in queued commands; asserts all IDs share one ms bounded by TIME readings"
+no_sleep_proof = "Equal millis established by structural check (all ms identical) and TIME bracketing, not by assuming wall-clock scheduling delays through sleeps"
+
+[excluded]
+forms = [
+  "RESP2/inline transaction wire parser (typed-only this tranche)",
+  "queue-time admission errors (arity, ACL)",
+  "DISCARD",
+  "WATCH/dirty queue abort",
+  "expiry integration (ClockedStore.Database)",
+  "generated trim (MAXLEN/MINID)",
+  "explicit-ID XADD inside EXEC (reusable if cheap, not modelled here)",
+  "concurrent client interleaving across EXEC boundaries",
+  "general transaction refactor",
+  "script/EVAL atomicity",
+]

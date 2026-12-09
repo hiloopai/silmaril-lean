@@ -24,12 +24,13 @@ open Compile.ModuleEntry.Functions.Run
 open Core.Module.SeededCall
 
 private def inputHeap : Core.Closure.Heap :=
-  ⟨1, fun address => if address == 0 then some (.int 37) else none⟩
+  ⟨1, fun address => if address == 0 then some (.int 37) else none, [], []⟩
 
 private def checkHeap (heap : Core.Closure.Heap) (last : Int) : Bool :=
-  heap.next == 2 &&
+  heap.next == 3 &&
   (heap.contents 0).map Seeded.seededValue == some (.int 37) &&
-  (heap.contents 1).map Seeded.seededValue == some (.int last)
+  (heap.contents 1).map Seeded.seededValue == some (.int last) &&
+  heap.closureCells? ⟨2⟩ == some [⟨1⟩]
 
 private def reaches (source : Source.Module) (ordinary : Completion)
     (seeded : Except Seeded.ModuleFailure Unit) (callResult : Result) (last : Int)

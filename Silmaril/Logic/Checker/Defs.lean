@@ -6,7 +6,7 @@ public import Init
 
 namespace Silmaril.Logic
 
-universe u v
+universe u v w
 
 /-- A Boolean checker for problem-indexed evidence. Acceptance proves the
 judgment for the input problem. Rejection gives no semantic conclusion. -/
@@ -29,6 +29,20 @@ def mapSound (checker : SoundChecker Valid Evidence) (implies : ∀ p, Valid p �
     SoundChecker Other Evidence where
   check := checker.check
   sound {p e} h := implies p (checker.sound (e := e) h)
+
+/-- Check a problem of either kind with the checker for that kind. The evidence type is
+chosen by the same case split, so each side keeps its own certificate format. -/
+def sum {Left : Type u} {Right : Type v} {LeftValid : Left → Prop} {RightValid : Right → Prop}
+    {LeftEvidence : Left → Type w} {RightEvidence : Right → Type w}
+    (left : SoundChecker LeftValid LeftEvidence) (right : SoundChecker RightValid RightEvidence) :
+    SoundChecker (Sum.elim LeftValid RightValid) (Sum.elim LeftEvidence RightEvidence) where
+  check
+    | .inl p, e => left.check p e
+    | .inr q, e => right.check q e
+  sound {p e} h := by
+    cases p with
+    | inl p => exact left.sound h
+    | inr q => exact right.sound h
 
 end SoundChecker
 

@@ -1,0 +1,9 @@
+// A call_ref callee is emitted after its arguments, so it may read a non-null local an argument initializes, also in a nested call.
+type ft = fn(&ft) -> &ft;
+#[export = "f"]
+fn f(g: &ft) -> &ft {
+    let k: &ft;
+    k((k := g));
+    let m: &ft;
+    return m(g)(m := g);
+}

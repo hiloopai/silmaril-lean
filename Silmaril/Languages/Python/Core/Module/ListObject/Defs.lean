@@ -6,11 +6,13 @@ public import Silmaril.Languages.Python.Core.Module.Defs
 
 namespace Silmaril.Languages.Python.Core.Module
 
-/-- Identity within the module's list allocation table, with exact scalar contents. -/
-structure ListObject where
+/-- A list identity with exact contents in its allocation heap. -/
+structure ListObjectOf (element : Type) where
   address : Nat
-  contents : List Value
+  contents : List element
   deriving DecidableEq, Repr
+
+abbrev ListObject := ListObjectOf Value
 
 /-- Allocated lists remain available for observation in allocation order. -/
 structure ListHeap where

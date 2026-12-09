@@ -1,0 +1,5 @@
+// A described type must be declared before its descriptor.
+rec {
+    type obj_desc = describes obj { };
+    type obj = descriptor obj_desc { x: i32 };
+}

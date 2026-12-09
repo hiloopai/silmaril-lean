@@ -1,0 +1,112 @@
+release = "8.12.0"
+commit = "215f2e33da"
+reference = "docs/projects/redis-c1/reference.json"
+scope = "mixed-exec-batch"
+extends = "docs/projects/redis-c1/experimental/stream-clocked-replay-mixed.toml"
+observation = [
+  "typed nonempty mixed FIFO batch: clean EXEC over clocked bare-* XADD + nonblocking list commands on a shared Data.Store",
+  "one UInt64 command-time snapshot supplied once for the entire EXEC; generated XADD slots derive stream IDs from it; list slots ignore it",
+  "shared-snapshot semantics: matches Redis 8.12.0 enterExecutionUnit nesting guard (outer call() at nesting 0→1; inner call() for queued commands 1→2, skips snapshot)",
+  "explicit syntax guard: MixedSlot = .generated | .list; no hash, set, or nondeterministic command can appear in the FIFO",
+  "nonblocking list fragment only: ListArgv.Name covers LPUSH, LPOP, LLEN, LINDEX, LRANGE, LSET, LINSERT, LPOS, LREM, LTRIM, LPUSHX, RPUSH, RPUSHX, RPOP, LMOVE, RPOPLPUSH, LMPOP, LMOVEM; blocking commands rejected",
+  "WRONGTYPE within batch: cross-family interactions on shared store; XADD creates stream → RPUSH on same key returns WRONGTYPE and leaves store unchanged; later slots proceed normally",
+  "reverse WRONGTYPE: RPUSH creates list → XADD on same key returns WRONGTYPE",
+  "mixedExecBatch: executable sequential replay threading store through FIFO order; errors preserved as replies, do not stop batch",
+  "slotAtomic: per-slot atomic step relation from functional slotStep; both Generated.step and Data.Lists.step are total deterministic functions",
+  "BatchResult: relational spec using State.Legal (slotAtomic) + TypedExec.batchLog; batch.length = replies.length",
+  "mixedExecBatch_iff: BatchResult holds ↔ mixedExecBatch = (replies, store₁); since slotStep is total deterministic, the relational characterization uniquely determines replies and final store",
+  "mixedExecBatch_atomicWith: bridges to TypedExec.atomicWith — the FIFO is a single outer-level atomic EXEC step",
+  "mixedExecBatch_length: reply count equals batch length",
+  "clockFree_insensitive: list-only batches produce same result at any two timestamps",
+  "clock sensitivity: same batch at different timestamps produces different stream IDs (1000-0 vs 2000-0)",
+  "store threading coherence: final store has stream at s, list at q; WRONGTYPE-unchanged keys pass through",
+  "reusable relationship: standalone typed serial replay at a repeated timestamp = execution as a single externally atomic transition; not conflated with all concurrent histories",
+  "atomicWith_iff_mixedExecBatch: direct biconditional between TypedExec.atomicWith and mixedExecBatch for arbitrary replies/final store; BatchResult unfolds to the .exec branch of atomicWith",
+  "listReplay_of_framed: when wire bytes frame the batch's typed slots (FramedSlots), #9039 listReplay with List.replicate batch.length now returns the same replies, final store, and untouched suffix as mixedExecBatch; FramedSlots premise is structural (bytes decode to slots), not tautological assumption of replay success",
+  "FramedSlots: inductive witness that wire bytes encode typed slots as individual wire frames, each classified by classifyArgv; structural premise for the listReplay bridge",
+]
+
+# Source evidence: pinned at Redis commit 215f2e33da (source reading, not runtime probes)
+[sources."src/server.c"]
+sha256 = "stub"
+lines = ["1444-1458", "4222-4290"]
+kind = "source-reading"
+notes = [
+  "enterExecutionUnit (line 1450): nesting guard; outer call() takes snapshot at 0→1, inner call() for queued commands 1→2 and skips",
+  "call() (lines 4222–4290): inner dispatch for queued commands during EXEC",
+]
+
+[sources."src/multi.c"]
+sha256 = "stub"
+lines = ["127-257"]
+kind = "source-reading"
+notes = [
+  "execCommand (lines 127–257): FIFO iteration through queued commands; shared snapshot from EXEC's enterExecutionUnit",
+]
+
+[sources."src/t_stream.c"]
+sha256 = "d3d669c39a13a8914ab97ad60e850fb4f279314e4acb09573f13712ce2d3f453"
+lines = ["349-358"]
+kind = "source-reading"
+notes = [
+  "streamNextID (lines 349–358): reads commandTimeSnapshot() — the shared snapshot from EXEC",
+]
+
+[sources."src/t_list.c"]
+sha256 = "stub"
+lines = []
+kind = "source-reading"
+notes = [
+  "List commands (RPUSH, LPUSH, LLEN, LSET, etc.): type check rejects non-list values with WRONGTYPE, leaving store unchanged",
+  "List commands do not read commandTimeSnapshot() — clock-free in the mixed batch",
+]
+
+[lean]
+definitions = "Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Thms.lean"
+proofs = "Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedReplay/Mixed/Exec/Basic.lean"
+checks = "lake build --wfail +Silmaril.Servers.Redis.Data.Stream.Generated.ClockedReplay.Mixed.Exec.Checks"
+axiom_audit = "lake env lean tests/servers/redis-data/MixedExecBatchAxioms.lean"
+checked = [
+  "mixedExecBatch_length (reply count equals batch length)",
+  "mixedExecBatch_sound (executable produces BatchResult)",
+  "mixedExecBatch_atomicWith (bridges to TypedExec.atomicWith — single atomic outer EXEC step)",
+  "mixedExecBatch_iff (BatchResult ↔ executable — unique determination)",
+  "clockFree_insensitive (list-only batches insensitive to timestamp)",
+  "atomicWith_iff_mixedExecBatch (direct biconditional: atomicWith ↔ executable)",
+  "listReplay_of_framed (bridge: FramedSlots + listReplay → same replies/store as mixedExecBatch)",
+]
+witnesses = [
+  "mixed batch with WRONGTYPE: XADD→stream(1000-0), RPUSH→WRONGTYPE, RPUSH(q)→1, LLEN(q)→1",
+  "clock sensitivity: 1000 → ID 1000-0 vs 2000 → ID 2000-0",
+  "clock-free batch: list-only batch at time 0 = time 9999",
+  "store threading: stream at s, list at q, absent at other",
+  "batch length: 4 slots → 4 replies",
+  "reverse WRONGTYPE: RPUSH then XADD on same key",
+  "WRONGTYPE preserves store: store after WRONGTYPE slot = store before it",
+  "TypedExec.atomicWith bridge at concrete batch",
+  "atomicWith_iff forward/backward at concrete batch",
+]
+
+[lean.axiom_audit]
+mixedExecBatch_length = "propext, Classical.choice, Quot.sound"
+mixedExecBatch_sound = "propext, Classical.choice, Quot.sound"
+mixedExecBatch_atomicWith = "propext, Classical.choice, Quot.sound"
+mixedExecBatch_iff = "propext, Classical.choice, Quot.sound"
+clockFree_insensitive = "propext, Classical.choice, Quot.sound"
+atomicWith_iff_mixedExecBatch = "propext, Classical.choice, Quot.sound"
+listReplay_of_framed = "propext, Classical.choice, Quot.sound"
+note = "All theorems use only the standard Lean axioms. No sorry, no native_decide, no custom axioms."
+
+[excluded]
+forms = [
+  "wire RESP2/inline MULTI ... EXEC parsing (typed-only this tranche)",
+  "general dirty queues (rejected MULTI commands, queue errors)",
+  "WATCH/DISCARD/dirty CAS",
+  "full connection machinery (multi-client, pipeline)",
+  "expiry integration",
+  "nondeterministic hash/set commands (HGETALL permutation, SPOP choice)",
+  "sorted sets, bitmaps, keyspace, foundation strings in slots",
+  "transactions beyond the generated-XADD + nonblocking-list grammar",
+  "narrative documentation (Neon follow-up)",
+]
