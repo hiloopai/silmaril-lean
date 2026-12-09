@@ -41,4 +41,22 @@ def body {m n : Nat} (b : Bindings m n) (hn : Bound n) (remaining : List (Fin m)
   nativeBody hn (physical b remaining) p s
 def pending {m n : Nat} (b : Bindings m n) (hn : Bound n) (i : Fin m) (remaining : List (Fin m)) (p : Values) (s : NativeStore n) :=
   ImportFamilyNativeFinite.parked hn (b.slot i) (physical b remaining) p s
+
+/-- Concrete full-table permutation: slots 0,1,2,3 bind host tokens 1,2,3,0. -/
+def rotation : Equiv.Perm (Fin 4) :=
+  ⟨(fun j => j + 1), (fun j => j + 3), by decide, by decide⟩
+def sparse : Bindings 2 4 where
+  slot i := if i.val = 0 then 3 else 0
+  slot_injective := by decide
+  binding := rotation
+def identityBindings : Bindings 2 4 := {sparse with binding := Equiv.refl _}
+theorem fourBound : Bound 4 := by decide
+def schedule : List (Fin 2) := [0, 1, 0]
+def seed (b : Bindings 2 4) : NativeStore 4 := (prepared b fourBound schedule).store
+def first (b : Bindings 2 4) : NativeStore 4 := nativeBump (token b 0) (seed b)
+def second (b : Bindings 2 4) : NativeStore 4 := nativeBump (token b 1) (first b)
+def third (b : Bindings 2 4) : NativeStore 4 := nativeBump (token b 0) (second b)
+def word (b : Bindings 2 4) (i : Fin 2) (count : Nat) : Value :=
+  .int .i32 (BitVec.ofNat 32 (100 * (token b i).val + count))
+def raw (b : Bindings 2 4) : Values := [word b 0 0, word b 1 1, word b 0 2]
 end Silmaril.Wasm.V1.SOS.ImportBindings
