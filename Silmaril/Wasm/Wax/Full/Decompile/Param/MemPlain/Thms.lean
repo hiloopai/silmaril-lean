@@ -94,6 +94,10 @@ theorem parseString_render_memPlain (mt : Silmaril.Wasm.MemoryType) :
       relocModule Loc.dummy p = [memPlainTarget mt] :=
   Proofs.Wasm.Wax.Full.Decompile.Param.MemPlain.parseString_render_memPlain mt
 
+/-- The generated identifier used by both kinds of singleton memory field. -/
+theorem memName_zero : Convert.memName 0 = "m_0" :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.MemPlain.memName_zero
+
 open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL
 
 /-- The limit reader shared by defined and imported memories. -/
