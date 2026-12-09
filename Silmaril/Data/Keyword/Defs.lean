@@ -111,7 +111,7 @@ theorem normalizeBytes?_sensitive_eq_insensitive_of_eq {bs normalized : Bytes}
   normalizeBytes?_sensitive normalized
 
 /-- A small helper missing from this toolchain's imported list API. -/
-theorem idxOf_lt_length_of_mem {α} [BEq α] [LawfulBEq α] {x : α} :
+private theorem idxOf_lt_length_of_mem {α} [BEq α] [LawfulBEq α] {x : α} :
     ∀ {xs : List α}, x ∈ xs → List.idxOf x xs < xs.length
   | [], h => by cases h
   | y :: ys, h => by
@@ -128,7 +128,7 @@ theorem idxOf_lt_length_of_mem {α} [BEq α] [LawfulBEq α] {x : α} :
       · exact idxOf_lt_length_of_mem hmem
 
 /-- In a duplicate-free list, the canonical rank of the element at `i` is `i`. -/
-theorem idxOf_getElem_of_nodup {α} [BEq α] [LawfulBEq α] {xs : List α}
+private theorem idxOf_getElem_of_nodup {α} [BEq α] [LawfulBEq α] {xs : List α}
     (hnodup : xs.Nodup) (i : Fin xs.length) :
     List.idxOf xs[i] xs = i.val := by
   have hmem : xs[i] ∈ xs := List.getElem_mem i.isLt
