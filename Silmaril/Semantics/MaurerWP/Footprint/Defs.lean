@@ -48,4 +48,18 @@ noncomputable def least (m : Model α σ) (d : ι → Request α σ) : Model α 
 def used (d : ι → Request α σ) (a : α) : Prop :=
   ∃ i, a ∈ (d i).word
 
+/-- Enumerate visited pairs in order, up to and including the first undefined pair. -/
+def trace (m : Model α σ) : List α → σ → List (α × σ)
+  | [], _ => []
+  | a :: w, s => (a, s) :: match m a s with
+    | none => []
+    | some x => trace m w x
+
+/-- Executable footprint restriction when the index list covers the requests.
+Only pair equality is tested. Postconditions need no decision procedure. -/
+def finiteLeast [DecidableEq α] [DecidableEq σ]
+    (m : Model α σ) (d : ι → Request α σ) (indices : List ι) : Model α σ :=
+  let pairs := indices.flatMap fun i => trace m (d i).word (d i).start
+  fun a x => if (a, x) ∈ pairs then m a x else none
+
 end Silmaril.Semantics.MaurerWP

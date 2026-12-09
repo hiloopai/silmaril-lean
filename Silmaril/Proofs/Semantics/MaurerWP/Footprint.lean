@@ -109,4 +109,21 @@ theorem run_mask (m : Model α σ) (enabled : α → Prop) (w : List α) (s t : 
   · rintro ⟨r, h⟩
     exact ⟨r, fun a x v => h a ((mem_iff_visits r a).mpr ⟨x, v⟩)⟩
 
+theorem mem_trace (m : Model α σ) (w : List α) (s : σ) (a : α) (x : σ) :
+    (a, x) ∈ trace m w s ↔ Visits m w s a x := by
+  induction w generalizing s with
+  | nil => simp [trace, Visits]
+  | cons b w ih =>
+    rw [visits_cons]
+    cases e : m b s <;> simp [trace, e, ih, eq_comm]
+
+theorem finiteLeast_eq [DecidableEq α] [DecidableEq σ]
+    (m : Model α σ) (d : ι → Request α σ) (indices : List ι) (covers : ∀ i, i ∈ indices) :
+    finiteLeast m d indices = least m d := by
+  classical
+  funext a x
+  simp only [finiteLeast, List.mem_flatMap, covers, true_and, mem_trace, least, restrict,
+    footprint]
+  rfl
+
 end Silmaril.Semantics.MaurerWP.Proofs

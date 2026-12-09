@@ -132,4 +132,13 @@ theorem least_below_mask (sat : Satisfies m d) :
     Submodel (least m d) (mask m (used d)) :=
   least_below (mask_submodel m (used d)) (least_mask sat).1
 
+theorem mem_trace (m : Model α σ) (w : List α) (s : σ) (a : α) (x : σ) :
+    (a, x) ∈ trace m w s ↔ Visits m w s a x :=
+  Proofs.mem_trace m w s a x
+
+theorem finiteLeast_eq [DecidableEq α] [DecidableEq σ]
+    (m : Model α σ) (d : ι → Request α σ) (indices : List ι) (covers : ∀ i, i ∈ indices) :
+    finiteLeast m d indices = least m d :=
+  Proofs.finiteLeast_eq m d indices covers
+
 end Silmaril.Semantics.MaurerWP
