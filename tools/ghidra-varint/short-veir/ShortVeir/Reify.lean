@@ -111,6 +111,13 @@ private def quoteBlock (c : IRContext OpCode) (b : BlockPtr) : TermElabM Expr :=
     (toExpr (b.getFirstOp! c)) (toExpr (b.getNextBlock! c))
     (← Meta.mkListLit (mkConst ``OpView) ops.toList)
 
+/- Reify one edited operation for a closed negative control. -/
+elab "parse_row% " path:str ptr:num : term => do
+  let (ctx, _, _) ← IO.ofExcept (← (Veir.Input.parseSourceFile (some path.getString)
+    (allowUnregisteredDialect := false) (verifyAfterParse := true)).run)
+  let some op := readOp ctx.raw ⟨ptr.getNat⟩ | throwError "invalid test operation"
+  quoteOp op
+
 elab "parse_codec% " path:str : term => do
   let (ctx, fn, _) ← IO.ofExcept (← (Veir.Input.parseSourceFile (some path.getString)
     (allowUnregisteredDialect := false) (verifyAfterParse := true)).run)

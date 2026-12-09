@@ -115,4 +115,8 @@ theorem st8 (m : MemoryState) (p : UInt64) (v : Nat)
   rw [aligned, store_eight m p v hv hp (access obj p 8 ok)]
   rfl
 
+theorem allocation :
+    (MemoryState.empty.alloc 80 >>= fun (m,p) => m.alloc 80 >>= fun (u,q) =>
+      Interp.ok (u.objects, p.address, q.address)) = .ok (objects, 65536, 65632) := by rfl
+
 end ShortVeir
