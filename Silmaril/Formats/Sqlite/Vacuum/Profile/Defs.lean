@@ -129,6 +129,29 @@ def leafTableSlice : Profile := ⟨fun
   | .withoutRowidTables => false
   | .virtualTables => false⟩
 
+/-- A leaf-table VACUUM source profile that also admits freelist pages. This
+names the support capability needed by an out-of-place `VACUUM INTO` slice that
+compacts leaf table roots and existing freelist pages.
+
+This is still only a support profile. It does not assert the structural
+conditions such a tool must separately check: ordinary table schema only, leaf
+roots only, no overflow/interior/index pages, and live roots plus freelist pages
+accounting for every relevant page exactly once. -/
+def leafTableFreelistSlice : Profile := ⟨fun
+  | .emptyDatabase => true
+  | .initializedDatabase => true
+  | .rollbackJournalHeader => true
+  | .walHeader => false
+  | .reservedTailBytes => false
+  | .freelistPages => true
+  | .autoVacuumPointerMaps => false
+  | .trailingPhysicalPages => false
+  | .interiorTablePages => false
+  | .overflowPages => false
+  | .indexBtrees => false
+  | .withoutRowidTables => false
+  | .virtualTables => false⟩
+
 /-- The widened read-only target profile. It admits arbitrary database-file
 features at the support-lattice level; tools still need separate structural,
 logical and observation checks before publishing rebuilt bytes. -/

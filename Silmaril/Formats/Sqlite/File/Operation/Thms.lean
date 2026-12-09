@@ -30,6 +30,26 @@ theorem RebuildCertificate.preserves {observation : Type}
     certificate.outputObservation = certificate.sourceObservation :=
   certificate.verified
 
+/-- Any relational rebuild certificate carries the caller-supplied relation. -/
+theorem RebuildRelationCertificate.preserves {observation : Type}
+    {related : observation → observation → Prop}
+    (certificate : RebuildRelationCertificate observation related) :
+    related certificate.outputObservation certificate.sourceObservation :=
+  certificate.verified
+
+/-- If relational observation verification returns a certificate, that
+certificate states the caller-supplied relation between output and source
+observations. -/
+theorem verifyObservationBy_ok_preserves {observation unsupported invalid : Type}
+    {related : observation → observation → Prop} [DecidableRel related]
+    {observe : ByteSnapshot → Outcome observation unsupported invalid} {mismatch : invalid}
+    {source output : ByteSnapshot} {certificate : RebuildRelationCertificate observation related}
+    (_h : verifyObservationBy related observe mismatch source output =
+      (Outcome.ok certificate :
+        Outcome (RebuildRelationCertificate observation related) unsupported invalid)) :
+    related certificate.outputObservation certificate.sourceObservation := by
+  exact certificate.preserves
+
 /-- If observation verification returns a certificate, that certificate states
 that source and output observations are equal. -/
 theorem verifyObservation_ok_preserves {observation unsupported invalid : Type} [DecidableEq observation]
