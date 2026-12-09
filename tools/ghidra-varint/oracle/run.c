@@ -77,8 +77,9 @@ int main(void) {
         healthy();
         if (!fetched) fail("no fetch");
         printf("%" PRIu64 " %zu %zu %" PRIu64 " %" PRIu64 " %" PRIu64
-               " %" PRIu64 " %" PRIu64 "\n",
-               pc, fetched, loaded, zrip, zrsp, zrdi, zrax, (zrflags.zbits >> 6) & 1);
+               " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",
+               pc, fetched, loaded, zrip, zrsp, zrdi, zrax, (zrflags.zbits >> 6) & 1,
+               (zrflags.zbits >> 11) & 1);
         if (image[pc] == 0xc3 && fetched == 1) {
             if (loaded != 8 || zrip != target || zrsp != 16) fail("bad pop");
             model_fini();

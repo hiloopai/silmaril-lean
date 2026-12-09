@@ -139,9 +139,14 @@ def shrink(x):
     return x
 
 
+def tokens(text):
+    return (text,) if isinstance(text, str) else text
+
+
 # Primitive interface in the release's lib/sail.{h,c}. All other calls
 # must have a body in oracle.c. Arithmetic over symbols is deliberately sparse.
 DIRECT = {
+    "CONVERT_OF_sbits_fbits": lambda x, n, d: fixed(Bits(n, x), d),
     "CONVERT_OF_sbits_lbits": fixed,
     "bitvector_access": lambda b, i: subrange(b, i, i).x,
     "eq_int": eq, "eq_bool": eq,
@@ -154,6 +159,10 @@ DIRECT = {
     "INT64_C": shrink, "UINT64_C": int,
 }
 OUT = {
+    # Keep symbolic log values as typed tokens up to the output sink.
+    "string_of_lbits": lambda b: (b,),
+    "dec_str": lambda n: (n,),
+    "concat_str": lambda a, b: tokens(a) + tokens(b),
     "CONVERT_OF_lbits_sbits": fixed,
     "CONVERT_OF_sail_int_mach_int": shrink,
     "CONVERT_OF_lbits_fbits": lambda x, n, d: fixed(Bits(n, x), d),
@@ -252,6 +261,7 @@ class Model:
         self.regs = {}
         self.calls = set()
         self.reads = []
+        self.logs = []
         self.choices = 0
 
     @cache
@@ -295,6 +305,9 @@ class Model:
         if name == "sail_assert":
             require(a[0] is True, a[1])
             return 0
+        if name == "print_endline":
+            self.logs.append(a[0])
+            return 0
         if name == "oracle_read":
             addr, kind = a
             self.reads.append((kind, addr))
@@ -313,6 +326,12 @@ class Model:
         require(not name.startswith(("zx86_fault", "zx86_model_error")), name)
         require(name in self.bodies, ("unsupported call", name))
         self.calls.add(name)
+        if name == "zlog_memory_read":
+            before = self.regs.copy(), self.choices, len(self.reads), len(self.logs)
+            result = self.execute(name, a)
+            require(result == 0 and before == (
+                self.regs, self.choices, len(self.reads), len(self.logs) - 1), "log feedback")
+            return result
         return self.execute(name, a)
 
     def execute(self, name, args):

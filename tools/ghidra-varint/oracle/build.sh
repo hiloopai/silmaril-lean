@@ -32,7 +32,7 @@ z3 --version
 cd model
 # Keep rb's checks, address calculation, iteration and byte assembly.
 sed -i '/^val rb :/i val oracle_read = impure {c : "oracle_read"} : (bits(52), string) -> bits(8)' prelude.sail
-sed -i 's/= memi(phys_addr)$/= oracle_read(phys_addr, access_kind)/' prelude.sail
+sed -i 's/= memi(phys_addr)$/= { let byte = oracle_read(phys_addr, access_kind); log_memory_read(phys_addr, 1, byte); byte }/' prelude.sail
 sail -c --c-no-main -o oracle prelude.sail register_types.sail registers.sail \
   register_accessors.sail opcode_ext.sail memory_accessors.sail init.sail config.sail \
   logging.sail step.sail main.sail 2>../sail.log || { tail -30 ../sail.log; exit 1; }

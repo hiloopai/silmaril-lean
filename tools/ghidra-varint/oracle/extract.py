@@ -29,7 +29,7 @@ def logcounts(m):
     for x in range(256):
         p = Ref({}, 0)
         m.call("zlogcount_int", p, x)
-        require(m.regs == {"have_exception": False} and not m.reads and not m.choices,
+        require(m.regs == {"have_exception": False} and not m.reads and not m.logs and not m.choices,
                 "impure logcount")
         values.add(p.get())
     return sorted(values)
@@ -79,6 +79,7 @@ def replay(m, code, pc, ax, zf, count):
                 ":R": {8+i: slice_bits(8, link, 8*i).x for i in range(8)}}
     m.calls.clear()
     m.reads.clear()
+    m.logs.clear()
     m.choices = 0
     m.parity = count
     m.parity_used = False
@@ -92,6 +93,8 @@ def replay(m, code, pc, ax, zf, count):
             [(":R", a) for a in data], "unexpected fetch/data order")
     require((data == tuple(range(8, 16)) and fetch == 1 and code[pc] == 0xc3)
             if ret else not data, "unexpected memory footprint")
+    require(m.logs == [(Bits(48, pc), ": R ", Bits(52, a), " ", 1, " ", Bits(8, m.memory[k][a]))
+                       for k, a in m.reads], "unexpected log")
     flags = split(Bits(32, r["zrflags"]["zbits"]).x, 32)
     undefined = [(i, b) for i, b in enumerate(flags)
                  if isinstance(b, tuple) and b[0].startswith("undef")]
