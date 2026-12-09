@@ -90,6 +90,7 @@ CHECK_TARGETS += +Silmaril.Wasm.Execution.Core.MemoryProfile.Thms LetIterPacking
 CHECK_TARGETS += +Silmaril.Wasm.Link.Relational.Checks +Silmaril.Wasm.Link.JcoRef.Fixture.Thms
 CHECK_TARGETS += PEGIRBridgeTests PEGForwardCFGTests
 CHECK_TARGETS += DuoidalTests
+CHECK_TARGETS += +Silmaril.Semantics.MaurerExamples.Tests
 CHECK_TARGETS += BLCTuringExperiment
 CHECK_TARGETS += PeggyDialectTests
 CHECK_TARGETS += PeggyEggTests PeggySimpleValidationTests
@@ -103,6 +104,8 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.PeripheralWrite.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.PeripheralClock.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.SegmentInterval.Tests
 CHECK_TARGETS += +Silmaril.Languages.DateTime.Tests
+CHECK_TARGETS += +Silmaril.Semantics.MaurerMachine.Audits
+CHECK_TARGETS += +Silmaril.Semantics.MaurerWP.Audits
 
 CHECK_TARGETS += PeggyInstitutionTests PeggySortMapTests
 CHECK_TARGETS += PeggyEquationalTests
