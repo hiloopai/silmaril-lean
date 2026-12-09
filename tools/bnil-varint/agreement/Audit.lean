@@ -7,7 +7,7 @@ open Lean Silmaril.Machine.BNIL.Agreement
 
 run_cmd do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
-  for decl in [``exec_unique, ``execs_unique, ``length_exec_iff, ``length_execs_iff,
+  for decl in [``measured_eq_ten_iff, ``exec_unique, ``execs_unique, ``length_exec_iff, ``length_execs_iff,
       ``fixture_exec, ``fixture_execs, ``length_eq, ``put_eq, ``put_tail, ``calls, ``covered, ``fixture_calls, ``linked_slots] do
     let used ← collectAxioms decl
     logInfo m!"{decl} depends on {used}"

@@ -5,10 +5,15 @@ import Silmaril.Proofs.Machine.BNIL.Agreement.Calls
 import Silmaril.Proofs.Machine.BNIL.Agreement.Finite
 import Silmaril.Proofs.Machine.BNIL.Agreement.Length
 import Silmaril.Proofs.Machine.BNIL.Agreement.Put
+import Silmaril.Proofs.Machine.BNIL.Agreement.Top
 
 public section
 
 namespace Silmaril.Machine.BNIL.Agreement
+
+/-- The measured group count reaches ten exactly for words with their top bit set. -/
+theorem measured_eq_ten_iff (x : UInt64) : measured x = 10 ↔ 0x8000000000000000 ≤ x :=
+  Proofs.measured_eq_ten_iff x
 
 /-- Finite outcomes are deterministic even for different witness budgets. -/
 theorem exec_unique {p : Program} {l : MemoryLayout} {c : Invocation} {s : State}
