@@ -5284,8 +5284,33 @@ The continuation cannot jump back to its own label.
          a loop whose back edge carries the request `s_l(x)`, with one exit.
          `l ≤ l'` lifts natively (`loop_native`, `loop_valid`). At the body
          level `lo < hi` is strict and the back-edge/exit swap is rejected.
-         Whole-loop rejection is open: it needs an adequacy lemma for
-         `contextualLoop` in the `CObs` trace model.
+       - one-header adequacy in the `CObs` trace model
+         ([`LoopTrace`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/LoopTrace/Thms.lean)),
+         for `TSig` with any instruction model:
+         - `mem_iter_iff`: the outcomes of `Elgot.iter` in `Tagged` are exactly
+           finite step traces `LoopRuns` (exit, pending observation, or back
+           edge then a finite run, logs concatenated in order), from
+           `Tagged.mem_iter`.
+         - `loop_of`: `cfg (br 0 a) 1 [p]` denotes the entry operand followed by
+           `Elgot.iter` of the body at the unchanged ambient environment, with
+           the packet as the iterated state. It is computed from
+           `denoteSingleCfg`, `caseWithContext_inr` and `contextualLoop_of`;
+           no bridge is assumed.
+         - `loopRegion_mem_iff`: an outcome of the loop region is a pending
+           outcome of the entry operand, or an entry packet followed by
+           `LoopRuns (packetStep p ρ)`. The original exit tags and payloads are
+           kept, and the logs are concatenated.
+         - Divergence (every step takes the back edge) has no finite run and
+           hence no outcome. No cyclic completeness is claimed.
+         Whole-loop regression
+         ([`LoopTraceExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/LoopTraceExample/Thms.lean)):
+         - With the test constantly `false`, the original loop exits at once,
+           while the swapped loop takes the back edge forever with the same
+           packet and has no outcome. Hence `loop_swap_not`.
+         - With the test true only at `input 0`, `loop hi` completes
+           `s_hi(input 0) = unit`, takes one back edge and exits with `unit`.
+           `loop lo` has no outcome with that log. Hence `loop_strict`:
+           `lo < hi` is strict for whole loops.
        Operational reflection of flat RTL tables is separate work.
     Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly

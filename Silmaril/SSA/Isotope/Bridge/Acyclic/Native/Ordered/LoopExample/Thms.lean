@@ -21,12 +21,10 @@ the exit.
   swapping the back edge with the exit is not native ordered replay. These
   come from equal runs with `PreTestKTreeReqExample.exitT`/`exitS`.
 
-Not established: rejection of `loop hi ⊑ loop lo` or of the swapped loop as a
-**whole loop**. That needs the outcomes of the contextual iterate in an
-actual trace model, i.e. an adequacy lemma for `contextualLoop` in the
-Kleisli model of `CObs` (relating it to finite `Tagged` runs, `Tagged.mem_iter`,
-through the dispatcher's `caseWithContext` and `labelAppendSplit`), which is
-not available. Body-level rejection does not imply whole-loop rejection.
+Whole-loop rejection is in `LoopTraceExample` (computed in the `CObs` trace
+model by the contextual-loop adequacy lemma `loopRegion_mem_iff`):
+`loop_swap_not` and `loop_strict`. Body-level rejection alone does not imply
+whole-loop rejection.
 -/
 
 public section
