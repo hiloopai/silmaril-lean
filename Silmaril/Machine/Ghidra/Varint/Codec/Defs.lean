@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.Ghidra.Varint.Codec.Fixture
+public import Silmaril.Machine.Ghidra.Varint.Codec.Decode
 public import Silmaril.Machine.Ghidra.Varint.Codec.Run
 
 @[expose] public section
@@ -25,6 +25,11 @@ def invoke (instructions : List Instr) (entry : Entry) (l : Layout) (x : UInt64)
   unless l.valid do throw .badLayout
   let (r, final) ← execute instructions l fuel entry.pc (initial entry l x) s
   return (returned entry r, final)
+
+/-- For a supplied packet list, check the entire lift before executing. -/
+def invokeChecked (raw : List Instr) (entry : Entry) (l : Layout) (x : UInt64)
+    (s : State) (fuel : Nat := budget) : Except Fault (UInt64 × State) := do
+  invoke (← decode raw) entry l x s fuel
 
 /-- Execute sqlite3PutVarint, including its jump to putVarint64. -/
 def runPut (x : UInt64) (s : State) (l : Layout := {}) : Except Fault (UInt64 × State) :=
