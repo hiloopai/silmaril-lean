@@ -233,6 +233,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Standard.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.AddressModeDispatch.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.RecordTests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.SystemByteRead.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.EnvironmentTests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.TlbTests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.LongModeCandidate.Tests
@@ -369,6 +370,9 @@ check-source:
 	$(PYTHON) -B tests/acl2/check_object_order.py
 	$(PYTHON) -B tools/acl2-x86isa/check_environment.py --compare
 	$(PYTHON) -B tests/acl2/check_environment.py
+	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.SystemByteRead.Tests,$(CHECK_TARGETS)), \
+		$(PYTHON) -I tools/acl2-x86isa/check_rb_system_byte.py && \
+		$(PYTHON) -I tests/acl2/check_rb_system_byte.py)
 	$(PYTHON) -B tools/acl2-x86isa/check_tlb.py --compare
 	$(PYTHON) -B tests/acl2/check_tlb.py
 	$(if $(filter +Silmaril.Logic.ACL2.X86Run.Status.TlbKey.Tests,$(CHECK_TARGETS)), \
