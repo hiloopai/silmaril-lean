@@ -37,7 +37,7 @@ static void check_write(uint64_t w, sbits a, const mpz_t n) {
 
 unit __wrap_platform_write_mem_ea(int k, uint64_t w, sbits a, const mpz_t n) {
     check_write(w, a, n);
-    if (writing) fail("nested write");
+    if (writing || k != zWrite_plain) fail("unexpected write");
     writing = true;
     pending = a.bits;
     return UNIT;
@@ -45,7 +45,7 @@ unit __wrap_platform_write_mem_ea(int k, uint64_t w, sbits a, const mpz_t n) {
 
 bool __wrap_platform_write_mem(int k, uint64_t w, sbits a, const mpz_t n, lbits d) {
     check_write(w, a, n);
-    if (!writing || pending != a.bits || d.len != 8 ||
+    if (k != zWrite_plain || !writing || pending != a.bits || d.len != 8 ||
         mpz_sgn(*d.bits) < 0 || mpz_cmp_ui(*d.bits, 255) > 0) fail("write data");
     writing = false;
     ram[a.bits] = mpz_get_ui(*d.bits);
@@ -77,6 +77,7 @@ int main(void) {
     zlog_register_writes = false;
     zms_reg = zfault_reg = false;
     zmsrs.data[0] = zseg_hidden_attrs.data[1] = zctrs.data[0] = zseg_visibles.data[1] = 0;
+    zseg_visibles.data[3] = zseg_hidden_attrs.data[3] = 0;
     zinitialise_64_bit_mode(UNIT);
     zrip = get ? 272 : 192;
     zrdi = B;

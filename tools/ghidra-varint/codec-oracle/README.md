@@ -33,3 +33,25 @@ is outside this domain. Get takes 8 or 16 instructions, including
 overlong pairs. The short paths leave the scratch area untouched.
 Missing data or linkage and insufficient fuel are adapter rejections.
 These tests and artifact hashes alone give no ISA soundness theorem.
+
+## Relative theorem
+
+The [theorem header](../../../Silmaril/Machine/Ghidra/Varint/CodecOracle/Thms.lean)
+compares the actual checked p-code with the independent
+[projected oracle](../../../Silmaril/Machine/Ghidra/Varint/CodecOracle/Defs.lean).
+The kernel boundary on the oracle side is the reified specialization
+of the Sail x86 dispatcher. The Sail compiler and interpretation of its
+generated C into raw oracle rows remain outside the kernel. The
+[compression certificate](certificate.py) checks the compact snapshot
+against the full raw columns by kernel conversion. Neither a digest
+nor a successful test run supplies a semantic premise.
+
+After the external build, install pycparser 3.0 for Python 3.10+ and
+use the repository's pinned Lean version.
+
+```sh
+tools/ghidra-varint/codec-oracle/extract.sh /tmp/codec-x86
+cd tools/ghidra-varint
+lake build --wfail +Silmaril.Machine.Ghidra.Varint.CodecOracle.Thms
+lake env leanchecker --fresh Silmaril.Machine.Ghidra.Varint.CodecOracle.Thms
+```
