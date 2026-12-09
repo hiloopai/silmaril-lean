@@ -10,7 +10,7 @@ trap 'rm -rf -- "$d"' EXIT
 
 # #10177 is independent of the file-session stack. Compile its pinned module
 # only in scratch, without installing a pager in this checkout.
-rev=7030467cd65fc548570c8766da58145e529cdee4
+rev=49f5f2676ed512939a4872e86020110c288fd9e8
 path=Silmaril/Formats/Sqlite/BTree/Rowid/Defs.lean
 if git cat-file -e "$rev:$path" 2>/dev/null; then
   git show "$rev:$path" > "$d/Physical.lean"
@@ -73,12 +73,22 @@ CREATE TABLE big(label TEXT,bytes BLOB);
 WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<500)
   INSERT INTO big SELECT 'entry-'||i, zeroblob(CASE WHEN i=500 THEN 9000 ELSE 1 END) FROM n;
 SQL
-  sha256sum "$db" > "$d/hash"
+  clean="$d/clean-$enc.db"
+  sql "$clean" "PRAGMA page_size=$size; PRAGMA encoding='$enc'; CREATE TABLE items(id INTEGER PRIMARY KEY, label TEXT COLLATE NOCASE UNIQUE, n NUMERIC);"
+  sql "$clean" <<'SQL'
+CREATE TABLE other(x);
+CREATE INDEX by_n ON items(n);
+CREATE VIEW visible AS SELECT * FROM items;
+INSERT INTO items VALUES(-4,'Ab','007');
+ALTER TABLE items ADD COLUMN score REAL DEFAULT -3;
+SQL
+  sha256sum "$db" "$clean" > "$d/hash"
+  test "$(sql -readonly "$clean" 'PRAGMA integrity_check;')" = ok
   test "$(sql -readonly "$db" 'PRAGMA integrity_check;')" = ok
   sql -readonly -quote -header "$db" < "$d/query.sql" > "$d/expected"
   LEAN_PATH="$d" "$lake" env lean "${opts[@]}" --run tests/formats/sqlite-immutable/Check.lean \
-    "$db" "$d/query.sql" > "$d/actual" || { cat "$d/actual"; exit 1; }
+    "$db" "$d/query.sql" "$clean" > "$d/actual" || { cat "$d/actual"; exit 1; }
   diff -u "$d/expected" "$d/actual"
   sha256sum -c --quiet "$d/hash"
-  echo "SQLite 3.54.1 matched $size-byte $enc catalog and queries. Input unchanged."
+  echo "SQLite 3.54.1 matched $size-byte $enc catalog and queries. Logical roots checked. Both inputs unchanged."
 done

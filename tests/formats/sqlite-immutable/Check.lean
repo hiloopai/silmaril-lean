@@ -58,10 +58,39 @@ private def checkCatalog (image : File.Image) : Except String Unit := do
   for bad in [[(key, record), (key, record)], [(0, record), (1, record)], [(1, record), (0, record)]] do
     if (fromRows bad).isOk then throw "accepted duplicate or unordered catalog"
 
+private def fromBytes (bytes : Silmaril.Formats.Bytes) :
+    Except String (ImmutableSnapshot Rowid.Cursor) :=
+  ImmutableSnapshot.ofBytes bytes (fun img root => Rowid.openCursor img root) Rowid.Cursor.next
+
+private def checkMaterialized (bytes : Silmaril.Formats.Bytes) : Except String Unit := do
+  if (fromBytes (.ofList [])).isOk then throw "accepted uninitialized bytes"
+  let s ← fromBytes bytes
+  let db ← s.materialize
+  let [a, b] := db.tables | throw "expected both logical tables"
+  unless a.table.name == "items" && b.table.name == "other" && db.schema.length == 5 do
+    throw "lost table or schema metadata"
+  let [id, label, num, score] := a.info | throw "wrong metadata width"
+  unless id.affinity == .integer && label.affinity == .text && label.collation == "NOCASE" &&
+      num.affinity == .numeric && score.affinity == .real && score.defaultValue == .integer (-3) do
+    throw "incorrect affinity, collation or default"
+  let expected := [(-4, [Value.integer (-4), .text "Ab", .integer 7, .real (-3.0 : Float).toBits])]
+  unless a.rows == expected && (← s.readTable "ITEMS").rows == expected && b.rows.isEmpty do
+    throw "incorrect normalized logical rows"
+  let some schema := db.database 0 1 | throw "missing schema root"
+  unless schema.entries == db.schema do throw "VM schema disagrees"
+  for t in db.tables do
+    let some rt := db.database 0 t.table.root | throw "missing table root"
+    unless rt.entries == t.rows && rt.get (-4) == (t.rows.head?.map Prod.snd) do
+      throw "VM table disagrees"
+  if (db.database 1 1).isSome || (db.database 0 3).isSome then throw "unexpected VM root"
+
 public def main (args : List String) : IO Unit := do
-  let [db, script] := args | throw (IO.userError "expected database and SELECT script")
+  let [db, script, clean] := args | throw (IO.userError "expected two databases and SELECT script")
+  IO.ofExcept (checkMaterialized ⟨← IO.FS.readBinFile clean⟩)
   let some image := File.parse? ⟨← IO.FS.readBinFile db⟩ | throw (IO.userError "invalid image")
   let s ← IO.ofExcept (readSnapshot image)
+  let .error msg := s.materialize | throw (IO.userError "omitted unsupported table")
+  unless msg.contains "unsupported table shadow" do throw (IO.userError msg)
   IO.ofExcept invalidSlots
   IO.ofExcept (checkCatalog image)
   for sql in ["CREATE TABLE t(x TEXT)", "DROP TABLE Items", "INSERT INTO Items VALUES(1)",

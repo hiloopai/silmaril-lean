@@ -57,11 +57,64 @@ in that scan fail the query. Text must decode in the header encoding.
   foreign keys, CHECK, virtual and WITHOUT ROWID tables. Views, triggers and
   indexes remain catalog metadata. Index contents are never scanned.
 
+## Boundary for logical proofs
+
+Import [SqliteSession.LogicalCatalog](../../../tools/sqlite-lean/SqliteSession/LogicalCatalog.lean)
+to work on finite data without a cursor. Import `SqliteSession.ImmutableSnapshot`
+for the connection to bytes. The complete catalog check is
+
+```lean
+def checkedCatalog (bytes : Silmaril.Formats.Bytes) : Except String LogicalCatalog := do
+  let snapshot ← ImmutableSnapshot.ofBytes bytes
+    (fun img root => Rowid.openCursor img root) Rowid.Cursor.next
+  snapshot.materialize
+```
+
+Use `checkedCatalog bytes = .ok db` as the success hypothesis. To keep the
+intermediate witness, retain the following equalities separately.
+
+| Evidence | Meaning |
+| --- | --- |
+| `File.parse? bytes = some image` | Header and page bounds passed. `ImmutableSnapshot.ofBytes_eq_ofImage` rewrites the bytes opener to the image opener with the same cursor operations. |
+| `ImmutableSnapshot.ofImage image (start image) next = .ok s` | The schema scan finished and passed the catalog checks. No user root has been checked yet. |
+| `s.readTable name = .ok t` | This name resolves to a fully decoded `LogicalTable`. `ImmutableSnapshot.query_of_readTable` reduces the adapter SELECT to `t.select columns test order`. |
+| `s.materialize = .ok db` | Every table decoded. `db.schema` retains every schema row and `db.tables` contains the table observations in schema order. One unsupported table fails this check, even if another named read succeeded. |
+| `db.rootRows t.table.root = some t.rows` | `LogicalCatalog.database_of_rootRows` gives `db.database 0 t.table.root = some (ReadModel.ofList t.rows)` for the read-only VDBE. |
+
+The logical structures are constructible data. Retain the successes needed
+for the theorem, including the root correspondence when moving from a named
+read to the VM. No equality between an arbitrary logical catalog and file
+contents follows from the types alone.
+
+### Assumptions for lifting a logical SELECT
+
+- **Source and coverage.** Supply a stable, clean image and a faithful opener
+  and step function for that image. A successful cursor must enumerate every
+  record of its root exactly once, through EOF. The adapter checks signed key
+  order but cannot detect an omitted record in an abstract cursor. File-wide
+  integrity, index consistency and recovery are separate obligations.
+- **Storage and affinity.** `t.rows` is a `List (Int × List Value)` with
+  signed 64-bit rowids and declaration-order values. Each `Value` retains
+  its storage class, including binary64 bits and distinct TEXT, BLOB and NULL.
+  Use `t.table.columns` for names and alias flags and `t.info` for resolved
+  affinity, collation name and missing-slot default. The default precedes
+  compact REAL conversion. Do not infer homogeneous storage from affinity or
+  assume that STRICT or other constraints have been revalidated.
+- **Comparisons.** The adapter compares integer keys only. Unspecified column
+  collations are BINARY. Explicit names such as NOCASE are retained. A proof
+  using non-key comparisons needs matching affinity conversions, text encoding,
+  collation implementations and NULL semantics.
+- **Observation.** Keep duplicate rows and ordered column labels. This reader
+  scans in ascending signed rowid order and reverses for descending key order.
+  Use bag equality for SQL without a promised order unless the theorem fixes
+  the same scan. Keep errors distinct from empty answers. The boundary lemmas
+  do not establish equivalence to a SQL compiler or arbitrary SQLite queries.
+
 ## Reproduce
 
 On Linux x86-64 run `tests/formats/sqlite-immutable/run.sh` from the repository
 root. The regression compiles the cursor at
-[`7030467cd6`](https://github.com/hiloopai/silmaril-lean/commit/7030467cd65fc548570c8766da58145e529cdee4)
+[`49f5f2676e`](https://github.com/hiloopai/silmaril-lean/commit/49f5f2676ed512939a4872e86020110c288fd9e8)
 as a scratch module. A shallow checkout needs fetch access to that commit on
 `origin`. The production adapter has no dependency on this separate branch.
 
@@ -71,4 +124,6 @@ rechecks input hashes. It covers UTF-8, UTF-16LE and UTF-16BE, schema gaps,
 automatic and explicit indexes, sqlite_sequence, ALTER TABLE, signed rowids,
 mixed storage classes, an interior tree and overflow. It also exercises query
 refusals, malformed alias slots, duplicate catalog entries and a late cursor
-failure after an early key match.
+failure after an early key match. A second image per encoding checks complete
+materialization, including an empty table, explicit NOCASE metadata, schema
+and VM lookups. The mixed-schema image must refuse complete materialization.
