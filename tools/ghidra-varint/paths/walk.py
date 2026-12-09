@@ -3,6 +3,9 @@
 import z3 as z
 
 X = z.BitVec("x", 64)
+ENTRY_PC = {"put": 192, "helper": 0, "get": 272, "length": 0}
+LENGTH_FUEL, CODEC_FUEL = 32, 133
+IMAGE_SIZE = 80
 BUFFER, RESULT, RSP = 16, 32, 64
 SCRATCH = RSP - 10
 REGIONS = [("buffer", BUFFER, 9), ("result", RESULT, 8), ("scratch", SCRATCH, 10)]
@@ -112,7 +115,7 @@ class Walk:
         self.seed = witness(seed)
         self.guards = []
         self.addresses = []
-        self.cells = [None] * 80
+        self.cells = [None] * IMAGE_SIZE
         self.events = []
 
     def snapshot(self):
@@ -175,8 +178,10 @@ class Walk:
         self.events.append([kind, tags[0], addr, size, value])
         return value
 
-    def run(self, packets, pc, fuel, entry):
+    def run(self, packets, entry):
         length = entry == "length"
+        pc = ENTRY_PC[entry]
+        fuel = LENGTH_FUEL if length else CODEC_FUEL
         self.regs = {r: bv(0, 8) for r in ("CF", "OF", "SF", "ZF", "PF")}
         self.regs.update(RAX=bv(0, 64), RDI=X)
         if not length:
@@ -216,8 +221,8 @@ class Walk:
         raise ValueError(f"{entry} exhausted fuel at PC {pc}")
 
     def replay(self, codec, length, helper):
-        put = self.run(codec, 0 if helper else 192, 133, "helper" if helper else "put")
+        put = self.run(codec, "helper" if helper else "put")
         after_put = self.snapshot()
-        get = self.run(codec, 272, 133, "get")
-        count = self.run(length, 0, 32, "length")
+        get = self.run(codec, "get")
+        count = self.run(length, "length")
         return {"returns": [put, get, count], "put": after_put, "final": self.snapshot()}

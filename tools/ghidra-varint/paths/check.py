@@ -8,7 +8,10 @@ import subprocess
 
 import z3 as z
 
-from walk import BUFFER, RESULT, RSP, SCRATCH, X, Walk, bv, byte, require, witness
+from walk import (
+    BUFFER, CODEC_FUEL, ENTRY_PC, IMAGE_SIZE, LENGTH_FUEL, RESULT, RSP, SCRATCH,
+    X, Walk, bv, byte, require, witness,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 # SHA-256 of the entire exported packet arrays in compact JSON, including padding.
@@ -32,8 +35,11 @@ def export():
         raise RuntimeError(run.stdout)
     data = json.loads(run.stdout)
     for key, want in {
-        "bands": BANDS, "layout": [BUFFER, RESULT, RSP], "entries": [192, 0, 272],
-        "budgets": [32, 133], "initial": Walk(0).snapshot(),
+        "bands": BANDS,
+        "layout": [BUFFER, RESULT, RSP],
+        "entries": [ENTRY_PC[k] for k in ("put", "helper", "get")],
+        "budgets": [LENGTH_FUEL, CODEC_FUEL],
+        "initial": Walk(0).snapshot(),
     }.items():
         require(data[key] == want, f"unexpected {key}")
     for name, pin in PINS.items():
@@ -52,7 +58,7 @@ def expected(count, helper):
     wire = [z.Concat(bv(1, 1), z.Extract(i + 6, i, X))
             for i in reversed(range(tail, tail + 7 * (n - 1), 7))]
     wire.append(z.ZeroExt(8 - tail, z.Extract(tail - 1, 0, X)))
-    cells = [None] * 80
+    cells = [None] * IMAGE_SIZE
     cells[BUFFER:BUFFER + n] = wire
     writes = [["store", "buffer", BUFFER + i, 1, b] for i, b in enumerate(wire)]
     if n == 9 or (not helper and n <= 2):
@@ -186,7 +192,9 @@ def controls(data, queries):
         bad = violations(walk, got, expected(count, helper))
         label = f"PC {pc} {kind}"
         queries.check(label + " detected", z.And(within, bad[kind]), z.sat)
-        queries.check(label + " exact trigger", z.And(within, z.Xor(bad[kind], trigger)), z.unsat)
+        # Require exactly the intended violation on the low endpoint's path.
+        wrong = [z.Xor(bad[kind], trigger)] + [v for k, v in bad.items() if k != kind]
+        queries.check(label + " exact trigger", z.And(within, z.Or(wrong)), z.unsat)
         # The edit evades the three ordinary witnesses in its band.
         for seed in endpoints(lo, hi):
             sample = next(s for s in data["samples"] if s["helper"] == helper and s["word"] == seed)
@@ -196,8 +204,28 @@ def controls(data, queries):
             actual = Walk(word)
             result = actual.replay(code, data["length"], helper)
             compare(edit[name], helper, word, actual, result)
-        require(edit["changed"] != edit["original"], label)
+        before, after = edit["original"], edit["changed"]
+        require(before != after and before["returns"] == after["returns"], label)
+        if pc == 59:
+            # This control is invisible to a caller-byte or return-only comparison.
+            for stage in ("put", "final"):
+                require(before[stage]["bytes"] == after[stage]["bytes"], label)
+                require(before[stage]["events"] != after[stage]["events"], label)
         print(f"{label} control detected and replayed in Lean at {word}")
+
+
+def observation_controls(data, queries):
+    # Corrupt only the specification. Can any two-byte helper run still match?
+    lo, hi = BANDS[1]
+    got = Walk(lo).replay(data["codec"], data["length"], True)
+    reordered = expected(2, True)
+    reads = reordered["final"]["events"]
+    reads[-3], reads[-2] = reads[-2], reads[-3]
+    initialized = expected(2, True)
+    initialized["put"]["bytes"][BUFFER + 2] = bv(0, 8)
+    for label, spec in [("swapped get reads", reordered), ("unwritten zero", initialized)]:
+        same = z.Not(z.Or(list(differences(got, spec))))
+        queries.check(label, z.And(band(lo, hi), same), z.unsat)
 
 
 def main():
@@ -208,6 +236,7 @@ def main():
     queries = Queries()
     paths(data, queries)
     controls(data, queries)
+    observation_controls(data, queries)
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
         (args.out / "replay.smt2").write_text("".join(queries.script))
