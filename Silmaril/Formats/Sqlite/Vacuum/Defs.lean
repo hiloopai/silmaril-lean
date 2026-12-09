@@ -2,15 +2,18 @@ module
 
 public import Silmaril.Formats.Sqlite.File.Defs
 public import Silmaril.Formats.Sqlite.Record.Defs
+public import Silmaril.Formats.Sqlite.Record.Write.Defs
 public import Silmaril.Formats.Sqlite.Varint.Defs
 
 /-! # Native SQLite VACUUM slice
 
 This module implements a deliberately small, executable `VACUUM INTO` core. It
 is not a general SQLite engine. It accepts a clean main-database snapshot whose
-schema and every user table fit in single table-leaf b-trees without overflow,
-freelist pages, auto-vacuum pointer maps, WAL, indices, triggers, views or
-WITHOUT ROWID tables. The rebuild repacks the admitted table leaves and verifies
+schema and every user table fit in single table-leaf b-trees without overflow.
+Rollback-mode freelist trunks and leaves are admitted only when their accounting
+covers every non-root page; the rebuild drops them and remaps roots densely.
+Auto-vacuum pointer maps, WAL, indices, triggers, views or WITHOUT ROWID tables
+are refused. The rebuild repacks the admitted table leaves and verifies
 that the decoded logical observation at this boundary is unchanged before it
 returns bytes to the CLI.
 -/
@@ -170,16 +173,16 @@ def supportedRootPages (rows : List SchemaRow) : Except Error (List Nat) := do
     require (!row.sql.contains "VIRTUAL") (.unsupported s!"virtual table {row.name} is not admitted")
     pure row.rootPage
 
-def contiguous (roots : List Nat) : Bool :=
-  roots.mergeSort (fun a b => decide (a ≤ b)) == ((List.range roots.length).map (fun i => i + 2))
+def disjoint (left right : List Nat) : Bool :=
+  left.all fun value => !right.contains value
+
+def compactRoot (index : Nat) : Nat := index + 2
 
 def noSideEffectsHeader (image : File.Image) : Except Error Unit := do
   require (image.header.writeVersion == 1 && image.header.readVersion == 1)
     (.unsupported "WAL-mode or non-rollback journal headers are refused")
   require (image.header.reserved == 0) (.unsupported "reserved page bytes are refused")
   require (!image.header.autoVacuum) (.unsupported "auto_vacuum pointer-map databases are refused")
-  require (image.header.freelistTrunk == 0 && image.header.freelistCount == 0)
-    (.unsupported "freelist-page compaction is not implemented in this slice")
   require (image.header.encoding == .utf8) (.unsupported "only UTF-8 text encoding is admitted")
   require (image.header.schemaFormat == 4) (.unsupported "only schema format 4 is admitted")
   require (image.pageCount == image.physicalPageCount) (.unsupported "trailing physical pages are refused")
@@ -192,17 +195,23 @@ def decodeSupported (source : Bytes) : Except Error Supported := do
   let schemaRows ← schemaPage.cells.mapM fun cell =>
     fromOption (.unsupported "sqlite_schema contains a row outside the admitted five-column table shape") (schemaRow? cell)
   let roots ← supportedRootPages schemaRows
+  let freelist ← fromOption (.unsupported "invalid freelist ownership/accounting") (File.freelist? image)
+  let freePages := freelist.trunks ++ freelist.leaves
   require (decide roots.Nodup) (.unsupported "duplicate table root pages are refused")
-  require (contiguous roots) (.unsupported "table roots must be exactly pages 2..N in this first slice")
-  require (image.pageCount == roots.length + 1) (.unsupported "non-root pages, indexes, freelist or overflow pages are refused")
+  require (disjoint roots freePages) (.unsupported "table root page is also on the freelist")
+  let owned := roots ++ freePages
+  require (decide owned.Nodup) (.unsupported "duplicate owned page in roots/freelist")
+  require (owned.length == image.pageCount - 1)
+    (.unsupported "every non-schema page must be either an admitted table root or a freelist page")
   let pages ← roots.mapM (readTablePage image)
   pure ⟨image, headerPrefix, schemaRows, pages⟩
 
 def Supported.observation (db : Supported) : Observation :=
-  { schema := db.schemaRows.map fun row => (row.rowid, row.type, row.name, row.tableName, row.rootPage, row.sql)
-    tables := db.pages.map fun page =>
-      { rootPage := page.number
-        rows := page.cells.map fun cell => (cell.rowid, cell.values) } }
+  { schema := (db.schemaRows.zipIdx.map fun (row, index) =>
+      (row.rowid, row.type, row.name, row.tableName, compactRoot index, row.sql))
+    tables := (db.pages.zipIdx.map fun (page, index) =>
+      { rootPage := compactRoot index
+        rows := page.cells.map fun cell => (cell.rowid, cell.values) }) }
 
 def tableCellBytes (cell : TableCell) : List UInt8 :=
   let data := (Varint.encode (UInt64.ofNat cell.payload.length)).toList ++
@@ -221,18 +230,24 @@ def layoutTablePage (pageSize number : Nat) (leading : List UInt8) (cells : List
   else
     throw (.pageFull number)
 
+def compactSchemaCell (row : SchemaRow) (rootPage : Nat) : Except Error TableCell := do
+  let payload ← fromOption (.unsupported s!"schema row too large after root remap: {row.name}")
+    (Record.Write.local? [.text row.type, .text row.name, .text row.tableName,
+      .integer (Int64.ofInt rootPage), .text row.sql])
+  pure { rowid := row.rowid, payload := Bytes.ofList payload, values := [] }
+
 def normalizedHeader (db : Supported) : List UInt8 :=
   let header := db.headerPrefix.toList
-  let header := writeAt 28 4 db.image.pageCount header
+  let header := writeAt 28 4 (db.pages.length + 1) header
   let header := writeAt 32 4 0 header
   let header := writeAt 36 4 0 header
   let header := writeAt 92 4 db.image.header.changeCounter header
   header
 
 def encodeSupported (db : Supported) : Except Error Bytes := do
-  let schema ← layoutTablePage db.image.header.pageSize 1 (normalizedHeader db) (db.schemaRows.map fun row =>
-    { rowid := row.rowid, payload := row.payload, values := [] })
-  let pages ← db.pages.mapM fun page => layoutTablePage db.image.header.pageSize page.number [] page.cells
+  let schemaCells ← db.schemaRows.zipIdx.mapM fun (row, index) => compactSchemaCell row (compactRoot index)
+  let schema ← layoutTablePage db.image.header.pageSize 1 (normalizedHeader db) schemaCells
+  let pages ← db.pages.zipIdx.mapM fun (page, index) => layoutTablePage db.image.header.pageSize (compactRoot index) [] page.cells
   pure (Bytes.ofList (schema ++ pages.flatten))
 
 def compactInto (source : Bytes) : Except Error Result := do

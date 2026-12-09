@@ -39,6 +39,7 @@ observe() {
 .mode quote
 PRAGMA integrity_check;
 PRAGMA page_size;
+PRAGMA page_count;
 PRAGMA auto_vacuum;
 PRAGMA freelist_count;
 SELECT type,name,tbl_name,rootpage,sql FROM sqlite_schema ORDER BY rowid;
@@ -56,6 +57,57 @@ printf 'source_sha256_after=%s\n' "$after_hash" >> "$scratch/source-hashes.txt"
 [[ "$before_hash" == "$after_hash" ]] || { echo "source mutated" >&2; cat "$scratch/source-hashes.txt" >&2; exit 1; }
 observe "$src" > "$scratch/source-after.obs"
 diff -u "$scratch/source-before.obs" "$scratch/source-after.obs"
+
+freelist_src="$scratch/freelist-source.db"
+freelist_lean="$scratch/freelist-lean.db"
+freelist_native="$scratch/freelist-native.db"
+"$shell" "$freelist_src" >/dev/null <<'SQL'
+PRAGMA page_size=512;
+PRAGMA journal_mode=DELETE;
+CREATE TABLE dropped(id INTEGER PRIMARY KEY, x INTEGER);
+INSERT INTO dropped VALUES (1, 10);
+CREATE TABLE t(id INTEGER PRIMARY KEY, n INTEGER, txt TEXT, blob BLOB, r REAL, z);
+INSERT INTO t VALUES (1, 7, 'alpha', X'00017F', 1.5, NULL);
+INSERT INTO t VALUES (3, 9223372036854775807, 'live', X'', 0.0, 'tail');
+DROP TABLE dropped;
+SQL
+freelist_source_pages=$("$shell" -batch -readonly "$freelist_src" 'PRAGMA page_count;')
+freelist_source_free=$("$shell" -batch -readonly "$freelist_src" 'PRAGMA freelist_count;')
+[[ "$freelist_source_pages" -gt 2 ]] || { echo "freelist fixture did not retain extra pages" >&2; exit 1; }
+[[ "$freelist_source_free" -gt 0 ]] || { echo "freelist fixture did not expose freelist pages" >&2; exit 1; }
+"$lean_exe" into "$freelist_src" "$freelist_lean" >/dev/null
+"$shell" "$freelist_src" "VACUUM INTO '$freelist_native';"
+observe "$freelist_lean" > "$scratch/freelist-lean.obs"
+observe "$freelist_native" > "$scratch/freelist-native.obs"
+diff -u "$scratch/freelist-native.obs" "$scratch/freelist-lean.obs"
+freelist_lean_pages=$("$shell" -batch -readonly "$freelist_lean" 'PRAGMA page_count;')
+freelist_lean_free=$("$shell" -batch -readonly "$freelist_lean" 'PRAGMA freelist_count;')
+[[ "$freelist_lean_pages" -lt "$freelist_source_pages" ]] || { echo "Lean freelist fixture was not compacted" >&2; exit 1; }
+[[ "$freelist_lean_free" == "0" ]] || { echo "Lean output retained freelist pages" >&2; exit 1; }
+freelist_inplace="$scratch/freelist-inplace.db"
+cp "$freelist_src" "$freelist_inplace"
+freelist_inplace_before=$(sha256sum "$freelist_inplace" | awk '{print $1}')
+"$lean_exe" in-place "$freelist_inplace" >/dev/null
+freelist_inplace_after=$(sha256sum "$freelist_inplace" | awk '{print $1}')
+printf 'freelist_inplace_sha256_before=%s\nfreelist_inplace_sha256_after=%s\n' \
+  "$freelist_inplace_before" "$freelist_inplace_after" >> "$scratch/source-hashes.txt"
+[[ "$freelist_inplace_before" != "$freelist_inplace_after" ]] || { echo "Lean in-place freelist fixture was not compacted" >&2; cat "$scratch/source-hashes.txt" >&2; exit 1; }
+observe "$freelist_inplace" > "$scratch/freelist-inplace.obs"
+diff -u "$scratch/freelist-native.obs" "$scratch/freelist-inplace.obs"
+corrupt_freelist="$scratch/corrupt-freelist.db"
+cp "$freelist_src" "$corrupt_freelist"
+python3 - "$corrupt_freelist" <<'PY'
+import sys
+p=sys.argv[1]
+b=bytearray(open(p,'rb').read())
+b[36:40]=(0).to_bytes(4,'big')
+open(p,'wb').write(b)
+PY
+if "$lean_exe" into "$corrupt_freelist" "$scratch/corrupt-freelist-out.db" >"$scratch/corrupt-freelist.out" 2>"$scratch/corrupt-freelist.err"; then
+  echo "corrupt freelist fixture unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -Eq "invalid freelist|every non-schema page" "$scratch/corrupt-freelist.err"
 
 "$shell" "$src" "VACUUM INTO '$native_out';"
 

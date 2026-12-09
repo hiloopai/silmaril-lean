@@ -1,8 +1,9 @@
-# SQLite VACUUM INTO slice
+# SQLite VACUUM INTO and bounded in-place slice
 
-This page records the first native Lean `VACUUM INTO` executable slice. It is a
-small file-format rebuild, not a general SQLite runtime or a wrapper around the
-SQLite library.
+This page records the first native Lean SQLite `VACUUM` executable slice:
+`VACUUM INTO` plus a bounded in-place variant that reuses the landed native file
+publication protocol. It is a small file-format rebuild, not a general SQLite
+runtime or a wrapper around the SQLite library.
 
 ## Upstream contract checked for this slice
 
@@ -62,6 +63,8 @@ Early handoff / ownership:
   `tests/formats/sqlite-vacuum/run.sh` as a differential oracle compiled from
   the pinned amalgamation.
 
+## CLI supported and refused options
+
 The CLI modes are intentionally separate:
 
 ```text
@@ -70,10 +73,25 @@ sqlite_vacuum_lean check SOURCE
 sqlite_vacuum_lean in-place SOURCE
 ```
 
-`into` refuses URI filenames, source/destination aliases, sidecars next to the
-source, and non-empty existing destinations. Existing empty destinations are
-only used when `--allow-empty-existing` is present, so the SQLite empty-existing
-case is explicit and not a silent overwrite.
+Supported:
+
+- `sqlite_vacuum_lean into SOURCE DEST` for a new destination.
+- `sqlite_vacuum_lean into --allow-empty-existing SOURCE DEST` for SQLite's
+  empty-existing `INTO` case, made explicit.
+- `sqlite_vacuum_lean check SOURCE` to run the same source admission without
+  publishing.
+- `sqlite_vacuum_lean in-place SOURCE` for the bounded source-replacement path
+  described below.
+
+Refused:
+
+- schema names / attached databases (`VACUUM aux`), because this CLI has one
+  main database file argument;
+- SQLite URI filenames (`file:...`) and VFS/query options;
+- non-empty `INTO` destinations and source/destination aliases;
+- existing empty destinations unless `--allow-empty-existing` is supplied;
+- WAL or sidecar state; the input must be a clean rollback-mode snapshot;
+- unsupported database profiles listed in the admitted-slice section below.
 
 `in-place` has a single source path and no destination path. It is admitted only
 through `SqliteSession.SnapshotFile.connect`: Linux only; no `..`, colon,
@@ -95,20 +113,24 @@ A source database is admitted only when all of the following hold:
   concurrent connection model;
 - clean rollback-mode header (`readVersion = writeVersion = 1`) and no
   `-journal`, `-wal`, or `-shm` sidecars;
-- no auto-vacuum pointer maps, no freelist pages, no reserved page bytes, no
-  trailing physical pages, UTF-8 text encoding, schema format 4;
+- no auto-vacuum pointer maps, no reserved page bytes, no trailing physical
+  pages, UTF-8 text encoding, schema format 4;
+- rollback-mode freelist trunks and leaves are accepted only when the parsed
+  freelist ownership/accounting is valid and, together with the admitted table
+  roots, accounts for every non-schema page exactly once;
 - page size is whatever the parsed file header admits, but every b-tree in the
   supported observation is a single table-leaf page with no overflow;
-- `sqlite_schema` contains only ordinary table rows, each with a root page in the
-  contiguous range `2..N`; no indexes, views, triggers, virtual tables, system
-  tables, or `WITHOUT ROWID` tables;
+- `sqlite_schema` contains only ordinary table rows; no indexes, views,
+  triggers, virtual tables, system tables, or `WITHOUT ROWID` tables;
 - table-leaf cells decode as UTF-8 records using the existing record decoder,
   have non-overlapping local payloads, and appear in strictly increasing rowid
   order.
 
 Within this slice the rebuild packs each admitted table leaf from decoded rowid
-and payload bytes. It preserves explicit rowids, schema rows, decoded storage
-classes and table observations at the boundary checked by
+and payload bytes, drops all admitted freelist pages, and remaps table roots to
+the dense sequence `2..N`. The schema rows are re-encoded with the remapped root
+pages. It preserves explicit rowids, table names, SQL text, decoded storage
+classes and table observations at the normalized boundary checked by
 `Supported.observation`. It does not claim byte equality with SQLite output.
 
 ## Explicit gaps
@@ -116,7 +138,8 @@ classes and table observations at the boundary checked by
 The implementation refuses rather than silently falling back for:
 
 - crash-durable replacement, locking and concurrent-writer publication;
-- freelist-page compaction and root-page renumbering;
+- malformed freelists or files where roots plus freelist pages do not account for
+  every non-schema page exactly once;
 - interior b-trees, overflow chains, indexes and index key order;
 - WAL snapshots, hot-journal recovery, locking/concurrency, open transactions,
   attached schemas, temp objects or VFS/URI behavior;
@@ -138,13 +161,18 @@ logical boundary and checks:
   in the regression scratch report;
 - source logical observation preservation before/after `into`;
 - logical differential observations against pinned SQLite 3.54.1 `VACUUM INTO`
-  (`integrity_check`, `page_size`, `auto_vacuum`, `freelist_count`, schema rows,
-  and typed/quoted table rows), compared to both the original source observation
-  and the Lean target;
+  (`integrity_check`, `page_size`, `page_count`, `auto_vacuum`,
+  `freelist_count`, schema rows, and typed/quoted table rows), compared to both
+  the original source observation and the Lean target for the no-freelist case;
+- a genuine freelist compaction fixture (`DROP TABLE` leaves a free page): Lean
+  `INTO` and pinned SQLite `VACUUM INTO` must agree on rows/schema,
+  `page_count`, and `freelist_count`, and the Lean output must reduce page count
+  and clear the freelist;
 - executable in-place VACUUM on source copies, including before/after hashes,
   observed compaction, and logical comparison against pinned SQLite in-place
-  `VACUUM`;
+  `VACUUM`, including the freelist compaction fixture;
 - refusal of non-empty overwrite, empty-existing without the explicit flag,
   direct and symlink source/destination aliases, missing in-place sources,
-  indexed sources, auto-vacuum databases, and source sidecars;
+  indexed sources, malformed freelist accounting, auto-vacuum databases, and
+  source sidecars;
 - the explicit empty-existing destination path with `--allow-empty-existing`.
