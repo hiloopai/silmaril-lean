@@ -43,4 +43,10 @@ theorem sourcePrefix_gConstI32_located (b : BitVec 32) :
     ∃ ls gl, RoundTrip.sourcePrefix (gConstI32 b) = .ok (gConstAstAt b ls gl) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.GlobalConstLocated.sourcePrefix_located b
 
+/-- Recover all literal spans independently of the containing module. -/
+theorem intLitAt_of_reloc (b : BitVec 32) {l : Loc} {i : Instr Loc}
+    (h : relocInstr l i = intLitAt b Loc.dummy Loc.dummy Loc.dummy) :
+    ∃ lo lop li, i = intLitAt b lo lop li :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.GlobalConstLocated.lit_inv b h
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param
