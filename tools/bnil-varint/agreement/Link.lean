@@ -58,13 +58,13 @@ def reverseStores (root : Json) (path : List String) : Except String Json := do
 -- Both original and mutant must import, validate and return. Require an
 -- observable difference as well as rejection by the theorem's syntax check.
 def reject (root : Json) (ps : Lifts) (tier : Tier) (name : String) (call : Invocation)
-    (path : List String) (replacement : Json) : IO Unit := do
+    (path : List String) (replacement : Json) (initial : State := {}) : IO Unit := do
   let mutant ← IO.ofExcept (replaceAt replacement ("functions" :: path) root)
   let changed ← IO.ofExcept (readLifts mutant)
   if changed.linked then throw (IO.userError s!"{tier.name} accepted mutation to {name}")
   let observe (lifts : Lifts) := do
     let (ret, state) ← run (lifts.get tier) fixtureLayout.toMemoryLayout call.tag
-      call.target call.args {} 50
+      call.target call.args initial 50
     pure (ret, state.trace)
   let before ← IO.ofExcept (observe ps)
   let after ← IO.ofExcept (observe changed)
@@ -88,8 +88,7 @@ def rejectSwappedPhi (root : Json) (ps : Lifts) : IO Unit := do
   unless msg == "read of undefined local 5" do throw (IO.userError msg)
   IO.println s!"mlil_ssa rejected swapped count phi on 128: 2 vs {msg}"
 
--- Additional finite regression coverage of the helper and decoder, outside
--- the scope of the agreement theorem.
+-- Also exercise the unproved helper and longer decoder paths.
 def replay (ps : Lifts) : IO Unit := do
   for (word, direct) in cases do
     let one := fun p => runVarint p fixtureLayout fixtureABI word direct
@@ -119,4 +118,13 @@ public def main : IO Unit := do
     ["sqlite3PutVarint", "hlil_ssa", "blocks", "5", "body", "0", "2", "3", "2"] (toJson 0)
   let body := ["sqlite3PutVarint", "hlil_ssa", "blocks", "5", "body"]
   reject root ps .hlilSSA "put store order" (put 128) body (← IO.ofExcept (reverseStores root body))
+  let get := Invocation.mk 1 2 [fixtureLayout.buffer.base, fixtureLayout.result.base, fixtureABI.frame]
+  let one : State := {memory := storeBytes {} fixtureLayout.buffer.base 1 .little 42}
+  let two : State := {memory := storeBytes {} fixtureLayout.buffer.base 2 .little 0x0081}
+  reject root ps .hlilSSA "get payload phi" get
+    ["sqlite3GetVarint", "hlil_ssa", "blocks", "43", "phis", "1729382257013031170#9", "3"]
+    (.str "1729382257020370944#0") one
+  reject root ps .mlilSSA "get payload shift" get
+    ["sqlite3GetVarint", "mlil_ssa", "blocks", "16", "body", "0", "3", "3", "2"]
+    (toJson 6) two
   replay ps

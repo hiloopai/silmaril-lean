@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Machine.BNIL.Agreement.Defs
+public import Silmaril.Machine.BNIL.Agreement.GetDefs
+import Silmaril.Proofs.Machine.BNIL.Agreement.Get
 import Silmaril.Proofs.Machine.BNIL.Agreement.Calls
 import Silmaril.Proofs.Machine.BNIL.Agreement.Finite
 import Silmaril.Proofs.Machine.BNIL.Agreement.Length
@@ -54,6 +56,28 @@ theorem fixture_execs {ll ml hl : Program} (link : Linked ll ml hl) (l : MemoryL
     (cs : List Invocation) (hc : ∀ c ∈ cs, Covered c) (s : State) :
     SameOutcome (Execs ll l cs s) (Execs ml l cs s) (Execs hl l cs s) :=
   Proofs.fixture_execs link l cs hc s
+
+/-- The decoder reads only the initialized short input, then checks the
+eight-byte destination. No disjointness of the two addresses is required. -/
+theorem get_eq (p : Program) (l : MemoryLayout) (tag src dst sp : UInt64)
+    (s : State) (a b : UInt8) (fuel : Nat) (hf : 15 ≤ fuel)
+    (hp : Decoder p getLL ∨ Decoder p getML ∨ Decoder p getHL) (input : ShortInput s src a b) :
+    run p l tag 2 [src, dst, sp] s fuel = getShort l tag src dst a b s :=
+  Proofs.Get.get_eq p l tag src dst sp s a b fuel hf hp input
+
+theorem get_exec_iff (p : Program) (l : MemoryLayout) (tag src dst sp : UInt64)
+    (s : State) (a b : UInt8) (hp : Decoder p getLL ∨ Decoder p getML ∨ Decoder p getHL)
+    (input : ShortInput s src a b) (out : Except String (UInt64 × State)) :
+    Exec p l ⟨tag, 2, [src, dst, sp]⟩ s out ↔ out = getShort l tag src dst a b s :=
+  Proofs.get_exec_iff p l tag src dst sp s a b hp input out
+
+/-- All tiers have exactly one common outcome, including access errors. -/
+theorem decoder_exec {ll ml hl : Program} (hll : Decoder ll getLL) (hml : Decoder ml getML)
+    (hhl : Decoder hl getHL) (l : MemoryLayout) (tag src dst sp : UInt64)
+    (s : State) (a b : UInt8) (input : ShortInput s src a b) :
+    let c := Invocation.mk tag 2 [src, dst, sp]
+    SameOutcome (Exec ll l c s) (Exec ml l c s) (Exec hl l c s) :=
+  Proofs.decoder_exec hll hml hhl l tag src dst sp s a b input
 
 /-- Each lift terminates on every word without touching memory or the trace. -/
 theorem length_eq (p : Program) (l : MemoryLayout) (tag x sp : UInt64) (s : State)

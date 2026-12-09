@@ -15,6 +15,8 @@ arguments, layout, tag, initial memory and event history.
 | Checked result | Domain and guarantee |
 | --- | --- |
 | `length_exec_iff`, `length_execs_iff` | A length call or singleton trial on a valid layout has exactly the specified successful outcome, with no budget premise. Only slot 3 is inspected. |
+| `measured_eq_ten_iff` | The measured group count is 10 exactly when bit 63 is set. |
+| `decoder_exec`, `get_exec_iff`, `get_eq` | Every initialized one- or two-byte input at slot 2 has a unique common finite outcome. The concrete bound is 15 ticks, including the eight-byte result store. |
 | `fixture_exec`, `fixture_execs` | Each tier has exactly one finite outcome, identical across all three, on every covered call or sequence. |
 | `exec_unique`, `execs_unique` | Finite outcomes are deterministic for arbitrary programs, even with different witness budgets. |
 | `length_eq` | For every 64-bit word and frame argument, every valid layout and at least 50 ticks, slot 3 returns `measured x` with the entire state unchanged. |
@@ -30,7 +32,9 @@ byte map (so unwritten and written-zero bytes differ), and all events in
 order, including their tags, addresses, widths and values. No memory region
 is hidden. On error the interpreter exposes only a diagnostic. The theorem
 compares that diagnostic, with no claim about an externally streamed event
-prefix on a failed run. These proofs cover no decoder reads or scratch loop.
+prefix on a failed run. The mixed-list domain `Covered` includes length and
+short put calls. Decoder agreement is a separate single-call theorem because
+its domain depends on the current memory.
 
 ## Finite execution interface
 
@@ -90,6 +94,36 @@ writes the shifted payload with its continuation bit to `addr`. Each address
 is checked in order. [Composition](../../../Silmaril/Proofs/Machine/BNIL/Agreement/Calls.lean)
 threads the actual state of each successful call through the remaining calls.
 
+## Short decoder
+
+[ShortInput and getShort](../../../Silmaril/Machine/BNIL/Agreement/GetDefs.lean)
+specify slot 2 with arguments `[src, dst, frame]`. Byte `a` at `src` must be
+initialized. When `a ≥ 128`, byte `b` at `src + 1` must also be initialized
+and below 128. No second byte is required when `a < 128`. The output may
+overlap either byte. The access checks run in order, including the final
+eight-byte store. A successful call returns 1 or 2, with all loads followed
+by exactly one little-endian store. The [audit](Audit.lean) includes an
+overlapping two-byte input `80 00` that decodes to zero.
+
+The [proof](../../../Silmaril/Proofs/Machine/BNIL/Agreement/Get.lean) reduces
+the signed byte guards over the full byte domain in the kernel. On the
+one-byte path it checks the simultaneous copies from predecessor 3, including
+undefined slots. On the two-byte path it normalizes the two payloads
+independently and proves equality after combining them with bitwise OR.
+The [templates](../../../Silmaril/Machine/BNIL/Agreement/GetFixtures.lean)
+retain the original program at slot 2. They fix the exact parameter list,
+local count, ordered block labels and every field of the following blocks.
+
+| Tier | Blocks checked in full | One-byte return join |
+| --- | --- | --- |
+| LLIL | 0, 3, 5, 8, 11 | 8, no phis |
+| MLIL SSA | 0, 3, 5, 8, 16 | 8, five phis |
+| HLIL SSA | 0, 3, 4, 7, 43 | 43, eighteen phis |
+
+The remaining thirteen blocks per decoder keep their original contents.
+Their labels are fixed to preserve lookup. The results quantify over any
+contents there, since no short path executes them.
+
 ## Evidence boundary
 
 1. The harness checks both [pinned SHA-256 digests](../fixtures/PROVENANCE.md),
@@ -100,23 +134,27 @@ threads the actual state of each successful call through the remaining calls.
    [importers](../Import.lean), including validation. It decides the theorem's
    exact `Linked` predicate by structural equality of all six
    [function trees](../../../Silmaril/Machine/BNIL/Agreement/Fixtures.lean).
-   This is an executable check of the syntax premise. The Lean proofs begin
+   It also decides the three slot-2 `Decoder` predicates above.
+   This is an executable check of the syntax premises. The Lean proofs begin
    at `Program`. They make no claim about the JSON parser, preservation by
    import, Binary Ninja's proprietary lifting, or the ELF's machine semantics.
-3. Five edits are made in memory. Each must reimport, validate, fail `Linked`
+3. Eight edits are made in memory. Each must reimport, validate, fail the syntax check
    and change the result or trace at a concrete witness.
 
-| Edit | Word | Witness |
+| Edit | Input | Witness |
 | --- | ---: | --- |
 | LLIL initial shift by 6 | 64 | Length changes from 1 to 2 |
 | MLIL SSA count phi selects the initial count again | 16384 | Length changes from 3 to 2 |
+| MLIL SSA count phi swaps both incoming edges | 128 | Length 2 becomes a trap on undefined local 5 |
 | HLIL SSA first upper bound lowered to 126 | 127 | Return changes from 1 to 2 |
 | HLIL SSA store offset changed to zero | 128 | Same return of 2, first store moves from 4097 to 4096 |
 | HLIL SSA stores reversed | 128 | Same return and final bytes, opposite event order |
+| HLIL SSA decoder phi selects the input address | `2a` | Same return of 1, stored word changes from 42 to 4096 |
+| MLIL SSA decoder shifts by 6 | `81 00` | Same return of 2, stored word changes from 128 to 8192 |
 
 The harness also compares the [37 existing full-codec cases](../Varint.lean)
 on the three imported programs and checks the decoded word. Only this finite
-test covers `putVarint64` and `sqlite3GetVarint` here. The length return is
+test covers `putVarint64` and decoder paths longer than two bytes here. The length return is
 a separate observation from encoded size. At 2^63 the fixture returns length
 10 even though the encoding takes nine bytes. No backend tools or new lift
 are required for this check.

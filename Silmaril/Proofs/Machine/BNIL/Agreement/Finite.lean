@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Machine.BNIL.Agreement.Defs
 import Silmaril.Proofs.Machine.BNIL.Agreement.Calls
+public import Silmaril.Machine.BNIL.Agreement.GetDefs
+import Silmaril.Proofs.Machine.BNIL.Agreement.Get
 import Silmaril.Proofs.Machine.BNIL.Agreement.Length
 import Silmaril.Proofs.Machine.BNIL.Agreement.Put
 import Silmaril.Proofs.Machine.BNIL.Source
@@ -131,22 +133,67 @@ theorem length_execs_iff (p : Program) (l : MemoryLayout) (tag x sp : UInt64) (s
   exact execs_iff p l _ s 50 (by rw [eq]; intro h; cases h) out
 
 -- A dynamic address appears only after the fixed diagnostic prefix.
-private theorem access_complete (addr : UInt64) :
-    s!"out-of-bounds access at {addr} width {(1 : Nat)}" ≠ "instruction budget exhausted" := by
+private theorem access_complete (addr : UInt64) (width : Nat) :
+    s!"out-of-bounds access at {addr} width {width}" ≠ "instruction budget exhausted" := by
   intro h
   have bad := congrArg String.toList h
   simp only [toString, String.toList_append, List.append_assoc] at bad
   exact (by decide : some 'o' ≠ some 'i') (congrArg List.head? bad)
 
+private theorem checked {α : Type} (l : MemoryLayout) (addr : UInt64) (width : Nat)
+    (k : Unit → Except String α) (h : Complete (k ())) :
+    Complete (checkAccess l addr width >>= k) := by
+  unfold checkAccess
+  split
+  · exact h
+  · exact fun bad => access_complete addr width (Except.error.inj bad)
+
+theorem get_exec_iff (p : Program) (l : MemoryLayout) (tag src dst sp : UInt64)
+    (s : State) (a b : UInt8) (hp : Decoder p getLL ∨ Decoder p getML ∨ Decoder p getHL)
+    (input : ShortInput s src a b) (out : Except String (UInt64 × State)) :
+    Exec p l ⟨tag, 2, [src, dst, sp]⟩ s out ↔ out = getShort l tag src dst a b s := by
+  have eq := Get.get_eq p l tag src dst sp s a b 15 (by decide) hp input
+  rw [← eq]
+  apply exec_iff
+  dsimp only
+  rw [eq]
+  by_cases valid : l.valid = true
+  · simp only [getShort, valid, ↓reduceIte]
+    apply checked
+    split
+    · apply checked
+      intro h
+      cases h
+    · apply checked
+      apply checked
+      intro h
+      cases h
+  · simp only [getShort, valid]
+    exact fun h => (by decide : "invalid memory layout" ≠ "instruction budget exhausted")
+      (Except.error.inj h)
+
+theorem decoder_exec {ll ml hl : Program} (hll : Decoder ll getLL) (hml : Decoder ml getML)
+    (hhl : Decoder hl getHL) (l : MemoryLayout) (tag src dst sp : UInt64)
+    (s : State) (a b : UInt8) (input : ShortInput s src a b) :
+    let c := Invocation.mk tag 2 [src, dst, sp]
+    SameOutcome (Exec ll l c s) (Exec ml l c s) (Exec hl l c s) :=
+  ⟨getShort l tag src dst a b s, fun out =>
+    ⟨get_exec_iff ll l tag src dst sp s a b (.inl hll) input out,
+     get_exec_iff ml l tag src dst sp s a b (.inr (.inl hml)) input out,
+     get_exec_iff hl l tag src dst sp s a b (.inr (.inr hhl)) input out⟩⟩
+
 private theorem put_complete (l : MemoryLayout) (tag addr x : UInt64) (s : State) :
     Complete (putShort l tag addr x s) := by
   by_cases valid : l.valid = true
-  · simp only [Complete, putShort, valid, ↓reduceIte, checkAccess]
-    split <;> split <;> try split
-    all_goals
+  · simp only [putShort, valid, ↓reduceIte]
+    split
+    · apply checked
       intro h
-      first | cases h | exact access_complete addr (Except.error.inj h)
-            | exact access_complete (addr + 1) (Except.error.inj h)
+      cases h
+    · apply checked
+      apply checked
+      intro h
+      cases h
   · simp only [putShort, valid]
     exact fun h => (by decide : "invalid memory layout" ≠ "instruction budget exhausted")
       (Except.error.inj h)

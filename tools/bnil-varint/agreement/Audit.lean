@@ -7,7 +7,8 @@ open Lean Silmaril.Machine.BNIL.Agreement
 
 run_cmd do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
-  for decl in [``measured_eq_ten_iff, ``exec_unique, ``execs_unique, ``length_exec_iff, ``length_execs_iff,
+  for decl in [``get_eq, ``get_exec_iff, ``decoder_exec,
+      ``measured_eq_ten_iff, ``exec_unique, ``execs_unique, ``length_exec_iff, ``length_execs_iff,
       ``fixture_exec, ``fixture_execs, ``length_eq, ``put_eq, ``put_tail, ``calls, ``covered, ``fixture_calls, ``linked_slots] do
     let used ← collectAxioms decl
     logInfo m!"{decl} depends on {used}"
@@ -44,3 +45,17 @@ example (a b : Silmaril.Machine.BNIL.Function) (s : State) :
   · exact put_eq _ _ _ _ _ _ _ _ (by decide) (by decide) (.inr (.inr rfl))
   · intro h
     exact (by decide : some 'o' ≠ some 'i') (congrArg (List.head? ∘ String.toList) (Except.error.inj h))
+
+-- Noncanonical 80 00 is a two-byte input. Even with the destination
+-- overlapping both bytes, the store follows the two reads.
+example (f : Silmaril.Machine.BNIL.Function) (sp : UInt64) :
+    let s : State := {memory := storeBytes {} 0x1000 2 .little 0x80}
+    let p : Program := ⟨#[putHL, f, getHL f, lengthHL]⟩
+    Exec p ⟨[⟨0x1000, 8⟩]⟩ ⟨1, 2, [0x1000, 0x1000, sp]⟩ s
+      (.ok (2, writeResult 1 0x1000 0 (readEvent 1 0x1001 0 (readEvent 1 0x1000 128 s)))) := by
+  intro s p
+  have input : ShortInput s 0x1000 128 0 := by
+    simp [ShortInput, s, storeBytes, List.range_succ, byteAt, byteShift]
+    rw [Std.HashMap.getElem_insert]
+    simp
+  exact (get_exec_iff p _ 1 0x1000 0x1000 sp s 128 0 (.inr (.inr rfl)) input _).mpr rfl
