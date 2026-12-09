@@ -1,6 +1,10 @@
 module
 
 meta import Silmaril.Sim.MaurerISA.Examples.Defs
+import all Silmaril.Sim.MaurerISA.Aliases.Checks
+import all Silmaril.Sim.MaurerISA.Aliases.Defs
+import all Silmaril.Sim.MaurerISA.Aliases.Thms
+import all Silmaril.Proofs.Sim.MaurerISA.Aliases.Singleton
 import all Silmaril.Sim.MaurerISA.Defs
 import all Silmaril.Sim.MaurerISA.Examples.Defs
 import all Silmaril.Sim.MaurerISA.Examples.Thms

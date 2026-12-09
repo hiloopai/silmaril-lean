@@ -114,6 +114,33 @@ letters are enabled, including any suffix after a stop. A disabled letter
 causes `none` (UB). An enabled fault or stop gives `some` with a terminal
 configuration and a false reply. A false reply alone cannot identify the fault.
 
+## When does a singleton request retain an alias?
+
+Import [`Silmaril.Sim.MaurerISA.Aliases.Thms`](../Silmaril/Sim/MaurerISA/Aliases/Thms.lean).
+Fix a decoded action `a` and an admissible memory `v`. The request is one
+execution of `[a]` from `v` with the exact decoded successor. The two
+[least tables](../Silmaril/Sim/MaurerISA/Aliases/Defs.lean) minimize below
+different references:
+
+| Table | Which action `b` stays defined at `v`? |
+| --- | --- |
+| `Bridge.indexedLeast` | Only `a`: the instruction itself indexes the operation. |
+| `Bridge.decodedLeast` | Any `b` selecting the same extensional operation in the embedded total machine: its step must agree with `a` on **every** admissible memory. |
+
+`RV64.Aliases.regression` distinguishes `ADDI x0,x0,0` from `ADDIW x0,x0,0`.
+They decode to different actions. On every live configuration they discard
+the write and advance PC by four; on every terminal configuration they both
+preserve the stop. Requesting only ADDI retains ADDIW in `decodedLeast` but
+makes it UB in `indexedLeast`. Both tables reproduce the **entire successor
+memory** and the same one-element reply list for ADDI. Each retained alias
+also reads the same post-step bit in this ISA bridge.
+
+Both minima require the **entire input memory** to equal `v`, including its
+incoming bit; changing only that bit is enough for UB. Conversely, agreement
+at a single input does not identify operations: ADDI and EBREAK agree at a
+stopped input but disagree on a live one. The [closed checks](../Silmaril/Sim/MaurerISA/Aliases/Checks.lean)
+cover both boundaries and distinguish a defined false reply from UB.
+
 ## Memory and scope
 
 The [shared representation](../Silmaril/Sim/MaurerISA/Defs.lean) has two
@@ -141,8 +168,8 @@ Sail, privileged trap-handler or concurrent execution correspondence.
 ## Verify
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Sim.MaurerISA.Audits'
-lake env leanchecker --fresh Silmaril.Sim.MaurerISA.Examples.Thms
+make check CHECK_TARGETS='+Silmaril.Sim.MaurerISA.Audits +Silmaril.Sim.MaurerISA.Aliases.Checks'
+lake env leanchecker --fresh Silmaril.Sim.MaurerISA.Audits
 ```
 
 The [audit](../Silmaril/Sim/MaurerISA/Audits.lean) checks the encoded

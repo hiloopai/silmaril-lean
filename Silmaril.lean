@@ -88,6 +88,9 @@ public import Silmaril.SSA.LambdaRTL.RoundTrip.Thms
 public import Silmaril.SSA.LambdaRTL.Thms
 public import Silmaril.SSA.LambdaRTL.Version.Institution.Defs
 public import Silmaril.SSA.LambdaRTL.Version.Thms
+public import Silmaril.Sim.MaurerISA.Aliases.Thms
+public import Silmaril.Sim.MaurerISA.RV64.Thms
+public import Silmaril.Sim.MaurerISA.X64.Thms
 public import Silmaril.Semantics.Accept.Func.Thms
 public import Silmaril.Semantics.Accept.IO.Thms
 public import Silmaril.Semantics.Accept.Regex.Thms
