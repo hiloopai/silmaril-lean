@@ -26,7 +26,7 @@ theorem compile_correct {p : List ISA.Classic.Insn} {q : List (Insn H K)}
   simp only [List.size_toArray] at size run
   exact ⟨v, eval, emit_correct size supported profile run cfg driver w fuel enough⟩
 
-private theorem lower_valid (pr : Profile) (f : Features) (d : Nat → Nat) (i : ISA.Classic.Insn)
+theorem lower_valid (pr : Profile) (f : Features) (d : Nat → Nat) (i : ISA.Classic.Insn)
     (h : usesPacket i → f.packet) :
     (lower d i).all (fun j => wellFormed pr f (.core j)) := by
   have reg (r) : validReg (register r) := by cases r <;> decide
@@ -86,7 +86,7 @@ theorem compileBytes_spec {src dst : ISA.Endian} {bs out : List ISA.Byte}
       rw [(ISA.Classic.fromBytes_iff src bs p).mp hi, compileBytes, h, hc] at diagram
       exact ⟨p, q, rfl, hc, diagram⟩
 
-private theorem loose_bytes (src : ISA.Endian) (p : List ISA.Classic.Insn) :
+theorem loose_bytes (src : ISA.Endian) (p : List ISA.Classic.Insn) :
     Classic.decodeBytes src (ISA.Classic.toBytes src p) = some p.toArray := by
   have h : (p.map (fun i => (ISA.Classic.encode i).pack src)).mapM
       (fun s => ISA.Classic.decodeLoose (ISA.Classic.Raw.unpack src s)) = some p := by

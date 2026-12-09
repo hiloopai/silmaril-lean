@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.BPF.Translation.Defs
+public import Silmaril.Machine.BPF.Translation.Block
 import Silmaril.Proofs.Machine.BPF.Translation.Correctness
 import Silmaril.Proofs.Machine.BPF.Translation.Checked
 
@@ -97,5 +98,40 @@ theorem runBytes_correct {src : ISA.Endian} {bs out : List ISA.Byte}
           (Extended.runBytes cfg pr (features p) out driver fuel (entry e w)).reason? =
             some (.exit (h.value.setWidth 64)) :=
   Proofs.Machine.BPF.Translation.runBytes_correct cfg pr hb
+
+/-! Reusable core-block simulation for other embeddings of classic instructions. -/
+
+open Extended (Config State World)
+
+theorem lower_length (d : Nat → Nat) (i : ISA.Classic.Insn) :
+    0 < (lower d i).length ∧ (lower d i).length ≤ 6 :=
+  Proofs.Machine.BPF.Translation.lower_length d i
+
+theorem lower_single (d : Nat → Nat) (i : ISA.Classic.Insn) :
+    ∀ j ∈ lower d i, (ISA.Extended.Insn.core j : ISA.Extended.NoExternal).slots = 1 :=
+  Proofs.Machine.BPF.Translation.lower_single d i
+
+theorem lower_valid (pr : Profile) (f : Features) (d : Nat → Nat) (i : ISA.Classic.Insn)
+    (h : usesPacket i → f.packet) :
+    (lower d i).all (fun j => wellFormed pr f (.core j)) :=
+  Proofs.Machine.BPF.Translation.lower_valid pr f d i h
+
+theorem loose_bytes (src : ISA.Endian) (p : List ISA.Classic.Insn) :
+    Classic.decodeBytes src (ISA.Classic.toBytes src p) = some p.toArray :=
+  Proofs.Machine.BPF.Translation.loose_bytes src p
+
+theorem simulate (cfg : Config) (e : Classic.Env) (s : Classic.State) (t : State σ)
+    (d : Nat → Nat) (i : ISA.Classic.Insn) (hd : d 0 = 0)
+    (hoff : ∀ n b : Nat, b ≤ 1 → (BitVec.ofNat 16 (d n + b)).toInt = ↑(d n + b))
+    (hv : Classic.validOperands i) (hs : supported i)
+    (hf : ∀ size k, i = .loadInd size k → Flat e) (h : Data cfg e s t) :
+    Simulates cfg e s t d i :=
+  Proofs.Machine.BPF.Translation.simulate cfg e s t d i hd hoff hv hs hf h
+
+theorem prologue_visits (cfg : Config) (e : Classic.Env) (w : World σ) :
+    Visits cfg 0 prologue
+      (fun r => ∃ u, r = .next u ∧ u.pc = 3 ∧ Data cfg e {} u)
+      [0,1,2] (.next (entry e w)) :=
+  Proofs.Machine.BPF.Translation.prologue_visits cfg e w
 
 end Silmaril.Machine.BPF.Translation
