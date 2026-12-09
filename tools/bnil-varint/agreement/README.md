@@ -138,8 +138,10 @@ contents there, since no short path executes them.
    This is an executable check of the syntax premises. The Lean proofs begin
    at `Program`. They make no claim about the JSON parser, preservation by
    import, Binary Ninja's proprietary lifting, or the ELF's machine semantics.
-3. Eight edits are made in memory. The frontend rejects the swapped phi at import.
-   The other seven must validate, fail the syntax check and change an observation.
+3. Eight edits are made in memory. The frontend with phi availability checking
+   rejects the swapped count phi at import. On the earlier importer the harness
+   requires a failed syntax check and the exact fault `read of undefined local 5`
+   on 128. The other seven must validate, fail the syntax check and change an observation.
 
 | Edit | Input | Witness |
 | --- | ---: | --- |

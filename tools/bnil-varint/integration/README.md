@@ -85,3 +85,20 @@ The semantic starting point is the [decoded CFG profile](../ninja/README.md).
 JSON decoding fidelity, proprietary lifting and correspondence to ELF
 execution remain outside the proof. The codec trials also exercise longer
 encodings and decoding. Those paths have no decoded agreement theorem here.
+
+### Replaying both phi checks
+
+The [frontend regression](../ninja/Test.lean) requires rejection of the
+swapped count phi at import on edge 5 → 6. The [program harness](../agreement/Link.lean)
+also runs with the earlier importer, where it requires certificate rejection
+and the exact undefined-local fault on 128. Use the same harness on both
+baselines without changing the checkout.
+
+```sh
+./tools/bnil-varint/agreement/check.sh
+old=$(mktemp -d)
+git archive 35e76d1512e3113e0853001583c36aaed1c52e51 lean-toolchain \
+  Silmaril/Machine/BNIL Silmaril/Proofs/Machine/BNIL tools/bnil-varint | tar -x -C "$old"
+cp tools/bnil-varint/agreement/Link.lean "$old/tools/bnil-varint/agreement/"
+(cd "$old" && ./tools/bnil-varint/agreement/check.sh)
+```
