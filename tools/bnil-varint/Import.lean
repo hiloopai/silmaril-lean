@@ -290,6 +290,38 @@ def checkMemBody (block : SsaBlock) (incoming : Nat) : Except String Nat := do
         current := next
   return current
 
+/-- A locally defined phi operand must be available on the selected incoming
+    edge. Walk backwards from the predecessor, stopping at the definition.
+    Reaching entry without it gives a counterexample to dominance. This
+    cannot recover the exporter's choice between two available operands. -/
+def checkPhiSources (blocks : Array SsaBlock) (preds : Std.HashMap Nat (List Nat)) :
+    Except String Unit := do
+  let mut defs : Std.HashMap String Nat := {}
+  for b in blocks do
+    for (name, _) in ← items b.phis do
+      defs := defs.insert name b.label
+    for j in b.body do
+      if (← opSize j).1 == "SET_VAR_SSA" then
+        defs := defs.insert (← str (← atJ j 2)) b.label
+  for b in blocks do
+    for (_, phi) in ← items b.phis do
+      for (pred, input) in ← edges phi do
+        let name ← str input
+        -- Parameters and incoming undefined values have no local definition.
+        let some origin := defs[name]? | continue
+        let mut work := [pred]
+        let mut seen := []
+        -- Each visited block enqueues its incoming edges once. The CFG has
+        -- at most two outgoing edges per block.
+        for _ in [:2 * blocks.size + 1] do
+          let label :: rest := work | break
+          work := rest
+          if label == origin || seen.contains label then continue
+          if label == 0 then throw s!"phi input {name} unavailable on edge {pred} -> {b.label}"
+          seen := label :: seen
+          work := preds.getD label [] ++ work
+        unless work.isEmpty do throw "incomplete phi availability check"
+
 /-- Check every reachable CFG edge and selected memory version before erasing labels.
 Stores and memory phis publish the one current byte image in this lift profile. -/
 def validateSSA (blocks : Array SsaBlock) : Except String Unit := do
@@ -318,6 +350,7 @@ def validateSSA (blocks : Array SsaBlock) : Except String Unit := do
       unless sameKeys (← edges phi) do throw s!"wrong phi predecessors at {block.label}"
     if block.memPhi != .null then
       unless sameKeys (← edges (← atJ block.memPhi 1)) do throw s!"wrong memory-phi predecessors at {block.label}"
+  checkPhiSources blocks preds
   let mut work : List (Nat × Option Nat × Nat) := [(0, none, 0)]
   let mut seen : Std.HashMap Nat Nat := {}
   for _ in [:blocks.size * blocks.size + 1] do

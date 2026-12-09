@@ -58,53 +58,81 @@ and native backend execution lie outside this result.
 ## Export contract and evidence
 
 The [Binary Ninja overview](https://docs.binary.ninja/dev/bnil-overview.html)
-describes a tree language and the analyses between levels. The linked Python
-API documents operand shapes and operations. The following choices specify the
-profile of the archived 6.0.10905 export where those descriptions or the JSON
-leave information out.
+describes a tree language and the analyses between levels. The API references
+below are pinned to Vector 35's [`775c3b5`][api]. They document public operand
+shapes and operations. The archive identifies SDK 6.0.10905, but the exporter
+is unavailable. We cannot verify how it mapped that SDK's objects to JSON or
+establish that the cited API revision is the exact SDK build.
 
-* **LLIL.** [RegisterInfo](https://api.binary.ninja/_modules/binaryninja/architecture.html#RegisterInfo)
-  includes a separate extension policy. The JSON has only parent, offset and
-  size. The decoder checks an explicit x86-64 low-slice table and accepts
-  only 32-bit zero-extending and full 64-bit writes, with no RSP writes.
-  [SET_REG](https://api.binary.ninja/_modules/binaryninja/lowlevelil.html#LowLevelILFunction.set_reg)
-  can carry implicit flag writes. We assume the export makes all relevant
-  conditions explicit via comparisons and the one-bit `cond:0` flag.
-  LLIL jump targets are instruction indices. Falling through a leader is a jump.
+* **Registers and flags.** [RegisterInfo][reg] includes `extend`. The JSON
+  contains only parent, offset and size. We assume x86-64 register semantics
+  and check a table of low slices. Only 32-bit zero-extending and full 64-bit
+  writes are admitted, with no RSP writes. The API names [temporary flags][temp]
+  `cond:N` and allows [implicit writes][setreg]. We treat `cond:0` as a
+  one-bit temporary. We assume all relevant flag effects are represented by
+  explicit assignments and comparisons. LLIL branch targets are instruction
+  indices. Falling through a block boundary is a jump.
 * **ABI.** Function order and arity come from [the adapter](../Import.lean).
   Supply raw 64-bit arguments in RDI, RSI order (RDI alone for length), or
   SSA parameter order, then the incoming frame address. Reads mask to their
   stated width. Direct tail transfers preserve the frame argument, memory and
-  trace, with fresh locals. [RET](https://api.binary.ninja/_modules/binaryninja/lowlevelil.html#LowLevelILFunction.ret)
-  jumps to an address, and [POP](https://api.binary.ninja/_modules/binaryninja/lowlevelil.html#LowLevelILFunction.pop)
-  ordinarily reads and adjusts the stack. We require exactly `RET(POP.q)`
-  and assume valid external linkage. The observation excludes that read,
-  stack adjustment and control destination, and returns low EAX. SSA returns
+  trace, with fresh locals. [RET][ret] jumps to an address and [POP][pop]
+  reads and adjusts the stack. We require exactly `RET(POP.q)` and assume
+  valid external linkage. The observation excludes that read, stack adjustment
+  and control destination, and returns the low 32 bits of RAX. SSA returns
   one 32- or 64-bit expression at its exported width.
-* **SSA.** [MLIL](https://api.binary.ninja/_modules/binaryninja/mediumlevelil.html#MediumLevelILVarPhi)
-  and [HLIL](https://api.binary.ninja/_modules/binaryninja/highlevelil.html#HighLevelILVarPhi)
-  expose phi source lists. We trust the exporter's mapping to predecessor keys,
-  SSA dominance and the conversion of structured HLIL to explicit CFG edges.
-  Checks cover canonical keys, edge coverage, unique definitions, and widths
-  traced back from reads through phis to assignments and parameters. Only the
-  low byte is supported for a field. Some unused MLIL phis mix widths or have
-  unbound version-zero inputs. No width is inferred for a dead destination.
-* **Memory.** [LOAD_SSA](https://api.binary.ninja/_modules/binaryninja/mediumlevelil.html#MediumLevelILLoadSsa),
-  [STORE_SSA](https://api.binary.ninja/_modules/binaryninja/mediumlevelil.html#MediumLevelILStoreSsa)
-  and [memory phis](https://api.binary.ninja/_modules/binaryninja/highlevelil.html#HighLevelILMemPhi)
+* **HLIL normalization.** [Native HLIL SSA][native] includes structured loops,
+  `HLIL_VAR_INIT_SSA`, `HLIL_ASSIGN_MEM_SSA` and `HLIL_DEREF_SSA`. The source
+  model consumes the export's explicit edges and normalized operations such
+  as `SET_VAR_SSA`, `STORE_SSA` and `LOAD_SSA`. We trust the conversion of
+  structured control and expressions to this CFG.
+* **Phi inputs.** [MLIL][mlphi] and [HLIL][hlphi] expose lists of source
+  variables or memory versions. The exporter supplies the predecessor keys.
+  The importer checks edge coverage and rejects a locally defined scalar phi
+  input when a path to the selected predecessor bypasses its definition.
+  These checks cannot distinguish two available operands. The proof preserves
+  the association in the supplied JSON. Faithful association with the SDK
+  lists and general SSA dominance remain exporter assumptions.
+* **Widths.** Checks cover canonical identifiers, unique definitions, and
+  widths traced back from reads through phis to assignments and parameters.
+  Only the low byte is supported for a field. Some unused MLIL phis mix
+  widths or have unbound version-zero inputs. No width is inferred for a
+  dead destination.
+* **Memory.** [LOAD_SSA][loadssa], [STORE_SSA][storessa] and [memory phis][mlphi]
   carry version operands. `validateSSA` checks unique publications, current
   versions at reads and writes, incoming memory-phi edges, joins, reachable
   coverage and tail inputs. The semantics takes one current byte image after
   this check. It assumes the annotations describe that image, with stack aliases
   and address-of offsets relative to incoming RSP. It does not prove a persistent
   version-store model or the exporter's alias analysis.
-* **Effects.** [Loads and stores](https://api.binary.ninja/_modules/binaryninja/lowlevelil.html#LowLevelILFunction.load)
-  use little-endian byte counts. A whole access must fit one region, and loads
-  require initialized bytes. The source evaluates left to right, including a
-  store's pure address before its value and the write check after it. At most
-  one load may occur in an assignment or store payload. Nested memory addresses,
-  effectful exits, ordinary calls and non-immediate or out-of-range shifts are
-  excluded. Operand nesting is limited to 64 levels.
+* **Evaluation order and laziness.** The API describes [loads and stores][mem]
+  and [bitwise AND and OR][bitwise]. We assume strict, left-to-right operand
+  evaluation within each executed instruction. Both operands are evaluated if
+  the first succeeds, even if its value determines the result. An embedded load
+  occurs once at its tree position and can fault even under `0 AND x`. Only
+  the selected CFG successor executes. A store evaluates its pure address,
+  then its payload, then checks the write and updates memory. A failing
+  payload load takes precedence over an invalid destination. The API signatures
+  alone do not establish this ordering. We assume the exporter preserved
+  conditional evaluation with CFG edges and introduced no lazy or speculative
+  reads. The checked subset allows one load at most per assignment or store
+  payload, with pure addresses and exits. Accesses are little-endian, must
+  fit one region and require initialized bytes on reads. Ordinary calls,
+  non-immediate or out-of-range shifts and nesting beyond 64 levels are excluded.
+
+[api]: https://github.com/Vector35/binaryninja-api/tree/775c3b5eed8598217b20e1087afe7aa092a9b4b1
+[reg]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/python/architecture.py#L585-L599
+[temp]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/python/lowlevelil.py#L171-L180
+[setreg]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/python/lowlevelil.py#L4346-L4363
+[ret]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/python/lowlevelil.py#L5577-L5587
+[pop]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/python/lowlevelil.py#L4546-L4561
+[native]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/binaryninjacore.h#L1770-L1788
+[mlphi]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/python/mediumlevelil.py#L2355-L2395
+[hlphi]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/python/highlevelil.py#L1597-L1633
+[loadssa]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/python/mediumlevelil.py#L2337-L2351
+[storessa]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/python/mediumlevelil.py#L3319-L3343
+[mem]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/python/lowlevelil.py#L4494-L4525
+[bitwise]: https://github.com/Vector35/binaryninja-api/blob/775c3b5eed8598217b20e1087afe7aa092a9b4b1/python/highlevelil.py#L3786-L3814
 
 ## Fixture evidence
 
@@ -112,14 +140,23 @@ The tests check all four functions at LLIL, MLIL SSA and CFG HLIL SSA. They
 compare the source and core on 37 encode/decode/length sequences per tier,
 an aliasing case with distinct tags, uninitialized reads and out-of-bounds
 loads and stores. A synthetic LLIL case makes EAX zero extension and AL slicing
-observable. Mutations exercise deleted loads, scratch collisions, bad register
-metadata, malformed linkage, oversized shifts, SSA widths and names, stale
-reads and swapped memory-phi inputs.
+observable. Two fault probes exercise strict AND and the order of a payload
+read and destination check. Mutations exercise deleted loads, scratch
+collisions, bad register metadata, malformed linkage, oversized shifts, SSA
+widths and names, stale reads and swapped memory-phi inputs.
+
+The MLIL `sqlite3VarintLen` regression changes only the in-memory JSON.
+Swapping the counter phi inputs at block 6 puts the loop definition on the
+first-entry edge from block 5. Both import paths reject it. In a second edit,
+the shift phi selects the unshifted parameter on that same edge. This operand
+is available, so the edit passes. For input 128 the source and imported
+program both change their result from 2 to 3.
 
 The tests also exercise `importTier` directly on both SSA tiers. A parameter
 named `$load2` with value 5 plus a loaded byte 7 must return 12. Assigning an
 SSA name `rsp` must leave frame-relative addresses unchanged, and an `rsp`
 parameter must survive a phi. The stricter decoder rejects these noncanonical
-names. Fixture acceptance and these concrete runs
-are executable tests. The preservation proofs quantify over arbitrary checked
-trees and finite executions.
+names.
+
+Fixture acceptance and these concrete runs are executable tests. The
+preservation proofs quantify over arbitrary checked trees and finite executions.

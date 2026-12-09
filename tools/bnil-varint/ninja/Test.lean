@@ -65,6 +65,25 @@ private def exposeTemp (src : Lift) (p : Program) : Except String Unit := do
   unless edited.emit = p do throw "unexpected change to emitted instructions"
   if (certify edited p).isOk then throw "accepted a load into a source slot"
 
+private def replaceLLIL (root code : Lean.Json) : Except String (Lift × Program) := do
+  let fns ← field root "functions"
+  let len ← field fns "sqlite3VarintLen"
+  let edited := fns.setObjVal! "sqlite3VarintLen" (len.setObjVal! "instructions" code)
+  checkedImport .llil (root.setObjVal! "functions" edited)
+
+/-- Both candidate failures are observable. A lazy AND would skip its
+    uninitialized read. Checking the destination before the store payload
+    would instead report an out-of-bounds write. -/
+private def loadOrder (root : Lean.Json) : Except String Unit := do
+  let call : Invocation := ⟨23, fixtureABI.length, [0, fixtureABI.frame]⟩
+  for code in [r#"[
+    ["SET_REG",8,"rax",["AND",8,["CONST",8,0],["LOAD",8,["CONST",8,4096]]]],
+    ["RET",0,["POP",8]]]"#, r#"[
+    ["STORE",1,["CONST",8,0],["LOAD",1,["CONST",8,4096]]],
+    ["SET_REG",4,"eax",["CONST",4,1]],["RET",0,["POP",8]]]"#] do
+    let (src, p) ← replaceLLIL root (← Lean.Json.parse code)
+    fault src p call "uninitialized byte at 4096"
+
 /-- Force the high half of RAX to be observable after a write to EAX.
     AL must also select just the low byte of 257. -/
 private def registerWrite (root : Lean.Json) : Except String Unit := do
@@ -74,10 +93,7 @@ private def registerWrite (root : Lean.Json) : Except String Unit := do
     ["SET_REG",8,"rax",["ADD",8,["LSR",8,["REG",8,"rax"],["CONST",1,32]],
       ["ZX",8,["REG",1,"al"]]]],
     ["RET",0,["POP",8]]]"#
-  let fns ← field root "functions"
-  let len ← field fns "sqlite3VarintLen"
-  let edited := fns.setObjVal! "sqlite3VarintLen" (len.setObjVal! "instructions" code)
-  let (src, p) ← checkedImport .llil (root.setObjVal! "functions" edited)
+  let (src, p) ← replaceLLIL root code
   let call : Invocation := ⟨0, fixtureABI.length, [0, fixtureABI.frame]⟩
   let some (.ok (x, _)) := outcome? src layout call {} 1 | throw "register probe failed"
   let (y, _) ← run p layout call.tag call.target call.args
@@ -136,6 +152,28 @@ private def nameCollisions (root : Lean.Json) : Except String Unit := do
       "1":{"phis":{"$load2":{"0":"rsp"}},"memory_phi":null,"body":[
         ["RET",0,[["VAR_SSA",8,"$load2"]]]]}}}"# 5
 
+/-- Edge coverage alone cannot establish the original association of a phi
+    list with predecessors. An unavailable value must fail, while a different
+    available operand changes the source program and its imported result. -/
+private def phiMapping (root : Lean.Json) : Except String Unit := do
+  let text := root.compress
+  let before := r#"{"11":"1729382257013030916#3","5":"1729382257013030916#1"}"#
+  let swapped := r#"{"11":"1729382257013030916#1","5":"1729382257013030916#3"}"#
+  let bad ← Lean.Json.parse (text.replace before swapped)
+  let .error msg := importTier .mlilSSA bad | throw "accepted loop value on the first entry edge"
+  unless msg.contains "unavailable on edge 5 -> 6" do throw msg
+  reject .mlilSSA root before swapped "unavailable on edge 5 -> 6"
+  -- Use the unshifted parameter on edge 5 instead of the initial shift.
+  let changed ← Lean.Json.parse (text.replace
+    r#"{"11":"1729382257020370960#3","5":"1729382257020370960#1"}"#
+    r#"{"11":"1729382257020370960#3","5":"1729382257020370944#0"}"#)
+  let call : Invocation := ⟨0, fixtureABI.length, [128, fixtureABI.frame]⟩
+  for (input, expected) in [(root, 2), (changed, 3)] do
+    let (src, p) ← checkedImport .mlilSSA input
+    let some (.ok (x, _)) := outcome? src layout call {} 32 | throw "incomplete phi regression"
+    let (y, _) ← run p layout call.tag call.target call.args
+    unless x == expected && y == expected do throw s!"wrong phi result {x}, {y}, expected {expected}"
+
 private def mutations (root : Lean.Json) : Except String Unit := do
   reject .llil root r#""eax":["rax",0,4]"# r#""eax":["rax",1,4]"# "invalid x86-64 slice"
   reject .llil root r#"["POP",8]"# r#"["POP",8,0]"# "POP"
@@ -160,9 +198,13 @@ public def main : IO Unit := do
     IO.ofExcept (exposeTemp src p)
     IO.println (s!"{tier.name} passed {src.functions.size} functions, {BnilVarint.cases.length} trials, " ++
       "alias, faults and certificate mutations")
+  IO.ofExcept (loadOrder root)
+  IO.println "Strict AND and store payload fault ordering passed."
   IO.ofExcept (registerWrite root)
   IO.ofExcept (unbound root)
   IO.ofExcept (nameCollisions root)
   IO.println "Ordinary SSA imports passed the $load2 and rsp collision regressions."
+  IO.ofExcept (phiMapping root)
+  IO.println "Unavailable phi rejected. MLIL length(128) changed from 2 to 3 on both sides."
   IO.ofExcept (mutations root)
   IO.println "Register probe passed. Undefined input excluded. Malformed exports rejected."
