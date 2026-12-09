@@ -41,6 +41,18 @@ def replaceAt (replacement : Json) : List String → Json → Except String Json
     let child ← j.getObjVal? key
     return j.setObjVal! key (← replaceAt replacement rest child)
 
+-- Swap both address/payload pairs but keep the memory version chain in place.
+-- The two disjoint stores give identical final bytes in either order.
+def reverseStores (root : Json) (path : List String) : Except String Json := do
+  let body ← ("functions" :: path).foldlM field root
+  let first ← atJ body 0
+  let second ← atJ body 1
+  let mut result := body
+  for i in [2, 5] do
+    result ← replaceAt (← atJ second i) ["0", toString i] result
+    result ← replaceAt (← atJ first i) ["1", toString i] result
+  return result
+
 -- Both original and mutant must import, validate and return. Require an
 -- observable difference as well as rejection by the theorem's syntax check.
 def reject (root : Json) (ps : Lifts) (tier : Tier) (name : String) (call : Invocation)
@@ -85,4 +97,6 @@ public def main : IO Unit := do
     ["sqlite3PutVarint", "hlil_ssa", "blocks", "0", "body", "0", "2", "3", "2"] (toJson 126)
   reject root ps .hlilSSA "put store offset" (put 128)
     ["sqlite3PutVarint", "hlil_ssa", "blocks", "5", "body", "0", "2", "3", "2"] (toJson 0)
+  let body := ["sqlite3PutVarint", "hlil_ssa", "blocks", "5", "body"]
+  reject root ps .hlilSSA "put store order" (put 128) body (← IO.ofExcept (reverseStores root body))
   replay ps

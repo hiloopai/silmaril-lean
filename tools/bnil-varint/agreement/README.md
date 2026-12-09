@@ -76,7 +76,7 @@ threads the actual state of each successful call through the remaining calls.
    This is an executable check of the syntax premise. The Lean proofs begin
    at `Program`. They make no claim about the JSON parser, preservation by
    import, Binary Ninja's proprietary lifting, or the ELF's machine semantics.
-3. Four edits are made in memory. Each must reimport, validate, fail `Linked`
+3. Five edits are made in memory. Each must reimport, validate, fail `Linked`
    and change the result or trace at a concrete witness.
 
 | Edit | Word | Witness |
@@ -85,6 +85,7 @@ threads the actual state of each successful call through the remaining calls.
 | MLIL SSA count phi selects the initial count again | 16384 | Length changes from 3 to 2 |
 | HLIL SSA first upper bound lowered to 126 | 127 | Return changes from 1 to 2 |
 | HLIL SSA store offset changed to zero | 128 | Same return of 2, first store moves from 4097 to 4096 |
+| HLIL SSA stores reversed | 128 | Same return and final bytes, opposite event order |
 
 The harness also compares the [37 existing full-codec cases](../Varint.lean)
 on the three imported programs and checks the decoded word. Only this finite
