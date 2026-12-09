@@ -36,16 +36,9 @@ private def backend (install : ByteArray → IO Unit) : Publisher IO where
       if definite e then return .refused ⟨toString e⟩
       throw e
 
-/-- Open once. Instrumentation is optional. The outer option tracks whether
-the connection may be used again. An escaping exception leaves it unusable,
-even if the caller catches the exception. In particular EIO, interruption
-and unclassified cleanup failures do not produce an acknowledgment.
-
-The observer must leave the target alone. Its exceptions propagate outside
-the install handler. An exception after installation cannot undo it. -/
-public def connect (path : System.FilePath) (observe : Option (Observation → IO Unit) := none) :
-    IO (Option ByteArray × Publisher IO) := do
-  let (original, install) ← SnapshotFile.connect path
+private def bindPublisher (path : System.FilePath) (original : Option ByteArray)
+    (install : ByteArray → IO Unit) (observe : Option (Observation → IO Unit)) :
+    IO (Publisher IO) := do
   let ready ← IO.mkRef (some original)
   let raw := backend install
   let publish := fun bytes => do
@@ -56,11 +49,73 @@ public def connect (path : System.FilePath) (observe : Option (Observation → I
       | some record => (raw.observed (pure (path.toString, baseline)) record).publish bytes
     ready.set (some (match reply with | .installed => some bytes | .refused _ => baseline))
     return reply
-  return (original, ⟨publish⟩)
+  return ⟨publish⟩
+
+/-- Open once. Instrumentation is optional. The outer option tracks whether
+the connection may be used again. An escaping exception leaves it unusable,
+even if the caller catches the exception. In particular EIO, interruption
+and unclassified cleanup failures do not produce an acknowledgment.
+
+The observer must leave the target alone. Its exceptions propagate outside
+the install handler. An exception after installation cannot undo it. -/
+public def connect (path : System.FilePath) (observe : Option (Observation → IO Unit) := none) :
+    IO (Option ByteArray × Publisher IO) := do
+  let (original, install) ← SnapshotFile.connect path
+  return (original, ← bindPublisher path original install observe)
 
 /-- Compatibility with a string-error gate. Escaping IO errors remain terminal. -/
 public def legacyPersist {σ : Type} (p : Publisher IO) (bytesOf : σ → ByteArray)
     (snapshot : σ) : IO (Except String Unit) := do
   return (← p.persistWith bytesOf snapshot).mapError NotPublished.diagnostic
+
+namespace Regression
+
+/-- Regression-only probe for a backend that installs bytes and then throws an
+unclassified exception. The connected publisher must not turn it into a
+refusal acknowledgment, and catching the exception must not reuse the
+connection for an automatic retry. -/
+public structure TerminalAfterInstall where
+  candidate : ByteArray
+  installed : Option ByteArray
+  ackReached : Bool
+  firstReturned : Bool
+  installCallsAfterFirst : Nat
+  secondReturned : Bool
+  installCallsAfterSecond : Nat
+  deriving DecidableEq
+
+public def installThenThrow : IO TerminalAfterInstall := do
+  let candidate : ByteArray := ⟨#[31, 32, 33, 34]⟩
+  let installed ← IO.mkRef (none : Option ByteArray)
+  let ackReached ← IO.mkRef false
+  let installCalls ← IO.mkRef 0
+  let p ← bindPublisher "install-then-throw.sqlite" none (fun bytes => do
+    installCalls.modify (· + 1)
+    installed.set (some bytes)
+    throw (IO.userError "install threw after installing bytes")) (some fun
+      | .attempt _ => pure ()
+      | .ack _ => ackReached.set true)
+  let firstReturned ← try
+    discard (p.publish candidate)
+    pure true
+  catch _ =>
+    pure false
+  let installCallsAfterFirst ← installCalls.get
+  let secondReturned ← try
+    discard (p.publish candidate)
+    pure true
+  catch _ =>
+    pure false
+  let installCallsAfterSecond ← installCalls.get
+  return {
+    candidate,
+    installed := ← installed.get,
+    ackReached := ← ackReached.get,
+    firstReturned,
+    installCallsAfterFirst,
+    secondReturned,
+    installCallsAfterSecond }
+
+end Regression
 
 end SqliteSession.PublicationIO

@@ -101,20 +101,40 @@ private def checkReadOnly (path : FilePath) : IO Unit := do
   let .refused _ ← p.publish (image 512 4) | throw (IO.userError "read-only install")
   check ((← IO.FS.readBinFile path) == bytes) "changed read-only target"
 
+private def checkInstallThenThrow : IO Unit := do
+  let probe ← Regression.installThenThrow
+  check (probe.installed == some probe.candidate) "install-then-throw did not record installed bytes"
+  check (!probe.firstReturned && !probe.ackReached) "install-then-throw produced an acknowledgment"
+  check (probe.installCallsAfterFirst == 1) "install-then-throw retried inside one publication"
+  check (!probe.secondReturned && probe.installCallsAfterSecond == 1)
+    "terminal install-then-throw connection allowed retry"
+
 private def checkObserverFailure (path : FilePath) : IO Unit := do
   let bytes := image 512 3
+  let ackReached ← IO.mkRef false
+  let installReads ← IO.mkRef ([] : List ByteArray)
   let (_, p) ← connect path (some fun
     | .attempt _ => pure ()
-    | .ack _ => throw (IO.userError "observer failed"))
+    | .ack _ => do
+        ackReached.set true
+        installReads.modify ((← IO.FS.readBinFile path) :: ·)
+        throw (IO.userError "observer failed"))
   let e ← exception (p.publish bytes)
   check (toString e == "observer failed") "observer failure swallowed"
+  check ((← ackReached.get) && (← installReads.get) == [bytes])
+    "observer failure did not record the installed bytes and reached ack"
   check ((← IO.FS.readBinFile path) == bytes) "installation lost"
-  discard (exception (p.publish bytes))
+  let retry ← exception (p.publish bytes)
+  check (toString retry == "publication connection unavailable")
+    "observer failure allowed retry after terminal exception"
+  check ((← IO.FS.readBinFile path) == bytes && (← installReads.get) == [bytes])
+    "observer failure retried or changed the installed image"
 
 public def main (args : List String) : IO Unit := IO.FS.withTempDir fun d => do
   match args with
   | [] =>
     checkGate (d / "db")
+    checkInstallThenThrow
     checkObserverFailure (d / "other")
   | ["--readonly"] => checkReadOnly (d / "db")
   | ["--enosys"] => checkCreation (d / "db")
