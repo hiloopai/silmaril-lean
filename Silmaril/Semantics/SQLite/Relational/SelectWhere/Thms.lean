@@ -19,6 +19,70 @@ namespace Silmaril.SQLite.Relational.SelectWhere
 open Silmaril.SQLite.Relational (SqlValue)
 open Silmaril.Relational (ResultRows)
 
+namespace SqlTruth
+
+/-- SQL `NOT` is the shared K3 negation, not a Boolean or lattice complement. -/
+theorem not_eq_k3_neg (truth : SqlTruth) :
+    SqlTruth.not truth = Silmaril.Logic.ManyValued.K3.neg truth := rfl
+
+/-- SQL `AND` is the shared K3 truth-order conjunction. -/
+theorem and_eq_k3_conj (left right : SqlTruth) :
+    SqlTruth.and left right = Silmaril.Logic.ManyValued.K3.conj left right := rfl
+
+/-- SQL `AND` is truth-order meet. -/
+theorem and_eq_inf (left right : SqlTruth) : SqlTruth.and left right = left ⊓ right := rfl
+
+/-- SQL `OR` is the shared K3 truth-order disjunction. -/
+theorem or_eq_k3_disj (left right : SqlTruth) :
+    SqlTruth.or left right = Silmaril.Logic.ManyValued.K3.disj left right := rfl
+
+/-- SQL `OR` is truth-order join. -/
+theorem or_eq_sup (left right : SqlTruth) : SqlTruth.or left right = left ⊔ right := rfl
+
+@[simp] theorem not_true : SqlTruth.not SqlTruth.isTrue = SqlTruth.isFalse := by decide
+@[simp] theorem not_false : SqlTruth.not SqlTruth.isFalse = SqlTruth.isTrue := by decide
+@[simp] theorem not_unknown : SqlTruth.not SqlTruth.isUnknown = SqlTruth.isUnknown := by decide
+
+@[simp] theorem false_and_false : SqlTruth.and SqlTruth.isFalse SqlTruth.isFalse = SqlTruth.isFalse := by decide
+@[simp] theorem false_and_unknown : SqlTruth.and SqlTruth.isFalse SqlTruth.isUnknown = SqlTruth.isFalse := by decide
+@[simp] theorem false_and_true : SqlTruth.and SqlTruth.isFalse SqlTruth.isTrue = SqlTruth.isFalse := by decide
+@[simp] theorem unknown_and_false : SqlTruth.and SqlTruth.isUnknown SqlTruth.isFalse = SqlTruth.isFalse := by decide
+@[simp] theorem unknown_and_unknown : SqlTruth.and SqlTruth.isUnknown SqlTruth.isUnknown = SqlTruth.isUnknown := by decide
+@[simp] theorem unknown_and_true : SqlTruth.and SqlTruth.isUnknown SqlTruth.isTrue = SqlTruth.isUnknown := by decide
+@[simp] theorem true_and_false : SqlTruth.and SqlTruth.isTrue SqlTruth.isFalse = SqlTruth.isFalse := by decide
+@[simp] theorem true_and_unknown : SqlTruth.and SqlTruth.isTrue SqlTruth.isUnknown = SqlTruth.isUnknown := by decide
+@[simp] theorem true_and_true : SqlTruth.and SqlTruth.isTrue SqlTruth.isTrue = SqlTruth.isTrue := by decide
+
+@[simp] theorem false_or_false : SqlTruth.or SqlTruth.isFalse SqlTruth.isFalse = SqlTruth.isFalse := by decide
+@[simp] theorem false_or_unknown : SqlTruth.or SqlTruth.isFalse SqlTruth.isUnknown = SqlTruth.isUnknown := by decide
+@[simp] theorem false_or_true : SqlTruth.or SqlTruth.isFalse SqlTruth.isTrue = SqlTruth.isTrue := by decide
+@[simp] theorem unknown_or_false : SqlTruth.or SqlTruth.isUnknown SqlTruth.isFalse = SqlTruth.isUnknown := by decide
+@[simp] theorem unknown_or_unknown : SqlTruth.or SqlTruth.isUnknown SqlTruth.isUnknown = SqlTruth.isUnknown := by decide
+@[simp] theorem unknown_or_true : SqlTruth.or SqlTruth.isUnknown SqlTruth.isTrue = SqlTruth.isTrue := by decide
+@[simp] theorem true_or_false : SqlTruth.or SqlTruth.isTrue SqlTruth.isFalse = SqlTruth.isTrue := by decide
+@[simp] theorem true_or_unknown : SqlTruth.or SqlTruth.isTrue SqlTruth.isUnknown = SqlTruth.isTrue := by decide
+@[simp] theorem true_or_true : SqlTruth.or SqlTruth.isTrue SqlTruth.isTrue = SqlTruth.isTrue := by decide
+
+@[simp] theorem toSqlValue_true : SqlTruth.toSqlValue SqlTruth.isTrue = SqlValue.integer 1 := by decide
+@[simp] theorem toSqlValue_false : SqlTruth.toSqlValue SqlTruth.isFalse = SqlValue.integer 0 := by decide
+@[simp] theorem toSqlValue_unknown : SqlTruth.toSqlValue SqlTruth.isUnknown = SqlValue.null := by decide
+
+/-- Full SQL `AND` table over `FALSE, UNKNOWN, TRUE` rows and columns. -/
+theorem and_truth_table :
+    SqlTruth.values.map (fun left => SqlTruth.values.map (fun right => SqlTruth.and left right)) =
+      [[SqlTruth.isFalse, SqlTruth.isFalse, SqlTruth.isFalse],
+       [SqlTruth.isFalse, SqlTruth.isUnknown, SqlTruth.isUnknown],
+       [SqlTruth.isFalse, SqlTruth.isUnknown, SqlTruth.isTrue]] := by decide
+
+/-- Full SQL `OR` table over `FALSE, UNKNOWN, TRUE` rows and columns. -/
+theorem or_truth_table :
+    SqlTruth.values.map (fun left => SqlTruth.values.map (fun right => SqlTruth.or left right)) =
+      [[SqlTruth.isFalse, SqlTruth.isUnknown, SqlTruth.isTrue],
+       [SqlTruth.isUnknown, SqlTruth.isUnknown, SqlTruth.isTrue],
+       [SqlTruth.isTrue, SqlTruth.isTrue, SqlTruth.isTrue]] := by decide
+
+end SqlTruth
+
 section Observations
 
 @[simp] theorem Full.success_done (answer : Answer) :
