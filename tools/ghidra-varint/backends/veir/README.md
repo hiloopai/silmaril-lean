@@ -44,6 +44,12 @@ specific verifier diagnostic.
 
 ## Proof boundary
 
+The reference for replay is the raw p-code trace. In this adapter,
+`run_sound` relates two VeIR execution procedures. Neither that theorem
+nor agreement with the p-code trace establishes
+[ISA soundness](../README.md#isa-soundness) relative to independent Sail
+x86 execution with immutable code and separate, mutable data.
+
 [Sound.lean](Sound.lean) builds separately from the executable with warnings
 fatal and checks the axioms of all four theorems.
 

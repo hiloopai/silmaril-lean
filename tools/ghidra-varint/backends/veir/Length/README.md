@@ -5,7 +5,8 @@ For the [SQLite 3.50.4 length fixture](../../../README.md), VeIR's
 needed to hold any `UInt64`. Zero takes one group. Inputs with bit 63 set
 take ten. The [specification](../../../../../Silmaril/Machine/Ghidra/Varint/Count.lean)
 counts groups independently of the instruction stream. SQLite's wire
-encoding uses at most nine bytes.
+encoding uses at most nine bytes. The certificate relates VeIR execution
+to raw Ghidra p-code and Silmaril's lowered CFG.
 
 ## Reproduce
 
@@ -70,7 +71,7 @@ how completed prefixes are compared.
 | Theorem | Conclusion |
 | --- | --- |
 | `layout`, `valid`, `header` | Raw PC order, distinct block IDs, operation count, valid block pointers and a function with one body. |
-| `step`, `blocks_agree` | Both instruction and interpreter steps exist and agree on all seven outgoing values, return or branch, and memory. The step preserves the register bounds and all successors stay in the graph. |
+| `step`, `blocks_agree` | The raw p-code step and the VeIR block step both succeed and agree on all seven outgoing values and the return or branch. VeIR memory is unchanged. Register bounds are preserved and all successors stay in the graph. |
 | `trace_eq`, `cfg_trace_eq` | From any listed PC, for any fuel and existing trace prefix, VeIR agrees with the raw p-code and the lowered Silmaril CFG. The trace records the executed block and post-state RDI, RAX, CF, OF, SF, PF, ZF. Exhaustion retains exactly the completed prefix. |
 | `finished` | At entry, any fuel of at least 32 suffices, including the return. Bounded replay and upstream `interpretBlockCFG` succeed with the same final state, unchanged memory, RDI zero and RAX equal to `groups 10 r.rdi`. |
 | `function_eq`, `length_eq` | The actual top-level `interpretFunction` succeeds with arbitrary memory. For every `UInt64`, return slot 1 contains `measured x` as a non-poison i64. [`group_count`](../../../../../Silmaril/Machine/Ghidra/Varint/Thms.lean) proves minimality. |
@@ -94,6 +95,14 @@ rejects any transitive axiom in either public theorem module outside
 `propext`, `Classical.choice` and `Quot.sound`.
 
 ## Boundary
+
+[ISA soundness](../../README.md#isa-soundness) would require agreement with
+Sail's independent x86 model fetching and decoding the same
+[fixture bytes](../../../length.hex) under a Harvard architecture.
+Code is immutable and data memory is separate and mutable, excluding
+self-modifying code. The certificate proves neither this ISA relation
+nor the Harvard memory separation. Unchanged VeIR memory is a property
+of the length graph, which has no data loads or stores.
 
 The kernel proves equality of the **reified graph** and proves execution
 for any upstream `WfIRContext` with that inspection. The inspection covers
