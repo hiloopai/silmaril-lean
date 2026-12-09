@@ -62,6 +62,9 @@ Finite variability and splicing justify passing from single-cell sensitivity
 to agreement on an entire region. The proofs change one differing cell at a
 time. The resulting regions need not themselves be finite.
 
+For concrete calculations of these regions and examples of word execution,
+see the [bit and register-bank tutorial](projects/maurer-examples.md).
+
 ## Execution and categories
 
 In `Machine`, `interp` assigns a pair (operation, reply cell) to each name.
