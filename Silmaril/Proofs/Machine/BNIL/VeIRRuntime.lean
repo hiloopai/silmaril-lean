@@ -14,3 +14,4 @@ public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeEvent
 public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeAccessSteps
 public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeRegionCode
 public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeEntryCode
+public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeHeaderLower
