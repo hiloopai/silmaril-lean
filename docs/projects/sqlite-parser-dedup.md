@@ -69,9 +69,13 @@ classification (`invoke` vs `unsupported`).
   `SqliteCreate.Session.Input` should rebase on it and preserve file/memory
   admission, transaction framing, trigger-stop behavior, and existing regression
   outputs.
-- The keyword macro/infrastructure belongs to another worker. Future parser work
-  should consume that shared keyword representation once available rather than
-  adding another keyword table.
+- Keyword ownership is external to this slice. The planned interface is a
+  standalone `Silmaril.Data.Keyword` layer over `Silmaril.Data.BytesTrie`, with
+  explicit ASCII-fold policy, exact `String`/`List UInt8`/`ByteArray`
+  membership, prefix classification, a declaration macro, and sorted normalized
+  support. Future SQL-parser migration should consume that published interface
+  once available; until then, keep existing parser-local keyword behavior and do
+  not add a competing keyword declaration or depend on unpublished code.
 - Do not change relational `Answer`/`SqlTruth` bridge modules from the #10189
   line for this parser dedup effort.
 - Before replacing a concrete parser with a shared parser surface, add an
