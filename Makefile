@@ -235,6 +235,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.RecordTests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.EnvironmentTests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.TlbTests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.TlbWriter.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.LongModeCandidate.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.Pure.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.BitSelection.Tests
@@ -371,6 +372,9 @@ check-source:
 	$(PYTHON) -B tests/acl2/check_environment.py
 	$(PYTHON) -B tools/acl2-x86isa/check_tlb.py --compare
 	$(PYTHON) -B tests/acl2/check_tlb.py
+	$(if $(filter +Silmaril.Logic.ACL2.X86Run.Status.TlbWriter.Tests,$(CHECK_TARGETS)), \
+		$(PYTHON) -I tools/acl2-x86isa/check_tlb_writer.py && \
+		$(PYTHON) -I tests/acl2/check_tlb_writer.py)
 	$(if $(filter +Silmaril.Logic.ACL2.X86Run.Status.TlbKey.Tests,$(CHECK_TARGETS)), \
 		$(PYTHON) -I tools/acl2-x86isa/check_tlb_key.py && \
 		$(PYTHON) -I tests/acl2/check_tlb_key.py)
