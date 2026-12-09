@@ -29,4 +29,28 @@ theorem raw_mode_preserves_bytes {Ast : Type u}
     adaptResource (.preserveRaw : ResourceMode Ast) resource = .ok (.raw resource.bytes) := by
   rfl
 
+theorem maslInputOf_projection (name : String) (declarations : List MaslDeclaration) :
+    (maslInputOf name declarations).name = name ∧
+    (maslInputOf name declarations).declared.map (·.path) = declarations.map (·.path) ∧
+    (maslInputOf name declarations).declared.map (·.ref) = declarations.map (·.cid) ∧
+    (maslInputOf name declarations).declared.map (·.mediaType) =
+      declarations.map (·.mediaType) := by
+  simp [maslInputOf, maslInputDeclarationOf, Function.comp_def]
+
+theorem parseMasl_retains {bytes : Bytes} {tile : MaslTile} (h : parseMasl bytes = .ok tile) :
+    tile.manifestBytes = bytes ∧
+    tile.declarations = tile.manifest.val.resources.map maslDeclarationOf ∧
+    tile.input = maslInputOf tile.input.name tile.declarations := by
+  unfold parseMasl at h
+  split at h
+  · cases h
+  · split at h
+    · split at h
+      · cases h
+      · split at h
+        · cases h
+        · cases h
+          exact ⟨rfl, rfl, rfl⟩
+    · cases h
+
 end Silmaril.Proofs.Formats.WebTiles

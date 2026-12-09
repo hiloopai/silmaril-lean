@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Parser.Defs
+public import Silmaril.Formats.Parser.Tile.Defs
 public import Silmaril.Formats.Dasl.Masl.Tile
 public import Silmaril.Semantics.WebTiles.Defs
 
@@ -121,5 +122,75 @@ def adaptResource {Ast : Type u} (mode : ResourceMode Ast) (resource : RawResour
         | none => .error (.parseFailed resource.declaration.path parser.mediaType)
       else .error (.mediaTypeMismatch resource.declaration.path (some parser.mediaType)
         resource.mediaType)
+
+/-! ## Additive MASL producer for generic TileInput assembly -/
+
+abbrev TileResolver := Silmaril.Formats.Parser.Tile.Resolver Cid
+
+/-- String-valued declaration metadata copied into the shared input. The complete MASL metadata
+    value remains in `MaslDeclaration.metadata`. -/
+def stringMetadata (value : Value) : List (String × String) :=
+  match objectEntries value with
+  | none => []
+  | some entries => entries.filterMap fun entry =>
+      (string? entry.2).map fun text => (entry.1, text)
+
+/-- A MASL declaration retaining path, CID, complete metadata and declared media type. -/
+structure MaslDeclaration where
+  path : String
+  cid : Cid
+  metadata : Value
+  mediaType : Option String
+
+/-- MASL bytes plus validated manifest and the generic input boundary. -/
+structure MaslTile where
+  manifestBytes : Bytes
+  manifest : {model : Model // tileManifest model.value = true}
+  declarations : List MaslDeclaration
+  input : Silmaril.Formats.Parser.Tile.TileInput Cid
+
+inductive MaslParseError where
+  | invalidManifest
+  deriving DecidableEq, Repr
+
+def maslDeclarationOf (resource : Resource) : MaslDeclaration :=
+  { path := resource.path
+    cid := resource.src
+    metadata := resource.metadata
+    mediaType := declaredMediaType resource }
+
+def maslInputDeclarationOf (declaration : MaslDeclaration) : Silmaril.Formats.Parser.Tile.Declared Cid :=
+  { path := declaration.path
+    ref := declaration.cid
+    mediaType := declaration.mediaType
+    metadata := stringMetadata declaration.metadata }
+
+def maslInputOf (name : String) (declarations : List MaslDeclaration) :
+    Silmaril.Formats.Parser.Tile.TileInput Cid :=
+  { name := name
+    declared := declarations.map maslInputDeclarationOf }
+
+/-- Parse MASL and produce a shared `TileInput Cid` without acquiring resources a second time. -/
+def parseMasl (bytes : Bytes) : Except MaslParseError MaslTile :=
+  match Silmaril.Formats.Dasl.Masl.parse? bytes with
+  | none => .error .invalidManifest
+  | some model =>
+      if h : tileManifest model.value then
+        let manifest := ⟨model, h⟩
+        match objectEntries model.value with
+        | none => .error .invalidManifest
+        | some entries =>
+            match (member entries "name").bind string? with
+            | none => .error .invalidManifest
+            | some name =>
+                let declarations := model.resources.map maslDeclarationOf
+                .ok
+                  { manifestBytes := bytes
+                    manifest := manifest
+                    declarations := declarations
+                    input := maslInputOf name declarations }
+      else .error .invalidManifest
+
+def maslResolve (lookup : Cid → Option Bytes) : TileResolver := lookup
 
 end Silmaril.Formats.WebTiles

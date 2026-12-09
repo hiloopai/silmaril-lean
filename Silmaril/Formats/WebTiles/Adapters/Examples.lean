@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.WebTiles.Adapters.Defs
 public import Silmaril.Formats.Dasl.Masl.Defs
 import Silmaril.Formats.WebTiles.Adapters.Thms
+import Silmaril.Formats.Parser.Tile.Defs
 meta import Silmaril.Formats.WebTiles.Adapters.Defs
 
 /-! # Byte-level Web Tiles adapter examples
@@ -59,5 +60,49 @@ def malformedHtmlResource : RawResource :=
   { fixtureRawResource with bytes := "<main>".toUTF8.data.toList }
 
 -- The typed HTML checks over these fixtures are in `Silmaril.Markup.WebTiles.Examples`.
+
+
+def producerFixtureBytes : Bytes := fixtureBytes
+
+def producerFixtureResolver : Silmaril.Formats.Parser.Tile.Resolver Cid := fixtureLookup
+
+#guard match parseMasl producerFixtureBytes with
+  | .ok tile => tile.manifestBytes == producerFixtureBytes &&
+      tile.input.declared.map Silmaril.Formats.Parser.Tile.Declared.path == ["/"]
+  | .error _ => false
+
+#guard match parseMasl producerFixtureBytes with
+  | .ok tile => (Silmaril.Formats.Parser.Tile.assemble? Silmaril.Formats.Parser.Tile.rawExec
+      producerFixtureResolver tile.input).isOk
+  | .error _ => false
+
+def producerFixtureDeclared : Silmaril.Formats.Parser.Tile.Declared Cid :=
+  { path := "/"
+    ref := fixtureCid
+    mediaType := some "text/html"
+    metadata := [("content-type", "text/html")] }
+
+-- Projected metadata keeps only string-valued entries: `content-type`, not the `src` CID link.
+#guard match parseMasl producerFixtureBytes with
+  | .ok tile => tile.input.name == "adapter fixture" &&
+      tile.input.declared == [producerFixtureDeclared]
+  | .error _ => false
+
+-- The complete MASL metadata, including the `src` link, is retained on the declaration.
+#guard match parseMasl producerFixtureBytes with
+  | .ok tile => tile.declarations.map (fun d => (objectEntries d.metadata).map (·.map (·.1))) ==
+      [some ["src", "content-type"]]
+  | .error _ => false
+
+-- A resolver miss is reported by the generic assembly as missing data, not by `parseMasl`.
+#guard match parseMasl producerFixtureBytes with
+  | .ok tile =>
+      match Silmaril.Formats.Parser.Tile.assemble? Silmaril.Formats.Parser.Tile.rawExec
+          (maslResolve fun _ => none) tile.input with
+      | .error (.missingData "/") => true
+      | _ => false
+  | .error _ => false
+
+#guard !(parseMasl []).isOk
 
 end Silmaril.Formats.WebTiles

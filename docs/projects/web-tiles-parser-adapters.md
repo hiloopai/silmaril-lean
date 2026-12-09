@@ -61,3 +61,45 @@ docker run --network host --user root --rm -v /work/repo:/src:ro \
 
 The adapter definitions and theorem headers are in `Silmaril.Formats.WebTiles.Adapters`. No
 concrete JavaScript semantics are imported.
+
+## Additive MASL producer for generic `TileInput`
+
+The adapter API above is unchanged: the landed `Markup` consumers keep using `parseRawTile`,
+`RawTile`, `RawResource`, `ResourceMode`, `adaptResource` and the existing theorems. The producer is
+an additional entry point for the generic assembly seam `Silmaril.Formats.Parser.Tile`.
+
+`parseMasl` parses MASL bytes with the same `parse?` function, requires the same `tileManifest`
+predicate, and returns a `MaslTile`. It performs no resource acquisition. A `MaslTile` retains:
+
+- `manifestBytes`, the original input bytes;
+- `manifest`, the validated MASL model as a subtype carrying the `/` root invariant;
+- `declarations`, one `MaslDeclaration` per MASL resource with its path, CID, **complete** MASL
+  metadata `Value`, and declared `content-type`;
+- `input`, the projection `maslInputOf name declarations : Tile.TileInput Cid`.
+
+The projection keeps path, CID (as the resolver key) and declared media type exactly, and copies
+only the string-valued entries of each resource's metadata object into `Declared.metadata`.
+Non-string values (including the `src` CID link) and effective-header filtering are not part of
+the projection; consumers that need them read `MaslDeclaration.metadata`, or pair assembled entries
+with their declarations through `Tile.annotate`.
+
+`maslResolve lookup : Tile.Resolver Cid` is only a name for the caller-supplied lookup. It does
+not hash returned bytes against the CID, check CAR membership or AT blob metadata, or record
+transport provenance; those remain caller obligations. The producer adds no HTML adapter,
+`Parse`-region import, typed resource parser, or raw-fallback policy, and does not migrate any
+consumer.
+
+The targeted pinned-container command covering the compatibility fixture, the producer fixture and
+the `Markup` consumers is:
+
+```sh
+docker run --network host --user root --rm -v /work/repo:/src:ro \
+  silmaril-lean-webtiles-check bash -lc \
+  'rm -rf /tmp/repo && cp -a /src /tmp/repo && cd /tmp/repo && \
+   export HOME=/home/vscode PATH=/home/vscode/.elan/bin:$PATH && \
+   lake build --wfail \
+     Silmaril.Formats.WebTiles.Adapters.Examples \
+     Silmaril.Markup.WebTiles.Examples \
+     Silmaril.Markup.Tile.Examples \
+     Silmaril.Markup.Tile.Svg.Examples'
+```
