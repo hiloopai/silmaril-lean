@@ -19,6 +19,11 @@ def Adequate {k : Nat} (host : NativeHost k) (R : Policy k) (hk : Bound k) (sche
 def Lookup {k : Nat} (R : Policy k) (hk : Bound k) (schedule : List (Fin k)) : Prop :=
   ∀ i remaining p s, History R hk schedule (i :: remaining) p s → s.funcs[i.val]? = some (.host ⟨[], []⟩ i)
 
+/-- Only successful NONFINAL replies require lookup at the actual next head/store. -/
+def LookupAfter {k : Nat} (R : Policy k) (hk : Bound k) (schedule : List (Fin k)) : Prop :=
+  ∀ i next remaining p s q t, History R hk schedule (i :: next :: remaining) p s →
+    R i s (.values q) t → t.funcs[next.val]? = some (.host ⟨[], []⟩ next)
+
 def parked {k : Nat} (hk : Bound k) (i : Fin k) (remaining : List (Fin k)) (p : Values) (s : NativeStore k) :=
   nativeWrap s (V1.Execution.values p ++ .invoke (address i) :: nativeCalls hk remaining)
 def trapped {k : Nat} (p : Values) (tail : List V1.Execution.Admin) (s : NativeStore k) :=
@@ -48,4 +53,16 @@ def Admitted {k : Nat} (R : Policy k) (hk : Bound k) (schedule : List (Fin k)) :
 
 def callout {k : Nat} (hk : Bound k) (i : Fin k) (remaining : List (Fin k)) (p : Values) : Callout (Fin k) V1.Instr :=
   ⟨.frame 0 (nativeFrame k) (.label 0 [] (.seq p .hole (nativeCalls hk remaining))), address i, ⟨[], []⟩, i, []⟩
+
+/-- Add actual native D alternatives; returned replies remain unchanged. No global trace assertion. -/
+def withD {k : Nat} (host : NativeHost k) : NativeHost k :=
+  fun i s args out => host i s args out ∨ (args = [] ∧ out = .diverged)
+
+/-- Concrete native fixture stores, not an evaluator. -/
+def first : NativeStore 3 := nativeBump ⟨0, by decide⟩ (prepared threeBound mixed).store
+def second : NativeStore 3 := nativeBump ⟨2, by decide⟩ first
+def third : NativeStore 3 := nativeBump ⟨1, by decide⟩ second
+def fourth : NativeStore 3 := nativeBump ⟨0, by decide⟩ third
+def rawPrefix : Values := [.int .i32 0, .int .i32 201]
+def rawFinal : Values := rawPrefix ++ [.int .i32 102, .int .i32 3]
 end Silmaril.Wasm.V1.SOS.ImportFamilyNativeFinite
