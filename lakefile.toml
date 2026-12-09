@@ -1174,3 +1174,14 @@ path = "tools/parquet-flat-scan/fixtures/flat-plain-v1.parquet"
 [[input_file]]
 name = "parquetFlatScanV2"
 path = "tools/parquet-flat-scan/fixtures/flat-plain-v2.parquet"
+
+[[lean_lib]]
+name = "TaggedSegmentDemo"
+srcDir = "examples/tagged-segments"
+globs = ["Demo"]
+needs = ["taggedSegmentsSource"]
+
+[[input_file]]
+name = "taggedSegmentsSource"
+path = "examples/tagged-segments/jsonl-1202.jsonl"
+text = false
