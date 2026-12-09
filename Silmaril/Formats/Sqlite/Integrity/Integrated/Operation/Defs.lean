@@ -15,7 +15,17 @@ The observation is intentionally weaker than byte equality and separate from
 structural validation. It records interpreted schema rows and table rows read
 from the extraction. A VACUUM tool may use `verifyRebuild` after it produces
 candidate bytes; an integrity tool may use `report` without importing a VACUUM
-implementation. -/
+implementation.
+
+This is the multi-page integrated-extraction instance, not a replacement for
+the lower-level decoded-`Database` integrity seam. It inherits
+`Integrated.extract?`'s support class: index b-trees are currently an
+unsupported gap, and a malformed tree root that prevents extraction is reported
+as an unsupported tree gap. A checker built directly on `Integrity.check` over
+a decoded `Database` can preserve finer stage tags and can diagnose some such
+inputs as invalid after physical decoding. Tool-specific staged checkers should
+consume `File.Operation.Outcome` directly rather than routing through this
+integrated extraction bridge. -/
 @[expose] public section
 namespace Silmaril.Formats.Sqlite.Integrity.Integrated.Operation
 
