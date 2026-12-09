@@ -5,6 +5,7 @@ public import Silmaril.Machine.SQLite.Session.Savepoint.Defs
 public import Std.Internal.Parsec.String
 import Silmaril.Machine.SQLite.Tokenizer.Defs
 import Silmaril.Formats.Csv.Typed.Codecs.Hex.Defs
+import Silmaril.Formats.Sqlite.Sql.Keywords.Defs
 
 /-! Batch framing and admission for the shell's small SQL profile.
 Every parser consumes an entire frame before the driver executes it. -/
@@ -90,7 +91,7 @@ open Lex
 
 -- Partition the pinned 3.54.1 keywords by whether they can stand for
 -- Lemon's `nm` at a savepoint (including JOIN_KW and ID fallback). Keep
--- the stricter table and column name policy for the rest of the shell.
+-- the stricter shared table and column name policy for the rest of the shell.
 private def reserved : List String := (
   "add all alter and as autoincrement between case check collate commit constraint create " ++
   "default deferrable delete distinct drop else escape except exists foreign from group " ++
@@ -98,23 +99,14 @@ private def reserved : List String := (
   "or order primary references returning select set table then to transaction union unique " ++
   "update using values when where").splitOn " "
 
-private def keywords : List String := reserved ++ (
-  "abort action after always analyze asc attach before begin by cascade cast column conflict " ++
-  "cross current current_date current_time current_timestamp database deferred desc detach do " ++
-  "each end exclude exclusive explain fail filter first following for full generated glob " ++
-  "groups if ignore immediate indexed initially inner instead key last left like match " ++
-  "materialized natural no nulls of offset others outer over partition plan pragma preceding " ++
-  "query raise range recursive regexp reindex release rename replace restrict right rollback " ++
-  "row rows savepoint temp temporary ties trigger unbounded vacuum view virtual window with " ++
-  "without").splitOn " "
-
 private def identifier : Parser String := do
   if (← peek?) == some '"' then
     let name ← quoted '"'
     if name.isEmpty then fail "empty identifier"
     return name
   let name ← word
-  if keywords.contains name.toLower then fail s!"quote keyword used as a name: {name}"
+  if Silmaril.Formats.Sqlite.Sql.Keywords.recognizesString name then
+    fail s!"quote keyword used as a name: {name}"
   return name
 
 public def Lex.commaList {α : Type} (p : Parser α) : Parser (List α) := do

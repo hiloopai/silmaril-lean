@@ -219,6 +219,27 @@ def check_insert_priority(directory):
     assert lines[-1]["detail"]["rows"] == [[None, "keep", 1, "w"]]
 
 
+def check_keyword_boundaries(directory):
+    lines = session(directory, """
+    CREATE TABLE selectx(isnullx INTEGER, mixed INTEGER) STRICT;
+    INSERT INTO selectx VALUES (1, 2);
+    SELECT isnullx, mixed FROM selectx;
+    CREATE TABLE "select" ("is" INTEGER, "isnull" INTEGER) STRICT;
+    INSERT INTO "select" ("is", "isnull") VALUES (3, 4);
+    SELECT "is", "isnull" FROM "select";""",
+                    "ok changed rows ok changed rows")
+    assert lines[2]["detail"] == {"columns": ["isnullx", "mixed"], "rows": [[1, 2]]}
+    assert lines[5]["detail"] == {"columns": ["is", "isnull"], "rows": [[3, 4]]}
+
+    for script, keyword in [
+        ("CREATE TABLE t(is INTEGER) STRICT;", "is"),
+        ("CREATE TABLE t(isnull INTEGER) STRICT;", "isnull"),
+        ("CREATE TABLE t(SeLeCt INTEGER) STRICT;", "SeLeCt"),
+    ]:
+        lines = session(directory, script, "error")
+        assert f"quote keyword used as a name: {keyword}" in lines[0]["detail"], lines
+
+
 def check_refusals(directory):
     bad = [
         "CREATE TABLE t(x TEXT)", "CREATE TABLE u(x TEXT, X INTEGER)",
@@ -277,6 +298,7 @@ if __name__ == "__main__":
         check_non_strict_affinity(directory)
         check_atomicity(directory)
         check_insert_priority(directory)
+        check_keyword_boundaries(directory)
         check_refusals(directory)
         check_framing(directory)
         check_entry(directory)

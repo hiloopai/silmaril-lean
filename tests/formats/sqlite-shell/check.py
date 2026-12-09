@@ -324,6 +324,7 @@ def main():
         check_memory.check_non_strict_affinity(memory_directory)
         check_memory.check_atomicity(memory_directory)
         check_memory.check_insert_priority(memory_directory)
+        check_memory.check_keyword_boundaries(memory_directory)
         check_memory.check_refusals(memory_directory)
         check_memory.check_framing(memory_directory)
         check_memory.check_entry(memory_directory)
