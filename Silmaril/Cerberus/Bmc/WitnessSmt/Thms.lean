@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.WitnessSmt.Defs
+public import Silmaril.Logic.Smt.FiniteGuarded.Staged.Defs
 import Silmaril.Proofs.Cerberus.Bmc.WitnessSmt.Script
 import Silmaril.Proofs.Cerberus.Bmc.WitnessSmt.DeclarationScope
 
@@ -46,6 +47,20 @@ theorem ranges_holds_iff {n : Nat} {ρ : Model} (hs : WellTyped n ρ) :
 theorem declarations_nodup (n : Nat) : ((declarations n).map Prod.fst).Nodup :=
   Proofs.nodup_declarations n
 
+/-- A model determines every selector and clock, even without a passing script. -/
+theorem Represents.unique {n : Nat} {ρ : Model} {w w' : Choices n}
+    (h : Represents ρ w) (h' : Represents ρ w') : w = w' :=
+  Proofs.represents_unique h h'
+
+/-- Extra cells may change freely when the declared witness cells agree. -/
+theorem Represents.of_agrees {n : Nat} {ρ τ : Model} {w : Choices n} (h : Represents ρ w)
+    (ha : FiniteGuarded.Staged.Agrees (declarations n) ρ τ) : Represents τ w :=
+  Proofs.represents_agrees h ha
+
+/-- The selector and clock equations cover every witness declaration. -/
+theorem Represents.wellTyped {n : Nat} {ρ : Model} {w : Choices n} (h : Represents ρ w) :
+    WellTyped n ρ := Proofs.represents_typed h
+
 theorem encode_wellTyped {n : Nat} (w : Choices n) : WellTyped n (encode w) :=
   Proofs.encode_typed w
 
@@ -83,6 +98,11 @@ when the choices pass BaseWitness and all ordinary pinned RC11 checks. -/
 theorem script_holds_iff {n : Nat} {ρ : Model} {w : Choices n} (x : Fixed n)
     (hs : WellTyped n ρ) (hr : Represents ρ w) : (script x).Holds ρ ↔ Passes x w :=
   Proofs.holds_iff x hs hr
+
+/-- Representation alone supplies the required sorts of the witness cells. -/
+theorem Represents.script_holds_iff {n : Nat} {ρ : Model} {w : Choices n} (h : Represents ρ w)
+    (x : Fixed n) : (script x).Holds ρ ↔ Passes x w :=
+  WitnessSmt.script_holds_iff x h.wellTyped h
 
 /-- The assertions force the RF selector of every event into the finite carrier. -/
 theorem decode_of_holds {n : Nat} {ρ : Model} {x : Fixed n} (h : (script x).Holds ρ) :

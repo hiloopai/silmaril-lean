@@ -8,6 +8,8 @@ The script translates [`BaseWitness`](cerberus-bmc-base-witness.md)'s three fami
 
 The [public theorem](../../Silmaril/Cerberus/Bmc/WitnessSmt/Thms.lean) `script_sat_iff` relates script satisfiability to the existence of finite RF and clock choices passing `BaseWitness.Witness.check` and all pinned ordinary CAT checks. The codec theorems prove that encoding then decoding recovers both fields, and that decoding a satisfying model preserves its values on the declared cells. There is no arbitrary interpretation premise: those cell equations imply the `CatSmt.Interprets` judgment for the generated terms.
 
+For an arbitrary model, `Represents.unique` fixes both fields. `Represents.of_agrees` transports that evidence to any model agreeing on the witness declarations, including models extended with stage definitions or valuation tags. The two fields cover all declared cells, so `Represents.wellTyped` derives their sorts and `Represents.script_holds_iff` needs no separate sort premise. Selector range alone is insufficient. A Boolean clock can leave every selector in range while preventing representation.
+
 The [regressions](../../Silmaril/Cerberus/Bmc/WitnessSmt/Tests.lean) accept a two-event witness where an active read selects an initial write, and prove actual script unsatisfiability after appending an equality that forces that read to select itself (a bounded but invalid source).
 
 This is not generation of candidate inputs, a source realization theorem, SMT-LIB serialization or external solver equivalence, report extraction, or full bounded Core. It does not check a Preexec partition or change Preexec. CAT still inlines its terms, so expanded AST size can grow exponentially. The

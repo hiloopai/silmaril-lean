@@ -18,6 +18,22 @@ private def inputs : Fixed 2 where
 
 private def choices : Choices 2 := ⟨fun _ => 0, fun i => i.val⟩
 
+-- A clock with the wrong sort does not affect selector bounds. Range alone
+-- cannot replace representation, even though readInt defaults to zero.
+private def badClock : Model := fun s => if nameIndex s = 1 then .bool false else .int 0
+
+example : @InRange 1 badClock ∧ ¬ ∃ w : Choices 1, Represents badClock w := by
+  constructor
+  · intro i
+    simp [readInt, badClock]
+  · rintro ⟨w, hw⟩
+    have hc := hw.clock 0
+    simp [badClock] at hc
+
+-- The empty carrier constrains no cells, even in a Boolean-only model.
+example (ρ : Model) (w : Choices 0) : WellTyped 0 ρ :=
+  ((encode_represents w).of_agrees (τ := ρ) (by simp [FiniteGuarded.Staged.Agrees, declarations])).wellTyped
+
 -- The initial store supplies the active read, using directional location and value facts.
 example : (script inputs).Sat := by
   apply (script_sat_iff inputs).mpr

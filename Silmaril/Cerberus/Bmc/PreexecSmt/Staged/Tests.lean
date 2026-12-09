@@ -32,29 +32,6 @@ private def choices : WitnessSmt.Choices (ids p).length :=
 example (c : Compiled m true) : (script c).Sat :=
   (sat_iff m true rfl false c).mpr ⟨choices, _, rfl, rfl⟩
 
--- Agreement on the selector/clock declarations represents the encoded choices.
-private theorem represents_of_agrees {n : Nat} {w : WitnessSmt.Choices n} {τ : Silmaril.Logic.Smt.Model}
-    (h : Silmaril.Logic.Smt.FiniteGuarded.Staged.Agrees (WitnessSmt.declarations n) (WitnessSmt.encode w) τ) :
-    WitnessSmt.Represents τ w := by
-  have mem (k : Nat) (hk : k < n + n) : (WitnessSmt.name k, Silmaril.Logic.Smt.Ty.int) ∈
-      WitnessSmt.declarations n := List.mem_ofFn.mpr ⟨⟨k, hk⟩, rfl⟩
-  exact ⟨fun i => (h _ (mem i.val (by omega))).trans ((WitnessSmt.encode_represents w).rf i),
-    fun i => (h _ (mem (n + i.val) (by omega))).trans ((WitnessSmt.encode_represents w).clock i)⟩
-
--- A model represents at most one choice of selectors and clocks.
-private theorem represents_unique {n : Nat} {ρ : Silmaril.Logic.Smt.Model} {w w' : WitnessSmt.Choices n}
-    (h : WitnessSmt.Represents ρ w) (h' : WitnessSmt.Represents ρ w') : w = w' := by
-  obtain ⟨rf, clock⟩ := w
-  obtain ⟨rf', clock'⟩ := w'
-  have hrf : rf = rf' := funext fun i => Fin.ext (by
-    have := (h.rf i).symm.trans (h'.rf i)
-    simp only [Silmaril.Logic.Smt.Val.int.injEq] at this
-    omega)
-  have hclock : clock = clock' := funext fun i => by
-    have := (h.clock i).symm.trans (h'.clock i)
-    simpa only [Silmaril.Logic.Smt.Val.int.injEq] using this
-  rw [hrf, hclock]
-
 -- Extension then restriction recovers exactly the original choices, whose
 -- report is consistent.
 example (c : Compiled m true) : ∃ τ, (script c).Holds τ ∧ ∃ hr : @WitnessSmt.InRange (ids p).length τ,
@@ -63,7 +40,7 @@ example (c : Compiled m true) : ∃ τ, (script c).Holds τ ∧ ∃ hr : @Witnes
       r.consistent = true := by
   obtain ⟨τ, hτ, ha⟩ := extend_of_checked m true rfl false c choices ⟨_, rfl, rfl⟩
   obtain ⟨hr, hw, hc⟩ := checked_of_holds m true rfl false c hτ
-  exact ⟨τ, hτ, hr, represents_unique hw (represents_of_agrees ha), hc⟩
+  exact ⟨τ, hτ, hr, hw.unique ((WitnessSmt.encode_represents choices).of_agrees ha), hc⟩
 
 -- An active read with no writer: no choices pass, so the staged script is
 -- unsatisfiable, and the equisatisfiable expanded script is too.

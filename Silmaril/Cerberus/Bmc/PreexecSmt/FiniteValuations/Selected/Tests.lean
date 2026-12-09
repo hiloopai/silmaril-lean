@@ -30,12 +30,12 @@ private def on : Fin 1 → Bool := fun _ => true
 private def off : Fin 1 → Bool := fun _ => false
 
 private theorem fixed_holds_on : (m.script on).Holds ρ :=
-  (WitnessSmt.script_holds_iff (m.fixed on) (WitnessSmt.encode_wellTyped choices)
-    (WitnessSmt.encode_represents choices)).mpr ⟨rfl, [true, true, true, true, true], rfl, rfl⟩
+  ((WitnessSmt.encode_represents choices).script_holds_iff (m.fixed on)).mpr
+    ⟨rfl, [true, true, true, true, true], rfl, rfl⟩
 
 private theorem fixed_holds_off : (m.script off).Holds ρ :=
-  (WitnessSmt.script_holds_iff (m.fixed off) (WitnessSmt.encode_wellTyped choices)
-    (WitnessSmt.encode_represents choices)).mpr ⟨rfl, [true, true, true, true, true], rfl, rfl⟩
+  ((WitnessSmt.encode_represents choices).script_holds_iff (m.fixed off)).mpr
+    ⟨rfl, [true, true, true, true, true], rfl, rfl⟩
 
 -- Ambiguity in the existing untagged union: one model satisfies both branches.
 example : (FiniteValuations.script m (Logic.boolDomain 1)).Holds ρ ∧ (m.script on).Holds ρ ∧
@@ -66,27 +66,6 @@ example : (FiniteValuations.script m (Logic.boolDomain 1)).Holds τOn := restric
 
 /-! Same-model readout at the decoded valuation. -/
 
-private theorem represents_of_agrees {τ : Model}
-    (h : FiniteGuarded.Staged.Agrees (WitnessSmt.declarations (ids p).length) ρ τ) :
-    WitnessSmt.Represents τ choices := by
-  have mem (k : Nat) (hk : k < (ids p).length + (ids p).length) : (WitnessSmt.name k, Ty.int) ∈
-      WitnessSmt.declarations (ids p).length := List.mem_ofFn.mpr ⟨⟨k, hk⟩, rfl⟩
-  exact ⟨fun i => (h _ (mem i.val (by omega))).trans ((WitnessSmt.encode_represents choices).rf i),
-    fun i => (h _ (mem (_ + i.val) (by omega))).trans ((WitnessSmt.encode_represents choices).clock i)⟩
-
-private theorem represents_unique {n : Nat} {τ : Model} {w w' : WitnessSmt.Choices n}
-    (h : WitnessSmt.Represents τ w) (h' : WitnessSmt.Represents τ w') : w = w' := by
-  obtain ⟨rf, clock⟩ := w
-  obtain ⟨rf', clock'⟩ := w'
-  have hrf : rf = rf' := funext fun i => Fin.ext (by
-    have := (h.rf i).symm.trans (h'.rf i)
-    simp only [Val.int.injEq] at this
-    omega)
-  have hclock : clock = clock' := funext fun i => by
-    have := (h.clock i).symm.trans (h'.clock i)
-    simpa only [Val.int.injEq] using this
-  rw [hrf, hclock]
-
 private theorem edges_on {τ : Model} (hw : WitnessSmt.Represents τ choices) :
     edges p (m.candidate choices) false (DecodedUB.readout (m.fixed on) τ) = [(41, 92), (92, 41)] := by
   have ha := DecodedUB.agrees m on false hw
@@ -106,7 +85,7 @@ private theorem view {τ : Model} (v : Fin 1 → Bool) (h : (script m).Holds τ)
       some ([("race", edges p (m.candidate choices) false (DecodedUB.readout (m.fixed v) τ))],
         (edges p (m.candidate choices) false (DecodedUB.readout (m.fixed v) τ)).isEmpty) := by
   obtain ⟨-, hr, hrep, -, -, hub⟩ := extract_of_holds m rfl false h
-  have hdec := represents_unique hrep (represents_of_agrees hagree)
+  have hdec := hrep.unique ((WitnessSmt.encode_represents choices).of_agrees hagree)
   subst hd
   dsimp only at hub
   rw [hdec] at hub
@@ -118,13 +97,13 @@ private theorem view {τ : Model} (v : Fin 1 → Bool) (h : (script m).Holds τ)
 example : ubView (GenericExtraction.extract p (decodeTags 1 τOn) (m.candidate choices) false) =
     some ([("race", [(41, 92), (92, 41)])], false) := by
   rw [holdsOn.2.1, view on holdsOn.1 holdsOn.2.1 holdsOn.2.2,
-    edges_on (represents_of_agrees holdsOn.2.2)]
+    edges_on ((WitnessSmt.encode_represents choices).of_agrees holdsOn.2.2)]
   rfl
 
 example : ubView (GenericExtraction.extract p (decodeTags 1 τOff) (m.candidate choices) false) =
     some ([("race", [])], true) := by
   rw [holdsOff.2.1, view off holdsOff.1 holdsOff.2.1 holdsOff.2.2,
-    edges_off (represents_of_agrees holdsOff.2.2)]
+    edges_off ((WitnessSmt.encode_represents choices).of_agrees holdsOff.2.2)]
   rfl
 
 end Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Selected.Tests

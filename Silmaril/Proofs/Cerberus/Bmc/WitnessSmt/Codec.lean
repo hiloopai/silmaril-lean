@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Cerberus.Bmc.WitnessSmt.Defs
+public import Silmaril.Logic.Smt.FiniteGuarded.Staged.Defs
 public import Init.Data.List.Nat.Pairwise
 
 public section
@@ -28,14 +29,6 @@ theorem model_int {n k : Nat} {ρ : Model} (hs : WellTyped n ρ) (hk : k < n+n) 
   change (ρ (name k)).hasSort .int = true at h
   cases he : ρ (name k) <;> simp_all [readInt, Val.hasSort]
 
-theorem encode_typed {n : Nat} (w : Choices n) : WellTyped n (encode w) := by
-  apply List.all_eq_true.mpr
-  intro d hd
-  obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hd
-  simp only [encode, nameIndex_name]
-  split <;> try rfl
-  split <;> rfl
-
 theorem encode_represents {n : Nat} (w : Choices n) : Represents (encode w) w := by
   constructor
   · intro i
@@ -60,18 +53,37 @@ theorem decode_represents {n : Nat} {ρ : Model} (hs : WellTyped n ρ) (hr : @In
   · intro i
     exact model_int hs (by omega)
 
-theorem decode_encode {n : Nat} (w : Choices n) (hr : @InRange n (encode w)) : decode (encode w) hr = w := by
-  have he := encode_represents w
-  have hd := decode_represents (encode_typed w) hr
-  have ha : (decode (encode w) hr).rf = w.rf := by
-    funext i
-    apply Fin.ext
-    exact Int.ofNat_inj.mp (Val.int.inj ((hd.rf i).symm.trans (he.rf i)))
-  have hb : (decode (encode w) hr).clock = w.clock := by
-    funext i
-    exact Val.int.inj ((hd.clock i).symm.trans (he.clock i))
-  calc
-    decode (encode w) hr = ⟨(decode (encode w) hr).rf, (decode (encode w) hr).clock⟩ := rfl
-    _ = w := by rw [ha, hb]
+theorem represents_unique {n : Nat} {ρ : Model} {w w' : Choices n}
+    (h : Represents ρ w) (h' : Represents ρ w') : w = w' := by
+  have rf : w.rf = w'.rf := funext fun i =>
+    Fin.ext (Int.ofNat_inj.mp (Val.int.inj ((h.rf i).symm.trans (h'.rf i))))
+  have clock : w.clock = w'.clock := funext fun i => Val.int.inj ((h.clock i).symm.trans (h'.clock i))
+  change Choices.mk w.rf w.clock = Choices.mk w'.rf w'.clock
+  rw [rf, clock]
+
+theorem represents_agrees {n : Nat} {ρ τ : Model} {w : Choices n} (h : Represents ρ w)
+    (ha : FiniteGuarded.Staged.Agrees (declarations n) ρ τ) : Represents τ w :=
+  ⟨fun i => (ha _ (mem_decl (k := i.val) (by omega))).trans (h.rf i),
+   fun i => (ha _ (mem_decl (k := n + i.val) (by omega))).trans (h.clock i)⟩
+
+theorem represents_typed {n : Nat} {ρ : Model} {w : Choices n} (h : Represents ρ w) :
+    WellTyped n ρ := by
+  apply List.all_eq_true.mpr
+  intro d hd
+  obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hd
+  change (ρ (name i.val)).hasSort .int = true
+  by_cases hi : i.val < n
+  · rw [h.rf ⟨i.val, hi⟩]
+    rfl
+  · let j : Fin n := ⟨i.val - n, by omega⟩
+    have hj : i.val = n + j.val := by dsimp [j]; omega
+    rw [hj, h.clock j]
+    rfl
+
+theorem encode_typed {n : Nat} (w : Choices n) : WellTyped n (encode w) :=
+  represents_typed (encode_represents w)
+
+theorem decode_encode {n : Nat} (w : Choices n) (hr : @InRange n (encode w)) : decode (encode w) hr = w :=
+  represents_unique (decode_represents (encode_typed w) hr) (encode_represents w)
 
 end Silmaril.Cerberus.Bmc.WitnessSmt.Proofs
