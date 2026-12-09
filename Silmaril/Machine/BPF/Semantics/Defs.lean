@@ -118,4 +118,14 @@ def turn [DecidableEq T] (cfg : Extended.Config) (ps : T → Extended.Program H 
     let a := issue cfg (ps j) d (refresh s x.2)
     some (some ((ps j, s), a), (fun k => if k = j then a.2 else x.1 k, a.2.state.world))
 
+/-- Execute a finite schedule with a fixed oracle. Disabled choices abort. -/
+def schedule [DecidableEq T] (cfg : Extended.Config) (ps : T → Extended.Program H K)
+    (d : Extended.Oracle H K σ) : List T → Threads T σ →
+      Option (List (T × Tick H K σ) × Threads T σ)
+  | [], x => some ([], x)
+  | j :: js, x => do
+    let (e, y) ← turn cfg ps d j x
+    let (es, z) ← schedule cfg ps d js y
+    return ((j, e) :: es, z)
+
 end Silmaril.Machine.BPF.Semantics
