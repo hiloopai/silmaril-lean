@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeLowerK.Defs
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesLowerBridge.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.BoundLowerCompose.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.OpTreeEntry.Thms
+import Silmaril.Wasm.Wax.Full.Decompile.Param.KTreesElabTotal.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamKTreesLowerBridge
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamOpTreeCode
 
@@ -40,9 +41,9 @@ theorem callsOk_toK (c : CTree t) (ws : List Silmaril.Wasm.IntType) :
 /-- **The per-body interface.** A located constant-tree body elaborates, in any environment and
 configuration, to one typed instruction. That instruction lowers to the tree's code, from the
 `run` entry state, under any lanes and any identity-remap type information. -/
-theorem typedBody (c : CTree t) (fr : List (String × String × Bool)) (fenv : ModuleEnv)
+theorem typedBody_total (c : CTree t) (fr : List (String × String × Bool)) (fenv : ModuleEnv)
     (ib : Instr Loc) (hb : relocInstrs Loc.dummy [ib] = [c.wax])
-    (hd : c.toK.elabDepth ≤ 99998) (loc : Loc) (x0 x1 : Ident)
+    (loc : Loc) (x0 x1 : Ident)
     (hx0 : x0.desc = Convert.localName 0) (hx1 : x1.desc = Convert.localName 1) :
     ∃ ti store, Elab.run fenv (elabFuncWith (configWith fr false)
         [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
@@ -51,7 +52,6 @@ theorem typedBody (c : CTree t) (fr : List (String × String × Bool)) (fenv : M
         (([ti].mapM (lowerWith (lanesWith L))).run ⟨store, info⟩).run
             (Fragment.lowerEntry none (treeSign t).params) =
           .ok ([c.tcode], Fragment.lowerEntry none (treeSign t).params) := by
-  have hdep := KTreesLowerBridge.depth_le_elabDepth c.toK
   have hrel : relocInstr Loc.dummy ib = c.toK.wax := by
     simp only [relocInstrs, List.cons.injEq, and_true] at hb
     rw [hb, wax_toK]
@@ -59,13 +59,12 @@ theorem typedBody (c : CTree t) (fr : List (String × String × Bool)) (fenv : M
     KTree.shaped_of_reloc Loc.dummy c.toK ib (by rw [hrel, KTree.relocInstr_dummy_wax])
   have hh : c.toK.NoHints ib :=
     KTreesLowerBridge.noHints_of_reloc Loc.dummy hsh (by rw [hrel, KTree.relocInstr_dummy_wax])
-  obtain ⟨st, hrun, hsz, hinv, -⟩ := KTree.elabFuncWith_shaped fr fenv []
-    (fun j h => by simp at h) hsh (callsOk_toK c []) (by omega) loc x0 x1 hx0 hx1
+  obtain ⟨st, hrun, hsz, hinv, -⟩ := KTree.elabFuncWith_shaped_total fr fenv []
+    (fun j h => by simp at h) hsh (callsOk_toK c []) loc x0 x1 hx0 hx1
   refine ⟨_, st, hrun, fun L info hremap => ?_⟩
   have hty := lowTyped_typedAt ⟨st, info⟩ 3 hinv hsh hh 3 le_rfl (by
     show 3 + _ ≤ st.nodes.size; omega)
-  have e := lowerWith_lowTyped L ⟨st, info⟩ _ (lowerEntry_treeSign_lookup t) hremap hty
-    (by simp only [Lower.dispatchFuel]; omega)
+  have e := lowerWith_lowTyped_total L ⟨st, info⟩ _ (lowerEntry_treeSign_lookup t) hremap hty
   rw [tcode_toK] at e
   exact ParamOpTreeCode.mapM_singleton _ _ _ _ _ e
 

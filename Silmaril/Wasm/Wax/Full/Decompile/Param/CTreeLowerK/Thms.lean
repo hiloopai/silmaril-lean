@@ -16,22 +16,21 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCTreeLowerK
   `boundModuleAst t [c.wax]`, by `rfl`. That shell's driver context has the registered lanes and
   the identity `remap` (`remap_bound`).
 
-**The per-body interface** (`CTree.typedBody`). Take a located body `ib` that relocates to
-`c.wax`, under any elaboration environment and function-reference configuration. Assume
-`c.toK.elabDepth ≤ 99998`. Then:
+**The per-body interface** (`CTree.typedBody_total`). Take a located body `ib` that relocates to
+`c.wax`, under any elaboration environment and function-reference configuration. At any depth:
 * production `elabFuncWith` on the `run` signature returns one typed instruction;
 * that instruction lowers to exactly `c.tcode` from the `run` entry state, which is left
   unchanged, so no local is allocated. This holds for any lanes `lanesWith L` and any type
   information whose `remap` is the identity.
 
 This is the `hel` / `hcode` pair a single-function driver consumes. It composes the merged
-pieces read-only: elaboration (`KTree.elabFuncWith_shaped`, #9219), the bridge
-(`lowTyped_typedAt`, #9235) and the traversal (`lowerWith_lowTyped`, #9218).
+pieces read-only: elaboration (`KTree.elabFuncWith_shaped_total`), the bridge
+(`lowTyped_typedAt`) and the traversal (`lowerWith_lowTyped_total`).
 
 **Not covered.** The module equation and `Task.lowerCTree`, which quantifies over every located
 parse, belong to the driver lane's composition. That composition uses the located driver (#9217),
 the shell inversion, `hrefs`/`hfun`/`hls` and the identification of the output. Its body premises
-are exactly `CTree.typedBody`, at the located context, whose `remap` is the unlocated one. No
+are exactly `CTree.typedBody_total`, at the located context, whose `remap` is the unlocated one. No
 production code is changed.
 -/
 
@@ -54,7 +53,22 @@ theorem remap_bound (t : Silmaril.Wasm.IntType) (ws : List (Instr Loc)) (n : Str
     (boundFieldCtx t ws).info.remap n = n :=
   Proofs.Wasm.Wax.Full.Decompile.Param.CTreeLowerK.remap_bound ws n
 
-/-- **The per-body interface** of a constant tree. -/
+/-- **The per-body interface** of a constant tree, at arbitrary depth. -/
+theorem CTree.typedBody_total {t : Silmaril.Wasm.IntType} (c : CTree t)
+    (fr : List (String × String × Bool)) (fenv : ModuleEnv) (ib : Instr Loc)
+    (hb : relocInstrs Loc.dummy [ib] = [c.wax]) (loc : Loc)
+    (x0 x1 : Ident) (hx0 : x0.desc = Convert.localName 0)
+    (hx1 : x1.desc = Convert.localName 1) :
+    ∃ ti store, Elab.run fenv (elabFuncWith (configWith fr false)
+        [(some x0, Convert.numType (.int t)), (some x1, Convert.numType (.int t))]
+        [Convert.numType (.int t)] [ib] loc none) = .ok ([ti], store) ∧
+      ∀ (L : GC.LEnv) (info : TypeInfo), (∀ n, info.remap n = n) →
+        (([ti].mapM (lowerWith (lanesWith L))).run ⟨store, info⟩).run
+            (Fragment.lowerEntry none (treeSign t).params) =
+          .ok ([c.tcode], Fragment.lowerEntry none (treeSign t).params) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeLowerK.typedBody_total c fr fenv ib hb loc x0 x1 hx0 hx1
+
+/-- Bounded compatibility form of `CTree.typedBody_total`. -/
 theorem CTree.typedBody {t : Silmaril.Wasm.IntType} (c : CTree t)
     (fr : List (String × String × Bool)) (fenv : ModuleEnv) (ib : Instr Loc)
     (hb : relocInstrs Loc.dummy [ib] = [c.wax]) (hd : c.toK.elabDepth ≤ 99998) (loc : Loc)
@@ -67,6 +81,7 @@ theorem CTree.typedBody {t : Silmaril.Wasm.IntType} (c : CTree t)
         (([ti].mapM (lowerWith (lanesWith L))).run ⟨store, info⟩).run
             (Fragment.lowerEntry none (treeSign t).params) =
           .ok ([c.tcode], Fragment.lowerEntry none (treeSign t).params) :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeLowerK.typedBody c fr fenv ib hb hd loc x0 x1 hx0 hx1
+  let _ := hd
+  c.typedBody_total fr fenv ib hb loc x0 x1 hx0 hx1
 
 end Silmaril.Wasm.Wax.Full.Decompile.Param

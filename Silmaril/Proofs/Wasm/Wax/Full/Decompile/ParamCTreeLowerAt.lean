@@ -18,7 +18,7 @@ public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamTreeLowerCompose
 * `out_ctree`: under the identity `remap` (`remap_bound`), the driver's output with body `c.tcode`
   and no locals is `ctreeLowered t c`.
 * `lowerCTree_of`: every module `SameUpToLoc` `ctreeAst t c` is the located shell around a
-  relocated body (`sameUpToLoc_boundModuleAst_iff`). There, `CTree.typedBody` (#9250) supplies
+  relocated body (`sameUpToLoc_boundModuleAst_iff`). There, `CTree.typedBody_total` supplies
   the elaboration and typed-body lowering at the located context, and the located driver
   `lowerModule_boundModuleAstAt_of` (#9217) lowers the module. -/
 
@@ -64,7 +64,7 @@ theorem out_ctree (t : Silmaril.Wasm.IntType) (c : CTree t) :
     Lower.funcType, treeSign, boundTypeT0, Convert.L, Located.noLoc, Convert.ident, funcName_zero,
     typeName_zero, Lower.subType, Lower.valType, Convert.numType, tval] <;> rfl
 
-theorem lowerCTree_of (t : Silmaril.Wasm.IntType) (c : CTree t) (hd : c.toK.elabDepth ≤ 99998) :
+theorem lowerCTree_total (t : Silmaril.Wasm.IntType) (c : CTree t) :
     Task.lowerCTree t c := by
   intro p hp
   rw [ctreeAst_eq_bound] at hp
@@ -76,8 +76,8 @@ theorem lowerCTree_of (t : Silmaril.Wasm.IntType) (c : CTree t) (hd : c.toK.elab
       KTree.relocInstr_dummy_wax, CTree.wax_toK] at this
     simp [relocInstrs, this]
   obtain ⟨ti, store, hrun, hlow⟩ :=
-    c.typedBody (Lower.funcRefsOf (boundModuleAstAt t ls [ib]) false)
-    { boundEnvAt t ls with globals := [] } ib hb hd ls.fnField
+    c.typedBody_total (Lower.funcRefsOf (boundModuleAstAt t ls [ib]) false)
+    { boundEnvAt t ls with globals := [] } ib hb ls.fnField
     ⟨Convert.localName 0, ls.x0⟩ ⟨Convert.localName 1, ls.x1⟩ rfl rfl
   have hcode := hlow (boundL t)
     { (boundFieldCtxAt t ls [ib]).info with sideRemap := fun _ _ => none } (fun n => by
