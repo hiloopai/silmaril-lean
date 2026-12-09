@@ -37,12 +37,12 @@ theorem join_toNat {lo hi : Nat} (low : BitVec lo) (high : BitVec hi) :
     (Silmaril.BitVec.join low high).toNat = high.toNat <<< lo ||| low.toNat := by
   simp [Silmaril.BitVec.join, BitVec.toNat_append]
 
-theorem slice?_eq_some_iff {n : Nat} {x : BitVec n} {span : Span.Relative} :
+theorem slice?_eq_some_iff {n : Nat} {x : BitVec n} {span : Span} :
     (Silmaril.BitVec.slice? x span).isSome = span.Fits n := by
   simp [Silmaril.BitVec.slice?]
 
-theorem slice_toNat {n : Nat} (x : BitVec n) (span : Span.Relative) (h : span.Fits n) :
-    (Silmaril.BitVec.slice x span h).toNat = x.toNat >>> span.offset % 2 ^ span.length := by
+theorem slice_toNat {n : Nat} (x : BitVec n) (span : Span) (h : span.Fits n) :
+    (Silmaril.BitVec.slice x span h).toNat = x.toNat >>> span.start % 2 ^ span.length := by
   simp [Silmaril.BitVec.slice, BitVec.extractLsb'_toNat]
 
 end BitVec
@@ -170,22 +170,22 @@ theorem join_toListLE {lo hi : Nat} (low : ByteVec lo) (high : ByteVec hi) :
     rw [Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt hlow', Nat.mod_eq_of_lt hhigh']
     simp [KBytes.length_unpack, hnum, powBytes lo]
 
-theorem slice_toListLE {n : Nat} (x : ByteVec n) (r : Span.Relative)
+theorem slice_toListLE {n : Nat} (x : ByteVec n) (r : Span)
     (h : r.Fits n) :
     (Silmaril.ByteVec.slice x r h).toListLE =
-      (x.toListLE.drop r.offset).take r.length := by
+      (x.toListLE.drop r.start).take r.length := by
   rw [Silmaril.ByteVec.toListLE, Silmaril.ByteVec.toListLE,
     Silmaril.ByteVec.slice]
   rw [BitVec.toNat_cast, BitVec.extractLsb'_toNat]
-  have hr : r.offset + r.length ≤ n := h
-  have hrest : r.length ≤ n - r.offset := by omega
+  have hr : r.start + r.length ≤ n := h
+  have hrest : r.length ≤ n - r.start := by omega
   rw [drop_unpack,
     take_unpack]
   simp only [Nat.min_eq_left hrest]
   rw [Nat.shiftRight_eq_div_pow, powBytesRev r.length]
   rw [unpack_mod]
   congr 1
-  have hp : 2 ^ (8 * r.offset) = 256 ^ r.offset := powBytesRev r.offset
+  have hp : 2 ^ (8 * r.start) = 256 ^ r.start := powBytesRev r.start
   rw [hp]
 
 theorem getByte_toListLE {n : Nat} (x : ByteVec n) (i : Fin n) :
@@ -208,12 +208,12 @@ theorem getByte?_eq_some_iff {n : Nat} (x : ByteVec n) (i : Nat) :
     (Silmaril.ByteVec.getByte? x i).isSome = (i < n) := by
   simp [Silmaril.ByteVec.getByte?]
 
-theorem slice?_eq_some_iff {n : Nat} {x : ByteVec n} {span : Span.Relative} :
+theorem slice?_eq_some_iff {n : Nat} {x : ByteVec n} {span : Span} :
     (Silmaril.ByteVec.slice? x span).isSome = span.Fits n := by
   simp [Silmaril.ByteVec.slice?]
 
-theorem slice_toNat {n : Nat} (x : ByteVec n) (span : Span.Relative) (h : span.Fits n) :
-    (Silmaril.ByteVec.slice x span h).toNat = x.toNat >>> (8 * span.offset) % 2 ^ (8 * span.length) := by
+theorem slice_toNat {n : Nat} (x : ByteVec n) (span : Span) (h : span.Fits n) :
+    (Silmaril.ByteVec.slice x span h).toNat = x.toNat >>> (8 * span.start) % 2 ^ (8 * span.length) := by
   simp [Silmaril.ByteVec.slice, BitVec.extractLsb'_toNat]
 
 theorem toListLE_length {n : Nat} (x : ByteVec n) : x.toListLE.length = n := by

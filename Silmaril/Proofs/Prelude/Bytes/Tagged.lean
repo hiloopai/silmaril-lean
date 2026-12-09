@@ -93,17 +93,17 @@ theorem tbytes_toFn_iff {n : Nat} {a b : TBytes α n} : a ≈ b ↔ a.toFn = b.t
     simp only [toFn] at this
     rw [List.getElem_eq_getD 0, List.getElem_eq_getD 0, this]
 
-theorem partition_sound : {start stop : Nat} → {ss : List Span.Absolute} →
+theorem partition_sound : {start stop : Nat} → {ss : List Span} →
     partitionCheck start stop ss = true → start + (ss.map (·.length)).sum = stop
   | _, _, [], h => by simp [partitionCheck] at h; simp [h]
   | _, _, s :: ss, h => by
     simp only [partitionCheck, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     have ih := partition_sound h.2
-    simp only [Span.Absolute.stop] at ih
+    simp only [Span.stop] at ih
     simp only [List.map_cons, List.sum_cons]
     omega
 
-theorem partition_pos : {start stop : Nat} → {ss : List Span.Absolute} →
+theorem partition_pos : {start stop : Nat} → {ss : List Span} →
     partitionCheck start stop ss = true → ∀ {s}, s ∈ ss → 0 < s.length
   | _, _, [], _, _, hs => by simp at hs
   | _, _, x :: ss, h, s, hs => by
@@ -112,7 +112,7 @@ theorem partition_pos : {start stop : Nat} → {ss : List Span.Absolute} →
     · exact h.1.2
     · exact partition_pos h.2 hs
 
-theorem partition_append : {a b c : Nat} → {xs ys : List Span.Absolute} →
+theorem partition_append : {a b c : Nat} → {xs ys : List Span} →
     partitionCheck a b xs = true → partitionCheck b c ys = true →
     partitionCheck a c (xs ++ ys) = true
   | _, _, _, [], _, hx, hy => by
@@ -131,7 +131,7 @@ theorem tbytes_leafSpans_lengths : {n : Nat} → (t : TBytes α n) → (s : Nat)
 theorem tbytes_partition : {n : Nat} → (t : TBytes α n) → (s : Nat) →
     partitionCheck s (s + n) (t.leafSpans s) = true
   | _, .empty, _ => by simp [leafSpans, partitionCheck]
-  | _, .leaf _ _ _ h, s => by simp [leafSpans, partitionCheck, Span.Absolute.stop, h]
+  | _, .leaf _ _ _ h, s => by simp [leafSpans, partitionCheck, Span.stop, h]
   | _, .node (m := m) (n := k) _ l r, s => by
     simp only [leafSpans]
     have hr := tbytes_partition r (s + m)

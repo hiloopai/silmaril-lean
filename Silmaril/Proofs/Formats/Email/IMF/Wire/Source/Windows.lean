@@ -20,7 +20,7 @@ theorem slice_middle {pre value post : Octets}
   have length := congrArg List.length h
   simp only [List.length_append, Array.length_toList] at length
   have bound : pre.length + value.length ≤ src.size := by change _ ≤ src.data.size; omega
-  simp only [slice?, Silmaril.Span.Absolute.Fits, Silmaril.Span.Absolute.stop, bound,
+  simp only [slice?, Silmaril.Span.Fits, Silmaril.Span.stop, bound,
     ite_true, Option.some.injEq]
   apply ByteArray.ext
   apply Array.toList_inj.mp
@@ -39,7 +39,7 @@ theorem body_slice {body : Octets} (h : Wire.Source.frame? enc p src = some f)
   let pre := f.fields.flatMap RawField.wire ++ [13, 10]
   have split : src.data.toList = pre ++ body ++ [] := by
     simpa [Frame.wire, hb, pre, List.append_assoc] using raw h
-  simpa [pre, bodySpan?, headerSpan, hb, Silmaril.Span.Absolute.stop] using slice_middle split
+  simpa [pre, bodySpan?, headerSpan, hb, Silmaril.Span.stop] using slice_middle split
 
 theorem field_slice {i : Nat} {field : RawField} (h : Wire.Source.frame? enc p src = some f)
     (hi : f.fields[i]? = some field) :
@@ -56,7 +56,7 @@ theorem field_slice {i : Nat} {field : RawField} (h : Wire.Source.frame? enc p s
     simp [pre, post, RawField.wire, List.flatMap_append, List.append_assoc]
   simpa [fieldBodySpan?, hi, pre, earlier, RawField.bodyStart] using slice_middle split
 
-theorem simple_sound {span : Silmaril.Span.Absolute} {a : SimpleAddress}
+theorem simple_sound {span : Silmaril.Span} {a : SimpleAddress}
     (h : readSimpleAt? src span = some a) :
     ∃ bytes, slice? src span = some bytes ∧ a.generate? = some bytes.data.toList ∧
       Wire.address .ascii .modern bytes.data.toList (.mailboxList bytes.data.toList []) := by
@@ -73,7 +73,7 @@ theorem reads_middle {α : Type} {R : Octets → α → Prop} {pre s post : Octe
 
 theorem strict_windows (enc : Encoding) (pre post : Octets) :
     ∃ s : Octets, let src := (pre ++ s ++ post).toByteArray
-      let span : Silmaril.Span.Absolute := ⟨pre.length, s.length⟩
+      let span : Silmaril.Span := ⟨pre.length, s.length⟩
       (∃ a, ReadsAt (Wire.address enc .receive) src span a) ∧
         ¬ ∃ a, ReadsAt (Wire.address enc .modern) src span a := by
   obtain ⟨_, s, yes, no⟩ := Set.ssubset_iff_exists.mp (Wire.address_language_strict enc)

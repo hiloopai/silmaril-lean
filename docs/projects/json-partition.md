@@ -4,7 +4,7 @@ This is a pilot that relates untrusted token manifests to the bytes they describ
 JSON, JSONC and JSON Lines. It adds no generic Lean types. It only uses APIs that have
 already landed on main:
 
-- `Span.Absolute` and `Span.Relative`
+- `Span` and `Span`
 - `KBytes`, including `sameBytes` and `toList_eq_of_sameBytes`
 - `Machine.HDD.File`
 - the proven reader `Formats.JsonWire.parseCst?`
@@ -84,7 +84,7 @@ equal.
 | Coverage | Rows are ordered, gap-free and positive-width over `[0, length)` | `JsonWire.partitions` |
 | Reassembly | Inline `hex` agrees with the input slice | `serialize? source rows = some source`. This holds for whatever `source` the rows are paired with, so it does not fix the bytes. |
 | Byte identity | `length` and `sha256` agree with the input. This is a pre-filter only. | An exact comparison with literal bytes: `cstRope_toList` for the per-token leaves, `image_toList` for a page image, then `File.toList_readRange` for any read. No digest is evidence in Lean. |
-| Shape | A single root, existing parents, no cycles, orders `0..k-1`, child token ranges inside the parent and in order, spans consistent with tokens, `rel_offset` | Relative content placed with `Span.Relative.reconstruct`. Two `KBytes` ropes over the same leaves. |
+| Shape | A single root, existing parents, no cycles, orders `0..k-1`, child token ranges inside the parent and in order, spans consistent with tokens, `rel_offset` | Relative content placed with `Span.reconstruct`. Two `KBytes` ropes over the same leaves. |
 | Grammar | Not checked | `parseCst?` returns exactly the manifest's rows. `parse?_isSome_iff` turns acceptance into membership in `JsonBytes.language .rfc8259`. |
 
 The Python lexer and parser only decide what to emit, and they reject malformed input with a
@@ -190,7 +190,7 @@ types. Once it lands, these examples move onto it without changing the manifest:
 
 | This pilot | #7452 |
 | --- | --- |
-| Token rows | `partitionCheck 0 len` over `Span.Absolute`. `JsonWire.partitions` is the format-local equivalent used here. |
+| Token rows | `partitionCheck 0 len` over `Span`. `JsonWire.partitions` is the format-local equivalent used here. |
 | CST rows and per-token leaves | `TBytes` branches and leaves, with `kind` and `tag` as the tag type |
 | `before` and `after` placements | `Placed` and `placedCheck`. Relative content stays one definition. |
 | The image check `image_toList` | `File.Denotes` and `denotesCheck` |

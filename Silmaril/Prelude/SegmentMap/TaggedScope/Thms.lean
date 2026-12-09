@@ -128,10 +128,10 @@ def fixture : TaggedScope Nat :=
         intro leaf hleaf
         simp at hleaf
         rcases hleaf with rfl | rfl
-        · simpa [leftLeaf, rightLeaf, Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
+        · simpa [leftLeaf, rightLeaf, Leaf.scope, Interval.ofAbsolute, Span.stop] using
             Footprint.disjoint_ofInterval_of_separated (i := ⟨8, 10⟩) (j := ⟨5, 7⟩)
               (Or.inr (by decide))
-        · simpa [leftLeaf, middleLeaf, Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
+        · simpa [leftLeaf, middleLeaf, Leaf.scope, Interval.ofAbsolute, Span.stop] using
             Footprint.disjoint_ofInterval_of_separated (i := ⟨8, 10⟩) (j := ⟨0, 5⟩)
               (Or.inr (by decide)))
       (by
@@ -140,30 +140,30 @@ def fixture : TaggedScope Nat :=
         · intro leaf hleaf
           simp at hleaf
           rcases hleaf with rfl
-          simpa [rightLeaf, middleLeaf, Leaf.scope, Interval.ofAbsolute, Span.Absolute.stop] using
+          simpa [rightLeaf, middleLeaf, Leaf.scope, Interval.ofAbsolute, Span.stop] using
             Footprint.disjoint_ofInterval_of_adjacent (i := ⟨5, 7⟩) (j := ⟨0, 5⟩)
               (Or.inr rfl)
         · simp) }
 
 example : fixture.lookup 1 = some middleLeaf := by
   simp [fixture, TaggedScope.lookup, scan, leftLeaf, rightLeaf, middleLeaf,
-    Leaf.covers, Span.Absolute.stop]
+    Leaf.covers, Span.stop]
 example : fixture.lookup 6 = some rightLeaf := by
   simp [fixture, TaggedScope.lookup, scan, leftLeaf, rightLeaf, middleLeaf,
-    Leaf.covers, Span.Absolute.stop]
+    Leaf.covers, Span.stop]
 example : fixture.lookup 5 = some rightLeaf := by
   simp [fixture, TaggedScope.lookup, scan, leftLeaf, rightLeaf, middleLeaf,
-    Leaf.covers, Span.Absolute.stop]
+    Leaf.covers, Span.stop]
 example : ¬ middleLeaf.covers 5 := by decide
 example : fixture.lookup 7 = none := by
   simp [fixture, TaggedScope.lookup, scan, leftLeaf, rightLeaf, middleLeaf,
-    Leaf.covers, Span.Absolute.stop]
+    Leaf.covers, Span.stop]
 example : fixture.lookup 8 = some leftLeaf := by
   simp [fixture, TaggedScope.lookup, scan, leftLeaf, rightLeaf, middleLeaf,
-    Leaf.covers, Span.Absolute.stop]
+    Leaf.covers, Span.stop]
 example : fixture.lookup 10 = none := by
   simp [fixture, TaggedScope.lookup, scan, leftLeaf, rightLeaf, middleLeaf,
-    Leaf.covers, Span.Absolute.stop]
+    Leaf.covers, Span.stop]
 
 end TaggedScope
 

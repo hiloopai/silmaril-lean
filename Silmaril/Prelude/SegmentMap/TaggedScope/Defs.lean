@@ -23,7 +23,7 @@ variable {Tag : Type u}
 /-- A positive absolute span carrying an arbitrary owner tag. -/
 structure Leaf (Tag : Type u) where
   tag : Tag
-  span : Span.Absolute
+  span : Span
   positive : 0 < span.length
 
 /-- The half-open scope covered by a leaf. -/

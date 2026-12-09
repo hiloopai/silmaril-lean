@@ -191,7 +191,7 @@ theorem nested_full_footprint_hull :
 -- ===========================================================================
 
 /-- The root span for the whole nested buffer. -/
-def nestedRoot : Span.Absolute := ⟨0, 11⟩
+def nestedRoot : Span := ⟨0, 11⟩
 
 /-- `nestedArrayOpenToken.span = ⟨5,1⟩` lies within `nestedRoot = ⟨0,11⟩`. -/
 theorem nested_arrayOpen_within :

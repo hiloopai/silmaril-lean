@@ -15,7 +15,7 @@ and a *reversed* interval (`hi < lo`) is allowed and also has no points.
 * `Contains`, `Adjacent` and `Separated` are relations on endpoints. They agree with the
   point-set reading only for nonempty intervals (see each docstring);
 * `splitAt` cuts an interval at a boundary;
-* `ofAbsolute` and `toAbsolute?` translate to and from `Silmaril.Span.Absolute`.
+* `ofAbsolute` and `toAbsolute?` translate to and from `Silmaril.Span`.
 
 Theorems are in `Silmaril.Prelude.Interval.Thms`.
 -/
@@ -85,10 +85,10 @@ instance (left right : Interval) : Decidable (left.Separated right) :=
   inferInstanceAs (Decidable (left.hi < right.lo ∨ right.hi < left.lo))
 
 /-- The interval with the same points as an absolute span: `[start, start + length)`. -/
-def ofAbsolute (span : Span.Absolute) : Interval := ⟨span.start, span.stop⟩
+def ofAbsolute (span : Span) : Interval := ⟨span.start, span.stop⟩
 
 /-- The absolute span with the same endpoints, or `none` for a reversed interval. -/
-def toAbsolute? (i : Interval) : Option Span.Absolute := Span.Absolute.ofBounds i.lo i.hi
+def toAbsolute? (i : Interval) : Option Span := Span.ofBounds i.lo i.hi
 
 end Interval
 

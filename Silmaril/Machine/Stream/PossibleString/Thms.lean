@@ -218,7 +218,7 @@ namespace Silmaril.PossibleString
 
 /-- A fitting span candidate is exactly the checked `KBytes.sliceSpan?` result. -/
 theorem spanCandidate_iff_sliceSpan? {source : KBytes} (hwf : source.wf = true)
-    {span : Span.Absolute} {candidate : List UInt8} :
+    {span : Span} {candidate : List UInt8} :
     spanCandidate source span candidate ↔
       ∃ result, source.sliceSpan? span = some result ∧ result.toList = candidate :=
   Proofs.Machine.Stream.PossibleString.spanCandidate_iff_sliceSpan? hwf

@@ -38,22 +38,22 @@ open Silmaril Silmaril.Elf.CAbi.Parsing Silmaril.Elf.CAbi.Header
 
 /-- Read a 1-byte `Header.Byte` at byte `offset` from a 64-byte `ByteVec`. -/
 def readEhdrByte (bytes : ByteVec headerSize) (offset : Nat)
-    (h : Span.Relative.Fits ⟨offset, 1⟩ headerSize := by decide) : Byte :=
+    (h : Span.Fits ⟨offset, 1⟩ headerSize := by decide) : Byte :=
   ByteVec.slice bytes ⟨offset, 1⟩ h
 
 /-- Read a 2-byte little-endian `Elf64_Half` at byte `offset` from a 64-byte `ByteVec`. -/
 def readEhdrHalf (bytes : ByteVec headerSize) (offset : Nat)
-    (h : Span.Relative.Fits ⟨offset, 2⟩ headerSize := by decide) : Elf64_Half :=
+    (h : Span.Fits ⟨offset, 2⟩ headerSize := by decide) : Elf64_Half :=
   ByteVec.slice bytes ⟨offset, 2⟩ h
 
 /-- Read a 4-byte little-endian `Elf64_Word` at byte `offset` from a 64-byte `ByteVec`. -/
 def readEhdrWord (bytes : ByteVec headerSize) (offset : Nat)
-    (h : Span.Relative.Fits ⟨offset, 4⟩ headerSize := by decide) : Elf64_Word :=
+    (h : Span.Fits ⟨offset, 4⟩ headerSize := by decide) : Elf64_Word :=
   ByteVec.slice bytes ⟨offset, 4⟩ h
 
 /-- Read an 8-byte little-endian `Elf64_Addr` / `Elf64_Off` at byte `offset` from a 64-byte `ByteVec`. -/
 def readEhdrWide (bytes : ByteVec headerSize) (offset : Nat)
-    (h : Span.Relative.Fits ⟨offset, 8⟩ headerSize := by decide) : Elf64_Addr :=
+    (h : Span.Fits ⟨offset, 8⟩ headerSize := by decide) : Elf64_Addr :=
   ByteVec.slice bytes ⟨offset, 8⟩ h
 
 /-- Total zero-copy 16-byte `EIdent` decoder from a 64-byte header `ByteVec`. -/

@@ -28,7 +28,7 @@ def ofKBytes? (bytes : KBytes) (blockSize : Nat) : Option Literal :=
 /-- Check the zero-based half-open byte bounds and slice this particular source tree.
 The result can retain a node at a crossed child boundary. Empty windows at the end fit. -/
 def window? (source : Literal) (start stop : Nat) : Option KBytes := do
-  let span ← Span.Absolute.ofBounds start stop
+  let span ← Span.ofBounds start stop
   source.bytes.sliceSpan? span
 
 /-- Select a zero-based block by index. The final block gives exactly its logical bytes. -/

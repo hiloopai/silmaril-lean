@@ -115,24 +115,24 @@ theorem adjacent_union_rev (left right : Interval) (hleft : left.lo ≤ left.hi)
 
 /-! ## Absolute spans -/
 
-@[simp] theorem mem_ofAbsolute {x : Nat} {span : Span.Absolute} :
+@[simp] theorem mem_ofAbsolute {x : Nat} {span : Span} :
     x ∈ ofAbsolute span ↔ span.start ≤ x ∧ x < span.stop := Iff.rfl
 
-@[simp] theorem length_ofAbsolute (span : Span.Absolute) :
+@[simp] theorem length_ofAbsolute (span : Span) :
     (ofAbsolute span).length = span.length :=
   Nat.add_sub_cancel_left _ _
 
-theorem contains_ofAbsolute_iff {parent child : Span.Absolute} :
+theorem contains_ofAbsolute_iff {parent child : Span} :
     (ofAbsolute parent).Contains (ofAbsolute child) ↔ child.Within parent := Iff.rfl
 
-@[simp] theorem toAbsolute?_ofAbsolute (span : Span.Absolute) :
+@[simp] theorem toAbsolute?_ofAbsolute (span : Span) :
     (ofAbsolute span).toAbsolute? = some span :=
   Proofs.Prelude.Interval.toAbsolute?_ofAbsolute span
 
 theorem toAbsolute?_eq_none_iff {i : Interval} : i.toAbsolute? = none ↔ i.hi < i.lo :=
   Proofs.Prelude.Interval.toAbsolute?_eq_none_iff
 
-theorem ofAbsolute_of_toAbsolute?_eq_some {i : Interval} {span : Span.Absolute}
+theorem ofAbsolute_of_toAbsolute?_eq_some {i : Interval} {span : Span}
     (h : i.toAbsolute? = some span) : ofAbsolute span = i :=
   Proofs.Prelude.Interval.ofAbsolute_of_toAbsolute?_eq_some h
 

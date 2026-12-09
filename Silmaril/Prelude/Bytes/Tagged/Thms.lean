@@ -129,13 +129,13 @@ theorem Denoted.lift_mk (f : TBytes α n → β) (h : Invariant (fun _ => True) 
 /-! ## Shape certificates -/
 
 /-- A checked partition covers `[start, stop)` exactly. -/
-theorem stop_of_partitionCheck {start stop : Nat} {ss : List Span.Absolute}
+theorem stop_of_partitionCheck {start stop : Nat} {ss : List Span}
     (h : partitionCheck start stop ss = true) : start + (ss.map (·.length)).sum = stop :=
   partition_sound h
 
 /-- Every piece of a checked partition has positive width. -/
-theorem pos_of_partitionCheck {start stop : Nat} {ss : List Span.Absolute}
-    (h : partitionCheck start stop ss = true) {s : Span.Absolute} (hs : s ∈ ss) : 0 < s.length :=
+theorem pos_of_partitionCheck {start stop : Nat} {ss : List Span}
+    (h : partitionCheck start stop ss = true) {s : Span} (hs : s ∈ ss) : 0 < s.length :=
   partition_pos h hs
 
 theorem lengths_leafSpans (t : TBytes α n) (s : Nat) :

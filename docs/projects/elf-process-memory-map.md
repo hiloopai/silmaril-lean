@@ -239,7 +239,7 @@ fixes how later work states its claims.
 
 1. **Range-first semantic agreement, label `Agrees`.** Two memories are compared on ranges
    first. The chosen label is **`Agrees`**, with the intended reading `Agrees s m m'`: memories
-   `m` and `m'` agree on span `s : Span.Absolute`. This fixes the label and the reading only. No
+   `m` and `m'` agree on span `s : Span`. This fixes the label and the reading only. No
    declaration with this name exists on main, and its signature and home are for the memory
    sibling to decide. The point view
    (`Machine.Memory.point`, `Cellwise.Point`) and the executable reader
@@ -258,7 +258,7 @@ fixes how later work states its claims.
    the bridge in §4 is a theorem, not an alias. Compatibility aliases for `Point`/`CellMap` are
    decided by #7514.
 3. **Existing vocabulary to build on, not to re-define:**
-   * **Spans.** [`Span.Absolute` L13-39](../../Silmaril/Prelude/Span/Defs.lean#L13-L39) is a
+   * **Spans.** [`Span` L13-39](../../Silmaril/Prelude/Span/Defs.lean#L13-L39) is a
      `(start, length)` pair. `stop` is `start + length`. `ofBounds start stop` rejects reversed
      bounds. `Fits` and `Within` give containment. The laws are `ofBounds_eq_none_iff`,
      `ofBounds_eq_some_iff` and `reconstruct_erase`/`erase_reconstruct`
@@ -374,7 +374,7 @@ its gate before any broad implementation.
 
 | later work | gate |
 |---|---|
-| memory signature (`MemoryLike`, #7511) | Laws are range-first: `Agrees s m m'` on `s : Span.Absolute` (label only, §3), with the point and reader views derived. Each instance says which `none` it means (§3 last rows). `Process.Memory` instances keep the any-region `permits` and do not adopt `findSegment` |
+| memory signature (`MemoryLike`, #7511) | Laws are range-first: `Agrees s m m'` on `s : Span` (label only, §3), with the point and reader views derived. Each instance says which `none` it means (§3 last rows). `Process.Memory` instances keep the any-region `permits` and do not adopt `findSegment` |
 | typed syscall composition and refinement | It builds on `TypedSyscall.Signature.Hom` and `step_push_iff`. The memory calls (`mmap`, `munmap`, `brk`, `mremap`, `mprotect`) share one response ABI: the result or `-errno` the caller sees. Hidden storage effects, such as stale backing in X86 against erased bytes in LPS, stay in the hidden state and are **not** part of the response type. A refinement between the two relates hidden states through an observation projection. For one unmap step that projection needs at least the conditions listed in §3, and it does not claim trace-wide equality |
 | observation projections | `/proc` (absent on main), descriptors and network (`LPS/State.lean` `FsState`/`fds`, `Sys/FdEvents`, `Sys/Socket`), `MemEvent` events, LPS traces and loader effects are **projections**, not inverses. A projection lemma names its source, states what it hides and how much it covers, and claims no inverse and no equivalence by default. No theorem recovers process state from a projection |
 | overlap | The three overlap policies stay distinct: `findSegment` takes the first segment holding the whole span, `segmentsView` lets the last write win, and `imageByte` needs exactly one owner. Disjointness (`Memory.WellFormed`, `parsed_segments_disjoint`) is a condition of the proposed simple fragment, not a logical necessity for agreement on a given query. A relation also states single-segment containment against bytewise adjacent coverage, the permission filter, backing and BSS up to `size`, and the range and wrapping bounds. Any later unification picks exactly one owner, never a first-owner guess |

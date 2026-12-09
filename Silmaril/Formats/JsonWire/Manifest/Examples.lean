@@ -195,13 +195,13 @@ example : checkLines ⟨"1\n\n2".toUTF8⟩
 `tinyEdit` replaces the first string value with a shorter one. The `subtree` definition below
 was generated from `tinyJson` with spans relative to the subtree's start. Both documents use
 that one definition: only the placement (`before`, `after`) differs. The checks place it with
-`Span.Relative.reconstruct` and compare with the reader's rows of each document. -/
+`Span.reconstruct` and compare with the reader's rows of each document. -/
 
 -- BEGIN GENERATED edit
 def tinyEdit : Bytes := ⟨"{\"name\": \"tea\", \"emoji\":\"😀猫\",\r\n\t\"n\": [-1.5e3, 0, true, null],\r\n  \"nested\": {\"a\": [], \"b\": {\"c\": \"é\"}}}\n".toUTF8⟩
 
 /-- `member` content with spans relative to its own start. -/
-def subtree : List (TokenKind × Span.Relative) :=
+def subtree : List (TokenKind × Silmaril.Span) :=
   [(.string, ⟨0, 8⟩), (.colon, ⟨8, 1⟩), (.whitespace, ⟨9, 1⟩), (.objectOpen, ⟨10, 1⟩),
    (.string, ⟨11, 3⟩), (.colon, ⟨14, 1⟩), (.whitespace, ⟨15, 1⟩), (.arrayOpen, ⟨16, 1⟩),
    (.arrayClose, ⟨17, 1⟩), (.comma, ⟨18, 1⟩), (.whitespace, ⟨19, 1⟩), (.string, ⟨20, 3⟩),
@@ -210,16 +210,16 @@ def subtree : List (TokenKind × Span.Relative) :=
    (.objectClose, ⟨36, 1⟩)]
 
 /-- Placements: (first token, absolute span) in the original and the edit. -/
-def before : Nat × Span.Absolute := (29, ⟨83, 37⟩)
-def after : Nat × Span.Absolute := (29, ⟨70, 37⟩)
+def before : Nat × Silmaril.Span := (29, ⟨83, 37⟩)
+def after : Nat × Silmaril.Span := (29, ⟨70, 37⟩)
 -- END GENERATED edit
 
 /-- Place relative rows inside `parent`, failing if any does not fit. -/
-def place (parent : Span.Absolute) (rows : List (TokenKind × Span.Relative)) : Option (List Row) :=
+def place (parent : Silmaril.Span) (rows : List (TokenKind × Silmaril.Span)) : Option (List Row) :=
   rows.mapM fun (kind, span) => (span.reconstruct parent).map fun a => (kind, a.start, a.stop)
 
 /-- The placed subtree is the reader's rows from `first` on. -/
-def placedIn (dialect : Dialect) (source : Bytes) (placement : Nat × Span.Absolute) : Bool :=
+def placedIn (dialect : Dialect) (source : Bytes) (placement : Nat × Silmaril.Span) : Bool :=
   match readerRows dialect source, place placement.2 subtree with
   | some rows, some placed => (rows.drop placement.1).take placed.length == placed
   | _, _ => false

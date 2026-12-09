@@ -14,7 +14,7 @@ def readBytes? (m : Memory) : Nat → Nat → Option (List UInt8)
       (readBytes? m (address + 1) length).map (byte :: ·)
 
 /-- The packed little-endian read of a span, or `none` when the span has a hole. -/
-def readPacked? (m : Memory) (s : Span.Absolute) : Option (PackedNat (8 * s.length)) :=
+def readPacked? (m : Memory) (s : Span) : Option (PackedNat (8 * s.length)) :=
   (m.readBytes? s.start s.length).bind PackedNat.ofListLE?
 
 end Silmaril.Machine.Memory

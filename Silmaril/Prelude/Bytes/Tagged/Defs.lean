@@ -121,7 +121,7 @@ def widths : {n : Nat} → TBytes α n → List Nat
   | _, node _ l r => l.widths ++ r.widths
 
 /-- The absolute spans of the leaves when the tree starts at `start`. -/
-def leafSpans : {n : Nat} → TBytes α n → Nat → List Span.Absolute
+def leafSpans : {n : Nat} → TBytes α n → Nat → List Span
   | _, empty, _ => []
   | _, leaf _ w _ _, s => [⟨s, w⟩]
   | _, node (m := m) _ l r, s => l.leafSpans s ++ r.leafSpans (s + m)
@@ -192,7 +192,7 @@ def placedCheck (w : Nat) (src : KBytes) (off : Nat) {n : Nat} (t : TBytes α n)
 
 /-- Spans form an ordered, gap-free partition of `[start, stop)` into positive-width
 pieces. Trivia and gaps must be tokens of their own. -/
-def partitionCheck : Nat → Nat → List Span.Absolute → Bool
+def partitionCheck : Nat → Nat → List Span → Bool
   | start, stop, [] => start == stop
   | start, stop, s :: ss => s.start == start && 0 < s.length && partitionCheck s.stop stop ss
 

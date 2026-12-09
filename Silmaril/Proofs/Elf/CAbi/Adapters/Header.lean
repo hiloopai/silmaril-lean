@@ -66,18 +66,19 @@ private theorem byteAt_extract_eq_getByte (bs : ByteArray) (h : headerSize ≤ b
 
 private theorem readLE_eq_slice_toNat (bs : ByteArray) (h : headerSize ≤ bs.size)
     (hExt : (bs.extract 0 headerSize).size = headerSize) :
-    ∀ width offset (hFits : Span.Relative.Fits ⟨offset, width⟩ headerSize),
+    ∀ width offset (hFits : Span.Fits ⟨offset, width⟩ headerSize),
       readLE bs offset width =
         some (ByteVec.slice (ByteVec.ofByteArray headerSize (bs.extract 0 headerSize) hExt)
           ⟨offset, width⟩ hFits).toNat
   | 0, offset, hFits => by
     simp [readLE, Silmaril.Formats.ELF.HeaderSlice.readLE, ByteVec.slice_toNat, Nat.mod_one]
   | width + 1, offset, hFits => by
+    have hFitsNat : offset + (width + 1) ≤ headerSize := by
+      simpa [Span.Fits, Span.stop] using hFits
     have hOff : offset < headerSize := by
-      simp [Span.Relative.Fits] at hFits
       omega
-    have hFitsRest : Span.Relative.Fits ⟨offset + 1, width⟩ headerSize := by
-      simp [Span.Relative.Fits] at hFits ⊢
+    have hFitsRest : Span.Fits ⟨offset + 1, width⟩ headerSize := by
+      change offset + 1 + width ≤ headerSize
       omega
     have hByte := byteAt_extract_eq_getByte bs h hExt offset hOff
     have hIH := readLE_eq_slice_toNat bs h hExt width (offset + 1) hFitsRest
@@ -97,18 +98,19 @@ private theorem readLE_eq_slice_toNat (bs : ByteArray) (h : headerSize ≤ bs.si
 
 private theorem byteAt_eq_some_readEhdrByte (bs : ByteArray) (h : headerSize ≤ bs.size)
     (hExt : (bs.extract 0 headerSize).size = headerSize) (offset : Nat)
-    (hFits : Span.Relative.Fits ⟨offset, 1⟩ headerSize) :
+    (hFits : Span.Fits ⟨offset, 1⟩ headerSize) :
     byteAt bs offset =
       some (readEhdrByte (ByteVec.ofByteArray headerSize (bs.extract 0 headerSize) hExt) offset hFits) := by
   have hOff : offset < headerSize := by
-    simp [Span.Relative.Fits] at hFits
+    have hFitsNat : offset + 1 ≤ headerSize := by
+      simpa [Span.Fits, Span.stop] using hFits
     omega
   rw [byteAt_extract_eq_getByte bs h hExt offset hOff]
   rfl
 
 private theorem readHalf_eq_some_readEhdrHalf (bs : ByteArray) (h : headerSize ≤ bs.size)
     (hExt : (bs.extract 0 headerSize).size = headerSize) (offset : Nat)
-    (hFits : Span.Relative.Fits ⟨offset, 2⟩ headerSize) :
+    (hFits : Span.Fits ⟨offset, 2⟩ headerSize) :
     readHalf bs offset =
       some (readEhdrHalf (ByteVec.ofByteArray headerSize (bs.extract 0 headerSize) hExt) offset hFits) := by
   unfold readHalf readEhdrHalf
@@ -117,7 +119,7 @@ private theorem readHalf_eq_some_readEhdrHalf (bs : ByteArray) (h : headerSize �
 
 private theorem readWord_eq_some_readEhdrWord (bs : ByteArray) (h : headerSize ≤ bs.size)
     (hExt : (bs.extract 0 headerSize).size = headerSize) (offset : Nat)
-    (hFits : Span.Relative.Fits ⟨offset, 4⟩ headerSize) :
+    (hFits : Span.Fits ⟨offset, 4⟩ headerSize) :
     readWord bs offset =
       some (readEhdrWord (ByteVec.ofByteArray headerSize (bs.extract 0 headerSize) hExt) offset hFits) := by
   unfold readWord readEhdrWord
@@ -126,7 +128,7 @@ private theorem readWord_eq_some_readEhdrWord (bs : ByteArray) (h : headerSize �
 
 private theorem readWide_eq_some_readEhdrWide (bs : ByteArray) (h : headerSize ≤ bs.size)
     (hExt : (bs.extract 0 headerSize).size = headerSize) (offset : Nat)
-    (hFits : Span.Relative.Fits ⟨offset, 8⟩ headerSize) :
+    (hFits : Span.Fits ⟨offset, 8⟩ headerSize) :
     readWide bs offset =
       some (readEhdrWide (ByteVec.ofByteArray headerSize (bs.extract 0 headerSize) hExt) offset hFits) := by
   unfold readWide readEhdrWide

@@ -23,11 +23,11 @@ import Silmaril.Proofs.Prelude.Cellwise.PackedSlice
 
 namespace Silmaril.Cellwise.PackedSlice
 
-theorem agrees_iff (p : BytePoint) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
+theorem agrees_iff (p : BytePoint) (s : Span) (v : PackedNat (8 * s.length)) :
     Agrees p s v ↔ ∀ i < s.length, v.getByte i ∈ p (s.start + i) :=
   Proofs.Prelude.Cellwise.PackedSlice.agrees_iff p s v
 
-theorem agrees_iff_observes (p : BytePoint) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
+theorem agrees_iff_observes (p : BytePoint) (s : Span) (v : PackedNat (8 * s.length)) :
     Agrees p s v ↔ Observes p ⟨s.start, s.length, fun j => {v.getByte j}⟩ :=
   Proofs.Prelude.Cellwise.PackedSlice.agrees_iff_observes p s v
 
@@ -38,11 +38,11 @@ theorem mem_iff_read_one (p : BytePoint) (a : Nat) (b : UInt8) :
 theorem read_zero (p : BytePoint) (a : Nat) : read p ⟨a, 0⟩ = {0} :=
   Proofs.Prelude.Cellwise.PackedSlice.read_zero p a
 
-theorem read_eq_empty_iff (p : BytePoint) (s : Span.Absolute) :
+theorem read_eq_empty_iff (p : BytePoint) (s : Span) :
     read p s = ∅ ↔ ∃ i < s.length, p (s.start + i) = ∅ :=
   Proofs.Prelude.Cellwise.PackedSlice.read_eq_empty_iff p s
 
-theorem read_subsingleton {p : BytePoint} {s : Span.Absolute}
+theorem read_subsingleton {p : BytePoint} {s : Span}
     (h : ∀ i < s.length, (p (s.start + i)).Subsingleton) : (read p s).Subsingleton :=
   Proofs.Prelude.Cellwise.PackedSlice.read_subsingleton h
 
@@ -51,7 +51,7 @@ theorem getByte_sub {bits : Nat} (v : PackedNat bits) {off len i : Nat} (hi : i 
   Proofs.Prelude.Cellwise.PackedSlice.getByte_sub v hi hfit
 
 /-- A value agreeing on a span gives a value agreeing on every contained span. -/
-theorem agrees_sub_of_within {p : BytePoint} {s t : Span.Absolute} {v : PackedNat (8 * s.length)}
+theorem agrees_sub_of_within {p : BytePoint} {s t : Span} {v : PackedNat (8 * s.length)}
     (h : Agrees p s v) (ht : t.Within s) : Agrees p t (sub v (t.start - s.start) t.length) :=
   Proofs.Prelude.Cellwise.PackedSlice.agrees_sub_of_within h ht
 
@@ -73,13 +73,13 @@ theorem mem_read_append_iff {p : BytePoint} {a n k : Nat} (v : PackedNat (8 * (n
       ∃ v₁ ∈ read p ⟨a, n⟩, ∃ v₂ ∈ read p ⟨a + n, k⟩, join v₁ v₂ = v :=
   Proofs.Prelude.Cellwise.PackedSlice.mem_read_append_iff v
 
-theorem read_subset_iff {p q : BytePoint} {s : Span.Absolute} :
-    (∀ t : Span.Absolute, t.Within s → read p t ⊆ read q t) ↔
+theorem read_subset_iff {p q : BytePoint} {s : Span} :
+    (∀ t : Span, t.Within s → read p t ⊆ read q t) ↔
       SubOn (Range s.start s.stop) p q :=
   Proofs.Prelude.Cellwise.PackedSlice.read_subset_iff
 
-theorem read_eq_iff {p q : BytePoint} {s : Span.Absolute} :
-    (∀ t : Span.Absolute, t.Within s → read p t = read q t) ↔
+theorem read_eq_iff {p q : BytePoint} {s : Span} :
+    (∀ t : Span, t.Within s → read p t = read q t) ↔
       AgreeOn (Range s.start s.stop) p q :=
   Proofs.Prelude.Cellwise.PackedSlice.read_eq_iff
 

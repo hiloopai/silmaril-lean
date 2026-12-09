@@ -11,18 +11,18 @@ namespace Silmaril.KBytes
 
 open Silmaril.Proofs.Prelude.Span.KBytes
 
-theorem sliceSpan?_eq_some_iff {source result : KBytes} {span : Span.Absolute} :
+theorem sliceSpan?_eq_some_iff {source result : KBytes} {span : Span} :
     source.sliceSpan? span = some result ↔
       span.Fits source.len ∧ result = source.slice span.start span.length :=
   slice_eq_some_iff
 
-theorem sliceSpan?_spec {source result : KBytes} {span : Span.Absolute} (wf : source.wf = true)
+theorem sliceSpan?_spec {source result : KBytes} {span : Span} (wf : source.wf = true)
     (h : source.sliceSpan? span = some result) :
     result.wf = true ∧ result.len = span.length ∧
       result.toList = (source.toList.drop span.start).take span.length :=
   slice_spec wf h
 
-theorem readSpanLE?_eq (source : KBytes) (span : Span.Absolute) (wf : source.wf = true) :
+theorem readSpanLE?_eq (source : KBytes) (span : Span) (wf : source.wf = true) :
     source.readSpanLE? span =
       if span.Fits source.toList.length then
         some (leVal ((source.toList.drop span.start).take span.length))

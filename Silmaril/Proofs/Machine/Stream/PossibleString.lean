@@ -134,7 +134,7 @@ theorem ofFile_eq_ofByteStream {pageLog : Nat} (file : File pageLog) :
 end ByteObservation
 
 theorem spanCandidate_iff_sliceSpan? {source : KBytes} (hwf : source.wf = true)
-    {span : Span.Absolute} {candidate : List UInt8} :
+    {span : Span} {candidate : List UInt8} :
     spanCandidate source span candidate ↔
       ∃ result, source.sliceSpan? span = some result ∧ result.toList = candidate := by
   constructor
@@ -142,7 +142,7 @@ theorem spanCandidate_iff_sliceSpan? {source : KBytes} (hwf : source.wf = true)
     refine ⟨source.slice span.start span.length, ?_, ?_⟩
     · exact (KBytes.sliceSpan?_eq_some_iff).2 ⟨hfit, rfl⟩
     · exact KBytes.toList_slice source span.start span.length hwf (by
-        simpa [Span.Absolute.Fits, Span.Absolute.stop] using hfit)
+        simpa [Span.Fits, Span.stop] using hfit)
   · rintro ⟨result, hresult, hcandidate⟩
     have hs := KBytes.sliceSpan?_spec hwf hresult
     exact ⟨(KBytes.sliceSpan?_eq_some_iff).1 hresult |>.1, by simpa [hcandidate] using hs.2.2⟩

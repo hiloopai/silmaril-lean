@@ -42,12 +42,12 @@ def join {lo hi : Nat} (low : BitVec lo) (high : BitVec hi) : BitVec (lo + hi) :
   BitVec.cast (Nat.add_comm hi lo) (BitVec.append high low)
 
 /-- A checked bit slice using a relative span measured in bits. -/
-def slice? {n : Nat} (x : BitVec n) (span : Span.Relative) : Option (BitVec span.length) :=
-  if _h : span.Fits n then some (BitVec.extractLsb' span.offset span.length x) else none
+def slice? {n : Nat} (x : BitVec n) (span : Span) : Option (BitVec span.length) :=
+  if _h : span.Fits n then some (BitVec.extractLsb' span.start span.length x) else none
 
 /-- A proof-taking bit slice using a relative span measured in bits. -/
-def slice {n : Nat} (x : BitVec n) (span : Span.Relative) (_h : span.Fits n) : BitVec span.length :=
-  BitVec.extractLsb' span.offset span.length x
+def slice {n : Nat} (x : BitVec n) (span : Span) (_h : span.Fits n) : BitVec span.length :=
+  BitVec.extractLsb' span.start span.length x
 
 /-- Package a width-indexed bit vector. -/
 def pack {n : Nat} (x : BitVec n) : PackedBits := ⟨n, x⟩
@@ -84,12 +84,12 @@ def getByte? {n : Nat} (x : ByteVec n) (i : Nat) : Option UInt8 :=
   if h : i < n then some (getByte x ⟨i, h⟩) else none
 
 /-- A proof-taking byte slice using a relative span measured in bytes. -/
-def slice {n : Nat} (x : ByteVec n) (span : Span.Relative) (_h : span.Fits n) : ByteVec span.length :=
+def slice {n : Nat} (x : ByteVec n) (span : Span) (_h : span.Fits n) : ByteVec span.length :=
   BitVec.cast (Nat.mul_comm 8 span.length)
-    (BitVec.extractLsb' (8 * span.offset) (8 * span.length) x)
+    (BitVec.extractLsb' (8 * span.start) (8 * span.length) x)
 
 /-- A checked byte slice using a relative span measured in bytes. -/
-def slice? {n : Nat} (x : ByteVec n) (span : Span.Relative) : Option (ByteVec span.length) :=
+def slice? {n : Nat} (x : ByteVec n) (span : Span) : Option (ByteVec span.length) :=
   if h : span.Fits n then some (slice x span h) else none
 
 /-- The little-endian bytes of a byte vector. -/

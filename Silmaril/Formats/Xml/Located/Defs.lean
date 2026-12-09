@@ -32,7 +32,7 @@ structure LocatedWitness where
   leadingTrivia : Bytes
   rootBytes : Bytes
   trailingTrivia : Bytes
-  rootSpan : Span.Absolute := ⟨leadingTrivia.length, rootBytes.length⟩
+  rootSpan : Span := ⟨leadingTrivia.length, rootBytes.length⟩
   source_eq_parts : source = leadingTrivia ++ rootBytes ++ trailingTrivia
   root_slice : (source.drop rootSpan.start).take rootSpan.length = rootBytes
   accepted : parse? source = some document
