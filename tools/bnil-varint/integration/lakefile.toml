@@ -1,0 +1,15 @@
+name = "bnil-ninja-integration"
+defaultTargets = ["Bridge"]
+
+[leanOptions]
+autoImplicit = false
+
+[[lean_lib]]
+name = "BNIL"
+srcDir = "../../.."
+roots = ["Silmaril.Machine.BNIL", "Silmaril.Proofs.Machine.BNIL"]
+
+[[lean_lib]]
+name = "Bridge"
+srcDir = ".."
+roots = ["Import", "Varint", "NinjaDecode", "NinjaImport", "NinjaSound", "integration.Certificate", "integration.Bridge"]
