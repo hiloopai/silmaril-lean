@@ -1,6 +1,9 @@
 module
 
 public import Silmaril.Machine.Ghidra.Backends.Codec.Observation.Defs
+import Silmaril.Machine.Ghidra.Backends.Codec.Thms
+import Silmaril.Proofs.Machine.Ghidra.Backends.Codec.Observation.Compose
+import Silmaril.Proofs.Machine.Ghidra.Backends.Codec.Observation.Get
 import Silmaril.Proofs.Machine.Ghidra.Backends.Codec.Observation.Packet
 
 public section
@@ -44,5 +47,47 @@ theorem raw_ne_saved (pc : Nat) (l : Layout) (r : Regs) (s : State) :
     (rawMask pc).step l r s ≠ (savedMask pc).step l r s ↔
       ∃ out, (savedMask pc).step l r s = .ok out :=
   Proofs.raw_ne_saved pc l r s
+
+/-- Full equality after projecting the raw trace, including the trace
+of completed packets before a fault or exhaustion. -/
+theorem projected_eq (entry : Entry) (l : Layout) (x : UInt64) (s : State) (n : Nat) :
+    projected entry l x s n = source savedCode entry l x s n :=
+  Proofs.projected_eq entry l x s n
+
+/-- The checked fixture's shared Lean graph has the same projection. -/
+theorem graph_projected (entry : Entry) (l : Layout) (x : UInt64) (s : State) (n : Nat) :
+    let raw := interpret codecCFG entry l x s n
+    projectFrom s.events.size s.events raw.result raw.trace = source savedCode entry l x s n := by
+  rw [trace_eq]
+  exact projected_eq entry l x s n
+
+theorem projected_invoke (entry : Entry) (l : Layout) (x : UInt64) (s : State) (n : Nat) :
+    observe entry (projected entry l x s n) = invoke savedCode entry l x s n := by
+  rw [projected_eq, source_result]
+
+/-- Same post-registers, byte image, PCs and first fault throughout. -/
+theorem same_frames (entry : Entry) (l : Layout) (x : UInt64) (s : State) (n : Nat) :
+    frames (source savedCode entry l x s n) = frames (source code entry l x s n) :=
+  Proofs.same_frames entry l x s n
+
+theorem fault_iff (entry : Entry) (l : Layout) (x : UInt64) (s : State) (n : Nat) (e : Fault) :
+    invoke savedCode entry l x s n = .error e ↔ invoke code entry l x s n = .error e :=
+  Proofs.fault_iff entry l x s n e
+
+/-- For a returned run, the caller prefix survives and the original logs
+agree exactly when no mask completed. -/
+theorem event_gap (entry : Entry) (l : Layout) (x : UInt64) (s : State) (n : Nat)
+    {t : Snapshot} (h : (source code entry l x s n).result = .ok t) :
+    let k := masks (source code entry l x s n).trace
+    ∃ suffix : Array Event,
+      (source savedCode entry l x s n).result = .ok (withLog t (s.events ++ suffix)) ∧
+      t.2.events.size = (s.events ++ suffix).size + 3 * k ∧
+      (t.2.events = s.events ++ suffix ↔ k = 0) :=
+  Proofs.event_gap entry l x s n h
+
+/-- Get cannot reach the replacement, even on faulting or exhausted runs. -/
+theorem get_intact (l : Layout) (x : UInt64) (s : State) (n : Nat) :
+    source savedCode .get l x s n = source code .get l x s n :=
+  Proofs.get_intact l x s n
 
 end Silmaril.Machine.Ghidra.Backends.Codec.Observation

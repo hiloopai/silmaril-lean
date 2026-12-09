@@ -18,7 +18,8 @@ open Varint.Codec
 
 run_cmd do
   for name in [``replace_iff, ``address_eq, ``store_read, ``mask_outcomes,
-      ``mask_step, ``raw_ne_saved] do
+      ``mask_step, ``raw_ne_saved, ``projected_eq, ``graph_projected, ``projected_invoke,
+      ``same_frames, ``fault_iff, ``event_gap, ``get_intact] do
     let used ← Lean.collectAxioms name
     for ax in used do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

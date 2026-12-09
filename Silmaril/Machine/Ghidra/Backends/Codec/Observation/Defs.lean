@@ -98,4 +98,14 @@ def projected (entry : Entry) (l : Layout) (x : UInt64) (s : State) (fuel : Nat 
   let raw := source code entry l x s fuel
   projectFrom s.events.size s.events raw.result raw.trace
 
+/-- Number of completed scratch mask packets in the raw trace. -/
+def masks (trace : List (Nat × Snapshot)) : Nat :=
+  trace.countP (fun row => row.1 == 59)
+
+/-- Auxiliary view for comparing PCs, registers, byte images and first faults.
+The ordered-event theorem uses `projected`, which retains much more information. -/
+def frames (run : Run Fault Snapshot) : Run Fault Snapshot :=
+  ⟨run.result.map (fun t => withLog t #[]),
+    run.trace.map (fun row => (row.1, withLog row.2 #[]))⟩
+
 end Silmaril.Machine.Ghidra.Backends.Codec.Observation
