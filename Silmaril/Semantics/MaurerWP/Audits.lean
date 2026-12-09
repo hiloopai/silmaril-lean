@@ -11,6 +11,9 @@ import all Silmaril.Semantics.MaurerWP.Examples.Thms
 import all Silmaril.Proofs.Semantics.MaurerWP.Basic
 import all Silmaril.Proofs.Semantics.MaurerWP.Footprint
 import all Silmaril.Proofs.Semantics.MaurerWP.Examples
+import all Silmaril.Semantics.MaurerWP.Partial.Defs
+import all Silmaril.Semantics.MaurerWP.Partial.Thms
+import all Silmaril.Proofs.Semantics.MaurerWP.Partial
 import Lean
 
 open Silmaril.Semantics.MaurerWP.Examples

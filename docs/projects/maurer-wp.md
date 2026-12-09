@@ -8,8 +8,9 @@ that instructions must be enabled or disabled for all states at once, the
 least enabling set is the union of the letters of the required words.
 
 All names below are in `Silmaril.Semantics.MaurerWP`. The generic development
-uses Lean's core library. The bridge to total machines additionally imports the
-[total definitions](../../Silmaril/Semantics/MaurerMachine/Defs.lean).
+uses Lean's core library. The two bridges additionally import the
+[total definitions](../../Silmaril/Semantics/MaurerMachine/Defs.lean) and
+[partial execution laws](../../Silmaril/Semantics/MaurerUB/Thms.lean), respectively.
 
 ## Execution and guarantees
 
@@ -108,6 +109,22 @@ model to the lifted least operation model. Partial restrictions keep the
 alphabet fixed and need not themselves be four- or six-tuples with total
 operations.
 
+The [partial bridge](../../Silmaril/Semantics/MaurerWP/Partial/Thms.lean) uses
+`MaurerUB`'s bundled machines. `Partial.leastComputer` and
+`Partial.leastMachine` change only the operation table.
+`Partial.computer_least` and `Partial.machine_least` prove leastness below
+the corresponding reference. `Partial.wp_operation_mask` tests the
+operation denoted by each action. `Partial.machine_run` and
+`Partial.machine_replies` preserve both observations on the requested words,
+including failure. A successful submodel takes the same path and reads each
+reply at the same post-state. A failed run has no strict reply list.
+
+For requirements that also constrain replies, use `Partial.SatisfiesWithReplies`
+with a predicate on the request index, final state and list of Boolean replies.
+`Partial.machine_least_with_replies` proves that the same operation table is
+least when the reference meets the joint specification. All words are fixed
+in advance. The results do not cover control flow that branches on a reply.
+
 ## Sources and checks
 
 * E. W. Dijkstra, [Guarded commands, non-determinacy and formal derivation
@@ -122,7 +139,7 @@ operations.
   `1e101c483840c52566054acb49c44b9f97c61f008cd198fe684f669acd4de29b`.
 
 The fixed-alphabet partial order and footprint construction are developed
-here. To check the examples, bridge and transitive axiom audit with the pinned
+here. To check the examples, both bridges and transitive axiom audit with the pinned
 toolchain, run
 
 ```sh
