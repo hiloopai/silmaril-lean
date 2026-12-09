@@ -50,6 +50,7 @@ CHECK_TARGETS += sqlite-projection-parquet-regression +Silmaril.Formats.Sqlite.R
 CHECK_TARGETS += +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose
 CHECK_TARGETS += +Silmaril.Proofs.Semantics.ModuleTranslation.Link.Checks \
 	+Silmaril.Proofs.Elf.Link.Translation.Checks
+CHECK_TARGETS += +Silmaril.Sim.MaurerISA.Audits +Silmaril.Sim.MaurerISA.Aliases.Checks
 CHECK_TARGETS += +Silmaril.Elf.Corpus.SqliteJulianDay.Thms
 CHECK_TARGETS += +Silmaril.Elf.Corpus.SqliteJulianDay.Bag.Thms
 SQLITE_SOURCE_SPEC_TARGETS := +Silmaril.Compiler.C.PureSpec.Sqlite.Thms \

@@ -6,6 +6,21 @@ for the core or use the smaller headers below. All names are in
 memory. A machine additionally describes the instructions an environment can
 issue and the replies it receives.
 
+## Where to start
+
+Use `import` with the module name below. Each name links to its public Lean entry point; the guide explains the hypotheses and gives examples.
+
+| Topic and guide | Import | Use it for |
+| --- | --- | --- |
+| [Core machines](#sources-and-conventions) | [`Silmaril.Semantics.MaurerMachine`](../Silmaril/Semantics/MaurerMachine.lean) | The four- and six-tuples, memory regions, execution categories, forgetting and extension. |
+| [Undefined behavior](projects/maurer-ub.md) | [`Silmaril.Semantics.MaurerUB`](../Silmaril/Semantics/MaurerUB.lean) | Partial operations, embeddings of total machines and refinement. |
+| [Weakest preconditions](projects/maurer-wp.md) | [`Silmaril.Semantics.MaurerWP.Bridge.Thms`](../Silmaril/Semantics/MaurerWP/Bridge/Thms.lean); [`Silmaril.Semantics.MaurerWP.Partial.Thms`](../Silmaril/Semantics/MaurerWP/Partial/Thms.lean) | Strict WP and least sufficient submodels below a reference; total and partial machine interfaces, respectively. |
+| [Worked examples](projects/maurer-examples.md) | [`Silmaril.Semantics.MaurerExamples.Thms`](../Silmaril/Semantics/MaurerExamples/Thms.lean) | Run the bit and register-bank machines and compare their execution categories. |
+| [Finite control](projects/maurer-control.md) | [`Silmaril.Semantics.MaurerControl.Thms`](../Silmaril/Semantics/MaurerControl/Thms.lean) | Least operation tables for finite trees that branch on post-step replies. |
+| [Rooms and institutions](maurer-inst.md) | [`Silmaril.Automata.MaurerInstitution.Reasoning.Thms`](../Silmaril/Automata/MaurerInstitution/Reasoning/Thms.lean) | Word satisfaction, observation maps, consequence and least sufficient models. |
+| [Execution semantics](maurer-sem.md) | [`Silmaril.Semantics.MaurerSemantics.Machines.Thms`](../Silmaril/Semantics/MaurerSemantics/Machines/Thms.lean) | Relate word execution to operational, denotational and SOS observations, including UB. |
+| [ISA bridges](maurer-isa.md) | [`Silmaril.Sim.MaurerISA.Aliases.Thms`](../Silmaril/Sim/MaurerISA/Aliases/Thms.lean); [`Silmaril.Sim.MaurerISA.X64.Thms`](../Silmaril/Sim/MaurerISA/X64/Thms.lean) | RV64 (including decoded aliases) and x86-64: decoded words, clock ticks and instruction fragments. |
+
 ## Sources and conventions
 
 The model originates in W. D. Maurer's [1966 paper](https://doi.org/10.1145/321328.321334),
@@ -128,14 +143,6 @@ computer morphisms will preserve the resulting replies.
 semantic category. The memory has changed. Forgetting a general machine
 loses the information about which names select each operation and what
 they reply.
-
-## Related interfaces
-
-- [Partial operations, UB and refinement](projects/maurer-ub.md)
-- [Strict WP and least sufficient submodels](projects/maurer-wp.md)
-- [Finite control trees that branch on replies](projects/maurer-control.md)
-- [Word institutions, rooms and observation maps](maurer-inst.md)
-- [Operational, denotational and SOS semantics for words](maurer-sem.md)
 
 ## Verification
 
