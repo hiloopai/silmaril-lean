@@ -49,11 +49,27 @@ theorem physicalWireRelation_lawful : FormatRelation.Lawful physicalWireRelation
 def physicalWireLossless : Lossless PhysicalResult :=
   FormatRelation.toLossless physicalWireRelation physicalWireRelation_lawful
 
+/-- Transport a physical wire witness across an explicit KBytes equality. -/
+theorem physicalWire_cast {input input' : KBytes} (equal : input = input')
+    {framing : V1.LegacyFraming input} {table : V1.Table}
+    {cells : List V1.Physical.Cells} {observation : List V1.Physical.PhysicalColumn}
+    (wire : V1.Physical.Wire framing table cells observation) :
+    V1.Physical.Wire (equal ▸ framing) table cells observation := by
+  cases equal
+  exact wire
+
 /-- Every bundled result still exposes the independent physical wire witness. -/
 theorem physicalWireLossless_spec {stored : List UInt8} {result : PhysicalResult}
     (valid : physicalWireLossless.rel stored result) :
     ∃ framing : V1.LegacyFraming (KBytes.ofList stored),
       V1.Physical.Wire framing result.table result.cells result.observation := by
-  exact valid
+  have valid' : ∃ framing : V1.LegacyFraming (KBytes.ofList (Bytes.ofList stored).toList),
+      V1.Physical.Wire framing result.table result.cells result.observation := by
+    simpa [physicalWireLossless, FormatRelation.toLossless, physicalWireRelation] using valid
+  rcases valid' with ⟨framing, wire⟩
+  have canonical : KBytes.ofList (Bytes.ofList stored).toList = KBytes.ofList stored :=
+    congrArg KBytes.ofList (Silmaril.Formats.Bytes.toList_ofList stored)
+  let targetFraming : V1.LegacyFraming (KBytes.ofList stored) := canonical ▸ framing
+  exact ⟨targetFraming, physicalWire_cast canonical wire⟩
 
 end Silmaril.Formats.Feather.Lattice.Lossless
