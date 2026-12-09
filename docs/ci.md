@@ -15,6 +15,7 @@ development-environment checks, but defer the full Lean build until ready.
 | CI helpers | Cache credential/path tests and timing tests | 2 minutes |
 | CI | Require every selected check to pass | 1 minute |
 | CI time budget | Enforce the timing limits below after correctness checks finish | 2 minutes |
+| ci-green | Report whether the selected checks and applicable budget passed | 2 minutes |
 | SQLite strict replay | Cold rebuild and kernel replay of the pinned SQLite ledger, on the paths in its workflow or by hand | 75 minutes |
 
 `make check` builds the full Lean library and native tools with `--wfail`. It runs
@@ -34,6 +35,28 @@ changed. These changes check everything:
 - any other file that is not in the Makefile's `SCOPE_EXCLUDE` list (files that
   Lake never reads), such as `.github/`, the `Makefile` or `tools/binaryen-lean/`.
 With no Lake target, the job restores nothing and runs only the source checks.
+
+## ci-green shadow check
+
+The [CI workflow](../.github/workflows/ci.yml) reports `ci-green` on pull
+requests, main pushes and manual runs. Its run summary lists each lane's coverage
+and result. Routing, helpers, the existing `CI` result and the applicable CI time
+budget must succeed. On a pull request or push, only an explicit `false` route
+allows a lane to be skipped. A missing route, routing failure, failed or cancelled
+job, timeout, or unexpected skip fails the verdict. Draft pull requests defer the
+correctness result and budget, so the shadow verdict cannot pass until a
+ready-for-review run. A manual run requires every lane, with the existing timing
+exemption for an explicit cache seed.
+
+The legacy `CI` result remains the check used by the Lake publication guard.
+Standalone workflows continue to report their own checks. The shadow job runs
+after the time budget measures the attempt.
+
+For a future merge queue, `merge_group: checks_requested` runs the full suite
+on the staged merge SHA, including the stitched Wax text lane and the time budget.
+Queue runs have no path-based exclusions. Verify the staged-SHA check, prove/cache
+access, and any required standalone workflows before enabling a queue. Observe
+the pilot in Evaluate for at least one week before proposing enforcement.
 
 ## SQLite strict replay
 
