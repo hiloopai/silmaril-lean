@@ -7,7 +7,7 @@ public import Silmaril.SSA.Sail.Defs
 
 The March 2017 manual (§§4.1–4.4, 4.6) distinguishes numeric, order and
 type arguments. Here each has its own grammar. Only numeric parameters vary.
-See [the source guide](../../../../docs/projects/sail-source.md) for the
+See [the source guide](../../../../docs/projects/sail/sail-source.md) for the
 version boundary, constraints and relation to the pure LambdaSSA dialect.
 -/
 

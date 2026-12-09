@@ -7,7 +7,7 @@ public import Init.Data.List
 
 Gray et al., §4.5 (pp. 18–19), requires an explicit function declaration to
 match the set of possible body effects exactly. Both sets are inputs here.
-See [the profile](../../../../../docs/projects/sail-2017-effects.md).
+See [the profile](../../../../../docs/projects/sail/sail-2017-effects.md).
 -/
 
 @[expose] public section

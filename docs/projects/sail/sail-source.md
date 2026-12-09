@@ -10,9 +10,9 @@ interpreter, compiler or architecture model.
 
 ## Using the interface
 
-Import [`Silmaril.SSA.Sail.Source.Defs`](../../Silmaril/SSA/Sail/Source/Defs.lean)
+Import [`Silmaril.SSA.Sail.Source.Defs`](../../../Silmaril/SSA/Sail/Source/Defs.lean)
 for syntax and executable functions, or
-[`Silmaril.SSA.Sail.Source.Thms`](../../Silmaril/SSA/Sail/Source/Thms.lean)
+[`Silmaril.SSA.Sail.Source.Thms`](../../../Silmaril/SSA/Sail/Source/Thms.lean)
 for the metatheory. The namespace is `Silmaril.Sail.Source`.
 
 | Source objects | Interpretation |
@@ -25,7 +25,7 @@ for the metatheory. The namespace is `Silmaril.Sail.Source`.
 | `Typed ρ Γ t` | Intrinsic terms with operand types and side conditions enforced by constructors. `erase` recovers the raw tree. |
 
 Numeric parameters and term locals occupy separate scopes. `Γ : List Ty` uses
-[`DeBruijn.At`](../../Silmaril/Prelude/DeBruijnTyped.lean), newest local first.
+[`DeBruijn.At`](../../../Silmaril/Prelude/DeBruijnTyped.lean), newest local first.
 Only terms of singleton integer type `Ty.atom i` can supply an index. For
 instance, `.sizeof n` has type `.atom (n.eval ρ)`. A local with that type works
 too. Numeric subtraction is signed, so a negative length cannot wrap.
@@ -87,23 +87,23 @@ memory endianness.
   representability. The checker returns a type or Boolean, without constructing
   an intrinsic term.
 
-[The example](../../Silmaril/SSA/Sail/Source/Examples/Defs.lean) appends a copy
+[The example](../../../Silmaril/SSA/Sail/Source/Examples/Defs.lean) appends a copy
 of the first bit of a decreasing vector. The input has width `n`, the first
 index is `n − 1`, and the intrinsic term transports the result from width
-`n + 1` to `1 + n`. [`Examples.copyFirst_typed`](../../Silmaril/SSA/Sail/Source/Examples/Thms.lean)
+`n + 1` to `1 + n`. [`Examples.copyFirst_typed`](../../../Silmaril/SSA/Sail/Source/Examples/Thms.lean)
 discharges the obligation for all `n ≥ 1`. The same file checks positive and
 negative cases, including nested vectors, shifted labels and ill-formed locals.
 
 ## Integration and remaining work
 
-* The existing [pure dialect](../../Silmaril/SSA/Sail/Thms.lean) proves
+* The existing [pure dialect](../../../Silmaril/SSA/Sail/Thms.lean) proves
   `Block.toLambdaSSA_hasType` and `Block.toLambdaSSA_eval_iff` for typed SSA
   blocks. Source shapes reuse its `Silmaril.Sail.BitVec.Width`.
   `Shape.dec_slice_iff` and `dec_slice_width` recover the bounds and width of
   `Rhs.extractLsb` for canonical decreasing inputs. A future lowering must
   account for retained labels and prove agreement on values.
-* [SMT scripts](../../Silmaril/Logic/Smt/Defs.lean) distinguish assignment
-  satisfaction from satisfiability. [Sorted UF and linear integer arithmetic](../../Silmaril/Logic/Smt/Uflia/Defs.lean)
+* [SMT scripts](../../../Silmaril/Logic/Smt/Defs.lean) distinguish assignment
+  satisfaction from satisfiability. [Sorted UF and linear integer arithmetic](../../../Silmaril/Logic/Smt/Uflia/Defs.lean)
   allows multiplication by a constant. Source products may be nonlinear.
   A future solver adapter needs a proved translation on its supported subset
   and evidence of entailment. No external solver answer enters a typing rule.
@@ -116,10 +116,10 @@ negative cases, including nested vectors, shifted labels and ill-formed locals.
   implicit arguments, coercions, overloads, inference and flow-sensitive
   obligations (§§4–6, 14). Dynamic semantics and effectful constructs
   (§§4.5, 5, 9–10) need separate work. The existing
-  [dependent interface](../../Silmaril/Machine/MemInterface/V2/Defs.lean),
-  [interpreter](../../Silmaril/Machine/MemInterface/V2/Free/Thms.lean),
-  [SC/TSO bridge](../../Silmaril/Machine/MemInterface/V2/X86/Bridge/Thms.lean)
-  and [byte-memory dialect](../../Silmaril/Machine/MemInterface/V2/Sail/Thms.lean)
+  [dependent interface](../../../Silmaril/Machine/MemInterface/V2/Defs.lean),
+  [interpreter](../../../Silmaril/Machine/MemInterface/V2/Free/Thms.lean),
+  [SC/TSO bridge](../../../Silmaril/Machine/MemInterface/V2/X86/Bridge/Thms.lean)
+  and [byte-memory dialect](../../../Silmaril/Machine/MemInterface/V2/Sail/Thms.lean)
   remain independent of source typing.
 
 ## Verification
