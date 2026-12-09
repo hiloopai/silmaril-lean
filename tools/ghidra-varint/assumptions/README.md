@@ -1,6 +1,8 @@
 # SQLite varint verification boundaries
 
-**ISA soundness is open on this revision.** The public Lean proofs start
+**The #10154 base has no ISA soundness theorem.** See the
+[separate revisions](#oracle-and-observation-results-on-separate-revisions)
+for oracle-relative length and short-codec results. Local proofs start
 at concrete Ghidra p-code. ISA soundness requires independent Sail x86
 execution from the *same bytes*, with immutable code and separate mutable
 data. Agreement with a SQLite specification, or with Sail and VeIR
@@ -143,6 +145,66 @@ those revisions. They are not added as dependencies here.
 | [#10157 symbolic paths][paths] | Uses raw length and codec admission results. | Z3 checks 20 path intervals for both canonical round trips, all UInt64, in one fixed layout with 80 absent cells and empty history. Includes the post-put state and unprojected trace. Trusted exporter, symbolic evaluator, specification and solver. No kernel theorem for all widths, arbitrary get, faults or other layouts. |
 | [#10158 codec targets][codectargets] | Internal lowering preserves exact trace, result and first fault at all fuels. Generated Sail checks include region tests, wide stores and PC 59. VeIR connects bounded successful returns to its interpreters and proves span guards. | Full external graph equivalence remains open. [Replay][codecguide] checks layouts, mutations, faults and full traces on selected calls. External inputs have 64-bit fields and at most 80 backing cells. |
 
+### Oracle and observation results on separate revisions
+
+These four review-ready PR heads are **absent from the #10154 base**.
+Source links fix the revisions. The local replay covers only the base.
+
+- [#10169](https://github.com/hiloopai/silmaril-lean/pull/10169) · [`00195814` · length][length-oracle]. The
+  [certificate][length-cert] uniquely fixes the 33 bytes, effects, choice
+  counts, fetch slices and rejection outside the supported rows.
+  [Admission][length-admit] requires exact packets and complete byte-span
+  coverage. Changing the entry shift from 7 to 8 changes the [C result][length-edit]
+  for 128 from 2 to 1. With both image literals changed and the table
+  held fixed, the [fetch obligation][shift-proof] fails. For all UInt64
+  inputs, incoming RAX and Boolean ZF, a healthy
+  entry at 0, RSP = 8, a readable little-endian link below 2⁴⁷ and fuel
+  ≥ 32 suffice for return. The loop proves the RAX restrictions at the
+  NOP and ADD. `retired` gives RIP = link, RSP = 16 and ZF = true.
+  Both runs agree on RDI and RAX and preserve caller data. Full flag
+  equality fails for OF. Input-domain inclusion, numerical monotonicity
+  of length and stability after success are separate theorems.
+- [#10174](https://github.com/hiloopai/silmaril-lean/pull/10174) · [`443583ae` · request programs][order]. On a common admitted
+  domain, translation preserves and reflects behavior-set inclusion for
+  finite choices and sequences of length, short put and short get.
+  Suffixes must cover successful prefix states. Exact outcomes include
+  first modeled faults. Completed codec calls use individual fuel witnesses
+  excluding exhaustion. [Attempted-step prefix growth and stability][fuel]
+  concern increasing budgets. The reference here is the request semantics.
+- [#10193](https://github.com/hiloopai/silmaril-lean/pull/10193) · [`f006cef5` · short codec][short-oracle]. Independent admission
+  binds all 784 bytes and the exact candidate packets. The [row guards][rows]
+  check fetch prefixes, windows, edges and pop. They cannot validate
+  arbitrary effects or counts. Five [axiom-free certificate equalities][columns]
+  check the image and complete compact tables against extracted literals.
+  Put covers 0–16,383. Get covers initialized inputs terminating within
+  two bytes, including overlong pairs. The [profile][codec-trust] fixes
+  initial RAX/RCX/RDX/flags to zero, buffer/result at 16/32, RSP = 72,
+  link = 4096 and ≥ 80 cells at base zero. The return-slot reads are
+  checked separately. Calls preserve RAM and event history between
+  invocations and reset registers. Theorems cover successful calls at
+  sufficient fuel, round trips and behavioral order. Rejection outside
+  this domain establishes no ISA fault.
+- [#10195](https://github.com/hiloopai/silmaril-lean/pull/10195) · [`7486e649` · PC 59][mask]. On the fixed raw image and
+  internal graph, projection hides exactly three post-store reads per
+  completed mask, preserving other events, frames and first IR faults
+  at every fuel. Get is unchanged. The local replacement guard checks
+  five bytes and packet syntax at a supplied PC. The [slice check][slice]
+  is external. The short oracle never reaches this packet.
+
+**Remaining trust.** Neither oracle theorem assumes a correct Ghidra
+lift or a successful candidate run. Both use tables derived from
+independent REMS execution. Sail-to-C compilation, the Harvard adapters,
+restricted C evaluation, coverage of undefined choices and reification
+remain external. The [length extractor][length-trust] retains fetch and data
+read logs and checks that fresh AF/OF choices and arbitrary non-ZF
+flags do not affect the projected rows. The [short extractor][codec-trust]
+uses an earlier adapter, bypasses read printing and suppresses write
+printing. Both project away diagnostics assuming inert, total logging.
+See [stock defaults](oracle.md#undefined-values). Hashes, regeneration
+and kernel replay cannot prove extraction fidelity. Independent execution
+of the longer codec and scratch mask, ISA exceptions, and full external
+backend refinement remain open.
+
 ### Tool and trust boundaries
 
 - Local [Lean toolchain](../../../lean-toolchain) is
@@ -241,3 +303,17 @@ addresses if supported, and a scratch path with a pre-existing event prefix.
 [veir]: https://github.com/opencompl/veir/tree/4888294eb0bd4acba85ba530f57408b356160f05
 [veirlen]: https://github.com/hiloopai/silmaril-lean/blob/fcb93b6147203a248058bb645f11bc5ff7d69a22/tools/ghidra-varint/backends/veir/README.md#proof-boundary
 [veircodec]: https://github.com/hiloopai/silmaril-lean/blob/afc39bf533f2790e3b013983824d2e43bd021895/tools/ghidra-varint/backends/codec/veir/README.md#fuel-and-proofs
+[length-oracle]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/Silmaril/Machine/Ghidra/Oracle/Thms.lean
+[length-cert]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/Silmaril/Machine/Ghidra/Oracle/Binding.lean
+[length-admit]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/Silmaril/Machine/Ghidra/Oracle/Packets.lean#L110
+[length-trust]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/tools/ghidra-varint/oracle/TRUST.md
+[order]: https://github.com/hiloopai/silmaril-lean/blob/443583aec493c4b007de05c3883194e8f66fc667/Silmaril/Machine/Ghidra/Varint/Monotonicity/Thms.lean
+[fuel]: https://github.com/hiloopai/silmaril-lean/blob/443583aec493c4b007de05c3883194e8f66fc667/Silmaril/Machine/Ghidra/Varint/Monotonicity/Thms.lean#L157-L197
+[short-oracle]: https://github.com/hiloopai/silmaril-lean/blob/f006cef5449e872c28e5f3961374860f52446f61/Silmaril/Machine/Ghidra/Varint/CodecOracle/Thms.lean
+[rows]: https://github.com/hiloopai/silmaril-lean/blob/f006cef5449e872c28e5f3961374860f52446f61/Silmaril/Machine/Ghidra/Varint/CodecOracle/Table.lean
+[columns]: https://github.com/hiloopai/silmaril-lean/blob/f006cef5449e872c28e5f3961374860f52446f61/tools/ghidra-varint/codec-oracle/certificate.py
+[codec-trust]: https://github.com/hiloopai/silmaril-lean/blob/f006cef5449e872c28e5f3961374860f52446f61/tools/ghidra-varint/codec-oracle/README.md
+[mask]: https://github.com/hiloopai/silmaril-lean/blob/7486e64976a8fbc0fa59b1ac51629f1632799a51/Silmaril/Machine/Ghidra/Backends/Codec/Observation/Thms.lean
+[slice]: https://github.com/hiloopai/silmaril-lean/blob/7486e64976a8fbc0fa59b1ac51629f1632799a51/tools/ghidra-varint/observation/check.sh
+[length-edit]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/tools/ghidra-varint/oracle/test_run.py#L70-L74
+[shift-proof]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/Silmaril/Machine/Ghidra/Oracle/Run.lean#L29-L33
