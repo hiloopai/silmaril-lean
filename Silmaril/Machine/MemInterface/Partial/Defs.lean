@@ -107,10 +107,10 @@ def requestOnly (c : A.Cmd) (d : B.Cmd) : PartialHom A B where
 /-- Graph of a total adapter. The request equality transports the B-reply
 to the index expected by `replyMap`. -/
 def ofHom (f : Hom A B) : PartialHom A B where
-  request c d := f.cmdMap c = d
-  reply c d rB rA := ∃ h : f.cmdMap c = d, f.replyMap c (h.symm ▸ rB) = rA
+  request c d := d = f.cmdMap c
+  reply c d rB rA := ∃ h : d = f.cmdMap c, f.replyMap c (h ▸ rB) = rA
   support x := x.elim fun h _ => h
-  request_unique x y := x.symm.trans y
+  request_unique x y := x.trans y.symm
   reply_unique x y := x.elim fun _ hx => y.elim fun _ hy => hx.symm.trans hy
 
 /-- The total identity, viewed as a partial adapter. -/

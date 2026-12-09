@@ -90,7 +90,7 @@ theorem compatible_iff_exists_isLUB : Compatible f g ↔ ∃ u, IsLUB {f, g} u :
   fun h => not_request_bot (requestOnly_le_iff.mp h.le)
 
 @[simp] theorem request_ofHom (m : Hom A B) : (ofHom m).request c d ↔ m.cmdMap c = d :=
-  Iff.rfl
+  eq_comm
 
 @[simp] theorem reply_ofHom (m : Hom A B) (b : B.Reply (m.cmdMap c)) :
     (ofHom m).reply c (m.cmdMap c) b rA ↔ m.replyMap c b = rA :=
@@ -99,7 +99,7 @@ theorem compatible_iff_exists_isLUB : Compatible f g ↔ ∃ u, IsLUB {f, g} u :
 /-- Extension between total graphs forces equality of the original adapters,
 including their dependent reply maps. -/
 @[simp] theorem ofHom_le_ofHom_iff {m n : Hom A B} : ofHom m ≤ ofHom n ↔ m = n := by
-  refine ⟨fun h => Hom.ext_of_eq (fun c => (h.1 (c := c) rfl).symm) ?_, fun e => e ▸ le_rfl⟩
+  refine ⟨fun h => Hom.ext_of_eq (fun c => h.1 (c := c) rfl) ?_, fun e => e ▸ le_rfl⟩
   intro c b
   exact (h.2 (c := c) (rB := b) ⟨rfl, rfl⟩).elim fun _ hr => hr.symm
 
@@ -111,10 +111,10 @@ theorem ofHom_injective : Function.Injective (ofHom (A := A) (B := B)) :=
 variable {C D : Interface}
 
 @[simp] theorem request_identity (x y : A.Cmd) :
-    (identity A).request x y ↔ x = y := Iff.rfl
+    (identity A).request x y ↔ x = y := eq_comm
 
 theorem reply_identity (x y : A.Cmd) (b : A.Reply y) (a : A.Reply x) :
-    (identity A).reply x y b a ↔ ∃ h : x = y, (h.symm ▸ b) = a := Iff.rfl
+    (identity A).reply x y b a ↔ ∃ h : y = x, (h ▸ b) = a := Iff.rfl
 
 theorem request_comp (f : PartialHom A B) (g : PartialHom B C) (x : A.Cmd) (z : C.Cmd) :
     (f.comp g).request x z ↔ ∃ y, f.request x y ∧ g.request y z := Iff.rfl

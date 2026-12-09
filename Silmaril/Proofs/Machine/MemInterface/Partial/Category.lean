@@ -20,7 +20,7 @@ theorem id_comp (f : PartialHom A B) : (identity A).comp f = f := by
   · intro c d b a
     constructor
     · rintro ⟨c', a', ⟨hc, ha⟩, hf⟩
-      change c = c' at hc
+      change c' = c at hc
       subst c'
       change a' = a at ha
       exact ha ▸ hf
@@ -32,7 +32,7 @@ theorem comp_id (f : PartialHom A B) : f.comp (identity B) = f := by
   · intro c d b a
     constructor
     · rintro ⟨d', b', hf, ⟨hd, hb⟩⟩
-      change d' = d at hd
+      change d = d' at hd
       subst d'
       change b = b' at hb
       exact hb.symm ▸ hf
