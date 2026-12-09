@@ -865,6 +865,7 @@ multipart-jsonl-replay:
 	LAKE="$(LAKE)" $(PYTHON) -I scripts/multipart-jsonl/check-emitter.py
 
 # The ELF reader's pinned files, generated modules and explorer data (docs/projects/elf-reader.md).
+CHECK_TARGETS += elf-region-inventory
 ELF_PINNED := $(foreach n,HelloGcc HelloClang Sha256sum ZlibChecksums ZlibLibz GlibcLibm GlibcLibc,\
 	Silmaril.Elf.Staged.Pinned.$(n).Thms Silmaril.Elf.Staged.Pinned.$(n).Functions)
 ELF_REGION_PROOFS := Silmaril.Elf.Staged.Pinned.HelloGcc.Regions.Examples.Thms \
