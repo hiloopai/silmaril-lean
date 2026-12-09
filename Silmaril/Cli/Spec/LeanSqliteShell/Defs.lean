@@ -10,7 +10,8 @@ namespace Silmaril.Cli.Spec.LeanSqliteShell
 def command : Command := Command.withHelp {
   name := "sqlite_lean"
   about := "Read or create a fixed SQLite sample file, or run a multi-table SQL session."
-  exits := [(0, "success"), (1, "SQL, database or I/O error"), (2, "usage error")]
+  exits := [(0, "success"), (1, "SQL, database, I/O error, or diagnosed invalid integrity"),
+    (2, "usage error"), (3, "unsupported or inconclusive integrity-check input")]
   subs := [
     {
       name := "query"
@@ -30,7 +31,12 @@ def command : Command := Command.withHelp {
     {
       name := "session"
       about := "Execute a SQL script from UTF-8 stdin through EOF. Emit JSON per statement."
-      pos := [arg "database" .str .one ":memory: or an exclusively owned STRICT packed 512-byte leaf file (Linux)."] }]
+      pos := [arg "database" .str .one ":memory: or an exclusively owned STRICT packed 512-byte leaf file (Linux)."] },
+    {
+      name := "integrity-check"
+      about := "Run the native Lean SQLite integrity checker on a read-only database snapshot."
+      opts := [flag "quick" [] "Use quick_check semantics where supported. The supported class is still explicit in JSON output."]
+      pos := [arg "database" .path .one "Clean immutable database"] }]
 }
 
 /-- Existing spellings keep their original argument roles, including signed
@@ -45,6 +51,7 @@ inductive Request where
   | schema (database : String)
   | create (output : String) (values : List String)
   | session (database : String)
+  | integrityCheck (database : String) (quick : Bool)
 
 /-- Interpret the derived matches while keeping filesystem and SQL actions
 out of the front end. A missing query argument denotes stdin. -/
@@ -54,6 +61,8 @@ def Request.ofMatches (matched : Matches) : Option Request :=
   | ["schema"] => (matched.str? "database").map .schema
   | ["create"] => (matched.str? "output").map fun output => .create output (matched.strs "values")
   | ["session"] => (matched.str? "database").map .session
+  | ["integrity-check"] => (matched.str? "database").map fun database =>
+      .integrityCheck database (matched.flag "quick")
   | _ => none
 
 end Silmaril.Cli.Spec.LeanSqliteShell
