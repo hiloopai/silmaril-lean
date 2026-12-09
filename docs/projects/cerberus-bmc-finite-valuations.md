@@ -41,10 +41,21 @@ The [regression](../../Silmaril/Cerberus/Bmc/PreexecSmt/FiniteValuations/Selecte
 - Two tag bindings of the same witness cells satisfy the tagged script and decode to different valuations.
 - Their race views are `[(41, 92), (92, 41)]` and `[]` respectively.
 
-The compiler takes `Preexecution σ` at the existing interface, with supplied metadata. It neither imports nor changes the Core composer; only the integration regression imports it. Boolean coverage does not select a carrier from Core or SSA, establish source realizability, or imply parity with an installed enumerator or solver. The valuation choice is a semantic branch, not an additional variable in the model. Term size accumulates across valuations; this does not share CAT stages.
+The compiler takes `Preexecution σ` at the existing interface, with supplied metadata. It neither imports nor changes the Core composer; only the integration regression imports it. Boolean coverage does not select a carrier from Core or SSA, establish source realizability, or imply parity with an installed enumerator or solver. In the untagged union, the valuation choice is a semantic branch. The tagged script additionally declares the key values. Term size accumulates across valuations; this does not share CAT stages.
+
+## Consequences in the SMT script room
+
+The [consequence theorems](../../Silmaril/Cerberus/Bmc/PreexecSmt/FiniteValuations/Consequence/Thms.lean) use the existing [script room](../../Silmaril/Logic/Smt/Institution/Defs.lean). Its sentences are whole scripts and its models are assignments. Every premise and the conclusion use the same assignment.
+
+* `entails_iff` reduces entailment from the untagged union plus any background theory to entailment from each listed fixed script plus that theory. With an empty domain the union has no models and entails every conclusion.
+* `selected_iff` preserves and reflects entailment between the tagged script and the exhaustive Boolean union when every declaration in the background and the conclusion belongs to the original selector and clock declarations. Restriction keeps the same model. Extension can write tag cells but preserves the declared witness cells, which suffices to transport the background forward and the conclusion back.
+
+[Counterexamples](../../Silmaril/Cerberus/Bmc/PreexecSmt/FiniteValuations/Consequence/Tests.lean) use zero events and one Boolean key. An integer assignment can satisfy the union while failing the tagged script. A background script requiring an integer at the tag name contradicts the tagged script while leaving the union satisfiable. The two entailment results concern Lean script semantics alone and require no partition premise. The separate checked-report theorem still requires the partition check.
 
 ```sh
-lake build --wfail +Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Tests \
+lake build --wfail +Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Consequence.Tests \
+  +Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Consequence.Audits \
+  +Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Tests \
   +Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Audits \
   +Silmaril.Cerberus.Bmc.PreexecSmt.Tests +Silmaril.Cerberus.Bmc.WitnessSmt.Tests \
   +Silmaril.Cerberus.Bmc.WitnessSmt.Audits +tests.cerberus.BmcCorePreexec
