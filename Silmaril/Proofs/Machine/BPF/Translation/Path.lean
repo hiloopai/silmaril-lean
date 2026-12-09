@@ -58,17 +58,6 @@ theorem located (pre b post : List Core) (hc : ∀ j ∈ pre ++ b ++ post, Singl
   rw [← Int.natCast_add, fetch_single _ hc]
   simp [List.getElem?_append, hn, he]
 
-/-- The path names slot offsets inside a block. Each step checks its PC,
-then uses the extended VM's actual core transition. -/
-def Visits (cfg : Config) (base : Int) (b : List Core) (post : StepResult σ → Prop) :
-    List Nat → StepResult σ → Prop
-  | [], t => post t
-  | _ :: _, .stop why t => post (.stop why t)
-  | n :: ns, .next t =>
-    t.pc = base + n ∧ match b[n]? with
-      | none => False
-      | some i => Visits cfg base b post ns (coreStep cfg i t)
-
 def Finishes (cfg : Config) (q : Program H K) (v : Word) (bound : Nat) :
     StepResult σ → Prop
   | .stop why _ => why = .exit v

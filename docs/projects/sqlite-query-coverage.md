@@ -33,6 +33,7 @@ per-statement differential assertions; these are distinct mechanisms.
 | **SELECT … WHERE rowid = ?1** (point read) | Machine.SQLite (Track D) | [`Machine/SQLite/Tokenizer/Defs.lean`](../../Silmaril/Machine/SQLite/Tokenizer/Defs.lean), [`Parser/Defs.lean`](../../Silmaril/Machine/SQLite/Parser/Defs.lean), [`CodeGenerator/Defs.lean`](../../Silmaril/Machine/SQLite/CodeGenerator/Defs.lean), [`CommandProcessor/Defs.lean`](../../Silmaril/Machine/SQLite/CommandProcessor/Defs.lean) | `Parser.parse_some_iff_grammar` **P**, `Tokenizer.tokenize_print_eq` **P**, `CommandProcessor.Execute.execute_corresponds` **P/c** | Single unquoted column, single table, `rowid = ?1` predicate only. No aliases, no expressions, no joins, no subqueries, no GROUP BY/ORDER BY/LIMIT/HAVING. ASCII case-folded identifiers. |
 | **SELECT … FROM sample** (fixed-table shell) | Formats.Sqlite.Shell | [`Shell/Defs.lean`](../../Silmaril/Formats/Sqlite/Shell/Defs.lean), [`Shell/Parser/Thms.lean`](../../Silmaril/Formats/Sqlite/Shell/Parser/Thms.lean) | `Shell.parse?` **D**, `Shell.execute` **D**, `Shell.Parser.parse_roundtrip` **P** | Fixed table `sample(id INTEGER PRIMARY KEY, amount INTEGER NOT NULL)`. Columns: `*`, `id`, `amount`, `id,amount`, `amount,id`. Optional `WHERE id = <i64>`, `ORDER BY id [ASC|DESC]`, `LIMIT n [OFFSET n]`. No general WHERE, no expressions, no joins. |
 | **CREATE TABLE** (executable shell) | tools/sqlite-lean | [`SqliteCreate.lean`](../../tools/sqlite-lean/SqliteCreate.lean), [`Shell/Defs.lean`](../../Silmaril/Formats/Sqlite/Shell/Defs.lean) | `sqlite_lean create` **T** (3.54.1 `integrity_check` passes) | Creates the fixed `sample` table only. Not a general DDL engine. |
+| **CREATE / DROP TABLE, INSERT, SELECT, UPDATE, DELETE** (in memory) | tools/sqlite-lean | [Session driver](../../tools/sqlite-lean/SqliteSession.lean) | [Process checks](../../tests/formats/sqlite-shell/check_memory.py) **T** | [Typed rowid tables](sqlite-shell.md#accepted-sql) in one ephemeral database. No file or transaction support. |
 | **Transaction syntax** (Lemon grammar) | Formats.Sqlite.Sql.Transactions.Lemon | [`Sql/Transactions/Lemon/Defs.lean`](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean), [`Language/Defs.lean`](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Language/Defs.lean), [`Correspondence/Thms.lean`](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Correspondence/Thms.lean) | `Correspondence.transactionAgreement` **P** | BEGIN/COMMIT/ROLLBACK/SAVEPOINT/RELEASE syntax recognized by the upstream Lemon push parser. Grammar agreement proved. No execution semantics. |
 
 ### 1b. In-progress (draft #9640, not merged)
@@ -48,9 +49,9 @@ per-statement differential assertions; these are distinct mechanisms.
 
 | Statement family | Notes |
 | --- | --- |
-| General SELECT (joins, subqueries, CTEs, UNION, INTERSECT, EXCEPT) | No model. Only the rowid point-read and fixed-table scan profiles exist. |
-| INSERT / UPDATE / DELETE (general) | No execution model on main. #9640 adds the fixed-table profile. |
-| CREATE TABLE (general DDL, CHECK, DEFAULT, GENERATED, WITHOUT ROWID, STRICT modes beyond the fixed table) | Lemon grammar accepts the syntax; no AST or semantic model. |
+| General SELECT (joins, subqueries, CTEs, UNION, INTERSECT, EXCEPT) | Shell scans and point reads address one table per statement. |
+| INSERT / UPDATE / DELETE (general) | The in-memory shell admits literal inserts and keyed edits. #9640 adds the fixed-table file profile. |
+| CREATE TABLE (general DDL, CHECK, DEFAULT, GENERATED, WITHOUT ROWID) | The in-memory shell admits a subset of typed rowid tables, including STRICT. |
 | CREATE INDEX / DROP INDEX | No model. Index b-tree format is partially modeled in Integrity only (leaf type 10). |
 | CREATE VIEW / DROP VIEW / CREATE TRIGGER / DROP TRIGGER | No model. |
 | ALTER TABLE (RENAME, ADD COLUMN, DROP COLUMN) | No model. |
@@ -101,8 +102,9 @@ See `Formats/Sqlite/Shell/Defs.lean`.
 
 There is no general SQL AST type. The relational `Statement`
 (`Semantics/SQLite/Relational/Statement/Defs.lean`) is a typed request with one
-table reference and one column—not an AST. No SELECT-with-expressions, no
-INSERT/UPDATE/DELETE AST, no DDL AST exists. The Lemon grammar accepts syntax but
+table reference and one column. The shell's
+[`SqliteSession.Statement`](../../tools/sqlite-lean/SqliteSession/Database.lean)
+covers a small DDL and CRUD grammar without expressions. The Lemon grammar
 does not produce a parse tree.
 
 ---
