@@ -155,4 +155,17 @@ theorem singleton_iff (w : World σ) (ctx : Word)
   · rintro ⟨r, ⟨ok, _, rfl, h⟩, eq⟩
     exact ⟨fun _ => ok, _, rfl, agree.mpr ((run_shift w z run).mpr ⟨r, h, eq⟩)⟩
 
+theorem sequential_nonempty_of_singleton
+    (h : (profile Safety.FaultFree cfg env).NonemptyOn (fun _ : Unit => p)) :
+    (sequential cfg env).NonemptyOn p := by
+  rintro ⟨w, ctx⟩
+  obtain ⟨r, hs, _, rfl, hr⟩ := h (w, fun _ => ctx)
+  have single := ((Semantics.extendedVM Safety.FaultFree).unembed (environment cfg env) p).runs hr
+  let z := StepResult.next (initial w ctx)
+  have eq : Model.project (start w (fun _ : Unit => ctx)) = pack (some w) z := by
+    simp [Model.project, pack, z, StepResult.state, initial_commit, start]
+  rw [eq] at single
+  obtain ⟨r', hr', _⟩ := (run_shift w z _).mp single
+  exact ⟨r', hs (), _, rfl, hr'⟩
+
 end Silmaril.Proofs.Machine.BPF.Isolation

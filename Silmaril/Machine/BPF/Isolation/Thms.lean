@@ -96,6 +96,11 @@ theorem checked_nonempty {fuel} (ok : accepted fuel ps) (hs : ∀ j, support (ps
     (profile support cfg env).NonemptyOn ps :=
   Proofs.Machine.BPF.Isolation.checked_nonempty ok hs
 
+theorem sequential_nonempty {fuel} (ok : Safety.check fuel p = true) :
+    (sequential cfg env).NonemptyOn p :=
+  Proofs.Machine.BPF.Isolation.sequential_nonempty_of_singleton
+    (checked_nonempty (fun _ => ok) (fun _ => Safety.check_sound fuel p ok))
+
 /-! ## Runnable schedules -/
 
 variable [DecidableEq T] {d : Oracle H K σ}
