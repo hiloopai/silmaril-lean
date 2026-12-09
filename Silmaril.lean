@@ -111,6 +111,7 @@ public import Silmaril.Semantics.MaurerExamples.Thms
 public import Silmaril.Semantics.Elgot.Thms
 public import Silmaril.Semantics.ElgotMonads.Thms
 public import Silmaril.Semantics.MaurerMachine
+public import Silmaril.Semantics.MaurerSemantics.Machines.Thms
 public import Silmaril.Semantics.MaurerUB
 public import Silmaril.Semantics.MaurerWP.Bridge.Thms
 public import Silmaril.Semantics.MaurerWP.Partial.Thms
