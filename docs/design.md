@@ -179,32 +179,30 @@ verifiable using this repository and its public dependencies.
 
 ## Process memory adapter
 
-This slice keeps the existing Linux process model and adds a direct value-only
-projection in [`Silmaril.Process.Memory.Canonical`](../Silmaril/Process/Memory/Canonical.lean).
-`Process.Memory` retains a finite `Std.ExtHashMap Nat (BitVec 8)` backing and
-`List Region` metadata. Its existing `permits`, `checkSpan`, `readWith`,
-`writeBytes` and `WritesWithin` definitions remain the access and frame boundary.
+[`Process.Memory.Canonical`](../Silmaril/Process/Memory/Canonical.lean) exposes
+the finite process byte map as a deterministic `Machine.Memory`. Its `backing`
+uses `Memory.ofReader` to convert each stored `BitVec 8` to a `UInt8`.
+Both byte conversions round-trip. A stored zero gives `some 0` and a singleton
+point. A missing byte gives `none` and an empty point, even in a readable region.
 
-`backing` constructs canonical `Silmaril.Machine.Memory` through the named
-`Memory.ofReader` seam. The laws use `Memory.readByte?`,
-`Memory.readByte?_ofReader`, `Memory.ofReader_readByte?` and
-`Memory.mem_point_iff_readByte?`. `Projection` retains regions beside the
-value-only memory. Finite-map recomposition is a same-region replacement and
-its actual backing agreement is stated separately. BitVec 8/UInt8 agreement,
-stored zero, holes, checked reads, writes, metadata retention and outside-span
-framing remain explicit in this adapter. The general read and write projection
-lemmas reuse `readWith_get`, `writeBytes_get` and `writeBytes_writesOnly`, while
-`readWith_eq` supplies the converse under its existing permission and backing
-premises.
+`project` pairs this backing with the original ordered list of regions.
+`recomposeBacking` keeps that list and uses the caller's finite `ByteMemory`.
+Supplying the original map recovers the process memory. To recover a given
+projection, `project_recomposeBacking` requires the supplied map's converted
+lookup to equal the projection's reader at **every** address, including holes.
+An arbitrary canonical reader need not have a finite map.
 
-The adapter keeps its interface direct and value-only. It adds no range-first agreement, span,
-packed-byte or permission representation. It does not change mapping, access,
-load, route or UB behavior. Existing ImageAccess definitions and checks continue
-to distinguish mapped permission reads, execute reads, `.fault`, `.unavailable`,
-`.ub` and `.delegate` routes. Empty reads follow the existing positive-address
-limit convention. Loaded range agreement remains with its separate owner.
+Backing lookup does no permission or routing checks. A stored byte can be
+executable and unreadable as data. The [process API](../Silmaril/Process/Memory.lean)
+still checks permissions across the whole span, including the address bound
+for an empty access. `readWith_backing_get` projects a successful read.
+`readWith_eq` gives the converse when the span is permitted and all requested
+bytes are present. A successful `writeBytes` preserves the full region list,
+projects the bytes written and leaves every other lookup unchanged. Region
+overlap, loading and image access routes retain their existing behavior.
 
-Focused checks use the pinned Docker toolchain with host networking.
+Run the adapter examples and the existing image access checks with the pinned
+toolchain.
 
 ```sh
 lake build --wfail Silmaril.Process.Memory.Canonical \

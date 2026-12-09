@@ -19,7 +19,7 @@ namespace Silmaril.Process.Memory
 theorem backing_point_mem_iff (memory : Silmaril.Process.Memory) (address : Nat)
     (byte : UInt8) :
     byte ∈ memory.backing.point address ↔ memory.backing.readByte? address = some byte := by
-  exact Silmaril.Machine.Memory.mem_point_iff_readByte? _ _ _
+  exact (memory.backing.readByte?_iff address byte).symm
 
 /-- A present process byte projects to the corresponding canonical value. -/
 theorem backing_of_get {memory : Silmaril.Process.Memory} {address : Nat}
@@ -33,11 +33,7 @@ theorem backing_eq_some_iff {memory : Silmaril.Process.Memory} {address : Nat}
     {byte : UInt8} :
     memory.backing.readByte? address = some byte ↔
       ∃ raw, memory.bytes.get? address = some raw ∧ UInt8.ofBitVec raw = byte := by
-  rw [backing_apply]
-  rw [Std.ExtHashMap.get?_eq_getElem?]
-  cases h : memory.bytes[address]? with
-  | none => simp
-  | some raw => simp
+  rw [backing_apply, Option.map_eq_some_iff]
 
 /-- A successful permission-checked read agrees with the canonical backing at each lane. -/
 theorem readWith_backing_get {memory : Silmaril.Process.Memory} {access : Access}
@@ -57,13 +53,20 @@ theorem writeBytes_backing_get {before after : Silmaril.Process.Memory}
   rw [backing_apply, writeBytes_get written index bound]
   rfl
 
-/-- A checked write preserves projected backing outside its byte footprint. -/
+/-- A checked write preserves the full ordered list, including all permissions. -/
+theorem writeBytes_project_regions {before after : Silmaril.Process.Memory}
+    {address : Nat} {bytes : List Byte}
+    (written : before.writeBytes address bytes = some after) :
+    (project after).regions = (project before).regions :=
+  (writeBytes_writesOnly written).1
+
+/-- A checked write preserves projected backing outside the written interval. -/
 theorem writeBytes_backing_outside {before after : Silmaril.Process.Memory}
     {address : Nat} {bytes : List Byte}
     (written : before.writeBytes address bytes = some after) {location : Nat}
     (outside : location < address ∨ address + bytes.length ≤ location) :
     after.backing.readByte? location = before.backing.readByte? location := by
-  rw [backing_apply, backing_apply, writeBytes_writesOnly written |>.2 location outside]
+  rw [backing_apply, backing_apply, (writeBytes_writesOnly written).2 location outside]
 
 @[simp] theorem project_regions (memory : Silmaril.Process.Memory) :
     (project memory).regions = memory.regions := rfl
@@ -91,15 +94,20 @@ theorem recompose_project (memory : Silmaril.Process.Memory) :
     recomposeBacking (project memory) memory.bytes = memory := by
   rfl
 
-/-- A recomposed backing has the supplied canonical values at every address. -/
+/-- Agreement requires the supplied map to match the canonical reader, including holes. -/
 theorem recomposeBacking_agrees (projection : Projection) (bytes : ByteMemory)
     (h : ∀ address, (bytes.get? address).map UInt8.ofBitVec = projection.backing.readByte? address) :
     BackingAgreement (recomposeBacking projection bytes) projection.backing := by
-  intro address
-  change (bytes.get? address).map UInt8.ofBitVec = projection.backing.readByte? address
-  exact h address
+  exact h
 
-/-- The canonical projection preserves holes and stored zero bytes distinctly. -/
+/-- Reprojection recovers the original projection when the supplied finite map agrees. -/
+theorem project_recomposeBacking (projection : Projection) (bytes : ByteMemory)
+    (h : ∀ address, (bytes.get? address).map UInt8.ofBitVec = projection.backing.readByte? address) :
+    project (recomposeBacking projection bytes) = projection :=
+  congrArg (Projection.mk projection.regions)
+    (Silmaril.Machine.Memory.ext_readByte? (recomposeBacking_agrees projection bytes h))
+
+/-- An absent byte stays absent even at a mapped address. -/
 theorem backing_none_or_zero (memory : Silmaril.Process.Memory) (address : Nat)
     (h : memory.bytes.get? address = none) : memory.backing.readByte? address = none := by
   rw [backing_apply, h]

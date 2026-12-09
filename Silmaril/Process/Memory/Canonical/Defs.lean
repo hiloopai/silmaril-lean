@@ -1,15 +1,15 @@
 module
 
 public import Silmaril.Process.Memory
-public import Silmaril.Machine.Memory
+public import Silmaril.Machine.Memory.Defs
 
 /-!
 # The Process.Memory backing projection
 
 `Process.Memory` keeps mapping metadata and a finite `ExtHashMap` backing. The
 canonical machine memory is the value-only projection of that backing. This
-module retains the region list beside the projection so recomposition does not
-pretend that a value function can recover permissions, ordering, or boundaries.
+module retains the ordered region list, including permissions and boundaries,
+separately from the bytes.
 -/
 
 @[expose] public section
@@ -30,12 +30,12 @@ structure Projection where
 def project (memory : Silmaril.Process.Memory) : Projection :=
   ⟨memory.regions, memory.backing⟩
 
-/-- Recompose a process memory from retained regions and a finite canonical backing.
-The caller supplies finiteness through the concrete `ByteMemory` argument. -/
+/-- Build a process memory from an ordered region list and a finite byte map. -/
 def recompose (regions : List Region) (bytes : ByteMemory) : Silmaril.Process.Memory :=
   ⟨regions, bytes⟩
 
-/-- Replace the retained regions with a supplied finite backing map. The canonical backing in the projection is checked separately by `recomposeBacking_agrees`. -/
+/-- Keep the regions and use the supplied byte map. Agreement with
+`projection.backing` is a separate proof obligation. -/
 def recomposeBacking (projection : Projection) (bytes : ByteMemory) : Silmaril.Process.Memory :=
   recompose projection.regions bytes
 
