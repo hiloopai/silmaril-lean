@@ -88,6 +88,7 @@ public import Silmaril.SSA.LambdaRTL.RoundTrip.Thms
 public import Silmaril.SSA.LambdaRTL.Thms
 public import Silmaril.SSA.LambdaRTL.Version.Institution.Defs
 public import Silmaril.SSA.LambdaRTL.Version.Thms
+public import Silmaril.Automata.MaurerInstitution.Reasoning.Thms
 public import Silmaril.Semantics.Accept.Func.Thms
 public import Silmaril.Semantics.Accept.IO.Thms
 public import Silmaril.Semantics.Accept.Regex.Thms
@@ -105,8 +106,14 @@ public import Silmaril.Semantics.Accept.Thms
 public import Silmaril.Semantics.Acceptors.Thms
 public import Silmaril.Semantics.Behaviour.Thms
 public import Silmaril.Semantics.Categories.Thms
+public import Silmaril.Semantics.MaurerControl.Thms
+public import Silmaril.Semantics.MaurerExamples.Thms
 public import Silmaril.Semantics.Elgot.Thms
 public import Silmaril.Semantics.ElgotMonads.Thms
+public import Silmaril.Semantics.MaurerMachine
+public import Silmaril.Semantics.MaurerUB
+public import Silmaril.Semantics.MaurerWP.Bridge.Thms
+public import Silmaril.Semantics.MaurerWP.Partial.Thms
 public import Silmaril.Semantics.Streams.Thms
 public import Silmaril.Semantics.StreamMonitors.Thms
 public import Silmaril.Semantics.StreamAcceptors.Thms

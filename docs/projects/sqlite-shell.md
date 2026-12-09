@@ -1,5 +1,88 @@
 # SQLite shell in Lean
 
+## In-memory SQL sessions
+
+```sh
+lake build --wfail sqlite_lean
+.lake/build/bin/sqlite_lean session :memory: <<'SQL'
+CREATE TABLE books(id INTEGER PRIMARY KEY, title TEXT NOT NULL) STRICT;
+CREATE TABLE covers(price REAL, bytes BLOB);
+INSERT INTO books(title) VALUES ('It''s a book'), ('Draft');
+INSERT INTO covers VALUES (7.25, X'00FF');
+UPDATE books SET title = 'Revised' WHERE id = 1;
+DELETE FROM books WHERE rowid = 2;
+SELECT * FROM books;
+SELECT rowid, price, bytes FROM covers;
+SQL
+```
+
+One process starts with an empty `main` database and reads UTF-8 stdin through
+EOF. All session state is discarded on exit. The only accepted database
+argument is the literal `:memory:`. Other arguments fail before the driver
+reads stdin or opens a path. SQLite is used only as a test oracle.
+
+### Accepted SQL
+
+```text
+CREATE TABLE name (column type [PRIMARY KEY] [NOT NULL], …) [STRICT]
+DROP TABLE name
+INSERT INTO name [(column, …)] VALUES (literal, …) [, (literal, …) …]
+SELECT (* | column, …) FROM name [WHERE key = integer] [ORDER BY key [ASC | DESC]]
+UPDATE name SET column = literal WHERE key = integer
+DELETE FROM name WHERE key = integer
+```
+
+Separate statements with semicolons. The last semicolon is optional.
+The [batch reader](../../tools/sqlite-lean/SqliteSession/Input.lean) ignores
+empty statements and accepts `--` and `/* … */` comments. Names are ASCII
+case-insensitive. Bare names match `[A-Za-z_][A-Za-z_0-9]*`. Use double
+quotes for keywords or other names and single quotes for text. Double the
+enclosing quote to escape it. Semicolons within quotes or comments are
+literal. Input with NUL or invalid UTF-8 is rejected before execution.
+
+- Types are `INTEGER`, `REAL`, `TEXT` and `BLOB`. `ANY` requires `STRICT`.
+  Literals are NULL, signed 64-bit decimal integers, finite decimal REALs,
+  quoted text and even-length hex blobs such as `X'00ff'`. REAL literals
+  start and end in a digit after the optional sign and may use an exponent.
+  Numbers are limited to 400 characters after the sign and an adjusted
+  exponent magnitude of 400. REAL parsing uses Lean's decimal-to-binary64
+  conversion and normalizes signed zero.
+- Even without `STRICT`, type admission is conservative. INTEGER, TEXT and
+  strict BLOB accept only their own storage class or NULL. REAL also accepts
+  integers, converting to binary64. Non-strict BLOB and strict ANY preserve
+  all classes. Other SQLite affinity conversions are unsupported.
+- `key` is `rowid` or the single optional `INTEGER PRIMARY KEY` column.
+  Omitted insert columns default to NULL. A NULL or omitted primary key
+  allocates 1 for an empty table or the largest rowid plus 1. Duplicate
+  keys, allocation past the signed maximum, rowid changes and columns that
+  shadow rowid names are refused. Scans default to ascending rowid.
+- There are no explicit transactions, savepoints, indexes, joins, expressions,
+  schema queries, file reopen, ATTACH/DETACH, WAL, locking or VFS selection.
+
+### Results and errors
+
+Each statement emits one JSON line with `sql`, `kind` and `detail`.
+
+| Kind | Detail |
+| --- | --- |
+| `ok` | `"schema"` for CREATE or DROP |
+| `changed` | Decimal count as a string, including `"0"` for an absent key |
+| `rows` | Ordered `columns` and `rows`. Cells are JSON null, integer, floating-point number, string or `{"blob":"00FF"}`. |
+| `error` | Diagnostic string |
+
+The [execution function](../../tools/sqlite-lean/SqliteSession/Database.lean)
+binds names in the writable VM's catalog and applies
+[`Session.WriteAdapter`](../../Silmaril/Machine/SQLite/Session/WriteAdapter/Defs.lean)
+operations directly to its logical store. It does not compile SQL to bytecode.
+The driver buffers the batch and uses ordered lists of rows, so this profile
+is intended for small scripts.
+Only successful statements publish a new database. Failure in any row of an
+INSERT discards the entire insert. The driver continues after errors, reports
+a summary on stderr and exits 1. An unsupported CREATE TRIGGER stops the
+batch to avoid executing fragments of the trigger body.
+
+## Fixed sample files
+
 ```sh
 lake build --wfail sqlite_lean
 .lake/build/bin/sqlite_lean create sample.sqlite -- -7 100 4 -91
@@ -27,7 +110,7 @@ locking, or recovery.
 
 `query DATABASE [SQL]` takes one SELECT. Omit the SQL argument to read one
 UTF-8 SELECT from stdin through EOF. An argv query leaves stdin unread.
-The shell runs in batch mode with one statement per process.
+Query mode runs one statement per process.
 `schema DATABASE` prints the validated CREATE statement followed by a
 semicolon and newline.
 
@@ -74,7 +157,9 @@ the C VDBE, or SQLite's storage implementation.
 make check CHECK_TARGETS=sqlite_lean
 ```
 
-The regression compares native-created and Lean-created images with the
+The [session tests](../../tests/formats/sqlite-shell/check_memory.py) exercise
+typed rows, table isolation, statement errors and file refusal. The file
+regression compares native-created and Lean-created images with the
 actual Lean shell and pinned SQLite 3.54.1. It checks typed rows, page
 metadata and `integrity_check`, including an exact-fit mixed-width leaf.
 The front-end tests also cover argv and stdin queries, schema text, help,

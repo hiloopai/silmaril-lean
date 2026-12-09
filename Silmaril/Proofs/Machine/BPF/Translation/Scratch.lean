@@ -1,8 +1,6 @@
 module
 
-public import Silmaril.Machine.BPF.Classic.Defs
-public import Silmaril.Machine.BPF.Extended.Defs
-public import Silmaril.Machine.BPF.Translation.Compiler
+public import Silmaril.Machine.BPF.Translation.Block
 
 @[expose] public section
 namespace Silmaril.Proofs.Machine.BPF.Translation
@@ -11,21 +9,11 @@ open Silmaril.Machine.BPF.Extended
 
 variable {σ : Type}
 
-def widen (v : ISA.Imm) : Word := v.setWidth 64
-
-def addr (k : ISA.Imm) : Word := framePointer 0 + (scratchOffset k).signExtend 64
-
 theorem addr_eq (k : ISA.Imm) (hk : k.toNat < 16) :
     (addr k).toNat = 2^32 + 512 - 4 * (k.toNat + 1) := by
   simp [addr, framePointer, frameBase, frameSize, scratchOffset, BitVec.toNat_add,
     BitVec.toNat_signExtend, BitVec.toNat_neg, BitVec.msb_eq_decide]
   split <;> omega
-
-def ScratchMatches (o : ISA.Endian) (m : Memory) (c : Classic.Scratch) : Prop :=
-  ∀ k : ISA.Imm, k.toNat < 16 → ∀ i : Nat, i < 4 →
-    m ((addr k).toNat + i) = match c k with
-      | none => .uninit
-      | some v => .rw (byteAt (widen v) (lane o 4 i))
 
 theorem scratch_initial (w : World σ) (ctx : Word) (o : ISA.Endian) :
     ScratchMatches o (initial w ctx).world.memory (fun _ => none) := by
