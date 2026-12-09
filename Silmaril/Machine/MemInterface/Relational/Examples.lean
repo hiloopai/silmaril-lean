@@ -70,4 +70,22 @@ example : (sInf ∅ : RelHom bit bounded).reply () 2 (0 : Fin 2) true := by simp
 
 example : ¬ (sSup ∅ : RelHom bit bounded).request () 0 := by simp
 
+/-! ## The two categories coexist -/
+
+open CategoryTheory
+
+example {A B : Interface} (f g : A ⟶ B)
+    (h : RelInterface.totalGraph.map f = RelInterface.totalGraph.map g) :
+    f = g := RelInterface.totalGraph.map_injective h
+
+example {X Y Z : RelInterface} (R : X ⟶ Y) (S : Y ⟶ Z)
+    (c : X.toInterface.Cmd) (e : Z.toInterface.Cmd) :
+    (R ≫ S).request c e ↔ ∃ d, R.request c d ∧ S.request d e := by
+  rw [RelInterface.comp_eq, request_comp]
+
+example {X Y Z : RelInterface} (R : X ⟶ Y) (S : Y ⟶ Z)
+    {c e rZ rX} (h : (R ≫ S).reply c e rZ rX) :
+    ∃ d rY, R.request c d ∧ S.request d e ∧ R.reply c d rY rX ∧ S.reply d e rZ rY :=
+  reply_comp_path h
+
 end Silmaril.Machine.MemInterface.Interface.RelHom

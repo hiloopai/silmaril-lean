@@ -7,8 +7,9 @@ import Silmaril.Proofs.Machine.MemInterface.Relational.Laws
 # Laws for relational interface adapters
 
 The two observation predicates compute pointwise on the complete lattice.
-Composition preserves arbitrary joins in each argument. The total adapter
-graph respects identity and composition, and its order reflects equality.
+Composition preserves arbitrary joins in each argument. The ordinary category
+on `RelInterface` uses these adapters as arrows. The faithful functor
+`RelInterface.totalGraph` keeps the underlying interfaces unchanged.
 -/
 
 public section
@@ -112,6 +113,9 @@ theorem ofHom_comp (f : A ⟶ B) (g : B ⟶ C) :
 
 @[simp] theorem request_id (c d : A.Cmd) : (id A).request c d ↔ d = c := Iff.rfl
 
+theorem reply_id (c d : A.Cmd) (b : A.Reply d) (a : A.Reply c) :
+    (id A).reply c d b a ↔ ∃ h : d = c, (h ▸ b) = a := Iff.rfl
+
 @[simp] theorem reply_id_self (c : A.Cmd) (b a : A.Reply c) :
     (id A).reply c c b a ↔ b = a := reply_ofHom_cmdMap (𝟙 A) c b a
 
@@ -175,3 +179,41 @@ theorem comp_sup (R : RelHom A B) (S S' : RelHom B C) :
   rw [← sSup_pair, comp_sSup, Set.image_pair, sSup_pair]
 
 end Silmaril.Machine.MemInterface.Interface.RelHom
+
+/-! ## Ordinary relational category -/
+
+namespace Silmaril.Machine.MemInterface.RelInterface
+
+open CategoryTheory
+
+/-- Only the tagged objects use relational arrows. The category on `Interface`
+continues to use total adapters. -/
+instance instCategory : Category.{0, 1} RelInterface where
+  Hom X Y := Interface.RelHom X.toInterface Y.toInterface
+  id X := Interface.RelHom.id X.toInterface
+  comp := Interface.RelHom.comp
+  id_comp := Interface.RelHom.id_comp
+  comp_id := Interface.RelHom.comp_id
+  assoc := Interface.RelHom.comp_assoc
+
+theorem id_eq (X : RelInterface) : 𝟙 X = Interface.RelHom.id X.toInterface := rfl
+
+theorem comp_eq {X Y Z : RelInterface} (R : X ⟶ Y) (S : Y ⟶ Z) :
+    R ≫ S = Interface.RelHom.comp R S := rfl
+
+/-- Keep each underlying interface and send a total adapter to its two graphs. -/
+@[expose] def totalGraph : Interface ⥤ RelInterface where
+  obj := RelInterface.mk
+  map := Interface.RelHom.ofHom
+  map_id := Interface.RelHom.ofHom_id
+  map_comp := Interface.RelHom.ofHom_comp
+
+@[simp] theorem totalGraph_obj (A : Interface) : totalGraph.obj A = RelInterface.mk A := rfl
+
+theorem totalGraph_map {A B : Interface} (f : A ⟶ B) :
+    totalGraph.map f = Interface.RelHom.ofHom f := rfl
+
+instance : totalGraph.Faithful where
+  map_injective h := Interface.RelHom.ofHom_injective h
+
+end Silmaril.Machine.MemInterface.RelInterface

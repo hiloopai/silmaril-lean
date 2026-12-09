@@ -14,7 +14,14 @@ paths. These are stateless relations on individual exchanges.
 
 @[expose] public section
 
-namespace Silmaril.Machine.MemInterface.Interface
+namespace Silmaril.Machine.MemInterface
+
+/-- Tag an unchanged dependent interface for the category with relational arrows. -/
+structure RelInterface : Type 1 where
+  /-- The original commands and dependent reply types. -/
+  toInterface : Interface
+
+namespace Interface
 
 /-- A relation on commands and a supported, contravariant relation on replies. -/
 structure RelHom (A B : Interface) where
@@ -104,4 +111,5 @@ def comp (R : RelHom A B) (S : RelHom B C) : RelHom A C where
   support := fun ⟨d, _, hR, hS⟩ => ⟨d, R.support hR, S.support hS⟩
 
 end RelHom
-end Silmaril.Machine.MemInterface.Interface
+end Interface
+end Silmaril.Machine.MemInterface
