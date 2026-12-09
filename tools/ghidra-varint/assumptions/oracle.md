@@ -4,7 +4,8 @@ The reference is the plain [REMS model snapshot][rems] at
 `0c6c023dccc7c20d8d9dbfc481f01d9bb49d62bf`, in 64-bit application view
 with the Harvard memory interpretation below. The [inventory](coverage.md)
 covers the two fixed SQLite images. This page records source facts and
-obligations for a proof. **No equivalence with this oracle is proved by
+obligations. See the [scoped results by revision](README.md#oracle-and-observation-results-on-separate-revisions)
+for discharged obligations and external trust. **No equivalence with this oracle is proved by
 the inventory or by generating Lean.**
 
 ## Origin and limits of the oracle

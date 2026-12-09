@@ -2,7 +2,8 @@
 
 **The #10154 base has no ISA soundness theorem.** See the
 [separate revisions](#oracle-and-observation-results-on-separate-revisions)
-for oracle-relative length and short-codec results. Local proofs start
+for oracle-relative length and short-codec results, including both
+[short-codec targets](#short-codec-targets). Local proofs start
 at concrete Ghidra p-code. ISA soundness requires independent Sail x86
 execution from the *same bytes*, with immutable code and separate mutable
 data. Agreement with a SQLite specification, or with Sail and VeIR
@@ -124,8 +125,8 @@ bounds or fuel diagnostics with architectural exceptions.
 - [`projectPut?`][project] first demands equality of the entire outcome
   with `Expected.put`. It then skips precisely three events starting at
   incoming prefix length + digits + 2 on the scratch paths. This guard
-  cannot serve as an assumed correctness premise. Prove the projection
-  locally from packet execution, matching address RSP−10, width, value,
+  cannot serve as an assumed correctness premise. The [local projection proof][mask]
+  on #10195 uses packet execution, matching address RSP−10, width, value,
   legality and order. Preserve the first read, store, every copy read
   (even an identical one), and all other events. No such erasure is
   allowed for exact raw-to-target trace claims.
@@ -143,11 +144,11 @@ those revisions. They are not added as dependencies here.
 | [#10155 short paths][short] | Public put for x < 16,384 and public get under `shortInput`, including modeled faults and overlong pairs. Bounds of 12 and 16 markers. Successful canonical short round trips recover the word. | Two initialized continuation bytes are outside the get premise. The direct helper and longer paths require separate proofs. |
 | [#10156 length targets][lengthtargets] | Internal successful lowering preserves the raw trace/result for representable initial registers at arbitrary PC and fuel. The generated Sail dispatcher for the original graph preserves PC, RDI, RAX and ZF, with a bounded all-input count theorem. | VeIR replay soundness is conditional on success. Its all-input theorem needs per-block agreement, a valid entry and initial invariant. The emitted graph lacks that agreement proof. External comparisons are finite. |
 | [#10157 symbolic paths][paths] | Uses raw length and codec admission results. | Z3 checks 20 path intervals for both canonical round trips, all UInt64, in one fixed layout with 80 absent cells and empty history. Includes the post-put state and unprojected trace. Trusted exporter, symbolic evaluator, specification and solver. No kernel theorem for all widths, arbitrary get, faults or other layouts. |
-| [#10158 codec targets][codectargets] | Internal lowering preserves exact trace, result and first fault at all fuels. Generated Sail checks include region tests, wide stores and PC 59. VeIR connects bounded successful returns to its interpreters and proves span guards. | Full external graph equivalence remains open. [Replay][codecguide] checks layouts, mutations, faults and full traces on selected calls. External inputs have 64-bit fields and at most 80 backing cells. |
+| [#10158 codec targets][codectargets] | Internal lowering preserves exact trace, result and first fault at all fuels. Generated Sail checks include region tests, wide stores and PC 59. VeIR connects bounded successful returns to its interpreters and proves span guards. | See [short-codec targets](#short-codec-targets) for later execution proofs. [Replay][codecguide] checks layouts, mutations, faults and full traces on selected calls. External inputs have 64-bit fields and at most 80 backing cells. |
 
 ### Oracle and observation results on separate revisions
 
-These four review-ready PR heads are **absent from the #10154 base**.
+These six pinned revisions are **absent from the #10154 base**.
 Source links fix the revisions. The local replay covers only the base.
 
 - [#10169](https://github.com/hiloopai/silmaril-lean/pull/10169) · [`00195814` · length][length-oracle]. The
@@ -179,8 +180,8 @@ Source links fix the revisions. The local replay covers only the base.
   Put covers 0–16,383. Get covers initialized inputs terminating within
   two bytes, including overlong pairs. The [profile][codec-trust] fixes
   initial RAX/RCX/RDX/flags to zero, buffer/result at 16/32, RSP = 72,
-  link = 4096 and ≥ 80 cells at base zero. The return-slot reads are
-  checked separately. Calls preserve RAM and event history between
+  link = 4096 and ≥ 80 cells at base zero. Scratch occupies 62–71.
+  The return-slot reads are checked separately. Calls preserve RAM and event history between
   invocations and reset registers. Theorems cover successful calls at
   sufficient fuel, round trips and behavioral order. Rejection outside
   this domain establishes no ISA fault.
@@ -191,7 +192,7 @@ Source links fix the revisions. The local replay covers only the base.
   five bytes and packet syntax at a supplied PC. The [slice check][slice]
   is external. The short oracle never reaches this packet.
 
-**Remaining trust.** Neither oracle theorem assumes a correct Ghidra
+**ISA boundary.** Neither oracle theorem assumes a correct Ghidra
 lift or a successful candidate run. Both use tables derived from
 independent REMS execution. Sail-to-C compilation, the Harvard adapters,
 restricted C evaluation, coverage of undefined choices and reification
@@ -201,9 +202,47 @@ flags do not affect the projected rows. The [short extractor][codec-trust]
 uses an earlier adapter, bypasses read printing and suppresses write
 printing. Both project away diagnostics assuming inert, total logging.
 See [stock defaults](oracle.md#undefined-values). Hashes, regeneration
-and kernel replay cannot prove extraction fidelity. Independent execution
-of the longer codec and scratch mask, ISA exceptions, and full external
-backend refinement remain open.
+and kernel replay cannot prove extraction fidelity. Independent ISA proofs for the
+helper, longer codec paths, scratch mask and first faults remain open.
+
+### Short-codec targets
+
+On #10193's domain, both targets terminate and agree with its oracle on
+returned widths, caller bytes, initialization and ordered data events.
+[Sail][seeds] and [VeIR][v-init] seed ABI arguments and zero the remaining
+modeled registers and flags. Only the oracle checks RET. Neither proof
+assumes a correct lift, successful execution or matching output.
+Both preserve and reflect behavior inclusion at fixed scoped inputs.
+Sequence requires the suffix domain after every successful prefix.
+
+- [#10202](https://github.com/hiloopai/silmaril-lean/pull/10202) · [`cc33a086` · `concrete_iff`][s-call].
+  The [driver][s-step] calls generated Lean `step`. [`pair_eq`][s-pair]
+  threads the returned [packed memory][s-pack] through put/get, including
+  separate initialization bits, data, reversed events and count.
+  Put/get need at most 12/16 markers. [Fuel stability][s-fuel] and
+  [behavior order][s-order] are distinct. Interpreting this Lean artifact
+  as Sail relies on the [compiler, printer and support library][s-trust].
+- [#10206](https://github.com/hiloopai/silmaril-lean/pull/10206) · [`a00d3537` · execution, replay and order][v-thms].
+  Given a well-formed context [matching the literal graph][v-bound],
+  a [finite block walk][v-walk] proves upstream `interpretFunction`
+  succeeds with the default [RV64 layout][v-layout]. 26 ticks and 26 units
+  of marker fuel suffice per call. `threaded_iff` reuses physical post-memory with fresh SSA.
+  [MLIR serialization, parsing, reification and checking that match][v-trust]
+  remain external. The temporary [Lean 4.35 edit][v-stage] changes only
+  the proof of `parsed_fixture`.
+
+VeIR's [representation][v-rep] uses two disjoint 80-byte objects at
+65536 (data) and 65632 (flags). Absent cells are poisoned with flag 0,
+present cells unpoisoned with flag 255. The [observation][v-obs] retains
+the caller's suffix beyond byte 79 and appends fresh five-field events
+from block entries to the prior log. This tape has no fixed capacity
+or reusable RAM slots. Shadow accesses are outside the shared trace.
+
+**Why separation matters.** In [`Inspect`][v-inspect], invoke the bound
+function on `m` with `(inputs 192 42).setIfInBounds 8 (word 64 65536)`.
+This aliases the [shadow pointer][v-args] to data outside the proved ABI.
+In replay, status 0 and width 1 were unchanged, but the [flag store][v-store]
+overwrote data[16] at address 65552 with 255. The original arguments stored 42.
 
 ### Tool and trust boundaries
 
@@ -219,17 +258,17 @@ backend refinement remain open.
   The [IR proof script][sailproof] uses
   [lean-sail `e4745c82`][leansail] with the repository Lean version.
   The [codec target][sailcodec] uses packed memory, initialization and
-  explicit bounds checks. Trust the artifact generation and runtime
-  only to the extent they are not connected by a theorem. These
+  explicit bounds checks. The printing harness and native runtime
+  remain outside the proofs. These
   generated programs implement raw graphs. They do not fetch x86 bytes.
 - [VeIR `4888294e`][veir] uses Lean `v4.35.0-rc4` and its own Lake pins.
   [Length][veirlen] guards wide shifts against poison.
   [Codec][veircodec] uses separate byte and initialization objects,
   65-bit span checks, and a target-step cap in addition to marker fuel.
   Undefined behavior, observed poison or driver failure must never count
-  as a successful comparison. Serialization, parsing, emitted graph
-  identity, initial state, memory encoding and target-step sufficiency
-  all need justification.
+  as a successful comparison. The short-call proofs above do not extend to
+  arbitrary layouts, register seeds, traces of every physical access,
+  faults or native compilation.
 - [Symbolic checks][paths] use a separate Z3 installation (reference
   Debian `4.13.3-1`). Query results, matching concrete cases, artifact
   hashes and successful compilation are test evidence. None replays an
@@ -303,17 +342,37 @@ addresses if supported, and a scratch path with a pre-existing event prefix.
 [veir]: https://github.com/opencompl/veir/tree/4888294eb0bd4acba85ba530f57408b356160f05
 [veirlen]: https://github.com/hiloopai/silmaril-lean/blob/fcb93b6147203a248058bb645f11bc5ff7d69a22/tools/ghidra-varint/backends/veir/README.md#proof-boundary
 [veircodec]: https://github.com/hiloopai/silmaril-lean/blob/afc39bf533f2790e3b013983824d2e43bd021895/tools/ghidra-varint/backends/codec/veir/README.md#fuel-and-proofs
-[length-oracle]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/Silmaril/Machine/Ghidra/Oracle/Thms.lean
+[length-oracle]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/Silmaril/Machine/Ghidra/Oracle/Thms.lean#L21-L115
 [length-cert]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/Silmaril/Machine/Ghidra/Oracle/Binding.lean
 [length-admit]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/Silmaril/Machine/Ghidra/Oracle/Packets.lean#L110
 [length-trust]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/tools/ghidra-varint/oracle/TRUST.md
-[order]: https://github.com/hiloopai/silmaril-lean/blob/443583aec493c4b007de05c3883194e8f66fc667/Silmaril/Machine/Ghidra/Varint/Monotonicity/Thms.lean
+[order]: https://github.com/hiloopai/silmaril-lean/blob/443583aec493c4b007de05c3883194e8f66fc667/Silmaril/Machine/Ghidra/Varint/Monotonicity/Thms.lean#L76-L117
 [fuel]: https://github.com/hiloopai/silmaril-lean/blob/443583aec493c4b007de05c3883194e8f66fc667/Silmaril/Machine/Ghidra/Varint/Monotonicity/Thms.lean#L157-L197
-[short-oracle]: https://github.com/hiloopai/silmaril-lean/blob/f006cef5449e872c28e5f3961374860f52446f61/Silmaril/Machine/Ghidra/Varint/CodecOracle/Thms.lean
+[short-oracle]: https://github.com/hiloopai/silmaril-lean/blob/f006cef5449e872c28e5f3961374860f52446f61/Silmaril/Machine/Ghidra/Varint/CodecOracle/Thms.lean#L86-L168
 [rows]: https://github.com/hiloopai/silmaril-lean/blob/f006cef5449e872c28e5f3961374860f52446f61/Silmaril/Machine/Ghidra/Varint/CodecOracle/Table.lean
 [columns]: https://github.com/hiloopai/silmaril-lean/blob/f006cef5449e872c28e5f3961374860f52446f61/tools/ghidra-varint/codec-oracle/certificate.py
 [codec-trust]: https://github.com/hiloopai/silmaril-lean/blob/f006cef5449e872c28e5f3961374860f52446f61/tools/ghidra-varint/codec-oracle/README.md
-[mask]: https://github.com/hiloopai/silmaril-lean/blob/7486e64976a8fbc0fa59b1ac51629f1632799a51/Silmaril/Machine/Ghidra/Backends/Codec/Observation/Thms.lean
+[mask]: https://github.com/hiloopai/silmaril-lean/blob/7486e64976a8fbc0fa59b1ac51629f1632799a51/Silmaril/Machine/Ghidra/Backends/Codec/Observation/Thms.lean#L84-L130
 [slice]: https://github.com/hiloopai/silmaril-lean/blob/7486e64976a8fbc0fa59b1ac51629f1632799a51/tools/ghidra-varint/observation/check.sh
 [length-edit]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/tools/ghidra-varint/oracle/test_run.py#L70-L74
 [shift-proof]: https://github.com/hiloopai/silmaril-lean/blob/00195814bdfff9f1a8f26ff3f0f8c2b38d97e7a4/Silmaril/Machine/Ghidra/Oracle/Run.lean#L29-L33
+[seeds]: https://github.com/hiloopai/silmaril-lean/blob/afc39bf533f2790e3b013983824d2e43bd021895/tools/ghidra-varint/backends/codec/sail/emit_codec.py#L99-L107
+[s-call]: https://github.com/hiloopai/silmaril-lean/blob/cc33a0864f31a4c09a5bdb35e9071e7f7b0770f5/tools/ghidra-varint/short-sail/Programs.lean.in#L12-L33
+[s-step]: https://github.com/hiloopai/silmaril-lean/blob/cc33a0864f31a4c09a5bdb35e9071e7f7b0770f5/tools/ghidra-varint/short-sail/Dispatch.lean.in#L14-L31
+[s-pair]: https://github.com/hiloopai/silmaril-lean/blob/cc33a0864f31a4c09a5bdb35e9071e7f7b0770f5/tools/ghidra-varint/short-sail/Pair.lean.in#L10-L24
+[s-pack]: https://github.com/hiloopai/silmaril-lean/blob/cc33a0864f31a4c09a5bdb35e9071e7f7b0770f5/tools/ghidra-varint/short-sail/Packing.lean.in#L45-L47
+[s-fuel]: https://github.com/hiloopai/silmaril-lean/blob/cc33a0864f31a4c09a5bdb35e9071e7f7b0770f5/tools/ghidra-varint/short-sail/Calls.lean.in#L86-L102
+[s-order]: https://github.com/hiloopai/silmaril-lean/blob/cc33a0864f31a4c09a5bdb35e9071e7f7b0770f5/tools/ghidra-varint/short-sail/Order.lean.in#L12-L44
+[s-trust]: https://github.com/hiloopai/silmaril-lean/blob/cc33a0864f31a4c09a5bdb35e9071e7f7b0770f5/tools/ghidra-varint/short-sail/README.md#domain-order-and-trust
+[v-thms]: https://github.com/hiloopai/silmaril-lean/blob/a00d3537391cbbcd484ad1a02bbc8ca7c09a1d5c/tools/ghidra-varint/short-veir/ShortVeir/Thms.lean#L50-L148
+[v-bound]: https://github.com/hiloopai/silmaril-lean/blob/a00d3537391cbbcd484ad1a02bbc8ca7c09a1d5c/tools/ghidra-varint/short-veir/ShortVeir/Shape.lean#L51-L63
+[v-walk]: https://github.com/hiloopai/silmaril-lean/blob/a00d3537391cbbcd484ad1a02bbc8ca7c09a1d5c/tools/ghidra-varint/short-veir/ShortVeir/Path.lean#L15-L80
+[v-layout]: https://github.com/opencompl/veir/blob/4888294eb0bd4acba85ba530f57408b356160f05/Veir/Interpreter/Basic.lean#L43-L58
+[v-trust]: https://github.com/hiloopai/silmaril-lean/blob/a00d3537391cbbcd484ad1a02bbc8ca7c09a1d5c/tools/ghidra-varint/short-veir/README.md#trust-boundary
+[v-stage]: https://github.com/hiloopai/silmaril-lean/blob/a00d3537391cbbcd484ad1a02bbc8ca7c09a1d5c/tools/ghidra-varint/short-veir/stage.py
+[v-rep]: https://github.com/hiloopai/silmaril-lean/blob/a00d3537391cbbcd484ad1a02bbc8ca7c09a1d5c/tools/ghidra-varint/short-veir/ShortVeir/Representation.lean#L13-L30
+[v-obs]: https://github.com/hiloopai/silmaril-lean/blob/a00d3537391cbbcd484ad1a02bbc8ca7c09a1d5c/tools/ghidra-varint/short-veir/ShortVeir/Defs.lean#L22-L49
+[v-inspect]: https://github.com/hiloopai/silmaril-lean/blob/a00d3537391cbbcd484ad1a02bbc8ca7c09a1d5c/tools/ghidra-varint/short-veir/Inspect.lean#L32-L42
+[v-args]: https://github.com/hiloopai/silmaril-lean/blob/a00d3537391cbbcd484ad1a02bbc8ca7c09a1d5c/tools/ghidra-varint/short-veir/ShortVeir/Calls.lean#L21-L23
+[v-store]: https://github.com/hiloopai/silmaril-lean/blob/afc39bf533f2790e3b013983824d2e43bd021895/tools/ghidra-varint/backends/codec/veir/emit.py#L124-L135
+[v-init]: https://github.com/hiloopai/silmaril-lean/blob/afc39bf533f2790e3b013983824d2e43bd021895/tools/ghidra-varint/backends/codec/veir/emit.py#L61-L92
