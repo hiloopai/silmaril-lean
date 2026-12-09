@@ -62,6 +62,7 @@ int main(void) {
     zfault_reg = status & 2;
     zmsrs.data[0] = zseg_hidden_attrs.data[1] = zctrs.data[0] = zseg_visibles.data[1] = 0;
     zinitialise_64_bit_mode(UNIT);
+    if (zmsrs.data[0] != 1024 || zseg_hidden_attrs.data[1] != 512) fail("mode");
     zrip = 0;
     zrsp = 8;
     zrax = ax;
