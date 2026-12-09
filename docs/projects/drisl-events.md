@@ -32,3 +32,45 @@ exercise nested syntax and malformed sequences.
 ```sh
 lake build --wfail +Silmaril.Formats.Cbor.Drisl.Events.Examples
 ```
+
+## Forward CBOR event translation
+
+[`Drisl.Sax.step`](../../Silmaril/Formats/Cbor/Drisl/Sax/Defs.lean)
+consumes one definite CBOR event at a time. `feed` handles chunks.
+Start at `initial`, pass the returned state to the next chunk and accept only
+`.done` at EOF. `translate` checks completion on a whole event list. A tag
+opens a pending link. Only tag 42 followed by definite bytes starting with
+zero can emit a link, and the CID codec must accept the remaining bytes.
+
+Map keys must be UTF-8 text, strictly increasing by their entire encoded CBOR
+keys. The adapter keeps the previous key of each open map and never sorts.
+Counts and matching ends are checked. Text and byte strings arrive as complete
+payloads. The state contains no completed subtrees. A successful prefix can
+still be followed by an error. The CBOR producer is responsible for head
+widths and argument bounds. In particular, `Cbor.decodeEvents` alone erases
+overlong heads and cannot certify canonical input.
+
+| Numeric codec | Accepted numbers |
+| --- | --- |
+| `drislCbor` | Both CBOR integer spaces and admitted binary64 bits |
+| `i64Cbor` | Signed 64-bit integers only |
+| `drislI64FloatsCbor` | Signed 64-bit integers and admitted binary64 bits |
+
+Binary64 excludes infinities, NaNs and negative zero. Use `Cid.codec .dasl`
+for exact DASL CIDs, `.bdasl` to also admit BLAKE3, or `emptyCid` to reject
+all links. `Cid.codec .any` has a broader CIDv1 policy. These built-ins
+exclude CID-prefix profiles. See the [profile definitions and sources](../../Silmaril/Formats/Cbor/Drisl/Defs.lean).
+ATProto core excludes schema validation. No hash integrity check is implied.
+
+The [forward laws](../../Silmaril/Formats/Cbor/Drisl/Sax/Thms.lean) prove
+chunk composition and exact equality with the ordered interpreter on
+`Value.toEvents`, including rejection of noncanonical maps. For encodable
+values, this also equals emission after `parseCbor?` on the shortest
+definite bytes. The proofs require only that the numeric codec rejects
+tags, which holds for all three codecs above.
+[Examples](../../Silmaril/Formats/Cbor/Drisl/Sax/Examples.lean)
+check key ordering, profile differences and malformed inputs.
+
+```sh
+lake build --wfail +Silmaril.Formats.Cbor.Drisl.Sax.Examples
+```
