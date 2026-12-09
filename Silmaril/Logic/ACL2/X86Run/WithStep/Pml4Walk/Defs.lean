@@ -3,7 +3,9 @@ module
 public import Silmaril.Logic.ACL2.Standard.BitUpdate.Defs
 public import Silmaril.Logic.ACL2.X86Run.Status.PeripheralWrite.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.PhysicalRead.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4EntryAddress.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4EntryFields.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Marking.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Returns.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.TranslationKeyInputs.Defs
 
@@ -26,6 +28,11 @@ structure Calls where
   setAccessed : Object → Object
   permission : Pml4EntryFields.Call 15
   pdpt : Pml4EntryFields.Call 14
+
+/-- The entry helper receives the normalized inputs supplied by `prelude`. -/
+def logicalCalls (permission : Pml4EntryFields.Call 15) (pdpt : Pml4EntryFields.Call 14) : Calls :=
+  ⟨Pml4EntryAddress.entryAddress, Pml4Marking.present, Pml4Marking.accessed,
+    Pml4Marking.setAccessed, permission, pdpt⟩
 
 def returnCalls (calls : Calls) : Pml4Returns.Calls :=
   ⟨calls.present, calls.accessed, calls.setAccessed, PhysicalRead.read64, PeripheralWrite.write64⟩
