@@ -134,6 +134,7 @@ they reply.
 - [Partial operations, UB and refinement](projects/maurer-ub.md)
 - [Strict WP and least sufficient submodels](projects/maurer-wp.md)
 - [Finite control trees that branch on replies](projects/maurer-control.md)
+- [Word institutions, rooms and observation maps](maurer-inst.md)
 
 ## Verification
 
