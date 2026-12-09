@@ -16,6 +16,11 @@ theorem run_clocked (n : Nat) (s : MState) :
       Execution.run MState.stepOpt n s :=
   isa.run_clocked MState.stepOpt (fun _ => rfl) n s
 
+theorem stops_iff (s t : MState) :
+    MState.Stops s t ↔
+      ∃ n, read (isa.clocked.run (List.replicate n ()) (store (.live s))) = .halt t .stopped :=
+  (isa.reaches_halt MState.stepOpt (fun _ => rfl) s t .stopped rfl).symm
+
 theorem ebreak (s : MState) (tail : List Instr) :
     isa.decoded.run (.ebreak :: tail) (store (.live s)) = store (.halt s .stopped) :=
   isa.run_halt tail s .stopped

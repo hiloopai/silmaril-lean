@@ -78,5 +78,15 @@ theorem run_clocked (stepOpt : σ → Option σ) (h : ∀ s, D.next (D.tick s) =
       Silmaril.Machine.Execution.run stepOpt n s :=
   Proofs.run_clocked D stepOpt h n (store (.live s))
 
+/-- A terminal observation is reachable exactly after a finite retirement
+prefix followed by the corresponding non-retiring tick. -/
+theorem reaches_halt (stepOpt : σ → Option σ) (h : ∀ s, D.next (D.tick s) = stepOpt s)
+    (s t : σ) (o : ω) (terminal : D.next o = none) :
+    (∃ n, read (D.clocked.run (List.replicate n ()) (store (.live s))) = .halt t o) ↔
+      ∃ k, Silmaril.Machine.Execution.run stepOpt k s = some t ∧ D.tick t = o := by
+  refine (exists_congr fun n => ?_).trans (Proofs.reaches_halt D stepOpt h s t o terminal)
+  exact iff_of_eq (congrArg (· = Config.halt t o)
+    (read_run D.clock (List.replicate n ()) (store (.live s))))
+
 end Bridge
 end Silmaril.Sim.MaurerISA

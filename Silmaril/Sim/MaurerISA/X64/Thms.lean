@@ -19,6 +19,14 @@ theorem run_clocked (n : Nat) (s : MState) :
       Execution.run (stepOpt exit) n s :=
   (isa exit).run_clocked (stepOpt exit) (fun _ => rfl) n s
 
+theorem returns_iff (s t : MState) :
+    Returns exit s t ↔
+      ∃ mid n, read ((isa exit).clocked.run (List.replicate n ()) (store (.live s))) =
+        .halt mid (.returned t) := by
+  rw [Returns, exists_comm]
+  exact exists_congr fun mid =>
+    ((isa exit).reaches_halt (stepOpt exit) (fun _ => rfl) s mid (.returned t) rfl).symm
+
 theorem ud2 (s : MState) (tail : List Instr) :
     (isa exit).decoded.run (.ud2 :: tail) (store (.live s)) = store (.halt s .trapped) :=
   (isa exit).run_halt tail s .trapped

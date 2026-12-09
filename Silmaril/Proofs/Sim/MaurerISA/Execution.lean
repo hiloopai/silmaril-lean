@@ -47,4 +47,48 @@ theorem run_clocked (stepOpt : σ → Option σ) (h : ∀ s, D.next (D.tick s) =
       simp only [Bridge.clock, advance, h, Config.live?, Option.bind_some, run]
       cases stepOpt s <;> rfl
 
+private theorem halt_clock (n : Nat) (s : σ) (o : ω) :
+    Word.run D.clock (List.replicate n ()) (.halt s o) = .halt s o := by
+  induction n with
+  | zero => rfl
+  | succ n ih => exact ih
+
+theorem reaches_halt (stepOpt : σ → Option σ) (h : ∀ s, D.next (D.tick s) = stepOpt s)
+    (s t : σ) (o : ω) (terminal : D.next o = none) :
+    (∃ n, Word.run D.clock (List.replicate n ()) (.live s) = .halt t o) ↔
+      ∃ k, run stepOpt k s = some t ∧ D.tick t = o := by
+  constructor
+  · rintro ⟨n, r⟩
+    induction n generalizing s with
+    | zero => cases r
+    | succ n ih =>
+      change Word.run D.clock (List.replicate n ()) (D.clock () (.live s)) = _ at r
+      cases e : stepOpt s with
+      | none =>
+        have stopped : D.clock () (.live s) = .halt s (D.tick s) := by
+          simp only [Bridge.clock, advance, h, e]
+        rw [stopped, halt_clock] at r
+        cases r
+        exact ⟨0, rfl, rfl⟩
+      | some u =>
+        have retired : D.clock () (.live s) = .live u := by
+          simp only [Bridge.clock, advance, h, e]
+        rw [retired] at r
+        obtain ⟨k, prefixRun, final⟩ := ih u r
+        exact ⟨k + 1, by simp only [run, e, Option.bind_some, prefixRun], final⟩
+  · rintro ⟨k, r, final⟩
+    refine ⟨k + 1, ?_⟩
+    induction k generalizing s with
+    | zero =>
+      cases Option.some.inj r
+      change D.clock () (.live t) = _
+      simp only [Bridge.clock, advance, final, terminal]
+    | succ k ih =>
+      obtain ⟨u, e, rest⟩ := Option.bind_eq_some_iff.mp r
+      have retired : D.clock () (.live s) = .live u := by
+        simp only [Bridge.clock, advance, h, e]
+      change Word.run D.clock (List.replicate (k + 1) ()) (D.clock () (.live s)) = _
+      rw [retired]
+      exact ih u rest
+
 end Silmaril.Sim.MaurerISA.Proofs
