@@ -1,0 +1,202 @@
+namespace SailCodec
+open Silmaril.Machine.Ghidra.Varint.Codec
+
+def layout (l : Layout) : Lift.layout := ⟨l.buffer, l.result, l.rsp⟩
+
+/-- Generated layout checks agree on all layouts, including spans ending at 2^64. -/
+theorem layout_eq (l : Layout) : Lift.Functions.valid (layout l) = l.valid := by
+  apply Bool.eq_iff_iff.mpr
+  unfold layout Layout.valid Lift.Functions.valid Lift.Functions.disjoint disjoint Layout.scratch
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq]
+  omega
+
+def classify (k : Kind) (a n : Nat) : Lift.region → Except Fault Tag
+  | .Buffer => .ok .buffer
+  | .Result => .ok .result
+  | .Scratch => .ok .scratch
+  | .Outside => .error (.bounds k a n)
+
+/-- Decode the generated span check into the caller-visible bounds diagnostic or tag. -/
+theorem region_eq (l : Layout) (hstack : 10 ≤ l.rsp) (s : State) (m : Lift.memory)
+    (hbase : m.base = s.base) (hlen : m.len = s.bytes.size)
+    (k : Kind) (a n : Nat) :
+    classify k a n (Lift.Functions.locate (layout l) m a n) = region l s k a n := by
+  unfold layout region Lift.Functions.locate Layout.scratch
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq]
+  repeat' first | rfl | omega | split
+
+private theorem get_slice (size lo n : Nat) :
+    (Sail.get_slice_int size n lo).toNat = n / 2^lo % 2^size := by
+  simp only [Sail.get_slice_int, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow,
+    BitVec.toNat_ofInt, ← Int.natCast_emod, Int.toNat_natCast]
+  rw [Nat.add_assoc, Nat.pow_add, Nat.mod_mul_right_div_self, Nat.pow_succ]
+  apply Nat.mod_mod_of_dvd
+  exact ⟨2, rfl⟩
+
+-- The packed representation stores one validity bit per byte. This identity
+-- handles both the validity bits and the payload after a store.
+private theorem read_written (size lo : Nat) (n : Int) (hn : 0 ≤ n) (v : BitVec size) :
+    Sail.get_slice_int size (Sail.set_slice_int size n lo v) lo = v := by
+  let k : Int := (2 : Nat)^lo
+  let b : Int := (2 : Nat)^size
+  have kn : 0 < k := Int.pow_pos (by decide)
+  have bn : 0 < b := Int.pow_pos (by decide)
+  let new := n - n / k % b * k + v.toNat * k
+  have defn : Sail.set_slice_int size n lo v = new := by
+    change n - (((n >>> lo) % 2^size) <<< lo) + ↑(v.toNat <<< lo) = _
+    simp [new, k, b, Int.shiftRight_eq_div_pow, Int.shiftLeft_eq, Nat.shiftLeft_eq]
+  have divge := Int.ediv_nonneg hn (Int.le_of_lt kn)
+  have prod : n / k % b * k ≤ n := by
+    have small : n / k % b ≤ n / k := by
+      by_cases h : n / k < b
+      · exact Int.le_of_eq (Int.emod_eq_of_lt divge h)
+      · have := Int.emod_lt_of_pos (n / k) bn; omega
+    have le := Int.mul_le_mul_of_nonneg_right small (Int.le_of_lt kn)
+    have eq := Int.ediv_mul_add_emod n k
+    have pos := Int.emod_nonneg n (by omega : k ≠ 0)
+    omega
+  have nn : 0 ≤ new := by
+    have pos := Int.mul_nonneg (Int.natCast_nonneg v.toNat) (Int.le_of_lt kn)
+    unfold new
+    omega
+  apply BitVec.toNat_inj.mp
+  rw [defn, ← Int.toNat_of_nonneg nn, get_slice]
+  apply Int.natCast_inj.mp
+  rw [Int.natCast_emod, Int.natCast_ediv, Int.toNat_of_nonneg nn]
+  change new / k % b = _
+  unfold new
+  rw [Int.add_mul_ediv_right _ _ (by omega), Int.sub_mul_ediv_right _ _ (by omega)]
+  have small : (v.toNat : Int) < b := by unfold b; omega
+  rw [Int.add_emod, Int.sub_emod, Int.emod_emod, Int.sub_self, Int.zero_emod, Int.zero_add,
+    Int.emod_emod, Int.emod_eq_of_lt (Int.natCast_nonneg _) small]
+
+open Lift.Functions
+
+def index (m : Lift.memory) (a : Nat) := ((a : Int) - m.base).natAbs
+def note (k : Lift.access_kind) (a : Nat) (v : BitVec 8) : Lift.event :=
+  ⟨k, .Scratch, a, 1, v.toNat⟩
+
+private theorem byte_offset (i : Nat) : ((i : Int) * 8).toNat = i * 8 := by omega
+
+private theorem read_ok (l : Lift.layout) (m : Lift.memory) (a : Nat) (v : BitVec 8)
+    (loc : locate l m a 1 = .Scratch)
+    (ready : Sail.get_slice_int 1 m.ready (index m a) = 1)
+    (byte : Sail.get_slice_int 8 m.data (index m a * 8) = v) :
+    read_byte l m a = .Success (v, record m (note .Load a v)) := by
+  unfold read_byte
+  simp only [loc]
+  simp [Sail.Int.intAbs, byte_offset, index] at *
+  simp [ready, byte, note, Sail.BitVec.toNatInt]
+
+def written (m : Lift.memory) (a : Nat) (v : BitVec 8) : Lift.memory :=
+  { m with ready := Sail.set_slice_int 1 m.ready (index m a) 1
+           data := Sail.set_slice_int 8 m.data (index m a * 8) v }
+
+private theorem write_ok (l : Lift.layout) (m : Lift.memory) (a : Nat) (v : BitVec 8)
+    (loc : locate l m a 1 = .Scratch) :
+    write_bytes l m a 1 (v.setWidth 64) =
+      .Success (0, record (written m a v) (note .Store a v)) := by
+  unfold write_bytes
+  simp [loc, written, note, index, Sail.Int.intAbs, byte_offset, Sail.BitVec.truncate,
+    Sail.BitVec.toNatInt, show (v.toNat : Int) % 18446744073709551616 = v.toNat by omega]
+
+def scratchResult (m : Lift.memory) (a : Nat) (v : BitVec 8) : Lift.memory :=
+  let u := v &&& 127
+  let reread := note .Load a u
+  { written m a u with
+    count := m.count + 5
+    events := [reread, reread, reread, note .Store a u, note .Load a v] ++ m.events }
+
+private theorem address (l : Layout) (r : Lift.regs)
+    (ok : l.valid = true) (stack : r.r_rsp.toNat = l.rsp) :
+    Sail.BitVec.toNatInt (0xfffffffffffffff6#64 + r.r_rsp) = l.scratch := by
+  simp only [Layout.valid, Bool.and_eq_true, decide_eq_true_eq] at ok
+  simp [Sail.BitVec.toNatInt, stack, Layout.scratch]
+  omega
+
+private theorem scratch_region (l : Layout) (m : Lift.memory) (ok : l.valid = true) :
+    locate (layout l) m l.scratch 1 =
+      if m.base ≤ l.scratch ∧ (l.scratch : Int) + 1 ≤ m.base + m.len
+      then .Scratch else .Outside := by
+  unfold Layout.valid Silmaril.Machine.Ghidra.Varint.Codec.disjoint Layout.scratch at ok
+  unfold layout locate Layout.scratch
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at *
+  repeat' first | rfl | omega | split
+
+/-- Only the first fault is observable at PC 59. -/
+theorem scratch_fault (l : Layout) (r : Lift.regs) (m : Lift.memory)
+    (ok : l.valid = true) (stack : r.r_rsp.toNat = l.rsp) :
+    let inside := m.base ≤ l.scratch ∧ (l.scratch : Int) + 1 ≤ m.base + m.len
+    (¬inside → step 59 (layout l) r m = .Failed (.Bounds (.Load, l.scratch, 1))) ∧
+    (inside → Sail.get_slice_int 1 m.ready (index m l.scratch) = 0 →
+      step 59 (layout l) r m = .Failed (.Uninitialized l.scratch)) := by
+  have hit (e) (fault : read_byte (layout l) m l.scratch = .Failure e) :
+      step 59 (layout l) r m = .Failed e := by
+    change block_59 (layout l) r m = _
+    simp only [block_59, address l r ok stack, fault]
+  constructor
+  · intro outside
+    apply hit
+    simp only [read_byte, scratch_region l m ok, ite_eq_right outside]
+  · intro inside ready
+    apply hit
+    unfold index at ready
+    simp [read_byte, scratch_region l m ok, inside, ready, Sail.Int.intAbs]
+
+/-- The dispatcher executes all five accesses, preserving the older event prefix. -/
+theorem scratch_reads (l : Layout) (r : Lift.regs) (m : Lift.memory) (v : BitVec 8)
+    (ok : l.valid = true) (stack : r.r_rsp.toNat = l.rsp)
+    (inside : m.base ≤ l.scratch ∧ (l.scratch : Int) + 1 ≤ m.base + m.len)
+    (dataNN : 0 ≤ m.data) (readyNN : 0 ≤ m.ready)
+    (ready : Sail.get_slice_int 1 m.ready (index m l.scratch) = 1)
+    (byte : Sail.get_slice_int 8 m.data (index m l.scratch * 8) = v) :
+    ∃ r', step 59 (layout l) r m = .Next (64, r', scratchResult m l.scratch v) := by
+  let a := l.scratch
+  have addr : Sail.BitVec.toNatInt (0xfffffffffffffff6#64 + r.r_rsp) = a :=
+    address l r ok stack
+  have loc : locate (layout l) m a 1 = .Scratch := by
+    rw [scratch_region l m ok, ite_eq_left inside]
+  let u := v &&& 127#8
+  let first := record m (note .Load a v)
+  let stored := record (written first a u) (note .Store a u)
+  let once := record stored (note .Load a u)
+  let twice := record once (note .Load a u)
+  have hit := read_ok (layout l) m a v loc ready byte
+  have put := write_ok (layout l) first a u loc
+  have mark := read_written 1 (index m a) m.ready readyNN 1
+  have get := read_written 8 (index m a * 8) m.data dataNN u
+  have get₁ := read_ok (layout l) stored a u loc mark get
+  have get₂ := read_ok (layout l) once a u loc mark get
+  have get₃ := read_ok (layout l) twice a u loc mark get
+  change ∃ r', block_59 (layout l) r m = .Next (64, r', scratchResult m a v)
+  simp only [u, first, stored, once, twice] at put get₁ get₂ get₃
+  simp only [block_59, addr, hit, Sail.BitVec.zeroExtend, BitVec.zeroExtend, put, get₁, get₂, get₃,
+    Lift.flow.Next.injEq, Prod.mk.injEq]
+  refine ⟨_, True.intro, rfl, ?_⟩
+  simp [scratchResult, written, index, record, Int.add_assoc]
+
+/-- A successful word store sets eight validity bits and records one event. -/
+theorem wide_store (l : Lift.layout) (m : Lift.memory) (a : Nat) (v : BitVec 64) :
+    let i := index m a
+    write_bytes l m a 8 v =
+      match locate l m a 8 with
+      | .Outside => .Failure (.Bounds (.Store, a, 8))
+      | tag => .Success (0, { m with
+          ready := Sail.set_slice_int 8 m.ready i 255
+          data := Sail.set_slice_int 64 m.data (i * 8) v
+          count := m.count + 1
+          events := ⟨.Store, tag, a, 8, v.toNat⟩ :: m.events }) := by
+  unfold write_bytes
+  dsimp only
+  cases locate l m a 8 <;>
+    simp [Sail.Int.intAbs, byte_offset, index, record, Sail.BitVec.toNatInt]
+
+run_cmd do
+  for name in [``layout_eq, ``region_eq, ``scratch_reads, ``scratch_fault, ``wide_store] do
+    let used ← Lean.collectAxioms name
+    for ax in used do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{name} depends on {ax}"
+    Lean.logInfo m!"{name} depends on {used}"
+
+end SailCodec
