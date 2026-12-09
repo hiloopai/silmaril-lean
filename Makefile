@@ -227,6 +227,7 @@ CHECK_TARGETS += +Silmaril.Proofs.Semantics.PureCallEvidence.Examples
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Thms
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.CachedAddressResult.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.CacheLookup.Tests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.CacheMiss.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.CacheKeyBinder.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.TranslationKeyInputs.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Standard.Tests
@@ -354,6 +355,9 @@ check-source:
 	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.CacheLookup.Tests,$(CHECK_TARGETS)), \
 		$(PYTHON) -I tools/acl2-x86isa/check_cache_lookup.py && \
 		$(PYTHON) -I tests/acl2/check_cache_lookup.py)
+	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.CacheMiss.Tests,$(CHECK_TARGETS)), \
+		$(PYTHON) -I tools/acl2-x86isa/check_cache_miss.py && \
+		$(PYTHON) -I tests/acl2/check_cache_miss.py)
 	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.CacheKeyBinder.Tests,$(CHECK_TARGETS)), \
 		$(PYTHON) -I tools/acl2-x86isa/check_cache_key_binder.py && \
 		$(PYTHON) -I tests/acl2/check_cache_key_binder.py)
