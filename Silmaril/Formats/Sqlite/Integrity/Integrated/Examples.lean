@@ -18,9 +18,10 @@ both return `ok` on every one of them.
   verdicts are **kernel-checked** below (`integrated_check_quick`,
   `integrated_check_full`).
 * `deep.db` (80 pages): `t` over a three-level tree. Evaluated (`#guard`).
-* `interior-freeblock.db`, `indexed.db`, `overflow.db`, `freelist.db`: one
-  reason each to be outside the class. Each is `unsupported`, never `pass` or
-  `invalid`.
+* `freelist.db` (6 pages): tables in pages 1–3 and a freelist of trunk 6 with
+  leaves 4 and 5. Evaluated (`#guard`).
+* `interior-freeblock.db`, `indexed.db`, `overflow.db`: one reason each to be
+  outside the class. Each is `unsupported`, never `pass` or `invalid`.
 * `../Tree/data/three-level.db`: a declared `TEXT` column, outside the
   interpretation's language, so `unsupported schema`.
 
@@ -90,6 +91,7 @@ def leaf3 : Leaf :=
 def recorded : Extraction where
   header := { pageSizeField := 512, writeVersion := 1, readVersion := 1, reserved := 0, changeCounter := 1, pageCount := 5, freelistTrunk := 0, freelistCount := 0, schemaFormat := 4, largestRoot := 0, encoding := 1, incrementalVacuum := 0, versionValidFor := 1 }
   frame := { header := { pageSize := 512, writeVersion := 1, readVersion := 1, reserved := 0, changeCounter := 1, rawPageCount := 5, freelistTrunk := 0, freelistCount := 0, schemaCookie := 2, schemaFormat := 4, cacheSize := 0, largestRoot := 0, encoding := Silmaril.Formats.Sqlite.File.TextEncoding.utf8, userVersion := 0, incrementalVacuum := false, applicationId := 0, versionValidFor := 1, sqliteVersion := 3054001 }, pageCount := 5 }
+  freelist := ⟨[], []⟩
   schema := .leaf 1 leaf1
   tables := [.node 2 node2 [.leaf 4 leaf4, .leaf 5 leaf5], .leaf 3 leaf3]
 
@@ -161,11 +163,16 @@ theorem integrated_claims : recorded.claims.pages = [1, 2, 4, 5, 3] := rfl
   | .ok e => (e.tables.map fun tree => (pagesOf tree).length, (rowsOf e.schema).length,
       e.tables.map fun tree => (rowsOf tree).length)
   | .error _ => ([], 0, [])) == ([78, 1], 2, [300, 1])
+-- Trunk 6 lists leaves 4 and 5; the tables own pages 1–3.
+#guard check .quick interp freelist == .pass
+#guard check .full interp freelist == .pass
+#guard (match extract? interp freelist with
+  | .ok e => (e.freelist.trunks, e.freelist.leaves, e.claims.pages)
+  | .error _ => ([], [], [])) == ([6], [4, 5], [6, 4, 5, 1, 2, 3])
 -- Outside the class, one reason each: unsupported, never pass or invalid.
 #guard check .full interp interiorFreeblock == .unsupported .interiorFreeblock
 #guard check .full interp indexed == .unsupported .index
 #guard check .full interp overflow == .unsupported (.tableTree 3)
-#guard check .full interp freelist == .unsupported .header
 #guard check .full interp threeLevel == .unsupported .schema
 -- The landed leaf-only check is unchanged: it does not read interior pages.
 #guard checkFile decode? .quick {} interp integrated == .checked (.unsupported .interiorPage)
@@ -212,5 +219,23 @@ ownership verdict is given on an incomplete extraction. -/
 def noChild : Bytes := setByte integrated (512 + 507 + 3) 0
 #guard integrated.data[512 + 507 + 3]! == 4
 #guard check .quick interp noChild == .unsupported (.tableTree 2)
+
+/-! ## Edited copies of `freelist.db` -/
+
+/-- The header counts two freelist pages, but trunk 6 and its leaves 4 and 5
+are three. The parser rejects the freelist, so the file is outside the class:
+`unsupported`, where stock reports a wrong freelist size (`checkList`,
+83555–83558). -/
+def miscounted : Bytes := setByte freelist 39 2
+#guard freelist.data[39]! == 3
+#guard check .quick interp miscounted == .unsupported .freelist
+
+/-- Trunk 6 lists page 2, the leaf of table `t`, instead of page 4. The
+freelist still reads, so ownership sees page 2 claimed twice and page 4
+claimed by nothing, as stock's "2nd reference" and "never used". -/
+def sharedLeaf : Bytes := setByte freelist (5 * 512 + 8 + 3) 2
+#guard freelist.data[5 * 512 + 8 + 3]! == 4
+#guard check .quick interp sharedLeaf ==
+  .invalid (.ownership [.secondReference 2, .neverUsed 4])
 
 end Silmaril.Formats.Sqlite.Integrity.Integrated.Examples
