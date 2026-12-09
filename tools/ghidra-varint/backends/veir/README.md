@@ -44,6 +44,12 @@ specific verifier diagnostic.
 
 ## Proof boundary
 
+The reference for replay is the raw p-code trace. In this adapter,
+`run_sound` relates two VeIR execution procedures. Neither that theorem
+nor agreement with the p-code trace establishes
+[ISA soundness](../README.md#isa-soundness) relative to independent Sail
+x86 execution with immutable code and separate, mutable data.
+
 [Sound.lean](Sound.lean) builds separately from the executable with warnings
 fatal and checks the axioms of all four theorems.
 
@@ -59,7 +65,17 @@ fatal and checks the axioms of all four theorems.
   successor or return, and preserves memory and the invariant across edges.
   The length theorem uses the raw 32-instruction bound for 64-bit inputs.
 
-The emitted CFG has no kernel certificate of `BlocksAgree`. VeIR's
+The [length certificate](Length/README.md) proves `BlocksAgree` for the
+original graph, derives entry validity and proves the full trace and
+all-input count in the upstream interpreter. Run its separate check from
+the repository root.
+
+```sh
+./tools/ghidra-varint/backends/veir/Length/check.py --fresh
+```
+
+The kernel checks the reified graph. The connection from MLIR bytes to
+the inspected context is checked during execution. VeIR's
 [parser](https://github.com/opencompl/veir/blob/4888294eb0bd4acba85ba530f57408b356160f05/Veir/Parser/MlirParser.lean)
 uses partial definitions opaque to kernel reduction. Verification checks IR
 structure and types. The external comparisons test the emitter, parsed SSA

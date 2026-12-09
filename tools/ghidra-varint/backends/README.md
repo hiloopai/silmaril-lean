@@ -1,10 +1,26 @@
 # SQLite varint length from Ghidra p-code to Sail and VeIR
 
-Both backends execute the [SQLite 3.50.4 length fixture](../README.md).
-The input is the complete list of raw SLEIGH operations in
+Both backends execute a graph lowered from the
+[SQLite 3.50.4 length fixture](../README.md). The input to lowering is
+the complete list of raw SLEIGH p-code operations in
 [Fixture.lean](../../../Silmaril/Machine/Ghidra/Varint/Fixture.lean).
 The result counts seven-bit groups. Zero takes one group and words with
 bit 63 set take ten. SQLite's wire format uses at most nine bytes.
+
+## ISA soundness
+
+ISA soundness would require agreement with **independent execution in
+Sail's x86 formalization**. That model must fetch and decode instructions
+from the same [fixed code bytes](../length.hex) used for the p-code lift.
+Under the Harvard architecture assumption, code is immutable and data
+memory is separate and mutable. Data writes cannot change any byte
+fetched as an instruction, so self-modifying code is excluded.
+
+The [Sail emitter](sail/emit.py) generates a program from the lowered
+p-code graph. It never invokes the x86 model to execute the fixture bytes.
+Agreement with that program, VeIR, another lift or the SQLite count
+specification does not establish ISA soundness. The proofs below start
+at the p-code snapshot.
 
 ## Run from the repository root
 
@@ -53,7 +69,7 @@ writes and padding. EAX is the low 32 bits of RAX. A low write preserves the
 upper half until a separate zero extension clears it. In this profile
 `BOOL_NEGATE` flips bit zero, even for noncanonical flag bytes.
 
-[Cases.lean](Cases.lean) obtains the reference trace from raw instruction
+[Cases.lean](Cases.lean) obtains the reference trace from raw p-code
 steps and compares its result with `Varint.execute`. A trace row contains
 the executed PC followed by the **post-state** in RDI, RAX, CF, OF, SF, PF,
 ZF order. Fuel counts IMARKs, including return. Exhaustion keeps the
@@ -81,7 +97,7 @@ narrowed register declaration and VeIR a missing terminator.
 | --- | --- |
 | [Silmaril CFG](../../../Silmaril/Machine/Ghidra/Backends/Thms.lean) | For any successful lowering, representable initial registers, PC and fuel, `trace_eq` preserves the raw trace and result, including errors. `source_result` connects the trace to the original interpreter. `lower_length` certifies the snapshot. `finished` and `length_eq` give the count at entry and preserve the opaque caller. |
 | [Sail-generated Lean](sail/Check.lean.in) | For the original graph, the actual generated dispatcher preserves control flow, RDI, RAX and ZF. A Lean loop with explicit fuel terminates from entry with the correct count for all inputs and at least 32 steps. The shift edit has a [proved counterexample](sail/Shift.lean.in). |
-| [VeIR interpreter](veir/Sound.lean) | Successful bounded replay agrees with upstream `interpretBlockCFG`. The guarded shift agrees with p-code and avoids poison. The all-input count theorem requires per-block agreement, a valid entry and an initial invariant. **The emitted graph has no proof of per-block agreement.** |
+| [VeIR interpreter](veir/Sound.lean) | The [length certificate](veir/Length/README.md) derives per-block agreement and valid entry for any verified context matching the reified graph. It proves full trace agreement, termination within 32 steps, unchanged memory and the count for every `UInt64` through upstream `interpretFunction`. The certificate has a separate check. |
 
 The [scalar proofs](../../../Silmaril/Machine/Ghidra/Backends/Scalar/Thms.lean)
 use Silmaril's [Sail bitvector dialect](../../../Silmaril/SSA/Sail/Defs.lean)
