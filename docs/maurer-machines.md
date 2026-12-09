@@ -135,6 +135,7 @@ they reply.
 - [Strict WP and least sufficient submodels](projects/maurer-wp.md)
 - [Finite control trees that branch on replies](projects/maurer-control.md)
 - [Word institutions, rooms and observation maps](maurer-inst.md)
+- [Operational, denotational and SOS semantics for words](maurer-sem.md)
 
 ## Verification
 
