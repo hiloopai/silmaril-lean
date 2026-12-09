@@ -36,6 +36,18 @@ theorem forgetReplies_entails_iff (Γ : Set (Sen Unit A)) (φ : Sen Unit A) :
       (room Bool A).Entails (Sen.pull (fun _ => ()) '' Γ) (φ.pull (fun _ => ())) :=
   (observations (fun _ : Bool => ())).entails_iff forgetReplies_expansive A Γ φ
 
+theorem computer_triple_requests (C : MaurerUB.Computer) (p q : C.State → Prop)
+    (w : List C.Op) :
+    Sat (partialComputer C) (.triple p w q) ↔ MaurerWP.Satisfies C.step (requests p w q) :=
+  Proofs.Automata.MaurerInstitution.triple_requests C.step _ p q w
+
+/-- Interpret a room sentence as strict WP requests with a reply test. -/
+theorem machine_check_requests (H : MaurerUB.Machine) (p q : H.State → Prop)
+    (w : List H.A) (k : List Bool → Prop) :
+    Sat (partialMachine H) (.check p w k q) ↔
+      MaurerWP.Partial.SatisfiesWithReplies H (requests p w q) (fun _ _ => k) :=
+  Proofs.Automata.MaurerInstitution.machine_check_requests H p q w k
+
 /-- Below the reference, the accepted tables form an interval when the
 reference passes. Otherwise none of its submodels passes. -/
 theorem computer_check_iff (C : MaurerUB.Computer) {m : MaurerWP.Model C.Op C.State}

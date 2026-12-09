@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Automata.MaurerInstitution.Bridge.Thms
 public import Silmaril.Semantics.MaurerUB.Refinement.Thms
+public import Silmaril.Semantics.MaurerWP.Partial.Thms
 public import Silmaril.Logic.Institution.Borrowing
 
 @[expose] public section

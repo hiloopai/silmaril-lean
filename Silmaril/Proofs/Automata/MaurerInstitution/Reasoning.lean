@@ -45,6 +45,19 @@ theorem triple_requests {S L : Type} (m : MaurerWP.Model L S) (f : L → S → R
   rw [sat_triple_iff]
   exact ⟨fun h s => h s.val s.property, fun h s hp => h ⟨s, hp⟩⟩
 
+theorem machine_check_requests (H : MaurerUB.Machine) (p q : H.State → Prop)
+    (w : List H.A) (k : List Bool → Prop) :
+    Sat (partialMachine H) (.check p w k q) ↔
+      MaurerWP.Partial.SatisfiesWithReplies H (requests p w q) (fun _ _ => k) := by
+  constructor
+  · intro h i
+    obtain ⟨t, rs, r, hk, hq⟩ := h i.val i.property
+    obtain ⟨ht, hr⟩ := (partialMachine_success H ..).mp r
+    exact ⟨t, rs, ht, hr, hq, hk⟩
+  · intro h s hp
+    obtain ⟨t, rs, ht, hr, hq, hk⟩ := h ⟨s, hp⟩
+    exact ⟨t, rs, (partialMachine_success H ..).mpr ⟨ht, hr⟩, hk, hq⟩
+
 theorem computer_check_iff (C : MaurerUB.Computer) {m : MaurerWP.Model C.Op C.State}
     (h : MaurerWP.Submodel m C.step) (p q : C.State → Prop) (w : List C.Op) (k : List Unit → Prop) :
     Sat (partialComputer (C.withStep m)) (.check p w k q) ↔
