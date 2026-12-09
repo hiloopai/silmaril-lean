@@ -23,13 +23,13 @@ private def x86Slice : String → Option (String × Nat)
       some (name, 8) else none
 
 private def environment (tier : Tier) (root entries : Json) : Except String ImportEnv := do
-  let mut registers := {}
+  let mut registers : Std.HashMap String RegisterSlice := {}
   for (name, value) in ← items (← field root "registers") do
     let some (backing, bytes) := x86Slice name | throw s!"unsupported register {name}"
     let #[base, off, width] ← arr value | throw "expected register triple"
     unless (← str base) == backing && (← nat off) == 0 && (← nat width) == bytes do
       throw s!"invalid x86-64 slice for {name}"
-    registers := Std.HashMap.insert registers name (⟨backing, 0, bytes⟩ : RegisterSlice)
+    registers := registers.insert name ⟨backing, 0, bytes⟩
   let mut targets : Std.HashMap UInt64 Nat := {}
   for (name, id) in names.toList.zipIdx do
     let addr ← nat (← field (← field entries name) "address")
@@ -57,6 +57,15 @@ private def stack (j : Json) : ImportM Scalar := do
   unless -(2^63 : Int) ≤ offset && offset < 2^63 do throw "invalid stack offset"
   return .binary .add (.read 64 (← slot "rsp")) (.literal 64 (← liftM (number j)))
 
+/-- Keep the opcode interpretation independent of the importer's table so
+    that a changed lowering must still pass the structural certificate. -/
+private def binary : String → Option Binary
+  | "ADD" => some .add | "SUB" => some .sub | "AND" => some .and | "OR" => some .or
+  | "LSL" => some .shl | "LSR" => some .lshr
+  | "CMP_E" => some .eq | "CMP_NE" => some .ne | "CMP_SGE" => some .sge
+  | "CMP_ULE" => some .ule | "CMP_UGT" => some .ugt
+  | _ => none
+
 /-- The recursion bound rejects deeper syntax, independently of execution
     budgets. Loads stay embedded, with a fresh name reserved for each one. -/
 private def operand (env : ImportEnv) : Nat → Json → ImportM Scalar
@@ -79,7 +88,7 @@ private def operand (env : ImportEnv) : Nat → Json → ImportM Scalar
       return .read 1 (← slot "cond:0")
     | "VAR_SSA", [.str name] => return .read bits (← ssaSlot name)
     | "VAR_SSA_FIELD", [.str name, offset] =>
-      unless size != 0 && (← liftM (nat offset)) == 0 do throw "unsupported SSA field slice"
+      unless size == 1 && (← liftM (nat offset)) == 0 do throw "unsupported SSA field slice"
       return .read bits (← ssaSlot name)
     | "ADDRESS_OF", [off] =>
       unless size == (if env.tier == .mlilSSA then 0 else 8) do throw "invalid address size"
@@ -95,12 +104,14 @@ private def operand (env : ImportEnv) : Nat → Json → ImportM Scalar
         throw s!"invalid size for {op}"
       return .cast (if op == "SX" then .sext else if op == "ZX" then .zext else .trunc) bits value
     | _, [a, b] =>
-      let some bin := decodeBinary op | throw s!"unknown binary opcode {op}"
+      let some bin := binary op | throw s!"unknown binary opcode {op}"
       let lhs ← sub a
       let rhs ← sub b
-      let shift := bin == .shl || bin == .lshr
-      unless (if shift then rhs.width == 8 else lhs.width == rhs.width) do
-        throw s!"operand width mismatch in {op}"
+      if bin == .shl || bin == .lshr then
+        let .literal 8 count := rhs | throw "expected immediate byte shift count"
+        unless count.toNat < lhs.width do throw "shift count out of range"
+      else
+        unless lhs.width == rhs.width do throw s!"operand width mismatch in {op}"
       -- HLIL uses size zero for some comparisons. Their inputs still
       -- determine the comparison width and their result is always one bit.
       unless (size != 0 && lhs.width == bits) ||
@@ -117,14 +128,15 @@ private def instruction (env : ImportEnv) (j : Json) : ImportM Instruction := do
   | "SET_REG", [name, rhs] =>
     let reg ← liftM (parseReg env name)
     let value ← scalar env rhs
-    unless (size == 4 || size == 8) && reg.bytes == size && value.width == 8 * size do
+    unless reg.backing != "rsp" && (size == 4 || size == 8) &&
+        reg.bytes == size && value.width == 8 * size do
       throw "unsupported register write"
     return .setReg (← slot reg.backing) size value
-  | "SET_FLAG", [.str "cond:0", rhs] | "SET_VAR_SSA", [.str _, rhs] =>
+  | "SET_FLAG", [.str name, rhs] | "SET_VAR_SSA", [.str name, rhs] =>
     let dst ← if op == "SET_FLAG" then do
-        unless size == 0 do throw "invalid flag write size"
-        slot "cond:0"
-      else ssaSlot (← liftM (str (← liftM (atJ j 2))))
+        unless name == "cond:0" && size == 0 do throw "invalid flag write"
+        slot name
+      else ssaSlot name
     let value ← scalar env rhs
     unless value.width == scalarWidth size do throw "assignment width mismatch"
     return .set dst value
@@ -149,7 +161,9 @@ private def terminator (env : ImportEnv) (j : Json) : ImportM Exit := do
       let ("POP", 8, []) ← unpack env arg | throw "expected POP.q return linkage"
       return .retPop (← slot "rax")
     let #[value] ← liftM (arr arg) | throw "expected a single return value"
-    return .ret (← scalar env value)
+    let result ← scalar env value
+    unless result.width == 32 || result.width == 64 do throw "unsupported return width"
+    return .ret result
   | "TAILCALL", [ptr] | "TAILCALL_SSA", [ptr, _, _, _] =>
     let ("CONST_PTR", 8, [addr]) ← unpack env ptr | throw "expected direct target"
     unless (← liftM (nat addr)) < 2^64 do throw "invalid tail target"
@@ -192,15 +206,26 @@ private def tape (env : ImportEnv) (id : Nat) (code : Array Json) :
   unless !blocks.isEmpty && body.isEmpty do throw "missing final terminator"
   return (params, blocks)
 
+/-- Reject alternative spellings such as "01" before numeric conversion can
+    collapse two different object keys to the same CFG label. -/
+private def checkLabels (obj : Json) : Except String Unit := do
+  for (key, _) in ← items obj do
+    unless key.toNat?.map toString == some key do throw s!"noncanonical label {key}"
+
 /-- Memory versions are single-image annotations in this profile. Require
     exact phi shape, then check the current version at all reads, writes,
     joins and tail transfers before forgetting the annotations. -/
 private def cfg (env : ImportEnv) (il : Json) : ImportM (List Nat × Array Basic) := do
-  let blocks ← liftM (readBlocks (← liftM (field il "blocks")))
+  let raw ← liftM (field il "blocks")
+  liftM (checkLabels raw)
+  let blocks ← liftM (readBlocks raw)
   for b in blocks do
+    for (_, inputs) in ← liftM (items b.phis) do
+      liftM (checkLabels inputs)
     if b.memPhi != .null then
-      unless (← liftM (arr b.memPhi)).size == 2 do
+      let #[_, inputs] ← liftM (arr b.memPhi) |
         throw "expected memory phi with version and predecessor map"
+      liftM (checkLabels inputs)
   liftM (validateSSA blocks)
   let params ← liftM (arr (← liftM (field il "params")))
   let params ← params.toList.mapM fun j => do
@@ -230,8 +255,9 @@ private def checkDefinitions (fn : Routine) : Except String Unit := do
       if let .set dst _ := stmt then defs := dst :: defs
   unless defs.eraseDups.length == defs.length do throw "duplicate SSA definition"
   for (name, i) in fn.names.toList.zipIdx do
-    if name.contains '#' && name.endsWith "#0" == defs.contains i then
-      throw s!"wrong definition count for {name}"
+    if name.contains '#' then
+      let requiresDef := !name.endsWith "#0"
+      unless defs.contains i == requiresDef do throw s!"wrong definition count for {name}"
 
 def routine (env : ImportEnv) (id : Nat) (j : Json) : Except String Routine := do
   let parse ← if env.tier == .llil then do

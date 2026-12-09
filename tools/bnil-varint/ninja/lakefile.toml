@@ -1,0 +1,15 @@
+name = "bnil-ninja-check"
+defaultTargets = ["NinjaCheck"]
+
+[leanOptions]
+autoImplicit = false
+
+[[lean_lib]]
+name = "BNIL"
+srcDir = "../../.."
+roots = ["Silmaril.Machine.BNIL", "Silmaril.Proofs.Machine.BNIL"]
+
+[[lean_lib]]
+name = "NinjaCheck"
+srcDir = ".."
+roots = ["Import", "Varint", "NinjaDecode", "NinjaImport", "NinjaSound"]
