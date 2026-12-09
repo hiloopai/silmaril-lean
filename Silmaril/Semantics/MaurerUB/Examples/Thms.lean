@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Semantics.MaurerUB.Examples.Defs
 public import Silmaril.Semantics.MaurerUB.Refinement.Thms
+public import Silmaril.Semantics.MaurerUB.Sink.Thms
 
 /-! Regression witnesses for UB, a recoverable error, aliases and masking. -/
 
@@ -51,5 +52,20 @@ theorem collision :
     (Op.signal : C.Op) ≠ Op.clear ∧ C.step Op.signal = C.step Op.clear := by
   refine ⟨(by intro h; cases h), funext fun s => ?_⟩
   simp [Computer.mask, Computer.restrict, Computer.withStep, MaurerWP.restrict]
+
+theorem aliases_visible : ¬machine.interpret.Faithful := by
+  intro h
+  have e := machine.interpret_faithful_iff.mp h signal signalAndCheckError ok fault rfl rfl
+  cases e
+
+/-- Masking the aliases everywhere hides them from successful paths only. -/
+theorem aliases_hidden : (machine.withStep fun _ _ => none).interpret.Faithful :=
+  ((machine.withStep fun _ _ => none).interpret_faithful_iff).mpr
+    (fun _ _ _ _ h => by cases h)
+
+theorem aliases_visible_at_sink : ¬(machine.withStep fun _ _ => none).interpretSink.Faithful := by
+  intro h
+  have inj := ((machine.withStep fun _ _ => none).interpretSink_faithful_iff).mp h
+  cases inj (a₁ := signal) (a₂ := signalAndCheckError) rfl
 
 end Silmaril.Semantics.MaurerUB.Examples

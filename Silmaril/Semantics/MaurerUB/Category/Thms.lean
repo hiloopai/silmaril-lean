@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Semantics.MaurerUB.Category.Defs
 import Silmaril.Proofs.Semantics.MaurerUB.Maps
+import Silmaril.Proofs.Semantics.MaurerUB.Interpretation
 
 /-! Embedding commutes with forgetting, interpretation and transport of paths.
 The equations of functors cover objects as well as morphisms. -/
@@ -25,6 +26,9 @@ def embedFullyFaithful : (embed f).FullyFaithful where
   preimage p := (unembed f).map p
   map_preimage _ := rfl
   preimage_map _ := rfl
+
+instance : (embed f).Full := (embedFullyFaithful f).full
+instance : (embed f).Faithful := (embedFullyFaithful f).faithful
 
 variable {m n : MaurerWP.Model A X}
 
@@ -156,6 +160,16 @@ theorem interpret_naturality (f : Hom H K) :
 def interpretation : executions.{u} ⟶ forget ⋙ Computer.executions where
   app H := H.interpret.toCatHom
   naturality _ _ f := Cat.ext (interpret_naturality f)
+
+/-- On successful paths only operations defined somewhere require a name. -/
+theorem interpret_full_iff (H : Machine.{u}) :
+    H.interpret.Full ↔ ∀ o s t, H.computer.step o s = some t → ∃ a, H.op a = o :=
+  Proofs.Semantics.MaurerUB.interpret_full_iff H
+
+/-- Only aliases of operations defined somewhere obstruct faithfulness. -/
+theorem interpret_faithful_iff (H : Machine.{u}) :
+    H.interpret.Faithful ↔ ∀ a b s t, H.step a s = some t → H.op a = H.op b → a = b :=
+  Proofs.Semantics.MaurerUB.interpret_faithful_iff H
 
 end Machine
 end Silmaril.Semantics.MaurerUB

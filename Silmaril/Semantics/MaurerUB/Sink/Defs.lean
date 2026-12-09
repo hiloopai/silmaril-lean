@@ -7,10 +7,13 @@ endpoint. The extra object lives outside the admissible memory states. -/
 
 @[expose] public section
 
-namespace Silmaril.Semantics.MaurerUB.Sink
+namespace Silmaril.Semantics.MaurerUB
 
 open CategoryTheory
 universe u
+
+namespace Sink
+
 variable {A B X Y : Type u} (m : MaurerWP.Model A X)
 
 def step (a : A) (x : Option X) : Option X := x.bind (m a)
@@ -25,4 +28,12 @@ def functor (n : MaurerWP.Model B Y) (f : X → Y) (g : A → B)
     | none => rfl
     | some s => exact h a s)
 
-end Silmaril.Semantics.MaurerUB.Sink
+end Sink
+
+abbrev Computer.SinkObj (C : Computer.{u}) := Sink.Obj C.step
+abbrev Machine.SinkObj (H : Machine.{u}) := Sink.Obj H.step
+
+def Machine.interpretSink (H : Machine.{u}) : H.SinkObj ⥤ H.computer.SinkObj :=
+  MaurerMachine.Word.functor _ _ id H.op (fun _ _ => rfl)
+
+end Silmaril.Semantics.MaurerUB

@@ -47,13 +47,16 @@ theorem naturality (n : MaurerWP.Model B Y) (f : X → Y) (g : A → B)
 
 end Sink
 
-abbrev Computer.SinkObj (C : Computer.{u}) := Sink.Obj C.step
-abbrev Machine.SinkObj (H : Machine.{u}) := Sink.Obj H.step
-
-def Machine.interpretSink (H : Machine.{u}) : H.SinkObj ⥤ H.computer.SinkObj :=
-  Sink.functor H.step H.computer.step id H.op (fun _ _ => congrFun Option.map_id _)
-
 theorem Machine.sink_interpret (H : Machine.{u}) :
     H.interpret ⋙ Sink.embed H.computer.step = Sink.embed H.step ⋙ H.interpretSink := rfl
+
+/-- At the sink even an everywhere-undefined operation gives a loop. -/
+theorem Machine.interpretSink_full_iff (H : Machine.{u}) :
+    H.interpretSink.Full ↔ Function.Surjective H.op :=
+  Proofs.Semantics.MaurerUB.sink_full H
+
+theorem Machine.interpretSink_faithful_iff (H : Machine.{u}) :
+    H.interpretSink.Faithful ↔ Function.Injective H.op :=
+  Proofs.Semantics.MaurerUB.sink_faithful H
 
 end Silmaril.Semantics.MaurerUB
