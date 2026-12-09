@@ -35,7 +35,8 @@ Then the `(@string …)` / `(@if …)` boundary (`tests/wax-full/text/boundary.w
    `desugaredHex`.
 
 Any mismatch in 1–8 is an error, and so is a custom section that `differs`, except for
-the reader defects listed in `KNOWN_READER_DIFFERENCES`.
+the reader defects listed in `KNOWN_READER_DIFFERENCES`. Items 9–14 are described at their
+functions; item 14 (`type_section`) needs only `WASM_TOOLS`.
 """
 import os
 import re
@@ -500,6 +501,73 @@ def notations(wax):
     return ok
 
 
+TYPE_SECTION_TESTS = "Silmaril/Wasm/Wax/Full/Compile/Wat/TypeSectionTests.lean"
+# (fixture, whether its portable WAT pins an inline use with `(type x)`, whether the
+# pinned reader needs the pin). `recShadow` has no pin: wasm-tools 1.262, like the hoisting,
+# does not match an inline use against a member of a larger recursion group, so reading it
+# back still checks that the unpinned use lands on the interned type.
+TYPE_SECTION = [("mixedRefs", True, True), ("dupExplicit", False, False),
+                ("recShadow", False, False), ("blockAndIndirect", True, True)]
+
+
+def non_custom_sections(data):
+    """The non-custom sections of a module, (id, bytes) in order; ValueError if malformed."""
+    if data[:8] != b"\0asm\1\0\0\0":
+        raise ValueError("not a Wasm module")
+    i, out = 8, []
+    while i < len(data):
+        sid, i = data[i], i + 1
+        n = shift = 0
+        while True:
+            if i >= len(data):
+                raise ValueError("truncated section size")
+            b, i = data[i], i + 1
+            n |= (b & 0x7F) << shift
+            shift += 7
+            if b < 0x80:
+                break
+        if i + n > len(data):
+            raise ValueError("section past the end")
+        if sid != 0:
+            out.append((sid, data[i:i + n]))
+        i += n
+    return out
+
+
+def reassembles(wasm_tools, wat_text, hex_bytes, d):
+    """`WASM_TOOLS parse` of `wat_text` has the non-custom sections of `hex_bytes`."""
+    with open(d + "/s.wat", "w") as f:
+        f.write(wat_text)
+    p = subprocess.run([wasm_tools, "parse", d + "/s.wat", "-o", d + "/s.wasm"],
+                       capture_output=True, text=True)
+    return p.returncode == 0 and \
+        non_custom_sections(read_bytes(d + "/s.wasm")) == non_custom_sections(bytes.fromhex(hex_bytes))
+
+
+def type_section(wasm_tools):
+    """14. `Wat.TypeSectionTests` (constructed IR, adversarial spellings): the pinned reader
+    reads each fixture's portable WAT (`<fx>Portable`, F1) back to the non-custom
+    sections of its bytes (`<fx>Hex`); both are `#guard`ed against the Lean code. Control:
+    with its `(type x)` pins removed, a fixture whose pin is needed no longer reassembles
+    (the reader resolves the inline use to another index), and one whose pin is
+    conservative still does."""
+    lean = open(TYPE_SECTION_TESTS).read()
+    ok = True
+    for name, pinned, needed in TYPE_SECTION:
+        text, hx = raw_def(lean, name + "Portable"), raw_def(lean, name + "Hex")
+        with tempfile.TemporaryDirectory() as d:
+            checks = [("reassembles", reassembles(wasm_tools, text, hx, d))]
+            unpinned = re.sub(r" \(type \d+\)(?= \(param)", "", text)
+            checks.append(("pin present" if pinned else "no pin", (unpinned != text) == pinned))
+            if pinned:
+                checks.append(("without pins differs" if needed else "pin conservative",
+                               reassembles(wasm_tools, unpinned, hx, d) != needed))
+        for what, good in checks:
+            print(f"type-section {name} {what} {'ok' if good else 'MISMATCH'}")
+            ok &= good
+    return ok
+
+
 def main():
     wax, wasm_tools, lean_file = sys.argv[1:4]
     lean = open(lean_file).read()
@@ -557,6 +625,7 @@ def main():
     ok &= statement_guards(wax, os.environ.get("WAX_CANDIDATE"))
     ok &= layout(wax)
     ok &= notations(wax)
+    ok &= type_section(wasm_tools)
     sys.exit(0 if ok else 1)
 
 

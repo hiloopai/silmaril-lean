@@ -4,9 +4,11 @@
 Usage: sweep.py WAX CANDIDATE [--json OUT]
 
 For every `expect = "accept"` case of `tests/wax-full/cases/*/family.toml`, with the case's
-own `args` (`-D`/`-X`), compare two renderings:
-- `CANDIDATE INPUT ARGS -f wat` against `WAX ARGS INPUT -f wat --unfold`;
-- the same with `--desugar` on both sides.
+own `args` (`-D`/`-X`), compare three renderings:
+- `wax`: `CANDIDATE INPUT ARGS -f wat` against `WAX ARGS INPUT -f wat --unfold`;
+- `plain`: the same with `--desugar` on both sides;
+- `portable`: the candidate's opt-in portable profile (`-f wat --desugar --portable`)
+  against the reference's `--desugar`.
 
 Each output is normalized **before** comparing: comment lines (`;;`) and blank lines are
 dropped. So `same` means identical after that normalization, not raw byte equality of
@@ -18,6 +20,10 @@ Statuses:
 - `whitespace-collapsed`: equal only once every run of whitespace is collapsed
   (`str.split`). This is weaker than token equality: it also collapses whitespace inside
   string literals, where it is significant;
+- `same-up-to-F1` (`portable` only): differs only by F1, the type section hoisted with the
+  implicit types added (`portable.same_up_to_f1`);
+- `whitespace-collapsed-up-to-F1` (`portable` only): the same, but only once whitespace is
+  collapsed in each field, as for `whitespace-collapsed`;
 - `DIFF`;
 - `unsupported`: the candidate reports the construct;
 - `ref-refuses`;
@@ -36,6 +42,9 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import portable  # noqa: E402  (tests/wax-full/text/portable.py)
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 
@@ -58,10 +67,11 @@ def main():
                 if case["expect"] != "accept":
                     continue
                 src, args = fam / case["file"], case.get("args", [])
-                for mode, extra in (("wax", []), ("plain", ["--desugar"])):
+                for mode, extra, cextra in (("wax", [], []), ("plain", ["--desugar"], ["--desugar"]),
+                                            ("portable", ["--desugar"], ["--desugar", "--portable"])):
                     ref = subprocess.run([wax, *args, str(src), "-f", "wat", "--unfold", *extra,
                                           "--color=never"], capture_output=True, text=True)
-                    c = subprocess.run([cand, str(src), *args, "-f", "wat", *extra, "-o", str(out)],
+                    c = subprocess.run([cand, str(src), *args, "-f", "wat", *cextra, "-o", str(out)],
                                        capture_output=True, text=True)
                     msg = c.stdout + c.stderr
                     if ref.returncode != 0:
@@ -72,7 +82,12 @@ def main():
                             "cand-fails: " + (first[0] if first else f"exit {c.returncode}")
                     else:
                         a, b = normalize(ref.stdout), normalize(out.read_text())
-                        st = "same" if a == b else ("whitespace-collapsed" if a.split() == b.split() else "DIFF")
+                        f1 = mode == "portable"
+                        st = "same" if a == b else \
+                            "same-up-to-F1" if f1 and portable.same_up_to_f1(b, a) else \
+                            "whitespace-collapsed" if a.split() == b.split() else \
+                            "whitespace-collapsed-up-to-F1" if f1 and \
+                            portable.same_up_to_f1(b, a, collapse=True) else "DIFF"
                     results.append((f"{fam.name}/{case['file']}", mode, st))
     counts = collections.Counter(s.split(":")[0] for _, _, s in results)
     print(f"cases {len({c for c, _, _ in results})} renderings {len(results)} {dict(counts)}")

@@ -4,6 +4,7 @@ public import Silmaril.Wasm.Wax.Full.FrontEnd.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Lower.Module.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Text.Resolve.Module.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Wat.Module.Defs
+public import Silmaril.Wasm.Wax.Full.Compile.Wat.Portable.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Binary.Module.Defs
 public import Silmaril.Wasm.Wax.Full.Compile.Validate.Module.Defs
 public import Silmaril.Wasm.Wax.Full.Conditions.Defs
@@ -710,6 +711,27 @@ def compileWat (o : Options) (mode : Wat.Mode) (src : ByteArray) : Except Error 
     | .ok _ => throw (.resolve "A conditional annotation cannot be desugared to plain WebAssembly text.")
   let t ← lowerConditional o m
   (Wat.renderModule mode t).mapError .encode
+
+/-- **Wax bytes → portable WAT** (`-f wat --desugar --portable`, opt-in). It lowers as
+`compileWat o .plain` does, then applies the repairs of `Wat.Portable` before printing.
+`compileWat` itself is unchanged.
+
+Its verdicts are **not** those of `compileWat o .plain`: the repairs resolve the module
+(F1), so this path also fails on a module that the resolver rejects, where
+`compileWat o .plain` would print it. An open conditional is refused as by
+`compileWat o .plain`.
+
+Reassembly to the same binary under standard tools is the aim, not a guarantee: it has
+been observed with the pinned `wasm-tools` on fixtures and the conformance corpus only
+(see `Wat.Portable`, `Wat.TypeSection`). -/
+def compileWatPortable (o : Options) (src : ByteArray) : Except Error String := do
+  let m ← (frontEnd o src).mapError fun
+    | .parse e => .parse e
+    | .specialize s => .specialize s
+  if !(openConds m).isEmpty then return ← compileWat o .plain src
+  let t ← (Lower.lowerModule m (moduleOptions o)).mapError classify
+  let t ← (Wat.Portable.prepare (resolveOptions o) t).mapError .resolve
+  (Wat.Portable.print t).mapError .encode
 
 /-- A decompiler's module: erase the width expectations, then compile. -/
 def compileDecomp (o : Options) (m : Module DecompInfo) : Except Error ByteArray := do

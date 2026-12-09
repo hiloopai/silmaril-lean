@@ -28,6 +28,8 @@ It provides two things:
 | `Wat.Mnemonic.{Defs,Thms}` | Mnemonic and natural-alignment tables. Each is defined exactly where T1's encoder has an opcode. | `output.ml`, `simd.ml` |
 | `Wat.Render.Defs` | Types, type uses, limits, hints, and flat instruction lines with upstream's 78-column line filling | `output.ml`, `printer.ml` |
 | `Wat.Module.Defs` | `renderModule : Mode → Text.Module → Except String String` | `output.ml` `modulefield`, `prepare` |
+| `Wat.Portable.Defs` | The opt-in portable WAT profile (`-f wat --desugar --portable`): `prepare`/`print`, the repairs of the conformance inventory (see *Portable WAT profile*) | — (not upstream) |
+| `Wat.TypeSection.Defs` | F1: `hoist`, the type section first, in binary index order | — (not upstream) |
 | `Wat.Tests`, `Wat.ModuleTests` | Golden tests, described below | — |
 
 ## Output modes
@@ -69,6 +71,110 @@ It provides two things:
 
 Both modes keep type uses as written: an explicit `(type $t)` stays, and so does an inline
 signature. Both keep hints on their instructions.
+
+### Portable WAT profile (`-f wat --desugar --portable`)
+
+The driver has three WAT outputs:
+- **Default, `-f wat`:** `Mode.wax`, upstream's Wax WAT.
+- **`-f wat --desugar`:** `Mode.plain`, upstream's plain WAT.
+- **Opt-in, `-f wat --desugar --portable`:** the **portable** profile
+  (`Pipeline.compileWatPortable`, `Wat.Portable`). It is `Mode.plain` with repairs
+  applied, so that the text reassembles to the same binary under standard tools
+  (`wasm-tools` 1.262). It is therefore **not** upstream's text.
+
+The first two are unchanged by the profile: `Wat.renderModule` and `Pipeline.compileWat`
+are not edited, `tests/wax-full/xfail/wax-full-lean.txt` still lists their 21 `wat`
+limits, `modules.py` and `stitch.py` still compare them with upstream exactly, and
+theorems about `compileWat … .plain` describe that function.
+
+The profile's repairs are the text families of the conformance inventory of the 21 `wat`
+limits (F1–F6). F7, the DataCount section, is not a text repair: it stays the harness's
+separate, opt-in `wat_datacount_normalized` observation. The profile's expected failures
+are `tests/wax-full/xfail/wax-full-lean-portable.txt`, judged by the same exact `wat`
+check. So far the profile repairs F1.
+
+**F1: the type section in binary index order (`Wat.TypeSection.hoist`).**
+- **Why.** An inline signature with no defined type of its shape creates an *implicit*
+  type. The binary, like upstream's, numbers implicit types after the explicit ones, in
+  resolver order: imports, function declarations, bodies, the other fields, and tags last.
+  A WAT reader such as `wasm-tools` numbers them in text order. When a tag precedes the
+  functions in the text, the type section reads back permuted. Upstream's `--desugar` has
+  this defect: 10 corpus cases (`exceptions/{tag_decls, tag_result, try_void_propagate,
+  structured_try, try_fallthrough, throw_ref, try_table_branch, try_legacy}`,
+  `stack-switching/{resume_throw, switch}`) declare it as a WAT limit.
+- **How.** `hoist` expands value-type aliases (as plain rendering does anyway) and
+  resolves the module (`Resolve.module_`). It then prints, first, every explicit
+  `(type …)`/`(rec …)` field in order, then one unnamed `(type (func …))` per implicit
+  type, in the binary's numbering, then every other field in order. Each type's position
+  is its binary index.
+- **Pins.** A reader resolves an inline use to the first defined function type *spelled*
+  like it (parameter names aside) that is alone in its recursion group, final and without
+  a supertype (the GC text format's abbreviation rule, and `Resolve.explicitTypes`'s
+  eligibility); the resolver compares resolved signatures. They
+  disagree when a use spells a reference differently from the type it resolves to, e.g.
+  `(ref 0)` against `(ref $t)`. `hoist` gives such a use an explicit `(type x)`, the
+  resolver's index, and leaves every other use as written. A reference in an added type is
+  spelled `$name` when the type has one, as the lowering spells inline uses, so the
+  lowering's own uses need no pin: none in the corpus is pinned (sweep below).
+- **What else changes:** nothing. `tests/wax-full/text/portable.py` states the relation
+  exactly (`same_up_to_f1`), with unit tests:
+  - the non-type fields are identical and in the same order;
+  - the explicit type fields are identical, in order, and come first;
+  - only unnamed `(type (func …))` fields are added, after them.
+
+  A pinned use is outside this relation, so the sweep would report it as `DIFF`.
+  Text outside a top-level form (bare tokens, a string, a stray `)`), at the top level
+  or between a module's fields, makes the relation fail; it is never skipped.
+
+  **Limits:** the relation is syntactic. It splits forms by parentheses and string
+  literals only. It drops whole-line `;;` comments, but it does not parse trailing `;;`
+  comments or block comments `(; … ;)`. It checks only that an added type starts with
+  `(type (func`, not that the added types are the binary's implicit types; reassembly
+  checks that. The `collapse` variant also collapses whitespace inside strings.
+- **Failure modes.** Since `hoist` resolves the module, the profile refuses a module that
+  the resolver rejects even though upstream's plain printer would print it. The binary
+  path runs the same resolver.
+- **What is not claimed.** There is no proof that `hoist` preserves every index for every
+  module and reader. The reader model (first same-spelled eligible function type) is an assumption,
+  checked only on the fixtures and the corpus below with the pinned `wasm-tools`.
+
+**Evidence for F1.**
+- `Wat.TypeSectionTests` (`#guard`, constructed IR) checks the order of the hoisted and
+  added types and their spelling. It also checks that `Resolve.module_` gives the same bytes
+  before and after `hoist`. Its adversarial fixtures are:
+  - `mixedRefs`: `(ref $t)` and `(ref 0)` for one type, pinned to `(type 1)`;
+  - `dupExplicit`: duplicate explicit signatures, nothing pinned;
+  - `recShadow`: a recursion-group member of the same shape, not matched, not pinned;
+  - `blockAndIndirect`: numeric block and `call_indirect` signatures, pinned.
+- `modules.py` item 14 reads those fixtures' portable WAT back with the pinned `wasm-tools`
+  to their pinned bytes. Control: without their pins, `mixedRefs` and `blockAndIndirect`
+  read back to other sections, so the pins are what keep their indices. `recShadow` reads
+  back unpinned to its interned type: `wasm-tools` skips the group member too.
+- The pinned harness with the profile (`--wat --wat-arg=--desugar --wat-arg=--portable
+  --xfail tests/wax-full/xfail/wax-full-lean-portable.txt`), at `main` `8e3a4d2573` (2026-12-08):
+  471 cases, `pass=1353 xfail=11 fail=0 xpass=0 unchecked=3`, with 459 cases passing every
+  check, 11 with one expected failure, and 1 partly unchecked (the reference crash). The
+  upstream plain run (`--wat --wat-arg=--desugar --xfail
+  tests/wax-full/xfail/wax-full-lean.txt`) is unchanged: `pass=1343 xfail=21`, with 449
+  cases passing every check. Its per-case outcomes (`--profile-out`) are byte-identical to
+  those of the driver built from `main`, and so are those of the default mode (`--wat`
+  alone, with no expected-failure list: `pass=1338 fail=26 unchecked=3` on both, the same
+  26 `wat` failures). The 10 cases above pass the exact `wat` check (non-custom sections byte-identical
+  after `wasm-tools parse`), and no other check changes.
+- `sweep.py`, same commit, this driver against the one built from `main`:
+  - `wax` and `plain` renderings: identical to `main`'s, case by case (193 `same`, 6
+    `whitespace-collapsed`, 24 `DIFF`; 209 `same`, 7 `whitespace-collapsed`, 7 `DIFF`).
+  - `portable`: 201 `same-up-to-F1`, 7 `whitespace-collapsed-up-to-F1`, 8 `same` (no
+    implicit type), and 7 `DIFF`, exactly the cases that are `DIFF` in `plain`. No
+    rendering is `DIFF` in `portable` alone, so no corpus use is pinned.
+- In CI, the `wax-full-lean` check target (`make check`) runs, after `stitch.py`, the pinned
+  harness on the `exceptions` and `stack-switching` families with the profile and no
+  expected-failure list: 42 cases, 122 checks, all passing. The driver built from `main`
+  without F1 fails exactly the 10 F1 `wat` checks there.
+- `modules.py` with `WAX_CANDIDATE_STRICT=all` still compares the upstream modes exactly:
+  every guard configuration's Wax WAT, `--desugar` and binary are `same` or `refused`.
+
+This is reassembly evidence from one reader (`wasm-tools`), not a proof.
 
 The layout is flat, one instruction per line, which is lossless; the folded layout of
 `folding.ml` is not reproduced. Fields follow upstream's layout, including its breaks of
@@ -200,6 +306,11 @@ raw byte equality of the two files.
 | --- | --- | --- | --- |
 | `e6e70a95` (main before #8112) | 269 | 84 | 45 |
 | `74ba2c5b` (main with #8112) | 358 | 13 | 27 |
+
+The script also compares a third rendering, the portable profile against the reference's
+`--desugar`, the only one judged up to F1 (`same-up-to-F1`,
+`whitespace-collapsed-up-to-F1`, from `tests/wax-full/text/portable.py`). Its results are
+under *Portable WAT profile*.
 
 The middle column (`whitespace-collapsed` in the script) compares `str.split()` of the two
 outputs. That is not token equality: it also collapses whitespace inside string literals,

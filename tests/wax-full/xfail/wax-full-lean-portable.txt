@@ -1,0 +1,25 @@
+# Expected failures of the full Lean compiler (wax-full-lean) in its opt-in portable WAT
+# profile (`-f wat --desugar --portable`, `Wat.Portable`), run as a candidate:
+#   lake build wax-full-lean
+#   python3 -I tests/wax-full/harness.py candidate --compiler .lake/build/bin/wax-full-lean \
+#     --wat --wat-arg=--desugar --wat-arg=--portable --unsupported '^unsupported' \
+#     --xfail tests/wax-full/xfail/wax-full-lean-portable.txt
+# The portable profile is plain WAT repaired to reassemble under standard tools. The `wat`
+# check is the exact one; nothing here relaxes it. So far F1 (the type section in binary
+# index order) is repaired, so the 10 implicit-type-numbering cases of `wax-full-lean.txt`
+# are absent. "Up to F1" below means: equal but for the hoisted type section
+# (`tests/wax-full/text/portable.py`, `same_up_to_f1`). The upstream modes (`-f wat`,
+# `-f wat --desugar`) keep `wax-full-lean.txt`.
+# One line per failing check: CASE CHECK REASON. Unsupported cases are not listed: the driver
+# reports them as `unsupported (OWNER): …`, and the harness counts them separately.
+functions/compact_imports_shared.wax wat declared wat limit (family.toml): the reference's WAT reassembles to other sections too; the candidate's WAT equals `wax -f wat --unfold` up to F1
+lexical/comment-only.wax wat declared wat limit (family.toml): wasm-tools rejects an empty WAT module; the candidate prints nothing, `wax -f wat --unfold` prints only the source comments
+lexical/module-name-empty.wax wat declared wat limit (family.toml): wasm-tools rejects the empty identifier `$""`; the candidate's WAT has the tokens of `wax -f wat --unfold` up to F1, which keeps a source comment and breaks the module line
+literals/float-f64-overflow.wax wat declared wat limit (family.toml): the reference prints the out-of-range literal unchanged and wasm-tools rejects it; the candidate's WAT equals `wax -f wat --unfold` up to F1
+literals/int-huge-to-f64-overflow.wax wat declared wat limit (family.toml): the reference prints the out-of-range literal unchanged and wasm-tools rejects it; the candidate's WAT equals `wax -f wat --unfold` up to F1
+literals/nan-zero-payload.wax wat declared wat limit (family.toml): the reference prints the out-of-range literal unchanged and wasm-tools rejects it; the candidate's WAT equals `wax -f wat --unfold` up to F1
+literals/nan-payload-overflow.wax wat declared wat limit (family.toml): the reference prints the out-of-range literal unchanged and wasm-tools rejects it; the candidate's WAT equals `wax -f wat --unfold` up to F1
+memory-data/declarations.wax wat declared wat limit (family.toml): the reference's WAT reassembles without its DataCount section; the candidate's WAT equals `wax -f wat --unfold` up to F1
+memory-data/numeric_run_leading.wax wat declared wat limit (family.toml): wasm-tools reads `(data $w (i32 1 2 3))` as an active offset; the candidate's WAT equals `wax -f wat --unfold` up to F1
+simd/data_v128.wax wat declared wat limit (family.toml): the reference's WAT reassembles without its DataCount section; the candidate's WAT equals `wax -f wat --unfold` up to F1
+tables-elem/call_indirect.wax wat declared wat limit (family.toml): implicit-table element form (flag 4) versus explicit (flag 6); the candidate's WAT has the tokens of `wax -f wat --unfold` up to F1, which wraps the long elem and func lines

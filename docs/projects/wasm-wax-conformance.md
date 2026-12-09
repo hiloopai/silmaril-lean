@@ -171,6 +171,15 @@ that matches no case. The summary line counts `pass`, `xfail`, `fail`, `xpass` a
 
   At the check level the run counts 1343 passing checks, 21 expected failures, 3 unchecked
   checks and no failures. Unchecked checks and expected failures are never counted as passes.
+
+  **Its opt-in portable WAT profile** (`-f wat --desugar --portable`,
+  `docs/projects/wasm-wax-full-text.md`, "Portable WAT profile") is a separate run with its
+  own list: add `--wat-arg=--portable` and use `--xfail
+  tests/wax-full/xfail/wax-full-lean-portable.txt`. The `wat` check is the same exact check.
+  At `main` `8e3a4d2573` (2026-12-08), with F1 repaired: 459 cases pass every check, 11 have one
+  expected failure each (declared `wat` limits), and the same 1 case is partly unchecked;
+  1353 passing checks, 11 expected failures, 3 unchecked, no failures. The DataCount
+  observation below stays separate and is not part of this profile.
 - **The fragment compiler** (`wax-lean INPUT -o OUT [-f wat]`, from #7679): it takes the same
   command line apart from `-D`/`-X`. It declines what is outside its fragment as `unsupported`,
   and its own expected-failure list is `tests/wax/wax-full.xfail.txt`. See
