@@ -39,6 +39,34 @@ of the XML relation along `svgOfXml` (SVG is read as XML, separately from any
 HTML parsing), and that the plain projection is a parser morphism exact on
 accepted inputs. The adapter does not import HTML.
 
+## Structural XML events
+
+[Xml.Sax](../../Silmaril/Formats/Xml/Sax/Defs.lean) represents a fragment as
+an ordered list of start, stop and leaf events. Starts carry the namespace
+declarations and attributes in AST order. Stops repeat both the qualified
+and expanded names. Text, CDATA, comments and processing instructions retain
+their individual node boundaries, including empty or adjacent text nodes.
+A document stream adds the optional declaration and doctype in an envelope
+because the AST does not record where the doctype occurred among prolog nodes.
+
+`Shape.step` checks nesting and exact name pairs using a stack. In document
+mode it permits only comments and processing instructions around a single root.
+`Shape.finish` checks for a missing root or an unclosed element at EOF.
+Fragment mode permits any forest, including the empty one. Neither check
+constructs a tree. `read` and `readFragment` check first, then reconstruct.
+These structural checks trust the payloads. They do not validate spelling,
+namespace bindings, attribute uniqueness, metadata or XML characters.
+
+The [equivalences](../../Silmaril/Formats/Xml/Sax/Thms.lean) prove both
+inverses for all forests and for documents with only comments and processing
+instructions in the prolog and epilog. The stream predicates are defined by
+the stack check independently of emission and reconstruction. Splitting text
+changes the syntax tree as well as the event list. The laws concern ASTs and
+events, with no claim about preserving source bytes or retrieving a DTD.
+
+Check the proofs and [examples](../../Silmaril/Formats/Xml/Sax/Examples.lean)
+with `lake build --wfail +Silmaril.Formats.Xml.Sax.Examples`.
+
 ## XML carriers, codecs and PERs
 
 `Silmaril.Formats.Xml.Codec` reads `Xml.Document` from two carriers, both

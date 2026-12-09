@@ -8,6 +8,11 @@ import Silmaril.Proofs.Formats.JsonWire.Encoding
 
 namespace Silmaril.Formats.JsonWire
 
+/-- Projecting finite numbers after embedding decimal scalars recovers every syntax sort. -/
+theorem mapNumbers_finite {i : JsonIx} (tree : Syn Decimal i) :
+    mapNumbers? (fun | .finite d => some d | _ => none) (tree.mapScalar Internal.addFinite) = some tree :=
+  Silmaril.Proofs.Formats.JsonWire.Encoding.mapNumbers_finite tree
+
 /-- The RFC token reader recovers the ordered AST and leaves the suffix untouched. -/
 theorem value?_printedTokens (tree : Ast Decimal) (fuel : Nat)
     (enough : (Internal.printedTokens tree).length < fuel) (rest : List Internal.Token) :

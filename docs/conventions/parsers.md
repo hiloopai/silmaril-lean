@@ -20,6 +20,9 @@ scanners, prefix parsers, and full-input readers in Silmaril.
 - **Provenance:** Every adapter, precondition, theorem, and counterexample cited below is
   kernel-checked on merged `main` unless explicitly flagged in Section 6.
 
+For ASTs represented by ordered structural events, see the
+[event codec laws and worked example](../formats/event-streams.md).
+
 ## 2. Recommended default
 
 Choose by **what you are specifying or executing** — never treat an executable parser as its own
