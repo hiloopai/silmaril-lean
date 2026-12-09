@@ -238,6 +238,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.TlbTests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.LongModeCandidate.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.Pure.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.BitSelection.Tests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.LinearAddressInputs.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.FixedWidth.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Schema.Tests
@@ -381,6 +382,9 @@ check-source:
 	$(PYTHON) -B tests/acl2/check_pure_helpers.py
 	$(PYTHON) -I tests/logic/acl2/check_bit_selection.py
 	$(PYTHON) -I tests/logic/acl2/test_bit_selection.py
+	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.LinearAddressInputs.Tests,$(CHECK_TARGETS)), \
+		$(PYTHON) -I tools/acl2-x86isa/check_linear_address_inputs.py && \
+		$(PYTHON) -I tests/acl2/check_linear_address_inputs.py)
 	$(PYTHON) -I tests/logic/acl2/check_prefixes.py
 	$(PYTHON) -I tests/logic/acl2/test_prefixes.py
 	$(PYTHON) -I tests/logic/acl2/check_toy_defstobj.py
