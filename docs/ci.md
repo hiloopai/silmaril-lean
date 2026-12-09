@@ -16,6 +16,7 @@ development-environment checks, but defer the full Lean build until ready.
 | CI | Require every selected check to pass | 1 minute |
 | CI time budget | Enforce the timing limits below after correctness checks finish | 2 minutes |
 | SQLite strict replay | Cold rebuild and kernel replay of the pinned SQLite ledger, on the paths in its workflow or by hand | 75 minutes |
+| Life universality cold build | [Cache-free Life proof build and audit](projects/life-universality.md#checking), nightly or by hand; on manifest changes, only the retained-pin check | 150 minutes; 5 for the pin check |
 
 `make check` builds the full Lean library and native tools with `--wfail`. It runs
 the layout, process facts, header, SHA artifact, x86 catalogue and offline LPS

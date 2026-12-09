@@ -1,37 +1,50 @@
-name: Life universality source check
+name: Life universality cold build
 
+# Pull requests build the Life proof warm and run its audit through `make check` (ci-lean.yml).
+# This workflow rebuilds it from source with Lake's artifact cache disabled, nightly and by hand.
+# A pull request that changes the manifest checks only the retained source pin (docs/projects/life-universality.md).
 on:
   pull_request:
-    paths: &life_paths
+    paths:
       - '.github/workflows/life-universality.yml'
-      - 'Silmaril/Automata/CA/**'
-      - 'Silmaril/Proofs/Automata/CA/**'
-      - 'tests/automata/life-universality/**'
-      - 'lakefile.toml'
       - 'lake-manifest.json'
-      - 'lean-toolchain'
-  push:
-    branches: [main]
-    paths: *life_paths
+  schedule:
+    - cron: '41 6 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# The checkout uses the test merge SHA; the scope check uses the event's base SHA.
-# Incomplete PR payloads, pushes and manual dispatches get per-run groups.
 concurrency:
-  group: >-
-    life-source-${{ github.event_name == 'pull_request' && github.sha &&
-    github.event.pull_request.base.sha && github.event.pull_request.head.sha &&
-    format('{0}-{1}-{2}-{3}', github.ref, github.sha, github.event.pull_request.base.sha, github.event.pull_request.head.sha)
-    || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  group: life-universality-${{ github.event_name == 'pull_request' && github.ref || 'cold' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  RETAINED_TAG: refs/tags/lean-theory-life-72c23d1-silmaril.1
+
 jobs:
-  source:
+  pin:
     runs-on: ubuntu-24.04
-    # A cache-free build on the standard runner took about 90 minutes.
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /lake-manifest.json
+          sparse-checkout-cone-mode: false
+      - name: Check that the retained tag holds the manifest's LeanTheory commit
+        run: |
+          url=$(jq -er '.packages[] | select(.name == "LeanTheory") | .url' lake-manifest.json)
+          rev=$(jq -er '.packages[] | select(.name == "LeanTheory") | .rev' lake-manifest.json)
+          retained=$(git ls-remote --exit-code "$url" "$RETAINED_TAG^{}" | cut -f1)
+          test "$retained" = "$rev"
+          echo "LeanTheory $rev is retained by $RETAINED_TAG."
+
+  cold:
+    needs: pin
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    # A cache-free build on the standard runner takes 60–96 minutes.
     timeout-minutes: 150
     env:
       LEAN_NUM_THREADS: 2
@@ -41,7 +54,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
           sparse-checkout: |
             Silmaril/Automata/CA
             Silmaril/Proofs/Automata/CA
@@ -54,65 +66,14 @@ jobs:
           lint: "false"
           use-mathlib-cache: "false"
           use-github-cache: "false"
-      - name: Test Life source scope
-        run: python3 -I tests/automata/life-universality/test_source_scope.py
-      - name: Verify the retained source pin
-        id: pin
-        shell: bash
+      - name: Fetch the pinned LeanTheory source without build outputs
         run: |
-          url=$(jq -er '.packages[] | select(.name == "LeanTheory") | .url' lake-manifest.json)
           rev=$(jq -er '.packages[] | select(.name == "LeanTheory") | .rev' lake-manifest.json)
-          tag=refs/tags/lean-theory-life-72c23d1-silmaril.1
-          retained=$(git ls-remote --exit-code "$url" "$tag^{}" | cut -f1)
-          test "$retained" = "$rev"
           test ! -e .lake/packages/LeanTheory
           lake env true
           test "$(git -C .lake/packages/LeanTheory rev-parse HEAD)" = "$rev"
           test ! -e .lake/packages/LeanTheory/.lake/build
-          echo "Fetched LeanTheory source $rev (retained by $tag)."
-      - name: Check whether the PR changes Life source inputs
-        id: scope
-        if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          scope=tests/automata/life-universality/source_scope.py
-          # An edit to the classifier itself must take the full proof path.
-          if git diff --quiet "$PR_BASE" HEAD -- "$scope" && decision=$(python3 -I "$scope" "$PR_BASE" "$LIFE_TARGET"); then
-            case "$decision" in
-              standalone_exes|library_globs) echo "unchanged=$decision" >> "$GITHUB_OUTPUT" ;;
-            esac
-          fi
       - name: Build exact Life universality from source
-        id: build
-        if: steps.scope.outputs.unchanged == ''
         run: lake build --no-cache --wfail "$LIFE_TARGET"
       - name: Audit private declaration bodies
-        id: audit
-        if: steps.scope.outputs.unchanged == ''
         run: lake env lean -DautoImplicit=false -DwarningAsError=true tests/automata/life-universality/Audit.lean
-      - name: Summarize Life source verification
-        if: ${{ !cancelled() }}
-        shell: bash
-        env:
-          UNCHANGED: ${{ steps.scope.outputs.unchanged }}
-          PIN_OUTCOME: ${{ steps.pin.outcome }}
-          BUILD_OUTCOME: ${{ steps.build.outcome }}
-          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
-        run: |
-          {
-            echo '### Life universality source check'
-            echo
-            printf -- '- Retained source pin: **%s**\n' "$PIN_OUTCOME"
-            if [[ -n "$UNCHANGED" ]]; then
-              case "$UNCHANGED" in
-                standalone_exes) echo '- Scope: standalone executable registrations outside the Life checkout.' ;;
-                library_globs) echo '- Scope: added library globs outside the Lake Life import closure.' ;;
-              esac
-              echo '- Cold proof build and private declaration audit: **outside the PR scope**.'
-            else
-              printf -- '- Cold proof build: **%s**\n' "$BUILD_OUTCOME"
-              printf -- '- Private declaration audit: **%s**\n' "$AUDIT_OUTCOME"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"

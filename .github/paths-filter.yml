@@ -7,6 +7,7 @@ lean:
   - 'tests/tools/lean-hdd/**'
   - 'tests/calculi/blc_turing/**'
   - 'tests/calculi/duoidal/**'
+  - 'tests/automata/life-universality/**'
   - 'tests/languages/python/source-scope/check_intake.py'
   - 'tests/semantics/tla-acp-source-acceptance/**'
   - 'tests/semantics/tla-integer-source/**'

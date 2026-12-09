@@ -29,49 +29,33 @@ lake build --wfail +Silmaril.Automata.CA.Life.Universality.Thms
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/automata/life-universality/Audit.lean
 ```
 
-The [Life universality source check](../../.github/workflows/life-universality.yml)
-checks that the retained tag resolves to the manifest's SHA, fetches the
-dependency in a fresh checkout, builds with Lake's artifact cache disabled,
-and runs the audit. The audit imports the private
-declaration bodies on Lean's default trust level and traverses their types,
-values and recursor rules. It starts with all declarations in the imported
-LeanTheory and Silmaril CA modules and accepts only `propext`,
-`Classical.choice` and `Quot.sound` as axioms. The dedicated universality header reaches LeanTheory through
-private imports of its proof modules.
+The audit imports the private declaration bodies on Lean's default trust
+level and traverses their types, values and recursor rules. It starts with
+all declarations in the imported LeanTheory and Silmaril CA modules and
+accepts only `propext`, `Classical.choice` and `Quot.sound` as axioms. The
+dedicated universality header reaches LeanTheory through private imports of
+its proof modules.
 
-For pull requests, the workflow checks the retained pin before deciding
-whether the cold build and audit are in scope. It recognizes additions of
-simple standalone executable registrations under `tools/`, whose sources
-are outside the sparse checkout. It also recognizes additions of region
-submodule globs to the `Silmaril` library when they match neither the explicit
-Life target nor any of its transitive imports. Lake queries the import graph
-from source with compilation and artifact caching disabled. The glob path
-also uses Lake's build-time module lookup to require exactly one workspace
-provider per name in that graph and for the target. The import query follows
-one provider, while the build checks all providers. A multiple-provider name
-in the graph therefore takes the full path, including if an earlier change
-to dependencies or Lake configuration introduced the overlap. Both cases
-allow a concurrent Makefile edit, and the glob case allows a concurrent
-`regions.toml` edit. Aggregate CI checks the Makefile and region rules.
+`make check` runs both commands, in its `check-runtime-rvsdg` group, when
+`Silmaril` or a `Silmaril.Automata.CA` or `Silmaril.Proofs.Automata.CA`
+module is in scope. A pull request therefore checks them through
+[`make scope`](../ci.md) whenever its diff reaches the Life import closure,
+including Lake configuration, manifest and toolchain changes. A change to
+`tests/automata/life-universality` selects the full scope. Main pushes and the
+nightly run check them in full. These builds reuse Lake's artifact cache.
 
-The glob path recognizes the reviewed Lean and Lake commit in
-`tests/automata/life-universality/source_scope.py`. When updating it, review
-that Lake's source graph still includes the first provider of every resolved
-import and that the build's provider lookup agrees with the scope probe.
-Update the commit pin and re-run the two-provider regression and the hosted
-glob replay. The executable scope does not use this Lake API.
+The [Life universality cold build](../../.github/workflows/life-universality.yml)
+runs nightly and by manual dispatch. It checks that the retained tag
+resolves to the manifest's LeanTheory SHA. In a fresh sparse checkout, it
+fetches that dependency, checks that it has no build outputs, builds the
+target with Lake's artifact cache disabled, and runs the audit. The build
+takes 60–96 minutes on a standard runner. A pull request that changes
+`lake-manifest.json` runs only the retained-pin check, which takes seconds.
+To check a branch cold before merging, dispatch the workflow on it:
 
-The workflow uses the event's base SHA when it matches the first parent of
-the checked-out test merge. A mismatch, unknown scope, change to proof
-inputs, matching push to `main`, or manual dispatch runs the cold build and
-audit. The job summary records the source-pin result and the scope decision
-or the cold build and audit results.
-
-GitHub can cancel pending and running duplicates when they share the pull
-request, test merge SHA, event head SHA and event base SHA. Admission order
-can differ from event order. Each surviving run applies the checks above.
-Different revisions, incomplete pull request payloads, main pushes and
-manual dispatches run independently.
+```sh
+gh workflow run life-universality.yml --ref <branch>
+```
 
 ## Sources
 
