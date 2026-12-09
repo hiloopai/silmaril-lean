@@ -18,18 +18,7 @@ open Silmaril.SQLite.Relational (Affinity StrictType)
 open Silmaril.Machine.SQLite.VirtualMachine.Writable (Row)
 open Lex
 
-private def ident : Parser String := do
-  let name ← match ← peek? with
-    | some '"' => quoted '"'
-    | some '`' => quoted '`'
-    | some '[' => skip *> manyChars (satisfy (· != ']')) <* symbol ']'
-    | _ => do
-      let w ← word
-      if ["constraint", "primary", "unique", "check", "foreign"].contains w.toLower then
-        fail "unsupported table constraint"
-      pure w
-  if name.isEmpty then fail "empty identifier"
-  return name
+private def ident : Parser String := SqliteSession.Identifier.schema
 
 private def typeWord : Parser String := attempt do
   let w ← word

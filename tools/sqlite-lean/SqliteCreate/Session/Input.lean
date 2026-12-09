@@ -3,9 +3,9 @@ module
 public import SqliteCreate.Session.Database
 public import Silmaril.Machine.SQLite.Session.Savepoint.Defs
 public import Std.Internal.Parsec.String
+public import SqliteCreate.Session.Identifier
 import Silmaril.Machine.SQLite.Tokenizer.Defs
 import Silmaril.Formats.Csv.Typed.Codecs.Hex.Defs
-import Silmaril.Formats.Sqlite.Sql.Keywords.Defs
 
 /-! Batch framing and admission for the shell's small SQL profile.
 Every parser consumes an entire frame before the driver executes it. -/
@@ -62,52 +62,9 @@ private def scan (frames : Array Frame) (sql body : String) (depth : Nat) :
       let depth := if c == '(' then depth + 1 else if c == ')' then depth - 1 else depth
       scan frames (sql.push c) (body.push c) depth next cs
 
-namespace Lex
-
-public def spaces : Parser Unit := discard (many (satisfy isSpace))
-public def symbol (c : Char) : Parser Unit := skipChar c *> spaces
-
-public def word : Parser String := do
-  let first ← satisfy isWordStart
-  let rest ← manyChars (satisfy isWordContinue)
-  spaces
-  return String.singleton first ++ rest
-
-public def kw (name : String) : Parser Unit := attempt do
-  unless (← word).toLower == name do fail s!"expected {name}"
-
-public def accept (name : String) : Parser Bool :=
-  (kw name *> pure true) <|> pure false
-
-public def quoted (q : Char) : Parser String := do
-  skipChar q
-  let text ← manyChars (attempt (skipChar q *> pchar q) <|> satisfy (· != q))
-  symbol q
-  return text
-
-end Lex
-
 open Lex
 
--- Partition the pinned 3.54.1 keywords by whether they can stand for
--- Lemon's `nm` at a savepoint (including JOIN_KW and ID fallback). Keep
--- the stricter shared table and column name policy for the rest of the shell.
-private def reserved : List String := (
-  "add all alter and as autoincrement between case check collate commit constraint create " ++
-  "default deferrable delete distinct drop else escape except exists foreign from group " ++
-  "having in index insert intersect into is isnull join limit not nothing notnull null on " ++
-  "or order primary references returning select set table then to transaction union unique " ++
-  "update using values when where").splitOn " "
-
-private def identifier : Parser String := do
-  if (← peek?) == some '"' then
-    let name ← quoted '"'
-    if name.isEmpty then fail "empty identifier"
-    return name
-  let name ← word
-  if Silmaril.Formats.Sqlite.Sql.Keywords.recognizesString name then
-    fail s!"quote keyword used as a name: {name}"
-  return name
+private def identifier : Parser String := Identifier.ordinary
 
 public def Lex.commaList {α : Type} (p : Parser α) : Parser (List α) := do
   let first ← p
@@ -219,16 +176,7 @@ public def Frame.parse (f : Frame) : Except String Statement :=
 
 -- SQLite accepts strings, identifiers and even empty quoted savepoint
 -- names. Brackets end at the first closing bracket.
-private def savepointName : Parser String := do
-  match ← peek? with
-  | some '"' => quoted '"'
-  | some '\'' => quoted '\''
-  | some '`' => quoted '`'
-  | some '[' => skipChar '[' *> manyChars (satisfy (· != ']')) <* symbol ']'
-  | _ =>
-    let name ← word
-    if reserved.contains name.toLower then fail s!"quote keyword used as a name: {name}"
-    return name
+private def savepointName : Parser String := Identifier.savepoint
 
 private def beginMode : Parser TransactionMode := do
   if ← accept "immediate" then return .immediate
