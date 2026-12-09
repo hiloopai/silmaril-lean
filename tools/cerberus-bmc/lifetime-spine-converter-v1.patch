@@ -1,0 +1,26 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -627,13 +627,19 @@
+           record term_defs id repr) in
+       let ref_term e = string_of_int (term 64 e) in
+       let return_installed, _ = installed "spine: installed return slot" ret_root in
+-      if not (Boolean.is_true (read ret_root)) then fail "spine terms: return equality not true";
++      let n = match Expr.get_args (args1 (List.nth (Expr.get_args ret_rhs) 1)) with
++        | [_;n;_] -> n | _ -> fail "spine terms: lowered in-range operand" in
++      let destruct = mk_or [mk_not receiver_test;
++        mk_and [receiver_test; mk_eq n (LoadedInteger.get_specified_value receiver)]] in
++      let destruct_installed, _ = installed "spine: installed destruct slot" destruct in
++      if not (Boolean.is_true (read ret_root) && Boolean.is_true (read destruct)) then
++        fail "spine terms: return/destruct assertion not true";
+       let slots = Solver.get_assertions solver |> List.mapi (fun i root ->
+-        if List.mem i [common_installed;bind_installed;return_installed] then ref_term root else "hole") in
++        if List.mem i [common_installed;bind_installed;return_installed;destruct_installed] then ref_term root else "hole") in
+       let refs = List.map ref_term [event;emitted;receiver;ret;Expr.simplify translated_return None] in
+       let table name defs = tack name [packed snd (List.sort (fun a b -> Int.compare (fst a) (fst b)) !defs)] in
+-      let wire = String.concat "\n" ["(lifetime-spine-assertions-v1";
+-        tack "slots" (List.map string_of_int [common_installed;bind_installed;return_installed]);
++      let wire = String.concat "\n" ["(lifetime-spine-assertions-v2";
++        tack "slots" (List.map string_of_int [common_installed;bind_installed;return_installed;destruct_installed]);
+         tack "refs" refs; tack "queue" [packed Fun.id slots];
+         table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs; ")\n"] in
+       let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
