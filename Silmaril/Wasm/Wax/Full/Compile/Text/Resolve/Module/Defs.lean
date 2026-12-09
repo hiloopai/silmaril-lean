@@ -159,11 +159,22 @@ def paramCount (funcs : List (Nat × BFuncType)) (st : TypeUses) (i : Nat) : Opt
   | some (_, f) => some f.params.size
   | none => (st.known.find? (·.2 == i)).map (·.1.params.size)
 
+/-- Packed data (8 or 16 bits) admits signed Int32 hex spellings (`isNarrow`).
+For `2^32 - 2^(w-1) ≤ n < 2^32`, `n` denotes `n - 2^32` and fits signed
+width `w`. Everything else must pass the ordinary width-specific reader. -/
+def packedDataBits (w : Nat) (lit : String) : Except String Nat :=
+  if lit.startsWith "0x" then
+    match intBits 32 lit with
+    | .ok n =>
+      if 2 ^ 32 - 2 ^ (w - 1) ≤ n then .ok (n % 2 ^ w) else intBits w lit
+    | .error _ => intBits w lit
+  else intBits w lit
+
 /-- The little-endian encoding of a typed numeric data run (`Misc.encode_scalar`). -/
 def dataScalar (t : Target.StorageType TIdx String) (lit : String) : Except String (List UInt8) :=
   match t with
-  | .packed .i8 => do pure (le 1 (← intBits 8 lit))
-  | .packed .i16 => do pure (le 2 (← intBits 16 lit))
+  | .packed .i8 => do pure (le 1 (← packedDataBits 8 lit))
+  | .packed .i16 => do pure (le 2 (← packedDataBits 16 lit))
   | .value .i32 => do pure (le 4 (← intBits 32 lit))
   | .value .i64 => do pure (le 8 (← intBits 64 lit))
   | .value .f32 => do pure (le 4 (← floatBits .f32 lit))
@@ -174,7 +185,7 @@ def dataBytes (d : Target.Text.DataVal) : Except String ByteArray := do
   let parts ← d.mapM fun
     | .str b => pure b.toList
     | .numList t vs => do pure (← vs.mapM (dataScalar t)).flatten
-    | .v128List vs => do pure (← vs.mapM fun v => do pure (← v128 v).toList).flatten
+    | .v128List vs => do pure (← vs.mapM fun v => do pure (← v128WithPacked packedDataBits v).toList).flatten
   pure ⟨parts.flatten.toArray⟩
 
 /-- `collect_labels`: the label names of a body, numbered in pre-order. -/
