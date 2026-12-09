@@ -43,8 +43,10 @@ lake update --keep-toolchain
 lake build --wfail +Lift.Model
 export LEAN_PATH="$tmp/proof:$tools/backends/codec/.lake/build/lib/lean:$(lake env printenv LEAN_PATH)"
 cd "$tmp/proof"
-for unit in Dispatch Paths Packing Slices Memory Calls; do
+for unit in Dispatch Paths Packing Slices Memory Calls Programs Order Pair Checks; do
     cat "$here/$unit.lean.in" "$tools/monotonicity/Audit.lean.in" > "$unit.lean"
     lean -DwarningAsError=true -o "$unit.olean" "$unit.lean"
 done
-leanchecker --fresh Calls
+leanchecker --fresh Checks
+echo 'Fresh kernel replay passed.'
+source "$here/negative.sh"

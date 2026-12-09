@@ -15,7 +15,7 @@ def val (c : Cell) := (c.getD 0).toNat
 def live (c : Cell) := if c.isSome then 1 else 0
 
 theorem packed_append (b : Nat) (f : Cell → Nat) (xs ys : List Cell) :
-    pack b f (xs ++ ys) = pack b f xs + b^xs.length * pack b f ys := by
+    pack b f (xs ++ ys) = pack b f xs + b ^ xs.length * pack b f ys := by
   induction xs with
   | nil => simp [pack]
   | cons x xs ih =>
@@ -23,24 +23,18 @@ theorem packed_append (b : Nat) (f : Cell → Nat) (xs ys : List Cell) :
     ac_rfl
 
 theorem packed_lt (b : Nat) (f : Cell → Nat) (small : ∀ x, f x < b) (xs : List Cell) :
-    pack b f xs < b^xs.length := by
+    pack b f xs < b ^ xs.length := by
   induction xs with
   | nil => simp [pack]
   | cons x xs ih =>
     have h := Nat.mul_le_mul_left b ih
     simp only [pack, List.length_cons, Nat.pow_succ, Nat.mul_succ] at *
-    rw [Nat.mul_comm (b^xs.length)]
+    rw [Nat.mul_comm (b ^ xs.length)]
     have := small x
     omega
 
 def ready := pack 2 live
 def data := pack 256 val
-
-theorem ready_lt (xs : List Cell) : ready xs < 2^xs.length :=
-  packed_lt _ _ (by intro a; unfold live; split <;> decide) xs
-
-theorem data_lt (xs : List Cell) : data xs < 256^xs.length :=
-  packed_lt _ _ (fun x => (x.getD 0).toBitVec.isLt) xs
 
 def event (e : Event) : Lift.event :=
   ⟨match e.kind with | .load => .Load | .store => .Store,
@@ -54,14 +48,14 @@ def encode (s : State) : Lift.memory :=
 
 theorem set_eq (len lo n : Nat) (x : BitVec len) :
     Sail.set_slice_int len n lo x =
-      (n : Int) - ((n / 2^lo % 2^len * 2^lo : Nat) : Int) + (x.toNat * 2^lo : Nat) := by
+      (n : Int) - ((n / 2 ^ lo % 2 ^ len * 2 ^ lo : Nat) : Int) + (x.toNat * 2 ^ lo : Nat) := by
   unfold Sail.set_slice_int
-  rw [show (2 : Int)^len = ((2^len : Nat) : Int) by simp]
-  change (n : Int) - ((n >>> lo % 2^len) <<< lo : Nat) + (x.toNat <<< lo : Nat) = _
+  rw [show (2 : Int) ^ len = ((2 ^ len : Nat) : Int) by simp]
+  change (n : Int) - ((n >>> lo % 2 ^ len) <<< lo : Nat) + (x.toNat <<< lo : Nat) = _
   rw [Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.shiftLeft_eq]
 
 theorem get_eq (len lo n : Nat) :
-    (Sail.get_slice_int len n lo).toNat = n % 2^(lo+len+1) / 2^lo % 2^len := by
+    (Sail.get_slice_int len n lo).toNat = n % 2 ^ (lo + len + 1) / 2 ^ lo % 2 ^ len := by
   simp [Sail.get_slice_int, BitVec.extractLsb'_toNat,
     Nat.shiftRight_eq_div_pow]
 
@@ -86,23 +80,28 @@ private theorem cells_inj (xs ys : List Cell) (len : xs.length = ys.length)
         exact UInt8.toNat_inj.mp b
       rw [eq, ih ys (by simpa using len) (by omega) (by omega)]
 
-def normalize (e : Lift.event) : Event :=
+/-- Restore chronological order without narrowing any field. -/
+def log (m : Lift.memory) := m.events.reverse
+
+theorem log_eq (s : State) : log (encode s) = s.events.toList.map event := by
+  simp [log, encode, ← List.map_reverse]
+
+-- A left inverse used only on the image of event.
+private def normalize (e : Lift.event) : Event :=
   ⟨match e.kind with | .Load => .load | .Store => .store,
    match e.tag with | .Buffer => .buffer | .Result => .result | _ => .scratch,
    e.addr.toNat, e.width.toNat, e.value.toNat⟩
 
-def log (m : Lift.memory) : List Event := m.events.reverse.map normalize
-
-theorem log_eq (s : State) : log (encode s) = s.events.toList := by
+private theorem recover (s : State) : (log (encode s)).map normalize = s.events.toList := by
   have inv : normalize ∘ event = id := by
     funext e
     obtain ⟨k, tag, a, n, v⟩ := e
     cases k <;> cases tag <;> rfl
-  simp [log, encode, ← List.map_reverse, inv]
+  simp [log_eq, inv]
 
 theorem encode_inj {s t : State} (h : encode s = encode t) : s = t := by
-  have events := congrArg log h
-  simp only [log_eq] at events
+  have events := congrArg (fun m => (log m).map normalize) h
+  simp only [recover] at events
   have eq := h
   simp only [encode, Lift.memory.mk.injEq, Int.ofNat_inj] at eq
   have bytes := cells_inj _ _ eq.2.1 eq.2.2.1 eq.2.2.2.1
@@ -130,7 +129,7 @@ theorem write_window (xs : Array Cell) (a n v : Nat) (pre old post : List Cell)
     have first := ih old.dropLast (old.getLast ne :: post) (by simp [ho]) (by simpa using h)
     simp only [write, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil,
       Array.toList_setIfInBounds]
-    change (write xs a n v).toList.set (a+n) _ = _
+    change (write xs a n v).toList.set (a + n) _ = _
     rw [first, List.set_append]
     simp [hp, patch, List.range_succ]
 

@@ -4,8 +4,8 @@ namespace ShortSail
 
 private theorem read_digit (bits a : Nat) (f : Cell → Nat) (pre post : List Cell) (c : Cell)
     (hb : bits = 1 ∨ bits = 8) (ha : a = 16 ∨ a = 17) (hp : pre.length = a)
-    (small : ∀ c, f c < 2^bits) :
-    (Sail.get_slice_int bits (pack (2^bits) f (pre ++ c :: post)) (a * bits)).toNat = f c := by
+    (small : ∀ c, f c < 2 ^ bits) :
+    (Sail.get_slice_int bits (pack (2 ^ bits) f (pre ++ c :: post)) (a * bits)).toNat = f c := by
   rw [get_eq, packed_append, pack, hp]
   have bounds := packed_lt _ f small pre
   rw [hp] at bounds
@@ -15,9 +15,9 @@ private theorem read_digit (bits a : Nat) (f : Cell → Nat) (pre post : List Ce
 private theorem write_digits (bits a n : Nat) (f : Cell → Nat) (pre old fresh post : List Cell)
     (hb : bits = 1 ∨ bits = 8) (ha : (a = 16 ∨ a = 17) ∧ n = 1 ∨ a = 32 ∧ n = 8)
     (hp : pre.length = a) (ho : old.length = n) (hf : fresh.length = n)
-    (small : ∀ c, f c < 2^bits) (v : BitVec (n * bits)) (hv : pack (2^bits) f fresh = v.toNat) :
-    Sail.set_slice_int (n * bits) (pack (2^bits) f (pre ++ old ++ post)) (a * bits) v =
-      (pack (2^bits) f (pre ++ fresh ++ post) : Nat) := by
+    (small : ∀ c, f c < 2 ^ bits) (v : BitVec (n * bits)) (hv : pack (2 ^ bits) f fresh = v.toNat) :
+    Sail.set_slice_int (n * bits) (pack (2 ^ bits) f (pre ++ old ++ post)) (a * bits) v =
+      (pack (2 ^ bits) f (pre ++ fresh ++ post) : Nat) := by
   rw [set_eq]
   simp only [List.append_assoc, packed_append, hp, ho, hf, hv]
   have bounds := packed_lt _ f small pre
@@ -26,13 +26,13 @@ private theorem write_digits (bits a n : Nat) (f : Cell → Nat) (pre old fresh 
   rw [ho] at mid
   rcases hb with rfl | rfl <;> rcases ha with ⟨rfl | rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> omega
 
-private theorem tiny (c : Cell) : live c < 2^1 := by unfold live; split <;> decide
-private theorem byte (c : Cell) : val c < 2^8 := (c.getD 0).toBitVec.isLt
+private theorem tiny (c : Cell) : live c < 2 ^ 1 := by unfold live; split <;> decide
+private theorem byte (c : Cell) : val c < 2 ^ 8 := (c.getD 0).toBitVec.isLt
 
 theorem slices_read (xs : Array Cell) (a : Nat) (ha : a = 16 ∨ a = 17) (v : UInt8)
     (h : xs[a]? = some (some v)) :
     Sail.get_slice_int 1 (ready xs.toList) a = 1#1 ∧
-    Sail.get_slice_int 8 (data xs.toList) (a*8) = v.toBitVec := by
+    Sail.get_slice_int 8 (data xs.toList) (a * 8) = v.toBitVec := by
   have h' : xs.toList[a]? = some (some v) := by simpa using h
   obtain ⟨pre, old, post, hp, ho, eq⟩ := window xs.toList a 1 (by
     obtain ⟨ok, _⟩ := List.getElem?_eq_some_iff.mp h'
@@ -49,21 +49,21 @@ theorem slices_read (xs : Array Cell) (a : Nat) (ha : a = 16 ∨ a = 17) (v : UI
     exact read_digit 8 a val pre post (some v) (.inr rfl) ha hp byte
 
 private theorem patch_ready (n v : Nat) (h : n = 1 ∨ n = 8) :
-    ready (patch v n) = 2^n - 1 := by
+    ready (patch v n) = 2 ^ n - 1 := by
   rcases h with rfl | rfl <;> simp [patch, List.range_succ, ready, pack, live]
 
 private theorem patch_data (n v : Nat) (h : n = 1 ∨ n = 8) :
-    data (patch v n) = v % 2^(8*n) := by
+    data (patch v n) = v % 2 ^ (8 * n) := by
   rcases h with rfl | rfl <;> simp [patch, List.range_succ, data, pack, val]
   omega
 
 def span (a n : Nat) : Prop := (a = 16 ∨ a = 17) ∧ n = 1 ∨ a = 32 ∧ n = 8
 
-theorem slices_write (xs : Array Cell) (a n v : Nat) (pos : span a n) (fits : a+n ≤ xs.size) :
+theorem slices_write (xs : Array Cell) (a n v : Nat) (pos : span a n) (fits : a + n ≤ xs.size) :
     let ys := write xs a n v
     ys.size = xs.size ∧
-    Sail.set_slice_int n (ready xs.toList) a (BitVec.ofNat n (2^n-1)) = ready ys.toList ∧
-    Sail.set_slice_int (n*8) (data xs.toList) (a*8) (BitVec.ofNat (n*8) v) = data ys.toList := by
+    Sail.set_slice_int n (ready xs.toList) a (BitVec.ofNat n (2 ^ n - 1)) = ready ys.toList ∧
+    Sail.set_slice_int (n * 8) (data xs.toList) (a * 8) (BitVec.ofNat (n * 8) v) = data ys.toList := by
   obtain ⟨pre, old, post, hp, ho, eq⟩ := window xs.toList a n fits
   have upd := write_window xs a n v pre old post hp ho eq
   have hf : (patch v n).length = n := by simp [patch]

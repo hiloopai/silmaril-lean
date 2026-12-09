@@ -1,0 +1,29 @@
+import Order
+import Pair
+
+namespace ShortSail
+
+open Silmaril.Machine.Ghidra.Varint
+
+private def input : Codec.State :=
+  { CodecOracle.witness with events := #[⟨.store, .buffer, 16, 1, 0⟩] }
+
+private def pairOK (x : UInt64) : Bool := Id.run do
+  let .ok (n, t) := Codec.invoke Codec.code .put CodecOracle.layout x input 12 | return false
+  let .ok (a, m) := eval (.put x) (encode input) 12 | return false
+  let .ok (p, u) := Codec.invoke Codec.code .get CodecOracle.layout 0 t 16 | return false
+  let .ok (b, w) := eval .get m 16 | return false
+  return a == n && p == b && m == encode t && w == encode u && log w == u.events.toList.map event &&
+    u.events.back? == some ⟨.store, .result, 32, 8, x.toNat⟩
+
+#guard [0, 1, 126, 127, 128, 129, 255, 256, 16383].all pairOK
+#guard eval (.put 127) (encode input) 4 matches .error (.Exhausted ())
+#guard eval (.put 128) (encode input) 11 matches .error (.Exhausted ())
+#guard eval .get (encode input) 15 matches .error (.Exhausted ())
+#guard eval .get (encode input) 16 matches .ok (2, _)
+#guard eval .get (encode {}) 16 matches .error (.Uninitialized 16)
+#guard Codec.decode (Codec.code.drop 1) matches .error _
+#guard (CodecOracle.invokeOn (CodecOracle.image.set 196 0) (.put 127) input).isNone
+#guard (CodecOracle.invokeOn CodecOracle.image (.put 127) input).isSome
+
+end ShortSail

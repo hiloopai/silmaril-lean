@@ -9,7 +9,8 @@ set_option maxRecDepth 8192
 private theorem zero_sub (a b : BitVec 64) :
     (a - b == 0#64) = decide (a.toNat = b.toNat) := by
   apply Bool.eq_iff_iff.mpr
-  simp only [beq_iff_eq, decide_eq_true_eq, ← BitVec.toNat_inj, BitVec.toNat_sub, show (0#64).toNat = 0 from rfl]
+  simp only [beq_iff_eq, decide_eq_true_eq, ← BitVec.toNat_inj, BitVec.toNat_sub,
+    show (0#64).toNat = 0 from rfl]
   have := a.isLt
   have := b.isLt
   omega
@@ -22,7 +23,7 @@ private theorem narrow (x : BitVec 64) (h : x.toNat < 256) :
 
 theorem put1 (x : UInt64) (hx : x.toNat < 128) (m t : Lift.memory) (k : Nat)
     (w : write_bytes layout m 16 1 x.toBitVec = .Success (0, t)) :
-    run 192 x m (k+5) = .ok (1,t) := by
+    run 192 x m (k + 5) = .ok (1, t) := by
   simp only [run, valid_layout, ↓reduceIte, loop, d192, d196, block_192, block_196, initial]
   simp [zero_sub, Sail.BitVec.toNatInt]
   have small : ¬ ((127 : Int) ≤ x.toNat ∧ ¬ x.toNat = 127) := by omega
@@ -43,7 +44,7 @@ private theorem low (x : UInt64) :
       BitVec.ofNat 64 (x.toNat % 128) := by
   apply BitVec.eq_of_toNat_eq
   simp [Sail.BitVec.truncate, Sail.BitVec.zeroExtend, BitVec.toNat_and]
-  rw [show 127 = 2^7 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  rw [show 127 = 2 ^ 7 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
 private theorem combine (a b : Nat) (hb : b < 128) :
@@ -69,7 +70,7 @@ theorem put2 (x : UInt64) (lo : 128 ≤ x.toNat) (hi : x.toNat < 16384)
     (m t u : Lift.memory) (k : Nat)
     (w₁ : write_bytes layout m 17 1 (BitVec.ofNat 64 (x.toNat % 128)) = .Success (0, t))
     (w₂ : write_bytes layout t 16 1 (BitVec.ofNat 64 (128 + x.toNat / 128)) = .Success (0, u)) :
-    run 192 x m (k+12) = .ok (2,u) := by
+    run 192 x m (k + 12) = .ok (2, u) := by
   have big : (127 : Int) ≤ x.toNat ∧ ¬ x.toNat = 127 := by omega
   have short : ¬ ((16383 : Int) ≤ x.toNat ∧ ¬ x.toNat = 16383) := by omega
   simp only [run, valid_layout, ↓reduceIte, loop, d192, d196, block_192, block_196, initial]
@@ -106,7 +107,7 @@ private theorem pos (a : BitVec 8) (h : a.toNat < 128) :
 theorem get1 (a : BitVec 8) (ha : a.toNat < 128) (m t u : Lift.memory) (k : Nat)
     (r : read_byte layout m 16 = .Success (a, t))
     (w : write_bytes layout t 32 8 (BitVec.ofNat 64 a.toNat) = .Success (0, u)) :
-    run 272 0 m (k+8) = .ok (1,u) := by
+    run 272 0 m (k + 8) = .ok (1, u) := by
   simp only [run, valid_layout, ↓reduceIte, loop, d272, block_272, initial,
     show Sail.BitVec.toNatInt (Sail.get_slice_int 64 layout.buffer 0) = 16 from rfl, r,
     d276, block_276, d279, block_279, d284, block_284, d286, block_286]
@@ -136,7 +137,7 @@ private theorem assemble (a b : BitVec 8) (ha : 128 ≤ a.toNat) (hb : b.toNat <
     have lo := Nat.and_mod_two_pow (a := a.toNat * 128) (b := 16256) (n := 7)
     have hi := Nat.and_div_two_pow (a := a.toNat * 128) (b := 16256) (n := 7)
     simp at lo hi
-    rw [show 127 = 2^7 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod] at hi
+    rw [show 127 = 2 ^ 7 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod] at hi
     omega
   rw [show a.toNat * 128 % 4294967296 % 18446744073709551616 = a.toNat * 128 by omega,
     mask, Nat.mod_eq_of_lt (show b.toNat < 18446744073709551616 by omega),
@@ -147,8 +148,8 @@ theorem get2 (a b : BitVec 8) (ha : 128 ≤ a.toNat) (hb : b.toNat < 128)
     (m t u v : Lift.memory) (k : Nat)
     (r : read_byte layout m 16 = .Success (a, t))
     (r₂ : read_byte layout t 17 = .Success (b, u))
-    (w : write_bytes layout u 32 8 (BitVec.ofNat 64 ((a.toNat-128)*128 + b.toNat)) = .Success (0,v)) :
-    run 272 0 m (k+16) = .ok (2,v) := by
+    (w : write_bytes layout u 32 8 (BitVec.ofNat 64 ((a.toNat - 128) * 128 + b.toNat)) = .Success (0, v)) :
+    run 272 0 m (k + 16) = .ok (2, v) := by
   simp only [run, valid_layout, ↓reduceIte, loop, d272, block_272, initial,
     show Sail.BitVec.toNatInt (Sail.get_slice_int 64 layout.buffer 0) = 16 from rfl, r,
     d276, block_276, d279, block_279, d284, block_284, d286, block_286]

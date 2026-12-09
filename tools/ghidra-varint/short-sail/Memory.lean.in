@@ -20,7 +20,7 @@ private theorem location (s : State) (hs : covered s) (a n : Nat) (p : span a n)
     Codec.region CodecOracle.layout s k a n = .ok (tag n) ∧
     locate layout (encode s) a n = (if n = 1 then .Buffer else .Result) := by
   obtain ⟨base, size⟩ := hs
-  have fits : a+n ≤ s.bytes.size := by unfold span at p; omega
+  have fits : a + n ≤ s.bytes.size := by unfold span at p; omega
   have fitInt : ¬ ((s.bytes.size : Int) < (a : Int) + (n : Int)) := by omega
   rcases p with ⟨rfl | rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
     simp_all [Codec.region, CodecOracle.layout, locate, layout, encode, tag, pure, Except.pure]
@@ -36,15 +36,17 @@ theorem read_pair (s : State) (hs : covered s) (a : Nat) (p : a = 16 ∨ a = 17)
   · unfold read_byte
     change locate layout (encode s) a 1 = .Buffer at sr
     rw [sr]
-    simp [encode, hs.1, Sail.Int.intAbs, show ((a : Int) * 8).toNat = a * 8 by omega, bit, payload, record, readPost, event, Sail.BitVec.toNatInt]
+    simp [encode, hs.1, Sail.Int.intAbs,
+      show ((a : Int) * 8).toNat = a * 8 by omega, bit, payload,
+      record, readPost, event, Sail.BitVec.toNatInt]
 
 theorem write_pair (s : State) (hs : covered s) (a n v : Nat) (p : span a n)
-    (hv : v < 256^n) :
+    (hv : v < 256 ^ n) :
     let t := writePost s a n v
     covered t ∧ Codec.store CodecOracle.layout s a n v = .ok t ∧
     write_bytes layout (encode s) a n (BitVec.ofNat 64 v) = .Success (0, encode t) := by
   obtain ⟨cr, sr⟩ := location s hs a n p .store
-  have fits : a+n ≤ s.bytes.size := by unfold span covered at *; omega
+  have fits : a + n ≤ s.bytes.size := by unfold span covered at *; omega
   obtain ⟨sz, bits, bytes⟩ := slices_write s.bytes a n v p fits
   have widths : n = 1 ∨ n = 8 := by unfold span at p; omega
   refine ⟨⟨hs.1, by simpa [writePost, sz] using hs.2⟩, ?_, ?_⟩
@@ -52,8 +54,8 @@ theorem write_pair (s : State) (hs : covered s) (a n v : Nat) (p : span a n)
       bind, Except.bind, pure, Except.pure]
   · unfold write_bytes
     rw [sr]
-    have bound : v < 2^64 := by rcases widths with rfl | rfl <;> omega
-    have offset : ((a : Int) * 8).toNat = a*8 := by omega
+    have bound : v < 2 ^ 64 := by rcases widths with rfl | rfl <;> omega
+    have offset : ((a : Int) * 8).toNat = a * 8 := by omega
     rcases widths with rfl | rfl <;>
       simp [encode, writePost, tag, event, record, Sail.Int.intAbs, hs.1, sz,
         Sail.BitVec.toNatInt, offset]
