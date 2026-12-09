@@ -2,7 +2,7 @@ module
 
 public import SqliteSession.Database
 public import Silmaril.Machine.SQLite.Session.Savepoint.Defs
-import Std.Internal.Parsec.String
+public import Std.Internal.Parsec.String
 import Silmaril.Machine.SQLite.Tokenizer.Defs
 import Silmaril.Formats.Csv.Typed.Codecs.Hex.Defs
 
@@ -61,26 +61,32 @@ private def scan (frames : Array Frame) (sql body : String) (depth : Nat) :
       let depth := if c == '(' then depth + 1 else if c == ')' then depth - 1 else depth
       scan frames (sql.push c) (body.push c) depth next cs
 
-private def spaces : Parser Unit := discard (many (satisfy isSpace))
-private def symbol (c : Char) : Parser Unit := skipChar c *> spaces
+namespace Lex
 
-private def word : Parser String := do
+public def spaces : Parser Unit := discard (many (satisfy isSpace))
+public def symbol (c : Char) : Parser Unit := skipChar c *> spaces
+
+public def word : Parser String := do
   let first ← satisfy isWordStart
   let rest ← manyChars (satisfy isWordContinue)
   spaces
   return String.singleton first ++ rest
 
-private def kw (name : String) : Parser Unit := attempt do
+public def kw (name : String) : Parser Unit := attempt do
   unless (← word).toLower == name do fail s!"expected {name}"
 
-private def accept (name : String) : Parser Bool :=
+public def accept (name : String) : Parser Bool :=
   (kw name *> pure true) <|> pure false
 
-private def quoted (q : Char) : Parser String := do
+public def quoted (q : Char) : Parser String := do
   skipChar q
   let text ← manyChars (attempt (skipChar q *> pchar q) <|> satisfy (· != q))
   symbol q
   return text
+
+end Lex
+
+open Lex
 
 -- Partition the pinned 3.54.1 keywords by whether they can stand for
 -- Lemon's `nm` at a savepoint (including JOIN_KW and ID fallback). Keep
@@ -111,11 +117,11 @@ private def identifier : Parser String := do
   if keywords.contains name.toLower then fail s!"quote keyword used as a name: {name}"
   return name
 
-private def commaList {α : Type} (p : Parser α) : Parser (List α) := do
+public def Lex.commaList {α : Type} (p : Parser α) : Parser (List α) := do
   let first ← p
   return first :: (← many (symbol ',' *> p)).toList
 
-private def group {α : Type} (p : Parser α) : Parser (List α) :=
+public def Lex.group {α : Type} (p : Parser α) : Parser (List α) :=
   symbol '(' *> commaList p <* symbol ')'
 
 private def column : Parser Column := do
@@ -149,7 +155,7 @@ private def number : Parser Value := do
   if !f.isFinite then fail "nonfinite REAL"
   return .real (if negative && f != 0.0 then -f else f).toBits
 
-private def literal : Parser Value := do
+public def Lex.literal : Parser Value := do
   match ← peek? with
   | some '\'' => return .text (← quoted '\'')
   | some 'x' | some 'X' =>

@@ -1,9 +1,7 @@
 module
 
-public import SqliteSession.Input
+public import SqliteSession.ImmutableSchema
 public import Silmaril.Formats.Sqlite.Record.Defs
-import Silmaril.Formats.Sqlite.Integrity.Model.Defs
-import Init.Data.Float.Model.Float
 
 /-! A logical reader for one immutable database image. Opening reads only
 sqlite_schema. Unsupported objects stay visible there, and selecting one
@@ -105,31 +103,6 @@ private def catalog : Table :=
   ⟨"sqlite_schema", 1, ["type", "name", "tbl_name", "rootpage", "sql"].map
     (fun name => ⟨name, .any, false, false⟩), false⟩
 
-private def declaration (e : Entry) : Except String Table := do
-  let some sql := e.sql | throw "missing CREATE TABLE"
-  let [frame] := (← frames sql).toList | throw "expected one CREATE TABLE"
-  let .create name columns strict ← frame.parse | throw "expected CREATE TABLE"
-  unless name == e.name do throw "catalog name mismatch"
-  unless (columns.map (·.name.toLower)).Nodup do throw "duplicate column name"
-  if columns.any (fun c => ["rowid", "_rowid_", "oid"].contains c.name.toLower) then
-    throw "shadowed rowid"
-  if (columns.filter (·.primary)).length > 1 ||
-      columns.any (fun c => c.primary && c.kind != .integer) then
-    throw "unsupported primary key"
-  return ⟨name, e.root, columns, strict⟩
-
-private def decode (table : Table) (key : Int) (fields : Row) : Except String Row := do
-  unless fields.length == table.columns.length do
-    throw s!"unsupported record width in {table.name} at rowid {key}"
-  (table.columns.zip fields).mapM fun (col, value) => do
-    if col.primary then
-      unless value == .null do throw s!"expected NULL alias slot: {table.name}.{col.name}"
-      return .integer (Int64.ofInt key)
-    if Integrity.Value.isNaN value then return .null
-    if let (.real, .integer i) := (col.kind, value) then
-      return .real (Float.Model.ofInt64 i).toBits
-    return value
-
 /-- SELECT only. Index, trigger and view definitions are metadata. Table SQL
 must be admitted in full before a user root can be opened. -/
 public def query (snapshot : ImmutableSnapshot) (stmt : Statement) : Except String Result := do
@@ -139,10 +112,12 @@ public def query (snapshot : ImmutableSnapshot) (stmt : Statement) : Except Stri
   let some e := snapshot.objects.find? (fun e => e.kind != "trigger" && e.name.toLower == name.toLower)
     | throw s!"no such table: {name}"
   unless e.kind == "table" && e.root != 0 do throw s!"unsupported {e.kind}: {name}"
-  let table ← (declaration e).mapError (fun reason => s!"unsupported table {name}: {reason}")
+  let some sql := e.sql | throw s!"missing CREATE TABLE: {name}"
+  let layout ← (ImmutableSchema.parse e.name e.root sql).mapError fun reason =>
+    s!"unsupported table {name}: {reason}"
   let rows ← (← snapshot.scan.rows e.root).mapM fun (key, fields) => do
-    return (key, ← decode table key fields)
-  selectRows table rows columns test order
+    return (key, ← layout.decode key fields)
+  selectRows layout.table rows columns test order
 
 end ImmutableSnapshot
 end SqliteSession
