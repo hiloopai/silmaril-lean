@@ -1,6 +1,7 @@
 module
 
 import Lean.Data.Json
+public import Silmaril.Formats.Sqlite.File.Operation.Thms
 public import Silmaril.Formats.Sqlite.Integrity.Check.Defs
 public import Silmaril.Formats.Sqlite.Integrity.Decoder.Defs
 
@@ -193,6 +194,38 @@ public structure CheckResult where
   failure? : Option Failure := none
   deriving DecidableEq, Repr
 
+/-- Unsupported diagnostics exposed through the shared operation boundary.
+`gap? = none` is reserved for byte decoding failure before a `Database` exists. -/
+public structure UnsupportedDiagnostic where
+  stage : Stage
+  gap? : Option Gap := none
+  deriving DecidableEq, Repr
+
+/-- Diagnosed corruption exposed through the shared operation boundary. The
+ordinary case carries the checker failure. The internal fallback preserves the
+channel distinction if a malformed `CheckResult` is constructed elsewhere. -/
+public inductive CorruptionDiagnostic where
+  | failure (stage : Stage) (failure : Failure)
+  | malformedResult (stage : Stage)
+  deriving DecidableEq, Repr
+
+/-- Interpret the CLI-independent integrity seam as the shared operation
+`Outcome`, keeping unsupported inputs distinct from diagnosed corruption.
+
+This is an envelope adapter only. It does not assert agreement with
+`Integrated.Operation.report` or with any VACUUM observation; #10257's checker
+continues to own its concrete DDL bootstrap, stage tags and leaf-index
+quick/full coverage. -/
+public def CheckResult.toOutcome (result : CheckResult) :
+    _root_.Silmaril.Formats.Sqlite.File.Operation.Outcome Unit UnsupportedDiagnostic CorruptionDiagnostic :=
+  match result with
+  | { status := .clean, .. } => .ok ()
+  | { status := .unsupported, stage, gap?, .. } => .unsupported ⟨stage, gap?⟩
+  | { status := .invalid, stage, failure?, .. } =>
+    match failure? with
+    | some failure => .invalid (.failure stage failure)
+    | none => .invalid (.malformedResult stage)
+
 private def cleanResult (profile : Profile) : CheckResult :=
   { profile, status := .clean, stage := .logicalCheck }
 
@@ -220,6 +253,11 @@ public def checkDatabase (profile : Profile) (policy : Policy) (interp : Interpr
         | some failure => invalidResult profile .logicalCheck failure
         | none => cleanResult profile
 
+/-- Shared-operation view of `checkDatabase`. -/
+public def checkDatabaseOutcome (profile : Profile) (policy : Policy) (interp : Interpretation)
+    (db : Database) : _root_.Silmaril.Formats.Sqlite.File.Operation.Outcome Unit UnsupportedDiagnostic CorruptionDiagnostic :=
+  (checkDatabase profile policy interp db).toOutcome
+
 /-- Decode bytes, then run `checkDatabase` with an interpretation chosen from
 the decoded database. A decode failure is structural and unsupported. -/
 public def checkBytesWith (profile : Profile) (policy : Policy)
@@ -228,11 +266,24 @@ public def checkBytesWith (profile : Profile) (policy : Policy)
   | none => unsupportedResult profile .decode none
   | some db => checkDatabase profile policy (interpOf db) db
 
+/-- Shared-operation byte-snapshot view of `checkBytesWith`. This is the
+concrete tool-side consumption of `File.Operation.ByteSnapshot`; it does not
+make the library depend on the executable. -/
+public def checkSnapshotWith (profile : Profile) (policy : Policy)
+    (interpOf : Database → Interpretation) (snapshot : _root_.Silmaril.Formats.Sqlite.File.Operation.ByteSnapshot) :
+    _root_.Silmaril.Formats.Sqlite.File.Operation.Outcome Unit UnsupportedDiagnostic CorruptionDiagnostic :=
+  (checkBytesWith profile policy interpOf snapshot.bytes).toOutcome
+
 /-- The concrete CLI instance's default pure checker. It uses the small DDL
 interpretation in this module; callers needing another schema semantics should
 use `checkBytesWith` or `checkDatabase`. -/
 public def checkBytes (profile : Profile) (bytes : Bytes) : CheckResult :=
   checkBytesWith profile {} interpretation bytes
+
+/-- Shared-operation byte-snapshot view of the concrete CLI checker. -/
+public def checkSnapshot (profile : Profile) (snapshot : _root_.Silmaril.Formats.Sqlite.File.Operation.ByteSnapshot) :
+    _root_.Silmaril.Formats.Sqlite.File.Operation.Outcome Unit UnsupportedDiagnostic CorruptionDiagnostic :=
+  checkSnapshotWith profile {} interpretation snapshot
 
 private def gapCode : Gap → String
   | .headerPageCount => "header-page-count"
@@ -365,7 +416,7 @@ private def rejectSidecars (path : System.FilePath) : IO Unit := do
     if ← (System.FilePath.mk (path.toString ++ suffix)).pathExists then
       throw (IO.userError s!"SQLite sidecar present ({path}{suffix}); expected a clean immutable snapshot")
 
-private def readSnapshot (path : System.FilePath) : IO Bytes := do
+private def readSnapshot (path : System.FilePath) : IO _root_.Silmaril.Formats.Sqlite.File.Operation.ByteSnapshot := do
   let canonical ← IO.FS.realPath path
   rejectSidecars path
   rejectSidecars canonical
@@ -378,15 +429,15 @@ private def readSnapshot (path : System.FilePath) : IO Bytes := do
   let after ← canonical.metadata
   unless after.type == .file && after.byteSize == before.byteSize && raw.size == before.byteSize.toNat do
     throw (IO.userError "database snapshot changed while it was being read")
-  pure ⟨raw⟩
+  pure ⟨⟨raw⟩⟩
 
 /-- Run `sqlite_lean integrity-check`. Exit codes from this helper are:
 0 clean, 1 diagnosed invalid, 3 unsupported/inconclusive. Usage and I/O
 exceptions are reported by the top-level CLI wrapper. -/
 public def run (options : Options) : IO UInt32 := do
   let profile := if options.quick then Profile.quick else Profile.full
-  let bytes ← readSnapshot (System.FilePath.mk options.database)
-  let (json, code) := (checkBytes profile bytes).toJsonAndExit
+  let snapshot ← readSnapshot (System.FilePath.mk options.database)
+  let (json, code) := (checkBytes profile snapshot.bytes).toJsonAndExit
   IO.println json.compress
   pure code
 
