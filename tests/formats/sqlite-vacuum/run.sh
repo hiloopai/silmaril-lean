@@ -64,6 +64,25 @@ observe "$lean_out" > "$scratch/lean.obs"
 diff -u "$scratch/source-before.obs" "$scratch/native.obs"
 diff -u "$scratch/native.obs" "$scratch/lean.obs"
 
+lean_inplace="$scratch/lean-inplace.db"
+native_inplace="$scratch/native-inplace.db"
+cp "$src" "$lean_inplace"
+cp "$src" "$native_inplace"
+lean_inplace_before=$(sha256sum "$lean_inplace" | awk '{print $1}')
+native_inplace_before=$(sha256sum "$native_inplace" | awk '{print $1}')
+"$lean_exe" in-place "$lean_inplace" >/dev/null
+"$shell" "$native_inplace" "VACUUM;"
+lean_inplace_after=$(sha256sum "$lean_inplace" | awk '{print $1}')
+native_inplace_after=$(sha256sum "$native_inplace" | awk '{print $1}')
+printf 'lean_inplace_sha256_before=%s\nlean_inplace_sha256_after=%s\nnative_inplace_sha256_before=%s\nnative_inplace_sha256_after=%s\n' \
+  "$lean_inplace_before" "$lean_inplace_after" "$native_inplace_before" "$native_inplace_after" >> "$scratch/source-hashes.txt"
+[[ "$lean_inplace_before" != "$lean_inplace_after" ]] || { echo "Lean in-place fixture was not compacted" >&2; cat "$scratch/source-hashes.txt" >&2; exit 1; }
+[[ "$native_inplace_before" != "$native_inplace_after" ]] || { echo "native in-place fixture was not compacted" >&2; cat "$scratch/source-hashes.txt" >&2; exit 1; }
+observe "$lean_inplace" > "$scratch/lean-inplace.obs"
+observe "$native_inplace" > "$scratch/native-inplace.obs"
+diff -u "$scratch/source-before.obs" "$scratch/native-inplace.obs"
+diff -u "$scratch/native-inplace.obs" "$scratch/lean-inplace.obs"
+
 if "$lean_exe" into "$src" "$lean_out" >"$scratch/overwrite.out" 2>"$scratch/overwrite.err"; then
   echo "non-empty destination overwrite unexpectedly succeeded" >&2
   exit 1
@@ -94,11 +113,12 @@ if "$lean_exe" into "$src" "$scratch/source-link.db" >"$scratch/symlink-alias.ou
 fi
 grep -q "aliases source" "$scratch/symlink-alias.err"
 
-if "$lean_exe" in-place "$src" >"$scratch/inplace.out" 2>"$scratch/inplace.err"; then
-  echo "in-place mode unexpectedly succeeded" >&2
+missing="$scratch/missing.db"
+if "$lean_exe" in-place "$missing" >"$scratch/inplace-missing.out" 2>"$scratch/inplace-missing.err"; then
+  echo "in-place missing source unexpectedly succeeded" >&2
   exit 1
 fi
-grep -q "in-place VACUUM is not implemented" "$scratch/inplace.err"
+grep -q "source database does not exist" "$scratch/inplace-missing.err"
 
 unsupported="$scratch/indexed.db"
 "$shell" "$unsupported" >/dev/null <<'SQL'

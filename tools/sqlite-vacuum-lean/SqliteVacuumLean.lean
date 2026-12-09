@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.Sqlite.Vacuum.Defs
+import SqliteCreate.Session.SnapshotFile
 
 open Silmaril.Formats
 open Silmaril.Formats.Sqlite
@@ -10,6 +11,7 @@ private def usage : String :=
   "sqlite_vacuum_lean check SOURCE\n" ++
   "sqlite_vacuum_lean in-place SOURCE\n\n" ++
   "Native Lean VACUUM slice. INTO creates DEST from SOURCE without mutating SOURCE.\n" ++
+  "In-place rewrites SOURCE only through the landed native file-session replace protocol.\n" ++
   "Existing non-empty destinations are refused. Existing empty destinations require\n" ++
   "--allow-empty-existing. URI filenames, attached schemas, WAL/sidecars, freelists,\n" ++
   "auto_vacuum, indexes, interior pages, overflow and WITHOUT ROWID tables are not\n" ++
@@ -106,12 +108,25 @@ private def runCheck : List String → IO UInt32
       IO.eprintln usage
       return 2
 
+private def runInPlace : List String → IO UInt32
+  | [sourceText] => do
+      let source := System.FilePath.mk sourceText
+      let (some bytes, publish) ← SqliteSession.SnapshotFile.connect source
+        | throw (IO.userError "source database does not exist")
+      let result ← match Vacuum.compactInto ⟨bytes⟩ with
+        | .ok result => pure result
+        | .error error => throw (IO.userError error.message)
+      publish result.bytes.data
+      IO.println s!"vacuum in-place ok: {source} ({result.bytes.length} bytes)"
+      return 0
+  | _ => do
+      IO.eprintln usage
+      return 2
+
 private def run : List String → IO UInt32
   | "into" :: args => runInto args
   | "check" :: args => runCheck args
-  | ["in-place", _] => do
-      IO.eprintln "sqlite_vacuum_lean: in-place VACUUM is not implemented; refusing until a verified replace protocol is available"
-      return 1
+  | "in-place" :: args => runInPlace args
   | _ => do
       IO.eprintln usage
       return 2

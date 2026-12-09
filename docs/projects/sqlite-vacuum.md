@@ -55,8 +55,10 @@ Early handoff / ownership:
   `compactInto_verified`, which states that any successful `compactInto` result
   has equal source and output supported observations. The executable returns
   bytes only after re-decoding the rebuilt image and checking that equality.
-- Dependencies: existing SQLite `File`, `Varint`, and `Record` decoders. The
-  executable does not link or call SQLite; SQLite is used only by
+- Dependencies: existing SQLite `File`, `Varint`, and `Record` decoders. For
+  in-place publication the CLI reuses the landed native file-session boundary in
+  `SqliteCreate.Session.SnapshotFile`; the pure VACUUM module remains separate.
+  The executable does not link or call SQLite; SQLite is used only by
   `tests/formats/sqlite-vacuum/run.sh` as a differential oracle compiled from
   the pinned amalgamation.
 
@@ -71,8 +73,19 @@ sqlite_vacuum_lean in-place SOURCE
 `into` refuses URI filenames, source/destination aliases, sidecars next to the
 source, and non-empty existing destinations. Existing empty destinations are
 only used when `--allow-empty-existing` is present, so the SQLite empty-existing
-case is explicit and not a silent overwrite. `in-place` currently refuses with an
-error pending a verified replace protocol.
+case is explicit and not a silent overwrite.
+
+`in-place` has a single source path and no destination path. It is admitted only
+through `SqliteSession.SnapshotFile.connect`: Linux only; no `..`, colon,
+embedded NUL, staging suffix or sidecar suffix in the path; parent directories
+must be directories without symbolic links; the database itself must be a
+regular one-link file with a packed-profile size. Publication writes
+`SOURCE.sqlite-lean-stage` with `writeNew`, flushes it, reads the staged image
+back, rechecks that the source's exact bytes and mtime still match the opened
+baseline, then renames the staged image over the source. The command reports
+success only after that publication call returns. This is a stale-file guard and
+replace protocol, not a lock, concurrent-writer protocol, fsync/directory-sync
+contract, or crash-recovery guarantee.
 
 ## Admitted database slice
 
@@ -102,7 +115,7 @@ classes and table observations at the boundary checked by
 
 The implementation refuses rather than silently falling back for:
 
-- in-place publication and crash-durable replacement;
+- crash-durable replacement, locking and concurrent-writer publication;
 - freelist-page compaction and root-page renumbering;
 - interior b-trees, overflow chains, indexes and index key order;
 - WAL snapshots, hot-journal recovery, locking/concurrency, open transactions,
@@ -128,7 +141,10 @@ logical boundary and checks:
   (`integrity_check`, `page_size`, `auto_vacuum`, `freelist_count`, schema rows,
   and typed/quoted table rows), compared to both the original source observation
   and the Lean target;
+- executable in-place VACUUM on source copies, including before/after hashes,
+  observed compaction, and logical comparison against pinned SQLite in-place
+  `VACUUM`;
 - refusal of non-empty overwrite, empty-existing without the explicit flag,
-  direct and symlink source/destination aliases, in-place mode, indexed sources,
-  auto-vacuum databases, and source sidecars;
+  direct and symlink source/destination aliases, missing in-place sources,
+  indexed sources, auto-vacuum databases, and source sidecars;
 - the explicit empty-existing destination path with `--allow-empty-existing`.
