@@ -1,0 +1,8 @@
+// i8x16.shuffle with sixteen immediates and i8x16.swizzle.
+#[export = "rev"]
+fn rev(a: v128, b: v128) -> v128 {
+    a.shuffle_i8x16(31, 30, 29, 28, 27, 26, 25, 24, 7, 6, 5, 4, 3, 2, 1, 0, b);
+}
+
+#[export = "swz"]
+fn swz(a: v128, idx: v128) -> v128 { a.swizzle_i8x16(idx); }

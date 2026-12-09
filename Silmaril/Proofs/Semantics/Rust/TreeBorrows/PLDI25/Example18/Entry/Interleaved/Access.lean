@@ -136,7 +136,7 @@ theorem head {program : Program} {referent localBlock : Block} {p : Sparse.Place
       cases rule with
       | pure rule =>
         cases rule with
-        | callPS => contradiction
+        | callPS | casePS | refPS => contradiction
         | letPS result => exact ⟨⟨.entry (.openCall (.pure (.letPS result))), trivial⟩, ⟨rfl, rfl⟩⟩
       | @write _ q original written _ updated size present tree access =>
         have sep : p.location.1 ≠ q.location.1 := fun eq => otherCell (eq.trans support)

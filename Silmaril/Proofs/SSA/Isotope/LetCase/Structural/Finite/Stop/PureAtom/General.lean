@@ -146,6 +146,41 @@ theorem codeEnv_separatedAll {n : Nat} {Δ : BoundCtx (Ty α) n} (hΔ : Atomic �
 
 end Separated
 
+section Inputs
+
+/-- Every atom slot holds an input generator. -/
+@[expose] def InputEnv {n : Nat} {Γ : BoundCtx (Ty α) n} (ρ : BoundEnv (CVal α Φ) Γ) : Prop :=
+  ∀ (i : Fin n) (a : α) (hi : Γ.get i = .base a), ∃ k : Nat,
+    cast (congrArg (CVal α Φ) hi) (ρ i) = (Code.input k : Code Φ)
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem inputEnv_pull {n m : Nat} {β : BoundCtx (Ty α) n} {δ : BoundCtx (Ty α) m}
+    (ren : BoundCtx.Renaming β δ) {tgt : BoundEnv (CVal α Φ) δ} (h : InputEnv tgt) :
+    InputEnv (cpullEnv ren tgt) := by
+  intro i a hi
+  obtain ⟨k, hk⟩ := h (ren.toFun i) a ((ren.typed i).trans hi)
+  refine ⟨k, ?_⟩
+  simp only [cpullEnv, cast_cast]
+  exact hk
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem inputEnv_snoc {n : Nat} {Γ : BoundCtx (Ty α) n} {R : Ty α} (hR : isAtom R = false)
+    {ρ : BoundEnv (CVal α Φ) Γ} (h : InputEnv ρ) (v : CVal α Φ R) : InputEnv (ρ.snoc v) := by
+  intro i a hi
+  cases i using Fin.cases with
+  | zero =>
+    have hR' : R = .base a := hi
+    subst hR'
+    simp [isAtom] at hR
+  | succ i => exact h i a hi
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem codeEnv_inputs {n : Nat} {Δ : BoundCtx (Ty α) n} (hΔ : Atomic Δ) :
+    InputEnv (codeEnv (Φ := Φ) hΔ) :=
+  fun i _ hi => ⟨i.val, PureAtomProofs.codeEnv_var hΔ i hi⟩
+
+end Inputs
+
 private theorem reflect_count (hpa : PureProduct (α := α) (Φ := Φ) pe) :
     ∀ (c : Nat) {n : Nat} {Γ : BoundCtx (Ty α) n}, nonAtoms Γ = c →
     ∀ {t u : Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A),
@@ -177,6 +212,49 @@ private theorem reflect_count (hpa : PureProduct (α := α) (Φ := Φ) pe) :
           exact eq _ (separated_pull _ (exchange_injective _ k)
             (separated_pull _ (up_injective _ (weaken_injective s _) _)
               (separated_snoc hk hρ _)))
+
+private theorem reflect_count_inputs (hpa : PureProduct (α := α) (Φ := Φ) pe) :
+    ∀ (c : Nat) {n : Nat} {Γ : BoundCtx (Ty α) n}, nonAtoms Γ = c →
+    ∀ {t u : Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A),
+      (∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ → InputEnv ρ → crun pe d ρ = crun pe e ρ) →
+        AbortEquiv pe Γ₀ Γ t u A := by
+  intro c
+  induction c using Nat.strong_induction_on with
+  | _ c ih =>
+    intro n Γ hc t u A d e eq
+    by_cases zero : c = 0
+    · have hΔ := atomic_of_nonAtoms (hc.trans zero)
+      exact abortEquiv_of_crun hpa hΔ d e (eq _ (codeEnv_separatedAll hΔ) (codeEnv_inputs hΔ))
+    · cases Γ with
+      | nil => simp [nonAtoms] at hc; omega
+      | @snoc m β B =>
+        obtain ⟨k, hk⟩ := exists_nonAtom (β.snoc B) (by omega)
+        have fewer := nonAtoms_removeSlot (β.snoc B) k hk
+        apply unexchange k
+        apply shape_ext_at _ (d.rename (exchange _ k)).toHasType (e.rename (exchange _ k)).toHasType
+        intro s
+        obtain ⟨dopen⟩ := Derivation.ofHasType (s.open_typed (d.rename (exchange _ k)).toHasType)
+        obtain ⟨eopen⟩ := Derivation.ofHasType (s.open_typed (e.rename (exchange _ k)).toHasType)
+        refine ih (nonAtoms (s.extend (removeSlot (β.snoc B) k)).2) ?_ rfl dopen eopen ?_
+        · rw [nonAtoms_extend]
+          omega
+        · intro ρ hρ hin
+          rw [crun_open_pull hpa s _ dopen, crun_open_pull hpa s _ eopen, crun_rename_pull,
+            crun_rename_pull]
+          exact eq _ (separated_pull _ (exchange_injective _ k)
+            (separated_pull _ (up_injective _ (weaken_injective s _) _)
+              (separated_snoc hk hρ _)))
+            (inputEnv_pull _ (inputEnv_pull _ (inputEnv_snoc hk hin _)))
+
+/-- Equal code-model runs at every separated input environment reflect at
+every bound context: only environments whose atom slots carry pairwise
+distinct input generators are needed. -/
+theorem abortEquiv_of_crun_inputs (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat}
+    {Γ : BoundCtx (Ty α) n} {t u : Tm Empty Φ n} {A : Ty α}
+    (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A)
+    (eq : ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ → InputEnv ρ → crun pe d ρ = crun pe e ρ) :
+    AbortEquiv pe Γ₀ Γ t u A :=
+  reflect_count_inputs hpa _ rfl d e eq
 
 /-- Equal code-model runs at every separated input reflect at every bound
 context: only environments whose atom slots carry pairwise distinct codes are

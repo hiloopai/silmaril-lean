@@ -12,6 +12,41 @@ theorem fresh_block_unique {heap : Sparse.Heap} {a b : Block}
     (ha : FreshBlock heap a) (hb : FreshBlock heap b) : a = b :=
   Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Allocation.fresh_block_unique ha hb
 
+theorem fresh_absent {h : Sparse.Heap} {b : Block} (fresh : FreshBlock h b) (off : Int) :
+    h (b, off) = none :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Allocation.fresh_absent fresh off
+
+theorem fresh_transfer {t s : Sparse.Heap} {b : Block}
+    (domain : ∀ l, (s l).isSome = (t l).isSome) (fresh : FreshBlock s b) : FreshBlock t b :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Allocation.fresh_transfer domain fresh
+
+theorem cell_lookup_other {s : Sparse.State} {b k : Block} {v : Sparse.Scalar}
+    (ne : k ≠ b) : (withCell s b v).blocks k = s.blocks k :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Allocation.cell_lookup_other ne
+
+theorem cell_heap_other {s : Sparse.State} {b : Block} {l : Location} {v : Sparse.Scalar}
+    (ne : l.1 ≠ b) : (withCell s b v).heap l = s.heap l :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Allocation.cell_heap_other ne
+
+/-- An initialized fresh allocation extends a well-formed physical state. -/
+theorem state_with_cell_wf {s : Sparse.State} {b : Block} (wf : Source.StateWF s)
+    (fresh : FreshBlock s.heap b) (value : Sparse.Scalar) : Source.StateWF (withCell s b value) :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Allocation.state_with_cell_wf wf fresh value
+
+/-- An ordinary write to the allocated root keeps its tree and changes the
+selected scalar, independently of the previous byte. -/
+theorem write_cell {program : OpenCall.Program} {s : Sparse.State} {b : Block}
+    (old value : Sparse.Scalar) :
+    Head program (.write (.place (cell s b)) (.val [value])) (withCell s b old)
+      (.val [.poison]) (withCell s b value) [] :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Allocation.write_cell old value
+
+/-- Run the allocation, initialization and result binding of the literal macro. -/
+theorem steps_new_place {program : OpenCall.Program} {s : Sparse.State} {b : Block}
+    (fresh : FreshBlock s.heap b) (wf : Source.StateWF s) (value : Sparse.Scalar) :
+    Source.Steps (Head program) 4 (newPlace value) s (.place (cell s b)) (withCell s b value) :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Allocation.steps_new_place fresh wf value
+
 /-- Derive the common fresh one-scalar cell and execute the four literal
 `new_place` reductions on each side. The initialized pointer cell, private
 view, related well-formed states and retained referent/call facts are results. -/

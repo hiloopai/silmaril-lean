@@ -1,0 +1,198 @@
+title = "Custom descriptors"
+scope = "The custom-descriptors proposal behind -X custom-descriptors or #![feature]: exact reference types, exact imports, descriptor/describes struct clauses and the descriptor instructions; the feature gate and the descriptor well-formedness rules."
+
+[[case]]
+file = "descriptor-pair.wax"
+expect = "accept"
+args = ["-X", "custom-descriptors"]
+features = "custom-descriptors"
+wat_features = ["custom-descriptors"]
+covers = ["descriptor", "describes", "struct-new-desc", "ref-get-desc", "feature-flag"]
+note = "A reciprocal descriptor pair with descriptor allocation and readback validates with the proposal enabled."
+
+[[case]]
+file = "descriptor-init.wax"
+expect = "accept"
+args = ["-X", "custom-descriptors"]
+features = "custom-descriptors"
+wat_features = ["custom-descriptors"]
+covers = ["struct-new-desc", "definite-init", "local-tee", "declaration-order"]
+note = "Fields run in declaration order. The descriptor reads a local initialized by the first field and initializes another for the next allocation."
+
+[[case]]
+file = "descriptor-init-too-late.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["struct-new-desc", "definite-init", "local-tee"]
+error = "The local variable 'k' has not been initialized."
+note = "A write in the descriptor is too late to initialize a field's read."
+
+[[case]]
+file = "feature-attribute.wax"
+expect = "accept"
+features = "custom-descriptors"
+wat_features = ["custom-descriptors"]
+covers = ["feature-attribute", "descriptor", "ref-get-desc"]
+note = "The #![feature] inner attribute alone enables the proposal (no -X)."
+
+[[case]]
+file = "feature-both.wax"
+expect = "accept"
+args = ["-X", "custom-descriptors"]
+features = "custom-descriptors"
+wat_features = ["custom-descriptors"]
+covers = ["feature-attribute", "feature-flag", "exact-ref"]
+note = "A declared feature and the same -X flag are unioned."
+
+[[case]]
+file = "exact-refs.wax"
+expect = "accept"
+args = ["-X", "custom-descriptors"]
+features = "custom-descriptors"
+wat_features = ["custom-descriptors"]
+covers = ["exact-ref", "exact-nullable", "ref-test-exact", "ref-cast-exact", "subtyping"]
+note = "Exact references in signatures, ref.test/ref.cast to exact types, and exact-to-plain widening."
+
+[[case]]
+file = "descriptor-casts.wax"
+expect = "accept"
+args = ["-X", "custom-descriptors"]
+features = "custom-descriptors"
+wat_features = ["custom-descriptors"]
+covers = ["ref-cast-desc-eq", "struct-new-default-desc", "br-on-cast-desc-eq", "br-on-cast-desc-eq-fail", "ref-get-desc"]
+note = "Every descriptor instruction form, including the nullable cast and both branch forms."
+
+[[case]]
+file = "descriptor-subtypes.wax"
+expect = "accept"
+args = ["-X", "custom-descriptors"]
+features = "custom-descriptors"
+wat_features = ["custom-descriptors"]
+covers = ["descriptor", "subtyping", "open-type"]
+note = "Parallel subtype hierarchies of described types and their descriptors."
+
+[[case]]
+file = "exact-imports.wax"
+expect = "accept"
+args = ["-X", "custom-descriptors"]
+features = "custom-descriptors"
+wat_features = ["custom-descriptors"]
+covers = ["exact-import", "exact-ref", "ref-func"]
+note = "Exact function imports by named type and inline signature, next to a plain import."
+
+[[case]]
+file = "gate-exact.wax"
+expect = "reject"
+covers = ["feature-gate", "exact-ref"]
+error = "This uses the custom-descriptors feature, which is not enabled"
+note = "An exact reference without the feature is rejected."
+
+[[case]]
+file = "gate-descriptor.wax"
+expect = "reject"
+covers = ["feature-gate", "descriptor"]
+error = "This uses the custom-descriptors feature, which is not enabled"
+note = "A descriptor clause without the feature is rejected."
+
+[[case]]
+file = "feature-off-conflict.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors=off"]
+covers = ["feature-attribute", "feature-flag"]
+error = "This module requires the custom-descriptors feature, which is disabled on the command line"
+note = "Explicitly disabling a feature the module declares is an error."
+
+[[case]]
+file = "feature-unknown.wax"
+expect = "reject"
+covers = ["feature-attribute"]
+error = "Unknown feature 'custom-descriptor'."
+note = "A misspelt feature name is rejected."
+
+[[case]]
+file = "not-reciprocal.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["descriptor", "describes", "reciprocity"]
+error = "The descriptor of this type does not describe it back."
+note = "A descriptor that describes a different type is rejected."
+
+[[case]]
+file = "shared-descriptor.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["descriptor", "reciprocity"]
+error = "The descriptor of this type does not describe it back."
+note = "A second type naming an already-used descriptor is rejected."
+
+[[case]]
+file = "separate-rec.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["descriptor", "rec-group"]
+error = "The type 'obj_desc' is not bound."
+note = "Outside one rec group, the forward reference to the descriptor is unbound."
+
+[[case]]
+file = "descriptor-first.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["descriptor", "declaration-order"]
+error = "A described type must be declared before its descriptor."
+note = "A descriptor declared before its described type is rejected."
+
+[[case]]
+file = "finality-mismatch.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["descriptor", "open-type", "finality"]
+error = "A type and its descriptor must both be 'open', or neither."
+note = "An open described type with a final descriptor is rejected."
+
+[[case]]
+file = "array-described.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["descriptor", "array"]
+error = "A descriptor type must be a struct type."
+note = "An array type cannot have a descriptor."
+
+[[case]]
+file = "exact-abstract.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["exact-ref", "abstract-heap-type"]
+error = "Only a concrete type can be exact."
+note = "&!any is rejected."
+
+[[case]]
+file = "inexact-descriptor-arg.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["struct-new-desc", "exact-ref"]
+error = "Type mismatch: this produces a value of type '(ref $obj_desc)', but type '(ref null (exact $obj_desc))' is expected."
+note = "A non-exact descriptor reference cannot allocate."
+
+[[case]]
+file = "alloc-without-descriptor.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["descriptor", "struct-new"]
+error = "A type with a descriptor must be allocated with a descriptor"
+note = "Plain struct.new of a described type is rejected."
+
+[[case]]
+file = "exact-invariant.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["exact-ref", "subtyping"]
+error = "This expression has type '&!sub' but is expected to have type '&!point'."
+note = "Exact references to distinct types are unrelated."
+
+[[case]]
+file = "inexact-import.wax"
+expect = "reject"
+args = ["-X", "custom-descriptors"]
+covers = ["exact-import", "exact-ref", "ref-func"]
+error = "but is expected to have type '&!ft'."
+note = "A reference to a plain import is not exact."

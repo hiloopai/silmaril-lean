@@ -39,6 +39,10 @@ theorem evaluate_partrec : Partrec TableCode.evaluate :=
 theorem evaluate_dom (p : TableCode) : p.evaluate.Dom ↔ p.Halts :=
   Proofs.evaluate_dom p
 
+/-- Blank-start halting is the existence of a finite blocked run prefix. -/
+theorem halts_iff_blocked (p : TableCode) : p.Halts ↔ ∃ n, p.runFrom (init 0 []) n = none :=
+  Proofs.halts_iff_blocked p
+
 theorem halts_re : REPred TableCode.Halts :=
   evaluate_partrec.dom_re.of_eq evaluate_dom
 

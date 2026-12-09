@@ -1,0 +1,38 @@
+fn r01() -> i32 { do { do { unreachable; } } }
+fn r02() -> i32 { do i32 { do { unreachable; } } }
+fn r03() -> i32 { 'l: do i32 { do { br 'l 1; } } }
+fn r04() -> f32 { do f32 { do { 1; } } }
+fn r05() -> f32 { do { do { 1; } } }
+fn r06() -> i32 { let x: i32 = do { do { unreachable; } }; x; }
+fn r07() -> i32 { do i32 { do { return 1; } } }
+fn r08() -> i32 { do i32 { loop { } } }
+fn r09() -> i32 { do i32 { loop { unreachable; } } }
+fn r10(k: i32) -> i32 { do i32 { if k { unreachable; } else { unreachable; } } }
+fn r11() -> f32 { 'l: do f32 { do { br 'l 1; } } }
+fn r12() -> i32 { do { do { do { unreachable; } } } }
+fn r13() -> f32 { do f32 { do { unreachable; 1; } } }
+fn r14() -> f32 { let y: f32 = do f32 { do { 1; } }; y; }
+fn r15(k: i32) -> f32 { do f32 { if k { 1; } else { 2; } } }
+fn r16() -> f32 { loop { do { 1; } } }
+fn r17(k: i32) -> i32 { if k { do { do { unreachable; } } } else { 1; } }
+fn r18() -> f32 { 'l: do { do { br 'l 1; } } }
+fn r19() -> f32 { do { 'l: do { br 'l 1; } } }
+fn r20() -> f32 { do f32 { try { 1; } catch [] } }
+fn r21() -> i32 { do i32 { try { throw c(); } catch [] } }
+fn r22() -> f32 { do f32 { try_legacy { 1; } catch { _ => { 2.5; } } } }
+fn r23() -> f32 { loop f32 { do { 1; } } }
+fn r24() -> f32 { do f32 { 'l: do { br 'l 1.5; } } }
+fn r25() -> f32 { do f32 { 1; do (i32) -> i32 { _; } } }
+fn r26() -> f32 { 1; do (i32) -> i32 { _; } }
+fn r27(k: i32) -> f32 { 'o: do f32 { 'i: do { if k { br 'i 1; } 2; } } }
+fn r28(k: i32) -> f32 { 'o: do f32 { do { if k { br 'o 1; } 2; } } }
+fn r29() -> f32 { do f32 { loop { 1; } } }
+fn r30(k: i32) -> i64 { do i64 { 'l: loop { if k { br 'l; } 7; } } }
+fn r31() -> i64 { do i64 { do { 1; } } }
+fn r32() -> i32 { do () -> (i32, i32) { 1; 2; } }
+fn r33() -> i32 { let x: i32 = do () -> (i32, i32) { 1; 2; }; x; }
+fn r34() -> i32 { loop () -> (i32, i32) { 1; 2; } }
+fn r35() -> i32 { do () -> () { } }
+fn r36() -> i32 { let x: i32 = do () -> () { }; x; }
+fn r37() -> i32 { do () -> (i32, i32) { unreachable; } }
+fn r38() -> i32 { 1 + do () -> (i32, i32) { 1; 2; }; }

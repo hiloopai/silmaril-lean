@@ -30,7 +30,7 @@ The requested half-open range is also in file coordinates. Only the requested of
 length need eight-byte alignment. An empty range can sit at either boundary if aligned. -/
 structure WordWindow where
   sourceBase : Nat
-  span : Span.Absolute
+  span : Span
   deriving DecidableEq, Repr
 
 namespace WordWindow
@@ -60,12 +60,16 @@ inductive WordError where
   | outOfBounds
   deriving DecidableEq, Repr
 
-/-- Validate alignment, then both boundaries against the cached buffer extent. -/
-def WordWindow.check (window : WordWindow) (source : KBytes) : Except WordError Unit :=
+/-- Validate alignment, then both boundaries against the logical byte extent. -/
+def WordWindow.checkExtent (window : WordWindow) (length : Nat) : Except WordError Unit :=
   if window.span.start % 8 ≠ 0 then .error (.unalignedOffset window.span.start)
   else if window.span.length % 8 ≠ 0 then .error (.unalignedLength window.span.length)
-  else if window.span.Within ⟨window.sourceBase, source.len⟩ then .ok ()
+  else if window.span.Within ⟨window.sourceBase, length⟩ then .ok ()
   else .error .outOfBounds
+
+/-- Validate against the cached extent of a `KBytes` buffer. -/
+def WordWindow.check (window : WordWindow) (source : KBytes) : Except WordError Unit :=
+  window.checkExtent source.len
 
 namespace WordBytes
 

@@ -1,0 +1,14 @@
+// Open supertypes, subtype declarations (explicit and `..`), and implicit upcasts.
+type shape = open { kind: i32 };
+type circle : shape = { kind: i32, radius: f64 };
+type square : shape = open { .., side: f64 };
+type colored_square : square = { .., rgb: i32 };
+
+fn kind_of(s: &shape) -> i32 { s.kind; }
+
+#[export = "run"]
+fn run() -> i32 {
+    let c = {circle| kind: 1, radius: 2.0};
+    let q = {colored_square| kind: 2, side: 1.0, rgb: 0};
+    kind_of(c) + kind_of(q);
+}

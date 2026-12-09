@@ -1,0 +1,3 @@
+// Unsuffixed `<` is float-only; integer orderings need the s or u suffix.
+#[export = "f"]
+fn f(a: i32, b: i32) -> i32 { a < b; }

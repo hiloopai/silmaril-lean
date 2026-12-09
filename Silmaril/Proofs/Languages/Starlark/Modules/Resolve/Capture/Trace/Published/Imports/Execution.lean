@@ -50,7 +50,7 @@ private theorem consumer_agrees {commands : List Modules.Resolve.Command}
         {caller with runtime := enter consumer.source caller.runtime} out) :
       Modules.Loader.Runs consumer.program (graph producer consumer plan) [] (.initialize 1) caller
         (Modules.Loader.finish 1 consumer.source caller.runtime out) := by
-    apply Modules.Loader.Runs.initialize (by simp [graph]) (by simp) uncached valid
+    apply Modules.Loader.RunsWith.initialize (by simp [graph]) (by simp) uncached valid
     change Modules.Loader.Runs consumer.program (graph producer consumer plan) [1]
       (.commands 1 consumer.source.commands) {caller with runtime := enter consumer.source caller.runtime} out
     rw [code]

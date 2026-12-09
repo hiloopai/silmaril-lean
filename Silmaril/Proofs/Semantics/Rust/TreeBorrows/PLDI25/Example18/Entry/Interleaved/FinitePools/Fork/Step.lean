@@ -23,6 +23,37 @@ theorem empty_step_iff {program : OpenCall.Program} {p p' : Pool} {i : Nat} :
     simpa only [replaceAndAppend, List.map_nil, List.append_nil, Concurrent.Pool.replace] using
       (Step.run (program := program) found ⟨frames, redex, reduct, inp, out, .scheduled head⟩)
 
+private theorem scheduled_no_spawn {program : OpenCall.Program} {e out : Source.Expr}
+    {s s' : Sparse.State} {spawned : List Source.Expr}
+    (head : Entry.Scheduled.Head program e s out s' spawned) : spawned = [] := by
+  rcases head with entry | (publish | base) | load
+  · cases entry with
+    | alloc => rfl
+    | entry head =>
+      cases head with
+      | initCallIS | retagIS => rfl
+      | copyBind head => cases head <;> rfl
+      | openCall head => cases head <;> rfl
+  · cases publish with
+    | letPS => rfl
+    | headImpure rule _ => cases rule <;> rfl
+  · cases base with
+    | letPS => rfl
+    | headImpure rule _ => cases rule <;> rfl
+  · cases load with
+    | derefPS => rfl
+    | copyBind head => cases head <;> rfl
+
+/-- Every nonempty physical spawn label consists of the unique operand of
+a fork head. Evaluation contexts leave the label unchanged. -/
+theorem spawn_singleton {program : OpenCall.Program} {p p' : Pool} {i : Nat}
+    {spawned : List Source.Expr} (step : Step program p i spawned p') (nonempty : spawned ≠ []) :
+    ∃ child, spawned = [child] := by
+  obtain ⟨_, _, _, _, _, _, head⟩ := step
+  cases head with
+  | scheduled head => exact (nonempty (scheduled_no_spawn head)).elim
+  | fork => exact ⟨_, rfl⟩
+
 private theorem fork_head {program : OpenCall.Program} {child out : Source.Expr}
     {s s' : Sparse.State} {spawned : List Source.Expr}
     (head : Head program (.fork child) s out s' spawned) :

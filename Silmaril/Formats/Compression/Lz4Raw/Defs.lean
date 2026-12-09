@@ -126,14 +126,14 @@ def prependReversed (sequences : List MatchSequence) (block : Block) : Block :=
 
 /-- Fuel bounds the number of sequences by the compressed size. Room checks
     precede literal allocation and match expansion. -/
-def readBlock : Nat → Nat → List UInt8 → List MatchSequence → Except Error Block
+def readBlockWith (exact : Bool) : Nat → Nat → List UInt8 → List MatchSequence → Except Error Block
   | 0, _, _, _ | _, _, [], _ => .error .truncated
   | fuel + 1, room, token :: bytes, rev => do
     let (literalLen, afterLength) ← readLength (token.toNat / 16) room bytes
     let (literals, rest) ← takeLiterals literalLen afterLength
     match rest with
     | [] =>
-      if literalLen ≠ room then .error .outputSizeMismatch
+      if exact = true ∧ literalLen ≠ room then .error .outputSizeMismatch
       else if literalLen = 0 ∧ token.toNat ≠ 0 then .error .invalidTail
       else .ok (prependReversed rev (.final literals))
     | [_] => .error .truncated
@@ -142,7 +142,9 @@ def readBlock : Nat → Nat → List UInt8 → List MatchSequence → Except Err
       else do
         let (matchCode, next) ← readLength (token.toNat % 16) (room - literalLen - 4) tail
         let sequence : MatchSequence := ⟨literals, lo.toNat + 256 * hi.toNat, 4 + matchCode⟩
-        readBlock fuel (room - literalLen - sequence.length) next (sequence :: rev)
+        readBlockWith exact fuel (room - literalLen - sequence.length) next (sequence :: rev)
+
+abbrev readBlock := readBlockWith true
 
 def expand (lastMatch : Option Nat) (out : Array UInt8) : Block → Except Error (Array UInt8)
   | .final literals =>
@@ -157,20 +159,36 @@ def expand (lastMatch : Option Nat) (out : Array UInt8) : Block → Except Error
 
 end Internal
 
-/-- Read precisely the supplied block. Syntax parsing accounts for the
-    expected output size, and the expander checks offsets and the tail. -/
-def parse (bounds : Bounds) (input : List UInt8) : Except Error Block :=
+namespace Internal
+
+def parseWith (exact : Bool) (bounds : Bounds) (input : List UInt8) : Except Error Block :=
   if bounds.compressedLimit < bounds.compressedSize then .error .compressedLimit
   else if bounds.outputLimit < bounds.expectedSize then .error .outputLimit
-  else if Internal.hasLength bounds.compressedSize input then
-    Internal.readBlock bounds.compressedSize bounds.expectedSize input []
+  else if hasLength bounds.compressedSize input then
+    readBlockWith exact bounds.compressedSize bounds.expectedSize input []
   else .error .compressedSizeMismatch
 
-/-- Decode exactly one independent block, with empty initial history. -/
-def decode (bounds : Bounds) (input : List UInt8) : Except Error (List UInt8) := do
-  let block ← parse bounds input
-  let out ← Internal.expand none #[] block
+def decodeWith (exact : Bool) (bounds : Bounds) (input : List UInt8) :
+    Except Error (List UInt8) := do
+  let block ← parseWith exact bounds input
+  let out ← expand none #[] block
   return out.toList
+
+end Internal
+
+/-- Read precisely the supplied block, accounting for the expected output size. -/
+def parse (bounds : Bounds) (input : List UInt8) : Except Error Block :=
+  Internal.parseWith true bounds input
+
+/-- Decode exactly one independent block, with empty initial history. -/
+def decode (bounds : Bounds) (input : List UInt8) : Except Error (List UInt8) :=
+  Internal.decodeWith true bounds input
+
+/-- Decode the exact compressed slice under an output cap when the block does
+not declare its own decoded size. Start with empty history. -/
+def decodeBounded (compressedSize outputCap : Nat) (input : List UInt8) :
+    Except Error (List UInt8) :=
+  Internal.decodeWith false ⟨compressedSize, compressedSize, outputCap, outputCap⟩ input
 
 /-- An extended literal or match length after its saturated nibble. -/
 def encodeExtension (extra : Nat) : List UInt8 :=

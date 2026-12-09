@@ -1,0 +1,143 @@
+title = "Lexical structure"
+scope = "Comments (line, block, nested), whitespace and line endings, ASCII identifiers and keyword restrictions, label names, trailing commas, and the #![module = \"...\"] module-name attribute; plus rejection of unterminated comments, stray characters and misused reserved words."
+
+[[case]]
+file = "comments-line-and-block.wax"
+expect = "accept"
+covers = ["line-comment", "block-comment", "comment-at-eof"]
+note = "Line and block comments between tokens, and a final block comment with no trailing newline."
+
+[[case]]
+file = "comments-nested.wax"
+expect = "accept"
+covers = ["block-comment", "nested-comment"]
+note = "Block comments nest; comment markers inside the other comment kind are inert."
+
+[[case]]
+file = "comment-only.wax"
+expect = "accept"
+covers = ["line-comment", "block-comment", "empty-module"]
+note = "A file containing only comments compiles to an empty module."
+wat = "limit: the reference prints an empty module as WAT with no module fields (only comments), which wasm-tools 1.262 parse rejects with 'expected at least one module field'"
+
+[[case]]
+file = "comment-unterminated.wax"
+expect = "reject"
+covers = ["block-comment", "unterminated-comment"]
+note = "A block comment left open to end of file is rejected."
+error = "Malformed comment."
+
+[[case]]
+file = "comment-unterminated-nested.wax"
+expect = "reject"
+covers = ["nested-comment", "unterminated-comment"]
+note = "Closing only the inner comment of a nested pair leaves the outer comment open."
+error = "Malformed comment."
+
+[[case]]
+file = "whitespace-crlf-tabs.wax"
+expect = "accept"
+covers = ["whitespace", "line-endings"]
+note = "Tabs and LF, CR and CRLF line endings separate tokens."
+
+[[case]]
+file = "form-feed.wax"
+expect = "reject"
+covers = ["whitespace", "bad-token"]
+note = "A form feed control character is not whitespace and is reported as an unexpected character."
+error = "Unexpected character"
+
+[[case]]
+file = "trailing-commas.wax"
+expect = "accept"
+covers = ["trailing-comma"]
+note = "Trailing commas in parameter, argument, field, tuple, binding and result lists."
+
+[[case]]
+file = "identifiers-ascii.wax"
+expect = "accept"
+covers = ["identifier", "contextual-keyword"]
+note = "Identifiers with leading underscores, digits, primes and the contextual word switch."
+
+[[case]]
+file = "labels-keyword-names.wax"
+expect = "accept"
+covers = ["label", "keyword-as-label"]
+note = "Keywords such as loop, do and if are valid label names."
+
+[[case]]
+file = "keyword-function-name.wax"
+expect = "reject"
+covers = ["keyword", "reserved-word"]
+note = "A keyword cannot be used as a function name."
+error = "Expecting a function name."
+
+[[case]]
+file = "keyword-local-name.wax"
+expect = "reject"
+covers = ["keyword", "reserved-word"]
+note = "A keyword cannot be used as a local variable name."
+error = "Expecting '(' or a binding name."
+
+[[case]]
+file = "reserved-type-name.wax"
+expect = "reject"
+covers = ["reserved-word", "type-alias"]
+note = "A built-in value type name cannot be rebound as a type alias."
+error = "'i32' is a reserved built-in type name."
+
+[[case]]
+file = "underscore-parameter.wax"
+expect = "reject"
+covers = ["identifier", "hole-token"]
+note = "A lone underscore is the hole token, not an identifier, so it cannot name a parameter."
+error = "Expecting ')' or a function parameter."
+
+[[case]]
+file = "stray-dollar.wax"
+expect = "reject"
+covers = ["bad-token"]
+note = "A WAT-style $name is not Wax syntax; '$' is an unexpected character."
+error = "Unexpected character '$'."
+
+[[case]]
+file = "stray-backtick.wax"
+expect = "reject"
+covers = ["bad-token"]
+note = "A backtick is not a Wax token."
+error = "Unexpected character '`'."
+
+[[case]]
+file = "module-name.wax"
+expect = "accept"
+covers = ["module-name-attribute", "inner-attribute"]
+note = "The #![module] inner attribute names the module."
+
+[[case]]
+file = "module-name-after-field.wax"
+expect = "accept"
+covers = ["module-name-attribute", "inner-attribute"]
+note = "The reference accepts the module-name attribute after a module field, although the guide places it at the top of the file."
+
+[[case]]
+file = "module-name-empty.wax"
+expect = "accept"
+covers = ["module-name-attribute", "empty-name"]
+note = "The reference accepts an empty module name string."
+wat = "limit: the reference prints the empty name as the WAT identifier $\"\", which wasm-tools 1.262 rejects as an empty identifier"
+wat_self = "limit: the reference's own WAT parser rejects the $\"\" it printed (An identifier cannot be the empty string)"
+wat_sugar = "limit: the reference prints (module $\"\") and its own WAT parser rejects the empty identifier"
+
+[[case]]
+file = "module-name-duplicate.wax"
+expect = "reject"
+covers = ["module-name-attribute"]
+note = "A module may carry at most one name attribute."
+error = "A module can have at most one name annotation."
+
+[[case]]
+file = "module-name-not-string.wax"
+expect = "reject"
+covers = ["module-name-attribute"]
+note = "The module name attribute value must be a string."
+error = "The module annotation expects a string."

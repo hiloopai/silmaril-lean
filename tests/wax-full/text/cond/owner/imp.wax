@@ -1,0 +1,5 @@
+fn d() {}
+#[if(p)]
+{ import "env" { fn log(x: i32); } }
+#[export = "f"]
+fn f() { #[if(p)] { log(1); } }

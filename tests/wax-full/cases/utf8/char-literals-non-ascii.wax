@@ -1,0 +1,9 @@
+// Character literals of 2-, 3- and 4-byte UTF-8 characters and \u{...} escapes are i32 code points.
+#[export = "two"] fn two() -> i32 { 'é'; }
+#[export = "three"] fn three() -> i32 { '€'; }
+#[export = "four"] fn four() -> i32 { '😀'; }
+#[export = "esc"] fn esc() -> i32 { '\u{1F600}'; }
+#[export = "esc_short"] fn esc_short() -> i32 { '\u{e9}'; }
+#[export = "esc_zero"] fn esc_zero() -> i32 { '\u{0}'; }
+#[export = "esc_max"] fn esc_max() -> i32 { '\u{10_FFFF}'; }
+#[export = "esc_bmp_end"] fn esc_bmp_end() -> i32 { '\u{FFFD}'; }

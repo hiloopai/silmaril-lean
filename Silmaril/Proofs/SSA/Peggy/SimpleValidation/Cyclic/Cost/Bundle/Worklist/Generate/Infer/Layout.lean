@@ -7,6 +7,7 @@ public section
 namespace Silmaril.Proofs.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Infer
 
 open Silmaril.SSA.PEG
+open Silmaril.SSA.Peggy.EPEG (Classes)
 open Silmaril.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate
 open Silmaril.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Infer
 
@@ -58,5 +59,54 @@ theorem duplicateAt_exists (retained : site.1 ∈ rows) :
   rw [List.findSome?_isSome_iff]
   change (rows ++ [leaf])[i.val] = site.1 at same
   exact ⟨i, List.mem_finRange i, by simp [shared, same]⟩
+
+variable [DecidableEq Data]
+variable {classes : Classes n} {layout : Multi.Layout g} {prior : List (Fin n)}
+
+theorem copyAt_iff : copyAt classes rows prior leaf site = some layout ↔
+    duplicateAt g rows leaf site = some layout ∧ site.1 ≠ leaf ∧
+      dependenciesReady classes layout prior leaf = true := by
+  simp only [copyAt, Option.bind_eq_some_iff, Option.ite_none_right_eq_some, Option.some.injEq]
+  constructor
+  · rintro ⟨_, hit, ready, rfl⟩
+    exact ⟨hit, ready⟩
+  · intro ⟨hit, ready⟩
+    exact ⟨layout, hit, ready, rfl⟩
+
+theorem copyOperand_resolves (copied : copyAt classes rows prior leaf site = some layout)
+    {assignment : List layout.Binding} (valid : Multi.ValidAssignment classes layout assignment)
+    {i : Fin layout.size} (rep : layout.rep i = leaf)
+    (slot : Fin (g.node (layout.rep i)).inputs.length) :
+    let required := (g.node (layout.rep i)).arg slot
+    ∃ ref, Multi.resolve classes layout assignment i slot.val required = some ref ∧
+      layout.rep ref.id = required.id ∧ required.id ∈ prior := by
+  obtain ⟨found, apart, ready⟩ := copyAt_iff.mp copied
+  obtain ⟨_, _, port, vary, consumer, _⟩ := duplicateAt_spec found
+  have defaults : Multi.addressAt layout assignment i slot.val = none := by
+    apply List.findSome?_eq_none_iff.mpr
+    intro binding listed
+    have key : binding.1 = port := by
+      have present := List.mem_map_of_mem (f := Prod.fst) listed
+      rw [valid.2.1, vary, List.mem_singleton] at present
+      exact present
+    have different : i ≠ binding.1.1 := by
+      rw [key]
+      intro same
+      exact apart (consumer.symm.trans (congrArg layout.rep same.symm |>.trans rep))
+    simp [different]
+  let required := (g.node (layout.rep i)).arg slot
+  have checks := List.all_eq_true.mp (show dependenciesReady classes layout prior (layout.rep i) = true from
+    rep.symm ▸ ready) slot (List.mem_finRange slot)
+  change (prior.contains required.id &&
+    ((bindFirst classes layout.skeleton required).map fun ref => layout.rep ref.id) == some required.id) = true
+    at checks
+  have ⟨inScope, exactAddr⟩ := Bool.and_eq_true_iff.mp checks
+  cases hit : bindFirst classes layout.skeleton required with
+  | none => simp [hit] at exactAddr
+  | some ref =>
+    refine ⟨ref, ?_, ?_, List.contains_iff_mem.mp inScope⟩
+    · rw [Multi.resolve, defaults]
+      exact hit
+    · simpa [hit] using exactAddr
 
 end Silmaril.Proofs.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Infer

@@ -1,0 +1,13 @@
+const big = 5_000_000_000;
+const f = 3.14;
+const hf: f32 = 0x1.5p10;
+const ninf: f64 = -inf;
+const qnan: f32 = nan;
+const pnan: f64 = nan:0x4;
+const ch = '\u{1F600}';
+const mx: i32 = 0xFFFF_FFFF;
+#[export = "arith"]
+fn arith(a: i64, b: i64) -> i64 {
+    let c = a * b + 3 - (a /s 2) %s 1;
+    c;
+}

@@ -1,0 +1,4 @@
+// Non-ASCII text in a string literal is stored as its UTF-8 bytes; \u{...} escapes encode to UTF-8.
+type bytes = [mut i8];
+#[export = "s"] fn s() -> &bytes { "é€😀"; }
+#[export = "t"] fn t() -> &bytes { "\u{E9}\u{20AC}\u{1F600}"; }

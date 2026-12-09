@@ -27,9 +27,9 @@ open Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.Read.Scoped (chec
 open Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.Read.Body (dispatch bind_head dispatch_head)
 open Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Scheduled.Adequacy (append_steps)
 
-private theorem push_run {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {depth : Bool}
+private theorem push_run {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop}
     {scopes : List Scope} {node : ScopeSite} {todo : List ScopeSite} {t s : Sparse.State}
-    (programs : ProgramsAt m plan reads depth) (before : Frame m plan reads scopes (node :: todo) t s) :
+    (programs : ScopePrograms m plan reads) (before : Frame m plan reads scopes (node :: todo) t s) :
     let top := node.site.fresh s
     LocalSteps (Scheduled.Step m.targetProgram) 5
       (.inl (Source.fill (frames scopes m.restFT) (body (node :: todo)))) t
@@ -57,9 +57,9 @@ private theorem push_run {m : Model} {plan : List ScopeSite} {reads : Sparse.Pla
   exact ⟨.cons opened (.cons bound (.cons invoked (.cons retagged (.cons discard .refl)))),
     after_retag programs.readSite before held⟩
 
-theorem open_plan {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {depth : Bool}
+theorem open_plan_using {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop}
     {scopes : List Scope} {todo : List ScopeSite} {t s : Sparse.State}
-    (programs : ProgramsAt m plan reads depth) (before : Frame m plan reads scopes todo t s)
+    (programs : ScopePrograms m plan reads) (before : Frame m plan reads scopes todo t s)
     {p : Sparse.Place} (permit : StablePermit p t) (apart : Away plan p) (peer : Thread) :
     ∃ live t' s', live.length = scopes.length + todo.length ∧
       Frame m plan reads live [] t' s' ∧ StablePermit p t' ∧
@@ -128,7 +128,7 @@ theorem close_plan {m : Model} {plan : List ScopeSite} {reads : Sparse.Place →
       omega
     exact ⟨restored, schedule ▸ all⟩
 
-theorem dispatch_f {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {depth : Bool} (programs : ProgramsAt m plan reads depth)
+theorem dispatch_f_using {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} (programs : ScopePrograms m plan reads)
     (t : Sparse.State) :
     Scheduled.Step m.targetProgram t (seq (OpenCall.callExpr "f" m.argFT) m.restFT)
       (.inl (Source.fill (frames [] m.restFT) (body plan))) t := by
@@ -136,5 +136,23 @@ theorem dispatch_f {m : Model} {plan : List ScopeSite} {reads : Sparse.Place →
   have first := dispatch_head (s := t) (arg := m.argFT) installed
   rw [applies] at first
   exact (checked [.letRhs none m.restFT] first).1
+
+theorem open_plan {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {depth : Bool}
+    {scopes : List Scope} {todo : List ScopeSite} {t s : Sparse.State}
+    (programs : ProgramsAt m plan reads depth) (before : Frame m plan reads scopes todo t s)
+    {p : Sparse.Place} (permit : StablePermit p t) (apart : Away plan p) (peer : Thread) :
+    ∃ live t' s', live.length = scopes.length + todo.length ∧
+      Frame m plan reads live [] t' s' ∧ StablePermit p t' ∧
+      PoolSteps (Scheduled.Step m.targetProgram)
+        (pool (.inl (Source.fill (frames scopes m.restFT) (body todo)), t) [peer])
+        (List.replicate (todo.length * 5) 0)
+        (pool (.inl (Source.fill (frames live m.restFT) (body [])), t') [peer]) :=
+  open_plan_using programs.scopes before permit apart peer
+
+theorem dispatch_f {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {depth : Bool} (programs : ProgramsAt m plan reads depth)
+    (t : Sparse.State) :
+    Scheduled.Step m.targetProgram t (seq (OpenCall.callExpr "f" m.argFT) m.restFT)
+      (.inl (Source.fill (frames [] m.restFT) (body plan))) t :=
+  dispatch_f_using programs.scopes t
 
 end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.CPS

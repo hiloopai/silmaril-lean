@@ -1,0 +1,5 @@
+// A raw line break inside a string literal is rejected.
+type chars = [i8];
+#[export = "f"]
+fn f() -> &chars { chars # "a
+b"; }

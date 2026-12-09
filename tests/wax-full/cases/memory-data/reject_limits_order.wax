@@ -1,0 +1,2 @@
+// Rejects a memory whose maximum is below its minimum.
+memory m: i32 [2, 1];

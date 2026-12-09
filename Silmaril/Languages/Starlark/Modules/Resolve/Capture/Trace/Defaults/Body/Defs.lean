@@ -160,7 +160,7 @@ structure Plan (globals : List String) (definition : Definition) (enclosing : Li
 @[expose] def Plan.declaration {globals : List String} {definition : Definition} {enclosing : List String}
     (plan : Plan globals definition enclosing)
     (codes : List Lowering.Expr) : Declaration :=
-  ⟨definition.parameters.signature codes, plan.locals.map fileSlot, plan.free, plan.code⟩
+  ⟨definition.parameters.signature codes, plan.locals.map fileSlot, plan.free, plan.code, some definition.name, false⟩
 
 structure Admitted (globals : List String) (definition : Definition) : Prop where
   defaults : ∀ item ∈ definition.parameters.optional, Trace.Initializer globals item.2

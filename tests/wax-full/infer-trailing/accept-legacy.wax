@@ -1,0 +1,4 @@
+tag c();
+fn l1() -> f32 { let y = try_legacy { 1; } catch { _ => { 2.5 as f32; } }; y; }
+fn l2() -> f32 { let y = try_legacy { throw c(); } catch { _ => { do { 2.5 as f32; } } }; y; }
+fn l3() -> i32 { let y = try_legacy { do { 1; } } catch { _ => { 2; } }; y; }

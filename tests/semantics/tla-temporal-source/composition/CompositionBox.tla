@@ -1,0 +1,4 @@
+---- MODULE CompositionBox ----
+VARIABLE x
+Bad == []((x' = TRUE) \cdot (x' = x))
+====

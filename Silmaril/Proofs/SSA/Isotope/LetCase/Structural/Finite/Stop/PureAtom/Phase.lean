@@ -97,6 +97,8 @@ private theorem env_snoc_eta {n : Nat} {Γ : BoundCtx (Ty α) n} {X : Ty α}
   | _, _, .leaf => True
   | _, _, .node f _ _ l r => rk f ≤ d ∧ NodesLe d l ∧ NodesLe d r
   | _, _, .req _ _ t => NodesLe d t
+  | _, _, .pair _ _ _ t => NodesLe d t
+  | _, _, .sum _ _ _ l r => NodesLe d l ∧ NodesLe d r
 
 /-- Reflection of two `ok` residuals below any distinct path whose pins have
 rank at most `d`. -/
@@ -208,6 +210,22 @@ theorem g_reflect (hps : PureSum (α := α) (Φ := Φ) pe) {d : Nat} {K : LeafKi
       rw [env_snoc_eta ρ]
       exact ReplyQueryProofs.pending_cancel run (ρ 0))
     exact ReplyQueryProofs.request_congr a child
+  | _, _, P, .pair g a htrg t, F, F', hd, hI, hN, hk, hF, hF', h => by
+    obtain ⟨hg, hkt⟩ := hk
+    have child := g_reflect hps hR ((P.req _).req _) t F F' hd (pinsLe_req (pinsLe_req hI _) _) hN
+      hkt hF hF' (fun ch htot ρ sep hc =>
+        ControlTreeProofs.pair_child hg a htrg _ _ ρ
+          (h ch htot (tail (tail ρ)) (separated_tail (separated_tail sep)) hc))
+    exact ControlTreeProofs.pair_congr a htrg child
+  | _, _, P, .sum g a htrg l r, F, F', hd, hI, hN, hk, hF, hF', h => by
+    obtain ⟨hg, hkl, hkr⟩ := hk
+    have left := g_reflect hps hR (P.req _) l F.1 F'.1 hd (pinsLe_req hI _) hN.1 hkl hF.1 hF'.1
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_left hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    have right := g_reflect hps hR (P.req _) r F.2 F'.2 hd (pinsLe_req hI _) hN.2 hkr hF.2 hF'.2
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_right hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    exact ControlTreeProofs.sum_congr a htrg left right
 
 /-- **Two segments below a ranked path.** The union basis, including tests
 that only one segment has, keeps the pins at rank at most `d`. -/

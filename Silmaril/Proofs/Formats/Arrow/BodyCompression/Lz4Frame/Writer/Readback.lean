@@ -4,6 +4,7 @@ public import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Defs
 import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Thms
 import Silmaril.Formats.Arrow.BodyCompression.Thms
 import Silmaril.Formats.Arrow.Writer.Thms
+import Silmaril.Formats.Compression.Lz4Raw.Run.Thms
 import Silmaril.Prelude.Bytes.Thms
 import Silmaril.Prelude.Bytes.Digits.Thms
 
@@ -18,13 +19,8 @@ open Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer
 open Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Internal
 open Silmaril.Formats.Compression.Lz4Frame (Frame Header Block magic endMark)
 
-theorem runBlock_size (byte : UInt8) (count : Nat) : (runBlock byte count).length = runBlockSize count := by
-  by_cases short : count < 25
-  · have nibble : count - 10 < 15 := by omega
-    simp [runBlock, runBlockSize, Compression.Lz4Raw.encodeLiteral, short, nibble]
-  · have nibble : ¬ count - 10 < 15 := by omega
-    simp [runBlock, runBlockSize, Compression.Lz4Raw.encodeLiteral, Compression.Lz4Raw.encodeExtension, short, nibble]
-    omega
+theorem runBlock_size (byte : UInt8) (count : Nat) : (runBlock byte count).length = runBlockSize count :=
+  Compression.Lz4Raw.Run.encode_size byte count
 
 private theorem frame_size (bytes : List UInt8) (stored : Bool) :
     (frameBytes bytes stored).length = 15 + bytes.length := by
@@ -70,31 +66,6 @@ theorem packed {limits : Limits} {inputs : List Input} {body : Body}
   rw [(Arrow.BodyCompression.Internal.pack_sound _).2]
   exact Arrow.Writer.packBuffers_exact _ sources
 
-private theorem packed_at {bytes : List UInt8} {start : Nat} {pieces : List KBytes}
-    {descriptors : List Buffer} (packed : Arrow.Writer.PackedWire bytes start pieces descriptors)
-    {ordinal : Nat} {piece : KBytes} (selected : pieces[ordinal]? = some piece) :
-    ∃ descriptor, descriptors[ordinal]? = some descriptor ∧ descriptor.length = piece.len ∧
-      (bytes.drop descriptor.offset).take descriptor.length = piece.toList := by
-  induction ordinal generalizing start pieces descriptors with
-  | zero =>
-    cases pieces with
-    | nil => simp at selected
-    | cons first rest =>
-      cases descriptors with
-      | nil => contradiction
-      | cons descriptor tail =>
-        have equal : first = piece := Option.some.inj selected
-        subst first
-        obtain ⟨rfl, exact, _⟩ := packed
-        exact ⟨_, rfl, rfl, exact⟩
-  | succ ordinal ih =>
-    cases pieces with
-    | nil => simp at selected
-    | cons first rest =>
-      cases descriptors with
-      | nil => contradiction
-      | cons descriptor tail => exact ih packed.2.2 selected
-
 theorem buffer_at {limits : Limits} {inputs : List Input} {body : Body} (success : Readback limits inputs body)
     {ordinal : Nat} {input : Input} (selected : inputs[ordinal]? = some input) :
     ∃ (descriptor : Buffer) (buffers : List Expanded) (expanded : Expanded),
@@ -107,7 +78,7 @@ theorem buffer_at {limits : Limits} {inputs : List Input} {body : Body} (success
       Arrow.BodyCompression.Lz4Frame.BufferWire limits.body body.bytes expanded := by
   have pieceAt : (inputs.map piece)[ordinal]? = some (piece input) := by
     simp [List.getElem?_map, selected]
-  obtain ⟨descriptor, atDescriptor, length, bytes⟩ := packed_at (packed success) pieceAt
+  obtain ⟨descriptor, atDescriptor, length, bytes⟩ := (packed success).piece_at pieceAt
   obtain ⟨buffers, accepted, same⟩ := success.expanded
   obtain ⟨expanded, atOutput, fromDescriptor, wire, _, physical⟩ :=
     (Arrow.BodyCompression.Lz4Frame.readBody_sound accepted).buffer_at atDescriptor

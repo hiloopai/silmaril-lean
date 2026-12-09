@@ -1,0 +1,12 @@
+// The abstract continuation heap types &?cont and &nocont, and a null continuation.
+type ft = fn() -> i32;
+type k = cont ft;
+
+#[export = "refs"]
+fn refs(a: &?cont, b: &?nocont) -> &?cont {
+    if !a { return b; }
+    a;
+}
+
+#[export = "nullk"]
+fn nullk() -> &?k { null; }

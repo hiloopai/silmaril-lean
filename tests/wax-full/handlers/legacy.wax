@@ -1,0 +1,2 @@
+tag e0();
+fn tl(k: i32) -> i32 { try_legacy { return 1; } catch { _ => { return 2; } } }

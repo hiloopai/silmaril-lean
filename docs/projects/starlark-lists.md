@@ -134,15 +134,56 @@ traversal rules to the bounded executable operation. The existing
 through operand effects, including RHS mutation visible through a left alias.
 [Ordering theorems](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Exact state controls](../../Silmaril/Languages/Starlark/Lists/Comparison/Checks.lean) · [UTF-8 coverage](starlark-frontend.md#comparison-membership-and-negation)
 
+## Lazy range equality
+
+`==` and `!=` admit two directly reached range operands. They compare the
+lengths, then the first element if nonempty, then the step if there are at
+least two elements. The exclusive stop matters only through the length;
+empty ranges all compare equal, and singletons do not compare their steps.
+The operation computes only descriptor properties: it traverses no cursor
+and does not read or allocate any Starlark heap cell.
+
+`sequenceEquals_iff_collect` proves the descriptor criterion equivalent to
+exact equality of the existing cursor's yielded sequences. `EqualOperands`
+uses a pointwise sequence specification and `tests_iff_evaluate` links it to
+the executable rule. In source, the left operand runs first, the right
+operand runs only after left success, and the comparison runs only after
+both succeed. Earlier effects survive faults and the comparison returns the
+entire reached state unchanged. The recursive equality used inside lists,
+tuples and dictionaries is unchanged, as are mixed operands, membership,
+ordering and range's unhashable status.
+
+The same rule as [pinned Go](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L907-L939)
+applies where the range descriptors agree. Lean retains exact integer range
+construction; no parity is claimed for Go constructor bounds or native-width
+wraparound in its length arithmetic. The differential uses zero-value Go
+options and includes both stride signs, sliced ranges, and sequences with
+billions of elements. Wider mixed/nested cases and checked integer-domain
+controls are separate from the shared comparisons.
+[Sequence theorem](../../Silmaril/Languages/Starlark/Lists/Comparison/Range/Thms.lean) ·
+[Source checks](../../Silmaril/Languages/Starlark/Frontend/Module/RangeEqualityChecks.lean)
+
+From the repository root, using a clean checkout of the pinned Go module:
+
+```sh
+lake build --wfail +Silmaril.Languages.Starlark.Frontend.Module.RangeEqualityChecks \
+  +Silmaril.Languages.Starlark.Lists.Comparison.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true --run \
+  scripts/starlark/frontend/RangeEqualityFixtures.lean /tmp/starlark-range-equality
+(cd "$pinned_go_checkout" && GOTOOLCHAIN=local go run \
+  "$silmaril_repo/scripts/starlark/frontend/range-equality-oracle.go" /tmp/starlark-range-equality)
+```
+
 ## String and range membership
 
 String membership recognizes contiguous substrings, including the empty
 substring, and rejects a nonstring needle. `stringContains_true_iff` states
 the result in terms of the exact character sequence. Lean strings are valid
 UTF-8 and the search applies no Unicode normalization. Pinned Go uses byte
-substring search. Valid UTF-8 inputs yield the same matches. Go can also
-match an isolated byte fragment obtained by slicing through a code point.
-The Lean slice reports an error before that membership test.
+substring search. Valid UTF-8 inputs yield the same matches. If either
+ordinary operand is a raw fragment (for example, sliced through a code
+point), the checked search matches the original bytes. A distinct `bytes`
+needle is not an ordinary string, even if its payload is valid UTF-8.
 [Spec membership][membership] · [String theorem](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Pinned Go string membership](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L606-L612)
 
 Range membership checks that the needle's distance from `start` is divisible
@@ -158,6 +199,77 @@ outside signed 32-bit bounds as a miss. Its range descriptor also uses host
 `int` arithmetic. The UTF-8 module grammar supplies integer literals. The
 binary64 oracle exercises float needles directly.
 [Spec range](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#range) · [Range theorem](../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [Pinned Go range membership](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L919-L949) · [Paired binary64 controls](../../scripts/starlark/binary64/check.go)
+
+## Direct byte ordering
+
+Two directly reached `bytes` operands support `<`, `<=`, `>` and `>=`.
+The first different **unsigned** byte decides; equal paired bytes leave a
+proper prefix smaller, and identical payloads compare equal. NUL and invalid
+UTF-8 are ordinary bytes. No input is decoded or converted to a string.
+This matches [pinned Go `Bytes.CompareSameType`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1790-L1793),
+which compares the original Go byte strings. Mixed `bytes`/non-`bytes`
+ordering still raises a typed comparison fault; direct `==` and `!=` keep
+their existing byte equality and type distinction. The recursive list,
+tuple and dictionary comparison rules are unchanged.
+
+[`BinaryOrder.compares_iff`](../../Silmaril/Languages/Starlark/Lists/BinaryOrder/Thms.lean)
+relates the indexed array scan to the unsigned first-difference and prefix
+rules. [`Comparison.apply_bytesOrder`](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean)
+keeps the entire reached state. The general expression correspondence and
+lowering proof stage operands left to right, once each, before this test.
+
+## Direct bytes repetition
+
+Ordinary `bytes * int` and `int * bytes` evaluate left, then right, once
+each. The operator accepts an exact integer, not a boolean, float, or text.
+It keeps the octets in order without decoding or allocating a result heap
+cell; NUL and malformed UTF-8 are ordinary payload bytes.
+
+The shared `checkedRepeatCount` first returns zero for an empty payload,
+even if the integer cannot fit in signed 32 bits. For nonempty bytes it
+checks `[-2³¹, 2³¹ − 1]` *before* clamping nonpositive counts to zero.
+Outside that interval it returns `repeatCountOutOfRange` with the original
+integer. The exact product of byte count and nonnegative copies is computed
+in `Nat` and checked against the inclusive **65,536-byte** ceiling before
+any payload copying. The excessive-size error retains the exact product.
+Pinned Go checks native multiplication overflow or a size of **at least
+2³⁰**; Go accepts some larger results Lean rejects. The two typed Lean
+faults are not projected to Go strings by `catch`.
+
+`BinaryRepeat.Copies` describes the exact octet result or first count/size
+fault in the reached state. Native, denotational and staged expression
+execution share this contract: operand faults take precedence, and a
+failed assignment leaves its destination unwritten, retaining the operand
+effects and restoring the caller frame under staging. This does not admit
+mixed or augmented multiplication, byte methods or item assignment.
+
+[Octet and count judgment](../../Silmaril/Languages/Starlark/Lists/BinaryRepeat/Thms.lean) ·
+[Execution and staging](../../Silmaril/Languages/Starlark/Functions/BinaryRepeat/Thms.lean) ·
+[Pinned Go `bytesRepeat` and `stringRepeat`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1172-L1194)
+
+## Binary bytes membership
+
+For a `bytes` target, the [pinned Go rule](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1794-L1809)
+accepts either a binary needle or an actual integer in `0..255`. An empty
+binary needle matches every binary target, including an empty one; a
+nonempty needle must be contiguous. An integer matches its one unsigned
+byte, with no wrapping or coercion from bool or float. Invalid carrier or
+integer width fails even for an empty target. Matching uses the exact bytes:
+NUL and malformed UTF-8 are data, with no decoding or replacement.
+
+Both operators evaluate the needle and target once, left to right, before
+checking membership. An operand fault stops the operation; `not in` negates
+only a successful Boolean. [`BinaryMembership.Contains`](../../Silmaril/Languages/Starlark/Lists/BinaryMembership/Thms.lean)
+relates the result to a contiguous factor or mathematical byte ordinal.
+`Comparison.apply_bytesMembership` keeps the entire reached state, with
+no checked heap allocation or iterator. Nonempty binary matching uses the
+stock contiguous list search, with an early miss for an oversized needle;
+this is not a claim about Go's search strategy or complexity.
+
+`BinaryMembershipFixtures.lean` uses unchanged operands at
+`bytes.star:99–101,104–107` in assignment wrappers without the `assert`/`load`
+harness. No list or tuple element equality, dictionary keys, binary
+iteration, ordering, rendering, or hashing follows from this rule.
 
 ## Dictionary equality
 
@@ -293,11 +405,19 @@ the physical scan reaches a depth error.
 The read observation permits frozen dictionaries. The successful
 assignment proof requires an unfrozen cell with no active iterator and
 coherent key reads in the reached heap. The mutation guard theorem below
-connects rejection in the two backends. Integration beyond scalar keys
-needs a frame result for live tuple fields and cached codes, a totality
-bound for reached tuple comparisons, and coherent string and callable
-hashes.
-[Guard and key families](starlark-go-dictionary.md#agreement-with-canonical-dictionary-operations)
+connects rejection in the two backends. Bounded scalar-leaf tuples now
+admit a shared profile. It checks each live field against the cached
+bracketed code, and the ten-node read budget suffices for any reached
+key comparison. The profile preserves earlier observations across heap
+extension and is unchanged by dictionary-cell writes. The canonical
+lookup and guarded assignment theorems apply to the admitted tuples.
+An explicit process-seeded hash observation extends the same bridge to
+valid UTF-8 string keys and tuples with string leaves. Equality uses the
+exact bytes, and the physical table and proofs use one observation for
+the lifetime of the table. The tuple budget and retained-key guarantees
+also apply with text. Callable keys and backend integration remain
+separate.
+[Tuple coverage and frame conditions](starlark-go-dictionary.md#bounded-tuple-coherence) · [Seeded text profile and oracle limits](starlark-go-dictionary.md#seeded-text-coherence)
 
 ## Dictionary keys and order
 
@@ -309,17 +429,34 @@ the original key and position. A missing subscript read fails.
 replacement. The model uses an ordered list of entries.
 [Dictionary expressions][displays] · [Dictionaries][dicts] · [Theorems](../../Silmaril/Languages/Starlark/Lists/Thms.lean)
 
-Key comparison uses tagged scalar values and structural tuple contents. A
-tuple's cached encoding brackets the encodings of its elements and is present
-when every element has a key encoding. Separately allocated tuples with equal
-contents hit the same entry. Boolean and numeric keys are distinct. List and
-dict keys are rejected even when frozen, matching the pinned starlark-go
-profile. The general prose spec allows for frozen mutable keys, so this policy
-is explicit. The model covers the admissibility and equality needed by the
-dictionary operations. The `hash` built-in and general value equality remain
-open. Public raw heap constructors can supply malformed key caches. The
-normal expression evaluator computes them on allocation.
+Key comparison uses tagged leaves and structural tuple contents. A tuple's
+cached encoding brackets its admitted field encodings. Separately allocated
+tuples with equal contents in that profile hit the same entry. Boolean and
+numeric keys are distinct. List and dict keys are rejected even when frozen,
+matching pinned starlark-go. Public raw heap constructors can supply malformed
+key caches; the normal expression evaluator computes them on allocation.
 [Lists][lists] · [Hashing][hashing] · [Pinned oracle][go]
+
+### Direct binary keys
+
+A direct `bytes` dictionary key uses a distinct canonical tag and the original
+byte array. Empty payloads, NUL and invalid UTF-8 participate in exact byte
+comparison. An ordinary or raw-string key with identical octets is still a
+different key. Display duplicates fault after both operands of the duplicate
+pair run; assignment and `update` replace only the value at the original
+position. Subscripts, membership, `get`, `setdefault`, `pop` and the checked
+dictionary constructors and merges share this key policy. Frozen lookups
+still work; edits retain the usual frozen and active-iterator guards.
+
+[Encoding and exact-state rules](../../Silmaril/Languages/Starlark/Lists/BinaryKey/Thms.lean) ·
+[Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/BinaryKeyChecks.lean)
+
+This does not admit binary leaves in tuple key caches, binary values in
+recursive equality, set keys, or binary keyword names. Go's table hash
+shares the string hash implementation, but compares key types and contents
+after a hash match. The canonical dictionary uses no numeric hash word.
+The [physical table model](starlark-go-dictionary.md#seeded-text-coherence)
+and the public `hash(bytes)` builtin are separate.
 
 ## Dictionary mutation guards
 
@@ -334,7 +471,8 @@ error leaves the dictionary and reached canonical state intact.
 
 `setIndex_lockstep` applies after the operands evaluate. It relates
 scalar insertions and replacements, guard rejection, and shared
-unhashable list, dictionary and range keys. An unallocated Go table can
+unhashable list, dictionary and range keys. The same guard relation
+also covers writes with admitted bounded tuple keys. An unallocated Go table can
 represent a live empty canonical cell. Go may allocate that storage
 during a failed assignment, while the live rows stay related. A missing
 canonical binding or heap cell reports its own error. An active iterator

@@ -1,0 +1,6 @@
+// i64 boundary literals: signed min and max, unsigned max, and the first value above 32 bits.
+#[export = "max"] fn max() -> i64 { 9223372036854775807; }
+#[export = "min"] fn min() -> i64 { -9223372036854775808; }
+#[export = "umax"] fn umax() -> i64 { 18446744073709551615; }
+#[export = "umax_hex"] fn umax_hex() -> i64 { 0xFFFF_FFFF_FFFF_FFFF; }
+#[export = "above32"] fn above32() -> i64 { 0x1_0000_0000; }

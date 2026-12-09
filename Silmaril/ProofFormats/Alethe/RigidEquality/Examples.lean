@@ -76,9 +76,72 @@ private def transPremises : List Clause := [[eq "a" "b"], [eq "b" "c"]]
 #guard !checkTrans [("a", "U"), ("b", "V"), ("c", "U")] transPremises [eq "a" "c"]
 #guard !checkTrans [("a", "U"), ("b", "U")] transPremises [eq "a" "c"]
 
+-- Boolean transitivity: no operand may be a declared constant.
+private def p : SE := .list [.atom "not", eq "a" "b"]
+private def q : SE := .list [.atom "not", eq "b" "c"]
+private def r : SE := .atom "false"
+private def tt : SE := .atom "true"
+
+#guard checkTrans transDecls [[equal p q], [equal q r]] [equal p r]
+#guard !checkTrans transDecls [[equal p q], [equal q r]] [equal r p]
+#guard !checkTrans transDecls [[equal p (.atom "a")], [equal (.atom "a") r]] [equal p r]
+#guard !checkTrans transDecls [[equal (.atom "a") q], [equal q (.atom "b")]] [equal (.atom "a") (.atom "b")]
+#guard !checkTrans transDecls [[equal p q], [equal p r]] [equal p r]
+
+-- Reflexivity of any term, and no premises.
+#guard checkRefl [] [eq "a" "a"]
+#guard checkRefl [] [equal p p]
+#guard !checkRefl [] [eq "a" "b"]
+#guard !checkRefl [[eq "a" "b"]] [eq "a" "a"]
+
+-- Congruence: one premise per argument, in order, under a symbol with a fixed meaning.
+#guard checkCong transDecls [[eq "a" "c"], [eq "b" "b"]] [equal (eq "a" "b") (eq "c" "b")]
+#guard checkCong transDecls [[equal p q]] [equal (neg p) (neg q)]
+#guard checkCong transDecls [[equal p q], [equal r r]]
+  [equal (.list [.atom "and", p, r]) (.list [.atom "and", q, r])]
+#guard checkCong transDecls [[equal p q], [equal r tt]]
+  [equal (.list [.atom "or", p, r]) (.list [.atom "or", q, tt])]
+#guard checkCong transDecls [[equal p q], [equal r r]] [equal (equal p r) (equal q r)]
+#guard !checkCong transDecls [[eq "b" "b"], [eq "a" "c"]] [equal (eq "a" "b") (eq "c" "b")]
+#guard !checkCong transDecls [[eq "a" "c"]] [equal (eq "a" "b") (eq "c" "b")]
+#guard !checkCong transDecls [[eq "a" "c"], [eq "b" "b"], [eq "b" "b"]] [equal (eq "a" "b") (eq "c" "b")]
+#guard !checkCong [("a", "U"), ("b", "U"), ("c", "V")] [[eq "a" "c"], [eq "b" "b"]]
+  [equal (eq "a" "b") (eq "c" "b")]
+#guard !checkCong transDecls [[equal p q]] [equal (neg p) (.list [.atom "and", q])]
+#guard !checkCong transDecls [[eq "a" "b"]] [equal (neg (.atom "a")) (neg (.atom "b"))]
+#guard !checkCong transDecls [[eq "a" "b"]] [equal (.list [.atom "f", .atom "a"]) (.list [.atom "f", .atom "b"])]
+#guard !checkCong transDecls [[equal p (.atom "a")], [equal r r]] [equal (equal p r) (equal (.atom "a") r)]
+
+-- The equivalence tautologies over Boolean operands only.
+#guard checkEquivPos2 transDecls [] [neg (equal p r), neg p, r]
+#guard checkEquivPos1 transDecls [] [neg (equal p r), p, neg r]
+#guard !checkEquivPos2 transDecls [] [neg (equal p r), p, r]
+#guard !checkEquivPos2 transDecls [] [neg (equal p r), neg r, p]
+#guard !checkEquivPos2 transDecls [[p]] [neg (equal p r), neg p, r]
+#guard !checkEquivPos2 transDecls [] [neg (eq "a" "b"), neg (.atom "a"), .atom "b"]
+#guard !checkEquivPos1 transDecls [] [neg (eq "a" "b"), .atom "a", neg (.atom "b")]
+
+-- The RARE rewrite eq-refl, only when `true` is not a declared constant.
+#guard checkRewrite transDecls "eq-refl" [.atom "a"] [] [equal (eq "a" "a") tt]
+#guard checkRewrite transDecls "eq-refl" [p] [] [equal (equal p p) tt]
+#guard !checkRewrite transDecls "eq-refl" [.atom "b"] [] [equal (eq "a" "a") tt]
+#guard !checkRewrite transDecls "eq-refl" [.atom "a"] [] [equal (eq "a" "a") r]
+#guard !checkRewrite transDecls "eq-refl" [.atom "a"] [[eq "a" "a"]] [equal (eq "a" "a") tt]
+#guard !checkRewrite transDecls "eq-symm" [.atom "a"] [] [equal (eq "a" "a") tt]
+#guard !checkRewrite (("true", "U") :: transDecls) "eq-refl" [.atom "a"] [] [equal (eq "a" "a") tt]
+
+-- Evaluation of closed Boolean terms.
+#guard checkEvaluate transDecls [] [equal (neg tt) r]
+#guard checkEvaluate transDecls [] [equal (.list [.atom "or", r, neg r]) tt]
+#guard checkEvaluate transDecls [] [equal (.list [.atom "and"]) tt]
+#guard !checkEvaluate transDecls [] [equal (neg tt) tt]
+#guard !checkEvaluate transDecls [] [equal (neg p) r]
+#guard !checkEvaluate transDecls [] [equal (eq "a" "a") tt]
+#guard !checkEvaluate (("false", "U") :: transDecls) [] [equal (neg tt) r]
+
 open Lean in
 run_cmd do
-  for theoremName in [``checkTrans_sound, ``finish_unsat, ``p4Unsat] do
+  for theoremName in [``checkTrans_sound, ``locallySound, ``holds_iff_eval, ``finish_unsat, ``p4Unsat] do
     let axioms ← collectAxioms theoremName
     unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do
       throwError "unexpected rigid equality axioms for {theoremName}: {axioms}"

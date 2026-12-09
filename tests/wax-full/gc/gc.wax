@@ -1,0 +1,47 @@
+type point = open {x: i32, y: mut i32};
+type point3: point = {x: i32, y: mut i32, z: i64};
+type bytes = [mut i8];
+type ints = [mut i32];
+type cell = {v: mut i16, r: &?point};
+type pr = &point;
+
+fn mk(a: i32, b: i32) -> &point { {point| x: a, y: b}; }
+fn mk_infer(x: i32, z: i64) -> &point3 { {x, y: 2, z}; }
+fn mk_default() -> &cell { {cell| ..}; }
+fn get_x(p: &point) -> i32 { p.x; }
+fn set_y(p: &point, v: i32) { p.y = v; }
+fn get_v(c: &cell) -> i32 { c.v as i32_s; }
+fn get_v64(c: &cell) -> i64 { c.v as i64_u; }
+fn arr(n: i32) -> &ints { [ints| 7; n]; }
+fn arr_default(n: i32) -> &bytes { [bytes| ..; n]; }
+fn arr_fixed(a: i32) -> &ints { [ints| a, 2, 3]; }
+fn arr_get(a: &ints, i: i32) -> i32 { a[i]; }
+fn arr_get_u(a: &bytes, i: i32) -> i32 { a[i] as i32_u; }
+fn arr_set(a: &ints, i: i32, v: i32) { a[i] = v; }
+fn down(p: &point) -> &point3 { p as &point3; }
+fn down_null(p: &?point) -> &?point3 { p as &?point3; }
+fn up(p: &point3) -> &point { p; }
+fn up_cast(p: &point3) -> &any { p as &any; }
+fn test_it(p: &?point) -> i32 { p is &point3; }
+fn nn(p: &?point) -> &point { p!; }
+fn nul() -> &?point { null; }
+fn nul_cast() -> &?point { null as &?point; }
+fn nul_cast_nn() -> &point { null as &point; }
+fn eq(a: &?point, b: &?point) -> i32 { a == b; }
+fn ne(a: &?point, b: &?point) -> i32 { a != b; }
+fn eq_null(a: &?point) -> i32 { a == null; }
+fn is_null(a: &?point) -> i32 { !a; }
+fn box(i: i32) -> &i31 { i as &i31; }
+fn box64(i: i64) -> &i31 { i as &i31; }
+fn unbox(r: &i31) -> i32 { r as i32_s; }
+fn unbox_any(r: &any) -> i32 { r as i32_u; }
+fn unbox64(r: &any) -> i64 { r as i64_s; }
+fn ext(r: &any) -> &extern { r as &extern; }
+fn ext_i(i: i32) -> &extern { i as &extern; }
+fn int(e: &?extern) -> &?any { e as &?any; }
+fn int_nn(e: &?extern) -> &any { e as &any; }
+fn int_struct(e: &extern) -> &point { e as &point; }
+fn lit_box() -> &i31 { 5 as &i31; }
+fn nested() -> &cell { {cell| v: 3, r: {point| x: 1, y: 2}}; }
+fn nested_infer() -> &cell { {cell| v: 3, r: {x: 1, y: 2}}; }
+fn alias_cast(p: &point3) -> &point { p as pr; }

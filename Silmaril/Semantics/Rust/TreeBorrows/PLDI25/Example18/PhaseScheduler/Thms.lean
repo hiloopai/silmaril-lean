@@ -2,9 +2,18 @@ module
 
 public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Simulation.Thms
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Adequacy
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Steps
 
 public section
 namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler
+
+/-- Physical inversion of the anonymous poison binding across the entire activation runtime. -/
+theorem poison_let_iff {program : OpenCall.Program} {s s' : Sparse.State} {rest : Source.Expr} {next : Thread} :
+    Activation.Step program s (OpenCall.seq (.val [.poison]) rest) next s' ↔
+      next = asThread rest ∧ s' = s :=
+  ⟨Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Steps.let_step_inv,
+    by rintro ⟨code, state⟩; rw [code, state]; exact
+      Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Steps.let_step _ _⟩
 
 /-- Scheduler adequacy for the actual singleton pools from the Reserved
 entry. The result transfers fair divergence, matches each observed return

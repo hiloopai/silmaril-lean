@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
-"""Probe explicit-ID XADD NOMKSTREAM with an exact trim on the pinned Redis image.
+"""Probe bare and exact-trim explicit-ID XADD NOMKSTREAM on the pinned Redis image.
 
-These checks are empirical and independent of Lean. Streams have no consumer groups. Every
-typed case uses a fully explicit `<ms>-<seq>` ID, NOMKSTREAM, and exact `MAXLEN [=] n` or
-`MINID [=] id` with the default or explicit KEEPREF policy, with no `~`, LIMIT or IDMP. Group
-`parser` records upstream byte decoding, option order and arity, which the typed model leaves
-out.
+These checks are empirical and independent of Lean. Streams have no consumer groups.
+The earlier exact-trim cases also exercise explicit KEEPREF and server-only parser forms.
 """
 
 import json
@@ -249,6 +246,56 @@ def parser(client):
                           b"f", b"v") == ZERO
 
 
+def assert_null_bulk(client, key, options):
+    # Read RESP2 lines directly to distinguish null bulk from null array in both contexts.
+    command = b" ".join([b"XADD", key, *options, b"1-0", b"f", b"v"]) + b"\r\n"
+    client.connection.sendall(command)
+    assert client.input.readline() == b"$-1\r\n"
+    client.connection.sendall(b"MULTI\r\n" + command + b"EXEC\r\n")
+    assert client.read_reply() == "OK" and client.read_reply() == "QUEUED"
+    assert client.input.readline() == b"*1\r\n"
+    assert client.input.readline() == b"$-1\r\n"
+    assert client.request(b"EXISTS", key) == 0
+
+
+def bare(client):
+    key, wrong = b"bare", b"bare-wrong"
+    options = (b"nOmKsTrEaM",)
+    assert_null_bulk(client, key, options)
+    assert client.request(b"SET", wrong, b"value") == "OK"
+    assert client.request(b"XADD", wrong, *options, b"bad") == ARITY
+    assert client.request(b"XADD", wrong, *options, b"bad", b"f") == INVALID
+    assert client.request(b"XADD", wrong, *options, b"0-0", b"f") == ARITY
+    assert client.request(b"XADD", wrong, *options, b"0-0", b"f", b"v") == ZERO
+    assert client.request(b"XADD", wrong, *options, b"1-0", b"f", b"v") == WRONG_TYPE
+    assert client.request(b"GET", wrong) == bulk("value")
+    assert client.request(b"XADD", key, b"1-0", b"f", b"v") == bulk("1-0")
+    assert client.request(b"XDEL", key, b"1-0") == 1
+    assert client.request(b"XADD", key, *options, b"1-0", b"f", b"v") == SMALLER
+    assert state(client, key) == ("stream", [], "1-0")
+    fields = (b"NOMKSTREAM", b"MAXLEN", b"MINID", b"LIMIT", b"=", b"~")
+    assert client.request(b"XADD", key, *options, b"1-1", *fields) == bulk("1-1")
+    assert state(client, key) == ("stream", [("1-1", list(fields))], "1-1")
+
+
+def exact_order(client):
+    fields = (b"NOMKSTREAM", b"MAXLEN", b"MINID", b"IDMP", b"=", b"~")
+    for strategy, threshold in ((b"mAxLeN", b"1"), (b"mInId", b"2-0")):
+        for marker in ((), (b"=",)):
+            trim = (strategy, *marker, threshold)
+            nomk = (b"nOmKsTrEaM",)
+            key = b"order-" + strategy + (b"-eq" if marker else b"")
+            assert_null_bulk(client, key, (*trim, *nomk))
+            for suffix, options in ((b"-prefix", (*nomk, *trim)), (b"-post", (*trim, *nomk))):
+                target = key + suffix
+                assert client.request(b"XADD", target, b"1-0", b"f", b"v") == bulk("1-0")
+                assert client.request(b"XADD", target, *options, b"0-0", b"f") == ARITY
+                assert client.request(b"XADD", target, *options, b"0-0", b"f", b"v") == ZERO
+                assert client.request(b"XADD", target, *options, b"2-0", *fields) == bulk("2-0")
+                assert client.request(b"XADD", target, *options, b"2-0", *fields) == SMALLER
+                assert state(client, target) == ("stream", [("2-0", list(fields))], "2-0")
+
+
 def main():
     reference = json.loads((C1 / "reference.json").read_text())
     assert reference["release"] == "8.12.0"
@@ -267,9 +314,9 @@ def main():
                 with client.input:
                     server = bytes(client.request(b"INFO", b"server")["bulk"]).splitlines()
                     assert {b"redis_version:8.12.0", b"redis_mode:standalone", b"arch_bits:64"} <= set(server)
-                    for scenario in (missing, prelookup, lookup, present, drained, legacy, parser):
+                    for scenario in (missing, prelookup, lookup, present, drained, legacy, parser, bare, exact_order):
                         scenario(client)
-                        print(f"Redis 8.12.0 XADD NOMKSTREAM trim probe passed: {scenario.__name__}",
+                        print(f"Redis 8.12.0 XADD NOMKSTREAM probe passed: {scenario.__name__}",
                               flush=True)
         finally:
             subprocess.run(["docker", "rm", "-f", container], check=True, stdout=subprocess.DEVNULL)

@@ -19,11 +19,11 @@ open Silmaril.Languages.Starlark.Functions.Lowering.Resolve (resolveTracked)
 
 theorem emission (spec : Spec) (globals : List String) (names : Names spec)
     (plan : Plan globals spec) (program : Program) :
-    elaborateCommand ⟨⟨[], globals⟩, .global⟩ spec.command program =
+    elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩ spec.command program =
       .ok (.exec (.define spec.wrapper.name (program.size + 1)),
         (program.push (plan.childDeclaration)).push (plan.frame program.size).declaration) := by
   have translated : ∀ item ∈ plan.defaultItems,
-      resolveTracked ⟨spec.enclosing, globals⟩ item.source = .ok (item.value, item.reads) := by
+      resolveTracked ⟨spec.enclosing, globals, {}⟩ item.source = .ok (item.value, item.reads) := by
     intro item present
     simpa only [Spec.block, Assignment.LexicalBlock.context, List.append_nil] using
       Defaults.Lexical.translated plan.defaults item present

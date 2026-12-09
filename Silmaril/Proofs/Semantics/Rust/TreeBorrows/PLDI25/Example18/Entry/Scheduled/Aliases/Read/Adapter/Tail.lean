@@ -110,6 +110,8 @@ private theorem head_tail {program other : OpenCall.Program} {argG : Option Sour
               subst allowed
               exact ⟨Or.inl (.pure (.callPS ((agree arg permitted) ▸ lookup))), permitted ▸ body arg fn permitted lookup⟩
           | letPS result => exact ⟨Or.inl (.pure (.letPS result)), bind_tail input⟩
+          | refPS => exact input.elim
+          | casePS => exact input.elim
         | write size heap tree access => exact ⟨Or.inl (.write size heap tree access), trivial⟩
   · refine ⟨Or.inr (Or.inl (Or.inl rule)), ?_⟩
     cases rule with

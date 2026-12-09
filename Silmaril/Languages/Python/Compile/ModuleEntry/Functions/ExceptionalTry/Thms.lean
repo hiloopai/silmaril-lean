@@ -5,6 +5,31 @@ public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Exceptiona
 public section
 namespace Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ExceptionalTry
 
+theorem ExceptionClassTest.evaluate_left_fault {scope : Source.Scope} {value failure : Type}
+    (test : ExceptionClassTest scope) (read : String → Except failure value)
+    (instanceClass stockClass : value → Option Core.Closure.ExceptionClass) (outside error : failure)
+    (left : read test.receiver = .error error) :
+    test.evaluate read instanceClass stockClass outside = .error error := by
+  simp [ExceptionClassTest.evaluate, left, Bind.bind, Except.bind]
+
+theorem ExceptionClassTest.evaluate_unclassified_receiver {scope : Source.Scope} {value failure : Type}
+    (test : ExceptionClassTest scope) (read : String → Except failure value)
+    (instanceClass stockClass : value → Option Core.Closure.ExceptionClass) (outside : failure) (reached : value)
+    (left : read test.receiver = .ok reached) (unclassified : instanceClass reached = none) :
+    test.evaluate read instanceClass stockClass outside = .error outside := by
+  simp [ExceptionClassTest.evaluate, left, unclassified, Bind.bind, Except.bind]
+  rfl
+
+theorem ExceptionClassTest.evaluate_stock {scope : Source.Scope} {value failure : Type}
+    (test : ExceptionClassTest scope) (read : String → Except failure value)
+    (instanceClass stockClass : value → Option Core.Closure.ExceptionClass) (outside : failure)
+    (lhs rhs : value) (actual expected : Core.Closure.ExceptionClass)
+    (left : read test.receiver = .ok lhs) (right : read test.expected = .ok rhs)
+    (found : instanceClass lhs = some actual) (wanted : stockClass rhs = some expected) :
+    test.evaluate read instanceClass stockClass outside = .ok (actual == expected) := by
+  simp [ExceptionClassTest.evaluate, left, right, found, wanted, Bind.bind, Except.bind, Pure.pure]
+  rfl
+
 variable {state failure action : Type}
 
 theorem afterCleanup_resume (pending : Outcome state failure) (reached : state) :
@@ -67,7 +92,7 @@ theorem run_unmatched (suite : state → List action → Outcome state failure)
     (unmatched : selectHandler operations.testClass reached error handlers = .ok none) :
     run suite isPythonError operations initial ⟨body, handlers, otherwise, cleanup⟩ =
       runCleanup suite isPythonError ⟨reached, .error error⟩ cleanup := by
-  simp [run, afterBody, failed, defined, unmatched]
+  simp [run, afterBody, afterBodyWith, failed, defined, unmatched]
 
 theorem run_selected (suite : state → List action → Outcome state failure)
     (isPythonError : failure → Bool) (initial reached : state) (error : failure)
@@ -76,7 +101,7 @@ theorem run_selected (suite : state → List action → Outcome state failure)
     (selected : selectHandler operations.testClass reached error handlers = .ok (some arm)) :
     run suite isPythonError operations initial ⟨body, handlers, otherwise, cleanup⟩ =
       runCleanup suite isPythonError (runHandler suite operations reached error arm) cleanup := by
-  simp [run, afterBody, failed, defined, selected]
+  simp [run, afterBody, afterBodyWith, failed, defined, selected]
 
 theorem run_handler_error (suite : state → List action → Outcome state failure)
     (isPythonError : failure → Bool) (initial reached : state) (pending error : failure)
@@ -85,21 +110,21 @@ theorem run_handler_error (suite : state → List action → Outcome state failu
     (selectionFailed : selectHandler operations.testClass reached pending handlers = .error error) :
     run suite isPythonError operations initial ⟨body, handlers, otherwise, cleanup⟩ =
       runCleanup suite isPythonError ⟨reached, .error error⟩ cleanup := by
-  simp [run, afterBody, failed, defined, selectionFailed]
+  simp [run, afterBody, afterBodyWith, failed, defined, selectionFailed]
 
 theorem run_outside_profile (suite : state → List action → Outcome state failure)
     (isPythonError : failure → Bool) (initial reached : state) (error : failure)
     (body otherwise cleanup : List action) (handlers : List (Arm action))
     (failed : suite initial body = ⟨reached, .error error⟩) (outside : isPythonError error = false) :
     run suite isPythonError operations initial ⟨body, handlers, otherwise, cleanup⟩ = ⟨reached, .error error⟩ := by
-  simp [run, afterBody, failed, outside, runCleanup_outside_profile]
+  simp [run, afterBody, afterBodyWith, failed, outside, runCleanup_outside_profile]
 
 theorem run_normal_body (suite : state → List action → Outcome state failure)
     (isPythonError : failure → Bool) (initial reached : state) (body otherwise cleanup : List action)
     (handlers : List (Arm action)) (normal : suite initial body = ⟨reached, .ok ()⟩) :
     run suite isPythonError operations initial ⟨body, handlers, otherwise, cleanup⟩ =
       runCleanup suite isPythonError (suite reached otherwise) cleanup := by
-  simp [run, afterBody, normal]
+  simp [run, afterBody, afterBodyWith, normal]
 
 theorem matchClass_missing {Value : Type} (lookup : String → Option Value) (classOf : Value → HandlerClass)
     (actual : Core.Closure.ExceptionClass) (name : String) (missing : lookup name = none) :

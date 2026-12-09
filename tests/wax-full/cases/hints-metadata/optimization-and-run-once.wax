@@ -1,0 +1,4 @@
+// A function states at most one of #[optimization = n] and #[run_once].
+#[export = "f"]
+#[priority = 1] #[optimization = 3] #[run_once]
+fn f() {}

@@ -149,6 +149,21 @@ theorem spine_reflect (hps : PureSum (α := α) (Φ := Φ) pe) : {n : Nat} →
       rw [env_snoc_eta ρ]
       exact ReplyQueryProofs.pending_cancel run (ρ 0))
     exact ReplyQueryProofs.request_congr a child
+  | _, _, P, .pair g a htrg t, _, F, F', hd, hk, hF, hF', h => by
+    obtain ⟨hg, hkt⟩ := hk
+    have child := spine_reflect hps ((P.req _).req _) t F F' hd hkt hF hF' (fun ch htot ρ sep hc =>
+      ControlTreeProofs.pair_child hg a htrg _ _ ρ
+        (h ch htot (tail (tail ρ)) (separated_tail (separated_tail sep)) hc))
+    exact ControlTreeProofs.pair_congr a htrg child
+  | _, _, P, .sum g a htrg l r, _, F, F', hd, hk, hF, hF', h => by
+    obtain ⟨hg, hkl, hkr⟩ := hk
+    have left := spine_reflect hps (P.req _) l F.1 F'.1 hd hkl hF.1 hF'.1
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_left hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    have right := spine_reflect hps (P.req _) r F.2 F'.2 hd hkr hF.2 hF'.2
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_right hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    exact ControlTreeProofs.sum_congr a htrg left right
 
 /-- **Completeness with different terminal spines.** -/
 theorem spine_iff (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Δ : BoundCtx (Ty α) n}

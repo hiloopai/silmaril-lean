@@ -12,6 +12,7 @@ open PEG
 open PEG.Simple.Revert.While
 open PEG.Simple.Revert.While.Region (Schedule)
 open PEG.Reindex.Automatic (refIds)
+open EPEG (Classes)
 open EPEG.Saturation
 open EPEG.Saturation.Extension
 open RVSDG (Tuple)
@@ -52,16 +53,15 @@ def uses (g : Graph P params (result :: rest) n 1)
     (List.finRange node.inputs.length).filterMap fun slot =>
       if (node.arg slot).id = leaf then some ⟨row, slot⟩ else none
 
-def nullaryPrimitive (g : Graph P params (result :: rest) n 1) (leaf : Fin n) : Bool :=
-  match g.node leaf with
-  | ⟨[], .op _, _⟩ => true
+def primitive (g : Graph P params (result :: rest) n 1) (producer : Fin n) : Bool :=
+  match (g.node producer).label with
+  | .op _ => true
   | _ => false
 
-/-- In this fragment one layout appends one copy of a nullary primitive,
-and exposes its second update use to the existing wiring enumerator. -/
+/-- Use the second update occurrence in schedule and operand order. -/
 def copySite (g : Graph P params (result :: rest) n 1) (body : List (Fin n))
     (leaf : Fin n) : Option (Use g) :=
-  if nullaryPrimitive g leaf then (uses g body leaf)[1]? else none
+  if primitive g leaf then (uses g body leaf)[1]? else none
 
 /-- Append one representative and translate a source operand position
 to the first retained address of its consumer. -/
@@ -73,19 +73,45 @@ def duplicateAt (g : Graph P params (result :: rest) n 1)
       some { base with vary := [⟨i, same.symm ▸ site.2⟩] }
     else none
 
-def fromSlice (g : Graph P params (result :: rest) n 1)
-    (rows body : List (Fin n)) : List (Multi.Layout g) :=
-  shared g rows :: body.filterMap fun leaf =>
-    (copySite g body leaf).bind (duplicateAt g rows leaf)
+variable [DecidableEq Data]
 
-variable [DecidableEq Data] [∀ ins out, DecidableEq (P ins out)]
+/-- Check each ordered dependency against the scope before the producer's
+update binding and against the actual default binding in the copied layout.
+An equal-class representative at another source address cannot stand in for
+the original dependency in this check. -/
+def dependenciesReady (classes : Classes n) (layout : Multi.Layout g)
+    (prior : List (Fin n)) (producer : Fin n) : Bool :=
+  let node := g.node producer
+  (List.finRange node.inputs.length).all fun slot =>
+    let required := node.arg slot
+    prior.contains required.id &&
+      ((bindFirst classes layout.skeleton required).map fun r => layout.rep r.id) == some required.id
+
+/-- Check a single-copy shape before the wiring enumerator sees it. The
+varied consumer is distinct from the producer, so both producer instances
+use default bindings for all their operands. -/
+def copyAt (classes : Classes n) (rows prior : List (Fin n)) (producer : Fin n) (site : Use g) :
+    Option (Multi.Layout g) :=
+  (duplicateAt g rows producer site).bind fun layout =>
+    if site.1 ≠ producer ∧ dependenciesReady classes layout prior producer = true then
+      some layout
+    else none
+
+def fromSlice (g : Graph P params (result :: rest) n 1) (classes : Classes n)
+    (rows carried body : List (Fin n)) : List (Multi.Layout g) :=
+  shared g rows :: body.filterMap fun producer =>
+    (copySite g body producer).bind
+      (copyAt classes rows (carried ++ body.takeWhile (· != producer)) producer)
+
+variable [∀ ins out, DecidableEq (P ins out)]
 
 /-- Check the ordered primitive-loop boundary first, then infer layouts
 from its actual schedules. Failure of the seed check yields an empty pool. -/
-def layouts (g : Graph P params (result :: rest) n 1) : List (Multi.Layout g) :=
+def layouts (g : Graph P params (result :: rest) n 1) (classes : Classes n) : List (Multi.Layout g) :=
   match Region.Bundle.extract (Reindex.Automatic.cacheRows g) with
   | none => []
-  | some cert => fromSlice g (sharedRows cert) (scheduledRows cert.scalar.update)
+  | some cert => fromSlice g classes (sharedRows cert) (refIds cert.scalar.descriptor.theta)
+      (scheduledRows cert.scalar.update)
 
 variable {Action : Type w} {fuel : Nat}
 variable {source : Output P params (result :: rest) 1}
@@ -94,6 +120,6 @@ variable {driver : Extension.Worklist.Driver (Output P params (result :: rest) 1
 def select (receipt : CheckedReplay driver fuel source)
     (cost : Candidate receipt.endpoint.2.graph → Nat) :
     Option (Bundle.Accepted receipt.endpoint.2.graph receipt.endpoint.2.classes) :=
-  Multi.select receipt cost (layouts receipt.endpoint.2.graph)
+  Multi.select receipt cost (layouts receipt.endpoint.2.graph receipt.endpoint.2.classes)
 
 end Silmaril.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Infer

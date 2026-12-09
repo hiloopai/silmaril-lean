@@ -13,6 +13,15 @@ variable {Φ : Type u} {Ψ : Type v} {α : Type a} {σ : Type s}
 variable {instr : Φ → Value α → σ → Value α → σ → Prop}
 variable {instr' : Ψ → Value α → σ → Value α → σ → Prop}
 
+/-- Successful operand evaluation is invariant under an exact opcode reduct. -/
+theorem Tm.Eval.mapInstr_iff (f : Φ → Ψ)
+    (step : ∀ i input before output after,
+      instr' (f i) input before output after ↔ instr i input before output after)
+    {env : Env α} {a : LambdaSSA.Tm Φ} {start finish : σ} {value : Value α} :
+    Eval instr' env (a.mapInstr f) start value finish ↔ Eval instr env a start value finish :=
+  ⟨fun ran => InstructionMap.Proofs.term_reflect f (fun _ _ _ _ _ => (step ..).mp) ran a rfl,
+    fun ran => ran.mapInstr f (fun _ _ _ _ _ => (step ..).mpr)⟩
+
 /-- Opcode relabelling preserves and reflects finite CFG evaluation when the
 source instruction interpretation is the reduct. The map can identify opcodes. -/
 theorem Region.Eval.mapInstr_iff (f : Φ → Ψ)

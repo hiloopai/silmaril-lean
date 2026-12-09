@@ -93,47 +93,78 @@ structure MemoryTarget where
   address : FuncAddr
   fn : Graph.Memory32.Function
 
-def MemoryTarget.code (callee : MemoryTarget) : Wasm.Lime1.Func := callee.fn.v1Func.toLime
+def MemoryTarget.code (callee : MemoryTarget) : Wasm.Lime1.Func :=
+  ⟨callee.fn.declaration.typeIndex, callee.fn.declaration.locals,
+    (callee.fn.initial.map fun v => (Graph.v1CodeSyntax.ops.value v).toLime) ++
+      Graph.Memory32.limeCode callee.fn.code⟩
 
 def MemoryTarget.Allocated {H : Type} (callee : MemoryTarget) (base : Store H) : Prop :=
   base.funcs[callee.address.value]? =
     some (.wasm callee.fn.declaration.type callee.fn.declaration.module callee.code)
 
+/-- The branch signature of an explicit label. A loop records its input
+types and sets `exits` to false. -/
+structure MemoryLabel where
+  types : List NumType
+  exits : Bool
+
+/-- Branch depth is bounded by the active labels, including the final
+implicit function label. Operand types are checked against the chosen
+signature independently of the kinds of intervening labels. -/
+def MemoryTarget.branchSupported (labels : List Bool) (depth : LabelIdx) : Bool :=
+  decide (depth.toNat < labels.length)
+
+def MemoryTarget.boundedControl (signature : Wasm.V1.FuncType) : Bool :=
+  decide (signature.params.length = 1 ∧ signature.results.length ≤ 1)
+
 mutual
 
-/-- Depth equal to the number of explicit arms reaches the function label. -/
-def MemoryTarget.supportedOpAt (growthEnabled : Bool) (explicitDepth : Nat) : Graph.Memory32.Op → Bool
+def MemoryTarget.supportedOpAt (growthEnabled : Bool) (labels : List Bool) : Graph.Memory32.Op → Bool
   | .ranked (.numeric (.get _)) | .ranked (.call _) | .load _ | .store _ | .size => true
   | .callIndirect .. => true
-  | .if_ _ left right => supportedCodeAt growthEnabled (explicitDepth + 1) left && supportedCodeAt growthEnabled (explicitDepth + 1) right
-  | .ranked (.brIf depth _) => decide (depth.toNat ≤ explicitDepth)
+  | .if_ _ left right => supportedCodeAt growthEnabled (true :: labels) left &&
+      supportedCodeAt growthEnabled (true :: labels) right
+  | .loop _ body => supportedCodeAt growthEnabled (false :: labels) body
+  | .indexedLoop _ signature body =>
+      boundedControl signature && supportedCodeAt growthEnabled (false :: labels) body
+  | .indexedBlock _ signature body =>
+      boundedControl signature && supportedCodeAt growthEnabled (true :: labels) body
+  | .indexedIf _ signature left right =>
+      boundedControl signature && (supportedCodeAt growthEnabled (true :: labels) left &&
+        supportedCodeAt growthEnabled (true :: labels) right)
+  | .ranked (.brIf depth _) => branchSupported labels depth
   | .grow => growthEnabled
   | _ => false
 
-def MemoryTarget.supportedCodeAt (growthEnabled : Bool) (explicitDepth : Nat) : List Graph.Memory32.Op → Bool
+def MemoryTarget.supportedCodeAt (growthEnabled : Bool) (labels : List Bool) : List Graph.Memory32.Op → Bool
   | [] => true
-  | op :: rest => supportedOpAt growthEnabled explicitDepth op && supportedCodeAt growthEnabled explicitDepth rest
+  | op :: rest => supportedOpAt growthEnabled labels op && supportedCodeAt growthEnabled labels rest
 
 end
 
-abbrev MemoryTarget.supportedOp (growthEnabled : Bool) := MemoryTarget.supportedOpAt growthEnabled 0
-abbrev MemoryTarget.supportedCode (growthEnabled : Bool) := MemoryTarget.supportedCodeAt growthEnabled 0
+abbrev MemoryTarget.supportedOp (growthEnabled : Bool) (op : Graph.Memory32.Op) : Bool :=
+  -- The function label has an exit signature. Its types are checked by checkRegion.
+  MemoryTarget.supportedOpAt growthEnabled [true] op
+
+abbrev MemoryTarget.supportedCode (growthEnabled : Bool) (ops : List Graph.Memory32.Op) : Bool :=
+  MemoryTarget.supportedCodeAt growthEnabled [true] ops
 
 mutual
 
-/-- Include instructions in both branches when checking static links. -/
+/-- Include both conditional arms and loop bodies when checking static links. -/
 def MemoryTarget.sourceOps : List Graph.Memory32.Op → List Graph.Memory32.Op
   | [] => []
   | op :: rest => op :: descendants op ++ sourceOps rest
 
 def MemoryTarget.descendants : Graph.Memory32.Op → List Graph.Memory32.Op
-  | .if_ _ left right => sourceOps left ++ sourceOps right
+  | .if_ _ left right | .indexedIf _ _ left right => sourceOps left ++ sourceOps right
+  | .loop _ body | .indexedLoop _ _ body | .indexedBlock _ _ body => sourceOps body
   | _ => []
 
 end
 
-/-- Memory instructions, local reads, calls and conditionals under the selected
-extent policy. Operand typing uses the complete ordered result list.
+/-- Memory instructions, local reads, calls, and structured control under the
+selected extent policy. Operand typing uses the complete ordered result list.
 The per-instruction allocation links are checked by `IndirectSite.MemoryLinked`. -/
 structure MemoryTarget.Checked {H : Type} (callee : MemoryTarget) {base : Store H}
     (memory : Memory32 base) : Prop where

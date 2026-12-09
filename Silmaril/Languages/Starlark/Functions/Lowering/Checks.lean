@@ -26,11 +26,11 @@ private def seq (items : List Body) : Body := items.foldr Body.seq (.total (.ato
 
 private def program : Program := #[
   ⟨{ positional := [param "events", param "value"] }, [], [],
-    .seq (effect (.append (read "events") (read "value"))) (ret (read "value"))⟩,
+    .seq (effect (.append (read "events") (read "value"))) (ret (read "value")), none, false⟩,
   ⟨{ positional := [param "events"] }, [], [⟨slot "collect", slot "collect"⟩],
-    .seq (effect (.append (read "events") (int 0))) (ret (read "collect"))⟩,
+    .seq (effect (.append (read "events") (int 0))) (ret (read "collect")), none, false⟩,
   ⟨{ positional := [param "a", param "b", param "c" (int 0), param "d" (int 0)] }, [], [],
-    ret (.tuple (operandList (["a", "b", "c", "d"].map read)))⟩]
+    ret (.tuple (operandList (["a", "b", "c", "d"].map read))), none, false⟩]
 
 private def setup : Body := seq [
   .define (slot "collect") 2, .define (slot "dispatch") 1, .define (slot "mark") 0,

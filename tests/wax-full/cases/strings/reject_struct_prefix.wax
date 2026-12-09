@@ -1,0 +1,4 @@
+// The `T #` string prefix must name an array type, not a struct.
+type p = { x: i32 };
+#[export = "f"]
+fn f() -> &p { p # "abc"; }

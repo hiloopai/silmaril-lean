@@ -105,6 +105,8 @@ private theorem head_cases {program : OpenCall.Program} {nested : Bool} {a b : S
           cases pureRule with
           | callPS lookup => exact .inr ⟨_, _, _, lookup, rfl, rfl⟩
           | letPS result => exact .inl (bind_rank result code)
+          | refPS => exact code.elim
+          | casePS => exact code.elim
         | write => exact .inl ⟨trivial, rfl⟩
   · cases rule with
     | letPS result => exact .inl (bind_rank result code)

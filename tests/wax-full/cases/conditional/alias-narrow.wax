@@ -1,0 +1,13 @@
+// A type alias defined per branch, used in a struct field; -D portable_int=false makes it i32.
+#[if(portable_int)]
+{ type word = i64; }
+#[else]
+{ type word = i32; }
+
+type cell = { value: mut word };
+
+#[export = "make"]
+fn make(n: word) -> &cell { {cell| value: n}; }
+
+#[export = "get"]
+fn get(c: &cell) -> word { c.value; }

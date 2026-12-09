@@ -45,6 +45,37 @@ a complete Utf8 base to the Int32 ID to test schema-directed dispatch.
 The fixture and its generation command are recorded with the
 [other dictionary fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS).
 
+## Shared Arrow Events
+
+`Dictionary.Stream.Mixed.Values.Events` projects the completed records of
+strict, append-only and replacement readers into the shared
+`Arrow.Events.EventStream`. The LZ4 and ZSTD update readers use the same
+compressed append and replacement adapters. Each logical schema position
+keeps its name and expanded UTF-8 or Int32 kind. Cells reuse the original
+tagged values. Dictionary updates affect record expansion in the physical
+reader and contribute no logical record batches.
+
+The adapter reads the expanded columns already stored in each record. A
+null index and a live index selecting a null dictionary cell both yield
+`none` in the shared table, including live selections in required index
+fields. Index nullability, original optional slots, IDs, base and update
+values, generation tags and wire spans remain available on the physical
+observation side. An opening error has no logical schema. After opening,
+an IPC error keeps its physical frame ordinal, absolute byte offset and
+cause along with all completed rows. Successful EOS becomes the shared
+`.eos` outcome, whose type carries no byte offset.
+
+`ofRead_collect` proves exact ordered collection of expanded rows and the
+original outcome. The reader alignment laws discharge its shape premise
+for uncompressed, LZ4 and ZSTD streams across all three lifecycle profiles.
+The adapter refuses a manually constructed misaligned batch at its record
+ordinal and retains the preceding logical batches. The native regression
+reuses the schema-feature-labeled PyArrow replacement stream and verifies
+ordered rows through replacements and an append, both null routes, a
+stale-index error, and an EOS budget refusal after all five records.
+[Adapter](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Events/Defs.lean) ·
+[Collection laws](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Events/Thms.lean)
+
 ## Writing
 
 `Dictionary.Stream.Mixed.Values.Writer.emit` takes schema-ordered flat fields

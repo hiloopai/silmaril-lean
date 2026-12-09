@@ -18,6 +18,11 @@ namespace Silmaril.Formats.Hive.Manifest
 open Silmaril.Relational Silmaril.Formats.Arrow
 open Silmaril.Formats.Hive.TypedPartitions (PartitionSchema)
 
+/-- Checked file omission requires captured EOF and two explicit false
+partition decisions. Unknown keeps the file in the reader traversal. -/
+def canSkipWithEOF (exhausted : Bool) (decision predicate : Option Bool) : Bool :=
+  exhausted && (decision == some false && predicate == some false)
+
 variable {Kind Group Error : Type*} {Value : Kind → Type*}
 variable {physical : Scan.Schema String Kind} {schema : PartitionSchema Kind}
 

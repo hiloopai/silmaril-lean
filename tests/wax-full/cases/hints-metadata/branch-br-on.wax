@@ -1,0 +1,14 @@
+// Branch hints on br_on_null (nested as an operand) and on br_on_cast.
+type box = { v: i32 };
+
+#[export = "unbox"]
+fn unbox(r: &?any) -> i32 {
+    'none: do {
+        'boxed: do &box {
+            #[likely] br_on_cast 'boxed &box (#[unlikely] br_on_null 'none r);
+            return -1;
+        }
+        return _.v;
+    }
+    return 0;
+}

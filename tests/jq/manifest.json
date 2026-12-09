@@ -1,0 +1,42 @@
+{
+  "claim_verification_status": "verified_against_lean_diff",
+  "jq_version_output": "jq-1.8.1",
+  "profile_counts": {
+    "all": 242,
+    "lean-cli-codec-identity": 53,
+    "lean-cli-codec-stream-identity": 55,
+    "lean-e2e-apps-jq": 217,
+    "lean-query-core": 138,
+    "upstream-divergent": 18,
+    "upstream-unsupported": 7
+  },
+  "release_sha256sums": {
+    "jq-1.8.1.tar.gz": "2be64e7129cecb11d5906290eba10af694fb9e3e7f9fc208a311dc33ca837eb0",
+    "jq-linux-amd64": "020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d",
+    "jq-linux-arm64": "6bc62f25981328edd3cfcfe6fe51b073f2d7e7710d7ef7fcdac28d4e384fc3d4",
+    "jq-macos-amd64": "e80dbe0d2a2597e3c11c404f03337b981d74b4a8504b70586c354b7697a7c27f",
+    "jq-macos-arm64": "a9fe3ea2f86dfc72f6728417521ec9067b343277152b114f4e98d8cb0e263603"
+  },
+  "schema": "silmaril.jq.manifest.v1",
+  "suites": {
+    "cli": {
+      "count": 88,
+      "path": "fixtures/cli.jsonl",
+      "sha256": "8afd38314b2e192b689c675d8428f9716cdbf6489b845c6a64dd7f7fbef7ac7d"
+    },
+    "query": {
+      "count": 154,
+      "path": "fixtures/query.jsonl",
+      "sha256": "27b32bab01bb33de717bc73eb8e90b772e3dbb2d145eb0a7ae759977c64d053a"
+    }
+  },
+  "upstream_repo": "jqlang/jq",
+  "upstream_tag": "jq-1.8.1",
+  "verified_binary": {
+    "asset": "jq-linux-amd64",
+    "attestation_signer": "https://github.com/jqlang/jq/.github/workflows/ci.yml@refs/tags/jq-1.8.1",
+    "attestation_verified": true,
+    "sha256": "020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d",
+    "source_tarball_sha256": "2be64e7129cecb11d5906290eba10af694fb9e3e7f9fc208a311dc33ca837eb0"
+  }
+}

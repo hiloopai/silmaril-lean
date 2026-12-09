@@ -3,6 +3,7 @@ module
 public import Silmaril.Languages.Python.Core.Closure.Call.PositionalDefaults.Defs
 public import Silmaril.Languages.Python.Core.Closure.Call.Thms
 import Silmaril.Proofs.Languages.Python.Core.Closure.Call.PositionalDefaults.Correctness
+import Silmaril.Proofs.Languages.Python.Core.Closure.Call.PositionalDefaults.Collector
 
 public section
 
@@ -10,6 +11,25 @@ namespace Silmaril.Languages.Python.Core.Closure.Call.PositionalDefaults
 
 variable {layout : Layout} {parameters : Parameters layout} {defaults : PositionalDefaults parameters}
   {supplied arguments : List Value} {before after : Environment layout}
+
+theorem collectorFixed_values {fixed : PositionalDefaults (fixedPrefix parameters)}
+    (checked : defaults.collectorFixed? = some fixed) : fixed.values = defaults.values :=
+  Proofs.Languages.Python.Core.Closure.Call.PositionalDefaults.collectorFixed_values checked
+
+/-- Supplied operands occupy only the reached fixed prefix; only its omitted
+suffix reads saved values. The collector receives the disjoint overflow. -/
+theorem splitCollector_iff {fixed excess : List Value} :
+    defaults.splitCollector supplied = .ok (fixed, excess) ↔
+      defaults.required ≤ (supplied.take parameters.slots.length).length ∧
+      fixed = supplied.take parameters.slots.length ++
+        defaults.values.drop ((supplied.take parameters.slots.length).length - defaults.required) ∧
+      excess = supplied.drop parameters.slots.length :=
+  Proofs.Languages.Python.Core.Closure.Call.PositionalDefaults.splitCollector_iff
+
+theorem splitCollector_missing (missing : supplied.length < defaults.required) :
+    defaults.splitCollector supplied = .error (.defined (.positionalArity defaults.required supplied.length)) := by
+  have under := missing.le.trans (Nat.sub_le parameters.slots.length defaults.values.length)
+  simp [splitCollector, List.take_of_length_le under, complete, missing, Except.map]
 
 theorem complete_iff :
     defaults.complete supplied = .ok arguments ↔

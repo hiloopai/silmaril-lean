@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Lists.Comparison.Defs
+public import Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash.Defs
 
 @[expose] public section
 
@@ -50,17 +51,23 @@ def tupleHash (words : List UInt32) : UInt32 :=
 
 /-- The budget bounds tuple graph reads. Every path in a well-formed
 acyclic heap of this size fits, including its terminal scalar. -/
-def hashAt (heap : Heap) : Nat → Value → Except Error UInt32
+def hashAt (heap : Heap) (depth : Nat) (key : Value) (seed : Option TextHash.Seed := none) :
+    Except Error UInt32 :=
+  match depth, key with
   | 0, _ => .error .tupleGraph
   | _ + 1, .scalar value => .ok (scalarHash value)
   | depth + 1, .tuple address => do
     let fields ← (heap.tupleFields address).mapError .runtime
-    let words ← fields.mapM (hashAt heap depth)
+    let words ← fields.mapM (fun field => hashAt heap depth field seed)
     pure (tupleHash words)
+  | _ + 1, .string text =>
+    match seed with
+    | some seeded => .ok (TextHash.hashText seeded text)
+    | none => .error (.unsupportedKey key)
   | _, key => .error (.unsupportedKey key)
 
-def hashKey (heap : Heap) (key : Value) : Except Error UInt32 :=
-  hashAt heap (heap.size + 1) key
+def hashKey (heap : Heap) (key : Value) (seed : Option TextHash.Seed := none) : Except Error UInt32 :=
+  hashAt heap (heap.size + 1) key seed
 
 /-- Bucket slots reserve zero for absence. -/
 def storedHash (hash : UInt32) : UInt32 :=

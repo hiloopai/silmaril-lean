@@ -1,0 +1,9 @@
+// Block comments nest: an inner /* ... */ pair does not close the outer comment.
+/* outer /* inner /* innermost */ */ still inside the outer comment */
+#[export = "f"]
+fn f() -> i32 {
+    /* a * b / c ** // not a line comment */
+    // a line comment may contain /* without opening a block comment
+    // and */ without closing one
+    7;
+}

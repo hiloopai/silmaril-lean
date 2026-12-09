@@ -7,7 +7,7 @@ public section
 
 namespace Silmaril.Proofs.Languages.Starlark.Functions.Comprehensions
 
-open Silmaril.Languages.Starlark (Binding LogicalOp)
+open Silmaril.Languages.Starlark (AugmentedOp Binding LogicalOp)
 open Silmaril.Languages.Starlark.Functions
 open Silmaril.Languages.Starlark.Functions.Comprehensions
 open Silmaril.Languages.Starlark.Functions.Lowering
@@ -107,12 +107,6 @@ private theorem argument_agrees {program : Program} {available : List Declaratio
     exact seq_agrees (related item (by simp) _)
       (ih (fun item member => related item (List.mem_cons_of_mem _ member)) _ _)
 
-private theorem savedReadScope (slot : Binding) :
-    KeepsScope (fun state : State => state.read (.bound slot)) := by
-  intro state
-  simp only [State.read]
-  cases state.bindingValue slot <;> exact ⟨rfl, rfl⟩
-
 private theorem insert_exact {program : Program} {available : List DeclarationId} :
     Exact program available (.insertDictEntry expressionSlot (argumentSlot 0) (argumentSlot 1))
       (.insertDictEntry expressionSlot (argumentSlot 0) (argumentSlot 1)) := by
@@ -142,6 +136,31 @@ private theorem entries_agree {program : Program} {available : List DeclarationI
       (seq_agrees insert_exact (ih
         (fun item member => keys item (List.mem_cons_of_mem _ member))
         (fun item member => values item (List.mem_cons_of_mem _ member)))))
+
+theorem closureWithDefaults_compile (stages : ExpressionStages) (target : Binding)
+    (id : DeclarationId) (defaults : List (Binding × Expression)) :
+    (Expression.closureWithDefaults id defaults).compile stages target =
+      definitionWithDefaults stages target id defaults := by
+  rw [Expression.compile.eq_def, definitionWithDefaults]
+  change closureWithStages target id defaults.attach (fun item => item.val.2.compile stages (defaultSlot item.val.1)) = _
+  unfold closureWithStages
+  apply congrArg (Body.assignScoped target [])
+  rw [List.foldr_attach (l := defaults)
+    (f := fun (item : Binding × Expression) rest => Body.seq (item.2.compile stages (defaultSlot item.1)) rest)] <;> rfl
+
+private theorem definition_stage_agreement (program : Program) (available : List DeclarationId)
+    (target : Binding) (id : DeclarationId) (defaults : List (Binding × Expression)) (start : Nat)
+    (stages : ∀ item ∈ defaults, Exact program available
+      (item.2.compile directStages (defaultSlot item.1))
+      (item.2.compile (loweredStages start) (defaultSlot item.1))) :
+    Exact program available (definitionWithDefaults directStages target id defaults)
+      (definitionWithDefaults (loweredStages start) target id defaults) := by
+  unfold definitionWithDefaults
+  apply scope_exact target
+  induction defaults with
+  | nil => exact fun _ _ => rfl
+  | cons item rest ih =>
+    exact seq_agrees (stages item (by simp)) (ih (fun default member => stages default (List.mem_cons_of_mem _ member)))
 
 theorem expression_exact (program : Program) (available : List DeclarationId)
     (expr : Expression) (admitted : expr.Admitted) (target : Binding) (start : Nat) :
@@ -189,7 +208,7 @@ theorem expression_exact (program : Program) (available : List DeclarationId)
     · intro operand member
       have := rest.clauseOperandSize member
       exact expression_exact program available operand (clauses operand member) operandSlot start
-  | listDisplay elements | tupleDisplay elements =>
+  | listDisplay elements | tupleDisplay elements | scalarOp elements =>
     unfold compileSequence
     apply scope_exact target
     apply argument_agrees
@@ -211,8 +230,8 @@ theorem expression_exact (program : Program) (available : List DeclarationId)
       obtain ⟨⟨key, value⟩, member⟩ := item
       have := (Lowering.entrySize member).2
       exact expression_exact program available value (values _ member) (argumentSlot 1) start
-  | index receiver subscript =>
-    unfold compileIndex
+  | index receiver subscript | compare receiver subscript =>
+    unfold compilePair
     apply scope_exact target
     exact seq_agrees (expression_exact program available _ receiver (argumentSlot 0) start)
       (seq_agrees (expression_exact program available _ subscript (argumentSlot 1) start) (fun _ _ => rfl))
@@ -253,8 +272,22 @@ theorem expression_exact (program : Program) (available : List DeclarationId)
     cases op with
     | and => exact branch_agrees rightEq (fun _ _ => rfl)
     | or => exact branch_agrees (fun _ _ => rfl) rightEq
+  | negate operand =>
+    unfold compileNegate
+    apply scope_exact target
+    exact seq_agrees (expression_exact program available _ operand expressionSlot start) (fun _ _ => rfl)
+  | closure _ => exact scope_exact target (fun _ _ => rfl)
+  | closureWithDefaults id defaults admitted =>
+    rw [← Expression.compile.eq_def directStages (.closureWithDefaults id defaults),
+      ← Expression.compile.eq_def (loweredStages start) (.closureWithDefaults id defaults),
+      closureWithDefaults_compile, closureWithDefaults_compile]
+    apply definition_stage_agreement
+    intro item member
+    have := List.sizeOf_lt_of_mem member
+    have : sizeOf item.2 < sizeOf item := by cases item; simp; omega
+    exact expression_exact program available item.2 (admitted item member) (defaultSlot item.1) start
 termination_by sizeOf expr
-decreasing_by all_goals first | assumption | (simp_wf; omega)
+decreasing_by all_goals first | assumption | (simp_wf <;> omega)
 
 theorem return_exact (program : Program) (available : List DeclarationId)
     (expr : Expression) (admitted : expr.Admitted) (state : State) (free : ScratchFree state) (start : Nat) :
@@ -290,7 +323,7 @@ private theorem set_index_stages_exact (program : Program) (available : List Dec
     (start : Nat) :
     Exact program available (setIndexCode receiver subscript rhs directStages)
       (setIndexCode receiver subscript rhs (loweredStages start)) := by
-  unfold setIndexCode
+  unfold setIndexCode stageIndexedWrite
   apply eval_scope_exact
   exact seq_agrees (expression_exact program available rhs rhsAdmitted (argumentSlot 0) start)
     (seq_agrees (expression_exact program available receiver receiverAdmitted (argumentSlot 1) start)
@@ -311,44 +344,22 @@ theorem set_index_rhs_failure (program : Program) (available : List DeclarationI
     (ran : denoteBody program available (rhs.compile stages (argumentSlot 0)) state = .error error failed) :
     denoteBody program available (setIndexCode receiver subscript rhs stages) state =
       .error error (restoreCaller state failed) := by
-  rw [setIndexCode, denoteBody]
+  rw [setIndexCode, stageIndexedWrite, denoteBody]
   change completeCall state none (denoteBody program available (.seq _ _) state) = _
   rw [sequenceDenotation, ran]
   rfl
 
-private theorem assign_atom_exact {program : Program} {available : List DeclarationId}
-    (target : Binding) {code : Silmaril.Languages.Starlark.Lists.Expr}
-    (keep : KeepsScope (denote code)) :
-    Exact program available (.assignExpr target (.atom code)) (.assignExpr target (.atom code)) := by
-  intro state _
-  refine ⟨rfl, ?_⟩
-  rw [denoteBody]
-  change (finishState (Outcome.resume (denoteExpr program available (.atom code) state)
-    (fun value next => .ok Flow.next (next.write target value)))).slots = state.slots
-  unfold denoteExpr
-  rw [denoteExprWith.eq_def]
-  change (finishState (Outcome.resume (denote code state)
-    (fun value next => .ok Flow.next (next.write target value)))).slots = state.slots
-  have slots := (keep state).2
-  cases ran : denote code state with
-  | error =>
-    rw [ran] at slots
-    exact slots
-  | ok value next =>
-    rw [ran] at slots
-    exact (write_slots next target value).trans slots
-
-theorem add_index_exact (program : Program) (available : List DeclarationId)
+theorem stage_index_augment_exact (program : Program) (available : List DeclarationId)
     (receiver subscript rhs : Expression) (receiverAdmitted : receiver.Admitted)
     (subscriptAdmitted : subscript.Admitted) (rhsAdmitted : rhs.Admitted)
-    (state : State) (free : ScratchFree state) (start : Nat) :
-    denoteBody program available (addIndexCode receiver subscript rhs (loweredStages start)) state =
-      denoteBody program available (addIndexCode receiver subscript rhs directStages) state := by
+    (state : State) (free : ScratchFree state) (start : Nat) (finish : Body) :
+    denoteBody program available (stageIndexAugment receiver subscript rhs (loweredStages start) finish) state =
+      denoteBody program available (stageIndexAugment receiver subscript rhs directStages finish) state := by
   have old : Exact program available readIndexForAdd readIndexForAdd := by
     apply assign_atom_exact
     exact scopeBind (savedReadScope (argumentSlot 0)) fun receiver =>
       scopeBind (savedReadScope (argumentSlot 1)) fun index => (indexAction receiver index).2
-  unfold addIndexCode
+  unfold stageIndexAugment
   rw [denoteBody.eq_def program available (.evalScoped _),
     denoteBody.eq_def program available (.evalScoped _)]
   apply congrArg (completeCall state none)
@@ -368,7 +379,7 @@ theorem add_index_after_target (program : Program) (available : List Declaration
       completeCall state none (Outcome.resume (denoteBody program available readIndexForAdd afterIndex) fun
         | .next => denoteBody program available (.seq (rhs.compile stages (argumentSlot 3)) writeIndexSum)
         | signal => pure signal) := by
-  rw [addIndexCode, denoteBody]
+  rw [addIndexCode, stageIndexAugment, denoteBody]
   change completeCall state none (denoteBody program available (.seq _ _) state) = _
   rw [sequenceDenotation, recv]
   change completeCall state none (denoteBody program available (.seq _ _) afterReceiver) = _
@@ -377,12 +388,12 @@ theorem add_index_after_target (program : Program) (available : List Declaration
   rw [sequenceDenotation]
   rfl
 
-theorem add_name_exact (program : Program) (available : List DeclarationId)
+theorem stage_name_augment_exact (program : Program) (available : List DeclarationId)
     (target : Binding) (rhs : Expression) (admitted : rhs.Admitted)
-    (state : State) (free : ScratchFree state) (start : Nat) :
-    denoteBody program available (addNameCode target rhs (loweredStages start)) state =
-      denoteBody program available (addNameCode target rhs directStages) state := by
-  unfold addNameCode
+    (state : State) (free : ScratchFree state) (start : Nat) (apply : Body) :
+    denoteBody program available (stageNameAugment target rhs (loweredStages start) apply) state =
+      denoteBody program available (stageNameAugment target rhs directStages apply) state := by
+  unfold stageNameAugment
   rw [denoteBody.eq_def program available (.assignScoped _ _ _),
     denoteBody.eq_def program available (.assignScoped _ _ _)]
   apply congrArg (completeCall state (some target))
@@ -390,60 +401,6 @@ theorem add_name_exact (program : Program) (available : List DeclarationId)
   exact seq_agrees (assign_atom_exact (argumentSlot 0) (code := readSaved target) (savedReadScope target))
     (seq_agrees (expression_exact program available rhs admitted (argumentSlot 1) start)
       (fun _ _ => rfl)) state free
-
-private theorem temporary_scope_exact {program : Program} {available : List DeclarationId}
-    {first second : Body} (names : List Binding) (inside : Exact program available first second) :
-    Exact program available (.withTemporaryBindings names first) (.withTemporaryBindings names second) := by
-  intro state free
-  let input := enterTemporaryBindings names state
-  have inputFree : ScratchFree input := by
-    intro index
-    change (if names.contains (temporary index) then none else state.slots (temporary index)) = none
-    simp [free index]
-  obtain ⟨equal, kept⟩ := inside input inputFree
-  rw [denoteBody.eq_def program available (.withTemporaryBindings names first),
-    denoteBody.eq_def program available (.withTemporaryBindings names second)]
-  let out := denoteBody program available first input
-  change restoreTemporaryBindings names state out =
-    restoreTemporaryBindings names state (denoteBody program available second input) ∧ _
-  refine ⟨congrArg (restoreTemporaryBindings names state) equal, ?_⟩
-  change (finishState (restoreTemporaryBindings names state out)).slots = state.slots
-  change (finishState out).slots = input.slots at kept
-  have restoreSlots (next : State) (same : next.slots = input.slots) :
-      (fun name => if names.contains name then state.slots name else next.slots name) = state.slots := by
-    rw [same]
-    funext name
-    change (if names.contains name then state.slots name
-      else (if names.contains name then none else state.slots name)) = _
-    split <;> rfl
-  cases ran : out <;> rw [ran] at kept <;> exact restoreSlots _ kept
-
-private theorem bind_saved_exact {program : Program} {available : List DeclarationId}
-    (target : LoopTarget) (saved : Binding) :
-    Exact program available (.assignTargetExpr target (.atom (readSaved saved)))
-      (.assignTargetExpr target (.atom (readSaved saved))) := by
-  intro state _
-  refine ⟨rfl, ?_⟩
-  rw [denoteBody]
-  change (finishState (Outcome.resume (denoteExpr program available (.atom (readSaved saved)) state)
-    (fun value next => Outcome.resume (bindTarget target value next) (fun () => pure Flow.next)))).slots = _
-  unfold denoteExpr
-  rw [denoteExprWith.eq_def]
-  let operand := denote (readSaved saved) state
-  change (finishState (Outcome.resume operand
-    (fun value next => Outcome.resume (bindTarget target value next) (fun () => pure Flow.next)))).slots = _
-  have kept : (finishState operand).slots = state.slots := (savedReadScope saved state).2
-  cases ran : operand with
-  | error =>
-    rw [ran] at kept
-    exact kept
-  | ok value next =>
-    rw [ran] at kept
-    have bound := (Lowering.bindTarget_slots target value next).trans kept
-    change (finishState (Outcome.resume (bindTarget target value next) (fun () => pure Flow.next))).slots = _
-    cases checked : bindTarget target value next with
-    | error => rw [checked] at bound; exact bound
-    | ok done result => cases done; rw [checked] at bound; exact bound
 
 private theorem patternSlot_visible (depth index : Nat) : ¬ Scratch 0 (patternSlot depth index) := by
   rintro ⟨slot, _, equal⟩
@@ -454,16 +411,18 @@ mutual
 private theorem pattern_exact (program : Program) (available : List DeclarationId)
     (pattern : AssignmentPattern) (admitted : pattern.Admitted) (saved : Binding) (depth : Nat)
     (visible : ¬ Scratch 0 saved) (start : Nat) :
-    Exact program available (pattern.code directStages saved depth) (pattern.code (loweredStages start) saved depth) := by
+    Exact program available (pattern.code directStages.plain saved depth) (pattern.code (loweredStages start).plain saved depth) := by
   cases admitted with
   | name binding =>
     simpa only [AssignmentPattern.code] using
       (assign_atom_exact (program := program) (available := available) binding
         (code := readSaved saved) (savedReadScope saved))
   | subscript recv idx =>
-    simp only [AssignmentPattern.code]
-    exact set_index_stages_exact program available _ _ _ (.plain recv) (.plain idx)
-      (.plain (.atom (.bound visible))) start
+    simp only [AssignmentPattern.code, stageIndexedWrite, directStages, loweredStages]
+    apply eval_scope_exact
+    exact seq_agrees (stage (.atom (.bound visible)) (argumentSlot 0) start)
+      (seq_agrees (stage recv (argumentSlot 1) start)
+        (seq_agrees (stage idx (argumentSlot 2) start) (fun _ _ => rfl)))
   | @sequence children admitted =>
     simp only [AssignmentPattern.code]
     apply temporary_scope_exact
@@ -473,8 +432,8 @@ decreasing_by simp_wf <;> omega
 
 private theorem pattern_children_exact (program : Program) (available : List DeclarationId)
     (children : List AssignmentPattern) (admitted : ∀ child ∈ children, child.Admitted) (depth index start : Nat) :
-    Exact program available (AssignmentPattern.childCode directStages depth index children)
-      (AssignmentPattern.childCode (loweredStages start) depth index children) := by
+    Exact program available (AssignmentPattern.childCode directStages.plain depth index children)
+      (AssignmentPattern.childCode (loweredStages start).plain depth index children) := by
   cases remaining : children with
   | nil =>
     simp only [AssignmentPattern.childCode]
@@ -509,7 +468,7 @@ theorem assign_pattern_phases (program : Program) (available : List DeclarationI
       restoreTemporaryBindings [patternSlot 0 0] state
         (Outcome.resume (denoteBody program available (rhs.compile stages (patternSlot 0 0))
           (enterTemporaryBindings [patternSlot 0 0] state)) fun
-          | .next => denoteBody program available (pattern.code stages (patternSlot 0 0) 1)
+          | .next => denoteBody program available (pattern.code stages.plain (patternSlot 0 0) 1)
           | signal => pure signal) := by
   rw [assignPatternCode, denoteBody]
   change restoreTemporaryBindings [patternSlot 0 0] state
@@ -521,14 +480,9 @@ theorem definition_defaults_exact (program : Program) (available : List Declarat
     (admitted : ∀ item ∈ defaults, item.2.Admitted) (start : Nat) :
     Exact program available (definitionWithDefaults directStages target id defaults)
       (definitionWithDefaults (loweredStages start) target id defaults) := by
-  unfold definitionWithDefaults
-  apply scope_exact target
-  induction defaults with
-  | nil => exact fun _ _ => rfl
-  | cons item rest ih =>
-    exact seq_agrees
-      (expression_exact program available item.2 (admitted item (by simp)) (defaultSlot item.1) start)
-      (ih (fun default member => admitted default (List.mem_cons_of_mem _ member)))
+  apply definition_stage_agreement
+  intro item member
+  exact expression_exact program available item.2 (admitted item member) (defaultSlot item.1) start
 
 theorem definition_default_failure (program : Program) (available : List DeclarationId)
     (stages : ExpressionStages) (target parameter : Binding) (id : DeclarationId) (expr : Expression)
@@ -537,7 +491,7 @@ theorem definition_default_failure (program : Program) (available : List Declara
       .error error failed) :
     denoteBody program available (definitionWithDefaults stages target id ((parameter, expr) :: rest)) state =
       .error error (restoreCaller state failed) := by
-  rw [definitionWithDefaults, denoteBody]
+  rw [definitionWithDefaults, closureWithStages, denoteBody]
   change completeCall state (some target)
     (denoteBody program available (.seq _ _) state) = _
   rw [sequenceDenotation, ran]
@@ -644,6 +598,176 @@ private theorem sequenceMeaning (program : Program) (available : List Declaratio
       | signal => pure signal :=
   funext (sequenceDenotation program available first rest)
 
+private theorem definition_stages_order (program : Program) (available : List DeclarationId)
+    (stages : ExpressionStages) (defaults : List (Binding × Expression)) (finish : Body) :
+    let eval := denoteBody program available
+    eval (defaults.foldr (fun (parameter, expr) rest => .seq (expr.compile stages (defaultSlot parameter)) rest)
+      finish) =
+      defaults.foldr (fun (parameter, expr) rest state =>
+        Outcome.resume (eval (expr.compile stages (defaultSlot parameter)) state) fun
+        | .next => rest
+        | signal => pure signal) (eval finish) := by
+  induction defaults with
+  | nil => rfl
+  | cons item rest ih =>
+    cases item
+    simp only [List.foldr_cons, sequenceMeaning, ih]
+
+theorem definition_defaults_order (program : Program) (available : List DeclarationId)
+    (target : Binding) (id : DeclarationId) (defaults : List (Binding × Expression))
+    (stages : ExpressionStages) (state : State) :
+    let eval := denoteBody program available
+    let install := eval (.seq (.define expressionSlot id) (returnSaved expressionSlot))
+    let step := fun (item : Binding × Expression) (rest : Meaning Flow) input =>
+      Outcome.resume (eval (item.2.compile stages (defaultSlot item.1)) input) fun
+      | .next => rest
+      | signal => pure signal
+    eval (definitionWithDefaults stages target id defaults) state =
+      completeCall state (some target) ((defaults.foldr step install) state) := by
+  dsimp only
+  rw [definitionWithDefaults, closureWithStages, denoteBody.eq_def program available (.assignScoped target [] _)]
+  change completeCall state (some target) (denoteBody program available _ state) = _
+  rw [definition_stages_order] <;> rfl
+
+private theorem definition_prefix_then (program : Program) (available : List DeclarationId)
+    (stages : ExpressionStages) (earlier : List (Binding × Expression)) (tail : Body) (state : State) :
+    let eval := denoteBody program available
+    let code := earlier.foldr (fun (parameter, expr) rest => .seq (expr.compile stages (defaultSlot parameter)) rest)
+    eval (code tail) state = Outcome.resume (eval (code (.total (.atomic .pass))) state) fun
+      | .next => eval tail
+      | signal => pure signal := by
+  induction earlier generalizing state with
+  | nil =>
+    change denoteBody program available tail state =
+      Outcome.resume (denoteBody program available (.total (.atomic .pass)) state) _
+    rw [denoteBody.eq_def program available (.total (.atomic .pass))] <;> rfl
+  | cons item rest ih =>
+    obtain ⟨parameter, expr⟩ := item
+    simp only [List.foldr_cons, sequenceDenotation]
+    cases fell : denoteBody program available (expr.compile stages (defaultSlot parameter)) state with
+    | error => rfl
+    | ok flow ready => cases flow <;> simp [Outcome.resume, ih, pure, EStateM.pure]
+
+theorem definition_default_failure_after (program : Program) (available : List DeclarationId)
+    (stages : ExpressionStages) (target parameter : Binding) (id : DeclarationId) (expr : Expression)
+    (earlier remaining : List (Binding × Expression)) (state ready failed : State) (error : Error)
+    (reached : denoteBody program available (earlier.foldr
+      (fun (param, value) rest => .seq (value.compile stages (defaultSlot param)) rest)
+      (.total (.atomic .pass))) state = .ok .next ready)
+    (fault : denoteBody program available (expr.compile stages (defaultSlot parameter)) ready = .error error failed) :
+    denoteBody program available (definitionWithDefaults stages target id (earlier ++ (parameter, expr) :: remaining)) state =
+      .error error (restoreCaller state failed) := by
+  rw [definitionWithDefaults, closureWithStages, denoteBody.eq_def program available (.assignScoped target [] _)]
+  change completeCall state (some target) (denoteBody program available _ state) = _
+  rw [List.foldr_append, definition_prefix_then, reached]
+  change completeCall state (some target) (denoteBody program available (.seq _ _) ready) = _
+  rw [sequenceDenotation, fault]
+  rfl
+
+private theorem failed_completion_keeps_bindings (caller : State) (target : Binding) (inner : Outcome Flow)
+    (error : Error) (reached : State)
+    (failed : completeCall caller (some target) inner = .error error reached) :
+    reached.slots = caller.slots ∧ reached.bindings = caller.bindings := by
+  cases inner with
+  | ok => simp [completeCall, writeCallResult] at failed
+  | error =>
+    simp only [completeCall, EStateM.Result.error.injEq] at failed
+    rw [← failed.2]
+    exact ⟨rfl, rfl⟩
+
+theorem failed_definition_keeps_bindings (program : Program) (available : List DeclarationId)
+    (target : Binding) (id : DeclarationId) (defaults : List (Binding × Expression))
+    (stages : ExpressionStages) (state reached : State) (error : Error)
+    (failed : denoteBody program available (definitionWithDefaults stages target id defaults) state =
+      .error error reached) :
+    reached.slots = state.slots ∧ reached.bindings = state.bindings := by
+  rw [definition_defaults_order] at failed
+  exact failed_completion_keeps_bindings state target _ error reached failed
+
+theorem augment_index_order (program : Program) (available : List DeclarationId)
+    (op : AugmentedOp) (receiver subscript rhs : Expression) (stages : ExpressionStages) (state : State) :
+    let eval := denoteBody program available
+    let next := fun stage rest input => Outcome.resume (eval stage input) fun
+      | .next => rest
+      | signal => pure signal
+    eval (augmentIndexCode op receiver subscript rhs stages) state =
+      completeCall state none
+        (next (receiver.compile stages (argumentSlot 0))
+          (next (subscript.compile stages (argumentSlot 1))
+            (next readIndexForAugment
+              (next (rhs.compile stages (argumentSlot 3)) (eval (finishStagedIndex op))))) state) := by
+  dsimp only
+  rw [augmentIndexCode, stageIndexAugment, denoteBody]
+  change completeCall state none (denoteBody program available (.seq _ _) state) = _
+  simp only [sequenceMeaning] <;> rfl
+
+theorem compileCall_keeps_saved (program : Program) (available : List DeclarationId)
+    (dest saved : Binding) (callee : Body) (shape : ArgumentShape) (operands : List (Binding → Body))
+    (state reached : State) (signal : Flow) (other : saved ≠ dest) (unowned : state.slots dest = none)
+    (done : denoteBody program available (compileCall dest callee shape operands) state = .ok signal reached) :
+    reached.slots = state.slots ∧ reached.bindings saved = state.bindings saved := by
+  have frame (out : Outcome Flow) (completed : completeCall state (some dest) out = .ok signal reached) :
+      reached.slots = state.slots ∧ reached.bindings saved = state.bindings saved := by
+    cases out with
+    | error => cases completed
+    | ok flow next =>
+      simp only [completeCall, writeCallResult, Option.elim, restoreCaller, State.write, unowned] at completed
+      cases completed
+      exact ⟨rfl, by simp [other]⟩
+  apply frame
+  simpa only [compileCall, denoteBody, List.foldl_nil] using done
+
+theorem augment_index_rhs_handoff (program : Program) (available : List DeclarationId)
+    (op : AugmentedOp) (receiver subscript rhs : Expression) (stages : ExpressionStages)
+    (state selected indexed loaded : State)
+    (recv : denoteBody program available (receiver.compile stages (argumentSlot 0)) state = .ok .next selected)
+    (key : denoteBody program available (subscript.compile stages (argumentSlot 1)) selected = .ok .next indexed)
+    (old : denoteBody program available readIndexForAugment indexed = .ok .next loaded) :
+    denoteBody program available (augmentIndexCode op receiver subscript rhs stages) state =
+      completeCall state none (Outcome.resume (denoteBody program available (rhs.compile stages (argumentSlot 3)) loaded) fun
+        | .next => finishSavedIndexAugment op (argumentSlot 0) (argumentSlot 1) (argumentSlot 2) (argumentSlot 3)
+        | signal => pure signal) := by
+  rw [augment_index_order]
+  simp only [recv, key, old, Outcome.resume, finishStagedIndex]
+  cases denoteBody program available (rhs.compile stages (argumentSlot 3)) loaded with
+  | error => rfl
+  | ok flow reached =>
+    cases flow <;> first | rfl | simp only [denoteBody]
+
+theorem augment_name_order (program : Program) (available : List DeclarationId)
+    (op : AugmentedOp) (target : Binding) (rhs : Expression) (stages : ExpressionStages) (state : State) :
+    let eval := denoteBody program available
+    let next := fun stage rest input => Outcome.resume (eval stage input) fun
+      | .next => rest
+      | signal => pure signal
+    eval (augmentNameCode op target rhs stages) state =
+      completeCall state (some target)
+        (next (.assignExpr (argumentSlot 0) (.atom (readSaved target)))
+          (next (rhs.compile stages (argumentSlot 1))
+            (next (augmentSaved op (argumentSlot 0) (argumentSlot 1)) (eval (returnSaved (argumentSlot 0))))) state) := by
+  dsimp only
+  rw [augmentNameCode, stageNameAugment, denoteBody.eq_def program available (.assignScoped target [] _)]
+  change completeCall state (some target) (denoteBody program available (.seq _ _) state) = _
+  simp only [sequenceMeaning] <;> rfl
+
+theorem set_index_order (program : Program) (available : List DeclarationId)
+    (receiver subscript rhs : Expression) (stages : ExpressionStages) (state : State) :
+    let eval := denoteBody program available
+    let saved := fun index => Silmaril.Languages.Starlark.Functions.Lowering.Expr.atom (readSaved (argumentSlot index))
+    eval (setIndexCode receiver subscript rhs stages) state =
+      completeCall state none (Outcome.resume (eval (rhs.compile stages (argumentSlot 0)) state) fun
+        | .next => fun afterRhs => Outcome.resume (eval (receiver.compile stages (argumentSlot 1)) afterRhs) fun
+          | .next => fun afterReceiver =>
+            Outcome.resume (eval (subscript.compile stages (argumentSlot 2)) afterReceiver) fun
+              | .next => eval (.setIndexExpr (saved 1) (saved 2) (saved 0))
+              | signal => pure signal
+          | signal => pure signal
+        | signal => pure signal) := by
+  dsimp only
+  rw [setIndexCode, stageIndexedWrite, denoteBody]
+  change completeCall state none (denoteBody program available (.seq _ _) state) = _
+  simp only [sequenceMeaning] <;> rfl
+
 theorem display_entry_order (program : Program) (available : List DeclarationId)
     (key value : Binding → Body) (rest : Body) (state : State) :
     denoteBody program available (stageDisplayEntry key value rest) state =
@@ -659,20 +783,49 @@ theorem display_entry_order (program : Program) (available : List DeclarationId)
         | signal => pure signal := by
   simp only [stageDisplayEntry, sequenceMeaning] <;> rfl
 
-theorem index_order (program : Program) (available : List DeclarationId)
-    (target : Binding) (receiver subscript : Binding → Body) (state : State) :
-    denoteBody program available (compileIndex target receiver subscript) state =
+theorem pair_order (program : Program) (available : List DeclarationId)
+    (target : Binding) (operation : Code Value → Code Value → Code Value)
+    (left right : Binding → Body) (state : State) :
+    denoteBody program available (compilePair target operation left right) state =
       completeCall state (some target)
-        (Outcome.resume (denoteBody program available (receiver (argumentSlot 0)) state) fun
+        (Outcome.resume (denoteBody program available (left (argumentSlot 0)) state) fun
           | .next => fun next =>
-            Outcome.resume (denoteBody program available (subscript (argumentSlot 1)) next) fun
+            Outcome.resume (denoteBody program available (right (argumentSlot 1)) next) fun
               | .next => denoteBody program available (.returnExpr
-                  (.atom (.index (readSaved (argumentSlot 0)) (readSaved (argumentSlot 1)))))
+                  (.atom (operation (readSaved (argumentSlot 0)) (readSaved (argumentSlot 1)))))
               | signal => pure signal
           | signal => pure signal) := by
-  rw [compileIndex, denoteBody]
+  rw [compilePair, denoteBody]
   change completeCall state (some target) (denoteBody program available (.seq _ _) state) = _
   simp only [sequenceMeaning] <;> rfl
+
+theorem negate_order (program : Program) (available : List DeclarationId)
+    (target : Binding) (operand : Binding → Body) (state : State) :
+    let eval := denoteBody program available
+    eval (compileNegate target operand) state =
+      completeCall state (some target)
+        (Outcome.resume (eval (operand expressionSlot) state) fun
+          | .next => eval (.branch (readSaved expressionSlot)
+              (.returnExpr (.atom (.scalar (.bool false)))) (.returnExpr (.atom (.scalar (.bool true)))))
+          | signal => pure signal) := by
+  dsimp only
+  rw [compileNegate, denoteBody]
+  change completeCall state (some target) (denoteBody program available (.seq _ _) state) = _
+  rw [sequenceDenotation] <;> rfl
+
+theorem control_order (program : Program) (available : List DeclarationId)
+    (operand : Binding → Body) (consume : Code Value → Body) (state : State) :
+    let eval := denoteBody program available
+    let saved := [expressionSlot]
+    eval (compileControl operand consume) state =
+      restoreTemporaryBindings saved state
+        (Outcome.resume (eval (operand expressionSlot) (enterTemporaryBindings saved state)) fun
+          | .next => eval (consume (readSaved expressionSlot))
+          | signal => pure signal) := by
+  dsimp only
+  rw [compileControl, denoteBody]
+  change restoreTemporaryBindings [expressionSlot] state (denoteBody program available (.seq _ _) _) = _
+  rw [sequenceDenotation] <;> rfl
 
 theorem slice_order (program : Program) (available : List DeclarationId)
     (target : Binding) (receiver start stop stride : Binding → Body) (state : State) :
@@ -689,6 +842,143 @@ theorem slice_order (program : Program) (available : List DeclarationId)
   rw [compileSequence, denoteBody]
   change completeCall state (some target) (denoteBody program available (stageArguments 0 _ _) state) = _
   simp only [stageArguments, sequenceMeaning, List.map_cons, List.map_nil, List.foldr_cons, List.foldr_nil] <;> rfl
+
+theorem generator_order (program : Program) (available : List DeclarationId)
+    (pattern : AssignmentPattern) (iterable : Silmaril.Languages.Starlark.Lists.Expr)
+    (rest : Body) (state : State) :
+    let bind := pattern.code Body.assignExpr generatorItem 1
+    let afterBind := fun next => Outcome.resume (denoteBody program available bind next) fun
+      | .next => denoteBody program available rest
+      | signal => pure signal
+    denoteBody program available (.forIn (.name generatorItem) iterable (.seq bind rest)) state =
+      denoteForIn (.name generatorItem) afterBind (denote iterable state) := by
+  dsimp only
+  rw [denoteBody.eq_def program available (.forIn _ _ _)]
+  change denoteForIn _ (denoteBody program available (.seq _ _)) _ = _
+  rw [sequenceMeaning] <;> rfl
+
+theorem generator_bind_failure (program : Program) (available : List DeclarationId)
+    (pattern : AssignmentPattern) (iterable : Silmaril.Languages.Starlark.Lists.Expr) (rest : Body)
+    (state ready entered stopped : State) (value item : Value) (guard : Option Address)
+    (cursor tail : SequentialCursor) (error : Error)
+    (evaluated : denote iterable state = .ok value ready)
+    (acquired : acquireForIn value ready = .ok (guard, cursor) entered)
+    (advanced : cursor.advance = some (item, tail))
+    (failed : denoteBody program available (pattern.code Body.assignExpr generatorItem 1)
+      ((enterIterator entered guard).write generatorItem item) = .error error stopped) :
+    denoteBody program available
+        (.forIn (.name generatorItem) iterable (.seq (pattern.code Body.assignExpr generatorItem 1) rest)) state =
+      .error error { stopped with iterators := entered.iterators } := by
+  rw [generator_order]
+  simp only [denoteForIn, evaluated, Outcome.resume, acquired]
+  let bindThen : Meaning Flow := fun next =>
+    Outcome.resume (denoteBody program available (pattern.code Body.assignExpr generatorItem 1) next) fun
+      | .next => denoteBody program available rest
+      | signal => pure signal
+  change restoreIterators entered.iterators
+    (denoteCursor (.name generatorItem) bindThen cursor (enterIterator entered guard)) = _
+  rw [denoteCursor.eq_def, advanced]
+  simp [bindThen, bindTarget, Outcome.resume, pure, failed, restoreIterators]
+
+theorem mixed_for_order (program : Program) (available : List DeclarationId)
+    (pattern : AssignmentPattern) (iterable : Expression) (body : Body) (state : State) :
+    let eval := denoteBody program available
+    let saved := [expressionSlot]
+    let item := [generatorItem]
+    let step := eval (bindGeneratorItem pattern body)
+    eval (forInPatternCode pattern iterable body) state =
+      restoreTemporaryBindings saved state
+        (Outcome.resume (eval (iterable.body expressionSlot) (enterTemporaryBindings saved state)) fun
+          | .next => fun next => restoreTemporaryBindings item next
+            (denoteForIn (.name generatorItem) step
+              (denote (readSaved expressionSlot) (enterTemporaryBindings item next)))
+          | signal => pure signal) := by
+  dsimp only
+  rw [forInPatternCode, control_order]
+  congr 1
+  congr 1
+  funext flow next
+  cases flow <;> try rfl
+  change denoteBody program available (.withTemporaryBindings [generatorItem]
+    (.forIn (.name generatorItem) (readSaved expressionSlot) (bindGeneratorItem pattern body))) next = _
+  rw [denoteBody.eq_def program available (.withTemporaryBindings _ _)]
+  change restoreTemporaryBindings _ _ (denoteBody program available (.forIn _ _ _) _) = _
+  rw [denoteBody.eq_def program available (.forIn _ _ _)] <;> rfl
+
+theorem mixed_for_iterators (program : Program) (available : List DeclarationId)
+    (pattern : AssignmentPattern) (iterable : Expression) (body : Body) (state : State) :
+    (finishState (denoteBody program available (forInPatternCode pattern iterable body) state)).iterators =
+      (finishState (denoteBody program available (iterable.body expressionSlot)
+        (enterTemporaryBindings [expressionSlot] state))).iterators := by
+  have keeps (initial : State) (names : List Binding) (out : Outcome Flow) :
+      (finishState (restoreTemporaryBindings names initial out)).iterators = (finishState out).iterators := by
+    cases out <;> rfl
+  rw [mixed_for_order, keeps]
+  cases ran : denoteBody program available (iterable.body expressionSlot)
+      (enterTemporaryBindings [expressionSlot] state) with
+  | error => rfl
+  | ok flow next =>
+    cases flow with
+    | next =>
+      simp only [Outcome.resume, keeps]
+      let step : Meaning Flow := denoteBody program available (bindGeneratorItem pattern body)
+      let input := enterTemporaryBindings [generatorItem] next
+      refine (iterators_denoteForIn (.name generatorItem) step (denote (readSaved expressionSlot) input)).trans ?_
+      change (finishState (input.read (.bound expressionSlot))).iterators = _
+      simp only [State.read]
+      cases input.bindingValue expressionSlot <;> rfl
+    | breakLoop | continueLoop | returned => rfl
+
+theorem mixed_for_cursor_step (program : Program) (available : List DeclarationId)
+    (pattern : AssignmentPattern) (body : Body) (cursor tail : SequentialCursor) (state : State) (item : Value)
+    (advanced : cursor.advance = some (item, tail)) :
+    let step := denoteBody program available (bindGeneratorItem pattern body)
+    denoteCursor (.name generatorItem) step cursor state =
+      match step (state.write generatorItem item) with
+      | .ok .next next | .ok .continueLoop next => denoteCursor (.name generatorItem) step tail next
+      | .ok .breakLoop next => .ok .next next
+      | .ok (.returned value) next => .ok (.returned value) next
+      | .error error next => .error error next := by
+  let step : Meaning Flow := denoteBody program available (bindGeneratorItem pattern body)
+  change denoteCursor (.name generatorItem) step cursor state =
+    match step (state.write generatorItem item) with
+    | .ok .next next | .ok .continueLoop next => denoteCursor (.name generatorItem) step tail next
+    | .ok .breakLoop next => .ok .next next
+    | .ok (.returned value) next => .ok (.returned value) next
+    | .error error next => .error error next
+  rw [denoteCursor.eq_def, advanced]
+  simp only [bindTarget, Outcome.resume]
+  cases step (state.write generatorItem item) with
+  | error => rfl
+  | ok flow _ => cases flow <;> rfl
+
+theorem scoped_order (program : Program) (available : List DeclarationId)
+    (target : Binding) (privateSlots locals : List Binding) (first : LoopTarget)
+    (initial iterable rest : Body) (state : State) :
+    let eval := denoteBody program available
+    let entered := (resultSlot :: operandSlot :: privateSlots).foldl State.allocateSlot state
+    let loop := Body.seq (.forIn first (.read (.bound operandSlot)) rest) returnResult
+    eval (compileScopedWith target privateSlots locals first initial iterable rest) state =
+      completeCall state (some target) (Outcome.resume (eval initial entered) fun
+        | .next => fun ready => Outcome.resume (eval iterable ready) fun
+          | .next => fun iterated =>
+            Outcome.resume (completeCall iterated (some resultSlot)
+              (eval loop (locals.foldl State.allocateSlot iterated))) fun
+              | .next => eval returnResult
+              | signal => pure signal
+          | signal => pure signal
+        | signal => pure signal) := by
+  dsimp only
+  rw [compileScopedWith, denoteBody]
+  change completeCall state (some target) (denoteBody program available (.seq _ _)
+    ((resultSlot :: operandSlot :: privateSlots).foldl State.allocateSlot state)) = _
+  have enter (next : State) :
+      denoteBody program available (.assignScoped resultSlot locals
+        (.seq (.forIn first (.read (.bound operandSlot)) rest) returnResult)) next =
+      completeCall next (some resultSlot) (denoteBody program available
+        (.seq (.forIn first (.read (.bound operandSlot)) rest) returnResult)
+        (locals.foldl State.allocateSlot next)) := by rw [denoteBody.eq_def]
+  simp only [sequenceMeaning, enter] <;> rfl
 
 theorem first_iterable_failure (program : Program) (available : List DeclarationId)
     (target : Binding) (privateSlots locals : List Binding) (first : LoopTarget)

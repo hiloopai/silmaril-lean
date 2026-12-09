@@ -1,0 +1,2 @@
+// Character literals as operands of a binary operator, which the reference desugars to WAT.
+#[export = "f"] fn f(c: i32) -> i32 { c - 'a' + 'A'; }

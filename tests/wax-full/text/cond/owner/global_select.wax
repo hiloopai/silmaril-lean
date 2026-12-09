@@ -1,0 +1,3 @@
+#[if(p)] { const g: &?any = null; }
+#[else] { const g: &?eq = null; }
+#[if(not(p))] { #[export = "f"] fn f() { let y = g; } }

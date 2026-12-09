@@ -111,4 +111,111 @@ public theorem Proofs.group_literalLeaves {raw : RawStream} {stream : TokenStrea
     simpa [collectedLiterals, TokenTree.literalLeavesIn] using
       collect_literalLeaves raw.eofByte raw.lexemes [] [] trees hc
 
+private theorem quoteDocBody_eq (body : List Char) (out : String) :
+    quoteDocBody body out = out ++ Grouping.docQuotedTail body := by
+  fun_induction quoteDocBody body out <;>
+    simp_all [Grouping.docQuotedTail, String.push_eq_append, -String.append_singleton, String.append_assoc]
+
+private theorem pushDocAttribute_reverse (span : Span) (text : String) (rev : List TokenTree) :
+    (pushDocAttribute span text rev).reverse = rev.reverse ++ Grouping.docAttribute span text := by
+  simp only [pushDocAttribute, Grouping.docAttribute, quoteDocBody_eq]
+  split <;> simp_all [List.append_assoc]
+
+private theorem punctSpacing_joint_iff (span : Span) (rest : List Lexeme) :
+    punctSpacing span rest = .joint ↔ JointRawPunctuation span rest := by
+  constructor
+  · intro h
+    unfold punctSpacing at h
+    split at h
+    · split at h
+      · exact .adjacent (by assumption)
+      · contradiction
+    · contradiction
+  · rintro ⟨touches⟩
+    simp [punctSpacing, touches]
+
+private theorem punctSpacing_alone_of_not_joint {span : Span} {rest : List Lexeme}
+    (h : ¬ JointRawPunctuation span rest) : punctSpacing span rest = .alone := by
+  cases he : punctSpacing span rest with
+  | alone => rfl
+  | joint => exact (h ((punctSpacing_joint_iff span rest).mp he)).elim
+
+private def OpenGroup.forward (frame : OpenGroup) : Grouping.Frame :=
+  ⟨frame.delim, frame.span, frame.parentReversed.reverse⟩
+
+private def Grouping.Frame.backward (frame : Grouping.Frame) : OpenGroup :=
+  ⟨frame.delim, frame.span, frame.siblings.reverse⟩
+
+private theorem collect_derives (eof : Nat) (input : List Lexeme) (rev : List TokenTree)
+    (stack : List OpenGroup) :
+    Grouping.Run eof input rev.reverse (stack.map OpenGroup.forward) (collect eof input rev stack) := by
+  induction input generalizing rev stack with
+  | nil => cases stack <;> first | exact .done | exact .unclosed
+  | cons token rest ih =>
+    rcases token with ⟨span, kind, text⟩
+    cases kind <;> simp only [collect]
+    case openDelim delim => exact .opening (ih [] (⟨delim, span, rev⟩ :: stack))
+    case closeDelim delim =>
+      cases stack with
+      | nil => exact .unexpected
+      | cons frame parents =>
+        rcases frame with ⟨opener, start, siblings⟩
+        by_cases h : opener = delim
+        · subst opener
+          simp only [ite_true, List.map_cons, OpenGroup.forward]
+          exact .closing (by simpa using ih (.group delim start span rev.reverse :: siblings) parents)
+        · simpa [h, OpenGroup.forward] using
+            (Grouping.Run.mismatch (eof := eof) (s := span) (t := text) (rest := rest)
+              (children := rev.reverse) (openSpan := start) (siblings := siblings.reverse)
+              (parents := parents.map OpenGroup.forward) h)
+    case punct c =>
+      by_cases h : JointRawPunctuation span rest
+      · rw [(punctSpacing_joint_iff span rest).mpr h]
+        exact .project (.joint h) (by simpa using ih (.leaf span (.punct c .joint) :: rev) stack)
+      · rw [punctSpacing_alone_of_not_joint h]
+        exact .project (.alone h) (by simpa using ih (.leaf span (.punct c .alone) :: rev) stack)
+    case docComment =>
+      exact .project .doc (by
+        simpa only [pushDocAttribute_reverse] using (ih (pushDocAttribute span text rev) stack))
+    case word =>
+      exact .project .word (by simpa using ih (.leaf span (.word text) :: rev) stack)
+    case decimal =>
+      exact .project .decimal (by simpa using ih (.leaf span (.decimal text) :: rev) stack)
+    case literal kind =>
+      exact .project .literal (by simpa using ih (.leaf span (.literal kind text) :: rev) stack)
+    case lifetime =>
+      let mark := TokenTree.leaf ⟨span.startByte, span.startByte + 1⟩ (.punct '\'' .joint)
+      let name := TokenTree.leaf ⟨span.startByte + 1, span.endByte⟩ (.word (text.drop 1).toString)
+      exact .project .lifetime (by simpa [mark, name, List.append_assoc] using ih (name :: mark :: rev) stack)
+    all_goals exact .project (by constructor) (by simpa using ih rev stack)
+
+private theorem collect_of_run {eof : Nat} {input : List Lexeme} {siblings : List TokenTree}
+    {stack : List Grouping.Frame} {result : Except Diagnostic (List TokenTree)}
+    (h : Grouping.Run eof input siblings stack result) :
+    collect eof input siblings.reverse (stack.map Grouping.Frame.backward) = result := by
+  induction h with
+  | done => simp [collect]
+  | unclosed => rfl
+  | opening _ ih => exact ih
+  | closing _ ih => simpa [collect, Grouping.Frame.backward, List.reverse_append] using ih
+  | unexpected => rfl
+  | mismatch h => simp [collect, Grouping.Frame.backward, h]
+  | project head _ ih =>
+    cases head with
+    | joint h => simpa [collect, List.reverse_append, (punctSpacing_joint_iff _ _).mpr h] using ih
+    | alone h => simpa [collect, List.reverse_append, punctSpacing_alone_of_not_joint h] using ih
+    | @doc span text rest =>
+      rename_i siblings parents result trees
+      have rev := congrArg List.reverse (pushDocAttribute_reverse span text siblings.reverse)
+      simp only [List.reverse_reverse] at rev
+      simpa only [collect, rev] using ih
+    | _ => simpa [collect, List.reverse_append] using ih
+
+public theorem Proofs.group_result_iff (raw : RawStream) (result : Except Diagnostic (List TokenTree)) :
+    (group raw).map TokenStream.trees = result ↔ Grouping.Run raw.eofByte raw.lexemes [] [] result := by
+  have projected : (group raw).map TokenStream.trees = collect raw.eofByte raw.lexemes [] [] := by
+    cases h : collect raw.eofByte raw.lexemes [] [] <;> simp [group, h, Except.map]
+  rw [projected]
+  exact ⟨fun h => h ▸ collect_derives raw.eofByte raw.lexemes [] [], collect_of_run⟩
+
 end Silmaril.Languages.Rust

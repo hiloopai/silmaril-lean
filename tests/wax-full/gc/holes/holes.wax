@@ -1,0 +1,35 @@
+// Stack holes in struct literals: accepted forms (`holes.sh` compares them with wax v0.3.0).
+type S = {x: i32, y: f64};
+type P = {a: i32, b: i32};
+type Q = {c: i32, d: i64};
+type A = {m: i32, n: i64};
+type B = {n: i64, m: i32};
+type In = {p: i32, q: f32};
+type Out = {j: i64, i: &In};
+type Out3 = {j: i64, k: i32, i: &In};
+type Y = {y: i32, x: i32};
+
+// Two holes of distinct types, written in reverse of the declared order.
+fn reorder() -> &S { 1; 2.0; let s = {S| y: _, x: _}; s; }
+// Two holes of one type with distinct values: `a` takes 10, `b` takes 20.
+fn values() -> i32 { 10; 20; let p = {P| b: _, a: _}; p.a - p.b; }
+// The type inferred from the field set.
+fn inferred() -> &Q { 1; 2 as i64; let q = {d: _, c: _}; q; }
+// The type from the binding's annotation (the field set is ambiguous): declared order of A.
+fn expected_a() -> &A { 1; 2 as i64; let s: &A = {n: _, m: _}; s; }
+// The same literal at B, whose declared order is the source order.
+fn expected_b() -> &B { 2 as i64; 1; let s: &B = {n: _, m: _}; s; }
+// A nested literal reordered inside another: `j` takes 3, `p` 1 and `q` 2.5.
+fn nested() -> &Out { 3 as i64; 1; 2.5 as f32; let o = {Out| j: _, i: {In| q: _, p: _}}; o; }
+// A hole of the statement outside the struct keeps its own value.
+fn sibling() -> i32 { 5; 1; 2; _ + {P| b: _, a: _}.a; }
+// Source order equal to the declared order.
+fn in_order() -> &P { 1; 2; let p = {P| a: _, b: _}; p; }
+// A pun emitted after the hole, in declared order.
+fn pun_after(b: i32) -> &P { 1; let p = {P| b, a: _}; p; }
+// Both the enclosing and the nested fields reversed, with a statement hole before the
+// struct: `_` takes 5, `j` 3, `k` 4, `p` 1 and `q` 2.5, so the result is 9.
+fn both_reversed() -> i32 { 5; 3 as i64; 4; 1; 2.5 as f32; _ + {Out3| k: _, j: _, i: {In| q: _, p: _}}.k; }
+// An emitted field written before a hole that is declared first: `y` takes 1. (It was
+// rejected until the statement-wide check used the order witness, #8400.)
+fn emitted_first() -> &Y { 1; let v = {Y| x: 2, y: _}; v; }

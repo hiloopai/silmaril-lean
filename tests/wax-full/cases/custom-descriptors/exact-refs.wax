@@ -1,0 +1,18 @@
+// Exact reference types &!t and &?!t: ref.test/ref.cast to an exact type, allocation yields an exact ref, exact widens to plain.
+type point = open { x: i32, y: i32 };
+type sub: point = { x: i32, y: i32 };
+
+#[export = "is_exact"]
+fn is_exact(p: &point) -> i32 { p is &!point; }
+
+#[export = "narrow"]
+fn narrow(p: &?point) -> &?!point { p as &?!point; }
+
+#[export = "fresh"]
+fn fresh() -> &!point { {point| x: 1, y: 2}; }
+
+#[export = "widen"]
+fn widen(p: &!point) -> &point { p; }
+
+#[export = "fresh_sub"]
+fn fresh_sub() -> &point { {sub| x: 3, y: 4}; }

@@ -9,11 +9,11 @@ namespace Silmaril.Languages.Python.Core.Module.Dictionary
 
 theorem insert_replaces {first entry : Entry} (rest : List Entry)
     (same : first.1.equal entry.1 = true) :
-    insert entry (first :: rest) = (first.1, entry.2) :: rest := by simp [insert, same]
+    insert entry (first :: rest) = (first.1, entry.2) :: rest := by simp [insert, insertEntry, same]
 
 theorem insert_keeps {first entry : Entry} (rest : List Entry)
     (different : first.1.equal entry.1 = false) :
-    insert entry (first :: rest) = first :: insert entry rest := by simp [insert, different]
+    insert entry (first :: rest) = first :: insert entry rest := by simp [insert, insertEntry, different]
 
 theorem build_snoc (display : List Entry) (entry : Entry) :
     build (display ++ [entry]) = insert entry (build display) := by simp [build, List.foldl_append]

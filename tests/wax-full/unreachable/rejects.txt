@@ -1,0 +1,13 @@
+fn p2(x: i64) -> f32 { do f32 { unreachable; x; } }
+fn p4() -> f32 { do f32 { unreachable; 0; 1; } }
+fn p16() -> i32 { do i32 { unreachable; 1.5; } }
+fn p17(x: i32) -> f32 { do f32 { unreachable; x; } }
+fn p20(x: i32) -> (i32, f32) { do () -> (i32, f32) { unreachable; x; } }
+fn p22() -> f32 { do f32 { unreachable; let y = 0; y; } }
+fn p23() -> i32 { do i32 { unreachable; return 0; 1.5; } }
+fn ifw(k: i32) -> f64 { let (a, b) = if k { unreachable; 1.5; } else { (1, 2.5); }; b; }
+fn tryw(k: i32) -> f64 { let (a, b) = try_legacy { throw c(); 1.5; } catch { _ => { (1, 2.5); } }; b; }
+fn wide(k: i32) -> f64 { let a = if k { unreachable; 1; 2.5; } else { 3.5; }; a; }
+fn trywide(k: i32) -> f64 { let a = try_legacy { throw c(); 1; 2.5; } catch { _ => { 3.5; } }; a; }
+fn ifbadeq(k: i32, x: i64) -> f64 { let a = if k { unreachable; x; } else { 2.5; }; a; }
+fn trybadeq(k: i32, x: i64) -> f64 { let a = try_legacy { throw c(); x; } catch { _ => { 2.5; } }; a; }

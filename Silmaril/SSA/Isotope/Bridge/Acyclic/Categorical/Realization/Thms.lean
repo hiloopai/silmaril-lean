@@ -23,6 +23,68 @@ theorem contextMap_isIso {τ : Type u} [TypeFormers τ] {V : Type u₁} [Categor
     {n : Nat} (β : BoundCtx τ n) : IsIso (contextMap M β) :=
   contextMap_isIso_proof M β
 
+/-- An exact LetCase operand denotes, after erasure to λSSA, its LetCase arrow
+after the context comparison. -/
+theorem operandDenotes {τ : Type u} [TypeFormers τ] {Φ : Type v} [HasTy Φ τ]
+    {V : Type u₁} {C : Type u₂} [Category.{v₁} V] [Category.{v₂} C]
+    [CartesianMonoidalCategory V] [SymmetricCategory V]
+    [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+    [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+    [DistributiveTensor V] [DistributivePremonoidalCategory C]
+    (J : V ⥤ C) [DistributiveFreydCategory J] (M : TypeModel τ V)
+    [LetIter.Semantics.Categorical.InstructionModel J M Φ]
+    {n : Nat} {β : BoundCtx τ n} {A : τ} {t : LetCase.LocallyNameless.Tm Empty Φ n}
+    (d : LetCase.LocallyNameless.Derivation Φ (Ctx.nil : Ctx Empty τ) β t A) :
+    LambdaSSA.Semantics.Categorical.Denotes J M (Morphism.CaseSSA.erase_hasType d.toHasType)
+      (J.map (contextMap M β) ≫ LetCase.Semantics.Categorical.denote J M d) :=
+  operandDenotes_proof M J d
+
+section ContextMap
+
+variable {τ : Type u} [TypeFormers τ]
+  {V : Type u₁} {C : Type u₂} [Category.{v₁} V] [Category.{v₂} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V]
+  [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  (J : V ⥤ C) [DistributiveFreydCategory J] (M : TypeModel τ V)
+
+open scoped MonoidalCategory
+open LetIter.Semantics.Categorical (envObj envSnocIso envPairHom)
+open LetIter.ProofRelevant.Semantics.Categorical (bind caseWithContext)
+
+/-- Comparing contexts before a `let` is comparing them in both the bound
+value and the continuation. -/
+theorem contextMap_bind {n : Nat} {β : BoundCtx τ n} {A : τ} {X : V}
+    (f : J.obj (envObj M (Ctx.nil : Ctx Empty τ) β) ⟶ J.obj (M.obj A))
+    (g : J.obj (envObj M (Ctx.nil : Ctx Empty τ) (β.snoc A)) ⟶ J.obj X) :
+    bind J (J.map (contextMap M β) ≫ f) (J.map (contextMap M (β.snoc A)) ≫ g) =
+      J.map (contextMap M β) ≫ bind J f (J.map (envSnocIso M Ctx.nil β A).hom ≫ g) :=
+  context_bind M J f g
+
+theorem contextMap_bind_pair {n : Nat} {β : BoundCtx τ n} {A B : τ} {X : V}
+    (f : J.obj (envObj M (Ctx.nil : Ctx Empty τ) β) ⟶ J.obj (M.obj (Silmaril.product A B)))
+    (g : J.obj (envObj M (Ctx.nil : Ctx Empty τ) ((β.snoc A).snoc B)) ⟶ J.obj X) :
+    bind J (J.map (contextMap M β) ≫ f)
+      (J.map ((𝟙 _) ⊗ₘ (M.productIso A B).hom) ≫
+        J.map (LambdaSSA.Semantics.Categorical.ctxPairIso M β.toList A B).hom ≫
+          J.map (contextMap M ((β.snoc A).snoc B)) ≫ g) =
+      J.map (contextMap M β) ≫ bind J f (J.map ((𝟙 _) ⊗ₘ (M.productIso A B).hom) ≫
+        J.map (envPairHom M Ctx.nil β A B) ≫ g) :=
+  context_bind_pair M J f g
+
+theorem contextMap_case {n : Nat} {β : BoundCtx τ n} {A B : τ} {X : V}
+    (f : J.obj (envObj M (Ctx.nil : Ctx Empty τ) β) ⟶ J.obj (M.obj (Silmaril.coprod A B)))
+    (l : J.obj (envObj M (Ctx.nil : Ctx Empty τ) (β.snoc A)) ⟶ J.obj X)
+    (r : J.obj (envObj M (Ctx.nil : Ctx Empty τ) (β.snoc B)) ⟶ J.obj X) :
+    caseWithContext J ((J.map (contextMap M β) ≫ f) ≫ J.map (M.coprodIso A B).hom)
+      (J.map (contextMap M (β.snoc A)) ≫ l) (J.map (contextMap M (β.snoc B)) ≫ r) =
+      J.map (contextMap M β) ≫ caseWithContext J (f ≫ J.map (M.coprodIso A B).hom)
+        (J.map (envSnocIso M Ctx.nil β A).hom ≫ l) (J.map (envSnocIso M Ctx.nil β B).hom ≫ r) :=
+  context_case M J f l r
+
+end ContextMap
+
 end Silmaril.Isotope.LambdaSSA.Acyclic
 
 namespace Silmaril.Isotope.LambdaSSA.Acyclic.Code

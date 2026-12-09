@@ -78,7 +78,7 @@ private theorem schema_wf (fields : List Field) (bodyLength : Nat) :
 
 private theorem batch_wf (batch : RecordBatch) (bodyLength : Nat) :
     (batchBytes batch bodyLength).wf = true := by
-  unfold batchBytes batchPayload messagePrefix words longs
+  unfold batchBytes batchPayload batchVectors messagePrefix words longs
   repeat first | exact Writer.emitWords_wf _ _ | apply KBytes.wf_append
 
 theorem schemaPayload_size (fields : List Field) :
@@ -94,7 +94,7 @@ private theorem schema_size (fields : List Field) (bodyLength : Nat) :
 
 private theorem batch_size (batch : RecordBatch) (bodyLength : Nat) :
     (batchBytes batch bodyLength).len = wireSize ⟨.recordBatch batch, bodyLength⟩ := by
-  simp only [batchBytes, batchPayload, messagePrefix, wireSize, batchSize, words, longs, Writer.emitWords_length,
+  simp only [batchBytes, batchPayload, batchVectors, messagePrefix, wireSize, batchSize, words, longs, Writer.emitWords_length,
     append_length, List.length_cons, List.length_nil, pair_length]
   omega
 

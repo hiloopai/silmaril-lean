@@ -1,0 +1,10 @@
+// br_table targets must all expect the same values: a void block and an i32 block are mixed.
+#[export = "f"]
+fn f(i: i32) -> i32 {
+    'v: do i32 {
+        'w: do {
+            br_table ['v, else 'w] (5, i);
+        }
+        7;
+    };
+}

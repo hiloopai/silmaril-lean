@@ -24,9 +24,9 @@ def readSlots? {layout : Layout} : Body.Expr layout → Option (List (Fin layout
   | _ => none
 
 def valueSlots? {layout : Layout} : Body.Expr layout → Option (List (Fin layout.locals))
-  | .integer _ | .none | .text _ => some []
+  | .integer _ | .float64 _ | .none | .text _ => some []
   | .readStockClass receiver => readSlots? receiver
-  | .stockObjectNe left right => do
+  | .stockObjectNe left right | .classIs left right | .classValueIs left right => do
     let lhs ← readSlots? left
     let rhs ← readSlots? right
     return lhs ++ rhs

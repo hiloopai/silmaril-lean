@@ -79,13 +79,39 @@ def batchSize (nodes buffers : Nat) : Nat :=
 
 /-- The RecordBatch table starts at byte 16 of this aligned payload. The
 inline struct vectors have eight-byte-aligned 16-byte elements. -/
-def batchPayload (batch : RecordBatch) : KBytes :=
-  words [halfwords 10 24, halfwords 8 16, 20, 0, 16, 0] ++
-    (longs [batch.rowCount] ++
+def batchVectors (batch : RecordBatch) : KBytes :=
+  longs [batch.rowCount] ++
       (words [12, 16 + 16 * batch.nodes.length, 0, batch.nodes.length] ++
         (longs (batch.nodes.flatMap fun node => [node.length, node.nullCount]) ++
           (words [0, batch.buffers.length] ++
-            longs (batch.buffers.flatMap fun buffer => [buffer.offset, buffer.length])))))
+            longs (batch.buffers.flatMap fun buffer => [buffer.offset, buffer.length]))))
+
+def batchPayload (batch : RecordBatch) : KBytes :=
+  words [halfwords 10 24, halfwords 8 16, 20, 0, 16, 0] ++ batchVectors batch
+
+def lz4BatchSize (nodes buffers : Nat) : Nat := batchSize nodes buffers + 8
+
+/-- The compression reference uses the table's existing fourth slot. Its
+target follows the struct vectors and takes both enum defaults in Message.fbs
+(LZ4_FRAME and BUFFER). -/
+def lz4BatchPayload (batch : RecordBatch) : KBytes :=
+  let vectors := batchVectors batch
+  words [halfwords 12 24, halfwords 8 16, halfwords 20 4, 0, 16, vectors.len + 8] ++
+    (vectors ++ words [halfwords 4 4, 4])
+
+def lz4BatchBytes (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
+  messagePrefix 3 64 bodyLength ++ lz4BatchPayload batch
+
+def zstdBatchSize (nodes buffers : Nat) : Nat := batchSize nodes buffers + 16
+
+/-- Explicit ZSTD codec (1), with the BUFFER method default from Message.fbs. -/
+def zstdBatchPayload (batch : RecordBatch) : KBytes :=
+  let vectors := batchVectors batch
+  words [halfwords 12 24, halfwords 8 16, halfwords 20 4, 0, 16, vectors.len + 12] ++
+    (vectors ++ words [halfwords 6 8, 4, 8, 1])
+
+def zstdBatchBytes (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
+  messagePrefix 3 64 bodyLength ++ zstdBatchPayload batch
 
 def batchBytes (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
   messagePrefix 3 64 bodyLength ++ batchPayload batch

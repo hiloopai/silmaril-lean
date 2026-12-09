@@ -34,6 +34,16 @@ theorem Layout.bindObject {file : Blob} {f : Function} {base : Word} {memory : M
     f.toObject.BoundAt (base + BitVec.ofNat 64 f.address) memory :=
   Silmaril.Proofs.Elf.BufferLeaf.bindObject layout placement loaded
 
+/-- Turn checked upstream provenance, no-text-relocations and dynamic loader state
+into a downstream object binding, discharging `RoLoaded` via `Exe.roLoaded_of_exeLoaded`. -/
+theorem Layout.bindObject_of_exeLoaded {file : Blob} {fs : List Blob} {f : Function}
+    {base : Word} {bs : List Word} {ifn : Word → Option Word} {lazy : Bool} {res : Word}
+    {memory : Memory} (layout : Layout file f) (placement : ElfBind.Placement file base)
+    (noTextRel : Exe.NoTextRelD file lazy)
+    (loaded : Dyn.ExeLoaded (file :: fs) (base :: bs) ifn lazy res memory) :
+    f.toObject.BoundAt (base + BitVec.ofNat 64 f.address) memory :=
+  Silmaril.Proofs.Elf.BufferLeaf.bindObject_of_exeLoaded layout placement noTextRel loaded
+
 /-- Execute the checked rule from the named entry at any valid load bias
 with its read-only segments mapped as specified by the ELF model. -/
 theorem Verified.execute {file : Blob} {f : Function} {rule : Rule} {base exit : Word} {m : MState}
@@ -42,5 +52,16 @@ theorem Verified.execute {file : Blob} {f : Function} {rule : Rule} {base exit :
     (entered : Entry m (base + BitVec.ofNat 64 f.address) exit) :
     Effect rule (base + BitVec.ofNat 64 f.address) f.code m exit :=
   Silmaril.Proofs.Elf.BufferLeaf.execute verified placement loaded entered
+
+/-- Execute the checked rule directly from the dynamic loader relation `Dyn.ExeLoaded`
+when no loader write touches a read-only segment (`Exe.NoTextRelD`). -/
+theorem Verified.execute_of_exeLoaded {file : Blob} {fs : List Blob} {f : Function} {rule : Rule}
+    {base exit : Word} {bs : List Word} {ifn : Word → Option Word} {lazy : Bool} {res : Word}
+    {m : MState} (verified : Verified file f rule) (placement : ElfBind.Placement file base)
+    (noTextRel : Exe.NoTextRelD file lazy)
+    (loaded : Dyn.ExeLoaded (file :: fs) (base :: bs) ifn lazy res m.memory)
+    (entered : Entry m (base + BitVec.ofNat 64 f.address) exit) :
+    Effect rule (base + BitVec.ofNat 64 f.address) f.code m exit :=
+  Silmaril.Proofs.Elf.BufferLeaf.execute_of_exeLoaded verified placement noTextRel loaded entered
 
 end Silmaril.Elf.BufferLeaf

@@ -5,8 +5,8 @@ public import Silmaril.Wasm.Execution.MemRep.Thms
 /-! # Memory representations: kernel tests (`decide +kernel`)
 
 * A 1 MiB `KMem` takes 64 scattered 4-byte stores across its whole range and reads one back
-  (`kmem_scatter`). With Core's `ByteArray` memory the same check hits the kernel's
-  deterministic timeout after about 3 minutes and 25 GB (`docs/projects/wasm-memrep.md`).
+  (`kmem_scatter`). The `ByteArray` timeout in `docs/projects/wasm-memrep.md` predates
+  `Memory.writeSlice`.
 * Small agreement checks against the `ByteArray` specification through `toBytes`: a store, a
   bulk write, an out-of-range store, and growth by a page.
 -/
@@ -46,6 +46,17 @@ example : (do
     let memory ← MemRep.writeBytes (MemRep.zeros 8192 : KMem) 4095 ⟨#[17, 34]⟩
     let bytes ← MemRep.readBytes memory 4094 4
     pure bytes.data.toList) = some [0, 17, 34, 0] := by decide +kernel
+
+/-- Cross into a short extension of a 1 MiB tree and stop exactly at its end. -/
+example : (do
+    let n := 1048576
+    let memory := MemRep.extend (MemRep.zeros n : KMem) 2
+    let memory ← MemRep.writeBytes memory (n - 1) ⟨#[17, 34]⟩
+    let bytes ← MemRep.readBytes memory (n - 2) 4
+    pure bytes.data.toList) = some [0, 17, 34, 0] := by decide +kernel
+
+example : (MemRep.readBytes (MemRep.zeros 8192 : KMem) 8191 2).isNone = true := by
+  decide +kernel
 
 example : (MemRep.readBytes (MemRep.zeros 8192 : KMem) 8192 0).map ByteArray.size =
     some 0 := by decide +kernel

@@ -264,8 +264,8 @@ private def retained (source : Module) : Bool := Id.run do
       let expected := expected.bindGlobal "alias" (.function original.closure)
       let expected := expected.bindGlobal "target" (.function replacement.closure)
       let expected := expected.bindGlobal "before" (.int 5)
-      return result.completion == .error (.raised (.assertionError .empty)) && result.heap.next == 1 &&
-        receipt.callee == "entry" && receipt.observation.result == .ok .none &&
+      return result.completion == .error (.raised (.assertionError .empty)) && result.heap.next == 2 &&
+        result.heap.closureCells? ⟨1⟩ == some [⟨0⟩] && receipt.callee == "entry" && receipt.observation.result == .ok .none &&
         receipt.observation.caught.isNone && result.residual.builtins == expected.builtins &&
         result.residual.moduleGlobals == expected.moduleGlobals
 
@@ -311,7 +311,8 @@ private def parameterProfile (source : Module) : Bool := Id.run do
   let some first := Compile.Closure.VarNames.checked? compiled.checked.tree blocks ⟨0, unread.entry.layout⟩ | return false
   let some second := Compile.Closure.VarNames.checked? compiled.checked.tree blocks ⟨1, ordered.entry.layout⟩ | return false
   let emptyParameters : Core.Closure.Parameters unread.entry.layout := ⟨[], by simp⟩
-  let badEntry := { unread.entry with definition := { unread.entry.definition with parameters := emptyParameters } }
+  let badEntry := { unread.entry with definition := { unread.entry.definition with
+    parameters := emptyParameters, savedPositionals := none } }
   let badBlocks := { unread with entry := badEntry } :: blocks.drop 1
   return first.emittedNames.isEmpty && first.tuple == ["parameter"] &&
     second.emittedNames == ["later", "first", "later", "initial", "changed", "initial", "later", "value", "first"] &&
@@ -374,7 +375,30 @@ if __name__ == "__main__":
         if version == "3.13.5":
             assert json.loads(result.stdout) == [version, PARAMETER_TUPLES]
         fixtures.append((PARAMETERS_SOURCE, PARAMETERS_LEAN))
-        for declaration in ("value=0", "*value", "*, value", "value: int"):
+        collector = "def inspect(*value):\n    return value\n"
+        source.write_text(collector, encoding="utf-8")
+        result = subprocess.run([sys.executable, "-I", "-c", CPYTHON, str(source)], check=True,
+                                text=True, capture_output=True, timeout=10)
+        assert result.stderr == ""
+        if version == "3.13.5":
+            assert json.loads(result.stdout) == [version, [["value"]]]
+        fixtures.append((collector, """
+open Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run
+
+#guard (match compile pythonSource with
+  | .ok compiled => compiled.entries.any fun entry =>
+      entry.definition.collectPositionals && entry.definition.varnames == some ["value"]
+  | .error _ => false)
+"""))
+        fixtures.append(("def inspect(value=0): pass\n", """
+open Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run
+
+#guard (match compile pythonSource with
+  | .ok compiled => compiled.entries.any fun entry =>
+      entry.definition.savedPositionals.isSome && entry.definition.varnames == some ["value"]
+  | .error _ => false)
+"""))
+        for declaration in ("fixed, *value", "*, value", "value: int", "*value: int", "*value, **kwargs"):
             fixtures.append((f"def inspect({declaration}): pass\n", """
 open Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run
 

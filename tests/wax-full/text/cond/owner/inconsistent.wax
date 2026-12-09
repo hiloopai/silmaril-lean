@@ -1,0 +1,4 @@
+#[if(all(p, not(p)))] { fn h() -> i64 { 1; } }
+#[else] { fn h() -> i32 { 1; } }
+#[export = "f"]
+fn f() -> i32 { h() + 1; }

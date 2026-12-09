@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Modules.Defs
+public import Silmaril.Languages.Starlark.Functions.RecursiveActivation.Defs
 
 @[expose] public section
 
@@ -75,8 +76,9 @@ def finish (id : ModuleId) (source : Source) (caller : State) : Result Unit → 
     .ok published ⟨restoreThread caller runtime, (id, published) :: session.cache⟩
 
 /-- Finite descent is measured by inactive manifest entries and remaining
-commands. Cycle rejection is a host policy, and evaluation uses no fuel. -/
-def denote (program : Program) (manifest : Manifest) (active : List ModuleId)
+commands. Each root command uses the same initial invocation permits. A
+session can be reused only with the same linked program, manifest and permits. -/
+def denoteWith (program : Program) (manifest : Manifest) (available : List Nat) (active : List ModuleId)
     {α : Type} (job : Job α) (session : Session) : Result α :=
   match job with
   | .initialize id =>
@@ -90,26 +92,33 @@ def denote (program : Program) (manifest : Manifest) (active : List ModuleId)
           match validateSource program source with
           | .error error => .error (.initialization id error) session
           | .ok () =>
-            finish id source session.runtime (denote program manifest (id :: active)
+            finish id source session.runtime (denoteWith program manifest available (id :: active)
               (.commands id source.commands) { session with runtime := enter source session.runtime })
         else .error (.unknownModule id) session
   | .command requester (.exec code) =>
-    liftResult requester session (afterCode (Functions.run program code.body session.runtime))
+    liftResult requester session (afterCode (Functions.denoteBody program available code.body session.runtime))
   | .command requester (.load label imports) =>
     match resolve manifest requester label with
     | none => .error (.missingLabel requester label) session
     | some id =>
-      resume (denote program manifest active (.initialize id) session) fun published next =>
+      resume (denoteWith program manifest available active (.initialize id) session) fun published next =>
         liftResult requester next (bindImports (importsOf published label imports) next.runtime)
   | .commands _ [] => .ok () session
   | .commands requester (first :: rest) =>
-    resume (denote program manifest active (.command requester first) session) fun () next =>
-      denote program manifest active (.commands requester rest) next
+    resume (denoteWith program manifest available active (.command requester first) session) fun () next =>
+      denoteWith program manifest available active (.commands requester rest) next
 termination_by ((pending manifest active).length, job.weight)
 decreasing_by
   all_goals first
     | apply Prod.Lex.left; exact pending_length_lt manifest active _ (by assumption) (by assumption)
     | apply Prod.Lex.right; simp [Job.weight]
+
+abbrev denote (program : Program) (manifest : Manifest) :=
+  @denoteWith program manifest (List.range program.size)
+
+def loadWithRecursion (program : Program) (manifest : Manifest) (config : Functions.RecursiveActivation.Config)
+    (id : ModuleId) (session : Session := {}) : Result Published :=
+  denoteWith program manifest (Functions.RecursiveActivation.seed program.size config) [] (.initialize id) session
 
 def load (program : Program) (manifest : Manifest) (id : ModuleId) (session : Session := {}) :
     Result Published :=

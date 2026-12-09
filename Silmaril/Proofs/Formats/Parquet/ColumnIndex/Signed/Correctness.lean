@@ -263,6 +263,36 @@ private theorem diagnose_present {limits : Limits} {snapshot : Snapshot.Checked}
           subst bounds
           exact ⟨index, rfl, rfl, checked⟩
 
+public theorem verified_of_checks {limits : Limits} {snapshot : Snapshot.Checked}
+    {name : String} {layout : FlatColumn.Layout}
+    {binding : FlatColumn.Binding snapshot ⟨name, .int32, layout⟩} {group : Nat}
+    {slots : Slots} {index : Index} {bounds : List (Option Bounds)}
+    (full : readFull limits binding group = .ok slots)
+    (indexed : ColumnIndex.validate limits.indexFraming snapshot group binding.columnOrdinal = .ok (some index))
+    (checked : check index (splitPages index.offsetIndex.pages slots) = .ok bounds) :
+    ∃ selected column chunk offsetBytes bytes pages,
+      ColumnIndex.Evidence limits.indexFraming snapshot group binding.columnOrdinal
+        index selected column chunk offsetBytes bytes ∧
+      List.Forall₂ (FlatColumn.CallbackWire (decodePage limits.scalar layout) binding.leaf
+        column.metadata snapshot.bytes) (index.offsetIndex.pages.map OffsetIndex.Entry.frame) pages ∧
+      slots = pages.flatten ∧ Verified index pages bounds := by
+  obtain ⟨selected, indexColumn, indexChunk, offsetBytes, bytes, evidence⟩ :=
+    ColumnIndex.validate_present indexed
+  unfold readFull at full
+  obtain ⟨readGroup, column, chunk, frames, pages, groupAt, columnAt, _, _, _, _, span, framed, _,
+    decoded, flattened, _⟩ := FlatColumn.readColumn_wire full
+  have groupEq := Option.some.inj (groupAt.symm.trans evidence.offsets.selected.groupAt)
+  subst readGroup
+  have columnEq := Option.some.inj (columnAt.symm.trans evidence.offsets.selected.columnAt)
+  subst column
+  have chunkEq := Option.some.inj (span.symm.trans evidence.offsets.columnSpan)
+  subst chunk
+  have sameFrames := Except.ok.inj (framed.symm.trans evidence.offsets.frames)
+  subst frames
+  rw [flattened, splitPages_eq evidence.offsets.rows decoded] at checked
+  exact ⟨selected, indexColumn, indexChunk, offsetBytes, bytes, pages, evidence,
+    decoded, flattened, check_sound checked⟩
+
 /-- Verification concerns exactly the original decoded pages, in checked
 OffsetIndex frame order, and the original claims from the same snapshot. -/
 public theorem read_verified {limits : Limits} {snapshot : Snapshot.Checked}
@@ -279,21 +309,9 @@ public theorem read_verified {limits : Limits} {snapshot : Snapshot.Checked}
       result.rows = pages.flatten ∧ Verified index pages bounds := by
   obtain ⟨full, diagnostic⟩ := read_ok_iff.mp readOk
   obtain ⟨index, indexed, order, checked⟩ := diagnose_present (diagnostic.symm.trans verified)
-  obtain ⟨selected, indexColumn, indexChunk, offsetBytes, bytes, evidence⟩ :=
-    ColumnIndex.validate_present indexed
-  unfold readFull at full
-  obtain ⟨readGroup, column, chunk, frames, pages, groupAt, columnAt, _, _, _, _, span, framed, _,
-    decoded, flattened, _⟩ := FlatColumn.readColumn_wire full
-  have groupEq := Option.some.inj (groupAt.symm.trans evidence.offsets.selected.groupAt)
-  subst readGroup
-  have columnEq := Option.some.inj (columnAt.symm.trans evidence.offsets.selected.columnAt)
-  subst column
-  have chunkEq := Option.some.inj (span.symm.trans evidence.offsets.columnSpan)
-  subst chunk
-  have sameFrames := Except.ok.inj (framed.symm.trans evidence.offsets.frames)
-  subst frames
-  rw [flattened, splitPages_eq evidence.offsets.rows decoded] at checked
-  exact ⟨index, selected, indexColumn, indexChunk, offsetBytes, bytes, pages, evidence, checkOrder_sound order,
-    decoded, flattened, check_sound checked⟩
+  obtain ⟨selected, column, chunk, offsetBytes, bytes, pages, evidence, decoded, flattened, bounds⟩ :=
+    verified_of_checks full indexed checked
+  exact ⟨index, selected, column, chunk, offsetBytes, bytes, pages, evidence, checkOrder_sound order,
+    decoded, flattened, bounds⟩
 
 end Silmaril.Proofs.Formats.Parquet.ColumnIndex.Signed

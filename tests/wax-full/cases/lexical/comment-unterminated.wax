@@ -1,0 +1,4 @@
+// A block comment that is never closed runs to end of file.
+/* this comment never ends
+#[export = "f"]
+fn f() -> i32 { 1; }

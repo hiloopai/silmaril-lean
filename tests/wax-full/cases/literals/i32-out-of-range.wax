@@ -1,0 +1,2 @@
+// 2^32 does not fit in 32 bits, so it cannot be an i32.
+#[export = "f"] fn f() -> i32 { 4294967296; }

@@ -1,0 +1,4 @@
+// A raw newline cannot appear inside a string literal.
+type bytes = [mut i8];
+#[export = "f"] fn f() -> &bytes { "a
+b"; }

@@ -25,10 +25,24 @@ theorem decodeHistory_iff (limits : Limits) (clients : List ClientLog) (history 
     decodeHistory limits clients = some history ↔ Framed limits clients history :=
   Proofs.Servers.Redis.ClockedTransaction.Wire.decodeHistory_iff limits clients history
 
-theorem tape_iff (schedule : Schedule) (order : History Action) (events : List Input) :
+theorem decodeHistoryWith_iff {Req : Type}
+    {decode : Nat → Bytes → List WireHistory.Slot → Option (History Req)}
+    {decodes : Nat → Bytes → List WireHistory.Slot → History Req → Prop}
+    (agrees : ∀ client bytes slots calls, decode client bytes slots = some calls ↔ decodes client bytes slots calls)
+    (clients : List ClientLog) (history : History Req) :
+    decodeHistoryWith decode clients = some history ↔ FramedWith decodes clients history :=
+  Proofs.Servers.Redis.ClockedTransaction.Wire.decodeHistoryWith_iff agrees clients history
+
+theorem tape_iff {Req : Type} (schedule : Schedule) (order : History Req)
+    (events : List (ClockedSession.Event (Invocation Req))) :
     tape schedule order = some events ↔
       events.filterMap call? = order ∧ events.map shape = schedule.map shape :=
   Proofs.Servers.Redis.ClockedTransaction.Wire.tape_iff schedule order events
+
+theorem schedule_for {Req : Type} (events : List (ClockedSession.Event (Invocation Req)))
+    (choices : List Nat) (count : choices.length = (events.filterMap call?).length) :
+    ∃ schedule : Schedule, schedule.filterMap call? = choices ∧ schedule.map shape = events.map shape :=
+  Proofs.Servers.Redis.ClockedTransaction.Wire.schedule_for events choices count
 
 /-- Soundness and completeness for a fixed explicit choice trace and the exact
 outer and inner observations, including the ending state. -/

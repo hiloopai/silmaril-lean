@@ -1,0 +1,9 @@
+// The `T # "..."` prefix selects the array type: one i8 per UTF-8 byte, one i16 per UTF-16 unit.
+type chars = [i8];
+type wide = [i16];
+
+#[export = "narrow"]
+fn narrow() -> &chars { chars # "caf\u{e9}"; }
+
+#[export = "wide"]
+fn wide_s() -> &wide { wide # "café"; }

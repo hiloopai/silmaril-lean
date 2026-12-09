@@ -1,0 +1,9 @@
+fn f(r: &any) -> &any {
+    dispatch 0 [ else 'last ] {
+        'last: {
+            match r { _ => { let y: &any; } }
+            y = r;
+        }
+    }
+    y
+}

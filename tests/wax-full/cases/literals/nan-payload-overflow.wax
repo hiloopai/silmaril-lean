@@ -1,0 +1,2 @@
+// An f64 NaN payload of 2^52 does not fit the 52-bit significand; the reference accepts it.
+#[export = "f"] fn f() -> f64 { nan:0x10_0000_0000_0000; }

@@ -1,0 +1,171 @@
+title = "Tables and element segments"
+scope = "Table declarations (funcref, externref, typed and non-null typed, table64, imported and exported), table.get/set/size/grow/fill/copy/init, call_indirect through a table, active/passive/declarative element segments, elem.drop and array.new_elem/array.init_elem."
+
+[[case]]
+file = "call_indirect.wax"
+expect = "accept"
+covers = ["call-indirect", "elem-active", "table-funcref"]
+wat = "limit: the reference encodes an active funcref segment on table 0 in the implicit-table form (flag 4) but prints it with an explicit `(table $ops)`, which wasm-tools 1.262 encodes in the explicit-table form (flag 6), so the element sections differ"
+note = "An active segment fills a funcref table and a call through a slot cast to &?binop is a call_indirect."
+
+[[case]]
+file = "table_ops.wax"
+expect = "accept"
+covers = ["table-get", "table-set", "table-size", "table-grow", "table-fill", "table-copy", "limits"]
+note = "Every table-management instruction on one funcref table with min/max limits."
+
+[[case]]
+file = "externref_table.wax"
+expect = "accept"
+covers = ["table-externref", "table-grow", "table-fill", "table-get", "table-set"]
+note = "An externref table grown and filled with host references and read back."
+
+[[case]]
+file = "elem_segments.wax"
+expect = "accept"
+covers = ["elem-active", "elem-passive", "table-init", "elem-drop", "multi-table", "call-indirect"]
+note = "An active segment on a second table, a passive segment copied with table.init, and elem.drop of both."
+
+[[case]]
+file = "declarative_ref.wax"
+expect = "accept"
+covers = ["elem-declarative", "ref-func"]
+note = "A ref.func of a function named in no segment is declared through a generated declarative segment."
+
+[[case]]
+file = "typed_table.wax"
+expect = "accept"
+covers = ["table-typed", "table-init-expr", "elem-active", "call-indirect"]
+note = "A non-null &unary table with an initializer expression and an active typed segment, called without a cast."
+
+[[case]]
+file = "nullable_typed_table.wax"
+expect = "accept"
+covers = ["table-typed", "table-set", "call-indirect"]
+note = "A nullable &?unary table set from a function and called through a cast."
+
+[[case]]
+file = "call_indirect_other_signature.wax"
+expect = "accept"
+covers = ["call-indirect", "table-typed"]
+note = "call_indirect with a function type unrelated to the typed table's element type is valid Wasm (a run-time trap), and the reference accepts it."
+
+[[case]]
+file = "table64.wax"
+expect = "accept"
+covers = ["table64", "table-grow", "table-fill", "table-size", "call-indirect"]
+note = "A table with i64 indices: grow, fill, size, get/set and call_indirect all take i64 operands."
+
+[[case]]
+file = "import_export.wax"
+expect = "accept"
+covers = ["table-import", "table-export", "table-copy", "multi-table"]
+note = "Imported tables (one re-exported), an exported externref table, and table.copy between tables."
+
+[[case]]
+file = "table_copy_between.wax"
+expect = "accept"
+covers = ["table-copy", "table-init", "multi-table", "elem-passive"]
+note = "table.init into one table, then table.copy from it into another."
+
+[[case]]
+file = "array_new_elem.wax"
+expect = "accept"
+covers = ["array-new-elem", "array-init-elem", "elem-passive"]
+note = "array.new_elem and array.init_elem from a passive funcref segment, then a call through an array element."
+
+[[case]]
+file = "reject_elem_type_mismatch.wax"
+expect = "reject"
+covers = ["elem-active", "type-error"]
+error = "is not a subtype of the table element type '(ref null func)'"
+note = "An externref active segment for a funcref table is rejected."
+
+[[case]]
+file = "reject_elem_item_type.wax"
+expect = "reject"
+covers = ["elem-passive", "type-error"]
+error = "has type 'fn()' but is expected to have type '&?extern'"
+note = "A function listed in an externref segment is rejected."
+
+[[case]]
+file = "reject_call_extern_table.wax"
+expect = "reject"
+covers = ["call-indirect", "table-externref"]
+error = "cannot be cast to the target type"
+note = "A call through an externref table slot cast to a function type is rejected."
+
+[[case]]
+file = "reject_unknown_table.wax"
+expect = "reject"
+covers = ["table-size", "unbound-name"]
+error = "The variable 'nope' is not bound"
+note = "A table instruction on an undeclared table is rejected."
+
+[[case]]
+file = "reject_table_set_wrong_type.wax"
+expect = "reject"
+covers = ["table-set", "type-error"]
+error = "has type '&?extern' but is expected to have type '&?func'"
+note = "Storing an externref into a funcref table is rejected."
+
+[[case]]
+file = "reject_nonnull_table_no_init.wax"
+expect = "reject"
+covers = ["table-typed", "table-init-expr"]
+error = "non-nullable element type must have an initializer"
+note = "A non-null typed table without an initializer is rejected."
+
+[[case]]
+file = "reject_table64_i32_index.wax"
+expect = "reject"
+covers = ["table64", "type-error"]
+error = "has type 'i32' but is expected to have type 'i64'"
+note = "An i32 index into a table64 is rejected."
+
+[[case]]
+file = "reject_table_init_mismatch.wax"
+expect = "reject"
+covers = ["table-init", "type-error"]
+error = "The element type '&?extern' is not compatible with the expected element type '&?func'"
+note = "table.init of a funcref table from an externref segment is rejected."
+
+[[case]]
+file = "reject_segment_attr_start.wax"
+expect = "reject"
+error = "The start annotation is not allowed here."
+covers = ["segment-attributes", "elem-passive"]
+note = "An element segment accepts no annotation (check_attributes): #[start] is 'not allowed here' (issue #8272)."
+
+[[case]]
+file = "reject_segment_attr_export_guard.wax"
+expect = "reject"
+error = "The export annotation is not allowed here."
+covers = ["segment-attributes", "elem-active", "conditional-guard"]
+note = "A guarded export on an element segment: the attribute's error is reported, not the refusal to emit an open conditional."
+
+[[case]]
+file = "elem_active_nondefault_table64.wax"
+expect = "accept"
+covers = ["elem-active", "table64", "constant-offset"]
+note = "Active element segments on a second table and on an i64 table, with a literal offset and an extended-const offset reading an immutable i64 global."
+
+[[case]]
+file = "elem_items_const.wax"
+expect = "accept"
+covers = ["elem-active", "elem-items", "constant-items"]
+note = "Element items as constant expressions: null, function names, an imported function, struct and array allocations, i31 and extern conversions; the function table is not table 0."
+
+[[case]]
+file = "reject_elem_offset_i32_on_i64.wax"
+expect = "reject"
+error = "This expression has type 'i32' but is expected to have type 'i64'."
+covers = ["elem-active", "offset-width", "table64"]
+note = "An i32 offset on an i64 table is rejected (the offset has the table's address type)."
+
+[[case]]
+file = "reject_elem_offset_i64_on_i32.wax"
+expect = "reject"
+error = "This expression has type 'i64' but is expected to have type 'i32'."
+covers = ["elem-active", "offset-width"]
+note = "An i64 offset on an i32 table is rejected."

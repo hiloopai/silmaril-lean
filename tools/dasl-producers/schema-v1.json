@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:silmaril:dasl-producers:schema:1",
+  "title": "DASL producer fixtures, version 1",
+  "oneOf": [
+    {"$ref": "#/$defs/clangAst"},
+    {"$ref": "#/$defs/clangLayout"},
+    {"$ref": "#/$defs/leanRow"},
+    {"$ref": "#/$defs/manifest"}
+  ],
+  "$defs": {
+    "identity": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "argv": {
+      "type": "array",
+      "minItems": 2,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "astId": {"type": "string", "pattern": "^0x[0-9a-f]+$"},
+    "astNode": {
+      "type": "object",
+      "description": "Profile of Clang 19 JSON nodes. Compiler-specific attributes stay open. An empty object is a child placeholder.",
+      "anyOf": [{"maxProperties": 0}, {"required": ["id", "kind"]}],
+      "properties": {
+        "id": {"$ref": "#/$defs/astId"},
+        "kind": {"type": "string", "minLength": 1},
+        "name": {"type": "string"},
+        "previousDecl": {"$ref": "#/$defs/astId"},
+        "inner": {"type": "array", "items": {"$ref": "#/$defs/astNode"}}
+      }
+    },
+    "clangAst": {
+      "$ref": "#/$defs/astNode",
+      "required": ["id", "kind", "inner"],
+      "properties": {"kind": {"const": "TranslationUnitDecl"}}
+    },
+    "layoutField": {
+      "type": "object",
+      "required": ["name", "type", "bitOffset", "bitWidth", "line"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": ["string", "null"], "minLength": 1},
+        "type": {"type": "string", "minLength": 1},
+        "bitOffset": {"type": "integer", "minimum": 0},
+        "bitWidth": {"type": ["integer", "null"], "minimum": 0},
+        "line": {"type": "integer", "minimum": 1}
+      },
+      "if": {"properties": {"bitWidth": {"const": null}}},
+      "then": {"properties": {"name": {"type": "string"}, "bitOffset": {"multipleOf": 8}}}
+    },
+    "layoutRecord": {
+      "type": "object",
+      "required": ["kind", "name", "sizeBytes", "alignmentBytes", "lineStart", "lineEnd", "fields"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["struct", "union"]},
+        "name": {"type": "string", "minLength": 1},
+        "sizeBytes": {"type": "integer", "minimum": 1},
+        "alignmentBytes": {"type": "integer", "minimum": 1},
+        "lineStart": {"type": "integer", "minimum": 1},
+        "lineEnd": {"type": "integer", "minimum": 1},
+        "fields": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/layoutField"}}
+      }
+    },
+    "clangLayout": {
+      "type": "object",
+      "required": ["schema", "provenance", "records"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"const": "silmaril.dasl-producers.clang-layout/1"},
+        "provenance": {
+          "type": "object",
+          "required": ["tool", "target", "argv", "source", "dump"],
+          "additionalProperties": false,
+          "properties": {
+            "tool": {"const": "Debian clang version 19.1.7 (3+b1)"},
+            "target": {"const": "x86_64-unknown-linux-gnu"},
+            "argv": {"$ref": "#/$defs/argv"},
+            "source": {"$ref": "#/$defs/identity"},
+            "dump": {"$ref": "#/$defs/identity"}
+          }
+        },
+        "records": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/layoutRecord"}}
+      }
+    },
+    "leanRow": {
+      "oneOf": [{"$ref": "#/$defs/leanHeader"}, {"$ref": "#/$defs/leanDeclaration"}]
+    },
+    "leanHeader": {
+      "type": "object",
+      "required": ["row", "schema", "version", "commit"],
+      "additionalProperties": false,
+      "properties": {
+        "row": {"const": "header"},
+        "schema": {"const": "silmaril.dasl-producers.lean-ndjson/1"},
+        "version": {"const": "4.37.0-nightly-2026-11-05"},
+        "commit": {"const": "67dafde474fbaf278d6d7f822068549bf6e532fa"}
+      }
+    },
+    "leanDeclaration": {
+      "type": "object",
+      "required": ["row", "kind", "name", "type", "typeConstants", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "row": {"const": "declaration"},
+        "kind": {"enum": ["inductive", "definition", "theorem"]},
+        "name": {"type": "string", "minLength": 1},
+        "type": {"type": "string", "minLength": 1},
+        "typeConstants": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "value": {"type": ["string", "null"], "minLength": 1}
+      },
+      "if": {"properties": {"kind": {"const": "definition"}}},
+      "then": {"properties": {"value": {"type": "string"}}},
+      "else": {"properties": {"value": {"const": null}}}
+    },
+    "manifest": {
+      "type": "object",
+      "required": ["schema", "artifacts"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"const": "silmaril.dasl-producers.manifest/1"},
+        "artifacts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/manifestEntry"}
+        }
+      }
+    },
+    "manifestEntry": {
+      "type": "object",
+      "required": ["format", "file"],
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "enum": [
+            "silmaril.dasl-producers.clang-ast/1",
+            "silmaril.dasl-producers.clang-ast-stable-ids/1",
+            "silmaril.dasl-producers.clang-layout/1",
+            "silmaril.dasl-producers.lean-ndjson/1"
+          ]
+        },
+        "file": {"$ref": "#/$defs/identity"},
+        "source": {"$ref": "#/$defs/identity"},
+        "tool": {"type": "string", "minLength": 1},
+        "target": {"const": "x86_64-unknown-linux-gnu"},
+        "argv": {"$ref": "#/$defs/argv"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"format": {"const": "silmaril.dasl-producers.clang-ast/1"}}},
+          "then": {"required": ["source", "tool", "target", "argv"]}
+        },
+        {
+          "if": {"properties": {"format": {"const": "silmaril.dasl-producers.lean-ndjson/1"}}},
+          "then": {"required": ["source", "tool", "argv"]}
+        },
+        {
+          "if": {"properties": {"format": {"const": "silmaril.dasl-producers.clang-ast-stable-ids/1"}}},
+          "then": {"required": ["source"]}
+        }
+      ]
+    }
+  }
+}

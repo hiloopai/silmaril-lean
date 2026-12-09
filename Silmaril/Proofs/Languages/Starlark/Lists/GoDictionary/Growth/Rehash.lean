@@ -7,6 +7,8 @@ import Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Growth.Layout
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Growth
 
 open Silmaril.Languages.Starlark
@@ -97,61 +99,61 @@ theorem probe_miss (heap : Heap) (width : Width) (entries : List Row) (key : Lis
   · intro miss item mem same
     exact miss item.1 (List.fst_mem_of_mem_zipIdx mem) same
 
-theorem reinserts_double (heap : Heap) (width : Width) (prefixRows remaining : List Row)
-    (original : Reinserts heap width prefixRows remaining) :
-    Reinserts heap width.double prefixRows remaining := by
+theorem reinserts_double {seed : Option Seed} (heap : Heap) (width : Width) (prefixRows remaining : List Row)
+    (original : Reinserts heap width seed prefixRows remaining) :
+    Reinserts heap width.double seed prefixRows remaining := by
   induction original with
   | done rows => exact .done rows
   | next hashed stored missed room _ ih =>
     exact .next hashed stored ((probe_miss ..).mpr ((probe_miss ..).mp missed))
       (Nat.lt_trans room width.limit_lt_double) ih
 
-theorem reinsert_run (heap : Heap) (width : Width) (prefixRows remaining : List Row)
-    (steps : Reinserts heap width prefixRows remaining)
+theorem reinsert_run {seed : Option Seed} (heap : Heap) (width : Width) (prefixRows remaining : List Row)
+    (steps : Reinserts heap width seed prefixRows remaining)
     (bound : (prefixRows ++ remaining).length ≤ width.limit) :
     remaining.foldlM (fun table row =>
-      Languages.Starlark.Lists.GoDictionary.Growth.set heap table row.key row.value)
+      Languages.Starlark.Lists.GoDictionary.Growth.set heap table row.key row.value seed)
       (⟨width, prefixRows, by simp only [List.length_append] at bound; omega⟩ : Table) =
     .ok ⟨width, prefixRows ++ remaining, bound⟩ := by
   induction steps with
   | done rows => simp [pure, Except.pure]
   | @next earlier row later word hashed stored missed room _ ih =>
     let table : Table := ⟨width, earlier, Nat.le_of_lt room⟩
-    have read : lookupWithHash heap table row.key = .ok (row.hash, none) := by
+    have read : lookupWithHash heap table row.key seed = .ok (row.hash, none) := by
       simp [lookupWithHash, hashed, stored, bind, Except.bind, pure, Except.pure, probeTable, table, missed]
     have hasRoom : table.entries.length < table.width.limit := room
-    have write : Languages.Starlark.Lists.GoDictionary.Growth.set heap table row.key row.value =
+    have write : Languages.Starlark.Lists.GoDictionary.Growth.set heap table row.key row.value seed =
         .ok (table.insert row room) := by
       unfold Languages.Starlark.Lists.GoDictionary.Growth.set
       rw [read]
       cases row
       simp only [bind, Except.bind, dite_eq_left hasRoom, pure, Except.pure]
     change ((row :: later).foldlM (fun current item =>
-      Languages.Starlark.Lists.GoDictionary.Growth.set heap current item.key item.value) table) = _
+      Languages.Starlark.Lists.GoDictionary.Growth.set heap current item.key item.value seed) table) = _
     rw [List.foldlM_cons, write]
     change (later.foldlM (fun current item =>
-      Languages.Starlark.Lists.GoDictionary.Growth.set heap current item.key item.value) (table.insert row room)) = _
+      Languages.Starlark.Lists.GoDictionary.Growth.set heap current item.key item.value seed) (table.insert row room)) = _
     simpa only [Table.insert, table, List.append_assoc, List.singleton_append] using
       ih (by simpa only [List.append_assoc, List.singleton_append] using bound)
 
-theorem set_hit (heap : Heap) (table : Table) (key value : Lists.Value) (hash : UInt32) (hit : Row × Nat)
-    (found : lookupWithHash heap table key = .ok (hash, some hit)) :
-    set heap table key value = .ok (table.replace hit value) := by
+theorem set_hit {seed : Option Seed} (heap : Heap) (table : Table) (key value : Lists.Value) (hash : UInt32) (hit : Row × Nat)
+    (found : lookupWithHash heap table key seed = .ok (hash, some hit)) :
+    set heap table key value seed = .ok (table.replace hit value) := by
   unfold Languages.Starlark.Lists.GoDictionary.Growth.set
   rw [found]
   rfl
 
-theorem set_error (heap : Heap) (table : Table) (key value : Lists.Value) (error : Error)
-    (failed : lookupWithHash heap table key = .error error) :
-    set heap table key value = .error error := by
+theorem set_error {seed : Option Seed} (heap : Heap) (table : Table) (key value : Lists.Value) (error : Error)
+    (failed : lookupWithHash heap table key seed = .error error) :
+    set heap table key value seed = .error error := by
   unfold Languages.Starlark.Lists.GoDictionary.Growth.set
   rw [failed]
   rfl
 
-theorem lookup_miss_parts (heap : Heap) (table : Table) (key : Lists.Value) (hash : UInt32)
-    (missing : lookupWithHash heap table key = .ok (hash, none)) :
-    ∃ word, hashKey heap key = .ok word ∧ storedHash word = hash ∧ probeTable heap table key hash = .ok none := by
-  cases hashed : hashKey heap key with
+theorem lookup_miss_parts {seed : Option Seed} (heap : Heap) (table : Table) (key : Lists.Value) (hash : UInt32)
+    (missing : lookupWithHash heap table key seed = .ok (hash, none)) :
+    ∃ word, hashKey heap key seed = .ok word ∧ storedHash word = hash ∧ probeTable heap table key hash = .ok none := by
+  cases hashed : hashKey heap key seed with
   | error error => simp [lookupWithHash, hashed, bind, Except.bind] at missing
   | ok word =>
     cases checked : probeTable heap table key (storedHash word) with
@@ -160,10 +162,10 @@ theorem lookup_miss_parts (heap : Heap) (table : Table) (key : Lists.Value) (has
       simp [lookupWithHash, hashed, checked, bind, Except.bind, pure, Except.pure] at missing
       exact ⟨word, rfl, missing.1, missing.1 ▸ missing.2 ▸ checked⟩
 
-theorem set_grow (heap : Heap) (table : Table) (key value : Lists.Value) (hash : UInt32)
+theorem set_grow {seed : Option Seed} (heap : Heap) (table : Table) (key value : Lists.Value) (hash : UInt32)
     (full : table.width.limit ≤ table.entries.length)
-    (missing : lookupWithHash heap table key = .ok (hash, none)) :
-    set heap table key value = .ok (table.grow.insert ⟨hash, key, value⟩
+    (missing : lookupWithHash heap table key seed = .ok (hash, none)) :
+    set heap table key value seed = .ok (table.grow.insert ⟨hash, key, value⟩
       (Nat.lt_of_le_of_lt table.bounded table.width.limit_lt_double)) := by
   obtain ⟨_, _, _, probed⟩ := lookup_miss_parts heap table key hash missing
   have again : probeTable heap table.grow key hash = .ok none :=

@@ -3,186 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f4f3">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0e">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Crect width='32' height='32' fill='%23EAEAE6'/%3E%3Cg transform='translate(5 5) scale(2)'%3E%3Cg fill='%23121211'%3E%3Crect x='0' y='0' width='11' height='1'/%3E%3Crect x='0' y='2' width='5' height='1'/%3E%3Crect x='6' y='2' width='5' height='1'/%3E%3Crect x='2' y='4' width='3' height='1'/%3E%3Crect x='8' y='4' width='3' height='1'/%3E%3Crect x='0' y='6' width='3' height='1'/%3E%3Crect x='6' y='6' width='3' height='1'/%3E%3Crect x='0' y='8' width='7' height='1'/%3E%3Crect x='0' y='0' width='1' height='10'/%3E%3Crect x='2' y='2' width='1' height='5'/%3E%3Crect x='4' y='2' width='1' height='3'/%3E%3Crect x='6' y='0' width='1' height='9'/%3E%3Crect x='8' y='2' width='1' height='5'/%3E%3Crect x='10' y='2' width='1' height='3'/%3E%3C/g%3E%3Crect x='0' y='10' width='1' height='1' fill='%23FF6600'/%3E%3C/g%3E%3C/svg%3E">
 <title>__TITLE__</title>
 <!-- Written by `sil project explore` (tools/silmaril-project/src/project/explore.html). The page holds no data:
-     it opens a separate project.sqlite. Pinned scripts: sql.js-httpvfs 0.8.12 (lazy, HTTP Range),
-     sql.js 1.12.0 (whole file), cytoscape 3.30.2, dagre 0.8.5, cytoscape-dagre 2.5.0. -->
-<script src="https://cdn.jsdelivr.net/npm/sql.js-httpvfs@0.8.12/dist/index.js" integrity="sha384-5qk6GQWgVBG/l7V06WbohoowHyJEIsLh6E/83WVlhQDFH8EKMe1yAWpEmemrSUgn" crossorigin="anonymous"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js" integrity="sha384-1fHJox8K973mCCD3PTAOc0ljrAGXD2VeK8zf+vNIdx55pWPULNlpxKMkU8bF4nUd" crossorigin="anonymous"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js" integrity="sha384-IWROdLKRsN1UuJywMlWl7/blXQ8GEooN2n7dzTxfEPd7ybYIKCUJ2Ol/1Gpf3YV4" crossorigin="anonymous"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/dagre/0.8.5/dagre.min.js" integrity="sha384-2IH3T69EIKYC4c+RXZifZRvaH5SRUdacJW7j6HtE5rQbvLhKKdawxq6vpIzJ7j9M" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/cytoscape-dagre@2.5.0/cytoscape-dagre.js" integrity="sha384-u69h9ebXeSjlg6q/rb1zKTRAGu/h8deCl0409xpS/QJctMKnc4M9Fzkm01VOQdeF" crossorigin="anonymous"></script>
-<style>
-:root { --fg:#1d2329; --muted:#66707a; --bg:#fbfbfa; --panel:#fff; --line:#dde1e5; --accent:#2f5d9e;
-  --holds:#2e9d4f; --fails:#d64545; --unknown:#9aa0a6; }
-* { box-sizing: border-box; }
-body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--fg); background:var(--bg); }
-header { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
-header h1 { font-size:16px; margin:0; }
-#stats { color:var(--muted); font-size:12px; white-space:nowrap; }
-#source { font:12px ui-monospace, monospace; padding:2px 8px; border:1px solid var(--line); border-radius:4px; background:var(--panel);
-  white-space:nowrap; max-width:28em; overflow:hidden; text-overflow:ellipsis; }
-#source:hover, #source:focus-visible { border-color:var(--accent); }
-.src-warn { color:var(--fails); }
-nav { display:flex; flex-wrap:wrap; gap:4px; }
-nav a { padding:4px 10px; border-radius:4px; color:var(--fg); text-decoration:none; }
-nav a.on { background:var(--accent); color:#fff; }
-main { padding:16px; }
-a { color:var(--accent); }
-h2 { font-size:15px; margin:18px 0 8px; }
-h2:first-child { margin-top:0; }
-table { border-collapse:collapse; background:var(--panel); font-size:13px; }
-th, td { border:1px solid var(--line); padding:3px 7px; text-align:left; vertical-align:top; }
-th { background:#f1f3f5; font-weight:600; position:sticky; top:0; }
-td.num { text-align:right; font-variant-numeric:tabular-nums; }
-.tablebox { max-height:70vh; overflow:auto; display:inline-block; max-width:100%; }
-code, .mono, td { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
-.badge { display:inline-block; padding:0 6px; border-radius:3px; color:#fff; font-size:12px; font-family:ui-monospace, monospace; }
-.prov { display:inline-block; padding:0 6px; border-radius:3px; font-size:12px; border:1px solid; }
-.prov-lean { color:#1f7a3a; border-color:#2e9d4f; background:#eaf6ee; } .prov-gen { color:#8a5a00; border-color:#d9a400; background:#fff6dc; } .prov-browser { color:#555; border-color:#9aa0a6; background:#f1f3f5; }
-.prov-run { color:#1f4f8a; border-color:#5b7fb5; background:#eef3fa; }
-pre.code { background:var(--panel); border:1px solid var(--line); padding:8px 10px; max-height:60vh; overflow:auto; font:12px ui-monospace, monospace; white-space:pre; }
-.holds { background:var(--holds); } .fails { background:var(--fails); } .unknown { background:var(--unknown); }
-.muted { color:var(--muted); }
-.grid { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
-.bar { display:flex; height:14px; width:320px; border-radius:3px; overflow:hidden; border:1px solid var(--line); }
-textarea { width:100%; min-height:110px; font:12px ui-monospace, monospace; padding:6px; }
-input[type=text], input[type=number], select { font:13px system-ui, sans-serif; padding:3px 6px; }
-button { font:13px system-ui, sans-serif; padding:3px 10px; cursor:pointer; }
-#graphwrap { display:flex; gap:12px; height:calc(100vh - 150px); min-height:420px; }
-#cy { flex:1 1 auto; border:1px solid var(--line); background:var(--panel); min-width:0; }
-#side { flex:0 0 380px; overflow:auto; border:1px solid var(--line); background:var(--panel); padding:8px 10px; }
-.controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:8px; }
-.legend span { margin-right:10px; }
-.wlegend { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; margin:6px 0; font-size:13px; }
-.wlegend svg { vertical-align:middle; }
-.wlegend span span { margin-right:0; }
-#wbasis, #wgo { max-width:16em; }
-.wbadge { display:inline-block; padding:0 4px; border-radius:3px; background:#fff4ef; border:1px solid #e8a090; color:#9a3412; font-size:12px; }
-button.wnode { font:12px ui-monospace, monospace; padding:0 6px; margin:1px 0; }
-#wside > div { margin:4px 0; }
-#wcy:focus-visible { outline:3px solid var(--accent); outline-offset:1px; }
-kbd { font:11px ui-monospace, monospace; border:1px solid var(--line); border-radius:3px; padding:0 3px; background:#f1f3f5; }
-#drop { position:fixed; inset:0; background:rgba(47,93,158,.15); border:4px dashed var(--accent); display:none; align-items:center; justify-content:center; font-size:20px; z-index:10; }
-#msg { padding:10px; max-width:860px; }
-.pick { border:2px dashed var(--line); border-radius:6px; padding:12px 16px; background:var(--panel); }
-dl { display:grid; grid-template-columns:max-content 1fr; gap:2px 12px; margin:0; }
-dt { color:var(--muted); } dd { margin:0; font-family:ui-monospace, monospace; font-size:12px; word-break:break-all; }
-.err { color:var(--fails); white-space:pre-wrap; }
-/* status badges (ui.js statusBadge): neutral, with a mark only for what needs attention */
-.st { display:inline-block; padding:0 4px; border:1px solid #b9c0c7; border-radius:3px; background:#f4f6f8; color:var(--fg);
-  font:11px/1.5 ui-monospace, monospace; white-space:nowrap; vertical-align:baseline; }
-.st b { margin-left:2px; }
-.st-wrap { white-space:nowrap; }
-.st-bad { border-color:var(--fails); background:#fdecec; color:#9b1c1c; }
-.st-ok { border-color:#8cc4a0; background:#eef8f1; }
-.st-open { border-style:dashed; }
-.st-dep { color:var(--muted); text-decoration:line-through; }
-/* the chip after a badge: how the status differs from the expectation (status.js outcomes) */
-.st-x { display:inline-block; margin-left:3px; padding:0 4px; border-radius:3px; font:11px/1.5 ui-monospace, monospace; color:var(--muted); border:1px solid var(--line); }
-.st-x-bad { color:#9b1c1c; border-color:var(--fails); background:#fdecec; }
-.st-x-less { color:#7a4b00; border-color:#d9a441; background:#fff8e6; }
-.st-x-more { color:#1e4f8a; border-color:#8fb3e0; background:#eef4fb; }
-/* runtime observations (views/acceptors.js): test results, never the proof style; a mismatch is marked */
-.obs { display:inline-block; padding:0 4px; border:1px dashed #9aa0a6; border-radius:3px; background:#f4f6f8; color:var(--fg); font:11px/1.5 ui-monospace, monospace; white-space:nowrap; }
-.obs-match { border-color:#5b7fb5; color:#1f4f8a; }
-.obs-mismatch { border-style:solid; border-color:var(--fails); background:#fdecec; color:#9b1c1c; }
-/* landing page attention lists and the namespace browser (views/summary.js, views/browse.js) */
-.att { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:8px; margin:8px 0 14px; }
-.att a.card { display:block; border:1px solid var(--line); border-left-width:4px; border-radius:4px; padding:6px 10px; background:var(--panel); color:var(--fg); text-decoration:none; }
-.att a.card:hover, .att a.card:focus-visible { background:#eef2f7; }
-.att a.card b { display:block; font-size:20px; }
-.att .card.k-contrary { border-left-color:var(--fails); } .att .card.k-open { border-left-color:#6b7280; }
-.att .card.k-weaker { border-left-color:#d9a441; } .att .card.k-stronger { border-left-color:#8fb3e0; } .att .card.k-excluded { border-left-color:var(--line); color:var(--muted); }
-.crumbs { margin:4px 0 8px; } .crumbs a, .crumbs span { margin-right:4px; }
-.ns-table td.ns-name { font-family:ui-monospace, monospace; font-size:12px; }
-.counts .st { margin-right:2px; }
-fieldset.filters { border:1px solid var(--line); border-radius:4px; padding:4px 10px 6px; margin:6px 0; }
-fieldset.filters legend { color:var(--muted); font-size:12px; }
-fieldset.filters label { margin-right:10px; white-space:nowrap; }
-.glossary dt { font-family:ui-monospace, monospace; color:var(--fg); }
-td.nw, th.nw { white-space:nowrap; width:1%; }
-.note { border-left:3px solid #b7791f; background:#fff8e6; padding:6px 10px; margin:8px 0; max-width:860px; }
-/* dialogs (ui.js dialog) */
-dialog.dlg { border:1px solid var(--line); border-radius:6px; padding:0; max-width:min(680px, 94vw); width:100%; box-shadow:0 8px 30px rgba(0,0,0,.18); }
-dialog.dlg::backdrop { background:rgba(20,24,28,.35); }
-.dlg-head { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--line); }
-.dlg-head h2 { margin:0; }
-.dlg-x { border:0; background:none; font-size:20px; line-height:1; padding:0 6px; }
-.dlg-body { padding:10px 14px; overflow:auto; max-height:70vh; }
-.dlg-body h3 { font-size:14px; margin:14px 0 6px; }
-section.ext h3 { font-size:14px; margin:14px 0 6px; }
-.dlg-actions { padding:8px 14px; border-top:1px solid var(--line); display:flex; gap:8px; justify-content:flex-end; }
-/* the byte viewer and WAT highlighting (ui.js viewer, highlightWat) */
-.viewer button[aria-pressed="true"] { background:var(--accent); color:#fff; border-color:var(--accent); }
-.named-logic-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap:20px; }
-.named-logic-grid section { min-width:0; overflow-wrap:anywhere; }
-.named-cid { overflow-wrap:anywhere; user-select:all; }
-.named-controls { display:flex; flex-wrap:wrap; gap:10px 20px; }
-.named-table { width:100%; }
-.named-table td, .named-table th { vertical-align:top; text-align:left; }
-.named-roots { margin:0; }
-.named-roots dd { margin:0 0 6px; }
-.named-tree { max-height:240px; overflow:auto; }
-.hl-c { color:#6a737d; font-style:italic; } .hl-s { color:#0a7d32; } .hl-n { color:#8a3ffc; } .hl-d { color:#b25000; }
-.ln { color:#9aa0a6; user-select:none; }
-ul.evidence { margin:4px 0 8px; padding-left:20px; }
-.hl-t { color:#005cc5; } .hl-k { color:#a3157a; font-weight:600; } .hl-i { color:#1d2329; font-weight:600; }
-/* the Lean source view (provenance.js, explore/lean/render.js) */
-dialog.dlg.dlg-wide { max-width:min(1100px, 96vw); }
-pre.code.lean { position:relative; padding:6px 0; line-height:1.45; }
-pre.lean .sl { display:block; min-height:1.45em; padding:0 10px 0 13px; }
-pre.lean .src-decl { display:block; border-left:3px solid var(--accent); background:#eef3fb; }
-pre.lean .src-decl .sl { padding-left:10px; }
-pre.lean .sl-sel { background:#dfe9f8; }
-pre.lean .lean-sel { outline:1px solid var(--accent); border-radius:2px; background:#fff; }
-pre.lean:focus-visible { outline:2px solid var(--accent); }
-.src-how { font-size:12px; padding:0 6px; border-radius:3px; border:1px solid; white-space:nowrap; }
-.src-exact { color:#1f6b36; border-color:#2e9d4f; background:#eaf6ee; }
-.src-approx { color:#7a4b00; border-color:#b7791f; background:#fff8e6; }
-.src-note { font-size:13px; }
-.lt-comment { color:#6a737d; font-style:italic; } .lt-doc-comment { color:#4b6a4b; font-style:italic; }
-.lt-string, .lt-char { color:#0a7d32; } .lt-number { color:#8a3ffc; }
-.lt-command { color:#a3157a; font-weight:600; } .lt-modifier { color:#a3157a; } .lt-keyword { color:#005cc5; font-weight:600; }
-.lt-attribute { color:#b25000; } .lt-decl-name { color:#1d2329; font-weight:700; } .lt-operator { color:#5a5f66; }
-.lt-sorry { color:#fff; background:#d64545; border-radius:2px; font-weight:600; }
-.lt-error { color:#d64545; text-decoration:underline wavy #d64545; }
-@media (max-width: 800px) { #graphwrap { flex-direction:column; height:auto; } #cy { height:60vh; } #side { flex-basis:auto; } }
-</style>
-<style>
-.corpus-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin:24px 0; }
-.corpus-metrics>div { padding:20px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
-.corpus-metrics h3 { margin-top:0; font-size:22px; }
-.corpus-filters { display:flex; flex-wrap:wrap; gap:16px; padding:16px 0; }
-.corpus-filters label { display:flex; flex-direction:column; gap:6px; text-transform:capitalize; }
-.corpus-filters select { min-width:130px; padding:8px; }
-</style>
-<style>
-__EXPLORE_SHELL_STYLE__
-</style>
+     it opens a separate project.sqlite, and draws its first views from explore-data/, precomputed for that
+     file. Everything it loads is next to it (explore-assets/: the app, the view runtime and the pinned
+     sql.js 1.12.0, sql.js-httpvfs 0.8.12, cytoscape 3.30.2, dagre 0.8.5, cytoscape-dagre 2.5.0). Its look is
+     the Hiloop workspace design (admin.hiloop, otto); the stored theme mode is applied before the first
+     paint, so a chosen mode never flashes the other. -->
+<script>(function(){var d=document.documentElement,m=null;try{m=localStorage.getItem("silmaril-explore-theme")}catch(e){}if(m!=="light"&&m!=="dark")m=null;var t=m||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");d.classList.add(t);d.dataset.theme=t;d.dataset.themeMode=m||"system"})()</script>
+<link rel="stylesheet" href="explore-assets/app.css">
+<link rel="preload" href="explore-assets/app.js" as="script">
+__PRELOADS__
 </head>
 <body>
-<a class="skip-link" href="#main">Skip to content</a>
-<header class="explore-header">
-  <h1 id="title">__TITLE__</h1>
-  <span id="stats" aria-live="polite"></span>
-  <button type="button" id="source" aria-haspopup="dialog">loading…</button>
-  <button type="button" id="help-btn" class="help-btn" aria-haspopup="dialog">Help</button>
-  <button type="button" id="nav-toggle" aria-controls="nav" aria-expanded="false">Browse views</button>
-</header>
-<div class="explore-layout">
-  <nav id="nav" aria-label="Explorer views"></nav>
-  <main id="main" tabindex="-1"><div id="msg">Looking for the project database…</div></main>
+<div id="app" class="app-boot">
+  <div class="explore-layout">
+    <aside class="sidebar"><div class="sidebar-head"><span class="brand"><svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 11" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="11" height="1"/><rect x="0" y="2" width="5" height="1"/><rect x="6" y="2" width="5" height="1"/><rect x="2" y="4" width="3" height="1"/><rect x="8" y="4" width="3" height="1"/><rect x="0" y="6" width="3" height="1"/><rect x="6" y="6" width="3" height="1"/><rect x="0" y="8" width="7" height="1"/><rect x="0" y="0" width="1" height="10"/><rect x="2" y="2" width="1" height="5"/><rect x="4" y="2" width="1" height="3"/><rect x="6" y="0" width="1" height="9"/><rect x="8" y="2" width="1" height="5"/><rect x="10" y="2" width="1" height="3"/></g><rect x="0" y="10" width="1" height="1" fill="#FF6600"/></svg><span class="brand-name">__NAME__</span></span></div></aside>
+    <div class="content">
+      <header class="topbar"><span class="brand brand-compact"><svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 11" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="11" height="1"/><rect x="0" y="2" width="5" height="1"/><rect x="6" y="2" width="5" height="1"/><rect x="2" y="4" width="3" height="1"/><rect x="8" y="4" width="3" height="1"/><rect x="0" y="6" width="3" height="1"/><rect x="6" y="6" width="3" height="1"/><rect x="0" y="8" width="7" height="1"/><rect x="0" y="0" width="1" height="10"/><rect x="2" y="2" width="1" height="5"/><rect x="4" y="2" width="1" height="3"/><rect x="6" y="0" width="1" height="9"/><rect x="8" y="2" width="1" height="5"/><rect x="10" y="2" width="1" height="3"/></g><rect x="0" y="10" width="1" height="1" fill="#FF6600"/></svg><span class="brand-name">__NAME__</span></span></header>
+      <main id="main"><div class="page"><div class="page-head"><span class="skel" style="width:240px;height:24px"></span><span class="skel" style="width:55%;height:14px"></span></div></div></main>
+    </div>
+  </div>
 </div>
-<div id="drop">Drop a project.sqlite</div>
-<script id="db-urls" type="application/json">__DB_URLS__</script>
+<script id="db-urls" data-vfs-chunk="__VFS_CHUNK__" type="application/json">__DB_URLS__</script>
 <script id="db-meta" type="application/json">__DB_META__</script>
-<script id="source-meta" type="application/json">__SOURCE_META__</script>
 <script id="project-meta" type="application/json">__PROJECT_META__</script>
-<script>
-"use strict";
-__EXPLORE_SCRIPT__
-</script>
+<script defer src="explore-assets/app.js"></script>
 </body>
 </html>

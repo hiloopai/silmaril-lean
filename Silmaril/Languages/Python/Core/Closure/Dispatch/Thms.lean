@@ -22,6 +22,17 @@ theorem resolve_layout_mismatch {ref : CodeRef} {entry : Entry Body}
     resolve table ref = .error (.layoutMismatch ref.layout entry.layout) := by
   simp [resolve, found, different]
 
+/-- The saved-suffix binder receives the original values and the reached
+heap. An arity error happens before any callee frame is reserved. -/
+theorem bindDefinition_saved {fn : Function} {definition : Definition Body fn.code.layout}
+    {arguments : List Value} {heap : Heap} {saved : Call.PositionalDefaults definition.parameters}
+    (live : Call.firstDangling fn heap = none) (fixed : definition.collectPositionals = false)
+    (defaults : definition.savedPositionals = some saved) (noMapping : definition.keywordCollector = none) :
+    bindDefinition fn definition arguments heap = saved.bind arguments (fn.freshFrame heap) := by
+  cases completed : saved.complete arguments <;>
+    simp [bindDefinition, prepareInputs, live, fixed, defaults, noMapping, Call.PositionalDefaults.bind,
+      completed, Except.map, Except.bind]
+
 theorem dispatch_iff {callee : Value} {arguments : List Value} {heap : Heap}
     {caller : Call.Saved Continuation} {stack : List (Call.Saved Continuation)}
     {active : Active Body Continuation} :

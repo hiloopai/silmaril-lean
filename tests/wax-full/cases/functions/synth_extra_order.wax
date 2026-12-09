@@ -1,0 +1,12 @@
+fn a(x: i32) -> i32 { x; }
+fn b(x: i64) -> i64 { x; }
+fn c(x: f32) -> f32 { x; }
+fn d(x: f64) -> f64 { x; }
+fn ee(x: i32, y: i32) -> i32 { x; }
+fn g6(x: i64, y: i64) -> i64 { x; }
+fn u3() -> i64 { let k = g6; return k(1, 2); }
+fn u1() -> i64 { let k = b; return k(1); }
+const ge = ee;
+const ga = a;
+fn u2() -> f64 { let k = d; return k(1.0); }
+const gc = c;

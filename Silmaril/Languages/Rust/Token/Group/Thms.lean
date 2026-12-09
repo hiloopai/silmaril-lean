@@ -34,4 +34,12 @@ public theorem group_literalLeaves_eq_of_no_doc_comments {raw : RawStream} {stre
     TokenTree.literalLeavesIn stream.trees = raw.lexemes.filterMap Lexeme.literalLeaf? :=
   (Proofs.group_literalLeaves h).2 noDocs
 
+/-- Exact agreement with the independent forward-order grouping relation.
+This covers all tree payloads, endpoints, raw-adjacency spacing, split
+lifetimes, dropped trivia, doc attributes and first delimiter diagnostics.
+On success use `group_preserves_profile_eofByte` for the remaining fields. -/
+public theorem group_result_iff (raw : RawStream) (result : Except Diagnostic (List TokenTree)) :
+    (group raw).map TokenStream.trees = result ↔ Grouping.Run raw.eofByte raw.lexemes [] [] result :=
+  Proofs.group_result_iff raw result
+
 end Silmaril.Languages.Rust

@@ -28,7 +28,7 @@ open Compile.ModuleEntry.Functions.Run
 open Core.Module.SeededCall
 
 private def initialHeap : Core.Closure.Heap :=
-  ⟨1, fun address => if address = 0 then some (.int 37) else none⟩
+  ⟨1, fun address => if address = 0 then some (.int 37) else none, [], []⟩
 
 private def heapRetained (heap : Core.Closure.Heap) : Bool :=
   match heap.lookup ⟨0⟩ with

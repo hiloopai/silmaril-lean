@@ -1,0 +1,10 @@
+// A multi-value continuation: resume delivers the full result tuple.
+type mft = fn() -> (i32, i64);
+type mk = cont mft;
+
+#[export = "second"]
+fn second(c: &mk) -> i64 {
+    let (a, b) = c.resume();
+    _ = a;
+    b;
+}

@@ -165,6 +165,26 @@ def divideFloat (operands : FloatOperands) : Except FloatDivisionError F64.Finit
 def encodeExact? (negative : Bool) (value : ℚ) : Option F64.Finite :=
   (roundExact? negative value).filter fun result => result.val.toRat? == some value
 
+/-- The bounded nonzero power-of-two bases are `±1, ±2, …, ±64`;
+negative exponents have magnitude at most 64. No general `pow` or libm
+rounding is modeled by this profile. -/
+abbrev reciprocalDyadicProfile (base exponent : Int) : Prop :=
+  exponent < 0 ∧ exponent.natAbs ≤ 64 ∧ base.natAbs.log2 ≤ 6 ∧
+    base.natAbs = 2 ^ base.natAbs.log2
+
+def reciprocalDyadicNegative (base exponent : Int) : Bool :=
+  decide (base < 0) && exponent.natAbs % 2 == 1
+
+def reciprocalDyadicValue (base exponent : Int) : ℚ :=
+  (if reciprocalDyadicNegative base exponent then -1 else 1) / (base.natAbs ^ exponent.natAbs : Nat)
+
+/-- Use only the exact, decoded reciprocal. The closed profile never folds
+an exception, a rounded non-dyadic result, or an effectful operand. -/
+def reciprocalDyadic? (base exponent : Int) : Option F64.Finite :=
+  if reciprocalDyadicProfile base exponent then
+    encodeExact? (reciprocalDyadicNegative base exponent) (reciprocalDyadicValue base exponent)
+  else none
+
 /-- The remainder for truncation toward zero, before Python's sign adjustment. -/
 def truncatingRemainder (lhs rhs : ℚ) : ℚ :=
   let divisor := |rhs|

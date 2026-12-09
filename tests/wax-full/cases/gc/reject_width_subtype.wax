@@ -1,0 +1,3 @@
+// A subtype must repeat the supertype's fields; dropping one is a width error.
+type base = open { a: i32, b: i32 };
+type derived : base = { a: i32 };

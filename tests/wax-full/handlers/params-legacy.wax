@@ -1,0 +1,5 @@
+tag myexn(i32);
+tag e0();
+fn t3(x: i32) -> i32 { x; try_legacy (i32) -> i32 { _ + 1; } catch { e0 => { 0; } }; }
+fn s7(x: i32) -> i32 { x; try_legacy (i32) -> i32 { _ + 1; } catch { e0 => { 0; } }; _; }
+fn r12(x: i32) -> i32 { x; try_legacy (i32) -> i32 { _ + 1; } catch { myexn => { _ ; } }; }

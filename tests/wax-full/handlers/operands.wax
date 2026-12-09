@@ -1,0 +1,16 @@
+type ft0 = fn() -> i32;
+type k0 = cont ft0;
+type ft1 = fn(i32) -> i32;
+type k1 = cont ft1;
+rec {
+  type fsw = fn(&k2) -> i32;
+  type k2 = cont fsw;
+}
+tag yield(i32) -> i32;
+tag myexn(i32);
+tag e0();
+tag sw() -> i32;
+fn op_resume(c: &k1) -> i32 { c.resume(try_legacy { return 0; } catch { _ => { return 1; } }); }
+fn op_suspend() -> i32 { suspend yield(try { return 2; } catch []); }
+fn op_bind(c: &k1, d: &k0) -> &k0 { k0::bind(try { return d; } catch [], c); }
+fn op_rthrow(c: &k0) -> i32 { c.resume_throw(myexn(try { return 3; } catch [])); }

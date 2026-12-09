@@ -1,0 +1,21 @@
+{
+  "name": "silmaril-explore-app",
+  "private": true,
+  "description": "The Silmaril Project Explorer shell: Preact + signals + Tailwind, built by Vite into dist/ (committed; explore.rs embeds it).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "check": "tsc --noEmit -p .",
+    "verify": "npm run check && npm run build && git diff --exit-code -- dist"
+  },
+  "devDependencies": {
+    "@preact/signals": "2.11.4",
+    "@tailwindcss/vite": "4.3.5",
+    "lucide-preact": "1.87.0",
+    "preact": "11.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

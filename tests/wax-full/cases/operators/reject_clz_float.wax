@@ -1,0 +1,3 @@
+// The integer-only method clz() is rejected on an f32 receiver.
+#[export = "f"]
+fn f(a: f32) -> f32 { a.clz(); }

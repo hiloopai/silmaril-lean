@@ -1,0 +1,159 @@
+# The `before_hole` position when the hole is outside a struct literal (#8400), against wax
+# v0.3.0, in crossboundary.txt's format (run with `crossboundary.sh WAX LEAN positions.txt`).
+# Upstream reports the first value emitted before the hole, a literal's fields in declared
+# order. wax-full-lean reads that order where every literal of the statement resolves by
+# syntax (`Elab.declaredOrderEvents`): a written name, a unique field set, the type of the
+# enclosing literal's field, or the element type of a written array (`[A| …]`, `[A| v; n]`).
+# Those cases are `reject` (same position). `{a, b}` is ambiguous here (`P`, `D`), as `{u, v}`
+# is (`U`, `U2`); `{s, t}` is only `V`.
+#
+# Fallback, `position` (both reject; wax-full-lean keeps the order witness's position, the
+# first emission in source order): a literal resolved only by an expected type the hook does
+# not follow (a call parameter, including inside an annotated `let`), and a descriptor allocation
+# (`descriptor.txt`), whose type comes from typing the descriptor.
+#
+# A hole inside a literal (`let_struct_inner_hole`, `inner_hole_*`) is rejected by
+# `structHoles` during elaboration, on its witness-order event list (`declaredEvents`), which
+# decides; the reported value is then read from the fields in declared order
+# (`structHolesPos`). `inner_hole_discriminator*`: the declared order would show a value
+# before a hole at the outer level, the witness does not, so the outer level does not reject
+# and the nested literal's own check decides, as upstream.
+#
+# Controls with category `-`: a literal that elaboration rejects (missing, extra or duplicate
+# field, unbound name, a type with a descriptor clause, a field value of the wrong type). Both
+# reject, and wax-full-lean still reports `before_hole` first, as on main, while upstream
+# reports the literal's own error; `Lower.GC.Tests` pins wax-full-lean's position for these.
+# The model sees the field shape, the type lookup and the descriptor clause (position kept),
+# not the field value's type (`ctl_type_mismatch`, `ctl_array_wrong_value` report the
+# declared-order position). An array name that is not a declared array type gives its
+# elements no expected type, as before (`ctl_array_not_array`, `ctl_array_unbound`), as do a
+# packed element type (`ctl_array_packed_element`) and an element type whose aliases expand to
+# a scalar (`ctl_array_alias_scalar`). An array element type written through value-type aliases
+# is expanded by production's `resolveValType` (`array_alias_*`); an unbound or cyclic alias
+# gives none (`Lower.GC.Tests`: the reference rejects those at the declaration, so they are
+# not differential cases here). A struct field's type is expanded the same way
+# (`struct_field_alias*`: direct, nullable, exact, chained); a field whose type expands to a
+# scalar or is packed gives none (`ctl_struct_field_*`, where the reference cannot infer the
+# inner literal), and so does an enclosing literal that is itself unresolved
+# (`ctl_struct_field_outer_ambiguous`: `{k, s}` names several types here).
+#!decl type P = {a: i32, b: i32};
+#!decl type Q = {p: &P, k: i32};
+#!decl type U = {u: i32, v: i32};
+#!decl type U2 = {v: i32, u: i32};
+#!decl type A = [&U2];
+#!decl type AN = [&?U2];
+#!decl type AP = [&P];
+#!decl type AI = [i32];
+#!decl type AA = [&A];
+#!decl type R = {r: &A, k: i32};
+#!decl type V = {s: i32, t: i32};
+#!decl type AV = [&V];
+#!decl type AB = [i8];
+#!decl type RU2 = &U2;
+#!decl type AR = [RU2];
+#!decl type RUN = &?U2;
+#!decl type ARN = [RUN];
+#!decl type RC1 = RC2;
+#!decl type RC2 = &U2;
+#!decl type ARC = [RC1];
+#!decl type RW = i32;
+#!decl type ARW = [RW];
+#!decl type SR = {s: RU2, k: i32};
+#!decl type RE = &!U2;
+#!decl type RU = &U;
+#!decl type SN = {s: RUN, k: i32};
+#!decl type SE = {s: RE, k: i32};
+#!decl type SC = {s: RC1, k: i32};
+#!decl type SU = {s: RU, k: i32};
+#!decl type SW = {s: RW, k: i32};
+#!decl type SB = {s: i8, k: i32};
+#!decl type RAL = &A;
+#!decl type RN = {r: &?A, k: i32};
+#!decl type RL = {r: RAL, k: i32};
+#!decl type RR = {r: &AR, k: i32};
+#!decl type RI = {r: &AI, k: i32};
+#!decl type RP = {r: &P, k: i32};
+#!decl type R3 = {k: i32, r: &A};
+#!decl rec { type D = descriptor DD {a: i32, b: i32}; type DD = describes D {}; }
+#!decl fn g(x: &U2, y: i32) -> i32 { y; }
+#!flags custom-descriptors
+written_name|reject|reject|before_hole|fn f() -> i32 { 1; {P| b: 2, a: 1}.a + _; }
+inferred_from_fields|reject|reject|before_hole|fn f() -> i32 { 1; {k: 3, p: {P| b: 2, a: 1}}.k + _; }
+nested_written|reject|reject|before_hole|fn f() -> i32 { 1; {Q| k: 3, p: {P| b: 2, a: 1}}.k + _; }
+nested_inner_reversed|reject|reject|before_hole|fn f() -> i32 { 1; {Q| p: {P| b: 2, a: 1}, k: 3}.k + _; }
+nested_from_field_type|reject|reject|before_hole|fn f() -> i32 { 1; {Q| k: 3, p: {b: 2, a: 1}}.k + _; }
+puns|reject|reject|before_hole|fn f(a: i32, b: i32) -> i32 { 1; {P| b, a}.a + _; }
+outside_first|reject|reject|before_hole|fn f() -> i32 { 1; 5 + {P| b: 2, a: 1}.a + _; }
+hole_inside_and_after|reject|reject|before_hole|fn f() -> i32 { 1; 2; {P| b: 2, a: _}.a + _; }
+call_expected_type|reject|position|before_hole|fn f() -> i32 { 1; g({u: 2, v: 1}, _); }
+array_element_type|reject|reject|before_hole|fn f() -> &A { 1; [A| {u: 2, v: 1}, _]; }
+array_element_nullable|reject|reject|before_hole|fn f() -> &AN { 1; [AN| {u: 2, v: 1}, _]; }
+array_init_value|reject|reject|before_hole|fn f() -> &A { 1; [A| {u: 2, v: 1}; _]; }
+array_nested_written|reject|reject|before_hole|fn f() -> &AA { 1; [AA| [A| {u: 2, v: 1}], _]; }
+array_two_elements|reject|reject|before_hole|fn f() -> &A { 1; [A| {v: 3, u: 4}, {u: 2, v: 1}, _]; }
+array_ambiguous_fields|reject|reject|before_hole|fn f() -> &AP { 1; [AP| {b: 2, a: 1}, _]; }
+array_unique_fields|reject|reject|before_hole|fn f() -> &AV { 1; [AV| {t: 2, s: 1}, _]; }
+array_written_element|reject|reject|before_hole|fn f() -> &A { 1; [A| {U2| u: 2, v: 1}, _]; }
+array_written_element_wins|reject|reject|before_hole|fn f() -> &A { 1; [A| {U| v: 2, u: 1}, _]; }
+array_scalar_elements|reject|reject|before_hole|fn f() -> &AI { 1; [AI| 2, _]; }
+array_unwritten_in_field|reject|reject|before_hole|fn f() -> i32 { 1; {R| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+array_unwritten_nullable_field|reject|reject|before_hole|fn f() -> i32 { 1; {RN| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+array_unwritten_alias_field|reject|reject|before_hole|fn f() -> i32 { 1; {RL| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+array_unwritten_alias_element|reject|reject|before_hole|fn f() -> i32 { 1; {RR| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+array_unwritten_init_value|reject|reject|before_hole|fn f() -> i32 { 1; {R| k: 3, r: [{u: 2, v: 1}; 2]}.k + _; }
+array_unwritten_in_written_array|reject|reject|before_hole|fn f() -> &AA { 1; [AA| [{u: 2, v: 1}], _]; }
+array_unwritten_written_wins|reject|reject|before_hole|fn f() -> i32 { 1; {R| k: 3, r: [{U| v: 2, u: 1}]}.k + _; }
+array_unwritten_scalar_elements|reject|reject|before_hole|fn f() -> i32 { 1; {RI| k: 3, r: [2, 1]}.k + _; }
+array_unwritten_let_annotation|reject|reject|before_hole|fn f() -> i32 { 1; let x: &A = [{u: 2, v: 1}, _]; 0; }
+array_unwritten_let_nullable|reject|reject|before_hole|fn f() -> i32 { 1; let x: &?A = [{u: 2, v: 1}, _]; 0; }
+array_unwritten_let_alias|reject|reject|before_hole|fn f() -> i32 { 1; let x: RAL = [{u: 2, v: 1}, _]; 0; }
+array_unwritten_let_init_value|reject|reject|before_hole|fn f() -> i32 { 1; let x: &A = [{u: 2, v: 1}; _]; 0; }
+array_let_written_wins|reject|reject|before_hole|fn f() -> i32 { 1; let x: &A = [{U| v: 2, u: 1}, _]; 0; }
+let_call_argument|reject|position|before_hole|fn f() -> i32 { 1; let x: i32 = g({u: 2, v: 1}, _); 0; }
+let_struct_inner_hole|reject|reject|before_hole|fn f() -> i32 { 1; let x: &R = {k: _, r: [{u: 2, v: 1}]}; 0; }
+inner_hole_written_inner|reject|reject|before_hole|fn f() -> i32 { 1; let x: &R = {k: _, r: [{U| v: 2, u: 1}]}; 0; }
+inner_hole_written_array|reject|reject|before_hole|fn f() -> i32 { 1; let x: &R = {k: _, r: [A| {u: 2, v: 1}]}; 0; }
+inner_hole_in_inner_literal|reject|reject|before_hole|fn f() -> i32 { 1; let x: &R = {k: 3, r: [{u: _, v: 1}]}; 0; }
+inner_hole_outer_accept|accept|accept|-|fn f() -> i32 { 1; let x: &R3 = {r: [{u: 2, v: 1}], k: _}; 0; }
+inner_hole_discriminator|reject|reject|before_hole|fn f() -> i32 { 1; 2; let x: &R3 = {k: _, r: [{u: _, v: 1}]}; 0; }
+inner_hole_discriminator_accept|accept|accept|-|fn f() -> i32 { 1; 2; let x: &R3 = {k: _, r: [{v: _, u: 1}]}; 0; }
+inner_hole_pun|reject|reject|before_hole|fn f(r: &A) -> i32 { 1; let x: &R = {k: _, r}; 0; }
+let_struct_initializer_reject|reject|reject|before_hole|fn f() -> i32 { 1; let x: &U2 = {v: 1, u: _}; 0; }
+let_struct_initializer_reject_source|reject|reject|before_hole|fn f() -> i32 { 1; let x: &U2 = {u: _, v: 1}; 0; }
+let_struct_initializer_field_expr|reject|reject|before_hole|fn f() -> i32 { 1; let x: &U2 = {u: 2, v: 1 + _}; 0; }
+let_struct_initializer_accept|accept|accept|-|fn f() -> i32 { 1; let x: &U2 = {u: 2, v: _}; 0; }
+ctl_let_no_annotation|reject|reject|-|fn f() -> i32 { 1; let x = [{u: 2, v: 1}, _]; 0; }
+ctl_let_multi_binding|reject|reject|-|fn f() -> i32 { 1; let (x: &A, y: i32) = ([{u: 2, v: 1}, _], 3); 0; }
+ctl_let_scalar_annotation|reject|reject|-|fn f() -> i32 { 1; let x: i32 = [{u: 2, v: 1}, _]; 0; }
+ctl_let_not_array_annotation|reject|reject|-|fn f() -> i32 { 1; let x: &U = [{u: 2, v: 1}, _]; 0; }
+ctl_array_unwritten_not_array_field|reject|reject|-|fn f() -> i32 { 1; {RP| k: 3, r: [{u: 2, v: 1}]}.k + _; }
+ctl_array_unwritten_outer_unresolved|reject|reject|-|fn f() -> i32 { 1; {k: 3, r: [{u: 2, v: 1}]}.k + _; }
+ctl_array_unwritten_return|reject|reject|-|fn f() -> &A { 1; [{u: 2, v: 1}, _]; }
+ctl_array_not_array|reject|reject|-|fn f() -> &A { 1; [U| {u: 2, v: 1}, _]; }
+ctl_array_unbound|reject|reject|-|fn f() -> &A { 1; [Z| {u: 2, v: 1}, _]; }
+ctl_array_missing_field|reject|reject|-|fn f() -> &A { 1; [A| {u: 2}, _]; }
+ctl_array_extra_field|reject|reject|-|fn f() -> &A { 1; [A| {u: 2, v: 1, w: 3}, _]; }
+ctl_array_packed_element|reject|reject|-|fn f() -> &AB { 1; [AB| {u: 2, v: 1}, _]; }
+array_alias_element|reject|reject|before_hole|fn f() -> &AR { 1; [AR| {u: 2, v: 1}, _]; }
+array_alias_nullable|reject|reject|before_hole|fn f() -> &ARN { 1; [ARN| {u: 2, v: 1}, _]; }
+array_alias_chain|reject|reject|before_hole|fn f() -> &ARC { 1; [ARC| {u: 2, v: 1}, _]; }
+ctl_array_alias_scalar|reject|reject|-|fn f() -> &ARW { 1; [ARW| {u: 2, v: 1}, _]; }
+struct_field_alias|reject|reject|before_hole|fn f() -> i32 { 1; {SR| k: 3, s: {u: 2, v: 1}}.k + _; }
+struct_field_alias_nullable|reject|reject|before_hole|fn f() -> i32 { 1; {SN| k: 3, s: {u: 2, v: 1}}.k + _; }
+struct_field_alias_exact|reject|reject|before_hole|fn f() -> i32 { 1; {SE| k: 3, s: {u: 2, v: 1}}.k + _; }
+struct_field_alias_chain|reject|reject|before_hole|fn f() -> i32 { 1; {SC| k: 3, s: {u: 2, v: 1}}.k + _; }
+struct_field_alias_other|reject|reject|before_hole|fn f() -> i32 { 1; {SU| k: 3, s: {v: 2, u: 1}}.k + _; }
+struct_field_alias_written_wins|reject|reject|before_hole|fn f() -> i32 { 1; {SR| k: 3, s: {U| v: 2, u: 1}}.k + _; }
+struct_field_alias_fields_win|reject|reject|before_hole|fn f() -> i32 { 1; {SR| k: 3, s: {t: 2, s: 1}}.k + _; }
+ctl_struct_field_alias_wrong_fields|reject|reject|-|fn f() -> i32 { 1; {SU| k: 3, s: {b: 2, a: 1}}.k + _; }
+struct_field_alias_pun|reject|reject|before_hole|fn f(s: &U2) -> i32 { 1; {SR| k: 3, s}.k + _; }
+ctl_struct_field_alias_scalar|reject|reject|-|fn f() -> i32 { 1; {SW| k: 3, s: {u: 2, v: 1}}.k + _; }
+ctl_struct_field_packed|reject|reject|-|fn f() -> i32 { 1; {SB| k: 3, s: {u: 2, v: 1}}.k + _; }
+ctl_struct_field_outer_ambiguous|reject|reject|-|fn f() -> i32 { 1; {k: 3, s: {u: 2, v: 1}}.k + _; }
+ctl_array_wrong_value|reject|reject|-|fn f() -> &A { 1; [A| {u: 2.0, v: 1}, _]; }
+ctl_missing_field|reject|reject|-|fn f() -> i32 { 1; {P| b: 2}.b + _; }
+ctl_extra_field|reject|reject|-|fn f() -> i32 { 1; {P| b: 2, a: 1, z: 3}.a + _; }
+ctl_duplicate_field|reject|reject|-|fn f() -> i32 { 1; {P| b: 2, b: 1}.b + _; }
+ctl_unbound_type|reject|reject|-|fn f() -> i32 { 1; {Z| b: 2, a: 1}.a + _; }
+ctl_needs_descriptor|reject|reject|-|fn f() -> i32 { 1; {D| b: 2, a: 1}.a + _; }
+ctl_type_mismatch|reject|reject|-|fn f() -> i32 { 1; {P| b: 2.0, a: 1}.a + _; }

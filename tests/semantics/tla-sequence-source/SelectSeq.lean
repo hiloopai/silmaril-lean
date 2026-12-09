@@ -126,10 +126,17 @@ run_cmd Elab.Command.liftTermElabM do
   let .error (.notClosedState _) ←
       f (standard ++ "VARIABLE s\nOut == SelectSeq(s, LAMBDA item : item = s')") 1
     | throwError "expected a primed actual to fail state admission"
-  let .error (.lowering ⟨_, .unsupportedBuiltin (.builtin (.symbol .prefix "SUBSET"))⟩) ←
-      f (standard ++ "Out == SelectSeq(<<TRUE>>, LAMBDA item : SUBSET item)") 0
+  let .error (.lowering ⟨_, .unsupported .literal⟩) ←
+      f (standard ++ "Out == SelectSeq(<<TRUE>>, LAMBDA item : item = 1.0)") 0
     | throwError "expected unsupported predicate syntax to fail lowering"
-  logInfo "Native SelectSeq call origin, arity, scope and unsupported controls passed"
+  -- A Naturals operator is a tool stub here (`a > b == a = b`), so the
+  -- empty-signature adapter rejects it instead of lowering `item = 1`.
+  let .error (.toolStub _ stub) ←
+      checkFixture pinned ("EXTENDS Naturals, Sequences\nOut == SelectSeq(<<1, 2>>, LAMBDA item : item > 1)")
+        0 [("Naturals", Sequences.naturalsId), ("Sequences", Sequences.sequencesId)]
+    | throwError "expected the adapter to reject the Naturals > stub"
+  unless stub == .declared ⟨Sequences.naturalsId, [.unit 6]⟩ do throwError "unexpected rejected stub"
+  logInfo "Native SelectSeq call origin, arity, scope, stub and unsupported controls passed"
 
 end
 

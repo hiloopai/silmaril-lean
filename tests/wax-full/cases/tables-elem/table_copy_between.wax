@@ -1,0 +1,11 @@
+// table.copy from one table into another, and table.init of a second table from a passive segment.
+table src: &?func [4];
+table dst: &?func [4];
+fn f() {}
+elem pool: &?func = [f, f];
+#[export = "shuffle"]
+fn shuffle() -> i32 {
+    src.init(pool, 0, 0, 2);
+    dst.copy(src, 1, 0, 2);
+    dst.size()
+}

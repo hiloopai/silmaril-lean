@@ -1,0 +1,40 @@
+type ft0 = fn() -> i32;
+type k0 = cont ft0;
+type ff = fn(f32) -> f32;
+type kf = cont ff;
+type fff = fn(f32, f32) -> f32;
+type kff = cont fff;
+type f2 = fn(f32) -> f32;
+type k2b = cont f2;
+type f1 = fn(f32, &k2b) -> f32;
+type k1s = cont f1;
+type fa = fn(&?any) -> i32;
+type ka = cont fa;
+type S = {x: i32};
+tag yf(f32) -> f32;
+tag pf(f32);
+tag sw() -> f32;
+tag c();
+fn op1() -> f32 { suspend yf(try { 1; } catch []); }
+fn op2() -> f32 { suspend yf(try { do { 1; } } catch []); }
+fn op3() -> f32 { suspend yf(do { do { 1; } }); }
+fn op4(k: &kf) -> f32 { k.resume(try { throw c(); } catch { _ => { do { 1; } } }); }
+fn op5(k: &kf) -> f32 { k.resume(loop { do { 1; } }); }
+fn op6(k: &kf) -> f32 { k.resume(if 1 { do { 1; } } else { 2; }); }
+fn op7(k: &kf) -> f32 { k.resume(do f32 { do { 1; } }); }
+fn op8(k: &kf) -> f32 { k.resume(do () -> () { do { 1; } }); }
+fn op9(k: &kf) -> f32 { k.resume(do () -> () { 1.5 as f32; }); }
+fn rt1(k: &kf) -> f32 { k.resume_throw(pf(do { do { 1; } })); }
+fn rt2(k: &kf) -> f32 { k.resume_throw(pf(do f32 { do { 1; } })); }
+fn rt3(k: &kf) -> f32 { k.resume_throw(pf(loop { do { 1; } })); }
+fn rt4(k: &kf) -> f32 { k.resume_throw(pf(try { do { 1; } } catch [])); }
+fn sw1(s: &k1s) -> f32 { s.switch(do { do { 1; } }, tag: sw); }
+fn sw2(s: &k1s) -> f32 { s.switch(do f32 { do { 1; } }, tag: sw); }
+fn sw3(s: &k1s) -> f32 { s.switch(do () -> () { do { 1; } }, tag: sw); }
+fn sw4(s: &k1s) -> f32 { s.switch(loop { do { 1; } }, tag: sw); }
+fn bd1(k: &kff) -> &kf { kf::bind(do { do { 1; } }, k); }
+fn bd2(k: &kff) -> &kf { kf::bind(do f32 { do { 1; } }, k); }
+fn bd3(k: &kff) -> &kf { kf::bind(do () -> () { do { 1; } }, k); }
+fn bd4(k: &kff) -> &kf { kf::bind(do f32 { 1; }, k); }
+fn sb1(k: &ka) -> i32 { k.resume(do { do { {S| x: 1} } }); }
+fn sb2(k: &ka, s: &S) -> i32 { k.resume(try { s } catch []); }

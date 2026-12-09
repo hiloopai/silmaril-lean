@@ -1,0 +1,241 @@
+{
+ "abstract_heap.wax": {
+  "core_bytes": 73,
+  "core_sha256": "399632eece35b7e170071041e92ff984abf1ef1df3d5657aa5a768f67bf60528",
+  "custom": [
+   [
+    "name",
+    "ae1f58f5dbfad3d69d1d3081651f1c831bf35c637d7c131168bbd62ca9d1cc3b"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "bind.wax": {
+  "core_bytes": 70,
+  "core_sha256": "11a660590d53b336d7c57dccac504f1a1d49ceb576bf0ad107cd509b3bfe541b",
+  "custom": [
+   [
+    "name",
+    "6eb0f52bea500f943ea10e69aacf97d8609386c298bf217bde6516efbbab18bb"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "bind_init.wax": {
+  "core_bytes": 105,
+  "core_sha256": "c08aafe386a491de16b0412134b97cffbe29100d9fa1b30a56291926ce060018",
+  "custom": [
+   [
+    "name",
+    "0d9d0196c4f279986e84cd49f4a29ac029962d01b1cebf4586745bd0c8212e9a"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "cont_type.wax": {
+  "core_bytes": 64,
+  "core_sha256": "5a52368462dbaf0f128f9c355ffd0bee006ade24488868b605c5a8db4dd95d50",
+  "custom": [
+   [
+    "name",
+    "ccdf6d6f19a04bc88fcb97f59a2af039e4106c8e46ea9079a7af92e40c92feb0"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "multi_result.wax": {
+  "core_bytes": 64,
+  "core_sha256": "de695caed6eb0f4fde0fa5fbd2f6755a8a5bc17e3447c93e2a83c9f8032f1d11",
+  "custom": [
+   [
+    "name",
+    "6531a64c42c12c5504b127156e9de71f5564afdbe6f08b8a50d66ab21fde028d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "receiver_init.wax": {
+  "core_bytes": 165,
+  "core_sha256": "f8aae61bac8519d65241e4d04633bf0ded83446a580368d51c14528739889c87",
+  "custom": [
+   [
+    "name",
+    "735f9bb46e44a4936d92abf41b33735d5a96a218a5c07af7c5e678c2b7ab558d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "reject_abstract_receiver.wax": {
+  "diagnostic": "The continuation type cannot be resolved from this expression. Give the value a declared continuation type where it is introduced (a parameter, local or block-result annotation): a continuation reference cannot be narrowed by a cast.",
+  "exit": 128
+ },
+ "reject_bind_init.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
+  "exit": 128
+ },
+ "reject_bind_mismatch.wax": {
+  "diagnostic": "Type mismatch in this stack switching instruction: the bound parameters and results do not match between the two continuation types.",
+  "exit": 128
+ },
+ "reject_cont_downcast.wax": {
+  "diagnostic": "A cast to a continuation type is a compile-time ascription: the operand's type must already be a subtype of the target, as there is no runtime continuation cast.",
+  "exit": 128
+ },
+ "reject_cont_non_func.wax": {
+  "diagnostic": "Expected function type.",
+  "exit": 128
+ },
+ "reject_cont_test.wax": {
+  "diagnostic": "Continuation types cannot be used in a cast instruction.",
+  "exit": 128
+ },
+ "reject_handler_label.wax": {
+  "diagnostic": "Type mismatch in this stack switching instruction: this handler must take the tag's parameters followed by a continuation of the remaining result type.",
+  "exit": 128
+ },
+ "reject_receiver_init.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
+  "exit": 128
+ },
+ "reject_resume_arg_type.wax": {
+  "diagnostic": "This expression has type 'float' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_resume_arity.wax": {
+  "diagnostic": "This instruction expects 2 operand(s) but 1 was/were provided.",
+  "exit": 128
+ },
+ "reject_suspend_payload.wax": {
+  "diagnostic": "This expression has type 'f32' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_suspend_unknown_tag.wax": {
+  "diagnostic": "The tag 'nowhere' is not bound.",
+  "exit": 128
+ },
+ "reject_switch_no_tag.wax": {
+  "diagnostic": "A 'switch' names its enabling tag as a labelled immediate, e.g. 'c.switch(x, tag: t)'.",
+  "exit": 128
+ },
+ "resume_handler.wax": {
+  "core_bytes": 84,
+  "core_sha256": "77161950ed6be24115b86201ee2d595a97ef03baa5e5a407eb342e88ea31416e",
+  "custom": [
+   [
+    "name",
+    "cf8c29af61cbc496adab5b2cac3af98c8292e73381e955a6f7b1561e7f12cf5b"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "resume_throw.wax": {
+  "core_bytes": 80,
+  "core_sha256": "e410909a9699f84db81ab5e8d44cf28fdfbc7a16edea02f9c7d7323ce1943276",
+  "custom": [
+   [
+    "name",
+    "d85343a41171bfeffd219bc65cfba4a2ff9264a61598d025defb4876e8f0769b"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "differs: section ids 1,3,13",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "suspend_resume.wax": {
+  "core_bytes": 69,
+  "core_sha256": "06d08aebbe700337724ba35a0e90ce61b6551456ca4c48e99f94b4d503cbeda3",
+  "custom": [
+   [
+    "name",
+    "8a9348f4ca80e4399d4072dd7a5389590aae45adfd93337448e677a9500ada4d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "switch.wax": {
+  "core_bytes": 119,
+  "core_sha256": "c4bf604ce14ef876f0200dff1481c0d1f6622565351d2c25b7e1474757575213",
+  "custom": [
+   [
+    "name",
+    "2d153a1b9a4b64d9c9ecd3acd41e3975d7358a6dcc385ce5720c89c0b6057d88"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "differs: section ids 1,3,13",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "upcast_resume.wax": {
+  "core_bytes": 71,
+  "core_sha256": "859a3d318f64b41846ba5837755c6767373a3dc622db9a1254601628d08c0a98",
+  "custom": [
+   [
+    "name",
+    "3c505615737f0baf64550c7df44c7ff521d10865660594d1c1e9abc842561e5f"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ }
+}

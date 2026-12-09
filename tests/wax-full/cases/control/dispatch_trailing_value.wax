@@ -1,0 +1,10 @@
+// As a statement, a dispatch's trailing arm may leave the function's result: arms fall through into it.
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    let s = 0;
+    dispatch x [ 'a, 'b, else 'c ] {
+        'c: { s += 1; }
+        'b: { s += 2; }
+        'a: { s * 10; }
+    }
+}

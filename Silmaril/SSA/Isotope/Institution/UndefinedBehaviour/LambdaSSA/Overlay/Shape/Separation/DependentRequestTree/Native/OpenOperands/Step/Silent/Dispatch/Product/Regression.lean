@@ -1,5 +1,6 @@
 module
 
+import Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSSA.Overlay.Institution.Thms
 import Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSSA.Overlay.Shape.Separation.DependentRequestTree.Native.OpenOperands.Step.Silent.Dispatch.Product.Institution.Thms
 import Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSSA.Overlay.Shape.Separation.DependentRequestTree.Native.OpenOperands.Step.Silent.Dispatch.Product.Thms
 import Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSSA.Overlay.Shape.Separation.DependentRequestTree.Native.OpenOperands.Step.Silent.Dispatch.Thms
@@ -192,5 +193,75 @@ example : ∃ (input : Payload Bit) (handler : Primitives Op 3),
   have rejected : marked.checkEntries? source marked.native source.native callers id id replies configs configs =
       some false := rfl
   exact Table.checkEntries_countermodel rejected
+
+section Relabel
+
+open CategoryTheory
+open Silmaril.Isotope.Institution (InstrSig)
+open Silmaril.Isotope.LambdaSSA.UB.Overlay.Institution (corridor reduct satisfaction)
+
+private abbrev Src : InstrSig Syntax.Ty Unit where
+  Instr := Op
+  hasTy := inferInstance
+  hasEff := ⟨fun _ => ()⟩
+
+private instance : HasTy Bool Syntax.Ty := ⟨fun _ => Bit, fun _ => packedExitType [Bit]⟩
+
+private abbrev Dst : InstrSig Syntax.Ty Unit where
+  Instr := Bool
+  hasTy := inferInstance
+  hasEff := ⟨fun _ => ()⟩
+
+private def relabel : Src ⟶ Dst :=
+  ⟨fun _ => true, fun _ => rfl, fun _ => rfl, fun _ => rfl⟩
+
+private abbrev targetModel : CodedModel.{0,0} Bool Bit :=
+  ⟨Fin 3, zero, fun op _ s =>
+    if op then .ret (pack (L := [Bit]) ⟨0, one⟩) (s + 1) else .fault s⟩
+
+private abbrev towardUB :=
+  source.refinementSentence marked source.native marked.native (A := Bit) id (fun _ => one)
+
+private abbrev awayFromUB :=
+  marked.refinementSentence source marked.native source.native (A := Bit) (fun _ => one) id
+
+private abbrev reducedHandler : Primitives Op 3 := (reduct relabel targetModel).handler
+
+private theorem returnsAt (s : Fin 3) :
+    Shape.denote (withExitUB source.native source.selected)
+      (model reducedHandler (source.visible.bindings zero)) s =
+      WithTop.some {Outcome.ret (1 : Fin 2) .unit (s + 1)} :=
+  (source.observe_entry _ rfl configs zero reducedHandler s).trans
+    ((source.observe_step configs zero reducedHandler ⟨0, zero⟩ s).trans
+      (source.observe_step configs zero reducedHandler ⟨1, one⟩ (s + 1)))
+
+private theorem reachesTop (s : Fin 3) :
+    Shape.denote (withExitUB marked.native marked.selected)
+      (model reducedHandler (marked.visible.bindings one)) s = ⊤ :=
+  (marked.observe_entry _ rfl configs one reducedHandler s).trans
+    ((marked.observe_step configs one reducedHandler ⟨0, one⟩ s).trans
+      (marked.observe_step configs one reducedHandler ⟨1, one⟩ (s + 1)))
+
+example : (relabel.instr Op.read) = true := rfl
+
+example : targetModel.Sat ((corridor relabel).sen towardUB) := by
+  apply (satisfaction relabel targetModel towardUB).mpr
+  apply (CodedModel.sat_refinement_iff (reduct relabel targetModel)).mpr
+  intro s
+  have top := reachesTop s
+  change Shape.denote (withExitUB source.native source.selected) (model reducedHandler (source.visible.bindings zero)) s ≤
+    Shape.denote (withExitUB marked.native marked.selected) (model reducedHandler (marked.visible.bindings one)) s
+  rw [top]
+  exact le_top
+
+example : ¬ targetModel.Sat ((corridor relabel).sen awayFromUB) := by
+  intro sat
+  have valid := (satisfaction relabel targetModel awayFromUB).mp sat
+  have order := (CodedModel.sat_refinement_iff (reduct relabel targetModel)).mp valid (0 : Fin 3)
+  have impossible : (⊤ : Behaviour 2 Unit (Fin 3)) ≤ WithTop.some {Outcome.ret 1 .unit 1} :=
+    (reachesTop 0).symm.le.trans (order.trans (returnsAt 0).le)
+  exact WithTop.coe_ne_top (top_unique impossible)
+
+end Relabel
 
 end Silmaril.Isotope.LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch.ProductRegression

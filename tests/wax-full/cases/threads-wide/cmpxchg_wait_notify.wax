@@ -1,0 +1,12 @@
+// Compare-and-exchange, wait32/wait64, notify and atomic::fence on a shared memory.
+memory mem: i32 [1, 2] shared;
+#[export = "lock"]
+fn lock(p: i32) -> i32 {
+    while mem.atomic_rmw_cmpxchg32(p, 0, 1) != 0 {
+        _ = mem.atomic_wait32(p, 1, -1 as i64);
+    }
+    atomic::fence();
+    let old: i64 = mem.atomic_rmw_cmpxchg16(p + 8, 0 as i64, 1 as i64);
+    _ = mem.atomic_wait64(p + 16, old, 1000 as i64);
+    mem.atomic_notify(p, 1)
+}

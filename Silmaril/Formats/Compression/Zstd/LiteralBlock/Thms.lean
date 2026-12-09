@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Compression.Zstd.LiteralBlock.Defs
 import Silmaril.Proofs.Formats.Compression.Zstd.LiteralBlock.Contracts
+import Silmaril.Proofs.Formats.Compression.Zstd.LiteralBlock.SequenceCount
 
 /-! # Wire and bounds of literal-only Zstandard compressed blocks -/
 
@@ -37,5 +38,11 @@ theorem decode_sound {header : Header} {limit : Nat} {input out : List UInt8}
       input.length ≤ blockMaximum header ∧
       out.length ≤ blockMaximum header ∧ out.length ≤ limit :=
   Proofs.Formats.Compression.Zstd.LiteralBlock.decode_sound h
+
+/-- Every encoded sequence count of the relation is read, leaving the suffix. -/
+theorem readSequenceCount_complete {encoded : List UInt8} {count : Nat}
+    (wire : SequenceCountWire encoded count) (rest : List UInt8) :
+    readSequenceCount (encoded ++ rest) = .ok (count, rest) :=
+  Proofs.Formats.Compression.Zstd.LiteralBlock.SequenceCount.readSequenceCount_complete wire rest
 
 end Silmaril.Formats.Compression.Zstd.LiteralBlock

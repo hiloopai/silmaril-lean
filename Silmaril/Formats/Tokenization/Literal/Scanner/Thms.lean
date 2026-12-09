@@ -98,6 +98,14 @@ theorem matched_lookup (classifier : α → Class) (f : Lookup (List α) τ)
     (h : (⟨k, .matched v⟩ : Token α τ) ∈ scanBy classifier f input) : f k = some v :=
   Proofs.Formats.Tokenization.Literal.Scanner.matched_lookup classifier f input h
 
+/-- A successful probe is the winning key at its scan site. -/
+theorem queried_hit_is_matched (classifier : α → Class) (lookup : Lookup (List α) τ)
+    (input : List α) {key : List α} {value : τ}
+    (queried : key ∈ queriesBy classifier lookup input) (hit : lookup key = some value) :
+    key ∈ matchedKeys (scanBy classifier lookup input) :=
+  Proofs.Formats.Tokenization.Literal.Scanner.queried_hit_is_matched classifier lookup input
+    queried hit
+
 theorem scanBy_agree (classifier : α → Class) {f g : Lookup (List α) τ}
     (input : List α) (h : ∀ k ∈ queriesBy classifier f input, f k = g k) :
     scanBy classifier f input = scanBy classifier g input :=

@@ -1,0 +1,2 @@
+memory m: i32 [1];
+#[priority = "x"] data d @ m[0] = "ab";

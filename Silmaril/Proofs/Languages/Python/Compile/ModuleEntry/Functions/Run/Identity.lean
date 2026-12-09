@@ -64,7 +64,8 @@ theorem evaluateScalar_agrees {scope : Source.Scope} (space : Namespace) (sessio
       cases Functions.Run.evaluate session right
       · rfl
       rename_i first second
-      cases first <;> cases second <;> rfl
+      simp only [Except.map, Except.mapError, bind, Except.bind, scalar_seeded]
+      cases Functions.Run.scalar? first <;> cases Functions.Run.scalar? second <;> rfl
   | identityChain left links =>
     rw [Operand.comparable] at admitted
     obtain ⟨head, tail⟩ := Bool.and_eq_true_iff.mp admitted

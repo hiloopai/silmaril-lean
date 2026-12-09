@@ -1,0 +1,3 @@
+// A start function whose referenced function type has a parameter.
+type unary = fn(i32);
+import "env" #[start] fn init: unary;

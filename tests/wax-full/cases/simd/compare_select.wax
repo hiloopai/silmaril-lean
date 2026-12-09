@@ -1,0 +1,9 @@
+// Lanewise comparisons feeding bitselect, plus whole-vector bitwise operations.
+#[export = "vmax"]
+fn vmax(a: v128, b: v128) -> v128 { v128::bitselect(a, b, a.gt_s_i32x4(b)); }
+
+#[export = "fsel"]
+fn fsel(a: v128, b: v128) -> v128 { v128::bitselect(a, b, a.le_f64x2(b).or_v128(a.eq_f64x2(b))); }
+
+#[export = "bits"]
+fn bits(a: v128, b: v128) -> v128 { a.and_v128(b).xor_v128(a.andnot_v128(b)).not_v128(); }

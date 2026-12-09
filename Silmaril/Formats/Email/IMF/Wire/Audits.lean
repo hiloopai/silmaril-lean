@@ -12,6 +12,10 @@ import all Silmaril.Proofs.Formats.Email.IMF.Wire.Framing
 import all Silmaril.Proofs.Formats.Email.IMF.Wire.Body
 import all Silmaril.Proofs.Formats.Email.IMF.Wire.Laws
 import all Silmaril.Proofs.Formats.Email.IMF.Wire.Strict
+import all Silmaril.Formats.Email.IMF.Wire.Source.Defs
+import all Silmaril.Formats.Email.IMF.Wire.Source.Thms
+import all Silmaril.Formats.Email.IMF.Wire.Source.Examples
+import all Silmaril.Proofs.Formats.Email.IMF.Wire.Source.Windows
 import Lean
 
 /-! Reject any transitive axiom outside the repository policy for declarations

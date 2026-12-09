@@ -1,0 +1,18 @@
+// SIMD value lane: constants, literal operands and immediates, chains.
+fn c_i8() -> v128 { v128::i8x16(255, -128, 0x7f, 1_0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11); }
+fn c_i16() -> v128 { v128::i16x8(65535, -32768, 0, 1, 2, 3, 4, 0xffff); }
+fn c_i32() -> v128 { v128::i32x4(4294967295, -2147483648, 0x10, 7); }
+fn c_i64() -> v128 { v128::i64x2(18446744073709551615, -9223372036854775808); }
+fn c_f32() -> v128 { v128::f32x4(inf, -nan, 1, -0.5); }
+fn c_f64() -> v128 { v128::f64x2(0x1p-3, nan:0x4); }
+fn bitsel(a: v128, b: v128, c: v128) -> v128 { v128::bitselect(a, b, c); }
+fn shl_lit(v: v128) -> v128 { v.shl_i64x2(3); }
+fn splat_f(x: f32) -> v128 { x.splat_f32x4(); }
+fn splat_lit() -> v128 { 1.5.splat_f64x2(); }
+fn repl_lit(v: v128) -> v128 { v.replace_lane_i64x2(0, 5000000000); }
+fn repl_f(v: v128) -> v128 { v.replace_lane_f64x2(1, 2.5); }
+fn extract_hex(v: v128) -> i64 { v.extract_lane_i64x2(0x1); }
+fn shuf_hex(a: v128, b: v128) -> v128 { a.shuffle_i8x16(0, 17, 2, 0x13, 4, 21, 6, 23, 8, 25, 10, 27, 12, 29, 14, 3_1, b); }
+fn chain(v: v128) -> i32 { v.add_i32x4(v).extract_lane_i32x4(3); }
+fn const_recv(v: v128) -> v128 { v128::i32x4(1, 2, 3, 4).add_i32x4(v); }
+fn any(v: v128) -> i32 { v.any_true_v128(); }

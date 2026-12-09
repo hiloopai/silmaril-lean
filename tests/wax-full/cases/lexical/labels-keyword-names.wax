@@ -1,0 +1,19 @@
+// A label name may be a keyword ('loop, 'do, 'if) as well as an ordinary identifier.
+#[export = "f"]
+fn f(n: i32) -> i32 {
+    let i = 0;
+    'loop: loop {
+        i += 1;
+        br_if 'loop i <s n;
+    }
+    'do: do {
+        'if: do {
+            br_if 'do i == 3;
+            br_if 'if i == 4;
+            i = 7;
+        }
+        i += 100;
+    }
+    'outer_1: do { br 'outer_1; }
+    i;
+}

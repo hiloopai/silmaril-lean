@@ -1,0 +1,7 @@
+// A branch hint may only prefix a conditional branch, not a call.
+fn a() {}
+
+#[export = "f"]
+fn f() {
+    #[likely] a();
+}

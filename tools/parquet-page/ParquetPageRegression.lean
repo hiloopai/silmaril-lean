@@ -2,6 +2,9 @@ module
 
 import Silmaril.Formats.Parquet.Page.Defs
 import Silmaril.Formats.Parquet.Footer.Defs
+import Silmaril.Formats.Parquet.DeltaBinaryPacked.Writer.Tests
+import Silmaril.Formats.Parquet.Timestamp.Leaf.Delta.Writer.Tests
+import Silmaril.Formats.Parquet.Timestamp.Leaf.Delta.Writer.Groups.Tests
 import Silmaril.Data.IncludeBytes
 import Batteries.Data.Except
 
@@ -95,4 +98,7 @@ private def fixtures : IO Unit := do
 public def main : IO Unit := do
   synthetic
   fixtures
+  DeltaBinaryPacked.Writer.Tests.run
+  Timestamp.Leaf.Delta.Writer.Tests.run
+  Timestamp.Leaf.Delta.Writer.Groups.Tests.run
   IO.println "Parquet page framing: 29 pinned dictionary/V1/V2 pages and negative cases passed"

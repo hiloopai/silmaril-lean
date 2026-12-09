@@ -1,0 +1,18 @@
+// A void try with no catch-all lets other exceptions propagate.
+tag timeout();
+tag other();
+
+fn find(k: i32) -> i32 {
+    if k == 0 { throw timeout(); }
+    if k == 1 { throw other(); }
+    k;
+}
+
+#[export = "v"]
+fn v(k: i32) {
+    try {
+        _ = find(k);
+    } catch {
+        timeout => {}
+    }
+}

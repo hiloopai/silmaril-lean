@@ -1,0 +1,9 @@
+// Float comparisons use the unsuffixed orderings and yield i32.
+#[export = "f32"]
+fn f(a: f32, b: f32) -> i32 {
+    (a == b) + (a != b) + (a < b) + (a <= b) + (a > b) + (a >= b);
+}
+#[export = "f64"]
+fn g(a: f64, b: f64) -> i32 {
+    (a == b) + (a != b) + (a < b) + (a <= b) + (a > b) + (a >= b);
+}

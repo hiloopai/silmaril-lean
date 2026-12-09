@@ -1,0 +1,4 @@
+// A string literal without its closing quote is rejected.
+type chars = [i8];
+#[export = "f"]
+fn f() -> &chars { chars # "abc; }

@@ -1,0 +1,7 @@
+// A call_ref callee's own write happens after the arguments run, so an argument cannot read it.
+type ft = fn(&ft);
+#[export = "f"]
+fn f(g: &ft) {
+    let k: &ft;
+    (k := g)(k);
+}

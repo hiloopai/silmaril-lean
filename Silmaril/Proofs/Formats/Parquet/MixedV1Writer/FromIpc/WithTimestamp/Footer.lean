@@ -21,7 +21,7 @@ theorem groupFor_legacy (physical : Int) (rows : Nat) (columns : List ColumnInde
       field 1 6
       integer .i64 rows
       octet 0) := by
-  simp [groupFor, groupTyped, List.foldlM_map, Function.comp_def]
+  simp [groupFor, groupTyped, groupWith, List.foldlM_map, Function.comp_def]
 
 /-- The new bounded run agrees with the complete previous homogeneous footer program. -/
 theorem typed_homogeneous_legacy (physical : Int) (limit : Nat) (leaves : List (Write Unit))
@@ -40,7 +40,7 @@ theorem typed_homogeneous_legacy (physical : Int) (limit : Nat) (leaves : List (
         listHeader 12 groups.length
         for (rows, chunks) in groups do groupFor physical rows chunks
         octet 0 : Write Unit).run ⟨limit, .empty⟩).map (·.2.bytes) := by
-  simp [encodeGroupsTyped, Internal.footerGroupsTyped, Internal.tagGroups, groupFor, List.foldlM_map, Function.comp_def]
+  simp [encodeGroupsTyped, Internal.footerGroupsTyped, Internal.footerGroupsWith, Internal.tagGroups, groupFor, List.foldlM_map, Function.comp_def]
 
 @[expose] def pairLeaves (order : MixedV1Writer.Order) (ints octets : ColumnIndex) : List (Write Unit) :=
   order.columns (leaf ints) (MixedV1Writer.Compact.byteLeaf octets)
@@ -56,7 +56,7 @@ private theorem pair_group (order : MixedV1Writer.Order) (group : MixedV1Writer.
     groupTyped group.rows (pairChunks order group).2 =
       MixedV1Writer.Compact.writeGroupOrdered order group := by
   cases order <;>
-    simp [groupTyped, pairChunks, MixedV1Writer.Compact.writeGroupOrdered,
+    simp [groupTyped, groupWith, pairChunks, MixedV1Writer.Compact.writeGroupOrdered,
       MixedV1Writer.Order.columns, MixedV1Writer.Order.arrange, Int.add_comm]
 
 /-- Both previous primitive pair orders emit the same bounded footer bytes or error. -/
@@ -65,7 +65,7 @@ theorem typed_primitive_pair (order : MixedV1Writer.Order) (limit : Nat) (ints o
     encodeGroupsTyped limit (pairLeaves order ints octets) (groups.map (pairChunks order)) =
       MixedV1Writer.Compact.encodeGroupsOrdered order limit ints octets groups := by
   cases order <;>
-    simp [encodeGroupsTyped, Internal.footerGroupsTyped, pairLeaves, List.foldlM_map,
+    simp [encodeGroupsTyped, Internal.footerGroupsTyped, Internal.footerGroupsWith, pairLeaves, List.foldlM_map,
       MixedV1Writer.Compact.encodeGroupsOrdered, MixedV1Writer.Compact.footerGroupsOrdered,
       MixedV1Writer.Order.columns, MixedV1Writer.Order.arrange, pair_group, Function.comp_def]
 

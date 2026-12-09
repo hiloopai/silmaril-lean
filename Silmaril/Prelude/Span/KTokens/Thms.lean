@@ -18,12 +18,12 @@ variable {τ : Type u}
 -- ============================================================
 
 /-- `sliceSpan?` succeeds exactly when the span fits the token count. -/
-theorem sliceSpan?_eq_some_iff {source result : KTokens τ} {span : Span.Absolute} :
+theorem sliceSpan?_eq_some_iff {source result : KTokens τ} {span : Span} :
     source.sliceSpan? span = some result ↔
       span.Fits source.size ∧ result = source.slice span.start span.length :=
   Proofs.Prelude.Span.KTokens.slice_eq_some_iff
 
-theorem sliceSpan?_eq_none_iff {source : KTokens τ} {span : Span.Absolute} :
+theorem sliceSpan?_eq_none_iff {source : KTokens τ} {span : Span} :
     source.sliceSpan? span = none ↔ ¬ span.Fits source.size := by
   unfold sliceSpan?
   split <;> simp_all
@@ -33,7 +33,7 @@ theorem sliceSpan?_eq_none_iff {source : KTokens τ} {span : Span.Absolute} :
 -- ============================================================
 
 /-- A successful slice produces the matching sublist of the source's tokens. -/
-theorem sliceSpan?_spec {source result : KTokens τ} {span : Span.Absolute}
+theorem sliceSpan?_spec {source result : KTokens τ} {span : Span}
     (h : source.sliceSpan? span = some result) :
     result.size = span.length ∧
       result.toList = (source.toList.drop span.start).take span.length :=
@@ -43,7 +43,7 @@ theorem sliceSpan?_spec {source result : KTokens τ} {span : Span.Absolute}
 -- Count commutation: size of slice equals span length
 -- ============================================================
 
-theorem size_sliceSpan? {source result : KTokens τ} {span : Span.Absolute}
+theorem size_sliceSpan? {source result : KTokens τ} {span : Span}
     (h : source.sliceSpan? span = some result) : result.size = span.length :=
   (sliceSpan?_spec h).1
 
@@ -51,7 +51,7 @@ theorem size_sliceSpan? {source result : KTokens τ} {span : Span.Absolute}
 -- Index commutation: get? on slice equals get? on source
 -- ============================================================
 
-theorem get?_sliceSpan? {source result : KTokens τ} {span : Span.Absolute}
+theorem get?_sliceSpan? {source result : KTokens τ} {span : Span}
     (h : source.sliceSpan? span = some result) (index : Nat) :
     result.get? index =
       if index < span.length then source.get? (span.start + index) else none := by
@@ -62,7 +62,7 @@ theorem get?_sliceSpan? {source result : KTokens τ} {span : Span.Absolute}
 -- Order projection: toList of slice equals sublist of source
 -- ============================================================
 
-theorem toList_sliceSpan? {source result : KTokens τ} {span : Span.Absolute}
+theorem toList_sliceSpan? {source result : KTokens τ} {span : Span}
     (h : source.sliceSpan? span = some result) :
     result.toList = (source.toList.drop span.start).take span.length :=
   (sliceSpan?_spec h).2

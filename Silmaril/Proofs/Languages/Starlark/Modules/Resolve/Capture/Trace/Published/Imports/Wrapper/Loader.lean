@@ -48,7 +48,7 @@ private theorem concludes (wrapper : Wrapper) {commands : List Modules.Resolve.C
         {caller with runtime := enter consumer.source caller.runtime} out) :
       Modules.Loader.Runs consumer.program manifest [] (.initialize 1) caller
         (Modules.Loader.finish 1 consumer.source caller.runtime out) := by
-    apply Modules.Loader.Runs.initialize (by simp [manifest, Wrapper.graph]) (by simp) uncached (checked_of_resolve checked).2.2.2
+    apply Modules.Loader.RunsWith.initialize (by simp [manifest, Wrapper.graph]) (by simp) uncached (checked_of_resolve checked).2.2.2
     change Modules.Loader.Runs consumer.program manifest [1] (.commands 1 consumer.source.commands) _ out
     rw [code]
     exact ran
@@ -58,7 +58,7 @@ private theorem concludes (wrapper : Wrapper) {commands : List Modules.Resolve.C
     exact ⟨_, .dependencyError ranDependency, native, (Modules.Loader.runs_iff_denote _ _ _ _ _ _).mp native⟩
   | ok published reached =>
     obtain ⟨live, declared⟩ := publication published reached rfl
-    have load := Modules.Loader.Runs.load (imports := [⟨wrapper.imported, wrapper.alias⟩]) label nativeDependency
+    have load := Modules.Loader.RunsWith.load (imports := [⟨wrapper.imported, wrapper.alias⟩]) label nativeDependency
     rcases covered with ⟨callee, tracked⟩ | absent
     · obtain ⟨_, address, defining, loaded, record, _⟩ :=
         live _ callee tracked wrapper.publicImport

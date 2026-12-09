@@ -1,0 +1,43 @@
+tag c();
+type S = {x: i32};
+type P = {u: f32, v: f32};
+fn fb1() -> i32 { do { unreachable; } }
+fn fb2() -> f32 { do { 1; } }
+fn fb3() -> i32 { loop { unreachable; } }
+fn fb4() -> f32 { try { 1; } catch [] }
+fn sp1() -> i32 { let y = do i32 { do { unreachable; } }; y; }
+fn sp2() -> f32 { let y = do f32 { do { 1; } }; y; }
+fn sp3() -> i32 { let y = 'l: do i32 { do { br 'l 1; } }; y; }
+fn sp4(k: i32) -> f32 { let y = do f32 { if k { 1; } else { 2; } }; y; }
+fn sp5() -> f32 { let y = do f32 { try { 1; } catch [] }; y; }
+fn an1() -> i32 { do i32 { do { 1; } } }
+fn an2() -> i32 { do i32 { do i32 { unreachable; } } }
+fn an3() -> f32 { do f32 { do f32 { 1; } } }
+fn an4() -> f32 { loop { do f32 { 1; } } }
+fn an5(k: i32) -> f32 { do f32 { if k => f32 { 1; } else { 2; } } }
+fn an6() -> i32 { do i32 { do { unreachable; 1; } } }
+fn ib1(k: i32) -> i32 { if k { do { unreachable; } } else { 1; } }
+fn ib2(k: i32) -> i32 { if k => i32 { do { unreachable; } } else { 1; } }
+fn ib3(k: i32) -> f32 { if k { do { 1; } } else { 2.5; } }
+fn pb1() -> f32 { do f32 { 1.5; do (f32) -> f32 { _; } } }
+fn pb2() -> f32 { do { 1.5; do (f32) -> f32 { _; } } }
+fn lb1(k: i32) -> f32 { 'i: do f32 { 'j: do { if k { br 'j 1.5 as f32; } 2.5 as f32; } } }
+fn lb2(k: i32) -> f32 { 'o: do f32 { do { if k { br 'o 1; } 2.5 as f32; } } }
+fn lb3(k: i32) -> f32 { 'o: do f32 { if k { br 'o 1; } do { 2.5 as f32; } } }
+fn lb4(k: i32) -> f64 { 'o: do f64 { 'j: do { if k { br 'j 1; } 2.5; } } }
+fn nl1() -> f32 { do f32 { loop { 1.5 as f32; } } }
+fn nl2() -> f32 { do f32 { loop f32 { 1; } } }
+fn nl3(k: i32) -> i32 { do i32 { 'l: loop { if k { br 'l; } 7; } } }
+fn nd1() -> f32 { do f32 { do f32 { 1; } } }
+fn nd2() -> f64 { do f64 { do { 1.5; } } }
+fn nd3() -> i64 { do i64 { do i64 { 1; } } }
+fn nd4() -> f32 { do f32 { 1; } }
+fn nd5() -> f32 { do f32 { 1; do { unreachable; } } }
+fn nd6() -> f32 { let y = do { 1; }; do f32 { do { 2.5 as f32; } } }
+fn nd7() -> i64 { do i64 { do { 5000000000; } } }
+fn zr1() -> i32 { loop () -> () { unreachable; } }
+fn zr2() -> i32 { do () -> () { unreachable; } }
+fn st1() -> &S { do &S { {x: 1} } }
+fn st2() -> &?S { do &?S { {x: 1} } }
+fn st3() -> &P { do &P { {v: 1, u: 2} } }
+fn st4() -> &S { do &S { {S| x: 1} } }

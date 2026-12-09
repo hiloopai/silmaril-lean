@@ -12,6 +12,7 @@ import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithCaseBind.
 import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.UnaryReturn.Thms
 import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithProjectionReturnsAndUnitEta.WithBranchBinding.Thms
 import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.BranchNormalization.Thms
+public import Silmaril.SSA.Isotope.Bridge.Acyclic.Syntactic.Thms
 
 public section
 
@@ -36,53 +37,60 @@ set_option backward.isDefEq.respectTransparency false
 universe u v w
 
 variable {α : Type u} {Φ : Type v} [HasTy Φ (Ty α)] {ε : Type w} [HasEff Φ ε] {pe : ε}
+  {RS : VCtx (Ty α) → Region Φ → Region Φ → LCtx (Ty α) → Prop} [ContainsReplay RS pe]
   {Γ : VCtx (Ty α)} {A B D : Ty α} {a a' b b' : Tm Φ}
+
+include pe
 
 local notation "Γ₀" => (Ctx.nil : Ctx Empty (Ty α))
 local notation "Typed" => Tm.HasType
 local notation "ReturnEq" => fun (Γ : VCtx (Ty α)) (a b : Tm Φ) (A : Ty α) =>
-  ReplayEqv pe Γ (returnOnce a) (returnOnce b) [A]
+  Extension.Eqv RS Γ (returnOnce a) (returnOnce b) [A]
 
 private theorem operand {L : LCtx (Ty α)} {r s : Region Φ}
-    (h : Continuation.Eqv pe Γ r s L) : ReplayEqv pe Γ r s L := mapSeed Or.inr h
+    (h : Continuation.Eqv pe Γ r s L) : Extension.Eqv RS Γ r s L := mapSeed (fun h => ContainsReplay.incl (Or.inr h)) h
 
 private theorem ordered {L : LCtx (Ty α)} {r s : Region Φ}
-    (h : OrderedPairs.Eqv pe Γ r s L) : ReplayEqv pe Γ r s L :=
+    (h : OrderedPairs.Eqv pe Γ r s L) : Extension.Eqv RS Γ r s L :=
   operand (Continuation.ofSums (SumBind.ofProducts (ProductBind.ofPairs h)))
 
 private theorem unary_seed {L : LCtx (Ty α)} {r s : Region Φ}
-    (h : UnaryReturn.Step Γ r s L) : ReplaySeed pe Γ r s L :=
-  .inr (.inl (.inl (.inl (.inl (.inl (.inl (.inr (.inl h))))))))
+    (h : UnaryReturn.Step Γ r s L) : RS Γ r s L :=
+  ContainsReplay.incl (pe := pe) (.inr (.inl (.inl (.inl (.inl (.inl (.inl (.inr (.inl h)))))))))
 
-private theorem split_let (ha : Typed Γ a A) (hb : Typed (A :: Γ) b B) :
-    ReplayEqv pe Γ (returnOnce (.let₁ a b)) (.let₁ a (returnOnce b)) [B] :=
+theorem split_let (ha : Typed Γ a A) (hb : Typed (A :: Γ) b B) :
+    Extension.Eqv RS Γ (returnOnce (.let₁ a b)) (.let₁ a (returnOnce b)) [B] :=
   let step := UnaryReturn.Step.fuse ha hb
   (Extension.Eqv.extra step.typed.1 step.typed.2 (unary_seed step)).symm
 
+omit pe [HasEff Φ ε] [ContainsReplay RS pe] in
 theorem return_refl (ha : Typed Γ a A) : ReturnEq Γ a a A :=
   .refl (UnaryReturn.returnOnce_valueBranches ha).hasType
 
+omit pe [HasEff Φ ε] [ContainsReplay RS pe] in
 private theorem post_return {L : LCtx (Ty α)} {r k : Region Φ}
     (ha : Typed Γ a A) (hr : ValueBranches Γ r [A])
-    (e : ReplayEqv pe Γ (returnOnce a) r [A]) (hk : HasType (A :: Γ) k L) :
-    ReplayEqv pe Γ (.let₁ a k) (r.lsubst (fun _ => k)) L := by
+    (e : Extension.Eqv RS Γ (returnOnce a) r [A]) (hk : HasType (A :: Γ) k L) :
+    Extension.Eqv RS Γ (.let₁ a k) (r.lsubst (fun _ => k)) L := by
   have typed (i : Nat) (T : Ty α) (hit : At [A] i T) : HasType (T :: Γ) k L :=
     (List.mem_singleton.mp (List.mem_of_getElem? hit)).symm ▸ hk
   have out := Extension.Eqv.lsubstPost e (UnaryReturn.returnOnce_valueBranches ha) hr typed
-  change ReplayEqv pe Γ ((Region.br 0 a).bindBranchArguments.lsubst (fun _ => k)) _ L at out
+  change Extension.Eqv RS Γ ((Region.br 0 a).bindBranchArguments.lsubst (fun _ => k)) _ L at out
   rw [Region.lsubst_bindBranchArguments_br] at out
   exact out
 
+omit pe [HasEff Φ ε] [ContainsReplay RS pe] in
 /-- Continuation substitution gives congruence for the producer of a binder. -/
 private theorem bind_congr {L : LCtx (Ty α)} {r s : Region Φ}
     (ha : Typed Γ a A) (ha' : Typed Γ a' A) (e : ReturnEq Γ a a' A)
-    (k : ReplayEqv pe (A :: Γ) r s L) :
-    ReplayEqv pe Γ (.let₁ a r) (.let₁ a' s) L := by
+    (k : Extension.Eqv RS (A :: Γ) r s L) :
+    Extension.Eqv RS Γ (.let₁ a r) (.let₁ a' s) L := by
   have out := post_return ha (UnaryReturn.returnOnce_valueBranches ha') e k.typed.2
-  change ReplayEqv pe Γ (.let₁ a s) ((Region.br 0 a').bindBranchArguments.lsubst (fun _ => s)) L at out
+  change Extension.Eqv RS Γ (.let₁ a s) ((Region.br 0 a').bindBranchArguments.lsubst (fun _ => s)) L at out
   rw [Region.lsubst_bindBranchArguments_br] at out
   exact (Extension.Eqv.let₁ ha k).trans out
 
+omit pe in
 /-- Splicing below a binder weakens the captures but leaves the result slot at zero. -/
 private theorem post_let {k : Region Φ} :
     (Region.let₁ a (returnOnce b)).lsubst (fun _ => k) =
@@ -92,6 +100,7 @@ private theorem post_let {k : Region Φ} :
   rw [Region.lsubst_bindBranchArguments_br]
   rfl
 
+omit pe in
 private theorem post_let₂ {k : Region Φ} :
     (Region.let₂ a (returnOnce b)).lsubst (fun _ => k) =
       .let₂ a (.let₁ b ((k.renameVars (lift Nat.succ)).renameVars (lift Nat.succ))) := by
@@ -100,6 +109,7 @@ private theorem post_let₂ {k : Region Φ} :
   rw [Region.lsubst_bindBranchArguments_br]
   rfl
 
+omit pe in
 private theorem post_case {l r : Tm Φ} {k : Region Φ} :
     (Region.case a (returnOnce l) (returnOnce r)).lsubst (fun _ => k) =
       .case a (.let₁ l (k.renameVars (lift Nat.succ))) (.let₁ r (k.renameVars (lift Nat.succ))) := by
@@ -108,10 +118,12 @@ private theorem post_case {l r : Tm Φ} {k : Region Φ} :
   rw [Region.lsubst_bindBranchArguments_br, Region.lsubst_bindBranchArguments_br]
   rfl
 
+omit pe in
 private theorem erase_under {n : Nat} (t : CaseTm Φ (n + 1)) :
     erase t.underBinder = (erase t).rename (lift Nat.succ) :=
   Morphism.CaseSSA.erase_rename _ _ (Fin.cases rfl (fun _ => rfl)) t
 
+omit pe in
 private theorem erase_under₂ {n : Nat} (t : CaseTm Φ (n + 2)) :
     erase t.underTwoBinders = (erase t).rename (lift (lift Nat.succ)) :=
   Morphism.CaseSSA.erase_rename _ _ (Fin.cases rfl (Fin.cases rfl (fun _ => rfl))) t
@@ -123,7 +135,7 @@ theorem let_congr (ha : Typed Γ a A) (ha' : Typed Γ a' A)
   (split_let ha hb).trans ((bind_congr ha ha' e k).trans (split_let ha' hb').symm)
 
 private theorem split_op (f : Φ) (ha : Typed Γ a (instrSrc f)) :
-    ReplayEqv pe Γ (returnOnce (.op f a)) (.let₁ a (returnOnce (.op f (.var 0)))) [instrTrg f] := by
+    Extension.Eqv RS Γ (returnOnce (.op f a)) (.let₁ a (returnOnce (.op f (.var 0)))) [instrTrg f] := by
   have newest : Typed (instrSrc f :: Γ) (.op f (.var 0)) (instrTrg f) := .op (.var (i := 0) rfl)
   exact (ordered (OrderedPairs.ofCalls (ConstructorJoin.ofCall (Step.seq f ha)))).trans
     ((UnaryReturn.returnRegion_eq_returnOnce unary_seed (.let₁ ha newest)).trans (split_let ha newest))
@@ -134,7 +146,7 @@ private theorem op_congr (f : Φ) (ha : Typed Γ a (instrSrc f)) (ha' : Typed Γ
     (.op (f := f) (.var (i := 0) rfl)))).trans (split_op f ha').symm)
 
 private theorem pair_split (ha : Typed Γ a A) (hb : Typed Γ b B) :
-    ReplayEqv pe Γ (returnOnce (.pair a b)) (pairSequence a b) [Ty.product A B] :=
+    Extension.Eqv RS Γ (returnOnce (.pair a b)) (pairSequence a b) [Ty.product A B] :=
   ordered (.extra (UnaryReturn.returnOnce_valueBranches (.pair ha hb)).hasType
     (WithPairReturns.pairSequence_typed ha hb).hasType (.inr (.seq ha hb)))
 
@@ -154,10 +166,10 @@ theorem let₂_congr (ha : Typed Γ a (Ty.product A B)) (ha' : Typed Γ a' (Ty.p
     (hb : Typed (B :: A :: Γ) b D) (hb' : Typed (B :: A :: Γ) b' D)
     (e : ReturnEq Γ a a' (Ty.product A B)) (k : ReturnEq (B :: A :: Γ) b b' D) :
     ReturnEq Γ (.let₂ a b) (.let₂ a' b') D := by
-  have move := ProductBind.bind_replay_with (seed := ReplaySeed pe)
-    (fun h => .inr (.inl (.inl (.inr h)))) ha (UnaryReturn.returnOnce_valueBranches ha') e k
-  have right := ProductBind.bind_replay_with (seed := ReplaySeed pe)
-    (fun h => .inr (.inl (.inl (.inr h)))) ha' (UnaryReturn.returnOnce_valueBranches ha') (return_refl ha')
+  have move := ProductBind.bind_replay_with (seed := RS)
+    (fun h => ContainsReplay.incl (pe := pe) (.inr (.inl (.inl (.inr h))))) ha (UnaryReturn.returnOnce_valueBranches ha') e k
+  have right := ProductBind.bind_replay_with (seed := RS)
+    (fun h => ContainsReplay.incl (pe := pe) (.inr (.inl (.inl (.inr h))))) ha' (UnaryReturn.returnOnce_valueBranches ha') (return_refl ha')
     (return_refl hb')
   exact (operand (Continuation.split_let₂ ha hb)).trans
     (move.trans (right.symm.trans (operand (Continuation.split_let₂ ha' hb')).symm))
@@ -185,9 +197,9 @@ theorem case_congr {e e' l l' r r' : Tm Φ}
   have leftValue := UnaryReturn.returnOnce_valueBranches hl'
   have rightValue := UnaryReturn.returnOnce_valueBranches hr'
   have bind (a : Tm Φ) (ha : Typed Γ a (Ty.coprod A B)) :=
-    WithCaseBind.case_eq_let (Seed := ReplaySeed pe) (fun h => .inr (.inl (.inr h))) ha leftValue rightValue
-  have lsplit := operand (pe := pe) (Continuation.split_return he hl hr)
-  have rsplit := operand (pe := pe) (Continuation.split_return he' hl' hr')
+    WithCaseBind.case_eq_let (Seed := RS) (fun h => ContainsReplay.incl (pe := pe) (.inr (.inl (.inr h)))) ha leftValue rightValue
+  have lsplit := operand (RS := RS) (Continuation.split_return he hl hr)
+  have rsplit := operand (RS := RS) (Continuation.split_return he' hl' hr')
   have forward := (lsplit.trans (.case he left right)).trans (bind e he)
   have body : HasType (Ty.coprod A B :: Γ) (boundCase (returnOnce l') (returnOnce r')) [D] :=
     .case (.var (i := 0) rfl) (leftValue.hasType.renameVars ((Ren.wk Γ (Ty.coprod A B)).lift A))
@@ -217,16 +229,17 @@ theorem case_beta_right {l r : Tm Φ} (ha : Typed Γ a B) (hl : Typed (A :: Γ) 
     ((Extension.Eqv.paper (.cfgEta (.native (.base (.caseInr ha (UnaryReturn.returnOnce_valueBranches hl).hasType
       (UnaryReturn.returnOnce_valueBranches hr).hasType))))).trans (split_let ha hr).symm)
 
+omit pe [HasEff Φ ε] [ContainsReplay RS pe] in
 private theorem return_value (ha : Tm.BranchValue Γ a A) :
-    ReplayEqv pe Γ (returnOnce a) (.br 0 a) [A] :=
+    Extension.Eqv RS Γ (returnOnce a) (.br 0 a) [A] :=
   .paper (.cfgEta (.native (.letValue ha (.br (ℓ := 0) rfl (.var (i := 0) rfl)))))
 
 theorem unit_branch (h : Tm.BranchValue Γ a Ty.unit) :
-    ReplayEqv pe Γ (.br 0 .unit) (.br 0 a) [Ty.unit] := by
+    Extension.Eqv RS Γ (.br 0 .unit) (.br 0 a) [Ty.unit] := by
   have η := WithUnitEta.branch_unit_eta h (rfl : At [Ty.unit] 0 (Ty.unit : Ty α))
   have includeUnit {Δ : VCtx (Ty α)} {K : LCtx (Ty α)} {r s : Region Φ} :
-      WithUnitEta.Step Δ r s K → ReplaySeed pe Δ r s K :=
-    fun e => .inr (.inl (.inl (.inl (.inl (.inl (.inl (.inl (.inr e))))))))
+      WithUnitEta.Step Δ r s K → RS Δ r s K :=
+    fun e => ContainsReplay.incl (pe := pe) (.inr (.inl (.inl (.inl (.inl (.inl (.inl (.inl (.inr e)))))))))
   exact WithProjectionReturnsAndUnitEta.WithBranchBinding.mapSeed includeUnit η
 
 theorem unit_eta (ha : Typed Γ a Ty.unit) : ReturnEq Γ (.let₁ a .unit) a Ty.unit :=
@@ -236,7 +249,7 @@ private theorem bind_let {c : Tm Φ} (ha : Typed Γ a A) (hb : Typed (A :: Γ) b
     (hc : Typed (B :: Γ) c D) :
     ReturnEq Γ (.let₁ (.let₁ a b) c) (.let₁ a (.let₁ b (c.rename (lift Nat.succ)))) D := by
   have fresh := hc.rename ((Ren.wk Γ A).lift B)
-  have move := post_return (pe := pe) (.let₁ ha hb) (.let₁ ha (UnaryReturn.returnOnce_valueBranches hb))
+  have move := post_return (RS := RS) (.let₁ ha hb) (.let₁ ha (UnaryReturn.returnOnce_valueBranches hb))
     (split_let ha hb) (UnaryReturn.returnOnce_valueBranches hc).hasType
   rw [post_let] at move
   exact (split_let (.let₁ ha hb) hc).trans (move.trans
@@ -247,7 +260,7 @@ private theorem bind_op (f : Φ) {c : Tm Φ} (ha : Typed Γ a (instrSrc f)) (hc 
       (.let₁ a (.let₁ (.op f (.var 0)) (c.rename (lift Nat.succ)))) D := by
   have call : Typed (instrSrc f :: Γ) (.op f (.var 0)) (instrTrg f) := .op (.var (i := 0) rfl)
   have fresh := hc.rename ((Ren.wk Γ (instrSrc f)).lift (instrTrg f))
-  have move := post_return (pe := pe) (.op ha) (.let₁ ha (UnaryReturn.returnOnce_valueBranches call))
+  have move := post_return (RS := RS) (.op ha) (.let₁ ha (UnaryReturn.returnOnce_valueBranches call))
     (split_op f ha) (UnaryReturn.returnOnce_valueBranches hc).hasType
   rw [post_let] at move
   exact (split_let (.op ha) hc).trans (move.trans
@@ -258,7 +271,7 @@ private theorem bind_let_pair {c : Tm Φ} (ha : Typed Γ a (Ty.product A B)) (hb
     ReturnEq Γ (.let₁ (.let₂ a b) c)
       (.let₂ a (.let₁ b ((c.rename (lift Nat.succ)).rename (lift Nat.succ)))) E := by
   have fresh := (hc.rename ((Ren.wk Γ A).lift D)).rename ((Ren.wk (A :: Γ) B).lift D)
-  have move := post_return (pe := pe) (.let₂ ha hb) (.let₂ ha (UnaryReturn.returnOnce_valueBranches hb))
+  have move := post_return (RS := RS) (.let₂ ha hb) (.let₂ ha (UnaryReturn.returnOnce_valueBranches hb))
     (operand (Continuation.split_let₂ ha hb)) (UnaryReturn.returnOnce_valueBranches hc).hasType
   rw [post_let₂] at move
   exact (split_let (.let₂ ha hb) hc).trans (move.trans
@@ -270,7 +283,7 @@ private theorem bind_let_case {e l r k : Tm Φ} (he : Typed Γ e (Ty.coprod A B)
       (.case e (.let₁ l (k.rename (lift Nat.succ))) (.let₁ r (k.rename (lift Nat.succ)))) E := by
   have lk := hk.rename ((Ren.wk Γ A).lift D)
   have rk := hk.rename ((Ren.wk Γ B).lift D)
-  have move := post_return (pe := pe) (.case he hl hr)
+  have move := post_return (RS := RS) (.case he hl hr)
     (.case he (UnaryReturn.returnOnce_valueBranches hl) (UnaryReturn.returnOnce_valueBranches hr))
     (operand (Continuation.split_return he hl hr)) (UnaryReturn.returnOnce_valueBranches hk).hasType
   rw [post_case] at move
@@ -285,9 +298,9 @@ private theorem bind_pair (ha : Typed Γ a (Ty.product A B)) (hb : Typed (B :: A
   have moved := hb.rename (((Ren.wk Γ (Ty.product A B)).lift A).lift B)
   have exposed : Typed (Ty.product A B :: Γ) (.let₂ (.var 0) (b.rename (lift (lift Nat.succ)))) D :=
     .let₂ (.var (i := 0) rfl) moved
-  have law : ReplayEqv pe Γ (.let₂ a (returnOnce b))
+  have law : Extension.Eqv RS Γ (.let₂ a (returnOnce b))
       (.let₁ a (.let₂ (.var 0) (returnOnce (b.rename (lift (lift Nat.succ)))))) [D] :=
-    .extra step.typed.1 step.typed.2 (.inr (.inl (.inl (.inr step))))
+    .extra step.typed.1 step.typed.2 (ContainsReplay.incl (pe := pe) (.inr (.inl (.inl (.inr step)))))
   exact (operand (Continuation.split_let₂ ha hb)).trans (law.trans
     ((Extension.Eqv.let₁ ha (operand (Continuation.split_let₂ (.var (i := 0) rfl) moved)).symm).trans
       (split_let ha exposed).symm))
@@ -299,7 +312,7 @@ private theorem bind_case (he : Typed Γ a (Ty.coprod A B)) (hl : Typed (A :: Γ
   have lv := hl.rename ((Ren.wk Γ (Ty.coprod A B)).lift A)
   have rv := hr.rename ((Ren.wk Γ (Ty.coprod A B)).lift B)
   have scr : Typed (Ty.coprod A B :: Γ) (.var 0 : Tm Φ) (Ty.coprod A B) := .var (i := 0) rfl
-  have step := WithCaseBind.case_eq_let (Seed := ReplaySeed pe) (fun h => .inr (.inl (.inr h)))
+  have step := WithCaseBind.case_eq_let (Seed := RS) (fun h => ContainsReplay.incl (pe := pe) (.inr (.inl (.inr h))))
     he (UnaryReturn.returnOnce_valueBranches hl) (UnaryReturn.returnOnce_valueBranches hr)
   exact (operand (Continuation.split_return he hl hr)).trans (step.trans
     ((Extension.Eqv.let₁ he (operand (Continuation.split_return scr lv rv)).symm).trans
@@ -312,7 +325,7 @@ private theorem pair_eta (ha : Typed Γ a (Ty.product A B)) :
     .pair (.var (i := 1) rfl) (.var (i := 0) rfl)
   have rebuild : Typed (P :: Γ) (.let₂ (.var 0) (.pair (.var 1) (.var 0)) : Tm Φ) P :=
     .let₂ (.var (i := 0) rfl) fields.hasType
-  have eta : ReplayEqv pe (P :: Γ) (.let₂ (.var 0) (.br 0 (.pair (.var 1) (.var 0))))
+  have eta : Extension.Eqv RS (P :: Γ) (.let₂ (.var 0) (.br 0 (.pair (.var 1) (.var 0))))
       (.br 0 (.var 0)) [P] := .paper (.productEta (Region.ProductEta.Step.let₂Eta (Φ := Φ) (i := 0) (ℓ := 0) (A := A) (B := B) rfl rfl))
   exact (bind_pair ha (.pair (.var (i := 1) rfl) (.var (i := 0) rfl))).trans
     ((split_let ha rebuild).trans (.let₁ ha ((operand (Continuation.split_let₂ (.var (i := 0) rfl) fields.hasType)).trans
@@ -324,7 +337,7 @@ theorem case_eta (ha : Typed Γ a (Ty.coprod A B)) :
   have scr : Tm.BranchValue (S :: Γ) (.var 0 : Tm Φ) S := .var (i := 0) rfl
   have lv : Tm.BranchValue (A :: S :: Γ) (.inl (.var 0) : Tm Φ) S := .inl (.var (i := 0) rfl)
   have rv : Tm.BranchValue (B :: S :: Γ) (.inr (.var 0) : Tm Φ) S := .inr (.var (i := 0) rfl)
-  have eta : ReplayEqv pe (S :: Γ) (.case (.var 0) (.br 0 (.inl (.var 0))) (.br 0 (.inr (.var 0))))
+  have eta : Extension.Eqv RS (S :: Γ) (.case (.var 0) (.br 0 (.inl (.var 0))) (.br 0 (.inr (.var 0))))
       (.br 0 (.var 0)) [S] := .paper (.cfgEta (.native (.caseValue scr (.br (ℓ := 0) rfl (.var (i := 0) rfl)))))
   exact (bind_case ha (.inl (.var (i := 0) rfl)) (.inr (.var (i := 0) rfl))).trans
     ((split_let ha (.case scr.hasType lv.hasType rv.hasType)).trans
@@ -336,9 +349,9 @@ private theorem empty_initial (ha : Typed Γ a Ty.empty)
     ReturnEq Γ (.let₁ (.abort a) b) (.let₁ (.abort a) c) D := by
   have stop (X : Ty α) : Typed (Ty.empty :: Γ) (.abort (.var 0) : Tm Φ) X := .abort (.var (i := 0) rfl)
   have toEmpty {t : Tm Φ} {X : Ty α} (ht : Typed (X :: Γ) t D) :
-      ReplayEqv pe Γ (returnOnce (.let₁ (.abort a) t))
+      Extension.Eqv RS Γ (returnOnce (.let₁ (.abort a) t))
         (.let₁ a (.let₁ (.abort (.var 0)) ((returnOnce t).renameVars (lift Nat.succ)))) [D] := by
-    have e := post_return (pe := pe) (.abort ha) (.let₁ ha (UnaryReturn.returnOnce_valueBranches (stop X)))
+    have e := post_return (RS := RS) (.abort ha) (.let₁ ha (UnaryReturn.returnOnce_valueBranches (stop X)))
       (operand (Continuation.split_abort ha)) (UnaryReturn.returnOnce_valueBranches ht).hasType
     rw [post_let] at e
     exact (split_let (.abort ha) ht).trans e
@@ -346,10 +359,11 @@ private theorem empty_initial (ha : Typed Γ a Ty.empty)
       HasType (Ty.empty :: Γ)
         (.let₁ (.abort (.var 0)) ((returnOnce t).renameVars (lift Nat.succ))) [D] :=
     .let₁ (stop X) ((UnaryReturn.returnOnce_valueBranches ht).hasType.renameVars ((Ren.wk Γ Ty.empty).lift X))
-  have same : ReplayEqv pe (Ty.empty :: Γ) _ _ [D] :=
+  have same : Extension.Eqv RS (Ty.empty :: Γ) _ _ [D] :=
     .paper (.cfgEta (.native (.initial (.var (i := 0) rfl) (unreachable b hb) (unreachable c hc))))
   exact (toEmpty hb).trans ((Extension.Eqv.let₁ ha same).trans (toEmpty hc).symm)
 
+omit pe in
 /-- The freshly evaluated pair fields substitute into the rebound continuation in right-left slot order. -/
 private theorem splice_pair_beta {c : Tm Φ} :
     (pairSequence a b).lsubst (fun _ => ProductBind.unpack (returnOnce c)) =
@@ -376,17 +390,17 @@ private theorem pair_beta {c : Tm Φ} (ha : Typed Γ a A) (hb : Typed Γ b B)
     (hc : Typed (B :: A :: Γ) c D) :
     ReturnEq Γ (.let₂ (.pair a b) c) (.let₁ a (.let₁ (b.rename Nat.succ) c)) D := by
   have body := UnaryReturn.returnOnce_valueBranches hc
-  have moved := ProductBind.bind_replay_with (seed := ReplaySeed pe)
-    (fun h => .inr (.inl (.inl (.inr h)))) (.pair ha hb)
+  have moved := ProductBind.bind_replay_with (seed := RS)
+    (fun h => ContainsReplay.incl (pe := pe) (.inr (.inl (.inl (.inr h))))) (.pair ha hb)
     (WithPairReturns.pairSequence_typed ha hb) (pair_split ha hb) (return_refl hc)
   rw [splice_pair_beta] at moved
   let Δ := B :: A :: Γ
   have l : Tm.BranchValue Δ (.var 1 : Tm Φ) A := .var (i := 1) rfl
   have r : Tm.BranchValue Δ (.var 0 : Tm Φ) B := .var (i := 0) rfl
   have rename := Ren.wk Γ A |>.comp (Ren.wk (A :: Γ) B)
-  have β := Extension.Eqv.paper (Seed := ReplaySeed pe)
+  have β := Extension.Eqv.paper (Seed := RS)
     (.productBeta (.let₂Beta l r (body.hasType.renameVars ((rename.lift A).lift B))))
-  change ReplayEqv pe Δ
+  change Extension.Eqv RS Δ
     (.let₂ (.pair (.var 1) (.var 0)) ((returnOnce c).renameVars (lift (lift (Nat.succ ∘ Nat.succ))))) _ [D] at β
   rw [Region.substVars_renameVars] at β
   have drop : Tm.consSubst (.var 0 : Tm Φ) (Tm.singleSubst (.var 1)) ∘
@@ -459,6 +473,7 @@ theorem let_beta_of_value (h : Typed Γ a A) (k : Typed (A :: Γ) b B)
   exact (let_congr h hc.hasType k k e (return_refl k)).trans
     ((let_beta_branch hc k).trans (subst_return k (Tm.Subst.HasType.single hc.hasType) (Tm.Subst.HasType.single h) substEq))
 
+omit pe in
 theorem erase_instantiate_single {n : Nat} (a : CaseTm Φ n) (b : CaseTm Φ (n + 1)) :
     erase (b.instantiate a) = (erase b).subst (Tm.singleSubst (erase a)) := by
   rw [Morphism.CaseSSA.erase_instantiate]
@@ -473,7 +488,7 @@ private theorem let_beta_value {n : Nat} {β : BoundCtx (Ty α) n} {a : CaseTm �
   rw [erase_instantiate_single]
   exact let_beta_branch ha (erase_hasType hb)
 
-private theorem let_beta (beta : PureLetBetaReplay (Ψ := Φ) (α := α) pe)
+private theorem let_beta (beta : PureLetBetaReplayIn pe RS)
     {n : Nat} {β : BoundCtx (Ty α) n} {a : CaseTm Φ n} {b : CaseTm Φ (n + 1)}
     (pure : LetCase.LocallyNameless.Pure pe a)
     (ha : CaseType Φ Γ₀ β a A) (hb : CaseType Φ Γ₀ (β.snoc A) b B) :
@@ -483,7 +498,7 @@ private theorem let_beta (beta : PureLetBetaReplay (Ψ := Φ) (α := α) pe)
   · exact let_beta_value value hb
   · exact beta pure ha hb value
 
-private theorem core (beta : PureLetBetaReplay (Ψ := Φ) (α := α) pe)
+private theorem core (beta : PureLetBetaReplayIn pe RS)
     {n : Nat} {β : BoundCtx (Ty α) n} {a b : LetCase.LocallyNameless.Tm Empty Φ n} {A : Ty α}
     (root : CoreAxiom pe a b) (ha : CaseType Φ Γ₀ β a A) (hb : CaseType Φ Γ₀ β b A) :
     ReturnEq β.toList (erase a) (erase b) A := by
@@ -577,7 +592,7 @@ private theorem core (beta : PureLetBetaReplay (Ψ := Φ) (α := α) pe)
           cases hb with
           | let₁ _ hc' => exact empty_initial (erase_hasType ha) (erase_hasType hb') (erase_hasType hc')
 
-theorem return_equiv_proof (beta : PureLetBetaReplay (Ψ := Φ) (α := α) pe)
+theorem return_equiv_proof (beta : PureLetBetaReplayIn pe RS)
     {n : Nat} {β : BoundCtx (Ty α) n} {a b : LetCase.LocallyNameless.Tm Empty Φ n} {A : Ty α}
     (h : Equiv pe Γ₀ β a b A) : ReturnEq β.toList (erase a) (erase b) A := by
   induction h with
@@ -603,19 +618,48 @@ theorem return_equiv_proof (beta : PureLetBetaReplay (Ψ := Φ) (α := α) pe)
       (erase_hasType l.hasType.1) (erase_hasType l.hasType.2) (erase_hasType r.hasType.1) (erase_hasType r.hasType.2) ih il ir
   | abort h ih => exact abort_congr (erase_hasType h.hasType.1) (erase_hasType h.hasType.2) ih
 
+omit pe in
 private theorem admitted (t : Tm Φ) : Recursive.Admitted t := by induction t <;> simp_all [Recursive.Admitted]
 
-private theorem returned_to_reified {n : Nat} {β : BoundCtx (Ty α) n}
+theorem returned_to_reified {n : Nat} {β : BoundCtx (Ty α) n}
     {a : LetCase.LocallyNameless.Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ β a A) :
-    ReplayEqv pe β.toList (returnOnce (erase a)) ((Code.ofLetCase d).guardedSSA 0) [A] := by
+    Extension.Eqv RS β.toList (returnOnce (erase a)) ((Code.ofLetCase d).guardedSSA 0) [A] := by
   obtain ⟨_, _, _, original, reified⟩ := Recursive.normalize (pe := pe) (rfl : At [A] 0 A)
     ⟨a, d⟩ (admitted (erase a))
   exact operand (original.trans reified.symm)
 
-theorem reify_equiv_proof (beta : PureLetBetaReplay (Ψ := Φ) (α := α) pe)
+omit pe [HasEff Φ ε] [ContainsReplay RS pe] in
+private theorem singleton_ren {D : Ty α} {L : LCtx (Ty α)} {exit : Nat} (hi : At L exit D) :
+    Ren [D] L (fun _ => exit) := by
+  intro i T h
+  have iz : i = 0 := by simpa using (List.getElem?_eq_some_iff.mp h).1
+  subst i
+  cases Option.some.inj h
+  exact hi
+
+/-- **Every operand round-trips natively** at any exit of any label context:
+the guarded return of the operand is its unary return
+(`bindBranchArguments`), reified by `returned_to_reified`, then widened by a
+label renaming. -/
+theorem operand_roundTrip {n : Nat} {β : BoundCtx (Ty α) n}
+    {t : LetCase.LocallyNameless.Tm Empty Φ n} {D : Ty α} (d : Derivation Φ Γ₀ β t D)
+    {L : LCtx (Ty α)} {exit : Nat} (hi : At L exit D) :
+    Extension.Eqv RS β.toList (Region.br exit (erase t)).bindBranchArguments
+      ((Code.ofLetCase d).guardedSSA exit) L := by
+  have h := (returned_to_reified (RS := RS) (pe := pe) d).renameLabels (singleton_ren hi)
+  rw [Code.guardedSSA_renameLabels] at h
+  exact h
+
+/-- **The written-code round trip**, natively, for all structured code. -/
+theorem code_roundTrip {n : Nat} {β : BoundCtx (Ty α) n} {A : Ty α} (c : Code Φ β A)
+    {L : LCtx (Ty α)} {exit : Nat} (hi : At L exit A) :
+    Extension.Eqv RS β.toList (c.guardedSSA exit) ((Code.ofLetCase c.toLetCase.2).guardedSSA exit) L :=
+  Code.roundTrip_of_operand (S := RS) (fun d => operand_roundTrip (RS := RS) (pe := pe) d) c hi
+
+theorem reify_equiv_proof (beta : PureLetBetaReplayIn pe RS)
     {n : Nat} {β : BoundCtx (Ty α) n} {a b : LetCase.LocallyNameless.Tm Empty Φ n} {A : Ty α}
     (da : Derivation Φ Γ₀ β a A) (db : Derivation Φ Γ₀ β b A) (h : Equiv pe Γ₀ β a b A) :
-    ReplayEqv pe β.toList ((Code.ofLetCase da).guardedSSA 0) ((Code.ofLetCase db).guardedSSA 0) [A] :=
+    Extension.Eqv RS β.toList ((Code.ofLetCase da).guardedSSA 0) ((Code.ofLetCase db).guardedSSA 0) [A] :=
   (returned_to_reified da).symm.trans ((return_equiv_proof beta h).trans (returned_to_reified db))
 
 end Silmaril.Isotope.LambdaSSA.Acyclic.Positional.Capture

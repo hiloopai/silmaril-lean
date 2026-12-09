@@ -1,0 +1,18 @@
+;; Bulk memory as emitted with -mbulk-memory: passive segments, init, drop, copy and fill.
+(module
+  (memory 1)
+  (data $rodata "\01\02\03\04\05\06\07\08")
+  (data $bss_init "zeroed?")
+  (data (i32.const 1024) "active")
+  (func $init (export "init")
+    (memory.init $rodata (i32.const 2048) (i32.const 0) (i32.const 8))
+    (data.drop $rodata)
+    (memory.init $bss_init (i32.const 4096) (i32.const 2) (i32.const 5))
+    (data.drop $bss_init))
+  (func $memmove (export "memmove") (param $d i32) (param $s i32) (param $n i32) (result i32)
+    (memory.copy (local.get $d) (local.get $s) (local.get $n))
+    (local.get $d))
+  (func $memset (export "memset") (param $d i32) (param $c i32) (param $n i32) (result i32)
+    (memory.fill (local.get $d) (local.get $c) (local.get $n))
+    (local.get $d))
+)

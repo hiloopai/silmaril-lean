@@ -454,7 +454,7 @@ class Project(Base):
         pages = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(pages)
         output = self.tmp / "site"
-        # This isolated fixture adapter DB has no corpus catalog. Production Pages
+        # This isolated fixture adapter DB has no corpus catalog. The published site
         # keeps include_corpus=True; actual corpus coverage has its own tests.
         pages.export(self.project_db(), output, include_corpus=False)
         listing = json.loads((output / "api/problems.json").read_text())
@@ -482,7 +482,7 @@ class Project(Base):
                          {('layout_projection', 'unchecked'), ('core_elaboration', 'unchecked')})
         self.assertTrue(all('evidence' not in o for o in layout['obligations']))
         self.assertIn('not every corpus function', (output / 'index.html').read_text())
-        # A repeated Pages build must refresh evidence rather than keep a prior proof.
+        # A repeated `make pages` build must refresh evidence rather than keep a prior proof.
         project = sqlite3.connect(self.tmp / 'project.sqlite')
         project.execute("DELETE FROM statuses WHERE problem LIKE 'silmaril.compiler_explorer.%'")
         project.commit()
@@ -972,9 +972,38 @@ class Server(Base):
 class ReplayTests(unittest.TestCase):
     """Exercise scheduling and failure propagation without substituting for kernel replay."""
 
-    EXPECTED_REPLAY_ROOTS = 24
+    # The fake discovery echoes the requested targets. Keep this fixture independent
+    # of replay.sh so that a dropped, substituted or duplicated target fails the test.
+    expected_targets = (
+        "CompilesToExamples.Explorer.C2C.Runs",
+        "CompilesToExamples.Explorer.C2C.Elaborates",
+        "CompilesToExamples.Straight.Proofs.Elaborates",
+        "CompilesToExamples.Branch.Proofs.Elaborates",
+        "Silmaril.Proofs.Compiler.CompilesTo.Sim.Compose",
+        "Silmaril.Proofs.Compiler.Explorer.Basic",
+        "Silmaril.Proofs.Compiler.Explorer.Det",
+        "Silmaril.Compiler.Explorer.Decompiled.Thms",
+        "Silmaril.Proofs.Project.Shapes.CompilesTo.Explorer",
+        "CompilesToExamples.Explorer.Builds",
+        "CompilesToExamples.Explorer.Code",
+        "CompilesToExamples.Explorer.Decompiled",
+        "CompilesToExamples.Explorer.Rows",
+        "Silmaril.Proofs.Project.Shapes.CompilesTo.Translate",
+        "Silmaril.Project.Shapes.C.Additive.Thms",
+        "Silmaril.Proofs.Compiler.Explorer.Text",
+        "Silmaril.Compiler.Explorer.Text.Thms",
+        "CompilesToExamples.Explorer.TypeError",
+        # Compact C projection and activation proofs, the public header, and the
+        # checked extraction and Core agreement examples added by PR #1238.
+        "Silmaril.Proofs.Compiler.C.Compact",
+        "Silmaril.Proofs.Compiler.C.CompactBody",
+        "Silmaril.Compiler.C.Compact.Thms",
+        "CompilesToExamples.Explorer.Compact.Checks",
+        "CompilesToExamples.Explorer.Compact.Core",
+        "CompilesToExamples.CompactLayout.Checks",
+    )
 
-    def run_replay(self, jobs="4", fail=""):
+    def run_replay(self, jobs="4", fail="", **extra):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
             lake = tmp / "lake"
@@ -984,12 +1013,20 @@ assert sys.argv[1:4] == ["env", "lean", "-DwarningAsError=true"]
 if "SILMARIL_REPLAY_TARGETS" in os.environ:
     if os.environ["REPLAY_FAIL"] == "discovery": sys.exit(1)
     if os.environ["REPLAY_FAIL"] != "empty":
-        print(os.environ["SILMARIL_REPLAY_TARGETS"].replace(" ", "\\n"))
+        selected = os.environ["SILMARIL_REPLAY_TARGETS"].split() + os.environ.get("REPLAY_EXTRA", "").split()
+        if os.environ.get("REPLAY_ORDER") == "reverse": selected.reverse()
+        print("\\n".join(selected))
     sys.exit(0)
 module = os.environ["SILMARIL_REPLAY_MODULE"]
 fd = os.open(os.environ["REPLAY_LOG"], os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
 os.write(fd, ("start " + module + "\\n").encode())
 time.sleep(0.05)
+if module == os.environ.get("REPLAY_SLOW"):
+    # Finish only after every other worker has: a batch barrier never gets there.
+    deadline = time.monotonic() + 10
+    while open(os.environ["REPLAY_LOG"]).read().count("stop ") < int(os.environ["REPLAY_OTHERS"]):
+        if time.monotonic() > deadline: sys.exit(1)
+        time.sleep(0.05)
 os.write(fd, ("stop " + module + "\\n").encode())
 if os.environ["REPLAY_FAIL"] == "signal": os.kill(os.getpid(), signal.SIGTERM)
 sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
@@ -999,7 +1036,7 @@ sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
             result = subprocess.run(["bash", str(HERE.parent / "replay.sh")],
                                     env={**os.environ, "LAKE": str(lake),
                                          "LEAN_REPLAY_JOBS": jobs, "REPLAY_LOG": str(log),
-                                         "REPLAY_FAIL": fail}, capture_output=True, text=True,
+                                         "REPLAY_FAIL": fail, **extra}, capture_output=True, text=True,
                                     timeout=15)
             lines = log.read_text().splitlines() if log.exists() else []
             return result, lines
@@ -1019,29 +1056,63 @@ sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
                 else:
                     stops.append(module)
                     active -= 1
-            self.assertEqual(len(starts), self.EXPECTED_REPLAY_ROOTS)
-            self.assertEqual(len(set(starts)), self.EXPECTED_REPLAY_ROOTS)
-            self.assertTrue({
-                "Silmaril.Proofs.Compiler.C.Compact",
-                "Silmaril.Proofs.Compiler.C.CompactBody",
-                "Silmaril.Compiler.C.Compact.Thms",
-                "CompilesToExamples.Explorer.Compact.Checks",
-                "CompilesToExamples.Explorer.Compact.Core",
-                "CompilesToExamples.CompactLayout.Checks",
-            }.issubset(starts))
-            self.assertCountEqual(starts, stops)
+            self.assertCountEqual(starts, self.expected_targets)
+            self.assertCountEqual(stops, self.expected_targets)
             self.assertEqual(active, 0)
             self.assertLessEqual(peak, int(jobs))
             if jobs == "4":
                 self.assertGreater(peak, 1)
+
+    def starts(self, lines):
+        return [line.split()[1] for line in lines if line.startswith("start ")]
+
+    def test_listed_order_in_either_discovery_order(self):
+        # The real driver prints its selection in reverse; launch order follows `modules`.
+        # The order is fixed before any worker starts. Serially the logged start order is the
+        # launch order; with several workers the stubs race to log, so only the set is checked.
+        for order in ("forward", "reverse"):
+            result, lines = self.run_replay("1", REPLAY_ORDER=order)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(self.starts(lines), list(self.expected_targets))
+            result, lines = self.run_replay("4", REPLAY_ORDER=order)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertCountEqual(self.starts(lines), self.expected_targets)
+
+    def test_next_worker_starts_without_waiting_for_a_batch(self):
+        slow = self.expected_targets[0]
+        result, lines = self.run_replay(REPLAY_SLOW=slow,
+                                        REPLAY_OTHERS=str(len(self.expected_targets) - 1))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual(lines, [f"{event} {module}" for event in ("start", "stop")
+                                      for module in self.expected_targets])
+        self.assertEqual(lines[-1], f"stop {slow}")
+
+    def test_every_selected_module_runs_exactly_once(self):
+        descendant = self.expected_targets[0] + ".Part"
+        result, lines = self.run_replay("1", REPLAY_EXTRA=f"Unlisted.Module {descendant}",
+                                        REPLAY_ORDER="reverse")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        starts = self.starts(lines)
+        self.assertCountEqual(starts, [*self.expected_targets, descendant, "Unlisted.Module"])
+        self.assertEqual(starts, [self.expected_targets[0], descendant,
+                                  *self.expected_targets[1:], "Unlisted.Module"])
+
+    def test_failure_of_first_or_last_launch_is_not_lost(self):
+        for failed in (self.expected_targets[0], self.expected_targets[-1]):
+            result, lines = self.run_replay(fail=failed, REPLAY_ORDER="reverse")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn(f"kernel replay {failed}:", result.stdout)
+            self.assertCountEqual(lines, [f"{event} {module}" for event in ("start", "stop")
+                                          for module in self.expected_targets])
 
     def test_replay_failure_is_not_hidden(self):
         failed = "Silmaril.Proofs.Compiler.Explorer.Basic"
         result, lines = self.run_replay(fail=failed)
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn(f"kernel replay {failed}:", result.stdout)
-        self.assertIn(f"stop {failed}", lines)
-        self.assertEqual(sum(line.startswith("stop ") for line in lines), self.EXPECTED_REPLAY_ROOTS)
+        self.assertCountEqual(lines, [f"{event} {module}"
+                                      for event in ("start", "stop")
+                                      for module in self.expected_targets])
 
     def test_replay_rejects_invalid_concurrency(self):
         for jobs in ("0", "-1", "oops"):

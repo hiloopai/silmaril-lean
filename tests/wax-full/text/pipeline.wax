@@ -1,0 +1,19 @@
+#![module = "demo"]
+#![feature = "custom-descriptors"]
+type word = i64;
+import "env" { fn log(x: i32); }
+const base: i32 = 40;
+let counter = 0;
+#[export]
+fn add(x: i32, y: i32) -> i32 { x + y; }
+#[export = "main"]
+#[start]
+fn run() { counter = add(base, 2); log(counter); }
+fn wide(w: word) -> word { w * 2; }
+fn count(n: i32) -> i32 {
+  let total = 0;
+  let i = 0;
+  while i <s n { total = total + i; i = i + 1; }
+  if total >s 100 { return 100; }
+  total;
+}

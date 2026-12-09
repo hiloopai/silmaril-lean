@@ -1,0 +1,14 @@
+// Early `return`, `return` with a value from a nested loop, and a tail call with `become`.
+fn helper(n: i32, acc: i32) -> i32 {
+    if n <=s 1 => i32 {
+        acc;
+    } else {
+        become helper(n - 1, n * acc);
+    }
+}
+#[export = "f"]
+fn f(n: i32) -> i32 {
+    if n <s 0 { return 0; }
+    loop { return become_it(n); }
+}
+fn become_it(n: i32) -> i32 { become helper(n, 1); }

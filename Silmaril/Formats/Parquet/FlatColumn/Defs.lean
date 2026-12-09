@@ -85,12 +85,18 @@ inductive CodecProfile where
   | uncompressed
   | zstd
   | snappy
+  /-- Codec 7. Pages carry no CRC; the page callback applies the codec. -/
+  | lz4Raw
+  /-- Codec 2. Pages carry no CRC; the page callback applies the codec. -/
+  | gzip
   deriving DecidableEq, Repr
 
 @[expose] def CodecProfile.id : CodecProfile → Int
   | .uncompressed => Payload.Codec.uncompressed.id
   | .zstd => Payload.Codec.zstd.id
   | .snappy => Payload.Codec.snappy.id
+  | .lz4Raw => Payload.Codec.lz4Raw.id
+  | .gzip => Payload.Codec.gzip.id
 
 structure Limits where
   framing : Page.Limits := {}

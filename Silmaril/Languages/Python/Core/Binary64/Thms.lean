@@ -5,6 +5,7 @@ import Silmaril.Proofs.Languages.Python.Core.Binary64.Addition
 import Silmaril.Proofs.Languages.Python.Core.Binary64.Division
 import Silmaril.Proofs.Languages.Python.Core.Binary64.DivMod
 import Silmaril.Proofs.Languages.Python.Core.Binary64.Equality
+import Silmaril.Proofs.Languages.Python.Core.Binary64.ReciprocalDyadic
 
 public section
 namespace Silmaril.Languages.Python.Core.Binary64
@@ -13,6 +14,13 @@ open Silmaril.Numeric.Ieee754 (F64)
 open Silmaril.Numeric.Ieee754.AdjacentRounding (NearestEven)
 open Silmaril.Numeric.Ieee754.RationalRounding
 open Silmaril.Numeric.Ieee754.Binary64Signs (magnitudeBits)
+
+/-- An admitted power satisfies the bound and decodes to the exact signed
+reciprocal, not a rounded approximation. -/
+theorem reciprocalDyadic_exact {base exponent : Int} {result : F64.Finite}
+    (checked : reciprocalDyadic? base exponent = some result) :
+    reciprocalDyadicProfile base exponent ∧ result.val.toRat? = some (reciprocalDyadicValue base exponent) :=
+  Proofs.Languages.Python.Core.Binary64.reciprocalDyadic_exact checked
 
 theorem ofDecimal_ok_iff (negative : Bool) (coefficient : Nat) (exponent : Int) (result : F64.Finite) :
     ofDecimal? negative coefficient exponent = some result ↔

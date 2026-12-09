@@ -149,32 +149,48 @@ structure ClientLog where
   bytes : Bytes
   slots : List Slot
 
-/-- Read one admitted frame per slot, following the byte order of the client log.
-The slots bound the number of reads, and a clean log ends at a frame boundary. -/
-def decodeLogWithAt {Req Err : Type} (maxBulkLen : Nat) (decodeArgv : List Bytes → Except Err Req)
+/-- Read one admitted frame per slot. The decoder can retain provenance from
+the input and the reader's untouched suffix. The slot list and input must
+both be exhausted. -/
+def decodeLogUsingAt {Req Err : Type} (maxBulkLen : Nat)
+    (decode : List Bytes → Bytes → Bytes → Except Err Req)
     (client : Nat) (bytes : Bytes) : List Slot → Option (History Req)
   | [] => if bytes.isEmpty then some [] else none
   | slot :: slots =>
     match Wire.readFrameAt maxBulkLen bytes with
     | .ok (argv, rest) => do
-      let request ← (decodeArgv argv).toOption
-      let calls ← decodeLogWithAt maxBulkLen decodeArgv client rest slots
+      let request ← (decode argv bytes rest).toOption
+      let calls ← decodeLogUsingAt maxBulkLen decode client rest slots
       return ⟨slot.id, client, request, slot.invoked, slot.returned⟩ :: calls
     | .error _ => none
+
+def decodeLogWithAt {Req Err : Type} (maxBulkLen : Nat) (decodeArgv : List Bytes → Except Err Req) :=
+  decodeLogUsingAt maxBulkLen (fun argv _ _ => decodeArgv argv)
 
 abbrev decodeLogWith {Req Err : Type} := @decodeLogWithAt Req Err Resp.maxBulkLength
 
 abbrev decodeLog := decodeLogWith decode
 
-/-- The byte log is exactly a concatenation of admitted frames, associated with its
-slots in frame order. Each decoded call retains the complete slot metadata. -/
-inductive DecodesWithAt {Req : Type} (maxBulkLen : Nat) (parses : List Bytes → Req → Prop) (client : Nat) :
+/-- The byte log is a concatenation of admitted frames. The relation passes
+each exact raw frame to the request grammar and retains every slot field. -/
+inductive DecodesUsingAt {Req : Type} (maxBulkLen : Nat)
+    (parses : Bytes → List Bytes → Req → Prop) (client : Nat) :
     Bytes → List Slot → History Req → Prop where
-  | nil : DecodesWithAt maxBulkLen parses client [] [] []
+  | nil : DecodesUsingAt maxBulkLen parses client [] [] []
   | cons {frame argv request rest slot slots calls} :
-      Wire.FrameAt maxBulkLen frame argv → parses argv request → DecodesWithAt maxBulkLen parses client rest slots calls →
-      DecodesWithAt maxBulkLen parses client (frame ++ rest) (slot :: slots)
+      Wire.FrameAt maxBulkLen frame argv → parses frame argv request →
+      DecodesUsingAt maxBulkLen parses client rest slots calls →
+      DecodesUsingAt maxBulkLen parses client (frame ++ rest) (slot :: slots)
         (⟨slot.id, client, request, slot.invoked, slot.returned⟩ :: calls)
+
+abbrev DecodesWithAt {Req : Type} (maxBulkLen : Nat) (parses : List Bytes → Req → Prop) :=
+  DecodesUsingAt maxBulkLen (fun _ => parses)
+
+abbrev DecodesWithAt.nil {Req : Type} {maxBulkLen : Nat}
+    {parses : List Bytes → Req → Prop} := @DecodesUsingAt.nil Req maxBulkLen (fun _ => parses)
+
+abbrev DecodesWithAt.cons {Req : Type} {maxBulkLen : Nat}
+    {parses : List Bytes → Req → Prop} := @DecodesUsingAt.cons Req maxBulkLen (fun _ => parses)
 
 abbrev DecodesWith {Req : Type} := @DecodesWithAt Req Resp.maxBulkLength
 abbrev DecodesWith.nil {Req : Type} := @DecodesWithAt.nil Req Resp.maxBulkLength

@@ -1,0 +1,4 @@
+#[export = "f"]
+fn f() -> f64 { #[if(p)] { 0.0; } #[else] { g + 1.0; } }
+#[if(p)] { const g = 1; }
+#[else] { const g = 2.5; }

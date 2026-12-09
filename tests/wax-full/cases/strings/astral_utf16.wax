@@ -1,0 +1,8 @@
+// A code point outside the BMP in an i16 string becomes a surrogate pair.
+type wide = [i16];
+
+#[export = "pair"]
+fn pair() -> i32 {
+    let w = wide # "\u{1F600}!";
+    (w[0] as i32_u) + (w[1] as i32_u) + w.length();
+}

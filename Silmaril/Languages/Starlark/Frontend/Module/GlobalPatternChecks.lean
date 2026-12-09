@@ -39,14 +39,14 @@ public def globalPatternControls : List Control := [
 #guard globalPatternControls.all fun control => decide (observe control.source = some control.expected)
 #guard observe patternLoadCollision == some (.bindingCollision "imported")
 
-public def globalPatternSyntax : List (String × String × Bool) := [
-  ("module-pattern-bare-target-trailing-comma", "a,b, = (1,2)", false),
-  ("module-pattern-bare-rhs-trailing-comma", "(a,b) = 1,2,", false),
-  ("module-pattern-index-leaf-outside-profile", "xs=[0]\n[a,xs[0]]=(1,2)", true),
-  ("module-pattern-field-leaf-outside-profile", "xs=[0]\n(a,xs.field)=(1,2)", true),
-  ("module-pattern-load-after-pattern", "a,[imported]=1,[2]\n" ++ loadPrefix, true)]
+public def globalPatternSyntax : List (String × String × Bool × Bool) := [
+  ("module-pattern-bare-target-trailing-comma", "a,b, = (1,2)", false, false),
+  ("module-pattern-bare-rhs-trailing-comma", "(a,b) = 1,2,", false, false),
+  ("module-pattern-index-leaf", "xs=[0]\n[a,xs[0]]=(1,2)", true, true),
+  ("module-pattern-field-leaf-outside-profile", "xs=[0]\n(a,xs.field)=(1,2)", true, false),
+  ("module-pattern-load-after-pattern", "a,[imported]=1,[2]\n" ++ loadPrefix, true, false)]
 
-#guard globalPatternSyntax.all fun (_, source, _) => (frontendDiagnostic source).isSome
+#guard globalPatternSyntax.all fun (_, source, _, accepts) => (frontendDiagnostic source).isNone == accepts
 #guard (frontendDiagnostic ("a,[imported]=1,[2]\n" ++ loadPrefix)).map Diagnostic.kind ==
   some (.unsupported .lateLoad)
 

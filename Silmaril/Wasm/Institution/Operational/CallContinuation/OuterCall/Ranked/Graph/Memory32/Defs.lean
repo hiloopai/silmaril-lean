@@ -48,7 +48,7 @@ def CallMode.permits : CallMode → (caller callee : Nat) → Prop
 instance (calls : CallMode) (caller callee : Nat) : Decidable (calls.permits caller callee) := by
   cases calls <;> unfold CallMode.permits <;> infer_instance
 
-/-- Full-width Memory32 operations and parameterless scalar structured instructions. -/
+/-- Full-width Memory32 operations and structured instructions. Indexed labels are Lime1-only. -/
 inductive Op where
   | ranked (op : Graph.Op)
   | callIndirect (index : TypeIdx) (signature : Wasm.V1.FuncType)
@@ -58,6 +58,9 @@ inductive Op where
   | grow
   | block (result : Option NumType) (body : List Op)
   | loop (result : Option NumType) (body : List Op)
+  | indexedLoop (index : TypeIdx) (signature : Wasm.V1.FuncType) (body : List Op)
+  | indexedBlock (index : TypeIdx) (signature : Wasm.V1.FuncType) (body : List Op)
+  | indexedIf (index : TypeIdx) (signature : Wasm.V1.FuncType) (thenBody elseBody : List Op)
   | if_ (result : Option NumType) (thenBody elseBody : List Op)
 
 mutual
@@ -82,6 +85,7 @@ def Op.supportedIn : Op → List (List NumType) → (mode : MemoryMode := .fixed
   | .ranked _, _, _, _ => false
   | .block result body, labels, mode, indirect => supportedCode body (result.toList :: labels) mode indirect
   | .loop _ body, labels, mode, indirect => supportedCode body ([] :: labels) mode indirect
+  | .indexedLoop .., _, _, _ | .indexedBlock .., _, _, _ | .indexedIf .., _, _, _ => false
   | .if_ result left right, labels, mode, indirect =>
     supportedCode left (result.toList :: labels) mode indirect &&
     supportedCode right (result.toList :: labels) mode indirect
@@ -99,8 +103,8 @@ def codeTargets : List Op → List CallTarget
 def Op.targets : Op → List CallTarget
   | .ranked op => op.targets
   | .load _ | .store _ | .size | .grow | .callIndirect .. => []
-  | .block _ body | .loop _ body => codeTargets body
-  | .if_ _ left right => codeTargets left ++ codeTargets right
+  | .block _ body | .loop _ body | .indexedLoop _ _ body | .indexedBlock _ _ body => codeTargets body
+  | .if_ _ left right | .indexedIf _ _ left right => codeTargets left ++ codeTargets right
 
 end
 
@@ -113,6 +117,7 @@ def v1Code : List Op → Wasm.V1.Expr
   | [] => []
   | op :: rest => op.v1 :: v1Code rest
 
+/-- Erase to V1 after its support check, which rejects indexed labels. -/
 def Op.v1 : Op → Wasm.V1.Instr
   | .ranked op => op.emit Graph.v1CodeSyntax
   | .callIndirect index _ => .callIndirect index
@@ -122,7 +127,26 @@ def Op.v1 : Op → Wasm.V1.Instr
   | .grow => .memoryGrow
   | .block result body => .block result (v1Code body)
   | .loop result body => .loop result (v1Code body)
+  | .indexedLoop .. | .indexedBlock .. | .indexedIf .. => .unreachable
   | .if_ result left right => .if_ result (v1Code left) (v1Code right)
+
+end
+
+mutual
+
+def limeCode : List Op → Wasm.Lime1.Expr
+  | [] => []
+  | op :: rest => op.lime :: limeCode rest
+
+/-- Lime1 preserves indexed labels through every enclosing source region. -/
+def Op.lime : Op → Wasm.Lime1.Instr
+  | .block result body => .block (Wasm.V1.BlockType.toLime result) (limeCode body)
+  | .loop result body => .loop (Wasm.V1.BlockType.toLime result) (limeCode body)
+  | .indexedLoop index _ body => .loop (.typeIdx index) (limeCode body)
+  | .indexedBlock index _ body => .block (.typeIdx index) (limeCode body)
+  | .indexedIf index _ left right => .if_ (.typeIdx index) (limeCode left) (limeCode right)
+  | .if_ result left right => .if_ (Wasm.V1.BlockType.toLime result) (limeCode left) (limeCode right)
+  | op => op.v1.toLime
 
 end
 
@@ -150,7 +174,7 @@ def Function.supports (fn : Function) (op : Op) (mode : MemoryMode := .fixed)
 
 mutual
 
-/-- Parameterless regions start on an empty stack and check their declared fallthrough.
+/-- Regions check their declared fallthrough against the live stack.
 Labels are innermost first. The function's results govern explicit return. -/
 def Function.checkRegion (fn : Function) (stack fallthrough : List NumType) :
     List Op → (labels : List (List NumType) := []) → Bool
@@ -176,6 +200,23 @@ def Function.checkRegionOp (fn : Function) (stack : List NumType) (labels : List
     fn.checkRegion [] result.toList body (result.toList :: labels) && resume (result.toList.reverse ++ stack)
   | .loop result body =>
     fn.checkRegion [] result.toList body ([] :: labels) && resume (result.toList.reverse ++ stack)
+  | .indexedLoop index signature body =>
+    decide (fn.declaration.module.types[index.toNat]? = some signature ∧
+      stack.take signature.params.length = signature.params.reverse) &&
+      fn.checkRegion signature.params.reverse signature.results body (signature.params :: labels) &&
+      resume (signature.results.reverse ++ stack.drop signature.params.length)
+  | .indexedBlock index signature body =>
+    decide (fn.declaration.module.types[index.toNat]? = some signature ∧
+      stack.take signature.params.length = signature.params.reverse) &&
+      fn.checkRegion signature.params.reverse signature.results body (signature.results :: labels) &&
+      resume (signature.results.reverse ++ stack.drop signature.params.length)
+  | .indexedIf index signature left right =>
+    Graph.checkCondition stack fun operands =>
+      decide (fn.declaration.module.types[index.toNat]? = some signature ∧
+        operands.take signature.params.length = signature.params.reverse) &&
+      fn.checkRegion signature.params.reverse signature.results left (signature.results :: labels) &&
+      fn.checkRegion signature.params.reverse signature.results right (signature.results :: labels) &&
+      resume (signature.results.reverse ++ operands.drop signature.params.length)
   | .if_ result left right =>
     Graph.checkCondition stack fun saved =>
       fn.checkRegion [] result.toList left (result.toList :: labels) &&

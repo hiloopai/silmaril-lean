@@ -151,7 +151,7 @@ deps = ["Wasm"]
 [[region]]
 name = "Cerberus"
 scope = "The Lean port of the Cerberus C semantics: Cabs, Ail and typed Ail with the C frontend, Core syntax and dynamics, the memory models, the Ail-to-Core elaboration, target types, codecs and the institution over Core executions. Its Raw modules also import the older `Silmaril.{Compile,Foundations}` trees, which are not regions."
-deps = ["Prelude", "Semantics", "Logic", "Numeric", "Formats"]
+deps = ["Prelude", "Semantics", "Logic", "Numeric", "Formats", "Machine"]
 
 [[region]]
 name = "Compiler"
@@ -172,3 +172,13 @@ deps = ["Prelude", "Semantics", "Logic", "Machine", "Wasm", "WasmSpec", "Games",
 name = "Containers"
 scope = "Containers as verification targets, platform-neutral: content-addressed stores with integrity and binding kept apart, image data models (flat, layered, octets) and shapes, environment events with capabilities and restricted profiles (vsock-only, TCP-only, UDP-only, network, network and Unix sockets), behaviours with stops, blocking, silent divergence and infinite runs, specifications (safety, partial and total correctness, assumptions, noninterference), pluggable runtime models (loader, process semantics, runtime-added behaviours, enforcement), semantic preconditions on contents with representability as an explicit obligation, small fixtures under an explicit runtime model, the bridge to the server platforms of `Servers`, the behaviour institution, the restricted Linux process semantics adapter over `Process.LPS` (`Containers.Lps`), a restricted OCI reader with checked SHA-256 digests over `Formats` (`Containers.Oci`), and the static no-op OCI fixture (`Containers.Noop`). Also imports `Silmaril.Net` (addresses, ports, HTTP/1.1 syntax), which is not a region, as `Servers` does; statements of `Containers.Lps` mention the x86 tree (`Silmaril.X86`) through `Process.LPS`, which is not a region either. `Elf` is listed for the planned ELF facts. The region's problem shapes, consequence systems and instances are registered in the `LogicGraph` view (`Silmaril.LogicGraph.Consequence.Containers`), so the region does not depend on `Project`."
 deps = ["Prelude", "Semantics", "Logic", "Crypto", "Formats", "Machine", "Process", "Elf", "Servers", "Cli", "Games", "Wasm"]
+
+[[region]]
+name = "Jitawa"
+scope = "Clean-room models of a Jitawa-style checker runtime heap: dense `u32` syntax arenas with hash-consing and well-founded decoding, copying-collector compaction, ordered-map (Prolly leaf) diffs, foreign imports resolved over content-addressed stores (`Containers.Cas`), and certified epoch promotion over eleven cumulative levels. No Milawa or ACL2 sources are copied."
+deps = ["Containers"]
+
+[[region]]
+name = "Markup"
+scope = "A leaf integration region for markup parsers that live in different regions: the bounded HTML parser of `Parse` (`Silmaril.Parse.Html`) as a `ParserObj` of the relational parser interface of `Formats` (`Markup.Html`), its HTML-specific Web Tiles glue (`Markup.WebTiles`), and relations between it and the XML/SVG parser objects of `Formats` (`Markup.Compare`). Neither `Formats` nor `Parse` imports the other; cross-region comparisons go here. No region imports `Markup`."
+deps = ["Formats", "Parse"]

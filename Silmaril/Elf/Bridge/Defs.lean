@@ -25,8 +25,8 @@ the `Task` as a hypothesis (`Bridge.Thms`).
 | `DT_NEEDED` | `DynElf.Elf.needed` | refinement | `Task.needed_rd` |
 | dynamic relocations | `DynElf.Elf.relas` | refinement | `Task.relas_rd` |
 | binding | `ElfBind.Bound` | iff | `Task.bound_iff` |
-| contents | `ElfBind.CodeAt` | iff | `Task.codeAt_iff` |
-| placement | `ElfBind.Placement` | iff | `Task.placement_iff` |
+| contents | `ElfBind.CodeAt` | iff | `Task.codeAt_iff` (proved: `Silmaril.Elf.BindEq.codeAt_iff`) |
+| placement | `ElfBind.Placement` | iff | `Task.placement_iff` (proved: `Silmaril.Elf.BindEq.placement_iff`) |
 | loading | `Dyn.ExeLoaded` ⊑ `ElfBind.RoLoaded` | implication | `Task.roLoaded_of_exeLoaded` (proved from `dynInfo_rd`, `relas_rd`: `Exe.roLoaded_task`) |
 | fast parse checker | (parse builder) | soundness | `Task.check_sound` |
 
@@ -130,11 +130,15 @@ def Task.bound_iff : Prop :=
     A.GnuHashOk →
     (Silmaril.Elf.Link.ElfBind.Bound F s.toBind v ↔ ∃ d, A.select s = some (some d) ∧ d.value = v ∧ d.ifunc = false)
 
+/-- Proved outright in `Silmaril.Elf.BindEq.codeAt_iff` (standard axioms; kept in `BindEq`
+because `Silmaril.Proofs.Elf.BindEq.Code` imports `Silmaril.Elf.Bridge.Thms`). Holds without
+`e_phentsize = 56` because `programCount = 0` gives `A.phdrs = []`, making both sides false. -/
 def Task.codeAt_iff : Prop :=
   ∀ (F : Blob) (A : File) v code, Parses F A → A.header.machine = 62 →
     (Silmaril.Elf.Link.ElfBind.CodeAt F v code ↔ CodeAt F v code)
 
-/-- (`e_phentsize = 56` is needed: a file with no program headers and another `e_phentsize`,
+/-- Proved outright in `Silmaril.Elf.BindEq.placement_iff` (standard axioms).
+(`e_phentsize = 56` is needed: a file with no program headers and another `e_phentsize`,
 an `ET_REL` for instance, parses with `phdrs = []`, so the API's `Placement` holds vacuously for
 the right `e_type`, while `DynElf.Elf.phdrs` fails on it and `ElfBind.Placement` does not.) -/
 def Task.placement_iff : Prop :=

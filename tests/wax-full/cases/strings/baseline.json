@@ -1,0 +1,254 @@
+{
+ "astral_utf16.wax": {
+  "core_bytes": 77,
+  "core_sha256": "6a8938809594af2554394c3dc0994547f2e5875bbdf7e17cdf15b3ac44777485",
+  "custom": [
+   [
+    "name",
+    "b154f5fa71b96e54a6d3837e39b193509983294891c7dd24072b95184af99f14"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "binary_bytes.wax": {
+  "core_bytes": 52,
+  "core_sha256": "5d40a6b4ca59506f1fdbc2293a52a22e9aaabd9045bdaf2308508dae94a0fff2",
+  "custom": [
+   [
+    "name",
+    "4fb6b8b1c967d55e2adc37cf6adb5620752f9bdca4aab11c6ef1093c143ac5e0"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "char_into_i8.wax": {
+  "core_bytes": 64,
+  "core_sha256": "916d0ef73f3aeb61f275eca670047fe722e7a78deeaae1410ba30632f96d49ce",
+  "custom": [
+   [
+    "name",
+    "07ab90d5ef5e20dad1540f25af6b58ecc683a43d97f14fcb1f7d2e550b660bcb"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "compile-error: Error: Expecting ')' or a folded instruction.",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "chars.wax": {
+  "core_bytes": 56,
+  "core_sha256": "119d7e3b4b3b7cc619f3e71020d97775adf0e9e373a93f9fbe7c5bc164792ed9",
+  "custom": [
+   [
+    "name",
+    "fc100c8b0737de65935e9063fa2632b674e953f03c75383e0c9eef30c3589291"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "compile-error: Error:",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "default_type.wax": {
+  "core_bytes": 77,
+  "core_sha256": "f1016452775e1ba8cf3770c4340a4be57c5029694f5a9333b6f9637cf762ef0b",
+  "custom": [
+   [
+    "name",
+    "edcb3e96dbffa39003bdeab05889380e8c195694f296aa2020c1f28c56182cbd"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "compile-error: Error: Expecting ')' or a folded instruction.",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "empty.wax": {
+  "core_bytes": 45,
+  "core_sha256": "f376ff9d4d1682f2bc6a6086da385de15c8ab5955b6396538b23134ead192e52",
+  "custom": [
+   [
+    "name",
+    "488a87c200e199303e688051a37d49e3d21fcf536b7a13dd07865e5dc6fbd40e"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "escapes.wax": {
+  "core_bytes": 91,
+  "core_sha256": "85327708d600675ad6da7af5adf16a374c899e04fa63b2ba3d27c172125ccacb",
+  "custom": [
+   [
+    "name",
+    "689dd9f67e71d42ad79191652e0b69e36f542c6c0450455943183fa1c4e69273"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "expected_type.wax": {
+  "core_bytes": 86,
+  "core_sha256": "0e4f1edc740f47b959a41bad46debf9ced9d652f350abdc2c1b792364a3404de",
+  "custom": [
+   [
+    "name",
+    "5616489fb2f0ff781dae67dbc668d42c3868908b96051a5342f591c2b42085ea"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "global_string.wax": {
+  "core_bytes": 69,
+  "core_sha256": "ed8e30f448147909a6e58b58f54604ca40830d0112a04cbe57bc5dc20f2406be",
+  "custom": [
+   [
+    "name",
+    "12d209f41fbf94a530c56efb69b4f45c287e81945ea4a6e95afd35dff6afa7ab"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "non_ascii_utf8.wax": {
+  "core_bytes": 68,
+  "core_sha256": "db6a67fb2f2f78a2e59893aed2daca9f81326222c693bb3406e2fc54a3929b31",
+  "custom": [
+   [
+    "name",
+    "adac2ac8a3beb0226a926ff88de24a9d9aa1ad28019c9213ff09697c79bef74b"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "prefixed.wax": {
+  "core_bytes": 95,
+  "core_sha256": "ded8764d82b0a1314d5d6433b3ee929449dc4f54a777e4e52e8c141dd72e3ae1",
+  "custom": [
+   [
+    "name",
+    "cd808aa2e5936920ba036286f51fc7575209c12c473b69e2d36a9e2f59c75fbf"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "reject_bad_escape.wax": {
+  "diagnostic": "Malformed string.",
+  "exit": 128
+ },
+ "reject_codepoint_range.wax": {
+  "diagnostic": "Malformed Unicode escape.",
+  "exit": 128
+ },
+ "reject_i32_array.wax": {
+  "diagnostic": "A string literal can only build an [i8] or [i16] array.",
+  "exit": 128
+ },
+ "reject_into_i32.wax": {
+  "diagnostic": "This expression has type '[mut i8]' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_multichar_char.wax": {
+  "diagnostic": "Expecting ':'.",
+  "exit": 128
+ },
+ "reject_raw_newline.wax": {
+  "diagnostic": "Malformed string.",
+  "exit": 128
+ },
+ "reject_ref_array.wax": {
+  "diagnostic": "A string literal can only build an [i8] or [i16] array.",
+  "exit": 128
+ },
+ "reject_short_hex_escape.wax": {
+  "diagnostic": "Malformed string.",
+  "exit": 128
+ },
+ "reject_struct_prefix.wax": {
+  "diagnostic": "Expected array type.",
+  "exit": 128
+ },
+ "reject_surrogate_escape.wax": {
+  "diagnostic": "Malformed Unicode escape.",
+  "exit": 128
+ },
+ "reject_unterminated.wax": {
+  "diagnostic": "Malformed string.",
+  "exit": 128
+ },
+ "reject_wide_invalid_unicode.wax": {
+  "diagnostic": "A string building an [i16] array must be a valid Unicode string.",
+  "exit": 128
+ },
+ "wide_from_bytes.wax": {
+  "core_bytes": 49,
+  "core_sha256": "fb88efb6e2ef0fc88d530a2643a341fb8a9dec37336b910ecd6a716838f32415",
+  "custom": [
+   [
+    "name",
+    "029972993a92c8cab454b4923b556fcb2ced76d17345f3b09a7646d2e1c36437"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ }
+}

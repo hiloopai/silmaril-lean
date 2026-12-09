@@ -11,6 +11,8 @@ import all Silmaril.Languages.Rust.Grammar.ItemSequence
 import all Silmaril.Languages.Rust.Grammar.MacroInvocation
 import all Silmaril.Languages.Rust.Grammar.ModuleBody.Defs
 import Silmaril.Languages.Rust.Grammar.ModuleBody.Thms
+import Silmaril.Languages.Rust.Grammar.TupleStruct.Thms
+import all Silmaril.Languages.Rust.Frontend.Defs
 import all Silmaril.Languages.Rust.Grammar.Parser
 import all Silmaril.Languages.Rust.Grammar.SimplePath
 import all Silmaril.Languages.Rust.Grammar.Visibility.Defs
@@ -44,6 +46,79 @@ private def bareAttr (start : Nat) (spelling : String) (inner : Bool := false) :
     if inner then .inner ⟨start + 1, bracket⟩ else .outer,
     ⟨bracket, bracket + 1⟩, ⟨bracket + 2, bracket + 3⟩, none,
     attrPath ⟨bracket + 1, bracket + 2⟩ spelling, .bare⟩
+
+private def tupleStruct : StructItem :=
+  ⟨⟨12, 54⟩, ⟨12, 18⟩, name 19 20 "T", .tuple ⟨20, 21⟩ ⟨52, 53⟩
+    [⟨⟨[bareAttr 21 "a"], some (.restricted ⟨26, 29⟩ ⟨29, 30⟩ .crate ⟨30, 35⟩ ⟨35, 36⟩)⟩,
+        ⟨⟨37, 39⟩, .path ⟨37, 39⟩ (name 37 39 "u8") [], some ⟨39, 40⟩⟩⟩,
+      ⟨⟨[], some (.pub ⟨41, 44⟩)⟩,
+        ⟨⟨45, 51⟩, .tuple ⟨45, 51⟩ ⟨45, 46⟩ [.path ⟨46, 49⟩ (name 46 49 "u16") []]
+          [⟨49, 50⟩] ⟨50, 51⟩, some ⟨51, 52⟩⟩⟩] ⟨53, 54⟩⟩
+
+example : parseItemFile "mod m { pub struct T(#[a] pub(crate) u8, pub (u16,),); struct N {} struct U; }" =
+    .ok ⟨⟨0, 78⟩, [], [⟨⟨[], none⟩, .modItem ⟨⟨0, 78⟩, ⟨0, 3⟩, name 4 5 "m",
+      .inline ⟨6, 7⟩ ⟨77, 78⟩ []
+        [⟨⟨[], some (.pub ⟨8, 11⟩)⟩, .structItem tupleStruct⟩,
+          ⟨⟨[], none⟩, .structItem ⟨⟨55, 66⟩, ⟨55, 61⟩, name 62 63 "N", .named ⟨64, 65⟩ ⟨65, 66⟩ []⟩⟩,
+          ⟨⟨[], none⟩, .structItem ⟨⟨67, 76⟩, ⟨67, 73⟩, name 74 75 "U", .unit ⟨75, 76⟩⟩⟩]⟩⟩]⟩ := by cbv
+
+private def simpleTupleTail : List TokenTree :=
+  [.leaf ⟨15, 18⟩ (.word "fn")]
+
+private def simpleTupleTrees : List TokenTree :=
+  [.leaf ⟨0, 6⟩ (.word "struct"), .leaf ⟨7, 8⟩ (.word "S"),
+    .group .paren ⟨8, 9⟩ ⟨11, 12⟩ [.leaf ⟨9, 11⟩ (.word "u8")],
+    .leaf ⟨12, 13⟩ (.punct ';' .alone)] ++ simpleTupleTail
+
+private def simpleTuple : StructItem :=
+  ⟨⟨0, 13⟩, ⟨0, 6⟩, name 7 8 "S", .tuple ⟨8, 9⟩ ⟨11, 12⟩
+    [⟨⟨[], none⟩, ⟨⟨9, 11⟩, .path ⟨9, 11⟩ (name 9 11 "u8") [], none⟩⟩] ⟨12, 13⟩⟩
+
+private theorem simpleTupleDerivation : Grammar.TupleStructPrefix
+    (fun eof ts v suffix => Grammar.parseIdentPrefix eof ts = .ok (v, suffix))
+    (fun eof ts v suffix => Grammar.parseTupleFieldDecorationPrefix eof ts = .ok (v, suffix))
+    (fun eof ts v suffix => Grammar.parseTyPrefix eof ts = .ok (v, suffix))
+    18 simpleTupleTrees simpleTuple simpleTupleTail := by
+  apply Grammar.TupleStructPrefix.tuple
+    (input := simpleTupleTrees.drop 1) (keyword := ⟨0, 6⟩) (semi := ⟨12, 13⟩)
+    (children := [.leaf ⟨9, 11⟩ (.word "u8")])
+  · cbv
+  · apply Grammar.TupleFields.cons (fuel := 0) (tail := .empty)
+    apply Grammar.TupleFieldPrefix.field (ending := .eof) (value := .path ⟨9, 11⟩ (name 9 11 "u8") [])
+    all_goals cbv
+
+example : Grammar.parseTupleStructPrefix 18 simpleTupleTrees = .ok (simpleTuple, simpleTupleTail) :=
+  Grammar.parseTupleStructPrefix_iff.mpr simpleTupleDerivation
+
+example : Grammar.parseItemPrefix 18 simpleTupleTrees =
+    .ok (⟨⟨[], none⟩, .structItem simpleTuple⟩, simpleTupleTail) :=
+  Grammar.parseItemPrefix_of_tupleStruct (by cbv) simpleTupleDerivation
+
+example : (Item.structItem simpleTuple).span = ⟨0, 13⟩ := rfl
+
+example : parseItemFile "struct Z();" =
+    .ok ⟨⟨0, 11⟩, [], [⟨⟨[], none⟩,
+      .structItem ⟨⟨0, 11⟩, ⟨0, 6⟩, name 7 8 "Z", .tuple ⟨8, 9⟩ ⟨9, 10⟩ [] ⟨10, 11⟩⟩⟩]⟩ := by cbv
+
+example : (parseFile "struct Z();").isOk = false := by cbv
+example : (parseItemFile "fn f() { struct Z(); }").isOk = false := by cbv
+
+-- The closing parenthesis, following item, and enclosing module EOF give
+-- different failure locations. None may be silently eaten as a terminator.
+example : (["struct T(u8 u8);", "struct T(pub);", "struct T(u8)  ",
+    "struct T(u8) struct U;", "mod m { struct T() }"].map fun source =>
+      (parseItemFile source).mapError (fun d => (d.phase, d.code, d.span))) =
+    [.error (.parse, .expected, ⟨12, 14⟩), .error (.parse, .expected, ⟨12, 12⟩),
+     .error (.parse, .expected, ⟨14, 14⟩), .error (.parse, .expected, ⟨13, 19⟩),
+     .error (.parse, .expected, ⟨19, 19⟩)] := by cbv
+
+example : (parseItemFile "r#struct!();").isOk = true := by cbv
+example : (Grammar.parseTupleStructPrefix 13
+    [.leaf ⟨0, 8⟩ (.word "r#struct"), .leaf ⟨9, 10⟩ (.word "T"),
+      .group .paren ⟨10, 11⟩ ⟨11, 12⟩ [], .leaf ⟨12, 13⟩ (.punct ';' .alone)]).isOk = false := by cbv
+
+#print axioms Grammar.parseTupleStructPrefix_iff
+#print axioms Grammar.parseItemPrefix_of_tupleStruct
 
 private def mixedSource :=
   "/*é*/ //! crate\n#![a]\n/// record\n#[b(x)]\npub(crate) struct r#gen {\n" ++

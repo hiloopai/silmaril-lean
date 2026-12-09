@@ -132,7 +132,9 @@ body or nested definitions need. A definition passes those slots through any
 intervening function. The evaluator runs defaults when it executes the
 definition command and installs the closure only after they succeed.
 `SourceParameter.defaultExpr` accepts the normalized `CompExpr` grammar.
-An ordinary quoted `SourceExpr` coerces to a plain expression.
+An ordinary quoted `SourceExpr` coerces to a plain expression. The
+[UTF-8 module frontend](starlark-frontend.md#indented-nested-function-definitions)
+now emits the same lexical definition for indented nested `def` suites.
 [Name binding in the pinned spec][names] · [Resolver](../../Silmaril/Languages/Starlark/Modules/Resolve/Defs.lean) · [Comprehension defaults](starlark-functions.md#comprehensions-in-parameter-defaults)
 
 ```lean
@@ -170,13 +172,22 @@ state. This correspondence shares the elaborator and starts at a normalized
 AST with legal identifier spellings. A separate
 [mixed assignment theorem](starlark-functions.md#mixed-name-and-subscript-targets)
 relates accepted targets and a bounded RHS to independent lexical rules.
+[UTF-8 mixed assignments](starlark-frontend.md#mixed-name-and-subscript-destructuring)
+use the same checked elaboration and pattern body.
 The block collection theorem below supplies that environment and write
 scope for its admitted forms. A separate theorem covers capture selection
 and installation along a bounded nested function chain. Whole-module
 elaboration against independent source rules and text parsing remain open.
 Lambdas, general comprehension expression
-positions, field leaves, store leaves in loop and comprehension targets,
+positions, field leaves,
 and other augmented assignment forms remain outside this source fragment.
+Checked `Statement.forInMixed` decodes name and subscript leaves,
+collects only names in the function layout, and resolves the iterable,
+store operands and suite against it.
+[UTF-8 function loops](starlark-frontend.md#mixed-subscript-targets)
+The recursive comprehension forms accept subscript leaves and preserve the
+lexical scope and tracked reads of their target operands.
+[UTF-8 generator targets](starlark-frontend.md#subscript-stores-in-comprehension-generators)
 The pinned Starlark spec rejects slice assignment targets.
 [UTF-8 indexed initialization](starlark-frontend.md#module-level-indexed-stores) uses
 the existing normalized simple and augmented indexed commands. These operands

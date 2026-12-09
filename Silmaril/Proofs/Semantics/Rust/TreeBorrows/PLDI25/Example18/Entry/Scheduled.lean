@@ -27,6 +27,8 @@ private theorem summarize {program : OpenCall.Program} {e e' : Source.Expr} {s s
         | pure rule =>
           cases rule with
           | callPS => exact Or.inr (.call ..)
+          | refPS => exact Or.inr (.ref _)
+          | casePS => exact Or.inr (.caseE ..)
           | letPS result => exact Or.inl (.bind result)
         | write => exact Or.inr (.write ..)
   · cases step with
@@ -44,6 +46,41 @@ private theorem summarize {program : OpenCall.Program} {e e' : Source.Expr} {s s
 
 theorem bounds (program : OpenCall.Program) : Source.HeadBounds (Head program) :=
   ⟨fun step => Or.inr (Or.inr (.copyBind step)), summarize⟩
+
+theorem running_primitive {program : OpenCall.Program} {e out : Source.Expr}
+    {s next : Sparse.State} (step : Source.PrimStep (Head program) e s out next []) : e.toResult = none :=
+  Source.prim_step_result_stuck (bounds program) step
+
+theorem case_ready {program : OpenCall.Program} {s : Sparse.State} {v : Sparse.Scalar}
+    {branches : List Source.Expr}
+    (ready : Concurrent.Reducible (Step program) s (.caseE (.val [v]) branches)) :
+    ∃ i, v = .integer i ∧ 0 ≤ i ∧ ∃ out, branches[i.toNat]? = some out := by
+  obtain ⟨_, _, _, ⟨frames, redex, out, input, _, rule⟩, _⟩ := ready
+  rcases List.eq_nil_or_concat frames with rfl | ⟨inner, frame, rfl⟩
+  · change .caseE (.val [v]) branches = redex at input
+    subst redex
+    rcases rule with rule | (rule | rule) | rule
+    · cases rule with
+      | entry entry =>
+        cases entry with
+        | copyBind copy => cases copy
+        | openCall call =>
+          cases call with
+          | pure pure =>
+            cases pure with
+            | casePS nonnegative branch => exact ⟨_, rfl, nonnegative, _, branch⟩
+    · cases rule with | headImpure effect _ => cases effect
+    · cases rule with | headImpure effect _ => cases effect
+    · cases rule with | copyBind copy => cases copy
+  · have step : Source.PrimStep (Head program) (Source.fill inner redex) s
+        (Source.fill inner out) _ [] := ⟨inner, _, _, rfl, rfl, rule⟩
+    have running := Source.prim_step_result_stuck (bounds program) step
+    simp only [List.concat_eq_append, Source.fill, List.foldl_append, List.foldl_cons, List.foldl_nil] at input
+    cases frame <;> simp only [Source.Frame.fill, Expr.caseE.injEq] at input
+    all_goals try contradiction
+    have eq : (.val [v] : Source.Expr) = Source.fill inner redex := input.1
+    rw [← eq] at running
+    cases running
 
 private theorem result_roundtrip (r : Source.Result) : r.toExpr.toResult = some r := by
   cases r <;> rfl
@@ -188,6 +225,9 @@ private def evaluate (program : OpenCall.Program) (s : Sparse.State) : Source.Ex
     let r ← arg.toResult
     let fn ← program name
     return (fn.apply r, s)
+  | .ref (.place p) => some (.val [.pointer p.location p.tag], s)
+  | .caseE (.val [.integer i]) branches =>
+    if 0 ≤ i then (branches[i.toNat]?).map (fun out => (out, s)) else none
   | .write (.place p) (.val [val]) => do
     let tree ← s.blocks p.location.1
     let update ← ProtectedWrite.write tree s.calls p
@@ -216,6 +256,8 @@ private theorem evaluate_other {program : OpenCall.Program} {e e' : Source.Expr}
       cases pureRule with
       | letPS result => simp [evaluate, result]
       | callPS lookup => simp [evaluate, OpenCall.callExpr, lookup, result_roundtrip]
+      | refPS => rfl
+      | casePS nonnegative found => simp [evaluate, nonnegative, found]
     | write _ _ lookup access => simp [evaluate, lookup, access]
 
 private theorem head_unique {program : OpenCall.Program} {e a b : Source.Expr}

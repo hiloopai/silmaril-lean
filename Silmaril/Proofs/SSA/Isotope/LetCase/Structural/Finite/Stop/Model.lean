@@ -367,7 +367,7 @@ theorem prun_open {n : Nat} {Δ : BoundCtx (Ty α) n} {R D : Ty α} (s : Shape R
   exact prun_rename dk _ _ _ (extend_agreement _ (s.freshEnv_agree ρ N) _)
 
 /-- Read a target environment back along a renaming. -/
-def pullEnv {n m : Nat} {β : BoundCtx (Ty α) n} {δ : BoundCtx (Ty α) m}
+@[expose] def pullEnv {n m : Nat} {β : BoundCtx (Ty α) n} {δ : BoundCtx (Ty α) m}
     (ren : BoundCtx.Renaming β δ) (tgt : BoundEnv (Val α) δ) : BoundEnv (Val α) β :=
   fun i => cast (congrArg (Val α) (ren.typed i)) (tgt (ren.toFun i))
 

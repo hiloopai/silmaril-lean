@@ -1,0 +1,16 @@
+type ft0 = fn() -> i32;
+type k0 = cont ft0;
+type ft1 = fn(i32) -> i32;
+type k1 = cont ft1;
+rec {
+  type fsw = fn(&k2) -> i32;
+  type k2 = cont fsw;
+}
+tag yield(i32) -> i32;
+tag myexn(i32);
+tag e0();
+tag sw() -> i32;
+fn ctt(k: i32) -> i32 { let y: i32 = try { return 1; } catch []; y; }
+fn ctl(k: i32) -> i32 { let y: i32 = try_legacy { return 1; } catch { _ => { return 2; } }; y; }
+fn ctc(k: i32) -> i32 { let y: i32 = try { return 1; } catch { _ => { return 2; } }; y; }
+fn ctv(k: i32) -> i32 { let y: i32 = try { k; } catch { e0 => { 0; } }; y; }

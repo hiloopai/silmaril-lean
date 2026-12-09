@@ -58,7 +58,7 @@ theorem checked_wrapper_assignment {seed : Program} {before after : List Command
     (host : Catalog) :
     ∃ code out, resolved.source.commands[before.length]? = some code ∧
       Executes resolved.program host state code out ∧
-      ((∃ error, Entry.Binds frame.parameters values (.error error) ∧ out = .error (.runtime error) state) ∨
+      ((∃ error, Entry.Binds frame.parameters values (.error error) ∧ out = .error (.runtime (frame.declaration.bindingError error)) state) ∨
         (∃ assigned selected nextAddress next,
           Entry.Binds frame.parameters values (.ok assigned) ∧
           ReturnsChild seed state child frame childFrame rest captures assigned selected (.ok (.function nextAddress) next) ∧
@@ -73,7 +73,7 @@ theorem checked_wrapper_assignment {seed : Program} {before after : List Command
   obtain ⟨result, bound⟩ := Entry.binds_total frame.parameters values
   cases result with
   | error error =>
-    have rejected : ExecExpr resolved.program (List.range resolved.program.size) state call (.error error state) :=
+    have rejected : ExecExpr resolved.program (List.range resolved.program.size) state call (.error (frame.declaration.bindingError error) state) :=
       RootCall.checked_invocation_expr checked callee arguments binding closure.cell found evaluated bound
         (.error error state) (by intro assigned impossible; cases impossible)
     exact ⟨_, _, site, .exec (code := .assignExpr destination call) (.assignExpr rejected),

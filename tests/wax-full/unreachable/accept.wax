@@ -1,0 +1,38 @@
+tag c();
+fn p1() -> f32 { do f32 { unreachable; 0; } }
+fn p3() -> (i32, f32) { do () -> (i32, f32) { unreachable; 0; } }
+fn p5() -> (i32, f32) { do () -> (i32, f32) { unreachable; 1; 2; } }
+fn p6() -> f32 { do f32 { unreachable; 0; unreachable; 1; } }
+fn p7() -> f32 { do f32 { unreachable; } }
+fn p11(c: i32) -> f32 { if c => f32 { unreachable; 0; } else { 1; } }
+fn p12() -> f32 { unreachable; 0; }
+fn p13() -> i32 { let x = do { unreachable; 0.5; }; 1; }
+fn p14() -> f32 { do f32 { 1; unreachable; 0; } }
+fn p15() -> f32 { do f32 { unreachable; 5000000000; } }
+fn p18() -> f32 { do f32 { throw c(); } }
+fn p19(x: f32) -> (i32, f32) { do () -> (i32, f32) { unreachable; x; } }
+fn p21() -> f32 { do f32 { unreachable; 0; _ = _; } }
+fn p24() -> f32 { 'l: do f32 { unreachable; br 'l 0; } }
+fn p25() -> f32 { loop f32 { unreachable; 0; } }
+fn s1() -> f32 { do f32 { unreachable; 0; do { unreachable; }; } }
+fn s2() -> f32 { do f32 { unreachable; 0; throw c(); } }
+fn s3() -> f32 { do f32 { unreachable; 0; return 1.5 as f32; } }
+fn s4() -> i32 { 1; unreachable; _ = _; 2; }
+fn s5() -> f32 { do f32 { 1.5; do { unreachable; }; } }
+fn s6() -> f32 { do f32 { unreachable; 0; 'l: do { br 'l; }; } }
+fn s7(c: i32) -> f32 { do f32 { unreachable; 0; if c { unreachable; } } }
+fn s8() -> f32 { do f32 { unreachable; 0; nop; } }
+fn s9() -> (f32, f32) { do () -> (f32, f32) { unreachable; 0; unreachable; 1; 2; } }
+fn s10() -> f32 { do f32 { unreachable; 0; let z: i32 = _; } }
+fn r_a() -> f32 { unreachable; 0; do { unreachable; }; }
+fn r_b() -> f32 { unreachable; 0; loop { unreachable; }; }
+fn r_c(k: i32) -> f32 { unreachable; 0; if k { unreachable; } else { unreachable; }; }
+fn r_d() -> (i32, f32) { unreachable; 0; do { unreachable; }; }
+fn r_f() -> f32 { 1.5; do { return 2.5 as f32; }; }
+fn r_h() -> f32 { unreachable; do { unreachable; }; }
+fn r_i() -> (i32, f32) { unreachable; do { unreachable; }; }
+fn r_j() -> f32 { throw c(); 0; 'l: do { br 'l; }; }
+fn r_n() -> f32 { throw c(); 'l: do { br 'l; }; }
+fn ifeq(k: i32) -> f64 { let a = if k { unreachable; 1.5; } else { 2.5; }; a; }
+fn flex(k: i32, y: f32) -> f32 { let a = if k { unreachable; 1; } else { y; }; a; }
+fn brdead(k: i32) -> f64 { let a = 'l: do { if k { br 'l 2.5; } unreachable; 1; }; a; }

@@ -39,12 +39,12 @@ private def program (bad : Bool) : Program :=
   let later : List Parameter := if bad then [⟨localName "later", some (note (int 3) (int 3))⟩] else []
   #[
     ⟨{ positional := [⟨marker, none⟩, ⟨result, none⟩] }, [], [⟨events, events⟩],
-      .seq (append events (read marker)) (ret (read result))⟩,
+      .seq (append events (read marker)) (ret (read result)), none, false⟩,
     ⟨{ positional := [⟨seed, none⟩] }, [inner], [⟨record, record⟩],
-      .seq (.define inner 2) (ret (read inner))⟩,
+      .seq (.define inner 2) (ret (read inner)), none, false⟩,
     ⟨{ positional := [⟨xs, some (note (read seed) (.list .empty))⟩],
         keywordOnly := ⟨stamp, some second⟩ :: later },
-      [], [], .seq (append xs (read stamp)) (ret (read xs))⟩
+      [], [], .seq (append xs (read stamp)) (ret (read xs)), none, false⟩
   ]
 
 private def setup : List Body :=
@@ -108,7 +108,7 @@ private def hasEvents (state : Lists.State) (expected : List Int) : Bool :=
     [("x", .atom (int 1)), ("x", .atom (int 2))] none none
   let default := Lowering.Expr.logical .or (.atom (int 1)) invalid
   let declarations : Program := #[⟨{ positional := [⟨xs, some default⟩] },
-    [], [], ret (int 0)⟩]
+    [], [], ret (int 0), none, false⟩]
   match runChecked declarations (.total (.atomic .pass)) with
   | .error (.duplicateExplicitKeyword "x") => true
   | _ => false
@@ -119,8 +119,8 @@ private def hasEvents (state : Lists.State) (expected : List Int) : Bool :=
   let inner := localName "inner"
   let default := Lowering.Expr.callPos (.atom (read maker)) []
   let declarations : Program := #[
-    ⟨{}, [inner], [⟨maker, maker⟩], .seq (.define inner 1) (ret (read inner))⟩,
-    ⟨{ positional := [⟨xs, some default⟩] }, [], [], ret (read xs)⟩]
+    ⟨{}, [inner], [⟨maker, maker⟩], .seq (.define inner 1) (ret (read inner)), none, false⟩,
+    ⟨{ positional := [⟨xs, some default⟩] }, [], [], ret (read xs), none, false⟩]
   let code := Body.seq (.define maker 0) (.call none (read maker) {})
   match runChecked declarations code (({} : Lists.State).allocateSlot maker) with
   | .ok (.error (.recursiveCall 0) _) => true

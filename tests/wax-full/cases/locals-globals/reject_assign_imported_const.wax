@@ -1,0 +1,4 @@
+// An imported immutable global cannot be assigned.
+import "env" { const c: i32; }
+#[export = "f"]
+fn f() { c = 1; }

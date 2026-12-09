@@ -1,0 +1,174 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -410,6 +410,11 @@
+      if ids (Solver.get_assertions g_solver) <> ids (before @ queued)
+      then reject "installed BindLet order/identity");
+   EnumeratorCapture.added g_solver "bind-let" queued;
++  (if EnumeratorCapture.returning () then
++    match final_state.guard_bindings with
++    | Some (constructed, installed) when EnumeratorCapture.same installed queued ->
++      EnumeratorCapture.bind_let_source g_solver constructed installed
++    | _ -> EnumeratorCapture.fail "return constructed/installed BindLet provenance");
+   let return_bindings = Option.get final_state.ret_bindings in
+   Solver.add g_solver return_bindings;
+   EnumeratorCapture.added g_solver "return" return_bindings;
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -787,14 +787,15 @@
+   type sample = { owner : Model.model; queue : Expr.expr list; mutable reads : (Expr.expr * Expr.expr) list;
+                   mutable extractor_return : (Expr.expr * Expr.expr) option;
+                   mutable projection_reads : (Expr.expr * Expr.expr) list;
+-                  mutable projection : (Expr.expr * string) option }
++                  mutable projection : (Expr.expr * string) option; mutable return_guard : Expr.expr option }
+   type observation = { queue : Expr.expr list; evaluated : Expr.expr; returned : Expr.expr;
+                        number : string; checked : int; payloads : int; read_count : int;
+                        completed : int; block_input : Expr.expr; block : Expr.expr }
+   type state = { solver : Solver.solver; function_key : int; mutable batches : roots list;
+                  mutable source : return_source option; mutable track : (Expr.expr * Expr.expr * Expr.expr) list;
+                  mutable sample : sample option; mutable models : observation list;
+-                 mutable checkpoint : Model.model option; mutable projected : string list }
++                 mutable checkpoint : Model.model option; mutable projected : string list;
++                 mutable raw_bindings : Expr.expr list option; mutable returns : string list }
+   let state : state option ref = ref None
+   let original s = List.concat_map (fun r -> r.observed) s.batches
+   let blocks s = List.rev_map (fun r -> r.block) s.models
+@@ -812,7 +813,7 @@
+       let initial = Solver.get_assertions solver in
+       state := Some {solver; function_key = symbol_to_int fn;
+         batches = [{role="initial";input=initial;observed=initial}];
+-        source=None; track=[]; sample=None; models=[]; checkpoint=None; projected=[]}
++        source=None; track=[]; sample=None; models=[]; checkpoint=None; projected=[]; raw_bindings=None; returns=[]}
+     end
+   let added solver role input =
+     if enabled () then begin
+@@ -826,6 +827,17 @@
+       let actual = check_snapshot solver (previous @ input) in
+       s.batches <- s.batches @ [{role;input;observed=drop (List.length previous) actual}]
+     end
++  let returning () = Sys.getenv_opt "SILMARIL_BMC_RETURN_V1" <> None
++  let bind_let_source solver original_bindings queued =
++    if returning () then begin
++      let s = get solver in
++      match List.filter (fun b -> b.role = "bind-let") s.batches with
++      | [b] ->
++        require (s.raw_bindings = None && same b.input queued && same b.observed queued &&
++          List.length original_bindings = List.length queued) "return BindLet source/installation inventory";
++        s.raw_bindings <- Some original_bindings
++      | _ -> fail "missing return BindLet batch"
++    end
+   let note_checkpoint solver model =
+     if enabled () && probing () then (get solver).checkpoint <- Some model
+   let return_source expr constructed simplified =
+@@ -864,7 +876,7 @@
+       require (s.sample = None && List.length s.models < 32) "model count or overlapping extraction";
+       let queue = check_snapshot solver (original s @ blocks s) in
+       require (List.length queue < 4096) "assertion count";
+-      s.sample <- Some {owner=model;queue;reads=[];extractor_return=None;projection_reads=[];projection=None}
++      s.sample <- Some {owner=model;queue;reads=[];extractor_return=None;projection_reads=[];projection=None;return_guard=None}
+     end
+   let active model = match !state with
+     | Some {sample=Some m;_} when m.owner == model -> m
+@@ -928,6 +940,69 @@
+       reject_mutation "model assertion or tracked payload at validation index 1 is not true"
+         (fun () -> validate model [implication;payload]);
+     end
++  let capture_return s (m : sample) model ret returned =
++    let open MemoryAssertionCapture in
++    let r = get_source s in
++    let raw = match s.raw_bindings with Some es -> es | None -> fail "return missing BindLet construction" in
++    let rows = match !installed_slice with Some c -> c.rows | None -> fail "return missing Common rows" in
++    let event,primitive = match List.filter (fun (i,_,_,_,_,_,_) -> i=5) rows with
++      | [(_,_,"read",e,_,_,p)] -> e,p | _ -> fail "return primitive row 5" in
++    let role_of role n =
++      let rec go pos = function
++        | [] -> fail "return selected batch missing"
++        | b::bs -> if b.role = role then pos+n,List.nth b.observed n
++            else go (pos + List.length b.observed) bs in
++      let slot,e = go 0 s.batches in
++      require (Expr.equal e (List.nth m.queue slot)) "return selected pre-block slot AST identity";
++      slot,e in
++    let equation e = match FuncDecl.get_decl_kind (Expr.get_func_decl e), Expr.get_args e with
++      | Z3enums.OP_EQ,[lhs;rhs] -> lhs,rhs | _ -> fail "return equation syntax" in
++    let data_slot,data = role_of "bind-let" 7 in
++    let input,source = equation data in
++    require (Expr.equal source primitive) "return converter load operand identity";
++    let _,binding = role_of "return" 1 in
++    let lhs,rhs = equation binding in
++    require (Expr.equal lhs r.expr && Expr.equal lhs ret && Expr.equal binding (List.nth r.simplified 1))
++      "installed return LHS identity";
++    let _,trivial = role_of "return" 0 in
++    require (Boolean.is_true trivial) "return first installed binding shape";
++    let guard = match m.return_guard with Some g -> g | None -> fail "missing actual projected return guard" in
++    let eval e = projection_eval model e in
++    require (same (Expr.get_args guard) [event] && Boolean.is_true (eval guard)) "return guard endpoint identity/activity";
++    let result = eval primitive in
++    require (Expr.equal result returned) "return primitive value readout";
++    let _,_,term,tables = ast_table () in
++    let num = string_of_int in
++    let row role local constructed =
++      let slot,installed = role_of role local in
++      require (Boolean.is_true (eval installed)) "return selected installed root is not true";
++      tack role ([num local;num slot;term constructed;term installed]) in
++    let setup = List.map (fun i -> row "impl" i (snd (role_of "impl" i))) [2;18] in
++    let binds = List.init 8 (fun i -> row "bind-let" i (List.nth raw i)) in
++    let returns = List.mapi (fun i e -> row "return" i e) r.constructed in
++    require (List.length returns = 2 && data_slot > 18) "return slice profile";
++    let roots = primitive :: r.expr :: List.map (fun i -> snd (role_of "impl" i)) [2;18] @
++      List.init 8 (fun i -> snd (role_of "bind-let" i)) @ r.simplified in
++    let seen = Hashtbl.create 64 in
++    let rec leaves e =
++      if AST.get_ast_kind (Expr.ast_of_expr e) <> Z3enums.APP_AST then [] else
++      let d = Expr.get_func_decl e in
++      let k = FuncDecl.get_decl_kind d in
++      let args = Expr.get_args e in
++      if args = [] && k = Z3enums.OP_UNINTERPRETED && not (Hashtbl.mem seen (ast_id e)) then begin
++        Hashtbl.add seen (ast_id e) ();
++        (match Model.eval model e false with
++         | Some v when not (Expr.equal e v) ->
++           ignore (eval e); [packed Fun.id [term e;term v]]
++         | _ -> [])
++      end else List.concat_map leaves args in
++    let values = List.concat_map leaves roots in
++    let fields = [num (List.length s.models);
++      tack "operands" (List.map term [ret;primitive;input;rhs;guard;result;returned]);
++      tack "slots" [packed Fun.id (setup @ binds @ returns)];
++      tack "constants" [packed Fun.id values]] in
++    let form = tack "execution" (fields @ tables ()) in
++    s.returns <- form :: s.returns
+   let finish_model solver model ret returned block_input block =
+     if enabled () then begin
+       let s = get solver in
+@@ -937,6 +1012,7 @@
+       require (Expr.equal ret expr && Expr.equal (get_source s).expr expr && Expr.equal evaluated returned)
+         "return source/evaluation/execution identity";
+       let number = signed_result evaluated in
++      if returning () then capture_return s m model ret returned;
+       let checks = m.queue @ List.map (fun (p,_,_) -> p) s.track in
+       (* Take all no-completion checks before the first completing evaluation. *)
+       let plain = List.map (true_value model) checks in
+@@ -1036,6 +1112,14 @@
+          require (String.length wire <= 256 * 1024) "projected receipt size";
+          let f = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
+          Fun.protect ~finally:(fun () -> close_out f) (fun () -> output_string f wire));
++      (match Sys.getenv_opt "SILMARIL_BMC_RETURN_V1" with None -> () | Some path ->
++        require (projecting () && List.length s.returns = List.length s.models) "return projection/iteration inventory";
++        let wire = String.concat "\n" ("(return-v1" :: "(stage generic-model-before-block)" ::
++          "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)" :: tack "function-key" [num s.function_key] ::
++          List.rev s.returns @ [")\n"]) in
++        require (String.length wire <= 128 * 1024) "return receipt size";
++        let f = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++        Fun.protect ~finally:(fun () -> close_out f) (fun () -> output_string f wire));
+       state := None
+     end
+ end
+@@ -3220,6 +3304,10 @@
+         require (t = t' && k = k' && Expr.equal base (get "base") && Expr.equal value (get "payload")) reason) actual in
+     require (Expr.equal (snd (List.assoc "primitive" (List.assoc 5 read_fields))) execution.ret)
+       "same-model primitive row 5 and execution return value";
++    if returning () then begin
++      let (_,_,_,_,_,_,_,guard,_) = List.find (fun (i,_,_,_,_,_,_,_,_) -> i = 5) active in
++      (EnumeratorCapture.active model).return_guard <- Some guard
++    end;
+     compare_actions "pre-projection actions" active (List.map fst action_events);
+     compare_actions "projected actions" ordinary execution.preexec.actions;
+     let threads = List.sort_uniq compare (List.map (fun (_,t,_,_,_,_,_,_,_) -> t) ordinary) in

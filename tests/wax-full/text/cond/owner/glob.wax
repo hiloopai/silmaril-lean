@@ -1,0 +1,6 @@
+#[if(p)]
+{ const g: i64 = 1; }
+#[else]
+{ const g: i32 = 1; }
+#[export = "f"]
+fn f() { let x = g + 1; }

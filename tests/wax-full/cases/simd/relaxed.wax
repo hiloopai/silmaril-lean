@@ -1,0 +1,12 @@
+// Relaxed SIMD: madd, swizzle, laneselect, min and truncation.
+#[export = "madd"]
+fn madd(a: v128, b: v128, c: v128) -> v128 { a.relaxed_madd_f32x4(b, c); }
+
+#[export = "rswz"]
+fn rswz(a: v128, b: v128) -> v128 { a.relaxed_swizzle_i8x16(b); }
+
+#[export = "rsel"]
+fn rsel(a: v128, b: v128, m: v128) -> v128 { a.relaxed_laneselect_i32x4(b, m); }
+
+#[export = "rmin"]
+fn rmin(a: v128, b: v128) -> v128 { a.relaxed_min_f64x2(b).relaxed_trunc_f64x2_s_zero_i32x4(); }

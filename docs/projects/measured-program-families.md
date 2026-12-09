@@ -34,6 +34,10 @@ A TM2 instantiation can use Mathlib's `Turing.initList` and
 and require `step final = none` at that endpoint. This counts transitions
 into the terminal configuration. [Adapter](../../Silmaril/Computability/MeasuredFamily/StepMachine/Thms.lean) · [Mathlib TM2](https://github.com/leanprover/downstream-lean4/blob/569134c2fc750d92baa85d50cd925a7e20a93dd2/mathlib4/Mathlib/Computability/TuringMachine/Computable.lean)
 
+For checked fuel initialization and bounded simulation of fixed finite TM2
+programs on canonical binary and unary Nat inputs, see
+[Uniform halting clocks](uniform-halting-clocks.md).
+
 The checked cost bounds concern the abstract model's primitive transitions.
 Standard `P` and `EXPTIME` upper bounds for an encoded language require
 a fixed input encoding with efficient validation or decoding, a uniform

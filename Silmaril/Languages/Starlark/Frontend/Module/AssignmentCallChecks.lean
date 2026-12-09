@@ -41,7 +41,7 @@ private def resolvedBranch : Bool := Id.run do
 
 private def integersAfterFailure : Option (List Int) :=
   match runUtf8 assignmentFailure.toUTF8 with
-  | .ok (.error (.runtime (.missingArguments ["a"])) state) =>
+  | .ok (.error (.runtime (.namedMissingArguments _ ["a"])) state) =>
     some (state.heap.toList.filterMap fun cell =>
       match cell.contents with
       | .binding (some (.scalar (.int value))) => some value

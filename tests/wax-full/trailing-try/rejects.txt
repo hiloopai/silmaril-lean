@@ -1,0 +1,29 @@
+fn r01(k: i32) -> f32 { try { do { 1; } } catch [] }
+fn r02(k: i32) -> f32 { try { if k { 1; } else { 2; } } catch [] }
+fn r03() -> f32 { try f32 { do { 1; } } catch [] }
+fn r04() -> f32 { let y: f32 = try { do { 1; } } catch []; y; }
+fn r05(k: i32) -> f32 { 'l: try { 'j: do { if k { br 'j 1; } 2; } } catch [] }
+fn r06() -> f32 { try { do { 1; } } catch { _ => { 2.5 as f32; } } }
+fn r07(k: i32) -> f32 { try { if k { 1; } else { 2; } } catch { _ => { 2.5 as f32; } } }
+fn r08() -> f32 { try f32 { do { 1; } } catch { _ => { 2.5 as f32; } } }
+fn r09() -> f32 { let y: f32 = try { do { 1; } } catch { _ => { 2.5 as f32; } }; y; }
+fn r10() -> f32 { try { throw c(); } catch { _ => { do { 1; } } } }
+fn r11() -> f32 { try_legacy { do { 1; } } catch { _ => { 2.5 as f32; } } }
+fn r12(k: i32) -> f32 { try_legacy { if k { 1; } else { 2; } } catch { _ => { 2.5 as f32; } } }
+fn r13() -> f32 { try_legacy f32 { do { 1; } } catch { _ => { 2.5 as f32; } } }
+fn r14() -> f32 { let y: f32 = try_legacy { do { 1; } } catch { _ => { 2.5 as f32; } }; y; }
+fn r15() -> f32 { try_legacy { throw c(); } catch { _ => { do { 1; } } } }
+fn r16(k: i32) -> f32 { 'l: try_legacy { if k { br 'l 1; } do { 1; } } catch { _ => { 2.5 as f32; } } }
+fn r17() -> f32 { do f32 { try { 1; } catch [] } }
+fn r18() -> f32 { do f32 { do { 1; } } }
+fn r19() -> (i32, i32) { do { unreachable; } }
+fn r20() -> i32 { try () -> (i32, i32) { 1; 2; } catch [] }
+fn r21() -> i32 { let x: i32 = try_legacy () -> () { } catch { _ => { } }; x; }
+fn r22(k: i32) -> f32 { try { do { unreachable; } } catch [] }
+fn r23() -> f32 { try { throw p(1.5 as f32); } catch { p => { let y = _; do { 1; } } } }
+fn r24() -> f32 { try_legacy { throw p(1.5 as f32); } catch { p => { let y = _; do { 1; } } } }
+fn r25() -> f32 { try { unreachable; do { 1; } } catch [] }
+fn r26() -> f32 { try { throw c(); } catch { _ => { unreachable; do { 1; } } } }
+fn r27() -> f32 { try_legacy { unreachable; do { 1; } } catch { _ => { 2.5 as f32; } } }
+fn r28() -> f32 { try { throw p(1.5 as f32); } catch { p => { do { 1; } } } }
+fn r29() -> f32 { try { 1; do { 2.5 as f32; } } catch [] }

@@ -1,0 +1,85 @@
+// Memory-lane fixture: every memory, table and segment used is at a nonzero
+// index, so a lowering that renumbered or swapped them would change the bytes.
+memory m0: i32 [1];
+memory m1: i32 [1];
+memory m64: i64 [1];
+memory sm: i32 [1, 1] shared;
+table t0: &?func [4];
+table t1: &?func [4];
+table t64: i64 &?func [4];
+data d0 = "ab";
+data d1 = "cd";
+elem e0: &?func = [];
+elem e1: &?func = [];
+
+fn ld8u(p: i32) -> i32 { m1.load8(p, offset: 7) as i32_u; }
+fn ld8s64(p: i32) -> i64 { m1.load8(p) as i64_s; }
+fn ld16s(p: i32) -> i32 { m1.load16(p, align: 1) as i32_s; }
+fn ld32u64(p: i32) -> i64 { m1.load32(p) as i64_u; }
+fn ld32(p: i32) -> i32 { m1.load32(p, offset: 1_000); }
+fn ld64(q: i64) -> i64 { m64.load64(q, offset: 0x1_0000); }
+fn ldf32(p: i32) -> f32 { m1.loadf32(p, align: 2); }
+fn ldf64(q: i64) -> f64 { m64.loadf64(q, offset: 8, align: 4); }
+fn st(p: i32, v: i32, w: i64) {
+  m1.store8(p, v, offset: 3);
+  m1.store16(p, w, offset: 4, align: 1);
+  m1.store32(p, w);
+  m1.store32(p, v);
+  m1.store64(p, w);
+  m1.store8(p, 5000000000);
+  m1.store16(p, 1);
+}
+fn stf(q: i64, x: f32, y: f64) { m64.storef32(q, x); m64.storef64(q, y, offset: 4294967296); }
+fn mgmt(p: i32, q: i64) -> i32 {
+  m1.fill(p, 7, 3);
+  m1.copy(m0, p, 1, 2);
+  m64.copy(m0, q, 1, 2);
+  m0.copy(m64, p, q, 2);
+  m1.copy(p, 1, 2);
+  m1.init(d1, p, 0, 1);
+  d1.drop();
+  m1.grow(1);
+}
+fn msz() -> i64 { m64.size(); }
+fn tbl(i: i32, j: i64, r: &?func) -> &?func {
+  t1.fill(i, r, 2);
+  t1.copy(t0, i, 0, 1);
+  t64.copy(t0, j, 0, 1);
+  t1.copy(i, 0, 1);
+  t1.init(e1, i, 0, 0);
+  e1.drop();
+  t1[i] = r;
+  t64[j];
+}
+fn tgrow(r: &?func) -> i32 { t1.grow(r, 1); }
+fn tsz() -> i64 { t64.size(); }
+fn at(p: i32, v: i32, w: i64) -> i64 {
+  sm.atomic_store8(p, v);
+  sm.atomic_store32(p, w, offset: 4);
+  sm.atomic_store64(p, w);
+  sm.atomic_store16(p, 1);
+  atomic::fence();
+  sm.atomic_rmw_cmpxchg8(p, w, 3);
+}
+fn at_wait(p: i32) -> i32 { sm.atomic_wait32(p, 0, 1); }
+fn at_wait64(p: i32, e: i64) -> i32 { sm.atomic_wait64(p, e, -1); }
+fn at_notify(p: i32) -> i32 { sm.atomic_notify(p, 1, offset: 8, align: 4); }
+fn at_ld16(p: i32) -> i64 { sm.atomic_load16(p) as i64_u; }
+fn at_ld8(p: i32) -> i32 { sm.atomic_load8(p) as i32_u; }
+fn at_ld32(p: i32) -> i64 { sm.atomic_load32(p) as i64_u; }
+fn at_ld64(p: i32) -> i64 { sm.atomic_load64(p, offset: 8, align: 8); }
+fn at_add(p: i32, v: i32) -> i32 { sm.atomic_rmw_add32(p, v); }
+fn at_or(p: i32, w: i64) -> i64 { sm.atomic_rmw_or64(p, w); }
+fn at_xchg(p: i32, v: i32) -> i32 { sm.atomic_rmw_xchg16(p, v); }
+fn at_cx(p: i32, e: i32, r: i32) -> i32 { sm.atomic_rmw_cmpxchg32(p, e, r); }
+fn simd(p: i32, v: v128) -> v128 {
+  m1.storev128(p, v, offset: 16);
+  m1.store16_lane(p, v, lane: 7, align: 1);
+  m1.load32_lane(p, v, lane: 3, offset: 4);
+}
+fn simd_ld(p: i32) -> v128 { m1.load8x8_s(p); }
+fn simd_splat(q: i64) -> v128 { m64.load64_splat(q, offset: 8); }
+fn simd_zero(p: i32) -> v128 { m1.load32_zero(p); }
+fn simd_lane64(q: i64, v: v128) { m64.store64_lane(q, v, lane: 1); }
+fn simd_splat16(p: i32) -> v128 { m1.load16_splat(p, align: 1); }
+fn shadow(m1: i32) -> i32 { m0.load32(m1); }

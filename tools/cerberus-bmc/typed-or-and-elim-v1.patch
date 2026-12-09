@@ -1,0 +1,97 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index ed80e5c7..3bde89db 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -431,7 +431,7 @@ module TypedOrCapture = struct
+     require (List.length queue = 1316 && same queue live tracker (tracker_operand live)) "pre-check identity";
+     {path; queue; tracker}
+
+-  let complete project_asserted p solver proof =
++  let complete project_asserted project_and_elim p solver proof =
+     let live = Solver.get_assertions solver in
+     require (same p.queue live p.tracker (tracker_operand live)) "post-check identity";
+     (* Internal fault controls. Neither touches the original solver. *)
+@@ -450,6 +450,7 @@ module TypedOrCapture = struct
+     let tracker_found = ref false and wrapper_found = ref false in
+     let proof_sort = Expr.get_sort proof in
+     let proof_nodes = ref 0 and asserted = ref [] in
++    let proof_refs = Hashtbl.create 2048 and edge = ref None in
+     let rec walk e =
+       let ast = Expr.ast_of_expr e in
+       let id = AST.get_id ast in
+@@ -460,7 +461,21 @@ module TypedOrCapture = struct
+             let children = Expr.get_args e in
+             if Sort.equal (Expr.get_sort e) proof_sort then begin
+               let node = !proof_nodes in incr proof_nodes;
++              if project_and_elim then Hashtbl.add proof_refs id (node,e);
+               (match FuncDecl.get_decl_kind (Expr.get_func_decl e), children with
++               | Z3enums.OP_PR_AND_ELIM, [parent;conclusion] when project_and_elim &&
++                     Stdlib.Option.is_none !edge &&
++                     Sort.equal (Expr.get_sort parent) proof_sort &&
++                     FuncDecl.get_decl_kind (Expr.get_func_decl parent) = Z3enums.OP_PR_ASSERTED ->
++                   let q = match Expr.get_args parent with
++                     | [q] when Boolean.is_bool q &&
++                         FuncDecl.get_decl_kind (Expr.get_func_decl q) = Z3enums.OP_AND -> q
++                     | _ -> fail "rooted and-elim parent is not an asserted conjunction" in
++                   let rec operand k = function
++                     | [] -> fail "and-elim conclusion is not an actual conjunct"
++                     | x::xs -> if Expr.equal x conclusion then k else operand (k+1) xs in
++                   require (Boolean.is_bool conclusion) "and-elim conclusion is not Boolean";
++                   edge := Some (node,parent,q,conclusion,operand 0 (Expr.get_args q))
+                | Z3enums.OP_PR_ASSERTED, [x] ->
+                    let source = if Expr.equal x p.tracker then begin
+                        tracker_found := true; "(tracker)"
+@@ -489,13 +504,28 @@ module TypedOrCapture = struct
+       Some (sprintf "(typed-or-asserted-v1\n(proof-nodes %d)\n(asserted\n%s))\n"
+         !proof_nodes (String.concat "\n" rows))
+     end else None in
++    let derived = if project_and_elim then begin
++      let node,parent,q,conclusion,operand = match !edge with
++        | Some e -> e | None -> fail "no and-elim with an asserted conjunction parent" in
++      let parent_ref = match Hashtbl.find_opt proof_refs (AST.get_id (Expr.ast_of_expr parent)) with
++        | Some (k,x) when Expr.equal x parent -> k
++        | _ -> fail "and-elim parent has no local proof reference" in
++      require (List.exists (fun (k,x,_) -> k = parent_ref && Expr.equal x q) !asserted)
++        "and-elim parent is not an exported asserted proof node";
++      Some (sprintf "(typed-or-and-elim-v1\n(node %d and-elim (premises %d) (parent-conclusion %d) (conclusion %d) (operand %d)))\n"
++        node parent_ref (resolve q) (resolve conclusion) operand)
++    end else None in
+     write (p.path ^ ".bundle") (fun out ->
+-      (match projection with
+-       | None -> fprintf out "typed-or-proof-bundle-v1 %d %d\n" (String.length dag) (String.length proof)
+-       | Some text -> fprintf out "typed-or-proof-bundle-v2 %d %d %d\n" (String.length dag)
+-           (String.length proof) (String.length text));
++      (match projection, derived with
++       | None, None -> fprintf out "typed-or-proof-bundle-v1 %d %d\n" (String.length dag) (String.length proof)
++       | Some text, None -> fprintf out "typed-or-proof-bundle-v2 %d %d %d\n" (String.length dag)
++           (String.length proof) (String.length text)
++       | Some text, Some step -> fprintf out "typed-or-proof-bundle-v3 %d %d %d %d\n" (String.length dag)
++           (String.length proof) (String.length text) (String.length step)
++       | None, Some _ -> fail "and-elim missing asserted projection");
+       output_string out dag; output_string out proof;
+-      Stdlib.Option.iter (output_string out) projection)
++      Stdlib.Option.iter (output_string out) projection;
++      Stdlib.Option.iter (output_string out) derived)
+ end
+
+ let bmc_file (file              : unit typed_file)
+@@ -644,6 +674,10 @@ let bmc_file (file              : unit typed_file)
+       | None -> false
+       | Some "1" when bundle -> true
+       | Some _ -> failwith "typed asserted projection requires proof co-capture" in
++    let project_and_elim = match Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_AND_ELIM" with
++      | None -> false
++      | Some "1" when project_asserted -> true
++      | Some _ -> failwith "typed and-elim projection requires asserted proof co-capture" in
+     let pending = ref None in
+     let checked_wire = match dag_wire, restored_wire with
+       | Some path, None when Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" = None &&
+@@ -1060,7 +1094,7 @@ let bmc_file (file              : unit typed_file)
+             (* First solver API call after this very check. No retry or solver translation. *)
+             let proof = match Solver.get_proof g_solver with
+               | Some proof -> proof | None -> failwith "no proof from the original later check" in
+-            TypedOrCapture.complete project_asserted p g_solver proof) !pending;
++            TypedOrCapture.complete project_asserted project_and_elim p g_solver proof) !pending;
+           print_endline "No errors found. :)";
+           assert (is_some ret_value);
+           (* TODO: there could be multiple return values ... *)

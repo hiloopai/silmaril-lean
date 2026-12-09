@@ -34,9 +34,9 @@ private def assign (binding : Binding) (value : Lowering.Expr) : Body := .assign
 
 private def program : Program := #[
   ⟨{ positional := [⟨marker, none⟩, ⟨result, none⟩] }, [], [⟨events, events⟩],
-    .seq (append events (read marker)) (.returnExpr (.atom (read result)))⟩,
+    .seq (append events (read marker)) (.returnExpr (.atom (read result))), none, false⟩,
   ⟨{}, [], [⟨events, events⟩, ⟨target, target⟩],
-    .seq (append events (int 3)) (.seq (append target (int 77)) (.returnExpr (integer (-1))))⟩]
+    .seq (append events (int 3)) (.seq (append target (int 77)) (.returnExpr (integer (-1)))), none, false⟩]
 
 private def note (n : Int) (value : Lowering.Expr) : Lowering.Expr :=
   .callPos (.atom (read (global "note"))) [integer n, value]
@@ -261,5 +261,55 @@ private def addIndex (subscript rhs : Lowering.Expr) : Body :=
   | .ok (.error (.runtime (.builtinType .len (.scalar (.int 9)))) state) =>
     state.heap.any fun entry => decide (some entry = listCell [100])
   | _ => false
+
+-- Plain byte stores (including empty and malformed payloads) classify only
+-- after all three effects. Direct and both staged paths keep the same heap,
+-- original aliases, caller scratch, report sink, and duplicate guards.
+#guard
+  let scratch := Comprehensions.expressionSlot
+  let seed := Lists.Value.bytes #[0, 255]
+  let prepare := fun (s : State) => ({s with iterators := [99, 99], reports := some #[#[255]]} : State).write scratch seed
+  let bad := Lists.Error.builtinType .len (.scalar (.int 9))
+  let failAt := fun n => Lowering.Expr.callPos (.atom (.builtin .len)) [note n (integer 9)]
+  let check := fun octets rhs recv index want trace =>
+    let initial := Lowering.Expr.atom (.bytes octets)
+    let staged := Comprehensions.setIndexCode (.plain recv) (.plain index) (.plain rhs)
+    let same := fun (state : State) => observed {state with iterators := [99]} trace && decide (
+      state.iterators = [99, 99] ∧ state.reports = some #[#[255]] ∧
+      (state.bindingValue alias).toOption = some (.bytes octets) ∧
+      (state.bindingValue target).toOption = some (.bytes octets) ∧
+      (state.bindingValue scratch).toOption = some seed)
+    match execute initial (followedByEffect (.setIndexExpr recv index rhs)) prepare,
+        execute initial (followedByEffect (staged Comprehensions.directStages)) prepare,
+        execute initial (followedByEffect (staged (Comprehensions.loweredStages 5))) prepare with
+    | .ok (.error e a), .ok (.error f b), .ok (.error g c) =>
+      e == want && f == want && g == want && a.heap == b.heap && b.heap == c.heap &&
+        same a && same b && same c && decide (a.slots target = c.slots target)
+    | _, _, _ => false
+  let recv := note 2 (.atom (read alias))
+  let rhs := note 1 (.atom (.bytes #[128]))
+  let key := note 3 (integer 2147483648)
+  check #[] rhs recv key .bytesAssignmentTarget [1,2,3] &&
+    check #[0,255] rhs recv (note 3 (.list [])) .bytesAssignmentTarget [1,2,3] &&
+    check #[255] (failAt 1) recv key bad [1] &&
+    check #[255] rhs (failAt 2) key bad [1,2] &&
+    check #[255] rhs recv (failAt 3) bad [1,2,3]
+
+-- Both augmentation paths still read before the RHS. Their existing
+-- arithmetic refusal is not reclassified as a plain-store error.
+#guard
+  let initial := Lowering.Expr.atom (.bytes #[255])
+  let recv := note 1 (.atom (read alias))
+  let key := note 2 (integer 0)
+  let rhs := note 3 (integer 1)
+  let legacy := Comprehensions.addIndexCode (.plain recv) (.plain key) (.plain rhs)
+  match execute initial (.addIndexExpr recv key rhs),
+      execute initial (legacy (Comprehensions.loweredStages 5)) with
+  | .ok (.error (.integerAddType (.bytes #[255]) (.scalar (.int 1))) a),
+    .ok (.error (.integerAddType (.bytes #[255]) (.scalar (.int 1))) b) =>
+    observed a [1,2,3] && observed b [1,2,3] &&
+      (a.bindingValue target).toOption == some (.bytes #[255]) &&
+      (b.bindingValue target).toOption == some (.bytes #[255])
+  | _, _ => false
 
 end Silmaril.Languages.Starlark.Functions

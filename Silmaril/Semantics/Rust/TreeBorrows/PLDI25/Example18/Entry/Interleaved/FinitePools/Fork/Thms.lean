@@ -15,6 +15,12 @@ theorem empty_step_iff {program : OpenCall.Program} {p p' : Pool} {i : Nat} :
     Step program p i [] p' ↔ Concurrent.PoolStep (Scheduled.Step program) p i p' :=
   Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.empty_step_iff
 
+/-- The physical runtime emits at most one child per primitive step. -/
+theorem spawn_singleton {program : OpenCall.Program} {p p' : Pool} {i : Nat}
+    {spawned : List Source.Expr} (step : Step program p i spawned p') (nonempty : spawned ≠ []) :
+    ∃ child, spawned = [child] :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.spawn_singleton step nonempty
+
 theorem fork_selected {program : OpenCall.Program} {p : Pool} {i : Nat} {child parent : Source.Expr}
     (found : p.threads[i]? = some (.inl (seq (.fork child) parent))) :
     Step program p i [child] (replaceAndAppend p i (.inl (seq (.val [.poison]) parent)) p.state [child]) :=

@@ -1,0 +1,12 @@
+// Void, typed, inferred and labelled `do` blocks, including a branch carrying the block's value.
+#[export = "f"]
+fn f(a: i32) -> i32 {
+    do { a = a + 1; }
+    let x = do i32 { a * 2; };
+    let y = do { 7; };
+    let z = 'b: do i32 {
+        _ = br_if 'b (100, a >s 10);
+        a;
+    };
+    x + y + z;
+}

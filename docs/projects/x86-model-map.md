@@ -115,6 +115,22 @@ composes by transitivity of observation inclusion with compatible projections
 and related successors. Prove progress separately: neither an empty behavior
 set nor a no-UB claim alone guarantees a successful step.
 
+## Axiomatic memory checker configurations
+
+The [SC–TSO–XL institution](../../Silmaril/X86/MemoryModel/Lattice/Institution/Thms.lean)
+uses the same axiomatic execution candidates for all three checkers. The lattice functor
+`Checker.toAdmission` sends `SC ≤ TSO ≤ XL` to inclusions of allowed execution sets,
+using [the existing inclusion theorems](../../Silmaril/X86/MemoryModel/Lattice/Thms.lean).
+The institution takes the **opposite** of that chain as its signature category. For
+example, the signature arrow `XL → TSO` reduces an admitted TSO execution to the
+same execution admitted by XL, not an arbitrary XL execution to a TSO execution.
+The [admission institution](../../Silmaril/Logic/Institution/Admission/Thms.lean)
+proves the satisfaction and composition laws for these reducts. Its sentences are
+predicates on candidates, not program syntax or litmus verdicts.
+
+Cerberus RC11 is separate follow-on work. This chain assumes no ordering between RC11
+and TSO; such a comparison would first need a justified common candidate domain.
+
 ## State and outcome choices that affect proofs
 
 - **Use the result type that retains the distinction you need.** [`Ext.Outcome`](../../Silmaril/X86/Ext/Machine.lean)

@@ -1,0 +1,8 @@
+// An `if` guard on #[start]: the function becomes the start function under -D debug.
+let counter: i32 = 0;
+
+#[start, if(debug)]
+fn init() { counter = 7; }
+
+#[export = "counter"]
+fn get() -> i32 { counter; }

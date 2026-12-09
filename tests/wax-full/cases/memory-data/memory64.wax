@@ -1,0 +1,10 @@
+// A memory64 memory: i64 addresses for loads, stores, size, grow, fill and copy.
+memory big: i64 [1, 4];
+#[export = "touch"]
+fn touch(p: i64, v: i32) -> i64 {
+    big.store32(p, v, offset: 4);
+    big.fill(p, 0, 16 as i64);
+    big.copy(p, p + 16, 8 as i64);
+    _ = big.load8(p) as i32_u;
+    big.grow(1 as i64) + big.size();
+}

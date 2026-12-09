@@ -1,0 +1,300 @@
+{
+ "abstract_heap.wax": {
+  "core_bytes": 92,
+  "core_sha256": "c09a3d9f91f2c11b71eccfadff78ca0789ee51e377e1aa38dea351f16a8111e4",
+  "custom": [
+   [
+    "name",
+    "a984faf61755aca2657b4ee19364f1394c39c1e93723566932e690329872df3b"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "arrays.wax": {
+  "core_bytes": 171,
+  "core_sha256": "9ba33d9651c4e7796c6870f905395a9c83161bb8560e9ae8d82ea843f5638ad0",
+  "custom": [
+   [
+    "name",
+    "4c3c2278b6743b0bcc97941b6a245224926c97cbb18c624e2480345f9664b41d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "br_on_cast.wax": {
+  "core_bytes": 125,
+  "core_sha256": "eab3f2b508fc60c7ab0ca8fa8a1f8edb9bd3b3dd4a7725806818990694cd760b",
+  "custom": [
+   [
+    "name",
+    "db25ec7296f469f58a048d07ace655ced3c8eeffdd86bc256c2ecb2562500dc3"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "extern_any.wax": {
+  "core_bytes": 69,
+  "core_sha256": "bd123ac94d8fc2465b55b2d6923b1e03bf2eeb35904968b4d7a7cdc0da901a26",
+  "custom": [
+   [
+    "name",
+    "6e269e5571529b3733271e6ccfa1ce6d45b4a8296e5de8002a67beadcf769278"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "i31.wax": {
+  "core_bytes": 67,
+  "core_sha256": "c925bf06527c75ffd1f2fc672decbcfb50a153721be899547c1c357ed2b8a1c9",
+  "custom": [
+   [
+    "name",
+    "9cf84b70e38b318fc2a6b8aa83f873c658612624da0955c12f3db9367f4a5d74"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "match_null_first.wax": {
+  "core_bytes": 243,
+  "core_sha256": "7c8dfc5889b5435ced1e312cef8434460e1432a2e3bc89d1638de2e6769fbd6e",
+  "custom": [
+   [
+    "name",
+    "42870e367fff69da5fdc0f8342f3ec9e6a529413bae4e24b26107f421cd9f9ed"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "match_types.wax": {
+  "core_bytes": 131,
+  "core_sha256": "c87dff953b6313a35d5627c8c3fe9ff4086fbb0687f77324461c9626d2e04526",
+  "custom": [
+   [
+    "name",
+    "4a0d58ce562b1806a997867c26ec9b39bb15ed5e20b148ff6dfdcea5f05ce164"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "null_ref.wax": {
+  "core_bytes": 74,
+  "core_sha256": "7f225a53143264d7176f12ef8a68a63a805f3d4a58f9b3c15554b09b21a0c4f2",
+  "custom": [
+   [
+    "name",
+    "48d9d1ff42770766287f5c459036c30893e37bc9915f857351884c91094f4958"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "packed_fields.wax": {
+  "core_bytes": 97,
+  "core_sha256": "08752f41d56196d4230ab8046f0905c7677a19bea26cc5e7b978161a06a4f991",
+  "custom": [
+   [
+    "name",
+    "7ab2f2b3ef18eca4d6ecf4feb41effa8d69de6714628028eb15216752c0813ea"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "rec_group.wax": {
+  "core_bytes": 128,
+  "core_sha256": "ddb3d55c3c309b95f0833ae9f3432d488c41d696cce10f46a660769962d6ce3a",
+  "custom": [
+   [
+    "name",
+    "ab36cb16788b5bbd6c36c5ecb1960e52cbca32887ad7b31a730e3b48614a7014"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "reject_cast_unrelated.wax": {
+  "diagnostic": "This value of type '&func' cannot be cast to the target type.",
+  "exit": 128
+ },
+ "reject_default_non_defaultable.wax": {
+  "diagnostic": "This type has no default value for all its fields.",
+  "exit": 128
+ },
+ "reject_depth_subtype.wax": {
+  "diagnostic": "This type is not a valid subtype of 'base'.",
+  "exit": 128
+ },
+ "reject_dup_alias.wax": {
+  "diagnostic": "A type alias named 'word' is already bound.",
+  "exit": 128
+ },
+ "reject_dup_alias_type.wax": {
+  "diagnostic": "A type named 'word' is already bound.",
+  "exit": 128
+ },
+ "reject_dup_rec_member.wax": {
+  "diagnostic": "A type named 'node' is already bound.",
+  "exit": 128
+ },
+ "reject_dup_type.wax": {
+  "diagnostic": "A type named 'point' is already bound.",
+  "exit": 128
+ },
+ "reject_extend_final.wax": {
+  "diagnostic": "The type 'base' is final and cannot be extended; declare it 'open'.",
+  "exit": 128
+ },
+ "reject_immutable_array.wax": {
+  "diagnostic": "This array is immutable and cannot be assigned.",
+  "exit": 128
+ },
+ "reject_match_nullable_target.wax": {
+  "diagnostic": "Type mismatch: the first type must be a supertype of the second one.",
+  "exit": 128
+ },
+ "reject_nullable_to_nonnull.wax": {
+  "diagnostic": "This expression has type '&?box' but is expected to have type '&box'.",
+  "exit": 128
+ },
+ "reject_packed_no_cast.wax": {
+  "diagnostic": "This expression has type 'i8' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_set_immutable.wax": {
+  "diagnostic": "This field is immutable and cannot be assigned.",
+  "exit": 128
+ },
+ "reject_unrelated_struct.wax": {
+  "diagnostic": "This expression has type '&b' but is expected to have type '&a'.",
+  "exit": 128
+ },
+ "reject_width_subtype.wax": {
+  "diagnostic": "This type is not a valid subtype of 'base'.",
+  "exit": 128
+ },
+ "struct_basic.wax": {
+  "core_bytes": 114,
+  "core_sha256": "ee22d52bf1e2e955fdf13bc97be7194e5366a0953078acad5f1a2c771900878b",
+  "custom": [
+   [
+    "name",
+    "d5c9586dfc15d4df35691fb4c179edb47be1769b8a319b1b4f8b65fbf5839f41"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "struct_default_infer.wax": {
+  "core_bytes": 118,
+  "core_sha256": "7d4b1102905f03a5bf3c27d2744cefd29bb70a0582f02615d188b4c2c69208ea",
+  "custom": [
+   [
+    "name",
+    "50376d0e20eb1f9f3733dbf3a081f9b8f4ef868ff0d93279a2b64f7f1c7f5690"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "subtyping.wax": {
+  "core_bytes": 134,
+  "core_sha256": "ac4c49def03ed2767a3df3d53cdbd724d19a09a214c076491150cff71052d127",
+  "custom": [
+   [
+    "name",
+    "34de59cc4801f040c9d4dd8c776ba655028c0855ecb283c56b315f164a07af4e"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "test_cast.wax": {
+  "core_bytes": 109,
+  "core_sha256": "a83aca155007d77ce661f6ce426449d28629dce8f2d9444581a0d8d0d42392b4",
+  "custom": [
+   [
+    "name",
+    "a454de7005814f3966d81adf5e622c4fea8c755f15b93caf235faf61a14f1269"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ }
+}

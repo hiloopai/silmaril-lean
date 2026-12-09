@@ -1,0 +1,8 @@
+// A #[start] function initialising a mutable global that an exported getter reads.
+let ready: i32 = 0;
+
+#[start]
+fn init() { ready = 42; }
+
+#[export = "ready"]
+fn get_ready() -> i32 { ready; }

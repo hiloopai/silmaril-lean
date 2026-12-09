@@ -1,0 +1,4 @@
+type word = i32;
+fn get() -> word { 42; }
+#[export]
+const f = get;

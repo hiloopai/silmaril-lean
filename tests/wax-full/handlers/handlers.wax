@@ -1,0 +1,45 @@
+type ft0 = fn() -> i32;
+type k0 = cont ft0;
+type ft1 = fn(i32) -> i32;
+type k1 = cont ft1;
+rec {
+  type fsw = fn(&k2) -> i32;
+  type k2 = cont fsw;
+}
+tag yield(i32) -> i32;
+tag myexn(i32);
+tag e0();
+tag sw() -> i32;
+
+fn t_suspend(x: i32) -> i32 { suspend yield(x); }
+fn t_new(f: &ft1) -> &k1 { k1::new(f); }
+fn t_bind(c: &k1) -> &k0 { k0::bind(7, c); }
+fn t_resume(c: &k0) -> i32 { c.resume(); }
+fn t_resume_args(c: &k1, x: i32) -> i32 { c.resume(x); }
+fn t_resume_throw(c: &k0) -> i32 { c.resume_throw(myexn(8)); }
+fn t_resume_throw_ref(c: &k0, e: &?exn) -> i32 { c.resume_throw_ref(e); }
+fn t_on(c: &k0) -> (i32, &k1) {
+  'h: do () -> (i32, &k1) { c.resume() on [yield -> 'h, sw -> switch]; throw e0(); }
+}
+fn t_switch(c: &k2) -> &k2 { c.switch(tag: sw); }
+fn t_throw(x: i32) { throw myexn(x); }
+fn t_rethrow(e: &exn) { throw_ref e; }
+fn t_try(x: i32) -> i32 {
+  'h: do i32 { try { throw myexn(x); } catch [myexn -> 'h]; 0; }
+}
+fn t_try_ref(x: i32) -> (i32, &exn) {
+  'h: do () -> (i32, &exn) { try { throw myexn(x); } catch [myexn & -> 'h]; throw e0(); }
+}
+fn t_try_all(x: i32) -> i32 {
+  'h: do { try i32 { x; } catch [e0 -> 'h, _ -> 'h]; throw e0(); }
+  1;
+}
+fn t_try_all_ref() -> &exn {
+  'h: do &exn { try { throw e0(); } catch [_ & -> 'h]; throw e0(); }
+}
+fn t_legacy(k: i32) -> i32 {
+  try_legacy i32 { k; } catch { e0 => { 1; } _ => { 0; } };
+}
+fn t_struct(k: i32) -> i32 {
+  try i32 { k; } catch { e0 => { 0; } myexn => { } };
+}

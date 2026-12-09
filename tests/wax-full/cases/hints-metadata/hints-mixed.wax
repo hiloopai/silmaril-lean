@@ -1,0 +1,11 @@
+// All three code-metadata sections in one module, with a module name.
+#![module = "mixed"]
+fn side() {}
+
+#[export = "f"]
+#[priority = 2]
+fn f(c: i32) -> i32 {
+    #[freq = 3] side();
+    #[unlikely] if c { return 1; }
+    return 0;
+}

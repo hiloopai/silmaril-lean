@@ -115,7 +115,7 @@ inductive RunsActual {parent : LexicalBlock} {keywords : List PlainKeywordParame
       actuals state (.ok actual actualState) →
       (record : ClosureAt site id defining actualState address) →
       binds record.defaults actual (.error error) →
-      RunsActual site bodyRuns block id callee slot actuals binds packs state (.error error actualState)
+      RunsActual site bodyRuns block id callee slot actuals binds packs state (.error (site.declaration.bindingError error) actualState)
   | invoked {state actualState defining packed : State} {address : Nat} {actual : Actual} {bodyOut : Outcome Flow}
       {bound : Bound} {assigned : List (Binding × Value)} :
       Body.Evaluates block state (.scalar (.read callee)) (Leaf.readOperand slot) (.ok (.function address) state) →

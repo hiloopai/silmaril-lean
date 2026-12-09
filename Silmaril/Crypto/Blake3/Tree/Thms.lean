@@ -17,6 +17,9 @@ theorem Compression.noCollision_of_bindingOn {rel : Compression} {domain : Input
 theorem geometry_size (first size : Nat) : (geometry first size).size = size :=
   Proofs.Crypto.Blake3.geometry_size first size
 
+theorem geometry_valid (first size : Nat) (bound : validSize (first + size)) : (geometry first size).Valid :=
+  Proofs.Crypto.Blake3.geometry_valid first size bound
+
 theorem eval_graph {run : Input → Option CV} {root : Bool} {shape : Shape} {opening : Opening} {output : CV} :
     eval? run root shape opening = some output ↔ Trace (Compression.graph run) root shape opening output :=
   Proofs.Crypto.Blake3.eval_graph

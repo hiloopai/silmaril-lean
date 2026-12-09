@@ -1,0 +1,125 @@
+# Mixed EXEC wire replay: bounded executable inline/RESP2 clean MULTI/EXEC
+# with generated XADD + nonblocking list commands.
+#
+# This module extends the #9710 typed nonempty mixed FIFO batch to wire bytes:
+# bare MULTI frame, a supplied positive count of eligible command frames
+# (each decoded via classifyArgv and admitted via isListRequest), then bare
+# EXEC frame. Both inline and RESP2 encodings are accepted at any position.
+#
+# Reuses from prior PRs:
+#   #9710: FramedSlots, MixedSlot, Batch, mixedExecBatch, BatchResult,
+#          atomicWith_iff_mixedExecBatch, mixedExecBatch_iff
+#   #9039: classifyArgv, isListRequest, decode_disjoint, isListRequest_ofList
+#   #8982: Wire.readFrame, Wire.Frame, readFrame_iff
+#   ClockedExec.Wire: readMulti, readExec, readMulti_iff, readExec_iff,
+#                      MultiFrame, ExecFrame
+#
+# The module does NOT reimplement command grammars, typed slot semantics,
+# or the frame/marker helpers — it composes them compositionally.
+
+[module]
+region = "Servers"
+path = "Silmaril.Servers.Redis.Data.Stream.Generated.ClockedReplay.Mixed.Exec.Wire"
+pr_base = "#9710 (731859fe742658ab16dba2f983802c61c532e660)"
+depends_on = ["#9710", "#9039", "#8982"]
+
+[axioms]
+# All theorems use only the standard axioms: propext, Classical.choice, Quot.sound
+# Verified by tests/servers/redis-data/MixedExecWireAxioms.lean
+standard_only = true
+
+[wire_grammar]
+description = "MULTI + n eligible frames (XADD | list) + EXEC"
+encodings = ["inline", "RESP2", "mixed inline/RESP2"]
+positive_count = true
+suffix_preserved = true
+count_mismatch_rejected = true
+noneligible_rejected = true
+
+[eligible_commands]
+generated_xadd = [
+  "XADD key * field value ...",
+  "XADD key <ms>-* field value ...",
+  "XADD key NOMKSTREAM * field value ...",
+  "XADD key NOMKSTREAM <ms>-* field value ...",
+]
+nonblocking_list = [
+  "LLEN", "LINDEX", "LRANGE", "LSET", "LINSERT", "LPOS", "LREM", "LTRIM",
+  "LPUSH", "LPUSHX", "RPUSH", "RPUSHX", "LPOP", "RPOP",
+  "LMOVE", "RPOPLPUSH", "LMPOP", "LMOVEM"
+]
+
+[frame_classification]
+# classifyArgv three-way dispatch on ClockedGenerated.decode:
+#   some (.ok cmd)    → .generated cmd  (well-formed generated XADD)
+#   some (.error _)   → none            (malformed claimed XADD; NO fallback)
+#   none              → WireHistory.decode fallback → isListRequest filter
+# Fallback to WireHistory.decode occurs ONLY when ClockedGenerated.decode
+# returns none (command name not recognized as XADD). A malformed XADD
+# (some (.error _)) is rejected outright with no legacy fallback.
+malformed_xadd_fallback = false
+
+[rejected_commands]
+reason = "isListRequest returns none for non-list legacy commands"
+families = ["hash (HSET, HGET, ...)", "set (SADD, SMEMBERS, ...)", "sorted set", "bitmap", "keyspace", "foundation string"]
+blocking_list = ["BLPOP", "BLMOVE", "BRPOP", "BRPOPLPUSH", "BLMPOP"]
+
+[kernel_witnesses]
+file = "Silmaril.Servers.Redis.Data.Stream.Generated.ClockedReplay.Mixed.Exec.Wire.Checks"
+sorry = false
+native_decide = false
+witnesses = [
+  "Inline mixed MULTI/EXEC with WRONGTYPE and later success",
+  "RESP2 encoding same transaction",
+  "Mixed inline/RESP2 both-encoding same typed result",
+  "Nonempty suffix retained",
+  "Rejected: non-list legacy command (HSET)",
+  "Rejected: count mismatch (n too large)",
+  "Rejected: count mismatch (n too small)",
+  "Rejected: missing MULTI",
+  "End-to-end iff at concrete trace",
+  "TypedExec.atomicWith corollary at concrete trace",
+  "Both-encoding same typed result (inline vs RESP2)",
+]
+
+[scope_exclusions]
+dirty_queues = true
+watch_discard = true
+full_connection = true
+expiry = true
+reply_envelope = true
+narrative_docs = "Neon follow-up"
+
+[source_evidence]
+redis_commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+pinned_sources = [
+  "enterExecutionUnit (src/server.c line 1450): nesting guard",
+  "execCommand (src/multi.c lines 127-257): FIFO iteration",
+  "call() (src/server.c lines 4222-4290): inner nesting 1→2",
+  "streamNextID (src/t_stream.c lines 349-358): reads commandTimeSnapshot()",
+  "List handlers (src/t_list.c): type check rejects non-list values with WRONGTYPE",
+]
+
+[redis_probes]
+# Non-baseline smoke evidence: actually run against Redis 7.4.12 (redis:7-alpine);
+# finite, not fabricated. These confirm WRONGTYPE cross-family behavior and FIFO
+# ordering at this version but are NOT pinned 8.12.0 baseline confirmation and do
+# not validate runtime shared-time semantics. Source-pinned evidence for
+# commandTimeSnapshot and FIFO ordering is in [source_evidence] above.
+status = "non-baseline smoke"
+redis_version = "7.4.12"
+
+[[redis_probes.runs]]
+description = "Mixed MULTI/EXEC with WRONGTYPE: XADD→stream, RPUSH same key→WRONGTYPE, RPUSH new key→1, LLEN→1"
+commands = ["FLUSHALL", "MULTI", "XADD s * f v", "RPUSH s x", "RPUSH q x", "LLEN q", "EXEC"]
+exec_replies = ["<ms>-0", "WRONGTYPE Operation against a key holding the wrong kind of value", "1", "1"]
+
+[[redis_probes.runs]]
+description = "Reverse WRONGTYPE: RPUSH creates list, XADD on same key→WRONGTYPE"
+commands = ["FLUSHALL", "MULTI", "RPUSH q x", "XADD q * f v", "EXEC"]
+exec_replies = ["1", "WRONGTYPE Operation against a key holding the wrong kind of value"]
+
+[[redis_probes.runs]]
+description = "HSET in MULTI/EXEC succeeds (hash command, excluded from this module's eligible set)"
+commands = ["FLUSHALL", "MULTI", "HSET k f v", "EXEC"]
+exec_replies = ["1"]

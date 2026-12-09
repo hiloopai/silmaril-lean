@@ -768,4 +768,60 @@ theorem accessAll_eq_of_covers {blocks left right : Sparse.Blocks} {calls : List
         simpa only [lpAt, rpAt, Option.some.injEq] using
           endTree_eq_of_cover runl runr (fun off h => iff_of_true (cp off h) (cq off h))
 
+/-- A successful activated exit preserves disabled ancestors at the
+projected byte, including when their witnessing cousin's call ends. -/
+theorem disabled_after_endCall {tree next : Tree} {calls : List CallId} {call : CallId}
+    {writer : Option Tag} {tag witness : Tag} (active : call ∈ calls)
+    (shape : ProtectorEnd.ActivatedExit tree calls call writer)
+    (step : tree.endCall calls call = some (next, calls.filter (· != call)))
+    (disabled : ProtectedWrite.DisabledInPractice calls tree tag witness) :
+    ProtectedWrite.DisabledInPractice (calls.filter (· != call)) next tag witness := by
+  rw [run_exit active shape] at step
+  cases step
+  exact disabled_parent_after shape disabled
+
+/-- An end-tree patch does not change the ordered numeric tags, paths,
+protector descriptors, or lazy defaults. -/
+theorem endTree_preserves_info {tree next : Sparse.Tree} {calls : List CallId} {call : CallId}
+    {offsets : List Int} (step : ProtectorEnd.endTree tree calls call offsets = some next) :
+    next.map Sparse.Item.info = tree.map Sparse.Item.info := by
+  unfold ProtectorEnd.endTree at step
+  cases gather : offsets.mapM
+      (fun off => (ProtectorEnd.endByte (tree.map (Sparse.Item.project off)) calls call).map (off, ·)) with
+  | none => simp [gather] at step
+  | some patches =>
+    simp [gather] at step
+    subst next
+    apply List.ext_getElem?
+    intro i
+    cases found : tree[i]? <;> simp [List.getElem?_mapIdx, found]
+
+/-- A covering physical block fold is a successful end-block patch at
+each block. Omitted blocks have empty snapshots at all offsets. -/
+theorem accessAll_at {blocks next : Sparse.Blocks} {calls : List CallId} {call : CallId}
+    {plan : ProtectorEnd.EndPlan} (cover : plan.Covers blocks call)
+    (step : ProtectorEnd.accessAll blocks calls call plan = some next) (b : Block) :
+    let offsets := if b ∈ plan.blocks then plan.offsets b else []
+    ProtectorEnd.endBlock (blocks b) calls call offsets = some (next b) ∧
+      ∀ tree, blocks b = some tree → ∀ off,
+        Tree.protectorEndAccesses (tree.map (Sparse.Item.project off)) call ≠ [] → off ∈ offsets := by
+  unfold ProtectorEnd.accessAll at step
+  cases gather : plan.blocks.mapM
+      (fun k => (ProtectorEnd.endBlock (blocks k) calls call (plan.offsets k)).map (k, ·)) with
+  | none => simp [gather] at step
+  | some patches =>
+    simp [gather] at step
+    subst next
+    dsimp only
+    rw [collect_lookup gather]
+    by_cases listed : b ∈ plan.blocks
+    · obtain ⟨patch, ran⟩ := collect_defined gather listed
+      simp only [listed, ite_true, ran, Option.getD_some, true_and]
+      exact fun tree found off nonempty => (cover b tree found off nonempty).2
+    · simp only [listed, ite_false, Option.getD_none]
+      refine ⟨?_, fun tree found off nonempty => (listed (cover b tree found off nonempty).1).elim⟩
+      cases present : blocks b
+      · rfl
+      · simp [ProtectorEnd.endBlock, endTree_nil]
+
 end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.ProtectorEnd

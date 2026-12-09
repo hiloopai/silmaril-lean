@@ -1,0 +1,16 @@
+// Array creation (repeat, default, fixed), element get/set, length, fill and copy.
+type ints = [mut i32];
+type bytes = [mut i8];
+
+#[export = "run"]
+fn run(n: i32) -> i32 {
+    let a = [ints| 7; n];
+    let b = [ints| ..; n];
+    let c = [ints| 1, 2, 3];
+    let d: &bytes = [0; 4];
+    a[0] = c[2];
+    b.fill(0, 9, n);
+    b.copy(0, c, 0, 3);
+    d[1] = 255;
+    a[0] + b[1] + a.length() + (d[1] as i32_s) + (d[1] as i32_u);
+}

@@ -1,0 +1,3 @@
+// A type is final unless declared open, so it cannot be extended.
+type base = { a: i32 };
+type derived : base = { a: i32, b: i32 };

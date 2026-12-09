@@ -1,0 +1,2 @@
+// In a character literal, \xNN must be ASCII (at most 0x7F).
+#[export = "f"] fn f() -> i32 { '\x80'; }

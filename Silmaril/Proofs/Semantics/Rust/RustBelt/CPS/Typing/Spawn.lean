@@ -3,6 +3,8 @@ module
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Operational.Iris.Fork.Thms
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Thms
 
+import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Context.Thms
+
 public section
 
 namespace Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing
@@ -46,35 +48,36 @@ theorem box_ownership_send (size : Nat) (own : Ownership GF)
     · iexact Hfree
   · exact .rfl
 
-theorem type_fork_instr (E : ExternalCtx) (L : LocalCtx) (rest : TypeCtx GF)
-    (arg : Value) (own : Ownership GF) (child : Expr)
-    (send : ∀ sender receiver vs, own sender vs ⊢ own receiver vs)
-    (typed : ⊢ typedBody E [] [] [.hasty arg.toExpr own] child) :
-    ⊢ typedInstruction E L (.hasty arg.toExpr own :: rest) (.fork child) (fun _ => rest) := by
+theorem type_fork_ctx_instr (E : ExternalCtx) (L : LocalCtx) (input rest : TypeCtx GF)
+    (child : Expr) (send : ∀ sender receiver, typeCtx sender input ⊢ typeCtx receiver input)
+    (typed : ⊢ typedBody E [] [] input child) :
+    ⊢ typedInstruction E L (input ++ rest) (.fork child) (fun _ => rest) := by
   iunfold typedInstruction
   iintro %parent #HLft #HE Hparent HL HT
-  iunfold typeCtx at HT
-  icases HT with ⟨Harg, Hrest⟩
-  ihave Hown := (type_ctx_value parent arg own).mp $$ [Harg]
-  · iunfold typeCtx
-    iframe Harg
-    iunfold typeCtx
-    itrivial
+  icases (type_ctx_append parent input rest).mp $$ HT with ⟨Hinput, Hrest⟩
   iapply wp_fork_fupd ⊤ child
   inext
   imod alloc_child_pool ⊤ parent $$ Hparent with ⟨%tid, %_, Hparent, Hchild⟩
   imodintro
-  isplitl [Hown Hchild]
+  isplitl [Hinput Hchild]
   · ihave Htyped := typed
     iunfold typedBody at Htyped
-    iapply Htyped $$ %tid HLft HE Hchild [] [] [Hown]
+    iapply Htyped $$ %tid HLft HE Hchild [] [] [Hinput]
     · iunfold localCtx
       itrivial
     · iunfold contCtx
       iintro %entry %mem
       exact (List.not_mem_nil mem).elim
-    · iapply (type_ctx_value tid arg own).mpr
-      iapply send parent tid [arg] $$ Hown
+    · iapply send parent tid $$ Hinput
   · iframe
+
+theorem type_fork_instr (E : ExternalCtx) (L : LocalCtx) (rest : TypeCtx GF)
+    (arg : Value) (own : Ownership GF) (child : Expr)
+    (send : ∀ sender receiver vs, own sender vs ⊢ own receiver vs)
+    (typed : ⊢ typedBody E [] [] [.hasty arg.toExpr own] child) :
+    ⊢ typedInstruction E L (.hasty arg.toExpr own :: rest) (.fork child) (fun _ => rest) := by
+  exact type_fork_ctx_instr E L [.hasty arg.toExpr own] rest child
+    (fun sender receiver => (type_ctx_value sender arg own).mp.trans
+      ((send sender receiver [arg]).trans (type_ctx_value receiver arg own).mpr)) typed
 
 end Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing

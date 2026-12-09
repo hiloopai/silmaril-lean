@@ -1,0 +1,2 @@
+// An imported start function with a parameter.
+import "env" #[start] fn init(i32);

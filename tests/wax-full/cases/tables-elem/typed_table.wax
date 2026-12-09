@@ -1,0 +1,10 @@
+// A non-null typed table `&ft` with an initializer: slots are called directly, without a cast.
+type unary = fn(i32) -> i32;
+fn inc(x: i32) -> i32 { x + 1 }
+fn dbl(x: i32) -> i32 { x * 2 }
+table handlers: &unary [2, 2] = inc;
+elem setup: &unary @ handlers[1] = [dbl];
+#[export = "run"]
+fn run(i: i32, x: i32) -> i32 {
+    handlers[i](x)
+}

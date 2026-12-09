@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Languages.Starlark.Binary64.Arithmetic.Defs
+public import Silmaril.Languages.Starlark.Binary64.Arithmetic.DecimalLiteral.Thms
 public import Silmaril.Numeric.Ieee754.Flags.DivSqrt
 public import Silmaril.Numeric.Ieee754.SignedRationalRounding
 import all Silmaril.Languages.Starlark.Binary64.Arithmetic.Defs
@@ -24,13 +24,6 @@ theorem intToFinite?_some_iff (value : Int) (bits : UInt64) :
     intToFinite? value = some bits ↔ (value.natAbs : Rat) < overflowThreshold ∧
       bits = roundSigned (decide (value < 0)) (value.natAbs : Rat) :=
   Proofs.Languages.Starlark.Binary64.intToFinite?_some_iff value bits
-
-theorem decimalToFinite?_some_iff {coefficient : Nat} (nonzero : coefficient ≠ 0)
-    {exponent : Int} (bounded : exponent.natAbs ≤ 4096) (bits : UInt64) :
-    decimalToFinite? coefficient exponent = some bits ↔
-      decimalMagnitude coefficient exponent < overflowThreshold ∧
-      bits = roundPositive (decimalMagnitude coefficient exponent) :=
-  Proofs.Languages.Starlark.Binary64.decimalToFinite?_some_iff nonzero bounded bits
 
 theorem add_rounded {left right : UInt64} {a b : Rat}
     (lhs : (F64.ofBits left).toRat? = some a) (rhs : (F64.ofBits right).toRat? = some b) :

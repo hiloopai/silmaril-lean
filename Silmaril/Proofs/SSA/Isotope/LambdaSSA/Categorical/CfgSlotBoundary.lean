@@ -42,25 +42,32 @@ private theorem merge_split (P : Fin n → Ty κ) (L : LCtx (Ty κ)) :
     rw [labelInject_labelMap_assoc]
     exact labelAppendSplit_local M P L j _ _
 
-theorem split (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i)) (L : LCtx (Ty κ)) :
-    mapSlotBoundary M slot L ≫ labelAppendSplit M (List.ofFn Q) L =
-      labelAppendSplit M (List.ofFn P) L ≫ coprod.map (𝟙 _) (mapSlotLabels M slot) := by
-  simp only [mapSlotBoundary, Category.assoc, merge_split, Category.comp_id]
+theorem split_along (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i)) {K W : LCtx (Ty κ)}
+    (out : labelObj M K ⟶ labelObj M W) :
+    mapSlotBoundaryAlong M slot out ≫ labelAppendSplit M (List.ofFn Q) W =
+      labelAppendSplit M (List.ofFn P) K ≫ coprod.map out (mapSlotLabels M slot) := by
+  simp only [mapSlotBoundaryAlong, Category.assoc, merge_split, Category.comp_id]
 
-theorem local_coord (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i)) (L : LCtx (Ty κ)) (i : Fin n)
-    (hi : At (List.ofFn P ++ L) i (P i)) (hj : At (List.ofFn Q ++ L) i (Q i)) :
-    labelInject M i hi ≫ mapSlotBoundary M slot L = slot i ≫ labelInject M i hj := by
-  rw [mapSlotBoundary, ← Category.assoc, labelAppendSplit_local M P L i hi (local_look P i),
+theorem local_along (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i)) {K W : LCtx (Ty κ)}
+    (out : labelObj M K ⟶ labelObj M W) (i : Fin n)
+    (hi : At (List.ofFn P ++ K) i (P i)) (hj : At (List.ofFn Q ++ W) i (Q i)) :
+    labelInject M i hi ≫ mapSlotBoundaryAlong M slot out = slot i ≫ labelInject M i hj := by
+  rw [mapSlotBoundaryAlong, ← Category.assoc, labelAppendSplit_local M P K i hi (local_look P i),
     Category.assoc, ← Category.assoc coprod.inr, coprod.inr_map, Category.assoc,
     mapSlotLabels_inject_assoc M slot i (local_look P i) (local_look Q i),
     mergeLabels, coprod.inr_desc, labelInject_labelMap]
   rfl
 
-theorem exit_coord (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i)) (L : LCtx (Ty κ)) {i : Nat} {A : Ty κ}
-    (hi : At L i A) (hp : At (List.ofFn P ++ L) (n+i) A) (hq : At (List.ofFn Q ++ L) (n+i) A) :
-    labelInject M (n+i) hp ≫ mapSlotBoundary M slot L = labelInject M (n+i) hq := by
-  rw [mapSlotBoundary, ← Category.assoc, labelAppendSplit_exit M P L hi,
-    Category.assoc, ← Category.assoc coprod.inl, coprod.inl_map, Category.id_comp,
-    mergeLabels, coprod.inl_desc, labelInject_labelMap]
+theorem exit_along (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i)) {K W : LCtx (Ty κ)}
+    (out : labelObj M K ⟶ labelObj M W) {i : Nat} {A B : Ty κ}
+    (hi : At K i A) (hj : At W i B) (payload : M.obj A ⟶ M.obj B)
+    (coord : labelInject M i hi ≫ out = payload ≫ labelInject M i hj)
+    (hp : At (List.ofFn P ++ K) (n+i) A) (hq : At (List.ofFn Q ++ W) (n+i) B) :
+    labelInject M (n+i) hp ≫ mapSlotBoundaryAlong M slot out = payload ≫ labelInject M (n+i) hq := by
+  rw [mapSlotBoundaryAlong, ← Category.assoc, labelAppendSplit_exit M P K hi,
+    Category.assoc, ← Category.assoc coprod.inl, coprod.inl_map]
+  have shifted := congrArg (fun f => f ≫ coprod.inl ≫ mergeLabels M Q W) coord
+  simp only [Category.assoc] at shifted ⊢
+  rw [shifted, mergeLabels, coprod.inl_desc, labelInject_labelMap]
 
 end Silmaril.Proofs.SSA.Isotope.LambdaSSA.Categorical.CfgSlotBoundary

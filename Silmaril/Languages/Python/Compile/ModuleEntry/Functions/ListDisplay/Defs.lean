@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Defs
 public import Silmaril.Languages.Python.Core.Module.ListObject.Defs
+public import Silmaril.Languages.Python.Core.Closure.Defs
 
 /-! # Flat list displays as module call operands -/
 
@@ -18,6 +19,13 @@ inductive Item where
 structure Display where
   items : List Item
   negated : Bool
+
+/-- Prepare the same source operands in the shared closure heap when the
+reached stock operation can retain the list. -/
+def Display.liveItems (display : Display) : List Core.Closure.GlobalTupleItem :=
+  display.items.map fun
+    | .literal value => .literal (.scalar value)
+    | .global name => .global name
 
 def literal? : Source.Expr → Option Value := exactScalarLiteral?
 

@@ -1,0 +1,4 @@
+// Rejects a sign-extending cast on a narrow atomic load (only zero-extending forms exist).
+memory m: i32 [1, 1] shared;
+#[export = "f"]
+fn f(p: i32) -> i32 { m.atomic_load8(p) as i32_s }

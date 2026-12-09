@@ -1,0 +1,22 @@
+fn f(x: i32) -> i32 {
+    'outer: do {
+        'inner: do {
+            br_table ['inner, 'outer, else 'inner] x;
+        }
+        br_if 'outer x;
+        if x { br 'outer; }
+    }
+    'res: do i32 {
+        if x => i32 { br 'res 4; } else { 5; }
+    };
+}
+fn g(x: i32) -> i32 {
+    'top: loop {
+        x = x - 1;
+        br_if 'top x >s 0;
+    }
+    become f(x);
+}
+fn h() 'fl: {
+    br 'fl;
+}

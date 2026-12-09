@@ -99,7 +99,15 @@ private theorem operand_version {cur : V → Nat}
     obtain ⟨_, found, rfl⟩ := Option.map_eq_some_iff.mp read
     obtain ⟨a, hit, type⟩ := value_version scope arg found
     exact ⟨.op instr a, by simp [operand, Version.rnOp, hit], by simp [infer, type]⟩
-  | inl | inr | abort => cases read
+  | inl arg =>
+    obtain ⟨_, found, rfl⟩ := Option.map_eq_some_iff.mp read
+    obtain ⟨a, hit, -⟩ := value_version scope arg found
+    exact ⟨.inl a, by simp [operand, Version.rnOp, hit], by simp [infer]⟩
+  | inr arg =>
+    obtain ⟨_, found, rfl⟩ := Option.map_eq_some_iff.mp read
+    obtain ⟨a, hit, -⟩ := value_version scope arg found
+    exact ⟨.inr a, by simp [operand, Version.rnOp, hit], by simp [infer]⟩
+  | abort => cases read
 
 omit [DecidableEq V] in
 private theorem saved_value {cur : V → Nat} {capture : List (V × Ty Base)}

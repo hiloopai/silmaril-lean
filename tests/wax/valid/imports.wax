@@ -1,0 +1,18 @@
+import "env" {
+    fn log(x: i32);
+    #[import = "base_value"]
+    const base: i32;
+    #[export = "reexported"]
+    let counter: i64;
+}
+import "env" fn trace(x: i32) -> i32;
+type alias_t = i32;
+let g: alias_t = 0;
+#[export = "run"]
+#[export = "run2"]
+fn run(a: alias_t) {
+    log(base);
+    _ = trace(a);
+    g = 1;
+    counter = counter + 1;
+}

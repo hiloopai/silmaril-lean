@@ -1,0 +1,7 @@
+#[export = "f"]
+fn f(x: i32) -> i32 {
+  let y = x;
+  #[if(debug)] { y = y * 2; }
+  #[if(fast)] { y = y + 1; } #[else] { y = y - 1; }
+  y;
+}

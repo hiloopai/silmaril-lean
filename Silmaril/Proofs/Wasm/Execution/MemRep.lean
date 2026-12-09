@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Execution.MemRep.Defs
 public import Silmaril.Prelude.Bytes.Digits.Thms
+import Silmaril.Prelude.Span.KBytes.Thms
 
 /-! Proofs for `Silmaril.Wasm.Execution.MemRep.Thms`. -/
 
@@ -38,17 +39,24 @@ theorem readBytes_eq (m : KMem) (a count : Nat) :
   unfold KMem.readBytes Memory.readBytes
   rw [size_toBytes]
   split
-  · congr 1
-    apply ByteArray.ext; apply Array.toList_inj.mp
-    rw [toList_extract, toList_toBytes]; simp
-  · rfl
+  next bound =>
+    have h : m.t.sliceSpan? ⟨a, count⟩ = some (m.t.slice a count) :=
+      sliceSpan?_eq_some_iff.mpr ⟨bound, rfl⟩
+    rw [h, Option.map_some, Option.some.injEq]
+    apply ByteArray.ext
+    apply Array.toList_inj.mp
+    change (m.t.slice a count).toList = _
+    simpa only [toList_extract, toList_toBytes, Nat.add_sub_cancel_left] using
+      (sliceSpan?_spec m.wf h).2.2
+  next bound => simp [sliceSpan?, Span.Fits, Span.stop, bound]
 
 theorem load_eq (m : KMem) (a count : Nat) :
     KMem.load m a count = Memory.load (KMem.toBytes m) a count := by
-  unfold KMem.load Memory.load
-  rw [← readBytes_eq, readLE_eq _ m.wf, length_toList _ m.wf]
-  unfold KMem.readBytes
-  split <;> simp [decodeLE_eq]
+  simp only [KMem.load, readSpanLE?_eq _ _ m.wf, Span.Fits, Span.stop, Memory.load,
+    Memory.readBytes, size_toBytes, length_toList _ m.wf]
+  split
+  · simp only [Option.map_some, decodeLE_eq, toList_extract, toList_toBytes, Nat.add_sub_cancel_left]
+  · rfl
 
 theorem writeBytes_eq (m : KMem) (a : Nat) (bs : ByteArray) :
     (KMem.writeBytes m a bs).map KMem.toBytes = Memory.writeBytes (KMem.toBytes m) a bs := by
@@ -73,20 +81,6 @@ theorem store_eq (m : KMem) (a : Nat) {count : Nat} (w : BitVec (8 * count)) :
     (KMem.store m a w).map KMem.toBytes = Memory.store (KMem.toBytes m) a w :=
   writeBytes_eq m a _
 
-theorem grow_eq (m : KMem) (maximum : Option Nat) (delta : Nat) :
-    (KMem.grow? m maximum delta).map KMem.toBytes =
-      Memory.grow? (KMem.toBytes m) maximum delta := by
-  unfold KMem.grow? Memory.grow? Memory.size
-  rw [size_toBytes]
-  split
-  · simp only [Option.map_some, Option.some.injEq]
-    apply ByteArray.ext; apply Array.toList_inj.mp
-    show (m.t ++ (KMem.zeros _).t).toList = _
-    rw [toList_append]
-    simp [toList_toBytes, KMem.zeros, toList_zerosCanon _ _ (by decide : 0 < KMem.leafBytes),
-      ByteArray.data_append]
-  · rfl
-
 theorem extend_eq (m : KMem) (n : Nat) :
     KMem.toBytes (KMem.extend m n) = KMem.toBytes m ++ ⟨Array.replicate n 0⟩ := by
   apply ByteArray.ext; apply Array.toList_inj.mp
@@ -94,6 +88,15 @@ theorem extend_eq (m : KMem) (n : Nat) :
   rw [toList_append]
   simp [toList_toBytes, KMem.zeros, toList_zerosCanon _ _ (by decide : 0 < KMem.leafBytes),
     ByteArray.data_append]
+
+theorem grow_eq (m : KMem) (maximum : Option Nat) (delta : Nat) :
+    (KMem.grow? m maximum delta).map KMem.toBytes =
+      Memory.grow? (KMem.toBytes m) maximum delta := by
+  unfold KMem.grow? Memory.grow? Memory.size
+  rw [size_toBytes]
+  split
+  · exact congrArg some (extend_eq m _)
+  · rfl
 
 theorem zeros_eq (n : Nat) : (KMem.toBytes (KMem.zeros n)).data.toList = List.replicate n 0 := by
   rw [toList_toBytes]

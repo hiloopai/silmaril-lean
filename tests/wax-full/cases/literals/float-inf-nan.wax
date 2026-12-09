@@ -1,0 +1,10 @@
+// inf, nan and nan:0x payloads, with signs, at both float widths.
+#[export = "a"] fn a() -> f64 { inf; }
+#[export = "b"] fn b() -> f64 { -inf; }
+#[export = "c"] fn c() -> f64 { nan; }
+#[export = "d"] fn d() -> f64 { nan:0x4_0000; }
+#[export = "e"] fn e() -> f64 { -nan:0x1; }
+#[export = "f"] fn f() -> f64 { nan:0xF_FFFF_FFFF_FFFF; }
+#[export = "g"] fn g() -> f32 { nan:0x1; }
+#[export = "h"] fn h() -> f32 { nan:0x7F_FFFF; }
+#[export = "i"] fn i() -> f32 { -inf; }

@@ -8,6 +8,8 @@ import Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Growth.Replay
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Languages.Starlark.Lists.GoDictionary.Growth
 
 /-- The count threshold is the pinned load predicate in integer arithmetic. -/
@@ -79,16 +81,16 @@ theorem probe_miss_iff {α : Type} (test : α → Except Lists.Error Bool) (item
     Lists.Comparison.probe test items = .ok none ↔ ∀ item ∈ items, test item = .ok false :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.probe_miss_iff test items
 
-theorem replayable_sublist (heap : Heap) {rows survivors : List Row}
-    (valid : Replayable heap rows) (kept : List.Sublist survivors rows) : Replayable heap survivors :=
+theorem replayable_sublist {seed : Option Seed} (heap : Heap) {rows survivors : List Row}
+    (valid : Replayable heap rows seed) (kept : List.Sublist survivors rows) : Replayable heap survivors seed :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.replayable_sublist heap valid kept
 
-theorem replayable_append (heap : Heap) (rows : List Row) (row : Row) (word : UInt32)
-    (valid : Replayable heap rows) (hashed : hashKey heap row.key = .ok word)
+theorem replayable_append {seed : Option Seed} (heap : Heap) (rows : List Row) (row : Row) (word : UInt32)
+    (valid : Replayable heap rows seed) (hashed : hashKey heap row.key seed = .ok word)
     (stored : storedHash word = row.hash)
     (miss : ∀ earlier ∈ rows, earlier.hash = row.hash →
       Lists.Comparison.equalAt heap Lists.Comparison.defaultDepth row.key earlier.key = .ok false) :
-    Replayable heap (rows ++ [row]) :=
+    Replayable heap (rows ++ [row]) seed :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.replayable_append heap rows row word valid hashed stored miss
 
 /-- An exhausted miss tests every matching full hash with a successful false result, at any width. -/
@@ -99,37 +101,37 @@ theorem probe_miss (heap : Heap) (width : Width) (entries : List Row) (key : Val
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.probe_miss heap width entries key hash
 
 /-- Successful chronological replay lifts from any width to its double. -/
-theorem reinserts_double (heap : Heap) (width : Width) (prefixRows remaining : List Row)
-    (original : Reinserts heap width prefixRows remaining) :
-    Reinserts heap width.double prefixRows remaining :=
+theorem reinserts_double {seed : Option Seed} (heap : Heap) (width : Width) (prefixRows remaining : List Row)
+    (original : Reinserts heap width seed prefixRows remaining) :
+    Reinserts heap width.double seed prefixRows remaining :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.reinserts_double heap width prefixRows remaining original
 
 /-- Stable hashes and pairwise misses justify each replay step at every permitted prefix. -/
-theorem reinserts_of_replayable (heap : Heap) (width : Width) (prefixRows remaining : List Row)
-    (valid : Replayable heap (prefixRows ++ remaining)) (bound : (prefixRows ++ remaining).length ≤ width.limit) :
-    Reinserts heap width prefixRows remaining :=
+theorem reinserts_of_replayable {seed : Option Seed} (heap : Heap) (width : Width) (prefixRows remaining : List Row)
+    (valid : Replayable heap (prefixRows ++ remaining) seed) (bound : (prefixRows ++ remaining).length ≤ width.limit) :
+    Reinserts heap width seed prefixRows remaining :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.reinserts_of_replayable heap width prefixRows remaining valid bound
 
 /-- Executable replay produces the exact width and ordered rows certified by the replay steps. -/
-theorem reinsert_run (heap : Heap) (width : Width) (prefixRows remaining : List Row)
-    (steps : Reinserts heap width prefixRows remaining)
+theorem reinsert_run {seed : Option Seed} (heap : Heap) (width : Width) (prefixRows remaining : List Row)
+    (steps : Reinserts heap width seed prefixRows remaining)
     (bound : (prefixRows ++ remaining).length ≤ width.limit) :
     remaining.foldlM (fun table row =>
-      set heap table row.key row.value)
+      set heap table row.key row.value seed)
       (⟨width, prefixRows, by simp only [List.length_append] at bound; omega⟩ : Table) =
     .ok ⟨width, prefixRows ++ remaining, bound⟩ :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.reinsert_run heap width prefixRows remaining steps bound
 
 /-- Rehashing from an empty wider table reproduces the exact chronological rows. -/
-theorem rehash_run (heap : Heap) (table : Table) (valid : Replayable heap table.entries) :
+theorem rehash_run {seed : Option Seed} (heap : Heap) (table : Table) (valid : Replayable heap table.entries seed) :
     table.entries.foldlM (fun current row =>
-      set heap current row.key row.value)
+      set heap current row.key row.value seed)
       (⟨table.width.double, [], by simp⟩ : Table) = .ok table.grow :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.rehash_run heap table valid
 
 /-- A selected candidate refers to a live chronological row. -/
-theorem lookup_hit_row (heap : Heap) (table : Table) (key : Value) (hash : UInt32)
-    (hit : Row × Nat) (found : lookupWithHash heap table key = .ok (hash, some hit)) :
+theorem lookup_hit_row {seed : Option Seed} (heap : Heap) (table : Table) (key : Value) (hash : UInt32)
+    (hit : Row × Nat) (found : lookupWithHash heap table key seed = .ok (hash, some hit)) :
     table.entries[hit.2]? = some hit.1 :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.lookup_hit_row heap table key hash hit found
 
@@ -140,7 +142,7 @@ theorem replace_keeps_keys (table : Table) (hit : Row × Nat) (value : Value)
       table.entries.map (fun row => (row.hash, row.key)) :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.replace_keeps_keys table hit value present
 
-theorem empty_replayable (heap : Heap) : Replayable heap Table.empty.entries :=
+theorem empty_replayable {seed : Option Seed} (heap : Heap) : Replayable heap Table.empty.entries seed :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.empty_replayable heap
 
 /-- Successful insertion and replacement preserve the replay invariant for a fixed key heap. -/
@@ -151,22 +153,22 @@ theorem set_replayable (heap : Heap) (table next : Table) (key value : Value)
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.set_replayable heap table next key value valid ran
 
 /-- A hit replaces before the load test. -/
-theorem set_hit (heap : Heap) (table : Table) (key value : Value) (hash : UInt32) (hit : Row × Nat)
-    (found : lookupWithHash heap table key = .ok (hash, some hit)) :
-    set heap table key value = .ok (table.replace hit value) :=
+theorem set_hit {seed : Option Seed} (heap : Heap) (table : Table) (key value : Value) (hash : UInt32) (hit : Row × Nat)
+    (found : lookupWithHash heap table key seed = .ok (hash, some hit)) :
+    set heap table key value seed = .ok (table.replace hit value) :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.set_hit heap table key value hash hit found
 
 /-- A raw lookup error aborts before the load test. -/
-theorem set_error (heap : Heap) (table : Table) (key value : Value) (error : Error)
-    (failed : lookupWithHash heap table key = .error error) :
-    set heap table key value = .error error :=
+theorem set_error {seed : Option Seed} (heap : Heap) (table : Table) (key value : Value) (error : Error)
+    (failed : lookupWithHash heap table key seed = .error error) :
+    set heap table key value seed = .error error :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.set_error heap table key value error failed
 
 /-- An overloaded miss retries at twice the width and appends the new row. -/
-theorem set_grow (heap : Heap) (table : Table) (key value : Value) (hash : UInt32)
+theorem set_grow {seed : Option Seed} (heap : Heap) (table : Table) (key value : Value) (hash : UInt32)
     (full : table.width.limit ≤ table.entries.length)
-    (missing : lookupWithHash heap table key = .ok (hash, none)) :
-    set heap table key value = .ok (table.grow.insert ⟨hash, key, value⟩
+    (missing : lookupWithHash heap table key seed = .ok (hash, none)) :
+    set heap table key value seed = .ok (table.grow.insert ⟨hash, key, value⟩
       (Nat.lt_of_le_of_lt table.bounded table.width.limit_lt_double)) :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Growth.set_grow heap table key value hash full missing
 

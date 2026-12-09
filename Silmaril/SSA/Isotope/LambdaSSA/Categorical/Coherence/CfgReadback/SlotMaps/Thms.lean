@@ -95,6 +95,26 @@ variable {V : Type u₁} {C : Type u₂}
   [Iteration C] [ElgotCategory C] (J : V ⥤ C) [StrongElgotFreydCategory J]
   {τ : Type u} [TypeFormers τ] (M : TypeModel τ V) {Φ : Type v} [HasTy Φ τ] [InstructionModel J M Φ]
 
+/-- Compare fixed dispatchers from their supplied entry and row arrows. -/
+theorem cfgDispatchArrow_map_of_slot_squares {k : Nat} {P Q : Fin (k + 1) → τ}
+    {Γ Δ : VCtx τ} {K K' : LCtx τ}
+    (env : ctxObj M Γ ⟶ ctxObj M Δ) (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i))
+    (out : labelObj M K ⟶ labelObj M K')
+    {e : J.obj (ctxObj M Γ) ⟶ J.obj (labelObj M (List.ofFn P ++ K))}
+    {e' : J.obj (ctxObj M Δ) ⟶ J.obj (labelObj M (List.ofFn Q ++ K'))}
+    {b : ∀ i, J.obj (ctxObj M (P i :: Γ)) ⟶ J.obj (labelObj M (List.ofFn P ++ K))}
+    {b' : ∀ i, J.obj (ctxObj M (Q i :: Δ)) ⟶ J.obj (labelObj M (List.ofFn Q ++ K'))}
+    {all : J.obj (ctxObj M Γ ⊗ finiteLabelObj M P) ⟶ J.obj (labelObj M (List.ofFn P ++ K))}
+    {all' : J.obj (ctxObj M Δ ⊗ finiteLabelObj M Q) ⟶ J.obj (labelObj M (List.ofFn Q ++ K'))}
+    (sc : CollectiveDenotes J M Γ P K b all) (wc : CollectiveDenotes J M Δ Q K' b' all')
+    (entryRoute : J.map env ≫ e' ≫ J.map (labelAppendSplit M (List.ofFn Q) K') =
+      e ≫ J.map (labelAppendSplit M (List.ofFn P) K) ≫ J.map (coprod.map out (mapSlotLabels M slot)))
+    (rowRoutes : ∀ i, J.map (env ⊗ₘ slot i) ≫ b' i ≫ J.map (labelAppendSplit M (List.ofFn Q) K') =
+      b i ≫ J.map (labelAppendSplit M (List.ofFn P) K) ≫ J.map (coprod.map out (mapSlotLabels M slot))) :
+    cfgDispatchArrow J M P e all ≫ J.map out = J.map env ≫ cfgDispatchArrow J M Q e' all' :=
+  Silmaril.Proofs.SSA.Isotope.LambdaSSA.Categorical.UnusedSummandProof.dispatch_slot_map
+    J M env slot out sc wc entryRoute rowRoutes
+
 /-- Assemble the actual CFG denotation square from its entry square and
 a square for each corresponding row. Captures, block parameters and
 outward labels may all change. A nested row receives the tensor of the

@@ -191,6 +191,12 @@ theorem invoke_isinstance_bool_float (value : Bool) :
     invoke (.builtin .isinstance) [.bool value, .builtin .float] = .ok (.bool false) :=
   invoke_iff.mpr (.isinstance .boolOrIntAgainstFloat)
 
+theorem resolveCall_calleeError {slots : Nat} {space : Namespace} {locals : Locals slots}
+    {callee : Operand slots} {operands : List (Operand slots)} {error : Failure}
+    (failed : callee.eval space locals = .error error) :
+    resolveCall space locals callee operands = .error error := by
+  simp [resolveCall, Except.bind, failed]
+
 theorem resolveCall_firstOperandError {slots : Nat} {space : Namespace} {locals : Locals slots}
     {callee operand : Operand slots} {tail : List (Operand slots)} {function : Value} {error : Failure}
     (found : callee.eval space locals = .ok function)

@@ -1,0 +1,14 @@
+// A trailing comma is allowed in parameters, arguments, struct fields, tuples and result lists.
+type point = { x: i32, y: i32, };
+type pair = fn(i32, i64,) -> (i32, i64,);
+
+fn two(a: i32, b: i64,) -> (i32, i64,) {
+    (a, b,);
+}
+
+#[export = "f"]
+fn f(p: &point,) -> i32 {
+    let (a, b,) = two(p.x, 2,);
+    _ = b;
+    a + p.y;
+}

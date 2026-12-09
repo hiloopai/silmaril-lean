@@ -1,0 +1,8 @@
+// data.drop of a segment declared inside a memory block: the reference crashes (exit 125); mem.init of it works.
+memory mem: i32 [1] {
+    data greeting @ [0x200] = "hi";
+}
+#[export = "f"]
+fn f() {
+    greeting.drop();
+}

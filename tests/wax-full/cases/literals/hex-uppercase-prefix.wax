@@ -1,0 +1,2 @@
+// The hexadecimal prefix is a lowercase 0x; 0X is not recognised.
+#[export = "f"] fn f() -> i32 { 0XFF; }

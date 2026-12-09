@@ -13,8 +13,8 @@ open Silmaril.Languages.Starlark.Modules.Resolve
 open Silmaril.Languages.Starlark.Modules.Resolve.Assignment
 open Silmaril.Languages.Starlark.Modules.Resolve.Block
 open Silmaril.Languages.Starlark.Modules.Resolve.Capture
-open Silmaril.Languages.Starlark.Functions (FreeName Declaration Program Signature captureName define activate capturedSlots
-  restoreCaller)
+open Silmaril.Languages.Starlark.Functions (FreeName Declaration Program Signature captureName define createClosure
+  activate capturedSlots restoreCaller)
 open Silmaril.Languages.Starlark.Functions.Lowering.Resolve (resolveTracked)
 open Silmaril.Languages.Starlark.Functions.Lowering (Expr)
 open Silmaril.Languages.Starlark.Functions.Comprehensions (AssignmentPattern assignPatternCode directStages)
@@ -39,7 +39,7 @@ private theorem read_origin {block : LexicalBlock} {name : String}
   | global hidden outer global =>
     cases List.mem_singleton.mp member
     exact ⟨_, .module hidden outer global⟩
-  | constant | builtin => simp at member
+  | constant | builtin | host => simp at member
 
 private theorem known_append {block : LexicalBlock} {first rest : List Binding}
     (left : Known block first) (right : Known block rest) : Known block (first ++ rest) :=
@@ -211,7 +211,7 @@ theorem parent_layout (commands : List Command) (globals : List String)
     (parameters occurrences locals : List String) (parameterDecls : ParameterBinders signature parameters)
     (bodyDecls : BodyBinders body occurrences) (localDecls : LocalBinders parameters occurrences locals) :
     collectFunctionLayout (moduleBlock commands).reads signature body =
-      .ok ⟨locals, ⟨⟨parameters ++ locals, globals⟩, .local⟩⟩ := by
+      .ok ⟨locals, ⟨⟨parameters ++ locals, globals, {}⟩, .local⟩⟩ := by
   rw [moduleBlock_eq declared, collectFunctionLayout_eq _ parameterDecls bodyDecls localDecls]
   simp [LexicalBlock.context]
 
@@ -224,8 +224,8 @@ theorem mixed_definition_linked (parent : BlockContext) (name : String) (paramet
       let layout ← collectFunctionLayout parent.reads (.required parameters) body.statement
       elaboratePatternAssignment layout.block.reads layout.block.writes body.target body.rhs program) =
       .ok (assignment, next))
-    (resolvedReturn : resolveTracked (childBlock parent parameters locals).context body.returned =
-      .ok (returned, returnReads)) :
+    (resolvedReturn : resolveTracked ((childBlock parent parameters locals).context parent.reads.profile)
+      body.returned = .ok (returned, returnReads)) :
     ∃ free,
       LeafCode (childBlock parent parameters locals) body
         (.seq (assignPatternCode assignment.pattern assignment.rhs directStages) (.returnExpr returned)) ∧
@@ -236,7 +236,7 @@ theorem mixed_definition_linked (parent : BlockContext) (name : String) (paramet
       compileBody parent (.define name (.required parameters) body.statement) program =
         .ok (⟨.define (fileSlot name) program.size, free.map FreeName.source⟩,
           program.push ⟨requiredSignature parameters, locals.map fileSlot, free,
-            .seq (assignPatternCode assignment.pattern assignment.rhs directStages) (.returnExpr returned)⟩) := by
+            .seq (assignPatternCode assignment.pattern assignment.rhs directStages) (.returnExpr returned), some name, false⟩) := by
   have parameterDecls := required_binders parameters
   have bodyDecls := mixed_binders body
   obtain ⟨related, _, table⟩ := function_assignment_sound parent.reads (.required parameters) body.statement
@@ -248,7 +248,7 @@ theorem mixed_definition_linked (parent : BlockContext) (name : String) (paramet
       ((assignment.rhsReads ++ assignment.targetReads) ++ returnReads) :=
     .mixedReturn related.rhsResolves related.targetResolves returnedRelated
   obtain ⟨free, selected⟩ := selects_exists _ bodyRelated
-  let block : BlockContext := ⟨(childBlock parent parameters locals).context, .local⟩
+  let block : BlockContext := ⟨(childBlock parent parameters locals).context parent.reads.profile, .local⟩
   have collected : collectFunctionLayout parent.reads (.required parameters) body.statement = .ok ⟨locals, block⟩ :=
     collectFunctionLayout_eq _ parameterDecls bodyDecls localDecls
   rw [collected] at assigned
@@ -269,8 +269,8 @@ theorem mixed_definition (parent : BlockContext) (name : String) (parameters loc
       let layout ← collectFunctionLayout parent.reads (.required parameters) body.statement
       elaboratePatternAssignment layout.block.reads layout.block.writes body.target body.rhs program) =
       .ok (assignment, next))
-    (resolvedReturn : resolveTracked (childBlock parent parameters locals).context body.returned =
-      .ok (returned, returnReads)) :
+    (resolvedReturn : resolveTracked ((childBlock parent parameters locals).context parent.reads.profile)
+      body.returned = .ok (returned, returnReads)) :
     ∃ free,
       BodyReads (childBlock parent parameters locals) body.statement
           ((assignment.rhsReads ++ assignment.targetReads) ++ returnReads) ∧
@@ -279,7 +279,7 @@ theorem mixed_definition (parent : BlockContext) (name : String) (parameters loc
       compileBody parent (.define name (.required parameters) body.statement) program =
         .ok (⟨.define (fileSlot name) program.size, free.map FreeName.source⟩,
           program.push ⟨requiredSignature parameters, locals.map fileSlot, free,
-            .seq (assignPatternCode assignment.pattern assignment.rhs directStages) (.returnExpr returned)⟩) := by
+            .seq (assignPatternCode assignment.pattern assignment.rhs directStages) (.returnExpr returned), some name, false⟩) := by
   obtain ⟨free, _, related, selected, compiled⟩ := mixed_definition_linked parent name parameters locals body localDecls
     targetProfile rhsProfile returnProfile program next assignment returned returnReads assigned resolvedReturn
   exact ⟨free, related, selected, compiled⟩
@@ -326,7 +326,7 @@ theorem define_installs (program : Program) (declaration : Declaration) (id : Na
     simpa only [added, Array.size_push] using (Nat.lt_succ_of_le (Nat.le_of_lt fits))
   have slot : next.slots target = some (.owned targetAddress) :=
     (congrFun (write_keeps_slots added target value) target).trans owned
-  refine ⟨next, by simp [define, found, capture_addresses state related, next, added, newCell, value], ?_, ?_⟩
+  refine ⟨next, by simp [define, createClosure, found, capture_addresses state related, next, added, newCell, value], ?_, ?_⟩
   · simp [State.bindingValue, slot, Slot.address, updated, bounded, value]
   · simp [restoreCaller, updated, added, different, newCell]
 
@@ -405,7 +405,7 @@ theorem activate_selected (parent : BlockContext) (parameters locals : List Stri
     (captures : List Silmaril.Languages.Starlark.Lists.Capture) (capture : Silmaril.Languages.Starlark.Lists.Capture)
     (installed : Installs owner free captures) (arguments : List (Binding × Silmaril.Languages.Starlark.Lists.Value))
     (found : captures.find? (fun entry => entry.binding == capture.binding) = some capture) :
-    (activate current ⟨requiredSignature parameters, locals.map fileSlot, free, code⟩ captures arguments).slots
+    (activate current ⟨requiredSignature parameters, locals.map fileSlot, free, code, none, false⟩ captures arguments).slots
       capture.binding = some (.captured capture.address capture.localCell) := by
   obtain ⟨source, member, address⟩ := inOrder_preimage installed (List.mem_of_find?_eq_some found)
   have same : source.target = capture.binding := by cases address <;> rfl

@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Defs
 import Silmaril.Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Readback
 import Silmaril.Formats.Arrow.Dictionary.File.Thms
+import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Compressed.Thms
 import Silmaril.Formats.Arrow.FileReader.Thms
 
 public section
@@ -16,6 +17,14 @@ open BodyCompression.Lz4Frame (Expanded)
 open Many (narrow)
 open _root_.Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Internal
   (Allowance PlannedBase PlannedRecord streamLimits)
+
+theorem Internal.expand_sound (limits : Limits) :
+    Compressed.ExpandSound (Internal.profile limits) (BodyWire limits) :=
+  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.expand_sound limits
+
+theorem Internal.node_count (limits : Limits) :
+    Compressed.NodeCountSound (BodyWire limits) :=
+  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.node_count limits
 
 theorem Index.footer_exact {limits : Limits} {input : KBytes} (index : Index limits input) :
     (input.slice index.span.start index.span.length).toList =
@@ -31,7 +40,7 @@ theorem Index.schema_exact {limits : Limits} {input : KBytes} (index : Index lim
       (input.slice 16 size).toList = (input.toList.drop 16).take size ∧
       readMixedValueLz4Schema limits.typed.file.ipc (input.slice 16 size) =
         .ok (index.footer.compressedBody, index.footer.fields) :=
-  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.schema_exact index
+  Compressed.schema_exact index
 
 theorem Index.block_order {limits : Limits} {input : KBytes} (index : Index limits input) :
     List.Pairwise (fun earlier later : FileBlock => earlier.endOffset ≤ later.offset)
@@ -62,13 +71,13 @@ theorem Index.base_exact {limits : Limits} {input : KBytes} (index : Index limit
       index.basePlans[n]? = some base ∧ index.footer.dictionaries[n]? = some base.original.descriptor ∧
       (Values.Internal.declarations index.footer.fields).lookup id = some values.kind ∧
       base.original.block.message.kind = .dictionary id false ∧ BaseWire limits base values :=
-  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.base_exact index found
+  Compressed.base_exact (Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.expand_sound limits) index found
 
 theorem Index.readBatchAt_exact {limits : Limits} {input : KBytes} (index : Index limits input)
     {n : Nat} {batch : Batch} (read : index.readBatchAt n = .ok (some batch)) :
     ∃ record, index.records[n]? = some record ∧ index.footer.records[n]? = some record.original.descriptor ∧
       RecordWire index record batch :=
-  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.readBatchAt_exact index read
+  Compressed.readBatchAt_exact (Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.expand_sound limits) index read
 
 /-- Select the schema field's logical buffer window inside the chosen physical block. -/
 theorem Index.readBatchAt_field {limits : Limits} {input : KBytes} (index : Index limits input)
@@ -82,7 +91,7 @@ theorem Index.readBatchAt_field {limits : Limits} {input : KBytes} (index : Inde
         allowance logical ∧ record.original.block.message.metadata.nodes[position]? = some node ∧
       ColumnWireUsing index.bases Expanded.bytes field node
         ((logical.drop (bufferIndex index.footer.fields position)).take (arity field)) column :=
-  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.readBatchAt_field index read fieldAt columnAt
+  Compressed.readBatchAt_field (Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.expand_sound limits) (Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.node_count limits) index read fieldAt columnAt
 
 /-- The full-width logical word and validity bit identify the optional index.
 Its separate reference interpretation preserves both routes to a null cell. -/
@@ -102,7 +111,7 @@ theorem Index.readBatchAt_slot {limits : Limits} {input : KBytes} (index : Index
       index.bases.lookup field.id = some ⟨kind, cells⟩ ∧
       IndexCellWireWith indexType.signed indexType.width bitmap.bytes data.bytes row slot ∧
       values.cells[row]? = some output ∧ referenceCell cells slot = some output :=
-  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.readBatchAt_slot index read fieldAt columnAt selected
+  Compressed.readBatchAt_slot (Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.expand_sound limits) (Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.node_count limits) index read fieldAt columnAt selected
 
 theorem Index.dictionary_cells_typed {limits : Limits} {input : KBytes} (index : Index limits input)
     {n position : Nat} {batch : Batch} {field : Field} {kind : Arrow.FieldType}
@@ -111,7 +120,7 @@ theorem Index.dictionary_cells_typed {limits : Limits} {input : KBytes} (index :
     (fieldAt : index.footer.fields[position]? = some (.dictionary field kind indexType))
     (columnAt : batch[position]? = some (.dictionary indices values))
     {cell : Option Value} (member : cell ∈ values.cells) : CellHasType kind cell :=
-  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.dictionary_cells_typed index read fieldAt columnAt member
+  Compressed.dictionary_cells_typed (Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.expand_sound limits) (Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.node_count limits) index read fieldAt columnAt member
 
 theorem Index.observe_indexed {limits : Limits} {input : KBytes} (index : Index limits input) :
     (∀ n, n < index.observe.batches.length → index.readBatchAt n = .ok index.observe.batches[n]?) ∧
@@ -126,6 +135,6 @@ theorem Index.observe_failure {limits : Limits} {input : KBytes} (index : Index 
     let n := index.observe.batches.length
     index.readBatchAt n = .error err ∧
       ∃ descriptor, index.footer.records[n]? = some descriptor ∧ err.offset = descriptor.offset :=
-  Proofs.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.observe_failure index failed
+  Compressed.observe_failure index failed
 
 end Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4

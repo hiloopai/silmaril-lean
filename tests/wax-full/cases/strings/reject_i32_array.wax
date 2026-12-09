@@ -1,0 +1,4 @@
+// A string literal cannot build an [i32] array.
+type ints = [i32];
+#[export = "f"]
+fn f() -> &ints { ints # "abc"; }

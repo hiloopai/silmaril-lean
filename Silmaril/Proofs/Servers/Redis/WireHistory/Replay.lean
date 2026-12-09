@@ -80,12 +80,12 @@ theorem driveFrame_observed_iff (limits : Limits) (store next : Data.Store)
     exact ⟨choice, spec, (driveFrameWith_executed_iff ..).mpr
       ⟨wire, argv, framed, joined, parsed, stepped⟩, allowed⟩
 
-theorem decodeLogWithAt_iff {maxBulkLen : Nat} {Req Err : Type} {decodeArgv : List Bytes → Except Err Req}
-    {parses : List Bytes → Req → Prop}
-    (agrees : ∀ argv request, decodeArgv argv = .ok request ↔ parses argv request)
+theorem decodeLogUsingAt_iff {maxBulkLen : Nat} {Req Err : Type}
+    {decode : List Bytes → Bytes → Bytes → Except Err Req} {parses : Bytes → List Bytes → Req → Prop}
+    (agrees : ∀ argv frame rest request, decode argv (frame ++ rest) rest = .ok request ↔ parses frame argv request)
     (client : Nat) (bytes : Bytes) (slots : List Slot) (calls : History Req) :
-    decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
-      DecodesWithAt maxBulkLen parses client bytes slots calls := by
+    decodeLogUsingAt maxBulkLen decode client bytes slots = some calls ↔
+      DecodesUsingAt maxBulkLen parses client bytes slots calls := by
   constructor
   · induction slots generalizing bytes calls with
     | nil =>
@@ -93,17 +93,17 @@ theorem decodeLogWithAt_iff {maxBulkLen : Nat} {Req Err : Type} {decodeArgv : Li
       | nil =>
         rintro ⟨rfl⟩
         exact .nil
-      | cons byte bytes => simp [decodeLogWithAt, List.isEmpty]
+      | cons byte bytes => simp [decodeLogUsingAt, List.isEmpty]
     | cons slot slots ih =>
-      unfold decodeLogWithAt
+      unfold decodeLogUsingAt
       cases frame : Wire.readFrameAt maxBulkLen bytes with
       | error reason => simp
       | ok result =>
         obtain ⟨argv, rest⟩ := result
-        cases argvResult : decodeArgv argv with
+        cases argvResult : decode argv bytes rest with
         | error reason => simp [argvResult, Except.toOption]
         | ok request =>
-          cases tail : decodeLogWithAt maxBulkLen decodeArgv client rest slots with
+          cases tail : decodeLogUsingAt maxBulkLen decode client rest slots with
           | none => simp [argvResult, Except.toOption, bind, Option.bind, tail]
           | some decoded =>
             simp only [argvResult, Except.toOption, bind, Option.bind, tail, pure]
@@ -115,7 +115,15 @@ theorem decodeLogWithAt_iff {maxBulkLen : Nat} {Req Err : Type} {decodeArgv : Li
     | nil => rfl
     | @cons wire argv _ rest _ _ _ framed parsed _ ih =>
       have frame := (Wire.readFrameAt_iff maxBulkLen (wire ++ rest) argv rest).mpr ⟨wire, framed, rfl⟩
-      simp [decodeLogWithAt, frame, (agrees ..).mpr parsed, Except.toOption, ih, bind, Option.bind, pure]
+      simp [decodeLogUsingAt, frame, (agrees ..).mpr parsed, Except.toOption, ih, bind, Option.bind, pure]
+
+theorem decodeLogWithAt_iff {maxBulkLen : Nat} {Req Err : Type} {decodeArgv : List Bytes → Except Err Req}
+    {parses : List Bytes → Req → Prop}
+    (agrees : ∀ argv request, decodeArgv argv = .ok request ↔ parses argv request)
+    (client : Nat) (bytes : Bytes) (slots : List Slot) (calls : History Req) :
+    decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
+      DecodesWithAt maxBulkLen parses client bytes slots calls :=
+  decodeLogUsingAt_iff (fun argv _ _ request => agrees argv request) client bytes slots calls
 
 theorem decodeLog_iff (client : Nat) (bytes : Bytes) (slots : List Slot) (calls : History Request) :
     decodeLog client bytes slots = some calls ↔ Decodes client bytes slots calls := by

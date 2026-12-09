@@ -1,0 +1,47 @@
+# Descriptor allocations `{descriptor(d) | …}` with holes, against wax v0.3.0, in the format
+# of crossboundary.txt. The descriptor is typed first (it consumes its own holes before the
+# fields are checked, so the statement may have no bound hole left) but emitted last. Covers:
+# a descriptor hole with no field hole left bound (accepted, or rejected because a field
+# value or pun is emitted before it), a nested literal as the descriptor, and a descriptor
+# allocation nested in an enclosing literal next to a sibling hole.
+#!flags custom-descriptors
+#!decl rec { type o = descriptor od {x: i32, y: f64}; type od = describes o {k: i32}; }
+#!decl rec { type e = descriptor ed {}; type ed = describes e {}; }
+#!decl type W = {a: i32, b: &o};
+#!decl type WR = {b: &o, a: i32};
+#!decl type ODE = &!od;
+#!decl type ODC = ODE;
+#!decl type ODN = &od;
+#!decl fn mk() -> &!od { {od| k: 0}; }
+#
+# The descriptor is a hole and no field hole is left bound when the fields are checked.
+desc_hole_no_fields|accept|accept|-|fn f(d: &!ed) -> &e { d; {descriptor(_)| }; }
+desc_hole_values_before|reject|reject|before_hole|fn f(d: &!od) -> &o { d; {descriptor(_)| y: 2.0, x: 1}; }
+desc_hole_puns_before|reject|reject|before_hole|fn f(d: &!od, x: i32, y: f64) -> &o { d; {descriptor(_)| y, x}; }
+desc_hole_and_field_holes|accept|accept|-|fn f(d: &!od) -> &o { 1; 2.0; d; {descriptor(_)| y: _, x: _}; }
+# A nested literal as the descriptor: its holes come after the fields'.
+desc_literal_hole_field_holes|accept|accept|-|fn f() -> &o { 1; 2.0; 7; {descriptor({od| k: _})| y: _, x: _}; }
+desc_literal_hole_field_values|reject|reject|before_hole|fn f() -> &o { 7; {descriptor({od| k: _})| y: 2.0, x: 1}; }
+desc_literal_value_field_holes|accept|accept|-|fn f() -> &o { 1; 2.0; {descriptor({od| k: 7})| y: _, x: _}; }
+# A descriptor allocation as a field of an enclosing literal, next to a sibling hole.
+nested_desc_sibling_hole_first|reject|reject|before_hole|fn f(d: &!od) -> &WR { 5; 1; 2.0; {WR| a: _, b: {descriptor(d)| y: _, x: _}}; }
+nested_desc_sibling_hole_declared_first|accept|accept|-|fn f(d: &!od) -> &W { 5; 1; 2.0; {W| b: {descriptor(d)| y: _, x: _}, a: _}; }
+nested_desc_hole_descriptor|accept|accept|-|fn f(d: &!od) -> &W { 5; 1; 2.0; d; {W| a: _, b: {descriptor(_)| y: _, x: _}}; }
+nested_desc_hole_descriptor_pun|reject|reject|before_hole|fn f(d: &!od, x: i32) -> &W { 5; 2.0; d; {W| a: _, b: {descriptor(_)| y: _, x}}; }
+# A descriptor allocation whose descriptor is a bare local settled at an exact reference: its
+# fields in the described type's order (`Elab.localDescTarget?`). Anything else keeps the
+# witness's position (`position`): a non-exact reference, a local not yet initialized (the
+# reference reports that instead: `-`), and an operand that is not a bare local read.
+descriptor_typed_by_operand|reject|reject|before_hole|fn f(d: &!od) -> i32 { 1; {descriptor(d)| y: 2.0, x: 1}.x + _; }
+descriptor_local_copy|reject|reject|before_hole|fn f(d: &!od) -> i32 { let e = d; 1; {descriptor(e)| y: 2.0, x: 1}.x + _; }
+descriptor_local_shadow|reject|reject|before_hole|fn f(d: &!od, e: i32) -> i32 { let e: &!od = d; 1; {descriptor(e)| y: 2.0, x: 1}.x + _; }
+descriptor_local_alias|reject|reject|before_hole|fn f(d: ODE) -> i32 { 1; {descriptor(d)| y: 2.0, x: 1}.x + _; }
+descriptor_local_alias_chain|reject|reject|before_hole|fn f(d: ODC) -> i32 { 1; {descriptor(d)| y: 2.0, x: 1}.x + _; }
+descriptor_local_let_alias|reject|reject|before_hole|fn f(d: &!od) -> i32 { let e: ODE = d; 1; {descriptor(e)| y: 2.0, x: 1}.x + _; }
+descriptor_local_inner_exact_shadow|reject|reject|before_hole|fn f(d: &od, e: &!od) -> i32 { let d = e; 1; {descriptor(d)| y: 2.0, x: 1}.x + _; }
+descriptor_local_block_scope|reject|reject|before_hole|fn f(d: &!od) -> i32 { do { let d: i32 = 0; }; 1; {descriptor(d)| y: 2.0, x: 1}.x + _; }
+descriptor_nonexact_param|reject|position|before_hole|fn f(d: &?od) -> i32 { 1; {descriptor(d)| y: 2.0, x: 1}.x + _; }
+descriptor_nonexact_alias|reject|position|before_hole|fn f(d: ODN) -> i32 { 1; {descriptor(d)| y: 2.0, x: 1}.x + _; }
+descriptor_inner_nonexact_shadow|reject|position|before_hole|fn f(d: &!od) -> i32 { let d: &od = d; 1; {descriptor(d)| y: 2.0, x: 1}.x + _; }
+descriptor_call_operand|reject|position|before_hole|fn f() -> i32 { 1; {descriptor(mk())| y: 2.0, x: 1}.x + _; }
+ctl_descriptor_uninit_local|reject|reject|-|fn f() -> i32 { let e: &!od; 1; {descriptor(e)| y: 2.0, x: 1}.x + _; }

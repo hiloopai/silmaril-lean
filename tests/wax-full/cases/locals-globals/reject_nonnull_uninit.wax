@@ -1,0 +1,4 @@
+// Reading a non-null reference local that has no initializer is rejected (no default value).
+type s = { x: i32 };
+#[export = "f"]
+fn f() -> i32 { let p: &s; p.x; }

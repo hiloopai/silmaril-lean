@@ -1,0 +1,5 @@
+call_indirect (type 1)
+call_indirect (type 0)
+call_indirect 1 (type 1)
+call_ref 1
+call_indirect (type 3)

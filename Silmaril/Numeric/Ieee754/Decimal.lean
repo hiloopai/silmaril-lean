@@ -102,6 +102,10 @@ def trim : Nat → Number → Number
       trim fuel ⟨number.coefficient / 10, number.exponent + 1⟩
     else number
 
+/-- Remove all redundant trailing coefficient zeros before text layout. -/
+def Number.normalize (number : Number) : Number :=
+  trim (toString number.coefficient).length number
+
 def zeros (count : Nat) : String := String.ofList (List.replicate count '0')
 
 def exponentString (exponent : Int) : String :=

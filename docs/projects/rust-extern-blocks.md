@@ -180,13 +180,15 @@ Positional construction of `ForeignVariadic` takes one additional field.
 `Grammar.supportsForeignVariadicAbi` admits the omitted ABI, which has
 the C default. Written ABIs must decode to `C`, `C-unwind`, `cdecl`, or
 `cdecl-unwind`. `Grammar.decodeExternAbiSpelling` accepts ordinary
-printable ASCII, with `\xNN` and `\u{NN}` escapes of exactly two hex
-digits that decode to printable ASCII. The raw fragment admits printable
-ASCII without interior quotes and up to 255 matching delimiter hashes.
-In a raw spelling, backslashes are literal.
+printable ASCII and escapes to printable ASCII: `\xNN` takes exactly two
+hex digits, and `\u{…}` takes one to six hex digits, including leading zeros,
+with underscores allowed after the first digit. Backslash followed by LF or
+CRLF contributes no character and skips following ASCII space, tab, LF, and
+CR. These forms compose within one spelling. The raw fragment admits
+printable ASCII without interior quotes and up to 255 matching delimiter
+hashes; its backslashes are literal.
 
-Padded or underscored Unicode escapes, line continuations, other escape
-forms, and non-ASCII payloads are outside the bounded decoder. Nonvariadic
+Other escape forms and non-ASCII payloads are outside the bounded decoder. Nonvariadic
 extern declarations still preserve ordinary and raw ABI tokens admitted by
 the lexer. The eligibility check applies to the written marker, including
 when it carries a `cfg` attribute. It performs no target or calling convention
@@ -205,7 +207,7 @@ states both directions for `Grammar.productionForeignMemberGrammar`.
   exact production result for any enclosing EOF.
 - `Grammar.decodeExternAbiSpelling_iff` relates the executable decoder to
   `ExternAbiDecoded`, with independent rules for plain characters, escape
-  digits, and matching raw delimiters.
+  digits, maximal continuation whitespace, and matching raw delimiters.
 - `Grammar.supportsForeignVariadicAbi_iff` relates the production gate to
   `ExternAbiVariadic`, using the C default or a decoded permitted name.
 

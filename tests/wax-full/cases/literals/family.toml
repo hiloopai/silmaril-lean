@@ -1,0 +1,217 @@
+title = "Literals"
+scope = "Integer, float, character and string literal syntax and range: decimal/hex integers with separators, i32/i64 boundaries, flexible typing to i32/i64/f32/f64, decimal and hex floats, inf/nan/nan payloads, character and string escapes; rejection of out-of-range values per width and malformed literals."
+
+[[case]]
+file = "int-decimal-hex-underscore.wax"
+expect = "accept"
+covers = ["int-literal", "hex-literal", "digit-separator"]
+note = "Decimal and hex integers, digit separators, leading zeros and a unary plus."
+
+[[case]]
+file = "int-i32-boundaries.wax"
+expect = "accept"
+covers = ["int-literal", "i32-range"]
+note = "i32 signed min/max and unsigned max in decimal and hex."
+
+[[case]]
+file = "int-i64-boundaries.wax"
+expect = "accept"
+covers = ["int-literal", "i64-range"]
+note = "i64 signed min/max, unsigned max and a value just above 32 bits."
+
+[[case]]
+file = "int-flexible-typing.wax"
+expect = "accept"
+covers = ["flexible-literal", "literal-default-type"]
+note = "Integer literals take i32/i64/f32/f64 from context and default to i32, i64 or f64 by magnitude."
+
+[[case]]
+file = "int-negation-wraps.wax"
+expect = "accept"
+covers = ["int-literal", "negative-literal"]
+note = "A negated literal past the signed minimum lowers to a wrapping 0 - x instead of being rejected."
+
+[[case]]
+file = "float-decimal.wax"
+expect = "accept"
+covers = ["float-literal", "f32-range", "f64-range"]
+note = "Decimal floats with exponents, trailing dot, separators, -0.0, the f64/f32 maxima and f32 underflow to zero."
+
+[[case]]
+file = "float-hex.wax"
+expect = "accept"
+covers = ["hex-float"]
+note = "Hex floats with binary exponents, trailing dot, separators, the smallest subnormals and the f32 maximum."
+
+[[case]]
+file = "float-inf-nan.wax"
+expect = "accept"
+covers = ["inf", "nan", "nan-payload"]
+note = "inf, nan and signed nan:0x payloads at their maximum width for f32 and f64."
+
+[[case]]
+file = "float-f64-overflow.wax"
+expect = "accept"
+covers = ["float-literal", "f64-range"]
+note = "The reference accepts a decimal literal beyond the f64 range and emits f64.const inf, while an f32 overflow is a type error."
+wat = "limit: the reference prints the literal unchanged as (f64.const 1.8e308), which wasm-tools 1.262 rejects as 'constant out of range' (the WAT spec makes an overflowing float literal malformed)"
+wat_self = "limit: the reference's own WAT parser rejects the (f64.const 1.8e308) it printed (Constant 1.8e308 is out of range)"
+wat_sugar = "limit: the reference prints 1.8e308 unchanged and its own WAT parser rejects it as out of range"
+
+[[case]]
+file = "int-huge-to-f64-overflow.wax"
+expect = "accept"
+covers = ["flexible-literal", "f64-range"]
+note = "The reference accepts an integer literal beyond the f64 range in f64 context and emits f64.const inf."
+wat = "limit: the reference prints the literal unchanged as an f64.const, which wasm-tools 1.262 rejects as 'constant out of range'"
+wat_self = "limit: the reference's own WAT parser rejects the f64.const it printed (Constant ... is out of range)"
+wat_sugar = "limit: the reference prints the out-of-range literal unchanged and its own WAT parser rejects it as out of range"
+
+[[case]]
+file = "nan-zero-payload.wax"
+expect = "accept"
+covers = ["nan-payload"]
+note = "The reference accepts nan:0x0 (a zero payload is not a NaN) and encodes it as f64 infinity."
+wat = "limit: the reference prints (f64.const nan:0x0), which wasm-tools 1.262 rejects as 'constant out of range' (a NaN payload must be non-zero)"
+wat_self = "limit: the reference's own WAT parser rejects the (f64.const nan:0x0) it printed (Constant nan:0x0 is out of range)"
+wat_sugar = "limit: the reference prints nan:0x0 unchanged and its own WAT parser rejects it as out of range"
+
+[[case]]
+file = "nan-payload-overflow.wax"
+expect = "accept"
+covers = ["nan-payload"]
+note = "The reference accepts an f64 NaN payload of 2^52, which does not fit the significand, and encodes it as infinity."
+wat = "limit: the reference prints (f64.const nan:0x10_0000_0000_0000), which wasm-tools 1.262 rejects as 'constant out of range' (payload wider than 52 bits)"
+wat_self = "limit: the reference's own WAT parser rejects the f64.const it printed (Constant nan:0x10_0000_0000_0000 is out of range)"
+wat_sugar = "limit: the reference prints nan:0x10_0000_0000_0000 unchanged and its own WAT parser rejects it as out of range"
+
+[[case]]
+file = "char-escapes.wax"
+expect = "accept"
+covers = ["char-literal", "char-escape", "byte-escape"]
+note = "Character literals with each simple escape and \\x byte escapes are i32 code points."
+
+[[case]]
+file = "char-operand-desugar.wax"
+expect = "accept"
+covers = ["char-literal", "desugar"]
+note = "Character literals used as operator operands compile to i32.const operands."
+wat_self = "limit: with --desugar the reference prints each operand character as a plain i32.const inside a folded instruction, e.g. (i32.sub (local.get $c) i32.const 97); wasm-tools 1.262 tolerates this but the reference's own WAT parser rejects it (expecting ')' or a folded instruction)"
+
+[[case]]
+file = "string-escapes.wax"
+expect = "accept"
+covers = ["string-literal", "string-escape", "byte-escape", "typed-string"]
+note = "String escapes, \\x bytes up to 0xFF, an empty string and the `T #` type prefix."
+
+[[case]]
+file = "i32-out-of-range.wax"
+expect = "reject"
+covers = ["i32-range"]
+note = "2^32 cannot be an i32."
+error = "expected to have type 'i32'"
+
+[[case]]
+file = "i32-hex-out-of-range.wax"
+expect = "reject"
+covers = ["i32-range", "hex-literal"]
+note = "0x1_0000_0000 cannot be an i32."
+error = "expected to have type 'i32'"
+
+[[case]]
+file = "i64-out-of-range.wax"
+expect = "reject"
+covers = ["i64-range"]
+note = "2^64 is beyond 64 bits, so it is only a float and cannot be an i64."
+error = "This expression has type 'float' but is expected to have type 'i64'."
+
+[[case]]
+file = "f32-out-of-range.wax"
+expect = "reject"
+covers = ["f32-range"]
+note = "3.5e38 overflows f32, so the literal is f64 and cannot be an f32."
+error = "This expression has type 'f64' but is expected to have type 'f32'."
+
+[[case]]
+file = "f32-nan-payload-too-wide.wax"
+expect = "reject"
+covers = ["nan-payload", "f32-range"]
+note = "A 24-bit NaN payload does not fit f32."
+error = "This expression has type 'f64' but is expected to have type 'f32'."
+
+[[case]]
+file = "float-in-int-context.wax"
+expect = "reject"
+covers = ["flexible-literal"]
+note = "A float literal cannot become an integer."
+error = "This expression has type 'float' but is expected to have type 'i32'."
+
+[[case]]
+file = "char-in-i64-context.wax"
+expect = "reject"
+covers = ["char-literal"]
+note = "A character literal is i32, never i64."
+error = "This expression has type 'i32' but is expected to have type 'i64'."
+
+[[case]]
+file = "double-underscore.wax"
+expect = "reject"
+covers = ["digit-separator"]
+note = "Two consecutive digit separators end the literal."
+error = "expecting ';' or '}'"
+
+[[case]]
+file = "hex-uppercase-prefix.wax"
+expect = "reject"
+covers = ["hex-literal"]
+note = "The hex prefix is lowercase 0x only; 0XFF lexes as 0 followed by an identifier."
+error = "expecting ';' or '}'"
+
+[[case]]
+file = "hex-float-empty-exponent.wax"
+expect = "reject"
+covers = ["hex-float"]
+note = "A hex float p exponent needs digits."
+error = "expecting ';' or '}'"
+
+[[case]]
+file = "leading-dot-float.wax"
+expect = "reject"
+covers = ["float-literal"]
+note = "A float literal cannot start with a dot."
+error = "expecting '}'"
+
+[[case]]
+file = "string-bad-escape.wax"
+expect = "reject"
+covers = ["string-escape"]
+note = "\\q is not a string escape."
+error = "Malformed string."
+
+[[case]]
+file = "string-bad-hex-escape.wax"
+expect = "reject"
+covers = ["byte-escape"]
+note = "A \\x escape needs exactly two hex digits."
+error = "Malformed string."
+
+[[case]]
+file = "string-raw-newline.wax"
+expect = "reject"
+covers = ["string-literal"]
+note = "A raw newline cannot appear inside a string literal."
+error = "Malformed string."
+
+[[case]]
+file = "char-two-characters.wax"
+expect = "reject"
+covers = ["char-literal"]
+note = "A character literal holds one character; 'ab is read as a label."
+error = "Expecting ':'."
+
+[[case]]
+file = "char-bare-double-quote.wax"
+expect = "reject"
+covers = ["char-literal", "char-escape"]
+note = "A bare double quote is excluded from character literals and must be escaped."
+error = "Malformed string."

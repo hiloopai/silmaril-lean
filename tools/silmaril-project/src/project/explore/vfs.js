@@ -1,5 +1,3 @@
-// Default to one SQLite page per demand read. An explicit larger block is
-// reduced for small databases so opening them need not read the whole file.
 const MAX_VFS_CHUNK = 4 * 1024 * 1024;
 function vfsChunkSize(setting, pageSize, size) {
   const bytes = Number(setting);
@@ -26,6 +24,10 @@ function adaptVfsWorker(source, profile) {
   patch("this.length!==this.chunkSize&&i.setRequestHeader", "i.setRequestHeader");
   patch("e!==u.requestChunkSize&&console.warn", "e!==silVfsPageSize&&console.warn");
   patch("this.requestLimiter(t-e),this.totalFetchedBytes+=t-e", "this.requestLimiter(t-e+1),this.totalFetchedBytes+=t-e+1");
+  // The client exposes no handle when opening the worker rejects. Preserve
+  // the Range failure even if SQLite wraps it, then shut down that worker.
+  patch("async SplitFileHttpDatabase(e,t,r,n=1/0){", "async SplitFileHttpDatabase(e,t,r,n=1/0){try{");
+  patch(",this.db},getResetAccessedPages", ",this.db}catch(error){throw silVfsOpenError(error)}},getResetAccessedPages");
   if (profile) {
     patch("copyInto(e,t,r,n){", "copyInto(e,t,r,n){silVfsTrace.read(n,Math.min(r,this.length-n));");
   }
@@ -59,6 +61,7 @@ function makeVfsTrace(pageSize) {
 }
 
 const VFS_SNAPSHOT_ERROR = "silmaril snapshot: ";
+const VFS_OPEN_ERROR = "silmaril snapshot open: ";
 class SourceChanged extends Error {
   constructor(url, was, now, why) {
     super(`${url} changed on the server after this page opened it` + (now ? ` (version ${was}; the server now has ${now})` : ` (${why || "version " + was})`) +
@@ -66,10 +69,15 @@ class SourceChanged extends Error {
     this.name = "SourceChanged"; Object.assign(this, { url, was, now, why });
   }
 }
-async function lazyBackend(url, pageSize, { size, etag }) {
+async function lazyBackend(url, rangeUrl, pageSize, { size, etag }) {
   if (typeof createDbWorker !== "function") throw new Error("sql.js-httpvfs did not load");
-  const tag = versionOf(etag, size), prefix = vfsRangePrefix(url, tag);
-  const chunkSize = vfsChunkSize(PARAMS.get("vfs-chunk"), pageSize, size);
+  const tag = versionOf(etag, size), prefix = vfsRangePrefix(rangeUrl, tag);
+  const defaultUrl = DB_URLS[0] && new URL(DB_URLS[0], location.href).href;
+  // Corpus deep links read sparse pages. Keep their transfer small for the
+  // session, while tab switches reuse the worker opened by the landing view.
+  const corpusEntry = /^#\/?corpus(?:[-/]|$)/.test(location.hash);
+  const configured = url === defaultUrl && !corpusEntry ? DB_CONFIG.dataset.vfsChunk : undefined;
+  const chunkSize = vfsChunkSize(PARAMS.get("vfs-chunk") ?? configured, pageSize, size);
   const profile = PARAMS.get("vfs-profile") === "1";
   const snapshot = { rangeUrl: prefix + "0", etag, size };
   const [code, wasmBytes] = await Promise.all([
@@ -79,15 +87,24 @@ async function lazyBackend(url, pageSize, { size, etag }) {
   const setup = `const silVfsPageSize = ${pageSize};
 const silVfsTrace = ${profile ? `(${makeVfsTrace})(silVfsPageSize)` : "null"};
 const silVfsRangeFailure = (${guardVfsRanges})(${JSON.stringify(snapshot)}, ${strongETag}, ${versionOf}, silVfsTrace?.record);
+const silVfsOpenError = (error) => {
+  setTimeout(() => self.close(), 0);
+  const failure = silVfsRangeFailure();
+  return failure ? new Error(${JSON.stringify(VFS_OPEN_ERROR)} + JSON.stringify(failure)) : error;
+};
 `;
   const worker = URL.createObjectURL(new Blob([setup, adaptVfsWorker(code, profile)], { type: "text/javascript" }));
   const wasm = URL.createObjectURL(new Blob([wasmBytes], { type: "application/wasm" }));
 
   const fromError = async (error, failure) => {
     if (failure) return new SourceChanged(url, tag, failure.now, failure.why);
-    const now = await probeVersion(url);
-    if (now && now !== tag) return new SourceChanged(url, tag, now);
     const message = String(error?.message || error);
+    if (message.startsWith(VFS_OPEN_ERROR)) {
+      const { now, why } = JSON.parse(message.slice(VFS_OPEN_ERROR.length));
+      return new SourceChanged(url, tag, now, why);
+    }
+    const now = await probeVersion(rangeUrl);
+    if (now && now !== tag) return new SourceChanged(url, tag, now);
     if (message.startsWith(VFS_SNAPSHOT_ERROR)) return new SourceChanged(url, tag, null, message.slice(VFS_SNAPSHOT_ERROR.length));
     if (/malformed|not a database|corrupt/i.test(message) && now === tag) {
       return new Error(message + ". The server still serves the version this page opened; this is not a mix of two versions " +

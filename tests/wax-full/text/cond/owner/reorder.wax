@@ -1,0 +1,8 @@
+fn u() {}
+#[if(a)] {
+  #[if(b)] { import "env" fn i1(); fn g() {} }
+  #[else] { import "env" fn i2(); const x: i32 = 0; }
+  import "env" fn i4();
+  fn k() {}
+}
+#[else] { import "env" fn i3(); fn m() {} }

@@ -1,0 +1,134 @@
+{
+ "catch_all.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "55e277ed67cf94ca8b4ae00cfc5c7aa8390301336e7d9798129d352600576cc6",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "cf97d43cfaa78407fd5337b64c60cc98369c4d988dcc1ea85deb4d015476e782"
+ },
+ "catch_all_ref.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "a20a3284d36929c8b8851819f7d11215275bb889d681536089bd42ba1812dedb",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 10",
+  "validate": "ok",
+  "wax_sha256": "01838ac0309a1d594d2216a4c1c8d3e1a63bfcf8cabe97ee8f4932fae07651d7"
+ },
+ "catch_ref.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "fe9a7564794587379959d3f58f3870c26689857ce8e146a3b14c71d37501e180",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "d10cf26d052d381892dd14f408866ab554f0fca32d032265429d810b192b96ef"
+ },
+ "finally_pending.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "differs: section ids 10",
+  "fixpoint": "ok",
+  "input_sha256": "57c49ee7bfc616e405bc957cfa739809665b4364334170af997be6aea321557d",
+  "input_validate": "ok",
+  "names": "lost 2 of 8: label/2/0='done'->'join', label/2/1='pad'->'catch'",
+  "roundtrip": "differs: section ids 10",
+  "validate": "ok",
+  "wax_sha256": "d9e02dde4e016f34efdcb2611f7b6609200d4b60321075f43ab6f7f52bc92067"
+ },
+ "legacy_delegate.wat": {
+  "diagnostic": "delegate is not supported",
+  "exit": 128,
+  "input_sha256": "db6107479896c577c1edcfbd65c1dfb54bd7058b837af8b6bc625935aa4b41f8",
+  "input_validate": "ok"
+ },
+ "legacy_nested.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "aadf2927971472628109cf1c2fc1cbe4469151306ebaaa20459a5cbfecd129d4",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "f0df07647392b4fbe905008be3326edd076a51b37eb62ea1a546229fba97ecac"
+ },
+ "legacy_rethrow.wat": {
+  "diagnostic": "unknown opcode 0x09",
+  "exit": 128,
+  "input_sha256": "ad7e0e53dfd9f28bfa39f302076f56cadb7ab58cba9a73188f8413257e5da3d5",
+  "input_validate": "ok"
+ },
+ "legacy_try.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "ce999f2ac753599a36a6b3ece3ea757a3fc10ea12f20f488169f51b85a079dae",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "390923ae752a9fb9e54abd467c9f5521dc948d27d3afeb7da0a885d555c26251"
+ },
+ "nested_handlers.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "77466096c7ea09068f0151303db7170b10851f84224f530e5c1e573243cb8275",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "8bc7093092aa71ea7d2b3efe7d3b348906bff0530d02f6ddead0dceb7a66404d"
+ },
+ "structured_try.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "eb9ab46d7a3904a04369fe6e4f09ba400b3315be456ffca958dceed92aadc49a",
+  "input_validate": "ok",
+  "names": "lost 2 of 8: label/1/1='on_div_zero'->'catch_1', label/1/2='on_overflow'->'catch'",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "5f65011966520c1b7bd3649daa9b91ebece1f3f8eae2841a3b96eb7e9a6fd378"
+ },
+ "tags_multi.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "differs: section ids 7",
+  "fixpoint": "ok",
+  "input_sha256": "71ec792c2d7d4da8a54452c8f6efc2a67b4287c527c8ac747fe24eeccc6b59f4",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 7,10",
+  "validate": "ok",
+  "wax_sha256": "81d0f40f1c0d639f1b19133dddf7c86196e6445dd21c126d033be8bd8a5595e3"
+ },
+ "throw_catch.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "18b6b7f42fe6569c23a34b2ab81d28e0a35a2cd50a3a48ca108873bb6f410b42",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "e8f8b968706363a7abff492c7b4f313d0e468e29a4c4ee616b8e6a963cc36dcd"
+ }
+}

@@ -1,0 +1,6 @@
+// i32 boundary literals: signed min and max, and unsigned max written in decimal and hex.
+#[export = "max"] fn max() -> i32 { 2147483647; }
+#[export = "min"] fn min() -> i32 { -2147483648; }
+#[export = "min_hex"] fn min_hex() -> i32 { -0x8000_0000; }
+#[export = "umax"] fn umax() -> i32 { 4294967295; }
+#[export = "umax_hex"] fn umax_hex() -> i32 { 0xFFFF_FFFF; }

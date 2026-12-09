@@ -22,7 +22,7 @@ local notation "MResult" => Silmaril.Languages.Starlark.Modules.Result
 local notation "Value" => Silmaril.Languages.Starlark.Lists.Value
 
 theorem setup_value {globals : List String} {source : SourceExpr} (allowed : Initializer globals source)
-    (state : State) : ∃ code reads out, resolveTracked ⟨[], globals⟩ source = .ok (code, reads) ∧
+    (state : State) : ∃ code reads out, resolveTracked ⟨[], globals, {}⟩ source = .ok (code, reads) ∧
       Leaf.Setup globals state source code out ∧
       (∀ value next, out = .ok value next → next = state ∨ ∃ cell : Cell, next = { state with heap := state.heap.push cell }) := by
   cases allowed with
@@ -95,7 +95,7 @@ theorem call_step {before rest : List Command} {globals : List String} {name des
   · obtain ⟨binding, binds⟩ := Entry.binds_total frame.parameters values
     cases binding with
     | error error =>
-      exact ⟨.error (.runtime error) state,
+      exact ⟨.error (.runtime (frame.declaration.bindingError error)) state,
         .call site calleeCode related evaluated live.binding live.cell found binds rfl,
         fun _ equal => nomatch equal⟩
     | ok assigned =>

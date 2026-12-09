@@ -42,6 +42,19 @@ jobs:
               sys.exit("the `project` paths filter misses registry paths: " + ", ".join(missed))
           print(f"{len(paths)} registry paths covered by {len(globs)} globs")
           PY
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      # The Explorer shell (tools/silmaril-project/explore-app, Preact + Vite): type-check it,
+      # rebuild it from package-lock.json and check that the committed dist/, which explore.rs
+      # embeds, is exactly what the sources build (the build is deterministic).
+      - name: Check the Explorer app build
+        working-directory: tools/silmaril-project/explore-app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+          npm run build
+          git diff --exit-code -- dist
       # The explorer's pure modules (status semantics, Lean tokenizer): Node unit tests, no browser.
       - name: Explorer unit tests
         run: |
@@ -83,6 +96,13 @@ jobs:
         env:
           PLAYWRIGHT_CORE: ${{ runner.temp }}/pw/node_modules/playwright-core/index.mjs
         run: node tools/silmaril-project/tests/explore/profiles.mjs build/bin/silmaril-project "$RUNNER_TEMP/explorer-profiles"
+
+      # `--out SITE/index.html` and `--out SITE/explore.html` (beside a site's own landing page, at
+      # the root and in a subdirectory), served as Hosted CAS serves a release.
+      - name: Check the Explorer under any page name, as a Hosted CAS release
+        env:
+          PLAYWRIGHT_CORE: ${{ runner.temp }}/pw/node_modules/playwright-core/index.mjs
+        run: node tools/silmaril-project/tests/explore/entry.mjs build/bin/silmaril-project "$RUNNER_TEMP/explorer-entry"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -138,7 +158,8 @@ jobs:
         env:
           PLAYWRIGHT_CORE: ${{ runner.temp }}/pw/node_modules/playwright-core/index.mjs
         run: |
-          # Actual combined public schema; no fixture proof evidence is manufactured.
-          build/bin/silmaril-project explore --db "$RUNNER_TEMP/corpus-site/project.sqlite" --out "$RUNNER_TEMP/corpus-site/index.html"
+          # Actual combined public schema; no fixture proof evidence is manufactured. The page is
+          # written last: it lists the views whose files (here compiler/) are next to it.
           python3 tools/compiler-explorer/pages.py --project "$RUNNER_TEMP/corpus-site/project.sqlite" --out "$RUNNER_TEMP/corpus-site/compiler"
+          build/bin/silmaril-project explore --db "$RUNNER_TEMP/corpus-site/project.sqlite" --out "$RUNNER_TEMP/corpus-site/index.html"
           node tools/silmaril-project/tests/explore/compiler.mjs "$RUNNER_TEMP/corpus-site" "$RUNNER_TEMP/compiler-shots"

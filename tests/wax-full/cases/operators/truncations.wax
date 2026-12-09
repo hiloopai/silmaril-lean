@@ -1,0 +1,13 @@
+// Float-to-int `as iN_s/u` lowers to the saturating trunc_sat; the `_strict` forms lower to the trapping trunc.
+#[export = "f"]
+fn f(a: f32, b: f64) -> i64 {
+    let s1 = a as i32_s;
+    let s2 = b as i32_u;
+    let s3 = a as i64_u;
+    let s4 = b as i64_s;
+    let t1 = a as i32_s_strict;
+    let t2 = b as i32_u_strict;
+    let t3 = a as i64_u_strict;
+    let t4 = b as i64_s_strict;
+    ((s1 + s2 + t1 + t2) as i64_s) + s3 + s4 + t3 + t4;
+}

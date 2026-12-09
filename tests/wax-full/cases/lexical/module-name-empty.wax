@@ -1,0 +1,5 @@
+// An empty module name string is accepted by the reference.
+#![module = ""]
+
+#[export = "f"]
+fn f() -> i32 { 1; }

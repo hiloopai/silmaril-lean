@@ -29,9 +29,14 @@ noncomputable def mergeLabels (P : Fin n → Ty κ) (L : LCtx (Ty κ)) :
     labelObj M L ⨿ labelObj M (List.ofFn P) ⟶ labelObj M (List.ofFn P ++ L) :=
   coprod.desc (labelMap M (appendExit P L)) (labelMap M (appendLocal P L))
 
+/-- Apply indexed maps to the local prefix and postmap the outward suffix. -/
+noncomputable def mapSlotBoundaryAlong (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i)) {K W : LCtx (Ty κ)}
+    (out : labelObj M K ⟶ labelObj M W) : labelObj M (List.ofFn P ++ K) ⟶ labelObj M (List.ofFn Q ++ W) :=
+  labelAppendSplit M (List.ofFn P) K ≫ coprod.map out (mapSlotLabels M slot) ≫ mergeLabels M Q W
+
 /-- Apply indexed maps to the local prefix and keep the entire exit suffix. -/
 noncomputable def mapSlotBoundary (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i)) (L : LCtx (Ty κ)) :
     labelObj M (List.ofFn P ++ L) ⟶ labelObj M (List.ofFn Q ++ L) :=
-  labelAppendSplit M (List.ofFn P) L ≫ coprod.map (𝟙 _) (mapSlotLabels M slot) ≫ mergeLabels M Q L
+  mapSlotBoundaryAlong M slot (𝟙 (labelObj M L))
 
 end Silmaril.Isotope.LambdaSSA.Semantics.Categorical

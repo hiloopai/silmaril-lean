@@ -34,6 +34,24 @@ inductive Expression where
       (keywords : List (String × Expression)) (star starStar : Option Expression)
   | branch (test yes no : Expression)
   | logical (op : LogicalOp) (left right : Expression)
+  | scalarOp (op : Lists.ScalarOp) (operands : List Expression)
+  | compare (op : Lists.ComparisonOp) (left right : Expression)
+  | negate (operand : Expression)
+  /-- Allocate a linked declaration in the defining frame at this expression site. -/
+  | closure (id : DeclarationId)
+  | closureWithDefaults (id : DeclarationId) (defaults : List (Binding × Expression))
+
+/-- A visit owns its accumulator and cursor, but writes an existing slot. -/
+def reusedGeneratorVisit (inner : Binding) (iterable : Lowering.Expr)
+    (tail : Tail Expression Expression) : Expression :=
+  .listComprehension [] (.name inner) (.plain iterable) tail
+
+/-- Allocate both lexical slots once in the outer scope. Every visit to the
+inner site writes the same owned slot. -/
+def reusedGenerator (outer inner : Binding) (first second : Lowering.Expr)
+    (tail : Tail Expression Expression) : Expression :=
+  .listComprehension [outer, inner] (.name outer) (.plain first)
+    (.yield (reusedGeneratorVisit inner second tail))
 
 theorem sliceOperandSize {receiver start stop stride operand : Expression}
     (member : operand ∈ [receiver, start, stop, stride]) :
@@ -63,11 +81,18 @@ theorem callOperandSize (callee : Expression) (positional : List Expression)
 
 def expressionSlot : Binding := ⟨.global, "$comp-expression"⟩
 
-def argumentSlot (index : Nat) : Binding := ⟨.global, "$comp-argument" ++ toString index⟩
-
-def readSaved (name : Binding) : Lists.Expr := .read (.bound name)
-
 def returnSaved (name : Binding) : Body := .returnExpr (.atom (readSaved name))
+
+/-- The declaration's optional parameter reads its staged value from this binding. -/
+def defaultSlot (parameter : Binding) : Binding :=
+  ⟨.global, "$comp-default:" ++ parameter.name⟩
+
+/-- The staged named definition and expression-site closure both create the
+closure only after every default has reached a saved value. -/
+def closureWithStages {α : Type} (target : Binding) (id : DeclarationId)
+    (defaults : List α) (stage : α → Body) : Body :=
+  .assignScoped target [] (defaults.foldr (fun parameter rest => .seq (stage parameter) rest)
+    (.seq (.define expressionSlot id) (returnSaved expressionSlot)))
 
 /-- Evaluate each operand into its own saved binding before the final operation.
 The containing expression scope restores these bindings on both exits. -/
@@ -94,10 +119,20 @@ def compileDictDisplay (target : Binding) (entries : List ((Binding → Body) ×
   .assignScoped target [] (.seq (.assignExpr expressionSlot (.atom (.dict .noEntries)))
     (entries.foldr (fun (key, value) rest => stageDisplayEntry key value rest) (returnSaved expressionSlot)))
 
-/-- Select the existing indexing primitive only after the receiver and index have run. -/
+/-- Apply a two-operand primitive after evaluating both operands in the same scope. -/
+def compilePair (target : Binding) (operation : Lists.Expr → Lists.Expr → Lists.Expr)
+    (left right : Binding → Body) : Body :=
+  .assignScoped target [] (.seq (left (argumentSlot 0)) (.seq (right (argumentSlot 1))
+    (.returnExpr (.atom (operation (readSaved (argumentSlot 0)) (readSaved (argumentSlot 1)))))))
+
 def compileIndex (target : Binding) (receiver subscript : Binding → Body) : Body :=
-  .assignScoped target [] (.seq (receiver (argumentSlot 0)) (.seq (subscript (argumentSlot 1))
-    (.returnExpr (.atom (.index (readSaved (argumentSlot 0)) (readSaved (argumentSlot 1)))))))
+  compilePair target .index receiver subscript
+
+/-- Negation uses the same truth test and intrinsic Booleans as the ordinary expression. -/
+def compileNegate (target : Binding) (operand : Binding → Body) : Body :=
+  .assignScoped target [] (.seq (operand expressionSlot)
+    (.branch (readSaved expressionSlot) (.returnExpr (.atom (.scalar (.bool false))))
+      (.returnExpr (.atom (.scalar (.bool true))))))
 
 /-- Only the final body operation expands arguments or prepares a call.
 Its operands read the saved values using the regular argument shape. -/
@@ -198,14 +233,38 @@ def Expression.compile (stages : ExpressionStages) (expr : Expression) (target :
       | .and => Body.branch (readSaved expressionSlot) takeRight keepLeft
       | .or => Body.branch (readSaved expressionSlot) keepLeft takeRight
     .assignScoped target [] (.seq (left.compile stages expressionSlot) next)
+  | .scalarOp op operands =>
+    compileSequence target (.scalarOp op ∘ operandList) (operands.attach.map fun operand =>
+      have := List.sizeOf_lt_of_mem operand.property
+      operand.val.compile stages)
+  | .compare op left right =>
+    compilePair target (.compare op) (left.compile stages) (right.compile stages)
+  | .negate operand =>
+    compileNegate target (operand.compile stages)
+  | .closure id =>
+    .assignScoped target [] (.seq (.createClosureInto expressionSlot id) (returnSaved expressionSlot))
+  | .closureWithDefaults id defaults =>
+    closureWithStages target id defaults.attach fun ⟨(parameter, value), member⟩ =>
+      have := List.sizeOf_lt_of_mem member
+      have : sizeOf value < sizeOf (parameter, value) := by simp; omega
+      value.compile stages (defaultSlot parameter)
 termination_by sizeOf expr
-decreasing_by all_goals first | assumption | (simp_wf; omega)
+decreasing_by all_goals first | assumption | (simp_wf <;> omega)
 
 def Expression.body (expr : Expression) (target : Binding) : Body :=
   expr.compile directStages target
 
+/-- Stage a control operand once. Restore just its private binding so the
+selected suite keeps its local writes and propagates its original flow. -/
+def compileControl (operand : Binding → Body) (consume : Lists.Expr → Body) : Body :=
+  .withTemporaryBindings [expressionSlot] (.seq (operand expressionSlot) (consume (readSaved expressionSlot)))
+
 def Expression.lower (expr : Expression) (target : Binding) (start : Nat := 0) : Body :=
   expr.compile (loweredStages start) target
+
+/-- Evaluate a placed expression for its effects, discarding the result. -/
+def Expression.evalCode (expr : Expression) (stages : ExpressionStages) : Body :=
+  .evalScoped (expr.compile stages expressionSlot)
 
 /-- Pass the staged value to the ordinary return transition. The enclosing
 call restores its caller frame, including any private return binding. -/
@@ -218,91 +277,84 @@ def Expression.assignTargetCode (expr : Expression) (target : Lists.Iteration.Lo
     (stages : ExpressionStages) : Body :=
   .assignTargetScoped target (expr.returnCode stages)
 
-/-- A standalone assignment target. The loop and comprehension binders
-continue to use lexical name patterns. -/
-inductive AssignmentPattern (Operand : Type := Lowering.Expr) where
-  | name (binding : Binding)
-  | subscript (receiver index : Operand)
-  | sequence (children : List (AssignmentPattern Operand))
-
-def patternSlot (depth index : Nat) : Binding :=
-  ⟨.global, "$assignment:" ++ toString depth ++ ":" ++ toString index⟩
-
-/-- Stage the RHS, receiver and subscript in source execution order.
-The ordinary store reads only the saved values in the resulting heap. -/
+/-- Stage the RHS and target operands, then use the ordinary indexed store. -/
 def setIndexCode (receiver subscript rhs : Expression) (stages : ExpressionStages) : Body :=
-  let saved := fun index => Lowering.Expr.atom (readSaved (argumentSlot index))
-  .evalScoped (.seq (rhs.compile stages (argumentSlot 0))
-    (.seq (receiver.compile stages (argumentSlot 1))
-      (.seq (subscript.compile stages (argumentSlot 2))
-        (.setIndexExpr (saved 1) (saved 2) (saved 0)))))
+  stageIndexedWrite (receiver.compile stages) (subscript.compile stages) (rhs.compile stages)
 
-mutual
-/-- Unpack each node to saved child values before visiting any child.
-Each store evaluates its own receiver and index when reached. -/
-def AssignmentPattern.code (stages : ExpressionStages) (saved : Binding) (depth : Nat) :
-    AssignmentPattern → Body
-  | .name binding => .assignExpr binding (.atom (readSaved saved))
-  | .subscript receiver index => setIndexCode (.plain receiver) (.plain index) (.plain (.atom (readSaved saved))) stages
-  | .sequence children =>
-    let slots := (List.range children.length).map (patternSlot depth)
-    .withTemporaryBindings slots (.seq
-      (.assignTargetExpr (.unpack slots) (.atom (readSaved saved)))
-      (AssignmentPattern.childCode stages depth 0 children))
-termination_by pattern => sizeOf pattern
-decreasing_by simp_wf <;> omega
+/-- Stage the two source operands into private slots. The scoped body drops
+those slots on either completion, retaining any reached heap and effects. -/
+def setFieldCode (site : Modules.Resolve.FieldAssignmentSite) (receiver rhs : Expression)
+    (stages : ExpressionStages) : Body :=
+  let rhsSlot : Binding := ⟨.global, "$field-store:rhs"⟩
+  let receiverSlot : Binding := ⟨.global, "$field-store:receiver"⟩
+  .evalScoped (.seq (rhs.compile stages rhsSlot) (.seq (receiver.compile stages receiverSlot)
+    (.setFieldExpr site (.atom (readSaved receiverSlot)) (.atom (readSaved rhsSlot)))))
 
-def AssignmentPattern.childCode (stages : ExpressionStages) (depth index : Nat) :
-    List AssignmentPattern → Body
-  | [] => .total (.atomic .pass)
-  | first :: rest => .seq (first.code stages (patternSlot depth index) (depth + 1))
-    (childCode stages depth (index + 1) rest)
-termination_by children => sizeOf children
-decreasing_by all_goals (simp_wf; omega)
-end
+/-- The iterable runs once. The ordinary cursor saves each item for the
+mixed bind while preserving the suite's lexical slots across iterations. -/
+def forInPatternCode (target : AssignmentPattern) (iterable : Expression) (body : Body) : Body :=
+  compileControl iterable.body fun saved =>
+    .withTemporaryBindings [generatorItem] (.forIn (.name generatorItem) saved (bindGeneratorItem target body))
 
 /-- Evaluate the comprehension-bearing RHS once, then visit the full
 pattern. Temporary bindings are removed without rolling back leaf writes. -/
 def assignPatternCode (pattern : AssignmentPattern) (rhs : Expression) (stages : ExpressionStages) : Body :=
   let saved := patternSlot 0 0
-  .withTemporaryBindings [saved] (.seq (rhs.compile stages saved) (pattern.code stages saved 1))
+  .withTemporaryBindings [saved] (.seq (rhs.compile stages saved) (pattern.code stages.plain saved 1))
 
 /-- The saved receiver and raw index determine the old-value read before the RHS. -/
-def readIndexForAdd : Body :=
+def readIndexForAugment : Body :=
   .assignExpr (argumentSlot 2) (.atom (.index (readSaved (argumentSlot 0)) (readSaved (argumentSlot 1))))
+
+abbrev readIndexForAdd := readIndexForAugment
+
+/-- Store through the originally evaluated receiver and raw subscript. -/
+def writeSavedIndex : Body :=
+  let saved := fun index => readSaved (argumentSlot index)
+  .total (.atomic (.setIndex (saved 0) (saved 1) (saved 2)))
 
 /-- Add the saved old value and RHS, then run the ordinary store on the sum. -/
 def writeIndexSum : Body :=
-  let saved := fun index => Lowering.Expr.atom (readSaved (argumentSlot index))
-  .seq (.assignIntegerAdd (argumentSlot 2) (argumentSlot 2) (argumentSlot 3))
-    (.setIndexExpr (saved 0) (saved 1) (saved 2))
+  .seq (.assignIntegerAdd (argumentSlot 2) (argumentSlot 2) (argumentSlot 3)) writeSavedIndex
 
-/-- Read the old value before starting the RHS. Write the sum through the
-same receiver identity and raw subscript in the resulting heap. -/
-def addIndexCode (receiver subscript rhs : Expression) (stages : ExpressionStages) : Body :=
+/-- Apply the ordinary checked augmentation to the saved old value. -/
+def augmentSaved (op : AugmentedOp) (previous rhs : Binding) (named : Bool := true) : Body :=
+  .augmentNameExpr op previous (.atom (readSaved rhs)) named
+
+/-- Read the old value before starting the RHS and keep the original
+receiver and raw subscript for the continuation. -/
+def stageIndexAugment (receiver subscript rhs : Expression) (stages : ExpressionStages) (finish : Body) : Body :=
   .evalScoped (.seq (receiver.compile stages (argumentSlot 0))
     (.seq (subscript.compile stages (argumentSlot 1))
-      (.seq readIndexForAdd
-        (.seq (rhs.compile stages (argumentSlot 3)) writeIndexSum))))
+      (.seq readIndexForAugment
+        (.seq (rhs.compile stages (argumentSlot 3)) finish))))
 
-/-- Use the same integer addition for a lexical name and commit only its sum. -/
-def addNameCode (target : Binding) (rhs : Expression) (stages : ExpressionStages) : Body :=
+def finishStagedIndex (op : AugmentedOp) : Body :=
+  .augmentSavedIndex op (argumentSlot 0) (argumentSlot 1) (argumentSlot 2) (argumentSlot 3)
+
+def augmentIndexCode (op : AugmentedOp) (receiver subscript rhs : Expression) (stages : ExpressionStages) : Body :=
+  stageIndexAugment receiver subscript rhs stages (finishStagedIndex op)
+
+def addIndexCode (receiver subscript rhs : Expression) (stages : ExpressionStages) : Body :=
+  stageIndexAugment receiver subscript rhs stages writeIndexSum
+
+/-- Read the lexical target before the RHS and commit only after augmentation succeeds. -/
+def stageNameAugment (target : Binding) (rhs : Expression) (stages : ExpressionStages) (apply : Body) : Body :=
   .assignScoped target [] (.seq (.assignExpr (argumentSlot 0) (.atom (readSaved target)))
     (.seq (rhs.compile stages (argumentSlot 1))
-      (.seq (.assignIntegerAdd (argumentSlot 0) (argumentSlot 0) (argumentSlot 1))
-        (returnSaved (argumentSlot 0)))))
+      (.seq apply (returnSaved (argumentSlot 0)))))
 
-/-- The declaration's optional parameter reads its staged value from this binding. -/
-def defaultSlot (parameter : Binding) : Binding :=
-  ⟨.global, "$comp-default:" ++ parameter.name⟩
+def augmentNameCode (op : AugmentedOp) (target : Binding) (rhs : Expression) (stages : ExpressionStages) : Body :=
+  stageNameAugment target rhs stages (augmentSaved op (argumentSlot 0) (argumentSlot 1))
+
+def addNameCode (target : Binding) (rhs : Expression) (stages : ExpressionStages) : Body :=
+  stageNameAugment target rhs stages (.assignIntegerAdd (argumentSlot 0) (argumentSlot 0) (argumentSlot 1))
 
 /-- Stage defaults in declaration order in the defining frame. The declaration
 reads the saved values via `defaultSlot` when installing the closure. The outer
 scope drops the staging bindings on either exit and commits only the closure. -/
 def definitionWithDefaults (stages : ExpressionStages) (target : Binding) (id : DeclarationId)
     (defaults : List (Binding × Expression)) : Body :=
-  .assignScoped target [] (defaults.foldr
-    (fun (parameter, expr) rest => .seq (expr.compile stages (defaultSlot parameter)) rest)
-    (.seq (.define expressionSlot id) (returnSaved expressionSlot)))
+  closureWithStages target id defaults fun (parameter, expr) => expr.compile stages (defaultSlot parameter)
 
 end Silmaril.Languages.Starlark.Functions.Comprehensions

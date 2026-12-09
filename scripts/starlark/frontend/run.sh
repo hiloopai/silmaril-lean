@@ -25,9 +25,32 @@ lake build --wfail +Silmaril.Languages.Starlark.Frontend.Checks \
   +Silmaril.Languages.Starlark.Frontend.Module.LogicalCallChecks \
   +Silmaril.Languages.Starlark.Frontend.Module.ConditionalCallChecks \
   +Silmaril.Languages.Starlark.Frontend.Module.ForChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.BoundMethodChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.ListPopChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.ListInsertChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.ListSearchChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringAffixChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringSearchChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringCaseConversionChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringCaseChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringCharacterChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringIsSpaceChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringJoinChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringPartitionChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringRemoveAffixChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringReplaceChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringSplitChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringSplitLinesChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.StringStripChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.DictionaryMethodChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.DictionarySnapshotChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.DictionaryMutationChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.DictionaryUpdateChecks \
   +Silmaril.Languages.Starlark.Frontend.Module.BranchCallChecks \
   +Silmaril.Languages.Starlark.Frontend.Module.ListDisplayChecks \
-  +Silmaril.Languages.Starlark.Frontend.Module.TupleDisplayChecks
+  +Silmaril.Languages.Starlark.Frontend.Module.TupleDisplayChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.DictionaryDisplayChecks \
+  +Silmaril.Languages.Starlark.Frontend.Module.ComprehensionChecks
 lake env lean -DautoImplicit=false -DwarningAsError=true --run "$script_dir/Fixtures.lean" \
   "$oracle/fixtures.json"
 

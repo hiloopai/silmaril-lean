@@ -18,7 +18,7 @@ LEAN = SUITE["LEAN"] + """
 open Compile.ModuleEntry.Functions
 
 private def reachedHeap : Core.Closure.Heap :=
-  ⟨1, fun slot => if slot == 0 then some (.int 23) else none⟩
+  ⟨1, fun slot => if slot == 0 then some (.int 23) else none, [], []⟩
 
 private def reachedLists : Core.Module.ListHeap := ⟨#[[.int 31]]⟩
 

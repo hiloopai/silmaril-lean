@@ -1576,6 +1576,18 @@ verdict supplies failure of satisfaction in a model whose state carrier is
 the computed finite cutoff. Failed exact readback still returns unknown.
 [Dispatcher refinement sentences][ssa-ub-packet-dispatch-institution]
 
+The decorated sentence rooms form an institution over the existing
+fixed-type instruction signature category. A morphism preserves each
+opcode's operand, reply and effect types. It relabels native atoms under
+overlay feedback and label substitution. Its deterministic model reduct
+keeps the caller and store carrier and precomposes all three primitive
+relations. The two capture decoders and all ordered exit positions are
+preserved. Equality of the state-indexed observations proves satisfaction
+in both directions, including the fresh-top observation. The model class
+is the same typed deterministic graph class used by the cutoff. The
+forwarding comparison to the installed native room uses identity decoders.
+[Decorated LambdaSSA institution][ssa-ub-decorated-institution]
+
 `OrderedLiveOut.PacketDispatch.admit?` extends exact named readback to a
 Bit case on the decoded block parameter. A leading typed literal assignment
 supplies one Bit through the existing `rawWithLiterals` interpretation,
@@ -2076,6 +2088,7 @@ lake build --wfail +Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSS
 [ssa-ub-packet-dispatch]: ../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/LambdaSSA/Overlay/Shape/Separation/DependentRequestTree/Native/OpenOperands/Step/Silent/Dispatch/Thms.lean
 [ssa-ub-packet-dispatch-product]: ../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/LambdaSSA/Overlay/Shape/Separation/DependentRequestTree/Native/OpenOperands/Step/Silent/Dispatch/Product/Thms.lean
 [ssa-ub-packet-dispatch-institution]: ../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/LambdaSSA/Overlay/Shape/Separation/DependentRequestTree/Native/OpenOperands/Step/Silent/Dispatch/Product/Institution/Thms.lean
+[ssa-ub-decorated-institution]: ../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/LambdaSSA/Overlay/Institution/Thms.lean
 [ssa-ub-open-ranks]: ../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Rank/Thms.lean
 [ssa-ub-cyclic-native-checker]: ../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/LambdaSSA/Overlay/Shape/Category/Iteration/Finite/CFG/Dependent/Native/Thms.lean
 

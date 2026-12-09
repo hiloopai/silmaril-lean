@@ -14,7 +14,7 @@ inductive HandlerClass where
 
 def handlerClass : Value → HandlerClass
   | .exceptionClass kind => .stock kind
-  | .tuple _ | .tupleObject _ => .outsideProfile
+  | .tuple _ | .functionTuple .. | .tupleObject _ => .outsideProfile
   | _ => .invalid
 
 def HandlerClass.checked : HandlerClass → Except (Option RuntimeError) ExceptionClass
@@ -27,5 +27,23 @@ def matchClass {Value : Type} (lookup : String → Option Value) (classOf : Valu
   match lookup name with
   | none => .error (some (.nameError name))
   | some value => (classOf value).checked.map fun expected => decide (expected.catches actual)
+
+def contextAttribute : String := "__context__"
+
+/-- Materialize a fresh exhaustion exception at the reached heap frontier.
+The caller must have witnessed the stock call in an inactive context. -/
+def unchainedStopIteration (heap : Heap) : RuntimeError × Heap :=
+  let instanceValue := ExceptionInstance.unchainedStopIteration ⟨heap.next⟩
+  (.raisedInstance instanceValue, (heap.allocate (.exceptionInstance instanceValue)).2)
+
+/-- Payload-only exceptions leave context untracked. Only a live witness of
+absence supplies the Python singleton. -/
+def readContext (heap : Heap) : Value → Except Failure Value
+  | .exceptionInstance (.unchainedStopIteration identity) =>
+    match heap.lookup identity with
+    | some (some (.exceptionInstance (.unchainedStopIteration stored))) =>
+      if stored = identity then .ok .none else .error .unsupportedExceptionContext
+    | _ => .error .unsupportedExceptionContext
+  | _ => .error .unsupportedExceptionContext
 
 end Silmaril.Languages.Python.Core.Closure.Exception

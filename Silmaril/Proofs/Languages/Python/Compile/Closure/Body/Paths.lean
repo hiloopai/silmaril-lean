@@ -8,16 +8,28 @@ namespace Silmaril.Proofs.Languages.Python.Compile.Closure.Body
 open Silmaril.Languages.Python
 open Silmaril.Languages.Python.Compile.Closure.Body
 
+private theorem emitConjuncts_paths {layout : Core.Closure.Layout} (checks : List (AssertionConjunct layout))
+    (next : Code layout) : (emitConjuncts checks next).childPaths = next.childPaths := by
+  induction checks with
+  | nil => rfl
+  | cons head _ ih => cases head <;> exact ih
+
 theorem ordinary {tree : Source.ScopeTree} {start : Nat} {source : List Source.Stmt}
     {code : Code (Compile.Closure.frameLayout tree.scope)} (translated : Translation tree start source code) :
     tree.scope.context.containsYield = false := by
   induction translated with
-  | ret clear _ _ | fallthrough clear _ => exact clear
-  | assign _ _ _ _ tail | assert _ _ tail | pass _ tail | nonlocal _ tail | global _ tail => exact tail
-  | assertBoolean _ tail | assertEqInt _ _ tail | assertFreeVars _ _ _ tail
+  | ret clear _ _ _ | fallthrough clear _ => exact clear
+  | assign _ _ _ _ tail | assignGlobal _ _ _ _ tail | augmentSlot _ _ _ _ tail | augmentGlobal _ _ _ _ tail
+  | assert _ _ tail | pass _ tail | nonlocal _ tail | global _ tail => exact tail
+  | assertCallEqual _ _ _ _ tail | assertConjunction _ _ _ tail | assertIntegerMessage _ _ _ _ _ tail
+  | assertTupleMessage _ _ _ _ _ tail
+  | assertBoolean _ tail | assertEqInt _ _ tail | assertGreaterInt _ _ tail
+  | assertEqText _ _ _ tail | assertFreeVars _ _ _ tail
   | assertCellVars _ _ _ tail | assertCodeNames _ _ _ tail | discardCall _ _ _ tail
-  | tryExcept _ _ _ _ _ tail | mutate _ _ tail => exact tail
-  | closure _ _ _ _ _ _ _ _ _ _ tail | defineClass _ _ _ _ _ _ tail => exact tail
+  | append _ _ tail | parallel _ _ tail | forLoop _ _ tail | whileLoop _ _ tail
+  | tryExcept _ _ _ _ _ tail | tryFinally _ _ _ _ tail | tryBareElse _ _ _ _ _ tail | tryCall _ _ _ _ _ _ tail | mutate _ _ tail => exact tail
+  | closure _ _ _ _ _ _ _ _ _ _ tail | defineClass _ _ _ _ _ _ tail
+  | tryClass _ _ _ _ _ _ _ _ _ _ tail => exact tail
   | defineClassMethod _ _ _ _ _ _ _ _ _ _ _ _ _ tail => exact tail
   | returnLambda _ clear _ _ _ _ _ _ _ _ _ => exact clear
 
@@ -28,11 +40,17 @@ theorem ordinaryChild {tree : Source.ScopeTree} {start : Nat} {source : List Sou
       emittedPath = tree.scope.context.path ++ relative ∧ block.context.containsYield = false := by
   induction translated with
   | ret | fallthrough => simp [Code.childPaths] at member
-  | assign _ _ _ _ tail | assert _ _ tail | pass _ tail | nonlocal _ tail | global _ tail =>
-    exact tail member
-  | assertBoolean _ tail | assertEqInt _ _ tail | assertFreeVars _ _ _ tail
+  | assign _ _ _ _ tail | assignGlobal _ _ _ _ tail | augmentSlot _ _ _ _ tail | augmentGlobal _ _ _ _ tail
+  | assert _ _ tail | pass _ tail | nonlocal _ tail | global _ tail => exact tail member
+  | assertCallEqual _ _ _ _ tail | assertIntegerMessage _ _ _ _ _ tail
+  | assertTupleMessage _ _ _ _ _ tail
+  | assertBoolean _ tail | assertEqInt _ _ tail | assertGreaterInt _ _ tail
+  | assertEqText _ _ _ tail | assertFreeVars _ _ _ tail
   | assertCellVars _ _ _ tail | assertCodeNames _ _ _ tail | discardCall _ _ _ tail
-  | tryExcept _ _ _ _ _ tail | defineClass _ _ _ _ _ _ tail | mutate _ _ tail => exact tail member
+  | append _ _ tail | parallel _ _ tail | forLoop _ _ tail | whileLoop _ _ tail
+  | tryExcept _ _ _ _ _ tail | tryFinally _ _ _ _ tail | tryBareElse _ _ _ _ _ tail | tryCall _ _ _ _ _ _ tail | defineClass _ _ _ _ _ _ tail | mutate _ _ tail
+  | tryClass _ _ _ _ _ _ _ _ _ _ tail => exact tail member
+  | assertConjunction _ _ _ tail => exact tail (emitConjuncts_paths _ _ ▸ member)
   | @closure tree start name declaration body rest slot child params code next found path _ _ _ _ _
       childTranslation _ childOrdinary nextOrdinary =>
     simp only [Code.childPaths, List.mem_cons, List.mem_append] at member
@@ -44,7 +62,7 @@ theorem ordinaryChild {tree : Source.ScopeTree} {start : Nat} {source : List Sou
       · simpa [Source.ScopeTree.atPath, found] using located
       · simpa only [path, List.append_assoc, List.singleton_append] using emitted
     · exact nextOrdinary later
-  | @defineClassMethod tree start name bases body rest child method slot plan after parameters code next _
+  | @defineClassMethod tree start name bases body _ rest child method slot plan after parameters code next _
       found methodFound definition methodPath _ _ _ _ _ _ inner tail childOrdinary nextOrdinary =>
     simp only [Code.childPaths, List.mem_cons, List.mem_append] at member
     rcases member with direct | nested | later
@@ -72,11 +90,17 @@ theorem childPaths {tree : Source.ScopeTree} {start : Nat} {source : List Source
       ∃ index suffix, start ≤ index ∧ path = tree.scope.context.path ++ index :: suffix := by
   induction translated with
   | ret | fallthrough => simp [Code.childPaths]
-  | assign _ _ _ _ tail | assert _ _ tail | assertBoolean _ tail | assertEqInt _ _ tail
-  | assertFreeVars _ _ _ tail | assertCellVars _ _ _ tail | assertCodeNames _ _ _ tail | discardCall _ _ _ tail
-  | tryExcept _ _ _ _ _ tail | mutate _ _ tail => exact tail
+  | assign _ _ _ _ tail | assignGlobal _ _ _ _ tail | augmentSlot _ _ _ _ tail | augmentGlobal _ _ _ _ tail
+  | assert _ _ tail | assertBoolean _ tail | assertEqInt _ _ tail | assertGreaterInt _ _ tail
+  | assertCallEqual _ _ _ _ tail | assertIntegerMessage _ _ _ _ _ tail
+  | assertTupleMessage _ _ _ _ _ tail
+  | assertEqText _ _ _ tail | assertFreeVars _ _ _ tail | assertCellVars _ _ _ tail
+  | assertCodeNames _ _ _ tail | discardCall _ _ _ tail | tryExcept _ _ _ _ _ tail | tryFinally _ _ _ _ tail | tryBareElse _ _ _ _ _ tail
+  | append _ _ tail | parallel _ _ tail | forLoop _ _ tail | whileLoop _ _ tail
+  | tryCall _ _ _ _ _ _ tail | mutate _ _ tail => exact tail
   | pass _ tail | nonlocal _ tail | global _ tail => exact tail
-  | defineClass _ _ _ _ _ _ tail =>
+  | assertConjunction _ _ _ tail => simpa only [emitConjuncts_paths] using tail
+  | defineClass _ _ _ _ _ _ tail | tryClass _ _ _ _ _ _ _ _ _ _ tail =>
     refine ⟨tail.1, ?_⟩
     intro path member
     obtain ⟨index, suffix, later, located⟩ := tail.2 path member
@@ -113,7 +137,7 @@ theorem childPaths {tree : Source.ScopeTree} {start : Nat} {source : List Source
       exact ⟨start, suffix, Nat.le_refl _, located⟩
     · obtain ⟨index, suffix, later, located⟩ := laterPath tailMember
       exact ⟨index, suffix, Nat.le_of_lt later, located⟩
-  | @defineClassMethod tree start name bases body rest child method slot plan after parameters code next _
+  | @defineClassMethod tree start name bases body _ rest child method slot plan after parameters code next _
       _ _ _ methodPath _ _ _ _ _ _ _ _ inner tail =>
     let parent := tree.scope.context.path
     have nestedPath {nested : Source.BlockPath} (member : nested ∈ code.childPaths) :

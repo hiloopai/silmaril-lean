@@ -45,6 +45,14 @@ theorem write_box (E : ExternalCtx) (L : LocalCtx) (size : Nat)
     ⊢ typedWrite E L (boxOwnership size before) size after (boxOwnership size after) :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.write_box E L size before after sized afterSized
 
+/-- Frozen [`read_own_copy`](https://gitlab.mpi-sws.org/iris/lambda-rust/blob/eec05e0aa61e2e8346ab380d0930bbaca4cc1a31/theories/typing/own.v#L229-236).
+Copy the persistent pointee ownership and close the full vector back into
+the same owning pointer, preserving slice freeability. -/
+theorem read_own_copy (E : ExternalCtx) (L : LocalCtx) (n size : Nat)
+    (own : Ownership GF) (copy : OwnershipCopy own) :
+    ⊢ typedRead E L (Borrow.ownPtrOwnership n size own) own (Borrow.ownPtrOwnership n size own) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.read_own_copy E L n size own copy
+
 /-- Frozen [`read_own_move`](https://gitlab.mpi-sws.org/iris/lambda-rust/blob/eec05e0aa61e2e8346ab380d0930bbaca4cc1a31/theories/typing/own.v#L238-246).
 Transfer the delayed pointee ownership to the reader. Returning the full
 vector rebuilds the source as `uninit` at the same size and freeability. -/

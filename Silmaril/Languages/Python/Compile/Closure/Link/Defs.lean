@@ -105,6 +105,9 @@ def linkBody {layout : Layout} (first : Nat) (tree : ScopeTree) : Body.Code layo
   | .assert test rest =>
     let tail := linkBody first tree rest
     ⟨.assert test tail.code, tail.children⟩
+  | .assertCallEqual callee expected rest =>
+    let tail := linkBody first tree rest
+    ⟨.assertCallEqual callee expected tail.code, tail.children⟩
   | .assertFreeVars receiver needle expected rest =>
     let tail := linkBody first tree rest
     ⟨.assertFreeVars receiver needle expected tail.code, tail.children⟩
@@ -134,6 +137,21 @@ def linkBody {layout : Layout} (first : Nat) (tree : ScopeTree) : Body.Code layo
   | .tryExcept plan rest =>
     let tail := linkBody first tree rest
     ⟨.tryExcept plan tail.code, tail.children⟩
+  | .tryFinally body cleanup rest =>
+    let tail := linkBody first tree rest
+    ⟨.tryFinally body cleanup tail.code, tail.children⟩
+  | .tryBareElse body handler otherwise rest =>
+    let tail := linkBody first tree rest
+    ⟨.tryBareElse body handler otherwise tail.code, tail.children⟩
+  | .tryClass destination classPlan plan rest =>
+    let tail := linkBody first tree rest
+    ⟨.tryClass destination classPlan plan tail.code, tail.children⟩
+  | .tryCall callee plan rest =>
+    let tail := linkBody first tree rest
+    ⟨.tryCall callee plan tail.code, tail.children⟩
+  | .assignGlobal name value rest =>
+    let tail := linkBody first tree rest
+    ⟨.assignGlobal name value tail.code, tail.children⟩
   | .assign slot value rest =>
     let tail := linkBody first tree rest
     ⟨.assign slot value tail.code, tail.children⟩

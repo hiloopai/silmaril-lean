@@ -1,0 +1,3 @@
+// Throwing an undeclared tag is rejected.
+#[export = "f"]
+fn f() { throw missing(1); }

@@ -119,7 +119,7 @@ theorem Spec.local_member (wrapper : Spec) (updates : List (String × Int)) (add
   ⟨wrapper.parameter :: additional, wrapper.locals updates additional leading, [],
     .seq (.define (fileSlot wrapper.childName) childId)
       (.seq (.assignExpr (fileSlot wrapper.parameter) (.atom (.scalar (.int wrapper.rebound))))
-        (wrapper.updateCode updates))⟩
+        (wrapper.updateCode updates)), some wrapper.name⟩
 
 /-- An explicitly named default read must refer to the wrapper's own
 lexical block. The usual parameter operands use the first parameter. -/

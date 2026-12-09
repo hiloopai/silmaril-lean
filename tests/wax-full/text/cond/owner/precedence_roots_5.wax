@@ -1,0 +1,3 @@
+fn f() -> i32 { 1.5; }
+type t = { a: i32 };
+const g: &t = {t| a: 2.5};

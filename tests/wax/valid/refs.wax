@@ -1,0 +1,23 @@
+type a = open { x: mut i32 };
+type b : a = { x: mut i32 };
+type c = open { v: i16 };
+type d : c = { v: i16, w: &?d };
+rec {
+  type even = { odd: &?odd };
+  type odd = { even: &?even };
+}
+type ints = [i32];
+fn f(r: &?any, s: &?a, t: &?d) -> i32 {
+    let k = r is &b;
+    let n = r is &?a;
+    let m = (r as &?b) == s;
+    let v = t!.v as i32_s + t!.v as i32_u;
+    let w = t!.w;
+    let e: &?even = null;
+    let x = e!.odd;
+    let i: &i31 = 3 as &i31;
+    let j = i as i32_s;
+    let u = r as i64_u;
+    s!.x = 5;
+    k + n + m + v + j;
+}

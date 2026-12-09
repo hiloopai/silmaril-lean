@@ -1,0 +1,7 @@
+// An ascribed hole `(_ : i32)` in a compound assignment is rejected like a bare one.
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    7;
+    x <<= (_ : i32);
+    x
+}

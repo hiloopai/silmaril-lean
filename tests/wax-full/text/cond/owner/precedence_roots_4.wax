@@ -1,0 +1,3 @@
+fn f() -> i32 { 1.5; }
+table t: &?func [1];
+elem e: &?func @ t[y] = [f];

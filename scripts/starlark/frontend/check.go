@@ -27,16 +27,19 @@ type fixture struct {
 }
 
 type moduleControl struct {
-	Phase     string
-	Want      string
-	FloatBits string
-	Events    string
-	Store     *storeControl
+	StringLoads map[string]map[string]string
+	Phase       string
+	Want        string
+	FloatBits   string
+	Events      string
+	Bindings    map[string]*string
+	Store       *storeControl
 }
 
 type loaderControl struct {
 	Phase     string
 	Want      string
+	Events    string
 	FloatBits string
 	Sources   map[string]string
 	Requests  []string
@@ -362,6 +365,17 @@ func displayNodes(display syntax.Node, elements []syntax.Expr) []syntax.Node {
 	return nodes
 }
 
+func checkEvents(globals starlark.StringDict, want string) error {
+	if want == "" {
+		return nil
+	}
+	events, ok := globals["events"].(*starlark.List)
+	if !ok || events.String() != want {
+		return fmt.Errorf("want events %s, got %v", want, globals["events"])
+	}
+	return nil
+}
+
 func checkModule(file *syntax.File, control moduleControl) error {
 	program, err := starlark.FileProgram(file, func(string) bool { return false })
 	if control.Phase == "validation" {
@@ -375,14 +389,34 @@ func checkModule(file *syntax.File, control moduleControl) error {
 	}
 
 	thread := new(starlark.Thread)
+	if len(control.StringLoads) > 0 {
+		thread.Load = func(_ *starlark.Thread, label string) (starlark.StringDict, error) {
+			entries, ok := control.StringLoads[label]
+			if !ok {
+				return nil, fmt.Errorf("unexpected string input label %q", label)
+			}
+			bindings := make(starlark.StringDict, len(entries))
+			for name, value := range entries {
+				bindings[name] = starlark.String(value)
+			}
+			return bindings, nil
+		}
+	}
 	globals, err := program.Init(thread, nil)
 	if err := checkReachedStore(globals, thread, control.Store); err != nil {
 		return err
 	}
-	if control.Events != "" {
-		events, ok := globals["events"].(*starlark.List)
-		if !ok || events.String() != control.Events {
-			return fmt.Errorf("want events %s, got %v", control.Events, globals["events"])
+	if err := checkEvents(globals, control.Events); err != nil {
+		return err
+	}
+	for name, want := range control.Bindings {
+		value := globals[name]
+		if want == nil {
+			if value != nil {
+				return fmt.Errorf("want %s unbound, got %v", name, value)
+			}
+		} else if value == nil || value.String() != *want {
+			return fmt.Errorf("want %s bound to %s, got %v", name, *want, value)
 		}
 	}
 	if control.Phase == "runtime" {
@@ -462,6 +496,9 @@ func checkLoader(file *syntax.File, parseError error, control loaderControl) err
 	thread := &starlark.Thread{Load: load, Print: print}
 	globals, err := program.Init(thread, nil)
 	if err := checkReachedStore(globals, thread, control.Store); err != nil {
+		return err
+	}
+	if err := checkEvents(globals, control.Events); err != nil {
 		return err
 	}
 	if !slices.Equal(requested, control.Requests) {

@@ -1,0 +1,2 @@
+memory m: i32 [1];
+#[foo, if(a)] data d @ m[0] = "ab";

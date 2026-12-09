@@ -1,0 +1,3 @@
+tag c();
+fn tryeq(k: i32) -> f64 { let a = try_legacy { throw c(); 1.5; } catch { _ => { 2.5; } }; a; }
+fn tryflex(k: i32, y: f32) -> f32 { let a = try_legacy { throw c(); 1; } catch { _ => { y; } }; a; }

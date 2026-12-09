@@ -1,0 +1,22 @@
+# Struct-literal holes after a nested divergence (`do { unreachable; }` and kin, no top-level
+# stack-polymorphic instruction): regression fixtures for F1 (#8396 follow-up, a97b0e07),
+# which changes how `seqWith` stacks values after such a construct. One case per line:
+# NAME|REFERENCE|LEAN|CATEGORY|SOURCE. REFERENCE is wax v0.3.0's verdict. LEAN is
+# wax-full-lean's on this tree: `ok` (same verdict, accepted ones byte-identical), `late`
+# (rejected, but only by output validation, not at elaboration), `gap` (rejected though the
+# reference accepts). CATEGORY is the reference's diagnostic: `type_mismatch`, `underflow`
+# ("Expecting N value(s) from the stack"), `remains` ("This value remains on the stack"),
+# `before_hole`, or `-`. After F1 every line should be `ok`, with the category at elaboration.
+# Shared declarations: type S = {x: i32, y: f64}; type P = {a: i32, b: i32};
+div_then_values|accept|ok|-|fn f() -> &S { do { unreachable; } 1; 2.0; {S| y: _, x: _}; }
+value_div_value|accept|ok|-|fn f() -> &S { 1; do { unreachable; } 2.0; {S| y: _, x: _}; }
+value_div_value_swapped|reject|ok|type_mismatch|fn f() -> &S { 2.0; do { unreachable; } 1; {S| y: _, x: _}; }
+div_short|reject|ok|underflow|fn f() -> &S { do { unreachable; } 2.0; {S| y: _, x: _}; }
+div_before_hole|reject|ok|before_hole|fn f() -> &P { do { unreachable; } 1; {P| b: _, a: 3}; }
+block_div_values|accept|ok|-|fn f() -> &S { let s = do &S { do { unreachable; } 1; 2.0; {S| y: _, x: _}; }; s; }
+block_div_swapped|reject|ok|type_mismatch|fn f() -> &S { let s = do &S { do { unreachable; } 2.0; 1; {S| y: _, x: _}; }; s; }
+if_both_diverge|accept|ok|-|fn f(c: i32) -> &S { if c { unreachable; } else { return {S| x: 0, y: 0.0}; } 1; 2.0; {S| y: _, x: _}; }
+return_in_block|accept|ok|-|fn f() -> &S { do { return {S| x: 0, y: 0.0}; } 1; 2.0; {S| y: _, x: _}; }
+div_extra_value|reject|ok|remains|fn f() -> &S { do { unreachable; } 7; 1; 2.0; {S| y: _, x: _}; }
+div_two_results|accept|ok|-|fn f() -> (i32, &S) { do { unreachable; } 7; 1; 2.0; {S| y: _, x: _}; }
+div_sibling_hole|accept|ok|-|fn f() -> i32 { do { unreachable; } 5; 1; 2; _ + {P| b: _, a: _}.a; }

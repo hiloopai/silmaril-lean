@@ -1,0 +1,4 @@
+fn f(r: &any) -> &any {
+    match r { _ => { let y: &any; do { y = r; } } }
+    y
+}

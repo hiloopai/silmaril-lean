@@ -1,0 +1,10 @@
+// call_indirect: a call through a funcref table slot narrowed to the callee's function type.
+type binop = fn(i32, i32) -> i32;
+table ops: &?func [2];
+elem init: &?func @ ops[0] = [add, sub];
+fn add(a: i32, b: i32) -> i32 { a + b }
+fn sub(a: i32, b: i32) -> i32 { a - b }
+#[export = "apply"]
+fn apply(i: i32, a: i32, b: i32) -> i32 {
+    (ops[i] as &?binop)(a, b)
+}

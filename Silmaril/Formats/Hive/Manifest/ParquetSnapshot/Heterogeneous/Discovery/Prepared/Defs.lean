@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Defs
+import Silmaril.Formats.Hive.Manifest.Pruning.Defs
 
 /-! Checked file omission for one immutable heterogeneous discovery result. -/
 
@@ -67,8 +68,7 @@ private def Captured.trace (file : Captured schema options limits maxCheckGroups
   match file.result with
   | .error cause => ⟨[], .readError (.file file.tagged.2 file.tagged.1.path cause)⟩
   | .ok bound =>
-    if file.eof && (decision bound.partition.cells == some false &&
-        predicate bound.partition.cells == some false) then
+    if canSkipWithEOF file.eof (decision bound.partition.cells) (predicate bound.partition.cells) then
       ⟨[], .eos⟩
     else extend file.tagged bound.partition.cells (bound.trace limits)
 

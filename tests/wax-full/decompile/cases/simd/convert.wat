@@ -1,0 +1,18 @@
+;; Narrowing, widening, int/float conversion, saturating truncation, promote/demote.
+(module
+  (func $narrow (export "narrow") (param $a v128) (param $b v128) (result v128)
+    (i8x16.narrow_i16x8_u (i16x8.narrow_i32x4_s (local.get $a) (local.get $b)) (local.get $b)))
+  (func $widen (export "widen") (param $v v128) (result v128)
+    (i32x4.extend_high_i16x8_u (i16x8.extend_low_i8x16_s (local.get $v)))
+    (i64x2.extend_low_i32x4_s (local.get $v))
+    i64x2.add)
+  (func $to_float (export "to_float") (param $v v128) (result v128)
+    (f32x4.convert_i32x4_s (local.get $v))
+    (f64x2.convert_low_i32x4_u (local.get $v))
+    (f32x4.demote_f64x2_zero)
+    f32x4.add)
+  (func $to_int (export "to_int") (param $v v128) (result v128)
+    (i32x4.trunc_sat_f32x4_s (local.get $v))
+    (i32x4.trunc_sat_f64x2_u_zero (f64x2.promote_low_f32x4 (local.get $v)))
+    i32x4.add)
+)

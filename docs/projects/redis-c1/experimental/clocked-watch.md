@@ -12,9 +12,10 @@
 >   [`46705110752`](https://github.com/hiloopai/silmaril-lean/actions/runs/46705110752)
 >   green).
 > - **Tranche 3 (bounded framed replay, RESP2 byte checker, and runtime suite):**
->   [PR #6851](https://github.com/hiloopai/silmaril-lean/pull/6851), **pending
->   merge on `main`** (links to Tranche 3 files resolve once `#6851` lands; this
->   status will be updated before marking the docs PR ready).
+>   [PR #6851](https://github.com/hiloopai/silmaril-lean/pull/6851) merged on
+>   `main` at [`4a6e1a8281be4d02d99af59ecbe91a1041761d6f`](https://github.com/hiloopai/silmaril-lean/commit/4a6e1a8281be4d02d99af59ecbe91a1041761d6f).
+>   [PR CI run `48401250661`](https://github.com/hiloopai/silmaril-lean/actions/runs/48401250661)
+>   passed.
 
 This experimental profile extends
 [Stage B4 (`ClockedTransaction`)](clocked-transaction.md) with ordered `(db,
@@ -219,9 +220,8 @@ delete | deadlineSet | deadlineDelete | persist`:
 | **Pinned-source audit** | Redis OSS 8.12.0 (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`, tarball SHA-256 `e9d9fb3a6e62960f064f5281fcb42e99692d2c420701d151fbe4327ff57e30bd`); citations in `Effects/Defs.lean`, `Watch/Defs.lean`, `Watch/Wire/Defs.lean`, `Watch/Wire/Resp2/Defs.lean` | Aligns model rules with pinned C source lines. Human/agent source audit, **not** a mechanized C refinement theorem. |
 | **Finite RESP2 runtime suite** | [`probe_clocked_watch.py`][ww-probe] + [`ClockedWatchWireDifferential.lean`][ww-diff] on pinned `linux/amd64` digest `sha256:29f0fcb48d8fe958e80767ca3f92d30aae798f940f257764620be3eec1b2fce5` | Six scenarios (**173** total requests in the #6851 run): **85** deterministic clock-independent frames (`controls`: 28, `precedence`: 23, `routing`: 26, `binary_inline`: 8) matched byte-for-byte against Lean `Resp2.checkWire`; `passive` and `active_eventually` observe real elapsed deadlines, `DBSIZE` physical counts, and eventual active expiry only (polling loops account for the remaining requests; no runtime assertion on exact-equality cutoffs or active-expiry sample order). |
 
-To repeat the pinned Redis 8.12.0 runtime suite from the repository root with
-Docker (`--network host`, `linux/amd64`) and Lean available (once PR #6851 is
-present in the checkout):
+Run the pinned Redis 8.12.0 runtime suite from the repository root with
+Docker (`--network host`, `linux/amd64`) and Lean available.
 
 ```sh
 docker pull --platform linux/amd64 docker.io/library/redis@sha256:29f0fcb48d8fe958e80767ca3f92d30aae798f940f257764620be3eec1b2fce5

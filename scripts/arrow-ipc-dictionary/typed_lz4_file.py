@@ -15,14 +15,14 @@ PINS = {
 }
 
 
-def generate():
+def generate(compression="lz4"):
     assert pa.__version__ == pa.cpp_build_info.version == "26.0.1"
     with pa.ipc.open_stream((HERE / "lz4-frame" / "mixed-values-plain.arrows").read_bytes()) as source:
         schema = source.schema
         first, empty = list(source)
     batches = [first, first.slice(1, 16), empty]
     files = []
-    for codec in ("lz4", None):
+    for codec in (compression, None):
         sink = pa.BufferOutputStream()
         options = pa.ipc.IpcWriteOptions(
             metadata_version=pa.ipc.MetadataVersion.V5, compression=codec, use_threads=False
@@ -45,7 +45,7 @@ def generate():
     return files
 
 
-def layout(data, compressed):
+def footer_layout(data):
     assert data[:8] == b"ARROW1\x00\x00"
     assert data[-6:] == b"ARROW1"
     length = struct.unpack_from("<I", data, len(data) - 10)[0]
@@ -64,6 +64,11 @@ def layout(data, compressed):
              for i in range(count)]
         )
     assert [len(vector) for vector in descriptors] == [2, 3]
+    return footer_start, descriptors
+
+
+def layout(data, compressed):
+    footer_start, descriptors = footer_layout(data)
     frames = list(STREAM["frames"](data[8:footer_start], compressed))
     assert [kind for kind, _ in frames] == [2, 2, 3, 3, 3]
     for (_, frame), (_, (start, metadata, body)) in zip(frames, sum(descriptors, []), strict=True):
@@ -101,7 +106,7 @@ def check_buffers(compressed, plain):
 
 def relocate(data):
     """Move the last record before the bases and swap the first two footer records."""
-    footer, (dictionaries, records), _ = layout(data, True)
+    footer, (dictionaries, records) = footer_layout(data)
     schema_end = dictionaries[0][1][0]
     result = bytearray(data[:schema_end])
     locations = {}

@@ -1,0 +1,9 @@
+{
+  "native_repeated_arrow": "b2d936bba6d59aae59a6c5b968cdef8b08b09802f073ed588e28615904174cb9",
+  "parquet": {
+    "native_ordered": "c8588ab0304aeed19ca515ecf336f32b551714ba89a0ed2d2849cf7522592acc",
+    "native_reordered": "9064b4a2ddd440fcbf9cdfe619744120db7519bac4606dac0e0eb0e2b66699f2",
+    "native_schema_only": "675941c5167ba644bab82ef2091f8336b6003755c6937e7283466689291e0199",
+    "native_repeated": "1bc5fcb4fc9f23ffa1d88f7069717a7941273fa2e25be4f7b323547fa3554d23"
+  }
+}

@@ -45,7 +45,7 @@ private theorem free_steps {s : Sparse.State} {loc : Location} {via : Sparse.Num
       (.deallocBS localCell.cell) (.deallocIS lookup run noStrong)⟩
   · exact ⟨[], _, _, rfl, rfl, .letPS rfl⟩
 
-private theorem free_wf {s : Sparse.State} {loc : Location}
+theorem free_wf {s : Sparse.State} {loc : Location}
     (wf : Source.StateWF s) (cell : SingletonCell s.heap loc) : Source.StateWF (freeCell s loc) := by
   let next := freeCell s loc
   have oldBlock {b : Block} {tree : Sparse.Tree} (h : next.blocks b = some tree) :
@@ -98,11 +98,16 @@ private theorem free_wf {s : Sparse.State} {loc : Location}
     moreActive := fun b tree hb => wf.moreActive b tree (oldBlock hb).2
     protectedParents := fun b tree hb => wf.protectedParents b tree (oldBlock hb).2
     noActiveCousins := fun b tree hb => wf.noActiveCousins b tree (oldBlock hb).2 }
+
   intro b tree hb root mem isRoot off
   have h := wf.roots b tree (oldBlock hb).2 root mem isRoot off
   have eq : (freeCell s loc).heap (b, off) = s.heap (b, off) := oldHeap b off (oldBlock hb).1
   simp only [eq] at h ⊢
   exact h
+
+theorem free_preserves_wf {s : Sparse.State} {loc : Location}
+    (wf : Source.StateWF s) (cell : SingletonCell s.heap loc) : Source.StateWF (freeCell s loc) :=
+  free_wf wf cell
 
 private theorem free_retag {s : Sparse.State} {loc localLoc : Location} {call : CallId} {tag : Tag}
     (separate : localLoc.1 ≠ loc.1) (retag : ActivatedRetag s call tag loc) :

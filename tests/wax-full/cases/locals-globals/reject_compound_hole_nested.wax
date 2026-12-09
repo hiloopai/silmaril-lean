@@ -1,0 +1,7 @@
+// A hole nested in the right-hand side of a compound assignment is below the target's read too.
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    7;
+    x *= _ + 1;
+    x
+}

@@ -65,8 +65,8 @@ under formats, the problems about them, their proofs and the DAG that groups the
 records and Lean attributes (`Silmaril.Project`). `sil project` (`make project-tool`) checks
 them, writes a canonical SQLite database and a static page that explores it. The
 [projects guide](docs/projects/silmaril-projects.md) starts with a quick start. The explorer of
-silmaril's own project is published from `main` at
-<https://hiloopai.github.io/silmaril-lean/> (`.github/workflows/pages.yml`).
+silmaril's own project is published from `main` to Hosted CAS at
+<https://silmaril.autoresearch.inc/> (`.github/workflows/pages.yml`).
 
 The [email guide](Silmaril/Formats/Email/README.md) covers whole .eml readings,
 MIME content trees and verified mailbox queries.
@@ -86,6 +86,7 @@ longer proofs under `Silmaril/Proofs/`.
 - [Wasm catalogue](docs/projects/wasm-catalog.md): semantic models, verified checkers and binaries, emulators, tools and bridges
 - [Wasm tools and demo walkthrough](docs/projects/wasm.md)
 - [WAT quotations in Lean](docs/projects/wasm-wat.md): `wat1!`, `watLime!`, `wat3!` and expression forms
+- [Maurer computers and machines](docs/maurer-machines.md): memory regions, named actions, replies and execution categories.
 - [Versioned Wasm execution models](docs/projects/wasm-semantics.md)
 - [Compiler and pass APIs](docs/projects/compilers.md)
 - [Open the compiler explorer locally](docs/projects/compiler-explorer.md#open-the-explorer): browse the checked fixtures, source fragments and target bytes
@@ -101,6 +102,7 @@ longer proofs under `Silmaril/Proofs/`.
   `sha256-cli` filter and `sha256sum-min`, a libc-free reimplementation of GNU
   coreutils 9.4 `sha256sum`, each proved end to end from its executable bytes
 - [Library design](docs/design.md) and [contributing rules](AGENTS.md)
+- [Silmaril conventions](docs/conventions/README.md): standard choices for bytes, parsers, and numbers
 - [Bibliography and artifact hashes](references.bib)
 
 ## Coming next

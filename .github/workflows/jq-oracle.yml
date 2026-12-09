@@ -1,0 +1,94 @@
+name: jq 1.8.1 oracle differential checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/jq-oracle.yml'
+      - 'tests/jq/**'
+      - 'Silmaril/Apps/Jq/**'
+      - 'Silmaril/Formats/Jq/**'
+      - 'Silmaril/Cli/Jq/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/jq-oracle.yml'
+      - 'tests/jq/**'
+      - 'Silmaril/Apps/Jq/**'
+      - 'Silmaril/Formats/Jq/**'
+      - 'Silmaril/Cli/Jq/**'
+
+permissions:
+  contents: read
+
+jobs:
+  offline-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tests/jq/
+      - name: Verify pinned jq 1.8.1 fixtures offline
+        run: python3 tests/jq/oracle.py verify-fixtures
+      - name: Run offline oracle unit tests
+        run: python3 -m unittest discover -s tests/jq -v
+
+  lean-diff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LEAN_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Keep the Lean toolchain in RAM
+        run: |
+          mkdir -p /dev/shm/elan
+          echo "ELAN_HOME=/dev/shm/elan" >> "$GITHUB_ENV"
+          ln -s /dev/shm/elan "$HOME/.elan"
+      - name: Install Lean
+        uses: leanprover/lean-action@f061402b660e0c34644504b324e830f2991d4865 # v1.6.1
+        with:
+          auto-config: "false"
+          build: "false"
+          test: "false"
+          lint: "false"
+          use-mathlib-cache: "false"
+          use-github-cache: "false"
+      - name: Install the shared Lake cache
+        uses: ./.github/actions/lake-cache-tool
+      - name: Restore public Lake dependencies
+        run: cov-lake-cache dependencies
+      - name: Build Silmaril.Apps.Jq.Defs
+        run: lake build --wfail +Silmaril.Apps.Jq.Defs
+      - name: Run pinned jq 1.8.1 differential profiles against Lean
+        run: |
+          set +e
+          rc=0
+          for spec in \
+            "lean-cli-codec-identity:codec-identity" \
+            "lean-cli-codec-stream-identity:codec-stream-identity" \
+            "lean-query-core:e2e" \
+            "lean-e2e-apps-jq:e2e"; do
+            prof="${spec%%:*}"
+            mode="${spec##*:}"
+            echo "=== Profile: ${prof} (mode=${mode}) ==="
+            python3 tests/jq/oracle.py diff \
+              --profile "${prof}" \
+              --stderr-mode class \
+              --report-json "/tmp/${prof}.json" \
+              --runner lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/jq/DiffDriver.lean "${mode}"
+            p_rc=$?
+            if [ "$p_rc" -ne 0 ]; then rc=$p_rc; fi
+          done
+          echo "=== Informational full corpus (profile=all, mode=e2e) ==="
+          python3 tests/jq/oracle.py diff \
+            --profile all \
+            --stderr-mode class \
+            --report-json /tmp/all.json \
+            --runner lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/jq/DiffDriver.lean e2e || true
+          exit "$rc"

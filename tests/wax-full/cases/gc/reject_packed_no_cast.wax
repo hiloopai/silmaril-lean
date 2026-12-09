@@ -1,0 +1,5 @@
+// Reading a packed i8 field without an explicit i32_s/i32_u cast is rejected.
+type packed = { b: i8 };
+
+#[export = "f"]
+fn f(p: &packed) -> i32 { p.b; }

@@ -100,14 +100,14 @@ private def normalizedSwap : Bool :=
 
 #guard normalizedSwap
 
-/-- Unsupported or malformed targets, paired with Go's syntax acceptance. -/
-public def patternAssignmentSyntax : List (String × String × Bool) := [
-  ("body-pattern-bare-target-trailing-comma", "def f():\n  a,b, = (1,2)", false),
-  ("body-pattern-bare-rhs-trailing-comma", "def f():\n  (a,b) = 1,2,", false),
-  ("body-pattern-index-leaf-outside-profile", "def f(xs):\n  [a,xs[0]] = (1,2)", true),
-  ("body-pattern-field-leaf-outside-profile", "def f(xs):\n  (a,xs.field) = (1,2)", true),
-  ("body-pattern-literal-leaf", "def f():\n  (a,1) = (1,2)", true)]
+/-- Parser acceptance for the pinned Go and checked UTF-8 target profiles. -/
+public def patternAssignmentSyntax : List (String × String × Bool × Bool) := [
+  ("body-pattern-bare-target-trailing-comma", "def f():\n  a,b, = (1,2)", false, false),
+  ("body-pattern-bare-rhs-trailing-comma", "def f():\n  (a,b) = 1,2,", false, false),
+  ("body-pattern-index-leaf", "def f(xs):\n  [a,xs[0]] = (1,2)", true, true),
+  ("body-pattern-field-leaf-outside-profile", "def f(xs):\n  (a,xs.field) = (1,2)", true, false),
+  ("body-pattern-literal-leaf", "def f():\n  (a,1) = (1,2)", true, false)]
 
-#guard patternAssignmentSyntax.all fun (_, source, _) => (frontendDiagnostic source).isSome
+#guard patternAssignmentSyntax.all fun (_, source, _, accepts) => (frontendDiagnostic source).isNone == accepts
 
 end Silmaril.Languages.Starlark.Frontend.Module

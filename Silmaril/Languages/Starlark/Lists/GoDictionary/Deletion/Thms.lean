@@ -7,6 +7,8 @@ import Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.Replay
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Languages.Starlark.Lists.GoDictionary.Deletion
 
 open Growth (Width Replayable)
@@ -39,14 +41,14 @@ theorem unlink_entries (table : Table) (address : Address) (wf : WellFormed tabl
   Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.unlink_entries table address wf
 
 /-- Independent ordered rules give the same delete result, first error, and reached table. -/
-theorem deletes_iff (heap : Heap) (table : Table) (key : Value)
+theorem deletes_iff {seed : Option Seed} (heap : Heap) (table : Table) (key : Value)
     (out : Except Error (Option Value × Table)) :
-    Deletes heap table key out ↔ delete heap table key = out :=
+    Deletes heap table key seed out ↔ delete heap table key seed = out :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.deletes_iff heap table key out
 
 /-- A successful delete preserves slot coherence and retains the surviving chronological subsequence. -/
-theorem delete_survivors (heap : Heap) (table next : Table) (key : Value) (removed : Option Value)
-    (wf : WellFormed table) (ran : delete heap table key = .ok (removed, next)) :
+theorem delete_survivors {seed : Option Seed} (heap : Heap) (table next : Table) (key : Value) (removed : Option Value)
+    (wf : WellFormed table) (ran : delete heap table key seed = .ok (removed, next)) :
     WellFormed next ∧ List.Sublist next.entries table.entries :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.delete_survivors heap table next key removed wf ran
 
@@ -74,10 +76,10 @@ theorem replace_keys (table : Table) (address : Address) (row : Row) (value : Va
   Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.replace_keys table address row value live
 
 /-- Survivors still satisfy the fixed-heap replay invariant. -/
-theorem delete_replayable (heap : Heap) (table next : Table) (key : Value) (removed : Option Value)
-    (wf : WellFormed table) (valid : Replayable heap table.entries)
-    (ran : delete heap table key = .ok (removed, next)) :
-    Replayable heap next.entries :=
+theorem delete_replayable {seed : Option Seed} (heap : Heap) (table next : Table) (key : Value) (removed : Option Value)
+    (wf : WellFormed table) (valid : Replayable heap table.entries seed)
+    (ran : delete heap table key seed = .ok (removed, next)) :
+    Replayable heap next.entries seed :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.delete_replayable heap table next key removed wf valid ran
 
 /-- Growth doubles the width and preserves the ordered rows. -/
@@ -86,27 +88,27 @@ theorem grow_wellFormed (table : Table) (wf : WellFormed table) :
   Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.grow_wellFormed table wf
 
 /-- Fresh chronological replay reconstructs the exact rehashed table. -/
-theorem grow_replay (heap : Heap) (table : Table) (wf : WellFormed table)
-    (valid : Replayable heap table.entries) :
+theorem grow_replay {seed : Option Seed} (heap : Heap) (table : Table) (wf : WellFormed table)
+    (valid : Replayable heap table.entries seed) :
     table.entries.foldlM (fun current row =>
-      Deletion.set heap current row.key row.value)
+      Deletion.set heap current row.key row.value seed)
       (Table.emptyAt table.width.double) = .ok table.grow :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.grow_replay heap table wf valid
 
 /-- An overloaded miss grows and retries. -/
-theorem set_grows (heap : Heap) (table : Table) (key value : Value) (hash : UInt32)
+theorem set_grows {seed : Option Seed} (heap : Heap) (table : Table) (key value : Value) (hash : UInt32)
     (wf : WellFormed table)
     (full : table.width.limit ≤ table.order.length)
-    (missing : lookupWithHash heap table key = .ok (hash, none)) :
-    Deletion.set heap table key value =
+    (missing : lookupWithHash heap table key seed = .ok (hash, none)) :
+    Deletion.set heap table key value seed =
       .ok (table.grow.append ⟨hash, key, value⟩) :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.set_grows heap table key value hash wf full missing
 
 /-- Successful set preserves the coupled slot and replay invariants. -/
-theorem set_valid (heap : Heap) (table next : Table) (key value : Value)
-    (wf : WellFormed table) (valid : Replayable heap table.entries)
-    (ran : Deletion.set heap table key value = .ok next) :
-    WellFormed next ∧ Replayable heap next.entries :=
+theorem set_valid {seed : Option Seed} (heap : Heap) (table next : Table) (key value : Value)
+    (wf : WellFormed table) (valid : Replayable heap table.entries seed)
+    (ran : Deletion.set heap table key value seed = .ok next) :
+    WellFormed next ∧ Replayable heap next.entries seed :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.set_valid heap table next key value wf valid ran
 
 /-- Clearing a slot preserves all other cells. -/

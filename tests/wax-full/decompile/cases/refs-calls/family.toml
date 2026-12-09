@@ -1,0 +1,101 @@
+title = "References, tables and calls"
+scope = "call_indirect through one or several (typed) tables, ref.func and declarative segments, call_ref, the tail-call family, funcref and externref values, null tests and casts, br_on_null and br_on_non_null, every table instruction, and element segments of every mode and encoding."
+
+[[case]]
+file = "call_indirect_c.wat"
+input = "valid"
+expect = "accept"
+covers = ["call-indirect", "table-export", "elem-func-index", "c-style-table"]
+roundtrip = "limit: the elem segment in the function-index encoding (elemkind func, flags 0) decompiles to a &func segment and re-encodes in the expression encoding with element type (ref func) and an explicit table 0; same elements, different encoding that N does not canonicalize"
+faithful = "limit: same as roundtrip: --faithful re-encodes the function-index elem segment the same way"
+note = "The shape clang emits: an exported __indirect_function_table filled by an MVP function-index elem segment, called through call_indirect."
+
+[[case]]
+file = "call_indirect_exprs.wat"
+input = "valid"
+expect = "accept"
+covers = ["call-indirect", "elem-expressions", "unnamed-table"]
+note = "The same call_indirect module with its elem segment in the expression encoding, which round-trips byte for byte."
+
+[[case]]
+file = "multi_tables.wat"
+input = "valid"
+expect = "accept"
+covers = ["multiple-tables", "typed-table", "table-init-expr", "call-indirect-table-index", "elem-typed"]
+note = "Three tables, a funcref one, one typed (ref null $unop) and a non-nullable one with an initializer expression, each used by call_indirect."
+
+[[case]]
+file = "ref_func_call_ref.wat"
+input = "valid"
+expect = "accept"
+covers = ["ref-func", "elem-declare", "call-ref", "typed-funcref", "if-result-ref"]
+roundtrip = "limit: call_ref of an immediate ref.func recompiles as call (round_trip.md divergence 6), the synthesized declarative segment lists negate before square (first ref.func use order), and the local declared (ref null $handler) tightens to (ref $handler) (divergence 7)"
+faithful = "limit: --faithful keeps the nullable local but still fuses call_ref of ref.func into call and reorders the declarative segment"
+note = "Function references chosen at run time and called with call_ref, a declarative elem segment, and call_ref applied directly to ref.func."
+
+[[case]]
+file = "tail_calls.wat"
+input = "valid"
+expect = "accept"
+covers = ["return-call", "return-call-indirect", "return-call-ref", "elem-declare", "tail-calls"]
+roundtrip = "limit: return_call_ref of an immediate ref.func recompiles as return_call (divergence 6), so the declarative segment that only served that ref.func is dropped"
+faithful = "limit: same as roundtrip: --faithful also fuses return_call_ref of ref.func and drops the declarative segment"
+note = "Accumulator recursion through return_call, return_call_indirect and return_call_ref."
+
+[[case]]
+file = "ref_params.wat"
+input = "valid"
+expect = "accept"
+covers = ["externref", "funcref", "ref-null", "ref-is-null", "ref-as-non-null", "typed-select-ref", "externref-import"]
+note = "funcref and externref parameters and results, ref.null, ref.is_null, ref.as_non_null and a typed select over externref."
+
+[[case]]
+file = "br_on_null.wat"
+input = "valid"
+expect = "accept"
+covers = ["br-on-null", "br-on-non-null", "call-ref", "nullable-typed-ref"]
+note = "br_on_null guarding a call_ref and br_on_non_null returning the non-null operand."
+
+[[case]]
+file = "table_ops.wat"
+input = "valid"
+expect = "accept"
+covers = ["table-get", "table-set", "table-grow", "table-size", "table-fill", "table-copy", "table-init", "elem-drop", "externref-table", "passive-elem"]
+note = "Every table instruction on a funcref table filled from a passive segment, and table.grow on an externref table."
+
+[[case]]
+file = "elem_modes.wat"
+input = "valid"
+expect = "accept"
+covers = ["elem-active-table-index", "elem-passive", "elem-declare", "elem-externref", "elem-typed", "elem-null"]
+roundtrip = "limit: the declarative segment (elem 2) is dropped, because Wax has no declarative segments and ref.func $c is already declared by the passive segment, so the later segments and the table.init immediates shift down by one and the elem names declared/nulls/typed are no longer at their indices"
+faithful = "limit: same as roundtrip: --faithful drops the declarative segment too"
+names = "limit: the elem names after the dropped declarative segment move down one index (nulls 3 -> 2, typed 4 -> 3) and the name declared is lost"
+note = "Active, passive, declarative, externref, null-holding and (ref $v)-typed element segments over three tables."
+
+[[case]]
+file = "elem_index_forms.wat"
+input = "valid"
+expect = "accept"
+covers = ["elem-func-index", "elem-flags-0", "elem-flags-1", "elem-flags-2", "elem-flags-3"]
+roundtrip = "limit: each elem segment in the function-index encoding (flags 0, 1, 2) decompiles to a &func segment and re-encodes in the expression encoding with element type (ref func), the active one on table 0 with an explicit table index; same elements, different encoding that N does not canonicalize; the declarative segment (flags 3) is dropped because the passive segment already declares $b"
+faithful = "limit: same as roundtrip under --faithful"
+note = "Active, passive, explicit-table and declarative segments in the function-index encoding."
+
+[[case]]
+file = "declare_used.wat"
+input = "valid"
+expect = "accept"
+covers = ["elem-declare", "elem-drop", "table-init", "declarative-used"]
+roundtrip = "limit: a declarative segment named by elem.drop and table.init decompiles to an empty passive segment (elem decl: &func = []) and a fresh declarative segment is appended for ref.func $cb; both behave as a length-0 segment, so behaviour is unchanged, but the elem section differs"
+faithful = "limit: same as roundtrip under --faithful"
+note = "A declarative segment that instructions also use as a segment (elem.drop, zero-length table.init)."
+
+[[case]]
+file = "table_import_export.wat"
+input = "valid"
+expect = "accept"
+covers = ["table-import", "table-export", "externref-table", "call-indirect-imported-table", "elem-explicit-table-0"]
+roundtrip = "limit: the active segment's explicit (table 0) (expression encoding, flags 6) re-encodes without the table index (flags 4), and the table export moves after the function export because exports follow the Wax item order (functions before tables)"
+faithful = "limit: same as roundtrip under --faithful"
+note = "An imported indirect-function table filled by an active segment written with an explicit table 0, and a locally defined, exported externref table."

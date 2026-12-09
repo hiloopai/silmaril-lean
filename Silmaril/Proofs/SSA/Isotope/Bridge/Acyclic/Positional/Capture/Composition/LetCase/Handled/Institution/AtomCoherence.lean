@@ -43,7 +43,7 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] [Iterate m] [LawfulElgotM
 /-- The free-type interpretation over any atom carriers has unique native
 region arrows. This is the existing argument for the atom-free types, with
 the erasure taken at the given carriers. -/
-private theorem regionCoherent (M : InstructionModel (Ty.denote W) Φ m)
+theorem kleisli_region_coherent_proof (M : InstructionModel (Ty.denote W) Φ m)
     (pureM : InstructionModel.RespectsPure (ε := Bool) M) (bad : {X : Type} → m X) :
     letI := ofInstructionModel (Ty.denote W) M
     RegionTypingCoherent (Φ := Φ) (Kleisli.Adjunction.toKleisli (ofTypeMonad m)) (ofTypeModel (Ty.denote W)) := by
@@ -85,6 +85,16 @@ private theorem regionCoherent (M : InstructionModel (Ty.denote W) Φ m)
   exact transport typeModel_eq (ofMonadicInstructionModel (τ := Ty κ) (ε := Bool) (m := m))
     (ofInstructionModel (Ty.denote W) M) (fun _ => HEq.rfl) coherent
 
+omit [HasEff Φ Bool] in
+/-- The same with no purity data: region coherence mentions only the effectful
+interpretation, so the erasure argument can be run with every primitive
+annotated effectful, where respecting purity is vacuous. -/
+theorem kleisli_region_coherent_any_proof (M : InstructionModel (Ty.denote W) Φ m) (bad : {X : Type} → m X) :
+    letI := ofInstructionModel (Ty.denote W) M
+    RegionTypingCoherent (Φ := Φ) (Kleisli.Adjunction.toKleisli (ofTypeMonad m)) (ofTypeModel (Ty.denote W)) :=
+  let _ : HasEff Φ Bool := ⟨fun _ => true⟩
+  kleisli_region_coherent_proof M (fun _ h => Bool.noConfusion h) bad
+
 end Carriers
 
 /-- The ordered trace interpretation whose atoms are natural numbers has
@@ -93,7 +103,7 @@ theorem atomTrace_region_coherent_proof {α Φ : Type} [HasTy Φ (Ty α)] :
     letI := traceInstructions (α := α) (Φ := Φ)
     RegionTypingCoherent (Φ := Φ) (traceJ (α := α) (Φ := Φ)) (traceTypes α) := by
   let _ : AtomValues α := ⟨fun _ => Nat⟩
-  exact regionCoherent (κ := α) (m := Trace α Φ) model (fun f h => by cases h)
+  exact kleisli_region_coherent_proof (κ := α) (m := Trace α Φ) model (fun f h => by cases h)
     (fun {_} => Finite.ofOutcomes ∅)
 
 end Silmaril.Isotope.LambdaSSA.Acyclic.Positional.Capture.Composition.Handled.Institution

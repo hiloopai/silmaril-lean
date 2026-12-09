@@ -1,0 +1,3 @@
+// The declared compact-import-section feature with the command line disabling it.
+#![feature = "compact-import-section"]
+import "env" { memory m: i32 [1]; table t: &?func [1]; fn f(); }

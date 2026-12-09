@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Languages.Starlark.Lists.Defs
+public import Silmaril.Languages.Starlark.Lists.Core.Defs
 import Silmaril.Languages.Starlark.Binary64.Thms
 
 public section

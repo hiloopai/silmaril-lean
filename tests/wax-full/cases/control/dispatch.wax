@@ -1,0 +1,13 @@
+// dispatch with a shared label, a default, fall-through and branching out to an enclosing label.
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    let r: i32 = 0;
+    'done: do {
+        dispatch x ['zero, 'one, 'zero, else 'big] {
+            'big:  { r = 99; br 'done; }
+            'one:  { r = r + 20; }
+            'zero: { r = r + 10; }
+        }
+    }
+    r;
+}

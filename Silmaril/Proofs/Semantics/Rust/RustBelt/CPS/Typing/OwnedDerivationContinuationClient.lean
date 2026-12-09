@@ -68,7 +68,7 @@ theorem lexical_jump_derived {L : LocalCtx} : Body "return" L ["return"] [] lexi
     · apply Body.new (n := 1) (by decide)
       apply Body.sumUnit (variants := [.unit]) (by decide) rfl (.refl _)
       apply Body.new (n := 2) (by decide)
-      apply Body.contContext (required := [⟨"relay", L, 2, slots⟩])
+      apply Body.contContext (required := [LocalTarget.framed "relay" L (slots)])
       · intro target member
         rcases List.mem_singleton.mp member with rfl
         exact List.mem_cons_self

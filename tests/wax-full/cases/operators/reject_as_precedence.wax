@@ -1,0 +1,3 @@
+// `as` binds tighter than `+`, so `q + r as i64_s` adds an i32 to an i64 and is rejected.
+#[export = "f"]
+fn f(q: i32, r: i32) -> i64 { q + r as i64_s; }

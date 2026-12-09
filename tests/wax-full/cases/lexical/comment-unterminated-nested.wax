@@ -1,0 +1,4 @@
+// Closing only the inner comment of a nested pair leaves the outer one open.
+/* outer /* inner */ the outer comment is still open
+#[export = "f"]
+fn f() -> i32 { 1; }

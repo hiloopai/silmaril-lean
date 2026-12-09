@@ -1,0 +1,12 @@
+// try_legacy compiles to the legacy try/catch/catch_all opcodes.
+tag overflow(i32);
+
+fn find(k: i32) -> i32 {
+    if k >s 10 { throw overflow(k); }
+    k;
+}
+
+#[export = "f"]
+fn f(k: i32) -> i32 {
+    try_legacy i32 { find(k); } catch { overflow => { _; } _ => { 0; } }
+}

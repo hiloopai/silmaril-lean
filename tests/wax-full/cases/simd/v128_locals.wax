@@ -1,0 +1,14 @@
+// v128 locals, parameters, select and a loop accumulating vectors.
+#[export = "sum"]
+fn sum(v: v128, n: i32) -> v128 {
+    let acc: v128 = v128::i32x4(0, 0, 0, 0);
+    let i = 0;
+    'l: loop {
+        if i <s n {
+            acc = acc.add_i32x4(v);
+            i = i + 1;
+            br 'l;
+        }
+    }
+    acc;
+}

@@ -88,4 +88,32 @@ theorem accessAll_eq_of_covers {blocks left right : Sparse.Blocks} {calls : List
     left = right :=
   Proofs.Semantics.Rust.TreeBorrows.PLDI25.ProtectorEnd.accessAll_eq_of_covers hp hq hl hr
 
+/-- A successful activated exit preserves disabled ancestors at the
+projected byte, including when their witnessing cousin's call ends. -/
+theorem disabled_after_endCall {tree next : Tree} {calls : List CallId} {call : CallId}
+    {writer : Option Tag} {tag witness : Tag} (active : call ∈ calls)
+    (shape : ProtectorEnd.ActivatedExit tree calls call writer)
+    (step : tree.endCall calls call = some (next, calls.filter (· != call)))
+    (disabled : ProtectedWrite.DisabledInPractice calls tree tag witness) :
+    ProtectedWrite.DisabledInPractice (calls.filter (· != call)) next tag witness :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.ProtectorEnd.disabled_after_endCall active shape step disabled
+
+/-- An end-tree patch does not change the ordered numeric tags, paths,
+protector descriptors, or lazy defaults. -/
+theorem endTree_preserves_info {tree next : Sparse.Tree} {calls : List CallId} {call : CallId}
+    {offsets : List Int} (step : ProtectorEnd.endTree tree calls call offsets = some next) :
+    next.map Sparse.Item.info = tree.map Sparse.Item.info :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.ProtectorEnd.endTree_preserves_info step
+
+/-- A covering physical block fold is a successful end-block patch at
+each block. Omitted blocks have empty snapshots at all offsets. -/
+theorem accessAll_at {blocks next : Sparse.Blocks} {calls : List CallId} {call : CallId}
+    {plan : ProtectorEnd.EndPlan} (cover : plan.Covers blocks call)
+    (step : ProtectorEnd.accessAll blocks calls call plan = some next) (b : Block) :
+    let offsets := if b ∈ plan.blocks then plan.offsets b else []
+    ProtectorEnd.endBlock (blocks b) calls call offsets = some (next b) ∧
+      ∀ tree, blocks b = some tree → ∀ off,
+        Tree.protectorEndAccesses (tree.map (Sparse.Item.project off)) call ≠ [] → off ∈ offsets :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.ProtectorEnd.accessAll_at cover step b
+
 end Silmaril.Semantics.Rust.TreeBorrows.PLDI25.ProtectorEnd

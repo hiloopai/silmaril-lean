@@ -14,12 +14,30 @@ upstream_refinement = "unproved"
 "src/object.c" = "b4e376746ce9ee20ef74022226b3a947117b7a401afa502911f5b25a2be14268"
 "src/util.c" = "6d86a19f0311ce76e07f30ef6d683132d9aa11e74a40e68542649ed39bc365c4"
 "src/db.c" = "532b26e404da61bdbec2b40ff31e55048bb2693d7cee697a7d95f6fef482035c"
+"src/server.c" = "7f30ba83792e79bbb7d76a493cb33e8b4fcaa60b20add9ae5b23d7cb074fdd9e"
 "src/commands/xinfo-stream.json" = "339b7a0bd93bb2b370f8b22dce1626a0dc909dcabae40e7dbd5c07d4f8299b7b"
+"src/commands/xtrim.json" = "08d72487582a8ccb7c3d0883b62a2000b9ebf6af4381fc9127b73149e60de1b2"
 
 [forms.xadd]
-shapes = ["XADD key ms-seq field value [field value ...]"]
+shapes = [
+  "XADD key ms-seq field value [field value ...]",
+  "XADD key MAXLEN n <ms>-<seq> field value [field value ...]",
+  "XADD key MAXLEN = n <ms>-<seq> field value [field value ...]",
+  "XADD key MINID cutoff <ms>-<seq> field value [field value ...]",
+  "XADD key MINID = cutoff <ms>-<seq> field value [field value ...]",
+  "XADD key NOMKSTREAM MAXLEN n <ms>-<seq> field value [field value ...]",
+  "XADD key NOMKSTREAM MAXLEN = n <ms>-<seq> field value [field value ...]",
+  "XADD key NOMKSTREAM MINID id <ms>-<seq> field value [field value ...]",
+  "XADD key NOMKSTREAM MINID = id <ms>-<seq> field value [field value ...]",
+  "XADD key NOMKSTREAM <ms>-<seq> field value [field value ...]",
+  "XADD key MAXLEN n NOMKSTREAM <ms>-<seq> field value [field value ...]",
+  "XADD key MAXLEN = n NOMKSTREAM <ms>-<seq> field value [field value ...]",
+  "XADD key MINID id NOMKSTREAM <ms>-<seq> field value [field value ...]",
+  "XADD key MINID = id NOMKSTREAM <ms>-<seq> field value [field value ...]",
+]
 handler = "xaddCommand"
 registry_arity = -5
+typed = ["stream-xadd-maxlen.toml", "stream-xadd-minid.toml", "stream-xadd-nomkstream-trim.toml"]
 
 [forms.xlen]
 shapes = ["XLEN key"]
@@ -41,34 +59,73 @@ shapes = ["XREVRANGE key high low", "XREVRANGE key high low COUNT count"]
 handler = "xrevrangeCommand"
 registry_arity = -4
 
+[forms.xtrim]
+shapes = ["XTRIM key MAXLEN count", "XTRIM key MAXLEN = count", "XTRIM key MINID id", "XTRIM key MINID = id"]
+handler = "xtrimCommand"
+registry_arity = -4
+typed = ["stream-trim-maxlen.toml", "stream-trim-minid.toml"]
+
 [counts]
 added_typed_commands = 0
-first_byte_routes = 5
-added_argv_shapes = 7
+first_byte_routes = 6
+added_argv_shapes = 24
 added_frame_encodings = 0
-added_mixed_names = 5
-mixed_unbatched_names = 91
-mixed_clean_exec_names_with_controls = 93
+added_mixed_names = 6
+mixed_unbatched_names = 92
+mixed_clean_exec_names_with_controls = 94
 
 [model]
 argv = "Silmaril.Servers.Redis.StreamArgv.decode"
 framing = "Silmaril.Servers.Redis.Wire.readFrame"
 router = "Silmaril.Servers.Redis.WireHistory.Streams.decode"
-handler = "Silmaril.Servers.Redis.Data.Stream.atomic"
+handler = "Silmaril.Servers.Redis.StreamArgv.Request.step"
 unbatched = "Silmaril.Servers.Redis.WireHistory.Streams.wireReplay"
 clean_exec = "Silmaril.Servers.Redis.WireExec.Streams.wireReplay"
 id_components = "canonical ASCII decimal UInt64 pairs"
 range_count = "one canonical signed LP64 integer"
 range_endpoints = ["inclusive full pair", "-", "+"]
+trim_maxlen = "canonical nonnegative signed 64-bit decimal"
+trim_minid = "canonical full UInt64 pair, retained at equality"
 xadd_max_field_value_bytes = 1073741824
+xadd_trim_policy = "default KEEPREF on group-free streams"
+xadd_trim_reply = "canonical appended ID as RESP2 bulk, or RESP2 null bulk on valid missing NOMKSTREAM"
+xadd_nomkstream_bare_typed = "Data.Stream.Command.xadd with noMkstream = true"
+xadd_nomkstream_typed = "Data.Stream.AddNoMkstream.Command.xaddNoMkstream"
+xadd_nomkstream_missing = "No write after the typed precheck passes"
+xadd_nomkstream_present = "Base explicit-ID append or landed exact trimmed XADD, including WRONGTYPE, drained streams and retained last-generated ID"
+xadd_trim_last_generated = "appended ID, including when trimming removes it"
 logical_stream_state = ["present or absent key", "ordered live entries with ordered field/value occurrences", "last-generated ID"]
 
+[xadd_trim_source]
+registry = "src/commands/xadd.json"
+registry_check = "src/server.c:4669-4679,4821-4829"
+option_loop = "src/t_stream.c:1276-1464"
+command = "src/t_stream.c:2808-2965"
+append = "src/t_stream.c:684-730,930-936"
+trim = "src/t_stream.c:1036-1244"
+validation_order = ["registry minimum", "trim threshold", "entry ID", "field/value arity", "zero entry ID", "key lookup", "ID exhaustion", "non-increasing ID"]
+
+[xadd_nomkstream_source]
+lookup = "src/t_stream.c:2651-2666,2822-2836"
+option = "src/t_stream.c:1282-1412"
+exact_marker = "src/t_stream.c:1298-1305,1324-1331"
+id_ends_scan = "src/t_stream.c:1399-1412"
+arity_and_zero = "src/t_stream.c:2815-2830"
+resp2_null_bulk = ["src/networking.c:1313-1332", "src/server.c:2320-2328"]
+parser_order = ["registry minimum", "pre-ID option scan and any trim threshold", "entry ID ends the option scan", "field/value arity", "zero entry ID", "key lookup", "ID exhaustion", "non-increasing ID"]
+option_positions = ["bare before ID", "before exact strategy", "after exact threshold"]
+payload = "All argv after the explicit entry ID are field/value bytes, including option-shaped tokens."
+boundary_distinction = "Decoder errors denote profile rejection. Separate fixture expectations encode the pinned Redis response, including null bulk for excluded spellings Redis accepts."
+
 [exclusions]
-xadd_options = ["*", "ms-*", "NOMKSTREAM", "MAXLEN", "MINID", "LIMIT", "KEEPREF", "DELREF", "ACKED", "IDMP", "IDMPAUTO"]
+xadd_options = ["*", "ms-*", "~", "LIMIT", "KEEPREF", "DELREF", "ACKED", "IDMP", "IDMPAUTO"]
 other = [
   "Short, noncanonical, overflowing and exclusive IDs, and sentinels on write/delete",
   "Repeated COUNT and any other range option",
-  "Other stream commands, including XINFO, XTRIM, groups and reads with cursors or blocking",
+  "XTRIM approximate, LIMIT, explicit reference policies and noncanonical thresholds",
+  "Repeated NOMKSTREAM and other placements before the entry ID",
+  "XADD repeated or combined trim strategies, noncanonical thresholds and NUL-suffixed option tokens",
+  "Other stream commands, including XINFO, groups and reads with cursors or blocking",
   "Stream layout, entry counters and tombstone metadata in the typed state",
   "Timing, expiry, WATCH, DISCARD, dirty or aborted transactions, RESP3, response encoding, transport and VM execution",
 ]
@@ -78,23 +135,43 @@ argv = "Silmaril/Servers/Redis/StreamArgv/Thms.lean"
 history = "Silmaril/Servers/Redis/WireHistory/Streams/Thms.lean"
 exec = "Silmaril/Servers/Redis/WireExec/Streams/Thms.lean"
 checks = "Silmaril/Servers/Redis/WireExec/Streams/Checks.lean"
+order_equivalence = "StreamArgv.decode_xaddNoMkstream_orders"
+fifo_occurrences = ["WireExec.Streams.noMkstreamOccurrences", "WireExec.Streams.noMkstreamPostAndBareOccurrences"]
+generated_argv_iff = "StreamArgv.Generated.decode_iff"
+generated_composition_boundary = ["WireHistory.Streams.decodeGenerated_inherited", "WireHistory.Streams.decodeGenerated_xadd_iff"]
+generated_frame_iff = "WireHistory.Streams.decodeFrameGenerated_iff"
+generated_frame_rejection = "WireExec.Streams.generatedFrameRejection"
+generated_replay = ["WireExec.Streams.generatedUnbatchedReplay", "WireExec.Streams.generatedExecReplay"]
+generated_fifo_occurrences = ["WireExec.Streams.generatedFifoOrigins", "WireExec.Streams.generatedOccurrences"]
 axioms = "tests/servers/redis-data/WireStreamsAxioms.lean"
+axiom_declarations = 72
+nomkstream_fifo_origins = [332, 350, 353, 359]
+bare_and_post_trim_fifo_origins = [374, 383, 389, 392, 395, 398]
+identical_prefix_and_post_trim_fifo_origins = [332, 383]
+nomkstream_same_id_replies = ["null bulk on missing key", "appended ID on present key", "non-increasing ID on repeated request"]
 
 [empirical]
 fixture = "tests/servers/redis-data/WireStreamsDifferential.lean"
 runner = "tests/servers/redis-data/check_wire_streams.py"
 runtime_pin = "../reference.json#runtime.image"
 encodings = ["multibulk", "inline"]
+mixed_encoding_tail = "The new segment alternates its frame encoding in both fixture orientations"
 stream_node_max_entries = [100, 1]
 proto_max_bulk_len = 1048576
-unbatched_frame_replies = 37
-exec_frame_replies = 39
-exec_fifo_replies = 37
+unbatched_frame_replies = 107
+exec_frame_replies = 109
+exec_fifo_replies = 107
 observer_reads = 2
-store_rows = 8
-final_present_keys = 7
+store_rows = 10
+final_present_keys = 9
 sample_pairs = 2
-boundary_pipelines = 44
-excluded_transactions = 1
+boundary_pipelines = 159
+excluded_transactions = 4
+generated_operations = 13
 upstream_snapshot = ["TYPE", "DBSIZE", "XRANGE - +", "XINFO STREAM", "XINFO STREAM FULL COUNT 0"]
 additional_fixture_metadata = ["length", "recorded-first-entry-id", "entries-added", "max-deleted-entry-id", "empty group list"]
+
+[empirical.independent_probe]
+runner = "tests/servers/redis-data/probe_stream_xadd_nomkstream_trim.py"
+groups = ["missing", "prelookup", "lookup", "present", "drained", "legacy", "parser", "bare", "exact_order"]
+raw_null_bulk = "Bare and four alternate forms return RESP2 $-1 unbatched and in the sole EXEC slot. The key stays absent."

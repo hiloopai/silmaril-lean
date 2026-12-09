@@ -260,6 +260,7 @@ def objectPrimitives : Primitives where
   Value := Object
   nil := Object.nil
   truth := Object.truth
+  integer := Object.integer
   cons := Object.cons
   car := Object.car
   cdr := Object.cdr

@@ -1,0 +1,6 @@
+// Rejects an i32 operand to i64::mul_wide_s.
+#[export = "f"]
+fn f(a: i64, b: i32) -> i64 {
+    let (lo, _) = i64::mul_wide_s(a, b);
+    lo
+}

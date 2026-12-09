@@ -1,0 +1,107 @@
+# commit 6b644ab98b; Lean (version 4.37.0-nightly-2026-11-05, x86_64-unknown-linux-gnu, commit 67dafde474fbaf278d6d7f822068549bf6e532fa, Release); Linux x86_64; 18 cpus; AuthenticAMD family 25 model 17 (unknown)
+group	case	mode	median_ms	min_ms	heartbeats_k	runs_ms
+compress	spec compress32 (Input)	decide	405.254429	405.254429	3734	[405.254429]
+compress	spec compress32 (Input)	rfl	323.295697	323.295697	3673	[323.295697]
+compress	spec compress32 (Input)	eval	1.468024	1.467864	-	[1.987025, 1.467864, 1.468024]
+compress	compressSwar (Input, drop-in)	decide	10.700128	10.522938	172	[11.335560,
+compress	compressSwar (Input, drop-in)	rfl	7.745260	7.534650	123	[8.041371,
+compress	compressSwar (Input, drop-in)	eval	0.141650	0.137441	-	[0.368651, 0.137441, 0.141650]
+compress	compressO256 (O256, BitVec 512)	decide	1.631694	1.495844	15	[1.818425,
+compress	compressO256 (O256, BitVec 512)	rfl	1.438524	1.431734	15	[1.522024,
+compress	compressO256 (O256, BitVec 512)	eval	0.127190	0.122070	-	[0.231201, 0.127190, 0.122070]
+compress	compressNat (packed Nat)	decide	1.391724	1.329693	14	[1.605474, 1.383114, 1.427453, 1.391724, 1.329693]
+compress	compressNat (packed Nat)	rfl	1.326953	1.290383	13	[1.431873, 1.376404, 1.326953, 1.305524, 1.290383]
+compress	compressNat (packed Nat)	eval	0.124650	0.120941	-	[0.206741, 0.124650, 0.120941]
+compress	candidate Scalar (instances)	decide	6.253676	6.098806	89	[7.539070,
+compress	candidate Scalar (instances)	rfl	6.181346	6.159826	89	[7.279219, 6.199736, 6.162416, 6.159826, 6.181346]
+compress	candidate Scalar (instances)	eval	0.142570	0.139761	-	[0.267241, 0.142570, 0.139761]
+compress	candidate ScalarPrim	decide	2.672187	2.599087	33	[3.837080, 2.826108, 2.672187, 2.625286, 2.599087]
+compress	candidate ScalarPrim	rfl	2.575927	2.564006	33	[2.728718, 2.633247, 2.564006, 2.573577, 2.575927]
+compress	candidate ScalarPrim	eval	0.167460	0.165361	-	[0.281831, 0.167460, 0.165361]
+compress	candidate SwarInst (instances)	decide	3.214288	3.182549	43	[4.718022,
+compress	candidate SwarInst (instances)	rfl	3.204788	3.139788	43	[3.324559,
+compress	candidate SwarInst (instances)	eval	0.126691	0.123440	-	[0.363401, 0.126691, 0.123440]
+parent	spec parentCV compress32	decide	420.811287	420.811287	3787	[420.811287]
+parent	spec parentCV compress32	rfl	339.444543	339.444543	3783	[339.444543]
+parent	spec parentCV compress32	eval	1.491264	1.478814	-	[1.717804, 1.491264, 1.478814]
+parent	parentCV compressSwar	decide	13.729496	13.649195	217	[15.129220,
+parent	parentCV compressSwar	rfl	13.709296	13.556675	217	[16.271383, 13.613305, 13.709296, 13.903246, 13.556675]
+parent	parentCV compressSwar	eval	0.153020	0.150230	-	[0.358141, 0.153020, 0.150230]
+parent	parentCVSwar	decide	1.523954	1.437333	14	[1.888605, 1.552584, 1.523954, 1.480784, 1.437333]
+parent	parentCVSwar	rfl	1.443293	1.386523	14	[1.542335, 1.443293, 1.445844, 1.407504, 1.386523]
+parent	parentCVSwar	eval	0.137270	0.125600	-	[0.259071, 0.137270, 0.125600]
+parent	parentNat	decide	1.413134	1.316503	14	[1.610614, 1.413134, 1.444734, 1.324743, 1.316503]
+parent	parentNat	rfl	1.340854	1.322963	14	[1.691234, 1.377753, 1.338034, 1.322963, 1.340854]
+parent	parentNat	eval	0.127900	0.123171	-	[0.215901, 0.127900, 0.123171]
+chunk	spec chunkCV compress32 (List)	decide	13636.702020	13636.702020	96235	[13636.702020]
+chunk	spec chunkCV compress32 (List)	rfl	13697.864301	13697.864301	96174	[13697.864301]
+chunk	spec chunkCV compress32 (List)	eval	24.006042	24.005792	-	[28.447214, 24.006042, 24.005792]
+chunk	chunkCV compressSwar (List)	decide	5107.293840	5023.783096	40447	[5346.456559,
+chunk	chunkCV compressSwar (List)	rfl	4959.469483	4900.785253	40469	[5100.004936,
+chunk	chunkCV compressSwar (List)	eval	2.655577	2.636648	-	[4.943274, 2.655577, 2.636648]
+chunk	chunkCVSwar (List)	decide	70.348383	68.783878	823	[70.348383, 68.783878, 73.121201, 70.882685, 70.028922]
+chunk	chunkCVSwar (List)	rfl	72.118228	70.469173	827	[73.087091, 127.355848, 70.469173, 72.104209, 72.118228]
+chunk	chunkCVSwar (List)	eval	2.538477	2.538378	-	[4.747453, 2.538378, 2.538477]
+chunk	chunkOutputNat (leaf Nat)	decide	20.756380	20.528629	208	[21.676563,
+chunk	chunkOutputNat (leaf Nat)	rfl	20.655179	20.634540	209	[20.730820,
+chunk	chunkOutputNat (leaf Nat)	eval	1.949546	1.943576	-	[2.023295, 1.949546, 1.943576]
+page	spec fold compress32 (List)	decide	70277.067283	70277.067283	399970	[70277.067283]
+page	spec fold compress32 (List)	rfl	75354.835287	75354.835287	399671	[75354.835287]
+page	spec fold compress32 (List)	eval	100.851575	100.847665	-	[118.391599, 100.847665, 100.851575]
+page	fold Swar O256 (List)	decide	888.084506	792.459734	7024	[1007.597672,
+page	fold Swar O256 (List)	rfl	825.828809	805.482626	7045	[827.750762,
+page	fold Swar O256 (List)	eval	10.762963	10.752814	-	[18.974110, 10.762963, 10.752814]
+page	page4 leaves (Nat)	decide	104.778296	96.100730	857	[115.294159,
+page	page4 leaves (Nat)	rfl	100.165522	99.194429	858	[99.478600, 99.194429, 100.165522, 103.972234, 103.688104]
+page	page4 leaves (Nat)	eval	8.100056	8.093495	-	[8.223026, 8.093495, 8.100056]
+page	candidate Many page4 leaves (Nat)	decide	81.415503	78.928076	1055	[90.139391,
+page	candidate Many page4 leaves (Nat)	rfl	84.963225	80.692102	1055	[84.963225,
+page	candidate Many page4 leaves (Nat)	eval	3.951662	3.923072	-	[4.510534, 3.951662, 3.923072]
+page	16 chunkOutputNat leaves (Nat)	decide	517.399002	495.027824	3292	[600.719015,
+page	16 chunkOutputNat leaves (Nat)	rfl	546.696064	524.284986	3287	[571.204533,
+page	16 chunkOutputNat leaves (Nat)	eval	30.987986	30.909766	-	[31.553499, 30.987986, 30.909766]
+page	candidate Many 16 chunks (Nat)	decide	219.706455	214.280859	2763	[242.675117,
+page	candidate Many 16 chunks (Nat)	rfl	220.821349	218.021760	2755	[221.999163,
+page	candidate Many 16 chunks (Nat)	eval	8.323326	8.263986	-	[8.708257, 8.323326, 8.263986]
+hash	input 1024 (list only)	decide	51.359441	51.359441	679	[51.359441]
+hash	input 1024 (list only)	rfl	53.232396	53.232396	678	[53.232396]
+hash	input 1024 (list only)	eval	0.171111	0.170400	-	[0.239611, 0.171111, 0.170400]
+hash	spec hashFold compress32 1024	decide	13896.170623	13896.170623	97315	[13896.170623]
+hash	spec hashFold compress32 1024	rfl	14909.930727	14909.930727	97242	[14909.930727]
+hash	spec hashFold compress32 1024	eval	24.549766	24.334626	-	[38.865101, 24.549766, 24.334626]
+hash	hashFold compressSwar 1024	decide	5903.298591	5903.298591	41737	[5903.298591]
+hash	hashFold compressSwar 1024	rfl	5580.097112	5580.097112	41681	[5580.097112]
+hash	hashFold compressSwar 1024	eval	2.866839	2.865719	-	[3.247440, 2.866839, 2.865719]
+hash	hashSwar 1024	decide	222.845957	222.845957	2234	[222.845957]
+hash	hashSwar 1024	rfl	217.072649	217.072649	2212	[217.072649]
+hash	hashSwar 1024	eval	2.760739	2.740019	-	[3.387500, 2.760739, 2.740019]
+hash	input 2049 (list only)	decide	148.346504	148.346504	1358	[148.346504]
+hash	input 2049 (list only)	rfl	114.528287	114.528287	1356	[114.528287]
+hash	input 2049 (list only)	eval	0.369641	0.344711	-	[0.369641, 0.377901, 0.344711]
+hash	spec hashFold compress32 2049	decide	36271.864216	36271.864216	207807	[36271.864216]
+hash	spec hashFold compress32 2049	rfl	36323.155172	36323.155172	207679	[36323.155172]
+hash	spec hashFold compress32 2049	eval	52.909233	52.788004	-	[69.086605, 52.909233, 52.788004]
+hash	hashFold compressSwar 2049	decide	13417.188123	13417.188123	86279	[13417.188123]
+hash	hashFold compressSwar 2049	rfl	12587.901595	12587.901595	86188	[12587.901595]
+hash	hashFold compressSwar 2049	eval	6.177862	6.139851	-	[6.586382, 6.177862, 6.139851]
+hash	hashSwar 2049	decide	617.362291	617.362291	4951	[617.362291]
+hash	hashSwar 2049	rfl	537.016922	537.016922	4932	[537.016922]
+hash	hashSwar 2049	eval	5.907181	5.861761	-	[9.980388, 5.907181, 5.861761]
+hash	input 4096 (list only)	decide	266.348876	266.348876	2713	[266.348876]
+hash	input 4096 (list only)	rfl	245.141707	245.141707	2709	[245.141707]
+hash	input 4096 (list only)	eval	0.704472	0.696621	-	[0.790031, 0.696621, 0.704472]
+hash	spec hashFold compress32 4096	decide	72355.914211	72355.914211	400733	[72355.914211]
+hash	spec hashFold compress32 4096	rfl	76548.206835	76548.206835	400508	[76548.206835]
+hash	spec hashFold compress32 4096	eval	101.398555	101.305076	-	[114.099417, 101.398555, 101.305076]
+hash	hashFold compressSwar 4096	decide	30134.848328	30134.848328	168144	[30134.848328]
+hash	hashFold compressSwar 4096	rfl	29964.149960	29964.149960	167990	[29964.149960]
+hash	hashFold compressSwar 4096	eval	11.797894	11.774585	-	[12.427456, 11.797894, 11.774585]
+hash	hashSwar 4096	decide	1370.572802	1370.572802	9431	[1370.572802]
+hash	hashSwar 4096	rfl	1146.510947	1146.510947	9416	[1146.510947]
+hash	hashSwar 4096	eval	11.475013	11.325914	-	[13.101717, 11.475013, 11.325914]
+hash	input 8192 (list only)	decide	566.503735	566.503735	5424	[566.503735]
+hash	input 8192 (list only)	rfl	562.408841	562.408841	5416	[562.408841]
+hash	input 8192 (list only)	eval	1.373203	1.369383	-	[1.435233, 1.369383, 1.373203]
+hash	hashSwar 8192	decide	3384.583497	3384.583497	22454	[3384.583497]
+hash	hashSwar 8192	rfl	3562.911570	3562.911570	22446	[3562.911570]
+hash	hashSwar 8192	eval	22.826863	22.789574	-	[23.650456, 22.826863, 22.789574]

@@ -1,0 +1,10 @@
+// k0::bind binds the leading argument of a continuation, yielding a nullary continuation.
+type task = fn(i32) -> i32;
+type k = cont task;
+type unit_task = fn() -> i32;
+type k0 = cont unit_task;
+
+fn worker(x: i32) -> i32 { x * 2; }
+
+#[export = "go"]
+fn go() -> i32 { k0::bind(7, k::new(worker)).resume(); }

@@ -128,13 +128,19 @@ def checkStep (limits : Many.Limits) {fields : List MixedValueField} (cursor : C
       (cursor.active.bindings.val.map recordBinding) columns).mapError .baseOrRecord
     return ((.record batch, .record plan), { cursor with budget, ordinal := cursor.ordinal + 1 })
 
-/-- Preflight every step before packing any frame. -/
-def checkSteps (limits : Many.Limits) {fields : List MixedValueField} :
-    Cursor fields → List Step → Except Error (List (Event × FramePlan))
-  | _, [] => .ok []
+/-- Preflight every step before packing any frame. Return the budget
+left after the structural checks for encoders that also reserve codec work. -/
+def checkStepsWithBudget (limits : Many.Limits) {fields : List MixedValueField} :
+    Cursor fields → List Step → Except Error (List (Event × FramePlan) × Budget)
+  | cursor, [] => .ok ([], cursor.budget)
   | cursor, step :: rest => do
     let (prepared, next) ← checkStep limits cursor step
-    return prepared :: (← checkSteps limits next rest)
+    let (tail, budget) ← checkStepsWithBudget limits next rest
+    return (prepared :: tail, budget)
+
+def checkSteps (limits : Many.Limits) {fields : List MixedValueField} (cursor : Cursor fields)
+    (steps : List Step) : Except Error (List (Event × FramePlan)) :=
+  (checkStepsWithBudget limits cursor steps).map Prod.fst
 
 def encodeStep (limits : Stream.Limits) : FramePlan → Except Error FileWriter.RecordFrame
   | .append id values => (typedDictionaryFrame limits id true values).mapError (.budget ∘ .encoding)

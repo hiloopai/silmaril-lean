@@ -1,0 +1,3 @@
+// A type and its descriptor must be in the same rec group.
+type obj = descriptor obj_desc { x: i32 };
+type obj_desc = describes obj { };

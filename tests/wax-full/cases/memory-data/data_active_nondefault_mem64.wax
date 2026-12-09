@@ -1,0 +1,14 @@
+// Active data segments on a second memory and on 64-bit memories (literal offsets). A
+// separate passive segment is dropped by code, so the module needs its DataCount section
+// for every printer and the WAT reassembles to the same sections.
+memory a: i32 [1];
+memory b: i32 [1];
+memory c: i64 [1];
+memory d: i64 [1] {
+    data _ @ [4] = "x";
+}
+data on_b @ b[8] = "hi";
+data on_c @ c[8] = [i16: -1] ++ "z";
+data spare = "p";
+#[export = "release"]
+fn release() { spare.drop(); }

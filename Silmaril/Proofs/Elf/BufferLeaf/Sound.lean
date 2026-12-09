@@ -54,6 +54,14 @@ theorem bindObject {file : Blob} {f : Function} {base : Word} {memory : Memory}
   · simpa [Function.toObject, Object.entry, Silmaril.X86.Ext.Loaded] using
       (ElfBind.code_loaded layout.code placement loaded).1
 
+theorem bindObject_of_exeLoaded {file : Blob} {fs : List Blob} {f : Function}
+    {base : Word} {bs : List Word} {ifn : Word → Option Word} {lazy : Bool} {res : Word}
+    {memory : Memory} (layout : Layout file f) (placement : ElfBind.Placement file base)
+    (noTextRel : Exe.NoTextRelD file lazy)
+    (loaded : Dyn.ExeLoaded (file :: fs) (base :: bs) ifn lazy res memory) :
+    f.toObject.BoundAt (base + BitVec.ofNat 64 f.address) memory :=
+  bindObject layout placement (Exe.roLoaded_of_exeLoaded placement noTextRel loaded)
+
 theorem execute {file : Blob} {f : Function} {rule : Rule} {base exit : Word} {m : MState}
     (verified : Verified file f rule) (placement : ElfBind.Placement file base)
     (loaded : ElfBind.RoLoaded file base m.memory)
@@ -64,5 +72,14 @@ theorem execute {file : Blob} {f : Function} {rule : Rule} {base exit : Word} {m
     simpa [Function.toObject, Object.entry] using entered
   have effect := verified.correct _ m binding
   simpa [Function.toObject, Object.entry] using effect exit entered'
+
+theorem execute_of_exeLoaded {file : Blob} {fs : List Blob} {f : Function} {rule : Rule}
+    {base exit : Word} {bs : List Word} {ifn : Word → Option Word} {lazy : Bool} {res : Word}
+    {m : MState} (verified : Verified file f rule) (placement : ElfBind.Placement file base)
+    (noTextRel : Exe.NoTextRelD file lazy)
+    (loaded : Dyn.ExeLoaded (file :: fs) (base :: bs) ifn lazy res m.memory)
+    (entered : Entry m (base + BitVec.ofNat 64 f.address) exit) :
+    Effect rule (base + BitVec.ofNat 64 f.address) f.code m exit :=
+  execute verified placement (Exe.roLoaded_of_exeLoaded placement noTextRel loaded) entered
 
 end Silmaril.Proofs.Elf.BufferLeaf

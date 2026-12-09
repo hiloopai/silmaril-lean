@@ -1,0 +1,13 @@
+// Element-segment items as constant expressions: null and function names, an imported
+// function, struct and array allocations, i31 and extern conversions. The function
+// table is not table 0.
+import "env" { fn h(); }
+type p = {x: i32};
+type arr = [i32];
+table anys: &?any [4];
+table funcs: &?func [4];
+table externs: &?extern [2];
+fn f() {}
+elem fs: &?func @ funcs[0] = [null, f, h];
+elem gcs: &?any @ anys[0] = [{p | x: 1}, [arr | 1, 2], 7 as &i31];
+elem ext: &?extern @ externs[0] = [7 as &i31 as &extern, null];

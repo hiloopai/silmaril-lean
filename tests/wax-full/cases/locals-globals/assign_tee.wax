@@ -1,0 +1,9 @@
+// `=` sets a local; `:=` sets it and yields the value (local.tee).
+#[export = "f"]
+fn f(a: i32) -> i32 {
+    let x: i32;
+    let y: i32;
+    y = (x := a * 2) + 1;
+    x = x + y;
+    x;
+}

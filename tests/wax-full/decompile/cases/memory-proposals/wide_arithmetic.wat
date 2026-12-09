@@ -1,0 +1,15 @@
+;; 128-bit add/sub and widening multiplies, as a bignum limb loop would use them.
+(module
+  (func $add128 (export "add128") (param $al i64) (param $ah i64) (param $bl i64) (param $bh i64) (result i64 i64)
+    (i64.add128 (local.get $al) (local.get $ah) (local.get $bl) (local.get $bh)))
+  (func $sub128 (export "sub128") (param $al i64) (param $ah i64) (param $bl i64) (param $bh i64) (result i64 i64)
+    (i64.sub128 (local.get $al) (local.get $ah) (local.get $bl) (local.get $bh)))
+  (func $mulhi_u (export "mulhi_u") (param $a i64) (param $b i64) (result i64)
+    (local $hi i64)
+    (i64.mul_wide_u (local.get $a) (local.get $b))
+    (local.set $hi)
+    (drop)
+    (local.get $hi))
+  (func $mul_wide_s (export "mul_wide_s") (param $a i64) (param $b i64) (result i64 i64)
+    (i64.mul_wide_s (local.get $a) (local.get $b)))
+)

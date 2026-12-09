@@ -176,3 +176,274 @@ schedule from the original physical source pool under `Finite.Safe`.
 The entry interface keeps the existing aliased root, finite scope plan,
 disjoint certified fork trees, and cyclic store scripts.
 [Fixed-pool callee proof](pldi25-example18-callee-read.md)
+
+## Guarded helper calls inside the active callee
+
+`Graph.Body` certifies finite related syntax with scalar calls to a
+finite list of helper names. The body grammar composes the existing
+public read/store grammar with nested scalar-return lets and sequencing
+lets. Each installed helper supplies a related substituted body for
+every related scalar argument. The enclosing let keeps the physical
+return continuation.
+
+The former rank decrease was used only to weaken an installed body into
+the enclosing body's rank bound. `Graph.prim` inducts on the current
+finite syntax. In the invocation case it takes a physical dispatch on
+both sides and uses the installed body's certificate directly, so the
+same table can certify self-recursion or mutual recursion. Replay
+closure inducts over the finite physical source trace. Dispatch,
+accesses, and administrative binds in the active body each take one
+physical source selection. The scheduler retains its
+`physicalRank` condition only for matches that omit a source selection.
+The existing caller's entry and activation take one source step per
+target step. Its cleanup takes five source steps at the initial
+cleanup edge and one at each subsequent edge.
+
+`Graph.advance` inverts the actual target selection under the caller's
+let, matches a physical source selection, and preserves the Active world.
+A write uses the existing public store permit. Block-disjointness keeps
+every peer byte and borrow tree fixed. A read takes its scalar from the
+current related heaps, including after a cyclic peer's overwrite.
+`Graph.phase_replay_no_fork` checks all actual singleton source
+reductions. Its table certificate includes source-only body evidence for
+every concrete scalar argument so replay needs neither a paired target
+execution nor matching heap evidence. The existing replay proof
+handles the named protected-scope helpers and the surrounding caller
+syntax. `Graph.caller` then obtains singleton source safety by replay
+from reachable safety of the original growing source pool.
+
+`Graph.literal_adequacy` derives literal aliased entry with the
+existing physical initializer and passes the resulting caller to
+`MultiLoop.caller_adequacy`. It gives target progress and safety,
+per-slot finite return observations and fair-round transfer under
+physical source `Finite.Safe`. The scope is the finite protected CPS
+plan at `f`, certified scalar helper bodies at `g`, finite certified
+peer fork trees, and cyclic store scripts under the existing footprint
+policy. The certificate and scheduler are model-local.
+
+The regression `literal_ranked_helpers_mixed` starts at literal aliased
+`InitCall`. Slot one forks after `g` dispatches, then slot two writes
+20 and 41 on its cyclic footprint. Slot zero dispatches `h` and `k`.
+`k` writes 61 to the disjoint permitted block and reads 41 from the
+loop. The run binds 41 through both helper-return frames, makes a second
+sequential call directly to `k`, and reaches the physical post-`g`
+continuation. Under physical source safety, adequacy supplies a matching
+source schedule and transfers the checked infinite fair continuation.
+The mixed prefix covers every slot live at the start of the first round.
+
+The regression `literal_recursive_helper_fair` starts from the same
+aliased `InitCall`, forks after `g` dispatch, and checks a physical
+period that returns to exactly the same target pool. The loop peer
+writes 20 then 41. The recursive helper writes 61 then 62 on its
+disjoint block, reads 41 from the loop peer, and dispatches again in
+the next round. Both live slots are selected in each period. Adequacy
+transfers fair divergence under physical source safety. Every later
+source round begins at the same recursive call with byte 62 on the
+helper’s store block and includes a source selection of that caller.
+
+The same pinned archive gives concrete table dispatch, substitution,
+copy and write at `tree_borrows/expr_semantics.v:460–472,489–504`.
+`simulation/closed_sim.v:647–676,679–693` gives related substituted
+bodies and continuation closure in the Iris proof. Here the finite named
+table and physical phase relation provide the corresponding restricted
+obligations. The earlier fairness anchors apply to the same growing
+scheduler and its start-of-round active sets.
+
+[Helper theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/Thms.lean)
+
+## Selecting an arm from a loaded scalar
+
+The pinned Coq `CasePS` rule takes a singleton integer value, checks
+that it is nonnegative, and selects the case list at its natural-number
+index. The rule leaves memory unchanged and spawns no threads.
+`CaseEctx` evaluates the scrutinee before the arm is chosen. The Lean
+`OpenCall.PureHead.casePS` rule and scheduled evaluator use those same
+conditions in the existing runtime. `Scheduled.case_ready` inverts
+an actual scheduled step on a loaded scrutinee, yielding the integer,
+sign condition, and successful lookup.
+
+`Graph.Body.loadCase` admits two certified arms and a public copy site.
+`Graph.prim` reads the current pair of public heaps and records the
+related scalars in the residual case expressions. A later peer write
+can update the heap while the residual expressions keep the copied
+values. At the selection, physical source `Finite.Safe` gives a source
+step through the existing singleton projection. Inversion of the
+enclosing lets exposes the source case. Its successful lookup is the
+evidence that the source scalar is 0 or 1. `Graph.GuardAgreement`
+transports that arm to the target scalar, and the stored certificate
+relates the selected bodies. Scalar equality is one instance of guard
+agreement. The two-arm index requirement follows from source
+reducibility at selection time.
+
+The load and the case each match one physical source selection and
+preserve the active world and peer frames. Source replay checks the
+scrutinee and both arms, transports that syntax through substitution,
+and retains the selected arm using the actual lookup. The replay proof
+then supplies the same physical safety projection and scheduler
+interface used by `Graph.literal_adequacy`.
+
+The regression `literal_loaded_branch_schedules` starts at the same
+aliased `InitCall` under both schedules, with the guard byte initially
+0. One peer forks and the cyclic peer writes 0 then 1. One schedule
+loads 0 between those writes and selects the exit arm after the byte
+has become 1. The other loads 1 and selects a recursive invocation.
+The recursive schedule repeats the peer cycle before each load, giving
+a physical infinite fair run. Both finite schedules have matched
+source executions under source safety. The fair source run keeps the
+caller live and selects it in every later round.
+
+The frozen anchors are `tree_borrows/expr_semantics.v:107–108,131–132`
+for `CaseEctx`, `464–467` for `CasePS`, and `489–491` for
+`CopyBS`. The open-call closure and scheduler fairness use the pinned
+anchors above. The certified branch grammar uses a singleton scalar
+load and two arms indexed by 0 and 1.
+
+## A callee and cyclic peer writing the same public byte
+
+`Graph.advance_effect` exposes the checked callee step's exact paired
+effect before any peer frame is imposed. Its store case requires a
+one-byte `PublicStore` with a successful fixed-tree write on each side.
+The `Separate` hypotheses keep both writers outside the protected
+referent, the fresh pointer allocation, and private heaplets. Writer
+sites can have the same location, provided each tag has its own fixed-tree
+permit.
+
+`SharedWriters.callee_frame` renews every permit in the supplied cyclic
+footprint. An overwrite preserves the borrow trees and call sets, and
+allocation at the overwritten byte is witnessed by the new scalar.
+At a shared location the related written scalars witness `PublicAt`.
+At every other location the previous `PublicAt` proof still applies.
+`SharedWriters.peer_frame` also transports the Active reader world,
+including the operational protector and the callee's read and write
+permissions. Loaded case guards reside in the residual code and survive
+later writes.
+
+`SharedWriters.match_callee` and `SharedWriters.match_peer` invert a
+physical selection and match one source selection at the same original
+index. The callee obtains a real ordinary source step from reachable
+physical `Finite.Safe` by excluding a fork at its evaluation focus.
+The cyclic proof reuses the existing dispatch, store, and bind inversion.
+Both matches preserve every unselected lookup, so a pair of selected
+overlap steps adds no stutter or birth obligation.
+
+`literal_shared_writer_schedules` starts from literal aliased
+`InitCall` and checks both physical executions under source safety.
+A peer forks, the active callee writes 0, and a cyclic peer writes 1
+to that same byte. One schedule loads 0 before the peer write and
+takes the exit arm after it. The other loads 1 after the peer write
+and takes the recursive arm. Its explicit fair continuation on each
+physical pool selects the peer three times and the caller three times
+per round.
+
+The pinned rules are `tree_borrows/expr_semantics.v:464–467,489–504`
+for the case, copy, and write reductions, and
+`tree_borrows/bor_semantics.v:918–926` for access through the borrow tree.
+The local simulation retains the source-ready and continuation shape of
+`simulation/closed_sim.v:629–693`.
+
+The existing growing-tree caller interface consumes exact heap equality
+for every unselected peer, and its literal initializer admits only
+callee-disjoint peer blocks. The shared-writer lemmas replace that equality
+with a renewed permit and `PublicAt` for the cyclic slot. To obtain fair
+transfer from literal entry for overlapping writers, the growing caller
+and initialization interfaces must carry this weaker frame at cyclic
+slots while continuing to transport the ordinary and pending fork
+frames. The current overlap result covers the active callee and cyclic
+slot selections. The existing full fair-adequacy theorem still uses
+the disjoint footprint policy.
+
+[Shared-writer theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/SharedWriters/Thms.lean)
+
+## Relational cyclic slots at literal entry
+
+`MultiLoop.Relational.literal_related_using` derives the literal aliased
+caller position with its existing twelve-edge entry proof. The ordinary
+footprint list has an empty placeholder at each cyclic index. Pending
+forks and ordinary peers keep their original footprints and the strict
+callee-disjoint policy. The cyclic footprint lives in the immutable layout
+at the same physical index. Its frame records stable per-side write
+permits and `PublicAt`. The incoming state relation supplies the related
+public byte, and allocation freshness places it outside the new pointer
+block. Cyclic sites stay outside the referent, private heaplets, and CPS
+scope blocks. Peer footprints stay pairwise block-disjoint.
+
+`MultiLoop.Relational.match_cyclic` inverts an actual selection on the
+original pool. The certified cyclic dispatch, store or bind takes one
+source selection at that index. The physical effect renews cyclic
+frames and keeps every ordinary byte and tree exactly. The caller
+overwrite proof uses `Separate`, the checked CPS scope condition, and
+allocation. It preserves the caller position through the remaining
+literal prefix, scoped `f`, activation, the active callee and cleanup.
+The unchanged parked lookups and ordinary bytes preserve pending fork
+certificates. `slots_birth` and `split_policy` transport the cyclic
+frames, fixed indices and separation across a certified ordinary birth.
+
+`Graph.SharedWriters.match_callee_slots` applies the active callee
+matcher to the original selected slot zero. Its checked heap effect
+renews every cyclic frame and preserves exact ordinary peer frames.
+`match_peer_slots` preserves the active reader world in the other
+direction. These paired selections each consume one source selection.
+
+`shared_literal_peer_first` checks the shared writer program from
+literal aliased `InitCall` with a pending fork. It physically dispatches
+the cyclic peer and writes `1` before slot zero takes any step. The
+general initializer and cyclic matcher provide both source selections,
+the observed public byte and the complete growing relation at the
+endpoint, including the original caller and pending fork.
+
+The initializer and selected cyclic closure establish the relational
+interface on the original physical pools. The next section extends it
+to all selected indices and derives adequacy.
+
+[Relational cyclic frame theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/MultiLoop/Relational/Thms.lean)
+
+## Shared-writer adequacy on the original growing pools
+
+`Tree.match_peer_effect` exposes the checked effect of a non-caller tree
+selection. A prefix or settled peer step uses the existing step inversion,
+with a state-preserving reduction or a paired write inside its ordinary
+footprint. A birth leaves both states fixed, splits the selected
+footprint, and consumes one birth. `MultiLoop.Relational.match_noncyclic`
+lifts these steps from the parked view to the original pools. Every old
+cyclic index survives, with its code, permits, public byte and borrow tree.
+These steps preserve physical pool length plus the remaining birth count.
+
+`Graph.SharedWriters.caller_moves` lifts the existing CPS scope and
+activation proofs to the selected physical caller. Entry, scope
+open/retag/close, activation, local free/publication and return provide
+exact framing at admitted separated places. In particular the end-call
+proof uses the per-side unprotected borrow-tree witness from the stable
+permit. Active callee steps expose the existing paired overwrite
+effect. A certified store can continue directly into a certified case;
+the bind discards the store's poison result. The checked residual
+certificate and no-fork replay follow the same physical expressions.
+`MultiLoop.Relational.after_caller` keeps the exact frames of ordinary
+peers and renews the cyclic frames while retaining their physical
+indices. The caller adapter carries a physical rank decrease on any
+omitted source selection.
+
+`Graph.SharedWriters.literal_adequacy` derives the initial relation
+from the aliased literal `InitCall`. Every selected target index is
+handled by `MultiLoop.Relational.ranked_step`. The existing ranked
+finite-prefix and fair-round reblocking proofs use that step, physical
+source safety and physical active-slot coverage. The theorem gives
+physical target safety, matching returns at the caller and descendant
+indices, and fair transfer for each supplied fair target run. Cyclic
+scripts can overlap the active callee's admitted public one-byte stores
+under stable fixed-tree permits. Peer footprints remain pairwise
+block-disjoint, and ordinary peer frames retain callee separation.
+The CPS scopes, callee bodies, loop scripts and finite fork plans remain
+certified as before.
+
+`shared_writer_scheduler_client` uses the theorem on the two schedules
+from the shared-writer example. The finite path sees the callee's
+`0`, takes the exit arm, and observes the caller and fresh child
+returns while the cyclic slot remains live. The other path physically
+loads the peer's `1`, takes the recursive arm, and supplies an infinite
+fair target run. The theorem produces its fair source run from
+`Finite.Safe` on the original source pool.
+
+[Shared-writer adequacy theorem](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/SharedWriters/Thms.lean)
+
+The frozen contextual theorem and the scalar continuation extension are
+compared in the [Example 18 contextual boundary note](pldi25-example18-context-boundary.md).

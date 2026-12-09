@@ -12,6 +12,9 @@ import Silmaril.Proofs.Wasm.Institution.Operational.HostCall.Lime1.IndexedLoop.I
 import Silmaril.Proofs.Wasm.Institution.Operational.HostCall.Lime1.MemoryExamples
 import Silmaril.Proofs.Wasm.Institution.Operational.HostCall.Lime1.CycleExamples
 import Silmaril.Proofs.Wasm.Institution.Operational.HostCall.Lime1.MemoryFunctionBranchExamples
+import Silmaril.Proofs.Wasm.Institution.Operational.HostCall.Lime1.MemoryLoopFunctionBranchExamples
+import Silmaril.Proofs.Wasm.Institution.Operational.HostCall.Lime1.MemoryIndexedLoopExamples
+import Silmaril.Proofs.Wasm.Institution.Operational.HostCall.Lime1.MemoryIndexedLabelExamples
 import Silmaril.Proofs.Wasm.Institution.Operational.HostCall.Lime1.GrowthExamples
 import Silmaril.Wasm.Institution.Operational.MemoryQuery.Native.Thms
 import Silmaril.Wasm.Institution.Operational.MemoryWrite.Native.Thms

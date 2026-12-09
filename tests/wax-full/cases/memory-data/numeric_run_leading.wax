@@ -1,0 +1,8 @@
+// A passive segment whose contents start with a numeric run (no leading string).
+memory mem: i32 [1];
+data words = [i32: 1, 2, 3] ++ "tail";
+#[export = "copy"]
+fn copy(dst: i32) {
+    mem.init(words, dst, 0, 16);
+    words.drop();
+}

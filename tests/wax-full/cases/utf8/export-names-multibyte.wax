@@ -1,0 +1,6 @@
+// Export and import names may be any UTF-8 string, including 4-byte characters.
+import "モジュール" { fn ext(x: i32) -> i32; }
+#[export = "café"] fn a() -> i32 { 1; }
+#[export = "名前"] fn b() -> i32 { 2; }
+#[export = "😀 smile"] fn c() -> i32 { ext(3); }
+#[export = "\u{1F600}"] fn d() -> i32 { 4; }

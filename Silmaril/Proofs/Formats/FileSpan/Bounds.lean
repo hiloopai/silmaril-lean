@@ -43,7 +43,7 @@ theorem empty_not_overlaps (file : FileId) (pos : Nat)
     (b : Silmaril.Formats.FileSpan.FileSpan FileId) :
     ¬ (FileSpan.empty file pos).Overlaps b := by
   intro ⟨_, h⟩
-  simp only [FileSpan.empty, Span.Absolute.stop, Nat.add_zero] at h
+  simp only [FileSpan.empty, Span.stop, Nat.add_zero] at h
   -- h : Nat.max pos b.span.start < Nat.min pos (b.span.start + b.span.length)
   -- Nat.min pos .. ≤ pos ≤ Nat.max pos b.span.start, contradicting h.
   exact absurd
@@ -55,10 +55,10 @@ theorem adjacent_not_overlaps {a b : Silmaril.Formats.FileSpan.FileSpan FileId}
     (hadj : a.Adjacent b) : ¬ a.Overlaps b := by
   obtain ⟨_, hadj⟩ := hadj
   intro ⟨_, h⟩
-  simp only [Span.Absolute.stop] at h
+  simp only [Span.stop] at h
   rcases hadj with hh | hh
   · -- a.span.start + a.span.length = b.span.start
-    simp only [Span.Absolute.stop] at hh
+    simp only [Span.stop] at hh
     -- h : max(a.start, b.start) < min(a.start+a.len, b.start+b.len)
     -- hh : a.start + a.len = b.start
     -- Chain: b.start ≤ max < min ≤ a.start+a.len = b.start
@@ -67,7 +67,7 @@ theorem adjacent_not_overlaps {a b : Silmaril.Formats.FileSpan.FileSpan FileId}
                  (Nat.min_le_left (a.span.start + a.span.length) (b.span.start + b.span.length))
     omega
   · -- b.span.start + b.span.length = a.span.start
-    simp only [Span.Absolute.stop] at hh
+    simp only [Span.stop] at hh
     -- Chain: a.start ≤ max < min ≤ b.start+b.len = a.start
     have h1 := Nat.lt_of_le_of_lt (Nat.le_max_left a.span.start b.span.start) h
     have h2 := Nat.lt_of_lt_of_le h1

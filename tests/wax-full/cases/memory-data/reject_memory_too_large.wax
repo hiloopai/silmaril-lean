@@ -1,0 +1,2 @@
+// Rejects an i32 memory minimum above 65536 pages.
+memory m: i32 [65537];

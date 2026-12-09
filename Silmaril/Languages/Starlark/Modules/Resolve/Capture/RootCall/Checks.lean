@@ -27,7 +27,7 @@ private def commands : List Command := setup ++
     .assign "out" starlark%[box[0]]]
 
 private def linked : Functions.Program :=
-  #[⟨requiredSignature [], [], [], .returnExpr (.atom (.scalar (.int 777)))⟩]
+  #[⟨requiredSignature [], [], [], .returnExpr (.atom (.scalar (.int 777))), none, false⟩]
 
 -- The code slot is shifted by the linked program. A later unrelated
 -- declaration preserves that slot. Copying the closure to another global

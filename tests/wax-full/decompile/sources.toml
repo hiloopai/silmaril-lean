@@ -1,0 +1,74 @@
+# Declared limits of the source direction (decompile.py sources): accepted cases of
+# tests/wax-full/cases compiled by the reference (W1), decompiled to Wax, recompiled (W2).
+# Expected: roundtrip and faithful at level "bytes" (W2 equals W1 outside custom sections), every
+# name of W1 kept in W2, and decompiling W2 gives the same Wax text. Each exception is listed here
+# with the reason, checked against the record: a listed check that passes is an error.
+
+[[limit]]
+check = "roundtrip"
+cases = ["exceptions/tag_decls.wax", "exceptions/tag_result.wax", "locals-globals/globals.wax",
+         "memory-data/import_export.wax", "simd/const_global.wax", "tables-elem/import_export.wax",
+         "threads-wide/shared_import.wax"]
+reason = "the decompiler attaches each export to its item and the recompiled export section lists them in item order, not source order; export order is visible (e.g. the order of a JS API exports object)"
+
+[[limit]]
+check = "faithful"
+cases = ["exceptions/tag_decls.wax", "exceptions/tag_result.wax", "locals-globals/globals.wax",
+         "memory-data/import_export.wax", "simd/const_global.wax", "tables-elem/import_export.wax",
+         "threads-wide/shared_import.wax"]
+reason = "--faithful keeps instructions, not the export section order (see roundtrip)"
+
+[[limit]]
+check = "roundtrip"
+cases = ["locals-globals/let_forms.wax", "locals-globals/default_init.wax"]
+reason = "the decompiler sinks each local's declaration to its first use, so the recompiled locals come in another order (upstream documents that local ordering is not preserved, even by --faithful)"
+
+[[limit]]
+check = "faithful"
+cases = ["locals-globals/let_forms.wax", "locals-globals/default_init.wax"]
+reason = "local order is not preserved by --faithful (upstream: 'divergences from local ordering ... remain')"
+
+[[limit]]
+check = "names"
+cases = ["locals-globals/let_forms.wax", "locals-globals/default_init.wax"]
+reason = "the local names follow the reordered locals, so the name at each local index changes"
+
+[[limit]]
+check = "roundtrip"
+cases = ["gc/abstract_heap.wax", "custom-descriptors/descriptor-casts.wax"]
+reason = "the decompiler infers a local's type from its initializer, so a local declared at an abstract supertype ((ref eq), (ref struct)) is recompiled at the narrower concrete type; --faithful keeps the declared type"
+
+[[limit]]
+check = "roundtrip"
+cases = ["tables-elem/declarative_ref.wax"]
+reason = "the simplifier folds ref.func f; ref.cast; call_ref into call f (the normalization --faithful turns off)"
+
+[[limit]]
+check = "roundtrip"
+cases = ["functions/func_type_call_ref.wax", "functions/typed_ref_param.wax", "functions/synth_extra_param.wax", "functions/synth_extra_order.wax"]
+reason = "a function whose type is structurally equal to a named function type used by a reference is decompiled without that type name, and recompiling adds a new function type; each further decompile/recompile cycle adds one more (7, 8, 9, 10 types over four cycles)"
+
+[[limit]]
+check = "faithful"
+cases = ["functions/func_type_call_ref.wax"]
+reason = "as for roundtrip: an added function type, and a (ref func) local recompiled as (ref $t)"
+
+[[limit]]
+check = "fixpoint"
+cases = ["functions/func_type_call_ref.wax", "functions/typed_ref_param.wax", "functions/synth_extra_param.wax", "functions/synth_extra_order.wax"]
+reason = "each cycle adds a function type (see roundtrip), so the Wax text never reaches a fixpoint"
+
+[[limit]]
+check = "names"
+cases = ["functions/func_type_call_ref.wax", "strings/default_type.wax", "functions/synth_extra_param.wax", "functions/synth_extra_global.wax", "functions/synth_extra_order.wax"]
+reason = "names the compiler synthesizes that are not Wax identifiers ($<func:add>, $<string>) are renamed (t) on decompilation; a justified normalization since such a name cannot be written in Wax"
+
+[[limit]]
+check = "names"
+cases = ["lexical/module-name-empty.wax"]
+reason = "an empty module name is dropped by the decompiler (#![module = \"\"] is not printed)"
+
+[[limit]]
+check = "names"
+cases = ["simd/v128_locals.wax"]
+reason = "the decompiler recovers the labelled loop as an unlabelled while with a continue-expression; recompiling names the loop label 'loop' instead of the original 'l'"

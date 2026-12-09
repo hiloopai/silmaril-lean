@@ -1,0 +1,3 @@
+// `!` (eqz) is not defined on floats.
+#[export = "f"]
+fn f(a: f32) -> i32 { !a; }

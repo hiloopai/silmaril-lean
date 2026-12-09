@@ -101,7 +101,7 @@ theorem run_bound (wrapper : Wrapper) {producer : Program} {consumer : ResolvedM
   have callStep : Modules.Loader.Runs consumer.program manifest [1]
       (.command 1 (.exec (.assignExpr wrapper.destination wrapper.invokeCode))) ⟨next, cache⟩
       (Modules.Loader.liftResult 1 ⟨state, cache⟩ (afterWrite wrapper.destination result)) := by
-    have step := Modules.Loader.Runs.exec (manifest := manifest) (active := [1]) (requester := 1)
+    have step := Modules.Loader.RunsWith.exec (manifest := manifest) (active := [1]) (requester := 1)
       (code := .assignExpr wrapper.destination wrapper.invokeCode) (s := ⟨next, cache⟩) invoked
     cases result <;> exact step
   have tail : Modules.Loader.Runs consumer.program manifest [1]
@@ -112,7 +112,7 @@ theorem run_bound (wrapper : Wrapper) {producer : Program} {consumer : ResolvedM
     | ok => exact .step callStep .done
   have defStep : Modules.Loader.Runs consumer.program manifest [1]
       (.command 1 (.exec (.define wrapper.name producer.size))) ⟨state, cache⟩ (.ok () ⟨next, cache⟩) :=
-    Modules.Loader.Runs.exec (code := .define wrapper.name producer.size) (s := ⟨state, cache⟩) defined
+    Modules.Loader.RunsWith.exec (code := .define wrapper.name producer.size) (s := ⟨state, cache⟩) defined
   exact .step defStep tail
 
 end Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Published.Imports.Wrapper

@@ -21,6 +21,7 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { copyPageAssets } from "./site-assets.mjs";
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
 const here = path.dirname(new URL(import.meta.url).pathname);
 const repo = path.join(here, "../../../..");
@@ -76,6 +77,7 @@ function mkSite(name, runs) {
   fs.mkdirSync(path.join(d, "wasm/c"), { recursive: true });
   for (const f of ["index.html", "project.sqlite", "explore-sw.js", "wasm/index.json"])
     if (fs.existsSync(path.join(site, f))) fs.copyFileSync(path.join(site, f), path.join(d, f));
+  copyPageAssets(site, d);
   // every component page the site has (all acceptor components), at least the SAT one
   for (const f of fs.readdirSync(path.join(site, "wasm/c")).filter((f) => f.endsWith(".json")))
     fs.copyFileSync(path.join(site, "wasm/c", f), path.join(d, "wasm/c", f));

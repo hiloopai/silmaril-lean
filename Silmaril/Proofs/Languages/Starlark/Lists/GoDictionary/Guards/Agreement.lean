@@ -7,6 +7,8 @@ import Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Guards.Physical
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Guards
 
 open Silmaril.Languages.Starlark
@@ -44,11 +46,11 @@ theorem enterIterator_related (state : State) (address : Lists.Address) (table :
     · simp [Table.enterIterator, frozen]
     · simpa [Table.enterIterator, Lists.Iteration.pushIterator, frozen] using related.rows
 
-theorem guard_agrees (state : State) (address : Lists.Address) (table : Table) (entries : List Entry)
+theorem guard_agrees {seed : Option Seed} {profile : Lists.GoDictionary.Abstraction.KeyProfile} (state : State) (address : Lists.Address) (table : Table) (entries : List Entry)
     (key value : Lists.Value) (reason : Rejection)
-    (related : Related state address table entries) (blocked : table.rejection = some reason) :
-    Lists.GoDictionary.Guards.set state.heap table key value = .error (.guard reason) table ∧
-      delete state.heap table key = .error (.guard reason) table ∧
+    (related : RelatedWith profile state address table entries seed) (blocked : table.rejection = some reason) :
+    Lists.GoDictionary.Guards.set state.heap table key value seed = .error (.guard reason) table ∧
+      delete state.heap table key seed = .error (.guard reason) table ∧
       writeDict address key value state = .error (reason.canonicalError address) state := by
   obtain ⟨setBlocked, deleteBlocked⟩ := rejects state.heap table key value reason blocked
   refine ⟨setBlocked, deleteBlocked, ?_⟩
@@ -92,11 +94,19 @@ theorem writeDict_unhashable (state : State) (address : Lists.Address) (table : 
     simp [writeDict, Lists.editCell, Lists.getCell, related.cell, mutable, noIterator, encoded, bind,
       EStateM.bind, Except.bind]⟩
 
-theorem writeDict_lockstep (state : State) (address : Lists.Address) (table : Table)
-    (entries : List Entry) (key value : Lists.Value) (related : Related state address table entries)
-    (domain : (∃ scalar, key = .scalar scalar) ∨ Unhashable key) :
-    AssignsTogether state address table entries
-      (Lists.GoDictionary.Guards.set state.heap table key value)
+/-- A successful key observation can use any coherent stable profile. -/
+theorem writeDict_admitted {seed : Option Seed} (state : State) (address : Lists.Address) (table : Table)
+    (entries : List Entry) (key value : Lists.Value)
+    (profile : Lists.GoDictionary.Abstraction.KeyProfile)
+    (query : Lists.GoDictionary.Abstraction.KeyObservation)
+    (related : RelatedWith profile state address table entries seed)
+    (admitted : profile key = some query)
+    (laws : Lists.GoDictionary.Abstraction.Coherent state.heap profile seed)
+    (preserved : ∀ rows : List Entry, table.frozen = false →
+      Lists.GoDictionary.Abstraction.Coherent
+        (state.heap.setIfInBounds address ⟨.dict rows, false⟩) profile seed) :
+    AssignsTogetherWith profile state address table entries seed
+      (Lists.GoDictionary.Guards.set state.heap table key value seed)
       (writeDict address key value state) := by
   cases guard : table.rejection with
   | some reason =>
@@ -105,27 +115,40 @@ theorem writeDict_lockstep (state : State) (address : Lists.Address) (table : Ta
     rw [physical, canonical]
     exact .rejected reason related
   | none =>
-    rcases domain with ⟨scalar, rfl⟩ | shape
-    · obtain ⟨mutable, noActive⟩ := (allowed_iff table).mp guard
-      have inactive : address ∉ state.iterators := by
-        intro present
-        have positive := (related.active mutable).mpr present
-        omega
-      have cell : state.heap[address]? = some ⟨.dict entries, false⟩ := by
-        simpa only [mutable] using related.cell
-      let query : Lists.GoDictionary.Abstraction.KeyObservation :=
-        ⟨[.scalar (Lists.ScalarKey.ofValue scalar)],
-          Lists.GoDictionary.storedHash (Lists.GoDictionary.scalarHash scalar)⟩
-      have admitted : Lists.GoDictionary.Abstraction.scalarProfile (.scalar scalar) = some query := rfl
-      obtain ⟨next, physical, canonical, keep⟩ := Lists.GoDictionary.Abstraction.writeDict_agrees
-        state address _ table.rows entries (.scalar scalar) value query
-        (Lists.GoDictionary.Abstraction.scalar_coherent state.heap) related.rows admitted cell inactive
-      rw [set_ready state.heap table _ value next guard physical, canonical]
-      apply AssignsTogether.assigned
-      exact ⟨by simpa only [mutable] using
-        Array.getElem?_setIfInBounds_self_of_lt (Array.getElem?_eq_some_iff.mp cell).choose,
-        related.active, keep (Lists.GoDictionary.Abstraction.scalar_coherent _)⟩
-    · obtain ⟨physical, canonical⟩ :=
+    obtain ⟨mutable, noActive⟩ := (allowed_iff table).mp guard
+    have inactive : address ∉ state.iterators := by
+      intro present
+      have positive := (related.active mutable).mpr present
+      omega
+    have cell : state.heap[address]? = some ⟨.dict entries, false⟩ := by
+      simpa only [mutable] using related.cell
+    obtain ⟨next, physical, canonical, keep⟩ := Lists.GoDictionary.Abstraction.writeDict_agrees
+      state address profile table.rows entries key value query laws related.rows admitted cell inactive
+    rw [set_ready state.heap table key value next guard physical, canonical]
+    apply AssignsTogetherWith.assigned
+    exact ⟨by simpa only [mutable] using
+      Array.getElem?_setIfInBounds_self_of_lt (Array.getElem?_eq_some_iff.mp cell).choose,
+      related.active, keep (preserved _ mutable)⟩
+
+theorem writeDict_lockstep (state : State) (address : Lists.Address) (table : Table)
+    (entries : List Entry) (key value : Lists.Value) (related : Related state address table entries)
+    (domain : (∃ scalar, key = .scalar scalar) ∨ Unhashable key) :
+    AssignsTogether state address table entries
+      (Lists.GoDictionary.Guards.set state.heap table key value)
+      (writeDict address key value state) := by
+  rcases domain with ⟨scalar, rfl⟩ | shape
+  · exact writeDict_admitted state address table entries (.scalar scalar) value
+      Lists.GoDictionary.Abstraction.scalarProfile _ related rfl
+      (Lists.GoDictionary.Abstraction.scalar_coherent state.heap)
+      (fun _ _ => Lists.GoDictionary.Abstraction.scalar_coherent _)
+  · cases guard : table.rejection with
+    | some reason =>
+      obtain ⟨physical, _, canonical⟩ :=
+        guard_agrees state address table entries key value reason related guard
+      rw [physical, canonical]
+      exact .rejected reason related
+    | none =>
+      obtain ⟨physical, canonical⟩ :=
         writeDict_unhashable state address table entries key value related guard shape
       rw [physical, canonical]
       exact .unhashable key shape (init_related state address table entries related)

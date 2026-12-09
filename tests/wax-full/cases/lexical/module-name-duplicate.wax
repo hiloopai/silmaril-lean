@@ -1,0 +1,6 @@
+// A module may carry at most one name.
+#![module = "a"]
+#![module = "b"]
+
+#[export = "f"]
+fn f() -> i32 { 1; }

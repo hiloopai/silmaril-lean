@@ -7,6 +7,24 @@ public section
 
 namespace Silmaril.Languages.Python.Core.Closure
 
+theorem floatOfBool_bits (value : Bool) :
+    (floatOfBool value).val.bits = (if value then 0x3ff0000000000000 else 0) := by
+  cases value <;> rfl
+
+theorem invokeStockFloat_bool (value : Bool) :
+    invokeStockFloat some [.bool value] = .ok (.float64 (floatOfBool value)) := rfl
+
+theorem invokeStockEval_integer {source : Core.Text} {value : Nat}
+    (checked : Core.EvalText.check source = some (.integer value)) :
+    invokeStockEval some [.text source] = .ok (.int (Int.ofNat value)) := by
+  simp [invokeStockEval, checked]
+
+theorem invokeStockEval_invalid {source text : Core.Text} {offset : Nat}
+    (checked : Core.EvalText.check source = some (.invalidSemicolon text offset)) :
+    invokeStockEval some [.text source] =
+      .error (.defined (.raisedInstance (.invalidEvalSyntax text offset))) := by
+  simp [invokeStockEval, checked]
+
 /-- For a positive divisor, this interval uniquely specifies the floor quotient
 and the remainder, regardless of the numerator's sign. -/
 theorem intDivMod_pos {numerator divisor quotient remainder : Int} (positive : 0 < divisor) :
@@ -101,6 +119,12 @@ theorem readStockClass_live {heap : Heap} {identity : CellId}
 theorem Heap.materializeStockObject_distinct (heap : Heap) :
     heap.materializeStockObject.2.materializeStockObject.1 ≠ heap.materializeStockObject.1 := by
   simp [Heap.materializeStockObject, Heap.allocate, Heap.reserve]
+
+theorem Heap.lookupGlobal_writeGlobal (heap : Heap) (base : String → Option Value)
+    (name query : String) (value : Value) :
+    (heap.writeGlobal name value).lookupGlobal base query =
+      if query = name then some value else heap.lookupGlobal base query := by
+  by_cases same : query = name <;> simp [Heap.lookupGlobal, Heap.writeGlobal, same]
 
 theorem Heap.materializeDictionary_frontier (heap : Heap) (display : List Core.Module.Dictionary.Entry) :
     (heap.materializeDictionary display).1.address = heap.next ∧

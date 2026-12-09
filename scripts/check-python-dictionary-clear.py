@@ -147,8 +147,8 @@ tail = 9
         observations[label] = observed
 
     rejects = "#guard (match compile pythonSource with | .error _ => true | _ => false)"
+    tests.append(("d = {1: 3}; callback = d.clear\n", "#guard (compile pythonSource).isOk"))
     tests.extend((source, rejects) for source in (
-        "d = {1: 3}; callback = d.clear\n",
         "d = {1: 3}; d.clear(unchecked())\n",
         "d = {1: 3}; d.clear(*spread)\n",
         "d = {1: 3}; d.clear(extra=1)\n",
@@ -160,7 +160,7 @@ tail = 9
         assert lines[4].rstrip() == "___assertRaises(TypeError, d.clear, None)"
         test, observed = fixture("".join(lines[:2]), "normal", (("d", "clear", None),))
         tests.append(test)
-        tests.append((source, rejects))
+        tests.append((source, "#guard (compile pythonSource).isOk"))
         assert DICTIONARY["cpython"](source, "builtin")[0] == "normal"
         observations["unchanged pin prefix"] = {
             "sha256": SHA256, "completed_through": 2, "profiles": observed,

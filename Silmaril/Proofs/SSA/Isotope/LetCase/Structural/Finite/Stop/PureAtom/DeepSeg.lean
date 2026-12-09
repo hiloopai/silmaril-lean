@@ -139,6 +139,8 @@ variable {C : Ty α} (K : LeafKit Φ C)
   | _, Γ, .leaf, F => ∃ x : K.Leaf Γ, K.ok x ∧ bindQueries F.q F.body = K.term x
   | _, _, .node _ _ _ l r, F => GLike l F.1 ∧ GLike r F.2
   | _, _, .req _ _ t, F => GLike t F
+  | _, _, .pair _ _ _ t, F => GLike t F
+  | _, _, .sum _ _ _ l r, F => GLike l F.1 ∧ GLike r F.2
 
 variable {K}
 
@@ -154,6 +156,8 @@ theorem gLike_rename (hK : Lawful K) : {n m : Nat} → {Γ : BoundCtx (Ty α) n}
     rw [← TreePruneProofs.bind_rename, he, hK.1]
   | _, _, _, _, .node _ _ _ l r, _, F, h => ⟨gLike_rename hK l _ F.1 h.1, gLike_rename hK r _ F.2 h.2⟩
   | _, _, _, _, .req _ _ t, _, F, h => gLike_rename hK t _ F h
+  | _, _, _, _, .pair _ _ _ t, _, F, h => gLike_rename hK t _ F h
+  | _, _, _, _, .sum _ _ _ l r, _, F, h => ⟨gLike_rename hK l _ F.1 h.1, gLike_rename hK r _ F.2 h.2⟩
 
 omit [HasEff Φ ε] in
 theorem gLike_rnd (hK : Lawful K) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
@@ -173,6 +177,9 @@ theorem gLike_rnd (hK : Lawful K) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → 
     · exact gLike_rename hK _ _ _ ir
     · exact gLike_rename hK _ _ _ il
   | _, _, .req g _ t, Kn, F, h => gLike_rnd hK t (liftK (instrTrg (τ := Ty α) g) Kn) F h
+  | _, _, .pair _ _ (A := A) (B := B) _ t, Kn, F, h => gLike_rnd hK t (liftK B (liftK A Kn)) F h
+  | _, _, .sum _ _ (A := A) (B := B) _ l r, Kn, F, h =>
+    ⟨gLike_rnd hK l (liftK A Kn) F.1 h.1, gLike_rnd hK r (liftK B Kn) F.2 h.2⟩
 
 variable {d : Nat} {Δ : BoundCtx (Ty α) d}
 
@@ -209,12 +216,16 @@ variable {C : Ty α} (K : LeafKit Φ C)
   | _, Γ, .leaf => K.Leaf Γ
   | _, _, .node _ _ _ l r => GFill l × GFill r
   | _, _, .req _ _ t => GFill t
+  | _, _, .pair _ _ _ t => GFill t
+  | _, _, .sum _ _ _ l r => GFill l × GFill r
 
 @[expose] def gTerm : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) → GFill K T →
     Tm Empty Φ n
   | _, _, .leaf, x => K.term x
   | _, _, .node f arg _ l r, F => .case (.op f arg.term) (gTerm l F.1) (gTerm r F.2)
   | _, _, .req g a t, F => .let₁ (.op g a.term) (gTerm t F)
+  | _, _, .pair g a _ t, F => .let₂ (.op g a.term) (gTerm t F)
+  | _, _, .sum g a _ l r, F => .case (.op g a.term) (gTerm l F.1) (gTerm r F.2)
 
 @[expose] def gDeriv : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     (F : GFill K T) → Derivation Φ Γ₀ Γ (gTerm K T F) C
@@ -222,17 +233,24 @@ variable {C : Ty α} (K : LeafKit Φ C)
   | _, _, .node _ arg htrg l r, F =>
       .case (opDerivation htrg arg.derivation) (gDeriv l F.1) (gDeriv r F.2)
   | _, _, .req g a t, F => .let₁ (.op (f := g) a.derivation) (gDeriv t F)
+  | _, _, .pair _ a htrg t, F => .let₂ (opDerivation htrg a.derivation) (gDeriv t F)
+  | _, _, .sum _ a htrg l r, F =>
+      .case (opDerivation htrg a.derivation) (gDeriv l F.1) (gDeriv r F.2)
 
 @[expose] def GOK : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) → GFill K T → Prop
   | _, _, .leaf, x => K.ok x
   | _, _, .node _ _ _ l r, F => GOK l F.1 ∧ GOK r F.2
   | _, _, .req _ _ t, F => GOK t F
+  | _, _, .pair _ _ _ t, F => GOK t F
+  | _, _, .sum _ _ _ l r, F => GOK l F.1 ∧ GOK r F.2
 
 @[expose] noncomputable def ofGLike : {n : Nat} → {Γ : BoundCtx (Ty α) n} →
     (T : ControlTree Φ Γ) → (F : T.Fill C) → GLike K T F → GFill K T
   | _, _, .leaf, _, h => h.choose
   | _, _, .node _ _ _ l r, F, h => (ofGLike l F.1 h.1, ofGLike r F.2 h.2)
   | _, _, .req _ _ t, F, h => ofGLike t F h
+  | _, _, .pair _ _ _ t, F, h => ofGLike t F h
+  | _, _, .sum _ _ _ l r, F, h => (ofGLike l F.1 h.1, ofGLike r F.2 h.2)
 
 omit [HasEff Φ ε] in
 theorem ofGLike_term : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
@@ -246,6 +264,14 @@ theorem ofGLike_term : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlT
     change Tm.let₁ _ (gTerm K t (ofGLike K t F h)) = _
     rw [ofGLike_term t F h]
     rfl
+  | _, _, .pair g a _ t, F, h => by
+    change Tm.let₂ _ (gTerm K t (ofGLike K t F h)) = _
+    rw [ofGLike_term t F h]
+    rfl
+  | _, _, .sum g a _ l r, F, h => by
+    change Tm.case _ (gTerm K l (ofGLike K l F.1 h.1)) (gTerm K r (ofGLike K r F.2 h.2)) = _
+    rw [ofGLike_term l F.1 h.1, ofGLike_term r F.2 h.2]
+    rfl
 
 omit [HasEff Φ ε] in
 theorem ofGLike_ok : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
@@ -253,6 +279,8 @@ theorem ofGLike_ok : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTre
   | _, _, .leaf, _, h => h.choose_spec.1
   | _, _, .node _ _ _ l r, F, h => ⟨ofGLike_ok l F.1 h.1, ofGLike_ok r F.2 h.2⟩
   | _, _, .req _ _ t, F, h => ofGLike_ok t F h
+  | _, _, .pair _ _ _ t, F, h => ofGLike_ok t F h
+  | _, _, .sum _ _ _ l r, F, h => ⟨ofGLike_ok l F.1 h.1, ofGLike_ok r F.2 h.2⟩
 
 end GFill
 
@@ -320,6 +348,21 @@ theorem g_reflect (hps : PureSum (α := α) (Φ := Φ) pe) {K : LeafKit Φ C} (h
       rw [env_snoc_eta ρ]
       exact ReplyQueryProofs.pending_cancel run (ρ 0))
     exact ReplyQueryProofs.request_congr a child
+  | _, _, P, .pair g a htrg t, F, F', hd, hk, hF, hF', h => by
+    obtain ⟨hg, hkt⟩ := hk
+    have child := g_reflect hps hR ((P.req _).req _) t F F' hd hkt hF hF' (fun ch htot ρ sep hc =>
+      ControlTreeProofs.pair_child hg a htrg _ _ ρ
+        (h ch htot (tail (tail ρ)) (separated_tail (separated_tail sep)) hc))
+    exact ControlTreeProofs.pair_congr a htrg child
+  | _, _, P, .sum g a htrg l r, F, F', hd, hk, hF, hF', h => by
+    obtain ⟨hg, hkl, hkr⟩ := hk
+    have left := g_reflect hps hR (P.req _) l F.1 F'.1 hd hkl hF.1 hF'.1
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_left hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    have right := g_reflect hps hR (P.req _) r F.2 F'.2 hd hkr hF.2 hF'.2
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_right hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    exact ControlTreeProofs.sum_congr a htrg left right
 
 /-- **Replay of a segment into a common basis, keeping its residuals.** -/
 theorem replay_kit {K : LeafKit Φ C} (hK : Lawful K) {n : Nat} {Γ : BoundCtx (Ty α) n}

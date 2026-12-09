@@ -63,6 +63,8 @@ inductive Term (S : Signature) (vars : Nat) where
   | app {n : Nat} (f : S.Symbol n) (args : Fin n → Term S vars)
   | nil
   | truth
+  /-- A quoted integer. Each model gives its value through `Primitives.integer`. -/
+  | int (value : Int)
   | cons (car cdr : Term S vars)
   | car (x : Term S vars)
   | cdr (x : Term S vars)
@@ -79,6 +81,7 @@ def map (σ : S ⟶ T) : Term S n → Term T n
   | .app f args => .app (σ.symbol f) (fun j => map σ (args j))
   | .nil => .nil
   | .truth => .truth
+  | .int value => .int value
   | .cons x y => .cons (map σ x) (map σ y)
   | .car x => .car (map σ x)
   | .cdr x => .cdr (map σ x)
@@ -92,6 +95,7 @@ def subst (s : Fin n → Term S m) : Term S n → Term S m
   | .app f args => .app f (fun j => subst s (args j))
   | .nil => .nil
   | .truth => .truth
+  | .int value => .int value
   | .cons x y => .cons (subst s x) (subst s y)
   | .car x => .car (subst s x)
   | .cdr x => .cdr (subst s x)
@@ -126,6 +130,8 @@ structure Primitives where
   [decEq : DecidableEq Value]
   nil : Value
   truth : Value
+  /-- The value of a quoted integer. No derivation rule constrains it. -/
+  integer : Int → Value
   cons : Value → Value → Value
   car : Value → Value
   cdr : Value → Value
@@ -181,6 +187,7 @@ def Term.eval {S : Signature} {n : Nat} (M : Model S) (env : Fin n → M.primiti
   | .app f args => M.interpret f (fun j => eval M env (args j))
   | .nil => M.primitives.nil
   | .truth => M.primitives.truth
+  | .int value => M.primitives.integer value
   | .cons x y => M.primitives.cons (eval M env x) (eval M env y)
   | .car x => M.primitives.car (eval M env x)
   | .cdr x => M.primitives.cdr (eval M env x)

@@ -1,0 +1,11 @@
+type list = { value: i32, next: &?list };
+
+#[export = "sum"]
+fn sum(l: &?list) -> i32 {
+    let total: i32 = 0;
+    while l is &list {
+        total += l.value;
+        l = l.next;
+    }
+    total;
+}
