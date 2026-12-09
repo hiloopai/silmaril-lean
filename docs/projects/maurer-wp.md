@@ -1,15 +1,16 @@
 # Strict weakest preconditions and least Maurer models
 
 A word can need just one transition of an instruction that is defined on many
-states. Given a deterministic reference and a family of required executions,
+states. Given a deterministic reference that satisfies a family of required executions,
 `least` keeps exactly the required transitions. The result is least among
 **all sufficient submodels of the reference**. With the additional constraint
 that instructions must be enabled or disabled for all states at once, the
 least enabling set is the union of the letters of the required words.
 
 All names below are in `Silmaril.Semantics.MaurerWP`. The generic development
-uses Lean's core library. The Maurer bridge additionally imports the
-[computer and machine definitions](../../Silmaril/Semantics/MaurerMachine/Defs.lean).
+uses Lean's core library. The two bridges additionally import the
+[total definitions](../../Silmaril/Semantics/MaurerMachine/Defs.lean) and
+[partial execution laws](../../Silmaril/Semantics/MaurerUB/Thms.lean), respectively.
 
 ## Execution and guarantees
 
@@ -94,7 +95,7 @@ use two overlapping counter runs and a Boolean round trip.
 
 ## Maurer interfaces
 
-The [bridge](../../Silmaril/Semantics/MaurerWP/Bridge/Thms.lean) proves that
+The [total bridge](../../Silmaril/Semantics/MaurerWP/Bridge/Thms.lean) proves that
 `total C.step` for a four-tuple computer and `total H.step` for a six-tuple
 machine reproduce their respective word executions. `computer_satisfies_iff`
 and `machine_satisfies_iff` let clients check feasibility using the core
@@ -104,10 +105,25 @@ A partial model on `H.A` can distinguish action names for the same operation.
 When those names must share a partial operation, use `liftOps H m`.
 `op_satisfies_iff` minimizes in the operation alphabet by translating each
 word with `H.op`. `least_liftOps` gives the inclusion from the least action
-model to the lifted least operation model. These bridges observe final states
-of fixed words. They do not compare reply traces or choose the next instruction
-from a reply. Partial restrictions keep the alphabet fixed and need not
-themselves be four- or six-tuples with total operations.
+model to the lifted least operation model. Partial restrictions keep the
+alphabet fixed and need not themselves be four- or six-tuples with total
+operations.
+
+The [partial bridge](../../Silmaril/Semantics/MaurerWP/Partial/Thms.lean) uses
+`MaurerUB`'s bundled machines. `Partial.leastComputer` and
+`Partial.leastMachine` change only the operation table.
+`Partial.computer_least` and `Partial.machine_least` prove leastness below
+the corresponding reference. `Partial.wp_operation_mask` tests the
+operation denoted by each action. `Partial.machine_run` and
+`Partial.machine_replies` preserve both observations on the requested words,
+including failure. A successful submodel takes the same path and reads each
+reply at the same post-state. A failed run has no strict reply list.
+
+For requirements that also constrain replies, use `Partial.SatisfiesWithReplies`
+with a predicate on the request index, final state and list of Boolean replies.
+`Partial.machine_least_with_replies` proves that the same operation table is
+least when the reference meets the joint specification. All words are fixed
+in advance. The results do not cover control flow that branches on a reply.
 
 ## Sources and checks
 
@@ -123,11 +139,13 @@ themselves be four- or six-tuples with total operations.
   `1e101c483840c52566054acb49c44b9f97c61f008cd198fe684f669acd4de29b`.
 
 The fixed-alphabet partial order and footprint construction are developed
-here. To check both roots and replay their dependencies with the pinned
+here. To check all three roots and replay their dependencies with the pinned
 toolchain, run
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Semantics.MaurerWP.Examples.Thms +Silmaril.Semantics.MaurerWP.Bridge.Thms'
-lake env leanchecker --fresh Silmaril.Semantics.MaurerWP.Examples.Thms
-lake env leanchecker --fresh Silmaril.Semantics.MaurerWP.Bridge.Thms
+topic=Silmaril.Semantics.MaurerWP
+make check CHECK_TARGETS="+$topic.Examples.Thms +$topic.Bridge.Thms +$topic.Partial.Thms"
+lake env leanchecker --fresh "$topic.Examples.Thms"
+lake env leanchecker --fresh "$topic.Bridge.Thms"
+lake env leanchecker --fresh "$topic.Partial.Thms"
 ```
