@@ -87,6 +87,15 @@ theorem not_diverges (w : List α) (s : σ) :
     obtain ⟨_, rfl⟩ := List.cons.inj eq
     exact ih t tail
 
+theorem detFrom (c : Config α σ) : (smallStep m).toOpSem.DetFrom c := by
+  intro d _
+  constructor
+  · rintro ⟨p, s⟩ ⟨q, t⟩ ⟨a, hw, hs⟩ ⟨b, hw', ht⟩
+    obtain ⟨rfl, rfl⟩ := List.cons.inj (hw.symm.trans hw')
+    exact Prod.ext rfl (Option.some.inj (hs.symm.trans ht))
+  · rintro _ _ ⟨_, rfl⟩ ⟨_, rfl⟩
+    rfl
+
 theorem not_stuck (w : List α) (s : σ) : ¬ (smallStep m).Stuck (w, s) := by
   rintro ⟨ok, normal, unobserved⟩
   cases w with

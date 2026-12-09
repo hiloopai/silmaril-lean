@@ -71,6 +71,12 @@ theorem first_undefined (w : List α) (s : σ) :
 @[simp] theorem safeAt_iff (w : List α) (s : σ) :
     (smallStep m).SafeAt (w, s) ↔ run m w s ≠ none := not_congr (Proofs.ub_iff m w s)
 
+theorem detFrom (c : Config α σ) : (smallStep m).toOpSem.DetFrom c := Proofs.detFrom m c
+
+theorem terminalDiscipline : (smallStep m).toOpSem.TerminalDiscipline := by
+  rintro c _ ⟨empty, _⟩ d ⟨a, edge, _⟩
+  cases empty.symm.trans edge
+
 theorem not_stuck (w : List α) (s : σ) : ¬ (smallStep m).Stuck (w, s) :=
   Proofs.not_stuck m w s
 
