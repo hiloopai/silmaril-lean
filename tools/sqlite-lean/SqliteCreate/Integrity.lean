@@ -210,7 +210,12 @@ public inductive CorruptionDiagnostic where
   deriving DecidableEq, Repr
 
 /-- Interpret the CLI-independent integrity seam as the shared operation
-`Outcome`, keeping unsupported inputs distinct from diagnosed corruption. -/
+`Outcome`, keeping unsupported inputs distinct from diagnosed corruption.
+
+This is an envelope adapter only. It does not assert agreement with
+`Integrated.Operation.report` or with any VACUUM observation; #10257's checker
+continues to own its concrete DDL bootstrap, stage tags and leaf-index
+quick/full coverage. -/
 public def CheckResult.toOutcome (result : CheckResult) :
     _root_.Silmaril.Formats.Sqlite.File.Operation.Outcome Unit UnsupportedDiagnostic CorruptionDiagnostic :=
   match result with
