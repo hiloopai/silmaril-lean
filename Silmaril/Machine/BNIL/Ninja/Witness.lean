@@ -20,7 +20,7 @@ def body (l : MemoryLayout) (tag : UInt64) (v : Vars) (s : State) :
     match i.step l tag v s with
     | .ok (v', s') => body l tag v' s' rest
     | .error msg =>
-      if ready v i && msg != "instruction budget exhausted" then some (.error msg) else none
+      if ready v i then some (.error msg) else none
 
 /-- A block costs one unit even if its exit is a tail transfer. A completed
     return consumes no additional budget. -/

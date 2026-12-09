@@ -68,8 +68,7 @@ inductive Body (l : MemoryLayout) (tag : UInt64) :
       (step : Instruction.step l tag v s i = .ok (v', s'))
       (more : Body l tag v' s' rest out) : Body l tag v s (i :: rest) out
   | fault {v s i msg rest} (ready : Instruction.ready v i)
-      (step : Instruction.step l tag v s i = .error msg)
-      (semantic : msg ≠ "instruction budget exhausted") :
+      (step : Instruction.step l tag v s i = .error msg) :
       Body l tag v s (i :: rest) (.error msg)
 
 def bodySafe (scratch : Nat → Bool) (locals : Nat) (body : List Instruction) : Bool :=

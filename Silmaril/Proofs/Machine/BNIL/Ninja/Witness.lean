@@ -33,25 +33,18 @@ private theorem body_iff {v : Vars} {code : List Instruction} {r : Except String
         obtain ⟨v', s'⟩ := pair
         exact fun h => .next step (ih h)
       | error msg =>
-        simp only [Bool.and_eq_true, ready_iff, bne_iff_ne]
+        simp only [ready_iff]
         split
         · next h =>
-          simp only [Bool.and_eq_true, ready_iff, bne_iff_ne] at h
           intro eq
           cases eq
-          exact .fault h.1 step h.2
+          exact .fault (ready_iff.mp h) step
         · intro h; contradiction
   · intro h
     induction h with
     | done => rfl
     | next step _ ih => rw [Witness.body, step]; exact ih
-    | fault ready step semantic =>
-      simp only [Witness.body, step, Bool.and_eq_true, ready_iff, bne_iff_ne]
-      split
-      · rfl
-      · next h =>
-        simp only [Bool.and_eq_true, ready_iff, bne_iff_ne] at h
-        exact False.elim (h ⟨ready, semantic⟩)
+    | fault ready step => simp only [Witness.body, step, ready_iff.mpr ready, ↓reduceIte]
 
 private theorem follow_sound {pos : Position}
     (h : Witness.follow src l tag blocks pos s = some out) :
