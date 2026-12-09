@@ -51,9 +51,9 @@ private def admitDestination (source dest : System.FilePath) (allowEmptyExisting
     throw (IO.userError "destination aliases source")
   if ← dest.pathExists then
     let canonical ← IO.FS.realPath dest
-    let metadata ← canonical.metadata
-    unless metadata.type == .file do
-      throw (IO.userError s!"destination exists and is not a regular file: {canonical}")
+    let metadata ← dest.symlinkMetadata
+    unless metadata.type == .file && metadata.numLinks == 1 do
+      throw (IO.userError s!"destination exists and is not a regular one-link file: {canonical}")
     if metadata.byteSize == 0 then
       unless allowEmptyExisting do
         throw (IO.userError "destination exists as an empty file; pass --allow-empty-existing to use SQLite's admitted empty-existing case")

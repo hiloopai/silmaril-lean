@@ -152,6 +152,26 @@ grep -q "allow-empty-existing" "$scratch/empty-no-flag.err"
 observe "$empty" > "$scratch/empty.obs"
 diff -u "$scratch/native.obs" "$scratch/empty.obs"
 
+empty_link_target="$scratch/empty-link-target.db"
+empty_link="$scratch/empty-link.db"
+: > "$empty_link_target"
+ln -s "$empty_link_target" "$empty_link"
+if "$lean_exe" into --allow-empty-existing "$src" "$empty_link" >"$scratch/empty-link.out" 2>"$scratch/empty-link.err"; then
+  echo "empty symlink destination unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q "one-link" "$scratch/empty-link.err"
+
+empty_hard_target="$scratch/empty-hard-target.db"
+empty_hard="$scratch/empty-hard.db"
+: > "$empty_hard_target"
+ln "$empty_hard_target" "$empty_hard"
+if "$lean_exe" into --allow-empty-existing "$src" "$empty_hard" >"$scratch/empty-hard.out" 2>"$scratch/empty-hard.err"; then
+  echo "empty hardlink destination unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q "one-link" "$scratch/empty-hard.err"
+
 if "$lean_exe" into "$src" "$src" >"$scratch/alias.out" 2>"$scratch/alias.err"; then
   echo "source/destination alias unexpectedly succeeded" >&2
   exit 1
@@ -172,6 +192,38 @@ if "$lean_exe" in-place "$missing" >"$scratch/inplace-missing.out" 2>"$scratch/i
 fi
 grep -q "source database does not exist" "$scratch/inplace-missing.err"
 
+stage_blocked="$scratch/stage-blocked.db"
+cp "$src" "$stage_blocked"
+stage_blocked_hash=$(sha256sum "$stage_blocked" | awk '{print $1}')
+printf 'already staged' > "$stage_blocked.sqlite-lean-stage"
+if "$lean_exe" in-place "$stage_blocked" >"$scratch/stage-blocked.out" 2>"$scratch/stage-blocked.err"; then
+  echo "in-place with preexisting stage unexpectedly succeeded" >&2
+  exit 1
+fi
+[[ "$stage_blocked_hash" == "$(sha256sum "$stage_blocked" | awk '{print $1}')" ]] || { echo "preexisting-stage failure mutated source" >&2; exit 1; }
+grep -Eq "already exists|File exists|EEXIST|exists" "$scratch/stage-blocked.err"
+
+symlink_source="$scratch/symlink-source.db"
+ln -s "$src" "$symlink_source"
+src_before_symlink_inplace=$(sha256sum "$src" | awk '{print $1}')
+if "$lean_exe" in-place "$symlink_source" >"$scratch/inplace-symlink.out" 2>"$scratch/inplace-symlink.err"; then
+  echo "in-place symlink source unexpectedly succeeded" >&2
+  exit 1
+fi
+[[ "$src_before_symlink_inplace" == "$(sha256sum "$src" | awk '{print $1}')" ]] || { echo "symlink-source failure mutated target" >&2; exit 1; }
+grep -q "regular database file with one link" "$scratch/inplace-symlink.err"
+
+hardlink_source="$scratch/hardlink-source.db"
+ln "$src" "$hardlink_source"
+src_before_hardlink_inplace=$(sha256sum "$src" | awk '{print $1}')
+if "$lean_exe" in-place "$hardlink_source" >"$scratch/inplace-hardlink.out" 2>"$scratch/inplace-hardlink.err"; then
+  echo "in-place hardlink source unexpectedly succeeded" >&2
+  exit 1
+fi
+[[ "$src_before_hardlink_inplace" == "$(sha256sum "$src" | awk '{print $1}')" ]] || { echo "hardlink-source failure mutated peer" >&2; exit 1; }
+grep -q "regular database file with one link" "$scratch/inplace-hardlink.err"
+rm "$hardlink_source"
+
 unsupported="$scratch/indexed.db"
 "$shell" "$unsupported" >/dev/null <<'SQL'
 PRAGMA page_size=512;
@@ -179,11 +231,18 @@ CREATE TABLE t(id INTEGER PRIMARY KEY, x INTEGER);
 CREATE INDEX tx ON t(x);
 INSERT INTO t VALUES (1, 1);
 SQL
+unsupported_hash=$(sha256sum "$unsupported" | awk '{print $1}')
 if "$lean_exe" into "$unsupported" "$scratch/indexed-out.db" >"$scratch/indexed.out" 2>"$scratch/indexed.err"; then
   echo "indexed unsupported fixture unexpectedly succeeded" >&2
   exit 1
 fi
 grep -q "only ordinary tables" "$scratch/indexed.err"
+if "$lean_exe" in-place "$unsupported" >"$scratch/indexed-inplace.out" 2>"$scratch/indexed-inplace.err"; then
+  echo "indexed unsupported in-place fixture unexpectedly succeeded" >&2
+  exit 1
+fi
+[[ "$unsupported_hash" == "$(sha256sum "$unsupported" | awk '{print $1}')" ]] || { echo "unsupported in-place failure mutated source" >&2; exit 1; }
+grep -q "only ordinary tables" "$scratch/indexed-inplace.err"
 
 autovac="$scratch/autovacuum.db"
 "$shell" "$autovac" >/dev/null <<'SQL'
@@ -201,10 +260,17 @@ grep -q "auto_vacuum" "$scratch/autovacuum.err"
 sidecar="$scratch/sidecar.db"
 cp "$src" "$sidecar"
 : > "$sidecar-wal"
+sidecar_hash=$(sha256sum "$sidecar" | awk '{print $1}')
 if "$lean_exe" into "$sidecar" "$scratch/sidecar-out.db" >"$scratch/sidecar.out" 2>"$scratch/sidecar.err"; then
   echo "sidecar unsupported fixture unexpectedly succeeded" >&2
   exit 1
 fi
 grep -q "sidecar" "$scratch/sidecar.err"
+if "$lean_exe" in-place "$sidecar" >"$scratch/sidecar-inplace.out" 2>"$scratch/sidecar-inplace.err"; then
+  echo "sidecar in-place fixture unexpectedly succeeded" >&2
+  exit 1
+fi
+[[ "$sidecar_hash" == "$(sha256sum "$sidecar" | awk '{print $1}')" ]] || { echo "sidecar in-place failure mutated source" >&2; exit 1; }
+grep -q "sidecar" "$scratch/sidecar-inplace.err"
 
 echo "sqlite-vacuum regression ok"

@@ -90,20 +90,24 @@ Refused:
 - SQLite URI filenames (`file:...`) and VFS/query options;
 - non-empty `INTO` destinations and source/destination aliases;
 - existing empty destinations unless `--allow-empty-existing` is supplied;
+- existing `INTO` destinations that are symlinks or have more than one hardlink;
 - WAL or sidecar state; the input must be a clean rollback-mode snapshot;
 - unsupported database profiles listed in the admitted-slice section below.
 
 `in-place` has a single source path and no destination path. It is admitted only
 through `SqliteSession.SnapshotFile.connect`: Linux only; no `..`, colon,
 embedded NUL, staging suffix or sidecar suffix in the path; parent directories
-must be directories without symbolic links; the database itself must be a
-regular one-link file with a packed-profile size. Publication writes
-`SOURCE.sqlite-lean-stage` with `writeNew`, flushes it, reads the staged image
-back, rechecks that the source's exact bytes and mtime still match the opened
-baseline, then renames the staged image over the source. The command reports
-success only after that publication call returns. This is a stale-file guard and
-replace protocol, not a lock, concurrent-writer protocol, fsync/directory-sync
-contract, or crash-recovery guarantee.
+must be directories without symbolic links; the database path itself must not
+be a symlink; and the database must be a regular one-link file with a
+packed-profile size. Publication writes `SOURCE.sqlite-lean-stage` with
+`writeNew`, flushes it, reads the staged image back, rechecks that the source's
+exact bytes and mtime still match the opened baseline, then renames the staged
+image over the source. The command reports success only after that publication
+call returns. This is an owner-only stale-file guard and replace protocol, not a
+lock, concurrent-writer protocol, fsync/directory-sync contract, or
+crash-recovery guarantee. The replacement creates a new inode through the stage
+file and does not preserve the old file's mode bits, owner, group, xattrs or ACLs;
+the stage file is set to user read/write before rename.
 
 ## Admitted database slice
 
@@ -131,7 +135,10 @@ and payload bytes, drops all admitted freelist pages, and remaps table roots to
 the dense sequence `2..N`. The schema rows are re-encoded with the remapped root
 pages. It preserves explicit rowids, table names, SQL text, decoded storage
 classes and table observations at the normalized boundary checked by
-`Supported.observation`. It does not claim byte equality with SQLite output.
+`Supported.observation`. It does not claim byte equality with SQLite output. On
+a no-freelist input, any changed bytes demonstrate page-layout/free-space
+repacking inside the same page count, not file-page-count compaction; file page
+count decreases only when admitted freelist pages are present and dropped.
 
 ## Explicit gaps
 
@@ -172,7 +179,9 @@ logical boundary and checks:
   observed compaction, and logical comparison against pinned SQLite in-place
   `VACUUM`, including the freelist compaction fixture;
 - refusal of non-empty overwrite, empty-existing without the explicit flag,
-  direct and symlink source/destination aliases, missing in-place sources,
-  indexed sources, malformed freelist accounting, auto-vacuum databases, and
-  source sidecars;
+  symlink/hardlink empty destinations, direct and symlink source/destination
+  aliases, missing in-place sources, indexed sources, malformed freelist
+  accounting, auto-vacuum databases, and source sidecars;
+- in-place failure/no-mutation cases for sidecars, unsupported indexed input,
+  final-path symlink source, hardlinked source peer, and preexisting stage file;
 - the explicit empty-existing destination path with `--allow-empty-existing`.
