@@ -59,6 +59,22 @@ in that scan fail the query. Text must decode in the header encoding.
   foreign keys, CHECK, virtual and WITHOUT ROWID tables. Views, triggers and
   indexes remain catalog metadata. Index contents are never scanned.
 
+## CLI binding
+
+`sqlite_lean immutable DATABASE [SQL]` is an opt-in read-only binding for the
+same adapter. If `SQL` is omitted it reads a UTF-8 script from stdin. The command
+opens the main image bytes once, rejects `-journal`, `-wal` and `-shm` sidecars,
+requires a clean rollback-journal-format header, opens `sqlite_schema` through
+`ImmutableSnapshot.ofBytes` and the image-bound rowid cursor, and emits the
+session JSON result format for each frame. Transaction/control statements and
+all edits are reported as errors; there is no publication path and no call into
+the C SQLite runtime.
+
+This is a trusted, quiescent-source path for repeatable queries. It does not
+claim directory safety against ambient attackers, file locking, recovery,
+integrity checking, snapshot isolation while a writer is active, WAL support,
+or arbitrary schema/query support.
+
 ## Boundary for logical proofs
 
 Import [SqliteCreate.Session.LogicalCatalog](../../../tools/sqlite-lean/SqliteCreate/Session/LogicalCatalog.lean)
@@ -157,13 +173,16 @@ root. The regression imports the repository's rowid cursor directly. The
 catalog accepts a pure opener and step without importing the physical cursor.
 
 The runner verifies the checked-in SQLite 3.54.1 hashes, creates fresh ordinary
-databases, checks integrity, compares quoted headers and typed results, and
-rechecks input hashes. It covers UTF-8, UTF-16LE and UTF-16BE, schema gaps,
-automatic and explicit indexes, sqlite_sequence, ALTER TABLE, signed rowids,
-mixed storage classes, an interior tree and overflow. It also exercises query
-refusals, malformed alias slots, duplicate catalog entries and a late cursor
-failure after an early key match. A second image per encoding checks complete
-materialization, including an empty table, explicit NOCASE metadata, schema
-and VM lookups. The mixed-schema image must refuse complete materialization.
-The spelling checks cover omitted types, mixed case, multiword and sized
-types, INT versus INTEGER, ordinary and STRICT ANY, and affinity precedence.
+databases, checks integrity, compares quoted headers and typed results, then
+derives the CLI JSON fixture from the same pinned SQLite binary and checks three
+statements through both argv and stdin for each encoding. It rechecks input
+hashes. It covers UTF-8, UTF-16LE and UTF-16BE, schema gaps, automatic and
+explicit indexes, sqlite_sequence, ALTER TABLE, signed rowids, mixed storage
+classes, an interior tree and overflow. It also exercises query refusals,
+transaction/control and edit refusal, sidecar refusal without new sidecars,
+malformed alias slots, duplicate catalog entries and a late cursor failure after
+an early key match. A second image per encoding checks complete materialization,
+including an empty table, explicit NOCASE metadata, schema and VM lookups. The
+mixed-schema image must refuse complete materialization. The spelling checks
+cover omitted types, mixed case, multiword and sized types, INT versus INTEGER,
+ordinary and STRICT ANY, and affinity precedence.

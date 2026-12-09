@@ -30,7 +30,12 @@ def command : Command := Command.withHelp {
     {
       name := "session"
       about := "Execute a SQL script from UTF-8 stdin through EOF. Emit JSON per statement."
-      pos := [arg "database" .str .one ":memory: or an exclusively owned STRICT packed 512-byte leaf file (Linux)."] }]
+      pos := [arg "database" .str .one ":memory: or an exclusively owned STRICT packed 512-byte leaf file (Linux)."] },
+    {
+      name := "immutable"
+      about := "Execute supported SELECT statements against a clean immutable ordinary SQLite image. Emit JSON per statement."
+      pos := [arg "database" .path .one "Clean, quiescent SQLite main database image",
+        arg "sql" .str .optional "SELECT script, or omit to read UTF-8 stdin through EOF"] }]
 }
 
 /-- Existing spellings keep their original argument roles, including signed
@@ -45,6 +50,7 @@ inductive Request where
   | schema (database : String)
   | create (output : String) (values : List String)
   | session (database : String)
+  | immutable (database : String) (sql : Option String)
 
 /-- Interpret the derived matches while keeping filesystem and SQL actions
 out of the front end. A missing query argument denotes stdin. -/
@@ -54,6 +60,7 @@ def Request.ofMatches (matched : Matches) : Option Request :=
   | ["schema"] => (matched.str? "database").map .schema
   | ["create"] => (matched.str? "output").map fun output => .create output (matched.strs "values")
   | ["session"] => (matched.str? "database").map .session
+  | ["immutable"] => (matched.str? "database").map fun database => .immutable database (matched.str? "sql")
   | _ => none
 
 end Silmaril.Cli.Spec.LeanSqliteShell

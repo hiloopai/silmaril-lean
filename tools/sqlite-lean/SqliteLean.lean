@@ -3,10 +3,13 @@ module
 import Lean.Data.Json
 import Silmaril.Cli.Spec.LeanSqliteShell.Defs
 import Silmaril.Formats.Sqlite.Shell.Defs
+import Silmaril.Formats.Sqlite.BTree.Rowid.Defs
 import SqliteCreate
 import SqliteCreate.Session
+import SqliteCreate.Session.ImmutableSnapshot
 
 open Silmaril.Formats.Sqlite
+open Silmaril.Formats.Sqlite.BTree.Rowid
 open Silmaril.Cli.Spec.LeanSqliteShell
 
 private def rejectSidecars (path : System.FilePath) : IO Unit := do
@@ -39,6 +42,48 @@ private def select (path : System.FilePath) (sql : String) : IO Unit := do
   IO.println (Lean.Json.mkObj [
     ("columns", Lean.toJson result.columns), ("rows", Lean.toJson result.rows)]).compress
 
+private def immutableBytes (path : System.FilePath) : IO Silmaril.Formats.Bytes := do
+  let canonical ← IO.FS.realPath path
+  rejectSidecars path
+  rejectSidecars canonical
+  let metadata ← canonical.metadata
+  unless metadata.type == .file do
+    throw (IO.userError "expected a regular SQLite database image")
+  let bytes : Silmaril.Formats.Bytes := ⟨← IO.FS.readBinFile canonical⟩
+  rejectSidecars path
+  rejectSidecars canonical
+  let some image := File.parse? bytes | throw (IO.userError "malformed or unsupported SQLite image")
+  unless image.header.pageCountValid do
+    throw (IO.userError "database header is not a clean immutable snapshot")
+  unless image.header.writeVersion == 1 && image.header.readVersion == 1 do
+    throw (IO.userError "WAL-mode or recovery format SQLite images are unsupported")
+  pure bytes
+
+private def immutable (path : System.FilePath) (sql : Option String) : IO Unit := do
+  let input ← match sql with
+    | some text => pure text
+    | none => (← IO.getStdin).readToEnd
+  let batch ← IO.ofExcept (SqliteSession.frames input)
+  let bytes ← immutableBytes path
+  let snapshot ← IO.ofExcept (SqliteSession.ImmutableSnapshot.ofBytes bytes
+    (fun img root => openCursor img root) Cursor.next)
+  let mut failed := false
+  for frame in batch do
+    match frame.parseSession with
+    | .ok (.inl _) =>
+      failed := true
+      SqliteSession.reportError frame.sql "immutable reader rejects transaction/control statements"
+    | .ok (.inr stmt) =>
+      match snapshot.query stmt with
+      | .ok result => SqliteSession.reportResult frame.sql result
+      | .error message =>
+        failed := true
+        SqliteSession.reportError frame.sql message
+    | .error message =>
+      failed := true
+      SqliteSession.reportError frame.sql message
+  if failed then throw (IO.userError "immutable read completed with errors")
+
 private def runRequest : Request → IO Unit
   | .query database sql => do
     let sql ← match sql with
@@ -50,6 +95,7 @@ private def runRequest : Request → IO Unit
     IO.println (IntTable.schemaSql ++ ";")
   | .create path values => SqliteCli.create (System.FilePath.mk path) values
   | .session database => SqliteSession.run database
+  | .immutable database sql => immutable (System.FilePath.mk database) sql
 
 private def run (matched : Silmaril.Cli.Matches) : IO UInt32 := do
   let some request := Request.ofMatches matched | do

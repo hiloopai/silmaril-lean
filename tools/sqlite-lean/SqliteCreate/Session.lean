@@ -3,6 +3,7 @@ module
 import Lean.Data.Json
 import Silmaril.Formats.Csv.Typed.Codecs.Hex.Defs
 import Silmaril.Numeric.Ieee754.Decimal
+public import SqliteCreate.Session.Database
 import SqliteCreate.Session.Input
 import SqliteCreate.Session.LeafSnapshot
 import SqliteCreate.Session.SnapshotFile
@@ -32,7 +33,10 @@ private def emit (sql kind detail : String) : IO Unit :=
   IO.println ("{\"sql\":" ++ jsonString sql ++ ",\"kind\":" ++ jsonString kind ++
     ",\"detail\":" ++ detail ++ "}")
 
-private def report (sql : String) : Result → IO Unit
+public def reportError (sql message : String) : IO Unit :=
+  emit sql "error" (jsonString message)
+
+public def reportResult (sql : String) : Result → IO Unit
   | .schema => emit sql "ok" (jsonString "schema")
   | .changed n => emit sql "changed" (jsonString (toString n))
   | .rows columns rows =>
@@ -79,13 +83,13 @@ private def runBatch {σ : Type} (batch : Array Frame) (stopOnBadOpener : Bool)
       rootFloor := max rootFloor (view session.visible).nextRoot
       match result with
       | none => emit frame.sql "ok" (jsonString "transaction")
-      | some r => report frame.sql r
+      | some r => reportResult frame.sql r
     | .error message =>
       failed := true
       if frame.startsTrigger then
-        emit frame.sql "error" (jsonString "triggers are unsupported, batch stopped")
+        reportError frame.sql "triggers are unsupported, batch stopped"
         break
-      emit frame.sql "error" (jsonString message)
+      reportError frame.sql message
       -- A rejected opener must not expose later file writes to autocommit.
       -- Execution errors (including a nested BEGIN) remain recoverable.
       if stopOnBadOpener && !parsed.isOk && frame.startsWithOpener then break

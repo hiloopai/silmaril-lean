@@ -2,11 +2,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 lake=${LAKE:-lake}
-"$lake" --wfail build +SqliteCreate.Session.ImmutableSnapshot:c.o \
+"$lake" --wfail build sqlite_lean +SqliteCreate.Session.ImmutableSnapshot:c.o \
   +Silmaril.Formats.Sqlite.BTree.Rowid.Defs +Silmaril.Numeric.Ieee754.Decimal
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
 opts=(-DautoImplicit=false -DwarningAsError=true)
+exe="$PWD/.lake/build/bin/sqlite_lean"
 
 oracle="$PWD/corpus/elf/sqlite/x86_64"
 (cd "$oracle" && sha256sum -c SHA256SUMS)
@@ -31,6 +32,11 @@ SELECT * FROM sqlite_sequence ORDER BY rowid;
 SELECT rowid, label FROM big ORDER BY rowid DESC;
 SELECT bytes FROM big WHERE rowid=500;
 SQL
+cli_queries=(
+  "SELECT n FROM items WHERE rowid=9223372036854775807;"
+  "SELECT k FROM plain ORDER BY rowid DESC;"
+  "SELECT message,optional FROM added ORDER BY rowid;"
+)
 for config in '512 UTF-8' '4096 UTF-16le' '4096 UTF-16be'; do
   read -r size enc <<<"$config"
   db="$d/$enc.db"
@@ -81,6 +87,48 @@ SQL
   "$lake" env lean "${opts[@]}" --run tests/formats/sqlite-immutable/Check.lean \
     "$db" "$d/query.sql" "$clean" > "$d/actual" || { cat "$d/actual"; exit 1; }
   diff -u "$d/expected" "$d/actual"
-  sha256sum -c --quiet "$d/hash"
-  echo "SQLite 3.54.1 matched $size-byte $enc catalog and queries. Logical roots checked. Both inputs unchanged."
+
+  : > "$d/cli.sql"
+  : > "$d/cli.expected"
+  for query in "${cli_queries[@]}"; do
+    printf '%s\n' "$query" >> "$d/cli.sql"
+    sql -readonly -json "$db" "$query" > "$d/sqlite-json"
+    python3 -I - "$query" "$d/sqlite-json" >> "$d/cli.expected" <<'PY'
+import json
+import sys
+
+sql = sys.argv[1]
+with open(sys.argv[2], "r", encoding="utf-8") as f:
+    data = json.load(f)
+columns = list(data[0].keys()) if data else []
+rows = [[row.get(column) for column in columns] for row in data]
+print(json.dumps({"sql": sql, "kind": "rows", "detail": {"columns": columns, "rows": rows}},
+                 separators=(",", ":"), ensure_ascii=False))
+PY
+  done
+  "$exe" immutable "$db" < "$d/cli.sql" > "$d/cli.actual"
+  diff -u "$d/cli.expected" "$d/cli.actual"
+  "$exe" immutable "$db" "$(cat "$d/cli.sql")" > "$d/cli.arg"
+  diff -u "$d/cli.expected" "$d/cli.arg"
+
+  for reject in 'CREATE TABLE refused(x);' 'BEGIN;'; do
+    if "$exe" immutable "$db" "$reject" > "$d/reject.out" 2> "$d/reject.err"; then
+      echo "immutable CLI accepted refusal case: $reject" >&2
+      exit 1
+    fi
+    grep -q '"kind":"error"' "$d/reject.out"
+    sha256sum -c --quiet "$d/hash"
+    for suffix in -journal -wal -shm; do test ! -e "$db$suffix"; done
+  done
+  for suffix in -journal -wal -shm; do
+    : > "$db$suffix"
+    if "$exe" immutable "$db" 'SELECT * FROM items;' > "$d/sidecar.out" 2> "$d/sidecar.err"; then
+      echo "immutable CLI accepted sidecar $suffix" >&2
+      exit 1
+    fi
+    grep -q 'SQLite sidecar present' "$d/sidecar.err"
+    rm -f "$db$suffix"
+    sha256sum -c --quiet "$d/hash"
+  done
+  echo "SQLite 3.54.1 matched $size-byte $enc catalog and queries. Logical roots checked. CLI read-only path unchanged."
 done
