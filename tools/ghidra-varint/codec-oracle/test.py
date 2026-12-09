@@ -57,13 +57,30 @@ def call(exe, get, x=0, a=165, b=165, fuel=16, missing=80, error=None):
         lane = v if get else x - (128 if n == 2 else 0)
         cols = iter(columns)
         expected = []
-        for pc, fetched, nxt, sp, halt, accesses in rows:
+        for pc, fetched, window, nxt, sp, halt, accesses in rows:
+            require(window == list(IMAGE[pc:pc+15]) and fetched == window[:len(fetched)],
+                    (args, pc, "row bytes"))
             for k, address in accesses:
                 expected.append(f"{k[1].lower()} {address} {next(cols)[lane]}")
             expected.append(f"p {pc} {len(fetched)} {nxt}")
         actual = [line for line in steps if not line.startswith("0x")]
         require(actual == expected and n == result, (args, "C versus oracle rows"))
     require(bytes.fromhex(final) == ram, (args, "final RAM"))
+
+
+def changed_shift(exe):
+    # In memory only. Keep the original rows, PCs and access metadata.
+    require(IMAGE[222:226] == bytes([0x48, 0xc1, 0xe8, 7]), "shift site")
+    altered = IMAGE[:225] + bytes([8]) + IMAGE[226:]
+    proc = subprocess.run([exe], input=altered.hex() + "\n0 128 165 165 16 80",
+                          text=True, capture_output=True, check=True)
+    *steps, ret, final = proc.stdout.splitlines()
+    pcs = [int(line.split()[1]) for line in steps if line.startswith("p ")]
+    writes = [line for line in steps if line.startswith("w ")]
+    require(pcs == PUT2 and ret == "ok 2", "shift edit changed path or count")
+    require(writes == ["w 17 0", "w 16 128"] and bytes.fromhex(final)[16:18] == bytes([128, 0]),
+            "shift edit did not change the high digit")
+    print("Shift edit 7 -> 8 changed put(128) from 81 00 to 80 00 at the same PCs and count")
 
 
 def check(exe):
@@ -76,6 +93,7 @@ def check(exe):
     call(exe, False, 128, missing=79, error="pc=240 read")
     call(exe, False, 128, fuel=11, error="pc=235 fuel")
     call(exe, True, a=128, b=0, fuel=15, error="pc=570 fuel")
+    changed_shift(exe)
     print("Sail x86 codec: 13 RET paths, 4 rejection controls passed")
 
 

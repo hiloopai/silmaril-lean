@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.Ghidra.Varint.CodecOracle.Snapshot
+public import Silmaril.Machine.Ghidra.Varint.CodecOracle.Image
 public import Silmaril.Machine.Ghidra.Varint.Monotonicity.Defs
 
 /-! Oracle-relative execution at the short codec ABI. -/
@@ -86,14 +86,16 @@ def advance : List (List Byte) → State → Option State
 Only the final instruction may pop the link. Validate its reads in the final RAM. -/
 def retire (code : List Nat) (entry : Nat) (p : Path) (lane : Nat) (s : State) :
     Option (UInt64 × State) := do
-  guard (s.base == 0 && checks code entry p.rows)
+  guard (code == snapshotBytes && s.base == 0 && checks code entry p.rows)
   let t ← advance (groups p.rows.dropLast lane) s
   guard (groups (p.rows.drop (p.rows.length - 1)) lane == [pop] && linked t)
   return (p.count.toUInt64, t)
 
-def invoke (c : Call) (s : State) : Option (UInt64 × State) := do
+def invokeOn (code : List Nat) (c : Call) (s : State) : Option (UInt64 × State) := do
   let (pc, p, lane) ← select c s
-  retire image pc p lane s
+  retire code pc p lane s
+
+def invoke := invokeOn image
 
 def oracle : Monotonicity.Machine Call := fun c s l h =>
   l = layout ∧ ∃ r, invoke c s = some r ∧ h = .ok r

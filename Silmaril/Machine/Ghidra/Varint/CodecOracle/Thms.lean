@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Machine.Ghidra.Varint.CodecOracle.Defs
 public import Silmaril.Machine.Ghidra.Varint.Monotonicity.Thms
+import Silmaril.Proofs.Machine.Ghidra.Varint.CodecOracle.Binding
 import Silmaril.Proofs.Machine.Ghidra.Varint.CodecOracle.Paths
 import Silmaril.Proofs.Machine.Ghidra.Varint.CodecOracle.Calls
 import Silmaril.Proofs.Machine.Ghidra.Varint.CodecOracle.Programs
@@ -24,6 +25,23 @@ theorem abi :
     layout.buffer + 9 ≤ layout.result ∧ layout.result + 8 ≤ layout.scratch ∧
     layout.rsp + 8 < 2^47 ∧ 4096 < 2^47 := by decide
 
+/-- Match independently supplied code against both literal slices of each row. -/
+theorem row_identity {code : List Nat} {pc : Nat} {rows : List Row}
+    (ok : checks code pc rows) {r : Row} (hr : r ∈ rows) :
+    r.window = (code.drop r.pc).take 15 ∧ r.fetch = (code.drop r.pc).take r.fetch.length :=
+  Proofs.row_identity ok hr
+
+/-- Any completed invocation binds the entire fixture and its selected rows. -/
+theorem bound_to_rows {code : List Nat} {c : Call} {s : State} {r : UInt64 × State}
+    (ran : invokeOn code c s = some r) :
+    hexBytes hexText.toList = some code ∧ ∃ pc p lane,
+      select c s = some (pc, p, lane) ∧ checks code pc p.rows :=
+  Proofs.bound_to_rows ran
+
+theorem changed_image {code : List Nat} (bad : code ≠ image) (c : Call) (s : State) :
+    invokeOn code c s = none :=
+  Proofs.changed_image bad
+
 theorem fetch :
     checks image 192 put1.rows ∧ checks image 192 put2.rows ∧
     checks image 272 get1.rows ∧ checks image 272 get2.rows :=
@@ -32,7 +50,9 @@ theorem fetch :
 set_option maxRecDepth 4096 in
 theorem bounds :
     image.length = 784 ∧ put1.rows.length = 5 ∧ put2.rows.length = 12 ∧
-    get1.rows.length = 8 ∧ get2.rows.length = 16 := ⟨rfl, rfl, rfl, rfl, rfl⟩
+    get1.rows.length = 8 ∧ get2.rows.length = 16 := by
+  rw [image_eq]
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-- Every RET reads exactly the eight little-endian slot bytes. -/
 theorem linkage (v : Nat) :
@@ -80,6 +100,18 @@ theorem checked_candidate {raw out : List Codec.Instr} (accepted : Codec.decode 
   obtain ⟨n, t, ran, _, _, done⟩ := retirement h hc
   simp only [(Codec.decode_iff.mp accepted).1, desc] at done ⊢
   exact ⟨n, t, ran, fun fuel enough => (done fuel enough).1⟩
+
+/-- Downstream entry point with independent byte and packet admission.
+No execution property of the supplied candidate is a premise. -/
+theorem checked_images {code : List Nat} (bytes : hexBytes hexText.toList = some code)
+    {raw out : List Codec.Instr} (accepted : Codec.decode raw = .ok out)
+    {entry : Codec.Entry} {x : UInt64} (desc : lower c = .codec entry x)
+    (h : Backing s) (hc : Input c s) :
+    ∃ n t, invokeOn code c s = some (n, t) ∧ ∀ fuel, limit c ≤ fuel →
+      Codec.invokeChecked raw entry layout x s fuel = .ok (n, t) := by
+  have same : code = image := (Option.some.inj (bytes.symm.trans parsed_fixture)).trans image_eq.symm
+  rw [same]
+  exact checked_candidate accepted desc h hc
 
 /-- All possible completed candidate executions, including smaller budgets. -/
 theorem call_iff (h : Backing s) (hc : Input c s) (r : Reply) :

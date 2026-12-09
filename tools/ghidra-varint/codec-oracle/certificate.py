@@ -9,7 +9,7 @@ lines = [f"module\nimport {ns}.Snapshot\nmeta import Lean.Elab.Command\n"
          f"meta import Lean.Util.CollectAxioms\nnamespace {ns}.Certificate\n",
          "set_option maxRecDepth 16384\nset_option maxHeartbeats 8000000\n"]
 image = list(bytes.fromhex((Path(__file__).parents[1] / "codec/codec.hex").read_text()))
-lines.append(f"theorem image_exact : image = {image} := rfl")
+lines.append(f"theorem image_exact : snapshotBytes = {image} := rfl")
 lines.append("#print axioms image_exact")
 blocks = {}
 
@@ -38,12 +38,12 @@ for name, first, count in [("put1", 0, 1), ("put2", 128, 127), ("get1", 0, 1), (
     rows, ret, data = json.loads((out / f"{name}.json").read_text())
     stream = iter(data)
     body = []
-    for pc, fetch, nxt, sp, halt, ops in rows:
+    for pc, fetch, window, nxt, sp, halt, ops in rows:
         access = []
         for kind, addr in ops:
             k = {":R": ".read", ":W": ".write"}[kind]
             access.append(f"⟨{k}, {addr}, {column(next(stream), count)}⟩")
-        body.append(f"({pc}, {fetch}, {nxt}, {sp}, {str(halt).lower()}, [{', '.join(access)}])")
+        body.append(f"({pc}, {fetch}, {window}, {nxt}, {sp}, {str(halt).lower()}, [{', '.join(access)}])")
     if next(stream, None) is not None:
         raise ValueError("trailing columns")
     lines.append(f"theorem {name}_exact : tabulate {name} {first} {count} = "

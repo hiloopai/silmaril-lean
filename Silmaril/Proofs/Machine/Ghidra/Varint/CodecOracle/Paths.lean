@@ -7,7 +7,9 @@ namespace Silmaril.Machine.Ghidra.Varint.CodecOracle.Proofs
 set_option maxRecDepth 8192 in
 public theorem fetch :
     checks image 192 put1.rows ∧ checks image 192 put2.rows ∧
-    checks image 272 get1.rows ∧ checks image 272 get2.rows := by decide
+    checks image 272 get1.rows ∧ checks image 272 get2.rows := by
+  rw [image_eq]
+  decide
 
 public theorem slot (v : Nat) :
     groups (put1.rows.drop 4) v = [pop] ∧ groups (put2.rows.drop 11) v = [pop] ∧

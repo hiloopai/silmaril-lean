@@ -17,7 +17,8 @@ private theorem finish {c : Call} {s t : State} {pc v : Nat} {p : Path}
     (start : Backing s) (done : Backing t)
     (effects : advance (groups p.rows.dropLast v) s = some t) :
     invoke c s = some (p.count.toUInt64, t) := by
-  simp [invoke, sel, retire, start.1, done.2.2, ok, link, effects]
+  have exactBytes : (image == snapshotBytes) = true := beq_iff_eq.mpr image_eq
+  simp [invoke, invokeOn, sel, retire, exactBytes, start.1, done.2.2, ok, link, effects]
   rfl
 
 private theorem put_byte (s : State) (p v : Nat) (h : Backing s)

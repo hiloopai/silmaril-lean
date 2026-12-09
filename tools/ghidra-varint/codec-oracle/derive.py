@@ -147,7 +147,9 @@ def run(m, image, kind, domain):
         require(fetch and m.ops[:len(fetch)] == [(":X", pc+i, v) for i, v in enumerate(fetch)],
                 "noncontiguous fetch")
         ret = "zx86_ret" in m.calls
-        rows.append((pc, fetch, m.regs["zrip"], m.regs["zrsp"], ret, m.ops[len(fetch):]))
+        window = list(image[pc:pc+15])
+        require(fetch == window[:len(fetch)], "fetch outside window")
+        rows.append((pc, fetch, window, m.regs["zrip"], m.regs["zrsp"], ret, m.ops[len(fetch):]))
         if ret:
             return rows, lift(lambda a: a % (256 if get else 2**32), m.regs["zrax"])
     raise ValueError("no RET within bound")
@@ -172,8 +174,8 @@ def collect(m, image, kind, domain):
     schema = None
     seen = set()
     for sub, (rows, ret) in paths(m, image, kind, list(domain)):
-        meta = [(pc, fetch, nxt, sp, halt, [(k, a) for k, a, _ in ops])
-                for pc, fetch, nxt, sp, halt, ops in rows]
+        meta = [(pc, fetch, window, nxt, sp, halt, [(k, a) for k, a, _ in ops])
+                for pc, fetch, window, nxt, sp, halt, ops in rows]
         if schema is None:
             schema = meta, ret
             data = [[None] * len(domain) for *_, ops in rows for _ in ops]
@@ -204,10 +206,10 @@ def compress(domain, col):
 def render(rows, ret, fields):
     fields = iter(fields)
     parts = []
-    for pc, fetch, nxt, sp, halt, ops in rows:
+    for pc, fetch, window, nxt, sp, halt, ops in rows:
         kinds = {":R": ".read", ":W": ".write"}
         accesses = ", ".join(f"⟨{kinds[k]}, {a}, {next(fields)}⟩" for k, a in ops)
-        start = f"  ⟨{pc}, {fetch}, {nxt}, {sp}, {str(halt).lower()},"
+        start = f"  ⟨{pc}, {fetch}, {window}, {nxt}, {sp}, {str(halt).lower()},"
         parts.append(start + ("\n    " if len(accesses) > 30 else " ") + f"[{accesses}]⟩")
     return "⟨[\n" + ",\n".join(parts) + f"], {ret}⟩"
 
@@ -216,7 +218,7 @@ def source(m, image, out):
     header = f"module\n\npublic import {NS}.Table\n\n@[expose] public section\n\nnamespace {NS}\n"
     chunks = [", ".join(map(str, image[i:i+20])) for i in range(0, len(image), 20)]
     text = [header, "-- Derived from the independent Sail x86 dispatcher. See codec-oracle/derive.py.",
-            "def image : List Nat := [\n  " + ",\n  ".join(chunks) + "]"]
+            "def snapshotBytes : List Nat := [\n  " + ",\n  ".join(chunks) + "]"]
     for kind, domain in DOMAINS.items():
         rows, ret, data = collect(m, image, kind, domain)
         # Preserve uncompressed columns independently of the expression search.

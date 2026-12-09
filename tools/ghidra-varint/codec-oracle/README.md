@@ -63,8 +63,8 @@ The [snapshot][snapshot] includes the entire image and four paths.
 Only 34 distinct instruction starts and 111 distinct instruction-byte
 positions are reached. An untaken JBE at 196 fetches just its opcode.
 An untaken JNS at 286 fetches its two opcode bytes. Fetch length can
-therefore differ from the instruction span. The checked successor
-comes from the oracle, including the skipped displacement.
+therefore differ from the instruction span. The oracle supplies the checked successor.
+The window guard covers even the skipped displacement.
 
 | Entry and input | Lanes | Instructions | Fetched bytes | Ordinary accesses before RET |
 | --- | ---: | ---: | ---: | --- |
@@ -99,6 +99,27 @@ write uses that mutable RAM. Instruction fetch has a separate immutable
 image. This is a Harvard application-level profile without paging,
 self-modification, or a claim that the low addresses are mapped by an OS.
 
+**Byte identity.** [Image][image] independently includes the fixture text.
+`parsed_fixture` decodes it in Lean and proves that the resulting list
+is exactly `snapshotBytes` from oracle extraction. `image` comes from
+that text. `invokeOn code` accepts externally supplied bytes.
+`retire` requires equality of **all 784 bytes** with the independent
+snapshot, including unexecuted code and padding. For each reached row
+`rowBytes` also compares two distinct literal fields with slices of
+the supplied bytes at the row PC.
+
+* `fetch` records exactly the observed instruction reads, in order.
+* `window` holds up to 15 bytes starting at the PC, including lookahead
+  and padding. This is an identity guard. It charges no extra fetch.
+
+[Binding][binding] proves `bound_to_rows`, `row_identity` and
+`changed_image`. A successful invocation implies whole-image textual
+identity and checked rows. For every checked row, both literal lists
+equal the corresponding slices of the independent input. Any image
+change rejects the invocation, even beyond the windows. These
+equalities bind bytes and rows. How those bytes decode and determine
+successors and effects remains part of oracle extraction.
+
 **Projection.** `checks` validates the fetched bytes, connected RIP
 edges, RSP 72 before the return and terminal C3 with RIP 4096 and RSP 80.
 `groups` retains every ordinary byte callback grouped by instruction.
@@ -121,7 +142,8 @@ The whole final array and event prefix stay observable.
 * [Calls][calls] proves that the selected lane runs to completion.
   `retirement` proves matching checked p-code completion for any
   sufficient fuel (12 for put, 16 for get). `checked_candidate` applies
-  to a supplied list passing `Codec.decode`. `call_iff` excludes extra
+  to a supplied list passing `Codec.decode`. `checked_images` exposes
+  both the independent byte check and the candidate packet check. `call_iff` excludes extra
   completed p-code outcomes at any fuel. The proof uses the
   [concrete short p-code execution theorems][short] and independently
   derives the same arithmetic effects from the oracle rows. The
@@ -164,7 +186,7 @@ and divergent or privileged x86 execution are outside this theorem.
    32896 lanes, including the actual linkage reads. Population count is
    evaluated on the whole byte domain. Undefined flag bits remain
    symbolic and cannot select a control branch or observable byte.
-   Only diagnostic write printing is suppressed. No p-code is read.
+   The diagnostic projection below applies. No p-code is read.
 3. The **oracle-side trusted boundary** is the fidelity of the Sail
    model, its translation to the identified C, the restricted Python
    interpretation of that C and runtime primitives, the profile and
@@ -177,7 +199,7 @@ and divergent or privileged x86 execution are outside this theorem.
    reads the raw columns independently and reifies literal 128-byte
    blocks, sharing identical data. Five closed Lean equalities compare
    the decoded image and [`tabulate`][table] of each path to those data,
-   including every fetched byte, successor, stack pointer, return bit,
+   including both literal byte slices, successor, stack pointer, return bit,
    callback address, direction, value and ABI count. All five must be
    axiom-free. A one-lane shift must fail kernel conversion. The source
    digest and byte-for-byte regeneration check identify artifacts only.
@@ -187,9 +209,54 @@ and divergent or privileged x86 execution are outside this theorem.
    table and the stated entry and observation boundary. They do not
    prove a general ISA, decoder, compiler or hardware soundness result.
 
+### Logging and flags
+
+Upstream [`memi`][prelude] calls [`log_memory_read`][logging]
+unconditionally after the platform read. The pinned `rb` tag adapter
+calls `oracle_read` directly and bypasses that print for both fetch and
+data reads. The C build retains `bang_memi` write printing. The Python
+evaluator suppresses that print, and the concrete comparison ignores
+diagnostic lines. The two log functions read RIP and format output.
+[`observe_mem_write`][accessors] returns unit. The replay records the
+tagged accesses and paired writes at the memory boundary itself.
+
+The profile is single-threaded with no concurrent agents, callbacks
+from logging, device I/O or dependence on output, timing or the log
+sink. Diagnostic output is assumed to complete without failure or
+state effects. Nothing consumes a diagnostic action to choose a later
+memory reply, instruction or branch. Omitting this output is a stated
+projection and source-side assumption. Lean does not prove trace
+independence for arbitrary callback environments. The public trace
+contains ordered data events, with the checked return-slot reads
+accounted for separately. **No flag agreement, including OF, is
+claimed.**
+
+### Downstream interface
+
+`derive.py` imports `specialize.Model` and `extract.PROFILE` at
+[4bdb186908d2bbca526f429e9b798ff166cca0b0][evaluator]. The model pin
+is [0c6c023dccc7c20d8d9dbfc481f01d9bb49d62bf][step]. Run the extractor
+in its own process because it extends the register and primitive
+interface in memory. `collect(model, image, kind, domain)` returns
+the ordered row metadata, ABI count and uncompressed columns, in
+domain order. Each row has PC, fetch, window, next PC, post-RSP, RET
+bit and ordered (kind, address) pairs. The field search consumes
+these data separately.
+
+Import `Silmaril.Machine.Ghidra.Varint.CodecOracle.Thms` for the Lean
+bridge. Use `checked_images` with `hexBytes hexText.toList = some code`,
+successful candidate decoding, a lowered descriptor, `Backing` and
+`Input`. Its conclusion gives source execution on the supplied code
+and checked target equality at all sufficient budgets. For compositions
+use `runs_iff` or `short_order`. No length theorem or evolving
+length snapshot is imported.
+
+### Local replay
+
 The [library check](check.sh) needs only the repository toolchain, Bash
 and coreutils. It verifies the codec manifest, builds with warnings
-fatal, prints axiom dependencies, enforces the repository allowlist and
+fatal, re-elaborates the included fixture even with a warm Lake cache,
+prints axiom dependencies, enforces the repository allowlist and
 replays [the controls][checks] and all imports via `leanchecker --fresh`.
 Run both this and the external extraction for a full relative replay.
 
@@ -197,7 +264,15 @@ Run both this and the external extraction for a full relative replay.
 tools/ghidra-varint/codec-oracle/check.sh
 ```
 
-Kernel controls include an edited branch displacement, deleted RET,
+The opcode at 223 (C1 → C0) and immediate at 225 (7 → 8) are changed
+one at a time in the input only. All oracle rows and metadata stay
+fixed. The kernel proves rejection by the individual shift row, the
+path and the invocation. The concrete immediate edit changes
+put(128) from 81 00 to 80 00 hex with identical PCs and count.
+Kernel controls also cover a skipped displacement at 197, padding at
+241 and the distant byte 783. The last edit passes all local put
+windows and fails the whole-image check. Other controls include a
+changed taken displacement, deleted RET,
 incomplete slot, stack write, reversed word, unreadable or long input,
 missing candidate packet and successful overlong get. The external
 check compares the C driver's ordered callbacks and fetch counts against
@@ -220,3 +295,8 @@ the uncompressed oracle rows on the 13 concrete cases.
 [sail]: https://github.com/rems-project/sail/releases/tag/0.20.3-binary
 [prelude]: https://github.com/rems-project/sail-x86-from-acl2/blob/0c6c023dccc7c20d8d9dbfc481f01d9bb49d62bf/model/prelude.sail
 [step]: https://github.com/rems-project/sail-x86-from-acl2/blob/0c6c023dccc7c20d8d9dbfc481f01d9bb49d62bf/model/step.sail
+
+[image]: ../../../Silmaril/Machine/Ghidra/Varint/CodecOracle/Image.lean
+[binding]: ../../../Silmaril/Proofs/Machine/Ghidra/Varint/CodecOracle/Binding.lean
+[logging]: https://github.com/rems-project/sail-x86-from-acl2/blob/0c6c023dccc7c20d8d9dbfc481f01d9bb49d62bf/model/logging.sail#L57-L63
+[accessors]: https://github.com/rems-project/sail-x86-from-acl2/blob/0c6c023dccc7c20d8d9dbfc481f01d9bb49d62bf/model/memory_accessors.sail#L111
