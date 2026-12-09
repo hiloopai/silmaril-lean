@@ -12,6 +12,7 @@ The boundary does not certify text parsing or arbitrary source compilation.
 
 @[expose] public section
 namespace Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks
+open Core.Module.SeededCall (Namespace)
 
 open Core.Closure
 open Core.Closure.Executor
@@ -19,7 +20,8 @@ open Core.Closure.Executor.ClassStatement
 
 /-- Fuel bounds transitions, not visible events. A stopped state must have no
 SOS successor; a live state can be retained only at the zero-fuel boundary. -/
-inductive Prefix (table : CodeTable) (globals : GlobalLookup) : Nat → State → List Event → State → Prop where
+inductive Prefix (table : CodeTable) (globals : GlobalLookup) :
+    Nat → Core.Closure.Executor.State → List Event → Core.Closure.Executor.State → Prop where
   | zero (state) : Prefix table globals 0 state [] state
   | stopped {fuel state} : (∀ label next, ¬ StepWith table globals .stock state label next) →
       Prefix table globals (fuel + 1) state [] state
@@ -34,12 +36,12 @@ structure CheckedPrefix (space : Namespace) (context : CallContext) (plan : Plan
   captured : ∃ object, context.frameBuiltins = some object
   prepared : ClassPrepare.Invocation
   prepareHeap : Heap
-  prepareValue : Value
+  prepareValue : Core.Closure.Value
   prepareFinal : Heap
   prepareEvents : List Event
   object : Core.Module.Dictionary.Object
   bodyHeap : Heap
-  bodyValue : Value
+  bodyValue : Core.Closure.Value
   allocation : ClassNew.Invocation
   allocationHeap : Heap
   header : plan.header.prepareWith Preparation.ordinary context.table
@@ -56,11 +58,11 @@ structure CheckedPrefix (space : Namespace) (context : CallContext) (plan : Plan
 /-- The allocation hook's independent SOS observation, retaining its final heap
 and ordered events. Defined rejection is distinct from fault and exhaustion. -/
 inductive RejectsAllocation (space : Namespace) (context : CallContext) (plan : Plan)
-    (prefix : CheckedPrefix space context plan) : List Event → RuntimeError → Heap → Prop where
+    (checkedPrefix : CheckedPrefix space context plan) : List Event → RuntimeError → Heap → Prop where
   | reached {events error heap} :
-      Prefix context.table (generatorGlobals space { context with heap := prefix.allocationHeap }) hookFuel
-        (.running prefix.allocationHeap frame (prefix.allocation.body Layout₀) []) events
+      Prefix context.table (generatorGlobals space { context with heap := checkedPrefix.allocationHeap }) hookFuel
+        (.running checkedPrefix.allocationHeap frame (checkedPrefix.allocation.body Layout₀) []) events
         (.finished heap (.error error)) →
-      RejectsAllocation space context plan prefix (prefix.prepareEvents ++ events) error heap
+      RejectsAllocation space context plan checkedPrefix (checkedPrefix.prepareEvents ++ events) error heap
 
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks
