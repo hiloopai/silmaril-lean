@@ -33,11 +33,6 @@ theorem ofLossless_toLossless (relation : FormatRelation Table) (lawful : Lawful
   funext bytes table
   simp [ofLossless, toLossless]
 
-/-- The structured-byte lawfulness predicate is equivalent to the code's lawfulness. -/
-theorem lawful_of_toLossless (relation : FormatRelation Table) (lawful : Lawful relation) :
-    (toLossless relation lawful).rel.Lawful := by
-  exact (toLossless relation lawful).lawful
-
 def toLosslessEquiv : LawfulEncoding Table ≃ Lossless Table where
   toFun relation := toLossless relation.1 relation.2
   invFun code := lawfulEncoding (ofLossless code) (by
