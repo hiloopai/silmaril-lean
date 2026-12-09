@@ -12,3 +12,5 @@ public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeLoad
 public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeStore
 public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeEvent
 public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeAccessSteps
+public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeRegionCode
+public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeEntryCode

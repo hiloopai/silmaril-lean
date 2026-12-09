@@ -776,7 +776,8 @@ private theorem memoryRuntime_parts (layout : MemoryLayout) (cap : Nat) (s t : V
       VeIR.memoryLoop.run regionEnd = .ok ((), loopEnd) ∧
       (VeIR.emitEvent cap).run loopEnd = .ok ((), eventEnd) ∧
       t.blocks = eventEnd.blocks ++ (VeIR.Dispatch.build eventEnd.resumes 0 eventEnd.resumes.size).draftBlocks "dispatch" ∧
-      OutputExtends regionEnd t ∧ OutputExtends loopEnd t ∧ OutputExtends eventEnd t) := by
+      OutputExtends regionEnd t ∧ OutputExtends loopEnd t ∧ OutputExtends eventEnd t ∧
+      RuntimeBuilderExtends regionEnd t ∧ RuntimeBuilderExtends loopEnd t ∧ RuntimeBuilderExtends eventEnd t) := by
   let block := accessEntry layout
   let openDraft : VeIR.DraftBlock := ⟨block.label, block.args, block.body, none⟩
   let mid : VeIR.Output := {s with blocks := s.blocks.push openDraft, point := s.blocks.size, localValues := {}}
@@ -810,6 +811,9 @@ private theorem memoryRuntime_parts (layout : MemoryLayout) (cap : Nat) (s t : V
     have output := (veir_emitDispatch_mono "dispatch" tree _ _ _ trivial ranDispatch).1
     have loopOut := (veir_memoryLoop_mono _ _ _ trivial loop).1
     have eventOut := (veir_emitEvent_mono cap _ _ _ trivial event).1
+    have loopPool := effectApplied loop effectByteLoop
+    have eventPool := effectApplied event (effectEvent cap)
+    have dispatchPool := effectApplied ranDispatch (effectDispatch "dispatch" tree)
     have dispatchBlocks : t.blocks = eventEnd.blocks ++ tree.draftBlocks "dispatch" := by cases Except.ok.inj ranDispatch; rfl
     let closed := mid.blocks.modify mid.point (fun b => {b with term := some (.br ⟨"region0", []⟩)})
     let entryEnd : VeIR.Output := {mid with blocks := closed}
@@ -823,7 +827,8 @@ private theorem memoryRuntime_parts (layout : MemoryLayout) (cap : Nat) (s t : V
     have toFinal := regionOut.trans (loopOut.trans (eventOut.trans output))
     exact ⟨toFinal.keepsClosed _ _ existing rfl,
       fun _ => ⟨entryEnd, regionEnd, loopEnd, eventEnd, offset, zipped, loop, event, dispatchBlocks,
-        loopOut.trans (eventOut.trans output), eventOut.trans output, output⟩⟩
+        loopOut.trans (eventOut.trans output), eventOut.trans output, output,
+        loopPool.trans (eventPool.trans dispatchPool), eventPool.trans dispatchPool, dispatchPool⟩⟩
 
 /-- The successful-lowering witnesses common to the access, finish and trap
     proofs. The memory phase exists whenever the body before it has a resume. -/
@@ -832,7 +837,10 @@ theorem veir_lower_memory_parts (p : Program) (layout : MemoryLayout) (calls : L
     (map : buildBlockMap m.blocks = .ok blocks) :
     ∃ setup body beforeMemory afterMemory,
       Nonempty (RuntimeExitCode layout calls.length cap setup blocks m.returnCount) ∧
+      RuntimeConstantForms setup ∧
       VeIR.firstReturnSlot + calls.length ≤ body.nextSlot ∧ layout.totalSize < 2^63 ∧ cap * 3 < 2^60 ∧
+      (∀ (phase : VeIR.Output) (b : VeIRCore.Block), OutputExtends phase body →
+        (⟨b.label, b.args, b.body, some b.term⟩ : VeIR.DraftBlock) ∈ phase.blocks → blocks[b.label]? = some b) ∧
       (beforeMemory.resumes.isEmpty = false →
         (VeIR.memoryRuntime layout cap).run beforeMemory = .ok ((), afterMemory) ∧
         blocks["access"]? = some (accessEntry layout) ∧
@@ -841,6 +849,9 @@ theorem veir_lower_memory_parts (p : Program) (layout : MemoryLayout) (calls : L
           VeIR.memoryLoop.run regionEnd = .ok ((), loopEnd) ∧
           (VeIR.emitEvent cap).run loopEnd = .ok ((), eventEnd) ∧
           OutputExtends regionEnd body ∧ OutputExtends loopEnd body ∧ OutputExtends eventEnd body ∧
+          (∀ (key : Nat × UInt64) (ref : Ref), regionEnd.constants[key]? = some ref → setup.constants[key]? = some ref) ∧
+          (∀ (key : Nat × UInt64) (ref : Ref), loopEnd.constants[key]? = some ref → setup.constants[key]? = some ref) ∧
+          (∀ (key : Nat × UInt64) (ref : Ref), eventEnd.constants[key]? = some ref → setup.constants[key]? = some ref) ∧
           (∀ b ∈ (VeIR.Dispatch.build eventEnd.resumes 0 eventEnd.resumes.size).blocks "dispatch", blocks[b.label]? = some b))) := by
   obtain ⟨refs, body, setup, _, layoutBound, traceBound, _, _, _, _, runtime, header, assembled, arity⟩ :=
     veir_lower_parts p layout calls cap m lowered
@@ -857,9 +868,23 @@ theorem veir_lower_memory_parts (p : Program) (layout : MemoryLayout) (calls : L
   have closeOut := (veir_terminate_mono (.ret refs) _ _ _ openFinish terminated).1
   have tailOut := beginOut.trans (finishOut.trans closeOut)
   have headerBuilt := headerNonempty layout body.nextSlot cap _ _ _ header
+  have headerPool := veir_header_builder_extends layout body.nextSlot cap _ _ _ header
+  have tailPool := (effectBegin "finish" [] _ _ _ begun).trans
+    ((effectResultWire layout calls.length cap _ _ _ built).trans (effectApplied terminated (effectTerminate _)))
+  have retains (phase : VeIR.Output) (b : VeIRCore.Block) (ext : OutputExtends phase body)
+      (inPhase : (⟨b.label, b.args, b.body, some b.term⟩ : VeIR.DraftBlock) ∈ phase.blocks) :
+      blocks[b.label]? = some b := by
+    obtain ⟨i, hi, atIndex⟩ := Array.mem_iff_getElem.mp inPhase
+    have atDraft := (Array.getElem?_eq_getElem hi).trans (congrArg some atIndex)
+    obtain ⟨_, found, _, _, exactCode⟩ := veir_finish_body_prefix phase setup body m refs.length i _ blocks
+      headerBuilt ext atDraft assembled map
+    rw [exactCode _ rfl] at found
+    exact found
+  have initForms : RuntimeConstantForms initial := by intro instr h; simp [initial] at h
+  have forms := headerPool.forms ((veir_runtime_builder_extends p layout calls cap _ _ _ runtime).forms initForms)
   refine ⟨setup, body, beforeMemory, afterMemory,
     arity.symm ▸ veir_exit_code_of_parts p layout calls cap setup body refs m blocks runtime header assembled map,
-    slots, layoutBound, traceBound, ?_⟩
+    forms, slots, layoutBound, traceBound, retains, ?_⟩
   intro hasMemory
   have memory : (VeIR.memoryRuntime layout cap).run beforeMemory = .ok ((), afterMemory) := by
     simpa only [hasMemory, Bool.false_eq_true, ite_false] using memoryCase
@@ -870,9 +895,12 @@ theorem veir_lower_memory_parts (p : Program) (layout : MemoryLayout) (calls : L
   · rw [entryCode _ rfl] at atEntry
     exact atEntry
   · intro nonempty
-    obtain ⟨entryEnd, regionEnd, loopEnd, eventEnd, offset, regions, loop, event, dispatch, regionOut, loopOut, eventOut⟩ := parts nonempty
+    obtain ⟨entryEnd, regionEnd, loopEnd, eventEnd, offset, regions, loop, event, dispatch, regionOut, loopOut, eventOut, regionPool, loopPool, eventPool⟩ := parts nonempty
     refine ⟨entryEnd, regionEnd, loopEnd, eventEnd, offset, regions, loop, event, regionOut.trans tailOut,
-      loopOut.trans tailOut, eventOut.trans tailOut, ?_⟩
+      loopOut.trans tailOut, eventOut.trans tailOut,
+      (fun key ref h => headerPool.cache key ref (tailPool.cache key ref (regionPool.cache key ref h))),
+      (fun key ref h => headerPool.cache key ref (tailPool.cache key ref (loopPool.cache key ref h))),
+      (fun key ref h => headerPool.cache key ref (tailPool.cache key ref (eventPool.cache key ref h))), ?_⟩
     intro b member
     obtain ⟨i, inside, atBlock⟩ := List.mem_iff_getElem.mp member
     let draft : VeIR.DraftBlock := ⟨b.label, b.args, b.body, some b.term⟩
@@ -885,6 +913,22 @@ theorem veir_lower_memory_parts (p : Program) (layout : MemoryLayout) (calls : L
     rw [code _ rfl] at found
     exact found
 
+private theorem constant_cached_of_run (s t : VeIR.Output) (w : Width) (n : UInt64) (r : Ref)
+    (run : (VeIR.constant n w.bits).run s = .ok (r, t)) : t.constants[(w.bits, n)]? = some r := by
+  have checked : Width.checked w.bits = .ok w := by
+    cases w with
+    | mk bits pos le => simp [Width.checked, pos, le]
+  unfold VeIR.constant at run
+  rw [StateT.run_bind, StateT.run_get] at run
+  simp only [pure_bind] at run
+  split at run
+  · rename_i found
+    cases Except.ok.inj run
+    exact found
+  · rw [checked] at run
+    cases Except.ok.inj run
+    simp
+
 private def clearTail (entryZero traceSize : Ref) (start : String) : VeIR.Emit Unit := do
   VeIR.begin "clear" [VeIR.intRef "%clearIndex"]
   VeIR.condBranch (← VeIR.cmp .ult (VeIR.intRef "%clearIndex") traceSize) "clearStep" start
@@ -893,47 +937,150 @@ private def clearTail (entryZero traceSize : Ref) (start : String) : VeIR.Emit U
   let index ← VeIR.bin .add (VeIR.intRef "%clearIndex") (← VeIR.lit 1)
   VeIR.branch "clear" [index]
 
+private theorem cursorAdd {first : Nat} (instruction : Instruction) : CursorEffect first (VeIR.addInstruction instruction) := by
+  refine ⟨effectAdd instruction, ?_⟩
+  intro _ _ _ _ run
+  cases Except.ok.inj run
+  rfl
+
+private theorem cursorGet {first : Nat} : CursorEffect first (get : VeIR.Emit VeIR.Output) := by
+  refine ⟨effectGet, ?_⟩
+  intro _ _ _ _ run
+  cases Except.ok.inj run
+  rfl
+
+private theorem cursorGepOp {first : Nat} (base : Ref) (elem : Element) (i : Nat) : CursorEffect first (VeIR.gepOp base elem i) := by
+  unfold VeIR.gepOp
+  split
+  · exact cursorPure _ _
+  · exact cursorBind (cursorConst _ _ _) fun _ => cursorPure _ _
+
+local macro "header_cursor" : tactic => `(tactic|
+  repeat' first
+    | with_reducible
+      first
+      | apply cursorRange | apply cursorFor | apply cursorGepOp | apply cursorGep
+      | apply cursorGet | apply cursorAdd | apply cursorConst | apply cursorPure | apply cursorBind | intro _
+    | unfold VeIR.bindNamed
+    | unfold VeIR.store
+    | unfold VeIR.lit)
+
+local macro "header_open" : tactic => `(tactic|
+  repeat' first
+    | with_reducible
+      first
+      | apply openRangeLoop | apply openListLoop | apply openGepOp | apply openGep
+      | apply openGet | apply veir_append_mono | apply veir_constant_mono | apply openPure | apply openThen | intro _
+    | unfold VeIR.bindNamed
+    | unfold VeIR.store
+    | unfold VeIR.lit)
+
+private theorem keepOpenAt {α : Type} {s t : VeIR.Output} {action : VeIR.Emit α} {r : α}
+    (run : action.run s = .ok (r, t)) (openEmit : OpenEmit action) (cursor : CursorEffect s.firstLocalSlot action)
+    (current : OpenPoint s) :
+    OutputExtends s t ∧ OpenPoint t ∧ t.point = s.point := by
+  obtain ⟨extended, openNext⟩ := openEmit _ _ _ current run
+  exact ⟨extended, openNext, cursor.point _ _ _ rfl run⟩
+
 private theorem header_tail_run (layout : MemoryLayout) (slots cap : Nat) (start : String) (s out : VeIR.Output)
     (run : (VeIR.header layout slots cap start).run s = .ok ((), out)) :
     ∃ cut size zero, 0 < cut.blocks.size ∧
-      (clearTail zero size start).run cut = .ok ((), out) := by
+      (clearTail zero size start).run cut = .ok ((), out) ∧
+      cut.constants[(64, (cap*3).toUInt64)]? = some size ∧ cut.constants[(64, (0 : UInt64))]? = some zero ∧
+      ∃ (draft : VeIR.DraftBlock), cut.blocks[s.blocks.size]? = some draft ∧
+        draft.label = "entry" ∧ draft.args = [] ∧ draft.term = some (.br ⟨"clear", [zero]⟩) ∧
+        ∃ arenaSize : Ref, cut.constants[(64, slots.toUInt64)]? = some arenaSize ∧
+          draft.body[0]? = some (.bind "%arena" (.alloca .arena .i64 arenaSize)) := by
   unfold VeIR.header at run
   rw [StateT.run_bind] at run
   obtain ⟨⟨_, entry⟩, began, run⟩ := veir_except_bind_ok run
-  have entrySize : entry.blocks.size = s.blocks.size + 1 := by
+  have op := (veir_begin_mono "entry" [] _ _ _ trivial began).2
+  have position : entry.point = s.blocks.size := by cases Except.ok.inj began; rfl
+  have entryDraft : entry.blocks[s.blocks.size]? = some ⟨"entry", [], #[], none⟩ := by
     cases Except.ok.inj began
-    simp
-  iterate 6
+    exact Array.getElem?_push_size
+  rw [StateT.run_bind] at run
+  obtain ⟨⟨arenaSize, sized⟩, litRun, run⟩ := veir_except_bind_ok run
+  have constAt := constant_cached_of_run entry sized w64 slots.toUInt64 arenaSize litRun
+  have ⟨sameBlocks, samePoint⟩ := veir_constant_blocks _ _ _ _ _ litRun
+  rw [StateT.run_bind] at run
+  obtain ⟨⟨_, arena⟩, allocateRun, run⟩ := veir_except_bind_ok run
+  let instr := Instruction.bind "%arena" (.alloca .arena .i64 arenaSize)
+  let first : VeIR.DraftBlock := ⟨"entry", [], #[instr], none⟩
+  have allocatedAt : arena.blocks[s.blocks.size]? = some first := by
+    cases Except.ok.inj allocateRun
+    simp [first, instr, Array.getElem?_modify, sameBlocks, samePoint, position, entryDraft]
+  have position : arena.point = s.blocks.size := by
+    cases Except.ok.inj allocateRun
+    exact samePoint.trans position
+  have op : OpenPoint arena := ⟨first, by simpa only [position] using allocatedAt, rfl⟩
+  have arenaCached := (effectApplied allocateRun (effectAdd instr)).cache _ _ constAt
+  have all := OutputExtends.refl arena
+  iterate 4
     rw [StateT.run_bind] at run
     obtain ⟨⟨_, _⟩, ran, run⟩ := veir_except_bind_ok run
-    have sizeStep := (effectApplied ran (by
+    obtain ⟨x, op, point⟩ := keepOpenAt ran (by header_open) (by header_cursor) op
+    have all := all.trans x
+    have position := point.trans position
+    have arenaCached := (effectApplied ran (by
       try unfold VeIR.bindNamed
-      repeat' builder_step)).blocksSize
+      repeat' builder_step)).cache _ _ arenaCached
   rw [StateT.run_bind] at run
-  obtain ⟨⟨size, _⟩, sizeRun, run⟩ := veir_except_bind_ok run
-  have sizeStep := (effectApplied sizeRun (effectLit _)).blocksSize
+  obtain ⟨⟨size, sizeOut⟩, sizeRun, run⟩ := veir_except_bind_ok run
+  obtain ⟨x, op, point⟩ := keepOpenAt sizeRun (veir_constant_mono _ _) (cursorConst _ _ _) op
+  have all := all.trans x
+  have position := point.trans position
+  have arenaCached := (effectApplied sizeRun (effectLit _)).cache _ _ arenaCached
+  have sizeCached := constant_cached_of_run _ sizeOut w64 (cap*3).toUInt64 size sizeRun
   iterate 2
     rw [StateT.run_bind] at run
     obtain ⟨⟨_, _⟩, ran, run⟩ := veir_except_bind_ok run
-    have sizeStep := (effectApplied ran (by
+    have step := effectApplied ran (by
       try unfold VeIR.bindNamed
-      repeat' builder_step)).blocksSize
+      repeat' builder_step)
+    obtain ⟨x, op, point⟩ := keepOpenAt ran (by header_open) (by header_cursor) op
+    have all := all.trans x
+    have position := point.trans position
+    have arenaCached := step.cache _ _ arenaCached
+    have sizeCached := step.cache _ _ sizeCached
   rw [StateT.run_bind] at run
-  obtain ⟨⟨zero, _⟩, zeroRun, run⟩ := veir_except_bind_ok run
-  have sizeStep := (effectApplied zeroRun (effectLit _)).blocksSize
+  obtain ⟨⟨zero, zeroOut⟩, zeroRun, run⟩ := veir_except_bind_ok run
+  have step := effectApplied zeroRun (effectLit _)
+  obtain ⟨x, op, point⟩ := keepOpenAt zeroRun (veir_constant_mono _ _) (cursorConst _ _ _) op
+  have all := all.trans x
+  have position := point.trans position
+  have arenaCached := step.cache _ _ arenaCached
+  have sizeCached := step.cache _ _ sizeCached
+  have zeroCached := constant_cached_of_run _ zeroOut w64 0 zero zeroRun
   iterate 5
     rw [StateT.run_bind] at run
     obtain ⟨⟨_, _⟩, ran, run⟩ := veir_except_bind_ok run
-    have sizeStep := (effectApplied ran (by
+    have step := effectApplied ran (by
       try unfold VeIR.bindNamed
       try unfold VeIR.gep
-      repeat' builder_step)).blocksSize
+      repeat' builder_step)
+    obtain ⟨x, op, point⟩ := keepOpenAt ran (by header_open) (by header_cursor) op
+    have all := all.trans x
+    have position := point.trans position
+    have arenaCached := step.cache _ _ arenaCached
+    have sizeCached := step.cache _ _ sizeCached
+    have zeroCached := step.cache _ _ zeroCached
   rw [StateT.run_bind] at run
   obtain ⟨⟨_, cut⟩, branched, ran⟩ := veir_except_bind_ok run
-  have sizeStep := (effectApplied branched (effectBranch _ _)).blocksSize
-  refine ⟨cut, size, zero, ?_, ran⟩
-  dsimp only at *
-  omega
+  have step := effectApplied branched (effectBranch _ _)
+  obtain ⟨enter, enterAt, extendsEntry⟩ := all.blocks _ _ allocatedAt
+  have valid : 0 < cut.blocks.size := by
+    have atCut := (veir_terminate_mono _ _ _ _ op branched).1
+    obtain ⟨_, found, _⟩ := atCut.blocks _ _ enterAt
+    exact Nat.zero_lt_of_lt (Array.getElem?_eq_some_iff.mp found).1
+  refine ⟨cut, size, zero, valid, ran, step.cache _ _ sizeCached, step.cache _ _ zeroCached, ?_⟩
+  have arenaFirst : enter.body[0]? = some instr := by
+    obtain ⟨rest, prefixBody⟩ := extendsEntry.body
+    rw [← Array.getElem?_toList, ← prefixBody]
+    rfl
+  cases Except.ok.inj branched
+  exact ⟨{enter with term := some (.br ⟨"clear", [zero]⟩)},
+    by simp [Array.getElem?_modify, position, enterAt], extendsEntry.label, extendsEntry.args, rfl, arenaSize, step.cache _ _ arenaCached, arenaFirst⟩
 
 private theorem modify_pushed {α : Type} (a : Array α) (x : α) (f : α → α) :
     (a.push x).modify a.size f = a.push (f x) := by
@@ -953,7 +1100,10 @@ private theorem clearTail_blocks (entryZero traceSize : Ref) (start : String) (s
     (run : (clearTail entryZero traceSize start).run s = .ok ((), out)) :
     ∃ c : ClearCode, c.start = start ∧ c.zero = entryZero ∧ c.size = traceSize ∧
       out.blocks[s.blocks.size]? = some (draftOf c.guard) ∧
-      out.blocks[s.blocks.size + 1]? = some (draftOf c.body) := by
+      out.blocks[s.blocks.size + 1]? = some (draftOf c.body) ∧
+      out.constants[(64, (1 : UInt64))]? = some c.one ∧
+      (∀ (key : Nat × UInt64) (ref : Ref), s.constants[key]? = some ref → out.constants[key]? = some ref) ∧
+      (∀ i < s.blocks.size, out.blocks[i]? = s.blocks[i]?) := by
   let idx := VeIR.intRef "%clearIndex"
   let test := s!"%v{s.nextName}"
   let ptr := s!"%v{s.nextName + 1}"
@@ -989,6 +1139,8 @@ private theorem clearTail_blocks (entryZero traceSize : Ref) (start : String) (s
     exact chained
   rw [StateT.run_bind] at rest
   obtain ⟨⟨one, withOne⟩, literal, rest⟩ := veir_except_bind_ok rest
+  have cachedOne := constant_cached_of_run mid withOne w64 1 one literal
+  have extendsPool := (effectApplied literal (effectLit _)).cache
   have shape := veir_constant_blocks _ _ _ _ _ literal
   let nextName := s!"%v{withOne.nextName}"
   let nextRef := VeIR.intRef nextName
@@ -1003,23 +1155,34 @@ private theorem clearTail_blocks (entryZero traceSize : Ref) (start : String) (s
       {after with blocks := after.blocks.modify after.point fun b => {b with term := some (.br ⟨"clear", [nextRef]⟩)}}) := rfl
   rw [terminated] at rest
   cases Except.ok.inj rest
-  refine ⟨c, rfl, rfl, rfl, ?_, ?_⟩
+  refine ⟨c, rfl, rfl, rfl, ?_, ?_, cachedOne, (fun key ref h => extendsPool key ref h), ?_⟩
   · simp [after, shape.1, shape.2, mid, guard, c, ClearCode.guard, Array.getElem?_modify, Array.getElem?_push, idx]
   · simp only [after, shape.1, shape.2, mid]
     rw [← Array.size_push (xs := s.blocks) (v := draftOf guard), modify_pushed, modify_pushed, Array.getElem?_push_size]
     rfl
+  · intro i hi
+    have ne : s.blocks.size + 1 ≠ i := by omega
+    simp only [after, shape.1, shape.2, mid, Array.getElem?_modify, ne, ite_false]
+    have bound : i < (s.blocks.push (draftOf guard)).size := by simp; omega
+    rw [Array.getElem?_push_lt bound, Array.getElem_push_lt hi, ← Array.getElem?_eq_getElem hi]
 
 /-- Both blocks of the trace clearing loop come from the actual header run
     and appear in the assembled map after the hoisted entry declarations. -/
 theorem veir_lower_clear_code (p : Program) (layout : MemoryLayout) (calls : List Invocation) (cap : Nat)
     (m : VeIRModule) (blocks : Blocks) (lowered : VeIR.lower p layout calls cap = .ok m)
     (mapped : buildBlockMap m.blocks = .ok blocks) :
-    ∃ c : ClearCode, c.start = (if calls.isEmpty then "finish" else "invoke0") ∧
-      blocks["clear"]? = some c.guard ∧ blocks["clearStep"]? = some c.body := by
-  obtain ⟨refs, body, setup, _, _, _, _, _, _, _, _, header, assembled, _⟩ :=
+    ∃ (setup : VeIR.Output) (bodySlots : Nat) (entry : VeIRCore.Block) (c : ClearCode), c.start = (if calls.isEmpty then "finish" else "invoke0") ∧
+      m.blocks[0]? = some entry ∧ blocks["entry"]? = some entry ∧ entry.args = [] ∧
+      entry.term = .br ⟨"clear", [c.zero]⟩ ∧
+      blocks["clear"]? = some c.guard ∧ blocks["clearStep"]? = some c.body ∧
+      ConstantsDeclared setup ∧ setup.constants[(64, (cap*3).toUInt64)]? = some c.size ∧
+      setup.constants[(64, (0 : UInt64))]? = some c.zero ∧ setup.constants[(64, (1 : UInt64))]? = some c.one ∧
+      ∃ arenaSize : Ref, setup.constants[(64, bodySlots.toUInt64)]? = some arenaSize ∧
+        entry.body[setup.constantDecls.size]? = some (.bind "%arena" (.alloca .arena .i64 arenaSize)) := by
+  obtain ⟨refs, body, setup, _, _, _, _, _, _, _, runtime, header, assembled, _⟩ :=
     veir_lower_parts p layout calls cap m lowered
-  obtain ⟨cut, size, zero, nonzero, tail⟩ := header_tail_run layout body.nextSlot cap _ _ _ header
-  obtain ⟨c, start, _, _, guard, loop⟩ := clearTail_blocks zero size _ _ _ tail
+  obtain ⟨cut, size, zero, nonzero, tail, sizeCached, zeroCached, draft, atCut, label, args, edge, arenaSize, arenaCached, arenaFirst⟩ := header_tail_run layout body.nextSlot cap _ _ _ header
+  obtain ⟨c, start, zeroEq, sizeEq, guard, loop, one, cache, keeps⟩ := clearTail_blocks zero size _ _ _ tail
   have kept (i : Nat) (b : VeIRCore.Block) (pos : 0 < i) (h : setup.blocks[i]? = some (draftOf b)) :
       blocks[b.label]? = some b := by
     have inside := Array.getElem?_eq_some_iff.mp h |>.1
@@ -1031,7 +1194,26 @@ theorem veir_lower_clear_code (p : Program) (layout : MemoryLayout) (calls : Lis
       simpa only [draftOf, beq_iff_eq, Nat.ne_of_gt pos, ite_false] using compiled
     exact (veir_buildBlockMap_sound _ _ mapped).2.1 b
       (List.mem_of_getElem? (Array.getElem?_toList.trans atIndex))
-  exact ⟨c, start, kept _ _ nonzero guard, kept _ _ (by omega) loop⟩
+  have bodyDecl := (veir_runtime_builder_extends p layout calls cap _ _ _ runtime).declared
+    veir_empty_constants_declared
+  have setupDecl := (veir_header_builder_extends layout body.nextSlot cap _ _ _ header).declared bodyDecl
+  let entry : VeIRCore.Block := ⟨"entry", [], setup.constantDecls ++ draft.body, .br ⟨"clear", [c.zero]⟩⟩
+  have atSetup : setup.blocks[0]? = some draft := by
+    rw [keeps _ nonzero]
+    exact atCut
+  have inAssembler : (setup.blocks ++ body.blocks)[0]? = some draft :=
+    (Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp atSetup).1).trans atSetup
+  have inModule : m.blocks[0]? = some entry := by
+    have compiled := veir_finishModule_block setup body m refs.length 0 draft _ assembled inAssembler edge
+    simpa only [entry, label, args, zeroEq, beq_self_eq_true, ite_true] using compiled
+  have inMap : blocks["entry"]? = some entry := (veir_buildBlockMap_sound _ _ mapped).2.1 entry
+    (List.mem_of_getElem? (Array.getElem?_toList.trans inModule))
+  refine ⟨setup, body.nextSlot, entry, c, start, inModule, inMap, rfl, rfl, kept _ _ nonzero guard, kept _ _ (by omega) loop, setupDecl,
+    sizeEq.symm ▸ cache _ _ sizeCached, zeroEq.symm ▸ cache _ _ zeroCached, one,
+    arenaSize, cache _ _ arenaCached, ?_⟩
+  change (setup.constantDecls ++ draft.body)[setup.constantDecls.size]? = _
+  rw [Array.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
+  exact arenaFirst
 
 /-- When lowering emits a memory runtime for an empty layout, its real access
     block transfers directly to the real trap block. The condition on resumes
@@ -1046,7 +1228,7 @@ theorem veir_empty_access_steps (p : Program) (calls : List Invocation) (cap : N
             ConstantsLive setup st → RuntimeFixed setup ⟨[]⟩ body.nextSlot (VeIR.firstReturnSlot + calls.length) cap st →
             Steps blocks m.returnCount ⟨accessEntry ⟨[]⟩, 0, st⟩ 1 ⟨trap, 0, st⟩ ∧
             ConstantsLive setup st ∧ RuntimeFixed setup ⟨[]⟩ body.nextSlot (VeIR.firstReturnSlot + calls.length) cap st := by
-  obtain ⟨setup, body, before, _, ⟨exits⟩, _, _, _, memory⟩ :=
+  obtain ⟨setup, body, before, _, ⟨exits⟩, _, _, _, _, _, memory⟩ :=
     veir_lower_memory_parts p ⟨[]⟩ calls cap m blocks lowered map
   refine ⟨before, setup, body, fun used => ⟨exits.trap, (memory used).2.1, exits.trapAt, ?_⟩⟩
   intro st live fixed
