@@ -1,0 +1,11 @@
+name = "ghidra-varint"
+defaultTargets = ["Varint"]
+
+[leanOptions]
+autoImplicit = false
+
+[[lean_lib]]
+name = "Varint"
+srcDir = "../.."
+roots = ["Silmaril.Machine.Ghidra.Varint", "Silmaril.Proofs.Machine.Ghidra.Varint"]
+globs = ["Silmaril.Machine.Ghidra.Varint.+", "Silmaril.Proofs.Machine.Ghidra.Varint.+"]
