@@ -20,6 +20,7 @@ lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Formats.JsonPoin
 | Page | What it covers |
 | --- | --- |
 | **Overview** (this page) | Choosing a JSON flavor on `main`, quick orientation, links to deeper project docs |
+| [Structural JSON events](events.md) | Ordered AST reconstruction, prefix and complete-input laws |
 | [Flavors, tradeoffs, and public API inventory](flavors-and-tradeoffs.md) | Duplicate keys, member order, UTF-16 surrogates, number & byte models, proof status, and module inventory |
 | [Loading JSON and using macros](loading-and-macros.md) | `json%`, `json_data`, `dasl_json`, runtime/pure parsing from `String`/`Bytes`/`KLBytes`, and printing |
 | [Querying, path lookup, and manipulation](querying-and-manipulation.md) | Single-value paths (`Lean.Json`, `JsonWire.Path`, `RawJsonPath`, `JsonPathProfile`, `dasl_path%`), validation/profiles, tree transforms, and current gaps |
