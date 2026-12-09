@@ -4,6 +4,7 @@ import Lean.Data.Json
 import Silmaril.Cli.Spec.LeanSqliteShell.Defs
 import Silmaril.Formats.Sqlite.Shell.Defs
 import SqliteCreate
+import SqliteSession
 
 open Silmaril.Formats.Sqlite
 open Silmaril.Cli.Spec.LeanSqliteShell
@@ -48,6 +49,10 @@ private def runRequest : Request → IO Unit
     let _ ← openTable (System.FilePath.mk database)
     IO.println (IntTable.schemaSql ++ ";")
   | .create path values => SqliteCli.create (System.FilePath.mk path) values
+  | .session database => do
+    let input ← (← IO.getStdin).readToEnd
+    let code ← SqliteSession.run (System.FilePath.mk database) input
+    if code != 0 then throw (IO.userError "session completed with errors")
 
 private def run (matched : Silmaril.Cli.Matches) : IO UInt32 := do
   let some request := Request.ofMatches matched | do
