@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.LogicGraph.Edges.Automata.Defs
 public import Silmaril.LogicGraph.Edges.Calculi.Defs
 public import Silmaril.LogicGraph.Edges.Courses.Defs
 public import Silmaril.LogicGraph.Edges.Games.Defs

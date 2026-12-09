@@ -109,6 +109,7 @@ CHECK_TARGETS += +Silmaril.Semantics.MaurerMachine.Audits
 CHECK_TARGETS += +Silmaril.Semantics.MaurerUB.Audits
 CHECK_TARGETS += +Silmaril.Semantics.MaurerWP.Audits
 
+CHECK_TARGETS += +Silmaril.Automata.MaurerInstitution.Audits +Silmaril.LogicGraph.Edges.Automata.Defs
 CHECK_TARGETS += PeggyInstitutionTests PeggySortMapTests
 CHECK_TARGETS += PeggyEquationalTests
 CHECK_TARGETS += PEGRulesTests
